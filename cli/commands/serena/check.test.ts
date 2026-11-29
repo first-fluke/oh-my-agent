@@ -14,6 +14,7 @@ import {
   resolveProjectRoot,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
+import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
 import { checkDart } from "./check.js";
 
 vi.mock("node:child_process", async (importOriginal) => ({
@@ -28,6 +29,9 @@ vi.mock("../../utils/config.js", () => ({
 }));
 vi.mock("../../io/serena-managed-runtime.js", () => ({
   prepareSerenaRuntime: vi.fn(),
+}));
+vi.mock("../../platform/serena-daemon-gc-service.js", () => ({
+  scheduleSerenaDaemonCleanup: vi.fn(),
 }));
 vi.mock("../../io/serena-daemon.js", async (importOriginal) => {
   const actual =
@@ -143,4 +147,19 @@ it("returns incomplete and detaches only the check client if diagnostics cannot 
     process.ppid,
   ]);
   expect(stopDaemon).not.toHaveBeenCalled();
+});
+
+it("schedules idle cleanup when a standalone Dart check starts the daemon", async () => {
+  _setOmaStateDirForTests(join(root, "standalone-state"));
+  spawnDaemon.mockClear();
+  const result = checkDart({ project: ".", timeout: "1" });
+  await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
+
+  expect(spawnDaemon).toHaveBeenCalledOnce();
+  expect(scheduleSerenaDaemonCleanup).toHaveBeenCalledOnce();
+  child.emit("exit", 0);
+  expect(await result).toBe(0);
+  const record = readRegistry()[daemonKey(root, "oma", "repl")];
+  expect(record?.clients).toEqual([]);
+  expect(record?.idleSince).toBeDefined();
 });

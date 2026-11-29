@@ -164,7 +164,7 @@ describe("bridge command", () => {
   let mockProcess: MockProcess;
   let mockReq: MockRequest;
   let consoleErrorSpy: MockInstance;
-  let _processExitSpy: MockInstance;
+  let processExitSpy: MockInstance;
   let stdoutWriteSpy: MockInstance;
 
   beforeEach(() => {
@@ -202,7 +202,7 @@ describe("bridge command", () => {
     stdoutWriteSpy = vi
       .spyOn(process.stdout, "write")
       .mockImplementation(() => true);
-    _processExitSpy = vi
+    processExitSpy = vi
       .spyOn(process, "exit")
       .mockImplementation(
         (_code?: string | number | null | undefined): never => {
@@ -481,6 +481,159 @@ describe("bridge command", () => {
       }
     });
 
+    it("passes an IPv6 literal and credentials through to HTTP options", async () => {
+      const { triggerStdin, getPostOptions } = setupBridgeWithStdin();
+      await bridge("http://user:pass@[::1]:12341/mcp");
+      triggerStdin(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      );
+      expect(getPostOptions()).toMatchObject({
+        hostname: "::1",
+        auth: "user:pass",
+        port: 12341,
+        path: "/mcp",
+      });
+    });
+
+    it.each(["GET", "POST"])(
+      "recreates an expired session after a %s 404 without replaying calls",
+      async (expiredMethod) => {
+        const { triggerStdin, getPostCallback, getPostOptions } =
+          setupBridgeWithStdin();
+        await bridge(PROXY_ONLY_URL);
+        const protocolVersion = "2025-06-18";
+        const initialize = JSON.stringify({
+          jsonrpc: "2.0",
+          id: 1,
+          method: "initialize",
+          params: { protocolVersion },
+        });
+        const initialized = JSON.stringify({
+          jsonrpc: "2.0",
+          method: "notifications/initialized",
+        });
+        const call = (id: number) =>
+          JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call" });
+        const completeInitialize = (session: string) => {
+          const res = createMockRes({
+            headers: { "mcp-session-id": session },
+            contentType: "application/json",
+          });
+          getPostCallback()(res as unknown as http.IncomingMessage);
+          res.emit(
+            "data",
+            JSON.stringify({
+              jsonrpc: "2.0",
+              id: 1,
+              result: { protocolVersion },
+            }),
+          );
+          res.emit("end");
+        };
+        const acceptNotification = () =>
+          getPostCallback()(
+            createMockRes({
+              statusCode: 202,
+            }) as unknown as http.IncomingMessage,
+          );
+
+        triggerStdin(initialize);
+        completeInitialize("old-session");
+        expect(getPostOptions()).toMatchObject({
+          method: "GET",
+          headers: { "MCP-Protocol-Version": protocolVersion },
+        });
+        const oldGet = getPostCallback();
+        triggerStdin(initialized);
+        acceptNotification();
+        triggerStdin(call(2));
+        const oldPost = getPostCallback();
+        triggerStdin(call(3));
+
+        (expiredMethod === "GET" ? oldGet : oldPost)(
+          createMockRes({ statusCode: 404 }) as unknown as http.IncomingMessage,
+        );
+        expect(mockReq.write).toHaveBeenLastCalledWith(initialize);
+        expect(getPostOptions().headers).not.toHaveProperty("Mcp-Session-Id");
+        expect(getPostOptions().headers).not.toHaveProperty(
+          "MCP-Protocol-Version",
+        );
+        const replies = stdoutWriteSpy.mock.calls.map(([data]) =>
+          JSON.parse(String(data)),
+        );
+        expect(replies).toEqual([
+          expect.objectContaining({ id: 1, result: { protocolVersion } }),
+          expect.objectContaining({ id: 2, error: expect.any(Object) }),
+          expect.objectContaining({ id: 3, error: expect.any(Object) }),
+        ]);
+
+        // The daemon was briefly unavailable during recovery.
+        getPostCallback()(
+          createMockRes({ statusCode: 503 }) as unknown as http.IncomingMessage,
+        );
+        triggerStdin(call(4));
+        expect(mockReq.write).toHaveBeenLastCalledWith(initialize);
+        completeInitialize("new-session");
+        expect(mockReq.write).toHaveBeenLastCalledWith(initialized);
+        expect(getPostOptions()).toMatchObject({
+          headers: {
+            "MCP-Protocol-Version": protocolVersion,
+            "Mcp-Session-Id": "new-session",
+          },
+        });
+        acceptNotification();
+        expect(mockReq.write).toHaveBeenLastCalledWith(call(4));
+
+        // A late response cannot reset or publish data from the expired session.
+        oldPost(
+          createMockRes({ statusCode: 404 }) as unknown as http.IncomingMessage,
+        );
+        const sent = mockReq.write.mock.calls.map(([data]) => String(data));
+        expect(sent.filter((body) => body === call(2))).toHaveLength(1);
+        expect(sent.filter((body) => body === call(3))).toHaveLength(1);
+        expect(sent.filter((body) => body === call(4))).toHaveLength(1);
+        expect(stdoutWriteSpy).toHaveBeenCalledTimes(3);
+      },
+    );
+
+    it("terminates the HTTP session once and bounds shutdown if DELETE hangs", async () => {
+      const { triggerStdin, getPostCallback, getPostOptions } =
+        setupBridgeWithStdin();
+      await bridge(PROXY_ONLY_URL);
+      triggerStdin(
+        JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
+      );
+      const res = createMockRes({
+        headers: { "mcp-session-id": "closing-session" },
+        contentType: "application/json",
+      });
+      getPostCallback()(res as unknown as http.IncomingMessage);
+      res.emit(
+        "data",
+        '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18"}}',
+      );
+      res.emit("end");
+      const close = process.stdin.listeners("end").at(-1);
+      if (!close) throw new Error("Missing bridge close listener");
+      close();
+      close();
+      expect(getPostOptions()).toMatchObject({
+        method: "DELETE",
+        headers: {
+          "Mcp-Session-Id": "closing-session",
+          "MCP-Protocol-Version": "2025-06-18",
+        },
+      });
+      expect(
+        mockHttp.request.mock.calls.filter(
+          ([opts]) => opts.method === "DELETE",
+        ),
+      ).toHaveLength(1);
+      processExitSpy.mockImplementationOnce(() => undefined as never);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(processExitSpy).toHaveBeenCalledExactlyOnceWith(0);
+    });
+
     it("reports failed initialization and allows a new initialize request", async () => {
       const { triggerStdin } = setupBridgeWithStdin();
       const requests: EventEmitter[] = [];
@@ -594,7 +747,8 @@ describe("bridge command", () => {
         id: 1,
         result: { text: "한글🙂" },
       });
-      for (const byte of Buffer.from(response))
+      const prettyResponse = JSON.stringify(JSON.parse(response), null, 2);
+      for (const byte of Buffer.from(prettyResponse))
         res.emit("data", Buffer.from([byte]));
       res.emit("end");
       expect(stdoutWriteSpy).toHaveBeenCalledWith(`${response}\n`);
@@ -1340,9 +1494,11 @@ describe("bridge command", () => {
       await vi.advanceTimersByTimeAsync(100);
 
       feedSSE(
-        ':comment line\nevent: message\nid: 42\nretry: 500\ndata: {"ok":true}\n\n',
+        ':comment line\nevent: message\nid: 42\nretry: 500\ndata: {"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n\n',
       );
-      expect(stdoutWriteSpy).toHaveBeenCalledWith('{"ok":true}\n');
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        '{"jsonrpc":"2.0","id":1,"result":{"ok":true}}\n',
+      );
     });
   });
 });

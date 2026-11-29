@@ -1,6 +1,7 @@
 import http, { type ClientRequest, type IncomingMessage } from "node:http";
 import https from "node:https";
 import { StringDecoder } from "node:string_decoder";
+import { urlToHttpOptions } from "node:url";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
 import {
   daemonKey,
@@ -11,6 +12,7 @@ import {
   STARTUP_PROBE_TIMEOUT_MS,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
+import { isRecord } from "../../utils/type-guards.js";
 import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 import { parseSSEStream } from "./sse.js";
 
@@ -41,6 +43,26 @@ function clearBridgeRuntimeListeners(): void {
     process.off("SIGTERM", activeBridgeListeners.sigterm);
   }
   activeBridgeListeners = {};
+}
+
+function parseRpcMessage(data: string): Record<string, unknown> | undefined {
+  try {
+    const message = JSON.parse(data);
+    if (
+      isRecord(message) &&
+      message.jsonrpc === "2.0" &&
+      (typeof message.method === "string" ||
+        ("id" in message && ("result" in message || "error" in message)))
+    )
+      return message;
+  } catch {
+    // Invalid transport input cannot be emitted as a stdio message.
+  }
+  return undefined;
+}
+
+function writeRpcMessage(message: Record<string, unknown>): void {
+  process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
 export interface BridgeOptions {
@@ -112,17 +134,12 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     // The shared server survives this bridge. Keep its idle cleanup scheduled
     // even when every bridge process has exited.
     try {
-      const { ensureSerenaDaemonGcService, ensureSerenaDaemonGcWatcher } =
-        await import("../../platform/serena-daemon-gc-service.js");
-      if (!ensureSerenaDaemonGcService()) {
-        if (ensureSerenaDaemonGcWatcher()) {
-          console.error(
-            "[Bridge] OS cleanup timer unavailable; started background Serena daemon cleanup watcher.",
-          );
-        } else {
-          console.error("[Bridge] Serena daemon cleanup timer is unavailable.");
-        }
-      }
+      const { scheduleSerenaDaemonCleanup } = await import(
+        "../../platform/serena-daemon-gc-service.js"
+      );
+      scheduleSerenaDaemonCleanup((message) =>
+        console.error(`[Bridge] ${message}`),
+      );
     } catch (err) {
       console.error(
         `[Bridge] Serena daemon cleanup timer failed: ${err instanceof Error ? err.message : err}`,
@@ -130,10 +147,13 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     }
   }
 
-  const url = new URL(MCP_URL);
-  if (!url.hostname) {
+  let url = new URL(MCP_URL);
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    !url.hostname
+  ) {
     throw new Error(
-      "MCP URL must include a non-empty hostname (e.g. http://localhost:12341/mcp)",
+      "MCP URL must be HTTP or HTTPS with a non-empty hostname (e.g. http://localhost:12341/mcp)",
     );
   }
   const isHttps = url.protocol === "https:";
@@ -141,34 +161,40 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
 
   let isShuttingDown = false;
   let sessionId: string | null = null;
-  let serverStreamActive = false;
+  let protocolVersion: string | undefined;
+  let generation = 0;
+  let serverStream: ClientRequest | undefined;
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
+  const activePosts = new Set<(error?: Error) => void>();
 
   async function checkServer(): Promise<boolean> {
-    const probeTargets =
-      url.hostname === "localhost"
-        ? [MCP_URL, MCP_URL.replace("localhost", "127.0.0.1")]
-        : [MCP_URL];
+    const probeTargets = [url];
+    if (url.hostname === "localhost") {
+      const fallback = new URL(url);
+      fallback.hostname = "127.0.0.1";
+      probeTargets.push(fallback);
+    }
 
     for (const target of probeTargets) {
       const isReachable = await new Promise<boolean>((resolve) => {
-        const req = httpModule.get(target, (_res) => {
+        let req: ClientRequest | undefined;
+        req = httpModule.get(target.href, (_res) => {
           resolve(true);
-          req.destroy();
+          req?.destroy();
         });
 
         req.setTimeout(STARTUP_PROBE_TIMEOUT_MS, () => {
-          req.destroy();
+          req?.destroy();
           resolve(false);
         });
 
         req.on("error", () => {
           resolve(false);
         });
-
-        req.end();
       });
 
       if (isReachable) {
+        url = target;
         return true;
       }
     }
@@ -176,26 +202,28 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     return false;
   }
 
+  function sessionHeaders(): Record<string, string> {
+    return {
+      ...(sessionId ? { "Mcp-Session-Id": sessionId } : {}),
+      ...(protocolVersion ? { "MCP-Protocol-Version": protocolVersion } : {}),
+    };
+  }
+
   function postToServer(
     body: string,
+    session: Record<string, string>,
     callback: (res: IncomingMessage) => void,
     onError: (error: Error) => void,
   ): ClientRequest {
-    const mcpUrl = new URL(MCP_URL);
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       Accept: "application/json, text/event-stream",
       "Content-Length": String(Buffer.byteLength(body)),
+      ...session,
     };
 
-    if (sessionId) {
-      headers["Mcp-Session-Id"] = sessionId;
-    }
-
     const options = {
-      hostname: mcpUrl.hostname,
-      port: mcpUrl.port,
-      path: mcpUrl.pathname + mcpUrl.search,
+      ...urlToHttpOptions(url),
       method: "POST",
       headers,
     };
@@ -209,78 +237,89 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     return req;
   }
 
-  function connectServerStream(): void {
-    if (!sessionId || serverStreamActive) {
-      return;
-    }
-    serverStreamActive = true;
+  function stopServerStream(): void {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = undefined;
+    const stream = serverStream;
+    serverStream = undefined;
+    stream?.destroy();
+  }
 
-    const mcpUrl = new URL(MCP_URL);
+  function connectServerStream(): void {
+    if (isShuttingDown || !sessionId || serverStream || reconnectTimer) return;
+    const streamGeneration = generation;
 
     const options = {
-      hostname: mcpUrl.hostname,
-      port: mcpUrl.port,
-      path: mcpUrl.pathname + mcpUrl.search,
+      ...urlToHttpOptions(url),
       method: "GET",
       headers: {
         Accept: "application/json, text/event-stream",
         "Cache-Control": "no-cache",
-        "Mcp-Session-Id": sessionId,
+        ...sessionHeaders(),
       },
     };
 
     const req = httpModule.request(options, (res: IncomingMessage) => {
+      if (serverStream !== req) {
+        res.resume();
+        return;
+      }
+      if (res.statusCode === 404) {
+        res.resume();
+        expireSession(streamGeneration);
+        return;
+      }
       if (res.statusCode === 405) {
         res.resume();
-        serverStreamActive = false;
+        serverStream = undefined;
         return;
       }
 
       if (res.statusCode === 409) {
         console.error("GET stream already open for this session (409)");
         res.resume();
+        serverStream = undefined;
         return;
       }
 
       if (res.statusCode !== 200) {
-        console.error(`Server stream connection failed: ${res.statusCode}`);
         res.resume();
-        serverStreamActive = false;
-        if (!isShuttingDown) {
-          setTimeout(connectServerStream, 1000);
-        }
+        reconnect(`Server stream connection failed: ${res.statusCode}`);
         return;
       }
 
       parseSSEStream(res, (data) => {
-        process.stdout.write(`${data}\n`);
+        if (serverStream !== req) return;
+        const message = parseRpcMessage(data);
+        if (message) writeRpcMessage(message);
       });
 
       res.on("end", () => {
-        serverStreamActive = false;
-        if (!isShuttingDown) {
-          console.error("Server stream closed, reconnecting...");
-          setTimeout(connectServerStream, 1000);
-        }
+        reconnect("Server stream closed, reconnecting...");
       });
 
-      res.on("error", (err: Error) => {
-        serverStreamActive = false;
-        console.error("Server stream error:", err.message);
-        if (!isShuttingDown) {
-          setTimeout(connectServerStream, 1000);
-        }
-      });
+      res.on("error", (err: Error) =>
+        reconnect(`Server stream error: ${err.message}`),
+      );
+      res.on("aborted", () =>
+        reconnect("Server stream aborted, reconnecting..."),
+      );
     });
 
-    req.on("error", (err: Error) => {
-      serverStreamActive = false;
-      console.error("Server stream connection error:", err.message);
-      if (!isShuttingDown) {
-        setTimeout(connectServerStream, 1000);
-      }
-    });
+    function reconnect(message: string): void {
+      if (serverStream !== req) return;
+      serverStream = undefined;
+      console.error(message);
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = undefined;
+        connectServerStream();
+      }, 1000);
+    }
 
+    serverStream = req;
+    req.on("error", (err: Error) =>
+      reconnect(`Server stream connection error: ${err.message}`),
+    );
     req.end();
   }
 
@@ -295,141 +334,233 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   }
 
   let stdinBuffer = "";
-  let initializePending = false;
-  const pendingMessages: string[] = [];
+  let initializePending: "host" | "recovery" | undefined;
+  let sessionExpired = false;
+  let lastInitialize: Record<string, unknown> | undefined;
+  let lastInitialized: Record<string, unknown> | undefined;
+  let hostProtocolVersion: string | undefined;
+  const pendingMessages: Record<string, unknown>[] = [];
+  const expiredMessage = "MCP session expired; retry after reconnecting";
+
+  function startRecovery(): void {
+    if (!lastInitialize || !lastInitialized) return;
+    // Replay only the handshake. The expired server may have run any of the
+    // requests it accepted, even when the host never received their replies.
+    handleIDEMessage(lastInitialize, "reinitialize");
+  }
+
+  function expireSession(expiredGeneration: number): void {
+    if (generation !== expiredGeneration) return;
+    generation += 1;
+    sessionExpired = true;
+    sessionId = null;
+    protocolVersion = undefined;
+    stopServerStream();
+    for (const abort of activePosts) abort(new Error(expiredMessage));
+    rejectPendingMessages(expiredMessage);
+    startRecovery();
+  }
 
   process.stdin.setEncoding("utf8");
   const handleStdinData = (chunk: string | Buffer) => {
+    if (isShuttingDown) return;
     stdinBuffer += chunk.toString();
 
     const lines = stdinBuffer.split("\n");
     stdinBuffer = lines.pop() || "";
 
     for (const line of lines) {
-      if (line.trim()) {
-        enqueueMessage(line.trim());
-      }
+      if (!line.trim()) continue;
+      const message = parseRpcMessage(line);
+      if (message) enqueueMessage(message);
+      else console.error("Failed to parse IDE message:", "Invalid JSON-RPC");
     }
   };
-  process.stdin.on("data", handleStdinData);
 
-  function enqueueMessage(message: string) {
-    if (initializePending) {
+  function enqueueMessage(message: Record<string, unknown>) {
+    if (initializePending === "recovery") {
+      if (typeof message.method === "string" && message.id !== undefined) {
+        pendingMessages.push(message);
+      } else if (
+        message.method === "notifications/cancelled" &&
+        isRecord(message.params)
+      ) {
+        const { requestId } = message.params;
+        const index = pendingMessages.findIndex(({ id }) => id === requestId);
+        if (index >= 0) pendingMessages.splice(index, 1);
+      }
+    } else if (initializePending) {
       pendingMessages.push(message);
-      return;
+    } else if (sessionExpired && message.method !== "initialize") {
+      // A GET can expire before the host sends its first initialized notification.
+      if (message.method === "notifications/initialized" && !lastInitialized) {
+        lastInitialized = message;
+        startRecovery();
+      } else if (
+        typeof message.method === "string" &&
+        message.id !== undefined &&
+        lastInitialize &&
+        lastInitialized
+      ) {
+        pendingMessages.push(message);
+        startRecovery();
+      } else {
+        sendRequestError(message, expiredMessage);
+      }
+    } else {
+      handleIDEMessage(message);
     }
-    handleIDEMessage(message);
   }
 
   function flushPendingMessages() {
     while (!initializePending && pendingMessages.length > 0) {
-      const msg = pendingMessages.shift();
-      if (msg) {
-        handleIDEMessage(msg);
-      }
+      const message = pendingMessages.shift();
+      if (message) enqueueMessage(message);
     }
   }
 
-  function sendRequestError(request: { id?: unknown }, message: string) {
-    if (request.id === undefined) return;
-    process.stdout.write(
-      `${JSON.stringify({ jsonrpc: "2.0", id: request.id, error: { code: -32000, message } })}\n`,
-    );
+  function sendRequestError(request: Record<string, unknown>, message: string) {
+    if (typeof request.method !== "string" || request.id === undefined) return;
+    writeRpcMessage({
+      jsonrpc: "2.0",
+      id: request.id,
+      error: { code: -32000, message },
+    });
   }
 
   function rejectPendingMessages(message: string) {
     for (const pending of pendingMessages.splice(0)) {
-      try {
-        sendRequestError(JSON.parse(pending), message);
-      } catch {
-        console.error("Failed to parse queued IDE message");
-      }
+      sendRequestError(pending, message);
     }
   }
 
-  function handleIDEMessage(message: string) {
-    try {
-      const parsed = JSON.parse(message);
-      const isInitialize = parsed.method === "initialize";
-      let settled = false;
-      let failed = false;
-      let request: ClientRequest | undefined;
-      let initializeTimer: ReturnType<typeof setTimeout> | undefined;
+  function handleIDEMessage(
+    message: Record<string, unknown>,
+    phase: "host" | "reinitialize" | "resume" = "host",
+  ) {
+    const isInitialize = message.method === "initialize";
+    const isHandshake = isInitialize || phase === "resume";
+    const expectsReply =
+      typeof message.method === "string" && message.id !== undefined;
+    const requestGeneration = generation;
+    const requestSessionId = isInitialize ? null : sessionId;
+    let initializedSessionId: string | null = null;
+    let settled = false;
+    let failed = false;
+    let request: ClientRequest | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-      const finishInitialize = () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(initializeTimer);
-        if (isInitialize) {
-          initializePending = false;
-          if (sessionId) connectServerStream();
-          flushPendingMessages();
-        }
-      };
-
-      const failRequest = (error: Error) => {
-        if (settled) return;
-        settled = true;
-        failed = true;
-        clearTimeout(initializeTimer);
-        console.error("POST error:", error.message);
-        sendRequestError(parsed, `MCP request failed: ${error.message}`);
-        if (isInitialize) {
-          initializePending = false;
-          sessionId = null;
-          rejectPendingMessages(
-            "MCP initialization failed; retry initialization",
-          );
-        }
-      };
-
-      const forwardResponse = (data: string) => {
-        if (failed) return;
-        process.stdout.write(`${data}\n`);
-        try {
-          const response = JSON.parse(data);
-          if (
-            !settled &&
-            parsed.id !== undefined &&
-            response.id === parsed.id &&
-            ("result" in response || "error" in response)
-          ) {
-            if (isInitialize && "error" in response) {
-              settled = true;
-              failed = true;
-              clearTimeout(initializeTimer);
-              initializePending = false;
-              sessionId = null;
-              rejectPendingMessages(
-                "MCP initialization failed; retry initialization",
-              );
-            } else {
-              finishInitialize();
-            }
-          }
-        } catch {
-          // The client handles malformed protocol responses.
-        }
-      };
-
-      if (isInitialize) {
-        initializePending = true;
-        initializeTimer = setTimeout(() => {
-          failRequest(new Error("MCP initialization timed out"));
-          request?.destroy();
-        }, opts.initializeTimeoutMs ?? 30_000);
-        initializeTimer.unref();
+    function finishRequest(): void {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!isHandshake) return;
+      if (phase === "reinitialize" && lastInitialized) {
+        handleIDEMessage(lastInitialized, "resume");
+        return;
       }
+      if (isInitialize) {
+        lastInitialize = message;
+        lastInitialized = undefined;
+        hostProtocolVersion = protocolVersion;
+      }
+      initializePending = undefined;
+      sessionExpired = false;
+      connectServerStream();
+      flushPendingMessages();
+    }
 
-      const postData = JSON.stringify(parsed);
+    function failRequest(error: Error, respond = true): void {
+      activePosts.delete(abortRequest);
+      if (settled || failed) return;
+      settled = true;
+      failed = true;
+      clearTimeout(timer);
+      console.error("POST error:", error.message);
+      if (phase === "host" && respond)
+        sendRequestError(message, `MCP request failed: ${error.message}`);
+      if (isHandshake) {
+        initializePending = undefined;
+        sessionId = null;
+        protocolVersion = undefined;
+        stopServerStream();
+        rejectPendingMessages(
+          "MCP initialization failed; retry initialization",
+        );
+      }
+    }
 
+    function abortRequest(error?: Error): void {
+      if (error) failRequest(error);
+      failed = true;
+      clearTimeout(timer);
+      activePosts.delete(abortRequest);
+      request?.destroy();
+    }
+
+    function forwardResponse(data: string): void {
+      if (failed || requestGeneration !== generation) return;
+      const response = parseRpcMessage(data);
+      if (!response) {
+        abortRequest(new Error("Invalid JSON-RPC response"));
+        return;
+      }
+      if (phase === "host") writeRpcMessage(response);
+      if (settled || !expectsReply || response.id !== message.id) return;
+
+      if (isInitialize && "error" in response) {
+        failRequest(new Error("MCP initialization rejected"), false);
+        return;
+      }
+      if (isInitialize && "result" in response) {
+        const result = response.result;
+        const nextVersion =
+          isRecord(result) && typeof result.protocolVersion === "string"
+            ? result.protocolVersion
+            : undefined;
+        if (phase === "reinitialize" && nextVersion !== hostProtocolVersion) {
+          abortRequest(
+            new Error("MCP protocol version changed; reconnect the client"),
+          );
+          return;
+        }
+        if (sessionId !== initializedSessionId) stopServerStream();
+        sessionId = initializedSessionId;
+        protocolVersion = nextVersion;
+      }
+      if ("result" in response || "error" in response) finishRequest();
+    }
+
+    if (isHandshake) {
+      initializePending = phase === "host" ? "host" : "recovery";
+      timer = setTimeout(
+        () => abortRequest(new Error("MCP initialization timed out")),
+        opts.initializeTimeoutMs ?? 30_000,
+      );
+      timer.unref();
+    }
+    if (phase === "host" && message.method === "notifications/initialized")
+      lastInitialized = message;
+
+    activePosts.add(abortRequest);
+    try {
       request = postToServer(
-        postData,
+        JSON.stringify(message),
+        isInitialize ? {} : sessionHeaders(),
         (res: IncomingMessage) => {
-          res.on("error", failRequest);
+          if (failed || requestGeneration !== generation) {
+            res.resume();
+            return;
+          }
+          res.on("error", (error) => failRequest(error));
           res.on("aborted", () =>
             failRequest(new Error("MCP response aborted")),
           );
+          if (res.statusCode === 404 && requestSessionId && phase === "host") {
+            res.resume();
+            expireSession(requestGeneration);
+            return;
+          }
           if (res.statusCode && res.statusCode >= 400) {
             failRequest(
               new Error(`MCP server returned HTTP ${res.statusCode}`),
@@ -437,84 +568,104 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
             res.resume();
             return;
           }
-          const newSessionId = res.headers["mcp-session-id"] as
-            | string
-            | undefined;
-          if (newSessionId) {
-            sessionId = newSessionId;
-          }
+          const newSessionId = res.headers["mcp-session-id"];
+          if (isInitialize && typeof newSessionId === "string")
+            initializedSessionId = newSessionId;
 
           if (res.statusCode === 202) {
             res.resume();
-            if (isInitialize) {
-              failRequest(
-                new Error("MCP initialization ended without a response"),
-              );
+            activePosts.delete(abortRequest);
+            if (expectsReply) {
+              failRequest(new Error("MCP request ended without a response"));
             } else {
-              finishInitialize();
+              finishRequest();
             }
             return;
           }
 
-          const contentType = res.headers["content-type"] || "";
+          function endResponse(): void {
+            activePosts.delete(abortRequest);
+            if (failed || settled || requestGeneration !== generation) return;
+            if (isHandshake || expectsReply) {
+              failRequest(new Error("MCP request ended without a response"));
+            } else {
+              finishRequest();
+            }
+          }
 
+          const contentType = res.headers["content-type"] || "";
           if (contentType.includes("text/event-stream")) {
             parseSSEStream(res, forwardResponse);
-
-            res.on("end", () => {
-              if (isInitialize && !settled) {
-                failRequest(
-                  new Error("MCP initialization ended without a response"),
-                );
-              } else {
-                finishInitialize();
-              }
-            });
+            res.on("end", endResponse);
           } else {
             let responseData = "";
             const decoder = new StringDecoder("utf8");
-
             res.on("data", (chunk: string | Buffer) => {
               responseData +=
                 typeof chunk === "string" ? chunk : decoder.write(chunk);
             });
-
             res.on("end", () => {
-              if (settled) return;
               responseData += decoder.end();
-              if (responseData.trim()) {
-                forwardResponse(responseData);
-              }
-              if (isInitialize && !settled) {
-                failRequest(
-                  new Error("MCP initialization ended without a response"),
-                );
-              } else {
-                finishInitialize();
-              }
+              if (responseData.trim()) forwardResponse(responseData);
+              endResponse();
             });
           }
         },
-        failRequest,
+        (error) => failRequest(error),
       );
-    } catch (err: unknown) {
-      const errorMessage = err instanceof Error ? err.message : String(err);
-      console.error("Failed to parse IDE message:", errorMessage);
+    } catch (err) {
+      failRequest(err instanceof Error ? err : new Error(String(err)));
     }
   }
 
-  process.stdin.resume();
-
   const cleanup = () => {
-    // Detach, never kill: the daemon is shared, so tearing it down here would
-    // take serena out from under every other session on the project. Dropping
-    // to zero clients only starts the grace period — a session restarting
-    // moments later re-attaches to a still-warm daemon, and one that is truly
-    // abandoned is reclaimed by the periodic timer or the next bridge.
+    if (isShuttingDown) return;
     isShuttingDown = true;
-    if (attachedKey) detachClient(attachedKey);
-    clearBridgeRuntimeListeners();
-    process.exit(0);
+    stopServerStream();
+    for (const abort of activePosts) abort();
+    process.stdin.pause();
+
+    // Close just this transport session. The shared daemon remains available
+    // to other bridge clients and its idle cleanup retains its own grace period.
+    const finish = () => {
+      clearBridgeRuntimeListeners();
+      if (attachedKey) detachClient(attachedKey);
+      process.exit(0);
+    };
+    if (!sessionId) {
+      finish();
+      return;
+    }
+
+    let finished = false;
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    function done() {
+      if (finished) return;
+      finished = true;
+      clearTimeout(timeout);
+      finish();
+    }
+    try {
+      const request = httpModule.request(
+        {
+          ...urlToHttpOptions(url),
+          method: "DELETE",
+          headers: sessionHeaders(),
+        },
+        (response) => {
+          response.resume();
+          done();
+        },
+      );
+      request.on("error", done);
+      timeout = setTimeout(() => {
+        request.destroy();
+        done();
+      }, 1000);
+      request.end();
+    } catch {
+      done();
+    }
   };
 
   activeBridgeListeners = {
@@ -527,9 +678,11 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   // stdin closing is the normal way an MCP client goes away — it usually
   // arrives without a signal, so detaching only on SIGINT/SIGTERM would leak
   // this client into the registry until its pid was reused.
+  process.stdin.on("data", handleStdinData);
   process.stdin.on("end", cleanup);
   process.stdin.on("close", cleanup);
 
   process.on("SIGINT", cleanup);
   process.on("SIGTERM", cleanup);
+  process.stdin.resume();
 }

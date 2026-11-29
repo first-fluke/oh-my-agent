@@ -128,24 +128,48 @@ async function renderGitRecommended(report: DoctorReport): Promise<void> {
  * only when no Serena roots are running (nothing to report).
  */
 /**
- * Render the shared serena daemon fleet (`oma bridge`). Skipped when empty —
- * a machine using stdio mode, or with no sessions yet, has nothing to show.
+ * Render the shared Serena daemons and registry trouble, even with no daemons.
  */
 function renderSerenaDaemons(report: DoctorReport): void {
   const check = report.serenaDaemons;
-  if (!check || check.daemons.length === 0) return;
+  if (!check || (check.daemons.length === 0 && check.issues.length === 0))
+    return;
 
-  const lines = check.daemons.map((daemon) => {
+  const lines = [];
+  for (const registry of check.registries ?? []) {
+    const counts =
+      registry.registeredDaemons === null
+        ? "records unavailable"
+        : `${registry.liveDaemons}/${registry.registeredDaemons} registered daemons live`;
+    lines.push(
+      `${registry.location}: ${registry.path} (${registry.status}, ${counts}${registry.lockHeld ? ", lock held" : ""})`,
+    );
+  }
+  for (const daemon of check.daemons) {
+    const idle = check.registries
+      ? daemon.idleMinutes === undefined
+        ? "no live clients"
+        : `idle ${daemon.idleMinutes}m`
+      : `idle ${daemon.idleMinutes ?? 0}m (grace)`;
+    const clients = daemon.liveClientPids?.length
+      ? ` (PIDs ${daemon.liveClientPids.join(", ")})`
+      : "";
     const status = daemon.pendingReclaim
       ? pc.yellow(`idle ${daemon.idleMinutes}m — reclaim pending`)
       : daemon.liveClients > 0
-        ? pc.green(`${daemon.liveClients} client(s)`)
-        : pc.dim(`idle ${daemon.idleMinutes ?? 0}m (grace)`);
-    return `${daemon.root} ${pc.dim(`(${daemon.context}, :${daemon.port}, pid ${daemon.pid})`)} — ${status}`;
-  });
+        ? pc.green(`${daemon.liveClients} client(s)${clients}`)
+        : pc.dim(idle);
+    const registry = daemon.registry ? `[${daemon.registry}] ` : "";
+    const pidStatus = daemon.pidAlive === false ? " exited" : "";
+    lines.push(
+      `${registry}${daemon.root} ${pc.dim(`(${daemon.context}, :${daemon.port}, pid ${daemon.pid}${pidStatus})`)} — ${status}`,
+    );
+  }
   if (check.prunedCount > 0) {
     lines.push(pc.dim(`pruned ${check.prunedCount} dead registration(s)`));
   }
+  if (check.registries)
+    lines.push(...check.issues.map((issue) => pc.yellow(issue)));
   p.note(lines.join("\n"), "Serena Daemons");
 }
 

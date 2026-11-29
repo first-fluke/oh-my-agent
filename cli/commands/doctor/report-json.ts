@@ -117,6 +117,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
       daemons: report.serenaDaemons.daemons,
       prunedCount: report.serenaDaemons.prunedCount,
       issues: report.serenaDaemons.issues,
+      registries: report.serenaDaemons.registries,
     },
     serenaAdapter: report.serenaAdapter,
     serenaReap: {

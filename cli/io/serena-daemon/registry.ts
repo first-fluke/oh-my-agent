@@ -47,10 +47,24 @@ export function omaStateDir(): string {
   return selectedStateDir;
 }
 
+export function serenaRegistryDirectories(): {
+  canonical: string;
+  legacy?: string;
+} {
+  const canonical = stateDirOverride ?? omaPaths().serena;
+  const legacy =
+    legacyStateDirOverride ??
+    (stateDirOverride === null ? join(homedir(), ".config", "oma") : undefined);
+  return {
+    canonical,
+    legacy:
+      legacy && resolve(legacy) !== resolve(canonical) ? legacy : undefined,
+  };
+}
+
 function selectSerenaStateDir(heldLock?: string): string {
-  const canonical = omaPaths().serena;
-  const legacy = legacyStateDirOverride ?? join(homedir(), ".config", "oma");
-  if (resolve(legacy) === resolve(canonical)) return canonical;
+  const { canonical, legacy } = serenaRegistryDirectories();
+  if (!legacy) return canonical;
 
   function activeRegistry(directory: string): boolean {
     const active = (pid: unknown): boolean => {
@@ -144,6 +158,8 @@ export interface DaemonRecord {
   clients?: number[];
   /** When the last client detached, for the idle grace period. */
   idleSince?: string;
+  /** Last successful stop signal, pending confirmation that the daemon exited. */
+  stoppingAt?: string;
 }
 
 export type DaemonRegistry = Record<string, DaemonRecord>;

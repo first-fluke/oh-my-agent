@@ -404,3 +404,28 @@ export function ensureSerenaDaemonGcWatcher(
   const spawnWatcher = options.spawnWatcher ?? defaultWatcherSpawner;
   return spawnWatcher(command, args);
 }
+
+/** Keep idle cleanup scheduled after a shared-daemon client exits. */
+export function scheduleSerenaDaemonCleanup(
+  log: (message: string) => void = console.error,
+): void {
+  try {
+    if (ensureSerenaDaemonGcService()) return;
+  } catch (error) {
+    log(
+      `Serena daemon cleanup timer failed: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+
+  try {
+    log(
+      ensureSerenaDaemonGcWatcher()
+        ? "OS cleanup timer unavailable; using the Serena daemon cleanup watcher."
+        : "Serena daemon cleanup is unavailable.",
+    );
+  } catch (error) {
+    log(
+      `Serena daemon cleanup watcher failed: ${error instanceof Error ? error.message : error}`,
+    );
+  }
+}

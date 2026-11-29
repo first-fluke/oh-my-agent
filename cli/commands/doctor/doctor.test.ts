@@ -128,6 +128,15 @@ vi.mock("node:fs", async (importOriginal) => {
   };
 });
 
+// Registry inspection uses the real filesystem in serena-daemons.test.ts.
+vi.mock("./serena-daemons.js", () => ({
+  collectSerenaDaemonCheck: vi.fn(() => ({
+    daemons: [],
+    prunedCount: 0,
+    issues: [],
+  })),
+}));
+
 vi.mock("../../state/memory-retry-queue.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../state/memory-retry-queue.js")

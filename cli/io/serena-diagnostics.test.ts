@@ -224,6 +224,21 @@ describe("existing Serena diagnostic provider", () => {
     expect(existingSerenaDiagnostics(root)).toBeNull();
   });
 
+  it("does not use a daemon pending termination", () => {
+    mocks.readRegistry.mockReturnValue({
+      project: {
+        root,
+        context: "oma",
+        agentInterface: "repl",
+        port: 12389,
+        pid: process.pid,
+        startedAt: "fixture",
+        stoppingAt: "fixture",
+      },
+    } satisfies DaemonRegistry);
+    expect(existingSerenaDiagnostics(root)).toBeNull();
+  });
+
   it("rejects malformed, out-of-scope and truncated diagnostic results", () => {
     expect(parseFileDiagnostics({}, "sample.ts")).toEqual([]);
     for (const value of [

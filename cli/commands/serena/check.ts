@@ -11,6 +11,7 @@ import {
   resolveProjectRoot,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
+import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
 import { serenaTransportMode } from "../../utils/config.js";
 
 export interface DartCheckOptions {
@@ -23,6 +24,7 @@ export interface DartCheckOptions {
 export async function checkDart(options: DartCheckOptions): Promise<number> {
   const root = realpathSync(resolveProjectRoot(process.cwd()));
   const key = daemonKey(root, "oma", "repl");
+  let attached = false;
   try {
     if (serenaTransportMode(root) !== "bridge")
       throw new Error(
@@ -44,6 +46,10 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
     const sdk = options.dartSdk ? realpathSync(options.dartSdk) : runtime.sdk;
     if (!sdk || sdk !== runtime.sdk)
       throw new Error("--dart-sdk differs from the configured Serena SDK");
+    const python = runtime.adapter.python;
+    if (!python) throw new Error("Serena's Python interpreter is unavailable");
+    // Idle cleanup must also cover a daemon that starts after this check times out.
+    scheduleSerenaDaemonCleanup();
     const daemon = await ensureSerenaDaemon({
       root,
       context: "oma",
@@ -51,8 +57,9 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
       runtimeRevision: runtime.runtimeRevision,
       timeoutMs: seconds * 1000,
     });
-    if (!daemon || !runtime.adapter.python)
+    if (!daemon)
       throw new Error("Shared Serena is unavailable; run oma doctor");
+    attached = true;
     const args = [
       join(SERENA_ASSETS, "dart_check.py"),
       "--root",
@@ -68,7 +75,7 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
       ...(options.staged ? ["--staged"] : []),
     ];
     return await new Promise<number>((resolveResult, reject) => {
-      const child = spawn(runtime.adapter.python as string, args, {
+      const child = spawn(python, args, {
         cwd: root,
         stdio: "inherit",
       });
@@ -91,7 +98,7 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
     );
     return 2;
   } finally {
-    detachClient(key);
+    if (attached) detachClient(key);
   }
 }
 

@@ -741,6 +741,30 @@ describe("ensureSerenaDaemon", () => {
     expect(handle).toBeNull();
   });
 
+  it("releases a timed-out startup lease while keeping the starting daemon", async () => {
+    const root = "/slow-start";
+    const context = "ide";
+    const key = daemonKey(root, context);
+    const spawnDaemon = vi.fn(() => process.pid);
+    const handle = await ensureSerenaDaemon({
+      root,
+      context,
+      timeoutMs: 250,
+      pollIntervalMs: 10,
+      spawnDaemon,
+      probe: async () => false,
+      listDaemons: noDaemons,
+    });
+
+    expect(handle).toBeNull();
+    expect(spawnDaemon).toHaveBeenCalledTimes(1);
+    expect(readRegistry()[key]).toMatchObject({
+      pid: process.pid,
+      clients: [],
+      idleSince: expect.any(String),
+    });
+  });
+
   it("handles a missing serena executable without an unhandled spawn error", async () => {
     const originalPath = process.env.PATH;
     const emptyBin = join(work, "empty-bin");
@@ -992,7 +1016,7 @@ describe("daemon lifecycle", () => {
 });
 
 describe("reclaimIdleDaemons — actually stopping a daemon", () => {
-  it("SIGTERMs an abandoned daemon and forgets it", async () => {
+  it("keeps a terminating daemon until a sweep confirms it has exited", async () => {
     // The kill is injected rather than spawning a real victim process: a live
     // child handle inside a vitest worker is exactly what wedged worker
     // teardown on slow CI runners ("Timeout terminating forks worker"). The
@@ -1015,54 +1039,92 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
     detachClient(key);
 
     const kills: Array<{ pid: number; signal: string }> = [];
-    const reclaimed = reclaimIdleDaemons(
-      Date.now() + DAEMON_IDLE_GRACE_MS + 1,
-      (pid, signal) => kills.push({ pid, signal }),
-      () => [
-        {
-          pid: process.pid,
-          port: readRegistry()[key]?.port ?? 0,
-          root: "/abandoned",
-          context: "ide",
-        },
-      ],
-    );
+    const kill = (pid: number, signal: string) => kills.push({ pid, signal });
+    const record = readRegistry()[key];
+    if (!record) throw new Error("Missing fixture daemon");
+    const scan = () => [record];
+    const now = Date.now() + DAEMON_IDLE_GRACE_MS + 1;
 
-    expect(reclaimed.map((r) => r.root)).toEqual(["/abandoned"]);
+    expect(reclaimIdleDaemons(now, kill, scan)).toEqual([]);
+    expect(reclaimIdleDaemons(now + 1, kill, scan)).toEqual([]);
     expect(kills).toEqual([{ pid: process.pid, signal: "SIGTERM" }]);
+    expect(readRegistry()[key]).toEqual({
+      ...record,
+      stoppingAt: new Date(now).toISOString(),
+    });
+
+    expect(reclaimIdleDaemons(now + 10_000, kill, scan)).toEqual([]);
+    expect(kills.at(-1)).toEqual({ pid: process.pid, signal: "SIGKILL" });
+    vi.spyOn(process, "kill").mockImplementationOnce(() => {
+      throw Object.assign(new Error("daemon exited"), { code: "ESRCH" });
+    });
+    const reclaimed = reclaimIdleDaemons(now + 10_001, kill, noDaemons);
+    expect(reclaimed.map((r) => r.root)).toEqual(["/abandoned"]);
     expect(readRegistry()[key]).toBeUndefined();
   });
 
-  it("still forgets the daemon when the kill itself fails", () => {
-    // The process can die between the liveness check and the signal; a throw
-    // from kill must not leave a zombie registration behind.
+  it("retains the original live registry record when the signal fails", () => {
     const now = Date.now();
     mkdirSync(omaStateDir(), { recursive: true });
+    const key = daemonKey("/live", "ide");
+    const record = {
+      root: "/live",
+      context: "ide",
+      port: 12440,
+      pid: process.pid,
+      startedAt: new Date(now).toISOString(),
+      clients: [],
+      idleSince: new Date(now - DAEMON_IDLE_GRACE_MS - 1).toISOString(),
+      runtimeRevision: "original",
+    };
     writeFileSync(
       join(omaStateDir(), "serena-daemons.json"),
-      JSON.stringify({
-        [daemonKey("/gone", "ide")]: {
-          root: "/gone",
-          context: "ide",
-          port: 12440,
-          pid: process.pid,
-          startedAt: new Date(now).toISOString(),
-          clients: [],
-          idleSince: new Date(now - DAEMON_IDLE_GRACE_MS - 1).toISOString(),
-        },
-      }),
+      JSON.stringify({ [key]: record }),
     );
 
     const reclaimed = reclaimIdleDaemons(
       now,
       () => {
-        throw new Error("ESRCH");
+        throw Object.assign(new Error("permission denied"), { code: "EPERM" });
       },
-      () => [{ pid: process.pid, port: 12440, root: "/gone", context: "ide" }],
+      () => [record],
     );
 
-    expect(reclaimed.map((r) => r.root)).toEqual(["/gone"]);
-    expect(readRegistry()[daemonKey("/gone", "ide")]).toBeUndefined();
+    expect(reclaimed).toEqual([]);
+    expect(readRegistry()[key]).toEqual(record);
+  });
+
+  it("does not attach if a terminating sweep wins the lease during a probe", async () => {
+    const root = "/stopping";
+    const key = daemonKey(root, "ide");
+    await ensureSerenaDaemon({ root, context: "ide", ...fakeFleet() });
+    detachClient(key);
+    const record = readRegistry()[key];
+    if (!record) throw new Error("Missing fixture daemon");
+    const scan = () => [record];
+    const kill = vi.fn();
+    const probe = vi.fn(async () => {
+      reclaimIdleDaemons(Date.now() + DAEMON_IDLE_GRACE_MS + 1, kill, scan);
+      return true;
+    });
+    const spawnDaemon = vi.fn(() => process.pid);
+
+    const handle = await ensureSerenaDaemon({
+      root,
+      context: "ide",
+      listDaemons: scan,
+      probe,
+      spawnDaemon,
+      timeoutMs: 250,
+      pollIntervalMs: 10,
+    });
+
+    expect(handle).toBeNull();
+    expect(kill).toHaveBeenCalledExactlyOnceWith(process.pid, "SIGTERM");
+    expect(probe).toHaveBeenCalledTimes(1);
+    expect(spawnDaemon).not.toHaveBeenCalled();
+    expect(readRegistry()[key]?.clients).toEqual([]);
+    expect(readRegistry()[key]?.stoppingAt).toBeDefined();
   });
 
   it("never signals a PID whose current command is not the registered daemon", () => {
@@ -1372,6 +1434,17 @@ describe("ensureSerenaDaemon — a registered daemon that is alive but not answe
 });
 
 describe("parseRunningDaemons", () => {
+  it("keeps unquoted spaces in a POSIX project argument", () => {
+    const root = "/Users/me/My Work/REPL project";
+    expect(
+      parseRunningDaemons(
+        `202 serena start-mcp-server --transport streamable-http --port 12390 --project ${root} --context oma --agent-interface repl`,
+      ),
+    ).toEqual([
+      { pid: 202, port: 12390, root, context: "oma", agentInterface: "repl" },
+    ]);
+  });
+
   it("distinguishes tools and REPL servers for the same project", () => {
     const [tools, repl] = parseRunningDaemons(
       "201 serena start-mcp-server --transport streamable-http --port 12389 --project /tmp/app --context oma --agent-interface tools\n" +
@@ -1545,6 +1618,7 @@ describe("reclaimIdleDaemons — daemons missing from the registry", () => {
   });
 
   it("reclaims an adopted daemon nobody comes back for", () => {
+    const key = daemonKey("/proj", "ide");
     const now = Date.now();
     const kills: number[] = [];
     const scan = () => [running(process.pid, 12389)];
@@ -1556,8 +1630,9 @@ describe("reclaimIdleDaemons — daemons missing from the registry", () => {
       scan,
     );
 
-    expect(reclaimed.map((r) => r.port)).toEqual([12389]);
+    expect(reclaimed).toEqual([]);
     expect(kills).toEqual([process.pid]);
+    expect(readRegistry()[key]?.stoppingAt).toBeDefined();
   });
 
   it("parks a duplicate beside the registered daemon and ages it out", async () => {
@@ -1590,9 +1665,14 @@ describe("reclaimIdleDaemons — daemons missing from the registry", () => {
       (pid) => kills.push(pid),
       scan,
     );
-    expect(reclaimed.map((r) => r.pid)).toEqual([process.ppid]);
+    expect(reclaimed).toEqual([]);
     expect(kills).toEqual([process.ppid]);
     expect(readRegistry()[key]?.pid).toBe(process.pid);
+    expect(
+      Object.values(readRegistry()).find(
+        (record) => record.pid === process.ppid,
+      )?.stoppingAt,
+    ).toBeDefined();
   });
 
   it("does not re-adopt a daemon that is already registered", async () => {

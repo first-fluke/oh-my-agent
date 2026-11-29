@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -14,10 +21,25 @@ import { collectSerenaDaemonCheck } from "./serena-daemons.js";
 
 let home: string;
 
-function writeRegistry(records: Record<string, unknown>): void {
-  const dir = join(home, ".config", "oma");
+function writeRegistry(
+  records: Record<string, unknown>,
+  dir = join(home, ".config", "oma"),
+): string {
   mkdirSync(dir, { recursive: true });
-  writeFileSync(join(dir, "serena-daemons.json"), JSON.stringify(records));
+  const path = join(dir, "serena-daemons.json");
+  writeFileSync(path, JSON.stringify(records));
+  return path;
+}
+
+function liveRegistration(root: string, port: number) {
+  return {
+    root,
+    context: "oma",
+    port,
+    pid: process.pid,
+    startedAt: new Date().toISOString(),
+    clients: [process.pid],
+  };
 }
 
 beforeEach(() => {
@@ -113,4 +135,88 @@ describe("collectSerenaDaemonCheck", () => {
     expect(check.daemons[0]?.pendingReclaim).toBe(false);
     expect(check.issues).toEqual([]);
   });
+
+  it("reports both active registries without changing their records or locks", () => {
+    const legacy = join(home, ".config", "oma");
+    const canonical = join(home, ".oma", "state", "serena");
+    _setOmaStateDirForTests(canonical, legacy);
+    const active = liveRegistration("/active", 12356);
+    const legacyRecords = { legacy: active };
+    const canonicalRecords = {
+      canonical: liveRegistration("/new", 12357),
+      dead: { ...active, pid: 2 ** 30, clients: [] },
+    };
+    const legacyPath = writeRegistry(legacyRecords, legacy);
+    const canonicalPath = writeRegistry(canonicalRecords, canonical);
+    const staleLock = join(canonical, "serena-daemons.lock");
+    writeFileSync(staleLock, "");
+    utimesSync(staleLock, new Date(0), new Date(0));
+
+    const check = collectSerenaDaemonCheck();
+
+    expect(check.prunedCount).toBe(0);
+    expect(check.daemons).toMatchObject([
+      { root: "/new", registry: "canonical", pidAlive: true, liveClients: 1 },
+      { root: "/active", registry: "legacy", pidAlive: true, liveClients: 1 },
+    ]);
+    expect(check.registries).toMatchObject([
+      {
+        path: canonicalPath,
+        status: "active",
+        registeredDaemons: 2,
+        liveDaemons: 1,
+        lockHeld: false,
+      },
+      {
+        path: legacyPath,
+        status: "active",
+        registeredDaemons: 1,
+        liveDaemons: 1,
+        lockHeld: false,
+      },
+    ]);
+    expect(check.issues).toEqual([
+      expect.stringContaining("oma home migrate --dry-run"),
+    ]);
+    expect(readFileSync(legacyPath, "utf8")).toBe(
+      JSON.stringify(legacyRecords),
+    );
+    expect(readFileSync(canonicalPath, "utf8")).toBe(
+      JSON.stringify(canonicalRecords),
+    );
+    expect(readFileSync(staleLock, "utf8")).toBe("");
+  });
+
+  it.each(["legacy", "canonical"] as const)(
+    "reports the readable registry when the %s registry is unreadable",
+    (location) => {
+      const legacy = join(home, ".config", "oma");
+      const canonical = join(home, ".oma", "state", "serena");
+      _setOmaStateDirForTests(canonical, legacy);
+      const readable = location === "legacy" ? canonical : legacy;
+      const unreadable = location === "legacy" ? legacy : canonical;
+      const good = { daemon: liveRegistration("/readable", 12358) };
+      const goodPath = writeRegistry(good, readable);
+      const badPath = writeRegistry({}, unreadable);
+      writeFileSync(badPath, "invalid JSON");
+
+      const check = collectSerenaDaemonCheck();
+
+      expect(check.prunedCount).toBe(0);
+      expect(check.daemons).toMatchObject([{ root: "/readable" }]);
+      expect(check.registries).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: goodPath, status: "active" }),
+          expect.objectContaining({
+            path: badPath,
+            status: "unreadable",
+            registeredDaemons: null,
+          }),
+        ]),
+      );
+      expect(check.issues).toEqual([expect.stringContaining(badPath)]);
+      expect(readFileSync(goodPath, "utf8")).toBe(JSON.stringify(good));
+      expect(readFileSync(badPath, "utf8")).toBe("invalid JSON");
+    },
+  );
 });

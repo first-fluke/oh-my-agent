@@ -18,6 +18,7 @@ export interface SerenaAdapterDoctorCheck {
 
 export function collectSerenaAdapterCheck(
   root: string,
+  registryBlocked = false,
 ): SerenaAdapterDoctorCheck {
   const result: SerenaAdapterDoctorCheck = {
     applicable: false,
@@ -37,7 +38,9 @@ export function collectSerenaAdapterCheck(
         `Dart adapter ${result.adapter.status}: ${result.adapter.error ?? "run oma serena setup"}`,
       );
     }
-    const record = readRegistry()[daemonKey(root, "oma", "repl")];
+    const record = registryBlocked
+      ? undefined
+      : readRegistry()[daemonKey(root, "oma", "repl")];
     if (
       record &&
       record.runtimeRevision !== serenaRuntimeRevision(root, result.adapter)

@@ -158,11 +158,12 @@ export function probePort(port: number): Promise<boolean> {
 }
 
 function isAlive(pid: number): boolean {
+  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
   try {
     process.kill(pid, 0);
     return true;
-  } catch {
-    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
   }
 }
 
@@ -213,6 +214,19 @@ export const BUSY_DAEMON_WAIT_MS = 20_000;
  */
 export const UNRESPONSIVE_DAEMON_MIN_AGE_MS = 60_000;
 
+/** Give a signalled idle daemon time to exit before forcing termination. */
+const DAEMON_STOP_GRACE_MS = 5_000;
+
+function waitingForDaemonExit(
+  record: DaemonRecord | undefined,
+  nowMs = Date.now(),
+): boolean {
+  return (
+    record?.stoppingAt !== undefined &&
+    nowMs - Date.parse(record.stoppingAt) < DAEMON_STOP_GRACE_MS
+  );
+}
+
 /** Default sweep interval for the fallback background GC watcher. */
 export const GC_WATCHER_INTERVAL_MS = 5 * 60_000;
 
@@ -239,6 +253,19 @@ export interface DaemonHandle {
   started: boolean;
   /** Previous PID terminated when recovering an unresponsive daemon. */
   recoveredFromPid?: number;
+}
+
+type DaemonIdentity = Pick<DaemonRecord, "pid" | "port" | "startedAt">;
+
+function isSameDaemon(
+  record: DaemonIdentity,
+  expected: DaemonIdentity,
+): boolean {
+  return (
+    record.pid === expected.pid &&
+    record.port === expected.port &&
+    record.startedAt === expected.startedAt
+  );
 }
 
 /** Launch a detached serena HTTP server. Returns its pid, or null if spawn failed. */
@@ -403,10 +430,19 @@ export async function ensureSerenaDaemon(
   let recoveredFromPid: number | undefined;
 
   const urlFor = (port: number) => `http://127.0.0.1:${port}/mcp`;
-  const reuse = (port: number): DaemonHandle => {
-    attachClient(key);
-    return { url: urlFor(port), port, started: false };
-  };
+  const reuse = (probed: DaemonRecord): DaemonHandle | null =>
+    withRegistryLock((registry) => {
+      const record = registry[key];
+      if (
+        !record ||
+        record.stoppingAt ||
+        !isSameDaemon(record, probed) ||
+        !isAlive(record.pid)
+      )
+        return null;
+      attachClientTo(record);
+      return { url: urlFor(record.port), port: record.port, started: false };
+    });
   const canReuseActiveRuntime = (record: DaemonRecord): boolean =>
     isAlive(record.pid) && (record.clients ?? []).some(isAlive);
 
@@ -422,8 +458,21 @@ export async function ensureSerenaDaemon(
   while (Date.now() < deadline) {
     // Fast path: a live registration that still answers.
     const known = readRegistry()[key];
-    if (!opts.runtimeRevision && known && (await probe(known.port)))
-      return reuse(known.port);
+    if (known && waitingForDaemonExit(known) && isAlive(known.pid)) {
+      await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
+      continue;
+    }
+    if (
+      !opts.runtimeRevision &&
+      known &&
+      !known.stoppingAt &&
+      isAlive(known.pid) &&
+      (await probe(known.port))
+    ) {
+      const handle = reuse(known);
+      if (handle) return handle;
+      continue;
+    }
 
     // Registered, alive, not answering: still starting (another session
     // spawned it moments ago), busy (main thread pinned by a long tool call),
@@ -434,6 +483,7 @@ export async function ensureSerenaDaemon(
     let unresponsivePid: number | undefined;
     if (
       known &&
+      !known.stoppingAt &&
       isAlive(known.pid) &&
       (!opts.runtimeRevision ||
         known.runtimeRevision === opts.runtimeRevision ||
@@ -445,7 +495,11 @@ export async function ensureSerenaDaemon(
         probe,
         pollIntervalMs,
       );
-      if (outcome === "up" && !opts.runtimeRevision) return reuse(known.port);
+      if (outcome === "up" && !opts.runtimeRevision) {
+        const handle = reuse(known);
+        if (handle) return handle;
+        continue;
+      }
       if (outcome === "unresponsive") {
         if (
           !recoveredPids.has(known.pid) &&
@@ -463,16 +517,19 @@ export async function ensureSerenaDaemon(
     const release = await waitForLock(Math.min(timeoutMs, 30_000));
     if (!release) return null;
 
-    let spawned: { port: number; pid: number } | null = null;
+    let spawned: DaemonRecord | null = null;
     try {
       // Re-check under the lock: another session may have just started it.
       const registry = readRegistry();
       let current: DaemonRecord | undefined = registry[key];
+      if (current && waitingForDaemonExit(current) && isAlive(current.pid))
+        continue;
       if (
         current &&
-        opts.runtimeRevision &&
-        current.runtimeRevision !== opts.runtimeRevision &&
-        !canReuseActiveRuntime(current)
+        (current.stoppingAt ||
+          (opts.runtimeRevision &&
+            current.runtimeRevision !== opts.runtimeRevision &&
+            !canReuseActiveRuntime(current)))
       ) {
         if (isAlive(current.pid)) {
           const matches = (opts.listDaemons ?? listRunningDaemons)().some(
@@ -489,7 +546,7 @@ export async function ensureSerenaDaemon(
         writeRegistry(registry);
         current = undefined;
       }
-      if (current && (await probe(current.port))) {
+      if (current && isAlive(current.pid) && (await probe(current.port))) {
         attachClientTo(current);
         writeRegistry(registry);
         return {
@@ -553,7 +610,7 @@ export async function ensureSerenaDaemon(
         : spawnFn(port, root, context);
       if (pid === null) return null;
 
-      registry[key] = {
+      spawned = {
         root,
         context,
         ...(agentInterface ? { agentInterface } : {}),
@@ -563,8 +620,8 @@ export async function ensureSerenaDaemon(
         runtimeRevision: opts.runtimeRevision,
         clients: [process.pid],
       };
+      registry[key] = spawned;
       writeRegistry(registry);
-      spawned = { port, pid };
     } finally {
       // Release before the startup wait: the record is written, so a peer
       // arriving now sees a live pid and waits on it rather than spawning.
@@ -587,15 +644,17 @@ export async function ensureSerenaDaemon(
         // Died during startup (bad project.yml, missing binary, port race).
         // Forget it only while the registration is still ours: if the record
         // now points at another live process, that one is the daemon.
-        const pid = spawned.pid;
+        const expected = spawned;
         withRegistryLock((registry) => {
-          if (registry[key]?.pid === pid) delete registry[key];
+          const record = registry[key];
+          if (record && isSameDaemon(record, expected)) delete registry[key];
         });
         return null;
       }
       await new Promise((r) => setTimeout(r, pollIntervalMs));
     }
 
+    detachClient(key, process.pid, spawned);
     return null;
   }
 
@@ -647,17 +706,22 @@ export interface RunningDaemon {
 // path may arrive as `"C:\Users\Jane Doe\app"`.
 const DAEMON_COMMAND_PATTERN =
   /serena\S*\s+start-mcp-server\b(?=.*--transport\s+streamable-http\b)(?=.*--port\s+(\d+))(?=.*--project\s+("[^"]*"|\S+))(?=.*--context\s+(\S+))/;
+// POSIX ps flattens argv without quotes. OMA passes --context after --project.
+const POSIX_PROJECT_PATTERN = /(?:^|\s)--project\s+(.+?)\s+--context\s+\S+/;
 
 function matchDaemonCommand(
   pid: number,
   command: string,
+  posix = false,
 ): RunningDaemon | null {
   const [, portText, rawRoot, context] =
     command.match(DAEMON_COMMAND_PATTERN) ?? [];
   if (!portText || !rawRoot || !context) return null;
   const port = Number.parseInt(portText, 10);
   if (port < PORT_BASE || port >= PORT_BASE + PORT_RANGE) return null;
-  const root = rawRoot.replace(/^"(.*)"$/, "$1");
+  const project =
+    (posix && POSIX_PROJECT_PATTERN.exec(command)?.[1]) || rawRoot;
+  const root = project.replace(/^"(.*)"$/, "$1");
   const agentInterface =
     /(?:^|\s)--agent-interface(?:\s+|=)(tools|repl)\b/.exec(command)?.[1];
   return {
@@ -672,7 +736,7 @@ function matchDaemonCommand(
 }
 
 /**
- * Parse `ps -axo pid,command` output for daemons shaped like the ones
+ * Parse `ps -ww -axo pid,command` output for daemons shaped like the ones
  * {@link spawnDaemonProcess} launches: HTTP transport, pinned project, a port
  * inside our window. Pure, so the scan is testable without a process table.
  */
@@ -682,7 +746,11 @@ export function parseRunningDaemons(psOutput: string): RunningDaemon[] {
     const row = line.trim().match(/^(\d+)\s+(.*)$/);
     const [, pidText, command] = row ?? [];
     if (!pidText || !command) continue;
-    const daemon = matchDaemonCommand(Number.parseInt(pidText, 10), command);
+    const daemon = matchDaemonCommand(
+      Number.parseInt(pidText, 10),
+      command,
+      true,
+    );
     if (daemon) found.push(daemon);
   }
   return found;
@@ -740,7 +808,7 @@ export function listRunningDaemons(
       );
       return parseWindowsDaemons(result.stdout ?? "");
     }
-    const result = spawnSync("ps", ["-axo", "pid,command"], {
+    const result = spawnSync("ps", ["-ww", "-axo", "pid,command"], {
       encoding: "utf-8",
       timeout: 5_000,
     });
@@ -818,7 +886,7 @@ export const DAEMON_IDLE_GRACE_MS = 10 * 60_000;
 export function attachClient(key: string, pid = process.pid): void {
   withRegistryLock((registry) => {
     const record = registry[key];
-    if (record) attachClientTo(record, pid);
+    if (record && !record.stoppingAt) attachClientTo(record, pid);
   });
 }
 
@@ -835,11 +903,21 @@ function attachClientTo(record: DaemonRecord, pid = process.pid): void {
  * idle; reclamation itself is left to {@link reclaimIdleDaemons} so a quick
  * restart can re-attach inside the grace period.
  */
-export function detachClient(key: string, pid = process.pid): void {
+export function detachClient(
+  key: string,
+  pid = process.pid,
+  expected?: DaemonIdentity,
+): void {
   try {
     withRegistryLock((registry) => {
       const record = registry[key];
-      if (!record) return;
+      if (
+        !record ||
+        record.stoppingAt ||
+        !record.clients?.includes(pid) ||
+        (expected && !isSameDaemon(record, expected))
+      )
+        return;
 
       const clients = (record.clients ?? []).filter(
         (client) => client !== pid && isAlive(client),
@@ -867,8 +945,8 @@ export function detachClient(key: string, pid = process.pid): void {
  */
 export function reclaimIdleDaemons(
   nowMs = Date.now(),
-  kill: (pid: number, signal: NodeJS.Signals) => void = (pid) => {
-    terminateDaemonTree(pid);
+  kill: (pid: number, signal: NodeJS.Signals) => void = (pid, signal) => {
+    terminateDaemonTree(pid, process.platform, signal);
   },
   listDaemons: () => RunningDaemon[] = listRunningDaemons,
   /** The acquiring caller handles this key's stop-and-wait under its startup lock. */
@@ -886,10 +964,11 @@ export function reclaimIdleDaemons(
 
     for (const [key, record] of Object.entries(registry)) {
       if (!isAlive(record.pid)) {
+        if (record.stoppingAt) reclaimed.push(record);
         delete registry[key];
         continue;
       }
-      if (key === protectedKey) continue;
+      if (key === protectedKey || waitingForDaemonExit(record, nowMs)) continue;
 
       const clients = (record.clients ?? []).filter(isAlive);
       if (clients.length > 0) {
@@ -919,12 +998,15 @@ export function reclaimIdleDaemons(
       if (!sameDaemon) continue;
 
       try {
-        kill(record.pid, "SIGTERM");
+        kill(record.pid, record.stoppingAt ? "SIGKILL" : "SIGTERM");
+        record.stoppingAt = new Date(nowMs).toISOString();
       } catch {
-        // already gone
+        // A signal can race with exit, or fail while the daemon stays alive.
       }
-      reclaimed.push(record);
-      delete registry[key];
+      if (!isAlive(record.pid)) {
+        reclaimed.push(record);
+        delete registry[key];
+      }
     }
 
     sweepDaemonLogs(registry, running, nowMs);

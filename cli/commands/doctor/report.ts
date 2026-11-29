@@ -177,9 +177,13 @@ export async function collectDoctorReport(
   const skillEval = computeEvalCoverage(root, skillAudit.skillCount);
   const agentMemory = await collectAgentMemoryCheck(root);
   const providers = await collectProviderCheck(root, agentMemory.status);
-  const serenaReap = collectSerenaReapCheck(cwd);
   const serenaDaemons = collectSerenaDaemonCheck();
-  const serenaAdapter = collectSerenaAdapterCheck(resolveProjectRoot(cwd));
+  const registryBlocked = serenaDaemons.registries !== undefined;
+  const serenaReap = collectSerenaReapCheck(cwd, registryBlocked);
+  const serenaAdapter = collectSerenaAdapterCheck(
+    resolveProjectRoot(cwd),
+    registryBlocked,
+  );
   const state = collectStateDoctorCheck(root);
   // The full lineage stays in `oma skill promotions --all`; doctor keeps the
   // figures and the latest line per skill.

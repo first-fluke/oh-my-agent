@@ -3,7 +3,10 @@ import { lstatSync, readFileSync, unlinkSync } from "node:fs";
 export const SERENA_LOCK_STALE_MS = 60_000;
 
 /** Keep in-progress PID writes held and reclaim abandoned empty locks. */
-export function isSerenaLockActive(path: string): boolean {
+export function isSerenaLockActive(
+  path: string,
+  options: { readOnly?: boolean } = {},
+): boolean {
   try {
     const previous = lstatSync(path);
     if (!previous.isFile()) throw new Error("Invalid Serena lock file");
@@ -11,6 +14,7 @@ export function isSerenaLockActive(path: string): boolean {
     if (content.trim() === "") {
       // Exclusive creation precedes the PID write; a fresh empty file is held.
       if (Date.now() - previous.mtimeMs <= SERENA_LOCK_STALE_MS) return true;
+      if (options.readOnly) return false;
       const current = lstatSync(path);
       if (
         !current.isFile() ||

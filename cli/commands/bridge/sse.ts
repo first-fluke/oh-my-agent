@@ -17,17 +17,16 @@ export function parseSSEStream(
 
     for (const part of parts) {
       const lines = part.split("\n");
-      let eventData = "";
+      const eventData: string[] = [];
 
       for (const line of lines) {
         if (line.startsWith("data:")) {
-          eventData += line.slice(5).trim();
+          eventData.push(line.slice(5).replace(/^ /, ""));
         }
       }
 
-      if (eventData) {
-        onMessage(eventData);
-      }
+      const data = eventData.join("\n");
+      if (data.trim()) onMessage(data);
     }
   });
 }

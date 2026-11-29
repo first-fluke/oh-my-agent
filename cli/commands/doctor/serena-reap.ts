@@ -40,7 +40,10 @@ import type { SerenaReapDoctorCheck } from "./types.js";
  *
  * Design: docs/plans/designs/021-serena-memory-reaper.md §T1-3, T2-2
  */
-export function collectSerenaReapCheck(cwd: string): SerenaReapDoctorCheck {
+export function collectSerenaReapCheck(
+  cwd: string,
+  registryBlocked = false,
+): SerenaReapDoctorCheck {
   // 1. Run ps and scan logs
   const psOutput = runPs();
   const logEntries = scanSerenaLogs();
@@ -57,13 +60,15 @@ export function collectSerenaReapCheck(cwd: string): SerenaReapDoctorCheck {
   // daemon pids are passed so the KEEP/REAP labels shown here match what an
   // actual `oma serena reap` would do.
   const nowMs = Date.now();
-  const targets = computeReapTargets(
-    roots,
-    config,
-    undefined,
-    nowMs,
-    daemonPidsWithLiveClients(),
-  );
+  const targets = registryBlocked
+    ? []
+    : computeReapTargets(
+        roots,
+        config,
+        undefined,
+        nowMs,
+        daemonPidsWithLiveClients(),
+      );
 
   // 5. Aggregate RSS
   const totalLspRssMb = roots.reduce(

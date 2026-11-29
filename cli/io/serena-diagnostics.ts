@@ -136,6 +136,7 @@ export function existingSerenaDiagnostics(
         resolve(entry.root) === canonical &&
         entry.context === "oma" &&
         entry.agentInterface === "repl" &&
+        !entry.stoppingAt &&
         Number.isInteger(entry.port) &&
         entry.port > 0 &&
         entry.port <= 65535 &&
