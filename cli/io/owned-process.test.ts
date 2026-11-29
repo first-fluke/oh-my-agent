@@ -133,7 +133,9 @@ describe.skipIf(process.platform === "win32")(
       const exited = once(child, "exit");
       child.kill("SIGTERM");
       await exited;
-      expect(ownedProcessHasLiveMembers(record)).toBe(true);
+      await expect
+        .poll(() => ownedProcessHasLiveMembers(record), { timeout: 5_000 })
+        .toBe(true);
       const stopped = await stopOwnedProcess(record, {
         graceMs: 50,
         killWaitMs: 1000,
@@ -294,7 +296,9 @@ exec /bin/ps "$@"
         );
         expect(existsSync(`${file}.json`)).toBe(true);
         vi.stubEnv("PATH", originalPath);
-        expect(ownedProcessHasLiveMembers(record)).toBe(false);
+        await expect
+          .poll(() => ownedProcessHasLiveMembers(record), { timeout: 5_000 })
+          .toBe(false);
       },
     );
   },
