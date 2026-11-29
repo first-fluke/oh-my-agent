@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.2...cli-v25.0.3) (2026-11-29)
+
+
+### Bug Fixes
+
+* **serena:** recover shared bridge sessions and daemons ([5662b2f](https://github.com/first-fluke/oh-my-agent/commit/5662b2fd01f7348a4e47d134a3e9e668119ccc57))
+
 ## [25.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.1...cli-v25.0.2) (2026-11-29)
 
 
