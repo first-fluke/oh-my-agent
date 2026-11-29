@@ -1,5 +1,16 @@
 # Changelog
 
+## [15.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v14.0.2...web-v15.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** OMA reads YAML configuration only. Run oma update to migrate existing CUE files.
+
+### Features
+
+* **config:** remove CUE configuration support ([f47fe99](https://github.com/first-fluke/oh-my-agent/commit/f47fe992e1c0642d98af31daf5d659d9780f1331))
+
 ## [14.0.2](https://github.com/first-fluke/oh-my-agent/compare/web-v14.0.1...web-v14.0.2) (2026-11-28)
 
 
