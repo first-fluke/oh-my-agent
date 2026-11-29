@@ -315,13 +315,11 @@ describe("mergeRulesIndexForVendor", () => {
     expect(content).toContain("# oh-my-agent");
     expect(content).toContain("## Code Search");
     expect(content).toContain(
-      "Serena MCP is required for code search and discovery.",
+      "Use Serena v2 REPL for code search and discovery.",
     );
+    expect(content).toContain("then call `serena_repl`");
     expect(content).toContain(
-      "confirmed provider exclusions or paths outside this project",
-    );
-    expect(content).toContain(
-      "Native search is only for paths outside this project, ignored paths, or plain non-code content.",
+      "Use native search for plain non-code content, confirmed provider exclusions, and paths outside this project.",
     );
     expect(content).not.toContain("OMA_CI_ALLOW_NATIVE");
     expect(content).toContain("execution-policy.md");

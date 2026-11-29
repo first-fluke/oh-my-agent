@@ -112,44 +112,10 @@ export const OMA_SERENA_BASE_CONTEXTS = [
 const OMA_SERENA_BASE_CONTEXT_SET = new Set<string>(OMA_SERENA_BASE_CONTEXTS);
 export const OMA_SERENA_CONTEXT = "oma" as const;
 
-/**
- * Serena capabilities exposed by OMA's shared code-intelligence context.
- *
- * The allowlist deliberately retains search, diagnostics, and symbol-aware
- * edits. Memory and onboarding are absent because OMA owns session/workflow
- * state under `.agents/`.
- */
-export const OMA_SERENA_FIXED_TOOLS = [
-  "list_dir",
-  "find_file",
-  "search_for_pattern",
-  "get_symbols_overview",
-  "find_symbol",
-  "find_referencing_symbols",
-  "find_implementations",
-  "find_declaration",
-  "get_diagnostics_for_file",
-  "replace_symbol_body",
-  "insert_after_symbol",
-  "insert_before_symbol",
-  "rename_symbol",
-  "safe_delete_symbol",
-  "replace_in_files",
+/** MCP entry points for Serena v2. */
+export const OMA_SERENA_TOOLS = [
   "initial_instructions",
-] as const;
-
-/**
- * The symbol-aware edit tools among {@link OMA_SERENA_FIXED_TOOLS}. Roles that
- * hold no native write tool (reviewers) get these withheld so a tool wildcard
- * for the server does not hand them an edit path.
- */
-export const OMA_SERENA_EDIT_TOOLS = [
-  "replace_symbol_body",
-  "insert_after_symbol",
-  "insert_before_symbol",
-  "rename_symbol",
-  "safe_delete_symbol",
-  "replace_in_files",
+  "serena_repl",
 ] as const;
 
 const OMA_SERENA_LEGACY_CONTEXT_SET = new Set<string>(
@@ -174,15 +140,44 @@ export function serenaStartMcpArgs(context: string): string[] {
     "--context",
     omaSerenaContext(context),
     "--project-from-cwd",
+    "--agent-interface",
+    "repl",
     ...SERENA_NO_MEMORY_MODE_ARGS,
     ...DISABLE_DASHBOARD_OPEN_ARGS,
   ];
+}
+
+/** Upgrade a managed direct launcher while keeping its other settings. */
+export function withSerenaRepl<T extends SerenaMcpServerLike>(entry: T): T {
+  if (
+    entry.command !== "serena" ||
+    !Array.isArray(entry.args) ||
+    serenaContext(entry) !== OMA_SERENA_CONTEXT
+  )
+    return entry;
+  const args = [...entry.args];
+  const index = args.findIndex(
+    (arg) => typeof arg === "string" && /^--agent-interface(?:=|$)/.test(arg),
+  );
+  if (index === -1) args.push("--agent-interface", "repl");
+  else if (args[index] !== "--agent-interface") {
+    args.splice(index, 1, "--agent-interface", "repl");
+  } else if (args[index + 1] !== "repl") {
+    const value = args[index + 1];
+    args.splice(
+      index + 1,
+      typeof value === "string" && !value.startsWith("--") ? 1 : 0,
+      "repl",
+    );
+  } else return entry;
+  return { ...entry, args };
 }
 
 export function serenaDaemonMcpArgs(
   context: string,
   root: string,
   port: number,
+  agentInterface?: SerenaAgentInterface,
 ): string[] {
   return [
     "start-mcp-server",
@@ -196,10 +191,13 @@ export function serenaDaemonMcpArgs(
     root,
     "--context",
     omaSerenaContext(context),
+    ...(agentInterface ? ["--agent-interface", agentInterface] : []),
     ...SERENA_NO_MEMORY_MODE_ARGS,
     ...DISABLE_DASHBOARD_OPEN_ARGS,
   ];
 }
+
+export type SerenaAgentInterface = "tools" | "repl";
 
 export interface SerenaMcpEntry {
   command: string;
@@ -351,7 +349,17 @@ export function hasStaleSerenaTransport(
   if ((mode === "bridge") !== isBridgeSerenaEntry(server)) return true;
   if (hasPinnedLocalSerenaBridge(server)) return true;
   if (!hasOmaSerenaContext(server)) return true;
-  if (mode === "stdio" && !hasSerenaNoMemories(server)) return true;
+  if (mode === "stdio") {
+    if (!hasSerenaNoMemories(server)) return true;
+    const args = Array.isArray(server?.args) ? server.args : [];
+    const index = args.indexOf("--agent-interface");
+    if (
+      serenaContext(server) === OMA_SERENA_CONTEXT &&
+      !args.includes("--agent-interface=repl") &&
+      (index < 0 || args[index + 1] !== "repl")
+    )
+      return true;
+  }
   if (mode === "bridge" && safeGetInstallMode() === "global") {
     const args: unknown[] = Array.isArray(server?.args) ? server.args : [];
     const rootIndex = args.indexOf("--oma-home");
@@ -371,14 +379,21 @@ export function hasStaleSerenaTransport(
   return isBridgeSerenaEntry(server) && server?.command !== "oma";
 }
 
-/** True when a managed launcher selects OMA's shared context. */
+function serenaContext(
+  server: SerenaMcpServerLike | undefined,
+): string | undefined {
+  if (!Array.isArray(server?.args)) return undefined;
+  const index = server.args.indexOf("--context");
+  const context: unknown = index === -1 ? undefined : server.args[index + 1];
+  return typeof context === "string" ? context : undefined;
+}
+
+/** True when the launcher selects the shared context or a custom context. */
 export function hasOmaSerenaContext(
   server: SerenaMcpServerLike | undefined,
 ): boolean {
-  if (!server || !Array.isArray(server.args)) return false;
-  const idx = server.args.indexOf("--context");
-  if (idx === -1 || typeof server.args[idx + 1] !== "string") return false;
-  const context = server.args[idx + 1] as string;
+  const context = serenaContext(server);
+  if (context === undefined) return false;
   // Unknown custom contexts remain user-owned. Built-ins and OMA's superseded
   // per-client contexts are stale; only the shared `oma` context is current.
   return (

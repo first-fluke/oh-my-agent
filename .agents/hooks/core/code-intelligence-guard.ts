@@ -379,11 +379,11 @@ function replacementFor(
   }
   switch (kind) {
     case "grep":
-      return "`mcp__serena__search_for_pattern` (or `find_symbol` / `get_symbols_overview` for symbols)";
+      return "`serena_repl` with `s.fs.search_for_pattern` or `s.lsp.find_symbol`";
     case "glob":
-      return "`mcp__serena__find_file`";
+      return "`serena_repl` with `s.fs.find_file`";
     case "shell":
-      return "`mcp__serena__search_for_pattern` for content and `mcp__serena__find_file` for paths";
+      return "`serena_repl` with `s.fs.search_for_pattern` for content and `s.fs.find_file` for paths";
   }
 }
 

@@ -7,9 +7,9 @@ import { isMap, parseDocument } from "yaml";
 import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
+  reconcileSerenaProjectRepl,
 } from "./serena.js";
 import {
-  DART_PROJECT_TOOL,
   ensureSerenaAdapter,
   type SerenaAdapterStatus,
 } from "./serena-adapter.js";
@@ -21,11 +21,11 @@ const contextConfig = () =>
     "contexts/oma.yml",
   );
 
-export function serenaContextHasDartTool(): boolean {
+export function serenaContextHasRepl(): boolean {
   const path = contextConfig();
   if (!existsSync(path)) return false;
   const tools = parseDocument(readFileSync(path, "utf8")).toJS()?.fixed_tools;
-  return Array.isArray(tools) && tools.includes(DART_PROJECT_TOOL);
+  return Array.isArray(tools) && tools.includes("serena_repl");
 }
 
 function capture(command: string, args: string[], cwd: string): string {
@@ -90,7 +90,11 @@ export function serenaRuntimeRevision(
   adapter: SerenaAdapterStatus,
 ): string {
   const hash = createHash("sha256").update(adapter.revision ?? adapter.status);
-  for (const path of [projectConfig(root), contextConfig()]) {
+  for (const path of [
+    projectConfig(root),
+    join(root, ".serena/project.local.yml"),
+    contextConfig(),
+  ]) {
     hash.update(existsSync(path) ? readFileSync(path) : "missing");
   }
   if (projectUsesDart(root)) {
@@ -107,6 +111,11 @@ export function serenaRuntimeRevision(
 export function prepareSerenaRuntime(root: string, requireDart = false) {
   ensureSerenaDefaultMaxAnswerChars();
   const adapter = ensureSerenaAdapter();
+  if (Number.parseInt(adapter.version ?? "", 10) < 2)
+    throw new Error(
+      "Serena REPL requires Serena v2. Run uv tool upgrade serena-agent --prerelease=allow.",
+    );
+  reconcileSerenaProjectRepl(root);
   const contexts = ensureOmaSerenaContexts(adapter);
   const dart = projectUsesDart(root);
   if (requireDart && !dart)

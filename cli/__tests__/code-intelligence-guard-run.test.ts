@@ -242,7 +242,7 @@ describe("code-intelligence-guard run() — serena configured", () => {
   it("ignores tools outside the search / shell set", async () => {
     expect(await runTool("Read", { file_path: "/x" })).toBeNull();
     expect(await runTool("Edit", { file_path: "/x" })).toBeNull();
-    expect(await runTool("mcp__serena__find_file", {})).toBeNull();
+    expect(await runTool("mcp__serena__serena_repl", {})).toBeNull();
   });
 
   it("ignores non pre_tool events", async () => {

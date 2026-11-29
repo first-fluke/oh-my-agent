@@ -61,7 +61,7 @@ oma doctor --profile
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 에이전트 스폰 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 Serena 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | `oma docs verify`의 동작과 검사 제외 항목입니다. |
-| `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena MCP의 전송 방식과 업데이트 동작입니다. |
+| `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena v2 REPL |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox` 또는 `[]` | 지정하지 않으면 기존 설정 유지 | 연동 설정을 갱신할 때 사용할 브라우저 DevTools MCP를 선택합니다. 명시적인 빈 목록은 선택된 브라우저 항목을 제거합니다. |
 | `video` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [영상 생성](/docs/guide/video-generation) 참고 | 영상 생성 경로, 프로바이더 순서, 출력, 비용, 제한, HyperFrames 갱신 설정입니다. |
 | `image` | 필요한 값만 지정하는 스킬 설정 맵 | 스킬 기본값; [이미지 생성](/docs/guide/image-generation) 참고 | 이미지 벤더, 크기, 품질, 출력, 비교, 비용 설정입니다. |
@@ -84,6 +84,12 @@ oma doctor --profile
 이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. `serena_reaper` 파서는 위에 나온 snake_case 키만 읽고 camelCase는 무시합니다. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.
 
 ## 중첩 객체의 키와 기본값 {#exact-nested-objects}
+
+### Serena v2 REPL {#serena-v2-repl}
+
+OMA는 기존 `serena` MCP 서버의 `serena_repl`을 사용합니다. `mode: bridge`는 프로젝트마다 서버 하나를 공유하고, `mode: stdio`는 세션마다 서버를 실행합니다. OMA는 `.serena/project.yml`과 `.serena/project.local.yml`의 기존 `agent_interface: tools` 설정을 `REPL`로 바꿉니다. 업데이트 후 `oma link`를 실행하면 기존 호스트 설정이 갱신됩니다.
+
+`initial_instructions`에서 받은 `session` ID를 `serena_repl`에 전달하세요. `s.info("fs", "lsp", "edit")`로 API를 찾고, 관련 작업을 한 번에 실행한 뒤 마지막 Python 표현식으로 결과를 반환합니다. [Serena v2 REPL](https://oraios.github.io/serena/01-about/035_tools.html#serena-s-repl-code-execution-based-interface)
 
 ### 프로바이더 {#providers}
 

@@ -90,7 +90,17 @@ describe("existing Serena diagnostic provider", () => {
                 isError: true,
                 content: [{ type: "text", text: "Unsupported language" }],
               }
-            : { content: [{ type: "text", text: JSON.stringify(grouped) }] };
+            : {
+                content: [
+                  {
+                    type: "text",
+                    text:
+                      rpc.params?.name === "initial_instructions"
+                        ? "Your Serena session id is `123abc`."
+                        : JSON.stringify(grouped),
+                  },
+                ],
+              };
       const response = JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result });
       res.writeHead(200, {
         "content-type": sse ? "text/event-stream" : "application/json",
@@ -113,6 +123,7 @@ describe("existing Serena diagnostic provider", () => {
       project: {
         root,
         context: "oma",
+        agentInterface: "repl",
         port: address.port,
         pid: process.pid,
         startedAt: "fixture",
@@ -151,10 +162,23 @@ describe("existing Serena diagnostic provider", () => {
           .every((request) => request.session === "fixture-session"),
       ).toBe(true);
       expect(requests[2]?.tool).toEqual({
-        name: "get_diagnostics_for_file",
-        arguments: { relative_path: "sample.ts", min_severity: 2 },
+        name: "serena_repl",
+        arguments: {
+          session: expect.stringMatching(/^oma-diagnostics-/),
+          code: 's.lsp.get_diagnostics_for_file("sample.ts", min_severity=2)',
+        },
       });
     });
+
+  it("reuses the REPL namespace for diagnostic reads", async () => {
+    const requests = await start(false);
+    const provider = existingSerenaDiagnostics(root);
+    if (!provider) throw new Error("Fixture provider unavailable");
+    const signal = AbortSignal.timeout(2000);
+    expect(await provider.read("sample.ts", signal)).toHaveLength(1);
+    expect(await provider.read("sample.ts", signal)).toHaveLength(1);
+    expect(requests[3]?.tool).toEqual(requests[2]?.tool);
+  });
 
   it("never substitutes failed diagnostics with an empty result", async () => {
     await start(false, true);

@@ -574,8 +574,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
 
           // --- Optional Serena Binary Upgrade ---
           // On by default; opt out via `serena.auto_update: false` in .agents/oma-config.yaml.
-          // Skip silently if uv is not installed or the upgrade fails — the
-          // serena MCP still works on the previously installed version.
+          // Report upgrade failures and keep the installed version.
           if (loadSerenaConfig(cwd).autoUpdate) {
             try {
               execFileSync(

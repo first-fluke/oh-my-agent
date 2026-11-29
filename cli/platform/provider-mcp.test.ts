@@ -229,11 +229,11 @@ describe("native provider MCP projection", () => {
     const instructions = readFileSync(join(root, "AGENTS.md"), "utf8");
     expect(instructions).toContain("Gortex is the selected");
     expect(instructions).toContain("overrides Serena-specific routing");
-    expect(instructions).not.toContain("Serena MCP is required");
+    expect(instructions).not.toContain("Use Serena v2 REPL");
     select("serena");
     mergeRulesIndexForVendor(root, "codex");
     expect(readFileSync(join(root, "AGENTS.md"), "utf8")).toContain(
-      "Serena MCP is required",
+      "Use Serena v2 REPL",
     );
   });
 });

@@ -18,7 +18,7 @@ import {
   piAgentDir,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
-import { serenaMcpEntry } from "../vendors/serena.js";
+import { serenaMcpEntry, withSerenaRepl } from "../vendors/serena.js";
 
 /** Only native projections are changed. The shipped .agents/mcp.json stays the default template. */
 export function syncProviderMcp(
@@ -99,11 +99,13 @@ export function syncProviderMcp(
             : target.entry === "stdio"
               ? { type: "stdio", ...server }
               : server;
+      const restored =
+        (isRecord(saved) ? saved.serena : undefined) ??
+        doc.get(serenaKey) ??
+        fallback;
       doc.set(
         serenaKey,
-        (isRecord(saved) ? saved.serena : undefined) ??
-          doc.get(serenaKey) ??
-          fallback,
+        isRecord(restored) ? withSerenaRepl(restored) : restored,
       );
       doc.set(gortexKey, isRecord(saved) ? saved.gortex : undefined);
       delete state[target.path];

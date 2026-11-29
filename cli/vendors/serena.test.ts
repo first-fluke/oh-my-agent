@@ -14,6 +14,7 @@ import {
   withSerenaContext,
   withSerenaNoMemories,
   withSerenaProjectFromCwd,
+  withSerenaRepl,
 } from "./serena.js";
 
 afterEach(() => {
@@ -88,6 +89,8 @@ describe("serenaStartMcpArgs", () => {
       "--context",
       "oma",
       "--project-from-cwd",
+      "--agent-interface",
+      "repl",
       "--add-mode",
       "no-memories",
       "--open-web-dashboard",
@@ -155,7 +158,7 @@ describe("withSerenaNoMemories", () => {
     expect(hasStaleSerenaTransport(stale, "stdio")).toBe(true);
     expect(
       hasStaleSerenaTransport(
-        withSerenaContext(withSerenaNoMemories(stale), "ide"),
+        withSerenaRepl(withSerenaContext(withSerenaNoMemories(stale), "ide")),
         "stdio",
       ),
     ).toBe(false);
@@ -167,6 +170,31 @@ describe("withSerenaNoMemories", () => {
       args: ["bridge", "--context", "ide"],
     };
     expect(withSerenaNoMemories(entry)).toBe(entry);
+  });
+});
+
+describe("Serena REPL transport reconciliation", () => {
+  it("updates the shared context while preserving custom contexts", () => {
+    const entry = {
+      command: "serena",
+      args: [
+        "start-mcp-server",
+        "--context",
+        "oma",
+        "--add-mode",
+        "no-memories",
+        "--agent-interface=tools",
+      ],
+    };
+    const custom = withSerenaContext(entry, "my-team-context");
+    const updated = withSerenaRepl(entry);
+
+    expect(hasStaleSerenaTransport(entry, "stdio")).toBe(true);
+    expect(updated.args.slice(-2)).toEqual(["--agent-interface", "repl"]);
+    expect(withSerenaRepl(updated)).toBe(updated);
+    expect(hasStaleSerenaTransport(updated, "stdio")).toBe(false);
+    expect(withSerenaRepl(custom)).toBe(custom);
+    expect(hasStaleSerenaTransport(custom, "stdio")).toBe(false);
   });
 });
 

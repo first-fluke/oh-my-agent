@@ -7,6 +7,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from uuid import uuid4
 
 from mcp import ClientSession
 
@@ -80,14 +81,17 @@ async def run(args):
         read, write = streams[0], streams[1]
         async with ClientSession(read, write) as session:
             await session.initialize()
-            response = await session.call_tool(
-                "get_dart_project_diagnostics",
-                {
-                    "relative_path": package,
-                    "timeout_seconds": args.timeout,
-                },
+            # Serena assigns session state by id. Give each check its own namespace.
+            code = (
+                "from serena.tools.oma_dart import GetDartProjectDiagnosticsTool\n"
+                "cfg = s.cfg.get_current_config.get_implementation_().__self__\n"
+                f"GetDartProjectDiagnosticsTool(cfg._agent).apply({package!r}, {args.timeout})"
             )
-            if response.isError:
+            response = await session.call_tool(
+                "serena_repl",
+                {"session": f"oma-dart-{uuid4().hex}", "code": code},
+            )
+            if getattr(response, "is_error", getattr(response, "isError", False)):
                 raise ValueError("Serena analysis failed: " + str(response.content))
             blocks = [
                 c.text for c in response.content if getattr(c, "type", "") == "text"

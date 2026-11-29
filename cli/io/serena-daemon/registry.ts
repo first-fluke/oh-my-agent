@@ -11,6 +11,7 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { omaPaths } from "../../utils/oma-home.js";
+import type { SerenaAgentInterface } from "../../vendors/serena.js";
 import {
   isSerenaLockActive,
   SERENA_LOCK_STALE_MS as LOCK_STALE_MS,
@@ -126,6 +127,7 @@ function lockPath(): string {
 export interface DaemonRecord {
   root: string;
   context: string;
+  agentInterface?: SerenaAgentInterface;
   port: number;
   pid: number;
   startedAt: string;
@@ -146,8 +148,12 @@ export interface DaemonRecord {
 
 export type DaemonRegistry = Record<string, DaemonRecord>;
 
-export function daemonKey(root: string, context: string): string {
-  return `${root}::${context}`;
+export function daemonKey(
+  root: string,
+  context: string,
+  agentInterface?: SerenaAgentInterface,
+): string {
+  return `${root}::${context}${agentInterface ? `::agent-interface=${agentInterface}` : ""}`;
 }
 
 export function readRegistry(): DaemonRegistry {

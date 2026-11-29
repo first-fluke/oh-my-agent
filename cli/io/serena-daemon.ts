@@ -14,7 +14,10 @@ import {
 import http from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { serenaDaemonMcpArgs } from "../vendors/serena.js";
+import {
+  type SerenaAgentInterface,
+  serenaDaemonMcpArgs,
+} from "../vendors/serena.js";
 import {
   DAEMON_LOG_MAX_BYTES,
   DAEMON_LOG_PATTERN,
@@ -67,9 +70,8 @@ export const STARTUP_PROBE_TIMEOUT_MS = Number.parseInt(
  * 22 tools with it pinned vs 24 without, and `activate_project` answers
  * "Unknown tool"), which makes concurrent sessions safe.
  *
- * Daemons remain keyed by (project root, Serena context) so user-owned custom
- * contexts cannot collide with OMA's shared `oma` context. OMA-managed vendors
- * all converge on the latter.
+ * Daemons are keyed by project, Serena context, and explicit agent interface.
+ * Sessions with different tool surfaces never share a server.
  *
  * Cold-start numbers (measured, serena 1.6.1, this repo): the HTTP port binds
  * ~8s after spawn — Python interpreter + imports — while language-server init
@@ -167,13 +169,19 @@ function isAlive(pid: number): boolean {
 export interface EnsureDaemonOptions {
   root: string;
   context: string;
+  agentInterface?: SerenaAgentInterface;
   runtimeRevision?: string;
   /** Test seam for stopping a verified, unused stale daemon. */
   stopDaemon?: (pid: number) => Promise<void>;
   /** Overall budget for "is it up, else start it and wait". */
   timeoutMs?: number;
   /** Injected for tests. */
-  spawnDaemon?: (port: number, root: string, context: string) => number | null;
+  spawnDaemon?: (
+    port: number,
+    root: string,
+    context: string,
+    agentInterface?: SerenaAgentInterface,
+  ) => number | null;
   /** Injected for tests. */
   probe?: (port: number) => Promise<boolean>;
   /** Poll interval while waiting on a daemon; injected for tests. */
@@ -238,6 +246,7 @@ function spawnDaemonProcess(
   port: number,
   root: string,
   context: string,
+  agentInterface?: SerenaAgentInterface,
 ): number | null {
   mkdirSync(omaStateDir(), { recursive: true });
   // Fresh per start, and O_APPEND so the cleanup sweep can empty it in place
@@ -252,15 +261,19 @@ function spawnDaemonProcess(
 
   // Detached on purpose: the daemon outlives the session that happened to start
   // it, so one client exiting does not tear serena out from under its peers.
-  const child = spawn("serena", serenaDaemonMcpArgs(context, root, port), {
-    cwd: root,
-    detached: true,
-    stdio: ["ignore", log, log],
-    // On Windows a detached console app pops open its own console window;
-    // this suppresses it. No-op elsewhere. (Windows behaviour is untested —
-    // these are the standard flags, but the detach semantics differ.)
-    windowsHide: true,
-  });
+  const child = spawn(
+    "serena",
+    serenaDaemonMcpArgs(context, root, port, agentInterface),
+    {
+      cwd: root,
+      detached: true,
+      stdio: ["ignore", log, log],
+      // On Windows a detached console app pops open its own console window;
+      // this suppresses it. No-op elsewhere. (Windows behaviour is untested —
+      // these are the standard flags, but the detach semantics differ.)
+      windowsHide: true,
+    },
+  );
 
   // A missing executable reports failure asynchronously through `error`.
   // Always consume it: pid is undefined in that case, so the caller can return
@@ -333,7 +346,7 @@ async function stopStaleDaemon(pid: number): Promise<void> {
 }
 
 function matchesRunningDaemon(
-  record: Pick<DaemonRecord, "pid" | "root" | "context" | "port">,
+  record: RunningDaemon,
   proc: RunningDaemon,
 ): boolean {
   const rootMatches =
@@ -344,6 +357,7 @@ function matchesRunningDaemon(
     proc.pid === record.pid &&
     rootMatches &&
     proc.context === record.context &&
+    proc.agentInterface === record.agentInterface &&
     proc.port === record.port
   );
 }
@@ -377,13 +391,13 @@ export async function ensureSerenaDaemon(
   opts: EnsureDaemonOptions,
 ): Promise<DaemonHandle | null> {
   omaStateDir();
-  const { root, context } = opts;
+  const { root, context, agentInterface } = opts;
   const timeoutMs = opts.timeoutMs ?? 120_000;
   const spawnFn = opts.spawnDaemon ?? spawnDaemonProcess;
   const probe = opts.probe ?? probePort;
   const pollIntervalMs = opts.pollIntervalMs ?? STARTUP_CHECK_INTERVAL_MS;
   const busyWaitMs = opts.busyWaitMs ?? BUSY_DAEMON_WAIT_MS;
-  const key = daemonKey(root, context);
+  const key = daemonKey(root, context, agentInterface);
   const deadline = Date.now() + timeoutMs;
   const recoveredPids = new Set<number>();
   let recoveredFromPid: number | undefined;
@@ -534,12 +548,15 @@ export async function ensureSerenaDaemon(
       }
       if (port === null) return null;
 
-      const pid = spawnFn(port, root, context);
+      const pid = agentInterface
+        ? spawnFn(port, root, context, agentInterface)
+        : spawnFn(port, root, context);
       if (pid === null) return null;
 
       registry[key] = {
         root,
         context,
+        ...(agentInterface ? { agentInterface } : {}),
         port,
         pid,
         startedAt: new Date().toISOString(),
@@ -623,6 +640,7 @@ export interface RunningDaemon {
   port: number;
   root: string;
   context: string;
+  agentInterface?: SerenaAgentInterface;
 }
 
 // Windows command lines quote arguments that contain spaces, so a project
@@ -640,7 +658,17 @@ function matchDaemonCommand(
   const port = Number.parseInt(portText, 10);
   if (port < PORT_BASE || port >= PORT_BASE + PORT_RANGE) return null;
   const root = rawRoot.replace(/^"(.*)"$/, "$1");
-  return { pid, port, root, context };
+  const agentInterface =
+    /(?:^|\s)--agent-interface(?:\s+|=)(tools|repl)\b/.exec(command)?.[1];
+  return {
+    pid,
+    port,
+    root,
+    context,
+    ...(agentInterface === "repl" || agentInterface === "tools"
+      ? { agentInterface }
+      : {}),
+  };
 }
 
 /**
@@ -687,7 +715,8 @@ export function parseWindowsDaemons(output: string): RunningDaemon[] {
         parent &&
         parent.port === daemon.port &&
         parent.root === daemon.root &&
-        parent.context === daemon.context
+        parent.context === daemon.context &&
+        parent.agentInterface === daemon.agentInterface
       );
     })
     .map(({ daemon }) => daemon);
@@ -753,10 +782,11 @@ function adoptUnregisteredDaemons(
 
   for (const proc of running) {
     if (registered.has(proc.pid) || !isAlive(proc.pid)) continue;
-    const key = daemonKey(proc.root, proc.context);
+    const key = daemonKey(proc.root, proc.context, proc.agentInterface);
     const record: DaemonRecord = {
       root: proc.root,
       context: proc.context,
+      ...(proc.agentInterface ? { agentInterface: proc.agentInterface } : {}),
       port: proc.port,
       pid: proc.pid,
       startedAt: now,

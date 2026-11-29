@@ -257,9 +257,9 @@ export function primerContext(
   }
   return [
     "[OMA SERENA PRIMER]",
-    "For code work, load deferred Serena tools if needed and read `initial_instructions` once unless already provided.",
-    "Use `find_file` instead of Glob, `search_for_pattern` instead of Grep / recursive shell search, and `find_symbol` / `get_symbols_overview` for symbols. Native searches confined to confirmed provider exclusions or paths outside this project are allowed by the PreToolUse guard.",
-    "Omit `max_answer_chars`; narrow the query if results exceed the limit.",
+    "Load deferred Serena tools and call `initial_instructions` once to get a session ID.",
+    'Use `serena_repl` with that ID. Discover APIs with `s.info("fs", "lsp", "edit")` and return the last Python expression. Batch related operations when useful.',
+    "Use `s.fs.find_file` for paths, `s.fs.search_for_pattern` for content, and `s.lsp.find_symbol` or `s.lsp.get_symbols_overview` for symbols. Native searches confined to confirmed provider exclusions or paths outside this project are allowed by the PreToolUse guard.",
     "If Serena is unavailable or times out, do not retry the MCP call this session. Native search is only for paths outside this project or ignored paths. Do not use it to search project source.",
   ].join("\n");
 }

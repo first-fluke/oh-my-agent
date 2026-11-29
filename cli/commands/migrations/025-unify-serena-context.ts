@@ -1,8 +1,7 @@
 /**
  * Migration 025: converge every OMA-managed Serena client on one context.
  *
- * The shared context is a fixed capability boundary: code search, diagnostics,
- * and symbol-aware edits remain available; memory/onboarding state does not.
+ * Existing launchers and tool catalogs are reconciled to the current interface.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -12,8 +11,9 @@ import type { CliVendor } from "../../types/index.js";
 import { isRecord } from "../../utils/type-guards.js";
 import {
   OMA_SERENA_CONTEXT,
-  OMA_SERENA_FIXED_TOOLS,
+  OMA_SERENA_TOOLS,
   withSerenaContext,
+  withSerenaRepl,
 } from "../../vendors/serena.js";
 import type { Migration } from "./index.js";
 import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
@@ -23,28 +23,6 @@ interface SerenaEntry {
   args?: unknown;
   [key: string]: unknown;
 }
-
-const SERENA_TOOL_GROUPS = {
-  "code-analysis": [
-    "get_symbols_overview",
-    "find_symbol",
-    "find_referencing_symbols",
-    "find_implementations",
-    "find_declaration",
-    "search_for_pattern",
-  ],
-  "code-diagnostics": ["get_diagnostics_for_file"],
-  "code-edit": [
-    "replace_symbol_body",
-    "insert_after_symbol",
-    "insert_before_symbol",
-    "rename_symbol",
-    "safe_delete_symbol",
-    "replace_in_files",
-  ],
-  "file-ops": ["list_dir", "find_file"],
-  "serena-support": ["initial_instructions"],
-} as const;
 
 function migrateSerenaEntry(entry: unknown): SerenaEntry | null {
   if (!isRecord(entry) || !Array.isArray(entry.args)) return null;
@@ -57,7 +35,9 @@ function migrateSerenaEntry(entry: unknown): SerenaEntry | null {
     index !== -1 && typeof entry.args[index + 1] === "string"
       ? entry.args[index + 1]
       : OMA_SERENA_CONTEXT;
-  const migrated = withSerenaContext(entry as SerenaEntry, currentContext);
+  const migrated = withSerenaRepl(
+    withSerenaContext(entry as SerenaEntry, currentContext),
+  );
   return migrated === entry ? null : migrated;
 }
 
@@ -78,19 +58,22 @@ function syncSerenaCatalog(parsed: Record<string, unknown>): boolean {
   if (serena.args[contextIndex + 1] !== OMA_SERENA_CONTEXT) return false;
 
   let changed = false;
-  if (!arraysEqual(serena.available_tools, OMA_SERENA_FIXED_TOOLS)) {
-    serena.available_tools = [...OMA_SERENA_FIXED_TOOLS];
+  if (!arraysEqual(serena.available_tools, OMA_SERENA_TOOLS)) {
+    serena.available_tools = [...OMA_SERENA_TOOLS];
     changed = true;
   }
 
   if (!isRecord(parsed.toolGroups)) return changed;
-  for (const [group, tools] of Object.entries(SERENA_TOOL_GROUPS)) {
-    if (!arraysEqual(parsed.toolGroups[group], tools)) {
-      parsed.toolGroups[group] = [...tools];
-      changed = true;
-    }
-  }
-  for (const obsolete of ["project", "thinking", "memory"]) {
+  for (const obsolete of [
+    "code-analysis",
+    "code-diagnostics",
+    "code-edit",
+    "file-ops",
+    "serena-support",
+    "project",
+    "thinking",
+    "memory",
+  ]) {
     if (obsolete in parsed.toolGroups) {
       delete parsed.toolGroups[obsolete];
       changed = true;
@@ -139,10 +122,40 @@ function migrateTomlFile(path: string): boolean {
   return true;
 }
 
+function migrateSerenaSkillGuidance(cwd: string): string[] {
+  const search =
+    "For Serena, use `find_file`, `search_for_pattern`, `get_symbols_overview`, and `find_symbol`.";
+  const repl =
+    "For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols.";
+  const edits = [
+    ...["backend", "db", "debug", "frontend", "mobile"].map((skill) => ({
+      relative: `oma-${skill}/SKILL.md`,
+      search,
+      repl,
+    })),
+    {
+      relative: "oma-backend/resources/error-playbook.md",
+      search: "check the directory structure with `get_symbols_overview`",
+      repl: "inspect its symbols with `s.lsp.get_symbols_overview` in Serena REPL",
+    },
+  ];
+  const actions: string[] = [];
+  for (const { relative, search, repl } of edits) {
+    const path = join(cwd, ".agents", "skills", relative);
+    if (!existsSync(path)) continue;
+    const content = readFileSync(path, "utf-8");
+    const updated = content.replace(search, repl);
+    if (updated === content) continue;
+    writeFileSync(path, updated, "utf-8");
+    actions.push(`.agents/skills/${relative} (Serena REPL guidance)`);
+  }
+  return actions;
+}
+
 export const migrateUnifiedSerenaContext: Migration = {
   name: "025-unify-serena-context",
   up(cwd: string, ctx?: MigrationContext): string[] {
-    const actions: string[] = [];
+    const actions = migrateSerenaSkillGuidance(cwd);
     const note = "serena context unified";
     const jsonTargets: Array<{
       path: string;

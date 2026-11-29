@@ -49,13 +49,14 @@ describe("migrateUnifiedSerenaContext (025)", () => {
     );
     expect(migrated.mcpServers.serena.args).toContain("oma");
     expect(migrated.mcpServers.serena.args).not.toContain("oma-claude-code");
-    expect(migrated.mcpServers.serena.available_tools).toContain("find_symbol");
-    expect(migrated.mcpServers.serena.available_tools).toContain(
-      "replace_symbol_body",
-    );
-    expect(migrated.mcpServers.serena.available_tools).not.toContain(
-      "write_memory",
-    );
+    expect(migrated.mcpServers.serena.args.slice(-2)).toEqual([
+      "--agent-interface",
+      "repl",
+    ]);
+    expect(migrated.mcpServers.serena.available_tools).toEqual([
+      "initial_instructions",
+      "serena_repl",
+    ]);
     expect(migrateUnifiedSerenaContext.up(root, { vendors: [] })).toEqual([]);
   });
 
@@ -82,6 +83,8 @@ describe("migrateUnifiedSerenaContext (025)", () => {
       "start-mcp-server",
       "--context",
       "oma",
+      "--agent-interface",
+      "repl",
     ]);
   });
 

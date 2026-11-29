@@ -69,7 +69,7 @@ Build, modify, and verify React/Next.js or Angular TypeScript user interfaces th
 
 ### Canonical workflow path
 1. Identify the target route, component, state boundary, design-system constraints, UI requirements, and acceptance criteria. State assumptions where design tokens, i18n sources, or API contracts are unavailable.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider. For Serena, use `find_file`, `search_for_pattern`, `get_symbols_overview`, and `find_symbol`. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
+2. Locate files and inspect symbols or content with the configured code-intelligence provider. For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
 3. Read the existing components, routes, hooks, styles, tokens, i18n keys, APIs, and shadcn availability before adding components or utilities.
 4. Decide whether the work belongs in Server Components, Client Components, wrappers, hooks, or styles.
 5. For a specialized visual capability, use `resources/specialized-visual-implementation.md`. For affected motion, touch, component feedback, or interaction performance, use `../_shared/ui-interaction-quality.md`. Ordinary UI work does not preload these paths.

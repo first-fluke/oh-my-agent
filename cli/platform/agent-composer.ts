@@ -13,10 +13,7 @@ import {
 } from "../utils/frontmatter.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import {
-  OMA_SERENA_EDIT_TOOLS,
-  OMA_SERENA_FIXED_TOOLS,
-} from "../vendors/serena.js";
+import { OMA_SERENA_TOOLS } from "../vendors/serena.js";
 import { normalizeAgentId, type OmaConfig } from "./agent-config.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { safeGetInstallMode } from "./install-context.js";
@@ -186,92 +183,27 @@ interface CodeIntelligenceGrant {
   frontmatter: Record<string, unknown>;
 }
 
-interface CodeIntelligenceHost {
-  /** Native tool ids that write files. A role listing none is a reviewer. */
-  writeTools: readonly string[];
-  /**
-   * `withheld` holds the provider tools a reviewer must not get. It is empty
-   * for a role that can write and for a provider without a known edit list.
-   */
-  grant(server: string, withheld: readonly string[]): CodeIntelligenceGrant;
-}
+type CodeIntelligenceHost = (server: string) => CodeIntelligenceGrant;
 
-/**
- * Hosts whose agent `tools` field is an allowlist that hides MCP tools. The
- * code-intelligence guard denies native project search in subagents as well as
- * in the main session, so a role whose allowlist omits the provider can
- * neither search natively nor reach the provider.
- *
- * Hosts that keep MCP tools under an allowlist (Grok keeps `search_tool` and
- * `use_tool`) or that emit no allowlist are absent on purpose.
- */
+/** Hosts that need MCP entries added to each generated role's tool list. */
 const CODE_INTELLIGENCE_HOSTS: Record<string, CodeIntelligenceHost> = {
-  // Claude Code: `mcp__<server>__*` is the whole-server entry, and
-  // `disallowedTools` removes tools from the specified list.
-  claude: {
-    writeTools: ["Write", "Edit"],
-    grant: (server, withheld) => ({
-      tools: [`mcp__${server}__*`],
-      frontmatter:
-        withheld.length > 0
-          ? {
-              // A list, not a comma-joined scalar: the serializer folds long
-              // scalars across lines, and one tool per line stays unambiguous.
-              disallowedTools: withheld.map(
-                (tool) => `mcp__${server}__${tool}`,
-              ),
-            }
-          : {},
-    }),
-  },
-  // Kiro: `@<server>` selects every tool of one MCP server, `includeMcpJson`
-  // gives a custom agent the servers from the mcp.json files, and an `mcp`
-  // permission rule matches `<server>/<tool>` with deny winning in any scope.
-  kiro: {
-    writeTools: ["write"],
-    grant: (server, withheld) => ({
-      tools: [`@${server}`],
-      frontmatter: {
-        includeMcpJson: true,
-        ...(withheld.length > 0
-          ? {
-              permissions: {
-                rules: [
-                  {
-                    capability: "mcp",
-                    match: withheld.map((tool) => `${server}/${tool}`),
-                    effect: "deny",
-                  },
-                ],
-              },
-            }
-          : {}),
-      },
-    }),
-  },
-  // Command Code: MCP tools are listed one by one as `mcp__<server>__<tool>`;
-  // the only wildcard is `"*"`, which grants every tool. Only Serena's tool
-  // names are known here, so another provider keeps the native list.
-  commandcode: {
-    writeTools: ["write_file", "edit_file"],
-    grant: (server, withheld) => ({
-      tools:
-        server === "serena"
-          ? OMA_SERENA_FIXED_TOOLS.filter(
-              (tool) => !withheld.includes(tool),
-            ).map((tool) => `mcp__${server}__${tool}`)
-          : [],
-      frontmatter: {},
-    }),
-  },
+  claude: (server) => ({
+    tools: [`mcp__${server}__*`],
+    frontmatter: {},
+  }),
+  kiro: (server) => ({
+    tools: [`@${server}`],
+    frontmatter: { includeMcpJson: true },
+  }),
+  commandcode: (server) => ({
+    tools:
+      server === "serena"
+        ? OMA_SERENA_TOOLS.map((tool) => `mcp__serena__${tool}`)
+        : [],
+    frontmatter: {},
+  }),
 };
 
-/**
- * The allowlist entries and frontmatter that let a role reach the configured
- * code-intelligence provider. A role without a native write tool is a
- * reviewer: it gets the provider's read tools but not the symbol-aware edit
- * tools.
- */
 function codeIntelligenceGrant(
   vendor: string,
   tools: readonly string[],
@@ -282,11 +214,7 @@ function codeIntelligenceGrant(
     : undefined;
   if (!host || !server || tools.length === 0)
     return { tools: [], frontmatter: {} };
-  const readOnly = !tools.some((tool) => host.writeTools.includes(tool));
-  const grant = host.grant(
-    server,
-    readOnly && server === "serena" ? OMA_SERENA_EDIT_TOOLS : [],
-  );
+  const grant = host(server);
   return {
     tools: grant.tools.filter((tool) => !tools.includes(tool)),
     frontmatter: grant.frontmatter,

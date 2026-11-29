@@ -290,7 +290,7 @@ function buildVendorBlock(
     "",
     codeProvider === "gortex"
       ? "Gortex is the selected code-intelligence provider (experimental). Use its MCP tools for code search, navigation, impact, contracts and edits. This selection overrides Serena-specific routing in installed skills. Load deferred tools before use. Native search is only for paths outside this project or ignored paths. The PreToolUse guard already allows searches confined to confirmed provider exclusions or paths outside this project. Do not silently enable Serena. `oma install`/`oma update` register this project with Gortex and maintain its exclude list; if graph tools answer `repo_not_tracked`, tell the user to run `oma update`. Never run gortex install/init or track additional repositories from an agent session. Context7 remains the documentation provider. OMA workflow state and verification stay in .agents/state/."
-      : "Serena MCP is required for code search and discovery. Load deferred tools before use. Use `find_file` for paths, `search_for_pattern` for content, and `find_symbol` / `get_symbols_overview` for symbols. Native search is only for paths outside this project, ignored paths, or plain non-code content. The PreToolUse guard already allows searches confined to confirmed provider exclusions or paths outside this project.",
+      : 'Use Serena v2 REPL for code search and discovery. Get a session ID from `initial_instructions`, then call `serena_repl`. Discover APIs with `s.info("fs", "lsp")` and batch related operations. Use native search for plain non-code content, confirmed provider exclusions, and paths outside this project.',
     "",
     ...(webProvider !== "native"
       ? [

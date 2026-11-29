@@ -67,7 +67,7 @@ Implement or review backend APIs, authentication, database integration, server-s
 
 ### Canonical workflow path
 1. Detect the stack (see Stack Detection) and identify the affected router, service, repository, model, migration, and test boundaries.
-2. Locate files and inspect symbols or content with the configured code-intelligence provider. For Serena, use `find_file`, `search_for_pattern`, `get_symbols_overview`, and `find_symbol`. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
+2. Locate files and inspect symbols or content with the configured code-intelligence provider. For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
 3. Read the existing routes, services, repositories, models, schemas, and config. Load a stack-specific reference only when the task needs it.
 4. Implement the change with validation, business logic, persistence, and tests, following the Core Rules.
 <!-- oma-docs:ignore-start -->

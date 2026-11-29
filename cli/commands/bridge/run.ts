@@ -1,10 +1,6 @@
 import http, { type ClientRequest, type IncomingMessage } from "node:http";
 import https from "node:https";
 import { StringDecoder } from "node:string_decoder";
-import {
-  SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS,
-  SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR,
-} from "../../io/serena.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
 import {
   daemonKey,
@@ -87,13 +83,15 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
       );
     }
     const runtime = context === "oma" ? prepareSerenaRuntime(root) : undefined;
+    const key = daemonKey(root, context, "repl");
     const daemon = await ensureSerenaDaemon({
       root,
       context,
+      agentInterface: "repl",
       runtimeRevision: runtime?.runtimeRevision,
     });
     if (!daemon) {
-      detachClient(daemonKey(root, context));
+      detachClient(key);
       throw new Error(
         `Shared Serena is unavailable for ${root}. Check 'oma doctor' and retry the MCP connection. ` +
           "Automatic stdio fallback is disabled because it duplicates the language-server stack under memory pressure. " +
@@ -108,7 +106,7 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
           : `[Bridge] Reusing shared serena for ${root} on port ${daemon.port}`,
     );
     MCP_URL = daemon.url;
-    attachedKey = daemonKey(root, context);
+    attachedKey = key;
 
     // The shared server survives this bridge. Keep its idle cleanup scheduled
     // even when every bridge process has exited.
@@ -351,18 +349,6 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   function handleIDEMessage(message: string) {
     try {
       const parsed = JSON.parse(message);
-      const maxAnswerChars = parsed.params?.arguments?.max_answer_chars;
-      // Per-call caps override Serena's global setting, including on a warm daemon.
-      if (
-        parsed.method === "tools/call" &&
-        parsed.params?.name === "search_for_pattern" &&
-        typeof maxAnswerChars === "number" &&
-        maxAnswerChars >= 0 &&
-        maxAnswerChars < SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR
-      ) {
-        parsed.params.arguments.max_answer_chars =
-          SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS;
-      }
       const isInitialize = parsed.method === "initialize";
       let settled = false;
       let failed = false;

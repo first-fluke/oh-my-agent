@@ -62,7 +62,7 @@ The following keys are read by the current runtime schema or by shipped OMA cons
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | each omitted dimension is uncapped | Recorded token usage and spawn limits checked before the next agent spawn; see [Session quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatic for supported terminal hosts, `false`, `1400` | Compare Serena diagnostics before and after native file edits; see [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | `oma docs verify` behavior and scan exclusions. |
-| `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena MCP transport and update behavior. |
+| `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena v2 REPL |
 | `mcp.devtools_browsers` | `aside`, `chrome`, `ego`, `firefox`, or `[]` | unset = leave existing setup alone | Browser DevTools MCP selection during reconciliation. An explicit empty list removes selected browser entries. |
 | `video` | sparse skill-owned map | skill default; see [Video Generation](/docs/guide/video-generation) | Video routing, provider order, output, cost, limits, and HyperFrames refresh settings. |
 | `image` | sparse skill-owned map | skill default; see [Image Generation](/docs/guide/image-generation) | Image vendor, size, quality, output, comparison, and cost settings. |
@@ -85,6 +85,12 @@ The shipped template also contains consumer-owned blocks. Their current keys and
 These blocks are accepted through the configuration passthrough and are interpreted by their feature or workflow. The `serena_reaper` parser reads only the snake_case keys shown above and ignores camelCase. Read the corresponding feature guide before adding nested keys; this page does not invent keys outside the consumers listed here.
 
 ## Exact nested objects
+
+### Serena v2 REPL
+
+OMA uses `serena_repl` through the existing `serena` MCP server. `mode: bridge` shares a project server and `mode: stdio` starts a server per session. OMA changes existing `agent_interface: tools` settings in `.serena/project.yml` and `.serena/project.local.yml` to `REPL`. Run `oma link` to refresh existing host settings after updating.
+
+Call `initial_instructions` to get a `session` ID. Pass that ID to `serena_repl` and discover APIs with `s.info("fs", "lsp", "edit")`. Batch related operations in one call and return the result as the last Python expression. [Serena v2 REPL](https://oraios.github.io/serena/01-about/035_tools.html#serena-s-repl-code-execution-based-interface)
 
 ### Providers
 

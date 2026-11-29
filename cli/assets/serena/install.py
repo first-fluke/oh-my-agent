@@ -12,9 +12,8 @@ import tempfile
 
 IMPORT = "from .oma_dart import GetDartProjectDiagnosticsTool\n"
 CACHE_IMPORT = "from .oma_symbol_cache import install_symbol_cache as _install_symbol_cache\n_install_symbol_cache()\n"
-# Patches target APIs that stayed stable across 1.7 and 2.0. Minors and patches
-# above the tested versions reuse them; a new major requires API re-validation.
-MIN_VERSION = (1, 7, 0)
+# The adapter client calls Serena's REPL, which requires v2.
+MIN_VERSION = (2, 0, 0)
 MAX_MAJOR = 2
 
 

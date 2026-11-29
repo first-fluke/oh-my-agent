@@ -1,9 +1,6 @@
 import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  OMA_SERENA_CONTEXT,
-  OMA_SERENA_FIXED_TOOLS,
-} from "../vendors/serena.js";
+import { OMA_SERENA_CONTEXT, OMA_SERENA_TOOLS } from "../vendors/serena.js";
 import {
   advisoryHeavyLanguages,
   ensureOmaSerenaContexts,
@@ -130,7 +127,7 @@ describe("ensureOmaSerenaContexts", () => {
     expect(path).toBe(join("/mock/home", ".serena", "contexts", "oma.yml"));
     const written = String(content);
     expect(written).toContain("fixed_tools:");
-    for (const tool of OMA_SERENA_FIXED_TOOLS) {
+    for (const tool of OMA_SERENA_TOOLS) {
       expect(written).toContain(`- ${tool}`);
     }
     expect(written).not.toContain("write_memory");

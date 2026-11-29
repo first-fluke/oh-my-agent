@@ -22,7 +22,7 @@ export interface DartCheckOptions {
 
 export async function checkDart(options: DartCheckOptions): Promise<number> {
   const root = realpathSync(resolveProjectRoot(process.cwd()));
-  const key = daemonKey(root, "oma");
+  const key = daemonKey(root, "oma", "repl");
   try {
     if (serenaTransportMode(root) !== "bridge")
       throw new Error(
@@ -47,6 +47,7 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
     const daemon = await ensureSerenaDaemon({
       root,
       context: "oma",
+      agentInterface: "repl",
       runtimeRevision: runtime.runtimeRevision,
       timeoutMs: seconds * 1000,
     });

@@ -33,7 +33,7 @@ let root: string;
 let sdk: string;
 const ready = {
   status: "ready" as const,
-  version: "1.7.0",
+  version: "2.1.0",
   revision: "adapter-v1",
   python: "/python",
 };
@@ -72,18 +72,37 @@ it("repairs the global answer limit before preparing the adapter", () => {
   expect(ensureSerenaDefaultMaxAnswerChars).toHaveBeenCalledOnce();
 });
 
-it("repairs adapter registration after context regeneration and remains idempotent", () => {
+it("restores the REPL context and keeps the runtime revision stable", () => {
   const first = prepareSerenaRuntime(root, true);
   expect(first.sdk).toBe(sdk);
   const context = join(root, "serena-home/contexts/oma.yml");
-  expect(readFileSync(context, "utf8")).toContain(
-    "- get_dart_project_diagnostics\n",
+  expect(readFileSync(context, "utf8")).toContain("- serena_repl\n");
+  expect(readFileSync(context, "utf8")).not.toContain(
+    "get_dart_project_diagnostics",
   );
   writeFileSync(context, "fixed_tools: []\n");
   expect(prepareSerenaRuntime(root, true).runtimeRevision).toBe(
     first.runtimeRevision,
   );
   expect(ensureOmaSerenaContexts().changed).toEqual([]);
+});
+
+it("migrates project and local interface overrides to REPL", () => {
+  const project = join(root, ".serena/project.yml");
+  const local = join(root, ".serena/project.local.yml");
+  writeFileSync(project, "language_servers: [dart]\nagent_interface: tools\n");
+  writeFileSync(local, "agent_interface: TOOLS\nignored_paths: [generated]\n");
+
+  const first = prepareSerenaRuntime(root);
+
+  expect(readFileSync(project, "utf8")).toContain("agent_interface: REPL");
+  expect(readFileSync(local, "utf8")).toContain("agent_interface: REPL");
+  expect(readFileSync(local, "utf8")).toMatch(
+    /ignored_paths: \[\s*generated\s*\]/,
+  );
+  expect(prepareSerenaRuntime(root).runtimeRevision).toBe(
+    first.runtimeRevision,
+  );
 });
 
 it("tracks both adapter payload and SDK upgrades", () => {

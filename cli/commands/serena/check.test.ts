@@ -73,8 +73,13 @@ beforeEach(async () => {
       listDaemons: () => [],
     }),
   );
-  await ensureSerenaDaemon({ root, context: "oma", runtimeRevision: "v1" });
-  const key = daemonKey(root, "oma");
+  await ensureSerenaDaemon({
+    root,
+    context: "oma",
+    agentInterface: "repl",
+    runtimeRevision: "v1",
+  });
+  const key = daemonKey(root, "oma", "repl");
   attachClient(key, process.ppid);
   detachClient(key);
 
@@ -115,13 +120,13 @@ it.each([
       ]),
       { cwd: root, stdio: "inherit" },
     );
-    expect(readRegistry()[daemonKey(root, "oma")]?.clients).toEqual([
+    expect(readRegistry()[daemonKey(root, "oma", "repl")]?.clients).toEqual([
       process.ppid,
       process.pid,
     ]);
     child.emit("exit", code);
     expect(await result).toBe(expected);
-    const record = readRegistry()[daemonKey(root, "oma")];
+    const record = readRegistry()[daemonKey(root, "oma", "repl")];
     expect(record?.clients).toEqual([process.ppid]);
     expect(record?.runtimeRevision).toBe("v1");
     expect(spawnDaemon).toHaveBeenCalledTimes(1);
@@ -134,7 +139,7 @@ it("returns incomplete and detaches only the check client if diagnostics cannot 
   await vi.waitFor(() => expect(spawn).toHaveBeenCalledTimes(1));
   child.emit("error", new Error("Python unavailable"));
   expect(await result).toBe(2);
-  expect(readRegistry()[daemonKey(root, "oma")]?.clients).toEqual([
+  expect(readRegistry()[daemonKey(root, "oma", "repl")]?.clients).toEqual([
     process.ppid,
   ]);
   expect(stopDaemon).not.toHaveBeenCalled();

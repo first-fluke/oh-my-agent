@@ -237,7 +237,7 @@ describe("after-edit diagnostic feedback", () => {
     await runDiagnosticFeedback(
       {
         ...input("pre_tool"),
-        toolName: "mcp__serena__replace_symbol_body",
+        toolName: "mcp__serena__serena_repl",
       } as HookInput,
       ctx,
       () => provider,

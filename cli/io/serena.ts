@@ -8,10 +8,11 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseDocument } from "yaml";
+import { safeWriteFile } from "../utils/safe-write.js";
 import {
   OMA_SERENA_BASE_CONTEXTS,
   OMA_SERENA_CONTEXT,
-  OMA_SERENA_FIXED_TOOLS,
+  OMA_SERENA_TOOLS,
 } from "../vendors/serena.js";
 import {
   type LanguageEntry,
@@ -20,7 +21,7 @@ import {
   reconcileSerenaLanguages,
   renderLanguageList,
 } from "./serena/languages.js";
-import { DART_PROJECT_TOOL, ensureSerenaAdapter } from "./serena-adapter.js";
+import { ensureSerenaAdapter } from "./serena-adapter.js";
 import { reconcileSerenaRuntimeSettings } from "./serena-runtime-settings.js";
 
 export {
@@ -47,7 +48,6 @@ const SERENA_CONFIG_PATH = join(homedir(), ".serena", "serena_config.yml");
  * Floor for Serena's global `default_max_tool_answer_chars`.
  *
  * Serena tools accept per-call `max_answer_chars` (default -1 → this global).
- * The bridge raises tiny search_for_pattern caps (e.g. 3000) before forwarding.
  * This global floor fixes missing or legacy-low global
  * defaults that reject moderate search hits (~25k+) with
  * "The answer is too long". Serena's own template uses 150_000.
@@ -84,7 +84,8 @@ export const OMA_SERENA_CONTEXT_YML = [
   "excluded_tools: []",
   "included_optional_tools: []",
   "fixed_tools:",
-  ...OMA_SERENA_FIXED_TOOLS.map((tool) => `- ${tool}`),
+  ...OMA_SERENA_TOOLS.map((tool) => `- ${tool}`),
+  "excluded_apis: [mem]",
   "tool_description_overrides: {}",
   "single_project: true",
   "structured_tool_output: false",
@@ -92,9 +93,7 @@ export const OMA_SERENA_CONTEXT_YML = [
 ].join("\n");
 
 /**
- * Install one deterministic OMA-owned Serena context for every supported
- * client. Its fixed allowlist retains code search, diagnostics, and symbolic
- * editing while removing memory/onboarding from MCP registration entirely.
+ * Install the shared OMA context for Serena v2.
  */
 export function ensureOmaSerenaContexts(
   adapter = ensureSerenaAdapter(),
@@ -109,13 +108,7 @@ export function ensureOmaSerenaContexts(
   const contextsDir = join(serenaHome, "contexts");
   const contextPath = join(contextsDir, `${OMA_SERENA_CONTEXT}.yml`);
   let contextReady = false;
-  const desired =
-    adapter.status === "ready"
-      ? OMA_SERENA_CONTEXT_YML.replace(
-          "fixed_tools:\n",
-          `fixed_tools:\n- ${DART_PROJECT_TOOL}\n`,
-        )
-      : OMA_SERENA_CONTEXT_YML;
+  const desired = OMA_SERENA_CONTEXT_YML;
 
   try {
     mkdirSync(contextsDir, { recursive: true });
@@ -209,10 +202,26 @@ export function reconcileSerenaProjectConfig(
   const updated =
     reconcileSerenaRuntimeSettings(exclusionsUpdated, cwd) ?? exclusionsUpdated;
 
-  if (updated === existing) return false;
+  if (updated !== existing) writeFileSync(projectYml, updated);
+  return reconcileSerenaProjectRepl(cwd) || updated !== existing;
+}
 
-  writeFileSync(projectYml, updated);
-  return true;
+/** Serena gives project overrides precedence over the launcher's interface. */
+export function reconcileSerenaProjectRepl(cwd: string): boolean {
+  let changed = false;
+  for (const file of ["project.yml", "project.local.yml"]) {
+    const path = join(cwd, ".serena", file);
+    if (!existsSync(path)) continue;
+    const doc = parseDocument(readFileSync(path, "utf8"));
+    if (doc.errors.length) continue;
+    const current = doc.get("agent_interface");
+    if (typeof current !== "string" || current.toLowerCase() !== "tools")
+      continue;
+    doc.set("agent_interface", "REPL");
+    safeWriteFile(path, doc.toString());
+    changed = true;
+  }
+  return changed;
 }
 
 /**
@@ -391,6 +400,7 @@ ignore_all_files_in_gitignore: true
 ignored_paths:
 - .serena/cache
 read_only: false
+agent_interface: REPL
 excluded_tools:
 ${SERENA_STATE_TOOLS.map((tool) => `- ${tool}`).join("\n")}
 initial_prompt: ""
@@ -458,6 +468,7 @@ export function ensureSerenaProjectConfig(
     writeFileSync(gitkeep, "");
   }
 
+  reconcileSerenaProjectRepl(cwd);
   return "created";
 }
 

@@ -493,11 +493,10 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
     const tools = String(backend.tools);
     expect(tools).toContain("Edit");
     expect(tools).toContain("mcp__serena__*");
-    // A role that can already edit keeps the provider's symbol-aware edits.
     expect(backend.disallowedTools).toBeUndefined();
   });
 
-  it("withholds the provider's edit tools from a review-only role", () => {
+  it("uses the same Serena REPL for the QA role", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "claude");
 
@@ -505,14 +504,7 @@ describe("installVendorAgents — Claude code-intelligence tools", () => {
     const tools = String(qa.tools);
     expect(tools).not.toMatch(/\b(Write|Edit)\b/);
     expect(tools).toContain("mcp__serena__*");
-    expect(qa.disallowedTools).toEqual([
-      "mcp__serena__replace_symbol_body",
-      "mcp__serena__insert_after_symbol",
-      "mcp__serena__insert_before_symbol",
-      "mcp__serena__rename_symbol",
-      "mcp__serena__safe_delete_symbol",
-      "mcp__serena__replace_in_files",
-    ]);
+    expect(qa.disallowedTools).toBeUndefined();
   });
 
   it("follows the configured provider", () => {
@@ -598,14 +590,6 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
   const sourceDir = fileURLToPath(new URL("../..", import.meta.url));
   const otherProvider =
     "language: en\nproviders:\n  code_intelligence: gortex\n";
-  const serenaEditTools = [
-    "replace_symbol_body",
-    "insert_after_symbol",
-    "insert_before_symbol",
-    "rename_symbol",
-    "safe_delete_symbol",
-    "replace_in_files",
-  ];
 
   it("selects the provider server in every Kiro role and loads mcp.json", () => {
     const targetDir = makeTargetDir();
@@ -617,11 +601,10 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     expect(backend.tools).toContain("write");
     expect(backend.tools).toContain("@serena");
     expect(backend.includeMcpJson).toBe(true);
-    // A role that can already write keeps the provider's symbol-aware edits.
     expect(backend.permissions).toBeUndefined();
   });
 
-  it("denies the provider's edit tools to a review-only Kiro role", () => {
+  it("uses the same Serena REPL for the Kiro QA role", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "kiro");
 
@@ -629,15 +612,7 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     expect(qa.tools).not.toContain("write");
     expect(qa.tools).toContain("@serena");
     expect(qa.includeMcpJson).toBe(true);
-    expect(qa.permissions).toEqual({
-      rules: [
-        {
-          capability: "mcp",
-          match: serenaEditTools.map((tool) => `serena/${tool}`),
-          effect: "deny",
-        },
-      ],
-    });
+    expect(qa.permissions).toBeUndefined();
   });
 
   it("follows the configured provider on Kiro", () => {
@@ -647,7 +622,6 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     const qa = agentFrontmatter(targetDir, ".kiro", "qa-reviewer");
     expect(qa.tools).toContain("@gortex");
     expect(qa.tools).not.toContain("@serena");
-    // Only Serena's edit tools are known, so nothing is denied.
     expect(qa.permissions).toBeUndefined();
   });
 
@@ -671,16 +645,15 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
       "grep",
       "glob",
     ]);
-    expect(tools).toContain("mcp__serena__find_symbol");
-    expect(tools).toContain("mcp__serena__search_for_pattern");
-    for (const tool of serenaEditTools) {
-      expect(tools).toContain(`mcp__serena__${tool}`);
-    }
+    expect(tools.filter((tool) => tool.startsWith("mcp__serena__"))).toEqual([
+      "mcp__serena__initial_instructions",
+      "mcp__serena__serena_repl",
+    ]);
     // Command Code documents no per-server wildcard.
     expect(tools.some((tool) => tool.includes("*"))).toBe(false);
   });
 
-  it("lists only the provider's read tools for a review-only Command Code role", () => {
+  it("uses Serena REPL in the Command Code QA role", () => {
     const targetDir = makeTargetDir();
     installVendorAgents(sourceDir, targetDir, "commandcode");
 
@@ -688,11 +661,10 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
     const tools = qa.tools as string[];
     expect(tools).not.toContain("write_file");
     expect(tools).not.toContain("edit_file");
-    expect(tools).toContain("mcp__serena__find_symbol");
-    expect(tools).toContain("mcp__serena__find_referencing_symbols");
-    for (const tool of serenaEditTools) {
-      expect(tools).not.toContain(`mcp__serena__${tool}`);
-    }
+    expect(tools.filter((tool) => tool.startsWith("mcp__serena__"))).toEqual([
+      "mcp__serena__initial_instructions",
+      "mcp__serena__serena_repl",
+    ]);
     expect(qa.disallowedTools).toBeUndefined();
   });
 

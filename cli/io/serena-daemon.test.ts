@@ -1372,6 +1372,18 @@ describe("ensureSerenaDaemon — a registered daemon that is alive but not answe
 });
 
 describe("parseRunningDaemons", () => {
+  it("distinguishes tools and REPL servers for the same project", () => {
+    const [tools, repl] = parseRunningDaemons(
+      "201 serena start-mcp-server --transport streamable-http --port 12389 --project /tmp/app --context oma --agent-interface tools\n" +
+        "202 serena start-mcp-server --transport streamable-http --port 12390 --project /tmp/app --context oma --agent-interface repl",
+    );
+    expect(tools?.agentInterface).toBe("tools");
+    expect(repl?.agentInterface).toBe("repl");
+    expect(daemonKey("/tmp/app", "oma", tools?.agentInterface)).not.toBe(
+      daemonKey("/tmp/app", "oma", repl?.agentInterface),
+    );
+  });
+
   const python =
     "/opt/homebrew/Cellar/python@3.13/3.13.15/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python";
 

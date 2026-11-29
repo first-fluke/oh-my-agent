@@ -21,7 +21,7 @@ describe("renderCliVendorDoc", () => {
     const doc = renderCliVendorDoc("codex", null);
     expect(doc).toContain("code-intelligence.md");
     expect(doc).toContain("does not select a separate provider");
-    expect(doc).not.toContain("Serena MCP is required");
+    expect(doc).not.toContain("Use Serena v2 REPL");
   });
   it("renders the vendor-specific Subagents line", () => {
     const claude = renderCliVendorDoc("claude", null);

@@ -131,13 +131,13 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-guard.ts",
-      "sha256": "db5bddcffeb7deb2e1e2806301c7fb61b45af7dfa79281589d0e363ac42f76a8",
-      "size": 17525
+      "sha256": "ddb3e33e6ee1c9c3a601426616bd816c9150e1416a41161a699a1aa06a2672b2",
+      "size": 17517
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "9e8af86640e162f109aa24439969a53247f3547967b09ed7367a4c7bc0f1b4aa",
-      "size": 11823
+      "sha256": "e1d76ed9e21b35d3badb0dfa5c08eeb063fdf7a64a90cd6ae7750913326a98b4",
+      "size": 11869
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
@@ -386,8 +386,8 @@
     },
     {
       "path": ".agents/mcp.json",
-      "sha256": "3c0bf60acb9600b18af0f57c2625a7ef5f369ec190d63c53ac06f1ddf4c765fc",
-      "size": 1203
+      "sha256": "82c7f55d2c6148d7771b4042cff2acfe82ddc17491666c12a5edf3e7a8b34e63",
+      "size": 836
     },
     {
       "path": ".agents/mcp_config.json",
@@ -721,8 +721,8 @@
     },
     {
       "path": ".agents/skills/oma-backend/SKILL.md",
-      "sha256": "cb8b93c6014c2c7d0c8855ea5837f61b2776765a92db17e6b81ebee2b7ba1f25",
-      "size": 9485
+      "sha256": "e9d643982cc7be4a11205d398a8ae3d826d983166e2a641347723c36d9653ac7",
+      "size": 9533
     },
     {
       "path": ".agents/skills/oma-backend/resources/checklist.md",
@@ -731,8 +731,8 @@
     },
     {
       "path": ".agents/skills/oma-backend/resources/error-playbook.md",
-      "sha256": "634b7867750db03cdcf985facffe51ffd17ff355abd4d4ec4a1ffbc3d11da265",
-      "size": 4700
+      "sha256": "4dbed7b334939707a4246bbf28438629c35a6f89d23be3831bbe086076d3da14",
+      "size": 4711
     },
     {
       "path": ".agents/skills/oma-backend/resources/execution-protocol.md",
@@ -826,8 +826,8 @@
     },
     {
       "path": ".agents/skills/oma-db/SKILL.md",
-      "sha256": "ee810cd12645d4df5e4493eac646a02aee3f756f8ec882ed2b5f1a0da879c268",
-      "size": 12163
+      "sha256": "51eafb5005d84538913f23102a66eead36402c7aa716ed3dc9d105295d7e77f7",
+      "size": 12211
     },
     {
       "path": ".agents/skills/oma-db/resources/anti-patterns.md",
@@ -881,8 +881,8 @@
     },
     {
       "path": ".agents/skills/oma-debug/SKILL.md",
-      "sha256": "7852f98ccfbb3839bbc315d5df56674d8c4cf8e27de3ef4f75c982901ad407b6",
-      "size": 5240
+      "sha256": "a38f15b0dc6acb15d6e04ce20e2c1f81587df4f3bf3d68c78eb3ae787bcd3474",
+      "size": 5288
     },
     {
       "path": ".agents/skills/oma-debug/resources/bug-report-template.md",
@@ -1051,8 +1051,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/SKILL.md",
-      "sha256": "fb141d565f157b5b3b5acdaad1b7a57431494a39d8644c492f7e7b2db6079eec",
-      "size": 13983
+      "sha256": "1a8c465370daedc32615f8fbf5e5ee3652f391b400ee361e0e45e149c2f276f2",
+      "size": 14031
     },
     {
       "path": ".agents/skills/oma-frontend/resources/angular-rules.md",
@@ -1226,8 +1226,8 @@
     },
     {
       "path": ".agents/skills/oma-mobile/SKILL.md",
-      "sha256": "044db5c88a04714b6bd6470328f8343610117998339c8075561fe92d3aae0d05",
-      "size": 12500
+      "sha256": "f5bec678dfac4784d1dadd4d71d01bcd857b285e068dbfd38e5e6a795d152329",
+      "size": 12548
     },
     {
       "path": ".agents/skills/oma-mobile/resources/checklist.md",

@@ -5,7 +5,7 @@ import {
 import { daemonKey, readRegistry } from "../../io/serena-daemon.js";
 import {
   projectUsesDart,
-  serenaContextHasDartTool,
+  serenaContextHasRepl,
   serenaRuntimeRevision,
 } from "../../io/serena-managed-runtime.js";
 
@@ -28,16 +28,16 @@ export function collectSerenaAdapterCheck(
     if (!projectUsesDart(root)) return result;
     result.applicable = true;
     result.adapter = ensureSerenaAdapter(true);
-    if (!serenaContextHasDartTool())
+    if (!serenaContextHasRepl())
       result.issues.push(
-        "Dart diagnostics tool is missing from the OMA context; run oma serena setup",
+        "Serena REPL is missing from the OMA context. Run oma serena setup.",
       );
     if (result.adapter.status !== "ready") {
       result.issues.push(
         `Dart adapter ${result.adapter.status}: ${result.adapter.error ?? "run oma serena setup"}`,
       );
     }
-    const record = readRegistry()[daemonKey(root, "oma")];
+    const record = readRegistry()[daemonKey(root, "oma", "repl")];
     if (
       record &&
       record.runtimeRevision !== serenaRuntimeRevision(root, result.adapter)
