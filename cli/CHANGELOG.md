@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.0...cli-v25.0.1) (2026-11-29)
+
+
+### Documentation
+
+* **serena:** update guidance for the v2 REPL ([2b7318a](https://github.com/first-fluke/oh-my-agent/commit/2b7318a00df822971fbb3f7bf56b9b128d58d366))
+
 ## [25.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v24.0.0...cli-v25.0.0) (2026-11-29)
 
 
