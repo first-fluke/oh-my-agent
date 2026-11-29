@@ -481,9 +481,9 @@ Macierz pokrycia ma cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-ten
 - Udokumentuj błąd w `.agents/results/bugs/`: skrócony raport z `resources/debugging-checklist.md` albo pełny `resources/bug-report-template.md` dla błędów Complex lub CRITICAL/HIGH
 
 **Narzędzia code intelligence (Gortex lub Serena):**
-- `find_symbol("functionName")` lub nawigacja po symbolach Gortex: znajdź funkcję
-- `find_referencing_symbols("Component")` lub analiza wpływu Gortex: znajdź wszystkie użycia
-- `search_for_pattern("error pattern")` lub wyszukiwanie Gortex: znajdź podobne problemy
+- `s.lsp.find_symbol` lub nawigacja po symbolach Gortex: znajdź funkcję
+- `s.lsp.find_referencing_symbols` lub analiza wpływu Gortex: znajdź wszystkie użycia
+- `s.fs.search_for_pattern` lub wyszukiwanie Gortex: znajdź podobne problemy
 
 ---
 

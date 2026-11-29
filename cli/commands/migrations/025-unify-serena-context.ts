@@ -123,28 +123,105 @@ function migrateTomlFile(path: string): boolean {
 }
 
 function migrateSerenaSkillGuidance(cwd: string): string[] {
-  const search =
-    "For Serena, use `find_file`, `search_for_pattern`, `get_symbols_overview`, and `find_symbol`.";
-  const repl =
-    "For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols.";
-  const edits = [
-    ...["backend", "db", "debug", "frontend", "mobile"].map((skill) => ({
-      relative: `oma-${skill}/SKILL.md`,
-      search,
-      repl,
-    })),
-    {
-      relative: "oma-backend/resources/error-playbook.md",
-      search: "check the directory structure with `get_symbols_overview`",
-      repl: "inspect its symbols with `s.lsp.get_symbols_overview` in Serena REPL",
-    },
-  ];
+  const guidance = [
+    "For Serena, use `find_file`, `search_for_pattern`, `get_symbols_overview`, and `find_symbol`.",
+    "For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols.",
+  ] as const;
+  const edits: Record<string, readonly (readonly [string, string])[]> = {
+    "oma-backend/SKILL.md": [guidance],
+    "oma-db/SKILL.md": [guidance],
+    "oma-debug/SKILL.md": [guidance],
+    "oma-frontend/SKILL.md": [
+      guidance,
+      [
+        "(for example with `find_referencing_symbols`)",
+        "using the configured code-intelligence provider",
+      ],
+    ],
+    "oma-mobile/SKILL.md": [guidance],
+    "oma-backend/resources/error-playbook.md": [
+      [
+        "check the directory structure with `get_symbols_overview`",
+        "inspect its symbols with `s.lsp.get_symbols_overview` in Serena REPL",
+      ],
+      [
+        'use `search_for_pattern("class ClassName")` to find the new location',
+        "search for the class name to find the new location",
+      ],
+      [
+        '`find_symbol("test_function_name")` to read the test code',
+        "Locate the failing test by name and read its implementation",
+      ],
+    ],
+    "oma-debug/resources/error-playbook.md": [
+      [
+        '`find_referencing_symbols("fixedFunction")` to check all callers',
+        "Find all callers of the changed function",
+      ],
+      [
+        '`search_for_pattern("suspicious_pattern")` to find related code',
+        "Search for the suspicious pattern to find related code",
+      ],
+    ],
+    "oma-debug/resources/execution-protocol.md": [
+      [
+        'Check for similar patterns elsewhere: `search_for_pattern("same_bug_pattern")`',
+        "Search the project for the same bug pattern",
+      ],
+    ],
+    "oma-frontend/resources/error-playbook.md": [
+      [
+        'use `search_for_pattern("export.*ComponentName")` to find actual path',
+        "search for the component export to find the correct path",
+      ],
+      [
+        '`find_symbol("ComponentName")` to check current implementation',
+        "Locate the component by name and check its implementation",
+      ],
+    ],
+    "oma-frontend/resources/tech-stack.md": [
+      [
+        "These examples apply only when Serena is the configured provider and its tools are available.",
+        "Run these examples in `serena_repl` when Serena is the configured provider.",
+      ],
+      [
+        '`find_symbol("ComponentName")`',
+        '`s.lsp.find_symbol("ComponentName")`',
+      ],
+      [
+        '`get_symbols_overview("src/components")`: list all components',
+        '`s.lsp.get_symbols_overview("src/components/Button.tsx")`: inspect the symbols in the component file',
+      ],
+      [
+        '`find_referencing_symbols("Button")`',
+        '`s.lsp.find_referencing_symbols("Button", "src/components/Button.tsx")`',
+      ],
+    ],
+    "oma-qa/resources/error-playbook.md": [
+      [
+        '`search_for_pattern("password|secret|token|api_key")`',
+        "`password|secret|token|api_key`",
+      ],
+      [
+        '`search_for_pattern("execute|eval|innerHTML")`',
+        "`execute|eval|innerHTML`",
+      ],
+    ],
+    "_shared/runtime/memory-protocol.md": [
+      ["(e.g. `ls` / `list_dir`)", "(e.g. `ls`)"],
+      [
+        "Do NOT use Serena's MCP `write_memory` / `read_memory` for workflow state or result reports.",
+        "Store workflow state and result reports in files.",
+      ],
+    ],
+  };
   const actions: string[] = [];
-  for (const { relative, search, repl } of edits) {
+  for (const [relative, replacements] of Object.entries(edits)) {
     const path = join(cwd, ".agents", "skills", relative);
     if (!existsSync(path)) continue;
     const content = readFileSync(path, "utf-8");
-    const updated = content.replace(search, repl);
+    let updated = content;
+    for (const [from, to] of replacements) updated = updated.replace(from, to);
     if (updated === content) continue;
     writeFileSync(path, updated, "utf-8");
     actions.push(`.agents/skills/${relative} (Serena REPL guidance)`);

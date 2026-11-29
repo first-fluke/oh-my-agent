@@ -285,7 +285,7 @@ flowchart TD
 
 **Trigger keywords:** None. Start it with `/architecture`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Frame the decision (new architecture / review / tradeoff analysis / investment prioritization / ADR authoring) -> Select methodology via diagnostic routing -> Analyze current architecture via MCP code analysis (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`) -> Synthesize stakeholder input (only when cross-cutting enough to justify the cost) -> Produce recommendation with explicit assumptions, tradeoffs, risks, validation steps -> Hand off to `/plan` when implementation is required.
+**Steps:** Frame the decision (new architecture / review / tradeoff analysis / investment prioritization / ADR authoring) -> Select methodology via diagnostic routing -> Analyze current architecture via Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> Synthesize stakeholder input (only when cross-cutting enough to justify the cost) -> Produce recommendation with explicit assumptions, tradeoffs, risks, validation steps -> Hand off to `/plan` when implementation is required.
 
 **Rules:** Do NOT write implementation code or task plans in this workflow. Hand off to `/plan` after the architecture decision. Use MCP tools throughout; do not substitute with raw file reads or grep.
 
@@ -362,7 +362,7 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 
 **Trigger keywords:** None. Start it with `/debug`. The keyword hook does not open this workflow from a sentence.
 
-**Steps:** Collect error info -> Reproduce (MCP `search_for_pattern`, `find_symbol`) -> Diagnose root cause (MCP `find_referencing_symbols` to trace execution path) -> Propose minimal fix (user confirmation required) -> Apply fix + write regression test -> Scan for similar patterns (may spawn debug-investigator subagent if scope > 10 files) -> Document bug in memory.
+**Steps:** Collect error info -> Reproduce (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> Diagnose root cause (Serena REPL `s.lsp.find_referencing_symbols` to trace execution path) -> Propose minimal fix (user confirmation required) -> Apply fix + write regression test -> Scan for similar patterns (may spawn debug-investigator subagent if scope > 10 files) -> Document bug in memory.
 
 **Subagent spawn criteria:** Error spans multiple domains, scan scope > 10 files, or deep dependency tracing needed.
 

@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Điều xảy ra:**
 
+Với Serena, gọi `initial_instructions` để lấy ID phiên rồi truyền ID đó vào `serena_repl`.
+
 1. `oma-debug` tự động kích hoạt (từ khóa: “bug”, “error”, “Cannot read property”)
 2. **Bước 1, Thu thập:** Ghi nhận thông báo lỗi và ngữ cảnh
 <!-- oma-docs:ignore-start -->
-3. **Bước 2, Tái hiện:** MCP `search_for_pattern` tìm lời gọi `.map()` trong `src/features/tasks/components/task-list.tsx`
+3. **Bước 2, Tái hiện:** Trong Serena REPL, `s.fs.search_for_pattern` tìm lời gọi `.map()` trong `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Bước 3, Chẩn đoán:** MCP `find_referencing_symbols` lần theo luồng dữ liệu:
+4. **Bước 3, Chẩn đoán:** `s.lsp.find_referencing_symbols` lần theo luồng dữ liệu:
    - Hook `useQuery` lấy task từ API
    - Component render trước khi dữ liệu đến
    - `tasks` là `undefined` trong trạng thái loading
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - Thêm loading skeleton trong khi fetch dữ liệu
    - Thêm null check: `tasks?.map()` hoặc return sớm khi loading
    - Viết regression test xác minh component render đúng khi `tasks` là undefined
-7. **Bước 6, Quét mẫu tương tự:** MCP `search_for_pattern` tìm các lời gọi `.map()` khác trên mảng có thể là undefined
+7. **Bước 6, Quét mẫu tương tự:** `s.fs.search_for_pattern` tìm các lời gọi `.map()` khác trên mảng có thể là undefined
    - Tìm thấy 3 pattern tương tự trong `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Chủ động áp dụng cùng mẫu sửa
 8. **Bước 7, Ghi tài liệu:** Ghi bug report vào `.agents/results/bugs/` với nguyên nhân gốc, bản sửa và cách phòng ngừa
@@ -227,7 +229,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 **Giai đoạn 4, REFINE (Bước 9-13, Agent Refactor được spawn):**
 - Bước 9: Tách file (> 500 dòng) và function (> 50 dòng)
 - Bước 10: Review tích hợp/tái sử dụng (loại logic trùng)
-- Bước 11: Review side effect (truy vết cascade impact bằng `find_referencing_symbols`)
+- Bước 11: Review side effect (truy vết cascade impact bằng `s.lsp.find_referencing_symbols`)
 - Bước 12: Review toàn bộ thay đổi (nhất quán tên, đồng bộ style)
 - Bước 13: Dọn dead code
 - REFINE_GATE: Không còn hồi quy đo được chưa giải quyết, code sạch
@@ -367,7 +369,7 @@ Skill tải theo hai tầng để tiết kiệm token. Tầng 1 (`SKILL.md`) đi
 ### Tối ưu token
 
 Ngoài progressive disclosure, oh-my-agent tối ưu token bằng:
-- **Quản lý ngân sách ngữ cảnh:** không đọc toàn bộ file; dùng `find_symbol` thay vì `read_file`
+- Dùng `s.lsp.find_symbol(..., include_body=True)` để đọc phần mã liên quan đến tác vụ.
 - **Tải resource lazy:** chỉ tải playbook lỗi khi có lỗi, checklist khi xác minh
 - **Nhánh theo độ khó:** task Simple bỏ qua phân tích và dùng checklist tối thiểu
 - **Theo dõi tiến độ:** agent ghi file đã đọc để tránh đọc lại

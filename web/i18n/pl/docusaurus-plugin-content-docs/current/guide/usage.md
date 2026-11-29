@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Co się dzieje:**
 
+W Serenie wywołaj `initial_instructions`, aby uzyskać identyfikator sesji, i przekaż go do `serena_repl`.
+
 1. `oma-debug` aktywuje się automatycznie (słowa kluczowe: „bug”, „error”, „Cannot read property”)
 2. **Krok 1, zbierz:** Zostają przechwycone komunikat błędu i kontekst
 <!-- oma-docs:ignore-start -->
-3. **Krok 2, odtwórz:** MCP `search_for_pattern` znajduje wywołanie `.map()` w `src/features/tasks/components/task-list.tsx`
+3. **Krok 2, odtwórz:** W Serena REPL `s.fs.search_for_pattern` znajduje wywołanie `.map()` w `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Krok 3, zdiagnozuj:** MCP `find_referencing_symbols` śledzi przepływ danych:
+4. **Krok 3, zdiagnozuj:** `s.lsp.find_referencing_symbols` śledzi przepływ danych:
    - hook `useQuery` pobiera zadania z API
    - komponent renderuje się, zanim nadejdą dane
    - `tasks` ma wartość `undefined` podczas stanu ładowania
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - dodaj skeleton ładowania podczas pobierania danych
    - dodaj sprawdzenie wartości null: `tasks?.map()` albo wcześniejszy zwrot dla stanu ładowania
    - napisz test regresji potwierdzający poprawne renderowanie komponentu, gdy `tasks` ma wartość undefined
-7. **Krok 6, przeskanuj podobne wzorce:** MCP `search_for_pattern` wyszukuje inne wywołania `.map()` na tablicach, które mogą być niezdefiniowane
+7. **Krok 6, przeskanuj podobne wzorce:** `s.fs.search_for_pattern` wyszukuje inne wywołania `.map()` na tablicach, które mogą być niezdefiniowane
    - znajduje 3 podobne wzorce w `user-list.tsx`, `comment-list.tsx` i `notification-list.tsx`
    - proaktywnie stosuje ten sam wzorzec poprawki
 8. **Krok 7, udokumentuj:** Raport błędu zostaje zapisany w `.agents/results/bugs/` wraz z przyczyną źródłową, poprawką i sposobem zapobiegania
@@ -227,7 +229,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 **Faza 4, REFINE (kroki 9–13, uruchomiony agent refaktoryzacji):**
 - Krok 9: Podziel duże pliki (> 500 linii) i funkcje (> 50 linii)
 - Krok 10: przegląd integracji/ponownego użycia (usuń zduplikowaną logikę)
-- Krok 11: przegląd efektów ubocznych (prześledź wpływ kaskadowy przez `find_referencing_symbols`)
+- Krok 11: przegląd efektów ubocznych (prześledź wpływ kaskadowy przez `s.lsp.find_referencing_symbols`)
 - Krok 12: pełny przegląd zmian (spójność nazewnictwa, zgodność stylu)
 - Krok 13: usuń martwy kod
 - REFINE_GATE: brak nierozwiązanej zmierzonej regresji, kod uporządkowany
@@ -367,7 +369,7 @@ Umiejętności ładują się w dwóch warstwach, aby oszczędzać tokeny. Warstw
 ### Optymalizacja tokenów
 
 Poza progressive disclosure oh-my-agent optymalizuje tokeny przez:
-- **Zarządzanie budżetem kontekstu:** nie czytaj całych plików; używaj `find_symbol` zamiast `read_file`
+- Użyj `s.lsp.find_symbol(..., include_body=True)`, aby odczytać kod potrzebny do wykonania zadania.
 - **Leniwe ładowanie zasobów:** playbooki błędów ładuj tylko po błędach, a checklisty dopiero podczas weryfikacji
 - **Rozgałęzienia zależne od trudności:** zadania Simple pomijają analizę i używają minimalnych checklist
 - **Śledzenie postępu:** agenci zapisują odczytane pliki, aby nie czytać ich ponownie

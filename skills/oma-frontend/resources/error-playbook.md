@@ -38,7 +38,7 @@ Use the relevant recovery steps. If required information or authority is missing
 
 1. Read the full error: which module, which file
 2. If missing dependency: add it through the project's package manager when project conventions and the task scope justify it, and list it in the result; otherwise report it as "requires `<pm> add X`" instead of installing
-3. If import path wrong: use `search_for_pattern("export.*ComponentName")` to find actual path
+3. If import path wrong: search for the component export to find the correct path
 4. If dynamic import issue: ensure component is client-side (`'use client'`)
 5. Re-run the build only if the user explicitly requested a build; otherwise use relevant non-build checks and report the verification limit.
 
@@ -49,7 +49,7 @@ Use the relevant recovery steps. If required information or authority is missing
 **Symptoms**: `vitest` FAILED, `expect(X).toBe(Y)` assertion errors
 
 1. Read the error: expected vs received, which test file
-2. `find_symbol("ComponentName")` to check current implementation
+2. Locate the component by name and check its implementation
 3. Determine: test outdated or implementation wrong?
    - Test expects old behavior → update test
    - Component bug → fix component

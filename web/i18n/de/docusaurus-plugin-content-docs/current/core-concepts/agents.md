@@ -481,9 +481,9 @@ Die Abdeckungsmatrix umfasst vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Mu
 - Den Bug unter `.agents/results/bugs/` dokumentieren: den Kurzbericht aus `resources/debugging-checklist.md` oder die vollständige `resources/bug-report-template.md` bei komplexen oder CRITICAL/HIGH-Bugs
 
 **Verwendete Code-Intelligenz-Tools (Gortex oder Serena):**
-- `find_symbol("functionName")` oder Gortex-Symbolnavigation: Funktion lokalisieren
-- `find_referencing_symbols("Component")` oder Gortex-Impact-Analyse: alle Verwendungen finden
-- `search_for_pattern("error pattern")` oder Gortex-Suche: ähnliche Probleme finden
+- `s.lsp.find_symbol` oder Gortex-Symbolnavigation: Funktion lokalisieren
+- `s.lsp.find_referencing_symbols` oder Gortex-Impact-Analyse: alle Verwendungen finden
+- `s.fs.search_for_pattern` oder Gortex-Suche: ähnliche Probleme finden
 
 ---
 

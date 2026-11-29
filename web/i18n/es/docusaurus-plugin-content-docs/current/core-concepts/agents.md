@@ -481,9 +481,9 @@ La matriz de cobertura tiene cuatro capas (L3, L4, mesh, L7), cuatro fronteras (
 - Documentar el bug en `.agents/results/bugs/`: el informe condensado de `resources/debugging-checklist.md`, o el `resources/bug-report-template.md` completo para bugs Complex o CRITICAL/HIGH
 
 **Herramientas de inteligencia de código usadas (Gortex o Serena):**
-- `find_symbol("functionName")` o navegación de símbolos de Gortex: localizar la función
-- `find_referencing_symbols("Component")` o análisis de impacto de Gortex: encontrar todos los usos
-- `search_for_pattern("error pattern")` o búsqueda de Gortex: encontrar problemas similares
+- `s.lsp.find_symbol` o navegación de símbolos de Gortex: localizar la función
+- `s.lsp.find_referencing_symbols` o análisis de impacto de Gortex: encontrar todos los usos
+- `s.fs.search_for_pattern` o búsqueda de Gortex: encontrar problemas similares
 
 ---
 

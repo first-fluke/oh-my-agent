@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **Dlaczego ta struktura działa:**
 
-- **Błąd + stack trace** pozwalają w kroku 2 od razu zlokalizować kod (`search_for_pattern` z „deleteUser” znajduje funkcję; `find_symbol` wskazuje dokładną lokalizację).
+- **Błąd + stack trace** pozwalają w kroku 2 od razu zlokalizować kod (`s.fs.search_for_pattern` z „deleteUser” znajduje funkcję; `s.lsp.find_symbol` wskazuje dokładną lokalizację).
 - **Kroki odtworzenia** z konkretnym warunkiem wyzwalającym („użytkownik, którego organizacja została usunięta”) wskazują przyczynę źródłową (null foreign key).
 - **Środowisko** eliminuje fałszywe tropy zależne od wersji.
 

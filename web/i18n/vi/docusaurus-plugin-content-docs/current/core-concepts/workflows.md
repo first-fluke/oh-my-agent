@@ -285,7 +285,7 @@ flowchart TD
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/architecture`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Định khung quyết định (kiến trúc mới / review / phân tích đánh đổi / ưu tiên đầu tư / viết ADR) -> chọn methodology qua diagnostic routing -> phân tích kiến trúc hiện tại qua MCP code analysis (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`) -> tổng hợp ý kiến stakeholder (chỉ khi đủ cross-cutting để biện minh chi phí) -> tạo recommendation với assumption, tradeoff, risk và bước validation rõ ràng -> bàn giao cho `/plan` khi cần triển khai.
+**Các bước:** Định khung quyết định (kiến trúc mới / review / phân tích đánh đổi / ưu tiên đầu tư / viết ADR) -> chọn methodology qua diagnostic routing -> phân tích kiến trúc hiện tại qua Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> tổng hợp ý kiến stakeholder (chỉ khi đủ cross-cutting để biện minh chi phí) -> tạo recommendation với assumption, tradeoff, risk và bước validation rõ ràng -> bàn giao cho `/plan` khi cần triển khai.
 
 **Quy tắc:** KHÔNG viết code triển khai hoặc task plan trong workflow này. Bàn giao cho `/plan` sau quyết định kiến trúc. Dùng MCP tool xuyên suốt; không thay thế bằng đọc file thô hoặc grep.
 
@@ -362,7 +362,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 
 **Từ khóa trigger:** Không có. Hãy khởi động bằng `/debug`. Hook từ khóa không mở workflow này từ một câu.
 
-**Các bước:** Thu thập thông tin lỗi -> tái hiện (MCP `search_for_pattern`, `find_symbol`) -> chẩn đoán nguyên nhân gốc (MCP `find_referencing_symbols` để lần theo execution path) -> đề xuất sửa tối thiểu (cần người dùng xác nhận) -> áp dụng sửa + viết regression test -> quét pattern tương tự (có thể spawn subagent debug-investigator nếu phạm vi > 10 file) -> ghi bug vào memory.
+**Các bước:** Thu thập thông tin lỗi -> tái hiện (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> chẩn đoán nguyên nhân gốc (Serena REPL `s.lsp.find_referencing_symbols` để lần theo execution path) -> đề xuất sửa tối thiểu (cần người dùng xác nhận) -> áp dụng sửa + viết regression test -> quét pattern tương tự (có thể spawn subagent debug-investigator nếu phạm vi > 10 file) -> ghi bug vào memory.
 
 **Điều kiện spawn subagent:** Lỗi trải trên nhiều domain, phạm vi quét > 10 file hoặc cần lần theo dependency sâu.
 

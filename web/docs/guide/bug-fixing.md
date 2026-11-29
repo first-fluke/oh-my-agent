@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **Why this structure works:**
 
-- **Error + stack trace** allows Step 2 to immediately locate the code (`search_for_pattern` with "deleteUser" finds the function; `find_symbol` pinpoints the exact location).
+- **Error + stack trace** allows Step 2 to immediately locate the code (`s.fs.search_for_pattern` with "deleteUser" finds the function; `s.lsp.find_symbol` pinpoints the exact location).
 - **Steps to reproduce** with the specific trigger condition ("user whose organization was deleted") hints at the root cause (null foreign key).
 - **Environment** eliminates version-specific red herrings.
 

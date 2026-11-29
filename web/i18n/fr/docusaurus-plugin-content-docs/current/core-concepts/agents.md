@@ -481,9 +481,9 @@ La matrice de couverture comprend quatre couches (L3, L4, mesh, L7), quatre fron
 - documenter le bug sous `.agents/results/bugs/` : le rapport condensé de `resources/debugging-checklist.md`, ou le `resources/bug-report-template.md` complet pour les bugs Complex ou CRITICAL/HIGH.
 
 **Outils d’intelligence du code (Gortex ou Serena) :**
-- `find_symbol("functionName")` ou navigation de symboles Gortex : localiser la fonction ;
-- `find_referencing_symbols("Component")` ou analyse d’impact Gortex : trouver toutes les utilisations ;
-- `search_for_pattern("error pattern")` ou recherche Gortex : trouver les problèmes similaires.
+- `s.lsp.find_symbol` ou navigation de symboles Gortex : localiser la fonction ;
+- `s.lsp.find_referencing_symbols` ou analyse d’impact Gortex : trouver toutes les utilisations ;
+- `s.fs.search_for_pattern` ou recherche Gortex : trouver les problèmes similaires.
 
 ---
 

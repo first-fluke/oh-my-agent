@@ -481,9 +481,9 @@ The coverage matrix has four layers (L3, L4, mesh, L7), four boundaries (multi-t
 - Document the bug under `.agents/results/bugs/`: the condensed report in `resources/debugging-checklist.md`, or the full `resources/bug-report-template.md` for Complex or CRITICAL/HIGH bugs
 
 **Code intelligence tools used (Gortex or Serena):**
-- `find_symbol("functionName")` or Gortex symbol navigation: locate the function
-- `find_referencing_symbols("Component")` or Gortex impact analysis: find all usages
-- `search_for_pattern("error pattern")` or Gortex search: find similar issues
+- `s.lsp.find_symbol` or Gortex symbol navigation: locate the function
+- `s.lsp.find_referencing_symbols` or Gortex impact analysis: find all usages
+- `s.fs.search_for_pattern` or Gortex search: find similar issues
 
 ---
 

@@ -481,9 +481,9 @@ flowchart TD
 - 버그를 `.agents/results/bugs/` 아래에 문서화: `resources/debugging-checklist.md`의 축약 보고서, 또는 Complex이거나 CRITICAL/HIGH인 버그에는 전체 `resources/bug-report-template.md`
 
 **사용하는 코드 인텔리전스 도구 (Gortex 또는 Serena):**
-- `find_symbol("functionName")` 또는 Gortex 심볼 탐색: 함수 위치 찾기
-- `find_referencing_symbols("Component")` 또는 Gortex 영향 분석: 모든 사용처 찾기
-- `search_for_pattern("error pattern")` 또는 Gortex 검색: 유사한 문제 찾기
+- `s.lsp.find_symbol` 또는 Gortex 심볼 탐색: 함수 위치 찾기
+- `s.lsp.find_referencing_symbols` 또는 Gortex 영향 분석: 모든 사용처 찾기
+- `s.fs.search_for_pattern` 또는 Gortex 검색: 유사한 문제 찾기
 
 ---
 

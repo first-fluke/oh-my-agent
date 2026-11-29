@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Was passiert:**
 
+Rufen Sie in Serena `initial_instructions` auf, um eine Sitzungs-ID zu erhalten, und übergeben Sie sie an `serena_repl`.
+
 1. `oma-debug` wird automatisch aktiviert (Keywords: „bug“, „error“, „Cannot read property“).
 2. **Schritt 1, sammeln:** Fehlermeldung und Kontext werden erfasst.
 <!-- oma-docs:ignore-start -->
-3. **Schritt 2, reproduzieren:** MCP `search_for_pattern` findet den `.map()`-Aufruf in `src/features/tasks/components/task-list.tsx`.
+3. **Schritt 2, reproduzieren:** In Serena REPL `s.fs.search_for_pattern` findet den `.map()`-Aufruf in `src/features/tasks/components/task-list.tsx`.
 <!-- oma-docs:ignore-end -->
-4. **Schritt 3, diagnostizieren:** MCP `find_referencing_symbols` verfolgt den Datenfluss:
+4. **Schritt 3, diagnostizieren:** `s.lsp.find_referencing_symbols` verfolgt den Datenfluss:
    - Der `useQuery`-Hook lädt Aufgaben aus der API.
    - Die Komponente rendert, bevor die Daten eintreffen.
    - `tasks` ist während des Ladezustands `undefined`.
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - Lade-Skeleton ergänzen, während Daten abgerufen werden.
    - Nullprüfung ergänzen: `tasks?.map()` oder bei Ladezustand früh zurückkehren.
    - Regressionstest schreiben, der korrektes Rendern bei `tasks` gleich `undefined` prüft.
-7. **Schritt 6, ähnliche Muster scannen:** Mit `search_for_pattern` nach weiteren `.map()`-Aufrufen auf potenziell undefinierten Arrays suchen.
+7. **Schritt 6, ähnliche Muster scannen:** Mit `s.fs.search_for_pattern` nach weiteren `.map()`-Aufrufen auf potenziell undefinierten Arrays suchen.
    - Drei ähnliche Muster in `user-list.tsx`, `comment-list.tsx` und `notification-list.tsx` finden.
    - Dasselbe Korrekturmuster gezielt anwenden.
 8. **Schritt 7, dokumentieren:** Bug-Bericht mit Grundursache, Korrektur und Vorbeugung im Memory speichern.
@@ -227,7 +229,7 @@ Cross-Vendor-Aufgaben und `model_preset: free` verwenden `oma agent spawn`. Der 
 **Phase 4, REFINE (Schritte 9–13, Refactor-Agent gestartet):**
 - Schritt 9: Große Dateien (> 500 Zeilen) und Funktionen (> 50 Zeilen) aufteilen
 - Schritt 10: Integrations-/Wiederverwendungs-Review (doppelte Logik entfernen)
-- Schritt 11: Seiteneffekt-Review (Kaskadenauswirkung mit `find_referencing_symbols` verfolgen)
+- Schritt 11: Seiteneffekt-Review (Kaskadenauswirkung mit `s.lsp.find_referencing_symbols` verfolgen)
 - Schritt 12: Vollständiges Änderungs-Review (Namenskonsistenz, Stilabgleich)
 - Schritt 13: Toten Code bereinigen
 - REFINE_GATE: keine ungelöste gemessene Regression, Code bereinigt
@@ -367,7 +369,7 @@ Skills werden in zwei Schichten geladen, um Tokens zu sparen. Schicht 1 (`SKILL.
 ### Token-Optimierung
 
 Zusätzlich zur progressiven Offenlegung spart oh-my-agent Tokens durch:
-- **Kontextbudgetverwaltung:** keine vollständigen Dateilesungen; `find_symbol` statt `read_file` verwenden
+- Mit `s.lsp.find_symbol(..., include_body=True)` den für die Aufgabe relevanten Code lesen.
 - **Lazily geladene Ressourcen:** Fehler-Playbooks erst bei Fehlern, Checklisten erst bei der Verifikation laden
 - **Schwierigkeitsabhängige Verzweigung:** Simple-Aufgaben überspringen die Analyse und nutzen minimale Checklisten
 - **Fortschrittsverfolgung:** Agenten halten gelesene Dateien fest, um erneute Lektüre zu vermeiden

@@ -286,7 +286,7 @@ flowchart TD
 
 **Słowa kluczowe wyzwalające:** Brak. Uruchom go przez `/architecture`. Hook słów kluczowych nie otwiera tego workflowu na podstawie zdania.
 
-**Kroki:** Ujmij decyzję (nowa architektura / przegląd / analiza kompromisów / priorytetyzacja inwestycji / autorstwo ADR) -> wybierz metodologię przez routing diagnostyczny -> przeanalizuj bieżącą architekturę przez analizę kodu MCP (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`) -> zsyntetyzuj opinie interesariuszy (tylko gdy przekrojowość uzasadnia koszt) -> przygotuj rekomendację z jawnymi założeniami, kompromisami, ryzykami i krokami walidacji -> przekaż do `/plan`, gdy potrzebna jest implementacja.
+**Kroki:** Ujmij decyzję (nowa architektura / przegląd / analiza kompromisów / priorytetyzacja inwestycji / autorstwo ADR) -> wybierz metodologię przez routing diagnostyczny -> przeanalizuj bieżącą architekturę przez Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> zsyntetyzuj opinie interesariuszy (tylko gdy przekrojowość uzasadnia koszt) -> przygotuj rekomendację z jawnymi założeniami, kompromisami, ryzykami i krokami walidacji -> przekaż do `/plan`, gdy potrzebna jest implementacja.
 
 **Reguły:** NIE pisz w tym workflowie kodu implementacji ani planów zadań. Po decyzji architektonicznej przekaż pracę do `/plan`. Przez cały czas używaj narzędzi MCP; nie zastępuj ich surowym odczytem plików ani grepem.
 
@@ -364,7 +364,7 @@ Metodyka audytu Cloudflare służy do niezależnej weryfikacji i odtwarzania pro
 
 **Słowa kluczowe wyzwalające:** Brak. Uruchom go przez `/debug`. Hook słów kluczowych nie otwiera tego workflowu na podstawie zdania.
 
-**Kroki:** Zbierz informacje o błędzie -> odtwórz (MCP `search_for_pattern`, `find_symbol`) -> zdiagnozuj przyczynę źródłową (MCP `find_referencing_symbols` do prześledzenia ścieżki wykonania) -> zaproponuj minimalną poprawkę (wymagana zgoda użytkownika) -> zastosuj poprawkę i napisz test regresji -> przeskanuj podobne wzorce (możesz uruchomić subagenta debug-investigator, gdy zakres przekracza 10 plików) -> udokumentuj błąd w pamięci.
+**Kroki:** Zbierz informacje o błędzie -> odtwórz (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> zdiagnozuj przyczynę źródłową (Serena REPL `s.lsp.find_referencing_symbols` do prześledzenia ścieżki wykonania) -> zaproponuj minimalną poprawkę (wymagana zgoda użytkownika) -> zastosuj poprawkę i napisz test regresji -> przeskanuj podobne wzorce (możesz uruchomić subagenta debug-investigator, gdy zakres przekracza 10 plików) -> udokumentuj błąd w pamięci.
 
 **Kryteria uruchomienia subagenta:** Błąd obejmuje wiele domen, zakres skanowania przekracza 10 plików albo potrzebne jest głębokie śledzenie zależności.
 

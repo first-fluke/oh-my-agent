@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **Waarom deze structuur werkt:**
 
-- **Error + stack trace** maakt het mogelijk stap 2 direct naar de code te laten springen (`search_for_pattern` met "deleteUser" vindt de functie; `find_symbol` wijst de exacte locatie aan).
+- **Error + stack trace** maakt het mogelijk stap 2 direct naar de code te laten springen (`s.fs.search_for_pattern` met "deleteUser" vindt de functie; `s.lsp.find_symbol` wijst de exacte locatie aan).
 - **Stappen om te reproduceren** met de specifieke triggerconditie ("user whose organization was deleted") wijzen op de hoofdoorzaak (null foreign key).
 - **Omgeving** sluit versiegebonden dwaalsporen uit.
 

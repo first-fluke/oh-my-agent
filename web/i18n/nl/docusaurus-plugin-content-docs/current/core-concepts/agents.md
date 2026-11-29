@@ -481,9 +481,9 @@ De dekkingsmatrix heeft vier lagen (L3, L4, mesh, L7), vier grenzen (multi-tenan
 - Documenteer de bug onder `.agents/results/bugs/`: het beknopte rapport in `resources/debugging-checklist.md`, of het volledige `resources/bug-report-template.md` voor Complex- of CRITICAL/HIGH-bugs
 
 **Gebruikte code-intelligentietools (Gortex of Serena):**
-- `find_symbol("functionName")` of symbolnavigatie in Gortex: lokaliseer de functie
-- `find_referencing_symbols("Component")` of impactanalyse in Gortex: vind alle gebruiken
-- `search_for_pattern("error pattern")` of zoeken in Gortex: vind vergelijkbare problemen
+- `s.lsp.find_symbol` of symbolnavigatie in Gortex: lokaliseer de functie
+- `s.lsp.find_referencing_symbols` of impactanalyse in Gortex: vind alle gebruiken
+- `s.fs.search_for_pattern` of zoeken in Gortex: vind vergelijkbare problemen
 
 ---
 

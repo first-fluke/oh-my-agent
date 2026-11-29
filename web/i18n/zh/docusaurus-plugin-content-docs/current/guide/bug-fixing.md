@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **为什么这个结构有效：**
 
-- **错误 + 堆栈跟踪** 允许步骤 2 立即定位代码（`search_for_pattern` 搜索 "deleteUser" 找到函数；`find_symbol` 精确定位位置）。
+- **错误 + 堆栈跟踪** 允许步骤 2 立即定位代码（`s.fs.search_for_pattern` 搜索 "deleteUser" 找到函数；`s.lsp.find_symbol` 精确定位位置）。
 - **复现步骤** 带有特定触发条件（"组织已删除的用户"）暗示了根因（null 外键）。
 - **环境** 排除版本特定的干扰。
 

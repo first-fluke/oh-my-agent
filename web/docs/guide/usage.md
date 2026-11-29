@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **What happens:**
 
+For Serena, call `initial_instructions` to get a session ID and pass it to `serena_repl`.
+
 1. `oma-debug` activates automatically (keywords: "bug", "error", "Cannot read property")
 2. **Step 1, Collect:** The error message and context are captured
 <!-- oma-docs:ignore-start -->
-3. **Step 2, Reproduce:** MCP `search_for_pattern` finds the `.map()` call in `src/features/tasks/components/task-list.tsx`
+3. **Step 2, Reproduce:** In Serena REPL, `s.fs.search_for_pattern` finds the `.map()` call in `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Step 3, Diagnose:** MCP `find_referencing_symbols` traces the data flow:
+4. **Step 3, Diagnose:** `s.lsp.find_referencing_symbols` traces the data flow:
    - `useQuery` hook fetches tasks from API
    - Component renders before data arrives
    - `tasks` is `undefined` during loading state
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - Add loading skeleton while data fetches
    - Add null check: `tasks?.map()` or early return for loading state
    - Write regression test that verifies component renders correctly when `tasks` is undefined
-7. **Step 6, Similar pattern scan:** MCP `search_for_pattern` searches for other `.map()` calls on potentially undefined arrays
+7. **Step 6, Similar pattern scan:** `s.fs.search_for_pattern` searches for other `.map()` calls on potentially undefined arrays
    - Finds 3 similar patterns in `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Proactively applies the same fix pattern
 8. **Step 7, Document:** Bug report written to `.agents/results/bugs/` with root cause, fix, and prevention
@@ -227,7 +229,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 **Phase 4, REFINE (Steps 9-13, Refactor Agent spawned):**
 - Step 9: Split large files (> 500 lines) and functions (> 50 lines)
 - Step 10: Integration/Reuse Review (eliminate duplicate logic)
-- Step 11: Side Effect Review (trace cascade impact with `find_referencing_symbols`)
+- Step 11: Side Effect Review (trace cascade impact with `s.lsp.find_referencing_symbols`)
 - Step 12: Full Change Review (naming consistency, style alignment)
 - Step 13: Clean up dead code
 - REFINE_GATE: no unresolved measured regression, code clean
@@ -367,7 +369,7 @@ Skills load in two layers to save tokens. Layer 1 (`SKILL.md`) enters context wh
 ### Token optimization
 
 Beyond progressive disclosure, oh-my-agent optimizes tokens through:
-- **Context budget management**: no full file reads; use `find_symbol` instead of `read_file`
+- Use `s.lsp.find_symbol(..., include_body=True)` to keep code reads scoped to the task.
 - **Lazy resource loading**: load error playbooks only on errors, checklists only at verification
 - **Difficulty-based branching**: Simple tasks skip analysis and use minimal checklists
 - **Progress tracking**: agents record read files to prevent re-reads

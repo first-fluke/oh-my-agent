@@ -12,12 +12,12 @@ memory contract is independent of any code-intelligence provider.
 - `[READ]` → default: `Read`
 - `[WRITE]` → default: `Write`
 - `[EDIT]` → default: `Edit`
-- `[LIST]` → default: directory listing (e.g. `ls` / `list_dir`)
+- `[LIST]` → default: directory listing (e.g. `ls`)
 - `[DELETE]` → default: file delete (e.g. `rm`)
 
 Memory base path is configurable via `memoryConfig.basePath` (default: `.agents/state/memories`). Create the directory if it does not yet exist.
 
-> **CRITICAL**: Do NOT use Serena's MCP `write_memory` / `read_memory` for workflow state or result reports. Use file tools (`Read`/`Write`/`Edit`): session and progress notes go under `{memoryConfig.basePath}/`, and `result-*.md` reports always go under the project-root `.agents/results/`. Create `.agents/results/` if it does not yet exist. Verification gates check these durable files and their receipt bindings.
+> **CRITICAL**: Store workflow state and result reports in files. Use file tools (`Read`/`Write`/`Edit`): session and progress notes go under `{memoryConfig.basePath}/`, and `result-*.md` reports always go under the project-root `.agents/results/`. Create `.agents/results/` if it does not yet exist. Verification gates check these durable files and their receipt bindings.
 
 ---
 

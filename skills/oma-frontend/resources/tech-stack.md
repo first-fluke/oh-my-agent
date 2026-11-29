@@ -150,7 +150,7 @@ Guidance:
 
 ## Optional Serena examples
 
-These examples apply only when Serena is the configured provider and its tools are available. Otherwise use the project-selected provider or native search under the shared code-intelligence contract.
-- `find_symbol("ComponentName")`: locate existing component
-- `get_symbols_overview("src/components")`: list all components
-- `find_referencing_symbols("Button")`: find usages before changes
+Run these examples in `serena_repl` when Serena is the configured provider. Otherwise use the project-selected provider or native search under the shared code-intelligence contract.
+- `s.lsp.find_symbol("ComponentName")`: locate existing component
+- `s.lsp.get_symbols_overview("src/components/Button.tsx")`: inspect the symbols in the component file
+- `s.lsp.find_referencing_symbols("Button", "src/components/Button.tsx")`: find usages before changes

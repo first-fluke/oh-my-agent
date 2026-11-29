@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Wat gebeurt er:**
 
+Roep in Serena `initial_instructions` aan voor een sessie-ID en geef die door aan `serena_repl`.
+
 1. `oma-debug` activeert automatisch (keywords: "bug", "error", "Cannot read property").
 2. **Stap 1, verzamelen:** De foutmelding en context worden vastgelegd.
 <!-- oma-docs:ignore-start -->
-3. **Stap 2, reproduceren:** MCP `search_for_pattern` vindt de `.map()`-call in `src/features/tasks/components/task-list.tsx`.
+3. **Stap 2, reproduceren:** In Serena REPL `s.fs.search_for_pattern` vindt de `.map()`-call in `src/features/tasks/components/task-list.tsx`.
 <!-- oma-docs:ignore-end -->
-4. **Stap 3, diagnosticeren:** MCP `find_referencing_symbols` volgt de datastroom:
+4. **Stap 3, diagnosticeren:** `s.lsp.find_referencing_symbols` volgt de datastroom:
    - `useQuery`-hook haalt taken uit de API
    - Component rendert voordat data binnen is
    - `tasks` is `undefined` tijdens de loading state
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - Voeg een laadskelet toe terwijl data wordt opgehaald
    - Voeg een null-check toe: `tasks?.map()` of vroeg terugkeren bij de loading state
    - Schrijf een regressietest die verifieert dat de component correct rendert wanneer `tasks` `undefined` is
-7. **Stap 6, scan op vergelijkbare patronen:** MCP `search_for_pattern` zoekt andere `.map()`-calls op mogelijk undefined arrays.
+7. **Stap 6, scan op vergelijkbare patronen:** `s.fs.search_for_pattern` zoekt andere `.map()`-calls op mogelijk undefined arrays.
    - Vindt 3 vergelijkbare patronen in `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Past hetzelfde fixpatroon proactief toe
 8. **Stap 7, documenteren:** Er wordt een bugrapport naar `.agents/results/bugs/` geschreven met grondoorzaak, fix en preventie.
@@ -227,7 +229,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 **Fase 4, REFINE (stappen 9-13, refactor-agent gespawnd):**
 - Stap 9: Grote bestanden (> 500 regels) en functies (> 50 regels) splitsen
 - Stap 10: Integration-/reuse-review (dubbele logica verwijderen)
-- Stap 11: Side-effectreview (cascade-impact volgen met `find_referencing_symbols`)
+- Stap 11: Side-effectreview (cascade-impact volgen met `s.lsp.find_referencing_symbols`)
 - Stap 12: Volledige changereview (naamgevingsconsistentie, stijlafstemming)
 - Stap 13: Dode code opruimen
 - REFINE_GATE: geen onopgeloste gemeten regressie, code schoon
@@ -367,7 +369,7 @@ Skills laden in twee lagen om tokens te besparen. Laag 1 (`SKILL.md`) komt in de
 ### Tokenoptimalisatie
 
 Naast progressieve onthulling optimaliseert oh-my-agent tokens via:
-- **Contextbudgetbeheer:** geen volledige file reads; gebruik `find_symbol` in plaats van `read_file`
+- Gebruik `s.lsp.find_symbol(..., include_body=True)` om de code te lezen die voor de taak relevant is.
 - **Lazy resource loading:** error playbooks alleen bij fouten laden, checklists pas bij verificatie
 - **Vertakking op moeilijkheid:** Simple-taken slaan analyse over en gebruiken minimale checklists
 - **Voortgangstracking:** agenten registreren gelezen bestanden om herlezen te voorkomen

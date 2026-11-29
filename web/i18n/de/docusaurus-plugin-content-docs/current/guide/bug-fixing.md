@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **Warum diese Struktur funktioniert:**
 
-- **Fehler + Stack-Trace** ermöglichen es Schritt 2, den Code sofort zu lokalisieren (`search_for_pattern` mit "deleteUser" findet die Funktion; `find_symbol` bestimmt die exakte Position).
+- **Fehler + Stack-Trace** ermöglichen es Schritt 2, den Code sofort zu lokalisieren (`s.fs.search_for_pattern` mit "deleteUser" findet die Funktion; `s.lsp.find_symbol` bestimmt die exakte Position).
 - **Reproduktionsschritte** mit der spezifischen Auslösebedingung ("Benutzer, dessen Organisation gelöscht wurde") deuten auf die Grundursache hin (Null-Fremdschlüssel).
 - **Umgebung** eliminiert versionsspezifische Ablenkungen.
 

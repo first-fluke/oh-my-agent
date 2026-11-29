@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Ce qui se passe :**
 
+Avec Serena, appeler `initial_instructions` pour obtenir un identifiant de session, puis le passer à `serena_repl`.
+
 1. `oma-debug` s’active automatiquement (mots-clés : « bug », « error », « Cannot read property »).
 2. **Step 1, collecter :** le message d’erreur et le contexte sont capturés.
 <!-- oma-docs:ignore-start -->
-3. **Step 2, reproduire :** MCP `search_for_pattern` trouve l’appel `.map()` dans `src/features/tasks/components/task-list.tsx`.
+3. **Step 2, reproduire :** Dans Serena REPL, `s.fs.search_for_pattern` trouve l’appel `.map()` dans `src/features/tasks/components/task-list.tsx`.
 <!-- oma-docs:ignore-end -->
-4. **Step 3, diagnostiquer :** MCP `find_referencing_symbols` retrace le flux de données :
+4. **Step 3, diagnostiquer :** `s.lsp.find_referencing_symbols` retrace le flux de données :
    - le hook `useQuery` récupère les tâches depuis l’API ;
    - le composant se rend avant l’arrivée des données ;
    - `tasks` vaut `undefined` pendant le chargement ;
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - ajouter un loading skeleton pendant la récupération ;
    - ajouter le contrôle null : `tasks?.map()` ou un retour anticipé pendant le chargement ;
    - écrire un test de régression qui vérifie le rendu lorsque `tasks` vaut `undefined`.
-7. **Step 6, rechercher les motifs similaires :** MCP `search_for_pattern` cherche d’autres appels `.map()` sur des tableaux potentiellement indéfinis :
+7. **Step 6, rechercher les motifs similaires :** `s.fs.search_for_pattern` cherche d’autres appels `.map()` sur des tableaux potentiellement indéfinis :
    - trouve 3 motifs similaires dans `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx` ;
    - applique le même motif de correction de manière préventive.
 8. **Step 7, documenter :** le rapport de bug est écrit en mémoire avec la cause profonde, la correction et la prévention.
@@ -227,7 +229,7 @@ Les tâches inter-fournisseurs et `model_preset: free` utilisent `oma agent spaw
 **Phase 4, REFINE (étapes 9–13, agent de refactoring lancé) :**
 - Step 9 : découper les fichiers (> 500 lignes) et fonctions (> 50 lignes) volumineux ;
 - Step 10 : revue intégration/réutilisation (éliminer la logique dupliquée) ;
-- Step 11 : revue des effets de bord (tracer l’impact en cascade avec `find_referencing_symbols`) ;
+- Step 11 : revue des effets de bord (tracer l’impact en cascade avec `s.lsp.find_referencing_symbols`) ;
 - Step 12 : revue complète du changement (cohérence des noms et du style) ;
 - Step 13 : supprimer le code mort ;
 - REFINE_GATE : aucune régression mesurée non résolue, code propre.
@@ -367,7 +369,7 @@ Les compétences se chargent en deux couches pour économiser des tokens. La cou
 ### Optimisation des tokens
 
 Au-delà de la divulgation progressive, oh-my-agent optimise les tokens avec :
-- **gestion du budget de contexte :** pas de lectures de fichier complètes ; utiliser `find_symbol` plutôt que `read_file` ;
+- Utiliser `s.lsp.find_symbol(..., include_body=True)` pour lire le code utile à la tâche.
 - **chargement paresseux :** charger les guides d’erreurs uniquement en cas d’erreur et les checklists à la vérification ;
 - **embranchement par difficulté :** les tâches Simple ignorent l’analyse et utilisent des checklists minimales ;
 - **suivi de progression :** les agents enregistrent les fichiers lus pour éviter de les relire.

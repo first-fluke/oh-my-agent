@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **実行されること：**
 
+Serena では、`initial_instructions` でセッション ID を取得し、その ID を `serena_repl` に渡します。
+
 1. 「bug」「error」「Cannot read property」などのキーワードで `oma-debug` が自動的に起動します。
 2. **Step 1、収集：** エラーメッセージとコンテキストを取り込みます。
 <!-- oma-docs:ignore-start -->
-3. **Step 2、再現：** MCP の `search_for_pattern` が `src/features/tasks/components/task-list.tsx` の `.map()` 呼び出しを見つけます。
+3. **Step 2、再現：** Serena REPL の `s.fs.search_for_pattern` が `src/features/tasks/components/task-list.tsx` の `.map()` 呼び出しを見つけます。
 <!-- oma-docs:ignore-end -->
-4. **Step 3、診断：** MCP の `find_referencing_symbols` でデータの流れを追跡します。
+4. **Step 3、診断：** `s.lsp.find_referencing_symbols` でデータの流れを追跡します。
    - `useQuery` フックが API からタスクを取得する
    - データの到着前にコンポーネントが描画される
    - ローディング中は `tasks` が `undefined` になる
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - データ取得中にローディングスケルトンを表示
    - null チェックを追加：`tasks?.map()` またはローディング中の早期 return
    - `tasks` が `undefined` のときも正しく描画できることを確認する回帰テストを作成
-7. **Step 6、類似パターンのスキャン：** MCP の `search_for_pattern` で、`undefined` の可能性がある配列に対する他の `.map()` 呼び出しを検索します。
+7. **Step 6、類似パターンのスキャン：** `s.fs.search_for_pattern` で、`undefined` の可能性がある配列に対する他の `.map()` 呼び出しを検索します。
    - `user-list.tsx`、`comment-list.tsx`、`notification-list.tsx` に似たパターンを 3 件見つける
    - 同じ修正パターンを先回りして適用する
 8. **Step 7、記録：** 根本原因、修正、予防策を含むバグレポートを `.agents/results/bugs/` に書き込みます。
@@ -227,7 +229,7 @@ oma stats get
 **Phase 4、REFINE（Step 9〜13、Refactor エージェントをスポーン）：**
 - Step 9：大きなファイル（500 行超）と関数（50 行超）を分割
 - Step 10：統合/再利用レビュー（重複ロジックをなくす）
-- Step 11：副作用レビュー（`find_referencing_symbols` でカスケード影響を追跡）
+- Step 11：副作用レビュー（`s.lsp.find_referencing_symbols` でカスケード影響を追跡）
 - Step 12：変更全体のレビュー（命名の一貫性、スタイルの整合性）
 - Step 13：デッドコードを整理
 - REFINE_GATE：未解決の計測上の回帰がなく、コードが整理されている
@@ -367,7 +369,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 ### トークン最適化
 
 段階的開示に加えて、oh-my-agent は次の方法でトークンを最適化します。
-- **コンテキスト予算管理：** ファイル全体を読まず、`read_file` ではなく `find_symbol` を使う
+- `s.lsp.find_symbol(..., include_body=True)` で作業に必要なコードを読みます。
 - **遅延リソースロード：** エラープレイブックはエラー時だけ、チェックリストは検証時だけ読む
 - **難易度による分岐：** Simple タスクは分析を省略し、最小限のチェックリストを使う
 - **進捗追跡：** エージェントが読んだファイルを記録し、再読を防ぐ

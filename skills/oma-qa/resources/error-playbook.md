@@ -63,8 +63,8 @@ Use the relevant recovery steps. If required information or authority is missing
 
 1. Prioritize: auth/security-critical files first
 2. Use pattern search to find high-risk areas:
-   - `search_for_pattern("password|secret|token|api_key")`
-   - `search_for_pattern("execute|eval|innerHTML")`
+   - `password|secret|token|api_key`
+   - `execute|eval|innerHTML`
 3. Review critical paths: auth flow, payment, data mutation
 4. State the reviewed scope in the report and list the unreviewed areas as verification gaps (claim `unresolved`)
 

@@ -285,7 +285,7 @@ flowchart TD
 
 **Trigger-keywords:** Geen. Start de workflow met `/architecture`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Beslissing kaderen (nieuwe architectuur/review/afwegingsanalyse/investeringsprioritering/ADR) -> methode kiezen via diagnostische routering -> huidige architectuur analyseren via MCP-codeanalyse (`get_symbols_overview`, `find_symbol`, `find_referencing_symbols`) -> stakeholderinput synthetiseren (alleen wanneer de beslissing transversaal genoeg is om de kosten te rechtvaardigen) -> aanbeveling met expliciete aannames, afwegingen, risico's en validatiestappen maken -> bij implementatie doorgeven aan `/plan`.
+**Stappen:** Beslissing kaderen (nieuwe architectuur/review/afwegingsanalyse/investeringsprioritering/ADR) -> methode kiezen via diagnostische routering -> huidige architectuur analyseren via Serena REPL (`s.lsp.get_symbols_overview`, `s.lsp.find_symbol`, `s.lsp.find_referencing_symbols`) -> stakeholderinput synthetiseren (alleen wanneer de beslissing transversaal genoeg is om de kosten te rechtvaardigen) -> aanbeveling met expliciete aannames, afwegingen, risico's en validatiestappen maken -> bij implementatie doorgeven aan `/plan`.
 
 **Regels:** Schrijf in deze workflow GEEN implementatiecode of taakplannen. Geef na de architectuurbeslissing door aan `/plan`. Gebruik MCP-tools overal; vervang ze niet door ruwe file reads of grep.
 
@@ -362,7 +362,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 
 **Trigger-keywords:** Geen. Start de workflow met `/debug`. De keyword-hook opent deze workflow niet vanuit een zin.
 
-**Stappen:** Foutinformatie verzamelen -> reproduceren (MCP `search_for_pattern`, `find_symbol`) -> grondoorzaak diagnosticeren (MCP `find_referencing_symbols` om uitvoeringspad te volgen) -> minimale fix voorstellen (gebruikersbevestiging vereist) -> fix toepassen + regressietest schrijven -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bug in geheugen documenteren.
+**Stappen:** Foutinformatie verzamelen -> reproduceren (Serena REPL `s.fs.search_for_pattern`, `s.lsp.find_symbol`) -> grondoorzaak diagnosticeren (Serena REPL `s.lsp.find_referencing_symbols` om uitvoeringspad te volgen) -> minimale fix voorstellen (gebruikersbevestiging vereist) -> fix toepassen + regressietest schrijven -> vergelijkbare patronen zoeken (kan een debug-investigator-subagent spawnen wanneer scope > 10 bestanden) -> bug in geheugen documenteren.
 
 **Criteria voor subagent-spawn:** Fout overspant meerdere domeinen, scope > 10 bestanden of diepe afhankelijkheidstracing is nodig.
 

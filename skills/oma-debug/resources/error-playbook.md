@@ -25,7 +25,7 @@ Use the relevant recovery steps. If required information or authority is missing
 1. Read the failing tests; are they testing the old (buggy) behavior?
 2. If yes: update tests to reflect correct behavior
 3. If no: your fix has side effects. Revert and try a more targeted approach
-4. `find_referencing_symbols("fixedFunction")` to check all callers
+4. Find all callers of the changed function
 5. Consider: is the function contract changing? If so, update all callers
 
 ---
@@ -36,7 +36,7 @@ Use the relevant recovery steps. If required information or authority is missing
 
 1. Add logging at each step of the execution path
 2. Binary search: is the bug before or after the midpoint?
-3. `search_for_pattern("suspicious_pattern")` to find related code
+3. Search for the suspicious pattern to find related code
 4. Check git history: `git log --oneline -20 -- path/to/file`. When was it last changed?
 5. Check: is it a dependency issue? Library version mismatch?
 6. If a hypothesis keeps failing to explain the evidence, record the current analysis in progress and switch to a different hypothesis

@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **发生了什么：**
 
+使用 Serena 时，先调用 `initial_instructions` 获取会话 ID，再将该 ID 传给 `serena_repl`。
+
 1. `oma-debug` 自动激活（关键词：“bug”、“error”、“Cannot read property”）
 2. **步骤 1：收集** 捕获错误消息和上下文
 <!-- oma-docs:ignore-start -->
-3. **步骤 2：复现** MCP `search_for_pattern` 在 `src/features/tasks/components/task-list.tsx` 中找到 `.map()` 调用
+3. **步骤 2：复现** 在 Serena REPL 中，`s.fs.search_for_pattern` 在 `src/features/tasks/components/task-list.tsx` 中找到 `.map()` 调用
 <!-- oma-docs:ignore-end -->
-4. **步骤 3：诊断** MCP `find_referencing_symbols` 追踪数据流：
+4. **步骤 3：诊断** `s.lsp.find_referencing_symbols` 追踪数据流：
    - `useQuery` 钩子从 API 获取任务
    - 组件在数据到达前就渲染了
    - `tasks` 在加载状态时是 `undefined`
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - 在数据获取时添加加载骨架屏
    - 添加空值检查：`tasks?.map()` 或为加载状态提前返回
    - 编写回归测试，验证组件在 `tasks` 为 undefined 时正确渲染
-7. **步骤 6：类似模式扫描** MCP `search_for_pattern` 搜索其他可能对 undefined 数组调用 `.map()` 的地方
+7. **步骤 6：类似模式扫描** `s.fs.search_for_pattern` 搜索其他可能对 undefined 数组调用 `.map()` 的地方
    - 在 `user-list.tsx`、`comment-list.tsx`、`notification-list.tsx` 中找到 3 个类似模式
    - 主动应用相同的修复模式
 8. **步骤 7：记录** bug 报告写入 `.agents/results/bugs/`，包含根因、修复和预防措施
@@ -227,7 +229,7 @@ oma stats get
 **阶段 4：REFINE（步骤 9-13，重构智能体启动）**
 - 步骤 9：拆分大文件（> 500 行）和函数（> 50 行）
 - 步骤 10：集成/复用审查，消除重复逻辑
-- 步骤 11：副作用审查，使用 `find_referencing_symbols` 追踪级联影响
+- 步骤 11：副作用审查，使用 `s.lsp.find_referencing_symbols` 追踪级联影响
 - 步骤 12：完整变更审查，命名一致性、风格对齐
 - 步骤 13：清理死代码
 - REFINE_GATE：无未解决的实测回归、代码干净
@@ -367,7 +369,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 ### 令牌优化 {#token-optimization}
 
 除渐进式披露外，oh-my-agent 还通过以下方式优化令牌：
-- **上下文预算管理**：不读取完整文件，使用 `find_symbol` 而不是 `read_file`
+- 使用 `s.lsp.find_symbol(..., include_body=True)` 读取与任务相关的代码。
 - **延迟资源加载**：仅在发生错误时加载错误处理手册，仅在验证时加载检查清单
 - **基于难度分支**：简单任务跳过分析并使用最小检查清单
 - **进度追踪**：智能体记录已读文件，避免重复读取

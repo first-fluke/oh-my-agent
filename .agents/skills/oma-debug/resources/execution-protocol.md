@@ -26,7 +26,7 @@ Before fixing a confirmed cause in an active OMA debug workflow, record `debug.r
   - Covers the specific edge case
 - **Run the regression test before applying the fix where feasible**: record the failing output (RED), apply the minimal fix, record the pass (GREEN) — include both in the bug report / result file (see `../../_shared/core/test-approach.md` §Debug parity)
 - Apply minimal fix that addresses the root cause
-- Check for similar patterns elsewhere: `search_for_pattern("same_bug_pattern")`
+- Search the project for the same bug pattern
 - If found, fix proactively or report them
 
 ## Step 4: Document & Verify

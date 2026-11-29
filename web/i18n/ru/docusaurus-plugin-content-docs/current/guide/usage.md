@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **Что происходит:**
 
+В Serena вызовите `initial_instructions`, чтобы получить идентификатор сеанса, и передайте его в `serena_repl`.
+
 1. `oma-debug` активируется автоматически (keywords: "bug", "error", "Cannot read property")
 2. **Шаг 1, сбор:** сообщение об ошибке и контекст сохраняются
 <!-- oma-docs:ignore-start -->
-3. **Шаг 2, воспроизведение:** MCP `search_for_pattern` находит вызов `.map()` в `src/features/tasks/components/task-list.tsx`
+3. **Шаг 2, воспроизведение:** В Serena REPL `s.fs.search_for_pattern` находит вызов `.map()` в `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Шаг 3, диагностика:** MCP `find_referencing_symbols` отслеживает поток данных:
+4. **Шаг 3, диагностика:** `s.lsp.find_referencing_symbols` отслеживает поток данных:
    - hook `useQuery` получает tasks из API
    - Component отображается до поступления данных
    - Во время loading state `tasks` имеет значение `undefined`
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - добавить loading skeleton во время получения данных
    - добавить null check: `tasks?.map()` или ранний возврат в loading state
    - написать regression test, проверяющий корректный рендер component при `tasks === undefined`
-7. **Шаг 6, поиск похожих паттернов:** MCP `search_for_pattern` ищет другие вызовы `.map()` для потенциально undefined arrays
+7. **Шаг 6, поиск похожих паттернов:** `s.fs.search_for_pattern` ищет другие вызовы `.map()` для потенциально undefined arrays
    - находит 3 похожих паттерна в `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - применяет тот же fix pattern заранее
 8. **Шаг 7, документирование:** bug report записывается в память с root cause, fix и prevention
@@ -227,7 +229,7 @@ oma stats get
 **Phase 4, REFINE (Steps 9-13, Refactor Agent spawned):**
 - Step 9: разделить большие files (> 500 lines) и functions (> 50 lines)
 - Step 10: Integration/Reuse Review (устранить duplicate logic)
-- Step 11: Side Effect Review (проследить cascade impact через `find_referencing_symbols`)
+- Step 11: Side Effect Review (проследить cascade impact через `s.lsp.find_referencing_symbols`)
 - Step 12: Full Change Review (consistency имён, alignment стиля)
 - Step 13: удалить dead code
 - REFINE_GATE: нет нерешённой измеренной регрессии, код очищен
@@ -365,7 +367,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 ### Оптимизация токенов
 
 Помимо progressive disclosure, oh-my-agent оптимизирует токены через:
-- **Context budget management:** не читайте целые файлы; используйте `find_symbol` вместо `read_file`
+- Читайте нужные для задачи фрагменты кода с помощью `s.lsp.find_symbol(..., include_body=True)`.
 - **Lazy resource loading:** загружайте error playbooks только при ошибках, а checklists — только на проверке
 - **Difficulty-based branching:** Simple-задачи пропускают анализ и используют минимальные checklists
 - **Progress tracking:** агенты записывают прочитанные файлы, чтобы не читать их снова

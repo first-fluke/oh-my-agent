@@ -232,7 +232,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 **Pourquoi cette structure fonctionne :**
 
-- **L'erreur et la trace de pile** permettent à l'étape 2 de localiser immédiatement le code (`search_for_pattern` avec « deleteUser » trouve la fonction ; `find_symbol` repère l'emplacement exact).
+- **L'erreur et la trace de pile** permettent à l'étape 2 de localiser immédiatement le code (`s.fs.search_for_pattern` avec « deleteUser » trouve la fonction ; `s.lsp.find_symbol` repère l'emplacement exact).
 - **Les étapes de reproduction** avec la condition déclenchante précise (« utilisateur dont l'organisation a été supprimée ») orientent vers la cause racine (clé étrangère null).
 - **L'environnement** écarte les fausses pistes liées à une version.
 

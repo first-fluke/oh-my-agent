@@ -481,9 +481,9 @@ flowchart TD
 - 在 `.agents/results/bugs/` 下记录 Bug：使用 `resources/debugging-checklist.md` 中的精简报告；对于 Complex 或 CRITICAL/HIGH 级别的 Bug，使用完整的 `resources/bug-report-template.md`
 
 **使用的代码智能工具（Gortex 或 Serena）：**
-- `find_symbol("functionName")` 或 Gortex 符号导航：定位函数
-- `find_referencing_symbols("Component")` 或 Gortex 影响分析：查找所有用法
-- `search_for_pattern("error pattern")` 或 Gortex 搜索：查找相似问题
+- `s.lsp.find_symbol` 或 Gortex 符号导航：定位函数
+- `s.lsp.find_referencing_symbols` 或 Gortex 影响分析：查找所有用法
+- `s.fs.search_for_pattern` 或 Gortex 搜索：查找相似问题
 
 ---
 

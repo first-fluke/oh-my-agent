@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **O que acontece:**
 
+No Serena, chame `initial_instructions` para obter o ID da sessão e passe esse ID para `serena_repl`.
+
 1. `oma-debug` é ativada automaticamente (palavras-chave: "bug", "error", "Cannot read property")
 2. **Etapa 1, coletar:** A mensagem de erro e o contexto são capturados
 <!-- oma-docs:ignore-start -->
-3. **Etapa 2, reproduzir:** MCP `search_for_pattern` encontra a chamada `.map()` em `src/features/tasks/components/task-list.tsx`
+3. **Etapa 2, reproduzir:** No Serena REPL, `s.fs.search_for_pattern` encontra a chamada `.map()` em `src/features/tasks/components/task-list.tsx`
 <!-- oma-docs:ignore-end -->
-4. **Etapa 3, diagnosticar:** MCP `find_referencing_symbols` rastreia o fluxo de dados:
+4. **Etapa 3, diagnosticar:** `s.lsp.find_referencing_symbols` rastreia o fluxo de dados:
    - O hook `useQuery` busca tarefas da API
    - O componente renderiza antes de os dados chegarem
    - `tasks` é `undefined` durante o estado de carregamento
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - Adicionar um skeleton de carregamento enquanto os dados são buscados
    - Adicionar a verificação de nulo: `tasks?.map()` ou retorno antecipado para o estado de carregamento
    - Escrever um teste de regressão que confirme que o componente renderiza corretamente quando `tasks` é undefined
-7. **Etapa 6, procurar padrões semelhantes:** MCP `search_for_pattern` procura outras chamadas `.map()` em arrays potencialmente indefinidos
+7. **Etapa 6, procurar padrões semelhantes:** `s.fs.search_for_pattern` procura outras chamadas `.map()` em arrays potencialmente indefinidos
    - Encontra 3 padrões semelhantes em `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`
    - Aplica proativamente o mesmo padrão de correção
 8. **Etapa 7, documentar:** O relatório do bug é escrito em `.agents/results/bugs/` com causa raiz, correção e prevenção
@@ -227,7 +229,7 @@ Tarefas entre vendors e `model_preset: free` usam `oma agent spawn`. O dispatch 
 **Fase 4, REFINE (etapas 9-13, agente de refatoração iniciado):**
 - Etapa 9: Dividir arquivos grandes (> 500 linhas) e funções (> 50 linhas)
 - Etapa 10: Revisão de integração e reuso (eliminar lógica duplicada)
-- Etapa 11: Revisão de efeitos colaterais (rastrear o impacto em cascata com `find_referencing_symbols`)
+- Etapa 11: Revisão de efeitos colaterais (rastrear o impacto em cascata com `s.lsp.find_referencing_symbols`)
 - Etapa 12: Revisão completa das mudanças (consistência de nomes, alinhamento de estilo)
 - Etapa 13: Limpar código morto
 - REFINE_GATE: nenhuma regressão medida pendente, código limpo
@@ -367,7 +369,7 @@ As skills são carregadas em duas camadas para economizar tokens. A camada 1 (`S
 ### Otimização de tokens
 
 Além da divulgação progressiva, o oh-my-agent otimiza tokens por meio de:
-- **Gerenciamento do orçamento de contexto:** sem leituras completas de arquivos; use `find_symbol` em vez de `read_file`
+- Use `s.lsp.find_symbol(..., include_body=True)` para ler o código relevante para a tarefa.
 - **Carregamento preguiçoso de recursos:** carregue playbooks de erro somente em erros e checklists somente durante a verificação
 - **Ramificação por dificuldade:** tarefas Simples pulam a análise e usam checklists mínimos
 - **Acompanhamento de progresso:** agentes registram arquivos lidos para evitar releituras

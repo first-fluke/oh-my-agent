@@ -119,12 +119,14 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
 
 **진행 과정:**
 
+Serena를 쓸 때는 `initial_instructions`에서 세션 ID를 받아 `serena_repl`에 전달합니다.
+
 1. `oma-debug`가 자동 활성화 (키워드: "bug", "error", "Cannot read property")
 2. **Step 1, 수집:** 에러 메시지와 컨텍스트 캡처
 <!-- oma-docs:ignore-start -->
-3. **Step 2, 재현:** MCP `search_for_pattern`이 `src/features/tasks/components/task-list.tsx`에서 `.map()` 호출을 찾음
+3. **Step 2, 재현:** Serena REPL의 `s.fs.search_for_pattern`이 `src/features/tasks/components/task-list.tsx`에서 `.map()` 호출을 찾음
 <!-- oma-docs:ignore-end -->
-4. **Step 3, 진단:** MCP `find_referencing_symbols`로 데이터 흐름 추적:
+4. **Step 3, 진단:** `s.lsp.find_referencing_symbols`로 데이터 흐름 추적:
    - `useQuery` 훅이 API에서 태스크를 가져옴
    - 컴포넌트가 데이터 도착 전에 렌더링
    - 로딩 상태에서 `tasks`가 `undefined`
@@ -134,7 +136,7 @@ There's a bug. Clicking the save button shows "Cannot read property 'map' of und
    - 데이터 페칭 중 로딩 스켈레톤 추가
    - null 검사 추가: `tasks?.map()` 또는 로딩 상태에 대한 early return
    - `tasks`가 undefined일 때 컴포넌트가 올바르게 렌더링되는지 확인하는 회귀 테스트 작성
-7. **Step 6, 유사 패턴 스캔:** MCP `search_for_pattern`이 잠재적으로 undefined인 배열에 대한 다른 `.map()` 호출 검색
+7. **Step 6, 유사 패턴 스캔:** `s.fs.search_for_pattern`이 잠재적으로 undefined인 배열에 대한 다른 `.map()` 호출 검색
    - `user-list.tsx`, `comment-list.tsx`, `notification-list.tsx`에서 유사한 3개 패턴 발견
    - 동일한 수정 패턴을 사전 적용
 8. **Step 7, 문서화:** 근본 원인, 수정, 예방 조치와 함께 버그 리포트를 `.agents/results/bugs/`에 기록합니다
@@ -227,7 +229,7 @@ oma stats get
 **Phase 4, REFINE (Steps 9-13, Refactor 에이전트 스폰):**
 - Step 9: 대용량 파일(> 500줄)과 함수(> 50줄) 분할
 - Step 10: 통합/재사용 리뷰 (중복 로직 제거)
-- Step 11: 부작용 리뷰 (`find_referencing_symbols`로 연쇄 영향 추적)
+- Step 11: 부작용 리뷰 (`s.lsp.find_referencing_symbols`로 연쇄 영향 추적)
 - Step 12: 전체 변경 리뷰 (네이밍 일관성, 스타일 정렬)
 - Step 13: 데드 코드 정리
 - REFINE_GATE: 해결되지 않은 측정 회귀 없음, 코드 정리
@@ -367,7 +369,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 ### 토큰 최적화
 
 점진적 공개 외에도 oh-my-agent은 다음을 통해 토큰을 최적화합니다:
-- **컨텍스트 예산 관리**: 전체 파일 읽기 없음. `read_file` 대신 `find_symbol` 사용
+- `s.lsp.find_symbol(..., include_body=True)`로 작업에 필요한 코드만 읽습니다.
 - **지연 리소스 로딩**: 에러 플레이북은 에러 시에만, 체크리스트는 검증 시에만 로딩
 - **난이도 기반 분기**: Simple 태스크는 분석을 건너뛰고 최소 체크리스트 사용
 - **진행 추적**: 에이전트가 읽은 파일을 기록하여 재읽기 방지
