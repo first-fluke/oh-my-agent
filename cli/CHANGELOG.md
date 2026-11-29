@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.1...cli-v25.0.2) (2026-11-29)
+
+
+### Bug Fixes
+
+* **cli:** harden Serena REPL and legacy CUE migration ([94cb64a](https://github.com/first-fluke/oh-my-agent/commit/94cb64a626688613415bb86d686359a2a1c44b26))
+
 ## [25.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.0...cli-v25.0.1) (2026-11-29)
 
 
