@@ -1,5 +1,16 @@
 # Changelog
 
+## [16.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v15.0.0...web-v16.0.0) (2026-11-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **serena:** OMA-managed Serena integrations require Serena v2 and expose initial_instructions and serena_repl as the MCP entry points.
+
+### Features
+
+* **serena:** switch to the v2 REPL ([d653bc3](https://github.com/first-fluke/oh-my-agent/commit/d653bc322f3289ad8108617ed7be32af7be7fdfd))
+
 ## [15.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v14.0.2...web-v15.0.0) (2026-11-29)
 
 
