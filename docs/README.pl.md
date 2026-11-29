@@ -100,7 +100,7 @@ To wybiera osiem umiejętności presetu frontend. Instalator nadal konfiguruje r
 <details>
 <summary>Co instalator robi domyślnie poza tym</summary>
 
-- Instaluje **bun** (wymagany). Próbuje zainstalować **uv**, **Serena** (`uv tool install`) i **CUE** (`brew install cue` albo `winget`), a jeśli któraś instalacja się nie powiedzie, kontynuuje z ostrzeżeniem.
+- Instaluje **bun** (wymagany). Próbuje zainstalować **uv** i **Serena** (`uv tool install`), a jeśli któraś instalacja się nie powiedzie, kontynuuje z ostrzeżeniem.
 - Wstępnie zaznacza browser MCP **Aside** w interaktywnej konfiguracji i instaluje go przez `curl -fsSL https://releases.aside.com/install.sh | bash` tylko wtedy, gdy zostawisz go zaznaczonego. Odznacz go w kroku wyboru browser MCP albo zmień później przez `oma update mcp`.
 - Używa **AgentMemory** jako pamięci semantycznej, co uruchamia `bun install -g @agentmemory/agentmemory` i rejestruje go jako usługę logowania (launchd, jednostka użytkownika systemd albo zaplanowane zadanie Windows). Wybierz dostawcę `none` albo ustaw `OMA_NO_AGENTMEMORY=1`, aby to pominąć.
 - Pyta, zanim podlinkuje umiejętności do folderów dostawców w katalogu domowym (Antigravity, Hermes, Kimi). W `$HOME` bez `--global` prosi o potwierdzenie.
@@ -390,7 +390,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 <details>
 <summary><strong>Konfiguracja i zabezpieczenia</strong></summary>
 
-- Jeden należący do Ciebie plik `.agents/oma-config.yaml` przetrwa aktualizacje (resetuje go tylko `oma update --force`); nad nim mogą leżeć prywatne nakładki `.local.yaml` lub `.local.cue`. `language` ustawia język odpowiedzi.
+- Jeden należący do Ciebie plik `.agents/oma-config.yaml` przetrwa aktualizacje (resetuje go tylko `oma update --force`); nad nim mogą leżeć prywatne nakładki `.local.yaml`. `language` ustawia język odpowiedzi.
 - 13 reguł projektu (backend, commit, database, debug, design i inne) ładuje się jako natywne reguły w Claude Code i Cursor, a ich indeks trafia do zarządzanego bloku `AGENTS.md` zapisywanego dla Codex, Qwen Code i Pi.
 - Aktualizacje zachowują kopie zapasowe konfiguracji i migracji w `.agents/backup/`; dostarczane umiejętności i workflowy są zastępowane w miejscu, więc lokalne zmiany trzymaj poza nimi. `oma uninstall --dry-run` pokazuje, co zostałoby usunięte. `first-fluke/oma-update-action@v1` uruchamia `oma update` w CI i otwiera PR.
 

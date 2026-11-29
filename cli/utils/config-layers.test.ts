@@ -6,16 +6,12 @@ import { loadUserConfig } from "../io/runtime-dispatch/config-loader.js";
 import { resolveVendor } from "../platform/agent-config.js";
 import { loadOmaConfig } from "./config.js";
 import { ConfigLayerError, loadConfigLayers } from "./config-layers.js";
-import { evaluateCueFile } from "./cue.js";
 import { loadProviders } from "./providers.js";
-
-vi.mock("./cue.js", () => ({ evaluateCueFile: vi.fn() }));
 
 describe("project-local config", () => {
   let root: string;
   const cwd = process.cwd();
   beforeEach(() => {
-    vi.clearAllMocks();
     root = mkdtempSync(join(tmpdir(), "oma-config-local-"));
     mkdirSync(join(root, ".agents"));
     vi.stubEnv("OMA_HOME", join(root, "global-home"));
@@ -156,19 +152,25 @@ describe("project-local config", () => {
     expect(resolveVendor("backend", "qwen").vendor).toBe("qwen");
   });
 
-  it("evaluates CUE layers separately before overriding conflicting scalars", () => {
-    put("oma-config.cue", 'model_preset: "auto"');
-    put("oma-config.local.cue", 'model_preset: "free"');
-    vi.mocked(evaluateCueFile).mockImplementation((file) => ({
-      success: true,
-      data: { model_preset: file.includes(".local.") ? "free" : "auto" },
-    }));
-    expect(loadConfigLayers(root).config.model_preset).toBe("free");
-    expect(evaluateCueFile).toHaveBeenCalledTimes(2);
+  it("warns once per leftover CUE file and ignores it", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    put("oma-config.yaml", 'model_preset: "auto"');
+    put("oma-config.cue", 'model_preset: "free"');
+    put("oma-config.local.cue", 'model_preset: "claude"');
+    expect(loadConfigLayers(root).config.model_preset).toBe("auto");
+    expect(loadConfigLayers(root).config.model_preset).toBe("auto");
+    const messages = warn.mock.calls.map((call) => String(call[0]));
+    expect(
+      messages.filter((message) => message.includes("oma-config.cue")),
+    ).toHaveLength(1);
+    expect(
+      messages.filter((message) => message.includes("oma-config.local.cue")),
+    ).toHaveLength(1);
+    warn.mockRestore();
   });
 
-  it("does not mix a child YAML project with parent CUE or local settings", () => {
-    put("oma-config.cue", 'model_preset: "free"');
+  it("does not mix a child YAML project with parent local settings", () => {
+    put("oma-config.yaml", 'model_preset: "auto"');
     put("oma-config.local.yaml", "model_preset: free");
     const child = join(root, "child");
     mkdirSync(join(child, ".agents"), { recursive: true });
@@ -180,7 +182,6 @@ describe("project-local config", () => {
     expect(loadConfigLayers(join(child, "src")).config.model_preset).toBe(
       "auto",
     );
-    expect(evaluateCueFile).not.toHaveBeenCalled();
   });
 
   it.each(["- free", "free: {", "model_preset: free\nmodel_preset: auto"])(
@@ -193,20 +194,11 @@ describe("project-local config", () => {
     },
   );
 
-  it("does not ignore an unevaluable local CUE file", () => {
+  it("rejects an invalid local YAML even when a leftover CUE overlay exists", () => {
     put("oma-config.yaml", "model_preset: auto");
     put("oma-config.local.cue", 'model_preset: "free"');
-    vi.mocked(evaluateCueFile).mockReturnValue({
-      success: false,
-      missingCli: true,
-    });
-    expect(() => loadUserConfig(root)).toThrow(/Install CUE/);
-  });
-
-  it("rejects ambiguous local files", () => {
-    put("oma-config.local.cue", 'model_preset: "free"');
-    put("oma-config.local.yaml", "model_preset: auto");
-    expect(() => loadConfigLayers(root)).toThrow(/keep only one/);
+    put("oma-config.local.yaml", "free: {");
+    expect(() => loadUserConfig(root)).toThrow(ConfigLayerError);
   });
 
   it("ignores prototype properties and preserves null and false", () => {

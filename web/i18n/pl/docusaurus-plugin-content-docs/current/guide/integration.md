@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Jeśli skopiowany `.agents/` zawiera też `oma-config.cue`, każdy ustawiony w nim klucz nadpisuje ten sam klucz w tym pliku YAML. Dla tych kluczy edytuj plik CUE albo zobacz [Ładowanie konfiguracji](./oma-config-semantics.md#precedence-table).
-
 ### Krok 4: zainicjalizuj katalog pamięci
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ Instalator pobiera najnowszy tarball wydania z wydań GitHub oh-my-agent. Tarbal
 
 ### 6. Instalacja konfiguracji
 
-`installConfigs()` tworzy `.agents/mcp.json` i inicjalizuje należący do użytkownika `.agents/oma-config.yaml` albo `.agents/oma-config.cue`. Istniejące pliki użytkownika są zachowywane, chyba że użyto `--force`; `oma update` również zachowuje konfigurację użytkownika i dopisuje nowe klucze najwyższego poziomu szablonu, gdy są potrzebne.
+`installConfigs()` tworzy `.agents/mcp.json` i inicjalizuje należący do użytkownika `.agents/oma-config.yaml`. Istniejące pliki użytkownika są zachowywane, chyba że użyto `--force`; `oma update` również zachowuje konfigurację użytkownika i dopisuje nowe klucze najwyższego poziomu szablonu, gdy są potrzebne.
 
 ### 7. Instalacja umiejętności
 
@@ -437,7 +434,7 @@ Jak opisano wyżej w ścieżce CLI, install/update opcjonalnie konfiguruje zalec
 ## Zobacz także
 
 - [Instalacja globalna](./global-install.md): jedna instalacja dla wszystkich projektów
-- [Ładowanie konfiguracji](./oma-config-semantics.md): jak łączą się CUE, YAML i lokalne nakładki
+- [Ładowanie konfiguracji](./oma-config-semantics.md)
 - [Konfiguracja modeli per agent](./per-agent-models.md): wybór modelu i CLI dla każdego agenta
 - [Zaufanie hookom Codex](./codex-hook-trust.md): jednorazowy krok `/hooks` w Codex
 - [Automatyczne aktualizacje](./automated-updates.md): utrzymywanie aktualnej instalacji z poziomu CI

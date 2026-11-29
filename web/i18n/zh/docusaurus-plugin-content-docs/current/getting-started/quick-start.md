@@ -20,7 +20,7 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 
 ### 需要时安装运行时 {#install-the-runtime-when-needed}
 
-运行时引导程序可以准备 `bun`、`uv`、Serena、CUE 和全局 `oma` 命令。选择你已经在用的 AI CLI 或 IDE；提供方和浏览器集成取决于你打算运行的任务。
+运行时引导程序可以准备 `bun`、`uv`、Serena 和全局 `oma` 命令。选择你已经在用的 AI CLI 或 IDE；提供方和浏览器集成取决于你打算运行的任务。
 
 在项目目录中运行引导安装器：
 

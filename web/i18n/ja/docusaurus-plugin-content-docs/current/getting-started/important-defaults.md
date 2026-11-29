@@ -13,7 +13,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 
 | 項目 | デフォルト | 影響 | 上書き方法 |
 |---|---|---|---|
-| 応答言語 | 保存済みの言語。なければシステム言語。フォールバックは `en` | インストールは確認なしで言語を検出します。地域ロケールは、対応する基底言語に対応付けます。たとえば `ko_KR.UTF-8` → `ko` です。未対応のロケールは `en` を使います。ユーザーのプロンプトの言語が、この設定より優先されます。 | `.agents/oma-config.yaml` または `.cue` の `language` |
+| 応答言語 | 保存済みの言語。なければシステム言語。フォールバックは `en` | インストールは確認なしで言語を検出します。地域ロケールは、対応する基底言語に対応付けます。たとえば `ko_KR.UTF-8` → `ko` です。未対応のロケールは `en` を使います。ユーザーのプロンプトの言語が、この設定より優先されます。 | `.agents/oma-config.yaml` の `language` |
 | モデルルーティング（[モデルプリセット](./glossary.md#model-preset)） | `auto` | 現在のランタイムのネイティブなエージェント設定を使います。不明なランタイムは、設定されていれば `agents.default.cli` にフォールバックします。 | `model_preset`、`agents.default.cli`、または `agents.<id>` |
 | スキルの内容（[スキルプリセット](./glossary.md#skill-preset)） | 対話式で選択。無人セットアップでは `--preset` を指定しない限り `all` | プリセットはスキルを選びます。共有ファイル、すべてのワークフローとエージェント定義、フック、プロバイダーのセットアップは、ランタイムインストールの一部のままです。既存の他のスキルは保持します。 | `oma install --preset <name>`。[プリセットの範囲](./installation.md#presets)を参照 |
 | コードインテリジェンス（[機能プロバイダー](./glossary.md#capability-provider)） | `serena` | 新規インストールでは Serena のインストールを試み、MCP 設定を接続します。 | `providers.code_intelligence: gortex` または `serena` |
@@ -34,12 +34,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 
 ## 設定の優先順位
 
-OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグローバルのデフォルトを読み込みます。
-その上に、最も近いプロジェクトの `.agents/` の共有設定と、そのローカルファイルを重ねます。
-異なる祖先のプロジェクトルート同士はマージしません。どちらのスコープでも
-`oma-config.cue` を優先し、YAML をフォールバックにします。ローカルオーバーレイは 1 つだけにしてください
-（`oma-config.local.cue` または `.yaml`）。`OMA_MODEL_PRESET` はファイルの読み込み後に `model_preset` を上書きします。
-ローカル設定が無効な場合は読み込みを停止します。
+OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグローバルのデフォルトを読み込みます。 その上に、最も近いプロジェクトの `.agents/` の共有設定と、そのローカルファイルを重ねます。 異なる祖先のプロジェクトルート同士はマージしません。`OMA_MODEL_PRESET` はファイルの読み込み後に `model_preset` を上書きします。 ローカル設定が無効な場合は読み込みを停止します。 各スコープでは `oma-config.local.yaml` の設定が `oma-config.yaml` より優先されます。
 
 固定された優先順位より前に、モデルルーティングには 2 つの特別なケースがあります。
 
@@ -72,6 +67,6 @@ OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグ�
 | Serena ツールがタイムアウトする | `oma doctor` とプロバイダーのセクション | `serena.mode: stdio` を試します。メモリ不足が原因なら、`oma serena reap --dry-run` で確認します。 |
 | [永続ワークフロー](./glossary.md#persistent-workflow)が停止しない | `.agents/state/*-state.json` | `workflow done` と指示します。ワークフローが後始末しなかった場合だけ状態ファイルを確認してください。 |
 | スケジュールされた reaper が何もしない | `oma doctor` の Serena Reaper セクション | `serena_reaper.enabled: true` にしてから `oma serena reaper enable` を実行します。 |
-| ローカル設定で起動できない | `oma doctor` のエラーパス | ローカルオーバーレイを修正または削除します。`.cue` と `.yaml` のオーバーレイを両方作らないでください。 |
+| ローカル設定で起動できない | `oma doctor` のエラーパス | ローカルオーバーレイを修正または削除します. |
 
 [インストール](./installation.md)、[エージェント別モデル](../guide/per-agent-models.md)、または [OMA の設定セマンティクス](../guide/oma-config-semantics.md)に進んでください。ここにない問題については、[トラブルシューティング](../guide/troubleshooting.md)を参照してください。

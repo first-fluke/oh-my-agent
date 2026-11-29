@@ -16,7 +16,7 @@ Der Verzeichnisbaum enthält gemeinsame Ressourcen und repräsentative Skills f�
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -254,14 +254,13 @@ your-project/
         └── ...
 ```
 
-
 ---
 
 ## `.agents/`: die zentrale Wahrheitsquelle {#agents-the-source-of-truth}
 
 Dies ist das Kernverzeichnis. Alles, was Agenten brauchen, liegt hier. Für das Verhalten der Agenten zählt nur dieses Verzeichnis. Alle anderen Verzeichnisse werden daraus abgeleitet.
 
-### oma-config.cue und oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`** ist die zentrale Konfigurationsdatei mit:
 - `language`: Sprachcode für Antworten (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -276,7 +275,7 @@ Dies ist das Kernverzeichnis. Alles, was Agenten brauchen, liegt hier. Für das 
 - `models`: Optionale, vom Benutzer definierte Modell-Slugs
 - `custom_presets`: Optionale, vom Benutzer definierte Presets mit optionalem `extends:`
 
-Diese Liste deckt die gebräuchlichsten Schlüssel ab. Die unterstützten Schlüssel mit ihren Typen und Standardwerten finden Sie in der [Konfigurationsreferenz](../guide/configuration-reference.md); wie die Dateien `.cue`, `.yaml` und die lokalen Overlays zusammenwirken, erklärt [oma-config-Semantik](../guide/oma-config-semantics.md).
+Diese Liste deckt die gebräuchlichsten Schlüssel ab. Die unterstützten Schlüssel mit ihren Typen und Standardwerten finden Sie in der [Konfigurationsreferenz](../guide/configuration-reference.md); wie die Dateien `.yaml` und die lokalen Overlays zusammenwirken, erklärt [oma-config-Semantik](../guide/oma-config-semantics.md).
 
 ### skills/
 
@@ -359,7 +358,6 @@ Registriert Hooks und Berechtigungen für Claude Code. Jeder Event-Hook verwende
 }
 ```
 
-
 Der Eintrag `statusLine` bleibt ein direkter `bun`-Pfad (Anzeige im Hot Path, nicht über `oma hook run` geroutet).
 
 ### hooks/
@@ -425,12 +423,9 @@ hooks/
 └── …
 ```
 
-
 Der Installer leitet jetzt aus der Varianten-JSON eines Vendors (`requiredVariantScripts` in `cli/platform/hooks-composer.ts`) eine Whitelist ab und materialisiert nur, was dieser Vendor ausführt oder liest. `oma-hook.sh` bleibt im Stamm des Hook-Verzeichnisses; die übrigen Skripte landen in dessen Unterverzeichnis `oma/`:
 
 <!-- oma-docs:ignore-start -->
-
-
 
 | Vendor | Materialisierte Dateien | Grund |
 |---|---|---|
@@ -462,7 +457,6 @@ echo '{"tool_name":"Bash","tool_input":{"command":"rm -rf /"},"cwd":"/path/to/pr
 echo '{"cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event Stop
 ```
-
 
 `oma hook run` beendet sich immer mit 0 (fail-open). Leere Standardausgabe bedeutet, dass die Kette für dieses Ereignis keine Aktion ausgeführt hat. Wenn ein Handler auslöst, wird das JSON im Dialekt des Vendors (oder für Kiro einfacher Text) nach stdout geschrieben.
 
@@ -536,7 +530,6 @@ oh-my-agent/
 ├── AGENTS.md / CLAUDE.md ← Project instructions for agents
 └── package.json          ← Root workspace config
 ```
-
 
 Im Quell-Repository dürfen `.agents/`-Dateien geändert werden; dies ist die SSOT-Ausnahme für das Quell-Repository selbst. Die `.agents/`-Regeln, die Änderungen an diesem Verzeichnis untersagen, gelten für Consumer-Projekte, nicht für das oh-my-agent-Repository.
 

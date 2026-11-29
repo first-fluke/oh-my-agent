@@ -10,7 +10,7 @@ description: oma-config.yaml의 model_preset으로 각 에이전트가 사용할
 
 새 설치에서 `model_preset: auto`가 기본값입니다. 설정하지 않은 에이전트는 현재 벤더의 네이티브 에이전트 정의와 모델 설정을 사용합니다. 모델을 고정하려면 고정 프리셋을 선택하고, 다른 모델이나 벤더가 필요하면 개별 에이전트를 오버라이드하세요. 재설치와 업데이트에서는 기존의 명시적 프리셋을 보존합니다.
 
-공유 설정은 `.agents/oma-config.yaml`에 있고, `.agents/oma-config.cue`가 있으면 그 키가 같은 YAML 키를 오버라이드합니다. Git에서 제외되는 선택적 local 파일은 현재 컴퓨터의 설정을 오버라이드합니다.
+OMA는 공유 설정을 `.agents/oma-config.yaml`에서 읽습니다.
 
 전체 최상위 키와 우선순위는 [설정 레퍼런스](/docs/guide/configuration-reference)를 참고하세요.
 
@@ -98,27 +98,15 @@ model_preset: auto
 
 ## 로컬 설정 {#local-configuration}
 
-공유 설정 옆에 `.agents/oma-config.local.cue` 또는 `.agents/oma-config.local.yaml` 중 **하나**를 만드세요. install, link, update는 두 경로를 모두 `.gitignore`에 추가하며, update는 `--force`를 사용해도 기존 local 파일을 보존합니다.
+컴퓨터별 설정은 `.agents/oma-config.local.yaml`에 둡니다. 설치, 연결, 업데이트 시 이 파일이 `.gitignore`에 추가됩니다.
 
-OMA는 가장 가까운 프로젝트 설정 디렉토리를 선택합니다. 그 디렉토리 안에서는 공유 CUE에 설정된 키가 공유 YAML의 같은 키를 오버라이드하고, local 파일이 공유 값을 오버라이드합니다. 전체 순서는 [우선순위 표](/docs/guide/oma-config-semantics#precedence-table)에 있습니다. CUE 파일은 병합 전에 독립적으로 평가되므로 공유 `model_preset: "auto"`를 local `"free"`로 바꿀 수 있습니다. 객체는 재귀적으로 병합하고 배열·스칼라·`null`은 공유 값을 대체합니다. 잘못된 local 파일, local CUE에 필요한 CUE 실행 파일의 부재, 또는 두 local 형식의 동시 존재는 shared 기본값을 사용할 수 있는 상태가 아니라 오류입니다.
+각 범위에서 `oma-config.local.yaml`의 값이 `oma-config.yaml`의 같은 키보다 우선합니다. 전체 순서는 [우선순위 표](/docs/guide/oma-config-semantics#precedence-table)에 있습니다. 객체는 재귀적으로 병합하고 배열·스칼라·`null`은 공유 값을 대체합니다. 로컬 파일이 잘못되면 설정 로딩이 중단됩니다.
 
 명령 옵션과 지원되는 환경 오버라이드는 유효한 파일 설정보다 우선합니다. `oma doctor --profile`에서 사용된 파일을 확인할 수 있습니다. local 파일은 Git clone이나 새 worktree에 함께 옮겨지지 않습니다. Free 모드 하위 프로세스는 `OMA_MODEL_PRESET=free`와 해석된 게이트웨이 환경을 상속하므로 중첩된 OMA 스폰에서도 경로가 유지됩니다. 독립적으로 시작한 세션에는 자체 local 설정이나 환경 변수가 필요합니다. install/setup 명령이 저장하는 설정은 여전히 공유 설정을 대상으로 하며, 런타임에서는 local 오버라이드가 계속 우선합니다.
 
 ## FreeLLMAPI 프리셋 {#freellmapi-preset}
 
 공유 파일에는 `model_preset: auto`를 유지하고 local에서 활성화하세요.
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-동등한 YAML 파일은 다음과 같습니다.
 
 ```yaml
 # .agents/oma-config.local.yaml

@@ -6,7 +6,7 @@ description: OMA が対応する設定場所、優先順位、型付きキー、
 
 # 設定リファレンス
 
-OMA は `.agents/oma-config.cue` または `.agents/oma-config.yaml` から設定を読み込みます。`.agents/oma-config.local.cue` または `.agents/oma-config.local.yaml` のローカルオーバーレイは、共有ファイルに入れたくないマシン固有の設定に使えます。
+OMA は `.agents/oma-config.yaml` から設定を読み込みます。`.agents/oma-config.local.yaml` のローカルオーバーレイは、共有ファイルに入れたくないマシン固有の設定に使えます。
 
 確認したい設定を持つプロジェクトから実行します。
 
@@ -23,8 +23,7 @@ oma doctor --profile
 最も近いプロジェクトの `.agents/` ディレクトリで停止します。選ばれた各ディレクトリでは次のように処理します。
 
 1. `oma-config.yaml` が共有の値を提供します。
-2. `oma-config.cue` が存在して有効な場合は、それが設定するすべてのキーを上書きします。CUE が設定しない YAML のキーは残ります。CUE ファイルを評価できない場合、OMA は警告を出して YAML ファイルだけを使います。
-3. 1 つのローカルファイル（`oma-config.local.cue` または `.local.yaml`）を共有の結果にマージします。
+2. 1 つのローカルファイル（`oma-config.local.yaml`）を共有の結果にマージします。
 
 プロジェクトの共有／ローカルの結果は、グローバルの共有／ローカルの結果を上書きします。
 `OMA_MODEL_PRESET` が設定されていれば、すべてのファイルレイヤーの後で `model_preset` を上書きします。
@@ -57,7 +56,7 @@ oma doctor --profile
 | `agents` | エージェント ID → `model`、任意の `effort`、`thinking`、`memory`。`default` → `cli`、`effort`、`thinking`、`memory` | プリセットの解決結果。`default.cli` は `claude` にフォールバック（プロバイダー経路では `codex`） | 選択したプリセットに適用するエージェントごとの上書き。effort は `none`、`low`、`medium`、`high`、`xhigh`、memory は `user`、`project`、`local` です。`agents.default` は、自分で何も設定していないすべてのロールにこれらのフィールドを埋めます。その `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` のいずれか）は、ほかに何も選ばないときに使うベンダーです。対象は、`auto` でランタイムを検出できない場合、またはプロバイダー経路で `--vendor`、`OMA_RUNTIME_VENDOR`、検出したランタイムの後です。`<provider>/<model-id>` 形式のモデルは、そのロールをその LLM プロバイダーへ通します。 |
 | `models` | モデルスラッグ → CLI マッピング | 未設定 | 対応するベンダー CLI 用のインラインモデル定義。 |
 | `custom_presets` | プリセット → description、任意の `extends`、`agent_defaults` | 未設定 | ユーザー定義プリセット。`extends` で組み込みプリセットを継承できます。 |
-| `vendors` | 選択したベンダー ID の `string[]`（YAML と CUE） | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
+| `vendors` | 選択したベンダー ID の `string[]` | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次のエージェント起動前に確認する、記録されたトークン使用量と起動数の上限。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で Serena の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
@@ -82,7 +81,7 @@ oma doctor --profile
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | stop-hook の行数ガードを選び、ファイルごとのコード予算を設定します。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 同梱テンプレートでは Conventional Commits と PR 保護を有効にし、テンプレートの co-author とファイル名リストを使う | SCM スキル、コミットフック、秘密パターンガードを制御します。有効にする前に、テンプレートの本人情報を自分のものへ置き換えてください。 |
 
-これらのブロックは設定の passthrough で受け付けられ、対応する機能またはワークフローが解釈します。`serena_reaper` パーサーは上記の snake_case キーだけを読み、camelCase は無視します。同梱テンプレートはまだ camelCase（`keepWarm`、`idleMinutes`、`graceSeconds`）を示しており、同梱の CUE スキーマはそのスキーマブロック内の snake_case キーを拒否します（`field not allowed`）。そのため、これらは `oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。ネストしたキーを追加する前に対応する機能ガイドを読んでください。このページでは、列挙した利用側の外にキーを作りません。
+これらのブロックは設定の passthrough で受け付けられ、対応する機能またはワークフローが解釈します。`serena_reaper` パーサーは上記の snake_case キーだけを読み、camelCase は無視します。そのため、これらは `oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。ネストしたキーを追加する前に対応する機能ガイドを読んでください。このページでは、列挙した利用側の外にキーを作りません。
 
 ## 正確なネストオブジェクト
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-上限ローダーは、ユーザーの CUE レイヤー、ユーザーの YAML レイヤー、同梱デフォルトのフォールバックの順に確認します。起動前に OMA は `spawn_count`、合計 `tokens`、`per_vendor` を順番に確認します。使用量が上限以上になると上限に達したとみなし、次の起動をブロックして、先に到達した次元を報告します。
+起動前に OMA は `spawn_count`、合計 `tokens`、`per_vendor` を順番に確認します。使用量が上限以上になると上限に達したとみなし、次の起動をブロックして、先に到達した次元を報告します。
 
 OMA は実行開始時に入力トークンの見積もりを予約します。実行後に対応するネイティブなトランスクリプトがあれば、記録された入力、キャッシュ、出力の使用量がその見積もりを置き換え、起動数は追加しません。そうでなければ、記録はプロンプト長からの明示的な見積もりのままです。ネイティブなサブエージェントが取得範囲の外にある場合、観測したルートセッションの使用量は部分的とマークされます。したがってトークン上限は、利用できる観測に依存します。すでに動いている子を中断せず、請求の上限も保証しません。最も予測しやすい上限は `spawn_count` です。
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 リストを指定するとそのベンダーだけを選び、`vendors: []` は何も選びません。`vendors` キーがない場合、`oma link` は OMA のリンク可能なベンダーレジストリにあるすべてのベンダーを対象にし、`oma update` はプロジェクトディレクトリがすでに存在するベンダーだけを対象にします。このリストが制御するのはインストールと更新の投影であり、ベンダーごとのコマンド機能マップではありません。
-
-同梱の `.agents/oma-config.cue` スキーマは `vendors` を同じリスト（`[...string]`）として型付けします。以前の CUE テンプレートは、どこからも読まれない `vendors.pi` オブジェクト（`#VendorsConfig`）として型付けしていました。エージェントディスパッチは、下記の管理対象オーケストレーションレジストリから機能フィールドを解決します。`oma-config.cue` がまだ `vendors?: #VendorsConfig` を宣言している場合は、選択リストを書く前に `vendors?: [...string]` に変更してください。
 
 管理対象の `.agents/skills/oma-orchestration/config/cli-config.yaml` に機能マップがあります。各 `vendors.<id>` エントリは次のフィールドをサポートします。
 

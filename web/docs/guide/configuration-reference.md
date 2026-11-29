@@ -6,7 +6,7 @@ description: Supported OMA configuration locations, precedence, typed keys, defa
 
 # Configuration reference
 
-OMA reads configuration from `.agents/oma-config.cue` or `.agents/oma-config.yaml`. A local overlay, `.agents/oma-config.local.cue` or `.agents/oma-config.local.yaml`, is useful for machine-specific settings that should not enter the shared file.
+OMA reads configuration from `.agents/oma-config.yaml`. A local overlay, `.agents/oma-config.local.yaml`, is useful for machine-specific settings that should not enter the shared file.
 
 Run this from the project whose configuration you want to inspect:
 
@@ -23,15 +23,14 @@ The loader reads global defaults from `$OMA_HOME/.agents/` (default
 the nearest project `.agents/` directory. In each selected directory:
 
 1. `oma-config.yaml` supplies the shared values.
-2. `oma-config.cue`, when present and valid, overrides every key it sets; YAML keys it does not set remain. If the CUE file cannot be evaluated, OMA warns and uses the YAML file alone.
-3. One local file (`oma-config.local.cue` or `.local.yaml`) is merged over the shared result.
+2. One local file (`oma-config.local.yaml`) is merged over the shared result.
 
 The project shared/local result overrides the global shared/local result.
 `OMA_MODEL_PRESET`, when set, overrides `model_preset` after all file layers.
 The full order, a flow diagram, and troubleshooting are in
 [Configuration loading](/docs/guide/oma-config-semantics#precedence-table).
 
-Maps merge recursively. Arrays, scalars, and `null` replace the shared value. Keeping both local formats is an error. A malformed local file is fatal so a private override cannot be silently ignored.
+Maps merge recursively. Arrays, scalars, and `null` replace the shared value. A malformed local file is fatal so a private override cannot be silently ignored.
 
 Different ancestor project roots are not merged. An empty nearest project
 `.agents/` still establishes that boundary. The retired `~/.agents/` installation
@@ -58,7 +57,7 @@ The following keys are read by the current runtime schema or by shipped OMA cons
 | `agents` | agent ID → `model`, optional `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` falls back to `claude` (`codex` for a provider route) | Per-agent overrides applied over the selected preset. Effort is `none`, `low`, `medium`, `high`, or `xhigh`; memory is `user`, `project`, or `local`. `agents.default` fills those fields for every role that sets none, and its `cli` (one of `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) is the vendor used when nothing else selects one: an undetected runtime under `auto`, or a provider route after `--vendor`, `OMA_RUNTIME_VENDOR`, and the detected runtime. A `<provider>/<model-id>` model routes the role through that LLM provider. |
 | `models` | model slug → CLI mapping | unset | Inline model definitions for supported vendor CLIs. |
 | `custom_presets` | preset → description, optional `extends`, `agent_defaults` | unset | User-defined presets; `extends` may inherit a built-in. |
-| `vendors` | `string[]` of selected vendor IDs (YAML and CUE) | absent: `oma link` uses every linkable vendor, `oma update` uses vendors whose project directories exist | Selects which vendor integrations `oma install` and `oma update` project. The dispatch capability map lives in the managed orchestration config; see [Vendor selection and dispatch metadata](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` of selected vendor IDs | absent: `oma link` uses every linkable vendor, `oma update` uses vendors whose project directories exist | Selects which vendor integrations `oma install` and `oma update` project. The dispatch capability map lives in the managed orchestration config; see [Vendor selection and dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | unset | Legacy spelling of `agents.default.cli`; still read, and `oma update` moves it. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | each omitted dimension is uncapped | Recorded token usage and spawn limits checked before the next agent spawn; see [Session quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatic for supported terminal hosts, `false`, `1400` | Compare Serena diagnostics before and after native file edits; see [Diagnostic feedback](#diagnostic-feedback). |
@@ -83,7 +82,7 @@ The shipped template also contains consumer-owned blocks. Their current keys and
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opts into the stop-hook line-budget guard and sets its per-file code budget. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | shipped template enables conventional commits and PR protection, with the template’s co-author and filename lists | Governs the SCM skill, commit hook, and secret-pattern guard. Replace template identity values with your own before enabling co-author trailers. |
 
-These blocks are accepted through the configuration passthrough and are interpreted by their feature or workflow. The `serena_reaper` parser reads only the snake_case keys shown above and ignores camelCase. The shipped templates still show camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), and the shipped CUE schema rejects the snake_case keys inside its schema block (`field not allowed`), so set them in `oma-config.yaml` or a local YAML overlay. Read the corresponding feature guide before adding nested keys; this page does not invent keys outside the consumers listed here.
+These blocks are accepted through the configuration passthrough and are interpreted by their feature or workflow. The `serena_reaper` parser reads only the snake_case keys shown above and ignores camelCase. Read the corresponding feature guide before adding nested keys; this page does not invent keys outside the consumers listed here.
 
 ## Exact nested objects
 
@@ -177,7 +176,7 @@ session:
       codex: 500000
 ```
 
-The cap loader checks the user CUE layer, then the user YAML layer, then the shipped defaults fallback. Before a spawn, OMA checks `spawn_count`, total `tokens`, and `per_vendor` in that order. A limit is reached when usage is greater than or equal to it; OMA blocks the next spawn and reports the dimension that won.
+Before a spawn, OMA checks `spawn_count`, total `tokens`, and `per_vendor` in that order. A limit is reached when usage is greater than or equal to it; OMA blocks the next spawn and reports the dimension that won.
 
 OMA reserves an input-token estimate when a run starts. When a supported native transcript is available after the run, recorded input, cache, and output usage replaces that estimate without counting another spawn. Otherwise the record remains explicitly estimated from prompt length. Observed root-session usage is marked partial when native subagents are outside the capture scope. Token caps therefore depend on the available observations; they do not interrupt an already running child or guarantee a billing limit. `spawn_count` is the most predictable limit.
 
@@ -226,8 +225,6 @@ vendors:
 ```
 
 A list selects exactly those vendors, and `vendors: []` selects none. With no `vendors` key, `oma link` targets every vendor in OMA's linkable-vendor registry, while `oma update` targets only vendors whose project directories already exist. The list controls install/update projections; it is not the per-vendor command capability map.
-
-The shipped `.agents/oma-config.cue` schema types `vendors` as the same list (`[...string]`). Older CUE templates typed it as a `vendors.pi` object (`#VendorsConfig`) that nothing reads: agent dispatch resolves its capability fields from the managed orchestration registry below. If your `oma-config.cue` still declares `vendors?: #VendorsConfig`, change it to `vendors?: [...string]` before you put a selection list there.
 
 The managed `.agents/skills/oma-orchestration/config/cli-config.yaml` contains that capability map. Each `vendors.<id>` entry supports these fields:
 

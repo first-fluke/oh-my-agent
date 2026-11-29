@@ -19,7 +19,7 @@ Continúa con la tarea del paso 3. Las operaciones CLI de la habilidad, otras ha
 
 ### Instala el runtime cuando lo necesites
 
-El instalador de arranque puede preparar `bun`, `uv`, Serena, CUE y el comando global `oma`. Selecciona la CLI o IDE de IA que ya usas; las integraciones de proveedores y de navegador dependen de las tareas que planees ejecutar.
+El instalador de arranque puede preparar `bun`, `uv`, Serena y el comando global `oma`. Selecciona la CLI o IDE de IA que ya usas; las integraciones de proveedores y de navegador dependen de las tareas que planees ejecutar.
 
 Desde el directorio del proyecto, ejecuta el instalador de arranque:
 

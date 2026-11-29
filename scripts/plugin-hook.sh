@@ -27,9 +27,7 @@ case "${VENDOR}" in
 esac
 
 PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
-[ -f "${PROJECT_DIR}/.agents/oma-config.yaml" ] \
-  || [ -f "${PROJECT_DIR}/.agents/oma-config.cue" ] \
-  || exit 0
+[ -f "${PROJECT_DIR}/.agents/oma-config.yaml" ] || exit 0
 cd "${PROJECT_DIR}" || exit 0
 
 export PATH="${PATH}:${HOME}/.bun/bin:${HOME}/.local/bin"

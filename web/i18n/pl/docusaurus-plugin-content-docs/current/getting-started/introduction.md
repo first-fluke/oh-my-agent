@@ -92,8 +92,6 @@ Dwanaście plików definicji znajdujących się w repozytorium obejmuje 13 ról 
 | **oma-orchestration** | Automatyczny koordynator wieloagentowy | Uruchamia subagentów CLI równolegle, koordynuje ich przez trwałą sesję, tablicę zadań, pliki postępu i wyników oraz monitoruje pętle weryfikacji. Wartości domyślne: MAX_PARALLEL 3 i MAX_RECOVERY_ATTEMPTS 3 (ponowienia oraz hipotezy eksploracyjne na zadanie, łącznie z pierwszą próbą); odpytywanie postępu używa ograniczonego backoffu i działa tylko wtedy, gdy powiadomienia o zakończeniu nie są dostępne. Dobiera referencje umiejętności dla każdego zadania i zapisuje je jako notatki koordynatora. Zawiera pętlę review między agentami i opcjonalne dowody sesji. Zasoby: `subagent-prompt-template.md`, `memory-schema.md`. |
 | **oma-scm** | Zarządzanie konfiguracją oprogramowania (SCM) i Git | Obsługuje strategie branchowania, workflowy merge/rebase/conflict, worktree'y, baseline'y i śledzenie stanu wydań. Prowadzi też przez Conventional Commit z bezpiecznym stagingiem; traile co-author pochodzą z aktywnej konfiguracji `scm.co_author`, gdy jest włączona. |
 
-
-
 ### Wyszukiwanie, retrospektywa i przetwarzanie dokumentów {#search-retrospective-and-document-processing}
 
 | Agent | Rola | Kluczowe możliwości |
@@ -162,7 +160,6 @@ Wszystko, czego potrzebuje oh-my-agent, znajduje się w katalogu `.agents/`:
 ```text
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
-├── oma-config.cue    # Optional schema-backed configuration
 ├── mcp.json          # MCP server configuration
 ├── skills/           # 32 skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents

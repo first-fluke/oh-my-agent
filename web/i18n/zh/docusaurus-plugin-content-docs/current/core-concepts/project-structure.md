@@ -16,7 +16,7 @@ description: 面向读者介绍 oh-my-agent 的安装目录，涵盖 `.agents/` 
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 这是核心目录。智能体所需的一切都位于这里，也是唯一影响智能体行为的目录。其他目录都从它派生。
 
-### oma-config.cue 与 oma-config.yaml {#oma-configcue-and-oma-configyaml}
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**：中央配置文件，包含：
 - `language`：响应语言代码（en、ko、ja、zh、es、fr、de、pt、ru、nl、pl）
@@ -275,7 +275,7 @@ your-project/
 - `models`：可选的用户定义模型 slug
 - `custom_presets`：可选的用户定义预设，支持可选的 `extends:`
 
-此列表只涵盖最常用的键。受支持的键及其类型和默认值，参见[配置参考](../guide/configuration-reference.md)；`.cue`、`.yaml` 和本地覆盖文件如何组合，参见 [oma-config 语义](../guide/oma-config-semantics.md)。
+此列表只涵盖最常用的键。受支持的键及其类型和默认值，参见[配置参考](../guide/configuration-reference.md)；`.yaml` 和本地覆盖文件如何组合，参见 [oma-config 语义](../guide/oma-config-semantics.md)。
 
 ### skills/
 

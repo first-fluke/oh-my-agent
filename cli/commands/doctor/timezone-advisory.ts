@@ -29,11 +29,6 @@ function fileTimezone(file: string): string | undefined {
   } catch {
     return undefined;
   }
-  if (file.endsWith(".cue")) {
-    // Schema lines (`timezone?: string`) are not values; only a concrete
-    // string assignment is.
-    return /^[\t ]*timezone:[\t ]*"([^"]*)"/m.exec(text)?.[1];
-  }
   try {
     const value: unknown = parseYaml(text);
     return isRecord(value) && typeof value.timezone === "string"
@@ -53,7 +48,7 @@ function systemTimeZone(): string {
  * Asia/Seoul, the project's shared oma-config (not a local or global layer)
  * sets it, and the host runs in a different zone. A value the user chose
  * cannot be told apart from the leftover, so this only advises; nothing is
- * edited. Setting the timezone in oma-config.local.* silences it.
+ * edited. Setting the timezone in oma-config.local.yaml silences it.
  */
 export function collectTimezoneAdvisory(
   root: string,
@@ -71,16 +66,8 @@ export function collectTimezoneAdvisory(
   const { shared, local } = layers.sources;
   if (!shared) return null;
   if (local && fileTimezone(local) !== undefined) return null;
-  // CUE outranks YAML, but YAML still fills keys the CUE omits. When the CUE
-  // could not be evaluated, the loader fell back to YAML alone.
-  const dir = dirname(shared);
-  const candidates = shared.endsWith(".cue")
-    ? ["oma-config.cue", "oma-config.yaml"]
-    : ["oma-config.yaml"];
-  const file = candidates
-    .map((name) => join(dir, name))
-    .find((path) => fileTimezone(path) !== undefined);
-  if (!file || fileTimezone(file) !== LEGACY_TEMPLATE_TIMEZONE) return null;
+  const file = join(dirname(shared), "oma-config.yaml");
+  if (fileTimezone(file) !== LEGACY_TEMPLATE_TIMEZONE) return null;
 
   const system = options.system ?? systemTimeZone();
   if (system === LEGACY_TEMPLATE_TIMEZONE) return null;
@@ -94,6 +81,6 @@ export function collectTimezoneAdvisory(
       `timezone: ${configured} in ${name} differs from the system timezone (${system}). ` +
       `Older oh-my-agent templates shipped ${configured} as a default, so it may not be your choice. ` +
       `Delete the timezone line in ${name} to follow the system timezone. ` +
-      "If you want it, set it in your local config (oma-config.local.yaml or .local.cue) to silence this warning.",
+      "If you want it, set it in your local config (oma-config.local.yaml) to silence this warning.",
   };
 }

@@ -13,7 +13,7 @@ Les valeurs par défaut sont choisies pour rendre un premier projet utilisable t
 
 | Domaine | Valeur par défaut | Conséquence | Remplacement |
 |---|---|---|---|
-| Langue des réponses | Langue enregistrée, sinon langue du système ; repli `en` | L’installation détecte la langue sans invite. Les locales régionales sont ramenées à une langue de base prise en charge, par exemple `ko_KR.UTF-8` → `ko` ; les locales non prises en charge utilisent `en`. La langue du prompt de l’utilisateur est prioritaire sur ce réglage. | `language` dans `.agents/oma-config.yaml` ou `.cue` |
+| Langue des réponses | Langue enregistrée, sinon langue du système ; repli `en` | L’installation détecte la langue sans invite. Les locales régionales sont ramenées à une langue de base prise en charge, par exemple `ko_KR.UTF-8` → `ko` ; les locales non prises en charge utilisent `en`. La langue du prompt de l’utilisateur est prioritaire sur ce réglage. | `language` dans `.agents/oma-config.yaml` |
 | Routage des modèles ([preset de modèles](./glossary.md#model-preset)) | `auto` | La configuration native des agents de l’environnement d’exécution courant est utilisée. Les environnements inconnus reviennent à `agents.default.cli` lorsqu’il est défini. | `model_preset`, `agents.default.cli` ou `agents.<id>` |
 | Contenu des compétences ([preset de compétences](./glossary.md#skill-preset)) | Sélection interactive ; `all` pour une installation non interactive, sauf si `--preset` est fourni | Un preset sélectionne les compétences. Les fichiers partagés, toutes les définitions de workflows et d’agents, les hooks et la configuration des fournisseurs restent dans l’installation de l’environnement d’exécution ; les autres compétences déjà présentes sont conservées. | `oma install --preset <name>` ; voir [limites des presets](./installation.md#presets) |
 | Intelligence du code ([fournisseur de capacité](./glossary.md#capability-provider)) | `serena` | Une nouvelle installation tente d’installer Serena et relie sa configuration MCP. | `providers.code_intelligence: gortex` ou `serena` |
@@ -34,12 +34,7 @@ Les noms et valeurs par défaut des fournisseurs proviennent des chargeurs d’e
 
 ## Priorité de configuration
 
-OMA charge les valeurs globales par défaut depuis `$OMA_HOME/.agents/` (par défaut `~/.oma/.agents/`),
-puis superpose la configuration partagée du répertoire `.agents/` de projet le plus proche et son fichier local.
-Les racines de projets ancêtres différentes ne sont pas fusionnées. Dans chacune de ces portées,
-`oma-config.cue` est privilégié, avec YAML comme repli ; ne gardez qu’une seule superposition locale
-(`oma-config.local.cue` ou `.yaml`). `OMA_MODEL_PRESET` remplace `model_preset`
-après le chargement des fichiers. Une configuration locale invalide interrompt le chargement.
+OMA charge les valeurs globales par défaut depuis `$OMA_HOME/.agents/` (par défaut `~/.oma/.agents/`), puis superpose la configuration partagée du répertoire `.agents/` de projet le plus proche et son fichier local. Les racines de projets ancêtres différentes ne sont pas fusionnées. `OMA_MODEL_PRESET` remplace `model_preset` après le chargement des fichiers. Une configuration locale invalide interrompt le chargement. Dans chaque périmètre, `oma-config.local.yaml` prime sur `oma-config.yaml`.
 
 Le routage des modèles comporte deux cas particuliers avant l’ordre des presets fixes :
 
@@ -72,6 +67,6 @@ Le réglage de télémétrie par défaut est une désinscription. Définir `tele
 | Les outils Serena expirent | `oma doctor` et la section du fournisseur | Essayez `serena.mode: stdio` ; si la pression mémoire est en cause, prévisualisez avec `oma serena reap --dry-run`. |
 | Un [workflow persistant](./glossary.md#persistent-workflow) ne s’arrête pas | `.agents/state/*-state.json` | Dites `workflow done` ; n’examinez le fichier d’état que si le workflow n’a pas nettoyé. |
 | Un reaper planifié ne fait rien | Section Reaper Serena de `oma doctor` | Définissez `serena_reaper.enabled: true`, puis lancez `oma serena reaper enable`. |
-| La configuration locale empêche le démarrage | Chemin d’erreur de `oma doctor` | Corrigez ou supprimez la superposition locale ; ne créez pas à la fois une superposition `.cue` et `.yaml`. |
+| La configuration locale empêche le démarrage | Chemin d’erreur de `oma doctor` | Corrigez ou supprimez la superposition locale . |
 
 Poursuivez avec [Installation](./installation.md), [Modèles par agent](../guide/per-agent-models.md) ou [Sémantique de la configuration OMA](../guide/oma-config-semantics.md). Pour les problèmes non listés ici, consultez [Dépannage](../guide/troubleshooting.md).

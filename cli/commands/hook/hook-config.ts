@@ -1,6 +1,5 @@
 // Project config for one `oma hook run` dispatch, loaded once through the CLI
-// loader so handlers see CUE and local overlays instead of re-reading
-// oma-config.yaml with their standalone regex readers.
+// loader so handlers receive the effective YAML configuration.
 
 import { dirname, join, resolve } from "node:path";
 import {

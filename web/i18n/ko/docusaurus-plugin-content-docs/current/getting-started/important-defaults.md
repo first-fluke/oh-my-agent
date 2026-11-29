@@ -13,7 +13,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 
 | 영역 | 기본값 | 결과 | 오버라이드 |
 |---|---|---|---|
-| 응답 언어 | 저장된 언어, 없으면 시스템 언어. 폴백은 `en` | 설치할 때 묻지 않고 언어를 감지합니다. `ko_KR.UTF-8` → `ko`처럼 지역 로케일은 지원하는 기본 언어로 대응하고, 지원하지 않는 로케일은 `en`을 씁니다. 사용자가 프롬프트에 쓴 언어가 이 설정보다 우선합니다. | `.agents/oma-config.yaml` 또는 `.cue`의 `language` |
+| 응답 언어 | 저장된 언어, 없으면 시스템 언어. 폴백은 `en` | 설치할 때 묻지 않고 언어를 감지합니다. `ko_KR.UTF-8` → `ko`처럼 지역 로케일은 지원하는 기본 언어로 대응하고, 지원하지 않는 로케일은 `en`을 씁니다. 사용자가 프롬프트에 쓴 언어가 이 설정보다 우선합니다. | `.agents/oma-config.yaml`의 `language` |
 | 모델 라우팅([모델 프리셋](./glossary.md#model-preset)) | `auto` | 현재 런타임의 네이티브 에이전트 설정을 사용합니다. 알 수 없는 런타임은 `agents.default.cli`가 설정된 경우 그 값으로 폴백합니다. | `model_preset`, `agents.default.cli`, `agents.<id>` |
 | 스킬 내용([스킬 프리셋](./glossary.md#skill-preset)) | 대화형으로 선택합니다. `--preset`을 주지 않은 무인 설정은 `all` | 프리셋은 스킬을 고릅니다. 공유 파일, 워크플로우와 에이전트 정의 전체, 훅, 프로바이더 설정은 런타임 설치에 그대로 포함되고, 이미 있는 다른 스킬은 유지됩니다. | `oma install --preset <name>`. [프리셋 한계](./installation.md#presets)를 참고하세요. |
 | 코드 인텔리전스([기능 프로바이더](./glossary.md#capability-provider)) | `serena` | 새로 설치하면 Serena 설치를 시도하고 MCP 설정을 연결합니다. | `providers.code_intelligence: gortex` 또는 `serena` |
@@ -34,12 +34,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 
 ## 설정 우선순위
 
-OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값을 읽은 다음,
-가장 가까운 프로젝트 `.agents/`의 공유 설정과 로컬 파일을 그 위에 덮어씁니다.
-서로 다른 상위 프로젝트 루트는 병합하지 않습니다. 어느 범위에서든
-`oma-config.cue`를 우선하고 YAML을 폴백으로 사용합니다. 로컬 오버레이는
-하나만 유지하세요(`oma-config.local.cue` 또는 `.yaml`). 파일을 읽은 뒤에는
-`OMA_MODEL_PRESET`이 `model_preset`을 덮어씁니다. 로컬 설정이 잘못되면 로딩이 중단됩니다.
+OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값을 읽은 다음, 가장 가까운 프로젝트 `.agents/`의 공유 설정과 로컬 파일을 그 위에 덮어씁니다. 서로 다른 상위 프로젝트 루트는 병합하지 않습니다. 파일을 읽은 뒤에는 `OMA_MODEL_PRESET`이 `model_preset`을 덮어씁니다. 로컬 설정이 잘못되면 로딩이 중단됩니다. 각 범위에서 `oma-config.local.yaml`의 값이 `oma-config.yaml`의 같은 키보다 우선합니다.
 
 고정 프리셋 순서를 적용하기 전에 모델 라우팅에는 두 가지 예외가 있습니다.
 
@@ -72,6 +67,6 @@ OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값�
 | Serena 도구가 시간 초과됨 | `oma doctor`와 프로바이더 섹션 | `serena.mode: stdio`를 시도합니다. 메모리 압력이 원인이면 `oma serena reap --dry-run`으로 미리 확인합니다. |
 | [지속 워크플로우](./glossary.md#persistent-workflow)가 멈추지 않음 | `.agents/state/*-state.json` | `workflow done`이라고 말하고, 워크플로우가 정리되지 않은 경우에만 상태 파일을 확인합니다. |
 | 예약된 reaper가 아무 일도 하지 않음 | `oma doctor`의 Serena Reaper 섹션 | `serena_reaper.enabled: true`로 설정한 다음 `oma serena reaper enable`을 실행합니다. |
-| 로컬 설정으로 시작이 깨짐 | `oma doctor`의 오류 경로 | 로컬 오버레이를 고치거나 제거합니다. `.cue`와 `.yaml` 오버레이를 둘 다 만들지 마세요. |
+| 로컬 설정으로 시작이 깨짐 | `oma doctor`의 오류 경로 | 로컬 오버레이를 고치거나 제거합니다. |
 
 [설치](./installation.md), [에이전트별 모델](../guide/per-agent-models.md), [OMA 설정 의미](../guide/oma-config-semantics.md)로 이어서 읽을 수 있습니다. 여기에 없는 문제는 [문제 해결](../guide/troubleshooting.md)을 참고하세요.

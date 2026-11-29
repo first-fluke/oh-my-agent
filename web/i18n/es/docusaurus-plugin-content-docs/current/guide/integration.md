@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Si el `.agents/` copiado también contiene `oma-config.cue`, cada clave definida allí sobrescribe la misma clave de este archivo YAML. Edita el archivo CUE para esas claves o consulta [Carga de la configuración](./oma-config-semantics.md#precedence-table).
-
 ### Paso 4: inicializar el directorio de memoria
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ El instalador descarga el tarball de la última versión desde los releases de G
 
 ### 6. Instalación de configuración
 
-`installConfigs()` crea `.agents/mcp.json` e inicializa el `.agents/oma-config.yaml` o `.agents/oma-config.cue` propiedad del usuario. Los archivos del usuario existentes se conservan salvo que se use `--force`; `oma update` también mantiene la configuración del usuario y añade nuevas claves de nivel superior de la plantilla cuando es necesario.
+`installConfigs()` crea `.agents/mcp.json` e inicializa el `.agents/oma-config.yaml` propiedad del usuario. Los archivos del usuario existentes se conservan salvo que se use `--force`; `oma update` también mantiene la configuración del usuario y añade nuevas claves de nivel superior de la plantilla cuando es necesario.
 
 ### 7. Instalación de habilidades
 
@@ -437,7 +434,7 @@ Como se describe en la ruta de la CLI anterior, install/update puede configurar 
 ## Consulta también
 
 - [Instalación global](./global-install.md): instala una vez para todos los proyectos
-- [Carga de la configuración](./oma-config-semantics.md): cómo se combinan CUE, YAML y las capas locales
+- [Carga de la configuración](./oma-config-semantics.md)
 - [Configuración del modelo por agente](./per-agent-models.md): elige el modelo y la CLI de cada agente
 - [Confianza de los hooks de Codex](./codex-hook-trust.md): el paso único `/hooks` para Codex
 - [Actualizaciones automáticas](./automated-updates.md): mantén la instalación al día desde CI

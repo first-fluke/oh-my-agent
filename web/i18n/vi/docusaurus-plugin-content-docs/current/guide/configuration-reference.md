@@ -6,7 +6,7 @@ description: Các vị trí cấu hình OMA được hỗ trợ, thứ tự ưu 
 
 # Tham chiếu cấu hình {#configuration-reference}
 
-OMA đọc cấu hình từ `.agents/oma-config.cue` hoặc `.agents/oma-config.yaml`. Local overlay, `.agents/oma-config.local.cue` hoặc `.agents/oma-config.local.yaml`, phù hợp cho các thiết lập theo máy không nên đưa vào file dùng chung.
+OMA đọc cấu hình từ `.agents/oma-config.yaml`. Local overlay, `.agents/oma-config.local.yaml`, phù hợp cho các thiết lập theo máy không nên đưa vào file dùng chung.
 
 Chạy lệnh này trong project có cấu hình bạn muốn kiểm tra:
 
@@ -23,8 +23,7 @@ Loader đọc mặc định global từ `$OMA_HOME/.agents/` (mặc định
 thư mục `.agents/` của project gần nhất. Trong mỗi thư mục được chọn:
 
 1. `oma-config.yaml` cung cấp các giá trị shared.
-2. `oma-config.cue`, khi có và hợp lệ, ghi đè mọi khóa mà nó đặt; các khóa YAML mà nó không đặt vẫn được giữ. Nếu không thể đánh giá file CUE, OMA cảnh báo và chỉ dùng file YAML.
-3. Một local file (`oma-config.local.cue` hoặc `.local.yaml`) được merge lên kết quả shared.
+2. Một local file (`oma-config.local.yaml`) được merge lên kết quả shared.
 
 Kết quả shared/local của project ghi đè kết quả shared/local của global.
 Khi được đặt, `OMA_MODEL_PRESET` ghi đè `model_preset` sau tất cả các file layer.
@@ -57,7 +56,7 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `agents` | agent ID → `model`, tùy chọn `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` fallback về `claude` (`codex` cho route provider) | Override theo agent được áp dụng lên preset đã chọn. `effort` là `none`, `low`, `medium`, `high` hoặc `xhigh`; `memory` là `user`, `project` hoặc `local`. `agents.default` điền các field đó cho mọi role không tự đặt, và `cli` của nó (một trong `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) là vendor được dùng khi không có gì khác chọn: runtime không phát hiện được dưới `auto`, hoặc route provider sau `--vendor`, `OMA_RUNTIME_VENDOR` và runtime đã phát hiện. Model dạng `<provider>/<model-id>` định tuyến role qua LLM provider đó. |
 | `models` | model slug → CLI mapping | chưa đặt | Định nghĩa model inline cho vendor CLI được hỗ trợ. |
 | `custom_presets` | preset → description, tùy chọn `extends`, `agent_defaults` | chưa đặt | Preset do người dùng định nghĩa; `extends` có thể kế thừa built-in. |
-| `vendors` | `string[]` gồm vendor ID được chọn (YAML và CUE) | khi thiếu: `oma link` dùng mọi vendor có thể link, `oma update` dùng các vendor đã có thư mục trong project | Chọn vendor integration mà `oma install` và `oma update` project. Capability map cho dispatch nằm trong managed orchestration config; xem [Vendor selection và dispatch metadata](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` gồm vendor ID được chọn | khi thiếu: `oma link` dùng mọi vendor có thể link, `oma update` dùng các vendor đã có thư mục trong project | Chọn vendor integration mà `oma install` và `oma update` project. Capability map cho dispatch nằm trong managed orchestration config; xem [Vendor selection và dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | chưa đặt | Cách viết cũ của `agents.default.cli`; vẫn được đọc, và `oma update` chuyển nó. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | mỗi dimension bị bỏ qua là không giới hạn | Token usage đã ghi và giới hạn spawn được kiểm tra trước agent spawn tiếp theo; xem [Session quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `1400` | So sánh diagnostic Serena trước và sau các lần sửa file native; xem [Diagnostic feedback](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ Template được phát hành cũng có các block do consumer sở hữu. Các 
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Opt in stop-hook line-budget guard và đặt code budget theo file. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | template được phát hành bật conventional commit và PR protection, cùng identity và filename list của template | Điều khiển SCM skill, commit hook và secret-pattern guard. Thay identity trong template bằng thông tin của bạn trước khi bật co-author trailer. |
 
-Các block này được chấp nhận qua configuration passthrough và được feature hoặc workflow tương ứng diễn giải. Parser `serena_reaper` chỉ đọc các snake_case key ở trên và bỏ qua camelCase. Các template được phát hành vẫn dùng camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), còn CUE schema được phát hành từ chối các snake_case key bên trong schema block của nó (`field not allowed`), vì vậy hãy đặt chúng trong `oma-config.yaml` hoặc một local YAML overlay. Đọc feature guide tương ứng trước khi thêm khóa lồng nhau; trang này không tự thêm khóa ngoài các consumer được liệt kê.
+Các block này được chấp nhận qua configuration passthrough và được feature hoặc workflow tương ứng diễn giải. Parser `serena_reaper` chỉ đọc các snake_case key ở trên và bỏ qua camelCase.
 
 ## Các object lồng nhau chính xác {#exact-nested-objects}
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-Cap loader kiểm tra user CUE layer, sau đó user YAML layer, rồi shipped defaults fallback. Trước một spawn, OMA kiểm tra `spawn_count`, tổng `tokens` và `per_vendor` theo thứ tự đó. Limit đạt khi usage lớn hơn hoặc bằng nó; OMA chặn spawn tiếp theo và báo dimension thắng.
+Trước một spawn, OMA kiểm tra `spawn_count`, tổng `tokens` và `per_vendor` theo thứ tự đó. Limit đạt khi usage lớn hơn hoặc bằng nó; OMA chặn spawn tiếp theo và báo dimension thắng.
 
 OMA giữ một ước lượng input-token khi run bắt đầu. Khi có transcript native được hỗ trợ sau run, usage input, cache và output đã ghi thay ước lượng đó mà không tính thêm một spawn. Nếu không, bản ghi vẫn được ước lượng rõ từ độ dài prompt. Usage của root session đã quan sát được đánh dấu partial khi native subagent nằm ngoài phạm vi capture. Vì vậy token cap phụ thuộc vào quan sát có được; chúng không ngắt child đang chạy và không bảo đảm giới hạn billing. `spawn_count` là giới hạn dễ dự đoán nhất.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Một list chọn đúng các vendor đó, còn `vendors: []` không chọn vendor nào. Khi không có khóa `vendors`, `oma link` nhắm tới mọi vendor trong linkable-vendor registry của OMA, còn `oma update` chỉ nhắm tới các vendor đã có thư mục trong project. List điều khiển projection khi install/update; nó không phải capability map theo vendor.
-
-Schema `.agents/oma-config.cue` được phát hành định kiểu `vendors` là cùng một list (`[...string]`). CUE template cũ định kiểu nó là object `vendors.pi` (`#VendorsConfig`) mà không thành phần nào đọc: agent dispatch resolve capability field từ managed orchestration registry bên dưới. Nếu `oma-config.cue` của bạn vẫn khai báo `vendors?: #VendorsConfig`, hãy đổi thành `vendors?: [...string]` trước khi đặt selection list vào đó.
 
 Managed `.agents/skills/oma-orchestration/config/cli-config.yaml` chứa capability map đó. Mỗi entry `vendors.<id>` hỗ trợ:
 

@@ -1,15 +1,10 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
-import { isMap, parse, parseDocument } from "yaml";
+import { parse } from "yaml";
 import { ALL_CLI_VENDORS } from "../../constants/index.js";
 import type { CliVendor } from "../../types/index.js";
 import { loadOmaConfig } from "../../utils/config.js";
-import {
-  ConfigLayerError,
-  loadConfigLayers,
-  planPreferenceWrite,
-} from "../../utils/config-layers.js";
 import { isRecord } from "../../utils/type-guards.js";
 
 /** Read selected vendors from oma-config.yaml. Falls back to all vendors. */
@@ -21,21 +16,13 @@ export function readVendorsFromConfig(installRoot: string): CliVendor[] {
   );
 }
 
-/**
- * Write selected vendors to oma-config.yaml. A CUE-only project (oma-config.cue
- * without oma-config.yaml) gets them in the local overlay instead (see
- * {@link writeVendorsBesideCue}).
- */
+/** Write selected vendors to oma-config.yaml. */
 export function writeVendorsToConfig(
   installRoot: string,
   vendors: CliVendor[],
 ): void {
-  const cuePath = join(installRoot, ".agents", "oma-config.cue");
   const configPath = join(installRoot, ".agents", "oma-config.yaml");
-  if (!fs.existsSync(configPath)) {
-    if (fs.existsSync(cuePath)) writeVendorsBesideCue(installRoot, vendors);
-    return;
-  }
+  if (!fs.existsSync(configPath)) return;
 
   let content = fs.readFileSync(configPath, "utf-8");
   // The line-based rewrite below knows only the list form; a `vendors:` map
@@ -48,10 +35,6 @@ export function writeVendorsToConfig(
   } catch {
     // Unparseable YAML: keep the historical line rewrite.
   }
-  // Beside oma-config.cue the YAML list is a default that a CUE `vendors` map
-  // would replace.
-  if (!isRecord(existing) && fs.existsSync(cuePath))
-    existing = effectiveVendors(installRoot);
   if (isRecord(existing)) {
     warnVendorsMap(existing, vendors);
     return;
@@ -70,59 +53,6 @@ export function writeVendorsToConfig(
   }
 
   fs.writeFileSync(configPath, content);
-}
-
-/**
- * The vendor list readers ({@link readVendorsFromConfig}, `oma update`) take
- * `vendors` from the merged config only when it is an array. oma-config.cue is
- * not rewritten as text, so the list goes to the gitignored local YAML overlay,
- * which outranks CUE and replaces (not merges) an array value. The shipped CUE
- * schema types `vendors` as that list (`[...string]`); templates before it
- * typed it as the unread `vendors.pi` map (`#VendorsConfig`). When the
- * effective `vendors` is such a map, writing the list would silently hide it
- * from every reader, so the selection is not saved and a warning says so.
- */
-function writeVendorsBesideCue(root: string, vendors: CliVendor[]): void {
-  const list = [...vendors];
-  const current = effectiveVendors(root);
-  if (isRecord(current)) {
-    warnVendorsMap(current, list);
-    return;
-  }
-  let plan: ReturnType<typeof planPreferenceWrite>;
-  try {
-    plan = planPreferenceWrite(root, [[["vendors"], list]]);
-  } catch (error) {
-    // An oma-config.local.cue overlay cannot be patched: say so, keep installing.
-    if (!(error instanceof ConfigLayerError)) throw error;
-    p.log.warn(
-      `The vendor selection (${list.join(", ") || "none"}) was not saved: ${error.message}`,
-    );
-    return;
-  }
-  if (plan.warning) p.log.warn(plan.warning);
-  if (!plan.entries.length) return;
-  const doc = parseDocument(
-    fs.existsSync(plan.path) ? fs.readFileSync(plan.path, "utf-8") : "",
-  );
-  if (doc.errors.length || (doc.contents != null && !isMap(doc.contents)))
-    throw new Error(`Invalid configuration in ${plan.path}`);
-  doc.set("vendors", list);
-  fs.writeFileSync(plan.path, doc.toString());
-  p.log.info(
-    `The vendor selection (${list.join(", ") || "none"}) was saved to ${plan.path} (local, gitignored), since oma-config.cue outranks oma-config.yaml. To share it, move it into oma-config.cue as \`vendors: [...]\`; an older oma-config.cue that declares \`vendors?: #VendorsConfig\` needs \`vendors?: [...string]\` first.`,
-  );
-}
-
-/** The merged `vendors` value, or undefined while the config cannot be loaded. */
-function effectiveVendors(root: string): unknown {
-  try {
-    return loadConfigLayers(root, process.env, { searchParents: false }).config
-      .vendors;
-  } catch {
-    // CUE that cannot be evaluated yet: planPreferenceWrite decides.
-    return undefined;
-  }
 }
 
 function warnVendorsMap(

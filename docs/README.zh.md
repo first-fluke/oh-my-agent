@@ -102,7 +102,7 @@ oma install --preset frontend --yes
 <details>
 <summary>安装器默认还会做的事</summary>
 
-- 安装 **bun**（必需）。尝试安装 **uv**、**Serena**（`uv tool install`）和 **CUE**（`brew install cue` 或 `winget`），其中任何一个失败都会给出警告并继续。
+- 安装 **bun**（必需）。尝试安装 **uv**、**Serena**（`uv tool install`），其中任何一个失败都会给出警告并继续。
 - 在交互式设置中预先选中 **Aside** 浏览器 MCP，只有保持选中时才会通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 更换。
 - 使用 **AgentMemory** 作为语义记忆，它会运行 `bun install -g @agentmemory/agentmemory`，并将其注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。选择提供商 `none` 或设置 `OMA_NO_AGENTMEMORY=1` 即可跳过。
 - 把技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。在 `$HOME` 中不带 `--global` 运行时会请求确认。
@@ -392,7 +392,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <details>
 <summary><strong>配置与安全护栏</strong></summary>
 
-- 由用户自己掌管的那份 `.agents/oma-config.yaml` 在更新后会保留（只有 `oma update --force` 会重置它）；还可以在它之上叠加私有的 `.local.yaml` 或 `.local.cue` overlay。`language` 设置响应语言。
+- 由用户自己掌管的那份 `.agents/oma-config.yaml` 在更新后会保留（只有 `oma update --force` 会重置它）；还可以在它之上叠加私有的 `.local.yaml` overlay。`language` 设置响应语言。
 - 13 条项目规则（backend、commit、database、debug、design 等）在 Claude Code 和 Cursor 中作为原生规则加载，并在为 Codex、Qwen Code 和 Pi 写入的托管 `AGENTS.md` 区块中建立索引。
 - 更新时会在 `.agents/backup/` 中保留配置和迁移备份；随附的技能和工作流会被原地替换，所以请把本地修改放在它们之外。`oma uninstall --dry-run` 会列出将被删除的内容。`first-fluke/oma-update-action@v1` 会在 CI 中运行 `oma update` 并开一个 PR。
 

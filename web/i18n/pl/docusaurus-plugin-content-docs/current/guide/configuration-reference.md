@@ -6,7 +6,7 @@ description: Obsługiwane lokalizacje konfiguracji OMA, priorytety, typowane klu
 
 # Konfiguracja referencyjna
 
-OMA odczytuje konfigurację z `.agents/oma-config.cue` albo `.agents/oma-config.yaml`. Lokalna nakładka, `.agents/oma-config.local.cue` albo `.agents/oma-config.local.yaml`, służy do ustawień właściwych dla komputera, które nie powinny trafić do współdzielonego pliku.
+OMA odczytuje konfigurację z `.agents/oma-config.yaml`. Lokalna nakładka, `.agents/oma-config.local.yaml`, służy do ustawień właściwych dla komputera, które nie powinny trafić do współdzielonego pliku.
 
 Uruchom to w projekcie, którego konfigurację chcesz sprawdzić:
 
@@ -23,8 +23,7 @@ Loader odczytuje globalne wartości domyślne z `$OMA_HOME/.agents/` (domyślnie
 najbliższym projektowym katalogu `.agents/`. W każdym wybranym katalogu:
 
 1. `oma-config.yaml` dostarcza wspólne wartości.
-2. `oma-config.cue`, jeśli istnieje i jest poprawny, nadpisuje każdy klucz, który ustawia; klucze YAML, których nie ustawia, pozostają. Jeśli pliku CUE nie można ocenić, OMA ostrzega i używa wyłącznie pliku YAML.
-3. Jeden plik lokalny (`oma-config.local.cue` albo `.local.yaml`) jest scalany na wierzchu wspólnego wyniku.
+2. Jeden plik lokalny (`oma-config.local.yaml`) jest scalany na wierzchu wspólnego wyniku.
 
 Wspólny/lokalny wynik projektu nadpisuje wspólny/lokalny wynik globalny.
 Ustawione `OMA_MODEL_PRESET` nadpisuje `model_preset` po wszystkich warstwach plików.
@@ -57,7 +56,7 @@ Poniższe klucze są odczytywane przez bieżący schemat runtime’u albo przez 
 | `agents` | ID agenta → `model`, opcjonalne `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | rozstrzygnięcie presetu; `default.cli` wraca do `claude` (`codex` dla trasy dostawcy) | Nadpisania per agent stosowane na wybranym presecie. Effort to `none`, `low`, `medium`, `high` albo `xhigh`; memory to `user`, `project` albo `local`. `agents.default` uzupełnia te pola każdej roli, która ich nie ustawia, a jego `cli` (jedno z `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) jest vendorem używanym, gdy nic innego go nie wybiera: niewykryty runtime przy `auto` albo trasa dostawcy po `--vendor`, `OMA_RUNTIME_VENDOR` i wykrytym runtime’ie. Model w postaci `<provider>/<model-id>` kieruje rolę przez tego dostawcę LLM. |
 | `models` | slug modelu → mapowanie CLI | nieustawione | Wstawiane definicje modeli dla obsługiwanych CLI dostawców. |
 | `custom_presets` | preset → opis, opcjonalne `extends`, `agent_defaults` | nieustawione | Presety użytkownika; `extends` może dziedziczyć po wbudowanym presecie. |
-| `vendors` | `string[]` wybranych ID dostawców (YAML i CUE) | brak: `oma link` używa każdego dostawcy możliwego do linkowania, `oma update` używa dostawców, których katalogi projektu istnieją | Wybór integracji dostawców, które `oma install` i `oma update` projektują. Mapa możliwości dispatchu znajduje się w zarządzanej konfiguracji orkiestracji; zobacz [metadane wyboru dostawcy i dispatchu](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` wybranych ID dostawców | brak: `oma link` używa każdego dostawcy możliwego do linkowania, `oma update` używa dostawców, których katalogi projektu istnieją | Wybór integracji dostawców, które `oma install` i `oma update` projektują. Mapa możliwości dispatchu znajduje się w zarządzanej konfiguracji orkiestracji; zobacz [metadane wyboru dostawcy i dispatchu](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID dostawcy | nieustawione | Starsza pisownia `agents.default.cli`; nadal jest odczytywana, a `oma update` ją przenosi. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | każdy pominięty wymiar nie ma limitu | Zapisane użycie tokenów i limity uruchomień sprawdzane przed następnym uruchomieniem agenta; zobacz [limity kwot sesji](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatycznie dla obsługiwanych hostów terminalowych, `false`, `1400` | Porównuje diagnostykę Sereny przed i po natywnych edycjach plików; zobacz [Informacja zwrotna diagnostyki](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ Dostarczony szablon zawiera też bloki należące do konsumentów. Ich bieżące
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Włącza guard hooka stop i ustawia budżet kodu na plik. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | dostarczony szablon włącza conventional commits i ochronę PR, z tożsamością współautora oraz listami nazw plików z szablonu | Steruje umiejętnością SCM, hookiem commita i guardem wzorców sekretów. Przed włączeniem trailerów współautora zastąp wartości tożsamości z szablonu własnymi. |
 
-Bloki te są akceptowane przez przekazywanie konfiguracji i interpretowane przez odpowiednią funkcję albo workflow. Parser `serena_reaper` odczytuje wyłącznie pokazane wyżej klucze snake_case i ignoruje camelCase. Dostarczone szablony nadal pokazują camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), a dostarczony schemat CUE odrzuca klucze snake_case w swoim bloku schematu (`field not allowed`), więc ustawiaj je w `oma-config.yaml` albo w lokalnej nakładce YAML. Przed dodaniem zagnieżdżonych kluczy przeczytaj odpowiedni przewodnik funkcji; ta strona nie wymyśla kluczy spoza wymienionych tu konsumentów.
+Bloki te są akceptowane przez przekazywanie konfiguracji i interpretowane przez odpowiednią funkcję albo workflow. Parser `serena_reaper` odczytuje wyłącznie pokazane wyżej klucze snake_case i ignoruje camelCase. Przed dodaniem zagnieżdżonych kluczy przeczytaj odpowiedni przewodnik funkcji; ta strona nie wymyśla kluczy spoza wymienionych tu konsumentów.
 
 ## Dokładne obiekty zagnieżdżone
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-Loader limitu sprawdza warstwę CUE użytkownika, potem warstwę YAML użytkownika, a następnie zapasowe wartości dostarczonego szablonu. Przed uruchomieniem OMA sprawdza w tej kolejności `spawn_count`, łączną liczbę `tokens` i `per_vendor`. Limit zostaje osiągnięty, gdy użycie jest większe lub równe jego wartości; OMA blokuje następne uruchomienie i zgłasza wymiar, który zadziałał.
+Przed uruchomieniem OMA sprawdza w tej kolejności `spawn_count`, łączną liczbę `tokens` i `per_vendor`. Limit zostaje osiągnięty, gdy użycie jest większe lub równe jego wartości; OMA blokuje następne uruchomienie i zgłasza wymiar, który zadziałał.
 
 OMA rezerwuje oszacowanie tokenów wejściowych w momencie startu uruchomienia. Gdy po uruchomieniu dostępny jest obsługiwany natywny transkrypt, zapisane użycie wejścia, cache i wyjścia zastępuje to oszacowanie bez liczenia kolejnego uruchomienia. W przeciwnym razie rekord pozostaje jawnie oszacowany z długości promptu. Zaobserwowane użycie sesji głównej jest oznaczane jako częściowe, gdy natywni subagenci są poza zakresem przechwytywania. Limity tokenów zależą więc od dostępnych obserwacji; nie przerywają już działającego procesu podrzędnego ani nie gwarantują limitu rozliczenia. `spawn_count` jest najbardziej przewidywalnym limitem.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Lista wybiera dokładnie tych dostawców, a `vendors: []` nie wybiera żadnego. Bez klucza `vendors` `oma link` obejmuje każdego dostawcę z rejestru dostawców, których można linkować w OMA, natomiast `oma update` obejmuje tylko dostawców, których katalogi projektu już istnieją. Lista steruje projekcjami instalacji i aktualizacji; nie jest mapą możliwości poleceń per dostawca.
-
-Dostarczony schemat `.agents/oma-config.cue` typuje `vendors` jako tę samą listę (`[...string]`). Starsze szablony CUE typowały go jako obiekt `vendors.pi` (`#VendorsConfig`), którego nic nie czyta: dispatch agentów rozstrzyga pola możliwości z zarządzanego rejestru orkiestracji poniżej. Jeśli Twój `oma-config.cue` nadal deklaruje `vendors?: #VendorsConfig`, zmień to na `vendors?: [...string]`, zanim umieścisz tam listę wyboru.
 
 Zarządzany `.agents/skills/oma-orchestration/config/cli-config.yaml` zawiera tę mapę możliwości. Każdy wpis `vendors.<id>` obsługuje następujące pola:
 

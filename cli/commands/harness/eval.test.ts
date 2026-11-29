@@ -250,18 +250,18 @@ describe("baseline provenance", () => {
     expect(computeBaselineHash(project)).toBe(before);
   });
 
-  it("tracks a CUE-only project's oma-config.cue", () => {
+  it("tracks the project's oma-config.yaml", () => {
     const project = makeTempDir();
     mkdirSync(join(project, ".agents"), { recursive: true });
-    const cue = join(project, ".agents", "oma-config.cue");
-    writeFileSync(cue, 'language: "en"\n', "utf-8");
+    const yaml = join(project, ".agents", "oma-config.yaml");
+    writeFileSync(yaml, "language: en\n", "utf-8");
     const before = computeBaselineHash(project);
-    writeFileSync(cue, 'language: "ko"\n', "utf-8");
+    writeFileSync(yaml, "language: ko\n", "utf-8");
 
     expect(computeBaselineHash(project)).not.toBe(before);
   });
 
-  it("keeps the YAML-only baseline hash unchanged by CUE support", () => {
+  it("keeps the recorded baseline hash stable for a YAML-only project", () => {
     const project = makeTempDir();
     mkdirSync(join(project, ".agents"), { recursive: true });
     writeFileSync(
@@ -269,7 +269,7 @@ describe("baseline provenance", () => {
       "language: en\n",
       "utf-8",
     );
-    // Recorded before oma-config.cue joined the baseline inputs.
+    // Recorded before CUE support existed; the YAML-only hash must not drift.
     expect(computeBaselineHash(project)).toBe(
       "f1d8850692fd517f5a852542a51110cefe9c482cf1da1e69cfea0edc69e641f2",
     );
@@ -277,22 +277,22 @@ describe("baseline provenance", () => {
 });
 
 describe("seedEvaluationWorkspace", () => {
-  it("copies a CUE-only project's oma-config.cue into the evaluation arm", () => {
+  it("copies the project's oma-config.yaml into the evaluation arm", () => {
     const project = makeTempDir();
     const fixture = makeTempDir();
     const target = join(makeTempDir(), "arm");
     mkdirSync(join(project, ".agents"), { recursive: true });
     writeFileSync(
-      join(project, ".agents", "oma-config.cue"),
-      'language: "ko"\n',
+      join(project, ".agents", "oma-config.yaml"),
+      "language: ko\n",
       "utf-8",
     );
 
     seedEvaluationWorkspace(project, fixture, target);
 
     expect(
-      readFileSync(join(target, ".agents", "oma-config.cue"), "utf-8"),
-    ).toBe('language: "ko"\n');
+      readFileSync(join(target, ".agents", "oma-config.yaml"), "utf-8"),
+    ).toBe("language: ko\n");
   });
 });
 

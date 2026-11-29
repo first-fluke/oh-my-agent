@@ -10,7 +10,7 @@ description: oma-config.yaml の model_preset で、各エージェントが使�
 
 新規インストールでは `model_preset: auto` がデフォルトです。設定していないエージェントは、現在のベンダーに固有のエージェント定義とモデル設定を使います。固定プリセットを選んでモデルを固定することも、別のモデルやベンダーが必要なエージェントだけを上書きすることもできます。明示的に設定した既存のプリセットは、再インストールや更新でも保持されます。
 
-共有設定は `.agents/oma-config.yaml` に置きます。`.agents/oma-config.cue` がある場合は、そのキーが YAML の同じキーを上書きします。任意の Git 無視対象ローカルファイルで、自分のマシン用に設定を上書きできます。
+OMA は共有設定を `.agents/oma-config.yaml` から読み込みます。
 
 トップレベルキーと優先順位の完全なリファレンスは、[設定リファレンス](/docs/guide/configuration-reference)を参照してください。
 
@@ -98,27 +98,15 @@ model_preset: auto
 
 ## ローカル設定
 
-共有設定の隣に `.agents/oma-config.local.cue` または `.agents/oma-config.local.yaml` の**どちらか 1 つ**を作成します。install、link、update は両方のパスを `.gitignore` に追加します。`--force` を使った場合も、既存のローカルファイルは保持されます。
+マシン固有の設定は `.agents/oma-config.local.yaml` に書きます。インストール、リンク、更新時に、このファイルが `.gitignore` に追加されます。
 
-OMA は最も近いプロジェクト設定ディレクトリを選びます。そのディレクトリ内では、共有 CUE で設定したキーが共有 YAML の同じキーを上書きし、ローカルファイルが共有値を上書きします。完全な順序は[優先順位表](/docs/guide/oma-config-semantics#precedence-table)にあります。CUE ファイルはマージ前に個別に評価されるため、共有設定の `model_preset: "auto"` をローカルの `"free"` で置き換えられます。オブジェクトは再帰的にマージし、配列、スカラー、`null` は共有値を置き換えます。壊れたローカルファイル、ローカル CUE に必要な CUE 実行ファイルの欠落、ローカル形式の同時存在はエラーになります。共有のデフォルトを使うための許可とは解釈されません。
+各スコープでは `oma-config.local.yaml` の設定が `oma-config.yaml` より優先されます。 完全な順序は[優先順位表](/docs/guide/oma-config-semantics#precedence-table)にあります。 オブジェクトは再帰的にマージし、配列、スカラー、`null` は共有値を置き換えます。 ローカルファイルが無効な場合は、設定の読み込みが停止します。
 
 コマンドオプションとサポートされる環境変数の上書きは、有効なファイル設定より優先されます。`oma doctor --profile` で使用したファイルを確認できます。ローカルファイルは Git クローンや新しい worktree には付いてきません。Free モードのサブプロセスは `OMA_MODEL_PRESET=free` と解決済みゲートウェイ環境を継承するため、ネストした OMA の spawn でも同じ経路を保てます。個別に起動したセッションには、そのセッション用のローカル設定または環境変数が必要です。install や setup コマンドが保存する設定は共有設定を対象としますが、実行時には引き続きローカル上書きが優先されます。
 
 ## FreeLLMAPI プリセット {#freellmapi-preset}
 
 共有ファイルでは `model_preset: auto` を保持し、ローカルで opt-in します。
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-対応する YAML ファイルは次のとおりです。
 
 ```yaml
 # .agents/oma-config.local.yaml

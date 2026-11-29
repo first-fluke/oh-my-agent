@@ -16,7 +16,7 @@ Wartości domyślne dobrano tak, aby pierwszy projekt był użyteczny, a konfigu
 
 | Obszar | Wartość domyślna | Skutek | Nadpisanie |
 |---|---|---|---|
-| Język odpowiedzi | Zapisany język, w przeciwnym razie język systemu; zapasowo `en` | Instalacja wykrywa język bez pytania. Locale regionalne są mapowane na obsługiwany język bazowy, np. `ko_KR.UTF-8` → `ko`; nieobsługiwane locale używają `en`. Język promptu użytkownika ma pierwszeństwo przed tym ustawieniem. | `language` w `.agents/oma-config.yaml` albo `.cue` |
+| Język odpowiedzi | Zapisany język, w przeciwnym razie język systemu; zapasowo `en` | Instalacja wykrywa język bez pytania. Locale regionalne są mapowane na obsługiwany język bazowy, np. `ko_KR.UTF-8` → `ko`; nieobsługiwane locale używają `en`. Język promptu użytkownika ma pierwszeństwo przed tym ustawieniem. | `language` w `.agents/oma-config.yaml` |
 | Routing modeli ([preset modelu](./glossary.md#model-preset)) | `auto` | Używana jest natywna konfiguracja agentów bieżącego runtime’u. Nieznane runtime’y wracają do `agents.default.cli`, gdy jest ustawione. | `model_preset`, `agents.default.cli` albo `agents.<id>` |
 | Treść umiejętności ([preset umiejętności](./glossary.md#skill-preset)) | Interaktywny wybór; `all` przy instalacji nienadzorowanej, chyba że podano `--preset` | Preset wybiera umiejętności. Pliki współdzielone, wszystkie definicje workflowów i agentów, hooki oraz konfiguracja dostawców pozostają częścią instalacji runtime’u; pozostałe istniejące umiejętności są zachowywane. | `oma install --preset <name>`; zobacz [limity presetów](./installation.md#presets) |
 | Inteligencja kodu ([dostawca możliwości](./glossary.md#capability-provider)) | `serena` | Nowa instalacja próbuje zainstalować Serenę i podłącza jej konfigurację MCP. | `providers.code_intelligence: gortex` albo `serena` |
@@ -37,12 +37,7 @@ Nazwy dostawców i wartości domyślne pochodzą z loaderów runtime’u oraz pr
 
 ## Priorytet konfiguracji
 
-OMA ładuje globalne wartości domyślne z `$OMA_HOME/.agents/` (domyślnie `~/.oma/.agents/`),
-a następnie nakłada na nie wspólną konfigurację najbliższego projektowego `.agents/` oraz jej plik lokalny.
-Różne nadrzędne katalogi główne projektów nie są scalane. W każdym z tych zakresów
-preferowane jest `oma-config.cue`, a YAML służy jako wartość zapasowa; zachowaj tylko jedną lokalną nakładkę
-(`oma-config.local.cue` albo `.yaml`). `OMA_MODEL_PRESET` nadpisuje `model_preset`
-po załadowaniu plików. Nieprawidłowa lokalna konfiguracja zatrzymuje ładowanie.
+OMA ładuje globalne wartości domyślne z `$OMA_HOME/.agents/` (domyślnie `~/.oma/.agents/`), a następnie nakłada na nie wspólną konfigurację najbliższego projektowego `.agents/` oraz jej plik lokalny. Różne nadrzędne katalogi główne projektów nie są scalane. `OMA_MODEL_PRESET` nadpisuje `model_preset` po załadowaniu plików. Nieprawidłowa lokalna konfiguracja zatrzymuje ładowanie. W każdym zakresie ustawienia z `oma-config.local.yaml` mają pierwszeństwo przed `oma-config.yaml`.
 
 Routing modeli ma dwa szczególne przypadki przed kolejnością stałego presetu:
 
@@ -75,6 +70,6 @@ Domyślne ustawienie telemetrii to rezygnacja. Ustawienie `telemetry: true` usuw
 | Narzędzia Sereny przekraczają limit czasu | `oma doctor` i sekcja dostawcy | Spróbuj `serena.mode: stdio`; jeśli problemem jest pamięć, wyświetl podgląd za pomocą `oma serena reap --dry-run`. |
 | [Trwały workflow](./glossary.md#persistent-workflow) nie chce się zatrzymać | `.agents/state/*-state.json` | Powiedz `workflow done`; sprawdź plik stanu tylko wtedy, gdy workflow nie posprzątał po sobie. |
 | Zaplanowany reaper nic nie robi | Sekcja Serena Reaper w `oma doctor` | Ustaw `serena_reaper.enabled: true`, a następnie uruchom `oma serena reaper enable`. |
-| Lokalna konfiguracja uniemożliwia start | Ścieżka błędu w `oma doctor` | Popraw albo usuń lokalną nakładkę; nie twórz jednocześnie nakładki `.cue` i `.yaml`. |
+| Lokalna konfiguracja uniemożliwia start | Ścieżka błędu w `oma doctor` | Popraw albo usuń lokalną nakładkę. |
 
 Kontynuuj przez [Instalację](./installation.md), [Konfigurację modeli per agent](../guide/per-agent-models.md) albo [semantykę konfiguracji OMA](../guide/oma-config-semantics.md). Problemy, których tu nie wymieniono, opisuje [Rozwiązywanie problemów](../guide/troubleshooting.md).

@@ -37,9 +37,7 @@ export function resolveGitRoot(startDir: string): string {
  */
 export const OMA_INSTALL_MARKERS = [
   "oma-config.yaml",
-  "oma-config.cue",
   "oma-config.local.yaml",
-  "oma-config.local.cue",
   join("skills", "_version.json"),
 ] as const;
 

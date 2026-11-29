@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Если скопированный `.agents/` также содержит `oma-config.cue`, каждый заданный там ключ переопределяет такой же ключ в этом YAML-файле. Редактируйте такие ключи в CUE-файле или см. [загрузку конфигурации](./oma-config-semantics.md#precedence-table).
-
 ### Шаг 4: создайте каталог памяти
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ oma dashboard web
 
 ### 6. Установка конфигурации
 
-`installConfigs()` создаёт `.agents/mcp.json` и подготавливает пользовательский `.agents/oma-config.yaml` или `.agents/oma-config.cue`. Существующие пользовательские файлы сохраняются, если не указан `--force`; `oma update` также сохраняет пользовательскую конфигурацию и при необходимости добавляет новые ключи верхнего уровня из шаблона.
+`installConfigs()` создаёт `.agents/mcp.json` и подготавливает пользовательский `.agents/oma-config.yaml`. Существующие пользовательские файлы сохраняются, если не указан `--force`; `oma update` также сохраняет пользовательскую конфигурацию и при необходимости добавляет новые ключи верхнего уровня из шаблона.
 
 ### 7. Установка навыков
 
@@ -437,7 +434,7 @@ Qwen читает `.agents/skills/` напрямую, поэтому OMA не с
 ## См. также
 
 - [Глобальная установка](./global-install.md): одна установка для всех проектов
-- [Загрузка конфигурации](./oma-config-semantics.md): как сочетаются CUE, YAML и локальные наложения
+- [Загрузка конфигурации](./oma-config-semantics.md)
 - [Настройка моделей для каждого агента](./per-agent-models.md): выбор модели и CLI для каждого агента
 - [Доверие к Codex hooks](./codex-hook-trust.md): одноразовый шаг `/hooks` для Codex
 - [Автоматические обновления](./automated-updates.md): поддержание установки в актуальном состоянии из CI

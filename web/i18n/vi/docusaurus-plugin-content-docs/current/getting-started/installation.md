@@ -58,7 +58,6 @@ Bootstrap vẫn tiếp tục sau lỗi dependency tùy chọn và báo các lệ
 
 - **Browser MCP Aside**: được chọn sẵn trong phần thiết lập tương tác, và nếu còn thiếu thì được cài bằng `curl -fsSL https://releases.aside.com/install.sh | bash`, nhưng chỉ khi bạn giữ lựa chọn đó. Bỏ chọn ở bước browser MCP hoặc sau này bằng `oma update mcp`.
 - **AgentMemory service**: `bun install -g @agentmemory/agentmemory`, được đăng ký làm login service (launchd, systemd user unit hoặc Windows scheduled task).
-- **CUE**: được bootstrap script cài bằng `brew install cue` (macOS/Linux) hoặc `winget` (Windows), và được `oma install` cài lại khi Serena là code-intelligence provider.
 - **Ghi ra ngoài project**: `~/.claude.json` (đánh dấu project là workspace Claude Code đáng tin cậy), `~/.serena/` (context OMA, ngưỡng kích thước câu trả lời tối thiểu, đăng ký project), `~/.cursor/cli-config.json` (tắt commit attribution của Cursor), `~/.grok/config.toml` (telemetry) và `~/.gemini/antigravity-cli/` (HUD), mỗi file chỉ dành cho vendor đã chọn. Việc link skill vào các thư mục vendor trong thư mục home (Antigravity, Hermes, Kimi) sẽ hỏi trước.
 - **Opt-out telemetry**: Claude `DISABLE_TELEMETRY=1` (cũng tắt luôn Claude Code Remote Control) và thống kê sử dụng của Gemini, Qwen, Codex và Grok. Đặt `telemetry: true` để giữ mặc định của vendor.
 - **Setting của Claude Code**: các key chưa được đặt trong `.claude/settings.json` sẽ được điền vào, gồm `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` và các env flag tắt auto memory, adaptive thinking, báo cáo lỗi và chỉ dẫn git tích hợp sẵn. Giá trị bạn đã đặt sẽ được giữ nguyên.
@@ -156,7 +155,6 @@ Sau khi cài đặt, project của bạn sẽ có:
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | Không | `bridge` chia sẻ Serena server theo project và là mặc định; `stdio` chọn một process cho mỗi session. |
 | `serena.auto_update` | boolean | Không | `oma update` có nâng cấp Serena hay không. Mặc định: `true`. |
 
-> **Định dạng cấu hình:** `.agents/oma-config.cue` hợp lệ được đánh giá như cấu hình dùng chung. Nếu đánh giá CUE dùng chung thất bại, loader có thể fallback về `.agents/oma-config.yaml`; overlay cục bộ (`oma-config.local.cue` hoặc `.yaml`) là tùy chọn và intent cục bộ không hợp lệ sẽ làm thất bại. `OMA_MODEL_PRESET` ghi đè giá trị trong file cho process hiện tại.
+> **Định dạng cấu hình:** OMA đọc cấu hình dùng chung từ `.agents/oma-config.yaml`. Dùng `.agents/oma-config.local.yaml` cho thiết lập riêng trên máy. Các lệnh cài đặt, liên kết và cập nhật thêm file này vào `.gitignore`. File cục bộ không hợp lệ sẽ làm dừng quá trình nạp cấu hình. `OMA_MODEL_PRESET` ghi đè giá trị trong file cho process hiện tại.
 
 ### Resolve vendor
 
@@ -375,7 +373,7 @@ Lệnh này kiểm tra:
 - Symlink và hook script trỏ tới target hợp lệ
 - Hook được cấu hình đúng trong tệp setting của vendor
 - Provider code-intelligence và memory đã chọn có thể truy cập (với Gortex, còn kiểm tra project hiện tại có nằm trong tập được daemon theo dõi hay không)
-- `oma-config.cue` / `oma-config.yaml` hợp lệ với các field bắt buộc
+- `oma-config.yaml` hợp lệ với các field bắt buộc
 
 Nếu có vấn đề, `oma doctor` chỉ ra mục thiếu hoặc không hợp lệ và tách blocker của task đầu tiên khỏi cảnh báo tích hợp tùy chọn.
 

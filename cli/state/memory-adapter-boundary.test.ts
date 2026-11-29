@@ -15,15 +15,12 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(parent, { recursive: true, force: true }));
 
-it.each(["oma-config.cue", "oma-config.yaml"])(
-  "a nested project owning only %s does not inherit the parent's provider",
-  (configFile) => {
-    const nested = join(parent, "apps", "api");
-    mkdirSync(join(nested, ".agents"), { recursive: true });
-    writeFileSync(join(nested, ".agents", configFile), "");
-    expect(currentMemoryAdapter(nested)).toBeUndefined();
-  },
-);
+it("a nested project owning oma-config.yaml does not inherit the parent's provider", () => {
+  const nested = join(parent, "apps", "api");
+  mkdirSync(join(nested, ".agents"), { recursive: true });
+  writeFileSync(join(nested, ".agents", "oma-config.yaml"), "");
+  expect(currentMemoryAdapter(nested)).toBeUndefined();
+});
 
 it("a directory without its own config still inherits the parent's provider", () => {
   const nested = join(parent, "apps", "web");

@@ -16,7 +16,7 @@ oh-my-agent을 설치하면 프로젝트에 두 가지 핵심 디렉토리 트�
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 핵심 디렉토리입니다. 에이전트에 필요한 모든 것이 여기에 있습니다. 에이전트 동작과 관련된 유일한 디렉토리이며, 다른 모든 디렉토리는 여기서 파생됩니다.
 
-### oma-config.cue 및 oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: 중앙 설정 파일로 다음을 포함합니다.
 - `language`: 응답 언어 코드 (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ your-project/
 - `models`: 사용자 정의 모델 슬러그 (선택)
 - `custom_presets`: 사용자 정의 프리셋 (선택, `extends:` 사용 가능)
 
-이 목록은 자주 쓰는 키만 다룹니다. 지원되는 키와 타입, 기본값은 [설정 레퍼런스](../guide/configuration-reference.md)를, `.cue`, `.yaml`, 로컬 오버레이 파일이 어떻게 합쳐지는지는 [oma-config 시맨틱](../guide/oma-config-semantics.md)을 참고하세요.
+이 목록은 자주 쓰는 키만 다룹니다. 지원되는 키와 타입, 기본값은 [설정 레퍼런스](../guide/configuration-reference.md)를, `.yaml`, 로컬 오버레이 파일이 어떻게 합쳐지는지는 [oma-config 시맨틱](../guide/oma-config-semantics.md)을 참고하세요.
 
 ### skills/
 

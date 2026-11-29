@@ -16,7 +16,7 @@ Os padrões são escolhidos para tornar o primeiro projeto utilizável e manter 
 
 | Área | Padrão | Consequência | Substituição |
 |---|---|---|---|
-| Idioma das respostas | Idioma salvo; caso contrário, o idioma do sistema; fallback `en` | A instalação detecta o idioma sem perguntar. Locales regionais são mapeados para um idioma base compatível, como `ko_KR.UTF-8` → `ko`; locales sem suporte usam `en`. O idioma do prompt do usuário tem prioridade sobre essa configuração. | `language` em `.agents/oma-config.yaml` ou `.cue` |
+| Idioma das respostas | Idioma salvo; caso contrário, o idioma do sistema; fallback `en` | A instalação detecta o idioma sem perguntar. Locales regionais são mapeados para um idioma base compatível, como `ko_KR.UTF-8` → `ko`; locales sem suporte usam `en`. O idioma do prompt do usuário tem prioridade sobre essa configuração. | `language` em `.agents/oma-config.yaml` |
 | Roteamento de modelos ([preset de modelo](./glossary.md#model-preset)) | `auto` | Usa a configuração nativa de agente do runtime atual. Runtimes desconhecidos recorrem a `agents.default.cli` quando definido. | `model_preset`, `agents.default.cli` ou `agents.<id>` |
 | Conteúdo de skills ([preset de skills](./glossary.md#skill-preset)) | Seleção interativa; `all` para configuração sem supervisão, salvo se `--preset` for informado | Um preset seleciona skills. Arquivos compartilhados, todas as definições de workflows e agentes, hooks e a configuração de providers continuam fazendo parte da instalação do runtime; as demais skills existentes são mantidas. | `oma install --preset <name>`; consulte [limites dos presets](./installation.md#presets) |
 | Inteligência de código ([provider de capacidade](./glossary.md#capability-provider)) | `serena` | Uma instalação nova tenta instalar Serena e configura sua integração MCP. | `providers.code_intelligence: gortex` ou `serena` |
@@ -37,12 +37,7 @@ Os nomes e padrões dos providers vêm dos loaders de runtime e dos prompts do i
 
 ## Precedência da configuração
 
-O OMA carrega os padrões globais de `$OMA_HOME/.agents/` (padrão `~/.oma/.agents/`)
-e, em seguida, sobrepõe a configuração compartilhada do `.agents/` de projeto mais próximo e seu arquivo local.
-Raízes de projeto ancestrais diferentes não são mescladas. Em qualquer um dos escopos,
-`oma-config.cue` tem preferência, com YAML como fallback; mantenha somente um overlay local
-(`oma-config.local.cue` ou `.yaml`). `OMA_MODEL_PRESET` substitui `model_preset`
-depois do carregamento dos arquivos. Uma configuração local inválida interrompe o carregamento.
+O OMA carrega os padrões globais de `$OMA_HOME/.agents/` (padrão `~/.oma/.agents/`) e, em seguida, sobrepõe a configuração compartilhada do `.agents/` de projeto mais próximo e seu arquivo local. Raízes de projeto ancestrais diferentes não são mescladas. `OMA_MODEL_PRESET` substitui `model_preset` depois do carregamento dos arquivos. Uma configuração local inválida interrompe o carregamento. Em cada escopo, `oma-config.local.yaml` tem prioridade sobre `oma-config.yaml`.
 
 O roteamento de modelos tem dois casos especiais antes da ordem de presets fixos:
 
@@ -75,6 +70,6 @@ A configuração padrão de telemetria é opt-out. Definir `telemetry: true` rem
 | Ferramentas Serena expiram | `oma doctor` e a seção do provider | Tente `serena.mode: stdio`; se o problema for pressão de memória, faça preview com `oma serena reap --dry-run`. |
 | Um [workflow persistente](./glossary.md#persistent-workflow) não para | `.agents/state/*-state.json` | Diga `workflow done`; inspecione o arquivo de estado somente se o workflow não tiver feito a limpeza. |
 | Um reaper agendado não faz nada | Seção Serena Reaper do `oma doctor` | Defina `serena_reaper.enabled: true` e execute `oma serena reaper enable`. |
-| A configuração local quebra a inicialização | Caminho do erro exibido por `oma doctor` | Corrija ou remova o overlay local; não crie overlays `.cue` e `.yaml` juntos. |
+| A configuração local quebra a inicialização | Caminho do erro exibido por `oma doctor` | Corrija ou remova o overlay local. |
 
 Continue com [Instalação](./installation.md), [Modelos por agente](../guide/per-agent-models.md) ou [Semântica de configuração OMA](../guide/oma-config-semantics.md). Para problemas não listados aqui, consulte [Solução de problemas](../guide/troubleshooting.md).

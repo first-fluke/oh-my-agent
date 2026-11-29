@@ -19,7 +19,7 @@ Continue with the task in Step 3. The skill's CLI operations, other skills, proj
 
 ### Install the runtime when needed
 
-The runtime bootstrap can prepare `bun`, `uv`, Serena, CUE, and the global `oma` command. Select the AI CLI or IDE you already use; provider and browser integrations depend on the tasks you plan to run.
+The runtime bootstrap can prepare `bun`, `uv`, Serena and the global `oma` command. Select the AI CLI or IDE you already use; provider and browser integrations depend on the tasks you plan to run.
 
 From the project directory, run the bootstrap installer:
 

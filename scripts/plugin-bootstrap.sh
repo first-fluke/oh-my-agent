@@ -86,8 +86,7 @@ project_is_wired() {
   [ -f "${PROJECT_DIR}/.agents/skills/_version.json" ] \
     && [ -f "${PROJECT_DIR}/${PROJECT_SETTINGS}" ] \
     && [ -x "${PROJECT_DIR}/${PROJECT_HOOK_DIR}/oma-hook.sh" ] \
-    && { [ -f "${PROJECT_DIR}/.agents/oma-config.yaml" ] \
-      || [ -f "${PROJECT_DIR}/.agents/oma-config.cue" ]; } \
+    && [ -f "${PROJECT_DIR}/.agents/oma-config.yaml" ] \
     && command -v bun >/dev/null 2>&1 \
     && OMA_BOOTSTRAP_PROJECT="${PROJECT_DIR}" OMA_BOOTSTRAP_PRESET="${PRESET}" OMA_BOOTSTRAP_SELECTION="${SELECTION}" \
        OMA_BOOTSTRAP_VENDOR="${VENDOR}" OMA_BOOTSTRAP_SETTINGS="${PROJECT_SETTINGS}" \

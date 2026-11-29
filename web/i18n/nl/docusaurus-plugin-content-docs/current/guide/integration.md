@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Als de gekopieerde `.agents/` ook `oma-config.cue` bevat, overschrijft elke sleutel die daar is ingesteld dezelfde sleutel in dit YAML-bestand. Bewerk voor die sleutels het CUE-bestand, of zie [Configuratie laden](./oma-config-semantics.md#precedence-table).
-
 ### Stap 4: de memorymap initialiseren
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ De installer downloadt de nieuwste releasetarball uit de GitHub-releases van oh-
 
 ### 6. Configuratie installeren
 
-`installConfigs()` maakt `.agents/mcp.json` aan en initialiseert de gebruikersconfiguratie `.agents/oma-config.yaml` of `.agents/oma-config.cue`. Bestaande gebruikersbestanden blijven behouden tenzij `--force` wordt gebruikt; `oma update` behoudt de gebruikersconfiguratie ook en voegt indien nodig nieuwe top-level-sleutels uit het sjabloon toe.
+`installConfigs()` maakt `.agents/mcp.json` aan en initialiseert de gebruikersconfiguratie `.agents/oma-config.yaml`. Bestaande gebruikersbestanden blijven behouden tenzij `--force` wordt gebruikt; `oma update` behoudt de gebruikersconfiguratie ook en voegt indien nodig nieuwe top-level-sleutels uit het sjabloon toe.
 
 ### 7. Skills installeren
 
@@ -437,7 +434,7 @@ Zoals hierboven in het CLI-pad beschreven, configureren install en update option
 ## Zie ook
 
 - [Globale installatie](./global-install.md): één keer installeren voor elk project
-- [Configuratie laden](./oma-config-semantics.md): hoe CUE, YAML en lokale overlays samenwerken
+- [Configuratie laden](./oma-config-semantics.md)
 - [Modelconfiguratie per agent](./per-agent-models.md): kies het model en de CLI voor elke agent
 - [Codex hook trust](./codex-hook-trust.md): de eenmalige `/hooks`-stap voor Codex
 - [Geautomatiseerde updates](./automated-updates.md): houd de installatie actueel vanuit CI

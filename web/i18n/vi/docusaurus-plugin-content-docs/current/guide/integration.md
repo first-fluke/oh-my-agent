@@ -181,8 +181,6 @@ model_preset: auto
 EOF
 ```
 
-Nếu `.agents/` được copy cũng chứa `oma-config.cue`, mọi key được đặt ở đó sẽ ghi đè cùng key trong file YAML này. Hãy sửa file CUE cho các key đó, hoặc xem [Nạp cấu hình](./oma-config-semantics.md#precedence-table).
-
 ### Bước 4: khởi tạo thư mục memory
 
 ```bash
@@ -226,8 +224,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -397,7 +394,7 @@ Installer tải release tarball mới nhất từ GitHub release của oh-my-age
 
 ### 6. Cài config
 
-`installConfigs()` tạo `.agents/mcp.json` và bootstrap config do user sở hữu `.agents/oma-config.yaml` hoặc `.agents/oma-config.cue`. File user hiện có được giữ trừ khi có `--force`; `oma update` cũng giữ config user và thêm top-level key của template khi cần.
+`installConfigs()` tạo `.agents/mcp.json` và bootstrap config do user sở hữu `.agents/oma-config.yaml`. File user hiện có được giữ trừ khi có `--force`; `oma update` cũng giữ config user và thêm top-level key của template khi cần.
 
 ### 7. Cài skill
 
@@ -438,7 +435,7 @@ Như mô tả ở đường CLI, install/update tùy chọn cấu hình global g
 ## Xem thêm
 
 - [Cài đặt toàn cục](./global-install.md): cài một lần cho mọi project
-- [Nạp cấu hình](./oma-config-semantics.md): cách CUE, YAML và local overlay kết hợp với nhau
+- [Nạp cấu hình](./oma-config-semantics.md)
 - [Cấu hình model theo từng agent](./per-agent-models.md): chọn model và CLI cho từng agent
 - [Codex hook trust](./codex-hook-trust.md): bước `/hooks` một lần cho Codex
 - [Cập nhật tự động](./automated-updates.md): giữ bản cài luôn mới từ CI

@@ -13,7 +13,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 
 | Phạm vi | Mặc định | Hệ quả | Ghi đè |
 |---|---|---|---|
-| Ngôn ngữ phản hồi | Ngôn ngữ đã lưu, nếu không thì ngôn ngữ hệ thống; fallback `en` | Install phát hiện ngôn ngữ mà không hỏi. Locale vùng ánh xạ sang ngôn ngữ cơ sở được hỗ trợ, chẳng hạn `ko_KR.UTF-8` → `ko`; locale không được hỗ trợ dùng `en`. Ngôn ngữ trong prompt của người dùng được ưu tiên hơn thiết lập này. | `language` trong `.agents/oma-config.yaml` hoặc `.cue` |
+| Ngôn ngữ phản hồi | Ngôn ngữ đã lưu, nếu không thì ngôn ngữ hệ thống; fallback `en` | Install phát hiện ngôn ngữ mà không hỏi. Locale vùng ánh xạ sang ngôn ngữ cơ sở được hỗ trợ, chẳng hạn `ko_KR.UTF-8` → `ko`; locale không được hỗ trợ dùng `en`. Ngôn ngữ trong prompt của người dùng được ưu tiên hơn thiết lập này. | `language` trong `.agents/oma-config.yaml` |
 | Model routing ([model preset](./glossary.md#model-preset)) | `auto` | Dùng cấu hình agent native của runtime hiện tại. Runtime không xác định fallback sang `agents.default.cli` khi key đó đã được đặt. | `model_preset`, `agents.default.cli` hoặc `agents.<id>` |
 | Nội dung skill ([skill preset](./glossary.md#skill-preset)) | Chọn tương tác; `all` cho thiết lập không giám sát trừ khi có `--preset` | Một preset chọn skill. File dùng chung, mọi định nghĩa workflow và agent, hook và thiết lập provider vẫn thuộc bản cài runtime; các skill hiện có khác được giữ lại. | `oma install --preset <name>`; xem [giới hạn preset](./installation.md#presets) |
 | Code intelligence ([capability provider](./glossary.md#capability-provider)) | `serena` | Cài đặt mới cố gắng cài Serena và kết nối cấu hình MCP của nó. | `providers.code_intelligence: gortex` hoặc `serena` |
@@ -34,12 +34,7 @@ Tên và mặc định của provider đến từ runtime loader và installer p
 
 ## Thứ tự ưu tiên cấu hình
 
-OMA tải mặc định global từ `$OMA_HOME/.agents/` (mặc định `~/.oma/.agents/`),
-rồi phủ lên trên cấu hình dùng chung `.agents/` của project gần nhất cùng file local của nó.
-Các project root ở cấp tổ tiên khác nhau không được merge. Trong mỗi phạm vi,
-`oma-config.cue` được ưu tiên, YAML là fallback; chỉ giữ một local overlay
-(`oma-config.local.cue` hoặc `.yaml`). `OMA_MODEL_PRESET` ghi đè `model_preset`
-sau khi load file. Cấu hình local không hợp lệ sẽ dừng việc load.
+OMA tải mặc định global từ `$OMA_HOME/.agents/` (mặc định `~/.oma/.agents/`), rồi phủ lên trên cấu hình dùng chung `.agents/` của project gần nhất cùng file local của nó. Các project root ở cấp tổ tiên khác nhau không được merge. `OMA_MODEL_PRESET` ghi đè `model_preset` sau khi load file. Cấu hình local không hợp lệ sẽ dừng việc load. Trong mỗi phạm vi, thiết lập trong `oma-config.local.yaml` được ưu tiên hơn `oma-config.yaml`.
 
 Model routing có hai trường hợp đặc biệt trước thứ tự preset cố định:
 
@@ -72,6 +67,6 @@ Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ
 | Serena tool timeout | `oma doctor` và provider section | Thử `serena.mode: stdio`; nếu vấn đề là memory pressure, xem trước bằng `oma serena reap --dry-run`. |
 | [Workflow liên tục](./glossary.md#persistent-workflow) không dừng | `.agents/state/*-state.json` | Nói `workflow done`; chỉ kiểm tra state file khi workflow không tự dọn dẹp. |
 | Scheduled reaper không làm gì | Phần Serena Reaper của `oma doctor` | Đặt `serena_reaper.enabled: true`, rồi chạy `oma serena reaper enable`. |
-| Local config làm startup lỗi | Đường dẫn lỗi của `oma doctor` | Sửa hoặc xóa local overlay; không tạo cả overlay `.cue` và `.yaml`. |
+| Local config làm startup lỗi | Đường dẫn lỗi của `oma doctor` | Sửa hoặc xóa local overlay. |
 
 Tiếp tục với [Cài đặt](./installation.md), [Model theo agent](../guide/per-agent-models.md) hoặc [Ngữ nghĩa oma-config](../guide/oma-config-semantics.md). Với các vấn đề không có ở đây, xem [Troubleshooting](../guide/troubleshooting.md).

@@ -25,7 +25,7 @@ const REPO_ROOT = join(__dirname, "..", "..");
 
 // `oma-*` tokens in workflows that are not skill names.
 const NON_SKILL_TOKENS = new Set([
-  "oma-config", // .agents/oma-config.{yaml,cue}
+  "oma-config", // .agents/oma-config.yaml
   "oma-deferred", // `TODO(oma-deferred)` marker convention
   "oma-mode", // the /oma-mode router workflow, not a skill
 ]);

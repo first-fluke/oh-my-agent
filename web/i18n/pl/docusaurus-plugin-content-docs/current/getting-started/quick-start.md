@@ -19,7 +19,7 @@ Przejdź do zadania w kroku 3. Operacje CLI tej umiejętności, pozostałe umiej
 
 ### Zainstaluj runtime, gdy jest potrzebny
 
-Instalator początkowy runtime'u może przygotować `bun`, `uv`, Serenę, CUE oraz globalne polecenie `oma`. Wybierz używane już CLI AI lub IDE; integracje dostawców i przeglądarki zależą od planowanych zadań.
+Instalator początkowy runtime'u może przygotować `bun`, `uv`, Serenę oraz globalne polecenie `oma`. Wybierz używane już CLI AI lub IDE; integracje dostawców i przeglądarki zależą od planowanych zadań.
 
 W katalogu projektu uruchom instalator początkowy:
 

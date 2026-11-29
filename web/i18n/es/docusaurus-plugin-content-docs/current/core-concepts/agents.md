@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **Despacho de modelos por agente:** el proveedor, el modelo y el esfuerzo de cada rol provienen de `.agents/oma-config.yaml` (o de `.agents/oma-config.cue`, con una sobrecarga `.local` opcional). Con `model_preset: auto`, el valor predeterminado en instalaciones nuevas, los roles sin una sobrescritura en `agents:` siguen la configuración nativa de agente y modelo del runtime actual; `model_preset: free` siempre despacha mediante `oma agent spawn`. Consulta [Modelos por agente](../guide/per-agent-models.md) para los detalles de configuración y [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) para inspeccionar la matriz activa.
+> **Despacho de modelos por agente:** el proveedor, el modelo y el esfuerzo de cada rol provienen de `.agents/oma-config.yaml`. Con `model_preset: auto`, el valor predeterminado en instalaciones nuevas, los roles sin una sobrescritura en `agents:` siguen la configuración nativa de agente y modelo del runtime actual; `model_preset: free` siempre despacha mediante `oma agent spawn`. Consulta [Modelos por agente](../guide/per-agent-models.md) para los detalles de configuración y [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) para inspeccionar la matriz activa.
 
 ---
 

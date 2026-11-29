@@ -91,6 +91,7 @@ import { migrateRemoveMcpToolGroups } from "./035-remove-mcp-tool-groups.js";
 import { migrateRemoveUnscopedRules } from "./036-remove-unscoped-rules.js";
 import { migrateRemoveCoordinationSkill } from "./037-remove-coordination-skill.js";
 import { migrateRemoveRalphJudgeProtocol } from "./038-remove-ralph-judge-protocol.js";
+import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 
 const migrations: Migration[] = [
   migrateToAgents,
@@ -130,6 +131,7 @@ const migrations: Migration[] = [
   migrateRemoveUnscopedRules,
   migrateRemoveCoordinationSkill,
   migrateRemoveRalphJudgeProtocol,
+  migrateRemoveCueConfig,
 ];
 
 export function runMigrations(

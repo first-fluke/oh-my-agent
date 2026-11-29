@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Enthält das kopierte `.agents/` auch eine `oma-config.cue`, überschreibt jeder dort gesetzte Schlüssel denselben Schlüssel in dieser YAML-Datei. Bearbeiten Sie für diese Schlüssel die CUE-Datei, oder lesen Sie [Konfiguration laden](./oma-config-semantics.md#precedence-table).
-
 ### Schritt 4: Memory-Verzeichnis initialisieren
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ Der Installer lädt das neueste Release-Tarball aus den oh-my-agent-GitHub-Relea
 
 ### 6. Konfigurationsinstallation
 
-`installConfigs()` erstellt `.agents/mcp.json` und richtet die benutzereigene `.agents/oma-config.yaml` oder `.agents/oma-config.cue` ein. Bereits vorhandene Benutzerdateien bleiben erhalten, sofern nicht `--force` verwendet wird. `oma update` behält außerdem die Benutzerkonfiguration bei und hängt bei Bedarf neue Top-Level-Schlüssel aus der Vorlage an.
+`installConfigs()` erstellt `.agents/mcp.json` und richtet die benutzereigene `.agents/oma-config.yaml` ein. Bereits vorhandene Benutzerdateien bleiben erhalten, sofern nicht `--force` verwendet wird. `oma update` behält außerdem die Benutzerkonfiguration bei und hängt bei Bedarf neue Top-Level-Schlüssel aus der Vorlage an.
 
 ### 7. Skill-Installation
 
@@ -437,7 +434,7 @@ Wie oben im CLI-Weg beschrieben, konfigurieren `install` und `update` die empfoh
 ## Siehe auch
 
 - [Globale Installation](./global-install.md): einmal für alle Projekte installieren
-- [Konfiguration laden](./oma-config-semantics.md): wie CUE, YAML und lokale Overlays zusammenwirken
+- [Konfiguration laden](./oma-config-semantics.md)
 - [Modellkonfiguration pro Agent](./per-agent-models.md): Modell und CLI für jeden Agenten wählen
 - [Codex-Hook-Vertrauen](./codex-hook-trust.md): der einmalige `/hooks`-Schritt für Codex
 - [Automatisierte Updates](./automated-updates.md): die Installation aus CI aktuell halten

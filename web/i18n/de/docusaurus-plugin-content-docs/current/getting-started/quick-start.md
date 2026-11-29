@@ -19,7 +19,7 @@ Fahren Sie mit der Aufgabe in Schritt 3 fort. Die CLI-Operationen des Skills, an
 
 ### Laufzeit bei Bedarf installieren
 
-Der Laufzeit-Bootstrap kann `bun`, `uv`, Serena, CUE und den globalen Befehl `oma` einrichten. Wählen Sie die KI-CLI oder IDE, die Sie bereits nutzen; Provider- und Browser-Integrationen hängen von den Aufgaben ab, die Sie ausführen möchten.
+Der Laufzeit-Bootstrap kann `bun`, `uv`, Serena und den globalen Befehl `oma` einrichten. Wählen Sie die KI-CLI oder IDE, die Sie bereits nutzen; Provider- und Browser-Integrationen hängen von den Aufgaben ab, die Sie ausführen möchten.
 
 Führen Sie aus dem Projektverzeichnis den Bootstrap-Installer aus:
 

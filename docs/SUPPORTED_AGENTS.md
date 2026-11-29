@@ -57,7 +57,7 @@ Antigravity hooks fire in interactive sessions and in the `agy acp` sessions oma
 ## Vendor Adaptation
 
 <!-- oma-docs:ignore-start -->
-> **slug-based dispatch.** Vendor selection is driven by model slugs resolved against the built-in registry (`cli/platform/model-registry/raw-registry.ts`) plus user slugs under `models:` in `.agents/oma-config.yaml`. Per-agent overrides and the active runtime profile live in `.agents/oma-config.cue` or `.agents/oma-config.yaml`. See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md).
+> **slug-based dispatch.** Vendor selection is driven by model slugs resolved against the built-in registry (`cli/platform/model-registry/raw-registry.ts`) plus user slugs under `models:` in `.agents/oma-config.yaml`. Per-agent overrides and the active runtime profile live in `.agents/oma-config.yaml` and the optional `.agents/oma-config.local.yaml`. See [web/docs/guide/per-agent-models.md](../web/docs/guide/per-agent-models.md).
 <!-- oma-docs:ignore-end -->
 
 Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, description, skills only). The CLI generates vendor-specific files from the variants in `.agents/agents/variants/` (Qwen's variant is built into `cli/platform/agent-composer.ts`):
@@ -130,7 +130,7 @@ Instead:
 
 For each planned agent:
 
-1. Resolve the target vendor from `.agents/oma-config.cue` or `.agents/oma-config.yaml`
+1. Resolve the target vendor from `.agents/oma-config.yaml` and the optional `.agents/oma-config.local.yaml`
 2. If `target_vendor === current_runtime_vendor` and the vendor has a native path (Antigravity, Claude Code, Codex, Cursor, Kiro), use it
 3. Otherwise, fall back to `oma agent spawn` as an external process
 

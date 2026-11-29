@@ -10,7 +10,7 @@ description: Cấu hình model AI của từng agent qua model_preset trong oma-
 
 `model_preset: auto` là mặc định của install mới. Agent chưa cấu hình dùng agent definition và model setting native của runtime hiện tại. Chọn preset cố định để pin model, hoặc override từng agent khi cần model/vendor khác. Preset explicit hiện có được giữ khi reinstall và update.
 
-Cấu hình shared nằm trong `.agents/oma-config.yaml` và, khi có, `.agents/oma-config.cue`, với các key ghi đè cùng key trong YAML. File local tùy chọn, được Git ignore, dùng để override setting trên máy của bạn.
+OMA đọc cấu hình dùng chung từ `.agents/oma-config.yaml`.
 
 Xem [Configuration reference](/docs/guide/configuration-reference) để biết key top-level và precedence đầy đủ.
 
@@ -35,7 +35,6 @@ Xem [Configuration reference](/docs/guide/configuration-reference) để biết 
 language: en
 model_preset: auto
 ```
-
 
 | Key | Mô tả | Phù hợp với |
 |:----|:-----------|:---------|
@@ -97,27 +96,15 @@ Với `auto`, OMA dùng native subagent path của runtime hiện tại khi có.
 
 ## Cấu hình local
 
-Tạo **một trong hai** `.agents/oma-config.local.cue` hoặc `.agents/oma-config.local.yaml` cạnh config shared. Install, link và update thêm cả hai path vào `.gitignore`; update giữ file local, kể cả khi có `--force`.
+Dùng `.agents/oma-config.local.yaml` cho thiết lập riêng trên máy. Các lệnh cài đặt, liên kết và cập nhật thêm file này vào `.gitignore`.
 
-OMA chọn thư mục config project gần nhất. Trong thư mục đó, key đặt trong CUE shared ghi đè cùng key trong YAML shared, và file local override giá trị shared. Thứ tự đầy đủ có trong [bảng precedence](/docs/guide/oma-config-semantics#precedence-table). File CUE được evaluate độc lập trước khi merge, nên `model_preset: "auto"` shared có thể bị local `"free"` thay thế. Object merge đệ quy; array, scalar và `null` thay shared. Local file malformed, local CUE thiếu executable hoặc có cả hai format local đều là lỗi, không phải lý do dùng default shared.
+Trong mỗi phạm vi, thiết lập trong `oma-config.local.yaml` được ưu tiên hơn `oma-config.yaml`. Thứ tự đầy đủ có trong [bảng precedence](/docs/guide/oma-config-semantics#precedence-table). Object merge đệ quy; array, scalar và `null` thay shared. File cục bộ không hợp lệ sẽ làm dừng quá trình nạp cấu hình.
 
 Command option và environment override được hỗ trợ có ưu tiên hơn effective file config. `oma doctor --profile` hiển thị file đã dùng. File local không đi theo Git clone hoặc worktree mới. Process free mode kế thừa `OMA_MODEL_PRESET=free` và gateway environment đã resolve để nested OMA spawn giữ route; session khởi chạy độc lập cần config local hoặc environment riêng. Setting do install/setup ghi vẫn target config shared, còn local override tiếp tục thắng lúc runtime.
 
 ## Preset FreeLLMAPI {#freellmapi-preset}
 
 Giữ `model_preset: auto` trong file shared và opt in ở local:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-File YAML tương đương:
 
 ```yaml
 # .agents/oma-config.local.yaml
@@ -137,7 +124,6 @@ Khởi động FreeLLMAPI riêng và export unified key là `FREELLM_API_KEY`. O
 oma doctor --profile
 oma agent spawn backend "Review the API error handling" free-review --vendor codex --read-only
 ```
-
 
 Free mode dùng `providers.free.default_model` cho mọi role do OMA dispatch, kể cả role đã pin `agents.*.model`. Nó không resolve pin đó thành thuê bao trả phí. Chọn `auto`, gateway model ID hoặc chain có tên như `auto:coding` (tạo chain đó trong FreeLLMAPI trước).
 
@@ -203,7 +189,6 @@ agents:
   qa:      { model: anthropic/claude-sonnet-5-5 }
 ```
 
-
 Mỗi entry là object `AgentSpec`:
 
 | Trường | Kiểu | Bắt buộc | Mô tả |
@@ -240,7 +225,6 @@ models:
       api_only: false
 ```
 
-
 Hai quy tắc áp dụng cho slug đã đăng ký khi tham chiếu từ `agents:`:
 
 1. **Key phải ở dạng `owner/model`:** `agents.<id>.model` validate theo pattern `owner/model`, nên key trần như `my-fast-model` bị từ chối; dùng key có slash như `antigravity/gemini-4-argon-low` hoặc slug `provider/model` của vendor.
@@ -269,7 +253,6 @@ custom_presets:
       # all other agents inherited from claude
 ```
 
-
 Không có `extends:`, hãy định nghĩa ít nhất `orchestrator`: mọi role mà preset bỏ qua đều dùng entry `orchestrator` của nó. Có `extends:` thì chỉ entry được liệt kê bị override; phần còn lại kế thừa base preset. `extends` có thể chỉ tới một built-in preset hoặc một custom preset khác, và chuỗi vòng tròn là lỗi. Custom preset đặt tên giống built-in (ví dụ `claude`) bị bỏ qua; built-in thắng.
 
 ---
@@ -281,7 +264,6 @@ Chạy `oma doctor --profile` để xem ma trận model đã resolve sau khi mer
 ```bash
 oma doctor --profile
 ```
-
 
 **Output mẫu** (rút gọn: `model_preset: mixed` với một override `backend`; một lần chạy thật liệt kê cả 13 role, và terminal vẽ mỗi section trong một khung):
 
@@ -304,7 +286,6 @@ oma doctor --profile
 
  Profile health check complete (mixed)
 ```
-
 
 Mỗi dòng cho biết role, model slug đã resolve, CLI chạy nó và auth status. Ô role mang một source tag: `(preset)`, `(override)`, hoặc `(vendor)` cho agent kế thừa vendor setting dưới `auto`. Cột Role rộng 14 ký tự, nên tag dài bị cắt bớt, như ở trên. Dùng lệnh này khi subagent chọn vendor ngoài dự kiến.
 
@@ -344,7 +325,6 @@ session:
       codex: 600000
       antigravity: 200000
 ```
-
 
 Khi đạt cap, `oma agent spawn` từ chối lần spawn tiếp theo và thất bại với `[session-cost] Quota cap exceeded for session <id>: <dimension> (current: N, limit: M)`. Các run ban đầu giữ một ước lượng theo độ dài prompt. Usage transcript native khi có sẽ thay ước lượng đó sau khi hoàn tất; quan sát không được hỗ trợ hoặc bị thiếu vẫn là ước lượng. Các cap này không ngắt child đang chạy và không bảo đảm giới hạn billing. `spawn_count` là giới hạn dễ dự đoán nhất. Quy tắc field: [Session quota caps](/docs/guide/configuration-reference#session-quota-caps).
 
@@ -402,7 +382,6 @@ session:
     spawn_count: 40
 ```
 
-
 Chạy `oma doctor --profile` để xác nhận resolution rồi khởi động workflow như thường.
 
 ---
@@ -416,7 +395,6 @@ Dispatch agent qua pi bằng override `--vendor pi`:
 ```bash
 oma agent spawn backend "Implement the export endpoint" <session> --vendor pi
 ```
-
 
 Điều gì xảy ra:
 
@@ -453,7 +431,6 @@ export default function (pi: ExtensionAPI) {
 }
 ```
 
-
 Xác minh bằng `pi --list-models` trước khi đưa ID vào preset.
 
 ---
@@ -469,7 +446,6 @@ Xác minh bằng `pi --list-models` trước khi đưa ID vào preset.
 ```bash
 oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 ```
-
 
 Command chạy `opencode run --agent pm --dir <workspace> "<prompt>"`. Prompt là **trailing positional argument**; flag `-p` của opencode có nghĩa là `--password`, không phải prompt.
 
@@ -506,7 +482,6 @@ agents:
   explore: { model: opencode-go/deepseek-v4-flash }
 ```
 
-
 Mỗi agent route sẽ dispatch `opencode run -m opencode-go/deepseek-v4-flash --agent <id> --dir <workspace> "<prompt>"`. Đây phù hợp cho role nhẹ, nhanh như pm, qa, docs và explore, còn implementation nặng giữ ở Codex/Claude v.v.
 
 ### Xác minh model slug
@@ -517,7 +492,6 @@ Catalog opencode bị giới hạn bởi thuê bao và đăng nhập, nên oma *
 oma model probe opencode-go/deepseek-v4-flash --json   # accepted | rejected | auth_required
 opencode models opencode-go                            # list everything your plan exposes
 ```
-
 
 `oma model probe` trả `accepted` nếu slug có trong `opencode models`, `rejected` nếu không, và `auth_required` nếu provider cần login hoặc subscription.
 
@@ -541,7 +515,6 @@ Route agent qua Kimi bằng override `--vendor kimi`:
 ```bash
 oma agent spawn pm "Draft the rollout plan" <session> --vendor kimi
 ```
-
 
 Lệnh chạy `kimi -p "<prompt>"`. Mode `-p` non-interactive của Kimi auto-approve tool call thường theo policy `auto`, nên oma **không** thêm `--yolo` hoặc `--auto` vì chúng mutually exclusive với `-p`.
 
@@ -571,7 +544,6 @@ agents:
   pm:   { model: kimi-code/kimi-for-coding }
   docs: { model: kimi-code/kimi-for-coding }
 ```
-
 
 Mỗi agent route sẽ dispatch `kimi --model kimi-code/kimi-for-coding -p "<prompt>"`.
 

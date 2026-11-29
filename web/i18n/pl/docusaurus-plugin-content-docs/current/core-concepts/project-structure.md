@@ -16,7 +16,7 @@ Poniższe drzewo szczegółowo pokazuje współdzielone zasoby i przykładowe um
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 To główny katalog. Znajduje się tu wszystko, czego potrzebują agenci. Jest to jedyny katalog, który ma znaczenie dla zachowania agentów. Wszystkie pozostałe katalogi są z niego wyprowadzane.
 
-### oma-config.cue i oma-config.yaml {#oma-configcue-and-oma-configyaml}
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: centralny plik konfiguracji zawierający:
 - `language`: kod języka odpowiedzi (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ To główny katalog. Znajduje się tu wszystko, czego potrzebują agenci. Jest t
 - `models`: opcjonalne slugi modeli zdefiniowane przez użytkownika
 - `custom_presets`: opcjonalne presety użytkownika z opcjonalnym `extends:`
 
-Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i wartości domyślne opisuje [referencja konfiguracji](../guide/configuration-reference.md), a sposób łączenia plików `.cue`, `.yaml` i lokalnych nakładek — [semantyka oma-config](../guide/oma-config-semantics.md).
+Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i wartości domyślne opisuje [referencja konfiguracji](../guide/configuration-reference.md), a sposób łączenia plików `.yaml` i lokalnych nakładek — [semantyka oma-config](../guide/oma-config-semantics.md).
 
 ### skills/ {#skills}
 
@@ -331,7 +331,6 @@ Pliki wyników agentów. Ukończeni agenci tworzą je ze statusem (completed/fai
 Konfiguracja serwerów MCP zawierająca:
 - definicje serwerów (Serena itd.)
 - konfigurację pamięci: `memoryConfig.provider`, `memoryConfig.basePath`, `memoryConfig.tools` (nazwy narzędzi odczytu/zapisu/edycji)
-
 
 ---
 
@@ -473,7 +472,6 @@ Dowiązania symboliczne prowadzące do `.agents/skills/`. Dzięki temu umiejętn
 ### agents/ {#agents-1}
 
 Definicje subagentów sformatowane dla narzędzia Agent Claude Code, generowane z `.agents/agents/`. Odwołują się do plików umiejętności.
-
 
 ---
 

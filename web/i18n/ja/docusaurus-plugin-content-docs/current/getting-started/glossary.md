@@ -27,7 +27,7 @@ description: oh-my-agent の用語を短く定義します。スキル、ワー�
 
 ### モデルプリセット {#model-preset}
 
-モデルプリセットは、`.agents/oma-config.yaml`（または `.cue`）の `model_preset` の値です。各エージェントが使うベンダーとモデルを決めます。新規インストールのデフォルトである `auto` は、現在のランタイム自身のエージェント設定とモデル設定に従います。`claude`、`codex`、`mixed` などの固定プリセットはそれらを固定します。`agents.<id>` のオーバーライドはプリセットより優先されます。ただし `free`、または他の `providers.<name>` LLM プロバイダーでは、プロバイダーの `default_model` がエージェントごとのモデル指定を置き換えます。詳しくは[組み込みプリセット](../guide/per-agent-models.md#built-in-presets)を参照してください。
+モデルプリセットは、`.agents/oma-config.yaml`の `model_preset` の値です。各エージェントが使うベンダーとモデルを決めます。新規インストールのデフォルトである `auto` は、現在のランタイム自身のエージェント設定とモデル設定に従います。`claude`、`codex`、`mixed` などの固定プリセットはそれらを固定します。`agents.<id>` のオーバーライドはプリセットより優先されます。ただし `free`、または他の `providers.<name>` LLM プロバイダーでは、プロバイダーの `default_model` がエージェントごとのモデル指定を置き換えます。詳しくは[組み込みプリセット](../guide/per-agent-models.md#built-in-presets)を参照してください。
 
 ## ワークフローの実行
 

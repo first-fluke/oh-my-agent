@@ -148,9 +148,8 @@ function normalizeQuotaCap(raw: RawQuotaCap): QuotaCap {
  * Load quota cap from config files.
  *
  * Precedence (first match wins):
- *   1. .agents/oma-config.cue                — CUE user config (highest priority)
- *   2. .agents/oma-config.yaml               — canonical YAML user config
- *   3. .agents/config/defaults.yaml          — legacy file from installs that predate built-in presets
+ *   1. .agents/oma-config.yaml               — canonical YAML user config
+ *   2. .agents/config/defaults.yaml          — legacy file from installs that predate built-in presets
  *
  * Returns null if no cap is configured.
  */

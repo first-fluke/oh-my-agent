@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **Điều phối model theo agent:** vendor, model và mức effort của mỗi vai trò lấy từ `.agents/oma-config.yaml` (hoặc `.agents/oma-config.cue`, kèm lớp phủ `.local` tùy chọn). Với `model_preset: auto`, mặc định cho các bản cài mới, các vai trò không có ghi đè `agents:` sẽ theo thiết lập agent và model native của runtime hiện tại; `model_preset: free` luôn điều phối qua `oma agent spawn`. Xem [Model theo agent](../guide/per-agent-models.md) để biết chi tiết cấu hình và dùng [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) để kiểm tra ma trận đang hoạt động.
+> **Điều phối model theo agent:** vendor, model và mức effort của mỗi vai trò lấy từ `.agents/oma-config.yaml`. Với `model_preset: auto`, mặc định cho các bản cài mới, các vai trò không có ghi đè `agents:` sẽ theo thiết lập agent và model native của runtime hiện tại; `model_preset: free` luôn điều phối qua `oma agent spawn`. Xem [Model theo agent](../guide/per-agent-models.md) để biết chi tiết cấu hình và dùng [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) để kiểm tra ma trận đang hoạt động.
 
 ---
 

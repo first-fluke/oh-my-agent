@@ -70,10 +70,7 @@ import {
   inspectInstallManifests,
   renderInstallManifestSummary,
 } from "./install-summary.js";
-import {
-  ensureCueBinaryWithLog,
-  persistInstallPreferences,
-} from "./persist-preferences.js";
+import { persistInstallPreferences } from "./persist-preferences.js";
 import { resolveInstallLanguage } from "./preferences.js";
 import {
   promptBackendVariant,
@@ -348,8 +345,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     spinner.start("Installing skills...");
 
     let linkResult: ReturnType<typeof link> | null = null;
-    // Set once persistInstallPreferences has checked the cue binary.
-    let cueChecked = false;
 
     try {
       try {
@@ -390,14 +385,14 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           rmSync(evalDir, { recursive: true, force: true });
         }
 
-        // A CUE project gets the cue binary first, or nothing can be saved.
-        ({ cueChecked } = persistInstallPreferences(installRoot, {
+        // Persist the install choices before vendor MCP projection.
+        persistInstallPreferences(installRoot, {
           language,
           modelPreset,
           vendors: configuredVendors,
           devToolsBrowsers,
           providers: providerSelection,
-        }));
+        });
 
         if (loadProviders(installRoot).semantic_memory === "agentmemory") {
           spinner.start("Preparing shared memory...");
@@ -597,7 +592,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           );
         }
 
-        if (!cueChecked) ensureCueBinaryWithLog();
         const contexts = ensureOmaSerenaContexts();
         if (contexts.changed.length > 0) {
           p.log.success(

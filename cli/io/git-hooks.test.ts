@@ -13,7 +13,6 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as cue from "../utils/cue.js";
 import {
   CO_AUTHORS_ALLOW_FILE,
   COMMIT_MSG_USER_HOOKS_DIR,
@@ -308,40 +307,6 @@ describe("the installed hook, enforced by git", () => {
     );
 
     expect(status).toBe(0);
-  });
-
-  it.each([
-    'scm: co_author: {\n  enabled: true\n  email: "cue-bot@example.com"\n  enforce_hook: true\n}',
-    'scm: {\n  co_author: {\n    enabled: true\n    email: "cue-bot@example.com"\n    enforce_hook: true\n  }\n}',
-  ])("accepts CUE co-author configuration: %s", (config) => {
-    vi.spyOn(cue, "evaluateCueFile").mockReturnValue({
-      success: true,
-      data: {
-        scm: {
-          co_author: {
-            enabled: true,
-            email: "cue-bot@example.com",
-            enforce_hook: true,
-          },
-        },
-      },
-    });
-    const repo = makeRepo();
-    const agentsDir = join(repo, ".agents");
-    mkdirSync(agentsDir, { recursive: true });
-    writeFileSync(
-      join(agentsDir, "oma-config.cue"),
-      `package config\n${config}\n`,
-    );
-    expect(ensureCoAuthorGuardHook(repo).status).toBe("written");
-
-    const { status, stderr } = tryCommit(
-      repo,
-      "c.txt",
-      "feat: thing\n\nCo-Authored-By: Bot <cue-bot@example.com>",
-    );
-
-    expect(status, stderr).toBe(0);
   });
 
   it("accepts an address listed in the allowlist", () => {

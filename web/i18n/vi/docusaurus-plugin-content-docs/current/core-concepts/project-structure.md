@@ -16,7 +16,7 @@ Cây dưới đây trình bày chi tiết tài nguyên dùng chung và các skil
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 Đây là thư mục cốt lõi. Mọi thứ agent cần đều nằm ở đây. Đây là thư mục duy nhất quyết định hành vi của agent; các thư mục khác đều được suy ra từ nó.
 
-### oma-config.cue và oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: Tệp cấu hình trung tâm gồm:
 - `language`: Mã ngôn ngữ phản hồi (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ your-project/
 - `models`: Slug model do người dùng định nghĩa tùy chọn
 - `custom_presets`: Preset do người dùng định nghĩa, có thể có `extends:`
 
-Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hình](../guide/configuration-reference.md) để biết các key được hỗ trợ, kiểu và giá trị mặc định của chúng, và [ngữ nghĩa oma-config](../guide/oma-config-semantics.md) để biết cách các file `.cue`, `.yaml` và file overlay cục bộ kết hợp với nhau.
+Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hình](../guide/configuration-reference.md) để biết các key được hỗ trợ, kiểu và giá trị mặc định của chúng, và [ngữ nghĩa oma-config](../guide/oma-config-semantics.md) để biết cách các file `.yaml` và file overlay cục bộ kết hợp với nhau.
 
 ### skills/
 

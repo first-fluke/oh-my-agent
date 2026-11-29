@@ -1,6 +1,6 @@
 /**
- * Skill override sections in the shared oma-config (`.agents/oma-config.cue`
- * or `.agents/oma-config.yaml`), read through the shared config loader.
+ * Skill override sections in the shared oma-config (`.agents/oma-config.yaml`),
+ * read through the shared config loader.
  *
  * Seven skills used to ship a user-editable config inside their own skill
  * directory. `.agents/skills/` is replaced wholesale on every `oma update`, so
@@ -42,12 +42,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * The effective oma-config for `cwd` through the shared loader — CUE or YAML
- * shared config, global defaults, and the local overlay, walking up from `cwd`
- * to the nearest `.agents/`. A CUE-only project has no `oma-config.yaml`, so
- * reading that file directly would silently drop its overrides. Returns
- * undefined when no config exists or it cannot be loaded — a broken root
- * config must degrade to the shipped defaults, never throw.
+ * Load global defaults and the nearest project's shared and local YAML.
+ * Return undefined when no configuration can be loaded.
  */
 export function readRootOmaConfig(
   cwd: string,

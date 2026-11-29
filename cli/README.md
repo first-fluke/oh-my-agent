@@ -99,7 +99,7 @@ This selects the nine frontend-preset skills. The installer still configures the
 <details>
 <summary>What the installer also does by default</summary>
 
-- Installs **bun** (required). Tries **uv**, **Serena** (`uv tool install`), and **CUE** (`brew install cue` or `winget`), and continues with a warning if any of them fails.
+- Installs **bun** (required). Tries **uv** and **Serena** (`uv tool install`), and continues with a warning if any of them fails.
 - Pre-selects the **Aside** browser MCP in the interactive setup, and installs it with `curl -fsSL https://releases.aside.com/install.sh | bash` only if you keep it selected. Deselect it in the browser MCP step, or change it later with `oma update mcp`.
 - Uses **AgentMemory** for semantic memory, which runs `bun install -g @agentmemory/agentmemory` and registers it as a login service (launchd, systemd user unit, or Windows scheduled task). Choose provider `none` or set `OMA_NO_AGENTMEMORY=1` to skip it.
 - Asks before linking skills into home-directory vendor folders (Antigravity, Hermes, Kimi). In `$HOME` without `--global` it asks for confirmation.
@@ -385,7 +385,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 <details>
 <summary><strong>Config and safety rails</strong></summary>
 
-- One user-owned `.agents/oma-config.yaml` survives updates (only `oma update --force` resets it); private `.local.yaml` or `.local.cue` overlays can sit on top of it. `language` sets the response language.
+- Updates preserve `.agents/oma-config.yaml` unless you pass `--force`. Use `.agents/oma-config.local.yaml` for private overrides. `language` sets the response language.
 - 13 project rules (backend, commit, database, debug, design, and more) load as native rules in Claude Code and Cursor, and are indexed in the managed `AGENTS.md` block written for Codex, Qwen Code and Pi.
 - Updates keep config and migration backups in `.agents/backup/`; shipped skills and workflows are replaced in place, so keep local changes outside them. `oma uninstall --dry-run` shows what would be removed. `first-fluke/oma-update-action@v1` runs `oma update` in CI and opens a PR.
 

@@ -330,34 +330,6 @@ describe.skipIf(process.platform === "win32")(
       expect(existsSync(f.args)).toBe(false);
     });
 
-    it("dispatches when the project uses only CUE configuration", () => {
-      const f = fixture();
-      rmSync(join(f.project, ".agents/oma-config.yaml"));
-      writeFileSync(
-        join(f.project, ".agents/oma-config.cue"),
-        'language: "en"\n',
-      );
-      const result = spawnSync(
-        "sh",
-        [join(f.plugin, "scripts/plugin-hook.sh"), "Stop"],
-        {
-          cwd: f.project,
-          env: f.env,
-          input: "{}",
-          encoding: "utf8",
-          timeout: 5000,
-        },
-      );
-      expect(result.status).toBe(0);
-      expect(readFileSync(f.args, "utf8").trim().split("\n")).toEqual([
-        "hook",
-        "--vendor",
-        "claude",
-        "--event",
-        "Stop",
-      ]);
-    });
-
     it("keeps hook output and fails open if the CLI exits with an error", () => {
       const f = fixture();
       const result = spawnSync(

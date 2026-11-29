@@ -164,7 +164,6 @@ oh-my-agent 所需的一切都位于 `.agents/` 目录中：
 ```text
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
-├── oma-config.cue    # Optional schema-backed configuration
 ├── mcp.json          # MCP server configuration
 ├── skills/           # 32 skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents

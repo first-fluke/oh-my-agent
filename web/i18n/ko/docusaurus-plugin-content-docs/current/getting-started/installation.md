@@ -58,7 +58,6 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 브라우저 MCP**: 대화형 설정에서 미리 선택되며, 선택을 유지한 경우에 한해 설치되어 있지 않으면 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치됩니다. 브라우저 MCP 단계에서, 또는 나중에 `oma update mcp`로 선택을 해제할 수 있습니다.
 - **AgentMemory 서비스**: `bun install -g @agentmemory/agentmemory`로 설치되고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록됩니다.
-- **CUE**: 부트스트랩 스크립트가 `brew install cue`(macOS/Linux) 또는 `winget`(Windows)으로 설치하며, Serena가 코드 인텔리전스 프로바이더이면 `oma install`도 한 번 더 설치합니다.
 - **프로젝트 밖에 쓰는 파일**: `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.serena/`(OMA 컨텍스트, 응답 크기 하한, 프로젝트 등록), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각각 선택한 벤더에 대해서만 씁니다. 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크할 때는 먼저 묻습니다.
 - **텔레메트리 옵트아웃**: Claude `DISABLE_TELEMETRY=1`(이 값은 Claude Code Remote Control도 끕니다)과 Gemini, Qwen, Codex, Grok의 사용 통계를 끕니다. 벤더 기본값을 유지하려면 `telemetry: true`를 설정하세요.
 - **Claude Code 설정**: `.claude/settings.json`에서 설정되지 않은 키를 채웁니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 유지됩니다.
@@ -156,7 +155,6 @@ claude plugin install oma-frontend@oh-my-agent
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | 선택 | `bridge`는 프로젝트 Serena 서버를 공유하는 기본값이며 `stdio`는 세션마다 하나의 프로세스를 사용합니다. |
 | `serena.auto_update` | boolean | 선택 | `oma update`가 Serena를 업그레이드할지 결정합니다. 기본값 `true`입니다. |
 
-> **설정 형식:** 유효한 `.agents/oma-config.cue`를 공용 설정으로 평가합니다. 공용 CUE 평가에 실패하면 로더가 `.agents/oma-config.yaml`로 폴백할 수 있습니다. 로컬 오버레이(`oma-config.local.cue` 또는 `.yaml`)는 선택 사항이며 잘못된 로컬 의도는 치명적 오류입니다. `OMA_MODEL_PRESET`은 현재 프로세스의 파일 값을 덮어씁니다.
+> **설정 형식:** OMA는 공유 설정을 `.agents/oma-config.yaml`에서 읽습니다. 컴퓨터별 설정은 `.agents/oma-config.local.yaml`에 둡니다. 설치, 연결, 업데이트 시 이 파일이 `.gitignore`에 추가됩니다. 로컬 파일이 잘못되면 설정 로딩이 중단됩니다. `OMA_MODEL_PRESET`은 현재 프로세스의 파일 값을 덮어씁니다.
 
 ### 벤더 해석
 
@@ -375,7 +373,7 @@ oma doctor
 - 심볼릭 링크와 훅 스크립트가 유효한 대상을 가리키는지
 - 벤더 설정 파일에 훅이 올바르게 설정되어 있는지
 - 선택한 코드 인텔리전스와 메모리 프로바이더에 연결 가능한지 (Gortex는 현재 프로젝트가 데몬의 추적 대상에 들어 있는지도 확인)
-- `oma-config.cue` / `oma-config.yaml`이 필수 필드를 갖추고 유효한지
+- `oma-config.yaml`이 필수 필드를 갖추고 유효한지
 
 문제가 발견되면 `oma doctor`가 누락되었거나 잘못된 항목을 식별하고 첫 태스크를 막는 문제와 선택적인 통합 경고를 구분합니다.
 

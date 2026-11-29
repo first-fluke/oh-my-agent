@@ -66,7 +66,6 @@ The bootstrap continues after optional dependency failures and reports follow-up
 
 - **Aside browser MCP**: pre-selected in the interactive setup, and installed with `curl -fsSL https://releases.aside.com/install.sh | bash` when missing, only if you keep it selected. Deselect it in the browser MCP step or later with `oma update mcp`.
 - **AgentMemory service**: `bun install -g @agentmemory/agentmemory`, registered as a login service (launchd, systemd user unit, or Windows scheduled task).
-- **CUE**: installed with `brew install cue` (macOS/Linux) or `winget` (Windows) by the bootstrap script, and again by `oma install` when Serena is the code-intelligence provider.
 - **Writes outside the project**: `~/.claude.json` (marks the project as a trusted Claude Code workspace), `~/.serena/` (OMA context, answer-size floor, project registration), `~/.cursor/cli-config.json` (turns off Cursor's commit attribution), `~/.grok/config.toml` (telemetry), and `~/.gemini/antigravity-cli/` (HUD), each only for a selected vendor. Linking skills into home-directory vendor folders (Antigravity, Hermes, Kimi) asks first.
 - **Telemetry opt-outs**: Claude `DISABLE_TELEMETRY=1` (this also turns off Claude Code Remote Control) and Gemini, Qwen, Codex, and Grok usage stats. Set `telemetry: true` to keep vendor defaults.
 - **Claude Code settings**: unset keys in `.claude/settings.json` are filled in, including `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`, and env flags that turn off auto memory, adaptive thinking, error reporting, and built-in git instructions. Values you already set are kept.
@@ -204,7 +203,6 @@ After installation, your project will contain:
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -400,7 +398,7 @@ agents:
 | `serena.mode` | string | No | `bridge` shares a project Serena server and is the default; `stdio` opts into one process per session. |
 | `serena.auto_update` | boolean | No | Whether `oma update` upgrades Serena. Default: `true`. |
 
-> **Configuration format:** A valid `.agents/oma-config.cue` is evaluated as the shared configuration. If shared CUE evaluation fails, the loader can fall back to `.agents/oma-config.yaml`; a local overlay (`oma-config.local.cue` or `.yaml`) is optional and invalid local intent is fatal. `OMA_MODEL_PRESET` overrides the file value for the current process.
+> **Configuration format:** OMA reads shared settings from `.agents/oma-config.yaml`. Use `.agents/oma-config.local.yaml` for overrides on your machine. Install, link and update add this path to `.gitignore`. A malformed local file stops configuration loading. `OMA_MODEL_PRESET` overrides the file value for the current process.
 
 ### Vendor resolution
 
@@ -423,7 +421,7 @@ This command checks:
 - Symlinks and hook scripts point to valid targets
 - Hooks are properly configured in vendor settings files
 - Selected code-intelligence and memory providers are reachable (with Gortex, also whether the current project is in the daemon's tracked set)
-- `oma-config.cue` / `oma-config.yaml` is valid with required fields
+- `oma-config.yaml` is valid with required fields
 
 If anything is wrong, `oma doctor` identifies the missing or invalid item and separates first-task blockers from optional integration warnings.
 

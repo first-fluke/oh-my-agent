@@ -59,7 +59,6 @@ L'amorçage continue après l'échec d'une dépendance facultative et affiche le
 
 - **MCP navigateur Aside** : présélectionné dans la configuration interactive et, s'il est absent, installé avec `curl -fsSL https://releases.aside.com/install.sh | bash`, uniquement si vous le laissez sélectionné. Désélectionnez-le à l'étape du MCP navigateur ou plus tard avec `oma update mcp`.
 - **Service AgentMemory** : `bun install -g @agentmemory/agentmemory`, enregistré comme service de connexion (launchd, unité utilisateur systemd ou tâche planifiée Windows).
-- **CUE** : installé par le script d'amorçage avec `brew install cue` (macOS/Linux) ou `winget` (Windows), puis de nouveau par `oma install` lorsque Serena est le fournisseur d'intelligence de code.
 - **Écritures hors du projet** : `~/.claude.json` (marque le projet comme espace de travail Claude Code de confiance), `~/.serena/` (contexte OMA, taille minimale des réponses, enregistrement du projet), `~/.cursor/cli-config.json` (désactive l'attribution des commits de Cursor), `~/.grok/config.toml` (télémétrie) et `~/.gemini/antigravity-cli/` (HUD), chacun uniquement pour un fournisseur sélectionné. Lier des compétences dans les dossiers des fournisseurs du répertoire personnel (Antigravity, Hermes, Kimi) demande d'abord une confirmation.
 - **Désactivations de télémétrie** : Claude `DISABLE_TELEMETRY=1` (ce qui désactive aussi Claude Code Remote Control) et les statistiques d'utilisation de Gemini, Qwen, Codex et Grok. Définissez `telemetry: true` pour conserver les valeurs par défaut des fournisseurs.
 - **Paramètres Claude Code** : les clés non définies de `.claude/settings.json` sont complétées, dont `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` et des flags env qui désactivent l'auto memory, l'adaptive thinking, le signalement d'erreurs et les instructions git intégrées. Les valeurs que vous avez déjà définies sont conservées.
@@ -157,7 +156,6 @@ Après l'installation, votre projet contient :
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -353,7 +351,7 @@ agents:
 | `serena.mode` | string | Non | `bridge` partage un serveur Serena de projet et constitue la valeur par défaut ; `stdio` choisit un processus par session. |
 | `serena.auto_update` | boolean | Non | Indique si `oma update` met à niveau Serena. Valeur par défaut : `true`. |
 
-> **Format de configuration :** un fichier `.agents/oma-config.cue` valide est évalué comme configuration partagée. Si l'évaluation du CUE partagé échoue, le chargeur peut utiliser `.agents/oma-config.yaml` en secours ; une surcouche locale (`oma-config.local.cue` ou `.yaml`) est facultative et toute intention locale invalide est fatale. `OMA_MODEL_PRESET` remplace la valeur du fichier pour le processus courant.
+> **Format de configuration :** OMA lit la configuration partagée dans `.agents/oma-config.yaml`. Utilisez `.agents/oma-config.local.yaml` pour les réglages de votre machine. Les commandes d’installation, de liaison et de mise à jour ajoutent ce fichier à `.gitignore`. Un fichier local invalide interrompt le chargement de la configuration. `OMA_MODEL_PRESET` remplace la valeur du fichier pour le processus courant.
 
 ### Résolution du fournisseur {#vendor-resolution}
 
@@ -376,7 +374,7 @@ Cette commande vérifie :
 - la validité des symlinks et des scripts de hooks ;
 - la bonne configuration des hooks dans les fichiers de paramètres des fournisseurs ;
 - l'accessibilité des fournisseurs sélectionnés pour l'intelligence du code et la mémoire (avec Gortex, aussi l'appartenance du projet courant à l'ensemble suivi par le daemon) ;
-- la validité de `oma-config.cue` / `oma-config.yaml` et la présence des champs requis.
+- la validité de `oma-config.yaml` et la présence des champs requis.
 
 En cas de problème, `oma doctor` identifie l'élément manquant ou invalide et distingue les blocages de la première tâche des avertissements concernant les intégrations facultatives.
 

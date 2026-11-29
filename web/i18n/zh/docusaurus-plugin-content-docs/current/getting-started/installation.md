@@ -58,7 +58,6 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 浏览器 MCP**：在交互式设置中预先选中；只有保持选中时，才会在缺失时通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 取消。
 - **AgentMemory 服务**：通过 `bun install -g @agentmemory/agentmemory` 安装，并注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。
-- **CUE**：由引导脚本通过 `brew install cue`（macOS/Linux）或 `winget`（Windows）安装；当 Serena 是代码智能提供商时，`oma install` 还会再安装一次。
 - **写入项目之外**：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.serena/`（OMA 上下文、回答大小下限、项目注册）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每项都只针对选中的供应商。将技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。
 - **遥测退出**：Claude `DISABLE_TELEMETRY=1`（这也会关闭 Claude Code Remote Control），以及 Gemini、Qwen、Codex 和 Grok 的使用统计。设置 `telemetry: true` 可保留供应商默认值。
 - **Claude Code 设置**：补全 `.claude/settings.json` 中尚未设置的键，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
@@ -156,7 +155,6 @@ claude plugin install oma-frontend@oh-my-agent
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | 否 | `bridge` 共享项目 Serena 服务器，也是默认值；`stdio` 选择每个会话启动一个进程。 |
 | `serena.auto_update` | boolean | 否 | `oma update` 是否升级 Serena。默认值：`true`。 |
 
-> **配置格式：** 有效的 `.agents/oma-config.cue` 会作为共享配置求值。如果共享 CUE 求值失败，加载器可以回退到 `.agents/oma-config.yaml`；本地覆盖文件（`oma-config.local.cue` 或 `.yaml`）是可选的，但无效的本地意图会导致失败。`OMA_MODEL_PRESET` 会在当前进程中覆盖文件值。
+> **配置格式：** OMA 从 `.agents/oma-config.yaml` 读取共享配置。 请将机器专属设置放在 `.agents/oma-config.local.yaml`。安装、链接和更新命令会将该文件加入 `.gitignore`。 本地文件无效时，配置加载会停止。 `OMA_MODEL_PRESET` 会在当前进程中覆盖文件值。
 
 ### 供应商解析 {#vendor-resolution}
 
@@ -375,7 +373,7 @@ oma doctor
 - 符号链接和钩子脚本指向有效目标
 - 供应商设置文件中的钩子配置正确
 - 选定的代码智能和内存提供商可访问（使用 Gortex 时，还会检查当前项目是否在守护进程的跟踪集合中）
-- `oma-config.cue` / `oma-config.yaml` 有效且包含必填字段
+- `oma-config.yaml` 有效且包含必填字段
 
 如果发现问题，`oma doctor` 会指出缺失或无效的项目，并区分第一次任务的阻塞项与可选集成警告。
 

@@ -103,7 +103,7 @@ oma install --preset frontend --yes
 <details>
 <summary>インストーラーがデフォルトでほかに行うこと</summary>
 
-- **bun** をインストールします（必須）。**uv**、**Serena**（`uv tool install`）、**CUE**（`brew install cue` または `winget`）のインストールも試み、どれかが失敗しても警告を出して続行します。
+- **bun** をインストールします（必須）。**uv**、**Serena**（`uv tool install`）のインストールも試み、どれかが失敗しても警告を出して続行します。
 - 対話式セットアップでは **Aside** ブラウザ MCP があらかじめ選択されており、選択したままにした場合にのみ `curl -fsSL https://releases.aside.com/install.sh | bash` でインストールします。ブラウザ MCP のステップで選択を外すか、後から `oma update mcp` で変更できます。
 - セマンティックメモリには **AgentMemory** を使います。`bun install -g @agentmemory/agentmemory` を実行し、ログインサービス（launchd、systemd ユーザーユニット、または Windows のスケジュールされたタスク）として登録します。スキップするにはプロバイダーに `none` を選ぶか、`OMA_NO_AGENTMEMORY=1` を設定してください。
 - ホームディレクトリにあるベンダーフォルダー（Antigravity、Hermes、Kimi）にスキルをリンクする前に確認します。`--global` なしで `$HOME` にいる場合も確認を求めます。
@@ -393,7 +393,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 <details>
 <summary><strong>設定と安全装置</strong></summary>
 
-- ユーザーが所有する `.agents/oma-config.yaml` 1 つは、アップデート後も残ります（リセットするのは `oma update --force` だけです）。その上にプライベートな `.local.yaml` や `.local.cue` のオーバーレイを重ねられます。`language` は応答言語を設定します。
+- ユーザーが所有する `.agents/oma-config.yaml` 1 つは、アップデート後も残ります（リセットするのは `oma update --force` だけです）。その上にプライベートな `.local.yaml` のオーバーレイを重ねられます。`language` は応答言語を設定します。
 - 13 のプロジェクトルール（backend、commit、database、debug、design など）は、Claude Code と Cursor ではネイティブのルールとして読み込まれ、Codex、Qwen Code、Pi 向けに書き出される管理対象の `AGENTS.md` ブロックにインデックスされます。
 - アップデート時には、設定とマイグレーションのバックアップが `.agents/backup/` に残ります。同梱のスキルとワークフローはその場で置き換えられるため、ローカルの変更はそれらの外に置いてください。`oma uninstall --dry-run` は削除される内容を表示します。`first-fluke/oma-update-action@v1` は CI で `oma update` を実行し、PR を作成します。
 

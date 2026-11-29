@@ -10,7 +10,7 @@ description: Konfigurieren Sie über model_preset in oma-config.yaml, welches KI
 
 `model_preset: auto` ist der Standard für neue Installationen. Nicht konfigurierte Agenten verwenden die nativen Agentendefinitionen und Modelleinstellungen des aktuellen Vendors. Wählen Sie ein festes Preset, um Modelle zu pinnen, oder überschreiben Sie einzelne Agenten, wenn Sie ein anderes Modell oder einen anderen Vendor benötigen. Bereits vorhandene explizite Presets bleiben bei Neuinstallation und Update erhalten.
 
-Die gemeinsame Konfiguration liegt in `.agents/oma-config.yaml` und, falls vorhanden, in `.agents/oma-config.cue`, deren Schlüssel dieselben YAML-Schlüssel überschreiben. Eine optionale, von Git ignorierte lokale Datei überschreibt die Einstellungen für Ihren Rechner.
+OMA liest die gemeinsame Konfiguration aus `.agents/oma-config.yaml`.
 
 Eine vollständige Referenz der Top-Level-Schlüssel und Vorrangregeln finden Sie in der [Konfigurationsreferenz](/docs/guide/configuration-reference).
 
@@ -98,27 +98,15 @@ Bei `auto` verwendet OMA, wenn verfügbar, den nativen Subagentenpfad der aktuel
 
 ## Lokale Konfiguration
 
-Erstellen Sie neben der gemeinsamen Konfiguration **genau eine** der Dateien `.agents/oma-config.local.cue` oder `.agents/oma-config.local.yaml`. Install, link und update nehmen beide Pfade in die `.gitignore` auf; update erhält vorhandene lokale Dateien auch mit `--force`.
+Lokale Einstellungen stehen in `.agents/oma-config.local.yaml`. Install, Link und Update tragen die Datei in `.gitignore` ein.
 
-OMA wählt das nächste Projekt-Konfigurationsverzeichnis. Innerhalb dieses Verzeichnisses überschreiben im gemeinsamen CUE gesetzte Schlüssel dieselben Schlüssel im gemeinsamen YAML, und die lokale Datei überschreibt die gemeinsamen Werte. Die vollständige Reihenfolge steht in der [Vorrangtabelle](/docs/guide/oma-config-semantics#precedence-table). CUE-Dateien werden vor dem Zusammenführen unabhängig ausgewertet, sodass ein gemeinsames `model_preset: "auto"` lokal durch `"free"` ersetzt werden kann. Objekte werden rekursiv zusammengeführt; Arrays, Skalare und `null` ersetzen den gemeinsamen Wert. Eine fehlerhafte lokale Datei, eine fehlende CUE-Executable für lokales CUE oder das gleichzeitige Vorhandensein beider lokalen Formate ist ein Fehler und keine Erlaubnis, auf gemeinsame Standardwerte auszuweichen.
+Innerhalb jedes Bereichs überschreibt `oma-config.local.yaml` die Einstellungen aus `oma-config.yaml`. Die vollständige Reihenfolge steht in der [Vorrangtabelle](/docs/guide/oma-config-semantics#precedence-table). Objekte werden rekursiv zusammengeführt; Arrays, Skalare und `null` ersetzen den gemeinsamen Wert. Eine fehlerhafte lokale Datei bricht das Laden der Konfiguration ab.
 
 Befehlsoptionen und unterstützte Umgebungsüberschreibungen haben Vorrang vor der wirksamen Dateikonfiguration. `oma doctor --profile` zeigt, welche Dateien verwendet wurden. Lokale Dateien werden nicht mit Git-Klonen oder neuen Worktrees übertragen. Free-Modus-Subprozesse erben `OMA_MODEL_PRESET=free` und die aufgelöste Gateway-Umgebung, damit verschachtelte OMA-Spawns dieselbe Route verwenden; unabhängig gestartete Sitzungen benötigen ihre eigene lokale Konfiguration oder Umgebung. Von Installations- und Setup-Befehlen gespeicherte Einstellungen zielen weiterhin auf die gemeinsame Konfiguration; eine lokale Überschreibung hat zur Laufzeit weiterhin Vorrang.
 
 ## FreeLLMAPI-Preset
 
 Lassen Sie in der gemeinsamen Datei `model_preset: auto` stehen und aktivieren Sie FreeLLMAPI lokal:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-Die entsprechende YAML-Datei lautet:
 
 ```yaml
 # .agents/oma-config.local.yaml

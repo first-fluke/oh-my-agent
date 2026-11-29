@@ -10,7 +10,7 @@ description: Configure which AI model each agent uses via model_preset in oma-co
 
 `model_preset: auto` is the default for new installs. Unconfigured agents use the current vendor's native agent definitions and model settings. Choose a fixed preset to pin models, or override individual agents when you need a different model or vendor. Existing explicit presets are preserved on reinstall and update.
 
-Shared configuration lives in `.agents/oma-config.yaml` and, when present, `.agents/oma-config.cue`, whose keys override the same YAML keys. An optional Git-ignored local file overrides settings for your machine.
+OMA reads shared settings from `.agents/oma-config.yaml`.
 
 For the full top-level key and precedence reference, see [Configuration reference](/docs/guide/configuration-reference).
 
@@ -98,27 +98,15 @@ With `auto`, OMA uses the current runtime's native subagent path when available.
 
 ## Local configuration
 
-Create **one** of `.agents/oma-config.local.cue` or `.agents/oma-config.local.yaml` next to the shared configuration. Install, link and update add both paths to `.gitignore`; update preserves existing local files, including with `--force`.
+Use `.agents/oma-config.local.yaml` for overrides on your machine. Install, link and update add this path to `.gitignore`.
 
-OMA selects the nearest project configuration directory. Within that directory, keys set in shared CUE override the same keys in shared YAML, and the local file overrides the shared values. The full order is in the [precedence table](/docs/guide/oma-config-semantics#precedence-table). CUE files are evaluated independently before merging, so a shared `model_preset: "auto"` can be replaced by local `"free"`. Objects merge recursively; arrays, scalars and `null` replace the shared value. A malformed local file, a missing CUE executable for local CUE, or both local formats being present is an error, not permission to use shared defaults.
+Within each scope, `oma-config.local.yaml` overrides `oma-config.yaml`. The full order is in the [precedence table](/docs/guide/oma-config-semantics#precedence-table). Objects merge recursively; arrays, scalars and `null` replace the shared value. A malformed local file stops configuration loading.
 
 Command options and supported environment overrides take precedence over the effective file configuration. `oma doctor --profile` shows which files were used. Local files do not travel with Git clones or new worktrees. Free-mode subprocesses inherit `OMA_MODEL_PRESET=free` and the resolved gateway environment so nested OMA spawns preserve the route; independently launched sessions need their own local config or environment. Settings saved by install/setup commands still target the shared configuration; a local override continues to win at runtime.
 
 ## FreeLLMAPI preset
 
 Keep `model_preset: auto` in the shared file and opt in locally:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-The equivalent YAML file is:
 
 ```yaml
 # .agents/oma-config.local.yaml

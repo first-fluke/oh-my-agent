@@ -10,7 +10,7 @@ description: Configura qué modelo de IA usa cada agente mediante model_preset e
 
 `model_preset: auto` es el valor predeterminado en las instalaciones nuevas. Los agentes sin configurar usan las definiciones y los ajustes de modelo nativos del proveedor actual. Elige un preset fijo para fijar los modelos o sobrescribe agentes concretos cuando necesites otro modelo o proveedor. Los presets explícitos existentes se conservan al reinstalar y actualizar.
 
-La configuración compartida vive en `.agents/oma-config.yaml` y, si existe, en `.agents/oma-config.cue`, cuyas claves sobrescriben las mismas claves de YAML. Un archivo local opcional, ignorado por Git, sobrescribe los ajustes en tu máquina.
+OMA lee la configuración compartida de `.agents/oma-config.yaml`.
 
 Para consultar las claves de nivel superior y la precedencia completa, visita la [referencia de configuración](/docs/guide/configuration-reference).
 
@@ -98,27 +98,15 @@ Con `auto`, OMA usa la ruta de subagente nativa del runtime actual cuando está 
 
 ## Configuración local {#local-configuration}
 
-Crea **uno** de estos archivos, `.agents/oma-config.local.cue` o `.agents/oma-config.local.yaml`, junto a la configuración compartida. Install, link y update añaden ambas rutas a `.gitignore`; update conserva los archivos locales existentes, incluso con `--force`.
+Usa `.agents/oma-config.local.yaml` para los ajustes de tu máquina. La instalación, el enlace y la actualización añaden este archivo a `.gitignore`.
 
-OMA selecciona el directorio de configuración del proyecto más cercano. Dentro de ese directorio, las claves definidas en el CUE compartido sobrescriben las mismas claves del YAML compartido, y el archivo local sobrescribe los valores compartidos. El orden completo está en la [tabla de precedencia](/docs/guide/oma-config-semantics#precedence-table). Los archivos CUE se evalúan de forma independiente antes de combinarlos, por lo que `model_preset: "auto"` compartido puede sustituirse localmente por `"free"`. Los objetos se combinan de forma recursiva; los arrays, escalares y `null` sustituyen al valor compartido. Un archivo local mal formado, la ausencia del ejecutable CUE para CUE local o la presencia de ambos formatos locales es un error, y no una autorización para usar los valores predeterminados compartidos.
+Dentro de cada ámbito, `oma-config.local.yaml` tiene prioridad sobre `oma-config.yaml`. El orden completo está en la [tabla de precedencia](/docs/guide/oma-config-semantics#precedence-table). Los objetos se combinan de forma recursiva; los arrays, escalares y `null` sustituyen al valor compartido. Un archivo local no válido impide cargar la configuración.
 
 Las opciones del comando y las sobrescrituras de entorno admitidas tienen prioridad sobre la configuración efectiva de los archivos. `oma doctor --profile` muestra qué archivos se usaron. Los archivos locales no viajan con los clones de Git ni con los worktrees nuevos. Los subprocesos en modo free heredan `OMA_MODEL_PRESET=free` y el entorno del gateway resuelto para que los spawns anidados de OMA conserven la ruta; las sesiones iniciadas por separado necesitan su propia configuración local o su entorno. Los ajustes guardados por los comandos de instalación y configuración siguen apuntando a la configuración compartida; la sobrescritura local continúa ganando en runtime.
 
 ## Preset de FreeLLMAPI {#freellmapi-preset}
 
 Mantén `model_preset: auto` en el archivo compartido y actívalo localmente:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-El archivo YAML equivalente es:
 
 ```yaml
 # .agents/oma-config.local.yaml

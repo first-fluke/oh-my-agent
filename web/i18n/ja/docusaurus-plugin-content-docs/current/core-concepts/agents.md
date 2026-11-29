@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **エージェントごとのモデルディスパッチ：** 各ロールのベンダー、モデル、推論強度は `.agents/oma-config.yaml`（または `.agents/oma-config.cue`。任意で `.local` オーバーレイを適用）から決まります。新規インストールのデフォルトである `model_preset: auto` では、`agents:` オーバーライドのないロールは現在のランタイムのネイティブエージェントとモデル設定に従います。`model_preset: free` では常に `oma agent spawn` 経由でディスパッチします。設定の詳細は[エージェント別モデル](../guide/per-agent-models.md)、実行中のマトリクスは [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) で確認できます。
+> **エージェントごとのモデルディスパッチ：** 各ロールのベンダー、モデル、推論強度は `.agents/oma-config.yaml`から決まります。新規インストールのデフォルトである `model_preset: auto` では、`agents:` オーバーライドのないロールは現在のランタイムのネイティブエージェントとモデル設定に従います。`model_preset: free` では常に `oma agent spawn` 経由でディスパッチします。設定の詳細は[エージェント別モデル](../guide/per-agent-models.md)、実行中のマトリクスは [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) で確認できます。
 
 ---
 

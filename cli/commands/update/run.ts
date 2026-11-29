@@ -64,7 +64,7 @@ import {
   loadOmaConfig,
   loadSerenaConfig,
 } from "../../utils/config.js";
-import { LOCAL_CONFIG_NAMES } from "../../utils/config-layers.js";
+import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
 import {
   formatGeminiDeprecationWarning,
   usesGeminiCli,
@@ -92,10 +92,6 @@ import {
   selectSkillsToPrune,
 } from "./install-state.js";
 import { noteArtifactDiff, noteNewSkills } from "./notes.js";
-import {
-  formatStrayCueRemoval,
-  removeStrayCueTemplate,
-} from "./stray-shared-config.js";
 import type { UpdateOptions } from "./types.js";
 import { createUI, type UpdateUI } from "./ui.js";
 import { resolveUpdateVendors, toCliTools } from "./vendors.js";
@@ -116,10 +112,10 @@ const UPDATE_COPY_EXCLUSIONS = [
 ] as const;
 
 /**
- * Shared config sources, in loader priority order. The release ships both as
- * templates, but a project keeps exactly one; see {@link syncSharedConfig}.
+ * Shared config source. The release ships it as a template; see
+ * {@link syncSharedConfig}.
  */
-const SHARED_CONFIG_NAMES = ["oma-config.cue", "oma-config.yaml"] as const;
+const SHARED_CONFIG_NAME = "oma-config.yaml";
 
 export function shouldCopyProjectAsset(src: string): boolean {
   const normalized = src.replace(/\\/g, "/");
@@ -127,39 +123,30 @@ export function shouldCopyProjectAsset(src: string): boolean {
     !normalized.includes(".agents/eval") &&
     // User-owned procedure overrides and constitution; never shipped or reset.
     !normalized.includes(".agents/evolution") &&
-    ![...LOCAL_CONFIG_NAMES, ...SHARED_CONFIG_NAMES].some((name) =>
-      normalized.endsWith(`/.agents/${name}`),
-    ) &&
+    ![
+      LOCAL_CONFIG_NAME,
+      SHARED_CONFIG_NAME,
+      "oma-config.cue",
+      "oma-config.local.cue",
+    ].some((name) => normalized.endsWith(`/.agents/${name}`)) &&
     !UPDATE_COPY_EXCLUSIONS.some((suffix) => normalized.endsWith(suffix))
   );
 }
 
 /**
- * Place the shared config without ever creating a second source. Same rule as
- * a fresh install (`installConfigs`): when the user has neither file, copy the
- * shipped template, preferring CUE. Otherwise keep the user's own file(s) —
- * `force` resets only the file(s) the user already has to the template.
+ * Place the shared config without overwriting the user's own. Same rule as a
+ * fresh install (`installConfigs`): when the user has no file, copy the
+ * shipped template. Otherwise keep the user's own file — `force` resets only
+ * the file the user already has to the template.
  */
 export function syncSharedConfig(
   repoDir: string,
   cwd: string,
   force: boolean,
 ): void {
-  const existing = SHARED_CONFIG_NAMES.filter((name) =>
-    existsSync(join(cwd, ".agents", name)),
-  );
-  const targets =
-    existing.length > 0
-      ? force
-        ? existing
-        : []
-      : SHARED_CONFIG_NAMES.filter((name) =>
-          existsSync(join(repoDir, ".agents", name)),
-        ).slice(0, 1);
-  for (const name of targets) {
-    const src = join(repoDir, ".agents", name);
-    if (existsSync(src)) cpSync(src, join(cwd, ".agents", name));
-  }
+  const src = join(repoDir, ".agents", SHARED_CONFIG_NAME);
+  const target = join(cwd, ".agents", SHARED_CONFIG_NAME);
+  if (existsSync(src) && (force || !existsSync(target))) cpSync(src, target);
 }
 
 async function prepareSharedMemory(root: string, ui: UpdateUI): Promise<void> {
@@ -303,21 +290,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       ui.note(
         migrationActions.map((m) => `${pc.green("✓")} ${m}`).join("\n"),
         "Migration",
-      );
-    }
-
-    // Older updates copied the shipped oma-config.cue into YAML projects, where
-    // it outranks the user's YAML. Remove it only while it is still a template.
-    // Runs before the version check so up-to-date installs are cleaned too.
-    try {
-      const strayCue = removeStrayCueTemplate(cwd);
-      if (strayCue) {
-        ui.note(formatStrayCueRemoval(cwd, strayCue), "Config cleanup");
-      }
-    } catch (err) {
-      ui.note(
-        `Kept .agents/oma-config.cue (${err instanceof Error ? err.message : String(err)}).`,
-        "Config cleanup",
       );
     }
 

@@ -99,9 +99,7 @@ if (args[0] === "--version") {
   writeFileSync(".agents/skills/_version.json", JSON.stringify({
     version: "integration-version", schemaVersion: 2, mode: "project",
   }));
-  const cueOnly = process.env.FIXTURE_CUE_ONLY === "1";
-  writeFileSync(cueOnly ? ".agents/oma-config.cue" : ".agents/oma-config.yaml",
-    cueOnly ? 'package config\\nlanguage: "en"\\n' : "language: en\\n");
+  writeFileSync(".agents/oma-config.yaml", "language: en\\n");
 } else if (args[0] === "hook") {
   appendFileSync(process.env.FIXTURE_LOG, JSON.stringify({
     kind: "hook", cwd: process.cwd(), args,
@@ -254,13 +252,12 @@ describe.skipIf(process.platform === "win32")(
       expect(existsSync(join(f.plugin, ".claude"))).toBe(false);
     }, 20_000);
 
-    it("delivers Stop once for a CUE-only project without creating YAML config", () => {
+    it("delivers Stop once for the bootstrapped project", () => {
       const f = fixture();
-      const project = f.project("CUE project");
-      f.runManifest(project, "SessionStart", "{}", { FIXTURE_CUE_ONLY: "1" });
-      expect(existsSync(join(project, ".agents/oma-config.cue"))).toBe(true);
-      expect(existsSync(join(project, ".agents/oma-config.yaml"))).toBe(false);
-      const input = '{ "session_id": "cue", "stop_hook_active": false }\n';
+      const project = f.project("wired project");
+      f.runManifest(project, "SessionStart", "{}");
+      expect(existsSync(join(project, ".agents/oma-config.yaml"))).toBe(true);
+      const input = '{ "session_id": "wired", "stop_hook_active": false }\n';
       const local = f.runProjectHook(project, "Stop", input);
       const marketplace = f.runManifest(project, "Stop", input);
       expect(local.stdout + marketplace.stdout).toBe(response);

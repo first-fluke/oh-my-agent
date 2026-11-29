@@ -37,7 +37,7 @@ Do not run `build` unless asked (root `AGENTS.md`). Git hooks are managed by hk 
 
 ### `.agents/` is the source of truth; most other agent-facing files are generated
 
-- `.agents/` holds the canonical skills (`skills/`), workflows (`workflows/`), role definitions (`agents/`), rules (`rules/`), hooks (`hooks/core` shared logic + `hooks/variants/<vendor>` adapters), and config (`oma-config.cue` / `oma-config.yaml`, with `.local` overlays).
+- `.agents/` holds the canonical skills (`skills/`), workflows (`workflows/`), role definitions (`agents/`), rules (`rules/`), hooks (`hooks/core` shared logic + `hooks/variants/<vendor>` adapters), and config (`oma-config.yaml` and the optional `oma-config.local.yaml`).
 - `oma link` / `oma install` (code in `cli/platform/`) materialize per-vendor copies: `.claude/`, `.codex/`, `.cursor/`, `.qwen/`, `.kiro/`, `.pi/`, `.opencode/`, … These are gitignored; never edit them as the source.
 - `oma emit --target all` (`cli/commands/emit/`, `cli/platform/emit/*`) writes the committed distribution artifacts at the repo root: `skills/`, `plugin.json`, `mcp.json`, `.claude-plugin/`, `.grok-plugin/`, `.zcode-plugin/`, `.kimi-plugin/`, `com.firstfluke.oma/`, `com.github.copilot/`, `opencode-package/`, and `cli/AGENTS.md`. Change the source in `.agents/` or the emitter, then re-emit; `check:emit-drift` fails on hand edits.
 - `cli/README.md` is synced from the root README, and the CLI reference and skill catalog are generated (`cli/scripts/sync-readme.mjs`, `generate-cli-reference.mjs`, `generate-skill-catalog.mjs`); `docs:check` enforces this.

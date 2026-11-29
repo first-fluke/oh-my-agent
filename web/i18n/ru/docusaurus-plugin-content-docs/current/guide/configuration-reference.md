@@ -6,7 +6,7 @@ description: Поддерживаемые расположения конфиг�
 
 # Справочник конфигурации
 
-OMA читает конфигурацию из `.agents/oma-config.cue` или `.agents/oma-config.yaml`. Локальный overlay — `.agents/oma-config.local.cue` или `.agents/oma-config.local.yaml` — предназначен для настроек конкретной машины, которые не должны попадать в общий файл.
+OMA читает конфигурацию из `.agents/oma-config.yaml`. Локальный overlay — `.agents/oma-config.local.yaml` — предназначен для настроек конкретной машины, которые не должны попадать в общий файл.
 
 Запустите эту команду в проекте, конфигурацию которого хотите проверить:
 
@@ -23,8 +23,7 @@ oma doctor --profile
 ближайшем каталоге `.agents/` проекта. В каждом выбранном каталоге:
 
 1. `oma-config.yaml` задаёт общие значения.
-2. `oma-config.cue`, если он есть и корректен, переопределяет каждый заданный в нём ключ; ключи YAML, которые он не задаёт, сохраняются. Если файл CUE нельзя вычислить, OMA выводит предупреждение и использует только файл YAML.
-3. Один локальный файл (`oma-config.local.cue` или `.local.yaml`) сливается поверх общего результата.
+2. Один локальный файл (`oma-config.local.yaml`) сливается поверх общего результата.
 
 Общий/локальный результат проекта переопределяет общий/локальный глобальный результат.
 Установленный `OMA_MODEL_PRESET` переопределяет `model_preset` после всех файловых слоёв.
@@ -57,7 +56,7 @@ oma doctor --profile
 | `agents` | ID агента → `model`, необязательные `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | разрешение preset; `default.cli` переходит к `claude` (`codex` для маршрута провайдера) | Переопределения по агентам поверх выбранного preset. effort — `none`, `low`, `medium`, `high` или `xhigh`; memory — `user`, `project` или `local`. `agents.default` заполняет эти поля для каждой роли, которая их не задаёт, а его `cli` (один из `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) — vendor, используемый, когда ничто другое его не выбирает: необнаруженный runtime при `auto` или маршрут провайдера после `--vendor`, `OMA_RUNTIME_VENDOR` и обнаруженного runtime. Модель `<provider>/<model-id>` направляет роль через этого LLM-провайдера. |
 | `models` | slug модели → отображение CLI | не задано | Встроенные определения моделей для поддерживаемых CLI-вендоров. |
 | `custom_presets` | preset → description, необязательные `extends`, `agent_defaults` | не задано | Пользовательские preset; `extends` может наследовать встроенный preset. |
-| `vendors` | `string[]` выбранных ID vendor (YAML и CUE) | при отсутствии: `oma link` использует все vendor, доступные для link, `oma update` — vendor, у которых есть каталоги проекта | Выбор интеграций vendor, которые проектируют `oma install` и `oma update`. Карта capabilities dispatch находится в управляемой конфигурации orchestration; см. [выбор vendor и метаданные dispatch](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` выбранных ID vendor | при отсутствии: `oma link` использует все vendor, доступные для link, `oma update` — vendor, у которых есть каталоги проекта | Выбор интеграций vendor, которые проектируют `oma install` и `oma update`. Карта capabilities dispatch находится в управляемой конфигурации orchestration; см. [выбор vendor и метаданные dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID vendor | не задано | Устаревшее написание `agents.default.cli`; всё ещё читается, и `oma update` переносит его. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | каждый пропущенный размер не ограничен | Записанное использование token и лимиты spawn, проверяемые перед следующим spawn агента; см. [лимиты квоты сессии](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `1400` | Сравнение диагностики Serena до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ oma doctor --profile
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Включает stop-hook guard бюджета строк и задаёт бюджет кода для файла. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | поставляемый шаблон включает conventional commits и защиту PR, используя заданные в шаблоне co-author и списки имён файлов | Управляет SCM skill, commit hook и guard паттернов секретов. Перед включением co-author trailers замените значения identity из шаблона своими. |
 
-Эти блоки принимаются через passthrough конфигурации и интерпретируются соответствующей функцией или workflow. Parser `serena_reaper` читает только показанные выше ключи snake_case и игнорирует camelCase. Поставляемые шаблоны всё ещё показывают camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), а поставляемая схема CUE отклоняет ключи snake_case внутри своего блока схемы (`field not allowed`), поэтому задавайте их в `oma-config.yaml` или локальном overlay YAML. Перед добавлением вложенных ключей изучите руководство соответствующей функции; эта страница не добавляет ключи вне перечисленных consumer.
+Эти блоки принимаются через passthrough конфигурации и интерпретируются соответствующей функцией или workflow. Parser `serena_reaper` читает только показанные выше ключи snake_case и игнорирует camelCase. Перед добавлением вложенных ключей изучите руководство соответствующей функции; эта страница не добавляет ключи вне перечисленных consumer.
 
 ## Точные вложенные объекты
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-Loader лимитов проверяет пользовательский слой CUE, затем пользовательский слой YAML, затем fallback поставляемого шаблона. Перед spawn OMA в таком порядке проверяет `spawn_count`, общий `tokens` и `per_vendor`. Лимит считается достигнутым, когда usage больше или равен ему; OMA блокирует следующий spawn и сообщает сработавшее измерение.
+Перед spawn OMA в таком порядке проверяет `spawn_count`, общий `tokens` и `per_vendor`. Лимит считается достигнутым, когда usage больше или равен ему; OMA блокирует следующий spawn и сообщает сработавшее измерение.
 
 OMA резервирует оценку входных token в начале запуска. Когда после запуска доступен поддерживаемый нативный transcript, записанное использование input, cache и output заменяет эту оценку и не считает ещё один spawn. Иначе запись остаётся явно оценённой по длине prompt. Наблюдаемое использование корневой сессии помечается как частичное, когда нативные субагенты вне области захвата. Поэтому лимиты token зависят от доступных наблюдений; они не прерывают уже запущенный дочерний процесс и не гарантируют лимит оплаты. `spawn_count` — самый предсказуемый лимит.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Список выбирает ровно эти vendor, а `vendors: []` не выбирает ни одного. Без ключа `vendors` `oma link` обращается ко всем vendor из реестра linkable vendor OMA, а `oma update` — только к vendor, каталоги проекта которых уже существуют. Список управляет проекциями install/update; это не карта возможностей команд по vendor.
-
-Поставляемая схема `.agents/oma-config.cue` типизирует `vendors` как тот же список (`[...string]`). Старые шаблоны CUE типизировали его как объект `vendors.pi` (`#VendorsConfig`), который ничто не читает: dispatch агентов разрешает поля capabilities из расположенного ниже управляемого реестра orchestration. Если ваш `oma-config.cue` всё ещё объявляет `vendors?: #VendorsConfig`, замените это на `vendors?: [...string]`, прежде чем добавлять туда список выбора.
 
 Управляемый `.agents/skills/oma-orchestration/config/cli-config.yaml` содержит эту карту capabilities. Каждая запись `vendors.<id>` поддерживает поля:
 

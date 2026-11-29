@@ -6,7 +6,7 @@ description: OMA 설정 파일의 위치, 적용 순서, 키별 타입과 기본
 
 # 설정 레퍼런스 {#configuration-reference}
 
-OMA는 `.agents/oma-config.cue` 또는 `.agents/oma-config.yaml`에서 설정을 읽습니다. 컴퓨터마다 다른 설정을 공유 파일과 분리하려면 로컬 오버레이인 `.agents/oma-config.local.cue` 또는 `.agents/oma-config.local.yaml`을 사용합니다.
+OMA는 `.agents/oma-config.yaml`에서 설정을 읽습니다. 컴퓨터마다 다른 설정을 공유 파일과 분리하려면 로컬 오버레이인 `.agents/oma-config.local.yaml`을 사용합니다.
 
 확인하려는 설정이 있는 프로젝트에서 다음 명령을 실행합니다.
 
@@ -23,8 +23,7 @@ oma doctor --profile
 가장 가까운 프로젝트 `.agents/` 디렉토리에서 멈춥니다. 선택된 각 디렉토리에서는 다음과 같이 적용합니다.
 
 1. `oma-config.yaml`이 공유 값을 제공합니다.
-2. `oma-config.cue`가 있고 유효하면 자신이 지정한 모든 키를 덮어씁니다. CUE가 지정하지 않은 YAML 키는 그대로 남습니다. CUE 파일을 평가할 수 없으면 OMA는 경고하고 YAML 파일만 사용합니다.
-3. 로컬 파일 하나(`oma-config.local.cue` 또는 `.local.yaml`)를 공유 결과 위에 병합합니다.
+2. 로컬 파일 하나(`oma-config.local.yaml`)를 공유 결과 위에 병합합니다.
 
 프로젝트의 공유/로컬 결과는 전역 공유/로컬 결과를 덮어씁니다.
 `OMA_MODEL_PRESET`이 설정되어 있으면 모든 파일 계층을 적용한 뒤 `model_preset`을 덮어씁니다.
@@ -57,7 +56,7 @@ oma doctor --profile
 | `agents` | 에이전트 ID → `model`, 선택적 `effort`, `thinking`, `memory`. `default` → `cli`, `effort`, `thinking`, `memory` | 프리셋 해석. `default.cli`는 `claude`로 폴백(`codex`는 프로바이더 경로) | 선택한 프리셋 위에 적용할 에이전트별 설정입니다. `effort`는 `none`, `low`, `medium`, `high`, `xhigh`이고 `memory`는 `user`, `project`, `local`입니다. `agents.default`는 자체 값을 하나도 설정하지 않은 모든 역할에 그 필드를 채우고, `cli`(`claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi` 중 하나)는 다른 곳에서 벤더를 고르지 않을 때 씁니다. `auto`에서 런타임을 감지하지 못한 경우, 또는 프로바이더 경로에서 `--vendor`, `OMA_RUNTIME_VENDOR`, 감지된 런타임 다음입니다. `<provider>/<model-id>` 모델은 그 역할을 해당 LLM 프로바이더로 보냅니다. |
 | `models` | 모델 식별자 → CLI 매핑 | 지정 없음 | 지원하는 벤더 CLI에서 사용할 모델을 직접 정의합니다. |
 | `custom_presets` | 프리셋 → `description`, 선택적 `extends`, `agent_defaults` | 지정 없음 | 사용자 정의 프리셋입니다. `extends`로 기본 제공 프리셋을 상속할 수 있습니다. |
-| `vendors` | 선택한 벤더 ID의 `string[]` (YAML과 CUE) | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
+| `vendors` | 선택한 벤더 ID의 `string[]` | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 에이전트 스폰 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 Serena 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
@@ -82,7 +81,7 @@ oma doctor --profile
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | 종료 훅에서 코드 줄 수를 제한하는 검사를 켜고 파일별 상한을 설정합니다. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | 배포 템플릿은 Conventional Commits와 PR 보호를 켜고 템플릿의 공동 작성자·파일명 목록을 사용 | SCM 스킬, 커밋 훅, 비밀정보 패턴 검사를 제어합니다. 공동 작성자 표시를 켜기 전에 템플릿의 신원 정보를 자신의 값으로 바꿉니다. |
 
-이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. `serena_reaper` 파서는 위에 나온 snake_case 키만 읽고 camelCase는 무시합니다. 배포 템플릿에는 아직 camelCase(`keepWarm`, `idleMinutes`, `graceSeconds`)가 표시되어 있고, 배포된 CUE 스키마는 스키마 블록 안의 snake_case 키를 거부하므로(`field not allowed`) 이 키는 `oma-config.yaml`이나 로컬 YAML 오버레이에 설정하세요. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.
+이 블록은 설정 파서가 그대로 전달하고 해당 기능이나 워크플로우가 해석합니다. `serena_reaper` 파서는 위에 나온 snake_case 키만 읽고 camelCase는 무시합니다. 중첩 키를 추가하기 전에 해당 기능의 가이드를 확인합니다. 이 페이지는 여기에 나열된 기능이 읽는 키만 다룹니다.
 
 ## 중첩 객체의 키와 기본값 {#exact-nested-objects}
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-상한은 사용자 CUE 설정, 사용자 YAML 설정, 배포된 기본 설정 순으로 확인합니다. 에이전트를 실행하기 전에 OMA는 `spawn_count`, 전체 `tokens`, `per_vendor`를 이 순서로 검사합니다. 사용량이 설정값 이상이면 다음 실행을 막고 처음으로 상한에 도달한 항목을 보고합니다.
+에이전트를 실행하기 전에 OMA는 `spawn_count`, 전체 `tokens`, `per_vendor`를 이 순서로 검사합니다. 사용량이 설정값 이상이면 다음 실행을 막고 처음으로 상한에 도달한 항목을 보고합니다.
 
 실행이 시작되면 OMA는 입력 토큰 추정치를 예약합니다. 실행 후 지원되는 네이티브 트랜스크립트를 쓸 수 있으면, 기록된 입력·캐시·출력 사용량이 그 추정치를 대체하고 스폰은 다시 세지 않습니다. 그렇지 않으면 기록은 프롬프트 길이로 명시적으로 추정된 상태로 남습니다. 네이티브 서브에이전트가 수집 범위 밖에 있으면 관측된 루트 세션 사용량은 partial로 표시됩니다. 따라서 토큰 상한은 쓸 수 있는 관측에 의존합니다. 이미 실행 중인 자식을 중단하지 않으며 청구 한도를 보장하지도 않습니다. `spawn_count`가 가장 예측 가능한 상한입니다.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 목록을 지정하면 정확히 그 벤더만 선택하고, `vendors: []`는 아무 벤더도 선택하지 않습니다. `vendors` 키가 없으면 `oma link`는 OMA의 연동 가능 벤더 레지스트리에 있는 모든 벤더를 대상으로 하고, `oma update`는 프로젝트 디렉토리가 이미 있는 벤더만 대상으로 합니다. 이 목록은 설치와 업데이트 시 생성할 연동 파일을 정하며, 벤더별 명령 실행 방식을 정의하는 맵은 아닙니다.
-
-배포된 `.agents/oma-config.cue` 스키마는 `vendors`를 같은 목록(`[...string]`)으로 정의합니다. 이전 CUE 템플릿은 이를 아무도 읽지 않는 `vendors.pi` 객체(`#VendorsConfig`)로 정의했습니다. 에이전트 실행 코드는 아래의 관리되는 오케스트레이션 레지스트리에서 벤더별 실행 방식을 읽습니다. `oma-config.cue`에 아직 `vendors?: #VendorsConfig`가 선언되어 있다면, 그곳에 선택 목록을 넣기 전에 `vendors?: [...string]`으로 바꾸세요.
 
 관리되는 `.agents/skills/oma-orchestration/config/cli-config.yaml`에 벤더별 실행 설정이 있습니다. 각 `vendors.<id>` 항목은 다음 필드를 지원합니다.
 

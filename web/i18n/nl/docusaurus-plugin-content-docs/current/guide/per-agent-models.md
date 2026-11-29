@@ -10,7 +10,7 @@ description: Configureer via model_preset in oma-config.yaml welk AI-model elke 
 
 `model_preset: auto` is de standaard voor nieuwe installaties. Agenten zonder configuratie gebruiken de native agentdefinities en modelinstellingen van de huidige vendor. Kies een vaste preset om modellen vast te zetten, of overschrijf afzonderlijke agenten als je een ander model of een andere vendor nodig hebt. Bestaande expliciete presets blijven behouden bij een herinstallatie en update.
 
-De gedeelde configuratie staat in `.agents/oma-config.yaml` en, indien aanwezig, `.agents/oma-config.cue`, waarvan de sleutels dezelfde YAML-sleutels overschrijven. Een optioneel lokaal bestand dat door Git wordt genegeerd, overschrijft instellingen voor jouw machine.
+OMA leest de gedeelde configuratie uit `.agents/oma-config.yaml`.
 
 Zie voor de volledige referentie van top-level-sleutels en voorrang de [configuratiereferentie](/docs/guide/configuration-reference).
 
@@ -37,7 +37,6 @@ Zet `model_preset` op een van de ingebouwde sleutels:
 language: en
 model_preset: auto
 ```
-
 
 | Sleutel | Beschrijving | Geschikt voor |
 |:----|:-----------|:---------|
@@ -99,27 +98,15 @@ Met `auto` gebruikt OMA het native subagentpad van de huidige runtime wanneer da
 
 ## Lokale configuratie {#local-configuration}
 
-Maak naast de gedeelde configuratie precies **één** van `.agents/oma-config.local.cue` en `.agents/oma-config.local.yaml` aan. Install, link en update voegen beide paden toe aan `.gitignore`; update behoudt bestaande lokale bestanden, ook met `--force`.
+Gebruik `.agents/oma-config.local.yaml` voor instellingen op je machine. Install, link en update voegen dit bestand toe aan `.gitignore`.
 
-OMA selecteert de dichtstbijzijnde projectconfiguratiemap. In die map overschrijven sleutels die in gedeelde CUE zijn ingesteld dezelfde sleutels in gedeelde YAML, en overschrijft het lokale bestand de gedeelde waarden. De volledige volgorde staat in de [voorrangstabel](/docs/guide/oma-config-semantics#precedence-table). CUE-bestanden worden afzonderlijk geëvalueerd vóór het samenvoegen, zodat een gedeeld `model_preset: "auto"` lokaal kan worden vervangen door `"free"`. Objecten worden recursief samengevoegd; arrays, scalars en `null` vervangen de gedeelde waarde. Een ongeldig lokaal bestand, een ontbrekend CUE-programma voor lokale CUE of het tegelijk bestaan van beide lokale formaten is een fout en is geen reden om terug te vallen op gedeelde standaardwaarden.
+Binnen elk bereik heeft `oma-config.local.yaml` voorrang op `oma-config.yaml`. De volledige volgorde staat in de [voorrangstabel](/docs/guide/oma-config-semantics#precedence-table). Objecten worden recursief samengevoegd; arrays, scalars en `null` vervangen de gedeelde waarde. Een ongeldig lokaal bestand stopt het laden van de configuratie.
 
 Opdrachtopties en ondersteunde omgevingsoverschrijvingen hebben voorrang op de effectieve bestandsconfiguratie. `oma doctor --profile` toont welke bestanden zijn gebruikt. Lokale bestanden gaan niet mee met Git-clones of nieuwe worktrees. Free-modus subprocessen erven `OMA_MODEL_PRESET=free` en de opgeloste gatewayomgeving, zodat geneste OMA-spawns dezelfde route behouden; onafhankelijk gestarte sessies hebben hun eigen lokale configuratie of omgeving nodig. Instellingen die door install- en setupopdrachten worden opgeslagen, gaan nog steeds naar de gedeelde configuratie; een lokale override blijft tijdens runtime winnen.
 
 ## FreeLLMAPI-preset {#freellmapi-preset}
 
 Laat `model_preset: auto` in het gedeelde bestand staan en schakel de preset lokaal in:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-Het equivalente YAML-bestand is:
 
 ```yaml
 # .agents/oma-config.local.yaml
@@ -133,14 +120,12 @@ providers:
 
 Het oudere top-level blok `free:` (met `model` in plaats van `default_model`) wordt nog gelezen, en `oma update` herschrijft het naar deze vorm.
 
-
 Start FreeLLMAPI afzonderlijk en exporteer de uniforme sleutel als `FREELLM_API_KEY`. OMA accepteert ook upstreams `FREELLMAPI_API_KEY` wanneer de standaard sleutelvariabele is geselecteerd; de canonieke variabele wint als beide zijn ingesteld. Een aangepaste `api_key_env` leest alleen die variabele. Zet de sleutel zelf nooit in de configuratie. `OMA_MODEL_PRESET` overschrijft de preset. `FREELLM_BASE_URL` en `FREELLM_MODEL` overschrijven de bijbehorende bestandsinstellingen. De waarden in het voorbeeld zijn de standaardwaarden, dus `model_preset: free` alleen is voldoende wanneer de server en sleutel klaarstaan.
 
 ```bash
 oma doctor --profile
 oma agent spawn backend "Review the API error handling" free-review --vendor codex --read-only
 ```
-
 
 Free-modus gebruikt `providers.free.default_model` voor elke door OMA gedispatchte rol, ook voor rollen met bestaande `agents.*.model`-pinnen. Die pins worden niet opgelost via betaalde abonnementen. Kies `auto`, een gateway-model-ID of een benoemde gatewayketen zoals `auto:coding` (maak die keten eerst in FreeLLMAPI aan).
 
@@ -206,7 +191,6 @@ agents:
   qa:      { model: anthropic/claude-sonnet-5-5 }
 ```
 
-
 Elke entry is een `AgentSpec`-object:
 
 | Veld | Type | Vereist | Beschrijving |
@@ -243,7 +227,6 @@ models:
       api_only: false
 ```
 
-
 Voor een geregistreerde slug waarnaar je vanuit `agents:` verwijst, gelden twee regels:
 
 1. **De sleutel moet de vorm `owner/model` hebben.** `agents.<id>.model` wordt gevalideerd tegen een patroon met `owner/model`. Een kale sleutel zoals `my-fast-model` wordt afgewezen; gebruik een sleutel met slash, zoals `antigravity/gemini-4-argon-low` (of de eigen slug `provider/model` van de vendor).
@@ -272,7 +255,6 @@ custom_presets:
       # all other agents inherited from claude
 ```
 
-
 Zonder `extends:` definieer je minstens `orchestrator`: elke rol die de preset weglaat, gebruikt de `orchestrator`-entry. Met `extends:` overschrijf je alleen de entries die je opgeeft; de overige entries worden overgenomen van de basispreset. `extends` mag een ingebouwde preset of een andere aangepaste preset noemen; een circulaire keten is een fout. Een aangepaste preset met de naam van een ingebouwde preset (bijvoorbeeld `claude`) wordt genegeerd; de ingebouwde preset wint.
 
 ---
@@ -284,7 +266,6 @@ Voer `oma doctor --profile` uit om de volledig opgeloste modelmatrix te bekijken
 ```bash
 oma doctor --profile
 ```
-
 
 **Voorbeelduitvoer** (ingekort: `model_preset: mixed` met een override voor `backend`; in een echte run worden alle 13 rollen vermeld en tekent de terminal elke sectie binnen een kader):
 
@@ -307,7 +288,6 @@ oma doctor --profile
 
  Profile health check complete (mixed)
 ```
-
 
 Elke rij toont de rol, de opgeloste model-slug, de CLI die het model uitvoert en de authstatus. De rolcel bevat een brontag: `(preset)`, `(override)` of `(vendor)` voor agenten die onder `auto` de vendorinstellingen overnemen. De kolom Role is 14 tekens breed, dus lange tags worden afgekapt, zoals hierboven. Gebruik dit wanneer een subagent een onverwachte vendor kiest.
 
@@ -347,7 +327,6 @@ session:
       codex: 600000
       antigravity: 200000
 ```
-
 
 Wanneer een limiet wordt bereikt, weigert `oma agent spawn` de volgende spawn en faalt met `[session-cost] Quota cap exceeded for session <id>: <dimension> (current: N, limit: M)`. Runs reserveren eerst een schatting op basis van de promptlengte. Beschikbaar gebruik uit een native transcript vervangt die schatting na voltooiing; niet-ondersteunde of ontbrekende waarnemingen blijven schattingen. Deze limieten onderbreken draaiende children niet en garanderen geen factuurlimiet. `spawn_count` is de meest voorspelbare limiet. Veldregels: [Sessiequotumlimieten](/docs/guide/configuration-reference#session-quota-caps).
 
@@ -405,7 +384,6 @@ session:
     spawn_count: 40
 ```
 
-
 Voer `oma doctor --profile` uit om de oplossing te bevestigen en start daarna zoals gebruikelijk een workflow.
 
 ---
@@ -419,7 +397,6 @@ Dispatch een agent via pi met de override `--vendor pi`:
 ```bash
 oma agent spawn backend "Implement the export endpoint" <session> --vendor pi
 ```
-
 
 Wat er gebeurt:
 
@@ -456,7 +433,6 @@ export default function (pi: ExtensionAPI) {
 }
 ```
 
-
 Controleer vóór je de ID’s in een preset opneemt met `pi --list-models`.
 
 ---
@@ -472,7 +448,6 @@ Routeer een agent via opencode met de override `--vendor opencode`:
 ```bash
 oma agent spawn pm "Draft the rollout plan" <session> --vendor opencode
 ```
-
 
 Dit voert `opencode run --agent pm --dir <workspace> "<prompt>"` uit. De prompt is een **positioneel argument aan het einde**; de `-p`-vlag van opencode betekent `--password`, niet de prompt.
 
@@ -509,7 +484,6 @@ agents:
   explore: { model: opencode-go/deepseek-v4-flash }
 ```
 
-
 Elke gerouteerde agent voert `opencode run -m opencode-go/deepseek-v4-flash
 --agent <id> --dir <workspace> "<prompt>"` uit. Dit past goed bij lichte, snelle rollen (pm, qa, docs en explore), terwijl zwaardere implementatieagents op Codex, Claude enzovoort blijven.
 
@@ -521,7 +495,6 @@ De catalogus van opencode is afhankelijk van abonnement en login, dus oma hardco
 oma model probe opencode-go/deepseek-v4-flash --json   # accepted | rejected | auth_required
 opencode models opencode-go                            # list everything your plan exposes
 ```
-
 
 `oma model probe` meldt `accepted` wanneer de slug door `opencode models` wordt vermeld, `rejected` wanneer dat niet zo is en `auth_required` wanneer de provider een login of abonnement nodig heeft.
 
@@ -545,7 +518,6 @@ Routeer een agent via Kimi met de override `--vendor kimi`:
 ```bash
 oma agent spawn pm "Draft the rollout plan" <session> --vendor kimi
 ```
-
 
 Dit voert `kimi -p "<prompt>"` uit. Kimi’s `-p` (niet-interactieve) modus keurt gewone toolaanroepen automatisch goed onder het `auto`-rechtenbeleid. Daarom voegt oma **geen** `--yolo`/`--auto` toe; die vlaggen zijn niet te combineren met `-p`.
 
@@ -575,7 +547,6 @@ agents:
   pm:   { model: kimi-code/kimi-for-coding }
   docs: { model: kimi-code/kimi-for-coding }
 ```
-
 
 Elke gerouteerde agent voert `kimi --model kimi-code/kimi-for-coding -p "<prompt>"` uit.
 

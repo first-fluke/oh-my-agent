@@ -19,7 +19,7 @@ Tiếp tục với task ở Bước 3. Thao tác CLI của skill, các skill kh�
 
 ### Cài runtime khi cần
 
-Bootstrap runtime có thể chuẩn bị `bun`, `uv`, Serena, CUE và lệnh `oma` global. Hãy chọn AI CLI hoặc IDE bạn đang dùng; các tích hợp provider và trình duyệt phụ thuộc vào những task bạn dự định chạy.
+Bootstrap runtime có thể chuẩn bị `bun`, `uv`, Serena và lệnh `oma` global. Hãy chọn AI CLI hoặc IDE bạn đang dùng; các tích hợp provider và trình duyệt phụ thuộc vào những task bạn dự định chạy.
 
 Từ thư mục dự án, chạy bootstrap installer:
 

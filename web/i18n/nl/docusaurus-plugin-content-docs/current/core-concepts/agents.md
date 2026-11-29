@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **Modeldispatch per agent:** vendor, model en inspanning van elke rol komen uit `.agents/oma-config.yaml` (of `.agents/oma-config.cue`, met een optionele `.local`-overlay). Met `model_preset: auto`, de standaard voor nieuwe installaties, volgen rollen zonder `agents:`-overschrijving de native agent- en modelinstellingen van de huidige runtime; `model_preset: free` dispatcht altijd via `oma agent spawn`. Zie [Modellen per agent](../guide/per-agent-models.md) voor configuratiedetails en [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) om de actuele matrix te bekijken.
+> **Modeldispatch per agent:** vendor, model en inspanning van elke rol komen uit `.agents/oma-config.yaml`. Met `model_preset: auto`, de standaard voor nieuwe installaties, volgen rollen zonder `agents:`-overschrijving de native agent- en modelinstellingen van de huidige runtime; `model_preset: free` dispatcht altijd via `oma agent spawn`. Zie [Modellen per agent](../guide/per-agent-models.md) voor configuratiedetails en [`oma doctor --profile`](../cli-interfaces/commands.md#doctor) om de actuele matrix te bekijken.
 
 ---
 

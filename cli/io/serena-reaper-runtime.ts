@@ -151,8 +151,7 @@ export function resolveOmaConfigPath(): string | undefined {
 }
 
 /**
- * Load the raw YAML/JSON content of oma-config (CUE or YAML).
- * Returns empty string if not found.
+ * Serialize the effective configuration as JSON for the reaper.
  */
 export function loadOmaConfigContent(): string {
   try {

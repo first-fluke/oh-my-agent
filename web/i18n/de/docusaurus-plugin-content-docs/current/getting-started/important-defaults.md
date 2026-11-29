@@ -13,7 +13,7 @@ Die Standardwerte machen ein neues Projekt sofort nutzbar und bewahren zugleich 
 
 | Bereich | Standardwert | Auswirkung | Überschreibung |
 |---|---|---|---|
-| Antwortsprache | Gespeicherte Sprache, sonst die Systemsprache; Fallback `en` | Die Installation erkennt die Sprache ohne Rückfrage. Regionale Locales werden auf eine unterstützte Basissprache abgebildet, etwa `ko_KR.UTF-8` → `ko`; nicht unterstützte Locales verwenden `en`. Die Sprache des Benutzer-Prompts hat Vorrang vor dieser Einstellung. | `language` in `.agents/oma-config.yaml` oder `.cue` |
+| Antwortsprache | Gespeicherte Sprache, sonst die Systemsprache; Fallback `en` | Die Installation erkennt die Sprache ohne Rückfrage. Regionale Locales werden auf eine unterstützte Basissprache abgebildet, etwa `ko_KR.UTF-8` → `ko`; nicht unterstützte Locales verwenden `en`. Die Sprache des Benutzer-Prompts hat Vorrang vor dieser Einstellung. | `language` in `.agents/oma-config.yaml` |
 | Modell-Routing ([Modell-Preset](./glossary.md#model-preset)) | `auto` | Die native Agentenkonfiguration der aktuellen Laufzeit wird verwendet. Unbekannte Laufzeiten greifen auf `agents.default.cli` zurück, sofern dieser gesetzt ist. | `model_preset`, `agents.default.cli` oder `agents.<id>` |
 | Skill-Inhalt ([Skill-Preset](./glossary.md#skill-preset)) | Interaktive Auswahl; `all` für die unbeaufsichtigte Einrichtung, sofern kein `--preset` angegeben ist | Ein Preset wählt Skills aus. Gemeinsame Dateien, alle Workflow- und Agentendefinitionen, Hooks und die Provider-Einrichtung bleiben Teil der Laufzeitinstallation; andere vorhandene Skills bleiben erhalten. | `oma install --preset <name>`; siehe [Preset-Grenzen](./installation.md#presets) |
 | Code-Intelligenz ([Capability-Provider](./glossary.md#capability-provider)) | `serena` | Eine neue Installation versucht, Serena zu installieren und dessen MCP-Konfiguration zu verknüpfen. | `providers.code_intelligence: gortex` oder `serena` |
@@ -34,12 +34,7 @@ Die Namen und Standardwerte der Provider stammen aus den Laufzeit-Loadern und de
 
 ## Vorrang der Konfiguration
 
-OMA lädt globale Standardwerte aus `$OMA_HOME/.agents/` (Standard `~/.oma/.agents/`)
-und legt darüber die gemeinsame Konfiguration des nächstgelegenen Projektverzeichnisses `.agents/` und dessen lokale Datei.
-Verschiedene übergeordnete Projektstämme werden nicht zusammengeführt. In beiden Bereichen
-wird `oma-config.cue` bevorzugt, mit YAML als Fallback; behalten Sie nur ein lokales Overlay
-(`oma-config.local.cue` oder `.yaml`). `OMA_MODEL_PRESET` überschreibt `model_preset`
-nach dem Laden der Dateien. Eine ungültige lokale Konfiguration beendet das Laden.
+OMA lädt globale Standardwerte aus `$OMA_HOME/.agents/` (Standard `~/.oma/.agents/`) und legt darüber die gemeinsame Konfiguration des nächstgelegenen Projektverzeichnisses `.agents/` und dessen lokale Datei. Verschiedene übergeordnete Projektstämme werden nicht zusammengeführt. `OMA_MODEL_PRESET` überschreibt `model_preset` nach dem Laden der Dateien. Eine ungültige lokale Konfiguration beendet das Laden. Innerhalb jedes Bereichs überschreibt `oma-config.local.yaml` die Einstellungen aus `oma-config.yaml`.
 
 Vor der festen Preset-Reihenfolge gelten zwei Sonderfälle für das Modell-Routing:
 
@@ -72,6 +67,6 @@ Die standardmäßige Telemetrie ist Opt-out. `telemetry: true` entfernt OMA-Opt-
 | Serena-Tools laufen in ein Timeout | `oma doctor` und der Provider-Abschnitt | Versuchen Sie `serena.mode: stdio`; bei Speicherdruck prüfen Sie zuerst mit `oma serena reap --dry-run`. |
 | Ein [persistenter Workflow](./glossary.md#persistent-workflow) lässt sich nicht stoppen | `.agents/state/*-state.json` | Sagen Sie `workflow done`; prüfen Sie die Zustandsdatei nur, wenn der Workflow nicht aufgeräumt hat. |
 | Ein geplanter Reaper tut nichts | Abschnitt Serena Reaper in `oma doctor` | Setzen Sie `serena_reaper.enabled: true` und führen Sie danach `oma serena reaper enable` aus. |
-| Lokale Konfiguration verhindert den Start | Fehlerpfad von `oma doctor` | Korrigieren oder entfernen Sie das lokale Overlay; erstellen Sie nicht gleichzeitig `.cue`- und `.yaml`-Overlays. |
+| Lokale Konfiguration verhindert den Start | Fehlerpfad von `oma doctor` | Korrigieren oder entfernen Sie das lokale Overlay. |
 
 Fahren Sie mit [Installation](./installation.md), [Modelle pro Agent](../guide/per-agent-models.md) oder [OMA-Konfigurationssemantik](../guide/oma-config-semantics.md) fort. Bei Problemen, die hier nicht aufgeführt sind, siehe [Fehlerbehebung](../guide/troubleshooting.md).

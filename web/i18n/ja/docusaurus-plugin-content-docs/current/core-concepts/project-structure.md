@@ -17,7 +17,7 @@ oh-my-agent をインストールすると、プロジェクトには2つの中�
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -261,7 +261,7 @@ your-project/
 
 ここはエージェントの動作を定める中心ディレクトリです。エージェントに必要なものはすべてここにあり、他のディレクトリはここから派生します。
 
-### `oma-config.cue` と `oma-config.yaml`
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`** は中央設定ファイルです。次を設定できます。
 - `language`: 応答言語コード（en、ko、ja、zh、es、fr、de、pt、ru、nl、pl）
@@ -276,7 +276,7 @@ your-project/
 - `models`: 任意のユーザー定義モデルスラッグ
 - `custom_presets`: 任意のユーザー定義プリセット。`extends:` も任意です。
 
-この一覧はよく使うキーだけを示しています。サポートされるキー、その型、デフォルト値は[設定リファレンス](../guide/configuration-reference.md)を、`.cue`、`.yaml`、ローカルのオーバーレイファイルがどう組み合わさるかは [oma-config のセマンティクス](../guide/oma-config-semantics.md)を参照してください。
+この一覧はよく使うキーだけを示しています。サポートされるキー、その型、デフォルト値は[設定リファレンス](../guide/configuration-reference.md)を、`.yaml`、ローカルのオーバーレイファイルがどう組み合わさるかは [oma-config のセマンティクス](../guide/oma-config-semantics.md)を参照してください。
 
 ### skills/
 

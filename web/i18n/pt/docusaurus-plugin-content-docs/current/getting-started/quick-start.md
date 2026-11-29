@@ -19,7 +19,7 @@ Continue com a tarefa na Etapa 3. As operações de CLI da skill, outras skills,
 
 ### Instale o runtime quando necessário
 
-O bootstrap do runtime pode preparar `bun`, `uv`, Serena, CUE e o comando global `oma`. Selecione a CLI ou IDE com IA que você já usa; as integrações de providers e de navegador dependem das tarefas que você pretende executar.
+O bootstrap do runtime pode preparar `bun`, `uv`, Serena e o comando global `oma`. Selecione a CLI ou IDE com IA que você já usa; as integrações de providers e de navegador dependem das tarefas que você pretende executar.
 
 No diretório do projeto, execute o instalador de bootstrap:
 

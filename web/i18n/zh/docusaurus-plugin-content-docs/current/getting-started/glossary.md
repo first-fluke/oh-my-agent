@@ -27,7 +27,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 模型预设 {#model-preset}
 
-模型预设是 `.agents/oma-config.yaml`（或 `.cue`）中的 `model_preset` 值，决定每个智能体使用的供应商和模型。新安装默认使用 `auto`，它遵循当前运行时自身的智能体和模型设置；`claude`、`codex` 或 `mixed` 等固定预设则会固定这些设置。`agents.<id>` 覆盖项优先于预设，但在 `free` 或其他 `providers.<name>` LLM 提供商下除外：此时该提供商的 `default_model` 会取代按智能体固定的模型。参见[内置预设](../guide/per-agent-models.md#built-in-presets)。
+模型预设是 `.agents/oma-config.yaml`中的 `model_preset` 值，决定每个智能体使用的供应商和模型。新安装默认使用 `auto`，它遵循当前运行时自身的智能体和模型设置；`claude`、`codex` 或 `mixed` 等固定预设则会固定这些设置。`agents.<id>` 覆盖项优先于预设，但在 `free` 或其他 `providers.<name>` LLM 提供商下除外：此时该提供商的 `default_model` 会取代按智能体固定的模型。参见[内置预设](../guide/per-agent-models.md#built-in-presets)。
 
 ## 工作流执行 {#workflow-execution}
 

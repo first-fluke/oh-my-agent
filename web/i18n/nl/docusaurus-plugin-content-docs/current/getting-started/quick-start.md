@@ -19,7 +19,7 @@ Ga verder met de taak in Stap 3. De CLI-bewerkingen van de skill, andere skills,
 
 ### Installeer de runtime wanneer nodig
 
-De runtime-bootstrap kan `bun`, `uv`, Serena, CUE en het globale `oma`-commando voorbereiden. Selecteer de AI-CLI of IDE die je al gebruikt; provider- en browserintegraties hangen af van de taken die je wilt uitvoeren.
+De runtime-bootstrap kan `bun`, `uv`, Serena en het globale `oma`-commando voorbereiden. Selecteer de AI-CLI of IDE die je al gebruikt; provider- en browserintegraties hangen af van de taken die je wilt uitvoeren.
 
 Voer vanuit de projectmap de bootstrap-installer uit:
 

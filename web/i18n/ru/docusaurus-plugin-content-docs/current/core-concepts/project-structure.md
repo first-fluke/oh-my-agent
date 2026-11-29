@@ -16,7 +16,7 @@ description: "Ориентированная на читателя карта у
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 Это основной каталог. Здесь находится всё необходимое агентам. Для поведения агентов важен именно он; все остальные каталоги производны от него.
 
-### oma-config.cue и oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: центральный файл конфигурации, содержащий:
 - `language`: код языка ответов (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ your-project/
 - `models`: необязательные пользовательские slug моделей
 - `custom_presets`: необязательные пользовательские пресеты с необязательным `extends:`
 
-Здесь перечислены самые распространённые ключи. Все поддерживаемые ключи, их типы и значения по умолчанию описаны в [справочнике по конфигурации](../guide/configuration-reference.md), а то, как объединяются файлы `.cue`, `.yaml` и локальные overlay-файлы, — в [семантике oma-config](../guide/oma-config-semantics.md).
+Здесь перечислены самые распространённые ключи. Все поддерживаемые ключи, их типы и значения по умолчанию описаны в [справочнике по конфигурации](../guide/configuration-reference.md), а то, как объединяются файлы `.yaml` и локальные overlay-файлы, — в [семантике oma-config](../guide/oma-config-semantics.md).
 
 ### skills/
 

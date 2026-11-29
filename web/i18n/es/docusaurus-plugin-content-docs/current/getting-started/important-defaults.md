@@ -16,7 +16,7 @@ Los valores predeterminados están pensados para que el primer proyecto sea util
 
 | Área | Valor predeterminado | Consecuencia | Sobrescritura |
 |---|---|---|---|
-| Idioma de respuesta | Idioma guardado o, si no hay, idioma del sistema; fallback `en` | La instalación detecta el idioma sin preguntar. Las configuraciones regionales se asignan a un idioma base compatible, como `ko_KR.UTF-8` → `ko`; las configuraciones no compatibles usan `en`. El idioma del prompt del usuario tiene prioridad sobre este ajuste. | `language` en `.agents/oma-config.yaml` o `.cue` |
+| Idioma de respuesta | Idioma guardado o, si no hay, idioma del sistema; fallback `en` | La instalación detecta el idioma sin preguntar. Las configuraciones regionales se asignan a un idioma base compatible, como `ko_KR.UTF-8` → `ko`; las configuraciones no compatibles usan `en`. El idioma del prompt del usuario tiene prioridad sobre este ajuste. | `language` en `.agents/oma-config.yaml` |
 | Enrutamiento de modelos ([preset de modelos](./glossary.md#model-preset)) | `auto` | Se usa la configuración nativa de agentes del runtime actual. Los runtimes desconocidos recurren a `agents.default.cli` cuando está definido. | `model_preset`, `agents.default.cli` o `agents.<id>` |
 | Contenido de habilidades ([preset de habilidades](./glossary.md#skill-preset)) | Selección interactiva; `all` en una configuración desatendida, salvo que se pase `--preset` | Un preset selecciona habilidades. Los archivos compartidos, todas las definiciones de flujos de trabajo y agentes, los hooks y la configuración de proveedores siguen formando parte de la instalación del runtime; las demás habilidades existentes se conservan. | `oma install --preset <name>`; consulta [límites de los presets](./installation.md#presets) |
 | Inteligencia de código ([proveedor de capacidades](./glossary.md#capability-provider)) | `serena` | Una instalación nueva intenta instalar Serena y configura su MCP. | `providers.code_intelligence: gortex` o `serena` |
@@ -37,12 +37,7 @@ Los nombres y valores predeterminados de los proveedores proceden de los cargado
 
 ## Precedencia de configuración
 
-OMA carga los valores predeterminados globales desde `$OMA_HOME/.agents/` (por defecto `~/.oma/.agents/`)
-y después superpone la configuración compartida del `.agents/` de proyecto más cercano y su archivo local.
-Las raíces de proyecto de distintos ancestros no se combinan. En cualquiera de los dos ámbitos,
-se prefiere `oma-config.cue`, con YAML como fallback; conserva solo una sobrecarga local
-(`oma-config.local.cue` o `.yaml`). `OMA_MODEL_PRESET` sobrescribe `model_preset`
-después de cargar los archivos. Una configuración local no válida detiene la carga.
+OMA carga los valores predeterminados globales desde `$OMA_HOME/.agents/` (por defecto `~/.oma/.agents/`) y después superpone la configuración compartida del `.agents/` de proyecto más cercano y su archivo local. Las raíces de proyecto de distintos ancestros no se combinan. `OMA_MODEL_PRESET` sobrescribe `model_preset` después de cargar los archivos. Una configuración local no válida detiene la carga. Dentro de cada ámbito, `oma-config.local.yaml` tiene prioridad sobre `oma-config.yaml`.
 
 El enrutamiento de modelos tiene dos casos especiales antes del orden de presets fijos:
 
@@ -75,6 +70,6 @@ La telemetría está excluida por defecto. Definir `telemetry: true` elimina las
 | Las herramientas de Serena agotan el tiempo | `oma doctor` y la sección del proveedor | Prueba `serena.mode: stdio`; si el problema es la memoria, previsualiza con `oma serena reap --dry-run`. |
 | Un [flujo de trabajo persistente](./glossary.md#persistent-workflow) no se detiene | `.agents/state/*-state.json` | Di `workflow done`; inspecciona el archivo de estado solo si el flujo no se limpió. |
 | Un reaper programado no hace nada | La sección Serena Reaper de `oma doctor` | Define `serena_reaper.enabled: true` y ejecuta `oma serena reaper enable`. |
-| La configuración local impide iniciar | La ruta del error de `oma doctor` | Corrige o elimina la sobrecarga local; no crees sobrecargas `.cue` y `.yaml` a la vez. |
+| La configuración local impide iniciar | La ruta del error de `oma doctor` | Corrige o elimina la sobrecarga local. |
 
 Continúa con [Instalación](./installation.md), [Modelos por agente](../guide/per-agent-models.md) o [Semántica de la configuración de OMA](../guide/oma-config-semantics.md). Para problemas que no aparecen aquí, consulta [Solución de problemas](../guide/troubleshooting.md).

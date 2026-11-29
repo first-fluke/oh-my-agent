@@ -44,6 +44,9 @@ const EXCLUDED_PATTERNS = [
   ".agents/backup/",
   // Generated at install time with machine-local absolute paths (gitignored).
   ".agents/hooks.json",
+  ".agents/oma-config.cue",
+  ".agents/oma-config.local.cue",
+  ".agents/oma-config.local.yaml",
   ".agents/eval/",
   // User-owned skill-evolution procedure files (see skills/opt/procedure.ts).
   ".agents/evolution/",

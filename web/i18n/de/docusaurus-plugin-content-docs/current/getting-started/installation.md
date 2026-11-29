@@ -58,7 +58,6 @@ Das Bootstrap-Skript läuft auch nach Fehlern bei optionalen Abhängigkeiten wei
 
 - **Aside-Browser-MCP**: im interaktiven Setup vorausgewählt und, falls es fehlt, mit `curl -fsSL https://releases.aside.com/install.sh | bash` installiert, aber nur, wenn Sie es ausgewählt lassen. Wählen Sie es im Browser-MCP-Schritt oder später mit `oma update mcp` ab.
 - **AgentMemory-Dienst**: `bun install -g @agentmemory/agentmemory`, registriert als Login-Dienst (launchd, systemd-User-Unit oder geplante Windows-Aufgabe).
-- **CUE**: wird vom Bootstrap-Skript mit `brew install cue` (macOS/Linux) oder `winget` (Windows) installiert und erneut von `oma install`, wenn Serena der Code-Intelligence-Provider ist.
 - **Schreibzugriffe außerhalb des Projekts**: `~/.claude.json` (markiert das Projekt als vertrauenswürdigen Claude-Code-Workspace), `~/.serena/` (OMA-Kontext, Mindestgröße für Antworten, Projektregistrierung), `~/.cursor/cli-config.json` (schaltet die Commit-Attribution von Cursor ab), `~/.grok/config.toml` (Telemetrie) und `~/.gemini/antigravity-cli/` (HUD), jeweils nur für einen ausgewählten Vendor. Bevor Skills in Vendor-Ordner im Home-Verzeichnis (Antigravity, Hermes, Kimi) verlinkt werden, fragt der Installer nach.
 - **Telemetrie-Opt-outs**: Claude `DISABLE_TELEMETRY=1` (das schaltet auch Claude Code Remote Control ab) sowie die Nutzungsstatistiken von Gemini, Qwen, Codex und Grok. Setzen Sie `telemetry: true`, um die Vendor-Standards beizubehalten.
 - **Claude-Code-Einstellungen**: Nicht gesetzte Schlüssel in `.claude/settings.json` werden ergänzt, darunter `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` sowie env-Flags, die Auto Memory, Adaptive Thinking, Fehlerberichte und die eingebauten Git-Anweisungen abschalten. Werte, die Sie bereits gesetzt haben, bleiben erhalten.
@@ -156,7 +155,6 @@ Nach der Installation enthält Ihr Projekt:
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | Nein | `bridge` teilt einen projektweiten Serena-Server und ist der Standard; `stdio` aktiviert einen Prozess pro Sitzung. |
 | `serena.auto_update` | boolean | Nein | Ob `oma update` Serena aktualisiert. Standard: `true`. |
 
-> **Konfigurationsformat:** Eine gültige `.agents/oma-config.cue` wird als gemeinsame Konfiguration ausgewertet. Wenn die Auswertung der gemeinsamen CUE-Datei fehlschlägt, kann der Loader auf `.agents/oma-config.yaml` zurückfallen; ein lokales Overlay (`oma-config.local.cue` oder `.yaml`) ist optional, eine ungültige lokale Absicht ist jedoch fatal. `OMA_MODEL_PRESET` überschreibt den Dateiwert für den aktuellen Prozess.
+> **Konfigurationsformat:** OMA liest die gemeinsame Konfiguration aus `.agents/oma-config.yaml`. Lokale Einstellungen stehen in `.agents/oma-config.local.yaml`. Install, Link und Update tragen die Datei in `.gitignore` ein. Eine fehlerhafte lokale Datei bricht das Laden der Konfiguration ab. `OMA_MODEL_PRESET` überschreibt den Dateiwert für den aktuellen Prozess.
 
 ### Vendor-Auflösung
 
@@ -375,7 +373,7 @@ Dieser Befehl prüft:
 - Symlinks und Hook-Skripte zeigen auf gültige Ziele.
 - Hooks sind in den Vendor-Einstellungsdateien korrekt konfiguriert.
 - Ausgewählte Code-Intelligence- und Memory-Provider sind erreichbar (bei Gortex zusätzlich, ob sich das aktuelle Projekt in der Menge der vom Daemon verfolgten Projekte befindet).
-- `oma-config.cue` / `oma-config.yaml` ist mit den erforderlichen Feldern gültig.
+- `oma-config.yaml` ist mit den erforderlichen Feldern gültig.
 
 Wenn etwas nicht stimmt, nennt `oma doctor` das fehlende oder ungültige Element und trennt Blocker für die erste Aufgabe von Warnungen zu optionalen Integrationen.
 

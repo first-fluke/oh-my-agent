@@ -10,7 +10,7 @@ description: "通过 oma-config.yaml 中的 model_preset 配置每个智能体�
 
 新安装默认使用 `model_preset: auto`。未配置的智能体使用当前供应商的原生智能体定义和模型设置。需要固定模型时选择固定预设；需要其他模型或供应商时覆盖单个智能体。重新安装和更新会保留已有的显式预设。
 
-共享配置位于 `.agents/oma-config.yaml`；如果存在 `.agents/oma-config.cue`，其中的键会覆盖 YAML 中的同名键。可选的 Git 忽略本地文件用于覆盖当前机器的设置。
+OMA 从 `.agents/oma-config.yaml` 读取共享配置。
 
 完整的顶层键和优先级说明请参阅[配置参考](/docs/guide/configuration-reference)。
 
@@ -98,27 +98,15 @@ model_preset: auto
 
 ## 本地配置 {#local-configuration}
 
-在共享配置旁创建 `.agents/oma-config.local.cue` 或 `.agents/oma-config.local.yaml`，两者只能选择**一个**。安装、链接和更新会将这两个路径加入 `.gitignore`；更新即使使用 `--force` 也会保留已有的本地文件。
+请将机器专属设置放在 `.agents/oma-config.local.yaml`。安装、链接和更新命令会将该文件加入 `.gitignore`。
 
-OMA 选择最近的项目配置目录。在该目录内，共享 CUE 中设置的键会覆盖共享 YAML 中的同名键，本地文件覆盖共享值。完整顺序见[优先级表](/docs/guide/oma-config-semantics#precedence-table)。CUE 文件会在合并前独立求值，因此共享的 `model_preset: "auto"` 可以被本地的 `"free"` 替换。对象递归合并；数组、标量和 `null` 替换共享值。本地文件格式错误、本地 CUE 缺少 CUE 可执行文件，或同时存在两种本地格式时都会报错，不会因此改用共享默认值。
+在各个范围内，`oma-config.local.yaml` 优先于 `oma-config.yaml`。 完整顺序见[优先级表](/docs/guide/oma-config-semantics#precedence-table)。 对象递归合并；数组、标量和 `null` 替换共享值。 本地文件无效时，配置加载会停止。
 
 命令选项和受支持的环境变量覆盖优先于生效的文件配置。`oma doctor --profile` 会显示使用了哪些文件。本地文件不会随 Git 克隆或新 worktree 一起传递。Free 模式的子进程继承 `OMA_MODEL_PRESET=free` 和解析后的网关环境，因此嵌套的 OMA 调度会保留该路由；独立启动的会话需要自己的本地配置或环境变量。安装或设置命令保存的设置仍写入共享配置；运行时本地覆盖继续优先。
 
 ## FreeLLMAPI 预设 {#freellmapi-preset}
 
 在共享文件中保留 `model_preset: auto`，然后在本地选择加入：
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-对应的 YAML 文件为：
 
 ```yaml
 # .agents/oma-config.local.yaml

@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-복사한 `.agents/`에 `oma-config.cue`도 들어 있으면, 그 파일에 설정된 키는 모두 이 YAML 파일의 같은 키를 덮어씁니다. 해당 키는 CUE 파일에서 수정하거나 [설정 로딩](./oma-config-semantics.md#precedence-table)을 참고하세요.
-
 ### 4단계: 메모리 디렉토리 초기화
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ oma dashboard web
 
 ### 6. 설정 설치
 
-`installConfigs()`가 `.agents/mcp.json`을 만들고, 사용자가 소유한 `.agents/oma-config.yaml` 또는 `.agents/oma-config.cue`를 부트스트랩합니다. 기존 사용자 파일은 `--force`를 사용하지 않는 한 보존됩니다. `oma update`도 사용자 설정을 유지하고 필요하면 새 최상위 템플릿 키를 덧붙입니다.
+`installConfigs()`가 `.agents/mcp.json`을 만들고, 사용자가 소유한 `.agents/oma-config.yaml`를 부트스트랩합니다. 기존 사용자 파일은 `--force`를 사용하지 않는 한 보존됩니다. `oma update`도 사용자 설정을 유지하고 필요하면 새 최상위 템플릿 키를 덧붙입니다.
 
 ### 7. 스킬 설치
 
@@ -437,7 +434,7 @@ Qwen은 `.agents/skills/`를 직접 읽으므로 OMA는 `.qwen/skills/oma-*` 링
 ## 함께 보기
 
 - [전역 설치](./global-install.md): 모든 프로젝트에 한 번만 설치
-- [설정 로딩](./oma-config-semantics.md): CUE, YAML, 로컬 오버레이가 결합되는 방식
+- [설정 로딩](./oma-config-semantics.md)
 - [에이전트별 모델 설정](./per-agent-models.md): 에이전트마다 모델과 CLI 선택
 - [Codex 훅 신뢰](./codex-hook-trust.md): Codex에서 한 번 거치는 `/hooks` 단계
 - [자동 업데이트](./automated-updates.md): CI에서 설치를 최신 상태로 유지

@@ -181,8 +181,6 @@ model_preset: auto
 EOF
 ```
 
-コピーした `.agents/` に `oma-config.cue` も含まれている場合、そこで設定したキーはこの YAML ファイルの同じキーより優先されます。それらのキーは CUE ファイルで編集するか、[設定の読み込み](./oma-config-semantics.md#precedence-table)を参照してください。
-
 ### Step 4：メモリディレクトリを初期化する
 
 ```bash
@@ -226,8 +224,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -397,7 +394,7 @@ oma dashboard web
 
 ### 6. 設定のインストール
 
-`installConfigs()` は `.agents/mcp.json` を作成し、ユーザーが管理する `.agents/oma-config.yaml` または `.agents/oma-config.cue` を初期化します。`--force` を使わない限り既存のユーザーファイルは保持されます。`oma update` もユーザー設定を保持し、必要に応じて新しいトップレベルのテンプレートキーを追加します。
+`installConfigs()` は `.agents/mcp.json` を作成し、ユーザーが管理する `.agents/oma-config.yaml` を初期化します。`--force` を使わない限り既存のユーザーファイルは保持されます。`oma update` もユーザー設定を保持し、必要に応じて新しいトップレベルのテンプレートキーを追加します。
 
 ### 7. スキルのインストール
 
@@ -438,7 +435,7 @@ CLI パスで説明したとおり、install と update は対話的な同意を
 ## 関連項目
 
 - [グローバルインストール](./global-install.md)：すべてのプロジェクト向けに一度だけインストールする
-- [設定の読み込み](./oma-config-semantics.md)：CUE、YAML、ローカルオーバーレイの組み合わせ方
+- [設定の読み込み](./oma-config-semantics.md)
 - [エージェントごとのモデル設定](./per-agent-models.md)：エージェントごとにモデルと CLI を選ぶ
 - [Codex フックの信頼設定](./codex-hook-trust.md)：Codex で一度だけ必要な `/hooks` の手順
 - [自動更新](./automated-updates.md)：CI からインストールを最新に保つ

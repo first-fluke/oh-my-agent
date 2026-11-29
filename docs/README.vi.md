@@ -103,7 +103,7 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 <details>
 <summary>Những việc installer cũng làm theo mặc định</summary>
 
-- Cài **bun** (bắt buộc). Thử cài **uv**, **Serena** (`uv tool install`) và **CUE** (`brew install cue` hoặc `winget`), và vẫn tiếp tục kèm cảnh báo nếu có cái nào cài thất bại.
+- Cài **bun** (bắt buộc). Thử cài **uv** và **Serena** (`uv tool install`), và vẫn tiếp tục kèm cảnh báo nếu có cái nào cài thất bại.
 - Chọn sẵn browser MCP **Aside** trong phần thiết lập tương tác, và chỉ cài nó bằng `curl -fsSL https://releases.aside.com/install.sh | bash` nếu bạn giữ lựa chọn đó. Bỏ chọn ở bước browser MCP, hoặc đổi sau bằng `oma update mcp`.
 - Dùng **AgentMemory** cho semantic memory: chạy `bun install -g @agentmemory/agentmemory` và đăng ký nó làm login service (launchd, systemd user unit hoặc Windows scheduled task). Chọn provider `none` hoặc đặt `OMA_NO_AGENTMEMORY=1` để bỏ qua.
 - Hỏi trước khi link skill vào các thư mục vendor trong thư mục home (Antigravity, Hermes, Kimi). Khi ở `$HOME` mà không có `--global`, nó sẽ yêu cầu xác nhận.
@@ -393,7 +393,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 <details>
 <summary><strong>Cấu hình và rào chắn an toàn</strong></summary>
 
-- Một file `.agents/oma-config.yaml` thuộc quyền người dùng được giữ nguyên qua các lần cập nhật (chỉ `oma update --force` mới đặt lại nó); các overlay riêng tư `.local.yaml` hoặc `.local.cue` có thể đặt chồng lên trên. `language` đặt ngôn ngữ phản hồi.
+- Một file `.agents/oma-config.yaml` thuộc quyền người dùng được giữ nguyên qua các lần cập nhật (chỉ `oma update --force` mới đặt lại nó); các overlay riêng tư `.local.yaml` có thể đặt chồng lên trên. `language` đặt ngôn ngữ phản hồi.
 - 13 quy tắc dự án (backend, commit, database, debug, design và nhiều hơn nữa) được tải dưới dạng quy tắc native trong Claude Code và Cursor, và được đánh chỉ mục trong khối `AGENTS.md` được quản lý, ghi cho Codex, Qwen Code và Pi.
 - Các bản cập nhật giữ bản sao lưu cấu hình và migration trong `.agents/backup/`; skill và workflow đi kèm được thay thế tại chỗ, nên hãy để các thay đổi cục bộ bên ngoài chúng. `oma uninstall --dry-run` cho thấy những gì sẽ bị gỡ. `first-fluke/oma-update-action@v1` chạy `oma update` trong CI và mở một PR.
 

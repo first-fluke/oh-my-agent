@@ -166,8 +166,8 @@
     },
     {
       "path": ".agents/hooks/core/fs-utils.ts",
-      "sha256": "13d87885bbc8a0dc96b5ef50507035a9d70aa0b5c3d0d890a019955518ea28b1",
-      "size": 2824
+      "sha256": "7482ae97f2d93ade2719601c1996bfc6bd2cea036090c333904eef7ad7f535d1",
+      "size": 2778
     },
     {
       "path": ".agents/hooks/core/hook-output.ts",
@@ -191,8 +191,8 @@
     },
     {
       "path": ".agents/hooks/core/memory-adapter.ts",
-      "sha256": "5ebdc74a12ba7b25910f32efb973bc0a561c871c3283f3e7da981d0b6a96e8c7",
-      "size": 1820
+      "sha256": "cd4fdcae6a162bd85c780499dfafc9a510698b2857f0406a8cad5990d6514290",
+      "size": 1697
     },
     {
       "path": ".agents/hooks/core/oma-home.ts",
@@ -393,11 +393,6 @@
       "path": ".agents/mcp_config.json",
       "sha256": "fec7d71608a3094b843f0a4ea514ad69b3b72102288a4b9fe4cf5a04931fbadc",
       "size": 369
-    },
-    {
-      "path": ".agents/oma-config.cue",
-      "sha256": "efb33a40609a599eb7082ff349666d2e6cc2797b03f2b0c007d34b875dc0f8f5",
-      "size": 15091
     },
     {
       "path": ".agents/oma-config.yaml",
@@ -2226,6 +2221,6 @@
   "metadata": {
     "skillCount": 32,
     "workflowCount": 25,
-    "totalFiles": 443
+    "totalFiles": 442
   }
 }

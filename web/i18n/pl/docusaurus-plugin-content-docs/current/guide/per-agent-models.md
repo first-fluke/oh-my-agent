@@ -10,7 +10,7 @@ description: Skonfiguruj model AI używany przez każdego agenta za pomocą mode
 
 `model_preset: auto` jest domyślną wartością dla nowych instalacji. Nieskonfigurowane agenty używają natywnych definicji agentów i ustawień modeli bieżącego vendora. Wybierz stały preset, aby przypiąć modele, albo nadpisz pojedyncze agenty, gdy potrzebujesz innego modelu lub vendora. Istniejące jawne presety są zachowywane przy ponownej instalacji i aktualizacji.
 
-Współdzielona konfiguracja znajduje się w `.agents/oma-config.yaml` oraz, jeśli istnieje, w `.agents/oma-config.cue`, którego klucze nadpisują te same klucze YAML. Opcjonalny plik lokalny ignorowany przez Git nadpisuje ustawienia na Twoim komputerze.
+OMA odczytuje wspólną konfigurację z `.agents/oma-config.yaml`.
 
 Pełny wykaz kluczy najwyższego poziomu i zasad priorytetu znajdziesz w [konfiguracji referencyjnej](/docs/guide/configuration-reference).
 
@@ -98,27 +98,15 @@ Przy `auto` OMA używa natywnej ścieżki subagentów bieżącego runtime’u, g
 
 ## Konfiguracja lokalna
 
-Utwórz **jeden** z plików `.agents/oma-config.local.cue` albo `.agents/oma-config.local.yaml` obok konfiguracji współdzielonej. Install, link i update dodają obie ścieżki do `.gitignore`; update zachowuje istniejące pliki lokalne, także z `--force`.
+Ustawienia właściwe dla komputera zapisz w `.agents/oma-config.local.yaml`. Instalacja, linkowanie i aktualizacja dodają ten plik do `.gitignore`.
 
-OMA wybiera najbliższy katalog konfiguracji projektu. W tym katalogu klucze ustawione we współdzielonym CUE nadpisują te same klucze we współdzielonym YAML, a plik lokalny nadpisuje wartości współdzielone. Pełna kolejność znajduje się w [tabeli priorytetów](/docs/guide/oma-config-semantics#precedence-table). Pliki CUE są oceniane niezależnie przed scaleniem, więc współdzielone `model_preset: "auto"` może zostać zastąpione lokalnym `"free"`. Obiekty są scalane rekurencyjnie; tablice, skalary i `null` zastępują wartość współdzieloną. Niepoprawny plik lokalny, brak wykonywalnego CUE dla lokalnego CUE albo obecność obu lokalnych formatów to błąd, a nie zgoda na użycie domyślnych wartości współdzielonych.
+W każdym zakresie ustawienia z `oma-config.local.yaml` mają pierwszeństwo przed `oma-config.yaml`. Pełna kolejność znajduje się w [tabeli priorytetów](/docs/guide/oma-config-semantics#precedence-table). Obiekty są scalane rekurencyjnie; tablice, skalary i `null` zastępują wartość współdzieloną. Nieprawidłowy plik lokalny przerywa wczytywanie konfiguracji.
 
 Opcje poleceń i obsługiwane nadpisania środowiskowe mają pierwszeństwo przed efektywną konfiguracją plikową. `oma doctor --profile` pokazuje, które pliki zostały użyte. Pliki lokalne nie są przenoszone wraz z klonami Git ani nowymi worktree. Podprocesy trybu free dziedziczą `OMA_MODEL_PRESET=free` i rozstrzygnięte środowisko bramy, aby zagnieżdżone uruchomienia OMA zachowały trasę; niezależnie uruchomione sesje potrzebują własnej konfiguracji lokalnej albo środowiska. Ustawienia zapisane przez polecenia install/setup nadal trafiają do konfiguracji współdzielonej; lokalne nadpisanie nadal wygrywa w czasie działania.
 
 ## Preset FreeLLMAPI {#freellmapi-preset}
 
 Pozostaw `model_preset: auto` w pliku współdzielonym i włącz tryb lokalnie:
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-Równoważny plik YAML:
 
 ```yaml
 # .agents/oma-config.local.yaml

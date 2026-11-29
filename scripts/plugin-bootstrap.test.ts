@@ -139,9 +139,7 @@ if [ "\${FIXTURE_INCOMPLETE:-0}" != 1 ]; then
     done
   fi
   printf '{"version":"fixture-version"}\\n' > .agents/skills/_version.json
-  if [ "\${FIXTURE_CONFIG:-yaml}" = cue ]; then
-    printf 'package config\\nlanguage: "en"\\n' > .agents/oma-config.cue
-  elif [ "\${FIXTURE_CONFIG:-yaml}" != missing ]; then
+  if [ "\${FIXTURE_CONFIG:-yaml}" != missing ]; then
     printf 'language: en\\n' > .agents/oma-config.yaml
   fi
 fi`,
@@ -426,13 +424,12 @@ exec "$HOME/.local/bin/oma" "$@"`,
     expect(f.installedProjects()).toEqual([project, project]);
   });
 
-  it("reuses a complete CUE-only project's receipt", () => {
+  it("reuses a complete project's receipt", () => {
     const f = fixture();
     const project = f.project("project");
 
-    expect(f.run(project, { FIXTURE_CONFIG: "cue" }).status).toBe(0);
-    expect(f.run(project, { FIXTURE_CONFIG: "cue" }).status).toBe(0);
-    expect(existsSync(join(project, ".agents/oma-config.yaml"))).toBe(false);
+    expect(f.run(project).status).toBe(0);
+    expect(f.run(project).status).toBe(0);
     expect(f.installedProjects()).toEqual([project]);
   });
 

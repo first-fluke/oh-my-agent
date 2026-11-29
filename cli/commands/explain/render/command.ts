@@ -175,8 +175,8 @@ export async function runExplainRender(
   const cwd = opts.cwd ?? process.cwd();
   const label = draftLabel(opts);
   const json = opts.json === true;
-  // Resolved once: config loading can shell out to `cue`, and the file name
-  // must match the date stamped into the page even across midnight.
+  // Resolved once so the file name matches the date stamped into the page
+  // even across midnight.
   const date = artifactDate(cwd);
   const renderOptions: RenderOptions = {
     template: opts.template,

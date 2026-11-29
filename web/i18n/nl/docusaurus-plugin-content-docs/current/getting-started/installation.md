@@ -58,7 +58,6 @@ De bootstrap gaat door na fouten met optionele dependencies en geeft vervolgcomm
 
 - **Aside-browser-MCP**: vooraf geselecteerd in de interactieve setup en, als hij ontbreekt, geïnstalleerd met `curl -fsSL https://releases.aside.com/install.sh | bash`, maar alleen als je hem geselecteerd laat. Deselecteer hem in de browser-MCP-stap of later met `oma update mcp`.
 - **AgentMemory-service**: `bun install -g @agentmemory/agentmemory`, geregistreerd als login-service (launchd, systemd-user-unit of geplande taak in Windows).
-- **CUE**: geïnstalleerd door het bootstrapscript met `brew install cue` (macOS/Linux) of `winget` (Windows), en opnieuw door `oma install` als Serena de code-intelligence-provider is.
 - **Schrijft buiten het project**: `~/.claude.json` (markeert het project als vertrouwde Claude Code-workspace), `~/.serena/` (OMA-context, minimale antwoordgrootte, projectregistratie), `~/.cursor/cli-config.json` (zet de commit-attributie van Cursor uit), `~/.grok/config.toml` (telemetrie) en `~/.gemini/antigravity-cli/` (HUD), elk alleen voor een geselecteerde vendor. Voordat skills worden gelinkt in vendormappen in je homedirectory (Antigravity, Hermes, Kimi), wordt eerst gevraagd.
 - **Telemetrie-opt-outs**: Claude `DISABLE_TELEMETRY=1` (dit zet ook Claude Code Remote Control uit) en de gebruiksstatistieken van Gemini, Qwen, Codex en Grok. Stel `telemetry: true` in om de standaardinstellingen van de vendors te behouden.
 - **Claude Code-instellingen**: niet-ingestelde sleutels in `.claude/settings.json` worden aangevuld, waaronder `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` en env-flags die auto memory, adaptive thinking, foutrapportage en de ingebouwde git-instructies uitzetten. Waarden die je al hebt ingesteld, blijven behouden.
@@ -156,7 +155,6 @@ Na de installatie bevat je project:
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | Nee | `bridge` deelt een project-Serena-server en is de standaard; `stdio` kiest voor één proces per sessie. |
 | `serena.auto_update` | boolean | Nee | Of `oma update` Serena bijwerkt. Standaard: `true`. |
 
-> **Configuratieformaat:** Een geldige `.agents/oma-config.cue` wordt als gedeelde configuratie geëvalueerd. Als de gedeelde CUE-evaluatie mislukt, kan de loader terugvallen op `.agents/oma-config.yaml`; een lokale overlay (`oma-config.local.cue` of `.yaml`) is optioneel, maar een ongeldige lokale intentie is fataal. `OMA_MODEL_PRESET` overschrijft de bestandswaarde voor het huidige proces.
+> **Configuratieformaat:** OMA leest de gedeelde configuratie uit `.agents/oma-config.yaml`. Gebruik `.agents/oma-config.local.yaml` voor instellingen op je machine. Install, link en update voegen dit bestand toe aan `.gitignore`. Een ongeldig lokaal bestand stopt het laden van de configuratie. `OMA_MODEL_PRESET` overschrijft de bestandswaarde voor het huidige proces.
 
 ### Vendorresolutie {#vendor-resolution}
 
@@ -375,7 +373,7 @@ Dit commando controleert:
 - Of symlinks en hookscripts naar geldige doelen wijzen
 - Of hooks correct zijn geconfigureerd in de instellingenbestanden van de vendor
 - Of de geselecteerde code-intelligence- en memoryproviders bereikbaar zijn (bij Gortex ook of het huidige project zich in de getrackte set van de daemon bevindt)
-- Of `oma-config.cue` / `oma-config.yaml` geldig is en de vereiste velden bevat
+- Of `oma-config.yaml` geldig is en de vereiste velden bevat
 
 Als er iets mis is, identificeert `oma doctor` het ontbrekende of ongeldige onderdeel en maakt het onderscheid tussen blokkades voor de eerste taak en waarschuwingen over optionele integraties.
 

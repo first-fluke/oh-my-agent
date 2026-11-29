@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **Dispatch модели для агента:** вендор, модель и effort каждой роли берутся из `.agents/oma-config.yaml` (или `.agents/oma-config.cue` с необязательным overlay `.local`). При `model_preset: auto` — значении по умолчанию для новых установок — роли без переопределения в `agents:` следуют нативным настройкам агента и модели текущего runtime; `model_preset: free` всегда выполняет dispatch через `oma agent spawn`. Подробности конфигурации — в [Моделях по агентам](../guide/per-agent-models.md); для просмотра активной матрицы используйте [`oma doctor --profile`](../cli-interfaces/commands.md#doctor).
+> **Dispatch модели для агента:** вендор, модель и effort каждой роли берутся из `.agents/oma-config.yaml`. При `model_preset: auto` — значении по умолчанию для новых установок — роли без переопределения в `agents:` следуют нативным настройкам агента и модели текущего runtime; `model_preset: free` всегда выполняет dispatch через `oma agent spawn`. Подробности конфигурации — в [Моделях по агентам](../guide/per-agent-models.md); для просмотра активной матрицы используйте [`oma doctor --profile`](../cli-interfaces/commands.md#doctor).
 
 ---
 

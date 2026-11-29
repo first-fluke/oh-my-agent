@@ -10,7 +10,7 @@ description: "Configurez le modèle d'IA utilisé par chaque agent via model_pre
 
 `model_preset: auto` est la valeur par défaut des nouvelles installations. Les agents non configurés utilisent les définitions d'agents et les réglages de modèle natifs du fournisseur courant. Choisissez un preset fixe pour imposer des modèles, ou surchargez des agents individuels lorsqu'un autre modèle ou fournisseur est nécessaire. Les presets explicites existants sont conservés lors d'une réinstallation ou d'une mise à jour.
 
-La configuration partagée se trouve dans `.agents/oma-config.yaml` et, s'il existe, dans `.agents/oma-config.cue`, dont les clés remplacent les mêmes clés du YAML. Un fichier local facultatif, ignoré par Git, surcharge les réglages pour votre machine.
+OMA lit la configuration partagée dans `.agents/oma-config.yaml`.
 
 Pour connaître toutes les clés de premier niveau et la précédence, consultez la [référence de configuration](/docs/guide/configuration-reference).
 
@@ -96,27 +96,15 @@ Avec `auto`, OMA utilise le chemin de sous-agent natif du runtime courant lorsqu
 
 ## Configuration locale
 
-Créez **un seul** fichier parmi `.agents/oma-config.local.cue` et `.agents/oma-config.local.yaml` à côté de la configuration partagée. Install, link et update ajoutent les deux chemins à `.gitignore` ; update conserve les fichiers locaux existants, y compris avec `--force`.
+Utilisez `.agents/oma-config.local.yaml` pour les réglages de votre machine. Les commandes d’installation, de liaison et de mise à jour ajoutent ce fichier à `.gitignore`.
 
-OMA sélectionne le répertoire de configuration du projet le plus proche. Dans ce répertoire, les clés définies dans le CUE partagé remplacent les mêmes clés du YAML partagé, et le fichier local surcharge les valeurs partagées. L'ordre complet figure dans la [table de précédence](/docs/guide/oma-config-semantics#precedence-table). Les fichiers CUE sont évalués séparément avant la fusion : un `model_preset: "auto"` partagé peut donc être remplacé par `"free"` dans le fichier local. Les objets sont fusionnés récursivement ; les tableaux, scalaires et `null` remplacent la valeur partagée. Un fichier local mal formé, un exécutable CUE manquant pour un CUE local ou la présence des deux formats locaux est une erreur, et ne permet pas de revenir aux valeurs par défaut partagées.
+Dans chaque périmètre, `oma-config.local.yaml` prime sur `oma-config.yaml`. L'ordre complet figure dans la [table de précédence](/docs/guide/oma-config-semantics#precedence-table). Les objets sont fusionnés récursivement ; les tableaux, scalaires et `null` remplacent la valeur partagée. Un fichier local invalide interrompt le chargement de la configuration.
 
 Les options de commande et les surcharges d'environnement prises en charge ont priorité sur la configuration effective des fichiers. `oma doctor --profile` indique les fichiers utilisés. Les fichiers locaux ne sont pas transportés par les clones Git ni les nouveaux worktrees. Les sous-processus en mode free héritent de `OMA_MODEL_PRESET=free` et de l'environnement de passerelle résolu afin que les sous-processus OMA imbriqués conservent la route ; les sessions lancées indépendamment doivent avoir leur propre configuration locale ou leur propre environnement. Les réglages enregistrés par les commandes d'installation et de configuration ciblent toujours la configuration partagée ; une surcharge locale reste prioritaire à l'exécution.
 
 ## Preset FreeLLMAPI {#freellmapi-preset}
 
 Conservez `model_preset: auto` dans le fichier partagé et activez le mode localement :
-
-```cue
-// .agents/oma-config.local.cue
-model_preset: "free"
-providers: free: {
-    base_url:      "http://127.0.0.1:31415/v1"
-    api_key_env:   "FREELLM_API_KEY"
-    default_model: "auto"
-}
-```
-
-Le fichier YAML équivalent est :
 
 ```yaml
 # .agents/oma-config.local.yaml

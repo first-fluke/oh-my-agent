@@ -58,7 +58,6 @@ Bootstrap продолжает работу после сбоев необяза
 
 - **Browser MCP Aside**: заранее выбран в интерактивной настройке и, если отсутствует, устанавливается через `curl -fsSL https://releases.aside.com/install.sh | bash`, но только если вы оставите его выбранным. Снимите выбор на шаге browser MCP или позже через `oma update mcp`.
 - **Служба AgentMemory**: `bun install -g @agentmemory/agentmemory`, регистрируется как служба, запускаемая при входе в систему (launchd, пользовательский unit systemd или запланированная задача Windows).
-- **CUE**: устанавливается bootstrap-скриптом через `brew install cue` (macOS/Linux) или `winget` (Windows) и повторно через `oma install`, если провайдером code intelligence выбран Serena.
 - **Запись вне проекта**: `~/.claude.json` (помечает проект как доверенное рабочее пространство Claude Code), `~/.serena/` (контекст OMA, минимальный размер ответа, регистрация проекта), `~/.cursor/cli-config.json` (отключает атрибуцию коммитов в Cursor), `~/.grok/config.toml` (телеметрия) и `~/.gemini/antigravity-cli/` (HUD), каждый только для выбранного вендора. Перед созданием ссылок на навыки в папках вендоров в домашней директории (Antigravity, Hermes, Kimi) установщик спрашивает разрешения.
 - **Отказ от телеметрии**: Claude `DISABLE_TELEMETRY=1` (это также отключает Claude Code Remote Control) и статистика использования Gemini, Qwen, Codex и Grok. Задайте `telemetry: true`, чтобы оставить настройки вендоров по умолчанию.
 - **Настройки Claude Code**: незаданные ключи в `.claude/settings.json` заполняются, включая `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` и env-флаги, которые отключают auto memory, adaptive thinking, отправку отчётов об ошибках и встроенные инструкции git. Уже заданные вами значения сохраняются.
@@ -156,7 +155,6 @@ claude plugin install oma-frontend@oh-my-agent
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -352,7 +350,7 @@ agents:
 | `serena.mode` | string | Нет | `bridge` использует общий сервер Serena проекта и является режимом по умолчанию; `stdio` выбирает отдельный процесс для каждой сессии. |
 | `serena.auto_update` | boolean | Нет | Обновляет ли `oma update` Serena. По умолчанию: `true`. |
 
-> **Формат конфигурации:** корректный `.agents/oma-config.cue` вычисляется как общая конфигурация. Если вычисление общей CUE-конфигурации завершается ошибкой, загрузчик может перейти к `.agents/oma-config.yaml`; локальный overlay (`oma-config.local.cue` или `.yaml`) необязателен, а некорректное локальное намерение считается фатальной ошибкой. `OMA_MODEL_PRESET` переопределяет значение файла для текущего процесса.
+> **Формат конфигурации:** OMA читает общую конфигурацию из `.agents/oma-config.yaml`. Настройки для своего компьютера храните в `.agents/oma-config.local.yaml`. Установка, привязка и обновление добавляют этот файл в `.gitignore`. Ошибка в локальном файле прерывает загрузку конфигурации. `OMA_MODEL_PRESET` переопределяет значение файла для текущего процесса.
 
 ### Разрешение вендора
 
@@ -375,7 +373,7 @@ oma doctor
 - указывают ли символические ссылки и скрипты хуков на действительные цели
 - правильно ли хуки настроены в файлах настроек вендоров
 - доступны ли выбранные провайдеры code intelligence и памяти (для Gortex также проверяется, входит ли текущий проект в набор, отслеживаемый демоном)
-- корректен ли `oma-config.cue` / `oma-config.yaml` и содержит ли обязательные поля
+- корректен ли `oma-config.yaml` и содержит ли обязательные поля
 
 Если что-то не так, `oma doctor` указывает отсутствующий или некорректный элемент и отделяет блокеры первой задачи от необязательных предупреждений интеграции.
 

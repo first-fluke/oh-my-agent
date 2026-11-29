@@ -6,7 +6,7 @@ description: Locais de configuração do OMA, precedência, chaves tipadas, padr
 
 # Referência de configuração
 
-O OMA lê a configuração de `.agents/oma-config.cue` ou `.agents/oma-config.yaml`. Uma sobreposição local, `.agents/oma-config.local.cue` ou `.agents/oma-config.local.yaml`, é útil para configurações específicas da máquina que não devem entrar no arquivo compartilhado.
+O OMA lê a configuração de `.agents/oma-config.yaml`. Uma sobreposição local, `.agents/oma-config.local.yaml`, é útil para configurações específicas da máquina que não devem entrar no arquivo compartilhado.
 
 Execute isto no projeto cuja configuração você quer inspecionar:
 
@@ -23,8 +23,7 @@ O carregador lê os padrões globais de `$OMA_HOME/.agents/` (padrão
 diretório `.agents/` de projeto mais próximo. Em cada diretório selecionado:
 
 1. `oma-config.yaml` fornece os valores compartilhados.
-2. `oma-config.cue`, quando presente e válido, substitui todas as chaves que define; as chaves YAML que ele não define permanecem. Se o arquivo CUE não puder ser avaliado, o OMA emite um aviso e usa apenas o arquivo YAML.
-3. Um arquivo local (`oma-config.local.cue` ou `.local.yaml`) é mesclado sobre o resultado compartilhado.
+2. Um arquivo local (`oma-config.local.yaml`) é mesclado sobre o resultado compartilhado.
 
 O resultado compartilhado/local do projeto substitui o resultado compartilhado/local global.
 Quando definida, `OMA_MODEL_PRESET` substitui `model_preset` depois de todas as camadas de arquivo.
@@ -57,7 +56,7 @@ As chaves a seguir são lidas pelo schema atual do runtime ou por consumidores d
 | `agents` | ID do agente → `model`, `effort`, `thinking`, `memory` opcionais; `default` → `cli`, `effort`, `thinking`, `memory` | resolução do preset; `default.cli` recorre a `claude` (`codex` para uma rota de provider) | Substituições por agente aplicadas sobre o preset selecionado. `effort` é `none`, `low`, `medium`, `high` ou `xhigh`; `memory` é `user`, `project` ou `local`. `agents.default` preenche esses campos para todo papel que não os define, e o `cli` dele (um de `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) é o vendor usado quando nada mais seleciona um: um runtime não detectado em `auto`, ou uma rota de provider depois de `--vendor`, `OMA_RUNTIME_VENDOR` e do runtime detectado. Um modelo `<provider>/<model-id>` encaminha o papel por esse provider de LLM. |
 | `models` | slug de modelo → mapeamento de CLI | não definido | Definições inline de modelos para CLIs de vendors compatíveis. |
 | `custom_presets` | preset → descrição, `extends` e `agent_defaults` opcionais | não definido | Presets definidos pelo usuário; `extends` pode herdar um preset integrado. |
-| `vendors` | `string[]` de IDs de vendors selecionados (YAML e CUE) | ausente: `oma link` usa todos os vendors vinculáveis, `oma update` usa os vendors cujos diretórios de projeto existem | Seleciona quais integrações de vendors `oma install` e `oma update` projetam. O mapa de capacidades de dispatch fica na configuração de orquestração gerenciada; consulte [Seleção de vendor e metadados de dispatch](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` de IDs de vendors selecionados | ausente: `oma link` usa todos os vendors vinculáveis, `oma update` usa os vendors cujos diretórios de projeto existem | Seleciona quais integrações de vendors `oma install` e `oma update` projetam. O mapa de capacidades de dispatch fica na configuração de orquestração gerenciada; consulte [Seleção de vendor e metadados de dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID de vendor | não definido | Grafia legada de `agents.default.cli`; ainda é lida, e `oma update` a move. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | cada dimensão omitida fica sem limite | Uso de tokens registrado e limites de spawn verificados antes do próximo spawn de agente; consulte [Limites de cota da sessão](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático para hosts de terminal compatíveis, `false`, `1400` | Compara os diagnósticos do Serena antes e depois de edições nativas de arquivo; consulte [Feedback de diagnóstico](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ O template distribuído também contém blocos pertencentes aos consumidores. Su
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Ativa o guard de orçamento de linhas do stop-hook e define o orçamento de código por arquivo. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | o template distribuído habilita conventional commits e proteção de PR, com as listas de coautor e nomes de arquivo do template | Controla a skill SCM, o commit hook e o guard de padrões secretos. Substitua os valores de identidade do template pelos seus antes de habilitar trailers de coautor. |
 
-Esses blocos são aceitos pelo passthrough de configuração e interpretados pelo recurso ou workflow correspondente. O parser de `serena_reaper` lê apenas as chaves snake_case mostradas acima e ignora camelCase. Os templates distribuídos ainda mostram camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), e o schema CUE distribuído rejeita as chaves snake_case dentro do seu bloco de schema (`field not allowed`), portanto defina-as em `oma-config.yaml` ou em uma sobreposição YAML local. Leia o guia do recurso correspondente antes de adicionar chaves aninhadas; esta página não inventa chaves fora dos consumidores listados aqui.
+Esses blocos são aceitos pelo passthrough de configuração e interpretados pelo recurso ou workflow correspondente. O parser de `serena_reaper` lê apenas as chaves snake_case mostradas acima e ignora camelCase. Leia o guia do recurso correspondente antes de adicionar chaves aninhadas; esta página não inventa chaves fora dos consumidores listados aqui.
 
 ## Objetos aninhados exatos {#exact-nested-objects}
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-O carregador de limites verifica primeiro a camada CUE do usuário, depois a camada YAML do usuário e, por fim, o fallback de padrões distribuídos. Antes de um spawn, o OMA verifica `spawn_count`, o total de `tokens` e `per_vendor`, nessa ordem. Um limite é atingido quando o uso é maior ou igual a ele; o OMA bloqueia o próximo spawn e informa qual dimensão venceu.
+Antes de um spawn, o OMA verifica `spawn_count`, o total de `tokens` e `per_vendor`, nessa ordem. Um limite é atingido quando o uso é maior ou igual a ele; o OMA bloqueia o próximo spawn e informa qual dimensão venceu.
 
 O OMA reserva uma estimativa de tokens de entrada quando uma execução começa. Quando uma transcrição nativa suportada fica disponível depois da execução, o uso registrado de entrada, cache e saída substitui essa estimativa sem contar outro spawn. Caso contrário, o registro permanece explicitamente estimado a partir do tamanho do prompt. O uso observado da sessão raiz é marcado como parcial quando subagentes nativos ficam fora do escopo de captura. Os limites de tokens dependem, portanto, das observações disponíveis; eles não interrompem um filho que já está em execução nem garantem um teto de cobrança. `spawn_count` é o limite mais previsível.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Uma lista seleciona exatamente esses vendors, e `vendors: []` não seleciona nenhum. Sem a chave `vendors`, `oma link` aponta para todos os vendors do registro de vendors vinculáveis do OMA, enquanto `oma update` aponta apenas para os vendors cujos diretórios de projeto já existem. A lista controla as projeções de instalação/atualização; ela não é o mapa de capacidades de comando por vendor.
-
-O schema `.agents/oma-config.cue` distribuído tipa `vendors` como a mesma lista (`[...string]`). Templates CUE antigos o tipavam como um objeto `vendors.pi` (`#VendorsConfig`) que nada lê: o dispatch de agentes resolve seus campos de capacidade a partir do registro de orquestração gerenciado abaixo. Se o seu `oma-config.cue` ainda declara `vendors?: #VendorsConfig`, altere para `vendors?: [...string]` antes de colocar ali uma lista de seleção.
 
 O arquivo gerenciado `.agents/skills/oma-orchestration/config/cli-config.yaml` contém esse mapa de capacidades. Cada entrada `vendors.<id>` aceita os seguintes campos:
 

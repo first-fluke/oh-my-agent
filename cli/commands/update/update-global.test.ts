@@ -762,25 +762,24 @@ describe("update --global: _install.json lifecycle", () => {
   });
 
   it.each([false, true])(
-    "preserves local config byte-for-byte during update (force=%s)",
+    "preserves the local config byte-for-byte during update (force=%s)",
     async (force) => {
       const { dir: repoDir } = await tarballState.downloadAndExtract();
-      for (const name of ["oma-config.local.cue", "oma-config.local.yaml"]) {
-        fs.writeFileSync(
-          path.join(tmpDir, ".agents", name),
-          '// personal settings\nmodel_preset: "free"\n',
-        );
-        fs.writeFileSync(
-          path.join(repoDir, ".agents", name),
-          "accidentally included upstream local settings",
-        );
-      }
+      fs.writeFileSync(
+        path.join(tmpDir, ".agents", "oma-config.local.yaml"),
+        '// personal settings\nmodel_preset: "free"\n',
+      );
+      fs.writeFileSync(
+        path.join(repoDir, ".agents", "oma-config.local.yaml"),
+        "accidentally included upstream local settings",
+      );
       await update({ global: true, force, ci: true });
-      for (const name of ["oma-config.local.cue", "oma-config.local.yaml"]) {
-        expect(
-          fs.readFileSync(path.join(tmpDir, ".agents", name), "utf8"),
-        ).toBe('// personal settings\nmodel_preset: "free"\n');
-      }
+      expect(
+        fs.readFileSync(
+          path.join(tmpDir, ".agents", "oma-config.local.yaml"),
+          "utf8",
+        ),
+      ).toBe('// personal settings\nmodel_preset: "free"\n');
     },
   );
 

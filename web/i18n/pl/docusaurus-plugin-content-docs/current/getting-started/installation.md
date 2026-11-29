@@ -58,7 +58,6 @@ Bootstrap kontynuuje działanie po błędach opcjonalnych zależności i podaje 
 
 - **Browser MCP Aside**: wstępnie zaznaczony w interaktywnej konfiguracji i, jeśli go brakuje, instalowany przez `curl -fsSL https://releases.aside.com/install.sh | bash`, ale tylko wtedy, gdy zostawisz go zaznaczonego. Odznacz go w kroku wyboru browser MCP albo później przez `oma update mcp`.
 - **Usługa AgentMemory**: `bun install -g @agentmemory/agentmemory`, rejestrowana jako usługa logowania (launchd, jednostka użytkownika systemd albo zaplanowane zadanie Windows).
-- **CUE**: instalowany przez skrypt bootstrapu poleceniem `brew install cue` (macOS/Linux) albo `winget` (Windows), a ponownie przez `oma install`, gdy Serena jest dostawcą inteligencji kodu.
 - **Zapisy poza projektem**: `~/.claude.json` (oznacza projekt jako zaufany workspace Claude Code), `~/.serena/` (kontekst OMA, minimalny rozmiar odpowiedzi, rejestracja projektu), `~/.cursor/cli-config.json` (wyłącza atrybucję commitów w Cursorze), `~/.grok/config.toml` (telemetria) i `~/.gemini/antigravity-cli/` (HUD), każdy tylko dla wybranego dostawcy. Przed podlinkowaniem umiejętności do folderów dostawców w katalogu domowym (Antigravity, Hermes, Kimi) instalator pyta o zgodę.
 - **Rezygnacja z telemetrii**: Claude `DISABLE_TELEMETRY=1` (to wyłącza też Claude Code Remote Control) oraz statystyki użycia Gemini, Qwen, Codex i Grok. Ustaw `telemetry: true`, aby zachować domyślne ustawienia dostawców.
 - **Ustawienia Claude Code**: nieustawione klucze w `.claude/settings.json` są uzupełniane, w tym `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` oraz flagi env, które wyłączają auto memory, adaptive thinking, raportowanie błędów i wbudowane instrukcje git. Wartości ustawione wcześniej zostają zachowane.
@@ -156,7 +155,6 @@ Po instalacji projekt będzie zawierał:
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -185,7 +183,6 @@ Po instalacji projekt będzie zawierał:
 ```
 
 Instalator tworzy katalogi dostawców tylko dla wybranych hostów. Źródło hooków pozostaje w `.agents/hooks/core/`; wygenerowane pliki dostawcy są wynikami integracji. W starszych projektach Serena może także używać starszego katalogu `.serena/memories/`.
-
 
 ---
 
@@ -353,12 +350,11 @@ agents:
 | `serena.mode` | string | Nie | `bridge` współdzieli serwer Serena projektu i jest domyślne; `stdio` wybiera jeden proces na sesję. |
 | `serena.auto_update` | boolean | Nie | Czy `oma update` aktualizuje Serenę. Domyślnie: `true`. |
 
-> **Format konfiguracji:** Prawidłowy `.agents/oma-config.cue` jest oceniany jako konfiguracja współdzielona. Jeśli ocena współdzielonego CUE zakończy się niepowodzeniem, loader może przejść do `.agents/oma-config.yaml`; lokalna nakładka (`oma-config.local.cue` lub `.yaml`) jest opcjonalna, a nieprawidłowa intencja lokalna jest błędem krytycznym. `OMA_MODEL_PRESET` nadpisuje wartość pliku dla bieżącego procesu.
+> **Format konfiguracji:** OMA odczytuje wspólną konfigurację z `.agents/oma-config.yaml`. Ustawienia właściwe dla komputera zapisz w `.agents/oma-config.local.yaml`. Instalacja, linkowanie i aktualizacja dodają ten plik do `.gitignore`. Nieprawidłowy plik lokalny przerywa wczytywanie konfiguracji. `OMA_MODEL_PRESET` nadpisuje wartość pliku dla bieżącego procesu.
 
 ### Rozstrzyganie dostawcy {#vendor-resolution}
 
 Podczas uruchamiania agenta CLI rozstrzyga ustawienia w tej kolejności: `agents.<id>`, wybrany `model_preset`, zapasowa konfiguracja orkiestratora presetu, a następnie `agents.default.cli`. Przy `model_preset: auto` model dostarcza natywna konfiguracja bieżącego runtime'u; nieznany runtime przechodzi do `agents.default.cli`. Pełną macierz opisano w [Modelach per agent](../guide/per-agent-models.md).
-
 
 ---
 
@@ -377,7 +373,7 @@ To polecenie sprawdza:
 - czy dowiązania symboliczne i skrypty hooków wskazują prawidłowe cele
 - czy hooki są prawidłowo skonfigurowane w plikach ustawień dostawcy
 - czy wybrani dostawcy inteligencji kodu i pamięci są osiągalni (przy Gortex także to, czy bieżący projekt należy do zbioru śledzonego przez demona)
-- czy `oma-config.cue` / `oma-config.yaml` jest prawidłowy i zawiera wymagane pola
+- czy `oma-config.yaml` jest prawidłowy i zawiera wymagane pola
 
 Jeśli coś jest nie tak, `oma doctor` identyfikuje brakujący lub nieprawidłowy element i oddziela blokery pierwszego zadania od ostrzeżeń o opcjonalnych integracjach.
 

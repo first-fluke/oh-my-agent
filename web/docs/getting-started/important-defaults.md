@@ -16,7 +16,7 @@ Defaults are selected to make a first project usable while keeping user-owned co
 
 | Area | Default | Consequence | Override |
 |---|---|---|---|
-| Response language | Saved language, otherwise system language; `en` fallback | Install detects the language without prompting. Regional locales map to a supported base language, such as `ko_KR.UTF-8` → `ko`; unsupported locales use `en`. The user's prompt language takes priority over this setting. | `language` in `.agents/oma-config.yaml` or `.cue` |
+| Response language | Saved language, otherwise system language; `en` fallback | Install detects the language without prompting. Regional locales map to a supported base language, such as `ko_KR.UTF-8` → `ko`; unsupported locales use `en`. The user's prompt language takes priority over this setting. | `language` in `.agents/oma-config.yaml` |
 | Model routing ([model preset](./glossary.md#model-preset)) | `auto` | The current runtime's native agent configuration is used. Unknown runtimes fall back to `agents.default.cli` when set. | `model_preset`, `agents.default.cli`, or `agents.<id>` |
 | Skill content ([skill preset](./glossary.md#skill-preset)) | Interactive selection; `all` for unattended setup unless `--preset` is given | A preset selects skills. Shared files, all workflow and agent definitions, hooks, and provider setup remain part of the runtime install; other existing skills are retained. | `oma install --preset <name>`; see [preset limits](./installation.md#presets) |
 | Code intelligence ([capability provider](./glossary.md#capability-provider)) | `serena` | A fresh install tries to install Serena and wires its MCP configuration. | `providers.code_intelligence: gortex` or `serena` |
@@ -37,12 +37,7 @@ The provider names and defaults come from the runtime loaders and installer prom
 
 ## Configuration precedence
 
-OMA loads global defaults from `$OMA_HOME/.agents/` (default `~/.oma/.agents/`),
-then overlays the nearest project `.agents/` shared config and its local file.
-Different ancestor project roots are not merged. Within either scope,
-`oma-config.cue` is preferred, with YAML as fallback; keep only one local overlay
-(`oma-config.local.cue` or `.yaml`). `OMA_MODEL_PRESET` overrides `model_preset`
-after file loading. Invalid local configuration stops loading.
+OMA loads global defaults from `$OMA_HOME/.agents/` (default `~/.oma/.agents/`), then overlays the nearest project `.agents/` shared config and its local file. Different ancestor project roots are not merged. `OMA_MODEL_PRESET` overrides `model_preset` after file loading. Invalid local configuration stops loading. Within each scope, `oma-config.local.yaml` overrides `oma-config.yaml`.
 
 Model routing has two special cases before the fixed-preset order:
 
@@ -75,6 +70,6 @@ The default telemetry setting is opt-out. Setting `telemetry: true` removes OMA'
 | Serena tools time out | `oma doctor` and the provider section | Try `serena.mode: stdio`; if memory pressure is the issue, preview with `oma serena reap --dry-run`. |
 | A [persistent workflow](./glossary.md#persistent-workflow) will not stop | `.agents/state/*-state.json` | Say `workflow done`; inspect the state file only when the workflow did not clean up. |
 | A scheduled reaper does nothing | `oma doctor` Serena Reaper section | Set `serena_reaper.enabled: true`, then run `oma serena reaper enable`. |
-| Local config breaks startup | `oma doctor` error path | Fix or remove the local overlay; do not create both `.cue` and `.yaml` overlays. |
+| Local config breaks startup | `oma doctor` error path | Fix or remove the local overlay. |
 
 Continue with [Installation](./installation.md), [Per-Agent Models](../guide/per-agent-models.md), or [OMA configuration semantics](../guide/oma-config-semantics.md). For problems not listed here, see [Troubleshooting](../guide/troubleshooting.md).

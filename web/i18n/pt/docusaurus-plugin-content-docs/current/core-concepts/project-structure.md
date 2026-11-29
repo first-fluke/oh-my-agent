@@ -16,7 +16,7 @@ A árvore abaixo mostra em detalhe os recursos compartilhados e as skills de dom
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 Este é o diretório central. Tudo de que os agentes precisam fica aqui. É o único diretório que importa para o comportamento dos agentes; todos os outros diretórios são derivados dele.
 
-### oma-config.cue e oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: arquivo central de configuração com:
 - `language`: código do idioma de resposta (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ Este é o diretório central. Tudo de que os agentes precisam fica aqui. É o ú
 - `models`: slugs de modelo definidos opcionalmente pelo usuário
 - `custom_presets`: presets definidos pelo usuário, com `extends:` opcional
 
-Esta lista cobre as chaves mais comuns. Consulte a [referência de configuração](../guide/configuration-reference.md) para ver as chaves compatíveis, seus tipos e valores padrão, e a [semântica do oma-config](../guide/oma-config-semantics.md) para entender como os arquivos `.cue`, `.yaml` e o overlay local se combinam.
+Esta lista cobre as chaves mais comuns. Consulte a [referência de configuração](../guide/configuration-reference.md) para ver as chaves compatíveis, seus tipos e valores padrão, e a [semântica do oma-config](../guide/oma-config-semantics.md) para entender como os arquivos `.yaml` e o overlay local se combinam.
 
 ### skills/
 

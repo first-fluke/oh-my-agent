@@ -181,8 +181,6 @@ model_preset: auto
 EOF
 ```
 
-Si le `.agents/` copié contient aussi `oma-config.cue`, chaque clé qui y est définie remplace la même clé de ce fichier YAML. Modifiez le fichier CUE pour ces clés, ou consultez [Chargement de la configuration](./oma-config-semantics.md#precedence-table).
-
 ### Étape 4 : initialiser le répertoire mémoire
 
 ```bash
@@ -226,8 +224,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -397,7 +394,7 @@ L'installateur télécharge la dernière archive de publication depuis les relea
 
 ### 6. Installation de la configuration
 
-`installConfigs()` crée `.agents/mcp.json` et initialise la configuration appartenant à l'utilisateur `.agents/oma-config.yaml` ou `.agents/oma-config.cue`. Les fichiers utilisateur existants sont conservés sauf avec `--force` ; `oma update` conserve également la configuration utilisateur et ajoute, si nécessaire, les nouvelles clés de premier niveau du modèle.
+`installConfigs()` crée `.agents/mcp.json` et initialise la configuration appartenant à l'utilisateur `.agents/oma-config.yaml`. Les fichiers utilisateur existants sont conservés sauf avec `--force` ; `oma update` conserve également la configuration utilisateur et ajoute, si nécessaire, les nouvelles clés de premier niveau du modèle.
 
 ### 7. Installation des compétences
 
@@ -436,7 +433,7 @@ Comme indiqué dans la voie CLI, install/update peuvent configurer les réglages
 ## Voir aussi
 
 - [Installation globale](./global-install.md) : installer une fois pour tous les projets
-- [Chargement de la configuration](./oma-config-semantics.md) : comment se combinent CUE, YAML et les surcouches locales
+- [Chargement de la configuration](./oma-config-semantics.md)
 - [Configuration des modèles par agent](./per-agent-models.md) : choisir le modèle et la CLI de chaque agent
 - [Confiance accordée aux hooks Codex](./codex-hook-trust.md) : l'étape `/hooks` unique pour Codex
 - [Mises à jour automatisées](./automated-updates.md) : maintenir l'installation à jour depuis la CI

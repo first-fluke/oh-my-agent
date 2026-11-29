@@ -192,17 +192,16 @@ describe("auto dispatch integration", () => {
     expect(getExistingPreset(root)).toBe("antigravity");
   });
 
-  it("patches the CUE project preset without changing its schema alternatives", () => {
-    const cuePath = join(root, ".agents", "oma-config.cue");
+  it("patches the project preset into the shared YAML", () => {
+    const yamlPath = join(root, ".agents", "oma-config.yaml");
     writeFileSync(
-      cuePath,
-      '#OmaConfig: {\n  model_preset: "antigravity" | "codex" | string\n}\n#OmaConfig & {\n  language: "en"\n  model_preset: "antigravity" // project selection\n}\n',
+      yamlPath,
+      "language: en\nmodel_preset: antigravity # project selection\n",
     );
     patchUserConfig(root, "ko", "auto", ["codex"]);
-    const content = readFileSync(cuePath, "utf8");
-    expect(content).toContain('model_preset: "antigravity" | "codex" | string');
-    expect(content).toContain('model_preset: "auto" // project selection');
-    expect(content).toContain('language: "ko"');
+    const content = readFileSync(yamlPath, "utf8");
+    expect(content).toContain("model_preset: auto # project selection");
+    expect(content).toContain("language: ko");
   });
 });
 

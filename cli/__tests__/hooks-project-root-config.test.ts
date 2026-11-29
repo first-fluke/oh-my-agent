@@ -4,7 +4,7 @@
  * - A monorepo sub-package with its own install is one root for both
  *   `oma goal:set` (CLI) and the Stop hook (dispatch), so the goal contract
  *   the CLI writes is the state the hook enforces.
- * - Handlers see the dispatcher's config (CUE + local overlay aware), never a
+ * - Handlers see the dispatcher's config (local overlay aware), never a
  *   parent / global install's config, and a broken config never disables them.
  */
 
@@ -20,11 +20,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-
-const cueData = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
-vi.mock("../utils/cue.js", () => ({
-  evaluateCueFile: vi.fn(() => ({ success: true, data: cueData.value })),
-}));
 
 const { runHookDispatch } = await import("../commands/hook/dispatch.js");
 const { registerGoal } = await import("../commands/goal/command.js");
@@ -67,7 +62,6 @@ beforeEach(() => {
   vi.stubEnv("OMA_STATE_HOME", join(root, "state-home"));
   vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
   vi.stubEnv("CLAUDE_PROJECT_DIR", "");
-  cueData.value = {};
   vi.spyOn(process.stderr, "write").mockImplementation(() => true);
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
@@ -162,23 +156,27 @@ describe("dispatcher config reaches the handlers", () => {
     expect(stop.output).toContain("packages/lib/big.ts");
   });
 
-  it("honors providers set only in oma-config.cue", async () => {
-    write(join(project, ".agents", "oma-config.cue"), "package config\n");
-    cueData.value = { providers: { code_intelligence: "gortex" } };
+  it("honors providers set only in the local overlay", async () => {
+    write(join(project, ".agents", "oma-config.yaml"), "language: en\n");
+    write(
+      join(project, ".agents", "oma-config.local.yaml"),
+      "providers:\n  code_intelligence: gortex\n",
+    );
     const primed = await dispatch("UserPromptSubmit", project, {
       prompt: "hello",
     });
     expect(primed.output).toContain("[OMA GORTEX PRIMER]");
 
-    cueData.value = { providers: { code_intelligence: "serena" } };
+    write(
+      join(project, ".agents", "oma-config.local.yaml"),
+      "providers:\n  code_intelligence: serena\n",
+    );
     expect((await grep(project)).output).toContain("code-intelligence-guard");
 
-    cueData.value = {
-      providers: {
-        code_intelligence: "serena",
-        code_intelligence_guard: "off",
-      },
-    };
+    write(
+      join(project, ".agents", "oma-config.local.yaml"),
+      "providers:\n  code_intelligence: serena\n  code_intelligence_guard: off\n",
+    );
     expect((await grep(project)).output).toBe("");
   });
 
@@ -196,8 +194,7 @@ describe("dispatcher config reaches the handlers", () => {
 
   it("keeps the handlers running when the config cannot be loaded", async () => {
     write(join(project, ".agents", "oma-config.yaml"), "language: en\n");
-    write(join(project, ".agents", "oma-config.local.yaml"), "language: en\n");
-    write(join(project, ".agents", "oma-config.local.cue"), "package config\n");
+    write(join(project, ".agents", "oma-config.local.yaml"), "free: {");
 
     const staged = await dispatch("PreToolUse", project, {
       tool_name: "Bash",

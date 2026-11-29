@@ -2,11 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { evaluateCueFile } from "../../utils/cue.js";
 import { collectTimezoneAdvisory } from "./timezone-advisory.js";
-
-// CUE evaluation needs the `cue` binary; the loader only needs its result.
-vi.mock("../../utils/cue.js", () => ({ evaluateCueFile: vi.fn() }));
 
 const roots: string[] = [];
 
@@ -103,53 +99,16 @@ describe("collectTimezoneAdvisory", () => {
     ).toBeNull();
   });
 
-  it("warns for a concrete Asia/Seoul in the shared CUE", () => {
-    const { root, env } = setup({
-      "oma-config.cue":
-        'package config\n\n#G: { timezone?: string }\ntimezone: "Asia/Seoul"\n',
-    });
-    vi.mocked(evaluateCueFile).mockReturnValue({
-      success: true,
-      data: { timezone: "Asia/Seoul" },
-    } as ReturnType<typeof evaluateCueFile>);
-
-    expect(
-      collectTimezoneAdvisory(root, { env, system: "Australia/Sydney" })?.file,
-    ).toBe(join(root, ".agents", "oma-config.cue"));
-  });
-
-  it("points at the YAML when the CUE cannot be evaluated", () => {
-    // Without the cue CLI the loader falls back to oma-config.yaml alone, so
-    // the CUE text's timezone is not what resolves.
+  it("still points at the YAML when a leftover CUE file sits beside it", () => {
     const { root, env } = setup({
       "oma-config.cue": 'package config\n\ntimezone: "Europe/Berlin"\n',
       "oma-config.yaml": "timezone: Asia/Seoul\n",
     });
-    vi.mocked(evaluateCueFile).mockReturnValue({
-      success: false,
-      error: "cue: command not found",
-      missingCli: true,
-    } as ReturnType<typeof evaluateCueFile>);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     expect(
       collectTimezoneAdvisory(root, { env, system: "Australia/Sydney" })?.file,
     ).toBe(join(root, ".agents", "oma-config.yaml"));
     warn.mockRestore();
-  });
-
-  it("points at the YAML when it fills the timezone a CUE omits", () => {
-    const { root, env } = setup({
-      "oma-config.cue": 'package config\n\nlanguage: "ko"\n',
-      "oma-config.yaml": "timezone: Asia/Seoul\n",
-    });
-    vi.mocked(evaluateCueFile).mockReturnValue({
-      success: true,
-      data: { language: "ko" },
-    } as ReturnType<typeof evaluateCueFile>);
-
-    expect(
-      collectTimezoneAdvisory(root, { env, system: "Australia/Sydney" })?.file,
-    ).toBe(join(root, ".agents", "oma-config.yaml"));
   });
 });

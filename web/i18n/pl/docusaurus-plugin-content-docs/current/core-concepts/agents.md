@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **Dispatch modeli per agent:** dostawca, model i nakład rozumowania każdej roli pochodzą z `.agents/oma-config.yaml` (lub `.agents/oma-config.cue`, z opcjonalną nakładką `.local`). Przy `model_preset: auto`, domyślnym dla nowych instalacji, role bez nadpisania `agents:` stosują natywne ustawienia agenta i modelu bieżącego runtime'u; `model_preset: free` zawsze kieruje dispatch przez `oma agent spawn`. Zobacz [Modele per agent](../guide/per-agent-models.md), aby poznać szczegóły konfiguracji, oraz [`oma doctor --profile`](../cli-interfaces/commands.md#doctor), aby sprawdzić bieżącą macierz.
+> **Dispatch modeli per agent:** dostawca, model i nakład rozumowania każdej roli pochodzą z `.agents/oma-config.yaml`. Przy `model_preset: auto`, domyślnym dla nowych instalacji, role bez nadpisania `agents:` stosują natywne ustawienia agenta i modelu bieżącego runtime'u; `model_preset: free` zawsze kieruje dispatch przez `oma agent spawn`. Zobacz [Modele per agent](../guide/per-agent-models.md), aby poznać szczegóły konfiguracji, oraz [`oma doctor --profile`](../cli-interfaces/commands.md#doctor), aby sprawdzić bieżącą macierz.
 
 ---
 

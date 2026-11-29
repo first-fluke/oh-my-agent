@@ -19,7 +19,7 @@ Poursuivez avec la tâche à l’étape 3. Les opérations CLI de la compétence
 
 ### Installer le runtime lorsque nécessaire
 
-L’amorçage du runtime peut préparer `bun`, `uv`, Serena, CUE et la commande globale `oma`. Sélectionnez l’IDE ou le CLI d’IA que vous utilisez déjà ; les intégrations de fournisseurs et de navigateur dépendent des tâches que vous prévoyez d’exécuter.
+L’amorçage du runtime peut préparer `bun`, `uv`, Serena et la commande globale `oma`. Sélectionnez l’IDE ou le CLI d’IA que vous utilisez déjà ; les intégrations de fournisseurs et de navigateur dépendent des tâches que vous prévoyez d’exécuter.
 
 Depuis le répertoire du projet, lancez l’installateur d’amorçage :
 

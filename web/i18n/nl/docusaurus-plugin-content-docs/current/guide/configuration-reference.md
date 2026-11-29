@@ -6,7 +6,7 @@ description: Ondersteunde locaties van OMA-configuratie, voorrang, getypeerde sl
 
 # Configuratiereferentie {#configuration-reference}
 
-OMA leest configuratie uit `.agents/oma-config.cue` of `.agents/oma-config.yaml`. Een lokale overlay, `.agents/oma-config.local.cue` of `.agents/oma-config.local.yaml`, is handig voor machinespecifieke instellingen die niet in het gedeelde bestand mogen komen.
+OMA leest configuratie uit `.agents/oma-config.yaml`. Een lokale overlay, `.agents/oma-config.local.yaml`, is handig voor machinespecifieke instellingen die niet in het gedeelde bestand mogen komen.
 
 Voer dit uit in het project waarvan je de configuratie wilt inspecteren:
 
@@ -23,15 +23,14 @@ De loader leest globale standaardwaarden uit `$OMA_HOME/.agents/` (standaard
 de dichtstbijzijnde `.agents/`-map van een project. In elke geselecteerde map geldt:
 
 1. `oma-config.yaml` levert de gedeelde waarden.
-2. `oma-config.cue` overschrijft, wanneer aanwezig en geldig, elke sleutel die het instelt; YAML-sleutels die het niet instelt, blijven behouden. Als het CUE-bestand niet kan worden geëvalueerd, geeft OMA een waarschuwing en gebruikt het alleen het YAML-bestand.
-3. Eén lokaal bestand (`oma-config.local.cue` of `.local.yaml`) wordt over het gedeelde resultaat samengevoegd.
+2. Eén lokaal bestand (`oma-config.local.yaml`) wordt over het gedeelde resultaat samengevoegd.
 
 Het gedeelde/lokale resultaat van het project overschrijft het globale gedeelde/lokale resultaat.
 `OMA_MODEL_PRESET` overschrijft, wanneer ingesteld, `model_preset` na alle bestandslagen.
 De volledige volgorde, een stroomdiagram en probleemoplossing staan in
 [Configuratie laden](/docs/guide/oma-config-semantics#precedence-table).
 
-Maps worden recursief samengevoegd. Arrays, scalars en `null` vervangen de gedeelde waarde. Beide lokale formaten tegelijk aanhouden is een fout. Een ongeldig lokaal bestand is fataal, zodat een private override niet stilzwijgend kan worden genegeerd.
+Maps worden recursief samengevoegd. Arrays, scalars en `null` vervangen de gedeelde waarde. Een ongeldig lokaal bestand is fataal, zodat een private override niet stilzwijgend kan worden genegeerd.
 
 Verschillende bovenliggende projectroots worden niet samengevoegd. Een lege dichtstbijzijnde
 `.agents/`-map van een project legt die grens nog steeds vast. De buiten gebruik gestelde installatie in `~/.agents/`
@@ -57,7 +56,7 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `agents` | agent-ID → `model`, optioneel `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | resolutie van de preset; `default.cli` valt terug op `claude` (`codex` voor een providerroute) | Overrides per agent boven op de geselecteerde preset. Effort is `none`, `low`, `medium`, `high` of `xhigh`; memory is `user`, `project` of `local`. `agents.default` vult die velden voor elke rol die er zelf geen instelt, en de `cli` daarvan (een van `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) is de vendor wanneer niets anders er een kiest: een niet-gedetecteerde runtime onder `auto`, of een providerroute na `--vendor`, `OMA_RUNTIME_VENDOR` en de gedetecteerde runtime. Een model in de vorm `<provider>/<model-id>` routeert de rol via die LLM-provider. |
 | `models` | modelslug → CLI-koppeling | niet ingesteld | Inline modeldefinities voor ondersteunde vendor-CLI’s. |
 | `custom_presets` | preset → description, optioneel `extends`, `agent_defaults` | niet ingesteld | Door gebruikers gedefinieerde presets; `extends` kan erven van een ingebouwde preset. |
-| `vendors` | `string[]` met geselecteerde vendor-ID’s (YAML en CUE) | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` met geselecteerde vendor-ID’s | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor-ID | niet ingesteld | Verouderde spelling van `agents.default.cli`; wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende agent-spawn worden gecontroleerd; zie [Sessie-quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `1400` | Vergelijkt Serena-diagnostiek vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ Het meegeleverde template bevat ook blokken waarvan de consumer eigenaar is. Hun
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Schakelt de stop-hook voor het regellimiet in en stelt het codebudget per bestand in. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | het meegeleverde template schakelt conventional commits en PR-bescherming in, met de co-author- en bestandslijsten uit het template | Regelt de SCM-skill, commit-hook en guard voor geheime patronen. Vervang de identiteitswaarden uit het template door je eigen waarden voordat je co-author-trailers inschakelt. |
 
-Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feature of workflow geïnterpreteerd. De parser voor `serena_reaper` leest alleen de hierboven getoonde snake_case-sleutels en negeert camelCase. De meegeleverde templates tonen nog camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), en het meegeleverde CUE-schema weigert de snake_case-sleutels binnen zijn schemablok (`field not allowed`), dus stel ze in via `oma-config.yaml` of een lokale YAML-overlay. Lees de bijbehorende featuregids voordat je geneste sleutels toevoegt; deze pagina verzint geen sleutels buiten de hierboven vermelde consumers.
+Deze blokken worden via de configuratiepassthrough geaccepteerd en door hun feature of workflow geïnterpreteerd. De parser voor `serena_reaper` leest alleen de hierboven getoonde snake_case-sleutels en negeert camelCase. Lees de bijbehorende featuregids voordat je geneste sleutels toevoegt; deze pagina verzint geen sleutels buiten de hierboven vermelde consumers.
 
 ## Exacte geneste objecten {#exact-nested-objects}
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-De cap-loader controleert eerst de CUE-laag van de gebruiker, daarna de YAML-laag van de gebruiker en vervolgens de fallback met de meegeleverde standaardwaarden. Voor een spawn controleert OMA in die volgorde `spawn_count`, het totale aantal `tokens` en `per_vendor`. Een limiet is bereikt wanneer het gebruik groter dan of gelijk aan de limiet is; OMA blokkeert de volgende spawn en meldt welke dimensie de grens bepaalde.
+Voor een spawn controleert OMA in die volgorde `spawn_count`, het totale aantal `tokens` en `per_vendor`. Een limiet is bereikt wanneer het gebruik groter dan of gelijk aan de limiet is; OMA blokkeert de volgende spawn en meldt welke dimensie de grens bepaalde.
 
 OMA reserveert bij de start van een run een schatting van de inputtokens. Wanneer na de run een ondersteund native transcript beschikbaar is, vervangt het geregistreerde input-, cache- en outputgebruik die schatting zonder een extra spawn te tellen. Anders blijft het record expliciet geschat op basis van de promptlengte. Waargenomen gebruik van de rootsessie wordt als partial gemarkeerd wanneer native subagenten buiten de vastleggingscope vallen. Tokencaps hangen dus af van de beschikbare waarnemingen; ze onderbreken een al draaiend child-proces niet en garanderen geen factuurlimiet. `spawn_count` is de meest voorspelbare limiet.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Een lijst selecteert precies die vendors, en `vendors: []` selecteert er geen. Zonder sleutel `vendors` richt `oma link` zich op elke vendor in OMA’s register van linkbare vendors, terwijl `oma update` zich alleen richt op vendors waarvan de projectmappen al bestaan. De lijst bepaalt welke install- en updateprojecties worden gemaakt; het is niet de capabilitymap voor vendorcommando’s per vendor.
-
-Het meegeleverde schema `.agents/oma-config.cue` typeert `vendors` als dezelfde lijst (`[...string]`). Oudere CUE-templates typeerden het als een object `vendors.pi` (`#VendorsConfig`) dat niets leest: agentdispatch haalt zijn capabilityvelden uit het beheerde orchestratieregister hieronder. Declareert je `oma-config.cue` nog `vendors?: #VendorsConfig`, verander dat dan in `vendors?: [...string]` voordat je er een selectielijst in zet.
 
 Het beheerde `.agents/skills/oma-orchestration/config/cli-config.yaml` bevat die capabilitymap. Elke invoer `vendors.<id>` ondersteunt de volgende velden:
 

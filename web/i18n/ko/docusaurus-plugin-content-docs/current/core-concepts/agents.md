@@ -107,7 +107,7 @@ flowchart TD
     same -->|no| spawn
 ```
 
-> **에이전트별 모델 디스패치:** 각 역할의 벤더, 모델, 추론 강도는 `.agents/oma-config.yaml`(또는 선택적인 `.local` 오버레이를 포함한 `.agents/oma-config.cue`)에서 정해집니다. 새 설치의 기본값인 `model_preset: auto`에서는 `agents:` 오버라이드가 없는 역할이 현재 런타임의 네이티브 에이전트와 모델 설정을 따르고, `model_preset: free`는 항상 `oma agent spawn`으로 디스패치합니다. 설정 방법은 [에이전트별 모델](../guide/per-agent-models.md)을, 실제 매트릭스 확인은 [`oma doctor --profile`](../cli-interfaces/commands.md#doctor)을 참고하세요.
+> **에이전트별 모델 디스패치:** 각 역할의 벤더, 모델, 추론 강도는 `.agents/oma-config.yaml`에서 정해집니다. 새 설치의 기본값인 `model_preset: auto`에서는 `agents:` 오버라이드가 없는 역할이 현재 런타임의 네이티브 에이전트와 모델 설정을 따르고, `model_preset: free`는 항상 `oma agent spawn`으로 디스패치합니다. 설정 방법은 [에이전트별 모델](../guide/per-agent-models.md)을, 실제 매트릭스 확인은 [`oma doctor --profile`](../cli-interfaces/commands.md#doctor)을 참고하세요.
 
 ---
 

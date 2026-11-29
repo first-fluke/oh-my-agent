@@ -370,8 +370,7 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     return { output: "" };
   }
 
-  // One CUE/local-overlay-aware config load serves every handler and the
-  // semantic-memory selection.
+  // The handlers and semantic-memory selection share one config load.
   const { config, memory } = resolveHookConfig(projectRoot);
   const ctx: HandlerCtx = {
     vendor: handlerVendor,

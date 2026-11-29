@@ -19,7 +19,7 @@ bunx skills use first-fluke/oh-my-agent@oma-scm
 
 ### 필요할 때 런타임 설치
 
-런타임 부트스트랩은 `bun`, `uv`, Serena, CUE, 전역 `oma` 명령을 준비할 수 있습니다. 이미 사용하는 AI CLI 또는 IDE를 선택하세요. 프로바이더와 브라우저 통합은 실행하려는 태스크에 따라 달라집니다.
+런타임 부트스트랩은 `bun`, `uv`, Serena, 전역 `oma` 명령을 준비할 수 있습니다. 이미 사용하는 AI CLI 또는 IDE를 선택하세요. 프로바이더와 브라우저 통합은 실행하려는 태스크에 따라 달라집니다.
 
 프로젝트 디렉토리에서 부트스트랩 설치 프로그램을 실행합니다.
 
@@ -42,7 +42,6 @@ bunx oh-my-agent@latest
 ```
 
 부트스트랩 스크립트는 현재 프로젝트에 설치합니다. HOME 수준에 설치하려면 `oma install --global`을 사용하세요. 프로젝트 설치와 전역 설치를 함께 사용할 때는 먼저 [전역 설치](../guide/global-install.md)를 읽으세요.
-
 
 ## 2. 결과 확인
 

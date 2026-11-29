@@ -162,7 +162,6 @@ Everything oh-my-agent needs lives in the `.agents/` directory:
 ```text
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
-├── oma-config.cue    # Optional schema-backed configuration
 ├── mcp.json          # MCP server configuration
 ├── skills/           # 32 skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents

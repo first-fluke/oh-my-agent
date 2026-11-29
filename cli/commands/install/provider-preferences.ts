@@ -4,11 +4,6 @@ import * as p from "@clack/prompts";
 import { isMap, parseDocument } from "yaml";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
 import {
-  loadConfigLayers,
-  type PreferenceEntry,
-  planPreferenceWrite,
-} from "../../utils/config-layers.js";
-import {
   type HonchoConfig,
   HonchoConfigSchema,
   type ProvidersConfig,
@@ -44,30 +39,6 @@ function readMapping(value: unknown): unknown {
   return value.toJSON();
 }
 
-/**
- * A saved top-level section. YAML projects read it from the document being
- * edited; a project with oma-config.cue reads the effective config instead,
- * since CUE outranks YAML and a CUE-only project has no YAML file at all.
- */
-function readSaved(
-  root: string,
-  doc: ReturnType<typeof parseDocument>,
-  key: "providers" | "honcho",
-): unknown {
-  if (!existsSync(join(root, ".agents", "oma-config.cue")))
-    return readMapping(doc.get(key, true));
-  try {
-    const { config } = loadConfigLayers(root, process.env, {
-      searchParents: false,
-    });
-    return config[key] ?? {};
-  } catch {
-    // CUE that cannot be evaluated yet (no `cue` binary until install ensures
-    // it) must not abort a reinstall; fall back to the YAML document, if any.
-    return readMapping(doc.get(key, true));
-  }
-}
-
 function readPreferences(
   root: string,
   path = join(root, ".agents", "oma-config.yaml"),
@@ -86,7 +57,9 @@ export async function promptProviders(
   options: ProviderInstallOptions = {},
 ): Promise<ProviderSelection> {
   const { doc } = readPreferences(root);
-  const existing = ProvidersSchema.parse(readSaved(root, doc, "providers"));
+  const existing = ProvidersSchema.parse(
+    readMapping(doc.get("providers", true)),
+  );
   const explicit = ProvidersSchema.parse({
     web: options.webSearch,
     code_intelligence: options.codeIntelligence,
@@ -184,7 +157,9 @@ export async function promptProviders(
     );
   }
   if (chosen.providers.semantic_memory === "honcho") {
-    const saved = HonchoConfigSchema.parse(readSaved(root, doc, "honcho"));
+    const saved = HonchoConfigSchema.parse(
+      readMapping(doc.get("honcho", true)),
+    );
     let base_url =
       options.honchoUrl ?? saved.base_url ?? "http://127.0.0.1:8000";
     let workspace_id = options.honchoWorkspace ?? saved.workspace_id ?? "oma";
@@ -231,34 +206,21 @@ export async function promptProviders(
 }
 
 /**
- * Persist before link() projects MCP, instructions and hook routing. A project
- * with oma-config.cue gets the choices that CUE does not already hold in the
- * local overlay, since CUE outranks oma-config.yaml (see planPreferenceWrite).
+ * Persist before link() projects MCP, instructions and hook routing.
  */
 export function saveProviders(
   root: string,
   selection: ProviderSelection,
 ): void {
-  const entries: PreferenceEntry[] = [
-    ...Object.entries(selection.providers).map(
-      ([key, value]): PreferenceEntry => [
-        ["providers", key],
-        value,
-        PROVIDER_DEFAULTS[key as keyof typeof PROVIDER_DEFAULTS],
-      ],
-    ),
-    ...Object.entries(selection.honcho ?? {}).map(
-      ([key, value]): PreferenceEntry => [["honcho", key], value],
-    ),
-  ];
-  const plan = planPreferenceWrite(root, entries);
-  if (plan.warning) p.log.warn(plan.warning);
-  if (!plan.entries.length) return;
-  const { path, doc } = readPreferences(root, plan.path);
+  const { path, doc } = readPreferences(root);
   ProvidersSchema.parse(readMapping(doc.get("providers", true)));
-  for (const [keys, value] of plan.entries) doc.setIn(keys, value);
+  for (const [key, value] of Object.entries(selection.providers)) {
+    doc.setIn(["providers", key], value);
+  }
+  for (const [key, value] of Object.entries(selection.honcho ?? {})) {
+    doc.setIn(["honcho", key], value);
+  }
   writeFileSync(path, doc.toString());
-  if (plan.notice) p.log.info(plan.notice);
 }
 
 export function reportProviderSetup(selection: ProviderSelection): void {

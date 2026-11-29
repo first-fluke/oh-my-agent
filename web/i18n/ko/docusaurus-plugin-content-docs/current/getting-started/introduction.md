@@ -162,7 +162,6 @@ oh-my-agent에 필요한 모든 것은 `.agents/` 디렉토리에 있습니다:
 ```text
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
-├── oma-config.cue    # Optional schema-backed configuration
 ├── mcp.json          # MCP server configuration
 ├── skills/           # 32 skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents

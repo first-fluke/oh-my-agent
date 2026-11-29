@@ -6,7 +6,7 @@ description: Unterstützte Speicherorte der OMA-Konfiguration, Vorrang, typisier
 
 # Konfigurationsreferenz
 
-OMA liest die Konfiguration aus `.agents/oma-config.cue` oder `.agents/oma-config.yaml`. Ein lokales Overlay (`.agents/oma-config.local.cue` oder `.agents/oma-config.local.yaml`) eignet sich für maschinenspezifische Einstellungen, die nicht in die gemeinsame Datei gelangen sollen.
+OMA liest die Konfiguration aus `.agents/oma-config.yaml`. Ein lokales Overlay (`.agents/oma-config.local.yaml`) eignet sich für maschinenspezifische Einstellungen, die nicht in die gemeinsame Datei gelangen sollen.
 
 Führen Sie dies in dem Projekt aus, dessen Konfiguration Sie prüfen möchten:
 
@@ -23,8 +23,7 @@ Der Loader liest globale Standardwerte aus `$OMA_HOME/.agents/` (Standard
 nächsten `.agents/`-Verzeichnis eines Projekts. In jedem ausgewählten Verzeichnis gilt:
 
 1. `oma-config.yaml` liefert die gemeinsamen Werte.
-2. `oma-config.cue` überschreibt, sofern vorhanden und gültig, jeden Schlüssel, den es setzt; YAML-Schlüssel, die es nicht setzt, bleiben erhalten. Kann die CUE-Datei nicht ausgewertet werden, gibt OMA eine Warnung aus und verwendet allein die YAML-Datei.
-3. Eine lokale Datei (`oma-config.local.cue` oder `.local.yaml`) wird über das gemeinsame Ergebnis zusammengeführt.
+2. Eine lokale Datei (`oma-config.local.yaml`) wird über das gemeinsame Ergebnis zusammengeführt.
 
 Das gemeinsame/lokale Ergebnis des Projekts überschreibt das globale gemeinsame/lokale Ergebnis.
 Wenn gesetzt, überschreibt `OMA_MODEL_PRESET` `model_preset` nach allen Dateiebenen.
@@ -57,7 +56,7 @@ Die folgenden Schlüssel werden vom aktuellen Laufzeitschema oder von ausgeliefe
 | `agents` | Agenten-ID → `model`, optional `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | Preset-Auflösung; `default.cli` fällt auf `claude` zurück (`codex` für eine Provider-Route) | Pro-Agent-Überschreibungen über dem ausgewählten Preset. Effort ist `none`, `low`, `medium`, `high` oder `xhigh`; Memory ist `user`, `project` oder `local`. `agents.default` füllt diese Felder für jede Rolle, die keines festlegt, und sein `cli` (einer der Werte `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) ist der Vendor, der verwendet wird, wenn nichts anderes einen auswählt: eine nicht erkannte Laufzeit unter `auto` oder eine Provider-Route nach `--vendor`, `OMA_RUNTIME_VENDOR` und der erkannten Laufzeit. Ein Modell der Form `<provider>/<model-id>` routet die Rolle über diesen LLM-Provider. |
 | `models` | Modell-Slug → CLI-Zuordnung | nicht gesetzt | Inline-Modelldefinitionen für unterstützte Vendor-CLIs. |
 | `custom_presets` | Preset → Beschreibung, optional `extends`, `agent_defaults` | nicht gesetzt | Benutzerdefinierte Presets; `extends` kann von einem integrierten Preset erben. |
-| `vendors` | `string[]` ausgewählter Vendor-IDs (YAML und CUE) | fehlt: `oma link` verwendet jeden verknüpfbaren Vendor, `oma update` verwendet Vendors, deren Projektverzeichnisse existieren | Wählt, welche Vendor-Integrationen `oma install` und `oma update` projizieren. Die Dispatch-Fähigkeitsmap liegt in der verwalteten Orchestrierungskonfiguration; siehe [Vendor-Auswahl und Dispatch-Metadaten](#vendor-selection-and-dispatch-metadata). |
+| `vendors` | `string[]` ausgewählter Vendor-IDs | fehlt: `oma link` verwendet jeden verknüpfbaren Vendor, `oma update` verwendet Vendors, deren Projektverzeichnisse existieren | Wählt, welche Vendor-Integrationen `oma install` und `oma update` projizieren. Die Dispatch-Fähigkeitsmap liegt in der verwalteten Orchestrierungskonfiguration; siehe [Vendor-Auswahl und Dispatch-Metadaten](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | Vendor-ID | nicht gesetzt | Veraltete Schreibweise von `agents.default.cli`; wird weiterhin gelesen, und `oma update` verschiebt sie. |
 | `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | Jede ausgelassene Dimension ist unbegrenzt | Erfasste Token-Nutzung und Spawn-Limits, die vor dem nächsten Agenten-Spawn geprüft werden; siehe [Sitzungs-Quota-Limits](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch für unterstützte Terminal-Hosts, `false`, `1400` | Serena-Diagnosen vor und nach nativen Dateibearbeitungen vergleichen; siehe [Diagnose-Feedback](#diagnostic-feedback). |
@@ -82,7 +81,7 @@ Das ausgelieferte Template enthält außerdem Blöcke im Besitz einzelner Konsum
 | `refactor_guard` | `enabled`, `max_lines` | `false`, `500` | Aktiviert optional den Zeilenbudget-Guard des Stop-Hooks und setzt das Codebudget pro Datei. |
 | `scm` | `conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author.*`, `forbidden_patterns`, `allowed_exceptions` | Das ausgelieferte Template aktiviert Conventional Commits und PR-Schutz sowie seine Co-Author- und Dateinamenlisten | Steuert SCM-Skill, Commit-Hook und Secret-Pattern-Guard. Ersetzen Sie die Identitätswerte des Templates durch Ihre eigenen, bevor Sie Co-Author-Trailer aktivieren. |
 
-Diese Blöcke werden über den Konfigurations-Passthrough akzeptiert und von ihrem Feature oder Workflow interpretiert. Der Parser von `serena_reaper` liest nur die oben gezeigten snake_case-Schlüssel und ignoriert camelCase. Die ausgelieferten Templates zeigen weiterhin camelCase (`keepWarm`, `idleMinutes`, `graceSeconds`), und das ausgelieferte CUE-Schema lehnt die snake_case-Schlüssel innerhalb seines Schemablocks ab (`field not allowed`). Setzen Sie sie daher in `oma-config.yaml` oder einem lokalen YAML-Overlay. Lesen Sie vor dem Hinzufügen verschachtelter Schlüssel den entsprechenden Feature-Leitfaden; diese Seite erfindet keine Schlüssel außerhalb der hier aufgeführten Konsumenten.
+Diese Blöcke werden über den Konfigurations-Passthrough akzeptiert und von ihrem Feature oder Workflow interpretiert. Der Parser von `serena_reaper` liest nur die oben gezeigten snake_case-Schlüssel und ignoriert camelCase. Setzen Sie sie daher in `oma-config.yaml` oder einem lokalen YAML-Overlay. Lesen Sie vor dem Hinzufügen verschachtelter Schlüssel den entsprechenden Feature-Leitfaden; diese Seite erfindet keine Schlüssel außerhalb der hier aufgeführten Konsumenten.
 
 ## Genaue verschachtelte Objekte
 
@@ -176,7 +175,7 @@ session:
       codex: 500000
 ```
 
-Der Cap-Loader prüft zuerst die Benutzer-CUE-Ebene, dann die Benutzer-YAML-Ebene und danach den ausgelieferten Fallback der Standardwerte. Vor einem Spawn prüft OMA in dieser Reihenfolge `spawn_count`, Gesamt-`tokens` und `per_vendor`. Ein Limit ist erreicht, sobald die Nutzung größer oder gleich dem Limit ist; OMA blockiert den nächsten Spawn und nennt die ausschlaggebende Dimension.
+Vor einem Spawn prüft OMA in dieser Reihenfolge `spawn_count`, Gesamt-`tokens` und `per_vendor`. Ein Limit ist erreicht, sobald die Nutzung größer oder gleich dem Limit ist; OMA blockiert den nächsten Spawn und nennt die ausschlaggebende Dimension.
 
 OMA reserviert beim Start eines Laufs eine Schätzung der Eingabe-Tokens. Steht nach dem Lauf ein unterstütztes natives Transkript zur Verfügung, ersetzt der erfasste Eingabe-, Cache- und Ausgabe-Verbrauch diese Schätzung, ohne einen weiteren Spawn zu zählen. Andernfalls bleibt der Eintrag ausdrücklich anhand der Prompt-Länge geschätzt. Beobachtete Nutzung der Root-Sitzung wird als unvollständig markiert, wenn native Subagenten außerhalb des Erfassungsbereichs liegen. Token-Limits hängen daher von den verfügbaren Beobachtungen ab; sie unterbrechen keinen bereits laufenden Kindprozess und garantieren kein Abrechnungslimit. `spawn_count` ist das am besten vorhersagbare Limit.
 
@@ -225,8 +224,6 @@ vendors:
 ```
 
 Eine Liste wählt genau diese Vendors aus, und `vendors: []` wählt keinen aus. Ohne den Schlüssel `vendors` zielt `oma link` auf jeden Vendor in OMAs Registry verknüpfbarer Vendors, während `oma update` nur Vendors anspricht, deren Projektverzeichnisse bereits existieren. Die Liste steuert Installations-/Update-Projektionen; sie ist nicht die Fähigkeitsmap für die Befehle der einzelnen Vendors.
-
-Das ausgelieferte `.agents/oma-config.cue`-Schema typisiert `vendors` als dieselbe Liste (`[...string]`). Ältere CUE-Templates typisierten es als Objekt `vendors.pi` (`#VendorsConfig`), das nichts liest: Der Agenten-Dispatch löst seine Fähigkeitsfelder aus der verwalteten Orchestrierungs-Registry unten auf. Wenn Ihre `oma-config.cue` noch `vendors?: #VendorsConfig` deklariert, ändern Sie es in `vendors?: [...string]`, bevor Sie dort eine Auswahlliste eintragen.
 
 Die verwaltete Datei `.agents/skills/oma-orchestration/config/cli-config.yaml` enthält diese Fähigkeitsmap. Jeder Eintrag `vendors.<id>` unterstützt die folgenden Felder:
 

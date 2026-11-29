@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-If the copied `.agents/` also contains `oma-config.cue`, every key set there overrides the same key in this YAML file. Edit the CUE file for those keys, or see [Configuration loading](./oma-config-semantics.md#precedence-table).
-
 ### Step 4: initialize memory directory
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ The installer downloads the latest release tarball from the oh-my-agent GitHub r
 
 ### 6. Config installation
 
-`installConfigs()` creates `.agents/mcp.json` and bootstraps the user-owned `.agents/oma-config.yaml` or `.agents/oma-config.cue`. Existing user files are preserved unless `--force` is used; `oma update` also keeps the user config and appends new top-level template keys when needed.
+`installConfigs()` creates `.agents/mcp.json` and bootstraps the user-owned `.agents/oma-config.yaml`. Existing user files are preserved unless `--force` is used; `oma update` also keeps the user config and appends new top-level template keys when needed.
 
 ### 7. Skill installation
 
@@ -437,7 +434,7 @@ As described in the CLI path above, install/update optionally configure recommen
 ## See also
 
 - [Global install](./global-install.md): install once for every project
-- [Configuration loading](./oma-config-semantics.md): how CUE, YAML, and local overlays combine
+- [Configuration loading](./oma-config-semantics.md)
 - [Per-agent model configuration](./per-agent-models.md): choose the model and CLI for each agent
 - [Codex hook trust](./codex-hook-trust.md): the one-time `/hooks` step for Codex
 - [Automated updates](./automated-updates.md): keep the install current from CI

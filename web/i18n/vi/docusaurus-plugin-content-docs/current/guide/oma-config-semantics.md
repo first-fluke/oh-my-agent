@@ -1,7 +1,7 @@
 ---
 title: "Hướng dẫn: Ngữ nghĩa oma-config.yaml"
 sidebar_label: Tải cấu hình
-description: Cách OMA merge cấu hình global và project, cách file CUE override YAML theo từng key, cách áp dụng overlay local, và cách kiểm tra cũng như xử lý sự cố với kết quả. Xem configuration reference để biết key và giá trị mặc định được hỗ trợ.
+description: Cách OMA nạp cấu hình YAML toàn cục và của dự án, sau đó áp dụng thiết lập cục bộ.
 ---
 
 ## Tổng quan {#overview}
@@ -10,8 +10,8 @@ OMA đọc giá trị mặc định global từ `$OMA_HOME/.agents/` (mặc đ�
 rồi overlay thư mục `.agents/` của project gần nhất tìm thấy phía trên thư mục làm việc.
 Mỗi scope có thể có các layer sau:
 
-- **Shared**: `.agents/oma-config.yaml` và `.agents/oma-config.cue`. Khi cả hai cùng tồn tại và file CUE evaluate được, mọi key mà file CUE đặt sẽ override key tương ứng trong file YAML; key chỉ có trong file YAML vẫn giữ vai trò giá trị mặc định. Khi file CUE không evaluate được, OMA cảnh báo và chỉ dùng file YAML.
-- **Local**: `.agents/oma-config.local.cue` hoặc `.agents/oma-config.local.yaml` (chỉ một file, overlay lên kết quả shared; hãy giữ file này riêng tư).
+- **Shared**: `oma-config.yaml`.
+- **Local**: `oma-config.local.yaml`.
 
 Thiết lập shared và local của project override thiết lập global. Các project root
 ở thư mục tổ tiên khác nhau không bao giờ được merge; một `.agents/` gần nhất dù rỗng vẫn là ranh giới
@@ -24,21 +24,11 @@ OMA chạy cùng các bước cho scope global và scope project gần nhất, r
 
 ```mermaid
 flowchart TD
-  start(["Scope directory: global, then nearest project"]) --> hasCue{"oma-config.cue exists?"}
-  hasCue -->|no| yamlOnly["Shared = oma-config.yaml (empty if absent)"]
-  hasCue -->|yes| evalCue{"CUE evaluates?"}
-  evalCue -->|yes| cueWins["Shared = YAML overlaid by CUE (CUE keys win)"]
-  evalCue -->|"no, YAML exists"| fallback["Warn, then Shared = oma-config.yaml"]
-  evalCue -->|"no, no YAML"| failCue["Error"]
-  yamlOnly --> hasLocal{"Local overlay files?"}
-  cueWins --> hasLocal
-  fallback --> hasLocal
-  hasLocal -->|none| scopeResult["Scope result"]
-  hasLocal -->|one| applyLocal["Overlay the local file (invalid file = error)"] --> scopeResult
-  hasLocal -->|both formats| failLocal["Error: keep only one local config"]
-  scopeResult --> combine["Project result overlays global result"]
-  combine --> envPreset["OMA_MODEL_PRESET replaces model_preset"]
-  envPreset --> effective(["Effective config"])
+  global["Global shared YAML"] --> globalLocal["Global local YAML"]
+  globalLocal --> project["Nearest project shared YAML"]
+  project --> projectLocal["Project local YAML"]
+  projectLocal --> envPreset["OMA_MODEL_PRESET"]
+  envPreset --> effective(["Effective configuration"])
 ```
 
 Khi không tìm thấy `.agents/` của project, hoặc khi quá trình đi ngược chạm tới chính thư mục `.agents/` global, chỉ kết quả global được dùng.
@@ -49,16 +39,14 @@ Hàng sau thắng hàng trước. Map thường merge đệ quy; array, scalar v
 
 | Thứ tự | Layer | Quy tắc |
 |:-----:|-------|------|
-| 1 | `oma-config.yaml` global | Giá trị mặc định nằm dưới file CUE global khi cả hai cùng tồn tại. |
-| 2 | `oma-config.cue` global | Override YAML global theo từng key. Nếu evaluate thất bại (ví dụ thiếu CLI `cue`) và có YAML, OMA in `[config] CUE evaluation failed at ... Falling back to oma-config.yaml` và chỉ dùng YAML. |
-| 3 | `oma-config.local.cue` hoặc `oma-config.local.yaml` global | Chỉ một file. File local malformed là lỗi. |
-| 4 | `oma-config.yaml` của project | `.agents/` của project gần nhất, tại hoặc phía trên thư mục làm việc. |
-| 5 | `oma-config.cue` của project | Override hàng 4 theo từng key, với cùng fallback như hàng 2. |
-| 6 | `oma-config.local.cue` hoặc `oma-config.local.yaml` của project | Chỉ một file. File local malformed là lỗi. |
-| 7 | `OMA_MODEL_PRESET` | Giá trị không rỗng thay thế `model_preset` cho process đó. Giá trị rỗng là lỗi. |
+| 1 | `oma-config.yaml` global| OMA đọc cấu hình dùng chung từ `.agents/oma-config.yaml`. |
+| 2 | `oma-config.local.yaml` global| File cục bộ không hợp lệ sẽ làm dừng quá trình nạp cấu hình. |
+| 3 | `oma-config.yaml` của project | `.agents/` của project gần nhất, tại hoặc phía trên thư mục làm việc. |
+| 4 | `oma-config.local.yaml` của project| File cục bộ không hợp lệ sẽ làm dừng quá trình nạp cấu hình. |
+| 5 | `OMA_MODEL_PRESET` | Giá trị không rỗng thay thế `model_preset` cho process đó. Giá trị rỗng là lỗi. |
 
 :::tip[Nên sửa file nào?]
-Nếu `.agents/oma-config.cue` tồn tại, key đặt trong đó sẽ override key tương ứng trong `oma-config.yaml`. Hãy đổi key đó trong file CUE, hoặc đặt giá trị riêng cho máy vào overlay local. `oma doctor --profile` liệt kê các file nó đã load trong mục **Configuration sources**.
+OMA đọc cấu hình dùng chung từ `.agents/oma-config.yaml`. Trong mỗi phạm vi, thiết lập trong `oma-config.local.yaml` được ưu tiên hơn `oma-config.yaml`. `oma doctor --profile` liệt kê các file nó đã load trong mục **Configuration sources**.
 :::
 
 Với override local của project, chỉ đặt leaf đã thay đổi trong file local. Ví dụ, giữ lựa chọn model local ngoài file shared:
@@ -77,14 +65,12 @@ Chạy command từ project để chọn thư mục `.agents/` gần nhất. Fil
 
 ```bash
 oma doctor --profile                           # loaded files, resolved preset, per-role model and CLI
-cue export --out json .agents/oma-config.cue   # what the CUE layer evaluates to (requires the cue CLI)
 ```
+
+Chạy `oma update` để chuyển cấu hình CUE cũ. OMA sao lưu file gốc và chuyển các thiết lập đã chỉnh sửa nếu có sẵn `cue`. Nếu chuyển đổi thất bại, OMA giữ lại file cũ. Hãy chuyển các thiết lập sang file YAML dùng chung hoặc cục bộ tương ứng.
 
 | Triệu chứng hoặc thông báo | Nguyên nhân | Cách sửa |
 |--------------------|-------|-----|
-| Thay đổi trong YAML không có tác dụng | `oma-config.cue` đặt cùng key đó | Đổi key trong file CUE, hoặc override nó trong file local |
-| `[config] CUE evaluation failed at ... Falling back to oma-config.yaml` | Thiếu CLI `cue`, hoặc file CUE không evaluate được | Cài `cue`, hoặc sửa lỗi mà `cue export` báo |
-| `Both local CUE and YAML configs exist in ...; keep only one local config.` | Có hai file overlay local | Xóa một trong hai |
 | `OMA_MODEL_PRESET must be non-empty` | Biến được export nhưng rỗng | `unset OMA_MODEL_PRESET` |
 | `Unknown model_preset "..."` | Gõ sai, hoặc thiếu entry trong `custom_presets` | Dùng preset có tên trong thông báo lỗi |
 | `Legacy preset name "..." is no longer valid` | Key từ trước khi đổi tên, như `claude-only` | Đổi tên theo thông báo, hoặc chạy `oma update` |
@@ -116,7 +102,7 @@ cho semantic memory override lựa chọn AgentMemory global.
 - `auto_update_cli` dùng override của project trước giá trị mặc định global, và mặc định bật khi không scope nào đặt nó.
 - `telemetry` (mặc định `false`) ánh xạ tới opt-out riêng của từng vendor, được `oma install` / `oma update` / `oma link` ghi ra: Claude dùng `DISABLE_TELEMETRY` và `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`; Gemini/Qwen dùng `privacy.usageStatisticsEnabled`; Codex dùng `analytics.enabled` và `feedback.enabled`; Grok dùng `[features] telemetry`; Antigravity (agy) dùng `enableTelemetry` trong `~/.gemini/antigravity-cli/settings.json`. Đặt `telemetry: true` để opt in lại bằng cách bỏ opt-out của oma cho vendor đó.
 - `diagram`, gồm engine `auto` / `archify` / `mermaid`, `explain_sidecar` và `archify.managed|channel|check_interval_min|path|quality|open`, là sparse skill-override section giống `video` / `image`; xem [Diagram Engine](/docs/guide/diagram-engine).
-- `video.hyperframes.check_interval_min` giới hạn tần suất check latest-version cho HyperFrames toolchain và heygen-com/hyperframes theo từng run (`oma video compose`, `oma update`). CUE schema đã ship chưa định nghĩa `video.hyperframes`, nên `cue export` từ chối nó bên trong schema block (`field not allowed`); hãy đặt nó trong `oma-config.yaml` hoặc một overlay YAML local.
+- `video.hyperframes.check_interval_min` giới hạn tần suất check latest-version cho HyperFrames toolchain và heygen-com/hyperframes theo từng run (`oma video compose`, `oma update`).
 - `market`, gồm `managed|channel|check_interval_min|path|python|save_dir`, cấu hình engine `last30days` luôn mới phía sau `oma market`; xem [Market Research](/docs/guide/market-research).
 - Typed runtime schema bao phủ `providers`, `free`, `agents`, `models`, `custom_presets`, `vendors`, `session`, `docs` và các sparse skill section. Template đã ship cũng có block thuộc consumer như `scm`, `memory`, `serena_reaper` và `mcp`; consumer của block đó sở hữu nested key. Không suy ra key chỉ từ danh sách này; dùng [Configuration reference](/docs/guide/configuration-reference) và feature guide tương ứng.
 - Sửa trực tiếp `oma-config.yaml` là an toàn. `oma install` và `oma update` dùng thay thế field ở mức regex, giữ các key user đã sửa mà chúng không quản lý, như override `agents:` tùy biến và `session.quota_cap`.

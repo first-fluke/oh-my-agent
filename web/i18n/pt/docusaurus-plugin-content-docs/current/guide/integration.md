@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-Se o `.agents/` copiado também contiver `oma-config.cue`, cada chave definida nele substitui a mesma chave neste arquivo YAML. Edite o arquivo CUE para essas chaves ou consulte [Carregamento da configuração](./oma-config-semantics.md#precedence-table).
-
 ### Etapa 4: inicialize o diretório de memória
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ O instalador baixa o tarball da versão mais recente das releases do GitHub do o
 
 ### 6. Instalação da configuração
 
-`installConfigs()` cria `.agents/mcp.json` e inicializa a configuração pertencente ao usuário em `.agents/oma-config.yaml` ou `.agents/oma-config.cue`. Arquivos do usuário existentes são preservados, a menos que `--force` seja usado; `oma update` também mantém a configuração do usuário e acrescenta novas chaves de nível superior do template quando necessário.
+`installConfigs()` cria `.agents/mcp.json` e inicializa a configuração pertencente ao usuário em `.agents/oma-config.yaml`. Arquivos do usuário existentes são preservados, a menos que `--force` seja usado; `oma update` também mantém a configuração do usuário e acrescenta novas chaves de nível superior do template quando necessário.
 
 ### 7. Instalação de skills
 
@@ -437,7 +434,7 @@ Como descrito acima no caminho pela CLI, install/update configura opcionalmente 
 ## Veja também
 
 - [Instalação global](./global-install.md): instale uma vez para todos os projetos
-- [Carregamento da configuração](./oma-config-semantics.md): como CUE, YAML e overlays locais se combinam
+- [Carregamento da configuração](./oma-config-semantics.md)
 - [Configuração de modelos por agente](./per-agent-models.md): escolha o modelo e a CLI de cada agente
 - [Confiança nos hooks do Codex](./codex-hook-trust.md): a etapa única de `/hooks` do Codex
 - [Atualizações automáticas](./automated-updates.md): mantenha a instalação atualizada a partir do CI

@@ -16,7 +16,7 @@ De boom hieronder toont de gedeelde resources en representatieve domeinskills in
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -260,7 +260,7 @@ your-project/
 
 Dit is de kernmap. Alles wat agenten nodig hebben, staat hier. Het is de enige map die ertoe doet voor het gedrag van agenten. Alle andere mappen worden hiervan afgeleid.
 
-### oma-config.cue en oma-config.yaml
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`**: centraal configuratiebestand met:
 - `language`: code voor de antwoordtaal (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -275,7 +275,7 @@ Dit is de kernmap. Alles wat agenten nodig hebben, staat hier. Het is de enige m
 - `models`: door de gebruiker gedefinieerde modelslugs
 - `custom_presets`: optionele aangepaste presets met optionele `extends:`
 
-Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie](../guide/configuration-reference.md) voor de ondersteunde sleutels, hun types en standaardwaarden, en [oma-config-semantiek](../guide/oma-config-semantics.md) voor hoe de bestanden `.cue`, `.yaml` en de lokale overlay worden gecombineerd.
+Deze lijst behandelt de meest gebruikte sleutels. Zie de [configuratiereferentie](../guide/configuration-reference.md) voor de ondersteunde sleutels, hun types en standaardwaarden, en [oma-config-semantiek](../guide/oma-config-semantics.md) voor hoe de bestanden `.yaml` en de lokale overlay worden gecombineerd.
 
 ### skills/
 
@@ -427,7 +427,6 @@ hooks/
 Nu leidt de installer een whitelist af uit de variant-JSON van de vendor (`requiredVariantScripts` in `cli/platform/hooks-composer.ts`) en materialiseert hij alleen wat die vendor uitvoert of leest. `oma-hook.sh` blijft in de root van de hookdirectory; de andere scripts gaan naar de subdirectory `oma/`:
 
 <!-- oma-docs:ignore-start -->
-
 
 | Vendor | Gematerialiseerde bestanden | Waarom |
 |---|---|---|

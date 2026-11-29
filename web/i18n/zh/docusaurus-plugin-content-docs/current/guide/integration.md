@@ -180,8 +180,6 @@ model_preset: auto
 EOF
 ```
 
-如果复制来的 `.agents/` 中还包含 `oma-config.cue`，其中设置的每个键都会覆盖此 YAML 文件中的同名键。请在 CUE 文件中编辑这些键，或参见[配置加载](./oma-config-semantics.md#precedence-table)。
-
 ### 步骤 4：初始化记忆目录 {#step-4-initialize-memory-directory}
 
 ```bash
@@ -225,8 +223,7 @@ ls .agents/skills/
 # Verify symlinks point to correct targets
 ls -la .claude/skills/
 
-# Verify config exists (CUE, YAML, or both)
-ls .agents/oma-config.*
+ls .agents/oma-config.yaml
 
 # Verify memory directory
 ls .agents/state/memories/ 2>/dev/null || echo "Memory not initialized"
@@ -396,7 +393,7 @@ oma dashboard web
 
 ### 6. 配置安装 {#6-config-installation}
 
-`installConfigs()` 创建 `.agents/mcp.json`，并引导用户拥有的 `.agents/oma-config.yaml` 或 `.agents/oma-config.cue`。除非使用 `--force`，否则保留现有用户文件；`oma update` 也会保留用户配置，并在需要时追加新的顶层模板键。
+`installConfigs()` 创建 `.agents/mcp.json`，并引导用户拥有的 `.agents/oma-config.yaml`。除非使用 `--force`，否则保留现有用户文件；`oma update` 也会保留用户配置，并在需要时追加新的顶层模板键。
 
 ### 7. 技能安装 {#7-skill-installation}
 
@@ -437,7 +434,7 @@ Qwen 会直接读取 `.agents/skills/`，因此 OMA 不会创建 `.qwen/skills/o
 ## 另请参阅 {#see-also}
 
 - [全局安装](./global-install.md)：一次安装，供所有项目使用
-- [配置加载](./oma-config-semantics.md)：CUE、YAML 和本地覆盖层如何合并
+- [配置加载](./oma-config-semantics.md)
 - [按智能体配置模型](./per-agent-models.md)：为每个智能体选择模型和 CLI
 - [Codex 钩子信任](./codex-hook-trust.md)：Codex 一次性的 `/hooks` 步骤
 - [自动更新](./automated-updates.md)：从 CI 保持安装为最新版本

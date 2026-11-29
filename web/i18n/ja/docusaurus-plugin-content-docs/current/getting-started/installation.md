@@ -59,7 +59,6 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside ブラウザ MCP**: 対話式セットアップであらかじめ選択されており、選択したままにした場合にのみ、未インストールなら `curl -fsSL https://releases.aside.com/install.sh | bash` でインストールされます。ブラウザ MCP のステップで、または後から `oma update mcp` で選択を外せます。
 - **AgentMemory サービス**: `bun install -g @agentmemory/agentmemory` でインストールされ、ログインサービス（launchd、systemd ユーザーユニット、または Windows のスケジュールされたタスク）として登録されます。
-- **CUE**: ブートストラップスクリプトが `brew install cue`（macOS/Linux）または `winget`（Windows）でインストールし、Serena がコードインテリジェンスプロバイダーの場合は `oma install` も再度インストールします。
 - **プロジェクト外への書き込み**: `~/.claude.json`（プロジェクトを信頼済みの Claude Code ワークスペースとしてマーク）、`~/.serena/`（OMA コンテキスト、回答サイズの下限、プロジェクト登録）、`~/.cursor/cli-config.json`（Cursor のコミット attribution をオフ）、`~/.grok/config.toml`（テレメトリー）、`~/.gemini/antigravity-cli/`（HUD）で、いずれも選択したベンダーの分だけです。ホームディレクトリのベンダーフォルダー（Antigravity、Hermes、Kimi）にスキルをリンクする前には確認します。
 - **テレメトリーのオプトアウト**: Claude の `DISABLE_TELEMETRY=1`（これで Claude Code の Remote Control もオフになります）と、Gemini、Qwen、Codex、Grok の使用統計が対象です。ベンダーのデフォルトを維持するには `telemetry: true` を設定してください。
 - **Claude Code 設定**: `.claude/settings.json` の未設定のキーが補完されます。`skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180` と、auto memory、adaptive thinking、エラーレポート、組み込みの git 指示をオフにする env フラグが含まれます。すでに設定している値は保持されます。
@@ -157,7 +156,6 @@ claude plugin install oma-frontend@oh-my-agent
 ```text
 .agents/
 ├── oma-config.yaml          # Your preferences
-├── oma-config.cue           # Optional schema-backed configuration
 ├── mcp.json                 # MCP server configuration
 ├── skills/
 │   ├── _shared/             # Shared resources (always installed)
@@ -353,7 +351,7 @@ agents:
 | `serena.mode` | string | いいえ | `bridge` はプロジェクトの Serena サーバーを共有するデフォルトです。`stdio` を選ぶとセッションごとに1プロセス起動します。 |
 | `serena.auto_update` | boolean | いいえ | `oma update` で Serena を更新するかどうか。デフォルトは `true` です。 |
 
-> **設定形式:** 有効な `.agents/oma-config.cue` は共有設定として評価されます。共有 CUE の評価に失敗すると、ローダーは `.agents/oma-config.yaml` にフォールバックできます。ローカルオーバーレイ（`oma-config.local.cue` または `.yaml`）は任意ですが、無効なローカル指定は致命的なエラーになります。`OMA_MODEL_PRESET` は現在のプロセスに対してファイルの値を上書きします。
+> **設定形式:** OMA は共有設定を `.agents/oma-config.yaml` から読み込みます。 マシン固有の設定は `.agents/oma-config.local.yaml` に書きます。インストール、リンク、更新時に、このファイルが `.gitignore` に追加されます。 ローカルファイルが無効な場合は、設定の読み込みが停止します。 `OMA_MODEL_PRESET` は現在のプロセスに対してファイルの値を上書きします。
 
 ### ベンダー解決
 
@@ -376,7 +374,7 @@ oma doctor
 - シンボリックリンクとフックスクリプトが有効な対象を指すこと。
 - ベンダー設定ファイルでフックが正しく設定されていること。
 - 選択したコードインテリジェンスとメモリのプロバイダーに到達できること（Gortex の場合は、現在のプロジェクトがデーモンの追跡対象に含まれているかも確認します）。
-- `oma-config.cue` または `oma-config.yaml` が必須フィールドを含む有効な設定であること。
+- `oma-config.yaml` が必須フィールドを含む有効な設定であること。
 
 問題がある場合、`oma doctor` は欠落または無効な項目を特定し、最初のタスクを止める問題と任意の統合に関する警告を分けて表示します。
 

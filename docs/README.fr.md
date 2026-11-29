@@ -102,7 +102,7 @@ Cela sélectionne les neuf skills du preset frontend. L'installateur configure q
 <details>
 <summary>Ce que fait aussi l'installateur par défaut</summary>
 
-- Installe **bun** (obligatoire). Tente d'installer **uv**, **Serena** (`uv tool install`) et **CUE** (`brew install cue` ou `winget`), et continue avec un avertissement si l'un d'eux échoue.
+- Installe **bun** (obligatoire). Tente d'installer **uv** et **Serena** (`uv tool install`), et continue avec un avertissement si l'un d'eux échoue.
 - Présélectionne le MCP navigateur **Aside** dans la configuration interactive, et ne l'installe avec `curl -fsSL https://releases.aside.com/install.sh | bash` que si tu le laisses sélectionné. Désélectionne-le à l'étape du MCP navigateur, ou change-le plus tard avec `oma update mcp`.
 - Utilise **AgentMemory** pour la mémoire sémantique, ce qui exécute `bun install -g @agentmemory/agentmemory` et l'enregistre comme service de connexion (launchd, unité utilisateur systemd ou tâche planifiée Windows). Choisis le fournisseur `none` ou définis `OMA_NO_AGENTMEMORY=1` pour t'en passer.
 - Demande avant de lier des skills dans les dossiers des vendors de ton répertoire personnel (Antigravity, Hermes, Kimi). Dans `$HOME` sans `--global`, il demande une confirmation.
@@ -392,7 +392,7 @@ Les agents se coordonnent via de simples fichiers dans `.agents/state/`, sans se
 <details>
 <summary><strong>Configuration et garde-fous</strong></summary>
 
-- Un unique `.agents/oma-config.yaml`, qui t'appartient, survit aux mises à jour (seul `oma update --force` le réinitialise) ; des overlays privés `.local.yaml` ou `.local.cue` peuvent s'y superposer. `language` définit la langue de réponse.
+- Un unique `.agents/oma-config.yaml`, qui t'appartient, survit aux mises à jour (seul `oma update --force` le réinitialise) ; des overlays privés `.local.yaml` peuvent s'y superposer. `language` définit la langue de réponse.
 - 13 règles de projet (backend, commit, database, debug, design, etc.) se chargent comme règles natives dans Claude Code et Cursor, et sont indexées dans le bloc `AGENTS.md` géré, écrit pour Codex, Qwen Code et Pi.
 - Les mises à jour conservent des sauvegardes de configuration et de migration dans `.agents/backup/` ; les skills et workflows livrés sont remplacés sur place, alors garde tes modifications locales en dehors. `oma uninstall --dry-run` montre ce qui serait supprimé. `first-fluke/oma-update-action@v1` lance `oma update` en CI et ouvre une PR.
 

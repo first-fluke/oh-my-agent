@@ -6,7 +6,7 @@ description: "支持的 OMA 配置位置、优先级、类型化键、默认值�
 
 # 配置参考
 
-OMA 从 `.agents/oma-config.cue` 或 `.agents/oma-config.yaml` 读取配置。本地覆盖文件 `.agents/oma-config.local.cue` 或 `.agents/oma-config.local.yaml` 适合存放不应进入共享文件的机器专属设置。
+OMA 从 `.agents/oma-config.yaml` 读取配置。本地覆盖文件 `.agents/oma-config.local.yaml` 适合存放不应进入共享文件的机器专属设置。
 
 在要检查其配置的项目中运行：
 
@@ -21,8 +21,7 @@ oma doctor --profile
 加载器先从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）读取全局默认值，然后从当前目录向上遍历，在最近的项目 `.agents/` 目录处停止。在每个选定的目录中：
 
 1. `oma-config.yaml` 提供共享值。
-2. `oma-config.cue` 存在且有效时，会覆盖它设置的每个键；它未设置的 YAML 键保持不变。如果无法评估 CUE 文件，OMA 会发出警告并只使用 YAML 文件。
-3. 将一个本地文件（`oma-config.local.cue` 或 `.local.yaml`）合并到共享结果之上。
+2. 将一个本地文件（`oma-config.local.yaml`）合并到共享结果之上。
 
 项目的共享/本地结果会覆盖全局的共享/本地结果。
 设置了 `OMA_MODEL_PRESET` 时，它会在所有文件层之后覆盖 `model_preset`。
@@ -52,7 +51,7 @@ oma doctor --profile
 | `agents` | 智能体 ID → `model`，可选的 `effort`、`thinking`、`memory`；`default` → `cli`、`effort`、`thinking`、`memory` | 预设解析；`default.cli` 回退为 `claude`（提供方路由时为 `codex`） | 在所选预设之上应用的每个智能体覆盖。`effort` 为 `none`、`low`、`medium`、`high` 或 `xhigh`；`memory` 为 `user`、`project` 或 `local`。`agents.default` 为每个未自行设置这些字段的角色填入它们，它的 `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` 之一）就是没有其他方式选定供应商时使用的供应商：`auto` 下未检测到运行时，或提供方路由在 `--vendor`、`OMA_RUNTIME_VENDOR` 和检测到的运行时之后。`<provider>/<model-id>` 形式的模型会把该角色路由到对应的 LLM 提供方。 |
 | `models` | 模型 slug → CLI 映射 | unset | 支持的供应商 CLI 的内联模型定义。 |
 | `custom_presets` | 预设 → description，可选的 `extends`、`agent_defaults` | unset | 用户定义的预设；`extends` 可以继承内置预设。 |
-| `vendors` | 所选供应商 ID 的 `string[]`（YAML 和 CUE） | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
+| `vendors` | 所选供应商 ID 的 `string[]` | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
 | `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次智能体生成前检查已记录的 token 用量和生成次数限制；请参阅[会话配额上限](#session-quota-caps)。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 Serena 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
@@ -77,7 +76,7 @@ oma doctor --profile
 | `refactor_guard` | `enabled`、`max_lines` | `false`、`500` | 选择启用停止钩子的行数预算，并设置每个文件的代码预算。 |
 | `scm` | `conventional_commits`、`branching_strategy`、`require_pr_for_default_branch`、`co_author.*`、`forbidden_patterns`、`allowed_exceptions` | 随附模板启用约定式提交和 PR 保护，并提供模板的共同作者及文件名列表 | 管理 SCM 技能、提交钩子和密钥模式保护。在启用共同作者尾注前，用你自己的值替换模板身份值。 |
 
-这些区块通过配置透传接受，并由相应功能或工作流解释。`serena_reaper` 解析器只读取上面所示的 snake_case 键，并忽略 camelCase。随附模板仍显示 camelCase（`keepWarm`、`idleMinutes`、`graceSeconds`），而随附的 CUE 模式会在其模式区块内拒绝 snake_case 键（`field not allowed`），因此请在 `oma-config.yaml` 或本地 YAML 覆盖文件中设置它们。添加嵌套键前请阅读对应功能指南；此页不会凭空添加所列消费者之外的键。
+这些区块通过配置透传接受，并由相应功能或工作流解释。`serena_reaper` 解析器只读取上面所示的 snake_case 键，并忽略 camelCase。添加嵌套键前请阅读对应功能指南；此页不会凭空添加所列消费者之外的键。
 
 ## 精确的嵌套对象 {#exact-nested-objects}
 
@@ -171,7 +170,7 @@ session:
       codex: 500000
 ```
 
-上限加载器依次检查用户 CUE 层、用户 YAML 层，然后检查随附默认值回退。在生成子进程前，OMA 按 `spawn_count`、总 `tokens`、`per_vendor` 的顺序检查。使用量大于或等于上限时就达到限制；OMA 会阻止下一次生成，并报告先达到的维度。
+在生成子进程前，OMA 按 `spawn_count`、总 `tokens`、`per_vendor` 的顺序检查。使用量大于或等于上限时就达到限制；OMA 会阻止下一次生成，并报告先达到的维度。
 
 OMA 在一次运行开始时预留输入 token 估算。运行结束后，如果有受支持的原生记录，已记录的输入、缓存和输出用量会替换该估算，且不再另计一次生成。否则该记录会明确保持为按提示长度得出的估算。原生子智能体不在捕获范围内时，观察到的根会话用量会标为部分数据。因此 token 上限取决于能拿到的观测；它们不会中断已经在运行的子进程，也不保证计费上限。`spawn_count` 是最可预测的限制。
 
@@ -220,8 +219,6 @@ vendors:
 ```
 
 列表会精确选择其中的供应商，`vendors: []` 则不选择任何供应商。没有 `vendors` 键时，`oma link` 以 OMA 可链接供应商注册表中的每个供应商为目标，而 `oma update` 只以项目目录已存在的供应商为目标。该列表控制安装/更新投影，不是按供应商划分的命令能力映射。
-
-随附的 `.agents/oma-config.cue` 模式将 `vendors` 定义为同样的列表（`[...string]`）。旧版 CUE 模板将其定义为没有任何代码读取的 `vendors.pi` 对象（`#VendorsConfig`）：智能体调度从下方托管的编排注册表解析能力字段。如果你的 `oma-config.cue` 仍声明 `vendors?: #VendorsConfig`，请先改为 `vendors?: [...string]`，再在其中放入选择列表。
 
 托管的 `.agents/skills/oma-orchestration/config/cli-config.yaml` 包含该能力映射。每个 `vendors.<id>` 条目支持以下字段：
 

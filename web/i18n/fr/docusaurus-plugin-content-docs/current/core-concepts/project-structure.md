@@ -17,7 +17,7 @@ Le catalogue actuel comprend 32 répertoires de compétences ; les compétences 
 ```text
 your-project/
 ├── .agents/                          ← Single Source of Truth (SSOT)
-│   ├── oma-config.cue / .yaml    ← Language, model_preset, providers, agent overrides
+│   ├── oma-config.yaml           ← Language, model_preset, providers, agent overrides
 │   │
 │   ├── skills/
 │   │   ├── _shared/                  ← Resources used by ALL agents
@@ -261,7 +261,7 @@ your-project/
 
 C'est le répertoire central. Tout ce dont les agents ont besoin s'y trouve. C'est le seul répertoire qui compte pour le comportement des agents ; tous les autres sont dérivés de celui-ci.
 
-### oma-config.cue et oma-config.yaml {#oma-configcue-and-oma-configyaml}
+### oma-config.yaml {#oma-configcue-and-oma-configyaml}
 
 **`oma-config.yaml`** : fichier de configuration central contenant :
 - `language` : code de langue des réponses (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
@@ -276,7 +276,7 @@ C'est le répertoire central. Tout ce dont les agents ont besoin s'y trouve. C'e
 - `models` : slugs de modèles facultatifs définis par l'utilisateur
 - `custom_presets` : presets facultatifs définis par l'utilisateur, avec `extends:` facultatif
 
-Cette liste couvre les clés les plus courantes. Consultez la [référence de configuration](../guide/configuration-reference.md) pour les clés prises en charge, leurs types et leurs valeurs par défaut, et la page [sémantique d'oma-config](../guide/oma-config-semantics.md) pour la façon dont se combinent les fichiers `.cue`, `.yaml` et les surcouches locales.
+Cette liste couvre les clés les plus courantes. Consultez la [référence de configuration](../guide/configuration-reference.md) pour les clés prises en charge, leurs types et leurs valeurs par défaut, et la page [sémantique d'oma-config](../guide/oma-config-semantics.md) pour la façon dont se combinent les fichiers `.yaml` et les surcouches locales.
 
 ### skills/ {#skills}
 

@@ -14,7 +14,7 @@ sidebar_label: 重要默认值
 
 | 区域 | 默认值 | 影响 | 覆盖方式 |
 |---|---|---|---|
-| 响应语言 | 已保存的语言，否则为系统语言；回退到 `en` | 安装时不询问即可检测语言。区域语言环境会映射到受支持的基础语言，例如 `ko_KR.UTF-8` → `ko`；不支持的语言环境使用 `en`。用户提示的语言优先于这项设置。 | `.agents/oma-config.yaml` 或 `.cue` 中的 `language` |
+| 响应语言 | 已保存的语言，否则为系统语言；回退到 `en` | 安装时不询问即可检测语言。区域语言环境会映射到受支持的基础语言，例如 `ko_KR.UTF-8` → `ko`；不支持的语言环境使用 `en`。用户提示的语言优先于这项设置。 | `.agents/oma-config.yaml` 中的 `language` |
 | 模型路由（[模型预设](./glossary.md#model-preset)） | `auto` | 使用当前运行时的原生智能体配置。未知运行时在已设置时回退到 `agents.default.cli`。 | `model_preset`、`agents.default.cli` 或 `agents.<id>` |
 | 技能内容（[技能预设](./glossary.md#skill-preset)） | 交互式选择；无人值守安装时为 `all`，除非指定了 `--preset` | 预设选择技能。共享文件、全部工作流和智能体定义、钩子以及提供方设置仍属于运行时安装；其他已有技能会保留。 | `oma install --preset <name>`；参见[预设限制](./installation.md#presets) |
 | 代码智能（[能力提供商](./glossary.md#capability-provider)） | `serena` | 新安装会尝试安装 Serena，并接入其 MCP 配置。 | `providers.code_intelligence: gortex` 或 `serena` |
@@ -35,7 +35,7 @@ sidebar_label: 重要默认值
 
 ## 配置优先级 {#configuration-precedence}
 
-OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认值，然后叠加最近的项目 `.agents/` 共享配置及其本地文件。不同祖先目录中的项目根不会合并。在任一范围内，优先使用 `oma-config.cue`，以 YAML 作为回退；本地覆盖文件只能保留一个（`oma-config.local.cue` 或 `.yaml`）。`OMA_MODEL_PRESET` 会在文件加载之后覆盖 `model_preset`。本地配置无效时会停止加载。
+OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认值，然后叠加最近的项目 `.agents/` 共享配置及其本地文件。不同祖先目录中的项目根不会合并。`OMA_MODEL_PRESET` 会在文件加载之后覆盖 `model_preset`。本地配置无效时会停止加载。 在各个范围内，`oma-config.local.yaml` 优先于 `oma-config.yaml`。
 
 在固定预设顺序之前，模型路由有两个特殊情况：
 
@@ -68,6 +68,6 @@ OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认�
 | Serena 工具超时 | `oma doctor` 和提供方区块 | 尝试 `serena.mode: stdio`；如果问题是内存压力，使用 `oma serena reap --dry-run` 预览。 |
 | [持久化工作流](./glossary.md#persistent-workflow)无法停止 | `.agents/state/*-state.json` | 说出 `workflow done`；只有在工作流未清理时才检查状态文件。 |
 | 计划回收器没有动作 | `oma doctor` 的 Serena Reaper 区块 | 设置 `serena_reaper.enabled: true`，然后运行 `oma serena reaper enable`。 |
-| 本地配置导致启动失败 | `oma doctor` 的错误路径 | 修复或移除本地覆盖；不要同时创建 `.cue` 和 `.yaml` 覆盖文件。 |
+| 本地配置导致启动失败 | `oma doctor` 的错误路径 | 修复或移除本地覆盖. |
 
 继续阅读[安装](./installation.md)、[按智能体配置模型](../guide/per-agent-models.md)或[OMA 配置语义](../guide/oma-config-semantics.md)。对于此处未列出的问题，请参阅[故障排查](../guide/troubleshooting.md)。

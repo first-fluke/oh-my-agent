@@ -15,7 +15,7 @@ De standaardinstellingen maken een eerste project bruikbaar en houden configurat
 
 | Onderdeel | Standaard | Gevolg | Overschrijven |
 |---|---|---|---|
-| Antwoordtaal | Opgeslagen taal, anders de systeemtaal; fallback `en` | De installatie detecteert de taal zonder te vragen. Regionale locales worden gekoppeld aan een ondersteunde basistaal, zoals `ko_KR.UTF-8` → `ko`; niet-ondersteunde locales gebruiken `en`. De taal van de prompt van de gebruiker heeft voorrang op deze instelling. | `language` in `.agents/oma-config.yaml` of `.cue` |
+| Antwoordtaal | Opgeslagen taal, anders de systeemtaal; fallback `en` | De installatie detecteert de taal zonder te vragen. Regionale locales worden gekoppeld aan een ondersteunde basistaal, zoals `ko_KR.UTF-8` → `ko`; niet-ondersteunde locales gebruiken `en`. De taal van de prompt van de gebruiker heeft voorrang op deze instelling. | `language` in `.agents/oma-config.yaml` |
 | Modelrouting ([modelpreset](./glossary.md#model-preset)) | `auto` | De native agentconfiguratie van de huidige runtime wordt gebruikt. Onbekende runtimes vallen terug op `agents.default.cli` wanneer die is ingesteld. | `model_preset`, `agents.default.cli` of `agents.<id>` |
 | Skillinhoud ([skillpreset](./glossary.md#skill-preset)) | Interactieve selectie; `all` bij een onbeheerde setup, tenzij `--preset` is opgegeven | Een preset selecteert skills. Gedeelde bestanden, alle workflow- en agentdefinities, hooks en de providerconfiguratie blijven onderdeel van de runtime-installatie; andere bestaande skills blijven behouden. | `oma install --preset <name>`; zie [presetgrenzen](./installation.md#presets) |
 | Code-intelligence ([capability-provider](./glossary.md#capability-provider)) | `serena` | Een nieuwe installatie probeert Serena te installeren en de MCP-configuratie ervan te koppelen. | `providers.code_intelligence: gortex` of `serena` |
@@ -36,12 +36,7 @@ De providernamen en standaardwaarden komen uit de runtime-loaders en installerpr
 
 ## Voorrang van configuratie
 
-OMA laadt globale standaardwaarden uit `$OMA_HOME/.agents/` (standaard `~/.oma/.agents/`),
-en legt daaroverheen de gedeelde configuratie en het lokale bestand van de dichtstbijzijnde `.agents/`-map van het project.
-Verschillende bovenliggende projectroots worden niet samengevoegd. Binnen beide scopes
-heeft `oma-config.cue` de voorkeur, met YAML als fallback; houd slechts één lokale overlay aan
-(`oma-config.local.cue` of `.yaml`). `OMA_MODEL_PRESET` overschrijft `model_preset`
-na het laden van de bestanden. Door een ongeldige lokale configuratie stopt het laden.
+OMA laadt globale standaardwaarden uit `$OMA_HOME/.agents/` (standaard `~/.oma/.agents/`), en legt daaroverheen de gedeelde configuratie en het lokale bestand van de dichtstbijzijnde `.agents/`-map van het project. Verschillende bovenliggende projectroots worden niet samengevoegd. `OMA_MODEL_PRESET` overschrijft `model_preset` na het laden van de bestanden. Door een ongeldige lokale configuratie stopt het laden. Binnen elk bereik heeft `oma-config.local.yaml` voorrang op `oma-config.yaml`.
 
 Voor modelrouting gelden vóór de volgorde van vaste presets twee bijzondere gevallen:
 
@@ -74,6 +69,6 @@ Telemetrie staat standaard op opt-out. Met `telemetry: true` verwijdert OMA bij 
 | Serena-tools lopen een time-out | `oma doctor` en de providersectie | Probeer `serena.mode: stdio`; als geheugendruk het probleem is, bekijk je eerst `oma serena reap --dry-run`. |
 | Een [persistente workflow](./glossary.md#persistent-workflow) stopt niet | `.agents/state/*-state.json` | Zeg `workflow done`; inspecteer het statusbestand alleen als de workflow niet heeft opgeruimd. |
 | Een geplande reaper doet niets | `oma doctor`-sectie Serena Reaper | Stel `serena_reaper.enabled: true` in en voer daarna `oma serena reaper enable` uit. |
-| Lokale configuratie verhindert het opstarten | foutpad van `oma doctor` | Herstel of verwijder de lokale overlay; maak niet zowel een `.cue`- als een `.yaml`-overlay aan. |
+| Lokale configuratie verhindert het opstarten | foutpad van `oma doctor` | Herstel of verwijder de lokale overlay. |
 
 Ga verder met [Installatie](./installation.md), [Modellen per agent](../guide/per-agent-models.md) of [Semantiek van oma-config](../guide/oma-config-semantics.md). Zie [Probleemoplossing](../guide/troubleshooting.md) voor problemen die hier niet staan.
