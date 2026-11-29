@@ -12,13 +12,14 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1481)
+## Current (1489)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
 - @0cherry — 2026-04-02
 - @0dot77 — 2026-05-22
 - @0x1101L — 2026-05-18
+- @0xOrOi0x — 2026-11-28
 - @0xSeb — 2026-04-30
 - @1-Vast — 2026-07-11
 - @1971309590 — 2026-11-12
@@ -251,6 +252,7 @@ summaries to spot which persona is churning.
 - @comicsansbestfont — 2026-04-19
 - @cookie98 — 2026-04-22
 - @cooljeppe3 — 2026-08-18
+- @coolzero74 — 2026-11-29
 - @Coooolrui — 2026-06-05
 - @copixon — 2026-05-20
 - @cpm9662 — 2026-04-27
@@ -796,6 +798,7 @@ summaries to spot which persona is churning.
 - @kondloa — 2026-04-06
 - @kongdaniel8790-hash — 2026-04-27
 - @kookhuun — 2026-08-24
+- @kose-y — 2026-11-29
 - @kppkpy — 2026-04-25
 - @krebinha — 2026-03-19
 - @Krishna-Modi12 — 2026-02-02
@@ -811,6 +814,7 @@ summaries to spot which persona is churning.
 - @l2zeo — 2026-02-05
 - @LadyBluenotes — 2026-11-02
 - @laicsu — 2026-06-30
+- @landfill — 2026-11-28
 - @larryjiggler-glitch — 2026-04-25
 - @lawaimeta — 2026-08-03
 - @LAZYGASS — 2026-11-12
@@ -933,6 +937,7 @@ summaries to spot which persona is churning.
 - @minmaogong — 2026-05-29
 - @MinSung0732 — 2026-11-12
 - @mintheon — 2026-03-21
+- @minuum — 2026-11-29
 - @Misaka-No-10032 — 2026-04-22
 - @Mizar999 — 2026-04-14
 - @mnm967 — 2026-09-21
@@ -1144,6 +1149,7 @@ summaries to spot which persona is churning.
 - @rockwork4 — 2026-02-18
 - @rongxu1 — 2026-05-20
 - @RooftoproomWhale — 2026-05-26
+- @Rooibos-wav — 2026-11-29
 - @rookedsysc — 2026-02-02
 - @rosiecube-png — 2026-08-07
 - @route99-roadRunner — 2026-02-02
@@ -1197,6 +1203,7 @@ summaries to spot which persona is churning.
 - @seungsikhong — 2026-11-12
 - @shafirahmad — 2026-05-29
 - @sharkfee — 2026-03-27
+- @Shikibashi — 2026-11-28
 - @shinta0809 — 2026-04-20
 - @shinysong — 2026-07-02
 - @shlxue — 2026-04-05
@@ -1295,6 +1302,7 @@ summaries to spot which persona is churning.
 - @tenziro — 2026-04-20
 - @Terminator637 — 2026-05-11
 - @Teteulggu — 2026-02-12
+- @th3won — 2026-11-28
 - @thailoc-dev — 2026-03-14
 - @TharllesteAfya — 2026-10-05
 - @TheCrAge100 — 2026-03-05
