@@ -54,7 +54,7 @@ describe("ensureSerenaBinary", () => {
   });
 
   it("returns present when serena is already on PATH (no install attempted)", () => {
-    mockExec.mockReturnValueOnce(ok()); // serena --version
+    mockExec.mockReturnValueOnce("Serena 2.1.0\n");
     const onInstallStart = vi.fn();
 
     expect(ensureSerenaBinary({ onInstallStart })).toEqual({
@@ -64,12 +64,46 @@ describe("ensureSerenaBinary", () => {
     expect(onInstallStart).not.toHaveBeenCalled();
   });
 
+  it("returns incompatible when Serena v1 is on PATH and auto-update is disabled", () => {
+    mockExec.mockReturnValueOnce("Serena 1.8.0\n");
+    expect(ensureSerenaBinary({ autoUpdate: false })).toEqual({
+      status: "incompatible",
+      version: "Serena 1.8.0",
+    });
+    expect(mockExec).toHaveBeenCalledTimes(1);
+  });
+
+  it("upgrades Serena v1 and confirms the new version on PATH", () => {
+    mockExec
+      .mockReturnValueOnce("Serena 1.8.0")
+      .mockReturnValueOnce(ok())
+      .mockReturnValueOnce("Serena 2.1.0");
+    expect(ensureSerenaBinary({ autoUpdate: true })).toEqual({
+      status: "upgraded",
+    });
+    expect(mockExec.mock.calls[1]?.slice(0, 2)).toEqual([
+      "uv",
+      ["tool", "upgrade", "serena-agent", "--prerelease=allow"],
+    ]);
+  });
+
+  it("reports when upgrading succeeds but PATH still resolves to Serena v1", () => {
+    mockExec
+      .mockReturnValueOnce("Serena 1.8.0")
+      .mockReturnValueOnce(ok())
+      .mockReturnValueOnce("Serena 1.8.0");
+    expect(ensureSerenaBinary({ autoUpdate: true })).toEqual({
+      status: "incompatible",
+      version: "Serena 1.8.0",
+    });
+  });
+
   it("installs via uv when serena is missing but uv is present", () => {
     mockExec
       .mockImplementationOnce(fail) // serena --version → missing
       .mockReturnValueOnce(ok()) // uv --version → present
       .mockReturnValueOnce(ok()) // uv tool install → success
-      .mockReturnValueOnce(ok()); // serena --version → now runnable
+      .mockReturnValueOnce("Serena 2.1.0"); // serena --version → now runnable
     const onInstallStart = vi.fn();
 
     expect(ensureSerenaBinary({ onInstallStart })).toEqual({

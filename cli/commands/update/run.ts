@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -19,6 +18,13 @@ import {
 } from "../../io/global-home-migration.js";
 import { ensureGortexProject } from "../../io/gortex.js";
 import { maybeSelfUpdate } from "../../io/self-update.js";
+import {
+  readSerenaBinaryVersion,
+  SERENA_INSTALL_HINT,
+  serenaReplUpgradeMessage,
+  supportsSerenaRepl,
+  upgradeSerenaBinary,
+} from "../../io/serena/binary.js";
 import {
   deriveSerenaLanguages,
   ensureOmaSerenaContexts,
@@ -116,6 +122,38 @@ const UPDATE_COPY_EXCLUSIONS = [
  * {@link syncSharedConfig}.
  */
 const SHARED_CONFIG_NAME = "oma-config.yaml";
+
+function refreshSerenaBinary(
+  cwd: string,
+  ui: UpdateUI,
+  checkForUpdates: boolean,
+): boolean {
+  let version = readSerenaBinaryVersion();
+  if (
+    loadSerenaConfig(cwd).autoUpdate &&
+    (checkForUpdates || (version !== undefined && !supportsSerenaRepl(version)))
+  ) {
+    try {
+      upgradeSerenaBinary();
+      version = readSerenaBinaryVersion();
+      if (supportsSerenaRepl(version)) {
+        ui.note("Serena upgrade check completed.", "Serena");
+      }
+    } catch {
+      if (supportsSerenaRepl(version)) {
+        ui.note("Could not check for Serena upgrades.", "Serena");
+      }
+    }
+  }
+  if (supportsSerenaRepl(version)) return true;
+  ui.note(
+    version === undefined
+      ? `Serena is missing. Run \`${SERENA_INSTALL_HINT}\`.`
+      : serenaReplUpgradeMessage(version),
+    "Serena",
+  );
+  return false;
+}
 
 export function shouldCopyProjectAsset(src: string): boolean {
   const normalized = src.replace(/\\/g, "/");
@@ -292,6 +330,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         "Migration",
       );
     }
+    const migrationsDeferred = migrationStatus.deferred.length > 0;
+    if (migrationsDeferred) {
+      ui.note(
+        migrationStatus.deferred.map(({ error }) => error).join("\n"),
+        "Migrations deferred",
+      );
+    }
 
     // Reconcile for projected-file migrations, interrupted runs, or provider
     // selection drift that left vendor-native MCP configuration out of date.
@@ -351,9 +396,18 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         !needsReconcile &&
         !withNewSkills
       ) {
+        const serenaReady =
+          loadProviders(cwd).code_intelligence !== "serena" ||
+          refreshSerenaBinary(cwd, ui, false);
         await prepareSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
-        spinner.stop(pc.green("Already up to date!"));
+        spinner.stop(
+          migrationsDeferred || !serenaReady
+            ? pc.yellow(
+                "OMA assets are current. See the remaining setup above.",
+              )
+            : pc.green("Already up to date!"),
+        );
         ui.outro(`Current version: ${pc.cyan(localVersion)}`);
         await maybeSelfUpdate({
           currentVersion: pkg.version,
@@ -555,6 +609,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         }
 
         if (loadProviders(cwd).code_intelligence === "serena") {
+          refreshSerenaBinary(cwd, ui, true);
           // --- Serena Project Setup ---
           // Language servers follow the project's own files; the skill-derived
           // set only fills in when detection comes up empty. Each open agent
@@ -570,25 +625,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
               inferSerenaLanguages(cwd),
             );
             ensureSerenaProject(cwd, languages, { prunable });
-          }
-
-          // --- Optional Serena Binary Upgrade ---
-          // On by default; opt out via `serena.auto_update: false` in .agents/oma-config.yaml.
-          // Report upgrade failures and keep the installed version.
-          if (loadSerenaConfig(cwd).autoUpdate) {
-            try {
-              execFileSync(
-                "uv",
-                ["tool", "upgrade", "serena-agent", "--prerelease=allow"],
-                { stdio: "ignore" },
-              );
-              ui.note("Serena prerelease update check completed.", "Serena");
-            } catch {
-              ui.note(
-                "Skipped serena upgrade (uv unavailable or upgrade failed).",
-                "Serena",
-              );
-            }
           }
 
           const serenaContexts = ensureOmaSerenaContexts();

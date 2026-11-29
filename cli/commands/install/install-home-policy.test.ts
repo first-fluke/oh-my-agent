@@ -156,6 +156,12 @@ vi.mock("../../platform/provider-mcp.js", () => ({
 }));
 vi.mock("../migrations/index.js", () => ({
   runMigrations: miscState.runMigrations,
+  runMigrationsWithStatus: vi.fn(() => ({
+    actions: [],
+    deferred: [],
+    failures: [],
+    requiresReconcile: false,
+  })),
 }));
 vi.mock("../../utils/competitors.js", () => ({
   promptUninstallCompetitors: miscState.promptUninstallCompetitors,

@@ -427,17 +427,25 @@ describe("serena binary doctor check", () => {
     expect(report.totalIssues).toBeGreaterThanOrEqual(1);
   });
 
-  it("does not flag the serena binary when it is on PATH", async () => {
-    const reportPromise = collectDoctorReport();
-    await vi.advanceTimersByTimeAsync(0);
-    settleProcs(0, "Serena 1.3.0\n"); // every probe exits 0 → installed
-    await vi.advanceTimersByTimeAsync(0);
+  it.each([
+    ["Serena 1.3.0", false, "uv tool upgrade"],
+    ["Serena 2.1.0", true, "uv tool install"],
+  ])(
+    "checks REPL compatibility for %s on PATH",
+    async (version, compatible, hint) => {
+      const reportPromise = collectDoctorReport();
+      await vi.advanceTimersByTimeAsync(0);
+      settleProcs(0, `${version}\n`);
+      await vi.advanceTimersByTimeAsync(0);
 
-    const report = await reportPromise;
+      const report = await reportPromise;
 
-    expect(report.serenaBinary.installed).toBe(true);
-    expect(report.serenaBinary.version).toBe("Serena 1.3.0");
-  });
+      expect(report.serenaBinary.installed).toBe(true);
+      expect(report.serenaBinary.version).toBe(version);
+      expect(report.serenaBinary.replCompatible).toBe(compatible);
+      expect(report.serenaBinary.installCmd).toContain(hint);
+    },
+  );
 
   it("does not infer Serena activation from the OMA coordination store", async () => {
     vi.mocked(existsSync).mockImplementation((p) =>

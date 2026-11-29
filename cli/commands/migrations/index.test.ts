@@ -62,4 +62,23 @@ describe("runMigrationsWithStatus — isolation", () => {
     expect(status.requiresReconcile).toBe(false);
     expect(status.failures).toHaveLength(1);
   });
+
+  it("reports deferred work alongside completed migration actions", () => {
+    const status = runMigrationsWithStatus(cwd, undefined, [
+      {
+        name: "103-partial",
+        up(_cwd, ctx) {
+          ctx?.reportDeferred?.("local file could not be converted");
+          return ["converted shared file"];
+        },
+      },
+    ]);
+
+    expect(status.actions).toEqual(["converted shared file"]);
+    expect(status.deferred).toEqual([
+      { name: "103-partial", error: "local file could not be converted" },
+    ]);
+    expect(status.failures).toEqual([]);
+    expect(status.requiresReconcile).toBe(true);
+  });
 });

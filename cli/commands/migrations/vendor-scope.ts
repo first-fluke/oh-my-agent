@@ -26,6 +26,8 @@ export interface MigrationContext {
    *   (standalone migration runs, tests).
    */
   vendors: readonly CliVendor[] | null;
+  /** Record a file that requires user action before it can be migrated. */
+  reportDeferred?: (message: string) => void;
 }
 
 /** Context for callers that have no vendor selection to enforce. */

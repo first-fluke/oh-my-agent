@@ -11,7 +11,7 @@ import {
   STARTUP_PROBE_TIMEOUT_MS,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
-import { omaSerenaContext } from "../../vendors/serena.js";
+import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 import { parseSSEStream } from "./sse.js";
 
 export { validateSerenaConfigs };
@@ -82,12 +82,13 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
           "Start the session inside a repository (a directory with .git or .serena/project.yml).",
       );
     }
-    const runtime = context === "oma" ? prepareSerenaRuntime(root) : undefined;
-    const key = daemonKey(root, context, "repl");
+    const agentInterface = context === OMA_SERENA_CONTEXT ? "repl" : undefined;
+    const runtime = agentInterface ? prepareSerenaRuntime(root) : undefined;
+    const key = daemonKey(root, context, agentInterface);
     const daemon = await ensureSerenaDaemon({
       root,
       context,
-      agentInterface: "repl",
+      agentInterface,
       runtimeRevision: runtime?.runtimeRevision,
     });
     if (!daemon) {

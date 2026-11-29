@@ -2,7 +2,11 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { inspectRecommendedGitConfig } from "../../io/git-recommended.js";
 import { getCoordinationStorePath } from "../../io/memory.js";
-import { SERENA_INSTALL_HINT } from "../../io/serena.js";
+import {
+  SERENA_INSTALL_HINT,
+  SERENA_UPGRADE_HINT,
+  supportsSerenaRepl,
+} from "../../io/serena/binary.js";
 import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { safeGetInstallRoot } from "../../platform/install-context.js";
@@ -114,7 +118,7 @@ export async function collectDoctorReport(
   // Probe the serena binary in the same batch as the vendor CLIs so every
   // `spawn` is created up front (migration 009's MCP transport runs
   // `command: "serena"`, so a missing binary is a real failure mode).
-  const [clis, serenaBinary] = await Promise.all([
+  const [clis, serenaProbe] = await Promise.all([
     Promise.all(
       CLI_DEFINITIONS.map(([name, cmd, installCmd]) =>
         checkCLI(name, cmd, installCmd),
@@ -122,6 +126,14 @@ export async function collectDoctorReport(
     ),
     checkCLI("serena", "serena", SERENA_INSTALL_HINT),
   ]);
+  const serenaBinary = {
+    ...serenaProbe,
+    replCompatible:
+      serenaProbe.installed && supportsSerenaRepl(serenaProbe.version),
+  };
+  if (serenaBinary.installed && !serenaBinary.replCompatible) {
+    serenaBinary.installCmd = SERENA_UPGRADE_HINT;
+  }
 
   const mcpChecks: McpCheck[] = clis
     .filter((c) => c.installed)
@@ -194,7 +206,7 @@ export async function collectDoctorReport(
   const serenaBinaryIssues =
     providers.codeIntelligence.provider === "serena" &&
     hasSerena &&
-    !serenaBinary.installed
+    !serenaBinary.replCompatible
       ? 1
       : 0;
 

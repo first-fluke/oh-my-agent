@@ -35,6 +35,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
       fileCount: report.serenaFileCount,
       binary: {
         installed: report.serenaBinary.installed,
+        replCompatible: report.serenaBinary.replCompatible,
         version: report.serenaBinary.version || null,
         installCmd: report.serenaBinary.installCmd,
       },

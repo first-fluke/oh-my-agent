@@ -149,17 +149,23 @@ export function serenaStartMcpArgs(context: string): string[] {
 
 /** Upgrade a managed direct launcher while keeping its other settings. */
 export function withSerenaRepl<T extends SerenaMcpServerLike>(entry: T): T {
+  const { command } = entry;
+  const commandArray = Array.isArray(command);
+  const binary = commandArray ? command[0] : command;
+  const argv = commandArray ? command.slice(1) : entry.args;
   if (
-    entry.command !== "serena" ||
-    !Array.isArray(entry.args) ||
-    serenaContext(entry) !== OMA_SERENA_CONTEXT
+    binary !== "serena" ||
+    !Array.isArray(argv) ||
+    argv[0] !== "start-mcp-server" ||
+    serenaContext({ args: argv }) !== OMA_SERENA_CONTEXT
   )
     return entry;
-  const args = [...entry.args];
+  const args = [...argv];
   const index = args.findIndex(
     (arg) => typeof arg === "string" && /^--agent-interface(?:=|$)/.test(arg),
   );
   if (index === -1) args.push("--agent-interface", "repl");
+  else if (args[index] === "--agent-interface=repl") return entry;
   else if (args[index] !== "--agent-interface") {
     args.splice(index, 1, "--agent-interface", "repl");
   } else if (args[index + 1] !== "repl") {
@@ -170,7 +176,9 @@ export function withSerenaRepl<T extends SerenaMcpServerLike>(entry: T): T {
       "repl",
     );
   } else return entry;
-  return { ...entry, args };
+  return commandArray
+    ? { ...entry, command: [binary, ...args] }
+    : { ...entry, args };
 }
 
 export function serenaDaemonMcpArgs(

@@ -5,6 +5,10 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { isMap, parseDocument } from "yaml";
 import {
+  serenaReplUpgradeMessage,
+  supportsSerenaRepl,
+} from "./serena/binary.js";
+import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
   reconcileSerenaProjectRepl,
@@ -111,10 +115,8 @@ export function serenaRuntimeRevision(
 export function prepareSerenaRuntime(root: string, requireDart = false) {
   ensureSerenaDefaultMaxAnswerChars();
   const adapter = ensureSerenaAdapter();
-  if (Number.parseInt(adapter.version ?? "", 10) < 2)
-    throw new Error(
-      "Serena REPL requires Serena v2. Run uv tool upgrade serena-agent --prerelease=allow.",
-    );
+  if (adapter.version !== undefined && !supportsSerenaRepl(adapter.version))
+    throw new Error(serenaReplUpgradeMessage(adapter.version));
   reconcileSerenaProjectRepl(root);
   const contexts = ensureOmaSerenaContexts(adapter);
   const dart = projectUsesDart(root);

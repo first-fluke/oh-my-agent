@@ -28,7 +28,7 @@ export function syncProviderMcp(
 ): string[] {
   const providers = loadProviders(root);
   const selected = providers.code_intelligence;
-  // Restore only after legacy vendor writers finish, so custom backups survive.
+  // Refresh and restore after vendor writers finish, so custom backups survive.
   if (options.prepare && selected === "serena") return [];
   const statePath = join(root, ".agents", "state", "provider-mcp.json");
   const original = existsSync(statePath)
@@ -42,22 +42,34 @@ export function syncProviderMcp(
     if (target.path === join(root, ".agents", "mcp.json") || target.removeOnly)
       continue;
     const saved = state[target.path];
-    if (selected === "serena" && saved === undefined) continue;
+    const refreshExisting = selected === "serena" && saved === undefined;
+    if (refreshExisting && (target.cleanupOnly || !existsSync(target.path)))
+      continue;
     if (saved !== undefined && !isRecord(saved))
       throw new Error(`Invalid provider MCP backup for ${target.path}`);
-    const doc = browserMcpDocument(target);
     const serenaKey = [...target.keys, "serena"];
     const gortexKey = [...target.keys, "gortex"];
-    if (selected === "gortex") {
-      if (
-        target.cleanupOnly &&
-        saved === undefined &&
-        doc.get(serenaKey) === undefined
-      )
+    let doc: ReturnType<typeof browserMcpDocument>;
+    let current: unknown;
+    try {
+      doc = browserMcpDocument(target);
+      current = doc.get(serenaKey);
+    } catch (error) {
+      if (refreshExisting) continue;
+      throw error;
+    }
+    if (refreshExisting) {
+      if (!isRecord(current)) continue;
+      const updated = withSerenaRepl(current);
+      if (updated === current) continue;
+      const key = Array.isArray(current.command) ? "command" : "args";
+      doc.set([...serenaKey, key], updated[key]);
+    } else if (selected === "gortex") {
+      if (target.cleanupOnly && saved === undefined && current === undefined)
         continue;
       if (saved === undefined)
         state[target.path] = {
-          serena: doc.get(serenaKey),
+          serena: current,
           gortex: doc.get(gortexKey),
         };
       const server = { command: "gortex", args: ["mcp", "--tools", "compact"] };
@@ -100,9 +112,7 @@ export function syncProviderMcp(
               ? { type: "stdio", ...server }
               : server;
       const restored =
-        (isRecord(saved) ? saved.serena : undefined) ??
-        doc.get(serenaKey) ??
-        fallback;
+        (isRecord(saved) ? saved.serena : undefined) ?? current ?? fallback;
       doc.set(
         serenaKey,
         isRecord(restored) ? withSerenaRepl(restored) : restored,

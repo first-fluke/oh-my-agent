@@ -51,7 +51,10 @@ describe("existing Serena diagnostic provider", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
-  async function start(sse: boolean, failure = false) {
+  async function start(
+    sse: boolean,
+    options: { failure?: boolean; content?: unknown[] } = {},
+  ) {
     const requests: Array<{
       method: string;
       session?: string;
@@ -85,20 +88,14 @@ describe("existing Serena diagnostic provider", () => {
               capabilities: {},
               serverInfo: { name: "fixture", version: "1" },
             }
-          : failure
+          : options.failure
             ? {
                 isError: true,
                 content: [{ type: "text", text: "Unsupported language" }],
               }
             : {
-                content: [
-                  {
-                    type: "text",
-                    text:
-                      rpc.params?.name === "initial_instructions"
-                        ? "Your Serena session id is `123abc`."
-                        : JSON.stringify(grouped),
-                  },
+                content: options.content ?? [
+                  { type: "text", text: JSON.stringify(grouped) },
                 ],
               };
       const response = JSON.stringify({ jsonrpc: "2.0", id: rpc.id, result });
@@ -164,29 +161,54 @@ describe("existing Serena diagnostic provider", () => {
       expect(requests[2]?.tool).toEqual({
         name: "serena_repl",
         arguments: {
-          session: expect.stringMatching(/^oma-diagnostics-/),
+          session: "oma-file-diagnostics",
           code: 's.lsp.get_diagnostics_for_file("sample.ts", min_severity=2)',
         },
       });
     });
 
-  it("reuses the REPL namespace for diagnostic reads", async () => {
+  it("reuses the REPL namespace across MCP connections", async () => {
     const requests = await start(false);
-    const provider = existingSerenaDiagnostics(root);
-    if (!provider) throw new Error("Fixture provider unavailable");
-    const signal = AbortSignal.timeout(2000);
-    expect(await provider.read("sample.ts", signal)).toHaveLength(1);
-    expect(await provider.read("sample.ts", signal)).toHaveLength(1);
-    expect(requests[3]?.tool).toEqual(requests[2]?.tool);
+    for (let connection = 0; connection < 2; connection++) {
+      const provider = existingSerenaDiagnostics(root);
+      if (!provider?.close) throw new Error("Fixture provider unavailable");
+      const signal = AbortSignal.timeout(2000);
+      expect(await provider.read("sample.ts", signal)).toHaveLength(1);
+      await provider.close(signal);
+    }
+    const calls = requests.filter((request) => request.method === "tools/call");
+    expect(calls).toHaveLength(2);
+    expect(calls[1]?.tool).toEqual(calls[0]?.tool);
   });
 
   it("never substitutes failed diagnostics with an empty result", async () => {
-    await start(false, true);
+    await start(false, { failure: true });
     const provider = existingSerenaDiagnostics(root);
     if (!provider) throw new Error("Fixture provider unavailable");
     await expect(
       provider.read("sample.ts", AbortSignal.timeout(2000)),
-    ).rejects.toThrow("Diagnostics tool failed");
+    ).rejects.toThrow("Diagnostics tool failed: Unsupported language");
+  });
+
+  it.each([
+    {
+      content: [{ type: "text", text: "ValueError: Project uses JetBrains" }],
+      error: "Diagnostics REPL failed: ValueError: Project uses JetBrains",
+    },
+    {
+      content: [
+        { type: "text", text: "{}" },
+        { type: "text", text: "Incomplete response" },
+      ],
+      error: "Invalid diagnostics tool response",
+    },
+  ])("rejects REPL responses with $error", async ({ content, error }) => {
+    await start(false, { content });
+    const provider = existingSerenaDiagnostics(root);
+    if (!provider) throw new Error("Fixture provider unavailable");
+    await expect(
+      provider.read("sample.ts", AbortSignal.timeout(2000)),
+    ).rejects.toThrow(error);
   });
 
   it("does not start a missing daemon or select another project's daemon", () => {

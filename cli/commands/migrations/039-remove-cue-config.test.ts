@@ -82,6 +82,44 @@ it("merges an edited local file while retaining unrelated YAML and comments", ()
   expect(existsSync(legacy)).toBe(false);
 });
 
+it("keeps unchanged alias values when CUE changes the anchored mapping", () => {
+  const legacy = join(agents, "oma-config.cue");
+  const yaml = join(agents, "oma-config.yaml");
+  writeFileSync(legacy, 'agents: default: cli: "claude"\n');
+  writeFileSync(
+    yaml,
+    [
+      "# Agent defaults",
+      "agents:",
+      "  default: &default",
+      "    cli: codex",
+      "  backend-engineer: *default",
+      "  frontend-engineer: &frontend",
+      "    cli: qwen",
+      "  qa-reviewer: *frontend",
+      "",
+    ].join("\n"),
+  );
+  spawnSync.mockReturnValue({
+    status: 0,
+    stdout: JSON.stringify({ agents: { default: { cli: "claude" } } }),
+  });
+
+  expect(migrateRemoveCueConfig.up(root)).toHaveLength(1);
+  const merged = readFileSync(yaml, "utf-8");
+  expect(parse(merged)).toEqual({
+    agents: {
+      default: { cli: "claude" },
+      "backend-engineer": { cli: "codex" },
+      "frontend-engineer": { cli: "qwen" },
+      "qa-reviewer": { cli: "qwen" },
+    },
+  });
+  expect(merged).toContain("# Agent defaults");
+  expect(merged).toContain("qa-reviewer: *frontend");
+  expect(existsSync(legacy)).toBe(false);
+});
+
 it("preserves both inputs when CUE evaluation fails or the YAML is invalid", () => {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   const legacy = join(agents, "oma-config.cue");
@@ -106,4 +144,35 @@ it("preserves both inputs when CUE evaluation fails or the YAML is invalid", () 
   expect(spawnSync).not.toHaveBeenCalled();
   expect(readFileSync(yaml, "utf-8")).toBe("language: [\n");
   expect(readFileSync(legacy, "utf-8")).toBe('language: "ko"\n');
+});
+
+it("reports pending local conversion while completing the shared conversion", () => {
+  const shared = join(agents, "oma-config.cue");
+  const local = join(agents, "oma-config.local.cue");
+  writeFileSync(shared, 'language: "ko"\n');
+  writeFileSync(local, 'model_preset: "auto"\n');
+  spawnSync
+    .mockReturnValueOnce({
+      status: 0,
+      stdout: JSON.stringify({ language: "ko" }),
+    })
+    .mockReturnValueOnce({
+      status: null,
+      error: Object.assign(new Error("missing"), { code: "ENOENT" }),
+    });
+  const reportDeferred = vi.fn();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  const actions = migrateRemoveCueConfig.up(root, {
+    vendors: [],
+    reportDeferred,
+  });
+
+  expect(actions).toHaveLength(1);
+  expect(reportDeferred).toHaveBeenCalledExactlyOnceWith(
+    expect.stringContaining(`Kept ${local}. cue is unavailable.`),
+  );
+  expect(warn).not.toHaveBeenCalled();
+  expect(existsSync(shared)).toBe(false);
+  expect(readFileSync(local, "utf-8")).toBe('model_preset: "auto"\n');
 });

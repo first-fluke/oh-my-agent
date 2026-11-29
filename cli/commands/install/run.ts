@@ -10,6 +10,7 @@ import {
   migrateGlobalHome,
 } from "../../io/global-home-migration.js";
 import { ensureGortexProject } from "../../io/gortex.js";
+import { serenaReplUpgradeMessage } from "../../io/serena/binary.js";
 import {
   deriveSerenaLanguages,
   ensureOmaSerenaContexts,
@@ -47,6 +48,7 @@ import { promptUninstallCompetitors } from "../../utils/competitors.js";
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
+  loadSerenaConfig,
 } from "../../utils/config.js";
 import {
   acquireLock,
@@ -58,7 +60,7 @@ import { loadProviders } from "../../utils/providers.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
 import { link } from "../link/run.js";
-import { runMigrations } from "../migrations/index.js";
+import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import {
   detectWsl,
   type InstallOptions,
@@ -258,11 +260,19 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     // Vendor selection has not been prompted yet, so no vendor-owned file may
     // be touched here — `vendors: []` blocks those writes. The post-install
     // pass below re-runs every migration with the selection the user made.
-    const migrationActions = runMigrations(installRoot, { vendors: [] });
-    if (migrationActions.length > 0) {
+    const migrationStatus = runMigrationsWithStatus(installRoot, {
+      vendors: [],
+    });
+    if (migrationStatus.actions.length > 0) {
       p.note(
-        migrationActions.map((m) => `${pc.green("✓")} ${m}`).join("\n"),
+        migrationStatus.actions.map((m) => `${pc.green("✓")} ${m}`).join("\n"),
         "Migration",
+      );
+    }
+    if (migrationStatus.deferred.length > 0) {
+      p.note(
+        migrationStatus.deferred.map(({ error }) => error).join("\n"),
+        "Migrations deferred",
       );
     }
 
@@ -571,6 +581,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         // the binary must be on PATH. Best-effort self-install when missing —
         // graceful when `uv` is absent (e.g. CI), so install never hard-fails.
         const serenaBinary = ensureSerenaBinary({
+          autoUpdate: loadSerenaConfig(installRoot).autoUpdate,
           onInstallStart: () =>
             p.log.info(
               "Installing serena-agent (uv tool install — first run may take a minute)…",
@@ -578,6 +589,10 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         });
         if (serenaBinary.status === "installed") {
           p.log.success(pc.green("Installed serena-agent"));
+        } else if (serenaBinary.status === "upgraded") {
+          p.log.success(pc.green("Upgraded serena-agent"));
+        } else if (serenaBinary.status === "incompatible") {
+          p.log.warn(serenaReplUpgradeMessage(serenaBinary.version));
         } else if (serenaBinary.status === "installed-not-on-path") {
           p.log.warn(
             "Installed serena-agent, but `serena` is not on PATH — run `uv tool update-shell`, then restart your terminal or IDE.",

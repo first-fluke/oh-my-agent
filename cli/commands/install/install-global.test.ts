@@ -142,6 +142,12 @@ const skillsState = vi.hoisted(() => ({
 
 const miscState = vi.hoisted(() => ({
   runMigrations: vi.fn(() => []),
+  runMigrationsWithStatus: vi.fn(() => ({
+    actions: [],
+    deferred: [],
+    failures: [],
+    requiresReconcile: false,
+  })),
   promptUninstallCompetitors: vi.fn(async () => {}),
   downloadAndExtract: vi.fn(async () => ({
     dir: "/tmp/mock-repo",
@@ -181,6 +187,7 @@ vi.mock("../../platform/skills-installer.js", () => skillsState);
 // the real runMigrations run against the mocked fs.)
 vi.mock("../migrations/index.js", () => ({
   runMigrations: miscState.runMigrations,
+  runMigrationsWithStatus: miscState.runMigrationsWithStatus,
 }));
 vi.mock("../../utils/competitors.js", () => ({
   promptUninstallCompetitors: miscState.promptUninstallCompetitors,
@@ -651,9 +658,10 @@ describe("install --global: _install.json schema and meta", () => {
   it("runs pre-prompt migrations with an empty vendor set", async () => {
     await install({ yes: true });
 
-    const calls = miscState.runMigrations.mock.calls as unknown[][];
-    expect(calls.length).toBeGreaterThanOrEqual(2);
-    expect(calls[0]?.[1]).toEqual({ vendors: [] });
+    expect(miscState.runMigrationsWithStatus).toHaveBeenCalledWith(
+      expect.any(String),
+      { vendors: [] },
+    );
   });
 
   it("runs post-install migrations with the selected vendor set", async () => {

@@ -158,8 +158,8 @@ export interface DoctorReport {
   hasSerena: boolean;
   /** Files in Serena's legacy/knowledge memory directory. */
   serenaFileCount: number;
-  /** Whether the `serena` binary (the MCP transport command) is on PATH. */
-  serenaBinary: CLICheck;
+  /** Availability of the Serena binary and its REPL interface. */
+  serenaBinary: CLICheck & { replCompatible: boolean };
   agentMemory: AgentMemoryDoctorCheck;
   serenaReap: SerenaReapDoctorCheck;
   /** Shared per-project serena daemons started by `oma bridge`. */

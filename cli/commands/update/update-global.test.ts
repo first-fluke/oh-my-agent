@@ -123,6 +123,13 @@ const serenaState = vi.hoisted(() => ({
   })),
 }));
 
+const serenaBinaryState = vi.hoisted(() => ({
+  readSerenaBinaryVersion: vi.fn<() => string | undefined>(
+    () => "Serena 2.1.0",
+  ),
+  upgradeSerenaBinary: vi.fn(),
+}));
+
 const configState = vi.hoisted(() => ({
   isTelemetryEnabled: vi.fn(() => false),
   loadDevToolsBrowsers: vi.fn(() => undefined),
@@ -147,6 +154,7 @@ const migrationsState = vi.hoisted(() => ({
   runMigrationsWithStatus: vi.fn(() => ({
     actions: [] as string[],
     requiresReconcile: false,
+    deferred: [] as { name: string; error: string }[],
   })),
 }));
 
@@ -235,6 +243,10 @@ vi.mock("picocolors", () => ({
 vi.mock("../../io/github.js", () => githubState);
 vi.mock("../../io/self-update.js", () => selfUpdateState);
 vi.mock("../../io/serena.js", () => serenaState);
+vi.mock("../../io/serena/binary.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../io/serena/binary.js")>()),
+  ...serenaBinaryState,
+}));
 vi.mock("../../io/tarball.js", () => tarballState);
 vi.mock("../../io/schedule/sync.js", () => ({
   syncSchedules: syncSchedulesSpy,
@@ -366,6 +378,7 @@ describe("update --global: _install.json lifecycle", () => {
     migrationsState.runMigrationsWithStatus.mockReturnValue({
       actions: [],
       requiresReconcile: false,
+      deferred: [],
     });
     runtimeMigrationState.migrateRuntimeState.mockImplementation(
       async (options) => ({
@@ -381,6 +394,10 @@ describe("update --global: _install.json lifecycle", () => {
       reason: "disabled",
     });
     configState.loadSerenaConfig.mockReturnValue({ autoUpdate: false });
+    serenaBinaryState.readSerenaBinaryVersion
+      .mockReset()
+      .mockReturnValue("Serena 2.1.0");
+    serenaBinaryState.upgradeSerenaBinary.mockReset();
     configState.loadOmaConfig.mockReturnValue({
       language: "en",
       model_preset: "claude",
@@ -571,6 +588,44 @@ describe("update --global: _install.json lifecycle", () => {
     expect(
       memoryState.ensureAgentMemory.mock.invocationCallOrder[0],
     ).toBeLessThan(output.mock.invocationCallOrder[completed] ?? 0);
+  });
+
+  it("retries a Serena v1 upgrade when OMA assets are current", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    configState.loadSerenaConfig.mockReturnValue({ autoUpdate: true });
+    serenaBinaryState.readSerenaBinaryVersion.mockReturnValueOnce(
+      "Serena 1.8.0",
+    );
+
+    await update({ global: true, ci: true });
+
+    expect(serenaBinaryState.upgradeSerenaBinary).toHaveBeenCalledOnce();
+    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+  });
+
+  it("shows both deferred CUE migration and outdated Serena without redownloading assets", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    serenaBinaryState.readSerenaBinaryVersion.mockReturnValue("Serena 1.8.0");
+    migrationsState.runMigrationsWithStatus.mockReturnValue({
+      actions: [],
+      requiresReconcile: false,
+      deferred: [
+        {
+          name: "039-remove-cue-config",
+          error: "Kept .agents/oma-config.cue. cue is unavailable.",
+        },
+      ],
+    });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    expect(serenaBinaryState.upgradeSerenaBinary).not.toHaveBeenCalled();
+    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+    const messages = output.mock.calls.flat().join("\n");
+    expect(messages).toContain("Kept .agents/oma-config.cue");
+    expect(messages).toContain("uv tool upgrade serena-agent");
+    expect(messages).toContain("OMA assets are current.");
   });
 
   it.each(["none", "honcho"] as const)(
@@ -891,6 +946,7 @@ describe("update --global: _install.json lifecycle", () => {
         "session migration failed for oma-conflict: destination differs",
       ],
       requiresReconcile: false,
+      deferred: [],
     });
 
     await update({ global: true, ci: true });

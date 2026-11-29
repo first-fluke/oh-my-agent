@@ -51,6 +51,8 @@ export interface MigrationRunStatus {
   requiresReconcile: boolean;
   /** Migrations that threw. The others still ran. */
   failures: MigrationFailure[];
+  /** Migration work explicitly left pending. Other files may have migrated. */
+  deferred: MigrationFailure[];
 }
 
 import { migrateToAgents } from "./001-agents-dir.js";
@@ -148,11 +150,18 @@ export function runMigrationsWithStatus(
 ): MigrationRunStatus {
   const actions: string[] = [];
   const failures: MigrationFailure[] = [];
+  const deferred: MigrationFailure[] = [];
   let requiresReconcile = false;
   for (const migration of registry) {
     let migrationActions: string[];
     try {
-      migrationActions = migration.up(cwd, ctx);
+      migrationActions = migration.up(cwd, {
+        ...ctx,
+        reportDeferred(error) {
+          deferred.push({ name: migration.name, error });
+          ctx.reportDeferred?.(error);
+        },
+      });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       failures.push({ name: migration.name, error: message });
@@ -171,5 +180,5 @@ export function runMigrationsWithStatus(
       requiresReconcile = true;
     }
   }
-  return { actions, requiresReconcile, failures };
+  return { actions, requiresReconcile, failures, deferred };
 }

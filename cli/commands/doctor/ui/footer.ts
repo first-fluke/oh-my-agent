@@ -2,6 +2,7 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { maybeApplyRecommendedGitConfig } from "../../../io/git-recommended.js";
 import { checkStarred } from "../../../io/github.js";
+import { serenaReplUpgradeMessage } from "../../../io/serena/binary.js";
 import type { DoctorReport } from "../types.js";
 
 export async function renderFooter(report: DoctorReport): Promise<void> {
@@ -19,7 +20,12 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     );
   }
 
-  if (report.serenaBinary.installed) {
+  if (report.serenaBinary.installed && !report.serenaBinary.replCompatible) {
+    p.note(
+      `${pc.yellow("⚠️")} ${serenaReplUpgradeMessage(report.serenaBinary.version ?? "")}`,
+      "Serena Binary",
+    );
+  } else if (report.serenaBinary.installed) {
     p.note(
       `${pc.green("✅")} serena binary on PATH${report.serenaBinary.version ? `\n${pc.dim(report.serenaBinary.version)}` : ""}`,
       "Serena Binary",

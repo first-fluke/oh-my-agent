@@ -12,6 +12,7 @@ import {
 } from "vitest";
 import { lastCall as mockLastCall } from "../../__tests__/helpers.js";
 import { detachClient, ensureSerenaDaemon } from "../../io/serena-daemon.js";
+import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { bridge, validateSerenaConfigs } from "../bridge/run.js";
 
 vi.mock("../../io/serena-managed-runtime.js", () => ({
@@ -283,6 +284,21 @@ describe("bridge command", () => {
       });
     },
   );
+
+  it("leaves the agent interface to Serena for a custom context", async () => {
+    vi.mocked(ensureSerenaDaemon).mockResolvedValue(null);
+    await expect(
+      bridge(undefined, { cwd: "/project", context: "my-team-context" }),
+    ).rejects.toThrow("Shared Serena is unavailable");
+    expect(prepareSerenaRuntime).not.toHaveBeenCalled();
+    expect(ensureSerenaDaemon).toHaveBeenCalledWith({
+      root: expect.any(String),
+      context: "my-team-context",
+    });
+    expect(detachClient).toHaveBeenCalledWith(
+      expect.stringMatching(/::my-team-context$/),
+    );
+  });
 
   describe("Streamable HTTP protocol", () => {
     function setupBridgeWithStdin(): {

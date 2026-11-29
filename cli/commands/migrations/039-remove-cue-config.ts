@@ -17,7 +17,7 @@ import { overlayConfig } from "../../utils/config-layers.js";
 import { omaPaths } from "../../utils/oma-home.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import type { Migration } from "./index.js";
+import type { Migration, MigrationContext } from "./index.js";
 import {
   isShippedCueTemplate,
   normalizeSharedConfigText,
@@ -62,6 +62,7 @@ function migrateFile(
   root: string,
   name: string,
   local: boolean,
+  reportDeferred: NonNullable<MigrationContext["reportDeferred"]>,
 ): string | undefined {
   const cuePath = join(root, ".agents", `${name}.cue`);
   if (!existsSync(cuePath)) return;
@@ -70,7 +71,7 @@ function migrateFile(
   const label = relative(root, cuePath);
   const target = relative(root, yamlPath);
   const kept = (reason: string): undefined => {
-    console.warn(`[config] Kept ${cuePath}. ${reason}`);
+    reportDeferred(`Kept ${cuePath}. ${reason}`);
     return undefined;
   };
 
@@ -124,16 +125,29 @@ function migrateFile(
   }
 
   const merged = overlayConfig(existing, settings);
-  const writeYaml = !hasYaml || !isDeepStrictEqual(existing, merged);
-  if (writeYaml) {
-    if (doc.contents === null) doc.contents = doc.createNode(merged);
-    else patchMapping(doc, existing, merged);
+  let yamlText: string | undefined;
+  if (!hasYaml || !isDeepStrictEqual(existing, merged)) {
+    const roundTripError = `Could not preserve all settings in ${target}. Resolve its YAML aliases or merge the files manually.`;
     try {
-      doc.toJS({ maxAliasCount: 100 });
+      if (doc.contents === null) doc.contents = doc.createNode(merged);
+      else patchMapping(doc, existing, merged);
+
+      // Changes to anchors can propagate to aliases that CUE did not change.
+      // Restore just those values before checking the serialized result.
+      const patched: unknown = doc.toJS({ maxAliasCount: 100 });
+      if (isRecord(patched) && !isDeepStrictEqual(patched, merged)) {
+        patchMapping(doc, patched, merged);
+      }
+      const serialized = doc.toString();
+      const reparsed = parseDocument(serialized);
+      if (
+        reparsed.errors.length > 0 ||
+        !isDeepStrictEqual(reparsed.toJS({ maxAliasCount: 100 }), merged)
+      )
+        return kept(roundTripError);
+      yamlText = serialized;
     } catch {
-      return kept(
-        `The merge would break YAML aliases in ${target}. Resolve the aliases and rerun 'oma update'.`,
-      );
+      return kept(roundTripError);
     }
   }
 
@@ -145,16 +159,16 @@ function migrateFile(
   mkdirSync(dirname(prefix), { recursive: true });
   const backup = mkdtempSync(prefix);
   copyFileSync(cuePath, join(backup, basename(cuePath)));
-  if (writeYaml && hasYaml)
+  if (yamlText !== undefined && hasYaml)
     copyFileSync(yamlPath, join(backup, basename(yamlPath)));
 
-  if (writeYaml) {
+  if (yamlText !== undefined) {
     const mode = hasYaml
       ? statSync(yamlPath).mode & 0o777
       : local
         ? 0o600
         : undefined;
-    atomicWriteFileSync(yamlPath, doc.toString(), { mode });
+    atomicWriteFileSync(yamlPath, yamlText, { mode });
   }
   rmSync(cuePath, { force: true });
 
@@ -165,20 +179,23 @@ function migrateFile(
   return `${description} (backup: ${relative(root, backup)})`;
 }
 
-function migrateRoot(root: string): string[] {
+function migrateRoot(
+  root: string,
+  reportDeferred: NonNullable<MigrationContext["reportDeferred"]>,
+): string[] {
   const actions: string[] = [];
   for (const [name, local] of [
     ["oma-config", false],
     ["oma-config.local", true],
   ] as const) {
     try {
-      const action = migrateFile(root, name, local);
+      const action = migrateFile(root, name, local, reportDeferred);
       if (action) actions.push(action);
     } catch (error) {
       const code = (error as NodeJS.ErrnoException).code;
       const status = code ? ` (${code})` : "";
-      console.warn(
-        `[config] Could not migrate ${join(root, ".agents", `${name}.cue`)}${status}. Rerun 'oma update'.`,
+      reportDeferred(
+        `Could not migrate ${join(root, ".agents", `${name}.cue`)}${status}. Rerun 'oma update'.`,
       );
     }
   }
@@ -187,12 +204,14 @@ function migrateRoot(root: string): string[] {
 
 export const migrateRemoveCueConfig: Migration = {
   name: "039-remove-cue-config",
-  up(cwd: string): string[] {
+  up(cwd: string, ctx?: MigrationContext): string[] {
     const global = resolve(omaPaths().home);
     const project = resolve(cwd);
+    const reportDeferred =
+      ctx?.reportDeferred ?? ((message) => console.warn(`[config] ${message}`));
     return [
-      ...migrateRoot(project),
-      ...(global === project ? [] : migrateRoot(global)),
+      ...migrateRoot(project, reportDeferred),
+      ...(global === project ? [] : migrateRoot(global, reportDeferred)),
     ];
   },
 };

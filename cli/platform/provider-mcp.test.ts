@@ -139,6 +139,69 @@ describe("native provider MCP projection", () => {
       mcpServers: { serena, gortex, other },
     });
   });
+  it.each([
+    {
+      vendor: "opencode",
+      relativePath: ".opencode/opencode.jsonc",
+      group: "mcp",
+    },
+    {
+      vendor: "copilot",
+      relativePath: ".github/mcp.json",
+      group: "mcpServers",
+    },
+  ])("refreshes an existing $vendor stdio launcher", (row) => {
+    const { vendor, relativePath, group } = row;
+    const path = join(root, relativePath);
+    const args = ["start-mcp-server", "--context", "oma", "--project-from-cwd"];
+    const env = { MY_SETTING: "kept" };
+    const entry = (launch: string[]) =>
+      vendor === "opencode"
+        ? { command: ["serena", ...launch], type: "local", env }
+        : { command: "serena", args: launch, type: "local", env };
+    const other = { command: "custom" };
+    const original = { [group]: { serena: entry(args), other } };
+    select("serena");
+    write(path, original);
+
+    expect(syncProviderMcp(root, [vendor], { home, prepare: true })).toEqual(
+      [],
+    );
+    expect(syncProviderMcp(root, [vendor], { home, dryRun: true })).toEqual([
+      path,
+    ]);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(original);
+    expect(syncProviderMcp(root, [vendor], { home })).toEqual([path]);
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      [group]: { serena: entry([...args, "--agent-interface", "repl"]), other },
+    });
+    expect(syncProviderMcp(root, [vendor], { home })).toEqual([]);
+  });
+  it("restores and upgrades an older OpenCode stdio launcher after Gortex", () => {
+    const path = join(root, ".opencode/opencode.jsonc");
+    const command = [
+      "serena",
+      "start-mcp-server",
+      "--context",
+      "oma",
+      "--agent-interface=tools",
+    ];
+    const serena = { type: "local", command, enabled: false };
+    write(path, { mcp: { serena } });
+    select("gortex");
+    syncProviderMcp(root, ["opencode"], { home });
+    select("serena");
+    syncProviderMcp(root, ["opencode"], { home });
+
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
+      mcp: {
+        serena: {
+          ...serena,
+          command: [...command.slice(0, -1), "--agent-interface", "repl"],
+        },
+      },
+    });
+  });
   it("removes OMA-added Gortex when the provider configuration is removed", () => {
     select("gortex");
     syncProviderMcp(root, ["codex"], { home });

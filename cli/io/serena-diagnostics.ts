@@ -1,8 +1,10 @@
-import { randomUUID } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { resolve } from "node:path";
 import { http } from "./http.js";
 import { readRegistry } from "./serena-daemon/registry.js";
+
+// Stateless diagnostic calls share one entry in Serena's daemon-wide session cache.
+const DIAGNOSTIC_REPL_SESSION = "oma-file-diagnostics";
 
 export interface FileDiagnostic {
   severity: "Error" | "Warning";
@@ -97,11 +99,24 @@ function parseRpc(raw: string): Record<string, unknown> {
   return message.result;
 }
 
-function toolText(result: Record<string, unknown>): string | undefined {
+function parseReplResult(result: Record<string, unknown>): unknown {
   const content = result.content;
-  if (!Array.isArray(content)) return undefined;
-  const item = content.find((value) => record(value) && value.type === "text");
-  return typeof item?.text === "string" ? item.text : undefined;
+  const item =
+    Array.isArray(content) && content.length === 1 ? content[0] : null;
+  const text =
+    record(item) && item.type === "text" && typeof item.text === "string"
+      ? item.text
+      : undefined;
+  if (result.isError) {
+    const detail = text ? `: ${text.slice(0, 500)}` : "";
+    throw new Error(`Diagnostics tool failed${detail}`);
+  }
+  if (text === undefined) throw new Error("Invalid diagnostics tool response");
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new Error(`Diagnostics REPL failed: ${text.slice(0, 500)}`);
+  }
 }
 
 /** Existing project daemon only: this path never starts a service or language server. */
@@ -137,7 +152,6 @@ export function existingSerenaDiagnostics(
   const url = `http://127.0.0.1:${daemon.port}/mcp`;
   let session: string | undefined;
   let initialized = false;
-  const replSession = `oma-diagnostics-${randomUUID()}`;
   let nextId = 1;
   const headers = () => ({
     "content-type": "application/json",
@@ -163,7 +177,7 @@ export function existingSerenaDiagnostics(
     args: Record<string, unknown>,
     signal: AbortSignal,
   ) {
-    const result = parseRpc(
+    return parseRpc(
       await post(
         {
           jsonrpc: "2.0",
@@ -174,8 +188,6 @@ export function existingSerenaDiagnostics(
         signal,
       ),
     );
-    if (result.isError) throw new Error("Diagnostics tool failed");
-    return result;
   }
   return {
     identity: `${daemon.pid}:${daemon.port}:${daemon.startedAt}`,
@@ -205,12 +217,12 @@ export function existingSerenaDiagnostics(
       const result = await call(
         "serena_repl",
         {
-          session: replSession,
+          session: DIAGNOSTIC_REPL_SESSION,
           code: `s.lsp.get_diagnostics_for_file(${JSON.stringify(path)}, min_severity=2)`,
         },
         signal,
       );
-      return parseFileDiagnostics(JSON.parse(toolText(result) ?? ""), path);
+      return parseFileDiagnostics(parseReplResult(result), path);
     },
     async close(signal) {
       if (!session) return;
