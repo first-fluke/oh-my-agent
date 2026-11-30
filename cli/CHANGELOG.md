@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.4...cli-v25.0.5) (2026-11-30)
+
+
+### Bug Fixes
+
+* **cli:** clean up Serena sessions and update the active install ([#1068](https://github.com/first-fluke/oh-my-agent/issues/1068)) ([376e38a](https://github.com/first-fluke/oh-my-agent/commit/376e38ab9cb40a95f56809551c4f406bc14a77d7))
+
 ## [25.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.3...cli-v25.0.4) (2026-11-30)
 
 
