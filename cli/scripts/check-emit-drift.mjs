@@ -33,6 +33,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkPluginVersions } from "./check-plugin-versions.mjs";
+import { excludeGitIgnoredPaths } from "./exclude-git-ignored-paths.mjs";
 
 const CLI_DIR = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 const REPO_ROOT = join(CLI_DIR, "..");
@@ -139,8 +140,11 @@ function diffTree(scratchDir, rel, normalizeVersions = false) {
   for (const file of freshFiles) {
     if (!committedSet.has(file)) problems.push(`missing: ${join(rel, file)}`);
   }
-  for (const file of committedFiles) {
-    if (!freshSet.has(file)) problems.push(`stale: ${join(rel, file)}`);
+  const extraPaths = committedFiles
+    .filter((file) => !freshSet.has(file))
+    .map((file) => join(rel, file));
+  for (const path of excludeGitIgnoredPaths(REPO_ROOT, extraPaths)) {
+    problems.push(`stale: ${path}`);
   }
   for (const file of freshFiles) {
     if (!committedSet.has(file)) continue;
