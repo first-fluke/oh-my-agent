@@ -1,5 +1,11 @@
-import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { ChildProcess, spawn } from "node:child_process";
+import {
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -91,6 +97,54 @@ describe("maybeSelfUpdate guards", () => {
     expect(spawned).not.toHaveBeenCalled();
     expect(noticed).not.toHaveBeenCalled();
   });
+
+  it("updates the running npm installation even when npm defaults elsewhere", async () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-self-update-"));
+    const prefix = join(root, "Node installation's prefix");
+    const cli = join(
+      prefix,
+      ...(process.platform === "win32" ? [] : ["lib"]),
+      "node_modules",
+      "oh-my-agent",
+      "bin",
+      "cli.js",
+    );
+    const originalArgv = process.argv;
+
+    try {
+      mkdirSync(dirname(cli), { recursive: true });
+      writeFileSync(cli, "#!/usr/bin/env node\n");
+      if (process.platform === "win32") {
+        writeFileSync(join(prefix, "oma.cmd"), "");
+      }
+      process.argv = [process.execPath, cli];
+      vi.stubEnv("OMA_SKIP_VERSION_CHECK", "0");
+      vi.stubEnv("NODE_ENV", "test");
+      vi.stubEnv("NPM_CONFIG_PREFIX", join(root, "other Node prefix"));
+      vi.spyOn(http, "get").mockResolvedValueOnce({
+        data: { version: "14.8.0" },
+      });
+      vi.mocked(spawn).mockReturnValueOnce(new ChildProcess());
+
+      await expect(
+        maybeSelfUpdate({ currentVersion: "14.7.0", enabled: true }),
+      ).resolves.toEqual({ triggered: true, latest: "14.8.0" });
+      expect(spawn).toHaveBeenCalledWith(
+        "npm install -g oh-my-agent@14.8.0",
+        expect.objectContaining({
+          env: expect.objectContaining({
+            npm_config_prefix: realpathSync(prefix),
+          }),
+        }),
+      );
+      expect(vi.mocked(spawn).mock.calls.at(-1)?.[1]).not.toHaveProperty(
+        "env.NPM_CONFIG_PREFIX",
+      );
+    } finally {
+      process.argv = originalArgv;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("getInstallationInfo", () => {
@@ -120,11 +174,10 @@ describe("getInstallationInfo", () => {
 
   it("runs the npm update for an npm global prefix", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-self-update-"));
+    const prefix = join(root, "npm");
     const cli = join(
-      root,
-      "AppData",
-      "Roaming",
-      "npm",
+      prefix,
+      ...(process.platform === "win32" ? [] : ["lib"]),
       "node_modules",
       "oh-my-agent",
       "bin",
@@ -132,11 +185,15 @@ describe("getInstallationInfo", () => {
     );
     mkdirSync(dirname(cli), { recursive: true });
     writeFileSync(cli, "#!/usr/bin/env node\n");
+    if (process.platform === "win32") {
+      writeFileSync(join(prefix, "oma.cmd"), "");
+    }
 
     try {
-      expect(getInstallationInfo(cli, "14.8.0").updateCommand).toBe(
-        "npm install -g oh-my-agent@14.8.0",
-      );
+      expect(getInstallationInfo(cli, "14.8.0")).toMatchObject({
+        updateCommand: "npm install -g oh-my-agent@14.8.0",
+        npmPrefix: realpathSync(prefix),
+      });
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -156,4 +213,41 @@ describe("getInstallationInfo", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.each([
+    { name: "project-local", folders: ["workspace"], globalLayout: false },
+    {
+      name: "mise-managed npm",
+      folders: ["mise", "installs", "npm-oh-my-agent", "14.7.0"],
+      globalLayout: true,
+    },
+  ])(
+    "leaves $name installs to their installer",
+    ({ folders, globalLayout }) => {
+      const root = mkdtempSync(join(tmpdir(), "oma-self-update-"));
+      const prefix = join(root, ...folders);
+      const cli = join(
+        prefix,
+        ...(globalLayout && process.platform !== "win32" ? ["lib"] : []),
+        "node_modules",
+        "oh-my-agent",
+        "bin",
+        "cli.js",
+      );
+
+      try {
+        mkdirSync(dirname(cli), { recursive: true });
+        writeFileSync(cli, "#!/usr/bin/env node\n");
+        if (globalLayout && process.platform === "win32") {
+          writeFileSync(join(prefix, "oma.cmd"), "");
+        }
+
+        expect(
+          getInstallationInfo(cli, "14.8.0").updateCommand,
+        ).toBeUndefined();
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
