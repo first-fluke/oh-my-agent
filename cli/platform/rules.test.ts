@@ -343,7 +343,7 @@ describe("mergeRulesIndexForVendor", () => {
     expect(content).toContain(".agents/rules/");
   });
 
-  it("should create AGENTS.md for codex vendor", () => {
+  it("writes Codex subagent cleanup guidance in AGENTS.md", () => {
     (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (p: string) => {
         if (typeof p === "string" && p.endsWith("AGENTS.md")) return false;
@@ -360,7 +360,9 @@ describe("mergeRulesIndexForVendor", () => {
     mergeRulesIndexForVendor(mockTargetDir, "codex");
 
     const writeCall = findAtomicWrite("AGENTS.md");
-    expect(writeCall).toBeDefined();
+    expect(writeCall?.content).toContain(
+      "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
+    );
   });
 
   it("should write AGENTS.md for qwen vendor (shared with codex)", () => {

@@ -199,7 +199,8 @@ const VENDOR_SPAWN: Record<string, string> = {
     "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
   cursor: "`@agent-name` (defined in `.cursor/agents/`)",
   codex:
-    "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name",
+    "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name. " +
+    "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
   qwen: "Same-vendor native dispatch via Qwen Code subagents in `.qwen/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
   pi: "pi has no native subagent API; use `oma agent spawn {agent} {prompt} {sessionId} --vendor pi` for CLI subprocess dispatch",
   kilo: "Same-vendor native dispatch via the Kilo `task` tool with `subagent_type: {agent-id}` (subagents in `.kilo/agents/{name}.md`); cross-vendor fallback via `oma agent spawn`",
@@ -404,10 +405,10 @@ export function renderCliVendorDoc(
     "",
     "# CLI instructions",
     "",
-    "Follow the repository-root instructions for authorization, completion, provider selection, and project rules. Paths below are relative to the repository root.",
+    "Follow the repository-root instructions for authorization, completion, subagent dispatch, provider selection, and project rules. Paths below are relative to the repository root.",
     "Use `.agents/skills/_shared/core/code-intelligence.md` for the configured provider and native fallback; this directory does not select a separate provider.",
     "",
-    `- **Subagents**: ${VENDOR_SPAWN[vendor] || "`oma agent spawn`"}; use the root dispatch configuration.`,
+    `- **Subagents**: ${VENDOR_SPAWN[vendor] || "`oma agent spawn`"}`,
     "- Select tests from the affected CLI behavior. Run builds only when explicitly requested.",
     "",
     "## Workflows",
