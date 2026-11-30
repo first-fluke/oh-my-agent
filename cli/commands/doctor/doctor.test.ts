@@ -137,6 +137,11 @@ vi.mock("./serena-daemons.js", () => ({
   })),
 }));
 
+vi.mock("../../io/serena-daemon.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../io/serena-daemon.js")>()),
+  daemonPidsWithLiveClients: vi.fn(() => new Set()),
+}));
+
 vi.mock("../../state/memory-retry-queue.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../state/memory-retry-queue.js")

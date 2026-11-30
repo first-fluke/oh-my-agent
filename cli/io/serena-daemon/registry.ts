@@ -11,6 +11,8 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { omaPaths } from "../../utils/oma-home.js";
+import { atomicWriteFileSync } from "../../utils/safe-write.js";
+import { isRecord } from "../../utils/type-guards.js";
 import type { SerenaAgentInterface } from "../../vendors/serena.js";
 import {
   isSerenaLockActive,
@@ -173,19 +175,37 @@ export function daemonKey(
 }
 
 export function readRegistry(): DaemonRegistry {
+  const path = daemonRegistryPath();
   try {
-    const parsed = JSON.parse(readFileSync(daemonRegistryPath(), "utf-8"));
-    return parsed && typeof parsed === "object"
-      ? (parsed as DaemonRegistry)
-      : {};
-  } catch {
-    return {};
+    const parsed: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (!isRecord(parsed) || !Object.values(parsed).every(isRecord))
+      throw new Error("Expected a mapping of daemon records");
+    return parsed as DaemonRegistry;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return {};
+    throw new SerenaRegistryReadError(path, error);
   }
 }
 
 export function writeRegistry(registry: DaemonRegistry): void {
-  mkdirSync(omaStateDir(), { recursive: true });
-  writeFileSync(daemonRegistryPath(), `${JSON.stringify(registry, null, 2)}\n`);
+  const path = daemonRegistryPath();
+  let mode: number | undefined;
+  try {
+    mode = statSync(path).mode & 0o777;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+  atomicWriteFileSync(path, `${JSON.stringify(registry, null, 2)}\n`, { mode });
+}
+
+export class SerenaRegistryReadError extends Error {
+  constructor(path: string, cause: unknown) {
+    super(
+      `Cannot read the Serena daemon registry at ${path}. Run "oma doctor" to inspect it.`,
+      { cause },
+    );
+    this.name = "SerenaRegistryReadError";
+  }
 }
 
 /** How long a synchronous registry mutation waits for the file lock. */
@@ -235,9 +255,7 @@ export function withRegistryLock<T>(
     const registry = readRegistry();
     const before = JSON.stringify(registry);
     const result = mutate(registry);
-    // Write only on change: a read-only sweep must not touch the file, and a
-    // caller whose read failed (unreadable file, mocked fs) must not replace
-    // the registry with the empty object it fell back to.
+    // A sweep with nothing to update leaves the file untouched.
     if (JSON.stringify(registry) !== before) writeRegistry(registry);
     return result;
   } finally {

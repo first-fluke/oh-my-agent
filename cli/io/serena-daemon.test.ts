@@ -1,7 +1,9 @@
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   rmSync,
   statSync,
@@ -11,6 +13,10 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  SerenaRegistryReadError,
+  writeRegistry,
+} from "./serena-daemon/registry.js";
 // No module mocks here on purpose: the state dir has a direct test seam, and
 // mocking node:os routed this file's whole import graph through the mock
 // pipeline — its forks worker intermittently wedged during collection.
@@ -21,6 +27,7 @@ import {
   DAEMON_LOG_MAX_BYTES,
   daemonGcWatcherPidPath,
   daemonKey,
+  daemonRegistryPath,
   detachClient,
   ensureSerenaDaemon,
   isDaemonGcWatcherRunning,
@@ -53,6 +60,57 @@ afterEach(() => {
   rmSync(work, { recursive: true, force: true });
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+});
+
+describe("shared daemon registry", () => {
+  it("returns an empty mapping when the file is missing", () => {
+    expect(existsSync(daemonRegistryPath())).toBe(false);
+    expect(readRegistry()).toEqual({});
+  });
+
+  it.each(["", '{"broken":', "[]", '{"broken":null}'])(
+    "reports an invalid registry and preserves its contents (%s)",
+    (content) => {
+      mkdirSync(omaStateDir(), { recursive: true });
+      const path = daemonRegistryPath();
+      writeFileSync(path, content);
+
+      expect(() => readRegistry()).toThrow(SerenaRegistryReadError);
+      expect(() => pruneRegistry()).toThrow(path);
+      expect(() => detachClient("missing")).not.toThrow();
+      expect(readFileSync(path, "utf8")).toBe(content);
+      expect(existsSync(join(omaStateDir(), "serena-daemons.lock"))).toBe(
+        false,
+      );
+    },
+  );
+
+  it("publishes a new snapshot while an open reader retains the previous one", () => {
+    mkdirSync(omaStateDir(), { recursive: true });
+    const path = daemonRegistryPath();
+    const key = daemonKey(work, "oma");
+    const record = {
+      root: work,
+      context: "oma",
+      port: 12389,
+      pid: process.pid,
+      startedAt: new Date().toISOString(),
+      clients: [process.pid],
+    };
+    const before = { [key]: record };
+    const after = { [key]: { ...record, clients: [] } };
+    writeFileSync(path, JSON.stringify(before), { mode: 0o600 });
+    const reader = openSync(path, "r");
+    try {
+      writeRegistry(after);
+      expect(JSON.parse(readFileSync(reader, "utf8"))).toEqual(before);
+      expect(readRegistry()).toEqual(after);
+      if (process.platform !== "win32")
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+    } finally {
+      closeSync(reader);
+    }
+  });
 });
 
 describe("omaStateDir", () => {

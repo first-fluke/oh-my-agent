@@ -28,6 +28,7 @@ import {
   omaStateDir,
   readRegistry,
   SerenaRegistryLockTimeout,
+  SerenaRegistryReadError,
   waitForLock,
   withRegistryLock,
   writeRegistry,
@@ -927,7 +928,11 @@ export function detachClient(
         clients.length === 0 ? new Date().toISOString() : undefined;
     });
   } catch (error) {
-    if (!(error instanceof SerenaRegistryLockTimeout)) throw error;
+    if (
+      !(error instanceof SerenaRegistryLockTimeout) &&
+      !(error instanceof SerenaRegistryReadError)
+    )
+      throw error;
   }
 }
 
