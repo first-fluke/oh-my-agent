@@ -114,21 +114,25 @@ describe("code-intelligence-guard run() — serena configured", () => {
     writeConfig("providers:\n  code_intelligence: serena\n");
   });
 
-  it("denies the native Grep tool and points at search_for_pattern", async () => {
+  it("denies the native Grep tool and points at Serena REPL searches", async () => {
     const result = await runTool("Grep", { pattern: "foo" });
     expect(result?.type).toBe("block");
     const reason = (result as { reason: string }).reason;
-    expect(reason).toContain("search_for_pattern");
+    expect(reason).toContain("`serena_repl`");
+    expect(reason).toContain("`s.fs.search_for_pattern`");
+    expect(reason).toContain("`s.lsp.find_symbol`");
     expect(reason).toContain("Serena");
     expect(reason).toContain("ignored paths");
     expect(reason).toContain("outside this project");
     expect(reason).not.toContain(BYPASS_TOKEN);
   });
 
-  it("denies the native Glob tool and points at find_file", async () => {
+  it("denies the native Glob tool and points at Serena REPL file lookup", async () => {
     const result = await runTool("Glob", { pattern: "**/*.ts" });
     expect(result?.type).toBe("block");
-    expect((result as { reason: string }).reason).toContain("find_file");
+    const reason = (result as { reason: string }).reason;
+    expect(reason).toContain("`serena_repl`");
+    expect(reason).toContain("`s.fs.find_file`");
   });
 
   it("denies antigravity run_command recursive search via CommandLine", async () => {
@@ -145,7 +149,11 @@ describe("code-intelligence-guard run() — serena configured", () => {
     for (const tool of ["Bash", "run_shell_command", "Shell", "execute_bash"]) {
       const result = await runShell("rg foo cli", tool);
       expect(result?.type, tool).toBe("block");
-      expect((result as { reason: string }).reason).toContain("`rg`");
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toContain("`rg`");
+      expect(reason).toContain("`serena_repl`");
+      expect(reason).toContain("`s.fs.search_for_pattern`");
+      expect(reason).toContain("`s.fs.find_file`");
     }
   });
 
