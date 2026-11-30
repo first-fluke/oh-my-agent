@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.6...cli-v25.0.7) (2026-11-30)
+
+
+### Bug Fixes
+
+* **ci:** honor Git ignore rules in emit drift checks ([56e5173](https://github.com/first-fluke/oh-my-agent/commit/56e51736350b7e84691fde2b58ccdcf3e034b467))
+
 ## [25.0.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.5...cli-v25.0.6) (2026-11-30)
 
 
