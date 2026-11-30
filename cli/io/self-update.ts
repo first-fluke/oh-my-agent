@@ -1,5 +1,6 @@
 import { execSync, spawn } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
+import { join, resolve } from "node:path";
 import process from "node:process";
 import pc from "picocolors";
 import { toPosixPath } from "../utils/fs-utils.js";
@@ -25,6 +26,7 @@ export interface InstallationInfo {
   isGlobal: boolean;
   updateCommand?: string;
   updateMessage?: string;
+  npmPrefix?: string;
 }
 
 /**
@@ -131,13 +133,32 @@ export function getInstallationInfo(
       updateMessage: "Installed via bun. Updating in background...",
     };
   }
-  if (realPath.includes(`/node_modules/${PACKAGE_NAME}/`)) {
-    return {
-      packageManager: "npm",
-      isGlobal: true,
-      updateCommand: `npm install -g ${packageTarget}`,
-      updateMessage: "Installed via npm. Updating in background...",
-    };
+  const onWindows = process.platform === "win32";
+  const npmGlobalDirectory = `${onWindows ? "" : "/lib"}/node_modules/${PACKAGE_NAME}/`;
+  const npmGlobalIndex = realPath.lastIndexOf(npmGlobalDirectory);
+  // mise owns its versioned npm packages. A global install under a mise-managed
+  // Node runtime still belongs to npm and uses that Node installation's prefix.
+  if (
+    npmGlobalIndex !== -1 &&
+    !realPath.includes(`/installs/npm-${PACKAGE_NAME}/`)
+  ) {
+    const npmPrefix = resolve(realPath.slice(0, npmGlobalIndex + 1));
+    // Windows puts global and project packages in node_modules; only the
+    // global install has its npm command shim beside that directory.
+    if (
+      !onWindows ||
+      ["oma.cmd", `${PACKAGE_NAME}.cmd`].some((name) =>
+        existsSync(join(npmPrefix, name)),
+      )
+    ) {
+      return {
+        packageManager: "npm",
+        isGlobal: true,
+        updateCommand: `npm install -g ${packageTarget}`,
+        updateMessage: "Installed via npm. Updating in background...",
+        npmPrefix,
+      };
+    }
   }
 
   // Nothing matched: a source checkout, an `npm link` target, or a
@@ -248,10 +269,21 @@ export async function maybeSelfUpdate(
   }
 
   try {
+    const env = info.npmPrefix
+      ? {
+          ...Object.fromEntries(
+            Object.entries(process.env).filter(
+              ([key]) => key.toLowerCase() !== "npm_config_prefix",
+            ),
+          ),
+          npm_config_prefix: info.npmPrefix,
+        }
+      : undefined;
     const child = spawn(info.updateCommand, {
       stdio: "ignore",
       shell: true,
       detached: true,
+      env,
     });
     child.unref();
     opts.onSpawnStart?.(
@@ -261,9 +293,12 @@ export async function maybeSelfUpdate(
     );
     return { triggered: true, latest };
   } catch {
+    const updateHint = info.npmPrefix
+      ? `Update the npm installation at ${info.npmPrefix}.`
+      : `Run: ${info.updateCommand}`;
     opts.onNotice?.(
       pc.yellow(
-        `global oh-my-agent ${opts.currentVersion} → ${latest} available. Run: ${info.updateCommand}`,
+        `global oh-my-agent ${opts.currentVersion} → ${latest} available. ${updateHint}`,
       ),
     );
     return { triggered: false, reason: "spawn-failed", latest };

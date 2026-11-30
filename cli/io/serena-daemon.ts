@@ -622,7 +622,16 @@ export async function ensureSerenaDaemon(
         clients: [process.pid],
       };
       registry[key] = spawned;
-      writeRegistry(registry);
+      try {
+        writeRegistry(registry);
+      } catch (error) {
+        try {
+          await (opts.stopDaemon ?? stopStaleDaemon)(pid);
+        } catch {
+          // Preserve the registry error even if the daemon cannot be stopped.
+        }
+        throw error;
+      }
     } finally {
       // Release before the startup wait: the record is written, so a peer
       // arriving now sees a live pid and waits on it rather than spawning.
