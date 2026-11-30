@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.0.5",
-  "releaseDate": "2026-11-30T10:16:25.184Z",
+  "releaseDate": "2026-11-30T23:31:22.887Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -136,8 +136,8 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "e1d76ed9e21b35d3badb0dfa5c08eeb063fdf7a64a90cd6ae7750913326a98b4",
-      "size": 11869
+      "sha256": "3c49bee6ec4f03e9d8f2eaa0bf04f94187e83151b3aa851b3dcca0c6f4827f44",
+      "size": 12108
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
