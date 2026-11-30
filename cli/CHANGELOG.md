@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.3...cli-v25.0.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* **serena:** publish daemon registry updates atomically ([6af8ae7](https://github.com/first-fluke/oh-my-agent/commit/6af8ae78357d75f4b3437207b3d2dba13aa3e46e))
+
 ## [25.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.2...cli-v25.0.3) (2026-11-29)
 
 
