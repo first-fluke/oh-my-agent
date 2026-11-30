@@ -12,7 +12,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1489)
+## Current (1492)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -589,6 +589,7 @@ summaries to spot which persona is churning.
 - @I3eka — 2026-06-09
 - @iamkunal-001 — 2026-09-16
 - @iamvince — 2026-02-03
+- @iamzahidhb-netizen — 2026-11-29
 - @ianstream — 2026-04-23
 - @icartsh — 2026-04-20
 - @icebear998 — 2026-11-13
@@ -975,6 +976,7 @@ summaries to spot which persona is churning.
 - @Nalrarang — 2026-04-23
 - @nanjing0412 — 2026-11-25
 - @nanpuhaha — 2026-03-16
+- @Nanyangvibecoding — 2026-11-29
 - @naoki-rafael-miura — 2026-02-12
 - @nasong27-oss — 2026-04-14
 - @NattakritPitayasiri — 2026-07-26
@@ -1099,6 +1101,7 @@ summaries to spot which persona is churning.
 - @Puri12 — 2026-02-03
 - @pushipu — 2026-09-26
 - @Py-CI-Park — 2026-04-17
+- @pyae123zd — 2026-11-30
 - @qamar1430 — 2026-03-10
 - @qas2100 — 2026-03-07
 - @quantamuri — 2026-05-10
