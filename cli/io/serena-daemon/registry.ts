@@ -187,6 +187,9 @@ export function readRegistry(): DaemonRegistry {
   }
 }
 
+const WINDOWS_REGISTRY_WRITE_ATTEMPTS = 4;
+const WINDOWS_REGISTRY_WRITE_RETRY_MS = 25;
+
 export function writeRegistry(registry: DaemonRegistry): void {
   const path = daemonRegistryPath();
   let mode: number | undefined;
@@ -195,7 +198,24 @@ export function writeRegistry(registry: DaemonRegistry): void {
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
-  atomicWriteFileSync(path, `${JSON.stringify(registry, null, 2)}\n`, { mode });
+  const content = `${JSON.stringify(registry, null, 2)}\n`;
+  // A Windows reader can briefly prevent replacement of its open file.
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      atomicWriteFileSync(path, content, { mode });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (
+        process.platform !== "win32" ||
+        attempt === WINDOWS_REGISTRY_WRITE_ATTEMPTS ||
+        (code !== "EPERM" && code !== "EACCES" && code !== "EBUSY")
+      ) {
+        throw error;
+      }
+      sleepSync(WINDOWS_REGISTRY_WRITE_RETRY_MS);
+    }
+  }
 }
 
 export class SerenaRegistryReadError extends Error {

@@ -85,9 +85,7 @@ describe("shared daemon registry", () => {
     },
   );
 
-  it("publishes a new snapshot while an open reader retains the previous one", () => {
-    mkdirSync(omaStateDir(), { recursive: true });
-    const path = daemonRegistryPath();
+  function registrySnapshots() {
     const key = daemonKey(work, "oma");
     const record = {
       root: work,
@@ -97,20 +95,39 @@ describe("shared daemon registry", () => {
       startedAt: new Date().toISOString(),
       clients: [process.pid],
     };
-    const before = { [key]: record };
-    const after = { [key]: { ...record, clients: [] } };
-    writeFileSync(path, JSON.stringify(before), { mode: 0o600 });
-    const reader = openSync(path, "r");
-    try {
-      writeRegistry(after);
-      expect(JSON.parse(readFileSync(reader, "utf8"))).toEqual(before);
-      expect(readRegistry()).toEqual(after);
-      if (process.platform !== "win32")
-        expect(statSync(path).mode & 0o777).toBe(0o600);
-    } finally {
-      closeSync(reader);
-    }
+    return {
+      before: { [key]: record },
+      after: { [key]: { ...record, clients: [] } },
+    };
+  }
+
+  it("replaces the previous snapshot with the complete new snapshot", () => {
+    const { before, after } = registrySnapshots();
+    writeRegistry(before);
+    expect(readRegistry()).toEqual(before);
+    writeRegistry(after);
+    expect(readRegistry()).toEqual(after);
   });
+
+  // Windows can reject replacing a file that a reader still has open.
+  it.skipIf(process.platform === "win32")(
+    "publishes a new snapshot while an open reader retains the previous one",
+    () => {
+      const { before, after } = registrySnapshots();
+      const path = daemonRegistryPath();
+      mkdirSync(omaStateDir(), { recursive: true });
+      writeFileSync(path, JSON.stringify(before), { mode: 0o600 });
+      const reader = openSync(path, "r");
+      try {
+        writeRegistry(after);
+        expect(JSON.parse(readFileSync(reader, "utf8"))).toEqual(before);
+        expect(readRegistry()).toEqual(after);
+        expect(statSync(path).mode & 0o777).toBe(0o600);
+      } finally {
+        closeSync(reader);
+      }
+    },
+  );
 });
 
 describe("omaStateDir", () => {
@@ -442,6 +459,30 @@ function fakeFleet() {
 const noDaemons = () => [];
 
 describe("ensureSerenaDaemon", () => {
+  it("stops the newly spawned daemon if registration fails and preserves the write error", async () => {
+    const path = daemonRegistryPath();
+    const pid = 12345;
+    const spawnDaemon = vi.fn(() => {
+      mkdirSync(path);
+      return pid;
+    });
+    const stopDaemon = vi.fn().mockRejectedValue(new Error("Cleanup failed"));
+
+    await expect(
+      ensureSerenaDaemon({
+        root: work,
+        context: "oma",
+        probe: async () => false,
+        listDaemons: noDaemons,
+        spawnDaemon,
+        stopDaemon,
+      }),
+    ).rejects.toMatchObject({ syscall: "rename", dest: path });
+    expect(spawnDaemon).toHaveBeenCalledTimes(1);
+    expect(stopDaemon).toHaveBeenCalledExactlyOnceWith(pid);
+    expect(existsSync(join(omaStateDir(), "serena-daemons.lock"))).toBe(false);
+  });
+
   it("waits for a busy same-revision daemon with bounded polling", async () => {
     const fleet = fakeFleet();
     const opts = {
