@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.5...cli-v25.0.6) (2026-11-30)
+
+
+### Bug Fixes
+
+* **hooks:** clarify Serena REPL search guidance ([1573a59](https://github.com/first-fluke/oh-my-agent/commit/1573a595ef63120ace3e67a7880d79e74911af74))
+
 ## [25.0.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.4...cli-v25.0.5) (2026-11-30)
 
 
