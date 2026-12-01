@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   renameSync,
   rmSync,
   symlinkSync,
@@ -282,9 +283,17 @@ describe("native harness tool observations", () => {
         type: "item.completed",
         item: { type: "agent_message", text: "done" },
       });
+    // The vendor creates its transcript after dispatch starts, on every run.
+    const childCode = `
+      const { writeFileSync } = require("node:fs");
+      const transcript = ${JSON.stringify(readFileSync(input.path, "utf8"))};
+      const startedAt = ${JSON.stringify(new Date(input.startedAt).toISOString())};
+      writeFileSync(${JSON.stringify(input.path)}, transcript.replaceAll(startedAt, new Date().toISOString()));
+      process.stdout.write(${JSON.stringify(stdout)});
+    `;
     const invocation = {
       command: process.execPath,
-      args: ["-e", `process.stdout.write(${JSON.stringify(stdout)})`],
+      args: ["-e", childCode],
       env: { PATH: process.env.PATH ?? "", ...input.env },
     };
     const result = runHarnessInvocation(
@@ -301,10 +310,7 @@ describe("native harness tool observations", () => {
       runHarnessInvocation(
         {
           ...invocation,
-          args: [
-            "-e",
-            `process.stdout.write(${JSON.stringify(stdout)});process.exit(3)`,
-          ],
+          args: ["-e", `${childCode}\nprocess.exit(3);`],
         },
         input.workspace,
         "prompt",
