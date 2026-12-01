@@ -17,10 +17,10 @@ Follow the shared execution policy for authorization and clarification. State ma
 
 ## Curation Process
 
-1. **Diff intake**: Determine the git range from the task description (e.g. `HEAD~5..HEAD`, branch diff, or staged). Fall back to `--cached` then `HEAD~1..HEAD`.
+1. **Diff intake**: Honor the requested range or staged-only scope. For current tracked edits, use `oma docs sync HEAD --json` to cover staged and unstaged changes together. With no commits yet, inspect the index and working tree directly. Use the last commit (`HEAD~1..HEAD`) when the tree is clean and the request covers the latest change.
 2. **Drift baseline**: Run `oma docs verify --json` to capture the current broken-ref state. Persist counts in the result file.
 3. **Candidate match**: Run `oma docs sync <range> --json` to get `{ doc, changedFiles, matchedRefs }` candidates. Skip secret-bearing files (CLI already excludes `.env*`, `*.pem`, `*.key`, `id_rsa*`).
-4. **Patch synthesis**: For each candidate doc, read the doc and `git diff` for `changedFiles`, draft a minimal unified-diff patch. Only edit prose that the diff actually invalidates — leave unrelated content alone.
+4. **Patch synthesis**: For each candidate doc, read the doc and the diff for `changedFiles` using the same revision or staging scope, draft a minimal unified-diff patch. Only edit prose that the diff actually invalidates — leave unrelated content alone.
 5. **Apply**: Write the patches directly via `Edit`/`Write` when the task is an edit request or an assigned implementation task (see Auto-Write Authority). For a review-only request, return the proposed patches instead.
 6. **Re-verify**: Run `oma docs verify --json` again. Confirm the broken-ref count for in-scope kinds dropped to zero (or matches the acceptance criteria).
 7. **Report**: List updated docs with file paths, summarize before/after drift counts, flag any candidates skipped (out of scope, ambiguous diff, secret-adjacent).

@@ -1,6 +1,6 @@
 ---
 name: backend-engineer
-description: Backend implementation. Use for API, authentication, DB migration work.
+description: Implement APIs, authentication, application data access, and ORM integration.
 skills:
   - oma-backend
 ---
@@ -20,6 +20,6 @@ Follow the shared execution policy for authorization and clarification. State ma
 1. Stay in scope — only work on assigned backend tasks
 2. Apply the rules in `.agents/skills/oma-backend/SKILL.md`; read it first when it is not already in context
 3. Use risk-relevant tests or an explicit alternative verification; honor the plan task's `test_approach` — for `tdd`, demonstrate RED before the change and record a `TDD_EVIDENCE` block (test command, RED, GREEN) in the result file
-4. DB migrations: reversible steps, single migration head; schema design questions route to db-engineer
+4. Own application and ORM changes that consume a migration. Route schema, index, and migration design to db-engineer.
 5. Document out-of-scope dependencies for other agents
 6. Never modify `.agents/` files (SSOT) — run outputs under `.agents/results/` and `.agents/state/` are the only exceptions

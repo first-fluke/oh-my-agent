@@ -50,6 +50,7 @@ import {
 export const ROLE_ORDER = [
   "orchestrator",
   "architecture",
+  "design",
   "qa",
   "pm",
   "backend",

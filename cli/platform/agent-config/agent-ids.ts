@@ -3,6 +3,7 @@ import type { AgentId } from "./types.js";
 export const AGENT_IDS: ReadonlySet<AgentId> = new Set([
   "orchestrator",
   "architecture",
+  "design",
   "qa",
   "pm",
   "backend",
@@ -39,6 +40,7 @@ export const AGENT_CONFIG_ALIASES: Record<string, string[]> = {
   "db-engineer": ["db"],
   "mobile-engineer": ["mobile"],
   "pm-planner": ["pm"],
+  "design-reviewer": ["design"],
   "qa-reviewer": ["qa"],
   "debug-investigator": ["debug"],
   "refactor-engineer": ["refactor"],

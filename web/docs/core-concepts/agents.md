@@ -63,6 +63,7 @@ The runtime dispatches by canonical role. Each role except `orchestrator` has on
 | `orchestrator` | none (runtime coordination role) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
+| `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |

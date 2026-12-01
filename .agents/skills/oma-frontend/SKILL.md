@@ -53,7 +53,8 @@ Build, modify, and verify React/Next.js or Angular TypeScript user interfaces th
 - If UI text is user-facing and i18n exists, add strings through the i18n source of truth.
 - If interaction or hooks are needed, mark the boundary as Client Component.
 - If backend contracts are missing, coordinate with backend/API planning.
-- For a new or substantially changed admin console, dashboard, SaaS product UI, or internal tool, recommend a post-implementation `oma-design` review through `../oma-design/resources/product-interface-review.md`. This review is advisory unless the task explicitly requires design approval.
+- For tables where users look up records, put a search field or a relevant filter directly above the table. Use search for names or IDs and filters for criteria such as status or date.
+- For a new or substantially changed admin console, dashboard, SaaS product UI, or internal tool, recommend a post-implementation review by `design-reviewer` using `oma-design` through `../oma-design/resources/product-interface-review.md`. This review is advisory unless the task explicitly requires design approval.
 - For a requested GPU effect, video-scroll scene, or selected GSAP implementation, use the matching conditional extension, and record it with subject `frontend.route-selection` per `../_shared/runtime/route-selection.md`.
 
 ### Failure and recovery

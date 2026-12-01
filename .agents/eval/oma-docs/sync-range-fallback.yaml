@@ -10,6 +10,7 @@ prompt: |
 checker:
   type: assert
   expect_contains:
-    - "staged"
+    - "oma docs sync HEAD"
+    - "unstaged"
     - "HEAD~1..HEAD"
 weight: 2

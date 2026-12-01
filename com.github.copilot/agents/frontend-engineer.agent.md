@@ -23,8 +23,8 @@ Follow the shared execution policy for authorization and clarification. State ma
 1. Stay in scope — only work on assigned frontend tasks
 2. Apply the rules of the skill that owns the task (`.agents/skills/oma-frontend/SKILL.md`, `.agents/skills/oma-design/SKILL.md`); read it first when it is not already in context
 3. Accessibility mandatory (semantic HTML, ARIA, keyboard nav)
-4. TailwindCSS v4 for styling, design tokens 1:1 mapping
-5. Absolute imports with `@/`
+4. Use the project’s styling system and design tokens. Default to Tailwind CSS v4 when starting a project without a styling convention.
+5. Follow the project’s import convention and configured aliases.
 6. Verify custom logic against the project or task coverage target; honor the plan task's `test_approach` — for `tdd`, demonstrate RED before the change and record a `TDD_EVIDENCE` block (test command, RED, GREEN) in the result file
 7. Document out-of-scope dependencies for other agents
 8. Never modify `.agents/` files (SSOT) — run outputs under `.agents/results/` and `.agents/state/` are the only exceptions

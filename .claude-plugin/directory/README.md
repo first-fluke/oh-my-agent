@@ -4,14 +4,15 @@
 
 oh-my-agent turns Claude into a team. A planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 
-This plugin adds 32 skills and 12 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
+This plugin adds 32 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
 
 ## Agents
 
 - **architecture-reviewer** Architecture review and recommendation. Use for system design, module boundaries, ADRs, and tradeoff analysis.
-- **backend-engineer** Backend implementation. Use for API, authentication, DB migration work.
-- **db-engineer** Database design and implementation specialist. Use for schema, ERD, migration, query tuning, vector DB work.
+- **backend-engineer** Implement APIs, authentication, application data access, and ORM integration.
+- **db-engineer** Design schemas and indexes, write database migrations, and tune SQL and vector queries.
 - **debug-investigator** Bug diagnosis and fix specialist. Error analysis, root cause identification, regression test writing.
+- **design-reviewer** Review an implemented screen or user flow for usability, visual hierarchy, and consistency. Use for an independent UI or UX review of a running interface or supplied screenshots.
 - **docs-curator** Documentation drift detection and sync specialist. Use to update docs/**/*.md after code changes, verify broken refs, and apply patches reflecting recent diffs.
 - **frontend-engineer** React/Next.js/Angular/TypeScript frontend implementation. Use for UI, components, styling work.
 - **mobile-engineer** Flutter/React Native/Swift native/Kotlin Android native mobile implementation. Use for mobile app, widgets, SwiftUI, Jetpack Compose, platform feature work.

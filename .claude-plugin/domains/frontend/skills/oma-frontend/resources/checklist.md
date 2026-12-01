@@ -16,10 +16,10 @@ Check the items that apply to the change before handoff. An item that names a co
 - [ ] No TypeScript errors (the check is the project's configured `typecheck` command; preserve framework checks and the selected TypeScript 7/native-preview executable)
 
 ## Styling
-- [ ] Tailwind CSS only (no inline styles, no CSS modules)
+- [ ] Changed styles follow the project’s styling convention
 - [ ] Responsive at the task's target breakpoints (default set in `../../../rules/frontend.md` §Performance: 320px, 768px, 1024px, 1440px)
 - [ ] Dark mode supported (if project uses it)
-- [ ] No hardcoded colors (use Tailwind theme tokens)
+- [ ] No hardcoded colors (use project theme tokens)
 
 ## Accessibility (WCAG 2.2 AA)
 - [ ] Semantic HTML elements (`<nav>`, `<main>`, `<button>`)
@@ -30,6 +30,7 @@ Check the items that apply to the change before handoff. An item that names a co
 - [ ] Focus indicators visible
 
 ## UX States
+- [ ] In each record lookup table, entering a search term or applying a filter directly above the table narrows the displayed rows.
 - [ ] Loading state (skeleton or spinner)
 - [ ] Error state (user-friendly message + retry action)
 - [ ] Empty state (helpful message + CTA)
@@ -38,7 +39,7 @@ Check the items that apply to the change before handoff. An item that names a co
 ## Recommended product-interface review (advisory)
 
 For new or substantially changed admin consoles, dashboards, SaaS product UI,
-and internal tools, recommend `oma-design` with Interface Design
+and internal tools, recommend `design-reviewer` using `oma-design` with Interface Design
 `design-review` using [product-interface-review.md](../../oma-design/resources/product-interface-review.md).
 Record `completed`, `recommended-not-run` with a reason, or `not-applicable`.
 An unavailable or omitted advisory review does not block completion; the task's

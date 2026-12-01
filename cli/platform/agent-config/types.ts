@@ -1,11 +1,12 @@
 import type { AgentDefaults, AgentSpec } from "./schemas.js";
 
 // ---------------------------------------------------------------------------
-// AgentId — canonical set of agent role identifiers (13 values)
+// AgentId — canonical set of agent role identifiers
 // ---------------------------------------------------------------------------
 
 export type AgentId =
   | "orchestrator"
+  | "design"
   | "architecture"
   | "qa"
   | "pm"

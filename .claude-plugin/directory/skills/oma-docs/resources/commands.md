@@ -37,6 +37,9 @@ oma docs verify --urls-sync
 # Default: staged changes (--cached), fallback HEAD~1..HEAD
 oma docs sync
 
+# Current tracked edits (staged and unstaged together)
+oma docs sync HEAD --json
+
 # Explicit range
 oma docs sync HEAD~5..HEAD
 oma docs sync main..feature-branch

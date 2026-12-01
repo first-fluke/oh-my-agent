@@ -165,6 +165,7 @@ Your own agent leads the team. In `/work`, `/orchestrate` and `/ultrawork` it ha
 | **Product manager** (`pm-planner`) | oma-pm | `/plan` | A plan JSON and a tracker in `docs/plans/work/` for Medium and Complex work (Simple requests get a direct recommendation) |
 | **Architect** (`architecture-reviewer`) | oma-architecture | `/architecture` | An ADR or recommendation in `.agents/results/architecture/` |
 | **Backend, frontend, mobile, database and infra engineers** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | Code, tests, and a `result-<agent>` file per task |
+| **Design reviewer** (`design-reviewer`) | oma-design | Ask for an independent UI review | Findings tied to the inspected screen, user task, and viewport |
 | **QA reviewer** (`qa-reviewer`) | oma-qa | `/review` | Findings ranked CRITICAL to LOW, each with file:line and fix code |
 | **Debugger** (`debug-investigator`) | oma-debug | `/debug` | A minimal fix, a regression test, and a bug note in `.agents/results/bugs/` when one is warranted |
 
