@@ -19,6 +19,7 @@
   "agents": [
     "./agents/architecture-reviewer.md",
     "./agents/frontend-engineer.md",
+    "./agents/design-reviewer.md",
     "./agents/pm-planner.md",
     "./agents/qa-reviewer.md",
     "./agents/debug-investigator.md"

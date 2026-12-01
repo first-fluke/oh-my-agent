@@ -49,6 +49,7 @@ const AGENT_SKILL_MAP: Record<string, string> = {
   "db-engineer": "oma-db",
   "mobile-engineer": "oma-mobile",
   "pm-planner": "oma-pm",
+  "design-reviewer": "oma-design",
   "qa-reviewer": "oma-qa",
   "debug-investigator": "oma-debug",
   "architecture-reviewer": "oma-architecture",

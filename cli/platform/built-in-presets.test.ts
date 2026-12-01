@@ -25,6 +25,7 @@ const EXPECTED_PRESET_KEYS = [
 const EXPECTED_AGENT_IDS = [
   "orchestrator",
   "architecture",
+  "design",
   "qa",
   "pm",
   "backend",

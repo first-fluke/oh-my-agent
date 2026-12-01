@@ -1,6 +1,8 @@
 import * as fs from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import triggerConfig from "../../.agents/hooks/core/triggers.json";
+
 vi.mock("node:fs", () => ({
   readFileSync: vi.fn(),
   writeFileSync: vi.fn(),
@@ -88,6 +90,41 @@ describe("skill-injector", () => {
       absolutePath: "/repo/.agents/skills/oma-translation/SKILL.md",
       relPath: ".agents/skills/oma-translation/SKILL.md",
     };
+
+    const installedSkills = Object.keys(triggerConfig.skills).map((name) => ({
+      name,
+      absolutePath: `/repo/.agents/skills/${name}/SKILL.md`,
+      relPath: `.agents/skills/${name}/SKILL.md`,
+    }));
+
+    it.each([
+      ["주문 목록 화면 만들어줘", "oma-frontend"],
+      ["주문 목록에 테이블 만들어줘", "oma-frontend"],
+      ["주문 데이터테이블 만들어줘", "oma-frontend"],
+      ["회원 탈퇴 API 만들어줘", "oma-backend"],
+      ["주문 테이블에 인덱스 추가해줘", "oma-db"],
+      ["결제 버튼 누르면 앱이 죽어", "oma-debug"],
+      ["문서에서 깨진 링크 찾아줘", "oma-docs"],
+      ["앱 홈 화면에 위젯 추가해줘", "oma-mobile"],
+      ["요구사항을 작업 단위로 쪼개줘", "oma-pm"],
+      ["이 PR 접근성 검토해줘", "oma-qa"],
+      ["중복 로직을 함수로 추출해줘", "oma-refactor"],
+      ["이 모듈 경계가 적절한지 봐줘", "oma-architecture"],
+      ["관련 논문 찾아줘", "oma-scholar"],
+      ["Terraform 플랜 검토해줘", "oma-tf-infra"],
+    ])("recommends the owning skill for %s", (prompt, expected) => {
+      expect(matchSkills(prompt, installedSkills, triggerConfig)[0]?.name).toBe(
+        expected,
+      );
+    });
+
+    it.each([
+      "주문 테이블 몇 개야?",
+      "이 앱 이름이 뭐야?",
+      "내 작업 목록 보여줘",
+    ])("ignores generic nouns in %s", (prompt) => {
+      expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
+    });
 
     it("matches English triggers and scores by hit count", () => {
       const config = {

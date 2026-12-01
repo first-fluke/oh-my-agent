@@ -331,6 +331,58 @@ export async function runChain(
   return null;
 }
 
+export function runConfiguredHookChain(
+  chain: ResolvedHandler[],
+  input: HookInput,
+  ctx: Omit<HandlerCtx, "config">,
+  { config, memory } = resolveHookConfig(ctx.cwd),
+): Promise<HandlerResult | null> {
+  const handlerCtx = config ? { ...ctx, config } : ctx;
+  return withSelectedHookMemory(
+    ctx.cwd,
+    () => runChain(chain, input, handlerCtx),
+    memory,
+  );
+}
+
+/** Render the core dialect after each entry point chooses its event and vendor. */
+export function renderHookResult(
+  result: HandlerResult | null,
+  vendor: HandlerCtx["vendor"],
+  kind: HookInput["kind"],
+  contextEvent: string,
+  preToolDenyVendor = vendor,
+): HookResponse {
+  if (!result) {
+    // Antigravity expects a JSON object even when PostToolUse has no feedback.
+    return {
+      output: kind === "post_tool" && vendor === "antigravity" ? "{}" : "",
+    };
+  }
+
+  switch (result.type) {
+    case "context":
+      return {
+        output: makePromptOutput(
+          vendor,
+          result.additionalContext,
+          contextEvent,
+        ),
+      };
+    case "mutate":
+      return { output: makePreToolOutput(vendor, result.updatedInput) };
+    case "block":
+      return {
+        output:
+          kind === "pre_tool"
+            ? makePreToolDenyOutput(preToolDenyVendor, result.reason)
+            : kind === "post_tool"
+              ? makePostToolBlockOutput(vendor, result.reason)
+              : makeBlockOutput(vendor, result.reason),
+      };
+  }
+}
+
 // ---------------------------------------------------------------------------
 // runHookDispatch — central dispatch entry point called by `oma hook run`.
 // ---------------------------------------------------------------------------
@@ -370,67 +422,19 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     return { output: "" };
   }
 
-  // The handlers and semantic-memory selection share one config load.
-  const { config, memory } = resolveHookConfig(projectRoot);
-  const ctx: HandlerCtx = {
+  const result = await runConfiguredHookChain(chain, input, {
     vendor: handlerVendor,
     ...(handlerVendor !== vendor ? { host: vendor } : {}),
     cwd: projectRoot,
     sid,
-    ...(config ? { config } : {}),
-  };
-
-  const merged = await withSelectedHookMemory(
-    projectRoot,
-    () => runChain(chain, input, ctx),
-    memory,
+  });
+  if (result && vendor === "copilot") {
+    return { output: renderCopilotHookResult(result, kind, nativeEvent) };
+  }
+  return renderHookResult(
+    result,
+    handlerVendor,
+    kind,
+    kind === "post_tool" ? nativeEvent : promptHookEventName(nativeEvent),
   );
-
-  // Dialect render — translate the merged HandlerResult into the vendor-native
-  // stdout shape via hook-output.ts.  Each vendor expects a slightly different
-  // JSON (or plain-text for kiro prompts) envelope; centralizing the translation
-  // here keeps individual handlers vendor-agnostic.
-  if (!merged) {
-    // agy's PostToolUse contract expects a literal `{}` on stdout (verified
-    // from the agy 1.1.13 binary's embedded hook docs); whether truly empty
-    // stdout is tolerated is undocumented, so emit the contract shape.
-    if (kind === "post_tool" && vendor === "antigravity") {
-      return { output: "{}" };
-    }
-    return { output: "" };
-  }
-
-  if (vendor === "copilot") {
-    return { output: renderCopilotHookResult(merged, kind, nativeEvent) };
-  }
-
-  let output: string;
-  switch (merged.type) {
-    case "context":
-      // post_tool context injects under the native PostToolUse event name;
-      // prompt-kind context keeps the prompt-submit / session-start naming.
-      output = makePromptOutput(
-        handlerVendor,
-        merged.additionalContext,
-        kind === "post_tool" ? nativeEvent : promptHookEventName(nativeEvent),
-      );
-      break;
-    case "mutate":
-      output = makePreToolOutput(handlerVendor, merged.updatedInput);
-      break;
-    case "block":
-      // Pre-tool blocks use the deny dialect; post-tool blocks use the
-      // feedback dialect (decision:block + additionalContext — the tool
-      // already ran); makeBlockOutput's dialects are Stop-shaped (cursor's
-      // followup_message would re-submit a turn instead of denying).
-      output =
-        kind === "pre_tool"
-          ? makePreToolDenyOutput(handlerVendor, merged.reason)
-          : kind === "post_tool"
-            ? makePostToolBlockOutput(handlerVendor, merged.reason)
-            : makeBlockOutput(handlerVendor, merged.reason);
-      break;
-  }
-
-  return { output };
 }

@@ -19,7 +19,7 @@ review status; Interface Design owns the detailed design-review method.
 
 ## Frontend handoff
 
-Pass the affected routes/screens/components and diff, the intended users and
+Send the independent review to `design-reviewer`. Pass the affected routes/screens/components and diff, the intended users and
 workflow, existing `DESIGN.md` and design context, incumbent stack and tokens,
 brand/CJK/accessibility constraints, and the relevant table/grid requirements.
 Include observed desktop and narrow-viewport states or screenshots when available,

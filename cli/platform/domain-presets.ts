@@ -17,6 +17,7 @@ export const DOMAIN_PRESETS = {
     agents: [
       "architecture-reviewer",
       "frontend-engineer",
+      "design-reviewer",
       "pm-planner",
       "qa-reviewer",
       "debug-investigator",

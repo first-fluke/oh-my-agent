@@ -58,6 +58,7 @@ outputs:
 ### Transitions
 - A scoped correction reuses the affected UI and tokens; a discovery document is unnecessary.
 - For existing products, establish Preserve or Overhaul from the brief and current system.
+- For an independent review of an implemented screen or user flow, assign `design-reviewer` when dispatching.
 - For a post-implementation hierarchy, density, consistency, or craft review of an admin console, dashboard, SaaS product UI, or internal tool, select Interface Design `design-review` through `resources/product-interface-review.md`. The frontend recommendation is advisory unless the task explicitly requires design approval.
 - For other existing-UI critique, accessibility or technical audit, polish, or system extraction, select the matching Impeccable operation.
 - For dashboards, admin panels, SaaS product UI, or internal tools needing visual direction, select Interface Design.

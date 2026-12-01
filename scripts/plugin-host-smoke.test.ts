@@ -354,7 +354,8 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
       f.copied.get("oma-frontend") as string,
       "frontend",
     );
-    expect(inventory.agentFiles).toHaveLength(5);
+    expect(inventory.agentFiles).toHaveLength(6);
+    expect(inventory.agentFiles).toContain("design-reviewer.md");
     expect(inventory.skills).toHaveLength(9);
     expect(inventory.bootstrapCommand).toContain(
       'plugin-bootstrap.sh" frontend',

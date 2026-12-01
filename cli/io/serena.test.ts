@@ -369,7 +369,7 @@ describe("ensureSerenaDefaultMaxAnswerChars", () => {
   it("should leave a sufficient existing value alone", () => {
     mockFs.existsSync.mockReturnValue(true);
     mockFs.readFileSync.mockReturnValue(
-      "default_max_tool_answer_chars: 150000\nprojects:\n- /x\n",
+      "default_max_tool_answer_chars: 250000\nprojects:\n- /x\n",
     );
     expect(ensureSerenaDefaultMaxAnswerChars()).toBe(false);
     expect(mockFs.writeFileSync).not.toHaveBeenCalled();
@@ -378,10 +378,28 @@ describe("ensureSerenaDefaultMaxAnswerChars", () => {
   it("should leave intentional higher caps alone", () => {
     mockFs.existsSync.mockReturnValue(true);
     mockFs.readFileSync.mockReturnValue(
-      "default_max_tool_answer_chars: 500000\n",
+      "default_max_tool_answer_chars: 750000\n",
     );
     expect(ensureSerenaDefaultMaxAnswerChars()).toBe(false);
     expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it("raises the legacy 150000 default in the active Serena home", () => {
+    const customHome = join(HOME_DIR, "serena-profile");
+    vi.stubEnv("SERENA_HOME", customHome);
+    try {
+      mockFs.existsSync.mockReturnValue(true);
+      mockFs.readFileSync.mockReturnValue(
+        "default_max_tool_answer_chars: 150000 # existing default\r\nprojects:\r\n- /x\r\n",
+      );
+      expect(ensureSerenaDefaultMaxAnswerChars()).toBe(true);
+      expect(mockFs.writeFileSync).toHaveBeenCalledExactlyOnceWith(
+        join(customHome, "serena_config.yml"),
+        "default_max_tool_answer_chars: 500000 # existing default\r\nprojects:\r\n- /x\r\n",
+      );
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -816,7 +834,7 @@ describe("ensureSerenaProject", () => {
       if ((p as string).includes("project.yml")) {
         return `languages:\n- typescript\n\n${HARD_EXCLUSIONS}project_name: "p"\n`;
       }
-      return `projects:\n- ${MY_PROJECT}\ndefault_max_tool_answer_chars: 150000\n`;
+      return `projects:\n- ${MY_PROJECT}\ndefault_max_tool_answer_chars: 500000\n`;
     });
 
     const result = ensureSerenaProject("/my/project", ["typescript"]);

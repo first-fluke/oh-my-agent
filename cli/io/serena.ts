@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { parseDocument } from "yaml";
+import { isMap, isScalar, parseDocument } from "yaml";
 import { safeWriteFile } from "../utils/safe-write.js";
 import {
   OMA_SERENA_BASE_CONTEXTS,
@@ -44,16 +44,11 @@ export { reconcileSerenaLanguages };
 
 const SERENA_CONFIG_PATH = join(homedir(), ".serena", "serena_config.yml");
 
-/**
- * Floor for Serena's global `default_max_tool_answer_chars`.
- *
- * Serena tools accept per-call `max_answer_chars` (default -1 → this global).
- * This global floor fixes missing or legacy-low global
- * defaults that reject moderate search hits (~25k+) with
- * "The answer is too long". Serena's own template uses 150_000.
- */
-export const SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS = 150_000;
-/** Raise the global default only when it is missing or below this floor. */
+const SERENA_MAX_ANSWER_KEY = "default_max_tool_answer_chars";
+const SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS = 150_000;
+/** Default for missing settings and installations on the old default. */
+export const SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS = 500_000;
+/** Existing caps below this floor are repaired even if they are customized. */
 export const SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR = 50_000;
 
 /** Serena tools that belong to its memory/onboarding state plane. */
@@ -80,6 +75,8 @@ export const OMA_SERENA_CONTEXT_YML = [
   "  Always use Serena for code discovery and search. Use native search only",
   "  when Serena is unavailable or times out, or for plain non-code reads.",
   "  Use Serena's symbol-aware editing tools after locating code when appropriate.",
+  "  For a large REPL pattern search, store its result and inspect len(hits) and slices of hits.matches.",
+  "  Return only the paths, line numbers, or excerpts needed for the next step.",
   "  OMA owns workflow and coordination state; do not request memory or onboarding tools.",
   "excluded_tools: []",
   "included_optional_tools: []",
@@ -248,48 +245,59 @@ export function isForbiddenSerenaProjectRoot(cwd: string): boolean {
   return resolve(cwd) === resolve(homedir());
 }
 
-/**
- * Ensure `~/.serena/serena_config.yml` has a usable
- * `default_max_tool_answer_chars`.
- *
- * - Missing key → append Serena's default (150_000).
- * - Present but below {@link SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR} → raise to
- *   {@link SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS}.
- * - Present and ≥ floor → leave alone (respect intentional higher/equal caps).
- *
- * Comment-preserving: only rewrites the target key line (or appends one).
- * Returns true when the file was modified.
- */
+function serenaAnswerConfigPath(): string {
+  const home = process.env.SERENA_HOME?.trim();
+  return home ? join(home, "serena_config.yml") : SERENA_CONFIG_PATH;
+}
+
+export function readSerenaDefaultMaxAnswerChars(): number | undefined {
+  try {
+    const doc = parseDocument(readFileSync(serenaAnswerConfigPath(), "utf8"));
+    if (doc.errors.length) return undefined;
+    const limit = doc.get(SERENA_MAX_ANSWER_KEY);
+    return typeof limit === "number" ? limit : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Replace the legacy default or a value below the existing floor. */
 export function ensureSerenaDefaultMaxAnswerChars(): boolean {
-  if (!existsSync(SERENA_CONFIG_PATH)) return false;
+  const path = serenaAnswerConfigPath();
+  if (!existsSync(path)) return false;
 
   try {
-    const content = readFileSync(SERENA_CONFIG_PATH, "utf-8");
-    const keyRe =
-      /^([ \t]*default_max_tool_answer_chars:[ \t]*)(-?\d+)[ \t]*$/m;
-    const match = content.match(keyRe);
-
-    if (match) {
-      const current = Number(match[2]);
+    const content = readFileSync(path, "utf-8");
+    const doc = parseDocument(content);
+    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
+      return false;
+    }
+    if (doc.has(SERENA_MAX_ANSWER_KEY)) {
+      const node = doc.get(SERENA_MAX_ANSWER_KEY, true);
       if (
-        Number.isFinite(current) &&
-        current >= SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR
+        !isScalar(node) ||
+        typeof node.value !== "number" ||
+        !node.range ||
+        (node.value !== SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS &&
+          node.value >= SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR)
       ) {
         return false;
       }
-      const updated = content.replace(
-        keyRe,
-        `$1${SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS}`,
+      const [start, end] = node.range;
+      writeFileSync(
+        path,
+        content.slice(0, start) +
+          SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS +
+          content.slice(end),
       );
-      if (updated === content) return false;
-      writeFileSync(SERENA_CONFIG_PATH, updated);
       return true;
     }
 
-    const suffix = content.endsWith("\n") ? "" : "\n";
+    const newline = content.includes("\r\n") ? "\r\n" : "\n";
+    const suffix = content.endsWith("\n") || !content ? "" : newline;
     writeFileSync(
-      SERENA_CONFIG_PATH,
-      `${content}${suffix}default_max_tool_answer_chars: ${SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS}\n`,
+      path,
+      `${content}${suffix}${SERENA_MAX_ANSWER_KEY}: ${SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS}${newline}`,
     );
     return true;
   } catch {

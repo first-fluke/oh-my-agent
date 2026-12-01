@@ -123,6 +123,24 @@ const UPDATE_COPY_EXCLUSIONS = [
  */
 const SHARED_CONFIG_NAME = "oma-config.yaml";
 
+async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
+  // Reconcile the assets before replacing the executable for the next run.
+  const cli = await maybeSelfUpdate({
+    currentVersion: pkg.version,
+    enabled: resolveAutoUpdateCli(cwd),
+    onSpawnStart: (msg) => ui.note(msg, "CLI update"),
+    onNotice: (msg) => ui.note(msg, "CLI update"),
+  });
+  const needsAttention =
+    cli.reason !== undefined &&
+    !["disabled", "skipped-env", "up-to-date"].includes(cli.reason);
+  ui.outro(
+    needsAttention
+      ? `${assetStatus}. CLI update needs attention.`
+      : assetStatus,
+  );
+}
+
 function refreshSerenaBinary(
   cwd: string,
   ui: UpdateUI,
@@ -406,15 +424,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
             ? pc.yellow(
                 "OMA assets are current. See the remaining setup above.",
               )
-            : pc.green("Already up to date!"),
+            : pc.green("OMA assets are already up to date!"),
         );
-        ui.outro(`Current version: ${pc.cyan(localVersion)}`);
-        await maybeSelfUpdate({
-          currentVersion: pkg.version,
-          enabled: resolveAutoUpdateCli(cwd),
-          onSpawnStart: (msg) => ui.note(msg, "CLI auto-update"),
-          onNotice: (msg) => ui.note(msg, "CLI update available"),
-        });
+        await finishUpdate(
+          cwd,
+          ui,
+          `OMA assets at version ${pc.cyan(localVersion)}`,
+        );
         return;
       }
 
@@ -775,26 +791,15 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           ui.note(formatGeminiDeprecationWarning(), "Gemini CLI deprecation");
         }
 
-        ui.outro(
-          isReconcileOnly
-            ? `Reconciled project at version ${pc.cyan(remoteManifest.version)}`
-            : `Updated to version ${pc.cyan(remoteManifest.version)}!`,
-        );
-
         await maybeApplyRecommendedGitConfig({ nonInteractive });
         await maybePromptGitHubStar(nonInteractive);
-
-        // A detached self-update replaces the global executable while this
-        // process keeps running. Starting it before the project reconciliation
-        // lets an old process copy stale release contents into `.agents/`.
-        // Defer it until every project write has completed; the new CLI still
-        // takes effect on the next command, as documented by maybeSelfUpdate.
-        await maybeSelfUpdate({
-          currentVersion: pkg.version,
-          enabled: resolveAutoUpdateCli(cwd),
-          onSpawnStart: (msg) => ui.note(msg, "CLI auto-update"),
-          onNotice: (msg) => ui.note(msg, "CLI update available"),
-        });
+        await finishUpdate(
+          cwd,
+          ui,
+          isReconcileOnly
+            ? `Reconciled OMA assets at version ${pc.cyan(remoteManifest.version)}`
+            : `Updated OMA assets to version ${pc.cyan(remoteManifest.version)}`,
+        );
       } finally {
         cleanup();
       }

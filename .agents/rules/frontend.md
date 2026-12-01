@@ -46,7 +46,7 @@ src/features/[feature]/
 - Components/Types/Interfaces: `PascalCase`
 - Functions/Vars/Hooks: `camelCase`
 - Constants: `SCREAMING_SNAKE_CASE`
-- Imports: Absolute `@/` is MANDATORY (no relative `../../`)
+- Imports: Follow the project’s import convention. For a new React/Next.js project, configure `@/` for cross-module imports.
 - MUST use `import type` for interfaces/types
 
 ### File Naming — self-describing names

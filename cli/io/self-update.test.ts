@@ -4,10 +4,11 @@ import {
   mkdtempSync,
   realpathSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { http } from "./http.js";
 import {
@@ -22,9 +23,36 @@ vi.mock("node:child_process", async (importOriginal) => ({
 }));
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });
+
+function installFixture(prefix: string, version: string) {
+  const bin = process.platform === "win32" ? prefix : join(prefix, "bin");
+  const cli = join(
+    prefix,
+    ...(process.platform === "win32" ? [] : ["lib"]),
+    "node_modules",
+    "oh-my-agent",
+    "bin",
+    "cli.js",
+  );
+  const launcher = join(bin, process.platform === "win32" ? "oma.cmd" : "oma");
+  const writeVersion = (value: string) =>
+    writeFileSync(cli, `#!/usr/bin/env node\nconsole.log("${value}");\n`, {
+      mode: 0o755,
+    });
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(dirname(cli), { recursive: true });
+  writeVersion(version);
+  if (process.platform === "win32") {
+    writeFileSync(launcher, `@"${process.execPath}" "${cli}" %*\r\n`);
+  } else {
+    symlinkSync(cli, launcher);
+  }
+  return { bin, cli, launcher, writeVersion };
+}
 
 describe("isOutdated", () => {
   it("returns true when latest patch is newer", () => {
@@ -95,40 +123,40 @@ describe("maybeSelfUpdate guards", () => {
     expect(fetchLatest).toHaveBeenCalledOnce();
     expect(spawn).not.toHaveBeenCalled();
     expect(spawned).not.toHaveBeenCalled();
-    expect(noticed).not.toHaveBeenCalled();
+    expect(noticed).toHaveBeenCalledWith(
+      expect.stringContaining("npm registry"),
+    );
   });
 
   it("updates the running npm installation even when npm defaults elsewhere", async () => {
     const root = mkdtempSync(join(tmpdir(), "oma-self-update-"));
     const prefix = join(root, "Node installation's prefix");
-    const cli = join(
-      prefix,
-      ...(process.platform === "win32" ? [] : ["lib"]),
-      "node_modules",
-      "oh-my-agent",
-      "bin",
-      "cli.js",
-    );
     const originalArgv = process.argv;
 
     try {
-      mkdirSync(dirname(cli), { recursive: true });
-      writeFileSync(cli, "#!/usr/bin/env node\n");
-      if (process.platform === "win32") {
-        writeFileSync(join(prefix, "oma.cmd"), "");
-      }
-      process.argv = [process.execPath, cli];
+      const install = installFixture(prefix, "14.7.0");
+      process.argv = [process.execPath, install.cli];
+      vi.stubEnv("PATH", [install.bin, process.env.PATH].join(delimiter));
       vi.stubEnv("OMA_SKIP_VERSION_CHECK", "0");
       vi.stubEnv("NODE_ENV", "test");
       vi.stubEnv("NPM_CONFIG_PREFIX", join(root, "other Node prefix"));
       vi.spyOn(http, "get").mockResolvedValueOnce({
         data: { version: "14.8.0" },
       });
-      vi.mocked(spawn).mockReturnValueOnce(new ChildProcess());
+      const child = new ChildProcess();
+      vi.mocked(spawn).mockReturnValueOnce(child);
+      const pending = maybeSelfUpdate({
+        currentVersion: "14.7.0",
+        enabled: true,
+      });
+      await vi.waitFor(() => expect(spawn).toHaveBeenCalledOnce());
+      install.writeVersion("14.8.0");
+      child.emit("close", 0, null);
 
-      await expect(
-        maybeSelfUpdate({ currentVersion: "14.7.0", enabled: true }),
-      ).resolves.toEqual({ triggered: true, latest: "14.8.0" });
+      await expect(pending).resolves.toEqual({
+        triggered: true,
+        latest: "14.8.0",
+      });
       expect(spawn).toHaveBeenCalledWith(
         "npm install -g oh-my-agent@14.8.0",
         expect.objectContaining({
@@ -145,6 +173,75 @@ describe("maybeSelfUpdate guards", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it("reports the stale launcher that PATH selects even when the invoking CLI is current", async () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-shadow-"));
+    const originalArgv = process.argv;
+    try {
+      const stale = installFixture(join(root, "old install"), "14.7.0");
+      const current = installFixture(join(root, "current install"), "14.8.0");
+      process.argv = [process.execPath, current.cli];
+      vi.stubEnv(
+        "PATH",
+        [stale.bin, current.bin, process.env.PATH].join(delimiter),
+      );
+      vi.stubEnv("OMA_SKIP_VERSION_CHECK", "0");
+      vi.spyOn(http, "get").mockResolvedValueOnce({
+        data: { version: "14.8.0" },
+      });
+      const onNotice = vi.fn();
+
+      await expect(
+        maybeSelfUpdate({ currentVersion: "14.8.0", enabled: true, onNotice }),
+      ).resolves.toMatchObject({ triggered: false, reason: "path-conflict" });
+      expect(onNotice).toHaveBeenCalledWith(
+        expect.stringContaining(stale.launcher),
+      );
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      process.argv = originalArgv;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    { exitCode: 1, reason: "update-failed" },
+    { exitCode: 0, reason: "verification-failed" },
+  ])(
+    "reports $reason when the global CLI stays old",
+    async ({ exitCode, reason }) => {
+      const root = mkdtempSync(join(tmpdir(), "oma-upgrade-failure-"));
+      const originalArgv = process.argv;
+      try {
+        const install = installFixture(root, "14.7.0");
+        process.argv = [process.execPath, install.cli];
+        vi.stubEnv("PATH", [install.bin, process.env.PATH].join(delimiter));
+        vi.stubEnv("OMA_SKIP_VERSION_CHECK", "0");
+        vi.spyOn(http, "get").mockResolvedValueOnce({
+          data: { version: "14.8.0" },
+        });
+        const child = new ChildProcess();
+        vi.mocked(spawn).mockReturnValueOnce(child);
+        const onNotice = vi.fn();
+
+        const pending = maybeSelfUpdate({
+          currentVersion: "14.7.0",
+          enabled: true,
+          onNotice,
+        });
+        await vi.waitFor(() => expect(spawn).toHaveBeenCalledOnce());
+        child.emit("close", exitCode, null);
+
+        await expect(pending).resolves.toMatchObject({ reason });
+        expect(onNotice).toHaveBeenCalledWith(
+          expect.stringContaining("14.8.0"),
+        );
+      } finally {
+        process.argv = originalArgv;
+        rmSync(root, { recursive: true, force: true });
+      }
+    },
+  );
 });
 
 describe("getInstallationInfo", () => {

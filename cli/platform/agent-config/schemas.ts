@@ -56,6 +56,7 @@ export type AgentDefaults = z.infer<typeof AgentDefaultsSchema>;
 const AgentIdValues = [
   "orchestrator",
   "architecture",
+  "design",
   "qa",
   "pm",
   "backend",
@@ -76,6 +77,7 @@ const AgentsMapSchema = z
     default: AgentDefaultsSchema.optional(),
     orchestrator: AgentSpecSchema.optional(),
     architecture: AgentSpecSchema.optional(),
+    design: AgentSpecSchema.optional(),
     qa: AgentSpecSchema.optional(),
     pm: AgentSpecSchema.optional(),
     backend: AgentSpecSchema.optional(),

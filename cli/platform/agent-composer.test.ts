@@ -791,7 +791,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
         "utf-8",
       );
       expect(backend).toContain("name: backend-engineer");
-      expect(backend).toContain("description: Backend implementation.");
+      expect(backend).toContain("description: Implement APIs, authentication");
       expect(backend).toContain(
         ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
       );
