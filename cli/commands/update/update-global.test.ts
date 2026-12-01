@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SelfUpdateResult } from "../../io/self-update.js";
 
 const memoryState = vi.hoisted(() => ({
   ensureAgentMemory: vi.fn(
@@ -91,9 +92,9 @@ const linkState = vi.hoisted(() => ({
 }));
 
 const selfUpdateState = vi.hoisted(() => ({
-  maybeSelfUpdate: vi.fn(async () => ({
+  maybeSelfUpdate: vi.fn<() => Promise<SelfUpdateResult>>(async () => ({
     triggered: false,
-    reason: "disabled" as const,
+    reason: "disabled",
   })),
 }));
 
@@ -556,7 +557,7 @@ describe("update --global: _install.json lifecycle", () => {
       manifestState.setNeedsReconcile.mock.invocationCallOrder[clearIndex],
     ).toBeGreaterThan(linkState.link.mock.invocationCallOrder[0] ?? 0);
     const completed = output.mock.calls.findIndex(([message]) =>
-      String(message).includes("Updated to version 8.1.0"),
+      String(message).includes("Updated OMA assets to version 8.1.0"),
     );
     expect(completed).toBeGreaterThanOrEqual(0);
     expect(
@@ -582,7 +583,7 @@ describe("update --global: _install.json lifecycle", () => {
       quiet: true,
     });
     const completed = output.mock.calls.findIndex(([message]) =>
-      String(message).includes("Already up to date!"),
+      String(message).includes("OMA assets are already up to date!"),
     );
     expect(completed).toBeGreaterThanOrEqual(0);
     expect(
@@ -709,7 +710,7 @@ describe("update --global: _install.json lifecycle", () => {
         );
       }
       expect(output.mock.calls.flat().join("\n")).not.toMatch(
-        /Already up to date|Updated to version/,
+        /assets are already up to date|Updated OMA assets to version/,
       );
       const version = JSON.parse(
         fs.readFileSync(
@@ -899,6 +900,32 @@ describe("update --global: _install.json lifecycle", () => {
       selfUpdateState.maybeSelfUpdate.mock.invocationCallOrder[0] ?? Infinity,
     );
   });
+
+  it.each([false, true])(
+    "reports a CLI conflict after reconciling assets (already-current=%s)",
+    async (alreadyCurrent) => {
+      if (alreadyCurrent) {
+        manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      }
+      selfUpdateState.maybeSelfUpdate.mockResolvedValueOnce({
+        triggered: false,
+        reason: "path-conflict",
+        latest: "8.1.0",
+      });
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      const summary = output.mock.calls.findIndex(([message]) =>
+        String(message).includes("CLI update needs attention."),
+      );
+      expect(summary).toBeGreaterThanOrEqual(0);
+      expect(output.mock.calls[summary]?.[0]).toContain("OMA assets");
+      expect(output.mock.invocationCallOrder[summary]).toBeGreaterThan(
+        selfUpdateState.maybeSelfUpdate.mock.invocationCallOrder[0] ?? Infinity,
+      );
+    },
+  );
 
   it("installs missing skills at the current version when explicitly requested", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");

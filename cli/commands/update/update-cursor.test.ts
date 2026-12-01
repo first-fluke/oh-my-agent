@@ -718,7 +718,9 @@ describe("update cursor vendor adaptations", () => {
     );
     expect(output.split(repaired)).toHaveLength(2);
     expect(output).toContain(removed);
-    expect(output.match(/Updated to version 9\.9\.9/g)).toHaveLength(1);
+    expect(output.match(/Updated OMA assets to version 9\.9\.9/g)).toHaveLength(
+      1,
+    );
     expect(output).not.toContain("files updated successfully");
     expect(output).not.toContain("Skipped global HOME-level");
     logSpy.mockRestore();

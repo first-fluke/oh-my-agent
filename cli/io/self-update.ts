@@ -1,4 +1,4 @@
-import { execSync, spawn } from "node:child_process";
+import { execFileSync, execSync, spawn } from "node:child_process";
 import { existsSync, realpathSync } from "node:fs";
 import { join, resolve } from "node:path";
 import process from "node:process";
@@ -7,7 +7,12 @@ import { toPosixPath } from "../utils/fs-utils.js";
 import { http } from "./http.js";
 
 export const PACKAGE_NAME = "oh-my-agent";
-const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/;
+const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(?:-[\w.-]+)?(?:\+[\w.-]+)?$/;
+const PROBE_OPTIONS = {
+  encoding: "utf8",
+  stdio: "pipe",
+  timeout: 5_000,
+} as const;
 
 export type PackageManager =
   | "npm"
@@ -97,7 +102,6 @@ export function getInstallationInfo(
             packageManager: "homebrew",
             isGlobal: true,
             updateCommand: `brew upgrade ${PACKAGE_NAME}`,
-            updateMessage: "Installed via Homebrew. Updating in background...",
           };
         }
       }
@@ -114,7 +118,6 @@ export function getInstallationInfo(
       packageManager: "pnpm",
       isGlobal: true,
       updateCommand: `pnpm add -g ${packageTarget}`,
-      updateMessage: "Installed via pnpm. Updating in background...",
     };
   }
   if (realPath.includes("/.yarn/global")) {
@@ -122,7 +125,6 @@ export function getInstallationInfo(
       packageManager: "yarn",
       isGlobal: true,
       updateCommand: `yarn global add ${packageTarget}`,
-      updateMessage: "Installed via yarn. Updating in background...",
     };
   }
   if (realPath.includes("/.bun/install/global")) {
@@ -130,7 +132,6 @@ export function getInstallationInfo(
       packageManager: "bun",
       isGlobal: true,
       updateCommand: `bun add -g ${packageTarget}`,
-      updateMessage: "Installed via bun. Updating in background...",
     };
   }
   const onWindows = process.platform === "win32";
@@ -155,7 +156,6 @@ export function getInstallationInfo(
         packageManager: "npm",
         isGlobal: true,
         updateCommand: `npm install -g ${packageTarget}`,
-        updateMessage: "Installed via npm. Updating in background...",
         npmPrefix,
       };
     }
@@ -203,41 +203,80 @@ export async function fetchLatestVersion(
       `https://registry.npmjs.org/${packageName}/latest`,
       { timeout: timeoutMs },
     );
-    return typeof res.data?.version === "string" ? res.data.version : null;
+    const version = res.data?.version;
+    return typeof version === "string" && VERSION_RE.test(version)
+      ? version
+      : null;
   } catch {
     return null;
   }
 }
 
 export interface SelfUpdateResult {
-  /** True when a background upgrade was spawned. */
+  /** True when the package manager was launched. See reason for failures. */
   triggered: boolean;
   /** Latest version reported by registry, when known. */
   latest?: string;
-  /** Reason an upgrade was not spawned (for logging/tests). */
+  /** Why the CLI update was skipped or could not be verified. */
   reason?:
     | "disabled"
     | "skipped-env"
     | "fetch-failed"
     | "up-to-date"
     | "non-upgradable"
-    | "spawn-failed";
+    | "spawn-failed"
+    | "update-failed"
+    | "verification-failed"
+    | "path-conflict";
 }
 
 export interface SelfUpdateOptions {
   currentVersion: string;
   /** Set false to honor user opt-out via config. */
   enabled: boolean;
-  /** Called when the background upgrade spawn succeeds. */
+  /** Called when starting the package manager. */
   onSpawnStart?: (msg: string) => void;
-  /** Called when the user is on an outdated install we cannot upgrade. */
+  /** Reports the verified version or a problem that needs attention. */
   onNotice?: (msg: string) => void;
 }
 
-/**
- * Run the self-update check. Spawns the upgrade command detached so the
- * current process exits cleanly; the new version takes effect on next run.
- */
+function readVersion(run: () => string): string | undefined {
+  try {
+    const version = run().trim();
+    if (VERSION_RE.test(version)) return version;
+  } catch {
+    // A launcher can exist and still fail to run.
+  }
+  return undefined;
+}
+
+function checkPathVersion(
+  latest: string,
+  onNotice: SelfUpdateOptions["onNotice"],
+): boolean {
+  let path: string;
+  try {
+    const locate =
+      process.platform === "win32" ? "where.exe oma" : "command -v oma";
+    path = execSync(locate, PROBE_OPTIONS).trim().split(/\r?\n/, 1)[0] ?? "";
+    if (!path) return true;
+  } catch {
+    // An explicit invocation can work without an oma launcher on PATH.
+    return true;
+  }
+
+  const version = readVersion(() => execSync("oma --version", PROBE_OPTIONS));
+  if (version && !isOutdated(version, latest)) return true;
+
+  onNotice?.(
+    pc.yellow(
+      `PATH selects ${path} (${version ?? "version check failed"}). Expected oma ${latest} or newer. Update that installation or put the intended oma first on PATH.`,
+    ),
+  );
+  return false;
+}
+
+/** Upgrade the invoking installation, then check what the next run will use. */
 export async function maybeSelfUpdate(
   opts: SelfUpdateOptions,
 ): Promise<SelfUpdateResult> {
@@ -250,24 +289,49 @@ export async function maybeSelfUpdate(
   }
 
   const latest = await fetchLatestVersion();
-  if (!latest) return { triggered: false, reason: "fetch-failed" };
+  if (!latest) {
+    opts.onNotice?.(
+      pc.yellow(
+        "Could not check the published CLI version in the npm registry.",
+      ),
+    );
+    return { triggered: false, reason: "fetch-failed" };
+  }
   if (!isOutdated(opts.currentVersion, latest)) {
-    return { triggered: false, reason: "up-to-date", latest };
+    const expected = isOutdated(latest, opts.currentVersion)
+      ? opts.currentVersion
+      : latest;
+    return {
+      triggered: false,
+      reason: checkPathVersion(expected, opts.onNotice)
+        ? "up-to-date"
+        : "path-conflict",
+      latest,
+    };
   }
 
   // Pin the version that passed the registry check. Resolving `@latest` again
   // in the package manager can hit a stale dist-tag cache immediately after a
   // release and silently reinstall the old version.
-  const info = getInstallationInfo(process.argv[1], latest);
-  if (!info.updateCommand) {
+  const cliPath = process.argv[1];
+  const info = getInstallationInfo(cliPath, latest);
+  if (!cliPath || !info.updateCommand) {
     opts.onNotice?.(
       pc.yellow(
         `global oh-my-agent ${opts.currentVersion} → ${latest} available. ${info.updateMessage ?? "Update manually."}`,
       ),
     );
-    return { triggered: false, reason: "non-upgradable", latest };
+    return {
+      triggered: false,
+      reason: checkPathVersion(latest, opts.onNotice)
+        ? "non-upgradable"
+        : "path-conflict",
+      latest,
+    };
   }
 
+  let triggered = false;
+  let exitCode: number | null;
   try {
     const env = info.npmPrefix
       ? {
@@ -279,28 +343,55 @@ export async function maybeSelfUpdate(
           npm_config_prefix: info.npmPrefix,
         }
       : undefined;
-    const child = spawn(info.updateCommand, {
-      stdio: "ignore",
-      shell: true,
-      detached: true,
-      env,
-    });
-    child.unref();
+    const command = info.updateCommand;
     opts.onSpawnStart?.(
       pc.cyan(
-        `global oh-my-agent ${opts.currentVersion} → ${latest} updating in background. New version applies on next run.`,
+        `Updating oh-my-agent ${opts.currentVersion} to ${latest} via ${info.packageManager}.`,
       ),
     );
-    return { triggered: true, latest };
+    exitCode = await new Promise<number | null>((resolve, reject) => {
+      const child = spawn(command, {
+        stdio: ["ignore", "inherit", "inherit"],
+        shell: true,
+        env,
+      });
+      triggered = true;
+      child.once("error", reject);
+      child.once("close", resolve);
+    });
   } catch {
-    const updateHint = info.npmPrefix
-      ? `Update the npm installation at ${info.npmPrefix}.`
-      : `Run: ${info.updateCommand}`;
     opts.onNotice?.(
       pc.yellow(
-        `global oh-my-agent ${opts.currentVersion} → ${latest} available. ${updateHint}`,
+        `Could not start the oh-my-agent ${latest} update via ${info.packageManager}. Installation: ${cliPath}.`,
       ),
     );
-    return { triggered: false, reason: "spawn-failed", latest };
+    return { triggered, reason: "spawn-failed", latest };
   }
+
+  if (exitCode !== 0) {
+    opts.onNotice?.(
+      pc.yellow(
+        `oh-my-agent ${latest} update via ${info.packageManager} ${exitCode === null ? "was interrupted" : `exited with code ${exitCode}`}. Installation: ${cliPath}.`,
+      ),
+    );
+    return { triggered, reason: "update-failed", latest };
+  }
+
+  const installed = readVersion(() =>
+    execFileSync(process.execPath, [cliPath, "--version"], PROBE_OPTIONS),
+  );
+  if (!installed || isOutdated(installed, latest)) {
+    opts.onNotice?.(
+      pc.yellow(
+        `The package manager finished, but ${cliPath} ${installed ? `still reports ${installed}` : "did not report a version"}. Expected oh-my-agent ${latest} or newer.`,
+      ),
+    );
+    return { triggered, reason: "verification-failed", latest };
+  }
+  if (!checkPathVersion(latest, opts.onNotice)) {
+    return { triggered, reason: "path-conflict", latest };
+  }
+
+  opts.onNotice?.(pc.green(`Verified oh-my-agent ${installed} at ${cliPath}.`));
+  return { triggered, latest };
 }

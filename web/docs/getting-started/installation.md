@@ -389,7 +389,7 @@ agents:
 | `providers` | map | No | Capability providers: `code_intelligence` (`serena` or `gortex`), `code_intelligence_guard` (`block` or `off`), `docs` (`context7`), `web` (`native` or `brave`), and `semantic_memory` (`agentmemory`, `honcho`, or `none`); their credential sections (`brave`, `exa`, `honcho`); and named LLM providers such as `free` (the FreeLLMAPI gateway used by `model_preset: free`). Keep API keys in environment variables. |
 | `date_format` | string | No | Timestamp format (`ISO`, `US`, `EU`). Default: `ISO`. |
 | `timezone` | string | No | Timezone identifier (for example, `Asia/Seoul`). Omitted values use the host system timezone. |
-| `auto_update_cli` | boolean | No | Whether routine CLI checks may update in the background. Default: `true` (opt out with `false`). |
+| `auto_update_cli` | boolean | No | Whether `oma update` also updates the CLI. The command waits for the package manager and checks which version PATH selects. Default: `true` (opt out with `false`). |
 | `telemetry` | boolean | No | Vendor telemetry opt-in. Default: `false`. |
 | `agents` | map | No | Partial per-agent overrides (object-only `AgentSpec`). Shallow-merged over preset defaults. |
 | `models` | map | No | User-defined model slugs, formerly in `models.yaml`. |
