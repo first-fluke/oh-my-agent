@@ -5,10 +5,18 @@ result fields. Load the selected route here.
 
 ## docs
 
-1. Resolve the library with Context7 `resolve-library-id`, then query the relevant
-   documentation with `query-docs`. Carry the requested version and topic through.
-2. If Context7 misses or returns irrelevant material, discover the library's
-   official documentation with an available search provider. Preserve version and
+1. Run Context7 with `bun x ctx7`. Context7 requires Node.js 22.13 or later.
+   Lookups use `CONTEXT7_API_KEY` when set.
+
+   ```bash
+   bun x ctx7 library "<library>" "<query>" --json
+   bun x ctx7 docs "<library-id>" "<query>" --json
+   ```
+
+   Use the supplied library ID directly when available. Pass the requested
+   library version as `--tag <version>` and the known language as `--language <name>`.
+2. If the CLI is unavailable, fails, or returns empty or irrelevant material, discover
+   the library's official documentation with an available search provider. Preserve version and
    official-source constraints; this fallback does not admit community tutorials.
 3. Inspect the returned passages or page. Identify excerpt-only access and any
    version mismatch instead of treating library resolution as claim verification.

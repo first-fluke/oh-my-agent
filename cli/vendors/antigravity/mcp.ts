@@ -138,10 +138,16 @@ function mergeAndWriteMcpConfig(
   if (!existsSync(targetDir)) {
     mkdirSync(targetDir, { recursive: true });
   }
+  const existingServers = existing.mcpServers ?? {};
   const mergedServers = {
-    ...(existing.mcpServers ?? {}),
+    ...existingServers,
     ...transformed,
   };
+  // An older project default may coexist with a user-owned Context7 entry.
+  const existingContext7 = existingServers.context7;
+  if (existingContext7 !== undefined) {
+    mergedServers.context7 = existingContext7;
+  }
   const next: McpConfig = {
     ...existing,
     mcpServers: mergedServers,

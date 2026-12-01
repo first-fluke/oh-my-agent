@@ -58,7 +58,7 @@ export interface SearchProviderDefinition {
   id: string;
   label: string;
   capabilities: readonly SearchCapability[];
-  transport: "runtime" | "mcp" | "api";
+  transport: "runtime" | "mcp" | "api" | "cli";
   authentication: { mode: "none" | "optional" | "required"; env?: string };
   /** MCP registration is metadata; OMA does not infer tool availability from it. */
   mcp?: { server: string; tools: readonly string[] };

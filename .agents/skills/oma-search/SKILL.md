@@ -39,7 +39,7 @@ limitations. Include publication, retrieval and version details when observed.
 Do not invent results, dates, sources or certainty.
 
 ### Dependencies
-Context7 for documentation; the configured `providers.web` (`native`, `brave` or
+Context7 CLI for documentation; the configured `providers.web` (`native`, `brave` or
 `exa`) for web discovery; `oma search code`/`gh`/`glab` for remote code; runtime
 retrieval tools or `oma search fetch` for known URLs. `oma search providers`
 reports registration, selection and credential metadata; `oma doctor` checks
@@ -50,7 +50,7 @@ credential presence without verifying validity or API reachability.
 ### Routes
 | Route | Execution | Scope |
 |---|---|---|
-| `docs` | Context7 library resolution and queries; official-site discovery when needed | Official documentation within requested version constraints |
+| `docs` | `ctx7 library` and `ctx7 docs`; official-site discovery when needed | Official documentation within requested version constraints |
 | `web` | Selected web provider: runtime tools for `native`, CLI adapter for `brave` or `exa` | Discover URLs relevant to a query |
 | `code` | `oma search code` through the selected code host | Remote implementation matches within host/repository constraints |
 | `fetch` | Available URL reader/browser or `oma search fetch <url>` | Read a URL already supplied or discovered |

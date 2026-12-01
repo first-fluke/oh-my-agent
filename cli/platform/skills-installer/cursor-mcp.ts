@@ -59,12 +59,20 @@ export function applyCursorMcpConfig(
 
   // Cursor reads only `mcpServers`; oma-only keys (memoryConfig, toolGroups)
   // stay out of the generated file. SSOT entries win over the existing ones so
-  // oma-managed servers keep getting updated; everything else is preserved.
+  // oma-managed servers keep getting updated. Context7 entries in the host
+  // config are user-owned even when an older SSOT still includes a default.
   const cursorOnly: Record<string, unknown> = { ...existing };
-  cursorOnly.mcpServers = {
-    ...(isRecord(existing.mcpServers) ? existing.mcpServers : {}),
+  const existingServers = isRecord(existing.mcpServers)
+    ? existing.mcpServers
+    : {};
+  const mergedServers = {
+    ...existingServers,
     ...(isRecord(baseConfig.mcpServers) ? baseConfig.mcpServers : {}),
   };
+  if (Object.hasOwn(existingServers, "context7")) {
+    mergedServers.context7 = existingServers.context7;
+  }
+  cursorOnly.mcpServers = mergedServers;
 
   const next = applyRecommendedCursorSettings(cursorOnly);
 

@@ -160,9 +160,16 @@ describe("applyAntigravityMcpConfig", () => {
     expect(written.mcpServers.remote.serverUrl).toBe("https://x.example/mcp");
   });
 
-  it("merges with existing user-added servers in target file", () => {
+  it("preserves user-added servers and Context7 settings in the target file", () => {
     const root = makeTmp();
-    writeSsotMcp(root, { serena: { command: "serena" } });
+    writeSsotMcp(root, {
+      serena: { command: "serena" },
+      context7: { url: "https://mcp.context7.com/mcp" },
+    });
+    const context7 = {
+      serverUrl: "https://docs.example/mcp",
+      headers: { Authorization: "Bearer user-configured" },
+    };
 
     // Pre-seed agy mcp_config.json with a user server
     const target = join(root, ".agents", "mcp_config.json");
@@ -171,6 +178,7 @@ describe("applyAntigravityMcpConfig", () => {
       `${JSON.stringify(
         {
           mcpServers: {
+            context7,
             "my-user-server": { command: "node", args: ["my-server.js"] },
           },
         },
@@ -182,6 +190,7 @@ describe("applyAntigravityMcpConfig", () => {
     applyAntigravityMcpConfig(root, "project");
 
     const written = JSON.parse(readFileSync(target, "utf-8"));
+    expect(written.mcpServers.context7).toEqual(context7);
     // Both servers present
     expect(written.mcpServers.serena).toBeDefined();
     expect(written.mcpServers["my-user-server"]).toBeDefined();

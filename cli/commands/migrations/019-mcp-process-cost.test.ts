@@ -5,144 +5,47 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { homedir, tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateMcpProcessCost } from "./019-mcp-process-cost.js";
 
+vi.mock("node:os", { spy: true });
+
 let cwd: string;
-
-function writeJson(relPath: string, value: unknown): void {
-  const full = join(cwd, relPath);
-  mkdirSync(join(full, ".."), { recursive: true });
-  writeFileSync(full, `${JSON.stringify(value, null, 2)}\n`);
-}
-
-interface McpFile {
-  mcpServers?: Record<string, Record<string, unknown> | undefined>;
-}
-
-function readJson(relPath: string): McpFile {
-  return JSON.parse(readFileSync(join(cwd, relPath), "utf-8"));
-}
-
-const LOCAL_CONTEXT7 = {
-  command: "npx",
-  args: ["-y", "@upstash/context7-mcp@latest"],
-};
-
 beforeEach(() => {
   cwd = mkdtempSync(join(tmpdir(), "oma-mig019-"));
+  vi.mocked(homedir).mockReturnValue(join(cwd, "home"));
 });
 
 afterEach(() => {
+  vi.mocked(homedir).mockReset();
   rmSync(cwd, { recursive: true, force: true });
 });
 
-describe("migrateMcpProcessCost — context7", () => {
-  it("rewrites the npx entry to the hosted server", () => {
-    writeJson(".mcp.json", { mcpServers: { context7: LOCAL_CONTEXT7 } });
-
-    const actions = migrateMcpProcessCost.up(cwd);
-
-    expect(actions).toHaveLength(1);
-    expect(readJson(".mcp.json")).toEqual({
-      mcpServers: {
-        context7: { type: "http", url: "https://mcp.context7.com/mcp" },
+it.each([
+  ".mcp.json",
+  ".agents/mcp.json",
+  ".agents/mcp_config.json",
+  ".cursor/mcp.json",
+  ".kimi-code/mcp.json",
+  "home/.claude.json",
+])("preserves the user's existing Context7 config in %s", (relPath) => {
+  const path = join(cwd, relPath);
+  const original = JSON.stringify({
+    mcpServers: {
+      context7: {
+        command: "npx",
+        args: ["-y", "@upstash/context7-mcp@latest"],
+        env: { CONTEXT7_API_KEY: "fixture-context7-key" },
       },
-    });
+    },
   });
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, original);
 
-  it("uses Antigravity's serverUrl field for mcp_config.json", () => {
-    writeJson(".agents/mcp_config.json", {
-      mcpServers: { context7: LOCAL_CONTEXT7 },
-    });
-
-    migrateMcpProcessCost.up(cwd);
-
-    expect(readJson(".agents/mcp_config.json")).toEqual({
-      mcpServers: {
-        context7: { serverUrl: "https://mcp.context7.com/mcp" },
-      },
-    });
-  });
-
-  it("carries an API key from env over to a header", () => {
-    writeJson(".mcp.json", {
-      mcpServers: {
-        context7: { ...LOCAL_CONTEXT7, env: { CONTEXT7_API_KEY: "ctx7sk-x" } },
-      },
-    });
-
-    migrateMcpProcessCost.up(cwd);
-
-    expect(readJson(".mcp.json")).toEqual({
-      mcpServers: {
-        context7: {
-          type: "http",
-          url: "https://mcp.context7.com/mcp",
-          headers: { CONTEXT7_API_KEY: "ctx7sk-x" },
-        },
-      },
-    });
-  });
-
-  it("carries an inline --api-key argument over to a header", () => {
-    writeJson(".mcp.json", {
-      mcpServers: {
-        context7: {
-          command: "npx",
-          args: ["-y", "@upstash/context7-mcp@latest", "--api-key", "ctx7sk-y"],
-        },
-      },
-    });
-
-    migrateMcpProcessCost.up(cwd);
-
-    expect(readJson(".mcp.json").mcpServers?.context7?.headers).toEqual({
-      CONTEXT7_API_KEY: "ctx7sk-y",
-    });
-  });
-
-  it("preserves other servers", () => {
-    writeJson(".mcp.json", {
-      mcpServers: {
-        context7: LOCAL_CONTEXT7,
-        serena: { command: "serena", args: ["start-mcp-server"] },
-      },
-    });
-
-    migrateMcpProcessCost.up(cwd);
-
-    expect(readJson(".mcp.json").mcpServers?.serena).toEqual({
-      command: "serena",
-      args: ["start-mcp-server"],
-    });
-  });
-
-  it("is idempotent", () => {
-    writeJson(".mcp.json", { mcpServers: { context7: LOCAL_CONTEXT7 } });
-
-    migrateMcpProcessCost.up(cwd);
-    const after = migrateMcpProcessCost.up(cwd);
-
-    expect(after).toEqual([]);
-  });
-
-  it("leaves a user's own context7 entry alone", () => {
-    writeJson(".mcp.json", {
-      mcpServers: { context7: { command: "my-context7-fork" } },
-    });
-
-    expect(migrateMcpProcessCost.up(cwd)).toEqual([]);
-  });
-
-  it("skips unreadable json rather than throwing", () => {
-    mkdirSync(join(cwd, ".agents"), { recursive: true });
-    writeFileSync(join(cwd, ".agents", "mcp.json"), "{ not json");
-
-    expect(() => migrateMcpProcessCost.up(cwd)).not.toThrow();
-  });
+  expect(migrateMcpProcessCost.up(cwd)).toEqual([]);
+  expect(readFileSync(path, "utf-8")).toBe(original);
 });
 
 describe("migrateMcpProcessCost — serena project.yml repair", () => {

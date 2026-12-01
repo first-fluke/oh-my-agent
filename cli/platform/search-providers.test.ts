@@ -46,6 +46,14 @@ describe("search provider registry", () => {
       "exa",
     ]);
     expect(registry.list("docs").map((p) => p.id)).toEqual(["context7"]);
+    expect(registry.resolve("context7", "docs")).toEqual({
+      id: "context7",
+      label: "Context7",
+      capabilities: ["docs"],
+      transport: "cli",
+      authentication: { mode: "optional", env: "CONTEXT7_API_KEY" },
+    });
+    expect(registry.inspect("context7", "docs").status).toBe("runtime-managed");
     expect(registry.inspect("native", "web")).toEqual({
       provider: "native",
       capability: "web",

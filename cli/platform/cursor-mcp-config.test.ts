@@ -117,14 +117,19 @@ describe("applyCursorMcpConfig", () => {
     },
   );
 
-  it("preserves user-added servers and top-level keys already in .cursor/mcp.json", () => {
+  it("preserves user-added servers, Context7 settings, and top-level keys", () => {
     const root = projectRoot();
+    const context7 = {
+      url: "https://docs.example/mcp",
+      headers: { Authorization: "Bearer user-configured" },
+    };
     mkdirSync(join(root, ".agents"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "mcp.json"),
       `${JSON.stringify({
         mcpServers: {
           "chrome-devtools": { command: "npx", args: ["-y", "x"] },
+          context7: { type: "http", url: "https://mcp.context7.com/mcp" },
           serena: { command: "serena", args: ["start-mcp-server"] },
         },
         memoryConfig: { provider: "serena" },
@@ -136,6 +141,7 @@ describe("applyCursorMcpConfig", () => {
       join(root, ".cursor", "mcp.json"),
       `${JSON.stringify({
         mcpServers: {
+          context7,
           "firefox-devtools": {
             command: "npx",
             args: ["-y", "firefox-devtools-mcp@latest"],
@@ -151,6 +157,7 @@ describe("applyCursorMcpConfig", () => {
     const parsed = JSON.parse(
       readFileSync(join(root, ".cursor", "mcp.json"), "utf-8"),
     );
+    expect(parsed.mcpServers.context7).toEqual(context7);
     expect(parsed.mcpServers["firefox-devtools"]).toEqual({
       command: "npx",
       args: ["-y", "firefox-devtools-mcp@latest"],

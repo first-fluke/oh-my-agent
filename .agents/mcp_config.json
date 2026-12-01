@@ -1,8 +1,5 @@
 {
   "mcpServers": {
-    "context7": {
-      "serverUrl": "https://mcp.context7.com/mcp"
-    },
     "serena": {
       "command": "oma",
       "args": [

@@ -38,10 +38,6 @@
     "./.agents/agents/tf-infra-engineer.md"
   ],
   "mcpServers": {
-    "context7": {
-      "type": "http",
-      "url": "https://mcp.context7.com/mcp"
-    },
     "serena": {
       "command": "serena",
       "args": [

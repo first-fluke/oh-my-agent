@@ -42,7 +42,7 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
       const providers = report.providers;
       p.note(
         [
-          `Documentation: ${providers.docs.provider} (${providers.docs.authentication}; reachability ${providers.docs.reachability})`,
+          `Documentation: ${providers.docs.provider} (${providers.docs.launcher}; ${providers.docs.authentication}; reachability ${providers.docs.reachability})`,
           ...(providers.web
             ? [
                 `Web search: ${providers.web.provider} (${providers.web.status}; reachability ${providers.web.reachability}${providers.web.credentialConfigured === undefined ? "" : `; credential ${providers.web.credentialConfigured ? "configured" : "missing"}`})`,

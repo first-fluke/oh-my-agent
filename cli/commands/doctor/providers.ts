@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { isGortexTracked } from "../../io/gortex.js";
 import { createSearchContext } from "../../platform/search-context.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
@@ -7,7 +5,6 @@ import { createMemoryProvider } from "../../state/semantic-memory.js";
 import type { MemoryProviderStatus } from "../../types/memory.js";
 import type { SearchProviderInspection } from "../../types/search-provider.js";
 import { loadProviders } from "../../utils/providers.js";
-import { isRecord } from "../../utils/type-guards.js";
 import { checkCLI } from "./environment-checks.js";
 
 export interface ProviderDoctorCheck {
@@ -17,7 +14,9 @@ export interface ProviderDoctorCheck {
   };
   docs: {
     provider: "context7";
+    /** The built-in documentation route is configured. */
     configured: boolean;
+    launcher: "bun x ctx7";
     authentication: "api-key" | "anonymous-or-client-managed";
     reachability: "not-probed";
     fallback: string;
@@ -69,16 +68,6 @@ export async function collectProviderCheck(
     issues.push(
       `Web search provider ${web.provider}: ${web.status}; no automatic provider switch`,
     );
-  let context7: unknown;
-  const path = join(root, ".agents", "mcp.json");
-  if (existsSync(path)) {
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8"));
-      context7 = parsed?.mcpServers?.context7;
-    } catch {
-      issues.push("Cannot read Context7 MCP configuration");
-    }
-  }
   const semanticMemory =
     providers.semantic_memory === "agentmemory"
       ? legacy
@@ -107,20 +96,15 @@ export async function collectProviderCheck(
     issues.push(
       "Gortex does not track this project; run `oma update` (or `gortex track <root>`) so graph tools can answer",
     );
-  const headers =
-    isRecord(context7) && isRecord(context7.headers) ? context7.headers : {};
-  const env = isRecord(context7) && isRecord(context7.env) ? context7.env : {};
   return {
     web,
     docs: {
       provider: "context7",
-      configured: isRecord(context7),
-      authentication:
-        headers.CONTEXT7_API_KEY ||
-        headers.Authorization ||
-        env.CONTEXT7_API_KEY
-          ? "api-key"
-          : "anonymous-or-client-managed",
+      configured: true,
+      launcher: "bun x ctx7",
+      authentication: process.env.CONTEXT7_API_KEY?.trim()
+        ? "api-key"
+        : "anonymous-or-client-managed",
       reachability: "not-probed",
       fallback: "official documentation via web search",
     },
