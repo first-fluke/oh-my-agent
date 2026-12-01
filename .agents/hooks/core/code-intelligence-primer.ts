@@ -261,6 +261,7 @@ export function primerContext(
     'Use `serena_repl` with that ID. Discover APIs with `s.info("fs", "lsp", "edit")` and return the last Python expression. Batch related operations when useful.',
     "Use `s.fs.find_file` for paths, `s.fs.search_for_pattern` for content, and `s.lsp.find_symbol` or `s.lsp.get_symbols_overview` for symbols. Native searches confined to confirmed provider exclusions or paths outside this project are allowed by the PreToolUse guard.",
     'Write Python in the `code` argument and let the MCP client handle JSON escaping. For regexes with double quotes, use a single-quoted raw string such as `s.fs.search_for_pattern(r\'"packages/\\*"\', relative_path="pyproject.toml")`.',
+    "For broad searches, keep `hits = s.fs.search_for_pattern(...)` in the REPL. Return `len(hits)` and a bounded page such as `[(m.source_file_path, m.to_display_string()[:400]) for m in hits.matches[:20]]`. Use later slices of the same result as needed.",
     "If Serena is unavailable or times out, do not retry the MCP call this session. Native search is only for paths outside this project or ignored paths. Do not use it to search project source.",
   ].join("\n");
 }

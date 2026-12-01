@@ -118,6 +118,22 @@ it("tracks both adapter payload and SDK upgrades", () => {
   expect(serenaRuntimeRevision(root, ready)).not.toBe(first);
 });
 
+it("changes the daemon revision when the answer limit changes", () => {
+  const home = join(root, "serena-home");
+  mkdirSync(home);
+  const path = join(home, "serena_config.yml");
+  writeFileSync(path, "default_max_tool_answer_chars: 150000\n");
+  const old = serenaRuntimeRevision(root, ready);
+  writeFileSync(path, "default_max_tool_answer_chars: 500000\n");
+  const changed = serenaRuntimeRevision(root, ready);
+  expect(changed).not.toBe(old);
+  writeFileSync(
+    path,
+    "default_max_tool_answer_chars: 500000\nlog_level: DEBUG\n",
+  );
+  expect(serenaRuntimeRevision(root, ready)).toBe(changed);
+});
+
 it("rejects unsupported adapter for Dart without registering an unknown tool", () => {
   vi.mocked(ensureSerenaAdapter).mockReturnValue({
     status: "unsupported",

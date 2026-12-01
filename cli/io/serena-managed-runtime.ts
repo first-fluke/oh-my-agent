@@ -11,6 +11,7 @@ import {
 import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
+  readSerenaDefaultMaxAnswerChars,
   reconcileSerenaProjectRepl,
 } from "./serena.js";
 import {
@@ -94,6 +95,8 @@ export function serenaRuntimeRevision(
   adapter: SerenaAdapterStatus,
 ): string {
   const hash = createHash("sha256").update(adapter.revision ?? adapter.status);
+  const answerLimit = readSerenaDefaultMaxAnswerChars();
+  if (answerLimit !== undefined) hash.update(`answer-limit:${answerLimit}\n`);
   for (const path of [
     projectConfig(root),
     join(root, ".serena/project.local.yml"),
