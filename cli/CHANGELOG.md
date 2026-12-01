@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.0.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.7...cli-v25.0.8) (2026-12-01)
+
+
+### Bug Fixes
+
+* **search:** use Context7 CLI for documentation ([907ce4d](https://github.com/first-fluke/oh-my-agent/commit/907ce4daac1de59869ae40162befd824d2e8be74))
+
 ## [25.0.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.6...cli-v25.0.7) (2026-11-30)
 
 
