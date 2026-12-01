@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.0.7",
-  "releaseDate": "2026-11-30T23:47:08.884Z",
+  "releaseDate": "2026-12-01T00:19:53.891Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -386,13 +386,13 @@
     },
     {
       "path": ".agents/mcp.json",
-      "sha256": "82c7f55d2c6148d7771b4042cff2acfe82ddc17491666c12a5edf3e7a8b34e63",
-      "size": 836
+      "sha256": "2e72fc84fd94cfe660538dd8a0d24d90ca4dc616c344967022895976dbbd7c7a",
+      "size": 745
     },
     {
       "path": ".agents/mcp_config.json",
-      "sha256": "fec7d71608a3094b843f0a4ea514ad69b3b72102288a4b9fe4cf5a04931fbadc",
-      "size": 369
+      "sha256": "1d6641219543ca270cdd91f9893ec76bb1a1d2829b9bd51484fc075eedbfa8d2",
+      "size": 294
     },
     {
       "path": ".agents/oma-config.yaml",
@@ -1706,8 +1706,8 @@
     },
     {
       "path": ".agents/skills/oma-search/SKILL.md",
-      "sha256": "3fcc09ea29191421b2c0442fcbb1be23d2e6d6df43955c7021534945e0ade15d",
-      "size": 6547
+      "sha256": "fe29a6889d7bb75faf3982fcf696a30945a1eaf7b11c2ba8dc663ec33e77d5b0",
+      "size": 6542
     },
     {
       "path": ".agents/skills/oma-search/resources/error-playbook.md",
@@ -1716,8 +1716,8 @@
     },
     {
       "path": ".agents/skills/oma-search/resources/execution-protocol.md",
-      "sha256": "389598b95973dc55e166542be6775f9cbc7164d4fffb5f0f933f2d392ddaa9cc",
-      "size": 2526
+      "sha256": "a317a9faf733fc6087d37e0d70befa5ef04d36fafe69b53a374d92bb044cdef7",
+      "size": 2789
     },
     {
       "path": ".agents/skills/oma-search/resources/intent-rules.md",
