@@ -1,5 +1,17 @@
 # Changelog
 
+## [16.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.0.1...web-v16.1.0) (2026-12-01)
+
+
+### Features
+
+* **agents:** add design reviewer and improve specialist routing ([ee9457a](https://github.com/first-fluke/oh-my-agent/commit/ee9457a98ddecfbcec00a7fbd4a0097d6b22c4da))
+
+
+### Bug Fixes
+
+* **update:** verify the installed CLI and PATH after updating ([1a7f64c](https://github.com/first-fluke/oh-my-agent/commit/1a7f64c1c4e01f07d97fabcacea444d718a114b4))
+
 ## [16.0.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.0.0...web-v16.0.1) (2026-11-29)
 
 
