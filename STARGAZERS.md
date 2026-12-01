@@ -5,14 +5,14 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-11-27 · 2 unstarred
+## 2026-12-01 · 1 unstarred
 
-- **@sungchul-bindo** · Sungchul Park · Bindo · 0 repos · 0 followers
-- **@tobilife** · 3 repos · 9 followers
+- **@daeryundf2-prog** · 20 repos · 3 followers
+  - Maintainer of LAZYANTIGRAVITY, an AI agent orchestration plugin for Google Antigravity/Gemini CLI.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1492)
+## Current (1494)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -71,6 +71,7 @@ summaries to spot which persona is churning.
 - @akanariaa — 2026-02-02
 - @akillness — 2026-02-10
 - @akobr — 2026-05-12
+- @alan5196 — 2026-12-01
 - @alberharold — 2026-05-17
 - @albthere4u — 2026-02-02
 - @aldoyh — 2026-09-21
@@ -275,7 +276,6 @@ summaries to spot which persona is churning.
 - @daegi0923 — 2026-11-12
 - @daeho-choi — 2026-09-10
 - @Daehyeob-Ryu — 2026-02-04
-- @daeryundf2-prog — 2026-05-19
 - @Dainomix — 2026-08-05
 - @damanegi — 2026-02-04
 - @damian87x — 2026-07-10
@@ -1365,6 +1365,7 @@ summaries to spot which persona is churning.
 - @urimeee — 2026-11-13
 - @uverse-4gsr — 2026-11-26
 - @uyaki — 2026-02-23
+- @v-pietro — 2026-11-30
 - @vanilalatte03 — 2026-06-04
 - @veiman — 2026-03-26
 - @velodona — 2026-11-18
@@ -1391,6 +1392,7 @@ summaries to spot which persona is churning.
 - @wanghansong — 2026-08-07
 - @WangShunye — 2026-05-27
 - @waterhumanB — 2026-03-20
+- @wayzha — 2026-11-30
 - @WBmaker2 — 2026-11-06
 - @website0207 — 2026-07-13
 - @weirongf — 2026-09-15
