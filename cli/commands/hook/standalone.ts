@@ -1,12 +1,5 @@
 import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
-  makeBlockOutput,
-  makePostToolBlockOutput,
-  makePreToolDenyOutput,
-  makePreToolOutput,
-  makePromptOutput,
-} from "../../../.agents/hooks/core/hook-output.js";
-import {
   isOpencodeFamily,
   type OpencodeFamilyVendor,
 } from "../../constants/opencode-family.js";
@@ -15,14 +8,17 @@ import {
   STANDALONE_HOOK_SCRIPTS,
   STANDALONE_HOOK_VENDORS,
 } from "../../constants/standalone-hooks.js";
-import { withSelectedHookMemory } from "../../state/hook-memory.js";
 import {
   extractSessionId,
   nativeEventToKind,
   normalizeInput,
 } from "./adapters.js";
 import { coreHookVendor } from "./copilot.js";
-import { HANDLER_REGISTRY, runChain } from "./dispatch.js";
+import {
+  HANDLER_REGISTRY,
+  renderHookResult,
+  runConfiguredHookChain,
+} from "./dispatch.js";
 import { resolveHookConfig } from "./hook-config.js";
 import type {
   HandlerCtx,
@@ -99,56 +95,28 @@ export async function runStandaloneHookScript(
   const input = normalizeInput(handlerVendor, nativeEvent, rawStdin);
   if (!input) return { output: "" };
   const projectRoot = resolveProjectRoot(input.cwd || req.cwd);
-  const { config, memory } = resolveHookConfig(projectRoot);
+  const hookConfig = resolveHookConfig(projectRoot);
   const ctx: HandlerCtx = {
     vendor: handlerVendor,
     ...(handlerVendor !== vendor ? { host: vendor } : {}),
     cwd: projectRoot,
     sid: req.sid ?? extractSessionId(handlerVendor, rawStdin),
-    ...(config ? { config } : {}),
   };
   const id = script.slice(0, -3);
   const run = HANDLER_REGISTRY[id];
   if (!run) return { output: "" };
-  const result = await withSelectedHookMemory(
-    projectRoot,
-    () =>
-      runChain(
-        [{ id, run, timeoutMs: kind === "stop" ? 30_000 : 5_000 }],
-        input,
-        ctx,
-      ),
-    memory,
+  const result = await runConfiguredHookChain(
+    [{ id, run, timeoutMs: kind === "stop" ? 30_000 : 5_000 }],
+    input,
+    ctx,
+    hookConfig,
   );
-
-  if (!result) {
-    return {
-      output: vendor === "antigravity" && kind === "post_tool" ? "{}" : "",
-    };
-  }
-  switch (result.type) {
-    case "context":
-      return {
-        output: makePromptOutput(
-          handlerVendor,
-          result.additionalContext,
-          kind === "post_tool" ? nativeEvent : "UserPromptSubmit",
-        ),
-      };
-    case "mutate":
-      return { output: makePreToolOutput(handlerVendor, result.updatedInput) };
-    case "block":
-      return {
-        output:
-          kind === "pre_tool"
-            ? makePreToolDenyOutput(
-                // pi's checked-in tool_call bridge reads hookSpecificOutput.
-                handlerVendor === "pi" ? "claude" : handlerVendor,
-                result.reason,
-              )
-            : kind === "post_tool"
-              ? makePostToolBlockOutput(handlerVendor, result.reason)
-              : makeBlockOutput(handlerVendor, result.reason),
-      };
-  }
+  return renderHookResult(
+    result,
+    handlerVendor,
+    kind,
+    kind === "post_tool" ? nativeEvent : DEFAULT_EVENTS.prompt,
+    // pi's checked-in tool_call bridge reads hookSpecificOutput.
+    handlerVendor === "pi" ? "claude" : handlerVendor,
+  );
 }
