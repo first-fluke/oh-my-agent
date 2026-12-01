@@ -1,5 +1,23 @@
 # Changelog
 
+## [25.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.8...cli-v25.1.0) (2026-12-01)
+
+
+### Features
+
+* **agents:** add design reviewer and improve specialist routing ([ee9457a](https://github.com/first-fluke/oh-my-agent/commit/ee9457a98ddecfbcec00a7fbd4a0097d6b22c4da))
+
+
+### Bug Fixes
+
+* **serena:** raise the default tool answer limit ([634f704](https://github.com/first-fluke/oh-my-agent/commit/634f7049c2d1e65e7a9e95a11c6f9ee498cdec90))
+* **update:** verify the installed CLI and PATH after updating ([1a7f64c](https://github.com/first-fluke/oh-my-agent/commit/1a7f64c1c4e01f07d97fabcacea444d718a114b4))
+
+
+### Refactoring
+
+* **hooks:** share dispatch and response rendering ([b338d12](https://github.com/first-fluke/oh-my-agent/commit/b338d12ef0f4c3cf91e1f828699d88c5fac5575f))
+
 ## [25.0.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.7...cli-v25.0.8) (2026-12-01)
 
 
