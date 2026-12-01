@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.0.8",
-  "releaseDate": "2026-12-01T00:21:23.173Z",
+  "releaseDate": "2026-12-01T12:59:28.464Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -11,13 +11,13 @@
     },
     {
       "path": ".agents/agents/backend-engineer.md",
-      "sha256": "e80083efdfc58364fb47870209a54c39c6a8be27a7441657fa48719af854736f",
-      "size": 1631
+      "sha256": "ae4b03954647541c699ae88962b55c4711338e1f5789eb3f199449eb78ce70c7",
+      "size": 1652
     },
     {
       "path": ".agents/agents/db-engineer.md",
-      "sha256": "cb49113b6874c5f7c9abc36c7eed8f21ded17a7e2dcf98f1f5085e8c3d3dfafa",
-      "size": 1458
+      "sha256": "9d0d51d35583f1254ea192116760910acf7a3b083fab806d6c98ac9a9d4cd108",
+      "size": 1437
     },
     {
       "path": ".agents/agents/debug-investigator.md",
@@ -25,14 +25,19 @@
       "size": 1671
     },
     {
+      "path": ".agents/agents/design-reviewer.md",
+      "sha256": "869973c7e6c20f5ba2d377865d88ca7a9e7772dd1d92eecce03099893133ce09",
+      "size": 1367
+    },
+    {
       "path": ".agents/agents/docs-curator.md",
-      "sha256": "309be49fc5348a3fc7193c0f9bc4121ff3c45faf1b2eae040b2b605f0247e416",
-      "size": 3804
+      "sha256": "6d947687107f0f3954a74bbf97140a8b2c23e9c32d0231a7c5ab69441c7dbc73",
+      "size": 4023
     },
     {
       "path": ".agents/agents/frontend-engineer.md",
-      "sha256": "68ba21f3e76362cf6c6c9a132a141f8d324663024dedcf1aad8f4937c83ab3f0",
-      "size": 1755
+      "sha256": "b22a3838243733a61f07764e4edae6873a943858014a0fcba0a94dae236b2564",
+      "size": 1874
     },
     {
       "path": ".agents/agents/mobile-engineer.md",
@@ -51,8 +56,8 @@
     },
     {
       "path": ".agents/agents/refactor-engineer.md",
-      "sha256": "78e7b3bcb6c8d491f12942cbc6cabe11ec5aea0fce33b941d1c8f869d8b3d66f",
-      "size": 2513
+      "sha256": "a291ad6b1c365b74a56abaa864b2c26d5301d3a809f3388b6c2f8bbf492f1492",
+      "size": 2593
     },
     {
       "path": ".agents/agents/research-explorer.md",
@@ -136,8 +141,8 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "3c49bee6ec4f03e9d8f2eaa0bf04f94187e83151b3aa851b3dcca0c6f4827f44",
-      "size": 12108
+      "sha256": "9aafead2afedee221363f9f599874986e967dfd540486c8163d7299af93018f7",
+      "size": 12366
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
@@ -286,8 +291,8 @@
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "a42c4168f59a972307b1099fb5dcb3f8650192f3502d9b5ee3c53071846c6f6d",
-      "size": 44145
+      "sha256": "e8d011a0d22da6b6bcc9bf9ab8b9ebf65c033ec4734c9bf982b56db4eaf8f9db",
+      "size": 44830
     },
     {
       "path": ".agents/hooks/core/types.ts",
@@ -411,8 +416,8 @@
     },
     {
       "path": ".agents/rules/frontend.md",
-      "sha256": "8b55b921de94af141bc018f7572ceb70c3e8e69c6378319351d18e770d64d952",
-      "size": 6104
+      "sha256": "cad52da89d57361fefdd342ca0caf88febb05e7fd0afb2274ff4cc4ade327e94",
+      "size": 6170
     },
     {
       "path": ".agents/rules/i18n-arb.md",
@@ -911,8 +916,8 @@
     },
     {
       "path": ".agents/skills/oma-design/SKILL.md",
-      "sha256": "fad7173806e0d2bb384c442f03f4bb3339906ae1106763ce544a374194bb2f42",
-      "size": 8301
+      "sha256": "a446369f49db615bb60545c74bbb3d6163d46427d7aea2924b6742dff1d1f2f2",
+      "size": 8411
     },
     {
       "path": ".agents/skills/oma-design/resources/asset-strategy.md",
@@ -961,8 +966,8 @@
     },
     {
       "path": ".agents/skills/oma-design/resources/product-interface-review.md",
-      "sha256": "8e49a479b733c0b38cd43537017bf5cd3d9c2b5e9f3d706e57237b346bb6dbd3",
-      "size": 3354
+      "sha256": "f536750a839027ba41c608f00cfc6f990212fc0c2f3ef3184f459788a19e9254",
+      "size": 3404
     },
     {
       "path": ".agents/skills/oma-design/resources/redesign-protocol.md",
@@ -1016,13 +1021,13 @@
     },
     {
       "path": ".agents/skills/oma-docs/SKILL.md",
-      "sha256": "02cc23f1567209d140cf6d706ae038b03328f2e2c5dc02760ed3b5fc32c00f33",
-      "size": 5409
+      "sha256": "63ba3a953d8cadf7304fade83bee778f3fdb0013ee5182fbbbbdb665454337e5",
+      "size": 5596
     },
     {
       "path": ".agents/skills/oma-docs/resources/commands.md",
-      "sha256": "d44db37365a2733313f2dd0a39d3be22ad88ae07aa335fd780b4bfebaae08a3e",
-      "size": 2946
+      "sha256": "a3dcd0ee9c56f99d55b403df88235298dd5785cf7de2a6a80dd4529617e285c0",
+      "size": 3028
     },
     {
       "path": ".agents/skills/oma-explanation/SKILL.md",
@@ -1051,8 +1056,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/SKILL.md",
-      "sha256": "30bff995315f9c00cd059f321a7779a0d0dacf27e82156acfa7d930807b6305c",
-      "size": 14033
+      "sha256": "70e16016f32d74f2ac1fcb411fa2beeca8147de8a42749651aa5ba582c7c58cd",
+      "size": 14245
     },
     {
       "path": ".agents/skills/oma-frontend/resources/angular-rules.md",
@@ -1061,8 +1066,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/resources/checklist.md",
-      "sha256": "7a2b64a7522190ad8ab1e33b5f2d9655b160a4c9aa1821af70e2cf0ca57dd2a0",
-      "size": 5029
+      "sha256": "15211618931067d810bf8669c4d7c763a143aa98a5c2c60323a8dd74d534ed4f",
+      "size": 5188
     },
     {
       "path": ".agents/skills/oma-frontend/resources/error-playbook.md",
@@ -2221,6 +2226,6 @@
   "metadata": {
     "skillCount": 32,
     "workflowCount": 25,
-    "totalFiles": 442
+    "totalFiles": 443
   }
 }
