@@ -5,14 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-01 · 1 unstarred
+## 2026-12-02 · 1 unstarred
 
-- **@daeryundf2-prog** · 20 repos · 3 followers
-  - Maintainer of LAZYANTIGRAVITY, an AI agent orchestration plugin for Google Antigravity/Gemini CLI.
+- **@kimgywls** · 0 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1494)
+## Current (1496)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -145,6 +144,7 @@ summaries to spot which persona is churning.
 - @backend-donghyeok — 2026-11-13
 - @BaGyun0107 — 2026-03-12
 - @baicai99 — 2026-08-31
+- @balayan7988 — 2026-12-01
 - @BangKeonwoong — 2026-04-17
 - @banshanshenlou — 2026-04-03
 - @barandeniz — 2026-08-04
@@ -467,6 +467,7 @@ summaries to spot which persona is churning.
 - @GiToon10100011 — 2026-05-06
 - @gkgus9630-design — 2026-02-01
 - @gkio — 2026-02-12
+- @gkrost — 2026-12-01
 - @Gleisser — 2026-04-25
 - @Global-mindee — 2026-04-11
 - @Gloveman — 2026-05-27
@@ -721,6 +722,7 @@ summaries to spot which persona is churning.
 - @josearbildow — 2026-07-23
 - @joshuahoover — 2026-04-09
 - @JosiahSiegel — 2026-06-23
+- @josuerodcat90 — 2026-12-02
 - @Jpk0512 — 2026-04-18
 - @JS190-prog — 2026-04-08
 - @js603 — 2026-03-16
@@ -778,7 +780,6 @@ summaries to spot which persona is churning.
 - @kimbank — 2026-05-24
 - @kimbejona13 — 2026-08-02
 - @kimbiwork — 2026-02-04
-- @kimgywls — 2026-05-06
 - @Kimseongju7 — 2026-04-20
 - @kimseungwook — 2026-04-17
 - @kimstitute — 2026-11-12
