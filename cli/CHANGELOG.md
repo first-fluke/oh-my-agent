@@ -1,5 +1,13 @@
 # Changelog
 
+## [25.1.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.1...cli-v25.1.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **cli:** preserve rapid backup snapshots during rotation ([ff111d4](https://github.com/first-fluke/oh-my-agent/commit/ff111d418dc7a3f11da35b6215bb4ac302b5137d))
+* **cli:** preserve rapid backup snapshots during rotation ([10557ba](https://github.com/first-fluke/oh-my-agent/commit/10557bab17baae3da4ee4d93d65a4d58dbc1ba68))
+
 ## [25.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.0...cli-v25.1.1) (2026-12-02)
 
 
