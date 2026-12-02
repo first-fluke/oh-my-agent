@@ -48,6 +48,9 @@ jobs:
         uses: actions/upload-artifact@v7.0.2
         with:
           name: cli-release-${{ inputs.version }}-${{ matrix.os }}
-          path: ${{ runner.temp }}/oma-release-verification/
+          path: |
+            ${{ runner.temp }}/oma-release-verification/receipt.json
+            ${{ runner.temp }}/oma-release-verification/*.log
+            ${{ runner.temp }}/oma-release-verification/*.sha256
           if-no-files-found: warn
           retention-days: 14

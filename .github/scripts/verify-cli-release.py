@@ -37,7 +37,8 @@ def metadata(url):
 
 def run(command, env, log, timeout=300):
     result = subprocess.run(command, env=env, cwd=ROOT, capture_output=True,
-                            text=True, encoding="utf-8", errors="replace", timeout=timeout)
+                            text=True, encoding="utf-8", errors="replace", timeout=timeout,
+                            shell=WINDOWS and str(command[0]).lower().endswith((".cmd", ".bat")))
     (ROOT / log).write_text(result.stdout + result.stderr, encoding="utf-8")
     if result.returncode:
         raise RuntimeError(f"{log}: exit {result.returncode}: {result.stdout}\n{result.stderr}")
