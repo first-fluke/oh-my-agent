@@ -132,17 +132,29 @@ if (Test-Command oma) {
   } else {
     $env:OMA_CLI_PACKAGE
   }
-  Write-Info "Installing the oma CLI (bun install --global $omaCliPackage)..."
-  & bun install --global "$omaCliPackage"
+  # npm supplies node-gyp to dependency lifecycle scripts. Bun global installs
+  # can otherwise fail on better-sqlite3 before creating an oma launcher.
+  $omaPackageManager = if (Test-Command npm.cmd) { "npm.cmd" } else { "bun" }
+  Write-Info "Installing the oma CLI ($omaPackageManager install --global $omaCliPackage)..."
+  if ($omaPackageManager -eq "npm.cmd") {
+    & npm.cmd install --global "$omaCliPackage"
+  } else {
+    & bun install --global "$omaCliPackage"
+  }
   if ($LASTEXITCODE -ne 0) {
-    Write-Warn "Global install failed. Install it later: bun install --global oh-my-agent"
+    Write-Warn "Global install failed. Install it later: $omaPackageManager install --global oh-my-agent"
     $omaCliReady = $false
   } else {
-    Add-ToPath "$env:USERPROFILE\.bun\bin"
+    if ($omaPackageManager -eq "npm.cmd") {
+      $omaNpmPrefix = & npm.cmd prefix --global
+      if ($LASTEXITCODE -eq 0) { Add-ToPath "$omaNpmPrefix" }
+    } else {
+      Add-ToPath "$env:USERPROFILE\.bun\bin"
+    }
     if (Test-Command oma) {
       Write-Ok "oma installed"
     } else {
-      Write-Warn "oma installed but not on PATH. Add %USERPROFILE%\.bun\bin to PATH, then open a new terminal."
+      Write-Warn "oma installed but not on PATH. Add the global package bin directory to PATH, then open a new terminal."
       $omaCliReady = $false
     }
   }

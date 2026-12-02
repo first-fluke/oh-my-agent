@@ -18,6 +18,9 @@ if not re.fullmatch(r"\d+\.\d+\.\d+", VERSION):
 FIX_COMMIT = os.environ.get("OMA_FIX_COMMIT", "")
 if FIX_COMMIT and not re.fullmatch(r"[a-f0-9]{40}", FIX_COMMIT):
     raise ValueError("Expected a full fix commit SHA")
+INSTALLER_COMMIT = os.environ.get("OMA_INSTALLER_COMMIT", "")
+if INSTALLER_COMMIT and not re.fullmatch(r"[a-f0-9]{40}", INSTALLER_COMMIT):
+    raise ValueError("Expected a full installer commit SHA")
 ROOT = Path(os.environ["RUNNER_TEMP"]) / "oma-release-verification"
 ROOT.mkdir()
 REPO = "https://api.github.com/repos/first-fluke/oh-my-agent"
@@ -26,7 +29,10 @@ WINDOWS = os.name == "nt"
 
 
 def read(url):
-    request = urllib.request.Request(url, headers={"User-Agent": "oma-release-verification"})
+    headers = {"User-Agent": "oma-release-verification"}
+    if url.startswith("https://api.github.com/") and os.environ.get("GH_TOKEN"):
+        headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+    request = urllib.request.Request(url, headers=headers)
     with urllib.request.urlopen(request, timeout=60) as response:
         return response.read()
 
@@ -113,13 +119,19 @@ env.update({"HOME": str(home), "USERPROFILE": str(home), "XDG_CACHE_HOME": str(h
             "UV_CACHE_DIR": str(home / ".cache/uv"), "UV_TOOL_DIR": str(home / ".local/share/uv/tools"),
             "UV_TOOL_BIN_DIR": str(home / ".local/bin"),
             "OMA_INSTALL_NO_RUN": "1", "OMA_CLI_PACKAGE": f"oh-my-agent@{VERSION}"})
+if WINDOWS:
+    env.update({"npm_config_prefix": str(home / ".local/npm"),
+                "npm_config_cache": str(home / ".cache/npm"),
+                "npm_config_userconfig": str(userconfig),
+                "npm_config_globalconfig": str(globalconfig)})
 installer = "install.ps1" if WINDOWS else "install.sh"
 script = ROOT / installer
-script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{TAG}/cli/{installer}"))
+installer_ref = INSTALLER_COMMIT or TAG
+script.write_bytes(read(f"https://raw.githubusercontent.com/first-fluke/oh-my-agent/{installer_ref}/cli/{installer}"))
 command = ["pwsh", "-NoProfile", "-File", str(script)] if WINDOWS else ["bash", str(script)]
 output = run(command, env, "bootstrap.log", 600)
 assert "oma installed" in output, output
-bootstrap_launcher = home / ".bun/bin" / ("oma.exe" if WINDOWS else "oma")
+bootstrap_launcher = home / ".local/npm/oma.cmd" if WINDOWS else home / ".bun/bin/oma"
 bootstrap_version = run([str(bootstrap_launcher), "--version"], env, "bootstrap-version.log", 30)
 assert bootstrap_version == VERSION, bootstrap_version
 receipt = {"version": VERSION, "tag": TAG, "fix_commit": FIX_COMMIT,
@@ -128,7 +140,7 @@ receipt = {"version": VERSION, "tag": TAG, "fix_commit": FIX_COMMIT,
            "npm": {"latest": tags["latest"], "integrity": integrity,
                    "tarball_bytes": len(tarball), "launcher": str(launcher),
                    "reported_version": npm_version, "lifecycle_scripts": "disabled"},
-           "tagged_bootstrap": {"installer": installer, "reported_version": bootstrap_version,
+           "bootstrap": {"source_ref": installer_ref, "installer": installer, "reported_version": bootstrap_version,
                                 "launcher": str(bootstrap_launcher)}}
 (ROOT / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 print(json.dumps(receipt, indent=2))

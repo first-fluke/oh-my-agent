@@ -15,6 +15,10 @@ on:
         description: Commit that must be included in the release tag
         required: false
         type: string
+      installer_commit:
+        description: Optional full commit SHA for a candidate bootstrap; empty uses the release tag
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -39,9 +43,11 @@ jobs:
       - name: Verify public assets, npm integrity, and isolated installations
         shell: bash
         env:
+          GH_TOKEN: ${{ github.token }}
           OMA_RELEASE_VERSION: ${{ inputs.version }}
           OMA_REQUIRE_LATEST: ${{ inputs.require_latest }}
           OMA_FIX_COMMIT: ${{ inputs.fix_commit }}
+          OMA_INSTALLER_COMMIT: ${{ inputs.installer_commit }}
         run: python .github/scripts/verify-cli-release.py
       - name: Preserve verification receipt and installer logs
         if: always()
