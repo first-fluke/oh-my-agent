@@ -1,5 +1,14 @@
 # Changelog
 
+## [25.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.0...cli-v25.1.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **cli:** canonicalize Windows stale-launcher test path ([4d37f9d](https://github.com/first-fluke/oh-my-agent/commit/4d37f9d0df33962fc709b6fdee46732d319cc6ad))
+* **cli:** canonicalize Windows stale-launcher test path ([428dc1a](https://github.com/first-fluke/oh-my-agent/commit/428dc1acf958ed3839033f6e236fb8077f2483b3))
+* **cli:** use native Windows path canonicalization ([d4f4154](https://github.com/first-fluke/oh-my-agent/commit/d4f4154b032f6dfaf1d52402a1ad4d59fe888aec))
+
 ## [25.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.0.8...cli-v25.1.0) (2026-12-01)
 
 
