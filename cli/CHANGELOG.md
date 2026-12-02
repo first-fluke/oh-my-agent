@@ -1,5 +1,13 @@
 # Changelog
 
+## [25.1.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.2...cli-v25.1.3) (2026-12-02)
+
+
+### Bug Fixes
+
+* **cli:** use npm lifecycle tooling in Windows bootstrap ([f2001ee](https://github.com/first-fluke/oh-my-agent/commit/f2001eed340958df8a7b0c66cb4c08dc1fac7a92))
+* **cli:** use npm lifecycle tooling in Windows bootstrap ([04a0722](https://github.com/first-fluke/oh-my-agent/commit/04a0722d8151671db0f9982704896f6e50b79b50))
+
 ## [25.1.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.1...cli-v25.1.2) (2026-12-02)
 
 
