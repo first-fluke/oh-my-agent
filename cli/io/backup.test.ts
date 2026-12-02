@@ -31,6 +31,7 @@ describe("backup retention", () => {
 
   afterEach(() => {
     rmSync(repo, { recursive: true, force: true });
+    vi.restoreAllMocks();
   });
 
   it("ages out snapshots but never the safe-write trail", () => {
@@ -52,16 +53,28 @@ describe("backup retention", () => {
   });
 
   it("keeps the first-seen original out of the rotation", () => {
+    const now = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(now);
     const target = join(repo, ".claude", "settings.json");
     mkdirSync(join(repo, ".claude"), { recursive: true });
     writeFileSync(target, '{"user":"original"}');
 
-    for (let i = 0; i < 6; i++) safeWriteJson(target, { pass: i });
+    for (let i = 0; i < 6; i++) {
+      safeWriteJson(target, { pass: i });
+      // Model filesystems whose mtimes cannot distinguish rapid writes.
+      for (const backup of listBackups(target))
+        utimesSync(backup, now / 1000, now / 1000);
+    }
 
     const { original } = resolveSafeWriteBackup(target);
     expect(readFileSync(original, "utf-8")).toBe('{"user":"original"}');
     // Rotation still caps the timestamped copies.
     expect(listBackups(target)).toHaveLength(3);
+    expect(
+      listBackups(target).map((file) =>
+        JSON.parse(readFileSync(file, "utf-8")),
+      ),
+    ).toEqual([{ pass: 4 }, { pass: 3 }, { pass: 2 }]);
   });
 });
 

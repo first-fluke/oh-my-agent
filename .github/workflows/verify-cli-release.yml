@@ -1,0 +1,53 @@
+name: Verify CLI release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing stable CLI version to verify
+        required: true
+        type: string
+      require_latest:
+        description: Require the public npm latest tag to match this version
+        default: true
+        type: boolean
+      fix_commit:
+        description: Commit that must be included in the release tag
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  distribution:
+    name: Public distribution (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Verify public assets, npm integrity, and isolated installations
+        shell: bash
+        env:
+          OMA_RELEASE_VERSION: ${{ inputs.version }}
+          OMA_REQUIRE_LATEST: ${{ inputs.require_latest }}
+          OMA_FIX_COMMIT: ${{ inputs.fix_commit }}
+        run: python .github/scripts/verify-cli-release.py
+      - name: Preserve verification receipt and installer logs
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: cli-release-${{ inputs.version }}-${{ matrix.os }}
+          path: ${{ runner.temp }}/oma-release-verification/
+          if-no-files-found: warn
+          retention-days: 14
