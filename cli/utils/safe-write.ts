@@ -118,6 +118,26 @@ export function atomicWriteFileSync(
 /** Disambiguates temp names for repeated writes within the same millisecond. */
 let atomicWriteCounter = 0;
 
+/** Preserve distinct snapshots even when the clock does not advance. */
+let lastBackupTimestamp = 0;
+
+function copyBackup(targetPath: string, dir: string, prefix: string): void {
+  for (;;) {
+    lastBackupTimestamp = Math.max(Date.now(), lastBackupTimestamp + 1);
+    try {
+      fs.copyFileSync(
+        targetPath,
+        path.join(dir, `${prefix}${lastBackupTimestamp}-${process.pid}`),
+        fs.constants.COPYFILE_EXCL,
+      );
+      return;
+    } catch (err) {
+      // A prior process with a reused PID may already own this filename.
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
+  }
+}
+
 /**
  * Follow a symlinked target to the file it points at.
  *
@@ -171,10 +191,7 @@ export function safeWriteFile(targetPath: string, content: string): void {
     if (!fs.existsSync(backup.original)) {
       fs.copyFileSync(targetPath, backup.original);
     }
-    fs.copyFileSync(
-      targetPath,
-      path.join(backup.dir, `${backup.prefix}${Date.now()}-${process.pid}`),
-    );
+    copyBackup(targetPath, backup.dir, backup.prefix);
   }
 
   // Step 2-3: temp-file write + atomic rename (EXDEV fallback).
@@ -204,12 +221,17 @@ function getBackupsSortedNewestFirst(targetPath: string): string[] {
 
   if (backupPaths.length === 0) return [];
 
-  // Sort newest-first by mtime
+  // Preserve snapshot order when filesystem mtimes have equal precision.
   return backupPaths.sort((a, b) => {
     try {
       const mtimeA = fs.statSync(a).mtimeMs;
       const mtimeB = fs.statSync(b).mtimeMs;
-      return mtimeB - mtimeA;
+      return (
+        mtimeB - mtimeA ||
+        path.basename(b).localeCompare(path.basename(a), undefined, {
+          numeric: true,
+        })
+      );
     } catch {
       return 0;
     }
