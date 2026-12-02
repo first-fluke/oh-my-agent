@@ -16,7 +16,11 @@ const powerShellAvailable =
     { timeout: 5_000 },
   ).status === 0;
 
-function runCliSetup(packageSpec: string | undefined, omaPresent = false) {
+function runCliSetup(
+  packageSpec: string | undefined,
+  omaPresent = false,
+  npmAvailable = false,
+) {
   const script = readFileSync(installScript, "utf-8");
   const cliSetup = script.match(
     /# ── oma CLI \(global;[\s\S]+?Write-Ok "Core dependencies ready"/,
@@ -32,12 +36,24 @@ function runCliSetup(packageSpec: string | undefined, omaPresent = false) {
     $ErrorActionPreference = 'Stop'
     $script:omaPresent = $${omaPresent ? "true" : "false"}
     $script:packageArgs = @()
-    function Test-Command { param([string]$Name) return ($Name -eq 'oma' -and $script:omaPresent) }
+    function Test-Command {
+      param([string]$Name)
+      return (($Name -eq 'oma' -and $script:omaPresent) -or ($Name -eq 'npm.cmd' -and $${npmAvailable ? "true" : "false"}))
+    }
     function Write-Info {}
     function Write-Ok {}
     function Write-Warn {}
     function Add-ToPath {}
     function bun {
+      $script:packageArgs = @($args)
+      $script:omaPresent = $true
+      $global:LASTEXITCODE = 0
+    }
+    function npm.cmd {
+      if ($args[0] -eq 'prefix') {
+        $global:LASTEXITCODE = 0
+        return 'C:\\npm prefix'
+      }
       $script:packageArgs = @($args)
       $script:omaPresent = $true
       $global:LASTEXITCODE = 0
@@ -82,6 +98,20 @@ describe("install.ps1", () => {
       /if \(\$omaCliReady\) \{\s*& oma\s*\} else \{\s*& bunx oh-my-agent@latest\s*\}/,
     );
   });
+
+  it.skipIf(!powerShellAvailable)(
+    "uses npm lifecycle tooling when available and preserves the package argument",
+    () => {
+      const packagePath = "C:\\oma checkout\\cli";
+      const result = runCliSetup(packagePath, false, true);
+      expect(result.status, result.stderr).toBe(0);
+      expect(JSON.parse(result.stdout.trim())).toEqual([
+        "install",
+        "--global",
+        packagePath,
+      ]);
+    },
+  );
 
   it.skipIf(!powerShellAvailable)(
     "passes an overridden checkout path with spaces as one package argument",
