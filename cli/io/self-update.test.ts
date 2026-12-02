@@ -194,8 +194,16 @@ describe("maybeSelfUpdate guards", () => {
       await expect(
         maybeSelfUpdate({ currentVersion: "14.8.0", enabled: true, onNotice }),
       ).resolves.toMatchObject({ triggered: false, reason: "path-conflict" });
+      // where.exe expands Windows short paths; only the native realpath does
+      // that too. POSIX reports the launcher symlink, not its CLI target.
+      const selectedLauncher =
+        process.platform === "win32"
+          ? realpathSync.native(stale.launcher)
+          : stale.launcher;
       expect(onNotice).toHaveBeenCalledWith(
-        expect.stringContaining(stale.launcher),
+        expect.stringContaining(
+          `PATH selects ${selectedLauncher} (14.7.0). Expected oma 14.8.0 or newer.`,
+        ),
       );
       expect(spawn).not.toHaveBeenCalled();
     } finally {
