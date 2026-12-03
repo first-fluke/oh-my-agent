@@ -209,7 +209,7 @@ export function syncVendorSettings(
     }
   }
 
-  // 4d. Copilot workflow prompt wrappers under `.github/prompts/`.
+  // 4d. Copilot workflow prompts and project settings.
   if (configuredVendors.includes("copilot")) {
     record(
       join(nativeRoot, ".github", "prompts"),
@@ -218,6 +218,24 @@ export function syncVendorSettings(
     );
     if (!dryRun) {
       installCopilotWorkflowPrompts(root, nativeRoot);
+    }
+    // Disable the native CLI trailer independently of OMA's co-author policy.
+    // This is a repository setting, so global installs leave it alone.
+    if (safeGetInstallMode() === "project") {
+      const settingsPath = join(
+        nativeRoot,
+        ".github",
+        "copilot",
+        "settings.json",
+      );
+      const settings = readJsonMergeBaseOrWarn(settingsPath);
+      if (settings && settings.includeCoAuthoredBy !== false) {
+        record(settingsPath, "write", "copilot settings (native co-author)");
+        if (!dryRun) {
+          settings.includeCoAuthoredBy = false;
+          safeWriteJson(settingsPath, settings);
+        }
+      }
     }
   }
 
