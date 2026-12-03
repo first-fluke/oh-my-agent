@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.1.5",
-  "releaseDate": "2026-12-03T22:14:28.213Z",
+  "releaseDate": "2026-12-03T22:33:19.137Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -136,13 +136,13 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-guard.ts",
-      "sha256": "ddb3e33e6ee1c9c3a601426616bd816c9150e1416a41161a699a1aa06a2672b2",
-      "size": 17517
+      "sha256": "ee068930350f5fe60b5b1f0f133afb65d5be3d615b269c8578c29f9cb8680dae",
+      "size": 17910
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "9aafead2afedee221363f9f599874986e967dfd540486c8163d7299af93018f7",
-      "size": 12366
+      "sha256": "ace3ef121e3a05cb2198b177403f11372c60acf0b9788bb13bc91f70cccf8003",
+      "size": 15864
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
@@ -401,8 +401,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "3c00342c674416b41d8a3cc583fa8b829c44434dacdee1e42c140dd5fbfb2748",
-      "size": 32256
+      "sha256": "b1ed19cce0ee9be1135fc6cc8bbd1f5487a00ac7935a511d33ed9dd0ae25c6e6",
+      "size": 32239
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -486,8 +486,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/code-intelligence.md",
-      "sha256": "19072dda1f1d36f62105d50baf4a237f97ec28c44c65b5edf9a143d55986dbd7",
-      "size": 2160
+      "sha256": "2a516e86d8ea7a3d5d5f48626de78795001c326d767fb12382a0347947f83761",
+      "size": 2495
     },
     {
       "path": ".agents/skills/_shared/core/collaboration-policy.md",
@@ -556,8 +556,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/vendor-detection.md",
-      "sha256": "361bd1ce7991de00391bb7d109785501a7e749bc01421d3a6e254f21e19b13af",
-      "size": 5394
+      "sha256": "061e2ba1b053a03460ff70d064cbecf978609ac9730cf4552b28240603dc9bd1",
+      "size": 5631
     },
     {
       "path": ".agents/skills/_shared/runtime/event-spec.md",
@@ -631,8 +631,8 @@
     },
     {
       "path": ".agents/skills/_shared/runtime/memory-protocol.md",
-      "sha256": "79612f962302703a1c06a704d1a8e1bc532b126cef315a4f45761c86ae8b1194",
-      "size": 5188
+      "sha256": "6a752861ac01b4c88014376b35517f08483f57e4a250a03034b0a0cef5d0a71e",
+      "size": 5293
     },
     {
       "path": ".agents/skills/_shared/runtime/result-contract.md",
@@ -1501,8 +1501,8 @@
     },
     {
       "path": ".agents/skills/oma-orchestration/SKILL.md",
-      "sha256": "bec080538114e710d732f8c2a903132adebea21ce4c08f944f3590270603e4e5",
-      "size": 19279
+      "sha256": "6c2f9cb78fbcbc3f168973d0e541507715ba496812e63896ef2deeeeba0be920",
+      "size": 19606
     },
     {
       "path": ".agents/skills/oma-orchestration/config/cli-config.yaml",
@@ -1796,8 +1796,8 @@
     },
     {
       "path": ".agents/skills/oma-skill-creation/SKILL.md",
-      "sha256": "ece51db55c172094a681b27e4cd8c5857ed311d0720d8ab5f7181120298b852f",
-      "size": 6250
+      "sha256": "8124afbdecaddb25584fd45c2dbb85fa6d59a5dcdd7d772313afe7db5170283a",
+      "size": 6265
     },
     {
       "path": ".agents/skills/oma-skill-creation/resources/prompt-evaluation.md",
@@ -2146,13 +2146,13 @@
     },
     {
       "path": ".agents/workflows/oma-mode.md",
-      "sha256": "ce3dcbadf1d310ea408ac448a81bbb597a904531cf2b66f057a3c24247a2c1ef",
-      "size": 14934
+      "sha256": "f15db858b1e633cf71cc0dcdb586fcb915b1fd7851c79bdba6b446181ea66234",
+      "size": 14885
     },
     {
       "path": ".agents/workflows/orchestrate.md",
-      "sha256": "4537b003ae9d45a4b2f217bb55117a166c9e37e5968c081642ab7c7e71ff64fc",
-      "size": 14297
+      "sha256": "488f2c259c0ccf25b076b7c1218cff6aefc5d577d4a4444f2f8279eb31542d6d",
+      "size": 1085
     },
     {
       "path": ".agents/workflows/plan.md",
@@ -2196,18 +2196,18 @@
     },
     {
       "path": ".agents/workflows/ultrawork/resources/multi-review-protocol.md",
-      "sha256": "62e55b87ac82bbf0eab31f2bec268e07cfae40a509f7bb927e8fd49647de5cd3",
-      "size": 5173
+      "sha256": "0ea2e591bd4c0ce66685250f6d1ab7f70ed2f91397c46a525bab80fba4d6d496",
+      "size": 4684
     },
     {
       "path": ".agents/workflows/ultrawork/resources/phase-gates.md",
-      "sha256": "b644fcd606140c5680462d3413b6d6eb7c433565f658b8f4e00429dc97e34501",
-      "size": 5976
+      "sha256": "ed6b2b40afa2877dfca83a35e225ed44340d8b35447a65677b056e96a65999d8",
+      "size": 6015
     },
     {
       "path": ".agents/workflows/ultrawork.md",
-      "sha256": "20d499969685fef7cea8c94e54476713a0fd1fe08ac535ee860624232a8cffb0",
-      "size": 29804
+      "sha256": "e0c0774a5702922ccf00d35839329c49219b3c7b885ae0f83a85add6e4b2be08",
+      "size": 29765
     },
     {
       "path": ".agents/workflows/video.md",
@@ -2216,8 +2216,8 @@
     },
     {
       "path": ".agents/workflows/work.md",
-      "sha256": "4cc6f5d7ce9789219e55d75aaba2bd424701e5b58bc2d467b02aa32d55115b5b",
-      "size": 10637
+      "sha256": "017f85121ea8f4321c01a7889e586ba9f6ad450bbd642043143dcc37bc9f5a8f",
+      "size": 17263
     }
   ],
   "checksums": {
