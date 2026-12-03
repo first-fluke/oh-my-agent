@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.1.3",
-  "releaseDate": "2026-12-02T07:33:38.822Z",
+  "releaseDate": "2026-12-03T15:18:24.629Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -981,8 +981,8 @@
     },
     {
       "path": ".agents/skills/oma-dev-workflow/SKILL.md",
-      "sha256": "3b96a3cf79da011724b29fcece651e91a119db1e8fcec8da3ceba0eb9092d43c",
-      "size": 10413
+      "sha256": "1dca1d5494bf42cb96002ddeac3c9fa4d3b8fd4805205974688294f2f6b03a6d",
+      "size": 10742
     },
     {
       "path": ".agents/skills/oma-dev-workflow/resources/affected-checks.py",
@@ -996,8 +996,8 @@
     },
     {
       "path": ".agents/skills/oma-dev-workflow/resources/mise-basics.md",
-      "sha256": "4e0e4c04648c3844cd72d56a70f298090856ee6c06fdbe568a6ce74e49680626",
-      "size": 4675
+      "sha256": "681299e9aca5d53293d2ab5337354d269d6e59a9601ee4130d21c23ecee65de3",
+      "size": 7540
     },
     {
       "path": ".agents/skills/oma-dev-workflow/resources/release-coordination.md",
