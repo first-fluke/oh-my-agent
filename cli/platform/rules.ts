@@ -13,6 +13,10 @@ import {
 } from "../utils/frontmatter.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
+import {
+  DOC_VENDOR_ORDER,
+  getVendorDescriptor,
+} from "../vendors/descriptors.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { createSearchProviderRegistry } from "./search-providers.js";
 
@@ -177,51 +181,28 @@ const OMA_START =
   "<!-- OMA:START — managed by oh-my-agent. Do not edit this block manually. -->";
 const OMA_END = "<!-- OMA:END -->";
 
-/**
- * Vendor → target file mapping. Only AGENTS.md is managed: claude (from
- * CLAUDE_AGENTS_MD_MIN_VERSION), codex, cursor, qwen and pi all read it
- * natively. CLAUDE.md and GEMINI.md are never written and stay user-owned;
- * migration 031 strips the legacy CLAUDE.md block.
- */
-const VENDOR_FILES: Record<string, string> = {
-  claude: "AGENTS.md",
-  codex: "AGENTS.md",
-  cursor: "AGENTS.md",
-  qwen: "AGENTS.md",
-  pi: "AGENTS.md",
-  kilo: "AGENTS.md",
-  antigravity: "AGENTS.md",
-};
-
-/** Vendor-specific subagent spawn instructions. */
-const VENDOR_SPAWN: Record<string, string> = {
-  claude:
-    "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
-  cursor: "`@agent-name` (defined in `.cursor/agents/`)",
-  codex:
-    "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name. " +
-    "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
-  qwen: "Same-vendor native dispatch via Qwen Code subagents in `.qwen/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
-  pi: "pi has no native subagent API; use `oma agent spawn {agent} {prompt} {sessionId} --vendor pi` for CLI subprocess dispatch",
-  kilo: "Same-vendor native dispatch via the Kilo `task` tool with `subagent_type: {agent-id}` (subagents in `.kilo/agents/{name}.md`); cross-vendor fallback via `oma agent spawn`",
-  antigravity:
-    "Same-vendor native dispatch via `invoke_subagent` tool (with `define_subagent` when needed); cross-vendor fallback via `oma agent spawn`",
-};
-
 /** The doc a vendor's OMA block is merged into, if it has one. */
 export function vendorDocFile(vendor: string): string | undefined {
-  return VENDOR_FILES[vendor];
+  return getVendorDescriptor(vendor)?.docs.targetFile;
+}
+
+function vendorSpawnInstruction(vendor: string): string {
+  return (
+    getVendorDescriptor(vendor)?.docs.subagentSpawnInstruction ??
+    "`oma agent spawn`"
+  );
 }
 
 /**
- * Order vendors by their `VENDOR_FILES` declaration order, so a doc shared by
- * several vendors renders identically no matter which vendor triggered the
- * merge (`oma link` vs `oma link cursor`). Unknown vendors are dropped.
+ * Order vendors by `DOC_VENDOR_ORDER` from the unified vendor descriptor
+ * registry, so a doc shared by several vendors renders identically no matter
+ * which vendor triggered the merge (`oma link` vs `oma link cursor`). Unknown
+ * vendors or vendors without a managed doc target are dropped.
  */
 function orderedDocVendors(vendors: readonly string[]): string[] {
-  const order = Object.keys(VENDOR_FILES);
+  const order: readonly string[] = DOC_VENDOR_ORDER;
   return Array.from(new Set(vendors))
-    .filter((v) => v in VENDOR_FILES)
+    .filter((v) => Boolean(vendorDocFile(v)))
     .sort((a, b) => order.indexOf(a) - order.indexOf(b));
 }
 
@@ -250,11 +231,9 @@ function buildVendorBlock(
     vendors.length > 1
       ? [
           "- **Subagents**:",
-          ...vendors.map(
-            (v) => `  - ${v}: ${VENDOR_SPAWN[v] || "`oma agent spawn`"}`,
-          ),
+          ...vendors.map((v) => `  - ${v}: ${vendorSpawnInstruction(v)}`),
         ]
-      : [`- **Subagents**: ${VENDOR_SPAWN[primary] || "`oma agent spawn`"}`];
+      : [`- **Subagents**: ${vendorSpawnInstruction(primary)}`];
 
   const lines = [
     OMA_START,
@@ -364,7 +343,7 @@ export function mergeRulesIndexForVendor(
   coVendors: readonly string[] = [],
   sourceDir = targetDir,
 ): boolean {
-  const fileName = VENDOR_FILES[vendor];
+  const fileName = vendorDocFile(vendor);
   if (!fileName) return false;
 
   // Co-vendors that write a different doc are irrelevant here; the ones sharing
@@ -372,7 +351,7 @@ export function mergeRulesIndexForVendor(
   // replaces the others' subagent instructions.
   const vendors = orderedDocVendors([
     vendor,
-    ...coVendors.filter((v) => VENDOR_FILES[v] === fileName),
+    ...coVendors.filter((v) => vendorDocFile(v) === fileName),
   ]);
 
   const rules = readRules(sourceDir);
@@ -408,7 +387,7 @@ export function renderCliVendorDoc(
     "Follow the repository-root instructions for authorization, completion, subagent dispatch, provider selection, and project rules. Paths below are relative to the repository root.",
     "Use `.agents/skills/_shared/core/code-intelligence.md` for the configured provider and native fallback; this directory does not select a separate provider.",
     "",
-    `- **Subagents**: ${VENDOR_SPAWN[vendor] || "`oma agent spawn`"}`,
+    `- **Subagents**: ${vendorSpawnInstruction(vendor)}`,
     "- Select tests from the affected CLI behavior. Run builds only when explicitly requested.",
     "",
     "## Workflows",

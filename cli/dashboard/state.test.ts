@@ -8,6 +8,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beginAgentRun } from "../state/agent-results.js";
+import { activateWorkflowSession, emitEvent } from "../state/events.js";
 import {
   buildFullState,
   resolveMemoriesDir,
@@ -199,5 +201,52 @@ describe("dashboard report sources", () => {
     );
     expect(state.agents.map((agent) => agent.agent)).toEqual(["custom"]);
     expect(state.resultsDir).toBeUndefined();
+  });
+
+  it("falls back to derived L1 events and agent runs when markdown views are absent", () => {
+    const stateHome = mkdtempSync(join(tmpdir(), "oma-dash-l1-"));
+    try {
+      vi.stubEnv("OMA_HOME", stateHome);
+      vi.stubEnv("OMA_STATE_HOME", stateHome);
+      vi.stubEnv("MEMORIES_DIR", "");
+
+      const sid = "s-dash-fallback";
+      activateWorkflowSession({
+        projectDir,
+        workflow: "coordinate",
+        sid,
+        vendor: "claude",
+      });
+      emitEvent(projectDir, sid, {
+        kind: "workflow.phase",
+        vendor: "claude",
+        payload: { phase: "verify" },
+      });
+      // Create a run receipt without writing any coordination markdown files.
+      vi.stubEnv("MEMORIES_DIR", join(projectDir, "unused"));
+      beginAgentRun({
+        root: projectDir,
+        workspace: projectDir,
+        agentId: "backend-engineer",
+        sessionId: sid,
+        taskId: "t-api",
+        vendor: "claude",
+      });
+      vi.stubEnv("MEMORIES_DIR", "");
+
+      const state = buildFullState(memoriesDir, resultsDir, projectDir);
+      expect(state.session).toEqual({ id: sid, status: "RUNNING" });
+      expect(state.agents).toEqual([
+        {
+          agent: "backend-engineer",
+          status: "running",
+          task: "t-api",
+          turn: null,
+        },
+      ]);
+      expect(state.activity.length).toBeGreaterThan(0);
+    } finally {
+      rmSync(stateHome, { recursive: true, force: true });
+    }
   });
 });

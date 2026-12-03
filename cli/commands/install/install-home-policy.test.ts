@@ -151,6 +151,9 @@ vi.mock("node:child_process", () => ({ execSync: vi.fn() }));
 
 vi.mock("../../io/github.js", () => githubState);
 vi.mock("../../platform/skills-installer.js", () => skillsState);
+vi.mock("../../platform/vendor-adapter.js", () => ({
+  installVendorAdaptations: skillsState.installVendorAdaptations,
+}));
 vi.mock("../../platform/provider-mcp.js", () => ({
   syncProviderMcp: vi.fn(() => []),
 }));

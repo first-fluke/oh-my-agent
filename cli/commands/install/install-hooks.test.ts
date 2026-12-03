@@ -2,7 +2,7 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installVendorAdaptations } from "../../platform/skills-installer.js";
+import { installVendorAdaptations } from "../../platform/vendor-adapter.js";
 
 // Cross-platform path comparison: normalize backslashes so includes() works on Windows.
 const n = (s: string) => s.replace(/\\/g, "/");
@@ -553,13 +553,12 @@ describe("installHooksFromVariant", () => {
     const settings = JSON.parse(writeCall?.[1] as string);
     // extra fields still written.
     expect(settings.version).toBe(1);
-    // Event hooks now use oma-hook.sh with --vendor cursor.
-    const userPromptCmd = settings.hooks.UserPromptSubmit[0].hooks[0].command;
+    // Event hooks now use oma-hook.sh with --vendor cursor (flat entries per Cursor descriptor).
+    const userPromptCmd = settings.hooks.UserPromptSubmit[0].command;
     expect(userPromptCmd).toContain(".cursor/hooks/oma-hook.sh");
     expect(userPromptCmd).toContain("--vendor 'cursor'");
     expect(userPromptCmd).toContain("--event 'UserPromptSubmit'");
-    const beforeSubmitCmd =
-      settings.hooks.beforeSubmitPrompt[0].hooks[0].command;
+    const beforeSubmitCmd = settings.hooks.beforeSubmitPrompt[0].command;
     expect(beforeSubmitCmd).toContain(".cursor/hooks/oma-hook.sh");
     expect(beforeSubmitCmd).toContain("--vendor 'cursor'");
     expect(beforeSubmitCmd).toContain("--event 'beforeSubmitPrompt'");

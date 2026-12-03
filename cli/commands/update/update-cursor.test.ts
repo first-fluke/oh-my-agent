@@ -196,7 +196,6 @@ vi.mock("../../platform/skills-installer.js", () => ({
   },
   REPO: "first-fluke/oh-my-agent",
   installCopilotWorkflowPrompts: vi.fn(),
-  installVendorAdaptations: vi.fn(),
   detectExistingCliSymlinkDirs: vi.fn(() => []),
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
@@ -216,9 +215,14 @@ vi.mock("../../platform/skills-installer.js", () => ({
   vendorRequiresHomeConsent: vi.fn((cli: string) => cli === "hermes"),
 }));
 
+vi.mock("../../platform/vendor-adapter.js", () => ({
+  installVendorAdaptations: vi.fn(),
+}));
+
 import * as manifest from "../../platform/manifest.js";
 import * as rules from "../../platform/rules.js";
 import * as skills from "../../platform/skills-installer.js";
+import * as vendorAdapter from "../../platform/vendor-adapter.js";
 import { update } from "../update/run.js";
 
 describe("update cursor vendor adaptations", () => {
@@ -238,7 +242,9 @@ describe("update cursor vendor adaptations", () => {
       reused: true,
     });
     (
-      skills.installVendorAdaptations as unknown as ReturnType<typeof vi.fn>
+      vendorAdapter.installVendorAdaptations as unknown as ReturnType<
+        typeof vi.fn
+      >
     ).mockImplementation(() => undefined);
     providerState.loadProviders.mockReturnValue({
       docs: "context7",
@@ -375,8 +381,8 @@ describe("update cursor vendor adaptations", () => {
     const prepareOrder =
       memoryState.ensureAgentMemory.mock.invocationCallOrder[0];
     expect(prepareOrder).toBeLessThan(
-      vi.mocked(skills.installVendorAdaptations).mock.invocationCallOrder[0] ??
-        0,
+      vi.mocked(vendorAdapter.installVendorAdaptations).mock
+        .invocationCallOrder[0] ?? 0,
     );
     expect(prepareOrder).toBeLessThan(
       vi.mocked(manifest.saveLocalVersion).mock.invocationCallOrder[0] ?? 0,
@@ -418,7 +424,9 @@ describe("update cursor vendor adaptations", () => {
     await update({ ci: true });
 
     const firstInstallCall = (
-      skills.installVendorAdaptations as unknown as ReturnType<typeof vi.fn>
+      vendorAdapter.installVendorAdaptations as unknown as ReturnType<
+        typeof vi.fn
+      >
     ).mock.calls[0];
     // link kernel always passes (cwd, cwd) — sourceDir == targetDir == project.
     expect(firstInstallCall?.[0]).toContain(projectDir);
@@ -453,7 +461,9 @@ describe("update cursor vendor adaptations", () => {
     await update({ ci: true });
 
     const secondInstallCall = (
-      skills.installVendorAdaptations as unknown as ReturnType<typeof vi.fn>
+      vendorAdapter.installVendorAdaptations as unknown as ReturnType<
+        typeof vi.fn
+      >
     ).mock.calls[0];
     // link kernel always passes (cwd, cwd) — sourceDir == targetDir == project.
     expect(secondInstallCall?.[0]).toContain(projectDir);
@@ -490,7 +500,9 @@ describe("update cursor vendor adaptations", () => {
     createExistingVendorRoots(projectDir, ["codex"]);
 
     (
-      skills.installVendorAdaptations as unknown as ReturnType<typeof vi.fn>
+      vendorAdapter.installVendorAdaptations as unknown as ReturnType<
+        typeof vi.fn
+      >
     ).mockImplementation(() => {
       throw new Error(
         "ENOENT: no such file or directory, open '/tmp/project/.codex/hooks.json'",

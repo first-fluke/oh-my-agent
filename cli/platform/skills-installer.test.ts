@@ -9,10 +9,10 @@ import {
   installConfigs,
   installHooks,
   installSkill,
-  installVendorAdaptations,
   installWorkflows,
   REPO,
 } from "./skills-installer.js";
+import { installVendorAdaptations } from "./vendor-adapter.js";
 
 // Normalize Windows backslashes for cross-platform path string checks.
 const n = (s: string) => s.replace(/\\/g, "/");

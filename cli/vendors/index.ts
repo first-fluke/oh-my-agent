@@ -110,6 +110,16 @@ export const AUTH_CHECKERS: Record<string, () => boolean> = Object.fromEntries(
 );
 
 export {
+  type CodeIntelligenceGrant,
+  type CodeIntelligenceGrantFn,
+  DOC_VENDOR_ORDER,
+  getVendorDescriptor,
+  type HookSettingsStyle,
+  type NativeAgentVariantFallback,
+  VENDOR_ADAPTER_DESCRIPTORS,
+  type VendorAdapterDescriptor,
+} from "./descriptors.js";
+export {
   isAntigravityAuthenticated,
   isClaudeAuthenticated,
   isCodexAuthenticated,

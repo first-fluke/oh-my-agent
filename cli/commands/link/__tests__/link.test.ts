@@ -64,7 +64,6 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   installCopilotWorkflowPrompts: vi.fn(),
-  installVendorAdaptations: vi.fn(),
   isHookVendor: vi.fn((v: string) =>
     ["claude", "codex", "cursor", "qwen"].includes(v),
   ),
@@ -74,6 +73,10 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   vendorSkillsDir: vi.fn(
     (cli: string, root: string) => `${root}/.${cli}/skills`,
   ),
+}));
+
+vi.mock("../../../platform/vendor-adapter.js", () => ({
+  installVendorAdaptations: vi.fn(),
 }));
 
 vi.mock("../../../utils/config.js", () => ({
@@ -157,6 +160,7 @@ import * as piExtension from "../../../platform/pi-extension-composer.js";
 import * as piPrompts from "../../../platform/pi-prompts.js";
 import * as rules from "../../../platform/rules.js";
 import * as skills from "../../../platform/skills-installer.js";
+import * as vendorAdapter from "../../../platform/vendor-adapter.js";
 import * as safeWrite from "../../../utils/safe-write.js";
 import * as antigravity from "../../../vendors/antigravity/hud.js";
 import * as claudeMcp from "../../../vendors/claude/mcp.js";
@@ -255,7 +259,7 @@ describe("link kernel", () => {
       const result = link({ quiet: true, vendorFilter: ["claude"] });
 
       expect(result.vendors).toEqual(["claude"]);
-      expect(skills.installVendorAdaptations).toHaveBeenCalledWith(
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalledWith(
         expect.stringContaining(projectDir),
         expect.stringContaining(projectDir),
         ["claude"],
@@ -278,7 +282,7 @@ describe("link kernel", () => {
       const result = link({ quiet: true, vendorFilter: [] });
 
       expect(result.vendors).toEqual([]);
-      expect(skills.installVendorAdaptations).not.toHaveBeenCalled();
+      expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
     });
 
     it("links pi-only projects through the extension path", () => {
@@ -301,7 +305,7 @@ describe("link kernel", () => {
         ["pi"],
         expect.stringContaining("oma-link-test-"),
       );
-      expect(skills.installVendorAdaptations).not.toHaveBeenCalled();
+      expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
       expect(result.vendors).toEqual([]);
       expect(result.mergedDocs).toEqual(["AGENTS.md"]);
     });
@@ -318,7 +322,7 @@ describe("link kernel", () => {
         expect.stringContaining(projectDir),
         expect.objectContaining({ telemetry: expect.any(Boolean) }),
       );
-      expect(skills.installVendorAdaptations).toHaveBeenCalledWith(
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalledWith(
         expect.stringContaining(projectDir),
         expect.stringContaining(projectDir),
         ["claude"],
@@ -597,7 +601,7 @@ describe("link kernel", () => {
       expect(process.exitCode).toBe(1);
       expect(consoleError).toHaveBeenCalledTimes(1);
       expect(String(consoleError.mock.calls[0]?.[0])).toContain("--global");
-      expect(skills.installVendorAdaptations).not.toHaveBeenCalled();
+      expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
       consoleError.mockRestore();
     });
 
@@ -653,7 +657,7 @@ describe("link kernel", () => {
       const result = link({ quiet: true });
 
       expect(result.vendors).toEqual(["claude"]);
-      expect(skills.installVendorAdaptations).toHaveBeenCalledWith(
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalledWith(
         homeRoot,
         osMock.home,
         ["claude"],
@@ -689,7 +693,7 @@ describe("link kernel", () => {
 
       link({ quiet: true });
 
-      expect(skills.installVendorAdaptations).toHaveBeenCalledWith(
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalledWith(
         projectRoot,
         projectRoot,
         ["claude"],
@@ -705,7 +709,7 @@ describe("link kernel", () => {
 
       link({ quiet: true, root: explicitRoot });
 
-      expect(skills.installVendorAdaptations).toHaveBeenCalledWith(
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalledWith(
         explicitRoot,
         osMock.home,
         ["claude"],
@@ -734,7 +738,7 @@ describe("link kernel", () => {
     // link kernel can detect the create/change and emit the trust reminder.
     function writeCodexHooksOnInstall(contents: string): void {
       (
-        skills.installVendorAdaptations as ReturnType<typeof vi.fn>
+        vendorAdapter.installVendorAdaptations as ReturnType<typeof vi.fn>
       ).mockImplementation(() => {
         const hooksPath = join(process.cwd(), ".codex", "hooks.json");
         mkdirSync(join(process.cwd(), ".codex"), { recursive: true });
@@ -845,7 +849,7 @@ describe("link kernel", () => {
      */
     function writeSentinelOnInstall(): void {
       (
-        skills.installVendorAdaptations as ReturnType<typeof vi.fn>
+        vendorAdapter.installVendorAdaptations as ReturnType<typeof vi.fn>
       ).mockImplementation(() => {
         writeFileSync(join(process.cwd(), "sentinel.txt"), "written", "utf-8");
       });
@@ -869,7 +873,7 @@ describe("link kernel", () => {
 
       link({ quiet: true, dryRun: true });
 
-      expect(skills.installVendorAdaptations).not.toHaveBeenCalled();
+      expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
       expect(skills.createVendorSymlinks).not.toHaveBeenCalled();
       expect(skills.createVendorWorkflowSymlinks).not.toHaveBeenCalled();
       expect(skills.applyCursorMcpConfig).not.toHaveBeenCalled();
@@ -956,7 +960,7 @@ describe("link kernel", () => {
 
       const result = link({ quiet: true });
 
-      expect(skills.installVendorAdaptations).toHaveBeenCalled();
+      expect(vendorAdapter.installVendorAdaptations).toHaveBeenCalled();
       expect(result.plan.length).toBeGreaterThan(0);
       expect(snapshot(projectDir)).toContain("sentinel.txt");
     });

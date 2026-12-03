@@ -1,34 +1,17 @@
 import { z } from "zod";
+import {
+  type NormalizedEntry,
+  NormalizedEntrySchema,
+  type ToolName,
+  toolNames,
+} from "../../../io/conversation-parsers/types.js";
 
-export const toolNames = [
-  "grok",
-  "claude",
-  "codex",
-  "gemini",
-  "qwen",
-  "cursor",
-  "antigravity",
-] as const;
-
-export type ToolName = (typeof toolNames)[number];
-
-export const NormalizedEntrySchema = z.object({
-  tool: z.enum(toolNames),
-  timestamp: z.number(),
-  project: z.string().optional(),
-  prompt: z.string(),
-  response: z.string().optional(),
-  sessionId: z.string().optional(),
-  metadata: z
-    .object({
-      gitBranch: z.string().optional(),
-      tokensUsed: z.number().optional(),
-      model: z.string().optional(),
-    })
-    .optional(),
-});
-
-export type NormalizedEntry = z.infer<typeof NormalizedEntrySchema>;
+export {
+  type NormalizedEntry,
+  NormalizedEntrySchema,
+  type ToolName,
+  toolNames,
+};
 
 export const RecapOutputSchema = z.object({
   window: z.object({

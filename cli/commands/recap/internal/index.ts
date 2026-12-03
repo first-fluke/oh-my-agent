@@ -2,14 +2,8 @@ import { resolveWindowBounds } from "../../../utils/time-window.js";
 import { filterParsers, getAvailableParsers } from "./registry.js";
 import type { RecapOutput, ToolName } from "./schema.js";
 
-// Side-effect imports: register all parsers
-import "./parsers/grok.js";
-import "./parsers/claude.js";
-import "./parsers/codex.js";
-import "./parsers/gemini.js";
-import "./parsers/qwen.js";
-import "./parsers/cursor.js";
-import "./parsers/antigravity.js";
+// Side-effect import: register all vendor conversation history parsers
+import "../../../io/conversation-parsers/index.js";
 
 export interface RecapOptions {
   window?: string;

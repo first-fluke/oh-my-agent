@@ -13,7 +13,11 @@ import {
 } from "../utils/frontmatter.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import { OMA_SERENA_TOOLS } from "../vendors/serena.js";
+import {
+  type CodeIntelligenceGrant,
+  getVendorDescriptor,
+  VENDOR_ADAPTER_DESCRIPTORS,
+} from "../vendors/descriptors.js";
 import { normalizeAgentId, type OmaConfig } from "./agent-config.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { safeGetInstallMode } from "./install-context.js";
@@ -24,49 +28,16 @@ import { safeLoadVariant } from "./variant-loader.js";
 // Agent Tool Mapping (Abstract -> Vendor-specific)
 // =============================================================================
 
-export const TOOL_MAPPING: Record<string, Record<string, string>> = {
-  claude: {
-    read: "Read",
-    write: "Write",
-    edit: "Edit",
-    bash: "Bash",
-    grep: "Grep",
-    glob: "Glob",
-  },
-  cursor: {
-    read: "read_file",
-    write: "write_file",
-    edit: "replace",
-    bash: "run_shell_command",
-    grep: "grep_search",
-    glob: "glob",
-  },
-  grok: {
-    read: "read_file",
-    write: "write_file",
-    edit: "search_replace",
-    bash: "run_terminal_cmd",
-    grep: "grep",
-    glob: "list_dir",
-    ask: "ask_user",
-  },
-  qwen: {
-    read: "read_file",
-    write: "write_file",
-    edit: "edit",
-    bash: "run_shell_command",
-    grep: "grep_search",
-    glob: "glob",
-  },
-  copilot: {
-    read: "read",
-    write: "edit",
-    edit: "edit",
-    bash: "execute",
-    grep: "search",
-    glob: "search",
-  },
-};
+export const TOOL_MAPPING: Record<
+  string,
+  Record<string, string>
+> = Object.fromEntries(
+  Object.entries(VENDOR_ADAPTER_DESCRIPTORS)
+    .filter(
+      ([, descriptor]) => Object.keys(descriptor.agent.toolMapping).length > 0,
+    )
+    .map(([vendor, descriptor]) => [vendor, descriptor.agent.toolMapping]),
+);
 
 export interface AgentConfig {
   description?: string;
@@ -93,28 +64,6 @@ export interface AgentVariant {
   agents: Record<string, AgentConfig>;
 }
 
-// Qwen Code discovers project subagents from `.qwen/agents/*.md`. Keep this
-// fallback in source code because `.agents/` is generated installation output,
-// not an editable CLI source of truth. Omitting both model and tools lets Qwen
-// inherit the parent session's model and full tool/MCP set.
-const QWEN_NATIVE_AGENT_VARIANT: AgentVariant = {
-  vendor: "qwen",
-  destDir: ".qwen/agents",
-  modelDefault: "inherit",
-  toolsDefault: [],
-  protocolPath: ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
-  agents: {},
-};
-
-const COPILOT_NATIVE_AGENT_VARIANT: AgentVariant = {
-  vendor: "copilot",
-  destDir: ".github/agents",
-  modelDefault: "inherit",
-  toolsDefault: [],
-  protocolPath: ".agents/skills/_shared/runtime/execution-protocols/copilot.md",
-  agents: {},
-};
-
 interface AbstractAgentDefinition {
   agentKey: string;
   entry: string;
@@ -131,12 +80,10 @@ function getTimeoutField(_vendor: string): string {
 }
 
 function supportsSkillsFrontmatter(vendor: string): boolean {
-  // Qwen Code and the opencode family (OpenCode, Kilo) have no `skills`
-  // frontmatter key. Qwen skills are discovered from the parent session;
-  // opencode-family skills are project-level. Copilot discovers
-  // `.github/skills` natively and its custom-agent schema does not define a
-  // `skills` field.
-  return !isOpencodeFamily(vendor) && !["qwen", "copilot"].includes(vendor);
+  const descriptor = getVendorDescriptor(vendor);
+  return descriptor
+    ? descriptor.agent.supportsSkillsFrontmatter
+    : !isOpencodeFamily(vendor);
 }
 
 function serializeTomlString(value: string): string {
@@ -176,42 +123,12 @@ function readAbstractAgentDefinitions(
     });
 }
 
-interface CodeIntelligenceGrant {
-  /** Entries appended to the role's tool allowlist. */
-  tools: string[];
-  /** Frontmatter the host needs to expose the server or deny its tools. */
-  frontmatter: Record<string, unknown>;
-}
-
-type CodeIntelligenceHost = (server: string) => CodeIntelligenceGrant;
-
-/** Hosts that need MCP entries added to each generated role's tool list. */
-const CODE_INTELLIGENCE_HOSTS: Record<string, CodeIntelligenceHost> = {
-  claude: (server) => ({
-    tools: [`mcp__${server}__*`],
-    frontmatter: {},
-  }),
-  kiro: (server) => ({
-    tools: [`@${server}`],
-    frontmatter: { includeMcpJson: true },
-  }),
-  commandcode: (server) => ({
-    tools:
-      server === "serena"
-        ? OMA_SERENA_TOOLS.map((tool) => `mcp__serena__${tool}`)
-        : [],
-    frontmatter: {},
-  }),
-};
-
 function codeIntelligenceGrant(
   vendor: string,
   tools: readonly string[],
   server: string | undefined,
 ): CodeIntelligenceGrant {
-  const host = Object.hasOwn(CODE_INTELLIGENCE_HOSTS, vendor)
-    ? CODE_INTELLIGENCE_HOSTS[vendor]
-    : undefined;
+  const host = getVendorDescriptor(vendor)?.agent.codeIntelligenceGrant;
   if (!host || !server || tools.length === 0)
     return { tools: [], frontmatter: {} };
   const grant = host(server);
@@ -384,54 +301,6 @@ function buildCodexAgentFile(
   };
 }
 
-// =============================================================================
-// Per-vendor frontmatter allow-lists (R14)
-// Fields not listed here will be dropped with a console.warn before write.
-// =============================================================================
-
-const OPENCODE_AGENT_FIELDS = [
-  "name",
-  "description",
-  "mode",
-  "model",
-  "variant",
-  "temperature",
-  "tools",
-  "permission",
-] as const;
-
-const ALLOWED_FIELDS: Record<string, readonly string[]> = {
-  claude: [
-    "name",
-    "description",
-    "tools",
-    "disallowedTools",
-    "model",
-    "maxTurns",
-    "skills",
-    "memory",
-    "permissionMode",
-  ],
-  codex: ["name", "description", "model", "model_reasoning_effort"],
-  antigravity: ["name", "description", "model"],
-  qwen: ["name", "description", "model", "tools", "approvalMode", "maxTurns"],
-  copilot: [
-    "name",
-    "description",
-    "tools",
-    "model",
-    "user-invocable",
-    "include-custom-instructions",
-    "disable-model-invocation",
-    "mcp-servers",
-    "metadata",
-    "target",
-  ],
-  opencode: OPENCODE_AGENT_FIELDS,
-  // Kilo keeps opencode's agent frontmatter schema.
-  kilo: OPENCODE_AGENT_FIELDS,
-};
-
 /**
  * Return a copy of `frontmatter` with only the fields allowed for `vendor`.
  * Dropped fields are reported via console.warn.
@@ -445,9 +314,9 @@ export function sanitizeFrontmatterForVendor(
   frontmatter: Record<string, unknown>,
   vendor: string,
 ): Record<string, unknown> {
-  const allowedKeys = ALLOWED_FIELDS[vendor];
+  const allowedKeys = getVendorDescriptor(vendor)?.agent.allowedFrontmatter;
 
-  // Unknown vendor: pass through unchanged (no allow-list defined).
+  // Unknown vendor or vendor without allow-list: pass through unchanged.
   if (!allowedKeys) return { ...frontmatter };
 
   const allowed = new Set(allowedKeys);
@@ -501,13 +370,21 @@ function resolveOpencodeAgentModel(
   }
 }
 
-/** Inherit-by-default vendors whose native files still pin a fixed preset. */
-const PRESET_PINNED_INHERIT_VENDORS = new Set(["codex", "qwen"]);
-
 export interface RenderedAgentFile {
   agentKey: string;
   fileName: string;
   content: string;
+}
+
+function getNativeAgentVariantFallback(
+  vendor: string,
+): AgentVariant | undefined {
+  const fallback = getVendorDescriptor(vendor)?.agent.nativeVariantFallback;
+  if (!fallback) return undefined;
+  return {
+    ...fallback,
+    agents: { ...fallback.agents },
+  };
 }
 
 /**
@@ -531,12 +408,7 @@ export function renderVendorAgentFiles(
     "variants",
     `${vendor}.json`,
   );
-  const nativeVariant =
-    vendor === "qwen"
-      ? QWEN_NATIVE_AGENT_VARIANT
-      : vendor === "copilot"
-        ? COPILOT_NATIVE_AGENT_VARIANT
-        : undefined;
+  const nativeVariant = getNativeAgentVariantFallback(vendor);
   let variant: AgentVariant | undefined = nativeVariant;
   if (existsSync(variantPath)) {
     try {
@@ -580,17 +452,17 @@ export function installVendorAgents(
 ): number {
   const agentsSrcDir = join(sourceDir, ".agents", "agents");
   const variantPath = join(agentsSrcDir, "variants", `${vendor}.json`);
-  const nativeVariant =
-    vendor === "qwen"
-      ? QWEN_NATIVE_AGENT_VARIANT
-      : vendor === "copilot"
-        ? {
-            ...COPILOT_NATIVE_AGENT_VARIANT,
-            destDir:
-              getVendorCapabilities(vendor)?.agents.dir ??
-              COPILOT_NATIVE_AGENT_VARIANT.destDir,
-          }
-        : undefined;
+  const rawNativeVariant = getNativeAgentVariantFallback(vendor);
+  const nativeVariant = rawNativeVariant
+    ? {
+        ...rawNativeVariant,
+        destDir:
+          vendor === "copilot"
+            ? (getVendorCapabilities(vendor)?.agents.dir ??
+              rawNativeVariant.destDir)
+            : rawNativeVariant.destDir,
+      }
+    : undefined;
 
   if (!existsSync(agentsSrcDir) || (!existsSync(variantPath) && !nativeVariant))
     return 0;
@@ -656,7 +528,7 @@ export function installVendorAgents(
   // An invalid choice is reported by provider sync and doctor; without one the
   // roles keep their native tool list.
   let codeIntelligenceServer: string | undefined;
-  if (Object.hasOwn(CODE_INTELLIGENCE_HOSTS, vendor)) {
+  if (getVendorDescriptor(vendor)?.agent.codeIntelligenceGrant) {
     try {
       codeIntelligenceServer = loadProviders(
         safeGetInstallMode() === "global" ? sourceDir : targetDir,
@@ -684,7 +556,7 @@ export function installVendorAgents(
         !!userConfig.model_preset &&
         userConfig.model_preset !== "free" &&
         userConfig.model_preset !== "auto" &&
-        (PRESET_PINNED_INHERIT_VENDORS.has(vendor) ||
+        (Boolean(getVendorDescriptor(vendor)?.agent.presetPinnedInherit) ||
           variant.modelDefault !== "inherit");
       if (hasAutoAgentOverride || hasPinnedPreset) {
         let plan: ReturnType<typeof resolveAgentPlanFromConfig> | undefined;

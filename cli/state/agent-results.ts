@@ -37,6 +37,10 @@ import {
   recordAgentDecisions,
   verifyAgentDecisions,
 } from "./agent-decisions.js";
+import {
+  hasProjectionSources,
+  syncCoordinationViews,
+} from "./coordination-projection.js";
 import type { RequiredDecision } from "./decision-verifier.js";
 import { atomicWriteJson, emitEvent } from "./events.js";
 import { recordHarnessEvolutionEvidence } from "./harness-evolution.js";
@@ -363,7 +367,7 @@ export function beginAgentRun(args: {
     unresolved: [],
     artifacts: {},
   };
-  return withStateIndexLock(args.root, () => {
+  const started = withStateIndexLock(args.root, () => {
     // Freeze the entire plan, including task IDs and replay prompts, at dispatch.
     // Re-read under the lock so concurrent dispatches share one identity/budget.
     const current = loadTaskContract(args.root, args.sessionId, args.taskId);
@@ -417,6 +421,17 @@ export function beginAgentRun(args: {
     atomicWriteJson(runPath(args.root, run.runId), run);
     return run;
   });
+  if (
+    !process.env.MEMORIES_DIR &&
+    hasProjectionSources(args.root, started.sessionId)
+  ) {
+    try {
+      syncCoordinationViews(args.root, started.sessionId);
+    } catch {
+      // Best-effort coordination projection must never fail an agent run.
+    }
+  }
+  return started;
 }
 export function agentResultInstructions(
   root: string,
@@ -840,6 +855,17 @@ export function finishAgentRun(
     recordHarnessEvolutionEvidence(root, finished);
   } catch {
     // A later evolution tick can still scan the canonical agent-run state.
+  }
+  if (
+    newlyFinished &&
+    !process.env.MEMORIES_DIR &&
+    hasProjectionSources(root, finished.sessionId)
+  ) {
+    try {
+      syncCoordinationViews(root, finished.sessionId);
+    } catch {
+      // Best-effort coordination projection must never fail an agent run.
+    }
   }
   return finished;
 }

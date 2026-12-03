@@ -3,7 +3,8 @@ import * as p from "@clack/prompts";
 import { TZDate } from "@date-fns/tz";
 import { parse, startOfDay } from "date-fns";
 import pc from "picocolors";
-import "../recap/internal/index.js";
+import "../../io/conversation-parsers/index.js";
+import { filterParsers } from "../../io/conversation-parsers/registry.js";
 import { createAgentMemoryScope } from "../../state/agentmemory-scope.js";
 import { createMemoryProvider } from "../../state/semantic-memory.js";
 import type {
@@ -18,7 +19,6 @@ import type {
 import { loadTimezone } from "../../utils/config.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { resolveWindowBounds } from "../../utils/time-window.js";
-import { filterParsers } from "../recap/internal/registry.js";
 import { drainMemoryRetryQueue } from "./retry-drain.js";
 
 const VENDOR_IMPORT_SOURCES = [

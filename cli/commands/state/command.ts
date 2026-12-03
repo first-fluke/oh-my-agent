@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { syncCoordinationViews } from "../../state/coordination-projection.js";
 import {
   listAgentDecisionSubjects,
   listRequiredDecisionCheckpoints,
@@ -487,6 +488,36 @@ export function registerState(program: Command): void {
         if (!result.written) {
           process.exitCode = 1;
         }
+      },
+      { supportsJsonOutput: true },
+    ),
+  );
+
+  addOutputOptions(
+    program
+      .command("state:sync-views")
+      .description(
+        "Project L1 workflow events and agent-run receipts into coordination Markdown views",
+      )
+      .option("--sid <sid>", "Target session id"),
+  ).action(
+    runAction(
+      async (options) => {
+        const result = syncCoordinationViews(
+          resolveProjectRoot(),
+          options.sid as string | undefined,
+        );
+        if (resolveJsonMode(options)) {
+          console.log(JSON.stringify(result, null, 2));
+          return;
+        }
+        if (!result) {
+          console.log("No active session or agent runs found to project.");
+          return;
+        }
+        console.log(`Projected session ${result.sessionId}:`);
+        console.log(`  session: ${result.sessionPath}`);
+        console.log(`  task-board: ${result.taskBoardPath}`);
       },
       { supportsJsonOutput: true },
     ),

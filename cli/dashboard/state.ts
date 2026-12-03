@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, isAbsolute, join, relative, sep } from "node:path";
+import { basename, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { getCoordinationStorePath, getResultsPath } from "../io/memory.js";
+import { deriveCoordinationSnapshot } from "../state/coordination-projection.js";
 
 export type DashboardSession = {
   id: string;
@@ -330,11 +331,23 @@ function discoverAgentsFromFiles(
   return agents;
 }
 
+function inferProjectDirFromMemoriesDir(
+  memoriesDir: string,
+  explicitProjectDir?: string,
+): string | null {
+  if (explicitProjectDir) return explicitProjectDir;
+  const candidate = resolve(memoriesDir, "..", "..", "..");
+  return resolve(getCoordinationStorePath(candidate)) === resolve(memoriesDir)
+    ? candidate
+    : null;
+}
+
 export function buildFullState(
   memoriesDir: string,
   resultsDir?: string,
+  projectDir?: string,
 ): DashboardState {
-  const session = parseSessionInfo(memoriesDir);
+  let session = parseSessionInfo(memoriesDir);
   let agents = parseTaskBoard(memoriesDir).map((agent) => ({
     ...agent,
     turn: getAgentTurn(memoriesDir, agent.agent),
@@ -359,10 +372,58 @@ export function buildFullState(
     });
   }
 
+  let activity = getLatestActivity(memoriesDir, resultsDir);
+
+  if (
+    !process.env.MEMORIES_DIR &&
+    (session.id === "N/A" || agents.length === 0)
+  ) {
+    const resolvedProjectDir = inferProjectDirFromMemoriesDir(
+      memoriesDir,
+      projectDir,
+    );
+    if (resolvedProjectDir) {
+      try {
+        const snapshot = deriveCoordinationSnapshot(resolvedProjectDir);
+        if (snapshot) {
+          if (session.id === "N/A") {
+            session = {
+              id: snapshot.session.id,
+              status: snapshot.session.status,
+            };
+          }
+          if (agents.length === 0 && snapshot.tasks.length > 0) {
+            agents = snapshot.tasks.map((task) => ({
+              agent: task.agent,
+              status: task.status,
+              task: task.title || task.taskId,
+              turn: getAgentTurn(memoriesDir, task.agent),
+            }));
+          }
+          if (activity.length === 0 && snapshot.recentEvents.length > 0) {
+            activity = snapshot.recentEvents
+              .slice(-5)
+              .reverse()
+              .map((event) => ({
+                agent: event.vendor ?? "state",
+                message:
+                  typeof event.payload?.phase === "string"
+                    ? `${event.kind}: ${event.payload.phase}`
+                    : event.kind,
+                file: "events.jsonl",
+              }));
+          }
+        }
+      } catch {
+        // Never break dashboard rendering if L1 projection fails.
+      }
+    }
+  }
+
   return {
     session,
     agents,
-    activity: getLatestActivity(memoriesDir, resultsDir),
+    activity,
     memoriesDir,
     ...(resultsDir ? { resultsDir } : {}),
     updatedAt: new Date().toISOString(),

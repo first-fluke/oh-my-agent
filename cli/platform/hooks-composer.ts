@@ -1,6 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
+import { getVendorDescriptor } from "../vendors/descriptors.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
 import { ensureFeatureFlags } from "./hooks-composer/feature-flags.js";
@@ -144,6 +145,9 @@ export function installHooksFromVariant(
   });
 
   // 3. Build hook entries from events.
+  const vendorDescriptor = getVendorDescriptor(variant.vendor);
+  const flatHookEntries =
+    variant.flatHookEntries ?? vendorDescriptor?.hooks.flatHookEntries ?? false;
   // biome-ignore lint/suspicious/noExplicitAny: hook config varies by vendor
   const hookEntries: Record<string, any> = {};
   if (variant.vendor === "qwen") {
@@ -182,7 +186,7 @@ export function installHooksFromVariant(
       // Handler event — route through oma hook (one entry for the whole chain).
       const handlerTimeout = chainTimeoutSeconds(nonHudConfigs);
       const omaHookCmd = buildOmaHookCmd(commandVariant, eventName, matcher);
-      if (variant.flatHookEntries) {
+      if (flatHookEntries) {
         // Flat-entry vendors (Cursor): the event array holds the hook object
         // directly — nested {matcher, hooks: [...]} groups do not fire there.
         entry = { command: omaHookCmd, timeout: handlerTimeout };
@@ -229,7 +233,14 @@ export function installHooksFromVariant(
   if (variant.extra) Object.assign(extra, variant.extra);
 
   // 5. Merge into settings file (or write Grok-native hook file).
-  if (variant.style === "copilot") {
+  const settingsStyle =
+    variant.style === "copilot"
+      ? "copilot"
+      : variant.skipSettingsMerge
+        ? "skip-settings-merge"
+        : (vendorDescriptor?.hooks.settingsStyle ?? "standard");
+
+  if (settingsStyle === "copilot") {
     // Copilot reads one flat JSON file per source. Its entries use `bash` and
     // `timeoutSec` and are not nested under `hooks[]`, unlike Claude settings.
     const copilotEntries: Record<string, unknown[]> = {};
@@ -250,7 +261,7 @@ export function installHooksFromVariant(
       ...extra,
       version: 1,
     });
-  } else if (variant.vendor === "grok") {
+  } else if (settingsStyle === "grok") {
     // Grok discovers hooks from .grok/hooks/*.json files (directory-based).
     // Write a single well-named file with the double-nested shape Grok expects.
     const grokHookFile = join(targetDir, variant.settingsFile);
@@ -260,7 +271,7 @@ export function installHooksFromVariant(
       grokHookFile,
       `${JSON.stringify(grokPayload, null, 2)}\n`,
     );
-  } else if (variant.skipSettingsMerge) {
+  } else if (settingsStyle === "skip-settings-merge") {
     // Kiro: the CLI reads hooks from .kiro/agents/oma-hooks.json (written by
     // applyKiroOmaHooksAgent), not from settingsFile — merging hookEntries into
     // .kiro/settings/cli.json would be dead config it never loads. The wrapper

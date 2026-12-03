@@ -41,7 +41,6 @@ import {
   detectExistingCliSymlinkDirs,
   getInstalledSkillNames,
   getInstalledWorkflowNames,
-  installVendorAdaptations,
   installZcodeWorkflowCommands,
   isExtensionVendor,
   isHookVendor,
@@ -49,6 +48,7 @@ import {
   vendorRequiresHomeConsent,
   vendorSkillsDir,
 } from "../../platform/skills-installer.js";
+import { installVendorAdaptations } from "../../platform/vendor-adapter.js";
 import type { CliTool, CliVendor } from "../../types/index.js";
 import {
   isTelemetryEnabled,

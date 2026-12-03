@@ -182,6 +182,9 @@ vi.mock("node:child_process", () => ({ execSync: vi.fn() }));
 
 vi.mock("../../io/github.js", () => githubState);
 vi.mock("../../platform/skills-installer.js", () => skillsState);
+vi.mock("../../platform/vendor-adapter.js", () => ({
+  installVendorAdaptations: skillsState.installVendorAdaptations,
+}));
 // Path is relative to this test file: install/run.ts imports ../migrations/.
 // (It read "./migrations/index.js" before, which resolves to nothing and let
 // the real runMigrations run against the mocked fs.)

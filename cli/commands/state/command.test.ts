@@ -152,4 +152,16 @@ describe("state command registration", () => {
     expect(stateEmit).toBeDefined();
     expect(rootEmit).toBeUndefined();
   });
+
+  it("registers state:sync-views with optional --sid", () => {
+    const program = buildProgram();
+    const syncViews = program.commands.find(
+      (cmd) => cmd.name() === "state:sync-views",
+    );
+
+    expect(syncViews).toBeDefined();
+    expect(syncViews?.options.some((option) => option.long === "--sid")).toBe(
+      true,
+    );
+  });
 });

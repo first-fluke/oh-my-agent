@@ -21,11 +21,6 @@ const ALLOWED_SHARED = new Set(["migrations"]);
 //     MIN_TASKS, memory status, VARIANT_ROUTES).
 //   install -> link, update -> link : install/update finish by running the
 //     link flow; link.ts is the single owner of symlink reconciliation.
-//   memory -> recap : `oma memory import` reuses recap's vendor conversation
-//     parsers (registry + parser side-effect imports).
-//   market -> search : market routes its fetches through oma-search's
-//     primitives instead of a second HTTP path — apiKeywordSearch and
-//     FetchContext are that contract.
 //   harness -> skills : the harness runner reuses the skill evaluator's
 //     dispatch envelope and judge, and the deployment-feedback loop turns
 //     captured incidents into skill regression fixtures and runs the skill
@@ -40,8 +35,6 @@ const ALLOWED_EDGES = new Set([
   "harness->skills",
   "install->link",
   "update->link",
-  "memory->recap",
-  "market->search",
 ]);
 
 function walk(dir) {

@@ -17,10 +17,11 @@ cli/
   vendors/<vendor>/              per-CLI-vendor adapter (claude, gemini, codex, qwen, mixed)
     auth.ts
     settings.ts
+    descriptors.ts               Unified per-vendor adapter metadata (cli/vendors/descriptors.ts)
     index.ts                     Vendor registry (cli/vendors/index.ts)
   platform/                      SSOT installer: writes vendor files from .agents/
-  state/                         agent execution evidence, memory adapter, state API compatibility exports
-  io/                            external I/O adapters (github, tarball, serena, mcp-bridge, http, git)
+  state/                         agent execution evidence, coordination projections, memory adapter, state API compatibility exports
+  io/                            external I/O adapters (github, tarball, serena, mcp-bridge, conversation-parsers, http, git)
   utils/                         shared helpers (cli-framework, process-signals, frontmatter, time-window, competitors, graph, config, fs)
   types/  constants/              shared primitives
   dashboard/                     terminal + web dashboards
@@ -50,7 +51,13 @@ Single and parallel process launches share `io/runtime-dispatch/prepared-agent-d
 
 `io/schedule/` owns scheduler manifests, OS adapters, and reconciliation shared by the schedule and update commands. `commands/schedule/` retains command behavior and compatibility exports; update imports reconciliation from the shared I/O layer.
 
-`io/conversation-log.ts` owns conversation-log primitives shared by recap and state trajectory readers, and `platform/skill-install.ts` resolves, installs, and updates the upstream agent skills (last30days, HyperFrames) through the skills CLI. These shared modules do not depend on commands.
+`vendors/descriptors.ts` provides the unified per-vendor adapter metadata registry (`VENDOR_ADAPTER_DESCRIPTORS` and `DOC_VENDOR_ORDER`) consumed by `platform/agent-composer.ts`, `platform/hooks-composer.ts`, and `platform/rules.ts`.
+
+`state/coordination-projection.ts` derives `session-*` and `task-board-*` Markdown views from L1 workflow events and `agent-runs` receipts, backing `oma state sync-views` and the dashboard fallback while preserving hand-authored notes that lack the projection marker.
+
+`io/conversation-log.ts` owns conversation-log primitives shared by recap and state trajectory readers, `io/conversation-parsers/` provides the shared vendor conversation history parsers used by `commands/recap` and `commands/memory/import.ts`, and `platform/skill-install.ts` resolves, installs, and updates the upstream agent skills (last30days, HyperFrames) through the skills CLI. These shared modules do not depend on commands.
+
+`io/mcp-bridge.ts` implements the shared HTTP/SSE ↔ stdio JSON-RPC bridge extracted from `commands/bridge/run.ts` (including recording `.agents/state/code-intelligence-unavailable.json` on daemon failure and clearing it on recovery).
 
 `io/native-transcript/` owns Claude and Codex transcript parsing, fresh-session identity checks, and native output decoding shared by state trajectories, Harness evaluation, and spawn usage accounting. State trajectory modules retain compatibility exports. Evaluation records store bounded tool metadata and payload hashes; usage records distinguish native observations from prompt estimates.
 
@@ -79,7 +86,7 @@ Relative imports are fine **within** a slice (`./internal/foo`). Avoid relative 
 Biome's built-in `noRestrictedImports` uses exact module names and does not support glob patterns, so cross-slice prevention is enforced by:
 
 1. Code review (ADR-referenced rules).
-2. `cli/scripts/check-boundaries.mjs` — path-resolving CI check (wired into `.github/workflows/test.yml`) that fails when `commands/<x>` files import from `commands/<y>`. `commands/migrations/` is allowlisted as shared infrastructure, and a frozen `ALLOWED_EDGES` set documents the sanctioned command-to-command dependencies (doctor→skills/memory/hook diagnostics, install/update→link, memory→recap parsers, market→search transport). Do not extend the edge set to silence a failure — move the shared code to `utils/`, `io/`, or `platform/` instead.
+2. `cli/scripts/check-boundaries.mjs` — path-resolving CI check (wired into `.github/workflows/test.yml`) that fails when `commands/<x>` files import from `commands/<y>`. `commands/migrations/` is allowlisted as shared infrastructure, and a frozen `ALLOWED_EDGES` set documents the sanctioned command-to-command dependencies (doctor→skills/memory/hook/harness diagnostics, harness→skills evaluation/feedback, install/update→link). Do not extend the edge set to silence a failure — move the shared code to `utils/`, `io/`, or `platform/` instead.
 
 ## `commands/docs/` — Documentation Drift Detection
 
@@ -96,7 +103,3 @@ Added in v1 (issue [#326](https://github.com/gracefullight/oh-my-agent/issues/32
 ## Follow-ups (not done in the initial refactor)
 
 - `install` and `update` slices still inline Clack prompts in `install.ts` / `update.ts`. A follow-up can extract `ui.ts` once an `InstallOptions` / `UpdateOptions` type is defined and tests cover the interactive flow.
-- `platform/skills-installer.ts` still re-exports `agent-composer`, `hooks-composer`, `vendor-adapter`. Drop the barrel once all callers import from the real module.
-<!-- oma-docs:ignore-start -->
-- Extract MCP HTTP-stdio bridge from `commands/bridge/run.ts` into `io/mcp-bridge.ts`.
-<!-- oma-docs:ignore-end -->

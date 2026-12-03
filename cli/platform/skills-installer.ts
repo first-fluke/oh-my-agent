@@ -4,9 +4,7 @@ import type { SkillInfo } from "../types/index.js";
 export * from "../constants/index.js";
 export type { CliTool, CliVendor, SkillInfo } from "../types/index.js";
 export * from "../utils/fs-utils.js";
-export * from "./agent-composer.js";
 export * from "./fs-link.js";
-export * from "./hooks-composer.js";
 export {
   applyCursorMcpConfig,
   applyCursorMcpSymlink,
@@ -46,7 +44,6 @@ export {
   installCopilotWorkflowPrompts,
   installZcodeWorkflowCommands,
 } from "./skills-installer/workflow-links.js";
-export * from "./vendor-adapter.js";
 
 export function getAllSkills(): SkillInfo[] {
   return [
