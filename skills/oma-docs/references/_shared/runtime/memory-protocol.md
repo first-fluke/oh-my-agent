@@ -39,7 +39,9 @@ task and run identity to human-readable reports:
   result-{agentId}-{taskId}-{runId}-{sessionId}.md
 ```
 
-`taskId` and `runId` are required for plan-based work. A manual run may use a
+`sessionId` uses the `YYYYMMDD-HHmmss` format (without a `session-` prefix) so
+`plan-{sessionId}.json` and `task-board-{sessionId}.md` stay consistent across
+workflows. `taskId` and `runId` are required for plan-based work. A manual run may use a
 generated local run ID. Never use workspace or agent ID alone as artifact
 identity. Receipts remain in `.agents/state/agent-runs/` and retain their
 existing structured schema. Reports are independent of `memoryConfig.basePath`.
@@ -84,14 +86,14 @@ Use `experiment-ledger-{sessionId}.md` under the configured coordination store. 
 
 ```
 # On Start
-Read(".agents/state/memories/task-board-session-20260405-100835.md")
-Write(".agents/state/memories/progress-backend-task-api-run-01-session-20260405-100835.md", initial_content)
+Read(".agents/state/memories/task-board-20260405-100835.md")
+Write(".agents/state/memories/progress-backend-task-api-run-01-20260405-100835.md", initial_content)
 
 # During Execution
-Edit(".agents/state/memories/progress-backend-task-api-run-01-session-20260405-100835.md", progress_entry)
+Edit(".agents/state/memories/progress-backend-task-api-run-01-20260405-100835.md", progress_entry)
 
 # On Completion
-Write(".agents/results/result-backend-task-api-run-01-session-20260405-100835.md", final_result)
+Write(".agents/results/result-backend-task-api-run-01-20260405-100835.md", final_result)
 ```
 
 ## Example with Custom Tools
@@ -112,8 +114,8 @@ If `memoryConfig.tools` is configured differently:
 
 Then use:
 ```python
-fs_read("task-board-session-20260405-100835.md")
-fs_write("progress-backend-task-api-run-01-session-20260405-100835.md", initial_content)
-fs_patch("progress-backend-task-api-run-01-session-20260405-100835.md", progress_entry)
-fs_write(".agents/results/result-backend-task-api-run-01-session-20260405-100835.md", final_result)
+fs_read("task-board-20260405-100835.md")
+fs_write("progress-backend-task-api-run-01-20260405-100835.md", initial_content)
+fs_patch("progress-backend-task-api-run-01-20260405-100835.md", progress_entry)
+fs_write(".agents/results/result-backend-task-api-run-01-20260405-100835.md", final_result)
 ```

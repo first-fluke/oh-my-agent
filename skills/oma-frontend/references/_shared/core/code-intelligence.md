@@ -14,9 +14,13 @@ requirement in a workflow or skill.
    untracked, tell the user to run `oma update`.
 4. If the provider is unavailable, has no applicable tool, or times out, use
    native search only for paths outside this project or ignored paths, and
-   scoped reads of files already located. Do not search project source with
-   native tools as a substitute. Record the fallback and its limits in the
-   result.
+   list repository paths via `git ls-files` with scoped file reads (`Read` or
+   non-recursive single-file `grep -n`). Do not retry timed-out MCP calls or
+   search project source with recursive native tools as a substitute. When
+   `.agents/state/code-intelligence-unavailable.json` marks a daemon failure
+   (or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` is set), the PreToolUse guard
+   automatically fails open so the session is not deadlocked. Record the
+   fallback and its limits in the result.
 5. The `code-intelligence-guard` PreToolUse hook enforces this contract while a
    provider is configured (`providers.code_intelligence_guard: block`, the
    default): native `Grep` / `Glob` and recursive shell search (`rg`, `grep -r`,

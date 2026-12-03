@@ -158,13 +158,13 @@ For larger work, choose a workflow whose referenced skills are installed. `/oma-
 
 ## Meet the team
 
-Your own agent leads the team. In `/work`, `/orchestrate` and `/ultrawork` it hands each job to the right specialist, which runs as its own subagent. `/plan`, `/architecture` and `/docs` run in your current session with that role's skill, and `/review` and `/debug` call in their specialist for large scopes. When a role is on another vendor's CLI, `oma agent spawn` runs it there.
+Your own agent leads the team. In `/work` (and its deprecated alias `/orchestrate`) and `/ultrawork` it hands each job to the right specialist, which runs as its own subagent. `/plan`, `/architecture` and `/docs` run in your current session with that role's skill, and `/review` and `/debug` call in their specialist for large scopes. When a role is on another vendor's CLI, `oma agent spawn` runs it there.
 
 | Your specialist | Carries | Call them with | Leaves behind |
 |---|---|---|---|
 | **Product manager** (`pm-planner`) | oma-pm | `/plan` | A plan JSON and a tracker in `docs/plans/work/` for Medium and Complex work (Simple requests get a direct recommendation) |
 | **Architect** (`architecture-reviewer`) | oma-architecture | `/architecture` | An ADR or recommendation in `.agents/results/architecture/` |
-| **Backend, frontend, mobile, database and infra engineers** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | Code, tests, and a `result-<agent>` file per task |
+| **Backend, frontend, mobile, database and infra engineers** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Code, tests, and a `result-<agent>` file per task |
 | **Design reviewer** (`design-reviewer`) | oma-design | Ask for an independent UI review | Findings tied to the inspected screen, user task, and viewport |
 | **QA reviewer** (`qa-reviewer`) | oma-qa | `/review` | Findings ranked CRITICAL to LOW, each with file:line and fix code |
 | **Debugger** (`debug-investigator`) | oma-debug | `/debug` | A minimal fix, a regression test, and a bug note in `.agents/results/bugs/` when one is warranted |
@@ -188,12 +188,12 @@ The infra engineer (`tf-infra-engineer`) is told to ask before any destructive o
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/orchestrate` runs that plan (it loads the most recent `plan-*.json`, or writes one). `/work` and `/ultrawork` start by having the PM write their own plan. Skip any stage you don't need; every stage also works on its own.
+Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/work` loads an existing `plan-*.json` (or creates one via PM if none exists), spawns engineers tier by tier in parallel, verifies tasks, and runs QA review/fix loops (`/orchestrate` is a deprecated alias of `/work`). `/ultrawork` adds five gated phases with isolated reviews at every stage. Skip any stage you don't need; every stage also works on its own.
 
 **Which workflow should run the team?**
 
@@ -201,9 +201,8 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 |---|---|---|
 | To state a goal and let oma drive | `/oma-mode` | Picks the route, runs it without asking which to use, and continues until a fresh-context judge passes every completion criterion; stops with a partial report when criteria are blocked or after 5 iterations |
 | Just a plan | `/plan` | A plan file for multi-area work, or a direct recommendation for small work |
-| A feature that spans several areas, planned, built and reviewed in one run | `/work` | The PM writes a plan and shows it to you, engineers build tier by tier in parallel, then QA reviews everything together. CRITICAL and HIGH findings go into a fix loop (up to 5 cycles) |
-| The same build with a review at every stage | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with 12 reviews; every review runs in a fresh reviewer session |
-| To run a plan you already have | `/orchestrate` | Runs the plan from `/plan` as written and checks each task on its own. Only tasks whose checks pass count as done; each task gets up to 3 attempts, then is marked partial or failed |
+| A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 5 cycles). `/orchestrate` is a deprecated alias |
+| The same build with a review at every stage | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with 10 reviews across 15 steps; every review runs in a fresh reviewer session |
 | The team on a timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | One Markdown log per run in `~/.oma/schedule/runs/<id>/` |
 
 A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: keyword banks in up to 11 languages match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
@@ -226,7 +225,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/docs` | Finds broken doc references and proposes patches for docs a diff touched |
 | `/explain` | Turns a diff, PR, branch, or topic into a self-contained interactive HTML explainer |
 | `/oma-mode` | Takes a goal, picks the route, runs it, and continues until the goal is met or a limit is reached (persistent) |
-| `/orchestrate` | Runs agents in parallel, coordinates them through file state, and verifies the result (persistent) |
+| `/orchestrate` | Deprecated alias of `/work` (persistent) |
 | `/plan` | Breaks a feature into prioritized tasks with API contracts |
 | `/ralph` | Deprecated alias of `/oma-mode` (persistent) |
 | `/recap` | Summarizes your AI conversation history for a day or period |
@@ -237,7 +236,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/stack-set` | Detects your tech stack and generates stack-specific references for domain skills |
 | `/ultrawork` | Five phases (PLAN, IMPL, VERIFY, REFINE, SHIP), each review in a fresh reviewer session (persistent) |
 | `/video` | Turns a brief into a finished MP4 through a key-optional pipeline |
-| `/work` | Coordinates several agents on a multi-domain project with PM planning and QA review (persistent) |
+| `/work` | Canonical multi-agent team workflow: loads or creates a plan, runs specialists in parallel, verifies tasks, and runs QA review (persistent) |
 
 `oma verify triggers` evaluates the detector against a labeled English and Korean corpus of 212 prompts. CI fails above 10% false fires or 20% missed fires. Last measured: **0% missed-fire, 0% false-fire**. Full reference: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 

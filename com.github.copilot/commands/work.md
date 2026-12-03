@@ -1,6 +1,7 @@
 ---
-description: Coordinate multiple agents for a complex multi-domain project using
-  PM planning, parallel agent spawning, and QA review
+description: Canonical multi-agent workflow that loads or creates a plan,
+  dispatches parallel specialist agents, monitors progress, verifies results,
+  and runs QA review
 ---
 
 <!-- oma:generated -->

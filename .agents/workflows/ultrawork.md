@@ -1,6 +1,6 @@
 ---
 name: ultrawork
-description: Ultrawork - high-quality 5-phase development workflow with 12 review steps out of 17
+description: Ultrawork - high-quality 5-phase development workflow with 10 review steps out of 15
 disable-model-invocation: true
 ---
 
@@ -14,7 +14,6 @@ disable-model-invocation: true
 
 Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing the QA/REFINE artifacts; code changes after verification require fresh checks.
 
-
 ## Vendor Detection
 
 Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
@@ -24,46 +23,42 @@ The detected runtime vendor and each agent's target vendor determine how agents 
 
 ## Cross-Context Review (CCR) Dispatch
 
-Every review step in this workflow (the 12 reviews in `multi-review-protocol.md`) runs as a **fresh, context-isolated reviewer subagent** — never inline in the main session, and never batched with implementation or with another review. This is mandatory; see the **Cross-Context Review (CCR) Mandate** in `multi-review-protocol.md`.
+Every review step in this workflow (the 10 reviews in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`) runs as a **fresh, context-isolated reviewer subagent** — never inline in the main session, and never batched with implementation or with another review. This is mandatory; see the **Cross-Context Review (CCR) Mandate** in `multi-review-protocol.md`.
 
 **One review = one fresh reviewer subagent.** The main session is the coordinator: it dispatches each review, waits for its verdict, and aggregates verdicts into the phase's `result-*.md` and `session-ultrawork.md`. For each review:
 
 1. **Resolve the reviewer's target vendor** per the Per-Agent Dispatch rules (`.agents/oma-config.yaml`). Use the native subagent path when `target_vendor === current_runtime_vendor`; otherwise use `oma agent spawn` for that reviewer.
-2. **Build the reviewer prompt from the isolation contract only** (`multi-review-protocol.md` → CCR Mandate): the durable artifacts under review *referenced by path* (git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, test/lint output) plus that single review's guide section. Do **NOT** paste this session's conversation history, the implementation agent's reasoning, or any prior review's verdict into the prompt.
+2. **Build the reviewer prompt from the isolation contract only** (`multi-review-protocol.md` → CCR Mandate): the durable artifacts under review *referenced by path* (git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, test/lint output) plus a pointer to that single review's guide section in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`. Do **NOT** paste this session's conversation history, the implementation agent's reasoning, or any prior review's verdict into the prompt.
 3. **Dispatch one reviewer per review.**
-   - Claude-native: `Agent(subagent_type="qa-reviewer", prompt="CCR <review name> ONLY. Inputs (read fresh, assume no prior context): <artifact paths>. Guide: <that review's section>. Write a structured verdict to memory.", run_in_background=true)` — multiple such calls in one message run in parallel, each in its own isolated context.
-   - CLI fallback: `oma agent spawn qa-agent <review-prompt-file> {sessionId} --task-id {review_task.id} -w {workspace}`
+   - Claude-native: `Agent(subagent_type="qa-reviewer", prompt="CCR <review name> ONLY. Inputs (read fresh, assume no prior context): <artifact paths>. Guide: read <that review's section> in .agents/workflows/ultrawork/resources/multi-review-protocol.md. Write a structured verdict to memory.", run_in_background=true)` — multiple such calls in one message run in parallel, each in its own isolated context.
+   - CLI fallback: `oma agent spawn qa <review-prompt-file> {sessionId} --task-id {review_task.id} -w {workspace}`
 4. **Collect** each reviewer's structured verdict from memory and fold it into the phase's `result-*.md` and `session-ultrawork.md`.
 
 Reviewers are read-only evaluators. Implementation and refactor **actions** (Phase 2 IMPL, and the structural refactor steps in Phase 4) remain with their action agents and are dispatched as before — only the review passes are isolated.
 
 ---
 
-## Phase 0: Initialization (DO NOT SKIP)
+## Phase 0: Initialization (Lean Pre-Flight)
 
-1. Read `.agents/skills/_shared/core/collaboration-policy.md` and apply its coordination rules.
-2. Read `.agents/skills/_shared/core/context-loading.md` for resource loading strategy.
-3. Read `.agents/skills/_shared/runtime/memory-protocol.md` for memory protocol.
-4. Read the `Emitting Decisions` section of `.agents/skills/_shared/runtime/event-spec.md` (the rest of that file is the event schema reference) and emit required L1 decisions by calling `oma state emit` directly, as documented there.
-5. Read `.agents/workflows/ultrawork/resources/multi-review-protocol.md` (12 review guides)
-6. Read `.agents/skills/_shared/core/quality-principles.md` (scope and verification guidance)
-7. Read `.agents/workflows/ultrawork/resources/phase-gates.md` (gate definitions)
-8. Resolve the session ID:
+1. Read `.agents/skills/_shared/core/context-loading.md` and `.agents/workflows/ultrawork/resources/phase-gates.md` (load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents, and `.agents/skills/_shared/core/quality-principles.md` when scoping implementation/review work).
+2. **Do NOT preload all of `.agents/workflows/ultrawork/resources/multi-review-protocol.md`** in the main coordinator session; each CCR reviewer subagent reads only its single assigned review guide section from that file.
+3. **L1 decision checkpoints**: call `oma state emit "decision.made" '<json>'` and `oma state verify --workflow ultrawork --checkpoint <name> --instance "<id>"` directly at `PLAN_GATE` and `REFINE_GATE` (never wrap them in shell helpers; consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full schema).
+4. Resolve the session ID:
    - If a caller workflow (e.g. `/oma-mode`) delegated to ultrawork with an existing `sessionId`, **reuse it verbatim** — plan tasks, claims, and receipts must carry that session/task/run identity so artifact verification matches.
    - Otherwise generate one now (format: `YYYYMMDD-HHmmss`).
-9. Record session start using memory write tool:
+5. Record session start using memory write tool:
    - Create `session-ultrawork.md` in the memory base path
    - Include: session start time, session ID, user request summary, workflow version (ultrawork)
-10. (Recommended) Attach a mechanical stop gate when the project has a cheap deterministic check:
+6. (Recommended) Attach a mechanical stop gate when the project has a cheap deterministic check:
    - `oma goal set --gate typecheck` (allowlist: `typecheck` | `test` | `lint`; maps to the package.json script)
    - While set, the Stop hook allows the session to end only when the gate passes; failures return the output tail. Add `--budget-minutes <n>` to bound the gate with an honest partial stop. This does not terminate external work. Apply `.agents/skills/_shared/core/execution-policy.md` for the whole-execution deadline and owned-resource shutdown; user cancellation overrides gate repair and recovery.
 
 ---
 
-## Phase 1: PLAN (Steps 1-4)
+## Phase 1: PLAN (Steps 1-3)
 
 ### Step 1: Create Plan
-Activate PM Agent to author the plan only (reviews are dispatched separately in Steps 2-4):
+Activate PM Agent to author the plan only (reviews are dispatched separately in Steps 2-3):
 
 1. Analyze requirements.
 2. Define API contracts.
@@ -72,18 +67,15 @@ Activate PM Agent to author the plan only (reviews are dispatched separately in 
 5. Create `task-board-{sessionId}.md` in the memory path for dashboard compatibility.
 6. Use memory write tool to record plan completion.
 
-The PM Agent MUST NOT review its own plan inline — that is a same-context self-review, exactly the anchoring/sycophancy failure the CCR Mandate forbids. Steps 2-4 run in fresh isolated reviewers.
+The PM Agent MUST NOT review its own plan inline — that is a same-context self-review, exactly the anchoring/sycophancy failure the CCR Mandate forbids. Steps 2-3 run in fresh isolated reviewers.
 
-### Steps 2-4: Plan Reviews (Cross-Context)
-Dispatch each of Steps 2, 3, 4 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Each reviewer receives ONLY the plan artifact (`.agents/results/plan-{sessionId}.json`) and the original requirements, plus its own review guide section — never the PM Agent's reasoning or this session's history. Collect the three verdicts into `session-ultrawork.md` before evaluating PLAN_GATE.
+### Steps 2-3: Plan Reviews (Cross-Context)
+Dispatch each of Steps 2 and 3 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Each reviewer receives ONLY the plan artifact (`.agents/results/plan-{sessionId}.json`) and the original requirements, plus its own review guide section in `multi-review-protocol.md` — never the PM Agent's reasoning or this session's history. Collect both verdicts into `session-ultrawork.md` before evaluating PLAN_GATE.
 
 ### Step 2: Plan Review (Completeness)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Ensure requirements are fully mapped.
 
-### Step 3: Review Verification (Meta Review)
-- **Executed by a fresh isolated reviewer subagent (CCR)**: Verify the completeness review was sufficient. Chaining exception: this reviewer MAY receive the Step 2 verdict as input, since a meta-review's job is to audit the prior review.
-
-### Step 4: Over-Engineering Review (Simplicity)
+### Step 3: Over-Engineering Review (Simplicity)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Check for unnecessary complexity (MVP focus).
 
 ### PLAN_GATE
@@ -102,13 +94,13 @@ Evaluate [the canonical PLAN_GATE](ultrawork/resources/phase-gates.md#plan_gate)
    ```
 4. Dispatch the recorded plan using its task IDs and revision. The plan artifact and task claims carry the scope lock; no additional decision acknowledgment is required.
 
-**Gate failure → Return to Step 1 only before the first executable task dispatch and within the existing review/cost bounds.** After dispatch the plan is immutable. Follow `result-contract.md`: classify product failures separately from `WORKFLOW_EVIDENCE_FAILURE`, preserve lineage/goal retry counters, and allow at most one metadata-only repair under the existing task before a partial handoff. Never return to PLAN or repeat its three reviews to repair completion metadata. These rules also apply at VERIFY, REFINE, and SHIP gates.
+**Gate failure → Return to Step 1 only before the first executable task dispatch and within the existing review/cost bounds.** After dispatch the plan is immutable. Follow `result-contract.md`: classify product failures separately from `WORKFLOW_EVIDENCE_FAILURE`, preserve lineage/goal retry counters, and allow at most one metadata-only repair under the existing task before a partial handoff. Never return to PLAN or repeat its plan reviews to repair completion metadata. These rules also apply at VERIFY, REFINE, and SHIP gates.
 
 ---
 
-## Phase 2: IMPL (Step 5)
+## Phase 2: IMPL (Step 4)
 
-### Step 5: Implementation
+### Step 4: Implementation
 Spawn Implementation Agents (Backend/Frontend/Mobile) in parallel.
 
 #### Per-Agent Dispatch
@@ -125,7 +117,7 @@ wait
 
 ---
 
-### Step 5.1: Monitor & Wait for Completion
+### Step 4.1: Monitor & Wait for Completion
 
 **Wait for all implementation agents to complete before proceeding.**
 
@@ -136,7 +128,7 @@ wait
 
 **Wait for completion or failure within the shared execution deadline. Cancellation or deadline exhaustion stops new work and starts bounded owned-resource shutdown; do not proceed to verification or recovery.**
 
-### Step 5.2: Measure Baseline (Conditional)
+### Step 4.2: Measure Baseline (Conditional)
 
 If the task needs a measured baseline or experiment comparison with defined metrics:
 
@@ -152,29 +144,29 @@ Evaluate [the canonical IMPL_GATE](ultrawork/resources/phase-gates.md#impl_gate)
 
 **On gate pass**: Use memory edit tool to record phase completion in `session-ultrawork.md`
 
-**Gate failure → Return to Step 5, re-spawn failed agents, and repeat monitoring until GATE passes.**
+**Gate failure → Return to Step 4, re-spawn failed agents, and repeat monitoring until GATE passes.**
 
 ---
 
-## Phase 3: VERIFY (Steps 6-8)
+## Phase 3: VERIFY (Steps 5-7)
 
-### Step 6-8: QA Verification (Cross-Context Review)
-Dispatch each of Steps 6, 7, 8 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Do NOT run all three in one agent, and do NOT pass this session's history or the implementation agents' reasoning into any reviewer prompt. Each reviewer reads only the durable artifacts (git diff, changed files, `.agents/results/plan-{sessionId}.json`, `result-{agent}` files, test/lint output) plus its own review guide section from `multi-review-protocol.md`.
+### Steps 5-7: QA Verification (Cross-Context Review)
+Dispatch each of Steps 5, 6, 7 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Do NOT run all three in one agent, and do NOT pass this session's history or the implementation agents' reasoning into any reviewer prompt. Each reviewer reads only the durable artifacts (git diff, changed files, `.agents/results/plan-{sessionId}.json`, `result-{agent}` files, test/lint output) plus its own review guide section from `multi-review-protocol.md`.
 
 One `qa-reviewer` per step, dispatched together so they run in parallel, each with only its own inputs and guide section:
 
 | Step | Reviewer prompt |
 |:--|:--|
-| 6 | "CCR Step 6 Alignment Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files + plan-{sessionId}.json>. Guide: Alignment Review section. Write a structured verdict to memory." |
-| 7 | "CCR Step 7 Security/Bug Review ONLY (npm audit, OWASP). Inputs (read fresh, assume no prior context): <diff + changed files + audit output>. Guide: Safety Review section. Write a structured verdict to memory." |
-| 8 | "CCR Step 8 Improvement/Regression Review ONLY. Inputs (read fresh, assume no prior context): <diff + test output>. Guide: Regression Review section. Write a structured verdict to memory." |
+| 5 | "CCR Step 5 Alignment Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files + plan-{sessionId}.json>. Guide: Alignment Review section in multi-review-protocol.md. Write a structured verdict to memory." |
+| 6 | "CCR Step 6 Security/Bug Review ONLY (npm audit, OWASP). Inputs (read fresh, assume no prior context): <diff + changed files + audit output>. Guide: Safety Review section in multi-review-protocol.md. Write a structured verdict to memory." |
+| 7 | "CCR Step 7 Improvement/Regression Review ONLY. Inputs (read fresh, assume no prior context): <diff + test output>. Guide: Regression Review section in multi-review-protocol.md. Write a structured verdict to memory." |
 
 CLI fallback:
 
 ```bash
-oma agent spawn qa-agent step-6-prompt.md {sessionId} --task-id {qa_alignment_task.id} -w {workspace}
-oma agent spawn qa-agent step-7-prompt.md {sessionId} --task-id {qa_safety_task.id} -w {workspace}
-oma agent spawn qa-agent step-8-prompt.md {sessionId} --task-id {qa_regression_task.id} -w {workspace}
+oma agent spawn qa step-5-prompt.md {sessionId} --task-id {qa_alignment_task.id} -w {workspace}
+oma agent spawn qa step-6-prompt.md {sessionId} --task-id {qa_safety_task.id} -w {workspace}
+oma agent spawn qa step-7-prompt.md {sessionId} --task-id {qa_regression_task.id} -w {workspace}
 ```
 
 ---
@@ -186,22 +178,22 @@ oma agent spawn qa-agent step-8-prompt.md {sessionId} --task-id {qa_regression_t
 1. Prefer completion notifications; otherwise use bounded polling of changed reviewer `progress-*` / verdict entries.
 2. Confirm each reviewer wrote its structured verdict to memory.
    - **Claude-native path**: `qa-reviewer` calls dispatched with `run_in_background=true` report via completion notifications — collect each verdict from memory once notified (foreground calls return inline).
-3. **Aggregate** the three verdicts into `result-qa-{sessionId}.md` under `.agents/results/` (this satisfies the VERIFY artifact contract) and record the combined VERIFY result in `session-ultrawork.md`.
+3. **Aggregate** the three verdicts into `.agents/results/result-qa-verify-{sessionId}.md` (this satisfies the VERIFY artifact contract without being overwritten by Phase 5 SHIP) and record the combined VERIFY result in `session-ultrawork.md`.
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops review and recovery and requires bounded owned-resource shutdown.**
 
-### Step 6: Alignment Review
+### Step 5: Alignment Review
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Compare implementation vs plan.
 
-### Step 7: Security/Bug Review (Safety)
+### Step 6: Security/Bug Review (Safety)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Check for vulnerabilities (Safety).
 
-### Step 8: Improvement Review (Regression Prevention)
+### Step 7: Improvement Review (Regression Prevention)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Run regression tests.
 
-### Step 8.1: Check Post-VERIFY Measurements (Conditional)
+### Step 7.1: Check Post-VERIFY Measurements (Conditional)
 
-If a comparable baseline was recorded at Step 5.2 and subsequent changes affect it:
+If a comparable baseline was recorded at Step 4.2 and subsequent changes affect it:
 1. Refresh only measurements affected by changes since the baseline; preserve QA findings as independent evidence
 2. Compare each applicable metric with the IMPL baseline using the same method
 3. For an actual experiment, record the comparison and decision in the Experiment Ledger
@@ -218,7 +210,7 @@ Evaluate [the canonical VERIFY_GATE](ultrawork/resources/phase-gates.md#verify_g
 > 1. Gate failure count has reached the configured maximum iterations (default: 5 total VERIFY + REFINE cycles). Do not start another cycle.
 > 2. Session cost cap exceeded: `oma agent spawn` enforces `session.quota_cap` mechanically — when the cap is exceeded it prints the quota message and refuses the spawn with a `[session-cost] Quota cap exceeded` error (no cap configured → spawns proceed normally). If a spawn is rejected that way, stop the loop immediately, save all current step results, and report to the user that the loop was terminated early due to quota.
 >
-> If neither condition is met, return to Step 5 and continue.
+> If neither condition is met, return to Step 4 and continue.
 
 **Root-cause-first fix mandate:** when re-spawning implementation agents to address QA findings, the fix prompt MUST require root-cause remediation. Forbid tactical patches (try/catch swallowing the error, validation bypass, hardcoded values, feature flags hiding the bug, silencing the failing test) unless the agent explicitly justifies why a structural fix is out of scope (upstream library bug, deprecated path, hotfix window).
 
@@ -232,30 +224,30 @@ If exploration cannot resolve the issue within budget, preserve partial results 
 
 ---
 
-## Phase 4: REFINE (Steps 9-13)
+## Phase 4: REFINE (Steps 8-12)
 
-### Step 9-13: Deep Refinement
-REFINE mixes two kinds of work: **reviews** (Steps 10, 12), which are read-only evaluations, and **refactor actions** (Steps 9, 11, 13), which change code.
+### Steps 8-12: Deep Refinement
+REFINE mixes two kinds of work: **reviews** (Steps 9, 11), which are read-only evaluations, and **refactor actions** (Steps 8, 10, 12), which change code.
 
-**First, dispatch the two reviews as fresh isolated reviewer subagents** per the **Cross-Context Review (CCR) Dispatch** section — one reviewer for Step 10 (Reusability), one for Step 12 (Consistency). Each reads only the durable artifacts (git diff, changed files) plus its guide section; do not pass this session's history or the implementation agents' reasoning. Collect their verdicts from memory.
+**First, dispatch the two reviews as fresh isolated reviewer subagents** per the **Cross-Context Review (CCR) Dispatch** section — one reviewer for Step 9 (Reusability), one for Step 11 (Consistency). Each reads only the durable artifacts (git diff, changed files) plus its guide section in `multi-review-protocol.md`; do not pass this session's history or the implementation agents' reasoning. Collect their verdicts from memory.
 
-**Then, spawn the Refactor Agent** to perform the refactor actions (Steps 9, 11, 13) and apply the isolated reviewers' findings, and to write `result-refactor-{sessionId}.md` (this satisfies the REFINE artifact contract).
+**Then, spawn the Refactor Agent** to perform the refactor actions (Steps 8, 10, 12) and apply the isolated reviewers' findings, and to write `result-refactor-{sessionId}.md` (this satisfies the REFINE artifact contract).
 
 Reviews, one `qa-reviewer` each, isolated contexts:
 
 | Step | Reviewer prompt |
 |:--|:--|
-| 10 | "CCR Step 10 Reusability Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Reusability Review section. Write a structured verdict to memory." |
-| 12 | "CCR Step 12 Consistency Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Consistency Review section. Write a structured verdict to memory." |
+| 9 | "CCR Step 9 Reusability Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Reusability Review section in multi-review-protocol.md. Write a structured verdict to memory." |
+| 11 | "CCR Step 11 Consistency Review ONLY. Inputs (read fresh, assume no prior context): <diff + changed files>. Guide: Consistency Review section in multi-review-protocol.md. Write a structured verdict to memory." |
 
-Refactor actions, after the review verdicts are collected — one `refactor-engineer`: "Execute Phase 4 refactor actions. Step 9: Split large files. Step 11: Side Effect analysis (find_referencing_symbols). Step 13: Cleanup dead code. Apply the collected Reusability/Consistency verdicts. Write result-refactor-{sessionId}.md. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules."
+Refactor actions, after the review verdicts are collected — one `refactor-engineer`: "Execute Phase 4 refactor actions. Step 8: Split large files. Step 10: Side Effect analysis (find_referencing_symbols). Step 12: Cleanup dead code. Apply the collected Reusability/Consistency verdicts. Write result-refactor-{sessionId}.md. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules."
 
 CLI fallback:
 
 ```bash
-oma agent spawn qa-agent step-10-prompt.md {sessionId} --task-id {qa_reuse_task.id} -w {workspace}
-oma agent spawn qa-agent step-12-prompt.md {sessionId} --task-id {qa_consistency_task.id} -w {workspace}
-oma agent spawn refactor-engineer refine-prompt.md {sessionId} --task-id {refine_task.id} -w {workspace}
+oma agent spawn qa step-9-prompt.md {sessionId} --task-id {qa_reuse_task.id} -w {workspace}
+oma agent spawn qa step-11-prompt.md {sessionId} --task-id {qa_consistency_task.id} -w {workspace}
+oma agent spawn refactor refine-prompt.md {sessionId} --task-id {refine_task.id} -w {workspace}
 ```
 
 ---
@@ -273,24 +265,24 @@ oma agent spawn refactor-engineer refine-prompt.md {sessionId} --task-id {refine
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops refinement and recovery and requires bounded owned-resource shutdown.**
 
-### Step 9: Split Large Files/Functions
+### Step 8: Split Large Files/Functions
 - **Executed by Refactor Agent (action)**: Files > 500 lines, Functions > 50 lines.
 
-### Step 10: Integration/Reuse Review (Reusability)
+### Step 9: Integration/Reuse Review (Reusability)
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Check for duplicate logic.
 
-### Step 11: Side Effect Review (Cascade Impact)
+### Step 10: Side Effect / Cascade Impact Analysis
 - **Executed by Refactor Agent (action)**: Analyze impact scope.
 
-### Step 12: Full Change Review (Consistency)
+### Step 11: Full Change Consistency Review
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Review naming and style.
 
-### Step 13: Clean Up Unused Code
+### Step 12: Clean Up Unused Code
 - **Executed by Refactor Agent (action)**: Remove newly created dead code.
 
-### Step 13.1: Check Post-REFINE Measurements (Conditional)
+### Step 12.1: Check Post-REFINE Measurements (Conditional)
 
-If a comparable baseline was recorded at Step 5.2 and subsequent changes affect it:
+If a comparable baseline was recorded at Step 4.2 and subsequent changes affect it:
 1. Refresh measurements affected by refinement
 2. Compare applicable metrics with Post-VERIFY evidence
 3. Apply the measurement recovery rule in [REFINE_GATE](ultrawork/resources/phase-gates.md#refine_gate).
@@ -318,27 +310,25 @@ Evaluate [the canonical REFINE_GATE](ultrawork/resources/phase-gates.md#refine_g
 
 ---
 
-## Phase 5: SHIP (Steps 14-17)
+## Phase 5: SHIP (Steps 13-15)
 
-### Step 14-17: Final QA & Deployment Readiness (Cross-Context Review)
-Dispatch each of Steps 14, 15, 16, 17 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Do NOT run them in one agent, and do NOT pass this session's history or the implementation/refine agents' reasoning into any reviewer prompt. Each reviewer reads only the durable artifacts (git diff, changed files, lint/coverage output, prior `result-*.md`) plus its own review guide section.
+### Steps 13-15: Final QA & Deployment Readiness (Cross-Context Review)
+Dispatch each of Steps 13, 14, 15 as a **separate fresh isolated reviewer subagent** per the **Cross-Context Review (CCR) Dispatch** section. Do NOT run them in one agent, and do NOT pass this session's history or the implementation/refine agents' reasoning into any reviewer prompt. Each reviewer reads only the durable artifacts (git diff, changed files, lint/coverage output, prior `result-*.md`) plus its own review guide section in `multi-review-protocol.md`.
 
 One `qa-reviewer` per step, dispatched together so they run in parallel, each with only its own inputs and guide section:
 
 | Step | Reviewer prompt |
 |:--|:--|
-| 14 | "CCR Step 14 Code Quality Review ONLY (lint/coverage). Inputs (read fresh, assume no prior context): <diff + lint/coverage output>. Guide: Quality Review section. Write a structured verdict to memory." |
-| 15 | "CCR Step 15 UX Flow Verification ONLY. Inputs (read fresh, assume no prior context): <diff + user journey/routes>. Guide: UX Flow Review section. Write a structured verdict to memory." |
-| 16 | "CCR Step 16 Related Issues / Cascade Impact Review ONLY. Inputs (read fresh, assume no prior context): <diff + find_referencing_symbols impact>. Guide: Cascade Impact Review section. Write a structured verdict to memory." |
-| 17 | "CCR Step 17 Deployment Readiness Review ONLY. Inputs (read fresh, assume no prior context): <diff + secrets/migrations checklist>. Guide: Final Review section. Write a structured verdict to memory." |
+| 13 | "CCR Step 13 Code Quality Review ONLY (lint/coverage). Inputs (read fresh, assume no prior context): <diff + lint/coverage output>. Guide: Quality Review section in multi-review-protocol.md. Write a structured verdict to memory." |
+| 14 | "CCR Step 14 UX Flow Verification ONLY. Inputs (read fresh, assume no prior context): <diff + user journey/routes>. Guide: UX Flow Review section in multi-review-protocol.md. Write a structured verdict to memory." |
+| 15 | "CCR Step 15 Deployment Readiness Review ONLY (final cascade impact, secrets, migrations, checklist). Inputs (read fresh, assume no prior context): <diff + referencing symbols + secrets/migrations checklist>. Guide: Deployment Readiness Review section in multi-review-protocol.md. Write a structured verdict to memory." |
 
 CLI fallback:
 
 ```bash
-oma agent spawn qa-agent step-14-prompt.md {sessionId} --task-id {qa_quality_task.id} -w {workspace}
-oma agent spawn qa-agent step-15-prompt.md {sessionId} --task-id {qa_ux_task.id} -w {workspace}
-oma agent spawn qa-agent step-16-prompt.md {sessionId} --task-id {qa_cascade_task.id} -w {workspace}
-oma agent spawn qa-agent step-17-prompt.md {sessionId} --task-id {qa_ship_task.id} -w {workspace}
+oma agent spawn qa step-13-prompt.md {sessionId} --task-id {qa_quality_task.id} -w {workspace}
+oma agent spawn qa step-14-prompt.md {sessionId} --task-id {qa_ux_task.id} -w {workspace}
+oma agent spawn qa step-15-prompt.md {sessionId} --task-id {qa_ship_task.id} -w {workspace}
 ```
 
 ---
@@ -349,23 +339,20 @@ oma agent spawn qa-agent step-17-prompt.md {sessionId} --task-id {qa_ship_task.i
 
 1. Confirm each reviewer wrote its structured verdict to memory.
    - **Claude-native path**: `qa-reviewer` calls dispatched with `run_in_background=true` report via completion notifications — collect each verdict from memory once notified (foreground calls return inline).
-2. **Aggregate** the verdicts into `result-qa-{sessionId}.md` under `.agents/results/` (this satisfies the SHIP artifact contract) and record the combined final result in `session-ultrawork.md`.
+2. **Aggregate** the three verdicts into `.agents/results/result-qa-ship-{sessionId}.md` (preserving Phase 3's `.agents/results/result-qa-verify-{sessionId}.md`) and record the combined final result in `session-ultrawork.md`.
 
 **Wait within the shared execution deadline. Cancellation or deadline exhaustion stops SHIP review and recovery and requires bounded owned-resource shutdown.**
 
-### Step 14: Code Quality Review
+### Step 13: Code Quality Review
 - **Executed by a fresh isolated reviewer subagent (CCR)**: Lint, Types, Coverage.
 
-### Step 15: UX Flow Verification
+### Step 14: UX Flow Verification
 - **Executed by a fresh isolated reviewer subagent (CCR)**: User journey check.
 
-### Step 16: Related Issues Review (Cascade Impact 2nd)
-- **Executed by a fresh isolated reviewer subagent (CCR)**: Final impact check.
+### Step 15: Deployment Readiness Review (Final)
+- **Executed by a fresh isolated reviewer subagent (CCR)**: Final impact check, Secrets, Migrations, SHIP checklist.
 
-### Step 17: Deployment Readiness Review (Final)
-- **Executed by a fresh isolated reviewer subagent (CCR)**: Secrets, Migrations, checklist.
-
-### Step 17.1: Final Measurements & Session Summary (Conditional)
+### Step 15.1: Final Measurements & Session Summary (Conditional)
 
 If a defined measurement comparison was active during this session:
 1. Refresh affected final measurements only if existing evidence is stale
@@ -385,7 +372,7 @@ Evaluate [the canonical SHIP_GATE](ultrawork/resources/phase-gates.md#ship_gate)
 
 ---
 
-## Step 18: Optional Doc Verify Hook (post-SHIP; outside the 17-step model)
+## Step 16: Optional Doc Verify Hook (post-SHIP; outside the 15-step model)
 
 If `oma-config.yaml` has `docs.auto_verify: true`:
 
@@ -401,15 +388,15 @@ This hook is opt-in; the default `auto_verify: false` skips this step entirely.
 
 ## Review Steps Summary
 
-| Phase  | Steps | Agent                        | Execution            | Perspective                       |
-| ------ | ----- | ---------------------------- | -------------------- | --------------------------------- |
-| PLAN   | 1-4   | PM (author) + CCR reviewers  | CCR isolated review  | Completeness, Meta, Simplicity    |
-| IMPL   | 5     | Dev Agents                   | Spawn (action)       | Implementation                    |
-| VERIFY | 6-8   | CCR reviewers                | CCR isolated review  | Alignment, Safety, Regression     |
-| REFINE | 9-13  | Refactor Agent + CCR reviewers | Action + CCR review | Reusability, Cascade, Consistency |
-| SHIP   | 14-17 | CCR reviewers                | CCR isolated review  | Quality, UX, Cascade 2nd, Deploy  |
+| Phase  | Steps | Agent                          | Execution           | Perspective                       |
+| ------ | ----- | ------------------------------ | ------------------- | --------------------------------- |
+| PLAN   | 1-3   | PM (author) + CCR reviewers    | CCR isolated review | Completeness, Simplicity          |
+| IMPL   | 4     | Dev Agents                     | Spawn (action)      | Implementation                    |
+| VERIFY | 5-7   | CCR reviewers                  | CCR isolated review | Alignment, Safety, Regression     |
+| REFINE | 8-12  | Refactor Agent + CCR reviewers | Action + CCR review | Reusability, Cascade, Consistency |
+| SHIP   | 13-15 | CCR reviewers                  | CCR isolated review | Quality, UX, Deploy/Impact        |
 
-The workflow retains 12 review steps with fresh isolated reviewers and conditional measurement checkpoints. Review count alone does not establish correctness.
+The workflow retains 10 review steps with fresh isolated reviewers and conditional measurement checkpoints. Review count alone does not establish correctness.
 
 Every review runs in its own fresh context (never inline, never batched) per the **Cross-Context Review (CCR) Dispatch** section and the CCR Mandate in `multi-review-protocol.md`.
 

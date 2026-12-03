@@ -192,7 +192,7 @@ If your current runtime matches the target vendor in `.agents/oma-config.yaml`, 
 - Claude Code -> `.claude/agents/*.md`
 - Codex CLI -> `.codex/agents/*.toml`
 - Qwen Code -> `.qwen/agents/*.md`, selected through the Agent tool's `subagent_type`
-- Antigravity CLI/IDE -> `oma agent spawn` through `agy`
+- Antigravity CLI/IDE -> `invoke_subagent` (with `define_subagent` when needed) for the session's model; `oma agent spawn ... --vendor antigravity --model-id <model>` (over `agy acp`) when pinning a model or dispatching cross-vendor
 
 Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispatch still requires the [result lifecycle](./agent-results-and-resume.md) to record verification evidence.
 
@@ -205,40 +205,38 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**What happens (5 phases, 17 steps, 12 isolated review steps):**
+**What happens (5 phases, 15 steps, 10 isolated review steps):**
 
-**Phase 1, PLAN (Steps 1-4, PM Agent inline):**
+**Phase 1, PLAN (Steps 1-3, PM Agent inline):**
 - Step 1: Create plan with task breakdown, API contracts, dependencies
 - Step 2: Plan Review (completeness check; are all requirements mapped?)
-- Step 3: Meta Review (self-verify the review was sufficient)
-- Step 4: Over-Engineering Review (MVP focus, no unnecessary complexity)
+- Step 3: Over-Engineering Review (MVP focus, no unnecessary complexity)
 - PLAN_GATE: Plan documented, assumptions listed, scope authorized
 
-**Phase 2, IMPL (Step 5, Dev Agents spawned):**
+**Phase 2, IMPL (Step 4, Dev Agents spawned):**
 - Backend agent implements Stripe integration (webhooks, idempotency, error handling)
 - Frontend agent builds checkout flow and payment status UI
-- Step 5.2: Record a baseline only when a defined measurement comparison is needed
+- Step 4.2: Record a baseline only when a defined measurement comparison is needed
 - IMPL_GATE: Applicable non-emitting checks and tests pass, only planned files modified; build checks run only when explicitly requested
 
-**Phase 3, VERIFY (Steps 6-8, QA Agent spawned):**
-- Step 6: Alignment Review (does implementation match the plan?)
-- Step 7: Security/Bug Review (OWASP, npm audit, Stripe security best practices)
-- Step 8: Improvement/Regression Review (no regressions introduced)
+**Phase 3, VERIFY (Steps 5-7, QA Agent spawned):**
+- Step 5: Alignment Review (does implementation match the plan?)
+- Step 6: Security/Bug Review (OWASP, npm audit, Stripe security best practices)
+- Step 7: Improvement/Regression Review (no regressions introduced)
 - VERIFY_GATE: Zero CRITICAL, zero HIGH, applicable project measurement targets met
 
-**Phase 4, REFINE (Steps 9-13, Refactor Agent spawned):**
-- Step 9: Split large files (> 500 lines) and functions (> 50 lines)
-- Step 10: Integration/Reuse Review (eliminate duplicate logic)
-- Step 11: Side Effect Review (trace cascade impact with `s.lsp.find_referencing_symbols`)
-- Step 12: Full Change Review (naming consistency, style alignment)
-- Step 13: Clean up dead code
+**Phase 4, REFINE (Steps 8-12, Refactor Agent spawned):**
+- Step 8: Split large files (> 500 lines) and functions (> 50 lines)
+- Step 9: Integration/Reuse Review (eliminate duplicate logic)
+- Step 10: Side Effect Review (trace cascade impact with `s.lsp.find_referencing_symbols`)
+- Step 11: Full Change Review (naming consistency, style alignment)
+- Step 12: Clean up dead code
 - REFINE_GATE: no unresolved measured regression, code clean
 
-**Phase 5, SHIP (Steps 14-17, QA Agent spawned):**
-- Step 14: Code Quality Review (lint, types, coverage)
-- Step 15: UX Flow Verification (end-to-end payment user journey)
-- Step 16: Related Issues Review (final cascade impact check)
-- Step 17: Deployment Readiness (secrets management, migration scripts, rollback plan)
+**Phase 5, SHIP (Steps 13-15, QA Agent spawned):**
+- Step 13: Code Quality Review (lint, types, coverage)
+- Step 14: UX Flow Verification (end-to-end payment user journey)
+- Step 15: Deployment Readiness (final cascade impact check, secrets management, migration scripts, rollback plan)
 - SHIP_GATE: All checks pass; reuse existing authorization. Publishing or deployment requires authorization for that action.
 
 ---
@@ -248,9 +246,9 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 | Command | Type | What It Does | When to Use |
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Takes a goal, selects the route, runs it, and continues until the finish condition holds or a limit is reached | When you want to hand over a goal instead of choosing a workflow |
-| `/orchestrate` | Persistent | Loads or creates a plan, then delegates parallel execution with monitoring and verification | Independent tasks suited to automated parallel coordination |
-| `/work` | Persistent | PM plan, parallel implementation, and one QA pass over the whole result, within the authorized scope | Features spanning multiple domains when you want the PM-led flow |
-| `/ultrawork` | Persistent | 5-phase, 17-step quality workflow with 12 isolated review checkpoints | Maximum quality delivery, production-critical code |
+| `/orchestrate` | Persistent | Deprecated alias of `/work` | `/work` |
+| `/work` | Persistent | Canonical multi-agent team workflow: loads an existing `plan-*.json` or creates one via PM, dispatches parallel specialists, verifies tasks, and runs QA review | Features spanning multiple domains or running a plan from `/plan` |
+| `/ultrawork` | Persistent | 5-phase, 15-step quality workflow with 10 isolated review checkpoints | Maximum quality delivery, production-critical code |
 | `/plan` | Non-persistent | PM-driven task breakdown, API contracts, and tracked plan artifacts in `docs/plans/work/` (sequential `NNN-name.md`, Status field for lifecycle) | Before any complex multi-agent work; complex features needing tracked progress and decision logs |
 | `/brainstorm` | Non-persistent | Approach exploration with 2-3 proposals and a draft in `docs/decisions/` | Before committing to an implementation approach |
 | `/deepinit` | Non-persistent | Full project initialization (AGENTS.md, ARCHITECTURE.md, docs/) | Setting up oh-my-agent in an existing codebase |

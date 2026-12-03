@@ -37,46 +37,42 @@ describe("shared execution policy", () => {
     }
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
+    const work = readFileSync(join(root, ".agents/workflows/work.md"), "utf8");
     const orchestrate = readFileSync(
-      join(root, "com.firstfluke.oma/workflows/orchestrate.md"),
+      join(root, ".agents/workflows/orchestrate.md"),
       "utf8",
     );
     const ultrawork = readFileSync(
-      join(root, "com.firstfluke.oma/workflows/ultrawork.md"),
+      join(root, ".agents/workflows/ultrawork.md"),
       "utf8",
     );
     const judge = readFileSync(
-      join(
-        root,
-        "com.firstfluke.oma/workflows/oma-mode/resources/judge-protocol.md",
-      ),
+      join(root, ".agents/workflows/oma-mode/resources/judge-protocol.md"),
       "utf8",
     );
     const omaMode = readFileSync(
-      join(root, "com.firstfluke.oma/workflows/oma-mode.md"),
+      join(root, ".agents/workflows/oma-mode.md"),
       "utf8",
     );
     const openEnded = readFileSync(
-      join(
-        root,
-        "com.firstfluke.oma/workflows/oma-mode/resources/open-ended-protocol.md",
-      ),
+      join(root, ".agents/workflows/oma-mode/resources/open-ended-protocol.md"),
       "utf8",
     );
     const intelligence = readFileSync(
-      join(root, "skills/_shared/core/code-intelligence.md"),
+      join(root, ".agents/skills/_shared/core/code-intelligence.md"),
       "utf8",
     );
 
-    expect(orchestrate).toContain("--task-id {task.id}");
+    expect(work).toContain("--task-id {task.id}");
+    expect(orchestrate).toContain(".agents/workflows/work.md");
     const ultraworkSpawns = ultrawork.match(/^\s*oma agent spawn .+$/gm) ?? [];
     expect(ultraworkSpawns.length).toBeGreaterThan(0);
     expect(ultraworkSpawns.every((line) => line.includes("--task-id"))).toBe(
       true,
     );
-    expect(orchestrate).toMatch(/never force-complete/i);
-    expect(orchestrate).toContain("aggregate recovery budget");
-    expect(orchestrate).toContain("partial` or `failed");
+    expect(work).toMatch(/never force-complete/i);
+    expect(work).toContain("aggregate recovery budget");
+    expect(work).toContain("partial` or `failed");
     expect(judge).toContain("`COMPLETED`: every criterion is PASS.");
     expect(judge).toContain("`PARTIAL`");
     expect(omaMode).toContain("open-ended-protocol.md");

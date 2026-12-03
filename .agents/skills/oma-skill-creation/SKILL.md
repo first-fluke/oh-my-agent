@@ -34,7 +34,7 @@ A four-section SKILL.md, only necessary supporting resources, and validation res
 ## Structural Flow
 
 ### Transitions
-- New skill: use the template and compare against the lean exemplars `oma-docs`, `oma-search`, `oma-security`, `oma-design`, and `oma-video`; read one analogous skill for domain detail only. Most other skills still carry the full legacy shape (Entry, Scenes, Actions, tool and scope tables); do not copy it.
+- New skill: use the template and compare against the lean exemplars `oma-docs`, `oma-search`, `oma-security`, `oma-design`, and `oma-video`; read one analogous skill for domain detail only. Shipped OMA skills use the four-section SSL-lite structure; do not reintroduce legacy Entry, Scenes, Actions, or tool/scope tables.
 - Existing skill: preserve working domain detail and change only the requested scope.
 - Repeated instructions: retain one authoritative location and a short reference where independently invoked entry points need it.
 - Long or conditional detail: move to a named resource with a load condition. Do not move a duplicate merely to keep it elsewhere.

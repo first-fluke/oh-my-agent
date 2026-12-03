@@ -116,7 +116,8 @@ Current native executor paths:
 - Claude Code: Agent tool with `.claude/agents/{agent}.md` definitions (multiple Agent tool calls in one message run in parallel; results return synchronously — no polling)
 - OpenCode / Kilo Code: native `task` tool with `subagent_type: {agent-id}`; do not use `oma agent spawn` for same-session OpenCode or Kilo work because it will not appear as a native child task
 - Codex: use the current session's exposed native subagent tool with the resolved custom role from `.codex/agents/*.toml` when supported; otherwise use `oma agent spawn`. Model tiering follows `../_shared/core/vendor-detection.md`.
-- Antigravity and other runtimes: use `oma agent spawn` unless a native role-subagent path is verified for the target vendor (`../_shared/core/vendor-detection.md`).
+- Antigravity: same-vendor native dispatch via `invoke_subagent` (with `define_subagent` when needed) when the target uses the current session's model; use `oma agent spawn ... --vendor antigravity --model-id "<model>"` (driven over `agy acp`) when pinning a specific model or dispatching cross-vendor (`../_shared/core/vendor-detection.md`).
+- Other runtimes: use `oma agent spawn` unless a native role-subagent path is verified for the target vendor (`../_shared/core/vendor-detection.md`).
 
 `codex exec` and `agy acp` start external CLI sessions. An `@agent` string in a prompt does not establish native dispatch or apply a custom-role contract.
 

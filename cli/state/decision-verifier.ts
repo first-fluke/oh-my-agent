@@ -52,6 +52,13 @@ export const REQUIRED_DECISIONS: RequiredDecisionTable = {
     ],
   },
   work: {
+    "qa-verdict": [
+      {
+        subject: "work.qa-verdict",
+        description:
+          "Verification gate verdict captured after completed agents are checked.",
+      },
+    ],
     "remediation-choice": [
       {
         subject: "work.remediation-choice",

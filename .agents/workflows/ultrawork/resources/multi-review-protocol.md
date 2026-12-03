@@ -10,19 +10,19 @@
 **Every review below runs in a fresh, context-isolated reviewer subagent — never inline in the main session, and never batched with implementation work or another review.**
 
 ### Scope of this review contract
-Ultrawork is an explicitly selected review workflow. Fresh reviewer contexts separate evaluation from the implementer's reasoning. The twelve review steps remain its current execution contract; ordinary tasks do not activate them automatically.
+Ultrawork is an explicitly selected review workflow. Fresh reviewer contexts separate evaluation from the implementer's reasoning. The ten review steps remain its current execution contract; ordinary tasks do not activate them automatically.
 
 Do not infer that this review count is optimal for every model or task. Before changing the default contract, compare additional verified findings, completion, latency, and cost across the supported models and task risks using the evaluation guidance in `../../../skills/oma-skill-creation/resources/prompt-evaluation.md`. Keep current evidence and isolation requirements until a revised contract is validated.
 
 ### Isolation contract (per review)
 Each reviewer subagent's prompt MUST contain ONLY:
 1. The **durable artifacts** under review, referenced by path so the reviewer reads them fresh: git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, and test/lint output.
-2. **That single review's guide section** copied from below.
+2. **That single review's guide section** from below.
 
 Each reviewer subagent's prompt MUST NOT contain:
 - the main session's conversation history,
 - the implementation agent's reasoning or self-justification, or
-- any prior review's verdict — **unless** that review's guide explicitly requires chaining a specific prior finding (only the Meta Review, Step 3, does: it audits the Step 2 verdict).
+- any prior review's verdict.
 
 ### Verdict output
 The reviewer writes a structured verdict to memory per `.agents/skills/_shared/runtime/memory-protocol.md`:
@@ -34,7 +34,7 @@ findings: [ { severity: CRITICAL|HIGH|MEDIUM|LOW, file:line, description, fix } 
 evidence: <artifact paths the reviewer actually read>
 ```
 
-The phase coordinator collects these verdicts and folds them into the phase's `result-*.md` and `session-ultrawork.md` records. Dispatch mechanics (native subagent vs `oma agent spawn`) are defined once in the **Cross-Context Review (CCR) Dispatch** section of `ultrawork.md`.
+The phase coordinator collects these verdicts and folds them into the phase's `result-*.md` (`result-qa-verify-{sessionId}.md` for VERIFY, `result-qa-ship-{sessionId}.md` for SHIP) and `session-ultrawork.md` records. Dispatch mechanics (native subagent vs `oma agent spawn`) are defined once in the **Cross-Context Review (CCR) Dispatch** section of `ultrawork.md`.
 
 ---
 
@@ -45,61 +45,50 @@ The phase coordinator collects these verdicts and folds them into the phase's `r
 - **Check**: Map requirements to plan items
 - **Pass Condition**: All requirements reflected in plan
 
-### 2. Meta Review (Step 3)
-- **Question**: "Was the review done properly?"
-- **Check**: Verify the Step 2 completeness review was sufficient
-- **Chaining exception**: this reviewer receives the Step 2 verdict as input — auditing it is the job (the only permitted verdict chaining in this protocol)
-- **Pass Condition**: No review gaps confirmed
-
-### 3. Simplicity Review (Step 4)
+### 2. Simplicity Review (Step 3)
 - **Question**: "Is this over-engineered?"
 - **Check**: Question necessity of each component
 - **Remove**: "Might need later", speculative features
 
-### 4. Alignment Review (Step 6)
+### 3. Alignment Review (Step 5)
 - **Question**: "Did we build what was requested?"
 - **Check**: Compare plan vs implementation
 - **Pass Condition**: 1:1 mapping confirmed
 
-### 5. Safety Review (Step 7)
+### 4. Safety Review (Step 6)
 - **Question**: "Is there anything dangerous?"
 - **Check**: OWASP Top 10, potential bugs
 - **Tools**: npm audit, bandit, lighthouse
 - **Pass Condition**: Zero CRITICAL/HIGH issues
 
-### 6. Regression Review (Step 8)
+### 5. Regression Review (Step 7)
 - **Question**: "Did improvements break anything?"
 - **Check**: Existing tests pass, existing features work
 - **Pass Condition**: No regressions
 
-### 7. Reusability Review (Step 10)
+### 6. Reusability Review (Step 9)
 - **Question**: "Can we leverage existing code?"
 - **Check**: Similar functions/components exist
 - **Action**: Integrate if reusable
 
-### 8. Consistency Review (Step 12)
+### 7. Consistency Review (Step 11)
 - **Question**: "Is everything harmonious?"
 - **Check**: Naming, style, architecture consistency
 - **Pass Condition**: Aligns with existing codebase
 
-### 9. Quality Review (Step 14)
+### 8. Quality Review (Step 13)
 - **Question**: "Does it meet quality standards?"
 - **Check**: lint, types, coverage, complexity
 - **Pass Condition**: All quality metrics pass
 
-### 10. UX Flow Review (Step 15)
+### 9. UX Flow Review (Step 14)
 - **Question**: "Do the user-facing flows still work end to end?"
 - **Check**: Walk the primary user journeys affected by the diff — routes, navigation, forms, error/empty/loading states
 - **Pass Condition**: No broken or degraded user journey
 
-### 11. Cascade Impact Review (Step 16)
-- **Question**: "Did we break anything elsewhere?"
-- **Check**: Use find_referencing_symbols for impact scope
-- **Pass Condition**: No cascade impact or handled
-
-### 12. Final Review (Step 17)
-- **Question**: "Is this ready to deploy?"
-- **Check**: Complete checklist final verification
+### 10. Deployment Readiness Review (Step 15)
+- **Question**: "Is this ready to deploy without unhandled side effects?"
+- **Check**: Final cascade impact (`find_referencing_symbols`), hardcoded secrets, migration safety, and complete SHIP_GATE checklist verification
 - **Pass Condition**: Readiness criteria in `phase-gates.md` → SHIP_GATE are met; authorization follows the shared execution policy
 
 ---
@@ -108,7 +97,7 @@ The phase coordinator collects these verdicts and folds them into the phase's `r
 
 | Review | Return Point on Failure |
 |--------|------------------------|
-| Step 2-4 | Step 1 (Revise plan) |
-| Step 6-8 | Step 5 (Fix implementation) |
-| Step 10-13 | Step 9 (Restart refinement) |
-| Step 14-17 | Appropriate phase based on failure |
+| Step 2-3 | Step 1 (Revise plan) |
+| Step 5-7 | Step 4 (Fix implementation) |
+| Step 9-12 | Step 8 (Restart refinement) |
+| Step 13-15 | Appropriate phase based on failure |

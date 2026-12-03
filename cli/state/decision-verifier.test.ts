@@ -178,6 +178,7 @@ describe("required decision verifier", () => {
         "qa-verdict": [{ subject: "orchestrate.qa-verdict" }],
       },
       work: {
+        "qa-verdict": [{ subject: "work.qa-verdict" }],
         "remediation-choice": [{ subject: "work.remediation-choice" }],
       },
       plan: {
@@ -230,6 +231,14 @@ describe("required decision verifier", () => {
         new URL(`../../.agents/workflows/${workflow}.md`, import.meta.url),
         "utf-8",
       );
+
+      // `orchestrate` is a deprecated alias of `work`; its checkpoint entry
+      // stays in REQUIRED_DECISIONS for backward compatibility with existing
+      // sessions while the workflow file delegates to `.agents/workflows/work.md`.
+      if (workflow === "orchestrate") {
+        expect(body).toContain(".agents/workflows/work.md");
+        continue;
+      }
 
       expect(body, `${workflow} should reference the L1 event spec`).toContain(
         ".agents/skills/_shared/runtime/event-spec.md",

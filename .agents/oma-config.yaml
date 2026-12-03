@@ -159,9 +159,9 @@ model_preset: auto
 # vendor used when steps 1-3 above resolve nothing (omit for "claude"), e.g.
 #   default: { effort: medium, cli: codex }
 #
-# `eval` below pins skill-eval dispatch (`oma skill eval --live`) to claude:
-# antigravity external dispatch is unreliable in this environment (prompts do
-# not reach the model; see spawn artifact guard notes). Add your own entries
+# `eval` below pins skill-eval dispatch (`oma skill eval --live`) to
+# `anthropic/claude-sonnet-5-5` for consistent benchmark/eval grading
+# (antigravity external dispatch runs over `agy acp`). Add your own entries
 # alongside it, e.g.
 #   backend: { model: openai/gpt-6.1-terra, effort: high }
 agents:

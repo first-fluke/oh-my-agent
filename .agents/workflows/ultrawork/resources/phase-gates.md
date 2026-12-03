@@ -4,14 +4,14 @@ This file is the canonical definition of gate criteria, measurement applicabilit
 
 Apply `../../../skills/_shared/core/execution-policy.md` for authorization and verification. Existing authorization satisfies approval requirements; ask only for a material missing decision or new authorization. SHIP checks readiness; publishing or deployment requires authorization for that action.
 
-The "Owner" of each gate coordinates the phase and records the verdict; it does **not** review its own phase inline. The review-type criteria below (completeness, alignment, safety, reusability, consistency, quality, cascade, final) are assessed by fresh, context-isolated reviewer subagents per the **Cross-Context Review (CCR) Dispatch** section of `ultrawork.md` and the CCR Mandate in `multi-review-protocol.md`. On a repeated gate failure, re-review with a fresh reviewer context — adding more same-context passes does not recover the gap.
+The "Owner" of each gate coordinates the phase and records the verdict; it does **not** review its own phase inline. The review-type criteria below (completeness, simplicity, alignment, safety, regression, reusability, consistency, quality, UX flow, deployment readiness) are assessed by fresh, context-isolated reviewer subagents per the **Cross-Context Review (CCR) Dispatch** section of `ultrawork.md` and the CCR Mandate in `multi-review-protocol.md`. On a repeated gate failure, re-review with a fresh reviewer context — adding more same-context passes does not recover the gap.
 
 ---
 
 ## PLAN_GATE
 
 **Owner**: PM Agent
-**Trigger**: After Steps 1-4
+**Trigger**: After Steps 1-3
 
 ### Criteria
 - [ ] Plan documented with acceptance criteria
@@ -36,7 +36,7 @@ Revise plan, do not proceed to IMPL
 ## IMPL_GATE
 
 **Owner**: Implementation Agent
-**Trigger**: After Step 5
+**Trigger**: After Step 4
 
 ### Criteria
 - [ ] Applicable non-emitting checks pass; build/compile/package checks run only when the user explicitly requests a build
@@ -62,7 +62,7 @@ Fix issues, re-run implementation
 ## VERIFY_GATE
 
 **Owner**: QA Agent
-**Trigger**: After Steps 6-8
+**Trigger**: After Steps 5-7
 
 ### Criteria
 - [ ] Implementation matches requirements
@@ -82,7 +82,7 @@ Return to IMPL with findings
 ## REFINE_GATE
 
 **Owner**: Implementation + Refactor Agents
-**Trigger**: After Steps 9-13
+**Trigger**: After Steps 8-12
 
 ### Criteria
 - [ ] Changed files follow project structure and maintainability rules
@@ -107,7 +107,7 @@ Address issues, re-verify
 ## SHIP_GATE
 
 **Owner**: QA Agent
-**Trigger**: After Steps 14-17
+**Trigger**: After Steps 13-15
 
 ### Criteria
 - [ ] Lint passes
