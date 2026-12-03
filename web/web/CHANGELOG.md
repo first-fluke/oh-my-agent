@@ -1,5 +1,18 @@
 # Changelog
 
+## [16.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.1.0...web-v16.2.0) (2026-12-03)
+
+
+### Features
+
+* **cli:** add coordination views, vendor descriptors, and io slices ([fb3ddf4](https://github.com/first-fluke/oh-my-agent/commit/fb3ddf4bd5c50a99aa5fc9d9380fc8499ffcbd02))
+
+
+### Refactoring
+
+* **cli:** compress legacy migrations and drop redundant emit trees ([8649556](https://github.com/first-fluke/oh-my-agent/commit/8649556c8cafb14e31aa2190ce1270f04f90cd2c))
+* **workflows:** unify work, alias orchestrate, and align prompts ([f6d3582](https://github.com/first-fluke/oh-my-agent/commit/f6d3582a761576e101e1d38a3fc47d2195f718f4))
+
 ## [16.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.0.1...web-v16.1.0) (2026-12-01)
 
 
