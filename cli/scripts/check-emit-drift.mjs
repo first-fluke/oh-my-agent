@@ -5,21 +5,22 @@
 // Only artifacts that something actually reads are gated: the Claude plugin
 // marketplace at `.claude-plugin/marketplace.json`, the generated
 // `cli/AGENTS.md`, and the Agent Plugins 1.0.0 package at the
-// repo root (`plugin.json`, `skills/`, `mcp.json`, `com.firstfluke.oma/`,
-// `com.github.copilot/`) — conformant clients (Copilot CLI, Kiro, Qwen Code,
-// Hermes, Codex) discover those files at the package root, so a git
-// clone of this repo is the installable package. The same applies to the
-// `.grok-plugin/`, `.zcode-plugin/`, `.kimi-plugin/` manifests the Grok,
-// ZCode, and Kimi hosts read at the repo root, and to the committed
-// `opencode-package/` npm plugin. The packages hosts only install from a
-// local path (`codex-plugin/`, `pi-package/`, `antigravity-plugin/`,
-// `commandcode-mod/`) are gitignored: the release workflow emits them and
-// publishes them to npm or as release assets, and their emitters are covered
-// by unit tests. The agent-skills/agents-md trees that `oma emit` also
-// writes under `generated/` are NOT committed here — the portable skills are
-// already included in the root package. `oma emit --target agent-skills`
-// also emits standalone skills for users' own projects. See
-// cli/commands/emit/command.ts and cli/platform/emit/*.ts.
+// repo root (`plugin.json`, `skills/`, `mcp.json`, `com.github.copilot/`) —
+// conformant clients (Copilot CLI, Kiro, Qwen Code, Hermes, Codex) discover
+// those files at the package root, so a git clone of this repo is the
+// installable package (root `plugin.json` references `./.agents/` directly
+// instead of duplicating it into `com.firstfluke.oma/`). The same applies to
+// the `.grok-plugin/`, `.zcode-plugin/`, `.kimi-plugin/` manifests the Grok,
+// ZCode, and Kimi hosts read at the repo root. The packages hosts install
+// from npm or a local path (`codex-plugin/`, `opencode-package/`,
+// `pi-package/`, `antigravity-plugin/`, `commandcode-mod/`) are gitignored:
+// the release workflow emits them and publishes them to npm or as release
+// assets, and their emitters are covered by unit tests. The
+// agent-skills/agents-md trees that `oma emit` also writes under `generated/`
+// are NOT committed here — the portable skills are already included in the
+// root package. `oma emit --target agent-skills` also emits standalone skills
+// for users' own projects. See cli/commands/emit/command.ts and
+// cli/platform/emit/*.ts.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -44,11 +45,7 @@ const CLI_DOC_RELS = [join("cli", "AGENTS.md")];
 // Agent Plugins package artifacts at the repo root (emit --target
 // agent-plugin). `plugin.json` is version-normalized like the marketplace.
 const AGENT_PLUGIN_FILE_RELS = ["mcp.json"];
-const AGENT_PLUGIN_TREE_RELS = [
-  "skills",
-  "com.firstfluke.oma",
-  "com.github.copilot",
-];
+const AGENT_PLUGIN_TREE_RELS = ["skills", "com.github.copilot"];
 // Claude-compatible native-manifest hosts: Grok/ZCode/Kimi read a
 // dot-directory manifest at the repo root (emit --target grok-plugin |
 // zcode-plugin | kimi-plugin). Manifests track package.json's version.
@@ -57,8 +54,6 @@ const NATIVE_MANIFEST_TREE_RELS = [
   ".zcode-plugin",
   ".kimi-plugin",
 ];
-// OpenCode/Kilo npm plugin; package.json tracks the release version.
-const OPENCODE_PACKAGE_TREE_REL = "opencode-package";
 
 // The marketplace manifest's `version` tracks package.json, which
 // release-please bumps on every release — that bump alone must not count as
@@ -209,7 +204,6 @@ function diffAgentPlugin(scratchDir) {
   for (const rel of AGENT_PLUGIN_TREE_RELS) {
     problems.push(...diffTree(scratchDir, rel));
   }
-  problems.push(...diffTree(scratchDir, OPENCODE_PACKAGE_TREE_REL, true));
   return problems;
 }
 
@@ -286,8 +280,7 @@ try {
     console.log(
       "emit drift: none — .claude-plugin/marketplace.json, " +
         "cli/AGENTS.md, the root Agent Plugins package " +
-        "(plugin.json, skills/, mcp.json, com.firstfluke.oma/, " +
-        "com.github.copilot/), opencode-package/, and " +
+        "(plugin.json, skills/, mcp.json, com.github.copilot/), and " +
         "the .grok-plugin/, .zcode-plugin/, .kimi-plugin/ manifests match " +
         "a fresh `oma emit`",
     );
@@ -303,9 +296,9 @@ try {
   for (const issue of nativeManifestIssues) console.error(`  ${issue}`);
   console.error(
     "Run `oma emit --target all` at the repo root and commit the changes to " +
-      ".claude-plugin/, cli/, opencode-package/, .grok-plugin/, " +
+      ".claude-plugin/, cli/, .grok-plugin/, " +
       ".zcode-plugin/, .kimi-plugin/, and the root package artifacts " +
-      "(generated/ and the local-path plugin trees are gitignored).",
+      "(generated/ and the emitted npm/local-path plugin trees are gitignored).",
   );
   process.exit(1);
 } finally {

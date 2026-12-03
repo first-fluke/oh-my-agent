@@ -9,7 +9,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
-import { migrateStateMemories } from "./017-state-memories.js";
+import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
 import { migrateArtifactLayoutPaths } from "./032-artifact-layout.js";
 import { runMigrationsWithStatus } from "./index.js";
 
@@ -37,8 +37,8 @@ it("runs as an idempotent artifact-only migration without reconciliation", () =>
   expect(migrateArtifactLayoutPaths.up(root)).toEqual([]);
 });
 
-it("lets 032 handle Serena result links and bound paths after 017", () => {
-  const root = mkdtempSync(join(tmpdir(), "oma-migration-017-032-"));
+it("lets 032 handle Serena result links and bound paths after 000", () => {
+  const root = mkdtempSync(join(tmpdir(), "oma-migration-000-032-"));
   roots.push(root);
   mkdirSync(join(root, ".serena/memories"), { recursive: true });
   mkdirSync(join(root, ".agents/state/agent-runs"), { recursive: true });
@@ -55,7 +55,7 @@ it("lets 032 handle Serena result links and bound paths after 017", () => {
   );
 
   const report = runMigrationsWithStatus(root, undefined, [
-    migrateStateMemories,
+    migrateLegacyEpoch,
     migrateArtifactLayoutPaths,
   ]);
 

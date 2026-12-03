@@ -55,27 +55,14 @@ export interface MigrationRunStatus {
   deferred: MigrationFailure[];
 }
 
-import { migrateToAgents } from "./001-agents-dir.js";
-import { migrateSharedLayout } from "./002-shared-layout.js";
-import { migrateOmaConfig } from "./003-oma-config.js";
-import { migrateClaudeMdLocal } from "./004-claude-md-local.js";
-import { migrateRenameOmaScm } from "./005-rename-oma-scm.js";
-// 006-gemini-cli-compat removed with the Gemini CLI vendor (no-op for new installs).
+import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
+// Pre-v22 non-vendor-scoped migrations (`001`–`005`, `008`, `010`, `012`–`014`,
+// `016`–`021`) were compressed into `000-legacy-epoch.ts`.
+// 006-gemini-cli-compat was removed with the Gemini CLI vendor.
 import { migrateCodexQwenSerena } from "./007-codex-qwen-serena.js";
-import { migrateModelPreset } from "./008-model-preset.js";
 import { migrateSerenaUvTool } from "./009-serena-uv-tool.js";
-import { migrateRenamePresetKeys } from "./010-rename-preset-keys.js";
 import { migrateUnifyWorkflowSkills } from "./011-unify-workflow-skills.js";
-import { migrateVersionInstallMode } from "./012-version-install-mode.js";
-import { migrateWorkflowDirectSymlinks } from "./013-workflow-direct-symlinks.js";
-import { migrateRenameAgentExplore } from "./014-rename-agent-explore.js";
 import { migrateSerenaProjectFromCwd } from "./015-serena-project-from-cwd.js";
-import { migrateRemoveEvaluatorTuning } from "./016-remove-evaluator-tuning.js";
-import { migrateStateMemories } from "./017-state-memories.js";
-import { migrateUnifyScmConfig } from "./018-unify-scm-config.js";
-import { migrateMcpProcessCost } from "./019-mcp-process-cost.js";
-import { migrateSerenaHomeProject } from "./020-serena-home-project.js";
-import { migrateRemoveEvalArtifacts } from "./021-remove-eval-artifacts.js";
 import { migrateUnifySkillConfigs } from "./022-unify-skill-configs.js";
 import { migrateCapabilitySkillNames } from "./023-capability-skill-names.js";
 import { migrateSerenaNoMemories } from "./024-serena-no-memories.js";
@@ -96,26 +83,11 @@ import { migrateRemoveRalphJudgeProtocol } from "./038-remove-ralph-judge-protoc
 import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 
 const migrations: Migration[] = [
-  migrateToAgents,
-  migrateSharedLayout,
-  migrateOmaConfig,
-  migrateClaudeMdLocal,
-  migrateRenameOmaScm,
+  migrateLegacyEpoch,
   migrateCodexQwenSerena,
-  migrateModelPreset,
   migrateSerenaUvTool,
-  migrateRenamePresetKeys,
   migrateUnifyWorkflowSkills,
-  migrateVersionInstallMode,
-  migrateWorkflowDirectSymlinks,
-  migrateRenameAgentExplore,
   migrateSerenaProjectFromCwd,
-  migrateRemoveEvaluatorTuning,
-  migrateStateMemories,
-  migrateUnifyScmConfig,
-  migrateMcpProcessCost,
-  migrateSerenaHomeProject,
-  migrateRemoveEvalArtifacts,
   migrateUnifySkillConfigs,
   migrateCapabilitySkillNames,
   migrateSerenaNoMemories,

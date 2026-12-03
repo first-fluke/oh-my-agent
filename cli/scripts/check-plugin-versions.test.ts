@@ -21,7 +21,6 @@ const domainPaths = Object.keys(DOMAIN_PRESETS).flatMap((domain) => [
   `.claude-plugin/domains/${domain}/.claude-plugin/plugin.json`,
 ]);
 const manifestPaths = [
-  "opencode-package/package.json",
   ".claude-plugin/directory/.claude-plugin/plugin.json",
   ...domainPaths,
   ".grok-plugin/plugin.json",

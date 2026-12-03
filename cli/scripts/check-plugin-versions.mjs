@@ -11,10 +11,8 @@ export function pluginVersionTargets() {
     { path: ".agents/skills/_version.json", jsonpath: "$.version" },
     { path: ".claude-plugin/plugin.json", jsonpath: "$.version" },
     { path: "plugin.json", jsonpath: "$.version" },
-    // codex-plugin/, pi-package/, commandcode-mod/ and antigravity-plugin/
-    // are emitted at release time, not committed, so only the tracked
-    // opencode-package/ manifest is version-checked here.
-    { path: "opencode-package/package.json", jsonpath: "$.version" },
+    // codex-plugin/, opencode-package/, pi-package/, commandcode-mod/ and
+    // antigravity-plugin/ are emitted at release time, not committed.
     { path: ".cursor-plugin/plugin.json", jsonpath: "$.version" },
     { path: ".claude-plugin/marketplace.json", jsonpath: "$.metadata.version" },
     {

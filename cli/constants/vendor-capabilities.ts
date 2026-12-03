@@ -114,8 +114,9 @@ export const VENDOR_CAPABILITIES: Record<CliVendor, VendorCapabilities> = {
     },
     agents: { dir: ".kilo/agents" },
     hooks: { kind: "extension", variant: null },
-    // Shared opencode-family npm plugin (`oma emit --target opencode-package`):
-    // install with `"plugin": ["oh-my-agent-opencode"]` in `.kilo/kilo.json`.
+    // Shared opencode-family npm plugin (`oma emit --target opencode-package`,
+    // gitignored and published to npm at release): install with
+    // `"plugin": ["oh-my-agent-opencode"]` in `.kilo/kilo.json`.
     plugins: { manifest: "opencode-package/package.json" },
   },
   kimi: {
@@ -147,7 +148,8 @@ export const VENDOR_CAPABILITIES: Record<CliVendor, VendorCapabilities> = {
     },
     agents: { dir: ".opencode/agents" },
     hooks: { kind: "extension", variant: null },
-    // npm plugin (`oma emit --target opencode-package`): install with
+    // npm plugin (`oma emit --target opencode-package`, gitignored and
+    // published to npm at release): install with
     // `"plugin": ["oh-my-agent-opencode"]` in `.opencode/opencode.json`.
     plugins: { manifest: "opencode-package/package.json" },
   },

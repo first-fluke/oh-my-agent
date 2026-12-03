@@ -245,6 +245,14 @@ export interface PluginManifestOptions {
    * and declaring no component paths keeps the defaults authoritative.
    */
   copilot?: boolean;
+  /**
+   * Directory prefix used in `extensions["com.firstfluke.oma"].entries`.
+   * Defaults to `".agents"` for the repo-root package (where `.agents/` already
+   * sits beside `plugin.json`). Standalone clean copies such as `codex-plugin/`
+   * bundle the payload under `com.firstfluke.oma/` and pass
+   * `OMA_EXTENSION_NAMESPACE`.
+   */
+  extensionPrefix?: string;
 }
 
 /** Build the root plugin.json manifest for the portable package. */
@@ -271,11 +279,12 @@ export function buildPluginManifest(
     keywords: pluginKeywords(pkg.keywords),
   };
 
+  const extensionPrefix = options.extensionPrefix ?? ".agents";
   const extensions: Record<string, Record<string, unknown>> = {};
   if (extensionEntries.length > 0) {
     extensions[OMA_EXTENSION_NAMESPACE] = {
       entries: extensionEntries.map(
-        (entry) => `./${OMA_EXTENSION_NAMESPACE}/${basename(entry)}`,
+        (entry) => `./${extensionPrefix}/${basename(entry)}`,
       ),
     };
   }
@@ -294,28 +303,35 @@ export const CODEX_PLUGIN_DIR = "codex-plugin";
 
 /**
  * Write the client-extension payloads and the manifest that registers them
- * into `root`: the oma namespace dir (agents, workflows, rules, config) and
- * the Copilot namespace dir (agents, commands, rules, hooks). Shared by the
- * repo-root package and the clean Codex tree so both stay byte-identical.
+ * into `root`: the Copilot namespace dir (agents, commands, rules, hooks) and,
+ * when `copyOmaExtension` is true (standalone clean copies like `codex-plugin/`),
+ * the `com.firstfluke.oma/` payload dir. The repo-root package leaves `.agents/`
+ * in place and points `plugin.json` directly at `./.agents/...` to avoid
+ * duplicating `.agents/` in git.
  */
 function emitExtensionNamespaces(
   repoRoot: string,
   root: string,
+  options: { copyOmaExtension?: boolean } = {},
 ): {
   extensionEntries: string[];
   copilot: CopilotExtensionEmitReport;
   manifest: Record<string, unknown>;
 } {
+  const copyOmaExtension = options.copyOmaExtension ?? false;
   const extensionEntries: string[] = [];
   for (const entry of EXTENSION_ENTRIES) {
     const src = join(repoRoot, entry);
     if (!existsSync(src)) continue;
-    copyEntry(src, join(root, OMA_EXTENSION_NAMESPACE, basename(entry)));
+    if (copyOmaExtension) {
+      copyEntry(src, join(root, OMA_EXTENSION_NAMESPACE, basename(entry)));
+    }
     extensionEntries.push(entry);
   }
   const copilot = emitCopilotExtension(repoRoot, root);
   const manifest = buildPluginManifest(repoRoot, extensionEntries, {
     copilot: true,
+    extensionPrefix: copyOmaExtension ? OMA_EXTENSION_NAMESPACE : ".agents",
   });
   writeFileSync(
     join(root, "plugin.json"),
@@ -351,7 +367,7 @@ function emitCodexPackage(
     );
   }
 
-  emitExtensionNamespaces(repoRoot, root);
+  emitExtensionNamespaces(repoRoot, root, { copyOmaExtension: true });
   return root;
 }
 

@@ -147,6 +147,20 @@ describe("buildPluginManifest", () => {
       { entries: string[] }
     >;
     expect(extensions[OMA_EXTENSION_NAMESPACE]?.entries).toEqual([
+      "./.agents/workflows",
+      "./.agents/oma-config.yaml",
+    ]);
+
+    const bundled = buildPluginManifest(
+      FIXTURES_REPO,
+      [".agents/workflows", ".agents/oma-config.yaml"],
+      { extensionPrefix: OMA_EXTENSION_NAMESPACE },
+    );
+    const bundledExt = bundled.extensions as Record<
+      string,
+      { entries: string[] }
+    >;
+    expect(bundledExt[OMA_EXTENSION_NAMESPACE]?.entries).toEqual([
       `./${OMA_EXTENSION_NAMESPACE}/workflows`,
       `./${OMA_EXTENSION_NAMESPACE}/oma-config.yaml`,
     ]);
@@ -381,7 +395,7 @@ describe("emitAgentPlugin", () => {
     expect(mcp).not.toHaveProperty("memoryConfig");
   });
 
-  it("copies agents, workflows, rules, and oma-config.yaml into the extension dir", () => {
+  it("references ./.agents/... from root plugin.json without duplicating com.firstfluke.oma/ while bundling it in codex-plugin/", () => {
     const report = emit();
     expect(report.extensionEntries).toEqual([
       ".agents/agents",
@@ -389,38 +403,60 @@ describe("emitAgentPlugin", () => {
       ".agents/rules",
       ".agents/oma-config.yaml",
     ]);
-    const extDir = path.join(outDir, OMA_EXTENSION_NAMESPACE);
-    expect(existsSync(path.join(extDir, "agents", "fixture-agent.md"))).toBe(
-      true,
+    // Root package avoids duplicating .agents/ into com.firstfluke.oma/
+    expect(existsSync(path.join(outDir, OMA_EXTENSION_NAMESPACE))).toBe(false);
+    const rootManifest = JSON.parse(readFileSync(report.manifestPath, "utf-8"));
+    expect(rootManifest.extensions[OMA_EXTENSION_NAMESPACE]?.entries).toEqual([
+      "./.agents/agents",
+      "./.agents/workflows",
+      "./.agents/rules",
+      "./.agents/oma-config.yaml",
+    ]);
+
+    // Standalone codex-plugin/ has no .agents/, so it bundles com.firstfluke.oma/
+    const codexExtDir = path.join(
+      outDir,
+      CODEX_PLUGIN_DIR,
+      OMA_EXTENSION_NAMESPACE,
     );
     expect(
-      existsSync(path.join(extDir, "workflows", "fixture-workflow.md")),
+      existsSync(path.join(codexExtDir, "agents", "fixture-agent.md")),
     ).toBe(true);
-    expect(existsSync(path.join(extDir, "rules", "fixture-rule.md"))).toBe(
+    expect(
+      existsSync(path.join(codexExtDir, "workflows", "fixture-workflow.md")),
+    ).toBe(true);
+    expect(existsSync(path.join(codexExtDir, "rules", "fixture-rule.md"))).toBe(
       true,
     );
-    expect(existsSync(path.join(extDir, "oma-config.yaml"))).toBe(true);
+    expect(existsSync(path.join(codexExtDir, "oma-config.yaml"))).toBe(true);
+    const codexManifest = JSON.parse(
+      readFileSync(path.join(outDir, CODEX_PLUGIN_DIR, "plugin.json"), "utf-8"),
+    );
+    expect(codexManifest.extensions[OMA_EXTENSION_NAMESPACE]?.entries).toEqual([
+      `./${OMA_EXTENSION_NAMESPACE}/agents`,
+      `./${OMA_EXTENSION_NAMESPACE}/workflows`,
+      `./${OMA_EXTENSION_NAMESPACE}/rules`,
+      `./${OMA_EXTENSION_NAMESPACE}/oma-config.yaml`,
+    ]);
   });
 
-  it("rebuilds owned artifacts so removed SSOT entries cannot linger", () => {
+  it("rebuilds owned artifacts and removes any stale root com.firstfluke.oma/ directory", () => {
     const report = emit();
     const staleSkill = path.join(report.outDir, "skills", "stale.txt");
-    const staleExtension = path.join(
-      report.outDir,
-      OMA_EXTENSION_NAMESPACE,
-      "stale.txt",
-    );
+    const staleExtensionDir = path.join(report.outDir, OMA_EXTENSION_NAMESPACE);
+    const staleExtension = path.join(staleExtensionDir, "stale.txt");
     const staleCopilot = path.join(
       report.outDir,
       COPILOT_EXTENSION_NAMESPACE,
       "stale.txt",
     );
+    mkdirSync(staleExtensionDir, { recursive: true });
     writeFileSync(staleSkill, "stale");
     writeFileSync(staleExtension, "stale");
     writeFileSync(staleCopilot, "stale");
     emitAgentPlugin(FIXTURES_REPO, report.outDir);
     expect(existsSync(staleSkill)).toBe(false);
-    expect(existsSync(staleExtension)).toBe(false);
+    expect(existsSync(staleExtensionDir)).toBe(false);
     expect(existsSync(staleCopilot)).toBe(false);
   });
 
@@ -456,7 +492,12 @@ describe("emitAgentPlugin", () => {
     const codexManifest = JSON.parse(
       readFileSync(path.join(outDir, CODEX_PLUGIN_DIR, "plugin.json"), "utf-8"),
     );
-    expect(codexManifest.extensions).toEqual(manifest.extensions);
+    expect(codexManifest.extensions[COPILOT_EXTENSION_NAMESPACE]).toEqual(
+      manifest.extensions[COPILOT_EXTENSION_NAMESPACE],
+    );
+    expect(Object.keys(codexManifest.extensions)).toEqual(
+      Object.keys(manifest.extensions),
+    );
   });
 
   it("never removes the out dir itself — sibling files survive re-emit", () => {
