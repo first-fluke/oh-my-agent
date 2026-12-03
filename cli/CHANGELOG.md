@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.1.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.5...cli-v25.1.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* **link:** disable Copilot CLI co-author trailers in projects ([#1085](https://github.com/first-fluke/oh-my-agent/issues/1085)) ([a93b497](https://github.com/first-fluke/oh-my-agent/commit/a93b4970ab28ab96c6a6e441290f0530d863911f))
+
 ## [25.1.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.4...cli-v25.1.5) (2026-12-03)
 
 

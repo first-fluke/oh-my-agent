@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "oma",
-  "version": "25.1.5",
+  "version": "25.1.6",
   "description": "Portable multi-agent harness for .agents-based skills and workflows",
   "author": {
     "name": "First Fluke"
@@ -23,10 +23,10 @@
   "extensions": {
     "com.firstfluke.oma": {
       "entries": [
-        "./.agents/agents",
-        "./.agents/workflows",
-        "./.agents/rules",
-        "./.agents/oma-config.yaml"
+        "./com.firstfluke.oma/agents",
+        "./com.firstfluke.oma/workflows",
+        "./com.firstfluke.oma/rules",
+        "./com.firstfluke.oma/oma-config.yaml"
       ]
     },
     "com.github.copilot": {}
