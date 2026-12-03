@@ -1,5 +1,14 @@
 # Changelog
 
+## [25.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.3...cli-v25.1.4) (2026-12-03)
+
+
+### Documentation
+
+* **dev-workflow:** recommend varlock for environment management ([fad6475](https://github.com/first-fluke/oh-my-agent/commit/fad6475da1c91d3f3fab94d39490c16ee49c2b1c))
+* **dev-workflow:** recommend Varlock for environment management ([5403c01](https://github.com/first-fluke/oh-my-agent/commit/5403c013933c0b50eb356f90e54a7b640598d7c8))
+* **dev-workflow:** sync claude plugin varlock guidance ([aba7e5a](https://github.com/first-fluke/oh-my-agent/commit/aba7e5aa13247af3eb5cad0c6a1afc954afd1b70))
+
 ## [25.1.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.2...cli-v25.1.3) (2026-12-02)
 
 

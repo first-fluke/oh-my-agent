@@ -1,6 +1,6 @@
 {
   "name": "oma-security",
-  "version": "25.1.3",
+  "version": "25.1.4",
   "description": "Security scans, source review, and verified remediation",
   "author": {
     "name": "First Fluke"
