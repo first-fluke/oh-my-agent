@@ -1,5 +1,13 @@
 # Changelog
 
+## [25.1.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.4...cli-v25.1.5) (2026-12-03)
+
+
+### Documentation
+
+* **dev-workflow:** preserve Terraform when adopting Varlock ([39c7be5](https://github.com/first-fluke/oh-my-agent/commit/39c7be55fd22806e33548e6d300056e624664ee0))
+* **dev-workflow:** preserve Terraform when adopting Varlock ([3e70195](https://github.com/first-fluke/oh-my-agent/commit/3e701954461a4deed6aec134fc55b9353e1b6adb))
+
 ## [25.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.3...cli-v25.1.4) (2026-12-03)
 
 
