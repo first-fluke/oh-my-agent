@@ -15,7 +15,8 @@
 //    a name predicate pass through — they are not discovery.
 //  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
 //    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
-//    `off`. The hook cannot observe whether the MCP server is actually up.
+//    `off`. Fails open when `.agents/state/code-intelligence-unavailable.json`
+//    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable.
 //    The deny reason does not name a bypass: confirmed exclusions and
 //    external paths already pass, and project source stays on the provider.
 //  - Escape hatch: a shell command containing `OMA_CI_ALLOW_NATIVE=1` passes
@@ -33,6 +34,7 @@ import {
   type CodeIntelligenceProvider,
   detectCodeIntelligenceGuardMode,
   detectCodeIntelligenceProvider,
+  isCodeIntelligenceUnavailable,
 } from "./code-intelligence-primer.ts";
 import {
   isExcludedSearchScope,
@@ -397,6 +399,7 @@ function denyReason(
     `[oma code-intelligence-guard] Blocked ${detail}: ${label} is the configured code-intelligence provider ` +
     `(providers.code_intelligence in .agents/oma-config.yaml). Use ${replacementFor(provider, kind)} instead; ` +
     `load the deferred ${label} tools first if needed. ` +
+    `If ${label} MCP tools are absent from this session, \`git ls-files\` and scoped \`Read\` or non-recursive single-file \`grep -n\` reads are always permitted without bypassing the guard. ` +
     `Native search is only for paths outside this project or ignored paths. ` +
     `Searches scoped entirely to confirmed provider exclusions or external paths are already allowed; ` +
     `narrow the path if this search was meant to be one of those. ` +
@@ -445,6 +448,9 @@ export async function run(
   const provider = detectCodeIntelligenceProvider(projectDir, ctx.config);
   if (!provider) return null;
   if (detectCodeIntelligenceGuardMode(projectDir, ctx.config) === "off") {
+    return null;
+  }
+  if (isCodeIntelligenceUnavailable(projectDir, provider)) {
     return null;
   }
 

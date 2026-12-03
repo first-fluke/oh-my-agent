@@ -8,6 +8,7 @@
 import * as childProcess from "node:child_process";
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -22,6 +23,11 @@ import {
   detectNativeSearchCommand,
   run,
 } from "../../.agents/hooks/core/code-intelligence-guard.ts";
+import {
+  clearCodeIntelligenceUnavailable,
+  recordCodeIntelligenceUnavailable,
+  UNAVAILABLE_TTL_MS,
+} from "../../.agents/hooks/core/code-intelligence-primer.ts";
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -124,6 +130,8 @@ describe("code-intelligence-guard run() — serena configured", () => {
     expect(reason).toContain("Serena");
     expect(reason).toContain("ignored paths");
     expect(reason).toContain("outside this project");
+    expect(reason).toContain("git ls-files");
+    expect(reason).toContain("grep -n");
     expect(reason).not.toContain(BYPASS_TOKEN);
   });
 
@@ -229,14 +237,13 @@ describe("code-intelligence-guard run() — serena configured", () => {
   });
 
   it("is not advertised in the shipped config", () => {
-    for (const file of [
-      ".agents/oma-config.yaml",
-      "com.firstfluke.oma/oma-config.yaml",
-    ]) {
-      const content = readFileSync(
-        join(import.meta.dirname, "..", "..", file),
-        "utf8",
-      );
+    const repoRoot = join(import.meta.dirname, "..", "..");
+    const files = [".agents/oma-config.yaml"];
+    if (existsSync(join(repoRoot, "com.firstfluke.oma/oma-config.yaml"))) {
+      files.push("com.firstfluke.oma/oma-config.yaml");
+    }
+    for (const file of files) {
+      const content = readFileSync(join(repoRoot, file), "utf8");
       expect(content, file).not.toContain(BYPASS_TOKEN);
     }
   });
@@ -297,6 +304,36 @@ describe("code-intelligence-guard run() — gating", () => {
       "oma-config.local.yaml",
     );
     expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+  });
+
+  it("fails open when provider unavailability marker is active and re-enables after clear or TTL", async () => {
+    writeConfig("providers:\n  code_intelligence: serena\n");
+
+    recordCodeIntelligenceUnavailable(projectDir, "gortex", "other provider");
+    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
+
+    recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon crashed");
+    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+    expect(await runTool("Glob", { pattern: "**/*.ts" })).toBeNull();
+    expect(await runShell("rg foo cli")).toBeNull();
+
+    clearCodeIntelligenceUnavailable(projectDir, "serena");
+    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
+
+    recordCodeIntelligenceUnavailable(
+      projectDir,
+      "serena",
+      "stale failure",
+      Date.now() - UNAVAILABLE_TTL_MS - 1_000,
+    );
+    expect((await runTool("Grep", { pattern: "foo" }))?.type).toBe("block");
+  });
+
+  it("fails open when OMA_CODE_INTELLIGENCE_UNAVAILABLE=1 is set", async () => {
+    writeConfig("providers:\n  code_intelligence: serena\n");
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
+    expect(await runTool("Grep", { pattern: "foo" })).toBeNull();
+    expect(await runShell("rg foo cli")).toBeNull();
   });
 });
 

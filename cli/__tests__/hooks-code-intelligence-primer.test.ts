@@ -1,10 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearCodeIntelligenceUnavailable,
   detectCodeIntelligenceProvider,
+  isCodeIntelligenceUnavailable,
+  recordCodeIntelligenceUnavailable,
   run as runCodeIntelligencePrimer,
+  UNAVAILABLE_TTL_MS,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
 import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
 
@@ -18,6 +22,7 @@ describe("code-intelligence-primer", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(projectDir, { recursive: true, force: true });
   });
 
@@ -110,5 +115,85 @@ describe("code-intelligence-primer", () => {
       ctx("sess-dedup"),
     );
     expect(second).toBeNull();
+  });
+
+  it("includes deadlock-free git ls-files and single-file grep fallback in primer text", async () => {
+    mkdirSync(join(projectDir, ".serena"), { recursive: true });
+    writeFileSync(join(projectDir, ".serena", "project.yml"), "name: test\n");
+
+    const result = await runCodeIntelligencePrimer(
+      { kind: "prompt", prompt: "inspect repo", cwd: projectDir },
+      ctx("sess-fallback-text"),
+    );
+
+    expect(result?.type).toBe("context");
+    if (result?.type === "context") {
+      expect(result.additionalContext).toContain("git ls-files");
+      expect(result.additionalContext).toContain("grep -n");
+      expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
+    }
+  });
+
+  it("tracks unavailability markers with TTL expiry and clears cleanly", () => {
+    const t0 = 1_700_000_000_000;
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
+
+    recordCodeIntelligenceUnavailable(projectDir, "serena", "bridge down", t0);
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(true);
+    expect(
+      isCodeIntelligenceUnavailable(
+        projectDir,
+        "serena",
+        t0 + UNAVAILABLE_TTL_MS,
+      ),
+    ).toBe(true);
+    expect(
+      isCodeIntelligenceUnavailable(
+        projectDir,
+        "serena",
+        t0 + UNAVAILABLE_TTL_MS + 1,
+      ),
+    ).toBe(false);
+    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(false);
+
+    recordCodeIntelligenceUnavailable(projectDir, "gortex", "timeout", t0);
+    clearCodeIntelligenceUnavailable(projectDir, "serena");
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
+    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(true);
+
+    clearCodeIntelligenceUnavailable(projectDir);
+    expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(false);
+  });
+
+  it("skips primer injection when provider is marked unavailable or env override is set", async () => {
+    writeFileSync(
+      join(projectDir, ".agents", "oma-config.yaml"),
+      "providers:\n  code_intelligence: serena\n",
+    );
+
+    recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon failed");
+    expect(
+      await runCodeIntelligencePrimer(
+        { kind: "prompt", prompt: "first prompt", cwd: projectDir },
+        ctx("sess-unavail"),
+      ),
+    ).toBeNull();
+
+    // Clearing restores primer injection without having burned the session claim.
+    clearCodeIntelligenceUnavailable(projectDir, "serena");
+    const recovered = await runCodeIntelligencePrimer(
+      { kind: "prompt", prompt: "second prompt", cwd: projectDir },
+      ctx("sess-unavail"),
+    );
+    expect(recovered?.type).toBe("context");
+
+    vi.stubEnv("OMA_CODE_INTELLIGENCE_UNAVAILABLE", "1");
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
+    expect(
+      await runCodeIntelligencePrimer(
+        { kind: "prompt", prompt: "env prompt", cwd: projectDir },
+        ctx("sess-env-unavail"),
+      ),
+    ).toBeNull();
   });
 });
