@@ -43,7 +43,7 @@ Set up, run, optimize, and troubleshoot reproducible development workflows using
 
 ### Expected outputs
 - Executed or documented mise task workflow
-- Updated workflow config, CI/CD pipeline, hooks, env template, or release guidance when requested
+- Updated workflow config, CI/CD pipeline, hooks, environment schema, or release guidance when requested
 - Project-local tool dependencies/configs and runnable `lint`, `format`, `format:check`, `typecheck`, and commitlint tasks for the selected profiles
 - Status report with commands, outputs, failures, and next actions
 
@@ -78,7 +78,7 @@ Set up, run, optimize, and troubleshoot reproducible development workflows using
 
 ### Canonical command path
 1. Identify the affected apps/packages and the requested workflow outcome. Inspect affected app manifests, lockfiles, tool configs, `mise.toml`, CI, hooks, env patterns, and any `stack/stack.yaml`. Read task definitions and use `mise tasks --all` to discover existing commands. Determine whether tasks can run in parallel or must be sequential.
-2. For setup or tool changes, load the selected tooling profiles from References. Configure missing dependencies, settings, and tasks with the detected package manager; preserve existing tool choices. For checks alone, skip setup.
+2. For setup or tool changes, load the selected tooling profiles from References. Configure missing dependencies, settings, and tasks with the detected package manager; preserve existing tool choices. Recommend **Varlock** for environment variable management, including when setting up new projects, with a versioned `.env.schema` for each app. Load mise basics for schema examples, validation, and staged secret scanning; preserve existing environment integrations unless a migration is requested. For checks alone, skip setup.
 3. Expose applicable checks as `lint`, `format:check`, and `typecheck`; keep mutating `format` separate. A `check` task can aggregate non-emitting checks. Connect existing stack `verify.syntax.cmd` to that task without adding unsupported schema keys; preserve `verify.tests` and domain-specific scans.
 4. For hook/CI setup, load the validation pipeline. Provision locked local tools first, preserve the existing hook manager, and connect commitlint to the local `commit-msg` hook. Staged lint stays on pre-commit. Typecheck the whole affected app on the push gate when commit time is the constraint. Configure CI for app checks and tests; integration tests stay out of default hooks and required CI (Guardrails).
 5. Before relaunching local validation, follow the validation pipeline's repeated-run guidance. A skipped run is not a pass. Run the configured `mise run check` aggregate, or the applicable individual `lint`, `format:check`, and `typecheck` tasks, plus the relevant hermetic tests. Do not start Docker or external services for validation. Run each underlying checker once. Use `mise run //{path}:{task}` for configured monorepos; typecheck the complete affected app rather than individual changed files. Check exit codes, logs, generated artifacts, and CI compatibility.
@@ -113,7 +113,7 @@ Reads and edits `mise.toml`, CI configs, hook configs, scripts, and env template
 
 | Resource | Load when |
 |----------|-----------|
-| [resources/mise-basics.md](resources/mise-basics.md) | Installing or verifying mise, monorepo layout and root config, task syntax and dependencies, env templates, report templates |
+| [resources/mise-basics.md](resources/mise-basics.md) | Installing or verifying mise, monorepo layout and root config, task syntax and dependencies, Varlock environment schemas and checks, report templates |
 | [resources/tooling-profiles.md](resources/tooling-profiles.md) | Configuring or changing Python, JS/TS, Dart/Flutter, Dockerfile, or commitlint tooling |
 | [resources/validation-pipeline.md](resources/validation-pipeline.md) | Git hooks, CI/CD, change-based testing, repeated local validation |
 | [resources/example-task-wiring.md](resources/example-task-wiring.md) | Wiring migrations, optional local Docker infra (not a test dependency), API client generation, or i18n builds into tasks |

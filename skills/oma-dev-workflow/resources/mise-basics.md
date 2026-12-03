@@ -1,7 +1,7 @@
 # mise Basics
 
 Load when installing or verifying mise, laying out monorepo task files, writing
-task definitions, drafting an env template, or formatting a workflow report.
+task definitions, setting up Varlock environment schemas, or formatting a workflow report.
 Paths such as `apps/api` are placeholders; use the repository's actual layout.
 
 ## Prerequisites
@@ -129,28 +129,76 @@ wait
 
 ## Environment Variables
 
-Placeholder entries for an `.env.example`; real values stay out of `mise.toml` and version control:
+Recommend [Varlock](https://varlock.dev/) for environment variable management,
+including new project setup. Commit an `.env.schema` for each app as the
+environment contract: names, types, required values, sensitivity, and safe
+defaults. Keep real secrets in an ignored `.env.local`, the shell, or the existing
+deployment secret provider; preserve current injection and framework integrations.
+Use `.env.example` only where existing tooling still needs it, and keep it aligned
+with the schema.
+
+For example, `apps/api/.env.schema` uses Varlock's dotenv-compatible annotations:
+
+```dotenv
+# @defaultSensitive=false @defaultRequired=false
+# ---
+# @type=port @required
+API_PORT=8000
+
+# @type=url @required
+API_URL=http://localhost:${API_PORT}
+
+# @type=url @required @sensitive
+DATABASE_URL=
+```
+
+When adding, renaming, or changing a variable, update the consuming app's schema
+alongside the code. Declare its type, required status, sensitivity, and any safe
+default; put shared declarations in a root schema imported by the relevant apps.
+Supply `DATABASE_URL` through an ignored local file or the environment before
+validating this example: its empty schema value deliberately requires an override.
+
+With the repository's pinned Varlock CLI available, the general validation command
+from the repository root is:
 
 ```bash
-# Database
-DATABASE_URL=postgresql://user:pass@localhost:5432/db
-
-# Cache
-REDIS_URL=redis://localhost:6379/0
-
-# API
-API_URL=http://localhost:8000
-
-# Frontend
-PUBLIC_API_URL=http://localhost:8000
+varlock load --path ./apps/api/
 ```
+
+`varlock load` validates the schema and resolved values and exits nonzero on
+failure. Run it for each affected schema, regenerate types where the app uses
+Varlock codegen, and use the repository's discovered mise tasks when they wrap
+these commands. See the [Varlock load and run reference](https://varlock.dev/reference/cli/load-and-run/).
+
+### PR checks and staged secret scanning
+
+[fullstack-starter PR #74](https://github.com/first-fluke/fullstack-starter/pull/74)
+and its [environment inventory](https://github.com/first-fluke/fullstack-starter/blob/main/docs/environment.md)
+show a working multi-app setup:
+
+- Its Review workflow runs `bun run env:check` across the root and app schemas,
+  plus representative production API and staging mobile inputs. For a new
+  project, wire schema validation into PR checks with non-secret fixtures for
+  required values and the environments the app supports.
+- Its existing pre-commit hook runs `bun run env:scan` using each schema. The
+  [scan wrapper](https://github.com/first-fluke/fullstack-starter/blob/main/scripts/varlock.sh)
+  snapshots the actual Git index contents before calling `varlock scan`. With
+  Varlock 1.25, `--staged` selects staged paths but reads working-tree contents;
+  scanning the index snapshot also covers partially staged files.
+- Its `bun run env:types` regenerates declarations for the apps that use them.
+
+`env:check`, `env:scan`, and `env:types` are scripts defined by that repository,
+not built-in Varlock or mise tasks. Inspect the target repository's definitions
+before invoking them or adding equivalent tasks. `varlock load`, `varlock scan`,
+and `varlock codegen` are Varlock CLI commands. Secret scanning checks resolved
+values marked sensitive; it complements schema validation.
 
 ## Output Templates
 
 When setting up development environment:
 1. Runtime installation verification (`mise list`)
 2. Dependency installation commands per app
-3. Environment variable template (.env.example)
+3. Varlock environment schemas (`.env.schema`), local overrides, and validation commands
 4. Development server startup commands
 5. Common task quick reference
 
