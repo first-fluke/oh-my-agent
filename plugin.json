@@ -23,10 +23,10 @@
   "extensions": {
     "com.firstfluke.oma": {
       "entries": [
-        "./com.firstfluke.oma/agents",
-        "./com.firstfluke.oma/workflows",
-        "./com.firstfluke.oma/rules",
-        "./com.firstfluke.oma/oma-config.yaml"
+        "./.agents/agents",
+        "./.agents/workflows",
+        "./.agents/rules",
+        "./.agents/oma-config.yaml"
       ]
     },
     "com.github.copilot": {}
