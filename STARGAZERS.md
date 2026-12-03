@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1496)
+## Current (1498)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -787,6 +787,7 @@ summaries to spot which persona is churning.
 - @kimyejoon — 2026-04-25
 - @Kimym123 — 2026-04-24
 - @KIMYOUNGGWANG — 2026-04-27
+- @kindolf83 — 2026-12-03
 - @KingofSealion — 2026-11-13
 - @kipphan — 2026-02-15
 - @kippsterr — 2026-03-19
@@ -1455,6 +1456,7 @@ summaries to spot which persona is churning.
 - @YangOng-md — 2026-05-17
 - @ydever — 2026-07-22
 - @ydh1121 — 2026-11-12
+- @yekong800 — 2026-12-03
 - @yeolwoosung — 2026-04-22
 - @yeongkyuyoon — 2026-11-13
 - @YeongSeokJeong — 2026-04-28
