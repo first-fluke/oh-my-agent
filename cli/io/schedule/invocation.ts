@@ -36,6 +36,12 @@ export function resolveScheduleInvocation(
 ): ScheduleInvocation | null {
   const current = resolveOmaInvocation();
   if (stable(current)) return current;
+  if (
+    current.command === "oma" &&
+    /(?:^|[\\/])oma(?:\.exe)?$/.test(process.execPath) &&
+    !isTransientPath(process.execPath)
+  )
+    return { command: process.execPath, prefixArgs: [] };
   if (registered) {
     const commandIndex = registered.findIndex(
       (arg) => arg === "schedule" || arg === "schedule:run",

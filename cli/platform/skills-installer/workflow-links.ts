@@ -300,7 +300,10 @@ export function installZcodeWorkflowCommands(
   const skipped: string[] = [];
   const workflowsDir = resolve(installRoot, ".agents", "workflows");
   const commandsDir = resolve(targetRoot, ".zcode", "commands");
-  if (!canProjectSource(installRoot, commandsDir, workflowsDir))
+  if (
+    safeGetInstallMode() === "global" &&
+    !canProjectSource(installRoot, commandsDir, workflowsDir, true)
+  )
     return { created, skipped: [".zcode/commands (transient source)"] };
   const names = availableWorkflowNames(
     installRoot,
@@ -421,7 +424,11 @@ export function installCopilotWorkflowPrompts(
 ): void {
   const workflowsDir = join(sourceDir, ".agents", "workflows");
   const promptsRoot = join(installRoot, ".github", "prompts");
-  if (!canProjectSource(sourceDir, promptsRoot, workflowsDir)) return;
+  if (
+    safeGetInstallMode() === "global" &&
+    !canProjectSource(sourceDir, promptsRoot, workflowsDir, true)
+  )
+    return;
   const names = availableWorkflowNames(
     sourceDir,
     listWorkflowNames(workflowsDir),

@@ -187,6 +187,31 @@ describe("link preserves global skill and workflow sources", () => {
     expect(readFileSync(unavailable, "utf8")).toContain("needs oma-docs");
   });
 
+  it("distinguishes a separate Git directory from a linked worktree and ignores inherited Git overrides", () => {
+    const separate = join(scratch, "separate-checkout");
+    execFileSync("git", [
+      "init",
+      "--quiet",
+      "--separate-git-dir",
+      join(scratch, "metadata"),
+      separate,
+    ]);
+    seed(separate);
+    run(separate);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(separate, ".agents", "skills", skill),
+    );
+    vi.stubEnv("GIT_DIR", join(main, ".git"));
+    vi.stubEnv("GIT_COMMON_DIR", join(main, ".git"));
+    vi.stubEnv("GIT_WORK_TREE", main);
+    run(linked);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(separate, ".agents", "skills", skill),
+    );
+  });
+
   it("refreshes ordinary checkouts and a deliberate stable global install", () => {
     run(main);
     const other = join(scratch, "installed");

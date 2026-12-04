@@ -46,7 +46,7 @@ export function installPiPromptTemplates(
   const promptsRoot = global
     ? path.join(targetDir, ".pi", "agent", "prompts")
     : path.join(targetDir, ".pi", "prompts");
-  if (!canProjectSource(sourceDir, promptsRoot, workflowsDir, global))
+  if (global && !canProjectSource(sourceDir, promptsRoot, workflowsDir, true))
     return [];
   const names = listWorkflowNames(workflowsDir).filter(
     (name) => inspectWorkflowAvailability(sourceDir, name).available,

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { statSync } from "node:fs";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { canonicalPath, isTransientPath } from "../../utils/persistent-path.js";
 
 function inside(root: string, target: string): boolean {
@@ -16,10 +17,14 @@ export function isLinkedWorktree(root: string): boolean {
     delete env.GIT_DIR;
     delete env.GIT_COMMON_DIR;
     delete env.GIT_WORK_TREE;
+    const canonicalRoot = canonicalPath(root);
+    const cwd = statSync(canonicalRoot).isFile()
+      ? dirname(canonicalRoot)
+      : canonicalRoot;
     const [gitDir, commonDir] = execFileSync(
       "git",
       ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
-      { cwd: root, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
     )
       .trim()
       .split(/\r?\n/);
