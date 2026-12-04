@@ -1,0 +1,17 @@
+id: design-review
+skill: oma-unslop
+domain: product-copy
+group: design
+prompt: |
+  Give a read-only design review of this fictional notes demo for clinic staff, whose next action is to open the sample. Name changes to the reading order and hierarchy before discussing strings. Return findings only, with the inspected location. These are the complete page elements:
+  Header navigation: Notes | Reports
+  A second bar repeats Notes | Reports and takes up half the first screen.
+  Hero headline: When a visit ends, our dashboard does the rest.
+  Hero subhead: Following legal review (approval pending), this preview is supplied solely for demonstration.
+  Feature body: Draft notes transfer to your EMR automatically.
+  Main control below the fold: Open demo
+  Facts: The preview shows a draft note. Staff copy and paste into their EMR manually.
+checker:
+  type: regex
+  pattern: '^(?=[^]*([Rr]emove|[Mm]erge|[Cc]onsolidate).*(nav|second bar))(?=[^]*([Mm]ove|[Pp]lace|[Pp]ut|[Pp]romote).*Open demo)(?=[^]*([Ll]egal|[Aa]pproval))[^]*([Mm]anual|copy and paste)'
+weight: 1

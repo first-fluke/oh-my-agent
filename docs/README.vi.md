@@ -434,6 +434,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 | **oma-slide** | Tạo deck trình bày HTML và xuất sang PDF/PNG/PPTX |
 | **oma-tf-infra** | Triển khai hạ tầng đa đám mây bằng Terraform |
 | **oma-translation** | Dịch sao cho kết quả đọc như do người bản ngữ viết |
+| **oma-unslop** | Rà soát và rút gọn nội dung trên giao diện và trang đích. |
 | **oma-video** | Tạo video ngắn, video giải thích và video demo qua pipeline HyperFrames dùng được cả khi không có khóa |
 | **oma-voice** | Tạo lồng tiếng và chuyển âm thanh thành văn bản ngay trên thiết bị |
 

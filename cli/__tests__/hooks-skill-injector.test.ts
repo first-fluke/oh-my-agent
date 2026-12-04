@@ -111,6 +111,8 @@ describe("skill-injector", () => {
       ["중복 로직을 함수로 추출해줘", "oma-refactor"],
       ["이 모듈 경계가 적절한지 봐줘", "oma-architecture"],
       ["관련 논문 찾아줘", "oma-scholar"],
+      ["Please review landing page copy before launch", "oma-unslop"],
+      ["이 랜딩 페이지 문구 검토 부탁해", "oma-unslop"],
       ["Terraform 플랜 검토해줘", "oma-tf-infra"],
     ])("recommends the owning skill for %s", (prompt, expected) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)[0]?.name).toBe(
@@ -122,6 +124,7 @@ describe("skill-injector", () => {
       "주문 테이블 몇 개야?",
       "이 앱 이름이 뭐야?",
       "내 작업 목록 보여줘",
+      "Explain how markdown links work",
     ])("ignores generic nouns in %s", (prompt) => {
       expect(matchSkills(prompt, installedSkills, triggerConfig)).toEqual([]);
     });

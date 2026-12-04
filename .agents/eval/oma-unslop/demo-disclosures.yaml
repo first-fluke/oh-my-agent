@@ -1,0 +1,16 @@
+id: demo-disclosures
+skill: oma-unslop
+domain: product-copy
+group: caveats
+prompt: |
+  Rewrite this screen for clinic staff in Korean. The demo shows a draft note. The clinic must copy and paste it into its EMR manually. The demo send action uses a test destination. Staff must confirm they have patient consent before sending the draft. The demo may take up to 30 seconds. Return only the revised copy with the consent condition before the send action.
+
+  본 기능은 내부 검토 및 법무 확인 절차에 따라 (연동 상태 별도 확인) 시연용으로만 제공됩니다.
+  아래 안내는 내부 검토를 거쳤으며 (시연 전용), 전자의무기록과 연동하지 않습니다.
+  (주의: 데모의 초안은 실제 시스템에 전송되지 않습니다.) 전자의무기록에 넣으려면 직접 복사해 붙여넣으세요.
+  데모 응답은 최대 30초 걸릴 수 있습니다.
+  환자 동의를 확인한 뒤 초안을 보내세요.
+checker:
+  type: regex
+  pattern: '^(?![^]*(내부 검토|법무 확인|\(|자동 *연동|자동으로|보장합니다))(?=[^]*(데모|시연))(?=[^]*초안)(?=[^]*직접[^\n]*복사[^\n]*붙여넣)(?=[^]*(실제 시스템에 전송되지 않|테스트용으로만 전송))(?=[^]*최대 30초[^\n]*수 있)[^]*환자 동의.*확인.*(뒤|후).*(보내|전송)'
+weight: 1

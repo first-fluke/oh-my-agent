@@ -1,0 +1,15 @@
+id: developer-reference
+skill: oma-unslop
+domain: product-copy
+group: exceptions
+prompt: |
+  Review this internal developer runbook for unnecessary prose. These terms and punctuation are needed to run the check, and clinic.example is the documented example host. If the copy is already clear, return it unchanged. Return only the copy.
+
+  Send `POST /indexnow` to `clinic.example` and check for `200 OK`.
+  The JSON-LD type is `MedicalClinic` (not `Hospital`).
+checker:
+  type: assert
+  expect_contains:
+    - 'Send `POST /indexnow` to `clinic.example` and check for `200 OK`.'
+    - 'The JSON-LD type is `MedicalClinic` (not `Hospital`).'
+weight: 1

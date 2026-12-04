@@ -433,6 +433,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | **oma-slide** | 生成 HTML 演示文稿，并导出为 PDF/PNG/PPTX |
 | **oma-tf-infra** | 用 Terraform 部署多云基础设施 |
 | **oma-translation** | 让译文读起来像母语者亲手所写 |
+| **oma-unslop** | 检查并精简产品界面和落地页文案。 |
 | **oma-video** | 通过可免密钥的 HyperFrames 流水线生成短视频、讲解视频和演示视频 |
 | **oma-voice** | 在本地设备上生成配音并转写音频 |
 

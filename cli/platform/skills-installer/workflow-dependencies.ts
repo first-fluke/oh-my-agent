@@ -43,6 +43,7 @@ export const WORKFLOW_DEPENDENCIES: Readonly<
     required: ["oma-pm", "oma-qa"],
     conditional: ["oma-refactor", "oma-scm"],
   },
+  unslop: { required: ["oma-unslop"], conditional: [] },
   video: {
     required: ["oma-video"],
     conditional: ["oma-image", "oma-voice", "oma-slide"],

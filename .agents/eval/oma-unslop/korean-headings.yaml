@@ -1,0 +1,15 @@
+id: korean-headings
+skill: oma-unslop
+domain: product-copy
+group: wording
+prompt: |
+  Rewrite these headings and the evidence link for a Korean landing page. The sections show patient FAQs, a draft note, and instructions for sending an appointment request. The report compares measurements before and after a site migration. Preserve the section order, three Markdown headings and link URL. Return only the revised copy.
+
+  ## 환자가 묻는 순간, 우리 홈페이지가 답합니다
+  ## 진료가 끝나면, 기록 정리가 시작됩니다
+  ## 예약이 필요할 때, 우리 서비스가 도와드립니다
+  [예시 사이트로 이전한 기관의 실측 결과 자세히 보기](/reports/migration)
+checker:
+  type: regex
+  pattern: '^(?!(?:[^]*## [^\n]*,){2})(?![^]*이전한 기관의 실측 결과)(?=[^]*## [^\n]*질문)(?=[^]*## [^\n]*기록[^\n]*초안)(?=[^]*## [^\n]*예약[^\n]*요청)[^]*\[[^\]\n]{2,18}\]\(/reports/migration\)'
+weight: 1

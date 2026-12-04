@@ -88,7 +88,7 @@ route, project constraints, observed checks, and unresolved limits recorded.
    incumbent stack, languages, brand preservation, and applicable verification.
 2. Use `resources/external-design-skills.md` to select and load the supplier for
    this operation. Follow its relevant instructions and support files.
-3. Apply the result to the requested decision or artifact. Update `DESIGN.md`
+3. Apply the result to the requested decision or artifact. For product and landing-page copy, use the page-level step in `resources/execution-protocol.md` before handoff. Update `DESIGN.md`
    only when the visual system changes; use its local specification and semantic
    token contract. Optional Stitch/getdesign inputs remain project references.
 4. Check the affected result using `resources/checklist.md`. Hand implementation

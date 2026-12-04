@@ -56,7 +56,7 @@ After installing, run `oma doctor`. [Your first 5 minutes](#your-first-5-minutes
 | | What it gives you | Try it |
 |---|---|---|
 | **12 specialist roles** | PM, architect, backend, frontend, mobile, database and infra engineers, QA reviewer, debugger, refactorer, docs curator, researcher ([meet them](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **21 workflows** | Slash commands from `/brainstorm` and `/plan` to `/review`, `/debug` and `/scm`. The five persistent modes also start when a plain request names them | "ultrawork: add rate limiting" |
+| **22 workflows** | Slash commands from `/brainstorm` and `/plan` to `/review`, `/debug` and `/scm`. The five persistent modes also start when a plain request names them | "ultrawork: add rate limiting" |
 | **32 skills** | Domain know-how that loads only when a task needs it: UI, APIs, schemas, Terraform, CI, security, git, observability | loads by itself, e.g. "add a Terraform S3 bucket" |
 | **Files you can open** | Plans, design docs, API contracts, ADRs, bug notes, per-agent results, security evidence, HTML explainers, recaps | `ls .agents/results` |
 | **Research and content** | Cited search, market research, papers, slide decks, MP4 videos, images, local voice, PDF/HWP to Markdown | `/video`, `/convert` |
@@ -212,7 +212,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 **Measured, with caveats.** In the [benchmark](https://github.com/first-fluke/oh-my-agent/blob/main/benchmarks/README.md) (one prompt, Claude Code with five different add-on setups including plain, `claude-opus-4-6`, one build each), oma scored 80.6 against 70.7 for plain Claude Code, at 1.7x the cost ($4.04 vs $2.37) and 1.8x the time.
 
 <details>
-<summary>All 21 workflows</summary>
+<summary>All 22 workflows</summary>
 
 | Command | What it does |
 |---------|--------------|
@@ -235,6 +235,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/security` | Scans source, agent skills, and MCP components, validates findings, and sets up CI gates |
 | `/stack-set` | Detects your tech stack and generates stack-specific references for domain skills |
 | `/ultrawork` | Five phases (PLAN, IMPL, VERIFY, REFINE, SHIP), each review in a fresh reviewer session (persistent) |
+| `/unslop` | Review or tighten UI, landing-page, and draft copy |
 | `/video` | Turns a brief into a finished MP4 through a key-optional pipeline |
 | `/work` | Canonical multi-agent team workflow: loads or creates a plan, runs specialists in parallel, verifies tasks, and runs QA review (persistent) |
 
@@ -426,6 +427,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 | **oma-slide** | Generates HTML presentation decks and exports them to PDF/PNG/PPTX. |
 | **oma-tf-infra** | Provisions multi-cloud infrastructure with Terraform. |
 | **oma-translation** | Translates so the result reads like a native speaker wrote it. |
+| **oma-unslop** | Reviews and tightens product UI and landing-page copy. |
 | **oma-video** | Generates short-form, explainer, and demo videos through a key-optional HyperFrames pipeline. |
 | **oma-voice** | Generates voiceovers and transcribes audio on-device. |
 

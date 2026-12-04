@@ -54,6 +54,13 @@ evidence limit, not evidence that the reference was inspected.
 Resolve only unanswered choices that materially affect the requested result.
 Existing direction and authorization are sufficient when they answer the choice.
 
+### Page-level copy review
+
+For product screens and landing pages with new or reviewed copy, apply
+[copy review](../../_shared/core/copy-review.md) to the whole page before deciding
+which headings, navigation and actions to keep. Carry recommendations into the
+audit or design handoff. Reuse findings already recorded for the same draft.
+
 ## 4. Produce the project contract
 
 For an authorized design-system change, create or update `DESIGN.md` using

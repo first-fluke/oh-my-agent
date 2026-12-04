@@ -46,6 +46,7 @@
     "./skills/oma-slide",
     "./skills/oma-tf-infra",
     "./skills/oma-translation",
+    "./skills/oma-unslop",
     "./skills/oma-video",
     "./skills/oma-voice"
   ],

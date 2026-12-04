@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.1.6",
-  "description": "32 skills and 13 specialist agents that plan, build in parallel, review, and debug.",
+  "description": "33 skills and 13 specialist agents that plan, build in parallel, review, and debug.",
   "author": {
     "name": "First Fluke"
   },
@@ -41,6 +41,7 @@
     "./skills/oma-slide",
     "./skills/oma-tf-infra",
     "./skills/oma-translation",
+    "./skills/oma-unslop",
     "./skills/oma-video",
     "./skills/oma-voice"
   ],

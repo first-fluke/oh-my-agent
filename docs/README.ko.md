@@ -57,7 +57,7 @@ oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전�
 | | 제공하는 것 | 써 보기 |
 |---|---|---|
 | **전문 역할 12개** | PM, 아키텍트, 백엔드·프런트엔드·모바일·데이터베이스·인프라 엔지니어, QA 리뷰어, 디버거, 리팩터러, 문서 큐레이터, 리서처([팀 소개](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **워크플로우 21개** | `/brainstorm`, `/plan`부터 `/review`, `/debug`, `/scm`까지의 슬래시 커맨드. persistent 모드 다섯 가지는 평범한 요청에서 이름을 부르는 것으로도 시작됩니다 | "ultrawork: add rate limiting" |
+| **워크플로우 22개** | `/brainstorm`, `/plan`부터 `/review`, `/debug`, `/scm`까지의 슬래시 커맨드. persistent 모드 다섯 가지는 평범한 요청에서 이름을 부르는 것으로도 시작됩니다 | "ultrawork: add rate limiting" |
 | **스킬 32개** | 태스크에 필요할 때만 불러오는 도메인 노하우: UI, API, 스키마, Terraform, CI, 보안, git, 관측성 | 저절로 불러옴. 예: "add a Terraform S3 bucket" |
 | **직접 열어 볼 수 있는 파일** | 계획, 설계 문서, API 계약, ADR, 버그 노트, 에이전트별 결과, 보안 증거, HTML 설명서, 리캡 | `ls .agents/results` |
 | **리서치와 콘텐츠** | 출처가 달린 검색, 시장 조사, 논문, 슬라이드 덱, MP4 영상, 이미지, 로컬 음성, PDF/HWP를 Markdown으로 변환 | `/video`, `/convert` |
@@ -216,7 +216,7 @@ oma install --preset frontend --yes
 **측정 결과와 유의사항.** [벤치마크](../benchmarks/README.md)(프롬프트 하나, 아무것도 더하지 않은 구성을 포함해 애드온 구성이 서로 다른 Claude Code 다섯 개, `claude-opus-4-6`, 구성당 빌드 1회)에서 oma는 80.6점으로 순수 Claude Code의 70.7점보다 높았지만, 비용은 1.7배($4.04 대 $2.37), 시간은 1.8배가 들었습니다.
 
 <details>
-<summary>워크플로우 21개 전체</summary>
+<summary>워크플로우 22개 전체</summary>
 
 | 커맨드 | 하는 일 |
 |---------|--------------|
@@ -239,6 +239,7 @@ oma install --preset frontend --yes
 | `/security` | 소스, 에이전트 스킬, MCP 구성 요소를 스캔하고 발견 사항을 검증한 뒤 CI 게이트를 설정 |
 | `/stack-set` | 기술 스택을 감지해 도메인 스킬용 스택별 레퍼런스를 생성 |
 | `/ultrawork` | 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP), 리뷰마다 새 리뷰어 세션에서 실행 (persistent) |
+| `/unslop` | 제품 화면, 랜딩 페이지, 초안의 문구를 검토하고 다듬습니다 |
 | `/video` | 키 없이도 동작하는 파이프라인으로 브리프를 완성된 MP4로 제작 |
 | `/work` | PM 계획과 QA 리뷰를 곁들여 여러 도메인에 걸친 프로젝트에서 여러 에이전트를 조율 (persistent) |
 
@@ -431,6 +432,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 | **oma-slide** | HTML 프레젠테이션 덱을 생성하고 PDF/PNG/PPTX로 내보냄 |
 | **oma-tf-infra** | Terraform으로 멀티 클라우드 인프라를 프로비저닝 |
 | **oma-translation** | 원어민이 쓴 것처럼 읽히도록 번역 |
+| **oma-unslop** | 제품 화면과 랜딩 페이지의 문구를 검토하고 다듬습니다. |
 | **oma-video** | 키 없이도 동작하는 HyperFrames 파이프라인으로 숏폼, 설명 영상, 데모 영상 생성 |
 | **oma-voice** | 온디바이스로 보이스오버를 생성하고 오디오를 텍스트로 변환 |
 

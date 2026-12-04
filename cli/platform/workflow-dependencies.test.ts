@@ -105,6 +105,33 @@ describe("workflow selective-install requirements", () => {
     ).toHaveLength(names.length);
   });
 
+  it("exposes /unslop only where its review skill is installed", () => {
+    const f = fixture(true);
+    const source = ".agents/workflows/unslop.md";
+    expect(
+      inspectWorkflowAvailability(f.root, "unslop").missingRequired,
+    ).toEqual(["oma-unslop"]);
+    expect(
+      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["unslop"])
+        .created,
+    ).toEqual([]);
+
+    cpSync(
+      join(repository, ".agents", "skills", "oma-unslop"),
+      join(f.root, ".agents", "skills", "oma-unslop"),
+      { recursive: true },
+    );
+    expect(
+      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["unslop"])
+        .created,
+    ).toEqual([".claude/skills/unslop", ".codex/skills/unslop"]);
+    for (const vendor of ["claude", "codex"]) {
+      expect(
+        readFileSync(join(f.root, `.${vendor}/skills/unslop/SKILL.md`), "utf8"),
+      ).toBe(readFileSync(join(repository, source), "utf8"));
+    }
+  });
+
   it("re-enables docs after adding its one missing frontend prerequisite", () => {
     const f = fixture(true);
     const selected = PRESETS.frontend ?? [];

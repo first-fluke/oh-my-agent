@@ -4,7 +4,7 @@
 
 oh-my-agent turns Claude into a team. A planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 
-This plugin adds 32 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
+This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
 
 ## Agents
 
@@ -54,6 +54,7 @@ This plugin adds 32 skills and 13 specialist agents. Claude loads a skill only w
 - **oma-slide** Create, import, revise, or export presentation decks through the OMA slide CLI or the ppt-master route. Use for HTML slides, editable PPTX, and PDF, PNG, or PPTX deck delivery.
 - **oma-tf-infra** Create or review Terraform infrastructure and plans. Use for cloud resources, IAM, networking, state management, and infrastructure changes.
 - **oma-translation** Translate or revise localized UI strings and prose while preserving meaning, terminology, placeholders, and structure.
+- **oma-unslop** Review or tighten copy for product screens, landing pages, and prose. Check page hierarchy, repetitive phrasing, and defensive copy against the audience and next action.
 - **oma-video** Create videos through the OMA video CLI, or analyze and edit existing clips with media tools. Use for frame extraction, visual analysis, silence cuts, dubbing assembly, sound effects, scripts, and composition; audio-only work uses oma-voice.
 - **oma-voice** Generate or transcribe speech with Voicebox or VoiceStudio, or process existing audio locally. Use for narration, transcripts, timed speech, and loudness conversion; video editing uses oma-video.
 

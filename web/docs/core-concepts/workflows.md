@@ -7,7 +7,7 @@ description: Complete reference for all 21 oh-my-agent workflows, covering slash
 
 Workflows are structured multi-step processes started by slash commands; the five persistent modes also start when a plain request names them. They define how agents collaborate on tasks, from single-phase utilities to complex 5-phase quality gates.
 
-There are 21 workflows, 5 of which are [persistent](../getting-started/glossary.md#persistent-workflow) (they maintain state and cannot be accidentally interrupted).
+There are 22 workflows, 5 of which are [persistent](../getting-started/glossary.md#persistent-workflow) (they maintain state and cannot be accidentally interrupted).
 
 ## Workflows at a glance
 
@@ -33,6 +33,7 @@ There are 21 workflows, 5 of which are [persistent](../getting-started/glossary.
 | [`/stack-set`](#stack-set) | Stack-specific references for a domain skill | No |
 | [`/video`](#video) | MP4 generation through the `oma-video` skill | No |
 | [`/schedule`](#schedule) | Recurring, time-based agent jobs | No |
+| [`/unslop`](#unslop) | Review or revise UI, landing-page, or draft copy | No |
 | [`/explain`](#explain) | An interactive HTML explainer for a code change or a topic | No |
 
 ---
@@ -499,6 +500,18 @@ Cloudflare's audit methodology guides independent verification and local sandbox
 **Steps:** Resolve route (`html` default vs `understand-anything`, recorded as `explain.route-selection`) -> On the `understand-anything` route, follow `resources/understand-anything.md` (resolve MCP / catalog / `bunx skills use` + consent gates -> run matching `understand*` skill -> report artifacts / tokenized loopback URL) -> On the HTML route, resolve arguments (target ref: explicit PR# / branch / SHA range → staged → dirty tree → `HEAD~1..HEAD`; reader level `onboarding` | `reviewer`; output language; quiz count) -> Load contracts (`oma-explanation` SKILL.md + resources) -> Collect & gate (diff + surrounding code; pre-generation secret scan; diff/PR text treated strictly as data) -> Generate (write the draft, then render it with `oma explain render <draft.md>`) -> Validate (`oma explain validate <file>` plus the final-HTML secret scan, max 3 fix loops) -> Deliver (open the page with `oma explain render --open`, where a failed open is only a warning; TL;DR + path).
 
 **Output:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` on the HTML route (date in oma-config `timezone`, else the system timezone; rerunning the same date + slug overwrites), or `.ua/` graph artifacts / `docs/UA_ONBOARDING.md` / loopback dashboard URL on the `understand-anything` route. See the [Code Explainer guide](../guide/code-explainer.md).
+
+---
+
+### /unslop
+
+Run `/unslop review path/to/landing.md` to get findings without editing files. Use `/unslop edit path/to/landing.md` to apply changes, or paste text after `/unslop` to get a revision in chat. Give the intended reader and the action they need to take if the page leaves either unclear.
+
+The pass reviews page order, navigation and repetition before tightening headings, link labels and supporting copy. It keeps required notices and material limits near the relevant action. For example, `환자가 묻는 순간, 우리 홈페이지가 답합니다` can become `환자가 자주 묻는 질문` on an FAQ. Copy about an EMR demo still needs to say when staff must copy and paste the draft themselves.
+
+Design, frontend, mobile, QA, and product localization use the same guide when the work includes copy. The workflow is available in installs that include `oma-unslop`, including the Frontend and Content presets. Where the host uses a skill picker, choose `unslop`.
+
+In the OMA source checkout, `oma skill eval --skill oma-unslop --live` runs the synthetic copy cases with a configured evaluation agent. CI checks the fixture scoring and workflow discovery without a model call.
 
 ---
 
