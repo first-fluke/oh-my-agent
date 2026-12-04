@@ -94,8 +94,19 @@ beforeEach(() => {
   fixture.noGit = false;
   scratch = mkdtempSync(join(process.cwd(), ".oma-link-persistence-"));
   temporary = mkdtempSync(join(tmpdir(), "oma-link-transient-"));
-  execFileSync("git", ["init", "--quiet", scratch]);
   fixture.home = join(scratch, "home");
+  mkdirSync(fixture.home);
+  vi.stubEnv("HOME", fixture.home);
+  vi.stubEnv("USERPROFILE", fixture.home);
+  vi.stubEnv("OMA_HOME", join(fixture.home, ".oma"));
+  vi.stubEnv("OMA_STATE_HOME", join(scratch, "state"));
+  vi.stubEnv("XDG_CONFIG_HOME", join(fixture.home, ".config"));
+  vi.stubEnv("GIT_CONFIG_GLOBAL", join(fixture.home, ".gitconfig"));
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  vi.stubEnv("GIT_DIR", undefined);
+  vi.stubEnv("GIT_COMMON_DIR", undefined);
+  vi.stubEnv("GIT_WORK_TREE", undefined);
+  execFileSync("git", ["init", "--quiet", scratch]);
   main = join(scratch, "checkout");
   linked = join(scratch, "linked");
   mkdirSync(main);
@@ -124,10 +135,6 @@ beforeEach(() => {
   seed(linked);
   seed(temporary);
   mkdirSync(globalSkills(), { recursive: true });
-  vi.stubEnv("HOME", fixture.home);
-  vi.stubEnv("USERPROFILE", fixture.home);
-  vi.stubEnv("OMA_HOME", join(fixture.home, ".oma"));
-  vi.stubEnv("OMA_STATE_HOME", join(scratch, "state"));
 });
 afterEach(() => {
   _resetInstallContext();
