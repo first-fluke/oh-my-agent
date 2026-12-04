@@ -1204,6 +1204,16 @@
         ]
       }
     },
+    "oma-unslop": {
+      "keywords": {
+        "en": [
+          "review landing page copy",
+          "tighten product copy",
+          "remove filler from copy"
+        ],
+        "ko": ["랜딩 페이지 문구 검토", "제품 문구 다듬어줘", "화면 문구 검토"]
+      }
+    },
     "oma-video": {
       "keywords": {
         "*": ["oma-video", "remotion", "shorts", "reels", "screencast"],

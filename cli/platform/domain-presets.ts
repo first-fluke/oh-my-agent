@@ -8,6 +8,7 @@ export const DOMAIN_PRESETS = {
       "oma-brainstorm",
       "oma-design",
       "oma-frontend",
+      "oma-unslop",
       "oma-pm",
       "oma-qa",
       "oma-orchestration",

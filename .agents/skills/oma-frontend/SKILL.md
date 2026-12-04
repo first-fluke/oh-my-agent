@@ -74,7 +74,7 @@ Build, modify, and verify React/Next.js or Angular TypeScript user interfaces th
 3. Read the existing components, routes, hooks, styles, tokens, i18n keys, APIs, and shadcn availability before adding components or utilities.
 4. Decide whether the work belongs in Server Components, Client Components, wrappers, hooks, or styles.
 5. For a specialized visual capability, use `resources/specialized-visual-implementation.md`. For affected motion, touch, component feedback, or interaction performance, use `../_shared/ui-interaction-quality.md`. Ordinary UI work does not preload these paths.
-6. Implement the UI, state, styles, validation (form and data contracts through zod, form, and API schemas), and integration.
+6. Implement the UI, state, styles, validation (form and data contracts through zod, form, and API schemas), and integration. For changed product or landing-page copy, apply `../_shared/core/copy-review.md` to the affected page and states.
 7. Select the project's relevant frontend checks (typically lint, typecheck, tests, and browser/responsive checks of desktop and mobile behavior when the UI changes). Run them only when the user or the active workflow requires it; otherwise report what was not verified.
 8. Check the applicable checklist items and summarize the changed UI behavior, what was verified, and what was not.
 

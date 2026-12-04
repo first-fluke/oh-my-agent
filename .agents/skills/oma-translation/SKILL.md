@@ -37,7 +37,7 @@ structure.
 ### Dependencies
 - Target profile: `resources/lang/{code}.md`, if one exists.
 - `resources/translation-rubric.md` for substantive content or review.
-- Selected external prose-style skills for English and Korean; loading and execution
+- Selected external prose-style skills for English and Korean outside the product copy route; loading and execution
   are defined in `resources/style-skills.md`.
 - Shared prose diagnostics and translation exceptions for other target languages.
 - Existing siblings and glossary when translating into a project.
@@ -51,7 +51,7 @@ structure.
 - A profile exists -> load it; its target-language rules take precedence over shared guidance.
 - A locale variant is required -> resolve it before drafting.
 - No profile exists -> use shared guidance and note that limit once.
-- A short independent UI string with established siblings -> use protected-syntax and sibling checks; the full prose review is optional.
+- A short independent UI string with established siblings -> use the product copy guide in context with protected-syntax and sibling checks. Review page order only when page context is available.
 - Long prose, documentation, marketing copy, mixed tables/code, or review mode -> use the rubric.
 - Ambiguous meaning that changes the result -> ask one targeted question or flag the choice.
 - Diff-sync -> modify only source-touched equivalents, located by headings and surrounding context, not line number.
@@ -145,7 +145,8 @@ the suggested revision only when warranted, and the evidence for each finding.
 1. Identify the source, target locale, content type, and mode (translate, review, or
    diff-sync). Protect exact tokens first: placeholders, code, URLs, keys, and structural markers.
 2. Load the one applicable language profile and relevant siblings; load the rubric for substantive
-   content or review. For substantive prose, select by the **target** BCP 47 primary subtag:
+   content or review. For product UI or landing-page copy, select `../_shared/core/copy-review.md`
+   as the style pass. For other substantive prose, select by the **target** BCP 47 primary subtag:
    - `en` (including regional variants): load `resources/style-skills.md` and resolve `humanizer`.
    - `ko` (including regional variants): load that resource and resolve `humanize-korean`.
    - Other languages: load `../_shared/core/anti-ai-prose.md` with
@@ -154,8 +155,10 @@ the suggested revision only when warranted, and the evidence for each finding.
    `translation.route-selection` per `../_shared/runtime/route-selection.md`
    (style skill, target subtag that selected it, and `translation_voice`).
 3. Infer and draft per Translation method.
-4. Apply the selected style implementation to the draft, preserving review-only mode
-   and translation fidelity, then run Verification, including diff-sync scope.
+4. Apply the selected style pass to the target draft before Verification. For product copy,
+   read the localized page or flow with its siblings when available. Preserve source facts,
+   terminology, disclosures, placeholders, URLs, keys, and markup. Flag layout or source-copy
+   changes as findings unless the user authorized those edits. Keep review-only and diff-sync scope.
 5. Emit the requested translation, patch, or evidence-backed review. State a material
    context limitation.
 
@@ -175,6 +178,7 @@ intermediate files stay in a writable scratch workspace.
 ## References
 
 - Translation rubric: `resources/translation-rubric.md` (load for substantive content or review)
+- Product copy review: `../_shared/core/copy-review.md` (product UI and landing-page localization)
 - Selected style skills: `resources/style-skills.md` (English or Korean substantive prose)
 - Common prose diagnostics: `../_shared/core/anti-ai-prose.md` (other target languages, with translation exceptions when prose style needs review)
 - Translation exceptions and grammar diagnostics: `resources/anti-ai-patterns.md` (other target languages, with common diagnostics when prose style needs review)

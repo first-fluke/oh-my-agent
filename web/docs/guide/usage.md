@@ -261,6 +261,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 | `/architecture` | Non-persistent | Architecture diagnosis, comparison, and decision records | Reviewing boundaries or choosing an architecture |
 | `/convert` | Non-persistent | Route document conversion to the appropriate skill | Converting HWP/HWPX or PDF source files |
 | `/docs` | Non-persistent | Documentation verification and diff-targeted sync proposals | Checking docs against the current codebase |
+| [`/unslop`](../core-concepts/workflows.md#unslop) | Non-persistent | Review the whole page, then tighten copy | Product UI, landing pages, and drafts |
 | `/explain` | Non-persistent | Generate an offline HTML explainer for a code change or a topic, validate it with `oma explain validate`, and open it with `oma explain render --open` | Teaching a diff, PR, branch, or commit range, or explaining a topic |
 | `/recap` | Non-persistent | Summarize work across supported AI tool histories | Daily or period retrospectives |
 | `/schedule` | Non-persistent | Register recurring agent jobs | Nightly recaps, scans, or housekeeping |

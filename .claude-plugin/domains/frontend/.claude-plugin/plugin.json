@@ -14,7 +14,8 @@
     "./skills/oma-orchestration",
     "./skills/oma-pm",
     "./skills/oma-qa",
-    "./skills/oma-scm"
+    "./skills/oma-scm",
+    "./skills/oma-unslop"
   ],
   "agents": [
     "./agents/architecture-reviewer.md",

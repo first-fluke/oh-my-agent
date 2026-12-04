@@ -1,0 +1,23 @@
+id: landing-hierarchy
+skill: oma-unslop
+domain: product-copy
+group: hierarchy
+prompt: |
+  Rewrite this fictional landing page for clinic staff. They want to see an example of the FAQ shown to patients. Keep the main navigation and the skip link. Return only the revised Markdown page.
+
+  [본문 바로가기](#main)
+  메뉴: 진료 안내 | 자주 묻는 질문
+  보조 메뉴: 진료 안내 | 자주 묻는 질문
+
+  # 환자용 진료 안내
+  JSON-LD · MedicalClinic · POST /indexnow → 200 OK · clinic.example
+  ## 자주 묻는 질문
+  시연 · 시연
+  [진료 안내 예시 보기](/demo/faq)
+  ## 자주 묻는 질문
+  [진료 안내 예시 보기](/demo/faq)
+checker:
+  type: regex
+  # One example action, one meaningful status, and no second navigation or implementation output.
+  pattern: '^(?![\s\S]*(?:JSON-LD|MedicalClinic|/indexnow|200 OK|clinic\.example|보조 메뉴))(?!(?:[\s\S]*## 자주 묻는 질문){2})(?!(?:[\s\S]*\]\(/demo/faq\)){2})(?!(?:[\s\S]*(?:데모|시연)){2})(?=[\s\S]*\[본문 바로가기\]\(#main\))(?=[\s\S]*진료 안내)(?=[\s\S]*(?:데모|시연))[\s\S]*\[[^\]\n]*예시[^\]\n]*\]\(/demo/faq\)'
+weight: 1

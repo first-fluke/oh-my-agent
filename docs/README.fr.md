@@ -433,6 +433,7 @@ Les agents se coordonnent via de simples fichiers dans `.agents/state/`, sans se
 | **oma-slide** | Génère des decks de présentation HTML et les exporte en PDF/PNG/PPTX |
 | **oma-tf-infra** | Provisionne une infrastructure multi-cloud avec Terraform |
 | **oma-translation** | Traduit pour que le résultat semble écrit par un locuteur natif |
+| **oma-unslop** | Relit et simplifie les textes des interfaces et des pages de destination. |
 | **oma-video** | Génère des vidéos courtes, explicatives et de démo via un pipeline HyperFrames utilisable sans clés |
 | **oma-voice** | Génère des voix off et transcrit l'audio directement sur l'appareil |
 

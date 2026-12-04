@@ -431,6 +431,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 | **oma-slide** | Genereert HTML-presentatiedecks en exporteert ze naar PDF/PNG/PPTX |
 | **oma-tf-infra** | Provisioneert multi-cloud infrastructuur met Terraform |
 | **oma-translation** | Vertaalt zo dat het resultaat leest alsof een moedertaalspreker het schreef |
+| **oma-unslop** | Controleert en verkort teksten op productschermen en landingspagina’s. |
 | **oma-video** | Genereert korte video's, uitlegvideo's en demo's via een HyperFrames-pijplijn die ook zonder sleutels werkt |
 | **oma-voice** | Genereert voice-overs en transcribeert audio op het apparaat zelf |
 

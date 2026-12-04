@@ -68,6 +68,8 @@ Check for:
 - Focus management, screen reader compatibility
 - Image alt text
 
+When product or landing-page copy is in scope, apply `.agents/skills/_shared/core/copy-review.md` inline or pass it to the QA reviewer. Report findings at the inspected page or state.
+
 ---
 
 ## Step 6: Code Quality Review

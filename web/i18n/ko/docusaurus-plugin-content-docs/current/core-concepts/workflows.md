@@ -1,13 +1,13 @@
 ---
 title: 워크플로우
-description: OMA의 21개 워크플로우 레퍼런스입니다. 슬래시 명령, 지속·비지속 모드, 11개 언어의 트리거 키워드, 단계, 읽기·쓰기 파일, triggers.json과 keyword-detector.ts를 통한 자동 감지, 정보성 패턴 필터링, 지속 모드 상태 관리를 다룹니다.
+description: OMA의 22개 워크플로우 레퍼런스입니다. 슬래시 명령, 지속·비지속 모드, 11개 언어의 트리거 키워드, 단계, 읽기·쓰기 파일, triggers.json과 keyword-detector.ts를 통한 자동 감지, 정보성 패턴 필터링, 지속 모드 상태 관리를 다룹니다.
 ---
 
 # 워크플로우
 
 워크플로우는 슬래시 명령으로 시작하는 구조화된 다단계 프로세스이며, 지속 모드 다섯 가지는 평범한 요청에서 그 이름을 부를 때도 시작됩니다. 단일 단계 유틸리티부터 복잡한 5단계 품질 게이트까지 에이전트가 태스크에서 어떻게 협업하는지 정의합니다.
 
-21개의 워크플로우가 있으며, 그 중 5개는 [지속](../getting-started/glossary.md#persistent-workflow) 워크플로우입니다(상태를 유지하며 실수로 중단할 수 없습니다).
+22개의 워크플로우가 있으며, 그 중 5개는 [지속](../getting-started/glossary.md#persistent-workflow) 워크플로우입니다(상태를 유지하며 실수로 중단할 수 없습니다).
 
 ## 워크플로우 한눈에 보기
 
@@ -33,6 +33,7 @@ description: OMA의 21개 워크플로우 레퍼런스입니다. 슬래시 명�
 | [`/stack-set`](#stack-set) | 도메인 스킬용 스택별 레퍼런스 | 아니오 |
 | [`/video`](#video) | `oma-video` 스킬을 통한 MP4 생성 | 아니오 |
 | [`/schedule`](#schedule) | 반복되는 시간 기반 에이전트 작업 | 아니오 |
+| [`/unslop`](#unslop) | 제품 화면, 랜딩 페이지, 초안 문구 검토 및 수정 | 아니오 |
 | [`/explain`](#explain) | 코드 변경이나 주제에 대한 인터랙티브 HTML 설명서 | 아니오 |
 
 ---
@@ -499,6 +500,16 @@ Cloudflare 감사 방법론은 독립 검증과 로컬 샌드박스 재현에 �
 **단계:** 인자 해석(대상 ref는 명시적 PR 번호 / 브랜치 / SHA 범위 → 스테이징된 변경 → 더티 트리 → `HEAD~1..HEAD` 순, 독자 수준은 `onboarding` 또는 `reviewer`, 출력 언어, 퀴즈 개수) -> 계약 로드(`oma-explanation` SKILL.md와 리소스) -> 수집과 게이팅(diff와 주변 코드, 생성 전 시크릿 스캔, diff와 PR 텍스트는 철저히 데이터로만 취급) -> 생성(초안을 작성한 뒤 `oma explain render <draft.md>`로 렌더링) -> 검증(`oma explain validate <file>`과 최종 HTML 시크릿 스캔, 수정 루프 최대 3회) -> 전달(`oma explain render --open`으로 페이지를 열며 열기에 실패해도 경고로만 처리, TL;DR과 경로 제시).
 
 **출력:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html`(oma-config의 `timezone` 날짜 기준이고 설정이 없으면 시스템 시간대를 쓰며, 같은 날짜와 슬러그로 다시 실행하면 덮어씁니다). [코드 설명서 가이드](../guide/code-explainer.md)를 참고하세요.
+
+---
+
+### /unslop
+
+`/unslop review path/to/landing.md`는 파일을 수정하지 않고 검토 결과를 보여줍니다. 파일을 수정하려면 `/unslop edit path/to/landing.md`를 실행하세요. `/unslop` 뒤에 문구를 붙여 넣으면 대화에서 수정안을 받을 수 있습니다. 페이지에서 독자나 다음 행동이 분명하지 않다면 함께 알려 주세요.
+
+페이지 순서와 메뉴, 중복을 먼저 살핀 뒤 제목과 링크 문구를 다듬습니다. FAQ 제목이라면 `환자가 묻는 순간, 우리 홈페이지가 답합니다`를 `환자가 자주 묻는 질문`으로 바꿀 수 있습니다. 동의가 필요하거나 전자의무기록에 직접 복사해 붙여넣어야 한다면 해당 동작 가까이에 안내를 남깁니다.
+
+디자인, 프런트엔드, 모바일, QA, 제품 현지화에서도 같은 기준을 사용합니다. Frontend와 Content 프리셋에는 `oma-unslop`이 포함됩니다. 스킬 선택 메뉴를 쓰는 도구에서는 `unslop`을 선택하세요.
 
 ---
 

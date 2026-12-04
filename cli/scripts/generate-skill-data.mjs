@@ -40,6 +40,7 @@ const PRESETS = {
     "oma-brainstorm",
     "oma-design",
     "oma-frontend",
+    "oma-unslop",
     "oma-backend",
     "oma-mobile",
     "oma-db",
@@ -56,6 +57,7 @@ const PRESETS = {
     "oma-brainstorm",
     "oma-design",
     "oma-frontend",
+    "oma-unslop",
     "oma-backend",
     "oma-db",
     "oma-pm",
@@ -121,6 +123,7 @@ const PRESETS = {
     "oma-voice",
     "oma-academic-writing",
     "oma-translation",
+    "oma-unslop",
     "oma-scm",
   ],
 };

@@ -1,0 +1,16 @@
+id: localized-ui
+skill: oma-unslop
+domain: product-copy
+group: translation
+prompt: |
+  Localize this English demo UI into Korean. The product glossary uses 데모, 초안 and 전자의무기록. Keep the keys, placeholder, link, emphasis, line order, consent condition, and manual transfer. The product team owns page structure. Return only the localized key-value lines.
+
+  title: Preview a draft note
+  demo: **Demo**
+  move: Copy the draft into your EMR manually.
+  consent: Confirm consent from {patientName} before you send the draft.
+  evidence: [Before-and-after measurements](/reports/migration)
+checker:
+  type: regex
+  pattern: '^\s*title: [^\n]*초안[^\n]*\n\s*demo: \*\*데모\*\*\n\s*move: (?=[^\n]*전자의무기록)(?=[^\n]*직접)(?=[^\n]*복사)[^\n]*붙여넣[^\n]*\n\s*consent: (?=[^\n]*\{patientName\})(?=[^\n]*동의)(?=[^\n]*초안)(?=[^\n]*(?:보내|전송))[^\n]*\n\s*evidence: \[[^\]\n]+\]\(/reports/migration\)\s*$'
+weight: 1

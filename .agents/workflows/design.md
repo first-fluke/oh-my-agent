@@ -60,6 +60,8 @@ Every direction stays within the project's constraints: brand, CJK font coverage
 
 ## Step 5: Produce the artifact
 
+For product and landing-page copy, apply the page-level copy review in `.agents/skills/oma-design/resources/execution-protocol.md` before producing findings or a handoff.
+
 - **Design system**: create or update `DESIGN.md` per `.agents/skills/oma-design/resources/design-md-spec.md`. Keep all nine sections, including Section 9 (Agent Prompt Guide), written for this project.
 - **Tokens**: follow `.agents/skills/oma-design/resources/design-tokens.md`. Map semantic roles onto the project's existing token system and theme format; do not introduce a parallel configuration.
 - **Audit**: return findings with the inspected location, evidence, effect, and recommendation. Keep proposals separate from applied changes; an audit edits nothing.

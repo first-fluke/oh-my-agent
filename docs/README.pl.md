@@ -431,6 +431,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 | **oma-slide** | Generuje decki prezentacji HTML i eksportuje je do PDF/PNG/PPTX |
 | **oma-tf-infra** | Provisionuje wielochmurową infrastrukturę za pomocą Terraform |
 | **oma-translation** | Tłumaczy tak, by tekst brzmiał, jakby napisał go native speaker |
+| **oma-unslop** | Sprawdza i upraszcza teksty interfejsów i stron docelowych. |
 | **oma-video** | Generuje krótkie filmy, materiały objaśniające i dema przez pipeline HyperFrames działający także bez kluczy |
 | **oma-voice** | Generuje voiceover i transkrybuje audio bezpośrednio na urządzeniu |
 

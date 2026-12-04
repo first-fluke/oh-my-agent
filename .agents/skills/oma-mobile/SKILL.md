@@ -63,7 +63,7 @@ Build, modify, and verify cross-platform mobile application features with clean 
 1. Detect the platform and stack (see Stack Detection) and identify the target platform(s), screen or feature, architecture layer, state boundary, platform constraints, and acceptance criteria. State assumptions where a required SDK, permission, or API contract is unavailable.
 2. Locate files and inspect symbols or content with the configured code-intelligence provider. For Serena, call `serena_repl` with the session ID from `initial_instructions`. Use `s.fs` for path and text queries and `s.lsp` for symbols. Native search is limited to the provider exclusions and non-code paths permitted by the project's search policy.
 3. Read the existing domain, data, and presentation code: widgets or screens, providers or blocs, API clients, tests, and dependencies.
-4. Implement the mobile UI, state, platform integration, offline handling, and tests, following the Guardrails. Check resource disposal, permissions, and offline behavior.
+4. Implement the mobile UI, state, platform integration, offline handling, and tests, following the Guardrails. Check resource disposal, permissions, and offline behavior. For changed screen copy, apply `../_shared/core/copy-review.md` to the affected flow and states.
 <!-- oma-docs:ignore-start -->
 5. Determine the test level and verification environment, then select the project's mobile verification commands (the `verify:` block of `stack/stack.yaml` when present, otherwise the variant's): typically unit/widget tests and E2E for critical flows. Run them only when the user or the active workflow requires it, never build unless the user asked for a build, and report what was not verified.
 <!-- oma-docs:ignore-end -->

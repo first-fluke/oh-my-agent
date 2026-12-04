@@ -35,7 +35,7 @@ OMA assigns domains to skills and routes task work to agents:
 
 ---
 
-## The current catalog: 32 skills, 12 definitions, 21 workflows
+## The current catalog: 33 skills, 12 definitions, 22 workflows
 
 The catalog separates three things that are easy to confuse:
 
@@ -300,5 +300,5 @@ The `.agents/` directory remains the source of truth. Installation links or proj
 - **[Installation](./installation.md)**: Three install methods, presets, CLI setup, and verification
 - **[Agents](/docs/core-concepts/agents)**: Deep dive into the 32 skills, 13 dispatch roles, and the authorization and clarification policy
 - **[Skills](/docs/core-concepts/skills)**: The two-layer architecture explained
-- **[Workflows](/docs/core-concepts/workflows)**: All 21 workflows with triggers and phases
+- **[Workflows](/docs/core-concepts/workflows)**: All 22 workflows with triggers and phases
 - **[Usage Guide](/docs/guide/usage)**: Real examples from single tasks to full orchestration

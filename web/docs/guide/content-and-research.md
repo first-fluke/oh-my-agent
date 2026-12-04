@@ -24,6 +24,7 @@ Choose by the artifact you need, then use the smallest command or skill entry po
 | Tech-stack poster with vendor logos | `/architecture` (stack route) | Python 3.9+, network for logos | Mermaid block, plus `.stack.html` from the upstream stack-diagram skill | [Diagram Engine](./diagram-engine.md#stack-posters-stack-diagram) |
 | Community market research | `oma-market` skill, `oma market` | Python 3.12+ | A brief under `.agents/results/market/` | [Market Research](./market-research.md) |
 | Summarize agent conversations | `/recap`, `oma recap` | none | Recap JSON from the CLI; a dated Markdown recap from `/recap` | [below](#recap-agent-conversations) |
+| Review or revise product copy | `/unslop` | `oma-unslop` skill | Findings or revised copy | [Copy review](../core-concepts/workflows.md#unslop) |
 | Translate or review localized prose | `oma-translation` skill | none | Target-language text or an evidence-backed review | [below](#translate-or-review-localized-content) |
 | Draft or audit academic prose | `oma-academic-writing` skill | none | Draft, revision, or compliance report with a Claim-Evidence Map | [below](#draft-or-audit-academic-writing) |
 

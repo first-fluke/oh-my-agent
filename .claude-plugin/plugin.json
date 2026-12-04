@@ -39,6 +39,7 @@
     "./.agents/skills/oma-slide",
     "./.agents/skills/oma-tf-infra",
     "./.agents/skills/oma-translation",
+    "./.agents/skills/oma-unslop",
     "./.agents/skills/oma-video",
     "./.agents/skills/oma-voice"
   ],

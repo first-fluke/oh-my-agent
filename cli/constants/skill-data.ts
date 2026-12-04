@@ -119,6 +119,10 @@ export const SKILLS: SkillsRegistry = {
       desc: `Translate or revise localized UI strings and prose while preserving meaning, terminology, placeholders, and structure.`,
     },
     {
+      name: "oma-unslop",
+      desc: `Review or tighten copy for product screens, landing pages, and prose. Check page hierarchy, repetitive phrasing, and defensive copy against the audience and next action.`,
+    },
+    {
       name: "oma-video",
       desc: `Create videos through the OMA video CLI, or analyze and edit existing clips with media tools. Use for frame extraction, visual analysis, silence cuts, dubbing assembly, sound effects, scripts, and composition; audio-only work uses oma-voice.`,
     },
@@ -157,6 +161,7 @@ export const PRESETS: Record<string, string[]> = {
     "oma-brainstorm",
     "oma-design",
     "oma-frontend",
+    "oma-unslop",
     "oma-backend",
     "oma-mobile",
     "oma-db",
@@ -173,6 +178,7 @@ export const PRESETS: Record<string, string[]> = {
     "oma-brainstorm",
     "oma-design",
     "oma-frontend",
+    "oma-unslop",
     "oma-backend",
     "oma-db",
     "oma-pm",
@@ -201,6 +207,7 @@ export const PRESETS: Record<string, string[]> = {
     "oma-brainstorm",
     "oma-design",
     "oma-frontend",
+    "oma-unslop",
     "oma-pm",
     "oma-qa",
     "oma-orchestration",
@@ -257,6 +264,7 @@ export const PRESETS: Record<string, string[]> = {
     "oma-voice",
     "oma-academic-writing",
     "oma-translation",
+    "oma-unslop",
     "oma-scm",
   ],
   all: [

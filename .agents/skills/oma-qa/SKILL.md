@@ -65,7 +65,7 @@ Review and verify software quality with priority on security, performance, acces
 2. Detect the stack and the project's existing audit, lint, test, and coverage commands.
 3. Select the checks that match the review scope and stack: dependency audit (e.g. `npm audit`), static security analysis (e.g. `bandit -r .`), runtime/performance audit (e.g. `lighthouse <url>`). Select only the tools that match the detected stack and available target.
 4. Run the selected tools against an available target, before manual review where practical; review statically where a tool or target is unavailable. Run project lint/test/coverage commands when the review request or the active workflow requires that evidence; otherwise report them as not run.
-5. Analyze security, performance, accessibility, correctness, and test coverage against the applicable standards (OWASP, WCAG, ISO guides).
+5. Analyze security, performance, accessibility, correctness, and test coverage against the applicable standards (OWASP, WCAG, ISO guides). For product or landing-page copy in scope, apply `../_shared/core/copy-review.md` in review mode.
 6. Reproduce each candidate finding and reject false positives.
 7. Report findings, remediation, the verification summary, test gaps, and residual risk.
 
