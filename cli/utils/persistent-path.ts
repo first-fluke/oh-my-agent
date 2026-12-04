@@ -26,7 +26,13 @@ function within(value: string, root: string): boolean {
 
 /** Paths suitable for this process may still be unsafe to persist for later. */
 export function isTransientPath(value: string): boolean {
-  const roots = ["/tmp", "/private/tmp", tmpdir()];
+  const roots = [
+    "/tmp",
+    "/private/tmp",
+    "/var/tmp",
+    "/private/var/tmp",
+    tmpdir(),
+  ];
   const tempRoots = roots.flatMap((root) => [
     normalized(resolve(root)),
     normalized(canonicalPath(root)),

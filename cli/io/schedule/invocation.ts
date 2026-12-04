@@ -16,7 +16,7 @@ function absolute(value: string): boolean {
 function installedOma(): string | undefined {
   for (const dir of executableSearchDirs()) {
     const candidate = findExecutable("oma", {
-      env: { ...process.env, PATH: dir, Path: dir },
+      env: { PATH: dir, PATHEXT: process.env.PATHEXT },
     });
     if (candidate && absolute(candidate) && !isTransientPath(candidate))
       return candidate;

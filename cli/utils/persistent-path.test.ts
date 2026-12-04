@@ -42,7 +42,7 @@ it("rejects temp roots, descendants and aliases, including missing descendants",
   expect(canonicalPath(join(alias, "nested"))).toBe(
     join(canonicalPath(temporary), "nested"),
   );
-  for (const root of ["/tmp", "/private/tmp"]) {
+  for (const root of ["/tmp", "/private/tmp", "/var/tmp", "/private/var/tmp"]) {
     expect(isTransientPath(root)).toBe(true);
     expect(isTransientPath(join(root, "fixture", "cli.js"))).toBe(true);
   }
