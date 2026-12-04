@@ -53,13 +53,14 @@ function expectAtomicWrite(dest: string, matcher: unknown): void {
   );
 }
 
-vi.mock("node:os", () => ({
-  homedir: vi.fn(() => "/tmp/test-home"),
+vi.mock("node:os", async (original) => ({
+  ...(await original<typeof import("node:os")>()),
+  homedir: vi.fn(() => "/fixture-home"),
 }));
 
 describe("skills.ts - Workflow and Config Installation", () => {
   const mockSourceDir = "/tmp/extracted-repo";
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -276,7 +277,7 @@ describe("skills.ts - Workflow and Config Installation", () => {
 
 describe("installClaudeSkills", () => {
   const mockSourceDir = "/tmp/extracted-repo";
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -318,7 +319,7 @@ describe("installClaudeSkills", () => {
 
 describe("installVendorAdaptations", () => {
   const mockSourceDir = "/tmp/extracted-repo";
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -453,7 +454,7 @@ describe("skills.ts - repository metadata", () => {
 });
 
 describe("createCliSymlinks", () => {
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
   const ssotSkillsDir = resolve(mockTargetDir, ".agents/skills");
 
   beforeEach(() => {
@@ -625,7 +626,7 @@ describe("createCliSymlinks", () => {
 
     expect(fs.symlinkSync).toHaveBeenCalledWith(
       expect.any(String),
-      join("/tmp/test-home", ".hermes/skills/oma/oma-frontend"),
+      join("/fixture-home", ".hermes/skills/oma/oma-frontend"),
       "dir",
     );
     expect(result.created).toContain("~/.hermes/skills/oma/oma-frontend");
@@ -677,7 +678,7 @@ describe("createCliSymlinks", () => {
       join(mockTargetDir, ".claude/skills/oma-frontend"),
     );
     expect(symlinkCalls).toContain(
-      join("/tmp/test-home", ".hermes/skills/oma/oma-frontend"),
+      join("/fixture-home", ".hermes/skills/oma/oma-frontend"),
     );
 
     expect(result.created).toContain(".claude/skills/oma-frontend");
@@ -706,7 +707,7 @@ describe("createCliSymlinks", () => {
 });
 
 describe("createVendorSymlinks", () => {
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -756,7 +757,7 @@ describe("createVendorSymlinks", () => {
 
 describe("installSkill - variant handling", () => {
   const mockSourceDir = "/tmp/extracted-repo";
-  const mockTargetDir = "/tmp/test-project";
+  const mockTargetDir = "/projects/test-project";
   const skillName = "oma-backend";
 
   beforeEach(() => {
