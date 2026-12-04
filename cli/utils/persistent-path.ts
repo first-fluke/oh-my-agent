@@ -37,7 +37,9 @@ export function isTransientPath(value: string): boolean {
       tempRoots.some((root) => within(path, root)) ||
       /(?:^|\/)(?:_npx|\.bunx(?:-[^/]+)?)(?:\/|$)/.test(path) ||
       /(?:^|\/)bunx(?:-[^/]+)?(?:\/|$)/.test(path) ||
-      /(?:^|\/)pnpm(?:\/[^/]+)*\/dlx(?:\/|$)/.test(path)
+      /(?:^|\/)(?:pnpm|pnpm-cache|\.pnpm-store)(?:\/[^/]+)*\/dlx(?:\/|$)/.test(
+        path,
+      )
     );
   });
 }

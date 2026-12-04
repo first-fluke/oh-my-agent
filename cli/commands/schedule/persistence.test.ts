@@ -149,9 +149,17 @@ function persisted(): string {
 }
 
 describe("schedule sync persistence through real scheduler adapters", () => {
-  it.each(platforms)(
-    "uses a stable installed fallback behind transient PATH entries on %s",
-    async (platform) => {
+  it.each(
+    platforms.flatMap((platform) =>
+      [
+        ".bun/install/cache/.bunx-1000",
+        ".npm/_npx/fixture",
+        "pnpm-cache/dlx/fixture",
+      ].map((cache) => ({ platform, cache })),
+    ),
+  )(
+    "uses a stable installed fallback behind transient PATH entries on $platform via $cache",
+    async ({ platform, cache }) => {
       Object.defineProperty(process, "platform", { value: platform });
       // Native path helpers still use the host OS; command discovery uses the
       // selected platform's PATH/PATHEXT conventions.
@@ -159,14 +167,7 @@ describe("schedule sync persistence through real scheduler adapters", () => {
         launcher = executable(join(scratch, "installed", "oma.cmd"));
       else launcher = executable(join(scratch, "installed", "oma"));
       const transient = executable(
-        join(
-          scratch,
-          ".bun",
-          "install",
-          "cache",
-          ".bunx-1000",
-          platform === "win32" ? "oma.cmd" : "oma",
-        ),
+        join(scratch, cache, platform === "win32" ? "oma.cmd" : "oma"),
       );
       const alias = join(scratch, "alias");
       symlinkSync(dirname(transient), alias, "junction");
@@ -179,7 +180,7 @@ describe("schedule sync persistence through real scheduler adapters", () => {
       writeManifest({ version: 1, jobs: [job()] });
       await explicitSync();
       expect(persisted()).toContain(launcher);
-      expect(persisted()).not.toContain(".bunx-1000");
+      expect(persisted()).not.toContain(dirname(transient));
       expect(persisted()).not.toContain(temporary);
       await explicitSync();
       expect(persisted()).not.toContain(temporary);

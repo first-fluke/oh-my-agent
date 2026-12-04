@@ -28,6 +28,8 @@ it.each([
   [".bun", "bunx", "package", "cli.js"],
   [".npm", "_npx", "package", "cli.js"],
   [".cache", "pnpm", "dlx", "package", "cli.js"],
+  ["AppData", "Local", "pnpm-cache", "dlx", "package", "cli.js"],
+  [".pnpm-store", "v3", "tmp", "dlx", "package", "cli.js"],
 ])("rejects package-runner cache paths: %j", (...parts) => {
   expect(isTransientPath(join(stable, ...parts))).toBe(true);
 });
