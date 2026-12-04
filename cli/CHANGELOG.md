@@ -1,5 +1,18 @@
 # Changelog
 
+## [25.2.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.6...cli-v25.2.0) (2026-12-04)
+
+
+### Features
+
+* **workflows:** add unslop copy review ([328f0e3](https://github.com/first-fluke/oh-my-agent/commit/328f0e31ad8dd7c28c67b431e4a5311246a13919))
+* **workflows:** add unslop copy review ([fbe4799](https://github.com/first-fluke/oh-my-agent/commit/fbe479951f9a415979616079501c32cba4a485ac))
+
+
+### Bug Fixes
+
+* **workflows:** use one style pass for localized UI copy ([241bfca](https://github.com/first-fluke/oh-my-agent/commit/241bfcacb71adb49e062541524a7ac93ff0a0fb1))
+
 ## [25.1.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.5...cli-v25.1.6) (2026-12-03)
 
 
