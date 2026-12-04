@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { canonicalPath, isTransientPath } from "../../utils/persistent-path.js";
 
@@ -69,6 +69,18 @@ export function isLinkedWorktree(root: string): boolean {
   }
 }
 
+function hasTransientSourceLinks(directory: string): boolean {
+  try {
+    return readdirSync(directory, { withFileTypes: true }).some((entry) => {
+      if (!entry.isSymbolicLink?.()) return false;
+      const source = join(directory, entry.name);
+      return isTransientPath(source) || isLinkedWorktree(source);
+    });
+  } catch {
+    return false;
+  }
+}
+
 /** Check before pruning or unlinking anything in a user-global projection. */
 export function canProjectSource(
   installRoot: string,
@@ -86,6 +98,7 @@ export function canProjectSource(
     !isTransientPath(installRoot) &&
     !isTransientPath(source) &&
     !isLinkedWorktree(installRoot) &&
-    (source === installRoot || !isLinkedWorktree(source))
+    (source === installRoot || !isLinkedWorktree(source)) &&
+    !hasTransientSourceLinks(source)
   );
 }
