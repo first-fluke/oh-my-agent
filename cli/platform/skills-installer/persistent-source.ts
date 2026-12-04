@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { statSync } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { canonicalPath, isTransientPath } from "../../utils/persistent-path.js";
 
 function inside(root: string, target: string): boolean {
@@ -24,7 +24,13 @@ export function isLinkedWorktree(root: string): boolean {
     const [gitDir, commonDir] = execFileSync(
       "git",
       ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"],
-      { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+      {
+        cwd,
+        env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 5000,
+      },
     )
       .trim()
       .split(/\r?\n/);
@@ -32,7 +38,34 @@ export function isLinkedWorktree(root: string): boolean {
       gitDir && commonDir && canonicalPath(gitDir) !== canonicalPath(commonDir),
     );
   } catch {
-    return false; // Ordinary non-Git installations are supported.
+    // Git may be absent from PATH during a package-runner invocation. A
+    // gitfile alone is not evidence of a worktree (submodules and separate
+    // Git directories use it too); compare its metadata's commondir instead.
+    let directory = canonicalPath(root);
+    while (true) {
+      let gitDir = join(directory, ".git");
+      try {
+        if (statSync(gitDir).isFile()) {
+          const target = /^gitdir:\s*(.+)\s*$/m.exec(
+            readFileSync(gitDir, "utf8"),
+          )?.[1];
+          if (!target) return true;
+          gitDir = resolve(directory, target.trim());
+        }
+        try {
+          const common = readFileSync(join(gitDir, "commondir"), "utf8").trim();
+          return (
+            canonicalPath(gitDir) !== canonicalPath(resolve(gitDir, common))
+          );
+        } catch (error) {
+          return (error as NodeJS.ErrnoException).code !== "ENOENT";
+        }
+      } catch {
+        const parent = dirname(directory);
+        if (parent === directory) return false;
+        directory = parent;
+      }
+    }
   }
 }
 

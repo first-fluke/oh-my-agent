@@ -25,7 +25,21 @@ import {
 import { expectLinkedTo } from "../../../test/link-assertions.js";
 import { link } from "../run.js";
 
-const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
+const fixture = vi.hoisted(() => ({
+  home: "/unused-fixture-home",
+  noGit: false,
+}));
+vi.mock("node:child_process", async (original) => {
+  const actual = await original<typeof import("node:child_process")>();
+  return {
+    ...actual,
+    execFileSync: ((...args: Parameters<typeof actual.execFileSync>) => {
+      if (fixture.noGit && args[0] === "git")
+        throw new Error("git unavailable");
+      return actual.execFileSync(...args);
+    }) as typeof actual.execFileSync,
+  };
+});
 vi.mock("node:os", async (original) => ({
   ...(await original<typeof import("node:os")>()),
   homedir: () => fixture.home,
@@ -77,8 +91,10 @@ function seed(root: string): void {
 beforeEach(() => {
   // A checkout-relative scratch directory is stable; only the second fixture
   // is under an OS temp root. Everything, including HOME, stays disposable.
+  fixture.noGit = false;
   scratch = mkdtempSync(join(process.cwd(), ".oma-link-persistence-"));
   temporary = mkdtempSync(join(tmpdir(), "oma-link-transient-"));
+  execFileSync("git", ["init", "--quiet", scratch]);
   fixture.home = join(scratch, "home");
   main = join(scratch, "checkout");
   linked = join(scratch, "linked");
@@ -209,6 +225,21 @@ describe("link preserves global skill and workflow sources", () => {
     expectLinkedTo(
       join(globalSkills(), skill),
       join(separate, ".agents", "skills", skill),
+    );
+  });
+
+  it("preserves global links from linked worktrees even when Git is unavailable", () => {
+    run(main);
+    fixture.noGit = true;
+    run(linked);
+    run(linked);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(main, ".agents", "skills", skill),
+    );
+    expectLinkedTo(
+      join(globalSkills(), workflow, "SKILL.md"),
+      join(main, ".agents", "workflows", `${workflow}.md`),
     );
   });
 
