@@ -10,6 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 
 // ---------------------------------------------------------------------------
 // Mock sibling modules (must be hoisted before the import under test)
@@ -640,3 +641,8 @@ describe("schedule:sync", () => {
     expect(upsertSpy).not.toHaveBeenCalled();
   });
 });
+
+vi.mock("../../io/schedule/invocation.js", async (original) => ({
+  ...(await original<typeof import("../../io/schedule/invocation.js")>()),
+  resolveScheduleInvocation: () => resolveOmaInvocation(),
+}));

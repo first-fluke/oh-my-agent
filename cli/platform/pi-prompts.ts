@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { clearNonDirectory } from "../utils/fs-utils.js";
 import { safeGetInstallMode } from "./install-context.js";
+import { canProjectSource } from "./skills-installer/persistent-source.js";
 import { inspectWorkflowAvailability } from "./skills-installer/workflow-dependencies.js";
 
 const PI_PROMPT_MARKER = "<!-- oma:generated -->";
@@ -45,6 +46,8 @@ export function installPiPromptTemplates(
   const promptsRoot = global
     ? path.join(targetDir, ".pi", "agent", "prompts")
     : path.join(targetDir, ".pi", "prompts");
+  if (global && !canProjectSource(sourceDir, promptsRoot, workflowsDir, true))
+    return [];
   const names = listWorkflowNames(workflowsDir).filter(
     (name) => inspectWorkflowAvailability(sourceDir, name).available,
   );

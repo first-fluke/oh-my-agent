@@ -433,3 +433,19 @@ describe("cronToSchtasksFlags", () => {
     expect(() => cronToSchtasksFlags("0 9 *")).toThrow(/5 fields/);
   });
 });
+
+// Binary discovery is covered with real isolated PATH fixtures in persistence.test.
+vi.mock("../../../utils/find-executable.js", () => ({
+  executableSearchDirs: () => ["/fixture/bin"],
+  findExecutable: () => {
+    try {
+      return (
+        String(mockExecFileSync("where", ["oma"]))
+          .trim()
+          .split(/\r?\n/)[0] || undefined
+      );
+    } catch {
+      return undefined;
+    }
+  },
+}));

@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { type Command, Option } from "commander";
+import { resolveScheduleInvocation } from "../../io/schedule/invocation.js";
 import {
   findStaleLabels,
   type SyncSchedulesResult,
@@ -101,6 +102,18 @@ const SCHEDULE_VENDORS = [
   "qwen",
 ] as const;
 
+function registrationCommand(
+  id: string,
+  registered?: string[] | null,
+): string[] {
+  const invocation = resolveScheduleInvocation(registered);
+  if (!invocation)
+    throw new Error(
+      "No stable OMA launcher is available; existing schedules were preserved. Install oma before registering a job.",
+    );
+  return expectedScheduleCommand(id, invocation);
+}
+
 async function scheduleAdd(
   agentId: string,
   prompt: string,
@@ -183,6 +196,7 @@ async function scheduleAdd(
   const osJobLabel = `dev.oma.${id}`;
   const recurring = !options.once;
 
+  const command = registrationCommand(id);
   const port = await selectAdapter();
 
   // Capture named env vars (only those) for the headless run, if requested.
@@ -210,7 +224,7 @@ async function scheduleAdd(
   await port.upsert({
     id,
     cron: cronExpr,
-    command: expectedScheduleCommand(id),
+    command,
     label: osJobLabel,
     workspace,
   });
@@ -239,7 +253,10 @@ async function scheduleBuiltinEvolutionAdd(
     await port.upsert({
       id: existing.id,
       cron: options.cron,
-      command: expectedScheduleCommand(existing.id),
+      command: registrationCommand(
+        existing.id,
+        await port.readCommand?.(existing.osJobLabel),
+      ),
       label: existing.osJobLabel,
       workspace,
     });
@@ -276,7 +293,7 @@ async function scheduleBuiltinEvolutionAdd(
   await port.upsert({
     id,
     cron: job.cron,
-    command: expectedScheduleCommand(id),
+    command: registrationCommand(id),
     label: job.osJobLabel,
     workspace,
   });

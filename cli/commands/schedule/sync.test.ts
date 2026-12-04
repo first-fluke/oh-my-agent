@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScheduleJob } from "../../io/schedule/manifest.js";
 import type { ScheduledJobSpec } from "../../io/schedule/port.js";
+import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 
 const manifestState = vi.hoisted(() => ({ jobs: [] as unknown[] }));
 const writeManifest = vi.hoisted(() => vi.fn());
@@ -222,3 +223,8 @@ describe("syncSchedules with malformed manifest entries", () => {
     expect(remove).not.toHaveBeenCalled();
   });
 });
+
+vi.mock("../../io/schedule/invocation.js", async (original) => ({
+  ...(await original<typeof import("../../io/schedule/invocation.js")>()),
+  resolveScheduleInvocation: () => resolveOmaInvocation(),
+}));

@@ -138,6 +138,8 @@ jobs:
           platform/workflow-dependencies.test io/serena-daemon.test
           io/serena-daemon/registry-write.test io/self-update.test
           io/backup.test utils/safe-write.test
+          schedule/persistence.test utils/persistent-path.test
+          link/__tests__/link-persistence.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

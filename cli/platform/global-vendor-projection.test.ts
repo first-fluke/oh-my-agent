@@ -9,7 +9,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -44,7 +43,7 @@ describe("global definitions and native vendor projections", () => {
   let home: string;
   let oma: string;
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "oma-global-projections-"));
+    root = mkdtempSync(join(process.cwd(), "oma-global-projections-"));
     home = join(root, "native-home");
     oma = join(root, "custom '$& oma");
     mkdirSync(home);

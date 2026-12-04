@@ -11,7 +11,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { _resetInstallContext, setInstallContext } from "./install-context.js";
@@ -29,7 +28,7 @@ describe("global common skill discovery", () => {
   let root: string;
   let oma: string;
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "oma-global-discovery-"));
+    root = mkdtempSync(join(process.cwd(), "oma-global-discovery-"));
     context.home = join(root, "native-home");
     oma = join(root, "custom-oma");
     _resetInstallContext();

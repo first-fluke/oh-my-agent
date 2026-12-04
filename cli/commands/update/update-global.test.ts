@@ -804,6 +804,23 @@ describe("update --global: _install.json lifecycle", () => {
     }
   });
 
+  it.each(["project", "global"] as const)(
+    "scopes post-update scheduler reconciliation in %s mode",
+    async (mode) => {
+      _resetInstallContext();
+      setInstallContext({ installRoot: tmpDir, mode });
+      vi.spyOn(process, "cwd").mockReturnValue(tmpDir);
+      await update({
+        global: mode === "global",
+        ci: true,
+        withNewSkills: true,
+      });
+      expect(syncSchedulesSpy).toHaveBeenCalledExactlyOnceWith(
+        mode === "global" ? {} : { workspace: tmpDir },
+      );
+    },
+  );
+
   it("migrates project runtime before an already-current update returns", async () => {
     _resetInstallContext();
     setInstallContext({ installRoot: tmpDir, mode: "project" });

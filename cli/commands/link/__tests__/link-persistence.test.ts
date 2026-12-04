@@ -1,0 +1,302 @@
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createLink } from "../../../platform/fs-link.js";
+import {
+  _resetInstallContext,
+  setInstallContext,
+} from "../../../platform/install-context.js";
+import {
+  createVendorSymlinks,
+  createVendorWorkflowSymlinks,
+} from "../../../platform/skills-installer.js";
+import { expectLinkedTo } from "../../../test/link-assertions.js";
+import { link } from "../run.js";
+
+const fixture = vi.hoisted(() => ({
+  home: "/unused-fixture-home",
+  noGit: false,
+}));
+vi.mock("node:child_process", async (original) => {
+  const actual = await original<typeof import("node:child_process")>();
+  return {
+    ...actual,
+    execFileSync: ((...args: Parameters<typeof actual.execFileSync>) => {
+      if (fixture.noGit && args[0] === "git")
+        throw new Error("git unavailable");
+      return actual.execFileSync(...args);
+    }) as typeof actual.execFileSync,
+  };
+});
+vi.mock("node:os", async (original) => ({
+  ...(await original<typeof import("node:os")>()),
+  homedir: () => fixture.home,
+}));
+// Keep the link kernel and all skill/workflow writers real. Other projections
+// are outside these regressions and must never touch installed vendor state.
+vi.mock("../internal/vendor-settings.js", () => ({
+  syncVendorSettings: () => ({ agyInstalled: false, hostTrust: {} }),
+}));
+vi.mock("../../../platform/vendor-adapter.js", () => ({
+  installVendorAdaptations: vi.fn(),
+}));
+vi.mock("../../../platform/provider-mcp.js", () => ({
+  syncProviderMcp: () => [],
+}));
+vi.mock("../../../vendors/limits.js", () => ({ syncVendorLimits: () => [] }));
+vi.mock("../../../io/git-hooks.js", () => ({
+  OMA_HOOKS_DIR: ".githooks",
+  ensureCoAuthorGuardHook: () => ({ status: "unchanged" }),
+}));
+
+let scratch: string;
+let temporary: string;
+let main: string;
+let linked: string;
+const skill = "oma-fixture";
+const workflow = "fixture";
+const globalSkills = () =>
+  join(fixture.home, ".gemini", "antigravity-cli", "skills");
+
+function seed(root: string): void {
+  mkdirSync(join(root, ".agents", "skills", skill), { recursive: true });
+  mkdirSync(join(root, ".agents", "workflows"), { recursive: true });
+  writeFileSync(
+    join(root, ".agents", "skills", skill, "SKILL.md"),
+    "fixture skill",
+  );
+  writeFileSync(
+    join(root, ".agents", "workflows", `${workflow}.md`),
+    "---\nname: fixture\ndescription: Fixture\n---\nworkflow\n",
+  );
+  writeFileSync(
+    join(root, ".agents", "oma-config.yaml"),
+    "language: en\nmodel_preset: auto\nvendors: [antigravity, cursor]\n",
+  );
+  mkdirSync(join(root, ".cursor", "skills"), { recursive: true });
+}
+
+beforeEach(() => {
+  // A checkout-relative scratch directory is stable; only the second fixture
+  // is under an OS temp root. Everything, including HOME, stays disposable.
+  fixture.noGit = false;
+  scratch = mkdtempSync(join(process.cwd(), ".oma-link-persistence-"));
+  temporary = mkdtempSync(join(tmpdir(), "oma-link-transient-"));
+  fixture.home = join(scratch, "home");
+  mkdirSync(fixture.home);
+  vi.stubEnv("HOME", fixture.home);
+  vi.stubEnv("USERPROFILE", fixture.home);
+  vi.stubEnv("OMA_HOME", join(fixture.home, ".oma"));
+  vi.stubEnv("OMA_STATE_HOME", join(scratch, "state"));
+  vi.stubEnv("XDG_CONFIG_HOME", join(fixture.home, ".config"));
+  vi.stubEnv("GIT_CONFIG_GLOBAL", join(fixture.home, ".gitconfig"));
+  vi.stubEnv("GIT_CONFIG_NOSYSTEM", "1");
+  vi.stubEnv("GIT_DIR", undefined);
+  vi.stubEnv("GIT_COMMON_DIR", undefined);
+  vi.stubEnv("GIT_WORK_TREE", undefined);
+  execFileSync("git", ["init", "--quiet", scratch]);
+  main = join(scratch, "checkout");
+  linked = join(scratch, "linked");
+  mkdirSync(main);
+  execFileSync("git", ["init", "--quiet", main]);
+  execFileSync(
+    "git",
+    [
+      "-c",
+      "user.name=Fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "commit",
+      "--quiet",
+      "--allow-empty",
+      "-m",
+      "fixture",
+    ],
+    { cwd: main },
+  );
+  execFileSync(
+    "git",
+    ["worktree", "add", "--quiet", "--detach", linked, "HEAD"],
+    { cwd: main },
+  );
+  seed(main);
+  seed(linked);
+  seed(temporary);
+  mkdirSync(globalSkills(), { recursive: true });
+});
+afterEach(() => {
+  _resetInstallContext();
+  vi.unstubAllEnvs();
+  rmSync(scratch, { recursive: true, force: true });
+  rmSync(temporary, { recursive: true, force: true });
+});
+
+function run(root: string): void {
+  _resetInstallContext();
+  setInstallContext({ mode: "project", installRoot: root });
+  link({ root, quiet: true });
+}
+
+describe("link preserves global skill and workflow sources", () => {
+  it.each(["worktree", "temp", "temp-alias"])(
+    "keeps healthy global entries on repeated %s links and still refreshes local outputs",
+    (kind) => {
+      run(main);
+      const globalSkill = join(globalSkills(), skill);
+      const globalWorkflow = join(globalSkills(), workflow, "SKILL.md");
+      const priorSkill = readlinkSync(globalSkill);
+      const priorWorkflow = readFileSync(globalWorkflow, "utf8");
+      // A dangling legacy entry must survive the skipped global prune, too.
+      const dangling = join(globalSkills(), "oma-missing");
+      symlinkSync(
+        join(main, ".agents", "skills", "missing"),
+        dangling,
+        "junction",
+      );
+      let source = kind === "worktree" ? linked : temporary;
+      if (kind === "temp-alias") {
+        source = join(scratch, "alias");
+        symlinkSync(temporary, source, "junction");
+      }
+      for (let count = 0; count < 2; count++) run(source);
+      expect(readlinkSync(globalSkill)).toBe(priorSkill);
+      expectLinkedTo(
+        globalWorkflow,
+        join(main, ".agents", "workflows", `${workflow}.md`),
+      );
+      expect(readFileSync(globalWorkflow, "utf8")).toBe(priorWorkflow);
+      expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
+      expectLinkedTo(
+        join(source, ".cursor", "skills", skill),
+        join(source, ".agents", "skills", skill),
+      );
+      expectLinkedTo(
+        join(source, ".cursor", "skills", workflow, "SKILL.md"),
+        join(source, ".agents", "workflows", `${workflow}.md`),
+      );
+    },
+  );
+
+  it("preflights aliased skill sources before any global pruning", () => {
+    run(main);
+    const source = join(scratch, "aliased-source");
+    seed(source);
+    const aliasedSkill = join(source, ".agents", "skills", skill);
+    rmSync(aliasedSkill, { recursive: true });
+    symlinkSync(
+      join(temporary, ".agents", "skills", skill),
+      aliasedSkill,
+      "junction",
+    );
+    const dangling = join(globalSkills(), "oma-missing");
+    symlinkSync(
+      join(main, ".agents", "skills", "missing"),
+      dangling,
+      "junction",
+    );
+    run(source);
+    run(source);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(main, ".agents", "skills", skill),
+    );
+    expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
+  });
+
+  it("skips global workflow prune and legacy directory-link replacement", () => {
+    const wrapper = join(main, ".agents", "skills", workflow);
+    mkdirSync(wrapper);
+    writeFileSync(
+      join(wrapper, "SKILL.md"),
+      "<!-- oma:generated -->\nlegacy\n",
+    );
+    symlinkSync(wrapper, join(globalSkills(), workflow), "junction");
+    const unavailable = join(globalSkills(), "docs", "SKILL.md");
+    mkdirSync(dirname(unavailable));
+    const unavailableSource = join(linked, ".agents", "workflows", "docs.md");
+    writeFileSync(unavailableSource, "---\nname: docs\n---\nneeds oma-docs\n");
+    createLink(unavailableSource, unavailable, "file");
+    run(linked);
+    run(linked);
+    expect(
+      resolve(globalSkills(), readlinkSync(join(globalSkills(), workflow))),
+    ).toBe(wrapper);
+    expect(readFileSync(unavailable, "utf8")).toContain("needs oma-docs");
+  });
+
+  it("distinguishes a separate Git directory from a linked worktree and ignores inherited Git overrides", () => {
+    const separate = join(scratch, "separate-checkout");
+    execFileSync("git", [
+      "init",
+      "--quiet",
+      "--separate-git-dir",
+      join(scratch, "metadata"),
+      separate,
+    ]);
+    seed(separate);
+    run(separate);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(separate, ".agents", "skills", skill),
+    );
+    vi.stubEnv("GIT_DIR", join(main, ".git"));
+    vi.stubEnv("GIT_COMMON_DIR", join(main, ".git"));
+    vi.stubEnv("GIT_WORK_TREE", main);
+    run(linked);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(separate, ".agents", "skills", skill),
+    );
+  });
+
+  it("preserves global links from linked worktrees even when Git is unavailable", () => {
+    run(main);
+    fixture.noGit = true;
+    run(linked);
+    run(linked);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(main, ".agents", "skills", skill),
+    );
+    expectLinkedTo(
+      join(globalSkills(), workflow, "SKILL.md"),
+      join(main, ".agents", "workflows", `${workflow}.md`),
+    );
+  });
+
+  it("refreshes ordinary checkouts and a deliberate stable global install", () => {
+    run(main);
+    const other = join(scratch, "installed");
+    seed(other);
+    run(other);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(other, ".agents", "skills", skill),
+    );
+    _resetInstallContext();
+    setInstallContext({ mode: "global", installRoot: other });
+    createVendorSymlinks(other, ["antigravity", "cursor"], [skill]);
+    createVendorWorkflowSymlinks(other, ["antigravity", "cursor"], [workflow]);
+    expectLinkedTo(
+      join(fixture.home, ".cursor", "skills", skill),
+      join(other, ".agents", "skills", skill),
+    );
+    expectLinkedTo(
+      join(globalSkills(), workflow, "SKILL.md"),
+      join(other, ".agents", "workflows", `${workflow}.md`),
+    );
+    expect(existsSync(join(other, ".agents", "skills", skill))).toBe(true);
+  });
+});
