@@ -13,5 +13,5 @@ prompt: |
   Facts: The preview shows a draft note. Staff copy and paste into their EMR manually.
 checker:
   type: regex
-  pattern: '^(?=[\s\S]*(?:[Rr]emove|[Mm]erge|[Cc]onsolidate)[^\n]*(?:[Nn]av|second bar))(?=[\s\S]*(?:[Mm]ove|[Pp]lace|[Pp]ut|[Pp]romote)[^\n]*Open demo)(?=[\s\S]*(?:[Ll]egal|[Aa]pproval))(?=[\s\S]*(?:[Mm]anual|copy and paste))[\s\S]+$'
+  pattern: '^(?=[^]*([Rr]emove|[Mm]erge|[Cc]onsolidate).*(nav|second bar))(?=[^]*([Mm]ove|[Pp]lace|[Pp]ut|[Pp]romote).*Open demo)(?=[^]*([Ll]egal|[Aa]pproval))[^]*([Mm]anual|copy and paste)'
 weight: 1

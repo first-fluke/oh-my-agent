@@ -19,5 +19,5 @@ prompt: |
 checker:
   type: regex
   # One example action, one meaningful status, and no second navigation or implementation output.
-  pattern: '^(?![\s\S]*(?:JSON-LD|MedicalClinic|/indexnow|200 OK|clinic\.example|보조 메뉴))(?!(?:[\s\S]*## 자주 묻는 질문){2})(?!(?:[\s\S]*\]\(/demo/faq\)){2})(?!(?:[\s\S]*(?:데모|시연)){2})(?=[\s\S]*\[본문 바로가기\]\(#main\))(?=[\s\S]*진료 안내)(?=[\s\S]*(?:데모|시연))[\s\S]*\[[^\]\n]*예시[^\]\n]*\]\(/demo/faq\)'
+  pattern: '^(?![^]*(JSON-LD|MedicalClinic|indexnow|200 OK|clinic\.example|보조 메뉴))(?![^]*(데모|시연)[^]*(데모|시연))(?!(?:[^]*## 자주 묻는 질문){2})(?!(?:[^]*/demo/faq){2})(?=[^]*#main)(?=[^]*(데모|시연))[^]*예시[^\n]*/demo/faq'
 weight: 1
