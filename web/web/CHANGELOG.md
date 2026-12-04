@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.3.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.3.0...web-v16.3.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **frontend:** correct prop drilling resolution priority ([#1094](https://github.com/first-fluke/oh-my-agent/issues/1094)) ([5b9560a](https://github.com/first-fluke/oh-my-agent/commit/5b9560a42331ca37ced552dbb8bca6332260f6da))
+
 ## [16.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.2.0...web-v16.3.0) (2026-12-04)
 
 
