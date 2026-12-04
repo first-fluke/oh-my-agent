@@ -154,6 +154,16 @@ export function createVendorWorkflowSymlinks(
           linkRootDir,
           workflowsDir,
           vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+        ) ||
+        workflowNames.some(
+          (name) =>
+            !canProjectSource(
+              installRoot,
+              linkRootDir,
+              join(workflowsDir, `${name}.md`),
+              vendorRequiresHomeConsent(cli) ||
+                safeGetInstallMode() === "global",
+            ),
         )
       ) {
         skipped.push(`${label} (transient source; global links preserved)`);

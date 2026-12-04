@@ -182,6 +182,32 @@ describe("link preserves global skill and workflow sources", () => {
     },
   );
 
+  it("preflights aliased skill sources before any global pruning", () => {
+    run(main);
+    const source = join(scratch, "aliased-source");
+    seed(source);
+    const aliasedSkill = join(source, ".agents", "skills", skill);
+    rmSync(aliasedSkill, { recursive: true });
+    symlinkSync(
+      join(temporary, ".agents", "skills", skill),
+      aliasedSkill,
+      "junction",
+    );
+    const dangling = join(globalSkills(), "oma-missing");
+    symlinkSync(
+      join(main, ".agents", "skills", "missing"),
+      dangling,
+      "junction",
+    );
+    run(source);
+    run(source);
+    expectLinkedTo(
+      join(globalSkills(), skill),
+      join(main, ".agents", "skills", skill),
+    );
+    expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
+  });
+
   it("skips global workflow prune and legacy directory-link replacement", () => {
     const wrapper = join(main, ".agents", "skills", workflow);
     mkdirSync(wrapper);

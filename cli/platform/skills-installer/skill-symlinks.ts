@@ -121,6 +121,15 @@ export function createVendorSymlinks(
         linkRootDir,
         ssotSkillsDir,
         vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+      ) ||
+      skillNames.some(
+        (name) =>
+          !canProjectSource(
+            installRoot,
+            linkRootDir,
+            join(ssotSkillsDir, name),
+            vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+          ),
       )
     ) {
       skipped.push(`${skillsDir} (transient source; global links preserved)`);
