@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.2.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.0...cli-v25.2.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* preserve persistent schedule and global link sources ([#1092](https://github.com/first-fluke/oh-my-agent/issues/1092)) ([51bcdc2](https://github.com/first-fluke/oh-my-agent/commit/51bcdc2058bbc18bcade3dfd5e8b45086d948bf0))
+
 ## [25.2.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.1.6...cli-v25.2.0) (2026-12-04)
 
 
