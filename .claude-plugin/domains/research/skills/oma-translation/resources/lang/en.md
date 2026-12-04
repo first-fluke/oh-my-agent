@@ -2,8 +2,7 @@
 
 Load this profile when the **target** primary language subtag is `en`, including
 `en-US` and `en-GB`. Read it with `../translation-rubric.md` for substantive
-content or review. For substantive prose style, follow
-`../style-skills.md`.
+content or review. The translation skill selects the style pass.
 
 This profile owns source-to-English grammar and project conventions.
 

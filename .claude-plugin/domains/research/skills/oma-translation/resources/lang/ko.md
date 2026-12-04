@@ -2,7 +2,7 @@
 
 Load this profile when the **target** primary language subtag is `ko`, including
 `ko-KR`. Read it with `../translation-rubric.md` for substantive content or
-review. For substantive prose style, follow `../style-skills.md`.
+review. The translation skill selects the style pass.
 
 This profile owns Korean grammar, register, and project conventions.
 

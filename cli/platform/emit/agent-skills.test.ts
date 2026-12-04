@@ -159,6 +159,31 @@ describe("emitAgentSkills", () => {
     if (outDir) rmSync(outDir, { recursive: true, force: true });
   });
 
+  it.each([
+    ["oma-unslop", "SKILL.md"],
+    ["oma-design", "resources/execution-protocol.md"],
+    ["oma-translation", "SKILL.md"],
+  ])("bundles the same copy guide for standalone %s", (skill, entry) => {
+    const repository = path.resolve(import.meta.dirname, "../../..");
+    outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-copy-review-"));
+    const [result] = emitAgentSkills(repository, outDir, { skills: [skill] });
+    expect(result?.validation.valid).toBe(true);
+
+    const entryPath = path.join(outDir, skill, entry);
+    const source = readFileSync(entryPath, "utf8");
+    const reference = /([.\w/-]+\/copy-review\.md)/.exec(source)?.[1];
+    if (!reference)
+      throw new Error(`Missing copy guide reference in ${entryPath}`);
+    expect(
+      readFileSync(path.resolve(path.dirname(entryPath), reference), "utf8"),
+    ).toBe(
+      readFileSync(
+        path.join(repository, ".agents/skills/_shared/core/copy-review.md"),
+        "utf8",
+      ),
+    );
+  });
+
   it("emits every skill with per-skill validation results", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-agent-skills-"));
     const results = emitAgentSkills(FIXTURES_REPO, outDir);

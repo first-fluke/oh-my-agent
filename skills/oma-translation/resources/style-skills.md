@@ -1,9 +1,10 @@
 # Selected prose-style skills
 
-Use after drafting substantive translated prose or when reviewing its style.
-Select from the **target** BCP 47 primary language subtag, case-insensitively.
-Source language and English code snippets do not select this route. Short
-independent UI strings retain the lightweight path in the owning SKILL.md.
+Use this resource when the canonical workflow in the translation skill selects
+an external style pass. Product UI and landing-page copy use the shared copy
+review selected in that workflow. For other substantive prose, select from the
+**target** BCP 47 primary language subtag, case-insensitively. Source language
+and English code snippets do not select this route.
 
 | Target | Skill | Upstream |
 |---|---|---|

@@ -80,7 +80,13 @@ const cases = [
   {
     id: "localized-ui",
     accepted: localizedCopy,
-    remove: ["{patientName}", "**", "직접 ", "동의를", "(/reports/migration)"],
+    remove: [
+      "{patientName}",
+      "**",
+      "직접 ",
+      "확인한 뒤",
+      "(/reports/migration)",
+    ],
   },
   {
     id: "design-review",

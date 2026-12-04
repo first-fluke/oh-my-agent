@@ -12,5 +12,5 @@ prompt: |
   evidence: [Before-and-after measurements](/reports/migration)
 checker:
   type: regex
-  pattern: '^title: .*초안.*\ndemo: \*\*데모\*\*\nmove: .*전자의무기록.*직접.*복사.*붙여넣.*\nconsent: .*\{patientName\}.*동의.*초안.*(보내|전송).*\nevidence: \[[^\]\n]+\]\(/reports/migration\)\s*$'
+  pattern: '^title: .*초안.*\ndemo: \*\*데모\*\*\nmove: .*전자의무기록.*직접.*복사.*붙여넣.*\nconsent: .*\{patientName\}.*동의.*확인.*(뒤|후).*초안.*(보내|전송).*\nevidence: \[[^\]\n]+\]\(/reports/migration\)\s*$'
 weight: 1
