@@ -236,7 +236,7 @@ Các bản tóm tắt này giải thích lĩnh vực và quy tắc chính của 
 - shadcn/ui trước, mở rộng qua cva, không bao giờ sửa trực tiếp `components/ui/*`
 - Ánh xạ 1:1 design token (không bao giờ hardcode màu)
 - Request proxy: giữ nguyên quy ước `proxy.ts` hiện có của Next.js 16+; kiểm tra phiên bản đã cài và routing trước khi đề xuất đổi tên thành `middleware.ts`
-- Không prop drilling quá 3 cấp; dùng thư viện client-state của dự án (Jotai atom hoặc Zustand store)
+- Theo dõi toàn bộ đường đi của giá trị qua các tệp, từ component sở hữu đến component đọc giá trị: đi qua từ 3 ranh giới component trở lên thông qua các component trung gian chỉ chuyển tiếp giá trị là prop drilling. Chọn chiến lược đầu tiên phù hợp: (1) đọc state server từ TanStack Query hoặc state URL từ nuqs ngay tại nơi sử dụng; (2) chỉ dùng Jotai atom hoặc Zustand của dự án cho state client thực sự cần chia sẻ; (3) kết hợp component qua `children` hoặc slot. Không chuyển state server/URL vào store client hay yêu cầu áp dụng cả ba chiến lược.
 - Import tuyệt đối với `@/` bắt buộc
 - Mục tiêu FCP < 1s
 - Breakpoint responsive: 320px, 768px, 1024px, 1440px

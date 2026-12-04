@@ -236,7 +236,7 @@ Te podsumowania wyjaśniają domenę i kluczowe reguły każdej umiejętności. 
 - Najpierw shadcn/ui, rozszerzaj przez cva, nigdy nie modyfikuj bezpośrednio `components/ui/*`
 - Mapuj tokeny projektowe 1:1, nigdy nie koduj kolorów na stałe
 - Proxy żądań: zachowaj istniejącą konwencję `proxy.ts` z Next.js 16+; zanim zaproponujesz zmianę nazwy na `middleware.ts`, sprawdź zainstalowaną wersję i routing
-- Nie stosuj prop drillingu ponad 3 poziomy; używaj biblioteki stanu klienta przyjętej w projekcie (atomów Jotai lub store'u Zustand)
+- Prześledź całą drogę wartości między plikami, od komponentu, który jest jej właścicielem, do komponentu, który ją odczytuje: przekroczenie co najmniej 3 granic komponentów przez pośredników, którzy tylko przekazują wartość, to prop drilling. Wybierz pierwszą pasującą strategię: (1) odczytuj stan serwera z TanStack Query lub stan URL z nuqs bezpośrednio tam, gdzie jest używany; (2) używaj atomów Jotai lub Zustand projektu tylko dla rzeczywiście współdzielonego stanu klienta; (3) stosuj kompozycję przez `children` lub sloty. Nie przenoś stanu serwera/URL do magazynu stanu klienta ani nie wymagaj wszystkich trzech strategii.
 - Importy absolutne z `@/` są obowiązkowe
 - Cel FCP < 1 s
 - Responsywne breakpointy: 320px, 768px, 1024px, 1440px

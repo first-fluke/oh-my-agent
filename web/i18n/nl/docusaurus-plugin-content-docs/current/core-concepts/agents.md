@@ -236,7 +236,7 @@ Deze samenvattingen beschrijven het domein en de belangrijkste regels van elke s
 - shadcn/ui eerst, uitbreiden via cva; wijzig `components/ui/*` nooit rechtstreeks
 - Design tokens 1:1 mappen; hardcode nooit kleuren
 - Request-proxy: behoud een bestaande Next.js 16+-conventie met `proxy.ts`; controleer de geïnstalleerde versie en routering voordat je voorstelt om naar `middleware.ts` te hernoemen
-- Geen prop drilling voorbij 3 niveaus; gebruik de client-statebibliotheek van het project (Jotai-atoms of een Zustand-store)
+- Volg het volledige pad van de waarde over bestanden heen, van eigenaar tot lezer: 3 of meer componentgrenzen via tussenliggende componenten die de waarde alleen doorgeven is prop drilling. Kies de eerste toepasselijke strategie: (1) lees serverstate uit TanStack Query of URL-state uit nuqs direct waar deze wordt gebruikt; (2) gebruik Jotai-atoms of Zustand van het project alleen voor werkelijk gedeelde clientstate; (3) stel componenten samen met `children` of slots. Verplaats server-/URL-state niet naar een clientstore en vereis niet alle drie de strategieën.
 - Absolute imports met `@/` zijn verplicht
 - FCP-doel < 1s
 - Responsive breakpoints: 320px, 768px, 1024px, 1440px

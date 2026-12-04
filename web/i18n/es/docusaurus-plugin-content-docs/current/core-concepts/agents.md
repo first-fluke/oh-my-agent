@@ -236,7 +236,7 @@ Estos resúmenes explican el dominio y las reglas clave de cada habilidad. El pr
 - shadcn/ui primero, extender vía cva, nunca modificar `components/ui/*` directamente
 - Mapeo 1:1 de tokens de diseño (nunca codificar colores en duro)
 - Proxy de solicitudes: conservar una convención `proxy.ts` existente de Next.js 16+; comprobar la versión instalada y el enrutamiento antes de proponer renombrarlo a `middleware.ts`
-- Sin prop drilling más allá de 3 niveles; usar la librería de estado de cliente del proyecto (átomos de Jotai o un store de Zustand)
+- Rastrear el recorrido completo del valor entre archivos, desde el componente propietario hasta el que lo lee: cruzar 3 o más límites de componentes mediante intermediarios que solo reenvían el valor es prop drilling. Elegir la primera estrategia aplicable: (1) leer el estado del servidor desde TanStack Query o el estado de la URL desde nuqs directamente donde se consume; (2) usar los átomos de Jotai o Zustand del proyecto solo para estado de cliente realmente compartido; (3) componer componentes con `children` o slots. No trasladar estado del servidor o de la URL a un store de cliente ni exigir las tres estrategias.
 - Importaciones absolutas con `@/` obligatorias
 - Objetivo FCP < 1s
 - Breakpoints responsive: 320px, 768px, 1024px, 1440px
