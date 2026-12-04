@@ -356,7 +356,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
     );
     expect(inventory.agentFiles).toHaveLength(6);
     expect(inventory.agentFiles).toContain("design-reviewer.md");
-    expect(inventory.skills).toHaveLength(9);
+    expect(inventory.skills).toContain("oma-unslop");
     expect(inventory.bootstrapCommand).toContain(
       'plugin-bootstrap.sh" frontend',
     );

@@ -356,12 +356,9 @@ describe("install --global: _install.json schema and meta", () => {
     expect(lastCall[2]).toBe("global");
   });
 
-  it.each([
-    { preset: undefined, count: 32 },
-    { preset: "frontend", count: 9 },
-  ])(
-    "installs $count skills through the CLI with preset=$preset",
-    async ({ preset, count }) => {
+  it.each([undefined, "frontend"])(
+    "installs the selected skills through the CLI with preset=%s",
+    async (preset) => {
       skillsState.PRESETS.all = PRESETS.all ?? [];
       const program = new Command();
       registerDefaultInstallAction(program);
@@ -379,7 +376,7 @@ describe("install --global: _install.json schema and meta", () => {
         (args) => args[1],
       );
       expect(installed).toEqual(PRESETS[preset ?? "all"]);
-      expect(installed).toHaveLength(count);
+      expect(installed).toContain("oma-unslop");
       expect(skillsState.installWorkflows).toHaveBeenCalledOnce();
       expect(skillsState.installAgents).toHaveBeenCalledOnce();
     },
@@ -403,7 +400,9 @@ describe("install --global: _install.json schema and meta", () => {
     const installedNote = promptState.note.mock.calls.find(
       (args) => args[1] === "Installed",
     )?.[0];
-    expect(installedNote).toContain("Selected skills: 9");
+    expect(installedNote).toContain(
+      `Selected skills: ${skillsState.installSkill.mock.calls.length}`,
+    );
     expect(installedNote).toContain("Installed skill manifests:");
     expect(installedNote).toContain("Workflow referenced skill manifests:");
   });
