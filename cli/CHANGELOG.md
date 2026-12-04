@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.2.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.1...cli-v25.2.2) (2026-12-04)
+
+
+### Bug Fixes
+
+* **frontend:** correct prop drilling resolution priority ([#1094](https://github.com/first-fluke/oh-my-agent/issues/1094)) ([5b9560a](https://github.com/first-fluke/oh-my-agent/commit/5b9560a42331ca37ced552dbb8bca6332260f6da))
+
 ## [25.2.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.0...cli-v25.2.1) (2026-12-04)
 
 
