@@ -20,7 +20,7 @@ on:
         type: string
 
 # contents/pull-requests write: release-please-action and artifact uploads.
-# No id-token: npm auth uses NPM_TOKEN and no step consumes OIDC/provenance.
+# id-token: write is scoped to publish-npm for npm trusted publishing.
 permissions:
   contents: write
   pull-requests: write
@@ -267,6 +267,9 @@ jobs:
     # tests actually passed (skipped/failed gate-tests blocks publishing).
     if: ${{ !cancelled() && needs.gate-tests.result == 'success' && (needs.release-please.outputs.cli_release_created == 'true' || inputs.force_cli_publish) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
     steps:
       # Audit M6: publish the tagged source, not main HEAD (see
       # publish-artifacts for the tag-timing and fallback semantics).
@@ -298,11 +301,18 @@ jobs:
 
       - uses: jdx/mise-action@v5
 
-      - name: Configure npm auth
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          echo "//registry.npmjs.org/:_authToken=${NODE_AUTH_TOKEN}" > "$HOME/.npmrc"
+      # npm trusted publishing requires a supported npm CLI and the registry URL.
+      # Configure each package with repository first-fluke/oh-my-agent, workflow
+      # release-please.yml, and no environment. Packages: oh-my-agent,
+      # oh-my-agent-pi, oh-my-agent-opencode, and oh-my-agent-commandcode.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+          package-manager-cache: false
+
+      - name: Install npm CLI with trusted publishing support
+        run: npm install --global npm@11.15.0
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
@@ -312,7 +322,7 @@ jobs:
 
       # Duplicate-run guard: one release can produce two runs (the
       # push-triggered run and the follow-up `gh workflow run` dispatch after
-      # merge-release-prs). The second `bun publish` fails with E409 and then
+      # merge-release-prs). The second publish fails with E409 and then
       # the verification step polls for a publication it cannot produce,
       # failing the run after its 11-minute deadline. Skip the publish when the
       # exact version is already on the public registry.
@@ -329,13 +339,7 @@ jobs:
 
       - name: Publish primary NPM package
         if: ${{ steps.npm_version.outputs.exists != 'true' }}
-        run: cd cli && bun publish --access public
-        env:
-          # The npm auth step above writes ~/.npmrc. Bun publish also reads
-          # NPM_CONFIG_TOKEN directly. Set both so neither code path silently
-          # authenticates as anonymous, which surfaces as a 404 on PUT.
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: cd cli && npm publish --access public
 
       - name: Verify public npm artifact availability and integrity
         timeout-minutes: 11
@@ -345,17 +349,13 @@ jobs:
       # (oh-my-agent-opencode) and the Command Code mod (oh-my-agent-commandcode)
       # are emitted from the .agents/ SSOT at the release tag and published
       # under their own names; pi-package/ and commandcode-mod/ are not
-      # committed at all. NPM_TOKEN must be allowed to publish these three
-      # package names as well as oh-my-agent. The same duplicate-run guard as
-      # above skips a version that is already on the registry.
+      # committed at all. The same duplicate-run guard as above skips a version
+      # that is already on the registry.
       - name: Emit plugin packages
         run: |
           bun cli/cli.ts emit --target all --output-dir "$RUNNER_TEMP/oma-emit" --json > "$RUNNER_TEMP/oma-emit-report.json"
 
       - name: Publish emitted plugin packages
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_CONFIG_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           for dir in pi-package opencode-package commandcode-mod; do
             pkg="$RUNNER_TEMP/oma-emit/$dir"
@@ -365,7 +365,7 @@ jobs:
               echo "${name}@${version} is already published; skipping publish"
               continue
             fi
-            (cd "$pkg" && bun publish --access public)
+            (cd "$pkg" && npm publish --access public)
           done
 
       - name: Verify emitted plugin packages on the public registry
