@@ -236,7 +236,7 @@ Diese Zusammenfassungen erläutern die Domäne und die wichtigsten Regeln jedes 
 - shadcn/ui zuerst, Erweiterung via cva, niemals `components/ui/*` direkt modifizieren
 - Design-Tokens 1:1-Zuordnung (niemals Farben hardcoden)
 - Request-Proxy: eine bestehende `proxy.ts`-Konvention von Next.js 16+ beibehalten; vor dem Vorschlag einer Umbenennung in `middleware.ts` die installierte Version und das Routing prüfen
-- Kein Prop-Drilling über 3 Ebenen hinaus; die Client-State-Bibliothek des Projekts verwenden (Jotai-Atoms oder einen Zustand-Store)
+- Den gesamten Weg des Werts dateiübergreifend vom Besitzer bis zum Leser verfolgen: 3 oder mehr Komponentengrenzen mit Zwischenkomponenten, die den Wert nur weiterreichen, sind Prop-Drilling. Die erste passende Strategie wählen: (1) Serverzustand aus TanStack Query oder URL-Zustand aus nuqs direkt am Verbrauchsort lesen; (2) Jotai-Atoms oder Zustand des Projekts nur für tatsächlich gemeinsam genutzten Clientzustand verwenden; (3) Komponenten über `children` oder Slots zusammensetzen. Server-/URL-Zustand nicht in einen Client-Store verschieben und nicht alle drei Strategien verlangen.
 - Absolute Imports mit `@/` sind Pflicht
 - FCP-Ziel < 1 s
 - Responsive Breakpoints: 320px, 768px, 1024px, 1440px

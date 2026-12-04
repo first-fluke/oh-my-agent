@@ -236,7 +236,7 @@ flowchart TD
 - shadcn/ui 优先，通过 cva 扩展，永远不要直接修改 `components/ui/*`
 - 设计令牌 1:1 映射（永远不硬编码颜色）
 - 请求代理：保留现有的 Next.js 16+ `proxy.ts` 约定；在提议重命名为 `middleware.ts` 之前，先检查已安装的版本和路由
-- 属性传递不超过 3 层；使用项目的客户端状态库（Jotai atoms 或 Zustand store）
+- 跨文件追踪值从所属组件到读取组件的完整路径：通过仅转发值的中间组件跨越 3 个或更多组件边界，就是属性逐层传递。按顺序选择首个适用的方法：（1）在使用处直接从 TanStack Query 读取服务端状态，或从 nuqs 读取 URL 状态；（2）仅对真正共享的客户端状态使用项目的 Jotai atoms 或 Zustand；（3）通过 `children` 或插槽组合组件。不要把服务端或 URL 状态移入客户端 store，也不要要求同时采用这三种方法。
 - 必须使用 `@/` 绝对导入
 - FCP 目标 < 1s
 - 响应式断点：320px、768px、1024px、1440px

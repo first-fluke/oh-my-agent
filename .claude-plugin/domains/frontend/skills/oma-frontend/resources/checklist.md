@@ -60,8 +60,8 @@ React 19 + recent `eslint-plugin-react-hooks` flag these as hard errors that bre
 - [ ] No prop-mirroring via effect: `useEffect(() => setX(derive(props)))` is always a bug; compute `x` in the render body or memoize.
 
 ## State Placement
-- [ ] Every prop added or extended in this change was traced to its owner; no chain crosses 3 or more component boundaries through forward-only intermediates (`../../../rules/frontend.md` §Core Rules 7)
-- [ ] A chain at the limit was resolved by composition, TanStack Query / nuqs, or the project's Jotai/Zustand state — not deepened; a newly added state library is reported in the handoff
+- [ ] Every prop added or extended in this change was traced across files along the whole value path from owner to reader; no chain crosses 3 or more component boundaries through forward-only intermediates (`../../../rules/frontend.md` §Core Rules 7)
+- [ ] A chain at the limit uses the first applicable strategy: (1) TanStack Query / nuqs read directly where consumed; (2) project Jotai atoms / Zustand only for genuine shared client state; (3) composition through `children` or slots. Server/URL state stays out of client stores; all three strategies are not required; the chain was not deepened; a newly added state library is reported in the handoff
 - [ ] No new React Context for shared state
 
 ## Performance

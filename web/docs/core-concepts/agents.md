@@ -237,7 +237,7 @@ These summaries explain each skill's domain and key rules. The skill's own SKILL
 - shadcn/ui first, extend via cva, never modify `components/ui/*` directly
 - Design tokens 1:1 mapping (never hardcode colors)
 - Request proxy: preserve an existing Next.js 16+ `proxy.ts` convention; check the installed version and routing before proposing a `middleware.ts` rename
-- No prop drilling beyond 3 levels; use the project's client-state library (Jotai atoms or a Zustand store)
+- Trace the whole value path across files from owner to reader: 3 or more component boundaries through intermediates that only forward the value is prop drilling. Use the first applicable strategy: (1) read server state from TanStack Query or URL state from nuqs directly where consumed; (2) use project Jotai atoms or Zustand only for genuine shared client state; (3) compose with `children` or slots. Do not move server/URL state into a client store or require all three strategies.
 - Absolute imports with `@/` mandatory
 - FCP target < 1s
 - Responsive breakpoints: 320px, 768px, 1024px, 1440px
