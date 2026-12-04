@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.2.1",
-  "releaseDate": "2026-12-04T07:09:44.297Z",
+  "releaseDate": "2026-12-04T11:22:31.832Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -416,8 +416,8 @@
     },
     {
       "path": ".agents/rules/frontend.md",
-      "sha256": "cad52da89d57361fefdd342ca0caf88febb05e7fd0afb2274ff4cc4ade327e94",
-      "size": 6170
+      "sha256": "872b31edb5bae31f9b7535a15a5a9be434eec2babc420e6fd7faf1053d7fadfd",
+      "size": 6300
     },
     {
       "path": ".agents/rules/i18n-arb.md",
@@ -1061,8 +1061,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/SKILL.md",
-      "sha256": "d803bcd623f5c2858229ebc87e1f4e385869521c2cde364111645887ba689391",
-      "size": 14359
+      "sha256": "3d9afa48bf76c175a2e7a0cec57f709165c75e91f8bda05ce372005b0fee4f3a",
+      "size": 14626
     },
     {
       "path": ".agents/skills/oma-frontend/resources/angular-rules.md",
@@ -1071,8 +1071,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/resources/checklist.md",
-      "sha256": "15211618931067d810bf8669c4d7c763a143aa98a5c2c60323a8dd74d534ed4f",
-      "size": 5188
+      "sha256": "a2ad2680cf1052c96f9e7886fdec932a2bd0ec745d357e82a8a73cd11d441cd9",
+      "size": 5450
     },
     {
       "path": ".agents/skills/oma-frontend/resources/error-playbook.md",
@@ -1591,8 +1591,8 @@
     },
     {
       "path": ".agents/skills/oma-qa/resources/checklist.md",
-      "sha256": "852c2516b06701d8d77e8cd48a3be9218bbf3f5cc8ca7ac2445539fc2794db5c",
-      "size": 10964
+      "sha256": "f867d3cb3e6d26281d5ab1416341f0d6790a3ffa5aa8fe0f08a1a827bb2f55e6",
+      "size": 11222
     },
     {
       "path": ".agents/skills/oma-qa/resources/error-playbook.md",
