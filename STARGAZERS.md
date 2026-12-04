@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1498)
+## Current (1499)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -21,6 +21,7 @@ summaries to spot which persona is churning.
 - @0xOrOi0x — 2026-11-28
 - @0xSeb — 2026-04-30
 - @1-Vast — 2026-07-11
+- @1083237708-creator — 2026-12-04
 - @1971309590 — 2026-11-12
 - @1wos — 2026-04-15
 - @201411108 — 2026-05-07
