@@ -16,36 +16,13 @@
  */
 
 import { execFileSync } from "node:child_process";
-import * as path from "node:path";
 import { windowsCommand } from "../command-line.js";
+import { persistentScheduleCommand } from "../invocation.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve the absolute path to the oma binary.
- * schtasks /TR runs without a user shell and with a restricted PATH,
- * so we must embed an absolute path at registration time.
- */
-function resolveOmaBinary(): string {
-  try {
-    // On Windows, `where` is the equivalent of `command -v`
-    const found = execFileSync("where", ["oma"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    })
-      .trim()
-      .split(/\r?\n/)[0]; // `where` may return multiple lines; take first
-    // schtasks is Windows-only: validate as a Windows path so resolution is
-    // correct even when this code is exercised under a POSIX test runner.
-    if (found && path.win32.isAbsolute(found)) return found;
-  } catch {
-    // fall through
-  }
-  return process.execPath;
-}
 
 // ---------------------------------------------------------------------------
 // cron -> schtasks schedule flags translator
@@ -231,13 +208,8 @@ export class SchtasksAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
-    const absOma = resolveOmaBinary();
-
-    // Build the resolved command: replace bare "oma" with absolute path
-    const resolvedCommand =
-      spec.command[0] === "oma"
-        ? [absOma, ...spec.command.slice(1)]
-        : spec.command;
+    const resolvedCommand = persistentScheduleCommand(spec.command);
+    if (!resolvedCommand) return;
 
     const taskRun = windowsCommand(resolvedCommand);
     const { scheduleArgs } = cronToSchtasksFlags(spec.cron);

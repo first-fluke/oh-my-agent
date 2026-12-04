@@ -13,6 +13,10 @@
 import { createHash } from "node:crypto";
 import { omaHome } from "../../utils/oma-home.js";
 import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
+import {
+  resolveScheduleInvocation,
+  type ScheduleInvocation,
+} from "./invocation.js";
 import { getRunsDir } from "./manifest.js";
 
 // ---------------------------------------------------------------------------
@@ -60,8 +64,10 @@ export function isScheduleJobLabel(label: string): boolean {
 }
 
 /** The logical argv every OS registration must carry for a manifest job. */
-export function expectedScheduleCommand(id: string): string[] {
-  const invocation = resolveOmaInvocation();
+export function expectedScheduleCommand(
+  id: string,
+  invocation: ScheduleInvocation = resolveOmaInvocation(),
+): string[] {
   const home = omaHome();
   const stateHome = process.env.OMA_STATE_HOME || undefined;
   const registration = createHash("sha256")
@@ -93,7 +99,9 @@ export function isStaleScheduleCommand(
   id: string,
 ): boolean {
   if (!registered) return true;
-  const expectedTail = expectedScheduleCommand(id).slice(1);
+  const invocation = resolveScheduleInvocation(registered);
+  if (!invocation) return false;
+  const expectedTail = expectedScheduleCommand(id, invocation).slice(1);
   const tail = registered.slice(1);
   return (
     tail.length !== expectedTail.length ||

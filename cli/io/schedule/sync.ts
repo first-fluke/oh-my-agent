@@ -1,3 +1,5 @@
+import { canonicalPath } from "../../utils/persistent-path.js";
+import { resolveScheduleInvocation } from "./invocation.js";
 import {
   describeManifestEntry,
   isWellFormedScheduleJob,
@@ -55,7 +57,11 @@ export async function findStaleLabels(
 }
 
 export async function syncSchedules(
-  options: { prune?: boolean; log?: (line: string) => void } = {},
+  options: {
+    prune?: boolean;
+    workspace?: string;
+    log?: (line: string) => void;
+  } = {},
 ): Promise<SyncSchedulesResult> {
   const log = options.log ?? (() => {});
   const result: SyncSchedulesResult = {
@@ -69,12 +75,19 @@ export async function syncSchedules(
   // is dropped here rather than left to crash every later sync. This is not
   // tied to `prune`: that flag also boots out OS jobs, which is far heavier
   // than removing a row that could never have run.
-  const jobs = manifest.jobs.filter(isWellFormedScheduleJob);
+  const allJobs = manifest.jobs.filter(isWellFormedScheduleJob);
+  const jobs = options.workspace
+    ? allJobs.filter(
+        (job) =>
+          canonicalPath(job.workspace) ===
+          canonicalPath(options.workspace as string),
+      )
+    : allJobs;
   const malformed = manifest.jobs.filter(
     (job) => !isWellFormedScheduleJob(job),
   );
-  result.malformed = malformed.length;
-  if (malformed.length > 0) {
+  result.malformed = options.workspace ? 0 : malformed.length;
+  if (malformed.length > 0 && !options.workspace) {
     writeManifest({ ...manifest, jobs });
     for (const job of malformed) {
       log(
@@ -93,10 +106,20 @@ export async function syncSchedules(
     const missing = !osLabelSet.has(job.osJobLabel);
     const stale = staleLabels.has(job.osJobLabel);
     if (!missing && !stale) continue;
+    const registered = missing
+      ? null
+      : await port.readCommand?.(job.osJobLabel).catch(() => null);
+    const invocation = resolveScheduleInvocation(registered);
+    if (!invocation) {
+      log(
+        `  skipped: ${job.id} (no stable OMA launcher; registration preserved)`,
+      );
+      continue;
+    }
     await port.upsert({
       id: job.id,
       cron: job.cron,
-      command: expectedScheduleCommand(job.id),
+      command: expectedScheduleCommand(job.id, invocation),
       label: job.osJobLabel,
       workspace: job.workspace,
     });
@@ -109,7 +132,7 @@ export async function syncSchedules(
     }
   }
 
-  if (options.prune) {
+  if (options.prune && !options.workspace) {
     const manifestLabelSet = new Set(jobs.map((job) => job.osJobLabel));
     for (const label of osLabels) {
       if (isScheduleJobLabel(label) && !manifestLabelSet.has(label)) {

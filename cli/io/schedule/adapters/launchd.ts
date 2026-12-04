@@ -18,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
+import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
 
@@ -142,29 +143,6 @@ function cronToStartCalendarInterval(
 }
 
 /**
- * Resolve the absolute path to the oma binary.
- *
- * launchd executes ProgramArguments WITHOUT a shell and with a minimal default
- * PATH (/usr/bin:/bin:/usr/sbin:/sbin), so a bare "oma" — installed under
- * /opt/homebrew/bin, /usr/local/bin, or ~/.bun/bin on typical setups — would
- * not resolve and the job would silently never fire. Resolve to an absolute
- * path at registration time, where the user's interactive PATH is available.
- */
-function resolveOmaBinary(): string {
-  try {
-    const found = execFileSync("sh", ["-c", "command -v oma"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (found && path.isAbsolute(found)) return found;
-  } catch {
-    // fall through to execPath
-  }
-  // Single-file bun/node executable: execPath is the oma binary itself.
-  return process.execPath;
-}
-
-/**
  * PATH injected into the launchd job's EnvironmentVariables so the oma process
  * AND every vendor CLI it spawns (claude/codex/antigravity/...) are discoverable under
  * launchd's otherwise-minimal environment.
@@ -194,12 +172,7 @@ function buildPlistXml(spec: ScheduledJobSpec): string {
       ? dictXml(firstInterval)
       : `<array>\n${intervals.map((d) => `      ${dictXml(d)}`).join("\n")}\n    </array>`;
 
-  // The logical command is ["oma","schedule","run","<id>"]; resolve the bare "oma"
-  // entry point to an absolute path so launchd (minimal PATH, no shell) can run it.
-  const resolvedCommand =
-    spec.command[0] === "oma"
-      ? [resolveOmaBinary(), ...spec.command.slice(1)]
-      : spec.command;
+  const resolvedCommand = spec.command;
 
   const programArguments = resolvedCommand
     .map((arg) => `      <string>${escapeXml(arg)}</string>`)
@@ -281,6 +254,9 @@ export class LaunchdAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    const command = persistentScheduleCommand(spec.command);
+    if (!command) return;
+    spec = { ...spec, command };
     const laDir = getLaunchAgentsDir();
     if (!fs.existsSync(laDir)) {
       fs.mkdirSync(laDir, { recursive: true });

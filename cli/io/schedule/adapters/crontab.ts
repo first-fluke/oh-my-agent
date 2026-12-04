@@ -22,8 +22,8 @@
  */
 
 import { execFileSync } from "node:child_process";
-import * as path from "node:path";
 import { parseCommand, shellCommand } from "../command-line.js";
+import { persistentScheduleCommand } from "../invocation.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
 
 // ---------------------------------------------------------------------------
@@ -36,24 +36,6 @@ const MARKER_END = "# END oma-schedule";
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve the absolute path to the oma binary.
- * cron executes jobs with a minimal environment and a restricted PATH,
- * so we must embed an absolute path to ensure oma is found at fire time.
- */
-function resolveOmaBinary(): string {
-  try {
-    const found = execFileSync("sh", ["-c", "command -v oma"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (found && path.isAbsolute(found)) return found;
-  } catch {
-    // fall through
-  }
-  return process.execPath;
-}
 
 /**
  * Read the current crontab content.
@@ -198,13 +180,8 @@ export class CrontabAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
-    const absOma = resolveOmaBinary();
-
-    // Build the resolved command: replace bare "oma" with absolute path
-    const resolvedCommand =
-      spec.command[0] === "oma"
-        ? [absOma, ...spec.command.slice(1)]
-        : spec.command;
+    const resolvedCommand = persistentScheduleCommand(spec.command);
+    if (!resolvedCommand) return;
 
     // Cron interprets unescaped percent signs before the shell sees quoting.
     const command = shellCommand(resolvedCommand).replace(/%/g, "\\%");

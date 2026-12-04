@@ -21,6 +21,7 @@ import * as fs from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import { parseCommand, systemdCommand } from "../command-line.js";
+import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
 
@@ -44,24 +45,6 @@ function unitPath(label: string, ext: "service" | "timer"): string {
 function sanitizeUnitName(label: string): string {
   // Systemd unit names allow [a-zA-Z0-9:@_.-]. Replace anything else.
   return label.replace(/[^a-zA-Z0-9:@_.\\-]/g, "_");
-}
-
-/**
- * Resolve the absolute path to the oma binary.
- * systemd user units run without a login shell and with a restricted PATH,
- * so a bare "oma" would not be found. We resolve at registration time.
- */
-function resolveOmaBinary(): string {
-  try {
-    const found = execFileSync("sh", ["-c", "command -v oma"], {
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    if (found && path.isAbsolute(found)) return found;
-  } catch {
-    // fall through
-  }
-  return process.execPath;
 }
 
 /**
@@ -219,16 +202,9 @@ export function cronToOnCalendar(cron: string): string {
   return `${translatedDow} *-${datePart} ${timePart}`;
 }
 
-function buildServiceContent(
-  spec: ScheduledJobSpec,
-  absOma: string,
-  jobPath: string,
-): string {
+function buildServiceContent(spec: ScheduledJobSpec, jobPath: string): string {
   // Build ExecStart: resolve "oma" in command[0] to absolute path
-  const resolvedCommand =
-    spec.command[0] === "oma"
-      ? [absOma, ...spec.command.slice(1)]
-      : spec.command;
+  const resolvedCommand = spec.command;
   const execStart = systemdCommand(resolvedCommand);
 
   return `[Unit]
@@ -290,6 +266,9 @@ export class SystemdAdapter implements SchedulerPort {
   }
 
   async upsert(spec: ScheduledJobSpec): Promise<void> {
+    const command = persistentScheduleCommand(spec.command);
+    if (!command) return;
+    spec = { ...spec, command };
     const unitDir = getSystemdUserDir();
     if (!fs.existsSync(unitDir)) {
       fs.mkdirSync(unitDir, { recursive: true });
@@ -301,11 +280,11 @@ export class SystemdAdapter implements SchedulerPort {
       fs.mkdirSync(runDir, { recursive: true });
     }
 
-    const absOma = resolveOmaBinary();
+    const absOma = spec.command[0] as string;
     const jobPath = buildJobPath(path.dirname(absOma));
     const unitName = sanitizeUnitName(spec.label);
 
-    const serviceContent = buildServiceContent(spec, absOma, jobPath);
+    const serviceContent = buildServiceContent(spec, jobPath);
     const timerContent = buildTimerContent(spec, unitName);
 
     fs.writeFileSync(unitPath(unitName, "service"), serviceContent, {

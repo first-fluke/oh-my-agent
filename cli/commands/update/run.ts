@@ -766,7 +766,9 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // the command-path standardization). Re-sync is warn-only.
         try {
           const { syncSchedules } = await import("../../io/schedule/sync.js");
-          const sched = await syncSchedules();
+          const sched = await syncSchedules(
+            mode === "global" ? {} : { workspace: cwd },
+          );
           if (sched.synced > 0 || sched.resynced > 0) {
             ui.note(
               `${sched.resynced} stale registration(s) rewritten, ${sched.synced} missing job(s) re-registered.`,

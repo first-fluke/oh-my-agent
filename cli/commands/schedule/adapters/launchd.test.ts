@@ -338,3 +338,19 @@ describe("LaunchdAdapter.readCommand", () => {
     expect(await adapter.readCommand(LABEL)).toBeNull();
   });
 });
+
+// Binary discovery is covered with real isolated PATH fixtures in persistence.test.
+vi.mock("../../../utils/find-executable.js", () => ({
+  executableSearchDirs: () => ["/fixture/bin"],
+  findExecutable: () => {
+    try {
+      return (
+        String(mockExecFileSync("sh", ["-c", "command -v oma"]))
+          .trim()
+          .split(/\r?\n/)[0] || undefined
+      );
+    } catch {
+      return undefined;
+    }
+  },
+}));

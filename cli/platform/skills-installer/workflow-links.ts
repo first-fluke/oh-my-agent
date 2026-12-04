@@ -3,7 +3,13 @@ import { join, relative, resolve } from "node:path";
 import type { CliTool } from "../../types/index.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { createLink } from "../fs-link.js";
-import { getVendorDisplayPath, resolveCliSkillsDir } from "./vendor-dirs.js";
+import { safeGetInstallMode } from "../install-context.js";
+import { canProjectSource } from "./persistent-source.js";
+import {
+  getVendorDisplayPath,
+  resolveCliSkillsDir,
+  vendorRequiresHomeConsent,
+} from "./vendor-dirs.js";
 import {
   inspectWorkflowAvailability,
   WORKFLOW_DEPENDENCIES,
@@ -142,6 +148,17 @@ export function createVendorWorkflowSymlinks(
     for (const cli of cliTools) {
       const label = getVendorDisplayPath(cli);
       const linkRootDir = resolveCliSkillsDir(installRoot, cli);
+      if (
+        !canProjectSource(
+          installRoot,
+          linkRootDir,
+          workflowsDir,
+          vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+        )
+      ) {
+        skipped.push(`${label} (transient source; global links preserved)`);
+        continue;
+      }
       pruneUnavailableWorkflowSkills(
         linkRootDir,
         workflowsDir,
@@ -163,6 +180,17 @@ export function createVendorWorkflowSymlinks(
           continue;
         }
 
+        if (
+          !canProjectSource(
+            installRoot,
+            linkRootDir,
+            source,
+            vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+          )
+        ) {
+          skipped.push(`${label}/${name} (transient source)`);
+          continue;
+        }
         const skillDir = join(linkRootDir, name);
         const skillFile = join(skillDir, "SKILL.md");
 
@@ -272,6 +300,8 @@ export function installZcodeWorkflowCommands(
   const skipped: string[] = [];
   const workflowsDir = resolve(installRoot, ".agents", "workflows");
   const commandsDir = resolve(targetRoot, ".zcode", "commands");
+  if (!canProjectSource(installRoot, commandsDir, workflowsDir))
+    return { created, skipped: [".zcode/commands (transient source)"] };
   const names = availableWorkflowNames(
     installRoot,
     listWorkflowNames(workflowsDir),
@@ -391,6 +421,7 @@ export function installCopilotWorkflowPrompts(
 ): void {
   const workflowsDir = join(sourceDir, ".agents", "workflows");
   const promptsRoot = join(installRoot, ".github", "prompts");
+  if (!canProjectSource(sourceDir, promptsRoot, workflowsDir)) return;
   const names = availableWorkflowNames(
     sourceDir,
     listWorkflowNames(workflowsDir),

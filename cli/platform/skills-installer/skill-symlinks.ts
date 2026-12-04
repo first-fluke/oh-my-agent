@@ -11,7 +11,12 @@ import {
   resolveEffectiveSkill,
   SKILL_OVERLAYS_DIR,
 } from "../skill-overlays.js";
-import { getVendorDisplayPath, resolveCliSkillsDir } from "./vendor-dirs.js";
+import { canProjectSource } from "./persistent-source.js";
+import {
+  getVendorDisplayPath,
+  resolveCliSkillsDir,
+  vendorRequiresHomeConsent,
+} from "./vendor-dirs.js";
 
 /**
  * Remove symlinks in `linkRootDir` whose target no longer exists (e.g. legacy
@@ -110,6 +115,18 @@ export function createVendorSymlinks(
     const skillsDir = getVendorDisplayPath(cli);
     const linkRootDir = resolveCliSkillsDir(installRoot, cli);
 
+    if (
+      !canProjectSource(
+        installRoot,
+        linkRootDir,
+        ssotSkillsDir,
+        vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+      )
+    ) {
+      skipped.push(`${skillsDir} (transient source; global links preserved)`);
+      continue;
+    }
+
     if (getVendorCapabilities(cli)?.skills.native) {
       removed.push(
         ...pruneNativeVendorSkillSymlinks(installRoot, linkRootDir).map(
@@ -144,6 +161,17 @@ export function createVendorSymlinks(
         ? resolveEffectiveSkill(installRoot, skillName).directory
         : managedSource;
       const link = join(linkRootDir, skillName);
+      if (
+        !canProjectSource(
+          installRoot,
+          linkRootDir,
+          source,
+          vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
+        )
+      ) {
+        skipped.push(`${skillsDir}/${skillName} (transient source)`);
+        continue;
+      }
 
       if (!fs.existsSync(managedSource)) {
         skipped.push(`${skillsDir}/${skillName} (source missing)`);
@@ -229,11 +257,13 @@ export function createGlobalSkillDiscoveryLinks(installRoot: string): string[] {
   const sourceDir = resolve(installRoot, INSTALLED_SKILLS_DIR);
   const discoveryDir = join(homedir(), ".agents", "skills");
   if (resolve(discoveryDir) === sourceDir) return [];
+  if (!canProjectSource(installRoot, discoveryDir, sourceDir, true)) return [];
   const legacyOwnership = readManagedSkills(homedir());
   const created: string[] = [];
   for (const name of readManagedSkills(installRoot)) {
     const source = join(sourceDir, name);
     if (!fs.existsSync(source)) continue;
+    if (!canProjectSource(installRoot, discoveryDir, source, true)) continue;
     const link = join(discoveryDir, name);
     try {
       const stat = fs.lstatSync(link);

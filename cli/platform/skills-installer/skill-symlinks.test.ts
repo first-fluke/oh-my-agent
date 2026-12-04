@@ -9,7 +9,6 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectLinkedTo } from "../../test/link-assertions.js";
@@ -52,7 +51,7 @@ function linkSkill(root: string, name: string): string {
 describe("createVendorSymlinks (real fs)", () => {
   let root: string;
   beforeEach(() => {
-    root = mkdtempSync(join(tmpdir(), "oma-skill-symlinks-"));
+    root = mkdtempSync(join(process.cwd(), "oma-skill-symlinks-"));
   });
   afterEach(() => {
     _resetInstallContext();
