@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.1.6",
-  "releaseDate": "2026-12-03T22:35:54.588Z",
+  "releaseDate": "2026-12-04T06:02:36.511Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -291,8 +291,8 @@
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "e8d011a0d22da6b6bcc9bf9ab8b9ebf65c033ec4734c9bf982b56db4eaf8f9db",
-      "size": 44830
+      "sha256": "6658ab30e4b2b093840c44fb582e484eca068b7dfd60ba4f0f47c1c555494fdb",
+      "size": 45123
     },
     {
       "path": ".agents/hooks/core/types.ts",
@@ -508,6 +508,11 @@
       "path": ".agents/skills/_shared/core/context-loading.md",
       "sha256": "4a47514ca3a2b7082e1cc6020788c17ebff5af77cf4b0e423531fc5633f9a5db",
       "size": 2734
+    },
+    {
+      "path": ".agents/skills/_shared/core/copy-review.md",
+      "sha256": "0453537589de4909572998453f3240f845c05404b5aac5eb6074945e0b802f11",
+      "size": 5188
     },
     {
       "path": ".agents/skills/_shared/core/difficulty-guide.md",
@@ -916,8 +921,8 @@
     },
     {
       "path": ".agents/skills/oma-design/SKILL.md",
-      "sha256": "a446369f49db615bb60545c74bbb3d6163d46427d7aea2924b6742dff1d1f2f2",
-      "size": 8411
+      "sha256": "26aa2014d80dd22bca6cf00ce6ce110f7060a677cf839ebcf1fdba66a832c0de",
+      "size": 8523
     },
     {
       "path": ".agents/skills/oma-design/resources/asset-strategy.md",
@@ -951,8 +956,8 @@
     },
     {
       "path": ".agents/skills/oma-design/resources/execution-protocol.md",
-      "sha256": "f45fe23470de99ad70a20b0366044ca6d04fd39a74881aa8c5ca300b4dbfae1c",
-      "size": 5053
+      "sha256": "914d1518d10457616cb814e58942f75f075790423bac154af7fdd182c4d27c4b",
+      "size": 5392
     },
     {
       "path": ".agents/skills/oma-design/resources/external-design-skills.md",
@@ -966,8 +971,8 @@
     },
     {
       "path": ".agents/skills/oma-design/resources/product-interface-review.md",
-      "sha256": "f536750a839027ba41c608f00cfc6f990212fc0c2f3ef3184f459788a19e9254",
-      "size": 3404
+      "sha256": "bb7d4ca35902b55c9dbbd3379786caa2b2144e8b44d6aa1b50e887802ffbbfc1",
+      "size": 3516
     },
     {
       "path": ".agents/skills/oma-design/resources/redesign-protocol.md",
@@ -1056,8 +1061,8 @@
     },
     {
       "path": ".agents/skills/oma-frontend/SKILL.md",
-      "sha256": "70e16016f32d74f2ac1fcb411fa2beeca8147de8a42749651aa5ba582c7c58cd",
-      "size": 14245
+      "sha256": "d803bcd623f5c2858229ebc87e1f4e385869521c2cde364111645887ba689391",
+      "size": 14359
     },
     {
       "path": ".agents/skills/oma-frontend/resources/angular-rules.md",
@@ -1231,8 +1236,8 @@
     },
     {
       "path": ".agents/skills/oma-mobile/SKILL.md",
-      "sha256": "f5bec678dfac4784d1dadd4d71d01bcd857b285e068dbfd38e5e6a795d152329",
-      "size": 12548
+      "sha256": "e0f220960603fdd8e4aaf283b3bf25b1924bd322a7dea7b5af7b85874fda4860",
+      "size": 12645
     },
     {
       "path": ".agents/skills/oma-mobile/resources/checklist.md",
@@ -1581,8 +1586,8 @@
     },
     {
       "path": ".agents/skills/oma-qa/SKILL.md",
-      "sha256": "91e9de1c49590056bc92ad74ffa47b4685fddbd83e4fe93bb1c7dc3e05d8e5bf",
-      "size": 6213
+      "sha256": "3cb40197e19684d1bf13d88ffe604dea0db43bc15d5aa457e478721576e33d2c",
+      "size": 6311
     },
     {
       "path": ".agents/skills/oma-qa/resources/checklist.md",
@@ -1926,8 +1931,8 @@
     },
     {
       "path": ".agents/skills/oma-translation/SKILL.md",
-      "sha256": "22a4cfa73811f0730086f9f0fe6e0855e58cf4981ea24584882998d2e4022363",
-      "size": 10107
+      "sha256": "5ca7d7bd9379ea9080e7f55c7f09040ff89376c86bcc8060d30c149cc25ad6da",
+      "size": 10616
     },
     {
       "path": ".agents/skills/oma-translation/resources/anti-ai-patterns.md",
@@ -1941,8 +1946,8 @@
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/en.md",
-      "sha256": "5b9baf30bd7257844eb7231c1e912e8799d245b220307bc25efe04a2d10b08fa",
-      "size": 4565
+      "sha256": "927a19ab08f652f888d1cf778406b8d1ac7b09240f753f019a9e1dfd4742b93e",
+      "size": 4553
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/ja.md",
@@ -1951,8 +1956,8 @@
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/ko.md",
-      "sha256": "92457fde5f641e57ebd309692409c1e7aef47270100ba8f586a72e051b295c8e",
-      "size": 10376
+      "sha256": "0094ebe066f40bc68b01eb645c7a739f2e943e82ed390b38be0ff780bb6bdbea",
+      "size": 10364
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/zh.md",
@@ -1961,13 +1966,18 @@
     },
     {
       "path": ".agents/skills/oma-translation/resources/style-skills.md",
-      "sha256": "2ace231e975f18b53131ad5e729b68b8e3f0b99a672af3a658c7ea04009445b5",
-      "size": 6116
+      "sha256": "66084450ff5b65ec2a278e0e07bb397963aea26066e34ba1690c1ff3f8326059",
+      "size": 6177
     },
     {
       "path": ".agents/skills/oma-translation/resources/translation-rubric.md",
       "sha256": "bcc574d0e3b8dd583c975ad9e1a53cc850371f07daf5d6179f34dd1f0d9785b0",
       "size": 2577
+    },
+    {
+      "path": ".agents/skills/oma-unslop/SKILL.md",
+      "sha256": "7b53fee240a27c57ad77ddc088422b4ee6b22872682f715960727197d675abe0",
+      "size": 3418
     },
     {
       "path": ".agents/skills/oma-video/SKILL.md",
@@ -2121,8 +2131,8 @@
     },
     {
       "path": ".agents/workflows/design.md",
-      "sha256": "586b9f4b723b2513d66310b9e74c26833f0376df2b9d080cff4778c7402a959b",
-      "size": 5189
+      "sha256": "392344dfe1e0713d47eeb5cd63b48769b875bfacf9a2129eb4297c56aa2a9938",
+      "size": 5361
     },
     {
       "path": ".agents/workflows/docs.md",
@@ -2171,8 +2181,8 @@
     },
     {
       "path": ".agents/workflows/review.md",
-      "sha256": "0bfa444f5bfd94c1e26c6ff215096f2f367e35d9bcbaa70e3e8e406df3998c6b",
-      "size": 5707
+      "sha256": "4504e2031876f3cd8d1a3a62d2607a858eee8ca9cb92c42af3a7e02fbd2f45ab",
+      "size": 5892
     },
     {
       "path": ".agents/workflows/schedule.md",
@@ -2210,6 +2220,11 @@
       "size": 29765
     },
     {
+      "path": ".agents/workflows/unslop.md",
+      "sha256": "a378a4a2470b3a81217c8ac5d74aa0431207cd2e608df25cec669e8bcfc410be",
+      "size": 689
+    },
+    {
       "path": ".agents/workflows/video.md",
       "sha256": "5037b93a3fb7497f73fbe53cd754ed6a2486d73614627496b8e58e01293801fb",
       "size": 21677
@@ -2224,8 +2239,8 @@
     "algorithm": "sha256"
   },
   "metadata": {
-    "skillCount": 32,
-    "workflowCount": 25,
-    "totalFiles": 443
+    "skillCount": 33,
+    "workflowCount": 26,
+    "totalFiles": 446
   }
 }
