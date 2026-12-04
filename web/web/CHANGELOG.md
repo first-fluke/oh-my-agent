@@ -1,5 +1,13 @@
 # Changelog
 
+## [16.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.2.0...web-v16.3.0) (2026-12-04)
+
+
+### Features
+
+* **workflows:** add unslop copy review ([328f0e3](https://github.com/first-fluke/oh-my-agent/commit/328f0e31ad8dd7c28c67b431e4a5311246a13919))
+* **workflows:** add unslop copy review ([fbe4799](https://github.com/first-fluke/oh-my-agent/commit/fbe479951f9a415979616079501c32cba4a485ac))
+
 ## [16.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.1.0...web-v16.2.0) (2026-12-03)
 
 
