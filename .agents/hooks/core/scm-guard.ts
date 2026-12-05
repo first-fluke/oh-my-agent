@@ -20,10 +20,20 @@
 //    echo/comment, or a pathspec argument) never disables scanning.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { makePreToolDenyOutput } from "./hook-output.ts";
+import { join, win32 } from "node:path";
+import {
+  makePreToolContextOutput,
+  makePreToolDenyOutput,
+} from "./hook-output.ts";
 import type {
   HandlerCtx,
   HandlerResult,
@@ -291,6 +301,8 @@ export interface MergeInvariant {
   hkStage?: string;
   hkCommand?: string;
   baseBranches?: string[];
+  /** Pathspecs written to the candidate worktree (default: derived). */
+  candidatePaths?: string[];
   invalidReason?: string;
 }
 
@@ -339,6 +351,30 @@ export function extractMergeInvariants(content: string): MergeInvariant[] {
     const hkCommand = line.match(/^\s{6}hk_command:\s*["']([^"']+)["']\s*$/);
     const unquotedCommand = line.match(/^\s{6}command:\s*(.+?)\s*$/);
     const basesInline = line.match(/^\s{6}base_branches:\s*\[(.*)\]\s*$/);
+    const pathsInline = line.match(/^\s{6}candidate_paths:\s*\[(.*)\]\s*$/);
+    // Block lists (`base_branches:` / `candidate_paths:` then `- item` lines).
+    const blockKey = line.match(
+      /^\s{6}(base_branches|candidate_paths):\s*(?:#.*)?$/,
+    )?.[1];
+    if (blockKey) {
+      const values: string[] = [];
+      while (i + 1 < lines.length) {
+        const entry = (lines[i + 1] ?? "").match(
+          /^\s{6,}-\s+["']?([^"'#]+?)["']?\s*(?:#.*)?$/,
+        );
+        if (!entry?.[1]) break;
+        values.push(entry[1].trim());
+        i++;
+      }
+      if (blockKey === "base_branches") current.baseBranches = values;
+      else current.candidatePaths = values;
+    }
+    if (pathsInline) {
+      current.candidatePaths = (pathsInline[1] ?? "")
+        .split(",")
+        .map((value) => value.trim().replace(/^["']|["']$/g, ""))
+        .filter(Boolean);
+    }
     if (name?.[1]) current.name = name[1] ?? "";
     if (command?.[1]) current.command = command[1] ?? "";
     if (hkStage?.[1]) current.hkStage = hkStage[1]?.trim();
@@ -422,18 +458,30 @@ export function loadMergeInvariants(
           )
             ? rawBranches.map((branch) => branch.trim())
             : undefined;
+        const rawPaths = value.candidate_paths;
+        const candidatePaths =
+          Array.isArray(rawPaths) &&
+          rawPaths.every(
+            (path): path is string =>
+              typeof path === "string" && path.trim().length > 0,
+          )
+            ? rawPaths.map((path) => path.trim())
+            : undefined;
         let invalidReason: string | undefined;
         if (!name) invalidReason = "merge invariant is missing name";
         else if (!command && !hkStage && !hkCommand)
           invalidReason = `merge invariant "${name}" requires command, hk_stage, or hk_command`;
         else if (!baseBranches || baseBranches.length === 0)
           invalidReason = `merge invariant "${name}" is missing base_branches`;
+        else if (rawPaths !== undefined && !candidatePaths)
+          invalidReason = `merge invariant "${name}" candidate_paths must be a list of paths`;
         return {
           name,
           command,
           hkStage,
           hkCommand,
           baseBranches,
+          candidatePaths,
           invalidReason,
         };
       });
@@ -604,12 +652,330 @@ export function getConfiguredDefaultBranch(
   return null;
 }
 
+// ── Merge-invariant budget ───────────────────────────────────────
+//
+// The registered PreToolUse hook timeout (Claude and Codex: 26s) is the
+// vendor's kill switch, and a hook the vendor kills is a non-blocking error:
+// the merge would run unchecked. So the whole evaluation (PR lookup, fetch,
+// candidate, invariant commands, cleanup) runs against its own deadline under
+// that timeout, every git/gh/invariant call gets at most the time left, and
+// running out blocks. Evaluation is synchronous on purpose: the dispatcher's
+// per-handler timer cannot preempt it, so only this deadline applies.
+
+/** Budget for one merge-invariant evaluation, under the 26s hook timeout. */
+export const INVARIANT_BUDGET_MS = 20_000;
+
+export interface InvariantDeadline {
+  budgetMs: number;
+  /** Milliseconds left, never below zero. */
+  remaining: () => number;
+  /** Timeout for one call: its own cap, never past the deadline (min 1ms). */
+  timeout: (cap?: number) => number;
+}
+
+export function createInvariantDeadline(
+  budgetMs = INVARIANT_BUDGET_MS,
+  now: () => number = Date.now,
+): InvariantDeadline {
+  const endsAt = now() + budgetMs;
+  const remaining = () => Math.max(0, endsAt - now());
+  return {
+    budgetMs,
+    remaining,
+    timeout: (cap) =>
+      Math.max(1, Math.min(cap ?? Number.POSITIVE_INFINITY, remaining())),
+  };
+}
+
+function budgetExhaustedReason(
+  deadline: InvariantDeadline,
+  step: string,
+): string {
+  return (
+    `[oma scm-guard] Blocked: the declared SCM merge invariant ran out of its ` +
+    `${Math.round(deadline.budgetMs / 1000)}s budget before ${step}. The ` +
+    "budget stays under the registered hook timeout so a slow check blocks " +
+    "instead of being killed and waived. Run the invariant command manually " +
+    "before merging, or retry when git/gh are responsive."
+  );
+}
+
+/** A spawnSync/execFileSync failure caused by its `timeout` option. */
+function isTimeout(error: unknown, signal?: string | null): boolean {
+  const code = (error as { code?: string } | undefined)?.code;
+  return code === "ETIMEDOUT" || (Boolean(error) && signal === "SIGTERM");
+}
+
+/** stderr (else the message) of a failed execFileSync, trimmed and capped. */
+function execFailureDetail(error: unknown): string {
+  const stderr = (error as { stderr?: unknown } | undefined)?.stderr;
+  const text =
+    typeof stderr === "string"
+      ? stderr.trim()
+      : Buffer.isBuffer(stderr)
+        ? stderr.toString("utf8").trim()
+        : "";
+  const detail =
+    text || (error instanceof Error ? error.message : String(error));
+  return detail.length > 500 ? `…${detail.slice(-500)}` : detail;
+}
+
+// ── Candidate merge result ───────────────────────────────────────
+//
+// The proposed merge result is built without a checkout: `git merge-tree
+// --write-tree` computes the merged tree from objects alone (a conflict is a
+// construction failure, so it blocks). The invariant then runs in a
+// `--no-checkout` linked worktree whose HEAD is the base commit and whose
+// index is the merged tree, with only the paths the invariant needs written
+// to disk. A full Windows checkout of a large tree took ~28s and ~12s to
+// remove, past the hook timeout; a few files take well under a second.
+//
+// Candidate-tree contract for invariant commands (cwd = candidate worktree):
+//  - OMA_SCM_CANDIDATE_TREE  merged tree object id (`git ls-tree -r`,
+//    `git show $OMA_SCM_CANDIDATE_TREE:<path>`, `git diff
+//    $OMA_SCM_MERGE_BASE $OMA_SCM_CANDIDATE_TREE`).
+//  - The index holds the whole merged tree (`git ls-files`, `git show :<path>`).
+//  - On disk: only `candidate_paths` (default: the directory of every
+//    repository file the command names, else the whole tree).
+//  - OMA_SCM_CANDIDATE_PATHS lists those pathspecs, one per line.
+//  - OMA_SCM_MERGE_BASE / OMA_SCM_MERGE_HEAD are the pinned commits.
+
 interface CandidateContext {
   cwd: string;
   env: Record<string, string>;
   baseSha: string;
   headSha: string;
-  cleanup: () => void;
+  tree: string;
+  /** Remove the candidate. Returns why it could not, else null. Never throws. */
+  cleanup: () => string | null;
+}
+
+const TEMP_PR_REFS = [
+  "refs/oma/scm-invariant/base",
+  "refs/oma/scm-invariant/head",
+];
+
+/** `core.longpaths` lets deep paths check out under %TEMP% on Windows. */
+function candidateGitPrefix(): string[] {
+  return process.platform === "win32" ? ["-c", "core.longpaths=true"] : [];
+}
+
+/**
+ * Remove the candidate worktree (and the pinned PR refs when asked). Never
+ * throws: it reports what is left over so the caller can block on it.
+ */
+function removeCandidate(
+  projectDir: string,
+  cwd: string,
+  deleteRefs: boolean,
+  deadline: InvariantDeadline,
+): string | null {
+  const problems: string[] = [];
+  let removed = false;
+  try {
+    execFileSync(
+      "git",
+      [
+        ...candidateGitPrefix(),
+        "-C",
+        projectDir,
+        "worktree",
+        "remove",
+        "--force",
+        cwd,
+      ],
+      { stdio: "ignore", timeout: deadline.timeout(10_000), windowsHide: true },
+    );
+    removed = true;
+  } catch {
+    // Fall back to deleting the directory, then let git drop the entry.
+  }
+  if (!removed) {
+    try {
+      rmSync(cwd, { recursive: true, force: true, maxRetries: 3 });
+    } catch {
+      // Checked below.
+    }
+    try {
+      execFileSync("git", ["-C", projectDir, "worktree", "prune"], {
+        stdio: "ignore",
+        timeout: deadline.timeout(10_000),
+        windowsHide: true,
+      });
+    } catch {
+      // Checked below through the directory; stale metadata alone is harmless.
+    }
+  }
+  if (existsSync(cwd))
+    problems.push(
+      `temporary candidate worktree ${cwd} could not be removed (remove it with ` +
+        `\`git worktree remove --force "${cwd}"\`, or delete it and run \`git worktree prune\`)`,
+    );
+  const refs = deleteRefs ? deleteTempPrRefs(projectDir, deadline) : null;
+  if (refs) problems.push(refs);
+  return problems.length > 0 ? problems.join("; ") : null;
+}
+
+/** Delete the pinned PR refs. Returns what could not be deleted, else null. */
+function deleteTempPrRefs(
+  projectDir: string,
+  deadline: InvariantDeadline,
+): string | null {
+  const problems: string[] = [];
+  for (const ref of TEMP_PR_REFS) {
+    try {
+      execFileSync("git", ["-C", projectDir, "update-ref", "-d", ref], {
+        stdio: "ignore",
+        timeout: deadline.timeout(10_000),
+        windowsHide: true,
+      });
+    } catch {
+      problems.push(
+        `temporary ref ${ref} could not be deleted (\`git update-ref -d ${ref}\`)`,
+      );
+    }
+  }
+  return problems.length > 0 ? problems.join("; ") : null;
+}
+
+/** The merged tree of base+head (a conflict is an error), or head's tree. */
+function candidateTree(
+  projectDir: string,
+  baseSha: string,
+  headSha: string,
+  mergeHead: boolean,
+  deadline: InvariantDeadline,
+): { tree: string } | { error: string } {
+  const args = mergeHead
+    ? ["merge-tree", "--write-tree", "--no-messages", baseSha, headSha]
+    : ["rev-parse", "--verify", `${headSha}^{tree}`];
+  const timeout = deadline.timeout(15_000);
+  const result = spawnSync("git", ["-C", projectDir, ...args], {
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout,
+    windowsHide: true,
+  });
+  const label = mergeHead ? "git merge-tree --write-tree" : "git rev-parse";
+  if (result.error)
+    return {
+      error: isTimeout(result.error, result.signal)
+        ? `${label} timed out after ${Math.round(timeout / 1000)}s`
+        : `${label} could not run: ${result.error.message}`,
+    };
+  const tree = String(result.stdout ?? "")
+    .split(/\r?\n/)[0]
+    ?.trim();
+  if (mergeHead && result.status === 1)
+    return {
+      error:
+        "the proposed merge has conflicts (git merge-tree); resolve them on the head branch, then retry",
+    };
+  if (result.status !== 0 || !tree || !/^[0-9a-f]{7,64}$/i.test(tree)) {
+    const stderr = String(result.stderr ?? "").trim();
+    return {
+      error:
+        `${label} failed (${stderr || `exit ${result.status ?? "unknown"}`})` +
+        (mergeHead ? "; Git 2.38 or later is required" : ""),
+    };
+  }
+  return { tree };
+}
+
+/** Command tokens that may name a repository file (scripts, relative paths). */
+function pathLikeTokens(command: string): string[] {
+  const tokens = command.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
+  const result = new Set<string>();
+  for (const raw of tokens) {
+    const token = raw
+      .replace(/^["']|["']$/g, "")
+      .replace(/\\/g, "/")
+      .replace(/^\.\//, "");
+    if (!token || token.startsWith("-") || /[=$<>|&;*?]/.test(token)) continue;
+    if (
+      token.startsWith("/") ||
+      /^[A-Za-z]:/.test(token) ||
+      token.includes("..")
+    )
+      continue;
+    if (
+      token.includes("/") ||
+      /\.(?:sh|bash|py|ts|mts|js|mjs|cjs|rb|pl)$/i.test(token)
+    )
+      result.add(token.replace(/\/+$/, ""));
+  }
+  return [...result];
+}
+
+/**
+ * Pathspecs to write to disk for the given invariants: declared
+ * `candidate_paths`; for a `command`, the directory of every repository file
+ * it names (a root-level file by itself); otherwise — hk steps, or a command
+ * naming no repository file — the whole tree (`.`).
+ */
+export function candidatePathspecs(
+  projectDir: string,
+  tree: string,
+  invariants: MergeInvariant[],
+  context: Record<string, string>,
+  deadline: InvariantDeadline,
+): string[] {
+  const specs = new Set<string>();
+  for (const invariant of invariants) {
+    if (invariant.candidatePaths && invariant.candidatePaths.length > 0) {
+      for (const path of invariant.candidatePaths) specs.add(path);
+      continue;
+    }
+    const command = invariant.hkStage
+      ? undefined
+      : (invariant.hkCommand ?? invariant.command);
+    if (!command || invariant.hkCommand) {
+      specs.add(".");
+      continue;
+    }
+    const tokens = pathLikeTokens(expandInvariantCommand(command, context));
+    let listed: string[] = [];
+    if (tokens.length > 0) {
+      try {
+        listed = execFileSync(
+          "git",
+          [
+            "-C",
+            projectDir,
+            "ls-tree",
+            "-r",
+            "--name-only",
+            tree,
+            "--",
+            ...tokens,
+          ],
+          {
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "ignore"],
+            timeout: deadline.timeout(10_000),
+            windowsHide: true,
+          },
+        )
+          .split(/\r?\n/)
+          .filter(Boolean);
+      } catch {
+        listed = [];
+      }
+    }
+    let found = false;
+    for (const token of tokens) {
+      if (listed.includes(token)) {
+        const slash = token.lastIndexOf("/");
+        specs.add(slash > 0 ? token.slice(0, slash) : token);
+        found = true;
+      } else if (listed.some((path) => path.startsWith(`${token}/`))) {
+        specs.add(token);
+        found = true;
+      }
+    }
+    if (!found) specs.add(".");
+  }
+  return specs.has(".") ? ["."] : [...specs].sort();
 }
 
 function tempCandidate(
@@ -618,81 +984,106 @@ function tempCandidate(
   headSha: string,
   env: Record<string, string>,
   mergeHead: boolean,
+  options: {
+    invariants: MergeInvariant[];
+    deadline: InvariantDeadline;
+    deleteRefs?: boolean;
+  },
 ): CandidateContext | { error: string } {
-  let cwd: string | undefined;
+  const { deadline } = options;
+  const deleteRefs = options.deleteRefs ?? false;
+  // Failures before the worktree exists still drop the pinned PR refs.
+  const early = (error: string): { error: string } => {
+    const refs = deleteRefs ? deleteTempPrRefs(projectDir, deadline) : null;
+    return { error: refs ? `${error}; cleanup also failed: ${refs}` : error };
+  };
+  const built = candidateTree(
+    projectDir,
+    baseSha,
+    headSha,
+    mergeHead,
+    deadline,
+  );
+  if ("error" in built) return early(built.error);
+  const { tree } = built;
+
+  let cwd: string;
   try {
     cwd = mkdtempSync(join(tmpdir(), "oma-scm-invariant-"));
-    execFileSync(
-      "git",
-      ["-C", projectDir, "worktree", "add", "--detach", cwd, baseSha],
-      { stdio: "ignore", timeout: 10_000 },
+  } catch (err) {
+    return early(
+      `could not create the temporary candidate directory: ${execFailureDetail(err)}`,
     );
-    if (mergeHead) {
-      const merged = spawnSync(
-        "git",
-        ["-C", cwd, "merge", "--no-commit", "--no-ff", headSha],
-        { stdio: "ignore", timeout: 30_000 },
-      );
-      if (merged.error || merged.status !== 0) {
-        try {
-          execFileSync(
-            "git",
-            ["-C", projectDir, "worktree", "remove", "--force", cwd],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-        } catch {
-          rmSync(cwd, { recursive: true, force: true });
-        }
-        return { error: "could not construct the proposed merge result" };
-      }
-    }
-    return {
-      cwd,
-      env,
-      baseSha,
-      headSha,
-      cleanup: () => {
-        try {
-          execFileSync(
-            "git",
-            ["-C", projectDir, "worktree", "remove", "--force", cwd as string],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-        } catch {
-          rmSync(cwd as string, { recursive: true, force: true });
-        }
-        try {
-          execFileSync(
-            "git",
-            [
-              "-C",
-              projectDir,
-              "update-ref",
-              "-d",
-              "refs/oma/scm-invariant/base",
-            ],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-          execFileSync(
-            "git",
-            [
-              "-C",
-              projectDir,
-              "update-ref",
-              "-d",
-              "refs/oma/scm-invariant/head",
-            ],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-        } catch {
-          // Temporary refs are best-effort cleanup; no branch/worktree is altered.
-        }
-      },
-    };
-  } catch {
-    if (cwd) rmSync(cwd, { recursive: true, force: true });
-    return { error: "could not construct the proposed merge result" };
   }
+  const fail = (error: string): { error: string } => {
+    const leftover = removeCandidate(projectDir, cwd, deleteRefs, deadline);
+    return {
+      error: leftover ? `${error}; cleanup also failed: ${leftover}` : error,
+    };
+  };
+
+  const pathspecs = candidatePathspecs(
+    projectDir,
+    tree,
+    options.invariants,
+    env,
+    deadline,
+  );
+  const prefix = candidateGitPrefix();
+  const steps: Array<[string, string[]]> = [
+    [
+      "git worktree add --no-checkout",
+      [
+        ...prefix,
+        "-C",
+        projectDir,
+        "worktree",
+        "add",
+        "--no-checkout",
+        "--detach",
+        cwd,
+        baseSha,
+      ],
+    ],
+    ["git read-tree", [...prefix, "-C", cwd, "read-tree", tree]],
+    [
+      `git checkout of ${pathspecs.join(", ")}`,
+      [...prefix, "-C", cwd, "checkout", tree, "--", ...pathspecs],
+    ],
+  ];
+  for (const [label, args] of steps) {
+    if (deadline.remaining() <= 0)
+      return fail(`the evaluation budget ran out before ${label}`);
+    const timeout = deadline.timeout(15_000);
+    try {
+      execFileSync("git", args, {
+        encoding: "utf8",
+        stdio: ["ignore", "ignore", "pipe"],
+        timeout,
+        windowsHide: true,
+      });
+    } catch (err) {
+      const signal = (err as { signal?: string } | undefined)?.signal;
+      return fail(
+        isTimeout(err, signal)
+          ? `${label} timed out after ${Math.round(timeout / 1000)}s`
+          : `${label} failed: ${execFailureDetail(err)}`,
+      );
+    }
+  }
+
+  return {
+    cwd,
+    env: {
+      ...env,
+      OMA_SCM_CANDIDATE_TREE: tree,
+      OMA_SCM_CANDIDATE_PATHS: pathspecs.join("\n"),
+    },
+    baseSha,
+    headSha,
+    tree,
+    cleanup: () => removeCandidate(projectDir, cwd, deleteRefs, deadline),
+  };
 }
 
 function resolveCommit(projectDir: string, ref: string): string | null {
@@ -714,8 +1105,9 @@ interface PrContext {
 
 function getPrContext(
   projectDir: string,
-  pr?: string,
-  repo?: string,
+  pr: string | undefined,
+  repo: string | undefined,
+  deadline: InvariantDeadline,
 ): PrContext | null {
   const args = ["pr", "view"];
   if (pr && !pr.startsWith("-") && pr !== "__unsupported__") args.push(pr);
@@ -730,7 +1122,8 @@ function getPrContext(
         cwd: projectDir,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
-        timeout: 15_000,
+        timeout: deadline.timeout(15_000),
+        windowsHide: true,
       }),
     ) as Record<string, unknown>;
     if (
@@ -756,6 +1149,7 @@ function getPrContext(
 function ensurePinnedPrObjects(
   projectDir: string,
   pr: PrContext,
+  deadline: InvariantDeadline,
 ): PrContext | null {
   const baseRef = pr.number
     ? `refs/heads/${pr.base.replace(/^refs\/heads\//, "")}`
@@ -765,14 +1159,18 @@ function ensurePinnedPrObjects(
   const tempBase = "refs/oma/scm-invariant/base";
   const tempHead = "refs/oma/scm-invariant/head";
   try {
-    execGit(projectDir, [
-      "fetch",
-      "--no-tags",
-      "--force",
-      "origin",
-      `+${baseRef}:${tempBase}`,
-      `+${headRef}:${tempHead}`,
-    ]);
+    execGit(
+      projectDir,
+      [
+        "fetch",
+        "--no-tags",
+        "--force",
+        "origin",
+        `+${baseRef}:${tempBase}`,
+        `+${headRef}:${tempHead}`,
+      ],
+      deadline.timeout(15_000),
+    );
   } catch {
     return null;
   }
@@ -820,148 +1218,604 @@ export function expandInvariantCommand(
     .replace(/\{\s*branch\s*\}/gi, source);
 }
 
-function runProjectInvariants(
-  invariants: MergeInvariant[],
-  base: string,
-  candidate: CandidateContext | { error: string },
-): HandlerResult | null {
-  if ("error" in candidate) {
-    return {
-      type: "block",
-      reason: `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
-    };
+// ── Invariant command shell ──────────────────────────────────────
+//
+// `command` / `hk_command` invariants are POSIX shell (Dahaejo's is
+// `bash scripts/pre-merge-check.sh <PR number or branch>`). On macOS/Linux
+// they run through `/bin/sh` as before. On Windows `shell: true` means
+// cmd.exe, which neither parses POSIX syntax nor reliably finds Git Bash, and
+// a bare `bash` there can even be the WSL launcher. So on Windows the expanded
+// command runs as `<Git Bash>/bash.exe -c <command>`, and when no Git Bash can
+// be found the merge is blocked with a diagnostic instead of guessing.
+
+/** Environment variable naming Git Bash's bash.exe (checked first). */
+export const GIT_BASH_ENV = "OMA_GIT_BASH";
+/** oma-config.yaml setting naming Git Bash's bash.exe (after the env var). */
+export const GIT_BASH_SETTING = "scm.git_bash";
+
+export interface GitBashLookup {
+  env?: Record<string, string | undefined>;
+  /** Value of `scm.git_bash` from oma-config, when set. */
+  configured?: string;
+  exists?: (path: string) => boolean;
+  /** Raw `where.exe bash` output; defaults to running where.exe. */
+  where?: () => string;
+}
+
+export interface GitBashResolution {
+  bash: string | null;
+  /** Every location consulted, in order, for the not-found diagnostic. */
+  searched: string[];
+}
+
+/** WSL's bash.exe (System32 / App Execution Alias) runs Linux, not Git Bash. */
+function isWslBashLauncher(path: string): boolean {
+  return (
+    /[\\/](?:system32|sysnative|syswow64)[\\/]bash\.exe$/i.test(path) ||
+    /[\\/]WindowsApps[\\/]/i.test(path)
+  );
+}
+
+/**
+ * Git for Windows ships two bash.exe: `Git\bin\bash.exe` sets up PATH
+ * (`/mingw64/bin`, `/usr/bin`) before starting the shell, while
+ * `Git\usr\bin\bash.exe` runs with the caller's PATH, where git/sed/cat are
+ * missing under a GUI agent's minimal PATH. Prefer the launcher when present.
+ */
+function preferGitBinLauncher(
+  path: string,
+  exists: (path: string) => boolean,
+): string {
+  const match = path.match(/^(.*)[\\/]usr[\\/]bin[\\/]bash\.exe$/i);
+  if (match?.[1]) {
+    const launcher = win32.join(match[1], "bin", "bash.exe");
+    if (exists(launcher)) return launcher;
+  }
+  return path;
+}
+
+/**
+ * Windows environment names are case-insensitive, but a copied env object is
+ * not: spawned from Git Bash, `ProgramFiles` arrives as `PROGRAMFILES`.
+ */
+function envValue(
+  env: Record<string, string | undefined>,
+  name: string,
+): string | undefined {
+  if (env[name] !== undefined) return env[name] || undefined;
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === lower) return value || undefined;
+  }
+  return undefined;
+}
+
+/** Known Git for Windows install locations, most common first. */
+export function gitBashInstallCandidates(
+  env: Record<string, string | undefined>,
+): string[] {
+  const localAppData = envValue(env, "LOCALAPPDATA");
+  const userProfile = envValue(env, "USERPROFILE");
+  const roots = [
+    envValue(env, "ProgramFiles") || "C:\\Program Files",
+    envValue(env, "ProgramW6432"),
+    envValue(env, "ProgramFiles(x86)"),
+    localAppData ? win32.join(localAppData, "Programs") : undefined,
+  ];
+  const result: string[] = [];
+  for (const root of roots) {
+    if (!root) continue;
+    result.push(win32.join(root, "Git", "bin", "bash.exe"));
+    result.push(win32.join(root, "Git", "usr", "bin", "bash.exe"));
+  }
+  const scoop =
+    envValue(env, "SCOOP") ||
+    (userProfile ? win32.join(userProfile, "scoop") : undefined);
+  if (scoop)
+    result.push(win32.join(scoop, "apps", "git", "current", "bin", "bash.exe"));
+  const seen = new Set<string>();
+  return result.filter((path) => {
+    const key = path.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Resolve Git Bash on Windows: `OMA_GIT_BASH`, then `scm.git_bash`, then
+ * `where.exe bash` (skipping the WSL launcher), then the known Git for
+ * Windows install locations. A configured path that does not exist is
+ * reported in `searched` and resolution continues.
+ */
+export function resolveGitBash(lookup: GitBashLookup = {}): GitBashResolution {
+  const env = lookup.env ?? process.env;
+  const exists = lookup.exists ?? existsSync;
+  const searched: string[] = [];
+
+  const explicit: Array<[string, string | undefined]> = [
+    [`${GIT_BASH_ENV} environment variable`, envValue(env, GIT_BASH_ENV)],
+    [`${GIT_BASH_SETTING} setting`, lookup.configured],
+  ];
+  for (const [label, value] of explicit) {
+    const path = value?.trim().replace(/^["']|["']$/g, "");
+    if (!path) continue;
+    searched.push(`${path} (${label})`);
+    if (exists(path)) return { bash: path, searched };
   }
 
+  searched.push("where.exe bash");
+  let output = "";
   try {
-    for (const invariant of invariants) {
-      const notApplicable = invariantApplies(invariant, base);
-      if (notApplicable === "__not_applicable__") continue;
-      if (notApplicable !== null) {
-        return {
-          type: "block",
-          reason: `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${notApplicable}.`,
-        };
-      }
-      const environment = {
-        ...process.env,
-        ...candidate.env,
-        OMA_SCM_MERGE_BASE: candidate.baseSha,
-        OMA_SCM_MERGE_HEAD: candidate.headSha,
-      };
-      let checked: ReturnType<typeof spawnSync> | undefined;
-      if (invariant.hkStage) {
-        checked = spawnSync(
-          "hk",
-          ["check", "--step", invariant.hkStage, "--all", "--no-progress"],
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
-          },
-        );
-      }
-      if (!checked && invariant.hkCommand) {
-        checked = spawnSync(
-          expandInvariantCommand(invariant.hkCommand, environment),
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            shell: true,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
-          },
-        );
-      }
-      if (!checked && invariant.command) {
-        checked = spawnSync(
-          expandInvariantCommand(invariant.command, environment),
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            shell: true,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
-          },
-        );
-      }
-      if (!checked) continue;
-      if (checked.error || checked.status !== 0) {
-        const detail =
-          checked.error?.message ??
-          (typeof checked.stderr === "string" && checked.stderr.trim()
-            ? checked.stderr.trim()
-            : `exit ${checked.status ?? "unknown"}`);
-        return {
-          type: "block",
-          reason: `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" failed or could not be evaluated: ${detail}`,
-        };
-      }
-    }
-    return null;
+    output = lookup.where
+      ? lookup.where()
+      : execFileSync("where.exe", ["bash"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 5_000,
+          windowsHide: true,
+        });
   } catch {
+    // where.exe exits 1 when nothing matches; fall through to known paths.
+  }
+  for (const line of output.split(/\r?\n/)) {
+    const path = line.trim();
+    if (!path || isWslBashLauncher(path) || !exists(path)) continue;
+    return { bash: preferGitBinLauncher(path, exists), searched };
+  }
+
+  for (const path of gitBashInstallCandidates(env)) {
+    searched.push(path);
+    if (exists(path))
+      return { bash: preferGitBinLauncher(path, exists), searched };
+  }
+  return { bash: null, searched };
+}
+
+/** Block reason when a Windows invariant command has no Git Bash to run in. */
+export function gitBashNotFoundReason(
+  invariantName: string | undefined,
+  searched: string[],
+): string {
+  return (
+    `[oma scm-guard] Blocked: SCM merge invariant "${invariantName ?? "unnamed"}" ` +
+    "could not run: invariant command bash not found. " +
+    `Searched: ${searched.join("; ")}. ` +
+    "Install Git for Windows, or set the full path of Git Bash's bash.exe " +
+    `(e.g. C:\\Program Files\\Git\\bin\\bash.exe) in the ${GIT_BASH_ENV} ` +
+    `environment variable or the ${GIT_BASH_SETTING} setting in ` +
+    `${MAIN_CONFIG_RELPATH.replaceAll("\\", "/")}, then retry. ` +
+    "The merge stays blocked until the invariant runs."
+  );
+}
+
+/** Read `scm.git_bash` from the parsed config, else from oma-config.yaml. */
+export function loadGitBashSetting(
+  projectDir: string,
+  config?: HookConfig,
+): string | undefined {
+  const scm = config?.scm;
+  if (scm && typeof scm === "object" && !Array.isArray(scm)) {
+    const value = (scm as Record<string, unknown>).git_bash;
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+  const configPath = join(projectDir, MAIN_CONFIG_RELPATH);
+  if (!existsSync(configPath)) return undefined;
+  try {
+    const lines = readFileSync(configPath, "utf-8").split(/\r?\n/);
+    const scmIndex = lines.findIndex((line) => /^scm:\s*(?:#.*)?$/.test(line));
+    if (scmIndex === -1) return undefined;
+    for (let i = scmIndex + 1; i < lines.length; i++) {
+      const line = lines[i] ?? "";
+      if (/^\S/.test(line)) break;
+      const match = line.match(
+        /^\s{2}git_bash:\s*(?:"([^"]+)"|'([^']+)'|([^#\s][^#]*?))\s*(?:#.*)?$/,
+      );
+      if (!match) continue;
+      // Double-quoted YAML escapes backslashes: "C:\\Git\\bin\\bash.exe".
+      const value = match[1]?.replaceAll("\\\\", "\\") ?? match[2] ?? match[3];
+      return value?.trim() || undefined;
+    }
+  } catch {
+    // Unreadable config: resolution continues with where.exe and known paths.
+  }
+  return undefined;
+}
+
+type InvariantShellResult =
+  | { checked: ReturnType<typeof spawnSync> }
+  | { blocked: string };
+
+/**
+ * Run an expanded invariant command in the candidate worktree: `/bin/sh` via
+ * `shell: true` on POSIX (unchanged), Git Bash `-c` on Windows.
+ */
+export function runInvariantShellCommand(
+  command: string,
+  options: {
+    cwd: string;
+    env: Record<string, string | undefined>;
+    invariantName?: string;
+    platform?: NodeJS.Platform;
+    gitBash?: () => GitBashResolution;
+    /** Default 30s; merge invariants pass what is left of their budget. */
+    timeoutMs?: number;
+  },
+): InvariantShellResult {
+  const spawnOptions = {
+    cwd: options.cwd,
+    env: options.env,
+    encoding: "utf8" as const,
+    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
+    timeout: options.timeoutMs ?? 30_000,
+  };
+  if ((options.platform ?? process.platform) !== "win32") {
+    return { checked: spawnSync(command, { ...spawnOptions, shell: true }) };
+  }
+  const resolved = options.gitBash
+    ? options.gitBash()
+    : resolveGitBash({ env: options.env });
+  if (!resolved.bash)
     return {
-      type: "block",
-      reason:
-        "[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated.",
+      blocked: gitBashNotFoundReason(options.invariantName, resolved.searched),
     };
-  } finally {
-    candidate.cleanup();
+  return {
+    checked: spawnSync(resolved.bash, ["-c", command], {
+      ...spawnOptions,
+      windowsHide: true,
+    }),
+  };
+}
+
+/** Last part of a failed check's output: stderr, else stdout, else the exit. */
+function invariantFailureDetail(
+  checked: ReturnType<typeof spawnSync>,
+  timeoutMs?: number,
+): string {
+  if (isTimeout(checked.error, checked.signal))
+    return `timed out after ${Math.round((timeoutMs ?? 30_000) / 1000)}s (the merge invariant budget is ${Math.round(INVARIANT_BUDGET_MS / 1000)}s, under the registered hook timeout)`;
+  if (checked.error) return checked.error.message;
+  // Both streams: a checker may print its verdict to stdout while stderr only
+  // carries tool warnings (uv's "--no-sync has no effect" in Dahaejo's case).
+  const text = [checked.stderr, checked.stdout]
+    .map((stream) => (typeof stream === "string" ? stream.trim() : ""))
+    .filter(Boolean)
+    .join("\n");
+  const exit = `exit ${checked.status ?? "unknown"}`;
+  if (!text) return exit;
+  return `${text.length > 2_000 ? `…${text.slice(-2_000)}` : text} (${exit})`;
+}
+
+/** Project-local record of every merge invariant evaluation (gitignored state). */
+export const INVARIANT_LOG_RELPATH = join(
+  ".agents",
+  "state",
+  "scm-merge-invariants.jsonl",
+);
+
+/**
+ * Append one evaluation to the project's invariant log so "did the hook run?"
+ * has an answer after the fact. Best-effort: logging never changes a verdict.
+ */
+function recordInvariantRun(
+  projectDir: string,
+  entry: {
+    invariant?: string;
+    base: string;
+    command?: string;
+    exit?: number | null;
+    outcome: "passed" | "failed" | "blocked";
+    detail?: string;
+  },
+): void {
+  try {
+    const path = join(projectDir, INVARIANT_LOG_RELPATH);
+    mkdirSync(join(projectDir, ".agents", "state"), { recursive: true });
+    appendFileSync(
+      path,
+      `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`,
+    );
+  } catch {
+    // Read-only or missing project state: the vendor-visible line still shows.
   }
 }
 
+/** The vendor-visible line for an invariant that ran and passed. */
+export function invariantPassedLine(name: string, command: string): string {
+  return `[oma scm-guard] SCM merge invariant "${name}" passed: ${command} (exit 0)`;
+}
+
+type InvariantRun = { block: HandlerResult } | { passed: string[] };
+
+/** Invariants that apply to `base` (invalid declarations are blocked earlier). */
+function applicableInvariants(
+  invariants: MergeInvariant[],
+  base: string,
+): MergeInvariant[] {
+  return invariants.filter(
+    (invariant) => invariantApplies(invariant, base) === null,
+  );
+}
+
+function runProjectInvariants(
+  projectDir: string,
+  invariants: MergeInvariant[],
+  base: string,
+  candidate: CandidateContext | { error: string },
+  gitBashSetting: string | undefined,
+  deadline: InvariantDeadline,
+): InvariantRun {
+  const block = (
+    reason: string,
+    entry: { invariant?: string; command?: string; exit?: number | null },
+  ): InvariantRun => {
+    recordInvariantRun(projectDir, {
+      ...entry,
+      base,
+      outcome: entry.exit === undefined ? "blocked" : "failed",
+      detail: reason,
+    });
+    return { block: { type: "block", reason } };
+  };
+  if ("error" in candidate) {
+    return block(
+      `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
+      {},
+    );
+  }
+
+  let outcome: InvariantRun;
+  try {
+    outcome = runInCandidate(
+      invariants,
+      candidate,
+      gitBashSetting,
+      deadline,
+      block,
+      (entry) => recordInvariantRun(projectDir, { ...entry, base }),
+    );
+  } catch (err) {
+    outcome = block(
+      `[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated: ${err instanceof Error ? err.message : String(err)}`,
+      {},
+    );
+  }
+
+  // Cleanup failure blocks too: a leftover candidate worktree or pinned ref
+  // must be visible, not swallowed after a pass.
+  const leftover = candidate.cleanup();
+  if (!leftover) return outcome;
+  if ("block" in outcome) {
+    const previous = outcome.block as { type: "block"; reason: string };
+    return {
+      block: {
+        type: "block",
+        reason: `${previous.reason} Candidate cleanup also failed: ${leftover}.`,
+      },
+    };
+  }
+  return block(
+    `[oma scm-guard] Blocked: candidate cleanup failed after the merge invariant ran: ${leftover}. ${outcome.passed.join(" ")}`.trim(),
+    {},
+  );
+}
+
+function runInCandidate(
+  invariants: MergeInvariant[],
+  candidate: CandidateContext,
+  gitBashSetting: string | undefined,
+  deadline: InvariantDeadline,
+  block: (
+    reason: string,
+    entry: { invariant?: string; command?: string; exit?: number | null },
+  ) => InvariantRun,
+  recordPass: (entry: {
+    invariant: string;
+    command: string;
+    exit: number;
+    outcome: "passed";
+  }) => void,
+): InvariantRun {
+  const passed: string[] = [];
+  let gitBash: GitBashResolution | undefined;
+  for (const invariant of invariants) {
+    const environment = {
+      ...process.env,
+      ...candidate.env,
+      OMA_SCM_MERGE_BASE: candidate.baseSha,
+      OMA_SCM_MERGE_HEAD: candidate.headSha,
+    };
+    if (deadline.remaining() <= 0)
+      return block(
+        budgetExhaustedReason(deadline, `invariant "${invariant.name}" ran`),
+        { invariant: invariant.name },
+      );
+    const timeoutMs = deadline.timeout();
+    let checked: ReturnType<typeof spawnSync> | undefined;
+    let ranCommand: string | undefined;
+    if (invariant.hkStage) {
+      const args = [
+        "check",
+        "--step",
+        invariant.hkStage,
+        "--all",
+        "--no-progress",
+      ];
+      ranCommand = ["hk", ...args].join(" ");
+      checked = spawnSync("hk", args, {
+        cwd: candidate.cwd,
+        env: environment,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+        timeout: timeoutMs,
+        windowsHide: true,
+      });
+    }
+    const shellCommand = checked
+      ? undefined
+      : (invariant.hkCommand ?? invariant.command);
+    if (shellCommand) {
+      ranCommand = expandInvariantCommand(shellCommand, environment);
+      const ran = runInvariantShellCommand(ranCommand, {
+        cwd: candidate.cwd,
+        env: environment,
+        invariantName: invariant.name,
+        timeoutMs,
+        gitBash: () => {
+          gitBash ??= resolveGitBash({
+            env: environment,
+            configured: gitBashSetting,
+          });
+          return gitBash;
+        },
+      });
+      if ("blocked" in ran)
+        return block(ran.blocked, {
+          invariant: invariant.name,
+          command: ranCommand,
+        });
+      checked = ran.checked;
+    }
+    if (!checked || !ranCommand)
+      return block(
+        `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" has nothing to run.`,
+        { invariant: invariant.name },
+      );
+    if (checked.error || checked.status !== 0) {
+      const detail = invariantFailureDetail(checked, timeoutMs);
+      return block(
+        `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" failed or could not be evaluated: ${ranCommand}: ${detail}`,
+        {
+          invariant: invariant.name,
+          command: ranCommand,
+          exit: checked.status ?? null,
+        },
+      );
+    }
+    const name = invariant.name ?? "unnamed";
+    passed.push(invariantPassedLine(name, ranCommand));
+    recordPass({
+      invariant: name,
+      command: ranCommand,
+      exit: 0,
+      outcome: "passed",
+    });
+  }
+  return { passed };
+}
+
+/**
+ * Gate merge/push commands on the project's declared merge invariants.
+ * Returns a `block`, a `context` carrying one "passed" line per evaluated
+ * invariant (name, expanded command, exit 0) for the vendor's PreToolUse
+ * context channel, or null when nothing applied. Any unexpected error while
+ * invariants are declared blocks: throwing would reach the dispatcher's
+ * fail-open path and let the merge run unchecked.
+ */
 export async function blockMergeInvariant(
   command: string,
   projectDir: string,
   config?: HookConfig,
+  options: { budgetMs?: number } = {},
 ): Promise<HandlerResult | null> {
+  const passed: string[] = [];
+  try {
+    const result = evaluateMergeInvariants(
+      command,
+      projectDir,
+      config,
+      passed,
+      createInvariantDeadline(options.budgetMs),
+    );
+    if (result) return result;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      type: "block",
+      reason: `[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated: ${detail}`,
+    };
+  }
+  return passed.length > 0
+    ? { type: "context", additionalContext: passed.join("\n") }
+    : null;
+}
+
+/** Strip `refs/heads/`, so `HEAD:refs/heads/main` compares as `main`. */
+function shortBranch(ref: string | undefined): string | undefined {
+  return ref?.replace(/^refs\/heads\//, "");
+}
+
+function currentBranch(dir: string): string | undefined {
+  try {
+    return execGit(dir, ["symbolic-ref", "--short", "HEAD"]) || undefined;
+  } catch {
+    return undefined; // Detached HEAD.
+  }
+}
+
+function evaluateMergeInvariants(
+  command: string,
+  projectDir: string,
+  config: HookConfig | undefined,
+  passed: string[],
+  deadline: InvariantDeadline,
+): HandlerResult | null {
   const invariants = loadMergeInvariants(projectDir, config);
   if (invariants.length === 0) return null;
+  const segments = extractScmMergeSegments(command);
+  if (segments.length === 0) return null;
+  const gitBashSetting = loadGitBashSetting(projectDir, config);
 
   for (const invariant of invariants) {
-    if (invariant.invalidReason) {
-      const segments = extractScmMergeSegments(command);
-      if (segments.length > 0)
-        return {
-          type: "block",
-          reason: `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${invariant.invalidReason}.`,
-        };
-    }
+    if (invariant.invalidReason)
+      return {
+        type: "block",
+        reason: `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${invariant.invalidReason}.`,
+      };
   }
+  const run = (
+    dir: string,
+    applicable: MergeInvariant[],
+    base: string,
+    candidate: CandidateContext | { error: string },
+  ): HandlerResult | null => {
+    const result = runProjectInvariants(
+      dir,
+      applicable,
+      base,
+      candidate,
+      gitBashSetting,
+      deadline,
+    );
+    if ("block" in result) return result.block;
+    passed.push(...result.passed);
+    return null;
+  };
 
-  for (const segment of extractScmMergeSegments(command)) {
+  for (const segment of segments) {
     if (segment.kind === "git_push") {
-      if (segment.force)
-        return {
-          type: "block",
-          reason:
-            "[oma scm-guard] Blocked: force/force-with-lease direct pushes to a default branch cannot provide a guaranteed current merge-result candidate.",
-        };
       const segmentDir = segment.cwd
         ? /^[\\/]/.test(segment.cwd)
           ? segment.cwd
           : join(projectDir, segment.cwd)
         : projectDir;
+      // `git push origin` and `git push origin HEAD` push the current branch.
+      let dst = shortBranch(segment.dstBranch);
+      if (!dst || dst === "HEAD") dst = currentBranch(segmentDir) ?? dst;
       const defaultBranch = getConfiguredDefaultBranch(segmentDir, config);
       if (!defaultBranch) {
-        const dst = segment.dstBranch;
-        const applicable = invariants.some(
-          (invariant) =>
-            invariant.invalidReason === undefined &&
-            invariant.baseBranches?.some(
-              (branch) => branch === "*" || branch === dst,
-            ),
+        const applicable = invariants.some((invariant) =>
+          invariant.baseBranches?.some(
+            (branch) => branch === "*" || branch === dst,
+          ),
         );
-        if (dst && applicable)
+        if (dst && dst !== "HEAD" && applicable)
           return {
             type: "block",
             reason:
               "[oma scm-guard] Blocked: direct push destination matches an applicable declared merge invariant, but the default branch could not be established.",
           };
-        if (!dst)
+        if (!dst || dst === "HEAD")
           return {
             type: "block",
             reason:
@@ -969,12 +1823,20 @@ export async function blockMergeInvariant(
           };
         continue;
       }
-      const dst = segment.dstBranch;
-      if (dst && dst !== defaultBranch) continue;
+      if (dst && dst !== "HEAD" && dst !== defaultBranch) continue;
+      // Only a default-branch push is gated; a force push elsewhere (e.g.
+      // --force-with-lease on a feature branch after a rebase) passes.
+      if (segment.force)
+        return {
+          type: "block",
+          reason:
+            "[oma scm-guard] Blocked: force/force-with-lease direct pushes to a default branch cannot provide a guaranteed current merge-result candidate.",
+        };
+      const applicable = applicableInvariants(invariants, defaultBranch);
+      if (applicable.length === 0) continue;
       const src = segment.head ?? "HEAD";
       const headSha = resolveCommit(segmentDir, src);
-      const baseSha = resolveCommit(segmentDir, defaultBranch);
-      if (!headSha || !baseSha)
+      if (!headSha)
         return {
           type: "block",
           reason:
@@ -990,9 +1852,10 @@ export async function blockMergeInvariant(
           OMA_SCM_PUSH_SRC: src,
         },
         false,
+        { invariants: applicable, deadline },
       );
-      const result = runProjectInvariants(invariants, defaultBranch, candidate);
-      if (result) return result;
+      const blocked = run(segmentDir, applicable, defaultBranch, candidate);
+      if (blocked) return blocked;
       continue;
     }
 
@@ -1002,6 +1865,10 @@ export async function blockMergeInvariant(
           ? segment.cwd
           : join(projectDir, segment.cwd)
         : projectDir;
+      // Detached HEAD uses the symbolic branch name "HEAD".
+      const base = currentBranch(segmentDir) ?? "HEAD";
+      const applicable = applicableInvariants(invariants, base);
+      if (applicable.length === 0) continue;
       const baseSha = resolveCommit(segmentDir, "HEAD");
       const headSha = resolveCommit(segmentDir, segment.head ?? "");
       if (!baseSha || !headSha)
@@ -1010,12 +1877,6 @@ export async function blockMergeInvariant(
           reason:
             "[oma scm-guard] Blocked: local merge base/head context could not be resolved.",
         };
-      let base = "HEAD";
-      try {
-        base = execGit(segmentDir, ["symbolic-ref", "--short", "HEAD"]);
-      } catch {
-        // Detached HEAD uses the symbolic branch name "HEAD".
-      }
       const candidate = tempCandidate(
         segmentDir,
         baseSha,
@@ -1025,9 +1886,10 @@ export async function blockMergeInvariant(
           OMA_SCM_MERGE_HEAD_REF: segment.head ?? "",
         },
         true,
+        { invariants: applicable, deadline },
       );
-      const result = runProjectInvariants(invariants, base, candidate);
-      if (result) return result;
+      const blocked = run(segmentDir, applicable, base, candidate);
+      if (blocked) return blocked;
       continue;
     }
 
@@ -1038,20 +1900,27 @@ export async function blockMergeInvariant(
           reason:
             "[oma scm-guard] Blocked: GraphQL or non-REST merge endpoints cannot be analyzed safely as a current merge result.",
         };
-      const pr = getPrContext(projectDir, segment.pr, segment.repo);
+      const pr = getPrContext(projectDir, segment.pr, segment.repo, deadline);
       if (!pr)
         return {
           type: "block",
           reason:
-            "[oma scm-guard] Blocked: PR base/head context could not be obtained for the merge invariant.",
+            deadline.remaining() <= 0
+              ? budgetExhaustedReason(deadline, "the PR context was read")
+              : "[oma scm-guard] Blocked: PR base/head context could not be obtained for the merge invariant.",
         };
-      const pinned = ensurePinnedPrObjects(projectDir, pr);
-      if (!pinned)
+      const applicable = applicableInvariants(invariants, pr.base);
+      if (applicable.length === 0) continue;
+      const pinned = ensurePinnedPrObjects(projectDir, pr, deadline);
+      if (!pinned) {
+        const leftover = deleteTempPrRefs(projectDir, deadline);
         return {
           type: "block",
           reason:
-            "[oma scm-guard] Blocked: PR base/head commit objects could not be fetched into pinned temporary refs for the merge invariant.",
+            "[oma scm-guard] Blocked: PR base/head commit objects could not be fetched into pinned temporary refs for the merge invariant." +
+            (leftover ? ` Cleanup also failed: ${leftover}.` : ""),
         };
+      }
       const candidate = tempCandidate(
         projectDir,
         pinned.baseSha,
@@ -1063,9 +1932,10 @@ export async function blockMergeInvariant(
           OMA_SCM_MERGE_HEAD_REF: pr.head,
         },
         true,
+        { invariants: applicable, deadline, deleteRefs: true },
       );
-      const result = runProjectInvariants(invariants, pr.base, candidate);
-      if (result) return result;
+      const blocked = run(projectDir, applicable, pr.base, candidate);
+      if (blocked) return blocked;
     }
   }
   return null;
@@ -1110,18 +1980,21 @@ export async function run(
   if (busy) return busy;
 
   const invariant = await blockMergeInvariant(command, projectDir, ctx.config);
-  if (invariant) return invariant;
+  if (invariant?.type === "block") return invariant;
+  // Passed invariants report through the PreToolUse context channel, but the
+  // secret-staging scan below still runs for the same command.
+  const passed = invariant?.type === "context" ? invariant : null;
 
   // The bypass applies per segment: only the `git add` env-prefixed by the
   // token is exempt; every other segment is still scanned.
   const candidates = extractGitAddSegments(command)
     .filter((segment) => !segment.bypassed)
     .flatMap((segment) => segment.paths);
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) return passed;
 
   const config = loadGuardConfig(projectDir, ctx.config);
   const flagged = candidates.filter((p) => matchesForbidden(p, config));
-  if (flagged.length === 0) return null;
+  if (flagged.length === 0) return passed;
 
   return {
     type: "block",
@@ -1180,6 +2053,12 @@ function main() {
     .then((result) => {
       if (result && result.type === "block") {
         console.log(makePreToolDenyOutput(vendor, result.reason));
+      } else if (result?.type === "context") {
+        const output = makePreToolContextOutput(
+          vendor,
+          result.additionalContext,
+        );
+        if (output) console.log(output);
       }
       process.exit(0);
     })

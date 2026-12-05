@@ -135,7 +135,12 @@ export type HookInput =
  */
 export type HandlerResult =
   | { type: "context"; additionalContext: string }
-  | { type: "mutate"; updatedInput: Record<string, unknown> }
+  | {
+      type: "mutate";
+      updatedInput: Record<string, unknown>;
+      /** pre_tool: informational context from other handlers in the chain. */
+      additionalContext?: string;
+    }
   | { type: "block"; reason: string };
 
 /**

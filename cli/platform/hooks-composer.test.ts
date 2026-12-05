@@ -32,7 +32,8 @@ describe("oma-hook wrapper duplicate handling", () => {
     expect(wrapper).not.toContain("/tmp/oma-hook-");
     expect(wrapper).not.toContain("__oma_dedup_lock");
     expect(wrapper).not.toContain("OMA_SESSION_ID");
-    // The only exit is the final fail-open one — nothing returns early.
+    // The only fail-open exit is the final one; the sole early exit is the
+    // exit-2 deny for declared merge invariants when oma is missing.
     expect(wrapper.match(/\bexit 0\b/g)).toHaveLength(1);
   });
 

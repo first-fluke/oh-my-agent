@@ -1,0 +1,198 @@
+/**
+ * The generated oma-hook.sh when oma itself cannot be found: fail-open for
+ * every event, except a pre-tool merge/push shell command in a project that
+ * declares `scm.merge_invariants`, which is denied (exit 2 + reason) so the
+ * declared gate cannot silently disappear with the CLI.
+ *
+ * Runs the real script under bash (Git Bash on Windows) with a minimal PATH
+ * and a scratch HOME so no installed oma is reachable.
+ */
+
+import { spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { resolveGitBash } from "../../../.agents/hooks/core/scm-guard.ts";
+import {
+  generateOmaHookWrapper,
+  MISSING_OMA_MERGE_INVARIANT_REASON,
+} from "./oma-hook-wrapper.js";
+
+const bash = process.platform === "win32" ? resolveGitBash().bash : "/bin/bash";
+
+const DECLARED = [
+  "scm:",
+  "  default_branch: main",
+  "  merge_invariants:",
+  "    - name: merge-result",
+  "      base_branches:",
+  "        - main",
+  "      command: bash scripts/pre-merge-check.sh <PR number or branch>",
+  "",
+].join("\n");
+
+function payload(command: string, tool = "Bash") {
+  return JSON.stringify({
+    hook_event_name: "PreToolUse",
+    tool_name: tool,
+    tool_input: { command },
+  });
+}
+
+describe.skipIf(!bash || !existsSync(bash))(
+  "oma-hook wrapper without oma",
+  () => {
+    let dir: string;
+    let wrapper: string;
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), "oma-wrapper-invariant-"));
+      mkdirSync(join(dir, ".agents"));
+      wrapper = join(dir, "oma-hook.sh");
+      writeFileSync(wrapper, generateOmaHookWrapper(), { mode: 0o755 });
+    });
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true });
+    });
+
+    function declare(content = DECLARED) {
+      writeFileSync(join(dir, ".agents", "oma-config.yaml"), content);
+    }
+
+    /** Minimal PATH and a scratch HOME: no installed oma is reachable. */
+    function minimalEnv(): Record<string, string> {
+      const root = process.env.SystemRoot ?? "C:\\Windows";
+      const base: Record<string, string> =
+        process.platform === "win32"
+          ? { Path: `${root}\\System32`, SystemRoot: root }
+          : { PATH: "/usr/bin:/bin" };
+      return { ...base, HOME: dir, OMA_BIN: join(dir, "missing-oma") };
+    }
+
+    function run(
+      stdin: string,
+      args: string[],
+      extraEnv: Record<string, string> = {},
+    ) {
+      return spawnSync(bash as string, [wrapper, ...args], {
+        cwd: dir,
+        input: stdin,
+        encoding: "utf-8",
+        env: { ...minimalEnv(), ...extraEnv },
+      });
+    }
+
+    const claude = ["--vendor", "claude", "--event", "PreToolUse"];
+    const codex = ["--vendor", "codex", "--event", "PreToolUse"];
+
+    it.each([
+      ["gh pr merge", "gh pr merge 42 --squash"],
+      ["git merge", "git merge feature"],
+      ["git -C push", "cd app && git -C ../repo push origin main"],
+      ["gh api merge", "gh api -X PUT repos/o/r/pulls/42/merge"],
+    ])(
+      "denies %s when merge_invariants are declared (claude)",
+      (_, command) => {
+        declare();
+        const result = run(payload(command), claude);
+        expect(result.status).toBe(2);
+        expect(result.stderr.trim()).toBe(MISSING_OMA_MERGE_INVARIANT_REASON);
+        expect(JSON.parse(result.stdout)).toEqual({
+          hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "deny",
+            permissionDecisionReason: MISSING_OMA_MERGE_INVARIANT_REASON,
+          },
+        });
+      },
+    );
+
+    it("denies a merge through the Codex registration too", () => {
+      declare();
+      const result = run(payload("gh pr merge 7"), codex);
+      expect(result.status).toBe(2);
+      expect(result.stderr).toContain("scm.merge_invariants");
+      expect(result.stderr).toContain("OMA_BIN");
+    });
+
+    it("finds the project config through CLAUDE_PROJECT_DIR", () => {
+      declare();
+      const elsewhere = mkdtempSync(join(tmpdir(), "oma-wrapper-cwd-"));
+      try {
+        const result = spawnSync(bash as string, [wrapper, ...claude], {
+          cwd: elsewhere,
+          input: payload("git merge feature"),
+          encoding: "utf-8",
+          env: { ...minimalEnv(), CLAUDE_PROJECT_DIR: dir },
+        });
+        expect(result.status).toBe(2);
+      } finally {
+        rmSync(elsewhere, { recursive: true, force: true });
+      }
+    });
+
+    it.each([
+      ["a non-merge command", payload("git status && git commit -m 'push'")],
+      ["a commit message mentioning push", payload('git commit -m "fix push"')],
+      [
+        "a non-shell tool",
+        JSON.stringify({ tool_name: "Read", tool_input: { file_path: "a" } }),
+      ],
+    ])("stays fail-open for %s", (_, stdin) => {
+      declare();
+      const result = run(stdin, claude);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe("");
+      expect(result.stderr).toBe("");
+    });
+
+    it("stays fail-open for non-pre-tool events", () => {
+      declare();
+      const result = run(payload("git merge feature"), [
+        "--vendor",
+        "claude",
+        "--event",
+        "PostToolUse",
+      ]);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe("");
+    });
+
+    it.each([
+      ["no config", null],
+      ["a commented-out declaration", "scm:\n  # merge_invariants:\n"],
+      ["an empty list", "scm:\n  merge_invariants: []\n"],
+    ])("stays fail-open with %s", (_, content) => {
+      if (content !== null) declare(content);
+      const result = run(payload("gh pr merge 42"), claude);
+      expect(result.status).toBe(0);
+      expect(result.stdout).toBe("");
+    });
+
+    it("hands merges to oma (and stays exit 0) when oma is found", () => {
+      declare();
+      const fakeOma = join(dir, "fake-oma");
+      writeFileSync(
+        fakeOma,
+        '#!/usr/bin/env bash\nread -r line; echo "oma got: $* $line"\nexit 1\n',
+        { mode: 0o755 },
+      );
+      const result = run(payload("gh pr merge 42"), claude, {
+        OMA_BIN: fakeOma,
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        "oma got: hook run --vendor claude --event PreToolUse",
+      );
+      expect(result.stdout).toContain("gh pr merge 42");
+    });
+  },
+);

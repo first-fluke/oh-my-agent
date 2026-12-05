@@ -7,6 +7,7 @@ import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   makeBlockOutput,
   makePostToolBlockOutput,
+  makePreToolContextOutput,
   makePreToolDenyOutput,
   makePreToolOutput,
   makePromptOutput,
@@ -295,13 +296,22 @@ export async function runChain(
 
   if (kind === "pre_tool") {
     let lastMutate: (HandlerResult & { type: "mutate" }) | null = null;
+    // Informational context (e.g. scm-guard's passed merge invariants) rides
+    // along with the allow/mutate outcome; a block still short-circuits.
+    const contextParts: string[] = [];
     for (const handler of handlers) {
       const result = await runWithTimeout(handler, input, ctx);
       if (!result) continue;
       if (result.type === "block") return result; // short-circuit
       if (result.type === "mutate") lastMutate = result;
+      if (result.type === "context")
+        contextParts.push(result.additionalContext);
     }
-    return lastMutate;
+    if (contextParts.length === 0) return lastMutate;
+    const additionalContext = contextParts.join("\n\n");
+    return lastMutate
+      ? { ...lastMutate, additionalContext }
+      : { type: "context", additionalContext };
   }
 
   if (kind === "post_tool") {
@@ -363,14 +373,19 @@ export function renderHookResult(
   switch (result.type) {
     case "context":
       return {
-        output: makePromptOutput(
-          vendor,
-          result.additionalContext,
-          contextEvent,
-        ),
+        output:
+          kind === "pre_tool"
+            ? makePreToolContextOutput(vendor, result.additionalContext)
+            : makePromptOutput(vendor, result.additionalContext, contextEvent),
       };
     case "mutate":
-      return { output: makePreToolOutput(vendor, result.updatedInput) };
+      return {
+        output: makePreToolOutput(
+          vendor,
+          result.updatedInput,
+          result.additionalContext,
+        ),
+      };
     case "block":
       return {
         output:

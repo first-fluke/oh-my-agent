@@ -225,6 +225,131 @@ describe("runChain — pre_tool: mutate last-wins", () => {
   });
 });
 
+describe("runChain — pre_tool: informational context is kept", () => {
+  const input: HookInput = {
+    kind: "pre_tool",
+    toolName: "Bash",
+    toolInput: { command: "gh pr merge 42" },
+    cwd: "/tmp",
+  };
+  const line =
+    '[oma scm-guard] SCM merge invariant "merge-result" passed: bash scripts/pre-merge-check.sh 42 (exit 0)';
+
+  it("keeps a synchronous handler's block even past its own timeout", async () => {
+    // scm-guard evaluates merge invariants synchronously for longer than its
+    // 3s handler budget; the race must still return its verdict, not the
+    // timer's fail-open null.
+    const slowBlock: RunFn = async () => {
+      await null;
+      const until = Date.now() + 60;
+      while (Date.now() < until) {
+        // Busy-wait: synchronous work past the 10ms timer.
+      }
+      return { type: "block", reason: "invariant failed" };
+    };
+    const result = await runChain([h("scm-guard", slowBlock, 10)], input, ctx);
+    expect(result).toEqual({ type: "block", reason: "invariant failed" });
+  });
+
+  it("returns a pre_tool context when a handler reports one", async () => {
+    const result = await runChain(
+      [h("scm-guard", makeContextHandler(line)), h("b", makeNullHandler())],
+      input,
+      ctx,
+    );
+    expect(result).toEqual({ type: "context", additionalContext: line });
+  });
+
+  it("attaches the context to a later mutate", async () => {
+    const result = await runChain(
+      [
+        h("scm-guard", makeContextHandler(line)),
+        h("test-filter", makeMutateHandler({ command: "wrapped" })),
+      ],
+      input,
+      ctx,
+    );
+    expect(result).toEqual({
+      type: "mutate",
+      updatedInput: { command: "wrapped" },
+      additionalContext: line,
+    });
+  });
+
+  it("still lets a later block win over the context", async () => {
+    const result = await runChain(
+      [
+        h("scm-guard", makeContextHandler(line)),
+        h("guard", makeBlockHandler("nope")),
+      ],
+      input,
+      ctx,
+    );
+    expect(result).toEqual({ type: "block", reason: "nope" });
+  });
+});
+
+describe("renderHookResult — pre_tool context", () => {
+  const line =
+    '[oma scm-guard] SCM merge invariant "merge-result" passed: bash scripts/pre-merge-check.sh 42 (exit 0)';
+
+  it.each(["claude", "codex"] as const)(
+    "renders %s as systemMessage + additionalContext without a decision",
+    async (vendor) => {
+      const { renderHookResult } = await import("./dispatch.js");
+      const { output } = renderHookResult(
+        { type: "context", additionalContext: line },
+        vendor,
+        "pre_tool",
+        "PreToolUse",
+      );
+      expect(JSON.parse(output)).toEqual({
+        systemMessage: line,
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          additionalContext: line,
+        },
+      });
+      expect(output).not.toContain("permissionDecision");
+    },
+  );
+
+  it("keeps the context next to a mutate's updatedInput", async () => {
+    const { renderHookResult } = await import("./dispatch.js");
+    const { output } = renderHookResult(
+      {
+        type: "mutate",
+        updatedInput: { command: "wrapped" },
+        additionalContext: line,
+      },
+      "codex",
+      "pre_tool",
+      "PreToolUse",
+    );
+    expect(JSON.parse(output)).toEqual({
+      systemMessage: line,
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "allow",
+        updatedInput: { command: "wrapped" },
+        additionalContext: line,
+      },
+    });
+  });
+
+  it("stays silent for vendors without a pre-tool context channel", async () => {
+    const { renderHookResult } = await import("./dispatch.js");
+    expect(
+      renderHookResult(
+        { type: "context", additionalContext: line },
+        "cursor",
+        "pre_tool",
+        "preToolUse",
+      ).output,
+    ).toBe("");
+  });
+});
+
 // ---------------------------------------------------------------------------
 // stop merge — block
 // ---------------------------------------------------------------------------

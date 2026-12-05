@@ -60,6 +60,8 @@ function omaInstallDirs(): string[] {
     join(home, ".local", "share", "mise", "shims"),
     join(home, ".volta", "bin"),
     join(home, ".npm-global", "bin"),
+    join(home, "AppData", "Roaming", "npm"),
+    join(home, "AppData", "Local", "mise", "shims"),
     "/opt/homebrew/bin",
     "/usr/local/bin",
     "/usr/bin",
