@@ -150,6 +150,10 @@ vi.mock("../../../vendors/qwen/settings.js", () => ({
 // Keep link() independent of the developer's real ~/.qwen/settings.json.
 vi.mock("../../../vendors/qwen/user-settings.js", () => ({
   hasUserQwenModelProviders: vi.fn(() => false),
+  checkQwenFolderTrustSetting: vi.fn(() => ({
+    changed: false,
+    warned: false,
+  })),
 }));
 
 import {

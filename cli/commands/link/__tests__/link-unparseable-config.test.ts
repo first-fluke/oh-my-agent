@@ -39,6 +39,10 @@ vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
 }));
 vi.mock("../../../vendors/qwen/user-settings.js", () => ({
   hasUserQwenModelProviders: vi.fn(() => false),
+  checkQwenFolderTrustSetting: vi.fn(() => ({
+    changed: false,
+    warned: false,
+  })),
 }));
 
 import {
