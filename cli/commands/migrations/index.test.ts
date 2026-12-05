@@ -1,8 +1,13 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Migration, runMigrationsWithStatus } from "./index.js";
+import {
+  type Migration,
+  REGISTERED_MIGRATIONS,
+  runMigrationsWithStatus,
+} from "./index.js";
 
 describe("runMigrationsWithStatus — isolation", () => {
   let cwd: string;
@@ -80,5 +85,55 @@ describe("runMigrationsWithStatus — isolation", () => {
     ]);
     expect(status.failures).toEqual([]);
     expect(status.requiresReconcile).toBe(true);
+  });
+});
+
+describe("REGISTERED_MIGRATIONS — structural invariants", () => {
+  const migrationsDir = dirname(fileURLToPath(import.meta.url));
+  const numberedFiles = readdirSync(migrationsDir)
+    .filter((file) => /^\d{3}-.*\.ts$/.test(file) && !file.endsWith(".test.ts"))
+    .sort();
+
+  it("registers every numbered migration file in strictly ascending order with matching names", () => {
+    const fileStems = numberedFiles.map((file) => file.replace(/\.ts$/, ""));
+    const registeredNames = REGISTERED_MIGRATIONS.map((m) => m.name);
+
+    expect(registeredNames).toEqual(fileStems);
+
+    let previous = -1;
+    for (const name of registeredNames) {
+      expect(name).toMatch(/^\d{3}-[a-z0-9-]+$/);
+      const numeric = Number(name.slice(0, 3));
+      expect(numeric).toBeGreaterThan(previous);
+      previous = numeric;
+    }
+  });
+
+  it("gates vendor-owned path references behind allowsVendor()", () => {
+    const vendorPathPattern =
+      /["'`][^"'`]*?(?:\.(?:codex|qwen|cursor|claude|kiro|opencode|grok|kimi|zcode|mcp\.json|claude\.json)(?:[/"'`]|$)|\.pi\/)/;
+
+    for (const file of numberedFiles) {
+      const source = readFileSync(join(migrationsDir, file), "utf-8");
+      if (vendorPathPattern.test(source)) {
+        expect(
+          source,
+          `${file} references a vendor-owned path without gating via allowsVendor()`,
+        ).toMatch(/\ballowsVendor\s*\(/);
+      }
+    }
+  });
+
+  it("is idempotent and error-free on a clean empty directory", () => {
+    const emptyDir = mkdtempSync(join(tmpdir(), "oma-migrations-clean-"));
+    try {
+      const first = runMigrationsWithStatus(emptyDir);
+      const second = runMigrationsWithStatus(emptyDir);
+      expect(first.failures).toEqual([]);
+      expect(second.failures).toEqual([]);
+      expect(second.actions).toEqual([]);
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
   });
 });

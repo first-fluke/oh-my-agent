@@ -169,4 +169,88 @@ describe("check-boundaries", () => {
       "./another.js",
     ]);
   });
+
+  it("rejects shared layers importing from commands/", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-boundary-shared-"));
+    roots.push(root);
+    mkdirSync(join(root, "commands", "schedule"), { recursive: true });
+    mkdirSync(join(root, "io"), { recursive: true });
+    mkdirSync(join(root, "utils"), { recursive: true });
+    writeFileSync(
+      join(root, "io", "helper.ts"),
+      'import { sync } from "../commands/schedule/sync.js";\n',
+    );
+    writeFileSync(
+      join(root, "utils", "bad.ts"),
+      'import { sync } from "@cli/commands/schedule/sync.js";\n',
+    );
+    // Test files in shared layers are exempt from the runtime layer check.
+    writeFileSync(
+      join(root, "utils", "ok.test.ts"),
+      'import { sync } from "@cli/commands/schedule/sync.js";\n',
+    );
+
+    expect(findBoundaryViolations({ cliDir: root })).toEqual([
+      `${join("io", "helper.ts")} -> commands/schedule (shared layer must not import commands)`,
+      `${join("utils", "bad.ts")} -> commands/schedule (shared layer must not import commands)`,
+    ]);
+  });
+
+  it("rejects interactive UI imports in command.ts and pure <slice>.ts flows", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-boundary-ui-"));
+    roots.push(root);
+    mkdirSync(join(root, "commands", "demo"), { recursive: true });
+    writeFileSync(
+      join(root, "commands", "demo", "command.ts"),
+      'import * as p from "@clack/prompts";\n',
+    );
+    writeFileSync(
+      join(root, "commands", "demo", "demo.ts"),
+      [
+        'import * as p from "@clack/prompts";',
+        'import pc from "picocolors";',
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(root, "commands", "demo", "ui.ts"),
+      [
+        'import * as p from "@clack/prompts";',
+        'import pc from "picocolors";',
+      ].join("\n"),
+    );
+
+    expect(findBoundaryViolations({ cliDir: root })).toEqual([
+      `${join("commands", "demo", "command.ts")} -> @clack/prompts (command.ts must not import interactive UI)`,
+      `${join("commands", "demo", "demo.ts")} -> @clack/prompts (pure flow must not import UI packages)`,
+      `${join("commands", "demo", "demo.ts")} -> picocolors (pure flow must not import UI packages)`,
+    ]);
+  });
+
+  it("enforces dependency-free imports in .agents/hooks/core/", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-boundary-hooks-"));
+    roots.push(root);
+    const cliDir = join(root, "cli");
+    const hooksCoreDir = join(root, ".agents", "hooks", "core");
+    mkdirSync(join(cliDir, "commands"), { recursive: true });
+    mkdirSync(hooksCoreDir, { recursive: true });
+    writeFileSync(
+      join(hooksCoreDir, "ok.ts"),
+      [
+        'import { join } from "node:path";',
+        'import { x } from "./local.ts";',
+      ].join("\n"),
+    );
+    writeFileSync(
+      join(hooksCoreDir, "bad.ts"),
+      [
+        'import pc from "picocolors";',
+        'import { helper } from "../../../cli/utils/helper.js";',
+      ].join("\n"),
+    );
+
+    expect(findBoundaryViolations({ cliDir, hooksCoreDir })).toEqual([
+      ".agents/hooks/core/bad.ts -> picocolors (hook core must remain dependency-free)",
+      ".agents/hooks/core/bad.ts -> ../../../cli/utils/helper.js (hook core must remain dependency-free)",
+    ]);
+  });
 });
