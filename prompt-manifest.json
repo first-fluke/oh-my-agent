@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.2.2",
-  "releaseDate": "2026-12-04T11:24:57.989Z",
+  "releaseDate": "2026-12-05T03:14:17.075Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -226,8 +226,8 @@
     },
     {
       "path": ".agents/hooks/core/scm-guard.ts",
-      "sha256": "3f62ba636eeecbfd554cb1592745eaba46c71a1aae19e17d3beeb04a681e7a22",
-      "size": 14103
+      "sha256": "7851a2ffe29b30a5b201cda897b42125ae81e4383dc1be921c983a22144a4f8f",
+      "size": 39474
     },
     {
       "path": ".agents/hooks/core/serena-primer.ts",
@@ -291,8 +291,8 @@
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "6658ab30e4b2b093840c44fb582e484eca068b7dfd60ba4f0f47c1c555494fdb",
-      "size": 45123
+      "sha256": "5a8e23086c2a6dce0a2e290f369605e8f14bbb05336ed851de82fa4212cce51e",
+      "size": 45395
     },
     {
       "path": ".agents/hooks/core/types.ts",
@@ -401,8 +401,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "b1ed19cce0ee9be1135fc6cc8bbd1f5487a00ac7935a511d33ed9dd0ae25c6e6",
-      "size": 32239
+      "sha256": "a02f315e4f57d85b74184b3d4a177e25b623702ef8bc9a88020e3e812a6a50e1",
+      "size": 32428
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -1686,13 +1686,13 @@
     },
     {
       "path": ".agents/skills/oma-scm/SKILL.md",
-      "sha256": "8ff701d218cc8bc532323b260ce7a634281303b6688e13162d250e2d43eed1c2",
-      "size": 6389
+      "sha256": "48e0dd892cb57611c26fcfa08aa57d031665d4b0c910ff53bf7e544cf3d9d39d",
+      "size": 7064
     },
     {
       "path": ".agents/skills/oma-scm/resources/cm-operations.md",
-      "sha256": "2a4485ed49ab3e8b5c8ba910f39061167a627b8a0802f7d8e98108745ccb9e69",
-      "size": 2358
+      "sha256": "c424202e6df4f7fd72ddb8b39e0ae3adaa49cca44e89fe655a0ea1ee3ebe1b84",
+      "size": 2378
     },
     {
       "path": ".agents/skills/oma-scm/resources/codeowners-playbook.md",
@@ -1706,8 +1706,8 @@
     },
     {
       "path": ".agents/skills/oma-scm/resources/merge-risk.md",
-      "sha256": "fec58f944ac09e50179429cf5d73508c777f45846c3b84b595719a5c59ddac9e",
-      "size": 3851
+      "sha256": "eb7fa4a06a7fbb68e559ed82cb4767c1de22e49da120c5f6861cf18daf712e32",
+      "size": 6737
     },
     {
       "path": ".agents/skills/oma-scm/resources/onboarding-risk-signals.md",
