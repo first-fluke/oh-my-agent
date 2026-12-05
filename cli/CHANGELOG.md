@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.3.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.2...cli-v25.3.0) (2026-12-05)
+
+
+### Features
+
+* **scm:** enforce merge result invariants ([#1098](https://github.com/first-fluke/oh-my-agent/issues/1098)) ([5ff172e](https://github.com/first-fluke/oh-my-agent/commit/5ff172e2d38f10b40b00aa66e5e39d0242a9a584))
+
 ## [25.2.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.1...cli-v25.2.2) (2026-12-04)
 
 
