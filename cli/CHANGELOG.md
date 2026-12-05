@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.4.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.4.0...cli-v25.4.1) (2026-12-05)
+
+
+### Bug Fixes
+
+* **scm:** gate windows merge invariants without a checkout ([#1102](https://github.com/first-fluke/oh-my-agent/issues/1102)) ([42d3d86](https://github.com/first-fluke/oh-my-agent/commit/42d3d86f0bcf53ec27a7c03f395bed52653158a6))
+
 ## [25.4.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.3.0...cli-v25.4.0) (2026-12-05)
 
 
