@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
-  "version": "25.4.0",
-  "releaseDate": "2026-12-05T07:18:27.467Z",
+  "version": "25.4.1",
+  "releaseDate": "2026-12-05T07:20:21.560Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -656,7 +656,7 @@
     },
     {
       "path": ".agents/skills/_version.json",
-      "sha256": "bee987256c7450517351d0f6978c82ddfb8e679fdb25147b13a579ba71f932f6",
+      "sha256": "9a1e90048bf7b23b0558ef155ebd865ea6f6f85ca818ab8c182683f61d22f100",
       "size": 25
     },
     {
