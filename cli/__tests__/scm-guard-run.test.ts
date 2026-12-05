@@ -4,15 +4,23 @@
  * `forbidden_patterns` (minus `allowed_exceptions`), fail-open everywhere else.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", () => ({
   // No project config on disk → handler uses its embedded default patterns.
   existsSync: vi.fn(() => false),
   readFileSync: vi.fn(() => ""),
+  mkdtempSync: vi.fn(() => "/tmp/oma-scm-invariant-test"),
+  rmSync: vi.fn(() => undefined),
+}));
+
+vi.mock("node:child_process", () => ({
+  execFileSync: vi.fn(),
+  spawnSync: vi.fn(),
 }));
 
 const guard = await import("../../.agents/hooks/core/scm-guard.ts");
+const childProcess = await import("node:child_process");
 
 function runWith(command: string, toolName = "Bash") {
   return guard.run(
@@ -178,6 +186,216 @@ describe("scm-guard run() — allows safe operations (fail-open)", () => {
         { vendor: "claude", cwd: "/tmp/project" },
       ),
     ).toBeNull();
+  });
+});
+
+describe("scm-guard merge invariants", () => {
+  function runWithConfig(command: string, scm: Record<string, unknown>) {
+    return guard.run(
+      {
+        kind: "pre_tool",
+        toolName: "Bash",
+        toolInput: { command },
+        cwd: "/tmp/project",
+      },
+      { vendor: "claude", cwd: "/tmp/project", config: { scm } },
+    );
+  }
+
+  beforeEach(() => {
+    vi.mocked(childProcess.execFileSync).mockReset();
+    vi.mocked(childProcess.spawnSync).mockReset();
+  });
+
+  it("matches merge commands and ignores unrelated git operations", () => {
+    expect(
+      guard
+        .extractScmMergeSegments("git merge feature && git status")
+        .map((segment) => segment.kind),
+    ).toEqual(["git_merge"]);
+    expect(guard.extractScmMergeSegments("git merge --abort").length).toBe(0);
+    expect(
+      guard
+        .extractScmMergeSegments("git push origin main")
+        .map((segment) => segment.dstBranch),
+    ).toEqual(["main"]);
+  });
+
+  it("remains a no-op without merge declarations", async () => {
+    expect(
+      await runWithConfig("git merge feature", {
+        forbidden_patterns: ["*.env"],
+      }),
+    ).toBeNull();
+  });
+
+  it("runs a passing invariant against a constructed merge candidate", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockImplementation(() => ({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+
+    expect(
+      await runWithConfig("git merge feature", {
+        merge_invariants: [
+          {
+            name: "cheap invariant",
+            command: "bun run test:merge-invariant",
+            base_branches: ["main"],
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it("blocks a failing invariant", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+      if (command === "git") {
+        return {
+          pid: 1,
+          output: [],
+          status: 0,
+          stdout: "",
+          stderr: "",
+          signal: null,
+        };
+      }
+      return {
+        pid: 1,
+        output: [],
+        status: 1,
+        stdout: "",
+        stderr: "invariant failed",
+        signal: null,
+      };
+    });
+
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      {
+        scm: {
+          merge_invariants: [
+            {
+              name: "cheap invariant",
+              command: "bun run test:merge-invariant",
+              base_branches: ["main"],
+            },
+          ],
+        },
+      },
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("cheap invariant");
+  });
+
+  it("blocks malformed declarations when an merge command is attempted", async () => {
+    const result = await runWithConfig("git merge feature", {
+      merge_invariants: [{ name: "missing fields" }],
+    });
+    expect(result?.type).toBe("block");
+  });
+
+  it("supports direct push only to the configured default branch", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref")) return "origin/main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockReturnValue({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    });
+
+    expect(
+      await runWithConfig("git push origin main", {
+        default_branch: "main",
+        merge_invariants: [
+          {
+            name: "push invariant",
+            command: "bun run test:merge-invariant",
+            base_branches: ["main"],
+          },
+        ],
+      }),
+    ).toBeNull();
+    expect(
+      await runWithConfig("git push origin release", {
+        default_branch: "main",
+        merge_invariants: [
+          {
+            name: "push invariant",
+            command: "bun run test:merge-invariant",
+            base_branches: ["main"],
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it("blocks force pushes and unsupported GraphQL merge endpoints", async () => {
+    const force = await runWithConfig("git push --force origin main", {
+      merge_invariants: [
+        {
+          name: "push invariant",
+          command: "bun run test:merge-invariant",
+          base_branches: ["main"],
+        },
+      ],
+    });
+    expect(force?.type).toBe("block");
+
+    const graphql = await runWithConfig(
+      "gh api graphql -f query=pullRequestMerge",
+      {
+        merge_invariants: [
+          {
+            name: "pr invariant",
+            command: "bun run test:merge-invariant",
+            base_branches: ["main"],
+          },
+        ],
+      },
+    );
+    expect(graphql?.type).toBe("block");
+  });
+
+  it("matches gh REST merge endpoints and gh pr merge", () => {
+    expect(
+      guard.extractScmMergeSegments(
+        "gh api --method PUT repos/acme/project/pulls/42/merge",
+      )[0],
+    ).toMatchObject({ kind: "gh_api_merge", pr: "42", repo: "acme/project" });
+    expect(
+      guard.extractScmMergeSegments("gh pr merge 42 --repo acme/project")[0],
+    ).toMatchObject({
+      kind: "gh_pr_merge",
+      pr: "42",
+      repo: "acme/project",
+    });
   });
 });
 

@@ -369,6 +369,11 @@ scm:
   conventional_commits: true
   branching_strategy: github-flow
   require_pr_for_default_branch: true
+  # Project-owned cheap merge result checks (optional). No entry means no-op.
+  # merge_invariants:
+  #   - name: "merge invariant"
+  #     command: "bun run test:merge-invariant"
+  #     base_branches: ["main"]
   co_author:
     enabled: true
     name: "First Fluke"
