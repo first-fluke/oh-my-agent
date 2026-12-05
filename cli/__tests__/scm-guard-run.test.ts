@@ -446,7 +446,7 @@ describe("scm-guard merge invariants", () => {
   });
 
   it("fetches pinned PR base/head refs for a clean checkout before checking", async () => {
-    vi.mocked(childProcess.execFileSync).mockImplementation((file, _args) => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((file, args) => {
       if (file === "gh") {
         return JSON.stringify({
           baseRefName: "main",
@@ -498,7 +498,7 @@ describe("scm-guard merge invariants", () => {
   });
 
   it("blocks PR merge when pinned base/head refs cannot be fetched", async () => {
-    vi.mocked(childProcess.execFileSync).mockImplementation((file, args) => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((file, _args) => {
       if (file === "gh") {
         return JSON.stringify({
           baseRefName: "main",
