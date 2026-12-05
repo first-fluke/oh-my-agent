@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -9,12 +9,15 @@ const WORKFLOW_PATH = join(REPO_ROOT, ".github", "workflows", "test.yml");
 
 function collectTestFiles(dir: string): string[] {
   const results: string[] = [];
-  for (const name of readdirSync(dir)) {
-    if (name === "node_modules") continue;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const { name } = entry;
+    if (name === "node_modules" || name === "bin" || name.startsWith(".")) {
+      continue;
+    }
     const full = join(dir, name);
-    if (statSync(full).isDirectory()) {
+    if (entry.isDirectory()) {
       results.push(...collectTestFiles(full));
-    } else if (name.endsWith(".test.ts")) {
+    } else if (entry.isFile() && name.endsWith(".test.ts")) {
       results.push(relative(CLI_DIR, full).replace(/\\/g, "/"));
     }
   }
