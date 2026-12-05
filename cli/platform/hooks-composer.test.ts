@@ -32,7 +32,8 @@ describe("oma-hook wrapper duplicate handling", () => {
     expect(wrapper).not.toContain("/tmp/oma-hook-");
     expect(wrapper).not.toContain("__oma_dedup_lock");
     expect(wrapper).not.toContain("OMA_SESSION_ID");
-    // The only exit is the final fail-open one — nothing returns early.
+    // The only fail-open exit is the final one; the sole early exit is the
+    // exit-2 deny for declared merge invariants when oma is missing.
     expect(wrapper.match(/\bexit 0\b/g)).toHaveLength(1);
   });
 
@@ -163,8 +164,9 @@ describe("Claude hook variant contract — PreToolUse matcher union", () => {
       expect(entry.hooks[0].command).toContain(
         "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|MultiEdit'",
       );
-      // Existing handlers (10) + diagnostic feedback (11) + startup margin (5).
-      expect(entry.hooks[0].timeout).toBe(26);
+      // Existing handlers (67: scm-guard owns 60 for merge invariants, which
+      // build a candidate worktree) + diagnostic feedback (11) + margin (5).
+      expect(entry.hooks[0].timeout).toBe(83);
     } finally {
       rmSync(targetDir, { recursive: true, force: true });
     }

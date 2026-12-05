@@ -374,6 +374,10 @@ scm:
   #   - name: "merge invariant"
   #     hk_stage: "test"
   #     base_branches: ["main"]
+  # Windows: Git Bash's bash.exe for merge invariant commands. OMA_GIT_BASH
+  # wins over it; unset, oma tries where.exe bash, then the usual Git for
+  # Windows install locations.
+  # git_bash: 'C:\Program Files\Git\bin\bash.exe'
   co_author:
     enabled: true
     name: "First Fluke"

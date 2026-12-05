@@ -19,9 +19,41 @@ const OMA_BIN_CANDIDATES = [
   '"$HOME"/.local/share/mise/installs/node/*/bin/oma',
   '"$HOME/.volta/bin/oma"',
   '"$HOME/.npm-global/bin/oma"',
+  // Windows (Git Bash): npm's global prefix and mise's shims under %APPDATA% /
+  // %LOCALAPPDATA%. MSYS resolves `oma` to `oma.exe` for the -x test.
+  '"$HOME/AppData/Roaming/npm/oma"',
+  '"$HOME/AppData/Local/mise/shims/oma"',
   '"/opt/homebrew/bin/oma"',
   '"/usr/local/bin/oma"',
 ];
+
+/** Native pre-tool event names across the hook variants (case-insensitive). */
+const PRE_TOOL_EVENTS = ["pretooluse", "beforetoolcall"];
+
+/**
+ * A shell-tool payload whose command reaches `git merge`, `git push`,
+ * `gh pr merge`, or a `gh api …merge` endpoint — the commands scm-guard checks
+ * against declared merge invariants. Matches inside the JSON string value of
+ * `command` / `CommandLine` (escaped quotes included). POSIX ERE without `\b`
+ * so BSD grep (macOS) and GNU grep agree.
+ */
+const JSON_STR = String.raw`([^"\\]|\\.)*`;
+const MERGE_COMMAND_ERE =
+  `"(command|CommandLine)"[[:space:]]*:[[:space:]]*"` +
+  JSON_STR +
+  String.raw`(git([[:space:]]+[^[:space:]"\\]+)*[[:space:]]+(merge|push)|gh[[:space:]]+pr[[:space:]]+merge|gh[[:space:]]+api[[:space:]]` +
+  JSON_STR +
+  "merge)";
+
+/** A non-empty `merge_invariants:` key (block list, or a non-empty flow list). */
+const MERGE_INVARIANTS_ERE = String.raw`^[[:space:]]+merge_invariants:[[:space:]]*($|#|\[[[:space:]]*[^][:space:]])`;
+
+/** Reason printed when a declared merge invariant cannot run without oma. */
+export const MISSING_OMA_MERGE_INVARIANT_REASON =
+  "[oma hook] Blocked: this project declares scm.merge_invariants in " +
+  ".agents/oma-config.yaml, but the oma CLI was not found, so the merge " +
+  "invariant cannot run. Install oh-my-agent (npm install -g oh-my-agent) " +
+  "or set OMA_BIN to the oma executable, then retry.";
 
 /**
  * Generate the oma-hook wrapper shell script for a given vendor.
@@ -34,7 +66,12 @@ const OMA_BIN_CANDIDATES = [
  *   1. `$OMA_BIN` — explicit override for an install in an exotic location.
  *   2. `command -v oma` — the hook environment's PATH.
  *   3. The well-known install locations above (GUI agents get a minimal PATH).
- *   4. If nothing resolves — `exit 0` (fail-open, never block the agent).
+ *   4. If nothing resolves — `exit 0` (fail-open, never block the agent),
+ *      except for one fail-closed case: a pre-tool shell command that merges
+ *      or pushes in a project whose oma-config declares
+ *      `scm.merge_invariants`. That gate is fail-closed inside oma, so a
+ *      missing oma must not silently waive it; the wrapper denies the command
+ *      (exit 2 + stderr, plus the Claude-dialect deny JSON) with the fix.
  *
  * The wrapper does no deduplication itself: it exports its own path as
  * `OMA_HOOK_WRAPPER`, and `oma hook run` drops only an identical payload that
@@ -46,8 +83,16 @@ const OMA_BIN_CANDIDATES = [
  * the settings entry emits reach `oma hook run` unchanged (no shell injection).
  */
 export function generateOmaHookWrapper(omaHome?: string): string {
-  // A multi-statement script that must ALWAYS exit 0 — a non-zero hook exit
-  // (e.g. a stale oma without the `hook` command) can disrupt the vendor agent.
+  // A multi-statement script that exits 0 except for the declared-invariant
+  // deny — a non-zero hook exit (e.g. a stale oma without the `hook` command)
+  // can disrupt the vendor agent.
+  const denyJson = JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: MISSING_OMA_MERGE_INVARIANT_REASON,
+    },
+  });
   return `#!/usr/bin/env bash
 ${omaHome ? `export OMA_HOME='${omaHome.replaceAll("'", "'\"'\"'")}'\n` : ""}\
 # Duplicate deliveries from a project + global double install are dropped
@@ -70,6 +115,34 @@ fi
 if [ -n "$__oma_bin" ]; then
   # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
   OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true
+else
+  # No oma: every handler is skipped (fail-open), except that a declared
+  # scm.merge_invariants gate must not vanish with it. Deny a merge/push shell
+  # command in such a project; anything else still passes.
+  __oma_event=""
+  __oma_prev=""
+  for __oma_arg in "$@"; do
+    [ "$__oma_prev" = "--event" ] && __oma_event="$__oma_arg"
+    __oma_prev="$__oma_arg"
+  done
+  case "$(printf '%s' "$__oma_event" | tr '[:upper:]' '[:lower:]')" in
+    ${PRE_TOOL_EVENTS.join("|")})
+      __oma_config=""
+      for __oma_dir in "\${CLAUDE_PROJECT_DIR:-}" "$(git rev-parse --show-toplevel 2>/dev/null)" "$PWD"; do
+        if [ -n "$__oma_dir" ] && [ -f "$__oma_dir/.agents/oma-config.yaml" ]; then
+          __oma_config="$__oma_dir/.agents/oma-config.yaml"
+          break
+        fi
+      done
+      if [ -n "$__oma_config" ] &&
+        grep -Eq '${MERGE_INVARIANTS_ERE}' "$__oma_config" &&
+        cat | grep -Eq '${MERGE_COMMAND_ERE}'; then
+        printf '%s\\n' '${denyJson}'
+        printf '%s\\n' '${MISSING_OMA_MERGE_INVARIANT_REASON}' >&2
+        exit 2
+      fi
+      ;;
+  esac
 fi
 exit 0
 `;

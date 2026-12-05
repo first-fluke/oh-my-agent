@@ -250,9 +250,46 @@ export function makePreToolDenyOutput(vendor: Vendor, reason: string): string {
   }
 }
 
+/**
+ * PreToolUse informational context for a tool call that is NOT being denied
+ * or rewritten (e.g. scm-guard's "merge invariant passed" lines). It never
+ * carries a permission decision, so it cannot auto-approve the call.
+ *
+ *  - claude / codex / commandcode / qwen: `systemMessage` (shown to the user)
+ *    plus `hookSpecificOutput.additionalContext` (given to the model). Codex
+ *    0.174's PreToolUse output schema lists both (and rejects unknown keys,
+ *    so nothing else is added).
+ *  - kimi: plain stdout, which Kimi appends to the model context on exit 0.
+ *  - every other vendor: no documented pre-tool context channel → "" (the
+ *    caller's own persisted log is the record there).
+ */
+export function makePreToolContextOutput(
+  vendor: Vendor,
+  additionalContext: string,
+): string {
+  switch (vendor) {
+    case "claude":
+    case "codex":
+    case "commandcode":
+    case "qwen":
+      return JSON.stringify({
+        systemMessage: additionalContext,
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          additionalContext,
+        },
+      });
+    case "kimi":
+      return additionalContext;
+    default:
+      return "";
+  }
+}
+
 export function makePreToolOutput(
   vendor: Vendor,
   updatedInput: Record<string, unknown>,
+  additionalContext?: string,
 ): string {
   switch (vendor) {
     case "cursor":
@@ -272,6 +309,23 @@ export function makePreToolOutput(
       // Codex requires `permissionDecision: "allow"` alongside `updatedInput`
       // ("other updatedInput shapes are reported as errors" —
       // developers.openai.com/codex/hooks); Claude documents the same shape.
+      if (
+        additionalContext &&
+        (vendor === "claude" ||
+          vendor === "codex" ||
+          vendor === "commandcode" ||
+          vendor === "qwen")
+      ) {
+        return JSON.stringify({
+          systemMessage: additionalContext,
+          hookSpecificOutput: {
+            hookEventName: "PreToolUse",
+            permissionDecision: "allow",
+            updatedInput,
+            additionalContext,
+          },
+        });
+      }
       return JSON.stringify({
         hookSpecificOutput: {
           hookEventName: "PreToolUse",

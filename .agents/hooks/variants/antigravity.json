@@ -29,7 +29,7 @@
       {
         "hook": "scm-guard.ts",
         "matcher": "run_command",
-        "timeout": 5
+        "timeout": 60
       },
       {
         "hook": "code-intelligence-guard.ts",

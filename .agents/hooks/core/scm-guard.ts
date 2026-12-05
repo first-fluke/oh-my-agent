@@ -20,10 +20,20 @@
 //    echo/comment, or a pathspec argument) never disables scanning.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { makePreToolDenyOutput } from "./hook-output.ts";
+import { join, win32 } from "node:path";
+import {
+  makePreToolContextOutput,
+  makePreToolDenyOutput,
+} from "./hook-output.ts";
 import type {
   HandlerCtx,
   HandlerResult,
@@ -612,6 +622,47 @@ interface CandidateContext {
   cleanup: () => void;
 }
 
+/**
+ * Git calls that build or remove the candidate worktree. A Windows checkout
+ * of a large tree is slow (Dahaejo: ~28s to add, ~12s to remove 32k files on
+ * mini-win), so a 10s ceiling killed git mid-checkout. Windows also gets
+ * core.longpaths so deep paths under %TEMP% check out. POSIX is unchanged.
+ */
+function candidateGit(): { prefix: string[]; timeout: number } {
+  return process.platform === "win32"
+    ? { prefix: ["-c", "core.longpaths=true"], timeout: 180_000 }
+    : { prefix: [], timeout: 10_000 };
+}
+
+/** Best-effort removal that never throws (Windows can hold files: EBUSY). */
+function removeCandidateDir(projectDir: string, cwd: string): void {
+  const git = candidateGit();
+  try {
+    execFileSync(
+      "git",
+      [...git.prefix, "-C", projectDir, "worktree", "remove", "--force", cwd],
+      { stdio: "ignore", timeout: git.timeout, windowsHide: true },
+    );
+    return;
+  } catch {
+    // Fall back to deleting the directory, then let git drop the entry.
+  }
+  try {
+    rmSync(cwd, { recursive: true, force: true, maxRetries: 5 });
+  } catch {
+    // Leftover temp dir: harmless, and the verdict must not depend on it.
+  }
+  try {
+    execFileSync("git", ["-C", projectDir, "worktree", "prune"], {
+      stdio: "ignore",
+      timeout: 10_000,
+      windowsHide: true,
+    });
+  } catch {
+    // Stale worktree metadata is pruned by git later.
+  }
+}
+
 function tempCandidate(
   projectDir: string,
   baseSha: string,
@@ -619,30 +670,32 @@ function tempCandidate(
   env: Record<string, string>,
   mergeHead: boolean,
 ): CandidateContext | { error: string } {
+  const git = candidateGit();
   let cwd: string | undefined;
   try {
     cwd = mkdtempSync(join(tmpdir(), "oma-scm-invariant-"));
     execFileSync(
       "git",
-      ["-C", projectDir, "worktree", "add", "--detach", cwd, baseSha],
-      { stdio: "ignore", timeout: 10_000 },
+      [
+        ...git.prefix,
+        "-C",
+        projectDir,
+        "worktree",
+        "add",
+        "--detach",
+        cwd,
+        baseSha,
+      ],
+      { stdio: "ignore", timeout: git.timeout, windowsHide: true },
     );
     if (mergeHead) {
       const merged = spawnSync(
         "git",
-        ["-C", cwd, "merge", "--no-commit", "--no-ff", headSha],
-        { stdio: "ignore", timeout: 30_000 },
+        [...git.prefix, "-C", cwd, "merge", "--no-commit", "--no-ff", headSha],
+        { stdio: "ignore", timeout: 30_000, windowsHide: true },
       );
       if (merged.error || merged.status !== 0) {
-        try {
-          execFileSync(
-            "git",
-            ["-C", projectDir, "worktree", "remove", "--force", cwd],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-        } catch {
-          rmSync(cwd, { recursive: true, force: true });
-        }
+        removeCandidateDir(projectDir, cwd);
         return { error: "could not construct the proposed merge result" };
       }
     }
@@ -652,15 +705,7 @@ function tempCandidate(
       baseSha,
       headSha,
       cleanup: () => {
-        try {
-          execFileSync(
-            "git",
-            ["-C", projectDir, "worktree", "remove", "--force", cwd as string],
-            { stdio: "ignore", timeout: 10_000 },
-          );
-        } catch {
-          rmSync(cwd as string, { recursive: true, force: true });
-        }
+        removeCandidateDir(projectDir, cwd as string);
         try {
           execFileSync(
             "git",
@@ -690,7 +735,7 @@ function tempCandidate(
       },
     };
   } catch {
-    if (cwd) rmSync(cwd, { recursive: true, force: true });
+    if (cwd) removeCandidateDir(projectDir, cwd);
     return { error: "could not construct the proposed merge result" };
   }
 }
@@ -820,27 +865,341 @@ export function expandInvariantCommand(
     .replace(/\{\s*branch\s*\}/gi, source);
 }
 
+// ── Invariant command shell ──────────────────────────────────────
+//
+// `command` / `hk_command` invariants are POSIX shell (Dahaejo's is
+// `bash scripts/pre-merge-check.sh <PR number or branch>`). On macOS/Linux
+// they run through `/bin/sh` as before. On Windows `shell: true` means
+// cmd.exe, which neither parses POSIX syntax nor reliably finds Git Bash, and
+// a bare `bash` there can even be the WSL launcher. So on Windows the expanded
+// command runs as `<Git Bash>/bash.exe -c <command>`, and when no Git Bash can
+// be found the merge is blocked with a diagnostic instead of guessing.
+
+/** Environment variable naming Git Bash's bash.exe (checked first). */
+export const GIT_BASH_ENV = "OMA_GIT_BASH";
+/** oma-config.yaml setting naming Git Bash's bash.exe (after the env var). */
+export const GIT_BASH_SETTING = "scm.git_bash";
+
+export interface GitBashLookup {
+  env?: Record<string, string | undefined>;
+  /** Value of `scm.git_bash` from oma-config, when set. */
+  configured?: string;
+  exists?: (path: string) => boolean;
+  /** Raw `where.exe bash` output; defaults to running where.exe. */
+  where?: () => string;
+}
+
+export interface GitBashResolution {
+  bash: string | null;
+  /** Every location consulted, in order, for the not-found diagnostic. */
+  searched: string[];
+}
+
+/** WSL's bash.exe (System32 / App Execution Alias) runs Linux, not Git Bash. */
+function isWslBashLauncher(path: string): boolean {
+  return (
+    /[\\/](?:system32|sysnative|syswow64)[\\/]bash\.exe$/i.test(path) ||
+    /[\\/]WindowsApps[\\/]/i.test(path)
+  );
+}
+
+/**
+ * Git for Windows ships two bash.exe: `Git\bin\bash.exe` sets up PATH
+ * (`/mingw64/bin`, `/usr/bin`) before starting the shell, while
+ * `Git\usr\bin\bash.exe` runs with the caller's PATH, where git/sed/cat are
+ * missing under a GUI agent's minimal PATH. Prefer the launcher when present.
+ */
+function preferGitBinLauncher(
+  path: string,
+  exists: (path: string) => boolean,
+): string {
+  const match = path.match(/^(.*)[\\/]usr[\\/]bin[\\/]bash\.exe$/i);
+  if (match?.[1]) {
+    const launcher = win32.join(match[1], "bin", "bash.exe");
+    if (exists(launcher)) return launcher;
+  }
+  return path;
+}
+
+/**
+ * Windows environment names are case-insensitive, but a copied env object is
+ * not: spawned from Git Bash, `ProgramFiles` arrives as `PROGRAMFILES`.
+ */
+function envValue(
+  env: Record<string, string | undefined>,
+  name: string,
+): string | undefined {
+  if (env[name] !== undefined) return env[name] || undefined;
+  const lower = name.toLowerCase();
+  for (const [key, value] of Object.entries(env)) {
+    if (key.toLowerCase() === lower) return value || undefined;
+  }
+  return undefined;
+}
+
+/** Known Git for Windows install locations, most common first. */
+export function gitBashInstallCandidates(
+  env: Record<string, string | undefined>,
+): string[] {
+  const localAppData = envValue(env, "LOCALAPPDATA");
+  const userProfile = envValue(env, "USERPROFILE");
+  const roots = [
+    envValue(env, "ProgramFiles") || "C:\\Program Files",
+    envValue(env, "ProgramW6432"),
+    envValue(env, "ProgramFiles(x86)"),
+    localAppData ? win32.join(localAppData, "Programs") : undefined,
+  ];
+  const result: string[] = [];
+  for (const root of roots) {
+    if (!root) continue;
+    result.push(win32.join(root, "Git", "bin", "bash.exe"));
+    result.push(win32.join(root, "Git", "usr", "bin", "bash.exe"));
+  }
+  const scoop =
+    envValue(env, "SCOOP") ||
+    (userProfile ? win32.join(userProfile, "scoop") : undefined);
+  if (scoop)
+    result.push(win32.join(scoop, "apps", "git", "current", "bin", "bash.exe"));
+  const seen = new Set<string>();
+  return result.filter((path) => {
+    const key = path.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * Resolve Git Bash on Windows: `OMA_GIT_BASH`, then `scm.git_bash`, then
+ * `where.exe bash` (skipping the WSL launcher), then the known Git for
+ * Windows install locations. A configured path that does not exist is
+ * reported in `searched` and resolution continues.
+ */
+export function resolveGitBash(lookup: GitBashLookup = {}): GitBashResolution {
+  const env = lookup.env ?? process.env;
+  const exists = lookup.exists ?? existsSync;
+  const searched: string[] = [];
+
+  const explicit: Array<[string, string | undefined]> = [
+    [`${GIT_BASH_ENV} environment variable`, envValue(env, GIT_BASH_ENV)],
+    [`${GIT_BASH_SETTING} setting`, lookup.configured],
+  ];
+  for (const [label, value] of explicit) {
+    const path = value?.trim().replace(/^["']|["']$/g, "");
+    if (!path) continue;
+    searched.push(`${path} (${label})`);
+    if (exists(path)) return { bash: path, searched };
+  }
+
+  searched.push("where.exe bash");
+  let output = "";
+  try {
+    output = lookup.where
+      ? lookup.where()
+      : execFileSync("where.exe", ["bash"], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "ignore"],
+          timeout: 5_000,
+          windowsHide: true,
+        });
+  } catch {
+    // where.exe exits 1 when nothing matches; fall through to known paths.
+  }
+  for (const line of output.split(/\r?\n/)) {
+    const path = line.trim();
+    if (!path || isWslBashLauncher(path) || !exists(path)) continue;
+    return { bash: preferGitBinLauncher(path, exists), searched };
+  }
+
+  for (const path of gitBashInstallCandidates(env)) {
+    searched.push(path);
+    if (exists(path))
+      return { bash: preferGitBinLauncher(path, exists), searched };
+  }
+  return { bash: null, searched };
+}
+
+/** Block reason when a Windows invariant command has no Git Bash to run in. */
+export function gitBashNotFoundReason(
+  invariantName: string | undefined,
+  searched: string[],
+): string {
+  return (
+    `[oma scm-guard] Blocked: SCM merge invariant "${invariantName ?? "unnamed"}" ` +
+    "could not run: invariant command bash not found. " +
+    `Searched: ${searched.join("; ")}. ` +
+    "Install Git for Windows, or set the full path of Git Bash's bash.exe " +
+    `(e.g. C:\\Program Files\\Git\\bin\\bash.exe) in the ${GIT_BASH_ENV} ` +
+    `environment variable or the ${GIT_BASH_SETTING} setting in ` +
+    `${MAIN_CONFIG_RELPATH.replaceAll("\\", "/")}, then retry. ` +
+    "The merge stays blocked until the invariant runs."
+  );
+}
+
+/** Read `scm.git_bash` from the parsed config, else from oma-config.yaml. */
+export function loadGitBashSetting(
+  projectDir: string,
+  config?: HookConfig,
+): string | undefined {
+  const scm = config?.scm;
+  if (scm && typeof scm === "object" && !Array.isArray(scm)) {
+    const value = (scm as Record<string, unknown>).git_bash;
+    return typeof value === "string" && value.trim() ? value.trim() : undefined;
+  }
+  const configPath = join(projectDir, MAIN_CONFIG_RELPATH);
+  if (!existsSync(configPath)) return undefined;
+  try {
+    const lines = readFileSync(configPath, "utf-8").split(/\r?\n/);
+    const scmIndex = lines.findIndex((line) => /^scm:\s*(?:#.*)?$/.test(line));
+    if (scmIndex === -1) return undefined;
+    for (let i = scmIndex + 1; i < lines.length; i++) {
+      const line = lines[i] ?? "";
+      if (/^\S/.test(line)) break;
+      const match = line.match(
+        /^\s{2}git_bash:\s*(?:"([^"]+)"|'([^']+)'|([^#\s][^#]*?))\s*(?:#.*)?$/,
+      );
+      if (!match) continue;
+      // Double-quoted YAML escapes backslashes: "C:\\Git\\bin\\bash.exe".
+      const value = match[1]?.replaceAll("\\\\", "\\") ?? match[2] ?? match[3];
+      return value?.trim() || undefined;
+    }
+  } catch {
+    // Unreadable config: resolution continues with where.exe and known paths.
+  }
+  return undefined;
+}
+
+type InvariantShellResult =
+  | { checked: ReturnType<typeof spawnSync> }
+  | { blocked: string };
+
+/**
+ * Run an expanded invariant command in the candidate worktree: `/bin/sh` via
+ * `shell: true` on POSIX (unchanged), Git Bash `-c` on Windows.
+ */
+export function runInvariantShellCommand(
+  command: string,
+  options: {
+    cwd: string;
+    env: Record<string, string | undefined>;
+    invariantName?: string;
+    platform?: NodeJS.Platform;
+    gitBash?: () => GitBashResolution;
+  },
+): InvariantShellResult {
+  const spawnOptions = {
+    cwd: options.cwd,
+    env: options.env,
+    encoding: "utf8" as const,
+    stdio: ["ignore", "pipe", "pipe"] as ["ignore", "pipe", "pipe"],
+    timeout: 30_000,
+  };
+  if ((options.platform ?? process.platform) !== "win32") {
+    return { checked: spawnSync(command, { ...spawnOptions, shell: true }) };
+  }
+  const resolved = options.gitBash
+    ? options.gitBash()
+    : resolveGitBash({ env: options.env });
+  if (!resolved.bash)
+    return {
+      blocked: gitBashNotFoundReason(options.invariantName, resolved.searched),
+    };
+  return {
+    checked: spawnSync(resolved.bash, ["-c", command], {
+      ...spawnOptions,
+      windowsHide: true,
+    }),
+  };
+}
+
+/** Last part of a failed check's output: stderr, else stdout, else the exit. */
+function invariantFailureDetail(checked: ReturnType<typeof spawnSync>): string {
+  if (checked.error) return checked.error.message;
+  for (const stream of [checked.stderr, checked.stdout]) {
+    const text = typeof stream === "string" ? stream.trim() : "";
+    if (text) return text.length > 2_000 ? `…${text.slice(-2_000)}` : text;
+  }
+  return `exit ${checked.status ?? "unknown"}`;
+}
+
+/** Project-local record of every merge invariant evaluation (gitignored state). */
+export const INVARIANT_LOG_RELPATH = join(
+  ".agents",
+  "state",
+  "scm-merge-invariants.jsonl",
+);
+
+/**
+ * Append one evaluation to the project's invariant log so "did the hook run?"
+ * has an answer after the fact. Best-effort: logging never changes a verdict.
+ */
+function recordInvariantRun(
+  projectDir: string,
+  entry: {
+    invariant?: string;
+    base: string;
+    command?: string;
+    exit?: number | null;
+    outcome: "passed" | "failed" | "blocked";
+    detail?: string;
+  },
+): void {
+  try {
+    const path = join(projectDir, INVARIANT_LOG_RELPATH);
+    mkdirSync(join(projectDir, ".agents", "state"), { recursive: true });
+    appendFileSync(
+      path,
+      `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`,
+    );
+  } catch {
+    // Read-only or missing project state: the vendor-visible line still shows.
+  }
+}
+
+/** The vendor-visible line for an invariant that ran and passed. */
+export function invariantPassedLine(name: string, command: string): string {
+  return `[oma scm-guard] SCM merge invariant "${name}" passed: ${command} (exit 0)`;
+}
+
+type InvariantRun = { block: HandlerResult } | { passed: string[] };
+
 function runProjectInvariants(
+  projectDir: string,
   invariants: MergeInvariant[],
   base: string,
   candidate: CandidateContext | { error: string },
-): HandlerResult | null {
+  gitBashSetting?: string,
+): InvariantRun {
+  const block = (
+    reason: string,
+    entry: { invariant?: string; command?: string; exit?: number | null },
+  ): InvariantRun => {
+    recordInvariantRun(projectDir, {
+      ...entry,
+      base,
+      outcome: entry.exit === undefined ? "blocked" : "failed",
+      detail: reason,
+    });
+    return { block: { type: "block", reason } };
+  };
   if ("error" in candidate) {
-    return {
-      type: "block",
-      reason: `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
-    };
+    return block(
+      `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
+      {},
+    );
   }
 
+  const passed: string[] = [];
+  let gitBash: GitBashResolution | undefined;
   try {
     for (const invariant of invariants) {
       const notApplicable = invariantApplies(invariant, base);
       if (notApplicable === "__not_applicable__") continue;
       if (notApplicable !== null) {
-        return {
-          type: "block",
-          reason: `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${notApplicable}.`,
-        };
+        return block(
+          `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${notApplicable}.`,
+          { invariant: invariant.name },
+        );
       }
       const environment = {
         ...process.env,
@@ -849,77 +1208,119 @@ function runProjectInvariants(
         OMA_SCM_MERGE_HEAD: candidate.headSha,
       };
       let checked: ReturnType<typeof spawnSync> | undefined;
+      let ranCommand: string | undefined;
       if (invariant.hkStage) {
-        checked = spawnSync(
-          "hk",
-          ["check", "--step", invariant.hkStage, "--all", "--no-progress"],
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
-          },
-        );
+        const args = [
+          "check",
+          "--step",
+          invariant.hkStage,
+          "--all",
+          "--no-progress",
+        ];
+        ranCommand = ["hk", ...args].join(" ");
+        checked = spawnSync("hk", args, {
+          cwd: candidate.cwd,
+          env: environment,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 30_000,
+        });
       }
-      if (!checked && invariant.hkCommand) {
-        checked = spawnSync(
-          expandInvariantCommand(invariant.hkCommand, environment),
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            shell: true,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
+      const shellCommand = checked
+        ? undefined
+        : (invariant.hkCommand ?? invariant.command);
+      if (shellCommand) {
+        ranCommand = expandInvariantCommand(shellCommand, environment);
+        const ran = runInvariantShellCommand(ranCommand, {
+          cwd: candidate.cwd,
+          env: environment,
+          invariantName: invariant.name,
+          gitBash: () => {
+            gitBash ??= resolveGitBash({
+              env: environment,
+              configured: gitBashSetting,
+            });
+            return gitBash;
           },
-        );
+        });
+        if ("blocked" in ran)
+          return block(ran.blocked, {
+            invariant: invariant.name,
+            command: ranCommand,
+          });
+        checked = ran.checked;
       }
-      if (!checked && invariant.command) {
-        checked = spawnSync(
-          expandInvariantCommand(invariant.command, environment),
-          {
-            cwd: candidate.cwd,
-            env: environment,
-            shell: true,
-            encoding: "utf8",
-            stdio: ["ignore", "pipe", "pipe"],
-            timeout: 30_000,
-          },
-        );
-      }
-      if (!checked) continue;
+      if (!checked || !ranCommand) continue;
       if (checked.error || checked.status !== 0) {
-        const detail =
-          checked.error?.message ??
-          (typeof checked.stderr === "string" && checked.stderr.trim()
-            ? checked.stderr.trim()
-            : `exit ${checked.status ?? "unknown"}`);
-        return {
-          type: "block",
-          reason: `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" failed or could not be evaluated: ${detail}`,
-        };
+        const detail = invariantFailureDetail(checked);
+        return block(
+          `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" failed or could not be evaluated: ${detail}`,
+          {
+            invariant: invariant.name,
+            command: ranCommand,
+            exit: checked.status ?? null,
+          },
+        );
       }
+      const name = invariant.name ?? "unnamed";
+      passed.push(invariantPassedLine(name, ranCommand));
+      recordInvariantRun(projectDir, {
+        invariant: name,
+        base,
+        command: ranCommand,
+        exit: 0,
+        outcome: "passed",
+      });
     }
-    return null;
+    return { passed };
   } catch {
-    return {
-      type: "block",
-      reason:
-        "[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated.",
-    };
+    return block(
+      "[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated.",
+      {},
+    );
   } finally {
     candidate.cleanup();
   }
 }
 
+/**
+ * Gate merge/push commands on the project's declared merge invariants.
+ * Returns a `block`, a `context` carrying one "passed" line per evaluated
+ * invariant (name, expanded command, exit 0) for the vendor's PreToolUse
+ * context channel, or null when nothing applied. Any unexpected error while
+ * invariants are declared blocks: throwing would reach the dispatcher's
+ * fail-open path and let the merge run unchecked.
+ */
 export async function blockMergeInvariant(
   command: string,
   projectDir: string,
   config?: HookConfig,
 ): Promise<HandlerResult | null> {
+  const passed: string[] = [];
+  try {
+    const result = evaluateMergeInvariants(command, projectDir, config, passed);
+    if (result) return result;
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    return {
+      type: "block",
+      reason: `[oma scm-guard] Blocked: declared SCM merge invariant could not be evaluated: ${detail}`,
+    };
+  }
+  return passed.length > 0
+    ? { type: "context", additionalContext: passed.join("\n") }
+    : null;
+}
+
+function evaluateMergeInvariants(
+  command: string,
+  projectDir: string,
+  config: HookConfig | undefined,
+  passed: string[],
+): HandlerResult | null {
   const invariants = loadMergeInvariants(projectDir, config);
   if (invariants.length === 0) return null;
+  const gitBashSetting = loadGitBashSetting(projectDir, config);
 
   for (const invariant of invariants) {
     if (invariant.invalidReason) {
@@ -991,8 +1392,15 @@ export async function blockMergeInvariant(
         },
         false,
       );
-      const result = runProjectInvariants(invariants, defaultBranch, candidate);
-      if (result) return result;
+      const result = runProjectInvariants(
+        segmentDir,
+        invariants,
+        defaultBranch,
+        candidate,
+        gitBashSetting,
+      );
+      if ("block" in result) return result.block;
+      passed.push(...result.passed);
       continue;
     }
 
@@ -1026,8 +1434,15 @@ export async function blockMergeInvariant(
         },
         true,
       );
-      const result = runProjectInvariants(invariants, base, candidate);
-      if (result) return result;
+      const result = runProjectInvariants(
+        segmentDir,
+        invariants,
+        base,
+        candidate,
+        gitBashSetting,
+      );
+      if ("block" in result) return result.block;
+      passed.push(...result.passed);
       continue;
     }
 
@@ -1064,8 +1479,15 @@ export async function blockMergeInvariant(
         },
         true,
       );
-      const result = runProjectInvariants(invariants, pr.base, candidate);
-      if (result) return result;
+      const result = runProjectInvariants(
+        projectDir,
+        invariants,
+        pr.base,
+        candidate,
+        gitBashSetting,
+      );
+      if ("block" in result) return result.block;
+      passed.push(...result.passed);
     }
   }
   return null;
@@ -1110,18 +1532,21 @@ export async function run(
   if (busy) return busy;
 
   const invariant = await blockMergeInvariant(command, projectDir, ctx.config);
-  if (invariant) return invariant;
+  if (invariant?.type === "block") return invariant;
+  // Passed invariants report through the PreToolUse context channel, but the
+  // secret-staging scan below still runs for the same command.
+  const passed = invariant?.type === "context" ? invariant : null;
 
   // The bypass applies per segment: only the `git add` env-prefixed by the
   // token is exempt; every other segment is still scanned.
   const candidates = extractGitAddSegments(command)
     .filter((segment) => !segment.bypassed)
     .flatMap((segment) => segment.paths);
-  if (candidates.length === 0) return null;
+  if (candidates.length === 0) return passed;
 
   const config = loadGuardConfig(projectDir, ctx.config);
   const flagged = candidates.filter((p) => matchesForbidden(p, config));
-  if (flagged.length === 0) return null;
+  if (flagged.length === 0) return passed;
 
   return {
     type: "block",
@@ -1180,6 +1605,12 @@ function main() {
     .then((result) => {
       if (result && result.type === "block") {
         console.log(makePreToolDenyOutput(vendor, result.reason));
+      } else if (result?.type === "context") {
+        const output = makePreToolContextOutput(
+          vendor,
+          result.additionalContext,
+        );
+        if (output) console.log(output);
       }
       process.exit(0);
     })
