@@ -300,6 +300,7 @@ export interface ScmMergeSegment {
   pr?: string;
   repo?: string;
   force?: boolean;
+  cwd?: string;
 }
 
 /** Parse top-level `scm.merge_invariants` entries from YAML without a dependency. */
@@ -430,7 +431,34 @@ export function loadMergeInvariants(
 export function extractScmMergeSegments(command: string): ScmMergeSegment[] {
   const result: ScmMergeSegment[] = [];
   for (const raw of command.split(SEGMENT_SPLIT_RE)) {
-    const segment = raw.trim().replace(/^[({\s]+/, "");
+    let segment = raw.trim().replace(/^[({\s]+/, "");
+    segment = segment
+      .replace(
+        /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:[^ \t]+|"(?:[^"]*)"|'(?:[^']*)')\s+)*/,
+        "",
+      )
+      .trim();
+    if (/^env\b/.test(segment)) {
+      segment = segment
+        .replace(
+          /^env\s+(?:(?:-[A-Za-z]+|--[\w-]+)\s+|[A-Za-z_][A-Za-z0-9_]*=\S+\s+)*/,
+          "",
+        )
+        .trim();
+    }
+
+    let gitCwd: string | undefined;
+    if (/^git\b/.test(segment)) {
+      const gitGlobal = segment.match(
+        /^git\s+(?:-C\s+("[^"]*"|'[^']*'|\S+)\s+|--git-dir=(\S+)\s+)/,
+      );
+      if (gitGlobal) {
+        gitCwd = (gitGlobal[1] ?? gitGlobal[2])?.replace(/^["']|["']$/g, "");
+        segment = segment.slice(gitGlobal[0].length).trim();
+        segment = `git ${segment}`;
+      }
+    }
+
     const gitMerge = segment.match(/^(?:[-\w]+=\S+\s+)*git\s+merge\b(.*)$/);
     if (gitMerge) {
       const mergeArgs = gitMerge?.[1] ?? "";
@@ -450,7 +478,7 @@ export function extractScmMergeSegments(command: string): ScmMergeSegment[] {
         if (token && !token.startsWith("-")) values.push(token);
       }
       if (values.length > 0)
-        result.push({ kind: "git_merge", head: values[0] });
+        result.push({ kind: "git_merge", head: values[0], cwd: gitCwd });
       continue;
     }
 
@@ -476,6 +504,7 @@ export function extractScmMergeSegments(command: string): ScmMergeSegment[] {
         dstBranch,
         head,
         force,
+        cwd: gitCwd,
       });
       continue;
     }
@@ -609,6 +638,32 @@ function tempCandidate(
         } catch {
           rmSync(cwd as string, { recursive: true, force: true });
         }
+        try {
+          execFileSync(
+            "git",
+            [
+              "-C",
+              projectDir,
+              "update-ref",
+              "-d",
+              "refs/oma/scm-invariant/base",
+            ],
+            { stdio: "ignore", timeout: 10_000 },
+          );
+          execFileSync(
+            "git",
+            [
+              "-C",
+              projectDir,
+              "update-ref",
+              "-d",
+              "refs/oma/scm-invariant/head",
+            ],
+            { stdio: "ignore", timeout: 10_000 },
+          );
+        } catch {
+          // Temporary refs are best-effort cleanup; no branch/worktree is altered.
+        }
       },
     };
   } catch {
@@ -673,6 +728,35 @@ function getPrContext(
   } catch {
     return null;
   }
+}
+
+function ensurePinnedPrObjects(
+  projectDir: string,
+  pr: PrContext,
+): PrContext | null {
+  const baseRef = pr.number
+    ? `refs/heads/${pr.base.replace(/^refs\/heads\//, "")}`
+    : null;
+  const headRef = pr.number ? `refs/pull/${pr.number}/head` : null;
+  if (!baseRef || !headRef) return null;
+  const tempBase = "refs/oma/scm-invariant/base";
+  const tempHead = "refs/oma/scm-invariant/head";
+  try {
+    execGit(projectDir, [
+      "fetch",
+      "--no-tags",
+      "--force",
+      "origin",
+      `+${baseRef}:${tempBase}`,
+      `+${headRef}:${tempHead}`,
+    ]);
+  } catch {
+    return null;
+  }
+  const baseSha = resolveCommit(projectDir, tempBase);
+  const headSha = resolveCommit(projectDir, tempHead);
+  if (!baseSha || !headSha) return null;
+  return { ...pr, baseSha, headSha };
 }
 
 function invariantApplies(
@@ -777,13 +861,40 @@ export async function blockMergeInvariant(
           reason:
             "[oma scm-guard] Blocked: force/force-with-lease direct pushes to a default branch cannot provide a guaranteed current merge-result candidate.",
         };
-      const defaultBranch = getConfiguredDefaultBranch(projectDir, config);
-      if (!defaultBranch) continue;
+      const segmentDir = segment.cwd
+        ? /^[\\/]/.test(segment.cwd)
+          ? segment.cwd
+          : join(projectDir, segment.cwd)
+        : projectDir;
+      const defaultBranch = getConfiguredDefaultBranch(segmentDir, config);
+      if (!defaultBranch) {
+        const dst = segment.dstBranch;
+        const applicable = invariants.some(
+          (invariant) =>
+            invariant.invalidReason === undefined &&
+            invariant.baseBranches?.some(
+              (branch) => branch === "*" || branch === dst,
+            ),
+        );
+        if (dst && applicable)
+          return {
+            type: "block",
+            reason:
+              "[oma scm-guard] Blocked: direct push destination matches an applicable declared merge invariant, but the default branch could not be established.",
+          };
+        if (!dst)
+          return {
+            type: "block",
+            reason:
+              "[oma scm-guard] Blocked: direct push destination could not be established for a declared merge invariant.",
+          };
+        continue;
+      }
       const dst = segment.dstBranch;
       if (dst && dst !== defaultBranch) continue;
       const src = segment.head ?? "HEAD";
-      const headSha = resolveCommit(projectDir, src);
-      const baseSha = resolveCommit(projectDir, defaultBranch);
+      const headSha = resolveCommit(segmentDir, src);
+      const baseSha = resolveCommit(segmentDir, defaultBranch);
       if (!headSha || !baseSha)
         return {
           type: "block",
@@ -791,7 +902,7 @@ export async function blockMergeInvariant(
             "[oma scm-guard] Blocked: direct default-branch push candidate could not be resolved.",
         };
       const candidate = tempCandidate(
-        projectDir,
+        segmentDir,
         headSha,
         headSha,
         {
@@ -807,8 +918,13 @@ export async function blockMergeInvariant(
     }
 
     if (segment.kind === "git_merge") {
-      const baseSha = resolveCommit(projectDir, "HEAD");
-      const headSha = resolveCommit(projectDir, segment.head ?? "");
+      const segmentDir = segment.cwd
+        ? /^[\\/]/.test(segment.cwd)
+          ? segment.cwd
+          : join(projectDir, segment.cwd)
+        : projectDir;
+      const baseSha = resolveCommit(segmentDir, "HEAD");
+      const headSha = resolveCommit(segmentDir, segment.head ?? "");
       if (!baseSha || !headSha)
         return {
           type: "block",
@@ -817,12 +933,12 @@ export async function blockMergeInvariant(
         };
       let base = "HEAD";
       try {
-        base = execGit(projectDir, ["symbolic-ref", "--short", "HEAD"]);
+        base = execGit(segmentDir, ["symbolic-ref", "--short", "HEAD"]);
       } catch {
         // Detached HEAD uses the symbolic branch name "HEAD".
       }
       const candidate = tempCandidate(
-        projectDir,
+        segmentDir,
         baseSha,
         headSha,
         {
@@ -850,10 +966,17 @@ export async function blockMergeInvariant(
           reason:
             "[oma scm-guard] Blocked: PR base/head context could not be obtained for the merge invariant.",
         };
+      const pinned = ensurePinnedPrObjects(projectDir, pr);
+      if (!pinned)
+        return {
+          type: "block",
+          reason:
+            "[oma scm-guard] Blocked: PR base/head commit objects could not be fetched into pinned temporary refs for the merge invariant.",
+        };
       const candidate = tempCandidate(
         projectDir,
-        pr.baseSha,
-        pr.headSha,
+        pinned.baseSha,
+        pinned.headSha,
         {
           OMA_SCM_PR_NUMBER: pr.number ?? segment.pr ?? "",
           OMA_SCM_PR_URL: pr.url ?? "",

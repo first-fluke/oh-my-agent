@@ -93,4 +93,6 @@ scm:
 
 Supported hook paths are shell PreToolUse commands in Claude (`Bash`), Codex (`Bash`), Copilot (`Bash`), Cursor (`Shell`), Grok (`Bash`), Kimi (`Bash`), Kiro (`shell`), Qwen (`run_shell_command`), Antigravity (`run_command`), pi (bash `tool_call`), opencode (`tool.execute.before` bash), and Command Code (`shell_command` / `beforeToolCall`).
 
+The guard recognizes environment-prefixed forms (`GIT_TRACE=1 git ...`, `GH_TOKEN=... gh ...`, and `env gh ...`) and `git -C <repo> ...`. It does not infer a destination or repository outside the parsed command; unsupported ambiguity fails closed when an invariant is declared.
+
 The guard can parse `git merge`, fast-forward-safe direct `git push` to a detected/configured default branch, `gh pr merge`, and REST `gh api` merge endpoints shaped like `repos/{owner}/{repo}/pulls/{number}/merge`. It cannot prove the result for force-pushes, GraphQL merge mutations, `gh api graphql`, unknown PR/base/head resolution, MCP merge tools, GitHub web UI merges, queue/API merges outside the hook, or arbitrary merge endpoints. Those paths are unsupported bypasses and must not be described as universally enforced. In particular, an explicit rebase waiver or `--no-verify` is not a merge-invariant bypass.

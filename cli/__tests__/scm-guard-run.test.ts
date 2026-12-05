@@ -221,6 +221,25 @@ describe("scm-guard merge invariants", () => {
     ).toEqual(["main"]);
   });
 
+  it("matches env-prefixed, env, and git -C merge forms", () => {
+    expect(
+      guard.extractScmMergeSegments("GIT_TRACE=1 git push origin main")[0],
+    ).toMatchObject({ kind: "git_push", dstBranch: "main" });
+    expect(
+      guard.extractScmMergeSegments("git -C ../repo push origin main")[0],
+    ).toMatchObject({
+      kind: "git_push",
+      dstBranch: "main",
+      cwd: "../repo",
+    });
+    expect(
+      guard.extractScmMergeSegments("GH_TOKEN=test gh pr merge 42")[0],
+    ).toMatchObject({ kind: "gh_pr_merge", pr: "42" });
+    expect(
+      guard.extractScmMergeSegments("env gh pr merge 42")[0],
+    ).toMatchObject({ kind: "gh_pr_merge", pr: "42" });
+  });
+
   it("remains a no-op without merge declarations", async () => {
     expect(
       await runWithConfig("git merge feature", {
@@ -356,6 +375,34 @@ describe("scm-guard merge invariants", () => {
     ).toBeNull();
   });
 
+  it("fails closed when a declared push destination has no establishable default branch", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation(() => {
+      throw new Error("no origin/HEAD");
+    });
+    vi.mocked(childProcess.spawnSync).mockReturnValue({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    });
+
+    const result = await runWithConfig("GIT_TRACE=1 git push origin main", {
+      merge_invariants: [
+        {
+          name: "push invariant",
+          command: "bun run test:merge-invariant",
+          base_branches: ["main"],
+        },
+      ],
+    });
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain(
+      "default branch could not be established",
+    );
+  });
+
   it("blocks force pushes and unsupported GraphQL merge endpoints", async () => {
     const force = await runWithConfig("git push --force origin main", {
       merge_invariants: [
@@ -396,6 +443,88 @@ describe("scm-guard merge invariants", () => {
       pr: "42",
       repo: "acme/project",
     });
+  });
+
+  it("fetches pinned PR base/head refs for a clean checkout before checking", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((file, _args) => {
+      if (file === "gh") {
+        return JSON.stringify({
+          baseRefName: "main",
+          headRefName: "feature",
+          baseRefOid: "base123",
+          headRefOid: "head123",
+          number: 42,
+          url: "https://github.com/acme/project/pull/42",
+        });
+      }
+      const values = args as string[];
+      if (values.includes("fetch")) return "";
+      if (values.includes("rev-parse")) {
+        if (
+          values.some((value) =>
+            value.startsWith("refs/oma/scm-invariant/base"),
+          )
+        )
+          return "base123";
+        if (
+          values.some((value) =>
+            value.startsWith("refs/oma/scm-invariant/head"),
+          )
+        )
+          return "head123";
+      }
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockReturnValue({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    });
+
+    expect(
+      await runWithConfig("GH_TOKEN=test gh pr merge 42 --repo acme/project", {
+        merge_invariants: [
+          {
+            name: "pr invariant",
+            command: "bun run test:merge-invariant",
+            base_branches: ["main"],
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it("blocks PR merge when pinned base/head refs cannot be fetched", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((file, args) => {
+      if (file === "gh") {
+        return JSON.stringify({
+          baseRefName: "main",
+          headRefName: "feature",
+          baseRefOid: "base123",
+          headRefOid: "head123",
+          number: 42,
+          url: "https://github.com/acme/project/pull/42",
+        });
+      }
+      throw new Error("fetch unavailable");
+    });
+
+    const result = await runWithConfig("env gh pr merge 42", {
+      merge_invariants: [
+        {
+          name: "pr invariant",
+          command: "bun run test:merge-invariant",
+          base_branches: ["main"],
+        },
+      ],
+    });
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain(
+      "could not be fetched",
+    );
   });
 });
 
