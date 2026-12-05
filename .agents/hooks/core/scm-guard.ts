@@ -288,6 +288,8 @@ async function blockCommitWhileSubagentsRun(
 export interface MergeInvariant {
   name?: string;
   command?: string;
+  hkStage?: string;
+  hkCommand?: string;
   baseBranches?: string[];
   invalidReason?: string;
 }
@@ -331,10 +333,16 @@ export function extractMergeInvariants(content: string): MergeInvariant[] {
     if (!current) continue;
     const name = line.match(/^\s{6}name:\s*["']?([^"']+)["']?\s*$/);
     const command = line.match(/^\s{6}command:\s*["']([^"']+)["']\s*$/);
+    const hkStage = line.match(
+      /^\s{6}hk_stage:\s*["']?([^"'#]+)["']?\s*(?:#.*)?$/,
+    );
+    const hkCommand = line.match(/^\s{6}hk_command:\s*["']([^"']+)["']\s*$/);
     const unquotedCommand = line.match(/^\s{6}command:\s*(.+?)\s*$/);
     const basesInline = line.match(/^\s{6}base_branches:\s*\[(.*)\]\s*$/);
     if (name?.[1]) current.name = name[1] ?? "";
     if (command?.[1]) current.command = command[1] ?? "";
+    if (hkStage?.[1]) current.hkStage = hkStage[1]?.trim();
+    if (hkCommand?.[1]) current.hkCommand = hkCommand[1] ?? "";
     else if (unquotedCommand && !line.trimStart().startsWith("command:")) {
       // handled below
     }
@@ -364,8 +372,8 @@ export function extractMergeInvariants(content: string): MergeInvariant[] {
   return result.map((entry) => {
     let invalidReason: string | undefined;
     if (!entry.name) invalidReason = "merge invariant is missing name";
-    else if (!entry.command)
-      invalidReason = `merge invariant "${entry.name}" is missing command`;
+    else if (!entry.command && !entry.hkStage && !entry.hkCommand)
+      invalidReason = `merge invariant "${entry.name}" requires command, hk_stage, or hk_command`;
     else if (!entry.baseBranches || entry.baseBranches.length === 0)
       invalidReason = `merge invariant "${entry.name}" is missing base_branches`;
     return { ...entry, invalidReason };
@@ -397,6 +405,14 @@ export function loadMergeInvariants(
           typeof value.command === "string" && value.command.trim()
             ? value.command.trim()
             : undefined;
+        const hkStage =
+          typeof value.hk_stage === "string" && value.hk_stage.trim()
+            ? value.hk_stage.trim()
+            : undefined;
+        const hkCommand =
+          typeof value.hk_command === "string" && value.hk_command.trim()
+            ? value.hk_command.trim()
+            : undefined;
         const rawBranches = value.base_branches;
         const baseBranches =
           Array.isArray(rawBranches) &&
@@ -408,11 +424,18 @@ export function loadMergeInvariants(
             : undefined;
         let invalidReason: string | undefined;
         if (!name) invalidReason = "merge invariant is missing name";
-        else if (!command)
-          invalidReason = `merge invariant "${name}" is missing command`;
+        else if (!command && !hkStage && !hkCommand)
+          invalidReason = `merge invariant "${name}" requires command, hk_stage, or hk_command`;
         else if (!baseBranches || baseBranches.length === 0)
           invalidReason = `merge invariant "${name}" is missing base_branches`;
-        return { name, command, baseBranches, invalidReason };
+        return {
+          name,
+          command,
+          hkStage,
+          hkCommand,
+          baseBranches,
+          invalidReason,
+        };
       });
     }
   }
@@ -768,7 +791,8 @@ function invariantApplies(
     !invariant.baseBranches?.some((branch) => branch === "*" || branch === base)
   )
     return "__not_applicable__";
-  return invariant.name && invariant.command
+  return invariant.name &&
+    (invariant.command || invariant.hkStage || invariant.hkCommand)
     ? null
     : "merge invariant is incomplete";
 }
@@ -795,21 +819,47 @@ function runProjectInvariants(
           reason: `[oma scm-guard] Blocked: invalid scm.merge_invariants declaration: ${notApplicable}.`,
         };
       }
-      if (!invariant.command) continue;
       const environment = {
         ...process.env,
         ...candidate.env,
         OMA_SCM_MERGE_BASE: candidate.baseSha,
         OMA_SCM_MERGE_HEAD: candidate.headSha,
       };
-      const checked = spawnSync(invariant.command, {
-        cwd: candidate.cwd,
-        env: environment,
-        shell: true,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-        timeout: 30_000,
-      });
+      let checked: ReturnType<typeof spawnSync> | undefined;
+      if (invariant.hkStage) {
+        checked = spawnSync(
+          "hk",
+          ["check", "--step", invariant.hkStage, "--all", "--no-progress"],
+          {
+            cwd: candidate.cwd,
+            env: environment,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 30_000,
+          },
+        );
+      }
+      if (!checked && invariant.hkCommand) {
+        checked = spawnSync(invariant.hkCommand, {
+          cwd: candidate.cwd,
+          env: environment,
+          shell: true,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 30_000,
+        });
+      }
+      if (!checked && invariant.command) {
+        checked = spawnSync(invariant.command, {
+          cwd: candidate.cwd,
+          env: environment,
+          shell: true,
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+          timeout: 30_000,
+        });
+      }
+      if (!checked) continue;
       if (checked.error || checked.status !== 0) {
         const detail =
           checked.error?.message ??

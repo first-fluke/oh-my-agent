@@ -372,7 +372,7 @@ scm:
   # Project-owned cheap merge result checks (optional). No entry means no-op.
   # merge_invariants:
   #   - name: "merge invariant"
-  #     command: "bun run test:merge-invariant"
+  #     hk_stage: "test"
   #     base_branches: ["main"]
   co_author:
     enabled: true

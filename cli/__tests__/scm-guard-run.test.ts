@@ -333,6 +333,69 @@ describe("scm-guard merge invariants", () => {
     expect(result?.type).toBe("block");
   });
 
+  it("runs an existing hk stage in the temporary candidate worktree", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockImplementation((command, args) => ({
+      pid: 1,
+      output: [],
+      status:
+        command === "git" ||
+        (command === "hk" && (args as string[]).includes("test"))
+          ? 0
+          : 1,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+
+    expect(
+      await runWithConfig("git merge feature", {
+        merge_invariants: [
+          {
+            name: "hk invariant",
+            hk_stage: "test",
+            base_branches: ["main"],
+          },
+        ],
+      }),
+    ).toBeNull();
+  });
+
+  it("blocks when an existing hk command fails", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    vi.mocked(childProcess.spawnSync).mockReturnValue({
+      pid: 1,
+      output: [],
+      status: 1,
+      stdout: "",
+      stderr: "hk step failed",
+      signal: null,
+    });
+
+    const result = await runWithConfig("git merge feature", {
+      merge_invariants: [
+        {
+          name: "hk invariant",
+          hk_command: "hk check --step test --all",
+          base_branches: ["main"],
+        },
+      ],
+    });
+    expect(result?.type).toBe("block");
+  });
+
   it("supports direct push only to the configured default branch", async () => {
     vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
       const values = args as string[];

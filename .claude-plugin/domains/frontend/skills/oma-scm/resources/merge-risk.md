@@ -82,11 +82,12 @@ Additional confirmation triggers:
 scm:
   merge_invariants:
     - name: "project invariant"
-      command: "bun run test:merge-invariant"
+      hk_stage: "test"
       base_branches: ["main"]
 ```
 
 - Run the invariant immediately before a supported merge command, not from a stale checkout. The hook prepares or resolves the current base/head combination and runs the command in a temporary candidate worktree with `OMA_SCM_MERGE_BASE` and `OMA_SCM_MERGE_HEAD` plus PR/base/head context when available.
+- Prefer an existing hk check step (`hk_stage: "test"`) or an existing hk command (`hk_command: "hk check --step test --all"`). The guard runs `hk_stage` through `hk check --step <stage> --all --no-progress` in the temporary candidate worktree. A standalone `command` remains available for projects that do not use hk.
 - Re-run validation whenever the target base changes after a prior check.
 - File or directory non-overlap is not proof of semantic independence. An explicit waiver of rebase or a user-approved merge does not waive a declared invariant.
 - An invalid declaration, failed check, merge conflict, unavailable base/head context, or inability to construct a candidate blocks the merge. An empty list is not a declaration and remains a no-op.
