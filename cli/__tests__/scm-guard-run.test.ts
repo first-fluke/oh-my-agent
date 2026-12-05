@@ -567,6 +567,81 @@ describe("scm-guard merge invariants", () => {
     );
   });
 
+  describe("force pushes", () => {
+    const scm = {
+      default_branch: "main",
+      merge_invariants: [
+        {
+          name: "push invariant",
+          command: "bun run test:merge-invariant",
+          base_branches: ["main"],
+        },
+      ],
+    };
+
+    function mockOnBranch(branch: string) {
+      vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+        const values = (args ?? []) as string[];
+        if (values.includes("symbolic-ref") && values.includes("HEAD"))
+          return branch;
+        if (values.includes("rev-parse")) return "abc123";
+        return "";
+      });
+      mockSpawn(() => ({
+        pid: 1,
+        output: [],
+        status: 0,
+        stdout: "",
+        stderr: "",
+        signal: null,
+      }));
+    }
+
+    it("lets --force-with-lease to a feature branch pass", async () => {
+      mockOnBranch("feature/topic");
+      expect(
+        await runWithConfig(
+          "git push --force-with-lease origin feature/topic",
+          scm,
+        ),
+      ).toBeNull();
+      expect(
+        await runWithConfig("git push --force-with-lease origin", scm),
+      ).toBeNull();
+      expect(childProcess.spawnSync).not.toHaveBeenCalled();
+    });
+
+    it("blocks --force to the default branch", async () => {
+      mockOnBranch("feature/topic");
+      for (const command of [
+        "git push --force origin main",
+        "git push -f origin HEAD:refs/heads/main",
+      ]) {
+        const result = await runWithConfig(command, scm);
+        expect(result?.type).toBe("block");
+        expect((result as { reason: string }).reason).toContain(
+          "force/force-with-lease",
+        );
+      }
+    });
+
+    it("blocks a refspec-less force push while HEAD is on the default branch", async () => {
+      mockOnBranch("main");
+      const result = await runWithConfig("git push --force origin", scm);
+      expect(result?.type).toBe("block");
+      expect((result as { reason: string }).reason).toContain(
+        "force/force-with-lease",
+      );
+    });
+
+    it("gates a refspec-less push while HEAD is on the default branch", async () => {
+      mockOnBranch("main");
+      expect(await runWithConfig("git push origin", scm)).toEqual(
+        passed("push invariant", "bun run test:merge-invariant"),
+      );
+    });
+  });
+
   it("blocks force pushes and unsupported GraphQL merge endpoints", async () => {
     const force = await runWithConfig("git push --force origin main", {
       merge_invariants: [

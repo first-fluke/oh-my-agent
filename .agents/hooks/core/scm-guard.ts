@@ -1794,12 +1794,6 @@ function evaluateMergeInvariants(
 
   for (const segment of segments) {
     if (segment.kind === "git_push") {
-      if (segment.force)
-        return {
-          type: "block",
-          reason:
-            "[oma scm-guard] Blocked: force/force-with-lease direct pushes to a default branch cannot provide a guaranteed current merge-result candidate.",
-        };
       const segmentDir = segment.cwd
         ? /^[\\/]/.test(segment.cwd)
           ? segment.cwd
@@ -1830,6 +1824,14 @@ function evaluateMergeInvariants(
         continue;
       }
       if (dst && dst !== "HEAD" && dst !== defaultBranch) continue;
+      // Only a default-branch push is gated; a force push elsewhere (e.g.
+      // --force-with-lease on a feature branch after a rebase) passes.
+      if (segment.force)
+        return {
+          type: "block",
+          reason:
+            "[oma scm-guard] Blocked: force/force-with-lease direct pushes to a default branch cannot provide a guaranteed current merge-result candidate.",
+        };
       const applicable = applicableInvariants(invariants, defaultBranch);
       if (applicable.length === 0) continue;
       const src = segment.head ?? "HEAD";
