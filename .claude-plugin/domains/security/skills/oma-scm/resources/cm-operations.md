@@ -2,7 +2,7 @@
 
 ## 1) Planning
 
-1. Read the effective `scm` configuration (`conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author`, `forbidden_patterns`, `allowed_exceptions`) and the repository's documented process (`CONTRIBUTING.md`, `README`, release docs).
+1. Read the effective `scm` configuration (`conventional_commits`, `branching_strategy`, `require_pr_for_default_branch`, `co_author`, `forbidden_patterns`, `allowed_exceptions`, `merge_invariants`) and the repository's documented process (`CONTRIBUTING.md`, `README`, release docs).
 2. If neither states the process, infer it from branch and tag history; state assumptions.
 3. Confirm **branching model** and whether **force-push** on shared branches is allowed (default: not without explicit approval).
 

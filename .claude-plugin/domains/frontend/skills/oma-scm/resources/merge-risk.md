@@ -73,3 +73,24 @@ Additional confirmation triggers:
 - If the second attempt fails, stop and apply the authorization rules above.
 - Never continue high-risk merges after repeated failures without explicit approval.
 - For protected/main branches, prefer revert-based rollback over history rewrite.
+
+## Cheap merge invariants
+
+`scm.merge_invariants` is a project-owned, fail-closed merge gate. Each declaration is intentionally small:
+
+```yaml
+scm:
+  merge_invariants:
+    - name: "project invariant"
+      command: "bun run test:merge-invariant"
+      base_branches: ["main"]
+```
+
+- Run the invariant immediately before a supported merge command, not from a stale checkout. The hook prepares or resolves the current base/head combination and runs the command in a temporary candidate worktree with `OMA_SCM_MERGE_BASE` and `OMA_SCM_MERGE_HEAD` plus PR/base/head context when available.
+- Re-run validation whenever the target base changes after a prior check.
+- File or directory non-overlap is not proof of semantic independence. An explicit waiver of rebase or a user-approved merge does not waive a declared invariant.
+- An invalid declaration, failed check, merge conflict, unavailable base/head context, or inability to construct a candidate blocks the merge. An empty list is not a declaration and remains a no-op.
+
+Supported hook paths are shell PreToolUse commands in Claude (`Bash`), Codex (`Bash`), Copilot (`Bash`), Cursor (`Shell`), Grok (`Bash`), Kimi (`Bash`), Kiro (`shell`), Qwen (`run_shell_command`), Antigravity (`run_command`), pi (bash `tool_call`), opencode (`tool.execute.before` bash), and Command Code (`shell_command` / `beforeToolCall`).
+
+The guard can parse `git merge`, fast-forward-safe direct `git push` to a detected/configured default branch, `gh pr merge`, and REST `gh api` merge endpoints shaped like `repos/{owner}/{repo}/pulls/{number}/merge`. It cannot prove the result for force-pushes, GraphQL merge mutations, `gh api graphql`, unknown PR/base/head resolution, MCP merge tools, GitHub web UI merges, queue/API merges outside the hook, or arbitrary merge endpoints. Those paths are unsupported bypasses and must not be described as universally enforced. In particular, an explicit rebase waiver or `--no-verify` is not a merge-invariant bypass.
