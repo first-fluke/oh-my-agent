@@ -25,6 +25,36 @@ const guard = await import("../../.agents/hooks/core/scm-guard.ts");
 const childProcess = await import("node:child_process");
 const fs = await import("node:fs");
 
+/**
+ * Mock spawnSync for invariant commands. The candidate's own tree lookup
+ * (`git merge-tree --write-tree` / `git rev-parse <sha>^{tree}`) answers
+ * with a tree id so the candidate builds; everything else goes to `impl`.
+ */
+function mockSpawn(
+  impl: (file: string, args?: readonly string[]) => unknown,
+): void {
+  vi.mocked(childProcess.spawnSync).mockImplementation(((
+    file: string,
+    args?: readonly string[],
+  ) => {
+    const values = (args ?? []) as string[];
+    if (
+      file === "git" &&
+      (values.includes("merge-tree") ||
+        values.some((value) => value.endsWith("^{tree}")))
+    )
+      return {
+        pid: 1,
+        output: [],
+        status: 0,
+        stdout: "a1b2c3d4\n",
+        stderr: "",
+        signal: null,
+      };
+    return impl(file, args);
+  }) as never);
+}
+
 /** The context a passing merge invariant reports (one line per invariant). */
 function passed(name: string, command: string) {
   return {
@@ -290,7 +320,7 @@ describe("scm-guard merge invariants", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockImplementation(() => ({
+    mockSpawn(() => ({
       pid: 1,
       output: [],
       status: 0,
@@ -320,7 +350,7 @@ describe("scm-guard merge invariants", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+    mockSpawn((command) => {
       if (command === "git") {
         return {
           pid: 1,
@@ -375,7 +405,7 @@ describe("scm-guard merge invariants", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockImplementation((command, args) => ({
+    mockSpawn((command, args) => ({
       pid: 1,
       output: [],
       status:
@@ -411,14 +441,14 @@ describe("scm-guard merge invariants", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockReturnValue({
+    mockSpawn(() => ({
       pid: 1,
       output: [],
       status: 1,
       stdout: "",
       stderr: "hk step failed",
       signal: null,
-    });
+    }));
 
     const result = await runWithConfig("git merge feature", {
       merge_invariants: [
@@ -439,14 +469,14 @@ describe("scm-guard merge invariants", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockReturnValue({
+    mockSpawn(() => ({
       pid: 1,
       output: [],
       status: 0,
       stdout: "",
       stderr: "",
       signal: null,
-    });
+    }));
 
     expect(
       await runWithConfig("git push origin main", {
@@ -478,14 +508,14 @@ describe("scm-guard merge invariants", () => {
     vi.mocked(childProcess.execFileSync).mockImplementation(() => {
       throw new Error("no origin/HEAD");
     });
-    vi.mocked(childProcess.spawnSync).mockReturnValue({
+    mockSpawn(() => ({
       pid: 1,
       output: [],
       status: 0,
       stdout: "",
       stderr: "",
       signal: null,
-    });
+    }));
 
     const result = await runWithConfig("GIT_TRACE=1 git push origin main", {
       merge_invariants: [
@@ -510,7 +540,7 @@ describe("scm-guard merge invariants", () => {
       return "";
     });
     let receivedCommand = "";
-    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+    mockSpawn((command) => {
       receivedCommand = String(command);
       return {
         pid: 1,
@@ -610,7 +640,7 @@ describe("scm-guard merge invariants", () => {
       return "";
     });
     let receivedCommand = "";
-    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+    mockSpawn((command) => {
       receivedCommand = String(command);
       return {
         pid: 1,
@@ -687,7 +717,7 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockImplementation((file) => ({
+    mockSpawn((file) => ({
       pid: 1,
       output: [],
       status: file === "git" ? 0 : status,
@@ -797,6 +827,14 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
+    mockSpawn(() => ({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
     vi.mocked(fs.mkdtempSync).mockImplementationOnce(() => {
       throw new Error("EBUSY: resource busy or locked");
     });
@@ -806,6 +844,149 @@ describe("scm-guard merge invariants — pass diagnostics and log", () => {
       { scm },
     );
     expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("EBUSY");
+  });
+
+  it("blocks after a pass when the candidate worktree cannot be removed", async () => {
+    mockRun(0);
+    vi.mocked(fs.existsSync).mockImplementation((path) =>
+      String(path).includes("oma-scm-invariant-"),
+    );
+    try {
+      const result = await guard.blockMergeInvariant(
+        "git merge feature",
+        "/tmp/project",
+        { scm },
+      );
+      expect(result?.type).toBe("block");
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toContain("candidate cleanup failed");
+      expect(reason).toContain("git worktree remove --force");
+    } finally {
+      vi.mocked(fs.existsSync).mockImplementation(() => false);
+    }
+  });
+
+  it("blocks when the invariant command times out", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = (args ?? []) as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    mockSpawn(() => ({
+      pid: 1,
+      output: [],
+      status: null,
+      stdout: "",
+      stderr: "",
+      signal: "SIGTERM",
+      error: Object.assign(new Error("spawnSync /bin/sh ETIMEDOUT"), {
+        code: "ETIMEDOUT",
+      }),
+    }));
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      { scm },
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("timed out");
+  });
+
+  it("blocks a merge-tree conflict before writing any candidate", async () => {
+    mockRun(0);
+    vi.mocked(childProcess.spawnSync).mockImplementation(((file: string) => ({
+      pid: 1,
+      output: [],
+      status: file === "git" ? 1 : 0,
+      stdout: file === "git" ? "a1b2c3d4\n" : "",
+      stderr: "",
+      signal: null,
+    })) as never);
+    vi.mocked(fs.mkdtempSync).mockClear();
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      { scm },
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("conflicts");
+    expect(fs.mkdtempSync).not.toHaveBeenCalled();
+  });
+
+  it("blocks when the budget is already spent", async () => {
+    mockRun(0);
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      { scm },
+      { budgetMs: 0 },
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toMatch(/budget|timed out/);
+  });
+
+  it("builds no candidate when no invariant applies to the merge base", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = (args ?? []) as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "feature/topic";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    mockSpawn(() => ({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+    vi.mocked(fs.mkdtempSync).mockClear();
+    expect(
+      await guard.blockMergeInvariant("git merge origin/main", "/tmp/project", {
+        scm,
+      }),
+    ).toBeNull();
+    expect(fs.mkdtempSync).not.toHaveBeenCalled();
+    expect(childProcess.spawnSync).not.toHaveBeenCalled();
+  });
+
+  it("gates `git push origin HEAD` from the default branch", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = (args ?? []) as string[];
+      if (values.includes("symbolic-ref") && values.includes("HEAD"))
+        return "main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    mockSpawn(() => ({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+    const config = { scm: { ...scm, default_branch: "main" } };
+    expect(
+      await guard.blockMergeInvariant(
+        "git push origin HEAD",
+        "/tmp/project",
+        config,
+      ),
+    ).toEqual(passed("merge-result", "bash scripts/pre-merge-check.sh HEAD"));
+    expect(
+      (
+        await guard.blockMergeInvariant(
+          "git push origin HEAD:refs/heads/main",
+          "/tmp/project",
+          config,
+        )
+      )?.type,
+    ).toBe("context");
   });
 });
 
@@ -841,7 +1022,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       if (values.includes("rev-parse")) return "abc123";
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockImplementation(() => ({
+    mockSpawn(() => ({
       pid: 1,
       output: [],
       status: 0,
@@ -962,7 +1143,7 @@ describe("scm-guard merge invariants — invariant command shell", () => {
   it("reports the checker's stdout when a failing invariant writes no stderr", async () => {
     setPlatform("linux");
     mockGit(null);
-    vi.mocked(childProcess.spawnSync).mockImplementation((file) => ({
+    mockSpawn((file) => ({
       pid: 1,
       output: [],
       status: file === "git" ? 0 : 1,
@@ -980,9 +1161,88 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       "[merge-guard] two Alembic heads",
     );
   });
+
+  it("keeps the stdout verdict when stderr only carries a tool warning", async () => {
+    setPlatform("linux");
+    mockGit(null);
+    mockSpawn((file) => ({
+      pid: 1,
+      output: [],
+      status: file === "git" ? 0 : 1,
+      stdout: file === "git" ? "" : "[merge-guard] FAILED: 2 Alembic heads\n",
+      stderr:
+        file === "git"
+          ? ""
+          : "warning: `--no-sync` has no effect when used outside of a project\n",
+      signal: null,
+    }));
+
+    const reason = (
+      (await guard.blockMergeInvariant(
+        "git merge feature",
+        "/tmp/project",
+        config,
+      )) as { reason: string }
+    ).reason;
+    expect(reason).toContain("--no-sync");
+    expect(reason).toContain("[merge-guard] FAILED: 2 Alembic heads");
+    expect(reason).toContain("(exit 1)");
+  });
 });
 
 describe("scm-guard config parsing", () => {
+  it("extractMergeInvariants reads block-list base_branches and candidate_paths", () => {
+    const yaml = [
+      "scm:",
+      "  merge_invariants:",
+      "    - name: merge-result",
+      "      base_branches:",
+      "        - main",
+      "      command: bash scripts/pre-merge-check.sh <PR number or branch>",
+      "      candidate_paths:",
+      "        - scripts",
+      '        - "pyproject.toml"',
+      "    - name: inline",
+      '      command: "true"',
+      '      base_branches: ["main", "release"]',
+      "      candidate_paths: [scripts]",
+      "agents: {}",
+    ].join("\n");
+    expect(guard.extractMergeInvariants(yaml)).toEqual([
+      {
+        name: "merge-result",
+        baseBranches: ["main"],
+        command: "bash scripts/pre-merge-check.sh <PR number or branch>",
+        candidatePaths: ["scripts", "pyproject.toml"],
+        invalidReason: undefined,
+      },
+      {
+        name: "inline",
+        command: "true",
+        baseBranches: ["main", "release"],
+        candidatePaths: ["scripts"],
+        invalidReason: undefined,
+      },
+    ]);
+  });
+
+  it("rejects a non-list candidate_paths in parsed config", () => {
+    expect(
+      guard.loadMergeInvariants("/tmp/project", {
+        scm: {
+          merge_invariants: [
+            {
+              name: "bad",
+              command: "true",
+              base_branches: ["main"],
+              candidate_paths: "scripts",
+            },
+          ],
+        },
+      })[0]?.invalidReason,
+    ).toContain("candidate_paths");
+  });
+
   it("extractYamlList parses quoted list items and stops at the next key", () => {
     const yaml = [
       "forbidden_patterns:",

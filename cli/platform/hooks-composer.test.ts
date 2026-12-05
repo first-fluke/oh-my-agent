@@ -164,9 +164,8 @@ describe("Claude hook variant contract — PreToolUse matcher union", () => {
       expect(entry.hooks[0].command).toContain(
         "--vendor 'claude' --event 'PreToolUse' --matcher 'Bash|Grep|Glob|Edit|Write|MultiEdit'",
       );
-      // Existing handlers (67: scm-guard owns 60 for merge invariants, which
-      // build a candidate worktree) + diagnostic feedback (11) + margin (5).
-      expect(entry.hooks[0].timeout).toBe(83);
+      // Existing handlers (10) + diagnostic feedback (11) + startup margin (5).
+      expect(entry.hooks[0].timeout).toBe(26);
     } finally {
       rmSync(targetDir, { recursive: true, force: true });
     }

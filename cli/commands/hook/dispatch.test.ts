@@ -235,6 +235,22 @@ describe("runChain — pre_tool: informational context is kept", () => {
   const line =
     '[oma scm-guard] SCM merge invariant "merge-result" passed: bash scripts/pre-merge-check.sh 42 (exit 0)';
 
+  it("keeps a synchronous handler's block even past its own timeout", async () => {
+    // scm-guard evaluates merge invariants synchronously for longer than its
+    // 3s handler budget; the race must still return its verdict, not the
+    // timer's fail-open null.
+    const slowBlock: RunFn = async () => {
+      await null;
+      const until = Date.now() + 60;
+      while (Date.now() < until) {
+        // Busy-wait: synchronous work past the 10ms timer.
+      }
+      return { type: "block", reason: "invariant failed" };
+    };
+    const result = await runChain([h("scm-guard", slowBlock, 10)], input, ctx);
+    expect(result).toEqual({ type: "block", reason: "invariant failed" });
+  });
+
   it("returns a pre_tool context when a handler reports one", async () => {
     const result = await runChain(
       [h("scm-guard", makeContextHandler(line)), h("b", makeNullHandler())],

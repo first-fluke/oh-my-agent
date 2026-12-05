@@ -28,7 +28,7 @@
       {
         "hook": "scm-guard.ts",
         "matcher": "run_shell_command",
-        "timeout": 60
+        "timeout": 3
       },
       {
         "hook": "code-intelligence-guard.ts",
