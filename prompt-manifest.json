@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.4.0",
-  "releaseDate": "2026-12-05T06:41:22.857Z",
+  "releaseDate": "2026-12-05T07:18:27.467Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -176,8 +176,8 @@
     },
     {
       "path": ".agents/hooks/core/hook-output.ts",
-      "sha256": "37a80fbb55bb6de508f82d1319bec8f232c71126f4798f28cdd590e3de1a4968",
-      "size": 12106
+      "sha256": "2a2a4b281d50cae04e69f81991a5bd8ec36f5cbc3925de0f93eb2b26d1bbaa24",
+      "size": 13783
     },
     {
       "path": ".agents/hooks/core/hud.ts",
@@ -226,8 +226,8 @@
     },
     {
       "path": ".agents/hooks/core/scm-guard.ts",
-      "sha256": "7851a2ffe29b30a5b201cda897b42125ae81e4383dc1be921c983a22144a4f8f",
-      "size": 39474
+      "sha256": "1ccae9430797eb95e1058a044987beede90a4ad4ef79ee21e8d818b0a0710427",
+      "size": 69663
     },
     {
       "path": ".agents/hooks/core/serena-primer.ts",
@@ -296,8 +296,8 @@
     },
     {
       "path": ".agents/hooks/core/types.ts",
-      "sha256": "e6407c55341585053224b42fd6d3aef9628986a09a95d315b5e5c29977a99dec",
-      "size": 6336
+      "sha256": "a2d94b087e9b1b28a387618c81f7246d71e22623e2a3a72d092604cb793a0606",
+      "size": 6466
     },
     {
       "path": ".agents/hooks/core/vendor-detect.ts",
@@ -401,8 +401,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "a02f315e4f57d85b74184b3d4a177e25b623702ef8bc9a88020e3e812a6a50e1",
-      "size": 32428
+      "sha256": "9760c651956bd6345e64ff540df36ffa9af18b34baa83eb8450476bed194f1da",
+      "size": 32980
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -1706,8 +1706,8 @@
     },
     {
       "path": ".agents/skills/oma-scm/resources/merge-risk.md",
-      "sha256": "eb7fa4a06a7fbb68e559ed82cb4767c1de22e49da120c5f6861cf18daf712e32",
-      "size": 6737
+      "sha256": "c1a67e9433cdcdf260ea998f749f9077d128c98519b27011a12a1be619222a66",
+      "size": 10327
     },
     {
       "path": ".agents/skills/oma-scm/resources/onboarding-risk-signals.md",
