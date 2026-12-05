@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.4.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.3.0...cli-v25.4.0) (2026-12-05)
+
+
+### Features
+
+* **qwen:** check and fix security.folderTrust.enabled in user settings ([#1100](https://github.com/first-fluke/oh-my-agent/issues/1100)) ([053d59f](https://github.com/first-fluke/oh-my-agent/commit/053d59f92740b45d0d4368e2e0ad3162b6105527))
+
 ## [25.3.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.2.2...cli-v25.3.0) (2026-12-05)
 
 
