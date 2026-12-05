@@ -797,6 +797,29 @@ function invariantApplies(
     : "merge invariant is incomplete";
 }
 
+export function expandInvariantCommand(
+  command: string,
+  context: Record<string, string>,
+): string {
+  const pr =
+    context.OMA_SCM_PR_NUMBER?.trim() || context.OMA_SCM_PR?.trim() || "";
+  const source =
+    context.OMA_SCM_PUSH_SRC?.trim() ||
+    context.OMA_SCM_MERGE_HEAD_REF?.trim() ||
+    "";
+  const target = pr || source;
+  return command
+    .replace(/<PR number or branch>/gi, target)
+    .replace(/<PR_NUMBER_OR_BRANCH>/gi, target)
+    .replace(/\{\{\s*pr_number\s*\}\}/gi, pr)
+    .replace(/\{\s*pr_number\s*\}/gi, pr)
+    .replace(/\{\{\s*pr\s*\}\}/gi, pr)
+    .replace(/\{\{\s*source_branch\s*\}\}/gi, source)
+    .replace(/\{\{\s*branch\s*\}\}/gi, source)
+    .replace(/\{\s*source_branch\s*\}/gi, source)
+    .replace(/\{\s*branch\s*\}/gi, source);
+}
+
 function runProjectInvariants(
   invariants: MergeInvariant[],
   base: string,
@@ -840,24 +863,30 @@ function runProjectInvariants(
         );
       }
       if (!checked && invariant.hkCommand) {
-        checked = spawnSync(invariant.hkCommand, {
-          cwd: candidate.cwd,
-          env: environment,
-          shell: true,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-          timeout: 30_000,
-        });
+        checked = spawnSync(
+          expandInvariantCommand(invariant.hkCommand, environment),
+          {
+            cwd: candidate.cwd,
+            env: environment,
+            shell: true,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 30_000,
+          },
+        );
       }
       if (!checked && invariant.command) {
-        checked = spawnSync(invariant.command, {
-          cwd: candidate.cwd,
-          env: environment,
-          shell: true,
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-          timeout: 30_000,
-        });
+        checked = spawnSync(
+          expandInvariantCommand(invariant.command, environment),
+          {
+            cwd: candidate.cwd,
+            env: environment,
+            shell: true,
+            encoding: "utf8",
+            stdio: ["ignore", "pipe", "pipe"],
+            timeout: 30_000,
+          },
+        );
       }
       if (!checked) continue;
       if (checked.error || checked.status !== 0) {

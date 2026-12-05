@@ -240,6 +240,21 @@ describe("scm-guard merge invariants", () => {
     ).toMatchObject({ kind: "gh_pr_merge", pr: "42" });
   });
 
+  it("expands PR number and source branch context in invariant commands", () => {
+    expect(
+      guard.expandInvariantCommand(
+        "bash scripts/pre-merge-check.sh <PR number or branch>",
+        { OMA_SCM_PR_NUMBER: "42" },
+      ),
+    ).toBe("bash scripts/pre-merge-check.sh 42");
+    expect(
+      guard.expandInvariantCommand(
+        "bash scripts/pre-merge-check.sh {{source_branch}}",
+        { OMA_SCM_PUSH_SRC: "feature/topic" },
+      ),
+    ).toBe("bash scripts/pre-merge-check.sh feature/topic");
+  });
+
   it("remains a no-op without merge declarations", async () => {
     expect(
       await runWithConfig("git merge feature", {
@@ -466,6 +481,41 @@ describe("scm-guard merge invariants", () => {
     );
   });
 
+  it("passes direct-push source branch to an invariant command", async () => {
+    vi.mocked(childProcess.execFileSync).mockImplementation((_file, args) => {
+      const values = args as string[];
+      if (values.includes("symbolic-ref")) return "origin/main";
+      if (values.includes("rev-parse")) return "abc123";
+      return "";
+    });
+    let receivedCommand = "";
+    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+      receivedCommand = String(command);
+      return {
+        pid: 1,
+        output: [],
+        status: 0,
+        stdout: "",
+        stderr: "",
+        signal: null,
+      };
+    });
+
+    await runWithConfig("git push origin feature/topic:main", {
+      default_branch: "main",
+      merge_invariants: [
+        {
+          name: "merge-result",
+          command: "bash scripts/pre-merge-check.sh <PR number or branch>",
+          base_branches: ["main"],
+        },
+      ],
+    });
+    expect(receivedCommand).toContain(
+      "bash scripts/pre-merge-check.sh feature/topic",
+    );
+  });
+
   it("blocks force pushes and unsupported GraphQL merge endpoints", async () => {
     const force = await runWithConfig("git push --force origin main", {
       merge_invariants: [
@@ -538,13 +588,17 @@ describe("scm-guard merge invariants", () => {
       }
       return "";
     });
-    vi.mocked(childProcess.spawnSync).mockReturnValue({
-      pid: 1,
-      output: [],
-      status: 0,
-      stdout: "",
-      stderr: "",
-      signal: null,
+    let receivedCommand = "";
+    vi.mocked(childProcess.spawnSync).mockImplementation((command) => {
+      receivedCommand = String(command);
+      return {
+        pid: 1,
+        output: [],
+        status: 0,
+        stdout: "",
+        stderr: "",
+        signal: null,
+      };
     });
 
     expect(
@@ -552,12 +606,13 @@ describe("scm-guard merge invariants", () => {
         merge_invariants: [
           {
             name: "pr invariant",
-            command: "bun run test:merge-invariant",
+            command: "bash scripts/pre-merge-check.sh <PR number or branch>",
             base_branches: ["main"],
           },
         ],
       }),
     ).toBeNull();
+    expect(receivedCommand).toContain("bash scripts/pre-merge-check.sh 42");
   });
 
   it("blocks PR merge when pinned base/head refs cannot be fetched", async () => {
