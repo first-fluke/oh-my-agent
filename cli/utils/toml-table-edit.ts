@@ -43,7 +43,56 @@ export type TomlTableEditResult =
   | { ok: true; text: string; outcomes: TomlEditOutcome[] }
   | { ok: false; reason: string };
 
-const ANY_HEADER = /^\s*\[/;
+const TABLE_HEADER = /^\s*\[(?:\[)?\s*[^\]\r\n]+?\s*\]\]?\s*(?:#.*)?$/;
+
+/**
+ * Compute net bracket-depth delta for a single TOML line, ignoring string
+ * literals and comments, so continuation lines inside multiline arrays (such
+ * as `  ["nested"],`) are never mistaken for a new `[table]` header.
+ */
+function bracketDeltaOutsideStrings(line: string): number {
+  let delta = 0;
+  let inSingle = false;
+  let inDouble = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inDouble) {
+      if (ch === "\\") {
+        i++;
+      } else if (ch === '"') {
+        inDouble = false;
+      }
+      continue;
+    }
+    if (inSingle) {
+      if (ch === "'") inSingle = false;
+      continue;
+    }
+    if (ch === "#") break;
+    if (ch === '"') {
+      inDouble = true;
+    } else if (ch === "'") {
+      inSingle = true;
+    } else if (ch === "[") {
+      delta++;
+    } else if (ch === "]") {
+      delta--;
+    }
+  }
+  return delta;
+}
+
+function findTableEnd(lines: string[], start: number): number {
+  let bracketDepth = 0;
+  let end = start + 1;
+  while (end < lines.length) {
+    const line = lines[end] ?? "";
+    if (bracketDepth === 0 && TABLE_HEADER.test(line)) break;
+    bracketDepth = Math.max(0, bracketDepth + bracketDeltaOutsideStrings(line));
+    end++;
+  }
+  return end;
+}
 
 function headerPattern(prefix: string): RegExp {
   const segments = prefix
@@ -109,8 +158,7 @@ function applyEdit(lines: string[], edit: TomlTableEdit): TomlEditOutcome {
     }
     return "changed";
   }
-  let end = start + 1;
-  while (end < lines.length && !ANY_HEADER.test(lines[end] ?? "")) end++;
+  let end = findTableEnd(lines, start);
   const current = tableFields(lines.slice(start + 1, end));
   if (edit.skip?.(current)) return "skipped";
   let changed = false;
@@ -176,7 +224,8 @@ export function editTomlTables(
   } catch {
     return { ok: false, reason: "not valid TOML" };
   }
-  const lines = original.split("\n");
+  const eol = original.includes("\r\n") ? "\r\n" : "\n";
+  const lines = original.split(/\r?\n/);
   if (lines[lines.length - 1] === "") lines.pop();
 
   const outcomes = edits.map((edit) => {
@@ -194,7 +243,7 @@ export function editTomlTables(
     return outcome;
   });
 
-  const text = lines.length > 0 ? `${lines.join("\n")}\n` : "";
+  const text = lines.length > 0 ? `${lines.join(eol)}${eol}` : "";
   if (!outcomes.includes("changed")) {
     return { ok: true, text: original, outcomes };
   }

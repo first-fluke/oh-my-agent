@@ -108,6 +108,8 @@ const migrations: Migration[] = [
   migrateRemoveCueConfig,
 ];
 
+export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;
+
 export function runMigrations(
   cwd: string,
   ctx: MigrationContext = UNRESTRICTED_MIGRATION_CONTEXT,

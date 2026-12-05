@@ -1,8 +1,20 @@
-import { mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Migration, runMigrationsWithStatus } from "./index.js";
+import {
+  type Migration,
+  REGISTERED_MIGRATIONS,
+  runMigrationsWithStatus,
+} from "./index.js";
 
 describe("runMigrationsWithStatus — isolation", () => {
   let cwd: string;
@@ -80,5 +92,119 @@ describe("runMigrationsWithStatus — isolation", () => {
     ]);
     expect(status.failures).toEqual([]);
     expect(status.requiresReconcile).toBe(true);
+  });
+});
+
+describe("REGISTERED_MIGRATIONS — structural invariants", () => {
+  const migrationsDir = dirname(fileURLToPath(import.meta.url));
+  const numberedFiles = readdirSync(migrationsDir)
+    .filter((file) => /^\d{3}-.*\.ts$/.test(file) && !file.endsWith(".test.ts"))
+    .sort();
+
+  it("registers every numbered migration file in strictly ascending order with matching names", () => {
+    const fileStems = numberedFiles.map((file) => file.replace(/\.ts$/, ""));
+    const registeredNames = REGISTERED_MIGRATIONS.map((m) => m.name);
+
+    expect(registeredNames).toEqual(fileStems);
+
+    let previous = -1;
+    for (const name of registeredNames) {
+      expect(name).toMatch(/^\d{3}-[a-z0-9-]+$/);
+      const numeric = Number(name.slice(0, 3));
+      expect(numeric).toBeGreaterThan(previous);
+      previous = numeric;
+    }
+  });
+
+  it("gates vendor-owned path references behind allowsVendor()", () => {
+    const vendorPathPattern =
+      /["'`][^"'`]*?(?:\.(?:codex|qwen|cursor|claude|kiro|opencode|grok|kimi|zcode|mcp\.json|claude\.json)(?:[/"'`]|$)|\.pi\/)/;
+
+    for (const file of numberedFiles) {
+      const source = readFileSync(join(migrationsDir, file), "utf-8");
+      if (vendorPathPattern.test(source)) {
+        expect(
+          source,
+          `${file} references a vendor-owned path without gating via allowsVendor()`,
+        ).toMatch(/\ballowsVendor\s*\(/);
+      }
+    }
+  });
+
+  it("is idempotent and error-free on a clean empty directory", () => {
+    const emptyDir = mkdtempSync(join(tmpdir(), "oma-migrations-clean-"));
+    try {
+      const first = runMigrationsWithStatus(emptyDir);
+      const second = runMigrationsWithStatus(emptyDir);
+      expect(first.failures).toEqual([]);
+      expect(second.failures).toEqual([]);
+      expect(second.actions).toEqual([]);
+    } finally {
+      rmSync(emptyDir, { recursive: true, force: true });
+    }
+  });
+
+  it("never modifies vendor-owned config files when vendors selection is empty", () => {
+    const dir = mkdtempSync(join(tmpdir(), "oma-migrations-gate-"));
+    try {
+      const fixtures: Record<string, string> = {
+        ".codex/config.toml":
+          '[mcp_servers.serena]\ncommand = "serena"\nargs = ["start-mcp-server"]\n',
+        ".qwen/settings.json": JSON.stringify(
+          { mcpServers: { serena: { command: "serena" } } },
+          null,
+          2,
+        ),
+        ".mcp.json": JSON.stringify(
+          { mcpServers: { serena: { command: "serena" } } },
+          null,
+          2,
+        ),
+        ".cursor/mcp.json": JSON.stringify(
+          { mcpServers: { serena: { command: "serena" } } },
+          null,
+          2,
+        ),
+      };
+      for (const [rel, content] of Object.entries(fixtures)) {
+        const full = join(dir, rel);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, content, "utf-8");
+      }
+
+      const status = runMigrationsWithStatus(dir, { vendors: [] });
+      expect(status.failures).toEqual([]);
+
+      for (const [rel, expected] of Object.entries(fixtures)) {
+        expect(readFileSync(join(dir, rel), "utf-8")).toBe(expected);
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("does not fail unhandled when vendor config files contain malformed content", () => {
+    const dir = mkdtempSync(join(tmpdir(), "oma-migrations-malformed-"));
+    try {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const badFiles: Record<string, string> = {
+        ".codex/config.toml": "[[[broken toml ===\n",
+        ".qwen/settings.json": "{not valid json",
+        ".mcp.json": "{not valid json",
+      };
+      for (const [rel, content] of Object.entries(badFiles)) {
+        const full = join(dir, rel);
+        mkdirSync(dirname(full), { recursive: true });
+        writeFileSync(full, content, "utf-8");
+      }
+
+      const status = runMigrationsWithStatus(dir, {
+        vendors: ["codex", "qwen", "claude"],
+      });
+      expect(status.failures).toEqual([]);
+      warn.mockRestore();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

@@ -106,4 +106,55 @@ trust_level = "trusted"
   it("refuses a document that does not parse", () => {
     expect(editTomlTables("[broken", []).ok).toBe(false);
   });
+
+  it("does not mistake multiline nested array lines starting with '[' for table headers", () => {
+    const original = [
+      '[projects."/work/a"]',
+      "nested = [",
+      '  ["--flag"],',
+      "]",
+      'trust_level = "untrusted"',
+      "",
+      '[projects."/work/b"]',
+      'trust_level = "trusted"',
+      "",
+    ].join("\n");
+
+    const result = editTomlTables(original, [
+      {
+        prefix: "projects",
+        key: "/work/a",
+        fields: [{ name: "trust_level", value: "trusted" }],
+      },
+    ]);
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.outcomes).toEqual(["changed"]);
+    expect(result.text).toContain('trust_level = "trusted"');
+    expect(result.text).not.toContain('trust_level = "untrusted"');
+    expect(result.text).toContain('  ["--flag"],');
+  });
+
+  it("preserves CRLF line endings when editing Windows TOML files", () => {
+    const original = [
+      '[projects."/work/a"]',
+      'trust_level = "untrusted"',
+      "",
+    ].join("\r\n");
+
+    const result = editTomlTables(original, [
+      {
+        prefix: "projects",
+        key: "/work/a",
+        fields: [{ name: "trust_level", value: "trusted" }],
+      },
+    ]);
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: '[projects."/work/a"]\r\ntrust_level = "trusted"\r\n',
+    });
+  });
 });
