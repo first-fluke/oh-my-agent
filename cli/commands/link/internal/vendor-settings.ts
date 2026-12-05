@@ -78,7 +78,10 @@ import {
   applyQwenSettings,
   needsQwenSettingsUpdate,
 } from "../../../vendors/qwen/settings.js";
-import { hasUserQwenModelProviders } from "../../../vendors/qwen/user-settings.js";
+import {
+  checkQwenFolderTrustSetting,
+  hasUserQwenModelProviders,
+} from "../../../vendors/qwen/user-settings.js";
 import type { LinkPlanEntry } from "../plan.js";
 
 export interface VendorSettingsContext {
@@ -204,6 +207,25 @@ export function syncVendorSettings(
               `${pc.yellow("⚠")} qwen hook approval: ${approval.reason}`,
             );
           }
+        }
+      }
+    }
+
+    // User-level security.folderTrust.enabled check. Qwen 0.29.4+ blocks
+    // startup in privileged modes when this is true and the project folder is
+    // not explicitly trusted. Applied for both project and global installs
+    // since it is a user-level setting. See vendors/qwen/user-settings.ts.
+    if (!dryRun) {
+      const folderTrust = checkQwenFolderTrustSetting();
+      if (!quiet) {
+        if (folderTrust.changed) {
+          console.log(
+            `${pc.green("✓")} qwen: set security.folderTrust.enabled to false`,
+          );
+        } else if (folderTrust.warned) {
+          console.log(
+            `${pc.yellow("⚠")} qwen: security.folderTrust.enabled is true — Qwen will block startup in privileged modes for untrusted folders; set it to false in ~/.qwen/settings.json to allow all folders`,
+          );
         }
       }
     }
