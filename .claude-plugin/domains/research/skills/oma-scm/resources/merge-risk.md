@@ -73,3 +73,28 @@ Additional confirmation triggers:
 - If the second attempt fails, stop and apply the authorization rules above.
 - Never continue high-risk merges after repeated failures without explicit approval.
 - For protected/main branches, prefer revert-based rollback over history rewrite.
+
+## Cheap merge invariants
+
+`scm.merge_invariants` is a project-owned, fail-closed merge gate. Each declaration is intentionally small:
+
+```yaml
+scm:
+  merge_invariants:
+    - name: "project invariant"
+      hk_stage: "test"
+      base_branches: ["main"]
+```
+
+- Run the invariant immediately before a supported merge command, not from a stale checkout. The hook prepares or resolves the current base/head combination and runs the command in a temporary candidate worktree with `OMA_SCM_MERGE_BASE` and `OMA_SCM_MERGE_HEAD` plus PR/base/head context when available.
+- Prefer an existing hk check step (`hk_stage: "test"`) or an existing hk command (`hk_command: "hk check --step test --all"`). The guard runs `hk_stage` through `hk check --step <stage> --all --no-progress` in the temporary candidate worktree. A standalone `command` remains available for projects that do not use hk.
+- Commands may use `<PR number or branch>`, `{{pr_number}}`, or `{{source_branch}}`; the guard substitutes the current PR number for PR merges and the push source ref for direct default-branch pushes. The same values are exported as `OMA_SCM_PR_NUMBER` and `OMA_SCM_PUSH_SRC` for scripts that prefer environment variables.
+- Re-run validation whenever the target base changes after a prior check.
+- File or directory non-overlap is not proof of semantic independence. An explicit waiver of rebase or a user-approved merge does not waive a declared invariant.
+- An invalid declaration, failed check, merge conflict, unavailable base/head context, or inability to construct a candidate blocks the merge. An empty list is not a declaration and remains a no-op.
+
+Supported hook paths are shell PreToolUse commands in Claude (`Bash`), Codex (`Bash`), Copilot (`Bash`), Cursor (`Shell`), Grok (`Bash`), Kimi (`Bash`), Kiro (`shell`), Qwen (`run_shell_command`), Antigravity (`run_command`), pi (bash `tool_call`), opencode (`tool.execute.before` bash), and Command Code (`shell_command` / `beforeToolCall`).
+
+The guard recognizes environment-prefixed forms (`GIT_TRACE=1 git ...`, `GH_TOKEN=... gh ...`, and `env gh ...`) and `git -C <repo> ...`. It does not infer a destination or repository outside the parsed command; unsupported ambiguity fails closed when an invariant is declared.
+
+The guard can parse `git merge`, fast-forward-safe direct `git push` to a detected/configured default branch, `gh pr merge`, and REST `gh api` merge endpoints shaped like `repos/{owner}/{repo}/pulls/{number}/merge`. It cannot prove the result for force-pushes, GraphQL merge mutations, `gh api graphql`, unknown PR/base/head resolution, MCP merge tools, GitHub web UI merges, queue/API merges outside the hook, or arbitrary merge endpoints. Those paths are unsupported bypasses and must not be described as universally enforced. In particular, an explicit rebase waiver or `--no-verify` is not a merge-invariant bypass.

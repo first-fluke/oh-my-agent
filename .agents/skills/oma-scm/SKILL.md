@@ -85,6 +85,9 @@ Report created commits/refs and verification. A failed commit, rejected push, or
 ### Push and PR safety (only when requested)
 - Confirm the branch, upstream, and ahead/behind state before pushing.
 - If `scm.require_pr_for_default_branch` is true, use a topic branch and PR for default-branch changes, unless the user explicitly requested a direct push.
+- If `scm.merge_invariants` declares applicable base branches, run the cheap project-declared invariant against the current proposed merge result immediately before merge or supported default-branch push. Do not accept a stale checkout or path non-overlap as semantic independence.
+- If the target base changes after validation, re-run the invariant against the current proposed combination before merge. A waiver of rebase or an explicit merge/rebase instruction does not waive this invariant.
+- If a declared invariant fails or cannot evaluate the proposed result, block the merge or direct push. Unsupported merge APIs and tool paths do not provide universal enforcement.
 - Keep the repository's required hooks/checks. A failure requires repair or an accurate partial result, not an assertion of success.
 - Verify that the requested commits reached the intended remote branch.
 
