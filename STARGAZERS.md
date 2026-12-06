@@ -5,13 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-02 · 1 unstarred
+## 2026-12-06 · 1 unstarred
 
-- **@kimgywls** · 0 repos · 0 followers
+- **@kimbank** · kimbank · Goyang, Republic of Korea · 31 repos · 127 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1499)
+## Current (1501)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -505,6 +505,7 @@ summaries to spot which persona is churning.
 - @guimerlin — 2026-07-13
 - @gurps — 2026-11-06
 - @gushuaialan1 — 2026-05-19
+- @gusinistro — 2026-12-06
 - @gustavocp — 2026-02-13
 - @guswns0105-wq — 2026-02-18
 - @gyuminlee-repo — 2026-04-11
@@ -528,6 +529,7 @@ summaries to spot which persona is churning.
 - @HanTJ — 2026-02-02
 - @Hanxbeen — 2026-11-12
 - @haojingcn — 2026-06-02
+- @haraslub — 2026-12-05
 - @hardboil — 2026-02-03
 - @haron-lee — 2026-11-12
 - @hartzelljkh — 2026-03-22
@@ -778,9 +780,9 @@ summaries to spot which persona is churning.
 - @kim-dabin — 2026-11-12
 - @kim-song-jun — 2026-04-19
 - @kim0395kk — 2026-10-11
-- @kimbank — 2026-05-24
 - @kimbejona13 — 2026-08-02
 - @kimbiwork — 2026-02-04
+- @kimgywls — 2026-05-06
 - @Kimseongju7 — 2026-04-20
 - @kimseungwook — 2026-04-17
 - @kimstitute — 2026-11-12
