@@ -378,11 +378,7 @@ describe("keyword-detector", () => {
     });
   });
 
-  describe("buildPatterns (placeholder anchor)", () => {
-    it("placeholder", () => {
-      expect(true).toBe(true);
-    });
-
+  describe("buildPatterns (cross-language banks)", () => {
     it("compiles every language's keywords regardless of config language", () => {
       // Regression: non-en banks used to be dropped for `language: en`
       // projects, silently disabling all localized triggers.
