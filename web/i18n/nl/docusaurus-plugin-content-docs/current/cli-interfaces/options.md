@@ -478,6 +478,7 @@ oma memory init [--json] [--output <format>] [--force]
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -489,6 +490,8 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `--run-id <id>` | | Selecteer het exacte runrapport. Sessie en taak worden afgeleid uit de lokale receipt; ontbreekt die, geef dan beide ID's expliciet op. | |
 
 **Agenttypen:** `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm`.
+
+`verify judge` controleert of het `/oma-mode`-judge-rapport voor `--session-id` is gebonden aan een onafhankelijke `qa-reviewer`-run-receipt of aan een vastgelegde inline fallback. `--iteration <n>` kiest één judge-iteratie in plaats van de nieuwste, en `--no-emit` onderdrukt het `gate.failed`-event bij een mislukking.
 
 `verify triggers` meet de nauwkeurigheid van de keyworddetector op een gelabeld corpus. De procentuele drempels zijn gates; gebruik JSON-uitvoer wanneer een CI-job afzonderlijke bevindingen moet inspecteren. De oude schrijfwijze `oma verify <agent-type>` faalt; gebruik `verify agent <agent-type>`.
 
@@ -514,6 +517,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 |:--------|:------|
 | `doctor --json` | `0` geen problemen, `1` een of meer problemen |
 | `verify agent` | `0` alle controles geslaagd, `1` een controle mislukt of het agenttype is ongeldig, `2` workspace niet gevonden |
+| `verify judge` | `0` judge-rapport gebonden aan een onafhankelijke run of een vastgelegde inline fallback, `1` niet geverifieerd |
 | `verify triggers` | `0` binnen de drempels, `1` een drempel overschreden |
 | `docs verify` | `1` gebroken verwijzingen gevonden |
 | `vault get` | `1` ongeldige sleutelnaam, `2` geen vermelding gevonden |
@@ -777,6 +781,7 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

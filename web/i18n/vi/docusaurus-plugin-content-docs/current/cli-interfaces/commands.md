@@ -54,7 +54,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1146,6 +1146,7 @@ Xác minh đầu ra của subagent theo các tiêu chí mong đợi.
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1170,12 +1171,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất bại và yêu cầu một định danh tường minh thay vì chọn file theo tên. Một run mới chưa có báo cáo không thể dùng lại báo cáo của run trước đó. `--run-id` kiểm tra agent và workspace của receipt trước khi dùng session/task của nó. Không có receipt cục bộ, hãy cung cấp cả ba ID. Báo cáo TDD legacy không có phạm vi chỉ được chấp nhận với plan legacy `.agents/plan.json`.
 
+`verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `qa-reviewer` đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
+
 `verify triggers` đo độ chính xác của keyword-detector trên một corpus prompt đã gán nhãn. Các ngưỡng phần trăm đóng vai trò gate. Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
 
 **Kiểm tra chung (mọi loại agent):**
 - **Kiểm tra phạm vi**: Đọc phạm vi task trong `.agents/results/plan-{sessionId}.json`. So sánh các file thay đổi theo `git diff` với các mẫu phạm vi đã định nghĩa. Thất bại nếu có file bị sửa ngoài phạm vi được giao cho agent.
 - **Bằng chứng TDD**: Yêu cầu báo cáo đã chọn của mỗi task áp dụng phải chứa chính xác task ID của nó và các mục `red:` và `green:` riêng, không rỗng. Báo cáo từ session khác hoặc lần retry khác không thể thay thế báo cáo đã chọn.
 - **Secret hardcode**: Quét các file `.py`, `.ts`, `.tsx`, `.js`, `.dart` để tìm các mẫu như `password = "..."`, `api_key = "..."` (loại trừ file test/ví dụ).
+- **Test Smells**: Phân tích cú pháp các file test mà working tree thay đổi so với `HEAD` (cùng các file chưa được theo dõi) mà không chạy gì, và thất bại với những test luôn pass bất kể code làm gì. JS/TS dùng `oxc-parser` (`JS001`–`JS007`), Python dùng `ast` của thư viện chuẩn (`TS001`–`TS005`). Trường hợp cố ý được đánh dấu bằng comment `test-smell: ignore[CODE] <lý do>`.
 - **Comment TODO/FIXME**: Đếm các comment `TODO`, `FIXME`, `HACK`, `XXX` (cảnh báo nếu tìm thấy).
 
 **Kiểm tra riêng theo agent:**

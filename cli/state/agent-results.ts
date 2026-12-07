@@ -179,6 +179,10 @@ export const RunSchema = z.object({
 
 const generated =
   /^(?:\.agents\/(?:state|results)(?:\/|$)|\.serena\/memories(?:\/|$)|\.(?:opencode|kilo)\/agents\/oma-spawn-[^/]+\.md$)/;
+/** Run evidence and coordination files, which are never product changes. */
+export function isGeneratedEvidencePath(name: string): boolean {
+  return generated.test(name.replaceAll("\\", "/"));
+}
 function digest(content: string | Buffer): string {
   return createHash("sha256").update(content).digest("hex");
 }

@@ -75,6 +75,21 @@ describe("shared execution policy", () => {
     expect(work).toContain("partial` or `failed");
     expect(judge).toContain("`COMPLETED`: every criterion is PASS.");
     expect(judge).toContain("`PARTIAL`");
+    // The judge gate reads these exact artifacts (cli/state/judge-verifier.ts).
+    expect(omaMode).toContain(
+      "{sessionId}-judge --task-id judge-iter{N} -w {workspace}",
+    );
+    expect(omaMode).toContain(
+      "oma agent begin qa-reviewer judge-iter{N} {sessionId}-judge",
+    );
+    expect(
+      omaMode.match(/oma verify judge --session-id \{sessionId\}/g),
+    ).toHaveLength(2);
+    expect(omaMode).toContain("judge-inline-fallback at iteration {N}");
+    expect(judge).toContain(
+      ".agents/results/result-judge-{sessionId}-iter{N}.md",
+    );
+    expect(judge).toContain("judge-inline-fallback at iteration {N}");
     expect(omaMode).toContain("open-ended-protocol.md");
     expect(omaMode).toContain("anti-ai-prose.md");
     expect(openEnded).toContain("Riskiest unknowns first");

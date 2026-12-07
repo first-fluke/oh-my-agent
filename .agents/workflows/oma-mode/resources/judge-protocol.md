@@ -19,9 +19,20 @@ The verifier MUST be independent from the implementer; evaluate only evidence, n
 The judge runs as a **spawned subagent with fresh context** (see `oma-mode.md` Step 5). It receives only the criteria table, the verification cache records, and this protocol — never the implementer's narration or claims about what was fixed. Independence is structural, not a prompt-level role-play.
 
 - **Input**: judge brief (criteria + cache records + output format)
-- **Output**: write the JUDGE result (format below) to memory as `result-judge-{sessionId}-iter{N}.md`
+- **Output**: write the JUDGE result (format below) to `.agents/results/result-judge-{sessionId}-iter{N}.md`
 - **Model**: verification is mechanical (run command, check exit code/output); a lower-cost model tier is acceptable where the runtime supports per-agent model selection
-- **Inline fallback**: when subagent spawning is unavailable, the coordinator runs this protocol inline and records the independence downgrade (`oma-mode.judge-inline-fallback` event). The protocol applies identically in both modes.
+- **Inline fallback**: when subagent spawning is unavailable, the coordinator runs this protocol inline and records the independence downgrade as `judge-inline-fallback at iteration {N}` in the session file. The protocol applies identically in both modes.
+
+### Run receipt
+
+`oma verify judge` accepts a JUDGE result only when a finished `qa-reviewer` run receipt of the session `{sessionId}-judge` binds it. Finish the run under `../../../skills/_shared/runtime/result-contract.md` with these fields:
+
+- `artifacts` lists `.agents/results/result-judge-{sessionId}-iter{N}.md`. Every listed path must exist: when the run's contract names another report path, write the same JUDGE result there or leave that path out.
+- `status` describes the judge run, not the verdict: `completed` once every criterion has a state, including on a `FAIL` verdict. Keep failing criteria in the report, not in `unresolved`.
+- `changedFiles` is empty. A judge never edits the change it verifies.
+- `verificationSkipped` states that the criterion commands and their output are recorded in the JUDGE result. Do not record them with `oma agent verify`; without a task contract those receipts fail the run.
+
+A natively dispatched judge receives `runId` and `claimPath` in its brief and calls `oma agent finish {runId} {claimPath}` after writing the report. A spawned judge writes the claim and leaves the finish to its parent. Write the report before the claim, and change neither afterward: the receipt stores the report's hash and the workspace fingerprint.
 
 ---
 

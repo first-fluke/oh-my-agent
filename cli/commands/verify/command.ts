@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
 import type { Command } from "commander";
+import { verifyJudgeArtifacts } from "../../state/judge-verifier.js";
 import {
   addOutputOptions,
   resolveJsonMode,
   runAction,
 } from "../../utils/cli-framework.js";
+import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { collectVerifyReport, isValidAgent, VALID_AGENTS } from "./report.js";
 import type { VerifySelection } from "./run-selection.js";
 import {
@@ -13,7 +15,11 @@ import {
   runVerifyTriggers,
 } from "./triggers-command.js";
 import { renderTriggersReport } from "./triggers-ui.js";
-import { printVerifyError, renderVerifyReport } from "./ui.js";
+import {
+  printVerifyError,
+  renderJudgeVerification,
+  renderVerifyReport,
+} from "./ui.js";
 
 export async function verify(
   agentType: string,
@@ -81,10 +87,38 @@ export async function verifyTriggers(
   process.exit(passed ? 0 : 1);
 }
 
+export interface VerifyJudgeOptions {
+  json?: boolean;
+  output?: string;
+  sessionId: string;
+  iteration?: string;
+  emit?: boolean;
+}
+
 /**
- * `verify` is a parent command with two faces:
+ * `/oma-mode` judge gate (oma-mode.md Steps 5 and 6): exit 0 only when the
+ * judge report is bound to an independent qa-reviewer run, or the inline
+ * fallback is on record. Reads artifacts only.
+ */
+export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
+  const result = await verifyJudgeArtifacts({
+    projectDir: resolveProjectRoot(),
+    sessionId: options.sessionId,
+    iteration:
+      options.iteration === undefined ? undefined : Number(options.iteration),
+    emitOnFail: options.emit !== false,
+  });
+  if (resolveJsonMode(options)) console.log(JSON.stringify(result, null, 2));
+  else renderJudgeVerification(result);
+  if (!result.ok) process.exitCode = 1;
+}
+
+/**
+ * `verify` is a parent command with three faces:
  *   - `oma verify agent <agent-type>` verifies a subagent's output against
  *     acceptance checks.
+ *   - `oma verify judge` checks that the `/oma-mode` judge report is bound to
+ *     an independent qa-reviewer run.
  *   - `oma verify triggers` measures the keyword detector's trigger accuracy
  *     against a labeled prompt corpus.
  * The old short form `oma verify <agent-type>` was removed when command paths
@@ -96,7 +130,7 @@ export function registerVerify(program: Command): void {
   const verifyCmd = program
     .command("verify")
     .description(
-      "Verify subagent output (backend/frontend/mobile/qa/debug/pm), or measure keyword-detector trigger accuracy",
+      "Verify subagent output (backend/frontend/mobile/qa/debug/pm), the /oma-mode judge run, or keyword-detector trigger accuracy",
     );
 
   addOutputOptions(
@@ -126,6 +160,33 @@ export function registerVerify(program: Command): void {
           taskId: options.taskId,
           runId: options.runId,
         });
+      },
+      { supportsJsonOutput: true },
+    ),
+  );
+
+  addOutputOptions(
+    verifyCmd
+      .command("judge")
+      .description(
+        "Check that the /oma-mode judge report is bound to an independent qa-reviewer run",
+      )
+      .requiredOption(
+        "--session-id <id>",
+        "oma-mode session ID in the judge report filename",
+      )
+      .option(
+        "--iteration <n>",
+        "Judge iteration to check (default: the latest report)",
+      )
+      .option(
+        "--no-emit",
+        "Do not append a gate.failed event when the check fails",
+      ),
+  ).action(
+    runAction(
+      async (options) => {
+        await verifyJudge(options);
       },
       { supportsJsonOutput: true },
     ),

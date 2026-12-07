@@ -54,7 +54,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1157,6 +1157,7 @@ Verify subagent output against expected criteria.
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1181,12 +1182,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 When several session plans or run receipts match, verification fails and asks for an explicit identity instead of selecting a file by name. A new run without a report cannot reuse an earlier run's report. `--run-id` checks the receipt's agent and workspace before using its session/task. Without a local receipt, supply all three IDs. Legacy unscoped TDD reports are accepted only with the legacy `.agents/plan.json` plan.
 
+`verify judge` is the `/oma-mode` judge gate. It reads artifacts only and exits `0` when `.agents/results/result-judge-{sessionId}-iter{N}.md` is bound, by content hash, to a finished `qa-reviewer` run receipt in the session `{sessionId}-judge` whose workspace fingerprint still matches, or when the session file records `judge-inline-fallback at iteration {N}`. It checks the latest iteration unless `--iteration` names one, and exits `1` with the reason and a remediation otherwise, appending a `gate.failed` event to the active session unless `--no-emit` is set. Each `warning:` line is non-blocking: one reports an inline judge, another a judge that shares its vendor and model with the implementer.
+
 `verify triggers` measures keyword-detector accuracy against a labeled prompt corpus. The percentage thresholds are gates. The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
 
 **Common checks (all agent types):**
 - **Scope Check**: Reads `.agents/results/plan-{sessionId}.json` task scopes. Compares `git diff` changed files against defined scope patterns. Fails if files are modified outside the agent's assigned scope.
 - **TDD Evidence**: Requires each applicable task's selected report to contain its exact task ID and its own nonempty `red:` and `green:` entries. Reports from another session or retry cannot replace the selected report.
 - **Hardcoded Secrets**: Scans `.py`, `.ts`, `.tsx`, `.js`, `.dart` files for patterns like `password = "..."`, `api_key = "..."` (excludes test/example files).
+- **Test Smells**: Parses the test files the working tree changes against `HEAD` (plus untracked ones) and fails on tests that pass whatever the code does. Nothing is executed. JS/TS (`*.test.*`, `*.spec.*`, `__tests__/`) is parsed with `oxc-parser`: no assertion (`JS001`), focused test (`JS002`), skipped test (`JS003`), duplicate title (`JS004`), duplicate hook (`JS005`), floating promise (`JS006`), tautological assertion (`JS007`). Python (`test_*.py`, `*_test.py`) is parsed with the standard-library `ast` through `uv run --no-project python`, falling back to `python3`: no assertion (`TS001`), assertions only under `if`/`for`/`while`/`except` (`TS002`), swallowed exception (`TS003`), unconditional skip or non-strict `xfail` (`TS004`), tautology (`TS005`). A test that only checks for a crash says so in its title or a comment (`smoke`, `does not throw`); any other deliberate case takes `test-smell: ignore[CODE] <reason>` in a comment on the reported line or the line above. Skipped when no test file changed; warns when a changed test file could not be parsed. `--json` lists every finding in `details`.
 - **TODO/FIXME Comments**: Counts `TODO`, `FIXME`, `HACK`, `XXX` comments (warns if any found).
 
 **Agent-specific checks:**
@@ -1219,6 +1223,9 @@ oma verify agent backend --json
 
 # Verify one run's scope and evidence
 oma verify agent backend --run-id run-123 --json
+
+# Check that the /oma-mode judge ran as an independent qa-reviewer run
+oma verify judge --session-id 20260101-120000
 ```
 
 ### hook run {#hook}

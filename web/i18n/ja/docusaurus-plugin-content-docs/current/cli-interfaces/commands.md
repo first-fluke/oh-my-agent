@@ -54,7 +54,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1138,6 +1138,7 @@ oma bridge http://localhost:12341/mcp
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1162,12 +1163,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 複数のセッションプランまたは実行の受領記録が一致した場合、ファイル名で選ばずに検証を失敗させ、明示的な識別子を求めます。レポートのない新しい実行は、以前の実行のレポートを再利用できません。`--run-id` は、受領記録のセッション/タスクを使う前に、そのエージェントと workspace を確認します。ローカルの受領記録がない場合は、3 つの ID をすべて指定してください。範囲指定のない従来の TDD レポートは、従来の `.agents/plan.json` プランでのみ受け付けます。
 
+`verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、judge レポートがセッション `{sessionId}-judge` の完了済み `qa-reviewer` 実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。それ以外は理由を示して `1` で終了します。`warning:` 行は実行を止めません。judge が実装者と同じベンダー・モデルで動いた場合もこの行で知らせます。
+
 `verify triggers` はラベル付きプロンプトコーパスに対するキーワード検出の精度を測定します。割合のしきい値がゲートになります。登録パスは `verify agent` で、旧トップレベル表記 `oma verify <agent-type>` は `Unexpected argument` で拒否されます。
 
 **共通チェック（全エージェント種別）:**
 - **Scope Check:** `.agents/results/plan-{sessionId}.json` のタスク範囲を読みます。`git diff` の変更ファイルを定義済みの範囲パターンと比較し、担当範囲外のファイルが変更されていれば失敗します。
 - **TDD Evidence:** 該当する各タスクの選択レポートに、そのタスクの正確なタスク ID と、空でない独自の `red:` と `green:` のエントリがあることを求めます。別のセッションや再試行のレポートで、選択したレポートを置き換えることはできません。
 - **Hardcoded Secrets:** `.py`、`.ts`、`.tsx`、`.js`、`.dart` ファイルを調べ、`password = "..."` や `api_key = "..."` のようなパターンを検出します（テスト/例ファイルは除外）。
+- **Test Smells:** 作業ツリーが `HEAD` から変更したテストファイル（未追跡ファイルを含む）を、何も実行せずに解析し、コードの内容にかかわらず通ってしまうテストがあれば失敗します。JS/TS は `oxc-parser`（`JS001`〜`JS007`）、Python は標準ライブラリの `ast`（`TS001`〜`TS005`）で解析します。意図的な例外には `test-smell: ignore[CODE] <理由>` コメントを付けます。
 - **TODO/FIXME コメント:** `TODO`、`FIXME`、`HACK`、`XXX` コメントを数え、見つかった場合は警告します。
 
 **エージェント種別ごとの追加チェック:**

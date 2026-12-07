@@ -479,6 +479,7 @@ oma memory init [--json] [--output <format>] [--force]
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -490,6 +491,8 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `--run-id <id>` | | 选择确切的运行报告。会从本地回执推断会话/任务；没有回执时，请显式提供这两个 ID。 | |
 
 **智能体类型**：`backend`、`frontend`、`mobile`、`qa`、`debug`、`pm`。
+
+`verify judge` 检查 `--session-id` 对应的 `/oma-mode` judge 报告是否绑定到独立的 `qa-reviewer` 运行回执，或绑定到已记录的内联回退。`--iteration <n>` 选择指定的 judge 迭代而不是最新一次，`--no-emit` 在失败时不写入 `gate.failed` 事件。
 
 `verify triggers` 根据带标签的语料库衡量关键词检测器的准确率。百分比阈值起关卡作用；CI 作业需要逐条检查发现项时，请使用 JSON 输出。旧写法 `oma verify <agent-type>` 会失败，请使用 `verify agent <agent-type>`。
 
@@ -515,6 +518,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 |:--------|:------|
 | `doctor --json` | `0` 无问题，`1` 存在一个或多个问题 |
 | `verify agent` | `0` 所有检查通过，`1` 有检查失败或智能体类型无效，`2` 未找到工作区 |
+| `verify judge` | `0` judge 报告已绑定到独立运行或已记录的内联回退，`1` 未通过验证 |
 | `verify triggers` | `0` 在阈值以内，`1` 超出某个阈值 |
 | `docs verify` | `1` 发现失效引用 |
 | `vault get` | `1` 键名无效，`2` 没有该条目 |
@@ -778,6 +782,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

@@ -90,11 +90,13 @@ Resolve routine choices from repository conventions, state material assumptions 
 
 After a route that changed the project reports, an independent judge verifies the criteria. The session that drove the work shares its context and cannot judge its own result.
 
-1. **Dispatch the judge with fresh context.** Dispatch the `qa-reviewer` role by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md` (CLI fallback: `oma agent spawn {agent_id} "{judge_brief}" {session_id} -w {workspace}`). The brief contains only the criteria snapshot with each criterion's state and prior evidence, the verification cache records, and a pointer to `.agents/workflows/oma-mode/resources/judge-protocol.md`. It contains no account of what was done or fixed. The judge executes every verification and writes `.agents/results/result-judge-{sessionId}-iter{N}.md`.
+1. **Dispatch the judge with fresh context.** Dispatch the `qa-reviewer` role by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md` (CLI fallback: `oma agent spawn {agent_id} "{judge_brief}" {sessionId}-judge --task-id judge-iter{N} -w {workspace}`). The brief contains only the criteria snapshot with each criterion's state and prior evidence, the verification cache records, and a pointer to `.agents/workflows/oma-mode/resources/judge-protocol.md`. It contains no account of what was done or fixed. The judge executes every verification and writes `.agents/results/result-judge-{sessionId}-iter{N}.md`.
+   - **Run receipt.** The judge's run binds the report. It belongs to the session `{sessionId}-judge`, outside the route's plan and attempt budget. `oma agent spawn` starts that run itself. Before a native dispatch, run `oma agent begin qa-reviewer judge-iter{N} {sessionId}-judge` and put the returned `runId` and `claimPath` in the brief; the judge finishes the run as `judge-protocol.md` describes.
    - **Inline fallback.** Only when the runtime cannot dispatch a subagent, run the protocol in this session, record `judge-inline-fallback at iteration {N}` in the session file, and say so in the report.
    - **No judge** for the **Answer** route, or for one edit the request states completely that this session made: verify that edit directly.
-2. **Persist the judge's result unchanged.** Copy the returned criterion states into the session file and keep the report in `.agents/results/`. Do not apply a state transition a second time or adjust a status.
-3. **Act on the verdict**, as `judge-protocol.md` defines it:
+2. **Check that the judge ran.** Run `oma verify judge --session-id {sessionId}` before changing anything else. It reads artifacts only: the report must be bound to a finished `qa-reviewer` run of `{sessionId}-judge` whose evidence still matches the workspace, or the inline-fallback record must exist. On a nonzero exit the iteration is not judged: do what the output names, usually a new judge dispatch. Never edit the report, the claim, or the receipt to pass it.
+3. **Persist the judge's result unchanged.** Copy the returned criterion states into the session file and keep the report in `.agents/results/`. Do not apply a state transition a second time or adjust a status.
+4. **Act on the verdict**, as `judge-protocol.md` defines it:
    - `COMPLETED`: go to Step 6.
    - `PARTIAL`: go to Step 6 and report the blocked criteria and their evidence as unresolved.
    - `FAIL`: start the next iteration. Select a route from Step 2 for the remaining work only, and give it a brief that separates four groups: criteria already `PASS` (do not re-implement; they are judged again), `BLOCKED` (do not retry), `REGRESSED` (name the iteration where each last passed and the files changed since; find the change that broke it and fix that, without reverting the work it was made for), and `FAIL` (the previous evidence and the judge's suggested action).
@@ -111,6 +113,11 @@ Limits:
 ## Step 6: Report and end the mode
 
 Report in the user's language, applying `.agents/skills/_shared/core/anti-ai-prose.md` (direct, evidence-backed prose without filler or generic endings): the routes taken in order, what changed, each criterion's final state with the judge's evidence, and what remains with the reason it remains. A workflow route's own report may serve as this report when it already covers those points.
+
+When Step 5 required a judge, run `oma verify judge --session-id {sessionId}` once more before reporting, so the verdict covers the final workspace.
+
+- Copy each `warning:` line it prints into the report unchanged. One of them says when the judge and the implementer ran on the same vendor and model; it does not block the report.
+- When it fails and a new judge dispatch is not possible (a limit above was reached), report the result as not independently judged and quote the failure. Do not report `COMPLETED`.
 
 When the report is delivered and nothing remains that this mode can do, end persistent mode the way the Stop hook describes, so the session can stop. The **Answer** route ends the mode as soon as the answer is given.
 
