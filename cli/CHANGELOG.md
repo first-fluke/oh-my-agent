@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.4.1...cli-v25.5.0) (2026-12-07)
+
+
+### Features
+
+* **verify:** add oma-mode judge gate and test-smells check ([#1105](https://github.com/first-fluke/oh-my-agent/issues/1105)) ([4f9cbf5](https://github.com/first-fluke/oh-my-agent/commit/4f9cbf53af089a84d287d70977fff744850be10f))
+
 ## [25.4.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.4.0...cli-v25.4.1) (2026-12-05)
 
 
