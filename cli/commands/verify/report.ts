@@ -30,6 +30,7 @@ import {
   checkBackendTests,
   loadStackManifest,
 } from "./stack-checks.js";
+import { checkTestSmells } from "./test-smells.js";
 
 export type { AgentType } from "./agent-types.js";
 export { isValidAgent, VALID_AGENTS } from "./agent-types.js";
@@ -146,6 +147,7 @@ export function collectVerifyReport(
   }
   checks.push(checkScopeViolation(workspace, agentType, selection));
   checks.push(checkHardcodedSecrets(workspace));
+  checks.push(checkTestSmells(workspace));
   checks.push(checkTodoComments(workspace));
   checks.push(checkDeclaredOutputs(workspace, agentType));
   checks.push(checkTddEvidence(workspace, agentType, selection));

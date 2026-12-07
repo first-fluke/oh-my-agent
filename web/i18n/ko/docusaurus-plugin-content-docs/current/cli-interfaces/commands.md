@@ -54,7 +54,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1096,6 +1096,7 @@ oma bridge http://localhost:12341/mcp
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1120,12 +1121,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 여러 세션 계획이나 실행 기록이 일치하면 파일 이름으로 하나를 고르지 않고 실패하여 명시적인 ID를 요구합니다. 새 실행에 보고서가 없더라도 이전 실행의 보고서를 재사용하지 않습니다. `--run-id`는 실행 기록의 에이전트와 워크스페이스가 일치하는지 확인한 뒤 세션·태스크 ID를 사용합니다. 로컬 실행 기록이 없으면 세 ID를 모두 지정해야 합니다. 태스크·실행 구분이 없는 기존 TDD 보고서는 기존 `.agents/plan.json` 계획에서만 허용합니다.
 
+`verify judge`는 `/oma-mode`의 judge 게이트입니다. 아티팩트만 읽으며, judge 보고서가 세션 `{sessionId}-judge`의 완료된 `qa-reviewer` 실행 영수증에 묶여 있고 그 워크스페이스 지문이 여전히 일치하거나, 세션 파일에 `judge-inline-fallback at iteration {N}`이 기록되어 있으면 `0`으로 종료합니다. 그렇지 않으면 사유와 함께 `1`로 종료합니다. `warning:` 줄은 실행을 막지 않으며, judge가 구현자와 같은 벤더·모델로 실행된 경우를 알리는 줄이 여기에 포함됩니다.
+
 `verify triggers`는 라벨이 지정된 프롬프트 corpus를 기준으로 키워드 감지기 정확도를 측정합니다. 백분율 임계값은 게이트입니다. 등록된 경로는 `verify agent`이며, 예전 최상위 표기인 `oma verify <agent-type>`은 `Unexpected argument`로 거부됩니다.
 
 **공통 검사 (모든 에이전트 타입):**
 - **범위 검사**: `.agents/results/plan-{sessionId}.json`의 태스크 범위를 읽고, `git diff`로 변경된 파일을 정의된 범위 패턴과 비교합니다. 에이전트에 할당된 범위 외의 파일이 수정되면 실패합니다.
 - **TDD 증거**: 해당하는 각 태스크의 보고서에 정확한 태스크 ID와 비어 있지 않은 `red:`, `green:` 항목이 모두 있어야 합니다. 다른 세션이나 재시도 보고서로 선택한 보고서를 대신할 수 없습니다.
 - **하드코딩된 시크릿**: `.py`, `.ts`, `.tsx`, `.js`, `.dart` 파일에서 `password = "..."`, `api_key = "..."` 같은 패턴을 스캔합니다 (테스트/예제 파일은 제외).
+- **Test Smells**: 작업 트리가 `HEAD` 대비 변경한 테스트 파일(추적되지 않는 파일 포함)을 아무것도 실행하지 않고 파싱해, 코드와 무관하게 통과하는 테스트가 있으면 실패합니다. JS/TS는 `oxc-parser`(`JS001`–`JS007`), Python은 표준 라이브러리 `ast`(`TS001`–`TS005`)로 파싱합니다. 의도한 예외에는 `test-smell: ignore[CODE] <사유>` 주석을 답니다.
 - **TODO/FIXME 주석**: `TODO`, `FIXME`, `HACK`, `XXX` 주석 수를 집계합니다 (발견 시 경고).
 
 **에이전트별 검사:**

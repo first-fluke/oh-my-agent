@@ -484,6 +484,7 @@ oma memory init [--json] [--output <format>] [--force]
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -495,6 +496,8 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `--run-id <id>` | | Seleciona o relatório exato da execução. Deduz a sessão/tarefa a partir do recibo local; se ele não existir, informe explicitamente os dois identificadores. | |
 
 **Tipos de agente:** `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm`.
+
+`verify judge` verifica se o relatório do juiz do `/oma-mode` para `--session-id` está vinculado a um recibo de execução `qa-reviewer` independente ou a um fallback inline registrado. `--iteration <n>` seleciona uma iteração do juiz em vez da mais recente, e `--no-emit` suprime o evento `gate.failed` em caso de falha.
 
 `verify triggers` mede a precisão do detector de palavras-chave em um corpus rotulado. Os limites percentuais são gates; use a saída JSON quando um job de CI precisar inspecionar resultados individuais. A grafia antiga `oma verify <agent-type>` falha; use `verify agent <agent-type>`.
 
@@ -520,6 +523,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 |:--------|:------|
 | `doctor --json` | `0` nenhum problema, `1` um ou mais problemas |
 | `verify agent` | `0` todas as verificações passam, `1` uma verificação falhou ou o tipo de agente é inválido, `2` workspace não encontrado |
+| `verify judge` | `0` relatório do juiz vinculado a uma execução independente ou a um fallback inline registrado, `1` não verificado |
 | `verify triggers` | `0` dentro dos limites, `1` um limite foi excedido |
 | `docs verify` | `1` referências quebradas encontradas |
 | `vault get` | `1` nome de chave inválido, `2` entrada inexistente |
@@ -783,6 +787,7 @@ Esta tabela é gerada a partir de `oma describe`. Não a edite manualmente: exec
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

@@ -54,7 +54,7 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1143,6 +1143,7 @@ Verifieer subagentuitvoer aan de hand van de verwachte criteria.
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1167,12 +1168,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 Wanneer meerdere sessieplannen of runreceipts overeenkomen, faalt de verificatie en vraagt die om een expliciete identiteit, in plaats van een bestand op naam te kiezen. Een nieuwe run zonder rapport kan het rapport van een eerdere run niet hergebruiken. `--run-id` controleert de agent en workspace van de receipt voordat de sessie/taak ervan wordt gebruikt. Geef zonder lokale receipt alle drie de ID's op. Legacy TDD-rapporten zonder scope worden alleen geaccepteerd met het legacy-plan `.agents/plan.json`.
 
+`verify judge` is de judge-gate van `/oma-mode`. Het leest alleen artefacten en eindigt met `0` wanneer het judge-rapport is gebonden aan een afgeronde `qa-reviewer`-run-receipt in de sessie `{sessionId}-judge` waarvan de workspace-fingerprint nog overeenkomt, of wanneer het sessiebestand `judge-inline-fallback at iteration {N}` vermeldt; anders eindigt het met `1` en noemt het de reden. `warning:`-regels blokkeren niet: één meldt een judge die leverancier en model deelt met de implementeerder.
+
 `verify triggers` meet de nauwkeurigheid van de keyworddetector op een gelabeld promptcorpus. De procentuele drempels zijn gates. Het geregistreerde pad is `verify agent`; de oude spelling op hoofdniveau `oma verify <agent-type>` wordt geweigerd met `Unexpected argument`.
 
 **Gemeenschappelijke controles (alle agenttypen):**
 - **Scopecontrole**: leest taakscope uit `.agents/results/plan-{sessionId}.json`. Vergelijkt gewijzigde bestanden uit `git diff` met de gedefinieerde scopepatronen. Faalt als bestanden buiten de toegewezen agentscope zijn gewijzigd.
 - **TDD-bewijs**: vereist dat het geselecteerde rapport van elke toepasselijke taak de exacte taak-ID en eigen, niet-lege `red:`- en `green:`-items bevat. Rapporten uit een andere sessie of nieuwe poging kunnen het geselecteerde rapport niet vervangen.
 - **Hardcoded secrets**: scant `.py`-, `.ts`-, `.tsx`-, `.js`- en `.dart`-bestanden op patronen zoals `password = "..."` en `api_key = "..."` (test- en voorbeeldbestanden uitgesloten).
+- **Test Smells**: parset de testbestanden die de working tree ten opzichte van `HEAD` wijzigt (plus untracked bestanden) zonder iets uit te voeren, en faalt bij tests die slagen wat de code ook doet. JS/TS via `oxc-parser` (`JS001`–`JS007`), Python via de `ast` uit de standaardbibliotheek (`TS001`–`TS005`). Een bewuste uitzondering krijgt het commentaar `test-smell: ignore[CODE] <reden>`.
 - **TODO/FIXME-commentaar**: telt commentaren met `TODO`, `FIXME`, `HACK` en `XXX` (waarschuwt als er een wordt gevonden).
 
 **Agentspecifieke controles:**

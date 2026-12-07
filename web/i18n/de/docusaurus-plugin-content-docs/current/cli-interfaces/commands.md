@@ -54,7 +54,7 @@ Für die genaue Argumentgrammatik nutze das `--help` der jeweiligen Familie oder
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1146,6 +1146,7 @@ Subagent-Ausgabe anhand erwarteter Kriterien verifizieren.
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1170,12 +1171,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 Wenn mehrere Sitzungspläne oder Ausführungsbelege passen, schlägt die Verifikation fehl und verlangt eine explizite Identität, statt eine Datei anhand ihres Namens auszuwählen. Ein neuer Lauf ohne Bericht kann den Bericht eines früheren Laufs nicht wiederverwenden. `--run-id` prüft Agent und Workspace des Ausführungsbelegs, bevor dessen Sitzung/Aufgabe verwendet wird. Ohne lokalen Ausführungsbeleg müssen alle drei IDs angegeben werden. Veraltete TDD-Berichte ohne Scope werden nur zusammen mit dem veralteten Plan `.agents/plan.json` akzeptiert.
 
+`verify judge` ist das Judge-Gate von `/oma-mode`. Es liest nur Artefakte und endet mit `0`, wenn der Judge-Bericht an einen abgeschlossenen `qa-reviewer`-Run-Beleg in der Sitzung `{sessionId}-judge` gebunden ist, dessen Workspace-Fingerabdruck noch übereinstimmt, oder wenn die Sitzungsdatei `judge-inline-fallback at iteration {N}` verzeichnet; andernfalls endet es mit `1` und nennt den Grund. `warning:`-Zeilen blockieren nicht: Eine meldet einen Judge, der Anbieter und Modell mit dem Implementierer teilt.
+
 `verify triggers` misst die Genauigkeit des Keyword-Detektors anhand eines beschrifteten Prompt-Korpus. Die prozentualen Schwellenwerte sind Gates. Der registrierte Pfad ist `verify agent`; die alte Schreibweise auf oberster Ebene `oma verify <agent-type>` wird mit `Unexpected argument` abgelehnt.
 
 **Gemeinsame Prüfungen (alle Agententypen):**
 - **Scope Check**: Liest Aufgabenscopes aus `.agents/results/plan-{sessionId}.json`. Vergleicht geänderte Dateien aus `git diff` mit den definierten Scope-Mustern. Schlägt fehl, wenn Dateien außerhalb des zugewiesenen Agentenscopes geändert wurden.
 - **TDD Evidence**: Verlangt, dass der ausgewählte Bericht jeder betroffenen Aufgabe deren exakte Task-ID sowie eigene, nicht leere `red:`- und `green:`-Einträge enthält. Berichte aus einer anderen Sitzung oder einem Wiederholungslauf können den ausgewählten Bericht nicht ersetzen.
 - **Hardcoded Secrets**: Durchsucht `.py`, `.ts`, `.tsx`, `.js`, `.dart` nach Mustern wie `password = "..."`, `api_key = "..."` (Test-/Beispieldateien ausgenommen).
+- **Test Smells**: Parst die Testdateien, die der Working Tree gegenüber `HEAD` ändert (plus unversionierte), ohne etwas auszuführen, und schlägt bei Tests fehl, die unabhängig vom Code bestehen. JS/TS über `oxc-parser` (`JS001`–`JS007`), Python über das `ast` der Standardbibliothek (`TS001`–`TS005`). Eine bewusste Ausnahme erhält den Kommentar `test-smell: ignore[CODE] <Grund>`.
 - **TODO/FIXME Comments**: Zählt Kommentare mit `TODO`, `FIXME`, `HACK`, `XXX` (warnt bei Treffern).
 
 **Agentenspezifische Prüfungen:**

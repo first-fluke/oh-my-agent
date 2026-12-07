@@ -478,6 +478,7 @@ oma memory init [--json] [--output <format>] [--force]
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -489,6 +490,8 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `--run-id <id>` | | Sélectionne le rapport d’exécution exact. Déduit la session et la tâche du reçu local ; en son absence, fournissez explicitement les deux identifiants. | |
 
 **Types d’agents :** `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm`.
+
+`verify judge` vérifie que le rapport du juge `/oma-mode` pour `--session-id` est lié à un reçu d’exécution `qa-reviewer` indépendant ou à un repli inline consigné. `--iteration <n>` sélectionne une itération du juge au lieu de la plus récente, et `--no-emit` supprime l’événement `gate.failed` en cas d’échec.
 
 `verify triggers` mesure la précision du détecteur de mots-clés sur un corpus annoté. Les seuils en pourcentage sont des portes ; utilisez la sortie JSON lorsqu’une tâche CI doit examiner les résultats individuels. L’ancienne forme `oma verify <agent-type>` échoue ; utilisez `verify agent <agent-type>`.
 
@@ -514,6 +517,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 |:--------|:------|
 | `doctor --json` | `0` aucun problème, `1` un ou plusieurs problèmes |
 | `verify agent` | `0` tous les contrôles réussissent, `1` un contrôle a échoué ou le type d’agent est invalide, `2` workspace introuvable |
+| `verify judge` | `0` rapport du juge lié à une exécution indépendante ou à un repli inline consigné, `1` non vérifié |
 | `verify triggers` | `0` dans les seuils, `1` un seuil dépassé |
 | `docs verify` | `1` références rompues trouvées |
 | `vault get` | `1` nom de clé invalide, `2` entrée inexistante |
@@ -777,6 +781,7 @@ Ce tableau est généré depuis `oma describe`. Ne le modifiez pas à la main : 
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

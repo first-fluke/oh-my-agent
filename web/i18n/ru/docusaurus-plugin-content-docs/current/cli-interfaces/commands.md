@@ -54,7 +54,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1146,6 +1146,7 @@ oma bridge http://localhost:12341/mcp
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1170,12 +1171,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 Если подходят несколько планов сессий или квитанций запусков, проверка завершается ошибкой и просит явно указать идентификатор, а не выбирает файл по имени. Новый запуск без отчёта не может повторно использовать отчёт предыдущего запуска. `--run-id` сверяет агента и рабочее пространство из квитанции, прежде чем использовать её сессию и задачу. Если локальной квитанции нет, укажите все три ID. Устаревшие отчёты TDD без scope принимаются только с устаревшим планом `.agents/plan.json`.
 
+`verify judge` — это гейт judge для `/oma-mode`. Он только читает артефакты и завершается с кодом `0`, когда отчёт judge привязан к завершённой квитанции запуска `qa-reviewer` в сессии `{sessionId}-judge`, отпечаток рабочего дерева которой по-прежнему совпадает, либо когда в файле сессии записано `judge-inline-fallback at iteration {N}`; иначе он завершается с кодом `1` и называет причину. Строки `warning:` ничего не блокируют: одна из них сообщает, что judge работал на том же вендоре и модели, что и исполнитель.
+
 `verify triggers` измеряет точность keyword-detector на размеченном корпусе промптов. Процентные пороги работают как шлюзы. Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
 
 **Общие проверки для всех типов агентов:**
 - **Scope Check**: читает scope задач из `.agents/results/plan-{sessionId}.json`. Сравнивает файлы, изменённые по `git diff`, с заданными шаблонами scope. Завершается ошибкой, если изменены файлы вне scope, назначенного агенту.
 - **TDD Evidence**: требует, чтобы выбранный отчёт каждой применимой задачи содержал её точный ID задачи и собственные непустые записи `red:` и `green:`. Отчёты из другой сессии или повторной попытки не могут заменить выбранный отчёт.
 - **Hardcoded Secrets**: ищет в файлах `.py`, `.ts`, `.tsx`, `.js`, `.dart` шаблоны вроде `password = "..."`, `api_key = "..."` (тестовые и примерные файлы исключаются).
+- **Test Smells**: разбирает тестовые файлы, изменённые в рабочем дереве относительно `HEAD` (и неотслеживаемые), ничего не запуская, и завершается ошибкой на тестах, которые проходят при любом поведении кода. JS/TS — через `oxc-parser` (`JS001`–`JS007`), Python — через `ast` из стандартной библиотеки (`TS001`–`TS005`). Намеренное исключение помечается комментарием `test-smell: ignore[CODE] <причина>`.
 - **TODO/FIXME Comments**: подсчитывает комментарии `TODO`, `FIXME`, `HACK`, `XXX` (если они есть, выдаёт предупреждение).
 
 **Проверки для конкретных агентов:**

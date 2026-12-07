@@ -478,6 +478,7 @@ oma memory init [--json] [--output <format>] [--force]
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -489,6 +490,8 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `--run-id <id>` | | Chọn chính xác báo cáo của một run. Suy ra session/task từ receipt local; nếu không có receipt, hãy truyền rõ cả hai ID. | |
 
 **Loại agent:** `backend`, `frontend`, `mobile`, `qa`, `debug`, `pm`.
+
+`verify judge` kiểm tra rằng báo cáo judge của `/oma-mode` cho `--session-id` được gắn với một biên nhận run `qa-reviewer` độc lập hoặc với một inline fallback đã được ghi lại. `--iteration <n>` chọn một vòng judge thay vì vòng mới nhất, và `--no-emit` bỏ qua sự kiện `gate.failed` khi thất bại.
 
 `verify triggers` đo độ chính xác của keyword detector trên một corpus đã gắn nhãn. Các ngưỡng phần trăm đóng vai trò cổng kiểm tra; dùng output JSON khi job CI cần xem từng phát hiện riêng lẻ. Cách viết cũ `oma verify <agent-type>` sẽ thất bại; hãy dùng `verify agent <agent-type>`.
 
@@ -514,6 +517,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 |:--------|:------|
 | `doctor --json` | `0` không có vấn đề, `1` có một hoặc nhiều vấn đề |
 | `verify agent` | `0` mọi kiểm tra đều đạt, `1` một kiểm tra thất bại hoặc loại agent không hợp lệ, `2` không tìm thấy workspace |
+| `verify judge` | `0` báo cáo judge được gắn với một run độc lập hoặc inline fallback đã ghi lại, `1` chưa được xác minh |
 | `verify triggers` | `0` nằm trong ngưỡng, `1` vượt quá một ngưỡng |
 | `docs verify` | `1` tìm thấy tham chiếu hỏng |
 | `vault get` | `1` tên key không hợp lệ, `2` không có mục đó |
@@ -777,6 +781,7 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
+| `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
 | `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

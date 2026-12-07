@@ -54,7 +54,7 @@ Użyj `--help` danej rodziny albo `oma describe <path>`, aby poznać dokładną 
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1146,6 +1146,7 @@ Weryfikuje wynik subagenta względem oczekiwanych kryteriów.
 
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
+oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
 oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
@@ -1170,12 +1171,15 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 Gdy pasuje kilka planów sesji lub potwierdzeń uruchomień, weryfikacja kończy się błędem i prosi o jawną tożsamość zamiast wybierać plik po nazwie. Nowe uruchomienie bez raportu nie może ponownie użyć raportu wcześniejszego uruchomienia. `--run-id` sprawdza agenta i workspace z potwierdzenia, zanim użyje jego sesji i zadania. Bez lokalnego potwierdzenia podaj wszystkie trzy identyfikatory. Starsze raporty TDD bez zakresu są akceptowane tylko ze starszym planem `.agents/plan.json`.
 
+`verify judge` to bramka sędziego `/oma-mode`. Czyta wyłącznie artefakty i kończy się kodem `0`, gdy raport sędziego jest powiązany z zakończonym potwierdzeniem uruchomienia `qa-reviewer` w sesji `{sessionId}-judge`, którego odcisk workspace nadal się zgadza, albo gdy plik sesji zawiera wpis `judge-inline-fallback at iteration {N}`; w przeciwnym razie kończy się kodem `1` i podaje przyczynę. Wiersze `warning:` niczego nie blokują: jeden z nich informuje o sędzim, który ma tego samego dostawcę i model co implementujący.
+
 `verify triggers` mierzy dokładność detektora słów kluczowych na oznaczonym korpusie promptów. Progi procentowe są bramkami. Zarejestrowana ścieżka to `verify agent`; stara forma najwyższego poziomu `oma verify <agent-type>` jest odrzucana z błędem `Unexpected argument`.
 
 **Wspólne kontrole (wszystkie typy agentów):**
 - **Kontrola zakresu**: Odczytuje zakresy zadań z `.agents/results/plan-{sessionId}.json`. Porównuje zmienione pliki z `git diff` ze zdefiniowanymi wzorcami zakresu. Kończy się błędem, jeśli pliki zmieniono poza zakresem agenta.
 - **Dowody TDD**: Wymaga, aby wybrany raport każdego objętego zadania zawierał jego dokładne ID zadania oraz własne niepuste wpisy `red:` i `green:`. Raporty z innej sesji lub ponownej próby nie mogą zastąpić wybranego raportu.
 - **Sekrety zakodowane na stałe**: Skanuje pliki `.py`, `.ts`, `.tsx`, `.js`, `.dart` pod kątem wzorców takich jak `password = "..."`, `api_key = "..."` (z wyłączeniem plików testowych/przykładowych).
+- **Test Smells**: Parsuje pliki testów, które drzewo robocze zmienia względem `HEAD` (oraz nieśledzone), niczego nie uruchamiając, i kończy się błędem przy testach, które przechodzą niezależnie od kodu. JS/TS przez `oxc-parser` (`JS001`–`JS007`), Python przez `ast` z biblioteki standardowej (`TS001`–`TS005`). Celowy wyjątek oznacza się komentarzem `test-smell: ignore[CODE] <powód>`.
 - **Komentarze TODO/FIXME**: Zlicza komentarze `TODO`, `FIXME`, `HACK`, `XXX` (ostrzega, jeśli znajdzie któryś z nich).
 
 **Kontrole specyficzne dla agenta:**
