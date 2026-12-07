@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.4.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.3.1...web-v16.4.0) (2026-12-07)
+
+
+### Features
+
+* **verify:** add oma-mode judge gate and test-smells check ([#1105](https://github.com/first-fluke/oh-my-agent/issues/1105)) ([4f9cbf5](https://github.com/first-fluke/oh-my-agent/commit/4f9cbf53af089a84d287d70977fff744850be10f))
+
 ## [16.3.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.3.0...web-v16.3.1) (2026-12-04)
 
 
