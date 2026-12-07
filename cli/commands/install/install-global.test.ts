@@ -643,10 +643,18 @@ describe("install --global: _install.json schema and meta", () => {
     );
   });
 
-  it("never writes the install mode in project mode beforeEach overrides", () => {
-    // Sanity: the global-mode hook only fires when getInstallMode() === "global".
-    // The harness asserts mode by virtue of setInstallContext above.
-    expect(true).toBe(true);
+  it("stamps mode='project', never 'global', when the install context is project mode", async () => {
+    // The stamped mode follows the install context, not this suite's global
+    // default: a project install must never be recorded as a global one.
+    _resetInstallContext();
+    setInstallContext({ installRoot: tmpDir, mode: "project" });
+
+    await install({ yes: true });
+
+    const modeStampCalls = (
+      miscState.saveLocalVersion.mock.calls as unknown[][]
+    ).filter((args) => args.length === 3);
+    expect(modeStampCalls).toEqual([[tmpDir, expect.any(String), "project"]]);
   });
 
   it.todo(
