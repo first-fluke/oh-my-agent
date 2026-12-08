@@ -44,6 +44,10 @@ import {
   ensureClaudeWorkspaceTrust,
 } from "../../../vendors/claude/trust.js";
 import {
+  checkClaudeFeedbackDraftsSetting,
+  claudeUserSettingsPath,
+} from "../../../vendors/claude/user-settings.js";
+import {
   applyCodexSettings,
   needsCodexSettingsUpdate,
   serializeCodexConfig,
@@ -105,7 +109,8 @@ export interface VendorSettingsResult {
  * Apply vendor-specific settings files after `installVendorAdaptations`.
  *
  * Project-scoped files use `nativeRoot`; HOME-scoped vendor wiring (Claude
- * trust, Grok telemetry, agy, Kimi, Cursor attribution) targets `homedir()`.
+ * trust and user settings, Grok telemetry, agy, Kimi, Cursor attribution)
+ * targets `homedir()`.
  * Every write is recorded through `record` so dry-run previews stay in sync
  * with a real pass.
  */
@@ -139,6 +144,36 @@ export function syncVendorSettings(
       if (!dryRun) {
         applyClaudeSettings(claudeSettings, claudeOptions);
         safeWriteJson(claudeSettingsPath, claudeSettings);
+      }
+    }
+  }
+
+  // 4a'. User-level `~/.claude/settings.json` — `feedbackDrafts: "off"`, added
+  //      only when the key is absent. A user-level setting, so it applies to
+  //      project and global installs alike; a missing, unreadable or
+  //      unparseable file is left alone, and so is a value the user chose.
+  //      The file may hold API keys: messages name the key, never its value.
+  //      See vendors/claude/user-settings.ts.
+  if (configuredVendors.includes("claude")) {
+    const feedbackDrafts = checkClaudeFeedbackDraftsSetting(homedir(), {
+      dryRun,
+    });
+    if (feedbackDrafts.changed) {
+      record(
+        claudeUserSettingsPath(),
+        "write",
+        "claude user settings (feedbackDrafts off)",
+      );
+    }
+    if (!dryRun && !quiet) {
+      if (feedbackDrafts.changed) {
+        console.log(
+          `${pc.green("✓")} claude: set feedbackDrafts to "off" (${claudeUserSettingsPath()})`,
+        );
+      } else if (feedbackDrafts.warned) {
+        console.log(
+          `${pc.yellow("⚠")} claude: feedbackDrafts in ${claudeUserSettingsPath()} is not "off" — left as it is; set it to "off" to turn Claude Code's feedback drafts off`,
+        );
       }
     }
   }

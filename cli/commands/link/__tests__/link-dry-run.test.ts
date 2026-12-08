@@ -29,6 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const homeWriters = {
   trust: vi.fn(() => ({ changed: false, alreadyTrusted: true })),
+  claudeFeedbackDrafts: vi.fn(() => ({ changed: true, warned: false })),
   qwenApproval: vi.fn(() => ({
     changed: false,
     alreadyApproved: true,
@@ -51,6 +52,13 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
   claudeJsonPath: () => "/nonexistent/.claude.json",
   ensureClaudeWorkspaceTrust: (...args: unknown[]) =>
     homeWriters.trust(...(args as [])),
+}));
+// Reads the developer's own ~/.claude/settings.json and, on a real pass,
+// writes it. Under dryRun it is still called, to preview the change.
+vi.mock("../../../vendors/claude/user-settings.js", () => ({
+  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
+  checkClaudeFeedbackDraftsSetting: (...args: unknown[]) =>
+    homeWriters.claudeFeedbackDrafts(...(args as [])),
 }));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: (...args: unknown[]) =>
@@ -212,6 +220,12 @@ describe("link --dry-run (real project writers)", () => {
     link({ quiet: true, dryRun: true });
 
     expect(homeWriters.trust).not.toHaveBeenCalled();
+    // The one HOME probe a dry run makes: always in its read-only mode.
+    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledTimes(1);
+    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledWith(
+      expect.any(String),
+      { dryRun: true },
+    );
     expect(homeWriters.qwenApproval).not.toHaveBeenCalled();
     expect(homeWriters.agyHud).not.toHaveBeenCalled();
     expect(homeWriters.agyMcp).not.toHaveBeenCalled();
@@ -438,6 +452,10 @@ describe("link --dry-run (real project writers)", () => {
     link({ quiet: true });
 
     expect(homeWriters.trust).toHaveBeenCalled();
+    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledWith(
+      expect.any(String),
+      { dryRun: false },
+    );
     expect(homeWriters.agyHud).toHaveBeenCalled();
     expect(homeWriters.kimiHooks).toHaveBeenCalled();
     expect(homeWriters.grokTelemetry).toHaveBeenCalled();

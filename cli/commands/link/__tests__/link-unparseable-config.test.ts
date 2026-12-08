@@ -29,6 +29,13 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
     alreadyTrusted: true,
   })),
 }));
+vi.mock("../../../vendors/claude/user-settings.js", () => ({
+  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
+  checkClaudeFeedbackDraftsSetting: vi.fn(() => ({
+    changed: false,
+    warned: false,
+  })),
+}));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: vi.fn(() => ({
     changed: false,

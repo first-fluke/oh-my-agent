@@ -92,6 +92,7 @@ Claude Code gets more than skill symlinks:
 - **`.claude/agents/`**: subagent definitions generated from `.agents/agents/*.md`
 - **`.claude/rules/`**: rules generated from `.agents/rules/`, with `globs` mapped to `paths`
 - **`.claude/settings.json`**: hook registrations, the HUD status line, and permission entries; project installs also mark the workspace trusted in `~/.claude.json`
+- **`~/.claude/settings.json`**: `feedbackDrafts` is set to `"off"` in an existing user settings file when the key is absent, for project and global installs alike. A value you set is kept (`oma link` prints a warning), every other key is left as it is, and a file that is missing or not valid JSON is not touched
 - **`.mcp.json`**: project MCP servers seeded from `.agents/mcp.json`; user entries are kept. The configured code-intelligence server (`providers.code_intelligence`) is approved in an existing `.claude/settings.local.json`, including after an Esc on Claude's "new MCP servers" dialog rejected it
 - **Native loop patterns**: Review Loop, Issue Remediation Loop, and Phase Gate Loop run through the Agent tool
 - Generated files point back to `.agents/` as the source of truth. Edit `.agents/` and rerun `oma link`; do not edit the generated copies.
