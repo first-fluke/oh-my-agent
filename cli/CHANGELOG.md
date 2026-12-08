@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.6.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.5.0...cli-v25.6.0) (2026-12-08)
+
+
+### Features
+
+* **claude:** set feedbackDrafts to off in user settings ([#1109](https://github.com/first-fluke/oh-my-agent/issues/1109)) ([3346037](https://github.com/first-fluke/oh-my-agent/commit/334603769675afa78aea1ba62c554e8173a21e89))
+
 ## [25.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.4.1...cli-v25.5.0) (2026-12-07)
 
 
