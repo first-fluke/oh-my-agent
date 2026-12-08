@@ -117,6 +117,13 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
     alreadyTrusted: true,
   })),
 }));
+vi.mock("../../../vendors/claude/user-settings.js", () => ({
+  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
+  checkClaudeFeedbackDraftsSetting: vi.fn(() => ({
+    changed: false,
+    warned: false,
+  })),
+}));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: vi.fn(() => ({
     changed: false,
@@ -168,6 +175,7 @@ import * as vendorAdapter from "../../../platform/vendor-adapter.js";
 import * as safeWrite from "../../../utils/safe-write.js";
 import * as antigravity from "../../../vendors/antigravity/hud.js";
 import * as claudeMcp from "../../../vendors/claude/mcp.js";
+import * as claudeUserSettings from "../../../vendors/claude/user-settings.js";
 import * as grok from "../../../vendors/grok/settings.js";
 import * as hostTrust from "../../../vendors/host-trust.js";
 import * as qwen from "../../../vendors/qwen/settings.js";
@@ -823,6 +831,150 @@ describe("link kernel", () => {
       const logged = logSpy.mock.calls.map((c) => String(c[0])).join("\n");
       expect(logged).not.toContain("Codex hooks installed/updated");
       logSpy.mockRestore();
+    });
+  });
+
+  describe("claude user settings (feedbackDrafts)", () => {
+    const check = vi.mocked(
+      claudeUserSettings.checkClaudeFeedbackDraftsSetting,
+    );
+    const planEntry = {
+      path: "/nonexistent/.claude/settings.json",
+      kind: "write",
+      reason: "claude user settings (feedbackDrafts off)",
+    };
+
+    // Earlier blocks pin a global-mode context; start each test from none.
+    beforeEach(() => {
+      _resetInstallContext();
+    });
+
+    function logsOf(run: () => void): string {
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      try {
+        run();
+        return logSpy.mock.calls.map((c) => String(c[0])).join("\n");
+      } finally {
+        logSpy.mockRestore();
+      }
+    }
+
+    it("checks the HOME settings when claude is configured", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+
+      link({ quiet: true });
+
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: false });
+    });
+
+    it("applies to a global install too", () => {
+      const projectDir = makeProject(["claude"]);
+      setInstallContext({ installRoot: projectDir, mode: "global" });
+
+      link({ quiet: true });
+
+      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: false });
+    });
+
+    it("leaves the HOME settings alone when claude is not configured", () => {
+      const projectDir = makeProject(["codex", "qwen"]);
+      process.chdir(projectDir);
+
+      link({ quiet: true });
+
+      expect(check).not.toHaveBeenCalled();
+    });
+
+    it("records the write in the plan when the key was added", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({ changed: true, warned: false });
+
+      const { plan } = link({ quiet: true });
+
+      expect(plan).toContainEqual(planEntry);
+    });
+
+    it("previews the write under dryRun, in the read-only mode", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({ changed: true, warned: false });
+
+      const logged = logsOf(() => {
+        const { plan } = link({ quiet: false, dryRun: true });
+        expect(plan).toContainEqual(planEntry);
+      });
+
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: true });
+      // Nothing was set, so nothing claims it was.
+      expect(logged).not.toContain("set feedbackDrafts");
+    });
+
+    it("records nothing when there is nothing to change", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      for (const result of [
+        { changed: false, warned: false },
+        { changed: false, warned: true },
+        { changed: false, warned: false, reason: "settings file absent" },
+      ]) {
+        check.mockReturnValueOnce(result);
+        const { plan } = link({ quiet: true });
+        expect(plan.map((e) => e.reason)).not.toContain(planEntry.reason);
+      }
+    });
+
+    it("reports the change it made", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({ changed: true, warned: false });
+
+      const logged = logsOf(() => link({ quiet: false }));
+
+      expect(logged).toContain('claude: set feedbackDrafts to "off"');
+    });
+
+    it("warns, and does not overwrite, when the user chose another value", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({ changed: false, warned: true });
+
+      let plan: { reason: string }[] = [];
+      const logged = logsOf(() => {
+        plan = link({ quiet: false }).plan;
+      });
+
+      expect(logged).toContain(
+        'claude: feedbackDrafts in /nonexistent/.claude/settings.json is not "off" — left as it is',
+      );
+      expect(plan.map((e) => e.reason)).not.toContain(planEntry.reason);
+    });
+
+    it("says nothing about a skipped file", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({
+        changed: false,
+        warned: false,
+        reason: "could not parse settings.json",
+      });
+
+      const logged = logsOf(() => link({ quiet: false }));
+
+      expect(logged).not.toContain("feedbackDrafts");
+    });
+
+    it("keeps the warning out of quiet runs (install, update)", () => {
+      const projectDir = makeProject(["claude"]);
+      process.chdir(projectDir);
+      check.mockReturnValueOnce({ changed: false, warned: true });
+
+      const logged = logsOf(() => link({ quiet: true }));
+
+      expect(logged).not.toContain("feedbackDrafts");
     });
   });
 
