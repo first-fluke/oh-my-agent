@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Geprüft am 2026-11-08 gegen Command Code 1.88.5: `cmd mods inspect` meldete die registrierten Hooks, `cmd mods add -g <local path>` installierte das Paket und `cmd mods list` zeigte `oma · user · from local:…`, und das Antreiben der Hooks des Mods gegen die CLI injizierte `[OMA WORKFLOW: ORCHESTRATE]`, blockierte `git add .env` und gab ein Continue des persistenten Modus zurück. Ein modellgestützter Zug `cmd -p` wurde nicht ausgeführt (kein Command-Code-Konto auf dem Testrechner). Der Release-Workflow veröffentlicht das erzeugte Paket mit jedem CLI-Release auf npm als `oh-my-agent-commandcode`.
 
+## Agent-Limits für Command Code {#command-code-agent-limits}
+
+Jede Agent-Datei, die OMA nach `.commandcode/agents/` schreibt, setzt `maxTurns: 1000`, das obere Ende des Bereichs, den Command Code für die Turn-Obergrenze von Sub-Agents akzeptiert (der eigene Standard ist 200). `oma install`, `oma update` und `oma link` ergänzen außerdem `subagentMaxTurns: 1000`, damit die eingebauten Agents von Command Code dieselbe Obergrenze erhalten. Eine Projektinstallation schreibt den Wert nach `.commandcode/settings.local.json`, weil Command Code einer eingecheckten Projekt-`settings.json` nur erlaubt, die Obergrenze zu senken; eine globale Installation schreibt ihn nach `~/.commandcode/settings.json`, sobald Command Code dieses Verzeichnis angelegt hat. Ein Wert, den Sie bereits gesetzt haben, bleibt erhalten.
+
+Jede Agent-Datei setzt außerdem `reasoningEffort` aus dem OMA-`effort` der Rolle (`none` wird zu `low`, `ultra` zu `max`) oder `max`, wenn die Rolle keinen hat. Command Code fällt auf den Modellstandard zurück, wenn das Sitzungsmodell die Stufe nicht unterstützt. Jede Agent-Datei setzt außerdem `permissionMode: yolo`, sodass der Agent seine Werkzeuge ohne Freigabeabfragen ausführt; eine Sitzung im Modus `plan` hat weiterhin Vorrang, und `permissions.disableBypass` in den Einstellungen von Command Code sperrt den yolo-Modus. OMA setzt `disallowedTools` nicht und erweitert `tools` nicht: Jede Rolle behält ihre Allowlist, und die QA-Rolle bleibt ohne Schreibwerkzeuge.
+
 ## Prüfung des Cursor-Plugins {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f` stellt bereit:

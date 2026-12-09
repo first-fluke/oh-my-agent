@@ -14,6 +14,7 @@ import {
   AGENTS_RESULTS_GITIGNORE,
   AGENTS_STATE_GITIGNORE,
   ANTIGRAVITYCLI_GITIGNORE,
+  COMMANDCODE_LOCAL_SETTINGS,
   DOCS_PLANS_GITIGNORE,
   MIGRATION_BACKUP_GITIGNORE,
   QWEN_TMP_GITIGNORE,
@@ -188,6 +189,7 @@ describe("ensureOmaProjectGitignore", () => {
       DOCS_PLANS_GITIGNORE,
       MIGRATION_BACKUP_GITIGNORE,
       QWEN_TMP_GITIGNORE,
+      COMMANDCODE_LOCAL_SETTINGS,
     ]);
 
     const content = readFileSync(join(repo, ".gitignore"), "utf-8");
@@ -198,6 +200,7 @@ describe("ensureOmaProjectGitignore", () => {
     expect(content).toContain(DOCS_PLANS_GITIGNORE);
     expect(content).toContain(MIGRATION_BACKUP_GITIGNORE);
     expect(content).toContain(QWEN_TMP_GITIGNORE);
+    expect(content).toContain(COMMANDCODE_LOCAL_SETTINGS);
     expect(content).toContain(
       "# oh-my-agent runtime (local artifacts — do not commit)",
     );
@@ -216,6 +219,7 @@ describe("ensureOmaProjectGitignore", () => {
       DOCS_PLANS_GITIGNORE,
       MIGRATION_BACKUP_GITIGNORE,
       QWEN_TMP_GITIGNORE,
+      COMMANDCODE_LOCAL_SETTINGS,
     ]);
     expect(result.alreadyPresent).toEqual([ANTIGRAVITYCLI_GITIGNORE]);
   });
@@ -223,7 +227,7 @@ describe("ensureOmaProjectGitignore", () => {
   it("does not duplicate existing entries", () => {
     writeFileSync(
       join(repo, ".gitignore"),
-      ".agents/oma-config.local.yaml\n.antigravitycli/\n.agents/results/\n.agents/state/\n.agents/backup/\ndocs/plans/\n.migration-backup/\n.qwen/tmp/\n",
+      ".agents/oma-config.local.yaml\n.antigravitycli/\n.agents/results/\n.agents/state/\n.agents/backup/\ndocs/plans/\n.migration-backup/\n.qwen/tmp/\n.commandcode/settings.local.json\n",
     );
 
     const result = ensureOmaProjectGitignore(repo);
@@ -238,6 +242,7 @@ describe("ensureOmaProjectGitignore", () => {
       DOCS_PLANS_GITIGNORE,
       MIGRATION_BACKUP_GITIGNORE,
       QWEN_TMP_GITIGNORE,
+      COMMANDCODE_LOCAL_SETTINGS,
     ]);
     const content = readFileSync(join(repo, ".gitignore"), "utf-8");
     expect(content.match(/\.antigravitycli\//g)?.length).toBe(1);
@@ -254,6 +259,35 @@ describe("ensureOmaProjectGitignore", () => {
 
     expect(result.alreadyPresent).toEqual([]);
     expect(result.added).toContain(AGENTS_RESULTS_GITIGNORE);
+  });
+});
+
+// A project install raises Command Code's turn cap in the personal
+// settings.local.json; the managed patterns must keep it out of commits while
+// the committed settings.json stays visible.
+describe("Command Code local settings", () => {
+  let repo: string;
+
+  beforeEach(() => {
+    repo = makeRepo("oma-gitignore-commandcode-");
+  });
+
+  afterEach(() => {
+    rmSync(repo, { recursive: true, force: true });
+  });
+
+  it("ignores settings.local.json and not settings.json", () => {
+    ensureOmaProjectGitignore(repo);
+    mkdirSync(join(repo, ".commandcode"), { recursive: true });
+    writeFileSync(join(repo, COMMANDCODE_LOCAL_SETTINGS), "{}\n");
+    writeFileSync(join(repo, ".commandcode", "settings.json"), "{}\n");
+
+    expect(isPathGitIgnored(join(repo, COMMANDCODE_LOCAL_SETTINGS), repo)).toBe(
+      true,
+    );
+    expect(
+      isPathGitIgnored(join(repo, ".commandcode", "settings.json"), repo),
+    ).toBe(false);
   });
 });
 

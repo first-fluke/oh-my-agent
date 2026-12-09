@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Vérifié le 2026-11-08 contre Command Code 1.88.5 : `cmd mods inspect` a signalé les hooks enregistrés, `cmd mods add -g <local path>` a installé le paquet et `cmd mods list` a montré `oma · user · from local:…`, et l’exécution des hooks du mod contre la CLI a injecté `[OMA WORKFLOW: ORCHESTRATE]`, bloqué `git add .env` et renvoyé une continuation du mode persistant. Un tour `cmd -p` adossé à un modèle n’a pas été exercé (pas de compte Command Code sur la machine de test). Le workflow de release publie le paquet émis sur npm sous le nom `oh-my-agent-commandcode` à chaque release de la CLI.
 
+## Limites des agents Command Code {#command-code-agent-limits}
+
+Chaque fichier d'agent qu'OMA écrit dans `.commandcode/agents/` définit `maxTurns: 1000`, le maximum de la plage que Command Code accepte pour le plafond de tours des sous-agents (sa valeur par défaut est 200). `oma install` / `oma update` / `oma link` ajoutent aussi `subagentMaxTurns: 1000`, afin que les agents intégrés de Command Code aient le même plafond. Une installation de projet l'écrit dans `.commandcode/settings.local.json`, car Command Code n'autorise un `settings.json` de projet versionné qu'à abaisser le plafond ; une installation globale l'écrit dans `~/.commandcode/settings.json` une fois que Command Code a créé ce répertoire. Une valeur que vous avez déjà définie est conservée.
+
+Chaque fichier d'agent définit aussi `reasoningEffort` à partir de l'`effort` OMA du rôle (`none` devient `low` et `ultra` devient `max`), ou `max` lorsque le rôle n'en a pas. Command Code revient à la valeur par défaut du modèle lorsque le modèle de la session ne prend pas en charge le niveau. Chaque fichier d'agent définit aussi `permissionMode: yolo`, de sorte que l'agent exécute ses outils sans demande d'approbation ; une session en mode `plan` reste prioritaire, et `permissions.disableBypass` dans les paramètres de Command Code bloque le mode yolo. OMA ne définit pas `disallowedTools` et n'élargit pas `tools` : chaque rôle conserve sa liste d'autorisation, et le rôle QA reste sans outils d'écriture.
+
 ## Vérification du plugin Cursor {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f` expose :

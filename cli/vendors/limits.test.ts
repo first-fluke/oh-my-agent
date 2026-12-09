@@ -113,6 +113,9 @@ describe("vendor limits", () => {
     expect(read(HOME_FILES.copilot)).toEqual({
       workflows: { maxConcurrentRuns: 16 },
     });
+    expect(read(".commandcode/settings.local.json")).toEqual({
+      subagentMaxTurns: 1000,
+    });
     // One write per file, however many keys it carries.
     expect(changed).toEqual([
       join(root, ".claude/settings.json"),
@@ -120,6 +123,7 @@ describe("vendor limits", () => {
       join(root, ".kiro/settings/cli.json"),
       join(root, HOME_FILES.kimi),
       join(root, HOME_FILES.copilot),
+      join(root, ".commandcode/settings.local.json"),
     ]);
   });
 
@@ -160,6 +164,44 @@ describe("vendor limits", () => {
     expect(read(HOME_FILES.copilot)).toEqual({
       workflows: { maxConcurrentRuns: 2 },
     });
+  });
+
+  // Command Code lets the committed project settings.json only lower the
+  // sub-agent turn cap, so the raise goes to the personal local file.
+  it("raises Command Code's sub-agent turn cap in the local settings file", () => {
+    write(
+      ".commandcode/settings.local.json",
+      '{\n  // mine\n  "permissions": { "allow": ["shell_command(git status)"] }\n}\n',
+    );
+    write(".commandcode/settings.json", '{ "hooks": {} }\n');
+
+    syncVendorLimits(root, ["commandcode"]);
+
+    expect(text(".commandcode/settings.local.json")).toContain("// mine");
+    expect(read(".commandcode/settings.local.json")).toEqual({
+      permissions: { allow: ["shell_command(git status)"] },
+      subagentMaxTurns: 1000,
+    });
+    expect(read(".commandcode/settings.json")).toEqual({ hooks: {} });
+  });
+
+  it("keeps a Command Code turn cap the user already set", () => {
+    write(".commandcode/settings.local.json", '{ "subagentMaxTurns": 50 }\n');
+    expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
+    expect(read(".commandcode/settings.local.json")).toEqual({
+      subagentMaxTurns: 50,
+    });
+  });
+
+  it("writes Command Code's user settings in a global install", () => {
+    mkdirSync(join(root, "home/.commandcode"), { recursive: true });
+    expect(syncVendorLimits(root, ["commandcode"], { global: true })).toEqual([
+      join(root, "home/.commandcode/settings.json"),
+    ]);
+    expect(read("home/.commandcode/settings.json")).toEqual({
+      subagentMaxTurns: 1000,
+    });
+    expect(existsSync(join(root, ".commandcode"))).toBe(false);
   });
 
   it("treats Codex's earlier `max_threads` spelling as the user's cap", () => {
@@ -254,7 +296,6 @@ describe("vendor limits", () => {
         "opencode",
         "kilo",
         "pi",
-        "commandcode",
         "cursor",
         "antigravity",
         "zcode",

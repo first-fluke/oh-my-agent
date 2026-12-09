@@ -59,6 +59,9 @@ export interface AgentVariant {
   modelDefault: string;
   effortDefault?: string;
   maxTurnsDefault?: number;
+  /** Frontmatter written to every agent; an agent's `extra` overrides it. */
+  // biome-ignore lint/suspicious/noExplicitAny: Custom vendor-specific fields
+  extraDefault?: Record<string, any>;
   toolsDefault: string[] | string;
   protocolPath: string;
   agents: Record<string, AgentConfig>;
@@ -69,6 +72,23 @@ interface AbstractAgentDefinition {
   entry: string;
   frontmatter: Record<string, unknown>;
   body: string;
+}
+
+const COMMANDCODE_REASONING_LEVELS = ["low", "medium", "high", "xhigh", "max"];
+
+/**
+ * Map an oma effort onto the levels Command Code's `reasoningEffort` accepts
+ * (commandcode.ai/docs/settings): `none` becomes its lowest level and `ultra`
+ * its highest. An unknown value yields nothing, so the model default applies.
+ */
+export function commandCodeReasoningEffort(
+  effort: string | undefined,
+): string | undefined {
+  if (!effort) return undefined;
+  const level = effort.trim().toLowerCase();
+  if (level === "none") return "low";
+  if (level === "ultra") return "max";
+  return COMMANDCODE_REASONING_LEVELS.includes(level) ? level : undefined;
 }
 
 function getMaxTurnsField(_vendor: string): string {
@@ -208,7 +228,14 @@ function buildMarkdownAgentFile(
     fm[getMaxTurnsField(vendor)] =
       config.maxTurns || frontmatter.maxTurns || variant.maxTurnsDefault;
   }
-  if (config.effort) {
+  if (vendor === "commandcode") {
+    // Command Code reads `reasoningEffort`, not `effort`, and falls back to
+    // the model default for a level the session model does not support.
+    const level = commandCodeReasoningEffort(
+      config.effort || variant.effortDefault,
+    );
+    if (level) fm.reasoningEffort = level;
+  } else if (config.effort) {
     // The opencode family expresses reasoning depth as a model `variant`, not
     // `effort` (#583-2); other markdown vendors keep the abstract `effort` key.
     if (isOpencodeFamily(vendor)) fm.variant = config.effort;
@@ -224,6 +251,9 @@ function buildMarkdownAgentFile(
   }
   if (frontmatter.skills && supportsSkillsFrontmatter(vendor)) {
     fm.skills = frontmatter.skills;
+  }
+  if (variant.extraDefault) {
+    Object.assign(fm, variant.extraDefault);
   }
   if (config.extra) {
     Object.assign(fm, config.extra);

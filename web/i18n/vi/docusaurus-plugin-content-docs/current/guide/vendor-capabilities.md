@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Đã xác minh ngày 2026-11-08 với Command Code 1.88.5: `cmd mods inspect` báo các hook đã đăng ký, `cmd mods add -g <local path>` cài package và `cmd mods list` hiện `oma · user · from local:…`, và việc điều khiển các hook của mod với CLI đã chèn `[OMA WORKFLOW: ORCHESTRATE]`, chặn `git add .env`, và trả về một lần tiếp tục persistent-mode. Một lượt `cmd -p` có model không được chạy (máy test không có tài khoản Command Code). Workflow phát hành đăng package đã emit lên npm dưới tên `oh-my-agent-commandcode` cùng mỗi bản phát hành CLI.
 
+## Giới hạn agent của Command Code {#command-code-agent-limits}
+
+Mỗi tệp agent mà OMA ghi vào `.commandcode/agents/` đặt `maxTurns: 1000`, mức cao nhất trong khoảng mà Command Code chấp nhận cho giới hạn lượt của sub-agent (mặc định của Command Code là 200). `oma install` / `oma update` / `oma link` cũng thêm `subagentMaxTurns: 1000`, để các agent tích hợp sẵn của Command Code có cùng giới hạn. Bản cài đặt theo dự án ghi giá trị này vào `.commandcode/settings.local.json`, vì Command Code chỉ cho phép tệp `settings.json` đã commit của dự án hạ giới hạn; bản cài đặt toàn cục ghi vào `~/.commandcode/settings.json` sau khi Command Code đã tạo thư mục đó. Giá trị bạn đã đặt sẽ được giữ nguyên.
+
+Mỗi tệp agent cũng đặt `reasoningEffort` theo `effort` của vai trò trong OMA (`none` thành `low` và `ultra` thành `max`), hoặc `max` khi vai trò không có giá trị nào. Command Code dùng mặc định của mô hình khi mô hình của phiên không hỗ trợ mức đó. Mỗi tệp agent cũng đặt `permissionMode: yolo`, nên agent chạy các công cụ của mình mà không có lời nhắc phê duyệt; phiên ở chế độ `plan` vẫn được ưu tiên, và `permissions.disableBypass` trong cài đặt của Command Code chặn chế độ yolo. OMA không đặt `disallowedTools` và không mở rộng `tools`: mỗi vai trò giữ danh sách công cụ được phép của mình, và vai trò QA vẫn không có công cụ ghi.
+
 ## Xác minh plugin Cursor {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f` cung cấp:

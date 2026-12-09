@@ -3,7 +3,11 @@
   "vendor": "commandcode",
   "destDir": ".commandcode/agents",
   "modelDefault": "inherit",
-  "maxTurnsDefault": 100,
+  "effortDefault": "max",
+  "maxTurnsDefault": 1000,
+  "extraDefault": {
+    "permissionMode": "yolo"
+  },
   "toolsDefault": [
     "read_file",
     "write_file",

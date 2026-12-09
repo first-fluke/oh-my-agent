@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Verificado el 2026-11-08 contra Command Code 1.88.5: `cmd mods inspect` informó de los hooks registrados, `cmd mods add -g <local path>` instaló el paquete y `cmd mods list` mostró `oma · user · from local:…`, y al ejercer los hooks del mod contra la CLI se inyectó `[OMA WORKFLOW: ORCHESTRATE]`, se bloqueó `git add .env` y se devolvió un continue del modo persistente. No se ejerció un turno `cmd -p` respaldado por un modelo (no había cuenta de Command Code en la máquina de prueba). El flujo de trabajo de release publica el paquete emitido en npm como `oh-my-agent-commandcode` con cada release de la CLI.
 
+## Límites de los agentes de Command Code {#command-code-agent-limits}
+
+Cada archivo de agente que OMA escribe en `.commandcode/agents/` establece `maxTurns: 1000`, el máximo del rango que Command Code acepta para el límite de turnos de los subagentes (su valor predeterminado es 200). `oma install` / `oma update` / `oma link` también añaden `subagentMaxTurns: 1000`, para que los agentes integrados de Command Code tengan el mismo límite. Una instalación de proyecto lo escribe en `.commandcode/settings.local.json`, porque Command Code solo permite que un `settings.json` de proyecto versionado reduzca el límite; una instalación global lo escribe en `~/.commandcode/settings.json` una vez que Command Code ha creado ese directorio. Se conserva el valor que usted ya haya definido.
+
+Cada archivo de agente también establece `reasoningEffort` a partir del `effort` de OMA del rol (`none` pasa a `low` y `ultra` a `max`), o `max` cuando el rol no tiene ninguno. Command Code recurre al valor predeterminado del modelo cuando el modelo de la sesión no admite el nivel. Cada archivo de agente también establece `permissionMode: yolo`, de modo que el agente ejecuta sus herramientas sin solicitudes de aprobación; una sesión en modo `plan` sigue teniendo prioridad, y `permissions.disableBypass` en la configuración de Command Code bloquea el modo yolo. OMA no establece `disallowedTools` ni amplía `tools`: cada rol conserva su lista de herramientas permitidas, y el rol de QA sigue sin herramientas de escritura.
+
 ## Verificación del plugin de Cursor {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f` expone:
