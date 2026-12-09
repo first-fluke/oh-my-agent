@@ -13,6 +13,7 @@
  *       the flag name — i.e., `--vendor codex;` (space then unquoted) is absent.
  */
 import { describe, expect, it } from "vitest";
+import { buildCodexWindowsHookCmd } from "../../platform/hooks-composer/hook-command.js";
 import {
   buildOmaHookCmd,
   type HookVariant,
@@ -120,5 +121,19 @@ describe("buildOmaHookCmd — shell-injection prevention", () => {
     expect(cmd).toContain("'UserPromptSubmit; echo pwned'");
     // The injection does not appear in an unquoted flag+value position.
     expect(cmd).not.toMatch(/--event UserPromptSubmit;/);
+  });
+});
+
+describe("buildCodexWindowsHookCmd", () => {
+  it("invokes Bash with a PowerShell-quoted path and matcher", () => {
+    expect(
+      buildCodexWindowsHookCmd(
+        "C:\\Developer's Work\\.codex\\hooks",
+        "PreToolUse",
+        "Bash|Write",
+      ),
+    ).toBe(
+      "bash -- 'C:/Developer''s Work/.codex/hooks/oma-hook.sh' --vendor 'codex' --event 'PreToolUse' --matcher 'Bash|Write'",
+    );
   });
 });
