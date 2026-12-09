@@ -252,7 +252,7 @@ These signals indicate the bug requires escalation beyond the standard debug loo
 
 ### Signal 1: same fix attempted twice
 
-If the workflow proposes a fix, applies it, and the same error recurs, the problem is deeper than the initial diagnosis. Reassess the cause. If alternatives merit testing and the existing recovery budget permits it, use the **Exploration Loop** in the active workflow (ultrawork, orchestrate, work):
+If the workflow proposes a fix, applies it, and the same error recurs, the problem is deeper than the initial diagnosis. Reassess the cause. If alternatives merit testing and the existing recovery budget permits it, use the **Exploration Loop** in the active workflow (ultrawork, work):
 
 - Generate 2-3 alternative hypotheses for the root cause.
 - Isolate each experiment and preserve its baseline, evidence, and unrelated work.
@@ -260,7 +260,7 @@ If the workflow proposes a fix, applies it, and the same error recurs, the probl
 
 ### Signal 2: multi-domain root cause
 
-The error in the frontend is caused by a backend change that is caused by a database schema migration. When the root cause crosses domain boundaries, escalate to `/work` or `/orchestrate` to involve the relevant domain agents.
+The error in the frontend is caused by a backend change that is caused by a database schema migration. When the root cause crosses domain boundaries, escalate to `/work` to involve the relevant domain agents.
 
 **Example:** Frontend displays "undefined" for user name. Backend returns null for `user.display_name`. Database migration added the column but existing rows have NULL values. Fix requires: database migration (backfill), backend null handling, and frontend fallback display.
 

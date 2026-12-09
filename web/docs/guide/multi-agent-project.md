@@ -28,10 +28,9 @@ The recommended multi-agent workflow has four steps.
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ What happens:
 5. **Review plan with user**: Presents the full plan for confirmation. The workflow will not proceed without explicit user approval.
 6. **Save plan**: Writes the approved plan to `.agents/results/plan-{sessionId}.json` and records a summary in memory.
 
-The output `.agents/results/plan-{sessionId}.json` is the input for both `/work` and `/orchestrate`.
+The output `.agents/results/plan-{sessionId}.json` is the input for `/work`.
 
-### Step 2: /work or /orchestrate for execution
-
-You have two execution paths:
-
-| Aspect | /work | /orchestrate |
-|:-------|:-----------|:-------------|
-| **Interaction** | Interactive (user confirms at each stage) | Automated (runs to completion) |
-| **PM planning** | Built-in (Step 2 runs PM agent) | Loads a plan when present; creates one inline when absent |
-| **User checkpoint** | After plan review (Step 3) | The inline plan still passes its review gate before fan-out |
-| **Persistent mode** | Yes (cannot be terminated until complete) | Yes (cannot be terminated until complete) |
-| **Best for** | First-time use, complex projects needing oversight | Repeat runs, well-defined tasks |
-
-#### /work: interactive multi-agent pipeline
+### Step 2: /work for execution
 
 ```text
 /work
 ```
 
-1. Analyzes the user's request and identifies involved domains.
-2. Runs the PM agent for task decomposition (creates `plan-{sessionId}.json`).
-3. Presents plan for user confirmation. **Blocks until confirmed.**
-4. Spawns agents by priority tier (tier 1 first, then tier 2, and so on), with each same-tier task running in parallel.
-5. Monitors agent progress via memory files.
-6. Runs QA agent review on all deliverables (OWASP Top 10, performance, accessibility, code quality).
-7. If QA finds CRITICAL or HIGH issues, re-spawns the responsible agent with QA findings. Repeats up to 2 times per issue. If the same issue persists, activates the **Exploration Loop**: generates 2-3 alternative approaches, spawns the same agent type with different hypothesis prompts in separate workspaces, QA scores each, and the best result is adopted.
+1. Loads `.agents/results/plan-{sessionId}.json`, or the most recent `plan-*.json`. When no usable plan exists, it creates one through `/plan` with the same session ID; that plan still passes `/plan`'s review gate before any agent starts.
+2. Generates the session ID (`YYYYMMDD-HHmmss`), or reuses the one a caller such as `/oma-mode` passed.
+3. Selects the skill references each task needs and records the tasks: `task-board-{sessionId}.md` in the memory directory, or Orca Tasks with dependencies inside an Orca session. The selected references are coordinator notes; the launcher does not enforce them.
+4. Dispatches agents by priority tier (tier 1 first, then tier 2, and so on), with same-tier tasks in parallel. Each agent gets its task description, API contracts, context, and selected references. Inside Orca every agent is an Orca worker; elsewhere it is a native subagent when the vendor matches, and `oma agent spawn` otherwise.
+5. Waits for results. Inside Orca the coordinator ends its turn and Orca wakes it when a worker reports or asks a question. Elsewhere it uses host completion notifications, or polls changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
+6. Verifies each completed agent: a mechanical self-check, then `verify.sh` for backend, frontend, mobile, qa, debug, and pm agents (other types record `SKIP`), then a QA cross-review (OWASP Top 10, performance, accessibility, code quality). PASS (exit 0) continues; FAIL (exit 1) re-dispatches with error context within the shared recovery budget (default 3 attempts per task, including the original). Retries and exploration hypotheses draw on the same budget; when it is exhausted the task is reported `partial` or `failed`.
+7. Sends CRITICAL and HIGH findings back to the responsible agent, for up to 5 fix cycles. If reactive fixes fail and budget remains, it runs an **Exploration Loop** round: 2-3 alternative approaches in separate workspaces, scored by QA, with the best result adopted.
+8. Collects all `result-{agentId}-{taskId}-{runId}-{sessionId}.md` files and compiles a final report.
 
-#### /orchestrate: automated parallel execution
-
-```text
-/orchestrate
-```
-
-1. Loads `.agents/results/plan-{sessionId}.json`, creating a plan inline through `/plan` when no usable plan exists.
-2. Initializes a session with ID format `session-YYYYMMDD-HHMMSS`.
-3. Selects the skill references each task needs and creates `orchestrator-session-{sessionId}.md` and `task-board-{sessionId}.md` in the memory directory. The selected references are recorded there as coordinator notes; the launcher does not enforce them.
-4. Spawns agents per priority tier, each getting: task description, API contracts, context, and its selected references.
-5. Monitors progress through host completion notifications, or by polling changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
-6. Verifies each completed agent: a mechanical self-check, then `verify.sh` for backend, frontend, mobile, qa, debug, and pm agents (other types record `SKIP`), then a QA cross-review. PASS (exit 0) continues; FAIL (exit 1) re-spawns with error context within the shared recovery budget (default 3 attempts per task, including the original). Retries and exploration hypotheses draw on the same budget; when it is exhausted the task is reported `partial` or `failed`.
-7. Collects all `result-{agentId}-{taskId}-{runId}-{sessionId}.md` files and compiles a final report.
+`/work` is persistent: the session is sent back to work when it tries to stop early, until the run finishes or you say "workflow done". See [Inside Orca](../core-concepts/parallel-execution.md#inside-orca) for what changes when the session runs in Orca.
 
 ### Step 3: agent spawn for CLI-Level agent management
 
@@ -163,7 +139,7 @@ The session ID is used to:
 - Correlate log files in the same directory: `subagent-{session-id}-{agent-id}.log`
 - Group results in `.agents/results/parallel-{timestamp}/`
 
-The session ID is generated at Step 2 of `/orchestrate` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
+The session ID is generated at Step 0 of `/work` and passed to all spawned agents. This ensures all agents, logs, and PID files for a single run can be traced back to one session.
 
 ---
 
@@ -214,7 +190,7 @@ API contracts are the synchronization mechanism between agents. The contract-fir
 
 1. **Contracts are defined before implementation begins.** The `/plan` workflow's Step 3 produces API contracts that are saved to `.agents/results/api-contracts/` (or `docs/plans/contracts/` for durable specs).
 
-2. **Every agent receives its relevant contracts as context.** When `/orchestrate` spawns agents in Step 3, each agent gets "task description, API contracts, relevant context."
+2. **Every agent receives its relevant contracts as context.** When `/work` spawns agents in Step 3, each agent gets "task description, API contracts, relevant context."
 
 3. **Contracts define the interface boundary.** A contract specifies:
    - HTTP method and path
@@ -320,7 +296,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. Rubber-stamping the plan
 
-`/orchestrate` can create a plan through `/plan` inline when no usable plan file exists. The inline plan still goes through `/plan`'s review gate, and the fan-out in the next step follows that approved decomposition. For large multi-domain work, run `/plan` up front so you have a durable tracker in `docs/plans/work/` and room to refine the decomposition before any agent spawns.
+`/work` can create a plan through `/plan` inline when no usable plan file exists. The inline plan still goes through `/plan`'s review gate, and the fan-out in the next step follows that approved decomposition. For large multi-domain work, run `/plan` up front so you have a durable tracker in `docs/plans/work/` and room to refine the decomposition before any agent spawns.
 
 ### 2. Overlapping workspaces
 

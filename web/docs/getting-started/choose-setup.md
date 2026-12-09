@@ -57,7 +57,7 @@ the runtime dependencies before interactive setup.
 | `frontend` | Plan a settings page, then implement its form | `/plan`, `/design`, `/review`, `/debug` |
 | `backend` | Plan an authenticated API endpoint | `/plan`, `/architecture`, `/review`, `/debug` |
 | `research` | Find papers and compare their evidence | Ask for a cited literature search |
-| `all` | Coordinate a feature across UI, API, and data | `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` |
+| `all` | Coordinate a feature across UI, API, and data | `/oma-mode`, `/work`, `/ultrawork` |
 
 The [named presets](https://firstfluke.com/oh-my-agent/docs/getting-started/installation/#presets) are accepted by `--preset`.
 An unknown name, an empty value, or `custom` is rejected before installation.

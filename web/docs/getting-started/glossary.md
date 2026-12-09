@@ -13,7 +13,7 @@ A skill is a domain knowledge package in `.agents/skills/oma-<name>/`. Its `SKIL
 
 ### Workflow
 
-A workflow is a multi-step process defined in `.agents/workflows/<name>.md`. You start one with its slash command, such as `/plan` or `/orchestrate`; where the keyword-detection hook is enabled, a matching trigger phrase can also inject it. Workflows coordinate one or more skills and agents. See [Workflows](../core-concepts/workflows.md) and [Choosing a skill or workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+A workflow is a multi-step process defined in `.agents/workflows/<name>.md`. You start one with its slash command, such as `/plan` or `/work`; where the keyword-detection hook is enabled, a matching trigger phrase can also inject it. Workflows coordinate one or more skills and agents. See [Workflows](../core-concepts/workflows.md) and [Choosing a skill or workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agent definition
 
@@ -33,7 +33,7 @@ The model preset is the `model_preset` value in `.agents/oma-config.yaml`. It de
 
 ### Persistent workflow
 
-A persistent workflow keeps running across turns until its work is done or you deactivate it. The persistent workflows are `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork`, and the deprecated alias `/ralph`, and only an explicit invocation activates persistent mode. While one is active, a hook re-injects `[OMA PERSISTENT MODE: ...]` on each prompt, and the Stop hook blocks the session from ending until a reinforcement limit or staleness timeout is reached. Say `workflow done` to deactivate it. See [Persistent mode mechanics](../core-concepts/workflows.md#persistent-mode-mechanics).
+A persistent workflow keeps running across turns until its work is done or you deactivate it. The persistent workflows are `/oma-mode`, `/work`, and `/ultrawork`, and only an explicit invocation activates persistent mode. While one is active, a hook re-injects `[OMA PERSISTENT MODE: ...]` on each prompt, and the Stop hook blocks the session from ending until a reinforcement limit or staleness timeout is reached. Say `workflow done` to deactivate it. See [Persistent mode mechanics](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop gate
 
@@ -98,7 +98,7 @@ A capability provider is the external tool or service OMA uses for one capabilit
 
 ### Plan
 
-A plan is the machine-readable task breakdown at `.agents/results/plan-<sessionId>.json`, written by `/plan` and consumed by `/orchestrate` and `/work`; `/orchestrate` creates one when no usable plan exists. Each task names its agent, workspace, dependencies, acceptance criteria, and required checks, and run records snapshot this contract. It is unrelated to the per-agent model resolution that `oma doctor --profile` shows, which some pages call an inherited plan. See [/plan](../core-concepts/workflows.md#plan) and [Start a native run](../guide/agent-results-and-resume.md#start-a-native-run).
+A plan is the machine-readable task breakdown at `.agents/results/plan-<sessionId>.json`, written by `/plan` and consumed by `/work`, which creates one when no usable plan exists. Each task names its agent, workspace, dependencies, acceptance criteria, and required checks, and run records snapshot this contract. It is unrelated to the per-agent model resolution that `oma doctor --profile` shows, which some pages call an inherited plan. See [/plan](../core-concepts/workflows.md#plan) and [Start a native run](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT
 

@@ -163,7 +163,7 @@ Claude Code uses a hybrid model beyond simple symlinks:
 .claude/
 ├── skills/
 │   ├── oma-backend/  → ../../.agents/skills/oma-backend  (symlink, domain skill, language-agnostic)
-│   ├── orchestrate/SKILL.md  → ../../../.agents/workflows/orchestrate.md  (symlink, workflow slash command)
+│   ├── work/SKILL.md  → ../../../.agents/workflows/work.md  (symlink, workflow slash command)
 │   └── ...
 ├── agents/
 │   ├── backend-engineer.md         (generated from .agents/agents/backend-engineer.md)

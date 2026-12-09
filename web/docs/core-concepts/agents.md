@@ -961,7 +961,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Orchestration flow
 
-When running a multi-agent workflow (`/orchestrate` or `/work`):
+When running a multi-agent workflow (`/work`):
 
 1. **PM agent** decomposes the request into tasks with numeric priority tiers (`1` = no dependencies; lower tiers run first), dependencies, and acceptance criteria. A valid existing plan is reused
 2. **Session initialized**: session ID generated, per-task references selected, and `orchestrator-session-{sessionId}.md` and `task-board-{sessionId}.md` created in the configured memory store
