@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.5.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.4.0...web-v16.5.0) (2026-12-09)
+
+
+### Features
+
+* **install:** add role install presets ([#1112](https://github.com/first-fluke/oh-my-agent/issues/1112)) ([6b195d1](https://github.com/first-fluke/oh-my-agent/commit/6b195d1301b7b39a5d0ec055047629ea60b23bd8))
+
 ## [16.4.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.3.1...web-v16.4.0) (2026-12-07)
 
 
