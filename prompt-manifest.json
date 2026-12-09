@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.8.0",
-  "releaseDate": "2026-12-09T03:54:06.896Z",
+  "releaseDate": "2026-12-09T09:34:37.847Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -366,8 +366,8 @@
     },
     {
       "path": ".agents/hooks/variants/opencode/index.ts",
-      "sha256": "24d8bde8499e57732bbf606593674038783c45e78d95974c2abcfb24231c23f7",
-      "size": 6211
+      "sha256": "c88780738ef0f7567aa3643547f4af6751994ca057b93000fd4a2e7e75b018fe",
+      "size": 9301
     },
     {
       "path": ".agents/hooks/variants/opencode/oma.ts",
