@@ -46,7 +46,7 @@ Git とマーケットプレイスのインストールは依存なしでリポ�
 
 | ホスト | 読み込むもの | インストール |
 | --- | --- | --- |
-| GitHub Copilot CLI | スキル、MCP サーバー、および `com.github.copilot/` からの 12 個のカスタムエージェント、20 個のワークフローのスラッシュコマンド、6 個のファイル範囲ルール、4 個のライフサイクルフック | `copilot plugin install first-fluke/oh-my-agent`（ルートパッケージをクローン）、生成コピーへの `copilot plugin install /absolute/path/to/codex-plugin`、または `copilot plugin marketplace add first-fluke/oh-my-agent` の後に `copilot plugin install oma@oh-my-agent` |
+| GitHub Copilot CLI | スキル、MCP サーバー、および `com.github.copilot/` からのカスタムエージェント、ワークフローのスラッシュコマンド、ファイル範囲ルール、ライフサイクルフック | `copilot plugin install first-fluke/oh-my-agent`（ルートパッケージをクローン）、生成コピーへの `copilot plugin install /absolute/path/to/codex-plugin`、または `copilot plugin marketplace add first-fluke/oh-my-agent` の後に `copilot plugin install oma@oh-my-agent` |
 | Kiro CLI（Powers） | スキルと MCP サーバー（インストール時にサーバー名は名前空間化される）。マニフェストのキーワードで起動する | 生成コピーへの `kiro-cli powers install /absolute/path/to/codex-plugin`（CLI 2.25 以降）、またはリポジトリ URL での **Add Custom Power → Import power from GitHub** |
 | Qwen Code | `oma` 拡張としてのスキルと MCP サーバー | 生成コピーへの `qwen extensions install /absolute/path/to/codex-plugin --consent` または `qwen extensions link /absolute/path/to/codex-plugin`（Agent Plugins の起点）。素のリポジトリ URL は Qwen の対話式プラグイン選択を開きます。ルートに Claude マーケットプレイスも入っているためです。`qwen extensions install https://github.com/first-fluke/oh-my-agent:oma` は、そのマーケットプレイスの `oma` エントリを非対話で選びます（Qwen のドキュメントでは、その後 Claude マニフェストから変換されます）。 |
 | Hermes Agent | `oma:<skill>` としてのスキルと、stdio / Streamable HTTP の MCP サーバー | `hermes plugins install first-fluke/oh-my-agent --no-enable` の後に `hermes plugins enable oma` |

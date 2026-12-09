@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 
 จากนั้นเปิดเอเจนต์แล้วพิมพ์ `/oma-mode build a TODO app with login`
 
-oh-my-agent (`oma`) เปลี่ยน Claude Code, Codex CLI, Cursor และเอเจนต์เขียนโค้ดอีก 11 ตัวให้เป็นทีม ผู้วางแผนแบ่งงาน วิศวกรสร้างแบบขนาน ผู้รีวิวตรวจผลลัพธ์ และผู้ดีบักแก้ที่สาเหตุต้นตอ
+oh-my-agent (`oma`) เปลี่ยน Claude Code, Codex CLI, Cursor และเอเจนต์เขียนโค้ดตัวอื่นให้เป็นทีม ผู้วางแผนแบ่งงาน วิศวกรสร้างแบบขนาน ผู้รีวิวตรวจผลลัพธ์ และผู้ดีบักแก้ที่สาเหตุต้นตอ
 
 ## เริ่มจากงานของคุณ
 
@@ -56,12 +56,12 @@ oh-my-agent (`oma`) เปลี่ยน Claude Code, Codex CLI, Cursor แล�
 
 | | สิ่งที่คุณได้ | ลองใช้ |
 |---|---|---|
-| **12 บทบาทผู้เชี่ยวชาญ** | PM, สถาปนิก, วิศวกร backend, frontend, mobile, ฐานข้อมูล และ infra, ผู้รีวิว QA, ผู้ดีบัก, ผู้รีแฟกเตอร์, ผู้ดูแลเอกสาร, นักวิจัย ([รู้จักพวกเขา](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **21 เวิร์กโฟลว์** | คำสั่ง slash ตั้งแต่ `/brainstorm` และ `/plan` ไปจนถึง `/review`, `/debug` และ `/scm` ส่วนโหมด persistent ทั้งห้ายังเริ่มได้เมื่อคำขอธรรมดาเรียกชื่อโหมดนั้น | "ultrawork: add rate limiting" |
-| **32 skill** | ความรู้เฉพาะโดเมนที่โหลดเฉพาะเมื่องานต้องใช้: UI, API, schema, Terraform, CI, ความปลอดภัย, git, observability | โหลดเอง เช่น "add a Terraform S3 bucket" |
+| **บทบาทผู้เชี่ยวชาญ** | PM, สถาปนิก, วิศวกร backend, frontend, mobile, ฐานข้อมูล และ infra, ผู้รีวิว QA, ผู้ดีบัก, ผู้รีแฟกเตอร์, ผู้ดูแลเอกสาร, นักวิจัย ([รู้จักพวกเขา](#meet-the-team)) | `/oma-mode build a TODO app with login` |
+| **เวิร์กโฟลว์** | คำสั่ง slash ตั้งแต่ `/brainstorm` และ `/plan` ไปจนถึง `/review`, `/debug` และ `/scm` ส่วนโหมด persistent ยังเริ่มได้เมื่อคำขอธรรมดาเรียกชื่อโหมดนั้น | "ultrawork: add rate limiting" |
+| **Skill** | ความรู้เฉพาะโดเมนที่โหลดเฉพาะเมื่องานต้องใช้: UI, API, schema, Terraform, CI, ความปลอดภัย, git, observability | โหลดเอง เช่น "add a Terraform S3 bucket" |
 | **ไฟล์ที่คุณเปิดดูได้** | แผนงาน เอกสารดีไซน์ API contract, ADR บันทึกบัค ผลลัพธ์รายเอเจนต์ หลักฐานด้านความปลอดภัย เอกสารอธิบาย HTML และสรุปงาน | `ls .agents/results` |
 | **งานวิจัยและคอนเทนต์** | การค้นหาพร้อมแหล่งอ้างอิง วิจัยตลาด งานวิจัยวิชาการ สไลด์ วิดีโอ MP4 ภาพ เสียงบนเครื่อง และการแปลง PDF/HWP เป็น Markdown | `/video`, `/convert` |
-| **โฟลเดอร์เดียว 14 runtime** | ไดเรกทอรี `.agents/` ที่พกพาไปได้เพียงชุดเดียว ซึ่งถูกเขียนลงไฟล์คอนฟิกของแต่ละ runtime เอง | `oma link cursor` |
+| **โฟลเดอร์เดียว หลาย runtime** | ไดเรกทอรี `.agents/` ที่พกพาไปได้เพียงชุดเดียว ซึ่งถูกเขียนลงไฟล์คอนฟิกของแต่ละ runtime เอง | `oma link cursor` |
 
 **[ติดตั้ง](#install)** · **[5 นาทีแรก](#your-first-5-minutes)** · **[ทีม](#meet-the-team)** · **[ใช้เวิร์กโฟลว์ไหนดี?](#how-the-team-works-together)** · **[ทุกอย่างในชุด](#everything-in-the-box)** · **[ใช้งานร่วมกับ](#works-with)** · **[FAQ](#faq)** · **[เอกสาร](https://firstfluke.com/oh-my-agent/)**
 
@@ -121,7 +121,7 @@ oma install --preset frontend --yes
 
 | Preset | Skill |
 |--------|--------|
-| **All** | **Skill ทั้ง 32 ตัว** (แนะนำ) |
+| **All** | **Skill ทั้งหมด** (แนะนำ) |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack โดยไม่มี mobile และ tf-infra |
 | Fullstack Mobile | Fullstack โดยไม่มี frontend และ tf-infra |
@@ -161,18 +161,18 @@ oma install --preset frontend --yes
 <a id="meet-the-team"></a>
 ## รู้จักทีม
 
-เอเจนต์ของคุณเองเป็นผู้นำทีม ใน `/work`, `/orchestrate` และ `/ultrawork` มันจะส่งงานแต่ละชิ้นให้ผู้เชี่ยวชาญที่เหมาะสม ซึ่งรันเป็น subagent แยกของตัวเอง ส่วน `/plan`, `/architecture` และ `/docs` รันในเซสชันปัจจุบันของคุณด้วย skill ของบทบาทนั้น และ `/review` กับ `/debug` จะเรียกผู้เชี่ยวชาญของตัวเองเข้ามาเมื่องานมีขอบเขตใหญ่ เมื่อบทบาทใดอยู่บน CLI ของผู้ให้บริการรายอื่น `oma agent spawn` จะรันบทบาทนั้นที่นั่น
+เอเจนต์ของคุณเองเป็นผู้นำทีม ใน `/work` และ `/ultrawork` มันจะส่งงานแต่ละชิ้นให้ผู้เชี่ยวชาญที่เหมาะสม ซึ่งรันเป็น subagent แยกของตัวเอง ส่วน `/plan`, `/architecture` และ `/docs` รันในเซสชันปัจจุบันของคุณด้วย skill ของบทบาทนั้น และ `/review` กับ `/debug` จะเรียกผู้เชี่ยวชาญของตัวเองเข้ามาเมื่องานมีขอบเขตใหญ่ เมื่อบทบาทใดอยู่บน CLI ของผู้ให้บริการรายอื่น `oma agent spawn` จะรันบทบาทนั้นที่นั่น เมื่ออยู่ใน [Orca](https://github.com/stablyai/orca) ผู้เชี่ยวชาญทุกคนจะทำงานเป็น Orca worker แทน บน vendor ที่ตั้งค่าไว้สำหรับบทบาทนั้น
 
 | ผู้เชี่ยวชาญของคุณ | skill ที่ใช้ | เรียกใช้ด้วย | สิ่งที่ทิ้งไว้ |
 |---|---|---|---|
 | **ผู้จัดการผลิตภัณฑ์** (`pm-planner`) | oma-pm | `/plan` | JSON แผนงานและ tracker ใน `docs/plans/work/` สำหรับงานระดับ Medium และ Complex (คำขอระดับ Simple จะได้คำแนะนำโดยตรง) |
 | **สถาปนิก** (`architecture-reviewer`) | oma-architecture | `/architecture` | ADR หรือคำแนะนำใน `.agents/results/architecture/` |
-| **วิศวกร backend, frontend, mobile, ฐานข้อมูล และ infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | โค้ด เทสต์ และไฟล์ `result-<agent>` หนึ่งไฟล์ต่องาน |
+| **วิศวกร backend, frontend, mobile, ฐานข้อมูล และ infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | โค้ด เทสต์ และไฟล์ `result-<agent>` หนึ่งไฟล์ต่องาน |
 | **ผู้รีวิว QA** (`qa-reviewer`) | oma-qa | `/review` | ผลการตรวจที่จัดลำดับจาก CRITICAL ถึง LOW แต่ละข้อมี file:line และโค้ดแก้ไข |
 | **ผู้ดีบัก** (`debug-investigator`) | oma-debug | `/debug` | การแก้ไขขั้นต่ำ regression test และบันทึกบัคใน `.agents/results/bugs/` เมื่อจำเป็น |
 
 <details>
-<summary>อีกสามบทบาท และ skill ที่ไม่มีบทบาทประจำ</summary>
+<summary>บทบาทที่เหลือ และ skill ที่ไม่มีบทบาทประจำ</summary>
 
 | ผู้เชี่ยวชาญของคุณ | skill ที่ใช้ | เรียกใช้ด้วย | สิ่งที่ทิ้งไว้ |
 |---|---|---|---|
@@ -191,12 +191,12 @@ oma install --preset frontend --yes
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-แต่ละขั้นส่งไฟล์ต่อให้ขั้นถัดไป `/brainstorm` บันทึกดีไซน์ที่ `/plan` จะอ่าน และ `/plan` เขียนแผนที่ทุกงานมีเอเจนต์ dependency เกณฑ์การยอมรับ และคำสั่งตรวจสอบ `/orchestrate` รันแผนนั้น (โหลด `plan-*.json` ล่าสุด หรือเขียนขึ้นใหม่) ส่วน `/work` และ `/ultrawork` เริ่มด้วยการให้ PM เขียนแผนของตัวเอง ข้ามขั้นไหนที่ไม่ต้องการก็ได้ และทุกขั้นก็ใช้งานแยกเดี่ยวได้เช่นกัน
+แต่ละขั้นส่งไฟล์ต่อให้ขั้นถัดไป `/brainstorm` บันทึกดีไซน์ที่ `/plan` จะอ่าน และ `/plan` เขียนแผนที่ทุกงานมีเอเจนต์ dependency เกณฑ์การยอมรับ และคำสั่งตรวจสอบ `/work` โหลด `plan-*.json` ที่มีอยู่ (หรือให้ PM สร้างขึ้นถ้ายังไม่มี) สั่งวิศวกรทำงานขนานกันทีละ tier ตรวจสอบงานแต่ละชิ้น แล้ววนรอบรีวิวและแก้ไขของ QA ส่วน `/ultrawork` เพิ่มห้าเฟสที่มี gate พร้อมรีวิวแบบแยกอิสระในทุกขั้น ข้ามขั้นไหนที่ไม่ต้องการก็ได้ และทุกขั้นก็ใช้งานแยกเดี่ยวได้เช่นกัน
 
 **ควรให้เวิร์กโฟลว์ไหนสั่งงานทีม?**
 
@@ -204,19 +204,18 @@ oma install --preset frontend --yes
 |---|---|---|
 | บอกเป้าหมายแล้วให้ oma เป็นผู้ขับเคลื่อน | `/oma-mode` | เลือกเส้นทาง รันเส้นทางนั้นโดยไม่ถามว่าจะใช้ตัวไหน และทำต่อจนกว่าผู้ตัดสินที่มีคอนเท็กซ์ใหม่จะให้ผ่านทุกเกณฑ์การเสร็จสิ้น และจะหยุดพร้อมรายงานบางส่วนเมื่อเกณฑ์ติดขัดหรือครบ 5 iteration |
 | แค่แผนงาน | `/plan` | ไฟล์แผนสำหรับงานหลายส่วน หรือคำแนะนำโดยตรงสำหรับงานเล็ก |
-| ฟีเจอร์ที่ครอบคลุมหลายส่วน โดยวางแผน สร้าง และรีวิวจบในการรันครั้งเดียว | `/work` | PM เขียนแผนแล้วแสดงให้คุณดู วิศวกรสร้างแบบขนานทีละ tier จากนั้น QA รีวิวทุกอย่างรวมกัน ผลการตรวจระดับ CRITICAL และ HIGH จะเข้าลูปแก้ไข (สูงสุด 5 รอบ) |
+| ฟีเจอร์ที่ครอบคลุมหลายส่วน หรือรันไฟล์ `/plan` ที่มีอยู่ | `/work` | โหลด `plan-*.json` ที่มีอยู่หรือให้ PM สร้างขึ้น สั่งวิศวกรทำงานขนานกันทีละ tier ตรวจสอบ check ของแต่ละงาน (สูงสุด 3 ครั้ง) แล้ววนรอบรีวิวและแก้ไขของ QA (ข้อค้นพบระดับ CRITICAL และ HIGH สูงสุด 5 รอบ) |
 | การสร้างแบบเดียวกัน แต่มีการรีวิวในทุกขั้น | `/ultrawork` | 5 เฟสที่มี gate (PLAN, IMPL, VERIFY, REFINE, SHIP) พร้อมการรีวิว 12 ครั้ง ทุกการรีวิวรันในเซสชันผู้รีวิวใหม่ |
-| รันแผนที่คุณมีอยู่แล้ว | `/orchestrate` | รันแผนจาก `/plan` ตามที่เขียนไว้ และตรวจแต่ละงานแยกกัน นับว่าเสร็จเฉพาะงานที่ผ่านการตรวจ แต่ละงานลองได้สูงสุด 3 ครั้ง จากนั้นจะถูกทำเครื่องหมายเป็น partial หรือ failed |
 | ทีมที่ทำงานตามเวลาที่ตั้งไว้ | `oma schedule create qa-reviewer "review open PRs" --every 2h` | log แบบ Markdown หนึ่งไฟล์ต่อการรันใน `~/.oma/schedule/runs/<id>/` |
 
-คำสั่ง slash เป็นตัวเริ่มเวิร์กโฟลว์ ส่วนคำขอธรรมดาไม่ได้เริ่มเวิร์กโฟลว์ แต่บน runtime ที่มี prompt hook คำขอนั้นยังได้รับคำแนะนำ skill อยู่ โดยคลังคำสำคัญสูงสุด 11 ภาษาจะจับคู่กับ prompt แล้วชี้ให้เอเจนต์ของคุณใช้ skill ที่ตรงกัน ("run a security audit" จะดึง `oma-qa` เข้ามา) คำแนะนำนี้ไม่มีผลบังคับ และคำสำคัญที่อยู่ในบล็อกโค้ดจะถูกละเว้น
+คำสั่ง slash เป็นตัวเริ่มเวิร์กโฟลว์ ส่วนคำขอธรรมดาไม่ได้เริ่มเวิร์กโฟลว์ แต่บน runtime ที่มี prompt hook คำขอนั้นยังได้รับคำแนะนำ skill อยู่ โดยคลังคำสำคัญหลายภาษาจะจับคู่กับ prompt แล้วชี้ให้เอเจนต์ของคุณใช้ skill ที่ตรงกัน ("run a security audit" จะดึง `oma-qa` เข้ามา) คำแนะนำนี้ไม่มีผลบังคับ และคำสำคัญที่อยู่ในบล็อกโค้ดจะถูกละเว้น
 
-`/oma-mode`, `/work`, `/ultrawork`, `/ralph` และ `/orchestrate` เป็นแบบ **persistent** เมื่อคุณเรียกด้วยชื่อ ไม่ว่าจะเป็นคำสั่ง slash หรือข้อความธรรมดา ("ultrawork: add rate limiting") จากนั้นเมื่อเอเจนต์พยายามหยุดก่อนเวลา มันจะถูกส่งกลับไปทำงานต่อ (สูงสุด 5 ครั้งหรือ 2 ชั่วโมง) จนกว่าคุณจะพูดว่า **"workflow done"** มีเพียงห้าเวิร์กโฟลว์นี้เท่านั้นที่ประโยคธรรมดาเริ่มได้ และต้องเรียกด้วยชื่อเท่านั้น
+`/oma-mode`, `/work` และ `/ultrawork` เป็นแบบ **persistent** เมื่อคุณเรียกด้วยชื่อ ไม่ว่าจะเป็นคำสั่ง slash หรือข้อความธรรมดา ("ultrawork: add rate limiting") จากนั้นเมื่อเอเจนต์พยายามหยุดก่อนเวลา มันจะถูกส่งกลับไปทำงานต่อ (สูงสุด 5 ครั้งหรือ 2 ชั่วโมง) จนกว่าคุณจะพูดว่า **"workflow done"** มีเพียงเวิร์กโฟลว์เหล่านี้เท่านั้นที่ประโยคธรรมดาเริ่มได้ และต้องเรียกด้วยชื่อเท่านั้น
 
 **วัดผลแล้ว แต่มีข้อควรระวัง** ใน[เบนช์มาร์ก](../benchmarks/README.md) (prompt เดียว, Claude Code กับการตั้งค่าส่วนเสริม 5 แบบ รวมถึงแบบไม่มีส่วนเสริม, `claude-opus-4-6`, บิลด์แบบละหนึ่งครั้ง) oma ได้คะแนน 80.6 เทียบกับ 70.7 ของ Claude Code แบบปกติ โดยมีค่าใช้จ่ายสูงกว่า 1.7 เท่า ($4.04 เทียบกับ $2.37) และใช้เวลามากกว่า 1.8 เท่า
 
 <details>
-<summary>เวิร์กโฟลว์ทั้ง 21 ตัว</summary>
+<summary>เวิร์กโฟลว์ทั้งหมด</summary>
 
 | คำสั่ง | หน้าที่ |
 |---------|--------------|
@@ -229,9 +228,7 @@ oma install --preset frontend --yes
 | `/docs` | หา reference ในเอกสารที่เสีย และเสนอแพตช์สำหรับเอกสารที่ diff ไปแตะ |
 | `/explain` | แปลง diff, PR, branch หรือหัวข้อใดๆ เป็นเอกสารอธิบาย HTML แบบอินเทอร์แอกทีฟในไฟล์เดียว |
 | `/oma-mode` | รับเป้าหมาย เลือกเส้นทาง รันเส้นทางนั้น และทำต่อจนกว่าจะบรรลุเป้าหมายหรือถึงขีดจำกัด (persistent) |
-| `/orchestrate` | รันเอเจนต์แบบขนาน ประสานงานผ่านสถานะในไฟล์ และตรวจสอบผลลัพธ์ (persistent) |
 | `/plan` | ย่อยฟีเจอร์เป็นงานที่จัดลำดับความสำคัญแล้วพร้อม API contract |
-| `/ralph` | alias ที่เลิกแนะนำแล้วของ `/oma-mode` (persistent) |
 | `/recap` | สรุปประวัติการสนทนากับ AI ของคุณในหนึ่งวันหรือช่วงเวลาหนึ่ง |
 | `/review` | รีวิวความปลอดภัย (OWASP Top 10) ประสิทธิภาพ accessibility (WCAG 2.2 AA) และคุณภาพโค้ด |
 | `/schedule` | ลงทะเบียนงานเอเจนต์ให้รันซ้ำตามรอบเวลาที่กำหนด |
@@ -240,7 +237,7 @@ oma install --preset frontend --yes
 | `/stack-set` | ตรวจหา tech stack ของคุณและสร้าง reference เฉพาะ stack ให้ domain skill ใช้ |
 | `/ultrawork` | 5 เฟส (PLAN, IMPL, VERIFY, REFINE, SHIP) โดยแต่ละการรีวิวรันในเซสชันผู้รีวิวใหม่ (persistent) |
 | `/video` | เปลี่ยน brief เป็นไฟล์ MP4 ที่เสร็จสมบูรณ์ผ่านไปป์ไลน์ที่ไม่บังคับต้องมีคีย์ |
-| `/work` | ประสานงานเอเจนต์หลายตัวในโปรเจกต์หลายโดเมน โดยมี PM วางแผนและ QA รีวิว (persistent) |
+| `/work` | เวิร์กโฟลว์ทีมหลายเอเจนต์หลัก: โหลดหรือสร้างแผน ให้ผู้เชี่ยวชาญทำงานขนานกัน ตรวจสอบงาน แล้วรัน QA รีวิว (persistent) |
 
 `oma verify triggers` ประเมินตัวตรวจจับด้วยชุดข้อมูล prompt ภาษาอังกฤษและภาษาเกาหลี 212 รายการที่ติดป้ายกำกับไว้ และ CI จะล้มเหลวหากอัตรา false-fire เกิน 10% หรืออัตรา missed-fire เกิน 20% ผลวัดล่าสุด: **0% missed-fire, 0% false-fire** เอกสารอ้างอิงฉบับเต็ม: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)
 
@@ -262,7 +259,7 @@ oma install --preset frontend --yes
 </details>
 
 <details>
-<summary><strong>สร้าง</strong>: domain skill 7 ตัว พร้อม <code>/stack-set</code> เพื่อปรับให้เข้ากับ stack ของคุณ</summary>
+<summary><strong>สร้าง</strong>: domain skill พร้อม <code>/stack-set</code> เพื่อปรับให้เข้ากับ stack ของคุณ</summary>
 
 | Skill | สร้างอะไร |
 |---|---|
@@ -336,7 +333,7 @@ oma install --preset frontend --yes
 
 | Hook | หน้าที่ | วิธีปิด / ขีดจำกัด |
 |---|---|---|
-| เริ่มด้วยคำสำคัญ | เริ่ม `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` หรือ `/ralph` เมื่อคำขอธรรมดาเรียกชื่อเวิร์กโฟลว์นั้น | ข้ามคำถาม ข้อความที่วางมา และบล็อกโค้ด |
+| เริ่มด้วยคำสำคัญ | เริ่ม `/oma-mode`, `/work` หรือ `/ultrawork` เมื่อคำขอธรรมดาเรียกชื่อเวิร์กโฟลว์นั้น | ข้ามคำถาม ข้อความที่วางมา และบล็อกโค้ด |
 | Skill injector | ชี้ให้เอเจนต์ของคุณใช้ skill ที่เหมาะกับ prompt | หยุดชั่วคราวขณะที่ persistent workflow ทำงานอยู่ |
 | Stop gate | ส่ง persistent workflow กลับไปทำงานต่อ เมื่อใช้ `oma goal set --gate test` จะอนุญาตให้หยุดเมื่อสคริปต์นั้นจบด้วย exit code 0 ภายใน 25 วินาที | พูดว่า "workflow done" นอกจากนี้ยังปลดเองหลังบล็อกครบ 5 ครั้งหรือ 2 ชั่วโมง |
 | Refactor guard | ตอนหยุด จะชี้ไฟล์ที่แก้ไขซึ่งยาวเกิน 500 บรรทัดให้ `refactor-engineer` | ต้องเปิดเอง: `refactor_guard.enabled` |
@@ -352,7 +349,7 @@ oma install --preset frontend --yes
 <details>
 <summary><strong>เอเจนต์แบบขนาน เซสชัน และแดชบอร์ด</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` รันบทบาทบน Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi หรือ Qwen Code พร้อม `--isolation worktree` และ `--fallback-vendors` ส่วน `oma agent parallel` รันหลายบทบาทพร้อมกัน เป้าหมาย dispatch ทั้ง 10 รายการนี้เป็นส่วนหนึ่งของการเชื่อมต่อ 14 รายการในตัวติดตั้ง
+- `oma agent spawn <role> "<task>" <sid>` รันบทบาทบน Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi หรือ Qwen Code พร้อม `--isolation worktree` และ `--fallback-vendors` ส่วน `oma agent parallel` รันหลายบทบาทพร้อมกัน เป้าหมาย dispatch เหล่านี้เป็นส่วนหนึ่งของการเชื่อมต่อในตัวติดตั้ง
 - เพิ่ม `--read-only` เพื่อบังคับให้มีข้อจำกัดของ vendor ก่อนเริ่มรัน Codex ใช้ sandbox แบบอ่านอย่างเดียว Claude ใช้ plan mode และ Pi ตัด `edit`, `write`, `bash` และ `powershell` ออก CLI อื่นต้องระบุ `read_only_flag` ให้ชัด ถ้าไม่มี ค่าว่าง หรือเป็น flag ที่รู้ว่าขัดแย้งกัน การ dispatch จะหยุด flag ที่กำหนดเองต้องประกาศว่ารองรับใน CLI หรือ wrapper ของคุณ การตัดเครื่องมือของ Pi ไม่ได้จำกัด extension หรือเครื่องมือ MCP อื่นตามอำเภอใจ และ OMA ไม่ได้เพิ่ม sandbox ของระบบปฏิบัติการ
 - `oma state list --all-projects` และ `oma state get <sid>`: เซสชันและทุก event ที่บันทึกไว้
 - `oma dashboard terminal` / `oma dashboard web`: สถานะเอเจนต์แบบเรียลไทม์ (แดชบอร์ดเว็บ listen เฉพาะ `127.0.0.1`) [คู่มือแดชบอร์ด](../web/docs/guide/dashboard-monitoring.md)
@@ -391,13 +388,13 @@ Serena ให้บริการนำทางโค้ดและวิน�
 <summary><strong>คอนฟิกและราวกันความปลอดภัย</strong></summary>
 
 - `.agents/oma-config.yaml` ไฟล์เดียวที่ผู้ใช้เป็นเจ้าของจะคงอยู่หลังการอัปเดต (มีเพียง `oma update --force` ที่รีเซ็ตมัน) และวาง overlay ส่วนตัวแบบ `.local.yaml` ซ้อนไว้ด้านบนได้ `language` กำหนดภาษาที่ใช้ตอบกลับ
-- กฎของโปรเจกต์ 13 ข้อ (backend, commit, database, debug, design และอื่นๆ) โหลดเป็นกฎเนทีฟใน Claude Code และ Cursor และถูกจัดทำดัชนีไว้ในบล็อก `AGENTS.md` ที่ oma จัดการ ซึ่งเขียนไว้สำหรับ Codex, Qwen Code และ Pi
+- กฎของโปรเจกต์ (backend, commit, database, debug, design และอื่นๆ) โหลดเป็นกฎเนทีฟใน Claude Code และ Cursor และถูกจัดทำดัชนีไว้ในบล็อก `AGENTS.md` ที่ oma จัดการ ซึ่งเขียนไว้สำหรับ Codex, Qwen Code และ Pi
 - การอัปเดตจะเก็บข้อมูลสำรองของคอนฟิกและการ migration ไว้ใน `.agents/backup/` ส่วน skill และเวิร์กโฟลว์ที่มาพร้อมแพ็กเกจจะถูกแทนที่ในตำแหน่งเดิม ดังนั้นให้เก็บการแก้ไขในเครื่องไว้นอกไฟล์เหล่านั้น `oma uninstall --dry-run` แสดงสิ่งที่จะถูกลบ ส่วน `first-fluke/oma-update-action@v1` รัน `oma update` ใน CI และเปิด PR
 
 </details>
 
 <details>
-<summary><strong>สกิลทั้ง 32 รายการ</strong></summary>
+<summary><strong>สกิลทั้งหมด</strong></summary>
 
 | สกิล | ทำอะไร |
 |---|---|
@@ -440,7 +437,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 <a id="works-with"></a>
 ## ใช้งานร่วมกับ
 
-เป้าหมายของตัวติดตั้ง 14 ตัว: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode และ ZCode runtime ที่คุณข้ามไปสามารถเชื่อมต่อภายหลังได้ด้วย `oma link <vendor>` แต่ละ runtime มี hook ให้ใช้ต่างกัน ดูเมทริกซ์ฉบับเต็มได้ที่ [เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)
+เป้าหมายของตัวติดตั้ง: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode และ ZCode runtime ที่คุณข้ามไปสามารถเชื่อมต่อภายหลังได้ด้วย `oma link <vendor>` แต่ละ runtime มี hook ให้ใช้ต่างกัน ดูเมทริกซ์ฉบับเต็มได้ที่ [เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)
 
 - **Orca IDE:** [OMA for Orca](../integrations/orca/README.md) เพิ่มแผงด้านข้าง (sidebar) และแอ็กชันใน command palette (Orca 1.4.197 ขึ้นไป โดยเปิดใช้ปลั๊กอินแบบทดลอง)
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](../integrations/dsh/README.md) เชื่อมการตรวจสอบของ OMA ผ่านปลั๊กอิน Cordis ต้องมี `oma` อยู่ใน `PATH`
@@ -548,14 +545,14 @@ Serena ให้บริการนำทางโค้ดและวิน�
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` ใช้ Claude สำหรับ orchestrator, architecture, QA, PM และ docs และใช้ Codex `gpt-6.1-terra` สำหรับบทบาทที่ลงมือ implement จึงต้องมีทั้ง Claude Code และ Codex CLI
+- `mixed` ใช้ Claude สำหรับ architecture, QA, PM และ docs และใช้ Codex `gpt-6.1-terra` สำหรับบทบาทที่ลงมือ implement จึงต้องมีทั้ง Claude Code และ Codex CLI
 - `free` ส่งผ่าน gateway ของ FreeLLMAPI และต้องมี `FREELLM_API_KEY` พร้อมเซิร์ฟเวอร์ที่รันอยู่
 - `kiro` ไม่มีในเมนูของตัวติดตั้ง ให้ตั้งค่าในไฟล์คอนฟิก
 - `oma doctor --profile` แสดงโมเดลที่ resolve แล้วของแต่ละบทบาท

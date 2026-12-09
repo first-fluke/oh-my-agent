@@ -274,7 +274,7 @@ agents:
 oma doctor --profile
 ```
 
-**출력 예시** (축약본: `backend` 오버라이드가 있는 `model_preset: mixed`. 실제 실행에서는 13개 역할이 모두 나열되며, 터미널은 각 섹션을 프레임 안에 그립니다):
+**출력 예시** (축약본: `backend` 오버라이드가 있는 `model_preset: mixed`. 실제 실행에서는 모든 역할이 나열되며, 터미널은 각 섹션을 프레임 안에 그립니다):
 
 ```text
  Profile Health (mixed)

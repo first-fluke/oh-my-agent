@@ -17,6 +17,8 @@ oh-my-agent cung cấp hai dashboard thời gian thực để theo dõi hoạt �
 
 Cả hai dashboard mặc định theo dõi `.agents/state/memories/` dưới thư mục hiện tại. Truyền `--project-root <path>` để theo dõi project khác, hoặc đặt `MEMORIES_DIR` khi file điều phối nằm ở nơi khác. Dashboard không tự fallback về `.serena/memories/`.
 
+Bên trong [Orca](https://github.com/stablyai/orca), agent chạy dưới dạng Orca worker và không ghi file `progress-*`, nên các dashboard này không có gì để hiển thị về chúng. Hãy dùng danh sách worker của Orca (xem [Bên trong Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Dashboard terminal
 
 ```bash
@@ -73,7 +75,7 @@ Với workflow nhiều agent, nên dùng ba pane terminal:
 
 | Pane | Chạy | Mục đích |
 |:-----|:----|:--------|
-| 1. Agent chính | Host CLI của bạn (`claude`, `codex`, `agy`, `qwen`, v.v.), rồi `/orchestrate` hoặc `/work` | Điều khiển workflow |
+| 1. Agent chính | Host CLI của bạn (`claude`, `codex`, `agy`, `qwen`, v.v.), rồi `/work` | Điều khiển workflow |
 | 2. Dashboard | `oma dashboard terminal` (hoặc `oma dashboard web`) | Theo dõi tiến độ thụ động; tự cập nhật, không cần tương tác |
 | 3. Lệnh ad-hoc | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Kiểm tra trạng thái agent, chạy verification, xem stats hoặc debug |
 
@@ -87,7 +89,7 @@ Dashboard đọc thư mục `.agents/state/memories/`. Agent và workflow điề
 
 | Mẫu file | Tạo bởi | Nội dung |
 |:-------------|:----------|:---------|
-| `orchestrator-session.md` | `/orchestrate` Step 2 | Session ID, thời gian bắt đầu, status (RUNNING/COMPLETED/FAILED), version workflow |
+| `orchestrator-session.md` | `/work` Step 2 | Session ID, thời gian bắt đầu, status (RUNNING/COMPLETED/FAILED), version workflow |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Metadata session, tiến độ phase, tóm tắt yêu cầu user |
 | `task-board.md` | Workflow orchestration | Bảng Markdown có assignment, status và task của agent |
 | `progress-{agent}-{task}-{run}-{session}.md` | Mỗi agent được spawn | Các mục `## Turn N` được nối thêm: việc agent đã làm, trạng thái hiện tại, các file đã sửa |

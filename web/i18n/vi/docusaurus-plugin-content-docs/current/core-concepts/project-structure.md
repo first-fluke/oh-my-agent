@@ -11,7 +11,7 @@ Sau khi cài oh-my-agent, project của bạn có hai cây thư mục cốt lõi
 
 ## Cây thư mục tiêu biểu {#representative-directory-tree}
 
-Cây dưới đây trình bày chi tiết tài nguyên dùng chung và các skill domain tiêu biểu. Danh mục hiện tại có 32 thư mục skill; các skill bị lược bỏ dùng cùng mẫu `SKILL.md` kèm các thư mục tùy chọn `resources/`, `stack/` hoặc thư mục riêng của skill. Khi một file được tạo hoặc tùy chọn bị thiếu, hãy coi cây `.agents/` đang chạy là nguồn có thẩm quyền.
+Cây dưới đây trình bày chi tiết tài nguyên dùng chung và các skill domain tiêu biểu. Các skill bị lược bỏ dùng cùng mẫu `SKILL.md` kèm các thư mục tùy chọn `resources/`, `stack/` hoặc thư mục riêng của skill. Khi một file được tạo hoặc tùy chọn bị thiếu, hãy coi cây `.agents/` đang chạy là nguồn có thẩm quyền.
 
 ```text
 your-project/
@@ -188,19 +188,17 @@ your-project/
 │   │           ├── merge-risk.md
 │   │           └── ...
 │   │
-│   ├── workflows/                    ← 20 process definitions
+│   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── orchestrate.md             ← Persistent: automated parallel execution
-│   │   ├── work.md                    ← Persistent: step-by-step coordination
+│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
 │   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── ralph.md                   ← Deprecated alias of oma-mode
 │   │   ├── plan.md / brainstorm.md / architecture.md
 │   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
 │   │   ├── scm.md / stack-set.md / convert.md
 │   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
 │   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
 │   │
-│   ├── agents/                        ← 12 checked-in subagent definitions
+│   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
 │   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
@@ -210,10 +208,8 @@ your-project/
 │   │
 │   ├── results/                       ← Plans, claims, reports, and generated artifacts
 │   ├── state/                         ← Active workflow state files
-│   │   ├── orchestrate-state-{sessionId}.json ← (exists only while the workflow is active)
-│   │   ├── work-state-{sessionId}.json
+│   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── ralph-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
@@ -266,20 +262,19 @@ your-project/
 - `language`: Mã ngôn ngữ phản hồi (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
 - `date_format`: Chuỗi định dạng timestamp (`ISO`, `US` hoặc `EU`; mặc định `ISO`)
 - `timezone`: Định danh múi giờ IANA; giá trị bỏ trống dùng múi giờ hệ thống
-- `model_preset`: Key preset model đang hoạt động (`auto` theo mặc định, hoặc preset cố định/tùy chỉnh)
+- `model_preset`: Key preset model đang hoạt động (`auto` theo mặc định, hoặc một preset built-in cố định)
 - `providers`: Provider capability cho docs, web, code intelligence và semantic memory
 - `auto_update_cli`: Kiểm tra cập nhật chạy nền (mặc định `true`, tắt bằng `false`)
 - `telemetry`: Cho phép telemetry vendor (mặc định `false`)
 - `mcp.devtools_browsers`: Danh sách browser tùy chọn; bỏ trống để giữ entry hiện có
 - `agents`: Override từng agent tùy chọn (object-only `AgentSpec`)
 - `models`: Slug model do người dùng định nghĩa tùy chọn
-- `custom_presets`: Preset do người dùng định nghĩa, có thể có `extends:`
 
 Danh sách này gồm các key phổ biến nhất. Xem [tham chiếu cấu hình](../guide/configuration-reference.md) để biết các key được hỗ trợ, kiểu và giá trị mặc định của chúng, và [ngữ nghĩa oma-config](../guide/oma-config-semantics.md) để biết cách các file `.yaml` và file overlay cục bộ kết hợp với nhau.
 
 ### skills/
 
-Nơi lưu kiến thức chuyên môn của skill. Có 32 thư mục skill cùng tài nguyên `_shared` trong danh mục hiện tại; preset `all` được suy ra từ cây đang chạy này.
+Nơi lưu kiến thức chuyên môn của skill. Ở đây có các thư mục skill cùng tài nguyên `_shared`; preset `all` được suy ra từ cây đang chạy này.
 
 **`_shared/`**: Tài nguyên dùng cho mọi agent:
 - `core/`: Execution policy, rule code-intelligence, định tuyến, tải context, cấu trúc prompt, clarification protocol, context budget, đánh giá độ khó, quality principles, test approach, phát hiện vendor, session metrics, common checklist, lessons learned và API contract template
@@ -293,19 +288,19 @@ Nơi lưu kiến thức chuyên môn của skill. Có 32 thư mục skill cùng 
 
 ### workflows/
 
-20 file Markdown định nghĩa hành vi lệnh slash. Mỗi file gồm:
+Các file Markdown định nghĩa hành vi lệnh slash. Mỗi file gồm:
 - Frontmatter YAML với `description`
 - Phần rule bắt buộc (ngôn ngữ phản hồi, thứ tự bước, yêu cầu MCP tool)
 - Hướng dẫn phát hiện vendor
 - Protocol thực thi từng bước
 - Định nghĩa gate (đối với workflow liên tục)
 
-Workflow liên tục: `oma-mode.md`, `orchestrate.md`, `work.md`, `ultrawork.md` và `ralph.md`.
+Workflow liên tục: `oma-mode.md`, `work.md` và `ultrawork.md`.
 Workflow không persistent gồm `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` và `video.md`.
 
 ### agents/
 
-12 tệp định nghĩa subagent dùng khi spawn agent qua Agent tool (Claude Code) hoặc CLI, cùng setting theo vendor trong `variants/`. Mỗi tệp định nghĩa:
+Các tệp định nghĩa subagent dùng khi spawn agent qua Agent tool (Claude Code) hoặc CLI, cùng setting theo vendor trong `variants/`. Mỗi tệp định nghĩa:
 - Frontmatter: `name`, `description`, `skills` (skill cần tải)
 - Tham chiếu execution protocol (result contract và result file theo run)
 - Tóm tắt kiến trúc
@@ -314,7 +309,7 @@ Workflow không persistent gồm `plan.md`, `brainstorm.md`, `architecture.md`, 
 
 ### plan-\{sessionId\}.json
 
-Được workflow `/plan` tạo ra. Tệp chứa phân rã task có cấu trúc với phân công agent, ưu tiên, dependency và tiêu chí chấp nhận. `/orchestrate` và `/work` sử dụng tệp này. Tracker dễ đọc cho người dùng nằm tại `docs/plans/work/{NNN}-{name}.md` (vòng đời qua field `Status`). Các đề xuất hướng tiếp cận và quyết định được lưu giữ nằm trong `docs/decisions/{NNN}-{name}.md`.
+Được workflow `/plan` tạo ra. Tệp chứa phân rã task có cấu trúc với phân công agent, ưu tiên, dependency và tiêu chí chấp nhận. `/work` sử dụng tệp này. Tracker dễ đọc cho người dùng nằm tại `docs/plans/work/{NNN}-{name}.md` (vòng đời qua field `Status`). Các đề xuất hướng tiếp cận và quyết định được lưu giữ nằm trong `docs/decisions/{NNN}-{name}.md`.
 
 ### state/
 
@@ -447,7 +442,7 @@ Bạn có thể chạy bất kỳ chuỗi handler nào với payload thật mà 
 
 ```bash
 # Inspect what keyword-detector injects for a given prompt
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a pre_tool block (Bash tool)

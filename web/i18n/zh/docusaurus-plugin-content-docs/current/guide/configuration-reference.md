@@ -44,16 +44,16 @@ oma doctor --profile
 | `timezone` | IANA 名称 | system time zone | 计划任务和报告使用的日期。 |
 | `auto_update_cli` | boolean | `true` | 后台 CLI 版本检查；使用 `false` 退出。 |
 | `telemetry` | boolean | `false` | 安装、更新和链接协调时使用的供应商遥测选择。 |
-| `model_preset` | 非空字符串 | 新模板中为 `auto` | 内置或自定义模型预设。`OMA_MODEL_PRESET` 可为单个进程覆盖它。 |
+| `model_preset` | 非空字符串 | 新模板中为 `auto` | `auto`、内置模型预设或 `providers.<name>` 键。`OMA_MODEL_PRESET` 可为单个进程覆盖它。 |
 | `free` | `base_url`、`api_key_env`、`model` | unset | `providers.free` 的旧写法（其中 `model` 即 `default_model`）；仍会被读取，`oma update` 会把它移走。 |
 | `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`；`brave`、`exa`、`honcho` 凭据区块；其他任意 `<name>` → LLM 提供方对象 | `context7`、`native`、`serena`、`block`、`agentmemory`；无凭据或 LLM 提供方 | 选择文档、搜索、代码智能和语义内存提供方，保存它们的凭据引用，并声明智能体可以经其路由的 LLM 端点。请参阅[提供方](#providers)。 |
 | `brave`、`exa`、`honcho` | 与 `providers` 下相同 | unset | `providers.brave`、`providers.exa` 和 `providers.honcho` 的旧顶层写法；仍会被读取，`oma update` 会把它们移走。 |
-| `agents` | 智能体 ID → `model`，可选的 `effort`、`thinking`、`memory`；`default` → `cli`、`effort`、`thinking`、`memory` | 预设解析；`default.cli` 回退为 `claude`（提供方路由时为 `codex`） | 在所选预设之上应用的每个智能体覆盖。`effort` 为 `none`、`low`、`medium`、`high` 或 `xhigh`；`memory` 为 `user`、`project` 或 `local`。`agents.default` 为每个未自行设置这些字段的角色填入它们，它的 `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` 之一）就是没有其他方式选定供应商时使用的供应商：`auto` 下未检测到运行时，或提供方路由在 `--vendor`、`OMA_RUNTIME_VENDOR` 和检测到的运行时之后。`<provider>/<model-id>` 形式的模型会把该角色路由到对应的 LLM 提供方。 |
-| `models` | 模型 slug → CLI 映射 | unset | 支持的供应商 CLI 的内联模型定义。 |
-| `custom_presets` | 预设 → description，可选的 `extends`、`agent_defaults` | unset | 用户定义的预设；`extends` 可以继承内置预设。 |
+| `agents` | 智能体 ID → `model`，可选的 `effort`、`thinking`、`memory`；`default` → `cli`、`effort`、`thinking`、`memory` | 预设解析；`default.cli` 回退为 `claude`（提供方路由时为 `codex`） | 在所选预设之上应用的每个智能体覆盖。`effort` 为 `none`、`low`、`medium`、`high` 或 `xhigh`；`memory` 为 `user`、`project` 或 `local`。`agents.default` 为每个未自行设置这些字段的角色填入它们，它的 `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` 之一）仅由 `oma agent spawn` 读取，是没有其他方式选定供应商时使用的供应商：`auto` 下未检测到运行时，或提供方路由在 `--vendor`、`OMA_RUNTIME_VENDOR` 和检测到的运行时之后。`<provider>/<model-id>` 形式的模型会把该角色路由到对应的 LLM 提供方。 |
+| `models` | 模型 slug → CLI 映射 | unset | 支持的供应商 CLI 的内联模型定义。`cli_model` 和 `supports.native_dispatch_from` 仅由 `oma agent spawn` 读取。 |
+| `custom_presets`, `agents.orchestrator` | 任意 | 忽略 | 已移除。两个键都不再读取；仍包含它们的文件照常解析，`oma doctor` 会指出该键。请使用 `auto` 或内置 `model_preset`，并把差异写在 `agents.<id>` 中。 |
 | `vendors` | 所选供应商 ID 的 `string[]` | 缺省时：`oma link` 使用所有可链接供应商，`oma update` 使用项目目录已存在的供应商 | 选择 `oma install` 和 `oma update` 投影哪些供应商集成。调度能力映射位于托管编排配置中，请参阅[供应商选择和调度元数据](#vendor-selection-and-dispatch-metadata)。 |
 | `default_cli` | 供应商 ID | unset | `agents.default.cli` 的旧写法；仍会被读取，`oma update` 会把它移走。 |
-| `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次智能体生成前检查已记录的 token 用量和生成次数限制；请参阅[会话配额上限](#session-quota-caps)。 |
+| `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 每个省略的维度都不设上限 | 在下一次 `oma agent spawn` 前检查已记录的 token 用量和生成次数限制；原生子智能体和 Orca worker 不计入。请参阅[会话配额上限](#session-quota-caps)。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 支持的终端宿主自动启用，`false`，`1400` | 比较原生文件编辑前后的 Serena 诊断；请参阅[诊断反馈](#diagnostic-feedback)。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude` | `false`、`true`、`[]` | `oma docs verify` 的行为和扫描排除项。 |
 | `serena` | `mode: bridge\|stdio`、`auto_update` | `bridge`、`true` | Serena MCP 传输和更新行为。 |
@@ -158,7 +158,7 @@ honcho:
 
 ### 会话配额上限 {#session-quota-caps}
 
-`session.quota_cap` 是部分映射。每个字段都可省略；省略的字段不会限制对应维度。值必须是不带 `_` 分隔符的非负整数（YAML 会把 `2_000_000` 读作字符串，导致该维度不设上限）。`per_vendor` 将调度供应商 ID（例如 `claude`、`codex` 或 `antigravity`）映射到 token 预算：
+`session.quota_cap` 是部分映射。它只统计 `oma agent spawn` 运行：原生子智能体和 Orca worker 不计入，也不受限制。每个字段都可省略；省略的字段不会限制对应维度。值必须是不带 `_` 分隔符的非负整数（YAML 会把 `2_000_000` 读作字符串，导致该维度不设上限）。`per_vendor` 将调度供应商 ID（例如 `claude`、`codex` 或 `antigravity`）映射到 token 预算：
 
 ```yaml
 session:
@@ -176,7 +176,7 @@ OMA 在一次运行开始时预留输入 token 估算。运行结束后，如果
 
 ### 会话执行预算 {#session-execution-budget}
 
-设置 `session.execution`，为 OMA 管理的 CLI 调度和验证限制经过的时间。使用正数 `timeout_seconds`，或带时区的 ISO 8601 `deadline`：
+设置 `session.execution`，为 OMA 管理的 CLI 调度和验证限制经过的时间（即 `oma agent spawn` 和下面的命令；原生子智能体和 Orca worker 不受限制）。使用正数 `timeout_seconds`，或带时区的 ISO 8601 `deadline`：
 
 ```yaml
 session:
@@ -236,7 +236,7 @@ vendors:
 | `isolation_env` | `NAME=value` 字符串 | 可选的环境赋值；不安全的加载器/解释器键会被拒绝，`$$` 会展开为当前进程 ID。 |
 | `isolation_flags` | shell 风格的参数字符串 | 拆分为 argv token 的额外隔离参数。 |
 
-托管能力文件由 OMA 更新重新生成。模型选择请编辑用户拥有的 `agents`、`models` 和 `custom_presets` 键；只有在维护托管编排数据或调试供应商适配器时才使用此能力映射。旧模板中注释的 `vendors.pi` 对象属于回退元数据，不能替代所选供应商列表或托管调度注册表。
+托管能力文件由 OMA 更新重新生成。模型选择请编辑用户拥有的 `agents` 和 `models` 键；只有在维护托管编排数据或调试供应商适配器时才使用此能力映射。旧模板中注释的 `vendors.pi` 对象属于回退元数据，不能替代所选供应商列表或托管调度注册表。
 
 ## 常见修改 {#common-changes}
 

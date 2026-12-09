@@ -46,7 +46,7 @@ Git과 마켓플레이스 설치는 의존성 없이 저장소를 클론하므�
 
 | 호스트 | 로드 대상 | 설치 |
 | --- | --- | --- |
-| GitHub Copilot CLI | 스킬, MCP 서버, 그리고 `com.github.copilot/`에서 커스텀 에이전트 12개, 워크플로우 슬래시 명령 20개, 파일 범위 규칙 6개, 라이프사이클 훅 4개 | `copilot plugin install first-fluke/oh-my-agent`(루트 패키지를 클론), 생성된 사본에 대한 `copilot plugin install /absolute/path/to/codex-plugin`, 또는 `copilot plugin marketplace add first-fluke/oh-my-agent` 다음 `copilot plugin install oma@oh-my-agent` |
+| GitHub Copilot CLI | 스킬, MCP 서버, 그리고 `com.github.copilot/`에서 커스텀 에이전트, 워크플로우 슬래시 명령, 파일 범위 규칙, 라이프사이클 훅 | `copilot plugin install first-fluke/oh-my-agent`(루트 패키지를 클론), 생성된 사본에 대한 `copilot plugin install /absolute/path/to/codex-plugin`, 또는 `copilot plugin marketplace add first-fluke/oh-my-agent` 다음 `copilot plugin install oma@oh-my-agent` |
 | Kiro CLI (Powers) | 스킬과 MCP 서버(설치 시 서버 이름에 네임스페이스가 붙음). 매니페스트 키워드로 활성화 | 생성된 사본에 대한 `kiro-cli powers install /absolute/path/to/codex-plugin`(CLI 2.25+), 또는 저장소 URL로 **Add Custom Power → Import power from GitHub** |
 | Qwen Code | `oma` 확장으로서의 스킬과 MCP 서버 | 생성된 사본에 대한 `qwen extensions install /absolute/path/to/codex-plugin --consent` 또는 `qwen extensions link /absolute/path/to/codex-plugin`(Agent Plugins origin). 저장소 URL만 주면 루트에 Claude 마켓플레이스도 있으므로 Qwen의 대화형 플러그인 선택기가 열립니다. `qwen extensions install https://github.com/first-fluke/oh-my-agent:oma`는 그 마켓플레이스의 `oma` 항목을 비대화형으로 선택합니다(Qwen 문서에 따르면 이후 Claude 매니페스트에서 변환됨). |
 | Hermes Agent | `oma:<skill>` 형태의 스킬과 stdio / Streamable HTTP MCP 서버 | `hermes plugins install first-fluke/oh-my-agent --no-enable` 다음 `hermes plugins enable oma` |

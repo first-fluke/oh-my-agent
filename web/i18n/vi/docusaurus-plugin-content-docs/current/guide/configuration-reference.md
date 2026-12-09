@@ -49,16 +49,16 @@ Các khóa sau được runtime schema hiện tại hoặc consumer OMA được
 | `timezone` | tên IANA | múi giờ hệ thống | Thời gian được dùng trong schedule và report. |
 | `auto_update_cli` | boolean | `true` | Kiểm tra phiên bản CLI nền; opt out bằng `false`. |
 | `telemetry` | boolean | `false` | Opt in telemetry của vendor dùng trong install, update và link reconciliation. |
-| `model_preset` | string không rỗng | `auto` trong template mới | Model preset built-in hoặc tùy chỉnh. `OMA_MODEL_PRESET` ghi đè trong một process. |
+| `model_preset` | string không rỗng | `auto` trong template mới | `auto`, một model preset built-in hoặc một key `providers.<name>`. `OMA_MODEL_PRESET` ghi đè trong một process. |
 | `free` | `base_url`, `api_key_env`, `model` | chưa đặt | Cách viết cũ của `providers.free` (`model` ở đó là `default_model`); vẫn được đọc, và `oma update` chuyển nó. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; các section credential `brave`, `exa`, `honcho`; mọi `<name>` khác → object LLM provider | `context7`, `native`, `serena`, `block`, `agentmemory`; không có credential hay LLM provider | Chọn provider documentation, search, code-intelligence và semantic-memory, giữ tham chiếu credential của chúng, và khai báo endpoint LLM mà agent có thể được định tuyến qua. Xem [Providers](#providers). |
 | `brave`, `exa`, `honcho` | như dưới `providers` | chưa đặt | Cách viết cấp cao nhất cũ của `providers.brave`, `providers.exa` và `providers.honcho`; vẫn được đọc, và `oma update` chuyển chúng. |
-| `agents` | agent ID → `model`, tùy chọn `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` fallback về `claude` (`codex` cho route provider) | Override theo agent được áp dụng lên preset đã chọn. `effort` là `none`, `low`, `medium`, `high` hoặc `xhigh`; `memory` là `user`, `project` hoặc `local`. `agents.default` điền các field đó cho mọi role không tự đặt, và `cli` của nó (một trong `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) là vendor được dùng khi không có gì khác chọn: runtime không phát hiện được dưới `auto`, hoặc route provider sau `--vendor`, `OMA_RUNTIME_VENDOR` và runtime đã phát hiện. Model dạng `<provider>/<model-id>` định tuyến role qua LLM provider đó. |
-| `models` | model slug → CLI mapping | chưa đặt | Định nghĩa model inline cho vendor CLI được hỗ trợ. |
-| `custom_presets` | preset → description, tùy chọn `extends`, `agent_defaults` | chưa đặt | Preset do người dùng định nghĩa; `extends` có thể kế thừa built-in. |
+| `agents` | agent ID → `model`, tùy chọn `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` fallback về `claude` (`codex` cho route provider) | Override theo agent được áp dụng lên preset đã chọn. `effort` là `none`, `low`, `medium`, `high` hoặc `xhigh`; `memory` là `user`, `project` hoặc `local`. `agents.default` điền các field đó cho mọi role không tự đặt, và `cli` của nó (một trong `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) chỉ được `oma agent spawn` đọc và là vendor được dùng khi không có gì khác chọn: runtime không phát hiện được dưới `auto`, hoặc route provider sau `--vendor`, `OMA_RUNTIME_VENDOR` và runtime đã phát hiện. Model dạng `<provider>/<model-id>` định tuyến role qua LLM provider đó. |
+| `models` | model slug → CLI mapping | chưa đặt | Định nghĩa model inline cho vendor CLI được hỗ trợ. `cli_model` và `supports.native_dispatch_from` chỉ được `oma agent spawn` đọc. |
+| `custom_presets`, `agents.orchestrator` | bất kỳ | bị bỏ qua | Đã gỡ bỏ. Không key nào được đọc; file vẫn còn key vẫn parse như trước, và `oma doctor` nêu tên key đó. Dùng `auto` hoặc một `model_preset` built-in và đặt phần khác biệt vào `agents.<id>`. |
 | `vendors` | `string[]` gồm vendor ID được chọn | khi thiếu: `oma link` dùng mọi vendor có thể link, `oma update` dùng các vendor đã có thư mục trong project | Chọn vendor integration mà `oma install` và `oma update` project. Capability map cho dispatch nằm trong managed orchestration config; xem [Vendor selection và dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | chưa đặt | Cách viết cũ của `agents.default.cli`; vẫn được đọc, và `oma update` chuyển nó. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | mỗi dimension bị bỏ qua là không giới hạn | Token usage đã ghi và giới hạn spawn được kiểm tra trước agent spawn tiếp theo; xem [Session quota caps](#session-quota-caps). |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | mỗi dimension bị bỏ qua là không giới hạn | Token usage đã ghi và giới hạn spawn được kiểm tra trước `oma agent spawn` tiếp theo; native subagent và Orca worker không được tính. Xem [Session quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | tự động với terminal host được hỗ trợ, `false`, `1400` | So sánh diagnostic Serena trước và sau các lần sửa file native; xem [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | Hành vi và phạm vi loại trừ khi scan của `oma docs verify`. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena MCP transport và hành vi cập nhật. |
@@ -163,7 +163,7 @@ Installer dùng `http://127.0.0.1:8000` làm URL ban đầu khi thiết lập Ho
 
 ### Session quota caps {#session-quota-caps}
 
-`session.quota_cap` là partial map. Mọi trường đều tùy chọn; trường bỏ qua giữ dimension đó không giới hạn. Giá trị phải là non-negative integer viết không có dấu phân cách `_` (YAML đọc `2_000_000` thành string, khiến dimension đó không bị giới hạn). `per_vendor` map dispatch vendor ID như `claude`, `codex` hoặc `antigravity` tới token budget:
+`session.quota_cap` là partial map. Nó chỉ tính các lần chạy `oma agent spawn`: native subagent và Orca worker không được tính hay giới hạn. Mọi trường đều tùy chọn; trường bỏ qua giữ dimension đó không giới hạn. Giá trị phải là non-negative integer viết không có dấu phân cách `_` (YAML đọc `2_000_000` thành string, khiến dimension đó không bị giới hạn). `per_vendor` map dispatch vendor ID như `claude`, `codex` hoặc `antigravity` tới token budget:
 
 ```yaml
 session:
@@ -181,7 +181,7 @@ OMA giữ một ước lượng input-token khi run bắt đầu. Khi có transc
 
 ### Ngân sách thực thi session {#session-execution-budget}
 
-Đặt `session.execution` để giới hạn thời gian đã trôi cho dispatch CLI do OMA quản lý và verification. Dùng một `timeout_seconds` dương hoặc `deadline` ISO 8601 có timezone:
+Đặt `session.execution` để giới hạn thời gian đã trôi cho dispatch CLI do OMA quản lý và verification (`oma agent spawn` và các lệnh bên dưới; native subagent và Orca worker không bị giới hạn). Dùng một `timeout_seconds` dương hoặc `deadline` ISO 8601 có timezone:
 
 ```yaml
 session:
@@ -241,7 +241,7 @@ Managed `.agents/skills/oma-orchestration/config/cli-config.yaml` chứa capabil
 | `isolation_env` | chuỗi `NAME=value` | Environment assignment tùy chọn; unsafe loader/interpreter key bị từ chối và `$$` được mở rộng thành process ID hiện tại. |
 | `isolation_flags` | chuỗi argument kiểu shell | Isolation argument bổ sung, được tách thành token argv. |
 
-Capability file được quản lý sẽ được OMA update tạo lại. Hãy sửa các khóa `agents`, `models` và `custom_presets` do người dùng sở hữu để chọn model; chỉ dùng capability map này khi bảo trì managed orchestration data hoặc debug vendor adapter. Object `vendors.pi` có comment trong template cũ là fallback metadata và không thay thế selected-vendor list hay managed dispatch registry.
+Capability file được quản lý sẽ được OMA update tạo lại. Hãy sửa các khóa `agents` và `models` do người dùng sở hữu để chọn model; chỉ dùng capability map này khi bảo trì managed orchestration data hoặc debug vendor adapter. Object `vendors.pi` có comment trong template cũ là fallback metadata và không thay thế selected-vendor list hay managed dispatch registry.
 
 ## Các thay đổi thường gặp {#common-changes}
 

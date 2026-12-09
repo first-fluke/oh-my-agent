@@ -21,7 +21,7 @@ Ta strona obejmuje:
 3. Konfigurację lokalną i preset FreeLLMAPI (`free`)
 4. Nadpisywanie pojedynczych agentów za pomocą mapy `agents:`
 5. Wstawianie własnych identyfikatorów modeli za pomocą `models:`
-6. Definiowanie własnych presetów przez `custom_presets:` i `extends:`
+6. Odejście od usuniętego klucza `custom_presets:`
 7. Sprawdzanie rozstrzygniętej konfiguracji przez `oma doctor --profile`
 8. Migrację ze starszego `agent_cli_mapping` oraz limity kwot sesji
 9. Dispatch przez pi, OpenCode i Kimi Code CLI
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | Wszystkie agenty używają OpenAI Codex (GPT-6.1 Terra dla większości ról, GPT-6 Luna dla eksploracji) z poziomami effort | Użytkownicy ChatGPT Plus/Pro |
 | `qwen` | Wszystkie agenty używają Qwen Code; pasujące sesje Qwen mogą korzystać z wygenerowanych agentów natywnych, a pozostałe runtime’y używają dispatchu CLI | Lokalne / samodzielnie hostowane wnioskowanie |
 | `kiro` | Wszystkie agenty używają Kiro CLI; Sonnet obsługuje implementację/architekturę, a Haiku orkiestrację/eksplorację | Użytkownicy Kiro |
-| `cursor` | Wszystkie agenty używają Cursor `composer-2.5` (`composer-2.5-fast` dla orkiestratora/qa/pm/docs/explore) | Użytkownicy Cursor Pro / Pro Student |
-| `mixed` | Claude dla orkiestratora, architektury (Opus), qa, pm i docs; Codex GPT-6.1 Terra dla ról implementacyjnych i GPT-6 Luna dla eksploracji | Siła wielu vendorów bez ręcznego zarządzania konfiguracją per agent |
+| `cursor` | Wszystkie agenty używają Cursor `composer-2.5` (`composer-2.5-fast` dla qa/pm/docs/explore) | Użytkownicy Cursor Pro / Pro Student |
+| `mixed` | Claude dla architektury (Opus), qa, pm i docs; Codex GPT-6.1 Terra dla ról implementacyjnych i GPT-6 Luna dla eksploracji | Siła wielu vendorów bez ręcznego zarządzania konfiguracją per agent |
 
 Wbudowane presety są dostarczane w pakiecie CLI i aktualizują się automatycznie po uaktualnieniu `oh-my-agent`. `gemini` jest aliasem zgodności przekierowującym do `antigravity`; nie jest osobnym bieżącym presetem. Nie jest potrzebny lokalny plik presetu.
 
@@ -58,19 +58,19 @@ Stałe presety przypisują poniższe identyfikatory z rejestru. Prefiksy właśc
 
 | Rola | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). Rola, której preset nie wymienia, na przykład `eval`, używa wpisu `orchestrator` tego presetu.
+Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). Rola, której preset nie wymienia, na przykład `eval`, podąża za runtime'em, tak jak przy `auto`.
 
 ---
 
 ## Jak OMA rozstrzyga model i CLI agenta {#how-oma-resolves-an-agents-model-and-cli}
 
-`OMA_MODEL_PRESET`, jeśli jest ustawione, najpierw zastępuje `model_preset` (zobacz [Wczytywanie konfiguracji](/docs/guide/oma-config-semantics#precedence-table)). Następnie resolver wybiera jeden wiersz:
+`OMA_MODEL_PRESET`, jeśli jest ustawione, najpierw zastępuje `model_preset` (zobacz [Wczytywanie konfiguracji](/docs/guide/oma-config-semantics#precedence-table)). O modelu decydują dwa kroki: najpierw nadpisanie `agents.<id>`, potem runtime (`model_preset: auto`) albo wybrany wbudowany preset. Resolver wybiera jeden wiersz:
 
 | `model_preset` | Ustawiono `agents.<id>`? | Model przekazywany do CLI | CLI uruchamiające agenta |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ Wartości w nawiasach to `effort` presetu (Codex) albo `thinking: true` (Qwen). 
 | Dowolny | `model` ma postać `<provider>/<model-id>` dla wpisu `providers.<name>` | `<model-id>`, przekazywany do CLI bez zmian | Reguła vendora z wiersza powyżej; rejestr nie jest konsultowany |
 | `auto` | Nie | Brak. Obowiązują własne ustawienia agenta i sesji vendora. | `--vendor`, w przeciwnym razie obsługiwane `OMA_RUNTIME_VENDOR`, w przeciwnym razie wykryty runtime, w przeciwnym razie `agents.default.cli`, w przeciwnym razie `claude`. Nieobsługiwana wartość jest błędem. |
 | `auto` | Tak | `model` z nadpisania | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
-| Wbudowany, alias albo własny | Nie | Wpis presetu dla roli, w przeciwnym razie wpis `orchestrator` presetu | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
-| Wbudowany, alias albo własny | Tak | Wpis presetu płytko scalony z nadpisaniem (wygrywają pola nadpisania) | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
+| Wbudowany albo alias | Nie | Wpis presetu dla roli. Rola, której preset nie wymienia, jest rozstrzygana tak jak w wierszu `auto` powyżej | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
+| Wbudowany albo alias | Tak | Wpis presetu, jeśli rola go ma, płytko scalony z nadpisaniem (wygrywają pola nadpisania) | `cli` tego modelu, a następnie reguła nadpisania vendora opisana niżej |
 
 Jak pasują do tego pozostałe elementy:
 
-- **Wyszukiwanie presetu.** OMA sprawdza najpierw nazwy wbudowane, potem aliasy (`gemini` przekierowuje do `antigravity` z ostrzeżeniem), a następnie `custom_presets`. Własny preset o nazwie wbudowanej jest ignorowany. Nieznana nazwa zatrzymuje działanie komunikatem `Unknown model_preset "..."`, który wymienia prawidłowe nazwy.
+- **Wyszukiwanie presetu.** OMA sprawdza najpierw nazwy wbudowane, potem aliasy (`gemini` przekierowuje do `antigravity` z ostrzeżeniem). Nieznana nazwa zatrzymuje działanie komunikatem `Unknown model_preset "..."`, który wymienia prawidłowe nazwy. `custom_presets` nie jest już odczytywany; zobacz [Własne presety (usunięte)](#custom-presets).
 - **Wyszukiwanie modelu.** Identyfikator jest wyszukiwany najpierw w `models:`, a potem we wbudowanym rejestrze. Nieznany identyfikator albo specyfikacja z `api_only: true` zatrzymuje dispatch.
 - **Reguła nadpisania vendora.** Gdy `--vendor` albo `OMA_RUNTIME_VENDOR` wskazuje vendora dla wiersza opartego na modelu, `pi` zawsze przejmuje wykonanie (tylko modele rzeczywistych dostawców; zobacz [Dispatch przez pi](#dispatching-through-pi-transport-runtime)). Każdy inny vendor przejmuje je tylko wtedy, gdy jest wymieniony w `supports.native_dispatch_from` modelu. W przeciwnym razie OMA wyświetla ostrzeżenie i zachowuje własne `cli` modelu.
 - **Effort.** `effort` jest pomijany, z ostrzeżeniem, dla modeli, których CLI nie ma flagi effort (Claude Code). Jest zachowywany dla pi, które mapuje go na `--thinking`.
-- **Wartości domyślne.** `agents.default` dostarcza `effort`, `thinking` i `memory` każdej roli, która nie ustawia własnych, w każdym wierszu powyżej, a jego `cli` jest zapasowym vendorem, który wiersze nazywają `agents.default.cli` (starsze `default_cli` najwyższego poziomu nadal jest odczytywane). Nigdy nie dostarcza modelu.
+- **Wartości domyślne.** `agents.default` dostarcza `effort`, `thinking` i `memory` każdej roli, która nie ustawia własnych, w każdym wierszu powyżej, a jego `cli` jest zapasowym vendorem, który wiersze nazywają `agents.default.cli` (starsze `default_cli` najwyższego poziomu nadal jest odczytywane). To `cli` odczytuje tylko `oma agent spawn`. Nigdy nie dostarcza modelu.
 
 ## Automatyczny dispatch
 
@@ -200,7 +200,7 @@ Każdy wpis jest obiektem `AgentSpec`:
 | `thinking` | boolean | Nie | Włącza rozszerzone myślenie (zależne od modelu) |
 | `memory` | `user` \| `project` \| `local` | Nie | Zakres pamięci agenta |
 
-Prawidłowe identyfikatory agentów: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` i `eval`. Wbudowane presety nie definiują `eval`, więc używa on wpisu `orchestrator` presetu, chyba że go nadpiszesz.
+Prawidłowe identyfikatory agentów: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` i `eval`. Wbudowane presety nie definiują `eval`, więc podąża on za runtime'em, chyba że go nadpiszesz.
 
 Scalanie jest płytkie: każde pole nadpisania zastępuje wartość presetu dla tego pola. Pominięte pola zachowują wartość presetu.
 
@@ -208,7 +208,7 @@ Scalanie jest płytkie: każde pole nadpisania zastępuje wartość presetu dla 
 
 ## Wstawianie identyfikatorów modeli {#inlining-model-slugs}
 
-Zarejestruj identyfikatory modeli, których nie ma jeszcze we wbudowanym rejestrze, w `models:`. Po rejestracji odwołuj się do identyfikatora z `agents:` albo `custom_presets:`.
+Zarejestruj identyfikatory modeli, których nie ma jeszcze we wbudowanym rejestrze, w `models:`. Po rejestracji odwołuj się do identyfikatora z `agents:`. `cli_model` i `supports.native_dispatch_from` odczytuje tylko `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -246,38 +246,36 @@ Do zarejestrowanego identyfikatora używanego w `agents:` stosują się dwie reg
 
 ---
 
-## Presety niestandardowe
+## Własne presety (usunięte) {#custom-presets}
 
-Zdefiniuj dodatkowe presety w `custom_presets:`. Użyj `extends:`, aby odziedziczyć wszystkie domyślne ustawienia agentów z wbudowanego presetu i nadpisać tylko agentów, których potrzebujesz.
+`custom_presets:` i jego `extends:` nie są już odczytywane, podobnie jak rola `orchestrator` (`agents.orchestrator`). `oma update` zachowuje `oma-config.yaml` bajt po bajcie, więc te klucze mogą zostać w pliku: są ignorowane, a `oma doctor` wymienia każdy z nich wraz z tym, czego użyć zamiast niego.
+
+Aby uzyskać ten sam efekt, ustaw `model_preset` na wbudowany preset, który rozszerzałeś, i przenieś każdy wpis `agent_defaults` do `agents:`:
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-Bez `extends:` zdefiniuj co najmniej `orchestrator`: każda rola pominięta przez preset używa jego wpisu `orchestrator`. Z `extends:` nadpisywane są tylko wymienione wpisy; reszta jest dziedziczona z bazowego presetu. `extends` może wskazywać preset wbudowany albo inny preset własny, a cykliczny łańcuch jest błędem. Własny preset nazwany tak jak wbudowany (na przykład `claude`) jest ignorowany; wygrywa wbudowany.
+Jeśli `model_preset` nadal wskazuje własny preset, dispatch zatrzymuje się z `Unknown model_preset "..."`, dopóki tego nie zmienisz.
 
 ---
 
 ## `oma doctor --profile`
 
-Uruchom `oma doctor --profile`, aby sprawdzić w pełni rozstrzygniętą macierz modeli po scaleniu domyślnych wartości presetu, `custom_presets` i nadpisań `agents:`.
+Uruchom `oma doctor --profile`, aby sprawdzić w pełni rozstrzygniętą macierz modeli po scaleniu domyślnych wartości presetu i nadpisań `agents:`.
 
 ```bash
 oma doctor --profile
 ```
 
-**Przykładowe wyjście** (skrócone: `model_preset: mixed` z nadpisaniem `backend`; w rzeczywistym uruchomieniu wymienionych jest wszystkie 13 ról, a terminal rysuje każdą sekcję w ramce):
+**Przykładowe wyjście** (skrócone: `model_preset: mixed` z nadpisaniem `backend`; w rzeczywistym uruchomieniu wymienione są wszystkie role, a terminal rysuje każdą sekcję w ramce):
 
 ```text
  Profile Health (mixed)
@@ -289,7 +287,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -313,7 +310,6 @@ Migracja 008 uruchamia się automatycznie podczas `oma install` i `oma update`. 
 | Mieszane vendory | Najczęstszy vendor → `model_preset`; pozostałe → nadpisania w `agents:` |
 | Wartości będące obiektami `AgentSpec` | Przeniesione bez zmian do `agents:` |
 | Zawartość `models.yaml` | Wstawiona do `oma-config.yaml.models` |
-| Dostosowane `defaults.yaml` | Zachowane jako `custom_presets.user-customized` z ostrzeżeniem |
 
 Przed jakimikolwiek zmianami oryginały są kopiowane do `.agents/backup/008-model-preset/<timestamp>-<pid>/` (`~/.oma/backup/008-model-preset/...` dla instalacji globalnej). Migracja jest idempotentna. Jeśli `model_preset` już istnieje, zostaje pominięta.
 
@@ -325,7 +321,7 @@ Po migracji `.agents/config/defaults.yaml`, `.agents/config/models.yaml` i katal
 
 ## Limit kwoty sesji
 
-Dodaj `session.quota_cap` do `oma-config.yaml`, aby ograniczyć niekontrolowane uruchamianie subagentów:
+Dodaj `session.quota_cap` do `oma-config.yaml`, aby ograniczyć niekontrolowane uruchamianie subagentów. Liczy tylko uruchomienia `oma agent spawn`: natywni subagenci i workery Orca nie są liczeni ani ograniczani.
 
 ```yaml
 session:
@@ -352,7 +348,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Można też ustawić `deadline` na znacznik czasu ISO ze strefą czasową. Polecenia `oma agent spawn`, `parallel`, `review`, `resume`, `begin` i `verify` przyjmują też `--timeout-seconds` albo `--deadline`. Najwcześniejszy deadline utrzymuje się przez ponowienia i wznowienie; konfiguracja i kontrole zużywają ten sam budżet. Anulowanie albo timeout blokuje dalsze wykonanie tej sesji. Natywni agenci vendora i zadania powłoki poza zarządzanym CLI potrzebują własnych kontroli hosta. Zakres i zachowanie artefaktów opisuje [Budżet wykonania sesji](/docs/guide/configuration-reference#session-execution-budget).
+Można też ustawić `deadline` na znacznik czasu ISO ze strefą czasową. Polecenia `oma agent spawn`, `parallel`, `review`, `resume`, `begin` i `verify` przyjmują też `--timeout-seconds` albo `--deadline`. Najwcześniejszy deadline utrzymuje się przez ponowienia i wznowienie; konfiguracja i kontrole zużywają ten sam budżet. Anulowanie albo timeout blokuje dalsze wykonanie tej sesji. Natywni agenci vendora, workery Orca i zadania powłoki poza zarządzanym CLI potrzebują własnych kontroli hosta. Zakres i zachowanie artefaktów opisuje [Budżet wykonania sesji](/docs/guide/configuration-reference#session-execution-budget).
 
 ---
 
@@ -380,14 +376,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -399,6 +387,8 @@ Uruchom `oma doctor --profile`, aby potwierdzić rozstrzygnięcie, a potem rozpo
 ---
 
 ## Dispatch przez pi (runtime transportu) {#dispatching-through-pi-transport-runtime}
+
+Transport pi jest używany tylko przez `oma agent spawn`. W Orca worker działa zamiast tego na własnym CLI dostawcy.
 
 [pi](https://github.com/earendil-works/pi) (Earendil) to runtime proxy dla wielu dostawców, a nie właściciel modeli — może uruchamiać dowolny model rzeczywistego dostawcy (Anthropic, OpenAI, Google) przez jedno CLI. OMA traktuje pi jako **warstwę transportu**: `model_preset` i nadpisania `agents:` pozostają dokładnie takie same, a pi staje się CLI wykonującym zadanie danego agenta.
 
@@ -513,7 +503,7 @@ opencode models opencode-go                            # list everything your pl
 - **Uwierzytelnianie:** `opencode auth login` zapisuje dane uwierzytelniające w `~/.local/share/opencode/auth.json`, po jednym wpisie na dostawcę. `oma auth status` / `oma doctor` zgłaszają opencode jako uwierzytelniony, gdy *dowolny* dostawca ma poświadczenie. `oma doctor --profile` natomiast rozróżnia dostawców: każdy wiersz jest sprawdzany względem prefiksu dostawcy zarejestrowanego `cli_model`, więc model z `cli_model: zai-coding-plan/glm-5.3` jest sprawdzany względem poświadczenia `zai-coding-plan`. Wiersz, którego model nie ma zarejestrowanego identyfikatora w postaci `provider/model` w polu `cli_model`, zgłasza `? unknown`, a nie pewny błąd uwierzytelniania.
 - **Generowane pliki:** `oma link` (albo `oma link opencode`) zapisuje jedną personę `.opencode/agents/<id>.md` na agenta oraz most `.opencode/plugins/oma/`. Są generowane z SSOT `.agents/` — nie edytuj ich bezpośrednio; uruchom ponownie `oma link`, aby je wygenerować.
 
-> **Uwaga dotycząca trwałych workflowów:** zdarzenie `session.idle` opencode (jego najbliższy odpowiednik hooka Claude `Stop`) służy tylko do powiadomień i nie może blokować zakończenia sesji. Trwałe workflowy (orchestrate / work / ultrawork) działają więc w opencode z **osłabioną semantyką Stop** — wzmocnienie workflowu następuje przy następnej wiadomości, zamiast utrzymywania otwartej sesji.
+> **Uwaga dotycząca trwałych workflowów:** zdarzenie `session.idle` opencode (jego najbliższy odpowiednik hooka Claude `Stop`) służy tylko do powiadomień i nie może blokować zakończenia sesji. Trwałe workflowy (oma-mode / work / ultrawork) działają więc w opencode z **osłabioną semantyką Stop** — wzmocnienie workflowu następuje przy następnej wiadomości, zamiast utrzymywania otwartej sesji.
 
 ---
 

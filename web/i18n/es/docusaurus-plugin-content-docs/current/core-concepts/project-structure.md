@@ -11,7 +11,7 @@ Después de instalar oh-my-agent, tu proyecto obtiene dos árboles de directorio
 
 ## Árbol de directorios representativo
 
-El árbol siguiente muestra en detalle los recursos compartidos y las habilidades de dominio representativas. El catálogo actual tiene 32 directorios de habilidades; las habilidades omitidas siguen el mismo patrón de `SKILL.md` más `resources/`, `stack/` o un directorio específico de la habilidad, todos opcionales. Trata el árbol activo de `.agents/` como la autoridad cuando un archivo generado u opcional no esté presente.
+El árbol siguiente muestra en detalle los recursos compartidos y las habilidades de dominio representativas. Las habilidades omitidas siguen el mismo patrón de `SKILL.md` más `resources/`, `stack/` o un directorio específico de la habilidad, todos opcionales. Trata el árbol activo de `.agents/` como la autoridad cuando un archivo generado u opcional no esté presente.
 
 ```text
 your-project/
@@ -188,19 +188,17 @@ your-project/
 │   │           ├── merge-risk.md
 │   │           └── ...
 │   │
-│   ├── workflows/                    ← 20 process definitions
+│   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── orchestrate.md             ← Persistent: automated parallel execution
-│   │   ├── work.md                    ← Persistent: step-by-step coordination
+│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
 │   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── ralph.md                   ← Deprecated alias of oma-mode
 │   │   ├── plan.md / brainstorm.md / architecture.md
 │   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
 │   │   ├── scm.md / stack-set.md / convert.md
 │   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
 │   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
 │   │
-│   ├── agents/                        ← 12 checked-in subagent definitions
+│   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
 │   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
@@ -210,10 +208,8 @@ your-project/
 │   │
 │   ├── results/                       ← Plans, claims, reports, and generated artifacts
 │   ├── state/                         ← Active workflow state files
-│   │   ├── orchestrate-state-{sessionId}.json ← (exists only while the workflow is active)
-│   │   ├── work-state-{sessionId}.json
+│   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── ralph-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
@@ -266,20 +262,19 @@ Este es el directorio central. Todo lo que los agentes necesitan vive aquí. Es 
 - `language`: código de idioma de respuesta (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl).
 - `date_format`: cadena de formato de marca de tiempo (`ISO`, `US` o `EU`; predeterminado `ISO`).
 - `timezone`: identificador de zona horaria IANA; los valores omitidos usan la zona horaria del sistema.
-- `model_preset`: clave del preset de modelos activo (`auto` por defecto o un preset fijo/personalizado).
+- `model_preset`: clave del preset de modelos activo (`auto` por defecto o un preset integrado fijo).
 - `providers`: proveedores de capacidades para documentación, web, inteligencia de código y memoria semántica.
 - `auto_update_cli`: comprobación de actualizaciones en segundo plano (predeterminado `true`, se desactiva con `false`).
 - `telemetry`: activación de telemetría del proveedor (predeterminado `false`).
 - `mcp.devtools_browsers`: lista opcional de navegadores; omitirla conserva las entradas existentes.
 - `agents`: sobrescrituras opcionales por agente (`AgentSpec` solo de objeto).
 - `models`: slugs de modelos opcionales definidos por el usuario.
-- `custom_presets`: presets opcionales definidos por el usuario con `extends:` opcional.
 
 Esta lista cubre las claves más comunes. Consulta la [referencia de configuración](../guide/configuration-reference.md) para ver las claves admitidas, sus tipos y valores predeterminados, y la [semántica de oma-config](../guide/oma-config-semantics.md) para saber cómo se combinan los archivos `.yaml` y la sobrecarga local.
 
 ### skills/
 
-Aquí vive la experiencia de las habilidades. En el catálogo actual hay 32 directorios de habilidades además de los recursos `_shared`; el preset `all` se deriva de este árbol activo.
+Aquí vive la experiencia de las habilidades. Contiene los directorios de habilidades además de los recursos `_shared`; el preset `all` se deriva de este árbol activo.
 
 **`_shared/`**: recursos usados por todos los agentes:
 - `core/`: política de ejecución, reglas de inteligencia de código, enrutamiento, carga de contexto, estructura de prompts, protocolo de aclaración, presupuesto de contexto, evaluación de dificultad, principios de calidad, enfoque de pruebas, detección de proveedores, métricas de sesión, lista común de comprobaciones, lecciones aprendidas y plantillas de contratos API.
@@ -293,19 +288,19 @@ Aquí vive la experiencia de las habilidades. En el catálogo actual hay 32 dire
 
 ### workflows/
 
-20 archivos Markdown que definen el comportamiento de los comandos slash. Cada archivo contiene:
+Archivos Markdown que definen el comportamiento de los comandos slash. Cada archivo contiene:
 - frontmatter YAML con `description`.
 - sección de reglas obligatorias (idioma de respuesta, orden de pasos y requisitos de herramientas MCP).
 - instrucciones de detección de proveedores.
 - protocolo de ejecución paso a paso.
 - definiciones de puertas (para flujos de trabajo persistentes).
 
-Flujos de trabajo persistentes: `oma-mode.md`, `orchestrate.md`, `work.md`, `ultrawork.md` y `ralph.md`.
+Flujos de trabajo persistentes: `oma-mode.md`, `work.md` y `ultrawork.md`.
 Los flujos de trabajo no persistentes incluyen `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` y `video.md`.
 
 ### agents/
 
-12 archivos de definición de subagentes que se usan al lanzar agentes mediante la herramienta Agent (Claude Code) o la CLI, además de los ajustes por proveedor en `variants/`. Cada archivo define:
+Archivos de definición de subagentes que se usan al lanzar agentes mediante la herramienta Agent (Claude Code) o la CLI, además de los ajustes por proveedor en `variants/`. Cada archivo define:
 - frontmatter: `name`, `description` y `skills` (qué habilidad cargar).
 - referencia al protocolo de ejecución (contrato de resultados y archivo de resultados del ámbito de la ejecución).
 - resumen de arquitectura.
@@ -314,7 +309,7 @@ Los flujos de trabajo no persistentes incluyen `plan.md`, `brainstorm.md`, `arch
 
 ### plan-\{sessionId\}.json
 
-Generado por el flujo de trabajo `/plan`. Contiene el desglose estructurado con asignaciones de agentes, prioridades, dependencias y criterios de aceptación. `/orchestrate` y `/work` lo consumen. El tracker legible por humanos asociado vive en `docs/plans/work/{NNN}-{name}.md` (su ciclo de vida usa el campo `Status`). Las propuestas de enfoque y las decisiones que se conservan viven en `docs/decisions/{NNN}-{name}.md`.
+Generado por el flujo de trabajo `/plan`. Contiene el desglose estructurado con asignaciones de agentes, prioridades, dependencias y criterios de aceptación. `/work` lo consume. El tracker legible por humanos asociado vive en `docs/plans/work/{NNN}-{name}.md` (su ciclo de vida usa el campo `Status`). Las propuestas de enfoque y las decisiones que se conservan viven en `docs/decisions/{NNN}-{name}.md`.
 
 ### state/
 
@@ -447,7 +442,7 @@ Puedes ejecutar cualquier cadena de handlers contra un payload real sin activar 
 
 ```bash
 # Inspect what keyword-detector injects for a given prompt
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a pre_tool block (Bash tool)

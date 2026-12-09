@@ -57,11 +57,10 @@ Diese Tabelle ist die maßgebliche Liste der installierten Skills. Sie wird von 
 
 ## Dispatch-Rollen {#dispatch-roles}
 
-Die Laufzeit dispatcht nach kanonischer Rolle. Jede Rolle außer `orchestrator` hat genau eine eingecheckte Definition unter `.agents/agents/`, deren `skills:`-Frontmatter die geladenen Skills nennt. Der zuerst aufgeführte Skill ist für die Aufgabe zuständig.
+Die Laufzeit dispatcht nach kanonischer Rolle. Jede Rolle hat genau eine eingecheckte Definition unter `.agents/agents/`, deren `skills:`-Frontmatter die geladenen Skills nennt. Der zuerst aufgeführte Skill ist für die Aufgabe zuständig.
 
 | Rolle | Definitionsdatei | Ebenfalls akzeptiert | Skills |
 |------|-----------------|---------------|--------|
-| `orchestrator` | keine (Laufzeit-Koordinationsrolle) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Orchestrierungs-Ablauf {#orchestration-flow}
 
-Beim Ausführen eines Multi-Agenten-Workflows (`/orchestrate` oder `/work`):
+Beim Ausführen eines Multi-Agenten-Workflows (`/work`):
 
 1. **PM-Agent** zerlegt die Anfrage in Aufgaben mit numerischen Prioritätsstufen (`1` = keine Abhängigkeiten; niedrigere Stufen laufen zuerst), Abhängigkeiten und Akzeptanzkriterien. Ein gültiger bestehender Plan wird wiederverwendet
 2. **Sitzung initialisiert**: Sitzungs-ID generiert, Referenzen pro Aufgabe ausgewählt sowie `orchestrator-session-{sessionId}.md` und `task-board-{sessionId}.md` im konfigurierten Memory-Speicher erstellt
@@ -1001,7 +1000,7 @@ Der Selbstcheck ist rein mechanisch. Designqualität und Akzeptanzkriterien werd
 
 ## Agentendefinitionen {#agent-definitions}
 
-`.agents/agents/` enthält 12 eingecheckte Subagentendefinitionen als Quelle der Wahrheit, eine pro Rolle in der Tabelle [Dispatch-Rollen](#dispatch-roles). Jede Datei legt die Identität des Agenten und `skills:` fest, enthält einen Abschnitt zum Ausführungsprotokoll, der auf die gemeinsame Ausführungsrichtlinie und den Ergebnisvertrag verweist, sowie Domänenregeln; einige ergänzen eine Architektur- oder Prozesszusammenfassung. Sie werden beim Starten von Subagenten über das Task-/Agent-Tool (Claude Code) oder die CLI verwendet, und OMA projiziert sie in die [nativen Agentendefinitionen](#native-agent-files) jeder Laufzeit.
+`.agents/agents/` enthält die eingecheckten Subagentendefinitionen als Quelle der Wahrheit, eine pro Rolle in der Tabelle [Dispatch-Rollen](#dispatch-roles). Jede Datei legt die Identität des Agenten und `skills:` fest, enthält einen Abschnitt zum Ausführungsprotokoll, der auf die gemeinsame Ausführungsrichtlinie und den Ergebnisvertrag verweist, sowie Domänenregeln; einige ergänzen eine Architektur- oder Prozesszusammenfassung. Sie werden beim Starten von Subagenten über das Task-/Agent-Tool (Claude Code) oder die CLI verwendet, und OMA projiziert sie in die [nativen Agentendefinitionen](#native-agent-files) jeder Laufzeit.
 
 ---
 

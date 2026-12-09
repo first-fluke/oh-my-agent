@@ -19,7 +19,7 @@ Xem [Configuration reference](/docs/guide/configuration-reference) để biết 
 3. Cấu hình local và preset FreeLLMAPI (`free`).
 4. Override agent riêng qua map `agents:`.
 5. Khai báo model slug tùy biến qua `models:`.
-6. Định nghĩa custom preset với `custom_presets:` và `extends:`.
+6. Chuyển khỏi key `custom_presets:` đã bị gỡ bỏ.
 7. Xem config đã resolve qua `oma doctor --profile`.
 8. Migration từ `agent_cli_mapping` cũ và session quota cap.
 9. Dispatch qua pi, OpenCode và Kimi Code CLI.
@@ -45,8 +45,8 @@ model_preset: auto
 | `codex` | Mọi agent dùng OpenAI Codex (GPT-6.1 Terra cho phần lớn role, GPT-6 Luna cho explore) với effort level. | Người dùng ChatGPT Plus/Pro |
 | `qwen` | Mọi agent dùng Qwen Code; session Qwen khớp vendor có thể dùng native agent được sinh ra, còn runtime khác dùng CLI dispatch. | Inference local / self-hosted |
 | `kiro` | Mọi agent dùng Kiro CLI; Sonnet xử lý implementation/architecture, Haiku xử lý orchestration/explore. | Người dùng Kiro |
-| `cursor` | Mọi agent dùng Cursor `composer-2.5`, `composer-2.5-fast` cho orchestrator/qa/pm/docs/explore. | Người dùng Cursor Pro / Pro Student |
-| `mixed` | Claude cho orchestrator, architecture (Opus), qa, pm và docs; Codex GPT-6.1 Terra cho các role implementation và GPT-6 Luna cho explore. | Tận dụng thế mạnh nhiều vendor mà không tự quản lý config từng agent |
+| `cursor` | Mọi agent dùng Cursor `composer-2.5`, `composer-2.5-fast` cho qa/pm/docs/explore. | Người dùng Cursor Pro / Pro Student |
+| `mixed` | Claude cho architecture (Opus), qa, pm và docs; Codex GPT-6.1 Terra cho các role implementation và GPT-6 Luna cho explore. | Tận dụng thế mạnh nhiều vendor mà không tự quản lý config từng agent |
 
 Preset built-in ship trong package CLI và tự update khi nâng cấp `oh-my-agent`. `gemini` là compatibility alias chuyển tới `antigravity`, không phải preset riêng hiện tại. Không cần file preset local.
 
@@ -56,19 +56,19 @@ Các fixed preset gán những registry slug sau. Tiền tố owner được lư
 
 | Role | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: true` (Qwen). Role mà preset không liệt kê, như `eval`, dùng entry `orchestrator` của preset đó.
+Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: true` (Qwen). Role mà preset không liệt kê, như `eval`, sẽ theo runtime, giống như với `auto`.
 
 ---
 
 ## Cách OMA resolve model và CLI của một agent {#how-oma-resolves-an-agents-model-and-cli}
 
-`OMA_MODEL_PRESET`, khi được đặt, sẽ thay thế `model_preset` trước tiên (xem [Nạp cấu hình](/docs/guide/oma-config-semantics#precedence-table)). Sau đó resolver chọn một dòng:
+`OMA_MODEL_PRESET`, khi được đặt, sẽ thay thế `model_preset` trước tiên (xem [Nạp cấu hình](/docs/guide/oma-config-semantics#precedence-table)). Hai bước quyết định model: trước hết là override `agents.<id>`, sau đó là runtime (`model_preset: auto`) hoặc preset built-in đã chọn. Resolver chọn một dòng:
 
 | `model_preset` | Có đặt `agents.<id>`? | Model gửi tới CLI | CLI chạy agent |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -77,16 +77,16 @@ Giá trị trong ngoặc là `effort` của preset (Codex) hoặc `thinking: tru
 | Bất kỳ | `model` là `<provider>/<model-id>` cho một entry `providers.<name>` | `<model-id>`, truyền cho CLI nguyên trạng | Quy tắc vendor của dòng phía trên; registry không được tra |
 | `auto` | Không | Không có. Setting agent và session của chính vendor được áp dụng. | `--vendor`, nếu không có thì `OMA_RUNTIME_VENDOR` được hỗ trợ, nếu không có thì runtime phát hiện được, nếu không có thì `agents.default.cli`, nếu không có thì `claude`. Giá trị không được hỗ trợ là lỗi. |
 | `auto` | Có | `model` của override | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
-| Built-in, alias hoặc custom | Không | Entry của preset cho role, nếu không có thì entry `orchestrator` của preset | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
-| Built-in, alias hoặc custom | Có | Entry của preset được shallow-merge với override (field của override thắng) | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
+| Built-in hoặc alias | Không | Entry của preset cho role. Role mà preset không liệt kê được resolve như hàng `auto` ở trên | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
+| Built-in hoặc alias | Có | Entry của preset, nếu role có, được shallow-merge với override (field của override thắng) | `cli` của model đó, sau đó áp dụng quy tắc vendor override bên dưới |
 
 Cách các phần còn lại khớp vào:
 
-- **Tra cứu preset.** OMA kiểm tra tên built-in trước, sau đó đến alias (`gemini` chuyển tới `antigravity` kèm warning), rồi đến `custom_presets`. Custom preset trùng tên built-in bị bỏ qua. Tên không xác định sẽ dừng với `Unknown model_preset "..."`, thông báo này liệt kê các tên hợp lệ.
+- **Tra cứu preset.** OMA kiểm tra tên built-in trước, sau đó đến alias (`gemini` chuyển tới `antigravity` kèm warning). Tên không xác định sẽ dừng với `Unknown model_preset "..."`, thông báo này liệt kê các tên hợp lệ. `custom_presets` không còn được đọc; xem [Custom preset (đã gỡ bỏ)](#custom-presets).
 - **Tra cứu model.** Slug được tra trong `models:` trước, sau đó trong built-in registry. Slug không xác định, hoặc spec có `api_only: true`, sẽ dừng dispatch.
 - **Quy tắc vendor override.** Khi `--vendor` hoặc `OMA_RUNTIME_VENDOR` chỉ định một vendor cho dòng có model, `pi` luôn tiếp quản (chỉ với model của provider thật; xem [Dispatch qua pi](#dispatching-through-pi-transport-runtime)). Vendor khác chỉ tiếp quản nếu được liệt kê trong `supports.native_dispatch_from` của model. Nếu không, OMA cảnh báo và giữ `cli` riêng của model.
 - **Effort.** `effort` bị bỏ, kèm warning, với model mà CLI không có effort flag (Claude Code). Nó được giữ cho pi, vốn map nó sang `--thinking`.
-- **Mặc định.** `agents.default` cung cấp `effort`, `thinking` và `memory` cho mọi role không tự đặt các giá trị đó, ở mọi dòng phía trên, và `cli` của nó là vendor fallback mà các dòng gọi là `agents.default.cli` (`default_cli` cấp cao nhất cũ vẫn được đọc). Nó không bao giờ cung cấp model.
+- **Mặc định.** `agents.default` cung cấp `effort`, `thinking` và `memory` cho mọi role không tự đặt các giá trị đó, ở mọi dòng phía trên, và `cli` của nó là vendor fallback mà các dòng gọi là `agents.default.cli` (`default_cli` cấp cao nhất cũ vẫn được đọc). `cli` này chỉ được `oma agent spawn` đọc. Nó không bao giờ cung cấp model.
 
 ## Auto dispatch {#auto-dispatch}
 
@@ -198,7 +198,7 @@ Mỗi entry là object `AgentSpec`:
 | `thinking` | boolean | Không | Bật extended thinking theo model |
 | `memory` | `user` \| `project` \| `local` | Không | Phạm vi memory của agent |
 
-Agent ID hợp lệ: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` và `eval`. Built-in preset không định nghĩa `eval`, nên nó dùng entry `orchestrator` của preset trừ khi bạn override.
+Agent ID hợp lệ: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` và `eval`. Built-in preset không định nghĩa `eval`, nên nó theo runtime trừ khi bạn override.
 
 Merge là shallow: mỗi field trong override thay field tương ứng của preset. Field không khai báo giữ giá trị preset.
 
@@ -206,7 +206,7 @@ Merge là shallow: mỗi field trong override thay field tương ứng của pre
 
 ## Khai báo model slug inline {#inlining-model-slugs}
 
-Đăng ký model slug chưa có trong built-in registry dưới `models:`. Sau đó dùng slug trong `agents:` hoặc `custom_presets:`.
+Đăng ký model slug chưa có trong built-in registry dưới `models:`. Sau đó dùng slug trong `agents:`. `cli_model` và `supports.native_dispatch_from` chỉ được `oma agent spawn` đọc.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -234,38 +234,36 @@ Hai quy tắc áp dụng cho slug đã đăng ký khi tham chiếu từ `agents:
 
 ---
 
-## Custom preset
+## Custom preset (đã gỡ bỏ) {#custom-presets}
 
-Định nghĩa preset bổ sung trong `custom_presets:`. Dùng `extends:` để kế thừa toàn bộ default agent từ built-in preset và chỉ override agent cần.
+`custom_presets:` và `extends:` của nó không còn được đọc, role `orchestrator` (`agents.orchestrator`) cũng vậy. `oma update` giữ nguyên `oma-config.yaml` từng byte, nên các key này có thể vẫn nằm trong file của bạn: chúng bị bỏ qua, và `oma doctor` nêu tên từng key cùng thứ nên dùng thay thế.
+
+Để có cùng kết quả, đặt `model_preset` thành preset built-in mà bạn đã extend và chuyển từng entry `agent_defaults` sang `agents:`:
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-Không có `extends:`, hãy định nghĩa ít nhất `orchestrator`: mọi role mà preset bỏ qua đều dùng entry `orchestrator` của nó. Có `extends:` thì chỉ entry được liệt kê bị override; phần còn lại kế thừa base preset. `extends` có thể chỉ tới một built-in preset hoặc một custom preset khác, và chuỗi vòng tròn là lỗi. Custom preset đặt tên giống built-in (ví dụ `claude`) bị bỏ qua; built-in thắng.
+Nếu `model_preset` vẫn chỉ tới một custom preset, dispatch dừng với `Unknown model_preset "..."` cho đến khi bạn đổi nó.
 
 ---
 
 ## `oma doctor --profile`
 
-Chạy `oma doctor --profile` để xem ma trận model đã resolve sau khi merge preset default, `custom_presets` và override `agents:`.
+Chạy `oma doctor --profile` để xem ma trận model đã resolve sau khi merge preset default và override `agents:`.
 
 ```bash
 oma doctor --profile
 ```
 
-**Output mẫu** (rút gọn: `model_preset: mixed` với một override `backend`; một lần chạy thật liệt kê cả 13 role, và terminal vẽ mỗi section trong một khung):
+**Output mẫu** (rút gọn: `model_preset: mixed` với một override `backend`; một lần chạy thật liệt kê mọi role, và terminal vẽ mỗi section trong một khung):
 
 ```text
  Profile Health (mixed)
@@ -277,7 +275,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -301,7 +298,6 @@ Migration 008 tự chạy khi gọi `oma install` và `oma update`, chuyển pro
 | Vendor hỗn hợp | Vendor xuất hiện nhiều nhất -> `model_preset`; phần còn lại -> override `agents:` |
 | Giá trị object `AgentSpec` | Chuyển nguyên trạng vào `agents:` |
 | Nội dung `models.yaml` | Inline vào `oma-config.yaml.models` |
-| `defaults.yaml` tùy biến | Giữ dưới dạng `custom_presets.user-customized` kèm warning |
 
 Original được backup vào `.agents/backup/008-model-preset/<timestamp>-<pid>/` trước khi đổi (`~/.oma/backup/008-model-preset/...` với global install). Migration idempotent; nếu `model_preset` đã có, nó bỏ qua.
 
@@ -313,7 +309,7 @@ Sau migration, `.agents/config/defaults.yaml`, `.agents/config/models.yaml` và 
 
 ## Giới hạn quota session
 
-Thêm `session.quota_cap` vào `oma-config.yaml` để giới hạn spawn subagent mất kiểm soát:
+Thêm `session.quota_cap` vào `oma-config.yaml` để giới hạn spawn subagent mất kiểm soát. Nó chỉ tính các lần chạy `oma agent spawn`: native subagent và Orca worker không được tính hay giới hạn.
 
 ```yaml
 session:
@@ -340,7 +336,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Hoặc đặt `deadline` thành timestamp ISO có timezone. Các lệnh `oma agent spawn`, `parallel`, `review`, `resume`, `begin` và `verify` cũng nhận `--timeout-seconds` hoặc `--deadline`. Deadline sớm nhất được giữ qua retry và resume; setup và các check dùng cùng ngân sách. Hủy hoặc timeout chặn thực thi tiếp theo của session đó. Agent native của vendor và job shell ngoài CLI được quản lý cần điều khiển của chính host. Xem [Session execution budget](/docs/guide/configuration-reference#session-execution-budget) về phạm vi và việc giữ artifact.
+Hoặc đặt `deadline` thành timestamp ISO có timezone. Các lệnh `oma agent spawn`, `parallel`, `review`, `resume`, `begin` và `verify` cũng nhận `--timeout-seconds` hoặc `--deadline`. Deadline sớm nhất được giữ qua retry và resume; setup và các check dùng cùng ngân sách. Hủy hoặc timeout chặn thực thi tiếp theo của session đó. Agent native của vendor, Orca worker và job shell ngoài CLI được quản lý cần điều khiển của chính host. Xem [Session execution budget](/docs/guide/configuration-reference#session-execution-budget) về phạm vi và việc giữ artifact.
 
 ---
 
@@ -368,14 +364,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -387,6 +375,8 @@ Chạy `oma doctor --profile` để xác nhận resolution rồi khởi động 
 ---
 
 ## Dispatch qua pi (runtime transport) {#dispatching-through-pi-transport-runtime}
+
+Transport pi chỉ được `oma agent spawn` dùng. Bên trong Orca, worker chạy trên CLI riêng của vendor.
 
 [pi](https://github.com/earendil-works/pi) (Earendil) là proxy runtime nhiều provider, không phải owner model; nó chạy model provider thật như Anthropic, OpenAI và Google qua một CLI. oma coi pi là **transport overlay**: `model_preset` và override `agents:` giữ nguyên, còn pi trở thành CLI thực thi cho agent cụ thể.
 
@@ -500,7 +490,7 @@ opencode models opencode-go                            # list everything your pl
 - **Auth:** `opencode auth login` lưu credential tại `~/.local/share/opencode/auth.json`, mỗi provider một entry. `oma auth status` / `oma doctor` báo opencode authenticated khi bất kỳ provider nào có credential. `oma doctor --profile` phân biệt provider: mỗi dòng kiểm tra prefix provider trong `cli_model` đã đăng ký; model có `cli_model: zai-coding-plan/glm-5.3` được kiểm tra theo credential `zai-coding-plan`. Row không có model với `cli_model` dạng `provider/model` đã đăng ký báo `? unknown` thay vì khẳng định auth fail.
 - **File sinh:** `oma link` hoặc `oma link opencode` ghi persona `.opencode/agents/<id>.md` cho từng agent và bridge `.opencode/plugins/oma/`. Chúng sinh từ SSOT `.agents/`, không sửa trực tiếp; chạy lại `oma link` để tạo lại.
 
-> **Lưu ý workflow liên tục:** event `session.idle` của opencode, gần nhất với hook `Stop` của Claude, chỉ thông báo và không chặn session kết thúc. Vì vậy workflow liên tục (orchestrate / work / ultrawork) chạy với **ngữ nghĩa Stop suy giảm** dưới opencode; reinforcement xảy ra ở message tiếp theo thay vì giữ session mở.
+> **Lưu ý workflow liên tục:** event `session.idle` của opencode, gần nhất với hook `Stop` của Claude, chỉ thông báo và không chặn session kết thúc. Vì vậy workflow liên tục (oma-mode / work / ultrawork) chạy với **ngữ nghĩa Stop suy giảm** dưới opencode; reinforcement xảy ra ở message tiếp theo thay vì giữ session mở.
 
 ---
 

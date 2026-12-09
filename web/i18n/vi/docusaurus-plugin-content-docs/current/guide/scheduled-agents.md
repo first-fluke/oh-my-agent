@@ -38,17 +38,19 @@ oma tự động chọn backend khả dụng. Bạn không cần cấu hình th�
 
 ---
 
-## So sánh: schedule với ralph và Claude /loop {#comparison-schedule-vs-ralph-vs-claude-loop}
+## So sánh: schedule với oma-mode và Claude /loop {#comparison-schedule-vs-oma-mode-vs-claude-loop}
 
 Ba tính năng này đôi khi bị nhầm vì đều liên quan đến “chạy lại sau”. Chúng là các khái niệm khác nhau.
 
 | Tính năng | Trigger | Phạm vi | Sống qua vendor restart? |
 |---|---|---|---|
 | `oma schedule` | Theo thời gian (cron) | Cross-vendor, cấp OS | Có — OS scheduler kích hoạt ngay cả khi không vendor runtime nào mở |
-| `ralph` | Theo hoàn tất (Stop hook loop) | Cross-vendor | Chỉ khi session hiện tại còn hoạt động; ralph là loop “tiếp tục cho đến khi xong”, không phải timer |
+| `oma-mode` | Theo hoàn tất (Stop hook loop) | Cross-vendor | Chỉ khi session hiện tại còn hoạt động; oma-mode là loop “tiếp tục cho đến khi xong”, không phải timer |
 | Claude Code `/loop` | Theo thời gian (cron trong process) | Chỉ runtime Claude | Không — chỉ kích hoạt khi Claude Code đang chạy |
 
-Dùng `schedule` khi muốn job chạy lúc 9 giờ sáng mỗi ngày trong tuần. Dùng `ralph` khi muốn agent tiếp tục lặp đến khi đạt quality bar. Chỉ dùng `/loop` khi đang ở trong Claude Code và không cần khả năng chạy xuyên vendor.
+Dùng `schedule` khi muốn job chạy lúc 9 giờ sáng mỗi ngày trong tuần. Dùng `oma-mode` khi muốn agent tiếp tục lặp đến khi đạt quality bar. Chỉ dùng `/loop` khi đang ở trong Claude Code và không cần khả năng chạy xuyên vendor.
+
+Bên trong [Orca](https://github.com/stablyai/orca), `orca automations` lên lịch các lần chạy agent ngay trong Orca. `oma schedule` vẫn hoạt động ở đó và in một gợi ý trên stderr trỏ tới lệnh ấy, vì job `oma schedule` chạy `oma agent spawn` từ OS scheduler, bên ngoài Orca.
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argument | Bắt buộc | Mô tả |
 |---|---|---|
-| `agent-id` | Có | Agent truyền cho `oma agent spawn`: một canonical ID (`orchestrator`, `architecture`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) hoặc tên definition như `qa-reviewer` hay `backend-engineer`. Giá trị này không được xác thực lúc đăng ký, nên hãy chạy `oma schedule run <id>` một lần sau khi tạo job. |
+| `agent-id` | Có | Agent truyền cho `oma agent spawn`: một canonical ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) hoặc tên definition như `qa-reviewer` hay `backend-engineer`. Giá trị này không được xác thực lúc đăng ký, nên hãy chạy `oma schedule run <id>` một lần sau khi tạo job. |
 | `prompt` | Có | Mô tả task truyền cho agent lúc chạy |
 
 **Options:**

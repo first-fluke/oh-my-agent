@@ -12,7 +12,7 @@ oh-my-agent ergänzt die Agenten-CLIs Ihres Teams um eine vom Repository verwalt
 OMA passt gut, wenn Sie mindestens eines dieser Ziele haben:
 
 - **Mehrere Agenten-Hosts oder Vendors.** `model_preset: auto` verwendet die native Konfiguration der aktuellen Laufzeit. Feste und benutzerdefinierte Presets können Rollen an andere Vendors weiterleiten; `oma agent spawn` übernimmt nicht nativen Dispatch.
-- **Einen wiederholbaren Team-Workflow.** `/oma-mode` nimmt ein Ziel entgegen, wählt die Route und lässt das Ergebnis von einem unabhängigen Judge prüfen, `/work` plant, baut und prüft ein domänenübergreifendes Feature, `/ultrawork` ergänzt in jeder Phase ein isoliertes Review, und `/orchestrate` führt einen bestehenden Plan mit Verifikation pro Aufgabe aus.
+- **Einen wiederholbaren Team-Workflow.** `/oma-mode` nimmt ein Ziel entgegen, wählt die Route und lässt das Ergebnis von einem unabhängigen Judge prüfen, `/work` lädt oder schreibt einen Plan, baut ein domänenübergreifendes Feature parallel mit Verifikation pro Aufgabe und prüft es, und `/ultrawork` ergänzt in jeder Phase ein isoliertes Review.
 - **Vom Repository verwaltete Anweisungen.** Skills, Workflows, Regeln und Agentendefinitionen liegen neben dem Code. `oma link` überträgt die ausgewählten Dateien in unterstützte Vendor-Formate.
 - **Mechanische Prüfungen und dauerhafte Ergebnisse.** Agentenläufe können strukturierte Status- und Ausführungsbelege schreiben, während `oma verify agent <agent-type>` und `oma docs verify` ausdrückliche Prüfungen bereitstellen.
 
@@ -30,7 +30,7 @@ Führen Sie `oma verify agent <agent-type> --workspace <path>` aus, wenn Sie die
 
 Hooks können einen Workflow nur aktivieren, wenn die entsprechende Host-Integration eingeschaltet ist. Native Skill-Routen werden vom Host ausgeführt; Workflow-Routen folgen dem ausgewählten Workflow oder Hook. Eine einfache Eingabe garantiert daher nicht, dass ein bestimmter Skill oder ein bestimmtes Gate läuft.
 
-Optionale Koordinationsgrenzen sind in der [Sitzungs-Quota-Grenze](../guide/configuration-reference.md#session-quota-caps), der [Retry- und Exploration-Schleife von `/orchestrate`](../core-concepts/workflows.md#orchestrate) und der [Workspace-Zuweisung](../core-concepts/parallel-execution.md#workspace-aware-pattern) beschrieben.
+Optionale Koordinationsgrenzen sind in der [Sitzungs-Quota-Grenze](../guide/configuration-reference.md#session-quota-caps), der [Retry- und Exploration-Schleife von `/work`](../core-concepts/workflows.md#work) und der [Workspace-Zuweisung](../core-concepts/parallel-execution.md#workspace-aware-pattern) beschrieben.
 
 ## Der praktische Kompromiss
 
@@ -43,5 +43,5 @@ Die ursprüngliche Diskussion zur Positionierung finden Sie in [Issue #155](http
 - [Schnellstart](./quick-start.md): installieren, die Einrichtung prüfen und eine abgegrenzte Aufgabe ausführen
 - [Wichtige Standardwerte](./important-defaults.md): was der Installer aktiviert und wie Sie es ändern
 - [Installation](./installation.md#presets): ein Skill-Preset wählen, das die geplanten Workflows abdeckt
-- [Workflows](../core-concepts/workflows.md): wann Sie `/oma-mode`, `/work`, `/ultrawork` und `/orchestrate` verwenden
+- [Workflows](../core-concepts/workflows.md): wann Sie `/oma-mode`, `/work` und `/ultrawork` verwenden
 - [Fehlerbehebung](../guide/troubleshooting.md): Lösungen für Probleme mit Installation, Vendors und Hooks

@@ -1,7 +1,7 @@
 ---
 title: Guía de uso
 sidebar_label: Uso de OMA
-description: Guía de uso de OMA para elegir tareas según el lector, con ejemplos de una sola habilidad y de varios dominios, flujos de trabajo, autodetección, los 32 paquetes de habilidades, ejecución CLI en paralelo, dashboards, valores predeterminados y recuperación.
+description: Guía de uso de OMA para elegir tareas según el lector, con ejemplos de una sola habilidad y de varios dominios, flujos de trabajo, autodetección, los paquetes de habilidades, ejecución CLI en paralelo, dashboards, valores predeterminados y recuperación.
 ---
 
 # Cómo usar oh-my-agent
@@ -9,18 +9,18 @@ description: Guía de uso de OMA para elegir tareas según el lector, con ejempl
 ## Inicio rápido
 
 1. Abre tu proyecto en una IDE o CLI con IA compatible (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen u otro host compatible).
-2. El host seleccionado puede cargar [habilidades](../getting-started/glossary.md#skill) desde `.agents/skills/`; los hooks habilitados añaden sugerencias de habilidades a partir de palabras clave en lenguaje natural e inician un [flujo](../getting-started/glossary.md#workflow) solo desde su comando slash o, en el caso de los cinco modos persistentes, desde su nombre.
+2. El host seleccionado puede cargar [habilidades](../getting-started/glossary.md#skill) desde `.agents/skills/`; los hooks habilitados añaden sugerencias de habilidades a partir de palabras clave en lenguaje natural e inician un [flujo](../getting-started/glossary.md#workflow) solo desde su comando slash o, en el caso de los modos persistentes, desde su nombre.
 3. Describe lo que necesitas en lenguaje natural. El host o el flujo seleccionado enruta la tarea a la habilidad correspondiente.
-4. Para trabajo multiagente, usa `/work` u `/orchestrate`.
+4. Para trabajo multiagente, usa `/work`.
 
-Las tareas de un solo dominio no requieren una sintaxis especial. Usa la [guía para elegir habilidades y flujos](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) para elegir entre una habilidad individual, `/oma-mode`, `/work`, `/ultrawork`, `/ralph` y `/orchestrate`. Consulta [Inicio rápido](../getting-started/quick-start.md) para la configuración y [Valores predeterminados importantes](../getting-started/important-defaults.md) antes de cambiar proveedores.
+Las tareas de un solo dominio no requieren una sintaxis especial. Usa la [guía para elegir habilidades y flujos](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) para elegir entre una habilidad individual, `/oma-mode`, `/work` y `/ultrawork`. Consulta [Inicio rápido](../getting-started/quick-start.md) para la configuración y [Valores predeterminados importantes](../getting-started/important-defaults.md) antes de cambiar proveedores.
 
 ## Elige una guía
 
 | Tu tarea | Empieza con | Guía |
 |----------|-------------|------|
 | Un cambio en un dominio | Un prompt normal (enrutamiento de habilidades) | [Una sola habilidad](./single-skill.md) |
-| Una funcionalidad que abarca API, UI, mobile o base de datos | `/work` (paso a paso) u `/orchestrate` (automatizado) | [Proyectos multiagente](./multi-agent-project.md) |
+| Una funcionalidad que abarca API, UI, mobile o base de datos | `/work` | [Proyectos multiagente](./multi-agent-project.md) |
 | Un bug con un mensaje de error | `/debug` junto con el error y los pasos de reproducción | [Corrección de bugs](./bug-fixing.md) |
 | Observar los agentes mientras se ejecutan | `oma dashboard terminal` | [Monitoreo del dashboard](./dashboard-monitoring.md) |
 | Auditar o reanudar resultados de agentes | `oma agent resume SESSION_ID --dry-run` | [Resultados y reanudación](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Qué ocurre:**
 
 1. La solicitud abarca frontend, backend y mobile. El agente host puede usar ese alcance para recomendar una forma de coordinación.
-2. El hook de detección de palabras clave no inicia ningún flujo a partir de esta frase: solo activa `orchestrate`, `ultrawork`, `work` o `ralph`, y solo cuando el prompt nombra el modo. No clasifica la solicitud como multidominio. Usa un comando explícito para seleccionar el flujo que quieres.
+2. El hook de detección de palabras clave no inicia ningún flujo a partir de esta frase: solo activa `oma-mode`, `ultrawork` o `work`, y solo cuando el prompt nombra el modo. No clasifica la solicitud como multidominio. Usa un comando explícito para seleccionar el flujo que quieres.
 
 **Con `/work` (paso a paso con control del usuario):**
 
@@ -248,8 +248,7 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 | Comando | Tipo | Qué hace | Cuándo usarlo |
 |---------|------|----------|---------------|
 | `/oma-mode` | Persistente | Recibe un objetivo, selecciona la ruta, la ejecuta y continúa hasta que se cumple la condición de finalización o se alcanza un límite | Cuando quieres entregar un objetivo en lugar de elegir un flujo |
-| `/orchestrate` | Persistente | Carga o crea un plan y delega la ejecución paralela con monitoreo y verificación | Tareas independientes aptas para coordinación paralela automatizada |
-| `/work` | Persistente | Plan del PM, implementación en paralelo y una sola pasada de QA sobre el resultado completo, dentro del alcance autorizado | Funcionalidades que cruzan dominios, cuando quieres el flujo dirigido por el PM |
+| `/work` | Persistente | Flujo de equipo multiagente canónico: carga un `plan-*.json` existente o crea uno mediante el PM, despacha especialistas en paralelo, verifica las tareas y ejecuta la revisión de QA | Funcionalidades que cruzan dominios o ejecutar un plan de `/plan` |
 | `/ultrawork` | Persistente | Flujo de calidad en 5 fases y 17 pasos con 12 checkpoints de revisión aislados | Entregas de máxima calidad y código crítico para producción |
 | `/plan` | No persistente | Desglose dirigido por PM, contratos de API y artefactos de plan rastreados en `docs/plans/work/` (secuenciales `NNN-name.md`, campo Status para el ciclo de vida) | Antes de trabajo multiagente complejo; funcionalidades complejas con progreso y decisiones registradas |
 | `/brainstorm` | No persistente | Exploración de enfoques con 2-3 propuestas y un borrador en `docs/decisions/` | Antes de comprometerse con un enfoque de implementación |
@@ -267,24 +266,19 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 | `/recap` | No persistente | Resumir trabajo de historiales de herramientas de IA compatibles | Recaps diarios o de períodos |
 | `/schedule` | No persistente | Registrar trabajos recurrentes de agentes | Recaps nocturnos, escaneos o mantenimiento |
 | `/video` | No persistente | Componer vídeos reproducibles desde guion, narración y visuales | Shorts, explainers y demos |
-| `/ralph` | Persistente | Alias obsoleto de `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Ejemplos de autodetección
 
-El hook de palabras clave solo inicia cinco modos persistentes, y solo cuando el prompt nombra el modo. Los demás flujos se inician desde su comando slash.
+El hook de palabras clave solo inicia los modos persistentes, y solo cuando el prompt nombra el modo. Los demás flujos se inician desde su comando slash.
 
 | Escribes | Flujo detectado | Idioma |
 |----------|-----------------|--------|
-| "Orchestrate this deployment." | `/orchestrate` | Inglés |
-| "orquestar este trabajo" | `/orchestrate` | Español |
 | "ultrawork this refactor" | `/ultrawork` | Inglés |
 | "ulw로 고쳐줘" | `/ultrawork` | Coreano |
 | "Switch to work mode for this refactor." | `/work` | Inglés |
 | "work workflow로 진행해줘" | `/work` | Coreano |
-| "ralph this task" | `/ralph` | Inglés |
-| "랄프로 끝까지 해줘" | `/ralph` | Coreano |
 
 Frases como "plan the authentication feature", "fix the login bug", "do everything in parallel" y "don't stop until it's done" no inician ningún flujo.
 
@@ -292,14 +286,14 @@ Frases como "plan the authentication feature", "fix the login bug", "do everythi
 
 | Escribes | Resultado |
 |----------|-----------|
-| "what is orchestrate?" | No se activa ningún flujo (patrón informativo: "what is") |
+| "what is ultrawork?" | No se activa ningún flujo (patrón informativo: "what is") |
 | "explain how /plan works" | No se activa ningún flujo (patrón informativo: "explain") |
 | "어떻게 사용해?" | No se activa ningún flujo (patrón informativo: "어떻게") |
 | "レビューとは何ですか" | No se activa ningún flujo (patrón informativo: "とは") |
 
 ---
 
-## Las 32 habilidades: referencia rápida
+## Todas las habilidades: referencia rápida
 
 El preset `all` del instalador sigue el registro activo. La tabla agrupa cada habilidad actual por su uso principal; una habilidad aún puede coordinarse con otra en una frontera.
 
@@ -438,7 +432,7 @@ A continuación se muestran los problemas comunes. Para mensajes de error, fallo
 | El dashboard muestra "No agents detected yet" | Los agentes aún no han escrito en memoria, o el dashboard observa otro directorio | Espera al primer archivo de progreso; ejecuta desde la raíz del proyecto o pasa `--project-root <path>` |
 | `oma dashboard web` termina con "port 9847 is already in use" | Otro proceso ocupa el puerto | `DASHBOARD_PORT=8080 oma dashboard web` |
 | El informe QA tiene más de 50 problemas | Es normal en la primera revisión de un código grande | Atiende primero CRITICAL y HIGH; documenta MEDIUM/LOW para sprints futuros |
-| Un modo persistente se inicia cuando solo mencionaste su nombre | El prompt nombra `oma-mode`, `orchestrate`, `ultrawork`, `work mode` o `ralph` fuera de una pregunta o de un bloque de código | Di "workflow done" para liberarlo e informa de los falsos disparos para mejorar el sistema |
+| Un modo persistente se inicia cuando solo mencionaste su nombre | El prompt nombra `oma-mode`, `ultrawork` o `work mode` fuera de una pregunta o de un bloque de código | Di "workflow done" para liberarlo e informa de los falsos disparos para mejorar el sistema |
 | El flujo de trabajo persistente no se detiene | El archivo de estado todavía existe | Di "workflow done" en el chat o elimina manualmente el archivo de estado de `.agents/state/` |
 | El agente está bloqueado en una aclaración HIGH | Requisitos demasiado ambiguos | Responde las preguntas concretas del agente y vuelve a ejecutarlo |
 | Las herramientas MCP no funcionan | Serena no está configurado o en ejecución | Ejecuta `oma doctor` para verificar la configuración MCP |

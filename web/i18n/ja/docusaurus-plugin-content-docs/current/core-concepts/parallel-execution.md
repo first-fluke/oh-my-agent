@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | パラメーター | 必須 | 説明 |
 |-----------|----------|-------------|
-| `agent-id` | Yes | 正規のディスパッチロール：`orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | Yes | 正規のディスパッチロール：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | Yes | タスクの説明（引用符で囲んだ文字列またはプロンプトファイルのパス） |
 | `session-id` | Yes | 同じ機能に取り組むエージェントをグループ化します。形式は `session-YYYYMMDD-HHMMSS` または任意の一意な文字列です。 |
 | `options` | No | 下のオプション表を参照してください。 |
@@ -157,6 +157,27 @@ agents:
 | 3 | 有効な `model_preset` のエージェントデフォルト | エージェントロールのプリセット検索 |
 
 `--vendor` フラグが常に優先されます。フラグがない場合は、`agents:` のオーバーライド、プリセットのデフォルト、設定済みのフォールバック CLI の順に確認します。`model_preset: auto` では、現在のランタイムのネイティブ設定がモデルを決めます。
+
+---
+
+## Orca の中で {#inside-orca}
+
+[Orca](https://github.com/stablyai/orca) の中では、oma が実行の中身（ロール、プラン、レビューと judge のルール、エビデンスのレシート）を保ち、Orca がワーカーを実行します。環境に `ORCA_CLI_COMMAND` または `ORCA_TERMINAL_HANDLE` があるセッションを Orca セッションとみなします。どちらも Orca が起動するすべてのエージェントに設定します。この経路を選ぶ oma の設定キーはありません。
+
+| 項目 | Orca の外 | Orca の中 |
+|---|---|---|
+| ディスパッチ | ベンダーが一致すればネイティブサブエージェント、そうでなければ `oma agent spawn` | すべてのエージェントが Orca ワーカーです: `orca orchestration worker-start --agent <vendor>`。設定がモデルを固定している場合は `--model` と `--effort` を付けます。Orca にインストール済みのベンダーならどれでもロールを実行できます |
+| タスクの状態 | `task-board-*.md` と `progress-*.md` ファイル | `orca orchestration task-create --deps` で作成する Orca Task |
+| 待機 | 完了通知、または `oma agent status` と progress ファイルのポーリング | コーディネーターはターンを終了し、ワーカーが `worker_done` を送るか質問すると Orca が起こします。ポーリングはしません |
+| ライブ表示 | `oma dashboard` | Orca 自身のワーカー一覧 |
+| エビデンス | `oma agent begin`/`verify`/`finish` のレシート | 変わりません。各ワーカーが自分でこれらのコマンドを実行し、レシートにはワーカーのベンダーが記録されます |
+| 読み取り専用レビュアー | `oma agent spawn --read-only` | 指示のみ: ワーカーの spec に「do not edit files」と書きます |
+| コストと時間の上限 | `session.quota_cap`、`session.execution` | 適用されません。どちらも `oma agent spawn` の実行だけを数えます |
+| スケジュール | `oma schedule` | `orca automations`。`oma schedule` はそちらを案内するヒントを出します |
+
+Orca の中でも `oma agent spawn` のままのものが 2 つあります。`oma agent batch` のワークリストと、`model_preset: free` のエージェントです。FreeLLMAPI のルーティングは spawn 経路にしかないためです。
+
+エージェントはワーカーの手順を実行時に `orca skills get orchestration` から読むので、インストール済みの Orca バージョンに従います。ルール本体は `.agents/skills/_shared/core/vendor-detection.md`（Dispatch Rule）にあります。
 
 ---
 
@@ -341,5 +362,5 @@ oma dashboard terminal
 - [ダッシュボード監視](../guide/dashboard-monitoring.md)
 - [マルチエージェントプロジェクトガイド](../guide/multi-agent-project.md)
 - [エージェント別モデル](../guide/per-agent-models.md)
-- [/orchestrate ワークフロー](./workflows.md#orchestrate)
+- [/work ワークフロー](./workflows.md#work)
 - [CLI コマンドリファレンス](../cli-interfaces/commands.md)

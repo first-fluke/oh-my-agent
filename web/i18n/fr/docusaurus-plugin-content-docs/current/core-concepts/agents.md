@@ -57,11 +57,10 @@ Ce tableau est la liste de référence des compétences installées. Il est gén
 
 ## Rôles de dispatch {#dispatch-roles}
 
-Le runtime effectue le dispatch par rôle canonique. Chaque rôle, à l’exception d’`orchestrator`, possède une définition suivie dans le dépôt sous `.agents/agents/`, dont le frontmatter `skills:` nomme les compétences qu’elle charge. La première compétence listée est responsable de la tâche.
+Le runtime effectue le dispatch par rôle canonique. Chaque rôle possède une définition suivie dans le dépôt sous `.agents/agents/`, dont le frontmatter `skills:` nomme les compétences qu’elle charge. La première compétence listée est responsable de la tâche.
 
 | Rôle | Fichier de définition | Également accepté | Compétences |
 |------|-----------------------|-------------------|--------|
-| `orchestrator` | aucun (rôle runtime de coordination) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Flux d’orchestration {#orchestration-flow}
 
-Lors d’un workflow multi-agents (`/orchestrate` ou `/work`) :
+Lors d’un workflow multi-agents (`/work`) :
 
 1. **L’agent PM** décompose la demande en tâches avec des niveaux de priorité numériques (`1` = aucune dépendance ; les niveaux inférieurs s’exécutent en premier), des dépendances et des critères d’acceptation. Un plan existant valide est réutilisé.
 2. **Session initialisée :** ID de session généré, références par tâche sélectionnées, puis `orchestrator-session-{sessionId}.md` et `task-board-{sessionId}.md` créés dans le magasin mémoire configuré.
@@ -1001,7 +1000,7 @@ L’auto-vérification est uniquement mécanique. La qualité du design et les c
 
 ## Définitions d’agents {#agent-definitions}
 
-`.agents/agents/` contient 12 définitions de sous-agents suivies dans le dépôt et faisant foi, une par rôle du tableau [Rôles de dispatch](#dispatch-roles). Chaque fichier définit l’identité de l’agent et ses `skills:`, une section de protocole d’exécution qui renvoie à la politique d’exécution partagée et au contrat de résultat, ainsi que des règles de domaine ; certains ajoutent un résumé d’architecture ou de processus. Ils sont utilisés pour lancer des sous-agents via l’outil Task/Agent (Claude Code) ou le CLI, et OMA les projette vers les [fichiers d’agents natifs](#native-agent-files) de chaque runtime.
+`.agents/agents/` contient les définitions de sous-agents suivies dans le dépôt et faisant foi, une par rôle du tableau [Rôles de dispatch](#dispatch-roles). Chaque fichier définit l’identité de l’agent et ses `skills:`, une section de protocole d’exécution qui renvoie à la politique d’exécution partagée et au contrat de résultat, ainsi que des règles de domaine ; certains ajoutent un résumé d’architecture ou de processus. Ils sont utilisés pour lancer des sous-agents via l’outil Task/Agent (Claude Code) ou le CLI, et OMA les projette vers les [fichiers d’agents natifs](#native-agent-files) de chaque runtime.
 
 ---
 

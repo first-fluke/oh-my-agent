@@ -1,11 +1,11 @@
 ---
 title: 简介
-description: 全面介绍 oh-my-agent。这个多智能体编排框架把 AI 编程助手变成专业工程团队，提供 32 个技能包、12 个子智能体定义、渐进式技能加载和跨 IDE 可移植性。
+description: 全面介绍 oh-my-agent。这个多智能体编排框架把 AI 编程助手变成专业工程团队，提供技能包、子智能体定义、渐进式技能加载和跨 IDE 可移植性。
 ---
 
 # 简介
 
-oh-my-agent 是面向 AI IDE 和 CLI 工具的多智能体编排框架。它不把所有工作都交给同一个 AI 助手，而是把工作路由到 32 个技能包和 13 个规范调度角色。12 个已纳入版本控制的子智能体定义文件提供可复用的实现、审查、规划、调试、文档、研究和基础设施角色。`research-explorer.md` 映射到规范的 `explore` 角色；`orchestrator` 是运行时协调角色，没有单独的定义文件。
+oh-my-agent 是面向 AI IDE 和 CLI 工具的多智能体编排框架。它不把所有工作都交给同一个 AI 助手，而是把工作路由到技能包和规范调度角色。已纳入版本控制的子智能体定义文件（每个角色一个）提供可复用的实现、审查、规划、调试、文档、研究和基础设施角色。`research-explorer.md` 映射到规范的 `explore` 角色。
 
 只有在主动调用机械检查，或选择包含这些检查的工作流时，OMA 才会运行它们。`oma verify agent <agent-type>` 会运行选定智能体类型的检查；`/oma-mode` 会加入围绕完成标准的 [judge](./glossary.md#judge) 循环；启用的供应商 Stop 钩子（即[停止关卡](./glossary.md#stop-gate)）可以在配置的检查运行期间保持工作流打开。仅加载技能并不代表已通过验收，普通提示也不会自动运行每个工作流关卡。请依据工作流的验收标准和生成的文件判断任务是否完成。
 
@@ -13,7 +13,7 @@ oh-my-agent 是面向 AI IDE 和 CLI 工具的多智能体编排框架。它不�
 
 从[选择设置](./choose-setup.md)开始：在当前智能体里为一项任务加载一个技能，选择带钩子和工作流的运行时技能预设，或安装 Claude Code 插件。临时加载技能会提供说明和支持文件；CLI、项目规则和外部服务依赖仍然是明确的。运行时安装会创建 [SSOT](./glossary.md#ssot)和供应商集成。
 
-第一次任务及其实际检查见[快速开始](./quick-start.md)。`oma doctor` 检查运行时安装；[重要默认值](./important-defaults.md)说明其中的提供商和配置。需要协调且所引用的技能已经安装时，再转到 `/work` 或 `/orchestrate`。
+第一次任务及其实际检查见[快速开始](./quick-start.md)。`oma doctor` 检查运行时安装；[重要默认值](./important-defaults.md)说明其中的提供商和配置。需要协调且所引用的技能已经安装时，再转到 `/work`。
 
 ---
 
@@ -35,17 +35,17 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 
 ---
 
-## 当前目录：32 个技能、12 个定义、21 个工作流 {#the-current-catalog-32-skills-12-definitions-21-workflows}
+## 当前目录：技能、定义、工作流 {#the-current-catalog-skills-definitions-workflows}
 
 该目录将三个容易混淆的概念分开：
 
-- **[技能](./glossary.md#skill)**是 `.agents/skills/*/SKILL.md` 下的 32 个领域知识包。它们根据自然语言意图路由，并逐步加载资源。
-- **[智能体定义](./glossary.md#agent-definition)**是 `.agents/agents/` 下的 12 个文件。它们提供供应商原生的子智能体角色，并引用一个或多个技能。
-- **[工作流](./glossary.md#workflow)**是 `.agents/workflows/` 下的 21 个流程定义。其中五个是[持久化工作流](./glossary.md#persistent-workflow)（`oma-mode`、`orchestrate`、`work`、`ultrawork` 和 `ralph`），其余工作流只生成报告，不会保持持久化模式。
+- **[技能](./glossary.md#skill)**是 `.agents/skills/*/SKILL.md` 下的领域知识包。它们根据自然语言意图路由，并逐步加载资源。
+- **[智能体定义](./glossary.md#agent-definition)**是 `.agents/agents/` 下的文件。它们提供供应商原生的子智能体角色，并引用一个或多个技能。
+- **[工作流](./glossary.md#workflow)**是 `.agents/workflows/` 下的流程定义。`oma-mode`、`work` 和 `ultrawork` 是[持久化工作流](./glossary.md#persistent-workflow)，其余工作流只生成报告，不会保持持久化模式。
 
 以下各节保留详细的技能目录。名称或描述发生变化时，以实时 `SKILL.md` 前置元数据为准。
 
-12 个已纳入版本控制的定义文件通过别名覆盖 13 个运行时角色：`research-explorer.md` 映射到 `explore`，而 `orchestrator` 只存在于运行时。其余定义文件映射到[智能体](../core-concepts/agents.md)中列出的角色。
+已纳入版本控制的定义文件覆盖各运行时角色，每个角色一个文件：`research-explorer.md` 映射到 `explore`，其余定义文件映射到[智能体](../core-concepts/agents.md)中列出的角色。
 
 ### 构思、架构与规划 {#ideation-architecture-and-planning}
 
@@ -165,11 +165,11 @@ oh-my-agent 所需的一切都位于 `.agents/` 目录中：
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # 32 skill directories + _shared resources
+├── skills/           # Skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
 │   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # 21 workflow definitions
-├── agents/           # 12 subagent definitions
+├── workflows/        # Workflow definitions
+├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
 ├── results/          # Plans (plan-{sessionId}.json) and agent results
@@ -211,7 +211,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -222,7 +222,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-来源：`.agents/hooks/core/keyword-detector.ts`（跳过斜杠命令、显式匹配模式名称）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`，以及 `.agents/workflows/` 下的工作流文件。并非每个工作流都具备所有关卡：`/orchestrate` 运行验证脚本，`/review` 运行 QA 审查，`/oma-mode` 加入[judge](./glossary.md#judge)。
+来源：`.agents/hooks/core/keyword-detector.ts`（跳过斜杠命令、显式匹配模式名称）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`，以及 `.agents/workflows/` 下的工作流文件。并非每个工作流都具备所有关卡：`/work` 运行验证脚本，`/review` 运行 QA 审查，`/oma-mode` 加入[judge](./glossary.md#judge)。
 
 ---
 
@@ -262,12 +262,12 @@ HUD 由 `.claude/hooks/hud.ts` 提供，使用 Claude Code 的 `statusLine` 钩�
 
 ## 自动检测 {#automatic-detection}
 
-斜杠命令会启动工作流。对于普通请求，oh-my-agent 的钩子系统会对照 `.agents/hooks/core/triggers.json` 中的关键词表扫描输入（这些表被内联到 `oma` 二进制文件，并由所有供应商共享），覆盖 11 种语言（英语、韩语、日语、中文、西班牙语、法语、德语、葡萄牙语、俄语、荷兰语和波兰语）。
+斜杠命令会启动工作流。对于普通请求，oh-my-agent 的钩子系统会对照 `.agents/hooks/core/triggers.json` 中的关键词表扫描输入（这些表被内联到 `oma` 二进制文件，并由所有供应商共享），覆盖英语、韩语、日语、中文、西班牙语、法语、德语、葡萄牙语、俄语、荷兰语和波兰语。
 
 - **技能提示**（例如“运行安全审计”）：技能注入器最多列出三个匹配的技能；这条提示只是建议，不会启动工作流
-- **持久化工作流**（`oma-mode`、`orchestrate`、`work`、`ultrawork`、`ralph`）只有在提示使用该工作流的显式名称时，才会从纯文本启动（例如 `ultrawork: add rate limiting`）
+- **持久化工作流**（`oma-mode`、`work`、`ultrawork`）只有在提示使用该工作流的显式名称时，才会从纯文本启动（例如 `ultrawork: add rate limiting`）
 - **其他所有工作流**只能通过各自的 `/command` 启动
-- **信息性输入**（例如“orchestrate 是什么？”）会被过滤，不触发工作流
+- **信息性输入**（例如“ultrawork 是什么？”）会被过滤，不触发工作流
 - **显式 `/command`** 会跳过检测，避免重复
 - **活动中的持久化工作流**会在每条消息中重新注入上下文，直到你说“workflow done”
 
@@ -300,7 +300,7 @@ oh-my-agent 不局限于 Claude Code。支持钩子的供应商共享 `oma hook 
 ## 接下来 {#what-is-next}
 
 - **[安装](./installation.md)**：三种安装方式、预设、CLI 设置和验证
-- **[智能体](/docs/core-concepts/agents)**：深入了解 32 个技能、13 个调度角色以及授权与澄清策略
+- **[智能体](/docs/core-concepts/agents)**：深入了解技能、调度角色以及授权与澄清策略
 - **[技能](/docs/core-concepts/skills)**：了解两层架构
-- **[工作流](/docs/core-concepts/workflows)**：了解全部 21 个工作流及其触发器和阶段
+- **[工作流](/docs/core-concepts/workflows)**：了解全部工作流及其触发器和阶段
 - **[使用指南](/docs/guide/usage)**：从单项任务到完整编排的真实示例

@@ -28,10 +28,9 @@ O workflow multi-agente recomendado tem quatro etapas.
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ O workflow `/plan` executa inline (sem iniciar subagentes) e produz um plano est
 5. **Revisar o plano com o usuário:** Apresenta o plano completo para confirmação. O workflow não prossegue sem aprovação explícita do usuário.
 6. **Salvar o plano:** Escreve o plano aprovado em `.agents/results/plan-{sessionId}.json` e registra um resumo na memória.
 
-A saída `.agents/results/plan-{sessionId}.json` é a entrada de `/work` e `/orchestrate`.
+A saída `.agents/results/plan-{sessionId}.json` é a entrada de `/work`.
 
-### Etapa 2: /work ou /orchestrate para execução
-
-Você tem dois caminhos de execução:
-
-| Aspecto | /work | /orchestrate |
-|:-------|:-----------|:-------------|
-| **Interação** | Interativo (usuário confirma em cada etapa) | Automatizado (executa até concluir) |
-| **Planejamento PM** | Integrado (Etapa 2 executa o agente PM) | Carrega um plano quando existe; cria um inline quando não existe |
-| **Ponto de controle do usuário** | Após a revisão do plano (Etapa 3) | O plano inline ainda passa pelo portão de revisão antes da distribuição |
-| **Modo persistente** | Sim (não pode ser encerrado antes da conclusão) | Sim (não pode ser encerrado antes da conclusão) |
-| **Melhor para** | Primeiro uso, projetos complexos que precisam de supervisão | Execuções repetidas, tarefas bem definidas |
-
-#### /work: pipeline multi-agente interativo
+### Etapa 2: /work para execução
 
 ```text
 /work
 ```
 
-1. Analisa a solicitação do usuário e identifica os domínios envolvidos.
-2. Executa o agente PM para decomposição da tarefa (cria `plan-{sessionId}.json`).
-3. Apresenta o plano para confirmação do usuário. **Bloqueia até a confirmação.**
-4. Inicia agentes por tier de prioridade (tier 1 primeiro, depois tier 2 e assim por diante), com cada tarefa do mesmo tier executando em paralelo.
-5. Monitora o progresso dos agentes por meio de arquivos de memória.
-6. Executa a revisão do agente QA em todos os entregáveis (OWASP Top 10, performance, acessibilidade e qualidade do código).
-7. Se o QA encontrar problemas CRITICAL ou HIGH, inicia novamente o agente responsável com os achados do QA. Repete até 2 vezes por problema. Se o mesmo problema persistir, ativa o **Exploration Loop**: gera 2-3 abordagens alternativas, inicia o mesmo tipo de agente com prompts de hipóteses diferentes em workspaces separados, faz o QA pontuar cada uma e adota o melhor resultado.
-
-#### /orchestrate: execução paralela automatizada
-
-```text
-/orchestrate
-```
-
-1. Carrega `.agents/results/plan-{sessionId}.json`, criando um plano inline por meio de `/plan` quando não existe um plano utilizável.
-2. Inicializa uma sessão com o formato de ID `session-YYYYMMDD-HHMMSS`.
-3. Seleciona as referências de skill de que cada tarefa precisa e cria `orchestrator-session-{sessionId}.md` e `task-board-{sessionId}.md` no diretório de memória. As referências selecionadas são registradas ali como notas do coordenador; o launcher não as impõe.
-4. Inicia agentes por tier de prioridade, cada um recebendo: descrição da tarefa, contratos de API, contexto e as referências selecionadas para ele.
-5. Monitora o progresso pelas notificações de conclusão do host ou consultando, com backoff limitado, os arquivos `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` alterados.
+1. Carrega `.agents/results/plan-{sessionId}.json`, ou o `plan-*.json` mais recente. Quando não existe um plano utilizável, cria um via `/plan` com o mesmo ID de sessão; esse plano ainda passa pelo portão de revisão do `/plan` antes de qualquer agente começar.
+2. Gera o ID da sessão (`YYYYMMDD-HHmmss`), ou reutiliza o que um chamador como `/oma-mode` passou.
+3. Seleciona as referências de skills de que cada tarefa precisa e registra as tarefas: em `task-board-{sessionId}.md` no diretório de memória, ou como tarefas do Orca com dependências dentro de uma sessão do Orca. As referências selecionadas são notas do coordenador; o launcher não as impõe.
+4. Despacha agentes por nível de prioridade (primeiro o nível 1, depois o nível 2, e assim por diante), com as tarefas do mesmo nível em paralelo. Cada agente recebe a descrição da tarefa, os contratos de API, o contexto e as referências selecionadas. Dentro do Orca todo agente é um worker do Orca; fora dele é um subagente nativo quando o vendor coincide, e `oma agent spawn` caso contrário.
+5. Aguarda os resultados. Dentro do Orca o coordenador encerra seu turno e o Orca o acorda quando um worker reporta ou faz uma pergunta. Fora dele usa as notificações de conclusão do host, ou faz polling dos arquivos `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` alterados, com backoff limitado.
 6. Verifica cada agente concluído: uma autoverificação mecânica, depois `verify.sh` para os agentes backend, frontend, mobile, qa, debug e pm (os outros tipos registram `SKIP`) e, por fim, uma revisão cruzada de QA. PASS (exit 0) segue adiante; FAIL (exit 1) inicia novamente com o contexto do erro, dentro do orçamento de recuperação compartilhado (por padrão, 3 tentativas por tarefa, incluindo a original). Retries e hipóteses de exploração consomem o mesmo orçamento; quando ele se esgota, a tarefa é reportada como `partial` ou `failed`.
-7. Coleta todos os arquivos `result-{agentId}-{taskId}-{runId}-{sessionId}.md` e compila um relatório final.
+7. Devolve os achados CRITICAL e HIGH ao agente responsável, por até 5 ciclos de correção. Se as correções reativas falharem e ainda houver orçamento, executa uma rodada do **Exploration Loop**: 2-3 abordagens alternativas em workspaces separados, pontuadas pela QA, com a adoção do melhor resultado.
+8. Coleta todos os arquivos `result-{agentId}-{taskId}-{runId}-{sessionId}.md` e compila um relatório final.
+
+`/work` é persistente: a sessão é mandada de volta ao trabalho quando tenta parar cedo, até a execução terminar ou você dizer "workflow done". Veja [Dentro do Orca](../core-concepts/parallel-execution.md#inside-orca) para saber o que muda quando a sessão roda no Orca.
 
 ### Etapa 3: agent spawn para gerenciamento de agentes no nível da CLI
 
@@ -163,7 +139,7 @@ O ID da sessão é usado para:
 - Correlacionar arquivos de log no mesmo diretório: `subagent-{session-id}-{agent-id}.log`
 - Agrupar resultados em `.agents/results/parallel-{timestamp}/`
 
-O ID da sessão é gerado na Etapa 2 de `/orchestrate` e passado a todos os agentes iniciados. Isso garante que todos os agentes, logs e arquivos PID de uma execução possam ser rastreados até uma sessão.
+O ID da sessão é gerado na Etapa 0 de `/work` e passado a todos os agentes iniciados. Isso garante que todos os agentes, logs e arquivos PID de uma execução possam ser rastreados até uma sessão.
 
 ---
 
@@ -214,7 +190,7 @@ Os contratos de API são o mecanismo de sincronização entre agentes. A regra d
 
 1. **Os contratos são definidos antes do início da implementação.** A Etapa 3 do workflow `/plan` produz contratos de API salvos em `.agents/results/api-contracts/` (ou `docs/plans/contracts/` para especificações duráveis).
 
-2. **Cada agente recebe seus contratos relevantes como contexto.** Quando `/orchestrate` inicia agentes na Etapa 3, cada agente recebe "descrição da tarefa, contratos de API e contexto relevante".
+2. **Cada agente recebe seus contratos relevantes como contexto.** Quando `/work` inicia agentes na Etapa 3, cada agente recebe "descrição da tarefa, contratos de API e contexto relevante".
 
 3. **Os contratos definem a fronteira da interface.** Um contrato especifica:
    - Método e caminho HTTP
@@ -320,7 +296,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. Aprovar o plano sem revisão
 
-`/orchestrate` pode criar um plano por meio de `/plan` inline quando não existe um arquivo de plano utilizável. O plano inline ainda passa pelo portão de revisão de `/plan`, e a distribuição na etapa seguinte segue essa decomposição aprovada. Para trabalhos grandes de vários domínios, execute `/plan` antecipadamente para ter um tracker durável em `docs/plans/work/` e espaço para refinar a decomposição antes de iniciar agentes.
+`/work` pode criar um plano por meio de `/plan` inline quando não existe um arquivo de plano utilizável. O plano inline ainda passa pelo portão de revisão de `/plan`, e a distribuição na etapa seguinte segue essa decomposição aprovada. Para trabalhos grandes de vários domínios, execute `/plan` antecipadamente para ter um tracker durável em `docs/plans/work/` e espaço para refinar a decomposição antes de iniciar agentes.
 
 ### 2. Workspaces sobrepostos
 

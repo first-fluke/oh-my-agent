@@ -13,7 +13,7 @@ Uitvoering met één skill wijst één gerichte taak in één domein toe aan é�
 1. Voer één keer `oma doctor` uit om de geselecteerde hostintegratie te controleren. Optionele waarschuwingen over providers blokkeren een taak niet wanneer die providers niet worden gebruikt.
 2. Beschrijf één zelfstandige wijziging met een duidelijke voorwaarde **Goal**, **Context**, **Constraints** en **Done When**.
 3. Verwacht dat de geselecteerde skill de repository inspecteert, eventuele aannames vermeldt die van invloed zijn op het resultaat en rapporteert welke controles werkelijk zijn uitgevoerd.
-4. Als de taak zich uitbreidt over API-, UI-, database- of mobilegrenzen, stop je de run met één skill en schakel je over naar `/work` of `/orchestrate`.
+4. Als de taak zich uitbreidt over API-, UI-, database- of mobilegrenzen, stop je de run met één skill en schakel je over naar `/work`.
 
 Gebruik voor vastgelopen beheerde runs `oma agent status <session-id> [agent-id]`. Inspecteer daarna de receipts in `.agents/state/agent-runs/` en het geïnjecteerde claimpad voordat je opnieuw probeert. Zie [Belangrijke standaardinstellingen](../getting-started/important-defaults.md) voor provider- en herstelgedrag.
 
@@ -37,13 +37,13 @@ Gebruik dit wanneer je taak aan AL deze criteria voldoet:
 - Eén set i18n-strings vertalen
 - Eén gedeelte van een designsysteem maken
 
-**Schakel over naar multi-agent** (`/work` of `/orchestrate`) wanneer:
+**Schakel over naar multi-agent** (`/work`) wanneer:
 - UI-werk een nieuw API-contract nodig heeft (frontend + backend)
 - Eén fix doorwerkt naar meerdere lagen (debug + implementatieagents)
 - De feature frontend, backend en database omvat
 - De scope na de eerste iteratie groter wordt dan één domein
 
-Tests en acceptatiecriteria horen ook bij werk met één skill; op zichzelf vereisen ze geen `/ralph`. Zie voor coördinatie tussen domeinen of een expliciet gevraagd kwaliteitsproces de [keuzegids voor skills en workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Tests en acceptatiecriteria horen ook bij werk met één skill; op zichzelf vereisen ze geen `/oma-mode`. Zie voor coördinatie tussen domeinen of een expliciet gevraagd kwaliteitsproces de [keuzegids voor skills en workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Let op deze signalen dat je van uitvoering met één skill naar multi-agentuitvo
 | Een fix werkt door naar 3+ bestanden in verschillende lagen | Eén fix raakt meerdere domeinen | Gebruik `/debug` met bredere scope of `/work` |
 | De agent ontdekt een API-contractmismatch | Frontend en backend zijn het niet eens | Voer `/plan` uit om contracten te definiëren en start daarna beide agenten opnieuw |
 | Een kwaliteitsgate faalt op integratiepunten | Componenten sluiten niet op elkaar aan | Voer `/review` uit, of voeg een QA-ronde toe: `oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| De taak groeit van ‘één component’ naar ‘drie componenten + nieuwe route + API’ | De scope groeit tijdens de uitvoering | Stop, deel de taak op met `/plan` en ga daarna door met `/orchestrate` |
+| De taak groeit van ‘één component’ naar ‘drie componenten + nieuwe route + API’ | De scope groeit tijdens de uitvoering | Stop, deel de taak op met `/plan` en ga daarna door met `/work` |
 | De agent blokkeert met HIGH-verduidelijking | De requirements zijn fundamenteel dubbelzinnig | Beantwoord de vragen van de agent of voer `/brainstorm` uit |
 
 ### Vuistregel

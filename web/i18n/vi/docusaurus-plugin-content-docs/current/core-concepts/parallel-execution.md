@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Tham số | Bắt buộc | Mô tả |
 |-----------|----------|-------------|
-| `agent-id` | Có | Vai trò dispatch chuẩn: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` hoặc `explore` |
+| `agent-id` | Có | Vai trò dispatch chuẩn: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` hoặc `explore` |
 | `prompt` | Có | Mô tả task (chuỗi được quote hoặc đường dẫn tới prompt file) |
 | `session-id` | Có | Nhóm các agent cùng làm một tính năng. Định dạng `session-YYYYMMDD-HHMMSS` hoặc chuỗi duy nhất bất kỳ. |
 | `options` | Không | Xem bảng options bên dưới |
@@ -157,6 +157,27 @@ Khi `oma agent spawn` quyết định CLI sẽ dùng:
 | 3 | Mặc định agent của `model_preset` đang hoạt động | Tra cứu preset theo vai trò agent |
 
 Flag `--vendor` luôn được ưu tiên. Nếu không có flag, hệ thống kiểm tra override `agents:`, rồi mặc định preset, sau đó CLI fallback đã cấu hình. Với `model_preset: auto`, setting native của runtime hiện tại cung cấp model.
+
+---
+
+## Bên trong Orca {#inside-orca}
+
+Bên trong [Orca](https://github.com/stablyai/orca), oma giữ nội dung của một lần chạy (role, plan, quy tắc review và judge, biên nhận bằng chứng) còn Orca chạy các worker. Một session được tính là session Orca khi môi trường của nó có `ORCA_CLI_COMMAND` hoặc `ORCA_TERMINAL_HANDLE`, những biến Orca đặt cho mọi agent mà nó khởi chạy. Không có key cấu hình nào của oma chọn đường này.
+
+| Hạng mục | Ngoài Orca | Bên trong Orca |
+|---|---|---|
+| Dispatch | Native subagent khi vendor khớp, nếu không thì `oma agent spawn` | Mọi agent là một Orca worker: `orca orchestration worker-start --agent <vendor>`, kèm `--model` và `--effort` khi cấu hình ghim model. Bất kỳ vendor nào Orca đã cài đều có thể chạy một role |
+| Trạng thái task | Các file `task-board-*.md` và `progress-*.md` | Orca Task được tạo bằng `orca orchestration task-create --deps` |
+| Chờ | Thông báo hoàn tất, hoặc polling `oma agent status` và các file progress | Coordinator kết thúc lượt; Orca đánh thức nó khi một worker gửi `worker_done` hoặc đặt câu hỏi. Không polling |
+| Xem trực tiếp | `oma dashboard` | Danh sách worker của chính Orca |
+| Bằng chứng | Biên nhận `oma agent begin`/`verify`/`finish` | Không đổi. Mỗi worker tự chạy các lệnh đó, và biên nhận ghi lại vendor của worker |
+| Reviewer chỉ đọc | `oma agent spawn --read-only` | Chỉ bằng chỉ dẫn: spec của worker ghi "do not edit files" |
+| Giới hạn chi phí và thời gian | `session.quota_cap`, `session.execution` | Không áp dụng. Cả hai chỉ tính các lần chạy `oma agent spawn` |
+| Lịch chạy | `oma schedule` | `orca automations`; `oma schedule` in một gợi ý trỏ tới đó |
+
+Có hai thứ vẫn dùng `oma agent spawn` bên trong Orca: worklist của `oma agent batch` và các agent dưới `model_preset: free`, vì routing FreeLLMAPI chỉ tồn tại ở đường spawn.
+
+Agent đọc quy trình worker từ `orca skills get orchestration` lúc chạy, nên nó theo đúng phiên bản Orca đã cài. Bản thân quy tắc nằm trong `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
 
 ---
 
@@ -341,5 +362,5 @@ oma dashboard terminal
 - [Giám sát bằng dashboard](../guide/dashboard-monitoring.md)
 - [Hướng dẫn dự án đa agent](../guide/multi-agent-project.md)
 - [Model theo từng agent](../guide/per-agent-models.md)
-- [Workflow /orchestrate](./workflows.md#orchestrate)
+- [Workflow /work](./workflows.md#work)
 - [Tham chiếu lệnh CLI](../cli-interfaces/commands.md)

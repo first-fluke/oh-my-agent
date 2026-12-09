@@ -21,7 +21,7 @@ OMA は共有設定を `.agents/oma-config.yaml` から読み込みます。
 3. ローカル設定と FreeLLMAPI（`free`）プリセット
 4. `agents:` マップで個別のエージェントを上書きする方法
 5. `models:` でカスタムモデルスラッグをインライン定義する方法
-6. `custom_presets:` と `extends:` でカスタムプリセットを定義する方法
+6. 削除された `custom_presets:` キーから移行する方法
 7. `oma doctor --profile` で解決済み設定を確認する方法
 8. レガシーな `agent_cli_mapping` からの移行とセッションのクォータ上限
 9. pi、OpenCode、Kimi Code CLI を介したディスパッチ
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | ほとんどのロールでは GPT-6.1 Terra、explore では GPT-6 Luna を使う OpenAI Codex を、effort レベル付きで利用します。 | ChatGPT Plus/Pro の利用者 |
 | `qwen` | すべてのエージェントが Qwen Code を使います。ランタイムが一致する Qwen セッションでは生成されたネイティブエージェントを使え、ほかのランタイムでは CLI ディスパッチを使います。 | ローカルまたはセルフホスト推論 |
 | `kiro` | すべてのエージェントが Kiro CLI を使います。実装とアーキテクチャは Sonnet、オーケストレーションと探索は Haiku が担当します。 | Kiro の利用者 |
-| `cursor` | すべてのエージェントが Cursor の `composer-2.5` を使います。orchestrator、qa、pm、docs、explore では `composer-2.5-fast` を使います。 | Cursor Pro / Pro Student の利用者 |
-| `mixed` | orchestrator、architecture（Opus）、qa、pm、docs は Claude、実装ロールは Codex の GPT-6.1 Terra、explore は GPT-6 Luna を使います。 | エージェントごとの設定を管理せず、ベンダーごとの強みを使う場合 |
+| `cursor` | すべてのエージェントが Cursor の `composer-2.5` を使います。qa、pm、docs、explore では `composer-2.5-fast` を使います。 | Cursor Pro / Pro Student の利用者 |
+| `mixed` | architecture（Opus）、qa、pm、docs は Claude、実装ロールは Codex の GPT-6.1 Terra、explore は GPT-6 Luna を使います。 | エージェントごとの設定を管理せず、ベンダーごとの強みを使う場合 |
 
 組み込みプリセットは CLI パッケージに含まれており、`oh-my-agent` をアップグレードすると自動的に更新されます。`gemini` は `antigravity` へリダイレクトする互換エイリアスで、現在の独立したプリセットではありません。ローカルのプリセットファイルは必要ありません。
 
@@ -58,19 +58,19 @@ model_preset: auto
 
 | ロール | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-括弧内の値は、プリセットの `effort`（Codex）または `thinking: true`（Qwen）です。プリセットに記載されていないロール（`eval` など）は、そのプリセットの `orchestrator` エントリを使います。
+括弧内の値は、プリセットの `effort`（Codex）または `thinking: true`（Qwen）です。プリセットに記載されていないロール（`eval` など）は、`auto` と同じくランタイムに従います。
 
 ---
 
 ## OMA がエージェントのモデルと CLI を解決する方法 {#how-oma-resolves-an-agents-model-and-cli}
 
-`OMA_MODEL_PRESET` が設定されている場合は、まずそれが `model_preset` を置き換えます（[設定の読み込み](/docs/guide/oma-config-semantics#precedence-table)を参照）。その後、リゾルバーは次の表から 1 行を選びます。
+`OMA_MODEL_PRESET` が設定されている場合は、まずそれが `model_preset` を置き換えます（[設定の読み込み](/docs/guide/oma-config-semantics#precedence-table)を参照）。モデルは 2 段階で決まります。まず `agents.<id>` の上書き、次にランタイム（`model_preset: auto`）または選択した組み込みプリセットです。リゾルバーは次の表から 1 行を選びます。
 
 | `model_preset` | `agents.<id>` の設定 | CLI に渡すモデル | エージェントを実行する CLI |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ model_preset: auto
 | 任意 | `model` が `providers.<name>` エントリの `<provider>/<model-id>` | `<model-id>`。CLI にそのまま渡す | 上の行のベンダー規則。レジストリは参照しない |
 | `auto` | なし | なし。ベンダー固有のエージェント設定とセッション設定が適用される。 | `--vendor`、なければサポート対象の `OMA_RUNTIME_VENDOR`、なければ検出したランタイム、なければ `agents.default.cli`、なければ `claude`。サポートされない値はエラー。 |
 | `auto` | あり | 上書きの `model` | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
-| 組み込み、エイリアス、カスタム | なし | そのロールに対するプリセットのエントリ、なければプリセットの `orchestrator` エントリ | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
-| 組み込み、エイリアス、カスタム | あり | プリセットのエントリに上書きを浅くマージしたもの（上書きのフィールドが優先） | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
+| 組み込み、エイリアス | なし | そのロールに対するプリセットのエントリ。プリセットに記載のないロールは、上の `auto` の行と同じように解決します | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
+| 組み込み、エイリアス | あり | プリセットのエントリ（そのロールにある場合）に上書きを浅くマージしたもの（上書きのフィールドが優先） | そのモデルの `cli`。その後、下記のベンダー上書き規則を適用 |
 
 残りの要素は次のように組み合わさります。
 
-- **プリセットの検索。** OMA はまず組み込みの名前、次にエイリアス（`gemini` は警告付きで `antigravity` にリダイレクト）、最後に `custom_presets` を確認します。組み込みと同じ名前のカスタムプリセットは無視されます。未知の名前は `Unknown model_preset "..."` で停止し、有効な名前の一覧を表示します。
+- **プリセットの検索。** OMA はまず組み込みの名前、次にエイリアス（`gemini` は警告付きで `antigravity` にリダイレクト）を確認します。未知の名前は `Unknown model_preset "..."` で停止し、有効な名前の一覧を表示します。`custom_presets` は読み取られなくなりました。[カスタムプリセット（削除済み）](#custom-presets)を参照してください。
 - **モデルの検索。** スラッグはまず `models:`、次に組み込みレジストリで検索されます。未知のスラッグ、または `api_only: true` の仕様では、ディスパッチが停止します。
 - **ベンダー上書き規則。** モデルに基づく行で `--vendor` または `OMA_RUNTIME_VENDOR` がベンダーを指定した場合、`pi` は常に優先されます（実プロバイダーのモデルのみ。[pi を介したディスパッチ](#dispatching-through-pi-transport-runtime)を参照）。それ以外のベンダーが優先されるのは、モデルの `supports.native_dispatch_from` に記載されている場合だけです。そうでなければ OMA は警告し、モデル自身の `cli` を維持します。
 - **Effort。** CLI に effort フラグがないモデル（Claude Code）では、`effort` は警告付きで破棄されます。pi では維持され、`--thinking` に対応付けられます。
-- **デフォルト。** `agents.default` は、自分で何も設定していないすべてのロールに、上のどの行でも `effort`、`thinking`、`memory` を渡します。その `cli` は、各行が `agents.default.cli` と呼ぶベンダーのフォールバックです（古いトップレベルの `default_cli` も引き続き読みます）。モデルを渡すことはありません。
+- **デフォルト。** `agents.default` は、自分で何も設定していないすべてのロールに、上のどの行でも `effort`、`thinking`、`memory` を渡します。その `cli` は、各行が `agents.default.cli` と呼ぶベンダーのフォールバックです（古いトップレベルの `default_cli` も引き続き読みます）。この `cli` を読み取るのは `oma agent spawn` だけです。モデルを渡すことはありません。
 
 ## 自動ディスパッチ
 
@@ -200,7 +200,7 @@ agents:
 | `thinking` | boolean | いいえ | 拡張 thinking を有効にします。モデルによって異なります。 |
 | `memory` | `user` \| `project` \| `local` | いいえ | エージェントのメモリスコープ |
 
-有効なエージェント ID は `orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`、`eval` です。組み込みプリセットは `eval` を定義していないため、上書きしない限り、プリセットの `orchestrator` エントリを使います。
+有効なエージェント ID は `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`、`eval` です。組み込みプリセットは `eval` を定義していないため、上書きしない限り、ランタイムに従います。
 
 マージは浅いマージです。上書きで指定した各フィールドが、同じフィールドのプリセット値を置き換えます。省略したフィールドはプリセット値を保持します。
 
@@ -208,7 +208,7 @@ agents:
 
 ## モデルスラッグをインライン定義する {#inlining-model-slugs}
 
-組み込みレジストリにまだないモデルスラッグは、`models:` の下に登録します。登録したスラッグは `agents:` または `custom_presets:` から参照できます。
+組み込みレジストリにまだないモデルスラッグは、`models:` の下に登録します。登録したスラッグは `agents:` から参照できます。`cli_model` と `supports.native_dispatch_from` を読み取るのは `oma agent spawn` だけです。
 
 ```yaml
 # .agents/oma-config.yaml
@@ -236,38 +236,36 @@ models:
 
 ---
 
-## カスタムプリセット
+## カスタムプリセット（削除済み） {#custom-presets}
 
-`custom_presets:` に追加のプリセットを定義します。`extends:` を使うと、組み込みプリセットからすべてのエージェントのデフォルトを継承し、必要なエージェントだけを上書きできます。
+`custom_presets:` とその `extends:` は読み取られなくなりました。`orchestrator` ロール（`agents.orchestrator`）も同様です。`oma update` は `oma-config.yaml` をバイト単位でそのまま保つため、これらのキーはファイルに残っていてもかまいません。無視され、`oma doctor` がそれぞれのキーと代わりに使うものを示します。
+
+同じ結果を得るには、`model_preset` を拡張元の組み込みプリセットに設定し、`agent_defaults` の各エントリを `agents:` に移します。
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-`extends:` を指定しない場合は、少なくとも `orchestrator` を定義してください。プリセットで省略したロールはすべて `orchestrator` エントリを使います。`extends:` を指定した場合は、記載したエントリだけが上書きされ、残りはベースプリセットから継承されます。`extends` には組み込みプリセットまたは別のカスタムプリセットを指定でき、循環する継承はエラーになります。組み込みと同じ名前（例: `claude`）のカスタムプリセットは無視され、組み込みが優先されます。
+`model_preset` がカスタムプリセットを指したままだと、変更するまでディスパッチは `Unknown model_preset "..."` で停止します。
 
 ---
 
 ## `oma doctor --profile`
 
-`oma doctor --profile` を実行すると、プリセットのデフォルト、`custom_presets`、`agents:` の上書きをマージした後の、完全に解決済みのモデルマトリクスを確認できます。
+`oma doctor --profile` を実行すると、プリセットのデフォルトと `agents:` の上書きをマージした後の、完全に解決済みのモデルマトリクスを確認できます。
 
 ```bash
 oma doctor --profile
 ```
 
-**出力例**（抜粋: `backend` を上書きした `model_preset: mixed`。実際の実行では 13 個のロールがすべて表示され、ターミナルは各セクションを枠で囲みます）：
+**出力例**（抜粋: `backend` を上書きした `model_preset: mixed`。実際の実行では すべてのロールが表示され、ターミナルは各セクションを枠で囲みます）：
 
 ```text
  Profile Health (mixed)
@@ -279,7 +277,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -303,7 +300,6 @@ Migration 008 は `oma install` と `oma update` で自動的に実行されま�
 | ベンダーが混在 | 最も多いベンダーを `model_preset` にし、それ以外を `agents:` の上書きにします |
 | `AgentSpec` オブジェクトの値 | そのまま `agents:` に移します |
 | `models.yaml` の内容 | `oma-config.yaml.models` にインライン化します |
-| カスタマイズした `defaults.yaml` | `custom_presets.user-customized` として、警告付きで保持します |
 
 変更前に、元のファイルを `.agents/backup/008-model-preset/<timestamp>-<pid>/` にバックアップします（グローバルインストールでは `~/.oma/backup/008-model-preset/...`）。移行は冪等です。すでに `model_preset` がある場合はスキップします。
 
@@ -315,7 +311,7 @@ Migration 008 は `oma install` と `oma update` で自動的に実行されま�
 
 ## セッションのクォータ上限
 
-サブエージェントの過剰な spawn を制限するには、`oma-config.yaml` に `session.quota_cap` を追加します。
+サブエージェントの過剰な spawn を制限するには、`oma-config.yaml` に `session.quota_cap` を追加します。数えるのは `oma agent spawn` の実行だけです。ネイティブサブエージェントと Orca ワーカーは数えず、制限もしません。
 
 ```yaml
 session:
@@ -342,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-代わりに、`deadline` をタイムゾーン付きの ISO タイムスタンプにすることもできます。`oma agent spawn`、`parallel`、`review`、`resume`、`begin`、`verify` の各コマンドは `--timeout-seconds` または `--deadline` も受け付けます。最も早い期限は、リトライと再開をまたいで保持されます。セットアップとチェックは同じ予算を消費します。キャンセルまたはタイムアウトになると、そのセッションの以降の実行はブロックされます。ネイティブなベンダーエージェントと、管理対象 CLI の外にあるシェルジョブには、ホスト自身の制御が必要です。範囲と成果物の保持については、[セッションの実行予算](/docs/guide/configuration-reference#session-execution-budget)を参照してください。
+代わりに、`deadline` をタイムゾーン付きの ISO タイムスタンプにすることもできます。`oma agent spawn`、`parallel`、`review`、`resume`、`begin`、`verify` の各コマンドは `--timeout-seconds` または `--deadline` も受け付けます。最も早い期限は、リトライと再開をまたいで保持されます。セットアップとチェックは同じ予算を消費します。キャンセルまたはタイムアウトになると、そのセッションの以降の実行はブロックされます。ネイティブなベンダーエージェント、Orca ワーカー、管理対象 CLI の外にあるシェルジョブには、ホスト自身の制御が必要です。範囲と成果物の保持については、[セッションの実行予算](/docs/guide/configuration-reference#session-execution-budget)を参照してください。
 
 ---
 
@@ -370,14 +366,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -389,6 +377,8 @@ session:
 ---
 
 ## pi を介したディスパッチ（トランスポートランタイム） {#dispatching-through-pi-transport-runtime}
+
+pi トランスポートを使うのは `oma agent spawn` だけです。Orca の中では、ワーカーは代わりにベンダー自身の CLI で動きます。
 
 [pi](https://github.com/earendil-works/pi)（Earendil）は、モデルの所有者ではなく、複数のプロバイダーを扱うプロキシランタイムです。1 つの CLI から Anthropic、OpenAI、Google の実モデルを実行できます。oma は pi を**トランスポートオーバーレイ**として扱います。`model_preset` と `agents:` の上書きはそのまま保持され、特定のエージェントを実行する CLI として pi が使われます。
 
@@ -502,7 +492,7 @@ opencode models opencode-go                            # list everything your pl
 - **認証：** `opencode auth login` は認証情報を `~/.local/share/opencode/auth.json` に、プロバイダーごとに 1 エントリずつ保存します。`oma auth status` / `oma doctor` は、いずれかのプロバイダーに認証情報があれば OpenCode を認証済みとして報告します。一方、`oma doctor --profile` はプロバイダーを区別します。各行を登録済み `cli_model` のプロバイダー接頭辞に対して確認するため、`cli_model: zai-coding-plan/glm-5.3` のモデルは `zai-coding-plan` の認証情報で確認されます。登録済みの `provider/model` 形式の `cli_model` がない行は、認証失敗と断定せず `? unknown` と報告します。
 - **生成ファイル：** `oma link`（または `oma link opencode`）は、エージェントごとに 1 つの `.opencode/agents/<id>.md` ペルソナと `.opencode/plugins/oma/` ブリッジを書き込みます。これらは `.agents/` の SSOT から生成されるため、直接編集せず、`oma link` を再実行して生成し直してください。
 
-> **永続ワークフローに関する注意：** OpenCode の `session.idle` イベント（Claude の `Stop` フックに最も近いもの）は通知専用で、セッションの終了をブロックできません。そのため、永続ワークフロー（orchestrate / work / ultrawork）は OpenCode では**Stop セマンティクスが低下した状態**で動作します。ワークフローの再強化は、セッションを開いたままにするのではなく、次のメッセージで行われます。
+> **永続ワークフローに関する注意：** OpenCode の `session.idle` イベント（Claude の `Stop` フックに最も近いもの）は通知専用で、セッションの終了をブロックできません。そのため、永続ワークフロー（oma-mode / work / ultrawork）は OpenCode では**Stop セマンティクスが低下した状態**で動作します。ワークフローの再強化は、セッションを開いたままにするのではなく、次のメッセージで行われます。
 
 ---
 

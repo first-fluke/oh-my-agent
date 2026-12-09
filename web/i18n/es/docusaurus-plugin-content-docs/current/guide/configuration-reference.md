@@ -49,16 +49,16 @@ Las siguientes claves las lee el esquema del runtime actual o los consumidores i
 | `timezone` | nombre IANA | zona horaria del sistema | Fechas usadas por programaciones e informes. |
 | `auto_update_cli` | boolean | `true` | Comprobaciones del CLI en segundo plano; desactívalas con `false`. |
 | `telemetry` | boolean | `false` | Activación opt-in de la telemetría del proveedor usada por la reconciliación de install, update y link. |
-| `model_preset` | string no vacío | `auto` en las plantillas nuevas | Preset de modelos integrado o personalizado. `OMA_MODEL_PRESET` lo sobrescribe para un proceso. |
+| `model_preset` | string no vacío | `auto` en las plantillas nuevas | `auto`, un preset de modelos integrado o una clave `providers.<name>`. `OMA_MODEL_PRESET` lo sobrescribe para un proceso. |
 | `free` | `base_url`, `api_key_env`, `model` | sin definir | Forma heredada de `providers.free` (allí `model` es `default_model`); se sigue leyendo, y `oma update` la traslada. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; secciones de credenciales `brave`, `exa`, `honcho`; cualquier otro `<name>` → objeto de proveedor LLM | `context7`, `native`, `serena`, `block`, `agentmemory`; sin credenciales ni proveedores LLM | Selecciona los proveedores de documentación, búsqueda, inteligencia de código y memoria semántica, guarda sus referencias de credenciales y declara endpoints LLM por los que se pueden enrutar los agentes. Consulta [Proveedores](#providers). |
 | `brave`, `exa`, `honcho` | como bajo `providers` | sin definir | Formas heredadas de nivel superior de `providers.brave`, `providers.exa` y `providers.honcho`; se siguen leyendo, y `oma update` las traslada. |
-| `agents` | ID de agente → `model`, `effort`, `thinking`, `memory` opcionales; `default` → `cli`, `effort`, `thinking`, `memory` | resolución del preset; `default.cli` recurre a `claude` (`codex` en una ruta de proveedor) | Sobrescrituras por agente aplicadas sobre el preset seleccionado. El nivel de esfuerzo es `none`, `low`, `medium`, `high` o `xhigh`; el tipo de memoria es `user`, `project` o `local`. `agents.default` rellena esos campos para cada rol que no define los suyos, y su `cli` (una de `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) es el proveedor que se usa cuando nada más selecciona uno: un runtime no detectado con `auto`, o una ruta de proveedor después de `--vendor`, `OMA_RUNTIME_VENDOR` y el runtime detectado. Un modelo `<provider>/<model-id>` enruta el rol a través de ese proveedor LLM. |
-| `models` | identificador de modelo → asignación de CLI | sin definir | Definiciones de modelo en línea para CLIs de proveedores compatibles. |
-| `custom_presets` | preset → descripción, `extends` y `agent_defaults` opcionales | sin definir | Presets definidos por el usuario; `extends` puede heredar uno integrado. |
+| `agents` | ID de agente → `model`, `effort`, `thinking`, `memory` opcionales; `default` → `cli`, `effort`, `thinking`, `memory` | resolución del preset; `default.cli` recurre a `claude` (`codex` en una ruta de proveedor) | Sobrescrituras por agente aplicadas sobre el preset seleccionado. El nivel de esfuerzo es `none`, `low`, `medium`, `high` o `xhigh`; el tipo de memoria es `user`, `project` o `local`. `agents.default` rellena esos campos para cada rol que no define los suyos, y su `cli` (una de `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) solo lo lee `oma agent spawn` y es el proveedor que se usa cuando nada más selecciona uno: un runtime no detectado con `auto`, o una ruta de proveedor después de `--vendor`, `OMA_RUNTIME_VENDOR` y el runtime detectado. Un modelo `<provider>/<model-id>` enruta el rol a través de ese proveedor LLM. |
+| `models` | identificador de modelo → asignación de CLI | sin definir | Definiciones de modelo en línea para CLIs de proveedores compatibles. `cli_model` y `supports.native_dispatch_from` solo los lee `oma agent spawn`. |
+| `custom_presets`, `agents.orchestrator` | cualquiera | ignorado | Eliminadas. Ninguna de las dos claves se lee; un archivo que aún tenga una se analiza como antes, y `oma doctor` la nombra. Usa `auto` o un `model_preset` integrado y pon las diferencias en `agents.<id>`. |
 | `vendors` | `string[]` de IDs de proveedores seleccionados | si falta: `oma link` usa todos los proveedores enlazables y `oma update` usa los proveedores cuyos directorios de proyecto existen | Selecciona qué integraciones proyectan `oma install` y `oma update`. El mapa de capacidades de despacho está en la configuración de orquestación gestionada; consulta [Selección de proveedores y metadatos de despacho](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID de proveedor | sin definir | Forma heredada de `agents.default.cli`; se sigue leyendo, y `oma update` la traslada. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | cada dimensión omitida queda sin límite | Uso de tokens registrado y límites de spawn comprobados antes del siguiente spawn de agente; consulta [Límites de cuota de sesión](#session-quota-caps). |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | cada dimensión omitida queda sin límite | Uso de tokens registrado y límites de spawn comprobados antes del siguiente `oma agent spawn`; los subagentes nativos y los workers de Orca no se cuentan. Consulta [Límites de cuota de sesión](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automático en hosts de terminal compatibles, `false`, `1400` | Compara los diagnósticos de Serena antes y después de las ediciones nativas de archivos; consulta [Retroalimentación de diagnósticos](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | Comportamiento y exclusiones de escaneo de `oma docs verify`. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Transporte MCP y comportamiento de actualización de Serena. |
@@ -163,7 +163,7 @@ El instalador usa `http://127.0.0.1:8000` como URL inicial al configurar Honcho 
 
 ### Límites de cuota de sesión {#session-quota-caps}
 
-`session.quota_cap` es un mapa parcial. Todos los campos son opcionales; un campo omitido deja esa dimensión sin límite. Los valores deben ser enteros no negativos escritos sin separadores `_` (YAML lee `2_000_000` como un string, lo que deja esa dimensión sin límite). `per_vendor` asigna IDs de proveedor de despacho como `claude`, `codex` o `antigravity` a presupuestos de tokens:
+`session.quota_cap` es un mapa parcial. Solo cuenta las ejecuciones de `oma agent spawn`: los subagentes nativos y los workers de Orca no se cuentan ni se limitan. Todos los campos son opcionales; un campo omitido deja esa dimensión sin límite. Los valores deben ser enteros no negativos escritos sin separadores `_` (YAML lee `2_000_000` como un string, lo que deja esa dimensión sin límite). `per_vendor` asigna IDs de proveedor de despacho como `claude`, `codex` o `antigravity` a presupuestos de tokens:
 
 ```yaml
 session:
@@ -181,7 +181,7 @@ OMA reserva una estimación de tokens de entrada cuando empieza una ejecución. 
 
 ### Presupuesto de ejecución de sesión {#session-execution-budget}
 
-Define `session.execution` para acotar el tiempo transcurrido del despacho de CLI gestionado por OMA y de la verificación. Usa un `timeout_seconds` positivo o un `deadline` ISO 8601 con zona horaria:
+Define `session.execution` para acotar el tiempo transcurrido del despacho de CLI gestionado por OMA y de la verificación (`oma agent spawn` y los comandos siguientes; los subagentes nativos y los workers de Orca no se limitan). Usa un `timeout_seconds` positivo o un `deadline` ISO 8601 con zona horaria:
 
 ```yaml
 session:
@@ -241,7 +241,7 @@ El archivo gestionado `.agents/skills/oma-orchestration/config/cli-config.yaml` 
 | `isolation_env` | string `NAME=value` | Asignación de entorno opcional; se rechazan claves inseguras de cargador o intérprete y `$$` se expande al ID del proceso actual. |
 | `isolation_flags` | string de argumentos estilo shell | Argumentos de aislamiento adicionales separados en tokens argv. |
 
-El archivo de capacidades gestionado se regenera con las actualizaciones de OMA. Edita las claves `agents`, `models` y `custom_presets` propiedad del usuario para seleccionar modelos; usa este mapa de capacidades solo al mantener los datos de orquestación gestionados o depurar un adaptador de proveedor. El objeto `vendors.pi` comentado en plantillas antiguas son metadatos de fallback y no sustituyen la lista de proveedores seleccionados ni el registro de despacho gestionado.
+El archivo de capacidades gestionado se regenera con las actualizaciones de OMA. Edita las claves `agents` y `models` propiedad del usuario para seleccionar modelos; usa este mapa de capacidades solo al mantener los datos de orquestación gestionados o depurar un adaptador de proveedor. El objeto `vendors.pi` comentado en plantillas antiguas son metadatos de fallback y no sustituyen la lista de proveedores seleccionados ni el registro de despacho gestionado.
 
 ## Cambios habituales
 

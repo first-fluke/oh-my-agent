@@ -111,13 +111,12 @@ Sau khi cài, hãy đọc danh sách skill đã chọn và báo cáo workflow c�
 
 ### Workflow cần skill nằm ngoài preset {#workflows-that-need-skills-outside-a-preset}
 
-Mọi preset đều sao chép định nghĩa workflow và agent. Command và prompt chỉ được đưa ra cho workflow có đủ skill bắt buộc. Ví dụ, bản cài frontend mới để `/docs` không dùng được vì thiếu `oma-docs`, trong khi `/orchestrate`, `/work` và `/ultrawork` vẫn dùng được: skill PM, QA và orchestration của preset đã đáp ứng yêu cầu đầu vào của chúng. Installer báo skill còn thiếu mà không chuyển sang `all`.
+Mọi preset đều sao chép định nghĩa workflow và agent. Command và prompt chỉ được đưa ra cho workflow có đủ skill bắt buộc. Ví dụ, bản cài frontend mới để `/docs` không dùng được vì thiếu `oma-docs`, trong khi `/work` và `/ultrawork` vẫn dùng được: skill PM, QA và orchestration của preset đã đáp ứng yêu cầu đầu vào của chúng. Installer báo skill còn thiếu mà không chuyển sang `all`.
 
 | Workflow | Skill đầu vào bắt buộc | Preset có các skill đó |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | không có | mọi preset |
+| `/oma-mode` | không có | mọi preset |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -129,7 +128,7 @@ Mọi preset đều sao chép định nghĩa workflow và agent. Command và pro
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | mọi preset |
 
-Tham chiếu theo nhánh vẫn mang tính tham khảo. Ví dụ, `/convert` chọn tool PDF, HWP hoặc video sau khi xem input; `/ralph` và `/ultrawork` có thể cần `oma-refactor` cho nhánh refactor. Các tham chiếu này không phải yêu cầu đầu vào vô điều kiện.
+Tham chiếu theo nhánh vẫn mang tính tham khảo. Ví dụ, `/convert` chọn tool PDF, HWP hoặc video sau khi xem input; `/oma-mode` và `/ultrawork` có thể cần `oma-refactor` cho nhánh refactor. Các tham chiếu này không phải yêu cầu đầu vào vô điều kiện.
 
 Chạy `oma doctor` để chẩn đoán manifest thiếu hoặc không hợp lệ. Để thêm skill còn thiếu, chạy `oma install` và chọn **Select individually**. Sau khi sửa manifest, chạy `oma link` để làm mới việc đưa workflow ra; cài lại cũng làm mới. Với cài đặt global của OMA, dùng scope `--global` tương ứng. Command của người dùng hiện có được giữ khi các command OMA không dùng được bị gỡ.
 
@@ -142,7 +141,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-Các entry domain chứa 9 skill frontend, 6 skill security hoặc 8 skill research, cùng một lựa chọn native agent tương ứng. Bootstrap session của chúng truyền preset đó cho installer runtime. Thiết lập runtime dùng chung và các skill đã cài hiện có tuân theo hành vi installer mô tả ở trên. Entry `oma` giữ nguyên plugin đầy đủ. Cùng các root domain đó được khai báo trong catalog marketplace Codex được sinh ra, và trong catalog Grok Build cùng ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` trên cây đã emit hoặc asset release `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode và Kimi Code (`/plugins install`) mỗi cái đọc manifest được sinh riêng; xem [Host plugin tương thích Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) để biết bước chính xác theo từng host.
+Các entry domain chứa các skill frontend, security hoặc research, cùng một lựa chọn native agent tương ứng. Bootstrap session của chúng truyền preset đó cho installer runtime. Thiết lập runtime dùng chung và các skill đã cài hiện có tuân theo hành vi installer mô tả ở trên. Entry `oma` giữ nguyên plugin đầy đủ. Cùng các root domain đó được khai báo trong catalog marketplace Codex được sinh ra, và trong catalog Grok Build cùng ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` trên cây đã emit hoặc asset release `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode và Kimi Code (`/plugins install`) mỗi cái đọc manifest được sinh riêng; xem [Host plugin tương thích Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) để biết bước chính xác theo từng host.
 
 Các job CI của host được ghim đăng ký marketplace cục bộ trên runner mới, cài entry domain và kiểm tra inventory thu được. Các kiểm tra này chạy không gọi model. Credential runtime, provider bên ngoài và task đầu tiên thành công vẫn cần xác minh riêng. Kiểm tra release cũng yêu cầu cả hai manifest trong mỗi root domain khớp phiên bản CLI và có updater phiên bản của Release Please.
 
@@ -322,13 +321,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### Tham chiếu field
@@ -336,8 +328,8 @@ agents:
 | Field | Kiểu | Bắt buộc | Mô tả |
 |-------|------|----------|-------------|
 | `language` | string | Có | Mã ngôn ngữ phản hồi. Hỗ trợ en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
-| `model_preset` | string | Có | Key [model preset](./glossary.md#model-preset) đang hoạt động. `auto` theo runtime hiện tại; key cố định gồm `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` và `mixed`. Key preset tùy chỉnh cũng hợp lệ. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md). |
-| `agents` | map | Không | Override model theo role; `agents.default` giữ `cli` (CLI fallback cho `oma agent spawn` khi setting agent tường minh và preset đã chọn không resolve được vendor) cùng `effort`, `thinking` và `memory` mặc định. |
+| `model_preset` | string | Có | Key [model preset](./glossary.md#model-preset) đang hoạt động. `auto` theo runtime hiện tại; key cố định gồm `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` và `mixed`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md). |
+| `agents` | map | Không | Override model theo role; `agents.default` giữ `cli` (chỉ `oma agent spawn` đọc: vendor được spawn khi không xác định được runtime) cùng `effort`, `thinking` và `memory` mặc định. |
 | `providers` | map | Không | Capability provider: `code_intelligence` (`serena` hoặc `gortex`), `code_intelligence_guard` (`block` hoặc `off`), `docs` (`context7`), `web` (`native` hoặc `brave`) và `semantic_memory` (`agentmemory`, `honcho` hoặc `none`); các section credential của chúng (`brave`, `exa`, `honcho`); và các LLM provider có tên như `free` (gateway FreeLLMAPI mà `model_preset: free` dùng). Giữ API key trong biến môi trường. |
 | `date_format` | string | Không | Định dạng timestamp (`ISO`, `US`, `EU`). Mặc định: `ISO`. |
 | `timezone` | string | Không | Định danh timezone (ví dụ `Asia/Seoul`). Giá trị bỏ trống dùng timezone của hệ thống host. |
@@ -345,7 +337,6 @@ agents:
 | `telemetry` | boolean | Không | Cho phép telemetry của vendor. Mặc định: `false`. |
 | `agents` | map | Không | Override từng agent một phần (object-only `AgentSpec`). Merge nông lên default của preset. |
 | `models` | map | Không | Slug model do người dùng định nghĩa, trước đây nằm trong `models.yaml`. |
-| `custom_presets` | map | Không | Preset do người dùng định nghĩa. Hỗ trợ `extends:` để kế thừa một phần từ preset có sẵn. |
 | `mcp.devtools_browsers` | list | Không | Browser cho DevTools MCP: `aside`, `chrome`, `ego` hoặc `firefox`. Bỏ trống để giữ setup hiện có; `[]` tắt rõ ràng browser server. |
 | `serena.mode` | string | Không | `bridge` chia sẻ Serena server theo project và là mặc định; `stdio` chọn một process cho mỗi session. |
 | `serena.auto_update` | boolean | Không | `oma update` có nâng cấp Serena hay không. Mặc định: `true`. |
@@ -354,7 +345,7 @@ agents:
 
 ### Resolve vendor
 
-Khi spawn agent, CLI resolve setting theo thứ tự: `agents.<id>`, `model_preset` đã chọn, fallback orchestrator của preset, rồi `agents.default.cli`. Với `model_preset: auto`, cấu hình native của runtime hiện tại cung cấp model; runtime không biết sẽ fallback về `agents.default.cli`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md) để biết ma trận đầy đủ.
+Khi spawn agent, CLI resolve setting theo hai bước: `agents.<id>`, rồi đến runtime (`model_preset: auto`) hoặc entry của preset tích hợp đã chọn cho role đó. Role mà preset không liệt kê sẽ theo runtime. Với `model_preset: auto`, cấu hình native của runtime hiện tại cung cấp model; runtime không biết sẽ fallback về `agents.default.cli`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md) để biết ma trận đầy đủ.
 
 ---
 

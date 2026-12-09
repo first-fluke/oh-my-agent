@@ -568,7 +568,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-id` | 必須 | エージェント種別: `orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 必須 | タスク説明。インラインテキストまたはファイルパスです。 |
 | `session-id` | 必須 | セッション識別子（形式: `session-YYYYMMDD-HHMMSS`） |
 
@@ -784,7 +784,7 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 
 ### goal set {#goal-set}
 
-アクティブな永続ワークフロー（oma-mode、orchestrate、ultrawork、work、ralph）にゴール契約を付加します。契約は persistent-mode の Stop フックが機械的に適用するため、完了判定をモデルの判断に委ねません。
+アクティブな永続ワークフロー（oma-mode、ultrawork、work）にゴール契約を付加します。契約は persistent-mode の Stop フックが機械的に適用するため、完了判定をモデルの判断に委ねません。
 
 ```text
 oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
@@ -1243,7 +1243,7 @@ flowchart TD
 
 ```bash
 # Test what keyword-detector injects for a given prompt (Claude)
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a Bash pre_tool block (Claude): scm-guard denies staging a likely-secret file

@@ -1,12 +1,12 @@
 ---
 title: はじめに
 sidebar_label: はじめに
-description: 32個のスキルパッケージ、12個のサブエージェント定義、段階的なスキル読み込み、IDEをまたぐ可搬性を備え、AIコーディングアシスタントを専門的なエンジニアリングチームに変える oh-my-agent の概要です。
+description: スキルパッケージ、サブエージェント定義、段階的なスキル読み込み、IDEをまたぐ可搬性を備え、AIコーディングアシスタントを専門的なエンジニアリングチームに変える oh-my-agent の概要です。
 ---
 
 # はじめに
 
-oh-my-agent は、AI 搭載 IDE と CLI ツール向けのマルチエージェント・オーケストレーションフレームワークです。1つの AI アシスタントにすべてを任せるのではなく、32個のスキルパッケージと13個の標準ディスパッチロールに作業を振り分けます。12個のリポジトリ内サブエージェント定義ファイルが、実装、レビュー、計画、デバッグ、ドキュメント、リサーチ、インフラの役割を再利用できる形で提供します。`research-explorer.md` は標準の `explore` ロールに対応し、`orchestrator` は個別の定義ファイルを持たないランタイム調整ロールです。
+oh-my-agent は、AI 搭載 IDE と CLI ツール向けのマルチエージェント・オーケストレーションフレームワークです。1つの AI アシスタントにすべてを任せるのではなく、スキルパッケージと標準ディスパッチロールに作業を振り分けます。リポジトリ内のサブエージェント定義ファイルが、ロールごとに 1 つずつ、実装、レビュー、計画、デバッグ、ドキュメント、リサーチ、インフラの役割を再利用できる形で提供します。`research-explorer.md` は標準の `explore` ロールに対応します。
 
 OMA は、明示的に呼び出したとき、またはそのチェックを含むワークフローを選んだときに機械的なチェックを実行します。`oma verify agent <agent-type>` は選択したエージェント種別のチェックを実行し、`/oma-mode` は完了基準に対する [judge](./glossary.md#judge) ループを追加します。有効なベンダーの Stop フック（[停止ゲート](./glossary.md#stop-gate)）は、設定されたチェックが実行される間、ワークフローを継続できます。スキルを読み込んだだけでは受入は成立せず、通常のプロンプトだけで全ワークフローのゲートが自動実行されるわけでもありません。ワークフローの受入基準と生成されたファイルを使って、完了を判断してください。
 
@@ -14,7 +14,7 @@ OMA は、明示的に呼び出したとき、またはそのチェックを含�
 
 まずは [セットアップを選ぶ](./choose-setup.md) から始めてください。いまのエージェントでタスク用にスキルを 1 つ読み込むか、フックとワークフロー用にランタイムのスキルプリセットを選ぶか、Claude Code プラグインをインストールします。一時的なスキルの読み込みが渡すのは、指示と補助ファイルです。CLI、プロジェクトルール、外部サービスの依存は、明示されたままです。ランタイムのインストールは、[SSOT](./glossary.md#ssot) とベンダー統合を作ります。
 
-最初のタスクと、実際に観察したチェックは [クイックスタート](./quick-start.md) を使います。`oma doctor` はランタイムのインストールを確認します。[重要なデフォルト](./important-defaults.md) は、そのプロバイダーと設定を説明します。調整が必要で、参照するスキルがインストール済みなら、`/work` または `/orchestrate` に進みます。
+最初のタスクと、実際に観察したチェックは [クイックスタート](./quick-start.md) を使います。`oma doctor` はランタイムのインストールを確認します。[重要なデフォルト](./important-defaults.md) は、そのプロバイダーと設定を説明します。調整が必要で、参照するスキルがインストール済みなら、`/work` に進みます。
 
 ---
 
@@ -34,17 +34,17 @@ OMA はスキルにドメインを割り当て、タスクをエージェント�
 
 ---
 
-## 現在のカタログ: 32スキル、12定義、21ワークフロー
+## 現在のカタログ: スキル、定義、ワークフロー
 
 カタログでは、混同しやすい3つを分けています。
 
-- **[スキル](./glossary.md#skill)**は `.agents/skills/*/SKILL.md` にある32個のドメイン知識パッケージです。自然言語の意図からルーティングし、リソースを段階的に読み込みます。
-- **[エージェント定義](./glossary.md#agent-definition)**は `.agents/agents/` にある12個のファイルです。ベンダーのネイティブなサブエージェント人格を提供し、1つ以上のスキルを参照します。
-- **[ワークフロー](./glossary.md#workflow)**は `.agents/workflows/` にある21個のプロセス定義です。5つ（`oma-mode`、`orchestrate`、`work`、`ultrawork`、`ralph`）が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
+- **[スキル](./glossary.md#skill)**は `.agents/skills/*/SKILL.md` にあるドメイン知識パッケージです。自然言語の意図からルーティングし、リソースを段階的に読み込みます。
+- **[エージェント定義](./glossary.md#agent-definition)**は `.agents/agents/` にあるファイルです。ベンダーのネイティブなサブエージェント人格を提供し、1つ以上のスキルを参照します。
+- **[ワークフロー](./glossary.md#workflow)**は `.agents/workflows/` にあるプロセス定義です。`oma-mode`、`work`、`ultrawork` が[永続的](./glossary.md#persistent-workflow)で、残りはレポートまで実行して永続モードを維持しません。
 
 以下では詳細なスキルカタログを保持します。名前や説明が変わった場合は、各 `SKILL.md` のフロントマターが最新の基準です。
 
-12個のリポジトリ内定義ファイルは、エイリアスを通じて13個のランタイムロールをカバーします。`research-explorer.md` は `explore` に対応し、`orchestrator` はランタイム専用です。その他の定義ファイルは [エージェント](../core-concepts/agents.md)に掲載したロールに対応します。
+リポジトリ内の定義ファイルは、ロールごとに 1 ファイルでランタイムロールをカバーします。`research-explorer.md` は `explore` に対応し、その他の定義ファイルは [エージェント](../core-concepts/agents.md)に掲載したロールに対応します。
 
 ### アイデア出し、アーキテクチャ、計画
 
@@ -162,11 +162,11 @@ oh-my-agent に必要なものはすべて `.agents/` ディレクトリにあ�
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # 32 skill directories + _shared resources
+├── skills/           # Skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
 │   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # 21 workflow definitions
-├── agents/           # 12 subagent definitions
+├── workflows/        # Workflow definitions
+├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
 ├── results/          # Plans (plan-{sessionId}.json) and agent results
@@ -208,7 +208,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -219,7 +219,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-出典：`.agents/hooks/core/keyword-detector.ts`（スラッシュコマンドのスキップ、明示的なモード名の照合）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`、および `.agents/workflows/` 配下のワークフローファイル。すべてのワークフローがすべてのゲートを持つわけではありません。`/orchestrate` は検証スクリプトを、`/review` は QA レビューを実行し、`/oma-mode` は [judge](./glossary.md#judge) を追加します。
+出典：`.agents/hooks/core/keyword-detector.ts`（スラッシュコマンドのスキップ、明示的なモード名の照合）、`.agents/hooks/core/skill-injector.ts`、`.agents/hooks/core/persistent-mode.ts`、および `.agents/workflows/` 配下のワークフローファイル。すべてのワークフローがすべてのゲートを持つわけではありません。`/work` は検証スクリプトを、`/review` は QA レビューを実行し、`/oma-mode` は [judge](./glossary.md#judge) を追加します。
 
 ---
 
@@ -260,12 +260,12 @@ HUD は Claude Code の `statusLine` フック機能を使う `.claude/hooks/hud
 
 ## 自動検出
 
-ワークフローを起動するのはスラッシュコマンドです。通常のリクエストでは、oh-my-agent のフックシステムが `.agents/hooks/core/triggers.json`（`oma` バイナリにインライン化され、すべてのベンダーで共有されます）のキーワードテーブルに対して入力をスキャンします。対応言語は11言語（英語、韓国語、日本語、中国語、スペイン語、フランス語、ドイツ語、ポルトガル語、ロシア語、オランダ語、ポーランド語）です。
+ワークフローを起動するのはスラッシュコマンドです。通常のリクエストでは、oh-my-agent のフックシステムが `.agents/hooks/core/triggers.json`（`oma` バイナリにインライン化され、すべてのベンダーで共有されます）のキーワードテーブルに対して入力をスキャンします。対応言語は英語、韓国語、日本語、中国語、スペイン語、フランス語、ドイツ語、ポルトガル語、ロシア語、オランダ語、ポーランド語です。
 
 - **スキルヒント**（例: 「run a security audit」）→ スキルインジェクターが一致するスキルを最大3つ挙げます。この注記は参考情報であり、ワークフローは開始しません
-- **永続ワークフロー**（`oma-mode`、`orchestrate`、`work`、`ultrawork`、`ralph`）→ 通常のテキストからは、プロンプトにワークフローの明示的な名前が含まれる場合のみ開始します（例: `ultrawork: add rate limiting`）
+- **永続ワークフロー**（`oma-mode`、`work`、`ultrawork`）→ 通常のテキストからは、プロンプトにワークフローの明示的な名前が含まれる場合のみ開始します（例: `ultrawork: add rate limiting`）
 - **その他のワークフロー** → 該当する `/command` からのみ開始します
-- **情報を尋ねる入力**（例: 「orchestrate とは？」）→ フィルターリングされ、ワークフローは起動しません
+- **情報を尋ねる入力**（例: 「ultrawork とは？」）→ フィルターリングされ、ワークフローは起動しません
 - **明示的な `/command`** → 重複を避けるため、フックは検出をスキップします
 - **実行中の永続ワークフロー** → 「workflow done」と言うまで、メッセージごとにコンテキストを再注入します
 
@@ -298,7 +298,7 @@ oh-my-agent は Claude Code に限定されません。フック対応ベンダ�
 ## 次のステップ
 
 - **[インストール](./installation.md):** 3つのインストール方法、プリセット、CLI 設定、検証
-- **[エージェント](/docs/core-concepts/agents):** 32個のスキル、13個のディスパッチロール、承認と明確化のポリシーの詳細
+- **[エージェント](/docs/core-concepts/agents):** スキル、ディスパッチロール、承認と明確化のポリシーの詳細
 - **[スキル](/docs/core-concepts/skills):** 2層アーキテクチャの説明
-- **[ワークフロー](/docs/core-concepts/workflows):** トリガーとフェーズを含む21個のワークフロー
+- **[ワークフロー](/docs/core-concepts/workflows):** トリガーとフェーズを含むすべてのワークフロー
 - **[使い方ガイド](/docs/guide/usage):** 単一タスクから完全なオーケストレーションまでの実例

@@ -41,12 +41,12 @@ Le routage des modèles comporte deux cas particuliers avant l’ordre des prese
 - Avec `model_preset: auto`, la configuration native de l’agent et du modèle de l’environnement courant est utilisée. Les remplacements explicites `agents.<id>` restent prioritaires ; un environnement inconnu peut utiliser `agents.default.cli`.
 - Avec `model_preset: free` (ou tout autre fournisseur LLM `providers.<name>`), les créations d’enfants utilisent cette passerelle. `providers.free.default_model` sélectionne le modèle de la passerelle et remplace les modèles épinglés par agent ; lorsqu’il est omis, `FREELLM_MODEL` ou le repli du fournisseur `auto` est utilisé.
 
-Pour un preset fixe ou personnalisé, l’ordre effectif est :
+Pour un preset fixe, l’ordre effectif est :
 
 1. Remplacement explicite `agents.<id>`.
-2. Entrée correspondant à `model_preset`, intégrée ou dans `custom_presets`.
-3. Entrée `orchestrator` du preset lorsqu’un rôle n’a pas d’entrée.
-4. `agents.default.cli` comme repli du fournisseur lorsque les niveaux précédents ne résolvent pas de plan.
+2. Entrée du preset intégré pour le rôle. Un rôle que le preset ne liste pas suit le runtime, comme avec `auto`.
+
+`agents.default.cli` n’est lu que par `oma agent spawn` : il désigne le fournisseur à lancer lorsque le runtime est inconnu. `custom_presets` et `agents.orchestrator` ne sont plus lus ; `oma doctor` les signale lorsqu’un fichier de configuration les contient encore.
 
 Le preset `free` fournit des valeurs par défaut pour les trois réglages du fournisseur : `base_url` vaut `http://127.0.0.1:31415/v1`, `api_key_env` vaut `FREELLM_API_KEY` (`FREELLMAPI_API_KEY` étant accepté comme alias de compatibilité) et `model` vaut `auto`. Une clé API utilisable dans la variable d’environnement sélectionnée reste requise ; aucun repli de fournisseur n’existe. Définissez ces valeurs dans `oma-config.local.yaml` lorsqu’elles doivent rester propres à la machine, ou utilisez `FREELLM_BASE_URL` et `FREELLM_MODEL` pour des remplacements au niveau du processus.
 

@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 
 その後、エージェントを開いて `/oma-mode build a TODO app with login` と入力します。
 
-oh-my-agent（`oma`）は、Claude Code、Codex CLI、Cursor とほか 11 種類のコーディングエージェントをチームに変えます。プランナーが作業を分解し、エンジニアが並列で構築し、レビューアーが結果を確認し、デバッガーが根本原因を修正します。
+oh-my-agent（`oma`）は、Claude Code、Codex CLI、Cursor とほかのコーディングエージェントをチームに変えます。プランナーが作業を分解し、エンジニアが並列で構築し、レビューアーが結果を確認し、デバッガーが根本原因を修正します。
 
 <a id="start-with-your-task"></a>
 ## タスクから始める
@@ -58,12 +58,12 @@ oh-my-agent（`oma`）は、Claude Code、Codex CLI、Cursor とほか 11 種類
 
 | | 得られるもの | 試してみる |
 |---|---|---|
-| **12 の専門ロール** | PM、アーキテクト、バックエンド・フロントエンド・モバイル・データベース・インフラの各エンジニア、QA レビューアー、デバッガー、リファクタラー、ドキュメントキュレーター、リサーチャー（[チームを紹介](#meet-the-team)） | `/oma-mode build a TODO app with login` |
-| **21 のワークフロー** | `/brainstorm` や `/plan` から `/review`、`/debug`、`/scm` までのスラッシュコマンド。5 つの persistent モードは、普通の依頼で名前を挙げても始まります | "ultrawork: add rate limiting" |
-| **32 のスキル** | タスクが必要とするときだけ読み込まれるドメインのノウハウ: UI、API、スキーマ、Terraform、CI、セキュリティ、git、オブザーバビリティ | 自動で読み込まれる。例: "add a Terraform S3 bucket" |
+| **専門ロール** | PM、アーキテクト、バックエンド・フロントエンド・モバイル・データベース・インフラの各エンジニア、QA レビューアー、デバッガー、リファクタラー、ドキュメントキュレーター、リサーチャー（[チームを紹介](#meet-the-team)） | `/oma-mode build a TODO app with login` |
+| **ワークフロー** | `/brainstorm` や `/plan` から `/review`、`/debug`、`/scm` までのスラッシュコマンド。persistent モードは、普通の依頼で名前を挙げても始まります | "ultrawork: add rate limiting" |
+| **スキル** | タスクが必要とするときだけ読み込まれるドメインのノウハウ: UI、API、スキーマ、Terraform、CI、セキュリティ、git、オブザーバビリティ | 自動で読み込まれる。例: "add a Terraform S3 bucket" |
 | **開いて確認できるファイル** | 計画、設計ドキュメント、API コントラクト、ADR、バグノート、エージェント別の結果、セキュリティのエビデンス、HTML 解説、振り返りサマリー | `ls .agents/results` |
 | **リサーチとコンテンツ** | 出典つき検索、市場調査、論文、スライドデッキ、MP4 動画、画像、ローカル音声、PDF/HWP から Markdown への変換 | `/video`、`/convert` |
-| **1 つのフォルダー、14 のランタイム** | 移植可能な `.agents/` ディレクトリ 1 つを、各ランタイム自身の設定ファイルに書き出す | `oma link cursor` |
+| **1 つのフォルダー、多数のランタイム** | 移植可能な `.agents/` ディレクトリ 1 つを、各ランタイム自身の設定ファイルに書き出す | `oma link cursor` |
 
 **[インストール](#install)** · **[最初の 5 分](#your-first-5-minutes)** · **[チーム](#meet-the-team)** · **[どのワークフロー？](#how-the-team-works-together)** · **[機能一覧](#everything-in-the-box)** · **[対応ランタイム](#works-with)** · **[FAQ](#faq)** · **[ドキュメント](https://firstfluke.com/oh-my-agent/)**
 
@@ -124,7 +124,7 @@ oma install --preset frontend --yes
 
 | プリセット | スキル |
 |--------|--------|
-| **All** | **全 32 スキル**（推奨） |
+| **All** | **全スキル**（推奨） |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack から mobile と tf-infra を除いたもの |
 | Fullstack Mobile | Fullstack から frontend と tf-infra を除いたもの |
@@ -164,18 +164,18 @@ oma install --preset frontend --yes
 <a id="meet-the-team"></a>
 ## チームの紹介
 
-チームを率いるのは、いま使っているエージェント自身です。`/work`、`/orchestrate`、`/ultrawork` では、各作業を適切な専門家に渡し、専門家はそれぞれ独自のサブエージェントとして動きます。`/plan`、`/architecture`、`/docs` はそのロールのスキルを使って現在のセッションで実行され、`/review` と `/debug` はスコープが大きいときに担当の専門家を呼び出します。ロールが別ベンダーの CLI に割り当てられている場合は、`oma agent spawn` がその CLI で実行します。
+チームを率いるのは、いま使っているエージェント自身です。`/work` と `/ultrawork` では、各作業を適切な専門家に渡し、専門家はそれぞれ独自のサブエージェントとして動きます。`/plan`、`/architecture`、`/docs` はそのロールのスキルを使って現在のセッションで実行され、`/review` と `/debug` はスコープが大きいときに担当の専門家を呼び出します。ロールが別ベンダーの CLI に割り当てられている場合は、`oma agent spawn` がその CLI で実行します。[Orca](https://github.com/stablyai/orca) の中では、代わりにすべての専門家が Orca ワーカーとして、ロールに設定されたベンダーで動きます。
 
 | 専門家 | 持っているスキル | 呼び出し方 | 残すもの |
 |---|---|---|---|
 | **プロダクトマネージャー** (`pm-planner`) | oma-pm | `/plan` | Medium と Complex の作業では plan JSON と `docs/plans/work/` のトラッカー（Simple な依頼には直接の推奨案） |
 | **アーキテクト** (`architecture-reviewer`) | oma-architecture | `/architecture` | `.agents/results/architecture/` の ADR または推奨案 |
-| **バックエンド、フロントエンド、モバイル、データベース、インフラの各エンジニア** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`、`/orchestrate` | コード、テスト、タスクごとの `result-<agent>` ファイル |
+| **バックエンド、フロントエンド、モバイル、データベース、インフラの各エンジニア** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`、`/ultrawork` | コード、テスト、タスクごとの `result-<agent>` ファイル |
 | **QA レビューアー** (`qa-reviewer`) | oma-qa | `/review` | CRITICAL から LOW まで順位付けされた指摘。それぞれ file:line と修正コードつき |
 | **デバッガー** (`debug-investigator`) | oma-debug | `/debug` | 最小限の修正、リグレッションテスト、必要に応じて `.agents/results/bugs/` のバグノート |
 
 <details>
-<summary>残り 3 つのロールと、ロールを持たないスキル</summary>
+<summary>残りのロールと、ロールを持たないスキル</summary>
 
 | 専門家 | 持っているスキル | 呼び出し方 | 残すもの |
 |---|---|---|---|
@@ -194,12 +194,12 @@ oma install --preset frontend --yes
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-各ステップは次のステップにファイルを渡します。`/brainstorm` が保存した設計を `/plan` が読み、`/plan` はすべてのタスクにエージェント、依存関係、受け入れ基準、確認コマンドを持たせた計画を書き出します。`/orchestrate` はその計画を実行します（最新の `plan-*.json` を読み込み、なければ書き出します）。`/work` と `/ultrawork` は、まず PM に独自の計画を書かせるところから始めます。不要な段階は飛ばしてかまいません。どの段階も単独で動きます。
+各ステップは次のステップにファイルを渡します。`/brainstorm` が保存した設計を `/plan` が読み、`/plan` はすべてのタスクにエージェント、依存関係、受け入れ基準、確認コマンドを持たせた計画を書き出します。`/work` は既存の `plan-*.json` を読み込み（なければ PM に作成させ）、エンジニアをティアごとに並列で起動し、タスクを検証して、QA レビューと修正のループを回します。`/ultrawork` は、ゲート付きの 5 つのフェーズと各段階での独立したレビューを加えます。不要な段階は飛ばしてかまいません。どの段階も単独で動きます。
 
 **どのワークフローでチームを動かすか？**
 
@@ -207,19 +207,18 @@ oma install --preset frontend --yes
 |---|---|---|
 | 目標を伝えて、あとは oma に任せる | `/oma-mode` | ルートを選び、どれを使うかを尋ねずに実行し、まっさらなコンテキストの judge がすべての完了基準を PASS と判定するまで続行。基準がブロックされたとき、または 5 回の iteration 後は部分的なレポートを出して停止 |
 | 計画だけ | `/plan` | 複数領域の作業なら計画ファイル、小さな作業なら直接の推奨案 |
-| 複数領域にまたがる機能を、1 回の実行で計画・構築・レビュー | `/work` | PM が計画を書いて提示し、エンジニアがティアごとに並列で構築し、最後に QA が全体をまとめてレビュー。CRITICAL と HIGH の指摘は修正ループへ（最大 5 サイクル） |
+| 複数領域にまたがる機能を作る、または既存の `/plan` ファイルを実行する | `/work` | 既存の `plan-*.json` を読み込むか PM に作成させ、エンジニアをティアごとに並列で起動し、各タスクのチェックを検証し（最大 3 回）、QA レビューと修正のループを回します（CRITICAL と HIGH の指摘、最大 5 サイクル） |
 | 同じ構築に、段階ごとのレビューを加えたもの | `/ultrawork` | ゲート付きの 5 フェーズ（PLAN、IMPL、VERIFY、REFINE、SHIP）と 12 回のレビュー。レビューはすべて新しいレビューアーセッションで実行 |
-| すでにある計画を実行する | `/orchestrate` | `/plan` の計画を書かれたとおりに実行し、タスクを 1 つずつ個別にチェック。チェックが通ったタスクだけを完了とみなす。各タスクは最大 3 回試行し、その後 partial または failed とマーク |
 | タイマーで動くチーム | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 実行ごとに `~/.oma/schedule/runs/<id>/` に Markdown ログを 1 つ |
 
-ワークフローはスラッシュコマンドで始まります。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。最大 11 言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。
+ワークフローはスラッシュコマンドで始まります。普通の依頼では始まりませんが、プロンプト hook のあるランタイムではスキルのヒントが付きます。多言語のキーワードバンクがプロンプトと照合され、一致するスキルをエージェントに示します（「run a security audit」なら `oma-qa` が示されます）。ヒントは助言にとどまり、コードブロック内のキーワードは無視されます。
 
-`/oma-mode`、`/work`、`/ultrawork`、`/ralph`、`/orchestrate` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」と言うまで作業に戻されます（最大 5 回または 2 時間）。平文で始められるワークフローはこの 5 つだけで、それも名前で呼び出した場合に限ります。
+`/oma-mode`、`/work`、`/ultrawork` は、スラッシュコマンドでも平文（「ultrawork: add rate limiting」）でも、名前で呼び出すと **persistent** になります。その場合、エージェントが早めに終了しようとすると、「**workflow done**」と言うまで作業に戻されます（最大 5 回または 2 時間）。平文で始められるワークフローはこれらだけで、それも名前で呼び出した場合に限ります。
 
 **計測結果と注意点。** [ベンチマーク](../benchmarks/README.md)（プロンプト 1 つ、素の構成を含むアドオン構成の異なる 5 種類の Claude Code、`claude-opus-4-6`、それぞれ 1 回のビルド）では、oma は素の Claude Code の 70.7 に対して 80.6 を記録しました。コストは 1.7 倍（$4.04 対 $2.37）、時間は 1.8 倍でした。
 
 <details>
-<summary>全 21 ワークフロー</summary>
+<summary>全ワークフロー</summary>
 
 | コマンド | 内容 |
 |---------|--------------|
@@ -232,9 +231,7 @@ oma install --preset frontend --yes
 | `/docs` | ドキュメントの壊れた参照を見つけ、diff が触れたドキュメントにパッチを提案 |
 | `/explain` | diff、PR、ブランチ、トピックを自己完結型のインタラクティブ HTML 解説に変換 |
 | `/oma-mode` | 目標を受け取ってルートを選び、実行し、目標を達成するか上限に達するまで続行（persistent） |
-| `/orchestrate` | エージェントを並列実行し、ファイル状態で連携させ、結果を検証（persistent） |
 | `/plan` | 機能を API コントラクト付きの優先度付きタスクに分解 |
-| `/ralph` | `/oma-mode` の非推奨エイリアス（persistent） |
 | `/recap` | 1 日または期間内の AI 会話履歴を要約 |
 | `/review` | セキュリティ（OWASP Top 10）、パフォーマンス、アクセシビリティ（WCAG 2.2 AA）、コード品質をレビュー |
 | `/schedule` | 定期的な間隔で実行するエージェントジョブを登録 |
@@ -243,7 +240,7 @@ oma install --preset frontend --yes
 | `/stack-set` | 技術スタックを検出し、ドメインスキル向けのスタック別リファレンスを生成 |
 | `/ultrawork` | 5 フェーズ（PLAN、IMPL、VERIFY、REFINE、SHIP）。各レビューは新しいレビューアーセッションで実行（persistent） |
 | `/video` | ブリーフからキー不要でも動くパイプラインで完成した MP4 を作成 |
-| `/work` | PM の計画と QA レビューで、マルチドメインのプロジェクトに複数エージェントを連携させる（persistent） |
+| `/work` | 標準のマルチエージェントチームワークフロー。計画を読み込むか作成し、専門家を並列で動かし、タスクを検証して QA レビューを実行する（persistent） |
 
 `oma verify triggers` は、ラベル付きの英語・韓国語 212 プロンプトのコーパスで検出器を評価します。誤検出が 10% を超えるか見逃しが 20% を超えると CI が失敗します。最新の計測結果は **見逃し 0%、誤検出 0%** です。詳細なリファレンス: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
 
@@ -265,7 +262,7 @@ oma install --preset frontend --yes
 </details>
 
 <details>
-<summary><strong>構築</strong>: 7 つのドメインスキルと、それらをスタックに合わせる <code>/stack-set</code></summary>
+<summary><strong>構築</strong>: ドメインスキルと、それらをスタックに合わせる <code>/stack-set</code></summary>
 
 | スキル | 作るもの |
 |---|---|
@@ -339,7 +336,7 @@ oma install --preset frontend --yes
 
 | Hook | 内容 | オフにする方法 / 上限 |
 |---|---|---|
-| キーワード起動 | 普通の依頼が `/oma-mode`、`/orchestrate`、`/work`、`/ultrawork`、`/ralph` のいずれかを名前で挙げたとき、そのワークフローを始めます | 質問、貼り付けたテキスト、コードブロックはスキップ |
+| キーワード起動 | 普通の依頼が `/oma-mode`、`/work`、`/ultrawork` のいずれかを名前で挙げたとき、そのワークフローを始めます | 質問、貼り付けたテキスト、コードブロックはスキップ |
 | スキルインジェクター | プロンプトに合ったスキルをエージェントに示します | persistent workflow が動いている間は一時停止 |
 | Stop ゲート | persistent workflow を作業に戻します。`oma goal set --gate test` を設定すると、そのスクリプトが 25 秒以内に 0 で終了したときに終了を許可します | 「workflow done」と言う。5 回のブロックまたは 2 時間でも解除 |
 | リファクタガード | 終了時に、500 行を超える編集済みファイルを `refactor-engineer` 向けにフラグ付けします | オプトイン: `refactor_guard.enabled` |
@@ -355,7 +352,7 @@ oma install --preset frontend --yes
 <details>
 <summary><strong>並列エージェント、セッション、ダッシュボード</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` は Antigravity、Claude Code、Codex、Cursor、Grok、Kimi Code、Kiro、OpenCode、pi、Qwen Code でロールを実行し、`--isolation worktree` と `--fallback-vendors` を指定できます。`oma agent parallel` は複数を同時に実行します。この 10 個のディスパッチ先は、インストーラー連携先 14 個の一部です。
+- `oma agent spawn <role> "<task>" <sid>` は Antigravity、Claude Code、Codex、Cursor、Grok、Kimi Code、Kiro、OpenCode、pi、Qwen Code でロールを実行し、`--isolation worktree` と `--fallback-vendors` を指定できます。`oma agent parallel` は複数を同時に実行します。これらのディスパッチ先は、インストーラー連携先の一部です。
 - `--read-only` を付けると、起動前にベンダー側の制限が必要です。Codex は読み取り専用サンドボックスを使い、Claude は plan mode を使い、Pi は `edit`、`write`、`bash`、`powershell` を除外します。ほかの CLI では、明示的な `read_only_flag` が必要です。フラグがない、空である、または既知の衝突するフラグだと、ディスパッチは止まります。カスタムフラグは、CLI またはラッパー側で対応を宣言します。Pi のツール除外は、任意の拡張や MCP ツールを制限しません。OMA は OS のサンドボックスを追加しません。
 - `oma state list --all-projects` と `oma state get <sid>`: セッションと記録されたすべてのイベント。
 - `oma dashboard terminal` / `oma dashboard web`: エージェントのライブステータス（Web ダッシュボードは `127.0.0.1` でのみ待ち受け）。[ダッシュボードガイド](../web/docs/guide/dashboard-monitoring.md)。
@@ -394,13 +391,13 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 <summary><strong>設定と安全装置</strong></summary>
 
 - ユーザーが所有する `.agents/oma-config.yaml` 1 つは、アップデート後も残ります（リセットするのは `oma update --force` だけです）。その上にプライベートな `.local.yaml` のオーバーレイを重ねられます。`language` は応答言語を設定します。
-- 13 のプロジェクトルール（backend、commit、database、debug、design など）は、Claude Code と Cursor ではネイティブのルールとして読み込まれ、Codex、Qwen Code、Pi 向けに書き出される管理対象の `AGENTS.md` ブロックにインデックスされます。
+- プロジェクトルール（backend、commit、database、debug、design など）は、Claude Code と Cursor ではネイティブのルールとして読み込まれ、Codex、Qwen Code、Pi 向けに書き出される管理対象の `AGENTS.md` ブロックにインデックスされます。
 - アップデート時には、設定とマイグレーションのバックアップが `.agents/backup/` に残ります。同梱のスキルとワークフローはその場で置き換えられるため、ローカルの変更はそれらの外に置いてください。`oma uninstall --dry-run` は削除される内容を表示します。`first-fluke/oma-update-action@v1` は CI で `oma update` を実行し、PR を作成します。
 
 </details>
 
 <details>
-<summary><strong>全 32 スキル</strong></summary>
+<summary><strong>全スキル</strong></summary>
 
 | スキル | 内容 |
 |---|---|
@@ -443,7 +440,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 <a id="works-with"></a>
 ## 対応ランタイム
 
-インストーラーの対象は 14 種類です。Claude Code、Codex CLI、Cursor、Antigravity、Qwen Code、Grok、Kiro、Kimi、OpenCode、Pi、GitHub Copilot、Hermes、CommandCode、ZCode。スキップしたランタイムは `oma link <vendor>` で接続できます。ランタイムによって提供される hook が異なります。完全なマトリクスは [対応エージェント](./SUPPORTED_AGENTS.md) にあります。
+インストーラーの対象: Claude Code、Codex CLI、Cursor、Antigravity、Qwen Code、Grok、Kiro、Kimi、OpenCode、Pi、GitHub Copilot、Hermes、CommandCode、ZCode。スキップしたランタイムは `oma link <vendor>` で接続できます。ランタイムによって提供される hook が異なります。完全なマトリクスは [対応エージェント](./SUPPORTED_AGENTS.md) にあります。
 
 - **Orca IDE:** [OMA for Orca](../integrations/orca/README.md) は、サイドバーパネルとコマンドパレットのアクションを追加します（Orca 1.4.197 以上で実験的プラグインを有効化）。
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](../integrations/dsh/README.md) は、Cordis プラグインを通じて OMA のチェックを接続します。`PATH` 上に `oma` が必要です。
@@ -551,14 +548,14 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` は、オーケストレーター、アーキテクチャ、QA、PM、docs に Claude を、実装ロールに Codex の `gpt-6.1-terra` を使うため、Claude Code と Codex CLI の両方が必要です。
+- `mixed` は、アーキテクチャ、QA、PM、docs に Claude を、実装ロールに Codex の `gpt-6.1-terra` を使うため、Claude Code と Codex CLI の両方が必要です。
 - `free` は FreeLLMAPI ゲートウェイを経由するため、`FREELLM_API_KEY` と稼働中のサーバーが必要です。
 - `kiro` はインストーラーのメニューにありません。設定ファイルで指定してください。
 - `oma doctor --profile` は、ロールごとに解決されたモデルを出力します。

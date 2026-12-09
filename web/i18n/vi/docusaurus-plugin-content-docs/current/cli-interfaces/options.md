@@ -297,7 +297,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | Giới hạn agent được spawn ở các tool không phá hủy và tắt các flag tự động duyệt. | `false` |
 
 **Kiểm tra hợp lệ:**
-- `agent-id` và `session-id` không được chứa `..`, `?`, `#`, `%` hoặc ký tự điều khiển. `agent spawn` không có danh sách agent ID cố định; việc định tuyến model và vendor nhận diện `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` và `explore`, cùng các bí danh như `backend-engineer`, `qa-reviewer` và `research-explorer`.
+- `agent-id` và `session-id` không được chứa `..`, `?`, `#`, `%` hoặc ký tự điều khiển. `agent spawn` không có danh sách agent ID cố định; việc định tuyến model và vendor nhận diện `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` và `explore`, cùng các bí danh như `backend-engineer`, `qa-reviewer` và `research-explorer`.
 - `--vendor` phải là một vendor ID của oma: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen` hoặc `zcode`. Bảng bên dưới bao quát tám vendor mà `--help` nêu tên.
 
 **Hành vi riêng theo vendor:**

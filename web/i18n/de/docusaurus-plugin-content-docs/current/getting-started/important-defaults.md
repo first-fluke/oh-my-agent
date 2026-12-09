@@ -41,12 +41,12 @@ Vor der festen Preset-Reihenfolge gelten zwei Sonderfälle für das Modell-Routi
 - Bei `model_preset: auto` wird die native Agenten-/Modellkonfiguration der aktuellen Laufzeit verwendet. Explizite Überschreibungen unter `agents.<id>` haben weiterhin Vorrang; eine unbekannte Laufzeit kann `agents.default.cli` verwenden.
 - Bei `model_preset: free` (oder einem anderen LLM-Provider unter `providers.<name>`) verwenden untergeordnete Spawns dieses Gateway. `providers.free.default_model` wählt das Gateway-Modell und ersetzt agentenspezifische Modell-Pins; fehlt der Wert, wird `FREELLM_MODEL` oder das Provider-Fallback `auto` verwendet.
 
-Für ein festes oder benutzerdefiniertes Preset gilt folgende effektive Reihenfolge:
+Für ein festes Preset gilt folgende effektive Reihenfolge:
 
 1. Explizite Überschreibung unter `agents.<id>`.
-2. Der passende Eintrag von `model_preset`, als integriertes Preset oder unter `custom_presets`.
-3. Der Eintrag `orchestrator` des Presets, wenn für eine Rolle kein eigener Eintrag vorhanden ist.
-4. `agents.default.cli` als Vendor-Fallback, wenn die vorherigen Ebenen keinen Plan auflösen.
+2. Der Eintrag des integrierten Presets für die Rolle. Eine Rolle, die das Preset nicht aufführt, folgt der Laufzeit, wie bei `auto`.
+
+`agents.default.cli` wird nur von `oma agent spawn` gelesen: Es nennt den Vendor, der gestartet wird, wenn die Laufzeit unbekannt ist. `custom_presets` und `agents.orchestrator` werden nicht mehr gelesen; `oma doctor` nennt sie, wenn eine Konfigurationsdatei sie noch enthält.
 
 Das `free`-Preset liefert Standardwerte für alle drei Provider-Einstellungen: `base_url` ist `http://127.0.0.1:31415/v1`, `api_key_env` ist `FREELLM_API_KEY` (der Kompatibilitätsalias `FREELLMAPI_API_KEY` wird ebenfalls akzeptiert) und `model` ist `auto`. Die ausgewählte Umgebungsvariable muss trotzdem einen gültigen API-Schlüssel enthalten; es gibt keinen Vendor-Fallback. Setzen Sie diese Werte in `oma-config.local.yaml`, wenn sie auf dem Rechner bleiben sollen, oder verwenden Sie `FREELLM_BASE_URL` und `FREELLM_MODEL` für prozessweite Überschreibungen.
 

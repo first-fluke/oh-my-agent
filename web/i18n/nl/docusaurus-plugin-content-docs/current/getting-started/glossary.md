@@ -13,7 +13,7 @@ Een skill is een pakket domeinkennis in `.agents/skills/oma-<name>/`. De `SKILL.
 
 ### Workflow {#workflow}
 
-Een workflow is een proces met meerdere stappen, gedefinieerd in `.agents/workflows/<name>.md`. Je start er een met het bijbehorende slashcommando, zoals `/plan` of `/orchestrate`; waar de hook voor keyworddetectie is ingeschakeld, kan ook een passende triggerfrase hem injecteren. Workflows coördineren een of meer skills en agenten. Zie [Workflows](../core-concepts/workflows.md) en [Een skill of workflow kiezen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Een workflow is een proces met meerdere stappen, gedefinieerd in `.agents/workflows/<name>.md`. Je start er een met het bijbehorende slashcommando, zoals `/plan` of `/work`; waar de hook voor keyworddetectie is ingeschakeld, kan ook een passende triggerfrase hem injecteren. Workflows coördineren een of meer skills en agenten. Zie [Workflows](../core-concepts/workflows.md) en [Een skill of workflow kiezen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agentdefinitie {#agent-definition}
 
@@ -33,7 +33,7 @@ De modelpreset is de waarde `model_preset` in `.agents/oma-config.yaml`. Die bep
 
 ### Persistente workflow {#persistent-workflow}
 
-Een persistente workflow blijft over meerdere beurten doorlopen tot het werk klaar is of jij hem deactiveert. De persistente workflows zijn `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` en de verouderde alias `/ralph`, en alleen een expliciete aanroep activeert de persistente modus. Zolang er een actief is, injecteert een hook bij elke prompt opnieuw `[OMA PERSISTENT MODE: ...]`, en de Stop-hook voorkomt dat de sessie eindigt tot een reinforcementlimiet of staleness-timeout is bereikt. Zeg `workflow done` om hem te deactiveren. Zie [Mechaniek van de persistente modus](../core-concepts/workflows.md#persistent-mode-mechanics).
+Een persistente workflow blijft over meerdere beurten doorlopen tot het werk klaar is of jij hem deactiveert. De persistente workflows zijn `/oma-mode`, `/work` en `/ultrawork`, en alleen een expliciete aanroep activeert de persistente modus. Zolang er een actief is, injecteert een hook bij elke prompt opnieuw `[OMA PERSISTENT MODE: ...]`, en de Stop-hook voorkomt dat de sessie eindigt tot een reinforcementlimiet of staleness-timeout is bereikt. Zeg `workflow done` om hem te deactiveren. Zie [Mechaniek van de persistente modus](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop gate {#stop-gate}
 
@@ -98,7 +98,7 @@ Een capability-provider is de externe tool of dienst die OMA voor één capabili
 
 ### Plan {#plan}
 
-Een plan is de machineleesbare taakopdeling in `.agents/results/plan-<sessionId>.json`, geschreven door `/plan` en gebruikt door `/orchestrate` en `/work`; `/orchestrate` maakt er een aan wanneer er geen bruikbaar plan is. Elke taak noemt de agent, werkruimte, afhankelijkheden, acceptatiecriteria en vereiste checks, en runrecords leggen een snapshot van dit contract vast. Het staat los van de modelresolutie per agent die `oma doctor --profile` toont en die sommige pagina's een overgeërfd plan noemen. Zie [/plan](../core-concepts/workflows.md#plan) en [Een native run starten](../guide/agent-results-and-resume.md#start-a-native-run).
+Een plan is de machineleesbare taakopdeling in `.agents/results/plan-<sessionId>.json`, geschreven door `/plan` en gebruikt door `/work`; `/work` maakt er een aan wanneer er geen bruikbaar plan is. Elke taak noemt de agent, werkruimte, afhankelijkheden, acceptatiecriteria en vereiste checks, en runrecords leggen een snapshot van dit contract vast. Het staat los van de modelresolutie per agent die `oma doctor --profile` toont en die sommige pagina's een overgeërfd plan noemen. Zie [/plan](../core-concepts/workflows.md#plan) en [Een native run starten](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

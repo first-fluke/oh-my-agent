@@ -17,6 +17,8 @@ oh-my-agent fournit deux dashboards en temps réel pour suivre l'activité des a
 
 Les deux dashboards surveillent par défaut `.agents/state/memories/` sous le répertoire courant. Passez `--project-root <path>` pour surveiller un autre projet, ou définissez `MEMORIES_DIR` lorsque les fichiers de coordination se trouvent ailleurs. Le dashboard ne se rabat pas automatiquement sur `.serena/memories/`.
 
+Dans [Orca](https://github.com/stablyai/orca), les agents s'exécutent comme workers Orca et n'écrivent aucun fichier `progress-*` ; ces tableaux de bord n'ont donc rien à afficher pour eux. Utilisez plutôt la liste des workers d'Orca (voir [Dans Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Dashboard terminal
 
 ```bash
@@ -72,7 +74,7 @@ Pour les workflows multi-agents, la configuration recommandée utilise trois vol
 
 | Volet | Exécuter | Rôle |
 |:------|:---------|:-----|
-| 1. Agent principal | Votre CLI hôte (`claude`, `codex`, `agy`, `qwen`, etc.), puis `/orchestrate` ou `/work` | Piloter le workflow |
+| 1. Agent principal | Votre CLI hôte (`claude`, `codex`, `agy`, `qwen`, etc.), puis `/work` | Piloter le workflow |
 | 2. Dashboard | `oma dashboard terminal` (ou `oma dashboard web`) | Suivre la progression passivement ; il se met à jour sans interaction |
 | 3. Commandes ponctuelles | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Consulter le statut des agents, lancer des vérifications, afficher les statistiques ou déboguer des problèmes |
 
@@ -86,7 +88,7 @@ Les dashboards lisent le répertoire `.agents/state/memories/`. Les agents et le
 
 | Motif de fichier | Créé par | Contenu |
 |:-------------|:----------|:---------|
-| `orchestrator-session.md` | Étape 2 de `/orchestrate` | ID de session, heure de début, statut (RUNNING/COMPLETED/FAILED), version du workflow |
+| `orchestrator-session.md` | Étape 2 de `/work` | ID de session, heure de début, statut (RUNNING/COMPLETED/FAILED), version du workflow |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Métadonnées de session, progression des phases, résumé de la demande utilisateur |
 | `task-board.md` | Workflows d'orchestration | Tableau Markdown avec les affectations, statuts et tâches des agents |
 | `progress-{agent}-{task}-{run}-{session}.md` | Chaque agent lancé | Entrées `## Turn N` ajoutées à la suite : ce que l'agent a fait, statut courant, fichiers modifiés |

@@ -28,10 +28,9 @@ De aanbevolen multi-agentworkflow volgt een vaste pipeline met vier stappen.
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ Wat er gebeurt:
 5. **Plan met de gebruiker reviewen:** Presenteert het volledige plan ter bevestiging. De workflow gaat pas verder na expliciete goedkeuring.
 6. **Plan opslaan:** Schrijft het goedgekeurde plan naar `.agents/results/plan-{sessionId}.json` en legt een samenvatting vast in het geheugen.
 
-De output `.agents/results/plan-{sessionId}.json` is de input voor zowel `/work` als `/orchestrate`.
+De output `.agents/results/plan-{sessionId}.json` is de input voor `/work`.
 
-### Stap 2: /work of /orchestrate voor uitvoering
-
-Je hebt twee uitvoeringspaden:
-
-| Aspect | /work | /orchestrate |
-|:-------|:------|:-------------|
-| **Interactie** | Interactief (de gebruiker bevestigt elke fase) | Geautomatiseerd (draait tot voltooiing) |
-| **PM-planning** | Ingebouwd (stap 2 draait de PM-agent) | Laadt een bestaand plan; maakt er inline één wanneer het ontbreekt |
-| **Checkpoint met gebruiker** | Na review van het plan (stap 3) | Het inline plan passeert nog steeds de reviewgate vóór de fan-out |
-| **Persistente modus** | Ja (kan niet worden beëindigd voordat alles klaar is) | Ja (kan niet worden beëindigd voordat alles klaar is) |
-| **Geschikt voor** | Eerste gebruik en complexe projecten die toezicht nodig hebben | Herhaalde runs en duidelijk afgebakende taken |
-
-#### /work: interactieve multi-agentpipeline
+### Stap 2: /work voor uitvoering
 
 ```text
 /work
 ```
 
-1. Analyseert het verzoek van de gebruiker en identificeert de betrokken domeinen.
-2. Start de PM-agent voor taakdecompositie (maakt `plan-{sessionId}.json`).
-3. Presenteert het plan ter bevestiging. **Blokkeert tot bevestiging.**
-4. Start agenten per prioriteitstier (eerst tier 1, daarna tier 2 enzovoort); taken binnen dezelfde tier draaien parallel.
-5. Monitort de voortgang van agenten via memorybestanden.
-6. Start een QA-agentreview over alle deliverables (OWASP Top 10, performance, toegankelijkheid en codekwaliteit).
-7. Als QA CRITICAL- of HIGH-problemen vindt, start de verantwoordelijke agent opnieuw met de bevindingen. Dit gebeurt maximaal 2 keer per probleem. Als hetzelfde probleem blijft bestaan, activeert de workflow de **Exploration Loop**: genereert 2–3 alternatieve aanpakken, start hetzelfde agenttype met verschillende hypotheseprompts in afzonderlijke workspaces, laat QA elke aanpak scoren en neemt de beste uitkomst over.
-
-#### /orchestrate: geautomatiseerde parallelle uitvoering
-
-```text
-/orchestrate
-```
-
-1. Laadt `.agents/results/plan-{sessionId}.json`, en maakt inline een plan via `/plan` wanneer er geen bruikbaar planbestand is.
-2. Initialiseert een sessie met een ID in de vorm `session-YYYYMMDD-HHMMSS`.
-3. Selecteert de skillreferenties die elke taak nodig heeft en maakt `orchestrator-session-{sessionId}.md` en `task-board-{sessionId}.md` in de memorydirectory. De geselecteerde referenties worden daar als coördinatornotities vastgelegd; de launcher dwingt ze niet af.
-4. Start agenten per prioriteitstier; elke agent ontvangt de taakomschrijving, API-contracten, context en zijn geselecteerde referenties.
-5. Monitort de voortgang via voltooiingsmeldingen van de host, of door gewijzigde bestanden `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` met begrensde backoff te pollen.
+1. Laadt `.agents/results/plan-{sessionId}.json`, of het meest recente `plan-*.json`. Als er geen bruikbaar plan is, maakt het er een via `/plan` met dezelfde sessie-ID; dat plan gaat nog steeds door de reviewgate van `/plan` voordat een agent start.
+2. Genereert de sessie-ID (`YYYYMMDD-HHmmss`), of hergebruikt de ID die een aanroeper zoals `/oma-mode` heeft doorgegeven.
+3. Selecteert de skillreferenties die elke taak nodig heeft en legt de taken vast: in `task-board-{sessionId}.md` in de geheugenmap, of als Orca Tasks met afhankelijkheden binnen een Orca-sessie. De geselecteerde referenties zijn notities van de coördinator; de launcher dwingt ze niet af.
+4. Dispatcht agents per prioriteitsniveau (eerst niveau 1, dan niveau 2, enzovoort), met taken van hetzelfde niveau parallel. Elke agent krijgt zijn taakbeschrijving, de API-contracten, de context en de geselecteerde referenties. Binnen Orca is elke agent een Orca-worker; elders is het een native subagent wanneer de vendor overeenkomt, en anders `oma agent spawn`.
+5. Wacht op resultaten. Binnen Orca beëindigt de coördinator zijn beurt en wekt Orca hem wanneer een worker rapporteert of een vraag stelt. Elders gebruikt hij voltooiingsmeldingen van de host, of pollt hij gewijzigde `progress-{agentId}-{taskId}-{runId}-{sessionId}.md`-bestanden met begrensde backoff.
 6. Verifieert elke voltooide agent: een mechanische self-check, daarna `verify.sh` voor backend-, frontend-, mobile-, qa-, debug- en pm-agenten (andere types leggen `SKIP` vast), gevolgd door een QA-cross-review. PASS (exit 0) gaat verder; FAIL (exit 1) start opnieuw met foutcontext binnen het gedeelde herstelbudget (standaard 3 pogingen per taak, inclusief de oorspronkelijke). Retries en exploratiehypotheses putten uit hetzelfde budget; zodra dat op is, wordt de taak als `partial` of `failed` gerapporteerd.
-7. Verzamelt alle bestanden `result-{agentId}-{taskId}-{runId}-{sessionId}.md` en stelt een eindrapport samen.
+7. Stuurt CRITICAL- en HIGH-bevindingen terug naar de verantwoordelijke agent, voor maximaal 5 fixcycli. Als reactieve fixes mislukken en er budget over is, draait het een ronde van de **Exploration Loop**: 2-3 alternatieve aanpakken in aparte workspaces, gescoord door QA, waarna het beste resultaat wordt overgenomen.
+8. Verzamelt alle bestanden `result-{agentId}-{taskId}-{runId}-{sessionId}.md` en stelt een eindrapport samen.
+
+`/work` is persistent: de sessie wordt weer aan het werk gezet wanneer ze te vroeg wil stoppen, totdat de run klaar is of je "workflow done" zegt. Zie [Binnen Orca](../core-concepts/parallel-execution.md#inside-orca) voor wat er verandert wanneer de sessie in Orca draait.
 
 ### Stap 3: agent spawn voor CLI-agentbeheer
 
@@ -163,7 +139,7 @@ De sessie-ID wordt gebruikt voor:
 - Het koppelen van logbestanden in dezelfde map: `subagent-{session-id}-{agent-id}.log`
 - Het groeperen van resultaten in `.agents/results/parallel-{timestamp}/`
 
-De sessie-ID wordt in stap 2 van `/orchestrate` gegenereerd en aan alle gestarte agenten doorgegeven. Zo kunnen alle agenten, logs en PID's van één run worden teruggevoerd naar die run.
+De sessie-ID wordt in stap 0 van `/work` gegenereerd en aan alle gestarte agenten doorgegeven. Zo kunnen alle agenten, logs en PID's van één run worden teruggevoerd naar die run.
 
 ---
 
@@ -214,7 +190,7 @@ API-contracten zijn het synchronisatiemechanisme tussen agenten. De contract-fir
 
 1. **Contracten worden gedefinieerd voordat de implementatie begint.** Stap 3 van de `/plan`-workflow maakt API-contracten aan en slaat ze op in `.agents/results/api-contracts/` (of in `docs/plans/contracts/` voor duurzame specs).
 
-2. **Elke agent ontvangt de relevante contracten als context.** Wanneer `/orchestrate` agenten start in stap 3, ontvangt elke agent de taakomschrijving, API-contracten en relevante context.
+2. **Elke agent ontvangt de relevante contracten als context.** Wanneer `/work` agenten start in stap 3, ontvangt elke agent de taakomschrijving, API-contracten en relevante context.
 
 3. **Contracten definiëren de interfacegrens.** Een contract specificeert:
    - HTTP-methode en pad
@@ -320,7 +296,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. Het plan klakkeloos goedkeuren
 
-`/orchestrate` kan inline een plan maken via `/plan` wanneer er geen bruikbaar planbestand is. Ook dat inline plan doorloopt de reviewgate van `/plan`, waarna de fan-out de goedgekeurde decompositie volgt. Voor grote multi-domeinprojecten kun je `/plan` vooraf draaien om een duurzame tracker in `docs/plans/work/` te maken en de decompositie te verfijnen voordat agenten starten.
+`/work` kan inline een plan maken via `/plan` wanneer er geen bruikbaar planbestand is. Ook dat inline plan doorloopt de reviewgate van `/plan`, waarna de fan-out de goedgekeurde decompositie volgt. Voor grote multi-domeinprojecten kun je `/plan` vooraf draaien om een duurzame tracker in `docs/plans/work/` te maken en de decompositie te verfijnen voordat agenten starten.
 
 ### 2. Overlappende workspaces
 

@@ -13,7 +13,7 @@ Uma skill é um pacote de conhecimento de domínio em `.agents/skills/oma-<name>
 
 ### Workflow {#workflow}
 
-Um workflow é um processo de várias etapas definido em `.agents/workflows/<name>.md`. Você inicia um com o comando slash correspondente, como `/plan` ou `/orchestrate`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Um workflow é um processo de várias etapas definido em `.agents/workflows/<name>.md`. Você inicia um com o comando slash correspondente, como `/plan` ou `/work`; quando o hook de detecção de palavras-chave está habilitado, uma frase gatilho correspondente também pode injetá-lo. Workflows coordenam uma ou mais skills e agentes. Consulte [Workflows](../core-concepts/workflows.md) e [Escolher uma skill ou um workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definição de agente {#agent-definition}
 
@@ -33,7 +33,7 @@ O preset de modelo é o valor de `model_preset` em `.agents/oma-config.yaml`. El
 
 ### Workflow persistente {#persistent-workflow}
 
-Um workflow persistente continua em execução entre turnos até que seu trabalho termine ou você o desative. Os workflows persistentes são `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` e o alias obsoleto `/ralph`, e somente uma invocação explícita ativa o modo persistente. Enquanto um deles está ativo, um hook reinjeta `[OMA PERSISTENT MODE: ...]` a cada prompt, e o hook Stop impede que a sessão termine até que um limite de reforço ou um timeout por inatividade seja atingido. Diga `workflow done` para desativá-lo. Consulte [Mecânica do modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
+Um workflow persistente continua em execução entre turnos até que seu trabalho termine ou você o desative. Os workflows persistentes são `/oma-mode`, `/work` e `/ultrawork`, e somente uma invocação explícita ativa o modo persistente. Enquanto um deles está ativo, um hook reinjeta `[OMA PERSISTENT MODE: ...]` a cada prompt, e o hook Stop impede que a sessão termine até que um limite de reforço ou um timeout por inatividade seja atingido. Diga `workflow done` para desativá-lo. Consulte [Mecânica do modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Portão de parada {#stop-gate}
 
@@ -98,7 +98,7 @@ Um provider de capacidade é a ferramenta ou o serviço externo que o OMA usa pa
 
 ### Plano {#plan}
 
-Um plano é o breakdown de tarefas legível por máquina em `.agents/results/plan-<sessionId>.json`, escrito por `/plan` e consumido por `/orchestrate` e `/work`; `/orchestrate` cria um quando não existe um plano utilizável. Cada tarefa indica seu agente, workspace, dependências, critérios de aceitação e verificações exigidas, e os registros de execução tiram um snapshot desse contrato. Ele não tem relação com a resolução de modelos por agente que `oma doctor --profile` mostra, que algumas páginas chamam de plano herdado. Consulte [/plan](../core-concepts/workflows.md#plan) e [Iniciar uma execução nativa](../guide/agent-results-and-resume.md#start-a-native-run).
+Um plano é o breakdown de tarefas legível por máquina em `.agents/results/plan-<sessionId>.json`, escrito por `/plan` e consumido por `/work`; `/work` cria um quando não existe um plano utilizável. Cada tarefa indica seu agente, workspace, dependências, critérios de aceitação e verificações exigidas, e os registros de execução tiram um snapshot desse contrato. Ele não tem relação com a resolução de modelos por agente que `oma doctor --profile` mostra, que algumas páginas chamam de plano herdado. Consulte [/plan](../core-concepts/workflows.md#plan) e [Iniciar uma execução nativa](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

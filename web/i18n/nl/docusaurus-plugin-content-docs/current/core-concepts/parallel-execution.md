@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parameter | Verplicht | Beschrijving |
 |-----------|----------|-------------|
-| `agent-id` | Ja | Canonieke dispatchrol: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` of `explore` |
+| `agent-id` | Ja | Canonieke dispatchrol: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` of `explore` |
 | `prompt` | Ja | Taakomschrijving (tussen quotes of een pad naar een promptbestand) |
 | `session-id` | Ja | Groepeert agenten die aan dezelfde feature werken. Formaat: `session-YYYYMMDD-HHMMSS` of een andere unieke string. |
 | `options` | Nee | Zie de optietabel hieronder |
@@ -157,6 +157,27 @@ Wanneer `oma agent spawn` bepaalt welke CLI wordt gebruikt:
 | 3 | Standaardagenten van actieve `model_preset` | preset-lookup voor de agentrol |
 
 De vlag `--vendor` wint altijd. Zonder vlag controleert het systeem eerst overrides onder `agents:`, daarna de presetdefaults en daarna de geconfigureerde fallback-CLI. Met `model_preset: auto` leveren de native settings van de huidige runtime het model.
+
+---
+
+## Binnen Orca {#inside-orca}
+
+Binnen [Orca](https://github.com/stablyai/orca) houdt oma de inhoud van een run bij (rollen, plannen, review- en judge-regels, bewijsbonnen) en voert Orca de workers uit. Een sessie telt als Orca-sessie wanneer de omgeving `ORCA_CLI_COMMAND` of `ORCA_TERMINAL_HANDLE` bevat; Orca stelt die in voor elke agent die het start. Geen enkele oma-configuratiesleutel kiest dit pad.
+
+| Wat | Buiten Orca | Binnen Orca |
+|---|---|---|
+| Dispatch | Native subagent als de vendor overeenkomt, anders `oma agent spawn` | Elke agent is een Orca-worker: `orca orchestration worker-start --agent <vendor>`, met `--model` en `--effort` wanneer de configuratie een model vastlegt. Elke vendor die Orca heeft geïnstalleerd kan een rol uitvoeren |
+| Taakstatus | `task-board-*.md`- en `progress-*.md`-bestanden | Orca Tasks, aangemaakt met `orca orchestration task-create --deps` |
+| Wachten | Voltooiingsmeldingen, of pollen van `oma agent status` en voortgangsbestanden | De coördinator beëindigt zijn beurt; Orca wekt hem wanneer een worker `worker_done` stuurt of een vraag stelt. Geen polling |
+| Live-weergave | `oma dashboard` | De workerlijst van Orca zelf |
+| Bewijs | Bonnen van `oma agent begin`/`verify`/`finish` | Ongewijzigd. Elke worker voert die commando's zelf uit, en de bon legt de vendor van de worker vast |
+| Alleen-lezen reviewers | `oma agent spawn --read-only` | Alleen via instructie: de spec van de worker zegt "do not edit files" |
+| Kosten- en tijdslimieten | `session.quota_cap`, `session.execution` | Niet toegepast. Beide tellen alleen `oma agent spawn`-runs |
+| Schema's | `oma schedule` | `orca automations`; `oma schedule` drukt een hint af die daarnaar verwijst |
+
+Twee dingen blijven binnen Orca op `oma agent spawn`: `oma agent batch`-werklijsten en agents onder `model_preset: free`, omdat FreeLLMAPI-routering alleen in het spawn-pad bestaat.
+
+De agent leest de workerprocedure tijdens de run uit `orca skills get orchestration` en volgt dus de geïnstalleerde Orca-versie. De regel zelf staat in `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
 
 ---
 
@@ -341,5 +362,5 @@ oma dashboard terminal
 - [Dashboardmonitoring](../guide/dashboard-monitoring.md)
 - [Gids voor multi-agentprojecten](../guide/multi-agent-project.md)
 - [Modellen per agent](../guide/per-agent-models.md)
-- [De workflow /orchestrate](./workflows.md#orchestrate)
+- [De workflow /work](./workflows.md#work)
 - [Referentie van CLI-commando's](../cli-interfaces/commands.md)

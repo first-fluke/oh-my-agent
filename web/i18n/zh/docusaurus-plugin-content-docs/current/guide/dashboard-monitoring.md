@@ -17,6 +17,8 @@ oh-my-agent 提供两个实时仪表盘，用于在多智能体工作流期间�
 
 两个仪表盘默认监视当前目录下的 `.agents/state/memories/`。传入 `--project-root <path>` 可监视其他项目；如果协调文件位于其他位置，请设置 `MEMORIES_DIR`。仪表盘不会自动回退到 `.serena/memories/`。
 
+在 [Orca](https://github.com/stablyai/orca) 中，智能体作为 Orca worker 运行，不写 `progress-*` 文件，因此这些仪表盘没有可显示的内容。请改用 Orca 自己的 worker 列表（参见[在 Orca 中](../core-concepts/parallel-execution.md#inside-orca)）。
+
 ### 终端仪表盘 {#terminal-dashboard}
 
 ```bash
@@ -72,7 +74,7 @@ Web 仪表盘显示与终端仪表盘相同的信息，但使用带样式的深�
 
 | 面板 | 运行 | 用途 |
 |:-----|:----|:--------|
-| 1. 主智能体 | 宿主 CLI（`claude`、`codex`、`agy`、`qwen` 等），然后运行 `/orchestrate` 或 `/work` | 驱动工作流 |
+| 1. 主智能体 | 宿主 CLI（`claude`、`codex`、`agy`、`qwen` 等），然后运行 `/work` | 驱动工作流 |
 | 2. 仪表盘 | `oma dashboard terminal`（或 `oma dashboard web`） | 被动观察进度；无需交互即可自动更新 |
 | 3. 临时命令 | `oma agent status session-20260324-143052 backend frontend`、`oma stats get`、`oma verify agent backend -w ./api` | 检查智能体状态、运行验证、查看统计或调试问题 |
 
@@ -86,7 +88,7 @@ Web 仪表盘显示与终端仪表盘相同的信息，但使用带样式的深�
 
 | 文件模式 | 创建者 | 内容 |
 |:---------|:-------|:-----|
-| `orchestrator-session.md` | `/orchestrate` 步骤 2 | 会话 ID、开始时间、状态（RUNNING/COMPLETED/FAILED）、工作流版本 |
+| `orchestrator-session.md` | `/work` 步骤 2 | 会话 ID、开始时间、状态（RUNNING/COMPLETED/FAILED）、工作流版本 |
 | `session-{workflow}.md` | `/work`、`/ultrawork` | 会话元数据、阶段进度、用户请求摘要 |
 | `task-board.md` | 编排工作流 | 包含智能体分配、状态和任务的 Markdown 表格 |
 | `progress-{agent}-{task}-{run}-{session}.md` | 每个启动的智能体 | 追加的 `## Turn N` 条目：智能体完成了什么、当前状态、变更文件 |

@@ -71,7 +71,7 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | 症状或消息 | 原因 | 解决方法 |
 |--------------------|-------|-----|
 | `OMA_MODEL_PRESET must be non-empty` | 该变量已导出但值为空 | `unset OMA_MODEL_PRESET` |
-| `Unknown model_preset "..."` | 拼写错误，或缺少 `custom_presets` 条目 | 使用错误消息中列出的预设 |
+| `Unknown model_preset "..."` | 拼写错误，或名称定义在已移除的 `custom_presets` 键下 | 使用错误消息中列出的预设 |
 | `Legacy preset name "..." is no longer valid` | 使用了重命名前的键，例如 `claude-only` | 按消息提示重命名，或运行 `oma update` |
 | `[model-registry] User inline model "..." failed validation` | `models:` 条目不完整或无效 | 请参见[内联模型 slug](/docs/guide/per-agent-models#inlining-model-slugs) |
 
@@ -102,6 +102,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 - `diagram`（引擎 `auto` / `archify` / `mermaid`、`explain_sidecar`、`archify.path|quality|open`）是类似 `video` / `image` 的稀疏技能覆盖段；`archify.managed|channel|check_interval_min` 已弃用并被忽略。请参见[图表引擎](/docs/guide/diagram-engine)。
 - `video.hyperframes.check_interval_min` 会限制每次运行的 HyperFrames 工具链的最新版本检查频率（`oma video compose`、`oma update`）；heygen-com/hyperframes 技能通过 skills CLI 安装。
 - `market`（`path|python|save_dir`）配置 `oma market` 背后已安装的 `last30days` 引擎；`managed|channel|check_interval_min` 已弃用并被忽略。请参见[市场研究](/docs/guide/market-research)。
-- 类型化运行时 schema 涵盖 `providers`、`free`、`agents`、`models`、`custom_presets`、`vendors`、`session`、`docs` 和稀疏技能段。随附模板还包含 `scm`、`memory`、`serena_reaper` 和 `mcp` 等由消费者负责的区块，其嵌套键由各自消费者管理。不要从此列表推断键，请使用[配置参考](/docs/guide/configuration-reference)和相应功能指南。
+- 类型化运行时 schema 涵盖 `providers`、`free`、`agents`、`models`、`vendors`、`session`、`docs` 和稀疏技能段。随附模板还包含 `scm`、`memory`、`serena_reaper` 和 `mcp` 等由消费者负责的区块，其嵌套键由各自消费者管理。不要从此列表推断键，请使用[配置参考](/docs/guide/configuration-reference)和相应功能指南。
 - 直接编辑 `oma-config.yaml` 是安全的。`oma install` 和 `oma update` 以正则级字段替换，并保留不由其管理的用户键（例如自定义 `agents:` 覆盖和 `session.quota_cap`）。
 - `oma update` 还会追加随附模板已定义但你的文件缺少的顶层键（使用模板默认值），并放在 `# Added by oma update` 标记下。已有键不会修改，现有内容保持字节级不变。你主动删除的键会以模板默认值重新出现；若要退出，请显式设置该键的值，不要删除该键。

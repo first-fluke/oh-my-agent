@@ -85,7 +85,7 @@ Comparez la branche et les changements signalés avec la sortie Git réelle. L�
 
 Une simple invite ne démarre aucun workflow ; lorsque le hook de prompt est activé, il ajoute une indication de compétence à titre consultatif. Le routage des compétences est effectué par l’hôte ou le workflow sélectionné : une invite arbitraire adressée à l’hôte ne garantit donc ni hook, ni compétence précise. Le contrat d’exécution doit tout de même examiner les conventions du dépôt, respecter le périmètre en lecture seule demandé et rendre compte des vérifications observées. Les fichiers exacts et la commande dépendent du projet.
 
-Pour une tâche qui traverse les frontières API et interface utilisateur, sélectionnez explicitement `/work` ou `/orchestrate`. Pour un seul domaine, poursuivez avec [Exécution d’une compétence unique](../guide/single-skill.md). Le [Guide d’utilisation](../guide/usage.md) contient des exemples plus longs.
+Pour une tâche qui traverse les frontières API et interface utilisateur, sélectionnez explicitement `/work`. Pour un seul domaine, poursuivez avec [Exécution d’une compétence unique](../guide/single-skill.md). Le [Guide d’utilisation](../guide/usage.md) contient des exemples plus longs.
 
 ## 4. Connaître les valeurs par défaut du runtime avant de passer à l’échelle
 
@@ -100,6 +100,6 @@ Si une tâche gérée se bloque, commencez par `oma agent status <session-id> [a
 - [Choisir une configuration](./choose-setup.md) pour une seule compétence, un preset de runtime ou le plugin Claude Code
 - [Valeurs par défaut importantes](./important-defaults.md) pour la priorité, les fournisseurs et les choix de récupération
 - [Installation](./installation.md) pour les presets, la configuration des fournisseurs, les installations globales et les mises à jour
-- [Agents](../core-concepts/agents.md) pour les 32 paquets de compétences et les rôles de dispatch
+- [Agents](../core-concepts/agents.md) pour les paquets de compétences et les rôles de dispatch
 - [Workflows](../core-concepts/workflows.md) pour la planification, l’exécution parallèle, l’assurance qualité et les modes persistants
 - [Dépannage](../guide/troubleshooting.md) lorsque l’installation, un fournisseur ou un hook ne se comporte pas comme prévu

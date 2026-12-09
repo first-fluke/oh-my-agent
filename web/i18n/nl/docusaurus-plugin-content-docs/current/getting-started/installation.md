@@ -111,13 +111,12 @@ Lees na de installatie de lijst met geselecteerde skills en het rapport over wor
 
 ### Workflows die skills buiten een preset nodig hebben {#workflows-that-need-skills-outside-a-preset}
 
-Elke preset kopieert de workflow- en agentdefinities. Commando's en prompts worden alleen blootgesteld voor workflows waarvan de vereiste skills beschikbaar zijn. Een nieuwe frontend-installatie laat bijvoorbeeld `/docs` onbeschikbaar omdat `oma-docs` ontbreekt, terwijl `/orchestrate`, `/work` en `/ultrawork` wel beschikbaar zijn: de PM-, QA- en orchestration-skills van de preset voldoen aan hun invoervereisten. De installer meldt de ontbrekende skill zonder over te schakelen naar `all`.
+Elke preset kopieert de workflow- en agentdefinities. Commando's en prompts worden alleen blootgesteld voor workflows waarvan de vereiste skills beschikbaar zijn. Een nieuwe frontend-installatie laat bijvoorbeeld `/docs` onbeschikbaar omdat `oma-docs` ontbreekt, terwijl `/work` en `/ultrawork` wel beschikbaar zijn: de PM-, QA- en orchestration-skills van de preset voldoen aan hun invoervereisten. De installer meldt de ontbrekende skill zonder over te schakelen naar `all`.
 
 | Workflow | Vereiste invoerskills | Presets die deze bevatten |
 |----------|-----------------------|-------------------------|
-| `/oma-mode`, `/ralph` | geen | elke preset |
+| `/oma-mode` | geen | elke preset |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -129,7 +128,7 @@ Elke preset kopieert de workflow- en agentdefinities. Commando's en prompts word
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | elke preset |
 
-Takspecifieke verwijzingen blijven adviserend. Zo kiest `/convert` PDF-, HWP- of videotools na inspectie van de invoer; `/ralph` en `/ultrawork` kunnen `oma-refactor` nodig hebben voor een refactoring-branch. Deze verwijzingen zijn geen onvoorwaardelijke invoervereisten.
+Takspecifieke verwijzingen blijven adviserend. Zo kiest `/convert` PDF-, HWP- of videotools na inspectie van de invoer; `/oma-mode` en `/ultrawork` kunnen `oma-refactor` nodig hebben voor een refactoring-branch. Deze verwijzingen zijn geen onvoorwaardelijke invoervereisten.
 
 Voer `oma doctor` uit om ontbrekende of ongeldige manifesten te diagnosticeren. Om een ontbrekende skill toe te voegen, voer je `oma install` uit en kies je **Select individually**. Voer na het herstellen van een manifest `oma link` uit om de blootstelling van workflows te vernieuwen; opnieuw installeren vernieuwt die ook. Gebruik dezelfde `--global`-scope voor een globale OMA-installatie. Bestaande gebruikerscommando's blijven behouden wanneer niet-beschikbare OMA-commando's worden verwijderd.
 
@@ -142,7 +141,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-De domeinitems bevatten 9 frontend-, 6 security- of 8 researchskills en een bijbehorende native agentselectie. Hun sessie-bootstrap geeft die preset door aan de runtime-installer. Gedeelde runtime-setup en eerder geïnstalleerde skills volgen het hierboven beschreven gedrag van de installer. Het `oma`-item behoudt de volledige plugin. Dezelfde domeinroots zijn gedeclareerd in de gegenereerde Codex-marketplacecatalogus en in de catalogi van Grok Build en ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` op de gegenereerde tree of het release-asset `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode en Kimi Code (`/plugins install`) lezen elk hun eigen gegenereerde manifest; zie [Claude-compatibele pluginhosts](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) voor de exacte stappen per host.
+De domeinitems bevatten de frontend-, security- of researchskills en een bijbehorende native agentselectie. Hun sessie-bootstrap geeft die preset door aan de runtime-installer. Gedeelde runtime-setup en eerder geïnstalleerde skills volgen het hierboven beschreven gedrag van de installer. Het `oma`-item behoudt de volledige plugin. Dezelfde domeinroots zijn gedeclareerd in de gegenereerde Codex-marketplacecatalogus en in de catalogi van Grok Build en ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` op de gegenereerde tree of het release-asset `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode en Kimi Code (`/plugins install`) lezen elk hun eigen gegenereerde manifest; zie [Claude-compatibele pluginhosts](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) voor de exacte stappen per host.
 
 De vastgezette host-CI-jobs registreren de lokale marketplace op schone runners, installeren domeinitems en inspecteren de resulterende inventaris. Deze controles draaien zonder modelaanroepen. Runtime-credentials, externe providers en een geslaagde eerste taak hebben nog steeds hun eigen verificatie nodig. Releasecontroles vereisen ook dat beide manifesten in elke domeinroot overeenkomen met de CLI-versie en een Release Please-versieupdater hebben.
 
@@ -322,13 +321,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### Veldreferentie {#field-reference}
@@ -336,8 +328,8 @@ agents:
 | Veld | Type | Verplicht | Beschrijving |
 |-------|------|----------|-------------|
 | `language` | string | Ja | Code voor de antwoordtaal. Ondersteunt en, ko, ja, zh, es, fr, de, pt, ru, nl en pl. |
-| `model_preset` | string | Ja | Sleutel van de actieve [modelpreset](./glossary.md#model-preset). `auto` volgt de huidige runtime; vaste sleutels zijn onder meer `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` en `mixed`. Aangepaste presetsleutels zijn ook geldig. Zie [Modellen per agent](../guide/per-agent-models.md). |
-| `agents` | map | Nee | Modeloverschrijvingen per rol; `agents.default` bevat `cli` (de fallback-CLI voor `oma agent spawn` wanneer expliciete agentinstellingen en de geselecteerde preset geen vendor opleveren) plus standaard `effort`, `thinking` en `memory`. |
+| `model_preset` | string | Ja | Sleutel van de actieve [modelpreset](./glossary.md#model-preset). `auto` volgt de huidige runtime; vaste sleutels zijn onder meer `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` en `mixed`. Zie [Modellen per agent](../guide/per-agent-models.md). |
+| `agents` | map | Nee | Modeloverschrijvingen per rol; `agents.default` bevat `cli` (alleen gelezen door `oma agent spawn`: de vendor die wordt gespawnd wanneer de runtime onbekend is) plus standaard `effort`, `thinking` en `memory`. |
 | `providers` | map | Nee | Capability-providers: `code_intelligence` (`serena` of `gortex`), `code_intelligence_guard` (`block` of `off`), `docs` (`context7`), `web` (`native` of `brave`) en `semantic_memory` (`agentmemory`, `honcho` of `none`); hun credentialsecties (`brave`, `exa`, `honcho`); en benoemde LLM-providers zoals `free` (de FreeLLMAPI-gateway die door `model_preset: free` wordt gebruikt). Bewaar API-sleutels in omgevingsvariabelen. |
 | `date_format` | string | Nee | Tijdstempelformaat (`ISO`, `US`, `EU`). Standaard: `ISO`. |
 | `timezone` | string | Nee | Tijdzone-identificator (bijvoorbeeld `Asia/Seoul`). Weggelaten waarden gebruiken de tijdzone van het hostsysteem. |
@@ -345,7 +337,6 @@ agents:
 | `telemetry` | boolean | Nee | Opt-in voor telemetrie van vendors. Standaard: `false`. |
 | `agents` | map | Nee | Gedeeltelijke overschrijvingen per agent (alleen object-`AgentSpec`). Worden ondiep samengevoegd met de standaardwaarden van de preset. |
 | `models` | map | Nee | Door de gebruiker gedefinieerde modelslugs, voorheen in `models.yaml`. |
-| `custom_presets` | map | Nee | Door de gebruiker gedefinieerde presets. Ondersteunt `extends:` voor gedeeltelijke overerving van een ingebouwde preset. |
 | `mcp.devtools_browsers` | list | Nee | Browsers voor DevTools MCP: `aside`, `chrome`, `ego` of `firefox`. Weggelaten betekent dat de bestaande setup behouden blijft; `[]` schakelt de browserserver expliciet uit. |
 | `serena.mode` | string | Nee | `bridge` deelt een project-Serena-server en is de standaard; `stdio` kiest voor één proces per sessie. |
 | `serena.auto_update` | boolean | Nee | Of `oma update` Serena bijwerkt. Standaard: `true`. |
@@ -354,7 +345,7 @@ agents:
 
 ### Vendorresolutie {#vendor-resolution}
 
-Bij het spawnen van een agent lost de CLI de instellingen op in deze volgorde: `agents.<id>`, de geselecteerde `model_preset`, de orchestrator-fallback van de preset en daarna `agents.default.cli`. Met `model_preset: auto` levert de native configuratie van de huidige runtime het model; een onbekende runtime valt terug op `agents.default.cli`. Zie [Modellen per agent](../guide/per-agent-models.md) voor de volledige matrix.
+Bij het spawnen van een agent lost de CLI de instellingen op in twee stappen: `agents.<id>`, daarna de runtime (`model_preset: auto`) of het item van de geselecteerde ingebouwde preset voor de rol. Een rol die de preset niet noemt, volgt de runtime. Met `model_preset: auto` levert de native configuratie van de huidige runtime het model; een onbekende runtime valt terug op `agents.default.cli`. Zie [Modellen per agent](../guide/per-agent-models.md) voor de volledige matrix.
 
 ---
 

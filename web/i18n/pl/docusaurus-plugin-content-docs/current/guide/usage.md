@@ -1,7 +1,7 @@
 ---
 title: Przewodnik użycia
 sidebar_label: Korzystanie z OMA
-description: Przewodnik użycia OMA obejmujący wybór zadań z myślą o czytelniku, przykłady dla jednej umiejętności i wielu domen, workflowy, automatyczne wykrywanie, wszystkie 32 pakiety umiejętności, równoległe wykonanie CLI, dashboardy, ustawienia domyślne i odzyskiwanie.
+description: Przewodnik użycia OMA obejmujący wybór zadań z myślą o czytelniku, przykłady dla jednej umiejętności i wielu domen, workflowy, automatyczne wykrywanie, pakiety umiejętności, równoległe wykonanie CLI, dashboardy, ustawienia domyślne i odzyskiwanie.
 ---
 
 # Jak używać oh-my-agent
@@ -9,18 +9,18 @@ description: Przewodnik użycia OMA obejmujący wybór zadań z myślą o czytel
 ## Szybki start
 
 1. Otwórz projekt w wybranym IDE lub CLI z obsługą AI (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen albo innym obsługiwanym hoście)
-2. Wybrany host może ładować [umiejętności](../getting-started/glossary.md#skill) z `.agents/skills/`; włączone hooki dodają podpowiedzi umiejętności na podstawie słów kluczowych w języku naturalnym i uruchamiają [workflow](../getting-started/glossary.md#workflow) wyłącznie z jego komendy slash albo — dla pięciu trybów trwałych — z jego nazwy
+2. Wybrany host może ładować [umiejętności](../getting-started/glossary.md#skill) z `.agents/skills/`; włączone hooki dodają podpowiedzi umiejętności na podstawie słów kluczowych w języku naturalnym i uruchamiają [workflow](../getting-started/glossary.md#workflow) wyłącznie z jego komendy slash albo — dla trybów trwałych — z jego nazwy
 3. Opisz w języku naturalnym, czego chcesz. Host albo wybrany workflow skieruje zadanie do właściwej umiejętności
-4. Przy pracy wieloagentowej użyj `/work` albo `/orchestrate`
+4. Przy pracy wieloagentowej użyj `/work`
 
-Zadania w jednej domenie nie wymagają specjalnej składni. Skorzystaj z [przewodnika wyboru umiejętności i workflowu](/docs/core-concepts/workflows#choosing-a-skill-or-workflow), aby wybrać między pojedynczą umiejętnością, `/oma-mode`, `/work`, `/ultrawork`, `/ralph` i `/orchestrate`. Konfigurację znajdziesz w [Szybkim starcie](../getting-started/quick-start.md), a przed zmianą dostawców przeczytaj [Ważne ustawienia domyślne](../getting-started/important-defaults.md).
+Zadania w jednej domenie nie wymagają specjalnej składni. Skorzystaj z [przewodnika wyboru umiejętności i workflowu](/docs/core-concepts/workflows#choosing-a-skill-or-workflow), aby wybrać między pojedynczą umiejętnością, `/oma-mode`, `/work` i `/ultrawork`. Konfigurację znajdziesz w [Szybkim starcie](../getting-started/quick-start.md), a przed zmianą dostawców przeczytaj [Ważne ustawienia domyślne](../getting-started/important-defaults.md).
 
 ## Wybierz przewodnik
 
 | Twoje zadanie | Zacznij od | Przewodnik |
 |-----------|------------|-------|
 | Jedna zmiana w jednej domenie | Zwykły prompt (routing umiejętności) | [Jedna umiejętność](./single-skill.md) |
-| Funkcja obejmująca API, UI, mobile albo bazę danych | `/work` (krok po kroku) albo `/orchestrate` (automatycznie) | [Projekty wieloagentowe](./multi-agent-project.md) |
+| Funkcja obejmująca API, UI, mobile albo bazę danych | `/work` | [Projekty wieloagentowe](./multi-agent-project.md) |
 | Błąd z komunikatem błędu | `/debug` wraz z błędem i krokami odtworzenia | [Naprawianie błędów](./bug-fixing.md) |
 | Obserwowanie agentów podczas pracy | `oma dashboard terminal` | [Monitorowanie dashboardu](./dashboard-monitoring.md) |
 | Audyt albo wznawianie wyników agentów | `oma agent resume SESSION_ID --dry-run` | [Wyniki i wznawianie](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Co się dzieje:**
 
 1. To żądanie obejmuje pracę frontendową, backendową i mobilną. Host może użyć tego zakresu, aby zaproponować sposób koordynacji.
-2. Hook wykrywania słów kluczowych nie uruchamia workflowu z tego zdania: aktywuje wyłącznie `orchestrate`, `ultrawork`, `work` lub `ralph` i tylko wtedy, gdy prompt wymienia nazwę trybu. Nie klasyfikuje żądania jako wielodomenowego. Użyj jawnej komendy, aby wybrać potrzebny workflow.
+2. Hook wykrywania słów kluczowych nie uruchamia workflowu z tego zdania: aktywuje wyłącznie `oma-mode`, `ultrawork` lub `work` i tylko wtedy, gdy prompt wymienia nazwę trybu. Nie klasyfikuje żądania jako wielodomenowego. Użyj jawnej komendy, aby wybrać potrzebny workflow.
 
 **Korzystanie z `/work` (krok po kroku, z kontrolą użytkownika):**
 
@@ -248,8 +248,7 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 | Komenda | Typ | Co robi | Kiedy używać |
 |---------|------|---------|-------------|
 | `/oma-mode` | Trwały | Przyjmuje cel, wybiera trasę, wykonuje ją i kontynuuje, aż warunek zakończenia zostanie spełniony albo zostanie osiągnięty limit | Gdy chcesz przekazać cel, zamiast wybierać workflow |
-| `/orchestrate` | Trwały | Ładuje albo tworzy plan, następnie deleguje wykonanie równoległe z monitorowaniem i weryfikacją | Niezależne zadania pasujące do automatycznej koordynacji równoległej |
-| `/work` | Trwały | Plan PM, równoległa implementacja i jeden przebieg QA dla całego wyniku, w autoryzowanym zakresie | Funkcje obejmujące wiele domen, gdy chcesz przepływu prowadzonego przez PM |
+| `/work` | Trwały | Kanoniczny zespołowy workflow wieloagentowy: wczytuje istniejący `plan-*.json` albo tworzy go przez PM, równolegle dispatchuje specjalistów, weryfikuje zadania i uruchamia przegląd QA | Funkcje obejmujące wiele domen albo wykonanie planu z `/plan` |
 | `/ultrawork` | Trwały | 5-fazowy, 17-krokowy workflow jakości z 12 odizolowanymi punktami przeglądu | Dostarczenie o maksymalnej jakości, kod krytyczny dla produkcji |
 | `/plan` | Nietrwały | Podział zadań prowadzony przez PM, kontrakty API i śledzone artefakty planu w `docs/plans/work/` (sekwencyjne `NNN-name.md`, pole Status dla cyklu życia) | Przed złożoną pracą wieloagentową; złożone funkcje wymagające śledzonego postępu i logów decyzji |
 | `/brainstorm` | Nietrwały | Eksploracja podejść z 2–3 propozycjami i szkicem w `docs/decisions/` | Przed wyborem podejścia implementacyjnego |
@@ -267,24 +266,19 @@ Zadania między dostawcami oraz `model_preset: free` używają `oma agent spawn`
 | `/recap` | Nietrwały | Podsumowanie pracy z historii obsługiwanych narzędzi AI | Retrospektywa dnia lub okresu |
 | `/schedule` | Nietrwały | Rejestrowanie cyklicznych zadań agentów | Nocne podsumowania, skany albo porządki |
 | `/video` | Nietrwały | Komponowanie odtwarzalnych filmów ze skryptów, narracji i wizualiów | Shorts, objaśnienia i demonstracje |
-| `/ralph` | Trwały | Przestarzały alias `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Przykłady automatycznego wykrywania
 
-Hook słów kluczowych uruchamia tylko pięć trybów trwałych i tylko wtedy, gdy prompt wymienia nazwę trybu. Pozostałe workflowy startują ze swojego polecenia slash.
+Hook słów kluczowych uruchamia tylko tryby trwałe i tylko wtedy, gdy prompt wymienia nazwę trybu. Pozostałe workflowy startują ze swojego polecenia slash.
 
 | Wpisujesz | Wykryty workflow | Język |
 |----------|------------------|----------|
-| "Orchestrate this deployment." | `/orchestrate` | English |
-| "orquestar este trabajo" | `/orchestrate` | Spanish |
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
 | "work workflow로 진행해줘" | `/work` | Korean |
-| "ralph this task" | `/ralph` | English |
-| "랄프로 끝까지 해줘" | `/ralph` | Korean |
 
 Zdania takie jak „plan the authentication feature”, „fix the login bug”, „do everything in parallel” i „don't stop until it's done” nie uruchamiają workflowu.
 
@@ -292,14 +286,14 @@ Zdania takie jak „plan the authentication feature”, „fix the login bug”,
 
 | Wpisujesz | Wynik |
 |----------|--------|
-| "what is orchestrate?" | Workflow nie jest uruchamiany (wzorzec informacyjny: "what is") |
+| "what is ultrawork?" | Workflow nie jest uruchamiany (wzorzec informacyjny: "what is") |
 | "explain how /plan works" | Workflow nie jest uruchamiany (wzorzec informacyjny: "explain") |
 | "어떻게 사용해?" | Workflow nie jest uruchamiany (wzorzec informacyjny: "어떻게") |
 | "レビューとは何ですか" | Workflow nie jest uruchamiany (wzorzec informacyjny: "とは") |
 
 ---
 
-## Wszystkie 32 umiejętności: szybka ściąga
+## Wszystkie umiejętności: szybka ściąga
 
 Preset instalatora `all` korzysta z aktywnego rejestru. Tabela grupuje wszystkie bieżące umiejętności według głównego zastosowania; umiejętność nadal może współpracować z inną na granicy domen.
 
@@ -438,7 +432,7 @@ Typowe problemy opisano poniżej. Komunikaty błędów, nieudane wyniki uruchomi
 | Dashboard pokazuje „No agents detected yet” | Agenci nie zapisali jeszcze nic w pamięci albo dashboard obserwuje inny katalog | Poczekaj na pierwszy plik postępu; uruchom z katalogu głównego projektu albo przekaż `--project-root <path>` |
 | `oma dashboard web` kończy się komunikatem „port 9847 is already in use” | Inny proces zajmuje port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | Raport QA ma ponad 50 problemów | To normalne przy pierwszym przeglądzie dużej bazy kodu | Najpierw zajmij się ważnością CRITICAL i HIGH. MEDIUM/LOW zapisz na przyszłe sprinty. |
-| Tryb trwały uruchamia się, gdy tylko wspomnisz jego nazwę | Prompt wymienia `oma-mode`, `orchestrate`, `ultrawork`, `work mode` albo `ralph` poza pytaniem lub blokiem kodu | Napisz „workflow done”, aby go zakończyć. Zgłaszaj fałszywe wyzwolenia do poprawy. |
+| Tryb trwały uruchamia się, gdy tylko wspomnisz jego nazwę | Prompt wymienia `oma-mode`, `ultrawork` albo `work mode` poza pytaniem lub blokiem kodu | Napisz „workflow done”, aby go zakończyć. Zgłaszaj fałszywe wyzwolenia do poprawy. |
 | Trwałego workflowu nie da się zatrzymać | Plik stanu nadal istnieje | Napisz na czacie „workflow done” albo ręcznie usuń plik stanu z `.agents/state/` |
 | Agent blokuje się na doprecyzowaniu HIGH | Wymagania są zbyt niejednoznaczne | Podaj konkretne odpowiedzi, o które poprosił agent, a następnie uruchom ponownie |
 | Narzędzia MCP nie działają | Serena nie jest skonfigurowana albo nie działa | Uruchom `oma doctor`, aby zweryfikować konfigurację MCP |

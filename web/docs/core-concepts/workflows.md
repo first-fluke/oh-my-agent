@@ -1,13 +1,13 @@
 ---
 title: Workflows
-description: Complete reference for all 21 oh-my-agent workflows, covering slash commands, persistent vs non-persistent modes, trigger keywords in 11 languages, phases and steps, files read and written, auto-detection mechanics via triggers.json and keyword-detector.ts, informational pattern filtering, and persistent mode state management.
+description: Complete reference for the oh-my-agent workflows, covering slash commands, persistent vs non-persistent modes, multilingual trigger keywords, phases and steps, files read and written, auto-detection mechanics via triggers.json and keyword-detector.ts, informational pattern filtering, and persistent mode state management.
 ---
 
 # Workflows
 
-Workflows are structured multi-step processes started by slash commands; the three persistent modes also start when a plain request names them. They define how agents collaborate on tasks, from single-phase utilities to complex 5-phase quality gates.
+Workflows are structured multi-step processes started by slash commands; the persistent modes also start when a plain request names them. They define how agents collaborate on tasks, from single-phase utilities to complex 5-phase quality gates.
 
-There are 22 workflows, 5 of which are [persistent](../getting-started/glossary.md#persistent-workflow) (they maintain state and cannot be accidentally interrupted).
+Some workflows are [persistent](../getting-started/glossary.md#persistent-workflow): they maintain state and cannot be accidentally interrupted. The table marks them.
 
 ## Workflows at a glance
 

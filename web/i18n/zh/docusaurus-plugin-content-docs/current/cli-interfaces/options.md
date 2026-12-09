@@ -298,7 +298,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | 无 | 将启动的智能体限制为只能使用非破坏性工具，并且不附加自动批准标志。 | `false` |
 
 **验证：**
-- `agent-id` 和 `session-id` 不得包含 `..`、`?`、`#`、`%` 或控制字符。`agent spawn` 没有固定的智能体 ID 列表；模型和供应商路由识别 `orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 和 `explore`，以及 `backend-engineer`、`qa-reviewer`、`research-explorer` 等别名。
+- `agent-id` 和 `session-id` 不得包含 `..`、`?`、`#`、`%` 或控制字符。`agent spawn` 没有固定的智能体 ID 列表；模型和供应商路由识别 `architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 和 `explore`，以及 `backend-engineer`、`qa-reviewer`、`research-explorer` 等别名。
 - `--vendor` 必须是 oma 供应商 ID：`antigravity`、`claude`、`codex`、`commandcode`、`copilot`、`cursor`、`grok`、`hermes`、`kimi`、`kiro`、`opencode`、`pi`、`qwen` 或 `zcode`。下表涵盖 `--help` 中列出的八个供应商。
 
 **供应商特定行为：**

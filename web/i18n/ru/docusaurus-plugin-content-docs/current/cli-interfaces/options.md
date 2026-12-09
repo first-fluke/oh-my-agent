@@ -297,7 +297,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | Ограничивает запущенного агента неразрушающими инструментами и отключает флаги автоподтверждения. | `false` |
 
 **Проверка:**
-- `agent-id` и `session-id` не должны содержать `..`, `?`, `#`, `%` или управляющие символы. У `agent spawn` нет фиксированного списка ID агентов; маршрутизация моделей и вендоров распознаёт `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` и `explore`, а также алиасы, например `backend-engineer`, `qa-reviewer` и `research-explorer`.
+- `agent-id` и `session-id` не должны содержать `..`, `?`, `#`, `%` или управляющие символы. У `agent spawn` нет фиксированного списка ID агентов; маршрутизация моделей и вендоров распознаёт `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` и `explore`, а также алиасы, например `backend-engineer`, `qa-reviewer` и `research-explorer`.
 - `--vendor` должен быть ID вендора oma: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen` или `zcode`. Таблица ниже охватывает восемь вендоров, которые называет `--help`.
 
 **Поведение для конкретных вендоров:**

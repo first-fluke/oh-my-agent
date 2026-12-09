@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 
 그다음 에이전트를 열고 `/oma-mode build a TODO app with login`을 입력하세요.
 
-oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전트 11개를 팀으로 바꿉니다. 플래너가 작업을 나누고, 엔지니어가 병렬로 만들고, 리뷰어가 결과를 확인하며, 디버거가 근본 원인을 고칩니다.
+oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전트를 팀으로 바꿉니다. 플래너가 작업을 나누고, 엔지니어가 병렬로 만들고, 리뷰어가 결과를 확인하며, 디버거가 근본 원인을 고칩니다.
 
 ## 작업에 맞게 시작하기
 
@@ -56,12 +56,12 @@ oh-my-agent(`oma`)는 Claude Code, Codex CLI, Cursor와 다른 코딩 에이전�
 
 | | 제공하는 것 | 써 보기 |
 |---|---|---|
-| **전문 역할 12개** | PM, 아키텍트, 백엔드·프런트엔드·모바일·데이터베이스·인프라 엔지니어, QA 리뷰어, 디버거, 리팩터러, 문서 큐레이터, 리서처([팀 소개](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **워크플로우 22개** | `/brainstorm`, `/plan`부터 `/review`, `/debug`, `/scm`까지의 슬래시 커맨드. persistent 모드 다섯 가지는 평범한 요청에서 이름을 부르는 것으로도 시작됩니다 | "ultrawork: add rate limiting" |
-| **스킬 32개** | 태스크에 필요할 때만 불러오는 도메인 노하우: UI, API, 스키마, Terraform, CI, 보안, git, 관측성 | 저절로 불러옴. 예: "add a Terraform S3 bucket" |
+| **전문 역할** | PM, 아키텍트, 백엔드·프런트엔드·모바일·데이터베이스·인프라 엔지니어, QA 리뷰어, 디버거, 리팩터러, 문서 큐레이터, 리서처([팀 소개](#meet-the-team)) | `/oma-mode build a TODO app with login` |
+| **워크플로우** | `/brainstorm`, `/plan`부터 `/review`, `/debug`, `/scm`까지의 슬래시 커맨드. persistent 모드는 평범한 요청에서 이름을 부르는 것으로도 시작됩니다 | "ultrawork: add rate limiting" |
+| **스킬** | 태스크에 필요할 때만 불러오는 도메인 노하우: UI, API, 스키마, Terraform, CI, 보안, git, 관측성 | 저절로 불러옴. 예: "add a Terraform S3 bucket" |
 | **직접 열어 볼 수 있는 파일** | 계획, 설계 문서, API 계약, ADR, 버그 노트, 에이전트별 결과, 보안 증거, HTML 설명서, 리캡 | `ls .agents/results` |
 | **리서치와 콘텐츠** | 출처가 달린 검색, 시장 조사, 논문, 슬라이드 덱, MP4 영상, 이미지, 로컬 음성, PDF/HWP를 Markdown으로 변환 | `/video`, `/convert` |
-| **폴더 하나, 런타임 14개** | 이식 가능한 `.agents/` 디렉터리 하나를 각 런타임의 자체 설정 파일에 기록 | `oma link cursor` |
+| **폴더 하나, 여러 런타임** | 이식 가능한 `.agents/` 디렉터리 하나를 각 런타임의 자체 설정 파일에 기록 | `oma link cursor` |
 
 **[설치](#install)** · **[처음 5분](#your-first-5-minutes)** · **[팀](#meet-the-team)** · **[어떤 워크플로우?](#how-the-team-works-together)** · **[들어 있는 모든 것](#everything-in-the-box)** · **[지원 런타임](#works-with)** · **[FAQ](#faq)** · **[문서](https://firstfluke.com/oh-my-agent/)**
 
@@ -128,7 +128,7 @@ oma install --preset marketing --yes
 
 | 프리셋 | 스킬 |
 |--------|--------|
-| **All** | **스킬 32개 전체** (권장) |
+| **All** | **모든 스킬** (권장) |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack에서 mobile, tf-infra 제외 |
 | Fullstack Mobile | Fullstack에서 frontend, tf-infra 제외 |
@@ -179,7 +179,7 @@ oma install --preset marketing --yes
 | **디버거** (`debug-investigator`) | oma-debug | `/debug` | 최소한의 수정, 회귀 테스트, 필요할 때 `.agents/results/bugs/`의 버그 노트 |
 
 <details>
-<summary>나머지 세 역할, 그리고 역할이 없는 스킬</summary>
+<summary>나머지 역할, 그리고 역할이 없는 스킬</summary>
 
 | 전문가 | 갖춘 스킬 | 부르는 방법 | 남기는 것 |
 |---|---|---|---|
@@ -215,14 +215,14 @@ oma install --preset marketing --yes
 | 같은 구축에 단계마다 리뷰를 더한 것 | `/ultrawork` | 게이트가 있는 다섯 phase(PLAN, IMPL, VERIFY, REFINE, SHIP)와 리뷰 12회. 모든 리뷰는 새 리뷰어 세션에서 실행 |
 | 정해진 주기로 일하는 팀 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 실행마다 `~/.oma/schedule/runs/<id>/`에 Markdown 로그 하나 |
 
-워크플로우는 슬래시 커맨드로 시작합니다. 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 최대 11개 언어의 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.
+워크플로우는 슬래시 커맨드로 시작합니다. 평범한 요청은 워크플로우를 시작하지 않지만, 프롬프트 hook이 있는 런타임에서는 스킬 힌트를 받습니다. 다국어 키워드 뱅크가 프롬프트와 일치하는 키워드를 찾아 에이전트에 맞는 스킬을 알려 줍니다("run a security audit"은 `oma-qa`를 불러옵니다). 힌트는 권고일 뿐이며, 코드 블록 안의 키워드는 무시됩니다.
 
-`/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이라고 말할 때까지 다시 작업으로 돌려보냅니다(최대 5회 또는 2시간). 평범한 문장으로 시작할 수 있는 워크플로우는 이 셋뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
+`/oma-mode`, `/work`, `/ultrawork`는 슬래시 커맨드로든 평문으로든("ultrawork: add rate limiting") 이름으로 호출하면 **persistent** 워크플로우가 됩니다. 이때 에이전트가 일찍 멈추려 하면 "**workflow done**"이라고 말할 때까지 다시 작업으로 돌려보냅니다(최대 5회 또는 2시간). 평범한 문장으로 시작할 수 있는 워크플로우는 이들뿐이며, 그것도 이름으로 호출할 때만 시작됩니다.
 
 **측정 결과와 유의사항.** [벤치마크](../benchmarks/README.md)(프롬프트 하나, 아무것도 더하지 않은 구성을 포함해 애드온 구성이 서로 다른 Claude Code 다섯 개, `claude-opus-4-6`, 구성당 빌드 1회)에서 oma는 80.6점으로 순수 Claude Code의 70.7점보다 높았지만, 비용은 1.7배($4.04 대 $2.37), 시간은 1.8배가 들었습니다.
 
 <details>
-<summary>워크플로우 22개 전체</summary>
+<summary>워크플로우 전체</summary>
 
 | 커맨드 | 하는 일 |
 |---------|--------------|
@@ -267,7 +267,7 @@ oma install --preset marketing --yes
 </details>
 
 <details>
-<summary><strong>구축</strong>: 도메인 스킬 7개, 그리고 스택에 맞춰 주는 <code>/stack-set</code></summary>
+<summary><strong>구축</strong>: 도메인 스킬, 그리고 스택에 맞춰 주는 <code>/stack-set</code></summary>
 
 | 스킬 | 만드는 것 |
 |---|---|
@@ -357,7 +357,7 @@ oma install --preset marketing --yes
 <details>
 <summary><strong>병렬 에이전트, 세션, 대시보드</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>`는 Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi, Qwen Code에서 역할을 실행하며 `--isolation worktree`와 `--fallback-vendors`를 지원합니다. `oma agent parallel`은 여러 역할을 한꺼번에 실행합니다. 이 10개 디스패치 대상은 설치 프로그램이 연동하는 14개 중 일부입니다.
+- `oma agent spawn <role> "<task>" <sid>`는 Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi, Qwen Code에서 역할을 실행하며 `--isolation worktree`와 `--fallback-vendors`를 지원합니다. `oma agent parallel`은 여러 역할을 한꺼번에 실행합니다. 이 디스패치 대상은 설치 프로그램이 연동하는 런타임 중 일부입니다.
 - 실행 전에 `--read-only`를 붙이면 벤더 제한을 요구합니다. Codex는 읽기 전용 샌드박스를 쓰고, Claude는 plan mode를 쓰며, Pi는 `edit`, `write`, `bash`, `powershell`을 제외합니다. 다른 CLI에는 명시적인 `read_only_flag`가 있어야 합니다. 플래그가 없거나 비어 있거나 충돌이 알려져 있으면 디스패치가 멈춥니다. 사용자 정의 플래그는 사용하는 CLI나 래퍼에서 지원을 선언합니다. Pi가 제외하는 도구는 임의의 확장이나 MCP 도구까지 막지는 않습니다. OMA는 운영체제 샌드박스를 더하지 않습니다.
 - `oma state list --all-projects`와 `oma state get <sid>`: 세션과 기록된 모든 이벤트.
 - `oma dashboard terminal` / `oma dashboard web`: 실시간 에이전트 상태(웹 대시보드는 `127.0.0.1`에서만 수신). [대시보드 가이드](../web/docs/guide/dashboard-monitoring.md).
@@ -396,13 +396,13 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 <summary><strong>설정과 안전장치</strong></summary>
 
 - 사용자가 소유하는 `.agents/oma-config.yaml` 하나는 업데이트 후에도 유지됩니다(`oma update --force`만 초기화합니다). 그 위에 비공개 `.local.yaml` 오버레이를 얹을 수 있습니다. `language`는 응답 언어를 정합니다.
-- 프로젝트 규칙 13개(backend, commit, database, debug, design 등)는 Claude Code와 Cursor에서 네이티브 규칙으로 불러오고, Codex, Qwen Code, Pi용으로 작성되는 관리형 `AGENTS.md` 블록에 색인됩니다.
+- 프로젝트 규칙(backend, commit, database, debug, design 등)는 Claude Code와 Cursor에서 네이티브 규칙으로 불러오고, Codex, Qwen Code, Pi용으로 작성되는 관리형 `AGENTS.md` 블록에 색인됩니다.
 - 업데이트할 때 설정과 마이그레이션 백업이 `.agents/backup/`에 남습니다. 기본 제공 스킬과 워크플로우는 그 자리에서 교체되므로 로컬 변경은 그 밖에 두세요. `oma uninstall --dry-run`은 무엇이 제거될지 보여 줍니다. `first-fluke/oma-update-action@v1`은 CI에서 `oma update`를 실행하고 PR을 엽니다.
 
 </details>
 
 <details>
-<summary><strong>스킬 32개 전체</strong></summary>
+<summary><strong>스킬 전체</strong></summary>
 
 | 스킬 | 하는 일 |
 |---|---|
@@ -445,7 +445,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 <a id="works-with"></a>
 ## 지원 런타임
 
-설치 프로그램 대상 14개: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode, ZCode. 건너뛴 런타임은 `oma link <vendor>`로 연결하세요. 런타임마다 제공하는 hook이 다르며, 전체 매트릭스는 [지원 에이전트](./SUPPORTED_AGENTS.md)에 있습니다.
+설치 프로그램 대상: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode, ZCode. 건너뛴 런타임은 `oma link <vendor>`로 연결하세요. 런타임마다 제공하는 hook이 다르며, 전체 매트릭스는 [지원 에이전트](./SUPPORTED_AGENTS.md)에 있습니다.
 
 - **Orca IDE:** [OMA for Orca](../integrations/orca/README.md)는 사이드바 패널과 명령 팔레트 액션을 추가합니다(실험적 플러그인을 켠 Orca 1.4.197 이상).
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](../integrations/dsh/README.md)는 Cordis 플러그인으로 OMA 검사를 연결합니다. `PATH`에 `oma`가 있어야 합니다.

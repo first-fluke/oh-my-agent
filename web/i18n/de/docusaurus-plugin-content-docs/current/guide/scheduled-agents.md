@@ -38,17 +38,19 @@ oma wählt das verfügbare Backend automatisch. Sie konfigurieren dies nicht man
 
 ---
 
-## Vergleich: schedule, ralph und Claude /loop
+## Vergleich: schedule, oma-mode und Claude /loop
 
 Diese drei Funktionen werden manchmal verwechselt, weil sie alle mit „später erneut ausführen“ zu tun haben. Es handelt sich um unterschiedliche Konzepte.
 
 | Funktion | Auslöser | Umfang | Bleibt sie nach Vendor-Neustart bestehen? |
 |---|---|---|---|
 | `oma schedule` | Zeitgesteuert (Cron) | Vendor-übergreifend, OS-Ebene | Ja — der OS-Scheduler löst aus, auch wenn keine Vendor-Laufzeit geöffnet ist |
-| `ralph` | Abschlussbasiert (Stop-Hook-Schleife) | Vendor-übergreifend | Nur solange die aktuelle Sitzung aktiv ist; ralph ist eine „bis fertig“-Schleife und kein Timer |
+| `oma-mode` | Abschlussbasiert (Stop-Hook-Schleife) | Vendor-übergreifend | Nur solange die aktuelle Sitzung aktiv ist; oma-mode ist eine „bis fertig“-Schleife und kein Timer |
 | Claude Code `/loop` | Zeitgesteuert (In-Process-Cron) | Nur Claude-Laufzeit | Nein — läuft nur, solange Claude Code ausgeführt wird |
 
-Verwenden Sie `schedule`, wenn ein Job werktags um 9 Uhr laufen soll. Verwenden Sie `ralph`, wenn ein Agent so lange iterieren soll, bis er eine Qualitätsschwelle erfüllt. Verwenden Sie `/loop` nur innerhalb von Claude Code, wenn Sie keine Vendor-übergreifende Portabilität benötigen.
+Verwenden Sie `schedule`, wenn ein Job werktags um 9 Uhr laufen soll. Verwenden Sie `oma-mode`, wenn ein Agent so lange iterieren soll, bis er eine Qualitätsschwelle erfüllt. Verwenden Sie `/loop` nur innerhalb von Claude Code, wenn Sie keine Vendor-übergreifende Portabilität benötigen.
+
+In [Orca](https://github.com/stablyai/orca) plant `orca automations` Agentenläufe in Orca selbst. `oma schedule` funktioniert dort weiterhin und gibt auf stderr einen Hinweis darauf aus, weil ein `oma schedule`-Job `oma agent spawn` über den OS-Scheduler ausführt, also außerhalb von Orca.
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argument | Erforderlich | Beschreibung |
 |---|---|---|
-| `agent-id` | Ja | An `oma agent spawn` übergebener Agent: eine kanonische ID (`orchestrator`, `architecture`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) oder ein Definitionsname wie `qa-reviewer` oder `backend-engineer`. Er wird bei der Registrierung nicht validiert; führen Sie daher nach dem Anlegen des Jobs einmal `oma schedule run <id>` aus. |
+| `agent-id` | Ja | An `oma agent spawn` übergebener Agent: eine kanonische ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) oder ein Definitionsname wie `qa-reviewer` oder `backend-engineer`. Er wird bei der Registrierung nicht validiert; führen Sie daher nach dem Anlegen des Jobs einmal `oma schedule run <id>` aus. |
 | `prompt` | Ja | Zur Laufzeit an den Agenten übergebene Aufgabenbeschreibung |
 
 **Optionen:**

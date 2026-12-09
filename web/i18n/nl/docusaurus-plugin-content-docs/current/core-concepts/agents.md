@@ -57,11 +57,10 @@ Deze tabel is de gezaghebbende lijst van geïnstalleerde skills. `cli/scripts/ge
 
 ## Dispatchrollen {#dispatch-roles}
 
-De runtime dispatcht op canonieke rol. Elke rol behalve `orchestrator` heeft één ingecheckte definitie onder `.agents/agents/`, waarvan de frontmatter `skills:` de skills noemt die worden geladen. De eerstgenoemde skill is eigenaar van de taak.
+De runtime dispatcht op canonieke rol. Elke rol heeft één ingecheckte definitie onder `.agents/agents/`, waarvan de frontmatter `skills:` de skills noemt die worden geladen. De eerstgenoemde skill is eigenaar van de taak.
 
 | Rol | Definitiebestand | Ook geaccepteerd | Skills |
 |------|-----------------|---------------|--------|
-| `orchestrator` | geen (runtimecoördinatierol) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Orchestratiestroom {#orchestration-flow}
 
-Bij een multi-agentworkflow (`/orchestrate` of `/work`):
+Bij een multi-agentworkflow (`/work`):
 
 1. **PM-agent** splitst het verzoek op in taken met numerieke prioriteitstiers (`1` = geen afhankelijkheden; lagere tiers draaien eerst), afhankelijkheden en acceptatiecriteria. Een geldig bestaand plan wordt hergebruikt
 2. **Sessie geïnitialiseerd:** sessie-ID gegenereerd, referenties per taak geselecteerd, en `orchestrator-session-{sessionId}.md` en `task-board-{sessionId}.md` aangemaakt in de geconfigureerde geheugenopslag
@@ -1001,7 +1000,7 @@ De zelfcontrole is uitsluitend mechanisch. Ontwerpkwaliteit en acceptatiecriteri
 
 ## Agentdefinities {#agent-definitions}
 
-`.agents/agents/` bevat 12 ingecheckte subagentdefinities die de bron van waarheid zijn, één per rol in de tabel [Dispatchrollen](#dispatch-roles). Elk bestand legt de identiteit van de agent en `skills:` vast, een sectie met het uitvoeringsprotocol die verwijst naar het gedeelde uitvoeringsbeleid en het resultaatcontract, en domeinregels; sommige voegen een samenvatting van architectuur of proces toe. Ze worden gebruikt bij het spawnen van subagenten via de Task/Agent-tool (Claude Code) of de CLI, en OMA projecteert ze naar de [native agentbestanden](#native-agent-files) voor elke runtime.
+`.agents/agents/` bevat de ingecheckte subagentdefinities die de bron van waarheid zijn, één per rol in de tabel [Dispatchrollen](#dispatch-roles). Elk bestand legt de identiteit van de agent en `skills:` vast, een sectie met het uitvoeringsprotocol die verwijst naar het gedeelde uitvoeringsbeleid en het resultaatcontract, en domeinregels; sommige voegen een samenvatting van architectuur of proces toe. Ze worden gebruikt bij het spawnen van subagenten via de Task/Agent-tool (Claude Code) of de CLI, en OMA projecteert ze naar de [native agentbestanden](#native-agent-files) voor elke runtime.
 
 ---
 

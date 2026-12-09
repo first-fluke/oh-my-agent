@@ -252,7 +252,7 @@ Estas señales indican que el bug requiere escalar más allá del bucle de depur
 
 ### Señal 1: se intentó dos veces la misma corrección
 
-Si el flujo propone una corrección, la aplica y el mismo error reaparece, el problema es más profundo que el diagnóstico inicial. Reevalúa la causa. Si hay alternativas que merezcan probarse y el presupuesto de recuperación existente lo permite, usa el **Bucle de exploración** en el flujo activo (ultrawork, orchestrate y work):
+Si el flujo propone una corrección, la aplica y el mismo error reaparece, el problema es más profundo que el diagnóstico inicial. Reevalúa la causa. Si hay alternativas que merezcan probarse y el presupuesto de recuperación existente lo permite, usa el **Bucle de exploración** en el flujo activo (ultrawork, work):
 
 - Genera 2-3 hipótesis alternativas para la causa raíz.
 - Aísla cada experimento y conserva su línea base, su evidencia y el trabajo no relacionado.
@@ -260,7 +260,7 @@ Si el flujo propone una corrección, la aplica y el mismo error reaparece, el pr
 
 ### Señal 2: causa raíz que cruza dominios
 
-El error del frontend está causado por un cambio de backend que, a su vez, está causado por una migración del esquema de base de datos. Cuando la causa raíz cruza límites de dominio, escala a `/work` u `/orchestrate` para involucrar a los agentes de dominio correspondientes.
+El error del frontend está causado por un cambio de backend que, a su vez, está causado por una migración del esquema de base de datos. Cuando la causa raíz cruza límites de dominio, escala a `/work` para involucrar a los agentes de dominio correspondientes.
 
 **Ejemplo:** el frontend muestra «undefined» en el nombre del usuario. El backend devuelve null para `user.display_name`. Una migración de base de datos agregó la columna, pero las filas existentes tienen valores NULL. La corrección requiere una migración de base de datos (backfill), manejo de null en el backend y un valor alternativo de visualización en el frontend.
 

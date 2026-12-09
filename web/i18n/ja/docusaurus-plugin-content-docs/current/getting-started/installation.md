@@ -112,13 +112,12 @@ oma install --preset frontend --yes
 
 ### プリセット外のスキルが必要なワークフロー {#workflows-that-need-skills-outside-a-preset}
 
-どのプリセットもワークフローとエージェント定義をすべてコピーします。ただし、コマンドやプロンプトが公開されるのは、必要なスキルが利用可能なワークフローだけです。たとえば、新規の `frontend` インストールでは `oma-docs` がないため `/docs` は利用できません。一方、`/orchestrate`、`/work`、`/ultrawork` は、プリセットに含まれる PM、QA、orchestration の各スキルがエントリー要件を満たすため利用できます。インストーラーは `all` へ切り替えずに、その不足スキルを報告します。
+どのプリセットもワークフローとエージェント定義をすべてコピーします。ただし、コマンドやプロンプトが公開されるのは、必要なスキルが利用可能なワークフローだけです。たとえば、新規の `frontend` インストールでは `oma-docs` がないため `/docs` は利用できません。一方、`/work`、`/ultrawork` は、プリセットに含まれる PM、QA、orchestration の各スキルがエントリー要件を満たすため利用できます。インストーラーは `all` へ切り替えずに、その不足スキルを報告します。
 
 | ワークフロー | 必須のエントリースキル | それらを含むプリセット |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | なし | すべてのプリセット |
+| `/oma-mode` | なし | すべてのプリセット |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -130,7 +129,7 @@ oma install --preset frontend --yes
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | すべてのプリセット |
 
-分岐固有の参照は引き続き参考情報扱いです。たとえば `/convert` は入力を検査したうえで PDF、HWP、動画ツールを選び、`/ralph` と `/ultrawork` はリファクタリングの分岐で `oma-refactor` を必要とする場合があります。これらは無条件のエントリー要件ではありません。
+分岐固有の参照は引き続き参考情報扱いです。たとえば `/convert` は入力を検査したうえで PDF、HWP、動画ツールを選び、`/oma-mode` と `/ultrawork` はリファクタリングの分岐で `oma-refactor` を必要とする場合があります。これらは無条件のエントリー要件ではありません。
 
 不足しているマニフェストや無効なマニフェストを診断するには `oma doctor` を実行します。不足しているスキルを追加するには `oma install` を実行して **Select individually** を選びます。マニフェストを修復した後は `oma link` を実行してワークフローの公開状態を更新してください（再インストールでも更新されます）。OMA のグローバルインストールには対応する `--global` スコープを使います。利用できない OMA コマンドが削除されても、既存のユーザーコマンドは保持されます。
 
@@ -143,7 +142,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-ドメインエントリーにはそれぞれ frontend 用 9 個、security 用 6 個、research 用 8 個のスキルと、対応するネイティブエージェント選択が含まれます。セッションのブートストラップはそのプリセットをランタイムインストーラーへ渡します。共有ランタイムのセットアップと既存のインストール済みスキルは、上述のインストーラーの動作に従います。`oma` エントリーには引き続きフルプラグインが含まれます。同じドメインルートは、生成された Codex マーケットプレイスカタログおよび Grok Build、ZCode のカタログでも宣言されています。Antigravity CLI（生成されたツリーまたはリリースアセット `oma-antigravity-plugin.tar.gz` に対して `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode、Kimi Code（`/plugins install`）はそれぞれ独自に生成されたマニフェストを読み込みます。ホスト別の正確な手順は [Claude 互換プラグインホスト](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) を参照してください。
+ドメインエントリーにはそれぞれ frontend 用、security 用、research 用のスキルと、対応するネイティブエージェント選択が含まれます。セッションのブートストラップはそのプリセットをランタイムインストーラーへ渡します。共有ランタイムのセットアップと既存のインストール済みスキルは、上述のインストーラーの動作に従います。`oma` エントリーには引き続きフルプラグインが含まれます。同じドメインルートは、生成された Codex マーケットプレイスカタログおよび Grok Build、ZCode のカタログでも宣言されています。Antigravity CLI（生成されたツリーまたはリリースアセット `oma-antigravity-plugin.tar.gz` に対して `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode、Kimi Code（`/plugins install`）はそれぞれ独自に生成されたマニフェストを読み込みます。ホスト別の正確な手順は [Claude 互換プラグインホスト](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts) を参照してください。
 
 固定されたホスト CI ジョブは、クリーンなランナー上にローカルマーケットプレイスを登録してドメインエントリーをインストールし、結果のインベントリを検査します。これらのチェックはモデル呼び出しなしで実行されます。ランタイム認証情報、外部プロバイダー、最初のタスクの成功については別途確認が必要です。リリースチェックでは、すべてのドメインルートの両マニフェストが CLI バージョンと一致し、Release Please のバージョンアップデーターを持つことも求められます。
 
@@ -323,13 +322,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### フィールドリファレンス
@@ -337,8 +329,8 @@ agents:
 | フィールド | 型 | 必須 | 説明 |
 |-------|------|-------------|-------------|
 | `language` | string | はい | 応答言語コード。en、ko、ja、zh、es、fr、de、pt、ru、nl、pl に対応します。 |
-| `model_preset` | string | はい | アクティブな[モデルプリセット](./glossary.md#model-preset)キー。`auto` は現在のランタイムに従います。固定キーには `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro`、`mixed` があります。カスタムプリセットキーも使えます。[エージェント別モデル](../guide/per-agent-models.md)を参照してください。 |
-| `agents` | map | いいえ | ロールごとのモデル上書き設定です。`agents.default` には `cli`（明示的なエージェント設定と選択したプリセットでベンダーが決まらないときに `oma agent spawn` が使うフォールバック CLI）と、デフォルトの `effort`、`thinking`、`memory` を指定します。 |
+| `model_preset` | string | はい | アクティブな[モデルプリセット](./glossary.md#model-preset)キー。`auto` は現在のランタイムに従います。固定キーには `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro`、`mixed` があります。[エージェント別モデル](../guide/per-agent-models.md)を参照してください。 |
+| `agents` | map | いいえ | ロールごとのモデル上書き設定です。`agents.default` には `cli`（`oma agent spawn` だけが読み取ります。ランタイムが不明なときにスポーンするベンダーです）と、デフォルトの `effort`、`thinking`、`memory` を指定します。 |
 | `providers` | map | いいえ | 機能プロバイダーです。`code_intelligence`（`serena` または `gortex`）、`code_intelligence_guard`（`block` または `off`）、`docs`（`context7`）、`web`（`native` または `brave`）、`semantic_memory`（`agentmemory`、`honcho`、`none`）に加え、それらの認証情報セクション（`brave`、`exa`、`honcho`）、さらに `free`（`model_preset: free` が使う FreeLLMAPI ゲートウェイ）などの名前付き LLM プロバイダーを指定します。API キーは環境変数に置いてください。 |
 | `date_format` | string | いいえ | タイムスタンプ形式（`ISO`、`US`、`EU`）。デフォルトは `ISO` です。 |
 | `timezone` | string | いいえ | タイムゾーン識別子（例: `Asia/Seoul`）。省略するとホストのシステムタイムゾーンを使います。 |
@@ -346,7 +338,6 @@ agents:
 | `telemetry` | boolean | いいえ | ベンダーのテレメトリーを許可するかどうか。デフォルトは `false` です。 |
 | `agents` | map | いいえ | エージェントごとの部分オーバーライド（オブジェクト型の `AgentSpec`）。プリセットのデフォルトに浅くマージします。 |
 | `models` | map | いいえ | ユーザー定義のモデルスラッグ。以前は `models.yaml` に置かれていました。 |
-| `custom_presets` | map | いいえ | ユーザー定義のプリセット。組み込みプリセットから部分的に継承する `extends:` に対応します。 |
 | `mcp.devtools_browsers` | list | いいえ | DevTools MCP で使うブラウザー。`aside`、`chrome`、`ego`、`firefox` を指定できます。省略すると既存の設定を保持し、`[]` はブラウザーサーバーを明示的に無効にします。 |
 | `serena.mode` | string | いいえ | `bridge` はプロジェクトの Serena サーバーを共有するデフォルトです。`stdio` を選ぶとセッションごとに1プロセス起動します。 |
 | `serena.auto_update` | boolean | いいえ | `oma update` で Serena を更新するかどうか。デフォルトは `true` です。 |
@@ -355,7 +346,7 @@ agents:
 
 ### ベンダー解決
 
-エージェントをスポーンするとき、CLI は `agents.<id>`、選択した `model_preset`、プリセットのオーケストレーター用フォールバック、`agents.default.cli` の順で設定を解決します。`model_preset: auto` では現在のランタイムのネイティブ設定がモデルを決めます。ランタイムが不明なら `agents.default.cli` にフォールバックします。完全な対応表は[エージェント別モデル](../guide/per-agent-models.md)を参照してください。
+エージェントをスポーンするとき、CLI は 2 段階で設定を解決します。まず `agents.<id>`、次にランタイム（`model_preset: auto`）または選択した組み込みプリセットのそのロール用エントリーです。プリセットに記載のないロールはランタイムに従います。`model_preset: auto` では現在のランタイムのネイティブ設定がモデルを決めます。ランタイムが不明なら `agents.default.cli` にフォールバックします。完全な対応表は[エージェント別モデル](../guide/per-agent-models.md)を参照してください。
 
 ---
 

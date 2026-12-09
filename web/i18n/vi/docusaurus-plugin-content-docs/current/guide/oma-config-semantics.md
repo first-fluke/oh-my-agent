@@ -72,7 +72,7 @@ Chạy `oma update` để chuyển cấu hình CUE cũ. OMA sao lưu file gốc 
 | Triệu chứng hoặc thông báo | Nguyên nhân | Cách sửa |
 |--------------------|-------|-----|
 | `OMA_MODEL_PRESET must be non-empty` | Biến được export nhưng rỗng | `unset OMA_MODEL_PRESET` |
-| `Unknown model_preset "..."` | Gõ sai, hoặc thiếu entry trong `custom_presets` | Dùng preset có tên trong thông báo lỗi |
+| `Unknown model_preset "..."` | Gõ sai, hoặc tên được định nghĩa dưới key `custom_presets` đã bị gỡ bỏ | Dùng preset có tên trong thông báo lỗi |
 | `Legacy preset name "..." is no longer valid` | Key từ trước khi đổi tên, như `claude-only` | Đổi tên theo thông báo, hoặc chạy `oma update` |
 | `[model-registry] User inline model "..." failed validation` | Entry `models:` thiếu hoặc không hợp lệ | Xem [Inline model slug](/docs/guide/per-agent-models#inlining-model-slugs) |
 
@@ -104,6 +104,6 @@ cho semantic memory override lựa chọn AgentMemory global.
 - `diagram`, gồm engine `auto` / `archify` / `mermaid`, `explain_sidecar` và `archify.managed|channel|check_interval_min|path|quality|open`, là sparse skill-override section giống `video` / `image`; xem [Diagram Engine](/docs/guide/diagram-engine).
 - `video.hyperframes.check_interval_min` giới hạn tần suất check latest-version cho HyperFrames toolchain và heygen-com/hyperframes theo từng run (`oma video compose`, `oma update`).
 - `market`, gồm `managed|channel|check_interval_min|path|python|save_dir`, cấu hình engine `last30days` luôn mới phía sau `oma market`; xem [Market Research](/docs/guide/market-research).
-- Typed runtime schema bao phủ `providers`, `free`, `agents`, `models`, `custom_presets`, `vendors`, `session`, `docs` và các sparse skill section. Template đã ship cũng có block thuộc consumer như `scm`, `memory`, `serena_reaper` và `mcp`; consumer của block đó sở hữu nested key. Không suy ra key chỉ từ danh sách này; dùng [Configuration reference](/docs/guide/configuration-reference) và feature guide tương ứng.
+- Typed runtime schema bao phủ `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs` và các sparse skill section. Template đã ship cũng có block thuộc consumer như `scm`, `memory`, `serena_reaper` và `mcp`; consumer của block đó sở hữu nested key. Không suy ra key chỉ từ danh sách này; dùng [Configuration reference](/docs/guide/configuration-reference) và feature guide tương ứng.
 - Sửa trực tiếp `oma-config.yaml` là an toàn. `oma install` và `oma update` dùng thay thế field ở mức regex, giữ các key user đã sửa mà chúng không quản lý, như override `agents:` tùy biến và `session.quota_cap`.
 - `oma update` còn thêm top-level key mà template đã ship có nhưng file của bạn thiếu, dùng template default và marker `# Added by oma update`. Key đã có không bao giờ bị sửa, nội dung hiện tại vẫn byte-identical. Key bạn cố ý xóa sẽ xuất hiện lại với default; hãy đặt giá trị rõ ràng thay vì xóa để opt out.

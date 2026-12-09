@@ -57,11 +57,10 @@ Ta tabela jest autorytatywną listą zainstalowanych umiejętności. Generuje j�
 
 ## Role dispatchu {#dispatch-roles}
 
-Runtime wykonuje dispatch według kanonicznej roli. Każda rola z wyjątkiem `orchestrator` ma jedną śledzoną definicję w `.agents/agents/`, której frontmatter `skills:` wskazuje ładowane umiejętności. Pierwsza wymieniona umiejętność jest właścicielem zadania.
+Runtime wykonuje dispatch według kanonicznej roli. Każda rola ma jedną śledzoną definicję w `.agents/agents/`, której frontmatter `skills:` wskazuje ładowane umiejętności. Pierwsza wymieniona umiejętność jest właścicielem zadania.
 
 | Rola | Plik definicji | Akceptowane także | Umiejętności |
 |------|-----------------|---------------|--------|
-| `orchestrator` | brak (rola koordynacyjna runtime) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Przepływ orkiestracji {#orchestration-flow}
 
-Podczas workflowu wieloagentowego (`/orchestrate` lub `/work`):
+Podczas workflowu wieloagentowego (`/work`):
 
 1. **Agent PM** rozkłada żądanie na zadania z numerycznymi poziomami priorytetu (`1` = brak zależności; niższe poziomy uruchamiają się najpierw), zależnościami i kryteriami akceptacji. Poprawny istniejący plan jest używany ponownie
 2. **Inicjalizacja sesji:** generowane jest ID sesji, wybierane są referencje dla każdego zadania, a `orchestrator-session-{sessionId}.md` i `task-board-{sessionId}.md` są tworzone w skonfigurowanym magazynie pamięci
@@ -1001,7 +1000,7 @@ Samokontrola jest wyłącznie mechaniczna. Jakość projektu i spełnienie kryte
 
 ## Definicje agentów {#agent-definitions}
 
-`.agents/agents/` zawiera 12 śledzonych, źródłowych definicji subagentów, po jednej dla każdej roli z tabeli [Role dispatchu](#dispatch-roles). Każdy plik ustala tożsamość agenta i `skills:`, zawiera sekcję protokołu wykonywania odsyłającą do współdzielonej polityki wykonywania i kontraktu wyniku oraz reguły domenowe; niektóre dodają podsumowanie architektury lub procesu. Służą do uruchamiania subagentów przez narzędzie Task/Agent (Claude Code) albo CLI, a OMA projektuje je do [natywnych plików agentów](#native-agent-files) każdego runtime'u.
+`.agents/agents/` zawiera śledzone, źródłowe definicje subagentów, po jednej dla każdej roli z tabeli [Role dispatchu](#dispatch-roles). Każdy plik ustala tożsamość agenta i `skills:`, zawiera sekcję protokołu wykonywania odsyłającą do współdzielonej polityki wykonywania i kontraktu wyniku oraz reguły domenowe; niektóre dodają podsumowanie architektury lub procesu. Służą do uruchamiania subagentów przez narzędzie Task/Agent (Claude Code) albo CLI, a OMA projektuje je do [natywnych plików agentów](#native-agent-files) każdego runtime'u.
 
 ---
 

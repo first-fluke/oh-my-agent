@@ -45,7 +45,7 @@ Git 和 marketplace 安装会克隆不含依赖的仓库，因此根目录就是
 
 | 宿主 | 加载内容 | 安装 |
 | --- | --- | --- |
-| GitHub Copilot CLI | 技能、MCP 服务器，以及 `com.github.copilot/` 中的 12 个自定义智能体、20 个工作流斜杠命令、6 条按文件限定的规则、4 个生命周期钩子 | `copilot plugin install first-fluke/oh-my-agent`（克隆根包）、对生成副本执行 `copilot plugin install /absolute/path/to/codex-plugin`，或先 `copilot plugin marketplace add first-fluke/oh-my-agent` 再 `copilot plugin install oma@oh-my-agent` |
+| GitHub Copilot CLI | 技能、MCP 服务器，以及 `com.github.copilot/` 中的自定义智能体、工作流斜杠命令、按文件限定的规则、生命周期钩子 | `copilot plugin install first-fluke/oh-my-agent`（克隆根包）、对生成副本执行 `copilot plugin install /absolute/path/to/codex-plugin`，或先 `copilot plugin marketplace add first-fluke/oh-my-agent` 再 `copilot plugin install oma@oh-my-agent` |
 | Kiro CLI（Powers） | 技能和 MCP 服务器（安装时服务器名会加上命名空间）；按清单关键词激活 | 对生成副本执行 `kiro-cli powers install /absolute/path/to/codex-plugin`（CLI 2.25+），或用仓库 URL 走 **Add Custom Power → Import power from GitHub** |
 | Qwen Code | 作为 `oma` 扩展的技能和 MCP 服务器 | 对生成副本执行 `qwen extensions install /absolute/path/to/codex-plugin --consent` 或 `qwen extensions link /absolute/path/to/codex-plugin`（Agent Plugins 来源）。裸仓库 URL 会打开 Qwen 的交互式插件选择器，因为根目录还带有 Claude marketplace；`qwen extensions install https://github.com/first-fluke/oh-my-agent:oma` 会以非交互方式选择该 marketplace 的 `oma` 条目（按 Qwen 文档，随后会从 Claude 清单转换）。 |
 | Hermes Agent | 形如 `oma:<skill>` 的技能，以及 stdio / Streamable HTTP MCP 服务器 | `hermes plugins install first-fluke/oh-my-agent --no-enable`，然后 `hermes plugins enable oma` |

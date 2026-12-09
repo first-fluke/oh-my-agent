@@ -13,7 +13,7 @@ Thực thi một skill phù hợp với tác vụ có mục tiêu rõ ràng tron
 1. Chạy `oma doctor` một lần để xác nhận tích hợp host đang được chọn. Cảnh báo provider tùy chọn không chặn tác vụ không dùng provider đó.
 2. Mô tả một thay đổi khép kín bằng `Goal`, `Context`, `Constraints` và điều kiện `Done When` rõ ràng.
 3. Skill được chọn sẽ kiểm tra repository, nêu rõ mọi giả định ảnh hưởng đến kết quả và báo cáo đúng những kiểm tra đã chạy.
-4. Nếu tác vụ lan sang ranh giới API, UI, database hoặc mobile, hãy dừng lần chạy skill đơn và chuyển sang `/work` hoặc `/orchestrate`.
+4. Nếu tác vụ lan sang ranh giới API, UI, database hoặc mobile, hãy dừng lần chạy skill đơn và chuyển sang `/work`.
 
 Với lần chạy managed bị đình trệ, dùng `oma agent status <session-id> [agent-id]`, sau đó kiểm tra receipt trong `.agents/state/agent-runs/` và đường dẫn claim đã inject trước khi retry. Xem [Important Defaults](../getting-started/important-defaults.md) để biết hành vi provider và recovery.
 
@@ -37,13 +37,13 @@ Dùng cách này khi tác vụ đáp ứng TẤT CẢ tiêu chí sau:
 - Dịch một nhóm chuỗi i18n
 - Tạo một phần của design system
 
-**Chuyển sang nhiều agent** (`/work` hoặc `/orchestrate`) khi:
+**Chuyển sang nhiều agent** (`/work`) khi:
 - UI cần API contract mới (frontend + backend)
 - Một bản sửa lan sang nhiều layer (agent debug + agent triển khai)
 - Tính năng trải qua frontend, backend và database
 - Phạm vi vượt một lĩnh vực sau lần lặp đầu tiên
 
-Test và tiêu chí chấp nhận vẫn là một phần của tác vụ dùng một skill; riêng việc có test không bắt buộc dùng `/ralph`. Khi cần phối hợp xuyên lĩnh vực hoặc có yêu cầu rõ về quy trình chất lượng, xem [hướng dẫn chọn skill và workflow](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Test và tiêu chí chấp nhận vẫn là một phần của tác vụ dùng một skill; riêng việc có test không bắt buộc dùng `/oma-mode`. Khi cần phối hợp xuyên lĩnh vực hoặc có yêu cầu rõ về quy trình chất lượng, xem [hướng dẫn chọn skill và workflow](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -294,7 +294,7 @@ Các tín hiệu sau cho thấy nên chuyển từ thực thi một skill sang n
 | Một bản sửa lan sang 3+ file ở các layer khác nhau | Một thay đổi ảnh hưởng nhiều lĩnh vực. | Dùng `/debug` phạm vi rộng hơn hoặc `/work`. |
 | Agent phát hiện API contract không khớp | Frontend và backend đang bất đồng. | Chạy `/plan` để định nghĩa contract rồi spawn lại cả hai agent. |
 | Cổng chất lượng thất bại ở điểm tích hợp | Các component kết nối không đúng. | Chạy `/review`, hoặc thêm một lượt QA: `oma agent spawn qa "Review the integration" SESSION_ID --read-only`. |
-| Tác vụ từ “một component” thành “ba component + route + API” | Phạm vi phình ra trong lúc chạy. | Dừng, chạy `/plan` để phân tách rồi `/orchestrate`. |
+| Tác vụ từ “một component” thành “ba component + route + API” | Phạm vi phình ra trong lúc chạy. | Dừng, chạy `/plan` để phân tách rồi `/work`. |
 | Agent bị chặn vì clarification HIGH | Yêu cầu cơ bản còn mơ hồ. | Trả lời câu hỏi hoặc chạy `/brainstorm` để làm rõ. |
 
 ### Quy tắc chung

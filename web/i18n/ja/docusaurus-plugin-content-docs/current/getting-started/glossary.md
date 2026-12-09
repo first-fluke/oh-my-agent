@@ -13,7 +13,7 @@ description: oh-my-agent の用語を短く定義します。スキル、ワー�
 
 ### ワークフロー {#workflow}
 
-ワークフローは `.agents/workflows/<name>.md` で定義される複数ステップのプロセスです。`/plan` や `/orchestrate` などのスラッシュコマンドで開始します。キーワード検出フックが有効な場合は、一致するトリガーフレーズでも注入されます。ワークフローは 1 つ以上のスキルとエージェントを調整します。詳しくは[ワークフロー](../core-concepts/workflows.md)と[スキルとワークフローの選び方](../core-concepts/workflows.md#choosing-a-skill-or-workflow)を参照してください。
+ワークフローは `.agents/workflows/<name>.md` で定義される複数ステップのプロセスです。`/plan` や `/work` などのスラッシュコマンドで開始します。キーワード検出フックが有効な場合は、一致するトリガーフレーズでも注入されます。ワークフローは 1 つ以上のスキルとエージェントを調整します。詳しくは[ワークフロー](../core-concepts/workflows.md)と[スキルとワークフローの選び方](../core-concepts/workflows.md#choosing-a-skill-or-workflow)を参照してください。
 
 ### エージェント定義 {#agent-definition}
 
@@ -33,7 +33,7 @@ description: oh-my-agent の用語を短く定義します。スキル、ワー�
 
 ### 永続ワークフロー {#persistent-workflow}
 
-永続ワークフローは、作業が終わるか無効化されるまで、ターンをまたいで実行を続けます。永続ワークフローは `/oma-mode`、`/orchestrate`、`/work`、`/ultrawork`、および非推奨エイリアスの `/ralph` で、永続モードを有効にするのは明示的な呼び出しだけです。有効な間は、フックがプロンプトのたびに `[OMA PERSISTENT MODE: ...]` を再注入し、Stop フックは再強化の上限または古さのタイムアウトに達するまでセッションの終了をブロックします。無効化するには `workflow done` と伝えます。詳しくは[永続モードの仕組み](../core-concepts/workflows.md#persistent-mode-mechanics)を参照してください。
+永続ワークフローは、作業が終わるか無効化されるまで、ターンをまたいで実行を続けます。永続ワークフローは `/oma-mode`、`/work`、`/ultrawork` で、永続モードを有効にするのは明示的な呼び出しだけです。有効な間は、フックがプロンプトのたびに `[OMA PERSISTENT MODE: ...]` を再注入し、Stop フックは再強化の上限または古さのタイムアウトに達するまでセッションの終了をブロックします。無効化するには `workflow done` と伝えます。詳しくは[永続モードの仕組み](../core-concepts/workflows.md#persistent-mode-mechanics)を参照してください。
 
 ### 停止ゲート {#stop-gate}
 
@@ -98,7 +98,7 @@ L1 は[イベントログ](#event-log)です。ローカルの追記専用のワ
 
 ### プラン {#plan}
 
-プランは `.agents/results/plan-<sessionId>.json` にある機械可読のタスク分解です。`/plan` が書き出し、`/orchestrate` と `/work` が読み込みます。使えるプランがない場合は `/orchestrate` が作成します。各タスクには担当エージェント、ワークスペース、依存関係、受入基準、必須チェックが記載され、実行記録はこのコントラクトのスナップショットを取ります。`oma doctor --profile` が示すエージェントごとのモデル解決とは無関係です（一部のページではそちらを inherited plan と呼んでいます）。詳しくは [/plan](../core-concepts/workflows.md#plan) と[ネイティブ実行を開始する](../guide/agent-results-and-resume.md#start-a-native-run)を参照してください。
+プランは `.agents/results/plan-<sessionId>.json` にある機械可読のタスク分解です。`/plan` が書き出し、`/work` が読み込みます。使えるプランがない場合は `/work` が作成します。各タスクには担当エージェント、ワークスペース、依存関係、受入基準、必須チェックが記載され、実行記録はこのコントラクトのスナップショットを取ります。`oma doctor --profile` が示すエージェントごとのモデル解決とは無関係です（一部のページではそちらを inherited plan と呼んでいます）。詳しくは [/plan](../core-concepts/workflows.md#plan) と[ネイティブ実行を開始する](../guide/agent-results-and-resume.md#start-a-native-run)を参照してください。
 
 ### SSOT {#ssot}
 

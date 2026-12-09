@@ -252,7 +252,7 @@ Deze signalen wijzen erop dat de bug verder moet worden geëscaleerd dan de stan
 
 ### Signaal 1: dezelfde fix twee keer geprobeerd
 
-Als de workflow een fix voorstelt, toepast en dezelfde fout opnieuw optreedt, ligt het probleem dieper dan de eerste diagnose. Heroverweeg de oorzaak. Als alternatieven het testen waard zijn en het bestaande herstelbudget dat toelaat, gebruik je de **Exploration Loop** in de actieve workflow (ultrawork, orchestrate, work):
+Als de workflow een fix voorstelt, toepast en dezelfde fout opnieuw optreedt, ligt het probleem dieper dan de eerste diagnose. Heroverweeg de oorzaak. Als alternatieven het testen waard zijn en het bestaande herstelbudget dat toelaat, gebruik je de **Exploration Loop** in de actieve workflow (ultrawork, work):
 
 - Genereer 2–3 alternatieve hypothesen voor de hoofdoorzaak.
 - Isoleer elk experiment en bewaar de baseline, de evidence en ongerelateerd werk.
@@ -260,7 +260,7 @@ Als de workflow een fix voorstelt, toepast en dezelfde fout opnieuw optreedt, li
 
 ### Signaal 2: hoofdoorzaak over meerdere domeinen
 
-De fout in de frontend wordt veroorzaakt door een backendwijziging die op zijn beurt door een databaseschemamigratie komt. Als de hoofdoorzaak domeingrenzen overschrijdt, escaleer je naar `/work` of `/orchestrate` om de relevante domeinagents in te schakelen.
+De fout in de frontend wordt veroorzaakt door een backendwijziging die op zijn beurt door een databaseschemamigratie komt. Als de hoofdoorzaak domeingrenzen overschrijdt, escaleer je naar `/work` om de relevante domeinagents in te schakelen.
 
 **Voorbeeld:** De frontend toont "undefined" als gebruikersnaam. De backend geeft `null` terug voor `user.display_name`. De databasemigratie heeft de kolom toegevoegd, maar bestaande rijen hebben NULL-waarden. De fix vereist: databasebackfill, null-afhandeling in de backend en een fallbackweergave in de frontend.
 

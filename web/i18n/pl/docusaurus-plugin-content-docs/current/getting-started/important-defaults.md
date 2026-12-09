@@ -44,12 +44,12 @@ Routing modeli ma dwa szczególne przypadki przed kolejnością stałego presetu
 - Przy `model_preset: auto` używana jest natywna konfiguracja agenta/modelu bieżącego runtime’u. Jawne nadpisania `agents.<id>` nadal mają pierwszeństwo; nieznany runtime może użyć `agents.default.cli`.
 - Przy `model_preset: free` (albo dowolnym innym dostawcy LLM `providers.<name>`) potomne uruchomienia używają tej bramy. `providers.free.default_model` wybiera model bramy i zastępuje przypięcia modeli per agent; gdy jest pominięty, używane jest `FREELLM_MODEL` albo zapasowa wartość dostawcy `auto`.
 
-Dla stałego albo własnego presetu obowiązuje następująca kolejność:
+Dla stałego presetu obowiązuje następująca kolejność:
 
 1. Jawne nadpisanie `agents.<id>`.
-2. Pasujący wpis `model_preset`, wbudowany albo z `custom_presets`.
-3. Wpis `orchestrator` presetu, gdy rola nie ma własnego wpisu.
-4. `agents.default.cli` jako zapasowy dostawca, gdy wcześniejsze poziomy nie rozstrzygną planu.
+2. Wpis wbudowanego presetu dla danej roli. Rola, której preset nie wymienia, podąża za runtime'em, tak jak przy `auto`.
+
+`agents.default.cli` odczytuje tylko `oma agent spawn`: wskazuje dostawcę uruchamianego, gdy runtime jest nieznany. `custom_presets` i `agents.orchestrator` nie są już odczytywane; `oma doctor` wymienia je, gdy plik konfiguracji nadal je zawiera.
 
 Preset `free` dostarcza wartości domyślne dla wszystkich trzech ustawień dostawcy: `base_url` to `http://127.0.0.1:31415/v1`, `api_key_env` to `FREELLM_API_KEY` (akceptowany jest też alias zgodności `FREELLMAPI_API_KEY`), a `model` to `auto`. Nadal potrzebny jest działający klucz API we wskazanej zmiennej środowiskowej; nie ma zapasowego dostawcy. Ustaw te wartości w `oma-config.local.yaml`, gdy mają pozostać lokalne dla komputera, albo użyj `FREELLM_BASE_URL` i `FREELLM_MODEL` do nadpisań na poziomie procesu.
 

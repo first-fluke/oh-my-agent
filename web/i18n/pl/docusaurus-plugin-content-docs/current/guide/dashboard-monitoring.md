@@ -17,6 +17,8 @@ oh-my-agent udostępnia dwa dashboardy czasu rzeczywistego do monitorowania akty
 
 Oba dashboardy domyślnie obserwują `.agents/state/memories/` w bieżącym katalogu. Przekaż `--project-root <path>`, aby obserwować inny projekt, albo ustaw `MEMORIES_DIR`, gdy pliki koordynacji znajdują się gdzie indziej. Dashboard nie przełącza się automatycznie na `.serena/memories/`.
 
+W [Orca](https://github.com/stablyai/orca) agenci działają jako workery Orca i nie zapisują plików `progress-*`, więc te dashboardy nie mają dla nich nic do pokazania. Użyj zamiast tego listy workerów Orca (zobacz [W Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Dashboard terminalowy
 
 ```bash
@@ -72,7 +74,7 @@ W workflowach wieloagentowych zalecana konfiguracja używa trzech paneli termina
 
 | Panel | Uruchom | Cel |
 |:-----|:----|:--------|
-| 1. Główny agent | CLI hosta (`claude`, `codex`, `agy`, `qwen` itd.), a następnie `/orchestrate` albo `/work` | Prowadzenie workflowu |
+| 1. Główny agent | CLI hosta (`claude`, `codex`, `agy`, `qwen` itd.), a następnie `/work` | Prowadzenie workflowu |
 | 2. Dashboard | `oma dashboard terminal` (albo `oma dashboard web`) | Bierne obserwowanie postępu; aktualizuje się bez interakcji |
 | 3. Komendy ad hoc | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Sprawdzanie statusu agentów, uruchamianie weryfikacji, przeglądanie statystyk albo diagnozowanie problemów |
 
@@ -86,7 +88,7 @@ Dashboardy odczytują katalog `.agents/state/memories/`. Agenci i workflowy wype
 
 | Wzorzec pliku | Utworzony przez | Zawartość |
 |:-------------|:---------------|:----------|
-| `orchestrator-session.md` | Krok 2 `/orchestrate` | ID sesji, czas rozpoczęcia, status (RUNNING/COMPLETED/FAILED), wersja workflowu |
+| `orchestrator-session.md` | Krok 2 `/work` | ID sesji, czas rozpoczęcia, status (RUNNING/COMPLETED/FAILED), wersja workflowu |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Metadane sesji, postęp fazy, podsumowanie żądania użytkownika |
 | `task-board.md` | Workflowy orkiestracji | Tabela Markdown z przydziałami agentów, statusami i zadaniami |
 | `progress-{agent}-{task}-{run}-{session}.md` | Każdy uruchomiony agent | Dopisywane wpisy `## Turn N`: co agent zrobił, bieżący status, zmienione pliki |

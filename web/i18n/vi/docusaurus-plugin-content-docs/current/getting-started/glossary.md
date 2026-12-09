@@ -13,7 +13,7 @@ Skill là gói kiến thức theo lĩnh vực nằm trong `.agents/skills/oma-<n
 
 ### Workflow {#workflow}
 
-Workflow là quy trình nhiều bước được định nghĩa trong `.agents/workflows/<name>.md`. Bạn khởi chạy workflow bằng lệnh slash của nó, chẳng hạn `/plan` hoặc `/orchestrate`; khi hook phát hiện từ khóa được bật, một cụm từ trigger khớp cũng có thể đưa workflow vào. Workflow điều phối một hoặc nhiều skill và agent. Xem [Các workflow](../core-concepts/workflows.md) và [Chọn skill hoặc workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Workflow là quy trình nhiều bước được định nghĩa trong `.agents/workflows/<name>.md`. Bạn khởi chạy workflow bằng lệnh slash của nó, chẳng hạn `/plan` hoặc `/work`; khi hook phát hiện từ khóa được bật, một cụm từ trigger khớp cũng có thể đưa workflow vào. Workflow điều phối một hoặc nhiều skill và agent. Xem [Các workflow](../core-concepts/workflows.md) và [Chọn skill hoặc workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Định nghĩa agent {#agent-definition}
 
@@ -33,7 +33,7 @@ Model preset là giá trị `model_preset` trong `.agents/oma-config.yaml`. Giá
 
 ### Workflow liên tục {#persistent-workflow}
 
-Workflow liên tục tiếp tục chạy qua nhiều lượt cho đến khi công việc xong hoặc bạn vô hiệu hóa nó. Các workflow liên tục là `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` và alias đã ngừng khuyến nghị `/ralph`, và chỉ lời gọi tường minh mới kích hoạt chế độ liên tục. Trong khi một workflow đang hoạt động, hook đưa lại `[OMA PERSISTENT MODE: ...]` vào mỗi prompt, và Stop hook chặn session kết thúc cho đến khi đạt giới hạn tăng cường hoặc hết thời gian chờ do trạng thái cũ. Nói `workflow done` để vô hiệu hóa. Xem [Cơ chế chế độ liên tục](../core-concepts/workflows.md#persistent-mode-mechanics).
+Workflow liên tục tiếp tục chạy qua nhiều lượt cho đến khi công việc xong hoặc bạn vô hiệu hóa nó. Các workflow liên tục là `/oma-mode`, `/work` và `/ultrawork`, và chỉ lời gọi tường minh mới kích hoạt chế độ liên tục. Trong khi một workflow đang hoạt động, hook đưa lại `[OMA PERSISTENT MODE: ...]` vào mỗi prompt, và Stop hook chặn session kết thúc cho đến khi đạt giới hạn tăng cường hoặc hết thời gian chờ do trạng thái cũ. Nói `workflow done` để vô hiệu hóa. Xem [Cơ chế chế độ liên tục](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop gate {#stop-gate}
 
@@ -98,7 +98,7 @@ Capability provider là công cụ hoặc dịch vụ bên ngoài mà OMA dùng 
 
 ### Plan {#plan}
 
-Plan là bản phân rã task máy đọc được tại `.agents/results/plan-<sessionId>.json`, do `/plan` ghi và được `/orchestrate` cùng `/work` sử dụng; `/orchestrate` tạo plan khi chưa có plan dùng được. Mỗi task nêu agent, workspace, dependency, tiêu chí chấp nhận và các check bắt buộc, và run record chụp lại contract này. Plan không liên quan đến việc phân giải model theo từng agent mà `oma doctor --profile` hiển thị, thứ mà một số trang gọi là inherited plan. Xem [/plan](../core-concepts/workflows.md#plan) và [Bắt đầu một native run](../guide/agent-results-and-resume.md#start-a-native-run).
+Plan là bản phân rã task máy đọc được tại `.agents/results/plan-<sessionId>.json`, do `/plan` ghi và được `/work` sử dụng; `/work` tạo plan khi chưa có plan dùng được. Mỗi task nêu agent, workspace, dependency, tiêu chí chấp nhận và các check bắt buộc, và run record chụp lại contract này. Plan không liên quan đến việc phân giải model theo từng agent mà `oma doctor --profile` hiển thị, thứ mà một số trang gọi là inherited plan. Xem [/plan](../core-concepts/workflows.md#plan) và [Bắt đầu một native run](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

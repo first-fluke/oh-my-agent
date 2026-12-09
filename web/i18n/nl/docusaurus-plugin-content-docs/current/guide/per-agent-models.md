@@ -21,7 +21,7 @@ Deze pagina behandelt:
 3. Lokale configuratie en de FreeLLMAPI-preset (`free`)
 4. Afzonderlijke agenten overschrijven met de `agents:`-map
 5. Aangepaste model-slugs inline definiëren met `models:`
-6. Aangepaste presets definiëren met `custom_presets:` en `extends:`
+6. Overstappen van de verwijderde sleutel `custom_presets:`
 7. De opgeloste configuratie bekijken met `oma doctor --profile`
 8. Migreren vanaf het verouderde `agent_cli_mapping`, en sessiequotumlimieten
 9. Dispatch via pi, OpenCode en Kimi Code CLI
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | Alle agenten gebruiken OpenAI Codex (GPT-6.1 Terra voor de meeste rollen, GPT-6 Luna voor explore) met effortniveaus | ChatGPT Plus- en Pro-gebruikers |
 | `qwen` | Alle agenten gebruiken Qwen Code; overeenkomende Qwen-sessies kunnen gegenereerde native agenten gebruiken en andere runtimes gebruiken CLI-dispatch | Lokale of self-hosted inference |
 | `kiro` | Alle agenten gebruiken de Kiro CLI; Sonnet doet implementatie en architectuur, Haiku orchestratie en explore | Kiro-gebruikers |
-| `cursor` | Alle agenten gebruiken Cursor `composer-2.5` (`composer-2.5-fast` voor orchestrator, qa, pm, docs en explore) | Cursor Pro- en Pro Student-gebruikers |
-| `mixed` | Claude voor orchestrator, architectuur (Opus), qa, pm en docs; Codex GPT-6.1 Terra voor implementatierollen en GPT-6 Luna voor explore | Sterke punten van verschillende vendors combineren zonder per-agentconfiguratie te beheren |
+| `cursor` | Alle agenten gebruiken Cursor `composer-2.5` (`composer-2.5-fast` voor qa, pm, docs en explore) | Cursor Pro- en Pro Student-gebruikers |
+| `mixed` | Claude voor architectuur (Opus), qa, pm en docs; Codex GPT-6.1 Terra voor implementatierollen en GPT-6 Luna voor explore | Sterke punten van verschillende vendors combineren zonder per-agentconfiguratie te beheren |
 
 Ingebouwde presets worden meegeleverd met het CLI-pakket en automatisch bijgewerkt als je `oh-my-agent` upgrade. `gemini` is een compatibiliteitsalias die naar `antigravity` verwijst; het is geen afzonderlijke actuele preset. Er is geen lokaal presetbestand nodig.
 
@@ -58,19 +58,19 @@ De vaste presets wijzen deze registerslugs toe. Ownerprefixen zijn weggelaten: `
 
 | Rol | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-Waarden tussen haakjes zijn de `effort` van de preset (Codex) of `thinking: true` (Qwen). Een rol die een preset niet opsomt, zoals `eval`, gebruikt de `orchestrator`-entry van die preset.
+Waarden tussen haakjes zijn de `effort` van de preset (Codex) of `thinking: true` (Qwen). Een rol die een preset niet opsomt, zoals `eval`, volgt de runtime, net als bij `auto`.
 
 ---
 
 ## Hoe OMA het model en de CLI van een agent oplost {#how-oma-resolves-an-agents-model-and-cli}
 
-Als `OMA_MODEL_PRESET` is ingesteld, vervangt die eerst `model_preset` (zie [Configuratie laden](/docs/guide/oma-config-semantics#precedence-table)). Daarna kiest de resolver één rij:
+Als `OMA_MODEL_PRESET` is ingesteld, vervangt die eerst `model_preset` (zie [Configuratie laden](/docs/guide/oma-config-semantics#precedence-table)). Twee stappen bepalen het model: eerst de override `agents.<id>`, daarna de runtime (`model_preset: auto`) of de gekozen ingebouwde preset. De resolver kiest één rij:
 
 | `model_preset` | `agents.<id>` ingesteld? | Model dat naar de CLI wordt gestuurd | CLI die de agent uitvoert |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ Als `OMA_MODEL_PRESET` is ingesteld, vervangt die eerst `model_preset` (zie [Con
 | Willekeurig | `model` is `<provider>/<model-id>` voor een invoer `providers.<name>` | `<model-id>`, ongewijzigd aan de CLI doorgegeven | De vendorregel van de rij hierboven; het register wordt niet geraadpleegd |
 | `auto` | Nee | Geen. De eigen agent- en sessie-instellingen van de vendor gelden. | `--vendor`, anders een ondersteunde `OMA_RUNTIME_VENDOR`, anders de gedetecteerde runtime, anders `agents.default.cli`, anders `claude`. Een niet-ondersteunde waarde is een fout. |
 | `auto` | Ja | Het `model` van de override | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
-| Ingebouwd, alias of aangepast | Nee | De entry van de preset voor de rol, anders de `orchestrator`-entry van de preset | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
-| Ingebouwd, alias of aangepast | Ja | De presetentry, oppervlakkig samengevoegd met de override (velden van de override winnen) | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
+| Ingebouwd of alias | Nee | De entry van de preset voor de rol. Een rol die de preset niet noemt, wordt opgelost zoals in de `auto`-rij hierboven | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
+| Ingebouwd of alias | Ja | De presetentry, als de rol er een heeft, oppervlakkig samengevoegd met de override (velden van de override winnen) | De `cli` van dat model, daarna de onderstaande vendor-overrideregel |
 
 Zo passen de overige onderdelen erin:
 
-- **Preset opzoeken.** OMA controleert eerst ingebouwde namen, daarna aliassen (`gemini` verwijst met een waarschuwing naar `antigravity`) en vervolgens `custom_presets`. Een aangepaste preset met een ingebouwde naam wordt genegeerd. Een onbekende naam stopt met `Unknown model_preset "..."`, met daarin de geldige namen.
+- **Preset opzoeken.** OMA controleert eerst ingebouwde namen, daarna aliassen (`gemini` verwijst met een waarschuwing naar `antigravity`). Een onbekende naam stopt met `Unknown model_preset "..."`, met daarin de geldige namen. `custom_presets` wordt niet meer gelezen; zie [Aangepaste presets (verwijderd)](#custom-presets).
 - **Model opzoeken.** Een slug wordt eerst in `models:` opgezocht en daarna in het ingebouwde register. Een onbekende slug, of een spec met `api_only: true`, stopt de dispatch.
 - **Vendor-overrideregel.** Wanneer `--vendor` of `OMA_RUNTIME_VENDOR` een vendor noemt voor een rij met een model, neemt `pi` het altijd over (alleen modellen van echte providers; zie [Dispatch via pi](#dispatching-through-pi-transport-runtime)). Elke andere vendor neemt het alleen over als die in `supports.native_dispatch_from` van het model staat. Anders geeft OMA een waarschuwing en behoudt het de eigen `cli` van het model.
 - **Effort.** `effort` wordt met een waarschuwing weggelaten voor modellen waarvan de CLI geen effort-vlag heeft (Claude Code). Voor pi blijft het behouden; pi zet het om naar `--thinking`.
-- **Standaarden.** `agents.default` levert `effort`, `thinking` en `memory` aan elke rol die er zelf geen instelt, in elke rij hierboven, en de `cli` daarvan is de vendorfallback die de rijen `agents.default.cli` noemen (de oudere top-level `default_cli` wordt nog gelezen). Die levert nooit een model.
+- **Standaarden.** `agents.default` levert `effort`, `thinking` en `memory` aan elke rol die er zelf geen instelt, in elke rij hierboven, en de `cli` daarvan is de vendorfallback die de rijen `agents.default.cli` noemen (de oudere top-level `default_cli` wordt nog gelezen). Die `cli` wordt alleen gelezen door `oma agent spawn`. Die levert nooit een model.
 
 ## Automatische dispatch {#auto-dispatch}
 
@@ -200,7 +200,7 @@ Elke entry is een `AgentSpec`-object:
 | `thinking` | boolean | Nee | Uitgebreid thinking inschakelen (modelspecifiek) |
 | `memory` | `user` \| `project` \| `local` | Nee | Memoryscope voor de agent |
 
-Geldige agent-ID’s: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` en `eval`. Ingebouwde presets definiëren `eval` niet, dus deze rol gebruikt de `orchestrator`-entry van de preset, tenzij je hem overschrijft.
+Geldige agent-ID’s: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` en `eval`. Ingebouwde presets definiëren `eval` niet, dus deze rol volgt de runtime, tenzij je hem overschrijft.
 
 De merge is oppervlakkig: elk veld in je override vervangt de presetwaarde voor dat veld. Velden die je weglaat behouden hun presetwaarde.
 
@@ -208,7 +208,7 @@ De merge is oppervlakkig: elk veld in je override vervangt de presetwaarde voor 
 
 ## Model-slugs inline definiëren {#inlining-model-slugs}
 
-Registreer model-slugs die nog niet in het ingebouwde register staan onder `models:`. Verwijs daarna vanuit `agents:` of `custom_presets:` naar de slug.
+Registreer model-slugs die nog niet in het ingebouwde register staan onder `models:`. Verwijs daarna vanuit `agents:` naar de slug. `cli_model` en `supports.native_dispatch_from` worden alleen gelezen door `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -236,38 +236,36 @@ Voor een geregistreerde slug waarnaar je vanuit `agents:` verwijst, gelden twee 
 
 ---
 
-## Aangepaste presets {#custom-presets}
+## Aangepaste presets (verwijderd) {#custom-presets}
 
-Definieer extra presets onder `custom_presets:`. Gebruik `extends:` om alle agentstandaarden van een ingebouwde preset over te nemen en alleen de agenten aan te passen die je nodig hebt.
+`custom_presets:` en de bijbehorende `extends:` worden niet meer gelezen, en de rol `orchestrator` (`agents.orchestrator`) evenmin. `oma update` laat `oma-config.yaml` byte voor byte ongemoeid, dus deze sleutels mogen in je bestand blijven staan: ze worden genegeerd, en `oma doctor` noemt ze elk met wat je in plaats daarvan gebruikt.
+
+Voor hetzelfde resultaat zet je `model_preset` op de ingebouwde preset die je uitbreidde en verplaats je elke `agent_defaults`-entry naar `agents:`:
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-Zonder `extends:` definieer je minstens `orchestrator`: elke rol die de preset weglaat, gebruikt de `orchestrator`-entry. Met `extends:` overschrijf je alleen de entries die je opgeeft; de overige entries worden overgenomen van de basispreset. `extends` mag een ingebouwde preset of een andere aangepaste preset noemen; een circulaire keten is een fout. Een aangepaste preset met de naam van een ingebouwde preset (bijvoorbeeld `claude`) wordt genegeerd; de ingebouwde preset wint.
+Als `model_preset` nog een aangepaste preset noemt, stopt de dispatch met `Unknown model_preset "..."` totdat je dat aanpast.
 
 ---
 
 ## `oma doctor --profile`
 
-Voer `oma doctor --profile` uit om de volledig opgeloste modelmatrix te bekijken nadat presetstandaarden, `custom_presets` en overrides in `agents:` zijn samengevoegd.
+Voer `oma doctor --profile` uit om de volledig opgeloste modelmatrix te bekijken nadat presetstandaarden en overrides in `agents:` zijn samengevoegd.
 
 ```bash
 oma doctor --profile
 ```
 
-**Voorbeelduitvoer** (ingekort: `model_preset: mixed` met een override voor `backend`; in een echte run worden alle 13 rollen vermeld en tekent de terminal elke sectie binnen een kader):
+**Voorbeelduitvoer** (ingekort: `model_preset: mixed` met een override voor `backend`; in een echte run worden alle rollen vermeld en tekent de terminal elke sectie binnen een kader):
 
 ```text
  Profile Health (mixed)
@@ -279,7 +277,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -303,7 +300,6 @@ Migratie 008 draait automatisch bij `oma install` en `oma update`. Zij zet verou
 | Vendors gemengd | Meest voorkomende vendor → `model_preset`; overige vendors → overrides in `agents:` |
 | Waarden zijn `AgentSpec`-objecten | Ongewijzigd verplaatst naar `agents:` |
 | Inhoud van `models.yaml` | Inline opgenomen in `oma-config.yaml.models` |
-| Aangepaste `defaults.yaml` | Behouden als `custom_presets.user-customized` met een waarschuwing |
 
 Voordat er iets wordt gewijzigd, worden originelen geback-upt naar `.agents/backup/008-model-preset/<timestamp>-<pid>/` (`~/.oma/backup/008-model-preset/...` voor de globale installatie). De migratie is idempotent. Als `model_preset` al aanwezig is, wordt deze overgeslagen.
 
@@ -315,7 +311,7 @@ Na de migratie worden `.agents/config/defaults.yaml`, `.agents/config/models.yam
 
 ## Sessiequotum {#session-quota-cap}
 
-Voeg `session.quota_cap` toe aan `oma-config.yaml` om het onbeperkt starten van subagenten te begrenzen:
+Voeg `session.quota_cap` toe aan `oma-config.yaml` om het onbeperkt starten van subagenten te begrenzen. Het telt alleen `oma agent spawn`-runs: native subagents en Orca-workers worden niet meegeteld of begrensd.
 
 ```yaml
 session:
@@ -342,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Je kunt ook `deadline` instellen op een ISO-tijdstempel met tijdzone. De commando's `oma agent spawn`, `parallel`, `review`, `resume`, `begin` en `verify` accepteren ook `--timeout-seconds` of `--deadline`. De vroegste deadline blijft gelden over nieuwe pogingen en hervatten; setup en controles verbruiken hetzelfde budget. Annulering of een time-out blokkeert verdere uitvoering voor die sessie. Native vendoragenten en shelltaken buiten de beheerde CLI hebben de eigen controles van hun host nodig. Zie [Uitvoeringsbudget van een sessie](/docs/guide/configuration-reference#session-execution-budget) voor scope en het bewaren van artefacten.
+Je kunt ook `deadline` instellen op een ISO-tijdstempel met tijdzone. De commando's `oma agent spawn`, `parallel`, `review`, `resume`, `begin` en `verify` accepteren ook `--timeout-seconds` of `--deadline`. De vroegste deadline blijft gelden over nieuwe pogingen en hervatten; setup en controles verbruiken hetzelfde budget. Annulering of een time-out blokkeert verdere uitvoering voor die sessie. Native vendoragenten, Orca-workers en shelltaken buiten de beheerde CLI hebben de eigen controles van hun host nodig. Zie [Uitvoeringsbudget van een sessie](/docs/guide/configuration-reference#session-execution-budget) voor scope en het bewaren van artefacten.
 
 ---
 
@@ -370,14 +366,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -389,6 +377,8 @@ Voer `oma doctor --profile` uit om de oplossing te bevestigen en start daarna zo
 ---
 
 ## Dispatch via pi (transport-runtime) {#dispatching-through-pi-transport-runtime}
+
+Het pi-transport wordt alleen gebruikt door `oma agent spawn`. Binnen Orca draait een worker in plaats daarvan op de eigen CLI van de vendor.
 
 [pi](https://github.com/earendil-works/pi) (Earendil) is een multi-provider-proxy-runtime en geen modelhouder. Het kan modellen van elke echte provider (Anthropic, OpenAI, Google) onder één CLI uitvoeren. oma behandelt pi als een **transportoverlay**: je `model_preset` en overrides in `agents:` blijven precies zoals ze zijn en pi wordt de uitvoerende CLI voor een bepaalde agent.
 
@@ -503,7 +493,7 @@ opencode models opencode-go                            # list everything your pl
 - **Auth:** `opencode auth login` slaat credentials op in `~/.local/share/opencode/auth.json`, één entry per provider. `oma auth status` / `oma doctor` melden opencode als geauthenticeerd wanneer *een willekeurige* provider een credential heeft. `oma doctor --profile` werkt daarentegen per provider: elke rij wordt gecontroleerd tegen de providerprefix van de geregistreerde `cli_model`. Een model met `cli_model: zai-coding-plan/glm-5.3` wordt dus gecontroleerd tegen de credential van `zai-coding-plan`. Heeft het model geen geregistreerde `provider/model`-`cli_model`, dan toont de rij `? unknown` in plaats van een zekere authfout.
 - **Gegenereerde bestanden:** `oma link` (of `oma link opencode`) schrijft per agent één persona in `.opencode/agents/<id>.md` en daarnaast de bridge in `.opencode/plugins/oma/`. Deze bestanden worden uit de SSOT in `.agents/` gegenereerd; bewerk ze niet rechtstreeks, maar voer `oma link` opnieuw uit om ze te genereren.
 
-> **Opmerking over persistente workflows:** de gebeurtenis `session.idle` van opencode (de dichtstbijzijnde tegenhanger van de Claude `Stop`-hook) geeft alleen een melding en kan niet verhinderen dat de sessie eindigt. Persistente workflows (orchestrate / work / ultrawork) draaien onder opencode daarom met **gedegradeerde Stop-semantiek**: de workflow wordt bij het volgende bericht opnieuw versterkt in plaats van de sessie open te houden.
+> **Opmerking over persistente workflows:** de gebeurtenis `session.idle` van opencode (de dichtstbijzijnde tegenhanger van de Claude `Stop`-hook) geeft alleen een melding en kan niet verhinderen dat de sessie eindigt. Persistente workflows (oma-mode / work / ultrawork) draaien onder opencode daarom met **gedegradeerde Stop-semantiek**: de workflow wordt bij het volgende bericht opnieuw versterkt in plaats van de sessie open te houden.
 
 ---
 

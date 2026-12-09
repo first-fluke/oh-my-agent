@@ -1,11 +1,11 @@
 ---
 title: Introduction
-description: A comprehensive overview of oh-my-agent, the multi-agent orchestration framework that turns AI coding assistants into specialized engineering teams with 32 skill packages, 12 subagent definitions, progressive skill loading, and cross-IDE portability.
+description: A comprehensive overview of oh-my-agent, the multi-agent orchestration framework that turns AI coding assistants into specialized engineering teams with skill packages, subagent definitions, progressive skill loading, and cross-IDE portability.
 ---
 
 # Introduction
 
-oh-my-agent is a multi-agent orchestration framework for AI-powered IDEs and CLI tools. Instead of relying on a single AI assistant for everything, oh-my-agent routes work across 32 skill packages and 13 canonical dispatch roles. Twelve checked-in subagent definition files provide the reusable implementation, review, planning, debugging, documentation, research, and infrastructure personas. `research-explorer.md` maps to the canonical `explore` role; `orchestrator` is a runtime coordination role without a separate definition file.
+oh-my-agent is a multi-agent orchestration framework for AI-powered IDEs and CLI tools. Instead of relying on a single AI assistant for everything, oh-my-agent routes work across skill packages and canonical dispatch roles. Checked-in subagent definition files provide the reusable implementation, review, planning, debugging, documentation, research, and infrastructure personas, one file per role. `research-explorer.md` maps to the canonical `explore` role.
 
 OMA provides mechanical checks when you invoke them or select a workflow that includes them. `oma verify agent <agent-type>` runs the checks for the selected agent type; `/oma-mode` adds a [judge](./glossary.md#judge) loop over completion criteria; enabled vendor Stop hooks (the [stop gate](./glossary.md#stop-gate)) can keep a workflow open while its configured checks run. Skill loading alone does not establish acceptance, and a plain prompt does not automatically run every workflow gate. Use the workflow's acceptance criteria and the resulting files to decide what is complete.
 
@@ -35,17 +35,17 @@ OMA assigns domains to skills and routes task work to agents:
 
 ---
 
-## The current catalog: 33 skills, 12 definitions, 22 workflows
+## The current catalog: skills, definitions, workflows
 
 The catalog separates three things that are easy to confuse:
 
-- **[Skills](./glossary.md#skill)** are the 32 domain knowledge packages under `.agents/skills/*/SKILL.md`. They route from natural-language intent and load their resources progressively.
-- **[Agent definitions](./glossary.md#agent-definition)** are the 12 files under `.agents/agents/`. They provide vendor-native subagent personas and reference one or more skills.
-- **[Workflows](./glossary.md#workflow)** are the 20 process definitions under `.agents/workflows/`. Three are [persistent](./glossary.md#persistent-workflow) (`oma-mode`, `work`, and `ultrawork`); the rest run to a report and do not keep persistent mode active.
+- **[Skills](./glossary.md#skill)** are the domain knowledge packages under `.agents/skills/*/SKILL.md`. They route from natural-language intent and load their resources progressively.
+- **[Agent definitions](./glossary.md#agent-definition)** are the files under `.agents/agents/`. They provide vendor-native subagent personas and reference one or more skills.
+- **[Workflows](./glossary.md#workflow)** are the process definitions under `.agents/workflows/`. `oma-mode`, `work`, and `ultrawork` are [persistent](./glossary.md#persistent-workflow); the rest run to a report and do not keep persistent mode active.
 
 The sections below preserve the detailed skill catalog. When a name or description changes, the live `SKILL.md` frontmatter is authoritative.
 
-The checked-in definition files cover the 13 runtime roles, one file per role: `research-explorer.md` maps to `explore`, and the other definition files map to the named roles listed in [Agents](../core-concepts/agents.md).
+The checked-in definition files cover the runtime roles, one file per role: `research-explorer.md` maps to `explore`, and the other definition files map to the named roles listed in [Agents](../core-concepts/agents.md).
 
 ### Ideation, architecture, and planning
 
@@ -163,11 +163,11 @@ Everything oh-my-agent needs lives in the `.agents/` directory:
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # 32 skill directories + _shared resources
+├── skills/           # Skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
 │   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # 21 workflow definitions
-├── agents/           # 12 subagent definitions
+├── workflows/        # Workflow definitions
+├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
 ├── results/          # Plans (plan-{sessionId}.json) and agent results
@@ -260,7 +260,7 @@ The HUD is powered by `.claude/hooks/hud.ts` using Claude Code's `statusLine` ho
 
 ## Automatic detection
 
-A slash command starts a workflow. For a plain request, oh-my-agent's hook system scans the input against the keyword tables in `.agents/hooks/core/triggers.json` (inlined into the `oma` binary and shared by every vendor), which cover 11 languages (English, Korean, Japanese, Chinese, Spanish, French, German, Portuguese, Russian, Dutch, Polish).
+A slash command starts a workflow. For a plain request, oh-my-agent's hook system scans the input against the keyword tables in `.agents/hooks/core/triggers.json` (inlined into the `oma` binary and shared by every vendor), which cover English, Korean, Japanese, Chinese, Spanish, French, German, Portuguese, Russian, Dutch, and Polish.
 
 - **Skill hints** (e.g., "run a security audit") → the skill injector names up to three matching skills; the note is advisory and starts no workflow
 - **Persistent workflows** (`oma-mode`, `work`, `ultrawork`) → start from plain text only when the prompt uses the workflow's explicit name (for example `ultrawork: add rate limiting`)
@@ -298,7 +298,7 @@ The `.agents/` directory remains the source of truth. Installation links or proj
 ## What is next
 
 - **[Installation](./installation.md)**: Three install methods, presets, CLI setup, and verification
-- **[Agents](/docs/core-concepts/agents)**: Deep dive into the 32 skills, 13 dispatch roles, and the authorization and clarification policy
+- **[Agents](/docs/core-concepts/agents)**: Deep dive into the skills, dispatch roles, and the authorization and clarification policy
 - **[Skills](/docs/core-concepts/skills)**: The two-layer architecture explained
-- **[Workflows](/docs/core-concepts/workflows)**: All 22 workflows with triggers and phases
+- **[Workflows](/docs/core-concepts/workflows)**: Every workflow with triggers and phases
 - **[Usage Guide](/docs/guide/usage)**: Real examples from single tasks to full orchestration

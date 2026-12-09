@@ -262,7 +262,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -389,7 +388,7 @@ oma dashboard web
 
 ### 5. Установка рабочих процессов
 
-`installWorkflows()` копирует все файлы рабочих процессов в `.agents/workflows/`, например определения для `/orchestrate`, `/work`, `/ultrawork` и `/plan`. Полный список см. в разделе [Рабочие процессы](../core-concepts/workflows.md). Вместе с ним `installHooks()`, `installAgents()` и `installRules()` копируют в `.agents/` исходники хуков, определений агентов и правил.
+`installWorkflows()` копирует все файлы рабочих процессов в `.agents/workflows/`, например определения для `/work`, `/ultrawork` и `/plan`. Полный список см. в разделе [Рабочие процессы](../core-concepts/workflows.md). Вместе с ним `installHooks()`, `installAgents()` и `installRules()` копируют в `.agents/` исходники хуков, определений агентов и правил.
 
 ### 6. Установка конфигурации
 

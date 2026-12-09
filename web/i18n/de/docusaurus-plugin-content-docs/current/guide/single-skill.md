@@ -13,7 +13,7 @@ Die Ausführung mit einem einzelnen Skill weist einem Agenten eine fokussierte A
 1. Führen Sie einmal `oma doctor` aus, um die Integration des ausgewählten Hosts zu prüfen. Optionale Anbieterwarnungen blockieren keine Aufgabe, die diese Anbieter nicht verwendet.
 2. Beschreiben Sie eine in sich geschlossene Änderung mit klaren Angaben zu **Ziel**, **Kontext**, **Einschränkungen** und **Fertig wenn**.
 3. Der ausgewählte Skill untersucht das Repository, nennt jede Annahme, die das Ergebnis beeinflusst, und meldet, welche Prüfungen tatsächlich liefen.
-4. Wenn die Aufgabe API-, UI-, Datenbank- oder Mobile-Grenzen überschreitet, beenden Sie den Einzel-Skill-Lauf und wechseln Sie zu `/work` oder `/orchestrate`.
+4. Wenn die Aufgabe API-, UI-, Datenbank- oder Mobile-Grenzen überschreitet, beenden Sie den Einzel-Skill-Lauf und wechseln Sie zu `/work`.
 
 Bei hängenden verwalteten Läufen verwenden Sie `oma agent status <session-id> [agent-id]` und prüfen Sie vor einem erneuten Versuch die Ausführungsbelege in `.agents/state/agent-runs/` sowie den injizierten Pfad der Ergebnisdeklaration. Siehe [Wichtige Defaults](../getting-started/important-defaults.md) zum Anbieter- und Wiederherstellungsverhalten.
 
@@ -37,13 +37,13 @@ Verwenden Sie dies, wenn Ihre Aufgabe ALLE diese Kriterien erfüllt:
 - Einen Satz i18n-Strings übersetzen
 - Einen Design-System-Abschnitt erstellen
 
-**Zu Multi-Agent wechseln** (`/work` oder `/orchestrate`) wenn:
+**Zu Multi-Agent wechseln** (`/work`) wenn:
 - UI-Arbeit einen neuen API-Vertrag braucht (Frontend + Backend)
 - Eine Korrektur sich über Schichten hinweg auswirkt (Debug + Implementierungsagenten)
 - Das Feature Frontend, Backend und Datenbank umfasst
 - Der Umfang nach der ersten Iteration über eine Domäne hinauswächst
 
-Tests und Akzeptanzkriterien gehören auch zur Arbeit mit einem einzelnen Skill; allein dafür ist `/ralph` nicht nötig. Für die Koordination über mehrere Domänen oder einen ausdrücklich angeforderten Qualitätsprozess nutzen Sie die [Auswahlhilfe für Skills und Workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Tests und Akzeptanzkriterien gehören auch zur Arbeit mit einem einzelnen Skill; allein dafür ist `/oma-mode` nicht nötig. Für die Koordination über mehrere Domänen oder einen ausdrücklich angeforderten Qualitätsprozess nutzen Sie die [Auswahlhilfe für Skills und Workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Auf diese Signale achten, die anzeigen, dass von Einzelner-Skill- zu Multi-Agent
 | Korrektur kaskadiert in 3+ Dateien über verschiedene Schichten | Eine Korrektur betrifft mehrere Domänen | `/debug` mit breiterem Umfang verwenden, oder `/work` |
 | Agent entdeckt eine API-Vertrags-Diskrepanz | Frontend-/Backend-Unstimmigkeit | `/plan` zur Vertragsdefinition ausführen, dann beide Agenten erneut starten |
 | Qualitäts-Gate scheitert an Integrationspunkten | Komponenten passen nicht richtig zusammen | `/review` ausführen oder einen QA-Durchgang hinzufügen: `oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| Aufgabe wächst von "eine Komponente" zu "drei Komponenten + neue Route + API" | Scope-Creep während der Ausführung | Stoppen, `/plan` zur Zerlegung ausführen, dann `/orchestrate` |
+| Aufgabe wächst von "eine Komponente" zu "drei Komponenten + neue Route + API" | Scope-Creep während der Ausführung | Stoppen, `/plan` zur Zerlegung ausführen, dann `/work` |
 | Agent blockiert mit HIGH-Klärung | Anforderungen grundlegend mehrdeutig | Die Fragen des Agenten beantworten oder `/brainstorm` zur Klärung des Ansatzes ausführen |
 
 ### Die allgemeine Regel

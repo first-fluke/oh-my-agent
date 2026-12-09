@@ -12,7 +12,7 @@ O oh-my-agent adiciona uma camada mantida pelo repositório aos CLIs de agentes 
 O OMA é adequado quando você precisa de uma ou mais destas capacidades:
 
 - **Vários hosts ou vendors de agentes.** `model_preset: auto` usa a configuração nativa do runtime atual. Presets fixos e personalizados podem encaminhar papéis para outros vendors; `oma agent spawn` cuida do dispatch não nativo.
-- **Um workflow de equipe repetível.** `/oma-mode` recebe um objetivo, escolhe a rota e faz um juiz independente verificar o resultado, `/work` planeja, constrói e revisa uma funcionalidade que abrange vários domínios, `/ultrawork` acrescenta uma revisão isolada em cada etapa e `/orchestrate` executa um plano existente com verificação por tarefa.
+- **Um workflow de equipe repetível.** `/oma-mode` recebe um objetivo, escolhe a rota e faz um juiz independente verificar o resultado, `/work` carrega ou escreve um plano, constrói em paralelo uma funcionalidade que abrange vários domínios com verificação por tarefa e a revisa, e `/ultrawork` acrescenta uma revisão isolada em cada etapa.
 - **Instruções mantidas pelo repositório.** Skills, workflows, regras e definições de agentes ficam ao lado do código. `oma link` projeta os arquivos selecionados nos formatos compatíveis com cada vendor.
 - **Verificações mecânicas e resultados duráveis.** As execuções dos agentes podem gravar status estruturado e recibos de resultado, enquanto `oma verify agent <agent-type>` e `oma docs verify` fornecem verificações explícitas.
 
@@ -30,7 +30,7 @@ Execute `oma verify agent <agent-type> --workspace <path>` quando quiser as veri
 
 Os hooks podem ativar um workflow somente quando a integração do host correspondente está habilitada. O host faz o roteamento nativo de skills, enquanto o roteamento de workflows segue o workflow ou hook selecionado; um prompt comum não garante que uma skill ou um portão específico seja executado.
 
-Os controles de coordenação opcionais estão documentados no [limite de cota da sessão](../guide/configuration-reference.md#session-quota-caps), no [loop de retry e exploração de `/orchestrate`](../core-concepts/workflows.md#orchestrate) e na [atribuição de workspace](../core-concepts/parallel-execution.md#workspace-aware-pattern).
+Os controles de coordenação opcionais estão documentados no [limite de cota da sessão](../guide/configuration-reference.md#session-quota-caps), no [loop de retry e exploração de `/work`](../core-concepts/workflows.md#work) e na [atribuição de workspace](../core-concepts/parallel-execution.md#workspace-aware-pattern).
 
 ## O compromisso prático
 
@@ -43,5 +43,5 @@ Para a discussão de posicionamento original, consulte a [issue #155](https://gi
 - [Início rápido](./quick-start.md): instale, verifique a configuração e execute uma tarefa delimitada
 - [Padrões importantes](./important-defaults.md): o que o instalador ativa e como alterar isso
 - [Instalação](./installation.md#presets): escolha um preset de skills que cubra os workflows que você pretende usar
-- [Workflows](../core-concepts/workflows.md): quando usar `/oma-mode`, `/work`, `/ultrawork` e `/orchestrate`
+- [Workflows](../core-concepts/workflows.md): quando usar `/oma-mode`, `/work` e `/ultrawork`
 - [Solução de problemas](../guide/troubleshooting.md): correções para problemas de instalação, vendors e hooks

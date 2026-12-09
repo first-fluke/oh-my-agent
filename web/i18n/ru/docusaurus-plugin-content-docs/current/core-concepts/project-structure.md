@@ -11,7 +11,7 @@ description: "Ориентированная на читателя карта у
 
 ## Типовое дерево каталогов {#representative-directory-tree}
 
-Ниже подробно показаны общие ресурсы и типовые навыки предметных областей. В текущем каталоге 32 каталога навыков; пропущенные навыки имеют ту же схему `SKILL.md` с необязательными `resources/`, `stack/` или каталогами, специфичными для навыка. Если создаваемый или необязательный файл отсутствует, считайте актуальное дерево `.agents/` авторитетным источником.
+Ниже подробно показаны общие ресурсы и типовые навыки предметных областей. Пропущенные навыки имеют ту же схему `SKILL.md` с необязательными `resources/`, `stack/` или каталогами, специфичными для навыка. Если создаваемый или необязательный файл отсутствует, считайте актуальное дерево `.agents/` авторитетным источником.
 
 ```text
 your-project/
@@ -188,19 +188,17 @@ your-project/
 │   │           ├── merge-risk.md
 │   │           └── ...
 │   │
-│   ├── workflows/                    ← 20 process definitions
+│   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── orchestrate.md             ← Persistent: automated parallel execution
-│   │   ├── work.md                    ← Persistent: step-by-step coordination
+│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
 │   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── ralph.md                   ← Deprecated alias of oma-mode
 │   │   ├── plan.md / brainstorm.md / architecture.md
 │   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
 │   │   ├── scm.md / stack-set.md / convert.md
 │   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
 │   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
 │   │
-│   ├── agents/                        ← 12 checked-in subagent definitions
+│   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
 │   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
@@ -210,10 +208,8 @@ your-project/
 │   │
 │   ├── results/                       ← Plans, claims, reports, and generated artifacts
 │   ├── state/                         ← Active workflow state files
-│   │   ├── orchestrate-state-{sessionId}.json ← (exists only while the workflow is active)
-│   │   ├── work-state-{sessionId}.json
+│   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── ralph-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
@@ -266,20 +262,19 @@ your-project/
 - `language`: код языка ответов (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
 - `date_format`: строка формата временных меток (`ISO`, `US` или `EU`; по умолчанию `ISO`)
 - `timezone`: идентификатор часового пояса IANA; если не указан, используется часовой пояс системы
-- `model_preset`: ключ активного пресета моделей (`auto` по умолчанию или фиксированный/пользовательский пресет)
+- `model_preset`: ключ активного пресета моделей (`auto` по умолчанию или фиксированный встроенный пресет)
 - `providers`: провайдеры возможностей для docs, web, code intelligence и семантической памяти
 - `auto_update_cli`: фоновая проверка обновлений (по умолчанию `true`, отключение значением `false`)
 - `telemetry`: согласие на телеметрию вендора (по умолчанию `false`)
 - `mcp.devtools_browsers`: необязательный список браузеров; отсутствие значения сохраняет существующие записи
 - `agents`: необязательные переопределения отдельных агентов (только объект `AgentSpec`)
 - `models`: необязательные пользовательские slug моделей
-- `custom_presets`: необязательные пользовательские пресеты с необязательным `extends:`
 
 Здесь перечислены самые распространённые ключи. Все поддерживаемые ключи, их типы и значения по умолчанию описаны в [справочнике по конфигурации](../guide/configuration-reference.md), а то, как объединяются файлы `.yaml` и локальные overlay-файлы, — в [семантике oma-config](../guide/oma-config-semantics.md).
 
 ### skills/
 
-Здесь хранится экспертиза навыков. В текущем каталоге 32 каталога навыков и ресурсы `_shared`; пресет `all` строится по этому актуальному дереву.
+Здесь хранится экспертиза навыков. Здесь находятся каталоги навыков и ресурсы `_shared`; пресет `all` строится по этому актуальному дереву.
 
 **`_shared/`**: ресурсы, используемые всеми агентами:
 - `core/`: политика выполнения, правила code intelligence, маршрутизация, загрузка контекста, структура prompt, протокол уточнения, бюджет контекста, оценка сложности, принципы качества, подход к тестированию, обнаружение вендора, метрики сессии, общий чек-лист, извлечённые уроки и шаблоны API-контрактов
@@ -293,19 +288,19 @@ your-project/
 
 ### workflows/
 
-20 Markdown-файлов, определяющих поведение slash-команд. Каждый файл содержит:
+Markdown-файлы, определяющие поведение slash-команд. Каждый файл содержит:
 - YAML frontmatter с `description`
 - обязательный раздел правил (язык ответа, порядок шагов, требования к MCP-инструментам)
 - инструкции по обнаружению вендора
 - пошаговый протокол выполнения
 - определения шлюзов (для постоянных рабочих процессов)
 
-Постоянные рабочие процессы: `oma-mode.md`, `orchestrate.md`, `work.md`, `ultrawork.md` и `ralph.md`.
+Постоянные рабочие процессы: `oma-mode.md`, `work.md` и `ultrawork.md`.
 Непостоянные рабочие процессы включают `plan.md`, `brainstorm.md`, `architecture.md`, `deepinit.md`, `review.md`, `security.md`, `debug.md`, `design.md`, `scm.md`, `stack-set.md`, `convert.md`, `docs.md`, `explain.md`, `recap.md`, `schedule.md` и `video.md`.
 
 ### agents/
 
-12 файлов определений субагентов, используемых при запуске агентов через Agent tool (Claude Code) или CLI, а также настройки для каждого вендора в `variants/`. Каждый файл определяет:
+Файлы определений субагентов, используемые при запуске агентов через Agent tool (Claude Code) или CLI, а также настройки для каждого вендора в `variants/`. Каждый файл определяет:
 - frontmatter: `name`, `description`, `skills` (какой навык загрузить)
 - ссылку на протокол выполнения (контракт результата и run-scoped файл результата)
 - сводку архитектуры
@@ -314,7 +309,7 @@ your-project/
 
 ### plan-\{sessionId\}.json
 
-Создаётся рабочим процессом `/plan`. Содержит структурированную декомпозицию задач с назначениями агентов, приоритетами, зависимостями и критериями приёмки. Используется `/orchestrate` и `/work`. Сопутствующий читаемый человеком трекер находится в `docs/plans/work/{NNN}-{name}.md` (жизненный цикл задаётся полем `Status`). Сохранённые предложения подходов и решения находятся в `docs/decisions/{NNN}-{name}.md`.
+Создаётся рабочим процессом `/plan`. Содержит структурированную декомпозицию задач с назначениями агентов, приоритетами, зависимостями и критериями приёмки. Используется `/work`. Сопутствующий читаемый человеком трекер находится в `docs/plans/work/{NNN}-{name}.md` (жизненный цикл задаётся полем `Status`). Сохранённые предложения подходов и решения находятся в `docs/decisions/{NNN}-{name}.md`.
 
 ### state/
 
@@ -447,7 +442,7 @@ hooks/
 
 ```bash
 # Inspect what keyword-detector injects for a given prompt
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a pre_tool block (Bash tool)

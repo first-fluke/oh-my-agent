@@ -262,7 +262,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -389,7 +388,7 @@ oma dashboard web
 
 ### 5. 工作流安装 {#5-workflow-installation}
 
-`installWorkflows()` 将每个工作流文件复制到 `.agents/workflows/`，例如 `/orchestrate`、`/work`、`/ultrawork` 和 `/plan` 的定义。完整列表见[工作流](../core-concepts/workflows.md)。与此同时，`installHooks()`、`installAgents()` 和 `installRules()` 会把钩子、智能体定义和规则的源文件复制到 `.agents/`。
+`installWorkflows()` 将每个工作流文件复制到 `.agents/workflows/`，例如 `/work`、`/ultrawork` 和 `/plan` 的定义。完整列表见[工作流](../core-concepts/workflows.md)。与此同时，`installHooks()`、`installAgents()` 和 `installRules()` 会把钩子、智能体定义和规则的源文件复制到 `.agents/`。
 
 ### 6. 配置安装 {#6-config-installation}
 

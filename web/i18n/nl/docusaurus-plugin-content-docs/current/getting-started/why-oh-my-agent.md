@@ -12,7 +12,7 @@ oh-my-agent voegt een repository-eigen laag toe rond de agent-CLI's die je team 
 OMA past goed wanneer je een of meer van deze dingen nodig hebt:
 
 - **Meerdere agenthosts of vendors.** `model_preset: auto` gebruikt de native configuratie van de huidige runtime. Vaste en aangepaste presets kunnen rollen naar andere vendors routeren; `oma agent spawn` verzorgt dispatch die niet native is.
-- **Een herhaalbare teamworkflow.** `/oma-mode` neemt een doel aan, kiest de route en laat een onafhankelijke judge het resultaat controleren, `/work` plant, bouwt en reviewt een feature over meerdere domeinen, `/ultrawork` voegt in elke fase een geïsoleerde review toe en `/orchestrate` voert een bestaand plan uit met verificatie per taak.
+- **Een herhaalbare teamworkflow.** `/oma-mode` neemt een doel aan, kiest de route en laat een onafhankelijke judge het resultaat controleren, `/work` laadt of schrijft een plan, bouwt een feature over meerdere domeinen parallel met verificatie per taak en reviewt die, en `/ultrawork` voegt in elke fase een geïsoleerde review toe.
 - **Instructies die bij de repository horen.** Skills, workflows, regels en agentdefinities staan naast de code. `oma link` projecteert de geselecteerde bestanden naar indelingen van ondersteunde vendors.
 - **Mechanische controles en blijvende resultaten.** Agentruns kunnen gestructureerde status- en resultaatreceipts schrijven, terwijl `oma verify agent <agent-type>` en `oma docs verify` expliciete controles bieden.
 
@@ -30,7 +30,7 @@ Voer `oma verify agent <agent-type> --workspace <path>` uit wanneer je de contro
 
 Hooks kunnen alleen een workflow activeren wanneer de integratie voor de betreffende host is ingeschakeld. Native skill-routing wordt door de host uitgevoerd, terwijl workflow-routing de geselecteerde workflow of hook volgt; een gewone prompt garandeert niet dat een bepaalde skill of gate draait.
 
-Optionele coördinatiecontroles staan beschreven in de [sessie-quota cap](../guide/configuration-reference.md#session-quota-caps), de [`/orchestrate` retry- en exploratielus](../core-concepts/workflows.md#orchestrate) en [workspace-toewijzing](../core-concepts/parallel-execution.md#workspace-aware-pattern).
+Optionele coördinatiecontroles staan beschreven in de [sessie-quota cap](../guide/configuration-reference.md#session-quota-caps), de [`/work` retry- en exploratielus](../core-concepts/workflows.md#work) en [workspace-toewijzing](../core-concepts/parallel-execution.md#workspace-aware-pattern).
 
 ## De praktische afweging
 
@@ -43,5 +43,5 @@ Voor de oorspronkelijke positioneringsdiscussie zie [issue #155](https://github.
 - [Snel starten](./quick-start.md): installeer, controleer de setup en voer één afgebakende taak uit
 - [Belangrijke standaardinstellingen](./important-defaults.md): wat de installer inschakelt en hoe je dat wijzigt
 - [Installatie](./installation.md#presets): kies een skillpreset die de workflows dekt die je wilt gebruiken
-- [Workflows](../core-concepts/workflows.md): wanneer je `/oma-mode`, `/work`, `/ultrawork` en `/orchestrate` gebruikt
+- [Workflows](../core-concepts/workflows.md): wanneer je `/oma-mode`, `/work` en `/ultrawork` gebruikt
 - [Probleemoplossing](../guide/troubleshooting.md): oplossingen voor problemen met installatie, vendors en hooks

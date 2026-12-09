@@ -13,7 +13,7 @@ La ejecución de una habilidad individual asigna una tarea enfocada, de un solo 
 1. Ejecuta `oma doctor` una vez para confirmar la integración con el host seleccionado. Las advertencias opcionales sobre proveedores no bloquean una tarea que no los use.
 2. Describe un cambio autocontenido con una condición clara de **Objetivo**, **Contexto**, **Restricciones** y **Completado cuando**.
 3. La habilidad seleccionada inspeccionará el repositorio, declarará cualquier suposición que afecte al resultado e informará qué comprobaciones ejecutó realmente.
-4. Si la tarea crece y cruza los límites de API, UI, base de datos o mobile, detén la ejecución individual y cambia a `/work` u `/orchestrate`.
+4. Si la tarea crece y cruza los límites de API, UI, base de datos o mobile, detén la ejecución individual y cambia a `/work`.
 
 Para ejecuciones administradas atascadas, usa `oma agent status <session-id> [agent-id]`; después inspecciona los registros de verificación de `.agents/state/agent-runs/` y la ruta de declaración de resultados inyectada antes de reintentar. Consulta [Valores predeterminados importantes](../getting-started/important-defaults.md) para conocer el comportamiento de los proveedores y la recuperación.
 
@@ -37,13 +37,13 @@ Usa esta modalidad cuando tu tarea cumpla TODOS estos criterios:
 - Traducir un conjunto de cadenas i18n.
 - Crear una sección de un sistema de diseño.
 
-**Cambia a multiagente** (`/work` u `/orchestrate`) cuando:
+**Cambia a multiagente** (`/work`) cuando:
 - El trabajo de UI necesite un contrato API nuevo (frontend + backend).
 - Una corrección se propague entre capas (agentes de depuración e implementación).
 - La funcionalidad abarque frontend, backend y base de datos.
 - El alcance crezca más allá de un dominio después de la primera iteración.
 
-Las pruebas y los criterios de aceptación también forman parte del trabajo con una habilidad individual; por sí solos no requieren `/ralph`. Para coordinar varios dominios o aplicar un proceso de calidad solicitado explícitamente, consulta la [guía para elegir habilidades y flujos de trabajo](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Las pruebas y los criterios de aceptación también forman parte del trabajo con una habilidad individual; por sí solos no requieren `/oma-mode`. Para coordinar varios dominios o aplicar un proceso de calidad solicitado explícitamente, consulta la [guía para elegir habilidades y flujos de trabajo](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Observa estas señales que indican que deberías cambiar de una habilidad indivi
 | Una corrección se propaga a 3+ archivos de distintas capas | Una corrección afecta a varios dominios | Usa `/debug` con un alcance mayor o `/work`. |
 | El agente descubre un desajuste en un contrato API | Hay un desacuerdo entre frontend y backend | Ejecuta `/plan` para definir los contratos y vuelve a generar ambos agentes. |
 | La puerta de calidad falla en puntos de integración | Los componentes no se conectan correctamente | Ejecuta `/review` o agrega una pasada de QA: `oma agent spawn qa "Review the integration" SESSION_ID --read-only`. |
-| La tarea pasa de «un componente» a «tres componentes + una ruta nueva + API» | El alcance crece durante la ejecución | Detén el trabajo, ejecuta `/plan` para descomponerlo y después `/orchestrate`. |
+| La tarea pasa de «un componente» a «tres componentes + una ruta nueva + API» | El alcance crece durante la ejecución | Detén el trabajo, ejecuta `/plan` para descomponerlo y después `/work`. |
 | El agente se bloquea con una aclaración HIGH | Los requisitos son fundamentalmente ambiguos | Responde las preguntas del agente o ejecuta `/brainstorm` para aclarar el enfoque. |
 
 ### Regla general
