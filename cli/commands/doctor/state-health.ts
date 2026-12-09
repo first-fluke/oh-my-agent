@@ -11,6 +11,7 @@ import {
 } from "../../state/events.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { qwenHookApprovalState } from "../../vendors/qwen/hook-approvals.js";
+import { dispatchedHandlerIds } from "../hook/dispatch.js";
 import type {
   HookOrderDoctorCheck,
   StateDoctorCheck,
@@ -86,7 +87,33 @@ function hookName(entry: unknown): string | null {
   return match?.[1] ?? null;
 }
 
-function eventOrder(settings: unknown, eventName: string): string[] {
+/**
+ * Handler ids one settings entry runs. An oma-hook.sh wrapper entry is a
+ * single entry for the whole chain (`oma hook run` dispatches the handlers
+ * in-process), so it expands to the chain the dispatcher runs for the event
+ * named in its command. Any other entry is one hook, named as before.
+ */
+function hookNames(
+  entry: unknown,
+  vendor: string,
+  eventName: string,
+): string[] {
+  if (!isRecord(entry)) return [];
+  const name = typeof entry.name === "string" ? entry.name : "";
+  const command = typeof entry.command === "string" ? entry.command : "";
+  if (name.startsWith("oma-hook-") || command.includes("oma-hook.sh")) {
+    const event = command.match(/--event\s+['"]?([\w-]+)/)?.[1] ?? eventName;
+    return dispatchedHandlerIds(vendor, event);
+  }
+  const single = hookName(entry);
+  return single ? [single] : [];
+}
+
+function eventOrder(
+  settings: unknown,
+  vendor: string,
+  eventName: string,
+): string[] {
   if (!isRecord(settings)) return [];
   const hooksRoot = settings.hooks;
   if (!isRecord(hooksRoot)) return [];
@@ -96,11 +123,13 @@ function eventOrder(settings: unknown, eventName: string): string[] {
   const ordered: string[] = [];
   for (const eventEntry of eventEntries) {
     if (!isRecord(eventEntry)) continue;
-    const hooks = eventEntry.hooks;
-    if (!Array.isArray(hooks)) continue;
+    // Flat-entry vendors (Cursor) hold the hook object directly in the event
+    // array; the others nest it in a `{ matcher, hooks: [...] }` group.
+    const hooks = Array.isArray(eventEntry.hooks)
+      ? eventEntry.hooks
+      : [eventEntry];
     for (const hook of hooks) {
-      const name = hookName(hook);
-      if (name) ordered.push(name);
+      ordered.push(...hookNames(hook, vendor, eventName));
     }
   }
   return ordered;
@@ -243,7 +272,7 @@ function collectHookOrder(projectDir: string): HookOrderDoctorCheck[] {
     }
 
     for (const promptEvent of spec.promptEvents) {
-      const order = eventOrder(parsed.value, promptEvent);
+      const order = eventOrder(parsed.value, spec.vendor, promptEvent);
       if (order.length === 0) continue;
       const memory = agentMemoryOrder(order);
       return {
