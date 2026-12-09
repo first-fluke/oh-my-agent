@@ -79,12 +79,14 @@ oma doctor --json
 ## Uma instalação ou atualização não consegue baixar o release {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update` e o reparo do `oma doctor` baixam o release que o `prompt-manifest.json` na `main` indica. Eles tentam primeiro o asset `agent-skills.tar.gz` do release `cli-v<version>` do GitHub, verificado com o arquivo `.sha256` correspondente, depois o arquivo compactado do código-fonte dessa tag e, por fim, um clone raso da tag. Uma divergência de checksum, ou um payload cujo `.agents/skills/_version.json` indique outra versão, interrompe a execução em vez de tentar outra origem.
+`oma install`, `oma update` e o reparo do `oma doctor` baixam o release que corresponde à CLI em execução: `oma` 25.9.0 instala os assets de `cli-v25.9.0`, então `bunx oh-my-agent@25.9.0 update` fixa um projeto nesse release. A única origem é o asset `agent-skills.tar.gz` do release `cli-v<version>` do GitHub, verificado com o arquivo `.sha256` correspondente. Um release sem esse asset, uma divergência de checksum, ou um payload cujo `.agents/skills/_version.json` indique outra versão, interrompe a execução; o arquivo compactado do código-fonte da tag nunca é instalado, porque nenhum checksum é publicado para ele.
 <!-- oma-docs:ignore-end -->
 
 | Sintoma | Causa | Correção |
 |---------|-------|-----|
-| O download falha logo depois de um release | O manifesto indica uma versão cujos assets ainda estão sendo publicados | Aguarde alguns minutos e tente novamente |
+| O download falha logo depois de um release | Os assets do release ainda estão sendo publicados, ou o release recebeu a tag sem ser publicado | Aguarde alguns minutos e tente novamente, ou execute a versão publicada que o erro indica (`npx oh-my-agent@<version> update`) |
+| `oma update` informa que os assets estão atualizados, mas existe um release mais recente | Os assets seguem a versão da CLI | Atualize a CLI e execute `oma update` novamente. Uma CLI global se atualiza sozinha no fim do `oma update` e pede a segunda execução |
+| `oma update` avisa que os assets instalados são mais recentes que a CLI | Uma CLI mais antiga substitui assets mais recentes pelos da própria versão | Interrompa a execução e rode o comando indicado no aviso para usar uma CLI mais recente |
 | Você precisa de conteúdo ainda não lançado da `main` | Releases instalam somente conteúdo com tag | Ative a opção apenas para uma execução com `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash

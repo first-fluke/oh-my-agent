@@ -79,12 +79,14 @@ oma doctor --json
 ## インストールまたは更新でリリースをダウンロードできない {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`、`oma update`、`oma doctor` の修復は、`main` ブランチの `prompt-manifest.json` が指すリリースをダウンロードします。まず `cli-v<version>` GitHub リリースの `agent-skills.tar.gz` アセットを試し、その `.sha256` ファイルで検証します。次にそのタグのソースアーカイブ、最後にそのタグの shallow clone を試します。チェックサムの不一致や、`.agents/skills/_version.json` が別のバージョンを示すペイロードがあった場合は、別のソースを試さずに実行を停止します。
+`oma install`、`oma update`、`oma doctor` の修復は、実行中の CLI と同じバージョンのリリースをダウンロードします。`oma` 25.9.0 は `cli-v25.9.0` のアセットをインストールするため、`bunx oh-my-agent@25.9.0 update` でプロジェクトをそのリリースに固定できます。取得元は `cli-v<version>` GitHub リリースの `agent-skills.tar.gz` アセットだけで、その `.sha256` ファイルで検証します。このアセットがないリリース、チェックサムの不一致、`.agents/skills/_version.json` が別のバージョンを示すペイロードのいずれかがあると、実行を停止します。タグのソースアーカイブにはチェックサムが公開されないため、インストールには使いません。
 <!-- oma-docs:ignore-end -->
 
 | 症状 | 原因 | 対処法 |
 |---------|-------|-----|
-| リリース直後にダウンロードが失敗する | マニフェストが指すバージョンのアセットがまだ公開中 | 数分待ってから再試行する |
+| リリース直後にダウンロードが失敗する | リリースのアセットがまだ公開中か、リリースがタグ付けだけされて公開されていない | 数分待ってから再試行するか、エラーが示す公開済みバージョンを実行する（`npx oh-my-agent@<version> update`） |
+| より新しいリリースがあるのに `oma update` がアセットは最新だと報告する | アセットは CLI のバージョンに従う | CLI を更新してから `oma update` をもう一度実行する。グローバル CLI は `oma update` の最後に自身を更新し、2 回目の実行を求める |
+| `oma update` が、インストール済みアセットが CLI より新しいと警告する | 古い CLI は新しいアセットを自身のバージョンのアセットで置き換える | 実行を止め、通知が示すコマンドで新しい CLI を使う |
 | `main` のリリース前の内容が必要 | リリースはタグ付きの内容だけをインストールする | `OMA_UPDATE_CHANNEL=main oma update` でその実行に限ってオプトインする |
 
 ```bash

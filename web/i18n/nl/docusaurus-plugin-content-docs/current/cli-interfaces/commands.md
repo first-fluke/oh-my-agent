@@ -207,10 +207,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--vendor <vendors>` | Maak specifieke vendors aan of werk ze bij. Accepteert een kommagescheiden lijst, zoals `claude,qwen`. |
 
 **Wat het doet:**
-1. Haalt `prompt-manifest.json` uit het register op om de nieuwste versie te controleren.
+1. Neemt de versie van de draaiende CLI als de te installeren release (`bunx oh-my-agent@25.9.0 update` installeert 25.9.0).
 2. Vergelijkt met de lokale versie in `.agents/skills/_version.json`.
 3. Sluit af als de installatie al actueel is.
-4. Downloadt en pakt de nieuwste tarball uit.
+4. Downloadt het asset `agent-skills.tar.gz` van die release en controleert de checksum voordat het wordt uitgepakt. Een release zonder dat asset stopt de run.
 5. Behoudt door de gebruiker aangepaste bestanden (tenzij `--force`).
 6. Kopieert nieuwe bestanden naar `.agents/`.
 7. Zet behouden bestanden terug.

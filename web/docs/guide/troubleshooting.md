@@ -86,6 +86,7 @@ oma doctor --json
 |---------|-------|-----|
 | The download fails right after a release | The release assets are still publishing, or the release was tagged without being published | Wait a few minutes and retry, or run the published version the error names (`npx oh-my-agent@<version> update`) |
 | `oma update` reports the assets are current, but a newer release exists | Assets follow the CLI version | Update the CLI, then run `oma update` again. A global CLI updates itself at the end of `oma update` and asks for the second run |
+| `oma update` warns that the installed assets are newer than the CLI | An older CLI replaces newer assets with its own version's | Stop the run and use the command the notice names to get a newer CLI |
 | You need unreleased content from `main` | Releases install only tagged content | Opt in for one run with `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash
