@@ -141,6 +141,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Verified on 2026-11-08 against Command Code 1.88.5: `cmd mods inspect` reported the registered hooks, `cmd mods add -g <local path>` installed the package and `cmd mods list` showed `oma · user · from local:…`, and driving the mod's hooks against the CLI injected `[OMA WORKFLOW: ORCHESTRATE]`, blocked `git add .env`, and returned a persistent-mode continue. A model-backed `cmd -p` turn was not exercised (no Command Code account on the test machine). The release workflow publishes the emitted package to npm as `oh-my-agent-commandcode` with every CLI release.
 
+## Command Code agent limits
+
+Every agent file OMA writes to `.commandcode/agents/` sets `maxTurns: 1000`, the top of the range Command Code accepts for its sub-agent turn cap (its own default is 200). `oma install` / `oma update` / `oma link` also add `subagentMaxTurns: 1000`, so Command Code's built-in agents get the same cap. A project install writes it to `.commandcode/settings.local.json`, because Command Code lets a committed project `settings.json` only lower the cap; a global install writes it to `~/.commandcode/settings.json` once Command Code has created that directory. A value you already set is kept.
+
+Each agent file also sets `reasoningEffort` from the role's OMA `effort` (`none` becomes `low` and `ultra` becomes `max`), or `max` when the role has none. Command Code falls back to the model default when the session model does not support the level. OMA does not set `permissionMode` or `disallowedTools`: each role keeps its `tools` allowlist, and the QA role stays without write tools.
+
 ## Cursor plugin verification
 
 Cursor Agent `2026.10.22-27dcf5f` exposes:

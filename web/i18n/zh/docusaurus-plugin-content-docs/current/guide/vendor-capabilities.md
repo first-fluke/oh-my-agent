@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 2026年11月8日对照 Command Code 1.88.5 验证：`cmd mods inspect` 报告了已注册的钩子，`cmd mods add -g <local path>` 安装了这个包，`cmd mods list` 显示 `oma · user · from local:…`。驱动该 mod 的钩子对照 CLI 时，注入了 `[OMA WORKFLOW: ORCHESTRATE]`，阻止了 `git add .env`，并返回了持久化模式的 continue。没有做带模型的 `cmd -p` 回合（测试机上没有 Command Code 账户）。发布工作流会在每次 CLI 发布时把生成的包以 `oh-my-agent-commandcode` 发布到 npm。
 
+## Command Code 智能体上限 {#command-code-agent-limits}
+
+OMA 写入 `.commandcode/agents/` 的每个智能体文件都会设置 `maxTurns: 1000`，这是 Command Code 为子智能体轮次上限接受的范围的最大值（Command Code 自身的默认值为 200）。`oma install`、`oma update` 和 `oma link` 还会添加 `subagentMaxTurns: 1000`，让 Command Code 的内置智能体获得相同的上限。项目安装会将其写入 `.commandcode/settings.local.json`，因为 Command Code 只允许已提交的项目 `settings.json` 调低该上限；全局安装会在 Command Code 创建目录之后将其写入 `~/.commandcode/settings.json`。您已设置的值会保留。
+
+每个智能体文件还会根据角色的 OMA `effort` 设置 `reasoningEffort`（`none` 变为 `low`，`ultra` 变为 `max`）；角色没有 `effort` 时为 `max`。会话模型不支持该级别时，Command Code 会回退到模型默认值。OMA 不设置 `permissionMode` 和 `disallowedTools`：每个角色保留自己的 `tools` 允许列表，QA 角色仍然没有写入工具。
+
 ## Cursor 插件验证 {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f` 提供：

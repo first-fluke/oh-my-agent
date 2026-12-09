@@ -141,6 +141,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 2026-11-08에 Command Code 1.88.5를 기준으로 확인했습니다. `cmd mods inspect`가 등록된 훅을 보고했고, `cmd mods add -g <local path>`가 패키지를 설치했으며 `cmd mods list`가 `oma · user · from local:…`을 보여 주었습니다. mod의 훅을 CLI에 대해 구동하면 `[OMA WORKFLOW: ORCHESTRATE]`가 주입되고, `git add .env`가 차단되며, 지속 모드 continue가 반환되었습니다. 모델이 뒷받침하는 `cmd -p` 턴은 실행하지 않았습니다(테스트 머신에 Command Code 계정이 없음). 릴리스 워크플로우는 CLI 릴리스마다 생성된 패키지를 npm에 `oh-my-agent-commandcode`로 게시합니다.
 
+## Command Code 에이전트 한도 {#command-code-agent-limits}
+
+OMA가 `.commandcode/agents/`에 쓰는 모든 에이전트 파일은 `maxTurns: 1000`을 설정합니다. Command Code가 서브에이전트 턴 한도로 허용하는 범위의 최댓값입니다(Command Code 자체 기본값은 200). `oma install` / `oma update` / `oma link`는 `subagentMaxTurns: 1000`도 추가하므로 Command Code의 내장 에이전트에도 같은 한도가 적용됩니다. 프로젝트 설치에서는 `.commandcode/settings.local.json`에 씁니다. Command Code에서 커밋된 프로젝트 `settings.json`은 한도를 낮출 수만 있기 때문입니다. 전역 설치에서는 Command Code가 디렉터리를 만든 뒤 `~/.commandcode/settings.json`에 씁니다. 이미 설정한 값은 그대로 둡니다.
+
+각 에이전트 파일은 역할의 OMA `effort`에서 `reasoningEffort`도 설정합니다(`none`은 `low`, `ultra`는 `max`가 됩니다). 역할에 `effort`가 없으면 `max`입니다. 세션 모델이 해당 수준을 지원하지 않으면 Command Code는 모델 기본값을 사용합니다. OMA는 `permissionMode`와 `disallowedTools`를 설정하지 않습니다. 각 역할은 `tools` 허용 목록을 유지하고, QA 역할에는 쓰기 도구가 없습니다.
+
 ## Cursor 플러그인 검증 {#cursor-plugin-verification}
 
 Cursor Agent `2026.10.22-27dcf5f`가 노출하는 명령은 다음과 같습니다.

@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Проверено 2026-11-08 на Command Code 1.88.5: `cmd mods inspect` сообщил зарегистрированные хуки, `cmd mods add -g <local path>` установил пакет, и `cmd mods list` показал `oma · user · from local:…`, а прогон хуков мода против CLI внедрил `[OMA WORKFLOW: ORCHESTRATE]`, заблокировал `git add .env` и вернул продолжение постоянного режима. Ход `cmd -p` с моделью не проверялся (на тестовой машине не было аккаунта Command Code). Рабочий процесс релиза публикует сгенерированный пакет в npm как `oh-my-agent-commandcode` с каждым релизом CLI.
 
+## Лимиты агентов Command Code
+
+Каждый файл агента, который OMA записывает в `.commandcode/agents/`, задаёт `maxTurns: 1000` — верхнюю границу диапазона, который Command Code принимает для лимита ходов субагентов (его собственное значение по умолчанию — 200). `oma install` / `oma update` / `oma link` также добавляют `subagentMaxTurns: 1000`, чтобы встроенные агенты Command Code получили тот же лимит. При установке в проект значение записывается в `.commandcode/settings.local.json`, потому что Command Code позволяет закоммиченному `settings.json` проекта только понижать лимит; при глобальной установке оно записывается в `~/.commandcode/settings.json`, когда Command Code уже создал этот каталог. Значение, которое вы уже задали, сохраняется.
+
+Каждый файл агента также задаёт `reasoningEffort` по значению `effort` роли в OMA (`none` становится `low`, а `ultra` — `max`) или `max`, если у роли его нет. Command Code возвращается к значению модели по умолчанию, если модель сессии не поддерживает этот уровень. OMA не задаёт `permissionMode` и `disallowedTools`: каждая роль сохраняет свой список разрешённых `tools`, а роль QA остаётся без инструментов записи.
+
 ## Проверка плагина Cursor
 
 Cursor Agent `2026.10.22-27dcf5f` предоставляет:

@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -12,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parseFrontmatter } from "../utils/frontmatter.js";
 import {
+  commandCodeReasoningEffort,
   installVendorAgents,
   sanitizeFrontmatterForVendor,
 } from "./agent-composer.js";
@@ -666,6 +668,43 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
       "mcp__serena__serena_repl",
     ]);
     expect(qa.disallowedTools).toBeUndefined();
+  });
+
+  // Command Code caps an agent at `maxTurns` (setting range 1-1000) and reads
+  // reasoning depth from `reasoningEffort`.
+  it("emits the highest turn cap and reasoning effort for every Command Code role", () => {
+    const targetDir = makeTargetDir();
+    installVendorAgents(sourceDir, targetDir, "commandcode");
+
+    const dir = join(targetDir, ".commandcode", "agents");
+    const roles = readdirSync(dir).filter((file) => file.endsWith(".md"));
+    expect(roles.length).toBeGreaterThan(0);
+    for (const file of roles) {
+      const { frontmatter } = parseFrontmatter(
+        readFileSync(join(dir, file), "utf-8"),
+      );
+      expect(frontmatter.maxTurns, file).toBe(1000);
+      expect(frontmatter.reasoningEffort, file).toBe("max");
+      expect(frontmatter.effort, file).toBeUndefined();
+      // Permissions stay as the session and the tool allowlist set them.
+      expect(frontmatter.permissionMode, file).toBeUndefined();
+      expect(frontmatter.disallowedTools, file).toBeUndefined();
+    }
+  });
+
+  it.each([
+    ["none", "low"],
+    ["low", "low"],
+    ["medium", "medium"],
+    ["high", "high"],
+    ["xhigh", "xhigh"],
+    ["max", "max"],
+    ["ultra", "max"],
+    [" High ", "high"],
+    ["turbo", undefined],
+    [undefined, undefined],
+  ])("maps oma effort %s to Command Code level %s", (effort, level) => {
+    expect(commandCodeReasoningEffort(effort)).toBe(level);
   });
 
   it("keeps the native Command Code list for a provider without known tool names", () => {

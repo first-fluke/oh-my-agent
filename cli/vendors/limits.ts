@@ -23,9 +23,11 @@
  *   kimi     [background] bash_task_timeout_s = 0                  ~/.kimi-code/config.toml
  *            [subagent] timeout_ms = 0
  *   copilot  workflows.maxConcurrentRuns = 16                      ~/.copilot/settings.json
+ *   commandcode  subagentMaxTurns = 1000                 .commandcode/settings.local.json
  *
  * Keys and stock values were read from the installed CLIs (Claude Code
- * 2.1.325, Codex 0.167.1, Kiro 3.2.1, Kimi 0.29.0, Copilot 1.0.109). Claude's
+ * 2.1.325, Codex 0.167.1, Kiro 3.2.1, Kimi 0.29.0, Copilot 1.0.109);
+ * Command Code's from commandcode.ai/docs/settings. Claude's
  * file-read token ceiling predates this module and stays with the rest of
  * `vendors/claude/settings.ts`.
  */
@@ -175,8 +177,17 @@ export function vendorLimitTargets(
     kilo: () => [],
     // No background shells or subagents in core.
     pi: () => [],
-    // Turn caps and tool timeouts are CLI flags or environment variables only.
-    commandcode: () => [],
+    // Turn cap of a sub-agent run (stock 200, range 1-1000): the built-in
+    // agents and any custom agent without its own `maxTurns`. The committed
+    // project `settings.json` can only lower it, so a project install writes
+    // the personal `settings.local.json`. Tool timeouts are environment
+    // variables only.
+    commandcode: () =>
+      scoped(
+        ".commandcode/settings.local.json",
+        join(home, ".commandcode", "settings.json"),
+        [{ keys: ["subagentMaxTurns"], value: 1000 }],
+      ),
     // No resource, timeout, or concurrency key in the settings schema.
     cursor: () => [],
     antigravity: () => [],

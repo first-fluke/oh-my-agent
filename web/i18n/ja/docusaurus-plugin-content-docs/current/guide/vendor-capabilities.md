@@ -141,6 +141,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 2026年11月8日に Command Code 1.88.5 で確認しました。`cmd mods inspect` は登録されたフックを報告し、`cmd mods add -g <local path>` はパッケージをインストールし、`cmd mods list` は `oma · user · from local:…` を示しました。CLI に対して mod のフックを動かすと、`[OMA WORKFLOW: ORCHESTRATE]` が注入され、`git add .env` がブロックされ、永続モードの continue が返りました。モデルを使う `cmd -p` のターンは実行していません（テストマシンに Command Code のアカウントがなかったため）。リリースワークフローは、生成パッケージを CLI のリリースごとに npm へ `oh-my-agent-commandcode` として公開します。
 
+## Command Code のエージェント上限
+
+OMA が `.commandcode/agents/` に書き込むすべてのエージェントファイルは `maxTurns: 1000` を設定します。これは Command Code がサブエージェントのターン上限として受け付ける範囲の最大値です（Command Code 自体のデフォルトは 200）。`oma install`、`oma update`、`oma link` は `subagentMaxTurns: 1000` も追加するため、Command Code の組み込みエージェントにも同じ上限が適用されます。プロジェクトインストールでは `.commandcode/settings.local.json` に書き込みます。Command Code では、コミットされたプロジェクトの `settings.json` は上限を下げることしかできないためです。グローバルインストールでは、Command Code がディレクトリを作成した後に `~/.commandcode/settings.json` に書き込みます。すでに設定されている値は変更しません。
+
+各エージェントファイルは、ロールの OMA `effort` から `reasoningEffort` も設定します（`none` は `low`、`ultra` は `max` になります）。ロールに `effort` がない場合は `max` です。セッションのモデルがそのレベルに対応していない場合、Command Code はモデルのデフォルトを使います。OMA は `permissionMode` と `disallowedTools` を設定しません。各ロールは `tools` の許可リストを維持し、QA ロールには書き込みツールがありません。
+
 ## Cursor プラグインの検証
 
 Cursor Agent `2026.10.22-27dcf5f` が公開するのは次のとおりです。

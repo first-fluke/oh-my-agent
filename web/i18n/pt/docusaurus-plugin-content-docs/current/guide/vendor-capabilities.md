@@ -140,6 +140,12 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 Verificado em 2026-11-08 contra o Command Code 1.88.5: `cmd mods inspect` reportou os hooks registrados, `cmd mods add -g <local path>` instalou o pacote e `cmd mods list` mostrou `oma · user · from local:…`, e acionar os hooks do mod contra a CLI injetou `[OMA WORKFLOW: ORCHESTRATE]`, bloqueou `git add .env` e devolveu um continue de modo persistente. Um turno `cmd -p` com modelo não foi exercitado (não havia conta do Command Code na máquina de teste). O workflow de release publica o pacote emitido no npm como `oh-my-agent-commandcode` a cada release da CLI.
 
+## Limites dos agentes do Command Code
+
+Cada arquivo de agente que o OMA grava em `.commandcode/agents/` define `maxTurns: 1000`, o máximo do intervalo que o Command Code aceita para o limite de turnos dos subagentes (o padrão dele é 200). `oma install` / `oma update` / `oma link` também adicionam `subagentMaxTurns: 1000`, para que os agentes integrados do Command Code tenham o mesmo limite. Uma instalação de projeto grava o valor em `.commandcode/settings.local.json`, porque o Command Code só permite que um `settings.json` de projeto versionado reduza o limite; uma instalação global grava em `~/.commandcode/settings.json` depois que o Command Code cria esse diretório. Um valor que você já definiu é mantido.
+
+Cada arquivo de agente também define `reasoningEffort` a partir do `effort` do OMA para o papel (`none` vira `low` e `ultra` vira `max`), ou `max` quando o papel não tem nenhum. O Command Code volta ao padrão do modelo quando o modelo da sessão não suporta o nível. O OMA não define `permissionMode` nem `disallowedTools`: cada papel mantém sua lista de `tools` permitidas, e o papel de QA continua sem ferramentas de escrita.
+
 ## Verificação do plugin do Cursor
 
 O Cursor Agent `2026.10.22-27dcf5f` expõe:
