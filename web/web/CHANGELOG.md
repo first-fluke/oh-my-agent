@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.5.1...web-v16.6.0) (2026-12-09)
+
+
+### Features
+
+* **monid:** add oma-monid skill with bunx Monid CLI wrapper ([#1118](https://github.com/first-fluke/oh-my-agent/issues/1118)) ([11d4672](https://github.com/first-fluke/oh-my-agent/commit/11d4672558cdac82b7c615189fa782895630254d))
+
 ## [16.5.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.5.0...web-v16.5.1) (2026-12-09)
 
 
