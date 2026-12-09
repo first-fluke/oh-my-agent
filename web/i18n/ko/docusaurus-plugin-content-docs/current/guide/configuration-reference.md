@@ -54,11 +54,11 @@ oma doctor --profile
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`, `brave`·`exa`·`honcho` 자격 증명 섹션, 그 외 `<name>` → LLM 프로바이더 객체 | `context7`, `native`, `serena`, `block`, `agentmemory`. 자격 증명이나 LLM 프로바이더는 없음 | 문서, 검색, 코드 인텔리전스, 시맨틱 메모리 프로바이더를 고르고, 자격 증명 참조를 담으며, 에이전트를 보낼 LLM 엔드포인트를 선언합니다. [프로바이더](#providers)를 참고하세요. |
 | `brave`, `exa`, `honcho` | `providers` 아래와 같음 | 지정 없음 | `providers.brave`, `providers.exa`, `providers.honcho`의 예전 최상위 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
 | `agents` | 에이전트 ID → `model`, 선택적 `effort`, `thinking`, `memory`. `default` → `cli`, `effort`, `thinking`, `memory` | 프리셋 해석. `default.cli`는 `claude`로 폴백(`codex`는 프로바이더 경로) | 선택한 프리셋 위에 적용할 에이전트별 설정입니다. `effort`는 `none`, `low`, `medium`, `high`, `xhigh`이고 `memory`는 `user`, `project`, `local`입니다. `agents.default`는 자체 값을 하나도 설정하지 않은 모든 역할에 그 필드를 채우고, `cli`(`claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi` 중 하나)는 다른 곳에서 벤더를 고르지 않을 때 씁니다. `auto`에서 런타임을 감지하지 못한 경우, 또는 프로바이더 경로에서 `--vendor`, `OMA_RUNTIME_VENDOR`, 감지된 런타임 다음입니다. `<provider>/<model-id>` 모델은 그 역할을 해당 LLM 프로바이더로 보냅니다. |
-| `models` | 모델 식별자 → CLI 매핑 | 지정 없음 | 지원하는 벤더 CLI에서 사용할 모델을 직접 정의합니다. |
-| `custom_presets` | 프리셋 → `description`, 선택적 `extends`, `agent_defaults` | 지정 없음 | 사용자 정의 프리셋입니다. `extends`로 기본 제공 프리셋을 상속할 수 있습니다. |
+| `models` | 모델 식별자 → CLI 매핑 | 지정 없음 | 지원하는 벤더 CLI에서 사용할 모델을 직접 정의합니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다. |
+| `custom_presets`, `agents.orchestrator` | 임의 | 무시 | 제거된 키입니다. 둘 다 읽지 않습니다. 이 키가 남아 있는 파일도 그대로 파싱되며 `oma doctor`가 알려 줍니다. `auto`나 빌트인 `model_preset`을 쓰고 차이는 `agents.<id>`에 두세요. |
 | `vendors` | 선택한 벤더 ID의 `string[]` | 생략 시: `oma link`는 연동 가능한 모든 벤더, `oma update`는 프로젝트 디렉토리가 있는 벤더를 사용 | `oma install`과 `oma update`가 어떤 벤더의 연동 파일을 생성할지 선택합니다. 벤더별 실행 방식은 관리되는 오케스트레이션 설정에 있습니다. [벤더 선택 및 디스패치 메타데이터](#vendor-selection-and-dispatch-metadata)를 참고하세요. |
 | `default_cli` | 벤더 ID | 지정 없음 | `agents.default.cli`의 예전 표기입니다. 여전히 읽히며 `oma update`가 옮깁니다. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 에이전트 스폰 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | 생략한 항목은 제한 없음 | 다음 `oma agent spawn` 전에 확인하는 기록된 토큰 사용량과 스폰 상한입니다. 네이티브 서브에이전트와 Orca 워커는 세지 않습니다. [세션 사용량 상한](#session-quota-caps)을 참고하세요. |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | 지원하는 터미널 호스트에서는 자동, `false`, `1400` | 네이티브 파일 편집 전후의 Serena 진단을 비교합니다. [진단 피드백](#diagnostic-feedback)을 참고하세요. |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | `oma docs verify`의 동작과 검사 제외 항목입니다. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena v2 REPL |
@@ -169,6 +169,8 @@ honcho:
 
 ### 세션 사용량 상한 {#session-quota-caps}
 
+`session.quota_cap`은 `oma agent spawn` 실행만 셉니다. 네이티브 서브에이전트와 Orca 워커는 세지도 제한하지도 않습니다.
+
 `session.quota_cap`에는 필요한 항목만 지정할 수 있습니다. 모든 필드는 선택 사항이며, 생략하면 해당 항목은 제한하지 않습니다. 값은 `_` 구분자 없이 쓴 0 이상의 정수여야 합니다(YAML은 `2_000_000`을 문자열로 읽으므로 해당 항목은 제한되지 않습니다). `per_vendor`에는 `claude`, `codex`, `antigravity` 같은 디스패치 벤더 ID별 토큰 예산을 지정합니다.
 
 ```yaml
@@ -186,6 +188,8 @@ session:
 실행이 시작되면 OMA는 입력 토큰 추정치를 예약합니다. 실행 후 지원되는 네이티브 트랜스크립트를 쓸 수 있으면, 기록된 입력·캐시·출력 사용량이 그 추정치를 대체하고 스폰은 다시 세지 않습니다. 그렇지 않으면 기록은 프롬프트 길이로 명시적으로 추정된 상태로 남습니다. 네이티브 서브에이전트가 수집 범위 밖에 있으면 관측된 루트 세션 사용량은 partial로 표시됩니다. 따라서 토큰 상한은 쓸 수 있는 관측에 의존합니다. 이미 실행 중인 자식을 중단하지 않으며 청구 한도를 보장하지도 않습니다. `spawn_count`가 가장 예측 가능한 상한입니다.
 
 ### 세션 실행 예산 {#session-execution-budget}
+
+`session.execution`은 `oma agent spawn`과 아래 명령에만 적용됩니다. 네이티브 서브에이전트와 Orca 워커는 제한하지 않습니다.
 
 OMA가 관리하는 CLI 디스패치와 검증의 경과 시간을 제한하려면 `session.execution`을 설정합니다. 양의 `timeout_seconds` 또는 시간대가 있는 ISO 8601 `deadline` 중 하나를 사용합니다.
 
@@ -247,7 +251,7 @@ vendors:
 | `isolation_env` | `NAME=value` 형식의 문자열 | 선택적으로 지정할 환경 변수입니다. 안전하지 않은 로더·인터프리터 키는 거부하고, `$$`는 현재 프로세스 ID로 확장합니다. |
 | `isolation_flags` | 셸 인자 형식의 문자열 | 추가 격리 인자입니다. 개별 argv 토큰으로 나누어 전달합니다. |
 
-이 관리 파일은 OMA 업데이트가 다시 생성합니다. 사용할 모델을 바꾸려면 사용자 소유의 `agents`, `models`, `custom_presets` 키를 편집합니다. 벤더별 실행 설정은 관리되는 오케스트레이션 데이터를 유지하거나 벤더 어댑터를 디버깅할 때만 사용합니다. 이전 템플릿에서 주석 처리된 `vendors.pi` 객체는 대체 설정을 설명하는 메타데이터이며, 벤더 선택 목록이나 관리되는 디스패치 레지스트리를 대신하지 않습니다.
+이 관리 파일은 OMA 업데이트가 다시 생성합니다. 사용할 모델을 바꾸려면 사용자 소유의 `agents`와 `models` 키를 편집합니다. 벤더별 실행 설정은 관리되는 오케스트레이션 데이터를 유지하거나 벤더 어댑터를 디버깅할 때만 사용합니다. 이전 템플릿에서 주석 처리된 `vendors.pi` 객체는 대체 설정을 설명하는 메타데이터이며, 벤더 선택 목록이나 관리되는 디스패치 레지스트리를 대신하지 않습니다.
 
 ## 자주 변경하는 설정 {#common-changes}
 

@@ -5,7 +5,6 @@ import type { AgentDefaults, AgentSpec } from "./schemas.js";
 // ---------------------------------------------------------------------------
 
 export type AgentId =
-  | "orchestrator"
   | "design"
   | "architecture"
   | "qa"
@@ -35,14 +34,12 @@ export type BuiltInPresetKey =
   | "mixed";
 
 // ---------------------------------------------------------------------------
-// ModelPreset — built-in or user-defined preset definition
+// ModelPreset — built-in preset definition
 // ---------------------------------------------------------------------------
 
 export interface ModelPreset {
   description: string;
-  /** Only valid on custom_presets entries. Built-in presets do not extend. */
-  extends?: string;
-  /** Every canonical agent role required when no extends. Partial when extends is set. */
+  /** One entry per canonical agent role. */
   agent_defaults: Partial<Record<AgentId, AgentSpec>>;
 }
 
@@ -137,7 +134,7 @@ export interface OmaConfig {
   brave?: import("../../utils/providers.js").BraveConfig;
   exa?: import("../../utils/providers.js").ExaConfig;
   language: string;
-  /** "auto" inherits vendor agent settings; otherwise a built-in or custom preset key. */
+  /** "auto" inherits vendor agent settings; otherwise a built-in preset or `providers.<name>` key. */
   model_preset: string;
   /**
    * Named install bundle chosen by `oma install --preset` (all | engineer |
@@ -170,8 +167,6 @@ export interface OmaConfig {
   agents?: Partial<Record<AgentId, AgentSpec>> & { default?: AgentDefaults };
   /** Inline user-defined model slugs (formerly models.yaml) */
   models?: Record<string, UserModelSpec>;
-  /** User-defined presets; may extend a built-in */
-  custom_presets?: Record<string, ModelPreset>;
   /** Installer vendor selection; legacy templates may still hold a map. */
   vendors?: string[] | Record<string, unknown>;
   session?: {

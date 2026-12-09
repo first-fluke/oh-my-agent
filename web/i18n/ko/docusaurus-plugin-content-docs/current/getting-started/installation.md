@@ -337,13 +337,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### 필드 레퍼런스
@@ -351,9 +344,9 @@ agents:
 | 필드 | 타입 | 필수 여부 | 설명 |
 |-------|------|----------|-------------|
 | `language` | string | 필수 | 응답 언어 코드. en, ko, ja, zh, es, fr, de, pt, ru, nl, pl을 지원합니다. |
-| `model_preset` | string | 필수 | 활성 [모델 프리셋](./glossary.md#model-preset) 키. `auto`는 현재 런타임을 따르며, 고정 키로 `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, `mixed`를 사용할 수 있습니다. 사용자 정의 프리셋 키도 유효합니다. 자세한 내용은 [에이전트별 모델 설정](../guide/per-agent-models.md)을 참조하세요. |
+| `model_preset` | string | 필수 | 활성 [모델 프리셋](./glossary.md#model-preset) 키. `auto`는 현재 런타임을 따르며, 고정 키로 `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, `mixed`를 사용할 수 있습니다. 자세한 내용은 [에이전트별 모델 설정](../guide/per-agent-models.md)을 참조하세요. |
 | `preset` | string | 선택 | 설치 시 선택한 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. `oma update`는 새 스킬 정책을, `oma update mcp`는 브라우저 초기값을 다시 적용합니다. 바꾸려면 두 명령 중 하나에 `--preset`을 넘겨 새 번들을 저장하세요. 자세한 내용은 [프리셋](#presets)을 참조하세요. `model_preset`과는 별개입니다. |
-| `agents` | map | 선택 | 역할별 모델 오버라이드입니다. `agents.default`에는 `cli`(명시적 에이전트 설정과 선택한 프리셋이 벤더를 해석하지 못할 때 `oma agent spawn`이 사용할 폴백 CLI)와 기본 `effort`, `thinking`, `memory`가 들어 있습니다. |
+| `agents` | map | 선택 | 역할별 모델 오버라이드입니다. `agents.default`에는 `cli`(`oma agent spawn`만 읽으며, 런타임을 알 수 없을 때 스폰할 벤더)와 기본 `effort`, `thinking`, `memory`가 들어 있습니다. |
 | `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `serena` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |
 | `timezone` | string | 선택 | 시간대 식별자(예: `Asia/Seoul`). 생략하면 호스트 시스템 시간대를 사용합니다. |
@@ -361,7 +354,6 @@ agents:
 | `telemetry` | boolean | 선택 | 벤더 텔레메트리 옵트인입니다. 기본값 `false`입니다. |
 | `agents` | map | 선택 | 에이전트별 부분 오버라이드 (object 전용 `AgentSpec`). 프리셋 기본값 위에 얕게 병합됩니다. |
 | `models` | map | 선택 | 사용자 정의 모델 슬러그 (이전의 `models.yaml`에서 이동). |
-| `custom_presets` | map | 선택 | 사용자 정의 프리셋. 빌트인 프리셋을 부분 상속하는 `extends:`를 지원합니다. |
 | `mcp.devtools_browsers` | list | 선택 | DevTools MCP용 브라우저: `aside`, `chrome`, `ego`, `firefox`. 생략하면 기존 설정을 유지하고 `[]`는 브라우저 서버를 명시적으로 비활성화합니다. |
 | `serena.mode` | string | 선택 | `bridge`는 프로젝트 Serena 서버를 공유하는 기본값이며 `stdio`는 세션마다 하나의 프로세스를 사용합니다. |
 | `serena.auto_update` | boolean | 선택 | `oma update`가 Serena를 업그레이드할지 결정합니다. 기본값 `true`입니다. |
@@ -370,7 +362,7 @@ agents:
 
 ### 벤더 해석
 
-에이전트를 스폰할 때 CLI는 `agents.<id>`, 선택한 `model_preset`, 프리셋의 오케스트레이터 폴백, `agents.default.cli` 순서로 설정을 해석합니다. `model_preset: auto`이면 현재 런타임의 네이티브 설정이 모델을 제공하며, 알 수 없는 런타임은 `agents.default.cli`로 폴백합니다. 전체 매트릭스는 [에이전트별 모델](../guide/per-agent-models.md)을 참고하세요.
+에이전트를 스폰할 때 CLI는 두 단계로 설정을 해석합니다. 먼저 `agents.<id>`, 그다음 런타임(`model_preset: auto`) 또는 선택한 빌트인 프리셋의 해당 역할 항목입니다. 프리셋에 없는 역할은 런타임을 따릅니다. `model_preset: auto`이면 현재 런타임의 네이티브 설정이 모델을 제공하며, 알 수 없는 런타임은 `agents.default.cli`로 폴백합니다. 전체 매트릭스는 [에이전트별 모델](../guide/per-agent-models.md)을 참고하세요.
 
 ---
 

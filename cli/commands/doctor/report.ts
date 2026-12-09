@@ -32,6 +32,7 @@ import {
 } from "./environment-checks.js";
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
 import { collectProviderCheck } from "./providers.js";
+import { collectRemovedConfigKeys } from "./removed-config-keys.js";
 import { collectSerenaAdapterCheck } from "./serena-adapter.js";
 import { collectSerenaDaemonCheck } from "./serena-daemons.js";
 import { collectSerenaReapCheck } from "./serena-reap.js";
@@ -194,6 +195,7 @@ export async function collectDoctorReport(
   } = collectEvolutionSummary(root, collectFeedbackBacklog(root));
   const hookWrappers = collectHookWrapperChecks(root);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
+  const removedConfigKeys = collectRemovedConfigKeys(root);
   const selfHealing = options.healCheckAgent
     ? evaluateSelfHealingGate({
         workspace: root,
@@ -272,6 +274,7 @@ export async function collectDoctorReport(
     selfHealing,
     hookWrappers,
     timezoneAdvisory,
+    removedConfigKeys,
   };
 }
 

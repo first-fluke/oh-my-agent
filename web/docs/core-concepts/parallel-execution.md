@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parameter | Required | Description |
 |-----------|----------|-------------|
-| `agent-id` | Yes | Canonical dispatch role: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, or `explore` |
+| `agent-id` | Yes | Canonical dispatch role: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, or `explore` |
 | `prompt` | Yes | Task description (quoted string or path to a prompt file) |
 | `session-id` | Yes | Groups agents working on the same feature. Format: `session-YYYYMMDD-HHMMSS` or any unique string. |
 | `options` | No | See options table below |

@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | 파라미터 | 필수 | 설명 |
 |-----------|----------|-------------|
-| `agent-id` | 예 | 표준 디스패치 역할: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | 예 | 표준 디스패치 역할: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | 예 | 태스크 설명 (따옴표로 감싼 문자열 또는 프롬프트 파일 경로) |
 | `session-id` | 예 | 같은 기능을 작업하는 에이전트를 그룹화합니다. 형식: `session-YYYYMMDD-HHMMSS` 또는 고유 문자열. |
 | `options` | 아니오 | 아래 옵션 표 참조 |

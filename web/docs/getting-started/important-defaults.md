@@ -44,12 +44,12 @@ Model routing has two special cases before the fixed-preset order:
 - With `model_preset: auto`, the current runtime's native agent/model configuration is used. Explicit `agents.<id>` overrides still take precedence; an unknown runtime can use `agents.default.cli`.
 - With `model_preset: free` (or any other `providers.<name>` LLM provider), child spawns use that gateway. `providers.free.default_model` selects the gateway model and replaces per-agent model pins; when it is omitted, `FREELLM_MODEL` or the provider fallback `auto` is used.
 
-For a fixed or custom preset, the effective order is:
+For a fixed preset, the effective order is:
 
 1. `agents.<id>` explicit override.
-2. The matching `model_preset` entry, built-in or `custom_presets`.
-3. The preset's `orchestrator` entry when a role has no entry.
-4. `agents.default.cli` as the vendor fallback when the earlier levels do not resolve a plan.
+2. The built-in preset's entry for the role. A role the preset does not list follows the runtime, as with `auto`.
+
+`agents.default.cli` is read by `oma agent spawn` only: it names the vendor to spawn when the runtime is unknown. `custom_presets` and `agents.orchestrator` are no longer read; `oma doctor` names them when a config file still has them.
 
 The `free` preset supplies defaults for all three provider settings: `base_url` is `http://127.0.0.1:31415/v1`, `api_key_env` is `FREELLM_API_KEY` (with `FREELLMAPI_API_KEY` accepted as its compatibility alias), and `model` is `auto`. A usable API key in the selected environment variable is still required; there is no vendor fallback. Set these values in `oma-config.local.yaml` when they should stay machine-local, or use `FREELLM_BASE_URL` and `FREELLM_MODEL` for process-level overrides.
 

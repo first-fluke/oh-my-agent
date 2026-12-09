@@ -29,6 +29,9 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
     if (report.timezoneAdvisory) {
       p.note(`${pc.yellow("⚠️")}  ${report.timezoneAdvisory.message}`, "Config");
     }
+    for (const notice of report.removedConfigKeys ?? []) {
+      p.note(`${pc.yellow("⚠️")}  ${notice.message}`, "Config");
+    }
     renderCliTable(report);
     renderMcpTable(report);
     renderSkillsTable(report);

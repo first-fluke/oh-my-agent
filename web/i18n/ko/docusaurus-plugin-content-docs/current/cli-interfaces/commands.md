@@ -551,7 +551,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 인자 | 필수 | 설명 |
 |:-----|:-----|:-----|
-| `agent-id` | 예 | 에이전트 타입. `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 중 하나 |
+| `agent-id` | 예 | 에이전트 타입. `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` 중 하나 |
 | `prompt` | 예 | 태스크 설명. 인라인 텍스트 또는 파일 경로 가능. |
 | `session-id` | 예 | 세션 식별자 (형식: `session-YYYYMMDD-HHMMSS`) |
 

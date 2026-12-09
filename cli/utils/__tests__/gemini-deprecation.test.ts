@@ -43,24 +43,6 @@ describe("usesGeminiCli", () => {
     ).toBe(true);
   });
 
-  it("returns true when a custom preset's agent_defaults targets google/*", () => {
-    expect(
-      usesGeminiCli({
-        language: "en",
-        model_preset: "my-mix",
-        custom_presets: {
-          "my-mix": {
-            description: "test",
-            agent_defaults: {
-              orchestrator: { model: "anthropic/claude-sonnet-4-6" },
-              explore: { model: "google/gemini-3-flash" },
-            },
-          },
-        },
-      }),
-    ).toBe(true);
-  });
-
   it("returns false when no preset and no agents map", () => {
     expect(usesGeminiCli({ language: "en" } as never)).toBe(false);
   });

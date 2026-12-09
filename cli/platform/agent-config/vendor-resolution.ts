@@ -61,35 +61,13 @@ function resolvePresetAgentSpec(
   agentId: AgentId,
 ): AgentSpec | undefined {
   if (config.model_preset === "auto") return undefined;
+  return builtInPreset(config)?.agent_defaults[agentId];
+}
+
+function builtInPreset(config: OmaConfig): ModelPreset | undefined {
   const presetKey =
     BUILT_IN_PRESET_ALIASES[config.model_preset] ?? config.model_preset;
-  const builtIn = BUILT_IN_PRESETS[presetKey as BuiltInPresetKey];
-  const custom = config.custom_presets?.[presetKey];
-
-  let preset: ModelPreset | undefined;
-  if (builtIn) {
-    preset = builtIn;
-  } else if (custom) {
-    if (custom.extends) {
-      const baseKey = BUILT_IN_PRESET_ALIASES[custom.extends] ?? custom.extends;
-      const base =
-        BUILT_IN_PRESETS[baseKey as BuiltInPresetKey] ??
-        config.custom_presets?.[baseKey];
-      preset = base
-        ? {
-            ...base,
-            agent_defaults: {
-              ...base.agent_defaults,
-              ...custom.agent_defaults,
-            },
-          }
-        : custom;
-    } else {
-      preset = custom;
-    }
-  }
-
-  return preset?.agent_defaults[agentId] ?? preset?.agent_defaults.orchestrator;
+  return BUILT_IN_PRESETS[presetKey as BuiltInPresetKey];
 }
 
 export function resolveVendor(
@@ -151,12 +129,15 @@ export function resolveVendor(
   // cli-config.yaml's `active_vendor` is no longer a tier (design 024 §4.6):
   // it lived in a file `oma update` overwrites, and migration 022 maps it to
   // oma-config's `default_cli`. The `vendors:` half of that file still loads.
+  // An agent with no override and no entry in the built-in preset follows the
+  // runtime, as `auto` does for every agent.
+  const followsRuntime =
+    parsedConfig?.model_preset === "auto" ||
+    (parsedConfig !== null && builtInPreset(parsedConfig) !== undefined);
   const vendor =
     vendorOverride ||
     mappedVendor ||
-    (parsedConfig?.model_preset === "auto"
-      ? resolveAutoVendor(defaultCli)
-      : defaultCli || "claude");
+    (followsRuntime ? resolveAutoVendor(defaultCli) : defaultCli || "claude");
 
   return { vendor: vendor.toLowerCase(), config: cliConfig };
 }

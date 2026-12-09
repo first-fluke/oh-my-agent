@@ -344,9 +344,9 @@ describe("collectProfileReport — missingPreset", () => {
 describe("collectProfileReport — model and CLI mapping", () => {
   it("correctly maps anthropic/ models to claude CLI", async () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    const orchestrator = report.rows.find((r) => r.role === "orchestrator");
-    expect(orchestrator?.cli).toBe("claude");
-    expect(orchestrator?.model).toBe("anthropic/claude-sonnet-5-5");
+    const architecture = report.rows.find((r) => r.role === "architecture");
+    expect(architecture?.cli).toBe("claude");
+    expect(architecture?.model).toBe("anthropic/claude-opus-5-5");
   });
 
   it("correctly maps openai/ models to codex CLI", async () => {
@@ -364,7 +364,7 @@ describe("collectProfileReport — model and CLI mapping", () => {
 describe("collectProfileReport — user models: registry", () => {
   const CUSTOM_MODEL_YAML = `
 language: en
-model_preset: my-preset
+model_preset: claude
 models:
   moonshotai/kimi-k3:
     cli: opencode
@@ -378,14 +378,9 @@ models:
       computer_use: false
       native_dispatch_from: [opencode]
       api_only: false
-custom_presets:
-  my-preset:
-    description: custom
-    agent_defaults:
-      orchestrator:
-        model: moonshotai/kimi-k3
-      architecture:
-        model: moonshotai/kimi-k3
+agents:
+  architecture:
+    model: moonshotai/kimi-k3
 `.trim();
 
   beforeEach(() => {
@@ -419,21 +414,18 @@ custom_presets:
     vi.mocked(fsMock.readFileSync).mockReturnValue(
       `
 language: en
-model_preset: my-preset
-custom_presets:
-  my-preset:
-    description: custom
-    agent_defaults:
-      orchestrator:
-        model: moonshotai/kimi-k3
+model_preset: claude
+agents:
+  architecture:
+    model: moonshotai/kimi-k3
 `.trim(),
     );
 
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    const orchestrator = report.rows.find((r) => r.role === "orchestrator");
+    const architecture = report.rows.find((r) => r.role === "architecture");
 
-    expect(orchestrator?.cli).toBe("unknown");
-    expect(orchestrator?.authStatus).toBe("unknown");
+    expect(architecture?.cli).toBe("unknown");
+    expect(architecture?.authStatus).toBe("unknown");
   });
 });
 
@@ -444,7 +436,7 @@ custom_presets:
 describe("collectProfileReport — OpenCode provider-aware auth", () => {
   const OPENCODE_YAML = `
 language: en
-model_preset: opencode-local
+model_preset: claude
 models:
   opencode-zai-coding-plan/glm-5.3:
     cli: opencode
@@ -470,14 +462,11 @@ models:
       computer_use: false
       native_dispatch_from: [opencode]
       api_only: false
-custom_presets:
-  opencode-local:
-    description: opencode local
-    agent_defaults:
-      orchestrator:
-        model: opencode-zai-coding-plan/glm-5.3
-      pm:
-        model: opencode-go/deepseek-v4-flash
+agents:
+  architecture:
+    model: opencode-zai-coding-plan/glm-5.3
+  pm:
+    model: opencode-go/deepseek-v4-flash
 `.trim();
 
   beforeEach(() => {
@@ -496,10 +485,10 @@ custom_presets:
 
   it("checks the provider from the registered cli_model, not opencode-go", async () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    const orchestrator = report.rows.find((r) => r.role === "orchestrator");
+    const architecture = report.rows.find((r) => r.role === "architecture");
 
-    expect(orchestrator?.cli).toBe("opencode");
-    expect(orchestrator?.authStatus).toBe("logged_in");
+    expect(architecture?.cli).toBe("opencode");
+    expect(architecture?.authStatus).toBe("logged_in");
     expect(vendorsMock.isOpencodeAuthenticated).toHaveBeenCalledWith(
       "zai-coding-plan",
     );
@@ -526,7 +515,7 @@ custom_presets:
     expect(report.rows.find((r) => r.role === "pm")?.authStatus).toBe(
       "logged_in",
     );
-    expect(report.rows.find((r) => r.role === "orchestrator")?.authStatus).toBe(
+    expect(report.rows.find((r) => r.role === "architecture")?.authStatus).toBe(
       "not_logged_in",
     );
   });
@@ -537,28 +526,25 @@ custom_presets:
     vi.mocked(fsMock.readFileSync).mockReturnValue(
       `
 language: en
-model_preset: opencode-local
-custom_presets:
-  opencode-local:
-    description: opencode local
-    agent_defaults:
-      orchestrator:
-        model: opencode-mystery/some-model
+model_preset: claude
+agents:
+  architecture:
+    model: opencode-mystery/some-model
 `.trim(),
     );
 
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    const orchestrator = report.rows.find((r) => r.role === "orchestrator");
+    const architecture = report.rows.find((r) => r.role === "architecture");
 
-    expect(orchestrator?.cli).toBe("opencode");
-    expect(orchestrator?.authStatus).toBe("unknown");
+    expect(architecture?.cli).toBe("opencode");
+    expect(architecture?.authStatus).toBe("unknown");
   });
 });
 
 describe("collectProfileReport — Kilo provider-aware auth", () => {
   const KILO_YAML = `
 language: en
-model_preset: kilo-local
+model_preset: claude
 models:
   kilo-sonnet:
     cli: kilo
@@ -572,12 +558,9 @@ models:
       computer_use: false
       native_dispatch_from: [kilo]
       api_only: false
-custom_presets:
-  kilo-local:
-    description: kilo local
-    agent_defaults:
-      orchestrator:
-        model: kilo-sonnet
+agents:
+  architecture:
+    model: kilo-sonnet
 `.trim();
 
   beforeEach(() => {
@@ -592,10 +575,10 @@ custom_presets:
       (provider?: string) => provider === "kilo",
     );
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    const orchestrator = report.rows.find((r) => r.role === "orchestrator");
+    const architecture = report.rows.find((r) => r.role === "architecture");
 
-    expect(orchestrator?.cli).toBe("kilo");
-    expect(orchestrator?.authStatus).toBe("logged_in");
+    expect(architecture?.cli).toBe("kilo");
+    expect(architecture?.authStatus).toBe("logged_in");
     expect(vendorsMock.isKiloAuthenticated).toHaveBeenCalledWith("kilo");
     expect(vendorsMock.isOpencodeAuthenticated).not.toHaveBeenCalledWith(
       "kilo",

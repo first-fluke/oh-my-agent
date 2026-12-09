@@ -3,7 +3,6 @@ import {
   type AgentId,
   type AgentSpec,
   type BuiltInPresetKey,
-  type ModelPreset,
   normalizeAgentId,
   type OmaConfig,
 } from "../../platform/agent-config.js";
@@ -27,64 +26,6 @@ import { loadUserConfig } from "./config-loader.js";
 import { resolveAutoVendor } from "./detect.js";
 import { toPiModel } from "./pi-model-map.js";
 import type { AgentPlan } from "./types.js";
-
-/**
- * Merge a custom preset with its base, respecting the extends chain.
- * Cycle detection: tracks visited preset keys and throws ConfigError on cycle.
- *
- * The merge is shallow per-agent: custom preset's agent_defaults entries fully
- * override the corresponding base entries (no field-level merge within an agent).
- * Missing agents in the custom preset are inherited from the base.
- */
-function mergeWithBase(
-  custom: ModelPreset,
-  baseKey: string,
-  config: Partial<OmaConfig>,
-  visited: Set<string>,
-): ModelPreset {
-  if (visited.has(baseKey)) {
-    throw new ConfigError(
-      `Circular extends chain detected at preset "${baseKey}". Chain: ${[...visited].join(" → ")} → ${baseKey}`,
-    );
-  }
-  visited.add(baseKey);
-
-  const builtInBase = BUILT_IN_PRESETS[baseKey as BuiltInPresetKey];
-  if (builtInBase) {
-    return {
-      description: custom.description,
-      agent_defaults: {
-        ...builtInBase.agent_defaults,
-        ...custom.agent_defaults,
-      } as Record<AgentId, AgentSpec>,
-    };
-  }
-
-  const customBase = config.custom_presets?.[baseKey];
-  if (customBase) {
-    // Recursively resolve the base's extends chain first
-    let resolvedBase: ModelPreset = customBase;
-    if (customBase.extends) {
-      resolvedBase = mergeWithBase(
-        customBase,
-        customBase.extends,
-        config,
-        visited,
-      );
-    }
-    return {
-      description: custom.description,
-      agent_defaults: {
-        ...resolvedBase.agent_defaults,
-        ...custom.agent_defaults,
-      } as Record<AgentId, AgentSpec>,
-    };
-  }
-
-  throw new ConfigError(
-    `Preset "${baseKey}" referenced in 'extends' is not a built-in preset and not found in custom_presets.`,
-  );
-}
 
 type AgentDefaults = Pick<AgentSpec, "effort" | "thinking" | "memory">;
 
@@ -152,14 +93,17 @@ function providerPlan(
 /**
  * Pure implementation — separated from file I/O so tests can inject config.
  *
- * 4-step resolver:
- * 1. Resolve preset (built-in, alias, custom with optional extends merge, or
- *    a `providers.<name>` entry / `free`, which routes every role)
- * 2. Spec selection — override (agents map) shallow-merged over preset entry;
- *    a `<provider>/<model>` slug routes that role through the provider
- * 3. Registry lookup — built-in models + user inline models
- * 4. Feature filter — drop effort for cli-session, apply vendorOverride, then
- *    fill effort / thinking / memory from `agents.default`
+ * Two resolution steps decide the model for a role:
+ * 1. `agents.<id>` — the explicit per-agent override, shallow-merged over the
+ *    built-in preset's entry for that role when the preset has one.
+ * 2. Otherwise the runtime (`model_preset: auto`, or a role the preset does
+ *    not list) or the chosen built-in preset's entry.
+ *
+ * A `providers.<name>` preset (or `free`) routes every role to that provider
+ * instead, and a `<provider>/<model>` slug routes one role. The resolved spec
+ * then goes through the model registry (built-in models + user inline models)
+ * and the feature filter: drop effort for cli-session models, apply
+ * vendorOverride, and fill effort / thinking / memory from `agents.default`.
  */
 export function resolveAgentPlanFromConfig(
   agentId: string,
@@ -193,37 +137,14 @@ export function resolveAgentPlanFromConfig(
     );
   }
 
-  // Step 1: Resolve preset (built-in → alias → custom with extends chain)
+  // The preset: `auto` (no entries) or a built-in one, reached by its key or
+  // a legacy alias.
   const resolvedKey = BUILT_IN_PRESET_ALIASES[modelPreset] ?? modelPreset;
-  const builtIn = BUILT_IN_PRESETS[resolvedKey as BuiltInPresetKey];
-  const customPreset = config.custom_presets?.[resolvedKey];
-
-  let preset: ModelPreset;
-  if (modelPreset === "auto") {
-    preset = {
-      description: "Use the current vendor's agent configuration",
-      agent_defaults: {},
-    };
-  } else if (builtIn) {
-    if (resolvedKey !== modelPreset) {
-      console.warn(
-        `[resolve-agent-plan] Preset alias "${modelPreset}" redirected to "${resolvedKey}". Update your config to use the canonical key.`,
-      );
-    }
-    preset = builtIn;
-  } else if (customPreset) {
-    if (customPreset.extends) {
-      preset = mergeWithBase(
-        customPreset,
-        customPreset.extends,
-        config,
-        new Set([resolvedKey]),
-      );
-    } else {
-      preset = customPreset;
-    }
-    // Custom preset collision with built-in name was already resolved above (builtIn wins)
-  } else {
+  const builtIn =
+    modelPreset === "auto"
+      ? undefined
+      : BUILT_IN_PRESETS[resolvedKey as BuiltInPresetKey];
+  if (modelPreset !== "auto" && !builtIn) {
     const validBuiltIns = [
       "auto",
       "free",
@@ -231,11 +152,16 @@ export function resolveAgentPlanFromConfig(
     ].join(", ");
     throw new ConfigError(
       `Unknown model_preset "${modelPreset}". Built-in presets: ${validBuiltIns}. ` +
-        `Custom presets defined: ${Object.keys(config.custom_presets ?? {}).join(", ") || "(none)"}.`,
+        "`custom_presets` is no longer read: use a built-in preset and put the differences in `agents.<id>`.",
+    );
+  }
+  if (builtIn && resolvedKey !== modelPreset) {
+    console.warn(
+      `[resolve-agent-plan] Preset alias "${modelPreset}" redirected to "${resolvedKey}". Update your config to use the canonical key.`,
     );
   }
 
-  // Step 2: Spec selection with shallow merge (override over preset).
+  // Spec selection: the override, shallow-merged over the preset entry.
   // Normalize semantic aliases ("backend-engineer" → "backend") so callers
   // using subagent file names still resolve to the correct preset entry.
   // Dispatch ids such as "eval-agent" / "opt-agent" are configured under their
@@ -245,24 +171,19 @@ export function resolveAgentPlanFromConfig(
     (config.agents?.[bareAgentId as AgentId]
       ? bareAgentId
       : agentId)) as AgentId;
-  const presetSpec =
-    preset.agent_defaults[typedAgentId] ?? preset.agent_defaults.orchestrator;
+  const presetSpec = builtIn?.agent_defaults[typedAgentId];
   const override = config.agents?.[typedAgentId];
 
-  if (modelPreset === "auto" && !override) {
+  const spec = override ? { ...presetSpec, ...override } : presetSpec;
+  if (!spec) {
+    // `auto`, or a role the built-in preset does not list (a custom agent
+    // id): the runtime decides. `agents.default.cli` names the vendor when
+    // the runtime is unknown.
     return withAgentDefaults(
       {
         cli: resolveAutoVendor(resolveDefaultCli(config), vendorOverride, env),
       },
       config,
-    );
-  }
-
-  const spec = override ? { ...presetSpec, ...override } : presetSpec;
-  if (!spec || (!presetSpec && modelPreset !== "auto")) {
-    throw new ConfigError(
-      `Preset "${resolvedKey}" has no agent_defaults for "${agentId}" and no orchestrator fallback. ` +
-        `Custom presets without 'extends' must define every canonical agent role.`,
     );
   }
 
@@ -272,7 +193,7 @@ export function resolveAgentPlanFromConfig(
     );
   }
 
-  // Step 2b: a `<provider>/<model-id>` slug routes this role through that
+  // A `<provider>/<model-id>` slug routes this role through that
   // `providers.<name>` endpoint; the model id is passed to the CLI as-is.
   const slashIdx = spec.model.indexOf("/");
   const owner = slashIdx === -1 ? undefined : spec.model.slice(0, slashIdx);
@@ -288,7 +209,7 @@ export function resolveAgentPlanFromConfig(
     );
   }
 
-  // Step 3: Registry lookup (built-in models + user inline models)
+  // Registry lookup (built-in models + user inline models)
   const modelSpec = getModelSpec(
     spec.model,
     config.models as Record<string, unknown> | undefined,
@@ -304,7 +225,7 @@ export function resolveAgentPlanFromConfig(
     );
   }
 
-  // Step 4: Feature filter + vendorOverride
+  // Feature filter + vendorOverride
   const effectiveOverride =
     vendorOverride ?? env.OMA_RUNTIME_VENDOR?.trim().toLowerCase();
 
@@ -375,13 +296,11 @@ export function resolveAgentPlanFromConfig(
 /**
  * Resolve the per-agent dispatch plan from oma-config.yaml.
  *
- * 4-step resolver flow:
- * 1. Load oma-config.yaml (single file I/O)
- * 2. Resolve model_preset → built-in, alias, or custom with extends merge
- * 3. Shallow merge agents[agentId] override over preset.agent_defaults[agentId]
- * 4. Registry lookup + feature filter (effort, vendorOverride)
+ * Loads the config layers, then resolves as `resolveAgentPlanFromConfig`
+ * describes: the `agents.<id>` override first, otherwise the runtime
+ * (`model_preset: auto`) or the chosen built-in preset.
  *
- * Throws ConfigError on missing preset, unknown slug, or cycle in extends chain.
+ * Throws ConfigError on a missing or unknown preset and on an unknown slug.
  */
 export function resolveAgentPlan(
   agentId: string,

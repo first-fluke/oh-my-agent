@@ -269,7 +269,6 @@ your-project/
 - `mcp.devtools_browsers`: 선택적인 브라우저 목록. 설정하지 않으면 기존 항목을 유지합니다.
 - `agents`: 에이전트별 오버라이드 (선택, object 전용 `AgentSpec`)
 - `models`: 사용자 정의 모델 슬러그 (선택)
-- `custom_presets`: 사용자 정의 프리셋 (선택, `extends:` 사용 가능)
 
 이 목록은 자주 쓰는 키만 다룹니다. 지원되는 키와 타입, 기본값은 [설정 레퍼런스](../guide/configuration-reference.md)를, `.yaml`, 로컬 오버레이 파일이 어떻게 합쳐지는지는 [oma-config 시맨틱](../guide/oma-config-semantics.md)을 참고하세요.
 

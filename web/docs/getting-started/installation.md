@@ -383,13 +383,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### Field reference
@@ -397,9 +390,9 @@ agents:
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
 | `language` | string | Yes | Response language code. Supports en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
-| `model_preset` | string | Yes | Active [model preset](./glossary.md#model-preset) key. `auto` follows the current runtime; fixed keys include `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, and `mixed`. Custom preset keys are also valid. See [Per-Agent Models](../guide/per-agent-models.md). |
+| `model_preset` | string | Yes | Active [model preset](./glossary.md#model-preset) key. `auto` follows the current runtime; fixed keys include `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, and `mixed`. See [Per-Agent Models](../guide/per-agent-models.md). |
 | `preset` | string | No | Saved role install preset (`all`, `engineer`, `researcher`, or `marketing`) chosen at install time. `oma update` re-applies its new-skill policy and `oma update mcp` its browser seed; pass `--preset` to either command to override and persist a new bundle. See [Presets](#presets). This is distinct from `model_preset`. |
-| `agents` | map | No | Per-role model overrides; `agents.default` holds `cli` (the fallback CLI for `oma agent spawn` when explicit agent settings and the selected preset do not resolve a vendor) plus default `effort`, `thinking`, and `memory`. |
+| `agents` | map | No | Per-role model overrides; `agents.default` holds `cli` (read by `oma agent spawn` only: the vendor to spawn when the runtime is unknown) plus default `effort`, `thinking`, and `memory`. |
 | `providers` | map | No | Capability providers: `code_intelligence` (`serena` or `gortex`), `code_intelligence_guard` (`block` or `off`), `docs` (`context7`), `web` (`native` or `brave`), and `semantic_memory` (`agentmemory`, `honcho`, or `none`); their credential sections (`brave`, `exa`, `honcho`); and named LLM providers such as `free` (the FreeLLMAPI gateway used by `model_preset: free`). Keep API keys in environment variables. |
 | `date_format` | string | No | Timestamp format (`ISO`, `US`, `EU`). Default: `ISO`. |
 | `timezone` | string | No | Timezone identifier (for example, `Asia/Seoul`). Omitted values use the host system timezone. |
@@ -407,7 +400,6 @@ agents:
 | `telemetry` | boolean | No | Vendor telemetry opt-in. Default: `false`. |
 | `agents` | map | No | Partial per-agent overrides (object-only `AgentSpec`). Shallow-merged over preset defaults. |
 | `models` | map | No | User-defined model slugs, formerly in `models.yaml`. |
-| `custom_presets` | map | No | User-defined presets. Supports `extends:` for partial inheritance from a built-in preset. |
 | `mcp.devtools_browsers` | list | No | Browsers for DevTools MCP: `aside`, `chrome`, `ego`, or `firefox`. Omitted preserves the existing setup; `[]` explicitly disables the browser server. |
 | `serena.mode` | string | No | `bridge` shares a project Serena server and is the default; `stdio` opts into one process per session. |
 | `serena.auto_update` | boolean | No | Whether `oma update` upgrades Serena. Default: `true`. |
@@ -416,7 +408,7 @@ agents:
 
 ### Vendor resolution
 
-When spawning an agent, the CLI resolves settings in this order: `agents.<id>`, the selected `model_preset`, the preset orchestrator fallback, then `agents.default.cli`. With `model_preset: auto`, the current runtime's native configuration supplies the model; an unknown runtime falls back to `agents.default.cli`. See [Per-Agent Models](../guide/per-agent-models.md) for the full matrix.
+When spawning an agent, the CLI resolves settings in two steps: `agents.<id>`, then the runtime (`model_preset: auto`) or the selected built-in preset's entry for the role. A role the preset does not list follows the runtime. With `model_preset: auto`, the current runtime's native configuration supplies the model; an unknown runtime falls back to `agents.default.cli`. See [Per-Agent Models](../guide/per-agent-models.md) for the full matrix.
 
 ---
 

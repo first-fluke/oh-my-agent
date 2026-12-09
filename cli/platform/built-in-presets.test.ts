@@ -23,7 +23,6 @@ const EXPECTED_PRESET_KEYS = [
 ] as const;
 
 const EXPECTED_AGENT_IDS = [
-  "orchestrator",
   "architecture",
   "design",
   "qa",

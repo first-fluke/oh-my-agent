@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | 인자 | 필수 | 설명 |
 |---|---|---|
-| `agent-id` | 예 | `oma agent spawn`에 전달할 에이전트입니다. 표준 ID(`orchestrator`, `architecture`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) 또는 `qa-reviewer`, `backend-engineer` 같은 정의 이름을 씁니다. 등록 시점에는 검증하지 않으므로 작업을 만든 뒤 `oma schedule run <id>`를 한 번 실행하세요. |
+| `agent-id` | 예 | `oma agent spawn`에 전달할 에이전트입니다. 표준 ID(`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) 또는 `qa-reviewer`, `backend-engineer` 같은 정의 이름을 씁니다. 등록 시점에는 검증하지 않으므로 작업을 만든 뒤 `oma schedule run <id>`를 한 번 실행하세요. |
 | `prompt` | 예 | 실행 시점에 에이전트에 전달할 태스크 설명 |
 
 **옵션:**

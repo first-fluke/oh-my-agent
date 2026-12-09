@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { parseDocument } from "yaml";
+import { stripRemovedConfigKeys } from "../platform/agent-config/removed-keys.js";
 import type { OmaConfig } from "../platform/agent-config/types.js";
 import { omaPaths } from "./oma-home.js";
 import { isRecord } from "./type-guards.js";
@@ -133,6 +134,11 @@ export function loadConfigLayers(
   options: { searchParents?: boolean } = {},
 ): ConfigLayers {
   const finalize = (layers: ConfigLayers): ConfigLayers => {
+    // Keys oma no longer reads stay in user files (`oma update` keeps them
+    // byte for byte); drop them here so no reader can act on one.
+    layers.config = stripRemovedConfigKeys(
+      layers.config as Record<string, unknown>,
+    ) as Partial<OmaConfig>;
     if (env.OMA_MODEL_PRESET !== undefined) {
       if (!env.OMA_MODEL_PRESET.trim())
         throw new ConfigLayerError("OMA_MODEL_PRESET must be non-empty", true);

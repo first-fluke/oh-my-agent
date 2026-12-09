@@ -61,6 +61,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
     },
     selfHealing: report.selfHealing ?? null,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
+    removedConfigKeys: report.removedConfigKeys ?? [],
     vendorDocs: report.vendorDocs.map((d) => ({
       file: d.fileName,
       required: d.required,

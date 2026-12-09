@@ -45,7 +45,7 @@ The catalog separates three things that are easy to confuse:
 
 The sections below preserve the detailed skill catalog. When a name or description changes, the live `SKILL.md` frontmatter is authoritative.
 
-The 12 checked-in definition files cover the 13 runtime roles through aliases: `research-explorer.md` maps to `explore`, while `orchestrator` is runtime-only. The other definition files map to the named roles listed in [Agents](../core-concepts/agents.md).
+The checked-in definition files cover the 13 runtime roles, one file per role: `research-explorer.md` maps to `explore`, and the other definition files map to the named roles listed in [Agents](../core-concepts/agents.md).
 
 ### Ideation, architecture, and planning
 

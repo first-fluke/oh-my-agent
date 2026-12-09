@@ -548,14 +548,14 @@ native = oma writes the runtime's own config files; adapter = oma also adds hook
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` uses Claude for orchestrator, architecture, QA, PM, and docs, and Codex `gpt-6.1-terra` for implementation roles, so it needs both Claude Code and Codex CLI.
+- `mixed` uses Claude for architecture, QA, PM, and docs, and Codex `gpt-6.1-terra` for implementation roles, so it needs both Claude Code and Codex CLI.
 - `free` routes through a FreeLLMAPI gateway and needs `FREELLM_API_KEY` plus a running server.
 - `kiro` is not in the installer menu; set it in the config file.
 - `oma doctor --profile` prints the resolved model for each role.
