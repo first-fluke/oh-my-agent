@@ -1,6 +1,6 @@
 {
   "name": "web",
-  "version": "16.6.0",
+  "version": "16.6.1",
   "private": true,
   "scripts": {
     "docusaurus": "docusaurus",
