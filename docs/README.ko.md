@@ -87,15 +87,22 @@ Windows에서는 설치 프로그램이 Antigravity, Hermes, Kimi를 숨기고, 
 
 </details>
 
-응답 언어는 기존 설정을 유지하며, 설정이 없으면 시스템 언어를 자동으로 적용합니다. 설정 과정에서는 연결할 에이전트 런타임, 기능 프로바이더, 브라우저 MCP, 모델 프리셋, 스킬 프리셋을 묻습니다. **모든 워크플로우가 참조하는 스킬을 포함하려면 `All`을 고르세요.** 분야별 프리셋에는 일부 스킬이 빠져 있습니다. 프로바이더의 사용 가능 여부와 실제 작업 검증은 별도로 확인합니다.
-
-특정 분야의 스킬을 선택하려면 프리셋을 지정하세요.
+응답 언어는 기존 설정을 유지하며, 설정이 없으면 시스템 언어를 자동으로 적용합니다. 설정 과정에서는 먼저 **설치 프리셋**을 묻고, 그 선택으로 채워진 값을 조정할 수 있게 합니다: 에이전트 런타임, 기능 프로바이더, 브라우저 MCP, 모델 프리셋, 스킬. **모든 워크플로우가 참조하는 스킬을 포함하려면 `All`을 고르세요.** 역할별 프리셋에는 다른 역할에 속한 스킬이 빠져 있습니다. 프로바이더의 사용 가능 여부와 실제 작업 검증은 별도로 확인합니다.
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
 ```
 
-이 명령은 프런트엔드 프리셋의 스킬 9개를 선택합니다. 런타임·프로바이더·공통 워크플로우 파일 설정은 그대로 진행하며, 기존 스킬도 남겨 둡니다. 개별 스킬 선택은 대화형 설치의 Custom에서 할 수 있습니다. [프리셋 값](../web/docs/getting-started/installation.md#presets)과 [워크플로우 의존성](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)을 확인하세요.
+| 프리셋 | 프로젝트가 이런 경우 | 스킬 | 브라우저 MCP | 코드 인텔리전스 |
+|--------|----------------------|------|--------------|-----------------|
+| **all** | 모든 프로젝트, 또는 모든 워크플로우가 바로 동작해야 하는 경우 | 레지스트리의 모든 스킬 | 기존 프롬프트(대화형은 Aside, `--yes`/CI는 없음) | Serena |
+| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop | 기존 프롬프트 | Serena |
+| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | 없음 | Serena |
+| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | Serena |
+
+선택한 프리셋은 `.agents/oma-config.yaml`의 `preset:`에 저장되며 `oma update`가 다시 적용합니다. 다시 `--preset`을 넘기면 덮어쓸 수 있습니다(`oma update --preset <name>`, 브라우저만 바꾸려면 `oma update mcp --preset <name>`). 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등)도 계속 사용할 수 있으며 스킬 축만 선택합니다. 자세한 내용은 아래 **스킬 프리셋** 표를 참고하세요. 대화형 설치에서는 채워진 스킬 목록을 계속 직접 조정할 수 있습니다. [프리셋 값](../web/docs/getting-started/installation.md#presets)과 [워크플로우 의존성](../web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset)을 확인하세요.
 
 <details>
 <summary>설치 프로그램이 기본으로 함께 하는 일</summary>
@@ -112,7 +119,7 @@ oma install --preset frontend --yes
 - 목록에 없는 `Co-authored-by` 주소를 거부하는 **commit-msg 가드**를 `.githooks/`에 설치하고, 다른 hook이 활성화되어 있지 않으면 `git config --local core.hooksPath .githooks`를 설정합니다. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
 - `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent --prerelease=allow`를 실행합니다(`serena.auto_update: false`).
 - Serena가 기본 `bridge` 모드일 때, 공유 Serena 서버를 처음 시작한 에이전트 세션이 **정리 타이머**를 등록합니다. 이 타이머는 유휴 상태인 공유 Serena 서버를 5분마다 중지합니다(launchd `dev.oma.serena-daemon-gc`, systemd 사용자 타이머 `oma-serena-daemon-gc.timer` 또는 Windows 예약 작업 `OMA Serena Daemon GC`). 공유 서버와 타이머를 건너뛰려면 `serena.mode: stdio`를 설정하세요. `oma uninstall`은 이 타이머를 제거하지 않습니다.
-- 비대화형 실행(`-y`, `OMA_YES=1`, `CI=true`)은 `--preset`으로 지정한 스킬 프리셋을 사용하며, 생략하면 `All`을 사용합니다. `model_preset: auto`, 백엔드 언어 Python을 사용하고, `mcp.devtools_browsers`에 이미 브라우저가 들어 있지 않으면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다).
+- 비대화형 실행(`-y`, `OMA_YES=1`, `CI=true`)은 `--preset`으로 지정한 설치 프리셋(또는 기존 스킬 프리셋)을 사용하며, 생략하면 `All`을 사용합니다. `model_preset: auto`, 백엔드 언어 Python을 사용하고, `mcp.devtools_browsers`에 이미 브라우저가 들어 있지 않으면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다).
 
 </details>
 
