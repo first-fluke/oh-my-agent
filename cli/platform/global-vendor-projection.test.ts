@@ -3,7 +3,6 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -12,6 +11,7 @@ import {
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPersistentFixture } from "../test/persistent-fixture.js";
 import { installKimiHooks } from "../vendors/kimi/hooks.js";
 import { applyKiroOmaHooksAgent } from "../vendors/kiro/settings.js";
 import { type AgentVariant, installVendorAgents } from "./agent-composer.js";
@@ -43,7 +43,7 @@ describe("global definitions and native vendor projections", () => {
   let home: string;
   let oma: string;
   beforeEach(() => {
-    root = mkdtempSync(join(process.cwd(), "oma-global-projections-"));
+    root = createPersistentFixture("oma-global-projections-");
     home = join(root, "native-home");
     oma = join(root, "custom '$& oma");
     mkdirSync(home);

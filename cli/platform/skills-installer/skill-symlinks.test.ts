@@ -2,7 +2,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -12,6 +11,7 @@ import {
 import { join, relative } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectLinkedTo } from "../../test/link-assertions.js";
+import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
 import { applySkillOverlay, resolveEffectiveSkill } from "../skill-overlays.js";
@@ -51,7 +51,7 @@ function linkSkill(root: string, name: string): string {
 describe("createVendorSymlinks (real fs)", () => {
   let root: string;
   beforeEach(() => {
-    root = mkdtempSync(join(process.cwd(), "oma-skill-symlinks-"));
+    root = createPersistentFixture("oma-skill-symlinks-");
   });
   afterEach(() => {
     _resetInstallContext();

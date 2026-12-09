@@ -3,7 +3,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -13,6 +12,7 @@ import {
 } from "node:fs";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createPersistentFixture } from "../test/persistent-fixture.js";
 import { _resetInstallContext, setInstallContext } from "./install-context.js";
 import { recordManagedSkills } from "./managed-skill-ownership.js";
 import { createGlobalSkillDiscoveryLinks } from "./skills-installer/skill-symlinks.js";
@@ -28,7 +28,7 @@ describe("global common skill discovery", () => {
   let root: string;
   let oma: string;
   beforeEach(() => {
-    root = mkdtempSync(join(process.cwd(), "oma-global-discovery-"));
+    root = createPersistentFixture("oma-global-discovery-");
     context.home = join(root, "native-home");
     oma = join(root, "custom-oma");
     _resetInstallContext();
