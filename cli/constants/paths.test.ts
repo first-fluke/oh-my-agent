@@ -31,6 +31,10 @@ describe("paths constants", () => {
     expect(OMA_PROJECT_GITIGNORE_PATTERNS).toContain(".agents/backup/");
     expect(OMA_PROJECT_GITIGNORE_PATTERNS).toContain(".migration-backup/");
     expect(OMA_PROJECT_GITIGNORE_PATTERNS).toContain(".qwen/tmp/");
+    // Written by a project install; personal, so it must not be committed.
+    expect(OMA_PROJECT_GITIGNORE_PATTERNS).toContain(
+      ".commandcode/settings.local.json",
+    );
   });
 
   it("agentsPathFromRoot resolves under POSIX project root", () => {

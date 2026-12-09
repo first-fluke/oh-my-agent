@@ -58,6 +58,12 @@ export const DOCS_DECISIONS_DIR = "docs/decisions";
 /** Qwen Code runtime temporary session directory */
 export const QWEN_TMP_DIR = ".qwen/tmp";
 
+/**
+ * Command Code's personal project settings, where a project install raises the
+ * sub-agent turn cap (`vendors/limits.ts`). Per-user, so it is gitignored.
+ */
+export const COMMANDCODE_LOCAL_SETTINGS = ".commandcode/settings.local.json";
+
 /** Directory pattern for `.gitignore` (trailing slash). */
 export function asGitignoreDir(relativeDir: string): string {
   return relativeDir.endsWith("/") ? relativeDir : `${relativeDir}/`;
@@ -81,6 +87,7 @@ export const OMA_PROJECT_GITIGNORE_PATTERNS = [
   DOCS_PLANS_GITIGNORE,
   MIGRATION_BACKUP_GITIGNORE, // legacy artifacts (no longer written)
   QWEN_TMP_GITIGNORE,
+  COMMANDCODE_LOCAL_SETTINGS,
 ] as const;
 
 /**

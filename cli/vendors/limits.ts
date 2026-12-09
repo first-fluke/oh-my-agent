@@ -35,6 +35,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { COMMANDCODE_LOCAL_SETTINGS } from "../constants/paths.js";
 import type { CliVendor } from "../types/index.js";
 import { warnUnmergeable } from "../utils/merge-read.js";
 import { safeWriteFile } from "../utils/safe-write.js";
@@ -180,11 +181,11 @@ export function vendorLimitTargets(
     // Turn cap of a sub-agent run (stock 200, range 1-1000): the built-in
     // agents and any custom agent without its own `maxTurns`. The committed
     // project `settings.json` can only lower it, so a project install writes
-    // the personal `settings.local.json`. Tool timeouts are environment
-    // variables only.
+    // the personal `settings.local.json`, which oma lists in the project
+    // .gitignore. Tool timeouts are environment variables only.
     commandcode: () =>
       scoped(
-        ".commandcode/settings.local.json",
+        COMMANDCODE_LOCAL_SETTINGS,
         join(home, ".commandcode", "settings.json"),
         [{ keys: ["subagentMaxTurns"], value: 1000 }],
       ),
