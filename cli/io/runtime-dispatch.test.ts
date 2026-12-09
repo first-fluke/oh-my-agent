@@ -158,20 +158,29 @@ describe("planDispatch — forced-external runtimes", () => {
       "model_preset: antigravity\n",
     );
     const cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(root);
-    const plan = planDispatch(
-      "test-agent",
-      "antigravity",
-      { prompt_flag: "-p" },
-      "-p",
-      "hello",
-      { OMA_RUNTIME_VENDOR: "antigravity" },
-    );
+    const dispatch = (agentId: string) =>
+      planDispatch(
+        agentId,
+        "antigravity",
+        { prompt_flag: "-p" },
+        "-p",
+        "hello",
+        {
+          OMA_RUNTIME_VENDOR: "antigravity",
+        },
+      );
+    const plan = dispatch("backend");
+    const unlisted = dispatch("test-agent");
     cwdSpy.mockRestore();
     rmSync(root, { recursive: true, force: true });
     expect(plan.mode).toBe("native");
     // Per-agent plan resolution (fixture → antigravity preset) supplies the
     // model; the ACP driver maps it onto the session model id.
     expect(agyArgv(plan.invocation.args)).toContain("--model");
+    // A role the preset does not list follows the runtime: no model is pinned
+    // (the preset.orchestrator fallback is gone).
+    expect(unlisted.mode).toBe("native");
+    expect(agyArgv(unlisted.invocation.args)).not.toContain("--model");
   });
 
   // Parity with the external agy path: both builders drive the same binary, so
