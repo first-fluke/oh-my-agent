@@ -171,12 +171,15 @@ Use `select(.supportsDryRun? == true)` da mesma forma para encontrar os comandos
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` seleciona um dos dez [presets de skills nomeados](../getting-started/installation.md#presets)
-e substitui o prompt interativo de skills e o padrão `all` sem supervisão. Nomes
+`--preset` seleciona um preset de instalação em [Presets](../getting-started/installation.md#presets):
+um pacote de função (`all`, `engineer`, `researcher`, `marketing`) ou um nome legado
+apenas de skills (`fullstack`, `frontend`, `research`, `content` etc.). Ele substitui o prompt
+interativo de presets e o padrão `all` sem supervisão. Os pacotes de função preenchem as skills, a
+seleção do navegador DevTools e o provider de inteligência de código (Serena) e são salvos como
+`preset:` para `oma update` reaplicar; os nomes legados selecionam apenas skills. Nomes
 desconhecidos, valores vazios e `custom` falham antes da instalação; a seleção individual
-usa o menu interativo Custom. Os presets selecionam skills e preservam os
-arquivos compartilhados do runtime, as definições de workflows/agentes, os hooks, os providers e as skills
-mantidas. Consulte [Escolher uma configuração](../getting-started/choose-setup.md) para o carregamento temporário
+usa o menu interativo Custom. Ambos preservam os arquivos compartilhados do runtime, as definições
+de workflows/agentes, os hooks e as skills mantidas. Consulte [Escolher uma configuração](../getting-started/choose-setup.md) para o carregamento temporário
 de instruções de uma skill.
 
 O instalador interativo grava as configurações de provider selecionadas em `.agents/oma-config.yaml`. Os indicadores de provider selecionam as integrações de pesquisa na web, de inteligência de código e de memória semântica; `--honcho-url` e `--honcho-workspace` configuram o serviço de memória Honcho quando esse provider é selecionado. O indicador raiz `-y, --yes` se aplica quando um fluxo de instalação pede confirmação.
@@ -199,8 +202,8 @@ Com `--json`, o relatório tem os campos de nível superior `ok` e `issues`, e `
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Opção | Curto | Descrição | Valor padrão |
@@ -211,8 +214,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Ignora os prompts. Não cria os diretórios de vendors ausentes, exceto com `--all` ou `--vendor`. | `false` |
 | `--all` | | Cria ou atualiza todos os vendors compatíveis no nível do projeto. | `false` |
 | `--vendor <vendors>` | | Cria ou atualiza uma lista de vendors separados por vírgulas, por exemplo `claude,qwen`. | Apenas os diretórios de vendors existentes |
+| `--preset <name>` | | Preset de instalação para reaplicar e persistir (`all`, `engineer`, `researcher`, `marketing`); sem ele, o `preset:` salvo é relido. `all` mantém skills novas; os pacotes de função selecionados, não. | `preset:` salvo (nenhum se não definido) |
 
-`oma update mcp` usa os mesmos controles `--yes`, `--ci`, `--all` e `--vendor` ao escolher os servidores MCP do navegador. Ele não usa `--force` nem `--with-new-skills`.
+`oma update mcp` usa os mesmos controles `--yes`, `--ci`, `--all`, `--vendor` e `--preset` ao escolher os servidores MCP do navegador. Ele não usa `--force` nem `--with-new-skills`.
 
 **Comportamento com --force:**
 - `oma-config.yaml` é substituído pelo valor padrão do registro.

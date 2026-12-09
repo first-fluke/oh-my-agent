@@ -73,7 +73,7 @@ The bootstrap continues after optional dependency failures and reports follow-up
 - **commit-msg guard**: `.githooks/commit-msg` rejects `Co-authored-by` addresses missing from `.githooks/co-authors.allow` or `scm.co_author.email`. `git config --local core.hooksPath .githooks` is set only when no other hooks are active; otherwise oma prints how to chain the guard. Set `scm.co_author.enforce_hook: false` to opt out.
 - **Background updates**: `oma update` updates the `oma` CLI in the background (`auto_update_cli: false` or `OMA_SKIP_VERSION_CHECK=1` to stop it) and runs `uv tool upgrade serena-agent --prerelease=allow` (`serena.auto_update: false` to stop it).
 - **Serena cleanup timer**: with Serena in the default `bridge` mode, the first agent session that starts a shared Serena server registers a timer that stops idle shared Serena servers every 5 minutes (launchd `dev.oma.serena-daemon-gc`, systemd user timer `oma-serena-daemon-gc.timer`, or Windows scheduled task `OMA Serena Daemon GC`). Set `serena.mode: stdio` to skip the shared server and its timer. `oma uninstall` does not remove the timer.
-- **Non-interactive runs** (`-y`, `OMA_YES=1`, `CI=true`) use the `All` skill preset unless `--preset` selects another, plus `model_preset: auto` and Python as the backend language. They select no browser MCP (and skip the Aside install script) unless `mcp.devtools_browsers` already lists one.
+- **Non-interactive runs** (`-y`, `OMA_YES=1`, `CI=true`) use the saved install preset on reinstall, or every skill otherwise, unless `--preset` selects another preset (a role bundle or a legacy skill preset), plus `model_preset: auto` and Python as the backend language. They select no browser MCP (and skip the Aside install script) unless a saved `mcp.devtools_browsers` entry or a role bundle such as `marketing` already selects one. A fresh unattended run without `--preset` installs every skill but does not write a saved `preset:`; pass `--preset all` to persist that choice.
 
 ---
 
@@ -85,42 +85,50 @@ bunx oh-my-agent@latest
 
 This launches the interactive installer without the dependency bootstrap. You need bun already installed.
 
-The installer prompts you to select a [skill preset](./glossary.md#skill-preset). The current presets are defined in `PRESETS` in `cli/constants/skill-data.ts`:
+The installer asks for an install preset first, then lets you adjust each value it seeds. Role bundles are defined in `cli/platform/install-presets.ts`; the legacy skill-only presets are defined in `PRESETS` in `cli/constants/skill-data.ts`. The two layers share only one `--preset` name, `all`, which names the same every-skill list in both layers:
 
 ### Presets
 
 Pick the preset that matches the work the repository needs. Skill names below drop the `oma-` prefix.
 
+**Role install presets** answer several prompts at once: they seed the skill list, the DevTools browser MCP selection, and the code-intelligence provider, and they carry the new-skill policy that `oma update` applies later. Each seeded value stays individually overridable at its own prompt (or with its provider flag) in interactive mode; a saved provider or browser choice still wins over the seed on reinstall.
+
+| Preset | Choose it when the project is | Skills included | Browser MCP seed | Code intelligence | New skills on update |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | Any project, or you want every workflow to work out of the box | Every skill in the registry (33) | Default prompt (Aside pre-selected interactively; none unattended unless saved) | Serena | Kept (`--with-new-skills` behavior) |
+| **engineer** | A software repository: implementation, review, debugging, infrastructure, and repo workflow | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | Default prompt | Serena | Not auto-installed; pass `--with-new-skills` to add them |
+| **researcher** | Literature, market, or document research and academic writing | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | None seeded (a saved selection still wins) | Serena | Not auto-installed; pass `--with-new-skills` to add them |
+| **marketing** | Market research, visual design, content production, and decks | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools seeded (a saved selection still wins) | Serena | Not auto-installed; pass `--with-new-skills` to add them |
+
+A role bundle chosen in the interactive prompt or with `--preset all|engineer|researcher|marketing` is saved as top-level `preset:` in `.agents/oma-config.yaml`. It is re-applied by `oma update` (which reads its new-skill policy) and by `oma update mcp` (which re-applies its browser seed when no saved browser selection exists); pass `--preset <name>` to `oma update` or `oma update mcp` to override and persist a different bundle. On a non-interactive reinstall the saved bundle is reused. A fresh non-interactive run with no saved bundle installs every skill but does not write `preset:`; pass `--preset all` to persist it.
+
+**Legacy skill-only presets** remain accepted by `--preset` for existing scripts. They select only the skill axis: they do not seed a browser MCP, a code-intelligence provider, or a new-skill policy, and they are not saved as `preset:`. Shared files, agents, workflows, hooks, and provider setup otherwise still follow the runtime installer, and reinstalling with a smaller preset retains previously installed skills.
+
 | Preset | Choose it when the project is | Skills included | Count |
 |--------|-------------------------------|-----------------|-------|
-| **all** | Any project, or you want every workflow to work out of the box | Every skill in the registry | 32 |
-| **fullstack** | Web and mobile clients with a backend and Terraform infrastructure | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | A web frontend with a backend and database | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | Web and mobile clients with a backend and Terraform infrastructure | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | A web frontend with a backend and database | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | A mobile app with a backend and database | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | A web UI only | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | A web UI only | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | An API or service with a database | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | A mobile app only | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | Infrastructure, CI/CD, and observability work | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | Security scanning, code review, and remediation | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | Papers, market research, and PDF/HWP conversion | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | Design assets, images, voice, and written content | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | Design assets, images, voice, and written content | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-Presets are skill bundles; they do not create one subagent definition per skill. The `all` preset expands from the live skill registry, so the list can grow with the repository. Domain presets include only the skills for that focus.
+Presets are skill bundles; they do not create one subagent definition per skill. The `all` preset expands from the live skill registry, so the list can grow with the repository. The curated role bundles and the legacy domain presets include only the skills for that focus.
 
 Choose a preset from the command line:
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # legacy skill-only preset
 ```
 
-`--preset` uses the names in the table and takes priority over the interactive
-skill prompt and the non-interactive `all` default. An unknown name is rejected
-before installation begins. Omitting the option keeps the existing selection
-flow. The option selects skills; shared files, agents, workflows, hooks and
-provider setup still follow the runtime installer. Reinstalling with a smaller
-preset retains previously installed skills. Custom selection is available only
-through the interactive menu; `custom` and empty values are not accepted by
-`--preset`.
+`--preset` uses the role-bundle and legacy names in the tables above and takes priority over the interactive preset and skill prompts and the non-interactive `all` default. An unknown name is rejected before installation begins. Omitting the option asks for a preset interactively and keeps the existing selection flow unattended. Custom selection is available only through the interactive menu; `custom` and empty values are not accepted by `--preset`. In interactive mode a role bundle's seeded skills can still be fine-tuned when the installer asks whether to customize them.
 
 After installation, read the selected-skill list and workflow availability
 report. A workflow is exposed only when its required skill manifests have valid
@@ -136,22 +144,27 @@ exposed only for workflows whose required skills are available. For example, a
 fresh frontend installation leaves `/docs` unavailable because it lacks
 `oma-docs`, while `/orchestrate`, `/work`, and `/ultrawork` are
 available: the preset's PM, QA, and orchestration skills satisfy their entry
-requirements. The installer reports the missing skill without switching to `all`.
+requirements. The role bundles follow the same rule: a fresh `engineer`
+installation satisfies `/docs`, `/explain`, and `/security`, a fresh
+`researcher` installation satisfies `/explain` but not `/plan` or `/review`
+(it has neither PM nor QA), and a fresh `marketing` installation satisfies
+`/video` and `/plan` but not `/review`. The installer reports the missing
+skill without switching to `all`.
 
 | Workflow | Required entry skills | Presets that include them |
 |----------|-------------|-------------------------|
 | `/oma-mode`, `/ralph` | none | every preset |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/orchestrate` | oma-orchestration, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | every preset |
 
 Branch-specific references remain advisory. For example, `/convert` chooses PDF,
@@ -385,6 +398,7 @@ agents:
 |-------|------|----------|-------------|
 | `language` | string | Yes | Response language code. Supports en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
 | `model_preset` | string | Yes | Active [model preset](./glossary.md#model-preset) key. `auto` follows the current runtime; fixed keys include `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, and `mixed`. Custom preset keys are also valid. See [Per-Agent Models](../guide/per-agent-models.md). |
+| `preset` | string | No | Saved role install preset (`all`, `engineer`, `researcher`, or `marketing`) chosen at install time. `oma update` re-applies its new-skill policy and `oma update mcp` its browser seed; pass `--preset` to either command to override and persist a new bundle. See [Presets](#presets). This is distinct from `model_preset`. |
 | `agents` | map | No | Per-role model overrides; `agents.default` holds `cli` (the fallback CLI for `oma agent spawn` when explicit agent settings and the selected preset do not resolve a vendor) plus default `effort`, `thinking`, and `memory`. |
 | `providers` | map | No | Capability providers: `code_intelligence` (`serena` or `gortex`), `code_intelligence_guard` (`block` or `off`), `docs` (`context7`), `web` (`native` or `brave`), and `semantic_memory` (`agentmemory`, `honcho`, or `none`); their credential sections (`brave`, `exa`, `honcho`); and named LLM providers such as `free` (the FreeLLMAPI gateway used by `model_preset: free`). Keep API keys in environment variables. |
 | `date_format` | string | No | Timestamp format (`ISO`, `US`, `EU`). Default: `ISO`. |

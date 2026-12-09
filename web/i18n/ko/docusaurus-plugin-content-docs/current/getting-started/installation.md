@@ -65,7 +65,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 - **commit-msg 가드**: `.githooks/commit-msg`는 `.githooks/co-authors.allow`나 `scm.co_author.email`에 없는 `Co-authored-by` 주소를 거부합니다. `git config --local core.hooksPath .githooks`는 다른 훅이 활성화되어 있지 않을 때만 설정되며, 그렇지 않으면 oma가 가드를 체인으로 연결하는 방법을 출력합니다. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
 - **백그라운드 업데이트**: `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent --prerelease=allow`를 실행합니다(멈추려면 `serena.auto_update: false`).
 - **Serena 정리 타이머**: Serena가 기본 `bridge` 모드일 때, 공유 Serena 서버를 처음 시작한 에이전트 세션이 유휴 상태인 공유 Serena 서버를 5분마다 중지하는 타이머를 등록합니다(launchd `dev.oma.serena-daemon-gc`, systemd 사용자 타이머 `oma-serena-daemon-gc.timer` 또는 Windows 예약 작업 `OMA Serena Daemon GC`). 공유 서버와 타이머를 건너뛰려면 `serena.mode: stdio`를 설정하세요. `oma uninstall`은 이 타이머를 제거하지 않습니다.
-- **비대화형 실행**(`-y`, `OMA_YES=1`, `CI=true`)은 `--preset`으로 다른 프리셋을 선택하지 않는 한 `All` 스킬 프리셋을 사용하며, `model_preset: auto`와 백엔드 언어 Python을 사용합니다. `mcp.devtools_browsers`에 이미 브라우저가 들어 있지 않으면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다).
+- **비대화형 실행**(`-y`, `OMA_YES=1`, `CI=true`)은 재설치 시 저장된 설치 프리셋을, 그 외에는 모든 스킬을 사용하며, `--preset`으로 다른 프리셋(역할 번들 또는 기존 스킬 프리셋)을 선택할 수 있습니다. `model_preset: auto`와 백엔드 언어 Python을 사용합니다. 저장된 `mcp.devtools_browsers` 항목이나 `marketing` 같은 역할 번들이 이미 브라우저를 고른 경우를 제외하면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다). `--preset` 없이 처음 실행하는 비대화형 설치는 모든 스킬을 설치하지만 저장된 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
 
 ---
 
@@ -77,56 +77,71 @@ bunx oh-my-agent@latest
 
 의존성 자동 설치 과정 없이 대화형 설치 프로그램을 바로 실행합니다. bun이 미리 설치되어 있어야 합니다.
 
-설치 프로그램이 [스킬 프리셋](./glossary.md#skill-preset) 선택을 안내합니다. 현재 프리셋은 `cli/constants/skill-data.ts`의 `PRESETS`에 정의되어 있습니다.
+설치 프로그램은 먼저 설치 프리셋을 묻고, 그 선택으로 채워진 값을 각각 조정할 수 있게 합니다. 역할 번들은 `cli/platform/install-presets.ts`에, 기존의 스킬 전용 프리셋은 `cli/constants/skill-data.ts`의 `PRESETS`에 정의되어 있습니다. 두 층이 함께 쓰는 `--preset` 이름은 `all` 하나뿐이며, 이 이름은 두 층 모두에서 모든 스킬 목록을 뜻합니다.
 
 ### 프리셋 {#presets}
 
 저장소에 필요한 작업에 맞는 프리셋을 고르세요. 아래 스킬 이름에서는 `oma-` 접두사를 생략했습니다.
 
+**역할 설치 프리셋**은 여러 프롬프트를 한 번에 답합니다. 스킬 목록, DevTools 브라우저 MCP 선택, 코드 인텔리전스 프로바이더를 채워 주고, 나중에 `oma update`가 적용할 새 스킬 정책도 함께 들고 있습니다. 대화형 모드에서는 채워진 각 값을 자기 프롬프트(또는 프로바이더 플래그)에서 따로 바꿀 수 있으며, 재설치 시에는 저장된 프로바이더나 브라우저 선택이 번들의 초기값보다 우선합니다.
+
+| 프리셋 | 이런 프로젝트일 때 선택 | 포함 스킬 | 브라우저 MCP 초기값 | 코드 인텔리전스 | 업데이트 시 새 스킬 |
+|--------|-------------------------------|-----------------|------------------|-------------------|----------------------|
+| **all** | 어떤 프로젝트든, 또는 모든 워크플로우가 바로 동작하길 원할 때 | 레지스트리의 모든 스킬 (33) | 기본 프롬프트(대화형은 Aside 미리 선택, 비대화형은 저장된 선택이 없으면 없음) | Serena | 유지(`--with-new-skills` 동작) |
+| **engineer** | 구현, 리뷰, 디버깅, 인프라, 저장소 워크플로우를 하는 소프트웨어 저장소 | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop (21) | 기본 프롬프트 | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+| **researcher** | 문헌, 시장, 문서 연구와 학술 작성 | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation (9) | 없음으로 채움(저장된 선택이 있으면 그쪽이 우선) | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+| **marketing** | 시장 조사, 시각 디자인, 콘텐츠 제작, 덱 | design, image, market, pm, scm, slide, translation, unslop, video, voice (10) | Chrome DevTools로 채움(저장된 선택이 있으면 그쪽이 우선) | Serena | 자동 설치하지 않음. 추가하려면 `--with-new-skills`를 넘기세요 |
+
+대화형 프롬프트나 `--preset all|engineer|researcher|marketing`으로 고른 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장됩니다. `oma update`는 이 값을 다시 읽어 새 스킬 정책을 적용하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 번들의 브라우저 초기값을 다시 적용합니다. 다른 번들로 바꾸려면 `oma update`나 `oma update mcp`에 `--preset <이름>`을 다시 넘기세요. 비대화형 재설치에서는 저장된 번들이 그대로 재사용됩니다. 저장된 번들이 없는 첫 비대화형 실행은 모든 스킬을 설치하지만 `preset:`은 쓰지 않으므로, 저장하려면 `--preset all`을 넘기세요.
+
+**기존 스킬 전용 프리셋**은 기존 스크립트 호환을 위해 `--preset`에서 계속 받습니다. 스킬 축만 선택하며 브라우저 MCP, 코드 인텔리전스 프로바이더, 새 스킬 정책을 채우지 않고, `preset:`으로 저장되지도 않습니다. 공유 파일, 에이전트, 워크플로우, 훅, 프로바이더 설정은 그 외에 여전히 런타임 설치 프로그램을 따르며, 더 작은 프리셋으로 재설치하면 이전에 설치된 스킬이 유지됩니다.
+
 | 프리셋 | 이런 프로젝트일 때 선택 | 포함 스킬 | 개수 |
 |--------|-------------------------------|-----------------|-------|
-| **all** | 어떤 프로젝트든, 또는 모든 워크플로우가 바로 동작하길 원할 때 | 레지스트리의 모든 스킬 | 32 |
-| **fullstack** | 백엔드와 Terraform 인프라를 갖춘 웹·모바일 클라이언트 | architecture, brainstorm, design, frontend, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 14 |
-| **fullstack-web** | 백엔드와 데이터베이스를 갖춘 웹 프론트엔드 | architecture, brainstorm, design, frontend, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
+| **fullstack** | 백엔드와 Terraform 인프라를 갖춘 웹·모바일 클라이언트 | architecture, brainstorm, design, frontend, unslop, backend, mobile, db, pm, qa, orchestration, debug, scm, tf-infra, dev-workflow | 15 |
+| **fullstack-web** | 백엔드와 데이터베이스를 갖춘 웹 프론트엔드 | architecture, brainstorm, design, frontend, unslop, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 13 |
 | **fullstack-mobile** | 백엔드와 데이터베이스를 갖춘 모바일 앱 | architecture, brainstorm, design, mobile, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 12 |
-| **frontend** | 웹 UI만 | architecture, brainstorm, design, frontend, pm, qa, orchestration, debug, scm | 9 |
+| **frontend** | 웹 UI만 | architecture, brainstorm, design, frontend, unslop, pm, qa, orchestration, debug, scm | 10 |
 | **backend** | 데이터베이스를 갖춘 API 또는 서비스 | architecture, brainstorm, backend, db, pm, qa, orchestration, debug, scm, dev-workflow | 10 |
 | **mobile** | 모바일 앱만 | architecture, brainstorm, mobile, pm, qa, orchestration, debug, scm | 8 |
 | **devops** | 인프라, CI/CD, 관측성(observability) 작업 | architecture, brainstorm, tf-infra, dev-workflow, observability, pm, qa, orchestration, debug, scm | 10 |
 | **security** | 보안 스캔, 코드 리뷰, 수정 | security, architecture, qa, debug, refactor, scm | 6 |
 | **research** | 논문, 시장 조사, PDF/HWP 변환 | scholar, market, pdf, hwp, academic-writing, search, translation, scm | 8 |
-| **content** | 디자인 에셋, 이미지, 음성, 글 콘텐츠 | design, image, voice, academic-writing, translation, scm | 6 |
+| **content** | 디자인 에셋, 이미지, 음성, 글 콘텐츠 | design, image, voice, academic-writing, translation, unslop, scm | 7 |
 
-프리셋은 스킬 묶음이며 스킬마다 서브에이전트 정의를 하나씩 만들지 않습니다. `all` 프리셋은 실제 스킬 레지스트리에서 확장되므로 저장소에 따라 목록이 늘어날 수 있습니다. 도메인 프리셋은 해당 분야의 스킬만 포함합니다.
+프리셋은 스킬 묶음이며 스킬마다 서브에이전트 정의를 하나씩 만들지 않습니다. `all` 프리셋은 실제 스킬 레지스트리에서 확장되므로 저장소에 따라 목록이 늘어날 수 있습니다. 엄선된 역할 번들과 기존 도메인 프리셋은 해당 분야의 스킬만 포함합니다.
 
 커맨드 라인에서 프리셋 선택:
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
+oma install --preset frontend --yes # 기존 스킬 전용 프리셋
 ```
 
-`--preset`은 위 표의 이름을 사용하며 대화형 스킬 프롬프트와 비대화형 `all` 기본값보다 우선합니다. 알 수 없는 이름은 설치가 시작되기 전에 거부됩니다. 이 옵션을 생략하면 기존 선택 흐름이 유지됩니다. 이 옵션은 스킬을 선택하며, 공유 파일, 에이전트, 워크플로우, 훅, 프로바이더 설정은 여전히 런타임 설치 프로그램을 따릅니다. 더 작은 프리셋으로 재설치하면 이전에 설치된 스킬이 유지됩니다. Custom 선택은 대화형 메뉴에서만 사용할 수 있으며 `--preset`에는 `custom`이나 빈 값을 넣을 수 없습니다.
+`--preset`은 위 표들의 역할 번들과 기존 프리셋 이름을 사용하며 대화형 프리셋·스킬 프롬프트와 비대화형 `all` 기본값보다 우선합니다. 알 수 없는 이름은 설치가 시작되기 전에 거부됩니다. 이 옵션을 생략하면 대화형에서는 프리셋을 묻고, 비대화형에서는 기존 선택 흐름이 유지됩니다. Custom 선택은 대화형 메뉴에서만 사용할 수 있으며 `--preset`에는 `custom`이나 빈 값을 넣을 수 없습니다. 대화형 모드에서는 설치 프로그램이 스킬 맞춤 여부를 물을 때 역할 번들이 채운 스킬 목록을 그대로 미세 조정할 수 있습니다.
 
 설치가 끝나면 선택한 스킬 목록과 워크플로우 가용성 보고서를 확인하세요. 워크플로우는 필수 스킬 매니페스트의 이름과 설명이 유효할 때만 노출됩니다. 기존에 유지된 스킬도 이 요구사항을 충족할 수 있습니다. 조건부 참조는 별도로 보고되며 선택한 프리셋을 확장하지 않습니다. 이 검사는 매니페스트만 다루므로 도구, 프로바이더, 자격 증명, 실행 여부는 별도로 확인해야 합니다.
 
 ### 프리셋 밖의 스킬이 필요한 워크플로우 {#workflows-that-need-skills-outside-a-preset}
 
-모든 프리셋이 워크플로우와 에이전트 정의를 복사하지만, 명령과 프롬프트는 필수 스킬을 사용할 수 있는 워크플로우에 대해서만 노출됩니다. 예를 들어 새로 설치한 frontend 환경에서는 `oma-docs`가 없기 때문에 `/docs`를 사용할 수 없지만, `/orchestrate`, `/work`, `/ultrawork`는 프리셋에 포함된 PM, QA, orchestration 스킬만으로 진입 요구사항이 충족되어 사용할 수 있습니다. 설치 프로그램은 `all`로 전환하지 않고 누락된 스킬을 보고합니다.
+모든 프리셋이 워크플로우와 에이전트 정의를 복사하지만, 명령과 프롬프트는 필수 스킬을 사용할 수 있는 워크플로우에 대해서만 노출됩니다. 예를 들어 새로 설치한 frontend 환경에서는 `oma-docs`가 없기 때문에 `/docs`를 사용할 수 없지만, `/orchestrate`, `/work`, `/ultrawork`는 프리셋에 포함된 PM, QA, orchestration 스킬만으로 진입 요구사항이 충족되어 사용할 수 있습니다. 역할 번들도 같은 규칙을 따릅니다. 새로 설치한 `engineer`는 `/docs`, `/explain`, `/security`를 충족하고, `researcher`는 `/explain`은 충족하지만 PM과 QA가 없어 `/plan`과 `/review`는 충족하지 못하며, `marketing`은 `/video`와 `/plan`은 충족하지만 `/review`는 충족하지 못합니다. 설치 프로그램은 `all`로 전환하지 않고 누락된 스킬을 보고합니다.
 
 | 워크플로우 | 필수 진입 스킬 | 포함하는 프리셋 |
 |----------|-------------|-------------------------|
 | `/oma-mode`, `/ralph` | 없음 | 모든 프리셋 |
-| `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/docs` | oma-docs | all |
-| `/explain` | oma-explanation | all |
-| `/security` | oma-security | all, security |
+| `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/orchestrate` | oma-orchestration, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/docs` | oma-docs | all, engineer |
+| `/explain` | oma-explanation | all, engineer, researcher |
+| `/security` | oma-security | all, engineer, security |
 | `/recap` | oma-recap | all |
-| `/video` | oma-video | all |
-| `/design` | oma-design | all, fullstack, fullstack-web, fullstack-mobile, frontend, content |
-| `/architecture` | oma-architecture | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
-| `/plan` | oma-pm | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/video` | oma-video | all, marketing |
+| `/design` | oma-design | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, content |
+| `/architecture` | oma-architecture | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
+| `/plan` | oma-pm | all, engineer, marketing, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
+| `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | 모든 프리셋 |
 
 분기별 참조는 권고 사항으로 남습니다. 예를 들어 `/convert`는 입력을 확인한 뒤 PDF, HWP, 또는 영상 도구를 고르며, `/ralph`와 `/ultrawork`는 리팩터링 분기에서 `oma-refactor`를 필요로 할 수 있습니다. 이러한 참조는 무조건적인 진입 요구사항이 아닙니다.
@@ -337,6 +352,7 @@ agents:
 |-------|------|----------|-------------|
 | `language` | string | 필수 | 응답 언어 코드. en, ko, ja, zh, es, fr, de, pt, ru, nl, pl을 지원합니다. |
 | `model_preset` | string | 필수 | 활성 [모델 프리셋](./glossary.md#model-preset) 키. `auto`는 현재 런타임을 따르며, 고정 키로 `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro`, `mixed`를 사용할 수 있습니다. 사용자 정의 프리셋 키도 유효합니다. 자세한 내용은 [에이전트별 모델 설정](../guide/per-agent-models.md)을 참조하세요. |
+| `preset` | string | 선택 | 설치 시 선택한 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. `oma update`는 새 스킬 정책을, `oma update mcp`는 브라우저 초기값을 다시 적용합니다. 바꾸려면 두 명령 중 하나에 `--preset`을 넘겨 새 번들을 저장하세요. 자세한 내용은 [프리셋](#presets)을 참조하세요. `model_preset`과는 별개입니다. |
 | `agents` | map | 선택 | 역할별 모델 오버라이드입니다. `agents.default`에는 `cli`(명시적 에이전트 설정과 선택한 프리셋이 벤더를 해석하지 못할 때 `oma agent spawn`이 사용할 폴백 CLI)와 기본 `effort`, `thinking`, `memory`가 들어 있습니다. |
 | `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `serena` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |

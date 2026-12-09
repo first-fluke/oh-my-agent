@@ -171,7 +171,7 @@ Usa `select(.supportsDryRun? == true)` de la misma forma para encontrar los coma
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` selecciona uno de los diez [presets de habilidades con nombre](../getting-started/installation.md#presets) y tiene prioridad sobre el prompt interactivo de habilidades y sobre el valor predeterminado `all` en modo desatendido. Los nombres desconocidos, los valores vacíos y `custom` fallan antes de la instalación; la selección individual usa el menú interactivo Custom. Los presets seleccionan habilidades y conservan los archivos compartidos del runtime, las definiciones de flujos de trabajo y agentes, los hooks, los proveedores y las habilidades ya instaladas. Consulta [Elegir una configuración](../getting-started/choose-setup.md) para la carga temporal de instrucciones de una sola habilidad.
+`--preset` selecciona un preset de instalación de [Presets](../getting-started/installation.md#presets): un paquete de rol (`all`, `engineer`, `researcher`, `marketing`) o un nombre heredado solo de habilidades (`fullstack`, `frontend`, `research`, `content`, etc.). Tiene prioridad sobre el prompt interactivo de presets y sobre el valor predeterminado `all` en modo desatendido. Los paquetes de rol precargan las habilidades, la selección de navegador DevTools y el proveedor de inteligencia de código (Serena), y se guardan como `preset:` para que `oma update` los vuelva a aplicar; los nombres heredados seleccionan solo habilidades. Los nombres desconocidos, los valores vacíos y `custom` fallan antes de la instalación; la selección individual usa el menú interactivo Custom. Ambos conservan los archivos compartidos del runtime, las definiciones de flujos de trabajo y agentes, los hooks y las habilidades ya instaladas. Consulta [Elegir una configuración](../getting-started/choose-setup.md) para la carga temporal de instrucciones de una sola habilidad.
 
 El instalador interactivo escribe en `.agents/oma-config.yaml` la configuración de proveedores seleccionada. Los flags de proveedor seleccionan las integraciones de web-search, code-intelligence y semantic-memory; `--honcho-url` y `--honcho-workspace` configuran el servicio de memoria Honcho cuando se selecciona ese proveedor. El flag raíz `-y, --yes` se aplica cuando un flujo de instalación solicita confirmación.
 
@@ -193,8 +193,8 @@ Con `--json`, el informe tiene los campos de nivel superior `ok` e `issues`, y `
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Flag | Corto | Descripción | Predeterminado |
@@ -205,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Omite los prompts. No crea directorios de proveedores ausentes salvo que se combine con `--all` o `--vendor`. | `false` |
 | `--all` | | Crea o actualiza todos los proveedores compatibles con alcance de proyecto. | `false` |
 | `--vendor <vendors>` | | Crea o actualiza una lista de proveedores separada por comas, por ejemplo `claude,qwen`. | Solo directorios de proveedores existentes |
+| `--preset <name>` | | Preset de instalación para volver a aplicar y persistir (`all`, `engineer`, `researcher`, `marketing`); sin él se vuelve a leer el `preset:` guardado. `all` conserva las habilidades nuevas; los paquetes de rol seleccionados no. | `preset:` guardado (ninguno si no está definido) |
 
-`oma update mcp` usa los mismos controles `--yes`, `--ci`, `--all` y `--vendor` al elegir servidores MCP de navegador. No usa `--force` ni `--with-new-skills`.
+`oma update mcp` usa los mismos controles `--yes`, `--ci`, `--all`, `--vendor` y `--preset` al elegir servidores MCP de navegador. No usa `--force` ni `--with-new-skills`.
 
 **Comportamiento con --force:**
 - `oma-config.yaml` se reemplaza por el valor predeterminado del registro.
