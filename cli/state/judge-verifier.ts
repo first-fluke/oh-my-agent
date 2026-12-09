@@ -57,7 +57,7 @@ export interface JudgeVerificationResult {
 
 const REMEDIATION =
   "Dispatch the qa-reviewer judge again on the current workspace (oma-mode.md Step 5): " +
-  "start its run in the judge session with oma agent begin or oma agent spawn, list the judge report in the claim's artifacts, and finish the run. " +
+  "start its run in the judge session with oma agent begin (run by the judge itself when it is an Orca worker) or oma agent spawn, list the judge report in the claim's artifacts, and finish the run. " +
   "Only when the runtime cannot dispatch a subagent, record `judge-inline-fallback at iteration {N}` in the session file. " +
   "Do not report the goal as judged until this gate passes.";
 
@@ -196,8 +196,11 @@ function identity(
   config: Partial<OmaConfig> | null,
   env: NodeJS.ProcessEnv,
 ): JudgeRunIdentity {
-  // `oma agent begin` records a same-runtime dispatch as "native".
-  const vendor = run.vendor === "native" ? runtimeVendor : run.vendor;
+  // `oma agent begin` records a native run as "native" plus the vendor of the
+  // session that began it. Receipts written before that field existed fall
+  // back to this session's vendor.
+  const vendor =
+    run.vendor === "native" ? (run.runtimeVendor ?? runtimeVendor) : run.vendor;
   // An explicit --model-id wins; otherwise the role's configured model. The
   // auto preset leaves the model to the vendor session, so it stays unknown.
   let model = run.dispatch?.model ?? null;

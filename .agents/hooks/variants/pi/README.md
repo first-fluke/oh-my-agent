@@ -38,7 +38,7 @@ as subprocesses by the bridge.
 `agent_settled` fires once a run has **fully settled** — no automatic retry,
 compaction, or queued continuation remains. That is pi's analog of a Stop hook,
 so the bridge spawns `persistent-mode.ts` there and, if a persistent workflow
-(`orchestrate`, `ultrawork`, `work`) is still active, re-enters the loop by
+(`ultrawork`, `work`, `oma-mode`) is still active, re-enters the loop by
 re-injecting the reinforcement text through `pi.sendUserMessage(reason)` (which
 **always triggers a fresh turn**).
 

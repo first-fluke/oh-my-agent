@@ -428,7 +428,8 @@
   {
     "prompt": "랄프로 이 리팩토링 끝장내줘.",
     "lang": "ko",
-    "expected": "ralph"
+    "expected": null,
+    "note": "retired alias: /ralph was removed in favor of /oma-mode, so its name starts nothing"
   },
   {
     "prompt": "Design a landing page for the new product launch.",
@@ -1124,8 +1125,8 @@
   {
     "prompt": "Orchestrate this refactor step by step.",
     "lang": "en",
-    "expected": "orchestrate",
-    "note": "explicit invocation outranks the longer natural-language 'step by step' (work)"
+    "expected": null,
+    "note": "retired alias: /orchestrate was removed in favor of /work, so its name starts nothing"
   },
   {
     "prompt": "Run a security scan on this repository.",

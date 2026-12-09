@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 ## Agent execution evidence
 
-Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing QA/REFINE artifacts; code changes after verification require fresh checks.
+Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result; an Orca worker does the same for its own run. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing QA/REFINE artifacts; code changes after verification require fresh checks.
 
 ### Plan lineage and bounded recovery
 
@@ -27,7 +27,7 @@ Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_sh
 ## Vendor Detection
 
 Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
-The detected runtime vendor and each agent's target vendor determine how agents are spawned (Step 3) and monitored (Step 4).
+Whether the session runs inside Orca, the detected runtime vendor, and each agent's target vendor determine how agents are spawned (Step 3) and monitored (Step 4).
 
 ---
 
@@ -36,7 +36,7 @@ The detected runtime vendor and each agent's target vendor determine how agents 
 1. Follow `.agents/skills/_shared/core/context-loading.md` and `.agents/skills/_shared/runtime/memory-protocol.md`. Load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents.
 2. **L1 decisions**: call `oma state emit "decision.made" '<json>'` and `oma state verify --workflow work --checkpoint <name> --instance "<id>"` directly with a concrete `instanceId` — never wrap them in shell helpers. Consult `.agents/skills/_shared/runtime/event-spec.md` only if you need the full event schema reference.
 3. **Session ID**: if a caller workflow (e.g., `/oma-mode`) delegated to `/work` with an existing `sessionId`, reuse it verbatim. Otherwise generate one now in `YYYYMMDD-HHmmss` format. It keys `.agents/results/plan-{sessionId}.json`, `task-board-{sessionId}.md`, and run-scoped `progress-*` / `result-*` artifacts.
-4. Track session state in `session-work.md` and `task-board-{sessionId}.md` in the memory base path (or sync via `oma state sync-views`), recording session start time, session ID, and user request summary.
+4. Track session state in `session-work.md` and `task-board-{sessionId}.md` in the memory base path (or sync via `oma state sync-views`), recording session start time, session ID, and user request summary. Inside an Orca session, keep `session-work.md` only; Orca Tasks hold task status (Step 2).
 
 ---
 
@@ -67,7 +67,11 @@ Look for an existing plan file:
 
 1. Load `.agents/oma-config.yaml` (`language`, `model_preset`, and per-agent `agents:` overrides) and resolve the agent-to-model mapping.
 2. **Task references**: classify each planned task into `domain_tags` by matching against the `Intent signature` block of installed `.agents/skills/oma-*/SKILL.md`, and select the references the task needs (see `.agents/skills/oma-orchestration/SKILL.md`, PHASE 1.5). One confidently matched skill is sufficient; expand only when classification is uncertain or a dependency requires another domain.
-3. Write `task-board-{sessionId}.md` (and `orchestrator-session-{sessionId}.md` when coordinating CLI spawns) in the memory base path with task ownership, priority tiers, `Selected References`, and `Selection Reason`. These are coordinator notes, not launcher-enforced exposure fields.
+3. Record the tasks for the dispatch engine (`.agents/skills/oma-orchestration/SKILL.md`, canonical step 4):
+   - **Orca session**: create a Run and one Orca Task per plan task with `orca orchestration task-create`, passing the plan task's dependencies as `--deps`. Put task ownership, `Selected References`, and `Selection Reason` in each Task's spec. Do not write `task-board-{sessionId}.md`.
+   - **Otherwise**: write `task-board-{sessionId}.md` (and `orchestrator-session-{sessionId}.md` when coordinating CLI spawns) in the memory base path with task ownership, priority tiers, `Selected References`, and `Selection Reason`.
+
+   These are coordinator notes, not launcher-enforced exposure fields.
 
 ---
 
@@ -76,13 +80,14 @@ Look for an existing plan file:
 Load `.agents/skills/_shared/core/collaboration-policy.md` before dispatching parallel agents. Spawn agents by priority tier (lowest first: tier 1, then tier 2, ...), running same-priority tasks in parallel in separate workspaces to avoid file conflicts.
 
 - Each agent receives: task description, API contracts from `.agents/results/api-contracts/` (run artifacts) or `docs/plans/contracts/` (durable specs), relevant context from `.agents/skills/_shared/core/context-loading.md`, and its selected references with load conditions (see `.agents/skills/oma-orchestration/resources/subagent-prompt-template.md`, `Task references`).
-- Update `task-board-{sessionId}.md` with agent status and run identities.
+- Update `task-board-{sessionId}.md` with agent status and run identities (outside Orca; Orca Tasks record this themselves).
 - If a failed task's review history shows a needed domain reference was missing, update its reference selection without changing the frozen acceptance contract and re-dispatch with it.
 
 ### Per-Agent Dispatch
 
-Dispatch each planned agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: the runtime's native role subagent when the agent's target vendor matches the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
+Dispatch each planned agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker when this session runs inside Orca; otherwise the runtime's native role subagent when the agent's target vendor matches the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
 
+- **Orca worker**: one `orca orchestration worker-start --task <id> --agent <vendor>` per ready Task. The spec names the oma role, its skill, the plan task ID, and the `oma agent begin`/`verify`/`finish` receipt commands the worker runs (`.agents/skills/oma-orchestration/SKILL.md`, canonical step 5). A dependent Task becomes ready when the Tasks it depends on succeed.
 - **Native**: one call per agent using the role names in `vendor-detection.md` (for example `backend-engineer`, `frontend-engineer`).
 - **CLI fallback**: pass `--task-id {task.id}` on every spawn:
 
@@ -97,8 +102,9 @@ wait
 ## Step 4: Monitor Progress
 
 - Apply the execution deadline, cancellation, resource ownership, and bounded shutdown rules in `.agents/skills/_shared/core/execution-policy.md`. Cancellation or deadline exhaustion stops dispatch, gate repair, and recovery.
-- Prefer host completion notifications. If polling is needed, one coordinator checks `oma agent status {sessionId} {agent_id}` and changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
-- Update `task-board-{sessionId}.md` with status changes and verify API contract alignment between agents.
+- **Orca workers**: end the turn after starting them. Orca wakes this session when a worker sends `worker_done` or asks a question; act on that message, then start the Tasks that became ready. Do not poll.
+- **Other paths**: prefer host completion notifications. If polling is needed, one coordinator checks `oma agent status {sessionId} {agent_id}` and changed `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` files with bounded backoff.
+- Update `task-board-{sessionId}.md` with status changes (outside Orca) and verify API contract alignment between agents.
 - **Silent misdirected write (`no-artifact` / exit code 3)**: a vendor exiting 0 without writing a result artifact under the workspace is a failed spawn. Never collect it as completed; re-dispatch (natively if the external vendor is unreliable) and check the session trail for `blocker.raised`.
 - **Stalled progress**: diagnose from observed failures, missing artifacts, and unmet acceptance criteria rather than fixed turn ratios. Before resuming or re-dispatching, save completed work, remaining criteria, verification, and artifact paths, preserving partial results and avoiding duplicate live attempts (follow `.agents/skills/_shared/core/context-budget.md`).
 
@@ -117,7 +123,7 @@ For each completed agent, first classify any failure under **Plan lineage and bo
    ```
    - PASS (exit 0) or documented unsupported-type SKIP: continue to QA cross-review.
    - FAIL (exit 1): recover within the shared aggregate recovery budget; when a bound is reached, preserve partial evidence, stop recovery, and do not report the task as completed.
-3. **QA cross-review**: spawn a QA agent with the diff, acceptance criteria, mechanical-check evidence, and automated-verify result/SKIP reason to review:
+3. **QA cross-review**: spawn a QA agent (inside Orca, a `qa-reviewer` worker whose spec says "do not edit files") with the diff, acceptance criteria, mechanical-check evidence, and automated-verify result/SKIP reason to review:
    - Security (OWASP Top 10)
    - Performance
    - Accessibility (WCAG 2.2 AA)
@@ -161,7 +167,7 @@ Apply the shared per-task attempt and cost budget in `.agents/skills/oma-orchest
 
    > **Fix Loop termination conditions** (OR, whichever fires first wins):
    > 1. Total fix cycles have reached the configured maximum (default: 5). Do not start another cycle; report the remaining CRITICAL/HIGH findings and stop.
-   > 2. Session cost cap exceeded: `oma agent spawn` enforces `session.quota_cap` mechanically and rejects spawns with `[session-cost] Quota cap exceeded`. Stop immediately, save current results, and report early termination due to quota.
+   > 2. Session cost cap exceeded: `oma agent spawn` enforces `session.quota_cap` mechanically and rejects spawns with `[session-cost] Quota cap exceeded`. Stop immediately, save current results, and report early termination due to quota. `session.quota_cap` applies to `oma agent spawn` only; it does not count or limit Orca workers, so inside Orca only condition 1 ends the loop.
    >
    > If neither condition is met, repeat Steps 4-6.
 

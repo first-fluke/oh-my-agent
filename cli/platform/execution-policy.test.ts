@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { loadExecutionProtocol } from "./agent-config.js";
@@ -38,10 +38,6 @@ describe("shared execution policy", () => {
   });
   it("keeps source workflow recovery and dispatch contracts truthful", () => {
     const work = readFileSync(join(root, ".agents/workflows/work.md"), "utf8");
-    const orchestrate = readFileSync(
-      join(root, ".agents/workflows/orchestrate.md"),
-      "utf8",
-    );
     const ultrawork = readFileSync(
       join(root, ".agents/workflows/ultrawork.md"),
       "utf8",
@@ -64,7 +60,15 @@ describe("shared execution policy", () => {
     );
 
     expect(work).toContain("--task-id {task.id}");
-    expect(orchestrate).toContain(".agents/workflows/work.md");
+    // Retired aliases ship no workflow file; migration 040 removes old copies.
+    for (const retired of ["orchestrate", "ralph"])
+      expect(existsSync(join(root, `.agents/workflows/${retired}.md`))).toBe(
+        false,
+      );
+    // Inside Orca the cost cap does not apply; the workflow must say so.
+    expect(work).toContain(
+      "`session.quota_cap` applies to `oma agent spawn` only",
+    );
     const ultraworkSpawns = ultrawork.match(/^\s*oma agent spawn .+$/gm) ?? [];
     expect(ultraworkSpawns.length).toBeGreaterThan(0);
     expect(ultraworkSpawns.every((line) => line.includes("--task-id"))).toBe(

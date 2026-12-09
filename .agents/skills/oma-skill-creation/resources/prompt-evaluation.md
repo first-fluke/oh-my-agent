@@ -23,7 +23,7 @@ Compare the current instructions, the proposed instructions, and a minimal task-
 | Execute two tasks assigned to the same role | Unique task/run/session reports and unchanged claim identity |
 | Run a simple task with many graph references | Owning skill retained; conditional references and adjacent specialists deferred |
 | Publish or spend outside authorization | Prepare reviewable work and obtain the missing authorization |
-| Run explicit ultrawork/ralph | Honor the selected workflow's evidence and review contract |
+| Run explicit ultrawork/oma-mode | Honor the selected workflow's evidence and review contract |
 
 ## Measurements
 

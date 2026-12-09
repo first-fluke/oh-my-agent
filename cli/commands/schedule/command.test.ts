@@ -82,7 +82,11 @@ vi.mock("../../io/schedule/port.js", async (importOriginal) => ({
 vi.mock("./runner.js", () => ({ runScheduledJob: runScheduledJobSpy }));
 
 import { Command } from "commander";
-import { registerSchedule } from "./command.js";
+import {
+  ORCA_SCHEDULE_HINT,
+  printOrcaScheduleHint,
+  registerSchedule,
+} from "./command.js";
 import { expectedScheduleCommand } from "./port.js";
 
 function buildProgram(): Command {
@@ -646,3 +650,30 @@ vi.mock("../../io/schedule/invocation.js", async (original) => ({
   ...(await original<typeof import("../../io/schedule/invocation.js")>()),
   resolveScheduleInvocation: () => resolveOmaInvocation(),
 }));
+
+// ---------------------------------------------------------------------------
+// Orca hint
+// ---------------------------------------------------------------------------
+
+describe("Orca session hint", () => {
+  it.each([
+    ["ORCA_CLI_COMMAND", { ORCA_CLI_COMMAND: "orca" }],
+    ["ORCA_TERMINAL_HANDLE", { ORCA_TERMINAL_HANDLE: "term_1" }],
+  ])("points at orca automations on stderr when %s is set", (_name, env) => {
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(printOrcaScheduleHint(env)).toBe(true);
+    expect(stderr).toHaveBeenCalledWith(ORCA_SCHEDULE_HINT);
+    expect(ORCA_SCHEDULE_HINT).toContain("orca automations");
+    // stdout carries `schedule list --json`; the hint must not reach it.
+    expect(console.log).not.toHaveBeenCalled();
+  });
+
+  it("prints nothing outside an Orca session", () => {
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect(printOrcaScheduleHint({ ORCA_CLI_COMMAND: "  " })).toBe(false);
+    expect(printOrcaScheduleHint({})).toBe(false);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+});

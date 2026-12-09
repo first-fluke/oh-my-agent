@@ -179,7 +179,6 @@ export const GROUP_DESCRIPTIONS: Readonly<Record<string, string>> = {
   memory: "Set up and maintain OMA memory",
   "memory retry": "Retry queued semantic-memory deliveries",
   model: "Check, probe, and propose model configuration",
-  ralph: "Check ralph execution artifacts",
   schedule: "Create and manage scheduled agent jobs",
   "search api": "Fetch through or search platform APIs",
   "search rss": "Fetch RSS feeds or search Google News",

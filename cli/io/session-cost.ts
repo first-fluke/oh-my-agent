@@ -1,7 +1,8 @@
 /**
  * session-cost.ts
  *
- * Session-scoped token/spawn accounting for orchestrate runs.
+ * Session-scoped token/spawn accounting for `oma agent spawn` runs. Agents
+ * started another way (native subagents, Orca workers) are not counted.
  * Tracks usage per agent/vendor and checks against configured quota caps
  * so users can be warned before the next agent spawn when a threshold is crossed.
  *
