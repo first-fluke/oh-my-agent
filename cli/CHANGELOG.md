@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.0.0...cli-v27.1.0) (2026-12-09)
+
+
+### Features
+
+* **commandcode:** raise agent turn cap and reasoning effort to the maximum ([#1138](https://github.com/first-fluke/oh-my-agent/issues/1138)) ([3c0877d](https://github.com/first-fluke/oh-my-agent/commit/3c0877daad7f4392e23d026e6a668aa8197e0282))
+
 ## [27.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.2...cli-v27.0.0) (2026-12-09)
 
 
