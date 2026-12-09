@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.1...cli-v27.1.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **update:** remove dangling vendor wrappers in every vendor folder ([#1146](https://github.com/first-fluke/oh-my-agent/issues/1146)) ([99461b6](https://github.com/first-fluke/oh-my-agent/commit/99461b60dd4cee3b581b35f2f000e10f6c14c4f7))
+
 ## [27.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.0...cli-v27.1.1) (2026-12-09)
 
 
