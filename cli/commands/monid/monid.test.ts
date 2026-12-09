@@ -13,10 +13,10 @@ import {
   DEFAULT_MONID_CONFIG,
   loadMonidConfig,
   MONID_PACKAGE,
+  type MonidSpawn,
   monidCommandLine,
   monidConfigFrom,
   runMonidCli,
-  type MonidSpawn,
 } from "./resolve.js";
 
 describe("oma monid wrapper (bunx @monid-ai/cli)", () => {
@@ -114,7 +114,10 @@ describe("oma monid wrapper (bunx @monid-ai/cli)", () => {
       "--json",
     ]);
     expect(
-      buildInspectArgs({ provider: "apify", endpoint: "/apidojo/tweet-scraper" }),
+      buildInspectArgs({
+        provider: "apify",
+        endpoint: "/apidojo/tweet-scraper",
+      }),
     ).toEqual([
       "inspect",
       "--provider",

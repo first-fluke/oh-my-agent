@@ -91,12 +91,15 @@ export async function runMonidCli(
 ): Promise<number> {
   const cwd = opts.cwd ?? process.cwd();
   const config = opts.config ?? loadMonidConfig(cwd);
-  const result = (opts.spawn ?? defaultSpawn)(MONID_BIN, [config.package, ...args], {
-    cwd,
-  });
+  const result = (opts.spawn ?? defaultSpawn)(
+    MONID_BIN,
+    [config.package, ...args],
+    {
+      cwd,
+    },
+  );
   if (result.error) {
-    const missing =
-      (result.error as NodeJS.ErrnoException).code === "ENOENT";
+    const missing = (result.error as NodeJS.ErrnoException).code === "ENOENT";
     console.error(
       color.red(
         missing

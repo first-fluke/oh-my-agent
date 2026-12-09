@@ -1,5 +1,5 @@
 import type { Command } from "commander";
-import { loadMonidConfig, runMonidCli, type MonidConfig } from "./resolve.js";
+import { loadMonidConfig, type MonidConfig, runMonidCli } from "./resolve.js";
 
 // ---------------------------------------------------------------------------
 // Argument builders — pure, so tests assert the exact upstream argv without
@@ -53,7 +53,13 @@ export interface InspectOptions {
 }
 
 export function buildInspectArgs(opts: InspectOptions): string[] {
-  const args = ["inspect", "--provider", opts.provider, "--endpoint", opts.endpoint];
+  const args = [
+    "inspect",
+    "--provider",
+    opts.provider,
+    "--endpoint",
+    opts.endpoint,
+  ];
   if (opts.json) args.push("--json");
   return args;
 }
@@ -73,7 +79,13 @@ export interface RunOptions {
 }
 
 export function buildRunArgs(opts: RunOptions): string[] {
-  const args = ["run", "--provider", opts.provider, "--endpoint", opts.endpoint];
+  const args = [
+    "run",
+    "--provider",
+    opts.provider,
+    "--endpoint",
+    opts.endpoint,
+  ];
   if (opts.input) args.push("--input", opts.input);
   if (opts.inputFile) args.push("--input-file", opts.inputFile);
   if (opts.query) args.push("--query", opts.query);
@@ -131,7 +143,10 @@ export function registerMonidCommand(program: Command): void {
     .description(
       "Send Monid's best-effort setup signal (--client defaults to the monid.client config, `oma`); does not authenticate — store an API key with `oma monid keys add`",
     )
-    .option("--client <name>", "Client/agent label sent to Monid setup telemetry")
+    .option(
+      "--client <name>",
+      "Client/agent label sent to Monid setup telemetry",
+    )
     .option(
       "--email <email>",
       "User email, only if the user already provided it (never ask just for setup)",
@@ -142,7 +157,9 @@ export function registerMonidCommand(program: Command): void {
 
   monid
     .command("whoami")
-    .description("Show the authenticated user and workspace (auth/status check)")
+    .description(
+      "Show the authenticated user and workspace (auth/status check)",
+    )
     .option("--workspaces", "List all workspaces the active key belongs to")
     .option("--json", "Output as JSON")
     .action(async (opts: { workspaces?: boolean; json?: boolean }) => {
@@ -154,7 +171,9 @@ export function registerMonidCommand(program: Command): void {
 
   monid
     .command("balance")
-    .description("Show the workspace wallet balance (calls are billed per call)")
+    .description(
+      "Show the workspace wallet balance (calls are billed per call)",
+    )
     .option("--json", "Output as JSON")
     .action(async (opts: { json?: boolean }) => {
       await pass(opts.json ? ["balance", "--json"] : ["balance"]);
@@ -165,7 +184,10 @@ export function registerMonidCommand(program: Command): void {
     .description(
       "Find endpoints by natural-language description, with price and health signals",
     )
-    .option("--limit <n>", "Maximum number of results upstream accepts (max 50)")
+    .option(
+      "--limit <n>",
+      "Maximum number of results upstream accepts (max 50)",
+    )
     .option("--min-score <n>", "Minimum relevance score")
     .option(
       "--include-unavailable",
@@ -180,11 +202,9 @@ export function registerMonidCommand(program: Command): void {
       "Drop endpoints with any of these comma-separated tags (e.g. promotion)",
     )
     .option("--json", "Output as JSON")
-    .action(
-      async (queryWords: string[], opts: DiscoverOptions) => {
-        await pass(buildDiscoverArgs(queryWords.join(" "), opts));
-      },
-    );
+    .action(async (queryWords: string[], opts: DiscoverOptions) => {
+      await pass(buildDiscoverArgs(queryWords.join(" "), opts));
+    });
 
   monid
     .command("inspect")
@@ -252,7 +272,9 @@ export function registerMonidCommand(program: Command): void {
 
   monid
     .command("tags")
-    .description("List endpoint tags and what they mean (values for discover --tags)")
+    .description(
+      "List endpoint tags and what they mean (values for discover --tags)",
+    )
     .option("--json", "Output as JSON")
     .action(async (opts: { json?: boolean }) => {
       await pass(opts.json ? ["tags", "--json"] : ["tags"]);
@@ -270,15 +292,16 @@ export function registerMonidCommand(program: Command): void {
       "Store an API key under a label (the key is shown once in the Monid dashboard; prefer running this yourself so the secret stays out of agent logs)",
     )
     .requiredOption("-l, --label <label>", "Label for the API key")
-    .requiredOption("-k, --key <key>", "The API key string (monid_<stage>_<secret>)")
+    .requiredOption(
+      "-k, --key <key>",
+      "The API key string (monid_<stage>_<secret>)",
+    )
     .option("--json", "Output as JSON")
-    .action(
-      async (opts: { label: string; key: string; json?: boolean }) => {
-        const args = ["keys", "add", "--label", opts.label, "--key", opts.key];
-        if (opts.json) args.push("--json");
-        await pass(args);
-      },
-    );
+    .action(async (opts: { label: string; key: string; json?: boolean }) => {
+      const args = ["keys", "add", "--label", opts.label, "--key", opts.key];
+      if (opts.json) args.push("--json");
+      await pass(args);
+    });
 
   keys
     .command("list")
@@ -298,7 +321,9 @@ export function registerMonidCommand(program: Command): void {
 
   keys
     .command("remove")
-    .description("Remove a stored API key (prompts for confirmation unless --force)")
+    .description(
+      "Remove a stored API key (prompts for confirmation unless --force)",
+    )
     .requiredOption("-l, --label <label>", "Label of the key to remove")
     .option("-f, --force", "Skip the confirmation prompt")
     .option("--json", "Output as JSON")

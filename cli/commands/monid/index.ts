@@ -12,10 +12,10 @@ export {
   MONID_BIN,
   MONID_DEFAULT_CLIENT,
   MONID_PACKAGE,
-  monidCommandLine,
-  monidConfigFrom,
-  runMonidCli,
   type MonidConfig,
   type MonidSpawn,
   type MonidSpawnResult,
+  monidCommandLine,
+  monidConfigFrom,
+  runMonidCli,
 } from "./resolve.js";
