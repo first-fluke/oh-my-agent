@@ -39,6 +39,10 @@ import {
   getInstallRoot,
   isProjectModeInHome,
 } from "../../platform/install-context.js";
+import {
+  INSTALL_PRESETS,
+  isInstallPresetName,
+} from "../../platform/install-presets.js";
 import { recordUpdatedSkills } from "../../platform/managed-skill-ownership.js";
 import {
   fetchRemoteManifest,
@@ -84,6 +88,10 @@ import {
 import { loadProviders } from "../../utils/providers.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
+import {
+  getExistingInstallPreset,
+  saveInstallPreset,
+} from "../install/preferences.js";
 import { link } from "../link/run.js";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import { resolveAutoUpdateCli } from "./auto-update-config.js";
@@ -219,12 +227,7 @@ async function prepareSharedMemory(root: string, ui: UpdateUI): Promise<void> {
 }
 
 export async function update(options: UpdateOptions = {}): Promise<void> {
-  const {
-    force = false,
-    withNewSkills = false,
-    ci = false,
-    yes = false,
-  } = options;
+  const { force = false, ci = false, yes = false } = options;
   const nonInteractive =
     ci ||
     yes ||
@@ -240,6 +243,15 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
 
   const installRoot = getInstallRoot();
   const mode = getInstallMode();
+
+  // An explicit bundle overrides and is persisted so the next update keeps
+  // re-applying it; an absent flag re-reads the saved bundle.
+  const requestedPreset = options.preset;
+  if (requestedPreset !== undefined && !isInstallPresetName(requestedPreset)) {
+    throw new Error(
+      `Unknown install preset ${JSON.stringify(requestedPreset)}. Choose one of: all, engineer, researcher, marketing`,
+    );
+  }
 
   if (mode === "global") {
     const migration = await migrateGlobalHome({
@@ -312,6 +324,18 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       }
       process.exit(1);
     }
+
+    // Persist an explicit bundle now that the project is known to be installed.
+    // A saved bundle decides whether newly shipped skills belong to this
+    // install. `all` grows with the release; the role bundles stay curated until
+    // their membership is updated. An explicit --with-new-skills always wins.
+    if (requestedPreset) saveInstallPreset(cwd, requestedPreset);
+    const installPresetName = requestedPreset ?? getExistingInstallPreset(cwd);
+    const withNewSkills =
+      options.withNewSkills ??
+      (installPresetName
+        ? INSTALL_PRESETS[installPresetName].withNewSkills
+        : false);
 
     // Vendors this update is allowed to touch. Migrations share the set the
     // reconcile step below uses (`link` at the end of this function), so a

@@ -6,4 +6,6 @@ export type UpdateOptions = {
   yes?: boolean;
   all?: boolean;
   vendor?: string;
+  /** Named install bundle to re-apply (all | engineer | researcher | marketing). */
+  preset?: string;
 };

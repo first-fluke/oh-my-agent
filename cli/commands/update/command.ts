@@ -1,9 +1,13 @@
-import type { Command } from "commander";
+import { type Command, Option } from "commander";
+import { INSTALL_PRESET_NAMES } from "../../platform/install-presets.js";
 import { runAction } from "../../utils/cli-framework.js";
 import { updateMcp } from "./mcp.js";
 import { update } from "./run.js";
 
 export { update } from "./run.js";
+
+const PRESET_OPTION_DESC =
+  "Install preset to re-apply and persist (all, engineer, researcher, marketing)";
 
 export function registerUpdate(program: Command): void {
   const command = program
@@ -21,6 +25,11 @@ export function registerUpdate(program: Command): void {
       "--vendor <vendors>",
       "Create/update specific vendors (comma-separated, e.g. claude,qwen)",
     )
+    .addOption(
+      new Option("--preset <name>", PRESET_OPTION_DESC).choices(
+        INSTALL_PRESET_NAMES,
+      ),
+    )
     .action(
       runAction(
         async (options: {
@@ -30,6 +39,7 @@ export function registerUpdate(program: Command): void {
           yes?: boolean;
           all?: boolean;
           vendor?: string;
+          preset?: string;
         }) => {
           const globalFlag = program.opts<{ global?: boolean }>().global;
           await update({
@@ -40,6 +50,7 @@ export function registerUpdate(program: Command): void {
             global: globalFlag,
             all: options.all,
             vendor: options.vendor,
+            preset: options.preset,
           });
         },
       ),
@@ -54,6 +65,11 @@ export function registerUpdate(program: Command): void {
     .option("--ci", "Run without prompts")
     .option("--all", "Update all supported project-scoped vendors")
     .option("--vendor <vendors>", "Update specific vendors (comma-separated)")
+    .addOption(
+      new Option("--preset <name>", PRESET_OPTION_DESC).choices(
+        INSTALL_PRESET_NAMES,
+      ),
+    )
     .action(
       runAction(async (_options, subcommand: Command) => {
         await updateMcp(subcommand.optsWithGlobals());

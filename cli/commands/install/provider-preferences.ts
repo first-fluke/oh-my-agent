@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import { isMap, parseDocument } from "yaml";
+import type { InstallPreset } from "../../platform/install-presets.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
 import {
   type HonchoConfig,
@@ -55,6 +56,7 @@ export async function promptProviders(
   nonInteractive: boolean,
   cleanup: () => void,
   options: ProviderInstallOptions = {},
+  preset?: Pick<InstallPreset, "codeIntelligence">,
 ): Promise<ProviderSelection> {
   const { doc } = readPreferences(root);
   const existing = ProvidersSchema.parse(
@@ -71,6 +73,7 @@ export async function promptProviders(
       code_intelligence:
         explicit.code_intelligence ??
         existing.code_intelligence ??
+        preset?.codeIntelligence ??
         PROVIDER_DEFAULTS.code_intelligence,
       semantic_memory:
         explicit.semantic_memory ??

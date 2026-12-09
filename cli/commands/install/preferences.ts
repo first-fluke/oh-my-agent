@@ -3,6 +3,10 @@ import { join } from "node:path";
 import * as p from "@clack/prompts";
 import { isMap, parseDocument } from "yaml";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
+import {
+  type InstallPresetName,
+  isInstallPresetName,
+} from "../../platform/install-presets.js";
 import { writeVendorsToConfig } from "../../platform/skills-installer.js";
 import type { CliVendor } from "../../types/index.js";
 import {
@@ -119,19 +123,38 @@ export function getExistingPreset(targetDir: string): string | null {
 }
 
 /**
- * Patch oma-config.yaml with selected language, model_preset, and vendors.
- * Preserve comments and settings outside the selected keys.
+ * Saved `preset:` bundle, from oma-config.yaml. Distinct from
+ * {@link getExistingPreset}, which reads the model preset (`model_preset`).
+ */
+export function getExistingInstallPreset(
+  targetDir: string,
+): InstallPresetName | null {
+  if (!hasSharedConfig(targetDir)) return null;
+  try {
+    const preset = loadUserConfig(targetDir).preset;
+    return isInstallPresetName(preset) ? preset : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Patch oma-config.yaml with selected language, model_preset, vendors, and the
+ * optional install preset. Preserve comments and settings outside the selected
+ * keys.
  */
 export function patchUserConfig(
   installRoot: string,
   language: string,
   modelPreset: string,
   vendors: CliVendor[],
+  installPreset?: InstallPresetName | null,
 ): void {
   const patched: [string, string][] = [
     ["language", language],
     ["model_preset", modelPreset],
   ];
+  if (installPreset) patched.push(["preset", installPreset]);
 
   savePreferences(
     installRoot,
@@ -139,6 +162,15 @@ export function patchUserConfig(
   );
   reconcileLocalOverlay(installRoot, patched);
   writeVendorsToConfig(installRoot, vendors);
+}
+
+/** Persist just the install bundle, preserving every other key and comment. */
+export function saveInstallPreset(
+  targetDir: string,
+  preset: InstallPresetName,
+): void {
+  savePreferences(targetDir, [[["preset"], preset]]);
+  reconcileLocalOverlay(targetDir, [["preset", preset]]);
 }
 
 /**

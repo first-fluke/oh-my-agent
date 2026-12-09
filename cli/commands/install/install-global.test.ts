@@ -250,6 +250,7 @@ import {
   _resetInstallContext,
   setInstallContext,
 } from "../../platform/install-context.js";
+import { INSTALL_PRESETS } from "../../platform/install-presets.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { install } from "../install/run.js";
 import { link } from "../link/run.js";
@@ -379,6 +380,25 @@ describe("install --global: _install.json schema and meta", () => {
       expect(installed).toContain("oma-unslop");
       expect(skillsState.installWorkflows).toHaveBeenCalledOnce();
       expect(skillsState.installAgents).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(["engineer", "researcher", "marketing"] as const)(
+    "installs the %s bundle under --yes and persists it for update",
+    async (preset) => {
+      await install({ yes: true, preset });
+
+      expect(
+        skillsState.installSkill.mock.calls.map((args) => args[1]),
+      ).toEqual(INSTALL_PRESETS[preset].skills);
+      const configWrites = fsState.writeFileSync.mock.calls
+        .filter(
+          ([file]) => file === path.join(tmpDir, ".agents", "oma-config.yaml"),
+        )
+        .map(([, content]) => String(content));
+      expect(
+        configWrites.some((content) => content.includes(`preset: ${preset}`)),
+      ).toBe(true);
     },
   );
 

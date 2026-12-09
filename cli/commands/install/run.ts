@@ -25,6 +25,12 @@ import {
   getInstallRoot,
 } from "../../platform/install-context.js";
 import {
+  INSTALL_PRESETS,
+  type InstallPreset,
+  type InstallPresetName,
+  resolveInstallPresetName,
+} from "../../platform/install-presets.js";
+import {
   getLocalVersion,
   readVersionInstallMode,
   saveLocalVersion,
@@ -73,11 +79,16 @@ import {
   renderInstallManifestSummary,
 } from "./install-summary.js";
 import { persistInstallPreferences } from "./persist-preferences.js";
-import { resolveInstallLanguage } from "./preferences.js";
+import {
+  getExistingInstallPreset,
+  resolveInstallLanguage,
+} from "./preferences.js";
 import {
   promptBackendVariant,
   promptDevToolsBrowsers,
+  promptInstallPreset,
   promptModelPreset,
+  promptPresetSkills,
   promptProjectSkills,
   promptVendors,
   selectClisWithConsent,
@@ -96,6 +107,7 @@ export {
   isNonInteractive,
 } from "./environment.js";
 export {
+  getExistingInstallPreset,
   getExistingLanguage,
   getExistingPreset,
   scanLanguages,
@@ -308,6 +320,22 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
     const language = resolveInstallLanguage(installRoot);
 
+    // Preset first: it seeds the individual axis prompts below, which remain
+    // overridable. An explicit legacy skill-only value stays skill-only; an
+    // absent flag falls back to the saved bundle (or today's defaults).
+    const presetName: InstallPresetName | undefined =
+      options.preset !== undefined
+        ? resolveInstallPresetName(options.preset, undefined)
+        : nonInteractive
+          ? resolveInstallPresetName(
+              undefined,
+              getExistingInstallPreset(installRoot),
+            )
+          : await promptInstallPreset(installRoot, cleanup);
+    const installPreset: InstallPreset | undefined = presetName
+      ? INSTALL_PRESETS[presetName]
+      : undefined;
+
     const vendors = await promptVendors(installRoot, nonInteractive);
 
     const providerSelection = await promptProviders(
@@ -315,12 +343,14 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       nonInteractive,
       cleanup,
       options,
+      installPreset,
     );
 
     const devToolsBrowsers = await promptDevToolsBrowsers(
       nonInteractive,
       cleanup,
       loadDevToolsBrowsers(installRoot),
+      installPreset?.devToolsBrowsers,
     );
 
     await ensureAsideInstalled(devToolsBrowsers);
@@ -333,8 +363,11 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       cleanup,
     );
 
-    const selectedSkills =
-      presetSkills ?? (await promptProjectSkills(nonInteractive));
+    // A bundle still offers the skill override in interactive mode; a legacy
+    // skill-only `--preset` is an explicit answer and keeps its old behavior.
+    const selectedSkills = installPreset
+      ? await promptPresetSkills(installPreset, nonInteractive)
+      : (presetSkills ?? (await promptProjectSkills(nonInteractive)));
 
     const variantSelections = await promptBackendVariant(
       selectedSkills,
@@ -402,6 +435,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           vendors: configuredVendors,
           devToolsBrowsers,
           providers: providerSelection,
+          installPreset: presetName,
         });
 
         if (loadProviders(installRoot).semantic_memory === "agentmemory") {

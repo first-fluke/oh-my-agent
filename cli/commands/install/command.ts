@@ -1,5 +1,6 @@
 import { type Command, Option } from "commander";
 import { PRESETS } from "../../constants/index.js";
+import { INSTALL_PRESET_NAMES } from "../../platform/install-presets.js";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
 import { runAction } from "../../utils/cli-framework.js";
 import type { InstallOptions } from "./environment.js";
@@ -9,6 +10,14 @@ export { install } from "./run.js";
 
 const YES_FLAG_DESC =
   "Skip prompts and use defaults (also honors OMA_YES=1 and CI=true)";
+
+/** Role bundles first; legacy skill-only presets stay accepted. */
+const PRESET_CHOICES = [
+  ...INSTALL_PRESET_NAMES,
+  ...Object.keys(PRESETS).filter(
+    (name) => !(INSTALL_PRESET_NAMES as readonly string[]).includes(name),
+  ),
+];
 
 /** Root-level `-y/--yes` is defined once on `program`; read it for subcommands too. */
 export function resolveInstallYesFlag(
@@ -35,8 +44,8 @@ export function registerInstall(program: Command): void {
     .addOption(
       new Option(
         "--preset <name>",
-        "Skill preset (overrides project prompt; default: all with --yes/CI)",
-      ).choices(Object.keys(PRESETS)),
+        "Skill preset; default: all with --yes/CI. Role bundles all, engineer, researcher, marketing, plus legacy skill presets; overrides the interactive prompts",
+      ).choices(PRESET_CHOICES),
     )
     .addOption(
       new Option(
