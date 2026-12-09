@@ -338,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-También puedes definir `deadline` como una marca de tiempo ISO con zona horaria. Los comandos `oma agent spawn`, `parallel`, `review`, `resume`, `begin` y `verify` también aceptan `--timeout-seconds` o `--deadline`. El deadline más temprano persiste entre reintentos y reanudaciones; la preparación y las comprobaciones consumen el mismo presupuesto. Una cancelación o un tiempo agotado bloquea la ejecución posterior de esa sesión. Los agentes nativos del proveedor, los workers de Orca y los trabajos de shell fuera de la CLI gestionada necesitan los controles de su propio host. Consulta [Presupuesto de ejecución de sesión](/docs/guide/configuration-reference#session-execution-budget) para el alcance y la retención de artefactos.
+También puedes definir `deadline` como una marca de tiempo ISO con zona horaria. Los comandos `oma agent spawn`, `review`, `resume`, `begin` y `verify` también aceptan `--timeout-seconds` o `--deadline`. El deadline más temprano persiste entre reintentos y reanudaciones; la preparación y las comprobaciones consumen el mismo presupuesto. Una cancelación o un tiempo agotado bloquea la ejecución posterior de esa sesión. Los agentes nativos del proveedor, los workers de Orca y los trabajos de shell fuera de la CLI gestionada necesitan los controles de su propio host. Consulta [Presupuesto de ejecución de sesión](/docs/guide/configuration-reference#session-execution-budget) para el alcance y la retención de artefactos.
 
 ---
 

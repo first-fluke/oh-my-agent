@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: inline parallelle modus {#agentparallel-inline-parallel-mode}
-
-Voor een overzichtelijkere syntax die het beheer van backgroundprocessen automatisch afhandelt:
-
-### Syntax
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Voorbeelden
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-De vlag `--inline` parseert elk argument `agent:task`. Voeg een derde, door dubbele punten gescheiden pad (`agent:task:workspace`) toe wanneer de taak een specifieke werkruimte nodig heeft. Zonder `--inline` geef je een YAML-taskbestand door met `{tasks: [{id?, agent, task, workspace?}]}`. `--session-id` koppelt de resultaten aan een bestaande sessie en aan de task-ID's uit het YAML-bestand.
-
----
-
 ## Multi-CLI-configuratie
 
 oh-my-agent routeert elke agent via `model_preset` in `.agents/oma-config.yaml` naar de passende CLI. Kies een ingebouwde preset voor de vendor die je gebruikt en overschrijf eventueel individuele agenten.
@@ -169,7 +135,6 @@ Binnen [Orca](https://github.com/stablyai/orca) houdt oma de inhoud van een run 
 | Dispatch | Native subagent als de vendor overeenkomt, anders `oma agent spawn` | Elke agent is een Orca-worker: `orca orchestration worker-start --agent <vendor>`, met `--model` en `--effort` wanneer de configuratie een model vastlegt. Elke vendor die Orca heeft geïnstalleerd kan een rol uitvoeren |
 | Taakstatus | `task-board-*.md`- en `progress-*.md`-bestanden | Orca Tasks, aangemaakt met `orca orchestration task-create --deps` |
 | Wachten | Voltooiingsmeldingen, of pollen van `oma agent status` en voortgangsbestanden | De coördinator beëindigt zijn beurt; Orca wekt hem wanneer een worker `worker_done` stuurt of een vraag stelt. Geen polling |
-| Live-weergave | `oma dashboard` | De workerlijst van Orca zelf |
 | Bewijs | Bonnen van `oma agent begin`/`verify`/`finish` | Ongewijzigd. Elke worker voert die commando's zelf uit, en de bon legt de vendor van de worker vast |
 | Alleen-lezen reviewers | `oma agent spawn --read-only` | Alleen via instructie: de spec van de worker zegt "do not edit files" |
 | Kosten- en tijdslimieten | `session.quota_cap`, `session.execution` | Niet toegepast. Beide tellen alleen `oma agent spawn`-runs |
@@ -213,45 +178,6 @@ Dezelfde dispatchregel geldt voor alle vendors:
 
 ## Agenten monitoren
 
-### Terminaldashboard
-
-```bash
-oma dashboard terminal
-```
-
-Toont een live tabel met:
-- Sessie-ID en algemene status
-- Status per agent (running, completed, failed)
-- Beurtenaantallen
-- Laatste activiteit uit progressbestanden
-- Verstreken tijd
-
-Het dashboard bewaakt `.agents/state/memories/` op realtime updates. Het ververst wanneer agenten voortgang schrijven.
-
-### Webdashboard
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Mogelijkheden:
-- Realtime updates via WebSocket
-- Automatisch opnieuw verbinden na verbroken verbindingen
-- Gekleurde statusindicatoren voor agenten
-- Activity-log streaming uit progress- en resultaatbestanden
-- Sessiegeschiedenis
-
-### Aanbevolen terminalindeling
-
-Gebruik 3 terminals voor goed zicht:
-
-| Terminal | Uitvoeren | Doel |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | Live monitoring |
-| 2 | `oma agent spawn …` of `oma agent parallel …` | Commando's om agenten te spawnen |
-| 3 | Tests, buildlogs, git | Verificatie en git-bewerkingen |
-
 ### Individuele agentstatus controleren
 
 ```bash
@@ -273,7 +199,6 @@ Sessie-ID's groeperen agenten die aan dezelfde feature werken. Best practices:
 
 Sessie-ID's bepalen:
 - welke rungebonden geheugenbestanden agenten lezen en schrijven (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`);
-- wat het dashboard bewaakt;
 - hoe resultaten in het eindrapport worden gegroepeerd.
 
 ---
@@ -284,7 +209,7 @@ Sessie-ID's bepalen:
 
 1. **Leg API-contracten eerst vast.** Draai `/plan` vóór je implementatieagenten spawnt, zodat frontend- en backendagenten endpoints, request/response-schema's en foutformaten delen.
 
-2. **Gebruik één sessie-ID per feature.** Zo blijven agentoutput en dashboardmonitoring samenhangend.
+2. **Gebruik één sessie-ID per feature.** Zo blijft agentoutput gegroepeerd.
 
 3. **Wijs aparte werkruimtes toe.** Gebruik altijd `-w` om agenten te isoleren:
    ```bash
@@ -292,7 +217,7 @@ Sessie-ID's bepalen:
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Monitor actief.** Open een dashboardterminal om problemen vroeg te zien; een falende agent verspilt beurten als je hem niet snel opmerkt.
+4. **Monitor actief.** Controleer `oma agent status` om problemen vroeg te zien; een falende agent verspilt beurten als je hem niet snel opmerkt.
 
 5. **Draai QA na implementatie.** Spawn de QA-agent sequentieel wanneer alle implementatieagenten klaar zijn:
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Draai het dashboard in een tweede terminal terwijl de agenten werken. Het blijft draaien tot je op Ctrl+C drukt, dus plak het niet in dezelfde shell als de spawncommando's:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## Zie ook
 
 - [Agentresultaten en hervatten](../guide/agent-results-and-resume.md): runreceipts, claims en `oma agent resume`
-- [Dashboardmonitoring](../guide/dashboard-monitoring.md)
 - [Gids voor multi-agentprojecten](../guide/multi-agent-project.md)
 - [Modellen per agent](../guide/per-agent-models.md)
 - [De workflow /work](./workflows.md#work)

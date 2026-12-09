@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ Generowany przez workflow `/plan`. Zawiera uporządkowany podział zadania z prz
 
 Aktywne pliki stanu workflowów trwałych. Te pliki JSON istnieją tylko, gdy trwa workflow. Ich usunięcie (albo powiedzenie „workflow done”) wyłącza workflow.
 
-Podkatalog `state/memories/` jest kanonicznym magazynem pamięci koordynacji: przechowuje stan sesji orkiestratora, tablicę zadań, pliki postępu i wyników poszczególnych agentów, metryki sesji oraz telemetrię kosztów. Dashboardy obserwują tę ścieżkę, a CLI rozstrzyga ją jako pierwszą (starsze projekty przechodzą do starszej lokalizacji `.serena/memories/`). Zobacz [`.agents/state/memories/: stan runtime'u](#agentsstatememories-runtime-state) poniżej.
+Podkatalog `state/memories/` jest kanonicznym magazynem pamięci koordynacji: przechowuje stan sesji orkiestratora, tablicę zadań, pliki postępu i wyników poszczególnych agentów, metryki sesji oraz telemetrię kosztów. CLI rozstrzyga tę ścieżkę jako pierwszą (starsze projekty przechodzą do starszej lokalizacji `.serena/memories/`). Zobacz [`.agents/state/memories/: stan runtime'u](#agentsstatememories-runtime-state) poniżej.
 
 ### results/ {#results}
 
-Pliki wyników agentów. Ukończeni agenci tworzą je ze statusem (completed/failed), podsumowaniem, listą zmienionych plików i checklistą kryteriów akceptacji. Orkiestrator odczytuje je podczas zbierania wyników, a dashboardy używają ich do monitorowania.
+Pliki wyników agentów. Ukończeni agenci tworzą je ze statusem (completed/failed), podsumowaniem, listą zmienionych plików i checklistą kryteriów akceptacji. Orkiestrator odczytuje je podczas zbierania wyników.
 
 ### mcp.json {#mcpjson}
 
@@ -472,7 +471,7 @@ Definicje subagentów sformatowane dla narzędzia Agent Claude Code, generowane 
 
 ## .agents/state/memories/: stan runtime'u {#agentsstatememories-runtime-state}
 
-Tu agenci zapisują postęp podczas sesji orkiestracji. To kanoniczny magazyn pamięci koordynacji; CLI rozstrzyga tę ścieżkę jako pierwszą i przechodzi do starszej lokalizacji `.serena/memories/` w projektach utworzonych przed zmianą. Pliki sesji i tablicy zadań zawierają identyfikator sesji; pliki postępu i wyników zawierają identyfikatory agenta, zadania, uruchomienia i sesji. Dashboardy obserwują ten katalog w czasie rzeczywistym.
+Tu agenci zapisują postęp podczas sesji orkiestracji. To kanoniczny magazyn pamięci koordynacji; CLI rozstrzyga tę ścieżkę jako pierwszą i przechodzi do starszej lokalizacji `.serena/memories/` w projektach utworzonych przed zmianą. Pliki sesji i tablicy zadań zawierają identyfikator sesji; pliki postępu i wyników zawierają identyfikatory agenta, zadania, uruchomienia i sesji.
 
 | Plik | Właściciel | Cel |
 |------|-------|---------|

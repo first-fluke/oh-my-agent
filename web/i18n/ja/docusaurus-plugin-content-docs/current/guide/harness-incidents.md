@@ -33,7 +33,7 @@ oma harness incident scan --json
 oma harness incident scan --skeleton <run-id> > incidents/run-failure.json
 ```
 
-1. `oma harness incident scan` は、ステータスが `failed`、`blocked`、`partial` の追跡済み実行を一覧表示し、すでにキャプチャしたインシデントが `source.runId` で参照している実行は除外します。`--limit <n>` で一覧の件数を制限できます。実行は、OMA プロファイルの状態ディレクトリにあるプロジェクトの実行記録から取得されます（デフォルトは `~/.oma/u/0/projects/<project-id>/agent-runs/` で、`<project-id>` は正規化したプロジェクトパスの SHA-256 です。`OMA_STATE_HOME` と `OMA_PROFILE` でルートとプロファイルを変更できます）。`oma agent spawn` と `oma agent parallel` は、各実行ログの末尾 64 KiB を実行記録の隣に `<run-id>.output.txt` として保存します。
+1. `oma harness incident scan` は、ステータスが `failed`、`blocked`、`partial` の追跡済み実行を一覧表示し、すでにキャプチャしたインシデントが `source.runId` で参照している実行は除外します。`--limit <n>` で一覧の件数を制限できます。実行は、OMA プロファイルの状態ディレクトリにあるプロジェクトの実行記録から取得されます（デフォルトは `~/.oma/u/0/projects/<project-id>/agent-runs/` で、`<project-id>` は正規化したプロジェクトパスの SHA-256 です。`OMA_STATE_HOME` と `OMA_PROFILE` でルートとプロファイルを変更できます）。`oma agent spawn` は、各実行ログの末尾 64 KiB を実行記録の隣に `<run-id>.output.txt` として保存します。
 2. `--skeleton <run-id>` は仕様を出力します。id、エージェント、元の実行、観測した失敗、終了コード、そしてランナーが保存していた場合はエージェント出力の末尾が含まれます。`expected_checks` は `TODO` のまま残ります。正しい動作はスキャンが決められない判断だからです。
 3. プレースホルダーのチェックを置き換えます。インシデントを実行可能にするには、実行前の状態のタスクファイルのコピーを指す `"initial_workspace": "<dir>"` も追加します。これがなくてもインシデントのキャプチャと昇格はできますが、`incident export` と `reproduce` は `Cannot export a runnable regression: initial workspace evidence is missing` で停止します。
 4. `--run <run-id>` を付けてキャプチャすると、実行のプロンプト、識別情報、ワークスペースのフィンガープリントが保持されます。仕様に観察結果がない場合、`capture --run` は保存された出力を観察結果として取り込み、`incident promote` はそこから導出したフィクスチャをその出力で検証できます。

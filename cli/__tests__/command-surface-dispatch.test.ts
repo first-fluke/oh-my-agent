@@ -121,7 +121,7 @@ describe("actual CLI command surface dispatch", () => {
       expect(surface.showHelp([...path.split(" "), "--help"]), path).toBe(true);
     }
     expect(surface.showHelp(["help"])).toBe(true);
-    for (const path of ["schedule", "search", "image", "dashboard"]) {
+    for (const path of ["schedule", "search", "image"]) {
       expect(surface.showHelp(path.split(" ")), path).toBe(true);
     }
   });

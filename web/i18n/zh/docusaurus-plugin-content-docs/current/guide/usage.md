@@ -1,7 +1,7 @@
 ---
 title: 使用指南
 sidebar_label: 使用 OMA
-description: OMA 使用指南，涵盖以读者为先的任务选择、单技能与多领域示例、工作流、自动检测、技能包、CLI 并行执行、仪表盘、默认值和故障恢复。
+description: OMA 使用指南，涵盖以读者为先的任务选择、单技能与多领域示例、工作流、自动检测、技能包、CLI 并行执行、默认值和故障恢复。
 ---
 
 # 如何使用 oh-my-agent
@@ -22,7 +22,6 @@ description: OMA 使用指南，涵盖以读者为先的任务选择、单技能
 | 单个领域内的一处修改 | 普通提示（技能路由） | [单技能](./single-skill.md) |
 | 跨 API、UI、移动端或数据库的功能 | `/work` | [多智能体项目](./multi-agent-project.md) |
 | 带错误消息的 bug | `/debug`，附上错误和复现步骤 | [Bug 修复](./bug-fixing.md) |
-| 在智能体运行时观察它们 | `oma dashboard terminal` | [仪表盘监控](./dashboard-monitoring.md) |
 | 审计或恢复智能体结果 | `oma agent resume SESSION_ID --dry-run` | [结果与恢复](./agent-results-and-resume.md) |
 | 查找或迁移 OMA 文档 | `oma docs migrate --dry-run` | [产物布局](./artifact-layout.md) |
 | 出现了故障 | `oma doctor --json` | [故障排查](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ oma stats get
 
 ---
 
-## 仪表盘设置 {#dashboard-setup}
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-两个命令都会监视当前目录下 `.agents/state/memories/` 中的进度，以及 `.agents/results/` 中的 `result-*.md` 报告。传入 `--project-root <path>` 可监视其他项目。设置 `MEMORIES_DIR` 会让仪表盘只盯着这一个自定义目录。智能体表格有四列：
-
-| 列 | 来源 |
-|--------|--------|
-| Agent | `task-board.md`，或在记忆文件中发现的智能体名称 |
-| Status | 终端符号：● 运行中（绿色）、✓ 已完成（青色）、✗ 失败（红色）、○ 阻塞（黄色）、◌ 等待中（暗色） |
-| Turn | 智能体 `progress-<agent>*.md` 文件中的 `turn: N` |
-| Task | 任务板或智能体文件中的任务文本 |
-
-表格下方，两个仪表盘都会列出最近修改的五个记忆文件中的最新活动。布局、数据来源和恢复步骤见[仪表盘监控](./dashboard-monitoring.md)。
-
----
-
 ## 核心概念解释 {#key-concepts-explained}
 
 ### 渐进式披露 {#progressive-disclosure}
@@ -404,7 +379,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 
 3. **启动实现智能体前锁定 API 契约。** 先运行 `/plan`，让前端和后端智能体对端点形状达成一致。
 
-4. **主动监控。** 打开仪表盘终端，尽早发现失败的智能体，不要等所有智能体结束后才发现问题。
+4. **主动监控。** 查看 `oma agent status`，尽早发现失败的智能体，不要等所有智能体结束后才发现问题。
 
 5. **通过重新启动进行迭代。** 如果智能体输出不正确，带上原始任务和修正上下文重新启动，不要从头开始。
 
@@ -429,8 +404,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | IDE 中未检测到技能 | `.agents/skills/` 缺失或没有 `SKILL.md` 文件 | 运行安装器（`bunx oh-my-agent@latest`），检查 `.claude/skills/` 中的符号链接，然后重启 IDE |
 | 启动时找不到 CLI | 选定的 AI CLI 未安装或不在 `PATH` 中 | 运行 `which <selected-cli>`（例如 `claude`、`codex`、`agy`、`qwen` 或 `kiro-cli`），打开新 shell，或按照安装指南安装 |
 | 智能体生成互相冲突的代码 | 未隔离工作区 | 使用独立工作区：`-w ./apps/api`、`-w ./apps/web` |
-| 仪表盘显示“No agents detected yet” | 智能体尚未写入记忆，或仪表盘监视的是另一个目录 | 等待第一个进度文件出现；在项目根目录运行，或传入 `--project-root <path>` |
-| `oma dashboard web` 退出并提示“port 9847 is already in use” | 其他进程占用了该端口 | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA 报告有 50 多个问题 | 大型代码库的首次审查通常如此 | 优先处理 CRITICAL 和 HIGH 严重性问题。将 MEDIUM/LOW 记录到后续迭代。 |
 | 仅提及某个持久化模式的名称却启动了该模式 | 提示在问题或代码块之外提到了 `oma-mode`、`ultrawork` 或 `work mode` | 输入“workflow done”以释放该模式。建议反馈误触发以便持续改进。 |
 | 持久化工作流无法停止 | 状态文件仍然存在 | 在聊天中说“workflow done”，或从 `.agents/state/` 手动删除状态文件 |
@@ -446,7 +419,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 - 单个领域内的一处修改：[单技能](./single-skill.md)
 - 跨多个领域的功能：[多智能体项目](./multi-agent-project.md)
 - 带错误消息的 bug：[Bug 修复](./bug-fixing.md)
-- 观察一次运行：[仪表盘监控](./dashboard-monitoring.md)
 - 审计或恢复智能体结果：[结果与恢复](./agent-results-and-resume.md)
 - 查找或迁移 OMA 文档：[产物布局](./artifact-layout.md)
 - 出现了故障：[故障排查](./troubleshooting.md)

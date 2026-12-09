@@ -588,7 +588,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 **Khi nào sử dụng:** Tóm tắt một ngày hoặc kỳ hoạt động làm việc, hiểu luồng công việc qua nhiều công cụ AI, phân tích mẫu chuyển đổi công cụ giữa các session, chuẩn bị standup hàng ngày / retro hàng tuần / nhật ký công việc.
 
-**Khi nào KHÔNG sử dụng:** Hồi tưởng thay đổi mã dựa trên commit Git (dùng `oma retro`), giám sát agent theo thời gian thực (dùng `oma dashboard terminal`), chỉ số năng suất (dùng `oma stats get`).
+**Khi nào KHÔNG sử dụng:** Hồi tưởng thay đổi mã dựa trên commit Git (dùng `oma retro`), giám sát agent theo thời gian thực (dùng `oma agent status`), chỉ số năng suất (dùng `oma stats get`).
 
 **Quy trình:**
 1. Phân giải ngày hoặc cửa sổ thời gian từ đầu vào ngôn ngữ tự nhiên (today, yesterday, last Monday, ngày cụ thể)
@@ -1034,8 +1034,6 @@ Công cụ bộ nhớ có thể cấu hình. Mặc định agent đọc và ghi 
 }
 ```
 
-Dashboard (`oma dashboard terminal` và `oma dashboard web`) theo dõi các file bộ nhớ này để giám sát thời gian thực.
-
 ---
 
 ## Liên quan {#related}
@@ -1045,4 +1043,3 @@ Dashboard (`oma dashboard terminal` và `oma dashboard web`) theo dõi các file
 - [Thực thi song song](./parallel-execution.md)
 - [Kết quả agent và resume](../guide/agent-results-and-resume.md): vòng đời `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Model theo agent](../guide/per-agent-models.md)
-- [Giám sát dashboard](../guide/dashboard-monitoring.md)

@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: инлайн-режим {#agentparallel-inline-parallel-mode}
-
-Для более краткого синтаксиса, который автоматически управляет фоновыми процессами:
-
-### Синтаксис
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Примеры
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-Флаг `--inline` разбирает каждый аргумент `agent:task`. Если задаче нужен определённый workspace, добавьте третий путь через двоеточие: `agent:task:workspace`. Без `--inline` передайте YAML-файл задач с `{tasks: [{id?, agent, task, workspace?}]}`. Флаг `--session-id` привязывает результаты к существующей сессии и к ID задач из YAML-файла.
-
----
-
 ## Мульти-CLI конфигурация {#multi-cli-configuration}
 
 oh-my-agent направляет каждого агента в подходящий CLI через `model_preset` в `.agents/oma-config.yaml`. Выберите встроенный пресет для своего вендора и при необходимости переопределите отдельных агентов.
@@ -169,7 +135,6 @@ agents:
 | Dispatch | Нативный субагент, если вендор совпадает, иначе `oma agent spawn` | Каждый агент — воркер Orca: `orca orchestration worker-start --agent <vendor>`, с `--model` и `--effort`, если конфигурация закрепляет модель. Роль может выполнять любой вендор, установленный в Orca |
 | Состояние задач | Файлы `task-board-*.md` и `progress-*.md` | Задачи Orca, созданные через `orca orchestration task-create --deps` |
 | Ожидание | Уведомления о завершении либо опрос `oma agent status` и файлов прогресса | Координатор завершает ход; Orca будит его, когда воркер отправляет `worker_done` или задаёт вопрос. Без опроса |
-| Просмотр в реальном времени | `oma dashboard` | Собственный список воркеров Orca |
 | Доказательства | Квитанции `oma agent begin`/`verify`/`finish` | Без изменений. Каждый воркер сам выполняет эти команды, а квитанция фиксирует вендора воркера |
 | Ревьюеры только для чтения | `oma agent spawn --read-only` | Только инструкцией: в спецификации воркера сказано «do not edit files» |
 | Лимиты стоимости и времени | `session.quota_cap`, `session.execution` | Не применяются. Оба учитывают только запуски `oma agent spawn` |
@@ -213,45 +178,6 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 
 ## Мониторинг агентов {#monitoring-agents}
 
-### Терминальный дашборд {#terminal-dashboard}
-
-```bash
-oma dashboard terminal
-```
-
-Показывает живую таблицу с:
-- ID сессии и общим статусом
-- статусом каждого агента (running, completed, failed)
-- количеством ходов
-- последней активностью из progress-файлов
-- прошедшим временем
-
-Дашборд наблюдает за `.agents/state/memories/` и обновляется по мере записи progress-файлов агентами.
-
-### Веб-дашборд {#web-dashboard}
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Возможности:
-- обновления в реальном времени через WebSocket
-- автоматическое переподключение при потере соединения
-- цветные индикаторы статусов агентов
-- поток журнала активности из progress и result-файлов
-- история сессий
-
-### Рекомендуемая раскладка терминалов {#recommended-terminal-layout}
-
-Для наглядности используйте 3 терминала:
-
-| Терминал | Что запускать | Назначение |
-|----------|---------------|------------|
-| 1 | `oma dashboard terminal` | Мониторинг в реальном времени |
-| 2 | `oma agent spawn …` или `oma agent parallel …` | Команды запуска агентов |
-| 3 | Тесты, логи сборки, git | Проверка и операции git |
-
 ### Проверка статуса отдельного агента {#checking-individual-agent-status}
 
 ```bash
@@ -273,7 +199,6 @@ ID сессий группируют агентов, работающих над
 
 ID сессии определяет:
 - какие run-scoped файлы памяти агенты читают и записывают (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`)
-- что отслеживает дашборд
 - как группируются результаты в итоговом отчёте
 
 ---
@@ -284,7 +209,7 @@ ID сессии определяет:
 
 1. **Сначала зафиксируйте API-контракты.** Запустите `/plan` до запуска агентов реализации, чтобы фронтенд- и бэкенд-агенты согласовали эндпоинты, схемы запросов и ответов и форматы ошибок.
 
-2. **Используйте один ID сессии на фичу.** Так результаты агентов остаются сгруппированными, а мониторинг через дашборд — согласованным.
+2. **Используйте один ID сессии на фичу.** Так результаты агентов остаются сгруппированными.
 
 3. **Назначайте отдельные рабочие пространства.** Всегда используйте `-w` для изоляции агентов:
    ```bash
@@ -292,7 +217,7 @@ ID сессии определяет:
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Активно отслеживайте работу.** Откройте терминал с дашбордом, чтобы рано замечать проблемы. Сбойный агент тратит ходы впустую, если его вовремя не заметить.
+4. **Активно отслеживайте работу.** Проверяйте `oma agent status`, чтобы рано замечать проблемы. Сбойный агент тратит ходы впустую, если его вовремя не заметить.
 
 5. **Запускайте QA после реализации.** Запускайте QA-агента последовательно, после завершения всех агентов реализации:
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Запустите дашборд во втором терминале, пока агенты работают. Дашборд не завершается, пока вы не нажмёте Ctrl+C, поэтому не вставляйте эту команду в ту же оболочку, что и команды запуска агентов:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## См. также {#see-also}
 
 - [Результаты агентов и возобновление](../guide/agent-results-and-resume.md): квитанции запусков, claims и `oma agent resume`
-- [Мониторинг через дашборд](../guide/dashboard-monitoring.md)
 - [Руководство по мультиагентному проекту](../guide/multi-agent-project.md)
 - [Модели по агентам](../guide/per-agent-models.md)
 - [Рабочий процесс /work](./workflows.md#work)

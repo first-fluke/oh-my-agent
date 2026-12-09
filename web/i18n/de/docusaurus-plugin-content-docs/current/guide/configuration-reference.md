@@ -189,7 +189,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Die Befehle `oma agent spawn`, `parallel`, `review`, `resume`, `begin` und `verify` akzeptieren `--timeout-seconds` oder `--deadline`. Vorbereitung, Ausführung, Wiederholungsversuche und Prüfungen teilen sich eine gemeinsame absolute Frist. Die früheste konfigurierte, geerbte oder persistierte Frist gewinnt; Wiederholungsversuche und Fortsetzungen setzen die Uhr nicht zurück. Lassen Sie `session.execution` und beide Flags weg, um diese Dimension unbegrenzt zu lassen, sofern der Elternprozess keine Frist vorgegeben hat.
+Die Befehle `oma agent spawn`, `review`, `resume`, `begin` und `verify` akzeptieren `--timeout-seconds` oder `--deadline`. Vorbereitung, Ausführung, Wiederholungsversuche und Prüfungen teilen sich eine gemeinsame absolute Frist. Die früheste konfigurierte, geerbte oder persistierte Frist gewinnt; Wiederholungsversuche und Fortsetzungen setzen die Uhr nicht zurück. Lassen Sie `session.execution` und beide Flags weg, um diese Dimension unbegrenzt zu lassen, sofern der Elternprozess keine Frist vorgegeben hat.
 
 Der Ausführungsverlauf wird unter `.agents/state/executions/` aufbewahrt. Abbruch oder Zeitüberschreitung blockiert jede weitere Ausführung in dieser Sitzung und protokolliert den Stoppgrund. Diese Kontrollen decken Prozesse ab, die über den verwalteten CLI-Pfad gestartet wurden. Native Vendor-Agenten und beliebige Shell-Jobs benötigen den Abbruchmechanismus ihres Hosts; CPU-, RAM- und Speicherlimits erfordern Provider-Unterstützung.
 

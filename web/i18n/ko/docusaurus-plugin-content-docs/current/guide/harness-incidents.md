@@ -33,7 +33,7 @@ oma harness incident scan --json
 oma harness incident scan --skeleton <run-id> > incidents/run-failure.json
 ```
 
-1. `oma harness incident scan`은 상태가 `failed`, `blocked`, `partial`인 추적 실행을 나열하고, 이미 캡처된 인시던트가 `source.runId`로 참조하는 실행은 제외합니다. `--limit <n>`으로 목록 길이를 제한합니다. 실행은 OMA 프로필 상태 디렉토리에 있는 프로젝트 실행 기록에서 가져옵니다(기본값은 `~/.oma/u/0/projects/<project-id>/agent-runs/`이며, `<project-id>`는 정규화된 프로젝트 경로의 SHA-256입니다. `OMA_STATE_HOME`과 `OMA_PROFILE`로 루트와 프로필을 바꿀 수 있습니다). `oma agent spawn`과 `oma agent parallel`은 각 실행 로그의 마지막 64 KiB를 실행 기록 옆에 `<run-id>.output.txt`로 보관합니다.
+1. `oma harness incident scan`은 상태가 `failed`, `blocked`, `partial`인 추적 실행을 나열하고, 이미 캡처된 인시던트가 `source.runId`로 참조하는 실행은 제외합니다. `--limit <n>`으로 목록 길이를 제한합니다. 실행은 OMA 프로필 상태 디렉토리에 있는 프로젝트 실행 기록에서 가져옵니다(기본값은 `~/.oma/u/0/projects/<project-id>/agent-runs/`이며, `<project-id>`는 정규화된 프로젝트 경로의 SHA-256입니다. `OMA_STATE_HOME`과 `OMA_PROFILE`로 루트와 프로필을 바꿀 수 있습니다). `oma agent spawn`은 각 실행 로그의 마지막 64 KiB를 실행 기록 옆에 `<run-id>.output.txt`로 보관합니다.
 2. `--skeleton <run-id>`는 id, 에이전트, 원본 실행, 관측된 실패, 종료 코드, 그리고 러너가 보존한 경우 에이전트 출력의 마지막 부분을 담은 사양을 출력합니다. `expected_checks`는 `TODO`로 남는데, 어떤 동작이 올바른지는 스캔이 내릴 수 없는 판단이기 때문입니다.
 3. 자리표시자 검사를 실제 검사로 바꿉니다. 인시던트를 실행 가능하게 만들려면 실행 전 상태의 태스크 파일 사본을 가리키는 `"initial_workspace": "<dir>"`도 추가하세요. 이 값이 없어도 인시던트를 캡처하고 승격할 수는 있지만, `incident export`와 `reproduce`는 `Cannot export a runnable regression: initial workspace evidence is missing` 오류로 중단됩니다.
 4. 실행의 프롬프트, 식별 정보, 워크스페이스 지문이 보존되도록 `--run <run-id>`로 캡처합니다. 사양에 관찰 결과가 생략되면 `capture --run`이 보존된 출력을 관찰 결과로 가져오고, `incident promote`는 여기서 파생한 픽스처를 그 출력으로 검증할 수 있습니다.

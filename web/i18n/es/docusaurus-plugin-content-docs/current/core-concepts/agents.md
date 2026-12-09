@@ -588,7 +588,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 **Cuándo usar:** Resumir la actividad de trabajo de un día o período, entender el flujo de trabajo a través de múltiples herramientas de IA, analizar patrones de cambio de herramientas entre sesiones, preparar standups diarios / retros semanales / registros de trabajo.
 
-**Cuándo NO usar:** Retrospectiva de cambios de código basada en commits de Git (usar `oma retro`), monitoreo en tiempo real de agentes (usar `oma dashboard terminal`), métricas de productividad (usar `oma stats get`).
+**Cuándo NO usar:** Retrospectiva de cambios de código basada en commits de Git (usar `oma retro`), monitoreo en tiempo real de agentes (usar `oma agent status`), métricas de productividad (usar `oma stats get`).
 
 **Proceso:**
 1. Resolver fecha o ventana de tiempo desde entrada en lenguaje natural (today, yesterday, last Monday, fecha explícita)
@@ -1034,8 +1034,6 @@ Las herramientas de memoria son configurables. Por defecto los agentes leen y es
 }
 ```
 
-Los dashboards (`oma dashboard terminal` y `oma dashboard web`) observan estos archivos de memoria para monitoreo en tiempo real.
-
 ---
 
 ## Relacionado {#related}
@@ -1045,4 +1043,3 @@ Los dashboards (`oma dashboard terminal` y `oma dashboard web`) observan estos a
 - [Ejecución en paralelo](./parallel-execution.md)
 - [Resultados y reanudación de agentes](../guide/agent-results-and-resume.md): el ciclo de vida `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Modelos por agente](../guide/per-agent-models.md)
-- [Monitoreo del dashboard](../guide/dashboard-monitoring.md)

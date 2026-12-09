@@ -1,7 +1,7 @@
 ---
 title: "ガイド: トラブルシューティング"
 sidebar_label: トラブルシューティング
-description: インストール、設定、ベンダー、フック、ダッシュボード、スケジュール、評価、エージェント結果の問題を、症状または正確なエラーメッセージから診断し、ソースに基づく確認方法と対処法を示します。
+description: インストール、設定、ベンダー、フック、スケジュール、評価、エージェント結果の問題を、症状または正確なエラーメッセージから診断し、ソースに基づく確認方法と対処法を示します。
 ---
 
 # トラブルシューティング
@@ -22,7 +22,6 @@ oma doctor --json
 | `oma install` または `oma update` がリリースをダウンロードできない | [インストールまたは更新でリリースをダウンロードできない](#an-install-or-update-cannot-download-the-release) |
 | ベンダー CLI またはモデルが起動しない | [ベンダーが起動しない](#a-vendor-does-not-start) |
 | フックはインストールされているが何も起きない | [フックはインストールされているが実行されない](#hooks-are-installed-but-do-not-run) |
-| ダッシュボードが空、切断される、または起動しない | [ダッシュボードが空、または切断される](#the-dashboard-is-empty-or-disconnected) |
 | スケジュールしたジョブがない、または失敗した | [スケジュールがない、または実行されない](#a-schedule-is-missing-or-did-not-run) |
 | スキル評価または最適化でカバレッジがないと報告される | [評価または最適化でカバレッジがないと報告される](#evaluation-or-optimization-reports-no-coverage) |
 | エージェント実行が検証、完了、再開できない | [結果を確定または再開できない](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ oma doctor --json
 | `Cannot verify a finished run; start a new run` | 実行の完了後に `oma agent verify` を実行した | `oma agent begin` で新しい実行を開始する |
 | `Choose a command, --required, or --affected` | `oma agent verify` に検証モードが指定されていない、または複数指定された | `--required`、`--affected PATH...`、`-- <argv>` のいずれか 1 つだけを使う |
 | `No complete test selection for affected paths: ...` | グラフにそのパスに対する完全なテスト選択がない | `--required` を使う |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` または `parallel` で開始した実行に対して `oma agent finish` を呼び出した | 注入されたパスに申告を書く。実行は親が確定する |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` で開始した実行に対して `oma agent finish` を呼び出した | 注入されたパスに申告を書く。実行は親が確定する |
 | `Resume requires a session plan with task contracts` | セッションにプランファイルがない | 再開はプランベースのセッションでのみ動作する。代わりにタスクを再度起動する |
 | `A resume coordinator already owns this session` | そのセッションに対する別の `oma agent resume` が実行中、またはそのリースが別のホストのもの | もう一方の再開が終わるのを待つ。同じホスト上で終了したプロセスが残したリースは自動で回収される |
 | `No graph-backed context found for <agent>` | そのエージェントのグラフコンテキストが存在しない | タスク定義を修正するか、プロジェクトに記載されたネイティブ検索の方法で続行する |
-| `Dashboard failed: port 9847 is already in use. ...` | 別のプロセスがダッシュボードのポートを使用している | `DASHBOARD_PORT=8080 oma dashboard web` を使うか、別のプロセスを停止する |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` が 1 から 65535 の整数ではない | 有効なポートを設定するか、設定を解除して 9847 を使う |
 | `Removed option <old>. Use <new>.` | 削除されたフラグの綴りをコマンドで使った | メッセージに示されたフラグを使う |
 | `Unknown command: ... Use oma --help.` | コマンドパスが削除された、または名前が変更された | `oma --help` または `oma describe` で現在のパスを確認する |
@@ -127,29 +125,6 @@ codex
 
 OMA が起動する Codex サブプロセスは、自身の管理対象の実行にバイパスフラグを渡します。これは、自分で開始した Codex セッションのフックを信頼するものではありません。[Codex フックの信頼設定](/docs/guide/codex-hook-trust)を参照してください。
 
-## ダッシュボードが空、または切断される {#the-dashboard-is-empty-or-disconnected}
-
-セッションファイルがあるプロジェクトから、ターミナルダッシュボードを起動します。
-
-```bash
-oma dashboard terminal
-```
-
-| 症状 | 原因 | 対処法 |
-|---------|-------|-----|
-| `No agents detected yet` | ワークフローが監視対象のメモリディレクトリにセッション、タスク、進捗ファイルをまだ書き込んでいない、またはダッシュボードが別のディレクトリを監視している | 最初の進捗ファイルを待つ。プロジェクトルートから実行するか、`--project-root <path>` を渡すか、`MEMORIES_DIR` を設定する |
-| 古い `.serena/memories/` ディレクトリのファイルが表示されない | ダッシュボードは `.agents/state/memories/` を読み込み、古いディレクトリは検索しない | ファイルがあるディレクトリを `MEMORIES_DIR` に設定する |
-| `oma dashboard web` が `port 9847 is already in use` で終了する | 別のプロセスがポートを使用している | 別の `DASHBOARD_PORT` を使う |
-| ダッシュボードを再起動した後も Web ページが Disconnected のまま | 起動のたびに新しいアクセストークンが作られるが、開いているタブは古いトークンを保持している | ページを再読み込みする |
-
-Web ダッシュボードはループバックにバインドし、URL を表示します。その URL を開いてください。ページは Web API と WebSocket 用のトークンを自身で保持しています。
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-ダッシュボードのその他のシグナルは[ダッシュボード監視](./dashboard-monitoring.md#troubleshooting-runbook)にあります。
-
 ## スケジュールがない、または実行されない {#a-schedule-is-missing-or-did-not-run}
 
 マニフェストとスケジューラーの状態を確認します。最初の 2 つのコマンドは読み取り専用で、残りの 2 つは状態を変更します。
@@ -204,6 +179,5 @@ oma agent resume SESSION_ID --dry-run
 ## 関連項目 {#see-also}
 
 - [OMA の使い方](./usage.md#troubleshooting): スキルや CLI の欠落、ワークスペースの競合などのセットアップの問題
-- [ダッシュボード監視](./dashboard-monitoring.md#troubleshooting-runbook): 停止、クラッシュ、切断されたダッシュボードのシグナル
 - [エージェントの結果と再開](./agent-results-and-resume.md): 実行記録、申告、復旧
 - [用語集](../getting-started/glossary.md): [実行記録と申告](../getting-started/glossary.md#run-record-and-claim) などの用語

@@ -30,7 +30,7 @@ Chọn lệnh nhỏ nhất đủ để trả lời câu hỏi của bạn. Mỗi
 | Lên lịch một agent định kỳ | `oma schedule create backend "<task>" --every 2h --dry-run` | Biểu thức cron đã resolve; không có gì được đăng ký cho đến khi bạn chạy lại mà không có `--dry-run`. |
 | Kiểm tra chất lượng skill hoặc harness | `oma skill lint` hoặc `oma skill audit` | Các báo cáo offline; xem [Chọn lệnh skill hoặc harness](#choosing-a-skill-or-harness-command) trước khi dùng bất kỳ lệnh nào gọi model. |
 
-Các tên chuẩn bên dưới lấy từ `oma describe`. Chỉ các đường dẫn phân tách bằng dấu cách này được chấp nhận: các cách viết cũ như `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, dạng dấu hai chấm như `agent:parallel`, và các tên ngắn `viz`, `s`, `img` đều thất bại với `Unknown command` hoặc `Unexpected argument`. Xem [Bí danh và cách viết đã bị loại bỏ](#aliases).
+Các tên chuẩn bên dưới lấy từ `oma describe`. Chỉ các đường dẫn phân tách bằng dấu cách này được chấp nhận: các cách viết cũ như `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, dạng dấu hai chấm như `agent:spawn`, và các tên ngắn `viz`, `s`, `img` đều thất bại với `Unknown command` hoặc `Unexpected argument`. Xem [Bí danh và cách viết đã bị loại bỏ](#aliases).
 
 ## Bề mặt lệnh hiện tại
 
@@ -69,19 +69,18 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Các process khác của OMA gọi một vài entry point nội bộ (`agent parallel-supervisor`, `hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Chúng vẫn chạy, nhưng help và `oma describe` ẩn chúng đi; bạn không cần chạy chúng bằng tay.
+Các process khác của OMA gọi một vài entry point nội bộ (`hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Chúng vẫn chạy, nhưng help và `oma describe` ẩn chúng đi; bạn không cần chạy chúng bằng tay.
 
 Khi một lệnh chuyển các đối số còn lại cho một công cụ khác, registry cố ý để ngỏ các tùy chọn của lệnh đó. Điều này áp dụng cho `market run` và `diagram archify`; hãy đọc help của upstream đã resolve trước khi chạy một thao tác làm thay đổi dữ liệu hoặc có truy cập mạng.
 
@@ -308,53 +307,6 @@ Không có workflow `/setup`. Để thay đổi một project đã cài, hãy ch
 ---
 
 ## Giám sát và số liệu
-
-### dashboard terminal {#dashboard}
-
-Khởi động dashboard terminal để giám sát agent theo thời gian thực.
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-Theo dõi `<project>/.agents/state/memories/`, trong đó project là `--project-root` (mặc định: thư mục hiện tại). Không có fallback tự động về đường dẫn legacy `.serena/memories/`. Hiển thị giao diện box-drawing với trạng thái session, bảng agent và luồng hoạt động. Cập nhật mỗi khi có file thay đổi. Nhấn `Ctrl+C` để thoát.
-
-Có thể ghi đè thư mục memories bằng biến môi trường `MEMORIES_DIR`.
-
-**Ví dụ:**
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web
-
-Khởi động dashboard web.
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-Khởi động một HTTP server tại `http://127.0.0.1:9847` với kết nối WebSocket để cập nhật trực tiếp. Mở URL được in ra trong trình duyệt để xem dashboard.
-
-**Biến môi trường:**
-
-| Biến | Mặc định | Mô tả |
-|:---------|:--------|:-----------|
-| `DASHBOARD_PORT` | `9847` | Cổng cho HTTP/WebSocket server |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | Đường dẫn tới thư mục memories; được ưu tiên hơn `--project-root` |
-
-**Ví dụ:**
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats
 
@@ -686,62 +638,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel
-
-Chạy nhiều subagent song song.
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**Đối số:**
-
-| Đối số | Bắt buộc | Mô tả |
-|:---------|:---------|:-----------|
-| `tasks` | Có | Đường dẫn file YAML task, hoặc (với `--inline`) các đặc tả task inline |
-
-**Tùy chọn:**
-
-| Flag | Mô tả |
-|:-----|:-----------|
-| `--session-id <id>` | Gắn kết quả vào một session có sẵn; các giá trị `id` trong YAML trở thành task ID |
-| `--vendor <vendor>` | Ghi đè CLI vendor cho tất cả agent |
-| `-i, --inline` | Chế độ inline: chỉ định task dưới dạng đối số `agent:task[:workspace]` |
-| `--no-wait` | Chế độ nền (khởi động agent và trả về ngay) |
-
-**Định dạng file YAML task:**
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`, `agent`, `task` và `workspace` thuộc cùng một mục danh sách, vì vậy hãy thụt lề chúng dưới `-`.
-
-**Định dạng task inline:** `agent:task` hoặc `agent:task:workspace` (workspace phải là `.` hoặc bắt đầu bằng `./` hoặc `/`).
-
-**Thư mục kết quả:** `<project-root>/.agents/results/parallel-<timestamp>-<id>/` chứa file log của từng agent.
-
-**Ví dụ:**
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review
@@ -1727,7 +1623,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1892,7 +1788,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` nạp context do graph chọn; `begin` bắt đầu một run và in ra run ID được tạo cùng claim path; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn`, `agent parallel` hoặc `agent review` thay thế.
+`agent context` nạp context do graph chọn; `begin` bắt đầu một run và in ra run ID được tạo cùng claim path; `verify` nhận run ID đó và thực thi các check đã ghim (`--required`), thu hẹp chúng bằng `--affected`, hoặc chạy lệnh đứng sau `--` và ghi lại exit code của lệnh đó; `finish` nhận run ID và đường dẫn claim file. `agent resume <session-id> --dry-run` báo cáo các task ready và có thể reuse, còn `agent resume <session-id> --max-attempts <n>` (mặc định `3`) chỉ retry các task mà plan cho phép. `agent verify` và `agent resume` nhận `--project-root <path>` để nhắm tới một project khác. Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cấu trúc của plan và claim. Các lệnh này dành cho execution contract của OMA; công việc thông thường của người dùng có thể dùng `agent spawn` hoặc `agent review` thay thế.
 
 ### memory
 
@@ -2263,14 +2159,14 @@ Xuất phiên bản CLI hiện tại rồi thoát.
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | Một alias ngắn (`viz`, `s`, `img`), một cách viết dấu hai chấm (`agent:parallel`, `memory:init`), hoặc dạng số nhiều `skills audit` / `lint` / `eval` / `opt` | Dùng đường dẫn chuẩn trong [Bí danh và cách viết đã bị loại bỏ](#aliases) |
+| `Unknown command: ... Use oma --help.` | Một alias ngắn (`viz`, `s`, `img`), một cách viết dấu hai chấm (`agent:spawn`, `memory:init`), hoặc dạng số nhiều `skills audit` / `lint` / `eval` / `opt` | Dùng đường dẫn chuẩn trong [Bí danh và cách viết đã bị loại bỏ](#aliases) |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | Một lệnh con đã đổi tên, chẳng hạn `vault rm`, `search api <url>` hoặc `verify backend` | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (cũng như `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | Tùy chọn đã được đổi tên | Dùng cách viết mà thông báo in ra: `--project-root`, `--session-id`, `--timeout`, `--expires-after` hoặc `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Một tùy chọn thời lượng như `--expires-after` hoặc `--max-age` nhận một số trần | Thêm đơn vị, ví dụ `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | Giá trị `--every` không phải là một bước cron gọn | Xem trước bằng `--dry-run`, rồi thêm `--accept-rounded` hoặc dùng `--cron` |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` được chạy mà không có contract | Thêm `--gate`, `--budget-minutes` hoặc `--description` |
 
-Với các sự cố về cài đặt, vendor, hook, dashboard và schedule, xem [hướng dẫn Khắc phục sự cố](../guide/troubleshooting.md).
+Với các sự cố về cài đặt, vendor, hook và schedule, xem [hướng dẫn Khắc phục sự cố](../guide/troubleshooting.md).
 
 ---
 
@@ -2279,8 +2175,7 @@ Với các sự cố về cài đặt, vendor, hook, dashboard và schedule, xem
 | Biến | Mô tả | Dùng bởi |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Đặt thành `json` để JSON trở thành đầu ra mặc định; một `--output text` tường minh được ưu tiên | Các lệnh dùng chung tùy chọn `--json` / `--output` |
-| `DASHBOARD_PORT` | Cổng cho dashboard web | `dashboard web` |
-| `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `dashboard terminal`, `dashboard web` |
+| `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Kết nối `oma bridge` tới một Serena endpoint do bên gọi quản lý, giống đối số `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Giảm ngân sách 25 giây của stop gate do `oma goal set --gate` đặt | Stop hook của persistent-mode |
 | `OMA_HOOK_DEDUP` | Đặt thành `0` để tắt việc chặn giao trùng lặp trong `oma hook run`. | `hook run` |
@@ -2299,7 +2194,7 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 | Cách viết cũ | Dùng |
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
-| Các dạng dấu hai chấm như `agent:parallel`, `memory:init`, `schedule:add` | `agent parallel`, `memory init`, `schedule create` |
+| Các dạng dấu hai chấm như `agent:spawn`, `memory:init`, `schedule:add` | `agent spawn`, `memory init`, `schedule create` |
 | `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

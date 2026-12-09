@@ -1,7 +1,7 @@
 ---
 title: Руководство по использованию
 sidebar_label: Использование OMA
-description: "Руководство по OMA: выбор задачи с учётом читателя, примеры одного навыка и нескольких доменов, рабочие процессы, автодетекция, пакеты навыков, параллельное выполнение через CLI, дашборды, defaults и восстановление."
+description: "Руководство по OMA: выбор задачи с учётом читателя, примеры одного навыка и нескольких доменов, рабочие процессы, автодетекция, пакеты навыков, параллельное выполнение через CLI, defaults и восстановление."
 ---
 
 # Как использовать oh-my-agent
@@ -22,7 +22,6 @@ description: "Руководство по OMA: выбор задачи с учё
 | Одно изменение в одном домене | Обычный prompt (маршрутизация навыков) | [Один навык](./single-skill.md) |
 | Фича, затрагивающая API, UI, mobile или базу данных | `/work` | [Мультиагентные проекты](./multi-agent-project.md) |
 | Баг с сообщением об ошибке | `/debug` вместе с ошибкой и шагами воспроизведения | [Исправление ошибок](./bug-fixing.md) |
-| Наблюдение за агентами во время работы | `oma dashboard terminal` | [Мониторинг через дашборд](./dashboard-monitoring.md) |
 | Аудит или возобновление результатов агентов | `oma agent resume SESSION_ID --dry-run` | [Результаты и возобновление](./agent-results-and-resume.md) |
 | Поиск или перенос документов OMA | `oma docs migrate --dry-run` | [Структура артефактов](./artifact-layout.md) |
 | Что-то сломалось | `oma doctor --json` | [Устранение неполадок](./troubleshooting.md) |
@@ -176,10 +175,6 @@ wait
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
 
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
-
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
 
@@ -332,26 +327,6 @@ oh-my-agent обнаруживает workflow keywords на нескольких
 
 ---
 
-## Настройка дашбордов
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Обе команды следят за прогрессом в `.agents/state/memories/` и за отчётами `result-*.md` в `.agents/results/` в текущем каталоге. Передайте `--project-root <path>`, чтобы следить за другим проектом. `MEMORIES_DIR` удерживает дашборд на одном этом пользовательском каталоге. Таблица агентов содержит четыре столбца:
-
-| Столбец | Источник |
-|--------|--------|
-| Agent | `task-board.md` или имена агентов, найденные в файлах памяти |
-| Status | Символы в терминале: ● running (зелёный), ✓ completed (голубой), ✗ failed (красный), ○ blocked (жёлтый), ◌ pending (приглушённый) |
-| Turn | `turn: N` в файле агента `progress-<agent>*.md` |
-| Task | Текст задачи из task board или файла агента |
-
-Под таблицей оба дашборда показывают последнюю активность из пяти недавно изменённых файлов памяти. Раскладки, источники данных и шаги восстановления описаны в разделе [Мониторинг через дашборд](./dashboard-monitoring.md).
-
----
-
 ## Ключевые понятия
 
 ### Progressive disclosure
@@ -402,7 +377,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 
 3. **Зафиксируйте API contracts до запуска реализации.** Сначала выполните `/plan`, чтобы frontend и backend согласовали формы endpoint.
 
-4. **Мониторьте активно.** Откройте dashboard terminal, чтобы рано заметить сбои агентов, а не обнаруживать проблемы после того, как все агенты завершат работу.
+4. **Мониторьте активно.** Проверяйте `oma agent status`, чтобы рано заметить сбои агентов, а не обнаруживать проблемы после того, как все агенты завершат работу.
 
 5. **Итерируйте с re-spawn.** Если результат агента неверен, повторно запустите его с исходной задачей и контекстом исправления. Не начинайте с нуля.
 
@@ -427,8 +402,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | Навыки не обнаруживаются в IDE | Отсутствует `.agents/skills/` или нет файлов `SKILL.md` | Запустите installer (`bunx oh-my-agent@latest`), проверьте symlinks в `.claude/skills/` и перезапустите IDE |
 | CLI не найден при spawn | Выбранный AI CLI не установлен или отсутствует в `PATH` | Выполните `which <selected-cli>` (например, `claude`, `codex`, `agy`, `qwen` или `kiro-cli`), откройте новый shell или установите его по руководству |
 | Агенты создают конфликтующий код | Нет workspace isolation | Используйте отдельные workspaces: `-w ./apps/api`, `-w ./apps/web` |
-| Dashboard показывает "No agents detected yet" | Агенты ещё не записали память, или dashboard наблюдает за другим каталогом | Дождитесь первого progress-файла; запускайте из корня проекта или передайте `--project-root <path>` |
-| `oma dashboard web` завершается с "port 9847 is already in use" | Порт занят другим процессом | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA report содержит 50+ issues | Для первого review большой codebase это нормально | Сначала разберите CRITICAL и HIGH; MEDIUM/LOW задокументируйте для будущих sprint |
 | Постоянный режим запускается, когда вы лишь упомянули его имя | Промпт называет `oma-mode`, `ultrawork` или `work mode` вне вопроса и code block | Скажите «workflow done», чтобы его выключить. Сообщите о false triggers для улучшения. |
 | Persistent workflow не останавливается | Файл state всё ещё существует | Скажите в чате "workflow done" или вручную удалите state file из `.agents/state/` |
@@ -444,7 +417,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 - Одно изменение в одном домене: [Один навык](./single-skill.md)
 - Фича, затрагивающая несколько доменов: [Мультиагентные проекты](./multi-agent-project.md)
 - Баг с сообщением об ошибке: [Исправление ошибок](./bug-fixing.md)
-- Наблюдение за запуском: [Мониторинг через дашборд](./dashboard-monitoring.md)
 - Аудит или возобновление результатов агентов: [Результаты и возобновление](./agent-results-and-resume.md)
 - Поиск или перенос документов OMA: [Структура артефактов](./artifact-layout.md)
 - Что-то сломалось: [Устранение неполадок](./troubleshooting.md)

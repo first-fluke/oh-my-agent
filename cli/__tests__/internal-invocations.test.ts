@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { PARALLEL_SUPERVISOR_ARGS } from "../commands/agent/parallel.js";
 import { SCHEDULE_COMMANDS } from "../commands/harness/evolution.js";
 import { GC_ARGS } from "../platform/serena-daemon-gc-service.js";
 
@@ -14,7 +13,6 @@ const CLI = resolve(import.meta.dirname, "..", "cli.ts");
 const PROBE = "--oma-route-probe";
 const internal: Array<[string, string[]]> = [
   ["serena idle-daemon timer", GC_ARGS.filter((arg) => arg !== "--quiet")],
-  ["parallel agent supervisor", [...PARALLEL_SUPERVISOR_ARGS, "manifest"]],
   ["harness evolution schedule", [...SCHEDULE_COMMANDS.add, "workspace"]],
   ["harness evolution unschedule", [...SCHEDULE_COMMANDS.remove, "id"]],
   ["harness evolution inspect", [...SCHEDULE_COMMANDS.inspect, "id"]],

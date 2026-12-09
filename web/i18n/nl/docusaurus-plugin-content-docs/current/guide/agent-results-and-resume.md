@@ -22,7 +22,7 @@ Gebruik de lifecycle rechtstreeks wanneer je een native agent uitvoert. Workflow
 | 6. Afronden | `oma agent finish RUN_ID CLAIM_PATH` | Eindstatus | `status` |
 | 7. Herstellen | `oma agent resume SESSION_ID --dry-run`, daarna zonder `--dry-run` | Herstelcheckpoint en sessielease | Status per taak |
 
-`oma agent spawn` en `oma agent parallel` voeren stap 2 en 6 voor je uit: het parentproces begint de run en finaliseert die wanneer de child eindigt.
+`oma agent spawn` voert stap 2 en 6 voor je uit: het parentproces begint de run en finaliseert die wanneer de child eindigt.
 
 ```mermaid
 flowchart TD
@@ -182,7 +182,7 @@ Het finishcommando valideert de claim, het huidige contract, de huidige receipts
 
 ## Gedrag van gespawnde en native runs {#spawned-and-native-behavior}
 
-`oma agent spawn` en `oma agent parallel` maken een run aan, voegen de runidentiteit en resultinstructies toe aan de childprompt en laten de parent de exitcode van de child vastleggen. Een child hoort zijn claim te schrijven en zijn artefacten te melden; de parent finaliseert de beheerde receipt. Een read-only child retourneert één regel in de vorm `OMA_RESULT_JSON: {...}`; de parent bewaart die als inspectie en de status `verificationSkipped` ervan blijft onderscheiden van uitvoerbare verificatie.
+`oma agent spawn` maakt een run aan, voegt de runidentiteit en resultinstructies toe aan de childprompt en laat de parent de exitcode van de child vastleggen. Een child hoort zijn claim te schrijven en zijn artefacten te melden; de parent finaliseert de beheerde receipt. Een read-only child retourneert één regel in de vorm `OMA_RESULT_JSON: {...}`; de parent bewaart die als inspectie en de status `verificationSkipped` ervan blijft onderscheiden van uitvoerbare verificatie.
 
 De mensleesbare resultbestanden in `.agents/results/` en memorynotities in `.agents/state/memories/` helpen mensen het verloop te volgen. De machineleesbare receipt in `.agents/state/agent-runs/` is het bewijs dat voor hergebruik en hervatten wordt gebruikt.
 
@@ -238,6 +238,5 @@ Hervatten start een nieuwe poging; het herstelt de onderbroken modelconversatie 
 ## Volgende stappen {#next-steps}
 
 - Foutmeldingen van `begin`, `verify`, `finish` en `resume`: [Probleemoplossing](./troubleshooting.md#find-your-error)
-- Parsefouten, ontbrekende vendortools, dashboardstatus, planningen en verouderde evaluatiegegevens: [Probleemoplossing](./troubleshooting.md)
-- Beheerde runs volgen terwijl ze werken: [Dashboardmonitoring](./dashboard-monitoring.md)
+- Parsefouten, ontbrekende vendortools, planningen en verouderde evaluatiegegevens: [Probleemoplossing](./troubleshooting.md)
 - Plannen met taakcontracten definiëren: [Multi-agentprojecten](./multi-agent-project.md)

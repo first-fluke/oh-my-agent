@@ -348,12 +348,11 @@ Diese Pipelines melden eine fehlende Quelle oder einen fehlenden Vendor-Key, sta
 </details>
 
 <details>
-<summary><strong>Parallele Agenten, Sessions und Dashboards</strong></summary>
+<summary><strong>Parallele Agenten und Sessions</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` führt eine Rolle auf Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi oder Qwen Code aus, mit `--isolation worktree` und `--fallback-vendors`. `oma agent parallel` führt mehrere gleichzeitig aus. Diese Dispatch-Ziele sind eine Teilmenge der Installer-Integrationen.
+- `oma agent spawn <role> "<task>" <sid>` führt eine Rolle auf Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi oder Qwen Code aus, mit `--isolation worktree` und `--fallback-vendors`. Diese Dispatch-Ziele sind eine Teilmenge der Installer-Integrationen.
 - Füge `--read-only` hinzu, wenn vor dem Start eine Vendor-Beschränkung gelten soll. Codex nutzt seine Nur-Lese-Sandbox, Claude den Plan-Modus, und Pi schließt `edit`, `write`, `bash` und `powershell` aus. Andere CLIs brauchen ein ausdrückliches `read_only_flag`; fehlende, leere oder bekanntermaßen widersprüchliche Flags stoppen den Dispatch. Eigene Flags erklären die Unterstützung in deiner CLI oder deinem Wrapper. Die Tool-Ausschlüsse von Pi beschränken beliebige Extension- oder MCP-Tools nicht; OMA fügt keine Betriebssystem-Sandbox hinzu.
 - `oma state list --all-projects` und `oma state get <sid>`: Sessions und jedes aufgezeichnete Event.
-- `oma dashboard terminal` / `oma dashboard web`: Live-Status der Agenten (das Web-Dashboard lauscht nur auf `127.0.0.1`). [Dashboard-Guide](../web/docs/guide/dashboard-monitoring.md).
 - `oma stats get` (Produktivitätsmetriken), `oma retro` (eine Git-Retrospektive), `oma recap --window 7d` (was du über alle KI-Tools hinweg getan hast).
 - `oma visualize --affected <paths>`: welche Skills, Workflows, Agenten und Checks von den `.agents/`-Dateien abhängen, die du geändert hast.
 

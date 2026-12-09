@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### 通过 agent parallel 并行执行 {#parallel-execution-via-agent-parallel}
-
-使用 YAML 任务文件：
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-使用内联模式：
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-后台模式（不等待）：
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-覆盖供应商：
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## 应避免的反模式 {#anti-patterns-to-avoid}
 
 ### 1. 机械批准计划 {#1-rubber-stamping-the-plan}
@@ -358,7 +312,6 @@ QA 智能体的对齐审查（ultrawork 的步骤 6、work 的步骤 6）系统�
 
 ## 后续步骤 {#next-steps}
 
-- 观察运行：[仪表盘监控](./dashboard-monitoring.md)
 - 审计或恢复结果：[结果与恢复](./agent-results-and-resume.md)
 - 出现失败：[故障排查](./troubleshooting.md)
 - 为每个智能体固定供应商和模型：[按智能体选择模型](./per-agent-models.md)

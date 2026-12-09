@@ -1,7 +1,5 @@
 /** Public command spellings. Legacy registrations remain the execution contract. */
 export const COMMAND_PATHS: Record<string, string> = {
-  dashboard: "dashboard terminal",
-  "dashboard:web": "dashboard web",
   "intel run": "intel suggest",
   hook: "hook run",
   state: "state list",
@@ -163,7 +161,6 @@ export const EXPANDED_COMMANDS = [
  * supervisors). They stay runnable but are hidden from help and describe.
  */
 export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
-  "agent parallel-supervisor",
   "hook script",
   "schedule inspect",
   "schedule builtin-evolution-add",
@@ -173,7 +170,6 @@ export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
 export const GROUP_DESCRIPTIONS: Readonly<Record<string, string>> = {
   agent: "Spawn, verify, review, and inspect agent runs",
   auth: "Check vendor CLI authentication",
-  dashboard: "Monitor agents in the terminal or a browser",
   goal: "Attach a goal contract to a persistent workflow",
   hook: "Run and probe vendor hook integration",
   memory: "Set up and maintain OMA memory",

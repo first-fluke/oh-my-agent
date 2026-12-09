@@ -605,7 +605,7 @@ El flujo también puede terminar de forma natural cuando se completan todos los 
 
 ## Ver también
 
-- [Ejecución en paralelo](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` y monitoreo
+- [Ejecución en paralelo](./parallel-execution.md): `oma agent spawn` y monitoreo
 - [Estructura del proyecto](./project-structure.md): dónde viven los archivos de estado y de memoria de los flujos
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): puerta de parada y presupuesto para flujos persistentes
 - [Guía de proyectos multiagente](../guide/multi-agent-project.md)

@@ -347,12 +347,11 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 </details>
 
 <details>
-<summary><strong>Parallelle agents, sessies en dashboards</strong></summary>
+<summary><strong>Parallelle agents en sessies</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` voert een rol uit op Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi of Qwen Code, met `--isolation worktree` en `--fallback-vendors`. `oma agent parallel` voert er meerdere tegelijk uit. Deze dispatchdoelen zijn een deelverzameling van de installerintegraties.
+- `oma agent spawn <role> "<task>" <sid>` voert een rol uit op Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi of Qwen Code, met `--isolation worktree` en `--fallback-vendors`. Deze dispatchdoelen zijn een deelverzameling van de installerintegraties.
 - Voeg `--read-only` toe om vóór de start een vendorbeperking te eisen. Codex gebruikt zijn read-only sandbox, Claude gebruikt plan mode, en Pi sluit `edit`, `write`, `bash` en `powershell` uit. Andere CLI's vereisen een expliciete `read_only_flag`; ontbrekende, lege of bekende conflicterende flags stoppen de dispatch. Eigen flags verklaren ondersteuning in je CLI of wrapper. De tooluitsluitingen van Pi beperken willekeurige extensie- of MCP-tools niet; OMA voegt geen sandbox op besturingssysteemniveau toe.
 - `oma state list --all-projects` en `oma state get <sid>`: sessies en elk vastgelegd event.
-- `oma dashboard terminal` / `oma dashboard web`: live agentstatus (het webdashboard luistert alleen op `127.0.0.1`). [Dashboardgids](../web/docs/guide/dashboard-monitoring.md).
 - `oma stats get` (productiviteitsmetrics), `oma retro` (een git-retrospectief), `oma recap --window 7d` (wat je in verschillende AI-tools hebt gedaan).
 - `oma visualize --affected <paths>`: welke skills, workflows, agents en checks afhangen van de `.agents/`-bestanden die je hebt gewijzigd.
 

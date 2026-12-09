@@ -588,7 +588,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 **Quando usar:** Resumir um dia ou período de atividade de trabalho, compreender o fluxo de trabalho em várias ferramentas de IA, analisar padrões de troca de ferramentas entre sessões, preparar standups diários / retros semanais / registros de trabalho.
 
-**Quando NÃO usar:** Retrospectiva de mudanças de código baseada em commits Git (use `oma retro`), monitoramento de agentes em tempo real (use `oma dashboard terminal`), métricas de produtividade (use `oma stats get`).
+**Quando NÃO usar:** Retrospectiva de mudanças de código baseada em commits Git (use `oma retro`), monitoramento de agentes em tempo real (use `oma agent status`), métricas de produtividade (use `oma stats get`).
 
 **Processo:**
 1. Resolver data ou janela de tempo a partir de entrada em linguagem natural (today, yesterday, last Monday, data explícita)
@@ -1034,8 +1034,6 @@ As ferramentas de memória são configuráveis. Por padrão, os agentes leem e e
 }
 ```
 
-Os dashboards (`oma dashboard terminal` e `oma dashboard web`) observam esses arquivos de memória para monitoramento em tempo real.
-
 ---
 
 ## Relacionados {#related}
@@ -1045,4 +1043,3 @@ Os dashboards (`oma dashboard terminal` e `oma dashboard web`) observam esses ar
 - [Execução paralela](./parallel-execution.md)
 - [Resultados de agentes e retomada](../guide/agent-results-and-resume.md): o ciclo de vida `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Modelos por agente](../guide/per-agent-models.md)
-- [Monitoramento com dashboard](../guide/dashboard-monitoring.md)

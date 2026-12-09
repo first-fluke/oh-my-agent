@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### Parallelle uitvoering via agent parallel
-
-Met een YAML-takenbestand:
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-Met inline modus:
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-Achtergrondmodus (niet wachten):
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-Met vendoroverride:
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## Anti-patronen om te vermijden
 
 ### 1. Het plan klakkeloos goedkeuren
@@ -358,7 +312,6 @@ Een multi-agentproject is klaar wanneer:
 
 ## Volgende stappen
 
-- De run volgen: [Dashboardmonitoring](./dashboard-monitoring.md)
 - Resultaten controleren of hervatten: [Resultaten en hervatten](./agent-results-and-resume.md)
 - Er ging iets mis: [Probleemoplossing](./troubleshooting.md)
 - Vendors en modellen per agent vastzetten: [Modellen per agent](./per-agent-models.md)

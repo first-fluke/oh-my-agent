@@ -588,7 +588,7 @@ flowchart TD
 
 **사용 시기:** 하루 또는 기간의 작업 활동 요약, 여러 AI 도구에 걸친 작업 흐름 파악, 세션 간 도구 전환 패턴 분석, 데일리 스탠드업/주간 회고/작업 로그 준비.
 
-**사용하지 말아야 할 때:** Git 커밋 기반의 코드 변경 회고(`oma retro` 사용), 실시간 에이전트 모니터링(`oma dashboard terminal` 사용), 생산성 지표(`oma stats get` 사용).
+**사용하지 말아야 할 때:** Git 커밋 기반의 코드 변경 회고(`oma retro` 사용), 실시간 에이전트 모니터링(`oma agent status` 사용), 생산성 지표(`oma stats get` 사용).
 
 **프로세스:**
 1. 자연어 입력(today, yesterday, last Monday, 명시적 날짜)에서 날짜 또는 시간 범위 해석
@@ -1034,8 +1034,6 @@ flowchart TD
 }
 ```
 
-대시보드(`oma dashboard terminal` 및 `oma dashboard web`)는 실시간 모니터링을 위해 이 메모리 파일을 감시합니다.
-
 ---
 
 ## 관련 문서 {#related}
@@ -1045,4 +1043,3 @@ flowchart TD
 - [병렬 실행](./parallel-execution.md)
 - [에이전트 결과 및 재개](../guide/agent-results-and-resume.md): `oma agent begin` → `oma agent verify` → `oma agent finish` 라이프사이클
 - [에이전트별 모델](../guide/per-agent-models.md)
-- [대시보드 모니터링](../guide/dashboard-monitoring.md)

@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Configuración del dashboard
-
-Después de instalar, puedes configurar la monitorización en tiempo real. Consulta la [guía de monitoreo del dashboard](/docs/guide/dashboard-monitoring) para conocer todos los detalles.
-
-Configuración rápida:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Qué hace el instalador internamente
 
 Cuando ejecutas `oma` (el comando de instalación), esto es exactamente lo que sucede:

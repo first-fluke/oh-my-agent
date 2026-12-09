@@ -1,7 +1,7 @@
 ---
 title: Przewodnik użycia
 sidebar_label: Korzystanie z OMA
-description: Przewodnik użycia OMA obejmujący wybór zadań z myślą o czytelniku, przykłady dla jednej umiejętności i wielu domen, workflowy, automatyczne wykrywanie, pakiety umiejętności, równoległe wykonanie CLI, dashboardy, ustawienia domyślne i odzyskiwanie.
+description: Przewodnik użycia OMA obejmujący wybór zadań z myślą o czytelniku, przykłady dla jednej umiejętności i wielu domen, workflowy, automatyczne wykrywanie, pakiety umiejętności, równoległe wykonanie CLI, ustawienia domyślne i odzyskiwanie.
 ---
 
 # Jak używać oh-my-agent
@@ -22,7 +22,6 @@ Zadania w jednej domenie nie wymagają specjalnej składni. Skorzystaj z [przewo
 | Jedna zmiana w jednej domenie | Zwykły prompt (routing umiejętności) | [Jedna umiejętność](./single-skill.md) |
 | Funkcja obejmująca API, UI, mobile albo bazę danych | `/work` | [Projekty wieloagentowe](./multi-agent-project.md) |
 | Błąd z komunikatem błędu | `/debug` wraz z błędem i krokami odtworzenia | [Naprawianie błędów](./bug-fixing.md) |
-| Obserwowanie agentów podczas pracy | `oma dashboard terminal` | [Monitorowanie dashboardu](./dashboard-monitoring.md) |
 | Audyt albo wznawianie wyników agentów | `oma agent resume SESSION_ID --dry-run` | [Wyniki i wznawianie](./agent-results-and-resume.md) |
 | Wyszukiwanie lub migracja dokumentów OMA | `oma docs migrate --dry-run` | [Układ artefaktów](./artifact-layout.md) |
 | Coś się nie powiodło | `oma doctor --json` | [Rozwiązywanie problemów](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ Preset instalatora `all` korzysta z aktywnego rejestru. Tabela grupuje wszystkie
 
 ---
 
-## Konfiguracja dashboardu
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Obie komendy obserwują `.agents/state/memories/` pod kątem postępu i `.agents/results/` pod kątem raportów `result-*.md` w bieżącym katalogu. Przekaż `--project-root <path>`, aby obserwować inny projekt. Ustawienie `MEMORIES_DIR` utrzymuje dashboard na tym jednym niestandardowym katalogu. Tabela agentów ma cztery kolumny:
-
-| Kolumna | Źródło |
-|--------|--------|
-| Agent | `task-board.md` albo nazwy agentów wykryte w plikach pamięci |
-| Status | Symbole terminalowe: ● running (zielony), ✓ completed (cyjan), ✗ failed (czerwony), ○ blocked (żółty), ◌ pending (przygaszony) |
-| Turn | `turn: N` w pliku `progress-<agent>*.md` agenta |
-| Task | Tekst zadania z task boardu albo z pliku agenta |
-
-Pod tabelą oba dashboardy wyświetlają najnowszą aktywność z pięciu ostatnio zmodyfikowanych plików pamięci. Układy, źródła danych i kroki odzyskiwania opisuje [Monitorowanie dashboardu](./dashboard-monitoring.md).
-
----
-
 ## Wyjaśnienie kluczowych pojęć
 
 ### Progressive disclosure
@@ -404,7 +379,7 @@ Flaga `-w` przy `agent spawn` izoluje agenta w konkretnym katalogu. Jest to kluc
 
 3. **Zablokuj kontrakty API przed uruchomieniem agentów implementacyjnych.** Najpierw uruchom `/plan`, aby agenci frontendu i backendu uzgodnili kształty endpointów.
 
-4. **Monitoruj aktywnie.** Otwórz terminal dashboardu, aby wcześnie zauważyć agentów kończących się błędem, zamiast odkrywać problemy po zakończeniu wszystkich prac.
+4. **Monitoruj aktywnie.** Sprawdzaj `oma agent status`, aby wcześnie zauważyć agentów kończących się błędem, zamiast odkrywać problemy po zakończeniu wszystkich prac.
 
 5. **Iteruj przez ponowne uruchomienia.** Jeśli wynik agenta nie jest poprawny, uruchom go ponownie z pierwotnym zadaniem i kontekstem korekty. Nie zaczynaj od zera.
 
@@ -429,8 +404,6 @@ Typowe problemy opisano poniżej. Komunikaty błędów, nieudane wyniki uruchomi
 | Umiejętności nie są wykrywane w IDE | Brak `.agents/skills/` albo plików `SKILL.md` | Uruchom instalator (`bunx oh-my-agent@latest`), sprawdź dowiązania symboliczne w `.claude/skills/`, uruchom ponownie IDE |
 | CLI nie jest znajdowane podczas uruchamiania | Wybrane CLI AI nie jest zainstalowane albo nie ma go w `PATH` | Uruchom `which <selected-cli>` (np. `claude`, `codex`, `agy`, `qwen` albo `kiro-cli`), otwórz nową powłokę lub zainstaluj je według przewodnika instalacji |
 | Agenci tworzą sprzeczny kod | Brak izolacji przestrzeni roboczych | Użyj osobnych przestrzeni: `-w ./apps/api`, `-w ./apps/web` |
-| Dashboard pokazuje „No agents detected yet” | Agenci nie zapisali jeszcze nic w pamięci albo dashboard obserwuje inny katalog | Poczekaj na pierwszy plik postępu; uruchom z katalogu głównego projektu albo przekaż `--project-root <path>` |
-| `oma dashboard web` kończy się komunikatem „port 9847 is already in use” | Inny proces zajmuje port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | Raport QA ma ponad 50 problemów | To normalne przy pierwszym przeglądzie dużej bazy kodu | Najpierw zajmij się ważnością CRITICAL i HIGH. MEDIUM/LOW zapisz na przyszłe sprinty. |
 | Tryb trwały uruchamia się, gdy tylko wspomnisz jego nazwę | Prompt wymienia `oma-mode`, `ultrawork` albo `work mode` poza pytaniem lub blokiem kodu | Napisz „workflow done”, aby go zakończyć. Zgłaszaj fałszywe wyzwolenia do poprawy. |
 | Trwałego workflowu nie da się zatrzymać | Plik stanu nadal istnieje | Napisz na czacie „workflow done” albo ręcznie usuń plik stanu z `.agents/state/` |
@@ -446,7 +419,6 @@ Typowe problemy opisano poniżej. Komunikaty błędów, nieudane wyniki uruchomi
 - Jedna zmiana w jednej domenie: [Jedna umiejętność](./single-skill.md)
 - Funkcja obejmująca kilka domen: [Projekty wieloagentowe](./multi-agent-project.md)
 - Błąd z komunikatem błędu: [Naprawianie błędów](./bug-fixing.md)
-- Obserwowanie przebiegu: [Monitorowanie dashboardu](./dashboard-monitoring.md)
 - Audyt albo wznawianie wyników agentów: [Wyniki i wznawianie](./agent-results-and-resume.md)
 - Znajdź lub zmigruj dokumenty OMA: [Układ artefaktów](./artifact-layout.md)
 - Coś się nie powiodło: [Rozwiązywanie problemów](./troubleshooting.md)

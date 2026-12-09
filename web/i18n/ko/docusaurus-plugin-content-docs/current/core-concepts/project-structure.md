@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ Agent 도구(Claude Code) 또는 CLI를 통해 에이전트를 스폰할 때 사
 
 지속 워크플로우의 활성 상태 파일입니다. 이 JSON 파일은 지속 워크플로우가 실행 중일 때만 존재합니다. 파일을 삭제하거나 "workflow done"이라고 말하면 워크플로우가 비활성화됩니다.
 
-`state/memories/` 하위 디렉토리가 표준 조율 메모리 저장소이며, 오케스트레이터 세션 상태, 태스크 보드, 에이전트별 진행·결과 파일, 세션 메트릭, 비용 텔레메트리를 담습니다. 대시보드가 이 경로를 감시하고 CLI가 먼저 해석합니다(오래된 프로젝트는 레거시 `.serena/memories/`로 폴백). 아래 [.agents/state/memories/: 런타임 상태](#agentsstatememories-runtime-state)를 참고하세요.
+`state/memories/` 하위 디렉토리가 표준 조율 메모리 저장소이며, 오케스트레이터 세션 상태, 태스크 보드, 에이전트별 진행·결과 파일, 세션 메트릭, 비용 텔레메트리를 담습니다. CLI가 이 경로를 먼저 해석합니다(오래된 프로젝트는 레거시 `.serena/memories/`로 폴백). 아래 [.agents/state/memories/: 런타임 상태](#agentsstatememories-runtime-state)를 참고하세요.
 
 ### results/
 
-에이전트 결과 파일. 완료된 에이전트가 상태(completed/failed), 요약, 변경된 파일, 인수 기준 체크리스트를 기록합니다. 오케스트레이터가 수집 시, 대시보드가 모니터링 시 읽습니다.
+에이전트 결과 파일. 완료된 에이전트가 상태(completed/failed), 요약, 변경된 파일, 인수 기준 체크리스트를 기록합니다. 오케스트레이터가 수집 시 읽습니다.
 
 ### mcp.json
 
@@ -472,7 +471,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ## .agents/state/memories/: 런타임 상태 {#agentsstatememories-runtime-state}
 
-오케스트레이션 세션 중 에이전트가 진행 상황을 기록하는 곳입니다. 여기가 표준 조율 메모리 저장소이며, CLI가 이 경로를 먼저 해석하고, 경로가 옮겨지기 전에 만들어진 프로젝트에서는 레거시 `.serena/memories/` 경로로 폴백합니다. 세션과 태스크 보드 파일에는 세션 ID가 들어가며 진행 및 결과 파일에는 에이전트, 태스크, 실행, 세션 ID가 들어갑니다. 이 디렉토리는 실시간 업데이트를 위해 대시보드가 감시합니다.
+오케스트레이션 세션 중 에이전트가 진행 상황을 기록하는 곳입니다. 여기가 표준 조율 메모리 저장소이며, CLI가 이 경로를 먼저 해석하고, 경로가 옮겨지기 전에 만들어진 프로젝트에서는 레거시 `.serena/memories/` 경로로 폴백합니다. 세션과 태스크 보드 파일에는 세션 ID가 들어가며 진행 및 결과 파일에는 에이전트, 태스크, 실행, 세션 ID가 들어갑니다.
 
 | 파일 | 소유자 | 목적 |
 |------|--------|------|

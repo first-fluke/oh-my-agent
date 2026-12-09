@@ -30,7 +30,7 @@ Kies het kleinste commando dat je vraag beantwoordt. Elk commando hieronder prin
 | Een terugkerende agent plannen | `oma schedule create backend "<task>" --every 2h --dry-run` | De opgeloste cronexpressie; er wordt niets geregistreerd totdat je het commando opnieuw uitvoert zonder `--dry-run`. |
 | De kwaliteit van skills of harness controleren | `oma skill lint` of `oma skill audit` | Offline rapporten; lees [Een skill- of harnesscommando kiezen](#choosing-a-skill-or-harness-command) voordat je een commando gebruikt dat modellen aanroept. |
 
-De canonieke namen hieronder komen uit `oma describe`. Alleen deze door spaties gescheiden paden worden geaccepteerd: oudere schrijfwijzen zoals `slide new`, `slide viewer`, `image list-vendors` en `video list-providers`, vormen met een dubbele punt zoals `agent:parallel` en de korte namen `viz`, `s` en `img` mislukken met `Unknown command` of `Unexpected argument`. Zie [Aliassen en verwijderde schrijfwijzen](#aliases).
+De canonieke namen hieronder komen uit `oma describe`. Alleen deze door spaties gescheiden paden worden geaccepteerd: oudere schrijfwijzen zoals `slide new`, `slide viewer`, `image list-vendors` en `video list-providers`, vormen met een dubbele punt zoals `agent:spawn` en de korte namen `viz`, `s` en `img` mislukken met `Unknown command` of `Unexpected argument`. Zie [Aliassen en verwijderde schrijfwijzen](#aliases).
 
 ## Huidig commandolandschap
 
@@ -69,19 +69,18 @@ Gebruik `--help` van een familie of `oma describe <path>` voor de exacte argumen
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Andere OMA-processen roepen een paar interne entrypoints aan (`agent parallel-supervisor`, `hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Ze werken nog steeds, maar help en `oma describe` verbergen ze; je hebt ze niet handmatig nodig.
+Andere OMA-processen roepen een paar interne entrypoints aan (`hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Ze werken nog steeds, maar help en `oma describe` verbergen ze; je hebt ze niet handmatig nodig.
 
 Wanneer een commando de resterende argumenten doorgeeft aan een andere tool, laat het register de opties bewust open. Dit geldt voor `market run` en `diagram archify`; lees de opgeloste upstream-help voordat je een wijzigende of netwerkgebonden bewerking uitvoert.
 
@@ -308,53 +307,6 @@ Er is geen `/setup`-workflow. Om een geïnstalleerd project te wijzigen, voer je
 ---
 
 ## Monitoring en metrieken
-
-### dashboard terminal {#dashboard}
-
-Start het terminaldashboard voor realtime agentbewaking.
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-Bewaakt `<project>/.agents/state/memories/`, waarbij het project `--project-root` is (standaard: de huidige map). Er is geen automatische terugval op het legacy-pad `.serena/memories/`. Toont een box-drawinginterface met sessiestatus, agenttabel en activiteitenfeed. Wordt bij elke bestandswijziging bijgewerkt. Druk op `Ctrl+C` om af te sluiten.
-
-Je kunt de memorymap overschrijven met de omgevingsvariabele `MEMORIES_DIR`.
-
-**Voorbeeld:**
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web
-
-Start het webdashboard.
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-Start een HTTP-server op `http://127.0.0.1:9847` met een WebSocket-verbinding voor live updates. Open de geprinte URL in een browser om het dashboard te bekijken.
-
-**Omgevingsvariabelen:**
-
-| Variabele | Standaard | Beschrijving |
-|:---------|:--------|:-----------|
-| `DASHBOARD_PORT` | `9847` | Poort voor de HTTP/WebSocket-server |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | Pad naar de memorymap; heeft voorrang op `--project-root` |
-
-**Voorbeeld:**
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats
 
@@ -685,62 +637,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel
-
-Voer meerdere subagenten parallel uit.
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**Argumenten:**
-
-| Argument | Verplicht | Beschrijving |
-|:---------|:---------|:-----------|
-| `tasks` | Ja | Een pad naar een YAML-takenbestand of (met `--inline`) inline taakspecificaties |
-
-**Opties:**
-
-| Vlag | Beschrijving |
-|:-----|:-----------|
-| `--session-id <id>` | Koppel resultaten aan een bestaande sessie; YAML-waarden voor `id` worden de taak-ID's |
-| `--vendor <vendor>` | Overschrijving van de CLI-vendor voor alle agenten |
-| `-i, --inline` | Inline-modus: geef taken op als argumenten in de vorm `agent:task[:workspace]` |
-| `--no-wait` | Achtergrondmodus (start agenten en keert direct terug) |
-
-**Indeling van het YAML-takenbestand:**
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`, `agent`, `task` en `workspace` horen bij hetzelfde lijstitem; spring ze daarom in onder de `-`.
-
-**Indeling van inline-taken:** `agent:task` of `agent:task:workspace` (workspace moet `.` zijn of beginnen met `./` of `/`).
-
-**Resultatenmap:** `<project-root>/.agents/results/parallel-<timestamp>-<id>/` bevat logbestanden voor elke agent.
-
-**Voorbeelden:**
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review
@@ -1723,7 +1619,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1888,7 +1784,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` laadt grafiekgeselecteerde context; `begin` start een run en print een gegenereerd run-ID plus claimpad; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn`, `agent parallel` of `agent review` gebruiken.
+`agent context` laadt grafiekgeselecteerde context; `begin` start een run en print een gegenereerd run-ID plus claimpad; `verify` ontvangt dat run-ID en voert de vastgelegde controles uit (`--required`), beperkt ze met `--affected`, of voert het commando na `--` uit en legt de exitcode ervan vast; `finish` ontvangt het run-ID en het pad naar het claimbestand. `agent resume <session-id> --dry-run` meldt welke taken klaar en herbruikbaar zijn, en `agent resume <session-id> --max-attempts <n>` (standaard `3`) probeert alleen taken opnieuw die volgens het plan zijn toegestaan. `agent verify` en `agent resume` accepteren `--project-root <path>` om een ander project te targeten. Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor plan en claimvorm. Deze commando's zijn voor het OMA-uitvoeringscontract; voor gewoon gebruikerswerk kun je `agent spawn` of `agent review` gebruiken.
 
 ### memory
 
@@ -2259,14 +2155,14 @@ Geeft de huidige CLI-versie terug en sluit af.
 
 | Symptoom | Oorzaak | Oplossing |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | Een korte alias (`viz`, `s`, `img`), een schrijfwijze met dubbele punt (`agent:parallel`, `memory:init`) of een meervoudsvorm `skills audit` / `lint` / `eval` / `opt` | Gebruik het canonieke pad uit [Aliassen en verwijderde schrijfwijzen](#aliases) |
+| `Unknown command: ... Use oma --help.` | Een korte alias (`viz`, `s`, `img`), een schrijfwijze met dubbele punt (`agent:spawn`, `memory:init`) of een meervoudsvorm `skills audit` / `lint` / `eval` / `opt` | Gebruik het canonieke pad uit [Aliassen en verwijderde schrijfwijzen](#aliases) |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | Een hernoemd subcommando, zoals `vault rm`, `search api <url>` of `verify backend` | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (ook `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | De optie is hernoemd | Gebruik de schrijfwijze die de melding print: `--project-root`, `--session-id`, `--timeout`, `--expires-after` of `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Een duuroptie zoals `--expires-after` of `--max-age` kreeg een kaal getal | Voeg een eenheid toe, bijvoorbeeld `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | De waarde van `--every` is geen zuivere cronstap | Bekijk de preview met `--dry-run` en voeg daarna `--accept-rounded` toe of gebruik `--cron` |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` is uitgevoerd zonder contract | Voeg `--gate`, `--budget-minutes` of `--description` toe |
 
-Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen met installatie, vendors, hooks, het dashboard en schedules.
+Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen met installatie, vendors, hooks en schedules.
 
 ---
 
@@ -2275,8 +2171,7 @@ Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen
 | Variabele | Beschrijving | Gebruikt door |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Stel in op `json` om JSON de standaarduitvoer te maken; een expliciete `--output text` heeft voorrang | Commando's die de gedeelde opties `--json` / `--output` gebruiken |
-| `DASHBOARD_PORT` | Poort voor het webdashboard | `dashboard web` |
-| `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `dashboard terminal`, `dashboard web` |
+| `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Verbind `oma bridge` met een door de aanroeper beheerd Serena-endpoint, net als het argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Verlaag het budget van 25 seconden voor de stop gate dat met `oma goal set --gate` is ingesteld | Stop-hook van de persistente modus |
 | `OMA_HOOK_DEDUP` | Stel in op `0` om het onderdrukken van dubbele leveringen in `oma hook run` uit te schakelen. | `hook run` |
@@ -2295,7 +2190,7 @@ Oudere schrijfwijzen worden geweigerd met `Unknown command`, `Unexpected argumen
 | Oude schrijfwijze | Gebruik |
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
-| Vormen met dubbele punt zoals `agent:parallel`, `memory:init`, `schedule:add` | `agent parallel`, `memory init`, `schedule create` |
+| Vormen met dubbele punt zoals `agent:spawn`, `memory:init`, `schedule:add` | `agent spawn`, `memory init`, `schedule create` |
 | `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

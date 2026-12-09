@@ -347,22 +347,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## ダッシュボードのセットアップ
-
-インストール後はリアルタイム監視を設定できます。詳しくは[ダッシュボード監視ガイド](/docs/guide/dashboard-monitoring)を参照してください。
-
-簡単なセットアップ：
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## インストーラーの内部動作
 
 `oma`（インストールコマンド）を実行すると、次の処理が行われます。

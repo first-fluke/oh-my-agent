@@ -589,7 +589,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 **When to use:** Summarizing a day or period of work activity, understanding the flow of work across multiple AI tools, analyzing tool-switching patterns between sessions, preparing daily standups / weekly retros / work logs.
 
-**When NOT to use:** Git commit-based code change retrospective (use `oma retro`), real-time agent monitoring (use `oma dashboard terminal`), productivity metrics (use `oma stats get`).
+**When NOT to use:** Git commit-based code change retrospective (use `oma retro`), real-time agent monitoring (use `oma agent status`), productivity metrics (use `oma stats get`).
 
 **Process:**
 1. Resolve date or time window from natural-language input (today, yesterday, last Monday, explicit date)
@@ -1035,8 +1035,6 @@ Memory tools are configurable. By default agents read and write these coordinati
 }
 ```
 
-Dashboards (`oma dashboard terminal` and `oma dashboard web`) watch these memory files for real-time monitoring.
-
 ---
 
 ## Related
@@ -1046,4 +1044,3 @@ Dashboards (`oma dashboard terminal` and `oma dashboard web`) watch these memory
 - [Parallel execution](./parallel-execution.md)
 - [Agent results and resume](../guide/agent-results-and-resume.md): the `oma agent begin` → `oma agent verify` → `oma agent finish` lifecycle
 - [Per-agent models](../guide/per-agent-models.md)
-- [Dashboard monitoring](../guide/dashboard-monitoring.md)

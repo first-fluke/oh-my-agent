@@ -24,7 +24,7 @@ Collect AI tool conversation history for a date or window and synthesize it into
 
 ### When NOT to use
 - Git commit-based code change retrospective -> use `oma retro`
-- Real-time agent monitoring -> use `oma dashboard terminal`
+- Real-time agent monitoring -> use `oma agent status <session-id> <agent-id>` (inside Orca, its worker list)
 - Productivity metrics -> use `oma stats get`
 
 ### Expected inputs

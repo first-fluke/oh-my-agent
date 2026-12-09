@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### Параллельное выполнение через agent parallel
-
-С YAML-файлом задач:
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-В inline-режиме:
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-Фоновый режим (без ожидания):
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-С переопределением вендора:
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## Анти-паттерны
 
 ### 1. Формальное одобрение плана
@@ -358,7 +312,6 @@ Alignment Review QA-агента (шаг 6 в ultrawork, шаг 6 в work) си�
 
 ## Дальнейшие шаги
 
-- Наблюдение за запуском: [Мониторинг через dashboard](./dashboard-monitoring.md)
 - Аудит или возобновление результатов: [Результаты и возобновление](./agent-results-and-resume.md)
 - Если что-то сломалось: [Устранение неполадок](./troubleshooting.md)
 - Закрепление вендоров и моделей для каждого агента: [Модели агентов](./per-agent-models.md)

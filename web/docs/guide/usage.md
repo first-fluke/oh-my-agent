@@ -1,7 +1,7 @@
 ---
 title: Usage Guide
 sidebar_label: Using OMA
-description: Usage guide for OMA, covering reader-first task selection, single-skill and multi-domain examples, workflows, auto-detection, the skill packages, parallel CLI execution, dashboards, defaults, and recovery.
+description: Usage guide for OMA, covering reader-first task selection, single-skill and multi-domain examples, workflows, auto-detection, the skill packages, parallel CLI execution, defaults, and recovery.
 ---
 
 # How to Use oh-my-agent
@@ -22,7 +22,6 @@ Single-domain tasks need no special syntax. Use the [skill and workflow selectio
 | One change in one domain | A plain prompt (skill routing) | [Single Skill](./single-skill.md) |
 | A feature across API, UI, mobile, or database | `/work` | [Multi-Agent Projects](./multi-agent-project.md) |
 | A bug with an error message | `/debug` plus the error and reproduction steps | [Bug Fixing](./bug-fixing.md) |
-| Watching agents while they run | `oma dashboard terminal` | [Dashboard Monitoring](./dashboard-monitoring.md) |
 | Auditing or resuming agent results | `oma agent resume SESSION_ID --dry-run` | [Results and Resume](./agent-results-and-resume.md) |
 | Finding or migrating OMA documents | `oma docs migrate --dry-run` | [Artifact Layout](./artifact-layout.md) |
 | Something failed | `oma doctor --json` | [Troubleshooting](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -333,26 +328,6 @@ The installer’s `all` preset follows the live registry. The table groups every
 
 ---
 
-## Dashboard setup
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Both commands watch `.agents/state/memories/` for progress and `.agents/results/` for `result-*.md` reports under the current directory. Pass `--project-root <path>` to watch another project. Setting `MEMORIES_DIR` keeps the dashboard on that single custom directory. The agent table has four columns:
-
-| Column | Source |
-|--------|--------|
-| Agent | `task-board.md`, or agent names discovered in memory files |
-| Status | Terminal symbols: ● running (green), ✓ completed (cyan), ✗ failed (red), ○ blocked (yellow), ◌ pending (dim) |
-| Turn | `turn: N` in the agent's `progress-<agent>*.md` file |
-| Task | Task text from the task board or the agent's file |
-
-Below the table, both dashboards list the latest activity from the five most recently modified memory files. Layouts, data sources, and recovery steps are in [Dashboard Monitoring](./dashboard-monitoring.md).
-
----
-
 ## Key concepts explained
 
 ### Progressive disclosure
@@ -403,7 +378,7 @@ The `-w` flag on `agent spawn` isolates an agent to a specific directory. This i
 
 3. **Lock API contracts before spawning implementation agents.** Run `/plan` first so frontend and backend agents agree on endpoint shapes.
 
-4. **Monitor actively.** Open a dashboard terminal to catch failing agents early rather than discovering issues after all agents complete.
+4. **Monitor actively.** Check `oma agent status` to catch failing agents early rather than discovering issues after all agents complete.
 
 5. **Iterate with re-spawns.** If an agent's output is not right, re-spawn it with the original task plus correction context. Do not start over.
 
@@ -428,8 +403,6 @@ Common problems are below. For error messages, run-result failures, schedules, a
 | Skills not detected in IDE | `.agents/skills/` missing or no `SKILL.md` files | Run the installer (`bunx oh-my-agent@latest`), verify symlinks in `.claude/skills/`, restart IDE |
 | CLI not found when spawning | Selected AI CLI not installed or outside `PATH` | Run `which <selected-cli>` (for example, `claude`, `codex`, `agy`, `qwen`, or `kiro-cli`), open a new shell, or install it per the installation guide |
 | Agents producing conflicting code | No workspace isolation | Use separate workspaces: `-w ./apps/api`, `-w ./apps/web` |
-| Dashboard shows "No agents detected yet" | Agents have not written to memory yet, or the dashboard watches another directory | Wait for the first progress file; run from the project root or pass `--project-root <path>` |
-| `oma dashboard web` exits with "port 9847 is already in use" | Another process holds the port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA report has 50+ issues | Normal for first review of large codebases | Focus on CRITICAL and HIGH severity first. Document MEDIUM/LOW for future sprints. |
 | A persistent mode starts when you only mentioned its name | The prompt names `oma-mode`, `ultrawork`, or `work mode` outside a question or code block | Say "workflow done" to release it. Report false triggers for improvement. |
 | Persistent workflow will not stop | State file still exists | Say "workflow done" in the chat, or manually delete the state file from `.agents/state/` |
@@ -445,7 +418,6 @@ Common problems are below. For error messages, run-result failures, schedules, a
 - One change in one domain: [Single Skill](./single-skill.md)
 - A feature across several domains: [Multi-Agent Projects](./multi-agent-project.md)
 - A bug with an error message: [Bug Fixing](./bug-fixing.md)
-- Watch a run: [Dashboard Monitoring](./dashboard-monitoring.md)
 - Audit or resume agent results: [Results and Resume](./agent-results-and-resume.md)
 - Find or migrate OMA documents: [Artifact Layout](./artifact-layout.md)
 - Something failed: [Troubleshooting](./troubleshooting.md)

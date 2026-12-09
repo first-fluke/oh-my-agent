@@ -58,7 +58,7 @@ A session runs inside Orca when its environment has `ORCA_CLI_COMMAND` or `ORCA_
 - `model_preset: free` is the exception to step 2: FreeLLMAPI routing exists only in `oma agent spawn`, so those agents keep that path inside Orca.
 - The worker's spec names the oma role (`.agents/agents/{role}.md`), the skill that role uses, and the receipt commands. The worker runs `oma agent begin`, `oma agent verify`, and `oma agent finish` itself, so the receipt names the vendor that did the work. Allow the claim file in the spec: `oma agent begin` prints its `claimPath`, which lies outside the repository.
 - A QA, review, or judge worker is read-only by instruction: write "do not edit files" in its spec. Orca workers take no `--read-only` flag.
-- End the turn after starting workers. Orca wakes this session when a worker sends `worker_done` or asks a question. Do not poll with `oma agent status`, progress files, or `oma dashboard` for Orca workers.
+- End the turn after starting workers. Orca wakes this session when a worker sends `worker_done` or asks a question. Do not poll with `oma agent status` or progress files for Orca workers.
 - `session.quota_cap` and `session.execution` count `oma agent spawn` runs only; they do not limit Orca workers.
 - `oma agent batch` keeps running through `oma agent spawn` inside Orca: its per-item check loop has no Orca equivalent.
 

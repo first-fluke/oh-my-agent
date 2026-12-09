@@ -588,7 +588,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 **Wanneer gebruiken:** Een werkdag of periode samenvatten, de werkstroom over meerdere AI-tools begrijpen, tool-switching-patronen tussen sessies analyseren of dagelijkse stand-ups, weekretrospectives en werklogboeken voorbereiden.
 
-**Wanneer NIET gebruiken:** Een retrospective op basis van Git-commits (gebruik `oma retro`), realtime agentmonitoring (gebruik `oma dashboard terminal`) of productiviteitsmetrieken (gebruik `oma stats get`).
+**Wanneer NIET gebruiken:** Een retrospective op basis van Git-commits (gebruik `oma retro`), realtime agentmonitoring (gebruik `oma agent status`) of productiviteitsmetrieken (gebruik `oma stats get`).
 
 **Proces:**
 1. Los datum of tijdvenster op uit natuurlijke taal (today, yesterday, last Monday of een expliciete datum)
@@ -1034,8 +1034,6 @@ Geheugentools zijn configureerbaar. Standaard lezen en schrijven agenten deze co
 }
 ```
 
-Dashboards (`oma dashboard terminal` en `oma dashboard web`) bewaken deze geheugenbestanden voor realtime monitoring.
-
 ---
 
 ## Gerelateerd {#related}
@@ -1045,4 +1043,3 @@ Dashboards (`oma dashboard terminal` en `oma dashboard web`) bewaken deze geheug
 - [Parallelle uitvoering](./parallel-execution.md)
 - [Agentresultaten en hervatten](../guide/agent-results-and-resume.md): de levenscyclus `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Modellen per agent](../guide/per-agent-models.md)
-- [Dashboardmonitoring](../guide/dashboard-monitoring.md)

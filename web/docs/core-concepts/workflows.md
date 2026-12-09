@@ -618,7 +618,7 @@ The workflow can also end naturally when all steps are completed and the final g
 
 ## See also
 
-- [Parallel execution](./parallel-execution.md): `oma agent spawn`, `oma agent parallel`, and monitoring
+- [Parallel execution](./parallel-execution.md): `oma agent spawn` and monitoring
 - [Project structure](./project-structure.md): where workflow state and memory files live
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): stop gate and budget for persistent workflows
 - [Multi-agent project guide](../guide/multi-agent-project.md)

@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ your-project/
 
 持久化工作流的活动状态文件。只有在持久化工作流运行期间这些 JSON 文件才会存在。删除它们（或说“workflow done”）会停用持久化工作流。
 
-`state/memories/` 子目录是规范的协调记忆存储：保存编排会话状态、任务板、智能体进度和结果文件、会话指标及成本遥测。仪表盘会监视该路径，CLI 也会优先解析它；较旧项目会回退到传统的 `.serena/memories/` 位置。详见下方的[.agents/state/memories/：运行时状态](#agentsstatememories-runtime-state)。
+`state/memories/` 子目录是规范的协调记忆存储：保存编排会话状态、任务板、智能体进度和结果文件、会话指标及成本遥测。CLI 会优先解析该路径；较旧项目会回退到传统的 `.serena/memories/` 位置。详见下方的[.agents/state/memories/：运行时状态](#agentsstatememories-runtime-state)。
 
 ### results/
 
-智能体结果文件。已完成的智能体会创建这些文件，其中包含状态（completed/failed）、摘要、变更文件和验收标准检查清单。编排器在收集阶段读取它们，仪表盘也用它们进行监控。
+智能体结果文件。已完成的智能体会创建这些文件，其中包含状态（completed/failed）、摘要、变更文件和验收标准检查清单。编排器在收集阶段读取它们。
 
 ### mcp.json
 
@@ -472,7 +471,7 @@ echo '{"cwd":"/path/to/project"}' \
 
 ## `.agents/state/memories/`：运行时状态 {#agentsstatememories-runtime-state}
 
-智能体在编排会话期间写入进度的位置。这是规范的协调记忆存储；CLI 会优先解析它，并为迁移前创建的项目回退到传统 `.serena/memories/` 路径。会话文件和任务板文件包含会话 ID；进度文件和结果文件包含智能体、任务、运行和会话 ID。仪表盘会监视此目录，以实时更新。
+智能体在编排会话期间写入进度的位置。这是规范的协调记忆存储；CLI 会优先解析它，并为迁移前创建的项目回退到传统 `.serena/memories/` 路径。会话文件和任务板文件包含会话 ID；进度文件和结果文件包含智能体、任务、运行和会话 ID。
 
 | 文件 | 所有者 | 用途 |
 |------|-------|------|

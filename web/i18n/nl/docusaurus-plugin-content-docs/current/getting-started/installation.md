@@ -187,7 +187,7 @@ De installer maakt alleen vendor-directories aan voor de hosts die je selecteert
 
 ## Methode 3: globale installatie {#method-3-global-install}
 
-Voor gebruik op CLI-niveau (dashboards, agent-spawning en diagnostiek) installeer je oh-my-agent globaal:
+Voor gebruik op CLI-niveau (agent-spawning en diagnostiek) installeer je oh-my-agent globaal:
 
 :::note
 Deze sectie installeert het `oma`-commando. Dat is niet hetzelfde als `oma install --global`, dat skills, workflows en regels voor elk project installeert in de globale OMA-home (`~/.oma/.agents/`). Zie [Globale installatie](../guide/global-install.md).
@@ -212,10 +212,7 @@ Hiermee installeer je het `oma`-commando globaal, zodat je vanuit elke directory
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

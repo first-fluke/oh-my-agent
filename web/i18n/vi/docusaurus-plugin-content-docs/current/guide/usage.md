@@ -1,7 +1,7 @@
 ---
 title: Hướng dẫn sử dụng
 sidebar_label: Sử dụng OMA
-description: Hướng dẫn sử dụng OMA, bao quát cách chọn task theo người đọc, ví dụ skill đơn và đa lĩnh vực, workflow, tự động phát hiện, các gói skill, thực thi CLI song song, dashboard, mặc định và phục hồi.
+description: Hướng dẫn sử dụng OMA, bao quát cách chọn task theo người đọc, ví dụ skill đơn và đa lĩnh vực, workflow, tự động phát hiện, các gói skill, thực thi CLI song song, mặc định và phục hồi.
 ---
 
 # Cách sử dụng oh-my-agent
@@ -22,7 +22,6 @@ Task đơn lĩnh vực không cần cú pháp đặc biệt. Dùng [hướng d�
 | Một thay đổi trong một domain | Prompt thông thường (định tuyến skill) | [Skill đơn](./single-skill.md) |
 | Tính năng trải qua API, UI, mobile hoặc database | `/work` | [Dự án nhiều agent](./multi-agent-project.md) |
 | Bug có thông báo lỗi | `/debug` kèm lỗi và các bước tái hiện | [Sửa lỗi](./bug-fixing.md) |
-| Theo dõi agent khi đang chạy | `oma dashboard terminal` | [Giám sát dashboard](./dashboard-monitoring.md) |
 | Kiểm tra hoặc resume kết quả agent | `oma agent resume SESSION_ID --dry-run` | [Agent result và resume](./agent-results-and-resume.md) |
 | Tìm hoặc di trú tài liệu OMA | `oma docs migrate --dry-run` | [Bố cục artifact](./artifact-layout.md) |
 | Có gì đó thất bại | `oma doctor --json` | [Khắc phục sự cố](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ Preset `all` của installer bám theo registry đang chạy. Bảng nhóm mọi
 
 ---
 
-## Thiết lập dashboard
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Cả hai lệnh theo dõi `.agents/state/memories/` để lấy tiến độ và `.agents/results/` để lấy báo cáo `result-*.md` dưới thư mục hiện tại. Truyền `--project-root <path>` để theo dõi project khác. Đặt `MEMORIES_DIR` giữ dashboard ở đúng thư mục tùy chỉnh đó. Bảng agent có bốn cột:
-
-| Cột | Nguồn |
-|--------|--------|
-| Agent | `task-board.md`, hoặc tên agent được phát hiện trong file memory |
-| Status | Ký hiệu terminal: ● running (xanh lá), ✓ completed (cyan), ✗ failed (đỏ), ○ blocked (vàng), ◌ pending (mờ) |
-| Turn | `turn: N` trong file `progress-<agent>*.md` của agent |
-| Task | Nội dung task từ task board hoặc file của agent |
-
-Bên dưới bảng, cả hai dashboard liệt kê hoạt động mới nhất từ năm file memory được sửa gần nhất. Bố cục, nguồn dữ liệu và các bước phục hồi có trong [Giám sát dashboard](./dashboard-monitoring.md).
-
----
-
 ## Giải thích khái niệm chính
 
 ### Progressive disclosure
@@ -404,7 +379,7 @@ Flag `-w` của `agent spawn` cô lập agent trong thư mục cụ thể. Đi�
 
 3. **Khóa API contract trước khi spawn agent triển khai.** Chạy `/plan` trước để frontend và backend thống nhất hình dạng endpoint.
 
-4. **Giám sát tích cực.** Mở dashboard terminal để phát hiện agent thất bại sớm thay vì chờ mọi agent hoàn tất.
+4. **Giám sát tích cực.** Kiểm tra `oma agent status` để phát hiện agent thất bại sớm thay vì chờ mọi agent hoàn tất.
 
 5. **Lặp bằng spawn lại.** Nếu output agent chưa đúng, spawn lại với task gốc và ngữ cảnh sửa. Không bắt đầu lại từ đầu.
 
@@ -429,8 +404,6 @@ Các vấn đề thường gặp được liệt kê bên dưới. Với thông 
 | IDE không phát hiện skill | Thiếu `.agents/skills/` hoặc không có file `SKILL.md` | Chạy installer (`bunx oh-my-agent@latest`), kiểm tra symlink trong `.claude/skills/`, khởi động lại IDE |
 | Không tìm thấy CLI khi spawn | CLI AI đã chọn chưa cài hoặc nằm ngoài `PATH` | Chạy `which <selected-cli>` (ví dụ `claude`, `codex`, `agy`, `qwen` hoặc `kiro-cli`), mở shell mới hoặc cài theo installation guide |
 | Agent tạo code xung đột | Không cô lập workspace | Dùng workspace riêng: `-w ./apps/api`, `-w ./apps/web` |
-| Dashboard hiện "No agents detected yet" | Agent chưa ghi vào memory, hoặc dashboard đang theo dõi thư mục khác | Đợi file progress đầu tiên; chạy từ project root hoặc truyền `--project-root <path>` |
-| `oma dashboard web` thoát với "port 9847 is already in use" | Process khác đang giữ port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | Báo cáo QA có hơn 50 vấn đề | Bình thường ở lần review đầu của codebase lớn | Tập trung CRITICAL và HIGH trước. Ghi MEDIUM/LOW cho sprint tương lai. |
 | Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Prompt nêu `oma-mode`, `ultrawork` hoặc `work mode` ngoài câu hỏi hoặc code block | Nói "workflow done" để tắt nó. Ghi nhận false trigger để cải thiện. |
 | Workflow liên tục không dừng | File trạng thái vẫn tồn tại | Nói "workflow done" trong chat hoặc xóa thủ công file trạng thái từ `.agents/state/` |
@@ -446,7 +419,6 @@ Các vấn đề thường gặp được liệt kê bên dưới. Với thông 
 - Một thay đổi trong một domain: [Skill đơn](./single-skill.md)
 - Tính năng trải qua nhiều domain: [Dự án nhiều agent](./multi-agent-project.md)
 - Bug có thông báo lỗi: [Sửa lỗi](./bug-fixing.md)
-- Theo dõi một run: [Giám sát dashboard](./dashboard-monitoring.md)
 - Kiểm tra hoặc resume kết quả agent: [Agent result và resume](./agent-results-and-resume.md)
 - Tìm hoặc di trú tài liệu OMA: [Bố cục artifact](./artifact-layout.md)
 - Có gì đó thất bại: [Khắc phục sự cố](./troubleshooting.md)

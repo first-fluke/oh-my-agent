@@ -614,7 +614,7 @@ detector는 워크플로우 `patterns` 필드를 여전히 컴파일할 수 있�
 
 ## 관련 문서
 
-- [병렬 실행](./parallel-execution.md): `oma agent spawn`, `oma agent parallel`, 모니터링
+- [병렬 실행](./parallel-execution.md): `oma agent spawn` 모니터링
 - [프로젝트 구조](./project-structure.md): 워크플로우 상태와 메모리 파일의 위치
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): 지속 워크플로우의 정지 게이트와 예산
 - [멀티 에이전트 프로젝트 가이드](../guide/multi-agent-project.md)

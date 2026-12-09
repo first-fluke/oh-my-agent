@@ -1,7 +1,7 @@
 ---
 title: "指南：故障排查"
 sidebar_label: 故障排查
-description: "按症状或确切的错误消息，使用有来源依据的检查与修复，诊断安装、配置、供应商、钩子、仪表盘、计划任务、评估和智能体结果故障。"
+description: "按症状或确切的错误消息，使用有来源依据的检查与修复，诊断安装、配置、供应商、钩子、计划任务、评估和智能体结果故障。"
 ---
 
 # 故障排查
@@ -22,7 +22,6 @@ oma doctor --json
 | `oma install` 或 `oma update` 无法下载发布版本 | [安装或更新无法下载发布版本](#an-install-or-update-cannot-download-the-release) |
 | 供应商 CLI 或模型无法启动 | [供应商无法启动](#a-vendor-does-not-start) |
 | 钩子已安装但没有任何反应 | [已安装钩子但没有运行](#hooks-are-installed-but-do-not-run) |
-| 仪表盘为空、已断开或无法启动 | [仪表盘为空或已断开](#the-dashboard-is-empty-or-disconnected) |
 | 计划任务缺失或失败 | [计划任务缺失或没有运行](#a-schedule-is-missing-or-did-not-run) |
 | 技能评估或优化报告没有覆盖率 | [评估或优化报告没有覆盖率](#evaluation-or-optimization-reports-no-coverage) |
 | 智能体运行无法验证、完成或恢复 | [结果无法完成或恢复](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ oma doctor --json
 | `Cannot verify a finished run; start a new run` | `oma agent verify` 在运行结束后才执行 | 使用 `oma agent begin` 开始新的运行 |
 | `Choose a command, --required, or --affected` | `oma agent verify` 没有收到验证模式，或收到了多个 | 只使用 `--required`、`--affected PATH...` 或 `-- <argv>` 之一 |
 | `No complete test selection for affected paths: ...` | 图中没有针对这些路径的完整测试选择 | 使用 `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | 对由 `oma agent spawn` 或 `parallel` 启动的运行调用了 `oma agent finish` | 在注入的路径写入声明；由父级完成运行 |
+| `The spawning parent finalizes managed runs; write the claim file instead` | 对由 `oma agent spawn` 启动的运行调用了 `oma agent finish` | 在注入的路径写入声明；由父级完成运行 |
 | `Resume requires a session plan with task contracts` | 会话没有计划文件 | 恢复只适用于基于计划的会话；请改为重新生成该任务 |
 | `A resume coordinator already owns this session` | 该会话的另一个 `oma agent resume` 正在运行，或其租约来自另一台主机 | 等待另一个恢复完成；同一主机上已死进程留下的租约会被自动回收 |
 | `No graph-backed context found for <agent>` | 该智能体没有图上下文 | 修正任务定义，或沿用项目文档中说明的原生搜索路径 |
-| `Dashboard failed: port 9847 is already in use. ...` | 另一个进程占用了仪表盘端口 | `DASHBOARD_PORT=8080 oma dashboard web`，或停止另一个进程 |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` 不是 1 到 65535 之间的整数 | 设置有效端口，或取消设置以使用 9847 |
 | `Removed option <old>. Use <new>.` | 命令使用了已被移除的标志写法 | 使用消息中指出的标志 |
 | `Unknown command: ... Use oma --help.` | 命令路径已被移除或改名 | 运行 `oma --help` 或 `oma describe` 查看当前路径 |
@@ -127,29 +125,6 @@ codex
 
 OMA 生成的 Codex 子进程在自己的托管调用中传递绕过标志；这不会信任你自行启动的 Codex 会话中的钩子。请参阅 [Codex 钩子信任](/docs/guide/codex-hook-trust)。
 
-## 仪表盘为空或已断开 {#the-dashboard-is-empty-or-disconnected}
-
-从包含会话文件的项目启动终端仪表盘：
-
-```bash
-oma dashboard terminal
-```
-
-| 症状 | 原因 | 修复 |
-|---------|-------|-----|
-| `No agents detected yet` | 工作流尚未在被监视的内存目录中写入 session、task 或 progress 文件，或仪表盘监视的是另一个目录 | 等待第一个 progress 文件；从项目根目录运行、传入 `--project-root <path>`，或设置 `MEMORIES_DIR` |
-| 旧的 `.serena/memories/` 目录中的文件没有出现 | 仪表盘读取 `.agents/state/memories/`，不会搜索旧目录 | 将 `MEMORIES_DIR` 设置为存放这些文件的目录 |
-| `oma dashboard web` 以 `port 9847 is already in use` 退出 | 另一个进程占用了该端口 | 换用其他 `DASHBOARD_PORT` |
-| 重启仪表盘后网页一直显示 Disconnected | 每次启动都会创建新的访问令牌，而打开的标签页仍持有旧令牌 | 重新加载页面 |
-
-网页仪表盘绑定到 loopback 并打印其 URL。打开它即可；页面自带用于网页 API 和 WebSocket 的令牌。
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-更多仪表盘信号请参阅[仪表盘监控](./dashboard-monitoring.md#troubleshooting-runbook)。
-
 ## 计划任务缺失或没有运行 {#a-schedule-is-missing-or-did-not-run}
 
 检查清单和调度器状态。前两条命令是只读的；后两条会改变状态：
@@ -204,6 +179,5 @@ oma agent resume SESSION_ID --dry-run
 ## 另请参阅 {#see-also}
 
 - [使用 OMA](./usage.md#troubleshooting)：技能缺失、CLI 缺失和工作区冲突等设置问题
-- [仪表盘监控](./dashboard-monitoring.md#troubleshooting-runbook)：卡住、崩溃和断开连接的仪表盘信号
 - [智能体结果与恢复](./agent-results-and-resume.md)：运行记录、声明和恢复
 - [术语表](../getting-started/glossary.md)：例如[运行记录与声明](../getting-started/glossary.md#run-record-and-claim)等术语

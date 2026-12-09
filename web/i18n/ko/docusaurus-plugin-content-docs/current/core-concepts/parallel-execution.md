@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: 인라인 병렬 모드 {#agentparallel-inline-parallel-mode}
-
-백그라운드 프로세스 관리를 자동으로 처리하는 더 깔끔한 구문:
-
-### 구문
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### 예제
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-`--inline` 플래그는 각 `agent:task` 인자를 파싱합니다. 특정 워크스페이스가 필요한 태스크에는 세 번째 콜론 구분 경로(`agent:task:workspace`)를 추가하세요. `--inline` 없이 `{tasks: [{id?, agent, task, workspace?}]}` 형태의 YAML 태스크 파일을 전달할 수 있습니다. `--session-id`는 결과를 기존 세션과 YAML 파일의 태스크 ID에 연결합니다.
-
----
-
 ## 멀티 CLI 설정
 
 oh-my-agent은 `.agents/oma-config.yaml`의 `model_preset`을 보고 각 에이전트를 알맞은 CLI로 라우팅합니다. 쓰는 벤더에 맞는 빌트인 프리셋을 고르고, 필요하면 에이전트별로 따로 오버라이드하면 됩니다.
@@ -169,7 +135,6 @@ agents:
 | 디스패치 | 벤더가 일치하면 네이티브 서브에이전트, 아니면 `oma agent spawn` | 모든 에이전트가 Orca 워커: `orca orchestration worker-start --agent <vendor>`. 설정이 모델을 고정한 경우 `--model`과 `--effort`를 붙입니다. Orca에 설치된 어떤 벤더로도 역할을 실행할 수 있습니다 |
 | 태스크 상태 | `task-board-*.md`, `progress-*.md` 파일 | `orca orchestration task-create --deps`로 만든 Orca Task |
 | 대기 | 완료 알림, 또는 `oma agent status`와 진행 파일 폴링 | 코디네이터가 턴을 끝내고, 워커가 `worker_done`을 보내거나 질문하면 Orca가 깨웁니다. 폴링 없음 |
-| 실시간 보기 | `oma dashboard` | Orca의 워커 목록 |
 | 증거 | `oma agent begin`/`verify`/`finish` 실행 기록 | 동일. 각 워커가 직접 실행하며, 실행 기록에 워커의 벤더가 남습니다 |
 | 읽기 전용 리뷰어 | `oma agent spawn --read-only` | 지시문으로만: 워커의 스펙에 "do not edit files"라고 적습니다 |
 | 비용과 시간 상한 | `session.quota_cap`, `session.execution` | 적용되지 않음. 둘 다 `oma agent spawn` 실행만 셉니다 |
@@ -213,45 +178,6 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 
 ## 에이전트 모니터링
 
-### 터미널 대시보드
-
-```bash
-oma dashboard terminal
-```
-
-실시간 테이블 표시:
-- 세션 ID 및 전체 상태
-- 에이전트별 상태 (실행 중, 완료, 실패)
-- 턴 수
-- 진행 파일의 최근 활동
-- 경과 시간
-
-대시보드는 `.agents/state/memories/`를 감시하여 실시간으로 업데이트합니다. 에이전트가 진행 상황을 기록할 때마다 새로 고칩니다.
-
-### 웹 대시보드
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-기능:
-- WebSocket을 통한 실시간 업데이트
-- 연결 끊김 시 자동 재연결
-- 색상 코딩된 에이전트 상태 표시기
-- 진행 파일과 결과 파일에서 활동 로그 스트리밍
-- 세션 히스토리
-
-### 권장 터미널 레이아웃
-
-최적의 가시성을 위해 3개 터미널을 사용합니다:
-
-| 터미널 | 실행 | 용도 |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | 실시간 모니터링 |
-| 2 | `oma agent spawn …` 또는 `oma agent parallel …` | 에이전트 스폰 명령어 |
-| 3 | 테스트, 빌드 로그, git | 검증과 git 작업 |
-
 ### 개별 에이전트 상태 확인
 
 ```bash
@@ -273,7 +199,6 @@ oma agent status <session-id> <agent-id>
 
 세션 ID가 결정하는 것:
 - 에이전트가 읽고 쓰는 실행 범위 메모리 파일 (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`)
-- 대시보드가 모니터링하는 대상
 - 최종 보고서에서 결과가 그룹화되는 방법
 
 ---
@@ -284,7 +209,7 @@ oma agent status <session-id> <agent-id>
 
 1. **먼저 API 컨트랙트를 확정하세요.** 프론트엔드와 백엔드 에이전트가 엔드포인트, 요청/응답 스키마, 에러 형식에 합의하도록 구현 에이전트 스폰 전에 `/plan`을 실행하세요.
 
-2. **기능당 하나의 세션 ID를 사용하세요.** 에이전트 출력이 그룹화되고 대시보드 모니터링이 일관되게 유지됩니다.
+2. **기능당 하나의 세션 ID를 사용하세요.** 에이전트 출력이 그룹화됩니다.
 
 3. **별도의 워크스페이스를 할당하세요.** 에이전트를 격리하기 위해 항상 `-w`를 사용하세요:
    ```bash
@@ -292,7 +217,7 @@ oma agent status <session-id> <agent-id>
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **적극적으로 모니터링하세요.** 문제를 일찍 포착하기 위해 대시보드 터미널을 열어두세요. 실패한 에이전트는 빨리 잡지 않으면 턴을 낭비합니다.
+4. **적극적으로 모니터링하세요.** 문제를 일찍 포착하기 위해 `oma agent status`를 확인하세요. 실패한 에이전트는 빨리 잡지 않으면 턴을 낭비합니다.
 
 5. **구현 후 QA를 실행하세요.** 모든 구현 에이전트 완료 후 QA 에이전트를 순차적으로 스폰하세요:
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-에이전트가 작업하는 동안 대시보드는 두 번째 터미널에서 실행하세요. Ctrl+C를 누를 때까지 계속 실행되므로 스폰 명령어와 같은 셸에 붙여 넣지 마세요:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## 관련 문서
 
 - [에이전트 결과 및 재개](../guide/agent-results-and-resume.md): 실행 기록, 클레임, `oma agent resume`
-- [대시보드 모니터링](../guide/dashboard-monitoring.md)
 - [멀티 에이전트 프로젝트 가이드](../guide/multi-agent-project.md)
 - [에이전트별 모델](../guide/per-agent-models.md)
 - [/work 워크플로우](./workflows.md#work)

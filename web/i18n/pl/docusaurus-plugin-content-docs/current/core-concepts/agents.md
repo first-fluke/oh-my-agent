@@ -588,7 +588,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 **Kiedy używać:** Podsumowanie dnia lub okresu pracy, zrozumienie przebiegu pracy w wielu narzędziach AI, analiza przełączania narzędzi między sesjami, przygotowanie codziennych stand-upów, tygodniowych retrospektyw i dzienników pracy.
 
-**Kiedy NIE używać:** Retrospektywa zmian kodu oparta na commitach Git (użyj `oma retro`), monitorowanie agentów w czasie rzeczywistym (użyj `oma dashboard terminal`), metryki produktywności (użyj `oma stats get`).
+**Kiedy NIE używać:** Retrospektywa zmian kodu oparta na commitach Git (użyj `oma retro`), monitorowanie agentów w czasie rzeczywistym (użyj `oma agent status`), metryki produktywności (użyj `oma stats get`).
 
 **Proces:**
 1. Rozstrzygnij datę lub okno czasowe z języka naturalnego (dzisiaj, wczoraj, ostatni poniedziałek, jawna data)
@@ -1034,8 +1034,6 @@ Narzędzia pamięci można konfigurować. Domyślnie agenci odczytują i zapisuj
 }
 ```
 
-Dashboardy (`oma dashboard terminal` i `oma dashboard web`) obserwują te pliki pamięci, zapewniając monitorowanie w czasie rzeczywistym.
-
 ---
 
 ## Powiązane {#related}
@@ -1045,4 +1043,3 @@ Dashboardy (`oma dashboard terminal` i `oma dashboard web`) obserwują te pliki 
 - [Wykonanie równoległe](./parallel-execution.md)
 - [Wyniki agentów i wznawianie](../guide/agent-results-and-resume.md): cykl życia `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Modele per agent](../guide/per-agent-models.md)
-- [Monitorowanie w dashboardzie](../guide/dashboard-monitoring.md)

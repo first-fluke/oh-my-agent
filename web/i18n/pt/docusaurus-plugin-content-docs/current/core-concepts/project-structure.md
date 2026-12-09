@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ Gerado pelo workflow `/plan`. Contém a decomposição estruturada da tarefa, co
 
 Arquivos de estado de workflows persistentes. Esses arquivos JSON existem somente enquanto um workflow persistente está em execução. Deletá-los (ou dizer “workflow done”) desativa o workflow.
 
-O subdiretório `state/memories/` é o armazenamento canônico do estado de coordenação: estado da sessão do orquestrador, quadro de tarefas, progresso, arquivos de resultado, métricas de sessão e telemetria de custo. É o caminho observado pelos dashboards e resolvido primeiro pela CLI; projetos criados antes da mudança usam o caminho legado `.serena/memories/`. Consulte [.agents/state/memories/: estado em tempo de execução](#agentsstatememories-runtime-state) abaixo.
+O subdiretório `state/memories/` é o armazenamento canônico do estado de coordenação: estado da sessão do orquestrador, quadro de tarefas, progresso, arquivos de resultado, métricas de sessão e telemetria de custo. É o caminho resolvido primeiro pela CLI; projetos criados antes da mudança usam o caminho legado `.serena/memories/`. Consulte [.agents/state/memories/: estado em tempo de execução](#agentsstatememories-runtime-state) abaixo.
 
 ### results/
 
-Arquivos de resultado dos agentes. São criados por agentes concluídos com status (completed/failed), resumo, arquivos alterados e checklist de critérios de aceitação. O orquestrador os lê durante a coleta, assim como os dashboards para monitoramento.
+Arquivos de resultado dos agentes. São criados por agentes concluídos com status (completed/failed), resumo, arquivos alterados e checklist de critérios de aceitação. O orquestrador os lê durante a coleta.
 
 ### mcp.json
 
@@ -472,7 +471,7 @@ Definições de subagentes formatadas para a ferramenta Agent do Claude Code, ge
 
 ## .agents/state/memories/: estado em tempo de execução {#agentsstatememories-runtime-state}
 
-É onde os agentes escrevem o progresso durante as sessões de orquestração. Esse é o armazenamento canônico de coordenação; a CLI o resolve primeiro e recorre ao legado `.serena/memories/` em projetos criados antes da mudança. Os arquivos da sessão e do quadro de tarefas incluem o ID da sessão; os arquivos de progresso e resultados incluem o agente, a tarefa, a execução e os IDs da sessão. Dashboards observam esse diretório para obter atualizações em tempo real.
+É onde os agentes escrevem o progresso durante as sessões de orquestração. Esse é o armazenamento canônico de coordenação; a CLI o resolve primeiro e recorre ao legado `.serena/memories/` em projetos criados antes da mudança. Os arquivos da sessão e do quadro de tarefas incluem o ID da sessão; os arquivos de progresso e resultados incluem o agente, a tarefa, a execução e os IDs da sessão.
 
 | Arquivo | Proprietário | Finalidade |
 |---------|-------------|-----------|

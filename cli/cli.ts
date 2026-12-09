@@ -84,42 +84,6 @@ async function registerFullCli(): Promise<void> {
       ),
     );
 
-  program
-    .command("dashboard")
-    .description("Start terminal dashboard (real-time agent monitoring)")
-    .option(
-      "--root <path>",
-      "Project whose memories to watch (default: current directory)",
-    )
-    .action(
-      runAction(async (options: { root?: string }) => {
-        const { startTerminalDashboard } = await import(
-          "./terminal-dashboard.js"
-        );
-        await startTerminalDashboard({ projectDir: options.root });
-      }),
-    );
-
-  program
-    .command("dashboard:web")
-    .description("Start web dashboard on http://127.0.0.1:9847")
-    .option(
-      "--root <path>",
-      "Project whose memories to watch (default: current directory)",
-    )
-    .action(
-      runAction(async (options: { root?: string }) => {
-        const { startDashboard } = await import("./dashboard.js");
-        const dashboard = startDashboard({ projectDir: options.root });
-        dashboard.ready.catch((err: unknown) => {
-          console.error(
-            `Dashboard failed to start: ${err instanceof Error ? err.message : String(err)}`,
-          );
-          process.exitCode = 1;
-        });
-      }),
-    );
-
   const registrars = await Promise.all([
     import("./commands/auth-status/command.js").then(
       (m) => m.registerAuthStatus,

@@ -3,7 +3,6 @@ import { runAction } from "../../utils/cli-framework.js";
 import { batchRun } from "./batch.js";
 import { runQwenBoard } from "./board.js";
 import { showAgentContext } from "./context.js";
-import { parallelRun, runParallelSupervisor } from "./parallel.js";
 import { beginResult, finishResult, verifyResult } from "./results.js";
 import { resumeAgents } from "./resume.js";
 import { reviewAgent } from "./review.js";
@@ -19,9 +18,6 @@ export function registerAgentCommands(program: Command): void {
     .option("--note <text>", "Completion note for done")
     .option("--json", "Print native board JSON")
     .action(runAction(runQwenBoard));
-  program
-    .command("agent:parallel-supervisor <manifest>", { hidden: true })
-    .action(runAction(runParallelSupervisor));
   program
     .command("agent:context <agent-id>")
     .description("Load graph-selected context for a native dispatch prompt")
@@ -174,53 +170,6 @@ export function registerAgentCommands(program: Command): void {
     .action(
       runAction(async (sessionId, agentIds, options) => {
         await checkStatus(sessionId, agentIds, options.root);
-      }),
-    );
-
-  program
-    .command("agent:parallel [tasks...]")
-    .description("Run multiple sub-agents in parallel")
-    .option(
-      "--timeout-seconds <seconds>",
-      "Whole-session time limit, including setup and retries",
-    )
-    .option(
-      "--deadline <timestamp>",
-      "Absolute session deadline (ISO timestamp with timezone)",
-    )
-    .option(
-      "--session <id>",
-      "Bind results to an existing session and task IDs from YAML",
-    )
-    .option(
-      "-m, --model <vendor>",
-      "CLI vendor override (antigravity/claude/codex/cursor/opencode/kilo/qwen/grok/pi)",
-    )
-    .option(
-      "-i, --inline",
-      "Inline mode: specify tasks as agent:task arguments",
-    )
-    .option(
-      "--edit-only",
-      "Approve file edits and nothing else for every task (refuses a vendor without such a mode)",
-    )
-    .option(
-      "--model-id <id>",
-      "Run every task on this model, spelled as the target CLI expects it",
-    )
-    .option("--no-wait", "Don't wait for completion (background mode)")
-    .action(
-      runAction(async (tasks, options) => {
-        await parallelRun(tasks, {
-          vendor: options.model,
-          inline: options.inline,
-          noWait: !options.wait,
-          session: options.session,
-          editOnly: options.editOnly,
-          model: options.modelId,
-          timeoutSeconds: options.timeoutSeconds,
-          deadline: options.deadline,
-        });
       }),
     );
 

@@ -350,12 +350,11 @@ oma install --preset frontend --yes
 </details>
 
 <details>
-<summary><strong>並列エージェント、セッション、ダッシュボード</strong></summary>
+<summary><strong>並列エージェントとセッション</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` は Antigravity、Claude Code、Codex、Cursor、Grok、Kimi Code、Kiro、OpenCode、pi、Qwen Code でロールを実行し、`--isolation worktree` と `--fallback-vendors` を指定できます。`oma agent parallel` は複数を同時に実行します。これらのディスパッチ先は、インストーラー連携先の一部です。
+- `oma agent spawn <role> "<task>" <sid>` は Antigravity、Claude Code、Codex、Cursor、Grok、Kimi Code、Kiro、OpenCode、pi、Qwen Code でロールを実行し、`--isolation worktree` と `--fallback-vendors` を指定できます。これらのディスパッチ先は、インストーラー連携先の一部です。
 - `--read-only` を付けると、起動前にベンダー側の制限が必要です。Codex は読み取り専用サンドボックスを使い、Claude は plan mode を使い、Pi は `edit`、`write`、`bash`、`powershell` を除外します。ほかの CLI では、明示的な `read_only_flag` が必要です。フラグがない、空である、または既知の衝突するフラグだと、ディスパッチは止まります。カスタムフラグは、CLI またはラッパー側で対応を宣言します。Pi のツール除外は、任意の拡張や MCP ツールを制限しません。OMA は OS のサンドボックスを追加しません。
 - `oma state list --all-projects` と `oma state get <sid>`: セッションと記録されたすべてのイベント。
-- `oma dashboard terminal` / `oma dashboard web`: エージェントのライブステータス（Web ダッシュボードは `127.0.0.1` でのみ待ち受け）。[ダッシュボードガイド](../web/docs/guide/dashboard-monitoring.md)。
 - `oma stats get`（生産性メトリクス）、`oma retro`（git の振り返り）、`oma recap --window 7d`（複数の AI ツールでやったこと）。
 - `oma visualize --affected <paths>`: 変更した `.agents/` ファイルに依存するスキル、ワークフロー、エージェント、チェック。
 

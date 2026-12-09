@@ -49,7 +49,7 @@ sidebar_label: CLI 选项
 命令路径使用空格而不是冒号分隔，部分命令和选项也已更名。旧写法会被拒绝，不作为别名保留：
 
 - 旧命令会失败并报错 `Unknown command: ... Use oma --help.` 或 `Unexpected argument for oma <group>. Use oma <replacement>.`
-- 单独输入命令组名 `dashboard`、`state` 和 `stats` 时，现在会打印该组的帮助，而不是直接运行。
+- 单独输入命令组名 `state` 和 `stats` 时，现在会打印该组的帮助，而不是直接运行。
 - 旧选项会失败并报错 `Removed option <old>. Use <new>.`；已移除的 `state` 和 `stats` 操作标志会报错 `Removed option <old>. Use an explicit action; see oma --help.`
 
 只有 `schedule:run` 和 `serena daemon:gc` 仍能解析，因此旧版本写入的操作系统调度条目可以继续工作。
@@ -57,7 +57,6 @@ sidebar_label: CLI 选项
 | 旧命令 | 现在使用 |
 |:------------|:--------|
 | 任何 `a:b` 冒号路径（`agent:spawn`、`state:emit` 等） | 以空格分隔的路径（`agent spawn`、`state emit`） |
-| `dashboard`、`dashboard:web` | `dashboard terminal`、`dashboard web` |
 | `hook --vendor ...` | `hook run --vendor ...` |
 | `intel run` | `intel suggest` |
 | `state`、`state:get <id>` | `state list`、`state get <id>` |
@@ -355,36 +354,6 @@ flowchart TD
 
 运行的记录方式参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。
 
-### agent parallel（并行智能体） {#agent-parallel}
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i | --inline] [--no-wait]
-```
-
-| 标志 | 短标志 | 说明 | 默认值 |
-|:-----|:------|:-----------|:--------|
-| `--session-id <id>` | 无 | 每次启动的运行所用的会话 ID。把同一个 ID 传给 `oma agent status`。 | 运行目录名 `parallel-<timestamp>-<suffix>` |
-| `--vendor` | 无 | 覆盖所有启动的智能体使用的 CLI 供应商。 | 按智能体从配置解析 |
-| `--inline` | `-i` | 将任务参数解释为 `agent:task[:workspace]` 字符串，而不是文件路径。 | `false` |
-| `--no-wait` | | 后台模式。启动所有智能体后立即返回，不等待其完成。PID 列表和日志保存到 `.agents/results/parallel-<timestamp>-<suffix>/`。 | `false`（等待完成） |
-
-**内联任务格式**：`agent:task` 或 `agent:task:workspace`
-- 如果最后一个以冒号分隔的片段以 `./` 或 `/` 开头，或者等于 `.`，就将其识别为工作区。
-- 示例：`backend:Implement auth API:./api` 表示 agent=backend、task="Implement auth API"、workspace=./api。
-- 示例：`frontend:Build login page` 表示 agent=frontend、task="Build login page"、workspace 自动检测。
-
-**YAML 任务文件格式：**
-
-```yaml
-tasks:
-  - id: api            # optional; default <agent>-<index>
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api   # optional; auto-detected when omitted
-  - agent: frontend
-    task: "Build user dashboard"
-```
-
 ### recap（回顾） {#recap}
 
 ```text
@@ -541,7 +510,9 @@ oma doctor --json | jq -e '.ok' > /dev/null
 ```bash
 # Choose the session ID first and pass it to both commands
 SESSION_ID="session-$(date +%Y%m%d-%H%M%S)"
-oma agent parallel tasks.yaml --session-id "$SESSION_ID" --no-wait
+oma agent spawn backend "Implement the auth API" "$SESSION_ID" -w ./apps/api &
+oma agent spawn frontend "Build the login form" "$SESSION_ID" -w ./apps/web &
+oma agent spawn mobile "Build the auth screens" "$SESSION_ID" -w ./apps/mobile &
 
 # Check status every 5 seconds
 watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
@@ -623,7 +594,6 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `agent board` | `<action> [values...]` | `--board <name>`, `--actor <label>`, `--owner <label>`, `--note <text>`, `--json` | Use an available Qwen Agent Board alongside OMA run receipts |
 | `agent context` | `<agent-id>` | `--project-root <path>`, `--difficulty <level>` (default: `Medium`) | Load graph-selected context for a native dispatch prompt |
 | `agent finish` | `<run-id> <result-file>` | `--project-root <path>` | Validate a native agent result against its verification receipts |
-| `agent parallel` | `[tasks...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--session-id <id>`, `--vendor <vendor>`, `-i, --inline`, `--edit-only`, `--model-id <id>`, `--no-wait` | Run multiple sub-agents in parallel |
 | `agent resume` | `<session-id>` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--dry-run`, `--max-attempts <count>` (default: `3`) | Resume safe incomplete tasks, reusing current acceptance evidence |
 | `agent review` | — | `--session-id <id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--vendor <vendor>`, `-p, --prompt <prompt>`, `-w, --workspace <path>`, `--no-uncommitted` | Run code review using external CLI (codex/claude/qwen/grok) |
 | `agent spawn` | `<agent-id> <prompt> <session-id>` | `--resumed-from <run-id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--fallback-vendors <vendors>`, `--task-id <id>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--isolation <mode>`, `--read-only`, `--edit-only`, `--model-id <id>` | Spawn a subagent (prompt can be inline text or a file path) |
@@ -632,8 +602,6 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
-| `dashboard terminal` | — | `--project-root <path>` | Start terminal dashboard (real-time agent monitoring) |
-| `dashboard web` | — | `--project-root <path>` | Start web dashboard on http://127.0.0.1:9847 |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |
@@ -803,6 +771,5 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 - 供应商规则文件（`.cursor/rules` 等）由 [`oma link <vendor>`](./commands.md#link) 重新生成，没有单独的 `export` 命令。
 - [配置参考](../guide/configuration-reference.md)：这些标志所覆盖的配置键。
 - [自动更新](../guide/automated-updates.md)：通过 GitHub Action 运行 `oma update`。
-- [仪表盘监控](../guide/dashboard-monitoring.md)：`agent status` 和各仪表盘。
 - [全局安装](../guide/global-install.md)：项目安装根目录和全局安装根目录。
 - [故障排查](../guide/troubleshooting.md)

@@ -605,7 +605,7 @@ Der Workflow kann auch natürlich enden, wenn alle Schritte abgeschlossen und da
 
 ## Siehe auch
 
-- [Parallele Ausführung](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` und Überwachung
+- [Parallele Ausführung](./parallel-execution.md): `oma agent spawn` und Überwachung
 - [Projektstruktur](./project-structure.md): wo Workflow-Zustand und Memory-Dateien liegen
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): Stop-Gate und Budget für persistente Workflows
 - [Leitfaden für Multi-Agenten-Projekte](../guide/multi-agent-project.md)

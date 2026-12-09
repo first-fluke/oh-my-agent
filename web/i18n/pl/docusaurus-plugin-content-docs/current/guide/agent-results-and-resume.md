@@ -22,7 +22,7 @@ Używaj tego cyklu bezpośrednio, gdy uruchamiasz natywnego agenta. Workflowy i 
 | 6. Zakończenie | `oma agent finish RUN_ID CLAIM_PATH` | Status końcowy | `status` |
 | 7. Odzyskiwanie | `oma agent resume SESSION_ID --dry-run`, a potem bez `--dry-run` | Punkt kontrolny odzyskiwania i dzierżawa sesji | Status każdego zadania |
 
-`oma agent spawn` i `oma agent parallel` wykonują kroki 2 i 6 za Ciebie: proces nadrzędny rozpoczyna uruchomienie i finalizuje je, gdy proces potomny się zakończy.
+`oma agent spawn` wykonuje kroki 2 i 6 za Ciebie: proces nadrzędny rozpoczyna uruchomienie i finalizuje je, gdy proces potomny się zakończy.
 
 ```mermaid
 flowchart TD
@@ -183,7 +183,7 @@ Polecenie finish sprawdza zgłoszenie, bieżący kontrakt, aktualne pokwitowania
 
 ## Zachowanie uruchomień zlecanych i natywnych
 
-`oma agent spawn` i `oma agent parallel` tworzą uruchomienie, wstrzykują do promptu dziecka jego tożsamość oraz instrukcje dotyczące wyniku i pozwalają rodzicowi przechwycić kod wyjścia dziecka. Dziecko powinno zapisać zgłoszenie i zaraportować artefakty; rodzic finalizuje zarządzane pokwitowanie. Dziecko tylko do odczytu zwraca jedną linię `OMA_RESULT_JSON: {...}`; rodzic ją utrwala, a wyjaśnienie `verificationSkipped` pozostaje odrębne od wykonywalnej weryfikacji.
+`oma agent spawn` tworzy uruchomienie, wstrzykuje do promptu dziecka jego tożsamość oraz instrukcje dotyczące wyniku i pozwala rodzicowi przechwycić kod wyjścia dziecka. Dziecko powinno zapisać zgłoszenie i zaraportować artefakty; rodzic finalizuje zarządzane pokwitowanie. Dziecko tylko do odczytu zwraca jedną linię `OMA_RESULT_JSON: {...}`; rodzic ją utrwala, a wyjaśnienie `verificationSkipped` pozostaje odrębne od wykonywalnej weryfikacji.
 
 Czytelne dla człowieka pliki wyników w `.agents/results/` i notatki pamięci w `.agents/state/memories/` pomagają śledzić postęp. Pokwitowanie czytelne maszynowo w `.agents/state/agent-runs/` jest dowodem używanym do ponownego wykorzystania i wznawiania.
 
@@ -239,6 +239,5 @@ Wznowienie rozpoczyna nową próbę; nie przywraca przerwanej rozmowy z modelem.
 ## Następne kroki
 
 - Komunikaty błędów z `begin`, `verify`, `finish` i `resume`: [Rozwiązywanie problemów](./troubleshooting.md#find-your-error)
-- Błędy parsowania, brakujące narzędzia dostawcy, stan dashboardu, harmonogramy i nieaktualne dane ewaluacji: [Rozwiązywanie problemów](./troubleshooting.md)
-- Obserwowanie zarządzanych uruchomień w trakcie pracy: [Monitorowanie w dashboardzie](./dashboard-monitoring.md)
+- Błędy parsowania, brakujące narzędzia dostawcy, harmonogramy i nieaktualne dane ewaluacji: [Rozwiązywanie problemów](./troubleshooting.md)
 - Definiowanie planów z kontraktami zadań: [Projekty wieloagentowe](./multi-agent-project.md)

@@ -187,7 +187,7 @@ Installer chỉ tạo thư mục vendor cho host bạn chọn. Nguồn hook vẫ
 
 ## Phương pháp 3: cài global {#method-3-global-install}
 
-Để dùng ở cấp CLI (dashboard, spawn agent, chẩn đoán), cài oh-my-agent global:
+Để dùng ở cấp CLI (spawn agent, chẩn đoán), cài oh-my-agent global:
 
 :::note
 Phần này cài lệnh `oma`. Nó không giống `oma install --global`, lệnh cài skill, workflow và rule vào OMA global home (`~/.oma/.agents/`) cho mọi project. Xem [Cài đặt global](../guide/global-install.md).
@@ -212,10 +212,7 @@ Cách này cài lệnh `oma` global, cho phép truy cập mọi lệnh CLI từ 
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

@@ -1,7 +1,7 @@
 ---
 title: "Gids: Probleemoplossing"
 sidebar_label: Probleemoplossing
-description: Diagnoseer fouten bij installatie, configuratie, vendors, hooks, dashboard, planning, evaluatie en agentresultaten op symptoom of exacte foutmelding, met controles en oplossingen die door de bron worden onderbouwd.
+description: Diagnoseer fouten bij installatie, configuratie, vendors, hooks, planning, evaluatie en agentresultaten op symptoom of exacte foutmelding, met controles en oplossingen die door de bron worden onderbouwd.
 ---
 
 # Probleemoplossing {#troubleshooting}
@@ -22,7 +22,6 @@ Het commando hoort JSON op te leveren met bevindingen over de installatie, vendo
 | `oma install` of `oma update` kan een release niet downloaden | [Een installatie of update kan de release niet downloaden](#an-install-or-update-cannot-download-the-release) |
 | Een vendor-CLI of model start niet | [Een vendor start niet](#a-vendor-does-not-start) |
 | Hooks zijn geïnstalleerd, maar er gebeurt niets | [Hooks zijn geïnstalleerd maar voeren niet uit](#hooks-are-installed-but-do-not-run) |
-| Het dashboard is leeg, heeft geen verbinding of start niet | [Het dashboard is leeg of verbindt niet](#the-dashboard-is-empty-or-disconnected) |
 | Een geplande job ontbreekt of is mislukt | [Een planning ontbreekt of is niet uitgevoerd](#a-schedule-is-missing-or-did-not-run) |
 | Skill-evaluatie of -optimalisatie meldt geen dekking | [Evaluatie- of optimalisatierapporten geen dekking](#evaluation-or-optimization-reports-no-coverage) |
 | Een agentrun wil niet verifiëren, afronden of hervatten | [Een resultaat kan niet worden afgerond of hervat](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Elke onderstaande melding wordt door de CLI geprint. Zoek op het begin van de me
 | `Cannot verify a finished run; start a new run` | `oma agent verify` werd uitgevoerd nadat de run was afgerond | Start een nieuwe run met `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` kreeg geen verificatiemodus, of meer dan één | Gebruik precies één van `--required`, `--affected PATH...` of `-- <argv>` |
 | `No complete test selection for affected paths: ...` | De graph heeft geen volledige testselectie voor die paden | Gebruik `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` werd aangeroepen voor een run die door `oma agent spawn` of `parallel` is gestart | Schrijf de claim op het geïnjecteerde pad; de parent finaliseert de run |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` werd aangeroepen voor een run die door `oma agent spawn` is gestart | Schrijf de claim op het geïnjecteerde pad; de parent finaliseert de run |
 | `Resume requires a session plan with task contracts` | De sessie heeft geen planbestand | Hervatten werkt alleen voor sessies met een plan; spawn de taak in plaats daarvan opnieuw |
 | `A resume coordinator already owns this session` | Er draait al een andere `oma agent resume` voor de sessie, of de lease komt van een andere host | Wacht tot de andere hervatting klaar is; een lease die een beëindigd proces op dezelfde host achterlaat, wordt automatisch teruggenomen |
 | `No graph-backed context found for <agent>` | Er bestaat geen graph-context voor die agent | Corrigeer de taakdefinitie, of ga verder met het gedocumenteerde native zoekpad van het project |
-| `Dashboard failed: port 9847 is already in use. ...` | Een ander proces bezet de dashboardpoort | `DASHBOARD_PORT=8080 oma dashboard web`, of stop het andere proces |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` is geen geheel getal van 1 tot en met 65535 | Stel een geldige poort in, of verwijder de variabele om 9847 te gebruiken |
 | `Removed option <old>. Use <new>.` | Het commando gebruikte een flagspelling die is verwijderd | Gebruik de vlag die in de melding wordt genoemd |
 | `Unknown command: ... Use oma --help.` | Het commandopad is verwijderd of hernoemd | Voer `oma --help` of `oma describe` uit voor de huidige paden |
@@ -127,29 +125,6 @@ codex
 
 OMA’s gespawnde Codex-subprocessen geven de bypassvlag mee voor hun eigen beheerde aanroep; daarmee wordt een hook in een Codex-sessie die je zelf start niet vertrouwd. Zie [Codex Hook Trust](/docs/guide/codex-hook-trust).
 
-## Het dashboard is leeg of verbindt niet {#the-dashboard-is-empty-or-disconnected}
-
-Start het terminaldashboard vanuit het project met de sessiebestanden:
-
-```bash
-oma dashboard terminal
-```
-
-| Symptoom | Oorzaak | Oplossing |
-|---------|-------|-----|
-| `No agents detected yet` | De workflow heeft nog geen sessie-, taak- of voortgangsbestanden in de bewaakte memorymap geschreven, of het dashboard bewaakt een andere map | Wacht op het eerste voortgangsbestand; voer het uit vanuit de projectroot, geef `--project-root <path>` mee of stel `MEMORIES_DIR` in |
-| Bestanden in de oude map `.serena/memories/` verschijnen niet | Het dashboard leest `.agents/state/memories/` en zoekt niet in de oude map | Stel `MEMORIES_DIR` in op de map met de bestanden |
-| `oma dashboard web` sluit af met `port 9847 is already in use` | Een ander proces bezet de poort | Gebruik een andere `DASHBOARD_PORT` |
-| De webpagina blijft op Disconnected staan nadat je het dashboard opnieuw hebt gestart | Elke start maakt een nieuw toegangstoken aan, en het geopende tabblad heeft nog het oude | Herlaad de pagina |
-
-Het webdashboard bindt aan loopback en print zijn URL. Open die; de pagina bevat zelf het token voor de web-API en WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Meer dashboardsignalen staan in [Dashboardmonitoring](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Een planning ontbreekt of is niet uitgevoerd {#a-schedule-is-missing-or-did-not-run}
 
 Inspecteer het manifest en de schedulerstatus. De eerste twee commando’s zijn read-only; de laatste twee wijzigen de status:
@@ -204,6 +179,5 @@ Neem bij het vragen om hulp de relevante uitvoer van `oma doctor --json`, het co
 ## Zie ook {#see-also}
 
 - [OMA gebruiken](./usage.md#troubleshooting): installatieproblemen zoals ontbrekende skills, CLI’s en workspaceconflicten
-- [Dashboardmonitoring](./dashboard-monitoring.md#troubleshooting-runbook): signalen van een vastgelopen, gecrasht of niet-verbonden dashboard
 - [Agentresultaten en hervatten](./agent-results-and-resume.md): runrecords, claims en herstel
 - [Woordenlijst](../getting-started/glossary.md): termen zoals [runrecord en claim](../getting-started/glossary.md#run-record-and-claim)

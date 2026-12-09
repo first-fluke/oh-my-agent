@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Dashboard-Einrichtung
-
-Nach der Installation können Sie eine Echtzeitüberwachung einrichten. Vollständige Informationen finden Sie in der [Anleitung zur Dashboard-Überwachung](/docs/guide/dashboard-monitoring).
-
-Schnelleinrichtung:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Was der Installer im Hintergrund macht
 
 Wenn Sie `oma` (den Installationsbefehl) ausführen, geschieht genau Folgendes:

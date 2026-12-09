@@ -588,7 +588,7 @@ flowchart TD
 
 **使用すべき場合：** 1日または期間の作業活動の要約、複数のAIツールにまたがる作業の流れの把握、セッション間のツール切り替えパターンの分析、デイリースタンドアップ／週次レトロ／作業ログの準備。
 
-**使用すべきでない場合：** Gitコミットベースのコード変更レトロスペクティブ（`oma retro`を使用）、リアルタイムエージェントモニタリング（`oma dashboard terminal`を使用）、生産性メトリクス（`oma stats get`を使用）。
+**使用すべきでない場合：** Gitコミットベースのコード変更レトロスペクティブ（`oma retro`を使用）、リアルタイムエージェントモニタリング（`oma agent status`を使用）、生産性メトリクス（`oma stats get`を使用）。
 
 **プロセス：**
 1. 自然言語入力（today、yesterday、last Monday、明示的な日付）から日付または時間範囲を解決
@@ -1034,8 +1034,6 @@ flowchart TD
 }
 ```
 
-ダッシュボード（`oma dashboard terminal` と `oma dashboard web`）はこれらのメモリファイルを監視し、リアルタイムの状態を表示します。
-
 ---
 
 ## 関連ページ
@@ -1045,4 +1043,3 @@ flowchart TD
 - [並列実行](./parallel-execution.md)
 - [エージェントの結果と再開](../guide/agent-results-and-resume.md)：`oma agent begin` → `oma agent verify` → `oma agent finish` のライフサイクル
 - [エージェント別モデル](../guide/per-agent-models.md)
-- [ダッシュボード監視](../guide/dashboard-monitoring.md)

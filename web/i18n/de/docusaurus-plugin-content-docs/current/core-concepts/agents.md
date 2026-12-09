@@ -588,7 +588,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 **Einsatzbereich:** Zusammenfassung eines Tages oder Zeitraums von Arbeitsaktivität, Verständnis des Arbeitsflusses über mehrere KI-Tools hinweg, Analyse von Tool-Wechselmustern zwischen Sitzungen, Vorbereitung täglicher Standups/wöchentlicher Retros/Arbeitsprotokolle.
 
-**Nicht verwenden bei:** Git-Commit-basierter Code-Änderungsretrospektive (`oma retro` verwenden), Echtzeit-Agenten-Überwachung (`oma dashboard terminal` verwenden), Produktivitätsmetriken (`oma stats get` verwenden).
+**Nicht verwenden bei:** Git-Commit-basierter Code-Änderungsretrospektive (`oma retro` verwenden), Echtzeit-Agenten-Überwachung (`oma agent status` verwenden), Produktivitätsmetriken (`oma stats get` verwenden).
 
 **Prozess:**
 1. Datum oder Zeitfenster aus natürlichsprachiger Eingabe auflösen (today, yesterday, last Monday, explizites Datum)
@@ -1034,8 +1034,6 @@ Memory-Tools sind konfigurierbar. Standardmäßig lesen und schreiben Agenten di
 }
 ```
 
-Dashboards (`oma dashboard terminal` und `oma dashboard web`) überwachen diese Memory-Dateien für Echtzeit-Monitoring.
-
 ---
 
 ## Verwandte Seiten {#related}
@@ -1045,4 +1043,3 @@ Dashboards (`oma dashboard terminal` und `oma dashboard web`) überwachen diese 
 - [Parallele Ausführung](./parallel-execution.md)
 - [Agentenergebnisse und Fortsetzen](../guide/agent-results-and-resume.md): der Lebenszyklus `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Agentenmodelle](../guide/per-agent-models.md)
-- [Dashboard-Monitoring](../guide/dashboard-monitoring.md)

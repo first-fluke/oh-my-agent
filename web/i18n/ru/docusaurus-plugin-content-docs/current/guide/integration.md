@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Настройка дашборда
-
-После установки можно настроить мониторинг в реальном времени. Подробности приведены в [руководстве по мониторингу дашборда](/docs/guide/dashboard-monitoring).
-
-Быстрая настройка:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Что установщик делает внутри
 
 При запуске `oma` (команды установки) происходит следующее:

@@ -338,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Je kunt ook `deadline` instellen op een ISO-tijdstempel met tijdzone. De commando's `oma agent spawn`, `parallel`, `review`, `resume`, `begin` en `verify` accepteren ook `--timeout-seconds` of `--deadline`. De vroegste deadline blijft gelden over nieuwe pogingen en hervatten; setup en controles verbruiken hetzelfde budget. Annulering of een time-out blokkeert verdere uitvoering voor die sessie. Native vendoragenten, Orca-workers en shelltaken buiten de beheerde CLI hebben de eigen controles van hun host nodig. Zie [Uitvoeringsbudget van een sessie](/docs/guide/configuration-reference#session-execution-budget) voor scope en het bewaren van artefacten.
+Je kunt ook `deadline` instellen op een ISO-tijdstempel met tijdzone. De commando's `oma agent spawn`, `review`, `resume`, `begin` en `verify` accepteren ook `--timeout-seconds` of `--deadline`. De vroegste deadline blijft gelden over nieuwe pogingen en hervatten; setup en controles verbruiken hetzelfde budget. Annulering of een time-out blokkeert verdere uitvoering voor die sessie. Native vendoragenten, Orca-workers en shelltaken buiten de beheerde CLI hebben de eigen controles van hun host nodig. Zie [Uitvoeringsbudget van een sessie](/docs/guide/configuration-reference#session-execution-budget) voor scope en het bewaren van artefacten.
 
 ---
 

@@ -187,7 +187,7 @@ O instalador cria diretórios de vendors apenas para os hosts que você selecion
 
 ## Método 3: instalação global {#method-3-global-install}
 
-Para usar a CLI (dashboards, criação de agentes e diagnósticos), instale o oh-my-agent globalmente:
+Para usar a CLI (criação de agentes e diagnósticos), instale o oh-my-agent globalmente:
 
 :::note
 Esta seção instala o comando `oma`. Isso não é o mesmo que `oma install --global`, que instala skills, workflows e regras no home global do OMA (`~/.oma/.agents/`) para todos os projetos. Consulte [Instalação global](../guide/global-install.md).
@@ -212,10 +212,7 @@ Isso instala o comando `oma` globalmente e permite acessar todos os comandos da 
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

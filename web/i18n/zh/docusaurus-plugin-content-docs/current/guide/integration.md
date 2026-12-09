@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## 仪表盘设置 {#dashboard-setup}
-
-安装后，你可以设置实时监控。详情参见[仪表盘监控指南](/docs/guide/dashboard-monitoring)。
-
-快速设置：
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## 安装器的底层工作原理 {#what-the-installer-does-under-the-hood}
 
 运行 `oma`（安装命令）时，以下是具体发生的事情：

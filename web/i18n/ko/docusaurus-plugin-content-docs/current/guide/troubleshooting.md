@@ -1,7 +1,7 @@
 ---
 title: "가이드: 문제 해결"
 sidebar_label: 문제 해결
-description: 설치, 설정, 벤더, 훅, 대시보드, 스케줄, 평가, 에이전트 결과 오류를 증상이나 정확한 오류 메시지로 찾아, 소스에 근거한 검사와 해결 방법으로 진단합니다.
+description: 설치, 설정, 벤더, 훅, 스케줄, 평가, 에이전트 결과 오류를 증상이나 정확한 오류 메시지로 찾아, 소스에 근거한 검사와 해결 방법으로 진단합니다.
 ---
 
 # 문제 해결
@@ -22,7 +22,6 @@ oma doctor --json
 | `oma install` 또는 `oma update`가 릴리스를 다운로드하지 못함 | [설치 또는 업데이트가 릴리스를 다운로드할 수 없음](#an-install-or-update-cannot-download-the-release) |
 | 벤더 CLI 또는 모델이 시작되지 않음 | [벤더가 시작되지 않음](#a-vendor-does-not-start) |
 | 훅은 설치됐지만 아무 일도 일어나지 않음 | [훅은 설치됐지만 실행되지 않음](#hooks-are-installed-but-do-not-run) |
-| 대시보드가 비어 있거나, 연결이 끊기거나, 시작되지 않음 | [대시보드가 비어 있거나 연결이 끊김](#the-dashboard-is-empty-or-disconnected) |
 | 예약된 작업이 없거나 실패함 | [스케줄이 없거나 실행되지 않음](#a-schedule-is-missing-or-did-not-run) |
 | 스킬 평가 또는 최적화가 커버리지 없음을 보고함 | [평가 또는 최적화가 커버리지 없음을 보고함](#evaluation-or-optimization-reports-no-coverage) |
 | 에이전트 실행이 검증, 종료 또는 재개되지 않음 | [결과를 종료하거나 재개할 수 없음](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ oma doctor --json
 | `Cannot verify a finished run; start a new run` | 실행이 끝난 뒤 `oma agent verify`를 실행함 | `oma agent begin`으로 새 실행을 시작하세요 |
 | `Choose a command, --required, or --affected` | `oma agent verify`가 검증 모드를 받지 못했거나 둘 이상 받음 | `--required`, `--affected PATH...`, `-- <argv>` 중 정확히 하나를 사용하세요 |
 | `No complete test selection for affected paths: ...` | 그래프에 해당 경로에 대한 완전한 테스트 선택이 없음 | `--required`를 사용하세요 |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn` 또는 `parallel`로 시작된 실행에서 `oma agent finish`를 호출함 | 주입된 경로에 클레임(claim)을 쓰세요. 실행은 상위 프로세스가 마무리합니다 |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent spawn`으로 시작된 실행에서 `oma agent finish`를 호출함 | 주입된 경로에 클레임(claim)을 쓰세요. 실행은 상위 프로세스가 마무리합니다 |
 | `Resume requires a session plan with task contracts` | 세션에 계획 파일이 없음 | 재개는 계획 기반 세션에서만 동작합니다. 대신 작업을 다시 `spawn`하세요 |
 | `A resume coordinator already owns this session` | 같은 세션에 대해 다른 `oma agent resume`이 실행 중이거나, 그 lease가 다른 호스트에서 생성됨 | 다른 재개가 끝날 때까지 기다리세요. 같은 호스트에서 죽은 프로세스가 남긴 lease는 자동으로 회수됩니다 |
 | `No graph-backed context found for <agent>` | 해당 에이전트에 대한 그래프 컨텍스트가 없음 | 작업 정의를 수정하거나, 프로젝트에 문서화된 네이티브 검색 경로로 계속 진행하세요 |
-| `Dashboard failed: port 9847 is already in use. ...` | 다른 프로세스가 대시보드 포트를 점유함 | `DASHBOARD_PORT=8080 oma dashboard web`을 사용하거나 다른 프로세스를 중지하세요 |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT`가 1부터 65535 사이의 정수가 아님 | 유효한 포트를 설정하거나, 설정을 해제해 9847을 사용하세요 |
 | `Removed option <old>. Use <new>.` | 명령이 제거된 플래그 표기를 사용함 | 메시지에 나온 플래그를 사용하세요 |
 | `Unknown command: ... Use oma --help.` | 명령 경로가 제거되었거나 이름이 바뀜 | 현재 경로는 `oma --help` 또는 `oma describe`로 확인하세요 |
@@ -127,29 +125,6 @@ codex
 
 OMA가 `spawn`한 Codex 하위 프로세스는 자체 관리 호출에 우회 플래그를 전달하지만, 사용자가 직접 시작한 Codex 세션의 훅을 신뢰하지는 않습니다. [Codex 훅 신뢰 설정](/docs/guide/codex-hook-trust)을 참고하세요.
 
-## 대시보드가 비어 있거나 연결이 끊김 {#the-dashboard-is-empty-or-disconnected}
-
-세션 파일이 있는 프로젝트에서 터미널 대시보드를 시작합니다.
-
-```bash
-oma dashboard terminal
-```
-
-| 증상 | 원인 | 해결 |
-|---------|-------|-----|
-| `No agents detected yet` | 워크플로우가 감시 중인 메모리 디렉토리에 세션·작업·진행 파일을 아직 쓰지 않았거나, 대시보드가 다른 디렉토리를 감시함 | 첫 진행 파일을 기다리세요. 프로젝트 루트에서 실행하거나, `--project-root <path>`를 전달하거나, `MEMORIES_DIR`을 설정하세요 |
-| 기존 `.serena/memories/` 디렉토리의 파일이 표시되지 않음 | 대시보드는 `.agents/state/memories/`를 읽으며 기존 디렉토리를 검색하지 않음 | 파일이 있는 디렉토리로 `MEMORIES_DIR`을 설정하세요 |
-| `oma dashboard web`이 `port 9847 is already in use`로 종료됨 | 다른 프로세스가 포트를 점유함 | 다른 `DASHBOARD_PORT`를 사용하세요 |
-| 대시보드를 재시작한 뒤 웹 페이지가 계속 Disconnected 상태임 | 시작할 때마다 새 접근 토큰이 생성되는데, 열려 있는 탭은 이전 토큰을 가지고 있음 | 페이지를 새로 고침하세요 |
-
-웹 대시보드는 루프백에 바인딩하고 URL을 출력합니다. 그 URL을 여세요. 페이지는 웹 API와 WebSocket용 토큰을 자체적으로 가지고 있습니다.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-더 많은 대시보드 신호는 [대시보드 모니터링](./dashboard-monitoring.md#troubleshooting-runbook)에 있습니다.
-
 ## 스케줄이 없거나 실행되지 않음 {#a-schedule-is-missing-or-did-not-run}
 
 매니페스트와 스케줄러 상태를 확인합니다. 처음 두 명령은 읽기 전용이고, 마지막 두 명령은 상태를 변경합니다.
@@ -204,6 +179,5 @@ oma agent resume SESSION_ID --dry-run
 ## 함께 보기 {#see-also}
 
 - [OMA 사용하기](./usage.md#troubleshooting): 누락된 스킬, CLI, 워크스페이스 충돌 같은 설정 문제
-- [대시보드 모니터링](./dashboard-monitoring.md#troubleshooting-runbook): 멈춤, 크래시, 연결 끊김 대시보드 신호
 - [에이전트 결과 및 재개](./agent-results-and-resume.md): 실행 기록, 클레임, 복구
 - [용어집](../getting-started/glossary.md): [실행 기록과 클레임](../getting-started/glossary.md#run-record-and-claim) 같은 용어

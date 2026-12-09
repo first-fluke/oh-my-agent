@@ -347,12 +347,11 @@ oma install --preset frontend --yes
 </details>
 
 <details>
-<summary><strong>เอเจนต์แบบขนาน เซสชัน และแดชบอร์ด</strong></summary>
+<summary><strong>เอเจนต์แบบขนานและเซสชัน</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` รันบทบาทบน Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi หรือ Qwen Code พร้อม `--isolation worktree` และ `--fallback-vendors` ส่วน `oma agent parallel` รันหลายบทบาทพร้อมกัน เป้าหมาย dispatch เหล่านี้เป็นส่วนหนึ่งของการเชื่อมต่อในตัวติดตั้ง
+- `oma agent spawn <role> "<task>" <sid>` รันบทบาทบน Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi หรือ Qwen Code พร้อม `--isolation worktree` และ `--fallback-vendors` เป้าหมาย dispatch เหล่านี้เป็นส่วนหนึ่งของการเชื่อมต่อในตัวติดตั้ง
 - เพิ่ม `--read-only` เพื่อบังคับให้มีข้อจำกัดของ vendor ก่อนเริ่มรัน Codex ใช้ sandbox แบบอ่านอย่างเดียว Claude ใช้ plan mode และ Pi ตัด `edit`, `write`, `bash` และ `powershell` ออก CLI อื่นต้องระบุ `read_only_flag` ให้ชัด ถ้าไม่มี ค่าว่าง หรือเป็น flag ที่รู้ว่าขัดแย้งกัน การ dispatch จะหยุด flag ที่กำหนดเองต้องประกาศว่ารองรับใน CLI หรือ wrapper ของคุณ การตัดเครื่องมือของ Pi ไม่ได้จำกัด extension หรือเครื่องมือ MCP อื่นตามอำเภอใจ และ OMA ไม่ได้เพิ่ม sandbox ของระบบปฏิบัติการ
 - `oma state list --all-projects` และ `oma state get <sid>`: เซสชันและทุก event ที่บันทึกไว้
-- `oma dashboard terminal` / `oma dashboard web`: สถานะเอเจนต์แบบเรียลไทม์ (แดชบอร์ดเว็บ listen เฉพาะ `127.0.0.1`) [คู่มือแดชบอร์ด](../web/docs/guide/dashboard-monitoring.md)
 - `oma stats get` (ตัวชี้วัดประสิทธิภาพการทำงาน), `oma retro` (retrospective จาก git), `oma recap --window 7d` (สิ่งที่คุณทำข้ามเครื่องมือ AI)
 - `oma visualize --affected <paths>`: skill, เวิร์กโฟลว์, เอเจนต์ และการตรวจใดบ้างที่ขึ้นอยู่กับไฟล์ `.agents/` ที่คุณแก้
 

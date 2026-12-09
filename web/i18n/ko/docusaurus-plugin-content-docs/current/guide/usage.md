@@ -1,7 +1,7 @@
 ---
 title: 사용 가이드
 sidebar_label: 기본 사용법
-description: OMA 사용 가이드입니다. 독자 관점의 태스크 선택, 단일 스킬과 멀티 도메인 예제, 워크플로우, 자동 감지, 스킬 패키지 전체, CLI 병렬 실행, 대시보드, 기본값, 복구 방법을 다룹니다.
+description: OMA 사용 가이드입니다. 독자 관점의 태스크 선택, 단일 스킬과 멀티 도메인 예제, 워크플로우, 자동 감지, 스킬 패키지 전체, CLI 병렬 실행, 기본값, 복구 방법을 다룹니다.
 ---
 
 # oh-my-agent 사용법
@@ -22,7 +22,6 @@ description: OMA 사용 가이드입니다. 독자 관점의 태스크 선택, �
 | 한 도메인의 변경 하나 | 일반 프롬프트(스킬 라우팅) | [단일 스킬](./single-skill.md) |
 | API, UI, 모바일, 데이터베이스에 걸친 기능 | `/work` | [멀티 에이전트 프로젝트](./multi-agent-project.md) |
 | 에러 메시지가 있는 버그 | `/debug`와 함께 에러 및 재현 단계 전달 | [버그 수정](./bug-fixing.md) |
-| 실행 중인 에이전트 지켜보기 | `oma dashboard terminal` | [대시보드 모니터링](./dashboard-monitoring.md) |
 | 에이전트 결과 감사 또는 재개 | `oma agent resume SESSION_ID --dry-run` | [결과 확인과 재개](./agent-results-and-resume.md) |
 | OMA 문서 찾기 또는 마이그레이션 | `oma docs migrate --dry-run` | [산출물 레이아웃](./artifact-layout.md) |
 | 무언가 실패함 | `oma doctor --json` | [문제 해결](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ oma stats get
 
 ---
 
-## 대시보드 설정
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-두 명령 모두 현재 디렉토리에서 `.agents/state/memories/`의 진행 상황과 `.agents/results/`의 `result-*.md` 보고서를 감시합니다. 다른 프로젝트를 감시하려면 `--project-root <path>`를 전달하세요. `MEMORIES_DIR`를 설정하면 대시보드는 그 사용자 지정 디렉토리 하나만 감시합니다. 에이전트 테이블에는 네 개의 열이 있습니다.
-
-| 열 | 출처 |
-|--------|--------|
-| Agent | `task-board.md` 또는 메모리 파일에서 발견한 에이전트 이름 |
-| Status | 터미널 기호: ● 실행 중(초록), ✓ 완료(시안), ✗ 실패(빨강), ○ 차단됨(노랑), ◌ 대기 중(흐림) |
-| Turn | 에이전트의 `progress-<agent>*.md` 파일에 있는 `turn: N` |
-| Task | 태스크 보드 또는 에이전트 파일의 태스크 텍스트 |
-
-테이블 아래에는 두 대시보드 모두 가장 최근에 수정된 메모리 파일 다섯 개의 최신 활동을 보여줍니다. 레이아웃, 데이터 출처, 복구 단계는 [대시보드 모니터링](./dashboard-monitoring.md)에 있습니다.
-
----
-
 ## 핵심 개념 설명
 
 ### 점진적 공개
@@ -404,7 +379,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 
 3. **구현 에이전트 스폰 전에 API 컨트랙트를 확정하세요.** 프론트엔드와 백엔드 에이전트가 엔드포인트 형태에 합의하도록 먼저 `/plan`을 실행하세요.
 
-4. **적극적으로 모니터링하세요.** 모든 에이전트가 끝난 뒤에 문제를 발견하기보다, 대시보드 터미널을 열어 두고 실패하는 에이전트를 조기에 잡으세요.
+4. **적극적으로 모니터링하세요.** 모든 에이전트가 끝난 뒤에 문제를 발견하기보다, `oma agent status`를 확인해 실패하는 에이전트를 조기에 잡으세요.
 
 5. **재스폰으로 반복하세요.** 에이전트 출력이 적절하지 않으면 원래 태스크에 수정 컨텍스트를 추가하여 재스폰하세요. 처음부터 다시 시작하지 마세요.
 
@@ -429,8 +404,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | IDE에서 스킬이 감지되지 않음 | `.agents/skills/`가 누락되었거나 `SKILL.md` 파일이 없음 | 설치 프로그램 실행(`bunx oh-my-agent@latest`), `.claude/skills/`의 심볼릭 링크 확인, IDE 재시작 |
 | 스폰 시 CLI를 찾을 수 없음 | 선택한 AI CLI가 설치되지 않았거나 `PATH` 밖에 있음 | `which <selected-cli>`(예: `claude`, `codex`, `agy`, `qwen`, `kiro-cli`)를 실행하거나, 새 셸을 열거나, 설치 가이드에 따라 설치 |
 | 에이전트가 충돌하는 코드 생성 | 워크스페이스 격리 없음 | 별도 워크스페이스 사용: `-w ./apps/api`, `-w ./apps/web` |
-| 대시보드에 "No agents detected yet" 표시 | 에이전트가 아직 메모리에 쓰지 않았거나, 대시보드가 다른 디렉토리를 감시함 | 첫 진행 파일을 기다리고, 프로젝트 루트에서 실행하거나 `--project-root <path>` 전달 |
-| `oma dashboard web`이 "port 9847 is already in use"로 종료됨 | 다른 프로세스가 포트를 점유 중 | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA 보고서에 50개 이상 이슈 | 대규모 코드베이스의 첫 리뷰에서는 정상 | CRITICAL과 HIGH 심각도에 집중. MEDIUM/LOW는 향후 스프린트를 위해 문서화. |
 | 이름만 언급했는데 지속 모드가 시작됨 | 프롬프트가 질문이나 코드 블록 밖에서 `oma-mode`, `ultrawork`, `work mode`를 언급함 | "workflow done"이라고 말해 해제. 개선을 위해 오탐 보고. |
 | 지속 워크플로우가 중단되지 않음 | 상태 파일이 여전히 존재 | 채팅에서 "workflow done"이라고 말하거나 `.agents/state/`에서 상태 파일 수동 삭제 |
@@ -446,7 +419,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 - 한 도메인의 변경 하나: [단일 스킬](./single-skill.md)
 - 여러 도메인에 걸친 기능: [멀티 에이전트 프로젝트](./multi-agent-project.md)
 - 에러 메시지가 있는 버그: [버그 수정](./bug-fixing.md)
-- 실행 지켜보기: [대시보드 모니터링](./dashboard-monitoring.md)
 - 에이전트 결과 감사 또는 재개: [결과 확인과 재개](./agent-results-and-resume.md)
 - OMA 문서 찾기 또는 마이그레이션: [산출물 레이아웃](./artifact-layout.md)
 - 무언가 실패함: [문제 해결](./troubleshooting.md)

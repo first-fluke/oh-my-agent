@@ -189,7 +189,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Các lệnh `oma agent spawn`, `parallel`, `review`, `resume`, `begin` và `verify` nhận `--timeout-seconds` hoặc `--deadline`. Chuẩn bị, thực thi, retry và các check dùng chung một deadline tuyệt đối. Deadline được cấu hình, kế thừa hoặc đã lưu sớm nhất thắng; retry và resume không đặt lại đồng hồ. Bỏ `session.execution` và cả hai flag để để dimension này không giới hạn, trừ khi parent đã cung cấp deadline.
+Các lệnh `oma agent spawn`, `review`, `resume`, `begin` và `verify` nhận `--timeout-seconds` hoặc `--deadline`. Chuẩn bị, thực thi, retry và các check dùng chung một deadline tuyệt đối. Deadline được cấu hình, kế thừa hoặc đã lưu sớm nhất thắng; retry và resume không đặt lại đồng hồ. Bỏ `session.execution` và cả hai flag để để dimension này không giới hạn, trừ khi parent đã cung cấp deadline.
 
 Lịch sử thực thi được giữ dưới `.agents/state/executions/`. Hủy hoặc timeout chặn thực thi tiếp theo trong session đó và ghi lý do dừng. Các điều khiển này bao quát process được khởi động qua đường CLI được quản lý. Agent native của vendor và job shell tùy ý cần cơ chế hủy của host; giới hạn CPU, RAM và storage cần hỗ trợ của provider.
 

@@ -4,7 +4,7 @@ OMA now separates process termination from task completion. A successful process
 
 ## Agent results
 
-`oma agent spawn` and `oma agent parallel` create unique runs, inject the result contract, and finalize results when the child exits. For planned work, pass `--task-id T1` to `agent spawn`. The result record identifies the session, task, run, vendor, workspace, changed files, unresolved items, checks, and artifact hashes. `agent status` prefers these records over legacy Markdown; a completed record whose code/artifacts changed is reported as `stale`.
+`oma agent spawn` creates unique runs, injects the result contract, and finalizes results when the child exits. For planned work, pass `--task-id T1` to `agent spawn`. The result record identifies the session, task, run, vendor, workspace, changed files, unresolved items, checks, and artifact hashes. `agent status` prefers these records over legacy Markdown; a completed record whose code/artifacts changed is reported as `stale`.
 
 Native agents register the same evidence explicitly:
 

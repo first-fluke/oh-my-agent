@@ -28,10 +28,10 @@ describe("resolveMemoriesDir", () => {
     );
   });
 
-  it("defaults to cwd and ignores positional argv (the `web` subcommand)", () => {
+  it("defaults to cwd and ignores positional argv (the subcommand)", () => {
     vi.stubEnv("MEMORIES_DIR", "");
     const argv = process.argv;
-    process.argv = [argv[0] ?? "node", "cli.js", "dashboard", "web"];
+    process.argv = [argv[0] ?? "node", "cli.js", "state", "trajectory"];
     try {
       expect(resolveMemoriesDir()).toBe(
         join(process.cwd(), ".agents", "state", "memories"),

@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### Exécution parallèle via agent parallel
-
-À partir d'un fichier de tâches YAML :
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-En mode inline :
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-Mode en arrière-plan (sans attente) :
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-Avec surcharge du fournisseur :
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## Anti-patterns à éviter
 
 ### 1. Approuver machinalement le plan
@@ -358,7 +312,6 @@ Un projet multi-agents est terminé lorsque :
 
 ## Étapes suivantes
 
-- Suivre l'exécution : [Surveillance par tableau de bord](./dashboard-monitoring.md)
 - Auditer ou reprendre des résultats : [Résultats et reprise](./agent-results-and-resume.md)
 - Quelque chose a échoué : [Dépannage](./troubleshooting.md)
 - Épingler fournisseurs et modèles par agent : [Modèles par agent](./per-agent-models.md)

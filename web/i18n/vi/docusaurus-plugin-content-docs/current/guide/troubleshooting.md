@@ -1,7 +1,7 @@
 ---
 title: "Hướng dẫn: Khắc phục sự cố"
 sidebar_label: Khắc phục sự cố
-description: Chẩn đoán lỗi cài đặt, cấu hình, vendor, hook, dashboard, schedule, evaluation và agent result theo triệu chứng hoặc theo đúng thông báo lỗi, với các bước kiểm tra và cách sửa dựa trên source.
+description: Chẩn đoán lỗi cài đặt, cấu hình, vendor, hook, schedule, evaluation và agent result theo triệu chứng hoặc theo đúng thông báo lỗi, với các bước kiểm tra và cách sửa dựa trên source.
 ---
 
 # Khắc phục sự cố {#troubleshooting}
@@ -22,7 +22,6 @@ Lệnh phải kết thúc bằng JSON xác định các phát hiện về instal
 | `oma install` hoặc `oma update` không tải được release | [Install hoặc update không tải được release](#an-install-or-update-cannot-download-the-release) |
 | Vendor CLI hoặc model không khởi động | [Vendor không khởi động](#a-vendor-does-not-start) |
 | Hook đã cài nhưng không có gì xảy ra | [Hook đã cài nhưng không chạy](#hooks-are-installed-but-do-not-run) |
-| Dashboard trống, mất kết nối hoặc không khởi động | [Dashboard trống hoặc mất kết nối](#the-dashboard-is-empty-or-disconnected) |
 | Scheduled job bị thiếu hoặc thất bại | [Schedule bị thiếu hoặc không chạy](#a-schedule-is-missing-or-did-not-run) |
 | Skill eval hoặc optimization báo không có coverage | [Evaluation hoặc optimization report không có coverage](#evaluation-or-optimization-reports-no-coverage) |
 | Agent run không verify, không kết thúc hoặc không resume được | [Result không thể hoàn tất hoặc resume](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Mỗi thông báo dưới đây do CLI in ra. Hãy đối chiếu phần đầu 
 | `Cannot verify a finished run; start a new run` | `oma agent verify` chạy sau khi run đã kết thúc | Bắt đầu run mới bằng `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` không nhận verification mode nào, hoặc nhận nhiều hơn một | Dùng đúng một trong `--required`, `--affected PATH...` hoặc `-- <argv>` |
 | `No complete test selection for affected paths: ...` | Graph không có test selection đầy đủ cho các path đó | Dùng `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` được gọi trên run do `oma agent spawn` hoặc `parallel` khởi động | Ghi claim tại path được inject; parent sẽ hoàn tất run |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` được gọi trên run do `oma agent spawn` khởi động | Ghi claim tại path được inject; parent sẽ hoàn tất run |
 | `Resume requires a session plan with task contracts` | Session không có plan file | Resume chỉ hoạt động với session dựa trên plan; thay vào đó hãy spawn lại task |
 | `A resume coordinator already owns this session` | Một `oma agent resume` khác cho session đang chạy, hoặc lease của nó đến từ host khác | Đợi lần resume kia kết thúc; lease do process đã chết trên cùng host để lại sẽ được thu hồi tự động |
 | `No graph-backed context found for <agent>` | Không có graph context cho agent đó | Sửa task definition, hoặc tiếp tục với native search path đã được project ghi lại |
-| `Dashboard failed: port 9847 is already in use. ...` | Một process khác đang giữ dashboard port | `DASHBOARD_PORT=8080 oma dashboard web`, hoặc dừng process kia |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` không phải số nguyên từ 1 đến 65535 | Đặt port hợp lệ, hoặc unset để dùng 9847 |
 | `Removed option <old>. Use <new>.` | Lệnh dùng cách viết flag đã bị loại bỏ | Dùng flag được nêu trong thông báo |
 | `Unknown command: ... Use oma --help.` | Command path đã bị loại bỏ hoặc đổi tên | Chạy `oma --help` hoặc `oma describe` để xem các path hiện tại |
@@ -127,29 +125,6 @@ codex
 
 Codex subprocess do OMA spawn truyền bypass flag cho managed invocation của chính nó; điều đó không trust hook trong Codex session bạn tự khởi động. Xem [Codex Hook Trust](/docs/guide/codex-hook-trust).
 
-## Dashboard trống hoặc mất kết nối {#the-dashboard-is-empty-or-disconnected}
-
-Khởi động terminal dashboard từ project chứa session file:
-
-```bash
-oma dashboard terminal
-```
-
-| Triệu chứng | Nguyên nhân | Cách sửa |
-|---------|-------|-----|
-| `No agents detected yet` | Workflow chưa ghi session, task hoặc progress file vào memory directory đang được theo dõi, hoặc dashboard đang theo dõi một thư mục khác | Đợi progress file đầu tiên; chạy từ project root, truyền `--project-root <path>`, hoặc đặt `MEMORIES_DIR` |
-| File trong thư mục legacy `.serena/memories/` không xuất hiện | Dashboard đọc `.agents/state/memories/` và không tìm trong thư mục legacy | Đặt `MEMORIES_DIR` thành thư mục chứa các file đó |
-| `oma dashboard web` thoát với `port 9847 is already in use` | Một process khác đang giữ port | Dùng `DASHBOARD_PORT` khác |
-| Trang web vẫn ở trạng thái Disconnected sau khi bạn khởi động lại dashboard | Mỗi lần khởi động tạo một access token mới, còn tab đang mở vẫn giữ token cũ | Tải lại trang |
-
-Web dashboard bind vào loopback và in URL của nó. Hãy mở URL đó; trang tự mang token cho web API và WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Các tín hiệu dashboard khác có trong [Giám sát Dashboard](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Schedule bị thiếu hoặc không chạy {#a-schedule-is-missing-or-did-not-run}
 
 Kiểm tra manifest và scheduler state. Hai lệnh đầu chỉ đọc; hai lệnh cuối thay đổi state:
@@ -204,6 +179,5 @@ Khi cần trợ giúp, gửi kèm output `oma doctor --json` liên quan, command
 ## Xem thêm {#see-also}
 
 - [Sử dụng OMA](./usage.md#troubleshooting): các vấn đề thiết lập như thiếu skill, thiếu CLI và xung đột workspace
-- [Giám sát Dashboard](./dashboard-monitoring.md#troubleshooting-runbook): tín hiệu dashboard bị kẹt, bị crash và mất kết nối
 - [Agent result và resume](./agent-results-and-resume.md): run record, claim và khôi phục
 - [Thuật ngữ](../getting-started/glossary.md): các thuật ngữ như [run record và claim](../getting-started/glossary.md#run-record-and-claim)

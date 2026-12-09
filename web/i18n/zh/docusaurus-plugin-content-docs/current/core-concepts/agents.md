@@ -588,7 +588,7 @@ flowchart TD
 
 **何时使用：** 汇总一天或一段时间的工作活动，理解多个 AI 工具之间的工作流，分析会话之间的工具切换模式，准备每日站会、每周回顾或工作日志。
 
-**何时不使用：** 基于 Git 提交的代码变更回顾（使用 `oma retro`）、实时智能体监控（使用 `oma dashboard terminal`）、生产力指标（使用 `oma stats get`）。
+**何时不使用：** 基于 Git 提交的代码变更回顾（使用 `oma retro`）、实时智能体监控（使用 `oma agent status`）、生产力指标（使用 `oma stats get`）。
 
 **流程：**
 1. 从自然语言输入（今天、昨天、上周一、明确日期）解析日期或时间窗口
@@ -1034,8 +1034,6 @@ flowchart TD
 }
 ```
 
-仪表盘（`oma dashboard terminal` 和 `oma dashboard web`）会监视这些记忆文件，用于实时监控。
-
 ---
 
 ## 相关内容 {#related}
@@ -1045,4 +1043,3 @@ flowchart TD
 - [并行执行](./parallel-execution.md)
 - [智能体结果与恢复](../guide/agent-results-and-resume.md)：`oma agent begin` → `oma agent verify` → `oma agent finish` 生命周期
 - [按智能体选择模型](../guide/per-agent-models.md)
-- [仪表盘监控](../guide/dashboard-monitoring.md)

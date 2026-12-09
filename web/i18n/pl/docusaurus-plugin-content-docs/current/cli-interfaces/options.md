@@ -48,7 +48,7 @@ Wszystkie podpolecenia obsługują również `-h, --help`, aby wyświetlić wła
 Ścieżki poleceń używają spacji, a nie dwukropków, a kilka poleceń i opcji zmieniło nazwy. Stare formy są odrzucane, a nie traktowane jako aliasy:
 
 - Stare polecenie kończy się błędem `Unknown command: ... Use oma --help.` lub `Unexpected argument for oma <group>. Use oma <replacement>.`
-- Same nazwy grup `dashboard`, `state` i `stats` wyświetlają teraz pomoc grupy zamiast uruchamiać polecenie.
+- Same nazwy grup `state` i `stats` wyświetlają teraz pomoc grupy zamiast uruchamiać polecenie.
 - Stara opcja kończy się błędem `Removed option <old>. Use <new>.`; usunięte flagi akcji `state` i `stats` kończą się błędem `Removed option <old>. Use an explicit action; see oma --help.`
 
 Rozpoznawane są nadal tylko `schedule:run` i `serena daemon:gc`, dzięki czemu wpisy systemowego harmonogramu utworzone przez starsze wersje nadal działają.
@@ -56,7 +56,6 @@ Rozpoznawane są nadal tylko `schedule:run` i `serena daemon:gc`, dzięki czemu 
 | Stare polecenie | Użyj teraz |
 |:------------|:--------|
 | dowolna ścieżka z dwukropkiem `a:b` (`agent:spawn`, `state:emit`, ...) | ścieżka rozdzielona spacjami (`agent spawn`, `state emit`) |
-| `dashboard`, `dashboard:web` | `dashboard terminal`, `dashboard web` |
 | `hook --vendor ...` | `hook run --vendor ...` |
 | `intel run` | `intel suggest` |
 | `state`, `state:get <id>` | `state list`, `state get <id>` |
@@ -354,36 +353,6 @@ flowchart TD
 
 Sposób zapisywania uruchomień opisuje [Wyniki agentów i wznawianie](../guide/agent-results-and-resume.md).
 
-### agent parallel
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i | --inline] [--no-wait]
-```
-
-| Flaga | Skrót | Opis | Domyślnie |
-|:-----|:------|:-----------|:--------|
-| `--session-id <id>` | — | ID sesji dla każdego uruchomienia. Przekaż to samo ID do `oma agent status`. | Nazwa katalogu uruchomienia, `parallel-<timestamp>-<suffix>` |
-| `--vendor` | — | Nadpisanie dostawcy CLI stosowane do wszystkich uruchamianych agentów. | Rozpoznany dla agenta z konfiguracji |
-| `--inline` | `-i` | Traktuje argumenty zadań jako ciągi `agent:task[:workspace]` zamiast ścieżki pliku. | `false` |
-| `--no-wait` | | Tryb w tle. Uruchamia wszystkich agentów i natychmiast wraca, nie czekając na zakończenie. Lista PID-ów i dzienniki są zapisywane w `.agents/results/parallel-<timestamp>-<suffix>/`. | `false` (czeka na zakończenie) |
-
-**Format zadań inline:** `agent:task` lub `agent:task:workspace`
-- Workspace jest wykrywany przez sprawdzenie, czy ostatni segment rozdzielony dwukropkiem zaczyna się od `./`, `/` lub jest równy `.`.
-- Przykład: `backend:Implement auth API:./api` -- agent=backend, task="Implement auth API", workspace=./api.
-- Przykład: `frontend:Build login page` -- agent=frontend, task="Build login page", workspace=wykryty automatycznie.
-
-**Format pliku z zadaniami YAML:**
-
-```yaml
-tasks:
-  - id: api            # optional; default <agent>-<index>
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api   # optional; auto-detected when omitted
-  - agent: frontend
-    task: "Build user dashboard"
-```
-
 ### recap
 
 ```text
@@ -540,7 +509,9 @@ oma doctor --json | jq -e '.ok' > /dev/null
 ```bash
 # Choose the session ID first and pass it to both commands
 SESSION_ID="session-$(date +%Y%m%d-%H%M%S)"
-oma agent parallel tasks.yaml --session-id "$SESSION_ID" --no-wait
+oma agent spawn backend "Implement the auth API" "$SESSION_ID" -w ./apps/api &
+oma agent spawn frontend "Build the login form" "$SESSION_ID" -w ./apps/web &
+oma agent spawn mobile "Build the auth screens" "$SESSION_ID" -w ./apps/mobile &
 
 # Check status every 5 seconds
 watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
@@ -622,7 +593,6 @@ Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `no
 | `agent board` | `<action> [values...]` | `--board <name>`, `--actor <label>`, `--owner <label>`, `--note <text>`, `--json` | Use an available Qwen Agent Board alongside OMA run receipts |
 | `agent context` | `<agent-id>` | `--project-root <path>`, `--difficulty <level>` (default: `Medium`) | Load graph-selected context for a native dispatch prompt |
 | `agent finish` | `<run-id> <result-file>` | `--project-root <path>` | Validate a native agent result against its verification receipts |
-| `agent parallel` | `[tasks...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--session-id <id>`, `--vendor <vendor>`, `-i, --inline`, `--edit-only`, `--model-id <id>`, `--no-wait` | Run multiple sub-agents in parallel |
 | `agent resume` | `<session-id>` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--dry-run`, `--max-attempts <count>` (default: `3`) | Resume safe incomplete tasks, reusing current acceptance evidence |
 | `agent review` | — | `--session-id <id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--vendor <vendor>`, `-p, --prompt <prompt>`, `-w, --workspace <path>`, `--no-uncommitted` | Run code review using external CLI (codex/claude/qwen/grok) |
 | `agent spawn` | `<agent-id> <prompt> <session-id>` | `--resumed-from <run-id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--fallback-vendors <vendors>`, `--task-id <id>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--isolation <mode>`, `--read-only`, `--edit-only`, `--model-id <id>` | Spawn a subagent (prompt can be inline text or a file path) |
@@ -631,8 +601,6 @@ Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `no
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
-| `dashboard terminal` | — | `--project-root <path>` | Start terminal dashboard (real-time agent monitoring) |
-| `dashboard web` | — | `--project-root <path>` | Start web dashboard on http://127.0.0.1:9847 |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |
@@ -802,6 +770,5 @@ Ta tabela jest generowana z `oma describe`. Nie edytuj jej ręcznie: uruchom `no
 - Pliki reguł dostawców (`.cursor/rules`, ...) są regenerowane przez [`oma link <vendor>`](./commands.md#link), a nie przez osobne polecenie `export`.
 - [Referencja konfiguracji](../guide/configuration-reference.md): klucze konfiguracji, które nadpisują te flagi.
 - [Automatyczne aktualizacje](../guide/automated-updates.md): uruchamianie `oma update` z GitHub Action.
-- [Monitorowanie dashboardu](../guide/dashboard-monitoring.md): `agent status` i dashboardy.
 - [Instalacja globalna](../guide/global-install.md): katalogi główne instalacji projektowej i globalnej.
 - [Rozwiązywanie problemów](../guide/troubleshooting.md)

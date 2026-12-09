@@ -588,7 +588,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 **Quand l’utiliser :** résumer une journée ou une période d’activité de travail, comprendre le flux de travail entre plusieurs outils IA, analyser les patterns de changement d’outil entre sessions, préparer des standups quotidiens / rétros hebdomadaires / journaux de travail.
 
-**Quand NE PAS l’utiliser :** rétrospective des changements de code basée sur les commits Git (utiliser `oma retro`), monitoring des agents en temps réel (utiliser `oma dashboard terminal`), métriques de productivité (utiliser `oma stats get`).
+**Quand NE PAS l’utiliser :** rétrospective des changements de code basée sur les commits Git (utiliser `oma retro`), monitoring des agents en temps réel (utiliser `oma agent status`), métriques de productivité (utiliser `oma stats get`).
 
 **Processus :**
 1. résoudre la date ou la fenêtre de temps à partir d’une entrée en langage naturel (today, yesterday, last Monday, date explicite) ;
@@ -1034,8 +1034,6 @@ Les outils mémoire sont configurables. Par défaut, les agents lisent et écriv
 }
 ```
 
-Les tableaux de bord (`oma dashboard terminal` et `oma dashboard web`) surveillent ces fichiers mémoire pour le suivi en temps réel.
-
 ---
 
 ## Voir aussi {#related}
@@ -1045,4 +1043,3 @@ Les tableaux de bord (`oma dashboard terminal` et `oma dashboard web`) surveille
 - [Exécution parallèle](./parallel-execution.md)
 - [Résultats d’agents et reprise](../guide/agent-results-and-resume.md) : le cycle de vie `oma agent begin` → `oma agent verify` → `oma agent finish`
 - [Modèles par agent](../guide/per-agent-models.md)
-- [Surveillance par dashboard](../guide/dashboard-monitoring.md)

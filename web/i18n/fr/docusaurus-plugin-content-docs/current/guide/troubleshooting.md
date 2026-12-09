@@ -1,7 +1,7 @@
 ---
 title: "Guide : Dépannage"
 sidebar_label: Dépannage
-description: Diagnostiquer les échecs d’installation, de configuration, de fournisseur, de hooks, de tableau de bord, de planning, d’évaluation et de résultats d’agents par symptôme ou par message d’erreur exact, à l’aide de vérifications et de correctifs fondés sur les sources.
+description: Diagnostiquer les échecs d’installation, de configuration, de fournisseur, de hooks, de planning, d’évaluation et de résultats d’agents par symptôme ou par message d’erreur exact, à l’aide de vérifications et de correctifs fondés sur les sources.
 ---
 
 # Dépannage
@@ -22,7 +22,6 @@ La commande doit se terminer par un JSON qui identifie l’installation, le four
 | `oma install` ou `oma update` ne parvient pas à télécharger une release | [Une installation ou une mise à jour ne parvient pas à télécharger la release](#an-install-or-update-cannot-download-the-release) |
 | Un CLI fournisseur ou un modèle ne démarre pas | [Un fournisseur ne démarre pas](#a-vendor-does-not-start) |
 | Les hooks sont installés mais rien ne se passe | [Les hooks sont installés mais ne s’exécutent pas](#hooks-are-installed-but-do-not-run) |
-| Le tableau de bord est vide, déconnecté ou ne démarre pas | [Le tableau de bord est vide ou déconnecté](#the-dashboard-is-empty-or-disconnected) |
 | Une tâche planifiée est absente ou a échoué | [Un planning est absent ou ne s’est pas exécuté](#a-schedule-is-missing-or-did-not-run) |
 | L’évaluation ou l’optimisation de compétence ne signale aucune couverture | [L’évaluation ou l’optimisation ne signale aucune couverture](#evaluation-or-optimization-reports-no-coverage) |
 | Une exécution d’agent ne se vérifie pas, ne se termine pas ou ne reprend pas | [Un résultat ne peut pas finir ou reprendre](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Chaque message ci-dessous est affiché par le CLI. Faites correspondre le début
 | `Cannot verify a finished run; start a new run` | `oma agent verify` a été lancé après la fin de l’exécution | Démarrez une nouvelle exécution avec `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` n’a reçu aucun mode de vérification, ou plusieurs | Utilisez exactement un mode parmi `--required`, `--affected PATH...` ou `-- <argv>` |
 | `No complete test selection for affected paths: ...` | Le graphe n’a pas de sélection de tests complète pour ces chemins | Utilisez `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` a été appelé sur une exécution démarrée par `oma agent spawn` ou `parallel` | Écrivez le claim au chemin injecté ; le parent finalise l’exécution |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` a été appelé sur une exécution démarrée par `oma agent spawn` | Écrivez le claim au chemin injecté ; le parent finalise l’exécution |
 | `Resume requires a session plan with task contracts` | La session n’a pas de fichier de plan | La reprise ne fonctionne que pour les sessions fondées sur un plan ; relancez plutôt la tâche avec spawn |
 | `A resume coordinator already owns this session` | Un autre `oma agent resume` pour la session est en cours, ou son bail provient d’un autre hôte | Attendez la fin de l’autre reprise ; un bail laissé par un processus mort sur le même hôte est récupéré automatiquement |
 | `No graph-backed context found for <agent>` | Aucun contexte de graphe n’existe pour cet agent | Corrigez la définition de la tâche, ou poursuivez avec le chemin de recherche natif documenté du projet |
-| `Dashboard failed: port 9847 is already in use. ...` | Un autre processus occupe le port du tableau de bord | `DASHBOARD_PORT=8080 oma dashboard web`, ou arrêtez l’autre processus |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` n’est pas un entier compris entre 1 et 65535 | Définissez un port valide, ou supprimez la variable pour utiliser 9847 |
 | `Removed option <old>. Use <new>.` | La commande a utilisé une écriture d’option qui a été supprimée | Utilisez l’option indiquée dans le message |
 | `Unknown command: ... Use oma --help.` | Le chemin de commande a été supprimé ou renommé | Lancez `oma --help` ou `oma describe` pour connaître les chemins actuels |
@@ -127,29 +125,6 @@ codex
 
 Les sous-processus Codex créés par OMA transmettent l’option de contournement pour leur propre invocation gérée ; cela n’accorde pas sa confiance à un hook dans une session Codex que vous démarrez vous-même. Consultez [Confiance des hooks Codex](/docs/guide/codex-hook-trust).
 
-## Le tableau de bord est vide ou déconnecté {#the-dashboard-is-empty-or-disconnected}
-
-Démarrez le tableau de bord du terminal depuis le projet qui contient les fichiers de session :
-
-```bash
-oma dashboard terminal
-```
-
-| Symptôme | Cause | Correctif |
-|---------|-------|-----|
-| `No agents detected yet` | Le workflow n’a pas encore écrit de fichiers de session, de tâche ou de progression dans le répertoire de mémoire surveillé, ou le tableau de bord surveille un autre répertoire | Attendez le premier fichier de progression ; lancez la commande depuis la racine du projet, passez `--project-root <path>`, ou définissez `MEMORIES_DIR` |
-| Les fichiers de l’ancien répertoire `.serena/memories/` n’apparaissent pas | Le tableau de bord lit `.agents/state/memories/` et ne recherche pas dans l’ancien répertoire | Définissez `MEMORIES_DIR` sur le répertoire qui contient les fichiers |
-| `oma dashboard web` se termine avec `port 9847 is already in use` | Un autre processus occupe le port | Utilisez un autre `DASHBOARD_PORT` |
-| La page web reste sur Disconnected après le redémarrage du tableau de bord | Chaque démarrage crée un nouveau token d’accès, et l’onglet ouvert conserve l’ancien | Rechargez la page |
-
-Le tableau de bord web se lie à la boucle locale et affiche son URL. Ouvrez-la ; la page transporte son propre token pour l’API web et le WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-D’autres signaux du tableau de bord sont décrits dans [Surveillance du tableau de bord](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Un planning est absent ou ne s’est pas exécuté {#a-schedule-is-missing-or-did-not-run}
 
 Examinez le manifeste et l’état du planificateur. Les deux premières commandes sont en lecture seule ; les deux dernières modifient l’état :
@@ -204,6 +179,5 @@ Pour demander de l’aide, incluez la sortie pertinente de `oma doctor --json`, 
 ## Voir aussi {#see-also}
 
 - [Utiliser OMA](./usage.md#troubleshooting) : problèmes de configuration tels que des compétences ou CLI manquants et des conflits d’espace de travail
-- [Surveillance du tableau de bord](./dashboard-monitoring.md#troubleshooting-runbook) : signaux de tableau de bord bloqué, planté ou déconnecté
 - [Résultats d’agents et reprise](./agent-results-and-resume.md) : enregistrements d’exécution, claims et récupération
 - [Glossaire](../getting-started/glossary.md) : des termes tels que [enregistrement d’exécution et claim](../getting-started/glossary.md#run-record-and-claim)

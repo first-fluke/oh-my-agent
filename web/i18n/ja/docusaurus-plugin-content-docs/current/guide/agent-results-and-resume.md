@@ -22,7 +22,7 @@ OMA はエージェントの結果を、プロセスの終了コードだけで�
 | 6. 完了 | `oma agent finish RUN_ID CLAIM_PATH` | 最終ステータス | `status` |
 | 7. 復旧 | `oma agent resume SESSION_ID --dry-run`、次に `--dry-run` なしで実行 | 復旧チェックポイントとセッションリース | タスクごとのステータス |
 
-`oma agent spawn` と `oma agent parallel` はステップ 2 と 6 を代わりに行います。親プロセスが実行を開始し、子プロセスの終了時に確定します。
+`oma agent spawn` はステップ 2 と 6 を代わりに行います。親プロセスが実行を開始し、子プロセスの終了時に確定します。
 
 ```mermaid
 flowchart TD
@@ -171,7 +171,7 @@ finish コマンドは申告、現在のコントラクト、現在の受領記�
 
 ## 起動された実行とネイティブ実行
 
-`oma agent spawn` と `oma agent parallel` は実行を作成し、実行 ID と結果の指示を子プロセスへ注入し、子プロセスの終了コードを親が取得できるようにします。子は申告を書き、成果物を報告します。親は管理対象の受領記録を確定します。読み取り専用の子は `OMA_RESULT_JSON: {...}` を 1 行返します。親はこれを保存し、`verificationSkipped` の説明は実行可能な検証とは別に扱います。
+`oma agent spawn` は実行を作成し、実行 ID と結果の指示を子プロセスへ注入し、子プロセスの終了コードを親が取得できるようにします。子は申告を書き、成果物を報告します。親は管理対象の受領記録を確定します。読み取り専用の子は `OMA_RESULT_JSON: {...}` を 1 行返します。親はこれを保存し、`verificationSkipped` の説明は実行可能な検証とは別に扱います。
 
 `.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`.agents/state/agent-runs/` の機械可読な受領記録です。
 
@@ -227,6 +227,5 @@ OMA は復旧チェックポイントを `.agents/state/agent-resume/` に書き
 ## 次のステップ
 
 - `begin`、`verify`、`finish`、`resume` のエラーメッセージ：[トラブルシューティング](./troubleshooting.md#find-your-error)
-- パースエラー、ベンダーツールの不足、ダッシュボードの状態、スケジュール、古い評価データ：[トラブルシューティング](./troubleshooting.md)
-- 管理対象の実行を作業中に見守る：[ダッシュボード監視](./dashboard-monitoring.md)
+- パースエラー、ベンダーツールの不足、スケジュール、古い評価データ：[トラブルシューティング](./troubleshooting.md)
 - タスクコントラクトを持つプランを定義する：[マルチエージェントプロジェクト](./multi-agent-project.md)

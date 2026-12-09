@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## 대시보드 설정
-
-설치 후 실시간 모니터링을 설정할 수 있습니다. 자세한 내용은 [대시보드 모니터링 가이드](/docs/guide/dashboard-monitoring)를 참조하세요.
-
-빠른 설정:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## 설치 프로그램의 내부 동작
 
 `oma` (설치 명령)를 실행하면 정확히 다음 과정이 수행됩니다:

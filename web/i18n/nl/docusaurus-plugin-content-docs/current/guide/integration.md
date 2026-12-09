@@ -346,22 +346,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Dashboard instellen
-
-Na de installatie kun je realtime monitoring instellen. Zie de [gids voor dashboardmonitoring](/docs/guide/dashboard-monitoring) voor alle details.
-
-Snelle setup:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Wat de installer onder de motorkap doet
 
 Wanneer je `oma` uitvoert (de installopdracht), gebeurt precies het volgende:

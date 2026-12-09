@@ -16,7 +16,6 @@ import {
   listAgentRuns,
   verifyAgentRun,
 } from "../../state/agent-results.js";
-import { parallelRun } from "./parallel.js";
 import { spawnAgent } from "./spawn-status.js";
 
 vi.mock("../../io/owned-process.js", async () =>
@@ -212,122 +211,6 @@ describe("spawn structured result integration", () => {
     }
   });
 
-  it("parallel execution also treats exit zero without a claim as incomplete", async () => {
-    const pending = parallelRun([`qa-reviewer:Review:${root}`], {
-      inline: true,
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-    child.emit("exit", 0);
-    await expect(pending).resolves.toBeUndefined();
-    expect(listAgentRuns(root)[0]?.status).toBe("partial");
-    expect(process.exit).toHaveBeenCalledWith(1);
-  });
-
-  it("reports a background supervisor launch error before returning success", async () => {
-    const pending = parallelRun([`qa-reviewer:Review:${root}`], {
-      inline: true,
-      noWait: true,
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-    child.emit("error", new Error("supervisor could not start"));
-    await expect(pending).rejects.toThrow("supervisor could not start");
-    expect(listAgentRuns(root)).toHaveLength(0);
-  });
-
-  it("passes each parallel workspace to dispatch planning", async () => {
-    const pending = parallelRun([`qa-reviewer:Review:${root}`], {
-      inline: true,
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-
-    expect(fakePlanDispatch).toHaveBeenCalledWith(
-      "qa-reviewer",
-      "codex",
-      {},
-      "-p",
-      expect.any(String),
-      undefined,
-      { readOnly: false, editOnly: false, workspace: root },
-    );
-
-    child.emit("error", new Error("ENOENT"));
-    await expect(pending).resolves.toBeUndefined();
-  });
-
-  it("passes the edit-only restriction and the explicit model to dispatch planning", async () => {
-    const pending = parallelRun([`qa-reviewer:Review:${root}`], {
-      inline: true,
-      editOnly: true,
-      model: "vendor-model-x",
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-
-    expect(fakePlanDispatch).toHaveBeenCalledWith(
-      "qa-reviewer",
-      "codex",
-      {},
-      "-p",
-      expect.stringContaining("Edit-only result contract"),
-      undefined,
-      {
-        readOnly: false,
-        editOnly: true,
-        model: "vendor-model-x",
-        workspace: root,
-      },
-    );
-
-    child.emit("error", new Error("ENOENT"));
-    await expect(pending).resolves.toBeUndefined();
-  });
-
-  it("wraps and removes an external OpenCode parallel subagent in its workspace", async () => {
-    const workspace = join(root, "separate-workspace");
-    mkdirSync(workspace);
-    fakePlanDispatch.mockReturnValue({
-      mode: "external",
-      runtimeVendor: "codex",
-      targetVendor: "opencode",
-      reason: "test",
-      invocation: {
-        command: "opencode",
-        args: [
-          "run",
-          "-m",
-          "opencode-go/model",
-          "--agent",
-          "qa-reviewer",
-          "--dir",
-          workspace,
-          "Review",
-        ],
-        env: {},
-      },
-    });
-
-    const pending = parallelRun([`qa-reviewer:Review:${workspace}`], {
-      inline: true,
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-    const args = fakeSpawn.mock.calls.at(-1)?.[1] as string[];
-    expect(args).toEqual(expect.arrayContaining(["--agent"]));
-    const agentIndex = args.indexOf("--agent");
-    const wrapperName = args[agentIndex + 1];
-    expect(wrapperName).toMatch(/^oma-spawn-qa-reviewer-/);
-    const wrapperPath = join(
-      workspace,
-      ".opencode",
-      "agents",
-      `${wrapperName}.md`,
-    );
-    expect(existsSync(wrapperPath)).toBe(true);
-    expect(existsSync(join(root, ".opencode"))).toBe(false);
-
-    child.emit("error", new Error("ENOENT"));
-    await expect(pending).resolves.toBeUndefined();
-    expect(existsSync(wrapperPath)).toBe(false);
-  });
-
   it("places a single OpenCode wrapper in the requested workspace", async () => {
     const workspace = join(root, "single-workspace");
     mkdirSync(workspace);
@@ -355,64 +238,6 @@ describe("spawn structured result integration", () => {
     expect(existsSync(wrapperPath)).toBe(false);
   });
 
-  it("keeps duplicate parallel OpenCode wrappers distinct until each child exits", async () => {
-    const firstChild = Object.assign(new EventEmitter(), { pid: 111111 });
-    const secondChild = Object.assign(new EventEmitter(), { pid: 222222 });
-    fakeSpawn.mockReturnValueOnce(firstChild).mockReturnValueOnce(secondChild);
-    fakePlanDispatch.mockImplementation(() => ({
-      mode: "external",
-      runtimeVendor: "codex",
-      targetVendor: "opencode",
-      reason: "test",
-      invocation: {
-        command: "opencode",
-        args: ["run", "--agent", "qa-reviewer", "--dir", root, "Review"],
-        env: {},
-      },
-    }));
-
-    const pending = parallelRun(
-      [`qa-reviewer:Review:${root}`, `qa-reviewer:Review:${root}`],
-      { inline: true },
-    );
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledTimes(2));
-    const wrapperNames = fakeSpawn.mock.calls.slice(-2).map(([, args]) => {
-      const invocationArgs = args as string[];
-      return invocationArgs[invocationArgs.indexOf("--agent") + 1];
-    });
-    expect(wrapperNames).toHaveLength(2);
-    expect(wrapperNames[0]).toMatch(/^oma-spawn-qa-reviewer-/);
-    expect(wrapperNames[1]).toMatch(/^oma-spawn-qa-reviewer-/);
-    expect(wrapperNames[0]).not.toBe(wrapperNames[1]);
-    const wrapperPaths = wrapperNames.map((name) =>
-      join(root, ".opencode", "agents", `${name}.md`),
-    );
-    expect(existsSync(wrapperPaths[0] as string)).toBe(true);
-    expect(existsSync(wrapperPaths[1] as string)).toBe(true);
-
-    firstChild.emit("error", new Error("ENOENT"));
-    await vi.waitFor(() =>
-      expect(existsSync(wrapperPaths[0] as string)).toBe(false),
-    );
-    expect(existsSync(wrapperPaths[1] as string)).toBe(true);
-
-    secondChild.emit("error", new Error("ENOENT"));
-    await expect(pending).resolves.toBeUndefined();
-    expect(existsSync(wrapperPaths[1] as string)).toBe(false);
-  });
-
-  it("parallel spawn errors are recorded once and counted as failures", async () => {
-    const failedChild = new EventEmitter();
-    fakeSpawn.mockReturnValue(failedChild);
-    const pending = parallelRun([`qa-reviewer:Review:${root}`], {
-      inline: true,
-    });
-    await vi.waitFor(() => expect(fakeSpawn).toHaveBeenCalledOnce());
-    expect(() => failedChild.emit("error", new Error("ENOENT"))).not.toThrow();
-    await expect(pending).resolves.toBeUndefined();
-    expect(listAgentRuns(root)[0]?.status).toBe("failed");
-    expect(process.exit).toHaveBeenCalledWith(1);
-  });
   it("finalizes a verified claim using the actual child exit code", async () => {
     await spawnAgent(
       "qa-reviewer",

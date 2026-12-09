@@ -56,7 +56,7 @@ Existing reports under `.agents/state/memories/`, the configured memory base, or
 ## During Execution
 
 - At each meaningful checkpoint (a finished step, a blocker, a changed approach): `[EDIT]("progress-{agentId}-{taskId}-{runId}-{sessionId}.md")` to append a progress entry
-- Head each entry `## Turn N`, counting up from 1. The number is the entry's position in the file, which the dashboard shows as the agent's turn; it is not a budget or a quota
+- Head each entry `## Turn N`, counting up from 1. The number is the entry's position in the file; it is not a budget or a quota
 - Include: action taken, current status, files created/modified
 
 ## On Completion

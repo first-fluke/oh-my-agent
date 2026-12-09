@@ -138,7 +138,6 @@ flowchart TD
 
 ---
 
-
 ### /ultrawork {#ultrawork}
 
 **Opis:** Workflow skupiony na jakości. Obejmuje 5 faz, łącznie 17 kroków i 12 odizolowanych etapów przeglądu. Każda faza ma bramkę, która musi przejść przed kontynuacją.
@@ -275,7 +274,6 @@ flowchart TD
 **Delegowanie:** Przy dużym zakresie deleguje kroki 2–7 uruchomionemu subagentowi QA.
 
 ---
-
 
 ### /security {#security}
 
@@ -505,7 +503,6 @@ Każda sekcja jest zawsze ładowana: użytkownicy piszą prompty w języku, w kt
 
 Granice słów zależą wyłącznie od samego słowa kluczowego, nigdy od `language`: słowa kluczowe ASCII dopasowują się tylko jako całe słowa (więc „work” nie pasuje do „network”, a „ulw” nie pasuje do dłuższego identyfikatora), natomiast słowa kluczowe zawierające tekst spoza ASCII dopasowują się jako podciągi, ponieważ partykuły w językach CJK doklejają się bezpośrednio do słowa („디버그해줘”).
 
-
 ### Pole Pattern (surowy regex) {#pattern-field-raw-regex}
 
 Detektor nadal potrafi skompilować pole `patterns` workflowu: surowe ciągi regex z flagami `iu`, dla intencji obejmującej wiele tokenów, której nie da się wyrazić listą słów kluczowych. Dostarczana tabela `workflows` nie deklaruje `patterns`. Każda jawna nazwa występuje też w `keywords`, ponieważ dopasowanie liczy się jako jawne tylko wtedy, gdy dopasowany tekst słowa kluczowego znajduje się na liście `explicit` tego workflowu.
@@ -606,7 +603,7 @@ Workflow może także zakończyć się naturalnie, gdy wszystkie kroki zostaną 
 
 ## Zobacz także {#see-also}
 
-- [Wykonywanie równoległe](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` i monitorowanie
+- [Wykonywanie równoległe](./parallel-execution.md): `oma agent spawn` i monitorowanie
 - [Struktura projektu](./project-structure.md): gdzie znajdują się pliki stanu workflowów i pamięci
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): bramka zatrzymania i budżet dla workflowów trwałych
 - [Przewodnik po projekcie wieloagentowym](../guide/multi-agent-project.md)

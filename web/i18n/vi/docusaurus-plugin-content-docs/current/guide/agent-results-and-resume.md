@@ -22,7 +22,7 @@ Dùng trực tiếp lifecycle này khi chạy native agent. Workflow và `oma ag
 | 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Status cuối cùng | `status` |
 | 7. Recover | `oma agent resume SESSION_ID --dry-run`, sau đó chạy không có `--dry-run` | Recovery checkpoint và session lease | Status theo từng task |
 
-`oma agent spawn` và `oma agent parallel` thực hiện bước 2 và 6 cho bạn: parent process bắt đầu run và finalize nó khi child thoát.
+`oma agent spawn` thực hiện bước 2 và 6 cho bạn: parent process bắt đầu run và finalize nó khi child thoát.
 
 ```mermaid
 flowchart TD
@@ -170,7 +170,7 @@ Lệnh finish xác thực claim, contract hiện tại, receipt hiện tại và
 
 ## Hành vi spawned và native {#spawned-and-native-behavior}
 
-`oma agent spawn` và `oma agent parallel` tạo run, inject run identity và result instruction vào child prompt, sau đó để parent capture child exit code. Child nên ghi claim và báo artifact; parent finalize managed receipt. Read-only child trả về một dòng `OMA_RESULT_JSON: {...}`; parent lưu dòng này, còn giải thích `verificationSkipped` được giữ riêng với executable verification.
+`oma agent spawn` tạo run, inject run identity và result instruction vào child prompt, sau đó để parent capture child exit code. Child nên ghi claim và báo artifact; parent finalize managed receipt. Read-only child trả về một dòng `OMA_RESULT_JSON: {...}`; parent lưu dòng này, còn giải thích `verificationSkipped` được giữ riêng với executable verification.
 
 Human-readable result file trong `.agents/results/` và memory note trong `.agents/state/memories/` giúp mọi người theo dõi tiến độ. Machine-readable receipt trong `.agents/state/agent-runs/` là bằng chứng dùng cho việc reuse và resume.
 
@@ -226,6 +226,5 @@ Resume bắt đầu attempt mới; nó không khôi phục model conversation đ
 ## Bước tiếp theo {#next-steps}
 
 - Thông báo lỗi từ `begin`, `verify`, `finish` và `resume`: [Khắc phục sự cố](./troubleshooting.md#find-your-error)
-- Parse error, vendor tool thiếu, dashboard state, schedule và evaluation data cũ: [Khắc phục sự cố](./troubleshooting.md)
-- Theo dõi managed run trong lúc chúng làm việc: [Dashboard Monitoring](./dashboard-monitoring.md)
+- Parse error, vendor tool thiếu, schedule và evaluation data cũ: [Khắc phục sự cố](./troubleshooting.md)
 - Định nghĩa plan với task contract: [Multi-Agent Projects](./multi-agent-project.md)
