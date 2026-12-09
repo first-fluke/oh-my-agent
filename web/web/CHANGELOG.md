@@ -1,5 +1,16 @@
 # Changelog
 
+## [17.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.7.0...web-v17.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** custom_presets and agents.orchestrator are no longer read. A model_preset that names a custom preset stops dispatch with "Unknown model_preset"; set a built-in preset and move the entries to agents.<id>.
+
+### Features
+
+* **config:** resolve models in two steps and drop custom_presets ([#1127](https://github.com/first-fluke/oh-my-agent/issues/1127)) ([c8cca19](https://github.com/first-fluke/oh-my-agent/commit/c8cca199cd827572aa1ce6735d30d16cbd41db66))
+
 ## [16.7.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.6.1...web-v16.7.0) (2026-12-09)
 
 
