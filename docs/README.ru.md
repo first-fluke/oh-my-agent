@@ -351,7 +351,7 @@ Workflow запускает slash-команда. Обычная просьба 
 <details>
 <summary><strong>Параллельные агенты, сессии и дашборды</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` запускает роль в Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi или Qwen Code с `--isolation worktree` и `--fallback-vendors`. `oma agent parallel` запускает несколько ролей сразу. Эти 10 целей dispatch входят в число 14 интеграций установщика.
+- `oma agent spawn <role> "<task>" <sid>` запускает роль в Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi или Qwen Code с `--isolation worktree` и `--fallback-vendors`. `oma agent parallel` запускает несколько ролей сразу. Эти цели dispatch входят в число интеграций установщика.
 - Добавьте `--read-only`, чтобы перед запуском требовалось ограничение вендора. Codex использует свою песочницу только для чтения, Claude использует plan mode, а Pi исключает `edit`, `write`, `bash` и `powershell`. Остальным CLI нужен явный `read_only_flag`; отсутствующий, пустой или заведомо конфликтующий флаг останавливает dispatch. Свои флаги объявляют поддержку в CLI или обёртке. Исключения инструментов Pi не ограничивают произвольные инструменты расширений или MCP; OMA не добавляет песочницу операционной системы.
 - `oma state list --all-projects` и `oma state get <sid>`: сессии и все записанные события.
 - `oma dashboard terminal` / `oma dashboard web`: статус агентов в реальном времени (веб-дашборд слушает только `127.0.0.1`). [Руководство по дашборду](../web/docs/guide/dashboard-monitoring.md).

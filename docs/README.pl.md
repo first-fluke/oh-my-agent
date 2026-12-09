@@ -349,7 +349,7 @@ Te pipeline'y zgłaszają brak źródła lub klucza dostawcy, zamiast po cichu z
 <details>
 <summary><strong>Równolegli agenci, sesje i dashboardy</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` uruchamia rolę w Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi lub Qwen Code, z `--isolation worktree` i `--fallback-vendors`. `oma agent parallel` uruchamia kilka ról naraz. Te 10 celów dispatchu to część z 14 integracji instalatora.
+- `oma agent spawn <role> "<task>" <sid>` uruchamia rolę w Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi lub Qwen Code, z `--isolation worktree` i `--fallback-vendors`. `oma agent parallel` uruchamia kilka ról naraz. Te cele dispatchu to część integracji instalatora.
 - Dodaj `--read-only`, aby przed startem wymagać ograniczenia vendora. Codex używa piaskownicy tylko do odczytu, Claude używa trybu plan, a Pi wyłącza `edit`, `write`, `bash` i `powershell`. Inne CLI wymagają jawnego `read_only_flag`; brakująca, pusta albo znana konfliktowa flaga zatrzymuje dispatch. Własne flagi deklarują wsparcie w Twoim CLI albo wrapperze. Wyłączenia narzędzi Pi nie ograniczają dowolnych narzędzi rozszerzeń ani MCP; OMA nie dodaje piaskownicy systemu operacyjnego.
 - `oma state list --all-projects` i `oma state get <sid>`: sesje i każde zarejestrowane zdarzenie.
 - `oma dashboard terminal` / `oma dashboard web`: status agentów na żywo (dashboard webowy nasłuchuje tylko na `127.0.0.1`). [Przewodnik po dashboardzie](../web/docs/guide/dashboard-monitoring.md).
