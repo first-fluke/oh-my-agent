@@ -84,6 +84,7 @@ import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 import { migrateRemoveAliasWorkflows } from "./040-remove-alias-workflows.js";
 import { migrateRemoveParallelRunScript } from "./041-remove-parallel-run-script.js";
 import { migrateRemoveRetiredWorkflows } from "./042-remove-retired-workflows.js";
+import { migrateRemoveParallelTasksTemplate } from "./043-remove-parallel-tasks-template.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -112,6 +113,7 @@ const migrations: Migration[] = [
   migrateRemoveAliasWorkflows,
   migrateRemoveParallelRunScript,
   migrateRemoveRetiredWorkflows,
+  migrateRemoveParallelTasksTemplate,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

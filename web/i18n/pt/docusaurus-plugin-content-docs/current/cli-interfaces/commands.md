@@ -179,6 +179,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - Cada divergência é contabilizada no total de problemas (`issues` no JSON)
 - Arquivo de contexto do vendor do projeto (bloco OMA de `AGENTS.md` quando Codex, Qwen ou Claude Code ≥ 2.1.277 está instalado).
 - AgentMemory, estado/saúde dos hooks, diagnósticos do reaper Serena e contadores de incidentes associados.
+- Wrappers de vendor órfãos (`danglingWrappers` em JSON): links e arquivos wrapper gerados que o oma escreveu em uma pasta de vendor, selecionado ou não, cujo workflow ou skill não existe mais em `.agents/`. O host exibe cada um como um comando que lê um arquivo ausente. Cada um conta no total de incidentes, e o relatório indica o comando que os remove (`oma link`).
+- Skills descontinuadas (`retiredSkills` em JSON): skills que o oma instalou e que esta versão não distribui mais. Elas são mantidas, porque nada no disco indica se você as alterou, e o relatório mostra o comando que remove cada uma. É um aviso e não conta como incidente.
 
 **Reparo automático:** se skills ausentes forem detectadas, `doctor` propõe instalá-las de forma interativa. Se a configuração git recomendada estiver ausente ou incorreta, ele propõe as mesmas correções globais opcionais de install/update.
 
@@ -224,7 +226,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. Preserva os arquivos personalizados pelo usuário (exceto com `--force`).
 6. Copia os arquivos novos para `.agents/`.
 7. Restaura os arquivos preservados.
-8. Atualiza as adaptações dos vendors e os links simbólicos. Por padrão, apenas os diretórios de vendors já presentes no projeto são afetados.
+8. Atualiza as adaptações dos vendors e os links simbólicos. Por padrão, apenas os diretórios de vendors já presentes no projeto são afetados. A mesma etapa remove os wrappers do oma cujo workflow ou skill não existe mais em `.agents/`, em todas as pastas de vendors, incluindo vendors não selecionados e a pasta descontinuada `.gemini/`. Essa limpeza também é executada quando a instalação já está atualizada.
 9. Propõe a configuração git **global** recomendada (com a mesma confirmação opcional da instalação: `rerere.enabled`, `init.defaultBranch`). Ela é ignorada com `--yes` / `--ci`.
 
 **Exemplos:**
@@ -300,6 +302,7 @@ Sem `--global`, o `link` tem como alvo `<cwd>/.agents/`; com essa opção, `~/.o
 2. Atualiza os hooks e as configurações locais dos vendors selecionados.
 3. Regenera o bloco de integração `AGENTS.md` para todo vendor configurado, inclusive o Claude Code. `CLAUDE.md` e `GEMINI.md` nunca são criados nem recebem um bloco OMA. O Claude Code ≥ 2.1.277 lê `AGENTS.md` nativamente, mas o ignora sempre que existe um `CLAUDE.md`; por isso, quando há um `CLAUDE.md` pertencente ao usuário, o `oma link` acrescenta uma única linha de importação `@AGENTS.md`; o `oma update` também remove o bloco OMA legado do `CLAUDE.md` assim que essa versão é detectada.
 4. Atualiza a vinculação MCP do Cursor e os links simbólicos das skills da CLI quando aplicável.
+5. Remove os wrappers órfãos do oma de todas as pastas de vendors, não apenas dos vendors vinculados: links para `.agents/` e arquivos wrapper gerados cujo workflow ou skill não existe mais. Um arquivo que você escreveu ou alterou é mantido. `--dry-run` lista o que seria removido.
 
 Use este comando depois de modificar `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` ou as definições de hooks.
 

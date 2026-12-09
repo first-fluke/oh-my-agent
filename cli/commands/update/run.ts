@@ -63,6 +63,7 @@ import {
   snapshotArtifacts,
 } from "../../platform/manifest.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
+import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -109,7 +110,11 @@ import {
   collectAgentRequiredSkills,
   selectSkillsToPrune,
 } from "./install-state.js";
-import { noteArtifactDiff, noteNewSkills } from "./notes.js";
+import {
+  noteArtifactDiff,
+  noteNewSkills,
+  noteRemovedWrappers,
+} from "./notes.js";
 import type { UpdateOptions } from "./types.js";
 import { createUI, type UpdateUI } from "./ui.js";
 import { resolveUpdateVendors, toCliTools } from "./vendors.js";
@@ -384,6 +389,11 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         "Migration",
       );
     }
+    // Wrappers whose workflow or skill left `.agents/`, in every vendor
+    // folder, selected or not. Runs before the version check so an install
+    // that is already current is cleaned too; repeated after the copy below.
+    noteRemovedWrappers(ui, removeDanglingVendorWrappers(cwd));
+
     const migrationsDeferred = migrationStatus.deferred.length > 0;
     if (migrationsDeferred) {
       ui.note(
@@ -600,6 +610,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // skill symlinks are all owned by link() — adding a new vendor only
         // requires changes in cli/commands/link/link.ts.
         const updateVendors = migrationVendors;
+        // The copy and post-copy migrations may have retired more workflows.
+        noteRemovedWrappers(ui, removeDanglingVendorWrappers(cwd));
         link({
           root: cwd,
           vendorFilter: updateVendors,

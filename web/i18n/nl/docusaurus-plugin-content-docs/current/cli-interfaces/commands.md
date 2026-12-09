@@ -168,6 +168,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - Elke afwijking telt mee in het totaal aantal problemen (`issues` in JSON)
 - Vendorcontextbestand van het project (OMA-blok in `AGENTS.md` wanneer Codex, Qwen of Claude Code ≥ 2.1.277 is geïnstalleerd).
 - Gezondheid van AgentMemory en state/hooks, Serena Reaper-diagnostiek en bijbehorende probleemtellers.
+- Verweesde vendor-wrappers (`danglingWrappers` in JSON): links en gegenereerde wrapperbestanden die oma in een vendormap heeft geschreven, of de vendor nu geselecteerd is of niet, waarvan de workflow of skill niet meer bestaat in `.agents/`. De host toont elk ervan als een commando dat een ontbrekend bestand leest. Elk telt mee in het totale aantal problemen, en het rapport noemt het commando dat ze verwijdert (`oma link`).
+- Vervallen skills (`retiredSkills` in JSON): skills die oma heeft geïnstalleerd en die deze release niet meer levert. Ze blijven staan, omdat op schijf niet te zien is of je ze hebt gewijzigd, en het rapport toont voor elke skill het commando om die te verwijderen. Dit is een melding en telt niet als probleem.
 
 **Automatisch herstel:** als ontbrekende skills worden gevonden, biedt `doctor` aan ze interactief te installeren. Als aanbevolen git-configuratie ontbreekt of onjuist is, biedt het dezelfde globale opt-in-herstelacties als install/update.
 
@@ -213,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. Behoudt door de gebruiker aangepaste bestanden (tenzij `--force`).
 6. Kopieert nieuwe bestanden naar `.agents/`.
 7. Zet behouden bestanden terug.
-8. Werkt vendor-aanpassingen bij en vernieuwt symlinks. Standaard worden alleen vendormappen aangeraakt die al in het project bestaan.
+8. Werkt vendor-aanpassingen bij en vernieuwt symlinks. Standaard worden alleen vendormappen aangeraakt die al in het project bestaan. Dezelfde stap verwijdert oma's wrappers waarvan de workflow of skill niet meer bestaat in `.agents/`, in elke vendormap, ook van niet-geselecteerde vendors en in de vervallen map `.gemini/`. Deze opschoning draait ook wanneer de installatie al up-to-date is.
 9. Biedt aanbevolen **globale** git-configuratie aan (dezelfde opt-in als bij install: `rerere.enabled`, `init.defaultBranch`). Wordt overgeslagen onder `--yes` / `--ci`.
 
 **Voorbeelden:**
@@ -289,6 +291,7 @@ Zonder `--global` richt link zich op `<cwd>/.agents/`; met deze vlag op `~/.oma/
 2. Vernieuwt hooks en lokale instellingen voor de geselecteerde vendors
 3. Genereert het integratieblok in `AGENTS.md` opnieuw voor elke geconfigureerde vendor, Claude Code inbegrepen. `CLAUDE.md` en `GEMINI.md` worden nooit aangemaakt of van een OMA-blok voorzien. Claude Code ≥ 2.1.277 leest `AGENTS.md` native, maar negeert het zodra er een `CLAUDE.md` bestaat; daarom voegt link, wanneer er een `CLAUDE.md` van de gebruiker aanwezig is, één importregel `@AGENTS.md` toe; `oma update` verwijdert bovendien het legacy-OMA-blok uit `CLAUDE.md` zodra die versie wordt gedetecteerd
 4. Vernieuwt de Cursor-MCP-koppeling en CLI-skillsymlinks wanneer dat relevant is
+5. Verwijdert oma's verweesde wrappers uit elke vendormap, niet alleen van de vendors die worden gelinkt: links naar `.agents/` en gegenereerde wrapperbestanden waarvan de workflow of skill niet meer bestaat. Een bestand dat je zelf hebt geschreven of gewijzigd blijft staan. `--dry-run` toont wat verwijderd zou worden
 
 Gebruik dit na het bewerken van `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` of hookdefinities.
 

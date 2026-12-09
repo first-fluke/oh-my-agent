@@ -9,11 +9,12 @@ import pc from "picocolors";
  * `kind` distinguishes plain writes from symlink refreshes because the two
  * have different blast radii: a `write` replaces one generated file, whereas
  * a `link` refresh also prunes dangling symlinks in the target directory.
+ * A `remove` is one oma wrapper whose `.agents/` target no longer exists.
  */
 export interface LinkPlanEntry {
   /** Absolute path of the file, or of the directory for symlink refreshes. */
   path: string;
-  kind: "write" | "link";
+  kind: "write" | "link" | "remove";
   /** Which installer owns this target, for attribution in the preview. */
   reason: string;
 }
@@ -54,6 +55,7 @@ export function renderLinkPlan(
 ): void {
   const writes = plan.filter((e) => e.kind === "write");
   const links = plan.filter((e) => e.kind === "link");
+  const removals = plan.filter((e) => e.kind === "remove");
 
   // Pad to the widest path in this run rather than a fixed column: a fixed
   // width pushes the dimmed reason past the note box and wraps every line.
@@ -83,6 +85,14 @@ export function renderLinkPlan(
     pc.bold("The following directories would have their symlinks refreshed:"),
     ...linkLines,
     "",
+    // Shown only when there is one: most previews have nothing to remove.
+    ...(removals.length === 0
+      ? []
+      : [
+          pc.bold("The following dangling oma wrappers would be removed:"),
+          ...format(removals, pc.red("-")),
+          "",
+        ]),
     pc.dim(
       "Refreshing symlinks also prunes links whose target no longer exists.",
     ),

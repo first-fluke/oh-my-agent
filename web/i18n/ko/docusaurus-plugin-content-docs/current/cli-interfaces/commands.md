@@ -168,6 +168,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - 불일치마다 이슈 합계(JSON의 `issues`)에 반영
 - 프로젝트 벤더 컨텍스트 파일 (Codex, Qwen 또는 Claude Code ≥ 2.1.277이 설치된 경우 `AGENTS.md`의 OMA 블록).
 - AgentMemory, state/hooks 상태, Serena reaper 진단 및 관련 이슈 카운터.
+- 대상이 없는 벤더 래퍼(JSON의 `danglingWrappers`): oma가 벤더 폴더에 만든 링크와 생성된 래퍼 파일 중, 연결된 워크플로우나 스킬이 `.agents/`에 더 이상 없는 것. 벤더를 선택했는지와 무관합니다. 호스트는 각각을 없는 파일을 읽는 명령으로 표시합니다. 하나마다 이슈 합계에 포함되며, 보고서에 제거 명령(`oma link`)이 표시됩니다.
+- 지원이 끝난 스킬(JSON의 `retiredSkills`): oma가 설치했지만 이번 릴리스에는 더 이상 포함되지 않는 스킬. 사용자가 수정했는지 디스크에서 확인할 수 없어서 그대로 두며, 보고서에 각 스킬을 제거하는 명령이 표시됩니다. 안내일 뿐 이슈로 세지 않습니다.
 
 **자동 복구:** 누락된 스킬이 감지되면 `doctor`가 대화형으로 설치를 제안합니다. 권장 git 설정이 없거나 다르면 install/update와 동일한 opt-in 전역 수정을 제안합니다.
 
@@ -214,7 +216,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. 사용자가 커스터마이즈한 파일을 보존합니다(`--force` 제외).
 6. `.agents/` 위에 새 파일을 복사합니다.
 7. 보존된 파일을 복원합니다.
-8. 벤더 적응을 업데이트하고 심볼릭 링크를 갱신합니다. 기본적으로 프로젝트에 이미 있는 벤더 디렉토리만 건드립니다.
+8. 벤더 적응을 업데이트하고 심볼릭 링크를 갱신합니다. 기본적으로 프로젝트에 이미 있는 벤더 디렉토리만 건드립니다. 같은 단계에서, 워크플로우나 스킬이 `.agents/`에 더 이상 없는 oma 래퍼를 모든 벤더 폴더에서 제거합니다. 선택하지 않은 벤더와 지원이 끝난 `.gemini/` 폴더도 포함합니다. 이 정리는 설치가 이미 최신일 때도 실행됩니다.
 9. 권장 **전역** git 설정을 제안합니다 (install과 동일한 opt-in: `rerere.enabled`, `init.defaultBranch`). `--yes` / `--ci`에서는 건너뜁니다.
 
 **예시:**
@@ -290,6 +292,7 @@ oma link opencode --global
 2. 선택한 벤더의 훅과 로컬 설정을 갱신합니다
 3. Claude Code를 포함해 설정된 모든 벤더의 `AGENTS.md` 통합 블록을 재생성합니다. `CLAUDE.md`와 `GEMINI.md`는 생성하지 않고 OMA 블록도 넣지 않습니다. Claude Code ≥ 2.1.277은 `AGENTS.md`를 직접 읽지만 `CLAUDE.md`가 있으면 `AGENTS.md`를 무시하므로, 사용자가 소유한 `CLAUDE.md`가 있을 때 link는 `@AGENTS.md` import 줄을 하나만 추가합니다. 해당 버전이 감지되면 `oma update`가 `CLAUDE.md`에 남은 레거시 OMA 블록도 제거합니다
 4. 필요하면 Cursor MCP 연결과 CLI 스킬 심볼릭 링크를 갱신합니다
+5. 링크 대상 벤더뿐 아니라 모든 벤더 폴더에서 대상이 없는 oma 래퍼를 제거합니다. 워크플로우나 스킬이 더 이상 없는 `.agents/` 링크와 생성된 래퍼 파일이 대상입니다. 직접 작성했거나 수정한 파일은 그대로 둡니다. `--dry-run`은 제거될 항목을 나열합니다
 
 `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, 훅 정의를 수정한 뒤에 실행하세요.
 

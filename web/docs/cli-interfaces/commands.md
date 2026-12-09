@@ -182,6 +182,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - Each mismatch counts toward the issue total (`issues` in JSON)
 - Project vendor context file (`AGENTS.md` OMA block when Codex, Qwen, or Claude Code ≥ 2.1.277 is installed).
 - AgentMemory, state/hooks health, Serena reaper diagnostics, and related issue counters.
+- Dangling vendor wrappers (`danglingWrappers` in JSON): links and generated wrapper files that oma wrote into a vendor folder, for a selected vendor or not, whose workflow or skill no longer exists in `.agents/`. The host lists each one as a command that reads a missing file. Each counts toward the issue total, and the report names the command that removes them (`oma link`).
+- Retired skills (`retiredSkills` in JSON): skills oma installed that this release no longer ships. They are kept, because nothing on disk shows whether you changed them, and the report prints the command that removes each one. This is a notice and is not counted as an issue.
 
 **Auto-repair:** If missing skills are detected, `doctor` offers to install them interactively. If recommended git config is missing or wrong, it offers the same opt-in global fixes used by install/update.
 
@@ -228,7 +230,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. Preserves user-customized files (unless `--force`).
 6. Copies new files over `.agents/`.
 7. Restores preserved files.
-8. Updates vendor adaptations and refreshes symlinks. By default this only touches vendor directories that already exist in the project.
+8. Updates vendor adaptations and refreshes symlinks. By default this only touches vendor directories that already exist in the project. The same step removes oma's wrappers whose workflow or skill no longer exists in `.agents/`, in every vendor folder, including vendors that are not selected and the retired `.gemini/` folder. This cleanup also runs when the install is already up to date.
 9. Offers recommended **global** git config (same opt-in as install: `rerere.enabled`, `init.defaultBranch`). Skipped under `--yes` / `--ci`.
 
 **Examples:**
@@ -304,6 +306,7 @@ Without `--global`, link targets `<cwd>/.agents/`; with it, `~/.oma/.agents/` (o
 2. Refreshes hooks and local settings for the selected vendors
 3. Regenerates the `AGENTS.md` integration block for every configured vendor, Claude Code included. `CLAUDE.md` and `GEMINI.md` are never created or given an OMA block. Claude Code ≥ 2.1.277 reads `AGENTS.md` natively but ignores it whenever a `CLAUDE.md` exists, so when a user-owned `CLAUDE.md` is present link appends a single `@AGENTS.md` import line; `oma update` also strips the legacy `CLAUDE.md` OMA block once that version is detected
 4. Refreshes Cursor MCP linkage and CLI skill symlinks when relevant
+5. Removes oma's dangling wrappers from every vendor folder, not only the vendors being linked: links into `.agents/` and generated wrapper files whose workflow or skill no longer exists. A file you wrote or changed is kept. `--dry-run` lists what would be removed.
 
 Use this after editing `.agents/agents/`, `.agents/workflows/`, `.agents/rules/`, or hook definitions.
 

@@ -5,6 +5,7 @@ import { getCoordinationStorePath } from "../../io/memory.js";
 import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { safeGetInstallRoot } from "../../platform/install-context.js";
+import { findDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import {
   getAllSkills,
   installShared,
@@ -28,6 +29,7 @@ import {
 import { collectHookWrapperChecks } from "./hook-wrapper-check.js";
 import { collectProviderCheck } from "./providers.js";
 import { collectRemovedConfigKeys } from "./removed-config-keys.js";
+import { collectRetiredSkills } from "./retired-skills.js";
 import { collectSerenaAdapterCheck } from "./serena-adapter.js";
 import { checkSerenaBinary } from "./serena-binary.js";
 import { collectSerenaDaemonCheck } from "./serena-daemons.js";
@@ -184,6 +186,9 @@ export async function collectDoctorReport(
   const hookWrappers = collectHookWrapperChecks(root);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);
+  // Vendor commands that read a missing file; `oma link` removes them.
+  const danglingWrappers = findDanglingVendorWrappers(root);
+  const retiredSkills = collectRetiredSkills(root);
   const selfHealing = options.healCheckAgent
     ? evaluateSelfHealingGate({
         workspace: root,
@@ -232,7 +237,8 @@ export async function collectDoctorReport(
     state.issues.length +
     selfHealingIssues +
     serenaBinaryIssues +
-    gitRecommended.issueCount;
+    gitRecommended.issueCount +
+    danglingWrappers.length;
 
   return {
     installRoot: root,
@@ -263,6 +269,8 @@ export async function collectDoctorReport(
     hookWrappers,
     timezoneAdvisory,
     removedConfigKeys,
+    danglingWrappers,
+    retiredSkills,
   };
 }
 
