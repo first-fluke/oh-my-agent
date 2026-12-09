@@ -1,5 +1,21 @@
 # Changelog
 
+## [27.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.2...cli-v27.0.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** oma agent parallel, oma dashboard terminal and oma dashboard web no longer exist. Start agents with oma agent spawn and check them with oma agent status.
+
+### Features
+
+* **cli:** remove oma agent parallel and the oma dashboard commands ([#1133](https://github.com/first-fluke/oh-my-agent/issues/1133)) ([7161f86](https://github.com/first-fluke/oh-my-agent/commit/7161f86bbecbb00cb708e415921556a4aea7d593))
+
+
+### Bug Fixes
+
+* **codex:** refresh hook trust under literal TOML keys ([#1114](https://github.com/first-fluke/oh-my-agent/issues/1114)) ([5547502](https://github.com/first-fluke/oh-my-agent/commit/5547502810ddbeb1a3303816940d6dedd5cfb510))
+
 ## [26.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.1...cli-v26.0.2) (2026-12-09)
 
 
