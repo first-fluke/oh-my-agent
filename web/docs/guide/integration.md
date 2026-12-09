@@ -136,8 +136,8 @@ For environments where the interactive installer cannot run (CI pipelines, restr
 ### Step 1: download and extract
 
 ```bash
-# Download the latest tarball from the registry
-VERSION=$(curl -s https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/prompt-manifest.json | jq -r '.version')
+# Download the tarball of the latest published release
+VERSION=$(npm view oh-my-agent version)
 curl -L "https://github.com/first-fluke/oh-my-agent/releases/download/cli-v${VERSION}/agent-skills.tar.gz" -o agent-skills.tar.gz
 
 # Verify checksum

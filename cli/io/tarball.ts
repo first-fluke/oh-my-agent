@@ -10,9 +10,10 @@ import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPO } from "../constants/vendors.js";
-import { fetchRemoteManifest } from "../platform/manifest.js";
+import pkg from "../package.json";
 import { sha256Hex } from "../utils/hash.js";
 import { http, isAxiosError } from "./http.js";
+import { fetchLatestVersion, PACKAGE_NAME } from "./self-update.js";
 
 /**
  * `release` (default) installs the published `cli-v<version>` release;
@@ -23,8 +24,6 @@ export type UpdateChannel = "release" | "main";
 /** Where the extracted `.agents/` payload came from. */
 export type ExtractedRepoSource =
   | "release-asset"
-  | "tag-archive"
-  | "tag-clone"
   | "main-archive"
   | "main-clone";
 
@@ -35,20 +34,20 @@ export interface ExtractedRepo {
   source: ExtractedRepoSource;
   /** Release the payload is pinned to; null for the explicit main channel. */
   version: string | null;
-  /** Notices for the caller to surface (fallback source, unreleased content). */
+  /** Notices for the caller to surface (unreleased main-branch content). */
   warnings: string[];
 }
 
 export interface DownloadOptions {
-  /** Release to install. Defaults to the remote manifest's version pointer. */
+  /** Release to install. Defaults to {@link resolveReleaseVersion}. */
   version?: string;
   /** Defaults to `OMA_UPDATE_CHANNEL` (`main` opts in; anything else = release). */
   channel?: UpdateChannel;
 }
 
 /**
- * An integrity failure (checksum or version mismatch). Never retried through a
- * fallback source: the published release itself is inconsistent or tampered.
+ * An integrity failure (checksum or version mismatch): the published release
+ * itself is inconsistent or tampered.
  */
 export class DownloadIntegrityError extends Error {
   constructor(message: string) {
@@ -100,12 +99,15 @@ export function releaseAssetUrls(version: string): {
   };
 }
 
-export function tagArchiveUrls(version: string): string[] {
-  const tag = releaseTag(version);
-  return [
-    `https://codeload.github.com/${REPO}/tar.gz/refs/tags/${tag}`,
-    `https://github.com/${REPO}/archive/refs/tags/${tag}.tar.gz`,
-  ];
+/**
+ * The release `oma install` and `oma update` install: the running CLI's own
+ * version. The CLI and its `.agents/` payload are cut from one tag and
+ * published behind one test gate, and the CLI's migrations and link logic
+ * match that payload. A pointer read from the main branch can name a release
+ * that was tagged but never published.
+ */
+export function resolveReleaseVersion(): string {
+  return pkg.version;
 }
 
 /** Parse `sha256sum` output (`<64 hex>  <name>`) into a lowercase digest. */
@@ -224,103 +226,67 @@ function makeResult(
   };
 }
 
-/**
- * Try one source in a fresh temp dir. Integrity errors propagate; any other
- * failure removes the temp dir and returns the failure text for the next
- * source in the chain.
- */
-async function attempt(
-  load: (root: string) => Promise<ExtractedRepo>,
-): Promise<{ result: ExtractedRepo } | { failure: string }> {
+/** Run `load` against a fresh temp dir, removing it when `load` throws. */
+async function withTempRoot<T>(load: (root: string) => Promise<T>): Promise<T> {
   const root = mkdtempSync(join(tmpdir(), "oh-my-agent-"));
   try {
-    return { result: await load(root) };
+    return await load(root);
   } catch (error) {
     rmSync(root, { recursive: true, force: true });
-    if (error instanceof DownloadIntegrityError) throw error;
-    return { failure: describeError(error) };
+    throw error;
   }
 }
 
+/**
+ * The release asset is the only release-channel source: `.agents/` only
+ * (~1MB), checksum-verified before anything is extracted. GitHub's tag source
+ * archive and a clone of the tag carry no published checksum, so a release
+ * without the asset is refused instead of installed from them.
+ */
 async function downloadRelease(version: string): Promise<ExtractedRepo> {
   if (!RELEASE_VERSION_RE.test(version)) {
-    throw new Error(
-      `Invalid release version from the remote manifest: ${JSON.stringify(version)}`,
-    );
+    throw new Error(`Invalid release version: ${JSON.stringify(version)}`);
   }
   const tag = releaseTag(version);
-  const failures: string[] = [];
-
-  // 1. The release asset: `.agents/` only (~1MB), checksum-verified before
-  //    anything is extracted.
   const { archive, checksum } = releaseAssetUrls(version);
-  const asset = await attempt(async (root) => {
-    const expected = parseSha256File(await fetchText(checksum));
-    if (!expected) {
-      throw new Error(`${RELEASE_ASSET_NAME}.sha256 is not a sha256 digest`);
-    }
-    const bytes = await fetchBinary(archive);
-    const actual = sha256Hex(bytes);
-    if (actual !== expected) {
-      throw new DownloadIntegrityError(
-        `Checksum mismatch for ${tag}/${RELEASE_ASSET_NAME}: expected ${expected}, got ${actual}. Refusing to install.`,
+  try {
+    return await withTempRoot(async (root) => {
+      const expected = parseSha256File(await fetchText(checksum));
+      if (!expected) {
+        throw new DownloadIntegrityError(
+          `${tag}/${RELEASE_ASSET_NAME}.sha256 is not a sha256 digest. Refusing to install.`,
+        );
+      }
+      const bytes = await fetchBinary(archive);
+      const actual = sha256Hex(bytes);
+      if (actual !== expected) {
+        throw new DownloadIntegrityError(
+          `Checksum mismatch for ${tag}/${RELEASE_ASSET_NAME}: expected ${expected}, got ${actual}. Refusing to install.`,
+        );
+      }
+      extractTarGz(bytes, root, 0);
+      assertPayload(root, `${tag}/${RELEASE_ASSET_NAME}`);
+      assertReleaseVersion(
+        root,
+        version,
+        `Release asset ${RELEASE_ASSET_NAME}`,
       );
-    }
-    extractTarGz(bytes, root, 0);
-    assertPayload(root, `${tag}/${RELEASE_ASSET_NAME}`);
-    assertReleaseVersion(root, version, `Release asset ${RELEASE_ASSET_NAME}`);
-    return makeResult(root, root, "release-asset", version, []);
-  });
-  if ("result" in asset) return asset.result;
-  failures.push(`release asset: ${asset.failure}`);
-
-  const fallbackNote = (source: string): string =>
-    `Release asset ${tag}/${RELEASE_ASSET_NAME} unavailable (${failures[0]}); installed ${tag} from the ${source} instead (no checksum available).`;
-
-  // 2. The tag's source archive (whole repository, pinned to the release).
-  for (const url of tagArchiveUrls(version)) {
-    const archiveAttempt = await attempt(async (root) => {
-      extractTarGz(await fetchBinary(url), root, 1);
-      assertPayload(root, `${tag} source archive`);
-      assertReleaseVersion(root, version, "Source archive");
-      return makeResult(root, root, "tag-archive", version, [
-        fallbackNote("tag source archive"),
-      ]);
+      return makeResult(root, root, "release-asset", version, []);
     });
-    if ("result" in archiveAttempt) return archiveAttempt.result;
-    failures.push(`${url}: ${archiveAttempt.failure}`);
-  }
-
-  // 3. Last resort: a shallow clone of the tag.
-  const clone = await attempt(async (root) => {
-    const cloneDir = join(root, "repo");
-    execFileSync(
-      "git",
-      [
-        "clone",
-        "--depth",
-        "1",
-        "--branch",
-        tag,
-        `https://github.com/${REPO}.git`,
-        cloneDir,
-      ],
-      { stdio: "pipe", timeout: CLONE_TIMEOUT_MS },
+  } catch (error) {
+    if (error instanceof DownloadIntegrityError) throw error;
+    const latest = await fetchLatestVersion();
+    const published =
+      latest && latest !== version
+        ? ` The latest published version is ${latest}: run \`npx ${PACKAGE_NAME}@${latest} update\`.`
+        : "";
+    throw new Error(
+      `Could not download the checksum-verified release asset ${tag}/${RELEASE_ASSET_NAME} (${describeError(error)}). ` +
+        `oh-my-agent ${version} was not installed: a release is installed only from its verified asset, never from an unverified source archive. ` +
+        `The release may still be publishing, or it was tagged without being published.${published} ` +
+        `Set ${UPDATE_CHANNEL_ENV}=main to install unreleased main-branch content instead.`,
     );
-    assertPayload(cloneDir, `${tag} clone`);
-    assertReleaseVersion(cloneDir, version, "Tag clone");
-    return makeResult(root, cloneDir, "tag-clone", version, [
-      fallbackNote("tag clone"),
-    ]);
-  });
-  if ("result" in clone) return clone.result;
-  failures.push(`git clone ${tag}: ${clone.failure}`);
-
-  throw new Error(
-    `Failed to download oh-my-agent ${tag}: ${failures.join("; ")}. ` +
-      `If the release was just cut it may still be publishing — retry shortly, ` +
-      `or set ${UPDATE_CHANNEL_ENV}=main to install unreleased main-branch content.`,
-  );
+  }
 }
 
 async function downloadMain(): Promise<ExtractedRepo> {
@@ -328,39 +294,43 @@ async function downloadMain(): Promise<ExtractedRepo> {
   const failures: string[] = [];
 
   for (const url of MAIN_ARCHIVE_URLS) {
-    const archiveAttempt = await attempt(async (root) => {
-      extractTarGz(
-        await fetchBinary(url, { Accept: "application/vnd.github+json" }),
-        root,
-        1,
-      );
-      assertPayload(root, "main archive");
-      return makeResult(root, root, "main-archive", null, [warning]);
-    });
-    if ("result" in archiveAttempt) return archiveAttempt.result;
-    failures.push(`${url}: ${archiveAttempt.failure}`);
+    try {
+      return await withTempRoot(async (root) => {
+        extractTarGz(
+          await fetchBinary(url, { Accept: "application/vnd.github+json" }),
+          root,
+          1,
+        );
+        assertPayload(root, "main archive");
+        return makeResult(root, root, "main-archive", null, [warning]);
+      });
+    } catch (error) {
+      failures.push(`${url}: ${describeError(error)}`);
+    }
   }
 
-  const clone = await attempt(async (root) => {
-    const cloneDir = join(root, "repo");
-    execFileSync(
-      "git",
-      [
-        "clone",
-        "--depth",
-        "1",
-        "--branch",
-        "main",
-        `https://github.com/${REPO}.git`,
-        cloneDir,
-      ],
-      { stdio: "pipe", timeout: CLONE_TIMEOUT_MS },
-    );
-    assertPayload(cloneDir, "main clone");
-    return makeResult(root, cloneDir, "main-clone", null, [warning]);
-  });
-  if ("result" in clone) return clone.result;
-  failures.push(`git clone main: ${clone.failure}`);
+  try {
+    return await withTempRoot(async (root) => {
+      const cloneDir = join(root, "repo");
+      execFileSync(
+        "git",
+        [
+          "clone",
+          "--depth",
+          "1",
+          "--branch",
+          "main",
+          `https://github.com/${REPO}.git`,
+          cloneDir,
+        ],
+        { stdio: "pipe", timeout: CLONE_TIMEOUT_MS },
+      );
+      assertPayload(cloneDir, "main clone");
+      return makeResult(root, cloneDir, "main-clone", null, [warning]);
+    });
+  } catch (error) {
+    failures.push(`git clone main: ${describeError(error)}`);
+  }
 
   throw new Error(
     `Failed to download the oh-my-agent main branch: ${failures.join("; ")}`,
@@ -368,17 +338,16 @@ async function downloadMain(): Promise<ExtractedRepo> {
 }
 
 /**
- * Download the `.agents/` payload for a release. Default order: the
- * checksum-verified release asset, then the tag's source archive, then a
- * shallow clone of the tag. Unreleased main-branch content is used only when
- * the caller (or `OMA_UPDATE_CHANNEL=main`) opts in — never as a silent
- * fallback.
+ * Download the `.agents/` payload: the checksum-verified asset of the release
+ * matching the running CLI (or `options.version`). A release without that
+ * asset is an error, never a reason to install another source. Unreleased
+ * main-branch content is used only when the caller (or
+ * `OMA_UPDATE_CHANNEL=main`) opts in.
  */
 export async function downloadAndExtract(
   options: DownloadOptions = {},
 ): Promise<ExtractedRepo> {
   const channel = options.channel ?? resolveUpdateChannel();
   if (channel === "main") return downloadMain();
-  const version = options.version ?? (await fetchRemoteManifest()).version;
-  return downloadRelease(version);
+  return downloadRelease(options.version ?? resolveReleaseVersion());
 }

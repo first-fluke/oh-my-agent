@@ -287,7 +287,7 @@ export async function collectDoctorReport(
  * Replaces the prior `installShared(cwd, cwd)` anti-pattern that always
  * threw `src and dest cannot be the same`.
  *
- * Returns the download notices (fallback source, opted-in main channel) for
+ * Returns the download notices (opted-in main channel) for
  * the caller to surface.
  */
 export async function installSkillsFromRemote(

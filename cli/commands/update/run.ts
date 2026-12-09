@@ -31,7 +31,7 @@ import {
   ensureSerenaProject,
   inferSerenaLanguages,
 } from "../../io/serena.js";
-import { downloadAndExtract } from "../../io/tarball.js";
+import { downloadAndExtract, resolveReleaseVersion } from "../../io/tarball.js";
 import pkg from "../../package.json";
 import { appendMissingConfigKeys } from "../../platform/agent-config/config-merge.js";
 import {
@@ -49,7 +49,6 @@ import {
 } from "../../platform/install-presets.js";
 import { recordUpdatedSkills } from "../../platform/managed-skill-ownership.js";
 import {
-  fetchRemoteManifest,
   getLocalVersion,
   getNeedsReconcile,
   hasInstalledProject,
@@ -142,6 +141,14 @@ async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
   const needsAttention =
     cli.reason !== undefined &&
     !["disabled", "skipped-env", "up-to-date"].includes(cli.reason);
+  // Assets follow the CLI that installs them, so a CLI upgraded just now has
+  // newer assets that this run did not install.
+  if (cli.triggered && cli.reason === undefined && cli.latest) {
+    ui.note(
+      `Run \`oma update\` again to install the ${cli.latest} assets.`,
+      "CLI update",
+    );
+  }
   ui.outro(
     needsAttention
       ? `${assetStatus}. CLI update needs attention.`
@@ -431,13 +438,10 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
     try {
       spinner = ui.spinnerStart("Checking for updates...");
 
-      const remoteManifest = await fetchRemoteManifest();
+      // The release this CLI was published with; see resolveReleaseVersion.
+      const targetVersion = resolveReleaseVersion();
 
-      if (
-        localVersion === remoteManifest.version &&
-        !needsReconcile &&
-        !withNewSkills
-      ) {
+      if (localVersion === targetVersion && !needsReconcile && !withNewSkills) {
         const serenaReady =
           loadProviders(cwd).code_intelligence !== "serena" ||
           refreshSerenaBinary(cwd, ui, false);
@@ -458,15 +462,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         return;
       }
 
-      const isReconcileOnly = localVersion === remoteManifest.version;
+      const isReconcileOnly = localVersion === targetVersion;
 
-      spinner.message(`Downloading ${pc.cyan(remoteManifest.version)}...`);
+      spinner.message(`Downloading ${pc.cyan(targetVersion)}...`);
 
-      // Pinned to the release the manifest points at (checksum-verified
-      // release asset first); main-branch content only via OMA_UPDATE_CHANNEL.
-      const download = await downloadAndExtract({
-        version: remoteManifest.version,
-      });
+      // Checksum-verified release asset only; main-branch content only via
+      // OMA_UPDATE_CHANNEL.
+      const download = await downloadAndExtract({ version: targetVersion });
       const { dir: repoDir, cleanup } = download;
       const downloadWarnings = download.warnings ?? [];
       if (downloadWarnings.length > 0) {
@@ -763,7 +765,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // Stamp the new version AND the install mode into _version.json
         // (schemaVersion=2). This both records the new version and ensures
         // legacy installs that lack `mode` get backfilled on next update.
-        await saveLocalVersion(cwd, remoteManifest.version, mode);
+        await saveLocalVersion(cwd, targetVersion, mode);
 
         spinner.stop();
 
@@ -823,8 +825,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           cwd,
           ui,
           isReconcileOnly
-            ? `Reconciled OMA assets at version ${pc.cyan(remoteManifest.version)}`
-            : `Updated OMA assets to version ${pc.cyan(remoteManifest.version)}`,
+            ? `Reconciled OMA assets at version ${pc.cyan(targetVersion)}`
+            : `Updated OMA assets to version ${pc.cyan(targetVersion)}`,
         );
       } finally {
         cleanup();

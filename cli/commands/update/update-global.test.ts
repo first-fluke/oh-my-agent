@@ -55,10 +55,6 @@ vi.mock("../../io/video/internal/hyperframes-workspace.js", () => ({
 // disk after update() runs.
 
 const manifestState = vi.hoisted(() => ({
-  fetchRemoteManifest: vi.fn(async () => ({
-    version: "8.1.0",
-    metadata: { totalFiles: 42 },
-  })),
   getLocalVersion: vi.fn(async () => "8.0.0"),
   hasInstalledProject: vi.fn(() => true),
   getNeedsReconcile: vi.fn(() => false),
@@ -80,6 +76,8 @@ const tarballState = vi.hoisted(() => ({
     dir: "/tmp/mock-update-repo",
     cleanup: vi.fn(),
   })),
+  // The running CLI's own version: the release update installs.
+  resolveReleaseVersion: vi.fn(() => "8.1.0"),
 }));
 
 const linkState = vi.hoisted(() => ({
@@ -356,10 +354,7 @@ describe("update --global: _install.json lifecycle", () => {
     setInstallContext({ installRoot: tmpDir, mode: "global" });
 
     // Reset manifest mocks to sensible defaults
-    manifestState.fetchRemoteManifest.mockResolvedValue({
-      version: "8.1.0",
-      metadata: { totalFiles: 42 },
-    });
+    tarballState.resolveReleaseVersion.mockReturnValue("8.1.0");
     manifestState.getLocalVersion.mockResolvedValue("8.0.0");
     manifestState.hasInstalledProject.mockReturnValue(true);
     manifestState.getNeedsReconcile.mockReturnValue(false);
@@ -880,12 +875,7 @@ describe("update --global: _install.json lifecycle", () => {
     expect(after.schemaVersion).toBe(2);
   });
 
-  it("writes version matching remoteManifest.version after update", async () => {
-    manifestState.fetchRemoteManifest.mockResolvedValue({
-      version: "8.1.0",
-      metadata: { totalFiles: 10 },
-    });
-
+  it("writes the running CLI's version after update", async () => {
     await update({ global: true, force: true, ci: true });
 
     const versionPath = path.join(tmpDir, ".agents", "skills", "_version.json");
@@ -895,17 +885,41 @@ describe("update --global: _install.json lifecycle", () => {
     expect(meta.version).toBe("8.1.0");
   });
 
-  it("pins the download to the release the remote manifest points at", async () => {
-    manifestState.fetchRemoteManifest.mockResolvedValue({
-      version: "8.1.0",
-      metadata: { totalFiles: 10 },
-    });
+  // `bunx oh-my-agent@X update` installs release X, whatever main points at.
+  it("pins the download to the running CLI's own release", async () => {
+    tarballState.resolveReleaseVersion.mockReturnValue("8.0.5");
 
     await update({ global: true, force: true, ci: true });
 
     expect(tarballState.downloadAndExtract).toHaveBeenCalledWith({
-      version: "8.1.0",
+      version: "8.0.5",
     });
+    const versionPath = path.join(tmpDir, ".agents", "skills", "_version.json");
+    expect(JSON.parse(fs.readFileSync(versionPath, "utf-8")).version).toBe(
+      "8.0.5",
+    );
+  });
+
+  it("skips the download when the installed assets match the running CLI", async () => {
+    tarballState.resolveReleaseVersion.mockReturnValue("8.0.0");
+
+    await update({ global: true, ci: true });
+
+    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+  });
+
+  it("asks for a second run after the CLI upgraded itself", async () => {
+    selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+      triggered: true,
+      latest: "8.2.0",
+    });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, force: true, ci: true });
+
+    expect(output.mock.calls.flat().join("\n")).toContain(
+      "Run `oma update` again to install the 8.2.0 assets.",
+    );
   });
 
   it("starts CLI self-update only after project reconciliation completes", async () => {

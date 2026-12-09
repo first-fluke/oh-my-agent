@@ -79,12 +79,13 @@ oma doctor --json
 ## An install or update cannot download the release
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update`, and the `oma doctor` repair download the release that `prompt-manifest.json` on `main` names. They try the `agent-skills.tar.gz` asset of the `cli-v<version>` GitHub release first, checked against its `.sha256` file, then that tag's source archive, then a shallow clone of the tag. A checksum mismatch, or a payload whose `.agents/skills/_version.json` names a different version, stops the run instead of trying another source.
+`oma install`, `oma update`, and the `oma doctor` repair download the release that matches the running CLI: `oma` 25.9.0 installs the `cli-v25.9.0` assets, so `bunx oh-my-agent@25.9.0 update` pins a project to that release. The only source is the `agent-skills.tar.gz` asset of the `cli-v<version>` GitHub release, checked against its `.sha256` file. A release without that asset, a checksum mismatch, or a payload whose `.agents/skills/_version.json` names a different version stops the run; the tag's source archive is never installed, because nothing publishes a checksum for it.
 <!-- oma-docs:ignore-end -->
 
 | Symptom | Cause | Fix |
 |---------|-------|-----|
-| The download fails right after a release | The manifest names a version whose assets are still publishing | Wait a few minutes and retry |
+| The download fails right after a release | The release assets are still publishing, or the release was tagged without being published | Wait a few minutes and retry, or run the published version the error names (`npx oh-my-agent@<version> update`) |
+| `oma update` reports the assets are current, but a newer release exists | Assets follow the CLI version | Update the CLI, then run `oma update` again. A global CLI updates itself at the end of `oma update` and asks for the second run |
 | You need unreleased content from `main` | Releases install only tagged content | Opt in for one run with `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash
