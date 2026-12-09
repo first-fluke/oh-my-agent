@@ -416,7 +416,6 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 | **oma-image** | Genereert afbeeldingen en variaties op basis van referenties, en kan AI-providers naast elkaar vergelijken |
 | **oma-market** | Onderzoekt je markt op basis van community-signalen en structureert dit met SWOT, 5F en PESTEL |
 | **oma-mobile** | Bouwt mobiele apps met Flutter, React Native of native Swift |
-| **oma-monid** | Voert betaalde data- en AI-endpoints (social listening, verrijking, monitoring) uit via één Monid-wallet |
 | **oma-observability** | Routeert observability-werk over metrics, logs, traces, SLO's en incident forensics |
 | **oma-orchestration** | Draait meerdere agents parallel via de CLI |
 | **oma-pdf** | Converteert PDF-bestanden naar Markdown |

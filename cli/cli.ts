@@ -129,7 +129,6 @@ async function registerFullCli(): Promise<void> {
     import("./commands/link/command.js").then((m) => m.registerLink),
     import("./commands/intel/command.js").then((m) => m.registerIntelCommand),
     import("./commands/market/index.js").then((m) => m.registerMarketCommand),
-    import("./commands/monid/index.js").then((m) => m.registerMonidCommand),
     import("./commands/doctor/command.js").then((m) => m.registerDoctor),
     import("./commands/hook/command.js").then((m) => m.registerHook),
     import("./commands/state/emit.js").then((m) => m.registerEmit),

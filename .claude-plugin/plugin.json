@@ -24,7 +24,6 @@
     "./.agents/skills/oma-image",
     "./.agents/skills/oma-market",
     "./.agents/skills/oma-mobile",
-    "./.agents/skills/oma-monid",
     "./.agents/skills/oma-observability",
     "./.agents/skills/oma-orchestration",
     "./.agents/skills/oma-pdf",

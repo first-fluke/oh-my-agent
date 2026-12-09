@@ -419,7 +419,6 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 | **oma-image** | 画像や参照画像ベースのバリエーションを生成し、AIベンダーを並べて比較することもできる |
 | **oma-market** | コミュニティのシグナルから市場を調査し、SWOT・5F・PESTELで整理する |
 | **oma-mobile** | Flutter、React Native、ネイティブSwiftでモバイルアプリを構築する |
-| **oma-monid** | 1つのMonidウォレットで、課金制のデータ/AIエンドポイント（ソーシャルリスニング、エンリッチメント、モニタリング）を実行する |
 | **oma-observability** | メトリクス、ログ、トレース、SLO、インシデント調査にまたがるオブザーバビリティ作業をルーティングする |
 | **oma-orchestration** | CLIから複数のエージェントを並列で実行する |
 | **oma-pdf** | PDFファイルをMarkdownに変換する |
