@@ -13,7 +13,7 @@ Single-skill execution assigns one focused task in one domain to one agent. It a
 1. Run `oma doctor` once to confirm the selected host integration. Optional provider warnings do not block a task that does not use those providers.
 2. Describe one self-contained change with a clear **Goal**, **Context**, **Constraints**, and **Done When** condition.
 3. Expect the selected skill to inspect the repository, state any assumption that affects the result, and report which checks actually ran.
-4. If the task grows across API, UI, database, or mobile boundaries, stop the single-skill run and switch to `/work` or `/orchestrate`.
+4. If the task grows across API, UI, database, or mobile boundaries, stop the single-skill run and switch to `/work`.
 
 For stalled managed runs, use `oma agent status <session-id> [agent-id]`, then inspect receipts in `.agents/state/agent-runs/` and the injected claim path before retrying. See [Important Defaults](../getting-started/important-defaults.md) for provider and recovery behavior.
 
@@ -37,13 +37,13 @@ Use this when your task meets ALL of these criteria:
 - Translate one set of i18n strings
 - Create one design system section
 
-**Switch to multi-agent** (`/work` or `/orchestrate`) when:
+**Switch to multi-agent** (`/work`) when:
 - UI work needs a new API contract (frontend + backend)
 - One fix cascades across layers (debug + implementation agents)
 - The feature spans frontend, backend, and database
 - Scope grows beyond one domain after the first iteration
 
-Tests and acceptance criteria are part of single-skill work too; they do not by themselves require `/ralph`. For coordination across domains or an explicitly requested quality process, see the [skill and workflow selection guide](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Tests and acceptance criteria are part of single-skill work too; they do not by themselves require `/oma-mode`. For coordination across domains or an explicitly requested quality process, see the [skill and workflow selection guide](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Watch for these signals that indicate you should switch from single-skill to mul
 | Fix cascades into 3+ files across different layers | One fix affects multiple domains | Use `/debug` with broader scope, or `/work` |
 | Agent discovers an API contract mismatch | Frontend/backend disagreement | Run `/plan` to define contracts, then re-spawn both agents |
 | Quality gate fails on integration points | Components do not connect properly | Run `/review`, or add a QA pass: `oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| Task grows from "one component" to "three components + new route + API" | Scope creep during execution | Stop, run `/plan` to decompose, then `/orchestrate` |
+| Task grows from "one component" to "three components + new route + API" | Scope creep during execution | Stop, run `/plan` to decompose, then `/work` |
 | Agent blocks with HIGH clarification | Requirements fundamentally ambiguous | Answer the agent's questions or run `/brainstorm` to clarify approach |
 
 ### Rule of thumb

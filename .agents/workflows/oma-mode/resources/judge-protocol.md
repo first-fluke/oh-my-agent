@@ -1,6 +1,6 @@
 # JUDGE Protocol: Independent Verifier
 
-This protocol governs how the judge verifies completion criteria in the `oma-mode` workflow, and in `ralph`, its alias.
+This protocol governs how the judge verifies completion criteria in the `oma-mode` workflow.
 The verifier MUST be independent from the implementer; evaluate only evidence, not intent.
 
 ---
@@ -32,7 +32,7 @@ The judge runs as a **spawned subagent with fresh context** (see `oma-mode.md` S
 - `changedFiles` is empty. A judge never edits the change it verifies.
 - `verificationSkipped` states that the criterion commands and their output are recorded in the JUDGE result. Do not record them with `oma agent verify`; without a task contract those receipts fail the run.
 
-A natively dispatched judge receives `runId` and `claimPath` in its brief and calls `oma agent finish {runId} {claimPath}` after writing the report. A spawned judge writes the claim and leaves the finish to its parent. Write the report before the claim, and change neither afterward: the receipt stores the report's hash and the workspace fingerprint.
+A natively dispatched judge receives `runId` and `claimPath` in its brief and calls `oma agent finish {runId} {claimPath}` after writing the report. A judge started as an Orca worker runs `oma agent begin qa-reviewer judge-iter{N} {sessionId}-judge` itself before judging and calls `oma agent finish` the same way. A judge started by `oma agent spawn` writes the claim and leaves the finish to its parent. Write the report before the claim, and change neither afterward: the receipt stores the report's hash and the workspace fingerprint.
 
 ---
 

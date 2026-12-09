@@ -50,7 +50,7 @@ function discoverSkillIndex(repoRoot: string): IndexEntry[] {
   });
 }
 
-/** Top-level `.agents/workflows/*.md` files (skips subdirectories like `ralph/`, `ultrawork/`). */
+/** Top-level `.agents/workflows/*.md` files (skips subdirectories like `oma-mode/`, `ultrawork/`). */
 function discoverWorkflowIndex(repoRoot: string): IndexEntry[] {
   const dir = join(repoRoot, WORKFLOWS_DIR);
   if (!existsSync(dir)) return [];

@@ -244,7 +244,7 @@ describe("oma hook chain-semantics (e2e)", () => {
    */
   it("Case 6: UserPromptSubmit with repo cwd → valid JSON dialect, exit 0", () => {
     const payload = JSON.stringify({
-      prompt: "orchestrate this",
+      prompt: "ultrawork this",
       cwd: REPO_ROOT,
     });
     const r = runHook(

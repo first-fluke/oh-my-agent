@@ -12,7 +12,7 @@ oh-my-agent adds a repository-owned layer around the agent CLIs your team alread
 OMA is a useful fit when you need one or more of these:
 
 - **Several agent hosts or vendors.** `model_preset: auto` uses the current runtime's native configuration. Fixed and custom presets can route roles to other vendors; `oma agent spawn` handles non-native dispatch.
-- **A repeatable team workflow.** `/oma-mode` takes a goal, picks the route, and has an independent judge check the result, `/work` plans, builds, and reviews a multi-domain feature, `/ultrawork` adds an isolated review at every stage, and `/orchestrate` runs an existing plan with per-task verification.
+- **A repeatable team workflow.** `/oma-mode` takes a goal, picks the route, and has an independent judge check the result, `/work` loads or writes a plan, builds a multi-domain feature in parallel with per-task verification, and reviews it, and `/ultrawork` adds an isolated review at every stage.
 - **Repository-owned instructions.** Skills, workflows, rules, and agent definitions live beside the code. `oma link` projects the selected files into supported vendor formats.
 - **Mechanical checks and durable results.** Agent runs can write structured status and result receipts, while `oma verify agent <agent-type>` and `oma docs verify` provide explicit checks.
 
@@ -30,7 +30,7 @@ Run `oma verify agent <agent-type> --workspace <path>` when you want the checks 
 
 Hooks can activate a workflow only when the relevant host integration is enabled. Native skill routing is performed by the host, while workflow routing follows the selected workflow or hook; a plain prompt does not guarantee that a particular skill or gate runs.
 
-Optional coordination controls are documented in the [session quota cap](../guide/configuration-reference.md#session-quota-caps), the [`/orchestrate` retry and exploration loop](../core-concepts/workflows.md#orchestrate), and [workspace assignment](../core-concepts/parallel-execution.md#workspace-aware-pattern).
+Optional coordination controls are documented in the [session quota cap](../guide/configuration-reference.md#session-quota-caps), the [`/work` retry and exploration loop](../core-concepts/workflows.md#work), and [workspace assignment](../core-concepts/parallel-execution.md#workspace-aware-pattern).
 
 ## The practical trade-off
 
@@ -43,5 +43,5 @@ For the original positioning discussion, see [issue #155](https://github.com/fir
 - [Quick Start](./quick-start.md): install, check the setup, and run one scoped task
 - [Important Defaults](./important-defaults.md): what the installer turns on and how to change it
 - [Installation](./installation.md#presets): pick a skill preset that covers the workflows you plan to use
-- [Workflows](../core-concepts/workflows.md): when to use `/oma-mode`, `/work`, `/ultrawork`, and `/orchestrate`
+- [Workflows](../core-concepts/workflows.md): when to use `/oma-mode`, `/work`, and `/ultrawork`
 - [Troubleshooting](../guide/troubleshooting.md): fixes for install, vendor, and hook problems

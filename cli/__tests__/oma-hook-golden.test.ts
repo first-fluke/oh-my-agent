@@ -9,7 +9,7 @@
  * 2. Task-3b regression (deterministic strong-positive e2e):
  *    Copies .agents/hooks into a fresh temp dir (so keyword-detector has clean
  *    state) and asserts that running the bundled cli.js with
- *    prompt:"orchestrate this" produces [OMA WORKFLOW: ORCHESTRATE] in a valid
+ *    prompt:"ultrawork this" produces [OMA WORKFLOW: ULTRAWORK] in a valid
  *    Claude dialect envelope — proving bundled triggers.json resolves via
  *    projectDir (the Task-3b fix).
  */
@@ -309,7 +309,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
 //
 // Copies .agents/hooks into a fresh temp dir so keyword-detector starts with
 // clean state (no reinforcement suppression) and reliably fires for the
-// "orchestrate" keyword. The bundled cli.js resolves triggers.json via
+// "ultrawork" keyword. The bundled cli.js resolves triggers.json via
 // ctx.cwd (projectDir) because inside the bundle import.meta.dirname points
 // to cli/bin/, not .agents/hooks/core/ — that is the Task-3b fix being
 // verified here.
@@ -338,9 +338,9 @@ describe("Task-3b regression — bundled triggers.json resolves via projectDir (
     }
   });
 
-  it("orchestrate keyword -> [OMA WORKFLOW: ORCHESTRATE] in Claude dialect (bundled triggers.json via projectDir)", () => {
+  it("ultrawork keyword -> [OMA WORKFLOW: ULTRAWORK] in Claude dialect (bundled triggers.json via projectDir)", () => {
     const payload = JSON.stringify({
-      prompt: "orchestrate this",
+      prompt: "ultrawork this",
       cwd: tmpRoot,
     });
 
@@ -392,7 +392,7 @@ describe("Task-3b regression — bundled triggers.json resolves via projectDir (
     const context = parsed.additionalContext as string;
     expect(
       context,
-      `expected [OMA WORKFLOW: ORCHESTRATE] in context. triggers.json NOT resolved via projectDir. Got: ${context.slice(0, 400)}`,
-    ).toContain("[OMA WORKFLOW: ORCHESTRATE]");
+      `expected [OMA WORKFLOW: ULTRAWORK] in context. triggers.json NOT resolved via projectDir. Got: ${context.slice(0, 400)}`,
+    ).toContain("[OMA WORKFLOW: ULTRAWORK]");
   }, 20_000);
 });

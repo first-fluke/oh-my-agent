@@ -9,18 +9,18 @@ description: Usage guide for OMA, covering reader-first task selection, single-s
 ## Quick start
 
 1. Open your project in a selected AI-powered IDE or CLI (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen, or another supported host)
-2. The selected host can load [skills](../getting-started/glossary.md#skill) from `.agents/skills/`; enabled hooks add skill hints from natural-language keywords, and start a [workflow](../getting-started/glossary.md#workflow) only from its slash command or, for the five persistent modes, its name
+2. The selected host can load [skills](../getting-started/glossary.md#skill) from `.agents/skills/`; enabled hooks add skill hints from natural-language keywords, and start a [workflow](../getting-started/glossary.md#workflow) only from its slash command or, for the three persistent modes, its name
 3. Describe what you want in natural language. The host or selected workflow routes the task to the relevant skill
-4. For multi-agent work, use `/work` or `/orchestrate`
+4. For multi-agent work, use `/work`
 
-Single-domain tasks need no special syntax. Use the [skill and workflow selection guide](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) to choose between a single skill, `/oma-mode`, `/work`, `/ultrawork`, `/ralph`, and `/orchestrate`. See [Quick Start](../getting-started/quick-start.md) for setup and [Important Defaults](../getting-started/important-defaults.md) before changing providers.
+Single-domain tasks need no special syntax. Use the [skill and workflow selection guide](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) to choose between a single skill, `/oma-mode`, `/work`, and `/ultrawork`. See [Quick Start](../getting-started/quick-start.md) for setup and [Important Defaults](../getting-started/important-defaults.md) before changing providers.
 
 ## Pick a guide
 
 | Your task | Start with | Guide |
 |-----------|------------|-------|
 | One change in one domain | A plain prompt (skill routing) | [Single Skill](./single-skill.md) |
-| A feature across API, UI, mobile, or database | `/work` (step-by-step) or `/orchestrate` (automated) | [Multi-Agent Projects](./multi-agent-project.md) |
+| A feature across API, UI, mobile, or database | `/work` | [Multi-Agent Projects](./multi-agent-project.md) |
 | A bug with an error message | `/debug` plus the error and reproduction steps | [Bug Fixing](./bug-fixing.md) |
 | Watching agents while they run | `oma dashboard terminal` | [Dashboard Monitoring](./dashboard-monitoring.md) |
 | Auditing or resuming agent results | `oma agent resume SESSION_ID --dry-run` | [Results and Resume](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **What happens:**
 
 1. This request spans frontend, backend, and mobile work. The host agent can use that scope to recommend a coordination approach.
-2. The keyword-detection hook does not start a workflow from this sentence: it activates only `orchestrate`, `ultrawork`, `work`, or `ralph`, and only when the prompt names the mode. It does not classify the request as multi-domain. Use an explicit command to select the workflow you want.
+2. The keyword-detection hook does not start a workflow from this sentence: it activates only `oma-mode`, `ultrawork`, or `work`, and only when the prompt names the mode. It does not classify the request as multi-domain. Use an explicit command to select the workflow you want.
 
 **Using `/work` (step-by-step with user control):**
 
@@ -246,7 +246,6 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 | Command | Type | What It Does | When to Use |
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Takes a goal, selects the route, runs it, and continues until the finish condition holds or a limit is reached | When you want to hand over a goal instead of choosing a workflow |
-| `/orchestrate` | Persistent | Deprecated alias of `/work` | `/work` |
 | `/work` | Persistent | Canonical multi-agent team workflow: loads an existing `plan-*.json` or creates one via PM, dispatches parallel specialists, verifies tasks, and runs QA review | Features spanning multiple domains or running a plan from `/plan` |
 | `/ultrawork` | Persistent | 5-phase, 15-step quality workflow with 10 isolated review checkpoints | Maximum quality delivery, production-critical code |
 | `/plan` | Non-persistent | PM-driven task breakdown, API contracts, and tracked plan artifacts in `docs/plans/work/` (sequential `NNN-name.md`, Status field for lifecycle) | Before any complex multi-agent work; complex features needing tracked progress and decision logs |
@@ -266,24 +265,19 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 | `/recap` | Non-persistent | Summarize work across supported AI tool histories | Daily or period retrospectives |
 | `/schedule` | Non-persistent | Register recurring agent jobs | Nightly recaps, scans, or housekeeping |
 | `/video` | Non-persistent | Compose reproducible videos from scripts, narration, and visuals | Shorts, explainers, and demos |
-| `/ralph` | Persistent | Deprecated alias of `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Auto-detection examples
 
-The keyword hook starts only five persistent modes, and only when the prompt names the mode. Other workflows start from their slash command.
+The keyword hook starts only three persistent modes, and only when the prompt names the mode. Other workflows start from their slash command.
 
 | You Type | Detected Workflow | Language |
 |----------|------------------|----------|
-| "Orchestrate this deployment." | `/orchestrate` | English |
-| "orquestar este trabajo" | `/orchestrate` | Spanish |
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
 | "work workflow로 진행해줘" | `/work` | Korean |
-| "ralph this task" | `/ralph` | English |
-| "랄프로 끝까지 해줘" | `/ralph` | Korean |
 
 Sentences such as "plan the authentication feature", "fix the login bug", "do everything in parallel", and "don't stop until it's done" do not start a workflow.
 
@@ -291,7 +285,7 @@ Sentences such as "plan the authentication feature", "fix the login bug", "do ev
 
 | You Type | Result |
 |----------|--------|
-| "what is orchestrate?" | No workflow triggered (informational pattern: "what is") |
+| "what is ultrawork?" | No workflow triggered (informational pattern: "what is") |
 | "explain how /plan works" | No workflow triggered (informational pattern: "explain") |
 | "어떻게 사용해?" | No workflow triggered (informational pattern: "어떻게") |
 | "レビューとは何ですか" | No workflow triggered (informational pattern: "とは") |
@@ -437,7 +431,7 @@ Common problems are below. For error messages, run-result failures, schedules, a
 | Dashboard shows "No agents detected yet" | Agents have not written to memory yet, or the dashboard watches another directory | Wait for the first progress file; run from the project root or pass `--project-root <path>` |
 | `oma dashboard web` exits with "port 9847 is already in use" | Another process holds the port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA report has 50+ issues | Normal for first review of large codebases | Focus on CRITICAL and HIGH severity first. Document MEDIUM/LOW for future sprints. |
-| A persistent mode starts when you only mentioned its name | The prompt names `oma-mode`, `orchestrate`, `ultrawork`, `work mode`, or `ralph` outside a question or code block | Say "workflow done" to release it. Report false triggers for improvement. |
+| A persistent mode starts when you only mentioned its name | The prompt names `oma-mode`, `ultrawork`, or `work mode` outside a question or code block | Say "workflow done" to release it. Report false triggers for improvement. |
 | Persistent workflow will not stop | State file still exists | Say "workflow done" in the chat, or manually delete the state file from `.agents/state/` |
 | Agent blocked on HIGH clarification | Requirements too ambiguous | Provide the specific answers the agent requested, then re-run |
 | MCP tools not working | Serena not configured or not running | Run `oma doctor` to verify MCP config |

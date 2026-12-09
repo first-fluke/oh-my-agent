@@ -28,10 +28,9 @@ description: 프론트엔드, 백엔드, 데이터베이스, 모바일, QA 전�
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ flowchart LR
 5. **사용자와 계획 검토**: 확인을 받기 위해 전체 계획을 제시합니다. 사용자의 명시적 승인 없이는 워크플로우가 진행되지 않습니다.
 6. **계획 저장**: 승인된 계획을 `.agents/results/plan-{sessionId}.json`에 저장하고 메모리에 요약을 기록합니다.
 
-이 결과물인 `.agents/results/plan-{sessionId}.json`은 `/work`와 `/orchestrate` 양쪽의 입력이 됩니다.
+이 결과물인 `.agents/results/plan-{sessionId}.json`은 `/work`의 입력이 됩니다.
 
-### 2단계: /work 또는 /orchestrate (실행)
-
-두 가지 실행 경로가 있습니다:
-
-| 측면 | /work | /orchestrate |
-|:-----|:-----------|:-------------|
-| **상호작용** | 대화형 (사용자가 각 단계에서 확인) | 자동화 (완료까지 자동 실행) |
-| **PM 기획** | 내장 (2단계에서 PM 에이전트 실행) | 계획이 있으면 로드하고, 없으면 인라인으로 생성 |
-| **사용자 체크포인트** | 계획 검토 후 (3단계) | 인라인 계획도 fan-out 전에 검토 게이트를 통과 |
-| **지속 모드** | 예 (완료까지 종료 불가) | 예 (완료까지 종료 불가) |
-| **적합한 경우** | 첫 사용, 감독이 필요한 복잡한 프로젝트 | 반복 실행, 잘 정의된 태스크 |
-
-#### /work (대화형 멀티 에이전트 파이프라인)
+### 2단계: /work (실행)
 
 ```text
 /work
 ```
 
-1. 사용자의 요청을 분석하고 관련 도메인을 식별합니다.
-2. 태스크 분해를 위해 PM 에이전트를 실행합니다 (`plan-{sessionId}.json` 생성).
-3. 사용자 확인을 위해 계획을 제시합니다(**확인될 때까지 차단됩니다**).
-4. 우선순위 티어별로 에이전트를 스폰합니다 (티어 1 먼저, 그다음 티어 2 순). 같은 티어의 태스크는 병렬로 실행됩니다.
-5. 메모리 파일을 통해 에이전트 진행 상황을 모니터링합니다.
-6. 모든 산출물에 대해 QA 에이전트 리뷰를 실행합니다 (OWASP Top 10, 성능, 접근성, 코드 품질).
-7. QA에서 CRITICAL 또는 HIGH 이슈가 발견되면, QA 결과와 함께 담당 에이전트를 재생성합니다. 이슈당 최대 2회 반복합니다. 같은 이슈가 계속되면 **탐색 루프**를 활성화합니다. 2-3개의 대안을 생성하고, 같은 유형의 에이전트를 별도 워크스페이스에서 서로 다른 가설 프롬프트로 실행한 뒤, QA가 각각 점수를 매겨 최상의 결과를 채택합니다.
+1. `.agents/results/plan-{sessionId}.json` 또는 가장 최근의 `plan-*.json`을 로드합니다. 사용 가능한 계획이 없으면 같은 세션 ID로 `/plan`을 통해 계획을 만듭니다. 이 계획도 에이전트를 시작하기 전에 `/plan`의 검토 게이트를 통과합니다.
+2. 세션 ID(`YYYYMMDD-HHmmss`)를 생성하거나, `/oma-mode` 같은 호출자가 넘긴 ID를 그대로 씁니다.
+3. 태스크마다 필요한 스킬 레퍼런스를 선택하고 태스크를 기록합니다. 메모리 디렉토리의 `task-board-{sessionId}.md`에 쓰고, Orca 세션 안에서는 의존성이 있는 Orca Task로 만듭니다. 선택한 레퍼런스는 코디네이터 메모이며, 런처가 강제하지는 않습니다.
+4. 우선순위 티어별로 에이전트를 실행합니다(티어 1 먼저, 그다음 티어 2 순). 같은 티어의 태스크는 병렬로 실행됩니다. 각 에이전트에게 태스크 설명, API 컨트랙트, 컨텍스트, 선택된 레퍼런스를 전달합니다. Orca 안에서는 모든 에이전트가 Orca 워커이고, 그 밖에서는 벤더가 같으면 네이티브 서브에이전트, 다르면 `oma agent spawn`입니다.
+5. 결과를 기다립니다. Orca 안에서는 코디네이터가 턴을 끝내고, 워커가 보고하거나 질문하면 Orca가 코디네이터를 깨웁니다. 그 밖에서는 호스트의 완료 알림을 쓰거나, 변경된 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 상한이 있는 백오프로 폴링합니다.
+6. 완료된 각 에이전트를 검증합니다. 기계적 자체 검사를 실행한 뒤 backend, frontend, mobile, qa, debug, pm 에이전트에는 `verify.sh`를 실행하고(나머지 유형은 `SKIP`으로 기록), 이어서 QA 교차 리뷰(OWASP Top 10, 성능, 접근성, 코드 품질)를 진행합니다. PASS (종료 코드 0)이면 계속 진행하고, FAIL (종료 코드 1)이면 공용 복구 예산(원래 시도를 포함해 태스크당 기본 3회) 안에서 오류 컨텍스트와 함께 다시 실행합니다. 재시도와 탐색 가설은 같은 예산을 사용하며, 예산이 소진되면 태스크는 `partial` 또는 `failed`로 보고됩니다.
+7. CRITICAL과 HIGH 발견 사항은 담당 에이전트에게 돌려보내며, 수정 사이클은 최대 5회입니다. 수정이 계속 실패하고 예산이 남아 있으면 **탐색 루프**를 한 라운드 실행합니다. 2-3개의 대안을 별도 워크스페이스에서 실행하고 QA가 점수를 매겨 최상의 결과를 채택합니다.
+8. 모든 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 모아 최종 보고서를 작성합니다.
 
-#### /orchestrate (자동화된 병렬 실행)
-
-```text
-/orchestrate
-```
-
-1. `.agents/results/plan-{sessionId}.json`을 로드합니다. 사용 가능한 계획이 없으면 `/plan`을 통해 인라인으로 생성합니다.
-2. `session-YYYYMMDD-HHMMSS` 형식의 ID로 세션을 초기화합니다.
-3. 태스크마다 필요한 스킬 레퍼런스를 선택하고, 메모리 디렉토리에 `orchestrator-session-{sessionId}.md`와 `task-board-{sessionId}.md`를 생성합니다. 선택한 레퍼런스는 코디네이터 메모로 거기에 기록되며, 런처가 강제하지는 않습니다.
-4. 우선순위 티어별로 에이전트를 스폰합니다. 각 에이전트에게 태스크 설명, API 컨트랙트, 컨텍스트, 선택된 레퍼런스를 전달합니다.
-5. 호스트의 완료 알림으로 진행 상황을 모니터링하거나, 변경된 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 상한이 있는 백오프로 폴링합니다.
-6. 완료된 각 에이전트를 검증합니다. 기계적 자체 검사를 실행한 뒤 backend, frontend, mobile, qa, debug, pm 에이전트에는 `verify.sh`를 실행하고(나머지 유형은 `SKIP`으로 기록), 이어서 QA 교차 리뷰를 진행합니다. PASS (종료 코드 0)이면 계속 진행하고, FAIL (종료 코드 1)이면 공용 복구 예산(원래 시도를 포함해 태스크당 기본 3회) 안에서 오류 컨텍스트와 함께 재생성합니다. 재시도와 탐색 가설은 같은 예산을 사용하며, 예산이 소진되면 태스크는 `partial` 또는 `failed`로 보고됩니다.
-7. 모든 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 파일을 수집하고 최종 보고서를 작성합니다.
+`/work`는 지속 워크플로우입니다. 세션이 일찍 멈추려 하면 실행이 끝나거나 "workflow done"이라고 말할 때까지 다시 작업으로 돌려보냅니다. 세션이 Orca 안에서 실행될 때 달라지는 점은 [Orca 안에서](../core-concepts/parallel-execution.md#inside-orca)를 참고하세요.
 
 ### 3단계: agent spawn (CLI 수준 에이전트 관리)
 
@@ -163,7 +139,7 @@ session-YYYYMMDD-HHMMSS
 - 같은 디렉토리의 로그 파일 상관관계: `subagent-{session-id}-{agent-id}.log`
 - `.agents/results/parallel-{timestamp}/`에 결과 그룹화
 
-세션 ID는 `/orchestrate`의 2단계에서 생성되어 모든 생성된 에이전트에 전달됩니다. 이를 통해 단일 실행의 모든 에이전트, 로그, PID 파일을 하나의 세션으로 추적할 수 있습니다.
+세션 ID는 `/work`의 0단계에서 생성되어 모든 생성된 에이전트에 전달됩니다. 이를 통해 단일 실행의 모든 에이전트, 로그, PID 파일을 하나의 세션으로 추적할 수 있습니다.
 
 ---
 
@@ -214,7 +190,7 @@ API 컨트랙트는 에이전트 간의 동기화 메커니즘입니다. 컨트�
 
 1. **구현 시작 전에 컨트랙트가 정의됩니다.** `/plan` 워크플로우의 3단계는 API 컨트랙트를 만들어 `.agents/results/api-contracts/`에 저장합니다. 오래 보존할 사양은 `docs/plans/contracts/`에 둡니다.
 
-2. **모든 에이전트가 관련 컨트랙트를 컨텍스트로 받습니다.** `/orchestrate`가 3단계에서 에이전트를 스폰할 때, 각 에이전트에게 "태스크 설명, API 컨트랙트, 관련 컨텍스트"를 전달합니다.
+2. **모든 에이전트가 관련 컨트랙트를 컨텍스트로 받습니다.** `/work`가 3단계에서 에이전트를 스폰할 때, 각 에이전트에게 "태스크 설명, API 컨트랙트, 관련 컨텍스트"를 전달합니다.
 
 3. **컨트랙트는 인터페이스 경계를 정의합니다.** 컨트랙트는 다음을 명시합니다:
    - HTTP 메서드와 경로
@@ -320,7 +296,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. 계획을 형식적으로 승인하기
 
-사용 가능한 계획 파일이 없을 때 `/orchestrate`가 `/plan`을 통해 인라인 계획을 만들 수 있습니다. 인라인 계획도 `/plan`의 검토 게이트를 통과하며, 다음 단계의 fan-out은 승인된 분해를 따릅니다. 대규모 멀티 도메인 작업에서는 `/plan`을 먼저 실행하여 `docs/plans/work/`에 영속 tracker를 만들고 에이전트를 스폰하기 전에 분해를 다듬으세요.
+사용 가능한 계획 파일이 없을 때 `/work`가 `/plan`을 통해 인라인 계획을 만들 수 있습니다. 인라인 계획도 `/plan`의 검토 게이트를 통과하며, 다음 단계의 fan-out은 승인된 분해를 따릅니다. 대규모 멀티 도메인 작업에서는 `/plan`을 먼저 실행하여 `docs/plans/work/`에 영속 tracker를 만들고 에이전트를 스폰하기 전에 분해를 다듬으세요.
 
 ### 2. 워크스페이스 겹침
 

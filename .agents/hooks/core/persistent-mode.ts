@@ -5,7 +5,7 @@
  * Works with: Claude Code (Stop), Codex CLI (Stop)
  *
  * Prevents the agent from stopping while a long-running workflow
- * (ultrawork, orchestrate, work) is active.
+ * (ultrawork, work, oma-mode) is active.
  *
  * stdin : JSON  — { sessionId|session_id, hook_event_name?, ... }
  * stdout: JSON  — { decision: "block", reason } | {}
@@ -447,6 +447,13 @@ interface TriggerConfig {
   workflows: Record<string, { persistent: boolean }>;
 }
 
+/**
+ * Persistent workflows that no longer ship. Nothing activates or blocks on
+ * them, but a project upgraded mid-session can still hold their state files,
+ * so the orphan sweep keeps recognising the prefix.
+ */
+const RETIRED_PERSISTENT_WORKFLOWS = ["orchestrate", "ralph"];
+
 function loadPersistentWorkflows(): string[] {
   try {
     const config = embeddedTriggers as TriggerConfig;
@@ -454,7 +461,7 @@ function loadPersistentWorkflows(): string[] {
       .filter(([, def]) => def.persistent)
       .map(([name]) => name);
   } catch {
-    return ["ultrawork", "orchestrate", "work"];
+    return ["ultrawork", "work", "oma-mode"];
   }
 }
 
@@ -589,7 +596,10 @@ export function sweepOrphanedModeStates(
   } catch {
     return [];
   }
-  const prefixes = loadPersistentWorkflows().map((w) => `${w}-state-`);
+  const prefixes = [
+    ...loadPersistentWorkflows(),
+    ...RETIRED_PERSISTENT_WORKFLOWS,
+  ].map((w) => `${w}-state-`);
   const cutoff = now - ORPHAN_STATE_HOURS * 60 * 60 * 1000;
   const removed: string[] = [];
   for (const file of files) {

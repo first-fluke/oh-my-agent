@@ -91,7 +91,7 @@ needs no code test or build.
 
 A plain prompt starts no workflow; where the prompt hook is enabled it adds an advisory skill hint. Skill routing is performed by the host or the selected workflow, so an arbitrary host prompt does not guarantee a hook or a particular skill. The execution contract should still inspect repository conventions, respect the requested read-only scope, and report the observed checks. The exact files and command depend on the project.
 
-For a task that crosses API and UI boundaries, select `/work` or `/orchestrate` explicitly. For a single domain, continue with [Single Skill Execution](../guide/single-skill.md). The [Usage Guide](../guide/usage.md) contains longer examples.
+For a task that crosses API and UI boundaries, select `/work` explicitly. For a single domain, continue with [Single Skill Execution](../guide/single-skill.md). The [Usage Guide](../guide/usage.md) contains longer examples.
 
 ## 4. Know the runtime defaults before scaling up
 

@@ -75,6 +75,7 @@ describe("oma-mode judge gate", () => {
       iteration?: number;
       sessionId?: string;
       vendor?: string;
+      runtimeVendor?: string;
       model?: string;
       body?: string;
       claim?: Record<string, unknown>;
@@ -88,6 +89,7 @@ describe("oma-mode judge gate", () => {
       taskId: `judge-iter${iteration}`,
       sessionId: options.sessionId ?? judgeSessionId(SID),
       vendor: options.vendor ?? "native",
+      runtimeVendor: options.runtimeVendor,
       dispatch: options.model
         ? { prompt: "judge brief", model: options.model }
         : undefined,
@@ -105,6 +107,7 @@ describe("oma-mode judge gate", () => {
     agentId: string,
     vendor: string,
     model?: string,
+    runtimeVendor?: string,
   ): AgentRun => {
     const run = beginAgentRun({
       root,
@@ -113,6 +116,7 @@ describe("oma-mode judge gate", () => {
       taskId: `impl-${agentId}`,
       sessionId: SID,
       vendor,
+      runtimeVendor,
       dispatch: model ? { prompt: "implement", model } : undefined,
     });
     return finishAgentRun(root, run.runId, 0, {
@@ -386,6 +390,28 @@ describe("oma-mode judge gate", () => {
       ]);
       expect(result.warnings).toHaveLength(1);
       expect(result.warnings[0]).toContain("implementer this session");
+    });
+
+    // An Orca worker begins its own run, so its receipt names its own vendor
+    // even though the coordinator that verifies runs on another one.
+    it("uses the vendor a native run recorded, not the verifying session's", async () => {
+      implementer("backend-engineer", "native", undefined, "claude");
+      judge({ vendor: "native", runtimeVendor: "codex" });
+      const result = await verify();
+      expect(result.ok).toBe(true);
+      expect(result.judge?.vendor).toBe("codex");
+      expect(result.implementers[0]?.vendor).toBe("claude");
+      expect(result.warnings).toEqual([]);
+    });
+
+    it("warns when native judge and implementer recorded the same vendor", async () => {
+      implementer("backend-engineer", "native", undefined, "codex");
+      judge({ vendor: "native", runtimeVendor: "codex" });
+      const result = await verify();
+      expect(result.judge?.vendor).toBe("codex");
+      expect(result.warnings).toEqual([
+        "judge qa-reviewer and implementer backend-engineer share vendor codex, with no different model recorded; the verdict is not an independent model's opinion",
+      ]);
     });
 
     it("names only the implementers that match, once per role", async () => {

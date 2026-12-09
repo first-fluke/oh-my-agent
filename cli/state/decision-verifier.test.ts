@@ -174,9 +174,6 @@ describe("required decision verifier", () => {
         "plan-approved": [{ subject: "ultrawork.plan-approved" }],
         "refine-outcome": [{ subject: "ultrawork.refine-outcome" }],
       },
-      orchestrate: {
-        "qa-verdict": [{ subject: "orchestrate.qa-verdict" }],
-      },
       work: {
         "qa-verdict": [{ subject: "work.qa-verdict" }],
         "remediation-choice": [{ subject: "work.remediation-choice" }],
@@ -208,9 +205,10 @@ describe("required decision verifier", () => {
     });
     expect(table).not.toHaveProperty("scm");
     expect(table).not.toHaveProperty("ralph");
+    // Retired alias of `work`; its workflow file no longer ships.
+    expect(table).not.toHaveProperty("orchestrate");
     expect(table).not.toHaveProperty("deepsec");
     expect(table.ultrawork).not.toHaveProperty("impl-plan-locked");
-    expect(table.orchestrate).not.toHaveProperty("fanout-strategy");
   });
 
   it("documents every required workflow decision checkpoint in the workflow assets", () => {
@@ -231,14 +229,6 @@ describe("required decision verifier", () => {
         new URL(`../../.agents/workflows/${workflow}.md`, import.meta.url),
         "utf-8",
       );
-
-      // `orchestrate` is a deprecated alias of `work`; its checkpoint entry
-      // stays in REQUIRED_DECISIONS for backward compatibility with existing
-      // sessions while the workflow file delegates to `.agents/workflows/work.md`.
-      if (workflow === "orchestrate") {
-        expect(body).toContain(".agents/workflows/work.md");
-        continue;
-      }
 
       expect(body, `${workflow} should reference the L1 event spec`).toContain(
         ".agents/skills/_shared/runtime/event-spec.md",
@@ -357,7 +347,7 @@ describe("required decision verifier", () => {
     activateWorkflowSession({
       projectDir,
       sid: "oma-main",
-      workflow: "orchestrate",
+      workflow: "work",
     });
     setActiveSession(projectDir, "qa", "oma-qa");
 

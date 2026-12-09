@@ -960,7 +960,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## 오케스트레이션 흐름 {#orchestration-flow}
 
-멀티 에이전트 워크플로우(`/orchestrate` 또는 `/work`) 실행 시:
+멀티 에이전트 워크플로우(`/work`) 실행 시:
 
 1. **PM 에이전트**가 요청을 숫자 우선순위 티어(`1` = 의존성 없음, 낮은 티어가 먼저 실행), 의존성, 인수 기준이 있는 태스크로 분해. 유효한 기존 계획이 있으면 재사용
 2. **세션 초기화**: 세션 ID를 생성하고, 태스크별 레퍼런스를 선택한 뒤, 설정된 메모리 저장소에 `orchestrator-session-{sessionId}.md`와 `task-board-{sessionId}.md`를 생성

@@ -13,7 +13,7 @@ description: 스킬, 워크플로우, 프리셋, OMA 세션과 벤더 세션, �
 
 ### 워크플로우 {#workflow}
 
-워크플로우는 `.agents/workflows/<name>.md`에 정의된 다단계 프로세스입니다. `/plan`이나 `/orchestrate` 같은 슬래시 명령으로 시작하며, 키워드 감지 훅이 활성화된 환경에서는 일치하는 트리거 문구로도 주입될 수 있습니다. 워크플로우는 하나 이상의 스킬과 에이전트를 조율합니다. [워크플로우](../core-concepts/workflows.md)와 [스킬과 워크플로우 선택 기준](../core-concepts/workflows.md#choosing-a-skill-or-workflow)을 참고하세요.
+워크플로우는 `.agents/workflows/<name>.md`에 정의된 다단계 프로세스입니다. `/plan`이나 `/work` 같은 슬래시 명령으로 시작하며, 키워드 감지 훅이 활성화된 환경에서는 일치하는 트리거 문구로도 주입될 수 있습니다. 워크플로우는 하나 이상의 스킬과 에이전트를 조율합니다. [워크플로우](../core-concepts/workflows.md)와 [스킬과 워크플로우 선택 기준](../core-concepts/workflows.md#choosing-a-skill-or-workflow)을 참고하세요.
 
 ### 에이전트 정의 {#agent-definition}
 
@@ -33,7 +33,7 @@ description: 스킬, 워크플로우, 프리셋, OMA 세션과 벤더 세션, �
 
 ### 지속 워크플로우 {#persistent-workflow}
 
-지속 워크플로우는 작업이 끝나거나 사용자가 비활성화할 때까지 여러 턴에 걸쳐 계속 실행됩니다. 지속 워크플로우는 `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork`, 그리고 사용 중단된 별칭인 `/ralph`이며, 명시적으로 호출했을 때만 지속 모드가 활성화됩니다. 지속 워크플로우가 활성인 동안에는 훅이 프롬프트마다 `[OMA PERSISTENT MODE: ...]`를 다시 주입하고, Stop 훅은 강화 한도나 상태 만료(staleness) 타임아웃에 도달할 때까지 세션 종료를 막습니다. 비활성화하려면 `workflow done`이라고 말하세요. [지속 모드 메커니즘](../core-concepts/workflows.md#persistent-mode-mechanics)을 참고하세요.
+지속 워크플로우는 작업이 끝나거나 사용자가 비활성화할 때까지 여러 턴에 걸쳐 계속 실행됩니다. 지속 워크플로우는 `/oma-mode`, `/work`, `/ultrawork`이며, 명시적으로 호출했을 때만 지속 모드가 활성화됩니다. 지속 워크플로우가 활성인 동안에는 훅이 프롬프트마다 `[OMA PERSISTENT MODE: ...]`를 다시 주입하고, Stop 훅은 강화 한도나 상태 만료(staleness) 타임아웃에 도달할 때까지 세션 종료를 막습니다. 비활성화하려면 `workflow done`이라고 말하세요. [지속 모드 메커니즘](../core-concepts/workflows.md#persistent-mode-mechanics)을 참고하세요.
 
 ### 정지 게이트 {#stop-gate}
 
@@ -98,7 +98,7 @@ L1은 [이벤트 로그](#event-log)로, `oma state verify`와 경계 스냅샷�
 
 ### 계획 {#plan}
 
-계획은 `.agents/results/plan-<sessionId>.json`에 있는 기계 판독용 태스크 분해로, `/plan`이 작성하고 `/orchestrate`와 `/work`가 사용합니다. 사용할 수 있는 계획이 없으면 `/orchestrate`가 직접 만듭니다. 각 태스크는 담당 에이전트, 워크스페이스, 의존성, 인수 기준, 필수 검사를 명시하며, 실행 기록은 이 계약의 스냅샷을 남깁니다. 일부 페이지에서 상속된 계획(inherited plan)이라고 부르는, `oma doctor --profile`이 보여 주는 에이전트별 모델 해석과는 관련이 없습니다. [/plan](../core-concepts/workflows.md#plan)과 [네이티브 실행 시작](../guide/agent-results-and-resume.md#start-a-native-run)을 참고하세요.
+계획은 `.agents/results/plan-<sessionId>.json`에 있는 기계 판독용 태스크 분해로, `/plan`이 작성하고 `/work`가 사용합니다. 사용할 수 있는 계획이 없으면 `/work`가 직접 만듭니다. 각 태스크는 담당 에이전트, 워크스페이스, 의존성, 인수 기준, 필수 검사를 명시하며, 실행 기록은 이 계약의 스냅샷을 남깁니다. 일부 페이지에서 상속된 계획(inherited plan)이라고 부르는, `oma doctor --profile`이 보여 주는 에이전트별 모델 해석과는 관련이 없습니다. [/plan](../core-concepts/workflows.md#plan)과 [네이티브 실행 시작](../guide/agent-results-and-resume.md#start-a-native-run)을 참고하세요.
 
 ### SSOT {#ssot}
 

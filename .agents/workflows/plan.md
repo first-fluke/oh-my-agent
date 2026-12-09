@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ---
 
-> **Vendor note:** This workflow executes inline (no subagent spawning). All vendors use their native code analysis tools. Plan artifacts (`.agents/results/plan-{sessionId}.json` and `docs/plans/work/{NNN}-{name}.md`) are consumed by `/orchestrate` or `/work`, which handle their own vendor detection.
+> **Vendor note:** This workflow executes inline (no subagent spawning). All vendors use their native code analysis tools. Plan artifacts (`.agents/results/plan-{sessionId}.json` and `docs/plans/work/{NNN}-{name}.md`) are consumed by `/work`, which handles its own vendor detection.
 
 ---
 
@@ -28,7 +28,7 @@ Emit required L1 decisions by calling `oma state emit` directly, as documented i
 
 For Medium/Complex plans, produce two artifacts (Simple routing is defined in Step 3):
 
-1. **Machine-readable**: `.agents/results/plan-{sessionId}.json` consumed by `/orchestrate` and `/work`.
+1. **Machine-readable**: `.agents/results/plan-{sessionId}.json` consumed by `/work`.
 2. **Human-readable**: `docs/plans/work/{NNN}-{name}.md` with task table, decision log, and progress notes. Lifecycle is tracked via the `Status` field in the file header (`Active` → `Completed`); no folder moves required.
 
 ### Layout
@@ -79,7 +79,7 @@ Also search `docs/plans/work/` for related past or in-progress plans, and `docs/
 
 Use `.agents/skills/_shared/core/difficulty-guide.md` when scope or dependencies need decomposition. Select plan artifacts for the caller and task:
 
-- **Simple** → for a standalone planning request, report the direct approach and matching domain skill, then end this workflow without entering `/work`. If implementation is already authorized, continue directly with that skill. If the caller requires an executable plan (e.g. `/orchestrate`), continue through Steps 4-7 and produce a minimal JSON plan; no Markdown tracker is required.
+- **Simple** → for a standalone planning request, report the direct approach and matching domain skill, then end this workflow without entering `/work`. If implementation is already authorized, continue directly with that skill. If the caller requires an executable plan (e.g. `/work`), continue through Steps 4-7 and produce a minimal JSON plan; no Markdown tracker is required.
 - **Medium** → produce both JSON and a lightweight markdown tracker (skip Step 4 API contracts if not cross-boundary).
 - **Complex** → produce both artifacts with applicable sections; include API contracts only when a changed boundary needs one.
 
@@ -107,7 +107,7 @@ If the plan involves cross-boundary work (frontend ↔ backend, service ↔ serv
 ## Step 5: Decompose into Tasks
 
 Break down the project into actionable tasks. Each task must have:
-- Assigned agent (backend/frontend/mobile/db/qa/debug/architecture/refactor/tf-infra/docs — see the agent mapping in `orchestrate.md`)
+- Assigned agent (backend/frontend/mobile/db/qa/debug/architecture/refactor/tf-infra/docs — see the role table in `.agents/skills/_shared/core/vendor-detection.md`)
 - Title, acceptance criteria
 - Priority tier (1 = independent, ascending; lower runs first), dependencies
 
@@ -193,13 +193,13 @@ Generate `docs/plans/work/{NNN}-{name}.md` using this template (replace `{NNN}` 
 - `{kebab-name}` describes the feature; do **not** append `-design` or `-plan` (the folder already encodes type).
 - Lifecycle is tracked via the `Status` header in the file, not via folder moves.
 
-The plan is now ready for `/work` or `/orchestrate` to execute.
+The plan is now ready for `/work` to execute.
 
 ---
 
 ## Lifecycle Updates (during execution)
 
-`/orchestrate` and `/work` update the markdown tracker as work progresses:
+`/work` updates the markdown tracker as work progresses:
 
 - Task status: `TODO` → `WIP` → `DONE` or `BLOCKED`
 - Append timestamped entries to **Progress Notes**

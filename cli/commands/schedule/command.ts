@@ -12,6 +12,7 @@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { type Command, Option } from "commander";
+import { isOrcaSession } from "../../io/runtime-dispatch/detect.js";
 import { resolveScheduleInvocation } from "../../io/schedule/invocation.js";
 import {
   findStaleLabels,
@@ -495,6 +496,25 @@ async function scheduleSync(options: { prune?: boolean }): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Orca hint
+// ---------------------------------------------------------------------------
+
+export const ORCA_SCHEDULE_HINT =
+  "hint: this session runs inside Orca. `orca automations` schedules agent runs in Orca (see `orca automations --help`); `oma schedule` registers an OS scheduler job that runs `oma agent spawn` outside Orca.";
+
+/**
+ * Inside an Orca session, point at Orca's own scheduler. Written to stderr so
+ * `--json` output stays parseable; the command still runs.
+ */
+export function printOrcaScheduleHint(
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (!isOrcaSession(env)) return false;
+  console.error(ORCA_SCHEDULE_HINT);
+  return true;
+}
+
+// ---------------------------------------------------------------------------
 // Commander registration
 // ---------------------------------------------------------------------------
 
@@ -538,6 +558,7 @@ export function registerSchedule(program: Command): void {
     )
     .action(
       runAction(async (agentId, prompt, options) => {
+        printOrcaScheduleHint();
         await scheduleAdd(agentId, prompt, options);
       }),
     );
@@ -564,6 +585,7 @@ export function registerSchedule(program: Command): void {
   ).action(
     runAction(
       async (options) => {
+        printOrcaScheduleHint();
         await scheduleList(options);
       },
       { supportsJsonOutput: true },
@@ -576,6 +598,7 @@ export function registerSchedule(program: Command): void {
     .description("Remove a scheduled job from manifest and OS scheduler")
     .action(
       runAction(async (id) => {
+        printOrcaScheduleHint();
         await scheduleRemove(id);
       }),
     );
@@ -614,6 +637,7 @@ export function registerSchedule(program: Command): void {
     .option("--prune", "Remove OS jobs not present in manifest")
     .action(
       runAction(async (options) => {
+        printOrcaScheduleHint();
         await scheduleSync(options);
       }),
     );

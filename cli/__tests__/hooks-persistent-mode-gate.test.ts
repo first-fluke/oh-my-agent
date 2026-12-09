@@ -57,7 +57,7 @@ function writeState(gate: string, omaSid?: string): void {
   writeFileSync(
     statePath,
     JSON.stringify({
-      workflow: "ralph",
+      workflow: "oma-mode",
       sessionId: SID,
       ...(omaSid ? { omaSid } : {}),
       activatedAt: new Date().toISOString(),
@@ -108,7 +108,12 @@ function stop() {
 beforeEach(() => {
   projectDir = mkdtempSync(join(tmpdir(), "oma-gate-"));
   mkdirSync(join(projectDir, ".agents", "state"), { recursive: true });
-  statePath = join(projectDir, ".agents", "state", `ralph-state-${SID}.json`);
+  statePath = join(
+    projectDir,
+    ".agents",
+    "state",
+    `oma-mode-state-${SID}.json`,
+  );
   writeFileSync(join(projectDir, "gate.cjs"), GATE_SCRIPT);
   writeFileSync(
     join(projectDir, "package.json"),

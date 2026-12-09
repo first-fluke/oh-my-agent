@@ -1654,7 +1654,7 @@ describe("keyword-detector", () => {
     it("does not write a persistent-state file for the unknown session", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       await run(
-        { kind: "prompt", prompt: "orchestrate the whole thing", cwd: "/tmp" },
+        { kind: "prompt", prompt: "ultrawork the whole thing", cwd: "/tmp" },
         { vendor: "claude", cwd: "/tmp", sid: "unknown" },
       );
       expect(stateWrites().some((p) => p.endsWith("-state-unknown.json"))).toBe(
@@ -1665,13 +1665,11 @@ describe("keyword-detector", () => {
     it("still writes a persistent-state file for a resolvable session", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       await run(
-        { kind: "prompt", prompt: "orchestrate the whole thing", cwd: "/tmp" },
+        { kind: "prompt", prompt: "ultrawork the whole thing", cwd: "/tmp" },
         { vendor: "claude", cwd: "/tmp", sid: "real-sess" },
       );
       expect(
-        stateWrites().some((p) =>
-          p.endsWith("orchestrate-state-real-sess.json"),
-        ),
+        stateWrites().some((p) => p.endsWith("ultrawork-state-real-sess.json")),
       ).toBe(true);
     });
   });
@@ -1721,7 +1719,7 @@ describe("keyword-detector", () => {
 
     it("normalized ContentPart[] and the equivalent string yield identical run() results", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
-      const parts = [{ type: "text", text: "orchestrate the whole thing" }];
+      const parts = [{ type: "text", text: "ultrawork the whole thing" }];
       const viaArray = await run(
         {
           kind: "prompt",
@@ -1731,7 +1729,7 @@ describe("keyword-detector", () => {
         ctx,
       );
       const viaString = await run(
-        { kind: "prompt", prompt: "orchestrate the whole thing", cwd: "/tmp" },
+        { kind: "prompt", prompt: "ultrawork the whole thing", cwd: "/tmp" },
         ctx,
       );
       expect(viaArray?.type).toBe("context");
@@ -1818,15 +1816,15 @@ describe("keyword-detector", () => {
     it("still activates an explicit workflow for a genuine user request", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       const result = await run(
-        { kind: "prompt", prompt: "orchestrate the deployment", cwd: "/tmp" },
+        { kind: "prompt", prompt: "ultrawork the deployment", cwd: "/tmp" },
         ctx,
       );
       if (result?.type !== "context") {
         throw new Error("expected a context result");
       }
-      expect(result.additionalContext).toContain("ORCHESTRATE");
+      expect(result.additionalContext).toContain("ULTRAWORK");
       expect(result.additionalContext).toContain(
-        ".agents/workflows/orchestrate.md",
+        ".agents/workflows/ultrawork.md",
       );
       expect(result.additionalContext).not.toContain("the deployment");
     });
@@ -2260,14 +2258,14 @@ memory was written by Serena into its internal store.
       });
     }
 
-    it("a natural-language orchestration request does not start orchestrate", async () => {
+    it("a natural-language orchestration request starts no workflow", async () => {
       expect(
         await runPrompt("Please handle everything for this deployment."),
       ).toBeNull();
       expect(stateWrites()).toEqual([]);
     });
 
-    it("natural-language completion phrasing does not start ralph", async () => {
+    it("natural-language completion phrasing starts no workflow", async () => {
       expect(await runPrompt("테스트 다 통과할때까지 계속해줘.")).toBeNull();
       expect(stateWrites()).toEqual([]);
     });
@@ -2275,8 +2273,6 @@ memory was written by Serena into its internal store.
     const explicitInvocations: Array<[string, string]> = [
       ["ultrawork로 로그인 기능 구현해줘", "ultrawork"],
       ["ulw 이 버그 끝까지 고쳐줘", "ultrawork"],
-      ["ralph this task", "ralph"],
-      ["랄프로 끝까지 해줘", "ralph"],
       ["Switch to work mode for this refactor.", "work"],
       // Polite question form: the question gate exempts explicit invocations.
       ["ultrawork로 해줄래?", "ultrawork"],
@@ -2334,9 +2330,7 @@ memory was written by Serena into its internal store.
     const slashInvocations: Array<[string, string]> = [
       ["/oma-mode add login to this app", "oma-mode"],
       ["/ultrawork add rate limiting to POST /login", "ultrawork"],
-      ["/orchestrate", "orchestrate"],
       ["/work build the settings page", "work"],
-      ["/ralph fix the flaky tests", "ralph"],
       ["/oma:ultrawork add rate limiting", "ultrawork"],
     ];
     for (const [prompt, workflow] of slashInvocations) {
@@ -2357,17 +2351,20 @@ memory was written by Serena into its internal store.
       expect(stateWrites()).toEqual([]);
     });
 
-    it("an explicit invocation outranks a longer natural-language match", async () => {
-      const context = contextOf(
-        await runPrompt("Orchestrate this refactor step by step."),
-      );
-      expect(context).toContain("[OMA WORKFLOW: ORCHESTRATE]");
-      expect(
-        stateWrites().some((p) =>
-          p.endsWith("orchestrate-state-precision-sess.json"),
-        ),
-      ).toBe(true);
-    });
+    // `/orchestrate` and `/ralph` were retired in favor of `/work` and
+    // `/oma-mode`; their names no longer start or persist anything.
+    for (const prompt of [
+      "Orchestrate this refactor step by step.",
+      "ralph this task",
+      "랄프로 끝까지 해줘",
+      "/orchestrate",
+      "/ralph fix the flaky tests",
+    ]) {
+      it(`a retired alias starts nothing: ${prompt}`, async () => {
+        expect(await runPrompt(prompt)).toBeNull();
+        expect(stateWrites()).toEqual([]);
+      });
+    }
 
     it("still answers analytical questions about a workflow with nothing", async () => {
       expect(await runPrompt("What is ultrawork?")).toBeNull();
@@ -2459,11 +2456,9 @@ memory was written by Serena into its internal store.
       liveConfig = mod.default as unknown as typeof liveConfig;
     });
 
-    it("routes only the five persistent modes, each by an explicit name", () => {
+    it("routes only the three persistent modes, each by an explicit name", () => {
       expect(Object.keys(liveConfig.workflows).sort()).toEqual([
         "oma-mode",
-        "orchestrate",
-        "ralph",
         "ultrawork",
         "work",
       ]);
@@ -2488,10 +2483,16 @@ memory was written by Serena into its internal store.
       const all = (name: string) =>
         collectLangEntries(liveConfig.workflows[name]?.keywords ?? {});
       expect(all("work")).not.toContain("work");
-      expect(all("orchestrate")).not.toContain("parallel");
-      expect(all("orchestrate")).not.toContain("automate");
-      for (const phrase of ["keep going", "carry on", "계속해", "계속 해줘"]) {
-        expect(all("ralph")).not.toContain(phrase);
+      const everyBank = Object.keys(liveConfig.workflows).flatMap(all);
+      for (const phrase of [
+        "parallel",
+        "automate",
+        "keep going",
+        "carry on",
+        "계속해",
+        "계속 해줘",
+      ]) {
+        expect(everyBank).not.toContain(phrase);
       }
     });
   });
@@ -2541,8 +2542,7 @@ memory was written by Serena into its internal store.
 
   describe("M14 — persistent-bank distinctiveness", () => {
     // Upstream removed every everyday-word trigger from persistent workflows:
-    // work fires only on "work mode"/"work workflow", ralph only on
-    // "ralph"/"랄프". collectLangEntries merges all language banks, so a bare
+    // work fires only on "work mode"/"work workflow". collectLangEntries merges all language banks, so a bare
     // Latin-script word like "continue" or "work" would match ordinary
     // prompts in any language — assert no persistent bank reintroduces one.
     let liveTriggers: {
@@ -2575,7 +2575,7 @@ memory was written by Serena into its internal store.
       }
     });
 
-    it("English 'continue' no longer activates persistent ralph", async () => {
+    it("English 'continue' activates no persistent workflow", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       const result = await run(
         { kind: "prompt", prompt: "continue", cwd: "/tmp" },
@@ -2584,7 +2584,7 @@ memory was written by Serena into its internal store.
       expect(result).toBeNull();
     });
 
-    it("French 'continue' no longer activates persistent ralph", async () => {
+    it("French 'continue' activates no persistent workflow", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       const result = await run(
         { kind: "prompt", prompt: "continue avec cette tâche", cwd: "/tmp" },
@@ -2593,15 +2593,15 @@ memory was written by Serena into its internal store.
       expect(result).toBeNull();
     });
 
-    it("ralph still fires on its explicit name", async () => {
+    it("oma-mode still fires on its explicit name", async () => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
       const result = await run(
-        { kind: "prompt", prompt: "ralph", cwd: "/tmp" },
+        { kind: "prompt", prompt: "oma-mode", cwd: "/tmp" },
         { vendor: "claude", cwd: "/tmp", sid: "m14-sess" },
       );
       expect(result?.type).toBe("context");
       if (result?.type === "context") {
-        expect(result.additionalContext).toContain("[OMA WORKFLOW: RALPH]");
+        expect(result.additionalContext).toContain("[OMA WORKFLOW: OMA-MODE]");
       }
     });
 

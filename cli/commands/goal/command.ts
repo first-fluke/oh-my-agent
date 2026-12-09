@@ -265,7 +265,7 @@ export function registerGoal(program: Command): void {
         }
         if (candidates.length === 0) {
           throw new Error(
-            "No active persistent-workflow state file found. Start a persistent workflow (orchestrate/ultrawork/work/ralph) first, or check --workflow/--session.",
+            "No active persistent-workflow state file found. Start a persistent workflow (ultrawork/work/oma-mode) first, or check --workflow/--session.",
           );
         }
         if (candidates.length > 1) {

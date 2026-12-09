@@ -45,7 +45,7 @@ CLI가 이미 설치되어 있으면 두 번째 명령부터 시작할 수 있�
 | `frontend` | 설정 페이지를 계획한 다음 폼을 구현 | `/plan`, `/design`, `/review`, `/debug` |
 | `backend` | 인증이 있는 API 엔드포인트를 계획 | `/plan`, `/architecture`, `/review`, `/debug` |
 | `research` | 논문을 찾고 근거를 비교 | 인용을 단 문헌 검색을 요청 |
-| `all` | UI, API, 데이터에 걸친 기능을 조율 | `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` |
+| `all` | UI, API, 데이터에 걸친 기능을 조율 | `/oma-mode`, `/work`, `/ultrawork` |
 
 `--preset`은 [이름이 있는 프리셋](https://firstfluke.com/oh-my-agent/docs/getting-started/installation/#presets)을 받습니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 거부됩니다. 스킬을 하나씩 고르려면 `oma install`을 대화형으로 실행하고 Custom을 선택합니다. `--preset`이 없으면 무인 `--yes`/CI 설정은 `all`을 고릅니다.
 

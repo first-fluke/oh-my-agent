@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { detectRuntimeVendor } from "../../io/runtime-dispatch/detect.js";
 import {
   type ExecutionOptions,
   ExecutionStoppedError,
@@ -25,6 +26,10 @@ export function beginResult(
   const execution = beginSessionExecution(sessionId, root, options);
   try {
     execution.assertActive();
+    // The session that begins a native run is the one doing the work, so its
+    // vendor is the run's vendor even when a coordinator on another vendor
+    // reads the receipt later.
+    const runtime = detectRuntimeVendor();
     const run = beginAgentRun({
       root,
       workspace: options.workspace ?? root,
@@ -32,6 +37,7 @@ export function beginResult(
       taskId,
       sessionId,
       vendor: "native",
+      runtimeVendor: runtime === "unknown" ? undefined : runtime,
     });
     console.log(
       JSON.stringify(

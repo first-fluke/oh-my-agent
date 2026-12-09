@@ -17,6 +17,8 @@ oh-my-agent provides two real-time dashboards for monitoring agent activity duri
 
 Both dashboards watch `.agents/state/memories/` under the current directory by default. Pass `--project-root <path>` to watch another project, or set `MEMORIES_DIR` when the coordination files live elsewhere. The dashboard does not automatically fall back to `.serena/memories/`.
 
+Inside [Orca](https://github.com/stablyai/orca), agents run as Orca workers and write no `progress-*` files, so these dashboards have nothing to show for them. Use Orca's worker list instead (see [Inside Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Terminal dashboard
 
 ```bash
@@ -72,7 +74,7 @@ For multi-agent workflows, the recommended setup uses three terminal panes:
 
 | Pane | Run | Purpose |
 |:-----|:----|:--------|
-| 1. Main agent | Your host CLI (`claude`, `codex`, `agy`, `qwen`, and so on), then `/orchestrate` or `/work` | Drive the workflow |
+| 1. Main agent | Your host CLI (`claude`, `codex`, `agy`, `qwen`, and so on), then `/work` | Drive the workflow |
 | 2. Dashboard | `oma dashboard terminal` (or `oma dashboard web`) | Watch progress passively; it updates without interaction |
 | 3. Ad-hoc commands | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Check agent status, run verifications, view stats, or debug issues |
 

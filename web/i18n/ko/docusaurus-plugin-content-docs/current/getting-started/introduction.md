@@ -13,7 +13,7 @@ OMA는 호출하거나 해당 검사를 포함하는 워크플로우를 선택�
 
 처음이라면 [설정 선택](./choose-setup.md)부터 시작하세요. 현재 에이전트에서 태스크용 스킬 하나를 불러오거나, 훅과 워크플로우를 위해 런타임 스킬 프리셋을 고르거나, Claude Code 플러그인을 설치합니다. 임시 스킬 로딩은 지침과 지원 파일을 제공하며, CLI, 프로젝트 규칙, 외부 서비스 의존성은 그대로 명시됩니다. 런타임 설치는 [SSOT](./glossary.md#ssot)와 벤더 통합을 만듭니다.
 
-첫 태스크와 실제로 확인한 검사는 [빠른 시작](./quick-start.md)을 사용하세요. `oma doctor`는 런타임 설치를 확인합니다. [중요한 기본값](./important-defaults.md)은 프로바이더와 설정을 설명합니다. 조율이 필요하고 참조하는 스킬이 설치되어 있을 때 `/work`나 `/orchestrate`로 넘어가세요.
+첫 태스크와 실제로 확인한 검사는 [빠른 시작](./quick-start.md)을 사용하세요. `oma doctor`는 런타임 설치를 확인합니다. [중요한 기본값](./important-defaults.md)은 프로바이더와 설정을 설명합니다. 조율이 필요하고 참조하는 스킬이 설치되어 있을 때 `/work`로 넘어가세요.
 
 ---
 
@@ -41,7 +41,7 @@ OMA는 도메인을 스킬에 할당하고 작업을 에이전트에 라우팅�
 
 - **[스킬](./glossary.md#skill)**은 `.agents/skills/*/SKILL.md` 아래의 도메인 지식 패키지 32개입니다. 자연어 의도에서 라우팅되고 리소스를 점진적으로 로드합니다.
 - **[에이전트 정의](./glossary.md#agent-definition)**는 `.agents/agents/` 아래의 파일 12개입니다. 벤더 네이티브 서브에이전트 페르소나를 제공하고 하나 이상의 스킬을 참조합니다.
-- **[워크플로우](./glossary.md#workflow)**는 `.agents/workflows/` 아래의 프로세스 정의 21개입니다. 5개(`oma-mode`, `orchestrate`, `work`, `ultrawork`, `ralph`)는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
+- **[워크플로우](./glossary.md#workflow)**는 `.agents/workflows/` 아래의 프로세스 정의 20개입니다. 3개(`oma-mode`, `work`, `ultrawork`)는 [지속 워크플로우](./glossary.md#persistent-workflow)이고 나머지는 보고서까지 실행한 뒤 지속 모드를 유지하지 않습니다.
 
 아래 섹션은 자세한 스킬 카탈로그를 유지합니다. 이름이나 설명이 달라질 때는 실제 `SKILL.md` 프론트매터를 기준으로 삼으세요.
 
@@ -209,7 +209,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -220,7 +220,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-출처: `.agents/hooks/core/keyword-detector.ts`(슬래시 명령 건너뛰기, 명시적 모드 이름 매칭), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, 그리고 `.agents/workflows/` 아래의 워크플로우 파일입니다. 모든 워크플로우에 모든 게이트가 있는 것은 아닙니다. `/orchestrate`는 검증 스크립트를, `/review`는 QA 리뷰를 실행하고, `/oma-mode`는 [judge](./glossary.md#judge)를 추가합니다.
+출처: `.agents/hooks/core/keyword-detector.ts`(슬래시 명령 건너뛰기, 명시적 모드 이름 매칭), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, 그리고 `.agents/workflows/` 아래의 워크플로우 파일입니다. 모든 워크플로우에 모든 게이트가 있는 것은 아닙니다. `/work`는 검증 스크립트를, `/review`는 QA 리뷰를 실행하고, `/oma-mode`는 [judge](./glossary.md#judge)를 추가합니다.
 
 ---
 
@@ -263,9 +263,9 @@ HUD는 `.claude/hooks/hud.ts`에서 Claude Code의 `statusLine` 훅 기능을 �
 슬래시 명령은 워크플로우를 시작합니다. 평범한 요청의 경우 oh-my-agent의 훅 시스템이 `.agents/hooks/core/triggers.json`의 키워드 테이블과 입력을 대조하며, 이 테이블은 `oma` 바이너리에 인라인되어 모든 벤더가 공유합니다. 11개 언어를 다룹니다 (한국어, 영어, 일본어, 중국어, 스페인어, 프랑스어, 독일어, 포르투갈어, 러시아어, 네덜란드어, 폴란드어).
 
 - **스킬 힌트** (예: "보안 감사 실행해줘") → 스킬 인젝터가 일치하는 스킬을 최대 3개까지 알려 줌. 이 안내는 권고 사항이며 워크플로우를 시작하지 않음
-- **지속 워크플로우** (`oma-mode`, `orchestrate`, `work`, `ultrawork`, `ralph`) → 프롬프트가 워크플로우의 명시적 이름을 쓸 때만 평문에서 시작 (예: `ultrawork: add rate limiting`)
+- **지속 워크플로우** (`oma-mode`, `work`, `ultrawork`) → 프롬프트가 워크플로우의 명시적 이름을 쓸 때만 평문에서 시작 (예: `ultrawork: add rate limiting`)
 - **그 밖의 모든 워크플로우** → 해당 `/command`로만 시작
-- **정보 요청 입력** (예: "orchestrate가 뭐야?") → 필터링, 워크플로우를 트리거하지 않음
+- **정보 요청 입력** (예: "ultrawork가 뭐야?") → 필터링, 워크플로우를 트리거하지 않음
 - **명시적 `/command`** → 중복 방지를 위해 훅이 감지 건너뜀
 - **활성 지속 워크플로우**는 "workflow done"이라고 말할 때까지 매 메시지마다 컨텍스트 재주입
 

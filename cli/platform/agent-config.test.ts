@@ -323,7 +323,10 @@ describe("loadExecutionProtocol — execution-protocol parity", () => {
       // (that dir is for human-facing deliverables: plans, bug reports, etc.),
       // nor to Serena's own memory dir (pinned to `.serena/memories`, which is
       // now knowledge-only).
-      expect(protocol).toContain(".agents/state/agent-runs/");
+      // Receipts moved to the per-project runtime state directory outside the
+      // repository; the protocol must not send agents to the old in-repo path.
+      expect(protocol).toContain("runtime state directory");
+      expect(protocol).not.toContain(".agents/state/agent-runs/");
       expect(protocol).not.toContain(".agents/results/progress-");
       expect(protocol).not.toContain(".agents/results/task-board");
       expect(protocol).not.toContain(".serena/memories/result-");
@@ -337,7 +340,8 @@ describe("loadExecutionProtocol — execution-protocol parity", () => {
     // contract applies to the native flow.
     const protocol = loadExecutionProtocol("claude", repoRoot);
     expect(protocol).toContain(".agents/state/memories");
-    expect(protocol).toContain(".agents/state/agent-runs/");
+    expect(protocol).toContain("runtime state directory");
+    expect(protocol).not.toContain(".agents/state/agent-runs/");
     expect(protocol).toContain("# Agent Result Contract");
   });
 

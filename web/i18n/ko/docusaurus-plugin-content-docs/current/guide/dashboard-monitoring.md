@@ -17,6 +17,8 @@ oh-my-agent은 멀티 에이전트 워크플로우 중 에이전트 활동을 �
 
 두 대시보드는 기본적으로 현재 디렉토리의 `.agents/state/memories/`를 감시합니다. 다른 프로젝트를 감시하려면 `--project-root <path>`를 전달하고, 조정 파일이 다른 위치에 있으면 `MEMORIES_DIR`을 설정하세요. 대시보드는 `.serena/memories/`로 자동 폴백하지 않습니다.
 
+[Orca](https://github.com/stablyai/orca) 안에서는 에이전트가 Orca 워커로 실행되고 `progress-*` 파일을 쓰지 않으므로, 이 대시보드에 표시할 내용이 없습니다. 대신 Orca의 워커 목록을 사용하세요([Orca 안에서](../core-concepts/parallel-execution.md#inside-orca) 참고).
+
 ### 터미널 대시보드
 
 ```bash
@@ -72,7 +74,7 @@ MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard web
 
 | 패인 | 실행 | 목적 |
 |:-----|:----|:--------|
-| 1. 메인 에이전트 | 호스트 CLI(`claude`, `codex`, `agy`, `qwen` 등)를 실행한 뒤 `/orchestrate` 또는 `/work` | 워크플로우 진행 |
+| 1. 메인 에이전트 | 호스트 CLI(`claude`, `codex`, `agy`, `qwen` 등)를 실행한 뒤 `/work` | 워크플로우 진행 |
 | 2. 대시보드 | `oma dashboard terminal`(또는 `oma dashboard web`) | 진행 상황을 지켜보기만 합니다. 조작 없이 자동으로 갱신됩니다 |
 | 3. 임시 명령 | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | 에이전트 상태 확인, 검증 실행, 통계 확인, 문제 디버깅 |
 

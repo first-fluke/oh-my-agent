@@ -64,11 +64,12 @@ describe("install manifest summary", () => {
     expect(summary.selectedSkills).toEqual(selected);
     expect(summary.installedSkills).toEqual([...selected].sort());
     expect(summary.unavailableSelectedSkills).toEqual([]);
-    // Presets with PM and QA carry oma-orchestration, so /orchestrate runs.
+    // The retired aliases are no longer listed.
     expect(
-      summary.workflows.find((item) => item.name === "orchestrate")
-        ?.availability,
-    ).toMatchObject({ available: true });
+      summary.workflows.some((item) =>
+        ["orchestrate", "ralph"].includes(item.name),
+      ),
+    ).toBe(false);
     expect(
       summary.workflows.find((item) => item.name === "docs")?.missingSkills,
     ).toContain("oma-docs");
@@ -115,8 +116,7 @@ describe("install manifest summary", () => {
     expect(summary.selectedSkills).toEqual(selected);
     expect(summary.installedSkills).toEqual([...selected, ...retained].sort());
     expect(
-      summary.workflows.find((item) => item.name === "orchestrate")
-        ?.missingSkills,
+      summary.workflows.find((item) => item.name === "work")?.missingSkills,
     ).not.toContain("oma-orchestration");
     expect(
       summary.workflows.find((item) => item.name === "docs")?.missingSkills,
