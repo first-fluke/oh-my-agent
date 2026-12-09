@@ -86,15 +86,22 @@ On Windows the installer hides Antigravity, Hermes, and Kimi, and the hook wrapp
 
 </details>
 
-The setup keeps your saved response language or detects it from the system. It asks which agent runtimes to wire up, capability providers, a browser MCP, a model preset, and a skill preset. **Choose `All` for the skill references used across every workflow**: domain presets omit some of those skills. Provider availability and task verification remain separate checks.
-
-Choose a preset explicitly when you want a domain's skills:
+The setup keeps your saved response language or detects it from the system. It asks for an **install preset** first, then lets you adjust the values it seeds: agent runtimes, capability providers, a browser MCP, a model preset, and skills. **Choose `All` for the skill references used across every workflow**: the role presets omit skills that belong to another role. Provider availability and task verification remain separate checks.
 
 ```bash
-oma install --preset frontend --yes
+oma install --preset engineer --yes
+oma install --preset researcher --yes
+oma install --preset marketing --yes
 ```
 
-This selects the nine frontend-preset skills. The installer still configures the runtime, providers, and shared workflow files, and retains previously installed skills. Custom selection is available in the interactive installer. See [preset values](./web/docs/getting-started/installation.md#presets) and [workflow dependencies](./web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
+| Preset | Choose it when the project is | Skills | Browser MCP | Code intelligence |
+|--------|-------------------------------|--------|-------------|-------------------|
+| **all** | Any project, or every workflow must work out of the box | Every skill in the registry | Existing prompt (Aside for a person, none under `--yes`/CI) | Serena |
+| **engineer** | A software repository: implementation, review, debugging, infrastructure, and repo workflow | architecture, backend, brainstorm, db, debug, design, dev-workflow, docs, explanation, frontend, mobile, observability, orchestration, pm, qa, refactor, scm, search, security, tf-infra, unslop | Existing prompt | Serena |
+| **researcher** | Literature, market, or document research and academic writing | academic-writing, explanation, hwp, market, pdf, scholar, scm, search, translation | None | Serena |
+| **marketing** | Market research, visual design, content production, and decks | design, image, market, pm, scm, slide, translation, unslop, video, voice | Chrome DevTools | Serena |
+
+A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applied by `oma update`; pass `--preset` again to override it (`oma update --preset <name>`, or `oma update mcp --preset <name>` for browsers alone). The legacy skill-only names (`fullstack`, `frontend`, `research`, `content`, ...) remain accepted and select only the skill axis; see the **Skill presets** table below. The interactive installer still lets you customize the seeded skill list. See [preset values](./web/docs/getting-started/installation.md#presets) and [workflow dependencies](./web/docs/getting-started/installation.md#workflows-that-need-skills-outside-a-preset).
 
 <details>
 <summary>What the installer also does by default</summary>
@@ -111,7 +118,7 @@ This selects the nine frontend-preset skills. The installer still configures the
 - Installs a **commit-msg guard** in `.githooks/` that rejects unlisted `Co-authored-by` addresses, and sets `git config --local core.hooksPath .githooks` when no other hooks are active. Set `scm.co_author.enforce_hook: false` to opt out.
 - `oma update` updates the `oma` CLI in the background (`auto_update_cli: false` or `OMA_SKIP_VERSION_CHECK=1` to stop it) and runs `uv tool upgrade serena-agent --prerelease=allow` (`serena.auto_update: false`).
 - With Serena in the default `bridge` mode, the first agent session that starts a shared Serena server registers a **cleanup timer** that stops idle shared Serena servers every 5 minutes (launchd `dev.oma.serena-daemon-gc`, systemd user timer `oma-serena-daemon-gc.timer`, or Windows scheduled task `OMA Serena Daemon GC`). Set `serena.mode: stdio` to skip the shared server and its timer. `oma uninstall` does not remove the timer.
-- Non-interactive runs (`-y`, `OMA_YES=1`, `CI=true`) use the `All` skill preset unless `--preset` selects another, plus `model_preset: auto` and Python as the backend language. They select no browser MCP (and skip the Aside install script) unless `mcp.devtools_browsers` already lists one.
+- Non-interactive runs (`-y`, `OMA_YES=1`, `CI=true`) use the `All` install preset unless `--preset` selects another (role bundle or legacy skill preset), plus `model_preset: auto` and Python as the backend language. They select no browser MCP (and skip the Aside install script) unless `mcp.devtools_browsers` already lists one.
 
 </details>
 

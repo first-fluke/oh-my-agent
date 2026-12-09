@@ -3,19 +3,26 @@ import type { DevToolsBrowser } from "../vendors/serena.js";
 
 // Aside is only a suggestion for a person at the prompt. Unattended
 // (--yes / CI) runs never opt into a browser MCP — or the Aside download it
-// triggers — unless a saved selection already asks for one.
+// triggers — unless a saved selection or a preset already asks for one.
 const INTERACTIVE_DEFAULT_BROWSERS: DevToolsBrowser[] = ["aside"];
 
 export async function promptDevToolsBrowsers(
   nonInteractive: boolean,
   cleanup: () => void,
   savedBrowsers?: DevToolsBrowser[],
+  presetBrowsers?: DevToolsBrowser[] | "default",
 ): Promise<DevToolsBrowser[]> {
+  const presetDefault =
+    presetBrowsers === "default" ? undefined : presetBrowsers;
+
   if (nonInteractive) {
-    return savedBrowsers ?? [];
+    return savedBrowsers ?? presetDefault ?? [];
   }
 
-  const defaultBrowsers = savedBrowsers ?? INTERACTIVE_DEFAULT_BROWSERS;
+  // A saved (possibly fine-tuned) selection wins over the preset so an
+  // override survives re-install; the preset only seeds a fresh install.
+  const defaultBrowsers =
+    savedBrowsers ?? presetDefault ?? INTERACTIVE_DEFAULT_BROWSERS;
 
   const selected = await p.multiselect({
     message: "Select browser MCP servers (Space to select, Enter to continue):",

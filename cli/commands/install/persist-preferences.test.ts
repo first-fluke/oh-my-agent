@@ -16,6 +16,9 @@ const { log } = vi.hoisted(() => ({
 vi.mock("@clack/prompts", () => ({ log }));
 
 const { persistInstallPreferences } = await import("./persist-preferences.js");
+const { getExistingInstallPreset } = await import(
+  "../../platform/install-preset-store.js"
+);
 const { readVendorsFromConfig } = await import(
   "../../platform/skills-installer.js"
 );
@@ -81,6 +84,37 @@ describe("persistInstallPreferences", () => {
       model_preset: "claude",
       vendors: ["codex", "claude"],
     });
+  });
+
+  it("persists the install preset for a later `oma update` re-apply", () => {
+    writeFileSync(
+      join(agents, "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\ntimezone: UTC\n",
+    );
+
+    persistInstallPreferences(root, { ...choices, installPreset: "engineer" });
+
+    const saved = parse(readFileSync(join(agents, "oma-config.yaml"), "utf8"));
+    expect(saved).toMatchObject({
+      language: "ko",
+      model_preset: "claude",
+      timezone: "UTC",
+      preset: "engineer",
+    });
+    expect(getExistingInstallPreset(root)).toBe("engineer");
+  });
+
+  it("leaves the preset key absent for an install without a bundle", () => {
+    writeFileSync(
+      join(agents, "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\n",
+    );
+
+    persistInstallPreferences(root, choices);
+
+    const saved = parse(readFileSync(join(agents, "oma-config.yaml"), "utf8"));
+    expect(saved).not.toHaveProperty("preset");
+    expect(getExistingInstallPreset(root)).toBeNull();
   });
 
   it("saves the provider choices from the install", () => {

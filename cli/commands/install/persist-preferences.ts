@@ -1,3 +1,4 @@
+import type { InstallPresetName } from "../../platform/install-presets.js";
 import type { CliVendor } from "../../types/index.js";
 import type { DevToolsBrowser } from "../../vendors/serena.js";
 import { saveDevToolsBrowsers } from "./browser-preferences.js";
@@ -13,6 +14,8 @@ export interface InstallPreferenceChoices {
   vendors: CliVendor[];
   devToolsBrowsers: DevToolsBrowser[];
   providers: ProviderSelection;
+  /** Absent for a legacy skill-only `--preset` or an explicit no-preset run. */
+  installPreset?: InstallPresetName | null;
 }
 
 /**
@@ -29,6 +32,7 @@ export function persistInstallPreferences(
     choices.language,
     choices.modelPreset,
     choices.vendors,
+    choices.installPreset,
   );
   saveProviders(installRoot, choices.providers);
 }

@@ -139,6 +139,11 @@ export interface OmaConfig {
   language: string;
   /** "auto" inherits vendor agent settings; otherwise a built-in or custom preset key. */
   model_preset: string;
+  /**
+   * Named install bundle chosen by `oma install --preset` (all | engineer |
+   * researcher | marketing). Absent keeps the per-axis prompt behavior.
+   */
+  preset?: string;
   /** Legacy spelling of `providers.free` (still read; migration 033 moves it). */
   free?: { base_url?: string; api_key_env?: string; model?: string };
   date_format?: "ISO" | "US" | "EU";

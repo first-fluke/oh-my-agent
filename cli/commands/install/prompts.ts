@@ -2,6 +2,13 @@ import { dirname } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
+import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
+import {
+  INSTALL_PRESET_NAMES,
+  INSTALL_PRESETS,
+  type InstallPreset,
+  type InstallPresetName,
+} from "../../platform/install-presets.js";
 import {
   CLI_SKILLS_DIR,
   type ExtensionVendor,
@@ -299,6 +306,79 @@ export async function promptVendors(
   }
 
   return selectedVendors as CliVendor[];
+}
+
+/**
+ * Ask which named bundle to install. This runs before the individual axis
+ * prompts so the preset answers them first and the user only fine-tunes what
+ * they want to change. A saved `preset:` key seeds a re-install; a fresh
+ * install pre-selects `all`, matching the unattended default.
+ */
+export async function promptInstallPreset(
+  installRoot: string,
+  cleanup: () => void,
+): Promise<InstallPresetName> {
+  const saved = getExistingInstallPreset(installRoot);
+  const selected = await p.select({
+    message: "Install preset?",
+    options: INSTALL_PRESET_NAMES.map((name) => ({
+      value: name,
+      label:
+        name === "all"
+          ? "All (recommended)"
+          : name.charAt(0).toUpperCase() + name.slice(1),
+      hint: INSTALL_PRESETS[name].description,
+    })),
+    initialValue: saved ?? "all",
+  });
+
+  if (p.isCancel(selected)) {
+    cleanup();
+    p.cancel("Cancelled.");
+    process.exit(0);
+  }
+
+  return selected as InstallPresetName;
+}
+
+/**
+ * Keep the preset's skill bundle as the default and let the user opt into a
+ * fine-tuned multiselect. Skipping the prompt is the common path; the
+ * override stays available.
+ */
+export async function promptPresetSkills(
+  preset: InstallPreset,
+  nonInteractive: boolean,
+): Promise<string[]> {
+  if (nonInteractive) return [...preset.skills];
+
+  const customize = await p.confirm({
+    message: `Customize these ${preset.skills.length} skills?`,
+    initialValue: false,
+  });
+  if (p.isCancel(customize)) {
+    p.cancel("Cancelled.");
+    process.exit(0);
+  }
+  if (!customize) return [...preset.skills];
+
+  const allSkills = getAllSkills();
+  const selected = await p.multiselect({
+    message: "Select skills:",
+    options: allSkills.map((s) => ({
+      value: s.name,
+      label: s.name,
+      hint: s.desc,
+    })),
+    initialValues: [...preset.skills],
+    required: false,
+  });
+
+  if (p.isCancel(selected)) {
+    p.cancel("Cancelled.");
+    process.exit(0);
+  }
+  return (selected as string[]) ?? [...preset.skills];
 }
 
 export async function promptProjectSkills(

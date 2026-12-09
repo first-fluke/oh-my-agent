@@ -25,7 +25,9 @@ const prompt = vi.hoisted(() => vi.fn());
 vi.mock("../../platform/browser-prompts.js", () => ({
   promptDevToolsBrowsers: prompt,
 }));
-vi.mock("@clack/prompts", () => ({ log: { success: vi.fn() } }));
+vi.mock("@clack/prompts", () => ({
+  log: { success: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
 let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-update-mcp-"));
@@ -52,6 +54,7 @@ it("saves selection and updates recorded vendors without downloading a release",
     expect.any(Boolean),
     expect.any(Function),
     undefined,
+    undefined,
   );
   expect(loadDevToolsBrowsers(root)).toEqual(["aside", "firefox"]);
   expect(existsSync(join(root, "test-home", ".hermes", "config.yaml"))).toBe(
@@ -70,11 +73,44 @@ it("saves selection and updates recorded vendors without downloading a release",
     expect.any(Boolean),
     expect.any(Function),
     ["aside", "firefox"],
+    undefined,
   );
   expect(loadDevToolsBrowsers(root)).toEqual([]);
   expect(
     JSON.parse(readFileSync(join(root, ".mcp.json"), "utf-8")).mcpServers,
   ).toEqual({});
+});
+
+it("seeds the browser bundle and persists an explicit install preset", async () => {
+  prompt.mockResolvedValue(["chrome"]);
+
+  await updateMcp({ yes: true, preset: "marketing" });
+
+  expect(prompt).toHaveBeenCalledWith(true, expect.any(Function), undefined, [
+    "chrome",
+  ]);
+  expect(loadDevToolsBrowsers(root)).toEqual(["chrome"]);
+  expect(
+    readFileSync(join(root, ".agents", "oma-config.yaml"), "utf-8"),
+  ).toContain("preset: marketing");
+});
+
+it("re-applies a saved install preset when no browser is stored", async () => {
+  writeFileSync(
+    join(root, ".agents", "oma-config.yaml"),
+    "language: ko\npreset: researcher\n",
+  );
+  prompt.mockResolvedValue([]);
+
+  await updateMcp({ yes: true });
+
+  expect(prompt).toHaveBeenCalledWith(
+    true,
+    expect.any(Function),
+    undefined,
+    [],
+  );
+  expect(loadDevToolsBrowsers(root)).toEqual([]);
 });
 
 it("does not change preferences when a vendor config is malformed", async () => {

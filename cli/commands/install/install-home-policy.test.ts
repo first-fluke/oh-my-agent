@@ -246,8 +246,9 @@ describe("install home policy", () => {
     delete process.env.CI;
     delete process.env.OMA_YES;
 
-    // Three providers, model preset, then project type.
+    // Install preset, three providers, then model preset.
     promptState.select
+      .mockResolvedValueOnce("all")
       .mockResolvedValueOnce("serena")
       .mockResolvedValueOnce("agentmemory")
       .mockResolvedValueOnce("native")

@@ -108,6 +108,8 @@ export const OmaConfigSchema = z
   .object({
     language: z.string().default("en"),
     model_preset: z.string().min(1),
+    /** Named install bundle; validated by `isInstallPresetName` at the reader. */
+    preset: z.string().min(1).optional(),
     free: z
       .object({
         base_url: z.string().min(1).optional(),

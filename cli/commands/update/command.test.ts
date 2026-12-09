@@ -69,6 +69,7 @@ describe("update command vendor flags", () => {
       global: undefined,
       all: undefined,
       vendor: undefined,
+      preset: undefined,
     });
   });
 
@@ -82,6 +83,7 @@ describe("update command vendor flags", () => {
       global: undefined,
       all: true,
       vendor: undefined,
+      preset: undefined,
     });
   });
 
@@ -101,6 +103,21 @@ describe("update command vendor flags", () => {
       global: undefined,
       all: undefined,
       vendor: "claude,qwen",
+      preset: undefined,
     });
+  });
+
+  it("passes --preset to update()", async () => {
+    await makeProgram().parseAsync([
+      "node",
+      "oma",
+      "update",
+      "--preset",
+      "marketing",
+    ]);
+
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({ preset: "marketing" }),
+    );
   });
 });
