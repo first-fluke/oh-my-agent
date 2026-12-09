@@ -340,7 +340,8 @@ describe("loadExecutionProtocol — execution-protocol parity", () => {
     // contract applies to the native flow.
     const protocol = loadExecutionProtocol("claude", repoRoot);
     expect(protocol).toContain(".agents/state/memories");
-    expect(protocol).toContain(".agents/state/agent-runs/");
+    expect(protocol).toContain("runtime state directory");
+    expect(protocol).not.toContain(".agents/state/agent-runs/");
     expect(protocol).toContain("# Agent Result Contract");
   });
 
