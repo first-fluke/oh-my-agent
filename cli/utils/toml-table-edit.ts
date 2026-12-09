@@ -100,13 +100,14 @@ function headerPattern(prefix: string): RegExp {
     .map((segment) => segment.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("\\s*\\.\\s*");
   return new RegExp(
-    `^\\s*\\[\\s*${segments}\\s*\\.\\s*("(?:[^"\\\\]|\\\\.)*")\\s*\\]\\s*(?:#.*)?$`,
+    `^\\s*\\[\\s*${segments}\\s*\\.\\s*("(?:[^"\\\\]|\\\\.)*"|'[^']*')\\s*\\]\\s*(?:#.*)?$`,
   );
 }
 
 function headerKey(line: string, pattern: RegExp): string | undefined {
   const quoted = pattern.exec(line)?.[1];
   if (!quoted) return undefined;
+  if (quoted.startsWith("'")) return quoted.slice(1, -1);
   try {
     const key: unknown = JSON.parse(quoted);
     return typeof key === "string" ? key : undefined;

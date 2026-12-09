@@ -195,6 +195,28 @@ describe("trustCodexOmaHooks", () => {
     );
   });
 
+  it("re-trusts a hook stored under a literal TOML key", () => {
+    const key = `${hooksPath}:stop:0:0`;
+    const header = `[hooks.state.'${key}']`;
+    writeFileSync(
+      configPath,
+      `${header}\ntrusted_hash = "sha256:old"\nenabled = true\n`,
+    );
+
+    const result = trustCodexOmaHooks({ configPath, hooksPath });
+
+    expect(result.trusted).toContain(key);
+    expect(readFileSync(configPath, "utf-8")).toContain(header);
+    expect(config().hooks.state[key]).toEqual({
+      enabled: true,
+      trusted_hash: codexHookHash(
+        "Stop",
+        undefined,
+        OMA_HOOKS.hooks.Stop[0]?.hooks[0] ?? {},
+      ),
+    });
+  });
+
   it("never overrides an untrusted project or a disabled hook", () => {
     writeFileSync(
       configPath,
