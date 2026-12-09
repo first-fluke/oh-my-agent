@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.8.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.8.0...cli-v25.8.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **opencode:** stop nested installs failing with Duplicate plugin ID ([#1123](https://github.com/first-fluke/oh-my-agent/issues/1123)) ([79cbaf2](https://github.com/first-fluke/oh-my-agent/commit/79cbaf2adc6265df19f28de6f41260d4aead162f))
+
 ## [25.8.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.7.0...cli-v25.8.0) (2026-12-09)
 
 
