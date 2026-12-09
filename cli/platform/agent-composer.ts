@@ -59,6 +59,9 @@ export interface AgentVariant {
   modelDefault: string;
   effortDefault?: string;
   maxTurnsDefault?: number;
+  /** Frontmatter written to every agent; an agent's `extra` overrides it. */
+  // biome-ignore lint/suspicious/noExplicitAny: Custom vendor-specific fields
+  extraDefault?: Record<string, any>;
   toolsDefault: string[] | string;
   protocolPath: string;
   agents: Record<string, AgentConfig>;
@@ -248,6 +251,9 @@ function buildMarkdownAgentFile(
   }
   if (frontmatter.skills && supportsSkillsFrontmatter(vendor)) {
     fm.skills = frontmatter.skills;
+  }
+  if (variant.extraDefault) {
+    Object.assign(fm, variant.extraDefault);
   }
   if (config.extra) {
     Object.assign(fm, config.extra);

@@ -5,6 +5,9 @@
   "modelDefault": "inherit",
   "effortDefault": "max",
   "maxTurnsDefault": 1000,
+  "extraDefault": {
+    "permissionMode": "yolo"
+  },
   "toolsDefault": [
     "read_file",
     "write_file",

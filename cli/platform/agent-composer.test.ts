@@ -686,10 +686,31 @@ describe("installVendorAgents — code-intelligence tools on other allowlist hos
       expect(frontmatter.maxTurns, file).toBe(1000);
       expect(frontmatter.reasoningEffort, file).toBe("max");
       expect(frontmatter.effort, file).toBeUndefined();
-      // Permissions stay as the session and the tool allowlist set them.
-      expect(frontmatter.permissionMode, file).toBeUndefined();
+      // Owner decision: no approval prompts. The tool allowlist is not
+      // widened and nothing is added to a deny list.
+      expect(frontmatter.permissionMode, file).toBe("yolo");
       expect(frontmatter.disallowedTools, file).toBeUndefined();
+      expect(frontmatter.tools, file).not.toBe("*");
+      expect(frontmatter.tools, file).not.toContain("*");
     }
+  });
+
+  it("keeps the Command Code QA and PM tool allowlists under yolo", () => {
+    const targetDir = makeTargetDir(otherProvider);
+    installVendorAgents(sourceDir, targetDir, "commandcode");
+
+    const qa = agentFrontmatter(targetDir, ".commandcode", "qa-reviewer");
+    expect(qa.permissionMode).toBe("yolo");
+    expect(qa.tools).toEqual(["read_file", "grep", "glob", "shell_command"]);
+    const pm = agentFrontmatter(targetDir, ".commandcode", "pm-planner");
+    expect(pm.permissionMode).toBe("yolo");
+    expect(pm.tools).toEqual([
+      "read_file",
+      "write_file",
+      "grep",
+      "glob",
+      "shell_command",
+    ]);
   });
 
   it.each([

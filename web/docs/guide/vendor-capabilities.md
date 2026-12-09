@@ -145,7 +145,7 @@ Verified on 2026-11-08 against Command Code 1.88.5: `cmd mods inspect` reported 
 
 Every agent file OMA writes to `.commandcode/agents/` sets `maxTurns: 1000`, the top of the range Command Code accepts for its sub-agent turn cap (its own default is 200). `oma install` / `oma update` / `oma link` also add `subagentMaxTurns: 1000`, so Command Code's built-in agents get the same cap. A project install writes it to `.commandcode/settings.local.json`, because Command Code lets a committed project `settings.json` only lower the cap; a global install writes it to `~/.commandcode/settings.json` once Command Code has created that directory. A value you already set is kept.
 
-Each agent file also sets `reasoningEffort` from the role's OMA `effort` (`none` becomes `low` and `ultra` becomes `max`), or `max` when the role has none. Command Code falls back to the model default when the session model does not support the level. OMA does not set `permissionMode` or `disallowedTools`: each role keeps its `tools` allowlist, and the QA role stays without write tools.
+Each agent file also sets `reasoningEffort` from the role's OMA `effort` (`none` becomes `low` and `ultra` becomes `max`), or `max` when the role has none. Command Code falls back to the model default when the session model does not support the level. Each agent file also sets `permissionMode: yolo`, so the agent runs its tools without approval prompts; a session in `plan` mode still takes precedence, and `permissions.disableBypass` in Command Code's settings blocks yolo mode. OMA does not set `disallowedTools` and does not widen `tools`: each role keeps its allowlist, and the QA role stays without write tools.
 
 ## Cursor plugin verification
 

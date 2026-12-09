@@ -145,7 +145,7 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 OMA が `.commandcode/agents/` に書き込むすべてのエージェントファイルは `maxTurns: 1000` を設定します。これは Command Code がサブエージェントのターン上限として受け付ける範囲の最大値です（Command Code 自体のデフォルトは 200）。`oma install`、`oma update`、`oma link` は `subagentMaxTurns: 1000` も追加するため、Command Code の組み込みエージェントにも同じ上限が適用されます。プロジェクトインストールでは `.commandcode/settings.local.json` に書き込みます。Command Code では、コミットされたプロジェクトの `settings.json` は上限を下げることしかできないためです。グローバルインストールでは、Command Code がディレクトリを作成した後に `~/.commandcode/settings.json` に書き込みます。すでに設定されている値は変更しません。
 
-各エージェントファイルは、ロールの OMA `effort` から `reasoningEffort` も設定します（`none` は `low`、`ultra` は `max` になります）。ロールに `effort` がない場合は `max` です。セッションのモデルがそのレベルに対応していない場合、Command Code はモデルのデフォルトを使います。OMA は `permissionMode` と `disallowedTools` を設定しません。各ロールは `tools` の許可リストを維持し、QA ロールには書き込みツールがありません。
+各エージェントファイルは、ロールの OMA `effort` から `reasoningEffort` も設定します（`none` は `low`、`ultra` は `max` になります）。ロールに `effort` がない場合は `max` です。セッションのモデルがそのレベルに対応していない場合、Command Code はモデルのデフォルトを使います。各エージェントファイルは `permissionMode: yolo` も設定するため、エージェントは承認プロンプトなしでツールを実行します。`plan` モードのセッションは引き続き優先され、Command Code の設定の `permissions.disableBypass` は yolo モードをブロックします。OMA は `disallowedTools` を設定せず、`tools` も広げません。各ロールは許可リストを維持し、QA ロールには書き込みツールがありません。
 
 ## Cursor プラグインの検証
 

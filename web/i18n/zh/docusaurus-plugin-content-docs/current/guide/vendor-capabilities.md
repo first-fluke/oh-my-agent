@@ -144,7 +144,7 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 OMA 写入 `.commandcode/agents/` 的每个智能体文件都会设置 `maxTurns: 1000`，这是 Command Code 为子智能体轮次上限接受的范围的最大值（Command Code 自身的默认值为 200）。`oma install`、`oma update` 和 `oma link` 还会添加 `subagentMaxTurns: 1000`，让 Command Code 的内置智能体获得相同的上限。项目安装会将其写入 `.commandcode/settings.local.json`，因为 Command Code 只允许已提交的项目 `settings.json` 调低该上限；全局安装会在 Command Code 创建目录之后将其写入 `~/.commandcode/settings.json`。您已设置的值会保留。
 
-每个智能体文件还会根据角色的 OMA `effort` 设置 `reasoningEffort`（`none` 变为 `low`，`ultra` 变为 `max`）；角色没有 `effort` 时为 `max`。会话模型不支持该级别时，Command Code 会回退到模型默认值。OMA 不设置 `permissionMode` 和 `disallowedTools`：每个角色保留自己的 `tools` 允许列表，QA 角色仍然没有写入工具。
+每个智能体文件还会根据角色的 OMA `effort` 设置 `reasoningEffort`（`none` 变为 `low`，`ultra` 变为 `max`）；角色没有 `effort` 时为 `max`。会话模型不支持该级别时，Command Code 会回退到模型默认值。每个智能体文件还会设置 `permissionMode: yolo`，因此智能体运行工具时不会出现审批提示；处于 `plan` 模式的会话仍然优先，Command Code 设置中的 `permissions.disableBypass` 会阻止 yolo 模式。OMA 不设置 `disallowedTools`，也不扩大 `tools`：每个角色保留自己的允许列表，QA 角色仍然没有写入工具。
 
 ## Cursor 插件验证 {#cursor-plugin-verification}
 

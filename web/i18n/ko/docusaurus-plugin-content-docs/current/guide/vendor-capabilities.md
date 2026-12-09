@@ -145,7 +145,7 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 OMA가 `.commandcode/agents/`에 쓰는 모든 에이전트 파일은 `maxTurns: 1000`을 설정합니다. Command Code가 서브에이전트 턴 한도로 허용하는 범위의 최댓값입니다(Command Code 자체 기본값은 200). `oma install` / `oma update` / `oma link`는 `subagentMaxTurns: 1000`도 추가하므로 Command Code의 내장 에이전트에도 같은 한도가 적용됩니다. 프로젝트 설치에서는 `.commandcode/settings.local.json`에 씁니다. Command Code에서 커밋된 프로젝트 `settings.json`은 한도를 낮출 수만 있기 때문입니다. 전역 설치에서는 Command Code가 디렉터리를 만든 뒤 `~/.commandcode/settings.json`에 씁니다. 이미 설정한 값은 그대로 둡니다.
 
-각 에이전트 파일은 역할의 OMA `effort`에서 `reasoningEffort`도 설정합니다(`none`은 `low`, `ultra`는 `max`가 됩니다). 역할에 `effort`가 없으면 `max`입니다. 세션 모델이 해당 수준을 지원하지 않으면 Command Code는 모델 기본값을 사용합니다. OMA는 `permissionMode`와 `disallowedTools`를 설정하지 않습니다. 각 역할은 `tools` 허용 목록을 유지하고, QA 역할에는 쓰기 도구가 없습니다.
+각 에이전트 파일은 역할의 OMA `effort`에서 `reasoningEffort`도 설정합니다(`none`은 `low`, `ultra`는 `max`가 됩니다). 역할에 `effort`가 없으면 `max`입니다. 세션 모델이 해당 수준을 지원하지 않으면 Command Code는 모델 기본값을 사용합니다. 각 에이전트 파일은 `permissionMode: yolo`도 설정하므로 에이전트는 승인 프롬프트 없이 도구를 실행합니다. `plan` 모드인 세션은 여전히 우선하며, Command Code 설정의 `permissions.disableBypass`는 yolo 모드를 차단합니다. OMA는 `disallowedTools`를 설정하지 않고 `tools`도 넓히지 않습니다. 각 역할은 허용 목록을 유지하고, QA 역할에는 쓰기 도구가 없습니다.
 
 ## Cursor 플러그인 검증 {#cursor-plugin-verification}
 
