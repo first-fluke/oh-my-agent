@@ -37,7 +37,7 @@ const WARMUP_RUNS = 3;
 const P95_SLO_MS = 1500;
 
 const STDIN_PAYLOAD = JSON.stringify({
-  prompt: "orchestrate this",
+  prompt: "ultrawork this",
   cwd: REPO_ROOT,
 });
 

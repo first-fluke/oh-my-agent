@@ -18,7 +18,7 @@ Consult 1-3 agents when:
 - tradeoffs are real but bounded
 - specific specialist input is needed
 
-Typical pairings (agent ids, not skill names — see the mapping table in `.agents/workflows/orchestrate.md`):
+Typical pairings (agent ids, not skill names — see the role table in `.agents/skills/_shared/core/vendor-detection.md`):
 - `pm`: business constraints, scope, product priorities
 - `backend`: service/API/domain concerns
 - `db`: data ownership, schema, consistency

@@ -12,12 +12,14 @@ disable-model-invocation: true
 
 ## Agent execution evidence
 
-Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing the QA/REFINE artifacts; code changes after verification require fresh checks.
+Follow `.agents/skills/_shared/core/execution-policy.md` and `.agents/skills/_shared/runtime/result-contract.md`. Include QA and REFINE task IDs in the plan. For each native agent, begin a run, record checks, and finalize its structured result; an Orca worker does the same for its own run. For CLI dispatch, pass `--task-id` and use the injected run identity. Complete phase logs before finalizing the QA/REFINE artifacts; code changes after verification require fresh checks.
 
 ## Vendor Detection
 
 Before starting, determine your runtime environment by following `.agents/skills/_shared/core/vendor-detection.md`.
 The detected runtime vendor and each agent's target vendor determine how agents are spawned in Phase 2 (IMPL), Phase 3 (VERIFY), Phase 4 (REFINE), and Phase 5 (SHIP).
+
+**Inside an Orca session**, step 2 of that file's Dispatch Rule applies to every dispatch in this workflow: each implementation agent, each reviewer, and the Refactor Agent is its own Orca worker (`orca orchestration worker-start --agent <vendor>`). The `Native`, `Claude-native`, and `CLI fallback` lines in the phases below describe the paths outside Orca. A worker's spec carries the same prompt, names the oma role and its skill, and has the worker run `oma agent begin`/`verify`/`finish` for its plan task; a reviewer's spec also says "do not edit files". After starting workers, end the turn: Orca wakes this session when one sends `worker_done` or asks a question. Do not poll `progress-*` files or `oma agent status` for Orca workers.
 
 ---
 
@@ -27,9 +29,10 @@ Every review step in this workflow (the 10 reviews in `.agents/workflows/ultrawo
 
 **One review = one fresh reviewer subagent.** The main session is the coordinator: it dispatches each review, waits for its verdict, and aggregates verdicts into the phase's `result-*.md` and `session-ultrawork.md`. For each review:
 
-1. **Resolve the reviewer's target vendor** per the Per-Agent Dispatch rules (`.agents/oma-config.yaml`). Use the native subagent path when `target_vendor === current_runtime_vendor`; otherwise use `oma agent spawn` for that reviewer.
+1. **Resolve the reviewer's target vendor** per the Per-Agent Dispatch rules (`.agents/oma-config.yaml`), then follow the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker inside an Orca session; otherwise the native subagent path when `target_vendor === current_runtime_vendor`; otherwise `oma agent spawn` for that reviewer.
 2. **Build the reviewer prompt from the isolation contract only** (`multi-review-protocol.md` → CCR Mandate): the durable artifacts under review *referenced by path* (git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, test/lint output) plus a pointer to that single review's guide section in `.agents/workflows/ultrawork/resources/multi-review-protocol.md`. Do **NOT** paste this session's conversation history, the implementation agent's reasoning, or any prior review's verdict into the prompt.
 3. **Dispatch one reviewer per review.**
+   - Orca worker: `orca orchestration worker-start --spec-file <review-spec-file> --worktree current --agent <vendor>`, with the same prompt as the spec plus "do not edit files". A worker is a separate session, so it meets the isolation contract.
    - Claude-native: `Agent(subagent_type="qa-reviewer", prompt="CCR <review name> ONLY. Inputs (read fresh, assume no prior context): <artifact paths>. Guide: read <that review's section> in .agents/workflows/ultrawork/resources/multi-review-protocol.md. Write a structured verdict to memory.", run_in_background=true)` — multiple such calls in one message run in parallel, each in its own isolated context.
    - CLI fallback: `oma agent spawn qa <review-prompt-file> {sessionId} --task-id {review_task.id} -w {workspace}`
 4. **Collect** each reviewer's structured verdict from memory and fold it into the phase's `result-*.md` and `session-ultrawork.md`.
@@ -104,8 +107,9 @@ Evaluate [the canonical PLAN_GATE](ultrawork/resources/phase-gates.md#plan_gate)
 Spawn Implementation Agents (Backend/Frontend/Mobile) in parallel.
 
 #### Per-Agent Dispatch
-Dispatch each agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: the runtime's native role subagent when the agent's target vendor is the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
+Dispatch each agent by the Dispatch Rule in `.agents/skills/_shared/core/vendor-detection.md`: an Orca worker when this session runs inside Orca; otherwise the runtime's native role subagent when the agent's target vendor is the current runtime and that native path is verified, otherwise `oma agent spawn` for that agent only.
 
+- **Orca worker**: one `orca orchestration worker-start --agent <vendor>` per implementation role, in separate workspaces when roles edit the same files.
 - **Native**: one call per implementation role (`backend-engineer`, `frontend-engineer`, `mobile-engineer`) with the prompt "Implement <domain> tasks per plan. IMPORTANT: Follow .agents/skills/_shared/core/context-loading.md rules." plus its task description, API contracts, and relevant context.
 - **CLI fallback**:
 
@@ -208,7 +212,7 @@ Evaluate [the canonical VERIFY_GATE](ultrawork/resources/phase-gates.md#verify_g
 
 > **Review Loop termination conditions** (OR, whichever fires first wins):
 > 1. Gate failure count has reached the configured maximum iterations (default: 5 total VERIFY + REFINE cycles). Do not start another cycle.
-> 2. Session cost cap exceeded: `oma agent spawn` enforces `session.quota_cap` mechanically — when the cap is exceeded it prints the quota message and refuses the spawn with a `[session-cost] Quota cap exceeded` error (no cap configured → spawns proceed normally). If a spawn is rejected that way, stop the loop immediately, save all current step results, and report to the user that the loop was terminated early due to quota.
+> 2. Session cost cap exceeded: `oma agent spawn` enforces `session.quota_cap` mechanically — when the cap is exceeded it prints the quota message and refuses the spawn with a `[session-cost] Quota cap exceeded` error (no cap configured → spawns proceed normally). If a spawn is rejected that way, stop the loop immediately, save all current step results, and report to the user that the loop was terminated early due to quota. The cap counts `oma agent spawn` runs only; it does not limit Orca workers.
 >
 > If neither condition is met, return to Step 4 and continue.
 

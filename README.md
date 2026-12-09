@@ -165,7 +165,7 @@ For larger work, choose a workflow whose referenced skills are installed. `/oma-
 
 ## Meet the team
 
-Your own agent leads the team. In `/work` (and its deprecated alias `/orchestrate`) and `/ultrawork` it hands each job to the right specialist, which runs as its own subagent. `/plan`, `/architecture` and `/docs` run in your current session with that role's skill, and `/review` and `/debug` call in their specialist for large scopes. When a role is on another vendor's CLI, `oma agent spawn` runs it there.
+Your own agent leads the team. In `/work` and `/ultrawork` it hands each job to the right specialist, which runs as its own subagent. `/plan`, `/architecture` and `/docs` run in your current session with that role's skill, and `/review` and `/debug` call in their specialist for large scopes. When a role is on another vendor's CLI, `oma agent spawn` runs it there. Inside [Orca](https://github.com/stablyai/orca), every specialist runs as an Orca worker instead, on whichever vendor the role is configured for.
 
 | Your specialist | Carries | Call them with | Leaves behind |
 |---|---|---|---|
@@ -200,7 +200,7 @@ The infra engineer (`tf-infra-engineer`) is told to ask before any destructive o
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/work` loads an existing `plan-*.json` (or creates one via PM if none exists), spawns engineers tier by tier in parallel, verifies tasks, and runs QA review/fix loops (`/orchestrate` is a deprecated alias of `/work`). `/ultrawork` adds five gated phases with isolated reviews at every stage. Skip any stage you don't need; every stage also works on its own.
+Each step hands a file to the next. `/brainstorm` saves a design that `/plan` reads, and `/plan` writes a plan in which every task has an agent, dependencies, acceptance criteria and a check command. `/work` loads an existing `plan-*.json` (or creates one via PM if none exists), spawns engineers tier by tier in parallel, verifies tasks, and runs QA review/fix loops. `/ultrawork` adds five gated phases with isolated reviews at every stage. Skip any stage you don't need; every stage also works on its own.
 
 **Which workflow should run the team?**
 
@@ -208,13 +208,13 @@ Each step hands a file to the next. `/brainstorm` saves a design that `/plan` re
 |---|---|---|
 | To state a goal and let oma drive | `/oma-mode` | Picks the route, runs it without asking which to use, and continues until a fresh-context judge passes every completion criterion; stops with a partial report when criteria are blocked or after 5 iterations |
 | Just a plan | `/plan` | A plan file for multi-area work, or a direct recommendation for small work |
-| A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 5 cycles). `/orchestrate` is a deprecated alias |
+| A feature that spans several areas, or to run an existing `/plan` file | `/work` | Loads an existing `plan-*.json` or creates one via PM, spawns engineers tier by tier in parallel, verifies each task's checks (up to 3 attempts), and runs QA review/fix loops (CRITICAL and HIGH findings, up to 5 cycles) |
 | The same build with a review at every stage | `/ultrawork` | Five gated phases (PLAN, IMPL, VERIFY, REFINE, SHIP) with 10 reviews across 15 steps; every review runs in a fresh reviewer session |
 | The team on a timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | One Markdown log per run in `~/.oma/schedule/runs/<id>/` |
 
 A slash command starts a workflow. A plain request does not, but on runtimes with a prompt hook it still gets a skill hint: keyword banks in up to 11 languages match the prompt and point your agent at the matching skills ("run a security audit" brings in `oma-qa`). The hint is advisory, and keywords inside code blocks are ignored.
 
-`/oma-mode`, `/work`, `/ultrawork`, `/ralph` and `/orchestrate` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times or 2 hours) until you say **"workflow done"**. These five are the only workflows a plain sentence can start, and only by name.
+`/oma-mode`, `/work` and `/ultrawork` are **persistent** when you invoke them by name, as a slash command or in plain text ("ultrawork: add rate limiting"). The agent is then sent back to work when it tries to stop early (up to 5 times or 2 hours) until you say **"workflow done"**. These three are the only workflows a plain sentence can start, and only by name.
 
 **Measured, with caveats.** In the [benchmark](./benchmarks/README.md) (one prompt, Claude Code with five different add-on setups including plain, `claude-opus-4-6`, one build each), oma scored 80.6 against 70.7 for plain Claude Code, at 1.7x the cost ($4.04 vs $2.37) and 1.8x the time.
 
@@ -232,9 +232,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/docs` | Finds broken doc references and proposes patches for docs a diff touched |
 | `/explain` | Turns a diff, PR, branch, or topic into a self-contained interactive HTML explainer |
 | `/oma-mode` | Takes a goal, picks the route, runs it, and continues until the goal is met or a limit is reached (persistent) |
-| `/orchestrate` | Deprecated alias of `/work` (persistent) |
 | `/plan` | Breaks a feature into prioritized tasks with API contracts |
-| `/ralph` | Deprecated alias of `/oma-mode` (persistent) |
 | `/recap` | Summarizes your AI conversation history for a day or period |
 | `/review` | Reviews security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA), and code quality |
 | `/schedule` | Registers an agent job that runs on a recurring interval |
@@ -339,7 +337,7 @@ These pipelines report a missing source or vendor key instead of silently return
 
 | Hook | What it does | Off switch / limit |
 |---|---|---|
-| Keyword start | Starts `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` or `/ralph` when a plain request names it | Questions, pasted text and code blocks are skipped |
+| Keyword start | Starts `/oma-mode`, `/work` or `/ultrawork` when a plain request names it | Questions, pasted text and code blocks are skipped |
 | Skill injector | Points your agent at the right skills for the prompt | Paused while a persistent workflow is active |
 | Stop gate | Sends a persistent workflow back to work; with `oma goal set --gate test`, the stop is allowed when that script exits 0 within 25 s | Say "workflow done"; it also releases after 5 blocks or 2 hours |
 | Refactor guard | At stop, flags edited files over 500 lines for `refactor-engineer` | Opt-in: `refactor_guard.enabled` |

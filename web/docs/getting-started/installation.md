@@ -142,7 +142,7 @@ still need their own checks.
 Every preset copies the workflow and agent definitions. Commands and prompts are
 exposed only for workflows whose required skills are available. For example, a
 fresh frontend installation leaves `/docs` unavailable because it lacks
-`oma-docs`, while `/orchestrate`, `/work`, and `/ultrawork` are
+`oma-docs`, while `/work` and `/ultrawork` are
 available: the preset's PM, QA, and orchestration skills satisfy their entry
 requirements. The role bundles follow the same rule: a fresh `engineer`
 installation satisfies `/docs`, `/explain`, and `/security`, a fresh
@@ -153,7 +153,7 @@ skill without switching to `all`.
 
 | Workflow | Required entry skills | Presets that include them |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | none | every preset |
+| `/oma-mode` | none | every preset |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/orchestrate` | oma-orchestration, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all, engineer |
@@ -168,7 +168,7 @@ skill without switching to `all`.
 | `/scm` | oma-scm | every preset |
 
 Branch-specific references remain advisory. For example, `/convert` chooses PDF,
-HWP, or video tools after inspecting its input; `/ralph` and `/ultrawork` can need
+HWP, or video tools after inspecting its input; `/oma-mode` and `/ultrawork` can need
 `oma-refactor` for a refactoring branch. These references are not unconditional
 entry requirements.
 

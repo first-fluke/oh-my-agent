@@ -203,7 +203,7 @@ follow the project and note the conflict once.
 When Korean text will be consumed by another agent rather than by a person
 (subagent prompts, intermediate result files, handoff summaries), apply `KO-1`
 through `KO-3` before handing it off. Quality loss compounds at every hop in
-`orchestrate`, `ultrawork`, and `ralph`, and a dropped particle in a stage-1
+`work`, `ultrawork`, and `oma-mode`, and a dropped particle in a stage-1
 prompt becomes a wrong decision in stage 3.
 
 Internal status keywords, workflow markers, and log levels stay in English per

@@ -85,6 +85,12 @@ export interface AgentRun {
   evidenceRepair?: boolean;
   agentId: string;
   vendor: string;
+  /**
+   * Vendor of the session that ran `oma agent begin` for a `native` run. A
+   * worker on another vendor than its coordinator (an Orca worker) begins its
+   * own run, so this names the vendor that did the work.
+   */
+  runtimeVendor?: string;
   runnerPid?: number;
   workspace: string;
   artifactRoot: string;
@@ -130,6 +136,7 @@ export const RunSchema = z.object({
   evidenceRepair: z.boolean().optional(),
   agentId: z.string().min(1),
   vendor: z.string().min(1),
+  runtimeVendor: z.string().min(1).optional(),
   runnerPid: z.number().int().positive().optional(),
   workspace: z.string().min(1),
   artifactRoot: z.string().min(1),
@@ -321,6 +328,7 @@ export function beginAgentRun(args: {
   sessionId: string;
   taskId: string;
   vendor: string;
+  runtimeVendor?: string;
   managed?: boolean;
   dispatch?: AgentRun["dispatch"];
   resumedFrom?: string;
@@ -353,6 +361,7 @@ export function beginAgentRun(args: {
       args.taskId,
     agentId: args.agentId,
     vendor: args.vendor,
+    ...(args.runtimeVendor ? { runtimeVendor: args.runtimeVendor } : {}),
     runnerPid: args.managed ? process.pid : undefined,
     workspace: resolve(args.workspace),
     artifactRoot: resolve(args.root),

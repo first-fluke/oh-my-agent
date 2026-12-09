@@ -30,9 +30,9 @@ function writeMiniCorpus(): string {
         expected: "ultrawork",
       },
       {
-        prompt: "랄프로 끝까지 해줘.",
-        lang: "ko",
-        expected: "ralph",
+        prompt: "Switch to work mode for this refactor.",
+        lang: "en",
+        expected: "work",
       },
       {
         prompt: "Review my code before I open the PR.",
@@ -41,7 +41,7 @@ function writeMiniCorpus(): string {
         note: "review prose does not force-start a workflow",
       },
       {
-        prompt: "I read the ralph.md file to understand the workflow.",
+        prompt: "I read the ultrawork.md file to understand the workflow.",
         lang: "en",
         expected: null,
         note: "artifact reference, not a run request",
@@ -81,9 +81,9 @@ describe("triggers end-to-end (real keyword-detector, mini-corpus)", () => {
     expect(outcome.detected).toBeNull();
   });
 
-  it("suppresses a ralph.md artifact reference (RC3 technical-reference guard)", async () => {
+  it("suppresses an ultrawork.md artifact reference (RC3 technical-reference guard)", async () => {
     const outcome = await detectOne({
-      prompt: "I read the ralph.md file to understand the workflow.",
+      prompt: "I read the ultrawork.md file to understand the workflow.",
       lang: "en",
       expected: null,
     });
@@ -128,13 +128,13 @@ describe("triggers end-to-end (real keyword-detector, mini-corpus)", () => {
       truePositives: 1,
       recall: 1,
     });
-    expect(
-      report.perWorkflow.find((w) => w.workflow === "ralph"),
-    ).toMatchObject({
-      support: 1,
-      truePositives: 1,
-      recall: 1,
-    });
+    expect(report.perWorkflow.find((w) => w.workflow === "work")).toMatchObject(
+      {
+        support: 1,
+        truePositives: 1,
+        recall: 1,
+      },
+    );
   });
 
   it("keeps L1 session writes out of the caller's OMA_STATE_HOME and restores it", async () => {

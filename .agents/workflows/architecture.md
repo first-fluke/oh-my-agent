@@ -92,7 +92,7 @@ Requirements:
 For cross-cutting decisions, read:
 - `.agents/skills/oma-architecture/resources/stakeholder-synthesis.md`
 
-Consult only the agents that matter to the decision (agent ids per the mapping table in `.agents/workflows/orchestrate.md`):
+Consult only the agents that matter to the decision (agent ids per the role table in `.agents/skills/_shared/core/vendor-detection.md`):
 - `pm` for business scope and priorities
 - `backend` for service/API/domain tradeoffs
 - `db` for data ownership and consistency

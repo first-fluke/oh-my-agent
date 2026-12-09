@@ -73,12 +73,12 @@ describe("runStandaloneHookScript — opencode-family identities", () => {
       cwd: root,
       rawStdin: JSON.stringify({
         hook_event_name: "UserPromptSubmit",
-        prompt: "orchestrate: say hi",
+        prompt: "ultrawork: say hi",
         cwd: root,
         sessionId: "s1",
       }),
     });
-    expect(prompt.output).toContain("[OMA WORKFLOW: ORCHESTRATE]");
+    expect(prompt.output).toContain("[OMA WORKFLOW: ULTRAWORK]");
     expect(JSON.parse(prompt.output)).toMatchObject({
       hookSpecificOutput: { hookEventName: "UserPromptSubmit" },
     });

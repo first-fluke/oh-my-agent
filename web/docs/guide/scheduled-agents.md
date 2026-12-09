@@ -38,17 +38,19 @@ oma selects the available backend automatically. You do not configure this manua
 
 ---
 
-## Comparison: schedule vs ralph vs Claude /loop
+## Comparison: schedule vs oma-mode vs Claude /loop
 
 These three features are sometimes confused because they all involve "running again later." They are different concepts.
 
 | Feature | Trigger | Scope | Survives vendor restart? |
 |---|---|---|---|
 | `oma schedule` | Time-based (cron) | Cross-vendor, OS-level | Yes — OS scheduler fires even when no vendor runtime is open |
-| `ralph` | Completion-based (Stop hook loop) | Cross-vendor | Only while the current session is active; ralph is a "keep going until done" loop, not a timer |
+| `oma-mode` | Completion-based (Stop hook loop) | Cross-vendor | Only while the current session is active; oma-mode is a "keep going until done" loop, not a timer |
 | Claude Code `/loop` | Time-based (in-process cron) | Claude runtime only | No — only fires while Claude Code is running |
 
-Use `schedule` when you want a job to run at 9 AM every weekday. Use `ralph` when you want an agent to keep iterating until it meets a quality bar. Use `/loop` only when you are already inside Claude Code and do not need cross-vendor portability.
+Use `schedule` when you want a job to run at 9 AM every weekday. Use `oma-mode` when you want an agent to keep iterating until it meets a quality bar. Use `/loop` only when you are already inside Claude Code and do not need cross-vendor portability.
+
+Inside [Orca](https://github.com/stablyai/orca), `orca automations` schedules agent runs in Orca itself. `oma schedule` still works there and prints a hint on stderr that points to it, because an `oma schedule` job runs `oma agent spawn` from the OS scheduler, outside Orca.
 
 ---
 

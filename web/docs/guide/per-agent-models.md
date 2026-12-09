@@ -560,7 +560,7 @@ provider needs login or a subscription.
 
 > **Persistent-workflow note:** opencode's `session.idle` event (its nearest
 > analog to the Claude `Stop` hook) is notification-only and cannot block the
-> session from ending. Persistent workflows (orchestrate / work / ultrawork)
+> session from ending. Persistent workflows (oma-mode / work / ultrawork)
 > therefore run with **degraded Stop semantics** under opencode — workflow
 > reinforcement happens on the next message rather than by holding the session
 > open.

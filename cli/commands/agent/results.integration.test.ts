@@ -186,6 +186,38 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
     });
   }, 60_000);
 
+  it("records the vendor of the session that begins a native run", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
+    roots.push(root);
+    writeTestPlan(root);
+    // An Orca worker on Codex begins its own run under a Claude coordinator.
+    const begin = spawnSync(
+      "bun",
+      [
+        cli,
+        "agent",
+        "begin",
+        "qa-reviewer",
+        "T1",
+        "s1",
+        "--project-root",
+        root,
+      ],
+      {
+        cwd: root,
+        encoding: "utf8",
+        timeout: 20_000,
+        env: { ...process.env, OMA_RUNTIME_VENDOR: "codex" },
+      },
+    );
+    expect(begin.status, begin.stderr).toBe(0);
+    const { runId } = JSON.parse(begin.stdout);
+    expect(readAgentRun(root, runId)).toMatchObject({
+      vendor: "native",
+      runtimeVendor: "codex",
+    });
+  }, 60_000);
+
   it("records real checks through Commander and invalidates completion after source edits", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
     roots.push(root);

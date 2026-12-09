@@ -27,7 +27,7 @@ Design a minimal, auditable sequence tailored to this goal rather than forcing a
 3. **Decompose into atomic, independently landable units.** Each unit has:
    - a single clear outcome and bounded file scope;
    - a non-emitting check that leaves the repository green when the unit finishes;
-   - an execution mode: **Skill** (one specialist owner) by default, or `orchestrate` only when units sit across verified independent seams.
+   - an execution mode: **Skill** (one specialist owner) by default, or `work` only when units sit across verified independent seams.
 4. **Keep a decision audit trail.** Record each sequence decision, tested hypothesis, and pivot reason in `session-oma-mode-{sessionId}.md`. For material boundary or architecture pivots, emit a decision event with `oma state emit "decision.made"` (a failed emit never blocks the work).
 
 Copy the designed units into the host task list in execution order (per `oma-mode.md` Step 4), ending with the Step 5 judgment item.
@@ -38,7 +38,7 @@ Copy the designed units into the host task list in execution order (per `oma-mod
 
 1. **Prove Unit 1 before expanding scope.** Run the highest-risk unknown or harness unit first through **Skill** (or read-only probe when no edit is needed).
 2. **Re-plan on a disproved hypothesis.** If a unit falsifies an assumption, stop expanding downstream units, record what was learned and the revised sequence in `session-oma-mode-{sessionId}.md`, append the updated units to the task list, and continue. Never push bulk changes through on top of a broken assumption.
-3. **Land one verified unit at a time.** Verify each unit's check before starting the next dependent unit. Never split tightly coupled code across parallel owners; escalate to `orchestrate` only for units whose contract and seam are already proven.
+3. **Land one verified unit at a time.** Verify each unit's check before starting the next dependent unit. Never split tightly coupled code across parallel owners; escalate to `work` only for units whose contract and seam are already proven.
 4. **Hand off to the independent judge.** Once the planned units complete (or hit a real blocker), return to `oma-mode.md` Step 5 so the fresh-context judge verifies all Step 1 criteria unchanged.
 
 ---

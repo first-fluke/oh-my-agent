@@ -262,7 +262,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -389,7 +388,7 @@ oma dashboard web
 
 ### 5. 워크플로우 설치
 
-`installWorkflows()`가 모든 워크플로우 파일을 `.agents/workflows/`에 복사합니다. `/orchestrate`, `/work`, `/ultrawork`, `/plan` 등의 정의가 여기에 해당합니다. 전체 목록은 [워크플로우](../core-concepts/workflows.md)를 참고하세요. 이와 함께 `installHooks()`, `installAgents()`, `installRules()`가 훅, 에이전트 정의, 규칙 소스를 `.agents/`에 복사합니다.
+`installWorkflows()`가 모든 워크플로우 파일을 `.agents/workflows/`에 복사합니다. `/work`, `/ultrawork`, `/plan` 등의 정의가 여기에 해당합니다. 전체 목록은 [워크플로우](../core-concepts/workflows.md)를 참고하세요. 이와 함께 `installHooks()`, `installAgents()`, `installRules()`가 훅, 에이전트 정의, 규칙 소스를 `.agents/`에 복사합니다.
 
 ### 6. 설정 설치
 

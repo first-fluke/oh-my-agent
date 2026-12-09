@@ -219,6 +219,27 @@ The `--vendor` flag always wins. If no flag is provided, the system checks `agen
 
 ---
 
+## Inside Orca {#inside-orca}
+
+Inside [Orca](https://github.com/stablyai/orca), oma keeps the content of a run (roles, plans, review and judge rules, evidence receipts) and Orca runs the workers. A session counts as an Orca session when its environment has `ORCA_CLI_COMMAND` or `ORCA_TERMINAL_HANDLE`, which Orca sets for every agent it launches. No oma config key selects this path.
+
+| What | Outside Orca | Inside Orca |
+|---|---|---|
+| Dispatch | Native subagent when the vendor matches, otherwise `oma agent spawn` | Every agent is an Orca worker: `orca orchestration worker-start --agent <vendor>`, with `--model` and `--effort` when the config pins a model. Any vendor Orca has installed can run a role |
+| Task state | `task-board-*.md` and `progress-*.md` files | Orca Tasks created with `orca orchestration task-create --deps` |
+| Waiting | Completion notifications, or polling `oma agent status` and progress files | The coordinator ends its turn; Orca wakes it when a worker sends `worker_done` or asks a question. No polling |
+| Live view | `oma dashboard` | Orca's own worker list |
+| Evidence | `oma agent begin`/`verify`/`finish` receipts | Unchanged. Each worker runs those commands itself, and the receipt records the worker's vendor |
+| Read-only reviewers | `oma agent spawn --read-only` | By instruction only: the worker's spec says "do not edit files" |
+| Cost and time caps | `session.quota_cap`, `session.execution` | Not applied. Both count `oma agent spawn` runs only |
+| Schedules | `oma schedule` | `orca automations`; `oma schedule` prints a hint that points there |
+
+Two things stay on `oma agent spawn` inside Orca: `oma agent batch` worklists, and agents under `model_preset: free`, because FreeLLMAPI routing exists only in the spawn path.
+
+The agent reads the worker procedure from `orca skills get orchestration` at run time, so it follows the installed Orca version. The rule itself is in `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
+
+---
+
 ## Vendor-specific spawn methods
 
 The spawn mechanism varies by IDE/CLI:
@@ -400,5 +421,5 @@ oma dashboard terminal
 - [Dashboard monitoring](../guide/dashboard-monitoring.md)
 - [Multi-agent project guide](../guide/multi-agent-project.md)
 - [Per-agent models](../guide/per-agent-models.md)
-- [The /orchestrate workflow](./workflows.md#orchestrate)
+- [The /work workflow](./workflows.md#work)
 - [CLI commands reference](../cli-interfaces/commands.md)

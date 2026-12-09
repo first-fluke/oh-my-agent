@@ -262,7 +262,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -389,7 +388,7 @@ The installer downloads the latest release tarball from the oh-my-agent GitHub r
 
 ### 5. Workflow installation
 
-`installWorkflows()` copies every workflow file to `.agents/workflows/`, such as the definitions for `/orchestrate`, `/work`, `/ultrawork`, and `/plan`. See [Workflows](../core-concepts/workflows.md) for the full list. Alongside it, `installHooks()`, `installAgents()`, and `installRules()` copy the hook, agent definition, and rule sources into `.agents/`.
+`installWorkflows()` copies every workflow file to `.agents/workflows/`, such as the definitions for `/work`, `/ultrawork`, and `/plan`. See [Workflows](../core-concepts/workflows.md) for the full list. Alongside it, `installHooks()`, `installAgents()`, and `installRules()` copy the hook, agent definition, and rule sources into `.agents/`.
 
 ### 6. Config installation
 

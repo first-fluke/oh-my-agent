@@ -42,15 +42,6 @@ export const REQUIRED_DECISIONS: RequiredDecisionTable = {
       },
     ],
   },
-  orchestrate: {
-    "qa-verdict": [
-      {
-        subject: "orchestrate.qa-verdict",
-        description:
-          "Verification gate verdict captured after completed agents are checked.",
-      },
-    ],
-  },
   work: {
     "qa-verdict": [
       {

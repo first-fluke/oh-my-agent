@@ -126,11 +126,11 @@ oma install --preset frontend --yes # 기존 스킬 전용 프리셋
 
 ### 프리셋 밖의 스킬이 필요한 워크플로우 {#workflows-that-need-skills-outside-a-preset}
 
-모든 프리셋이 워크플로우와 에이전트 정의를 복사하지만, 명령과 프롬프트는 필수 스킬을 사용할 수 있는 워크플로우에 대해서만 노출됩니다. 예를 들어 새로 설치한 frontend 환경에서는 `oma-docs`가 없기 때문에 `/docs`를 사용할 수 없지만, `/orchestrate`, `/work`, `/ultrawork`는 프리셋에 포함된 PM, QA, orchestration 스킬만으로 진입 요구사항이 충족되어 사용할 수 있습니다. 역할 번들도 같은 규칙을 따릅니다. 새로 설치한 `engineer`는 `/docs`, `/explain`, `/security`를 충족하고, `researcher`는 `/explain`은 충족하지만 PM과 QA가 없어 `/plan`과 `/review`는 충족하지 못하며, `marketing`은 `/video`와 `/plan`은 충족하지만 `/review`는 충족하지 못합니다. 설치 프로그램은 `all`로 전환하지 않고 누락된 스킬을 보고합니다.
+모든 프리셋이 워크플로우와 에이전트 정의를 복사하지만, 명령과 프롬프트는 필수 스킬을 사용할 수 있는 워크플로우에 대해서만 노출됩니다. 예를 들어 새로 설치한 frontend 환경에서는 `oma-docs`가 없기 때문에 `/docs`를 사용할 수 없지만, `/work`와 `/ultrawork`는 프리셋에 포함된 PM, QA, orchestration 스킬만으로 진입 요구사항이 충족되어 사용할 수 있습니다. 역할 번들도 같은 규칙을 따릅니다. 새로 설치한 `engineer`는 `/docs`, `/explain`, `/security`를 충족하고, `researcher`는 `/explain`은 충족하지만 PM과 QA가 없어 `/plan`과 `/review`는 충족하지 못하며, `marketing`은 `/video`와 `/plan`은 충족하지만 `/review`는 충족하지 못합니다. 설치 프로그램은 `all`로 전환하지 않고 누락된 스킬을 보고합니다.
 
 | 워크플로우 | 필수 진입 스킬 | 포함하는 프리셋 |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | 없음 | 모든 프리셋 |
+| `/oma-mode` | 없음 | 모든 프리셋 |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/orchestrate` | oma-orchestration, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all, engineer |
@@ -144,7 +144,7 @@ oma install --preset frontend --yes # 기존 스킬 전용 프리셋
 | `/review` | oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | 모든 프리셋 |
 
-분기별 참조는 권고 사항으로 남습니다. 예를 들어 `/convert`는 입력을 확인한 뒤 PDF, HWP, 또는 영상 도구를 고르며, `/ralph`와 `/ultrawork`는 리팩터링 분기에서 `oma-refactor`를 필요로 할 수 있습니다. 이러한 참조는 무조건적인 진입 요구사항이 아닙니다.
+분기별 참조는 권고 사항으로 남습니다. 예를 들어 `/convert`는 입력을 확인한 뒤 PDF, HWP, 또는 영상 도구를 고르며, `/oma-mode`와 `/ultrawork`는 리팩터링 분기에서 `oma-refactor`를 필요로 할 수 있습니다. 이러한 참조는 무조건적인 진입 요구사항이 아닙니다.
 
 누락되었거나 잘못된 매니페스트를 진단하려면 `oma doctor`를 실행하세요. 누락된 스킬을 추가하려면 `oma install`을 실행해 **Select individually**를 선택하세요. 매니페스트를 고친 뒤에는 `oma link`를 실행해 워크플로우 노출을 새로 고침하세요. 재설치도 이를 갱신합니다. OMA 전역 설치에는 동일한 `--global` 범위를 사용하세요. 사용할 수 없는 OMA 명령이 제거되더라도 기존 사용자 명령은 유지됩니다.
 

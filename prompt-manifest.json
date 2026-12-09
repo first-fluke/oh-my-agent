@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.8.1",
-  "releaseDate": "2026-12-09T09:36:48.021Z",
+  "releaseDate": "2026-12-09T10:40:32.188Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -211,8 +211,8 @@
     },
     {
       "path": ".agents/hooks/core/persistent-mode.ts",
-      "sha256": "d09f60ef49ccd086f2aa789faaa6b7e1c55ab0c8c93602cc1368d722bc07dc96",
-      "size": 33334
+      "sha256": "7e2998992831f511651a6a6df64b49324a841569254969e5862970304355c038",
+      "size": 33658
     },
     {
       "path": ".agents/hooks/core/prompt-input.ts",
@@ -291,8 +291,8 @@
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "5a8e23086c2a6dce0a2e290f369605e8f14bbb05336ed851de82fa4212cce51e",
-      "size": 45395
+      "sha256": "a4c5cd8ecd8602381fa5de8aa24f6545038b59c6b7d1314bd8e08508eac4d5f6",
+      "size": 42790
     },
     {
       "path": ".agents/hooks/core/types.ts",
@@ -376,8 +376,8 @@
     },
     {
       "path": ".agents/hooks/variants/pi/README.md",
-      "sha256": "511f5fb097d96b0bde9f696a9629011cf586c1917d3db5d9c43e57b5e2651406",
-      "size": 4604
+      "sha256": "c20d0d86bf6d964b7a19e0b2d72df5c7a6614db8e3e6a90e992650a2420f158a",
+      "size": 4601
     },
     {
       "path": ".agents/hooks/variants/pi/index.ts",
@@ -456,8 +456,8 @@
     },
     {
       "path": ".agents/skills/_shared/conditional/exploration-loop.md",
-      "sha256": "5a5f101d1b11ab71669484fec0f50bfc33160d4a2cbf3e7cc9f0bf48b7571a3d",
-      "size": 2870
+      "sha256": "3ff0075049d4f90847ea16741c17a1ef47dcbc490c95d1869cbf7baf5d862b42",
+      "size": 2853
     },
     {
       "path": ".agents/skills/_shared/conditional/quality-score.md",
@@ -561,8 +561,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/vendor-detection.md",
-      "sha256": "061e2ba1b053a03460ff70d064cbecf978609ac9730cf4552b28240603dc9bd1",
-      "size": 5631
+      "sha256": "23625bc14cad40ebf035e9e2e5940aa6d26ba029cd0779274bcabddc3ea8a15b",
+      "size": 8457
     },
     {
       "path": ".agents/skills/_shared/runtime/event-spec.md",
@@ -636,13 +636,13 @@
     },
     {
       "path": ".agents/skills/_shared/runtime/memory-protocol.md",
-      "sha256": "6a752861ac01b4c88014376b35517f08483f57e4a250a03034b0a0cef5d0a71e",
-      "size": 5293
+      "sha256": "a5ab7fd029e028d72881636210d31ed4e9da101c598a8a251d0afa06a9427be4",
+      "size": 5303
     },
     {
       "path": ".agents/skills/_shared/runtime/result-contract.md",
-      "sha256": "c1b8112b17f7c21c72372e1aab5f81a897e84d5cf13e12d5d5f74a1826c77b2b",
-      "size": 9601
+      "sha256": "5f42a5210503751fa00e43999d8c8c191eb407e3702bc6472c4b75fe6af27716",
+      "size": 9874
     },
     {
       "path": ".agents/skills/_shared/runtime/route-selection.md",
@@ -726,8 +726,8 @@
     },
     {
       "path": ".agents/skills/oma-architecture/resources/stakeholder-synthesis.md",
-      "sha256": "1b32e9f4dd43bd62a3b173088748ee46ebbe237d0ac1f69a4b79b638189f134f",
-      "size": 2457
+      "sha256": "3d7b72a168667106c20c062b641fcf1a7254c71c1135bd243ca1c4210f195772",
+      "size": 2469
     },
     {
       "path": ".agents/skills/oma-backend/SKILL.md",
@@ -1506,8 +1506,8 @@
     },
     {
       "path": ".agents/skills/oma-orchestration/SKILL.md",
-      "sha256": "6c2f9cb78fbcbc3f168973d0e541507715ba496812e63896ef2deeeeba0be920",
-      "size": 19606
+      "sha256": "c93230c721f3a853bc5835126fbc99cca4874e68965d0dc6290d7f49d78d460b",
+      "size": 22907
     },
     {
       "path": ".agents/skills/oma-orchestration/config/cli-config.yaml",
@@ -1571,8 +1571,8 @@
     },
     {
       "path": ".agents/skills/oma-pm/resources/execution-protocol.md",
-      "sha256": "80bafed3f22b700b08cfc1f72d4763852185a251dc7d4b98b7f2a40f1ba91f3a",
-      "size": 5967
+      "sha256": "89d5e793df8f97ae6dbb4ba4fcbe00b70caafa081bbddcd83f5a2d4d6d74b3dd",
+      "size": 5973
     },
     {
       "path": ".agents/skills/oma-pm/resources/iso-planning.md",
@@ -1806,8 +1806,8 @@
     },
     {
       "path": ".agents/skills/oma-skill-creation/resources/prompt-evaluation.md",
-      "sha256": "5e1a3d383db3212e757e5fc379c984f2833eccf0d115e8e67c9d04befab5b0af",
-      "size": 3176
+      "sha256": "0fe8a316263911f411f43c77654c3bb47d43e9fb8b33ccc021c5e4db375c784e",
+      "size": 3179
     },
     {
       "path": ".agents/skills/oma-skill-creation/resources/ssl-lite-template.md",
@@ -1956,8 +1956,8 @@
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/ko.md",
-      "sha256": "0094ebe066f40bc68b01eb645c7a739f2e943e82ed390b38be0ff780bb6bdbea",
-      "size": 10364
+      "sha256": "8c9827ba94aafc6edc355def2ce94f2672675586ce24c84f5a086d230a77e489",
+      "size": 10360
     },
     {
       "path": ".agents/skills/oma-translation/resources/lang/zh.md",
@@ -2106,8 +2106,8 @@
     },
     {
       "path": ".agents/workflows/architecture.md",
-      "sha256": "ccfd1d4e00340b7b8f405a5b4c0f4ad8c9ef80c3e794e72398f4a79054a7c03c",
-      "size": 8362
+      "sha256": "80733b5a6cdf60b897a30b033ed69bd1297ad414ec447ed80b5e1bb1b9ab15bc",
+      "size": 8374
     },
     {
       "path": ".agents/workflows/brainstorm.md",
@@ -2146,33 +2146,23 @@
     },
     {
       "path": ".agents/workflows/oma-mode/resources/judge-protocol.md",
-      "sha256": "26beb781d5e39f5dac93c6e1661771b743f1051a70e4df57c26654139a7a6dcc",
-      "size": 11586
+      "sha256": "8e36c711836019fa5015ff406ebd33e783051fee9a476dc0ecab4a2617778ba7",
+      "size": 11746
     },
     {
       "path": ".agents/workflows/oma-mode/resources/open-ended-protocol.md",
-      "sha256": "00555a666ad8dadf937e4b9d0bb59520a8d295ba9db78f4cedbc15e1f6b09603",
-      "size": 4213
+      "sha256": "ba57e353297f65ab31a6f07b37d25314ad682eb82dcd02fe6f865bd497195e95",
+      "size": 4199
     },
     {
       "path": ".agents/workflows/oma-mode.md",
-      "sha256": "e0829ef3661f872bb9c5daf8a1ebcb7e35ff94c95e1520909c30d8ff99168a90",
-      "size": 16297
-    },
-    {
-      "path": ".agents/workflows/orchestrate.md",
-      "sha256": "488f2c259c0ccf25b076b7c1218cff6aefc5d577d4a4444f2f8279eb31542d6d",
-      "size": 1085
+      "sha256": "915b0549d97dfc1b1db8a7dd42484c39aba58131d5716a4e748c8beed5efd2f6",
+      "size": 16467
     },
     {
       "path": ".agents/workflows/plan.md",
-      "sha256": "3c70cf60a8cccaf1b3cc1858a92e0b6e46f38087d6fc8186f92ab14965b2086d",
-      "size": 13166
-    },
-    {
-      "path": ".agents/workflows/ralph.md",
-      "sha256": "1039ebe3511bd14e37119ba273c2c8b638b1e24a63bf4a459b39250e85b509af",
-      "size": 1278
+      "sha256": "65356212ca9102fcc7bff09c73fb55e6c131d8df9d9cd2e59aaedd1cd059066d",
+      "size": 13115
     },
     {
       "path": ".agents/workflows/recap.md",
@@ -2216,8 +2206,8 @@
     },
     {
       "path": ".agents/workflows/ultrawork.md",
-      "sha256": "e0c0774a5702922ccf00d35839329c49219b3c7b885ae0f83a85add6e4b2be08",
-      "size": 29765
+      "sha256": "6ddef669d1078054a0a657e38f0828d49eea846b89ae9f685777488eb05cd2a2",
+      "size": 31218
     },
     {
       "path": ".agents/workflows/unslop.md",
@@ -2231,8 +2221,8 @@
     },
     {
       "path": ".agents/workflows/work.md",
-      "sha256": "017f85121ea8f4321c01a7889e586ba9f6ad450bbd642043143dcc37bc9f5a8f",
-      "size": 17263
+      "sha256": "a42796fe6f8a243141ba5072ed8a96eab41c85f46e506cc89cb39e4404758756",
+      "size": 18792
     }
   ],
   "checksums": {
@@ -2240,7 +2230,7 @@
   },
   "metadata": {
     "skillCount": 33,
-    "workflowCount": 26,
-    "totalFiles": 446
+    "workflowCount": 24,
+    "totalFiles": 444
   }
 }

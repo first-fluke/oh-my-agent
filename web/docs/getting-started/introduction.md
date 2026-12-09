@@ -13,7 +13,7 @@ The entire system lives in a portable `.agents/` directory inside your project. 
 
 Start with [Choose a setup](./choose-setup.md): load one skill for a task in your current agent, select a runtime skill preset for hooks and workflows, or install the Claude Code plugin. Temporary skill loading provides instructions and support files; CLI, project-rule, and external-service dependencies remain explicit. Runtime installation creates the [SSOT](./glossary.md#ssot) and vendor integrations.
 
-Use [Quick Start](./quick-start.md) for a first task and its observed checks. `oma doctor` checks a runtime installation; [Important Defaults](./important-defaults.md) explains its providers and configuration. Move to `/work` or `/orchestrate` when coordination is needed and their referenced skills are installed.
+Use [Quick Start](./quick-start.md) for a first task and its observed checks. `oma doctor` checks a runtime installation; [Important Defaults](./important-defaults.md) explains its providers and configuration. Move to `/work` when coordination is needed and its referenced skills are installed.
 
 ---
 
@@ -41,7 +41,7 @@ The catalog separates three things that are easy to confuse:
 
 - **[Skills](./glossary.md#skill)** are the 32 domain knowledge packages under `.agents/skills/*/SKILL.md`. They route from natural-language intent and load their resources progressively.
 - **[Agent definitions](./glossary.md#agent-definition)** are the 12 files under `.agents/agents/`. They provide vendor-native subagent personas and reference one or more skills.
-- **[Workflows](./glossary.md#workflow)** are the 21 process definitions under `.agents/workflows/`. Five are [persistent](./glossary.md#persistent-workflow) (`oma-mode`, `orchestrate`, `work`, `ultrawork`, and `ralph`); the rest run to a report and do not keep persistent mode active.
+- **[Workflows](./glossary.md#workflow)** are the 20 process definitions under `.agents/workflows/`. Three are [persistent](./glossary.md#persistent-workflow) (`oma-mode`, `work`, and `ultrawork`); the rest run to a report and do not keep persistent mode active.
 
 The sections below preserve the detailed skill catalog. When a name or description changes, the live `SKILL.md` frontmatter is authoritative.
 
@@ -209,7 +209,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -220,7 +220,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Sources: `.agents/hooks/core/keyword-detector.ts` (slash-command skip, explicit mode-name matching), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, and the workflow files under `.agents/workflows/`. Not every workflow has every gate: `/orchestrate` runs the verify script, `/review` runs QA review, and `/oma-mode` adds the [judge](./glossary.md#judge).
+Sources: `.agents/hooks/core/keyword-detector.ts` (slash-command skip, explicit mode-name matching), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts`, and the workflow files under `.agents/workflows/`. Not every workflow has every gate: `/work` runs the verify script, `/review` runs QA review, and `/oma-mode` adds the [judge](./glossary.md#judge).
 
 ---
 
@@ -263,9 +263,9 @@ The HUD is powered by `.claude/hooks/hud.ts` using Claude Code's `statusLine` ho
 A slash command starts a workflow. For a plain request, oh-my-agent's hook system scans the input against the keyword tables in `.agents/hooks/core/triggers.json` (inlined into the `oma` binary and shared by every vendor), which cover 11 languages (English, Korean, Japanese, Chinese, Spanish, French, German, Portuguese, Russian, Dutch, Polish).
 
 - **Skill hints** (e.g., "run a security audit") → the skill injector names up to three matching skills; the note is advisory and starts no workflow
-- **Persistent workflows** (`oma-mode`, `orchestrate`, `work`, `ultrawork`, `ralph`) → start from plain text only when the prompt uses the workflow's explicit name (for example `ultrawork: add rate limiting`)
+- **Persistent workflows** (`oma-mode`, `work`, `ultrawork`) → start from plain text only when the prompt uses the workflow's explicit name (for example `ultrawork: add rate limiting`)
 - **Every other workflow** → starts from its `/command` only
-- **Informational input** (e.g., "what is orchestrate?") → filtered out, no workflow triggered
+- **Informational input** (e.g., "what is ultrawork?") → filtered out, no workflow triggered
 - **Explicit `/command`** → hook skips detection to avoid duplication
 - **Active persistent workflows** reinject context on every message until you say "workflow done"
 

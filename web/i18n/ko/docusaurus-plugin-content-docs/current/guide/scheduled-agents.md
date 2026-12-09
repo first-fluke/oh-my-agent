@@ -38,17 +38,19 @@ oma가 사용 가능한 백엔드를 자동으로 고릅니다. 직접 설정할
 
 ---
 
-## 비교: schedule과 ralph와 Claude /loop
+## 비교: schedule과 oma-mode와 Claude /loop
 
 이 세 기능은 모두 "나중에 다시 실행"과 관련이 있어서 헷갈리기 쉽지만, 서로 다른 개념입니다.
 
 | 기능 | 트리거 | 범위 | 벤더 재시작 후에도 유지? |
 |---|---|---|---|
 | `oma schedule` | 시간 기준 (cron) | 벤더 무관, OS 수준 | 예. 벤더 런타임이 하나도 열려 있지 않아도 OS 스케줄러가 발동합니다 |
-| `ralph` | 완료 기준 (Stop 훅 루프) | 벤더 무관 | 현재 세션이 살아 있는 동안만 유지됩니다. ralph는 타이머가 아니라 "끝날 때까지 계속" 루프입니다 |
+| `oma-mode` | 완료 기준 (Stop 훅 루프) | 벤더 무관 | 현재 세션이 살아 있는 동안만 유지됩니다. oma-mode는 타이머가 아니라 "끝날 때까지 계속" 루프입니다 |
 | Claude Code `/loop` | 시간 기준 (인프로세스 cron) | Claude 런타임 전용 | 아니오. Claude Code가 실행 중일 때만 발동합니다 |
 
-평일 오전 9시에 작업을 돌리고 싶다면 `schedule`을, 에이전트가 품질 기준을 만족할 때까지 계속 반복하길 원한다면 `ralph`를 쓰세요. `/loop`는 이미 Claude Code 안에 있고 벤더 간 이식성이 필요 없을 때만 쓰세요.
+평일 오전 9시에 작업을 돌리고 싶다면 `schedule`을, 에이전트가 품질 기준을 만족할 때까지 계속 반복하길 원한다면 `oma-mode`를 쓰세요. `/loop`는 이미 Claude Code 안에 있고 벤더 간 이식성이 필요 없을 때만 쓰세요.
+
+[Orca](https://github.com/stablyai/orca) 안에서는 `orca automations`가 Orca 자체에서 에이전트 실행을 예약합니다. `oma schedule`도 그대로 동작하며, stderr에 `orca automations`를 안내하는 힌트를 출력합니다. `oma schedule` 작업은 OS 스케줄러가 Orca 밖에서 `oma agent spawn`을 실행하기 때문입니다.
 
 ---
 

@@ -561,7 +561,7 @@ opencode models opencode-go                            # list everything your pl
 
 > **지속 워크플로우 참고:** opencode의 `session.idle` 이벤트(Claude의 `Stop`
 > 훅에 가장 가까운 대응물)는 알림 전용이며 세션 종료를 막을 수 없습니다. 따라서
-> 지속 워크플로우(orchestrate / work / ultrawork)는 opencode에서 **저하된 Stop
+> 지속 워크플로우(oma-mode / work / ultrawork)는 opencode에서 **저하된 Stop
 > 시맨틱**으로 동작합니다. 워크플로우 보강이 세션을 열어 둔 채 이루어지는 대신
 > 다음 메시지 시점에 일어납니다.
 
