@@ -79,6 +79,10 @@ export const SKILLS: SkillsRegistry = {
       desc: `Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis.`,
     },
     {
+      name: "oma-monid",
+      desc: `Use Monid's paid-per-call data and AI endpoints (web search/scraping, social media, enrichment, verification, maps, prices) through the OMA bunx wrapper. Use for social listening, people/company enrichment, or content monitoring when a dedicated endpoint fits better than general search.`,
+    },
+    {
       name: "oma-pdf",
       desc: `Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation.`,
     },
