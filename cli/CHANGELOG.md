@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.6.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.6.0...cli-v25.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **codex:** generate native Windows hook commands ([#1111](https://github.com/first-fluke/oh-my-agent/issues/1111)) ([2312ab3](https://github.com/first-fluke/oh-my-agent/commit/2312ab328882ed7a3d8583f3414b50fea92651e1))
+
 ## [25.6.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.5.0...cli-v25.6.0) (2026-12-08)
 
 
