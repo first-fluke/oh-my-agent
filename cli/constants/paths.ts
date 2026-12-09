@@ -59,8 +59,8 @@ export const DOCS_DECISIONS_DIR = "docs/decisions";
 export const QWEN_TMP_DIR = ".qwen/tmp";
 
 /**
- * Command Code's personal project settings, where a project install raises the
- * sub-agent turn cap (`vendors/limits.ts`). Per-user, so it is gitignored.
+ * Command Code's personal project settings. Per-user, so it is gitignored;
+ * oma never writes it.
  */
 export const COMMANDCODE_LOCAL_SETTINGS = ".commandcode/settings.local.json";
 

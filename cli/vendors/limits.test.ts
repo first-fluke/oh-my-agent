@@ -113,9 +113,6 @@ describe("vendor limits", () => {
     expect(read(HOME_FILES.copilot)).toEqual({
       workflows: { maxConcurrentRuns: 16 },
     });
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      subagentMaxTurns: 1000,
-    });
     // One write per file, however many keys it carries.
     expect(changed).toEqual([
       join(root, ".claude/settings.json"),
@@ -123,7 +120,6 @@ describe("vendor limits", () => {
       join(root, ".kiro/settings/cli.json"),
       join(root, HOME_FILES.kimi),
       join(root, HOME_FILES.copilot),
-      join(root, ".commandcode/settings.local.json"),
     ]);
   });
 
@@ -166,42 +162,53 @@ describe("vendor limits", () => {
     });
   });
 
-  // Command Code lets the committed project settings.json only lower the
-  // sub-agent turn cap, so the raise goes to the personal local file.
-  it("raises Command Code's sub-agent turn cap in the local settings file", () => {
-    write(
-      ".commandcode/settings.local.json",
-      '{\n  // mine\n  "permissions": { "allow": ["shell_command(git status)"] }\n}\n',
-    );
-    write(".commandcode/settings.json", '{ "hooks": {} }\n');
+  // Command Code's personal settings (the project `settings.local.json` and
+  // the user `~/.commandcode/settings.json`) belong to the user: oma neither
+  // creates nor edits them, in any install mode.
+  describe("Command Code personal settings", () => {
+    const LOCAL = ".commandcode/settings.local.json";
+    const USER = "home/.commandcode/settings.json";
 
-    syncVendorLimits(root, ["commandcode"]);
+    it.each([
+      ["project", {}],
+      ["global", { global: true }],
+    ])("are not created by a %s install", (_mode, options) => {
+      // The directories exist, as they do once Command Code has run.
+      mkdirSync(join(root, ".commandcode"), { recursive: true });
+      mkdirSync(join(root, "home/.commandcode"), { recursive: true });
 
-    expect(text(".commandcode/settings.local.json")).toContain("// mine");
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      permissions: { allow: ["shell_command(git status)"] },
-      subagentMaxTurns: 1000,
+      expect(syncVendorLimits(root, ["commandcode"], options)).toEqual([]);
+      expect(syncVendorLimits(root, ALL, options)).not.toContain(
+        join(root, LOCAL),
+      );
+
+      expect(existsSync(join(root, LOCAL))).toBe(false);
+      expect(existsSync(join(root, USER))).toBe(false);
     });
-    expect(read(".commandcode/settings.json")).toEqual({ hooks: {} });
-  });
 
-  it("keeps a Command Code turn cap the user already set", () => {
-    write(".commandcode/settings.local.json", '{ "subagentMaxTurns": 50 }\n');
-    expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      subagentMaxTurns: 50,
-    });
-  });
+    it.each([
+      ["project", {}],
+      ["global", { global: true }],
+    ])("are not modified by a %s install", (_mode, options) => {
+      const local =
+        '{\n  // mine\n  "permissions": { "allow": ["shell_command(git status)"] }\n}\n';
+      const user = '{ "theme": "dark" }\n';
+      write(LOCAL, local);
+      write(USER, user);
 
-  it("writes Command Code's user settings in a global install", () => {
-    mkdirSync(join(root, "home/.commandcode"), { recursive: true });
-    expect(syncVendorLimits(root, ["commandcode"], { global: true })).toEqual([
-      join(root, "home/.commandcode/settings.json"),
-    ]);
-    expect(read("home/.commandcode/settings.json")).toEqual({
-      subagentMaxTurns: 1000,
+      expect(syncVendorLimits(root, ["commandcode"], options)).toEqual([]);
+      syncVendorLimits(root, ALL, options);
+
+      expect(text(LOCAL)).toBe(local);
+      expect(text(USER)).toBe(user);
     });
-    expect(existsSync(join(root, ".commandcode"))).toBe(false);
+
+    it("declares no limit target", () => {
+      expect(vendorLimitTargets(root, ["commandcode"])).toEqual([]);
+      expect(
+        vendorLimitTargets(root, ["commandcode"], { global: true }),
+      ).toEqual([]);
+    });
   });
 
   it("treats Codex's earlier `max_threads` spelling as the user's cap", () => {
@@ -296,6 +303,7 @@ describe("vendor limits", () => {
         "opencode",
         "kilo",
         "pi",
+        "commandcode",
         "cursor",
         "antigravity",
         "zcode",
