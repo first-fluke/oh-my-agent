@@ -127,12 +127,16 @@ export function codexHookHash(
   const label = EVENT_LABELS[event];
   if (!label) return undefined;
   if ((handler.type ?? "command") !== "command") return undefined;
-  if (typeof handler.command !== "string" || !handler.command.trim()) {
+  const command =
+    process.platform === "win32" && typeof handler.commandWindows === "string"
+      ? handler.commandWindows
+      : handler.command;
+  if (typeof command !== "string" || !command.trim()) {
     return undefined;
   }
   const normalized: Record<string, unknown> = {
     type: "command",
-    command: handler.command,
+    command,
     timeout: normalizedTimeout(event, handler.timeout),
     async: handler.async === true,
   };

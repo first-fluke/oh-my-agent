@@ -81,6 +81,19 @@ describe("codexHookHash", () => {
     );
   });
 
+  it("hashes the hook command Codex selects for the native platform", () => {
+    const handler = {
+      type: "command",
+      command: "./hook.sh",
+      commandWindows: "bash -- './hook.sh'",
+    };
+    const command =
+      process.platform === "win32" ? handler.commandWindows : handler.command;
+    expect(codexHookHash("Stop", undefined, handler)).toBe(
+      codexHookHash("Stop", undefined, { type: "command", command }),
+    );
+  });
+
   it("ignores the matcher where Codex does, and clamps SessionEnd timeouts", () => {
     const handler = { type: "command", command: "x" };
     expect(codexHookHash("Stop", "ignored", handler)).toBe(

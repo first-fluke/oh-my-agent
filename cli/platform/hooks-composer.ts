@@ -6,6 +6,7 @@ import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
 import { ensureFeatureFlags } from "./hooks-composer/feature-flags.js";
 import {
+  buildCodexWindowsHookCmd,
   buildHookCmd,
   buildOmaHookCmd,
   deriveHookName,
@@ -202,6 +203,13 @@ export function installHooksFromVariant(
               name: `oma-hook-${eventName}`,
               type: "command",
               command: omaHookCmd,
+              ...(variant.vendor === "codex" && {
+                commandWindows: buildCodexWindowsHookCmd(
+                  commandVariant.hookDir,
+                  eventName,
+                  matcher,
+                ),
+              }),
               timeout: handlerTimeout,
             },
           ],
