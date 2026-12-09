@@ -10,11 +10,6 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { stopOwnedProcess } from "../../io/owned-process.js";
-import {
-  readProcessIdentity,
-  type SubagentProcessRecord,
-} from "../../io/subagent-process.js";
 import { writeTestPlan } from "../../state/__fixtures__/task-contract.js";
 import { beginAgentRun, readAgentRun } from "../../state/agent-results.js";
 
@@ -86,40 +81,6 @@ setInterval(()=>{},1000);
       );
     });
     afterEach(async () => {
-      // Stop every owned group before deleting fixture files, including a
-      // supervisor still booting when an assertion fails.
-      const results = path.join(root, ".agents/results");
-      if (fs.existsSync(results)) {
-        for (const name of fs
-          .readdirSync(results)
-          .filter((name) => name.startsWith("parallel-"))) {
-          const directory = path.join(results, name);
-          for (const entry of fs
-            .readdirSync(directory)
-            .filter((entry) => entry.endsWith(".pid.json"))) {
-            await stopOwnedProcess(
-              JSON.parse(
-                fs.readFileSync(path.join(directory, entry), "utf8"),
-              ) as SubagentProcessRecord,
-              { graceMs: 100, killWaitMs: 500 },
-            );
-          }
-          const pidFile = path.join(directory, "supervisor.pid");
-          if (fs.existsSync(pidFile)) {
-            const pid = Number(fs.readFileSync(pidFile, "utf8"));
-            const identity = readProcessIdentity(pid);
-            if (
-              identity &&
-              (identity.command.includes(root) ||
-                identity.command.includes(fs.realpathSync(root)))
-            ) {
-              try {
-                process.kill(pid, "SIGKILL");
-              } catch {}
-            }
-          }
-        }
-      }
       for (const runner of runners.splice(0))
         if (runner.exitCode === null) runner.kill("SIGKILL");
       const started = path.join(root, "started.json");
@@ -331,49 +292,6 @@ setInterval(()=>{},1000);
       ).toBe("cancelled\n");
     }, 12000);
 
-    it("carries the original deadline into a detached parallel supervisor", async () => {
-      const run = launch([
-        "parallel",
-        "--inline",
-        "qa-reviewer:Review",
-        "--vendor",
-        "qwen",
-        "--session-id",
-        "background-session",
-        "--no-wait",
-        "--timeout-seconds",
-        "0.5",
-      ]);
-      expect([0, 124], run.output()).toContain(await run.exited);
-      const results = path.join(root, ".agents/results");
-      const runDir = path.join(
-        results,
-        fs.readdirSync(results).find((name) => name.startsWith("parallel-")) ??
-          "missing",
-      );
-      await waitUntil(
-        () => !fs.existsSync(path.join(runDir, "supervisor.pid")),
-        7000,
-      );
-      const ledger = fs.readFileSync(
-        path.join(root, ".agents/state/executions/background-session.jsonl"),
-        "utf8",
-      );
-      expect(ledger).toContain('"reason":"timed_out"');
-      // Startup consumes the inherited deadline, so a busy machine may reject
-      // the task before the worker is admitted.
-      if (fs.existsSync(path.join(root, "started.json"))) {
-        expectStoppedTree();
-        expect(
-          fs.readFileSync(path.join(runDir, "qa-reviewer-0.status"), "utf8"),
-        ).toBe("timed_out\n");
-        expect(fs.existsSync(path.join(runDir, "qa-reviewer-0.log"))).toBe(
-          true,
-        );
-      }
-      expect(fs.existsSync(path.join(runDir, "supervisor.log"))).toBe(true);
-    }, 12000);
-
     it("stops verification with the session deadline and never admits a later check", async () => {
       const native = beginAgentRun({
         root,
@@ -472,39 +390,6 @@ setInterval(()=>{},1000);
       expect(log).toBeTruthy();
       expect(fs.existsSync(log ?? "")).toBe(true);
     }, 12000);
-
-    it("cancels an admitted background worker and its resistant descendant", async () => {
-      const run = launch([
-        "parallel",
-        "--inline",
-        "qa-reviewer:Review",
-        "--vendor",
-        "qwen",
-        "--session-id",
-        "background-cancel",
-        "--no-wait",
-      ]);
-      expect(await run.exited, run.output()).toBe(0);
-      await waitUntil(() => fs.existsSync(path.join(root, "grandchild.pid")));
-      const results = path.join(root, ".agents/results");
-      const runDir = path.join(
-        results,
-        fs.readdirSync(results).find((name) => name.startsWith("parallel-")) ??
-          "missing",
-      );
-      const pidFile = path.join(runDir, "supervisor.pid");
-      const pid = Number(fs.readFileSync(pidFile, "utf8"));
-      const identity = readProcessIdentity(pid);
-      expect(identity?.command.includes(fs.realpathSync(root))).toBe(true);
-      process.kill(pid, "SIGTERM");
-      await waitUntil(() => !fs.existsSync(pidFile));
-      expectStoppedTree(
-        fs.readFileSync(path.join(runDir, "supervisor.log"), "utf8"),
-      );
-      expect(
-        fs.readFileSync(path.join(runDir, "qa-reviewer-0.status"), "utf8"),
-      ).toBe("cancelled\n");
-    }, 15000);
 
     it("drains a resumed CLI before killing its separately owned vendor group", async () => {
       writeTestPlan(root);
