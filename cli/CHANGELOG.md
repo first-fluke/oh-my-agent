@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.9.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.8.1...cli-v25.9.0) (2026-12-09)
+
+
+### Features
+
+* **orchestration:** dispatch through Orca workers and retire /orchestrate and /ralph ([#1126](https://github.com/first-fluke/oh-my-agent/issues/1126)) ([d7eb60d](https://github.com/first-fluke/oh-my-agent/commit/d7eb60d3c59d1dcc33b6c73d8228dc7100a01054))
+
 ## [25.8.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.8.0...cli-v25.8.1) (2026-12-09)
 
 
