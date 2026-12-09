@@ -1,5 +1,12 @@
 # Changelog
 
+## [25.7.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.6.1...cli-v25.7.0) (2026-12-09)
+
+
+### Features
+
+* **install:** add role install presets ([#1112](https://github.com/first-fluke/oh-my-agent/issues/1112)) ([6b195d1](https://github.com/first-fluke/oh-my-agent/commit/6b195d1301b7b39a5d0ec055047629ea60b23bd8))
+
 ## [25.6.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.6.0...cli-v25.6.1) (2026-12-09)
 
 
