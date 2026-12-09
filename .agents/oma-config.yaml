@@ -19,7 +19,7 @@
 #   8. Browser DevTools MCP      mcp.devtools_browsers
 #   9. Documentation drift       docs
 #  10. SCM & commit rules        scm
-#  11. Skill overrides           video, image, voice, hwp, pdf, scholar, diagram, market
+#  11. Skill overrides           video, image, voice, hwp, pdf, scholar, diagram, market, monid
 #  12. Refactor guard hook       refactor_guard
 #
 # Full schema: web/docs/guide/per-agent-models.md
@@ -424,7 +424,7 @@ scm:
 # 11. Skill overrides
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# Eight skills read their user settings from here. Each section is OPTIONAL and
+# Nine skills read their user settings from here. Each section is OPTIONAL and
 # SPARSE: write only the keys you want to change, because an absent key means
 # "use the shipped default" — so defaults keep improving with each release
 # instead of freezing the day you copied them. The values shown commented out
@@ -566,6 +566,17 @@ scm:
 #   python: null                    # Python ≥ 3.12 interpreter; else LAST30DAYS_PYTHON,
 #                                   # PATH ladder (python3.14…python3), then `uv python find`
 #   save_dir: .agents/results/market/raw   # engine --save-dir default
+
+# ── monid (oma-monid) ────────────────────────────────────────────────────────
+# Monid data/AI endpoints run through the upstream CLI via bunx
+# (`bunx @monid-ai/cli@latest …`); oma installs nothing globally. API keys and
+# the wallet stay in Monid's own store (~/.config/monid/) and account — add a
+# key with `oma monid keys add`. Calls are billed per call from the prepaid
+# workspace wallet; `oma monid inspect` shows an endpoint's price before a run.
+# Defaults: DEFAULT_MONID_CONFIG in cli/commands/monid/resolve.ts.
+# monid:
+#   client: oma                     # --client label sent by `oma monid setup`
+#   package: '@monid-ai/cli@latest' # bunx package spec; pin a version to freeze upgrades
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 12. Refactor guard hook (refactor-guard)

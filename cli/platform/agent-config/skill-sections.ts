@@ -33,7 +33,8 @@ export type SkillSectionName =
   | "hwp"
   | "pdf"
   | "scholar"
-  | "market";
+  | "market"
+  | "monid";
 
 export const OMA_CONFIG_RELATIVE_PATH = path.join(".agents", "oma-config.yaml");
 

@@ -453,6 +453,28 @@
         ]
       }
     },
+    "oma-monid": {
+      "keywords": {
+        "*": [],
+        "en": [
+          "monid",
+          "paid data endpoint",
+          "social listening",
+          "company enrichment",
+          "people enrichment",
+          "email verification",
+          "phone verification",
+          "content monitoring"
+        ],
+        "ko": [
+          "모니드",
+          "회사 정보 보강",
+          "이메일 검증",
+          "전화번호 검증",
+          "소셜 리스닝"
+        ]
+      }
+    },
     "oma-observability": {
       "keywords": {
         "*": [

@@ -416,6 +416,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 | **oma-image** | สร้างภาพและภาพแปรผันจากภาพอ้างอิง และเปรียบเทียบผู้ให้บริการ AI แบบเคียงข้างกันได้ |
 | **oma-market** | วิจัยตลาดจากสัญญาณในคอมมิวนิตี้ และวิเคราะห์ด้วยกรอบ SWOT, 5F และ PESTEL |
 | **oma-mobile** | สร้างแอปมือถือด้วย Flutter, React Native หรือ Swift แบบเนทีฟ |
+| **oma-monid** | เรียกใช้เอ็นด์พอยต์ข้อมูลและ AI แบบจ่ายต่อครั้ง (การฟังโซเชียล การเสริมข้อมูล การเฝ้าติดตาม) ผ่านกระเป๋า Monid เดียว |
 | **oma-observability** | จัดเส้นทางงานด้าน observability ครอบคลุม metrics, logs, traces, SLO และ incident forensics |
 | **oma-orchestration** | รันเอเจนต์หลายตัวแบบ parallel ผ่าน CLI |
 | **oma-pdf** | แปลงไฟล์ PDF ให้เป็น Markdown |
