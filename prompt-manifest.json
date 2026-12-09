@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.0.0",
-  "releaseDate": "2026-12-09T15:26:08.677Z",
+  "releaseDate": "2026-12-09T15:42:22.011Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -71,8 +71,8 @@
     },
     {
       "path": ".agents/agents/variants/agent-variant.schema.json",
-      "sha256": "e3887a79c883e1ab8f712d626d78a5c7ad154a6e4cc60769bd2b55b3ad970667",
-      "size": 2491
+      "sha256": "59eaeb2371eff16a0a201c0a66529421f8edc99e459dcb688b3ebfbac41ad19e",
+      "size": 2662
     },
     {
       "path": ".agents/agents/variants/claude.json",
@@ -86,8 +86,8 @@
     },
     {
       "path": ".agents/agents/variants/commandcode.json",
-      "sha256": "ff5582e9ebbf619f8fe0dd58abc69a0a8f81c2542f67e21faa96f5f87187016b",
-      "size": 1342
+      "sha256": "34d4dfc085a51d3a6a299ebb1c8884550e15688cacb99673a5b6cd0c6b414aa1",
+      "size": 1423
     },
     {
       "path": ".agents/agents/variants/copilot.json",
