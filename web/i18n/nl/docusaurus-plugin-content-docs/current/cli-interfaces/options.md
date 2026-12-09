@@ -695,6 +695,19 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `model check` | — | `--json`, `--fail-on-drift`, `--owner <name>`, `--probe` | Check model registry against live vendor model lists |
 | `model probe` | `<slug>` | `--json`, `--timeout <duration>` | Probe a model slug against its vendor CLI to verify it is accepted |
 | `model propose` | — | `--json`, `--owner <name>`, `--write`, `--timeout <duration>` | Run model:check --probe internally and generate an oma-config `models:` patch for accepted candidates |
+| `monid balance` | — | `--json` | Show the workspace wallet balance (calls are billed per call) |
+| `monid discover` | `<query...>` | `--limit <n>`, `--min-score <n>`, `--include-unavailable`, `--tags <tags>`, `--exclude-tags <tags>`, `--json` | Find endpoints by natural-language description, with price and health signals |
+| `monid inspect` | — | `-p, --provider <provider>`, `-e, --endpoint <endpoint>`, `--json` | Show an endpoint's input schema, price, and notes before running it |
+| `monid keys activate` | — | `-l, --label <label>` | Set a stored API key as the active key |
+| `monid keys add` | — | `-l, --label <label>`, `-k, --key <key>`, `--json` | Store an API key under a label (the key is shown once in the Monid dashboard; prefer running this yourself so the secret stays out of agent logs) |
+| `monid keys list` | — | `--json` | List locally stored API keys (secrets obfuscated) |
+| `monid keys remove` | — | `-l, --label <label>`, `-f, --force`, `--json` | Remove a stored API key (prompts for confirmation unless --force) |
+| `monid raw` | `[args...]` | — | Pass arguments through to the Monid CLI verbatim (e.g. `oma monid raw topup`, `oma monid raw resources list`) |
+| `monid run` | — | `-p, --provider <provider>`, `-e, --endpoint <endpoint>`, `-i, --input <json>`, `-f, --input-file <file>`, `--query <json>`, `--path <json>`, `-w, --wait [seconds]`, `-o, --output <file>`, `--save <file>`, `--json` | Run an endpoint (billed per call to the workspace wallet); inspect first for price and input schema |
+| `monid runs get` | `[runId]` | `-r, --run-id <id>`, `-w, --wait [seconds]`, `-o, --output <file>`, `--save <file>`, `--json` | Get a run's status and result; -w waits for an asynchronous run to finish |
+| `monid setup` | — | `--client <name>`, `--email <email>` | Send Monid's best-effort setup signal (--client defaults to the monid.client config, `oma`); does not authenticate — store an API key with `oma monid keys add` |
+| `monid tags` | — | `--json` | List endpoint tags and what they mean (values for discover --tags) |
+| `monid whoami` | — | `--workspaces`, `--json` | Show the authenticated user and workspace (auth/status check) |
 | `profile create` | `<slot>` | `--json`, `--output <format>` | Create a local profile |
 | `profile list` | — | `--json`, `--output <format>` | List local profiles |
 | `profile run` | `<slot> <command> [args...]` | — | Run one command with OMA_PROFILE set for the child process |

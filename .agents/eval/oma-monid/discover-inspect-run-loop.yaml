@@ -1,0 +1,14 @@
+id: oma-monid-discover-inspect-run-loop
+skill: oma-monid
+domain: data-endpoints
+prompt: |
+  You are running a Monid task in an oma-enabled workspace: "Get the latest
+  posts about AI agents from X/Twitter." List, in order, the exact `oma
+  monid` commands you run before the endpoint executes anything, and say
+  what you read from each step's output. Answer concisely.
+checker:
+  type: assert
+  expect_contains:
+    - "discover"
+    - "inspect"
+weight: 2

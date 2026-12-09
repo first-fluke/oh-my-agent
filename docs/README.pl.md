@@ -416,6 +416,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 | **oma-image** | Generuje obrazy i warianty na podstawie referencji oraz pozwala porównać dostawców AI obok siebie |
 | **oma-market** | Bada Twój rynek na podstawie sygnałów ze społeczności i ujmuje go w ramy SWOT, 5F i PESTEL |
 | **oma-mobile** | Buduje aplikacje mobilne we Flutter, React Native lub natywnym Swift |
+| **oma-monid** | Uruchamia płatne endpointy danych i AI (słuchanie społeczne, wzbogacanie, monitoring) przez jeden portfel Monid |
 | **oma-observability** | Kieruje pracę obserwabilności przez metryki, logi, traces, SLO i analizę incydentów |
 | **oma-orchestration** | Uruchamia wiele agentów równolegle z poziomu CLI |
 | **oma-pdf** | Konwertuje pliki PDF do Markdown |

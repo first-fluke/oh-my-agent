@@ -417,6 +417,7 @@ Agenten koordinieren sich über einfache Dateien in `.agents/state/`, ohne exter
 | **oma-image** | Generiert Bilder und referenzbasierte Varianten und kann KI-Anbieter direkt nebeneinander vergleichen |
 | **oma-market** | Recherchiert deinen Markt anhand von Community-Signalen und ordnet ihn mit SWOT, 5F und PESTEL ein |
 | **oma-mobile** | Baut mobile Apps mit Flutter, React Native oder nativem Swift |
+| **oma-monid** | Führt kostenpflichtige Daten- und KI-Endpunkte (Social Listening, Anreicherung, Monitoring) über eine Monid-Wallet aus |
 | **oma-observability** | Routet Observability-Arbeit über Metriken, Logs, Traces, SLOs und Incident-Forensik |
 | **oma-orchestration** | Führt mehrere Agenten parallel über die CLI aus |
 | **oma-pdf** | Konvertiert PDF-Dateien in Markdown |

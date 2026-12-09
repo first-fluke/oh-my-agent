@@ -424,6 +424,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 | **oma-image** | 이미지와 레퍼런스 기반 변형을 생성하고, AI 공급업체별 결과를 나란히 비교 |
 | **oma-market** | 커뮤니티 시그널로 시장을 조사하고 SWOT, 5F, PESTEL로 정리 |
 | **oma-mobile** | Flutter, React Native, 네이티브 Swift로 모바일 앱 구축 |
+| **oma-monid** | 하나의 Monid 지갑으로 건별 과금 데이터/AI 엔드포인트(소셜 리스닝, 정보 보강, 모니터링)를 실행 |
 | **oma-observability** | 메트릭, 로그, 트레이스, SLO, 인시던트 포렌식을 아우르는 관측성 작업을 라우팅 |
 | **oma-orchestration** | CLI에서 여러 에이전트를 병렬로 실행 |
 | **oma-pdf** | PDF 파일을 Markdown으로 변환 |

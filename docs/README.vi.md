@@ -419,6 +419,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 | **oma-image** | Tạo ảnh và biến thể dựa trên ảnh tham chiếu, đồng thời có thể so sánh song song các nhà cung cấp AI |
 | **oma-market** | Nghiên cứu thị trường từ tín hiệu cộng đồng và trình bày theo khung SWOT, 5F và PESTEL |
 | **oma-mobile** | Xây dựng ứng dụng di động với Flutter, React Native hoặc Swift native |
+| **oma-monid** | Chạy các endpoint dữ liệu và AI trả phí theo lần gọi (lắng nghe mạng xã hội, làm giàu dữ liệu, giám sát) qua một ví Monid duy nhất |
 | **oma-observability** | Định tuyến công việc observability qua metrics, logs, traces, SLO và điều tra sự cố |
 | **oma-orchestration** | Chạy nhiều agent song song từ CLI |
 | **oma-pdf** | Chuyển đổi file PDF sang Markdown |
