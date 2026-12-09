@@ -1,23 +1,21 @@
 ---
 title: Các workflow
-description: Tham chiếu đầy đủ cho 21 workflow oh-my-agent, gồm lệnh slash, chế độ liên tục và không liên tục, từ khóa trigger bằng 11 ngôn ngữ, các giai đoạn và bước, file đọc và ghi, cơ chế phát hiện tự động qua triggers.json và keyword-detector.ts, lọc mẫu thông tin và quản lý trạng thái chế độ liên tục.
+description: Tham chiếu đầy đủ cho các workflow oh-my-agent, gồm lệnh slash, chế độ liên tục và không liên tục, từ khóa trigger đa ngôn ngữ, các giai đoạn và bước, file đọc và ghi, cơ chế phát hiện tự động qua triggers.json và keyword-detector.ts, lọc mẫu thông tin và quản lý trạng thái chế độ liên tục.
 ---
 
 # Các workflow
 
-Workflow là quy trình nhiều bước có cấu trúc, được khởi động bằng lệnh slash; năm chế độ liên tục cũng khởi động khi một yêu cầu thông thường gọi tên chúng. Chúng định nghĩa cách agent cộng tác trong task, từ tiện ích một giai đoạn đến cổng chất lượng phức tạp 5 giai đoạn.
+Workflow là quy trình nhiều bước có cấu trúc, được khởi động bằng lệnh slash; các chế độ liên tục cũng khởi động khi một yêu cầu thông thường gọi tên chúng. Chúng định nghĩa cách agent cộng tác trong task, từ tiện ích một giai đoạn đến cổng chất lượng phức tạp 5 giai đoạn.
 
-Có 21 workflow, trong đó 5 workflow là [liên tục](../getting-started/glossary.md#persistent-workflow) (duy trì trạng thái và không thể bị ngắt do vô tình).
+Một số workflow là [liên tục](../getting-started/glossary.md#persistent-workflow): chúng duy trì trạng thái và không thể bị ngắt do vô tình. Bảng bên dưới đánh dấu chúng.
 
 ## Tổng quan các workflow {#workflows-at-a-glance}
 
 | Workflow | Dùng cho | Liên tục |
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Chế độ tự chủ: nêu mục tiêu, nó chọn route, chạy và tiếp tục đến khi đạt mục tiêu | Có |
-| [`/work`](#work) | Một lần build đa lĩnh vực trong một lần chạy: PM lập plan, triển khai song song, QA toàn bộ kết quả, vòng sửa lỗi | Có |
+| [`/work`](#work) | Một lần build đa lĩnh vực trong một lần chạy: tải plan hoặc để PM viết plan, triển khai song song với kiểm tra theo từng task, QA review, vòng sửa lỗi | Có |
 | [`/ultrawork`](#ultrawork) | Workflow chất lượng 5 phase với 12 bước review cô lập | Có |
-| [`/ralph`](#ralph) | Alias đã ngừng khuyến nghị của `/oma-mode` | Có |
-| [`/orchestrate`](#orchestrate) | Chạy một plan đã có: dispatch song song, xác minh theo từng task | Có |
 | [`/plan`](#plan) | Phân rã task do PM thực hiện, kèm dependency và API contract | Không |
 | [`/brainstorm`](#brainstorm) | Ideation ưu tiên thiết kế trước khi lập plan | Không |
 | [`/architecture`](#architecture) | Quyết định kiến trúc, review kiến trúc và ADR | Không |
@@ -47,9 +45,8 @@ Chọn theo nhu cầu điều phối và xác minh của task. Nếu đã chọn
 | Một mục tiêu bạn muốn được thực hiện đến cùng mà không phải chọn workflow | `/oma-mode` | Thêm đăng nhập vào ứng dụng này và tiếp tục đến khi các kiểm tra pass |
 | Nhiều lĩnh vực, được lập kế hoạch, triển khai và review trong một lần chạy | `/work` | Điều phối thay đổi API cùng các client web và mobile |
 | Yêu cầu rõ ràng về quy trình chất lượng toàn diện | `/ultrawork` | Thực hiện đầy đủ các bước lập kế hoạch, triển khai, xác minh, tinh chỉnh và đánh giá mức độ sẵn sàng phát hành |
-| Một kế hoạch cần chạy đúng như đã viết, từng task được xác minh riêng | `/orchestrate` | Chạy song song các task từ `/plan` và nhận trạng thái completed, partial hoặc failed cho từng task |
 
-`/work` và `/orchestrate` đều chạy task độc lập song song. Chúng khác nhau ở chỗ kế hoạch đến từ đâu và kết quả được kiểm tra thế nào. `/work` để PM viết một kế hoạch mới và trình bày nó, cho QA review toàn bộ kết quả sau khi triển khai, và đưa các phát hiện CRITICAL và HIGH vào vòng sửa lỗi. `/orchestrate` tải kế hoạch dùng được, hoặc tạo kế hoạch qua `/plan` khi chưa có, nên bạn không cần chạy `/plan` trước. Nó đóng băng kế hoạch đó ở lần dispatch đầu tiên và xác minh riêng từng task; task hết số lần thử được báo cáo là partial hoặc failed. Khi chưa chắc, hãy bắt đầu với `/oma-mode`: nó chọn giữa các route này thay bạn. Chọn `/work` khi bạn muốn luồng do PM dẫn dắt với một lượt QA trên toàn bộ kết quả, và dùng trực tiếp `/orchestrate` khi kế hoạch đã chốt.
+`/work` chạy các task độc lập song song. Nó tải một plan dùng được, hoặc để PM tạo plan qua `/plan` khi chưa có, nên bạn không cần chạy `/plan` trước. Nó đóng băng plan đó ở lần dispatch đầu tiên, xác minh từng task riêng, review kết quả với QA và đưa các phát hiện CRITICAL và HIGH vào vòng sửa lỗi; task hết lượt thử được báo cáo là partial hoặc failed. Khi chưa chắc, hãy bắt đầu với `/oma-mode`: nó chọn giữa các route này giúp bạn.
 
 Tiêu chí chấp nhận và test cũng thuộc công việc dùng skill đơn. `/oma-mode` ghi nhận chúng thành tiêu chí hoàn thành và để một judge độc lập kiểm tra lại từng tiêu chí sau mỗi lần lặp. Nó có thể dừng khi còn công việc chưa hoàn thành hoặc bị chặn nếu các giới hạn của nó áp dụng.
 
@@ -63,7 +60,7 @@ Việc đánh giá kế hoạch kế thừa quyền đã được cấp cho task
 
 Workflow liên tục tiếp tục chạy cho đến khi tất cả task hoàn thành. Chúng duy trì trạng thái trong `.agents/state/` và đưa lại ngữ cảnh `[OMA PERSISTENT MODE: ...]` vào mỗi tin nhắn người dùng cho đến khi được vô hiệu hóa tường minh.
 
-Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc chính tên của workflow dưới dạng văn bản thường (danh sách `explicit` trong `triggers.json`: "oma-mode", "orchestrate" và các bản dịch được liệt kê của nó, "ultrawork"/"ulw", "work mode"/"work workflow", "ralph"/"랄프"). Hook từ khóa không mở workflow từ bất kỳ câu nào khác.
+Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**: slash command của workflow (`/ultrawork`, hoặc dạng có namespace như `/oma:ultrawork`), hoặc chính tên của workflow dưới dạng văn bản thường (danh sách `explicit` trong `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). Hook từ khóa không mở workflow từ bất kỳ câu nào khác.
 
 ### /oma-mode
 
@@ -78,7 +75,7 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 
 **Các bước:**
 1. **Bước 1, Đọc mục tiêu:** Xác định kết quả mong muốn, mọi lựa chọn hoặc giới hạn tường minh, và điều kiện hoàn thành được viết dưới dạng các tiêu chí hoàn thành mà mỗi tiêu chí đều kèm một kiểm tra judge có thể thực thi (kiểm tra bạn nêu tên, nếu không thì các kiểm tra suy ra từ hành vi bạn mô tả). Các tiêu chí được cố định trước khi route đầu tiên chạy.
-2. **Bước 2, Chọn route:** Hàng khớp đầu tiên thắng: workflow hoặc skill được nêu tên; câu trả lời chỉ đọc cho một câu hỏi; `/debug` cho hành vi sai; `/review` cho một lượt review; `/plan` khi chỉ cần plan; workflow khác sở hữu kết quả đó; `/ultrawork` chỉ khi được yêu cầu rõ; **Open-ended** (`open-ended-protocol.md`) cho một thay đổi lớn, có độ bất định cao hoặc xuyên suốt nhiều phần mà các ẩn số khiến kế hoạch định trước không đáng tin cậy (kiểm chứng ẩn số rủi ro nhất trước, dựng khung kiểm tra trước, tách thành các đơn vị nhỏ có thể gộp độc lập); một chủ sở hữu duy nhất cho một thay đổi mà một agent có thể hoàn tất: subagent chuyên trách của skill phụ trách, hoặc phiên này khi không có vai trò đó; `/orchestrate` cho một thay đổi có các phần mà những chuyên gia khác nhau có thể xây dựng độc lập, hoặc quá lớn đối với context của một agent. Khi `oma-orchestration` chưa được cài, thay đổi được chuyển sang `/work`, và sang skill phụ trách khi `/work` cũng không khả dụng.
+2. **Bước 2, Chọn route:** Hàng khớp đầu tiên thắng: workflow hoặc skill được nêu tên; câu trả lời chỉ đọc cho một câu hỏi; `/debug` cho hành vi sai; `/review` cho một lượt review; `/plan` khi chỉ cần plan; workflow khác sở hữu kết quả đó; `/ultrawork` chỉ khi được yêu cầu rõ; **Open-ended** (`open-ended-protocol.md`) cho một thay đổi lớn, có độ bất định cao hoặc xuyên suốt nhiều phần mà các ẩn số khiến kế hoạch định trước không đáng tin cậy (kiểm chứng ẩn số rủi ro nhất trước, dựng khung kiểm tra trước, tách thành các đơn vị nhỏ có thể gộp độc lập); một chủ sở hữu duy nhất cho một thay đổi mà một agent có thể hoàn tất: subagent chuyên trách của skill phụ trách, hoặc phiên này khi không có vai trò đó; `/work` cho một thay đổi có các phần mà những chuyên gia khác nhau có thể xây dựng độc lập, hoặc quá lớn đối với context của một agent. Khi `/work` không khả dụng, thay đổi được chuyển sang skill phụ trách.
 3. **Bước 3, Nêu và ghi lại:** In một dòng `Route:` và ghi lựa chọn đó thành một quyết định định tuyến. Nó không chờ xác nhận.
 4. **Bước 4, Chạy:** Làm theo workflow, chuỗi open-ended hoặc skill đã chọn, không thay đổi gì. Định tuyến lại bằng một dòng `Route:` mới khi công việc hóa ra thuộc về một hàng khác. Mỗi bước hoặc đơn vị của route được sao chép nguyên tên vào danh sách task và được đánh dấu là hoàn thành, hoặc bỏ qua kèm lý do.
 5. **Bước 5, Judge và tiếp tục:** Một judge được dispatch riêng với context mới sẽ thực thi kiểm tra của từng tiêu chí và ghi nhận PASS, FAIL, REGRESSED hoặc BLOCKED. Tất cả PASS sẽ kết thúc lần chạy; một tiêu chí FAIL hoặc REGRESSED bắt đầu lần lặp kế tiếp chỉ trên phần việc còn lại. Lần chạy dừng sau 5 lần lặp, hoặc khi một route chạm ngân sách số lần thử, giới hạn chi phí hoặc deadline của chính nó; chế độ này không bao giờ khởi động route khác để vượt qua giới hạn đó. Sau mỗi lần judge, `oma verify judge` kiểm tra các artifact: báo cáo phải được gắn với một biên nhận run `qa-reviewer` đã hoàn tất có bằng chứng vẫn khớp với workspace, hoặc inline fallback phải được ghi lại. Một vòng lặp không qua được bước kiểm tra này thì không được coi là đã judge.
@@ -90,7 +87,7 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 
 ### /work
 
-**Mô tả:** Workflow của đội cho công việc đa lĩnh vực. PM lập plan trước, agent thực thi trong phạm vi được cấp quyền, sau đó QA review và khắc phục vấn đề.
+**Mô tả:** Workflow của đội cho công việc đa lĩnh vực. Nó tải một plan dùng được hoặc để PM tạo plan, dispatch các chuyên gia theo tầng ưu tiên, xác minh từng task, chạy QA review và lặp lại trên các phát hiện.
 
 **Liên tục:** Có. File trạng thái: `.agents/state/work-state-{sessionId}.json`.
 
@@ -102,17 +99,42 @@ Chế độ liên tục chỉ bắt đầu khi có **lời gọi tường minh**
 Từ trần "work" không phải là trigger — đó là từ vựng thông thường ("Does this work on Windows?"). "step by step" và các bản dịch của nó cũng không khởi động workflow này.
 
 **Các bước:**
-1. **Bước 0, Chuẩn bị:** Đọc skill, context-loading và memory protocol. Ghi thời điểm bắt đầu session.
-2. **Bước 1, Phân tích yêu cầu:** Xác định các lĩnh vực liên quan. Nếu chỉ một lĩnh vực, đề xuất dùng agent trực tiếp.
-3. **Bước 2, PM lập plan:** PM phân rã yêu cầu, định nghĩa API contract, tạo task breakdown có ưu tiên và lưu vào `.agents/results/plan-{sessionId}.json`.
-4. **Bước 3, Review plan:** Trình bày plan và tiếp tục trong phạm vi quyền hiện có. Chỉ hỏi khi thiếu quyết định quan trọng hoặc cần quyền mới.
-5. **Bước 4, Spawn agent:** Spawn theo tier ưu tiên, chạy song song trong cùng tier và dùng workspace riêng.
-6. **Bước 5, Giám sát:** Poll file tiến trình, xác minh các agent khớp API contract.
-7. **Bước 6, QA review:** Spawn QA agent để review bảo mật (OWASP), hiệu suất, accessibility và chất lượng mã.
-8. **Bước 6.1, Đo lường** (tùy điều kiện): Ghi baseline khi cần một phép so sánh đã được xác định.
-9. **Bước 7, Lặp:** Nếu có vấn đề CRITICAL/HIGH, spawn lại agent chịu trách nhiệm. Nếu cùng vấn đề còn sau 2 lần thử, bật Exploration Loop.
+1. **Bước 0, Chuẩn bị:** Đọc hướng dẫn context-loading, memory protocol và chính sách cộng tác. Phát hiện vendor và việc session có chạy bên trong Orca hay không. Dùng lại session ID của bên gọi hoặc tạo mới (`YYYYMMDD-HHmmss`).
+2. **Bước 1, Tải/tạo plan:** Kiểm tra `.agents/results/plan-{sessionId}.json` rồi đến `plan-*.json` mới nhất. Nếu không có plan, hoặc plan chưa sẵn sàng để thực thi (task thiếu agent, tier ưu tiên, dependency hoặc acceptance criteria), giao `/plan` inline để tạo plan với cùng session ID. Trình bày plan và dùng lại quyền đã cấp; chỉ hỏi khi thiếu quyết định quan trọng hoặc cần quyền mới trước khi giao.
+3. **Bước 2, Khởi tạo session:** Tải `oma-config.yaml` và resolve vendor cùng model của từng agent. Với mỗi task, chọn các tham chiếu skill cần thiết bằng cách đối chiếu task với intent signature của các skill đã cài; một skill khớp chắc chắn là đủ. Ghi các task vào `task-board-{sessionId}.md`, hoặc dưới dạng Orca Task có dependency bên trong một session Orca.
+4. **Bước 3, Spawn agent:** Với mỗi tầng ưu tiên (tầng 1 trước), dispatch agent theo Dispatch Rule: một Orca worker bên trong session Orca; nếu không thì native subagent khi runtime hiện tại và vendor đích khớp nhau; còn lại dùng `oma agent spawn`. Mỗi agent nhận task của mình, các API contract và những tham chiếu đã chọn kèm điều kiện tải.
+5. **Bước 4, Giám sát:** Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Ở nơi khác nó ưu tiên thông báo hoàn tất của host, nếu không có thì polling `oma agent status` và các file `progress-*` theo run đã thay đổi với backoff có giới hạn.
+6. **Bước 5, Xác minh:** Với mỗi agent hoàn tất, chạy self-check cơ học (lint, typecheck, test, phạm vi diff; tối đa 3 vòng), sau đó `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug và pm; các loại agent khác ghi `SKIP`), rồi QA cross-review. Khi verify thất bại, spawn lại với ngữ cảnh lỗi. Thất bại lặp lại có thể là lý do để thử các giả thuyết thay thế, nhưng lần thử ban đầu, mỗi lần thử lại và mỗi giả thuyết đều tiêu tốn cùng một ngân sách phục hồi tổng (`max_attempts`, mặc định 3 kể cả lần đầu). Giữ lại bằng chứng chưa được giải quyết nếu ngân sách không đủ cho một vòng so sánh.
+7. **Bước 6, Lặp lại:** Với các phát hiện CRITICAL và HIGH, ghi lại lựa chọn khắc phục cho từng phát hiện và gửi bản sửa cho người chịu trách nhiệm, tối đa 5 chu kỳ sửa. `session.quota_cap` chỉ kết thúc vòng lặp sớm đối với các lần chạy `oma agent spawn`; nó không tính Orca worker. Nếu các bản sửa phản ứng thất bại và còn ngân sách, chạy một vòng Exploration Loop.
+8. **Bước 7, Báo cáo cuối:** Tùy chọn xác minh tài liệu (`docs.auto_verify`), rồi trình bày bản tóm tắt session với các task hoàn tất, hoàn tất một phần và thất bại.
 
-**Khi sử dụng:** Feature trải trên nhiều lĩnh vực, khi bạn muốn luồng do PM dẫn dắt: nó lập plan, build song song và review toàn bộ kết quả trong một lần chạy.
+```mermaid
+flowchart TD
+  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
+  S1 -->|yes| S2
+  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
+  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
+  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
+  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
+  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
+  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
+  QA -->|"FAIL: findings back to the agent"| SC
+  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
+  S6 --> S7(["Step 7: final report"])
+  VS -->|FAIL| CL{"classify the failure"}
+  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
+  CL -->|product| BG{"attempts left in max_attempts?"}
+  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
+  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
+  QA -.->|"review limit reached"| STOP
+```
+
+**Bên trong Orca:** khi session chạy trong [Orca](https://github.com/stablyai/orca) (môi trường có `ORCA_CLI_COMMAND` hoặc `ORCA_TERMINAL_HANDLE`), mọi agent là một Orca worker được khởi chạy bằng `orca orchestration worker-start --agent <vendor>`, trên bất kỳ vendor nào Orca đã cài. Mỗi worker ghi biên nhận `oma agent begin`/`verify`/`finish` của riêng mình, và các QA worker chỉ đọc theo chỉ dẫn. Xem [Thực thi song song](./parallel-execution.md#inside-orca).
+
+**File đọc:** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, file progress/result theo run và receipt run có cấu trúc.
+**File ghi:** state session/task-board theo run trong memory store đã cấu hình, receipt và claim có cấu trúc, cùng báo cáo cuối.
+
+**Khi sử dụng:** Feature trải trên nhiều lĩnh vực, hoặc chạy một plan mà `/plan` đã viết: workflow lập plan khi cần, build song song, xác minh từng task và review kết quả trong một lần chạy.
 
 ---
 
@@ -183,74 +205,6 @@ flowchart TD
 
 ---
 
-### /ralph
-
-**Mô tả:** Alias đã ngừng khuyến nghị của [`/oma-mode`](#oma-mode). Nó không còn bọc `/ultrawork` nữa. Các tiêu chí hoàn thành, [judge](../getting-started/glossary.md#judge) độc lập và giới hạn 5 lần lặp mà nó từng sở hữu nay là một phần của `/oma-mode`.
-
-**Liên tục:** Có. File trạng thái: `.agents/state/ralph-state-{sessionId}.json`.
-
-**Từ khóa trigger:**
-| Ngôn ngữ | Từ khóa |
-|----------|----------|
-| Tường minh (liên tục) | "ralph", "랄프" |
-
-**Chức năng:** Chạy `/oma-mode` với hai thiết lập cố định: tiêu chí hoàn thành luôn được định nghĩa trước khi route đầu tiên chạy, và mọi lần lặp có thay đổi project đều được judge kiểm tra, bao gồm cả một chỉnh sửa đơn lẻ được nêu rõ.
-
-**Khi sử dụng:** Hãy dùng `/oma-mode` thay thế. Lệnh `oma ralph verify` và artifact gate của ultrawork mà nó từng chạy đã bị gỡ bỏ cùng thay đổi này.
-
----
-
-### /orchestrate
-
-**Mô tả:** Thực thi agent song song tự động qua CLI. Workflow spawn subagent bằng CLI, điều phối qua run state và receipt bền vững, giám sát tiến trình và chạy các vòng xác minh.
-
-**Liên tục:** Có. File trạng thái: `.agents/state/orchestrate-state-{sessionId}.json`.
-
-**Từ khóa trigger:**
-| Ngôn ngữ | Từ khóa |
-|----------|----------|
-| Tường minh (liên tục) | "orchestrate", "オーケストレート", "orquestar", "orchestrer", "orchestrieren", "orquestrar", "оркестровать", "orkestreren", "orkiestrować" |
-
-Các câu như "do everything", "전부 해줘" hay "build me an app" không khởi động workflow này.
-
-**Các bước:**
-1. **Bước 0, Chuẩn bị:** Đọc skill coordination, hướng dẫn context-loading và memory protocol. Phát hiện vendor.
-2. **Bước 1, Tải/tạo plan:** Kiểm tra `.agents/results/plan-{sessionId}.json` rồi đến `plan-*.json` mới nhất. Nếu không có plan, hoặc plan chưa sẵn sàng để thực thi (task thiếu agent, tier ưu tiên, dependency hoặc acceptance criteria), giao `/plan` inline để tạo plan với cùng session ID. Trình bày plan và dùng lại quyền đã cấp; chỉ hỏi khi thiếu quyết định quan trọng hoặc cần quyền mới trước khi giao.
-3. **Bước 2, Khởi tạo session:** Tải `oma-config.yaml`, hiển thị bảng ánh xạ CLI, và dùng session ID từ lúc tạo plan hoặc tạo ID mới (`session-YYYYMMDD-HHMMSS`). Với mỗi task, chọn các tham chiếu skill mà task cần bằng cách so khớp task với intent signature của các skill đã cài; một skill khớp với độ tin cậy cao là đủ. Tạo `orchestrator-session-{sessionId}.md` và `task-board-{sessionId}.md` trong memory store đã cấu hình, rồi ghi vào đó các tham chiếu đã chọn của từng task cùng lý do lựa chọn. Đây là ghi chú của coordinator; launcher không cưỡng chế chúng.
-4. **Bước 3, Spawn agent:** Với từng tier ưu tiên (thấp nhất trước: tier 1, rồi tier 2, v.v.), spawn agent bằng phương thức phù hợp vendor (subagent native khi runtime hiện tại và vendor đích trùng nhau; `oma agent spawn` cho vendor ngoài hoặc khác vendor). Mỗi agent nhận task của mình, các API contract và các tham chiếu đã chọn kèm điều kiện tải của chúng. Không vượt quá MAX_PARALLEL (mặc định 3).
-5. **Bước 4, Giám sát:** Kiểm tra tình trạng process bằng `oma agent status`. Ưu tiên thông báo hoàn thành từ host; nếu không có, poll các file `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` theo run đã thay đổi với backoff có giới hạn, đọc các receipt có cấu trúc và cập nhật task board. Theo dõi hoàn thành, thất bại và crash.
-6. **Bước 5, Xác minh:** Với mỗi agent hoàn tất, chạy self-check cơ học (lint, typecheck, test, phạm vi diff; tối đa 3 vòng), sau đó `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug và pm; các loại agent khác ghi `SKIP`), rồi QA cross-review. Khi verify thất bại, spawn lại với ngữ cảnh lỗi. Thất bại lặp lại có thể là lý do để thử các giả thuyết thay thế, nhưng lần thử ban đầu, mỗi lần thử lại và mỗi giả thuyết đều tiêu tốn cùng một ngân sách phục hồi tổng (`max_attempts`, mặc định 3 kể cả lần đầu). Giữ lại bằng chứng chưa được giải quyết nếu ngân sách không đủ cho một vòng so sánh.
-7. **Bước 6, Thu thập:** Đọc file result theo run và claim có cấu trúc, rồi biên soạn tóm tắt.
-8. **Bước 7, Báo cáo cuối:** Trình bày tóm tắt session. Nếu đã chạy thí nghiệm, hãy tóm tắt bằng chứng và các quyết định; chỉ ghi lại bài học khi đã xác lập được nguyên nhân có thể tái sử dụng.
-
-```mermaid
-flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan inline with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; native subagent or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: monitor with oma agent status and progress files"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Step 6: collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
-```
-
-**File đọc:** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, file progress/result theo run và receipt run có cấu trúc.
-**File ghi:** state session/task-board theo run trong memory store đã cấu hình, receipt và claim có cấu trúc, cùng báo cáo cuối.
-
-**Khi sử dụng:** Chạy một plan đã chốt, thường ngay sau `/plan`, khi bạn muốn từng task được xác minh riêng và có trạng thái cho từng task. Nó kết thúc mà không có lượt QA trên toàn bộ kết quả; hãy chạy `/review` sau đó khi bạn cần.
-
----
-
 ## Workflow không liên tục {#non-persistent-workflows}
 
 ### /plan
@@ -263,7 +217,7 @@ flowchart TD
 
 **Đầu ra:** `.agents/results/plan-{sessionId}.json`, ghi memory và (với Medium/Complex) `docs/plans/work/{NNN}-{name}.md` có bảng task, decision log, progress notes. Vòng đời được theo dõi qua field `Status` trong header Markdown (`Active` -> `Completed`); plan không bị chuyển giữa các thư mục. Hướng tiếp cận được chọn qua `/brainstorm` được lưu tại `docs/decisions/{NNN}-{name}.md`.
 
-**Thực thi:** Inline (không spawn subagent). `/orchestrate` hoặc `/work` sử dụng plan và cập nhật field task/status trong lúc thực thi.
+**Thực thi:** Inline (không spawn subagent). `/work` sử dụng plan và cập nhật field task/status trong lúc thực thi.
 
 ---
 
@@ -508,7 +462,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 |--------|--------|-----------|
 | **Là gì** | Chuyên môn agent (agent biết gì) | Quy trình điều phối (agent làm việc cùng nhau thế nào) |
 | **Vị trí** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Kích hoạt** | Host so khớp tên và mô tả của skill; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `orchestrate`, `ultrawork`, `work` và `ralph` cũng khởi động khi prompt gọi tên chế độ đó |
+| **Kích hoạt** | Host so khớp tên và mô tả của skill; skill injector có thể thêm gợi ý | Lệnh slash. `oma-mode`, `ultrawork` và `work` cũng khởi động khi prompt gọi tên chế độ đó |
 | **Phạm vi** | Thực thi đơn lĩnh vực | Nhiều bước, thường đa agent |
 | **Ví dụ** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 
@@ -520,7 +474,7 @@ Phương pháp kiểm toán của Cloudflare hướng dẫn việc xác minh đ�
 
 oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn người dùng được xử lý. Setting của vendor đăng ký một entry duy nhất `<hookDir>/oma-hook.sh --vendor <v> --event <e>` định tuyến vào `oma hook run`, nơi chuỗi handler chạy trong process. Chuỗi này gồm:
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, được inline vào binary `oma`): Bảng `workflows` chỉ định tuyến theo từ khóa cho `oma-mode`, `orchestrate`, `ultrawork`, `work` và `ralph`, và chỉ theo tên tường minh của từng chế độ. Gợi ý từ khóa của skill nằm trong cùng file và không thay đổi.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, được inline vào binary `oma`): Bảng `workflows` chỉ định tuyến theo từ khóa cho `oma-mode`, `ultrawork` và `work`, và chỉ theo tên tường minh của từng chế độ. Gợi ý từ khóa của skill nằm trong cùng file và không thay đổi.
 
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): Logic TypeScript quét đầu vào người dùng so với các tên tường minh đó và đưa ngữ cảnh kích hoạt workflow vào.
 
@@ -530,9 +484,9 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 
 1. Người dùng nhập prompt
 2. Hook kiểm tra xem prompt có bắt đầu bằng một `/command` hay không (nếu có, bỏ qua việc đưa từ khóa vào; chính lệnh đó tải workflow). Slash command của workflow liên tục vẫn ghi file trạng thái của chế độ đó
-3. Hook làm sạch đầu vào (loại bỏ code block, chuỗi trích dẫn, các khối system-echo đã dán) rồi quét các danh sách keyword của `workflows` trong `.agents/hooks/core/triggers.json`. Các danh sách đó chỉ chứa tên tường minh của `oma-mode`, `orchestrate`, `ultrawork`, `work` và `ralph`. Một lớp bảo vệ tăng cường ngăn việc kích hoạt lại nếu cùng một workflow đã trigger từ 2 lần trở lên trong 60 giây gần nhất.
+3. Hook làm sạch đầu vào (loại bỏ code block, chuỗi trích dẫn, các khối system-echo đã dán) rồi quét các danh sách keyword của `workflows` trong `.agents/hooks/core/triggers.json`. Các danh sách đó chỉ chứa tên tường minh của `oma-mode`, `ultrawork` và `work`. Một lớp bảo vệ tăng cường ngăn việc kích hoạt lại nếu cùng một workflow đã trigger từ 2 lần trở lên trong 60 giây gần nhất.
 4. Nếu tìm thấy khớp, kiểm tra xem đầu vào có khớp các mẫu thông tin hay không
-5. Nếu mang tính thông tin (ví dụ: "what is orchestrate?"), lọc ra (không workflow nào được kích hoạt)
+5. Nếu mang tính thông tin (ví dụ: "what is ultrawork?"), lọc ra (không workflow nào được kích hoạt)
 6. Nếu tên tường minh khớp, đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Khi nhiều tên tường minh cùng khớp, từ khóa dài nhất thắng, sau đó đến thứ tự khai báo
 7. Chính lần khớp tường minh đó ghi file trạng thái chế độ liên tục. Gọi tên chế độ trong một câu hỏi ngắn vẫn khởi động nó (`ultrawork로 해줄래?`). Một câu hỏi về chế độ đó (`What is ultrawork?`) thì không
 8. Agent đọc tag được đưa vào và tải file workflow tương ứng từ `.agents/workflows/`
@@ -543,13 +497,13 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 
 | Phần | Hành vi |
 |---------|----------|
-| `*` | Chung. Dùng cho nội dung tiếng Anh (ngôn ngữ chung) và token thực sự xuyên ngôn ngữ (ví dụ tên workflow `"orchestrate"`). |
+| `*` | Chung. Dùng cho nội dung tiếng Anh (ngôn ngữ chung) và token thực sự xuyên ngôn ngữ (ví dụ tên workflow `"ultrawork"`). |
 | `en` | Tiếng Anh. Tương đương về chức năng với `*`. |
 | `ko`, `ja`, `zh`, `es`, `fr`, `de`, `pt`, `ru`, `nl`, `pl` | Cách diễn đạt theo ngôn ngữ. |
 
 Mọi section đều luôn được tải: người dùng viết prompt bằng ngôn ngữ họ nghĩ, và cài đặt `language` trong `.agents/oma-config.yaml` chỉ điều khiển ngôn ngữ phản hồi. Một keyword viết bằng một ngôn ngữ chỉ có thể khớp với prompt chứa đúng chữ viết đó, nên việc gộp mọi section không thể kích hoạt nhầm trên các prompt không liên quan.
 
-Ranh giới từ chỉ phụ thuộc vào chính keyword, không bao giờ phụ thuộc vào `language`: keyword ASCII chỉ khớp nguyên từ (nên "work" không khớp "network", và "ulw" không khớp một định danh dài hơn), còn keyword chứa văn bản không phải ASCII khớp như chuỗi con vì trợ từ CJK gắn trực tiếp vào từ ("랄프로").
+Ranh giới từ chỉ phụ thuộc vào chính keyword, không bao giờ phụ thuộc vào `language`: keyword ASCII chỉ khớp nguyên từ (nên "work" không khớp "network", và "ulw" không khớp một định danh dài hơn), còn keyword chứa văn bản không phải ASCII khớp như chuỗi con vì trợ từ CJK gắn trực tiếp vào từ ("디버그해줘").
 
 ### Trường pattern (regex thô) {#pattern-field-raw-regex}
 
@@ -558,13 +512,11 @@ Detector vẫn có thể biên dịch trường `patterns` của workflow: các 
 ```jsonc
 {
   "workflows": {
-    "orchestrate": {
+    "ultrawork": {
       "persistent": true,
-      "explicit": ["orchestrate", "オーケストレート", "orquestar"],
+      "explicit": ["ultrawork", "ulw"],
       "keywords": {
-        "*": ["orchestrate"],
-        "ja": ["オーケストレート"],
-        "es": ["orquestar"]
+        "*": ["ultrawork", "ulw"]
       }
     }
   }
@@ -588,12 +540,12 @@ Section `informationalPatterns` của `.agents/hooks/core/triggers.json` định
 | `zh` | "是什么", "什么是", "怎么", "解释" |
 
 Nếu đầu vào khớp cả một tên chế độ tường minh và mẫu thông tin, mẫu thông tin được ưu tiên và không workflow nào được kích hoạt. Đây là cơ chế chặn các prompt như:
-- `"what is orchestrate?"`: `what is` trong `*` chặn keyword `orchestrate`
-- `"orchestrate 트리거 해주면 되나요?"`: `트리거` trong `ko` chặn keyword `orchestrate`
+- `"what is ultrawork?"`: `what is` trong `*` chặn keyword `ultrawork`
+- `"ultrawork 트리거 해주면 되나요?"`: `트리거` trong `ko` chặn keyword `ultrawork`
 
 ### Workflow mà hook từ khóa không mở {#workflows-the-keyword-hook-does-not-open}
 
-Mọi workflow ngoài `oma-mode`, `orchestrate`, `ultrawork`, `work` và `ralph` đều khởi động từ slash command của nó. File quy trình vẫn nằm trong `.agents/workflows/`. `excludedWorkflows` nêu tên `stack-set`, `schedule` và `convert`, nên một bộ từ khóa không thể định tuyến ba workflow đó ngay cả khi được thêm vào sau này. `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
+Mọi workflow ngoài `oma-mode`, `ultrawork` và `work` đều khởi động từ slash command của nó. File quy trình vẫn nằm trong `.agents/workflows/`. `excludedWorkflows` nêu tên `stack-set`, `schedule` và `convert`, nên một bộ từ khóa không thể định tuyến ba workflow đó ngay cả khi được thêm vào sau này. `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
 
 ---
 
@@ -601,15 +553,13 @@ Mọi workflow ngoài `oma-mode`, `orchestrate`, `ultrawork`, `work` và `ralph`
 
 ### File trạng thái {#state-files}
 
-Workflow liên tục (oma-mode, orchestrate, ultrawork, work, ralph) tạo file trạng thái trong `.agents/state/` khi được gọi tường minh (xem [Các workflow liên tục](#persistent-workflows)):
+Workflow liên tục (oma-mode, ultrawork, work) tạo file trạng thái trong `.agents/state/` khi được gọi tường minh (xem [Các workflow liên tục](#persistent-workflows)):
 
 ```text
 .agents/state/
 ├── oma-mode-state-{sessionId}.json
-├── orchestrate-state-{sessionId}.json
 ├── ultrawork-state-{sessionId}.json
-├── work-state-{sessionId}.json
-└── ralph-state-{sessionId}.json
+└── work-state-{sessionId}.json
 ```
 
 `{sessionId}` là session ID của host, nên các session chạy đồng thời không dùng chung file. Mỗi file ghi tên workflow, session ID, thời điểm kích hoạt và số lần tăng cường, cùng goal contract sau khi chạy `oma goal set`. Tiến độ phase được lưu trong các file memory như `session-ultrawork.md`, không phải ở đây.
@@ -645,10 +595,10 @@ Workflow cũng có thể kết thúc tự nhiên khi mọi bước hoàn tất v
 | Tính năng đơn lĩnh vực | Mô tả task → skill liên quan → triển khai → xác minh tập trung |
 | Một mục tiêu được giao trọn từ đầu đến cuối | `/oma-mode` → chọn route → tiếp tục đến khi điều kiện hoàn thành được thỏa → báo cáo |
 | Dự án đa lĩnh vực phức tạp | `/work` → PM lập plan → review trong phạm vi được cấp quyền → spawn agent → QA review → sửa vấn đề → báo cáo |
-| Chạy một plan đã chốt | `/plan` → phân rã task → `/orchestrate` → giải quyết dependency → spawn task độc lập → xác minh từng task → báo cáo |
+| Chạy một plan đã chốt | `/plan` → phân rã task → `/work` → giải quyết dependency → spawn task độc lập → xác minh từng task → báo cáo |
 | Phân phối chất lượng tối đa | `/ultrawork` → PLAN (plan + 3 review) → IMPL → VERIFY (3 review) → REFINE (2 review + 3 thao tác refactor) → SHIP (4 review) |
 | Điều tra lỗi | `/debug` → tái hiện → nguyên nhân gốc → sửa tối thiểu → regression test → quét pattern tương tự |
-| Pipeline từ thiết kế đến triển khai | `/brainstorm` → tài liệu design → `/plan` → phân rã task → `/orchestrate` → triển khai song song → `/review` → `/scm` |
+| Pipeline từ thiết kế đến triển khai | `/brainstorm` → tài liệu design → `/plan` → phân rã task → `/work` → triển khai song song → `/review` → `/scm` |
 | Khởi tạo codebase mới | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
 
 ---

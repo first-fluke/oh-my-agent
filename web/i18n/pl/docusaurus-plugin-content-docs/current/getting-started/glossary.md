@@ -13,7 +13,7 @@ Umiejętność to pakiet wiedzy domenowej w `.agents/skills/oma-<name>/`. Jej `S
 
 ### Workflow {#workflow}
 
-Workflow to wielokrokowy proces zdefiniowany w `.agents/workflows/<name>.md`. Uruchamiasz go jego komendą slash, np. `/plan` albo `/orchestrate`; gdy hook wykrywania słów kluczowych jest włączony, może go też wstrzyknąć pasująca fraza wyzwalająca. Workflowy koordynują jedną lub więcej umiejętności i agentów. Zobacz [Workflowy](../core-concepts/workflows.md) oraz [Wybór umiejętności lub workflowu](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Workflow to wielokrokowy proces zdefiniowany w `.agents/workflows/<name>.md`. Uruchamiasz go jego komendą slash, np. `/plan` albo `/work`; gdy hook wykrywania słów kluczowych jest włączony, może go też wstrzyknąć pasująca fraza wyzwalająca. Workflowy koordynują jedną lub więcej umiejętności i agentów. Zobacz [Workflowy](../core-concepts/workflows.md) oraz [Wybór umiejętności lub workflowu](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definicja agenta {#agent-definition}
 
@@ -33,7 +33,7 @@ Preset modelu to wartość `model_preset` w `.agents/oma-config.yaml`. Decyduje,
 
 ### Workflow trwały {#persistent-workflow}
 
-Workflow trwały działa przez kolejne tury, dopóki jego praca nie zostanie ukończona albo dopóki go nie dezaktywujesz. Workflowy trwałe to `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` i przestarzały alias `/ralph`, a tryb trwały aktywuje wyłącznie jawne wywołanie. Gdy taki workflow jest aktywny, hook ponownie wstrzykuje `[OMA PERSISTENT MODE: ...]` przy każdym prompcie, a hook Stop nie pozwala zakończyć sesji, dopóki nie zostanie osiągnięty limit wzmocnień albo timeout nieaktualności. Powiedz `workflow done`, aby go dezaktywować. Zobacz [Mechanika trybu trwałego](../core-concepts/workflows.md#persistent-mode-mechanics).
+Workflow trwały działa przez kolejne tury, dopóki jego praca nie zostanie ukończona albo dopóki go nie dezaktywujesz. Workflowy trwałe to `/oma-mode`, `/work` i `/ultrawork`, a tryb trwały aktywuje wyłącznie jawne wywołanie. Gdy taki workflow jest aktywny, hook ponownie wstrzykuje `[OMA PERSISTENT MODE: ...]` przy każdym prompcie, a hook Stop nie pozwala zakończyć sesji, dopóki nie zostanie osiągnięty limit wzmocnień albo timeout nieaktualności. Powiedz `workflow done`, aby go dezaktywować. Zobacz [Mechanika trybu trwałego](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Bramka zatrzymania (stop gate) {#stop-gate}
 
@@ -98,7 +98,7 @@ Dostawca możliwości to zewnętrzne narzędzie lub usługa, z której OMA korzy
 
 ### Plan {#plan}
 
-Plan to maszynowo czytelny podział zadań w `.agents/results/plan-<sessionId>.json`, zapisywany przez `/plan` i używany przez `/orchestrate` oraz `/work`; `/orchestrate` tworzy go, gdy nie istnieje żaden nadający się do użycia plan. Każde zadanie wskazuje swojego agenta, workspace, zależności, kryteria akceptacji i wymagane kontrole, a rekordy uruchomień zapisują migawkę tego kontraktu. Nie ma związku z rozstrzyganiem modeli per agent, które pokazuje `oma doctor --profile` i które niektóre strony nazywają planem dziedziczonym. Zobacz [/plan](../core-concepts/workflows.md#plan) oraz [Rozpocznij natywne uruchomienie](../guide/agent-results-and-resume.md#start-a-native-run).
+Plan to maszynowo czytelny podział zadań w `.agents/results/plan-<sessionId>.json`, zapisywany przez `/plan` i używany przez `/work`; `/work` tworzy go, gdy nie istnieje żaden nadający się do użycia plan. Każde zadanie wskazuje swojego agenta, workspace, zależności, kryteria akceptacji i wymagane kontrole, a rekordy uruchomień zapisują migawkę tego kontraktu. Nie ma związku z rozstrzyganiem modeli per agent, które pokazuje `oma doctor --profile` i które niektóre strony nazywają planem dziedziczonym. Zobacz [/plan](../core-concepts/workflows.md#plan) oraz [Rozpocznij natywne uruchomienie](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

@@ -57,11 +57,10 @@ Esta tabela é a lista oficial das skills instaladas. Ela é gerada a partir do 
 
 ## Papéis de dispatch {#dispatch-roles}
 
-O runtime faz o dispatch por papel canônico. Cada papel, exceto `orchestrator`, tem uma definição versionada em `.agents/agents/`, cujo frontmatter `skills:` indica as skills que ela carrega. A primeira skill listada é a responsável pela tarefa.
+O runtime faz o dispatch por papel canônico. Cada papel tem uma definição versionada em `.agents/agents/`, cujo frontmatter `skills:` indica as skills que ela carrega. A primeira skill listada é a responsável pela tarefa.
 
 | Papel | Arquivo de definição | Também aceito | Skills |
 |------|-----------------|---------------|--------|
-| `orchestrator` | nenhum (papel de coordenação de runtime) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Fluxo de orquestração {#orchestration-flow}
 
-Ao executar um workflow multiagente (`/orchestrate` ou `/work`):
+Ao executar um workflow multiagente (`/work`):
 
 1. **O agente PM** decompõe a solicitação em tarefas com tiers numéricos de prioridade (`1` = sem dependências; tiers menores rodam primeiro), dependências e critérios de aceitação. Um plano existente válido é reutilizado
 2. **Sessão inicializada**: ID de sessão gerado, referências por tarefa selecionadas e `orchestrator-session-{sessionId}.md` e `task-board-{sessionId}.md` criados no armazenamento de memória configurado
@@ -1001,7 +1000,7 @@ A auto-verificação é apenas mecânica. A qualidade do design e os critérios 
 
 ## Definições de agentes {#agent-definitions}
 
-`.agents/agents/` contém 12 definições de subagentes versionadas que são a fonte de verdade, uma por papel na tabela de [Papéis de dispatch](#dispatch-roles). Cada arquivo define a identidade do agente e `skills:`, uma seção de protocolo de execução que aponta para a política de execução e o contrato de resultado compartilhados, e as regras do domínio; alguns acrescentam um resumo da arquitetura ou do processo. Eles são usados ao iniciar subagentes pela ferramenta Task/Agent (Claude Code) ou pela CLI, e o OMA os projeta nos [arquivos de agentes nativos](#native-agent-files) de cada runtime.
+`.agents/agents/` contém as definições de subagentes versionadas que são a fonte de verdade, uma por papel na tabela de [Papéis de dispatch](#dispatch-roles). Cada arquivo define a identidade do agente e `skills:`, uma seção de protocolo de execução que aponta para a política de execução e o contrato de resultado compartilhados, e as regras do domínio; alguns acrescentam um resumo da arquitetura ou do processo. Eles são usados ao iniciar subagentes pela ferramenta Task/Agent (Claude Code) ou pela CLI, e o OMA os projeta nos [arquivos de agentes nativos](#native-agent-files) de cada runtime.
 
 ---
 

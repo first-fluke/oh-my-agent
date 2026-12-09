@@ -252,7 +252,7 @@ Poniższe sygnały oznaczają, że błąd wymaga eskalacji poza standardową pę
 
 ### Sygnał 1: ta sama poprawka została podjęta dwa razy
 
-Jeśli workflow proponuje i stosuje poprawkę, a ten sam błąd wraca, problem jest głębszy niż początkowa diagnoza. Oceń przyczynę ponownie. Jeśli alternatywy warto przetestować, a istniejący budżet odzyskiwania na to pozwala, użyj **Exploration Loop** w aktywnym workflowie (ultrawork, orchestrate, work):
+Jeśli workflow proponuje i stosuje poprawkę, a ten sam błąd wraca, problem jest głębszy niż początkowa diagnoza. Oceń przyczynę ponownie. Jeśli alternatywy warto przetestować, a istniejący budżet odzyskiwania na to pozwala, użyj **Exploration Loop** w aktywnym workflowie (ultrawork, work):
 
 - Wygeneruj 2–3 alternatywne hipotezy przyczyny źródłowej.
 - Wyizoluj każdy eksperyment i zachowaj jego baseline, dowody oraz niezwiązaną z nim pracę.
@@ -260,7 +260,7 @@ Jeśli workflow proponuje i stosuje poprawkę, a ten sam błąd wraca, problem j
 
 ### Sygnał 2: przyczyna źródłowa obejmuje wiele domen
 
-Błąd frontendu wynika ze zmiany backendu, którą spowodowała migracja schematu bazy danych. Gdy przyczyna źródłowa przekracza granice domen, eskaluj do `/work` albo `/orchestrate`, aby włączyć właściwych agentów domenowych.
+Błąd frontendu wynika ze zmiany backendu, którą spowodowała migracja schematu bazy danych. Gdy przyczyna źródłowa przekracza granice domen, eskaluj do `/work`, aby włączyć właściwych agentów domenowych.
 
 **Przykład:** Frontend wyświetla „undefined” jako nazwę użytkownika. Backend zwraca null dla `user.display_name`. Migracja bazy dodała kolumnę, ale istniejące wiersze mają wartości NULL. Poprawka wymaga: migracji bazy (backfill), obsługi wartości null w backendzie i zapasowego wyświetlania we frontendzie.
 

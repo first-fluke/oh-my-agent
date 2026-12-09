@@ -12,7 +12,7 @@ oh-my-agent añade una capa propiedad del repositorio alrededor de las CLIs de a
 OMA encaja cuando necesitas una o varias de estas capacidades:
 
 - **Varios hosts o proveedores de agentes.** `model_preset: auto` usa la configuración nativa del runtime actual. Los presets fijos y personalizados pueden dirigir roles a otros proveedores; `oma agent spawn` gestiona el despacho no nativo.
-- **Un flujo de trabajo de equipo repetible.** `/oma-mode` recibe un objetivo, elige la ruta y hace que un juez independiente compruebe el resultado, `/work` planifica, construye y revisa una funcionalidad multidominio, `/ultrawork` añade una revisión aislada en cada etapa y `/orchestrate` ejecuta un plan existente con verificación por tarea.
+- **Un flujo de trabajo de equipo repetible.** `/oma-mode` recibe un objetivo, elige la ruta y hace que un juez independiente compruebe el resultado, `/work` carga o escribe un plan, construye en paralelo una funcionalidad multidominio con verificación por tarea y la revisa, y `/ultrawork` añade una revisión aislada en cada etapa.
 - **Instrucciones propiedad del repositorio.** Las habilidades, flujos de trabajo, reglas y definiciones de agentes viven junto al código. `oma link` proyecta los archivos seleccionados a los formatos compatibles de cada proveedor.
 - **Comprobaciones mecánicas y resultados duraderos.** Las ejecuciones de agentes pueden escribir estados y registros de resultados estructurados, mientras `oma verify agent <agent-type>` y `oma docs verify` ofrecen comprobaciones explícitas.
 
@@ -30,7 +30,7 @@ Ejecuta `oma verify agent <agent-type> --workspace <path>` cuando quieras las co
 
 Los hooks solo pueden activar un flujo de trabajo cuando la integración del host correspondiente está habilitada. El host realiza el enrutamiento nativo de habilidades, mientras que el enrutamiento de flujos de trabajo sigue al flujo de trabajo o hook seleccionado; un prompt normal no garantiza que se ejecute una habilidad o puerta concreta.
 
-Los controles de coordinación opcionales se documentan en el [límite de cuota de sesión](../guide/configuration-reference.md#session-quota-caps), en el [bucle de reintento y exploración de `/orchestrate`](../core-concepts/workflows.md#orchestrate) y en la [asignación de workspace](../core-concepts/parallel-execution.md#workspace-aware-pattern).
+Los controles de coordinación opcionales se documentan en el [límite de cuota de sesión](../guide/configuration-reference.md#session-quota-caps), en el [bucle de reintento y exploración de `/work`](../core-concepts/workflows.md#work) y en la [asignación de workspace](../core-concepts/parallel-execution.md#workspace-aware-pattern).
 
 ## La compensación práctica
 
@@ -43,5 +43,5 @@ Para la discusión de posicionamiento original, consulta el [issue #155](https:/
 - [Inicio rápido](./quick-start.md): instala, comprueba la configuración y ejecuta una tarea acotada
 - [Valores predeterminados importantes](./important-defaults.md): qué activa el instalador y cómo cambiarlo
 - [Instalación](./installation.md#presets): elige un preset de habilidades que cubra los flujos de trabajo que piensas usar
-- [Flujos de trabajo](../core-concepts/workflows.md): cuándo usar `/oma-mode`, `/work`, `/ultrawork` y `/orchestrate`
+- [Flujos de trabajo](../core-concepts/workflows.md): cuándo usar `/oma-mode`, `/work` y `/ultrawork`
 - [Solución de problemas](../guide/troubleshooting.md): soluciones para problemas de instalación, proveedores y hooks

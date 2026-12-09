@@ -252,7 +252,7 @@ Estes sinais indicam que o bug precisa de escalação além do loop padrão de d
 
 ### Sinal 1: a mesma correção foi tentada duas vezes
 
-Se o workflow propõe uma correção, aplica-a e o mesmo erro retorna, o problema é mais profundo que o diagnóstico inicial. Reavalie a causa. Se houver alternativas que mereçam ser testadas e o orçamento de recuperação existente permitir, use o **Exploration Loop** no workflow ativo (ultrawork, orchestrate, work):
+Se o workflow propõe uma correção, aplica-a e o mesmo erro retorna, o problema é mais profundo que o diagnóstico inicial. Reavalie a causa. Se houver alternativas que mereçam ser testadas e o orçamento de recuperação existente permitir, use o **Exploration Loop** no workflow ativo (ultrawork, work):
 
 - Gere 2-3 hipóteses alternativas para a causa raiz.
 - Isole cada experimento e preserve seu baseline, as evidências e o trabalho não relacionado.
@@ -260,7 +260,7 @@ Se o workflow propõe uma correção, aplica-a e o mesmo erro retorna, o problem
 
 ### Sinal 2: causa raiz em vários domínios
 
-O erro no frontend é causado por uma mudança no backend, que por sua vez é causada por uma migração de schema do banco. Quando a causa raiz cruza fronteiras de domínio, escale para `/work` ou `/orchestrate` para envolver os agentes de domínio relevantes.
+O erro no frontend é causado por uma mudança no backend, que por sua vez é causada por uma migração de schema do banco. Quando a causa raiz cruza fronteiras de domínio, escale para `/work` para envolver os agentes de domínio relevantes.
 
 **Exemplo:** O frontend exibe "undefined" para o nome do usuário. O backend retorna null para `user.display_name`. Uma migração de banco adicionou a coluna, mas as linhas existentes têm valores NULL. A correção exige: migração de banco (backfill), tratamento de null no backend e fallback de exibição no frontend.
 

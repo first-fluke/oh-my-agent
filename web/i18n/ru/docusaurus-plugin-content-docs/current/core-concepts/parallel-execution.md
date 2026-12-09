@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Параметр | Обязательный | Описание |
 |----------|--------|---------------|
-| `agent-id` | Да | Каноническая роль dispatch: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` или `explore` |
+| `agent-id` | Да | Каноническая роль dispatch: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` или `explore` |
 | `prompt` | Да | Описание задачи (строка в кавычках или путь к файлу промпта) |
 | `session-id` | Да | Группирует агентов, работающих над одной фичей. Формат: `session-YYYYMMDD-HHMMSS` или любая уникальная строка |
 | `options` | Нет | См. таблицу опций ниже |
@@ -157,6 +157,27 @@ agents:
 | 3 | значения агента из активного `model_preset` | поиск роли агента в пресете |
 
 Флаг `--vendor` всегда побеждает. Если флага нет, система смотрит переопределения `agents:`, затем значения пресета, затем настроенный fallback CLI. При `model_preset: auto` модель определяется нативными настройками текущего runtime.
+
+---
+
+## Внутри Orca {#inside-orca}
+
+Внутри [Orca](https://github.com/stablyai/orca) oma сохраняет содержание запуска (роли, планы, правила ревью и judge, квитанции с доказательствами), а Orca запускает воркеров. Сессия считается сессией Orca, если в её окружении есть `ORCA_CLI_COMMAND` или `ORCA_TERMINAL_HANDLE`; Orca задаёт их для каждого запускаемого агента. Ни один ключ конфигурации oma этот путь не выбирает.
+
+| Что | Вне Orca | Внутри Orca |
+|---|---|---|
+| Dispatch | Нативный субагент, если вендор совпадает, иначе `oma agent spawn` | Каждый агент — воркер Orca: `orca orchestration worker-start --agent <vendor>`, с `--model` и `--effort`, если конфигурация закрепляет модель. Роль может выполнять любой вендор, установленный в Orca |
+| Состояние задач | Файлы `task-board-*.md` и `progress-*.md` | Задачи Orca, созданные через `orca orchestration task-create --deps` |
+| Ожидание | Уведомления о завершении либо опрос `oma agent status` и файлов прогресса | Координатор завершает ход; Orca будит его, когда воркер отправляет `worker_done` или задаёт вопрос. Без опроса |
+| Просмотр в реальном времени | `oma dashboard` | Собственный список воркеров Orca |
+| Доказательства | Квитанции `oma agent begin`/`verify`/`finish` | Без изменений. Каждый воркер сам выполняет эти команды, а квитанция фиксирует вендора воркера |
+| Ревьюеры только для чтения | `oma agent spawn --read-only` | Только инструкцией: в спецификации воркера сказано «do not edit files» |
+| Лимиты стоимости и времени | `session.quota_cap`, `session.execution` | Не применяются. Оба учитывают только запуски `oma agent spawn` |
+| Расписания | `oma schedule` | `orca automations`; `oma schedule` выводит подсказку, которая туда указывает |
+
+Два случая внутри Orca остаются на `oma agent spawn`: рабочие списки `oma agent batch` и агенты под `model_preset: free`, потому что маршрутизация FreeLLMAPI есть только в пути spawn.
+
+Агент читает процедуру работы с воркерами из `orca skills get orchestration` во время выполнения, поэтому следует установленной версии Orca. Само правило находится в `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
 
 ---
 
@@ -341,5 +362,5 @@ oma dashboard terminal
 - [Мониторинг через дашборд](../guide/dashboard-monitoring.md)
 - [Руководство по мультиагентному проекту](../guide/multi-agent-project.md)
 - [Модели по агентам](../guide/per-agent-models.md)
-- [Рабочий процесс /orchestrate](./workflows.md#orchestrate)
+- [Рабочий процесс /work](./workflows.md#work)
 - [Справочник команд CLI](../cli-interfaces/commands.md)

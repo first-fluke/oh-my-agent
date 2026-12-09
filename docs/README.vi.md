@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 
 Sau đó mở agent và gõ `/oma-mode build a TODO app with login`.
 
-oh-my-agent (`oma`) biến Claude Code, Codex CLI, Cursor và 11 coding agent khác thành một đội. Một planner chia việc, các kỹ sư xây dựng song song, một reviewer kiểm tra kết quả, và một debugger sửa nguyên nhân gốc.
+oh-my-agent (`oma`) biến Claude Code, Codex CLI, Cursor và các coding agent khác thành một đội. Một planner chia việc, các kỹ sư xây dựng song song, một reviewer kiểm tra kết quả, và một debugger sửa nguyên nhân gốc.
 
 <a id="start-with-your-task"></a>
 ## Bắt đầu từ task của bạn
@@ -58,12 +58,12 @@ Sau khi cài, chạy `oma doctor`. [5 phút đầu tiên](#your-first-5-minutes)
 
 | | Mang lại gì cho bạn | Thử ngay |
 |---|---|---|
-| **12 vai trò chuyên gia** | PM, kiến trúc sư, kỹ sư backend, frontend, mobile, database và infra, QA reviewer, debugger, refactorer, docs curator, researcher ([gặp gỡ họ](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **21 workflow** | Slash command từ `/brainstorm` và `/plan` đến `/review`, `/debug` và `/scm`. Năm chế độ persistent cũng khởi động khi một yêu cầu thông thường gọi tên chúng | "ultrawork: add rate limiting" |
-| **32 skill** | Kiến thức chuyên môn chỉ được tải khi task cần: UI, API, schema, Terraform, CI, bảo mật, git, observability | tự tải, ví dụ "add a Terraform S3 bucket" |
+| **Vai trò chuyên gia** | PM, kiến trúc sư, kỹ sư backend, frontend, mobile, database và infra, QA reviewer, debugger, refactorer, docs curator, researcher ([gặp gỡ họ](#meet-the-team)) | `/oma-mode build a TODO app with login` |
+| **Workflow** | Slash command từ `/brainstorm` và `/plan` đến `/review`, `/debug` và `/scm`. Các chế độ persistent cũng khởi động khi một yêu cầu thông thường gọi tên chúng | "ultrawork: add rate limiting" |
+| **Skill** | Kiến thức chuyên môn chỉ được tải khi task cần: UI, API, schema, Terraform, CI, bảo mật, git, observability | tự tải, ví dụ "add a Terraform S3 bucket" |
 | **File bạn có thể mở** | Kế hoạch, design doc, API contract, ADR, ghi chú bug, kết quả theo từng agent, bằng chứng bảo mật, tài liệu giải thích HTML, bản tóm tắt | `ls .agents/results` |
 | **Nghiên cứu và nội dung** | Tìm kiếm có trích dẫn, nghiên cứu thị trường, bài báo khoa học, slide deck, video MP4, hình ảnh, giọng nói cục bộ, PDF/HWP sang Markdown | `/video`, `/convert` |
-| **Một thư mục, 14 runtime** | Một thư mục `.agents/` di động duy nhất, được ghi vào file cấu hình riêng của từng runtime | `oma link cursor` |
+| **Một thư mục, nhiều runtime** | Một thư mục `.agents/` di động duy nhất, được ghi vào file cấu hình riêng của từng runtime | `oma link cursor` |
 
 **[Cài đặt](#install)** · **[5 phút đầu tiên](#your-first-5-minutes)** · **[Đội ngũ](#meet-the-team)** · **[Chọn workflow nào?](#how-the-team-works-together)** · **[Mọi thứ trong hộp](#everything-in-the-box)** · **[Hoạt động với](#works-with)** · **[FAQ](#faq)** · **[Tài liệu](https://firstfluke.com/oh-my-agent/)**
 
@@ -124,7 +124,7 @@ Lệnh này chọn chín skill của preset frontend. Installer vẫn cấu hìn
 
 | Preset | Skill |
 |--------|--------|
-| **All** | **Toàn bộ 32 skill** (khuyến nghị) |
+| **All** | **Toàn bộ skill** (khuyến nghị) |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack, bỏ mobile và tf-infra |
 | Fullstack Mobile | Fullstack, bỏ frontend và tf-infra |
@@ -164,18 +164,18 @@ Với công việc lớn hơn, hãy chọn một workflow mà các skill đượ
 <a id="meet-the-team"></a>
 ## Gặp gỡ đội ngũ
 
-Chính agent của bạn dẫn dắt đội ngũ. Trong `/work`, `/orchestrate` và `/ultrawork`, nó giao từng việc cho đúng chuyên gia, và mỗi chuyên gia chạy như một subagent riêng. `/plan`, `/architecture` và `/docs` chạy trong phiên hiện tại với skill của vai trò đó, còn `/review` và `/debug` gọi chuyên gia của mình khi phạm vi lớn. Khi một vai trò được gán cho CLI của vendor khác, `oma agent spawn` sẽ chạy nó ở đó.
+Chính agent của bạn dẫn dắt đội ngũ. Trong `/work` và `/ultrawork`, nó giao từng việc cho đúng chuyên gia, và mỗi chuyên gia chạy như một subagent riêng. `/plan`, `/architecture` và `/docs` chạy trong phiên hiện tại với skill của vai trò đó, còn `/review` và `/debug` gọi chuyên gia của mình khi phạm vi lớn. Khi một vai trò được gán cho CLI của vendor khác, `oma agent spawn` sẽ chạy nó ở đó. Bên trong [Orca](https://github.com/stablyai/orca), mỗi chuyên gia chạy dưới dạng Orca worker, trên vendor mà vai trò đó được cấu hình.
 
 | Chuyên gia của bạn | Mang theo | Gọi bằng | Để lại |
 |---|---|---|---|
 | **Product manager** (`pm-planner`) | oma-pm | `/plan` | Một JSON kế hoạch và một tracker trong `docs/plans/work/` cho công việc mức Medium và Complex (yêu cầu mức Simple nhận khuyến nghị trực tiếp) |
 | **Kiến trúc sư** (`architecture-reviewer`) | oma-architecture | `/architecture` | Một ADR hoặc khuyến nghị trong `.agents/results/architecture/` |
-| **Kỹ sư backend, frontend, mobile, database và infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | Code, test và một file `result-<agent>` cho mỗi task |
+| **Kỹ sư backend, frontend, mobile, database và infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Code, test và một file `result-<agent>` cho mỗi task |
 | **QA reviewer** (`qa-reviewer`) | oma-qa | `/review` | Các phát hiện xếp hạng từ CRITICAL đến LOW, mỗi phát hiện có file:line và code sửa lỗi |
 | **Debugger** (`debug-investigator`) | oma-debug | `/debug` | Một bản sửa tối thiểu, một regression test và một ghi chú bug trong `.agents/results/bugs/` khi cần thiết |
 
 <details>
-<summary>Ba vai trò còn lại, và các skill không có vai trò</summary>
+<summary>Các vai trò còn lại, và các skill không có vai trò</summary>
 
 | Chuyên gia của bạn | Mang theo | Gọi bằng | Để lại |
 |---|---|---|---|
@@ -194,12 +194,12 @@ Kỹ sư infra (`tf-infra-engineer`) được dặn phải hỏi trước khi ch
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu một bản thiết kế mà `/plan` đọc, và `/plan` viết một kế hoạch trong đó mỗi task có một agent, các phụ thuộc, tiêu chí chấp nhận và một lệnh kiểm tra. `/orchestrate` chạy kế hoạch đó (nó tải `plan-*.json` mới nhất, hoặc tự viết một cái). `/work` và `/ultrawork` bắt đầu bằng việc để PM viết kế hoạch riêng cho chúng. Hãy bỏ qua bất kỳ giai đoạn nào bạn không cần; mỗi giai đoạn cũng hoạt động độc lập.
+Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu một bản thiết kế mà `/plan` đọc, và `/plan` viết một kế hoạch trong đó mỗi task có một agent, các phụ thuộc, tiêu chí chấp nhận và một lệnh kiểm tra. `/work` tải một `plan-*.json` có sẵn (hoặc tạo qua PM nếu chưa có), cho các kỹ sư chạy song song theo từng tầng, xác minh các task và chạy vòng review/sửa lỗi của QA. `/ultrawork` thêm năm giai đoạn có cổng kiểm soát với review cô lập ở mọi giai đoạn. Hãy bỏ qua bất kỳ giai đoạn nào bạn không cần; mỗi giai đoạn cũng hoạt động độc lập.
 
 **Workflow nào nên điều hành đội ngũ?**
 
@@ -207,19 +207,18 @@ Mỗi bước chuyển một file cho bước tiếp theo. `/brainstorm` lưu m�
 |---|---|---|
 | Nêu mục tiêu và để oma tự lo | `/oma-mode` | Chọn route, chạy mà không hỏi nên dùng cái nào, và tiếp tục cho đến khi một trọng tài có ngữ cảnh mới đánh pass mọi tiêu chí hoàn thành; dừng kèm báo cáo dở dang khi tiêu chí bị chặn hoặc sau 5 iteration |
 | Chỉ cần một kế hoạch | `/plan` | Một file kế hoạch cho công việc nhiều mảng, hoặc một khuyến nghị trực tiếp cho việc nhỏ |
-| Một tính năng trải trên nhiều mảng, được lập kế hoạch, build và review trong một lần chạy | `/work` | PM viết kế hoạch và trình cho bạn xem, các kỹ sư build song song theo từng tầng, rồi QA review toàn bộ cùng lúc. Các phát hiện CRITICAL và HIGH đi vào vòng sửa lỗi (tối đa 5 vòng) |
+| Một tính năng trải trên nhiều mảng, hoặc chạy một file `/plan` có sẵn | `/work` | Tải một `plan-*.json` có sẵn hoặc tạo qua PM, cho các kỹ sư chạy song song theo từng tầng, xác minh check của từng task (tối đa 3 lần thử) và chạy vòng review/sửa lỗi của QA (phát hiện CRITICAL và HIGH, tối đa 5 chu kỳ) |
 | Cũng lần build đó nhưng có review ở mọi giai đoạn | `/ultrawork` | Năm phase có gate (PLAN, IMPL, VERIFY, REFINE, SHIP) với 12 lượt review; mỗi lượt review chạy trong một phiên reviewer mới |
-| Chạy một kế hoạch bạn đã có sẵn | `/orchestrate` | Chạy kế hoạch từ `/plan` đúng như đã viết và kiểm tra riêng từng task. Chỉ task nào pass kiểm tra mới được tính là xong; mỗi task có tối đa 3 lần thử, sau đó được đánh dấu là partial hoặc failed |
 | Đội ngũ chạy theo lịch | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Một log Markdown cho mỗi lần chạy, trong `~/.oma/schedule/runs/<id>/` |
 
-Slash command khởi động một workflow. Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa cho tối đa 11 ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.
+Slash command khởi động một workflow. Yêu cầu thông thường thì không, nhưng trên các runtime có prompt hook, nó vẫn nhận được một gợi ý skill: bộ từ khóa đa ngôn ngữ được so khớp với prompt và chỉ cho agent của bạn các skill tương ứng ("run a security audit" kéo `oma-qa` vào). Gợi ý này chỉ mang tính tham khảo, và từ khóa bên trong code block sẽ bị bỏ qua.
 
-`/oma-mode`, `/work`, `/ultrawork`, `/ralph` và `/orchestrate` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần hoặc 2 giờ) cho đến khi bạn nói **"workflow done"**. Đây là năm workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
+`/oma-mode`, `/work` và `/ultrawork` là **persistent** khi bạn gọi chúng bằng tên, dưới dạng slash command hoặc văn bản thường ("ultrawork: add rate limiting"). Khi đó agent sẽ bị đưa quay lại làm việc mỗi khi nó cố dừng sớm (tối đa 5 lần hoặc 2 giờ) cho đến khi bạn nói **"workflow done"**. Đây là những workflow duy nhất mà một câu thông thường có thể khởi động, và chỉ khi gọi bằng tên.
 
 **Đã đo, kèm lưu ý.** Trong [benchmark](../benchmarks/README.md) (một prompt, Claude Code với năm cấu hình add-on khác nhau, kể cả bản thuần, `claude-opus-4-6`, mỗi cấu hình build một lần), oma đạt 80.6 so với 70.7 của Claude Code thuần, với chi phí gấp 1.7 lần ($4.04 so với $2.37) và thời gian gấp 1.8 lần.
 
 <details>
-<summary>Toàn bộ 21 workflow</summary>
+<summary>Toàn bộ workflow</summary>
 
 | Lệnh | Chức năng |
 |---------|--------------|
@@ -232,9 +231,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 | `/docs` | Tìm tham chiếu tài liệu bị hỏng và đề xuất bản vá cho những tài liệu mà một diff chạm tới |
 | `/explain` | Biến diff, PR, nhánh hoặc một chủ đề thành tài liệu giải thích HTML tương tác độc lập |
 | `/oma-mode` | Nhận một mục tiêu, chọn route, chạy nó và tiếp tục cho đến khi đạt mục tiêu hoặc chạm một giới hạn (persistent) |
-| `/orchestrate` | Chạy các agent song song, điều phối chúng qua trạng thái file và kiểm chứng kết quả (persistent) |
 | `/plan` | Phân tách tính năng thành các task được ưu tiên, kèm API contract |
-| `/ralph` | Alias đã ngừng khuyến nghị của `/oma-mode` (persistent) |
 | `/recap` | Tóm tắt lịch sử hội thoại AI của bạn trong một ngày hoặc một khoảng thời gian |
 | `/review` | Review bảo mật (OWASP Top 10), hiệu suất, accessibility (WCAG 2.2 AA) và chất lượng code |
 | `/schedule` | Đăng ký một job agent chạy theo chu kỳ lặp lại |
@@ -243,7 +240,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 | `/stack-set` | Phát hiện tech stack của bạn và tạo tài liệu tham chiếu riêng cho stack đó để các domain skill dùng |
 | `/ultrawork` | Năm phase (PLAN, IMPL, VERIFY, REFINE, SHIP), mỗi lượt review chạy trong một phiên reviewer mới (persistent) |
 | `/video` | Biến một bản brief thành file MP4 hoàn chỉnh qua pipeline không bắt buộc có key |
-| `/work` | Điều phối nhiều agent trong dự án đa domain, có PM lập kế hoạch và QA review (persistent) |
+| `/work` | Workflow nhóm đa agent chuẩn: tải hoặc tạo kế hoạch, cho các chuyên gia chạy song song, xác minh task và chạy QA review (persistent) |
 
 `oma verify triggers` đánh giá bộ phát hiện trên một corpus 212 prompt tiếng Anh và tiếng Hàn đã gán nhãn. CI thất bại khi false-fire vượt 10% hoặc missed-fire vượt 20%. Lần đo gần nhất: **0% missed-fire, 0% false-fire**. Tài liệu đầy đủ: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
@@ -265,7 +262,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 </details>
 
 <details>
-<summary><strong>Xây dựng</strong>: 7 domain skill, cùng <code>/stack-set</code> để điều chỉnh chúng theo stack của bạn</summary>
+<summary><strong>Xây dựng</strong>: các domain skill, cùng <code>/stack-set</code> để điều chỉnh chúng theo stack của bạn</summary>
 
 | Skill | Xây dựng |
 |---|---|
@@ -339,7 +336,7 @@ Các pipeline này báo rõ khi thiếu nguồn hoặc key của vendor thay vì
 
 | Hook | Chức năng | Cách tắt / giới hạn |
 |---|---|---|
-| Khởi động bằng từ khóa | Khởi động `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` hoặc `/ralph` khi một yêu cầu thông thường gọi tên workflow đó | Bỏ qua câu hỏi, văn bản dán vào và code block |
+| Khởi động bằng từ khóa | Khởi động `/oma-mode`, `/work` hoặc `/ultrawork` khi một yêu cầu thông thường gọi tên workflow đó | Bỏ qua câu hỏi, văn bản dán vào và code block |
 | Skill injector | Chỉ cho agent đúng skill cho prompt | Tạm dừng khi có persistent workflow đang hoạt động |
 | Stop gate | Đưa persistent workflow quay lại làm việc; với `oma goal set --gate test`, việc dừng được cho phép khi script đó thoát với mã 0 trong vòng 25 giây | Nói "workflow done"; nó cũng tự gỡ sau 5 lần chặn hoặc 2 giờ |
 | Refactor guard | Khi dừng, đánh dấu các file đã sửa dài quá 500 dòng cho `refactor-engineer` | Phải bật thủ công: `refactor_guard.enabled` |
@@ -394,13 +391,13 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 <summary><strong>Cấu hình và rào chắn an toàn</strong></summary>
 
 - Một file `.agents/oma-config.yaml` thuộc quyền người dùng được giữ nguyên qua các lần cập nhật (chỉ `oma update --force` mới đặt lại nó); các overlay riêng tư `.local.yaml` có thể đặt chồng lên trên. `language` đặt ngôn ngữ phản hồi.
-- 13 quy tắc dự án (backend, commit, database, debug, design và nhiều hơn nữa) được tải dưới dạng quy tắc native trong Claude Code và Cursor, và được đánh chỉ mục trong khối `AGENTS.md` được quản lý, ghi cho Codex, Qwen Code và Pi.
+- Các quy tắc dự án (backend, commit, database, debug, design và nhiều hơn nữa) được tải dưới dạng quy tắc native trong Claude Code và Cursor, và được đánh chỉ mục trong khối `AGENTS.md` được quản lý, ghi cho Codex, Qwen Code và Pi.
 - Các bản cập nhật giữ bản sao lưu cấu hình và migration trong `.agents/backup/`; skill và workflow đi kèm được thay thế tại chỗ, nên hãy để các thay đổi cục bộ bên ngoài chúng. `oma uninstall --dry-run` cho thấy những gì sẽ bị gỡ. `first-fluke/oma-update-action@v1` chạy `oma update` trong CI và mở một PR.
 
 </details>
 
 <details>
-<summary><strong>Toàn bộ 32 skill</strong></summary>
+<summary><strong>Toàn bộ skill</strong></summary>
 
 | Skill | Chức năng |
 |---|---|
@@ -443,7 +440,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 <a id="works-with"></a>
 ## Hoạt động với
 
-14 đích của installer: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode và ZCode. Runtime nào bạn đã bỏ qua thì có thể kết nối sau bằng `oma link <vendor>`. Mỗi runtime cung cấp các hook khác nhau; ma trận đầy đủ có trong [Agent được hỗ trợ](./SUPPORTED_AGENTS.md).
+Các đích của installer: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode và ZCode. Runtime nào bạn đã bỏ qua thì có thể kết nối sau bằng `oma link <vendor>`. Mỗi runtime cung cấp các hook khác nhau; ma trận đầy đủ có trong [Agent được hỗ trợ](./SUPPORTED_AGENTS.md).
 
 - **Orca IDE:** [OMA for Orca](../integrations/orca/README.md) bổ sung một sidebar panel và các action trên command palette (Orca 1.4.197+ đã bật plugin thử nghiệm).
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](../integrations/dsh/README.md) kết nối các bước kiểm tra OMA qua một plugin Cordis. Cần có `oma` trong `PATH`.
@@ -551,14 +548,14 @@ nguyên bản = oma ghi vào file cấu hình riêng của runtime; adapter = om
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` dùng Claude cho orchestrator, architecture, QA, PM và docs, và Codex `gpt-6.1-terra` cho các vai trò triển khai, nên cần cả Claude Code lẫn Codex CLI.
+- `mixed` dùng Claude cho architecture, QA, PM và docs, và Codex `gpt-6.1-terra` cho các vai trò triển khai, nên cần cả Claude Code lẫn Codex CLI.
 - `free` định tuyến qua một gateway FreeLLMAPI và cần `FREELLM_API_KEY` cùng một server đang chạy.
 - `kiro` không có trong menu của installer; hãy đặt nó trong file cấu hình.
 - `oma doctor --profile` in ra model đã resolve cho từng vai trò.

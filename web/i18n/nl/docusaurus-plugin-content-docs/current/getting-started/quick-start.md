@@ -85,7 +85,7 @@ Vergelijk de gerapporteerde branch en wijzigingen met de werkelijke Git-uitvoer.
 
 Een gewone prompt start geen workflow; waar de prompthook is ingeschakeld voegt die een adviserende skillhint toe. Skillrouting gebeurt door de host of de geselecteerde workflow, dus een willekeurige hostprompt garandeert geen hook of een specifieke skill. Het uitvoeringscontract moet nog steeds de repositoryconventies controleren, het gevraagde alleen-lezen bereik respecteren en de waargenomen controles rapporteren. De exacte bestanden en het commando hangen van het project af.
 
-Kies voor een taak die API- en UI-grenzen overschrijdt expliciet `/work` of `/orchestrate`. Ga voor één domein verder met [Eén skill uitvoeren](../guide/single-skill.md). De [Gebruiksgids](../guide/usage.md) bevat langere voorbeelden.
+Kies voor een taak die API- en UI-grenzen overschrijdt expliciet `/work`. Ga voor één domein verder met [Eén skill uitvoeren](../guide/single-skill.md). De [Gebruiksgids](../guide/usage.md) bevat langere voorbeelden.
 
 ## 4. Ken de standaardwaarden voordat je opschaalt
 
@@ -100,6 +100,6 @@ Als een beheerde taak vastloopt, begin je met `oma agent status <session-id> [ag
 - [Een setup kiezen](./choose-setup.md) voor één skill, een runtimepreset of de Claude Code-plugin
 - [Belangrijke standaardinstellingen](./important-defaults.md) voor voorrang, providers en herstelkeuzes
 - [Installatie](./installation.md) voor presets, vendorsetup, globale installaties en updates
-- [Agenten](../core-concepts/agents.md) voor de 32 skillpakketten en dispatchrollen
+- [Agenten](../core-concepts/agents.md) voor de skillpakketten en dispatchrollen
 - [Workflows](../core-concepts/workflows.md) voor planning, parallelle uitvoering, QA en persistente modi
 - [Probleemoplossing](../guide/troubleshooting.md) wanneer de installatie, een vendor of een hook zich niet gedraagt zoals verwacht

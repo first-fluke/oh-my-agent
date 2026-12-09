@@ -263,7 +263,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -390,7 +389,7 @@ L'installateur télécharge la dernière archive de publication depuis les relea
 
 ### 5. Installation des workflows
 
-`installWorkflows()` copie chaque fichier de workflow vers `.agents/workflows/`, par exemple les définitions de `/orchestrate`, `/work`, `/ultrawork` et `/plan`. Consultez [Workflows](../core-concepts/workflows.md) pour la liste complète. En parallèle, `installHooks()`, `installAgents()` et `installRules()` copient les sources des hooks, des définitions d'agents et des règles dans `.agents/`.
+`installWorkflows()` copie chaque fichier de workflow vers `.agents/workflows/`, par exemple les définitions de `/work`, `/ultrawork` et `/plan`. Consultez [Workflows](../core-concepts/workflows.md) pour la liste complète. En parallèle, `installHooks()`, `installAgents()` et `installRules()` copient les sources des hooks, des définitions d'agents et des règles dans `.agents/`.
 
 ### 6. Installation de la configuration
 

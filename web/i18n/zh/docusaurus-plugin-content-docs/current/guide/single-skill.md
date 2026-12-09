@@ -13,7 +13,7 @@ description: oh-my-agent 单领域任务的详细指南，涵盖适用时机、�
 1. 运行一次 `oma doctor`，确认选定的宿主集成。可选提供商警告不会阻塞不使用这些提供商的任务。
 2. 描述一个自包含的变更，明确写出 **Goal**、**Context**、**Constraints** 和 **Done When** 条件。
 3. 选定技能会检查仓库，说明影响结果的假设，并报告实际运行的检查。
-4. 如果任务扩展到 API、UI、数据库或移动端边界，停止单技能运行并切换到 `/work` 或 `/orchestrate`。
+4. 如果任务扩展到 API、UI、数据库或移动端边界，停止单技能运行并切换到 `/work`。
 
 对于停滞的受管运行，使用 `oma agent status <session-id> [agent-id]`，然后检查 `.agents/state/agent-runs/` 中的回执和注入的声明路径，再重试。供应商和恢复行为请参见[重要默认值](../getting-started/important-defaults.md)。
 
@@ -37,13 +37,13 @@ description: oh-my-agent 单领域任务的详细指南，涵盖适用时机、�
 - 翻译一组 i18n 字符串
 - 创建一个设计系统章节
 
-**切换到多智能体**（`/work` 或 `/orchestrate`）的时机：
+**切换到多智能体**（`/work`）的时机：
 - UI 工作需要新的 API 契约（前端 + 后端）
 - 一个修复在多层之间产生级联影响（调试 + 实现智能体）
 - 功能跨越前端、后端和数据库
 - 第一次迭代后范围扩展到超出单一领域
 
-单技能工作也包含测试和验收标准；仅有这些要求不意味着要用 `/ralph`。需要跨领域协调或明确要求质量流程时，参见[技能和工作流选择指南](/docs/core-concepts/workflows#choosing-a-skill-or-workflow)。
+单技能工作也包含测试和验收标准；仅有这些要求不意味着要用 `/oma-mode`。需要跨领域协调或明确要求质量流程时，参见[技能和工作流选择指南](/docs/core-concepts/workflows#choosing-a-skill-or-workflow)。
 
 ---
 
@@ -288,7 +288,7 @@ Add deliverables: data standards table, glossary, migration script.
 | 修复级联到 3+ 个不同层的文件 | 一个修复影响多个领域 | 使用更广范围的 `/debug`，或 `/work` |
 | 智能体发现 API 契约不匹配 | 前端/后端不一致 | 运行 `/plan` 定义契约，然后重新启动两个智能体 |
 | 质量关卡在集成点失败 | 组件未正确连接 | 运行 `/review`，或添加一次 QA 检查：`oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| 任务从"一个组件"增长为"三个组件 + 新路由 + API" | 执行期间范围蔓延 | 停止，运行 `/plan` 分解，然后 `/orchestrate` |
+| 任务从"一个组件"增长为"三个组件 + 新路由 + API" | 执行期间范围蔓延 | 停止，运行 `/plan` 分解，然后 `/work` |
 | 智能体以 HIGH 澄清阻塞 | 需求根本性模糊 | 回答智能体的问题或运行 `/brainstorm` 澄清方案 |
 
 ### 一般规则 {#rule-of-thumb}

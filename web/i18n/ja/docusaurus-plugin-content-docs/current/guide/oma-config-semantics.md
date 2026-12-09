@@ -72,7 +72,7 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | 症状またはメッセージ | 原因 | 対処 |
 |--------------------|-------|-----|
 | `OMA_MODEL_PRESET must be non-empty` | 変数がエクスポートされているが空 | `unset OMA_MODEL_PRESET` |
-| `Unknown model_preset "..."` | タイプミス、または `custom_presets` のエントリーがない | エラーメッセージに挙げられたプリセットを使います |
+| `Unknown model_preset "..."` | タイプミス、または削除された `custom_presets` キーで定義していた名前 | エラーメッセージに挙げられたプリセットを使います |
 | `Legacy preset name "..." is no longer valid` | `claude-only` など、名称変更前のキー | メッセージのとおりに名前を変えるか、`oma update` を実行します |
 | `[model-registry] User inline model "..." failed validation` | `models:` のエントリーが不完全または無効 | [モデルスラッグのインライン指定](/docs/guide/per-agent-models#inlining-model-slugs)を参照してください |
 
@@ -104,6 +104,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 - `diagram`（エンジンは `auto` / `archify` / `mermaid`、設定は `explain_sidecar`、`archify.path|quality|open`）は、`video` や `image` と同じスパースなスキル上書きセクションです。`archify.managed|channel|check_interval_min` は非推奨で、無視されます。[ダイアグラムエンジン](/docs/guide/diagram-engine)を参照してください。
 - `video.hyperframes.check_interval_min` は、1 回の実行で使う HyperFrames ツールチェーンの最新バージョン確認を間引きます（`oma video compose`、`oma update`）。heygen-com/hyperframes のスキルは skills-CLI でインストールします。`oma-config.yaml` またはローカルの YAML オーバーレイで設定してください。
 - `market`（`path|python|save_dir`）は、`oma market` が使うインストール済みの `last30days` エンジンを設定します。`managed|channel|check_interval_min` は非推奨で、無視されます。[市場調査](/docs/guide/market-research)を参照してください。
-- 型付きランタイムスキーマは `providers`、`free`、`agents`、`models`、`custom_presets`、`vendors`、`session`、`docs` とスパースなスキルセクションを対象とします。配布テンプレートには `scm`、`memory`、`serena_reaper`、`mcp` など、利用側が所有するブロックも含まれます。これらのネストしたキーは各利用側が管理します。この一覧からキーの存在を推測せず、[設定リファレンス](/docs/guide/configuration-reference)と該当機能のガイドを参照してください。
+- 型付きランタイムスキーマは `providers`、`free`、`agents`、`models`、`vendors`、`session`、`docs` とスパースなスキルセクションを対象とします。配布テンプレートには `scm`、`memory`、`serena_reaper`、`mcp` など、利用側が所有するブロックも含まれます。これらのネストしたキーは各利用側が管理します。この一覧からキーの存在を推測せず、[設定リファレンス](/docs/guide/configuration-reference)と該当機能のガイドを参照してください。
 - `oma-config.yaml` を直接編集しても問題ありません。`oma install` と `oma update` は正規表現レベルでフィールドを置き換え、管理対象でないユーザー編集済みのキー（カスタムの `agents:` オーバーライドや `session.quota_cap` など）を保持します。
 - `oma update` は、配布テンプレートに定義されていて手元のファイルにないトップレベルキーを、テンプレートのデフォルト値とともに `# Added by oma update` マーカーの下へ追加します。すでに存在するキーは変更せず、既存の内容をバイト単位で保持します。意図的に削除したキーはテンプレートのデフォルト値で再び現れるため、オプトアウトする場合はキーを削除せず値を明示してください。

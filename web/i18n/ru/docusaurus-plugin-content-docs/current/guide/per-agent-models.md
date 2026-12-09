@@ -21,7 +21,7 @@ OMA читает общую конфигурацию из `.agents/oma-config.ya
 3. локальная конфигурация и пресет FreeLLMAPI (`free`);
 4. переопределение отдельных агентов через карту `agents:`;
 5. добавление пользовательских слагов моделей через `models:`;
-6. определение пользовательских пресетов через `custom_presets:` и `extends:`;
+6. переход с удалённого ключа `custom_presets:`;
 7. просмотр разрешённой конфигурации через `oma doctor --profile`;
 8. миграция с устаревшего `agent_cli_mapping` и лимиты квоты сессии;
 9. диспетчеризация через pi, OpenCode и Kimi Code CLI.
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | Все агенты используют OpenAI Codex (GPT-6.1 Terra для большинства ролей, GPT-6 Luna для explore) с уровнями effort | Пользователи ChatGPT Plus/Pro |
 | `qwen` | Все агенты используют Qwen Code; соответствующие сессии Qwen могут использовать сгенерированные нативные агенты, а другие runtime используют CLI-диспетчеризацию | Локальный или самостоятельно размещённый inference |
 | `kiro` | Все агенты используют Kiro CLI; Sonnet обслуживает реализацию и архитектуру, а Haiku — оркестрацию и explore | Пользователи Kiro |
-| `cursor` | Все агенты используют Cursor `composer-2.5` (`composer-2.5-fast` для orchestrator/qa/pm/docs/explore) | Подписчики Cursor Pro / Pro Student |
-| `mixed` | Claude для orchestrator, architecture (Opus), qa, pm и docs; Codex GPT-6.1 Terra для ролей реализации и GPT-6 Luna для explore | Сочетание сильных сторон поставщиков без настройки каждого агента |
+| `cursor` | Все агенты используют Cursor `composer-2.5` (`composer-2.5-fast` для qa/pm/docs/explore) | Подписчики Cursor Pro / Pro Student |
+| `mixed` | Claude для architecture (Opus), qa, pm и docs; Codex GPT-6.1 Terra для ролей реализации и GPT-6 Luna для explore | Сочетание сильных сторон поставщиков без настройки каждого агента |
 
 Встроенные пресеты входят в пакет CLI и автоматически обновляются при обновлении `oh-my-agent`. `gemini` — алиас совместимости, перенаправляющий на `antigravity`; отдельным актуальным пресетом он не является. Локальный файл пресета не нужен.
 
@@ -58,19 +58,19 @@ model_preset: auto
 
 | Роль | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-Значения в скобках — это `effort` пресета (Codex) или `thinking: true` (Qwen). Роль, которую пресет не перечисляет, например `eval`, использует запись `orchestrator` этого пресета.
+Значения в скобках — это `effort` пресета (Codex) или `thinking: true` (Qwen). Роль, которую пресет не перечисляет, например `eval`, следует за runtime, как при `auto`.
 
 ---
 
 ## Как OMA разрешает модель и CLI агента {#how-oma-resolves-an-agents-model-and-cli}
 
-Если задан `OMA_MODEL_PRESET`, он сначала заменяет `model_preset` (см. [Загрузку конфигурации](/docs/guide/oma-config-semantics#precedence-table)). Затем resolver выбирает одну строку:
+Если задан `OMA_MODEL_PRESET`, он сначала заменяет `model_preset` (см. [Загрузку конфигурации](/docs/guide/oma-config-semantics#precedence-table)). Модель определяют два шага: сначала переопределение `agents.<id>`, затем runtime (`model_preset: auto`) или выбранный встроенный пресет. Resolver выбирает одну строку:
 
 | `model_preset` | `agents.<id>` задан? | Модель, передаваемая в CLI | CLI, который запускает агента |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ model_preset: auto
 | Любой | `model` имеет вид `<provider>/<model-id>` для записи `providers.<name>` | `<model-id>`, передаётся в CLI как есть | Правило поставщика из строки выше; реестр не используется |
 | `auto` | Нет | Никакая. Применяются собственные настройки агента и сессии поставщика. | `--vendor`, иначе поддерживаемый `OMA_RUNTIME_VENDOR`, иначе обнаруженный runtime, иначе `agents.default.cli`, иначе `claude`. Неподдерживаемое значение — ошибка. |
 | `auto` | Да | `model` из переопределения | `cli` этой модели, затем правило переопределения поставщика ниже |
-| Встроенный, алиас или пользовательский | Нет | Запись пресета для роли, иначе запись `orchestrator` пресета | `cli` этой модели, затем правило переопределения поставщика ниже |
-| Встроенный, алиас или пользовательский | Да | Запись пресета, поверхностно объединённая с переопределением (поля переопределения побеждают) | `cli` этой модели, затем правило переопределения поставщика ниже |
+| Встроенный или алиас | Нет | Запись пресета для роли. Роль, которой нет в пресете, разрешается как в строке `auto` выше | `cli` этой модели, затем правило переопределения поставщика ниже |
+| Встроенный или алиас | Да | Запись пресета, если она есть для роли, поверхностно объединённая с переопределением (поля переопределения побеждают) | `cli` этой модели, затем правило переопределения поставщика ниже |
 
 Как сочетаются остальные элементы:
 
-- **Поиск пресета.** OMA сначала проверяет встроенные имена, затем алиасы (`gemini` перенаправляется на `antigravity` с предупреждением), затем `custom_presets`. Пользовательский пресет со встроенным именем игнорируется. Неизвестное имя останавливает выполнение с ошибкой `Unknown model_preset "..."`, в которой перечислены допустимые имена.
+- **Поиск пресета.** OMA сначала проверяет встроенные имена, затем алиасы (`gemini` перенаправляется на `antigravity` с предупреждением). Неизвестное имя останавливает выполнение с ошибкой `Unknown model_preset "..."`, в которой перечислены допустимые имена. `custom_presets` больше не читается; см. [Пользовательские пресеты (удалены)](#custom-presets).
 - **Поиск модели.** Слаг сначала ищется в `models:`, затем во встроенном реестре. Неизвестный слаг или спецификация с `api_only: true` останавливают диспетчеризацию.
 - **Правило переопределения поставщика.** Когда `--vendor` или `OMA_RUNTIME_VENDOR` называет поставщика для строки с моделью, `pi` всегда перехватывает запуск (только для моделей реальных провайдеров; см. [Диспетчеризацию через pi](#dispatching-through-pi-transport-runtime)). Любой другой поставщик перехватывает запуск, только если он указан в `supports.native_dispatch_from` модели. Иначе OMA выводит предупреждение и сохраняет собственный `cli` модели.
 - **Effort.** `effort` отбрасывается с предупреждением для моделей, у CLI которых нет флага effort (Claude Code). Для pi он сохраняется и сопоставляется с `--thinking`.
-- **Значения по умолчанию.** `agents.default` задаёт `effort`, `thinking` и `memory` каждой роли, которая не задаёт свои, во всех строках выше, а его `cli` — это запасной поставщик, который строки называют `agents.default.cli` (устаревший ключ верхнего уровня `default_cli` всё ещё читается). Модель он никогда не задаёт.
+- **Значения по умолчанию.** `agents.default` задаёт `effort`, `thinking` и `memory` каждой роли, которая не задаёт свои, во всех строках выше, а его `cli` — это запасной поставщик, который строки называют `agents.default.cli` (устаревший ключ верхнего уровня `default_cli` всё ещё читается). Этот `cli` читает только `oma agent spawn`. Модель он никогда не задаёт.
 
 ## Автоматическая диспетчеризация {#auto-dispatch}
 
@@ -200,7 +200,7 @@ agents:
 | `thinking` | boolean | Нет | Включить расширенное мышление (зависит от модели) |
 | `memory` | `user` \| `project` \| `local` | Нет | Область памяти агента |
 
-Допустимые идентификаторы агентов: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` и `eval`. Встроенные пресеты не определяют `eval`, поэтому он использует запись `orchestrator` пресета, если вы его не переопределите.
+Допустимые идентификаторы агентов: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` и `eval`. Встроенные пресеты не определяют `eval`, поэтому он следует за runtime, если вы его не переопределите.
 
 Слияние поверхностное: каждое поле переопределения заменяет значение пресета для этого поля. Пропущенные поля сохраняют значение пресета.
 
@@ -208,7 +208,7 @@ agents:
 
 ## Встроенные слаги моделей {#inlining-model-slugs}
 
-Зарегистрируйте слаги моделей, которых ещё нет во встроенном реестре, в разделе `models:`. После регистрации ссылайтесь на слаг из `agents:` или `custom_presets:`.
+Зарегистрируйте слаги моделей, которых ещё нет во встроенном реестре, в разделе `models:`. После регистрации ссылайтесь на слаг из `agents:`. `cli_model` и `supports.native_dispatch_from` читает только `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -236,38 +236,36 @@ models:
 
 ---
 
-## Пользовательские пресеты
+## Пользовательские пресеты (удалены) {#custom-presets}
 
-Определяйте дополнительные пресеты в `custom_presets:`. Используйте `extends:`, чтобы унаследовать значения по умолчанию для всех агентов из встроенного пресета и переопределить только нужных агентов.
+`custom_presets:` и его `extends:` больше не читаются, как и роль `orchestrator` (`agents.orchestrator`). `oma update` сохраняет `oma-config.yaml` байт в байт, поэтому эти ключи могут оставаться в вашем файле: они игнорируются, а `oma doctor` называет каждый из них и указывает, что использовать вместо него.
+
+Чтобы получить тот же результат, укажите в `model_preset` встроенный пресет, который вы расширяли, и перенесите каждую запись `agent_defaults` в `agents:`:
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-Без `extends:` определите как минимум `orchestrator`: каждая роль, которую пресет не указывает, использует его запись `orchestrator`. С `extends:` переопределяются только перечисленные записи, а остальные наследуются от базового пресета. `extends` может ссылаться на встроенный пресет или на другой пользовательский пресет; циклическая цепочка — ошибка. Пользовательский пресет с именем встроенного (например, `claude`) игнорируется; побеждает встроенный.
+Если `model_preset` по-прежнему называет пользовательский пресет, диспетчеризация останавливается с `Unknown model_preset "..."`, пока вы его не измените.
 
 ---
 
 ## `oma doctor --profile`
 
-Запустите `oma doctor --profile`, чтобы просмотреть полностью разрешённую матрицу моделей после объединения значений по умолчанию пресета, `custom_presets` и переопределений `agents:`.
+Запустите `oma doctor --profile`, чтобы просмотреть полностью разрешённую матрицу моделей после объединения значений по умолчанию пресета и переопределений `agents:`.
 
 ```bash
 oma doctor --profile
 ```
 
-**Пример вывода** (сокращённый: `model_preset: mixed` с переопределением `backend`; в реальном запуске перечислены все 13 ролей, а терминал рисует каждый раздел внутри рамки):
+**Пример вывода** (сокращённый: `model_preset: mixed` с переопределением `backend`; в реальном запуске перечислены все роли, а терминал рисует каждый раздел внутри рамки):
 
 ```text
  Profile Health (mixed)
@@ -279,7 +277,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -303,7 +300,6 @@ oma doctor --profile
 | Смешанные поставщики | Самый частый поставщик → `model_preset`, остальные → переопределения в `agents:` |
 | Объектные значения `AgentSpec` | Перенесены в `agents:` без изменений |
 | Содержимое `models.yaml` | Встроено в `oma-config.yaml.models` |
-| Изменённый `defaults.yaml` | Сохранён как `custom_presets.user-customized` с предупреждением |
 
 До любых изменений оригиналы сохраняются в резервной копии `.agents/backup/008-model-preset/<timestamp>-<pid>/` (`~/.oma/backup/008-model-preset/...` для глобальной установки). Миграция идемпотентна: если `model_preset` уже задан, она пропускается.
 
@@ -315,7 +311,7 @@ oma doctor --profile
 
 ## Лимит квоты сессии
 
-Добавьте `session.quota_cap` в `oma-config.yaml`, чтобы ограничить неконтролируемое порождение субагентов:
+Добавьте `session.quota_cap` в `oma-config.yaml`, чтобы ограничить неконтролируемое порождение субагентов. Он учитывает только запуски `oma agent spawn`: нативные субагенты и воркеры Orca не учитываются и не ограничиваются.
 
 ```yaml
 session:
@@ -342,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Либо задайте `deadline` как метку времени ISO с часовым поясом. Команды `oma agent spawn`, `parallel`, `review`, `resume`, `begin` и `verify` также принимают `--timeout-seconds` или `--deadline`. Самый ранний deadline сохраняется между повторными попытками и resume; подготовка и проверки расходуют тот же бюджет. Отмена или timeout блокируют дальнейшее выполнение этой сессии. Нативным агентам поставщика и shell-заданиям вне управляемого CLI нужны собственные средства управления хоста. Область и сохранение артефактов описаны в разделе [Бюджет времени выполнения сессии](/docs/guide/configuration-reference#session-execution-budget).
+Либо задайте `deadline` как метку времени ISO с часовым поясом. Команды `oma agent spawn`, `parallel`, `review`, `resume`, `begin` и `verify` также принимают `--timeout-seconds` или `--deadline`. Самый ранний deadline сохраняется между повторными попытками и resume; подготовка и проверки расходуют тот же бюджет. Отмена или timeout блокируют дальнейшее выполнение этой сессии. Нативным агентам поставщика, воркерам Orca и shell-заданиям вне управляемого CLI нужны собственные средства управления хоста. Область и сохранение артефактов описаны в разделе [Бюджет времени выполнения сессии](/docs/guide/configuration-reference#session-execution-budget).
 
 ---
 
@@ -370,14 +366,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -389,6 +377,8 @@ session:
 ---
 
 ## Диспетчеризация через pi (транспортный runtime) {#dispatching-through-pi-transport-runtime}
+
+Транспорт pi использует только `oma agent spawn`. Внутри Orca воркер вместо этого работает на собственном CLI вендора.
 
 [pi](https://github.com/earendil-works/pi) (Earendil) — это прокси-runtime для нескольких провайдеров, а не владелец моделей: через один CLI он может запускать модели реальных провайдеров (Anthropic, OpenAI, Google). OMA рассматривает pi как **транспортный слой**: `model_preset` и переопределения `agents:` остаются без изменений, а pi становится CLI, выполняющим конкретного агента.
 
@@ -502,7 +492,7 @@ opencode models opencode-go                            # list everything your pl
 - **Аутентификация:** `opencode auth login` сохраняет учётные данные в `~/.local/share/opencode/auth.json`, по одной записи на провайдера. `oma auth status` / `oma doctor` сообщают, что opencode аутентифицирован, если есть учётные данные *любого* провайдера. `oma doctor --profile`, напротив, учитывает провайдера: каждая строка проверяется по префиксу провайдера из зарегистрированного `cli_model`, поэтому модель с `cli_model: zai-coding-plan/glm-5.3` проверяется по учётным данным `zai-coding-plan`. Для модели без зарегистрированного `cli_model` вида `provider/model` выводится `? unknown`, а не однозначная ошибка аутентификации.
 - **Созданные файлы:** `oma link` (или `oma link opencode`) записывает для каждого агента файл персонажа `.opencode/agents/<id>.md` и мост `.opencode/plugins/oma/`. Они создаются из SSOT `.agents/` — не редактируйте их напрямую; для повторной генерации снова запустите `oma link`.
 
-> **Примечание о постоянных рабочих процессах:** событие `session.idle` в opencode (ближайший аналог хука Claude `Stop`) предназначено только для уведомлений и не может не дать сессии завершиться. Поэтому постоянные рабочие процессы (orchestrate / work / ultrawork) в opencode работают с **ослабленной семантикой Stop**: подкрепление рабочего процесса происходит при следующем сообщении, а не за счёт удержания сессии открытой.
+> **Примечание о постоянных рабочих процессах:** событие `session.idle` в opencode (ближайший аналог хука Claude `Stop`) предназначено только для уведомлений и не может не дать сессии завершиться. Поэтому постоянные рабочие процессы (oma-mode / work / ultrawork) в opencode работают с **ослабленной семантикой Stop**: подкрепление рабочего процесса происходит при следующем сообщении, а не за счёт удержания сессии открытой.
 
 ---
 

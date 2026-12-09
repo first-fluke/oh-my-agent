@@ -252,7 +252,7 @@ Ces signaux indiquent qu'il faut aller au-delà de la boucle de débogage standa
 
 ### Signal 1 : la même correction est tentée deux fois
 
-Si le workflow propose et applique une correction, puis que la même erreur réapparaît, le problème est plus profond que le diagnostic initial. Réévaluez la cause. Si des alternatives méritent d'être testées et que le budget de récupération existant le permet, utilisez la **boucle d'exploration** dans le workflow actif (ultrawork, orchestrate, work) :
+Si le workflow propose et applique une correction, puis que la même erreur réapparaît, le problème est plus profond que le diagnostic initial. Réévaluez la cause. Si des alternatives méritent d'être testées et que le budget de récupération existant le permet, utilisez la **boucle d'exploration** dans le workflow actif (ultrawork, work) :
 
 - générer 2 ou 3 hypothèses alternatives sur la cause racine ;
 - isoler chaque expérience et préserver son baseline, ses preuves et le travail sans rapport ;
@@ -260,7 +260,7 @@ Si le workflow propose et applique une correction, puis que la même erreur réa
 
 ### Signal 2 : cause racine multi-domaines
 
-L'erreur du frontend est causée par une modification backend elle-même causée par une migration de schéma de base de données. Lorsque la cause racine traverse les frontières de domaine, passez à `/work` ou `/orchestrate` pour faire intervenir les agents concernés.
+L'erreur du frontend est causée par une modification backend elle-même causée par une migration de schéma de base de données. Lorsque la cause racine traverse les frontières de domaine, passez à `/work` pour faire intervenir les agents concernés.
 
 **Exemple :** le frontend affiche « undefined » pour le nom de l'utilisateur. Le backend renvoie null pour `user.display_name`. Une migration a ajouté la colonne, mais les lignes existantes ont des valeurs NULL. La correction nécessite : une migration de base de données (backfill), la gestion du null dans le backend et un affichage de repli dans le frontend.
 

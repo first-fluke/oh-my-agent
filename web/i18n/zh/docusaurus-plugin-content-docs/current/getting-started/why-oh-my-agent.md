@@ -12,7 +12,7 @@ oh-my-agent 在团队已经使用的智能体 CLI 周围增加了一层由仓库
 在以下情况中，只要符合一项，OMA 就很适合：
 
 - **使用多个智能体主机或供应商。** `model_preset: auto` 使用当前运行时的原生配置。固定预设和自定义预设可以把角色路由到其他供应商；`oma agent spawn` 负责非原生调度。
-- **需要可重复的团队工作流。** `/oma-mode` 接收目标、选定路由，并由独立的 judge 检查结果，`/work` 规划、构建并审查跨多个领域的功能，`/ultrawork` 在每个阶段加入隔离的审查，`/orchestrate` 执行已有计划并逐任务验证。
+- **需要可重复的团队工作流。** `/oma-mode` 接收目标、选定路由，并由独立的 judge 检查结果，`/work` 加载或编写计划，并行构建跨多个领域的功能、逐任务验证并进行审查，`/ultrawork` 在每个阶段加入隔离的审查。
 - **需要由仓库管理的指令。** 技能、工作流、规则和智能体定义与代码并列保存。`oma link` 会把选定文件投影为受支持供应商的格式。
 - **需要机械检查和持久结果。** 智能体运行可以写入结构化状态与结果回执，`oma verify agent <agent-type>` 和 `oma docs verify` 则提供明确检查。
 
@@ -30,7 +30,7 @@ oh-my-agent 在团队已经使用的智能体 CLI 周围增加了一层由仓库
 
 只有启用了相关主机集成后，钩子才能激活工作流。原生技能路由由主机执行，工作流路由遵循选定的工作流或钩子；普通提示不能保证运行某个特定技能或关卡。
 
-可选的协调控制项见[会话配额上限](../guide/configuration-reference.md#session-quota-caps)、[`/orchestrate` 重试和探索循环](../core-concepts/workflows.md#orchestrate)以及[工作区分配](../core-concepts/parallel-execution.md#workspace-aware-pattern)。
+可选的协调控制项见[会话配额上限](../guide/configuration-reference.md#session-quota-caps)、[`/work` 重试和探索循环](../core-concepts/workflows.md#work)以及[工作区分配](../core-concepts/parallel-execution.md#workspace-aware-pattern)。
 
 ## 实际取舍 {#the-practical-trade-off}
 
@@ -43,5 +43,5 @@ OMA 为团队提供一个共同位置，用于定义路由、执行步骤、检�
 - [快速开始](./quick-start.md)：安装、检查设置，并运行一个范围明确的任务
 - [重要默认值](./important-defaults.md)：安装器会启用哪些功能，以及如何修改
 - [安装](./installation.md#presets)：选择能覆盖你计划使用的工作流的技能预设
-- [工作流](../core-concepts/workflows.md)：何时使用 `/oma-mode`、`/work`、`/ultrawork` 和 `/orchestrate`
+- [工作流](../core-concepts/workflows.md)：何时使用 `/oma-mode`、`/work` 和 `/ultrawork`
 - [故障排查](../guide/troubleshooting.md)：安装、供应商和钩子问题的解决方法

@@ -85,7 +85,7 @@ Vergleichen Sie den gemeldeten Branch und die gemeldeten Änderungen mit der tat
 
 Ein einfacher Prompt startet keinen Workflow; wo der Prompt-Hook aktiviert ist, ergänzt er einen unverbindlichen Skill-Hinweis. Das Skill-Routing erfolgt durch den Host oder den ausgewählten Workflow. Ein beliebiger Host-Prompt garantiert daher keinen Hook und keinen bestimmten Skill. Der Ausführungsvertrag sollte trotzdem die Repository-Konventionen prüfen, den angeforderten schreibgeschützten Umfang einhalten und die beobachteten Prüfungen melden. Die konkreten Dateien und Befehle hängen vom Projekt ab.
 
-Für eine Aufgabe, die API- und UI-Grenzen überschreitet, wählen Sie ausdrücklich `/work` oder `/orchestrate`. Für eine einzelne Domäne fahren Sie mit [Ausführung eines einzelnen Skills](../guide/single-skill.md) fort. Der [Nutzungsleitfaden](../guide/usage.md) enthält längere Beispiele.
+Für eine Aufgabe, die API- und UI-Grenzen überschreitet, wählen Sie ausdrücklich `/work`. Für eine einzelne Domäne fahren Sie mit [Ausführung eines einzelnen Skills](../guide/single-skill.md) fort. Der [Nutzungsleitfaden](../guide/usage.md) enthält längere Beispiele.
 
 ## 4. Vor der Skalierung die Laufzeit-Standardwerte kennen
 
@@ -100,6 +100,6 @@ Wenn eine verwaltete Aufgabe hängen bleibt, beginnen Sie mit `oma agent status 
 - [Setup wählen](./choose-setup.md) für einen einzelnen Skill, ein Laufzeit-Preset oder das Claude-Code-Plugin
 - [Wichtige Standardwerte](./important-defaults.md) für Vorrangregeln, Provider und Wiederherstellungsentscheidungen
 - [Installation](./installation.md) für Presets, Vendor-Einrichtung, globale Installationen und Updates
-- [Agenten](../core-concepts/agents.md) für die 32 Skill-Pakete und Dispatch-Rollen
+- [Agenten](../core-concepts/agents.md) für die Skill-Pakete und Dispatch-Rollen
 - [Workflows](../core-concepts/workflows.md) für Planung, parallele Ausführung, QA und persistente Modi
 - [Fehlerbehebung](../guide/troubleshooting.md), wenn sich die Installation, ein Vendor oder ein Hook nicht wie erwartet verhält

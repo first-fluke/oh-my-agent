@@ -573,7 +573,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argumento | Obligatorio | Descripción |
 |:---------|:---------|:-----------|
-| `agent-id` | Sí | Tipo de agente. Uno de: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Sí | Tipo de agente. Uno de: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Sí | Descripción de la tarea. Puede ser texto inline o una ruta a un archivo. |
 | `session-id` | Sí | Identificador de sesión (formato: `session-YYYYMMDD-HHMMSS`) |
 
@@ -791,7 +791,7 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 
 ### goal set {#goal-set}
 
-Asocia un contrato de objetivo a un flujo de trabajo persistente activo (oma-mode, orchestrate, ultrawork, work, ralph). El hook Stop del modo persistente aplica el contrato de forma mecánica: la finalización deja de depender del criterio del modelo.
+Asocia un contrato de objetivo a un flujo de trabajo persistente activo (oma-mode, ultrawork, work). El hook Stop del modo persistente aplica el contrato de forma mecánica: la finalización deja de depender del criterio del modelo.
 
 ```text
 oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
@@ -1251,7 +1251,7 @@ flowchart TD
 
 ```bash
 # Test what keyword-detector injects for a given prompt (Claude)
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a Bash pre_tool block (Claude): scm-guard denies staging a likely-secret file

@@ -38,17 +38,19 @@ oma selecteert automatisch de beschikbare backend. Je hoeft dit niet handmatig t
 
 ---
 
-## Vergelijking: schedule, ralph en Claude /loop {#comparison-schedule-vs-ralph-vs-claude-loop}
+## Vergelijking: schedule, oma-mode en Claude /loop {#comparison-schedule-vs-oma-mode-vs-claude-loop}
 
 Deze drie functies worden soms door elkaar gehaald, omdat ze allemaal gaan over "later opnieuw uitvoeren". Het zijn verschillende concepten.
 
 | Functie | Trigger | Scope | Blijft actief na herstart van de vendor? |
 |---|---|---|---|
 | `oma schedule` | Tijd (cron) | Cross-vendor, OS-niveau | Ja — de OS-scheduler activeert de job ook wanneer geen vendor-runtime open is |
-| `ralph` | Voltooiing (Stop-hooklus) | Cross-vendor | Alleen zolang de huidige sessie actief is; ralph is een lus die doorgaat tot de taak klaar is, geen timer |
+| `oma-mode` | Voltooiing (Stop-hooklus) | Cross-vendor | Alleen zolang de huidige sessie actief is; oma-mode is een lus die doorgaat tot de taak klaar is, geen timer |
 | Claude Code `/loop` | Tijd (cron in proces) | Alleen Claude-runtime | Nee — wordt alleen geactiveerd zolang Claude Code draait |
 
-Gebruik `schedule` wanneer je een job elke werkdag om 9:00 wilt uitvoeren. Gebruik `ralph` wanneer je wilt dat een agent blijft itereren tot een kwaliteitsdrempel is bereikt. Gebruik `/loop` alleen wanneer je al binnen Claude Code werkt en geen cross-vendor-portabiliteit nodig hebt.
+Gebruik `schedule` wanneer je een job elke werkdag om 9:00 wilt uitvoeren. Gebruik `oma-mode` wanneer je wilt dat een agent blijft itereren tot een kwaliteitsdrempel is bereikt. Gebruik `/loop` alleen wanneer je al binnen Claude Code werkt en geen cross-vendor-portabiliteit nodig hebt.
+
+Binnen [Orca](https://github.com/stablyai/orca) plant `orca automations` agentruns in Orca zelf. `oma schedule` werkt daar nog steeds en drukt op stderr een hint af die daarnaar verwijst, omdat een `oma schedule`-job `oma agent spawn` uitvoert vanuit de OS-scheduler, buiten Orca.
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argument | Vereist | Beschrijving |
 |---|---|---|
-| `agent-id` | Ja | Agent die aan `oma agent spawn` wordt doorgegeven: een canonieke ID (`orchestrator`, `architecture`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) of een definitienaam zoals `qa-reviewer` of `backend-engineer`. Deze wordt bij registratie niet gevalideerd, dus voer na het aanmaken van de job één keer `oma schedule run <id>` uit. |
+| `agent-id` | Ja | Agent die aan `oma agent spawn` wordt doorgegeven: een canonieke ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) of een definitienaam zoals `qa-reviewer` of `backend-engineer`. Deze wordt bij registratie niet gevalideerd, dus voer na het aanmaken van de job één keer `oma schedule run <id>` uit. |
 | `prompt` | Ja | Taakbeschrijving die tijdens runtime aan de agent wordt doorgegeven |
 
 **Opties:**

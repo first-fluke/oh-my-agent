@@ -13,7 +13,7 @@ Wykonanie jednej umiejętności kieruje jedno skupione zadanie w jednej domenie 
 1. Raz uruchom `oma doctor`, aby potwierdzić integrację z wybranym hostem. Opcjonalne ostrzeżenia dostawcy nie blokują zadania, które z niego nie korzysta.
 2. Opisz jedną samodzielną zmianę z jasnymi warunkami **Goal**, **Context**, **Constraints** i **Done When**.
 3. Oczekuj, że wybrana umiejętność przejrzy repozytorium, poda każde założenie wpływające na wynik i zgłosi, które kontrole faktycznie wykonała.
-4. Jeśli zadanie przekroczy granice API, UI, bazy danych lub mobile, zatrzymaj wykonanie jednej umiejętności i przełącz się na `/work` albo `/orchestrate`.
+4. Jeśli zadanie przekroczy granice API, UI, bazy danych lub mobile, zatrzymaj wykonanie jednej umiejętności i przełącz się na `/work`.
 
 W przypadku zatrzymanych uruchomień zarządzanych użyj `oma agent status <session-id> [agent-id]`, a przed ponowieniem sprawdź potwierdzenia w `.agents/state/agent-runs/` oraz wstrzykniętą ścieżkę twierdzenia. Zobacz [Ważne ustawienia domyślne](../getting-started/important-defaults.md), aby poznać zachowanie dostawców i odzyskiwanie.
 
@@ -37,13 +37,13 @@ Używaj tej ścieżki, gdy zadanie spełnia WSZYSTKIE poniższe kryteria:
 - Przetłumaczenie jednego zestawu ciągów i18n
 - Utworzenie jednej sekcji systemu projektowego
 
-**Przełącz się na wiele agentów** (`/work` albo `/orchestrate`), gdy:
+**Przełącz się na wiele agentów** (`/work`), gdy:
 - praca UI wymaga nowego kontraktu API (frontend + backend)
 - jedna poprawka rozchodzi się na wiele warstw (agenci debugowania i implementacji)
 - funkcja obejmuje frontend, backend i bazę danych
 - po pierwszej iteracji zakres wychodzi poza jedną domenę
 
-Testy i kryteria akceptacji również należą do pracy z jedną umiejętnością; same w sobie nie wymagają `/ralph`. Przy koordynacji między domenami albo jawnie żądanym procesie jakości użyj [przewodnika wyboru umiejętności i workflowu](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Testy i kryteria akceptacji również należą do pracy z jedną umiejętnością; same w sobie nie wymagają `/oma-mode`. Przy koordynacji między domenami albo jawnie żądanym procesie jakości użyj [przewodnika wyboru umiejętności i workflowu](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Zwróć uwagę na sygnały oznaczające, że należy przejść z wykonania jedne
 | Poprawka rozchodzi się na co najmniej 3 pliki w różnych warstwach | Jedna poprawka dotyka wielu domen | Użyj `/debug` z szerszym zakresem albo `/work` |
 | Agent odkrywa niezgodność kontraktu API | Frontend i backend się nie zgadzają | Uruchom `/plan`, zdefiniuj kontrakty, potem uruchom ponownie obu agentów |
 | Bramka jakości nie przechodzi w punktach integracji | Komponenty nie łączą się poprawnie | Uruchom `/review` albo dodaj przebieg QA: `oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| Zadanie rośnie z „jednego komponentu” do „trzech komponentów + nowej trasy + API” | Zakres rozszerza się podczas wykonania | Zatrzymaj pracę, uruchom `/plan`, rozłóż zadanie, a potem `/orchestrate` |
+| Zadanie rośnie z „jednego komponentu” do „trzech komponentów + nowej trasy + API” | Zakres rozszerza się podczas wykonania | Zatrzymaj pracę, uruchom `/plan`, rozłóż zadanie, a potem `/work` |
 | Agent blokuje się przy doprecyzowaniu HIGH | Wymagania są zasadniczo niejednoznaczne | Odpowiedz na pytania agenta albo uruchom `/brainstorm`, aby doprecyzować podejście |
 
 ### Reguła praktyczna

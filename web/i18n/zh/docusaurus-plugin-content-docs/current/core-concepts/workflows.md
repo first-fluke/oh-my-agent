@@ -1,23 +1,21 @@
 ---
 title: 工作流
-description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、持久化与非持久化模式、11 种语言的触发关键词、阶段和步骤、读写文件、通过 triggers.json 与 keyword-detector.ts 实现的自动检测、信息性模式过滤，以及持久化模式的状态管理。
+description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非持久化模式、多语言触发关键词、阶段和步骤、读写文件、通过 triggers.json 与 keyword-detector.ts 实现的自动检测、信息性模式过滤，以及持久化模式的状态管理。
 ---
 
 # 工作流
 
-工作流是由斜杠命令启动的结构化多步骤流程；五种持久化模式在普通请求点名时也会启动。它们定义智能体如何协作处理任务，范围从单阶段工具到包含 5 个阶段的复杂质量关卡。
+工作流是由斜杠命令启动的结构化多步骤流程；持久化模式在普通请求点名时也会启动。它们定义智能体如何协作处理任务，范围从单阶段工具到包含 5 个阶段的复杂质量关卡。
 
-共有 21 个工作流，其中 5 个是[持久化工作流](../getting-started/glossary.md#persistent-workflow)（会维护状态，不能被意外中断）。
+部分工作流是[持久化工作流](../getting-started/glossary.md#persistent-workflow)：它们会维护状态，不能被意外中断。下表标出了它们。
 
 ## 工作流概览 {#workflows-at-a-glance}
 
 | 工作流 | 用途 | 持久化 |
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | 自主模式：说出目标，它会选定路由、运行，并持续到目标达成 | 是 |
-| [`/work`](#work) | 一次运行完成多领域构建：PM 规划、并行实现、对整体结果做 QA、修复循环 | 是 |
+| [`/work`](#work) | 一次运行完成跨多个领域的构建：加载计划或由 PM 编写计划，并行实现并逐任务检查，QA 审查，修复循环 | 是 |
 | [`/ultrawork`](#ultrawork) | 包含 12 个隔离审查步骤的 5 阶段质量工作流 | 是 |
-| [`/ralph`](#ralph) | `/oma-mode` 的已弃用别名 | 是 |
-| [`/orchestrate`](#orchestrate) | 执行已有计划：并行分派，逐任务验证 | 是 |
 | [`/plan`](#plan) | PM 任务分解，包含依赖关系和 API 契约 | 否 |
 | [`/brainstorm`](#brainstorm) | 规划前以设计为先的创意探索 | 否 |
 | [`/architecture`](#architecture) | 架构决策、评审和 ADR | 否 |
@@ -47,9 +45,8 @@ description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、�
 | 想让目标一路做到完成，而不必自己选工作流 | `/oma-mode` | 为这个应用添加登录，并持续推进直到检查通过 |
 | 多个领域，在一次运行中完成规划、实现和审查 | `/work` | 协调 API 变更及其 Web 和移动端客户端的修改 |
 | 明确要求完整的质量流程 | `/ultrawork` | 完整执行规划、实现、验证、改进和发布就绪审查 |
-| 计划需要原样执行，且每个任务单独验证 | `/orchestrate` | 并行运行 `/plan` 产出的任务，并为每个任务得到 completed、partial 或 failed 状态 |
 
-`/work` 和 `/orchestrate` 都能并行执行独立任务。两者的区别在于计划从何而来，以及如何检查结果。`/work` 让 PM 编写新计划并展示出来，实现完成后由 QA 审查整体结果，并将 CRITICAL 和 HIGH 级发现送入修复循环。`/orchestrate` 会加载可用计划，没有时则通过 `/plan` 创建，因此你无需先运行 `/plan`。它在首次分派时冻结该计划，并逐个验证每个任务；尝试次数用尽的任务会报告为 partial 或 failed。拿不准时从 `/oma-mode` 开始：它会替你在这些路由中选择。想要由 PM 主导、并对整体结果做一轮 QA 的流程时选 `/work`；计划已经确定时直接用 `/orchestrate`。
+`/work` 并行运行相互独立的任务。它会加载可用的计划，没有时由 PM 通过 `/plan` 创建，因此你不必先运行 `/plan`。它在第一次调度时冻结该计划，逐个验证任务，由 QA 审查结果，并把 CRITICAL 和 HIGH 发现送入修复循环；用完尝试次数的任务会报告为 partial 或 failed。不确定时从 `/oma-mode` 开始：它会替你在这些路由中选择。
 
 单技能任务同样需要验收标准和测试。`/oma-mode` 会将它们记录为完成标准，并在每次迭代后由独立的 judge 重新检查每项标准。触及上限时，即使还有未完成或受阻的工作，运行也可能停止。
 
@@ -63,7 +60,7 @@ description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、�
 
 持久化工作流持续运行直到所有任务完成。它们在 `.agents/state/` 中维护状态，并在每条用户消息中重新注入 `[OMA PERSISTENT MODE: ...]` 上下文，直到显式停用。
 
-只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或以纯文本写出的工作流自己的名称（`triggers.json` 中的 `explicit` 列表：“oma-mode”、“orchestrate”及其列出的各语言译名、“ultrawork”/“ulw”、“work mode”/“work workflow”、“ralph”/“랄프”）。关键词钩子不会从任何其他句子打开工作流。
+只有**显式调用**才会启动持久化模式：工作流的斜杠命令（`/ultrawork`，或带命名空间的形式，例如 `/oma:ultrawork`），或以纯文本写出的工作流自己的名称（`triggers.json` 中的 `explicit` 列表：“oma-mode”、“ultrawork”/“ulw”、“work mode”/“work workflow”）。关键词钩子不会从任何其他句子打开工作流。
 
 ### /oma-mode
 
@@ -78,7 +75,7 @@ description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、�
 
 **步骤：**
 1. **步骤 1：读取目标** 确定预期结果、任何明确的选择或上限，以及完成条件；完成条件写为一组完成标准，每项标准都带有可供 judge 执行的验证（你点名的检查，否则是从你描述的行为推导出的检查）。这些标准在首个路由运行前固定。
-2. **步骤 2：选择路由** 第一个匹配的行生效：点名的工作流或技能；提问走只读回答；行为不正确走 `/debug`；审查走 `/review`；只要计划走 `/plan`；结果归其他工作流负责时走该工作流；`/ultrawork` 仅在明确要求时使用；存在关键未知数、无法靠前置计划可靠推进的大型或跨切面变更走 **Open-ended**（按 `open-ended-protocol.md` 先验证风险最高的未知数、先搭建验证框架、再拆分为可独立落地的原子单元）；单个 agent 能完成的变更交给唯一负责方：负责技能对应的专家子 agent，没有该角色时由本会话处理；各部分可由不同专家独立构建、或超出单个智能体上下文容量的变更走 `/orchestrate`。未安装 `oma-orchestration` 时，变更交给 `/work`；`/work` 也不可用时交给负责的技能。
+2. **步骤 2：选择路由** 第一个匹配的行生效：点名的工作流或技能；提问走只读回答；行为不正确走 `/debug`；审查走 `/review`；只要计划走 `/plan`；结果归其他工作流负责时走该工作流；`/ultrawork` 仅在明确要求时使用；存在关键未知数、无法靠前置计划可靠推进的大型或跨切面变更走 **Open-ended**（按 `open-ended-protocol.md` 先验证风险最高的未知数、先搭建验证框架、再拆分为可独立落地的原子单元）；单个 agent 能完成的变更交给唯一负责方：负责技能对应的专家子 agent，没有该角色时由本会话处理；各部分可由不同专家独立构建、或超出单个智能体上下文容量的变更走 `/work`。`/work` 不可用时交给负责的技能。
 3. **步骤 3：声明并记录** 输出一行 `Route:`，并将这次选择记录为路由决策。不等待确认。
 4. **步骤 4：运行** 原样遵循选定的工作流、Open-ended 序列或技能。如果实际工作属于另一行，则用新的 `Route:` 行重新路由。路由的每个步骤或单元都会按原名复制到任务列表中，并标记为已完成，或标记为已跳过并注明原因。
 5. **步骤 5：评判与继续** 另行调度、拥有全新上下文的 judge 执行每项标准的验证，并记录 PASS、FAIL、REGRESSED 或 BLOCKED。全部 PASS 即结束运行；存在 FAIL 或 REGRESSED 标准时，仅针对剩余工作开始下一轮迭代。运行在满 5 轮迭代后，或在某个路由达到自身的尝试次数预算、成本上限或截止时间时停止；该模式绝不会为了绕过这一上限而启动另一个路由。每次评判之后，`oma verify judge` 会检查产物：报告必须绑定到一条已完成的 `qa-reviewer` 运行回执，且其证据仍与工作区一致，或者已记录内联回退。未通过该检查的迭代不算已评判。
@@ -90,7 +87,7 @@ description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、�
 
 ### /work
 
-**说明：** 面向多领域工作的团队工作流。PM 先规划，然后智能体在授权范围内执行，接着完成 QA 审查和问题修复。
+**说明：** 面向多领域工作的团队工作流。它加载可用的计划或由 PM 创建计划，按优先级层级调度专家，验证每个任务，运行 QA 审查，并针对发现进行迭代。
 
 **持久化：** 是。状态文件：`.agents/state/work-state-{sessionId}.json`。
 
@@ -102,17 +99,42 @@ description: OMA 全部 21 个工作流的完整参考，涵盖斜杠命令、�
 单独的“work”不是触发词，它只是普通词汇（“Does this work on Windows?”）。“step by step”及其各语言译法也不会启动此工作流。
 
 **步骤：**
-1. **步骤 0：准备** 读取技能、上下文加载、记忆协议。记录会话开始。
-2. **步骤 1：分析需求** 识别涉及的领域。如果是单一领域，建议直接使用智能体。
-3. **步骤 2：PM 智能体规划** PM 分解需求，定义 API 契约，创建优先级任务分解，保存到 `.agents/results/plan-{sessionId}.json`。
-4. **步骤 3：审查计划** 展示计划，并在已有授权范围内继续执行。只有缺少关键决策或需要新增授权时才询问。
-5. **步骤 4：启动智能体** 按优先级层启动，同层并行，使用各自的工作区。
-6. **步骤 5：监控** 轮询进度文件，验证智能体间的 API 契约对齐。
-7. **步骤 6：QA 审查** 启动 QA 智能体进行安全（OWASP）、性能、无障碍、代码质量审查。
-8. **步骤 6.1：测量**（条件）：需要做明确定义的对比时，记录基线。
-9. **步骤 7：迭代** 如果发现 CRITICAL/HIGH 问题，重新启动责任智能体。如果同一问题在 2 次尝试后仍存在，激活探索循环。
+1. **步骤 0：准备** 读取上下文加载指南、记忆协议和协作策略。检测供应商以及会话是否在 Orca 中运行。复用调用方的会话 ID 或生成一个（`YYYYMMDD-HHmmss`）。
+2. **步骤 1，加载或创建计划**：先检查 `.agents/results/plan-{sessionId}.json`，再检查最新的 `plan-*.json`。如果没有计划，或计划尚不可执行（任务缺少智能体、优先级层、依赖关系或验收标准），则在当前流程中内联委派 `/plan` 创建计划，并沿用同一会话 ID。展示计划并沿用已有授权；只有缺少关键决策或需要新增授权时，才在委派前询问。
+3. **步骤 2：初始化会话** 加载 `oma-config.yaml` 并解析每个智能体的供应商和模型。针对每个任务，把任务与已安装技能的意图签名匹配，选出它需要的技能参考；有一个确信匹配的技能即可。把任务记录在 `task-board-{sessionId}.md` 中，在 Orca 会话中则记录为带依赖关系的 Orca Task。
+4. **步骤 3：启动智能体** 按优先级层级（先第 1 层）依照 Dispatch Rule 调度智能体：在 Orca 会话中使用 Orca worker；否则当前运行时与目标供应商一致时使用原生子智能体；其余情况使用 `oma agent spawn`。每个智能体会收到自己的任务、API 契约以及所选参考及其加载条件。
+5. **步骤 4：监控** 在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。其他情况下优先使用宿主的完成通知，没有时以有界退避轮询 `oma agent status` 和发生变化的运行级 `progress-*` 文件。
+6. **步骤 5，验证**：对每个完成的智能体，先运行机械自检（lint、类型检查、测试、diff 范围；最多 3 轮），再运行 `verify.sh {agent-type} {workspace}`（支持 backend、frontend、mobile、qa、debug 和 pm；其他智能体类型记录 `SKIP`），然后进行 QA 交叉审查。验证失败时，带上错误上下文重新启动。反复失败时，可以考虑尝试其他假设，但首次尝试、每次重试和每个假设共用同一份恢复总预算（`max_attempts`，默认 3 次，含首次尝试）。如果预算不足以支撑一轮对比，则保留未解决的证据。
+7. **步骤 6：迭代** 对 CRITICAL 和 HIGH 发现，逐条记录修复选择并把修复交给负责人，最多 5 个修复周期。`session.quota_cap` 只会让 `oma agent spawn` 运行提前结束循环；它不统计 Orca worker。如果被动修复失败且仍有预算，运行一轮探索循环。
+8. **步骤 7：最终报告** 可选地验证文档（`docs.auto_verify`），然后给出会话摘要，列出已完成、部分完成和失败的任务。
 
-**何时使用：** 功能跨越多个领域，且想要由 PM 主导的流程时：它在一次运行中完成规划、并行构建，并审查整体结果。
+```mermaid
+flowchart TD
+  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
+  S1 -->|yes| S2
+  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
+  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
+  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
+  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
+  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
+  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
+  QA -->|"FAIL: findings back to the agent"| SC
+  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
+  S6 --> S7(["Step 7: final report"])
+  VS -->|FAIL| CL{"classify the failure"}
+  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
+  CL -->|product| BG{"attempts left in max_attempts?"}
+  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
+  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
+  QA -.->|"review limit reached"| STOP
+```
+
+**在 Orca 中：** 当会话在 [Orca](https://github.com/stablyai/orca) 中运行时（环境中有 `ORCA_CLI_COMMAND` 或 `ORCA_TERMINAL_HANDLE`），每个智能体都是用 `orca orchestration worker-start --agent <vendor>` 启动的 Orca worker，可以运行在 Orca 已安装的任何供应商上。每个 worker 记录自己的 `oma agent begin`/`verify`/`finish` 回执，QA worker 按指令只读。参见[并行执行](./parallel-execution.md#inside-orca)。
+
+**读取文件：**`.agents/results/plan-{sessionId}.json`、`.agents/oma-config.yaml`、运行范围内的进度和结果文件，以及结构化运行回执。
+**写入文件**：配置的记忆存储中的运行范围会话和任务板状态、结构化回执和声明，以及最终报告。
+
+**何时使用：** 功能跨越多个领域，或执行 `/plan` 已写好的计划时：它在需要时规划，并行构建，验证每个任务，并在一次运行中审查结果。
 
 ---
 
@@ -183,74 +205,6 @@ flowchart TD
 
 ---
 
-### /ralph
-
-**说明：** [`/oma-mode`](#oma-mode) 的已弃用别名。它不再包装 `/ultrawork`。它过去负责的完成标准、独立 [judge](../getting-started/glossary.md#judge) 和 5 轮迭代上限现已并入 `/oma-mode`。
-
-**持久化：** 是。状态文件：`.agents/state/ralph-state-{sessionId}.json`。
-
-**触发关键词：**
-| 语言 | 关键词 |
-|------|-------|
-| 显式（持久） | "ralph", "랄프" |
-
-**功能：** 以两项固定设置运行 `/oma-mode`：在首个路由运行前始终定义完成标准，并且对每一次修改了项目的迭代都运行 judge，包括单次指定的编辑。
-
-**何时使用：** 请改用 `/oma-mode`。`oma ralph verify` 命令及其运行的 ultrawork 产物关卡已随本次变更移除。
-
----
-
-### /orchestrate
-
-**说明**：基于 CLI 的自动化并行智能体执行。通过 CLI 启动子智能体，使用持久化运行状态和回执协调它们，监控进度并运行验证循环。
-
-**持久化：** 是。状态文件：`.agents/state/orchestrate-state-{sessionId}.json`。
-
-**触发关键词：**
-| 语言 | 关键词 |
-|------|-------|
-| 显式（持久） | "orchestrate"、"オーケストレート"、"orquestar"、"orchestrer"、"orchestrieren"、"orquestrar"、"оркестровать"、"orkestreren"、"orkiestrować" |
-
-“do everything”、“전부 해줘”或“build me an app”这样的句子不会启动此工作流。
-
-**步骤：**
-1. **步骤 0，准备**：读取协调技能、上下文加载指南和记忆协议。检测供应商。
-2. **步骤 1，加载或创建计划**：先检查 `.agents/results/plan-{sessionId}.json`，再检查最新的 `plan-*.json`。如果没有计划，或计划尚不可执行（任务缺少智能体、优先级层、依赖关系或验收标准），则在当前流程中内联委派 `/plan` 创建计划，并沿用同一会话 ID。展示计划并沿用已有授权；只有缺少关键决策或需要新增授权时，才在委派前询问。
-3. **步骤 2，初始化会话**：加载 `oma-config.yaml`，显示 CLI 映射表，沿用创建计划时的会话 ID，或生成新的会话 ID（`session-YYYYMMDD-HHMMSS`）。为每个任务选择所需的技能参考资料，方法是将任务与已安装技能的意图签名进行匹配；有一个可信匹配的技能就足够。在配置的记忆存储中创建 `orchestrator-session-{sessionId}.md` 和 `task-board-{sessionId}.md`，并在其中记录每个任务选定的参考资料和选择原因。这些是协调者备注；启动器不会强制执行它们。
-4. **步骤 3，启动智能体**：按优先级层依次处理（从最低层开始：先第 1 层，再第 2 层，依此类推），使用供应商适配的方法启动智能体（当前运行时和目标供应商相同时使用原生子智能体；外部或跨供应商工作使用 `oma agent spawn`）。每个智能体会收到自己的任务、API 契约，以及为它选定的参考资料及其加载条件。绝不超过 MAX_PARALLEL（默认 3）。
-5. **步骤 4，监控**：用 `oma agent status` 检查进程健康状况。优先使用宿主的完成通知；否则以有界退避轮询运行范围内发生变化的 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件，读取结构化回执，并更新任务板。留意完成、失败和崩溃。
-6. **步骤 5，验证**：对每个完成的智能体，先运行机械自检（lint、类型检查、测试、diff 范围；最多 3 轮），再运行 `verify.sh {agent-type} {workspace}`（支持 backend、frontend、mobile、qa、debug 和 pm；其他智能体类型记录 `SKIP`），然后进行 QA 交叉审查。验证失败时，带上错误上下文重新启动。反复失败时，可以考虑尝试其他假设，但首次尝试、每次重试和每个假设共用同一份恢复总预算（`max_attempts`，默认 3 次，含首次尝试）。如果预算不足以支撑一轮对比，则保留未解决的证据。
-7. **步骤 6，收集**：读取运行范围内的结果文件和结构化声明，然后编写摘要。
-8. **步骤 7，最终报告**：呈现会话摘要。如果运行了实验，则总结证据和决策；仅在确认了可复用的原因时才记录经验教训。
-
-```mermaid
-flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan inline with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; native subagent or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: monitor with oma agent status and progress files"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Step 6: collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
-```
-
-**读取文件：**`.agents/results/plan-{sessionId}.json`、`.agents/oma-config.yaml`、运行范围内的进度和结果文件，以及结构化运行回执。
-**写入文件**：配置的记忆存储中的运行范围会话和任务板状态、结构化回执和声明，以及最终报告。
-
-**何时使用**：执行已经确定的计划，通常紧接在 `/plan` 之后，适合需要逐个验证每个任务并得到每个任务状态的情况。它结束时不会对整体结果做 QA；需要时请在之后运行 `/review`。
-
----
-
 ## 非持久化工作流 {#non-persistent-workflows}
 
 ### /plan
@@ -263,7 +217,7 @@ flowchart TD
 
 **输出：**`.agents/results/plan-{sessionId}.json`、记忆写入，以及 Medium/Complex 任务的 `docs/plans/work/{NNN}-{name}.md`，其中包含任务表、决策日志和进度备注。Markdown 标题中的 `Status` 字段记录生命周期（`Active` -> `Completed`），计划不会在目录间移动。通过 `/brainstorm` 选定的方案保存到 `docs/decisions/{NNN}-{name}.md`。
 
-**执行方式**：内联执行（不启动子智能体）。由 `/orchestrate` 或 `/work` 消费，后者会在执行期间更新任务和状态字段。
+**执行方式**：内联执行（不启动子智能体）。由 `/work` 消费，后者会在执行期间更新任务和状态字段。
 
 ---
 
@@ -508,7 +462,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 |--------|--------|-----------|
 | **定义** | 智能体的专业知识（智能体知道什么） | 编排流程（智能体如何协作） |
 | **位置** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **激活方式** | 宿主匹配技能名称和描述；技能注入器可能添加提示 | 斜杠命令。提示点名模式时，`oma-mode`、`orchestrate`、`ultrawork`、`work` 和 `ralph` 也会启动 |
+| **激活方式** | 宿主匹配技能名称和描述；技能注入器可能添加提示 | 斜杠命令。提示点名模式时，`oma-mode`、`ultrawork` 和 `work` 也会启动 |
 | **范围** | 单领域执行 | 多步骤，通常涉及多个智能体 |
 | **示例** | “构建 React 组件” | “规划功能 -> 构建 -> 审查 -> 提交” |
 
@@ -520,7 +474,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 
 oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运行。供应商设置会注册一个 `<hookDir>/oma-hook.sh --vendor <v> --event <e>` 入口，将请求路由到 `oma hook run`，由处理器链在进程内运行。处理器链包括：
 
-1. **`triggers.json`**（`.agents/hooks/core/triggers.json`，内联在 `oma` 二进制中）：`workflows` 表只对 `oma-mode`、`orchestrate`、`ultrawork`、`work` 和 `ralph` 做关键词路由，而且只按各模式的显式名称。技能关键词提示位于同一文件中，保持不变。
+1. **`triggers.json`**（`.agents/hooks/core/triggers.json`，内联在 `oma` 二进制中）：`workflows` 表只对 `oma-mode`、`ultrawork` 和 `work` 做关键词路由，而且只按各模式的显式名称。技能关键词提示位于同一文件中，保持不变。
 2. **`keyword-detector.ts`**（`.agents/hooks/core/keyword-detector.ts`）：对照这些显式名称扫描用户输入，并注入工作流激活上下文的 TypeScript 逻辑。
 3. **`persistent-mode.ts`**（`.agents/hooks/core/persistent-mode.ts`）：检查活跃状态文件并重新注入工作流上下文，以强制执行持久化工作流。
 
@@ -528,9 +482,9 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 1. 用户输入提示。
 2. 钩子检查提示是否以 `/command` 开头（如果是，则跳过关键词注入；由该命令加载工作流）。持久化工作流的斜杠命令仍会写入该模式的状态文件。
-3. 钩子会清理输入（去除代码块、引号字符串和粘贴的系统回显块），然后扫描 `.agents/hooks/core/triggers.json` 中的 `workflows` 关键词列表。这些列表只包含 `oma-mode`、`orchestrate`、`ultrawork`、`work` 和 `ralph` 的显式名称。如果同一工作流在最近 60 秒内已触发 2 次或更多次，强化保护机制会抑制再次触发。
+3. 钩子会清理输入（去除代码块、引号字符串和粘贴的系统回显块），然后扫描 `.agents/hooks/core/triggers.json` 中的 `workflows` 关键词列表。这些列表只包含 `oma-mode`、`ultrawork` 和 `work` 的显式名称。如果同一工作流在最近 60 秒内已触发 2 次或更多次，强化保护机制会抑制再次触发。
 4. 如果找到匹配项，检查输入是否匹配信息性模式。
-5. 如果属于信息性问题（例如“什么是 orchestrate？”），将其过滤，不触发工作流。
+5. 如果属于信息性问题（例如“什么是 ultrawork？”），将其过滤，不触发工作流。
 6. 如果显式名称匹配，注入 `[OMA WORKFLOW: {workflow-name}]`，并让智能体立即启动该工作流。多个显式名称同时匹配时，最长的关键词优先，其次按声明顺序。
 7. 同一次显式匹配会写入持久化模式状态文件。在简短的问句中点名模式仍会启动它（`ultrawork로 해줄래?`）。询问该模式本身的问题（`What is ultrawork?`）则不会。
 8. 智能体读取注入的标签，并从 `.agents/workflows/` 加载对应的工作流文件。
@@ -541,13 +495,13 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 | 分节 | 行为 |
 |----------|----------|
-| `*` | 通用。用于英语内容（通用语）以及真正跨语言的标记，例如工作流名 `"orchestrate"`。 |
+| `*` | 通用。用于英语内容（通用语）以及真正跨语言的标记，例如工作流名 `"ultrawork"`。 |
 | `en` | 英语。功能上等同于 `*`。 |
 | `ko`、`ja`、`zh`、`es`、`fr`、`de`、`pt`、`ru`、`nl`、`pl` | 特定语言的措辞。 |
 
 所有区段始终加载：用户会用自己习惯的语言输入提示，而 `.agents/oma-config.yaml` 中的 `language` 设置只控制响应语言。用某种语言写成的关键词，只能匹配含有该种文字的提示，因此合并所有区段不会在无关的提示上触发。
 
-单词边界只取决于关键词本身，与 `language` 无关：ASCII 关键词只匹配完整单词（所以“work”不会匹配“network”，“ulw”不会匹配更长的标识符），而含有非 ASCII 文本的关键词按子串匹配，因为 CJK 的助词会直接附着在词上（“랄프로”）。
+单词边界只取决于关键词本身，与 `language` 无关：ASCII 关键词只匹配完整单词（所以“work”不会匹配“network”，“ulw”不会匹配更长的标识符），而含有非 ASCII 文本的关键词按子串匹配，因为 CJK 的助词会直接附着在词上（“디버그해줘”）。
 
 ### 模式字段（原始正则） {#pattern-field-raw-regex}
 
@@ -556,13 +510,11 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 ```jsonc
 {
   "workflows": {
-    "orchestrate": {
+    "ultrawork": {
       "persistent": true,
-      "explicit": ["orchestrate", "オーケストレート", "orquestar"],
+      "explicit": ["ultrawork", "ulw"],
       "keywords": {
-        "*": ["orchestrate"],
-        "ja": ["オーケストレート"],
-        "es": ["orquestar"]
+        "*": ["ultrawork", "ulw"]
       }
     }
   }
@@ -588,12 +540,12 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 如果输入同时匹配显式模式名称和信息性模式，信息性模式优先，不触发工作流。正是这一点阻止了以下提示：
 
-- `"what is orchestrate?"`：`*` 中的 `what is` 会阻止 `orchestrate` 关键词。
-- `"orchestrate 트리거 해주면 되나요?"`：`ko` 中的 `트리거` 会阻止 `orchestrate` 关键词。
+- `"what is ultrawork?"`：`*` 中的 `what is` 会阻止 `ultrawork` 关键词。
+- `"ultrawork 트리거 해주면 되나요?"`：`ko` 中的 `트리거` 会阻止 `ultrawork` 关键词。
 
 ### 关键词钩子不会打开的工作流 {#workflows-the-keyword-hook-does-not-open}
 
-除 `oma-mode`、`orchestrate`、`ultrawork`、`work` 和 `ralph` 之外，每个工作流都从其斜杠命令启动。流程文件仍位于 `.agents/workflows/`。`excludedWorkflows` 列出 `stack-set`、`schedule` 和 `convert`，因此即使日后为它们添加了关键词库，也无法路由这三个工作流。`/explain` 保持仅限斜杠调用，因为“explain”是日常词语。同一文件中的技能关键词提示是独立的，仍会注入技能上下文。
+除 `oma-mode`、`ultrawork` 和 `work` 之外，每个工作流都从其斜杠命令启动。流程文件仍位于 `.agents/workflows/`。`excludedWorkflows` 列出 `stack-set`、`schedule` 和 `convert`，因此即使日后为它们添加了关键词库，也无法路由这三个工作流。`/explain` 保持仅限斜杠调用，因为“explain”是日常词语。同一文件中的技能关键词提示是独立的，仍会注入技能上下文。
 
 ---
 
@@ -601,15 +553,13 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 ### 状态文件 {#state-files}
 
-持久化工作流（oma-mode、orchestrate、ultrawork、work、ralph）在被显式调用时会在 `.agents/state/` 中创建状态文件（参见[持久化工作流](#persistent-workflows)）：
+持久化工作流（oma-mode、ultrawork、work）在被显式调用时会在 `.agents/state/` 中创建状态文件（参见[持久化工作流](#persistent-workflows)）：
 
 ```text
 .agents/state/
 ├── oma-mode-state-{sessionId}.json
-├── orchestrate-state-{sessionId}.json
 ├── ultrawork-state-{sessionId}.json
-├── work-state-{sessionId}.json
-└── ralph-state-{sessionId}.json
+└── work-state-{sessionId}.json
 ```
 
 `{sessionId}` 是宿主会话 ID，因此并发会话不会共用同一个文件。文件记录工作流名称、会话 ID、激活时间和强化次数；执行 `oma goal set` 后还会记录目标契约。阶段进度保存在 `session-ultrawork.md` 等记忆文件中，不在这里。
@@ -646,10 +596,10 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 | 单领域功能 | 描述任务 → 相关技能 → 实现 → 针对性验证 |
 | 把目标从头到尾交出去 | `/oma-mode` → 选择路由 → 持续到完成条件成立 → 报告 |
 | 复杂多领域项目 | `/work` → PM 规划 → 在授权范围内审查 → 启动智能体 → QA 审查 → 修复问题 → 报告 |
-| 执行已确定的计划 | `/plan` → 任务分解 → `/orchestrate` → 解析依赖关系 → 启动独立任务 → 逐任务验证 → 报告 |
+| 执行已确定的计划 | `/plan` → 任务分解 → `/work` → 解析依赖关系 → 启动独立任务 → 逐任务验证 → 报告 |
 | 最高质量交付 | `/ultrawork` → PLAN（计划 + 3 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（2 次审查 + 3 个重构操作）→ SHIP（4 次审查） |
 | Bug 调查 | `/debug` → 复现 → 根本原因 → 最小修复 → 回归测试 → 类似模式扫描 |
-| 设计到实现的流水线 | `/brainstorm` → 设计文档 → `/plan` → 任务分解 → `/orchestrate` → 并行实现 → `/review` → `/scm` |
+| 设计到实现的流水线 | `/brainstorm` → 设计文档 → `/plan` → 任务分解 → `/work` → 并行实现 → `/review` → `/scm` |
 | 新代码库设置 | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
 
 ---

@@ -21,7 +21,7 @@ Esta página cubre:
 3. La configuración local y el preset de FreeLLMAPI (`free`)
 4. La sobrescritura de agentes individuales con el mapa `agents:`
 5. La inserción de slugs de modelos personalizados con `models:`
-6. La definición de presets personalizados con `custom_presets:` y `extends:`
+6. La migración desde la clave eliminada `custom_presets:`
 7. La inspección de la configuración resuelta con `oma doctor --profile`
 8. La migración desde `agent_cli_mapping` heredado y los límites de cuota de sesión
 9. El despacho mediante pi, OpenCode y Kimi Code CLI
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | Todos los agentes usan OpenAI Codex (GPT-6.1 Terra para la mayoría de roles, GPT-6 Luna para explore) con niveles de esfuerzo | Usuarios de ChatGPT Plus/Pro |
 | `qwen` | Todos los agentes usan Qwen Code; las sesiones de Qwen que coinciden pueden usar los agentes nativos generados, y los demás runtimes usan el despacho por CLI | Inferencia local o autoalojada |
 | `kiro` | Todos los agentes usan la CLI de Kiro; Sonnet gestiona implementación/arquitectura y Haiku gestiona orquestación/explore | Usuarios de Kiro |
-| `cursor` | Todos los agentes usan Cursor `composer-2.5` (`composer-2.5-fast` para orchestrator/qa/pm/docs/explore) | Usuarios de Cursor Pro / Pro Student |
-| `mixed` | Claude para orchestrator, arquitectura (Opus), qa, pm y docs; Codex GPT-6.1 Terra para los roles de implementación y GPT-6 Luna para explore | Combinar las fortalezas de varios proveedores sin gestionar la configuración de cada agente |
+| `cursor` | Todos los agentes usan Cursor `composer-2.5` (`composer-2.5-fast` para qa/pm/docs/explore) | Usuarios de Cursor Pro / Pro Student |
+| `mixed` | Claude para arquitectura (Opus), qa, pm y docs; Codex GPT-6.1 Terra para los roles de implementación y GPT-6 Luna para explore | Combinar las fortalezas de varios proveedores sin gestionar la configuración de cada agente |
 
 Los presets integrados se distribuyen dentro del paquete de la CLI y se actualizan automáticamente al actualizar `oh-my-agent`. `gemini` es un alias de compatibilidad que redirige a `antigravity`; no es un preset actual independiente. No hace falta mantener un archivo de presets local.
 
@@ -58,19 +58,19 @@ Los presets fijos asignan estos slugs del registro. Se omiten los prefijos de pr
 
 | Rol | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-Los valores entre paréntesis son el `effort` del preset (Codex) o `thinking: true` (Qwen). Un rol que el preset no enumera, como `eval`, usa la entrada `orchestrator` de ese preset.
+Los valores entre paréntesis son el `effort` del preset (Codex) o `thinking: true` (Qwen). Un rol que el preset no enumera, como `eval`, sigue al runtime, igual que con `auto`.
 
 ---
 
 ## Cómo resuelve OMA el modelo y la CLI de un agente {#how-oma-resolves-an-agents-model-and-cli}
 
-`OMA_MODEL_PRESET`, si está definida, sustituye primero a `model_preset` (consulta [Carga de la configuración](/docs/guide/oma-config-semantics#precedence-table)). Después, el resolvedor elige una fila:
+`OMA_MODEL_PRESET`, si está definida, sustituye primero a `model_preset` (consulta [Carga de la configuración](/docs/guide/oma-config-semantics#precedence-table)). Dos pasos deciden el modelo: primero la sobrescritura `agents.<id>` y después el runtime (`model_preset: auto`) o el preset integrado elegido. El resolvedor elige una fila:
 
 | `model_preset` | ¿Está definido `agents.<id>`? | Modelo enviado a la CLI | CLI que ejecuta el agente |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ Los valores entre paréntesis son el `effort` del preset (Codex) o `thinking: tr
 | Cualquiera | `model` es `<provider>/<model-id>` de una entrada `providers.<name>` | `<model-id>`, pasado a la CLI tal cual | La regla de proveedor de la fila anterior; no se consulta el registro |
 | `auto` | No | Ninguno. Se aplican los ajustes de agente y de sesión del propio proveedor. | `--vendor`; si no, un `OMA_RUNTIME_VENDOR` compatible; si no, el runtime detectado; si no, `agents.default.cli`; si no, `claude`. Un valor no compatible es un error. |
 | `auto` | Sí | El `model` de la sobrescritura | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
-| Integrado, alias o personalizado | No | La entrada del preset para el rol; si no, la entrada `orchestrator` del preset | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
-| Integrado, alias o personalizado | Sí | La entrada del preset combinada de forma superficial con la sobrescritura (ganan los campos de la sobrescritura) | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
+| Integrado o alias | No | La entrada del preset para el rol. Un rol que el preset no incluye se resuelve como en la fila `auto` de arriba | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
+| Integrado o alias | Sí | La entrada del preset, cuando el rol tiene una, combinada de forma superficial con la sobrescritura (ganan los campos de la sobrescritura) | La `cli` de ese modelo y, después, la regla de sobrescritura de proveedor de más abajo |
 
 Cómo encajan las demás piezas:
 
-- **Búsqueda del preset.** OMA comprueba primero los nombres integrados, después los alias (`gemini` redirige a `antigravity` con una advertencia) y luego `custom_presets`. Se ignora un preset personalizado con un nombre integrado. Un nombre desconocido se detiene con `Unknown model_preset "..."`, que enumera los nombres válidos.
+- **Búsqueda del preset.** OMA comprueba primero los nombres integrados, después los alias (`gemini` redirige a `antigravity` con una advertencia). Un nombre desconocido se detiene con `Unknown model_preset "..."`, que enumera los nombres válidos. `custom_presets` ya no se lee; consulta [Presets personalizados (eliminados)](#custom-presets).
 - **Búsqueda del modelo.** Un slug se busca primero en `models:` y después en el registro integrado. Un slug desconocido, o una especificación con `api_only: true`, detiene el despacho.
 - **Regla de sobrescritura de proveedor.** Cuando `--vendor` u `OMA_RUNTIME_VENDOR` nombra un proveedor para una fila respaldada por un modelo, `pi` siempre toma el control (solo modelos de proveedores reales; consulta [Despachar mediante pi](#dispatching-through-pi-transport-runtime)). Cualquier otro proveedor toma el control solo si figura en `supports.native_dispatch_from` del modelo. En caso contrario, OMA emite una advertencia y conserva la `cli` propia del modelo.
 - **Esfuerzo.** `effort` se descarta, con una advertencia, en los modelos cuya CLI no tiene flag de esfuerzo (Claude Code). Se conserva para pi, que lo asigna a `--thinking`.
-- **Valores predeterminados.** `agents.default` aporta `effort`, `thinking` y `memory` a cada rol que no define los suyos, en todas las filas anteriores, y su `cli` es el fallback de proveedor que las filas llaman `agents.default.cli` (se sigue leyendo el `default_cli` de nivel superior anterior). Nunca aporta un modelo.
+- **Valores predeterminados.** `agents.default` aporta `effort`, `thinking` y `memory` a cada rol que no define los suyos, en todas las filas anteriores, y su `cli` es el fallback de proveedor que las filas llaman `agents.default.cli` (se sigue leyendo el `default_cli` de nivel superior anterior). Esa `cli` solo la lee `oma agent spawn`. Nunca aporta un modelo.
 
 ## Despacho automático {#auto-dispatch}
 
@@ -200,7 +200,7 @@ Cada entrada es un objeto `AgentSpec`:
 | `thinking` | boolean | No | Habilita el thinking extendido (específico del modelo) |
 | `memory` | `user` \| `project` \| `local` | No | Alcance de memoria del agente |
 
-Los IDs de agente válidos son: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` y `eval`. Los presets integrados no definen `eval`, así que usa la entrada `orchestrator` del preset salvo que lo sobrescribas.
+Los IDs de agente válidos son: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` y `eval`. Los presets integrados no definen `eval`, así que sigue al runtime salvo que lo sobrescribas.
 
 La combinación es superficial: cada campo de la sobrescritura reemplaza el valor del preset para ese campo. Los campos que omitas conservan el valor del preset.
 
@@ -208,7 +208,7 @@ La combinación es superficial: cada campo de la sobrescritura reemplaza el valo
 
 ## Insertar slugs de modelos {#inlining-model-slugs}
 
-Registra bajo `models:` los slugs de modelos que aún no estén en el registro integrado. Una vez registrado, referencia el slug desde `agents:` o `custom_presets:`.
+Registra bajo `models:` los slugs de modelos que aún no estén en el registro integrado. Una vez registrado, referencia el slug desde `agents:`. `cli_model` y `supports.native_dispatch_from` solo los lee `oma agent spawn`.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -236,38 +236,36 @@ Se aplican dos reglas al slug registrado que referencias desde `agents:`:
 
 ---
 
-## Presets personalizados {#custom-presets}
+## Presets personalizados (eliminados) {#custom-presets}
 
-Define presets adicionales en `custom_presets:`. Usa `extends:` para heredar todos los valores predeterminados de agente de un preset integrado y sobrescribir solo los agentes que te interesen.
+`custom_presets:` y su `extends:` ya no se leen, y tampoco el rol `orchestrator` (`agents.orchestrator`). `oma update` conserva `oma-config.yaml` byte por byte, así que estas claves pueden seguir en tu archivo: se ignoran, y `oma doctor` nombra cada una junto con lo que debes usar en su lugar.
+
+Para obtener el mismo resultado, pon en `model_preset` el preset integrado que extendías y mueve cada entrada de `agent_defaults` a `agents:`:
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-Sin `extends:`, define al menos `orchestrator`: todos los roles que el preset omita usan su entrada `orchestrator`. Con `extends:`, solo se sobrescriben las entradas que enumeres; el resto se hereda del preset base. `extends` puede nombrar un preset integrado u otro preset personalizado, y una cadena circular es un error. Se ignora un preset personalizado con el nombre de uno integrado (por ejemplo, `claude`); gana el integrado.
+Si `model_preset` sigue nombrando un preset personalizado, el despacho se detiene con `Unknown model_preset "..."` hasta que lo cambies.
 
 ---
 
 ## `oma doctor --profile`
 
-Ejecuta `oma doctor --profile` para inspeccionar la matriz de modelos completamente resuelta después de combinar los valores predeterminados del preset, `custom_presets` y las sobrescrituras de `agents:`.
+Ejecuta `oma doctor --profile` para inspeccionar la matriz de modelos completamente resuelta después de combinar los valores predeterminados del preset y las sobrescrituras de `agents:`.
 
 ```bash
 oma doctor --profile
 ```
 
-**Ejemplo de salida** (abreviado: `model_preset: mixed` con una sobrescritura de `backend`; una ejecución real enumera los 13 roles, y el terminal dibuja cada sección dentro de un marco):
+**Ejemplo de salida** (abreviado: `model_preset: mixed` con una sobrescritura de `backend`; una ejecución real enumera todos los roles, y el terminal dibuja cada sección dentro de un marco):
 
 ```text
  Profile Health (mixed)
@@ -279,7 +277,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -303,7 +300,6 @@ La migración 008 se ejecuta automáticamente con `oma install` y `oma update`. 
 | Proveedores mixtos | El proveedor más frecuente pasa a `model_preset`; los demás pasan a sobrescrituras de `agents:` |
 | Valores de objeto `AgentSpec` | Se trasladan tal cual a `agents:` |
 | Contenido de `models.yaml` | Se inserta en `oma-config.yaml.models` |
-| `defaults.yaml` personalizado | Se conserva como `custom_presets.user-customized` con una advertencia |
 
 Los originales se respaldan en `.agents/backup/008-model-preset/<timestamp>-<pid>/` antes de realizar cualquier cambio (`~/.oma/backup/008-model-preset/...` en la instalación global). La migración es idempotente. Si `model_preset` ya está presente, se omite.
 
@@ -315,7 +311,7 @@ Después de la migración, se eliminan `.agents/config/defaults.yaml`, `.agents/
 
 ## Límite de cuota de sesión {#session-quota-cap}
 
-Añade `session.quota_cap` a `oma-config.yaml` para limitar la creación descontrolada de subagentes:
+Añade `session.quota_cap` a `oma-config.yaml` para limitar la creación descontrolada de subagentes. Solo cuenta las ejecuciones de `oma agent spawn`: los subagentes nativos y los workers de Orca no se cuentan ni se limitan.
 
 ```yaml
 session:
@@ -342,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-También puedes definir `deadline` como una marca de tiempo ISO con zona horaria. Los comandos `oma agent spawn`, `parallel`, `review`, `resume`, `begin` y `verify` también aceptan `--timeout-seconds` o `--deadline`. El deadline más temprano persiste entre reintentos y reanudaciones; la preparación y las comprobaciones consumen el mismo presupuesto. Una cancelación o un tiempo agotado bloquea la ejecución posterior de esa sesión. Los agentes nativos del proveedor y los trabajos de shell fuera de la CLI gestionada necesitan los controles de su propio host. Consulta [Presupuesto de ejecución de sesión](/docs/guide/configuration-reference#session-execution-budget) para el alcance y la retención de artefactos.
+También puedes definir `deadline` como una marca de tiempo ISO con zona horaria. Los comandos `oma agent spawn`, `parallel`, `review`, `resume`, `begin` y `verify` también aceptan `--timeout-seconds` o `--deadline`. El deadline más temprano persiste entre reintentos y reanudaciones; la preparación y las comprobaciones consumen el mismo presupuesto. Una cancelación o un tiempo agotado bloquea la ejecución posterior de esa sesión. Los agentes nativos del proveedor, los workers de Orca y los trabajos de shell fuera de la CLI gestionada necesitan los controles de su propio host. Consulta [Presupuesto de ejecución de sesión](/docs/guide/configuration-reference#session-execution-budget) para el alcance y la retención de artefactos.
 
 ---
 
@@ -370,14 +366,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -389,6 +377,8 @@ Ejecuta `oma doctor --profile` para confirmar la resolución y después inicia u
 ---
 
 ## Despachar mediante pi (runtime de transporte) {#dispatching-through-pi-transport-runtime}
+
+El transporte pi solo lo usa `oma agent spawn`. Dentro de Orca, un worker se ejecuta en la CLI propia del proveedor.
 
 [pi](https://github.com/earendil-works/pi) (Earendil) es un runtime proxy multi-proveedor, no un propietario de modelos: puede ejecutar modelos de proveedores reales (Anthropic, OpenAI y Google) desde una sola CLI. oma trata pi como una **capa de transporte**: `model_preset` y las sobrescrituras de `agents:` permanecen iguales, y pi se convierte en la CLI que ejecuta un agente concreto.
 
@@ -503,7 +493,7 @@ opencode models opencode-go                            # list everything your pl
 - **Autenticación:** `opencode auth login` almacena las credenciales en `~/.local/share/opencode/auth.json`, una entrada por proveedor. `oma auth status` / `oma doctor` informan de opencode como autenticado cuando *cualquier* proveedor tiene una credencial. `oma doctor --profile` distingue los proveedores: cada fila se comprueba contra el prefijo del proveedor de su `cli_model` registrado, de modo que un modelo con `cli_model: zai-coding-plan/glm-5.3` se comprueba contra la credencial `zai-coding-plan`. Una fila cuyo modelo no tenga un `cli_model` registrado con la forma `provider/model` muestra `? unknown` en lugar de un fallo de autenticación definitivo.
 - **Archivos generados:** `oma link` (o `oma link opencode`) escribe una persona `.opencode/agents/<id>.md` por agente y el puente `.opencode/plugins/oma/`. Estos archivos se generan a partir del SSOT de `.agents/`: no los edites directamente; vuelve a ejecutar `oma link` para regenerarlos.
 
-> **Nota sobre flujos de trabajo persistentes:** el evento `session.idle` de opencode (su análogo más cercano al hook `Stop` de Claude) solo notifica y no puede impedir que termine la sesión. Por eso, los flujos de trabajo persistentes (orchestrate / work / ultrawork) se ejecutan con **semántica de Stop degradada** en opencode: el refuerzo del flujo de trabajo ocurre en el siguiente mensaje en lugar de mantener la sesión abierta.
+> **Nota sobre flujos de trabajo persistentes:** el evento `session.idle` de opencode (su análogo más cercano al hook `Stop` de Claude) solo notifica y no puede impedir que termine la sesión. Por eso, los flujos de trabajo persistentes (oma-mode / work / ultrawork) se ejecutan con **semántica de Stop degradada** en opencode: el refuerzo del flujo de trabajo ocurre en el siguiente mensaje en lugar de mantener la sesión abierta.
 
 ---
 

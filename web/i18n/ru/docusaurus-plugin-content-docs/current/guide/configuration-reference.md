@@ -49,16 +49,16 @@ oma doctor --profile
 | `timezone` | имя IANA | системный часовой пояс | Даты, используемые расписаниями и отчётами. |
 | `auto_update_cli` | boolean | `true` | Фоновые проверки версии CLI; для отказа задайте `false`. |
 | `telemetry` | boolean | `false` | Включение телеметрии вендора, используемое при install, update и синхронизации link. |
-| `model_preset` | непустой string | `auto` в новых шаблонах | Встроенный или пользовательский preset моделей. `OMA_MODEL_PRESET` переопределяет его для одного процесса. |
+| `model_preset` | непустой string | `auto` в новых шаблонах | `auto`, встроенный preset моделей или ключ `providers.<name>`. `OMA_MODEL_PRESET` переопределяет его для одного процесса. |
 | `free` | `base_url`, `api_key_env`, `model` | не задано | Устаревшее написание `providers.free` (там `model` — это `default_model`); всё ещё читается, и `oma update` переносит его. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; разделы учётных данных `brave`, `exa`, `honcho`; любой другой `<name>` → объект LLM-провайдера | `context7`, `native`, `serena`, `block`, `agentmemory`; без учётных данных и LLM-провайдеров | Выбор провайдеров документации, поиска, code intelligence и semantic memory, хранение ссылок на их учётные данные и объявление LLM endpoint, через которые можно направлять агентов. См. [Провайдеры](#providers). |
 | `brave`, `exa`, `honcho` | как в `providers` | не задано | Устаревшие написания верхнего уровня для `providers.brave`, `providers.exa` и `providers.honcho`; всё ещё читаются, и `oma update` переносит их. |
-| `agents` | ID агента → `model`, необязательные `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | разрешение preset; `default.cli` переходит к `claude` (`codex` для маршрута провайдера) | Переопределения по агентам поверх выбранного preset. effort — `none`, `low`, `medium`, `high` или `xhigh`; memory — `user`, `project` или `local`. `agents.default` заполняет эти поля для каждой роли, которая их не задаёт, а его `cli` (один из `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) — vendor, используемый, когда ничто другое его не выбирает: необнаруженный runtime при `auto` или маршрут провайдера после `--vendor`, `OMA_RUNTIME_VENDOR` и обнаруженного runtime. Модель `<provider>/<model-id>` направляет роль через этого LLM-провайдера. |
-| `models` | slug модели → отображение CLI | не задано | Встроенные определения моделей для поддерживаемых CLI-вендоров. |
-| `custom_presets` | preset → description, необязательные `extends`, `agent_defaults` | не задано | Пользовательские preset; `extends` может наследовать встроенный preset. |
+| `agents` | ID агента → `model`, необязательные `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | разрешение preset; `default.cli` переходит к `claude` (`codex` для маршрута провайдера) | Переопределения по агентам поверх выбранного preset. effort — `none`, `low`, `medium`, `high` или `xhigh`; memory — `user`, `project` или `local`. `agents.default` заполняет эти поля для каждой роли, которая их не задаёт, а его `cli` (один из `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) читается только командой `oma agent spawn`; это vendor, используемый, когда ничто другое его не выбирает: необнаруженный runtime при `auto` или маршрут провайдера после `--vendor`, `OMA_RUNTIME_VENDOR` и обнаруженного runtime. Модель `<provider>/<model-id>` направляет роль через этого LLM-провайдера. |
+| `models` | slug модели → отображение CLI | не задано | Встроенные определения моделей для поддерживаемых CLI-вендоров. `cli_model` и `supports.native_dispatch_from` читает только `oma agent spawn`. |
+| `custom_presets`, `agents.orchestrator` | любое | игнорируется | Удалены. Ни один из ключей не читается; файл, в котором такой ключ остался, разбирается как раньше, а `oma doctor` его называет. Используйте `auto` или встроенный `model_preset`, а отличия задайте в `agents.<id>`. |
 | `vendors` | `string[]` выбранных ID vendor | при отсутствии: `oma link` использует все vendor, доступные для link, `oma update` — vendor, у которых есть каталоги проекта | Выбор интеграций vendor, которые проектируют `oma install` и `oma update`. Карта capabilities dispatch находится в управляемой конфигурации orchestration; см. [выбор vendor и метаданные dispatch](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | ID vendor | не задано | Устаревшее написание `agents.default.cli`; всё ещё читается, и `oma update` переносит его. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | каждый пропущенный размер не ограничен | Записанное использование token и лимиты spawn, проверяемые перед следующим spawn агента; см. [лимиты квоты сессии](#session-quota-caps). |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | каждый пропущенный размер не ограничен | Записанное использование token и лимиты spawn, проверяемые перед следующим `oma agent spawn`; нативные субагенты и воркеры Orca не учитываются. См. [лимиты квоты сессии](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | автоматически для поддерживаемых терминальных host, `false`, `1400` | Сравнение диагностики Serena до и после нативных правок файлов; см. [диагностическую обратную связь](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | Поведение `oma docs verify` и исключения сканирования. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Transport MCP Serena и поведение обновления. |
@@ -163,7 +163,7 @@ honcho:
 
 ### Лимиты квоты сессии {#session-quota-caps}
 
-`session.quota_cap` — частичная карта. Каждое поле необязательно; пропущенное поле оставляет соответствующее измерение без лимита. Значения должны быть неотрицательными integer, записанными без разделителей `_` (YAML читает `2_000_000` как string, и это измерение остаётся без лимита). `per_vendor` отображает ID vendor для dispatch, например `claude`, `codex` или `antigravity`, на бюджеты token:
+`session.quota_cap` — частичная карта. Он учитывает только запуски `oma agent spawn`: нативные субагенты и воркеры Orca не учитываются и не ограничиваются. Каждое поле необязательно; пропущенное поле оставляет соответствующее измерение без лимита. Значения должны быть неотрицательными integer, записанными без разделителей `_` (YAML читает `2_000_000` как string, и это измерение остаётся без лимита). `per_vendor` отображает ID vendor для dispatch, например `claude`, `codex` или `antigravity`, на бюджеты token:
 
 ```yaml
 session:
@@ -181,7 +181,7 @@ OMA резервирует оценку входных token в начале з�
 
 ### Бюджет времени выполнения сессии {#session-execution-budget}
 
-Задайте `session.execution`, чтобы ограничить прошедшее время управляемой OMA CLI-диспетчеризации и проверки. Используйте либо положительный `timeout_seconds`, либо ISO 8601 `deadline` с часовым поясом:
+Задайте `session.execution`, чтобы ограничить прошедшее время управляемой OMA CLI-диспетчеризации и проверки (`oma agent spawn` и команды ниже; нативные субагенты и воркеры Orca не ограничиваются). Используйте либо положительный `timeout_seconds`, либо ISO 8601 `deadline` с часовым поясом:
 
 ```yaml
 session:
@@ -241,7 +241,7 @@ vendors:
 | `isolation_env` | string `NAME=value` | Необязательное назначение окружения; небезопасные ключи loader/interpreter отклоняются, а `$$` раскрывается в ID текущего процесса. |
 | `isolation_flags` | строка аргументов shell-style | Дополнительные аргументы isolation, разделённые на argv tokens. |
 
-Управляемый файл capabilities пересоздаётся обновлениями OMA. Для выбора моделей редактируйте принадлежащие пользователю ключи `agents`, `models` и `custom_presets`; карту capabilities используйте только для сопровождения управляемых данных orchestration или отладки адаптера vendor. Закомментированный объект `vendors.pi` из старых шаблонов — fallback metadata и не заменяет список выбранных vendor или управляемый dispatch registry.
+Управляемый файл capabilities пересоздаётся обновлениями OMA. Для выбора моделей редактируйте принадлежащие пользователю ключи `agents` и `models`; карту capabilities используйте только для сопровождения управляемых данных orchestration или отладки адаптера vendor. Закомментированный объект `vendors.pi` из старых шаблонов — fallback metadata и не заменяет список выбранных vendor или управляемый dispatch registry.
 
 ## Типовые изменения
 

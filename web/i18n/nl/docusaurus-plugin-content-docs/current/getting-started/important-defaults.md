@@ -43,12 +43,12 @@ Voor modelrouting gelden vóór de volgorde van vaste presets twee bijzondere ge
 - Met `model_preset: auto` wordt de native agent-/modelconfiguratie van de huidige runtime gebruikt. Expliciete overrides via `agents.<id>` hebben nog steeds voorrang; een onbekende runtime kan `agents.default.cli` gebruiken.
 - Met `model_preset: free` (of een andere LLM-provider onder `providers.<name>`) gebruiken child-spawns die gateway. `providers.free.default_model` kiest het gatewaymodel en vervangt modelpinnen per agent; als de waarde ontbreekt, wordt `FREELLM_MODEL` of de providerfallback `auto` gebruikt.
 
-Voor een vaste of aangepaste preset is de effectieve volgorde:
+Voor een vaste preset is de effectieve volgorde:
 
 1. Expliciete override via `agents.<id>`.
-2. De overeenkomende invoer van `model_preset`, ingebouwd of uit `custom_presets`.
-3. De `orchestrator`-invoer van de preset wanneer een rol geen eigen invoer heeft.
-4. `agents.default.cli` als vendorfallback wanneer de eerdere niveaus geen plan opleveren.
+2. De invoer van de ingebouwde preset voor de rol. Een rol die de preset niet noemt, volgt de runtime, net als bij `auto`.
+
+`agents.default.cli` wordt alleen gelezen door `oma agent spawn`: het noemt de vendor die wordt gespawnd wanneer de runtime onbekend is. `custom_presets` en `agents.orchestrator` worden niet meer gelezen; `oma doctor` noemt ze wanneer een configuratiebestand ze nog bevat.
 
 De `free`-preset levert standaardwaarden voor alle drie de providerinstellingen: `base_url` is `http://127.0.0.1:31415/v1`, `api_key_env` is `FREELLM_API_KEY` (`FREELLMAPI_API_KEY` wordt ook als compatibiliteitsalias geaccepteerd) en `model` is `auto`. Een bruikbare API-sleutel in de geselecteerde omgevingsvariabele blijft vereist; er is geen fallback naar een vendor. Stel deze waarden in `oma-config.local.yaml` in als ze lokaal op de machine moeten blijven, of gebruik `FREELLM_BASE_URL` en `FREELLM_MODEL` als procesoverschrijvingen.
 

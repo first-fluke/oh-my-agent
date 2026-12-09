@@ -13,7 +13,7 @@ Une compétence unique convient à un agent qui traite une tâche ciblée dans u
 1. Exécutez `oma doctor` une fois pour vérifier l'intégration de l'hôte sélectionné. Les avertissements facultatifs concernant les fournisseurs ne bloquent pas une tâche qui ne les utilise pas.
 2. Décrivez une modification autonome avec un **Objectif**, un **Contexte**, des **Contraintes** et une condition **Terminé quand** explicites.
 3. La compétence sélectionnée doit inspecter le dépôt, indiquer toute hypothèse ayant une incidence sur le résultat, puis signaler les vérifications réellement exécutées.
-4. Si la tâche s'étend aux frontières de l'API, de l'UI, de la base de données ou du mobile, arrêtez l'exécution de la compétence unique et passez à `/work` ou `/orchestrate`.
+4. Si la tâche s'étend aux frontières de l'API, de l'UI, de la base de données ou du mobile, arrêtez l'exécution de la compétence unique et passez à `/work`.
 
 Pour une exécution gérée qui semble bloquée, utilisez `oma agent status <session-id> [agent-id]`, puis consultez les reçus dans `.agents/state/agent-runs/` et le chemin de claim injecté avant de réessayer. Consultez les [valeurs par défaut importantes](../getting-started/important-defaults.md) pour le routage des fournisseurs et la récupération.
 
@@ -37,13 +37,13 @@ Utilisez cette approche si votre tâche satisfait **tous** les critères suivant
 - Traduire un ensemble de chaînes i18n
 - Créer une section d'un design system
 
-**Passez au multi-agent** (`/work` ou `/orchestrate`) lorsque :
+**Passez au multi-agent** (`/work`) lorsque :
 - le travail UI nécessite un nouveau contrat d'API (frontend + backend) ;
 - une correction se propage entre plusieurs couches (agents de débogage et d'implémentation) ;
 - la fonctionnalité couvre le frontend, le backend et la base de données ;
 - le périmètre dépasse un domaine après la première itération.
 
-Les tests et les critères d'acceptation font aussi partie d'une tâche à compétence unique ; ils n'imposent pas à eux seuls `/ralph`. Pour une coordination entre domaines ou un processus qualité demandé explicitement, consultez le [guide de sélection des compétences et workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Les tests et les critères d'acceptation font aussi partie d'une tâche à compétence unique ; ils n'imposent pas à eux seuls `/oma-mode`. Pour une coordination entre domaines ou un processus qualité demandé explicitement, consultez le [guide de sélection des compétences et workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Surveillez ces signaux : ils indiquent qu'il faut passer d'une exécution à com
 | Une correction se propage à 3 fichiers ou plus entre plusieurs couches | Une correction touche plusieurs domaines. | Utilisez `/debug` avec un périmètre plus large, ou `/work`. |
 | L'agent découvre un désaccord sur le contrat d'API | Le frontend et le backend ne sont pas alignés. | Exécutez `/plan` pour définir les contrats, puis relancez les deux agents. |
 | Le quality gate échoue sur les points d'intégration | Les composants ne se connectent pas correctement. | Exécutez `/review`, ou ajoutez une passe QA : `oma agent spawn qa "Review the integration" SESSION_ID --read-only`. |
-| La tâche passe de « un composant » à « trois composants + nouvelle route + API » | Le périmètre dérive pendant l'exécution. | Arrêtez, exécutez `/plan` pour décomposer, puis `/orchestrate`. |
+| La tâche passe de « un composant » à « trois composants + nouvelle route + API » | Le périmètre dérive pendant l'exécution. | Arrêtez, exécutez `/plan` pour décomposer, puis `/work`. |
 | L'agent bloque pour une clarification HIGH | Les exigences sont fondamentalement ambiguës. | Répondez aux questions de l'agent ou lancez `/brainstorm` pour clarifier l'approche. |
 
 ### Règle pratique

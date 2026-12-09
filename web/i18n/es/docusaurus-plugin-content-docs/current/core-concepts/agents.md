@@ -57,11 +57,10 @@ Esta tabla es la lista autorizada de habilidades instaladas. `cli/scripts/genera
 
 ## Roles de despacho {#dispatch-roles}
 
-El runtime despacha por rol canónico. Cada rol, salvo `orchestrator`, tiene una definición registrada en `.agents/agents/`, cuyo frontmatter `skills:` nombra las habilidades que carga. La primera habilidad de la lista es la responsable de la tarea.
+El runtime despacha por rol canónico. Cada rol tiene una definición registrada en `.agents/agents/`, cuyo frontmatter `skills:` nombra las habilidades que carga. La primera habilidad de la lista es la responsable de la tarea.
 
 | Rol | Archivo de definición | También se acepta | Habilidades |
 |-----|-----------------------|-------------------|-------------|
-| `orchestrator` | ninguno (rol de coordinación de runtime) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Flujo de orquestación {#orchestration-flow}
 
-Al ejecutar un flujo multiagente (`/orchestrate` o `/work`):
+Al ejecutar un flujo multiagente (`/work`):
 
 1. **Agente PM** descompone la solicitud en tareas con niveles de prioridad numéricos (`1` = sin dependencias; los niveles más bajos se ejecutan primero), dependencias y criterios de aceptación. Se reutiliza un plan existente válido
 2. **Sesión inicializada:** ID de sesión generado, referencias por tarea seleccionadas, y `orchestrator-session-{sessionId}.md` y `task-board-{sessionId}.md` creados en el almacén de memoria configurado
@@ -1001,7 +1000,7 @@ La autoverificación es solo mecánica. La calidad del diseño y los criterios d
 
 ## Definiciones de agentes {#agent-definitions}
 
-`.agents/agents/` contiene 12 definiciones de subagentes registradas que son la fuente de verdad, una por cada rol de la tabla [Roles de despacho](#dispatch-roles). Cada archivo establece la identidad del agente y `skills:`, una sección de protocolo de ejecución que apunta a la política de ejecución y al contrato de resultados compartidos, y reglas de dominio; algunos añaden un resumen de arquitectura o de proceso. Se usan al generar subagentes mediante la herramienta Task/Agent (Claude Code) o la CLI, y OMA los proyecta en los [archivos nativos de agentes](#native-agent-files) de cada runtime.
+`.agents/agents/` contiene las definiciones de subagentes registradas que son la fuente de verdad, una por cada rol de la tabla [Roles de despacho](#dispatch-roles). Cada archivo establece la identidad del agente y `skills:`, una sección de protocolo de ejecución que apunta a la política de ejecución y al contrato de resultados compartidos, y reglas de dominio; algunos añaden un resumen de arquitectura o de proceso. Se usan al generar subagentes mediante la herramienta Task/Agent (Claude Code) o la CLI, y OMA los proyecta en los [archivos nativos de agentes](#native-agent-files) de cada runtime.
 
 ---
 

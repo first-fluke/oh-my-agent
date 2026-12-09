@@ -573,7 +573,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-id` | Да | Тип агента. Одно из значений: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Да | Описание задачи. Может быть текстом или путём к файлу. |
 | `session-id` | Да | Идентификатор сессии (формат: `session-YYYYMMDD-HHMMSS`) |
 
@@ -791,7 +791,7 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 
 ### goal set
 
-Прикрепляет контракт цели к активному постоянному рабочему процессу (oma-mode, orchestrate, ultrawork, work, ralph). Контракт механически обеспечивается хуком Stop режима persistent-mode — завершение перестаёт зависеть от суждения модели.
+Прикрепляет контракт цели к активному постоянному рабочему процессу (oma-mode, ultrawork, work). Контракт механически обеспечивается хуком Stop режима persistent-mode — завершение перестаёт зависеть от суждения модели.
 
 ```text
 oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
@@ -1251,7 +1251,7 @@ flowchart TD
 
 ```bash
 # Test what keyword-detector injects for a given prompt (Claude)
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a Bash pre_tool block (Claude): scm-guard denies staging a likely-secret file

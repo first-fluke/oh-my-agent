@@ -252,7 +252,7 @@ Diese Signale zeigen an, dass der Bug eine Eskalation über die Standard-Debug-S
 
 ### Signal 1: Gleiche Korrektur zweimal versucht
 
-Wenn der Workflow eine Korrektur vorschlägt, anwendet und derselbe Fehler erneut auftritt, liegt das Problem tiefer als die ursprüngliche Diagnose. Bewerten Sie die Ursache neu. Wenn Alternativen einen Test verdienen und das vorhandene Wiederherstellungsbudget dies zulässt, verwenden Sie die **Explorationsschleife** im aktiven Workflow (ultrawork, orchestrate, work):
+Wenn der Workflow eine Korrektur vorschlägt, anwendet und derselbe Fehler erneut auftritt, liegt das Problem tiefer als die ursprüngliche Diagnose. Bewerten Sie die Ursache neu. Wenn Alternativen einen Test verdienen und das vorhandene Wiederherstellungsbudget dies zulässt, verwenden Sie die **Explorationsschleife** im aktiven Workflow (ultrawork, work):
 
 - 2-3 alternative Hypothesen zur Grundursache generieren.
 - Jedes Experiment isolieren und seine Baseline, seine Belege und davon unabhängige Arbeit bewahren.
@@ -260,7 +260,7 @@ Wenn der Workflow eine Korrektur vorschlägt, anwendet und derselbe Fehler erneu
 
 ### Signal 2: Domänenübergreifende Grundursache
 
-Der Fehler im Frontend wird durch eine Backend-Änderung verursacht, die wiederum durch eine Datenbank-Schema-Migration verursacht wird. Wenn die Grundursache Domänengrenzen überschreitet, eskalieren Sie an `/work` oder `/orchestrate`, um die zuständigen Domänen-Agenten einzubeziehen.
+Der Fehler im Frontend wird durch eine Backend-Änderung verursacht, die wiederum durch eine Datenbank-Schema-Migration verursacht wird. Wenn die Grundursache Domänengrenzen überschreitet, eskalieren Sie an `/work`, um die zuständigen Domänen-Agenten einzubeziehen.
 
 **Beispiel:** Frontend zeigt "undefined" für den Benutzernamen an. Backend gibt null für `user.display_name` zurück. Die Datenbankmigration hat die Spalte hinzugefügt, aber vorhandene Zeilen enthalten NULL-Werte. Korrektur erfordert: Datenbankmigration (Nachbefüllung), Backend-Null-Behandlung und Frontend-Fallback-Anzeige.
 

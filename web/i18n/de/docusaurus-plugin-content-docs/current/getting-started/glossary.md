@@ -13,7 +13,7 @@ Ein Skill ist ein Paket mit Domänenwissen unter `.agents/skills/oma-<name>/`. S
 
 ### Workflow {#workflow}
 
-Ein Workflow ist ein mehrstufiger Prozess, der in `.agents/workflows/<name>.md` definiert ist. Sie starten ihn mit seinem Slash-Befehl, etwa `/plan` oder `/orchestrate`; wo der Hook zur Keyword-Erkennung aktiviert ist, kann ihn auch eine passende Trigger-Phrase injizieren. Workflows koordinieren einen oder mehrere Skills und Agenten. Siehe [Workflows](../core-concepts/workflows.md) und [Skill oder Workflow auswählen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Ein Workflow ist ein mehrstufiger Prozess, der in `.agents/workflows/<name>.md` definiert ist. Sie starten ihn mit seinem Slash-Befehl, etwa `/plan` oder `/work`; wo der Hook zur Keyword-Erkennung aktiviert ist, kann ihn auch eine passende Trigger-Phrase injizieren. Workflows koordinieren einen oder mehrere Skills und Agenten. Siehe [Workflows](../core-concepts/workflows.md) und [Skill oder Workflow auswählen](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Agentendefinition {#agent-definition}
 
@@ -33,7 +33,7 @@ Das Modell-Preset ist der Wert `model_preset` in `.agents/oma-config.yaml`. Es b
 
 ### Persistenter Workflow {#persistent-workflow}
 
-Ein persistenter Workflow läuft über mehrere Gesprächszüge weiter, bis seine Arbeit erledigt ist oder Sie ihn deaktivieren. Die persistenten Workflows sind `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` und der veraltete Alias `/ralph`, und nur ein expliziter Aufruf aktiviert den persistenten Modus. Solange einer aktiv ist, injiziert ein Hook bei jedem Prompt erneut `[OMA PERSISTENT MODE: ...]`, und der Stop-Hook verhindert das Ende der Sitzung, bis ein Verstärkungslimit oder ein Inaktivitäts-Timeout erreicht ist. Sagen Sie `workflow done`, um ihn zu deaktivieren. Siehe [Mechanik des persistenten Modus](../core-concepts/workflows.md#persistent-mode-mechanics).
+Ein persistenter Workflow läuft über mehrere Gesprächszüge weiter, bis seine Arbeit erledigt ist oder Sie ihn deaktivieren. Die persistenten Workflows sind `/oma-mode`, `/work` und `/ultrawork`, und nur ein expliziter Aufruf aktiviert den persistenten Modus. Solange einer aktiv ist, injiziert ein Hook bei jedem Prompt erneut `[OMA PERSISTENT MODE: ...]`, und der Stop-Hook verhindert das Ende der Sitzung, bis ein Verstärkungslimit oder ein Inaktivitäts-Timeout erreicht ist. Sagen Sie `workflow done`, um ihn zu deaktivieren. Siehe [Mechanik des persistenten Modus](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Stop-Gate {#stop-gate}
 
@@ -98,7 +98,7 @@ Ein Capability-Provider ist das externe Tool oder der externe Dienst, den OMA f�
 
 ### Plan {#plan}
 
-Ein Plan ist die maschinenlesbare Aufgabenzerlegung unter `.agents/results/plan-<sessionId>.json`, die `/plan` schreibt und `/orchestrate` sowie `/work` verwenden; `/orchestrate` erstellt einen, wenn kein verwendbarer Plan existiert. Jede Aufgabe nennt ihren Agenten, Workspace, ihre Abhängigkeiten, Akzeptanzkriterien und erforderlichen Prüfungen, und Laufdatensätze halten einen Snapshot dieses Vertrags fest. Mit der Modellauflösung pro Agent, die `oma doctor --profile` anzeigt und die manche Seiten einen geerbten Plan nennen, hat er nichts zu tun. Siehe [/plan](../core-concepts/workflows.md#plan) und [Nativen Lauf starten](../guide/agent-results-and-resume.md#start-a-native-run).
+Ein Plan ist die maschinenlesbare Aufgabenzerlegung unter `.agents/results/plan-<sessionId>.json`, die `/plan` schreibt und `/work` verwendet; `/work` erstellt einen, wenn kein verwendbarer Plan existiert. Jede Aufgabe nennt ihren Agenten, Workspace, ihre Abhängigkeiten, Akzeptanzkriterien und erforderlichen Prüfungen, und Laufdatensätze halten einen Snapshot dieses Vertrags fest. Mit der Modellauflösung pro Agent, die `oma doctor --profile` anzeigt und die manche Seiten einen geerbten Plan nennen, hat er nichts zu tun. Siehe [/plan](../core-concepts/workflows.md#plan) und [Nativen Lauf starten](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

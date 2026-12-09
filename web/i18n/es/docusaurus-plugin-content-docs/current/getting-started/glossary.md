@@ -13,7 +13,7 @@ Una habilidad es un paquete de conocimiento de dominio en `.agents/skills/oma-<n
 
 ### Flujo de trabajo (workflow) {#workflow}
 
-Un flujo de trabajo es un proceso de varios pasos definido en `.agents/workflows/<name>.md`. Se inicia con su comando slash, como `/plan` u `/orchestrate`; cuando el hook de detección de palabras clave está habilitado, una frase de activación que coincida también puede inyectarlo. Los flujos de trabajo coordinan una o más habilidades y agentes. Consulta [Flujos de trabajo](../core-concepts/workflows.md) y [Elegir una habilidad o un flujo de trabajo](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Un flujo de trabajo es un proceso de varios pasos definido en `.agents/workflows/<name>.md`. Se inicia con su comando slash, como `/plan` o `/work`; cuando el hook de detección de palabras clave está habilitado, una frase de activación que coincida también puede inyectarlo. Los flujos de trabajo coordinan una o más habilidades y agentes. Consulta [Flujos de trabajo](../core-concepts/workflows.md) y [Elegir una habilidad o un flujo de trabajo](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Definición de agente {#agent-definition}
 
@@ -33,7 +33,7 @@ El preset de modelos es el valor de `model_preset` en `.agents/oma-config.yaml`.
 
 ### Flujo de trabajo persistente {#persistent-workflow}
 
-Un flujo de trabajo persistente sigue ejecutándose entre turnos hasta que termina su trabajo o lo desactivas. Los flujos persistentes son `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` y el alias obsoleto `/ralph`, y solo una invocación explícita activa el modo persistente. Mientras uno está activo, un hook vuelve a inyectar `[OMA PERSISTENT MODE: ...]` en cada prompt, y el hook Stop impide que la sesión termine hasta que se alcanza un límite de refuerzo o un tiempo de inactividad. Di `workflow done` para desactivarlo. Consulta [Mecánica del modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
+Un flujo de trabajo persistente sigue ejecutándose entre turnos hasta que termina su trabajo o lo desactivas. Los flujos persistentes son `/oma-mode`, `/work` y `/ultrawork`, y solo una invocación explícita activa el modo persistente. Mientras uno está activo, un hook vuelve a inyectar `[OMA PERSISTENT MODE: ...]` en cada prompt, y el hook Stop impide que la sesión termine hasta que se alcanza un límite de refuerzo o un tiempo de inactividad. Di `workflow done` para desactivarlo. Consulta [Mecánica del modo persistente](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Puerta de parada {#stop-gate}
 
@@ -98,7 +98,7 @@ Un proveedor de capacidades es la herramienta o el servicio externo que OMA usa 
 
 ### Plan {#plan}
 
-Un plan es el desglose de tareas legible por máquina en `.agents/results/plan-<sessionId>.json`, que escribe `/plan` y consumen `/orchestrate` y `/work`; `/orchestrate` crea uno cuando no existe un plan utilizable. Cada tarea indica su agente, su workspace, sus dependencias, sus criterios de aceptación y las comprobaciones obligatorias, y los registros de ejecución toman una instantánea de este contrato. No tiene relación con la resolución de modelos por agente que muestra `oma doctor --profile`, que algunas páginas llaman plan heredado. Consulta [/plan](../core-concepts/workflows.md#plan) e [Iniciar una ejecución nativa](../guide/agent-results-and-resume.md#start-a-native-run).
+Un plan es el desglose de tareas legible por máquina en `.agents/results/plan-<sessionId>.json`, que escribe `/plan` y consume `/work`; `/work` crea uno cuando no existe un plan utilizable. Cada tarea indica su agente, su workspace, sus dependencias, sus criterios de aceptación y las comprobaciones obligatorias, y los registros de ejecución toman una instantánea de este contrato. No tiene relación con la resolución de modelos por agente que muestra `oma doctor --profile`, que algunas páginas llaman plan heredado. Consulta [/plan](../core-concepts/workflows.md#plan) e [Iniciar una ejecución nativa](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

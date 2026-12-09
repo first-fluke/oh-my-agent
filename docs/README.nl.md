@@ -30,7 +30,7 @@ De [installatiegids voor agenten](./agent-install.md) behandelt niet-interactiev
 
 Open daarna je agent en typ `/oma-mode build a TODO app with login`.
 
-oh-my-agent (`oma`) maakt van Claude Code, Codex CLI, Cursor en 11 andere coding agents een team. Een planner deelt het werk op, engineers bouwen parallel, een reviewer controleert het resultaat en een debugger pakt de root cause aan.
+oh-my-agent (`oma`) maakt van Claude Code, Codex CLI, Cursor en andere coding agents een team. Een planner deelt het werk op, engineers bouwen parallel, een reviewer controleert het resultaat en een debugger pakt de root cause aan.
 
 ## Begin met je taak
 
@@ -56,12 +56,12 @@ Draai na de installatie `oma doctor`. [Je eerste 5 minuten](#your-first-5-minute
 
 | | Wat het je geeft | Probeer het |
 |---|---|---|
-| **12 specialistische rollen** | PM, architect, backend-, frontend-, mobile-, database- en infra-engineers, QA-reviewer, debugger, refactorer, docs-curator, researcher ([maak kennis](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **21 workflows** | Slash commands van `/brainstorm` en `/plan` tot `/review`, `/debug` en `/scm`. De vijf persistente modi starten ook wanneer een gewoon verzoek ze bij naam noemt | "ultrawork: add rate limiting" |
-| **32 skills** | Domeinkennis die alleen laadt wanneer een taak die nodig heeft: UI, API's, schema's, Terraform, CI, beveiliging, git, observability | laadt vanzelf, bijv. "add a Terraform S3 bucket" |
+| **Specialistische rollen** | PM, architect, backend-, frontend-, mobile-, database- en infra-engineers, QA-reviewer, debugger, refactorer, docs-curator, researcher ([maak kennis](#meet-the-team)) | `/oma-mode build a TODO app with login` |
+| **Workflows** | Slash commands van `/brainstorm` en `/plan` tot `/review`, `/debug` en `/scm`. De persistente modi starten ook wanneer een gewoon verzoek ze bij naam noemt | "ultrawork: add rate limiting" |
+| **Skills** | Domeinkennis die alleen laadt wanneer een taak die nodig heeft: UI, API's, schema's, Terraform, CI, beveiliging, git, observability | laadt vanzelf, bijv. "add a Terraform S3 bucket" |
 | **Bestanden die je kunt openen** | Plannen, ontwerpdocumenten, API-contracten, ADR's, bugnotities, resultaten per agent, beveiligingsbewijs, HTML-uitleg, recaps | `ls .agents/results` |
 | **Onderzoek en content** | Zoeken met bronvermelding, marktonderzoek, papers, slidedecks, MP4-video's, afbeeldingen, lokale spraak, PDF/HWP naar Markdown | `/video`, `/convert` |
-| **Eén map, 14 runtimes** | Eén draagbare `.agents/`-map, weggeschreven naar de eigen configuratiebestanden van elke runtime | `oma link cursor` |
+| **Eén map, veel runtimes** | Eén draagbare `.agents/`-map, weggeschreven naar de eigen configuratiebestanden van elke runtime | `oma link cursor` |
 
 **[Installatie](#install)** · **[Eerste 5 minuten](#your-first-5-minutes)** · **[Het team](#meet-the-team)** · **[Welke workflow?](#how-the-team-works-together)** · **[Alles wat erin zit](#everything-in-the-box)** · **[Werkt met](#works-with)** · **[FAQ](#faq)** · **[Docs](https://firstfluke.com/oh-my-agent/)**
 
@@ -121,7 +121,7 @@ Dit selecteert de negen skills van de frontend-preset. De installer configureert
 
 | Preset | Skills |
 |--------|--------|
-| **All** | **Alle 32 skills** (aanbevolen) |
+| **All** | **Alle skills** (aanbevolen) |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack zonder mobile en tf-infra |
 | Fullstack Mobile | Fullstack zonder frontend en tf-infra |
@@ -161,18 +161,18 @@ Voor groter werk kies je een workflow waarvan de skills waarnaar die verwijst ge
 <a id="meet-the-team"></a>
 ## Maak kennis met het team
 
-Je eigen agent leidt het team. In `/work`, `/orchestrate` en `/ultrawork` geeft hij elke klus aan de juiste specialist, die als eigen subagent draait. `/plan`, `/architecture` en `/docs` draaien in je huidige sessie met de skill van die rol, en `/review` en `/debug` roepen bij een grote scope hun specialist in. Staat een rol op de CLI van een andere vendor, dan draait `oma agent spawn` hem daar.
+Je eigen agent leidt het team. In `/work` en `/ultrawork` geeft hij elke klus aan de juiste specialist, die als eigen subagent draait. `/plan`, `/architecture` en `/docs` draaien in je huidige sessie met de skill van die rol, en `/review` en `/debug` roepen bij een grote scope hun specialist in. Staat een rol op de CLI van een andere vendor, dan draait `oma agent spawn` hem daar. Binnen [Orca](https://github.com/stablyai/orca) draait elke specialist in plaats daarvan als Orca-worker, op de vendor waarvoor de rol is geconfigureerd.
 
 | Je specialist | Heeft bij zich | Roep aan met | Laat achter |
 |---|---|---|---|
 | **Productmanager** (`pm-planner`) | oma-pm | `/plan` | Een plan-JSON en een tracker in `docs/plans/work/` voor Medium- en Complex-werk (Simple-verzoeken krijgen een direct advies) |
 | **Architect** (`architecture-reviewer`) | oma-architecture | `/architecture` | Een ADR of advies in `.agents/results/architecture/` |
-| **Backend-, frontend-, mobile-, database- en infra-engineers** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | Code, tests en een `result-<agent>`-bestand per taak |
+| **Backend-, frontend-, mobile-, database- en infra-engineers** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Code, tests en een `result-<agent>`-bestand per taak |
 | **QA-reviewer** (`qa-reviewer`) | oma-qa | `/review` | Bevindingen gerangschikt van CRITICAL tot LOW, elk met file:line en fixcode |
 | **Debugger** (`debug-investigator`) | oma-debug | `/debug` | Een minimale fix, een regressietest en, als dat nodig is, een bugnotitie in `.agents/results/bugs/` |
 
 <details>
-<summary>De andere drie rollen, en de skills zonder rol</summary>
+<summary>De andere rollen, en de skills zonder rol</summary>
 
 | Je specialist | Heeft bij zich | Roep aan met | Laat achter |
 |---|---|---|---|
@@ -191,12 +191,12 @@ De infra-engineer (`tf-infra-engineer`) heeft de instructie om het eerst te vrag
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Elke stap geeft een bestand door aan de volgende. `/brainstorm` slaat een ontwerp op dat `/plan` leest, en `/plan` schrijft een plan waarin elke taak een agent, afhankelijkheden, acceptatiecriteria en een controlecommando heeft. `/orchestrate` voert dat plan uit (het laadt de meest recente `plan-*.json`, of schrijft er een). `/work` en `/ultrawork` beginnen door de PM hun eigen plan te laten schrijven. Sla elke fase over die je niet nodig hebt; elke fase werkt ook op zichzelf.
+Elke stap geeft een bestand door aan de volgende. `/brainstorm` slaat een ontwerp op dat `/plan` leest, en `/plan` schrijft een plan waarin elke taak een agent, afhankelijkheden, acceptatiecriteria en een controlecommando heeft. `/work` laadt een bestaande `plan-*.json` (of laat de PM er een maken als er geen is), start engineers niveau voor niveau parallel, verifieert de taken en draait QA-review- en fixlussen. `/ultrawork` voegt vijf fasen met gates toe, met geïsoleerde reviews in elke fase. Sla elke fase over die je niet nodig hebt; elke fase werkt ook op zichzelf.
 
 **Welke workflow moet het team aansturen?**
 
@@ -204,19 +204,18 @@ Elke stap geeft een bestand door aan de volgende. `/brainstorm` slaat een ontwer
 |---|---|---|
 | Een doel opgeven en oma laten sturen | `/oma-mode` | Kiest de route, voert die uit zonder te vragen welke het moet gebruiken, en gaat door totdat een judge met verse context elk voltooiingscriterium goedkeurt; stopt met een gedeeltelijk rapport wanneer criteria geblokkeerd zijn of na 5 iteraties |
 | Alleen een plan | `/plan` | Een planbestand voor werk over meerdere gebieden, of een direct advies voor klein werk |
-| Een feature over meerdere gebieden, in één run gepland, gebouwd en gereviewd | `/work` | De PM schrijft een plan en laat het je zien, engineers bouwen laag voor laag parallel, daarna reviewt QA alles samen. CRITICAL- en HIGH-bevindingen gaan een fix-loop in (maximaal 5 cycli) |
+| Een feature over meerdere gebieden, of een bestaand `/plan`-bestand uitvoeren | `/work` | Laadt een bestaande `plan-*.json` of laat de PM er een maken, start engineers niveau voor niveau parallel, verifieert de checks van elke taak (maximaal 3 pogingen) en draait QA-review- en fixlussen (CRITICAL- en HIGH-bevindingen, maximaal 5 cycli) |
 | Dezelfde build met een review in elke fase | `/ultrawork` | Vijf fasen met gates (PLAN, IMPL, VERIFY, REFINE, SHIP) en 12 reviews; elke review draait in een verse reviewer-sessie |
-| Een plan uitvoeren dat je al hebt | `/orchestrate` | Voert het plan uit `/plan` uit zoals het is geschreven en controleert elke taak afzonderlijk. Alleen taken waarvan de checks slagen tellen als klaar; elke taak krijgt maximaal 3 pogingen en wordt daarna als gedeeltelijk of mislukt gemarkeerd |
 | Het team op een timer | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Eén Markdown-log per run in `~/.oma/schedule/runs/<id>/` |
 
-Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar krijgt op runtimes met een prompt-hook wel een skill-hint: keywordbanken in maximaal 11 talen matchen de prompt en wijzen je agent op de bijbehorende skills ("run a security audit" haalt `oma-qa` erbij). De hint is adviserend, en keywords binnen codeblokken worden genegeerd.
+Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar krijgt op runtimes met een prompt-hook wel een skill-hint: meertalige keywordbanken matchen de prompt en wijzen je agent op de bijbehorende skills ("run a security audit" haalt `oma-qa` erbij). De hint is adviserend, en keywords binnen codeblokken worden genegeerd.
 
-`/oma-mode`, `/work`, `/ultrawork`, `/ralph` en `/orchestrate` zijn **persistent** wanneer je ze bij naam aanroept, als slash command of in gewone tekst ("ultrawork: add rate limiting"). De agent wordt dan weer aan het werk gezet als hij te vroeg probeert te stoppen (maximaal 5 keer of 2 uur), totdat je **"workflow done"** zegt. Deze vijf zijn de enige workflows die een gewone zin kan starten, en alleen bij naam.
+`/oma-mode`, `/work` en `/ultrawork` zijn **persistent** wanneer je ze bij naam aanroept, als slash command of in gewone tekst ("ultrawork: add rate limiting"). De agent wordt dan weer aan het werk gezet als hij te vroeg probeert te stoppen (maximaal 5 keer of 2 uur), totdat je **"workflow done"** zegt. Dit zijn de enige workflows die een gewone zin kan starten, en alleen bij naam.
 
 **Gemeten, met kanttekeningen.** In de [benchmark](../benchmarks/README.md) (één prompt, Claude Code met vijf verschillende add-on-opstellingen waaronder kaal, `claude-opus-4-6`, één build per opstelling) scoorde oma 80.6 tegenover 70.7 voor kale Claude Code, bij 1.7x de kosten ($4.04 vs $2.37) en 1.8x de tijd.
 
 <details>
-<summary>Alle 21 workflows</summary>
+<summary>Alle workflows</summary>
 
 | Commando | Wat het doet |
 |---------|--------------|
@@ -229,9 +228,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 | `/docs` | Vindt kapotte verwijzingen in docs en stelt patches voor voor docs die een diff heeft geraakt |
 | `/explain` | Zet een diff, PR, branch of onderwerp om in een zelfstandige, interactieve HTML-uitleg |
 | `/oma-mode` | Neemt een doel aan, kiest de route, voert die uit en gaat door tot het doel is gehaald of een limiet is bereikt (persistent) |
-| `/orchestrate` | Draait agents parallel, coördineert ze via state in bestanden en verifieert het resultaat (persistent) |
 | `/plan` | Splitst een feature op in geprioriteerde taken met API-contracten |
-| `/ralph` | Verouderde alias van `/oma-mode` (persistent) |
 | `/recap` | Vat je AI-gespreksgeschiedenis van een dag of periode samen |
 | `/review` | Reviewt beveiliging (OWASP Top 10), performance, toegankelijkheid (WCAG 2.2 AA) en codekwaliteit |
 | `/schedule` | Registreert een agent-job die met een terugkerend interval draait |
@@ -240,7 +237,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 | `/stack-set` | Detecteert je techstack en genereert stack-specifieke referenties voor domeinskills |
 | `/ultrawork` | Vijf fasen (PLAN, IMPL, VERIFY, REFINE, SHIP), elke review in een verse reviewer-sessie (persistent) |
 | `/video` | Zet een briefing om in een afgewerkte MP4 via een pijplijn die ook zonder sleutels werkt |
-| `/work` | Coördineert meerdere agents in een multidomeinproject met PM-planning en QA-review (persistent) |
+| `/work` | Canonieke multi-agent-teamworkflow: laadt of maakt een plan, laat specialisten parallel draaien, verifieert taken en voert een QA-review uit (persistent) |
 
 `oma verify triggers` evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 212 prompts. CI faalt boven 10% false fires of 20% missed fires. Laatste meting: **0% missed-fire, 0% false-fire**. Volledige referentie: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
@@ -262,7 +259,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 </details>
 
 <details>
-<summary><strong>Bouwen</strong>: 7 domeinskills, plus <code>/stack-set</code> om ze op je stack af te stemmen</summary>
+<summary><strong>Bouwen</strong>: de domeinskills, plus <code>/stack-set</code> om ze op je stack af te stemmen</summary>
 
 | Skill | Bouwt |
 |---|---|
@@ -336,7 +333,7 @@ Deze pijplijnen melden een ontbrekende bron of vendor-sleutel in plaats van stil
 
 | Hook | Wat het doet | Uitschakelen / limiet |
 |---|---|---|
-| Keyword-start | Start `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` of `/ralph` wanneer een gewoon verzoek die bij naam noemt | Vragen, geplakte tekst en codeblokken worden overgeslagen |
+| Keyword-start | Start `/oma-mode`, `/work` of `/ultrawork` wanneer een gewoon verzoek die bij naam noemt | Vragen, geplakte tekst en codeblokken worden overgeslagen |
 | Skill-injector | Wijst je agent op de juiste skills voor de prompt | Gepauzeerd zolang een persistente workflow actief is |
 | Stop-gate | Zet een persistente workflow weer aan het werk; met `oma goal set --gate test` is stoppen toegestaan zodra dat script binnen 25 s met 0 eindigt | Zeg "workflow done"; hij stopt ook met blokkeren na 5 blokkades of 2 uur |
 | Refactor-guard | Markeert bij het stoppen bewerkte bestanden van meer dan 500 regels voor `refactor-engineer` | Opt-in: `refactor_guard.enabled` |
@@ -391,13 +388,13 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 <summary><strong>Configuratie en vangrails</strong></summary>
 
 - Eén `.agents/oma-config.yaml` die van jou is, blijft bij updates behouden (alleen `oma update --force` zet hem terug); privé-overlays in `.local.yaml` kunnen erbovenop liggen. `language` bepaalt de antwoordtaal.
-- 13 projectregels (backend, commit, database, debug, design en meer) laden als native rules in Claude Code en Cursor, en worden geïndexeerd in het beheerde `AGENTS.md`-blok dat voor Codex, Qwen Code en Pi wordt geschreven.
+- Projectregels (backend, commit, database, debug, design en meer) laden als native rules in Claude Code en Cursor, en worden geïndexeerd in het beheerde `AGENTS.md`-blok dat voor Codex, Qwen Code en Pi wordt geschreven.
 - Updates bewaren back-ups van configuratie en migraties in `.agents/backup/`; meegeleverde skills en workflows worden ter plekke vervangen, dus houd lokale wijzigingen erbuiten. `oma uninstall --dry-run` toont wat er verwijderd zou worden. `first-fluke/oma-update-action@v1` draait `oma update` in CI en opent een PR.
 
 </details>
 
 <details>
-<summary><strong>Alle 32 skills</strong></summary>
+<summary><strong>Alle skills</strong></summary>
 
 | Skill | Wat het doet |
 |---|---|
@@ -440,7 +437,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 <a id="works-with"></a>
 ## Werkt met
 
-14 installatiedoelen: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode en ZCode. Koppel een runtime die je hebt overgeslagen met `oma link <vendor>`. Runtimes verschillen in de hooks die ze bieden; de volledige matrix staat in [Ondersteunde agents](./SUPPORTED_AGENTS.md).
+Installatiedoelen: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode en ZCode. Koppel een runtime die je hebt overgeslagen met `oma link <vendor>`. Runtimes verschillen in de hooks die ze bieden; de volledige matrix staat in [Ondersteunde agents](./SUPPORTED_AGENTS.md).
 
 - **Orca IDE:** [OMA for Orca](../integrations/orca/README.md) voegt een zijbalkpaneel en command-palette-acties toe (Orca 1.4.197+ met experimentele plugins).
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](../integrations/dsh/README.md) koppelt OMA-controles via een Cordis-plugin. Het heeft `oma` in je `PATH` nodig.
@@ -548,14 +545,14 @@ native = oma schrijft de eigen configuratiebestanden van de runtime; adapter = o
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` gebruikt Claude voor orchestrator, architecture, QA, PM en docs, en Codex `gpt-6.1-terra` voor implementatierollen, dus het heeft zowel Claude Code als Codex CLI nodig.
+- `mixed` gebruikt Claude voor architecture, QA, PM en docs, en Codex `gpt-6.1-terra` voor implementatierollen, dus het heeft zowel Claude Code als Codex CLI nodig.
 - `free` loopt via een FreeLLMAPI-gateway en heeft `FREELLM_API_KEY` plus een draaiende server nodig.
 - `kiro` staat niet in het installermenu; stel het in het configuratiebestand in.
 - `oma doctor --profile` print het opgeloste model voor elke rol.

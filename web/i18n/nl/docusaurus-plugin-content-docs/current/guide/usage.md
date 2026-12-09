@@ -1,7 +1,7 @@
 ---
 title: Gebruiksgids
 sidebar_label: OMA gebruiken
-description: Gebruiksgids voor OMA met taakselectie vanuit de lezer, voorbeelden voor single-skill- en multi-domeintaken, workflows, autodetectie, alle 32 skillpakketten, parallelle CLI-uitvoering, dashboards, defaults en herstel.
+description: Gebruiksgids voor OMA met taakselectie vanuit de lezer, voorbeelden voor single-skill- en multi-domeintaken, workflows, autodetectie, de skillpakketten, parallelle CLI-uitvoering, dashboards, defaults en herstel.
 ---
 
 # oh-my-agent gebruiken
@@ -9,18 +9,18 @@ description: Gebruiksgids voor OMA met taakselectie vanuit de lezer, voorbeelden
 ## Snelstart
 
 1. Open je project in een geselecteerde AI-IDE of CLI (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen of een andere ondersteunde host).
-2. De geselecteerde host kan [skills](../getting-started/glossary.md#skill) uit `.agents/skills/` laden; ingeschakelde hooks voegen skillhints toe op basis van natural-language-keywords en starten een [workflow](../getting-started/glossary.md#workflow) alleen via het slash-commando of, voor de vijf persistente modi, via de naam van de modus.
+2. De geselecteerde host kan [skills](../getting-started/glossary.md#skill) uit `.agents/skills/` laden; ingeschakelde hooks voegen skillhints toe op basis van natural-language-keywords en starten een [workflow](../getting-started/glossary.md#workflow) alleen via het slash-commando of, voor de persistente modi, via de naam van de modus.
 3. Beschrijf in natuurlijke taal wat je wilt. De host of de geselecteerde workflow routeert de taak naar de relevante skill.
-4. Gebruik voor multi-agentwerk `/work` of `/orchestrate`.
+4. Gebruik voor multi-agentwerk `/work`.
 
-Voor single-domaintaken is geen speciale syntax nodig. Gebruik de [gids voor skill- en workflowselectie](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) om te kiezen tussen één skill, `/oma-mode`, `/work`, `/ultrawork`, `/ralph` en `/orchestrate`. Zie [Snel starten](../getting-started/quick-start.md) voor de setup en [Belangrijke standaardinstellingen](../getting-started/important-defaults.md) vóór je providers wijzigt.
+Voor single-domaintaken is geen speciale syntax nodig. Gebruik de [gids voor skill- en workflowselectie](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) om te kiezen tussen één skill, `/oma-mode`, `/work` en `/ultrawork`. Zie [Snel starten](../getting-started/quick-start.md) voor de setup en [Belangrijke standaardinstellingen](../getting-started/important-defaults.md) vóór je providers wijzigt.
 
 ## Kies een gids
 
 | Je taak | Begin met | Gids |
 |-----------|------------|-------|
 | Eén wijziging in één domein | Een gewone prompt (skillroutering) | [Eén skill](./single-skill.md) |
-| Een feature over API, UI, mobile of database | `/work` (stap voor stap) of `/orchestrate` (geautomatiseerd) | [Multi-agentprojecten](./multi-agent-project.md) |
+| Een feature over API, UI, mobile of database | `/work` | [Multi-agentprojecten](./multi-agent-project.md) |
 | Een bug met een foutmelding | `/debug` plus de fout en reproductiestappen | [Bugs oplossen](./bug-fixing.md) |
 | Agenten volgen terwijl ze draaien | `oma dashboard terminal` | [Dashboardmonitoring](./dashboard-monitoring.md) |
 | Agentresultaten auditen of hervatten | `oma agent resume SESSION_ID --dry-run` | [Resultaten en hervatten](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Wat gebeurt er:**
 
 1. Dit verzoek omvat frontend-, backend- en mobilewerk. De hostagent kan die scope gebruiken om een coördinatieaanpak voor te stellen.
-2. De keyword-detection-hook start geen workflow vanuit deze zin: hij activeert alleen `orchestrate`, `ultrawork`, `work` of `ralph`, en alleen wanneer de prompt de modus bij naam noemt. Hij classificeert het verzoek niet als multi-domein. Gebruik een expliciet commando om de gewenste workflow te kiezen.
+2. De keyword-detection-hook start geen workflow vanuit deze zin: hij activeert alleen `oma-mode`, `ultrawork` of `work`, en alleen wanneer de prompt de modus bij naam noemt. Hij classificeert het verzoek niet als multi-domein. Gebruik een expliciet commando om de gewenste workflow te kiezen.
 
 **Met `/work` (stap voor stap met gebruikerscontrole):**
 
@@ -248,8 +248,7 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | Commando | Type | Wat het doet | Wanneer gebruiken |
 |---------|------|-------------|---------|
 | `/oma-mode` | Persistent | Neemt een doel aan, kiest de route, voert die uit en gaat door tot aan de eindvoorwaarde is voldaan of een limiet is bereikt | Wanneer je een doel wilt overdragen in plaats van een workflow te kiezen |
-| `/orchestrate` | Persistent | Laadt of maakt een plan en delegeert daarna parallelle uitvoering met monitoring en verificatie | Onafhankelijke taken geschikt voor automatische parallelle coördinatie |
-| `/work` | Persistent | PM-plan, parallelle implementatie en één QA-ronde over het hele resultaat, binnen de geautoriseerde scope | Features over meerdere domeinen wanneer je de door de PM geleide flow wilt |
+| `/work` | Persistent | Canonieke multi-agent-teamworkflow: laadt een bestaand `plan-*.json` of laat de PM er een maken, dispatcht specialisten parallel, verifieert taken en voert een QA-review uit | Features over meerdere domeinen of het uitvoeren van een plan uit `/plan` |
 | `/ultrawork` | Persistent | Kwaliteitsworkflow met 5 fasen, 17 stappen en 12 geïsoleerde reviewcheckpoints | Maximale kwaliteit, productie-kritieke code |
 | `/plan` | Niet-persistent | PM-gestuurde taakdecompositie, API-contracten en bijgehouden planartefacten in `docs/plans/work/` (sequentiële `NNN-name.md`, veld Status voor levenscyclus) | Vóór complex multi-agentwerk; complexe features met bijgehouden voortgang en beslislogs |
 | `/brainstorm` | Niet-persistent | Verkenning van aanpakken met 2-3 voorstellen en een concept in `docs/decisions/` | Vóór je een implementatieaanpak vastlegt |
@@ -267,24 +266,19 @@ Cross-vendor taken en `model_preset: free` gebruiken `oma agent spawn`. Native d
 | `/recap` | Niet-persistent | Werk samenvatten uit ondersteunde AI-toolgeschiedenissen | Dagelijkse of periodieke retrospective |
 | `/schedule` | Niet-persistent | Terugkerende agentjobs registreren | Nachtelijke recaps, scans of housekeeping |
 | `/video` | Niet-persistent | Reproduceerbare video's samenstellen uit script, narratie en visuals | Shorts, explainers en demo's |
-| `/ralph` | Persistent | Verouderde alias van `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Voorbeelden van autodetectie
 
-De keyword-hook start alleen vijf persistente modi, en alleen wanneer de prompt de modus bij naam noemt. Andere workflows starten via hun slash-commando.
+De keyword-hook start alleen de persistente modi, en alleen wanneer de prompt de modus bij naam noemt. Andere workflows starten via hun slash-commando.
 
 | Je typt | Gedetecteerde workflow | Taal |
 |----------|------------------|----------|
-| "Orchestrate this deployment." | `/orchestrate` | Engels |
-| "orquestar este trabajo" | `/orchestrate` | Spaans |
 | "ultrawork this refactor" | `/ultrawork` | Engels |
 | "ulw로 고쳐줘" | `/ultrawork` | Koreaans |
 | "Switch to work mode for this refactor." | `/work` | Engels |
 | "work workflow로 진행해줘" | `/work` | Koreaans |
-| "ralph this task" | `/ralph` | Engels |
-| "랄프로 끝까지 해줘" | `/ralph` | Koreaans |
 
 Zinnen zoals "plan the authentication feature", "fix the login bug", "do everything in parallel" en "don't stop until it's done" starten geen workflow.
 
@@ -292,14 +286,14 @@ Zinnen zoals "plan the authentication feature", "fix the login bug", "do everyth
 
 | Je typt | Resultaat |
 |----------|--------|
-| "what is orchestrate?" | Geen workflowtrigger (informatief patroon: "what is") |
+| "what is ultrawork?" | Geen workflowtrigger (informatief patroon: "what is") |
 | "explain how /plan works" | Geen workflowtrigger (informatief patroon: "explain") |
 | "어떻게 사용해?" | Geen workflowtrigger (informatief patroon: "어떻게") |
 | "レビューとは何ですか" | Geen workflowtrigger (informatief patroon: "とは") |
 
 ---
 
-## Alle 32 skills: snelreferentie
+## Alle skills: snelreferentie
 
 De `all`-preset van de installer volgt de live registry. De tabel groepeert elke actuele skill op primair gebruik; een skill kan bij een grens nog steeds met een andere samenwerken.
 
@@ -438,7 +432,7 @@ Veelvoorkomende problemen staan hieronder. Zie [Probleemoplossing](./troubleshoo
 | Dashboard toont "No agents detected yet" | Agenten hebben nog niet naar geheugen geschreven, of het dashboard bewaakt een andere directory | Wacht op het eerste progressbestand; draai vanuit de projectroot of geef `--project-root <path>` mee |
 | `oma dashboard web` stopt met "port 9847 is already in use" | Een ander proces bezet de poort | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA-rapport heeft 50+ issues | Normaal bij een eerste review van grote codebases | Richt je eerst op CRITICAL en HIGH. Documenteer MEDIUM/LOW voor latere sprints |
-| Een persistente modus start terwijl je alleen de naam noemde | De prompt noemt `oma-mode`, `orchestrate`, `ultrawork`, `work mode` of `ralph` buiten een vraag of codeblok | Zeg "workflow done" om de modus vrij te geven. Meld false triggers ter verbetering |
+| Een persistente modus start terwijl je alleen de naam noemde | De prompt noemt `oma-mode`, `ultrawork` of `work mode` buiten een vraag of codeblok | Zeg "workflow done" om de modus vrij te geven. Meld false triggers ter verbetering |
 | Persistente workflow stopt niet | Statusbestand bestaat nog | Zeg "workflow done" in de chat, of verwijder het statusbestand handmatig uit `.agents/state/` |
 | Agent is geblokkeerd op HIGH-clarification | Requirements zijn te ambigue | Geef de gevraagde antwoorden en voer daarna opnieuw uit |
 | MCP-tools werken niet | Serena is niet geconfigureerd of draait niet | Voer `oma doctor` uit om de MCP-configuratie te controleren |

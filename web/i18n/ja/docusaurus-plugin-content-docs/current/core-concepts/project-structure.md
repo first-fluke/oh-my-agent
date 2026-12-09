@@ -12,7 +12,7 @@ oh-my-agent をインストールすると、プロジェクトには2つの中�
 
 ## 代表的なディレクトリツリー
 
-次のツリーでは、共有リソースと代表的なドメインスキルを詳しく示します。現在のカタログには32個のスキルディレクトリがあります。省略したスキルも、`SKILL.md` と、必要に応じた `resources/`、`stack/`、スキル固有のディレクトリという同じ構成です。生成されたファイルや任意のファイルがない場合は、実際の `.agents/` ツリーを基準にしてください。
+次のツリーでは、共有リソースと代表的なドメインスキルを詳しく示します。省略したスキルも、`SKILL.md` と、必要に応じた `resources/`、`stack/`、スキル固有のディレクトリという同じ構成です。生成されたファイルや任意のファイルがない場合は、実際の `.agents/` ツリーを基準にしてください。
 
 ```text
 your-project/
@@ -189,19 +189,17 @@ your-project/
 │   │           ├── merge-risk.md
 │   │           └── ...
 │   │
-│   ├── workflows/                    ← 20 process definitions
+│   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
-│   │   ├── orchestrate.md             ← Persistent: automated parallel execution
-│   │   ├── work.md                    ← Persistent: step-by-step coordination
+│   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
 │   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
-│   │   ├── ralph.md                   ← Deprecated alias of oma-mode
 │   │   ├── plan.md / brainstorm.md / architecture.md
 │   │   ├── deepinit.md / review.md / security.md / debug.md / design.md
 │   │   ├── scm.md / stack-set.md / convert.md
 │   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
 │   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
 │   │
-│   ├── agents/                        ← 12 checked-in subagent definitions
+│   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
 │   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
@@ -211,10 +209,8 @@ your-project/
 │   │
 │   ├── results/                       ← Plans, claims, reports, and generated artifacts
 │   ├── state/                         ← Active workflow state files
-│   │   ├── orchestrate-state-{sessionId}.json ← (exists only while the workflow is active)
-│   │   ├── work-state-{sessionId}.json
+│   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── ralph-state-{sessionId}.json
 │   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
@@ -267,20 +263,19 @@ your-project/
 - `language`: 応答言語コード（en、ko、ja、zh、es、fr、de、pt、ru、nl、pl）
 - `date_format`: タイムスタンプ形式（`ISO`、`US`、`EU`）。デフォルトは `ISO` です。
 - `timezone`: IANA タイムゾーン識別子。省略するとシステムのタイムゾーンを使います。
-- `model_preset`: アクティブなモデルプリセットキー（デフォルトは `auto`、または固定／カスタムプリセット）
+- `model_preset`: アクティブなモデルプリセットキー（デフォルトは `auto`、または固定の組み込みプリセット）
 - `providers`: docs、web、コードインテリジェンス、セマンティックメモリの機能プロバイダー
 - `auto_update_cli`: CLI のバックグラウンド更新（デフォルトは `true`、`false` で無効）
 - `telemetry`: ベンダーテレメトリーへの同意（デフォルトは `false`）
 - `mcp.devtools_browsers`: 任意のブラウザーリスト。未設定なら既存の項目を保持します。
 - `agents`: エージェントごとの任意のオーバーライド（オブジェクト型の `AgentSpec` のみ）
 - `models`: 任意のユーザー定義モデルスラッグ
-- `custom_presets`: 任意のユーザー定義プリセット。`extends:` も任意です。
 
 この一覧はよく使うキーだけを示しています。サポートされるキー、その型、デフォルト値は[設定リファレンス](../guide/configuration-reference.md)を、`.yaml`、ローカルのオーバーレイファイルがどう組み合わさるかは [oma-config のセマンティクス](../guide/oma-config-semantics.md)を参照してください。
 
 ### skills/
 
-現在のカタログには 32 個のスキルディレクトリがあり、それに加えて `_shared` リソースがあります。`all` プリセットはこのライブツリーから生成されます。
+スキルディレクトリと `_shared` リソースがあります。`all` プリセットはこのライブツリーから生成されます。
 
 **`_shared/`** は全エージェントが使うリソースです。
 - `core/`: 実行ポリシー、コードインテリジェンスのルール、ルーティング、コンテキスト読み込み、プロンプト構造、明確化プロトコル、コンテキスト予算、難易度評価、品質原則、テストのアプローチ、ベンダー検出、セッション指標、共通チェックリスト、学び、API コントラクトテンプレート
@@ -294,18 +289,18 @@ your-project/
 
 ### workflows/
 
-`workflows/` にはスラッシュコマンドの挙動を定義する20個の Markdown ファイルがあります。各ファイルには次が含まれます。
+`workflows/` にはスラッシュコマンドの挙動を定義する Markdown ファイルがあります。各ファイルには次が含まれます。
 - `description` を持つ YAML フロントマター
 - 応答言語、手順の順序、MCP ツール要件を含む必須ルールセクション
 - ベンダー検出の指示
 - 手順ごとの実行プロトコル
 - 永続ワークフローのゲート定義
 
-永続ワークフローは `oma-mode.md`、`orchestrate.md`、`work.md`、`ultrawork.md`、`ralph.md` です。非永続ワークフローには `plan.md`、`brainstorm.md`、`architecture.md`、`deepinit.md`、`review.md`、`security.md`、`debug.md`、`design.md`、`scm.md`、`stack-set.md`、`convert.md`、`docs.md`、`explain.md`、`recap.md`、`schedule.md`、`video.md` があります。
+永続ワークフローは `oma-mode.md`、`work.md`、`ultrawork.md` です。非永続ワークフローには `plan.md`、`brainstorm.md`、`architecture.md`、`deepinit.md`、`review.md`、`security.md`、`debug.md`、`design.md`、`scm.md`、`stack-set.md`、`convert.md`、`docs.md`、`explain.md`、`recap.md`、`schedule.md`、`video.md` があります。
 
 ### agents/
 
-Agent tool（Claude Code）または CLI からサブエージェントをスポーンするときに使う12個の定義ファイルと、`variants/` にあるベンダーごとの設定です。各ファイルには次を定義します。
+Agent tool（Claude Code）または CLI からサブエージェントをスポーンするときに使う定義ファイルと、`variants/` にあるベンダーごとの設定です。各ファイルには次を定義します。
 - フロントマターの `name`、`description`、`skills`（読み込むスキル）
 - 実行プロトコルへの参照（結果コントラクトと実行単位の結果ファイル）
 - アーキテクチャ概要
@@ -314,7 +309,7 @@ Agent tool（Claude Code）または CLI からサブエージェントをスポ
 
 ### plan-\{sessionId\}.json
 
-`/plan` ワークフローが生成するファイルです。エージェントの割り当て、優先度、依存関係、受入基準を含む構造化されたタスク分解で、`/orchestrate` と `/work` が読み取ります。対応する人間向けのトラッカーは `docs/plans/work/{NNN}-{name}.md` にあり、ライフサイクルは `Status` フィールドで管理します。残しておくアプローチの提案と決定は `docs/decisions/{NNN}-{name}.md` に保存します。
+`/plan` ワークフローが生成するファイルです。エージェントの割り当て、優先度、依存関係、受入基準を含む構造化されたタスク分解で、`/work` が読み取ります。対応する人間向けのトラッカーは `docs/plans/work/{NNN}-{name}.md` にあり、ライフサイクルは `Status` フィールドで管理します。残しておくアプローチの提案と決定は `docs/decisions/{NNN}-{name}.md` に保存します。
 
 ### state/
 
@@ -447,7 +442,7 @@ hooks/
 
 ```bash
 # Inspect what keyword-detector injects for a given prompt
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a pre_tool block (Bash tool)

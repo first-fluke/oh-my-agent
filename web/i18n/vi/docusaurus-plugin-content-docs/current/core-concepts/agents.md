@@ -57,11 +57,10 @@ Bảng này là danh sách chính thức các skill đã cài đặt. Bảng đ�
 
 ## Vai trò dispatch {#dispatch-roles}
 
-Runtime điều phối theo vai trò chuẩn. Mỗi vai trò, trừ `orchestrator`, có đúng một định nghĩa đã lưu trong `.agents/agents/`, với frontmatter `skills:` nêu tên các skill mà nó tải. Skill được liệt kê đầu tiên sở hữu task.
+Runtime điều phối theo vai trò chuẩn. Mỗi vai trò có đúng một định nghĩa đã lưu trong `.agents/agents/`, với frontmatter `skills:` nêu tên các skill mà nó tải. Skill được liệt kê đầu tiên sở hữu task.
 
 | Vai trò | File định nghĩa | Cũng chấp nhận | Skill |
 |------|-----------------|---------------|--------|
-| `orchestrator` | không có (vai trò điều phối runtime) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## Luồng điều phối {#orchestration-flow}
 
-Khi chạy workflow đa agent (`/orchestrate` hoặc `/work`):
+Khi chạy workflow đa agent (`/work`):
 
 1. **Agent PM** phân tách yêu cầu thành task với các tier ưu tiên dạng số (`1` = không phụ thuộc; tier thấp hơn chạy trước), phụ thuộc và tiêu chí chấp nhận. Plan hợp lệ hiện có sẽ được dùng lại
 2. **Session được khởi tạo**: session ID được tạo, tham chiếu theo từng task được chọn, và `orchestrator-session-{sessionId}.md` cùng `task-board-{sessionId}.md` được tạo trong memory store đã cấu hình
@@ -1001,7 +1000,7 @@ Tự kiểm tra chỉ mang tính cơ học. Chất lượng thiết kế và ti�
 
 ## Định nghĩa agent {#agent-definitions}
 
-`.agents/agents/` chứa 12 định nghĩa subagent đã lưu trong repository và là nguồn sự thật, mỗi file cho một vai trò trong bảng [Vai trò dispatch](#dispatch-roles). Mỗi file thiết lập danh tính và `skills:` của agent, một phần execution-protocol trỏ tới execution policy và result contract dùng chung, cùng các quy tắc lĩnh vực; một số file bổ sung tóm tắt kiến trúc hoặc quy trình. Chúng được dùng khi spawn subagent qua Task/Agent tool (Claude Code) hoặc CLI, và OMA chiếu chúng thành [file agent native](#native-agent-files) cho từng runtime.
+`.agents/agents/` chứa các định nghĩa subagent đã lưu trong repository và là nguồn sự thật, mỗi file cho một vai trò trong bảng [Vai trò dispatch](#dispatch-roles). Mỗi file thiết lập danh tính và `skills:` của agent, một phần execution-protocol trỏ tới execution policy và result contract dùng chung, cùng các quy tắc lĩnh vực; một số file bổ sung tóm tắt kiến trúc hoặc quy trình. Chúng được dùng khi spawn subagent qua Task/Agent tool (Claude Code) hoặc CLI, và OMA chiếu chúng thành [file agent native](#native-agent-files) cho từng runtime.
 
 ---
 

@@ -13,7 +13,7 @@ oh-my-agent は、チームがすでに使っているエージェント CLI の
 次のいずれかが必要なら、OMA が適しています。
 
 - **複数のエージェントホストまたはベンダー。** `model_preset: auto` は現在のランタイムのネイティブ設定を使います。固定プリセットとカスタムプリセットでは、別のベンダーにロールを割り当てられます。ネイティブに処理しないロールは `oma agent spawn` がディスパッチします。
-- **繰り返し使えるチームワークフロー。** `/oma-mode` は目標を受け取ってルートを選び、独立した judge に結果を確認させます。`/work` は複数ドメインの機能を計画・構築・レビューし、`/ultrawork` はすべての段階に分離レビューを加え、`/orchestrate` は既存のプランをタスクごとの検証付きで実行します。
+- **繰り返し使えるチームワークフロー。** `/oma-mode` は目標を受け取ってルートを選び、独立した judge に結果を確認させます。`/work` はプランを読み込むか作成し、複数ドメインの機能をタスクごとの検証付きで並列に構築してレビューし、`/ultrawork` はすべての段階に分離レビューを加えます。
 - **リポジトリで管理する指示。** スキル、ワークフロー、ルール、エージェント定義をコードのそばに置きます。`oma link` は選択したファイルをサポート対象ベンダーの形式に変換します。
 - **機械的なチェックと保存される結果。** エージェントの実行では、構造化された状態と結果の受領記録を書けます。`oma verify agent <agent-type>` と `oma docs verify` を明示的に実行してチェックできます。
 
@@ -31,7 +31,7 @@ oh-my-agent は、チームがすでに使っているエージェント CLI の
 
 フックでワークフローを起動できるのは、該当するホスト統合が有効な場合だけです。ネイティブスキルのルーティングはホストが行います。ワークフローのルーティングは選択したワークフローまたはフックに従います。通常のプロンプトだけで、特定のスキルやゲートが必ず実行されるわけではありません。
 
-調整に関する任意の制御については、[セッションのクォータ上限](../guide/configuration-reference.md#session-quota-caps)、[`/orchestrate` の retry と探索ループ](../core-concepts/workflows.md#orchestrate)、[ワークスペースの割り当て](../core-concepts/parallel-execution.md#workspace-aware-pattern)を参照してください。
+調整に関する任意の制御については、[セッションのクォータ上限](../guide/configuration-reference.md#session-quota-caps)、[`/work` の retry と探索ループ](../core-concepts/workflows.md#work)、[ワークスペースの割り当て](../core-concepts/parallel-execution.md#workspace-aware-pattern)を参照してください。
 
 ## 実務上のトレードオフ
 
@@ -44,5 +44,5 @@ OMA を使うと、ルーティング、実行手順、チェック、出力フ�
 - [クイックスタート](./quick-start.md): インストールし、セットアップを確認して、範囲を限定したタスクを1つ実行する
 - [重要なデフォルト](./important-defaults.md): インストーラーが有効にする項目と、その変更方法
 - [インストール](./installation.md#presets): 使う予定のワークフローをカバーするスキルプリセットを選ぶ
-- [ワークフロー](../core-concepts/workflows.md): `/oma-mode`、`/work`、`/ultrawork`、`/orchestrate` の使い分け
+- [ワークフロー](../core-concepts/workflows.md): `/oma-mode`、`/work`、`/ultrawork` の使い分け
 - [トラブルシューティング](../guide/troubleshooting.md): インストール、ベンダー、フックの問題への対処

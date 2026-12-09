@@ -297,7 +297,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | Restringe el agente iniciado a herramientas no destructivas y suprime los flags de aprobación automática. | `false` |
 
 **Validación:**
-- `agent-id` y `session-id` no deben contener `..`, `?`, `#`, `%` ni caracteres de control. `agent spawn` no tiene una lista fija de IDs de agente; el enrutamiento de modelos y proveedores reconoce `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` y `explore`, además de alias como `backend-engineer`, `qa-reviewer` y `research-explorer`.
+- `agent-id` y `session-id` no deben contener `..`, `?`, `#`, `%` ni caracteres de control. `agent spawn` no tiene una lista fija de IDs de agente; el enrutamiento de modelos y proveedores reconoce `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` y `explore`, además de alias como `backend-engineer`, `qa-reviewer` y `research-explorer`.
 - `--vendor` debe ser un ID de proveedor de oma: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen` o `zcode`. La tabla siguiente cubre los ocho proveedores que nombra `--help`.
 
 **Comportamiento específico del proveedor:**

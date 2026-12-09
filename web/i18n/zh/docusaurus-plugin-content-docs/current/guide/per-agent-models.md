@@ -21,7 +21,7 @@ OMA 从 `.agents/oma-config.yaml` 读取共享配置。
 3. 本地配置与 FreeLLMAPI（`free`）预设
 4. 使用 `agents:` 映射覆盖单个智能体
 5. 使用 `models:` 内联自定义模型 slug
-6. 使用 `custom_presets:` 和 `extends:` 定义自定义预设
+6. 从已移除的 `custom_presets:` 键迁移
 7. 使用 `oma doctor --profile` 检查解析后的配置
 8. 从旧版 `agent_cli_mapping` 迁移，以及会话配额上限
 9. 通过 pi、OpenCode 和 Kimi Code CLI 调度
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | 所有智能体使用 OpenAI Codex（大多数角色使用 GPT-6.1 Terra，探索使用 GPT-6 Luna），并带有推理强度级别 | ChatGPT Plus/Pro 用户 |
 | `qwen` | 所有智能体使用 Qwen Code；与之匹配的 Qwen 会话可以使用生成的原生智能体，其他运行时使用 CLI 调度 | 本地或自托管推理 |
 | `kiro` | 所有智能体使用 Kiro CLI；实现和架构使用 Sonnet，编排和探索使用 Haiku | Kiro 用户 |
-| `cursor` | 所有智能体使用 Cursor 的 `composer-2.5`（orchestrator、qa、pm、docs、explore 使用 `composer-2.5-fast`） | Cursor Pro 或 Pro Student 用户 |
-| `mixed` | orchestrator、architecture（Opus）、qa、pm 和 docs 使用 Claude；实现角色使用 Codex GPT-6.1 Terra，探索使用 GPT-6 Luna | 无需管理逐智能体配置即可使用多供应商优势 |
+| `cursor` | 所有智能体使用 Cursor 的 `composer-2.5`（qa、pm、docs、explore 使用 `composer-2.5-fast`） | Cursor Pro 或 Pro Student 用户 |
+| `mixed` | architecture（Opus）、qa、pm 和 docs 使用 Claude；实现角色使用 Codex GPT-6.1 Terra，探索使用 GPT-6 Luna | 无需管理逐智能体配置即可使用多供应商优势 |
 
 内置预设随 CLI 包一起提供，并在升级 `oh-my-agent` 时自动更新。`gemini` 是重定向到 `antigravity` 的兼容别名，不是当前的独立预设。不需要本地预设文件。
 
@@ -58,19 +58,19 @@ model_preset: auto
 
 | 角色 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-括号中的值是预设的 `effort`（Codex）或 `thinking: true`（Qwen）。预设未列出的角色（例如 `eval`）使用该预设的 `orchestrator` 条目。
+括号中的值是预设的 `effort`（Codex）或 `thinking: true`（Qwen）。预设未列出的角色（例如 `eval`）跟随运行时，与 `auto` 相同。
 
 ---
 
 ## OMA 如何解析智能体的模型和 CLI {#how-oma-resolves-an-agents-model-and-cli}
 
-设置了 `OMA_MODEL_PRESET` 时，它会首先替换 `model_preset`（参见[配置加载](/docs/guide/oma-config-semantics#precedence-table)）。随后解析器选择以下某一行：
+设置了 `OMA_MODEL_PRESET` 时，它会首先替换 `model_preset`（参见[配置加载](/docs/guide/oma-config-semantics#precedence-table)）。模型由两步决定：先是 `agents.<id>` 覆盖，然后是运行时（`model_preset: auto`）或所选的内置预设。解析器选择以下某一行：
 
 | `model_preset` | 是否设置 `agents.<id>`？ | 发送给 CLI 的模型 | 运行智能体的 CLI |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ model_preset: auto
 | 任意 | `model` 为某个 `providers.<name>` 条目的 `<provider>/<model-id>` | `<model-id>`，原样传给 CLI | 上一行的供应商规则；不查询注册表 |
 | `auto` | 否 | 无。由供应商自身的智能体和会话设置决定。 | `--vendor`，否则受支持的 `OMA_RUNTIME_VENDOR`，否则检测到的运行时，否则 `agents.default.cli`，否则 `claude`。不受支持的值会报错。 |
 | `auto` | 是 | 覆盖中的 `model` | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
-| 内置、别名或自定义 | 否 | 预设中该角色的条目，否则预设的 `orchestrator` 条目 | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
-| 内置、别名或自定义 | 是 | 预设条目与覆盖浅合并（覆盖字段优先） | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
+| 内置或别名 | 否 | 预设中该角色的条目。预设未列出的角色按上面的 `auto` 行解析 | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
+| 内置或别名 | 是 | 预设条目（该角色有条目时）与覆盖浅合并（覆盖字段优先） | 该模型的 `cli`，然后应用下文的供应商覆盖规则 |
 
 其余部分的作用如下：
 
-- **预设查找。** OMA 先检查内置名称，再检查别名（`gemini` 会带警告重定向到 `antigravity`），最后检查 `custom_presets`。与内置名称同名的自定义预设会被忽略。未知名称会以 `Unknown model_preset "..."` 停止，并列出有效名称。
+- **预设查找。** OMA 先检查内置名称，再检查别名（`gemini` 会带警告重定向到 `antigravity`）。未知名称会以 `Unknown model_preset "..."` 停止，并列出有效名称。`custom_presets` 已不再读取；参见[自定义预设（已移除）](#custom-presets)。
 - **模型查找。** slug 先在 `models:` 中查找，再在内置注册表中查找。未知 slug 或带有 `api_only: true` 的规范会停止调度。
 - **供应商覆盖规则。** 当 `--vendor` 或 `OMA_RUNTIME_VENDOR` 为基于模型的行指定供应商时，`pi` 总是接管（仅限真实供应商模型；参见[通过 pi 调度](#dispatching-through-pi-transport-runtime)）。其他供应商只有在列于模型的 `supports.native_dispatch_from` 中时才会接管。否则 OMA 会发出警告，并保留模型自身的 `cli`。
 - **推理强度。** 对于 CLI 没有推理强度标志的模型（Claude Code），`effort` 会被丢弃并发出警告。pi 会保留它，并映射为 `--thinking`。
-- **默认值。** `agents.default` 为上面每一行中未自行设置这些字段的角色提供 `effort`、`thinking` 和 `memory`，它的 `cli` 就是各行所称的供应商回退 `agents.default.cli`（仍会读取旧的顶层 `default_cli`）。它从不提供模型。
+- **默认值。** `agents.default` 为上面每一行中未自行设置这些字段的角色提供 `effort`、`thinking` 和 `memory`，它的 `cli` 就是各行所称的供应商回退 `agents.default.cli`（仍会读取旧的顶层 `default_cli`）。这个 `cli` 仅由 `oma agent spawn` 读取。它从不提供模型。
 
 ## 自动调度 {#auto-dispatch}
 
@@ -200,7 +200,7 @@ agents:
 | `thinking` | boolean | 否 | 启用扩展思考（取决于模型） |
 | `memory` | `user` \| `project` \| `local` | 否 | 智能体的记忆范围 |
 
-有效的智能体 ID：`orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` 和 `eval`。内置预设没有定义 `eval`，因此除非你覆盖它，否则它使用预设的 `orchestrator` 条目。
+有效的智能体 ID：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` 和 `eval`。内置预设没有定义 `eval`，因此除非你覆盖它，否则它跟随运行时。
 
 合并采用浅层方式：覆盖中的每个字段都会替换预设中该字段的值。省略的字段保留预设值。
 
@@ -208,7 +208,7 @@ agents:
 
 ## 内联模型 slug {#inlining-model-slugs}
 
-在 `models:` 下注册尚未进入内置注册表的模型 slug。注册后，可从 `agents:` 或 `custom_presets:` 引用该 slug。
+在 `models:` 下注册尚未进入内置注册表的模型 slug。注册后，可从 `agents:` 引用该 slug。`cli_model` 和 `supports.native_dispatch_from` 仅由 `oma agent spawn` 读取。
 
 ```yaml
 # .agents/oma-config.yaml
@@ -236,38 +236,36 @@ models:
 
 ---
 
-## 自定义预设 {#custom-presets}
+## 自定义预设（已移除） {#custom-presets}
 
-在 `custom_presets:` 中定义额外预设。使用 `extends:` 继承内置预设的全部智能体默认值，只覆盖需要调整的智能体。
+`custom_presets:` 及其 `extends:` 已不再读取，`orchestrator` 角色（`agents.orchestrator`）也一样。`oma update` 会逐字节保留 `oma-config.yaml`，所以这些键可以留在你的文件中：它们会被忽略，`oma doctor` 会逐一指出并说明应改用什么。
+
+要得到相同的结果，请把 `model_preset` 设为你原先扩展的内置预设，并把每个 `agent_defaults` 条目移到 `agents:`：
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-不使用 `extends:` 时，至少要定义 `orchestrator`：预设省略的每个角色都使用其 `orchestrator` 条目。使用 `extends:` 时，只覆盖你列出的条目，其余从基础预设继承。`extends` 可以指向内置预设或另一个自定义预设，循环链会报错。与内置预设同名（例如 `claude`）的自定义预设会被忽略，以内置预设为准。
+如果 `model_preset` 仍指向自定义预设，调度会以 `Unknown model_preset "..."` 停止，直到你修改它。
 
 ---
 
 ## `oma doctor --profile` {#oma-doctor---profile}
 
-运行 `oma doctor --profile`，查看合并预设默认值、`custom_presets` 和 `agents:` 覆盖后的完整模型矩阵。
+运行 `oma doctor --profile`，查看合并预设默认值和 `agents:` 覆盖后的完整模型矩阵。
 
 ```bash
 oma doctor --profile
 ```
 
-**示例输出**（已节选：`model_preset: mixed` 并带有 `backend` 覆盖；实际运行会列出全部 13 个角色，终端会把每个部分绘制在边框内）：
+**示例输出**（已节选：`model_preset: mixed` 并带有 `backend` 覆盖；实际运行会列出全部角色，终端会把每个部分绘制在边框内）：
 
 ```text
  Profile Health (mixed)
@@ -279,7 +277,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -303,7 +300,6 @@ oma doctor --profile
 | 供应商混用 | 使用频率最高的供应商作为 `model_preset`，其他供应商转为 `agents:` 覆盖 |
 | `AgentSpec` 对象值 | 原样移到 `agents:` |
 | `models.yaml` 内容 | 内联到 `oma-config.yaml.models` |
-| 定制的 `defaults.yaml` | 保留为 `custom_presets.user-customized`，并发出警告 |
 
 任何更改前，原文件都会备份到 `.agents/backup/008-model-preset/<timestamp>-<pid>/`（全局安装为 `~/.oma/backup/008-model-preset/...`）。迁移具有幂等性。如果已经存在 `model_preset`，则跳过迁移。
 
@@ -315,7 +311,7 @@ oma doctor --profile
 
 ## 会话配额上限 {#session-quota-cap}
 
-将 `session.quota_cap` 加入 `oma-config.yaml`，即可限制失控的子智能体生成：
+将 `session.quota_cap` 加入 `oma-config.yaml`，即可限制失控的子智能体生成。它只统计 `oma agent spawn` 运行：原生子智能体和 Orca worker 不计入，也不受限制。
 
 ```yaml
 session:
@@ -342,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-也可以把 `deadline` 设为带时区的 ISO 时间戳。`oma agent spawn`、`parallel`、`review`、`resume`、`begin` 和 `verify` 命令也接受 `--timeout-seconds` 或 `--deadline`。最早的截止时间会在重试和恢复之间保持；设置和检查消耗同一份预算。取消或超时会阻止该会话继续执行。原生供应商智能体，以及托管 CLI 之外的 shell 作业，需要宿主自己的控制。范围和产物保留见[会话执行预算](/docs/guide/configuration-reference#session-execution-budget)。
+也可以把 `deadline` 设为带时区的 ISO 时间戳。`oma agent spawn`、`parallel`、`review`、`resume`、`begin` 和 `verify` 命令也接受 `--timeout-seconds` 或 `--deadline`。最早的截止时间会在重试和恢复之间保持；设置和检查消耗同一份预算。取消或超时会阻止该会话继续执行。原生供应商智能体、Orca worker，以及托管 CLI 之外的 shell 作业，需要宿主自己的控制。范围和产物保留见[会话执行预算](/docs/guide/configuration-reference#session-execution-budget)。
 
 ---
 
@@ -370,14 +366,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -389,6 +377,8 @@ session:
 ---
 
 ## 通过 pi 调度（传输运行时） {#dispatching-through-pi-transport-runtime}
+
+pi 传输仅由 `oma agent spawn` 使用。在 Orca 中，worker 改为在供应商自己的 CLI 上运行。
 
 [pi](https://github.com/earendil-works/pi)（Earendil）是多供应商代理运行时，不是模型所有者；它可以在一个 CLI 下运行 Anthropic、OpenAI、Google 的真实供应商模型。oma 将 pi 视为**传输覆盖层**：`model_preset` 和 `agents:` 覆盖保持原样，pi 成为指定智能体的执行 CLI。
 
@@ -503,7 +493,7 @@ opencode models opencode-go                            # list everything your pl
 - **身份验证：**`opencode auth login` 将凭据存入 `~/.local/share/opencode/auth.json`，每个供应商一条记录。`oma auth status` 和 `oma doctor` 在*任意*供应商存在凭据时将 opencode 报告为已认证。`oma doctor --profile` 则会按供应商识别：每一行根据注册 `cli_model` 的供应商前缀检查，因此 `cli_model: zai-coding-plan/glm-5.3` 对应检查 `zai-coding-plan` 凭据。模型没有已注册的 `provider/model` `cli_model` 时，该行会报告 `? unknown`，而不会断言认证失败。
 - **生成文件：**`oma link`（或 `oma link opencode`）会为每个智能体写入一个 `.opencode/agents/<id>.md` persona 文件，以及 `.opencode/plugins/oma/` 桥接。它们从 `.agents/` SSOT 生成，不要直接编辑；重新运行 `oma link` 生成。
 
-> **持久化工作流说明**：opencode 的 `session.idle` 事件（最接近 Claude `Stop` 钩子的对应事件）仅用于通知，无法阻止会话结束。因此，在 opencode 下，持久化工作流（orchestrate、work、ultrawork）使用**降级的 Stop 语义**；工作流会在下一条消息中强化，而不是保持会话打开。
+> **持久化工作流说明**：opencode 的 `session.idle` 事件（最接近 Claude `Stop` 钩子的对应事件）仅用于通知，无法阻止会话结束。因此，在 opencode 下，持久化工作流（oma-mode、work、ultrawork）使用**降级的 Stop 语义**；工作流会在下一条消息中强化，而不是保持会话打开。
 
 ---
 

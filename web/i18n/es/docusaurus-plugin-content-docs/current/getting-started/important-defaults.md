@@ -44,12 +44,12 @@ El enrutamiento de modelos tiene dos casos especiales antes del orden de presets
 - Con `model_preset: auto`, se usa la configuración nativa de agente o modelo del runtime actual. Las sobrescrituras explícitas de `agents.<id>` siguen teniendo prioridad; un runtime desconocido puede usar `agents.default.cli`.
 - Con `model_preset: free` (o cualquier otro proveedor LLM `providers.<name>`), los hijos usan ese gateway. `providers.free.default_model` selecciona el modelo del gateway y reemplaza las asignaciones de modelo por agente; si se omite, se usa `FREELLM_MODEL` o el fallback del proveedor `auto`.
 
-Para un preset fijo o personalizado, el orden efectivo es:
+Para un preset fijo, el orden efectivo es:
 
 1. La sobrescritura explícita `agents.<id>`.
-2. La entrada coincidente de `model_preset`, integrada o en `custom_presets`.
-3. La entrada `orchestrator` del preset cuando un rol no tiene entrada propia.
-4. `agents.default.cli` como fallback del proveedor cuando los niveles anteriores no resuelven un plan.
+2. La entrada del preset integrado para el rol. Un rol que el preset no incluye sigue al runtime, igual que con `auto`.
+
+`agents.default.cli` solo lo lee `oma agent spawn`: indica el proveedor que se lanza cuando el runtime es desconocido. `custom_presets` y `agents.orchestrator` ya no se leen; `oma doctor` los nombra cuando un archivo de configuración aún los contiene.
 
 El preset `free` proporciona valores predeterminados para los tres ajustes del proveedor: `base_url` es `http://127.0.0.1:31415/v1`, `api_key_env` es `FREELLM_API_KEY` (se acepta `FREELLMAPI_API_KEY` como alias de compatibilidad) y `model` es `auto`. Aun así, se necesita una clave API utilizable en la variable de entorno seleccionada; no existe un fallback de proveedor. Define estos valores en `oma-config.local.yaml` cuando deban permanecer locales a la máquina, o usa `FREELLM_BASE_URL` y `FREELLM_MODEL` para sobrescrituras por proceso.
 

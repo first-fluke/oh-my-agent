@@ -38,17 +38,19 @@ oma は利用可能なバックエンドを自動で選びます。手動設定�
 
 ---
 
-## schedule、ralph、Claude /loop の比較
+## schedule、oma-mode、Claude /loop の比較
 
 3 つの機能は「後でもう一度実行する」ため、ときどき混同されます。概念は異なります。
 
 | 機能 | トリガー | 範囲 | ベンダー再起動後も残るか |
 |---|---|---|---|
 | `oma schedule` | 時間ベース（cron） | ベンダー横断、OS レベル | はい。ベンダーのランタイムが開いていなくても OS スケジューラーが発火します |
-| `ralph` | 完了ベース（Stop フックのループ） | ベンダー横断 | 現在のセッション中だけ。ralph はタイマーではなく「完了するまで続ける」ループです |
+| `oma-mode` | 完了ベース（Stop フックのループ） | ベンダー横断 | 現在のセッション中だけ。oma-mode はタイマーではなく「完了するまで続ける」ループです |
 | Claude Code `/loop` | 時間ベース（プロセス内 cron） | Claude ランタイムのみ | いいえ。Claude Code が実行中の間だけ発火します |
 
-平日の午前 9 時にジョブを実行するなら `schedule` を使います。品質基準を満たすまでエージェントに反復させるなら `ralph` を使います。Claude Code の中にいて、ベンダー横断の移植性が不要な場合だけ `/loop` を使います。
+平日の午前 9 時にジョブを実行するなら `schedule` を使います。品質基準を満たすまでエージェントに反復させるなら `oma-mode` を使います。Claude Code の中にいて、ベンダー横断の移植性が不要な場合だけ `/loop` を使います。
+
+[Orca](https://github.com/stablyai/orca) の中では、`orca automations` が Orca 自体でエージェント実行をスケジュールします。`oma schedule` もそのまま使えますが、stderr にそちらを案内するヒントを出します。`oma schedule` のジョブは OS スケジューラーから、つまり Orca の外で `oma agent spawn` を実行するためです。
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | 引数 | 必須 | 説明 |
 |---|---|---|
-| `agent-id` | はい | `oma agent spawn` に渡すエージェント。標準 ID（`orchestrator`、`architecture`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`docs`、`tf-infra`、`explore`）、または `qa-reviewer` や `backend-engineer` などの定義名を指定します。登録時には検証されないため、ジョブを作成した後に一度 `oma schedule run <id>` を実行してください。 |
+| `agent-id` | はい | `oma agent spawn` に渡すエージェント。標準 ID（`architecture`、`design`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`docs`、`tf-infra`、`explore`）、または `qa-reviewer` や `backend-engineer` などの定義名を指定します。登録時には検証されないため、ジョブを作成した後に一度 `oma schedule run <id>` を実行してください。 |
 | `prompt` | はい | 実行時にエージェントへ渡すタスクの説明 |
 
 **オプション:**

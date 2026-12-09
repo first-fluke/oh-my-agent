@@ -17,6 +17,8 @@ oh-my-agent предоставляет два дашборда реальног�
 
 По умолчанию оба дашборда следят за `.agents/state/memories/` в текущем каталоге. Передайте `--project-root <path>`, чтобы следить за другим проектом, или задайте `MEMORIES_DIR`, если файлы координации хранятся в другом месте. Дашборд автоматически не переключается на `.serena/memories/`.
 
+Внутри [Orca](https://github.com/stablyai/orca) агенты работают как воркеры Orca и не пишут файлы `progress-*`, поэтому этим дашбордам нечего о них показывать. Используйте вместо этого список воркеров Orca (см. [Внутри Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Терминальный дашборд
 
 ```bash
@@ -72,7 +74,7 @@ MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard web
 
 | Панель | Что запустить | Назначение |
 |:-----|:----|:--------|
-| 1. Основной агент | CLI вашего хоста (`claude`, `codex`, `agy`, `qwen` и т. д.), затем `/orchestrate` или `/work` | Управление workflow |
+| 1. Основной агент | CLI вашего хоста (`claude`, `codex`, `agy`, `qwen` и т. д.), затем `/work` | Управление workflow |
 | 2. Дашборд | `oma dashboard terminal` (или `oma dashboard web`) | Пассивное наблюдение за прогрессом; обновляется без участия пользователя |
 | 3. Разовые команды | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Проверка статуса агентов, запуск верификаций, просмотр статистики или отладка проблем |
 
@@ -86,7 +88,7 @@ MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard web
 
 | Шаблон файла | Кто создаёт | Содержимое |
 |:-------------|:----------|:----------|
-| `orchestrator-session.md` | шаг 2 `/orchestrate` | ID сессии, время запуска, статус (RUNNING/COMPLETED/FAILED), версия workflow |
+| `orchestrator-session.md` | шаг 2 `/work` | ID сессии, время запуска, статус (RUNNING/COMPLETED/FAILED), версия workflow |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Метаданные сессии, прогресс фаз, сводка запроса пользователя |
 | `task-board.md` | Workflow оркестрации | Таблица с назначениями агентов, статусами и задачами |
 | `progress-{agent}-{task}-{run}-{session}.md` | Каждый запущенный агент | Добавляемые записи `## Turn N`: что агент сделал, текущий статус, изменённые файлы |

@@ -30,7 +30,7 @@ O [guia de instalação por agente](./agent-install.md) cobre a configuração n
 
 Depois abra o seu agente e digite `/oma-mode build a TODO app with login`.
 
-O oh-my-agent (`oma`) transforma o Claude Code, o Codex CLI, o Cursor e mais 11 agentes de código em um time. Um planejador divide o trabalho, engenheiros constroem em paralelo, um revisor confere o resultado e um depurador corrige a causa raiz.
+O oh-my-agent (`oma`) transforma o Claude Code, o Codex CLI, o Cursor e outros agentes de código em um time. Um planejador divide o trabalho, engenheiros constroem em paralelo, um revisor confere o resultado e um depurador corrige a causa raiz.
 
 ## Comece pela sua tarefa
 
@@ -56,12 +56,12 @@ Depois de instalar, execute `oma doctor`. [Seus primeiros 5 minutos](#your-first
 
 | | O que oferece | Experimente |
 |---|---|---|
-| **12 papéis especialistas** | PM, arquiteto, engenheiros de backend, frontend, mobile, banco de dados e infra, revisor de QA, depurador, refatorador, curador de docs, pesquisador ([conheça o time](#meet-the-team)) | `/oma-mode build a TODO app with login` |
-| **21 workflows** | Slash commands de `/brainstorm` e `/plan` até `/review`, `/debug` e `/scm`. Os cinco modos persistentes também começam quando um pedido em linguagem natural os chama pelo nome | "ultrawork: add rate limiting" |
-| **32 skills** | Know-how de domínio que só é carregado quando uma tarefa precisa: UI, APIs, schemas, Terraform, CI, segurança, git, observabilidade | carrega sozinha, por exemplo "add a Terraform S3 bucket" |
+| **Papéis especialistas** | PM, arquiteto, engenheiros de backend, frontend, mobile, banco de dados e infra, revisor de QA, depurador, refatorador, curador de docs, pesquisador ([conheça o time](#meet-the-team)) | `/oma-mode build a TODO app with login` |
+| **Workflows** | Slash commands de `/brainstorm` e `/plan` até `/review`, `/debug` e `/scm`. Os modos persistentes também começam quando um pedido em linguagem natural os chama pelo nome | "ultrawork: add rate limiting" |
+| **Skills** | Know-how de domínio que só é carregado quando uma tarefa precisa: UI, APIs, schemas, Terraform, CI, segurança, git, observabilidade | carrega sozinha, por exemplo "add a Terraform S3 bucket" |
 | **Arquivos que você pode abrir** | Planos, design docs, contratos de API, ADRs, notas de bug, resultados por agente, evidências de segurança, explicadores HTML, recaps | `ls .agents/results` |
 | **Pesquisa e conteúdo** | Busca com fontes citadas, pesquisa de mercado, artigos acadêmicos, apresentações, vídeos MP4, imagens, voz local, PDF/HWP para Markdown | `/video`, `/convert` |
-| **Uma pasta, 14 runtimes** | Um único diretório `.agents/` portátil, gravado nos próprios arquivos de configuração de cada runtime | `oma link cursor` |
+| **Uma pasta, muitos runtimes** | Um único diretório `.agents/` portátil, gravado nos próprios arquivos de configuração de cada runtime | `oma link cursor` |
 
 **[Instalação](#install)** · **[Primeiros 5 minutos](#your-first-5-minutes)** · **[O time](#meet-the-team)** · **[Qual workflow?](#how-the-team-works-together)** · **[Tudo o que vem na caixa](#everything-in-the-box)** · **[Funciona com](#works-with)** · **[FAQ](#faq)** · **[Docs](https://firstfluke.com/oh-my-agent/)**
 
@@ -121,7 +121,7 @@ Isso seleciona as oito skills do preset de frontend. O instalador ainda configur
 
 | Preset | Skills |
 |--------|--------|
-| **All** | **Todas as 32 skills** (recomendado) |
+| **All** | **Todas as skills** (recomendado) |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack sem mobile e tf-infra |
 | Fullstack Mobile | Fullstack sem frontend e tf-infra |
@@ -161,18 +161,18 @@ Para um trabalho maior, escolha um workflow cujas skills referenciadas estejam i
 <a id="meet-the-team"></a>
 ## Conheça o time
 
-O seu próprio agente lidera o time. No `/work`, no `/orchestrate` e no `/ultrawork`, ele entrega cada tarefa ao especialista certo, que roda como um subagente próprio. `/plan`, `/architecture` e `/docs` rodam na sua sessão atual com a skill desse papel, e `/review` e `/debug` chamam o especialista deles quando o escopo é grande. Quando um papel está na CLI de outro vendor, `oma agent spawn` o executa lá.
+O seu próprio agente lidera o time. No `/work` e no `/ultrawork`, ele entrega cada tarefa ao especialista certo, que roda como um subagente próprio. `/plan`, `/architecture` e `/docs` rodam na sua sessão atual com a skill desse papel, e `/review` e `/debug` chamam o especialista deles quando o escopo é grande. Quando um papel está na CLI de outro vendor, `oma agent spawn` o executa lá. Dentro do [Orca](https://github.com/stablyai/orca), cada especialista roda como um worker do Orca, no vendor para o qual o papel está configurado.
 
 | Seu especialista | Carrega | Chame com | Deixa para trás |
 |---|---|---|---|
 | **Product manager** (`pm-planner`) | oma-pm | `/plan` | Um JSON de plano e um tracker em `docs/plans/work/` para trabalhos médios e complexos (pedidos simples recebem uma recomendação direta) |
 | **Arquiteto** (`architecture-reviewer`) | oma-architecture | `/architecture` | Um ADR ou uma recomendação em `.agents/results/architecture/` |
-| **Engenheiros de backend, frontend, mobile, banco de dados e infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/orchestrate` | Código, testes e um arquivo `result-<agent>` por tarefa |
+| **Engenheiros de backend, frontend, mobile, banco de dados e infra** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`, `/ultrawork` | Código, testes e um arquivo `result-<agent>` por tarefa |
 | **Revisor de QA** (`qa-reviewer`) | oma-qa | `/review` | Achados classificados de CRITICAL a LOW, cada um com file:line e código de correção |
 | **Depurador** (`debug-investigator`) | oma-debug | `/debug` | Uma correção mínima, um teste de regressão e uma nota de bug em `.agents/results/bugs/` quando fizer sentido |
 
 <details>
-<summary>Os outros três papéis, e as skills sem papel</summary>
+<summary>Os outros papéis, e as skills sem papel</summary>
 
 | Seu especialista | Carrega | Chame com | Deixa para trás |
 |---|---|---|---|
@@ -191,12 +191,12 @@ O engenheiro de infra (`tf-infra-engineer`) é instruído a perguntar antes de q
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que o `/plan` lê, e o `/plan` grava um plano em que cada tarefa tem um agente, dependências, critérios de aceitação e um comando de checagem. O `/orchestrate` executa esse plano (ele carrega o `plan-*.json` mais recente, ou grava um). O `/work` e o `/ultrawork` começam pedindo ao PM que escreva o próprio plano. Pule qualquer etapa de que você não precise; cada etapa também funciona sozinha.
+Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que o `/plan` lê, e o `/plan` grava um plano em que cada tarefa tem um agente, dependências, critérios de aceitação e um comando de checagem. O `/work` carrega um `plan-*.json` existente (ou cria um via PM se não houver nenhum), inicia engenheiros em paralelo nível por nível, verifica as tarefas e roda os ciclos de revisão e correção de QA. O `/ultrawork` acrescenta cinco fases com portões e revisões isoladas em cada etapa. Pule qualquer etapa de que você não precise; cada etapa também funciona sozinha.
 
 **Qual workflow deve comandar o time?**
 
@@ -204,19 +204,18 @@ Cada etapa passa um arquivo para a seguinte. O `/brainstorm` salva um design que
 |---|---|---|
 | Informar um objetivo e deixar o oma conduzir | `/oma-mode` | Escolhe a rota, executa sem perguntar qual usar e continua até que um juiz com contexto novo aprove todos os critérios de conclusão; para com um relatório parcial quando há critérios bloqueados ou depois de 5 iterações |
 | Só um plano | `/plan` | Um arquivo de plano para trabalho em várias áreas, ou uma recomendação direta para trabalho pequeno |
-| Uma feature que abrange várias áreas, planejada, construída e revisada em uma única execução | `/work` | O PM escreve um plano e o mostra a você, os engenheiros constroem em paralelo, camada por camada, e depois o QA revisa tudo junto. Achados CRITICAL e HIGH entram em um loop de correção (até 5 ciclos) |
+| Uma funcionalidade que abrange várias áreas, ou executar um arquivo de `/plan` existente | `/work` | Carrega um `plan-*.json` existente ou cria um via PM, inicia engenheiros em paralelo nível por nível, verifica os checks de cada tarefa (até 3 tentativas) e roda os ciclos de revisão e correção de QA (achados CRITICAL e HIGH, até 5 ciclos) |
 | A mesma build com uma revisão em cada etapa | `/ultrawork` | Cinco fases com gates (PLAN, IMPL, VERIFY, REFINE, SHIP) e 12 revisões; cada revisão roda em uma sessão de revisor nova |
-| Executar um plano que você já tem | `/orchestrate` | Executa o plano do `/plan` como está escrito e checa cada tarefa separadamente. Só contam como concluídas as tarefas cujas checagens passam; cada tarefa tem até 3 tentativas e depois é marcada como parcial ou com falha |
 | O time em um agendamento | `oma schedule create qa-reviewer "review open PRs" --every 2h` | Um log em Markdown por execução em `~/.oma/schedule/runs/<id>/` |
 
-Um slash command inicia um workflow. Um pedido em linguagem natural não inicia, mas, em runtimes com prompt hook, ele ainda recebe uma dica de skill: bancos de palavras-chave em até 11 idiomas são comparados com o prompt e apontam para o seu agente as skills correspondentes ("run a security audit" traz a `oma-qa`). A dica é apenas uma sugestão, e palavras-chave dentro de blocos de código são ignoradas.
+Um slash command inicia um workflow. Um pedido em linguagem natural não inicia, mas, em runtimes com prompt hook, ele ainda recebe uma dica de skill: bancos de palavras-chave multilíngues são comparados com o prompt e apontam para o seu agente as skills correspondentes ("run a security audit" traz a `oma-qa`). A dica é apenas uma sugestão, e palavras-chave dentro de blocos de código são ignoradas.
 
-`/oma-mode`, `/work`, `/ultrawork`, `/ralph` e `/orchestrate` são **persistentes** quando você os invoca pelo nome, como slash command ou em texto simples ("ultrawork: add rate limiting"). A partir daí, o agente é mandado de volta ao trabalho quando tenta parar antes da hora (até 5 vezes ou 2 horas), até você dizer **"workflow done"**. Esses cinco são os únicos workflows que uma frase em linguagem natural pode iniciar, e só pelo nome.
+`/oma-mode`, `/work` e `/ultrawork` são **persistentes** quando você os invoca pelo nome, como slash command ou em texto simples ("ultrawork: add rate limiting"). A partir daí, o agente é mandado de volta ao trabalho quando tenta parar antes da hora (até 5 vezes ou 2 horas), até você dizer **"workflow done"**. Esses são os únicos workflows que uma frase em linguagem natural pode iniciar, e só pelo nome.
 
 **Medido, com ressalvas.** No [benchmark](../benchmarks/README.md) (um prompt, Claude Code com cinco configurações de complementos incluindo a versão base, `claude-opus-4-6`, uma build por configuração), o oma marcou 80,6 contra 70,7 do Claude Code sem complementos, a 1,7x o custo (US$ 4,04 contra US$ 2,37) e 1,8x o tempo.
 
 <details>
-<summary>Todos os 21 workflows</summary>
+<summary>Todos os workflows</summary>
 
 | Comando | O que faz |
 |---------|--------------|
@@ -229,9 +228,7 @@ Um slash command inicia um workflow. Um pedido em linguagem natural não inicia,
 | `/docs` | Encontra referências quebradas na documentação e propõe patches para os docs que um diff afetou |
 | `/explain` | Transforma um diff, PR, branch ou tema em um explicador HTML interativo e autônomo |
 | `/oma-mode` | Recebe um objetivo, escolhe a rota, executa e continua até o objetivo ser atingido ou um limite ser alcançado (persistente) |
-| `/orchestrate` | Roda agentes em paralelo, coordena-os por estado em arquivo e verifica o resultado (persistente) |
 | `/plan` | Quebra uma feature em tarefas priorizadas com contratos de API |
-| `/ralph` | Alias obsoleto de `/oma-mode` (persistente) |
 | `/recap` | Resume seu histórico de conversas com IA de um dia ou período |
 | `/review` | Revisa segurança (OWASP Top 10), performance, acessibilidade (WCAG 2.2 AA) e qualidade de código |
 | `/schedule` | Registra um job de agente que roda em intervalos recorrentes |
@@ -240,7 +237,7 @@ Um slash command inicia um workflow. Um pedido em linguagem natural não inicia,
 | `/stack-set` | Detecta sua stack e gera referências específicas dela para as skills de domínio |
 | `/ultrawork` | Cinco fases (PLAN, IMPL, VERIFY, REFINE, SHIP), cada revisão em uma sessão de revisor nova (persistente) |
 | `/video` | Transforma um briefing em um MP4 finalizado por um pipeline que funciona mesmo sem chaves |
-| `/work` | Coordena vários agentes em um projeto multidomínio com planejamento de PM e revisão de QA (persistente) |
+| `/work` | Workflow canônico de time multiagente: carrega ou cria um plano, roda especialistas em paralelo, verifica as tarefas e executa a revisão de QA (persistente) |
 
 `oma verify triggers` avalia a precisão da detecção com um corpus rotulado de 212 prompts em inglês e coreano. O CI falha se false-fire passar de 10% ou missed-fire passar de 20%. Na última medição, os valores foram **0% de missed-fire e 0% de false-fire**. Referência completa: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
@@ -262,7 +259,7 @@ Um slash command inicia um workflow. Um pedido em linguagem natural não inicia,
 </details>
 
 <details>
-<summary><strong>Construir</strong>: 7 skills de domínio, mais o <code>/stack-set</code> para ajustá-las à sua stack</summary>
+<summary><strong>Construir</strong>: as skills de domínio, mais o <code>/stack-set</code> para ajustá-las à sua stack</summary>
 
 | Skill | Constrói |
 |---|---|
@@ -336,7 +333,7 @@ Esses pipelines avisam quando falta uma fonte ou uma chave de vendor, em vez de 
 
 | Hook | O que faz | Como desligar / limite |
 |---|---|---|
-| Início por palavra-chave | Inicia `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` ou `/ralph` quando um pedido em linguagem natural o chama pelo nome | Perguntas, texto colado e blocos de código são ignorados |
+| Início por palavra-chave | Inicia `/oma-mode`, `/work` ou `/ultrawork` quando um pedido em linguagem natural o chama pelo nome | Perguntas, texto colado e blocos de código são ignorados |
 | Skill injector | Aponta para o seu agente as skills certas para o prompt | Pausado enquanto um workflow persistente está ativo |
 | Stop gate | Manda um workflow persistente de volta ao trabalho; com `oma goal set --gate test`, a parada é liberada quando esse script sai com código 0 em até 25 s | Diga "workflow done"; ele também libera depois de 5 bloqueios ou 2 horas |
 | Refactor guard | Na parada, sinaliza para o `refactor-engineer` os arquivos editados com mais de 500 linhas | Opt-in: `refactor_guard.enabled` |
@@ -391,13 +388,13 @@ Os agentes se coordenam por arquivos simples em `.agents/state/`, sem nenhum ser
 <summary><strong>Configuração e travas de segurança</strong></summary>
 
 - Um único `.agents/oma-config.yaml`, de propriedade do usuário, sobrevive às atualizações (só `oma update --force` o redefine); overlays privados `.local.yaml` podem ficar por cima dele. `language` define o idioma das respostas.
-- 13 regras de projeto (backend, commit, database, debug, design e outras) são carregadas como regras nativas no Claude Code e no Cursor, e indexadas no bloco gerenciado do `AGENTS.md` gravado para Codex, Qwen Code e Pi.
+- As regras de projeto (backend, commit, database, debug, design e outras) são carregadas como regras nativas no Claude Code e no Cursor, e indexadas no bloco gerenciado do `AGENTS.md` gravado para Codex, Qwen Code e Pi.
 - As atualizações mantêm backups de configuração e de migração em `.agents/backup/`; as skills e os workflows distribuídos são substituídos no lugar, então mantenha as mudanças locais fora deles. `oma uninstall --dry-run` mostra o que seria removido. `first-fluke/oma-update-action@v1` roda `oma update` no CI e abre um PR.
 
 </details>
 
 <details>
-<summary><strong>Todas as 32 skills</strong></summary>
+<summary><strong>Todas as skills</strong></summary>
 
 | Skill | O que faz |
 |---|---|
@@ -440,7 +437,7 @@ Os agentes se coordenam por arquivos simples em `.agents/state/`, sem nenhum ser
 <a id="works-with"></a>
 ## Funciona com
 
-14 alvos de instalação: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode e ZCode. Conecte um runtime que você pulou com `oma link <vendor>`. Os runtimes diferem nos hooks que oferecem; a matriz completa está em [Agentes Suportados](./SUPPORTED_AGENTS.md).
+Alvos de instalação: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode e ZCode. Conecte um runtime que você pulou com `oma link <vendor>`. Os runtimes diferem nos hooks que oferecem; a matriz completa está em [Agentes Suportados](./SUPPORTED_AGENTS.md).
 
 - **Orca IDE:** o [OMA for Orca](../integrations/orca/README.md) adiciona um painel lateral e ações na paleta de comandos (Orca 1.4.197+ com plugins experimentais).
 - **DeepSeek Harness:** o [OMA for DeepSeek Harness](../integrations/dsh/README.md) conecta as checagens do OMA por meio de um plugin do Cordis. Ele precisa de `oma` no seu `PATH`.
@@ -548,14 +545,14 @@ O `model_preset` em `.agents/oma-config.yaml` escolhe qual modelo cada papel de 
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` usa Claude para orquestrador, arquitetura, QA, PM e docs, e o `gpt-6.1-terra` do Codex para os papéis de implementação, então precisa tanto do Claude Code quanto do Codex CLI.
+- `mixed` usa Claude para arquitetura, QA, PM e docs, e o `gpt-6.1-terra` do Codex para os papéis de implementação, então precisa tanto do Claude Code quanto do Codex CLI.
 - `free` passa por um gateway FreeLLMAPI e precisa de `FREELLM_API_KEY` e de um servidor em execução.
 - `kiro` não aparece no menu do instalador; defina-o no arquivo de configuração.
 - `oma doctor --profile` imprime o modelo resolvido para cada papel.

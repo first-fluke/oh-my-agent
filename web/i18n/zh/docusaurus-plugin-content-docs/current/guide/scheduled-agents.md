@@ -38,17 +38,19 @@ oma 会自动选择可用后端，无需手动配置。
 
 ---
 
-## 比较：schedule、ralph 与 Claude /loop {#comparison-schedule-vs-ralph-vs-claude-loop}
+## 比较：schedule、oma-mode 与 Claude /loop {#comparison-schedule-vs-oma-mode-vs-claude-loop}
 
 这三个功能有时会被混淆，因为它们都涉及“稍后再次运行”。它们代表不同概念。
 
 | 功能 | 触发方式 | 范围 | 供应商重启后仍保留？ |
 |---|---|---|---|
 | `oma schedule` | 基于时间（cron） | 跨供应商、操作系统级 | 是，操作系统调度器即使没有供应商运行时打开也会触发 |
-| `ralph` | 基于完成（Stop 钩子循环） | 跨供应商 | 仅在当前会话活动期间；ralph 是“持续运行直到完成”的循环，不是计时器 |
+| `oma-mode` | 基于完成（Stop 钩子循环） | 跨供应商 | 仅在当前会话活动期间；oma-mode 是“持续运行直到完成”的循环，不是计时器 |
 | Claude Code `/loop` | 基于时间（进程内 cron） | 仅 Claude 运行时 | 否，仅在 Claude Code 运行时触发 |
 
-当你想让任务在每个工作日早上 9 点运行时使用 `schedule`。当你想让智能体持续迭代直到达到质量标准时使用 `ralph`。只有已经在 Claude Code 中，且不需要跨供应商可移植性时，才使用 `/loop`。
+当你想让任务在每个工作日早上 9 点运行时使用 `schedule`。当你想让智能体持续迭代直到达到质量标准时使用 `oma-mode`。只有已经在 Claude Code 中，且不需要跨供应商可移植性时，才使用 `/loop`。
+
+在 [Orca](https://github.com/stablyai/orca) 中，`orca automations` 在 Orca 自身内调度智能体运行。`oma schedule` 在那里仍然可用，并会在 stderr 打印一条指向它的提示，因为 `oma schedule` 作业是由操作系统调度器在 Orca 之外运行 `oma agent spawn`。
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | 参数 | 必填 | 说明 |
 |---|---|---|
-| `agent-id` | 是 | 传给 `oma agent spawn` 的智能体：规范 ID（`orchestrator`、`architecture`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`docs`、`tf-infra`、`explore`），或 `qa-reviewer`、`backend-engineer` 这样的定义名称。注册时不会校验，因此创建任务后请运行一次 `oma schedule run <id>`。 |
+| `agent-id` | 是 | 传给 `oma agent spawn` 的智能体：规范 ID（`architecture`、`design`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`qa`、`docs`、`tf-infra`、`explore`），或 `qa-reviewer`、`backend-engineer` 这样的定义名称。注册时不会校验，因此创建任务后请运行一次 `oma schedule run <id>`。 |
 | `prompt` | 是 | 运行时传给智能体的任务描述 |
 
 **选项：**

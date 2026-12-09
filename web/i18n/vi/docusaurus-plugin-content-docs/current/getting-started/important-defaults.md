@@ -41,12 +41,12 @@ Model routing có hai trường hợp đặc biệt trước thứ tự preset c
 - Với `model_preset: auto`, dùng cấu hình agent và model native của runtime hiện tại. Ghi đè rõ `agents.<id>` vẫn được ưu tiên; runtime không xác định có thể dùng `agents.default.cli`.
 - Với `model_preset: free` (hoặc LLM provider `providers.<name>` khác), child spawn dùng gateway đó. `providers.free.default_model` chọn model của gateway và thay thế các pin model theo agent; khi bỏ qua, dùng `FREELLM_MODEL` hoặc fallback `auto` của provider.
 
-Với preset cố định hoặc tùy chỉnh, thứ tự hiệu lực là:
+Với preset cố định, thứ tự hiệu lực là:
 
 1. Ghi đè rõ `agents.<id>`.
-2. Entry của `model_preset` tương ứng, built-in hoặc `custom_presets`.
-3. Entry `orchestrator` của preset khi role không có entry riêng.
-4. `agents.default.cli` làm vendor fallback khi các cấp trước không resolve được plan.
+2. Entry của preset built-in cho role đó. Role mà preset không liệt kê sẽ theo runtime, giống như với `auto`.
+
+`agents.default.cli` chỉ được `oma agent spawn` đọc: nó chỉ ra vendor được spawn khi không xác định được runtime. `custom_presets` và `agents.orchestrator` không còn được đọc; `oma doctor` nêu tên chúng khi file cấu hình vẫn còn chứa.
 
 Preset `free` cung cấp mặc định cho cả ba thiết lập provider: `base_url` là `http://127.0.0.1:31415/v1`, `api_key_env` là `FREELLM_API_KEY` (chấp nhận `FREELLMAPI_API_KEY` như alias tương thích), và `model` là `auto`. Vẫn cần API key sử dụng được trong biến môi trường đã chọn; không có vendor fallback. Đặt các giá trị này trong `oma-config.local.yaml` khi chúng chỉ nên thuộc máy local, hoặc dùng `FREELLM_BASE_URL` và `FREELLM_MODEL` để ghi đè theo process.
 

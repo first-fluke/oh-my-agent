@@ -1,23 +1,21 @@
 ---
 title: Workflows
-description: "Référence complète des 21 workflows d’oh-my-agent : commandes slash, modes persistant et non persistant, mots-clés de déclenchement dans 11 langues, phases et étapes, fichiers lus et écrits, détection automatique via triggers.json et keyword-detector.ts, filtrage des questions informatives et gestion de l’état du mode persistant."
+description: "Référence complète des workflows d’oh-my-agent : commandes slash, modes persistant et non persistant, mots-clés de déclenchement multilingues, phases et étapes, fichiers lus et écrits, détection automatique via triggers.json et keyword-detector.ts, filtrage des questions informatives et gestion de l’état du mode persistant."
 ---
 
 # Workflows
 
-Les workflows sont des processus structurés en plusieurs étapes, lancés par des commandes slash ; les cinq modes persistants démarrent aussi lorsqu’une simple demande les nomme. Ils définissent la collaboration des agents, depuis les utilitaires en une phase jusqu’aux portes qualité complexes en cinq phases.
+Les workflows sont des processus structurés en plusieurs étapes, lancés par des commandes slash ; les modes persistants démarrent aussi lorsqu’une simple demande les nomme. Ils définissent la collaboration des agents, depuis les utilitaires en une phase jusqu’aux portes qualité complexes en cinq phases.
 
-Il existe 21 workflows, dont 5 [persistants](../getting-started/glossary.md#persistent-workflow) : ils conservent leur état et ne peuvent pas être interrompus par inadvertance.
+Certains workflows sont [persistants](../getting-started/glossary.md#persistent-workflow) : ils conservent leur état et ne peuvent pas être interrompus par inadvertance. Le tableau les signale.
 
 ## Les workflows en un coup d’œil {#workflows-at-a-glance}
 
 | Workflow | Usage | Persistant |
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Mode autonome : énoncez un objectif ; il choisit la route, l’exécute et continue jusqu’à ce que l’objectif soit atteint | Oui |
-| [`/work`](#work) | Réalisation multi-domaines en une seule exécution : plan du PM, implémentation parallèle, QA de l’ensemble du résultat, boucle de correction | Oui |
+| [`/work`](#work) | Une réalisation multi-domaines en une seule exécution : charge un plan ou en fait rédiger un par le PM, implémentation parallèle avec contrôles par tâche, revue QA, boucle de correction | Oui |
 | [`/ultrawork`](#ultrawork) | Le workflow qualité en 5 phases avec 12 étapes de revue isolées | Oui |
-| [`/ralph`](#ralph) | Alias obsolète de `/oma-mode` | Oui |
-| [`/orchestrate`](#orchestrate) | Exécution d’un plan existant : dispatch parallèle avec vérification par tâche | Oui |
 | [`/plan`](#plan) | Découpage des tâches par le PM, avec dépendances et contrats d’API | Non |
 | [`/brainstorm`](#brainstorm) | Idéation orientée design avant la planification | Non |
 | [`/architecture`](#architecture) | Décisions d’architecture, revues et ADR | Non |
@@ -47,9 +45,8 @@ Choisissez selon le niveau de coordination et de vérification dont la tâche a 
 | Un objectif à mener à terme sans choisir de workflow | `/oma-mode` | Ajouter la connexion à cette application et continuer jusqu’à ce que les contrôles passent |
 | Plusieurs domaines, planifiés, implémentés et revus en une seule exécution | `/work` | Coordonner une modification d’API avec ses clients web et mobile |
 | Processus qualité complet explicitement demandé | `/ultrawork` | Exécuter la planification, l’implémentation, la vérification, le raffinement et les revues de préparation à la livraison |
-| Un plan à exécuter tel qu’il est écrit, chaque tâche étant vérifiée séparément | `/orchestrate` | Exécuter en parallèle les tâches issues de `/plan` et obtenir pour chacune un statut terminé, partiel ou en échec |
 
-`/work` et `/orchestrate` exécutent tous deux des tâches indépendantes en parallèle. Ils diffèrent par l’origine du plan et par la façon dont le résultat est contrôlé. Avec `/work`, le PM rédige un nouveau plan et le présente, la QA revoit l’ensemble du résultat après l’implémentation, et les constats CRITICAL et HIGH partent dans une boucle de correction. `/orchestrate` charge un plan exploitable, ou en crée un via `/plan` s’il n’en existe aucun : il n’est donc pas nécessaire d’exécuter `/plan` au préalable. Il fige ce plan au premier dispatch et vérifie chaque tâche séparément ; une tâche qui épuise ses tentatives est signalée comme partielle ou en échec. En cas de doute, commencez par `/oma-mode` : il choisit pour vous parmi ces routes. Choisissez `/work` si vous voulez le déroulement mené par le PM, avec un seul passage QA sur l’ensemble du résultat, et `/orchestrate` directement lorsque le plan est arrêté.
+`/work` exécute en parallèle des tâches indépendantes. Il charge un plan exploitable, ou en fait créer un par le PM via `/plan` lorsqu’il n’en existe aucun ; vous n’avez donc pas besoin de lancer `/plan` au préalable. Il gèle ce plan au premier dispatch, vérifie chaque tâche séparément, fait revoir le résultat par la QA et envoie les constats CRITICAL et HIGH dans une boucle de correction ; une tâche qui épuise ses tentatives est signalée comme partial ou failed. En cas de doute, commencez par `/oma-mode` : il choisit entre ces routes pour vous.
 
 Les critères d’acceptation et les tests appartiennent aussi aux tâches single-skill. `/oma-mode` les consigne comme critères de fin et fait revérifier chaque critère par un juge indépendant après chaque itération. Il peut s’arrêter avec un travail incomplet ou bloqué lorsque ses limites s’appliquent.
 
@@ -63,7 +60,7 @@ La revue du plan réutilise l’autorisation déjà accordée pour la tâche. Le
 
 Les workflows persistants continuent jusqu’à la fin de toutes les tâches. Ils conservent leur état dans `.agents/state/` et réinjectent le contexte `[OMA PERSISTENT MODE: ...]` à chaque message utilisateur jusqu’à leur désactivation explicite.
 
-Le mode persistant ne démarre que sur une **invocation explicite** : la commande slash du workflow (`/ultrawork`, ou une forme avec espace de noms comme `/oma:ultrawork`), ou le nom même du workflow en texte libre (la liste `explicit` de `triggers.json` : « oma-mode », « orchestrate » et ses traductions listées, « ultrawork »/« ulw », « work mode »/« work workflow », « ralph »/« 랄프 »). Le hook de mots-clés n’ouvre un workflow à partir d’aucune autre phrase.
+Le mode persistant ne démarre que sur une **invocation explicite** : la commande slash du workflow (`/ultrawork`, ou une forme avec espace de noms comme `/oma:ultrawork`), ou le nom même du workflow en texte libre (la liste `explicit` de `triggers.json` : « oma-mode », « ultrawork »/« ulw », « work mode »/« work workflow »). Le hook de mots-clés n’ouvre un workflow à partir d’aucune autre phrase.
 
 ### /oma-mode
 
@@ -78,7 +75,7 @@ Le mode persistant ne démarre que sur une **invocation explicite** : la command
 
 **Étapes :**
 1. **Step 1, Lire l’objectif :** identifier le résultat attendu, tout choix ou toute limite explicite, et la condition de fin, rédigée sous forme de critères de fin portant chacun une vérification exécutable par un juge (le contrôle que vous avez nommé, sinon des contrôles dérivés du comportement que vous avez décrit). Les critères sont fixés avant l’exécution de la première route.
-2. **Step 2, Sélectionner la route :** la première ligne qui correspond l’emporte : un workflow ou une compétence nommés ; une réponse en lecture seule pour une question ; `/debug` pour un comportement incorrect ; `/review` pour une revue ; `/plan` pour un plan seul ; un autre workflow dont relève le résultat ; `/ultrawork` uniquement sur demande explicite ; **Open-ended** (`open-ended-protocol.md`) pour une modification vaste, très incertaine ou transversale dont les inconnues empêchent un plan fiable à l’avance (inconnues les plus risquées en premier, harnais de vérification d’abord, unités atomiques livrables séparément) ; un seul responsable pour une modification qu’un seul agent peut terminer : le sous-agent spécialiste de la compétence responsable, ou cette session lorsqu’aucun rôle de ce type n’existe ; `/orchestrate` pour une modification dont les parties peuvent être construites indépendamment par des spécialistes différents, ou trop vaste pour le contexte d’un seul agent. Lorsque `oma-orchestration` n’est pas installé, la modification part vers `/work`, et vers la compétence responsable si `/work` est lui aussi indisponible.
+2. **Step 2, Sélectionner la route :** la première ligne qui correspond l’emporte : un workflow ou une compétence nommés ; une réponse en lecture seule pour une question ; `/debug` pour un comportement incorrect ; `/review` pour une revue ; `/plan` pour un plan seul ; un autre workflow dont relève le résultat ; `/ultrawork` uniquement sur demande explicite ; **Open-ended** (`open-ended-protocol.md`) pour une modification vaste, très incertaine ou transversale dont les inconnues empêchent un plan fiable à l’avance (inconnues les plus risquées en premier, harnais de vérification d’abord, unités atomiques livrables séparément) ; un seul responsable pour une modification qu’un seul agent peut terminer : le sous-agent spécialiste de la compétence responsable, ou cette session lorsqu’aucun rôle de ce type n’existe ; `/work` pour une modification dont les parties peuvent être construites indépendamment par des spécialistes différents, ou trop vaste pour le contexte d’un seul agent. Lorsque `/work` est indisponible, la modification part vers la compétence responsable.
 3. **Step 3, Annoncer et consigner :** afficher une ligne `Route:` et consigner la sélection comme décision de routage. Le mode n’attend pas de confirmation.
 4. **Step 4, Exécuter :** suivre le workflow, la séquence open-ended ou la compétence sélectionnés sans les modifier. Rerouter avec une nouvelle ligne `Route:` lorsque le travail s’avère relever d’une autre ligne. Chaque étape ou unité de la route est copiée sous son nom dans la liste de tâches et marquée comme terminée, ou comme ignorée avec la raison.
 5. **Step 5, Juger et continuer :** un juge lancé séparément, avec un contexte neuf, exécute la vérification de chaque critère et consigne PASS, FAIL, REGRESSED ou BLOCKED. Si tous les critères sont PASS, l’exécution s’achève ; un critère FAIL ou REGRESSED lance l’itération suivante uniquement sur le travail restant. L’exécution s’arrête après 5 itérations, ou lorsqu’une route atteint son propre budget de tentatives, son plafond de coût ou son échéance ; le mode ne lance jamais une autre route pour contourner cette limite. Après chaque jugement, `oma verify judge` vérifie les artefacts : le rapport doit être lié à un reçu d’exécution `qa-reviewer` terminé dont les preuves correspondent toujours au workspace, ou le repli inline doit être consigné. Une itération qui échoue à ce contrôle n’est pas considérée comme jugée.
@@ -90,7 +87,7 @@ Le mode persistant ne démarre que sur une **invocation explicite** : la command
 
 ### /work
 
-**Description :** Le workflow d’équipe pour le travail multi-domaines. Le PM planifie, les agents exécutent dans le périmètre autorisé, puis la QA examine le résultat et les problèmes sont corrigés.
+**Description :** Le workflow d’équipe pour le travail multi-domaines. Il charge un plan exploitable ou en fait créer un par le PM, dispatche les spécialistes par niveau de priorité, vérifie chaque tâche, lance la revue QA et itère sur les constats.
 
 **Persistant :** Oui. Fichier d’état : `.agents/state/work-state-{sessionId}.json`.
 
@@ -102,17 +99,42 @@ Le mode persistant ne démarre que sur une **invocation explicite** : la command
 Le simple mot « work » n’est pas un déclencheur — c’est du vocabulaire ordinaire (« Does this work on Windows? »). « step by step » et ses traductions ne démarrent pas non plus ce workflow.
 
 **Étapes :**
-1. **Step 0, Préparation :** lire les compétences, le chargement du contexte et le protocole mémoire. Consigner le début de session.
-2. **Step 1, Analyser les exigences :** identifier les domaines concernés. Pour un seul domaine, suggérer l’utilisation directe de l’agent.
-3. **Step 2, Planification PM :** le PM décompose les exigences, définit les contrats d’API, crée le découpage priorisé et l’enregistre dans `.agents/results/plan-{sessionId}.json`.
-4. **Step 3, Revoir le plan :** présenter le plan et continuer dans l’autorisation existante. Demander uniquement une décision importante manquante ou une nouvelle autorisation.
-5. **Step 4, Lancer les agents :** lancer par niveau de priorité, en parallèle au sein d’un niveau, avec des workspaces séparés.
-6. **Step 5, Surveiller :** interroger les fichiers de progression et vérifier l’alignement des contrats d’API.
-7. **Step 6, Revue QA :** lancer un agent QA pour la sécurité (OWASP), la performance, l’accessibilité et la qualité du code.
-8. **Step 6.1, Mesures** (conditionnel) : enregistrer un baseline lorsqu’une comparaison définie est nécessaire.
-9. **Step 7, Itérer :** en cas de problème CRITICAL/HIGH, relancer l’agent responsable. Si le même problème persiste après 2 tentatives, activer l’Exploration Loop.
+1. **Step 0, Préparation :** lire le guide de chargement du contexte, le protocole mémoire et la politique de collaboration. Détecter le fournisseur et si la session s’exécute dans Orca. Réutiliser l’identifiant de session de l’appelant ou en générer un (`YYYYMMDD-HHmmss`).
+2. **Step 1, Charger/créer le plan :** chercher `.agents/results/plan-{sessionId}.json`, puis le `plan-*.json` le plus récent. S’il n’existe aucun plan, ou si le plan n’est pas prêt à l’exécution (tâche sans agent, niveau de priorité, dépendances ou critères d’acceptation), déléguer inline à `/plan` pour en créer un avec le même identifiant de session. Présenter le plan et réutiliser l’autorisation existante ; demander uniquement une décision importante manquante ou une nouvelle autorisation avant la délégation.
+3. **Step 2, Initialiser la session :** charger `oma-config.yaml` et résoudre le fournisseur et le modèle de chaque agent. Pour chaque tâche, sélectionner les références de compétences nécessaires en comparant la tâche aux signatures d’intention des compétences installées ; une seule compétence correspondant avec confiance suffit. Enregistrer les tâches dans `task-board-{sessionId}.md`, ou comme tâches Orca avec dépendances dans une session Orca.
+4. **Step 3, Lancer les agents :** pour chaque niveau de priorité (niveau 1 d’abord), dispatcher les agents selon la Dispatch Rule : un worker Orca dans une session Orca ; sinon un sous-agent natif lorsque le runtime courant et le fournisseur cible correspondent ; sinon `oma agent spawn`. Chaque agent reçoit sa tâche, les contrats d’API et ses références sélectionnées avec leurs conditions de chargement.
+5. **Step 4, Surveiller :** dans Orca, le coordinateur termine son tour et Orca le réveille quand un worker rend compte ou pose une question. Ailleurs, il privilégie les notifications de fin de l’hôte et, à défaut, interroge avec un backoff borné `oma agent status` et les fichiers `progress-*` propres aux runs qui ont changé.
+6. **Step 5, Vérifier :** pour chaque agent terminé, exécuter un auto-contrôle mécanique (lint, typecheck, tests, périmètre du diff ; jusqu’à 3 cycles), puis `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug et pm ; les autres types d’agents consignent `SKIP`), puis une revue croisée QA. En cas d’échec de la vérification, relancer avec le contexte d’erreur. Des échecs répétés peuvent justifier d’autres hypothèses, mais la tentative initiale, chaque reprise et chaque hypothèse consomment le même budget de récupération global (`max_attempts`, 3 par défaut, tentative initiale comprise). Conserver les preuves non résolues si le budget ne couvre pas un tour de comparaison.
+7. **Step 6, Itérer :** pour les constats CRITICAL et HIGH, consigner un choix de remédiation par constat et envoyer la correction à son responsable, pendant au plus 5 cycles de correction. `session.quota_cap` n’interrompt la boucle plus tôt que pour les exécutions `oma agent spawn` ; il ne compte pas les workers Orca. Si les corrections réactives échouent et qu’il reste du budget, lancer un tour de la boucle d’exploration.
+8. **Step 7, Rapport final :** vérifier éventuellement la documentation (`docs.auto_verify`), puis présenter le résumé de session avec les tâches terminées, partielles et en échec.
 
-**Quand l’utiliser :** fonctionnalités qui couvrent plusieurs domaines, lorsque vous voulez le déroulement mené par le PM : il planifie, construit en parallèle et revoit l’ensemble du résultat en une seule exécution.
+```mermaid
+flowchart TD
+  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
+  S1 -->|yes| S2
+  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
+  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
+  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
+  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
+  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
+  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
+  QA -->|"FAIL: findings back to the agent"| SC
+  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
+  S6 --> S7(["Step 7: final report"])
+  VS -->|FAIL| CL{"classify the failure"}
+  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
+  CL -->|product| BG{"attempts left in max_attempts?"}
+  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
+  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
+  QA -.->|"review limit reached"| STOP
+```
+
+**Dans Orca :** lorsque la session s’exécute dans [Orca](https://github.com/stablyai/orca) (l’environnement contient `ORCA_CLI_COMMAND` ou `ORCA_TERMINAL_HANDLE`), chaque agent est un worker Orca démarré avec `orca orchestration worker-start --agent <vendor>`, sur n’importe quel fournisseur installé dans Orca. Chaque worker enregistre son propre reçu `oma agent begin`/`verify`/`finish`, et les workers QA sont en lecture seule par consigne. Voir [Exécution parallèle](./parallel-execution.md#inside-orca).
+
+**Fichiers lus :** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, fichiers de progression/résultat propres aux runs et reçus structurés.
+**Fichiers écrits :** état de session/task board propre aux runs dans le magasin mémoire configuré, reçus et claims structurés, rapport final.
+
+**Quand l’utiliser :** fonctionnalités qui couvrent plusieurs domaines, ou exécution d’un plan déjà rédigé par `/plan` : il planifie si nécessaire, construit en parallèle, vérifie chaque tâche et revoit le résultat en une seule exécution.
 
 ---
 
@@ -183,74 +205,6 @@ flowchart TD
 
 ---
 
-### /ralph
-
-**Description :** Alias obsolète de [`/oma-mode`](#oma-mode). Il n’enveloppe plus `/ultrawork`. Les critères de fin, le [juge](../getting-started/glossary.md#judge) indépendant et la limite de 5 itérations qu’il portait auparavant font désormais partie de `/oma-mode`.
-
-**Persistant :** Oui. Fichier d’état : `.agents/state/ralph-state-{sessionId}.json`.
-
-**Mots-clés de déclenchement :**
-| Langue | Mots-clés |
-|---------|-----------|
-| Explicite (persistant) | "ralph", "랄프" |
-
-**Ce qu’il fait :** exécute `/oma-mode` avec deux réglages figés : les critères de fin sont toujours définis avant la première route, et chaque itération ayant modifié le projet est évaluée par le juge, y compris une modification unique explicitement indiquée.
-
-**Quand l’utiliser :** utilisez `/oma-mode` à la place. La commande `oma ralph verify` et la porte d’artefacts ultrawork qu’elle exécutait ont été supprimées avec ce changement.
-
----
-
-### /orchestrate
-
-**Description :** Exécution parallèle automatisée d’agents par CLI. Le workflow lance des sous-agents par CLI, coordonne l’état durable et les reçus, surveille la progression et exécute des boucles de vérification.
-
-**Persistant :** Oui. Fichier d’état : `.agents/state/orchestrate-state-{sessionId}.json`.
-
-**Mots-clés de déclenchement :**
-| Langue | Mots-clés |
-|---------|-----------|
-| Explicite (persistant) | "orchestrate", "オーケストレート", "orquestar", "orchestrer", "orchestrieren", "orquestrar", "оркестровать", "orkestreren", "orkiestrować" |
-
-Des phrases comme « do everything », « 전부 해줘 » ou « build me an app » ne démarrent pas ce workflow.
-
-**Étapes :**
-1. **Step 0, Préparation :** lire la compétence de coordination, le guide de chargement du contexte et le protocole mémoire. Détecter le fournisseur.
-2. **Step 1, Charger/créer le plan :** chercher `.agents/results/plan-{sessionId}.json`, puis le `plan-*.json` le plus récent. S’il n’existe aucun plan, ou si le plan n’est pas prêt à l’exécution (tâche sans agent, niveau de priorité, dépendances ou critères d’acceptation), déléguer inline à `/plan` pour en créer un avec le même identifiant de session. Présenter le plan et réutiliser l’autorisation existante ; demander uniquement une décision importante manquante ou une nouvelle autorisation avant la délégation.
-3. **Step 2, Initialiser la session :** charger `oma-config.yaml`, afficher la table de correspondance CLI, puis réutiliser l’identifiant de session du plan ou en générer un (`session-YYYYMMDD-HHMMSS`). Pour chaque tâche, sélectionner les références de compétences dont elle a besoin en la confrontant aux signatures d’intention des compétences installées ; une seule compétence identifiée avec certitude suffit. Créer `orchestrator-session-{sessionId}.md` et `task-board-{sessionId}.md` dans le magasin mémoire configuré, et y consigner les références sélectionnées pour chaque tâche ainsi que la raison de la sélection. Ce sont des notes du coordinateur ; le lanceur ne les impose pas.
-4. **Step 3, Lancer les agents :** pour chaque niveau de priorité (le plus bas d’abord : niveau 1, puis niveau 2, etc.), lancer les agents avec la méthode adaptée au fournisseur (sous-agents natifs si runtime et fournisseur cible correspondent ; `oma agent spawn` pour les tâches externes ou inter-fournisseurs). Chaque agent reçoit sa tâche, les contrats d’API et ses références sélectionnées avec leurs conditions de chargement. Ne jamais dépasser MAX_PARALLEL (3 par défaut).
-5. **Step 4, Surveiller :** vérifier la santé des processus avec `oma agent status`. Privilégier les notifications de fin de l’hôte ; sinon, interroger avec un backoff borné les fichiers `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` propres aux runs qui ont changé, lire les reçus structurés et mettre à jour le task board. Surveiller fins, échecs et plantages.
-6. **Step 5, Vérifier :** pour chaque agent terminé, exécuter un auto-contrôle mécanique (lint, typecheck, tests, périmètre du diff ; jusqu’à 3 cycles), puis `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug et pm ; les autres types d’agents consignent `SKIP`), puis une revue croisée QA. En cas d’échec de la vérification, relancer avec le contexte d’erreur. Des échecs répétés peuvent justifier d’autres hypothèses, mais la tentative initiale, chaque reprise et chaque hypothèse consomment le même budget de récupération global (`max_attempts`, 3 par défaut, tentative initiale comprise). Conserver les preuves non résolues si le budget ne couvre pas un tour de comparaison.
-7. **Step 6, Collecter :** lire les fichiers de résultat propres aux runs et les claims structurées, puis compiler le résumé.
-8. **Step 7, Rapport final :** présenter le résumé de session. Si des expériences ont été menées, résumer les preuves et les décisions ; ne consigner des leçons que lorsqu’une cause réutilisable est établie.
-
-```mermaid
-flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan inline with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; native subagent or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: monitor with oma agent status and progress files"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Step 6: collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
-```
-
-**Fichiers lus :** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, fichiers de progression/résultat propres aux runs et reçus structurés.
-**Fichiers écrits :** état de session/task board propre aux runs dans le magasin mémoire configuré, reçus et claims structurés, rapport final.
-
-**Quand l’utiliser :** exécution d’un plan déjà arrêté, généralement juste après `/plan`, lorsque vous voulez que chaque tâche soit vérifiée séparément et obtenir un statut par tâche. Il se termine sans passage QA sur l’ensemble du résultat ; exécutez ensuite `/review` lorsque vous en avez besoin.
-
----
-
 ## Workflows non persistants
 
 ### /plan
@@ -263,7 +217,7 @@ flowchart TD
 
 **Sortie :** `.agents/results/plan-{sessionId}.json`, écriture en mémoire et, pour Medium/Complex, `docs/plans/work/{NNN}-{name}.md` avec table des tâches, journal de décisions et notes de progression. Le cycle de vie est suivi par le champ `Status` de l’en-tête (`Active` -> `Completed`) ; les plans ne changent pas de dossier. Les approches retenues via `/brainstorm` sont enregistrées dans `docs/decisions/{NNN}-{name}.md`.
 
-**Exécution :** inline (aucun lancement de sous-agent). `/orchestrate` et `/work` consomment ce workflow et mettent à jour les champs de tâche et de statut.
+**Exécution :** inline (aucun lancement de sous-agent). `/work` consomme ce workflow et met à jour les champs de tâche et de statut.
 
 ---
 
@@ -508,7 +462,7 @@ La méthodologie d’audit de Cloudflare guide la vérification indépendante et
 |--------|--------|-----------|
 | **Ce que c’est** | Expertise d’agent (ce qu’un agent sait) | Processus orchestrés (comment les agents collaborent) |
 | **Emplacement** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activation** | L’hôte fait correspondre le nom et la description de la compétence ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `orchestrate`, `ultrawork`, `work` et `ralph` démarrent aussi lorsque le prompt nomme le mode |
+| **Activation** | L’hôte fait correspondre le nom et la description de la compétence ; l’injecteur de compétences peut ajouter des indications | Commande slash. `oma-mode`, `ultrawork` et `work` démarrent aussi lorsque le prompt nomme le mode |
 | **Périmètre** | Exécution dans un seul domaine | Plusieurs étapes, souvent plusieurs agents |
 | **Exemples** | « Build a React component » | « Plan the feature -> build -> review -> commit » |
 
@@ -520,7 +474,7 @@ La méthodologie d’audit de Cloudflare guide la vérification indépendante et
 
 oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de chaque message utilisateur. Les réglages du fournisseur enregistrent une seule entrée `<hookDir>/oma-hook.sh --vendor <v> --event <e>` qui route vers `oma hook run`, où la chaîne de handlers s’exécute dans le processus. Elle comprend :
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, intégré au binaire `oma`) : la table `workflows` ne route par mots-clés que `oma-mode`, `orchestrate`, `ultrawork`, `work` et `ralph`, et uniquement par le nom explicite de chaque mode. Les indications de compétences par mots-clés se trouvent dans le même fichier et sont inchangées.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, intégré au binaire `oma`) : la table `workflows` ne route par mots-clés que `oma-mode`, `ultrawork` et `work`, et uniquement par le nom explicite de chaque mode. Les indications de compétences par mots-clés se trouvent dans le même fichier et sont inchangées.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`) : logique TypeScript qui compare l’entrée de l’utilisateur à ces noms explicites et injecte le contexte d’activation du workflow.
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`) : impose l’exécution persistante en cherchant les fichiers d’état actifs et en réinjectant le contexte du workflow.
 
@@ -528,9 +482,9 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 
 1. L’utilisateur saisit un prompt.
 2. Le hook vérifie si le prompt commence par une `/command` (si c’est le cas, il ignore l’injection par mots-clés ; la commande charge le workflow). Une commande slash persistante écrit tout de même le fichier d’état de ce mode.
-3. Le hook assainit l’entrée (retire les blocs de code, chaînes entre guillemets et blocs d’écho système collés), puis parcourt les listes de mots-clés `workflows` de `.agents/hooks/core/triggers.json`. Ces listes ne contiennent que les noms explicites d’`oma-mode`, `orchestrate`, `ultrawork`, `work` et `ralph`. Un garde-fou de renforcement supprime les nouveaux déclenchements si le même workflow s’est déclenché au moins 2 fois dans les 60 dernières secondes.
+3. Le hook assainit l’entrée (retire les blocs de code, chaînes entre guillemets et blocs d’écho système collés), puis parcourt les listes de mots-clés `workflows` de `.agents/hooks/core/triggers.json`. Ces listes ne contiennent que les noms explicites d’`oma-mode`, `ultrawork` et `work`. Un garde-fou de renforcement supprime les nouveaux déclenchements si le même workflow s’est déclenché au moins 2 fois dans les 60 dernières secondes.
 4. Lorsqu’il y a correspondance, vérifier si l’entrée correspond à un motif informatif.
-5. Si l’entrée est informative (par exemple « what is orchestrate? »), la filtrer : aucun workflow ne se déclenche.
+5. Si l’entrée est informative (par exemple « what is ultrawork? »), la filtrer : aucun workflow ne se déclenche.
 6. Si le nom explicite correspond, injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Lorsque plusieurs noms explicites correspondent, le mot-clé le plus long l’emporte, puis l’ordre de déclaration.
 7. Cette même correspondance explicite écrit le fichier d’état du mode persistant. Nommer le mode dans une courte question le démarre tout de même (`ultrawork로 해줄래?`). Une question sur le mode (`What is ultrawork?`) ne le démarre pas.
 8. L’agent lit la balise injectée et charge le fichier correspondant dans `.agents/workflows/`.
@@ -541,13 +495,13 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 
 | Section | Comportement |
 |---------|--------------|
-| `*` | Universel. S’utilise pour l’anglais (lingua franca) et les tokens réellement translingues (par exemple le nom de workflow `"orchestrate"`). |
+| `*` | Universel. S’utilise pour l’anglais (lingua franca) et les tokens réellement translingues (par exemple le nom de workflow `"ultrawork"`). |
 | `en` | Anglais. Fonctionnellement équivalent à `*`. |
 | `ko`, `ja`, `zh`, `es`, `fr`, `de`, `pt`, `ru`, `nl`, `pl` | Formulations propres à la langue. |
 
 Toutes les sections sont toujours chargées : les utilisateurs écrivent leurs prompts dans la langue dans laquelle ils pensent, et le réglage `language` de `.agents/oma-config.yaml` ne contrôle que la langue des réponses. Un mot-clé écrit dans une langue ne peut correspondre qu’à un prompt contenant ce système d’écriture, si bien que la fusion de toutes les sections ne peut pas se déclencher sur des prompts sans rapport.
 
-Les limites de mots dépendent uniquement du mot-clé lui-même, jamais de `language` : les mots-clés ASCII ne correspondent qu’à des mots entiers (« work » ne correspond donc pas à « network », ni « ulw » à un identifiant plus long), tandis que les mots-clés contenant du texte non ASCII correspondent comme sous-chaînes, parce que les particules CJK se collent directement au mot (« 랄프로 »).
+Les limites de mots dépendent uniquement du mot-clé lui-même, jamais de `language` : les mots-clés ASCII ne correspondent qu’à des mots entiers (« work » ne correspond donc pas à « network », ni « ulw » à un identifiant plus long), tandis que les mots-clés contenant du texte non ASCII correspondent comme sous-chaînes, parce que les particules CJK se collent directement au mot (« 디버그해줘 »).
 
 ### Champ Pattern (regex brute) {#pattern-field-raw-regex}
 
@@ -556,13 +510,11 @@ Le détecteur peut toujours compiler un champ `patterns` de workflow : des chaî
 ```jsonc
 {
   "workflows": {
-    "orchestrate": {
+    "ultrawork": {
       "persistent": true,
-      "explicit": ["orchestrate", "オーケストレート", "orquestar"],
+      "explicit": ["ultrawork", "ulw"],
       "keywords": {
-        "*": ["orchestrate"],
-        "ja": ["オーケストレート"],
-        "es": ["orquestar"]
+        "*": ["ultrawork", "ulw"]
       }
     }
   }
@@ -586,12 +538,12 @@ La section `informationalPatterns` de `.agents/hooks/core/triggers.json` défini
 | `zh` | "是什么", "什么是", "怎么", "解释" |
 
 Si l’entrée correspond à la fois à un nom de mode explicite et à un motif informatif, le motif informatif est prioritaire et aucun workflow ne se déclenche. C’est ce qui bloque par exemple :
-- `"what is orchestrate?"` : `what is` dans `*` bloque le mot-clé `orchestrate` ;
-- `"orchestrate 트리거 해주면 되나요?"` : `트리거` dans `ko` bloque le mot-clé `orchestrate`.
+- `"what is ultrawork?"` : `what is` dans `*` bloque le mot-clé `ultrawork` ;
+- `"ultrawork 트리거 해주면 되나요?"` : `트리거` dans `ko` bloque le mot-clé `ultrawork`.
 
 ### Workflows que le hook de mots-clés n’ouvre pas
 
-Tous les workflows autres que `oma-mode`, `orchestrate`, `ultrawork`, `work` et `ralph` se lancent par leur commande slash. Le fichier de procédure reste dans `.agents/workflows/`. `excludedWorkflows` nomme `stack-set`, `schedule` et `convert` : une banque de mots-clés ne peut donc pas router ces trois workflows, même si l’on en ajoute une plus tard. `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
+Tous les workflows autres que `oma-mode`, `ultrawork` et `work` se lancent par leur commande slash. Le fichier de procédure reste dans `.agents/workflows/`. `excludedWorkflows` nomme `stack-set`, `schedule` et `convert` : une banque de mots-clés ne peut donc pas router ces trois workflows, même si l’on en ajoute une plus tard. `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
 
 ---
 
@@ -599,15 +551,13 @@ Tous les workflows autres que `oma-mode`, `orchestrate`, `ultrawork`, `work` et 
 
 ### Fichiers d’état
 
-Les workflows persistants (oma-mode, orchestrate, ultrawork, work, ralph) créent des fichiers d’état dans `.agents/state/` lorsqu’ils sont invoqués explicitement (voir [Workflows persistants](#persistent-workflows)) :
+Les workflows persistants (oma-mode, ultrawork, work) créent des fichiers d’état dans `.agents/state/` lorsqu’ils sont invoqués explicitement (voir [Workflows persistants](#persistent-workflows)) :
 
 ```text
 .agents/state/
 ├── oma-mode-state-{sessionId}.json
-├── orchestrate-state-{sessionId}.json
 ├── ultrawork-state-{sessionId}.json
-├── work-state-{sessionId}.json
-└── ralph-state-{sessionId}.json
+└── work-state-{sessionId}.json
 ```
 
 `{sessionId}` est l’identifiant de session de l’hôte : des sessions concurrentes ne partagent donc pas de fichier. Un fichier consigne le nom du workflow, l’identifiant de session, l’heure d’activation et le compteur de renforcement, ainsi que le contrat d’objectif après `oma goal set`. La progression des phases est conservée dans des fichiers mémoire comme `session-ultrawork.md`, pas ici.
@@ -643,10 +593,10 @@ Le workflow peut aussi se terminer naturellement lorsque toutes les étapes sont
 | Fonctionnalité dans un seul domaine | Décrire la tâche → compétence concernée → implémentation → vérification ciblée |
 | Objectif confié de bout en bout | `/oma-mode` → sélection de la route → poursuite jusqu’à ce que la condition de fin soit remplie → rapport |
 | Projet complexe multi-domaines | `/work` → planification PM → revue dans le périmètre autorisé → lancement des agents → revues QA → correction des problèmes → rapport |
-| Exécution d’un plan arrêté | `/plan` → découpage des tâches → `/orchestrate` → résolution des dépendances → lancement des tâches indépendantes → vérification de chaque tâche → rapport |
+| Exécution d’un plan arrêté | `/plan` → découpage des tâches → `/work` → résolution des dépendances → lancement des tâches indépendantes → vérification de chaque tâche → rapport |
 | Livraison de qualité maximale | `/ultrawork` → PLAN (plan + 3 revues) → IMPL → VERIFY (3 revues) → REFINE (2 revues + 3 actions de refactoring) → SHIP (4 revues) |
 | Investigation de bug | `/debug` → reproduction → cause profonde → correction minimale → test de régression → recherche de motifs similaires |
-| Pipeline du design à l’implémentation | `/brainstorm` → document de design → `/plan` → découpage des tâches → `/orchestrate` → implémentation parallèle → `/review` → `/scm` |
+| Pipeline du design à l’implémentation | `/brainstorm` → document de design → `/plan` → découpage des tâches → `/work` → implémentation parallèle → `/review` → `/scm` |
 | Mise en place d’un nouveau code source | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
 
 ---

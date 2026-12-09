@@ -30,7 +30,7 @@ https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/docs/agent-instal
 
 然后打开你的 agent，输入 `/oma-mode build a TODO app with login`。
 
-oh-my-agent（`oma`）把 Claude Code、Codex CLI、Cursor 以及其他 11 个编码 agent 变成一支团队。规划者拆解工作，工程师并行构建，审查者检查结果，调试者修复根因。
+oh-my-agent（`oma`）把 Claude Code、Codex CLI、Cursor 以及其他编码 agent 变成一支团队。规划者拆解工作，工程师并行构建，审查者检查结果，调试者修复根因。
 
 <a id="start-with-your-task"></a>
 ## 从你的任务开始
@@ -57,12 +57,12 @@ oh-my-agent（`oma`）把 Claude Code、Codex CLI、Cursor 以及其他 11 个�
 
 | | 能给你什么 | 试一试 |
 |---|---|---|
-| **12 个专家角色** | PM、架构师、后端、前端、移动端、数据库和基础设施工程师、QA 审查者、调试者、重构者、文档管理员、研究员（[认识他们](#meet-the-team)） | `/oma-mode build a TODO app with login` |
-| **21 个工作流** | 斜杠命令，从 `/brainstorm`、`/plan` 到 `/review`、`/debug` 和 `/scm`。五种持久型模式在普通请求点名时也会启动 | “ultrawork: add rate limiting” |
-| **32 个技能** | 只在任务需要时加载的领域知识：UI、API、schema、Terraform、CI、安全、git、可观测性 | 自动加载，例如“add a Terraform S3 bucket” |
+| **专家角色** | PM、架构师、后端、前端、移动端、数据库和基础设施工程师、QA 审查者、调试者、重构者、文档管理员、研究员（[认识他们](#meet-the-team)） | `/oma-mode build a TODO app with login` |
+| **工作流** | 斜杠命令，从 `/brainstorm`、`/plan` 到 `/review`、`/debug` 和 `/scm`。持久型模式在普通请求点名时也会启动 | “ultrawork: add rate limiting” |
+| **技能** | 只在任务需要时加载的领域知识：UI、API、schema、Terraform、CI、安全、git、可观测性 | 自动加载，例如“add a Terraform S3 bucket” |
 | **能打开的文件** | 计划、设计文档、API 契约、ADR、bug 笔记、各 agent 的结果、安全证据、HTML 讲解文档、回顾总结 | `ls .agents/results` |
 | **研究与内容** | 带引用的搜索、市场研究、论文、幻灯片、MP4 视频、图像、本地语音、PDF/HWP 转 Markdown | `/video`、`/convert` |
-| **一个目录，14 个运行时** | 一个可移植的 `.agents/` 目录，写入每个运行时自己的配置文件 | `oma link cursor` |
+| **一个目录，多个运行时** | 一个可移植的 `.agents/` 目录，写入每个运行时自己的配置文件 | `oma link cursor` |
 
 **[安装](#install)** · **[最初 5 分钟](#your-first-5-minutes)** · **[团队](#meet-the-team)** · **[选哪个工作流？](#how-the-team-works-together)** · **[全部功能](#everything-in-the-box)** · **[兼容的运行时](#works-with)** · **[常见问题](#faq)** · **[文档](https://firstfluke.com/oh-my-agent/)**
 
@@ -123,7 +123,7 @@ oma install --preset frontend --yes
 
 | 预设 | 技能 |
 |--------|--------|
-| **All** | **全部 32 个技能**（推荐） |
+| **All** | **全部技能**（推荐） |
 | Fullstack | architecture, backend, brainstorm, db, debug, design, dev-workflow, frontend, mobile, orchestration, pm, qa, scm, tf-infra |
 | Fullstack Web | Fullstack 去掉 mobile 和 tf-infra |
 | Fullstack Mobile | Fullstack 去掉 frontend 和 tf-infra |
@@ -163,18 +163,18 @@ oma install --preset frontend --yes
 <a id="meet-the-team"></a>
 ## 认识团队
 
-团队由你自己的 agent 带领。在 `/work`、`/orchestrate` 和 `/ultrawork` 中，它会把每项工作交给合适的专家，专家作为独立的 subagent 运行。`/plan`、`/architecture` 和 `/docs` 在你当前的会话中带着对应角色的技能运行；`/review` 和 `/debug` 遇到大范围任务时会请来各自的专家。当某个角色配置在其他供应商的 CLI 上时，`oma agent spawn` 会在那里运行它。
+团队由你自己的 agent 带领。在 `/work` 和 `/ultrawork` 中，它会把每项工作交给合适的专家，专家作为独立的 subagent 运行。`/plan`、`/architecture` 和 `/docs` 在你当前的会话中带着对应角色的技能运行；`/review` 和 `/debug` 遇到大范围任务时会请来各自的专家。当某个角色配置在其他供应商的 CLI 上时，`oma agent spawn` 会在那里运行它。在 [Orca](https://github.com/stablyai/orca) 中，每位专家改为作为 Orca worker 运行，使用该角色所配置的供应商。
 
 | 你的专家 | 携带的技能 | 调用方式 | 留下的产出 |
 |---|---|---|---|
 | **产品经理**（`pm-planner`） | oma-pm | `/plan` | 对于 Medium 和 Complex 级别的工作，留下一份计划 JSON，并在 `docs/plans/work/` 中留下一份跟踪文件（Simple 请求会直接得到建议） |
 | **架构师**（`architecture-reviewer`） | oma-architecture | `/architecture` | `.agents/results/architecture/` 中的一份 ADR 或建议 |
-| **后端、前端、移动端、数据库和基础设施工程师** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`、`/orchestrate` | 代码、测试，以及每个任务一份 `result-<agent>` 文件 |
+| **后端、前端、移动端、数据库和基础设施工程师** | oma-backend, oma-frontend + oma-design, oma-mobile, oma-db, oma-tf-infra | `/work`、`/ultrawork` | 代码、测试，以及每个任务一份 `result-<agent>` 文件 |
 | **QA 审查者**（`qa-reviewer`） | oma-qa | `/review` | 按 CRITICAL 到 LOW 排序的发现，每条都带 file:line 和修复代码 |
 | **调试者**（`debug-investigator`） | oma-debug | `/debug` | 最小修复、一个回归测试，必要时在 `.agents/results/bugs/` 中留下一份 bug 笔记 |
 
 <details>
-<summary>另外三个角色，以及没有对应角色的技能</summary>
+<summary>其余角色，以及没有对应角色的技能</summary>
 
 | 你的专家 | 携带的技能 | 调用方式 | 留下的产出 |
 |---|---|---|---|
@@ -193,12 +193,12 @@ oma install --preset frontend --yes
  THINK   /brainstorm ......................... docs/decisions/<NNN>-<feature>.md
  PLAN    /plan · /architecture ............... plan JSON, API contracts, ADR
  DESIGN  /design ............................. DESIGN.md + tokens
- BUILD   /work · /ultrawork · /orchestrate ... code + result-<agent> files, engineers in parallel
+ BUILD   /work · /ultrawork .................. code + result-<agent> files, engineers in parallel
  CHECK   /review · /security · /debug ........ findings, security evidence, regression test
  SHIP    /scm · /docs ........................ Conventional Commits, doc fixes
 ```
 
-每一步都把一个文件交给下一步。`/brainstorm` 保存一份设计供 `/plan` 读取，`/plan` 写出一份计划，其中每个任务都有负责的 agent、依赖、验收标准和检查命令。`/orchestrate` 执行这份计划（它会加载最近的 `plan-*.json`，没有就先写一份）。`/work` 和 `/ultrawork` 一开始会让 PM 写出它们自己的计划。不需要的阶段可以跳过；每个阶段也都能单独使用。
+每一步都把一个文件交给下一步。`/brainstorm` 保存一份设计供 `/plan` 读取，`/plan` 写出一份计划，其中每个任务都有负责的 agent、依赖、验收标准和检查命令。`/work` 加载已有的 `plan-*.json`（没有就由 PM 创建），按层级并行启动工程师，验证各项任务，并运行 QA 审查与修复循环。`/ultrawork` 增加五个带关卡的阶段，每个阶段都有隔离的审查。不需要的阶段可以跳过；每个阶段也都能单独使用。
 
 **该由哪个工作流来调度团队？**
 
@@ -206,19 +206,18 @@ oma install --preset frontend --yes
 |---|---|---|
 | 说出目标，交给 oma 推进 | `/oma-mode` | 选定路由，不问该用哪个就直接运行，并持续到拥有全新上下文的 judge 通过每条完成标准；当标准受阻或满 5 轮后停止，并给出部分完成报告 |
 | 只要一份计划 | `/plan` | 跨领域工作得到一份计划文件，小型工作得到一条直接建议 |
-| 横跨多个领域的功能，一次运行完成规划、构建和审查 | `/work` | PM 写出计划并展示给你，工程师按层级并行构建，然后 QA 统一审查全部结果。CRITICAL 和 HIGH 级发现会进入修复循环（最多 5 轮） |
+| 跨多个领域的功能，或执行已有的 `/plan` 文件 | `/work` | 加载已有的 `plan-*.json` 或由 PM 创建，按层级并行启动工程师，验证每项任务的检查（最多 3 次尝试），并运行 QA 审查与修复循环（CRITICAL 和 HIGH 发现，最多 5 个周期） |
 | 同样的构建，但每个阶段都有审查 | `/ultrawork` | 五个带门禁的阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），共 12 次审查；每次审查都在全新的审查者会话中进行 |
-| 执行一份已有的计划 | `/orchestrate` | 原样执行 `/plan` 产出的计划，并逐个检查每个任务。只有检查通过的任务才算完成；每个任务最多尝试 3 次，之后标记为 partial 或 failed |
 | 定时运行的团队 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 每次运行在 `~/.oma/schedule/runs/<id>/` 中留下一份 Markdown 日志 |
 
-斜杠命令会启动工作流。普通请求不会，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：最多覆盖 11 种语言的关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。
+斜杠命令会启动工作流。普通请求不会，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：多语言关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。
 
-`/oma-mode`、`/work`、`/ultrawork`、`/ralph` 和 `/orchestrate` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（最多 5 次或 2 小时），直到你说 **“workflow done”**。只有这五个工作流能由一句普通的话启动，而且必须点名。
+`/oma-mode`、`/work` 和 `/ultrawork` 在你按名称调用时（斜杠命令或纯文本，如“ultrawork: add rate limiting”）是**持久型**的。此后 agent 每次想提前停下，都会被送回去继续工作（最多 5 次或 2 小时），直到你说 **“workflow done”**。只有这些工作流能由一句普通的话启动，而且必须点名。
 
 **实测数据，附带说明。** 在[基准测试](../benchmarks/README.md)中（一个 prompt；Claude Code 搭配五种不同的附加配置，含纯 Claude Code；`claude-opus-4-6`；每种各构建一次），oma 得分 80.6，纯 Claude Code 为 70.7；成本是后者的 1.7 倍（$4.04 对 $2.37），耗时是后者的 1.8 倍。
 
 <details>
-<summary>全部 21 个工作流</summary>
+<summary>全部工作流</summary>
 
 | 命令 | 作用 |
 |---------|--------------|
@@ -231,9 +230,7 @@ oma install --preset frontend --yes
 | `/docs` | 找出失效的文档引用，并为 diff 涉及的文档提出补丁 |
 | `/explain` | 把 diff、PR、分支或主题做成自包含的交互式 HTML 讲解文档 |
 | `/oma-mode` | 接收目标、选定路由并运行，持续到目标达成或触及上限（持久型） |
-| `/orchestrate` | 并行运行多个 agent，通过文件状态协调它们，并验证结果（持久型） |
 | `/plan` | 把功能拆成按优先级排序、带 API 契约的任务 |
-| `/ralph` | `/oma-mode` 的已弃用别名（持久型） |
 | `/recap` | 总结你某一天或某段时间的 AI 对话历史 |
 | `/review` | 审查安全（OWASP Top 10）、性能、无障碍（WCAG 2.2 AA）和代码质量 |
 | `/schedule` | 注册一个按固定周期运行的 agent 任务 |
@@ -242,7 +239,7 @@ oma install --preset frontend --yes
 | `/stack-set` | 检测你的技术栈，为领域技能生成针对该技术栈的参考资料 |
 | `/ultrawork` | 五个阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），每次审查都在全新的审查者会话中进行（持久型） |
 | `/video` | 通过密钥可选的流水线，把一份 brief 做成完整的 MP4 |
-| `/work` | 借助 PM 规划和 QA 审查，协调多个 agent 完成跨领域项目（持久型） |
+| `/work` | 标准的多 agent 团队工作流：加载或创建计划，并行运行专家，验证任务并运行 QA 审查（持久型） |
 
 `oma verify triggers` 使用一份带标注、包含 212 条英文和韩文提示的语料评估检测器，误检超过 10% 或漏检超过 20% 时 CI 就会失败。最近一次实测：**漏检 0%，误检 0%**。完整参考：[工作流](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
 
@@ -264,7 +261,7 @@ oma install --preset frontend --yes
 </details>
 
 <details>
-<summary><strong>构建</strong>：7 个领域技能，外加用 <code>/stack-set</code> 让它们适配你的技术栈</summary>
+<summary><strong>构建</strong>：领域技能，外加用 <code>/stack-set</code> 让它们适配你的技术栈</summary>
 
 | 技能 | 构建内容 |
 |---|---|
@@ -338,7 +335,7 @@ oma install --preset frontend --yes
 
 | Hook | 作用 | 关闭方式 / 限制 |
 |---|---|---|
-| 关键词启动 | 普通请求点名 `/oma-mode`、`/orchestrate`、`/work`、`/ultrawork` 或 `/ralph` 时启动它 | 会跳过提问、粘贴的文本和代码块 |
+| 关键词启动 | 普通请求点名 `/oma-mode`、`/work` 或 `/ultrawork` 时启动它 | 会跳过提问、粘贴的文本和代码块 |
 | 技能注入器 | 根据 prompt 为 agent 指出合适的技能 | 持久型工作流运行期间暂停 |
 | Stop 门禁 | 把持久型工作流送回去继续工作；设置了 `oma goal set --gate test` 时，只有该脚本在 25 秒内以 0 退出才允许停止 | 说“workflow done”；阻止 5 次或 2 小时后也会自动解除 |
 | 重构守卫 | 停止时标出超过 500 行的已编辑文件，交给 `refactor-engineer` | 需手动开启：`refactor_guard.enabled` |
@@ -393,13 +390,13 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <summary><strong>配置与安全护栏</strong></summary>
 
 - 由用户自己掌管的那份 `.agents/oma-config.yaml` 在更新后会保留（只有 `oma update --force` 会重置它）；还可以在它之上叠加私有的 `.local.yaml` overlay。`language` 设置响应语言。
-- 13 条项目规则（backend、commit、database、debug、design 等）在 Claude Code 和 Cursor 中作为原生规则加载，并在为 Codex、Qwen Code 和 Pi 写入的托管 `AGENTS.md` 区块中建立索引。
+- 项目规则（backend、commit、database、debug、design 等）在 Claude Code 和 Cursor 中作为原生规则加载，并在为 Codex、Qwen Code 和 Pi 写入的托管 `AGENTS.md` 区块中建立索引。
 - 更新时会在 `.agents/backup/` 中保留配置和迁移备份；随附的技能和工作流会被原地替换，所以请把本地修改放在它们之外。`oma uninstall --dry-run` 会列出将被删除的内容。`first-fluke/oma-update-action@v1` 会在 CI 中运行 `oma update` 并开一个 PR。
 
 </details>
 
 <details>
-<summary><strong>全部 32 个技能</strong></summary>
+<summary><strong>全部技能</strong></summary>
 
 | 技能 | 作用 |
 |---|---|
@@ -442,7 +439,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <a id="works-with"></a>
 ## 兼容的运行时
 
-共 14 个安装目标：Claude Code、Codex CLI、Cursor、Antigravity、Qwen Code、Grok、Kiro、Kimi、OpenCode、Pi、GitHub Copilot、Hermes、CommandCode 和 ZCode。安装时跳过的运行时可以之后用 `oma link <vendor>` 接入。各运行时提供的 hook 不尽相同，完整矩阵见[支持的 Agent](./SUPPORTED_AGENTS.md)。
+安装目标：Claude Code、Codex CLI、Cursor、Antigravity、Qwen Code、Grok、Kiro、Kimi、OpenCode、Pi、GitHub Copilot、Hermes、CommandCode 和 ZCode。安装时跳过的运行时可以之后用 `oma link <vendor>` 接入。各运行时提供的 hook 不尽相同，完整矩阵见[支持的 Agent](./SUPPORTED_AGENTS.md)。
 
 - **Orca IDE：** [OMA for Orca](../integrations/orca/README.md) 会添加一个侧边栏面板和命令面板操作（需要 Orca 1.4.197+ 并启用实验性插件）。
 - **DeepSeek Harness：** [OMA for DeepSeek Harness](../integrations/dsh/README.md) 通过 Cordis 插件接入 OMA 检查。需要 `oma` 在你的 `PATH` 中。
@@ -550,14 +547,14 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 
 ```yaml
 language: en
-model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen | <custom_presets key>
+model_preset: auto   # auto | free | antigravity | claude | codex | cursor | kiro | mixed | qwen
 
 # Optional per-agent overrides; they win over the preset
 agents:
   backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
-- `mixed` 让编排器、architecture、QA、PM 和 docs 使用 Claude，实现类角色使用 Codex `gpt-6.1-terra`，因此需要同时具备 Claude Code 和 Codex CLI。
+- `mixed` 让 architecture、QA、PM 和 docs 使用 Claude，实现类角色使用 Codex `gpt-6.1-terra`，因此需要同时具备 Claude Code 和 Codex CLI。
 - `free` 通过 FreeLLMAPI 网关路由，需要 `FREELLM_API_KEY` 以及一个正在运行的服务器。
 - `kiro` 不在安装器菜单中，需要在配置文件里设置。
 - `oma doctor --profile` 会输出每个角色解析后的模型。

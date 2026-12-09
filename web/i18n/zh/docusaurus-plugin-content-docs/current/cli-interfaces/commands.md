@@ -551,7 +551,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-id` | 是 | 智能体类型，取值为以下之一：`orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 是 | 任务说明。可以是内联文本，也可以是文件路径。 |
 | `session-id` | 是 | 会话标识符（格式：`session-YYYYMMDD-HHMMSS`） |
 
@@ -756,7 +756,7 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 
 ### goal set（设置目标） {#goal-set}
 
-为处于活动状态的持久化工作流（oma-mode、orchestrate、ultrawork、work、ralph）附加目标契约。契约由持久化模式的 Stop 钩子以机械方式强制执行，是否完成不再由模型自行判断。
+为处于活动状态的持久化工作流（oma-mode、ultrawork、work）附加目标契约。契约由持久化模式的 Stop 钩子以机械方式强制执行，是否完成不再由模型自行判断。
 
 ```text
 oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
@@ -1201,7 +1201,7 @@ flowchart TD
 
 ```bash
 # Test what keyword-detector injects for a given prompt (Claude)
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a Bash pre_tool block (Claude): scm-guard denies staging a likely-secret file

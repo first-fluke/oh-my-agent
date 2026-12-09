@@ -13,7 +13,7 @@ Une compétence est un ensemble de connaissances de domaine situé dans `.agents
 
 ### Workflow {#workflow}
 
-Un workflow est un processus en plusieurs étapes défini dans `.agents/workflows/<name>.md`. Vous le démarrez avec sa commande slash, par exemple `/plan` ou `/orchestrate` ; lorsque le hook de détection par mots-clés est activé, une phrase de déclenchement correspondante peut aussi l’injecter. Les workflows coordonnent une ou plusieurs compétences et agents. Voir [Workflows](../core-concepts/workflows.md) et [Choisir une compétence ou un workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
+Un workflow est un processus en plusieurs étapes défini dans `.agents/workflows/<name>.md`. Vous le démarrez avec sa commande slash, par exemple `/plan` ou `/work` ; lorsque le hook de détection par mots-clés est activé, une phrase de déclenchement correspondante peut aussi l’injecter. Les workflows coordonnent une ou plusieurs compétences et agents. Voir [Workflows](../core-concepts/workflows.md) et [Choisir une compétence ou un workflow](../core-concepts/workflows.md#choosing-a-skill-or-workflow).
 
 ### Définition d’agent {#agent-definition}
 
@@ -33,7 +33,7 @@ Le preset de modèles est la valeur `model_preset` de `.agents/oma-config.yaml`.
 
 ### Workflow persistant {#persistent-workflow}
 
-Un workflow persistant continue de s’exécuter d’un tour à l’autre jusqu’à ce que son travail soit terminé ou que vous le désactiviez. Les workflows persistants sont `/oma-mode`, `/orchestrate`, `/work`, `/ultrawork` et l’alias obsolète `/ralph`, et seule une invocation explicite active le mode persistant. Tant que l’un d’eux est actif, un hook réinjecte `[OMA PERSISTENT MODE: ...]` à chaque prompt, et le hook Stop empêche la session de se terminer jusqu’à ce qu’une limite de renforcement ou un délai d’inactivité soit atteint. Dites `workflow done` pour le désactiver. Voir [Mécanique du mode persistant](../core-concepts/workflows.md#persistent-mode-mechanics).
+Un workflow persistant continue de s’exécuter d’un tour à l’autre jusqu’à ce que son travail soit terminé ou que vous le désactiviez. Les workflows persistants sont `/oma-mode`, `/work` et `/ultrawork`, et seule une invocation explicite active le mode persistant. Tant que l’un d’eux est actif, un hook réinjecte `[OMA PERSISTENT MODE: ...]` à chaque prompt, et le hook Stop empêche la session de se terminer jusqu’à ce qu’une limite de renforcement ou un délai d’inactivité soit atteint. Dites `workflow done` pour le désactiver. Voir [Mécanique du mode persistant](../core-concepts/workflows.md#persistent-mode-mechanics).
 
 ### Porte d’arrêt {#stop-gate}
 
@@ -98,7 +98,7 @@ Un fournisseur de capacité est l’outil ou le service externe qu’OMA utilise
 
 ### Plan {#plan}
 
-Un plan est le découpage des tâches lisible par machine situé dans `.agents/results/plan-<sessionId>.json`, rédigé par `/plan` et consommé par `/orchestrate` et `/work` ; `/orchestrate` en crée un lorsqu’aucun plan exploitable n’existe. Chaque tâche indique son agent, son workspace, ses dépendances, ses critères d’acceptation et les contrôles requis, et les enregistrements d’exécution prennent un instantané de ce contrat. Il n’a aucun rapport avec la résolution des modèles par agent qu’affiche `oma doctor --profile`, que certaines pages appellent un plan hérité. Voir [/plan](../core-concepts/workflows.md#plan) et [Démarrer une exécution native](../guide/agent-results-and-resume.md#start-a-native-run).
+Un plan est le découpage des tâches lisible par machine situé dans `.agents/results/plan-<sessionId>.json`, rédigé par `/plan` et consommé par `/work` ; `/work` en crée un lorsqu’aucun plan exploitable n’existe. Chaque tâche indique son agent, son workspace, ses dépendances, ses critères d’acceptation et les contrôles requis, et les enregistrements d’exécution prennent un instantané de ce contrat. Il n’a aucun rapport avec la résolution des modèles par agent qu’affiche `oma doctor --profile`, que certaines pages appellent un plan hérité. Voir [/plan](../core-concepts/workflows.md#plan) et [Démarrer une exécution native](../guide/agent-results-and-resume.md#start-a-native-run).
 
 ### SSOT {#ssot}
 

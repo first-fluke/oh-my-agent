@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parametr | Wymagany | Opis |
 |-----------|----------|-------------|
-| `agent-id` | Tak | Kanoniczna rola dispatchu: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` lub `explore` |
+| `agent-id` | Tak | Kanoniczna rola dispatchu: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` lub `explore` |
 | `prompt` | Tak | Opis zadania (ciąg w cudzysłowie albo ścieżka do pliku promptu) |
 | `session-id` | Tak | Grupuje agentów pracujących nad tą samą funkcją. Format: `session-YYYYMMDD-HHMMSS` albo dowolny unikatowy ciąg. |
 | `options` | Nie | Zobacz tabelę opcji poniżej |
@@ -157,6 +157,27 @@ Gdy `oma agent spawn` ustala, którego CLI użyć:
 | 3 | Domyślne wartości agenta aktywnego `model_preset` | wyszukiwanie presetu dla roli agenta |
 
 Flaga `--vendor` zawsze wygrywa. Jeśli nie podano flagi, system sprawdza nadpisania `agents:`, następnie domyślne wartości presetu, a potem skonfigurowane CLI zapasowe. Przy `model_preset: auto` model dostarczają natywne ustawienia bieżącego runtime'u.
+
+---
+
+## W Orca {#inside-orca}
+
+W [Orca](https://github.com/stablyai/orca) oma zachowuje treść przebiegu (role, plany, reguły przeglądu i sędziego, potwierdzenia dowodów), a Orca uruchamia workery. Sesja liczy się jako sesja Orca, gdy jej środowisko zawiera `ORCA_CLI_COMMAND` albo `ORCA_TERMINAL_HANDLE`; Orca ustawia je dla każdego uruchamianego agenta. Żaden klucz konfiguracji oma nie wybiera tej ścieżki.
+
+| Co | Poza Orcą | W Orca |
+|---|---|---|
+| Dispatch | Natywny subagent, gdy dostawca się zgadza, w przeciwnym razie `oma agent spawn` | Każdy agent jest workerem Orca: `orca orchestration worker-start --agent <vendor>`, z `--model` i `--effort`, gdy konfiguracja przypina model. Rolę może wykonać dowolny dostawca zainstalowany w Orca |
+| Stan zadań | Pliki `task-board-*.md` i `progress-*.md` | Zadania Orca tworzone przez `orca orchestration task-create --deps` |
+| Oczekiwanie | Powiadomienia o ukończeniu albo odpytywanie `oma agent status` i plików postępu | Koordynator kończy turę; Orca budzi go, gdy worker wyśle `worker_done` albo zada pytanie. Bez odpytywania |
+| Podgląd na żywo | `oma dashboard` | Własna lista workerów Orca |
+| Dowody | Potwierdzenia `oma agent begin`/`verify`/`finish` | Bez zmian. Każdy worker sam uruchamia te polecenia, a potwierdzenie zapisuje dostawcę workera |
+| Recenzenci tylko do odczytu | `oma agent spawn --read-only` | Tylko przez instrukcję: specyfikacja workera mówi „do not edit files” |
+| Limity kosztu i czasu | `session.quota_cap`, `session.execution` | Nie są stosowane. Oba liczą tylko uruchomienia `oma agent spawn` |
+| Harmonogramy | `oma schedule` | `orca automations`; `oma schedule` wypisuje wskazówkę, która tam odsyła |
+
+Dwie rzeczy pozostają w Orca przy `oma agent spawn`: listy robocze `oma agent batch` oraz agenci pod `model_preset: free`, ponieważ routing FreeLLMAPI istnieje tylko w ścieżce spawn.
+
+Agent odczytuje procedurę workerów z `orca skills get orchestration` w czasie działania, więc podąża za zainstalowaną wersją Orca. Sama reguła znajduje się w `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
 
 ---
 
@@ -342,5 +363,5 @@ oma dashboard terminal
 - [Monitorowanie w dashboardzie](../guide/dashboard-monitoring.md)
 - [Przewodnik po projekcie wieloagentowym](../guide/multi-agent-project.md)
 - [Modele per agent](../guide/per-agent-models.md)
-- [Workflow /orchestrate](./workflows.md#orchestrate)
+- [Workflow /work](./workflows.md#work)
 - [Referencja poleceń CLI](../cli-interfaces/commands.md)

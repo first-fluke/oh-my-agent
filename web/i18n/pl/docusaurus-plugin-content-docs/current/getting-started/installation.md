@@ -111,13 +111,12 @@ Po instalacji sprawdź listę wybranych umiejętności i raport dostępności wo
 
 ### Workflowy wymagające umiejętności spoza presetu {#workflows-that-need-skills-outside-a-preset}
 
-Każdy preset kopiuje definicje workflowów i agentów. Polecenia i prompty są udostępniane wyłącznie dla workflowów, których wymagane umiejętności są dostępne. Przykładowo świeża instalacja presetu `frontend` pozostawia `/docs` niedostępne, ponieważ brakuje w niej `oma-docs`, natomiast `/orchestrate`, `/work` i `/ultrawork` są dostępne: umiejętności PM, QA i orchestration z presetu spełniają ich wymagania wejściowe. Instalator zgłasza brakującą umiejętność bez przełączania na `all`.
+Każdy preset kopiuje definicje workflowów i agentów. Polecenia i prompty są udostępniane wyłącznie dla workflowów, których wymagane umiejętności są dostępne. Przykładowo świeża instalacja presetu `frontend` pozostawia `/docs` niedostępne, ponieważ brakuje w niej `oma-docs`, natomiast `/work` i `/ultrawork` są dostępne: umiejętności PM, QA i orchestration z presetu spełniają ich wymagania wejściowe. Instalator zgłasza brakującą umiejętność bez przełączania na `all`.
 
 | Workflow | Wymagane umiejętności wejściowe | Presety, które je zawierają |
 |----------|----------------------------------|-----------------------------|
-| `/oma-mode`, `/ralph` | brak | każdy preset |
+| `/oma-mode` | brak | każdy preset |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -129,7 +128,7 @@ Każdy preset kopiuje definicje workflowów i agentów. Polecenia i prompty są 
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | każdy preset |
 
-Referencje specyficzne dla gałęzi wykonania pozostają doradcze. Przykładowo `/convert` wybiera narzędzia PDF, HWP albo wideo po zbadaniu danych wejściowych; `/ralph` i `/ultrawork` mogą potrzebować `oma-refactor` na gałęzi refaktoryzacji. Takie referencje nie są bezwarunkowymi wymaganiami wejściowymi.
+Referencje specyficzne dla gałęzi wykonania pozostają doradcze. Przykładowo `/convert` wybiera narzędzia PDF, HWP albo wideo po zbadaniu danych wejściowych; `/oma-mode` i `/ultrawork` mogą potrzebować `oma-refactor` na gałęzi refaktoryzacji. Takie referencje nie są bezwarunkowymi wymaganiami wejściowymi.
 
 Uruchom `oma doctor`, aby zdiagnozować brakujące lub nieprawidłowe manifesty. Aby dodać brakującą umiejętność, uruchom `oma install` i wybierz **Select individually**. Po naprawieniu manifestu uruchom `oma link`, aby odświeżyć udostępnianie workflowów; ponowna instalacja również je odświeża. Dla globalnej instalacji OMA użyj pasującego zakresu `--global`. Istniejące polecenia użytkownika są zachowywane przy usuwaniu niedostępnych poleceń OMA.
 
@@ -142,7 +141,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-Wpisy domenowe zawierają 9 umiejętności frontendowych, 6 bezpieczeństwa albo 8 badawczych oraz pasujący zestaw natywnych agentów. Ich bootstrap sesji przekazuje ten preset do instalatora runtime'u. Współdzielona konfiguracja runtime'u i istniejące zainstalowane umiejętności działają zgodnie z opisanym wyżej zachowaniem instalatora. Wpis `oma` zachowuje pełną wtyczkę. Te same korzenie domenowe są zadeklarowane w wygenerowanym katalogu marketplace'u Codex oraz w katalogach Grok Build i ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` na wygenerowanym drzewie albo na archiwum wydania `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode i Kimi Code (`/plugins install`) czytają własne wygenerowane manifesty; zobacz [Hosty wtyczek kompatybilne z Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts), aby sprawdzić dokładne kroki dla każdego hosta.
+Wpisy domenowe zawierają umiejętności frontendowe, bezpieczeństwa albo badawcze oraz pasujący zestaw natywnych agentów. Ich bootstrap sesji przekazuje ten preset do instalatora runtime'u. Współdzielona konfiguracja runtime'u i istniejące zainstalowane umiejętności działają zgodnie z opisanym wyżej zachowaniem instalatora. Wpis `oma` zachowuje pełną wtyczkę. Te same korzenie domenowe są zadeklarowane w wygenerowanym katalogu marketplace'u Codex oraz w katalogach Grok Build i ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` na wygenerowanym drzewie albo na archiwum wydania `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode i Kimi Code (`/plugins install`) czytają własne wygenerowane manifesty; zobacz [Hosty wtyczek kompatybilne z Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts), aby sprawdzić dokładne kroki dla każdego hosta.
 
 Przypięte zadania CI hostów rejestrują lokalny marketplace na świeżych runnerach, instalują wpisy domenowe i sprawdzają wynikowy inwentarz. Te kontrole działają bez wywołań modeli. Poświadczenia runtime'u, zewnętrzni dostawcy oraz pierwsze udane zadanie nadal wymagają własnej weryfikacji. Kontrole wydań wymagają również, aby oba manifesty w każdym korzeniu domenowym odpowiadały wersji CLI i miały moduł aktualizacji wersji Release Please.
 
@@ -322,13 +321,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### Referencja pól {#field-reference}
@@ -336,8 +328,8 @@ agents:
 | Pole | Typ | Wymagane | Opis |
 |-------|------|----------|-------------|
 | `language` | string | Tak | Kod języka odpowiedzi. Obsługuje en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
-| `model_preset` | string | Tak | Aktywny klucz [presetu modeli](./glossary.md#model-preset). `auto` podąża za bieżącym runtime'em; stałe klucze to `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` i `mixed`. Prawidłowe są także niestandardowe klucze presetów. Zobacz [Modele per agent](../guide/per-agent-models.md). |
-| `agents` | map | Nie | Nadpisania modeli per rola; `agents.default` zawiera `cli` (zapasowe CLI dla `oma agent spawn`, gdy jawne ustawienia agenta i wybrany preset nie rozstrzygną dostawcy) oraz domyślne `effort`, `thinking` i `memory`. |
+| `model_preset` | string | Tak | Aktywny klucz [presetu modeli](./glossary.md#model-preset). `auto` podąża za bieżącym runtime'em; stałe klucze to `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` i `mixed`. Zobacz [Modele per agent](../guide/per-agent-models.md). |
+| `agents` | map | Nie | Nadpisania modeli per rola; `agents.default` zawiera `cli` (odczytywane tylko przez `oma agent spawn`: dostawca uruchamiany, gdy runtime jest nieznany) oraz domyślne `effort`, `thinking` i `memory`. |
 | `providers` | map | Nie | Dostawcy możliwości: `code_intelligence` (`serena` albo `gortex`), `code_intelligence_guard` (`block` albo `off`), `docs` (`context7`), `web` (`native` albo `brave`) oraz `semantic_memory` (`agentmemory`, `honcho` albo `none`); ich sekcje poświadczeń (`brave`, `exa`, `honcho`); oraz nazwani dostawcy LLM, tacy jak `free` (brama FreeLLMAPI używana przez `model_preset: free`). Klucze API przechowuj w zmiennych środowiskowych. |
 | `date_format` | string | Nie | Format znacznika czasu (`ISO`, `US`, `EU`). Domyślnie: `ISO`. |
 | `timezone` | string | Nie | Identyfikator strefy czasowej (np. `Asia/Seoul`). Pominięte wartości używają strefy czasowej systemu hosta. |
@@ -345,7 +337,6 @@ agents:
 | `telemetry` | boolean | Nie | Zgoda na telemetrię dostawcy. Domyślnie: `false`. |
 | `agents` | map | Nie | Częściowe nadpisania per agent (tylko obiektowy `AgentSpec`). Są płytko scalane z domyślnymi wartościami presetu. |
 | `models` | map | Nie | Zdefiniowane przez użytkownika slugi modeli, wcześniej przechowywane w `models.yaml`. |
-| `custom_presets` | map | Nie | Presety zdefiniowane przez użytkownika. Obsługują `extends:` dla częściowego dziedziczenia z wbudowanego presetu. |
 | `mcp.devtools_browsers` | list | Nie | Przeglądarki dla DevTools MCP: `aside`, `chrome`, `ego` lub `firefox`. Pominięcie zachowuje istniejącą konfigurację; `[]` jawnie wyłącza serwer przeglądarki. |
 | `serena.mode` | string | Nie | `bridge` współdzieli serwer Serena projektu i jest domyślne; `stdio` wybiera jeden proces na sesję. |
 | `serena.auto_update` | boolean | Nie | Czy `oma update` aktualizuje Serenę. Domyślnie: `true`. |
@@ -354,7 +345,7 @@ agents:
 
 ### Rozstrzyganie dostawcy {#vendor-resolution}
 
-Podczas uruchamiania agenta CLI rozstrzyga ustawienia w tej kolejności: `agents.<id>`, wybrany `model_preset`, zapasowa konfiguracja orkiestratora presetu, a następnie `agents.default.cli`. Przy `model_preset: auto` model dostarcza natywna konfiguracja bieżącego runtime'u; nieznany runtime przechodzi do `agents.default.cli`. Pełną macierz opisano w [Modelach per agent](../guide/per-agent-models.md).
+Podczas uruchamiania agenta CLI rozstrzyga ustawienia w dwóch krokach: `agents.<id>`, a potem runtime (`model_preset: auto`) albo wpis wybranego wbudowanego presetu dla danej roli. Rola, której preset nie wymienia, podąża za runtime'em. Przy `model_preset: auto` model dostarcza natywna konfiguracja bieżącego runtime'u; nieznany runtime przechodzi do `agents.default.cli`. Pełną macierz opisano w [Modelach per agent](../guide/per-agent-models.md).
 
 ---
 

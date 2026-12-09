@@ -254,7 +254,7 @@ Các tín hiệu sau cho thấy lỗi cần vượt khỏi vòng lặp debug chu
 
 ### Tín hiệu 1: đã thử cùng bản sửa hai lần
 
-Nếu workflow đề xuất một bản sửa, áp dụng nó, và cùng lỗi đó lại tái diễn, thì vấn đề sâu hơn chẩn đoán ban đầu. Hãy đánh giá lại nguyên nhân. Nếu các phương án thay thế đáng thử và ngân sách phục hồi hiện có cho phép, dùng **Exploration Loop** trong workflow đang chạy (ultrawork, orchestrate, work):
+Nếu workflow đề xuất một bản sửa, áp dụng nó, và cùng lỗi đó lại tái diễn, thì vấn đề sâu hơn chẩn đoán ban đầu. Hãy đánh giá lại nguyên nhân. Nếu các phương án thay thế đáng thử và ngân sách phục hồi hiện có cho phép, dùng **Exploration Loop** trong workflow đang chạy (ultrawork, work):
 
 - Tạo 2 đến 3 giả thuyết thay thế cho nguyên nhân gốc.
 - Cô lập từng thí nghiệm và bảo toàn baseline, bằng chứng của nó cũng như công việc không liên quan.
@@ -262,7 +262,7 @@ Nếu workflow đề xuất một bản sửa, áp dụng nó, và cùng lỗi �
 
 ### Tín hiệu 2: nguyên nhân gốc xuyên nhiều lĩnh vực
 
-Lỗi ở frontend do một thay đổi backend gây ra, còn thay đổi backend đó lại do database schema migration gây ra. Khi nguyên nhân gốc vượt qua ranh giới domain, hãy nâng cấp lên `/work` hoặc `/orchestrate` để gọi các domain agent liên quan.
+Lỗi ở frontend do một thay đổi backend gây ra, còn thay đổi backend đó lại do database schema migration gây ra. Khi nguyên nhân gốc vượt qua ranh giới domain, hãy nâng cấp lên `/work` để gọi các domain agent liên quan.
 
 **Ví dụ:** Frontend hiển thị “undefined” cho tên user; backend trả null ở `user.display_name`; migration thêm column nhưng row cũ có NULL. Cần backfill database, null handling ở backend và fallback ở frontend.
 

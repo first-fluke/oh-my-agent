@@ -1,11 +1,11 @@
 ---
 title: Giới thiệu
-description: Tổng quan toàn diện về oh-my-agent, framework điều phối đa agent biến trợ lý lập trình AI thành đội ngũ kỹ thuật chuyên biệt với 32 gói skill, 12 định nghĩa subagent, cơ chế tải skill lũy tiến và khả năng di chuyển giữa các IDE.
+description: Tổng quan toàn diện về oh-my-agent, framework điều phối đa agent biến trợ lý lập trình AI thành đội ngũ kỹ thuật chuyên biệt với các gói skill, định nghĩa subagent, cơ chế tải skill lũy tiến và khả năng di chuyển giữa các IDE.
 ---
 
 # Giới thiệu
 
-oh-my-agent là framework điều phối đa agent dành cho IDE và công cụ CLI có AI. Thay vì dựa vào một trợ lý AI duy nhất cho mọi việc, oh-my-agent phân phối công việc qua 32 gói skill và 13 vai trò dispatch chuẩn. Mười hai tệp định nghĩa subagent được kiểm soát trong repository cung cấp các persona có thể tái sử dụng cho triển khai, review, lập kế hoạch, gỡ lỗi, tài liệu, nghiên cứu và hạ tầng. `research-explorer.md` ánh xạ tới vai trò chuẩn `explore`; `orchestrator` là vai trò điều phối ở runtime và không có tệp định nghĩa riêng.
+oh-my-agent là framework điều phối đa agent dành cho IDE và công cụ CLI có AI. Thay vì dựa vào một trợ lý AI duy nhất cho mọi việc, oh-my-agent phân phối công việc qua các gói skill và các vai trò dispatch chuẩn. Các tệp định nghĩa subagent được kiểm soát trong repository, mỗi vai trò một tệp, cung cấp các persona có thể tái sử dụng cho triển khai, review, lập kế hoạch, gỡ lỗi, tài liệu, nghiên cứu và hạ tầng. `research-explorer.md` ánh xạ tới vai trò chuẩn `explore`.
 
 OMA cung cấp các kiểm tra cơ học khi bạn gọi chúng hoặc chọn workflow có chứa chúng. `oma verify agent <agent-type>` chạy các kiểm tra cho loại agent đã chọn; `/oma-mode` thêm vòng [judge](./glossary.md#judge) trên các tiêu chí hoàn thành; Stop hook của vendor đang bật ([stop gate](./glossary.md#stop-gate)) có thể giữ workflow mở trong khi các kiểm tra đã cấu hình chạy. Chỉ tải skill không tạo thành điều kiện chấp nhận, và prompt thông thường không tự động chạy mọi cổng kiểm tra của workflow. Hãy dùng tiêu chí chấp nhận của workflow và các tệp kết quả để quyết định việc gì đã hoàn tất.
 
@@ -13,7 +13,7 @@ Toàn bộ hệ thống nằm trong thư mục di động `.agents/` bên trong 
 
 Bắt đầu từ [Chọn cách thiết lập](./choose-setup.md): tải một skill cho một task trong agent hiện tại, chọn skill preset của runtime cho hook và workflow, hoặc cài plugin Claude Code. Việc tải skill tạm thời cung cấp instruction và file hỗ trợ; dependency của CLI, rule dự án và dịch vụ bên ngoài vẫn được nêu rõ. Cài runtime tạo [SSOT](./glossary.md#ssot) và các tích hợp vendor.
 
-Dùng [Quick Start](./quick-start.md) cho task đầu tiên và các kiểm tra đã quan sát. `oma doctor` kiểm tra một bản cài runtime; [Các mặc định quan trọng](./important-defaults.md) giải thích provider và cấu hình của nó. Chuyển sang `/work` hoặc `/orchestrate` khi cần điều phối và các skill được tham chiếu đã được cài.
+Dùng [Quick Start](./quick-start.md) cho task đầu tiên và các kiểm tra đã quan sát. `oma doctor` kiểm tra một bản cài runtime; [Các mặc định quan trọng](./important-defaults.md) giải thích provider và cấu hình của nó. Chuyển sang `/work` khi cần điều phối và các skill được tham chiếu đã được cài.
 
 ---
 
@@ -35,17 +35,17 @@ OMA gán domain cho skill và định tuyến công việc của task tới agen
 
 ---
 
-## Danh mục hiện tại: 32 skill, 12 định nghĩa, 21 workflow
+## Danh mục hiện tại: skill, định nghĩa, workflow
 
 Danh mục tách riêng ba khái niệm dễ nhầm:
 
-- **[Skill](./glossary.md#skill)** là 32 gói kiến thức domain dưới `.agents/skills/*/SKILL.md`. Chúng định tuyến từ ý định trong ngôn ngữ tự nhiên và tải tài nguyên theo từng lớp.
-- **[Định nghĩa agent](./glossary.md#agent-definition)** là 12 tệp dưới `.agents/agents/`. Chúng cung cấp persona subagent theo vendor và tham chiếu tới một hoặc nhiều skill.
-- **[Workflow](./glossary.md#workflow)** là 21 định nghĩa quy trình dưới `.agents/workflows/`. Năm workflow là [liên tục](./glossary.md#persistent-workflow) (`oma-mode`, `orchestrate`, `work`, `ultrawork` và `ralph`); các workflow còn lại chạy tới báo cáo rồi không giữ chế độ liên tục.
+- **[Skill](./glossary.md#skill)** là các gói kiến thức domain dưới `.agents/skills/*/SKILL.md`. Chúng định tuyến từ ý định trong ngôn ngữ tự nhiên và tải tài nguyên theo từng lớp.
+- **[Định nghĩa agent](./glossary.md#agent-definition)** là các tệp dưới `.agents/agents/`. Chúng cung cấp persona subagent theo vendor và tham chiếu tới một hoặc nhiều skill.
+- **[Workflow](./glossary.md#workflow)** là các định nghĩa quy trình dưới `.agents/workflows/`. `oma-mode`, `work` và `ultrawork` là workflow [liên tục](./glossary.md#persistent-workflow); các workflow còn lại chạy tới báo cáo rồi không giữ chế độ liên tục.
 
 Các phần dưới đây giữ lại danh mục skill chi tiết. Khi tên hoặc mô tả thay đổi, frontmatter của `SKILL.md` đang chạy là nguồn có thẩm quyền.
 
-Mười hai tệp định nghĩa được kiểm soát bao phủ 13 vai trò runtime thông qua alias: `research-explorer.md` ánh xạ tới `explore`, còn `orchestrator` chỉ tồn tại ở runtime. Các tệp định nghĩa còn lại ánh xạ tới những vai trò được nêu trong [Agents](../core-concepts/agents.md).
+Các tệp định nghĩa được kiểm soát bao phủ các vai trò runtime, mỗi vai trò một tệp: `research-explorer.md` ánh xạ tới `explore`, còn các tệp định nghĩa còn lại ánh xạ tới những vai trò được nêu trong [Agents](../core-concepts/agents.md).
 
 ### Ý tưởng, kiến trúc và lập kế hoạch
 
@@ -163,11 +163,11 @@ Mọi thứ oh-my-agent cần đều nằm trong thư mục `.agents/`:
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # 32 skill directories + _shared resources
+├── skills/           # Skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
 │   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # 21 workflow definitions
-├── agents/           # 12 subagent definitions
+├── workflows/        # Workflow definitions
+├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
 ├── results/          # Plans (plan-{sessionId}.json) and agent results
@@ -210,7 +210,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -221,7 +221,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Nguồn: `.agents/hooks/core/keyword-detector.ts` (bỏ qua slash command, khớp tên mode tường minh), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` và các tệp workflow dưới `.agents/workflows/`. Không phải workflow nào cũng có mọi cổng kiểm tra: `/orchestrate` chạy verify script, `/review` chạy QA review, còn `/oma-mode` thêm [judge](./glossary.md#judge).
+Nguồn: `.agents/hooks/core/keyword-detector.ts` (bỏ qua slash command, khớp tên mode tường minh), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` và các tệp workflow dưới `.agents/workflows/`. Không phải workflow nào cũng có mọi cổng kiểm tra: `/work` chạy verify script, `/review` chạy QA review, còn `/oma-mode` thêm [judge](./glossary.md#judge).
 
 ---
 
@@ -262,12 +262,12 @@ HUD được cung cấp bởi `.claude/hooks/hud.ts`, dùng tính năng hook `st
 
 ## Tự động phát hiện
 
-Một lệnh slash sẽ khởi động workflow. Với yêu cầu thông thường, hệ thống hook của oh-my-agent quét input theo các bảng từ khóa trong `.agents/hooks/core/triggers.json` (được inline vào binary `oma` và dùng chung cho mọi vendor), hỗ trợ 11 ngôn ngữ (English, Korean, Japanese, Chinese, Spanish, French, German, Portuguese, Russian, Dutch, Polish).
+Một lệnh slash sẽ khởi động workflow. Với yêu cầu thông thường, hệ thống hook của oh-my-agent quét input theo các bảng từ khóa trong `.agents/hooks/core/triggers.json` (được inline vào binary `oma` và dùng chung cho mọi vendor), hỗ trợ English, Korean, Japanese, Chinese, Spanish, French, German, Portuguese, Russian, Dutch và Polish.
 
 - **Gợi ý skill** (ví dụ “run a security audit”) → skill injector nêu tối đa ba skill phù hợp; ghi chú này mang tính tham khảo và không khởi động workflow nào
-- **Workflow liên tục** (`oma-mode`, `orchestrate`, `work`, `ultrawork`, `ralph`) → chỉ khởi động từ văn bản thường khi prompt dùng tên tường minh của workflow đó (ví dụ `ultrawork: add rate limiting`)
+- **Workflow liên tục** (`oma-mode`, `work`, `ultrawork`) → chỉ khởi động từ văn bản thường khi prompt dùng tên tường minh của workflow đó (ví dụ `ultrawork: add rate limiting`)
 - **Mọi workflow khác** → chỉ khởi động từ `/command` của nó
-- **Input mang tính thông tin** (ví dụ “what is orchestrate?”) → bị lọc, không kích hoạt workflow
+- **Input mang tính thông tin** (ví dụ “what is ultrawork?”) → bị lọc, không kích hoạt workflow
 - **`/command` rõ ràng** → hook bỏ qua detection để tránh trùng lặp
 - **Workflow liên tục đang hoạt động** bơm lại context ở mỗi message cho tới khi bạn nói “workflow done”
 
@@ -300,7 +300,7 @@ Thư mục `.agents/` vẫn là nguồn sự thật. Việc cài đặt link ho�
 ## Tiếp theo
 
 - **[Cài đặt](./installation.md)**: Ba phương pháp cài đặt, preset, thiết lập CLI và xác minh
-- **[Các agent](/docs/core-concepts/agents)**: Tìm hiểu sâu 32 skill, 13 vai trò dispatch và chính sách ủy quyền và làm rõ
+- **[Các agent](/docs/core-concepts/agents)**: Tìm hiểu sâu các skill, các vai trò dispatch và chính sách ủy quyền và làm rõ
 - **[Skill](/docs/core-concepts/skills)**: Giải thích kiến trúc hai lớp
-- **[Các workflow](/docs/core-concepts/workflows)**: Toàn bộ 21 workflow cùng trigger và phase
+- **[Các workflow](/docs/core-concepts/workflows)**: Toàn bộ workflow cùng trigger và phase
 - **[Hướng dẫn sử dụng](/docs/guide/usage)**: Ví dụ thực tế từ task đơn lẻ tới orchestration đầy đủ

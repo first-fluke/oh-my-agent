@@ -12,7 +12,7 @@ oh-my-agent bổ sung một lớp do repository sở hữu quanh các CLI agent 
 OMA phù hợp khi bạn cần một hoặc nhiều điều sau:
 
 - **Nhiều host hoặc vendor agent.** `model_preset: auto` dùng cấu hình native của runtime hiện tại. Preset cố định và preset tùy chỉnh có thể định tuyến role tới vendor khác; `oma agent spawn` xử lý dispatch không native.
-- **Workflow team có thể lặp lại.** `/oma-mode` nhận một mục tiêu, chọn route và để một judge độc lập kiểm tra kết quả, `/work` lập plan, build và review một tính năng đa lĩnh vực, `/ultrawork` thêm một lượt review cô lập ở mọi giai đoạn, còn `/orchestrate` chạy một plan đã có với xác minh theo từng task.
+- **Workflow team có thể lặp lại.** `/oma-mode` nhận một mục tiêu, chọn route và để một judge độc lập kiểm tra kết quả, `/work` tải hoặc viết plan, build song song một tính năng đa lĩnh vực với xác minh theo từng task rồi review, còn `/ultrawork` thêm một lượt review cô lập ở mọi giai đoạn.
 - **Instruction do repository sở hữu.** Skill, workflow, rule và định nghĩa agent nằm cạnh mã nguồn. `oma link` chiếu các tệp đã chọn sang định dạng của vendor được hỗ trợ.
 - **Kiểm tra cơ học và kết quả bền vững.** Lần chạy agent có thể ghi receipt status và result có cấu trúc, còn `oma verify agent <agent-type>` và `oma docs verify` cung cấp các kiểm tra rõ ràng.
 
@@ -30,7 +30,7 @@ Chạy `oma verify agent <agent-type> --workspace <path>` khi muốn kiểm tra 
 
 Hook chỉ có thể kích hoạt workflow khi tích hợp host liên quan được bật. Host thực hiện định tuyến skill native, còn định tuyến workflow tuân theo workflow hoặc hook đã chọn; prompt thông thường không đảm bảo một skill hay gate cụ thể sẽ chạy.
 
-Các điều khiển điều phối tùy chọn được ghi trong [session quota cap](../guide/configuration-reference.md#session-quota-caps), [vòng retry và exploration của `/orchestrate`](../core-concepts/workflows.md#orchestrate) và [workspace assignment](../core-concepts/parallel-execution.md#workspace-aware-pattern).
+Các điều khiển điều phối tùy chọn được ghi trong [session quota cap](../guide/configuration-reference.md#session-quota-caps), [vòng retry và exploration của `/work`](../core-concepts/workflows.md#work) và [workspace assignment](../core-concepts/parallel-execution.md#workspace-aware-pattern).
 
 ## Đánh đổi trong thực tế {#the-practical-trade-off}
 
@@ -43,5 +43,5 @@ Xem thảo luận định vị ban đầu tại [issue #155](https://github.com/
 - [Quick Start](./quick-start.md): cài đặt, kiểm tra thiết lập và chạy một task có phạm vi
 - [Important Defaults](./important-defaults.md): những gì installer bật sẵn và cách thay đổi
 - [Cài đặt](./installation.md#presets): chọn skill preset bao quát các workflow bạn định dùng
-- [Các workflow](../core-concepts/workflows.md): khi nào dùng `/oma-mode`, `/work`, `/ultrawork` và `/orchestrate`
+- [Các workflow](../core-concepts/workflows.md): khi nào dùng `/oma-mode`, `/work` và `/ultrawork`
 - [Troubleshooting](../guide/troubleshooting.md): cách khắc phục sự cố cài đặt, vendor và hook

@@ -17,6 +17,8 @@ oh-my-agent proporciona dos dashboards en tiempo real para monitorear la activid
 
 Ambos dashboards observan de forma predeterminada `.agents/state/memories/` bajo el directorio actual. Pasa `--project-root <path>` para observar otro proyecto, o establece `MEMORIES_DIR` cuando los archivos de coordinación estén en otro lugar. El dashboard no recurre automáticamente a `.serena/memories/`.
 
+Dentro de [Orca](https://github.com/stablyai/orca), los agentes se ejecutan como workers de Orca y no escriben archivos `progress-*`, así que estos dashboards no tienen nada que mostrar sobre ellos. Usa la lista de workers de Orca (consulta [Dentro de Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Dashboard de terminal
 
 ```bash
@@ -72,7 +74,7 @@ Para los flujos multiagente, la configuración recomendada usa tres paneles de t
 
 | Panel | Ejecuta | Propósito |
 |:------|:--------|:----------|
-| 1. Agente principal | Tu CLI host (`claude`, `codex`, `agy`, `qwen`, etc.) y después `/orchestrate` o `/work` | Dirigir el flujo |
+| 1. Agente principal | Tu CLI host (`claude`, `codex`, `agy`, `qwen`, etc.) y después `/work` | Dirigir el flujo |
 | 2. Dashboard | `oma dashboard terminal` (u `oma dashboard web`) | Observar el progreso de forma pasiva; se actualiza sin interacción |
 | 3. Comandos ad hoc | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Consultar el estado de los agentes, ejecutar verificaciones, ver estadísticas o depurar problemas |
 
@@ -86,7 +88,7 @@ Los dashboards leen del directorio `.agents/state/memories/`. Los agentes y los 
 
 | Patrón de archivo | Creado por | Contenido |
 |:-------------|:----------|:---------|
-| `orchestrator-session.md` | Paso 2 de `/orchestrate` | ID de sesión, hora de inicio, estado (RUNNING/COMPLETED/FAILED), versión del flujo |
+| `orchestrator-session.md` | Paso 2 de `/work` | ID de sesión, hora de inicio, estado (RUNNING/COMPLETED/FAILED), versión del flujo |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Metadatos de sesión, progreso por fase y resumen de la solicitud del usuario |
 | `task-board.md` | Flujos de orquestación | Tabla Markdown con asignaciones de agentes, estados y tareas |
 | `progress-{agent}-{task}-{run}-{session}.md` | Cada agente generado | Entradas `## Turn N` añadidas al final: qué hizo el agente, estado actual y archivos modificados |

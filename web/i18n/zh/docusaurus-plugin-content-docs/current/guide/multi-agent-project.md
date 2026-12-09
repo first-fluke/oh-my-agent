@@ -28,10 +28,9 @@ description: 协调跨前端、后端、数据库、移动端和 QA 的多个领
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ flowchart LR
 5. **与用户审查计划**：展示完整计划供确认。没有用户明确批准，工作流不会继续。
 6. **保存计划**：将批准的计划写入 `.agents/results/plan-{sessionId}.json`，并在记忆中记录摘要。
 
-输出的 `.agents/results/plan-{sessionId}.json` 是 `/work` 和 `/orchestrate` 的输入。
+输出的 `.agents/results/plan-{sessionId}.json` 是 `/work` 的输入。
 
-### 步骤 2：/work 或 /orchestrate，执行 {#step-2-work-or-orchestrate-for-execution}
-
-你有两条执行路径：
-
-| 方面 | /work | /orchestrate |
-|:-------|:-----------|:-------------|
-| **交互方式** | 交互式（用户在每个阶段确认） | 自动化（运行至完成） |
-| **PM 规划** | 内置（步骤 2 运行 PM 智能体） | 有计划时加载，无计划时内联创建 |
-| **用户检查点** | 计划审查后（步骤 3） | 内联计划仍需在扇出前通过审查关卡 |
-| **持久化模式** | 是（完成前不能终止） | 是（完成前不能终止） |
-| **最适用于** | 首次使用、需要监督的复杂项目 | 重复运行、定义明确的任务 |
-
-#### /work：交互式多智能体流水线 {#work-interactive-multi-agent-pipeline}
+### 步骤 2：/work，执行 {#step-2-work-for-execution}
 
 ```text
 /work
 ```
 
-1. 分析用户请求并识别涉及的领域。
-2. 运行 PM 智能体进行任务分解（创建 `plan-{sessionId}.json`）。
-3. 向用户展示计划供确认。**确认前阻塞。**
-4. 按优先级层启动智能体（先层 1、再层 2，依此类推），同一层的任务并行运行。
-5. 通过记忆文件监控智能体进度。
-6. 对所有交付物运行 QA 智能体审查（OWASP Top 10、性能、无障碍、代码质量）。
-7. 如果 QA 发现 CRITICAL 或 HIGH 问题，带着 QA 发现重新启动负责的智能体。每个问题最多重复 2 次。如果同一问题持续存在，激活**探索循环**：生成 2 到 3 个替代方案，在独立工作区使用不同假设提示词启动同类型智能体，QA 对每个评分，采用最佳结果。
-
-#### /orchestrate：自动并行执行 {#orchestrate-automated-parallel-execution}
-
-```text
-/orchestrate
-```
-
-1. 加载 `.agents/results/plan-{sessionId}.json`；没有可用计划时，通过 `/plan` 内联创建计划。
-2. 初始化会话，ID 格式为 `session-YYYYMMDD-HHMMSS`。
-3. 为每个任务选择所需的技能参考资料，并在记忆目录中创建 `orchestrator-session-{sessionId}.md` 和 `task-board-{sessionId}.md`。所选参考资料作为协调者备注记录在其中，启动器不强制执行。
-4. 按优先级层启动智能体，每个智能体获得任务描述、API 契约、上下文及所选参考资料。
-5. 通过宿主完成通知监控进度，或采用有界退避轮询发生变更的 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件。
+1. 加载 `.agents/results/plan-{sessionId}.json`，或最新的 `plan-*.json`。没有可用计划时，用同一个会话 ID 通过 `/plan` 创建；该计划在任何智能体启动前仍要通过 `/plan` 的审查关卡。
+2. 生成会话 ID（`YYYYMMDD-HHmmss`），或复用 `/oma-mode` 等调用方传入的 ID。
+3. 选择每个任务需要的技能参考并记录任务：写入记忆目录中的 `task-board-{sessionId}.md`，在 Orca 会话中则记录为带依赖关系的 Orca Task。所选参考是协调者笔记，启动器不会强制执行。
+4. 按优先级层级调度智能体（先第 1 层，再第 2 层，依此类推），同层任务并行。每个智能体获得任务描述、API 契约、上下文和所选参考。在 Orca 中每个智能体都是 Orca worker；其他情况下，供应商匹配时是原生子智能体，否则使用 `oma agent spawn`。
+5. 等待结果。在 Orca 中，协调者结束本轮，worker 汇报或提问时由 Orca 唤醒。其他情况下使用宿主的完成通知，或以有界退避轮询发生变化的 `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件。
 6. 验证每个完成的智能体：先做机械自检，然后对 backend、frontend、mobile、qa、debug 和 pm 智能体运行 `verify.sh`（其他类型记录为 `SKIP`），再进行 QA 交叉审查。PASS（退出码 0）继续；FAIL（退出码 1）在共享恢复预算（默认每个任务 3 次尝试，含首次尝试）内携带错误上下文重新启动。重试与探索假设共享同一预算；耗尽后任务会报告为 `partial` 或 `failed`。
-7. 收集所有 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件并编译最终报告。
+7. 把 CRITICAL 和 HIGH 发现发回给负责的智能体，最多 5 个修复周期。如果被动修复失败且仍有预算，则运行一轮**探索循环**：在独立工作区中尝试 2-3 种替代方案，由 QA 评分并采用最佳结果。
+8. 收集所有 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 文件并编译最终报告。
+
+`/work` 是持久化工作流：会话试图提前停止时会被送回继续工作，直到运行结束或你说“workflow done”。会话在 Orca 中运行时有哪些变化，参见[在 Orca 中](../core-concepts/parallel-execution.md#inside-orca)。
 
 ### 步骤 3：agent spawn，CLI 级别的智能体管理 {#step-3-agent-spawn-for-cli-level-agent-management}
 
@@ -163,7 +139,7 @@ session-YYYYMMDD-HHMMSS
 - 关联同一目录中的日志文件：`subagent-{session-id}-{agent-id}.log`
 - 在 `.agents/results/parallel-{timestamp}/` 中分组结果
 
-会话 ID 在 `/orchestrate` 的步骤 2 生成，并传递给所有启动的智能体。这确保单次运行的所有智能体、日志和 PID 文件都可以追溯到同一个会话。
+会话 ID 在 `/work` 的步骤 0 生成，并传递给所有启动的智能体。这确保单次运行的所有智能体、日志和 PID 文件都可以追溯到同一个会话。
 
 ---
 
@@ -214,7 +190,7 @@ API 契约是智能体之间的同步机制。契约优先规则意味着：
 
 1. **契约在实现开始前定义。** `/plan` 工作流的步骤 3 产出 API 契约，保存到 `.agents/results/api-contracts/`（持久规范则保存到 `docs/plans/contracts/`）。
 
-2. **每个智能体接收其相关契约作为上下文。** 当 `/orchestrate` 在步骤 3 启动智能体时，每个智能体获得“任务描述、API 契约、相关上下文”。
+2. **每个智能体接收其相关契约作为上下文。** 当 `/work` 在步骤 3 启动智能体时，每个智能体获得“任务描述、API 契约、相关上下文”。
 
 3. **契约定义接口边界。** 一个契约指定：
    - HTTP 方法和路径
@@ -320,7 +296,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. 机械批准计划 {#1-rubber-stamping-the-plan}
 
-如果没有可用计划文件，`/orchestrate` 可以通过 `/plan` 内联创建计划。内联计划仍需通过 `/plan` 的审查关卡，下一步扇出遵循已批准的分解。对于大型多领域工作，提前运行 `/plan`，以便在任何智能体启动前获得 `docs/plans/work/` 中的持久跟踪器，并有空间细化分解。
+如果没有可用计划文件，`/work` 可以通过 `/plan` 内联创建计划。内联计划仍需通过 `/plan` 的审查关卡，下一步扇出遵循已批准的分解。对于大型多领域工作，提前运行 `/plan`，以便在任何智能体启动前获得 `docs/plans/work/` 中的持久跟踪器，并有空间细化分解。
 
 ### 2. 工作区重叠 {#2-overlapping-workspaces}
 

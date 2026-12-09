@@ -42,12 +42,12 @@ OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认�
 - `model_preset: auto` 使用当前运行时的原生智能体和模型配置。明确的 `agents.<id>` 覆盖仍优先；未知运行时可以使用 `agents.default.cli`。
 - `model_preset: free`（或其他 `providers.<name>` LLM 提供方）时，子进程使用该网关。`providers.free.default_model` 选择网关模型，并替换每个智能体的模型固定值；省略它时使用 `FREELLM_MODEL`，或使用提供方回退值 `auto`。
 
-对于固定或自定义预设，有效优先级如下：
+对于固定预设，有效优先级如下：
 
 1. `agents.<id>` 的显式覆盖。
-2. 匹配的 `model_preset` 条目，包括内置预设或 `custom_presets`。
-3. 当某个角色没有条目时，使用预设的 `orchestrator` 条目。
-4. 前面各层无法解析计划时，使用 `agents.default.cli` 作为供应商回退值。
+2. 内置预设中该角色的条目。预设未列出的角色跟随运行时，与 `auto` 相同。
+
+`agents.default.cli` 仅由 `oma agent spawn` 读取：它指定运行时未知时要启动的供应商。`custom_presets` 和 `agents.orchestrator` 已不再读取；配置文件中仍有它们时，`oma doctor` 会指出。
 
 `free` 预设为三个提供方设置提供默认值：`base_url` 为 `http://127.0.0.1:31415/v1`，`api_key_env` 为 `FREELLM_API_KEY`（兼容别名 `FREELLMAPI_API_KEY` 也接受），`model` 为 `auto`。所选环境变量中仍必须有可用 API 密钥；不存在供应商回退。需要保持机器本地时，将这些值写入 `oma-config.local.yaml`，或使用 `FREELLM_BASE_URL` 和 `FREELLM_MODEL` 进行进程级覆盖。
 

@@ -49,16 +49,16 @@ oma doctor --profile
 | `timezone` | IANA 名 | システムのタイムゾーン | スケジュールとレポートで使う日時。 |
 | `auto_update_cli` | boolean | `true` | CLI バージョンのバックグラウンド確認。`false` でオプトアウト。 |
 | `telemetry` | boolean | `false` | install、update、link の調整で使うベンダーテレメトリのオプトイン。 |
-| `model_preset` | 空でない string | 新しいテンプレートでは `auto` | 組み込みまたはカスタムのモデルプリセット。`OMA_MODEL_PRESET` は 1 プロセスだけ上書きします。 |
+| `model_preset` | 空でない string | 新しいテンプレートでは `auto` | `auto`、組み込みのモデルプリセット、または `providers.<name>` キー。`OMA_MODEL_PRESET` は 1 プロセスだけ上書きします。 |
 | `free` | `base_url`、`api_key_env`、`model` | 未設定 | `providers.free` の古い書き方です（そこでの `model` は `default_model`）。引き続き読み込まれ、`oma update` が移動します。 |
 | `providers` | `docs`、`web`、`code_intelligence`、`code_intelligence_guard`、`semantic_memory`。`brave`、`exa`、`honcho` の認証情報セクション。それ以外の `<name>` は LLM プロバイダーオブジェクト | `context7`、`native`、`serena`、`block`、`agentmemory`。認証情報や LLM プロバイダーはなし | ドキュメント、検索、コードインテリジェンス、意味メモリのプロバイダーを選び、認証情報の参照を保持し、エージェントを通せる LLM エンドポイントを宣言します。[プロバイダー](#providers)を参照してください。 |
 | `brave`、`exa`、`honcho` | `providers` の下と同じ | 未設定 | `providers.brave`、`providers.exa`、`providers.honcho` の古いトップレベル表記。引き続き読み込まれ、`oma update` が移動します。 |
-| `agents` | エージェント ID → `model`、任意の `effort`、`thinking`、`memory`。`default` → `cli`、`effort`、`thinking`、`memory` | プリセットの解決結果。`default.cli` は `claude` にフォールバック（プロバイダー経路では `codex`） | 選択したプリセットに適用するエージェントごとの上書き。effort は `none`、`low`、`medium`、`high`、`xhigh`、memory は `user`、`project`、`local` です。`agents.default` は、自分で何も設定していないすべてのロールにこれらのフィールドを埋めます。その `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` のいずれか）は、ほかに何も選ばないときに使うベンダーです。対象は、`auto` でランタイムを検出できない場合、またはプロバイダー経路で `--vendor`、`OMA_RUNTIME_VENDOR`、検出したランタイムの後です。`<provider>/<model-id>` 形式のモデルは、そのロールをその LLM プロバイダーへ通します。 |
-| `models` | モデルスラッグ → CLI マッピング | 未設定 | 対応するベンダー CLI 用のインラインモデル定義。 |
-| `custom_presets` | プリセット → description、任意の `extends`、`agent_defaults` | 未設定 | ユーザー定義プリセット。`extends` で組み込みプリセットを継承できます。 |
+| `agents` | エージェント ID → `model`、任意の `effort`、`thinking`、`memory`。`default` → `cli`、`effort`、`thinking`、`memory` | プリセットの解決結果。`default.cli` は `claude` にフォールバック（プロバイダー経路では `codex`） | 選択したプリセットに適用するエージェントごとの上書き。effort は `none`、`low`、`medium`、`high`、`xhigh`、memory は `user`、`project`、`local` です。`agents.default` は、自分で何も設定していないすべてのロールにこれらのフィールドを埋めます。その `cli`（`claude`、`codex`、`cursor`、`antigravity`、`qwen`、`grok`、`kimi`、`kiro`、`opencode`、`pi` のいずれか）は `oma agent spawn` だけが読み取り、ほかに何も選ばないときに使うベンダーです。対象は、`auto` でランタイムを検出できない場合、またはプロバイダー経路で `--vendor`、`OMA_RUNTIME_VENDOR`、検出したランタイムの後です。`<provider>/<model-id>` 形式のモデルは、そのロールをその LLM プロバイダーへ通します。 |
+| `models` | モデルスラッグ → CLI マッピング | 未設定 | 対応するベンダー CLI 用のインラインモデル定義。`cli_model` と `supports.native_dispatch_from` を読み取るのは `oma agent spawn` だけです。 |
+| `custom_presets`, `agents.orchestrator` | 任意 | 無視 | 削除されました。どちらのキーも読み取られません。残っているファイルは従来どおりパースされ、`oma doctor` がそのキーを示します。`auto` か組み込みの `model_preset` を使い、差分は `agents.<id>` に書きます。 |
 | `vendors` | 選択したベンダー ID の `string[]` | 省略時: `oma link` はリンク可能なすべてのベンダー、`oma update` はプロジェクトディレクトリが存在するベンダーを使う | `oma install` と `oma update` が投影するベンダー統合を選択します。ディスパッチの機能マップは管理対象のオーケストレーション設定にあります。[ベンダー選択とディスパッチメタデータ](#vendor-selection-and-dispatch-metadata)を参照してください。 |
 | `default_cli` | ベンダー ID | 未設定 | `agents.default.cli` の古い書き方です。引き続き読み込まれ、`oma update` が移動します。 |
-| `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次のエージェント起動前に確認する、記録されたトークン使用量と起動数の上限。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
+| `session.quota_cap` | `tokens`、`spawn_count`、`per_vendor: map<string, integer>` | 省略した各次元は上限なし | 次の `oma agent spawn` の前に確認する、記録されたトークン使用量と起動数の上限。ネイティブサブエージェントと Orca ワーカーは数えません。[セッションのクォータ上限](#session-quota-caps)を参照してください。 |
 | `diagnostic_feedback` | `enabled`、`host_diagnostics`、`timeout_ms` | 対応するターミナルホストでは自動、`false`、`1400` | ネイティブなファイル編集の前後で Serena の診断を比較します。[診断フィードバック](#diagnostic-feedback)を参照してください。 |
 | `docs` | `auto_verify`、`check_urls`、`exclude` | `false`、`true`、`[]` | `oma docs verify` の動作とスキャン除外。 |
 | `serena` | `mode: bridge\|stdio`、`auto_update` | `bridge`、`true` | Serena MCP のトランスポートと更新動作。 |
@@ -163,7 +163,7 @@ Honcho を対話式または保存済み URL なしの非対話式で初期設�
 
 ### セッションのクォータ上限 {#session-quota-caps}
 
-`session.quota_cap` は部分マップです。すべてのフィールドは任意で、省略するとその次元に上限を設けません。値は `_` 区切りを使わずに書いた 0 以上の整数でなければなりません（YAML は `2_000_000` を文字列として読むため、その次元は上限なしになります）。`per_vendor` は、`claude`、`codex`、`antigravity` などのディスパッチ用ベンダー ID をトークン予算へ対応付けます。
+`session.quota_cap` は部分マップです。数えるのは `oma agent spawn` の実行だけです。ネイティブサブエージェントと Orca ワーカーは数えず、制限もしません。すべてのフィールドは任意で、省略するとその次元に上限を設けません。値は `_` 区切りを使わずに書いた 0 以上の整数でなければなりません（YAML は `2_000_000` を文字列として読むため、その次元は上限なしになります）。`per_vendor` は、`claude`、`codex`、`antigravity` などのディスパッチ用ベンダー ID をトークン予算へ対応付けます。
 
 ```yaml
 session:
@@ -181,7 +181,7 @@ OMA は実行開始時に入力トークンの見積もりを予約します。�
 
 ### セッションの実行予算 {#session-execution-budget}
 
-OMA が管理する CLI ディスパッチと検証の経過時間を制限するには、`session.execution` を設定します。正の `timeout_seconds` か、タイムゾーン付きの ISO 8601 `deadline` のいずれかを使います。
+OMA が管理する CLI ディスパッチと検証の経過時間を制限するには、`session.execution` を設定します（`oma agent spawn` と以下のコマンドが対象で、ネイティブサブエージェントと Orca ワーカーは制限しません）。正の `timeout_seconds` か、タイムゾーン付きの ISO 8601 `deadline` のいずれかを使います。
 
 ```yaml
 session:
@@ -241,7 +241,7 @@ vendors:
 | `isolation_env` | `NAME=value` 文字列 | 任意の環境変数割り当て。危険な loader／interpreter キーは拒否され、`$$` は現在のプロセス ID に展開されます。 |
 | `isolation_flags` | シェル形式の引数文字列 | 追加の隔離引数。argv のトークンへ分割されます。 |
 
-管理対象の機能ファイルは OMA の更新で再生成されます。モデル選択を変更するにはユーザーが所有する `agents`、`models`、`custom_presets` キーを編集してください。この機能マップを編集するのは、管理対象オーケストレーションデータを保守するとき、またはベンダーアダプターをデバッグするときだけです。古いテンプレートのコメントにある `vendors.pi` オブジェクトはフォールバックメタデータであり、選択ベンダーのリストや管理対象ディスパッチレジストリの代わりにはなりません。
+管理対象の機能ファイルは OMA の更新で再生成されます。モデル選択を変更するにはユーザーが所有する `agents` と `models` キーを編集してください。この機能マップを編集するのは、管理対象オーケストレーションデータを保守するとき、またはベンダーアダプターをデバッグするときだけです。古いテンプレートのコメントにある `vendors.pi` オブジェクトはフォールバックメタデータであり、選択ベンダーのリストや管理対象ディスパッチレジストリの代わりにはなりません。
 
 ## よくある変更
 

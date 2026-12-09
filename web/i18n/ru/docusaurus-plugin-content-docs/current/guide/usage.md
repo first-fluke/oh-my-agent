@@ -1,7 +1,7 @@
 ---
 title: Руководство по использованию
 sidebar_label: Использование OMA
-description: "Руководство по OMA: выбор задачи с учётом читателя, примеры одного навыка и нескольких доменов, рабочие процессы, автодетекция, все 32 пакета навыков, параллельное выполнение через CLI, дашборды, defaults и восстановление."
+description: "Руководство по OMA: выбор задачи с учётом читателя, примеры одного навыка и нескольких доменов, рабочие процессы, автодетекция, пакеты навыков, параллельное выполнение через CLI, дашборды, defaults и восстановление."
 ---
 
 # Как использовать oh-my-agent
@@ -9,18 +9,18 @@ description: "Руководство по OMA: выбор задачи с учё
 ## Быстрый старт
 
 1. Откройте проект в выбранной IDE или CLI с поддержкой AI (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen или другом поддерживаемом host)
-2. Выбранный host загружает [навыки](../getting-started/glossary.md#skill) из `.agents/skills/`; включённые hooks добавляют подсказки навыков по ключевым словам естественного языка и запускают [рабочий процесс](../getting-started/glossary.md#workflow) только по его slash-команде либо, для пяти постоянных режимов, по его имени
+2. Выбранный host загружает [навыки](../getting-started/glossary.md#skill) из `.agents/skills/`; включённые hooks добавляют подсказки навыков по ключевым словам естественного языка и запускают [рабочий процесс](../getting-started/glossary.md#workflow) только по его slash-команде либо, для постоянных режимов, по его имени
 3. Опишите желаемый результат естественным языком. Host или выбранный workflow направит задачу в подходящий skill
-4. Для работы нескольких агентов используйте `/work` или `/orchestrate`
+4. Для работы нескольких агентов используйте `/work`
 
-Для задачи одного домена специальный синтаксис не нужен. Используйте [руководство выбора навыка и рабочего процесса](/docs/core-concepts/workflows#choosing-a-skill-or-workflow), чтобы выбрать один skill, `/oma-mode`, `/work`, `/ultrawork`, `/ralph` или `/orchestrate`. Для установки см. [Быстрый старт](../getting-started/quick-start.md), а перед сменой провайдеров — [Важные defaults](../getting-started/important-defaults.md).
+Для задачи одного домена специальный синтаксис не нужен. Используйте [руководство выбора навыка и рабочего процесса](/docs/core-concepts/workflows#choosing-a-skill-or-workflow), чтобы выбрать один skill, `/oma-mode`, `/work` или `/ultrawork`. Для установки см. [Быстрый старт](../getting-started/quick-start.md), а перед сменой провайдеров — [Важные defaults](../getting-started/important-defaults.md).
 
 ## Выбор руководства
 
 | Ваша задача | С чего начать | Руководство |
 |-----------|------------|-------|
 | Одно изменение в одном домене | Обычный prompt (маршрутизация навыков) | [Один навык](./single-skill.md) |
-| Фича, затрагивающая API, UI, mobile или базу данных | `/work` (пошагово) или `/orchestrate` (автоматически) | [Мультиагентные проекты](./multi-agent-project.md) |
+| Фича, затрагивающая API, UI, mobile или базу данных | `/work` | [Мультиагентные проекты](./multi-agent-project.md) |
 | Баг с сообщением об ошибке | `/debug` вместе с ошибкой и шагами воспроизведения | [Исправление ошибок](./bug-fixing.md) |
 | Наблюдение за агентами во время работы | `oma dashboard terminal` | [Мониторинг через дашборд](./dashboard-monitoring.md) |
 | Аудит или возобновление результатов агентов | `oma agent resume SESSION_ID --dry-run` | [Результаты и возобновление](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Что происходит:**
 
 1. Запрос охватывает frontend, backend и mobile. Host agent может использовать этот scope, чтобы предложить способ координации.
-2. Keyword-detection hook не запускает workflow по этому предложению: он активирует только `orchestrate`, `ultrawork`, `work` или `ralph`, и только когда промпт называет режим. Он не классифицирует запрос как multi-domain. Используйте явную command, чтобы выбрать нужный workflow.
+2. Keyword-detection hook не запускает workflow по этому предложению: он активирует только `oma-mode`, `ultrawork` или `work`, и только когда промпт называет режим. Он не классифицирует запрос как multi-domain. Используйте явную command, чтобы выбрать нужный workflow.
 
 **Использование `/work` (пошагово, под контролем пользователя):**
 
@@ -248,8 +248,7 @@ oma stats get
 | Команда | Тип | Что делает | Когда использовать |
 |---------|------|-------------|-------------|
 | `/oma-mode` | Persistent | Принимает цель, выбирает маршрут, выполняет его и продолжает, пока не выполнится условие завершения или не сработает лимит | Когда вы хотите передать цель, а не выбирать workflow |
-| `/orchestrate` | Persistent | Загружает или создаёт план, затем делегирует параллельное выполнение с мониторингом и проверкой | Независимые задачи для автоматической параллельной координации |
-| `/work` | Persistent | План PM, параллельная реализация и один проход QA по всему результату в пределах разрешённого scope | Фичи нескольких доменов, когда нужен процесс под руководством PM |
+| `/work` | Persistent | Канонический командный мультиагентный workflow: загружает существующий `plan-*.json` или создаёт его через PM, параллельно диспетчеризует специалистов, проверяет задачи и запускает QA-ревью | Фичи нескольких доменов или выполнение плана из `/plan` |
 | `/ultrawork` | Persistent | 5-фазный workflow качества, 17 шагов и 12 изолированных review checkpoints | Доставка максимального качества и production-critical code |
 | `/plan` | Non-persistent | PM task breakdown, API contracts и tracked plan artifacts в `docs/plans/work/` (последовательные `NNN-name.md`, поле Status для lifecycle) | Перед сложной multi-agent работой и feature с журналом решений |
 | `/brainstorm` | Non-persistent | Design-first ideation с 2–3 предложениями подходов | Перед выбором подхода реализации |
@@ -267,37 +266,32 @@ oma stats get
 | `/recap` | Non-persistent | Суммирует работу по истории поддерживаемых AI tools | Daily или period retrospectives |
 | `/schedule` | Non-persistent | Регистрирует recurring agent jobs | Nightly recap, scans или housekeeping |
 | `/video` | Non-persistent | Создаёт воспроизводимое видео из script, narration и visuals | Shorts, explainers и demos |
-| `/ralph` | Persistent | Устаревший псевдоним `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Примеры автодетекции
 
-oh-my-agent обнаруживает workflow keywords на 11 языках. Ниже примеры того, как естественный язык запускает workflow:
+oh-my-agent обнаруживает workflow keywords на нескольких языках. Ниже примеры того, как естественный язык запускает workflow:
 
 | Вы вводите | Обнаруженный workflow | Язык |
 |----------|------------------|----------|
-| "Orchestrate this deployment." | `/orchestrate` | English |
-| "orquestar este trabajo" | `/orchestrate` | Spanish |
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
 | "work workflow로 진행해줘" | `/work` | Korean |
-| "ralph this task" | `/ralph` | English |
-| "랄프로 끝까지 해줘" | `/ralph` | Korean |
 
 **Информационные запросы фильтруются:**
 
 | Вы вводите | Результат |
 |----------|--------|
-| "what is orchestrate?" | Workflow не запускается (informational pattern: "what is") |
+| "what is ultrawork?" | Workflow не запускается (informational pattern: "what is") |
 | "explain how /plan works" | Workflow не запускается (informational pattern: "explain") |
 | "어떻게 사용해?" | Workflow не запускается (informational pattern: "어떻게") |
 | "レビューとは何ですか" | Workflow не запускается (informational pattern: "とは") |
 
 ---
 
-## Все 32 навыка: краткий справочник
+## Все навыки: краткий справочник
 
 Пресет `all` установщика следует актуальному реестру. Таблица группирует каждый текущий skill по основному назначению; на границах skill всё равно может координироваться с другим skill.
 
@@ -436,7 +430,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | Dashboard показывает "No agents detected yet" | Агенты ещё не записали память, или dashboard наблюдает за другим каталогом | Дождитесь первого progress-файла; запускайте из корня проекта или передайте `--project-root <path>` |
 | `oma dashboard web` завершается с "port 9847 is already in use" | Порт занят другим процессом | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA report содержит 50+ issues | Для первого review большой codebase это нормально | Сначала разберите CRITICAL и HIGH; MEDIUM/LOW задокументируйте для будущих sprint |
-| Постоянный режим запускается, когда вы лишь упомянули его имя | Промпт называет `oma-mode`, `orchestrate`, `ultrawork`, `work mode` или `ralph` вне вопроса и code block | Скажите «workflow done», чтобы его выключить. Сообщите о false triggers для улучшения. |
+| Постоянный режим запускается, когда вы лишь упомянули его имя | Промпт называет `oma-mode`, `ultrawork` или `work mode` вне вопроса и code block | Скажите «workflow done», чтобы его выключить. Сообщите о false triggers для улучшения. |
 | Persistent workflow не останавливается | Файл state всё ещё существует | Скажите в чате "workflow done" или вручную удалите state file из `.agents/state/` |
 | Агент заблокирован на HIGH clarification | Требования слишком неоднозначны | Дайте конкретные ответы, которые запросил агент, и запустите снова |
 | MCP tools не работают | Serena не настроена или не запущена | Выполните `oma doctor` для проверки MCP config |

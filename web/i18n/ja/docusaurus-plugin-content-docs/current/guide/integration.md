@@ -263,7 +263,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -390,7 +389,7 @@ oma dashboard web
 
 ### 5. ワークフローのインストール
 
-`installWorkflows()` は、`/orchestrate`、`/work`、`/ultrawork`、`/plan` の定義など、すべてのワークフローファイルを `.agents/workflows/` にコピーします。完全な一覧は[ワークフロー](../core-concepts/workflows.md)を参照してください。あわせて、`installHooks()`、`installAgents()`、`installRules()` がフック、エージェント定義、ルールのソースを `.agents/` にコピーします。
+`installWorkflows()` は、`/work`、`/ultrawork`、`/plan` の定義など、すべてのワークフローファイルを `.agents/workflows/` にコピーします。完全な一覧は[ワークフロー](../core-concepts/workflows.md)を参照してください。あわせて、`installHooks()`、`installAgents()`、`installRules()` がフック、エージェント定義、ルールのソースを `.agents/` にコピーします。
 
 ### 6. 設定のインストール
 

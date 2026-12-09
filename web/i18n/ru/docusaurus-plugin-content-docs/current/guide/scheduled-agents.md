@@ -38,17 +38,19 @@ oma автоматически выбирает доступный backend. На
 
 ---
 
-## Сравнение: schedule, ralph и Claude /loop
+## Сравнение: schedule, oma-mode и Claude /loop
 
 Эти три возможности иногда путают, потому что все они связаны с повторным запуском позже. Это разные понятия.
 
 | Функция | Триггер | Область | Переживает перезапуск вендора? |
 |---|---|---|---|
 | `oma schedule` | По времени (cron) | Cross-vendor, уровень ОС | Да — планировщик ОС запускает job, даже если runtime vendor закрыт |
-| `ralph` | По завершению (цикл Stop hook) | Cross-vendor | Только пока активна текущая session; ralph — цикл «продолжать до завершения», а не timer |
+| `oma-mode` | По завершению (цикл Stop hook) | Cross-vendor | Только пока активна текущая session; oma-mode — цикл «продолжать до завершения», а не timer |
 | Claude Code `/loop` | По времени (cron внутри процесса) | Только runtime Claude | Нет — срабатывает только пока работает Claude Code |
 
-Используйте `schedule`, когда job должна выполняться в 9 утра каждый будний день. Используйте `ralph`, когда agent должен повторять работу до достижения требуемого уровня качества. Используйте `/loop`, только находясь в Claude Code и не нуждаясь в переносимости между вендорами.
+Используйте `schedule`, когда job должна выполняться в 9 утра каждый будний день. Используйте `oma-mode`, когда agent должен повторять работу до достижения требуемого уровня качества. Используйте `/loop`, только находясь в Claude Code и не нуждаясь в переносимости между вендорами.
+
+Внутри [Orca](https://github.com/stablyai/orca) запуски агентов планирует `orca automations`, в самой Orca. `oma schedule` там по-прежнему работает и выводит в stderr подсказку, которая на это указывает, потому что job `oma schedule` запускает `oma agent spawn` из планировщика ОС, вне Orca.
 
 ---
 
@@ -105,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Аргумент | Обязателен | Описание |
 |---|---|---|
-| `agent-id` | Да | Агент, передаваемый в `oma agent spawn`: канонический ID (`orchestrator`, `architecture`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) или имя определения, например `qa-reviewer` или `backend-engineer`. При регистрации он не проверяется, поэтому после создания job один раз выполните `oma schedule run <id>`. |
+| `agent-id` | Да | Агент, передаваемый в `oma agent spawn`: канонический ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `docs`, `tf-infra`, `explore`) или имя определения, например `qa-reviewer` или `backend-engineer`. При регистрации он не проверяется, поэтому после создания job один раз выполните `oma schedule run <id>`. |
 | `prompt` | Да | Описание task, передаваемое агенту в момент запуска |
 
 **Параметры:**

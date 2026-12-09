@@ -1,7 +1,7 @@
 ---
 title: 使い方ガイド
 sidebar_label: OMAの使い方
-description: 読者が先にタスクを選ぶための手順、単一スキルとマルチドメインの例、ワークフロー、自動検出、32 個のスキルパッケージ、CLI による並列実行、ダッシュボード、デフォルト、復旧を説明します。
+description: 読者が先にタスクを選ぶための手順、単一スキルとマルチドメインの例、ワークフロー、自動検出、スキルパッケージ、CLI による並列実行、ダッシュボード、デフォルト、復旧を説明します。
 ---
 
 # oh-my-agent の使い方
@@ -9,18 +9,18 @@ description: 読者が先にタスクを選ぶための手順、単一スキル�
 ## クイックスタート
 
 1. 対応する AI 搭載 IDE または CLI（Claude Code、Codex CLI、Cursor、Antigravity、OpenCode、Kimi、Kiro、Qwen など）でプロジェクトを開きます。
-2. 選択したホストは `.agents/skills/` から[スキル](../getting-started/glossary.md#skill)をロードできます。有効なフックは自然言語のキーワードからスキルヒントを追加し、[ワークフロー](../getting-started/glossary.md#workflow)はスラッシュコマンド、または 5 つの永続モードの場合はその名前からのみ開始します。
+2. 選択したホストは `.agents/skills/` から[スキル](../getting-started/glossary.md#skill)をロードできます。有効なフックは自然言語のキーワードからスキルヒントを追加し、[ワークフロー](../getting-started/glossary.md#workflow)はスラッシュコマンド、または永続モードの場合はその名前からのみ開始します。
 3. やりたいことを自然言語で説明します。ホストまたは選択したワークフローがタスクを適切なスキルへルーティングします。
-4. 複数のエージェントを使う場合は `/work` または `/orchestrate` を使います。
+4. 複数のエージェントを使う場合は `/work` を使います。
 
-単一ドメインのタスクに特別な構文は必要ありません。[スキルとワークフローの選択ガイド](/docs/core-concepts/workflows#choosing-a-skill-or-workflow)で、単一スキル、`/oma-mode`、`/work`、`/orchestrate`、`/ultrawork`、`/ralph` のどれを選ぶか確認してください。セットアップは[クイックスタート](../getting-started/quick-start.md)を、プロバイダーを変更する前の確認事項は[重要なデフォルト](../getting-started/important-defaults.md)を参照してください。
+単一ドメインのタスクに特別な構文は必要ありません。[スキルとワークフローの選択ガイド](/docs/core-concepts/workflows#choosing-a-skill-or-workflow)で、単一スキル、`/oma-mode`、`/work`、`/ultrawork` のどれを選ぶか確認してください。セットアップは[クイックスタート](../getting-started/quick-start.md)を、プロバイダーを変更する前の確認事項は[重要なデフォルト](../getting-started/important-defaults.md)を参照してください。
 
 ## ガイドを選ぶ
 
 | やりたいこと | 始め方 | ガイド |
 |-----------|------------|-------|
 | 1 つのドメインで 1 つの変更 | 通常のプロンプト（スキルルーティング） | [単一スキル](./single-skill.md) |
-| API、UI、モバイル、データベースにまたがる機能 | `/work`（段階的）または `/orchestrate`（自動） | [マルチエージェントプロジェクト](./multi-agent-project.md) |
+| API、UI、モバイル、データベースにまたがる機能 | `/work` | [マルチエージェントプロジェクト](./multi-agent-project.md) |
 | エラーメッセージが出ているバグ | `/debug` とエラー内容、再現手順 | [バグ修正](./bug-fixing.md) |
 | 実行中のエージェントを見守る | `oma dashboard terminal` | [ダッシュボード監視](./dashboard-monitoring.md) |
 | エージェントの結果を監査または再開する | `oma agent resume SESSION_ID --dry-run` | [結果と再開](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **実行されること：**
 
 1. このリクエストはフロントエンド、バックエンド、モバイルにまたがります。その範囲から、ホストエージェントは調整方法を提案できます。
-2. キーワード検出フックはこの文からはワークフローを開始しません。起動するのは `orchestrate`、`ultrawork`、`work`、`ralph` のみで、プロンプトにモード名が含まれている場合だけです。リクエストをマルチドメインとして分類することもありません。使いたいワークフローを明示的なコマンドで選んでください。
+2. キーワード検出フックはこの文からはワークフローを開始しません。起動するのは `oma-mode`、`ultrawork`、`work` のみで、プロンプトにモード名が含まれている場合だけです。リクエストをマルチドメインとして分類することもありません。使いたいワークフローを明示的なコマンドで選んでください。
 
 **`/work` を使う場合（ユーザーが段階ごとに制御）：**
 
@@ -248,8 +248,7 @@ oma stats get
 | コマンド | 種類 | 内容 | 使う場面 |
 |---------|------|------|---------|
 | `/oma-mode` | 永続 | 目標を受け取ってルートを選び、実行し、完了条件が満たされるか上限に達するまで続行 | ワークフローを選ぶ代わりに目標を任せたい場合 |
-| `/orchestrate` | 永続 | プランをロードまたは作成し、モニタリングと検証を伴う並列実行を委任 | 自動並列調整に適した独立タスク |
-| `/work` | 永続 | 承認済み範囲で、PM のプラン、並列実装、結果全体に対する 1 回の QA を進める | 複数ドメインにまたがる機能で、PM 主導の流れにしたい場合 |
+| `/work` | 永続 | 標準のマルチエージェントチームワークフロー。既存の `plan-*.json` を読み込むか PM に作成させ、専門エージェントを並列にディスパッチし、タスクを検証して QA レビューを実行する | 複数ドメインにまたがる機能、または `/plan` のプランを実行する場合 |
 | `/ultrawork` | 永続 | 12 個の分離レビューを含む 5 フェーズ、17 ステップの品質ワークフロー | 最高品質のデリバリー、プロダクションに重要なコード |
 | `/plan` | 非永続 | PM 主導のタスク分解、API コントラクト、`docs/plans/work/` の追跡付きプラン成果物（連番 `NNN-name.md`、ライフサイクル用 Status フィールド） | 複雑なマルチエージェント作業の前、追跡が必要な複雑な機能 |
 | `/brainstorm` | 非永続 | 2〜3 のアプローチを比較検討し、`docs/decisions/` にドラフトを作成 | 実装方針を決める前 |
@@ -267,24 +266,19 @@ oma stats get
 | `/recap` | 非永続 | 対応する AI ツールの履歴を要約 | 日次または期間の振り返り |
 | `/schedule` | 非永続 | エージェントの定期ジョブを登録 | 夜間のリキャップ、スキャン、定期メンテナンス |
 | `/video` | 非永続 | スクリプト、ナレーション、映像から再現可能な動画を作成 | ショート、解説、デモ |
-| `/ralph` | 永続 | `/oma-mode` の非推奨エイリアス | `/oma-mode` |
 
 ---
 
 ## 自動検出の例
 
-キーワードフックが起動するのは 5 つの永続モードのみで、プロンプトにモード名が含まれている場合だけです。他のワークフローはそれぞれのスラッシュコマンドから開始します。
+キーワードフックが起動するのは永続モードのみで、プロンプトにモード名が含まれている場合だけです。他のワークフローはそれぞれのスラッシュコマンドから開始します。
 
 | 入力 | 検出されるワークフロー | 言語 |
 |------|------------------|------|
-| "Orchestrate this deployment." | `/orchestrate` | English |
-| "orquestar este trabajo" | `/orchestrate` | Spanish |
 | "ultrawork this refactor" | `/ultrawork` | English |
 | "ulw로 고쳐줘" | `/ultrawork` | Korean |
 | "Switch to work mode for this refactor." | `/work` | English |
 | "work workflow로 진행해줘" | `/work` | Korean |
-| "ralph this task" | `/ralph` | English |
-| "랄프로 끝까지 해줘" | `/ralph` | Korean |
 
 「plan the authentication feature」「fix the login bug」「do everything in parallel」「don't stop until it's done」のような文では、ワークフローは開始しません。
 
@@ -292,14 +286,14 @@ oma stats get
 
 | 入力 | 結果 |
 |------|--------|
-| "what is orchestrate?" | ワークフローを起動しない（情報パターン：「what is」） |
+| "what is ultrawork?" | ワークフローを起動しない（情報パターン：「what is」） |
 | "explain how /plan works" | ワークフローを起動しない（情報パターン：「explain」） |
 | "어떻게 사용해?" | ワークフローを起動しない（情報パターン：「어떻게」） |
 | "レビューとは何ですか" | ワークフローを起動しない（情報パターン：「とは」） |
 
 ---
 
-## 32 スキルのクイックリファレンス
+## 全スキルのクイックリファレンス
 
 インストーラーの `all` プリセットは、現在のレジストリに従います。この表は各スキルを主な用途で分類しています。境界では別のスキルと連携できます。
 
@@ -438,7 +432,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | ダッシュボードに「No agents detected yet」と表示される | エージェントがまだメモリへ書き込んでいない、またはダッシュボードが別のディレクトリを監視している | 最初の進捗ファイルが作られるまで待つ。プロジェクトルートから実行するか、`--project-root <path>` を渡す |
 | `oma dashboard web` が「port 9847 is already in use」で終了する | 別のプロセスがポートを使用している | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA レポートに 50 件以上の問題がある | 大きなコードベースの初回レビューでは通常の結果 | まず CRITICAL と HIGH に集中し、MEDIUM / LOW は次のスプリントに記録 |
-| 名前を挙げただけで永続モードが開始される | 質問やコードブロックの外で、プロンプトに `oma-mode`、`orchestrate`、`ultrawork`、`work mode`、または `ralph` の名前が含まれている | 「workflow done」と言って解除します。誤トリガーは改善のために報告してください |
+| 名前を挙げただけで永続モードが開始される | 質問やコードブロックの外で、プロンプトに `oma-mode`、`ultrawork` 、または `work mode` の名前が含まれている | 「workflow done」と言って解除します。誤トリガーは改善のために報告してください |
 | 永続ワークフローを停止できない | 状態ファイルが残っている | チャットで「workflow done」と言うか、`.agents/state/` から状態ファイルを手動で削除 |
 | エージェントが HIGH の明確化で停止する | 要件が曖昧すぎる | エージェントが求めた具体的な回答を示し、再実行 |
 | MCP ツールが動かない | Serena が設定されていない、または起動していない | `oma doctor` を実行して MCP 設定を確認 |

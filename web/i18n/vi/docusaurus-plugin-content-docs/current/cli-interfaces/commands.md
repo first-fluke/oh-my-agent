@@ -573,7 +573,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Đối số | Bắt buộc | Mô tả |
 |:---------|:---------|:-----------|
-| `agent-id` | Có | Loại agent. Một trong: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Có | Loại agent. Một trong: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Có | Mô tả task. Có thể là văn bản inline hoặc đường dẫn tới một file. |
 | `session-id` | Có | Định danh session (định dạng: `session-YYYYMMDD-HHMMSS`) |
 
@@ -791,7 +791,7 @@ oma agent review --vendor qwen -w ./apps/web --no-uncommitted
 
 ### goal set
 
-Gắn một goal contract vào workflow liên tục đang hoạt động (oma-mode, orchestrate, ultrawork, work, ralph). Contract được Stop hook của chế độ liên tục thực thi một cách cơ học — việc hoàn tất không còn phụ thuộc vào phán đoán của model.
+Gắn một goal contract vào workflow liên tục đang hoạt động (oma-mode, ultrawork, work). Contract được Stop hook của chế độ liên tục thực thi một cách cơ học — việc hoàn tất không còn phụ thuộc vào phán đoán của model.
 
 ```text
 oma goal set [--workflow <name>] [--session-id <id>] [--gate <keyword>] [--budget-minutes <n>] [--description <text>]
@@ -1251,7 +1251,7 @@ flowchart TD
 
 ```bash
 # Test what keyword-detector injects for a given prompt (Claude)
-echo '{"prompt":"orchestrate the auth feature","cwd":"/path/to/project"}' \
+echo '{"prompt":"ultrawork the auth feature","cwd":"/path/to/project"}' \
   | oma hook run --vendor claude --event UserPromptSubmit
 
 # Test a Bash pre_tool block (Claude): scm-guard denies staging a likely-secret file

@@ -17,6 +17,8 @@ oh-my-agentには、マルチエージェントワークフロー中のエージ
 
 両方のダッシュボードはデフォルトでカレントディレクトリ配下の`.agents/state/memories/`を監視します。別のプロジェクトを監視するには`--project-root <path>`を渡し、調整用ファイルが別の場所にある場合は`MEMORIES_DIR`を設定します。ダッシュボードは`.serena/memories/`へ自動的にフォールバックしません。
 
+[Orca](https://github.com/stablyai/orca) の中では、エージェントは Orca ワーカーとして動き、`progress-*` ファイルを書きません。そのため、これらのダッシュボードには表示するものがありません。代わりに Orca のワーカー一覧を使ってください（[Orca の中で](../core-concepts/parallel-execution.md#inside-orca)を参照）。
+
 ### ターミナルダッシュボード
 
 ```bash
@@ -73,7 +75,7 @@ Webダッシュボードはターミナルダッシュボードと同じ情報�
 
 | ペイン | 実行するもの | 目的 |
 |:-----|:----|:--------|
-| 1. メインエージェント | ホストのCLI（`claude`、`codex`、`agy`、`qwen`など）を起動し、`/orchestrate`または`/work`を実行 | ワークフローを進める |
+| 1. メインエージェント | ホストのCLI（`claude`、`codex`、`agy`、`qwen`など）を起動し、`/work`を実行 | ワークフローを進める |
 | 2. ダッシュボード | `oma dashboard terminal`（または`oma dashboard web`） | 進捗をパッシブに監視する。操作なしで更新される |
 | 3. 臨時のコマンド | `oma agent status session-20260324-143052 backend frontend`、`oma stats get`、`oma verify agent backend -w ./api` | エージェントの状態確認、検証の実行、統計の表示、問題のデバッグ |
 
@@ -87,7 +89,7 @@ Webダッシュボードはターミナルダッシュボードと同じ情報�
 
 | ファイルパターン | 作成元 | 内容 |
 |:-------------|:----------|:---------|
-| `orchestrator-session.md` | `/orchestrate` Step 2 | セッションID、開始時刻、状態（RUNNING/COMPLETED/FAILED）、ワークフローのバージョン |
+| `orchestrator-session.md` | `/work` Step 2 | セッションID、開始時刻、状態（RUNNING/COMPLETED/FAILED）、ワークフローのバージョン |
 | `session-{workflow}.md` | `/work`、`/ultrawork` | セッションのメタデータ、フェーズの進捗、ユーザーリクエストの概要 |
 | `task-board.md` | オーケストレーションワークフロー | エージェントの割り当て、状態、タスクを示すMarkdownテーブル |
 | `progress-{agent}-{task}-{run}-{session}.md` | スポーンされた各エージェント | 追記された`## Turn N`エントリ: エージェントの作業内容、現在のステータス、変更されたファイル |

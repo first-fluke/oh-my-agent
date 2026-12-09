@@ -252,7 +252,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 ### 信号 1：同一修复尝试了两次 {#signal-1-same-fix-attempted-twice}
 
-如果工作流提出修复、应用后同一错误再次出现，问题比初始诊断更深。请重新评估原因。如果其他方案值得测试，且现有的恢复预算允许，则在当前工作流（ultrawork、orchestrate、work）中使用**探索循环**：
+如果工作流提出修复、应用后同一错误再次出现，问题比初始诊断更深。请重新评估原因。如果其他方案值得测试，且现有的恢复预算允许，则在当前工作流（ultrawork、work）中使用**探索循环**：
 
 - 为根因生成 2-3 个替代假设。
 - 隔离每个实验，并保留其基线、证据和无关的工作。
@@ -260,7 +260,7 @@ Environment: Node 22.1, PostgreSQL 16
 
 ### 信号 2：多领域根因 {#signal-2-multi-domain-root-cause}
 
-frontend 的错误由 backend 的变更引起，而 backend 的变更又由数据库 schema 迁移引起。当根因跨越领域边界时，升级到 `/work` 或 `/orchestrate` 以引入相关领域智能体。
+frontend 的错误由 backend 的变更引起，而 backend 的变更又由数据库 schema 迁移引起。当根因跨越领域边界时，升级到 `/work` 以引入相关领域智能体。
 
 **示例：** Frontend 显示用户名为 "undefined"。Backend 对 `user.display_name` 返回 null。数据库迁移添加了该列但现有行有 NULL 值。修复需要：数据库迁移（回填）、backend 空值处理和 frontend 回退显示。
 

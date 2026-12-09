@@ -28,10 +28,9 @@ Workflow nhiều agent được khuyến nghị có bốn bước.
 ```mermaid
 flowchart LR
   plan["/plan"] --> planFile["plan-{sessionId}.json"]
-  planFile -->|"loaded by"| orch["/orchestrate (automated)"]
-  plan -.->|"or run"| work["/work (step-by-step; its PM step writes the plan)"]
-  work --> spawn["Agents per priority tier (native subagents or oma agent spawn)"]
-  orch --> spawn
+  planFile -->|"loaded by"| work["/work"]
+  work -.->|"no usable plan"| plan
+  work --> spawn["Agents per priority tier (Orca workers, native subagents, or oma agent spawn)"]
   spawn --> review["/review (QA)"]
 ```
 
@@ -52,47 +51,24 @@ Workflow `/plan` chạy inline, không spawn subagent, và tạo kế hoạch c�
 5. **Review kế hoạch với user:** Trình bày toàn bộ plan để xác nhận. Workflow không tiếp tục nếu chưa được user chấp thuận.
 6. **Lưu plan:** Ghi plan đã duyệt vào `.agents/results/plan-{sessionId}.json` và lưu tóm tắt vào memory.
 
-File `.agents/results/plan-{sessionId}.json` là input của cả `/work` và `/orchestrate`.
+File `.agents/results/plan-{sessionId}.json` là input của `/work`.
 
-### Bước 2: /work hoặc /orchestrate để thực thi
-
-Có hai đường thực thi:
-
-| Khía cạnh | /work | /orchestrate |
-|:-------|:-----------|:-------------|
-| **Tương tác** | Interactive, user xác nhận ở mỗi giai đoạn | Tự động, chạy đến hoàn thành |
-| **Lập kế hoạch PM** | Tích hợp sẵn, Step 2 chạy agent PM | Tải plan nếu có, nếu không thì tạo inline |
-| **Điểm kiểm user** | Sau review plan ở Step 3 | Plan inline vẫn đi qua review gate trước khi fan-out |
-| **Chế độ liên tục** | Có, không thể kết thúc trước khi hoàn tất | Có, không thể kết thúc trước khi hoàn tất |
-| **Phù hợp nhất** | Lần đầu hoặc dự án phức tạp cần giám sát | Chạy lặp với tác vụ đã rõ |
-
-#### /work: pipeline nhiều agent tương tác
+### Bước 2: /work để thực thi
 
 ```text
 /work
 ```
 
-1. Phân tích yêu cầu và nhận diện lĩnh vực liên quan.
-2. Chạy agent PM để phân tách tác vụ và tạo `plan-{sessionId}.json`.
-3. Trình bày plan để user xác nhận. **Chặn cho đến khi xác nhận.**
-4. Spawn agent theo tier priority (tier 1 trước, rồi tier 2, v.v.); các tác vụ cùng tier chạy song song.
-5. Theo dõi tiến độ qua file memory.
-6. Chạy review QA trên toàn bộ deliverable, gồm OWASP Top 10, hiệu suất, accessibility và chất lượng code.
-7. Nếu QA có CRITICAL hoặc HIGH, spawn lại agent phụ trách kèm phát hiện QA, tối đa 2 lần cho mỗi issue. Nếu issue vẫn tồn tại, kích hoạt **Exploration Loop**: tạo 2 đến 3 giả thuyết, spawn cùng loại agent với prompt khác trong workspace riêng, để QA chấm và nhận kết quả tốt nhất.
-
-#### /orchestrate: thực thi song song tự động
-
-```text
-/orchestrate
-```
-
-1. Tải `.agents/results/plan-{sessionId}.json`, hoặc tạo plan inline qua `/plan` khi chưa có file dùng được.
-2. Khởi tạo session theo định dạng `session-YYYYMMDD-HHMMSS`.
-3. Chọn các skill reference mà mỗi tác vụ cần và tạo `orchestrator-session-{sessionId}.md` cùng `task-board-{sessionId}.md` trong thư mục memory. Các reference đã chọn được ghi lại ở đó dưới dạng ghi chú của coordinator; launcher không cưỡng chế chúng.
-4. Spawn agent theo tier priority; mỗi agent nhận: mô tả tác vụ, API contract, context và các reference đã chọn của nó.
-5. Theo dõi tiến độ thông qua thông báo hoàn thành từ host, hoặc bằng cách poll các file `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` đã thay đổi với backoff có giới hạn.
+1. Tải `.agents/results/plan-{sessionId}.json`, hoặc `plan-*.json` mới nhất. Khi không có plan dùng được, nó tạo plan qua `/plan` với cùng session ID; plan đó vẫn đi qua cổng review của `/plan` trước khi bất kỳ agent nào bắt đầu.
+2. Tạo session ID (`YYYYMMDD-HHmmss`), hoặc dùng lại ID mà bên gọi như `/oma-mode` đã truyền.
+3. Chọn các tham chiếu skill mà mỗi task cần và ghi lại các task: trong `task-board-{sessionId}.md` ở thư mục memory, hoặc dưới dạng Orca Task có dependency bên trong một session Orca. Các tham chiếu đã chọn là ghi chú của coordinator; launcher không ép buộc chúng.
+4. Dispatch agent theo tầng ưu tiên (tầng 1 trước, rồi tầng 2, cứ thế tiếp tục), các task cùng tầng chạy song song. Mỗi agent nhận mô tả task, API contract, ngữ cảnh và các tham chiếu đã chọn. Bên trong Orca mọi agent là một Orca worker; ở nơi khác nó là native subagent khi vendor khớp, còn không thì dùng `oma agent spawn`.
+5. Chờ kết quả. Bên trong Orca, coordinator kết thúc lượt và Orca đánh thức nó khi một worker báo cáo hoặc đặt câu hỏi. Ở nơi khác nó dùng thông báo hoàn tất của host, hoặc polling các file `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` đã thay đổi với backoff có giới hạn.
 6. Xác minh từng agent đã hoàn tất: bước tự kiểm tra cơ học, sau đó là `verify.sh` đối với agent backend, frontend, mobile, qa, debug và pm (các loại khác ghi `SKIP`), rồi QA cross-review. PASS (exit 0) đi tiếp; FAIL (exit 1) spawn lại kèm context lỗi trong giới hạn ngân sách phục hồi dùng chung (mặc định 3 lần thử mỗi tác vụ, tính cả lần gốc). Các lần retry và giả thuyết khám phá cùng dùng chung ngân sách này; khi cạn ngân sách, tác vụ được báo cáo là `partial` hoặc `failed`.
-7. Thu thập mọi file `result-{agentId}-{taskId}-{runId}-{sessionId}.md` và biên soạn báo cáo cuối.
+7. Gửi các phát hiện CRITICAL và HIGH về cho agent chịu trách nhiệm, tối đa 5 chu kỳ sửa. Nếu các bản sửa phản ứng thất bại và còn ngân sách, nó chạy một vòng **Exploration Loop**: 2-3 cách tiếp cận thay thế trong các workspace riêng, QA chấm điểm, và kết quả tốt nhất được chọn.
+8. Thu thập mọi file `result-{agentId}-{taskId}-{runId}-{sessionId}.md` và biên soạn báo cáo cuối.
+
+`/work` là workflow liên tục: session bị đưa trở lại làm việc khi nó cố dừng sớm, cho đến khi lần chạy kết thúc hoặc bạn nói "workflow done". Xem [Bên trong Orca](../core-concepts/parallel-execution.md#inside-orca) để biết điều gì thay đổi khi session chạy trong Orca.
 
 ### Bước 3: agent spawn để quản lý agent cấp CLI
 
@@ -164,7 +140,7 @@ Session ID dùng để:
 - Liên kết log trong cùng thư mục: `subagent-{session-id}-{agent-id}.log`.
 - Nhóm kết quả vào `.agents/results/parallel-{timestamp}/`.
 
-Session ID được tạo ở Step 2 của `/orchestrate` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
+Session ID được tạo ở Step 0 của `/work` và truyền cho mọi agent. Nhờ vậy mọi session, log và PID của một lần chạy đều truy vết được.
 
 ---
 
@@ -216,7 +192,7 @@ API contract là cơ chế đồng bộ giữa các agent. Quy tắc contract-fi
 
 1. **Định nghĩa contract trước khi bắt đầu triển khai.** Bước 3 của workflow `/plan` tạo API contract và lưu vào `.agents/results/api-contracts/` (hoặc `docs/plans/contracts/` cho spec lâu dài).
 
-2. **Mỗi agent nhận contract liên quan làm context.** Khi `/orchestrate` spawn agent ở Bước 3, mỗi agent nhận "task description, API contracts, relevant context".
+2. **Mỗi agent nhận contract liên quan làm context.** Khi `/work` spawn agent ở Bước 3, mỗi agent nhận "task description, API contracts, relevant context".
 
 3. **Contract định nghĩa boundary giao diện.** Một contract nêu rõ:
    - Method HTTP và path
@@ -328,7 +304,7 @@ oma agent parallel tasks.yaml --vendor claude
 
 ### 1. Chấp nhận plan một cách máy móc
 
-`/orchestrate` có thể tạo plan qua `/plan` inline khi chưa có file plan dùng được. Plan inline vẫn đi qua review gate của `/plan`, và fan-out ở bước tiếp theo theo phân tách đã được duyệt. Với công việc nhiều lĩnh vực lớn, hãy chạy `/plan` trước để có tracker bền trong `docs/plans/work/` và có chỗ refine phân tách trước khi bất kỳ agent nào spawn.
+`/work` có thể tạo plan qua `/plan` inline khi chưa có file plan dùng được. Plan inline vẫn đi qua review gate của `/plan`, và fan-out ở bước tiếp theo theo phân tách đã được duyệt. Với công việc nhiều lĩnh vực lớn, hãy chạy `/plan` trước để có tracker bền trong `docs/plans/work/` và có chỗ refine phân tách trước khi bất kỳ agent nào spawn.
 
 ### 2. Workspace chồng chéo
 

@@ -17,6 +17,8 @@ oh-my-agent biedt twee realtime dashboards om agentactiviteit tijdens multi-agen
 
 Beide dashboards bewaken standaard `.agents/state/memories/` onder de huidige directory. Geef `--project-root <path>` mee om een ander project te bewaken, of stel `MEMORIES_DIR` in wanneer de coördinatiebestanden ergens anders staan. Het dashboard valt niet automatisch terug op `.serena/memories/`.
 
+Binnen [Orca](https://github.com/stablyai/orca) draaien agents als Orca-workers en schrijven ze geen `progress-*`-bestanden, dus hebben deze dashboards niets over hen te tonen. Gebruik in plaats daarvan de workerlijst van Orca (zie [Binnen Orca](../core-concepts/parallel-execution.md#inside-orca)).
+
 ### Terminaldashboard
 
 ```bash
@@ -72,7 +74,7 @@ Voor multi-agentworkflows is een opstelling met drie terminalpanelen aanbevolen:
 
 | Paneel | Uitvoeren | Doel |
 |:-----|:----|:--------|
-| 1. Hoofdagent | Je host-CLI (`claude`, `codex`, `agy`, `qwen` enzovoort), daarna `/orchestrate` of `/work` | De workflow aansturen |
+| 1. Hoofdagent | Je host-CLI (`claude`, `codex`, `agy`, `qwen` enzovoort), daarna `/work` | De workflow aansturen |
 | 2. Dashboard | `oma dashboard terminal` (of `oma dashboard web`) | Voortgang passief volgen; het wordt bijgewerkt zonder interactie |
 | 3. Ad-hoccommando's | `oma agent status session-20260324-143052 backend frontend`, `oma stats get`, `oma verify agent backend -w ./api` | Agentstatus controleren, verificaties uitvoeren, statistieken bekijken of problemen debuggen |
 
@@ -86,7 +88,7 @@ De dashboards lezen uit de directory `.agents/state/memories/`. Agenten en workf
 
 | Bestandspatroon | Aangemaakt door | Inhoud |
 |:----------------|:----------------|:-------|
-| `orchestrator-session.md` | `/orchestrate` stap 2 | Sessie-ID, starttijd, status (RUNNING/COMPLETED/FAILED), workflowversie |
+| `orchestrator-session.md` | `/work` stap 2 | Sessie-ID, starttijd, status (RUNNING/COMPLETED/FAILED), workflowversie |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Sessiemetadata, fasevoortgang, samenvatting van het gebruikersverzoek |
 | `task-board.md` | Orchestratieworkflows | Markdown-tabel met agenttoewijzingen, statussen en taken |
 | `progress-{agent}-{task}-{run}-{session}.md` | Elke gestarte agent | Toegevoegde `## Turn N`-items: wat de agent deed, huidige status, gewijzigde bestanden |

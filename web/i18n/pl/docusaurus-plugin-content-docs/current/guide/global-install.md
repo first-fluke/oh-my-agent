@@ -51,7 +51,7 @@ Po udanej instalacji zostaną pokazane kolejne kroki:
 
 ```text
 1. Open your project in your IDE
-2. Type /orchestrate to spawn a multi-agent workflow
+2. Type /work to spawn a multi-agent workflow
 3. Run `oma doctor` if anything looks off
 ```
 

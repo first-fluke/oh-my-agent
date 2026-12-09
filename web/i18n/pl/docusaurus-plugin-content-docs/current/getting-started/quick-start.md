@@ -85,7 +85,7 @@ Porównaj zgłoszoną gałąź i zmiany z rzeczywistym wynikiem Git. Agent powin
 
 Zwykły prompt nie uruchamia żadnego workflowu; tam, gdzie hook promptu jest włączony, dodaje on doradczą podpowiedź umiejętności. Routing umiejętności wykonuje host albo wybrany workflow, więc dowolny prompt hosta nie gwarantuje hooka ani konkretnej umiejętności. Kontrakt wykonania powinien mimo to sprawdzić konwencje repozytorium, zachować żądany zakres wyłącznie do odczytu i zgłosić zaobserwowane kontrole. Dokładne pliki i polecenie zależą od projektu.
 
-Dla zadania przekraczającego granice API i UI wybierz jawnie `/work` albo `/orchestrate`. Dla jednej domeny przejdź do [Wykonania pojedynczej umiejętności](../guide/single-skill.md). [Przewodnik użycia](../guide/usage.md) zawiera dłuższe przykłady.
+Dla zadania przekraczającego granice API i UI wybierz jawnie `/work`. Dla jednej domeny przejdź do [Wykonania pojedynczej umiejętności](../guide/single-skill.md). [Przewodnik użycia](../guide/usage.md) zawiera dłuższe przykłady.
 
 ## 4. Poznaj wartości domyślne runtime'u przed skalowaniem
 
@@ -100,6 +100,6 @@ Jeśli zarządzane zadanie utknie, zacznij od `oma agent status <session-id> [ag
 - [Wybór konfiguracji](./choose-setup.md) — dla pojedynczej umiejętności, presetu runtime'u albo wtyczki Claude Code
 - [Ważne wartości domyślne](./important-defaults.md) — priorytety, dostawcy i sposoby odzyskiwania
 - [Instalacja](./installation.md) — presety, konfiguracja dostawców, instalacje globalne i aktualizacje
-- [Agenci](../core-concepts/agents.md) — 32 pakiety umiejętności i role dispatchu
+- [Agenci](../core-concepts/agents.md) — pakiety umiejętności i role dispatchu
 - [Workflowy](../core-concepts/workflows.md) — planowanie, wykonanie równoległe, QA i tryby trwałe
 - [Rozwiązywanie problemów](../guide/troubleshooting.md) — gdy instalacja, dostawca albo hook nie działa zgodnie z oczekiwaniami

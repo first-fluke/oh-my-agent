@@ -263,7 +263,6 @@ your-project/
       oma-qa/                       # QA skill
       ...
     workflows/                      # Workflow definitions
-      orchestrate.md
       work.md
       ultrawork.md
       plan.md
@@ -390,7 +389,7 @@ Installer tải release tarball mới nhất từ GitHub release của oh-my-age
 
 ### 5. Cài workflow
 
-`installWorkflows()` copy mọi workflow file vào `.agents/workflows/`, chẳng hạn definition của `/orchestrate`, `/work`, `/ultrawork` và `/plan`. Xem [Các workflow](../core-concepts/workflows.md) để có danh sách đầy đủ. Song song đó, `installHooks()`, `installAgents()` và `installRules()` copy nguồn hook, agent definition và rule vào `.agents/`.
+`installWorkflows()` copy mọi workflow file vào `.agents/workflows/`, chẳng hạn definition của `/work`, `/ultrawork` và `/plan`. Xem [Các workflow](../core-concepts/workflows.md) để có danh sách đầy đủ. Song song đó, `installHooks()`, `installAgents()` và `installRules()` copy nguồn hook, agent definition và rule vào `.agents/`.
 
 ### 6. Cài config
 

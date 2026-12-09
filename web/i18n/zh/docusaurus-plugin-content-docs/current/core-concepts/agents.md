@@ -57,11 +57,10 @@ OMA 将[技能](../getting-started/glossary.md#skill)、调度角色和[智能�
 
 ## 调度角色 {#dispatch-roles}
 
-运行时按规范角色调度。除 `orchestrator` 外，每个角色在 `.agents/agents/` 下都有一个已签入的定义，其 `skills:` frontmatter 列出它要加载的技能。列出的第一个技能负责该任务。
+运行时按规范角色调度。每个角色在 `.agents/agents/` 下都有一个已签入的定义，其 `skills:` frontmatter 列出它要加载的技能。列出的第一个技能负责该任务。
 
 | 角色 | 定义文件 | 也接受 | 技能 |
 |------|---------|-------|------|
-| `orchestrator` | 无（运行时协调角色） | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## 编排流程 {#orchestration-flow}
 
-运行多智能体工作流（`/orchestrate` 或 `/work`）时：
+运行多智能体工作流（`/work`）时：
 
 1. **PM 智能体**将请求分解为带数字优先级层级（`1` = 无依赖；层级越低越先运行）、依赖关系和验收标准的任务。有效的现有计划会被复用
 2. **初始化会话**：生成会话 ID，为每个任务选择参考资料，并在配置的记忆存储中创建 `orchestrator-session-{sessionId}.md` 和 `task-board-{sessionId}.md`
@@ -1001,7 +1000,7 @@ flowchart TD
 
 ## 智能体定义 {#agent-definitions}
 
-`.agents/agents/` 包含 12 个已签入的事实来源子智能体定义，[调度角色](#dispatch-roles)表中每个角色一个。每个文件设定智能体的身份和 `skills:`、一个指向共享执行策略和结果契约的执行协议章节，以及领域规则；有些还会添加架构或流程摘要。通过 Task/Agent 工具（Claude Code）或 CLI 启动子智能体时会使用这些定义，OMA 还会把它们投影为每个运行时的[原生智能体文件](#native-agent-files)。
+`.agents/agents/` 包含已签入的事实来源子智能体定义，[调度角色](#dispatch-roles)表中每个角色一个。每个文件设定智能体的身份和 `skills:`、一个指向共享执行策略和结果契约的执行协议章节，以及领域规则；有些还会添加架构或流程摘要。通过 Task/Agent 工具（Claude Code）或 CLI 启动子智能体时会使用这些定义，OMA 还会把它们投影为每个运行时的[原生智能体文件](#native-agent-files)。
 
 ---
 

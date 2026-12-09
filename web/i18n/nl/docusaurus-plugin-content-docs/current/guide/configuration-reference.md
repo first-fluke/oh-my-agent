@@ -49,16 +49,16 @@ De huidige runtimeschema’s of meegeleverde OMA-consumers lezen de volgende sle
 | `timezone` | IANA-naam | systeemtijdzone | Datums die door planningen en rapporten worden gebruikt. |
 | `auto_update_cli` | boolean | `true` | Achtergrondcontroles op CLI-versies; opt-out met `false`. |
 | `telemetry` | boolean | `false` | Opt-in voor vendor-telemetrie tijdens installatie, updates en linkreconciliatie. |
-| `model_preset` | niet-lege string | `auto` in nieuwe templates | Ingebouwde of aangepaste modelpreset. `OMA_MODEL_PRESET` overschrijft deze voor één proces. |
+| `model_preset` | niet-lege string | `auto` in nieuwe templates | `auto`, een ingebouwde modelpreset of een `providers.<name>`-sleutel. `OMA_MODEL_PRESET` overschrijft deze voor één proces. |
 | `free` | `base_url`, `api_key_env`, `model` | niet ingesteld | Verouderde spelling van `providers.free` (`model` is daar `default_model`); wordt nog gelezen, en `oma update` verplaatst de sleutel. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; credentialsecties `brave`, `exa`, `honcho`; elke andere `<name>` → LLM-providerobject | `context7`, `native`, `serena`, `block`, `agentmemory`; geen credentials of LLM-providers | Selecteert providers voor documentatie, search, code-intelligence en semantisch geheugen, bewaart hun credentialverwijzingen en declareert LLM-endpoints waar agenten naartoe gerouteerd kunnen worden. Zie [Providers](#providers). |
 | `brave`, `exa`, `honcho` | zoals onder `providers` | niet ingesteld | Verouderde top-level spellingen van `providers.brave`, `providers.exa` en `providers.honcho`; worden nog gelezen, en `oma update` verplaatst ze. |
-| `agents` | agent-ID → `model`, optioneel `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | resolutie van de preset; `default.cli` valt terug op `claude` (`codex` voor een providerroute) | Overrides per agent boven op de geselecteerde preset. Effort is `none`, `low`, `medium`, `high` of `xhigh`; memory is `user`, `project` of `local`. `agents.default` vult die velden voor elke rol die er zelf geen instelt, en de `cli` daarvan (een van `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) is de vendor wanneer niets anders er een kiest: een niet-gedetecteerde runtime onder `auto`, of een providerroute na `--vendor`, `OMA_RUNTIME_VENDOR` en de gedetecteerde runtime. Een model in de vorm `<provider>/<model-id>` routeert de rol via die LLM-provider. |
-| `models` | modelslug → CLI-koppeling | niet ingesteld | Inline modeldefinities voor ondersteunde vendor-CLI’s. |
-| `custom_presets` | preset → description, optioneel `extends`, `agent_defaults` | niet ingesteld | Door gebruikers gedefinieerde presets; `extends` kan erven van een ingebouwde preset. |
+| `agents` | agent-ID → `model`, optioneel `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | resolutie van de preset; `default.cli` valt terug op `claude` (`codex` voor een providerroute) | Overrides per agent boven op de geselecteerde preset. Effort is `none`, `low`, `medium`, `high` of `xhigh`; memory is `user`, `project` of `local`. `agents.default` vult die velden voor elke rol die er zelf geen instelt, en de `cli` daarvan (een van `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) wordt alleen gelezen door `oma agent spawn` en is de vendor wanneer niets anders er een kiest: een niet-gedetecteerde runtime onder `auto`, of een providerroute na `--vendor`, `OMA_RUNTIME_VENDOR` en de gedetecteerde runtime. Een model in de vorm `<provider>/<model-id>` routeert de rol via die LLM-provider. |
+| `models` | modelslug → CLI-koppeling | niet ingesteld | Inline modeldefinities voor ondersteunde vendor-CLI’s. `cli_model` en `supports.native_dispatch_from` worden alleen gelezen door `oma agent spawn`. |
+| `custom_presets`, `agents.orchestrator` | willekeurig | genegeerd | Verwijderd. Geen van beide sleutels wordt gelezen; een bestand dat er nog een bevat wordt net als voorheen geparst, en `oma doctor` noemt de sleutel. Gebruik `auto` of een ingebouwde `model_preset` en zet de verschillen in `agents.<id>`. |
 | `vendors` | `string[]` met geselecteerde vendor-ID’s | afwezig: `oma link` gebruikt elke linkbare vendor, `oma update` gebruikt vendors waarvan de projectmappen bestaan | Selecteert welke vendorintegraties `oma install` en `oma update` projecteren. De capabilitymap voor dispatch staat in de beheerde orchestratieconfiguratie; zie [Vendorkeuze en dispatchmetadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor-ID | niet ingesteld | Verouderde spelling van `agents.default.cli`; wordt nog gelezen, en `oma update` verplaatst de sleutel. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende agent-spawn worden gecontroleerd; zie [Sessie-quota caps](#session-quota-caps). |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | elke ontbrekende dimensie heeft geen limiet | Geregistreerd tokengebruik en spawnlimieten die vóór de volgende `oma agent spawn` worden gecontroleerd; native subagents en Orca-workers worden niet meegeteld. Zie [Sessie-quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatisch voor ondersteunde terminalhosts, `false`, `1400` | Vergelijkt Serena-diagnostiek vóór en na native bestandsbewerkingen; zie [Diagnostische feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | Gedrag en scanuitsluitingen van `oma docs verify`. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena-MCP-transport en updategedrag. |
@@ -163,7 +163,7 @@ De installer gebruikt `http://127.0.0.1:8000` als eerste URL wanneer Honcho inte
 
 ### Sessie-quota caps {#session-quota-caps}
 
-`session.quota_cap` is een gedeeltelijke map. Elk veld is optioneel; een ontbrekend veld laat die dimensie zonder limiet. Waarden moeten niet-negatieve integers zijn zonder `_`-scheidingstekens (YAML leest `2_000_000` als een string, waardoor die dimensie zonder limiet blijft). `per_vendor` koppelt dispatch-vendor-ID’s zoals `claude`, `codex` of `antigravity` aan tokenbudgetten:
+`session.quota_cap` is een gedeeltelijke map. Het telt alleen `oma agent spawn`-runs: native subagents en Orca-workers worden niet meegeteld of begrensd. Elk veld is optioneel; een ontbrekend veld laat die dimensie zonder limiet. Waarden moeten niet-negatieve integers zijn zonder `_`-scheidingstekens (YAML leest `2_000_000` als een string, waardoor die dimensie zonder limiet blijft). `per_vendor` koppelt dispatch-vendor-ID’s zoals `claude`, `codex` of `antigravity` aan tokenbudgetten:
 
 ```yaml
 session:
@@ -181,7 +181,7 @@ OMA reserveert bij de start van een run een schatting van de inputtokens. Wannee
 
 ### Uitvoeringsbudget van een sessie {#session-execution-budget}
 
-Stel `session.execution` in om de verstreken tijd te begrenzen voor door OMA beheerde CLI-dispatch en verificatie. Gebruik ofwel een positieve `timeout_seconds`, ofwel een ISO 8601-`deadline` met tijdzone:
+Stel `session.execution` in om de verstreken tijd te begrenzen voor door OMA beheerde CLI-dispatch en verificatie (`oma agent spawn` en de commando's hieronder; native subagents en Orca-workers worden niet begrensd). Gebruik ofwel een positieve `timeout_seconds`, ofwel een ISO 8601-`deadline` met tijdzone:
 
 ```yaml
 session:
@@ -241,7 +241,7 @@ Het beheerde `.agents/skills/oma-orchestration/config/cli-config.yaml` bevat die
 | `isolation_env` | string in de vorm `NAME=value` | Optionele omgevingsopdracht; onveilige loader- of interpreter-sleutels worden geweigerd en `$$` wordt uitgebreid tot de proces-ID van het huidige proces. |
 | `isolation_flags` | argumentstring in shellvorm | Extra isolatieargumenten die in argv-tokens worden gesplitst. |
 
-Het beheerde capabilitybestand wordt door OMA-updates opnieuw gegenereerd. Bewerk voor modelselectie de door de gebruiker beheerde sleutels `agents`, `models` en `custom_presets`; gebruik deze capabilitymap alleen voor het onderhouden van de beheerde orchestratiegegevens of voor het debuggen van een vendoradapter. Het becommentarieerde object `vendors.pi` in oudere templates is fallbackmetadata en vervangt de lijst met geselecteerde vendors of het beheerde dispatchregister niet.
+Het beheerde capabilitybestand wordt door OMA-updates opnieuw gegenereerd. Bewerk voor modelselectie de door de gebruiker beheerde sleutels `agents` en `models`; gebruik deze capabilitymap alleen voor het onderhouden van de beheerde orchestratiegegevens of voor het debuggen van een vendoradapter. Het becommentarieerde object `vendors.pi` in oudere templates is fallbackmetadata en vervangt de lijst met geselecteerde vendors of het beheerde dispatchregister niet.
 
 ## Veelvoorkomende wijzigingen {#common-changes}
 

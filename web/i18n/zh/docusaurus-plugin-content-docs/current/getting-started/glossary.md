@@ -13,7 +13,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 工作流 {#workflow}
 
-工作流是定义在 `.agents/workflows/<name>.md` 中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/orchestrate`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
+工作流是定义在 `.agents/workflows/<name>.md` 中的多步骤流程。你可以用对应的斜杠命令启动工作流，例如 `/plan` 或 `/work`；启用关键词检测钩子时，匹配的触发短语也可以注入工作流。工作流负责协调一个或多个技能和智能体。参见[工作流](../core-concepts/workflows.md)和[选择技能或工作流](../core-concepts/workflows.md#choosing-a-skill-or-workflow)。
 
 ### 智能体定义 {#agent-definition}
 
@@ -33,7 +33,7 @@ description: oh-my-agent 术语的简短定义，涵盖技能、工作流、预�
 
 ### 持久化工作流 {#persistent-workflow}
 
-持久化工作流会跨轮次持续运行，直到工作完成或你将其停用。持久化工作流包括 `/oma-mode`、`/orchestrate`、`/work`、`/ultrawork` 以及已弃用别名 `/ralph`，只有显式调用才会激活持久化模式。工作流处于活动状态时，钩子会在每条提示中重新注入 `[OMA PERSISTENT MODE: ...]`，Stop 钩子会阻止会话结束，直到达到强化次数上限或过期超时。说 `workflow done` 即可停用。参见[持久化模式机制](../core-concepts/workflows.md#persistent-mode-mechanics)。
+持久化工作流会跨轮次持续运行，直到工作完成或你将其停用。持久化工作流包括 `/oma-mode`、`/work` 和 `/ultrawork`，只有显式调用才会激活持久化模式。工作流处于活动状态时，钩子会在每条提示中重新注入 `[OMA PERSISTENT MODE: ...]`，Stop 钩子会阻止会话结束，直到达到强化次数上限或过期超时。说 `workflow done` 即可停用。参见[持久化模式机制](../core-concepts/workflows.md#persistent-mode-mechanics)。
 
 ### 停止关卡 {#stop-gate}
 
@@ -98,7 +98,7 @@ L1 是[事件日志](#event-log)：本地、只追加的工作流状态，供 `o
 
 ### 计划 {#plan}
 
-计划是位于 `.agents/results/plan-<sessionId>.json` 的机器可读任务分解，由 `/plan` 写入，供 `/orchestrate` 和 `/work` 使用；没有可用计划时，`/orchestrate` 会创建一个。每个任务都会写明其智能体、工作区、依赖关系、验收标准和必需的检查，运行记录会为这份契约保存快照。它与 `oma doctor --profile` 显示的按智能体模型解析无关，尽管有些页面把后者称为继承的计划（inherited plan）。参见 [/plan](../core-concepts/workflows.md#plan) 和[启动原生运行](../guide/agent-results-and-resume.md#start-a-native-run)。
+计划是位于 `.agents/results/plan-<sessionId>.json` 的机器可读任务分解，由 `/plan` 写入，供 `/work` 使用；没有可用计划时，`/work` 会创建一个。每个任务都会写明其智能体、工作区、依赖关系、验收标准和必需的检查，运行记录会为这份契约保存快照。它与 `oma doctor --profile` 显示的按智能体模型解析无关，尽管有些页面把后者称为继承的计划（inherited plan）。参见 [/plan](../core-concepts/workflows.md#plan) 和[启动原生运行](../guide/agent-results-and-resume.md#start-a-native-run)。
 
 ### SSOT {#ssot}
 

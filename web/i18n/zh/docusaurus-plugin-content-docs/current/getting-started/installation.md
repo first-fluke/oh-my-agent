@@ -111,13 +111,12 @@ oma install --preset frontend --yes
 
 ### 需要预设之外技能的工作流 {#workflows-that-need-skills-outside-a-preset}
 
-每个预设都会复制工作流和智能体定义，但只有所需技能可用的工作流才会公开对应的命令和提示词。例如，全新安装的 frontend 预设不会提供 `/docs`，因为它缺少 `oma-docs`；而 `/orchestrate`、`/work` 和 `/ultrawork` 可以使用，因为该预设自带的 PM、QA 和 orchestration 技能已经满足它们的入口要求。安装器会报告缺少的技能，而不会自动切换到 `all`。
+每个预设都会复制工作流和智能体定义，但只有所需技能可用的工作流才会公开对应的命令和提示词。例如，全新安装的 frontend 预设不会提供 `/docs`，因为它缺少 `oma-docs`；而 `/work` 和 `/ultrawork` 可以使用，因为该预设自带的 PM、QA 和 orchestration 技能已经满足它们的入口要求。安装器会报告缺少的技能，而不会自动切换到 `all`。
 
 | 工作流 | 必需的入口技能 | 包含这些技能的预设 |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | 无 | 所有预设 |
+| `/oma-mode` | 无 | 所有预设 |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -129,7 +128,7 @@ oma install --preset frontend --yes
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | 所有预设 |
 
-分支级引用仍然只是建议性的。例如，`/convert` 会在检查输入后再选择 PDF、HWP 或视频工具；`/ralph` 和 `/ultrawork` 在重构分支上可能需要 `oma-refactor`。这些引用不是无条件的入口要求。
+分支级引用仍然只是建议性的。例如，`/convert` 会在检查输入后再选择 PDF、HWP 或视频工具；`/oma-mode` 和 `/ultrawork` 在重构分支上可能需要 `oma-refactor`。这些引用不是无条件的入口要求。
 
 运行 `oma doctor` 可诊断缺失或无效的清单。要添加缺失的技能，请运行 `oma install` 并选择 **Select individually**。修复清单后，运行 `oma link` 刷新工作流暴露列表；重新安装也会刷新它。对于 OMA 全局安装，请使用对应的 `--global` 作用域。移除不可用的 OMA 命令时，用户自有的命令会保留。
 
@@ -142,7 +141,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-领域入口包含 9 个 frontend、6 个 security 或 8 个 research 技能以及匹配的原生智能体选择。它们的会话引导程序会把该预设传给运行时安装器。共享运行时设置和现有已安装技能遵循上述安装器行为。`oma` 入口则保留完整插件。生成的 Codex 市场目录以及 Grok Build 和 ZCode 目录中也声明了相同的领域根入口。Antigravity CLI（对生成目录或 `oma-antigravity-plugin.tar.gz` 发布产物执行 `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode 和 Kimi Code（`/plugins install`）各自读取生成的清单；各宿主的具体步骤见[兼容 Claude 的插件宿主](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts)。
+领域入口包含 frontend、security 或 research 技能以及匹配的原生智能体选择。它们的会话引导程序会把该预设传给运行时安装器。共享运行时设置和现有已安装技能遵循上述安装器行为。`oma` 入口则保留完整插件。生成的 Codex 市场目录以及 Grok Build 和 ZCode 目录中也声明了相同的领域根入口。Antigravity CLI（对生成目录或 `oma-antigravity-plugin.tar.gz` 发布产物执行 `agy plugin install ./antigravity-plugin`）、Grok Build CLI、ZCode 和 Kimi Code（`/plugins install`）各自读取生成的清单；各宿主的具体步骤见[兼容 Claude 的插件宿主](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts)。
 
 固定版本的宿主 CI 作业会在全新 runner 上注册本地市场、安装领域入口并检查生成的清单。这些检查不调用模型。运行时凭据、外部提供方以及首个任务的成功执行仍需各自验证。发布检查还要求每个领域根入口中的两份清单都与 CLI 版本一致，并配有 Release Please 版本更新器。
 
@@ -322,13 +321,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### 字段参考 {#field-reference}
@@ -336,8 +328,8 @@ agents:
 | 字段 | 类型 | 必填 | 说明 |
 |-------|------|----------|-------------|
 | `language` | string | 是 | 响应语言代码。支持 en、ko、ja、zh、es、fr、de、pt、ru、nl、pl。 |
-| `model_preset` | string | 是 | 当前[模型预设](./glossary.md#model-preset)键。`auto` 遵循当前运行时；固定键包括 `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro` 和 `mixed`。也可以使用自定义预设键。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
-| `agents` | map | 否 | 按角色覆盖的模型设置；`agents.default` 包含 `cli`（当显式智能体设置与所选预设未解析出供应商时，`oma agent spawn` 使用的回退 CLI）以及默认的 `effort`、`thinking` 和 `memory`。 |
+| `model_preset` | string | 是 | 当前[模型预设](./glossary.md#model-preset)键。`auto` 遵循当前运行时；固定键包括 `free`、`antigravity`、`claude`、`codex`、`qwen`、`cursor`、`kiro` 和 `mixed`。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
+| `agents` | map | 否 | 按角色覆盖的模型设置；`agents.default` 包含 `cli`（仅由 `oma agent spawn` 读取：运行时未知时要启动的供应商）以及默认的 `effort`、`thinking` 和 `memory`。 |
 | `providers` | map | 否 | 能力提供商：`code_intelligence`（`serena` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
 | `date_format` | string | 否 | 时间戳格式（`ISO`、`US`、`EU`）。默认值：`ISO`。 |
 | `timezone` | string | 否 | 时区标识符（例如 `Asia/Seoul`）。省略时使用主机系统时区。 |
@@ -345,7 +337,6 @@ agents:
 | `telemetry` | boolean | 否 | 是否加入供应商遥测。默认值：`false`。 |
 | `agents` | map | 否 | 按智能体进行的部分覆盖（仅对象形式的 `AgentSpec`）。在预设默认值之上进行浅合并。 |
 | `models` | map | 否 | 用户定义的模型 slug，过去保存在 `models.yaml` 中。 |
-| `custom_presets` | map | 否 | 用户定义的预设。支持 `extends:`，可从内置预设部分继承。 |
 | `mcp.devtools_browsers` | list | 否 | DevTools MCP 使用的浏览器：`aside`、`chrome`、`ego` 或 `firefox`。省略时保留现有设置；`[]` 会显式停用浏览器服务器。 |
 | `serena.mode` | string | 否 | `bridge` 共享项目 Serena 服务器，也是默认值；`stdio` 选择每个会话启动一个进程。 |
 | `serena.auto_update` | boolean | 否 | `oma update` 是否升级 Serena。默认值：`true`。 |
@@ -354,7 +345,7 @@ agents:
 
 ### 供应商解析 {#vendor-resolution}
 
-启动智能体时，CLI 按以下顺序解析设置：`agents.<id>`、选定的 `model_preset`、预设编排器回退值，然后是 `agents.default.cli`。当 `model_preset: auto` 时，当前运行时的原生配置提供模型；未知运行时回退到 `agents.default.cli`。完整矩阵见[按智能体配置模型](../guide/per-agent-models.md)。
+启动智能体时，CLI 分两步解析设置：先是 `agents.<id>`，然后是运行时（`model_preset: auto`）或所选内置预设中该角色的条目。预设未列出的角色跟随运行时。当 `model_preset: auto` 时，当前运行时的原生配置提供模型；未知运行时回退到 `agents.default.cli`。完整矩阵见[按智能体配置模型](../guide/per-agent-models.md)。
 
 ---
 

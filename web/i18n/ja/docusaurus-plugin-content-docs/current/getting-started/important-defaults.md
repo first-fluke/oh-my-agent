@@ -41,12 +41,12 @@ OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグ�
 - `model_preset: auto` の場合、現在のランタイムのネイティブなエージェント／モデル設定を使います。明示的な `agents.<id>` の上書きが引き続き優先されます。不明なランタイムでは `agents.default.cli` を使えます。
 - `model_preset: free`（または他の `providers.<name>` LLM プロバイダー）の場合、子のスポーンはそのゲートウェイを使います。`providers.free.default_model` がゲートウェイのモデルを選び、エージェントごとのモデル固定値を置き換えます。省略した場合は `FREELLM_MODEL`、それもなければプロバイダーのフォールバック `auto` を使います。
 
-固定プリセットまたはカスタムプリセットでは、実効的な優先順位は次のとおりです。
+固定プリセットでは、実効的な優先順位は次のとおりです。
 
 1. `agents.<id>` の明示的な上書き
-2. 組み込みまたは `custom_presets` にある、対応する `model_preset` のエントリ
-3. ロールにエントリがない場合のプリセットの `orchestrator` エントリ
-4. それ以前のレベルで計画が解決しない場合の、ベンダー用フォールバック `agents.default.cli`
+2. 組み込みプリセットにあるそのロールのエントリ。プリセットに記載のないロールは、`auto` と同じくランタイムに従います
+
+`agents.default.cli` を読み取るのは `oma agent spawn` だけです。ランタイムが不明なときにスポーンするベンダーを指定します。`custom_presets` と `agents.orchestrator` は読み取られなくなりました。設定ファイルに残っている場合は `oma doctor` がその名前を示します。
 
 `free` プリセットは、3 つのプロバイダー設定すべてにデフォルトを提供します。`base_url` は `http://127.0.0.1:31415/v1`、`api_key_env` は `FREELLM_API_KEY`（互換エイリアスとして `FREELLMAPI_API_KEY` も使用可能）、`model` は `auto` です。選択した環境変数に有効な API キーを設定する必要があります。ベンダーへのフォールバックはありません。マシン固有にする値は `oma-config.local.yaml` に設定するか、プロセス単位の上書きに `FREELLM_BASE_URL` と `FREELLM_MODEL` を使います。
 

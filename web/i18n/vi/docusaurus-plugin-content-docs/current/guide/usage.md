@@ -1,7 +1,7 @@
 ---
 title: Hướng dẫn sử dụng
 sidebar_label: Sử dụng OMA
-description: Hướng dẫn sử dụng OMA, bao quát cách chọn task theo người đọc, ví dụ skill đơn và đa lĩnh vực, workflow, tự động phát hiện, toàn bộ 32 gói skill, thực thi CLI song song, dashboard, mặc định và phục hồi.
+description: Hướng dẫn sử dụng OMA, bao quát cách chọn task theo người đọc, ví dụ skill đơn và đa lĩnh vực, workflow, tự động phát hiện, các gói skill, thực thi CLI song song, dashboard, mặc định và phục hồi.
 ---
 
 # Cách sử dụng oh-my-agent
@@ -9,18 +9,18 @@ description: Hướng dẫn sử dụng OMA, bao quát cách chọn task theo ng
 ## Bắt đầu nhanh
 
 1. Mở project trong IDE hoặc CLI hỗ trợ AI đã chọn (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen hoặc host được hỗ trợ khác)
-2. Host đã chọn có thể tải [skill](../getting-started/glossary.md#skill) từ `.agents/skills/`; hook đã bật thêm gợi ý skill từ từ khóa ngôn ngữ tự nhiên, và chỉ khởi động [workflow](../getting-started/glossary.md#workflow) từ lệnh slash hoặc, với năm chế độ liên tục, từ tên của chế độ đó
+2. Host đã chọn có thể tải [skill](../getting-started/glossary.md#skill) từ `.agents/skills/`; hook đã bật thêm gợi ý skill từ từ khóa ngôn ngữ tự nhiên, và chỉ khởi động [workflow](../getting-started/glossary.md#workflow) từ lệnh slash hoặc, với các chế độ liên tục, từ tên của chế độ đó
 3. Mô tả điều bạn muốn bằng ngôn ngữ tự nhiên. Host hoặc workflow đã chọn định tuyến task tới skill phù hợp
-4. Với công việc đa agent, dùng `/work` hoặc `/orchestrate`
+4. Với công việc đa agent, dùng `/work`
 
-Task đơn lĩnh vực không cần cú pháp đặc biệt. Dùng [hướng dẫn chọn skill và workflow](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) để chọn giữa skill đơn, `/oma-mode`, `/work`, `/ultrawork`, `/ralph` và `/orchestrate`. Xem [Quick Start](../getting-started/quick-start.md) để setup và [Important Defaults](../getting-started/important-defaults.md) trước khi đổi provider.
+Task đơn lĩnh vực không cần cú pháp đặc biệt. Dùng [hướng dẫn chọn skill và workflow](/docs/core-concepts/workflows#choosing-a-skill-or-workflow) để chọn giữa skill đơn, `/oma-mode`, `/work` và `/ultrawork`. Xem [Quick Start](../getting-started/quick-start.md) để setup và [Important Defaults](../getting-started/important-defaults.md) trước khi đổi provider.
 
 ## Chọn hướng dẫn
 
 | Task của bạn | Bắt đầu với | Hướng dẫn |
 |-----------|------------|-------|
 | Một thay đổi trong một domain | Prompt thông thường (định tuyến skill) | [Skill đơn](./single-skill.md) |
-| Tính năng trải qua API, UI, mobile hoặc database | `/work` (từng bước) hoặc `/orchestrate` (tự động) | [Dự án nhiều agent](./multi-agent-project.md) |
+| Tính năng trải qua API, UI, mobile hoặc database | `/work` | [Dự án nhiều agent](./multi-agent-project.md) |
 | Bug có thông báo lỗi | `/debug` kèm lỗi và các bước tái hiện | [Sửa lỗi](./bug-fixing.md) |
 | Theo dõi agent khi đang chạy | `oma dashboard terminal` | [Giám sát dashboard](./dashboard-monitoring.md) |
 | Kiểm tra hoặc resume kết quả agent | `oma agent resume SESSION_ID --dry-run` | [Agent result và resume](./agent-results-and-resume.md) |
@@ -66,7 +66,7 @@ Build a TODO app with user authentication, task CRUD, and a mobile companion app
 **Điều xảy ra:**
 
 1. Yêu cầu này bao phủ frontend, backend và mobile. Host agent có thể dựa trên phạm vi đó để đề xuất cách điều phối.
-2. Hook phát hiện từ khóa không khởi động workflow từ câu này: nó chỉ kích hoạt `orchestrate`, `ultrawork`, `work` hoặc `ralph`, và chỉ khi prompt nêu tên chế độ đó. Hook không phân loại yêu cầu thành đa lĩnh vực. Dùng lệnh tường minh để chọn workflow bạn muốn.
+2. Hook phát hiện từ khóa không khởi động workflow từ câu này: nó chỉ kích hoạt `oma-mode`, `ultrawork` hoặc `work`, và chỉ khi prompt nêu tên chế độ đó. Hook không phân loại yêu cầu thành đa lĩnh vực. Dùng lệnh tường minh để chọn workflow bạn muốn.
 
 **Dùng `/work` (từng bước với quyền kiểm soát của người dùng):**
 
@@ -248,8 +248,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 | Lệnh | Loại | Chức năng | Khi dùng |
 |---------|------|-------------|-------------|
 | `/oma-mode` | Liên tục | Nhận một mục tiêu, chọn route, chạy nó và tiếp tục đến khi điều kiện hoàn thành được thỏa hoặc chạm một giới hạn | Khi bạn muốn giao một mục tiêu thay vì tự chọn workflow |
-| `/orchestrate` | Liên tục | Tải hoặc tạo plan, sau đó giao thực thi song song kèm giám sát và xác minh | Task độc lập phù hợp điều phối song song tự động |
-| `/work` | Liên tục | PM lập plan, triển khai song song và một lượt QA trên toàn bộ kết quả, trong phạm vi được cho phép | Tính năng trải trên nhiều lĩnh vực khi bạn muốn luồng do PM dẫn dắt |
+| `/work` | Liên tục | Workflow nhóm đa agent chuẩn: tải `plan-*.json` có sẵn hoặc tạo plan qua PM, dispatch các chuyên gia song song, xác minh task và chạy QA review | Tính năng trải trên nhiều lĩnh vực hoặc chạy một plan từ `/plan` |
 | `/ultrawork` | Liên tục | Workflow chất lượng 5 giai đoạn, 17 bước, 12 checkpoint review cô lập | Giao hàng chất lượng tối đa, mã production-critical |
 | `/plan` | Không liên tục | Phân tách task do PM dẫn dắt, API contract và artifact plan trong `docs/plans/work/` (`NNN-name.md` tuần tự, trường Status theo lifecycle) | Trước công việc đa agent phức tạp; tính năng phức tạp cần theo dõi và log quyết định |
 | `/brainstorm` | Không liên tục | Khám phá hướng tiếp cận với 2-3 đề xuất và một bản nháp trong `docs/decisions/` | Trước khi cam kết hướng triển khai |
@@ -267,24 +266,19 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 | `/recap` | Không liên tục | Tóm tắt công việc qua lịch sử các tool AI được hỗ trợ | Retrospective theo ngày hoặc kỳ |
 | `/schedule` | Không liên tục | Đăng ký job agent lặp lại | Recap, scan hoặc housekeeping ban đêm |
 | `/video` | Không liên tục | Soạn video có thể tái lập từ script, narration và visual | Shorts, explainer và demo |
-| `/ralph` | Liên tục | Alias đã ngừng khuyến nghị của `/oma-mode` | `/oma-mode` |
 
 ---
 
 ## Ví dụ tự động phát hiện
 
-Hook từ khóa chỉ khởi động năm chế độ persistent, và chỉ khi prompt gọi đúng tên chế độ. Các workflow khác khởi động từ lệnh slash của chúng.
+Hook từ khóa chỉ khởi động các chế độ persistent, và chỉ khi prompt gọi đúng tên chế độ. Các workflow khác khởi động từ lệnh slash của chúng.
 
 | Bạn nhập | Workflow phát hiện | Ngôn ngữ |
 |----------|-------------------|----------|
-| "Orchestrate this deployment." | `/orchestrate` | Tiếng Anh |
-| "orquestar este trabajo" | `/orchestrate` | Tiếng Tây Ban Nha |
 | "ultrawork this refactor" | `/ultrawork` | Tiếng Anh |
 | "ulw로 고쳐줘" | `/ultrawork` | Tiếng Hàn |
 | "Switch to work mode for this refactor." | `/work` | Tiếng Anh |
 | "work workflow로 진행해줘" | `/work` | Tiếng Hàn |
-| "ralph this task" | `/ralph` | Tiếng Anh |
-| "랄프로 끝까지 해줘" | `/ralph` | Tiếng Hàn |
 
 Các câu như "plan the authentication feature", "fix the login bug", "do everything in parallel" và "don't stop until it's done" không khởi động workflow.
 
@@ -292,14 +286,14 @@ Các câu như "plan the authentication feature", "fix the login bug", "do every
 
 | Bạn nhập | Kết quả |
 |----------|---------|
-| "what is orchestrate?" | Không kích hoạt workflow (pattern thông tin: "what is") |
+| "what is ultrawork?" | Không kích hoạt workflow (pattern thông tin: "what is") |
 | "explain how /plan works" | Không kích hoạt workflow (pattern thông tin: "explain") |
 | "어떻게 사용해?" | Không kích hoạt workflow (pattern thông tin: "어떻게") |
 | "レビューとは何ですか" | Không kích hoạt workflow (pattern thông tin: "とは") |
 
 ---
 
-## 32 skill: tham chiếu nhanh
+## Toàn bộ skill: tham chiếu nhanh
 
 Preset `all` của installer bám theo registry đang chạy. Bảng nhóm mọi skill hiện tại theo cách dùng chính; skill vẫn có thể phối hợp với skill khác ở ranh giới.
 
@@ -438,7 +432,7 @@ Các vấn đề thường gặp được liệt kê bên dưới. Với thông 
 | Dashboard hiện "No agents detected yet" | Agent chưa ghi vào memory, hoặc dashboard đang theo dõi thư mục khác | Đợi file progress đầu tiên; chạy từ project root hoặc truyền `--project-root <path>` |
 | `oma dashboard web` thoát với "port 9847 is already in use" | Process khác đang giữ port | `DASHBOARD_PORT=8080 oma dashboard web` |
 | Báo cáo QA có hơn 50 vấn đề | Bình thường ở lần review đầu của codebase lớn | Tập trung CRITICAL và HIGH trước. Ghi MEDIUM/LOW cho sprint tương lai. |
-| Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Prompt nêu `oma-mode`, `orchestrate`, `ultrawork`, `work mode` hoặc `ralph` ngoài câu hỏi hoặc code block | Nói "workflow done" để tắt nó. Ghi nhận false trigger để cải thiện. |
+| Một chế độ liên tục khởi động khi bạn chỉ nhắc đến tên của nó | Prompt nêu `oma-mode`, `ultrawork` hoặc `work mode` ngoài câu hỏi hoặc code block | Nói "workflow done" để tắt nó. Ghi nhận false trigger để cải thiện. |
 | Workflow liên tục không dừng | File trạng thái vẫn tồn tại | Nói "workflow done" trong chat hoặc xóa thủ công file trạng thái từ `.agents/state/` |
 | Agent bị chặn ở clarification HIGH | Yêu cầu quá mơ hồ | Cung cấp câu trả lời cụ thể agent yêu cầu, rồi chạy lại |
 | Tool MCP không hoạt động | Serena chưa cấu hình hoặc chưa chạy | Chạy `oma doctor` để xác minh cấu hình MCP |

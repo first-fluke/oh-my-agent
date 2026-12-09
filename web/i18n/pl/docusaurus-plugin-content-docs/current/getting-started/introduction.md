@@ -1,11 +1,11 @@
 ---
 title: Wprowadzenie
-description: Kompleksowy przegląd oh-my-agent — wieloagentowego frameworka orkiestracji, który zamienia asystentów AI do kodowania w wyspecjalizowane zespoły inżynieryjne dzięki 32 pakietom umiejętności, 12 definicjom subagentów, progresywnemu ładowaniu umiejętności i przenośności między IDE.
+description: Kompleksowy przegląd oh-my-agent — wieloagentowego frameworka orkiestracji, który zamienia asystentów AI do kodowania w wyspecjalizowane zespoły inżynieryjne dzięki pakietom umiejętności, definicjom subagentów, progresywnemu ładowaniu umiejętności i przenośności między IDE.
 ---
 
 # Wprowadzenie {#introduction}
 
-oh-my-agent to wieloagentowy framework orkiestracji dla IDE i narzędzi CLI opartych na AI. Zamiast polegać na jednym asystencie AI do wszystkiego, oh-my-agent kieruje pracę przez 32 pakiety umiejętności i 13 kanonicznych ról dispatchu. Dwanaście plików definicji subagentów znajdujących się w repozytorium dostarcza wielokrotnego użytku persony do implementacji, review, planowania, debugowania, dokumentacji, badań i infrastruktury. `research-explorer.md` mapuje się na kanoniczną rolę `explore`; `orchestrator` jest rolą koordynacji runtime'u bez osobnego pliku definicji.
+oh-my-agent to wieloagentowy framework orkiestracji dla IDE i narzędzi CLI opartych na AI. Zamiast polegać na jednym asystencie AI do wszystkiego, oh-my-agent kieruje pracę przez pakiety umiejętności i kanoniczne role dispatchu. Pliki definicji subagentów znajdujące się w repozytorium, po jednym na rolę, dostarczają wielokrotnego użytku persony do implementacji, review, planowania, debugowania, dokumentacji, badań i infrastruktury. `research-explorer.md` mapuje się na kanoniczną rolę `explore`.
 
 OMA wykonuje mechaniczne kontrole, gdy je wywołasz lub wybierzesz workflow, który je zawiera. `oma verify agent <agent-type>` uruchamia kontrole dla wybranego typu agenta; `/oma-mode` dodaje pętlę [sędziego](./glossary.md#judge) nad kryteriami ukończenia; włączone hooki Stop dostawcy ([bramka zatrzymania](./glossary.md#stop-gate)) mogą utrzymywać workflow otwarty, dopóki wykonywane są jego skonfigurowane kontrole. Samo ładowanie umiejętności nie ustanawia akceptacji, a zwykły prompt nie uruchamia automatycznie każdej bramki workflowu. Użyj kryteriów akceptacji workflowu i powstałych plików, aby zdecydować, co jest ukończone.
 
@@ -13,7 +13,7 @@ Cały system znajduje się w przenośnym katalogu `.agents/` wewnątrz projektu.
 
 Zacznij od [Wybierz konfigurację](./choose-setup.md): załaduj jedną umiejętność do zadania w bieżącym agencie, wybierz preset umiejętności runtime'u dla hooków i workflowów albo zainstaluj wtyczkę Claude Code. Tymczasowe ładowanie umiejętności dostarcza instrukcje i pliki pomocnicze; zależności CLI, reguł projektu i usług zewnętrznych pozostają jawne. Instalacja runtime'u tworzy [SSOT](./glossary.md#ssot) i integracje dostawców.
 
-[Szybki start](./quick-start.md) poprowadzi przez pierwsze zadanie i zaobserwowane kontrole. `oma doctor` sprawdza instalację runtime'u; [Ważne ustawienia domyślne](./important-defaults.md) wyjaśniają dostawców i konfigurację. Przejdź do `/work` albo `/orchestrate`, gdy potrzebna jest koordynacja i zainstalowane są umiejętności, do których te workflowy się odwołują.
+[Szybki start](./quick-start.md) poprowadzi przez pierwsze zadanie i zaobserwowane kontrole. `oma doctor` sprawdza instalację runtime'u; [Ważne ustawienia domyślne](./important-defaults.md) wyjaśniają dostawców i konfigurację. Przejdź do `/work`, gdy potrzebna jest koordynacja i zainstalowane są umiejętności, do których ten workflow się odwołuje.
 
 ---
 
@@ -33,17 +33,17 @@ OMA przypisuje domeny umiejętnościom i kieruje pracę nad zadaniem do agentów
 
 ---
 
-## Obecny katalog: 32 umiejętności, 12 definicji, 21 workflowów {#the-current-catalog-32-skills-12-definitions-21-workflows}
+## Obecny katalog: umiejętności, definicje, workflowy {#the-current-catalog-skills-definitions-workflows}
 
 Katalog rozdziela trzy rzeczy, które łatwo pomylić:
 
-- **[Umiejętności](./glossary.md#skill)** to 32 pakiety wiedzy domenowej w `.agents/skills/*/SKILL.md`. Kierują na podstawie intencji wyrażonej naturalnym językiem i progresywnie ładują zasoby.
-- **[Definicje agentów](./glossary.md#agent-definition)** to 12 plików w `.agents/agents/`. Dostarczają natywne dla dostawcy persony subagentów i odwołują się do co najmniej jednej umiejętności.
-- **[Workflowy](./glossary.md#workflow)** to 21 definicji procesów w `.agents/workflows/`. Pięć jest [trwałych](./glossary.md#persistent-workflow) (`oma-mode`, `orchestrate`, `work`, `ultrawork` i `ralph`); pozostałe kończą się raportem i nie utrzymują aktywnego trybu trwałego.
+- **[Umiejętności](./glossary.md#skill)** to pakiety wiedzy domenowej w `.agents/skills/*/SKILL.md`. Kierują na podstawie intencji wyrażonej naturalnym językiem i progresywnie ładują zasoby.
+- **[Definicje agentów](./glossary.md#agent-definition)** to pliki w `.agents/agents/`. Dostarczają natywne dla dostawcy persony subagentów i odwołują się do co najmniej jednej umiejętności.
+- **[Workflowy](./glossary.md#workflow)** to definicje procesów w `.agents/workflows/`. `oma-mode`, `work` i `ultrawork` są [trwałe](./glossary.md#persistent-workflow); pozostałe kończą się raportem i nie utrzymują aktywnego trybu trwałego.
 
 Poniższe sekcje zachowują szczegółowy katalog umiejętności. Gdy nazwa albo opis się zmienia, rozstrzygający jest frontmatter bieżącego `SKILL.md`.
 
-Dwanaście plików definicji znajdujących się w repozytorium obejmuje 13 ról runtime'u dzięki aliasom: `research-explorer.md` mapuje się na `explore`, a `orchestrator` istnieje tylko w runtime'ie. Pozostałe pliki definicji mapują się na nazwane role wymienione w [Agentach](../core-concepts/agents.md).
+Pliki definicji znajdujące się w repozytorium obejmują role runtime'u, po jednym pliku na rolę: `research-explorer.md` mapuje się na `explore`, a pozostałe pliki definicji mapują się na nazwane role wymienione w [Agentach](../core-concepts/agents.md).
 
 ### Pomysły, architektura i planowanie {#ideation-architecture-and-planning}
 
@@ -161,11 +161,11 @@ Wszystko, czego potrzebuje oh-my-agent, znajduje się w katalogu `.agents/`:
 .agents/
 ├── oma-config.yaml   # Shared preferences and provider/model settings
 ├── mcp.json          # MCP server configuration
-├── skills/           # 32 skill directories + _shared resources
+├── skills/           # Skill directories + _shared resources
 │   ├── _shared/      # Core resources used by all agents
 │   └── oma-{skill}/  # Per-skill SKILL.md + resources/variants
-├── workflows/        # 21 workflow definitions
-├── agents/           # 12 subagent definitions
+├── workflows/        # Workflow definitions
+├── agents/           # Subagent definitions
 ├── hooks/            # Hook sources, including core/triggers.json
 ├── rules/            # Project rules projected into vendor files
 ├── results/          # Plans (plan-{sessionId}.json) and agent results
@@ -207,7 +207,7 @@ flowchart TD
   P["User prompt"] --> SL{"Starts with a /command?"}
   SL -->|yes| WF["Workflow: .agents/workflows/name.md"]
   SL -->|no| KD["Keyword hook checks triggers.json"]
-  KD -->|"explicit name of oma-mode, orchestrate, ultrawork, work, or ralph"| CTX["Inject OMA WORKFLOW context"]
+  KD -->|"explicit name of oma-mode, ultrawork, or work"| CTX["Inject OMA WORKFLOW context"]
   CTX --> WF
   KD -->|"then, unless a persistent workflow is active"| SI["Skill injector adds up to 3 skill hints"]
   SI --> HOST["Host picks skills by name and description"]
@@ -218,7 +218,7 @@ flowchart TD
   GATE --> STOP["Stop hook keeps a persistent workflow open until done or 'workflow done'"]
 ```
 
-Źródła: `.agents/hooks/core/keyword-detector.ts` (pomijanie poleceń slash, dopasowywanie jawnej nazwy trybu), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` oraz pliki workflowów w `.agents/workflows/`. Nie każdy workflow ma każdą bramkę: `/orchestrate` uruchamia skrypt weryfikacji, `/review` uruchamia przegląd QA, a `/oma-mode` dodaje [sędziego](./glossary.md#judge).
+Źródła: `.agents/hooks/core/keyword-detector.ts` (pomijanie poleceń slash, dopasowywanie jawnej nazwy trybu), `.agents/hooks/core/skill-injector.ts`, `.agents/hooks/core/persistent-mode.ts` oraz pliki workflowów w `.agents/workflows/`. Nie każdy workflow ma każdą bramkę: `/work` uruchamia skrypt weryfikacji, `/review` uruchamia przegląd QA, a `/oma-mode` dodaje [sędziego](./glossary.md#judge).
 
 ---
 
@@ -258,12 +258,12 @@ HUD korzysta z `.claude/hooks/hud.ts` i funkcji hooka `statusLine` Claude Code.
 
 ## Automatyczne wykrywanie {#automatic-workflow-detection}
 
-Workflow uruchamia polecenie slash. Dla zwykłego zapytania system hooków oh-my-agent skanuje wejście względem tabel słów kluczowych w `.agents/hooks/core/triggers.json` (wbudowanych w plik binarny `oma` i współdzielonych przez każdego dostawcę), które obejmują 11 języków (angielski, koreański, japoński, chiński, hiszpański, francuski, niemiecki, portugalski, rosyjski, niderlandzki i polski).
+Workflow uruchamia polecenie slash. Dla zwykłego zapytania system hooków oh-my-agent skanuje wejście względem tabel słów kluczowych w `.agents/hooks/core/triggers.json` (wbudowanych w plik binarny `oma` i współdzielonych przez każdego dostawcę), które obejmują języki angielski, koreański, japoński, chiński, hiszpański, francuski, niemiecki, portugalski, rosyjski, niderlandzki i polski.
 
 - **Podpowiedzi umiejętności** (np. „run a security audit”) → injector umiejętności wskazuje maksymalnie trzy pasujące umiejętności; notatka ma charakter doradczy i nie uruchamia żadnego workflowu
-- **Workflowy trwałe** (`oma-mode`, `orchestrate`, `work`, `ultrawork`, `ralph`) → uruchamiają się ze zwykłego tekstu tylko wtedy, gdy prompt używa jawnej nazwy workflowu (na przykład `ultrawork: add rate limiting`)
+- **Workflowy trwałe** (`oma-mode`, `work`, `ultrawork`) → uruchamiają się ze zwykłego tekstu tylko wtedy, gdy prompt używa jawnej nazwy workflowu (na przykład `ultrawork: add rate limiting`)
 - **Każdy inny workflow** → uruchamia się wyłącznie ze swojego `/command`
-- **Dane informacyjne** (np. „what is orchestrate?”) → odfiltrowane, nie uruchamiają workflowu
+- **Dane informacyjne** (np. „what is ultrawork?”) → odfiltrowane, nie uruchamiają workflowu
 - **Jawne `/command`** → hook pomija wykrywanie, aby uniknąć duplikacji
 - **Aktywne workflowy trwałe** ponownie wstrzykują kontekst przy każdej wiadomości, dopóki nie powiesz „workflow done”
 
@@ -296,7 +296,7 @@ Katalog `.agents/` pozostaje źródłem prawdy. Instalacja tworzy dowiązania lu
 ## Co dalej {#what-is-next}
 
 - **[Instalacja](./installation.md)**: trzy metody instalacji, presety, konfiguracja CLI i weryfikacja
-- **[Agenci](/docs/core-concepts/agents)**: szczegółowe omówienie 32 umiejętności, 13 ról dispatchu oraz polityki autoryzacji i doprecyzowania
+- **[Agenci](/docs/core-concepts/agents)**: szczegółowe omówienie umiejętności, ról dispatchu oraz polityki autoryzacji i doprecyzowania
 - **[Umiejętności](/docs/core-concepts/skills)**: wyjaśnienie architektury dwuwarstwowej
-- **[Workflowy](/docs/core-concepts/workflows)**: wszystkie 21 workflowów z wyzwalaczami i fazami
+- **[Workflowy](/docs/core-concepts/workflows)**: wszystkie workflowy z wyzwalaczami i fazami
 - **[Przewodnik użycia](/docs/guide/usage)**: rzeczywiste przykłady od pojedynczych zadań po pełną orkiestrację

@@ -111,13 +111,12 @@ oma install --preset frontend --yes
 
 ### Рабочие процессы, которым нужны навыки вне пресета {#workflows-that-need-skills-outside-a-preset}
 
-Каждый пресет копирует определения рабочих процессов и агентов. Команды и prompt открываются только для рабочих процессов, чьи требуемые навыки доступны. Например, свежая установка frontend оставляет `/docs` недоступным, потому что в ней нет `oma-docs`, тогда как `/orchestrate`, `/work` и `/ultrawork` доступны: навыки PM, QA и orchestration из пресета удовлетворяют их требованиям входа. Установщик сообщает о недостающем навыке и не переключается на `all`.
+Каждый пресет копирует определения рабочих процессов и агентов. Команды и prompt открываются только для рабочих процессов, чьи требуемые навыки доступны. Например, свежая установка frontend оставляет `/docs` недоступным, потому что в ней нет `oma-docs`, тогда как `/work` и `/ultrawork` доступны: навыки PM, QA и orchestration из пресета удовлетворяют их требованиям входа. Установщик сообщает о недостающем навыке и не переключается на `all`.
 
 | Рабочий процесс | Навыки, обязательные для входа | Пресеты, которые их включают |
 |----------|-------------|-------------------------|
-| `/oma-mode`, `/ralph` | нет | все пресеты |
+| `/oma-mode` | нет | все пресеты |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all |
 | `/explain` | oma-explanation | all |
 | `/security` | oma-security | all, security |
@@ -129,7 +128,7 @@ oma install --preset frontend --yes
 | `/review` | oma-qa | all, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops, security |
 | `/scm` | oma-scm | все пресеты |
 
-Ссылки, зависящие от ветки, остаются рекомендательными. Например, `/convert` выбирает инструменты PDF, HWP или video после проверки входных данных; `/ralph` и `/ultrawork` могут потребовать `oma-refactor` для ветки рефакторинга. Эти ссылки не являются безусловными требованиями входа.
+Ссылки, зависящие от ветки, остаются рекомендательными. Например, `/convert` выбирает инструменты PDF, HWP или video после проверки входных данных; `/oma-mode` и `/ultrawork` могут потребовать `oma-refactor` для ветки рефакторинга. Эти ссылки не являются безусловными требованиями входа.
 
 Запустите `oma doctor`, чтобы диагностировать отсутствующие или недействительные манифесты. Чтобы добавить недостающий навык, выполните `oma install` и выберите **Select individually**. После исправления манифеста выполните `oma link`, чтобы обновить доступность рабочих процессов; повторная установка тоже её обновляет. Для глобальной установки OMA используйте соответствующую область `--global`. Существующие пользовательские команды сохраняются, когда недоступные команды OMA удаляются.
 
@@ -142,7 +141,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-Предметные точки входа содержат 9 навыков frontend, 6 навыков security или 8 навыков research и соответствующий набор нативных агентов. Их session bootstrap передаёт этот пресет установщику runtime. Общая настройка runtime и уже установленные навыки следуют поведению установщика, описанному выше. Запись `oma` сохраняет полный плагин. Те же предметные корни объявлены в сгенерированном каталоге marketplace Codex и в каталогах Grok Build и ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` на сгенерированном дереве или архив релиза `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode и Kimi Code (`/plugins install`) читают каждый свой сгенерированный манифест; точные шаги для каждого хоста см. в разделе [Хосты плагинов, совместимые с Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts).
+Предметные точки входа содержат навыки frontend, security или research и соответствующий набор нативных агентов. Их session bootstrap передаёт этот пресет установщику runtime. Общая настройка runtime и уже установленные навыки следуют поведению установщика, описанному выше. Запись `oma` сохраняет полный плагин. Те же предметные корни объявлены в сгенерированном каталоге marketplace Codex и в каталогах Grok Build и ZCode. Antigravity CLI (`agy plugin install ./antigravity-plugin` на сгенерированном дереве или архив релиза `oma-antigravity-plugin.tar.gz`), Grok Build CLI, ZCode и Kimi Code (`/plugins install`) читают каждый свой сгенерированный манифест; точные шаги для каждого хоста см. в разделе [Хосты плагинов, совместимые с Claude](../guide/vendor-capabilities.md#claude-compatible-plugin-hosts).
 
 Закреплённые CI-задания хостов регистрируют локальный marketplace на чистых runner, устанавливают предметные точки входа и проверяют получившийся инвентарь. Эти проверки выполняются без вызовов модели. Учётные данные runtime, внешние провайдеры и успешная первая задача всё ещё нуждаются в собственной проверке. Проверки релиза также требуют, чтобы оба манифеста в каждом предметном корне совпадали с версией CLI и имели updater версии Release Please.
 
@@ -322,13 +321,6 @@ agents:
 #     cli: antigravity
 #     cli_model: "Gemini 3.8 Flash (Medium)"
 #     supports: { thinking: true }
-
-# Optional — user-defined presets
-# custom_presets:
-#   my-team:
-#     extends: claude
-#     agent_defaults:
-#       backend: { model: openai/gpt-6.1-terra, effort: high }
 ```
 
 ### Справочник полей
@@ -336,8 +328,8 @@ agents:
 | Поле | Тип | Обязательно | Описание |
 |-------|------|----------|-------------|
 | `language` | string | Да | Код языка ответов. Поддерживаются en, ko, ja, zh, es, fr, de, pt, ru, nl, pl. |
-| `model_preset` | string | Да | Ключ активного [пресета моделей](./glossary.md#model-preset). `auto` следует текущему runtime; фиксированные ключи включают `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` и `mixed`. Допустимы и пользовательские ключи пресетов. См. [модели для агентов](../guide/per-agent-models.md). |
-| `agents` | map | Нет | Переопределения модели для роли; `agents.default` хранит `cli` (запасной CLI для `oma agent spawn`, когда явные настройки агента и выбранный пресет не определяют вендора), а также `effort`, `thinking` и `memory` по умолчанию. |
+| `model_preset` | string | Да | Ключ активного [пресета моделей](./glossary.md#model-preset). `auto` следует текущему runtime; фиксированные ключи включают `free`, `antigravity`, `claude`, `codex`, `qwen`, `cursor`, `kiro` и `mixed`. См. [модели для агентов](../guide/per-agent-models.md). |
+| `agents` | map | Нет | Переопределения модели для роли; `agents.default` хранит `cli` (читается только командой `oma agent spawn`: вендор, который запускается, когда runtime неизвестен), а также `effort`, `thinking` и `memory` по умолчанию. |
 | `providers` | map | Нет | Провайдеры возможностей: `code_intelligence` (`serena` или `gortex`), `code_intelligence_guard` (`block` или `off`), `docs` (`context7`), `web` (`native` или `brave`) и `semantic_memory` (`agentmemory`, `honcho` или `none`); их разделы учётных данных (`brave`, `exa`, `honcho`); и именованные LLM-провайдеры, такие как `free` (шлюз FreeLLMAPI, который использует `model_preset: free`). API-ключи храните в переменных окружения. |
 | `date_format` | string | Нет | Формат временных меток (`ISO`, `US`, `EU`). По умолчанию: `ISO`. |
 | `timezone` | string | Нет | Идентификатор часового пояса (например, `Asia/Seoul`). Если значение не задано, используется часовой пояс системы хоста. |
@@ -345,7 +337,6 @@ agents:
 | `telemetry` | boolean | Нет | Согласие на телеметрию вендора. По умолчанию: `false`. |
 | `agents` | map | Нет | Частичные переопределения для отдельных агентов (объектный `AgentSpec`). Поверх значений пресета выполняется неглубокое слияние. |
 | `models` | map | Нет | Пользовательские slug моделей, ранее хранившиеся в `models.yaml`. |
-| `custom_presets` | map | Нет | Пользовательские пресеты. Поддерживают `extends:` для частичного наследования встроенного пресета. |
 | `mcp.devtools_browsers` | list | Нет | Браузеры для DevTools MCP: `aside`, `chrome`, `ego` или `firefox`. Если поле не задано, текущая настройка сохраняется; `[]` явно отключает сервер браузера. |
 | `serena.mode` | string | Нет | `bridge` использует общий сервер Serena проекта и является режимом по умолчанию; `stdio` выбирает отдельный процесс для каждой сессии. |
 | `serena.auto_update` | boolean | Нет | Обновляет ли `oma update` Serena. По умолчанию: `true`. |
@@ -354,7 +345,7 @@ agents:
 
 ### Разрешение вендора
 
-При запуске агента CLI разрешает настройки в таком порядке: `agents.<id>`, выбранный `model_preset`, резервный orchestrator пресета, затем `agents.default.cli`. При `model_preset: auto` модель предоставляет нативная конфигурация текущего runtime; неизвестный runtime переходит к `agents.default.cli`. Полную матрицу см. в [моделях для агентов](../guide/per-agent-models.md).
+При запуске агента CLI разрешает настройки в два шага: `agents.<id>`, затем runtime (`model_preset: auto`) или запись выбранного встроенного пресета для роли. Роль, которой нет в пресете, следует за runtime. При `model_preset: auto` модель предоставляет нативная конфигурация текущего runtime; неизвестный runtime переходит к `agents.default.cli`. Полную матрицу см. в [моделях для агентов](../guide/per-agent-models.md).
 
 ---
 

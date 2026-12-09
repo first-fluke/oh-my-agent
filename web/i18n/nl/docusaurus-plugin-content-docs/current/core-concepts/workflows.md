@@ -1,23 +1,21 @@
 ---
 title: Workflows
-description: Volledige referentie voor alle 21 oh-my-agent-workflows, met slashcommando's, persistente en niet-persistente modi, trigger-keywords in 11 talen, fasen en stappen, gelezen en geschreven bestanden, autodetectie via triggers.json en keyword-detector.ts, filtering van informatieve patronen en statebeheer voor persistente modi.
+description: Volledige referentie voor de oh-my-agent-workflows, met slashcommando's, persistente en niet-persistente modi, meertalige trigger-keywords, fasen en stappen, gelezen en geschreven bestanden, autodetectie via triggers.json en keyword-detector.ts, filtering van informatieve patronen en statebeheer voor persistente modi.
 ---
 
 # Workflows
 
-Workflows zijn processen met meerdere stappen die door slashcommando's worden gestart; de vijf persistente modi starten ook wanneer een gewoon verzoek ze bij naam noemt. Ze beschrijven hoe agenten taken uitvoeren, van eenstapstaken tot kwaliteitsworkflows met vijf fasen.
+Workflows zijn processen met meerdere stappen die door slashcommando's worden gestart; de persistente modi starten ook wanneer een gewoon verzoek ze bij naam noemt. Ze beschrijven hoe agenten taken uitvoeren, van eenstapstaken tot kwaliteitsworkflows met vijf fasen.
 
-Er zijn 21 workflows, waarvan 5 [persistent](../getting-started/glossary.md#persistent-workflow) zijn (ze houden status bij en kunnen niet per ongeluk worden onderbroken).
+Sommige workflows zijn [persistent](../getting-started/glossary.md#persistent-workflow): ze houden status bij en kunnen niet per ongeluk worden onderbroken. De tabel geeft aan welke.
 
 ## Workflows in één oogopslag
 
 | Workflow | Gebruik voor | Persistent |
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Autonome modus: geef een doel op en de modus kiest de route, voert die uit en gaat door tot het doel is gehaald | Ja |
-| [`/work`](#work) | Een build over meerdere domeinen in één run: PM-plan, parallelle implementatie, QA van het hele resultaat, fixlus | Ja |
+| [`/work`](#work) | Een build over meerdere domeinen in één run: laadt een plan of laat de PM er een schrijven, parallelle implementatie met controles per taak, QA-review, fixlus | Ja |
 | [`/ultrawork`](#ultrawork) | De kwaliteitsworkflow met 5 fasen en 12 geïsoleerde reviewstappen | Ja |
-| [`/ralph`](#ralph) | Verouderde alias van `/oma-mode` | Ja |
-| [`/orchestrate`](#orchestrate) | Een bestaand plan uitvoeren: parallelle dispatch met verificatie per taak | Ja |
 | [`/plan`](#plan) | PM-taakopdeling met afhankelijkheden en API-contracten | Nee |
 | [`/brainstorm`](#brainstorm) | Design-first ideevorming vóór de planning | Nee |
 | [`/architecture`](#architecture) | Architectuurbeslissingen, reviews en ADR's | Nee |
@@ -47,9 +45,8 @@ Kies op basis van de coördinatie en verificatie die de taak nodig heeft. Heb je
 | Een doel dat je tot het einde wilt laten uitvoeren zonder een workflow te kiezen | `/oma-mode` | Login aan deze app toevoegen en doorgaan tot de checks slagen |
 | Meerdere domeinen, in één run gepland, geïmplementeerd en gereviewd | `/work` | Een API-wijziging coördineren met web- en mobileclients |
 | Expliciet gevraagde uitgebreide kwaliteitsaanpak | `/ultrawork` | Volledige reviews voor planning, implementatie, verificatie, verfijning en releasegereedheid uitvoeren |
-| Een plan dat moet worden uitgevoerd zoals het is geschreven, waarbij elke taak afzonderlijk wordt geverifieerd | `/orchestrate` | De taken uit `/plan` parallel uitvoeren en per taak een status krijgen: voltooid, gedeeltelijk of mislukt |
 
-`/work` en `/orchestrate` voeren allebei onafhankelijke taken parallel uit. Ze verschillen in waar het plan vandaan komt en hoe het resultaat wordt gecontroleerd. Bij `/work` schrijft de PM een nieuw plan en presenteert dat, reviewt QA na de implementatie het hele resultaat en gaan CRITICAL- en HIGH-bevindingen een fixlus in. `/orchestrate` laadt een bruikbaar plan, of maakt er een via `/plan` als er geen is; `/plan` vooraf draaien is dus niet nodig. De workflow bevriest dat plan bij de eerste dispatch en verifieert elke taak afzonderlijk; een taak waarvan de pogingen op zijn, wordt als gedeeltelijk of mislukt gerapporteerd. Begin bij twijfel met `/oma-mode`: die kiest voor je uit deze routes. Kies `/work` wanneer je de door de PM geleide flow met één QA-ronde over het hele resultaat wilt, en direct `/orchestrate` wanneer het plan vaststaat.
+`/work` voert onafhankelijke taken parallel uit. Het laadt een bruikbaar plan, of laat de PM er via `/plan` een maken als er geen is, dus je hoeft `/plan` niet eerst te draaien. Het bevriest dat plan bij de eerste dispatch, verifieert elke taak afzonderlijk, laat QA het resultaat reviewen en stuurt CRITICAL- en HIGH-bevindingen een fixlus in; een taak waarvan de pogingen op zijn, wordt gemeld als partial of failed. Begin bij twijfel met `/oma-mode`: dat kiest voor je tussen deze routes.
 
 Acceptatiecriteria en tests horen ook bij single-skilltaken. `/oma-mode` legt ze vast als voltooiingscriteria en laat een onafhankelijke judge elk criterium na elke iteratie opnieuw controleren. De modus kan met onvolledig of geblokkeerd werk stoppen wanneer zijn limieten gelden.
 
@@ -63,7 +60,7 @@ Planreview hergebruikt de autorisatie die al voor de taak is gegeven. Agenten vr
 
 Persistente workflows blijven lopen totdat alle taken klaar zijn. Ze bewaren state in `.agents/state/` en injecteren bij elk gebruikersbericht opnieuw context met `[OMA PERSISTENT MODE: ...]` totdat ze expliciet worden gedeactiveerd.
 
-De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of de eigen naam van de workflow in gewone tekst (de lijst `explicit` in `triggers.json`: "oma-mode", "orchestrate" en de daar vermelde vertalingen, "ultrawork"/"ulw", "work mode"/"work workflow", "ralph"/"랄프"). De keyword-hook opent een workflow niet vanuit een andere zin.
+De persistente modus start alleen bij een **expliciete aanroep**: het slashcommando van de workflow (`/ultrawork`, of een vorm met namespace zoals `/oma:ultrawork`), of de eigen naam van de workflow in gewone tekst (de lijst `explicit` in `triggers.json`: "oma-mode", "ultrawork"/"ulw", "work mode"/"work workflow"). De keyword-hook opent een workflow niet vanuit een andere zin.
 
 ### /oma-mode
 
@@ -78,7 +75,7 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 
 **Stappen:**
 1. **Stap 1, Het doel lezen:** Bepaal het resultaat, elke expliciete keuze of limiet en de eindvoorwaarde, uitgeschreven als voltooiingscriteria die elk een verificatie bevatten die een judge kan uitvoeren (de check die je hebt genoemd, anders checks afgeleid uit het gedrag dat je hebt beschreven). De criteria worden vastgelegd voordat de eerste route draait.
-2. **Stap 2, De route kiezen:** De eerste rij die past, wint: een genoemde workflow of skill; een alleen-lezen antwoord op een vraag; `/debug` bij onjuist gedrag; `/review` voor een review; `/plan` voor alleen een plan; een andere workflow die verantwoordelijk is voor het resultaat; `/ultrawork` alleen op expliciet verzoek; **Open-ended** (`open-ended-protocol.md`) voor een grote, zeer onzekere of domeinoverstijgende wijziging waarvan de onbekenden een betrouwbaar plan vooraf verhinderen (meest risicovolle onbekenden eerst, verificatieharnas eerst, atomaire afzonderlijk opleverbare eenheden); één eigenaar voor een wijziging die één agent kan afronden: de specialistische subagent voor de verantwoordelijke skill, of deze sessie wanneer zo'n rol niet bestaat; `/orchestrate` voor een wijziging waarvan verschillende specialisten de delen onafhankelijk kunnen bouwen, of een wijziging die te groot is voor de context van één agent. Is `oma-orchestration` niet geïnstalleerd, dan gaat de wijziging naar `/work`, en naar de verantwoordelijke skill wanneer ook `/work` niet beschikbaar is.
+2. **Stap 2, De route kiezen:** De eerste rij die past, wint: een genoemde workflow of skill; een alleen-lezen antwoord op een vraag; `/debug` bij onjuist gedrag; `/review` voor een review; `/plan` voor alleen een plan; een andere workflow die verantwoordelijk is voor het resultaat; `/ultrawork` alleen op expliciet verzoek; **Open-ended** (`open-ended-protocol.md`) voor een grote, zeer onzekere of domeinoverstijgende wijziging waarvan de onbekenden een betrouwbaar plan vooraf verhinderen (meest risicovolle onbekenden eerst, verificatieharnas eerst, atomaire afzonderlijk opleverbare eenheden); één eigenaar voor een wijziging die één agent kan afronden: de specialistische subagent voor de verantwoordelijke skill, of deze sessie wanneer zo'n rol niet bestaat; `/work` voor een wijziging waarvan verschillende specialisten de delen onafhankelijk kunnen bouwen, of een wijziging die te groot is voor de context van één agent. Is `/work` niet beschikbaar, dan gaat de wijziging naar de verantwoordelijke skill.
 3. **Stap 3, Melden en vastleggen:** Print één `Route:`-regel en leg de keuze vast als routingbeslissing. De modus wacht niet op bevestiging.
 4. **Stap 4, Uitvoeren:** Volg de gekozen workflow, open-ended-reeks of skill ongewijzigd. Routeer opnieuw met een nieuwe `Route:`-regel wanneer het werk bij een andere rij blijkt te horen. Elke stap of eenheid van de route wordt met zijn naam naar de takenlijst gekopieerd en als voltooid gemarkeerd, of als overgeslagen met de reden.
 5. **Stap 5, Beoordelen en doorgaan:** Een apart gedispatchte judge met verse context voert de verificatie van elk criterium uit en legt PASS, FAIL, REGRESSED of BLOCKED vast. Als alles PASS is, eindigt de run; bij een FAIL- of REGRESSED-criterium start de volgende iteratie alleen voor het resterende werk. De run stopt na 5 iteraties, of wanneer een route zijn eigen pogingenbudget, kostenplafond of deadline bereikt; de modus start nooit een andere route om die limiet te omzeilen. Na elke beoordeling controleert `oma verify judge` de artefacten: het rapport moet gebonden zijn aan een afgeronde `qa-reviewer`-run-receipt waarvan het bewijs nog overeenkomt met de workspace, of de inline fallback moet zijn vastgelegd. Een iteratie die deze controle niet doorstaat, geldt niet als beoordeeld.
@@ -90,7 +87,7 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 
 ### /work
 
-**Beschrijving:** De teamworkflow voor werk over meerdere domeinen. PM plant eerst, daarna voeren agenten uit binnen de geautoriseerde scope, gevolgd door QA-review en probleemoplossing.
+**Beschrijving:** De teamworkflow voor werk over meerdere domeinen. Hij laadt een bruikbaar plan of laat de PM er een maken, dispatcht specialisten per prioriteitsniveau, verifieert elke taak, voert een QA-review uit en itereert op de bevindingen.
 
 **Persistent:** Ja. Statusbestand: `.agents/state/work-state-{sessionId}.json`.
 
@@ -102,17 +99,42 @@ De persistente modus start alleen bij een **expliciete aanroep**: het slashcomma
 Het losse woord "work" is geen trigger — het is gewone woordenschat ("Does this work on Windows?"). Ook "step by step" en de vertalingen daarvan starten deze workflow niet.
 
 **Stappen:**
-1. **Stap 0, Preparation:** Lees skills, context-loading en memory protocol. Registreer het begin van de sessie.
-2. **Stap 1, Analyze Requirements:** Bepaal welke domeinen betrokken zijn. Is er één domein, stel dan direct gebruik van de agent voor.
-3. **Stap 2, PM Agent Planning:** PM splitst requirements op, definieert API-contracten, maakt een geprioriteerde taakverdeling en slaat die op in `.agents/results/plan-{sessionId}.json`.
-4. **Stap 3, Review Plan:** Presenteer het plan en ga verder binnen bestaande autorisatie. Vraag alleen naar een materiële ontbrekende beslissing of nieuwe autorisatie.
-5. **Stap 4, Spawn Agents:** Spawn per prioriteitstier, parallel binnen dezelfde tier en in aparte werkruimtes.
-6. **Stap 5, Monitor:** Poll voortgangsbestanden en verifieer de afstemming van API-contracten tussen agenten.
-7. **Stap 6, QA Review:** Spawn een QA-agent voor security (OWASP), prestaties, toegankelijkheid en codekwaliteit.
-8. **Stap 6.1, Measurements** (conditioneel): Registreer een baseline wanneer een gedefinieerde vergelijking nodig is.
-9. **Stap 7, Iterate:** Bij CRITICAL/HIGH-issues spawn je de verantwoordelijke agent opnieuw. Blijft hetzelfde probleem na 2 pogingen bestaan, activeer dan de Exploration Loop.
+1. **Stap 0, Preparation:** Lees de context-loading-gids, het memory protocol en het samenwerkingsbeleid. Detecteer de vendor en of de sessie binnen Orca draait. Hergebruik de sessie-ID van de aanroeper of genereer er een (`YYYYMMDD-HHmmss`).
+2. **Stap 1, Load/Create Plan:** Controleer `.agents/results/plan-{sessionId}.json` en daarna het meest recente `plan-*.json`. Is er geen plan — of is het plan niet uitvoeringsklaar (taak mist agent, prioriteitstier, afhankelijkheden of acceptatiecriteria) — delegeer dan inline naar `/plan` om er één te maken met dezelfde sessie-ID. Presenteer het plan, hergebruik bestaande autorisatie en vraag alleen vóór delegatie naar een materiële ontbrekende beslissing of nieuwe autorisatie.
+3. **Stap 2, Initialize Session:** Laad `oma-config.yaml` en bepaal voor elke agent de vendor en het model. Selecteer per taak de benodigde skillreferenties door de taak te vergelijken met de intent-signaturen van de geïnstalleerde skills; één skill die met vertrouwen matcht is genoeg. Leg de taken vast in `task-board-{sessionId}.md`, of als Orca Tasks met afhankelijkheden binnen een Orca-sessie.
+4. **Stap 3, Spawn Agents:** Dispatch per prioriteitsniveau (niveau 1 eerst) agents volgens de Dispatch Rule: een Orca-worker binnen een Orca-sessie; anders een native subagent wanneer de huidige runtime en de doelvendor overeenkomen; anders `oma agent spawn`. Elke agent krijgt zijn taak, de API-contracten en zijn geselecteerde referenties met hun laadvoorwaarden.
+5. **Stap 4, Monitor:** Binnen Orca beëindigt de coördinator zijn beurt en wekt Orca hem wanneer een worker rapporteert of een vraag stelt. Elders geeft hij de voorkeur aan voltooiingsmeldingen van de host en pollt hij anders `oma agent status` en gewijzigde rungebonden `progress-*`-bestanden met begrensde backoff.
+6. **Stap 5, Verify:** Draai per voltooide agent eerst een mechanische self-check (lint, typecheck, tests, diff-scope; maximaal 3 cycli), daarna `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug en pm; andere agenttypes registreren `SKIP`) en vervolgens een QA-cross-review. Faalt de verificatie, dan spawn je opnieuw met foutcontext. Herhaalde mislukkingen kunnen alternatieve hypotheses rechtvaardigen, maar de oorspronkelijke poging, elke retry en elke hypothese putten uit hetzelfde gezamenlijke herstelbudget (`max_attempts`, standaard 3 inclusief de oorspronkelijke poging). Bewaar onopgeloste evidence als het budget een vergelijkingsronde niet kan dekken.
+7. **Stap 6, Iterate:** Leg voor CRITICAL- en HIGH-bevindingen per bevinding een herstelkeuze vast en stuur de fix naar de eigenaar, voor maximaal 5 fixcycli. `session.quota_cap` beëindigt de lus alleen voor `oma agent spawn`-runs voortijdig; Orca-workers worden niet meegeteld. Als reactieve fixes mislukken en er budget over is, draai dan een ronde van de Exploration Loop.
+8. **Stap 7, Final Report:** Verifieer optioneel de documentatie (`docs.auto_verify`) en presenteer daarna de sessiesamenvatting met voltooide, gedeeltelijke en mislukte taken.
 
-**Wanneer gebruiken:** Features die meerdere domeinen overspannen, wanneer je de door de PM geleide flow wilt: de workflow plant, bouwt parallel en reviewt het hele resultaat in één run.
+```mermaid
+flowchart TD
+  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan with /plan, same session ID"]
+  S1 -->|yes| S2
+  MK --> S2["Step 2: session ID, task references, task board or Orca Tasks"]
+  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; Orca worker, native subagent, or oma agent spawn --task-id"]
+  S3 --> S4["Step 4: wait for Orca wake-ups or completion notifications; poll only on the spawn fallback"]
+  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
+  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
+  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
+  QA -->|"FAIL: findings back to the agent"| SC
+  QA -->|PASS| S6["Collect claims; emit and verify the QA verdict"]
+  S6 --> S7(["Step 7: final report"])
+  VS -->|FAIL| CL{"classify the failure"}
+  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
+  CL -->|product| BG{"attempts left in max_attempts?"}
+  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
+  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
+  QA -.->|"review limit reached"| STOP
+```
+
+**Binnen Orca:** wanneer de sessie in [Orca](https://github.com/stablyai/orca) draait (de omgeving bevat `ORCA_CLI_COMMAND` of `ORCA_TERMINAL_HANDLE`), is elke agent een Orca-worker die wordt gestart met `orca orchestration worker-start --agent <vendor>`, op elke vendor die Orca heeft geïnstalleerd. Elke worker legt zijn eigen `oma agent begin`/`verify`/`finish`-bon vast, en QA-workers zijn via instructie alleen-lezen. Zie [Parallelle uitvoering](./parallel-execution.md#inside-orca).
+
+**Bestanden gelezen:** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, rungebonden voortgangs- en resultaatbestanden en gestructureerde runreceipts.
+**Bestanden geschreven:** rungebonden sessie- en task-board-state in de geconfigureerde geheugenopslag, gestructureerde receipts en claims en het eindrapport.
+
+**Wanneer gebruiken:** Features die meerdere domeinen overspannen, of het uitvoeren van een plan dat `/plan` al heeft geschreven: de workflow plant waar nodig, bouwt parallel, verifieert elke taak en reviewt het resultaat in één run.
 
 ---
 
@@ -183,74 +205,6 @@ flowchart TD
 
 ---
 
-### /ralph
-
-**Beschrijving:** Verouderde alias van [`/oma-mode`](#oma-mode). De workflow omwikkelt `/ultrawork` niet langer. De voltooiingscriteria, de onafhankelijke [judge](../getting-started/glossary.md#judge) en de limiet van 5 iteraties die deze workflow eerder beheerde, zijn nu onderdeel van `/oma-mode`.
-
-**Persistent:** Ja. Statusbestand: `.agents/state/ralph-state-{sessionId}.json`.
-
-**Trigger-keywords:**
-| Taal | Keywords |
-|----------|----------|
-| Explicit (persistent) | "ralph", "랄프" |
-
-**Wat het doet:** Voert `/oma-mode` uit met twee vaste instellingen: voltooiingscriteria worden altijd gedefinieerd voordat de eerste route draait, en elke iteratie die het project heeft gewijzigd wordt beoordeeld, inclusief een enkele gevraagde bewerking.
-
-**Wanneer gebruiken:** Gebruik in plaats daarvan `/oma-mode`. Het commando `oma ralph verify` en de ultrawork-artefactgate die het uitvoerde, zijn met deze wijziging verwijderd.
-
----
-
-### /orchestrate
-
-**Beschrijving:** Geautomatiseerde parallelle agentuitvoering via de CLI. Spawnt subagenten via de CLI, coördineert via duurzame runstate en receipts, bewaakt voortgang en draait verificatielussen.
-
-**Persistent:** Ja. Statusbestand: `.agents/state/orchestrate-state-{sessionId}.json`.
-
-**Trigger-keywords:**
-| Taal | Keywords |
-|----------|----------|
-| Explicit (persistent) | "orchestrate", "オーケストレート", "orquestar", "orchestrer", "orchestrieren", "orquestrar", "оркестровать", "orkestreren", "orkiestrować" |
-
-Zinnen als "do everything", "전부 해줘" of "build me an app" starten deze workflow niet.
-
-**Stappen:**
-1. **Stap 0, Preparation:** Lees de coördinatieskill, context-loading guide en memory protocol. Detecteer de vendor.
-2. **Stap 1, Load/Create Plan:** Controleer `.agents/results/plan-{sessionId}.json` en daarna het meest recente `plan-*.json`. Is er geen plan — of is het plan niet uitvoeringsklaar (taak mist agent, prioriteitstier, afhankelijkheden of acceptatiecriteria) — delegeer dan inline naar `/plan` om er één te maken met dezelfde sessie-ID. Presenteer het plan, hergebruik bestaande autorisatie en vraag alleen vóór delegatie naar een materiële ontbrekende beslissing of nieuwe autorisatie.
-3. **Stap 2, Initialize Session:** Laad `oma-config.yaml`, toon de CLI-mappingstabel en hergebruik de sessie-ID uit het plan of genereer er één (`session-YYYYMMDD-HHMMSS`). Selecteer voor elke taak de skillreferenties die de taak nodig heeft door de taak te vergelijken met de intentsignaturen van de geïnstalleerde skills; één skill die met vertrouwen matcht, is genoeg. Maak `orchestrator-session-{sessionId}.md` en `task-board-{sessionId}.md` in de geconfigureerde geheugenopslag en leg daar per taak de geselecteerde referenties en de reden voor de selectie vast. Dit zijn coördinatornotities; de launcher dwingt ze niet af.
-4. **Stap 3, Spawn Agents:** Spawn voor elke prioriteitstier (laagste eerst: tier 1, daarna tier 2 enzovoort) agenten via de passende vendormethode (native subagenten wanneer huidige runtime en doelvendor overeenkomen; `oma agent spawn` voor externe of cross-vendor taken). Elke agent krijgt zijn taak, de API-contracten en zijn geselecteerde referenties met hun laadvoorwaarden. Overschrijd MAX_PARALLEL (standaard 3) nooit.
-5. **Stap 4, Monitor:** Controleer de procesgezondheid met `oma agent status`. Geef de voorkeur aan voltooiingsmeldingen van de host; poll anders gewijzigde rungebonden `progress-{agentId}-{taskId}-{runId}-{sessionId}.md`-bestanden met begrensde backoff, lees de gestructureerde receipts en werk het task board bij. Let op voltooiingen, fouten en crashes.
-6. **Stap 5, Verify:** Draai per voltooide agent eerst een mechanische self-check (lint, typecheck, tests, diff-scope; maximaal 3 cycli), daarna `verify.sh {agent-type} {workspace}` (backend, frontend, mobile, qa, debug en pm; andere agenttypes registreren `SKIP`) en vervolgens een QA-cross-review. Faalt de verificatie, dan spawn je opnieuw met foutcontext. Herhaalde mislukkingen kunnen alternatieve hypotheses rechtvaardigen, maar de oorspronkelijke poging, elke retry en elke hypothese putten uit hetzelfde gezamenlijke herstelbudget (`max_attempts`, standaard 3 inclusief de oorspronkelijke poging). Bewaar onopgeloste evidence als het budget een vergelijkingsronde niet kan dekken.
-7. **Stap 6, Collect:** Lees rungebonden resultaatbestanden en gestructureerde claims en stel de samenvatting op.
-8. **Stap 7, Final Report:** Presenteer de sessiesamenvatting. Als er experimenten zijn uitgevoerd, vat dan evidence en beslissingen samen; leg lessons alleen vast wanneer een herbruikbare oorzaak is vastgesteld.
-
-```mermaid
-flowchart TD
-  S1{"Step 1: usable plan JSON?"} -->|no| MK["Create the plan inline with /plan, same session ID"]
-  S1 -->|yes| S2
-  MK --> S2["Step 2: session ID, task references, task board"]
-  S2 --> S3["Step 3: dispatch by priority tier, tier 1 first; native subagent or oma agent spawn --task-id"]
-  S3 --> S4["Step 4: monitor with oma agent status and progress files"]
-  S4 --> SC["Step 5: mechanical self-check, up to 3 cycles"]
-  SC --> VS{"verify.sh, or SKIP for unsupported agent types"}
-  VS -->|"PASS or SKIP"| QA{"QA cross-review"}
-  QA -->|"FAIL: findings back to the agent"| SC
-  QA -->|PASS| S6["Step 6: collect claims; emit and verify the QA verdict"]
-  S6 --> S7(["Step 7: final report"])
-  VS -->|FAIL| CL{"classify the failure"}
-  CL -->|"workflow evidence"| EV(["one metadata-only repair, then partial handoff if it still fails"])
-  CL -->|product| BG{"attempts left in max_attempts?"}
-  BG -->|"yes: retry with error context or a 2-3 hypothesis round"| S3
-  BG -->|no| STOP(["preserve partial evidence; report partial or failed"])
-  QA -.->|"review limit reached"| STOP
-```
-
-**Bestanden gelezen:** `.agents/results/plan-{sessionId}.json`, `.agents/oma-config.yaml`, rungebonden voortgangs- en resultaatbestanden en gestructureerde runreceipts.
-**Bestanden geschreven:** rungebonden sessie- en task-board-state in de geconfigureerde geheugenopslag, gestructureerde receipts en claims en het eindrapport.
-
-**Wanneer gebruiken:** Een plan uitvoeren dat al vaststaat, meestal direct na `/plan`, wanneer je elke taak afzonderlijk wilt laten verifiëren en een status per taak wilt. De workflow eindigt zonder QA-ronde over het hele resultaat; draai daarna `/review` wanneer je die nodig hebt.
-
----
-
 ## Niet-persistente workflows
 
 ### /plan
@@ -263,7 +217,7 @@ flowchart TD
 
 **Uitvoer:** `.agents/results/plan-{sessionId}.json`, een geheugenbericht en (Medium/Complex) `docs/plans/work/{NNN}-{name}.md` met taakentabel, beslislog en voortgangsnotities. De levenscyclus wordt gevolgd via het veld `Status` in de Markdown-header (`Active` -> `Completed`); plannen worden niet tussen mappen verplaatst. Benaderingen die via `/brainstorm` zijn gekozen, worden opgeslagen in `docs/decisions/{NNN}-{name}.md`.
 
-**Uitvoering:** Inline (zonder subagenten te spawnen). `/orchestrate` of `/work` gebruikt het resultaat en werkt taak/statusvelden bij.
+**Uitvoering:** Inline (zonder subagenten te spawnen). `/work` gebruikt het resultaat en werkt taak/statusvelden bij.
 
 ---
 
@@ -508,7 +462,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 |--------|--------|-----------|
 | **Wat het zijn** | Agentexpertise (wat een agent weet) | Georchestreerde processen (hoe agenten samenwerken) |
 | **Locatie** | `.agents/skills/oma-{name}/` | `.agents/workflows/{name}.md` |
-| **Activatie** | De host matcht de naam en beschrijving van de skill; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `orchestrate`, `ultrawork`, `work` en `ralph` starten ook wanneer de prompt de modus noemt |
+| **Activatie** | De host matcht de naam en beschrijving van de skill; de skill-injector kan hints toevoegen | Slashcommando. `oma-mode`, `ultrawork` en `work` starten ook wanneer de prompt de modus noemt |
 | **Scope** | Uitvoering binnen één domein | Proces met meerdere stappen, vaak met meerdere agenten |
 | **Voorbeelden** | "Build a React component" | "Plan the feature -> build -> review -> commit" |
 
@@ -520,7 +474,7 @@ De auditmethodiek van Cloudflare geeft richting aan onafhankelijke verificatie e
 
 oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruikersbericht wordt verwerkt. De settings van de vendor registreren één `<hookDir>/oma-hook.sh --vendor <v> --event <e>`-entry die naar `oma hook run` routeert; de handlerketen draait in-process. De keten bestaat uit:
 
-1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, inline in de `oma`-binary): de tabel `workflows` routeert via keywords alleen `oma-mode`, `orchestrate`, `ultrawork`, `work` en `ralph`, en alleen op de expliciete naam van elke modus. Keywordhints voor skills staan in hetzelfde bestand en zijn ongewijzigd.
+1. **`triggers.json`** (`.agents/hooks/core/triggers.json`, inline in de `oma`-binary): de tabel `workflows` routeert via keywords alleen `oma-mode`, `ultrawork` en `work`, en alleen op de expliciete naam van elke modus. Keywordhints voor skills staan in hetzelfde bestand en zijn ongewijzigd.
 2. **`keyword-detector.ts`** (`.agents/hooks/core/keyword-detector.ts`): TypeScriptlogica die gebruikersinvoer tegen die expliciete namen scant en workflowactivatiecontext injecteert.
 3. **`persistent-mode.ts`** (`.agents/hooks/core/persistent-mode.ts`): dwingt persistente workflowuitvoering af door actieve statusbestanden te controleren en workflowcontext opnieuw te injecteren.
 
@@ -528,9 +482,9 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 
 1. De gebruiker typt een prompt.
 2. De hook controleert of de prompt met een `/command` begint (zo ja, keywordinjectie overslaan; het commando laadt de workflow). Een persistent slashcommando schrijft nog steeds het statusbestand van die modus.
-3. De hook saneert de invoer (codeblokken, geciteerde strings en geplakte system-echo-blokken strippen) en scant daarna de keywordlijsten onder `workflows` in `.agents/hooks/core/triggers.json`. Die lijsten bevatten alleen de expliciete namen van `oma-mode`, `orchestrate`, `ultrawork`, `work` en `ralph`. Een reinforcement guard onderdrukt retriggers wanneer dezelfde workflow in de afgelopen 60 seconden 2+ keer is geactiveerd.
+3. De hook saneert de invoer (codeblokken, geciteerde strings en geplakte system-echo-blokken strippen) en scant daarna de keywordlijsten onder `workflows` in `.agents/hooks/core/triggers.json`. Die lijsten bevatten alleen de expliciete namen van `oma-mode`, `ultrawork` en `work`. Een reinforcement guard onderdrukt retriggers wanneer dezelfde workflow in de afgelopen 60 seconden 2+ keer is geactiveerd.
 4. Als er een match is, controleer je of de invoer bij informatieve patronen past.
-5. Is de vraag informatief (bijvoorbeeld "what is orchestrate?"), filter die dan weg (geen workflowtrigger).
+5. Is de vraag informatief (bijvoorbeeld "what is ultrawork?"), filter die dan weg (geen workflowtrigger).
 6. Matcht de expliciete naam, injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Als meerdere expliciete namen matchen, wint het langste keyword en daarna de declaratievolgorde.
 7. Dezelfde expliciete match schrijft het statusbestand van de persistente modus. De modus noemen binnen een korte vraag start hem nog steeds (`ultrawork로 해줄래?`). Een vraag over de modus (`What is ultrawork?`) doet dat niet.
 8. De agent leest de geïnjecteerde tag en laadt het bijbehorende workflowbestand uit `.agents/workflows/`.
@@ -541,13 +495,13 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 
 | Sectie | Gedrag |
 |---------|---------|
-| `*` | Universal. Gebruik voor Engelse inhoud (lingua franca) en echt cross-language tokens (zoals workflownaam `"orchestrate"`). |
+| `*` | Universal. Gebruik voor Engelse inhoud (lingua franca) en echt cross-language tokens (zoals workflownaam `"ultrawork"`). |
 | `en` | Engels. Functioneel gelijk aan `*`. |
 | `ko`, `ja`, `zh`, `es`, `fr`, `de`, `pt`, `ru`, `nl`, `pl` | Taalspecifieke formuleringen. |
 
 Elke sectie wordt altijd geladen: gebruikers typen hun prompt in de taal waarin ze denken, en de instelling `language` in `.agents/oma-config.yaml` bepaalt alleen de antwoordtaal. Een keyword in één taal kan alleen matchen met een prompt die dat schrift bevat, dus het samenvoegen van alle secties kan niet afgaan op niet-gerelateerde prompts.
 
-Woordgrenzen hangen alleen af van het keyword zelf, nooit van `language`: ASCII-keywords matchen alleen hele woorden (dus "work" matcht niet met "network" en "ulw" niet met een langere identifier), terwijl keywords met niet-ASCII-tekst als substrings matchen, omdat CJK-partikels direct aan het woord vastzitten ("랄프로").
+Woordgrenzen hangen alleen af van het keyword zelf, nooit van `language`: ASCII-keywords matchen alleen hele woorden (dus "work" matcht niet met "network" en "ulw" niet met een langere identifier), terwijl keywords met niet-ASCII-tekst als substrings matchen, omdat CJK-partikels direct aan het woord vastzitten ("디버그해줘").
 
 ### Pattern-veld (raw regex) {#pattern-field-raw-regex}
 
@@ -556,13 +510,11 @@ De detector kan nog steeds een `patterns`-veld van een workflow compileren: ruwe
 ```jsonc
 {
   "workflows": {
-    "orchestrate": {
+    "ultrawork": {
       "persistent": true,
-      "explicit": ["orchestrate", "オーケストレート", "orquestar"],
+      "explicit": ["ultrawork", "ulw"],
       "keywords": {
-        "*": ["orchestrate"],
-        "ja": ["オーケストレート"],
-        "es": ["orquestar"]
+        "*": ["ultrawork", "ulw"]
       }
     }
   }
@@ -586,12 +538,12 @@ De sectie `informationalPatterns` in `.agents/hooks/core/triggers.json` bevat zi
 | `zh` | "是什么", "什么是", "怎么", "解释" |
 
 Als de invoer zowel een expliciete modusnaam als een informatief patroon matcht, wint het informatieve patroon en wordt geen workflow gestart. Dat blokkeert prompts zoals:
-- `"what is orchestrate?"`: `what is` in `*` blokkeert het keyword `orchestrate`
-- `"orchestrate 트리거 해주면 되나요?"`: `트리거` in `ko` blokkeert het keyword `orchestrate`
+- `"what is ultrawork?"`: `what is` in `*` blokkeert het keyword `ultrawork`
+- `"ultrawork 트리거 해주면 되나요?"`: `트리거` in `ko` blokkeert het keyword `ultrawork`
 
 ### Workflows die de keyword-hook niet opent {#workflows-the-keyword-hook-does-not-open}
 
-Elke workflow behalve `oma-mode`, `orchestrate`, `ultrawork`, `work` en `ralph` start vanuit zijn slashcommando. Het procedurebestand blijft in `.agents/workflows/` staan. `excludedWorkflows` noemt `stack-set`, `schedule` en `convert`, zodat een keywordbank die drie niet kan routeren, ook niet als er later een wordt toegevoegd. `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
+Elke workflow behalve `oma-mode`, `ultrawork` en `work` start vanuit zijn slashcommando. Het procedurebestand blijft in `.agents/workflows/` staan. `excludedWorkflows` noemt `stack-set`, `schedule` en `convert`, zodat een keywordbank die drie niet kan routeren, ook niet als er later een wordt toegevoegd. `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
 
 ---
 
@@ -599,15 +551,13 @@ Elke workflow behalve `oma-mode`, `orchestrate`, `ultrawork`, `work` en `ralph` 
 
 ### Statusbestanden
 
-Persistente workflows (oma-mode, orchestrate, ultrawork, work, ralph) maken statusbestanden in `.agents/state/` wanneer ze expliciet worden aangeroepen (zie [Persistente workflows](#persistent-workflows)):
+Persistente workflows (oma-mode, ultrawork, work) maken statusbestanden in `.agents/state/` wanneer ze expliciet worden aangeroepen (zie [Persistente workflows](#persistent-workflows)):
 
 ```text
 .agents/state/
 ├── oma-mode-state-{sessionId}.json
-├── orchestrate-state-{sessionId}.json
 ├── ultrawork-state-{sessionId}.json
-├── work-state-{sessionId}.json
-└── ralph-state-{sessionId}.json
+└── work-state-{sessionId}.json
 ```
 
 `{sessionId}` is de sessie-ID van de host, zodat gelijktijdige sessies geen bestand delen. Een bestand legt de workflownaam, sessie-ID, activatietijd en het reinforcementaantal vast, plus na `oma goal set` het goal contract. Fasevoortgang wordt bijgehouden in geheugenbestanden zoals `session-ultrawork.md`, niet hier.
@@ -643,10 +593,10 @@ De workflow kan ook natuurlijk eindigen wanneer alle stappen klaar zijn en de la
 | Feature binnen één domein | Taak beschrijven → relevante skill → implementeren → gerichte verificatie |
 | Een doel dat je van begin tot eind overdraagt | `/oma-mode` → route kiezen → doorgaan tot aan de eindvoorwaarde is voldaan → rapport |
 | Complex multi-domeinproject | `/work` → PM plant → review binnen geautoriseerde scope → agenten spawnen → QA reviewt → issues herstellen → rapport |
-| Een vaststaand plan uitvoeren | `/plan` → taakopdeling → `/orchestrate` → afhankelijkheden oplossen → onafhankelijke taken spawnen → elke taak verifiëren → rapport |
+| Een vaststaand plan uitvoeren | `/plan` → taakopdeling → `/work` → afhankelijkheden oplossen → onafhankelijke taken spawnen → elke taak verifiëren → rapport |
 | Oplevering met maximale kwaliteit | `/ultrawork` → PLAN (plan + 3 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactoracties) → SHIP (4 reviews) |
 | Bugonderzoek | `/debug` → reproduceren → grondoorzaak → minimale fix → regressietest → scan op vergelijkbare patronen |
-| Van design naar implementatie | `/brainstorm` → ontwerpdocument → `/plan` → taakopdeling → `/orchestrate` → parallelle implementatie → `/review` → `/scm` |
+| Van design naar implementatie | `/brainstorm` → ontwerpdocument → `/plan` → taakopdeling → `/work` → parallelle implementatie → `/review` → `/scm` |
 | Nieuwe codebase instellen | `/deepinit` → AGENTS.md + ARCHITECTURE.md + `docs/` |
 
 ---

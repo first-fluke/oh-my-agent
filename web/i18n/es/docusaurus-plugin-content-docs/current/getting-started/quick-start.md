@@ -85,7 +85,7 @@ Compara la rama y los cambios informados con la salida real de Git. El agente de
 
 Un prompt en lenguaje natural no inicia ningún flujo de trabajo; donde el hook de prompt está habilitado, añade una sugerencia orientativa de habilidad. El host o el flujo seleccionado realiza el enrutamiento de habilidades, por lo que un prompt arbitrario del host no garantiza un hook ni una habilidad concreta. El contrato de ejecución debe revisar aun así las convenciones del repositorio, respetar el alcance de solo lectura solicitado e informar de las comprobaciones observadas. Los archivos y comandos exactos dependen del proyecto.
 
-Para una tarea que cruce los límites de API y UI, selecciona `/work` o `/orchestrate` explícitamente. Para un solo dominio, continúa con [Ejecución de una habilidad](../guide/single-skill.md). La [Guía de uso](../guide/usage.md) contiene ejemplos más largos.
+Para una tarea que cruce los límites de API y UI, selecciona `/work` explícitamente. Para un solo dominio, continúa con [Ejecución de una habilidad](../guide/single-skill.md). La [Guía de uso](../guide/usage.md) contiene ejemplos más largos.
 
 ## 4. Conoce los valores predeterminados del runtime antes de escalar
 
@@ -100,6 +100,6 @@ Si una tarea gestionada se atasca, empieza con `oma agent status <session-id> [a
 - [Elegir una configuración](./choose-setup.md) para una habilidad, un preset de runtime o el plugin de Claude Code
 - [Valores predeterminados importantes](./important-defaults.md) para la precedencia, los proveedores y las opciones de recuperación
 - [Instalación](./installation.md) para presets, configuración de proveedores, instalaciones globales y actualizaciones
-- [Agentes](../core-concepts/agents.md) para los 32 paquetes de habilidades y los roles de despacho
+- [Agentes](../core-concepts/agents.md) para los paquetes de habilidades y los roles de despacho
 - [Flujos de trabajo](../core-concepts/workflows.md) para planificación, ejecución paralela, QA y modos persistentes
 - [Solución de problemas](../guide/troubleshooting.md) cuando la instalación, un proveedor o un hook no se comportan como se espera

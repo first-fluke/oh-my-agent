@@ -57,11 +57,10 @@ OMA は、[スキル](../getting-started/glossary.md#skill)、ディスパッチ
 
 ## ディスパッチロール {#dispatch-roles}
 
-ランタイムは正規ロールでディスパッチします。`orchestrator` 以外の各ロールは `.agents/agents/` 配下にチェックイン済みの定義を 1 つ持ち、その `skills:` フロントマターがロードするスキルを指定します。最初に挙げたスキルがタスクを担当します。
+ランタイムは正規ロールでディスパッチします。各ロールは `.agents/agents/` 配下にチェックイン済みの定義を 1 つ持ち、その `skills:` フロントマターがロードするスキルを指定します。最初に挙げたスキルがタスクを担当します。
 
 | ロール | 定義ファイル | 別名 | スキル |
 |------|-----------------|---------------|--------|
-| `orchestrator` | なし（ランタイムの調整ロール） | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
@@ -960,7 +959,7 @@ oma agent spawn qa prompts/review.md session-01 --task-id task-5 --read-only
 
 ## オーケストレーションフロー {#orchestration-flow}
 
-マルチエージェントワークフロー（`/orchestrate` または `/work`）を実行する場合：
+マルチエージェントワークフロー（`/work`）を実行する場合：
 
 1. **PM エージェント**がリクエストを、数値の優先度ティア（`1` = 依存関係なし。小さいティアから先に実行）、依存関係、受入基準を持つタスクに分解する。有効な既存のプランがあれば再利用する
 2. **セッションを初期化：** セッション ID を生成し、タスクごとのリファレンスを選択して、設定済みメモリストアに `orchestrator-session-{sessionId}.md` と `task-board-{sessionId}.md` を作成する
@@ -1001,7 +1000,7 @@ flowchart TD
 
 ## エージェント定義 {#agent-definitions}
 
-`.agents/agents/` には、正本となるチェックイン済みのサブエージェント定義が 12 個あり、[ディスパッチロール](#dispatch-roles)の表のロールに 1 つずつ対応します。各ファイルは、エージェントのアイデンティティと `skills:`、共有の実行ポリシーと結果コントラクトを指す実行プロトコルのセクション、ドメインのルールを定めます。アーキテクチャやプロセスの概要を加えるファイルもあります。これらは Task/Agent ツール（Claude Code）や CLI でサブエージェントをスポーンするときに使われ、OMA は各ランタイム向けの[ネイティブエージェントファイル](#native-agent-files)へ投影します。
+`.agents/agents/` には、正本となるチェックイン済みのサブエージェント定義があり、[ディスパッチロール](#dispatch-roles)の表のロールに 1 つずつ対応します。各ファイルは、エージェントのアイデンティティと `skills:`、共有の実行ポリシーと結果コントラクトを指す実行プロトコルのセクション、ドメインのルールを定めます。アーキテクチャやプロセスの概要を加えるファイルもあります。これらは Task/Agent ツール（Claude Code）や CLI でサブエージェントをスポーンするときに使われ、OMA は各ランタイム向けの[ネイティブエージェントファイル](#native-agent-files)へ投影します。
 
 ---
 

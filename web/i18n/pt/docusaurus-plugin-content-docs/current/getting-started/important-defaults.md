@@ -44,12 +44,12 @@ O roteamento de modelos tem dois casos especiais antes da ordem de presets fixos
 - Com `model_preset: auto`, usa-se a configuração nativa de agente/modelo do runtime atual. Substituições explícitas em `agents.<id>` continuam tendo precedência; um runtime desconhecido pode usar `agents.default.cli`.
 - Com `model_preset: free` (ou qualquer outro provider de LLM `providers.<name>`), os spawns filhos usam esse gateway. `providers.free.default_model` seleciona o modelo do gateway e substitui os pins de modelo por agente; quando omitido, usa-se `FREELLM_MODEL` ou o fallback `auto` do provider.
 
-Para um preset fixo ou personalizado, a ordem efetiva é:
+Para um preset fixo, a ordem efetiva é:
 
 1. Substituição explícita em `agents.<id>`.
-2. Entrada correspondente de `model_preset`, integrada ou em `custom_presets`.
-3. Entrada `orchestrator` do preset quando um papel não tem entrada.
-4. `agents.default.cli` como fallback de vendor quando os níveis anteriores não resolvem um plano.
+2. Entrada do preset integrado para o papel. Um papel que o preset não lista segue o runtime, como em `auto`.
+
+`agents.default.cli` é lido apenas por `oma agent spawn`: indica o vendor a iniciar quando o runtime é desconhecido. `custom_presets` e `agents.orchestrator` não são mais lidos; `oma doctor` os aponta quando um arquivo de configuração ainda os contém.
 
 O preset `free` fornece padrões para as três configurações de provider: `base_url` é `http://127.0.0.1:31415/v1`, `api_key_env` é `FREELLM_API_KEY` (com `FREELLMAPI_API_KEY` aceito como alias de compatibilidade) e `model` é `auto`. Ainda é necessária uma chave utilizável na variável selecionada; não há fallback de vendor. Defina esses valores em `oma-config.local.yaml` quando devem ficar na máquina, ou use `FREELLM_BASE_URL` e `FREELLM_MODEL` para substituições no nível do processo.
 

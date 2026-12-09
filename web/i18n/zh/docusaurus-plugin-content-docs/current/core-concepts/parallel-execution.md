@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | 参数 | 必填 | 说明 |
 |-----------|----------|-------------|
-| `agent-id` | 是 | 规范调度角色：`orchestrator`、`architecture`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 或 `explore` |
+| `agent-id` | 是 | 规范调度角色：`architecture`、`design`、`qa`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 或 `explore` |
 | `prompt` | 是 | 任务说明（带引号的字符串或提示文件路径） |
 | `session-id` | 是 | 将处理同一功能的智能体归入同一组。格式为 `session-YYYYMMDD-HHMMSS` 或任意唯一字符串。 |
 | `options` | 否 | 参见下面的选项表 |
@@ -157,6 +157,27 @@ agents:
 | 3 | 当前 `model_preset` 的智能体默认值 | 针对智能体角色查询预设 |
 
 `--vendor` 标志始终优先。如果没有提供该标志，系统会依次检查 `agents:` 覆盖项、预设默认值，再检查配置的回退 CLI。使用 `model_preset: auto` 时，由当前运行时的原生设置提供模型。
+
+---
+
+## 在 Orca 中 {#inside-orca}
+
+在 [Orca](https://github.com/stablyai/orca) 中，oma 保留一次运行的内容（角色、计划、审查与 judge 规则、证据回执），由 Orca 运行 worker。环境中有 `ORCA_CLI_COMMAND` 或 `ORCA_TERMINAL_HANDLE` 的会话即视为 Orca 会话，Orca 会为它启动的每个智能体设置这两个变量。没有任何 oma 配置键用来选择这条路径。
+
+| 项目 | Orca 之外 | Orca 之中 |
+|---|---|---|
+| 调度 | 供应商匹配时使用原生子智能体，否则使用 `oma agent spawn` | 每个智能体都是一个 Orca worker：`orca orchestration worker-start --agent <vendor>`，配置固定了模型时带上 `--model` 和 `--effort`。Orca 已安装的任何供应商都可以运行角色 |
+| 任务状态 | `task-board-*.md` 和 `progress-*.md` 文件 | 用 `orca orchestration task-create --deps` 创建的 Orca Task |
+| 等待 | 完成通知，或轮询 `oma agent status` 和进度文件 | 协调者结束本轮；worker 发送 `worker_done` 或提问时，Orca 会唤醒它。不轮询 |
+| 实时视图 | `oma dashboard` | Orca 自己的 worker 列表 |
+| 证据 | `oma agent begin`/`verify`/`finish` 回执 | 不变。每个 worker 自己运行这些命令，回执记录该 worker 的供应商 |
+| 只读审查者 | `oma agent spawn --read-only` | 仅靠指令：worker 的 spec 写明“do not edit files” |
+| 成本和时间上限 | `session.quota_cap`、`session.execution` | 不适用。两者都只统计 `oma agent spawn` 运行 |
+| 定时任务 | `oma schedule` | `orca automations`；`oma schedule` 会打印一条指向它的提示 |
+
+在 Orca 中仍有两种情况使用 `oma agent spawn`：`oma agent batch` 工作列表，以及 `model_preset: free` 下的智能体，因为 FreeLLMAPI 路由只存在于 spawn 路径中。
+
+智能体在运行时从 `orca skills get orchestration` 读取 worker 流程，因此会跟随已安装的 Orca 版本。规则本身位于 `.agents/skills/_shared/core/vendor-detection.md`（Dispatch Rule）。
 
 ---
 
@@ -342,5 +363,5 @@ oma dashboard terminal
 - [仪表板监控](../guide/dashboard-monitoring.md)
 - [多智能体项目指南](../guide/multi-agent-project.md)
 - [按智能体选择模型](../guide/per-agent-models.md)
-- [/orchestrate 工作流](./workflows.md#orchestrate)
+- [/work 工作流](./workflows.md#work)
 - [CLI 命令参考](../cli-interfaces/commands.md)

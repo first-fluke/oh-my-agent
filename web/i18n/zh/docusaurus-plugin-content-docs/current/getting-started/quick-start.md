@@ -86,7 +86,7 @@ Use oma-scm to inspect this repository's current branch and working tree. Do not
 
 普通提示不会启动工作流；启用了提示钩子时，它会添加一条仅供参考的技能提示。技能路由由宿主或所选工作流执行，因此任意宿主提示都不能保证触发钩子或使用某个特定技能。执行契约仍应检查仓库约定，遵守所要求的只读范围，并报告观察到的检查结果。具体文件和命令取决于项目。
 
-如果任务跨越 API 和 UI 边界，请明确选择 `/work` 或 `/orchestrate`。单一领域的任务可以继续阅读[单技能执行](../guide/single-skill.md)。[使用指南](../guide/usage.md)包含更长的示例。
+如果任务跨越 API 和 UI 边界，请明确选择 `/work`。单一领域的任务可以继续阅读[单技能执行](../guide/single-skill.md)。[使用指南](../guide/usage.md)包含更长的示例。
 
 ## 4. 在扩大规模前了解运行时默认值 {#4-know-the-runtime-defaults-before-scaling-up}
 
@@ -101,6 +101,6 @@ OMA 默认使用 `model_preset: auto`、用于代码智能的 Serena、用于语
 - [选择设置](./choose-setup.md)，了解单个技能、运行时预设或 Claude Code 插件
 - [重要默认值](./important-defaults.md)，了解优先级、提供方和恢复选择
 - [安装](./installation.md)，了解预设、供应商设置、全局安装和更新
-- [智能体](../core-concepts/agents.md)，了解 32 个技能包和调度角色
+- [智能体](../core-concepts/agents.md)，了解技能包和调度角色
 - [工作流](../core-concepts/workflows.md)，了解规划、并行执行、QA 和持久化模式
 - [故障排查](../guide/troubleshooting.md)，在安装、供应商或钩子表现不符合预期时使用

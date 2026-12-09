@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Paramètre | Requis | Description |
 |-----------|--------|-------------|
-| `agent-id` | Oui | Rôle de dispatch canonique : `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
+| `agent-id` | Oui | Rôle de dispatch canonique : `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` ou `explore` |
 | `prompt` | Oui | Description de la tâche (chaîne entre guillemets ou chemin vers un fichier de prompt) |
 | `session-id` | Oui | Regroupe les agents qui travaillent sur une même fonctionnalité. Format : `session-YYYYMMDD-HHMMSS` ou toute chaîne unique. |
 | `options` | Non | Voir la table des options ci-dessous |
@@ -157,6 +157,27 @@ Lorsque `oma agent spawn` détermine le CLI à utiliser :
 | 3 | valeurs par défaut des agents du `model_preset` actif | recherche du preset pour le rôle |
 
 Le flag `--vendor` est toujours prioritaire. En son absence, le système vérifie les surcharges `agents:`, puis les valeurs du preset, puis le CLI de repli configuré. Avec `model_preset: auto`, les réglages natifs du runtime courant fournissent le modèle.
+
+---
+
+## Dans Orca {#inside-orca}
+
+Dans [Orca](https://github.com/stablyai/orca), oma conserve le contenu d’une exécution (rôles, plans, règles de revue et de juge, reçus de preuve) et Orca exécute les workers. Une session compte comme session Orca lorsque son environnement contient `ORCA_CLI_COMMAND` ou `ORCA_TERMINAL_HANDLE`, qu’Orca définit pour chaque agent qu’il lance. Aucune clé de configuration oma ne sélectionne ce chemin.
+
+| Quoi | Hors d’Orca | Dans Orca |
+|---|---|---|
+| Dispatch | Sous-agent natif quand le fournisseur correspond, sinon `oma agent spawn` | Chaque agent est un worker Orca : `orca orchestration worker-start --agent <vendor>`, avec `--model` et `--effort` quand la configuration fixe un modèle. Tout fournisseur installé dans Orca peut exécuter un rôle |
+| État des tâches | Fichiers `task-board-*.md` et `progress-*.md` | Tâches Orca créées avec `orca orchestration task-create --deps` |
+| Attente | Notifications de fin, ou interrogation de `oma agent status` et des fichiers de progression | Le coordinateur termine son tour ; Orca le réveille quand un worker envoie `worker_done` ou pose une question. Aucune interrogation |
+| Vue en direct | `oma dashboard` | La liste des workers d’Orca |
+| Preuves | Reçus `oma agent begin`/`verify`/`finish` | Inchangé. Chaque worker exécute lui-même ces commandes, et le reçu enregistre le fournisseur du worker |
+| Relecteurs en lecture seule | `oma agent spawn --read-only` | Par consigne uniquement : la spécification du worker indique « do not edit files » |
+| Plafonds de coût et de temps | `session.quota_cap`, `session.execution` | Non appliqués. Les deux ne comptent que les exécutions `oma agent spawn` |
+| Planifications | `oma schedule` | `orca automations` ; `oma schedule` affiche une indication qui y renvoie |
+
+Deux choses restent sur `oma agent spawn` dans Orca : les listes de travail `oma agent batch` et les agents sous `model_preset: free`, car le routage FreeLLMAPI n’existe que dans le chemin de spawn.
+
+L’agent lit la procédure des workers depuis `orca skills get orchestration` à l’exécution ; il suit donc la version d’Orca installée. La règle elle-même se trouve dans `.agents/skills/_shared/core/vendor-detection.md` (Dispatch Rule).
 
 ---
 
@@ -341,5 +362,5 @@ oma dashboard terminal
 - [Surveillance avec le tableau de bord](../guide/dashboard-monitoring.md)
 - [Guide de projet multi-agents](../guide/multi-agent-project.md)
 - [Modèles par agent](../guide/per-agent-models.md)
-- [Le workflow /orchestrate](./workflows.md#orchestrate)
+- [Le workflow /work](./workflows.md#work)
 - [Référence des commandes CLI](../cli-interfaces/commands.md)

@@ -13,7 +13,7 @@ A execução com uma skill única atribui uma tarefa focada, em um domínio, a u
 1. Execute `oma doctor` uma vez para confirmar a integração do host selecionado. Avisos opcionais de providers não bloqueiam uma tarefa que não use esses providers.
 2. Descreva uma mudança autocontida com **Goal**, **Context**, **Constraints** e uma condição **Done When** clara.
 3. Espere que a skill selecionada inspecione o repositório, declare qualquer suposição que afete o resultado e informe quais verificações realmente foram executadas.
-4. Se a tarefa crescer entre limites de API, UI, banco de dados ou mobile, pare a execução com uma skill única e mude para `/work` ou `/orchestrate`.
+4. Se a tarefa crescer entre limites de API, UI, banco de dados ou mobile, pare a execução com uma skill única e mude para `/work`.
 
 Para execuções gerenciadas paradas, use `oma agent status <session-id> [agent-id]`; depois inspecione os recibos em `.agents/state/agent-runs/` e o caminho de claim injetado antes de tentar novamente. Consulte [Padrões importantes](../getting-started/important-defaults.md) para o comportamento de providers e recuperação.
 
@@ -37,13 +37,13 @@ Use este fluxo quando sua tarefa atender a TODOS estes critérios:
 - Traduzir um conjunto de strings i18n
 - Criar uma seção de um design system
 
-**Mude para multi-agente** (`/work` ou `/orchestrate`) quando:
+**Mude para multi-agente** (`/work`) quando:
 - O trabalho de UI precisar de um novo contrato de API (frontend + backend)
 - Uma correção se propagar entre camadas (agentes de debug + implementação)
 - A funcionalidade abranger frontend, backend e banco de dados
 - O escopo crescer além de um domínio após a primeira iteração
 
-Testes e critérios de aceitação também fazem parte do trabalho com uma skill única; por si só, não exigem `/ralph`. Para coordenação entre domínios ou um processo de qualidade solicitado explicitamente, consulte o [guia de seleção de skills e workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
+Testes e critérios de aceitação também fazem parte do trabalho com uma skill única; por si só, não exigem `/oma-mode`. Para coordenação entre domínios ou um processo de qualidade solicitado explicitamente, consulte o [guia de seleção de skills e workflows](/docs/core-concepts/workflows#choosing-a-skill-or-workflow).
 
 ---
 
@@ -288,7 +288,7 @@ Observe estes sinais de que você deve mudar da execução com uma skill única 
 | A correção se propaga para 3+ arquivos em camadas diferentes | Uma correção afeta vários domínios | Use `/debug` com escopo mais amplo ou `/work` |
 | O agente descobre uma incompatibilidade de contrato de API | Há desacordo entre frontend e backend | Execute `/plan` para definir contratos e depois crie ambos novamente |
 | O portão de qualidade falha em pontos de integração | Os componentes não se conectam corretamente | Execute `/review` ou adicione uma passada de QA: `oma agent spawn qa "Review the integration" SESSION_ID --read-only` |
-| A tarefa cresce de "um componente" para "três componentes + nova rota + API" | O escopo aumentou durante a execução | Pare, execute `/plan` para decompor e depois use `/orchestrate` |
+| A tarefa cresce de "um componente" para "três componentes + nova rota + API" | O escopo aumentou durante a execução | Pare, execute `/plan` para decompor e depois use `/work` |
 | O agente bloqueia com esclarecimento HIGH | Os requisitos são fundamentalmente ambíguos | Responda às perguntas do agente ou execute `/brainstorm` para esclarecer a abordagem |
 
 ### Regra de bolso
