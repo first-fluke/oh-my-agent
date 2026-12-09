@@ -67,7 +67,7 @@ Activate PM Agent to author the plan only (reviews are dispatched separately in 
 2. Define API contracts.
 3. Create a prioritized task breakdown.
 4. Save plan to `.agents/results/plan-{sessionId}.json`.
-5. Create `task-board-{sessionId}.md` in the memory path for dashboard compatibility.
+5. Create `task-board-{sessionId}.md` in the memory path.
 6. Use memory write tool to record plan completion.
 
 The PM Agent MUST NOT review its own plan inline — that is a same-context self-review, exactly the anchoring/sycophancy failure the CCR Mandate forbids. Steps 2-3 run in fresh isolated reviewers.

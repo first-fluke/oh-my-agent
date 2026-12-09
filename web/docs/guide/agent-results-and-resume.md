@@ -22,7 +22,7 @@ Use the lifecycle directly when you are running a native agent. Workflows and `o
 | 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Final status | `status` |
 | 7. Recover | `oma agent resume SESSION_ID --dry-run`, then without `--dry-run` | Recovery checkpoint and session lease | Per-task status |
 
-`oma agent spawn` and `oma agent parallel` perform steps 2 and 6 for you: the parent process begins the run and finalizes it when the child exits.
+`oma agent spawn` performs steps 2 and 6 for you: the parent process begins the run and finalizes it when the child exits.
 
 ```mermaid
 flowchart TD
@@ -185,7 +185,7 @@ The finish command validates the claim, current contract, current receipts, and 
 
 ## Spawned and native behavior
 
-`oma agent spawn` and `oma agent parallel` create a run, inject the run identity and result instructions into the child prompt, and let the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child returns one `OMA_RESULT_JSON: {...}` line; the parent persists it, and its `verificationSkipped` explanation remains distinct from executable verification.
+`oma agent spawn` creates a run, injects the run identity and result instructions into the child prompt, and lets the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child returns one `OMA_RESULT_JSON: {...}` line; the parent persists it, and its `verificationSkipped` explanation remains distinct from executable verification.
 
 The human-readable result files in `.agents/results/` and memory notes in `.agents/state/memories/` help people follow progress. The machine-readable receipt in `.agents/state/agent-runs/` is the evidence used for reuse and resume.
 
@@ -241,6 +241,5 @@ Resume starts a new attempt; it does not restore the interrupted model conversat
 ## Next steps
 
 - Error messages from `begin`, `verify`, `finish`, and `resume`: [Troubleshooting](./troubleshooting.md#find-your-error)
-- Parse errors, missing vendor tools, dashboard state, schedules, and stale evaluation data: [Troubleshooting](./troubleshooting.md)
-- Watch managed runs while they work: [Dashboard Monitoring](./dashboard-monitoring.md)
+- Parse errors, missing vendor tools, schedules, and stale evaluation data: [Troubleshooting](./troubleshooting.md)
 - Define plans with task contracts: [Multi-Agent Projects](./multi-agent-project.md)

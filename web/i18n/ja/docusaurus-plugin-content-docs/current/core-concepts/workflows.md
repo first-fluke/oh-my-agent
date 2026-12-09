@@ -613,7 +613,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 
 ## 関連項目
 
-- [並列実行](./parallel-execution.md)：`oma agent spawn`、`oma agent parallel`、モニタリング
+- [並列実行](./parallel-execution.md)：`oma agent spawn`、モニタリング
 - [プロジェクト構造](./project-structure.md)：ワークフローの状態ファイルとメモリファイルの場所
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set)：永続ワークフローの停止ゲートと予算
 - [マルチエージェントプロジェクトガイド](../guide/multi-agent-project.md)

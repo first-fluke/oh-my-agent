@@ -347,22 +347,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Configurer le tableau de bord
-
-Après l'installation, vous pouvez configurer une supervision en temps réel. Consultez le [guide de supervision du tableau de bord](/docs/guide/dashboard-monitoring) pour tous les détails.
-
-Configuration rapide :
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Ce que fait l'installateur en coulisses
 
 Lorsque vous exécutez `oma` (la commande d'installation), voici précisément ce qui se passe :

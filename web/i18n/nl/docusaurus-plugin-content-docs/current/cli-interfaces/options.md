@@ -48,7 +48,7 @@ Alle subcommando's ondersteunen ook `-h, --help` om hun eigen helptekst te tonen
 Commandopaden gebruiken spaties in plaats van dubbele punten, en verschillende commando's en opties zijn hernoemd. De oude schrijfwijzen worden afgewezen, niet als alias behandeld:
 
 - Een oud commando faalt met `Unknown command: ... Use oma --help.` of `Unexpected argument for oma <group>. Use oma <replacement>.`
-- De kale groepsnamen `dashboard`, `state` en `stats` tonen nu de help van de groep in plaats van iets uit te voeren.
+- De kale groepsnamen `state` en `stats` tonen nu de help van de groep in plaats van iets uit te voeren.
 - Een oude optie faalt met `Removed option <old>. Use <new>.`; de verwijderde actievlaggen van `state` en `stats` falen met `Removed option <old>. Use an explicit action; see oma --help.`
 
 Alleen `schedule:run` en `serena daemon:gc` worden nog opgelost, zodat OS-schedulervermeldingen die door oudere versies zijn geschreven blijven werken.
@@ -56,7 +56,6 @@ Alleen `schedule:run` en `serena daemon:gc` worden nog opgelost, zodat OS-schedu
 | Oud commando | Gebruik nu |
 |:------------|:--------|
 | elk pad met dubbele punt `a:b` (`agent:spawn`, `state:emit`, ...) | het pad met spaties (`agent spawn`, `state emit`) |
-| `dashboard`, `dashboard:web` | `dashboard terminal`, `dashboard web` |
 | `hook --vendor ...` | `hook run --vendor ...` |
 | `intel run` | `intel suggest` |
 | `state`, `state:get <id>` | `state list`, `state get <id>` |
@@ -354,36 +353,6 @@ flowchart TD
 
 Zie [Agentresultaten en hervatten](../guide/agent-results-and-resume.md) voor hoe runs worden vastgelegd.
 
-### agent parallel
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i | --inline] [--no-wait]
-```
-
-| Vlag | Kort | Beschrijving | Standaard |
-|:-----|:------|:-----------|:--------|
-| `--session-id <id>` | — | Sessie-ID voor elke gespawnde run. Geef dezelfde ID mee aan `oma agent status`. | Naam van de runmap, `parallel-<timestamp>-<suffix>` |
-| `--vendor` | — | Overschrijving van de CLI-vendor die op alle gespawnde agenten wordt toegepast. | Per agent uit configuratie opgelost |
-| `--inline` | `-i` | Interpreteer taakargumenten als tekenreeksen in de vorm `agent:task[:workspace]` in plaats van als een bestandspad. | `false` |
-| `--no-wait` | | Achtergrondmodus. Start alle agenten en keert direct terug zonder op voltooiing te wachten. PID-lijst en logs worden opgeslagen in `.agents/results/parallel-<timestamp>-<suffix>/`. | `false` (wacht op voltooiing) |
-
-**Indeling van inline-taken:** `agent:task` of `agent:task:workspace`
-- De workspace wordt gedetecteerd door te controleren of het laatste segment na een dubbele punt begint met `./`, `/` of gelijk is aan `.`.
-- Voorbeeld: `backend:Implement auth API:./api` -- agent=backend, taak="Implement auth API", workspace=./api.
-- Voorbeeld: `frontend:Build login page` -- agent=frontend, taak="Build login page", workspace=automatisch gedetecteerd.
-
-**Indeling van het YAML-takenbestand:**
-
-```yaml
-tasks:
-  - id: api            # optional; default <agent>-<index>
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api   # optional; auto-detected when omitted
-  - agent: frontend
-    task: "Build user dashboard"
-```
-
 ### recap
 
 ```text
@@ -540,7 +509,9 @@ oma doctor --json | jq -e '.ok' > /dev/null
 ```bash
 # Choose the session ID first and pass it to both commands
 SESSION_ID="session-$(date +%Y%m%d-%H%M%S)"
-oma agent parallel tasks.yaml --session-id "$SESSION_ID" --no-wait
+oma agent spawn backend "Implement the auth API" "$SESSION_ID" -w ./apps/api &
+oma agent spawn frontend "Build the login form" "$SESSION_ID" -w ./apps/web &
+oma agent spawn mobile "Build the auth screens" "$SESSION_ID" -w ./apps/mobile &
 
 # Check status every 5 seconds
 watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
@@ -622,7 +593,6 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `agent board` | `<action> [values...]` | `--board <name>`, `--actor <label>`, `--owner <label>`, `--note <text>`, `--json` | Use an available Qwen Agent Board alongside OMA run receipts |
 | `agent context` | `<agent-id>` | `--project-root <path>`, `--difficulty <level>` (default: `Medium`) | Load graph-selected context for a native dispatch prompt |
 | `agent finish` | `<run-id> <result-file>` | `--project-root <path>` | Validate a native agent result against its verification receipts |
-| `agent parallel` | `[tasks...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--session-id <id>`, `--vendor <vendor>`, `-i, --inline`, `--edit-only`, `--model-id <id>`, `--no-wait` | Run multiple sub-agents in parallel |
 | `agent resume` | `<session-id>` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--dry-run`, `--max-attempts <count>` (default: `3`) | Resume safe incomplete tasks, reusing current acceptance evidence |
 | `agent review` | — | `--session-id <id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--vendor <vendor>`, `-p, --prompt <prompt>`, `-w, --workspace <path>`, `--no-uncommitted` | Run code review using external CLI (codex/claude/qwen/grok) |
 | `agent spawn` | `<agent-id> <prompt> <session-id>` | `--resumed-from <run-id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--fallback-vendors <vendors>`, `--task-id <id>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--isolation <mode>`, `--read-only`, `--edit-only`, `--model-id <id>` | Spawn a subagent (prompt can be inline text or a file path) |
@@ -631,8 +601,6 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
-| `dashboard terminal` | — | `--project-root <path>` | Start terminal dashboard (real-time agent monitoring) |
-| `dashboard web` | — | `--project-root <path>` | Start web dashboard on http://127.0.0.1:9847 |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |
@@ -802,6 +770,5 @@ Deze tabel wordt gegenereerd uit `oma describe`. Bewerk deze niet met de hand: v
 - Vendorregelbestanden (`.cursor/rules`, ...) worden opnieuw gegenereerd door [`oma link <vendor>`](./commands.md#link), niet door een afzonderlijk `export`-commando.
 - [Configuratiereferentie](../guide/configuration-reference.md): de configuratiesleutels die deze vlaggen overschrijven.
 - [Geautomatiseerde updates](../guide/automated-updates.md): `oma update` uitvoeren vanuit de GitHub Action.
-- [Dashboardmonitoring](../guide/dashboard-monitoring.md): `agent status` en de dashboards.
 - [Globale installatie](../guide/global-install.md): installatieroots voor project en globaal.
 - [Probleemoplossing](../guide/troubleshooting.md)

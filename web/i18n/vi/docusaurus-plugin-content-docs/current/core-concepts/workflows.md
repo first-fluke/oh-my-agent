@@ -605,7 +605,7 @@ Workflow cũng có thể kết thúc tự nhiên khi mọi bước hoàn tất v
 
 ## Xem thêm {#see-also}
 
-- [Thực thi song song](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` và giám sát
+- [Thực thi song song](./parallel-execution.md): `oma agent spawn` và giám sát
 - [Cấu trúc dự án](./project-structure.md): nơi lưu trạng thái workflow và file memory
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): stop gate và ngân sách cho workflow liên tục
 - [Hướng dẫn dự án đa agent](../guide/multi-agent-project.md)

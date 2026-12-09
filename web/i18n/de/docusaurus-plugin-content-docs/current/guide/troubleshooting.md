@@ -1,7 +1,7 @@
 ---
 title: "Anleitung: Fehlerbehebung"
 sidebar_label: Fehlerbehebung
-description: Fehler bei Installation, Konfiguration, Vendor, Hooks, Dashboard, Zeitplänen, Evaluierung und Agentenergebnissen nach Symptom oder exakter Fehlermeldung diagnostizieren, mit quellenbasierten Prüfungen und Korrekturen.
+description: Fehler bei Installation, Konfiguration, Vendor, Hooks, Zeitplänen, Evaluierung und Agentenergebnissen nach Symptom oder exakter Fehlermeldung diagnostizieren, mit quellenbasierten Prüfungen und Korrekturen.
 ---
 
 # Fehlerbehebung
@@ -22,7 +22,6 @@ Der Befehl sollte mit JSON enden, das Befunde zu Installation, Vendor, Konfigura
 | `oma install` oder `oma update` kann kein Release herunterladen | [Eine Installation oder ein Update kann das Release nicht herunterladen](#an-install-or-update-cannot-download-the-release) |
 | Eine Vendor-CLI oder ein Modell startet nicht | [Ein Vendor startet nicht](#a-vendor-does-not-start) |
 | Hooks sind installiert, aber nichts passiert | [Hooks sind installiert, laufen aber nicht](#hooks-are-installed-but-do-not-run) |
-| Das Dashboard ist leer, getrennt oder startet nicht | [Das Dashboard ist leer oder getrennt](#the-dashboard-is-empty-or-disconnected) |
 | Ein geplanter Job fehlt oder ist fehlgeschlagen | [Ein Zeitplan fehlt oder ist nicht gelaufen](#a-schedule-is-missing-or-did-not-run) |
 | Skill-Evaluierung oder -Optimierung meldet keine Abdeckung | [Evaluierung oder Optimierung meldet keine Abdeckung](#evaluation-or-optimization-reports-no-coverage) |
 | Ein Agentenlauf lässt sich nicht verifizieren, abschließen oder fortsetzen | [Ein Ergebnis kann nicht abgeschlossen oder fortgesetzt werden](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Jede der folgenden Meldungen wird von der CLI ausgegeben. Gleichen Sie den Anfan
 | `Cannot verify a finished run; start a new run` | `oma agent verify` lief, nachdem der Lauf beendet war | Starten Sie einen neuen Lauf mit `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` hat keinen oder mehr als einen Verifizierungsmodus erhalten | Verwenden Sie genau einen von `--required`, `--affected PATH...` oder `-- <argv>` |
 | `No complete test selection for affected paths: ...` | Der Graph hat für diese Pfade keine vollständige Testauswahl | Verwenden Sie `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` wurde für einen Lauf aufgerufen, der mit `oma agent spawn` oder `parallel` gestartet wurde | Schreiben Sie die Ergebnisdeklaration (Claim) an den injizierten Pfad; der übergeordnete Prozess finalisiert den Lauf |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` wurde für einen Lauf aufgerufen, der mit `oma agent spawn` gestartet wurde | Schreiben Sie die Ergebnisdeklaration (Claim) an den injizierten Pfad; der übergeordnete Prozess finalisiert den Lauf |
 | `Resume requires a session plan with task contracts` | Die Sitzung hat keine Plandatei | Fortsetzen funktioniert nur für planbasierte Sitzungen; starten Sie die Aufgabe stattdessen erneut |
 | `A resume coordinator already owns this session` | Ein anderes `oma agent resume` für die Sitzung läuft, oder dessen Lease stammt von einem anderen Host | Warten Sie, bis das andere Fortsetzen beendet ist; ein Lease, das ein beendeter Prozess auf demselben Host hinterlassen hat, wird automatisch zurückgewonnen |
 | `No graph-backed context found for <agent>` | Für diesen Agenten existiert kein Graph-Kontext | Korrigieren Sie die Aufgabendefinition, oder fahren Sie mit dem dokumentierten nativen Suchpfad des Projekts fort |
-| `Dashboard failed: port 9847 is already in use. ...` | Ein anderer Prozess belegt den Dashboard-Port | `DASHBOARD_PORT=8080 oma dashboard web`, oder beenden Sie den anderen Prozess |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` ist keine Ganzzahl von 1 bis 65535 | Setzen Sie einen gültigen Port, oder entfernen Sie die Variable, um 9847 zu verwenden |
 | `Removed option <old>. Use <new>.` | Der Befehl verwendete eine entfernte Flag-Schreibweise | Verwenden Sie das in der Meldung genannte Flag |
 | `Unknown command: ... Use oma --help.` | Der Befehlspfad wurde entfernt oder umbenannt | Führen Sie `oma --help` oder `oma describe` aus, um die aktuellen Pfade zu sehen |
@@ -129,29 +127,6 @@ codex
 
 Von OMA gestartete Codex-Subprozesse übergeben für ihren eigenen verwalteten Aufruf das Bypass-Flag; ein Hook in einer Codex-Sitzung, die Sie selbst starten, wird dadurch nicht als vertrauenswürdig eingestuft. Siehe [Codex-Hook-Vertrauen](/docs/guide/codex-hook-trust).
 
-## Das Dashboard ist leer oder getrennt {#the-dashboard-is-empty-or-disconnected}
-
-Starten Sie das Terminal-Dashboard aus dem Projekt, das die Sitzungsdateien enthält:
-
-```bash
-oma dashboard terminal
-```
-
-| Symptom | Ursache | Korrektur |
-|---------|-------|-----|
-| `No agents detected yet` | Der Workflow hat noch keine Sitzungs-, Aufgaben- oder Fortschrittsdateien in das überwachte Speicherverzeichnis geschrieben, oder das Dashboard überwacht ein anderes Verzeichnis | Warten Sie auf die erste Fortschrittsdatei; starten Sie aus dem Projekt-Root, übergeben Sie `--project-root <path>`, oder setzen Sie `MEMORIES_DIR` |
-| Dateien im alten Verzeichnis `.serena/memories/` erscheinen nicht | Das Dashboard liest `.agents/state/memories/` und durchsucht das alte Verzeichnis nicht | Setzen Sie `MEMORIES_DIR` auf das Verzeichnis, das die Dateien enthält |
-| `oma dashboard web` endet mit `port 9847 is already in use` | Ein anderer Prozess belegt den Port | Verwenden Sie einen anderen `DASHBOARD_PORT` |
-| Die Webseite bleibt nach einem Neustart des Dashboards auf Disconnected | Jeder Start erzeugt ein neues Zugriffstoken, und der offene Tab hält noch das alte | Laden Sie die Seite neu |
-
-Das Web-Dashboard bindet an Loopback und gibt seine URL aus. Öffnen Sie sie; die Seite bringt ihr eigenes Token für Web-API und WebSocket mit.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Weitere Dashboard-Signale finden Sie unter [Dashboard-Überwachung](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Ein Zeitplan fehlt oder ist nicht gelaufen {#a-schedule-is-missing-or-did-not-run}
 
 Prüfen Sie Manifest und Scheduler-Zustand. Die ersten beiden Befehle sind schreibgeschützt; die letzten beiden ändern den Zustand:
@@ -206,6 +181,5 @@ Wenn Sie Hilfe anfordern, fügen Sie die relevante Ausgabe von `oma doctor --jso
 ## Siehe auch {#see-also}
 
 - [OMA verwenden](./usage.md#troubleshooting): Einrichtungsprobleme wie fehlende Skills, CLIs und Workspace-Konflikte
-- [Dashboard-Überwachung](./dashboard-monitoring.md#troubleshooting-runbook): Signale für hängende, abgestürzte und getrennte Dashboards
 - [Agentenergebnisse und Fortsetzen](./agent-results-and-resume.md): Laufdatensätze, Ergebnisdeklarationen (Claims) und Wiederherstellung
 - [Glossar](../getting-started/glossary.md): Begriffe wie [Laufdatensatz und Ergebnisdeklaration](../getting-started/glossary.md#run-record-and-claim)

@@ -347,7 +347,7 @@ session:
     timeout_seconds: 1800
 ```
 
-또는 `deadline`을 시간대가 포함된 ISO 타임스탬프로 설정합니다. `oma agent spawn`, `parallel`, `review`, `resume`, `begin`, `verify` 명령도 `--timeout-seconds` 또는 `--deadline`을 받습니다. 가장 이른 deadline은 재시도와 재개에 걸쳐 유지되며, 준비와 검사도 같은 예산을 소비합니다. 취소나 타임아웃이 발생하면 그 세션의 이후 실행이 막힙니다. 네이티브 벤더 에이전트와 관리되는 CLI 밖의 셸 작업은 호스트 자신의 제어가 필요합니다. 범위와 산출물 보존은 [세션 실행 예산](/docs/guide/configuration-reference#session-execution-budget)을 참고하세요.
+또는 `deadline`을 시간대가 포함된 ISO 타임스탬프로 설정합니다. `oma agent spawn`, `review`, `resume`, `begin`, `verify` 명령도 `--timeout-seconds` 또는 `--deadline`을 받습니다. 가장 이른 deadline은 재시도와 재개에 걸쳐 유지되며, 준비와 검사도 같은 예산을 소비합니다. 취소나 타임아웃이 발생하면 그 세션의 이후 실행이 막힙니다. 네이티브 벤더 에이전트와 관리되는 CLI 밖의 셸 작업은 호스트 자신의 제어가 필요합니다. 범위와 산출물 보존은 [세션 실행 예산](/docs/guide/configuration-reference#session-execution-budget)을 참고하세요.
 
 ---
 

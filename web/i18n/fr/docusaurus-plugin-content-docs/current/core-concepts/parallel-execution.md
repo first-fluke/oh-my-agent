@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel : mode parallèle inline {#agentparallel-inline-parallel-mode}
-
-Pour une syntaxe plus concise qui gère automatiquement les processus en arrière-plan :
-
-### Syntaxe
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Exemples
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-Le flag `--inline` analyse chaque argument `agent:task`. Ajoutez un troisième chemin séparé par deux-points (`agent:task:workspace`) lorsqu’une tâche a besoin d’un workspace précis. Sans `--inline`, transmettez un fichier de tâches YAML au format `{tasks: [{id?, agent, task, workspace?}]}`. `--session-id` rattache les résultats à une session existante et aux identifiants de tâches du fichier YAML.
-
----
-
 ## Configuration multi-CLI
 
 oh-my-agent route chaque agent vers le CLI approprié via `model_preset` dans `.agents/oma-config.yaml`. Choisissez un preset intégré pour votre fournisseur et, si nécessaire, surchargez individuellement les agents.
@@ -169,7 +135,6 @@ Dans [Orca](https://github.com/stablyai/orca), oma conserve le contenu d’une e
 | Dispatch | Sous-agent natif quand le fournisseur correspond, sinon `oma agent spawn` | Chaque agent est un worker Orca : `orca orchestration worker-start --agent <vendor>`, avec `--model` et `--effort` quand la configuration fixe un modèle. Tout fournisseur installé dans Orca peut exécuter un rôle |
 | État des tâches | Fichiers `task-board-*.md` et `progress-*.md` | Tâches Orca créées avec `orca orchestration task-create --deps` |
 | Attente | Notifications de fin, ou interrogation de `oma agent status` et des fichiers de progression | Le coordinateur termine son tour ; Orca le réveille quand un worker envoie `worker_done` ou pose une question. Aucune interrogation |
-| Vue en direct | `oma dashboard` | La liste des workers d’Orca |
 | Preuves | Reçus `oma agent begin`/`verify`/`finish` | Inchangé. Chaque worker exécute lui-même ces commandes, et le reçu enregistre le fournisseur du worker |
 | Relecteurs en lecture seule | `oma agent spawn --read-only` | Par consigne uniquement : la spécification du worker indique « do not edit files » |
 | Plafonds de coût et de temps | `session.quota_cap`, `session.execution` | Non appliqués. Les deux ne comptent que les exécutions `oma agent spawn` |
@@ -213,45 +178,6 @@ La même règle de dispatch s’applique à tous les fournisseurs :
 
 ## Surveiller les agents
 
-### Tableau de bord du terminal
-
-```bash
-oma dashboard terminal
-```
-
-Le terminal affiche un tableau en direct avec :
-- l’identifiant de session et l’état global ;
-- l’état de chaque agent (running, completed, failed) ;
-- le nombre de tours ;
-- la dernière activité issue des fichiers de progression ;
-- le temps écoulé.
-
-Le tableau surveille `.agents/state/memories/` pour afficher la progression en temps réel. Il se rafraîchit lorsque les agents écrivent leur progression.
-
-### Tableau de bord web
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Fonctionnalités :
-- mises à jour en temps réel via WebSocket ;
-- reconnexion automatique après une coupure ;
-- indicateurs d’état des agents en couleur ;
-- flux du journal d’activité depuis les fichiers de progression et de résultat ;
-- historique des sessions.
-
-### Disposition de terminal recommandée
-
-Utilisez 3 terminaux pour une visibilité optimale :
-
-| Terminal | Commande | Rôle |
-|----------|----------|------|
-| 1 | `oma dashboard terminal` | Surveillance en direct |
-| 2 | `oma agent spawn …` ou `oma agent parallel …` | Commandes de lancement des agents |
-| 3 | Tests, journaux de build, git | Vérification et opérations git |
-
 ### Vérifier l’état d’un agent
 
 ```bash
@@ -273,7 +199,6 @@ Les identifiants de session regroupent les agents qui travaillent sur une même 
 
 Les identifiants de session déterminent :
 - les fichiers mémoire propres au run que les agents lisent et écrivent (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`) ;
-- ce que surveille le tableau de bord ;
 - la façon dont les résultats sont regroupés dans le rapport final.
 
 ---
@@ -284,7 +209,7 @@ Les identifiants de session déterminent :
 
 1. **Verrouiller d’abord les contrats d’API.** Exécuter `/plan` avant de lancer les agents d’implémentation afin que frontend et backend partagent les endpoints, les schémas request/response et les formats d’erreur.
 
-2. **Utiliser un identifiant de session par fonctionnalité.** Les sorties restent regroupées et le suivi dans le tableau de bord reste cohérent.
+2. **Utiliser un identifiant de session par fonctionnalité.** Les sorties restent regroupées.
 
 3. **Attribuer des workspaces séparés.** Utiliser `-w` pour isoler les agents :
    ```bash
@@ -292,7 +217,7 @@ Les identifiants de session déterminent :
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Surveiller activement.** Ouvrir un terminal de tableau de bord pour détecter tôt les problèmes. Un agent en échec consomme des tours si personne ne le voit.
+4. **Surveiller activement.** Consulter `oma agent status` pour détecter tôt les problèmes. Un agent en échec consomme des tours si personne ne le voit.
 
 5. **Lancer la QA après l’implémentation.** Lancer l’agent QA séquentiellement lorsque tous les agents d’implémentation ont terminé :
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Lancez le tableau de bord dans un second terminal pendant que les agents travaillent. Il reste actif jusqu’à ce que vous appuyiez sur Ctrl+C ; ne le collez donc pas dans le même shell que les commandes de lancement :
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## Voir aussi
 
 - [Résultats et reprise des agents](../guide/agent-results-and-resume.md) : reçus de run, claims et `oma agent resume`
-- [Surveillance avec le tableau de bord](../guide/dashboard-monitoring.md)
 - [Guide de projet multi-agents](../guide/multi-agent-project.md)
 - [Modèles par agent](../guide/per-agent-models.md)
 - [Le workflow /work](./workflows.md#work)

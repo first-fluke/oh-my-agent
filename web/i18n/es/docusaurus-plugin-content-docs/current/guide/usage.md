@@ -1,7 +1,7 @@
 ---
 title: Guía de uso
 sidebar_label: Uso de OMA
-description: Guía de uso de OMA para elegir tareas según el lector, con ejemplos de una sola habilidad y de varios dominios, flujos de trabajo, autodetección, los paquetes de habilidades, ejecución CLI en paralelo, dashboards, valores predeterminados y recuperación.
+description: Guía de uso de OMA para elegir tareas según el lector, con ejemplos de una sola habilidad y de varios dominios, flujos de trabajo, autodetección, los paquetes de habilidades, ejecución CLI en paralelo, valores predeterminados y recuperación.
 ---
 
 # Cómo usar oh-my-agent
@@ -22,7 +22,6 @@ Las tareas de un solo dominio no requieren una sintaxis especial. Usa la [guía 
 | Un cambio en un dominio | Un prompt normal (enrutamiento de habilidades) | [Una sola habilidad](./single-skill.md) |
 | Una funcionalidad que abarca API, UI, mobile o base de datos | `/work` | [Proyectos multiagente](./multi-agent-project.md) |
 | Un bug con un mensaje de error | `/debug` junto con el error y los pasos de reproducción | [Corrección de bugs](./bug-fixing.md) |
-| Observar los agentes mientras se ejecutan | `oma dashboard terminal` | [Monitoreo del dashboard](./dashboard-monitoring.md) |
 | Auditar o reanudar resultados de agentes | `oma agent resume SESSION_ID --dry-run` | [Resultados y reanudación](./agent-results-and-resume.md) |
 | Buscar o migrar documentos de OMA | `oma docs migrate --dry-run` | [Disposición de artefactos](./artifact-layout.md) |
 | Algo falló | `oma doctor --json` | [Solución de problemas](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ El preset `all` del instalador sigue el registro activo. La tabla agrupa cada ha
 
 ---
 
-## Configuración de dashboards
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Ambos comandos observan `.agents/state/memories/` para el progreso y `.agents/results/` para los informes `result-*.md`, bajo el directorio actual. Pasa `--project-root <path>` para observar otro proyecto. Definir `MEMORIES_DIR` mantiene el dashboard en ese único directorio personalizado. La tabla de agentes tiene cuatro columnas:
-
-| Columna | Origen |
-|---------|--------|
-| Agent | `task-board.md`, o los nombres de agentes descubiertos en los archivos de memoria |
-| Status | Símbolos de terminal: ● running (verde), ✓ completed (cian), ✗ failed (rojo), ○ blocked (amarillo), ◌ pending (atenuado) |
-| Turn | `turn: N` en el archivo `progress-<agent>*.md` del agente |
-| Task | Texto de la tarea del task board o del archivo del agente |
-
-Debajo de la tabla, ambos dashboards muestran la actividad más reciente de los cinco archivos de memoria modificados más recientemente. Los layouts, las fuentes de datos y los pasos de recuperación están en [Monitoreo del dashboard](./dashboard-monitoring.md).
-
----
-
 ## Conceptos clave explicados
 
 ### Divulgación progresiva
@@ -404,7 +379,7 @@ El flag `-w` de `agent spawn` aísla un agente en un directorio concreto. Esto e
 
 3. **Fija los contratos de API antes de generar agentes de implementación.** Ejecuta `/plan` primero para que frontend y backend coincidan en la forma de los endpoints.
 
-4. **Monitorea activamente.** Abre un dashboard de terminal para detectar pronto los agentes que fallan, en lugar de descubrir los problemas cuando todos los agentes ya han terminado.
+4. **Monitorea activamente.** Consulta `oma agent status` para detectar pronto los agentes que fallan, en lugar de descubrir los problemas cuando todos los agentes ya han terminado.
 
 5. **Itera volviendo a generar agentes.** Si el resultado no es correcto, vuelve a generarlo con la tarea original y el contexto de corrección. No empieces de cero.
 
@@ -429,8 +404,6 @@ A continuación se muestran los problemas comunes. Para mensajes de error, fallo
 | Las habilidades no se detectan en la IDE | Falta `.agents/skills/` o no hay archivos `SKILL.md` | Ejecuta el instalador (`bunx oh-my-agent@latest`), comprueba los symlinks en `.claude/skills/` y reinicia la IDE |
 | No se encuentra la CLI al generar | La CLI seleccionada no está instalada o no está en `PATH` | Ejecuta `which <selected-cli>` (por ejemplo, `claude`, `codex`, `agy`, `qwen` o `kiro-cli`), abre un shell nuevo o instálala según la guía de instalación |
 | Los agentes producen código en conflicto | No hay aislamiento de workspaces | Usa workspaces separados: `-w ./apps/api`, `-w ./apps/web` |
-| El dashboard muestra "No agents detected yet" | Los agentes aún no han escrito en memoria, o el dashboard observa otro directorio | Espera al primer archivo de progreso; ejecuta desde la raíz del proyecto o pasa `--project-root <path>` |
-| `oma dashboard web` termina con "port 9847 is already in use" | Otro proceso ocupa el puerto | `DASHBOARD_PORT=8080 oma dashboard web` |
 | El informe QA tiene más de 50 problemas | Es normal en la primera revisión de un código grande | Atiende primero CRITICAL y HIGH; documenta MEDIUM/LOW para sprints futuros |
 | Un modo persistente se inicia cuando solo mencionaste su nombre | El prompt nombra `oma-mode`, `ultrawork` o `work mode` fuera de una pregunta o de un bloque de código | Di "workflow done" para liberarlo e informa de los falsos disparos para mejorar el sistema |
 | El flujo de trabajo persistente no se detiene | El archivo de estado todavía existe | Di "workflow done" en el chat o elimina manualmente el archivo de estado de `.agents/state/` |
@@ -446,7 +419,6 @@ A continuación se muestran los problemas comunes. Para mensajes de error, fallo
 - Un cambio en un dominio: [Una sola habilidad](./single-skill.md)
 - Una funcionalidad que abarca varios dominios: [Proyectos multiagente](./multi-agent-project.md)
 - Un bug con un mensaje de error: [Corrección de bugs](./bug-fixing.md)
-- Observar una ejecución: [Monitoreo del dashboard](./dashboard-monitoring.md)
 - Auditar o reanudar resultados de agentes: [Resultados y reanudación](./agent-results-and-resume.md)
 - Buscar o migrar documentos de OMA: [Disposición de artefactos](./artifact-layout.md)
 - Algo falló: [Solución de problemas](./troubleshooting.md)

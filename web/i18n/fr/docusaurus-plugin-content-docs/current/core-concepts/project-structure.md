@@ -172,7 +172,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -316,11 +315,11 @@ Généré par le workflow `/plan`. Contient le découpage structuré de la tâch
 
 Fichiers d'état des workflows persistants. Ces fichiers JSON n'existent que pendant l'exécution d'un workflow persistant. Les supprimer (ou dire « workflow done ») désactive le workflow.
 
-Le sous-répertoire `state/memories/` est le magasin canonique de mémoire de coordination : état de session de l'orchestrateur, tableau de tâches, progression et résultats par agent, métriques de session et télémétrie des coûts. C'est le chemin surveillé par les tableaux de bord et résolu en premier par la CLI (les anciens projets utilisent en repli l'emplacement historique `.serena/memories/`). Voir [`.agents/state/memories/` : état du runtime](#agentsstatememories-runtime-state) ci-dessous.
+Le sous-répertoire `state/memories/` est le magasin canonique de mémoire de coordination : état de session de l'orchestrateur, tableau de tâches, progression et résultats par agent, métriques de session et télémétrie des coûts. C'est le chemin résolu en premier par la CLI (les anciens projets utilisent en repli l'emplacement historique `.serena/memories/`). Voir [`.agents/state/memories/` : état du runtime](#agentsstatememories-runtime-state) ci-dessous.
 
 ### results/ {#results}
 
-Fichiers de résultats des agents. Les agents terminés les créent avec un statut (completed/failed), un résumé, les fichiers modifiés et la checklist des critères d'acceptation. L'orchestrateur les lit lors de la collecte et les tableaux de bord les utilisent pour le suivi.
+Fichiers de résultats des agents. Les agents terminés les créent avec un statut (completed/failed), un résumé, les fichiers modifiés et la checklist des critères d'acceptation. L'orchestrateur les lit lors de la collecte.
 
 ### mcp.json {#mcpjson}
 
@@ -473,7 +472,7 @@ Définitions de sous-agents au format de l'outil Agent de Claude Code, généré
 
 ## .agents/state/memories/ : état du runtime {#agentsstatememories-runtime-state}
 
-Les agents y écrivent leur progression pendant les sessions d'orchestration. Il s'agit du magasin canonique de mémoire de coordination ; la CLI le résout en premier et utilise en repli le répertoire historique `.serena/memories/` pour les projets créés avant son déplacement. Les fichiers de session et de tableau de tâches incluent l'identifiant de session ; les fichiers de progression et de résultat incluent les identifiants de l'agent, de la tâche, de l'exécution et de la session. Les tableaux de bord surveillent ce répertoire en temps réel.
+Les agents y écrivent leur progression pendant les sessions d'orchestration. Il s'agit du magasin canonique de mémoire de coordination ; la CLI le résout en premier et utilise en repli le répertoire historique `.serena/memories/` pour les projets créés avant son déplacement. Les fichiers de session et de tableau de tâches incluent l'identifiant de session ; les fichiers de progression et de résultat incluent les identifiants de l'agent, de la tâche, de l'exécution et de la session.
 
 | Fichier | Propriétaire | Rôle |
 |------|-------|------|

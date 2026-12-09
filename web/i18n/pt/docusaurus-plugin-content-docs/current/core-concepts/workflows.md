@@ -401,7 +401,6 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 
 ---
 
-
 ### /stack-set
 
 **Descrição:** Detecta automaticamente a stack tecnológica do projeto e gera referências específicas da linguagem para a skill de domínio resolvida. Manifestos de backend são encaminhados para `oma-backend`; stacks mobile (Swift/iOS via `Package.swift`/`.xcodeproj`, Kotlin/Android via `settings.gradle.kts`, Flutter via `pubspec.yaml`, React Native via `package.json` + react-native) são encaminhadas para `oma-mobile`; manifestos de frontend (Angular, Next.js, React, Vue, Svelte) são encaminhados para `oma-frontend`. Quando mais de um domínio é detectado e a solicitação não nomeia um, o workflow pergunta qual configurar.
@@ -433,7 +432,6 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 
 ---
 
-
 ### /schedule
 
 **Descrição:** Registra e gerencia jobs de agentes baseados em tempo com os comandos `oma schedule <action>`. Os jobs vivem em um registro global (`~/.oma/schedule/`) e são disparados pelo scheduler nativo do SO (launchd no macOS, timers de usuário do systemd no Linux, schtasks no Windows, crontab como fallback POSIX); cada execução reentra no harness via `oma agent spawn`.
@@ -457,7 +455,6 @@ A metodologia de auditoria da Cloudflare orienta a verificação independente e 
 **Saída:** `.agents/results/explain/{YYYY-MM-DD}-{slug}.html` (data no `timezone` do oma-config ou, se ausente, no fuso horário do sistema; repetir a mesma data + slug sobrescreve). Consulte o [guia do code explainer](../guide/code-explainer.md).
 
 ---
-
 
 ## Skills vs. workflows
 
@@ -608,7 +605,7 @@ O workflow também pode terminar naturalmente quando todas as etapas são conclu
 
 ## Veja também
 
-- [Execução paralela](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` e monitoramento
+- [Execução paralela](./parallel-execution.md): `oma agent spawn` e monitoramento
 - [Estrutura do projeto](./project-structure.md): onde ficam os arquivos de estado e de memória dos workflows
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): portão de parada e orçamento para workflows persistentes
 - [Guia de projeto multiagente](../guide/multi-agent-project.md)

@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: modo paralelo inline {#agentparallel-inline-parallel-mode}
-
-Para usar una sintaxis más sencilla que gestione automáticamente los procesos en segundo plano:
-
-### Sintaxis
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Ejemplos
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-El flag `--inline` analiza cada argumento con formato `agent:task`. Añade una tercera ruta separada por dos puntos (`agent:task:workspace`) cuando la tarea necesita un workspace específico. Sin `--inline`, pasa un archivo YAML de tareas con `{tasks: [{id?, agent, task, workspace?}]}`. `--session-id` vincula los resultados con una sesión existente y con los IDs de tarea del archivo YAML.
-
----
-
 ## Configuración multi-CLI
 
 oh-my-agent enruta cada agente a la CLI adecuada mediante `model_preset` en `.agents/oma-config.yaml`. Elige un preset integrado para el proveedor que uses y, de forma opcional, sobrescribe agentes individuales.
@@ -169,7 +135,6 @@ Dentro de [Orca](https://github.com/stablyai/orca), oma conserva el contenido de
 | Despacho | Subagente nativo cuando el proveedor coincide; si no, `oma agent spawn` | Cada agente es un worker de Orca: `orca orchestration worker-start --agent <vendor>`, con `--model` y `--effort` cuando la configuración fija un modelo. Cualquier proveedor que Orca tenga instalado puede ejecutar un rol |
 | Estado de las tareas | Archivos `task-board-*.md` y `progress-*.md` | Tareas de Orca creadas con `orca orchestration task-create --deps` |
 | Espera | Notificaciones de finalización, o sondeo de `oma agent status` y de los archivos de progreso | El coordinador termina su turno; Orca lo despierta cuando un worker envía `worker_done` o hace una pregunta. Sin sondeo |
-| Vista en vivo | `oma dashboard` | La lista de workers del propio Orca |
 | Evidencia | Recibos de `oma agent begin`/`verify`/`finish` | Sin cambios. Cada worker ejecuta esos comandos por sí mismo, y el recibo registra el proveedor del worker |
 | Revisores de solo lectura | `oma agent spawn --read-only` | Solo por instrucción: la especificación del worker dice "do not edit files" |
 | Límites de coste y tiempo | `session.quota_cap`, `session.execution` | No se aplican. Ambos cuentan solo ejecuciones de `oma agent spawn` |
@@ -213,45 +178,6 @@ La misma regla de despacho se aplica entre proveedores:
 
 ## Monitoreo de agentes
 
-### Dashboard de terminal
-
-```bash
-oma dashboard terminal
-```
-
-Muestra una tabla en vivo con:
-- ID de sesión y estado general
-- Estado de cada agente (en ejecución, completado, fallido)
-- Recuento de turnos
-- Actividad más reciente de los archivos de progreso
-- Tiempo transcurrido
-
-El dashboard observa `.agents/state/memories/` para recibir actualizaciones en tiempo real. Se actualiza cuando los agentes escriben su progreso.
-
-### Dashboard web
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Incluye:
-- Actualizaciones en tiempo real mediante WebSocket
-- Reconexión automática cuando se interrumpe la conexión
-- Indicadores de estado de los agentes con colores
-- Registro de actividad transmitido desde los archivos de progreso y resultados
-- Historial de sesiones
-
-### Distribución de terminales recomendada
-
-Usa 3 terminales para tener una visibilidad adecuada:
-
-| Terminal | Ejecuta | Propósito |
-|----------|---------|-----------|
-| 1 | `oma dashboard terminal` | Monitoreo en vivo |
-| 2 | `oma agent spawn …` o `oma agent parallel …` | Comandos de generación de agentes |
-| 3 | Pruebas, logs de compilación, git | Verificación y operaciones de git |
-
 ### Comprobar el estado de un agente individual
 
 ```bash
@@ -274,7 +200,6 @@ Los IDs de sesión agrupan a los agentes que trabajan en la misma funcionalidad.
 Los IDs de sesión determinan:
 
 - Qué archivos de memoria del ámbito de la ejecución leen y escriben (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`).
-- Qué supervisa el dashboard.
 - Cómo se agrupan los resultados en el informe final.
 
 ---
@@ -285,7 +210,7 @@ Los IDs de sesión determinan:
 
 1. **Fija primero los contratos de API.** Ejecuta `/plan` antes de generar agentes de implementación para que frontend y backend coincidan en endpoints, esquemas de solicitud/respuesta y formatos de error.
 
-2. **Usa un ID de sesión por funcionalidad.** Así los resultados de los agentes quedan agrupados y el dashboard puede supervisarlos juntos.
+2. **Usa un ID de sesión por funcionalidad.** Así los resultados de los agentes quedan agrupados.
 
 3. **Asigna workspaces separados.** Usa siempre `-w` para aislar a los agentes:
    ```bash
@@ -293,7 +218,7 @@ Los IDs de sesión determinan:
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Monitorea activamente.** Abre un dashboard de terminal para detectar problemas pronto. Un agente que falla consume turnos si no se detecta a tiempo.
+4. **Monitorea activamente.** Consulta `oma agent status` para detectar problemas pronto. Un agente que falla consume turnos si no se detecta a tiempo.
 
 5. **Ejecuta QA después de la implementación.** Genera el agente QA secuencialmente cuando terminen todos los agentes de implementación:
    ```bash
@@ -349,18 +274,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Ejecuta el dashboard en una segunda terminal mientras trabajan los agentes. Sigue en ejecución hasta que pulses Ctrl+C, así que no lo pegues en la misma shell que los comandos de generación:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## Ver también
 
 - [Resultados de agentes y reanudación](../guide/agent-results-and-resume.md): registros de verificación (receipts) de la ejecución, declaraciones de resultados y `oma agent resume`
-- [Monitoreo con el dashboard](../guide/dashboard-monitoring.md)
 - [Guía de proyectos multiagente](../guide/multi-agent-project.md)
 - [Modelos por agente](../guide/per-agent-models.md)
 - [El flujo de trabajo /work](./workflows.md#work)

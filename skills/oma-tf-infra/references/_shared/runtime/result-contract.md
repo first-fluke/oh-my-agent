@@ -1,6 +1,6 @@
 # Agent Result Contract
 
-`oma agent spawn` and `oma agent parallel` create a unique run and inject its result path. Use `--task-id` on spawn to match the session plan. A process exiting zero without a valid claim is `partial`, and a failed process is `failed`.
+`oma agent spawn` creates a unique run and injects its result path. Use `--task-id` on spawn to match the session plan. A process exiting zero without a valid claim is `partial`, and a failed process is `failed`.
 
 Native agents use the same contract. An Orca worker is a native agent for this purpose: it runs these steps itself, in its own session, and `oma agent begin` records that session's vendor in the receipt.
 

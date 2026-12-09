@@ -48,7 +48,7 @@ Mọi lệnh con cũng hỗ trợ `-h, --help` để hiển thị nội dung tr�
 Đường dẫn lệnh dùng dấu cách, không dùng dấu hai chấm, và một số lệnh cũng như tùy chọn đã được đổi tên. Các cách viết cũ bị từ chối, không được giữ lại làm bí danh:
 
 - Một lệnh cũ thất bại với `Unknown command: ... Use oma --help.` hoặc `Unexpected argument for oma <group>. Use oma <replacement>.`
-- Các tên nhóm đứng riêng `dashboard`, `state` và `stats` giờ in trợ giúp của nhóm thay vì chạy.
+- Các tên nhóm đứng riêng `state` và `stats` giờ in trợ giúp của nhóm thay vì chạy.
 - Một tùy chọn cũ thất bại với `Removed option <old>. Use <new>.`; các flag hành động đã bị xóa của `state` và `stats` thất bại với `Removed option <old>. Use an explicit action; see oma --help.`
 
 Chỉ `schedule:run` và `serena daemon:gc` vẫn còn được phân giải, để các mục OS scheduler do phiên bản cũ ghi vẫn tiếp tục hoạt động.
@@ -56,7 +56,6 @@ Chỉ `schedule:run` và `serena daemon:gc` vẫn còn được phân giải, đ
 | Lệnh cũ | Dùng bây giờ |
 |:------------|:--------|
 | mọi đường dẫn dấu hai chấm `a:b` (`agent:spawn`, `state:emit`, ...) | đường dẫn phân tách bằng dấu cách (`agent spawn`, `state emit`) |
-| `dashboard`, `dashboard:web` | `dashboard terminal`, `dashboard web` |
 | `hook --vendor ...` | `hook run --vendor ...` |
 | `intel run` | `intel suggest` |
 | `state`, `state:get <id>` | `state list`, `state get <id>` |
@@ -354,36 +353,6 @@ flowchart TD
 
 Xem [Kết quả agent và resume](../guide/agent-results-and-resume.md) để biết cách các run được ghi lại.
 
-### agent parallel
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i | --inline] [--no-wait]
-```
-
-| Flag | Viết tắt | Mô tả | Mặc định |
-|:-----|:------|:-----------|:--------|
-| `--session-id <id>` | — | Session ID cho mọi run được spawn. Truyền cùng ID này cho `oma agent status`. | Tên thư mục run, `parallel-<timestamp>-<suffix>` |
-| `--vendor` | — | Ghi đè vendor CLI áp dụng cho mọi agent được spawn. | Phân giải theo từng agent từ config |
-| `--inline` | `-i` | Diễn giải đối số task thành chuỗi `agent:task[:workspace]` thay vì đường dẫn file. | `false` |
-| `--no-wait` | | Chế độ nền. Khởi động mọi agent và trả về ngay, không chờ hoàn tất. Danh sách PID và log được lưu vào `.agents/results/parallel-<timestamp>-<suffix>/`. | `false` (chờ hoàn tất) |
-
-**Định dạng task inline:** `agent:task` hoặc `agent:task:workspace`
-- Workspace được phát hiện bằng cách kiểm tra đoạn cuối cùng (phân tách bởi dấu hai chấm) có bắt đầu bằng `./`, `/` hoặc bằng đúng `.` hay không.
-- Ví dụ: `backend:Implement auth API:./api` -- agent=backend, task="Implement auth API", workspace=./api.
-- Ví dụ: `frontend:Build login page` -- agent=frontend, task="Build login page", workspace=tự phát hiện.
-
-**Định dạng file task YAML:**
-
-```yaml
-tasks:
-  - id: api            # optional; default <agent>-<index>
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api   # optional; auto-detected when omitted
-  - agent: frontend
-    task: "Build user dashboard"
-```
-
 ### recap
 
 ```text
@@ -540,7 +509,9 @@ oma doctor --json | jq -e '.ok' > /dev/null
 ```bash
 # Choose the session ID first and pass it to both commands
 SESSION_ID="session-$(date +%Y%m%d-%H%M%S)"
-oma agent parallel tasks.yaml --session-id "$SESSION_ID" --no-wait
+oma agent spawn backend "Implement the auth API" "$SESSION_ID" -w ./apps/api &
+oma agent spawn frontend "Build the login form" "$SESSION_ID" -w ./apps/web &
+oma agent spawn mobile "Build the auth screens" "$SESSION_ID" -w ./apps/mobile &
 
 # Check status every 5 seconds
 watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
@@ -622,7 +593,6 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `agent board` | `<action> [values...]` | `--board <name>`, `--actor <label>`, `--owner <label>`, `--note <text>`, `--json` | Use an available Qwen Agent Board alongside OMA run receipts |
 | `agent context` | `<agent-id>` | `--project-root <path>`, `--difficulty <level>` (default: `Medium`) | Load graph-selected context for a native dispatch prompt |
 | `agent finish` | `<run-id> <result-file>` | `--project-root <path>` | Validate a native agent result against its verification receipts |
-| `agent parallel` | `[tasks...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--session-id <id>`, `--vendor <vendor>`, `-i, --inline`, `--edit-only`, `--model-id <id>`, `--no-wait` | Run multiple sub-agents in parallel |
 | `agent resume` | `<session-id>` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--dry-run`, `--max-attempts <count>` (default: `3`) | Resume safe incomplete tasks, reusing current acceptance evidence |
 | `agent review` | — | `--session-id <id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--vendor <vendor>`, `-p, --prompt <prompt>`, `-w, --workspace <path>`, `--no-uncommitted` | Run code review using external CLI (codex/claude/qwen/grok) |
 | `agent spawn` | `<agent-id> <prompt> <session-id>` | `--resumed-from <run-id>`, `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--fallback-vendors <vendors>`, `--task-id <id>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--isolation <mode>`, `--read-only`, `--edit-only`, `--model-id <id>` | Spawn a subagent (prompt can be inline text or a file path) |
@@ -631,8 +601,6 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
-| `dashboard terminal` | — | `--project-root <path>` | Start terminal dashboard (real-time agent monitoring) |
-| `dashboard web` | — | `--project-root <path>` | Start web dashboard on http://127.0.0.1:9847 |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |
@@ -802,6 +770,5 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 - Các file rule của vendor (`.cursor/rules`, ...) được tạo lại bằng [`oma link <vendor>`](./commands.md#link), không phải bằng một lệnh `export` riêng.
 - [Tham chiếu cấu hình](../guide/configuration-reference.md): các key cấu hình mà những flag này ghi đè.
 - [Cập nhật tự động](../guide/automated-updates.md): chạy `oma update` từ GitHub Action.
-- [Giám sát dashboard](../guide/dashboard-monitoring.md): `agent status` và các dashboard.
 - [Cài đặt toàn cục](../guide/global-install.md): thư mục gốc cài đặt project và toàn cục.
 - [Khắc phục sự cố](../guide/troubleshooting.md)

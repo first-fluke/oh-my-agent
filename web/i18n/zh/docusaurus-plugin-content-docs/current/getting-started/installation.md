@@ -187,7 +187,7 @@ claude plugin install oma-frontend@oh-my-agent
 
 ## 方式三：全局安装 {#method-3-global-install}
 
-如需使用 CLI 级功能（仪表盘、智能体启动和诊断），请全局安装 oh-my-agent：
+如需使用 CLI 级功能（智能体启动和诊断），请全局安装 oh-my-agent：
 
 :::note
 本节安装的是 `oma` 命令。它不同于 `oma install --global`，后者会把技能、工作流和规则安装到 OMA 全局主目录（`~/.oma/.agents/`），供所有项目使用。请参阅[全局安装](../guide/global-install.md)。
@@ -212,10 +212,7 @@ npm install --global oh-my-agent
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

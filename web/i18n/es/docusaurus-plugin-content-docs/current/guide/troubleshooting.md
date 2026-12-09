@@ -1,7 +1,7 @@
 ---
 title: "Guía: Solución de problemas"
 sidebar_label: Solución de problemas
-description: "Diagnostica fallos de instalación, configuración, proveedores, hooks, dashboard, programación, evaluación y resultados de agentes por síntoma o por el mensaje de error exacto, con comprobaciones y soluciones respaldadas por el código fuente."
+description: "Diagnostica fallos de instalación, configuración, proveedores, hooks, programación, evaluación y resultados de agentes por síntoma o por el mensaje de error exacto, con comprobaciones y soluciones respaldadas por el código fuente."
 ---
 
 # Solución de problemas
@@ -22,7 +22,6 @@ El comando debe terminar con un JSON que identifique la instalación, el proveed
 | `oma install` u `oma update` no puede descargar una versión | [Una instalación o actualización no puede descargar la versión](#an-install-or-update-cannot-download-the-release) |
 | Una CLI o un modelo de un proveedor no se inicia | [Un proveedor no se inicia](#a-vendor-does-not-start) |
 | Los hooks están instalados, pero no ocurre nada | [Los hooks están instalados, pero no se ejecutan](#hooks-are-installed-but-do-not-run) |
-| El dashboard está vacío, desconectado o no se inicia | [El dashboard está vacío o desconectado](#the-dashboard-is-empty-or-disconnected) |
 | Falta un trabajo programado o falló | [Falta una programación o no se ejecutó](#a-schedule-is-missing-or-did-not-run) |
 | La evaluación u optimización de habilidades no informa de cobertura | [La evaluación u optimización no informa de cobertura](#evaluation-or-optimization-reports-no-coverage) |
 | Una ejecución de agente no se verifica, no termina o no se reanuda | [Un resultado no puede finalizarse ni reanudarse](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ La CLI imprime cada uno de los mensajes siguientes. Busca el que coincida con el
 | `Cannot verify a finished run; start a new run` | `oma agent verify` se ejecutó después de que terminara la ejecución | Inicia una nueva ejecución con `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` no recibió ningún modo de verificación, o recibió más de uno | Usa exactamente uno de `--required`, `--affected PATH...` o `-- <argv>` |
 | `No complete test selection for affected paths: ...` | El grafo no tiene una selección de pruebas completa para esas rutas | Usa `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | Se llamó a `oma agent finish` sobre una ejecución iniciada por `oma agent spawn` o `parallel` | Escribe la declaración de resultados (claim) en la ruta inyectada; el padre finaliza la ejecución |
+| `The spawning parent finalizes managed runs; write the claim file instead` | Se llamó a `oma agent finish` sobre una ejecución iniciada por `oma agent spawn` | Escribe la declaración de resultados (claim) en la ruta inyectada; el padre finaliza la ejecución |
 | `Resume requires a session plan with task contracts` | La sesión no tiene archivo de plan | La reanudación solo funciona en sesiones basadas en un plan; vuelve a generar la tarea en su lugar |
 | `A resume coordinator already owns this session` | Hay otro `oma agent resume` en curso para la sesión, o su lease procede de otro host | Espera a que termine la otra reanudación; un lease que dejó un proceso muerto en el mismo host se recupera automáticamente |
 | `No graph-backed context found for <agent>` | No existe contexto de grafo para ese agente | Corrige la definición de la tarea, o continúa con la ruta de búsqueda nativa documentada del proyecto |
-| `Dashboard failed: port 9847 is already in use. ...` | Otro proceso ocupa el puerto del dashboard | `DASHBOARD_PORT=8080 oma dashboard web`, o detén el otro proceso |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` no es un entero entre 1 y 65535 | Define un puerto válido, o quita la variable para usar 9847 |
 | `Removed option <old>. Use <new>.` | El comando usó una forma de opción que se eliminó | Usa la opción que indica el mensaje |
 | `Unknown command: ... Use oma --help.` | La ruta del comando se eliminó o se renombró | Ejecuta `oma --help` u `oma describe` para ver las rutas actuales |
@@ -129,29 +127,6 @@ codex
 
 Los subprocesos de Codex generados por OMA pasan la opción de bypass para su propia invocación administrada; eso no confía en un hook dentro de una sesión de Codex que inicies tú. Consulta [Confianza en hooks de Codex](/docs/guide/codex-hook-trust).
 
-## El dashboard está vacío o desconectado {#the-dashboard-is-empty-or-disconnected}
-
-Inicia el dashboard de terminal desde el proyecto que contiene los archivos de sesión:
-
-```bash
-oma dashboard terminal
-```
-
-| Síntoma | Causa | Solución |
-|---------|-------|-----|
-| `No agents detected yet` | El flujo de trabajo aún no ha escrito archivos de sesión, tarea o progreso en el directorio de memoria observado, o el dashboard observa otro directorio | Espera al primer archivo de progreso; ejecuta desde la raíz del proyecto, pasa `--project-root <path>` o define `MEMORIES_DIR` |
-| No aparecen los archivos del directorio heredado `.serena/memories/` | El dashboard lee `.agents/state/memories/` y no busca en el directorio heredado | Define `MEMORIES_DIR` con el directorio que contiene los archivos |
-| `oma dashboard web` termina con `port 9847 is already in use` | Otro proceso ocupa el puerto | Usa otro `DASHBOARD_PORT` |
-| La página web sigue en Disconnected después de reiniciar el dashboard | Cada inicio crea un nuevo token de acceso, y la pestaña abierta conserva el anterior | Recarga la página |
-
-El dashboard web se enlaza a loopback e imprime su URL. Ábrela; la página lleva su propio token para la API web y WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Encontrarás más señales del dashboard en [Monitorización del dashboard](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Falta una programación o no se ejecutó {#a-schedule-is-missing-or-did-not-run}
 
 Inspecciona el manifiesto y el estado del planificador. Los dos primeros comandos son de solo lectura; los dos últimos cambian el estado:
@@ -206,6 +181,5 @@ Al pedir ayuda, incluye la salida relevante de `oma doctor --json`, el comando, 
 ## Ver también {#see-also}
 
 - [Uso de OMA](./usage.md#troubleshooting): problemas de configuración inicial, como habilidades o CLI ausentes y conflictos del espacio de trabajo
-- [Monitorización del dashboard](./dashboard-monitoring.md#troubleshooting-runbook): señales de dashboard atascado, caído o desconectado
 - [Resultados y reanudación de agentes](./agent-results-and-resume.md): registros de ejecución, declaraciones de resultados y recuperación
 - [Glosario](../getting-started/glossary.md): términos como [registro de ejecución y declaración de resultados](../getting-started/glossary.md#run-record-and-claim)

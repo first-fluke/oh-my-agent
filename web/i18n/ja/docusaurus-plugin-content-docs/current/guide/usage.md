@@ -1,7 +1,7 @@
 ---
 title: 使い方ガイド
 sidebar_label: OMAの使い方
-description: 読者が先にタスクを選ぶための手順、単一スキルとマルチドメインの例、ワークフロー、自動検出、スキルパッケージ、CLI による並列実行、ダッシュボード、デフォルト、復旧を説明します。
+description: 読者が先にタスクを選ぶための手順、単一スキルとマルチドメインの例、ワークフロー、自動検出、スキルパッケージ、CLI による並列実行、デフォルト、復旧を説明します。
 ---
 
 # oh-my-agent の使い方
@@ -22,7 +22,6 @@ description: 読者が先にタスクを選ぶための手順、単一スキル�
 | 1 つのドメインで 1 つの変更 | 通常のプロンプト（スキルルーティング） | [単一スキル](./single-skill.md) |
 | API、UI、モバイル、データベースにまたがる機能 | `/work` | [マルチエージェントプロジェクト](./multi-agent-project.md) |
 | エラーメッセージが出ているバグ | `/debug` とエラー内容、再現手順 | [バグ修正](./bug-fixing.md) |
-| 実行中のエージェントを見守る | `oma dashboard terminal` | [ダッシュボード監視](./dashboard-monitoring.md) |
 | エージェントの結果を監査または再開する | `oma agent resume SESSION_ID --dry-run` | [結果と再開](./agent-results-and-resume.md) |
 | OMA ドキュメントの検索や移行 | `oma docs migrate --dry-run` | [成果物の配置](./artifact-layout.md) |
 | 何かが失敗した | `oma doctor --json` | [トラブルシューティング](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ oma stats get
 
 ---
 
-## ダッシュボードのセットアップ
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-どちらのコマンドも、カレントディレクトリ配下の進捗用の `.agents/state/memories/` と、`result-*.md` レポート用の `.agents/results/` を監視します。別のプロジェクトを監視するには `--project-root <path>` を渡します。`MEMORIES_DIR` を設定すると、ダッシュボードはその単一のカスタムディレクトリだけを参照します。エージェントの表には 4 つの列があります。
-
-| 列 | ソース |
-|--------|--------|
-| Agent | `task-board.md`、またはメモリファイルから見つかったエージェント名 |
-| Status | ターミナルの記号：● 実行中（緑）、✓ 完了（シアン）、✗ 失敗（赤）、○ ブロック（黄）、◌ 保留（淡色） |
-| Turn | エージェントの `progress-<agent>*.md` ファイルにある `turn: N` |
-| Task | タスクボードまたはエージェントのファイルにあるタスクの内容 |
-
-表の下には、どちらのダッシュボードも、最近更新された 5 つのメモリファイルから最新のアクティビティを一覧表示します。レイアウト、データソース、復旧手順は[ダッシュボード監視](./dashboard-monitoring.md)を参照してください。
-
----
-
 ## 主要コンセプトの解説
 
 ### Progressive disclosure
@@ -404,7 +379,7 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 
 3. **実装エージェントをスポーンする前に API コントラクトを固定する。** `/plan` を実行して、フロントエンドとバックエンドがエンドポイントの形に合意できるようにします。
 
-4. **積極的にモニタリングする。** ダッシュボード用ターミナルを開き、すべてのエージェントが終わるまで問題を放置しないようにします。
+4. **積極的にモニタリングする。** `oma agent status` を確認し、すべてのエージェントが終わるまで問題を放置しないようにします。
 
 5. **再スポーンで反復する。** エージェントの出力が不十分なら、元のタスクと修正内容を添えて再スポーンします。最初からやり直しません。
 
@@ -429,8 +404,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 | IDE でスキルが検出されない | `.agents/skills/` がない、または `SKILL.md` ファイルがない | インストーラー（`bunx oh-my-agent@latest`）を実行し、`.claude/skills/` のシンボリックリンクを確認して IDE を再起動 |
 | スポーン時に CLI が見つからない | 選択した AI CLI が未インストール、または `PATH` の外にある | `which <selected-cli>`（例：`claude`、`codex`、`agy`、`qwen`、`kiro-cli`）を実行し、新しいシェルを開くかインストールガイドに従ってインストール |
 | エージェントが競合するコードを生成する | ワークスペース分離がない | 別々のワークスペースを使う：`-w ./apps/api`、`-w ./apps/web` |
-| ダッシュボードに「No agents detected yet」と表示される | エージェントがまだメモリへ書き込んでいない、またはダッシュボードが別のディレクトリを監視している | 最初の進捗ファイルが作られるまで待つ。プロジェクトルートから実行するか、`--project-root <path>` を渡す |
-| `oma dashboard web` が「port 9847 is already in use」で終了する | 別のプロセスがポートを使用している | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA レポートに 50 件以上の問題がある | 大きなコードベースの初回レビューでは通常の結果 | まず CRITICAL と HIGH に集中し、MEDIUM / LOW は次のスプリントに記録 |
 | 名前を挙げただけで永続モードが開始される | 質問やコードブロックの外で、プロンプトに `oma-mode`、`ultrawork` 、または `work mode` の名前が含まれている | 「workflow done」と言って解除します。誤トリガーは改善のために報告してください |
 | 永続ワークフローを停止できない | 状態ファイルが残っている | チャットで「workflow done」と言うか、`.agents/state/` から状態ファイルを手動で削除 |
@@ -446,7 +419,6 @@ oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
 - 1 つのドメインで 1 つの変更：[単一スキル](./single-skill.md)
 - 複数のドメインにまたがる機能：[マルチエージェントプロジェクト](./multi-agent-project.md)
 - エラーメッセージが出ているバグ：[バグ修正](./bug-fixing.md)
-- 実行を見守る：[ダッシュボード監視](./dashboard-monitoring.md)
 - エージェントの結果を監査または再開する：[結果と再開](./agent-results-and-resume.md)
 - OMA ドキュメントの検索や移行：[成果物の配置](./artifact-layout.md)
 - 何かが失敗した：[トラブルシューティング](./troubleshooting.md)

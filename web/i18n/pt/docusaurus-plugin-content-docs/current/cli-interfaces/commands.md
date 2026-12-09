@@ -30,7 +30,7 @@ Escolha o menor comando que responde a sua pergunta. Cada comando abaixo exibe u
 | Agendar um agente recorrente | `oma schedule create backend "<task>" --every 2h --dry-run` | A expressão cron resolvida; nada é registrado até você executar o comando novamente sem `--dry-run`. |
 | Verificar a qualidade de skills ou do harness | `oma skill lint` ou `oma skill audit` | Relatórios offline; consulte [Escolher um comando de skill ou de harness](#choosing-a-skill-or-harness-command) antes de qualquer comando que chame modelos. |
 
-Os nomes canônicos abaixo vêm de `oma describe`. Somente estes caminhos separados por espaços são aceitos: grafias antigas como `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, formas com dois-pontos como `agent:parallel` e os nomes curtos `viz`, `s` e `img` falham com `Unknown command` ou `Unexpected argument`. Consulte [Aliases e grafias removidas](#aliases).
+Os nomes canônicos abaixo vêm de `oma describe`. Somente estes caminhos separados por espaços são aceitos: grafias antigas como `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, formas com dois-pontos como `agent:spawn` e os nomes curtos `viz`, `s` e `img` falham com `Unknown command` ou `Unexpected argument`. Consulte [Aliases e grafias removidas](#aliases).
 
 ## Superfície atual dos comandos
 
@@ -69,19 +69,18 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Outros processos do OMA chamam alguns pontos de entrada internos (`agent parallel-supervisor`, `hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Eles continuam funcionando, mas a ajuda e `oma describe` os ocultam; você não precisa executá-los manualmente.
+Outros processos do OMA chamam alguns pontos de entrada internos (`hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Eles continuam funcionando, mas a ajuda e `oma describe` os ocultam; você não precisa executá-los manualmente.
 
 Quando um comando delega os argumentos restantes a outra ferramenta, o registro deixa suas opções abertas de propósito. Isso se aplica a `market run` e `diagram archify`; consulte a ajuda upstream resolvida antes de executar uma operação que modifica dados ou usa a rede.
 
@@ -319,53 +318,6 @@ Não existe um workflow `/setup`. Para modificar um projeto instalado, execute `
 ---
 
 ## Monitoramento e métricas
-
-### dashboard terminal {#dashboard}
-
-Inicia o dashboard do terminal para monitorar agentes em tempo real.
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-Monitora `<project>/.agents/state/memories/`, em que o projeto é `--project-root` (padrão: o diretório atual). Não há fallback automático para o caminho legado `.serena/memories/`. A interface em caracteres de desenho de caixa exibe o estado das sessões, a tabela de agentes e o feed de atividade. Ela é atualizada a cada alteração de arquivo. Pressione `Ctrl+C` para sair.
-
-O diretório de memórias pode ser substituído pela variável de ambiente `MEMORIES_DIR`.
-
-**Exemplo:**
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web
-
-Inicia o dashboard web.
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-Inicia um servidor HTTP no endereço `http://127.0.0.1:9847` com uma conexão WebSocket para atualizações ao vivo. Abra a URL exibida em um navegador para ver o dashboard.
-
-**Variáveis de ambiente:**
-
-| Variável | Valor padrão | Descrição |
-|:---------|:--------|:-----------|
-| `DASHBOARD_PORT` | `9847` | Porta do servidor HTTP/WebSocket |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | Caminho do diretório de memórias; tem prioridade sobre `--project-root` |
-
-**Exemplo:**
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats
 
@@ -662,62 +614,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel
-
-Executa vários agentes secundários em paralelo.
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**Argumentos:**
-
-| Argumento | Obrigatório | Descrição |
-|:---------|:---------|:-----------|
-| `tasks` | Sim | O caminho de um arquivo de tarefas YAML ou, com `--inline`, especificações de tarefas inline |
-
-**Opções:**
-
-| Opção | Descrição |
-|:-----|:-----------|
-| `--session-id <id>` | Vincula os resultados a uma sessão existente; os valores `id` do YAML tornam-se os IDs das tarefas |
-| `--vendor <vendor>` | Substituição do vendor da CLI para todos os agentes iniciados. |
-| `-i, --inline` | Modo inline: especifica as tarefas como argumentos `agent:task[:workspace]`. |
-| `--no-wait` | Modo em segundo plano (inicia os agentes e retorna imediatamente). |
-
-**Formato do arquivo YAML de tarefas:**
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`, `agent`, `task` e `workspace` pertencem ao mesmo item da lista; por isso, indente-os sob o `-`.
-
-**Formato das tarefas inline:** `agent:task` ou `agent:task:workspace` (o workspace deve ser `.` ou começar com `./` ou `/`).
-
-**Diretório de resultados:** `<project-root>/.agents/results/parallel-<timestamp>-<id>/` contém os arquivos de log de cada agente.
-
-**Exemplos:**
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review
@@ -1681,7 +1577,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1846,7 +1742,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` carrega o contexto selecionado pelo grafo; `begin` inicia uma execução e exibe um ID gerado e um caminho de claim; `verify` recebe esse ID e executa as verificações fixadas (`--required`), as restringe com `--affected` ou executa o comando informado após `--` e registra seu código de saída; `finish` recebe o ID e o caminho do arquivo de claim. `agent resume <session-id> --dry-run` informa as tarefas prontas e reutilizáveis, enquanto `agent resume <session-id> --max-attempts <n>` (padrão `3`) só tenta novamente tarefas autorizadas pelo plano. `agent verify` e `agent resume` aceitam `--project-root <path>` para ter como alvo outro projeto. Consulte [Resultados e retomada de agentes](../guide/agent-results-and-resume.md) para o formato do plano e do claim. Esses comandos pertencem ao contrato de execução do OMA; o trabalho comum do usuário pode usar `agent spawn`, `agent parallel` ou `agent review`.
+`agent context` carrega o contexto selecionado pelo grafo; `begin` inicia uma execução e exibe um ID gerado e um caminho de claim; `verify` recebe esse ID e executa as verificações fixadas (`--required`), as restringe com `--affected` ou executa o comando informado após `--` e registra seu código de saída; `finish` recebe o ID e o caminho do arquivo de claim. `agent resume <session-id> --dry-run` informa as tarefas prontas e reutilizáveis, enquanto `agent resume <session-id> --max-attempts <n>` (padrão `3`) só tenta novamente tarefas autorizadas pelo plano. `agent verify` e `agent resume` aceitam `--project-root <path>` para ter como alvo outro projeto. Consulte [Resultados e retomada de agentes](../guide/agent-results-and-resume.md) para o formato do plano e do claim. Esses comandos pertencem ao contrato de execução do OMA; o trabalho comum do usuário pode usar `agent spawn` ou `agent review`.
 
 ### memory
 
@@ -2217,14 +2113,14 @@ Exibe a versão atual da CLI e sai.
 
 | Sintoma | Causa | Correção |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | Um alias curto (`viz`, `s`, `img`), uma grafia com dois-pontos (`agent:parallel`, `memory:init`) ou um plural `skills audit` / `lint` / `eval` / `opt` | Use o caminho canônico indicado em [Aliases e grafias removidas](#aliases) |
+| `Unknown command: ... Use oma --help.` | Um alias curto (`viz`, `s`, `img`), uma grafia com dois-pontos (`agent:spawn`, `memory:init`) ou um plural `skills audit` / `lint` / `eval` / `opt` | Use o caminho canônico indicado em [Aliases e grafias removidas](#aliases) |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | Um subcomando renomeado, como `vault rm`, `search api <url>` ou `verify backend` | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (também `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | A opção foi renomeada | Use a grafia que a mensagem exibe: `--project-root`, `--session-id`, `--timeout`, `--expires-after` ou `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Uma opção de duração, como `--expires-after` ou `--max-age`, recebeu um número sem unidade | Adicione uma unidade, por exemplo `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | O valor de `--every` não corresponde a um passo cron exato | Visualize com `--dry-run` e depois adicione `--accept-rounded` ou use `--cron` |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | `oma goal set` foi executado sem contrato | Adicione `--gate`, `--budget-minutes` ou `--description` |
 
-Para problemas de instalação, de vendors, de hooks, do dashboard e de agendamentos, consulte o [guia de solução de problemas](../guide/troubleshooting.md).
+Para problemas de instalação, de vendors, de hooks e de agendamentos, consulte o [guia de solução de problemas](../guide/troubleshooting.md).
 
 ---
 
@@ -2233,8 +2129,7 @@ Para problemas de instalação, de vendors, de hooks, do dashboard e de agendame
 | Variável | Descrição | Usada por |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Defina como `json` para tornar JSON a saída padrão; um `--output text` explícito tem prioridade | Comandos que usam as opções compartilhadas `--json` / `--output` |
-| `DASHBOARD_PORT` | Porta do dashboard web | `dashboard web` |
-| `MEMORIES_DIR` | Substitui o caminho do diretório de memórias | `dashboard terminal`, `dashboard web` |
+| `MEMORIES_DIR` | Substitui o caminho do diretório de memórias | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Conecta `oma bridge` a um endpoint Serena gerenciado pelo chamador, como o argumento `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Reduz o orçamento de 25 segundos do portão de parada definido por `oma goal set --gate` | hook Stop do modo persistente |
 | `OMA_HOOK_DEDUP` | Defina como `0` para desativar a supressão de entregas duplicadas em `oma hook run`. | `hook run` |
@@ -2253,7 +2148,7 @@ As grafias antigas são rejeitadas com `Unknown command`, `Unexpected argument` 
 | Grafia antiga | Use |
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
-| Formas com dois-pontos, como `agent:parallel`, `memory:init`, `schedule:add` | `agent parallel`, `memory init`, `schedule create` |
+| Formas com dois-pontos, como `agent:spawn`, `memory:init`, `schedule:add` | `agent spawn`, `memory init`, `schedule create` |
 | `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

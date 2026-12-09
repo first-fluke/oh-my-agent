@@ -336,7 +336,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Hoặc đặt `deadline` thành timestamp ISO có timezone. Các lệnh `oma agent spawn`, `parallel`, `review`, `resume`, `begin` và `verify` cũng nhận `--timeout-seconds` hoặc `--deadline`. Deadline sớm nhất được giữ qua retry và resume; setup và các check dùng cùng ngân sách. Hủy hoặc timeout chặn thực thi tiếp theo của session đó. Agent native của vendor, Orca worker và job shell ngoài CLI được quản lý cần điều khiển của chính host. Xem [Session execution budget](/docs/guide/configuration-reference#session-execution-budget) về phạm vi và việc giữ artifact.
+Hoặc đặt `deadline` thành timestamp ISO có timezone. Các lệnh `oma agent spawn`, `review`, `resume`, `begin` và `verify` cũng nhận `--timeout-seconds` hoặc `--deadline`. Deadline sớm nhất được giữ qua retry và resume; setup và các check dùng cùng ngân sách. Hủy hoặc timeout chặn thực thi tiếp theo của session đó. Agent native của vendor, Orca worker và job shell ngoài CLI được quản lý cần điều khiển của chính host. Xem [Session execution budget](/docs/guide/configuration-reference#session-execution-budget) về phạm vi và việc giữ artifact.
 
 ---
 

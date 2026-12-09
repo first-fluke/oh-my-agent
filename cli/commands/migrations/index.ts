@@ -82,6 +82,7 @@ import { migrateRemoveCoordinationSkill } from "./037-remove-coordination-skill.
 import { migrateRemoveRalphJudgeProtocol } from "./038-remove-ralph-judge-protocol.js";
 import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 import { migrateRemoveAliasWorkflows } from "./040-remove-alias-workflows.js";
+import { migrateRemoveParallelRunScript } from "./041-remove-parallel-run-script.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -108,6 +109,7 @@ const migrations: Migration[] = [
   migrateRemoveRalphJudgeProtocol,
   migrateRemoveCueConfig,
   migrateRemoveAliasWorkflows,
+  migrateRemoveParallelRunScript,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

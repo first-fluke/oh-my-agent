@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -314,11 +313,11 @@ Wird vom Workflow `/plan` erzeugt. Die Datei enthält die strukturierte Aufgaben
 
 Hier liegen die aktiven Zustandsdateien persistenter Workflows. Diese JSON-Dateien existieren nur, solange ein persistenter Workflow läuft. Wenn Sie sie löschen oder „workflow done“ sagen, wird der Workflow deaktiviert.
 
-Das Unterverzeichnis `state/memories/` ist der kanonische Koordinationsspeicher: Es enthält den Sitzungszustand des Orchestrators, das Aufgabenboard, Fortschritts- und Ergebnisdateien pro Agent, Sitzungsmetriken und Kostentelemetrie. Die Dashboards überwachen diesen Pfad, und die CLI löst ihn zuerst auf; ältere Projekte verwenden ersatzweise den früheren Pfad `.serena/memories/`. Siehe unten [`.agents/state/memories/`: Laufzeitstatus](#agentsstatememories-runtime-state).
+Das Unterverzeichnis `state/memories/` ist der kanonische Koordinationsspeicher: Es enthält den Sitzungszustand des Orchestrators, das Aufgabenboard, Fortschritts- und Ergebnisdateien pro Agent, Sitzungsmetriken und Kostentelemetrie. Die CLI löst diesen Pfad zuerst auf; ältere Projekte verwenden ersatzweise den früheren Pfad `.serena/memories/`. Siehe unten [`.agents/state/memories/`: Laufzeitstatus](#agentsstatememories-runtime-state).
 
 ### results/
 
-Ergebnisdateien der Agenten. Abgeschlossene Agenten erstellen sie mit Status (completed/failed), Zusammenfassung, geänderten Dateien und einer Checkliste der Akzeptanzkriterien. Der Orchestrator liest sie beim Sammeln, und Dashboards verwenden sie zur Überwachung.
+Ergebnisdateien der Agenten. Abgeschlossene Agenten erstellen sie mit Status (completed/failed), Zusammenfassung, geänderten Dateien und einer Checkliste der Akzeptanzkriterien. Der Orchestrator liest sie beim Sammeln.
 
 ### mcp.json
 
@@ -471,7 +470,7 @@ Subagentendefinitionen im Format für das Agent-Tool von Claude Code, generiert 
 
 ## `.agents/state/memories/`: Laufzeitstatus {#agentsstatememories-runtime-state}
 
-Hier schreiben Agenten während Orchestrierungssitzungen ihren Fortschritt. Dies ist der kanonische Koordinationsspeicher; die CLI löst ihn zuerst auf und verwendet für Projekte, die vor der Umstellung erstellt wurden, ersatzweise `.serena/memories/`. Sitzungs- und Aufgabenboarddateien enthalten die Sitzungs-ID; Fortschritts- und Ergebnisdateien enthalten Agent-, Aufgaben-, Lauf- und Sitzungs-ID. Dashboards überwachen dieses Verzeichnis in Echtzeit.
+Hier schreiben Agenten während Orchestrierungssitzungen ihren Fortschritt. Dies ist der kanonische Koordinationsspeicher; die CLI löst ihn zuerst auf und verwendet für Projekte, die vor der Umstellung erstellt wurden, ersatzweise `.serena/memories/`. Sitzungs- und Aufgabenboarddateien enthalten die Sitzungs-ID; Fortschritts- und Ergebnisdateien enthalten Agent-, Aufgaben-, Lauf- und Sitzungs-ID.
 
 | Datei | Eigentümer | Zweck |
 |------|-------|---------|

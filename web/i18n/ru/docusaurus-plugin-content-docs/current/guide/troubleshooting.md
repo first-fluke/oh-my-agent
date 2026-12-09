@@ -1,7 +1,7 @@
 ---
 title: "Руководство: устранение неполадок"
 sidebar_label: Устранение неполадок
-description: Диагностируйте сбои установки, конфигурации, вендоров, hooks, dashboard, расписаний, evaluation и результатов агентов по симптому или точному тексту ошибки, с проверками и исправлениями, опирающимися на исходный код.
+description: Диагностируйте сбои установки, конфигурации, вендоров, hooks, расписаний, evaluation и результатов агентов по симптому или точному тексту ошибки, с проверками и исправлениями, опирающимися на исходный код.
 ---
 
 # Устранение неполадок
@@ -22,7 +22,6 @@ oma doctor --json
 | `oma install` или `oma update` не может скачать релиз | [Установка или обновление не может скачать релиз](#an-install-or-update-cannot-download-the-release) |
 | CLI вендора или модель не запускается | [Вендор не запускается](#a-vendor-does-not-start) |
 | Hooks установлены, но ничего не происходит | [Hooks установлены, но не работают](#hooks-are-installed-but-do-not-run) |
-| Dashboard пуст, отключён или не запускается | [Dashboard пуст или отключён](#the-dashboard-is-empty-or-disconnected) |
 | Запланированное задание отсутствует или завершилось сбоем | [Расписание отсутствует или не запускается](#a-schedule-is-missing-or-did-not-run) |
 | Skill eval или optimization сообщает об отсутствии покрытия | [В отчёте evaluation или optimization нет покрытия](#evaluation-or-optimization-reports-no-coverage) |
 | Run агента не проходит verify, не завершается или не возобновляется | [Результат нельзя завершить или возобновить](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ oma doctor --json
 | `Cannot verify a finished run; start a new run` | `oma agent verify` запущен после завершения run | Начните новый run через `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` не получил режим проверки или получил больше одного | Используйте ровно один из вариантов: `--required`, `--affected PATH...` или `-- <argv>` |
 | `No complete test selection for affected paths: ...` | В графе нет полного набора тестов для этих путей | Используйте `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` вызван для run, запущенного через `oma agent spawn` или `parallel` | Запишите claim во внедрённый путь; parent завершит run сам |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` вызван для run, запущенного через `oma agent spawn` | Запишите claim во внедрённый путь; parent завершит run сам |
 | `Resume requires a session plan with task contracts` | У сессии нет файла plan | Resume работает только для сессий на основе plan; вместо этого запустите задачу заново через spawn |
 | `A resume coordinator already owns this session` | Для этой сессии уже выполняется другой `oma agent resume`, или его lease получен с другого хоста | Дождитесь завершения другого resume; lease, оставленный завершившимся процессом на том же хосте, освобождается автоматически |
 | `No graph-backed context found for <agent>` | Для этого агента нет контекста графа | Исправьте определение задачи или продолжайте через задокументированный в проекте путь native search |
-| `Dashboard failed: port 9847 is already in use. ...` | Порт dashboard занят другим процессом | `DASHBOARD_PORT=8080 oma dashboard web` или остановите другой процесс |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` не является целым числом от 1 до 65535 | Задайте допустимый порт или удалите переменную, чтобы использовать 9847 |
 | `Removed option <old>. Use <new>.` | Команда использовала удалённое написание флага | Используйте флаг, указанный в сообщении |
 | `Unknown command: ... Use oma --help.` | Путь команды удалён или переименован | Выполните `oma --help` или `oma describe`, чтобы увидеть актуальные пути |
@@ -129,29 +127,6 @@ codex
 
 Дочерние Codex-процессы, запущенные OMA, передают bypass flag для собственного managed-вызова; это не означает доверие hook в сессии Codex, которую вы запускаете сами. См. [Доверие к Codex hooks](/docs/guide/codex-hook-trust).
 
-## Dashboard пуст или отключён {#the-dashboard-is-empty-or-disconnected}
-
-Запустите terminal dashboard из проекта, содержащего файлы сессий:
-
-```bash
-oma dashboard terminal
-```
-
-| Симптом | Причина | Исправление |
-|---------|-------|-----|
-| `No agents detected yet` | Workflow ещё не записал файлы session, task или progress в отслеживаемый каталог memory, или dashboard следит за другим каталогом | Дождитесь первого файла progress; запускайте из корня проекта, передайте `--project-root <path>` или задайте `MEMORIES_DIR` |
-| Файлы в устаревшем каталоге `.serena/memories/` не отображаются | Dashboard читает `.agents/state/memories/` и не ищет в устаревшем каталоге | Задайте `MEMORIES_DIR` равным каталогу, где лежат файлы |
-| `oma dashboard web` завершается с `port 9847 is already in use` | Порт занят другим процессом | Используйте другой `DASHBOARD_PORT` |
-| Web-страница остаётся в состоянии Disconnected после перезапуска dashboard | Каждый запуск создаёт новый access token, а открытая вкладка хранит старый | Перезагрузите страницу |
-
-Web dashboard привязывается к loopback и печатает свой URL. Откройте его; страница сама передаёт свой token для web API и WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Другие сигналы dashboard описаны в [Мониторинге dashboard](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Расписание отсутствует или не запускается {#a-schedule-is-missing-or-did-not-run}
 
 Проверьте manifest и состояние scheduler. Первые две команды только читают; последние две изменяют состояние:
@@ -206,6 +181,5 @@ oma agent resume SESSION_ID --dry-run
 ## См. также {#see-also}
 
 - [Использование OMA](./usage.md#troubleshooting): проблемы настройки, например отсутствующие skills, CLI и конфликты workspace
-- [Мониторинг dashboard](./dashboard-monitoring.md#troubleshooting-runbook): сигналы зависшего, упавшего и отключённого dashboard
 - [Результаты агентов и возобновление](./agent-results-and-resume.md): run records, claims и восстановление
 - [Глоссарий](../getting-started/glossary.md): такие термины, как [запись запуска и claim](../getting-started/glossary.md#run-record-and-claim)

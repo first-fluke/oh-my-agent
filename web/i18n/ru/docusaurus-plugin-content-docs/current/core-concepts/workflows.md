@@ -605,7 +605,7 @@ oh-my-agent использует hook `UserPromptSubmit`, который вып�
 
 ## См. также {#see-also}
 
-- [Параллельное выполнение](./parallel-execution.md): `oma agent spawn`, `oma agent parallel` и мониторинг
+- [Параллельное выполнение](./parallel-execution.md): `oma agent spawn` и мониторинг
 - [Структура проекта](./project-structure.md): где хранятся состояние рабочих процессов и файлы памяти
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set): stop gate и бюджет для постоянных рабочих процессов
 - [Руководство по мультиагентному проекту](../guide/multi-agent-project.md)

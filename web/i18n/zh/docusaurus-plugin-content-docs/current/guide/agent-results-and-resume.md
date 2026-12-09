@@ -22,7 +22,7 @@ OMA 将智能体结果视为一份小型证据记录，而不只是进程退出�
 | 6. 完成 | `oma agent finish RUN_ID CLAIM_PATH` | 最终状态 | `status` |
 | 7. 恢复 | 先运行 `oma agent resume SESSION_ID --dry-run`，再去掉 `--dry-run` 运行 | 恢复检查点和会话租约 | 各任务状态 |
 
-`oma agent spawn` 和 `oma agent parallel` 会替你执行第 2 步和第 6 步：父进程开始运行，并在子进程退出时完成运行。
+`oma agent spawn` 会替你执行第 2 步和第 6 步：父进程开始运行，并在子进程退出时完成运行。
 
 ```mermaid
 flowchart TD
@@ -171,7 +171,7 @@ finish 命令会验证声明、当前契约、当前回执和产物哈希。声�
 
 ## 生成运行与原生运行的行为 {#spawned-and-native-behavior}
 
-`oma agent spawn` 和 `oma agent parallel` 会创建运行，向子进程提示注入运行身份和结果说明，并让父进程捕获子进程退出码。子进程应写入声明并报告产物；父进程会完成托管回执。只读子进程返回一行 `OMA_RESULT_JSON: {...}`；父进程会持久化它，`verificationSkipped` 的说明仍与可执行验证区分开。
+`oma agent spawn` 会创建运行，向子进程提示注入运行身份和结果说明，并让父进程捕获子进程退出码。子进程应写入声明并报告产物；父进程会完成托管回执。只读子进程返回一行 `OMA_RESULT_JSON: {...}`；父进程会持久化它，`verificationSkipped` 的说明仍与可执行验证区分开。
 
 `.agents/results/` 中的人类可读结果文件和 `.agents/state/memories/` 中的记忆笔记有助于人们追踪进度。`.agents/state/agent-runs/` 中的机器可读回执才是复用和恢复所使用的证据。
 
@@ -227,6 +227,5 @@ OMA 将恢复检查点写入 `.agents/state/agent-resume/`，并使用会话租�
 ## 后续步骤 {#next-steps}
 
 - `begin`、`verify`、`finish` 和 `resume` 的错误消息：[故障排查](./troubleshooting.md#find-your-error)
-- 解析错误、供应商工具缺失、仪表盘状态、计划任务和过期评估数据：[故障排查](./troubleshooting.md)
-- 在托管运行工作时进行观察：[仪表盘监控](./dashboard-monitoring.md)
+- 解析错误、供应商工具缺失、计划任务和过期评估数据：[故障排查](./troubleshooting.md)
 - 用任务契约定义计划：[多智能体项目](./multi-agent-project.md)

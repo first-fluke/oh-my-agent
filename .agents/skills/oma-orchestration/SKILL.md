@@ -291,7 +291,7 @@ For material corrections or review findings, retain the cause, impact, and evide
 - Parallel worker collaboration: `../_shared/core/collaboration-policy.md` (before assigning parallel work or coordinating peer issues, ownership handoffs, and result collection)
 - Prompt template: `resources/subagent-prompt-template.md`
 - Memory schema: `resources/memory-schema.md`
-- Scripts: `scripts/spawn-agent.sh`, `scripts/parallel-run.sh`, `scripts/verify.sh` (the first two wrap `oma agent spawn` and are not used inside Orca)
+- Scripts: `scripts/spawn-agent.sh`, `scripts/verify.sh` (the first wraps `oma agent spawn` and is not used inside Orca)
 - Orca worker procedure: `orca skills get orchestration` (read at run time inside an Orca session)
 - Skill-to-agent mapping: `../_shared/core/skill-routing.md`
 - Verification: `scripts/verify.sh <agent-type>`

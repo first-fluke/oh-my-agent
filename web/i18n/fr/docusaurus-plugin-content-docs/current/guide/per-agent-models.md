@@ -336,7 +336,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Vous pouvez aussi définir `deadline` sur un horodatage ISO avec fuseau horaire. Les commandes `oma agent spawn`, `parallel`, `review`, `resume`, `begin` et `verify` acceptent aussi `--timeout-seconds` ou `--deadline`. L'échéance la plus proche persiste à travers les nouvelles tentatives et la reprise ; la préparation et les contrôles consomment le même budget. Une annulation ou un dépassement de délai bloque la suite de l'exécution pour cette session. Les agents natifs des fournisseurs, les workers Orca et les tâches shell hors du CLI géré ont besoin des contrôles de leur propre hôte. Consultez [Budget d'exécution de session](/docs/guide/configuration-reference#session-execution-budget) pour la portée et la rétention des artefacts.
+Vous pouvez aussi définir `deadline` sur un horodatage ISO avec fuseau horaire. Les commandes `oma agent spawn`, `review`, `resume`, `begin` et `verify` acceptent aussi `--timeout-seconds` ou `--deadline`. L'échéance la plus proche persiste à travers les nouvelles tentatives et la reprise ; la préparation et les contrôles consomment le même budget. Une annulation ou un dépassement de délai bloque la suite de l'exécution pour cette session. Les agents natifs des fournisseurs, les workers Orca et les tâches shell hors du CLI géré ont besoin des contrôles de leur propre hôte. Consultez [Budget d'exécution de session](/docs/guide/configuration-reference#session-execution-budget) pour la portée et la rétention des artefacts.
 
 ---
 

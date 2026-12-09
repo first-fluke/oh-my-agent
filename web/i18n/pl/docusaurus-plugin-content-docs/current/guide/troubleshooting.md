@@ -1,7 +1,7 @@
 ---
 title: "Przewodnik: rozwiązywanie problemów"
 sidebar_label: Rozwiązywanie problemów
-description: Diagnozuj awarie instalacji, konfiguracji, dostawcy, hooków, dashboardu, harmonogramu, ewaluacji i wyników agentów według objawu albo dokładnego komunikatu błędu, z kontrolami i poprawkami opartymi na źródłach.
+description: Diagnozuj awarie instalacji, konfiguracji, dostawcy, hooków, harmonogramu, ewaluacji i wyników agentów według objawu albo dokładnego komunikatu błędu, z kontrolami i poprawkami opartymi na źródłach.
 ---
 
 # Rozwiązywanie problemów
@@ -22,7 +22,6 @@ Polecenie powinno zakończyć się JSON-em wskazującym ustalenia dotyczące ins
 | `oma install` albo `oma update` nie może pobrać wydania | [Instalacja lub aktualizacja nie może pobrać wydania](#an-install-or-update-cannot-download-the-release) |
 | CLI dostawcy albo model się nie uruchamia | [Dostawca nie uruchamia się](#a-vendor-does-not-start) |
 | Hooki są zainstalowane, ale nic się nie dzieje | [Hooki są zainstalowane, ale nie działają](#hooks-are-installed-but-do-not-run) |
-| Dashboard jest pusty, rozłączony albo nie chce się uruchomić | [Dashboard jest pusty albo rozłączony](#the-dashboard-is-empty-or-disconnected) |
 | Brakuje zaplanowanego zadania albo zakończyło się ono niepowodzeniem | [Harmonogramu brakuje albo nie został uruchomiony](#a-schedule-is-missing-or-did-not-run) |
 | Ewaluacja albo optymalizacja umiejętności nie raportuje pokrycia | [Raport ewaluacji albo optymalizacji nie pokazuje pokrycia](#evaluation-or-optimization-reports-no-coverage) |
 | Uruchomienia agenta nie da się zweryfikować, zakończyć ani wznowić | [Wyniku nie można zakończyć ani wznowić](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Każdy z poniższych komunikatów jest wypisywany przez CLI. Dopasuj początek k
 | `Cannot verify a finished run; start a new run` | `oma agent verify` uruchomiono po zakończeniu przebiegu | Rozpocznij nowy przebieg za pomocą `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` nie otrzymało trybu weryfikacji albo otrzymało więcej niż jeden | Użyj dokładnie jednego z `--required`, `--affected PATH...` albo `-- <argv>` |
 | `No complete test selection for affected paths: ...` | Graf nie ma pełnego wyboru testów dla tych ścieżek | Użyj `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` wywołano dla przebiegu uruchomionego przez `oma agent spawn` albo `parallel` | Zapisz zgłoszenie we wstrzykniętej ścieżce; rodzic finalizuje przebieg |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` wywołano dla przebiegu uruchomionego przez `oma agent spawn` | Zapisz zgłoszenie we wstrzykniętej ścieżce; rodzic finalizuje przebieg |
 | `Resume requires a session plan with task contracts` | Sesja nie ma pliku planu | Wznawianie działa tylko dla sesji opartych na planie; zamiast tego uruchom zadanie ponownie |
 | `A resume coordinator already owns this session` | Działa inne `oma agent resume` dla tej sesji albo jego dzierżawa pochodzi z innego hosta | Poczekaj, aż drugie wznowienie się zakończy; dzierżawa pozostawiona przez martwy proces na tym samym hoście jest odzyskiwana automatycznie |
 | `No graph-backed context found for <agent>` | Dla tego agenta nie istnieje kontekst grafu | Popraw definicję zadania albo kontynuuj udokumentowaną w projekcie natywną ścieżką wyszukiwania |
-| `Dashboard failed: port 9847 is already in use. ...` | Inny proces zajmuje port dashboardu | `DASHBOARD_PORT=8080 oma dashboard web` albo zatrzymaj drugi proces |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` nie jest liczbą całkowitą od 1 do 65535 | Ustaw poprawny port albo usuń zmienną, aby użyć 9847 |
 | `Removed option <old>. Use <new>.` | Polecenie użyło usuniętej pisowni flagi | Użyj flagi wskazanej w komunikacie |
 | `Unknown command: ... Use oma --help.` | Ścieżka polecenia została usunięta albo przemianowana | Uruchom `oma --help` albo `oma describe`, aby poznać aktualne ścieżki |
@@ -129,29 +127,6 @@ codex
 
 Podprocesy Codex uruchamiane przez OMA przekazują flagę obejścia dla własnego zarządzanego wywołania; nie oznacza to zaufania hookowi w sesji Codex uruchomionej samodzielnie. Zobacz [Zaufanie hookom Codex](/docs/guide/codex-hook-trust).
 
-## Dashboard jest pusty albo rozłączony {#the-dashboard-is-empty-or-disconnected}
-
-Uruchom dashboard terminalowy z projektu zawierającego pliki sesji:
-
-```bash
-oma dashboard terminal
-```
-
-| Objaw | Przyczyna | Poprawka |
-|---------|-------|-----|
-| `No agents detected yet` | Workflow nie zapisał jeszcze plików sesji, zadań ani postępu w obserwowanym katalogu pamięci albo dashboard obserwuje inny katalog | Poczekaj na pierwszy plik postępu; uruchom z katalogu głównego projektu, przekaż `--project-root <path>` albo ustaw `MEMORIES_DIR` |
-| Pliki w starszym katalogu `.serena/memories/` się nie pojawiają | Dashboard odczytuje `.agents/state/memories/` i nie przeszukuje starszego katalogu | Ustaw `MEMORIES_DIR` na katalog zawierający te pliki |
-| `oma dashboard web` kończy się komunikatem `port 9847 is already in use` | Inny proces zajmuje port | Użyj innego `DASHBOARD_PORT` |
-| Strona webowa pozostaje w stanie Disconnected po ponownym uruchomieniu dashboardu | Każde uruchomienie tworzy nowy token dostępu, a otwarta karta nadal przechowuje stary | Przeładuj stronę |
-
-Dashboard webowy wiąże się z loopbackiem i wypisuje swój URL. Otwórz go; strona zawiera własny token dla API webowego i WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-Więcej sygnałów dashboardu znajdziesz w [Monitorowaniu dashboardu](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## Harmonogramu brakuje albo nie został uruchomiony {#a-schedule-is-missing-or-did-not-run}
 
 Sprawdź manifest i stan harmonogramu. Pierwsze dwa polecenia są tylko do odczytu; ostatnie dwa zmieniają stan:
@@ -206,6 +181,5 @@ Prosząc o pomoc, dołącz odpowiedni wynik `oma doctor --json`, polecenie, ID s
 ## Zobacz także {#see-also}
 
 - [Korzystanie z OMA](./usage.md#troubleshooting): problemy z konfiguracją, takie jak brakujące umiejętności, CLI i konflikty przestrzeni roboczej
-- [Monitorowanie dashboardu](./dashboard-monitoring.md#troubleshooting-runbook): sygnały zawieszonego, awaryjnie zakończonego i rozłączonego dashboardu
 - [Wyniki agentów i wznawianie](./agent-results-and-resume.md): rekordy uruchomień, zgłoszenia i odzyskiwanie
 - [Słownik](../getting-started/glossary.md): terminy takie jak [rekord uruchomienia i zgłoszenie](../getting-started/glossary.md#run-record-and-claim)

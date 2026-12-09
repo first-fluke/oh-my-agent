@@ -30,7 +30,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | 定期実行するエージェントをスケジュールする | `oma schedule create backend "<task>" --every 2h --dry-run` | 解決された cron 式。`--dry-run` を外して再実行するまで何も登録されません。 |
 | スキルやハーネスの品質を確認する | `oma skill lint` または `oma skill audit` | オフラインのレポート。モデルを呼び出すコマンドを使う前に [スキル・ハーネスコマンドの選び方](#choosing-a-skill-or-harness-command) を参照してください。 |
 
-以下の正規名は `oma describe` が返すパスです。受け付けるのは空白区切りのこれらのパスだけです。`slide new`、`slide viewer`、`image list-vendors`、`video list-providers` などの古い表記、`agent:parallel` のようなコロン形式、短縮名 `viz`、`s`、`img` は `Unknown command` または `Unexpected argument` で失敗します。[エイリアスと削除された表記](#aliases) を参照してください。
+以下の正規名は `oma describe` が返すパスです。受け付けるのは空白区切りのこれらのパスだけです。`slide new`、`slide viewer`、`image list-vendors`、`video list-providers` などの古い表記、`agent:spawn` のようなコロン形式、短縮名 `viz`、`s`、`img` は `Unknown command` または `Unexpected argument` で失敗します。[エイリアスと削除された表記](#aliases) を参照してください。
 
 ## 現在のコマンド一覧 {#current-command-surface}
 
@@ -69,19 +69,18 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-OMA の他のプロセスは、いくつかの内部エントリーポイント（`agent parallel-supervisor`、`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
+OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
 
 コマンドが残りの引数を別のツールに渡す場合、レジストリでは意図的にオプションを限定していません。`market run` と `diagram archify` が該当します。状態を変更する操作やネットワーク操作の前に、解決された上流ツールのヘルプを確認してください。
 
@@ -308,53 +307,6 @@ oma link opencode --global
 ---
 
 ## モニタリングとメトリクス {#monitoring-metrics}
-
-### dashboard terminal {#dashboard}
-
-エージェントをリアルタイムに監視するターミナルダッシュボードを起動します。
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-`<project>/.agents/state/memories/` を監視します。プロジェクトは `--project-root`（デフォルトはカレントディレクトリ）です。従来の `.serena/memories/` への自動フォールバックはありません。セッション状態、エージェント一覧、アクティビティフィードを罫線 UI で表示し、ファイル変更のたびに更新します。終了するには `Ctrl+C` を押します。
-
-メモリディレクトリは `MEMORIES_DIR` 環境変数で上書きできます。
-
-**例:**
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web {#dashboard-web}
-
-Web ダッシュボードを起動します。
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-`http://127.0.0.1:9847` でライブ更新用の WebSocket 接続を持つ HTTP サーバーを起動します。表示された URL をブラウザーで開くとダッシュボードを確認できます。
-
-**環境変数:**
-
-| 変数 | デフォルト | 説明 |
-|:-----|:--------|:-----------|
-| `DASHBOARD_PORT` | `9847` | HTTP/WebSocket サーバーのポート |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | メモリディレクトリのパス。`--project-root` より優先されます。 |
-
-**例:**
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats {#stats}
 
@@ -679,62 +631,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel {#agent-parallel}
-
-複数のサブエージェントを並列実行します。
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**引数:**
-
-| 引数 | 必須 | 説明 |
-|:-----|:-----|:-----------|
-| `tasks` | 必須 | YAML タスクファイルのパス、または `--inline` 時のインライン仕様 |
-
-**オプション:**
-
-| フラグ | 説明 |
-|:-----|:-----------|
-| `--session-id <id>` | 結果を既存のセッションに関連付けます。YAML の `id` 値がタスク ID になります。 |
-| `--vendor <vendor>` | すべてのエージェントに適用する CLI ベンダーの上書き |
-| `-i, --inline` | `agent:task[:workspace]` 引数としてタスクを指定するインラインモード |
-| `--no-wait` | バックグラウンドモード（起動してすぐ戻る） |
-
-**YAML タスクファイルの形式:**
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`、`agent`、`task`、`workspace` は同じリスト項目に属するため、`-` の下にインデントします。
-
-**インラインタスク形式:** `agent:task` または `agent:task:workspace`（ワークスペースは `.` にするか、`./` または `/` で始める必要があります）。
-
-**結果ディレクトリ:** `<project-root>/.agents/results/parallel-<timestamp>-<id>/` に各エージェントのログファイルが入ります。
-
-**例:**
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review {#agent-review}
@@ -1717,7 +1613,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1882,7 +1778,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn`、`agent parallel`、`agent review` を使えます。
+`agent context` はグラフで選択したコンテキストを読み込み、`begin` は実行 ID と申告パスを出力して開始します。`verify` はその実行 ID を受け取り、固定チェック（`--required`）を実行するか、`--affected` で絞るか、`--` の後のコマンドを実行してその終了コードを記録します。`finish` は実行 ID と申告ファイルのパスを受け取ります。`agent resume <session-id> --dry-run` は準備済みで再利用可能なタスクを報告し、`agent resume <session-id> --max-attempts <n>`（デフォルト `3`）はプランが許可するタスクだけを再試行します。`agent verify` と `agent resume` は、別のプロジェクトを対象にする `--project-root <path>` を受け付けます。プランと申告形式は [エージェントの結果と再開](../guide/agent-results-and-resume.md) を参照してください。これらは OMA 実行契約用で、通常の作業には `agent spawn` や `agent review` を使えます。
 
 ### memory {#memory}
 
@@ -2253,14 +2149,14 @@ oma version
 
 | 症状 | 原因 | 対処 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 短縮エイリアス（`viz`、`s`、`img`）、コロン表記（`agent:parallel`、`memory:init`）、または複数形の `skills audit` / `lint` / `eval` / `opt` | [エイリアスと削除された表記](#aliases) の正規パスを使います |
+| `Unknown command: ... Use oma --help.` | 短縮エイリアス（`viz`、`s`、`img`）、コロン表記（`agent:spawn`、`memory:init`）、または複数形の `skills audit` / `lint` / `eval` / `opt` | [エイリアスと削除された表記](#aliases) の正規パスを使います |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | `vault rm`、`search api <url>`、`verify backend` など、名前が変わったサブコマンド | `vault delete`、`search api fetch <url>`、`verify agent backend` |
 | `Removed option -r. Use --project-root.`（`--root`、`--session`、`--timeout-minutes`、`--max-age-days` も同様） | オプション名が変更されました | メッセージが示す表記を使います: `--project-root`、`--session-id`、`--timeout`、`--expires-after` または `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` や `--max-age` などの期間オプションに単位なしの数値が渡されました | `30d` のように単位を付けます |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` の値が cron のきれいな間隔になりません | `--dry-run` でプレビューしてから `--accept-rounded` を付けるか、`--cron` を使います |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 契約を指定せずに `oma goal set` を実行しました | `--gate`、`--budget-minutes`、`--description` のいずれかを付けます |
 
-インストール、ベンダー、フック、ダッシュボード、スケジュールの問題については [トラブルシューティングガイド](../guide/troubleshooting.md) を参照してください。
+インストール、ベンダー、フック、スケジュールの問題については [トラブルシューティングガイド](../guide/troubleshooting.md) を参照してください。
 
 ---
 
@@ -2269,8 +2165,7 @@ oma version
 | 変数 | 説明 | 使用先 |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json` に設定すると JSON がデフォルトの出力になります。明示的な `--output text` が優先されます。 | 共通の `--json` / `--output` オプションを使うコマンド |
-| `DASHBOARD_PORT` | Web ダッシュボードのポート | `dashboard web` |
-| `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `dashboard terminal`、`dashboard web` |
+| `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `agent status`、`recap --graph`、`state trajectory --open` |
 | `OMA_BRIDGE_URL` | `url` 引数と同様に、`oma bridge` を呼び出し元が管理する Serena エンドポイントへ接続します。 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate` が設定する 25 秒の停止ゲート予算を短くします。 | persistent-mode の Stop フック |
 | `OMA_HOOK_DEDUP` | `0` に設定すると、`oma hook run` の重複配信の抑制を無効にします。 | `hook run` |
@@ -2289,7 +2184,7 @@ oma version
 | 古い表記 | 使用する形式 |
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
-| `agent:parallel`、`memory:init`、`schedule:add` などのコロン形式 | `agent parallel`, `memory init`, `schedule create` |
+| `agent:spawn`、`memory:init`、`schedule:add` などのコロン形式 | `agent spawn`, `memory init`, `schedule create` |
 | `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

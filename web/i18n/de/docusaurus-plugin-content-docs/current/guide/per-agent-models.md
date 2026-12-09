@@ -338,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Alternativ können Sie `deadline` auf einen ISO-Zeitstempel mit Zeitzone setzen. Die Befehle `oma agent spawn`, `parallel`, `review`, `resume`, `begin` und `verify` akzeptieren ebenfalls `--timeout-seconds` oder `--deadline`. Die früheste Deadline bleibt über Wiederholungen und `resume` hinweg bestehen; Einrichtung und Prüfungen verbrauchen dasselbe Budget. Ein Abbruch oder Timeout blockiert jede weitere Ausführung für diese Sitzung. Native Vendor-Agenten, Orca-Worker und Shell-Jobs außerhalb der verwalteten CLI benötigen die eigenen Kontrollen ihres Hosts. Geltungsbereich und Aufbewahrung von Artefakten finden Sie unter [Sitzungs-Ausführungsbudget](/docs/guide/configuration-reference#session-execution-budget).
+Alternativ können Sie `deadline` auf einen ISO-Zeitstempel mit Zeitzone setzen. Die Befehle `oma agent spawn`, `review`, `resume`, `begin` und `verify` akzeptieren ebenfalls `--timeout-seconds` oder `--deadline`. Die früheste Deadline bleibt über Wiederholungen und `resume` hinweg bestehen; Einrichtung und Prüfungen verbrauchen dasselbe Budget. Ein Abbruch oder Timeout blockiert jede weitere Ausführung für diese Sitzung. Native Vendor-Agenten, Orca-Worker und Shell-Jobs außerhalb der verwalteten CLI benötigen die eigenen Kontrollen ihres Hosts. Geltungsbereich und Aufbewahrung von Artefakten finden Sie unter [Sitzungs-Ausführungsbudget](/docs/guide/configuration-reference#session-execution-budget).
 
 ---
 

@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### agent parallel을 통한 병렬 실행
-
-YAML 태스크 파일 사용:
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-인라인 모드 사용:
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-백그라운드 모드 (대기 없음):
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-벤더 오버라이드:
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## 피해야 할 안티패턴
 
 ### 1. 계획을 형식적으로 승인하기
@@ -358,7 +312,6 @@ QA 에이전트의 정합성 리뷰 (ultrawork의 6단계, work의 6단계)가 �
 
 ## 다음 단계
 
-- 실행 지켜보기: [대시보드 모니터링](./dashboard-monitoring.md)
 - 결과 감사 또는 재개: [결과 확인과 재개](./agent-results-and-resume.md)
 - 무언가 실패했을 때: [문제 해결](./troubleshooting.md)
 - 에이전트별 벤더와 모델 고정: [에이전트별 모델](./per-agent-models.md)

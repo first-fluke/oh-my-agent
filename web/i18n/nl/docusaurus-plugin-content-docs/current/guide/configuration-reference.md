@@ -189,7 +189,7 @@ session:
     timeout_seconds: 1800
 ```
 
-De commando's `oma agent spawn`, `parallel`, `review`, `resume`, `begin` en `verify` accepteren `--timeout-seconds` of `--deadline`. Voorbereiding, uitvoering, nieuwe pogingen en controles delen één absolute deadline. De vroegste geconfigureerde, geërfde of vastgelegde deadline wint; nieuwe pogingen en hervatten zetten de klok niet terug. Laat `session.execution` en beide vlaggen weg om deze dimensie zonder limiet te laten, tenzij de parent een deadline heeft meegegeven.
+De commando's `oma agent spawn`, `review`, `resume`, `begin` en `verify` accepteren `--timeout-seconds` of `--deadline`. Voorbereiding, uitvoering, nieuwe pogingen en controles delen één absolute deadline. De vroegste geconfigureerde, geërfde of vastgelegde deadline wint; nieuwe pogingen en hervatten zetten de klok niet terug. Laat `session.execution` en beide vlaggen weg om deze dimensie zonder limiet te laten, tenzij de parent een deadline heeft meegegeven.
 
 De uitvoeringsgeschiedenis blijft bewaard onder `.agents/state/executions/`. Annulering of een time-out blokkeert verdere uitvoering in die sessie en legt de stopreden vast. Deze controles gelden voor processen die via het beheerde CLI-pad zijn gestart. Native vendoragenten en willekeurige shelltaken hebben het annuleringsmechanisme van hun host nodig; limieten voor CPU, RAM en opslag vereisen ondersteuning van de provider.
 

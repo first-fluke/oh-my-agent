@@ -184,7 +184,7 @@ session:
     timeout_seconds: 1800
 ```
 
-`oma agent spawn`、`parallel`、`review`、`resume`、`begin` 和 `verify` 命令接受 `--timeout-seconds` 或 `--deadline`。准备、执行、重试和检查共用一个绝对截止时间。已配置、继承或已持久化的截止时间里，最早的那个生效；重试和恢复不会重置时钟。省略 `session.execution` 和这两个标志时，该维度不设上限，除非父进程已经提供截止时间。
+`oma agent spawn`、`review`、`resume`、`begin` 和 `verify` 命令接受 `--timeout-seconds` 或 `--deadline`。准备、执行、重试和检查共用一个绝对截止时间。已配置、继承或已持久化的截止时间里，最早的那个生效；重试和恢复不会重置时钟。省略 `session.execution` 和这两个标志时，该维度不设上限，除非父进程已经提供截止时间。
 
 执行历史保留在 `.agents/state/executions/` 下。取消或超时会阻止该会话继续执行，并记录停止原因。这些控制只覆盖经托管 CLI 路径启动的进程。原生供应商智能体和任意 shell 任务需要宿主自己的取消机制；CPU、内存和存储上限需要提供方支持。
 

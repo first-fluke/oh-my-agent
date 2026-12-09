@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: chế độ song song inline {#agentparallel-inline-parallel-mode}
-
-Để có cú pháp gọn hơn, tự quản lý tiến trình nền:
-
-### Cú pháp
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Ví dụ
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-Flag `--inline` phân tích từng đối số `agent:task`. Thêm đường dẫn phân tách bằng dấu hai chấm thứ ba (`agent:task:workspace`) khi task cần workspace cụ thể. Không có `--inline`, truyền task file YAML dạng `{tasks: [{id?, agent, task, workspace?}]}`. `--session-id` gắn kết quả với session hiện có và với task ID từ file YAML.
-
----
-
 ## Cấu hình đa CLI {#multi-cli-configuration}
 
 oh-my-agent định tuyến từng agent tới CLI phù hợp qua `model_preset` trong `.agents/oma-config.yaml`. Chọn preset có sẵn cho vendor bạn dùng và có thể override từng agent.
@@ -169,7 +135,6 @@ Bên trong [Orca](https://github.com/stablyai/orca), oma giữ nội dung của 
 | Dispatch | Native subagent khi vendor khớp, nếu không thì `oma agent spawn` | Mọi agent là một Orca worker: `orca orchestration worker-start --agent <vendor>`, kèm `--model` và `--effort` khi cấu hình ghim model. Bất kỳ vendor nào Orca đã cài đều có thể chạy một role |
 | Trạng thái task | Các file `task-board-*.md` và `progress-*.md` | Orca Task được tạo bằng `orca orchestration task-create --deps` |
 | Chờ | Thông báo hoàn tất, hoặc polling `oma agent status` và các file progress | Coordinator kết thúc lượt; Orca đánh thức nó khi một worker gửi `worker_done` hoặc đặt câu hỏi. Không polling |
-| Xem trực tiếp | `oma dashboard` | Danh sách worker của chính Orca |
 | Bằng chứng | Biên nhận `oma agent begin`/`verify`/`finish` | Không đổi. Mỗi worker tự chạy các lệnh đó, và biên nhận ghi lại vendor của worker |
 | Reviewer chỉ đọc | `oma agent spawn --read-only` | Chỉ bằng chỉ dẫn: spec của worker ghi "do not edit files" |
 | Giới hạn chi phí và thời gian | `session.quota_cap`, `session.execution` | Không áp dụng. Cả hai chỉ tính các lần chạy `oma agent spawn` |
@@ -213,45 +178,6 @@ Quy tắc dispatch áp dụng tương tự giữa các vendor:
 
 ## Giám sát agent {#monitoring-agents}
 
-### Dashboard terminal
-
-```bash
-oma dashboard terminal
-```
-
-Hiển thị bảng trực tiếp với:
-- Session ID và trạng thái tổng thể
-- Trạng thái từng agent (running, completed, failed)
-- Số lượt
-- Hoạt động gần nhất từ file progress
-- Thời gian đã trôi qua
-
-Dashboard theo dõi `.agents/state/memories/` để cập nhật thời gian thực và làm mới khi agent ghi progress.
-
-### Dashboard web
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Tính năng:
-- Cập nhật thời gian thực qua WebSocket
-- Tự kết nối lại khi mất kết nối
-- Chỉ báo trạng thái agent có màu
-- Luồng log hoạt động từ file progress và kết quả
-- Lịch sử session
-
-### Bố cục terminal khuyến nghị
-
-Dùng 3 terminal để quan sát tối ưu:
-
-| Terminal | Chạy | Mục đích |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | Giám sát trực tiếp |
-| 2 | `oma agent spawn …` hoặc `oma agent parallel …` | Lệnh spawn agent |
-| 3 | Test, log build, git | Xác minh và thao tác git |
-
 ### Kiểm tra trạng thái từng agent {#checking-individual-agent-status}
 
 ```bash
@@ -273,7 +199,6 @@ Session ID nhóm các agent cùng làm một tính năng. Thực hành tốt:
 
 Session ID quyết định:
 - File memory theo run mà agent đọc và ghi (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`)
-- Dashboard giám sát gì
 - Kết quả được nhóm thế nào trong báo cáo cuối
 
 ---
@@ -284,7 +209,7 @@ Session ID quyết định:
 
 1. **Khóa API contract trước.** Chạy `/plan` trước khi spawn agent triển khai để agent frontend và backend thống nhất endpoint, schema request/response và định dạng lỗi.
 
-2. **Dùng một session ID cho mỗi tính năng.** Giữ output agent được nhóm và dashboard giám sát mạch lạc.
+2. **Dùng một session ID cho mỗi tính năng.** Giữ output agent được nhóm lại.
 
 3. **Gán workspace riêng.** Luôn dùng `-w` để cô lập agent:
    ```bash
@@ -292,7 +217,7 @@ Session ID quyết định:
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Giám sát tích cực.** Mở dashboard terminal để phát hiện vấn đề sớm. Agent thất bại sẽ lãng phí lượt nếu không được phát hiện nhanh.
+4. **Giám sát tích cực.** Kiểm tra `oma agent status` để phát hiện vấn đề sớm. Agent thất bại sẽ lãng phí lượt nếu không được phát hiện nhanh.
 
 5. **Chạy QA sau triển khai.** Spawn agent QA tuần tự sau khi mọi agent triển khai hoàn tất:
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Chạy dashboard trong terminal thứ hai trong lúc các agent làm việc. Dashboard chạy cho đến khi bạn nhấn Ctrl+C, nên đừng dán nó vào cùng shell với các lệnh spawn:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## Xem thêm {#see-also}
 
 - [Kết quả agent và resume](../guide/agent-results-and-resume.md): run receipt, claim và `oma agent resume`
-- [Giám sát bằng dashboard](../guide/dashboard-monitoring.md)
 - [Hướng dẫn dự án đa agent](../guide/multi-agent-project.md)
 - [Model theo từng agent](../guide/per-agent-models.md)
 - [Workflow /work](./workflows.md#work)

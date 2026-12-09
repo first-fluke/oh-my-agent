@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ Wordt gegenereerd door de workflow `/plan` en bevat het gestructureerde plan met
 
 Actieve statusbestanden voor persistente workflows. Deze JSON-bestanden bestaan alleen zolang een persistente workflow draait. Als je ze verwijdert (of "workflow done" zegt), deactiveer je de workflow.
 
-De subdirectory `state/memories/` is de canonieke store voor coördinatiegeheugen: sessiestatus van de orchestrator, taakbord, voortgangs- en resultaatbestanden per agent, sessiemetrics en kostentelemetrie. Dashboards bewaken deze directory en de CLI zoekt hier eerst (oudere projecten vallen terug op de legacy-directory `.serena/memories/`). Zie [.agents/state/memories/: runtimestatus](#agentsstatememories-runtime-state) hieronder.
+De subdirectory `state/memories/` is de canonieke store voor coördinatiegeheugen: sessiestatus van de orchestrator, taakbord, voortgangs- en resultaatbestanden per agent, sessiemetrics en kostentelemetrie. De CLI zoekt hier eerst (oudere projecten vallen terug op de legacy-directory `.serena/memories/`). Zie [.agents/state/memories/: runtimestatus](#agentsstatememories-runtime-state) hieronder.
 
 ### results/
 
-Agentresultaatbestanden. Voltooide agenten maken ze aan met status (completed/failed), samenvatting, gewijzigde bestanden en een checklist met acceptatiecriteria. De orchestrator leest ze tijdens het verzamelen en dashboards gebruiken ze voor monitoring.
+Agentresultaatbestanden. Voltooide agenten maken ze aan met status (completed/failed), samenvatting, gewijzigde bestanden en een checklist met acceptatiecriteria. De orchestrator leest ze tijdens het verzamelen.
 
 ### mcp.json
 
@@ -472,7 +471,7 @@ Subagentdefinities in het formaat voor de Agent-tool van Claude Code, gegenereer
 
 ## .agents/state/memories/: runtimestatus {#agentsstatememories-runtime-state}
 
-Hier schrijven agenten hun voortgang tijdens orchestratiesessies. Dit is de canonieke store voor coördinatiegeheugen; de CLI zoekt hier eerst en valt terug op de legacy-directory `.serena/memories/` voor projecten die vóór de verhuizing zijn gemaakt. Sessies en taakborden bevatten de sessie-ID; voortgangs- en resultaatbestanden bevatten agent, taak, run en sessie-ID. Dashboards volgen deze directory voor realtime-updates.
+Hier schrijven agenten hun voortgang tijdens orchestratiesessies. Dit is de canonieke store voor coördinatiegeheugen; de CLI zoekt hier eerst en valt terug op de legacy-directory `.serena/memories/` voor projecten die vóór de verhuizing zijn gemaakt. Sessies en taakborden bevatten de sessie-ID; voortgangs- en resultaatbestanden bevatten agent, taak, run en sessie-ID.
 
 | Bestand | Eigenaar | Doel |
 |------|-------|---------|

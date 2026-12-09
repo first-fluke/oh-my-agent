@@ -347,12 +347,11 @@ Estos pipelines informan de que falta una fuente o una clave de vendor en lugar 
 </details>
 
 <details>
-<summary><strong>Agentes en paralelo, sesiones y dashboards</strong></summary>
+<summary><strong>Agentes en paralelo y sesiones</strong></summary>
 
-- `oma agent spawn <role> "<task>" <sid>` ejecuta un rol en Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi o Qwen Code, con `--isolation worktree` y `--fallback-vendors`. `oma agent parallel` ejecuta varios a la vez. Estos destinos de dispatch son un subconjunto de las integraciones del instalador.
+- `oma agent spawn <role> "<task>" <sid>` ejecuta un rol en Antigravity, Claude Code, Codex, Cursor, Grok, Kimi Code, Kiro, OpenCode, pi o Qwen Code, con `--isolation worktree` y `--fallback-vendors`. Estos destinos de dispatch son un subconjunto de las integraciones del instalador.
 - Añade `--read-only` para exigir una restricción del vendor antes del lanzamiento. Codex usa su sandbox de solo lectura, Claude usa el plan mode y Pi excluye `edit`, `write`, `bash` y `powershell`. Las demás CLI exigen un `read_only_flag` explícito; un flag ausente, vacío o que se sabe conflictivo detiene el dispatch. Los flags personalizados declaran soporte en tu CLI o wrapper. Las exclusiones de herramientas de Pi no restringen extensiones arbitrarias ni herramientas MCP; OMA no añade un sandbox del sistema operativo.
 - `oma state list --all-projects` y `oma state get <sid>`: las sesiones y cada evento registrado.
-- `oma dashboard terminal` / `oma dashboard web`: estado de los agentes en vivo (el dashboard web solo escucha en `127.0.0.1`). [Guía del dashboard](../web/docs/guide/dashboard-monitoring.md).
 - `oma stats get` (métricas de productividad), `oma retro` (una retrospectiva de git), `oma recap --window 7d` (lo que hiciste en tus herramientas de IA).
 - `oma visualize --affected <paths>`: qué skills, workflows, agentes y comprobaciones dependen de los archivos de `.agents/` que cambiaste.
 

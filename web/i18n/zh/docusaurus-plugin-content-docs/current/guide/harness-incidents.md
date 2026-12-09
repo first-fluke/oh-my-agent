@@ -33,7 +33,7 @@ oma harness incident scan --json
 oma harness incident scan --skeleton <run-id> > incidents/run-failure.json
 ```
 
-1. `oma harness incident scan` 列出状态为 `failed`、`blocked` 或 `partial` 的已跟踪运行，并丢弃已被某个已捕获事故通过 `source.runId` 引用的运行。`--limit <n>` 限制列表长度。运行来自 OMA 配置档状态目录中该项目的运行记录（默认为 `~/.oma/u/0/projects/<project-id>/agent-runs/`，其中 `<project-id>` 是规范项目路径的 SHA-256；`OMA_STATE_HOME` 和 `OMA_PROFILE` 会改变根目录和配置档）。`oma agent spawn` 和 `oma agent parallel` 会把每次运行日志的最后 64 KiB 保存在其记录旁边，文件名为 `<run-id>.output.txt`。
+1. `oma harness incident scan` 列出状态为 `failed`、`blocked` 或 `partial` 的已跟踪运行，并丢弃已被某个已捕获事故通过 `source.runId` 引用的运行。`--limit <n>` 限制列表长度。运行来自 OMA 配置档状态目录中该项目的运行记录（默认为 `~/.oma/u/0/projects/<project-id>/agent-runs/`，其中 `<project-id>` 是规范项目路径的 SHA-256；`OMA_STATE_HOME` 和 `OMA_PROFILE` 会改变根目录和配置档）。`oma agent spawn` 会把每次运行日志的最后 64 KiB 保存在其记录旁边，文件名为 `<run-id>.output.txt`。
 2. `--skeleton <run-id>` 会打印一份规格，其中包含 id、智能体、来源运行、观测到的失败、退出码，以及运行器保留时的智能体输出末尾部分。`expected_checks` 留作 `TODO`，因为正确行为是 scan 无法做出的决定。
 3. 替换占位检查。要让事故可运行，还要添加 `"initial_workspace": "<dir>"`，指向运行之前任务文件的副本。没有它时，事故仍可被捕获和晋升，但 `incident export` 和 `reproduce` 会以 `Cannot export a runnable regression: initial workspace evidence is missing` 停止。
 4. 用 `--run <run-id>` 捕获，以保留运行的提示、标识和工作区指纹。规格省略观察结果时，`capture --run` 会把保留的输出导入为观察结果，`incident promote` 也能据此校验派生的 fixture。

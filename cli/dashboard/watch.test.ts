@@ -11,7 +11,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
 import { startDashboard } from "../dashboard.js";
-import { startTerminalDashboard } from "../terminal-dashboard.js";
 
 const { watchMock } = vi.hoisted(() => ({ watchMock: vi.fn() }));
 vi.mock("chokidar", () => ({ watch: watchMock }));
@@ -116,40 +115,5 @@ describe("dashboard artifact watching", () => {
     expect(watchMock.mock.calls[0]?.[0]).toEqual([customDir]);
     expect(dashboard.resultsDir).toBeUndefined();
     expect(existsSync(resultsDir)).toBe(false);
-  });
-
-  it("renders result changes in the terminal while retaining progress turns", async () => {
-    mkdirSync(memoriesDir, { recursive: true });
-    mkdirSync(resultsDir, { recursive: true });
-    writeFileSync(
-      join(memoriesDir, "progress-frontend.md"),
-      "Agent: frontend\nturn: 8\n## Progress\n- Frontend work continues\n",
-    );
-    const reportPath = join(resultsDir, "result-backend.md");
-    writeFileSync(
-      reportPath,
-      "Agent: backend\n## Completed\n- Backend checks passed\n",
-    );
-    const log = vi.spyOn(console, "log").mockImplementation(() => undefined);
-    vi.spyOn(console, "clear").mockImplementation(() => undefined);
-    vi.spyOn(process, "exit").mockImplementation(() => undefined as never);
-
-    const terminal = startTerminalDashboard({ projectDir });
-    expect(watchMock.mock.calls[0]?.[0]).toEqual([memoriesDir, resultsDir]);
-    expect(log.mock.calls.flat().join("\n")).toContain("backend");
-    expect(log.mock.calls.flat().join("\n")).toContain("frontend");
-
-    log.mockClear();
-    writeFileSync(
-      reportPath,
-      "Agent: backend\n## Failed\n- Backend checks failed\n",
-    );
-    watcher.emit("all", "change", reportPath);
-    expect(log.mock.calls.flat().join("\n")).toContain("failed");
-    expect(log.mock.calls.flat().join("\n")).toMatch(/frontend.*running.*8/);
-
-    process.emit("SIGINT");
-    await terminal;
-    expect(watcher.close).toHaveBeenCalledOnce();
   });
 });

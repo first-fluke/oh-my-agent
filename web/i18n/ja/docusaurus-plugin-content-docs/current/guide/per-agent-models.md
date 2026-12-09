@@ -338,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-代わりに、`deadline` をタイムゾーン付きの ISO タイムスタンプにすることもできます。`oma agent spawn`、`parallel`、`review`、`resume`、`begin`、`verify` の各コマンドは `--timeout-seconds` または `--deadline` も受け付けます。最も早い期限は、リトライと再開をまたいで保持されます。セットアップとチェックは同じ予算を消費します。キャンセルまたはタイムアウトになると、そのセッションの以降の実行はブロックされます。ネイティブなベンダーエージェント、Orca ワーカー、管理対象 CLI の外にあるシェルジョブには、ホスト自身の制御が必要です。範囲と成果物の保持については、[セッションの実行予算](/docs/guide/configuration-reference#session-execution-budget)を参照してください。
+代わりに、`deadline` をタイムゾーン付きの ISO タイムスタンプにすることもできます。`oma agent spawn`、`review`、`resume`、`begin`、`verify` の各コマンドは `--timeout-seconds` または `--deadline` も受け付けます。最も早い期限は、リトライと再開をまたいで保持されます。セットアップとチェックは同じ予算を消費します。キャンセルまたはタイムアウトになると、そのセッションの以降の実行はブロックされます。ネイティブなベンダーエージェント、Orca ワーカー、管理対象 CLI の外にあるシェルジョブには、ホスト自身の制御が必要です。範囲と成果物の保持については、[セッションの実行予算](/docs/guide/configuration-reference#session-execution-budget)を参照してください。
 
 ---
 

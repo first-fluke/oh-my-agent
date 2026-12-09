@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### agent parallelによる並列実行
-
-YAMLのタスクファイルを使う場合：
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-インラインモードを使う場合：
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-バックグラウンドモード（待機しない）：
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-ベンダーを上書きする場合：
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## 避けるべきアンチパターン
 
 ### 1. プランへの形式的な同意
@@ -358,7 +312,6 @@ QAエージェントのAlignment Review（ultraworkのStep 6、workのStep 6）�
 
 ## 次のステップ
 
-- 実行を見守る：[ダッシュボード監視](./dashboard-monitoring.md)
 - 結果を監査または再開する：[結果と再開](./agent-results-and-resume.md)
 - 何かが失敗した：[トラブルシューティング](./troubleshooting.md)
 - エージェントごとにベンダーとモデルを固定する：[エージェント別モデル](./per-agent-models.md)

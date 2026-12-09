@@ -22,7 +22,7 @@ Usa directamente este ciclo de vida cuando ejecutes un agente nativo. Los flujos
 | 6. Finalización | `oma agent finish RUN_ID CLAIM_PATH` | Estado final | `status` |
 | 7. Recuperación | `oma agent resume SESSION_ID --dry-run` y después sin `--dry-run` | Checkpoint de recuperación y lease de sesión | Estado de cada tarea |
 
-`oma agent spawn` y `oma agent parallel` realizan los pasos 2 y 6 por ti: el proceso padre inicia la ejecución y la finaliza cuando el hijo termina.
+`oma agent spawn` realiza los pasos 2 y 6 por ti: el proceso padre inicia la ejecución y la finaliza cuando el hijo termina.
 
 ```mermaid
 flowchart TD
@@ -183,7 +183,7 @@ El comando finish valida la declaración de resultados, el contrato actual, los 
 
 ## Comportamiento de ejecuciones nativas y con spawn
 
-`oma agent spawn` y `oma agent parallel` crean una ejecución, inyectan la identidad de ejecución y las instrucciones de resultados en el prompt hijo y permiten que el padre capture el código de salida del hijo. El hijo debe escribir su declaración de resultados e informar de sus artefactos; el padre finaliza el registro de verificación gestionado. Un hijo de solo lectura devuelve una línea `OMA_RESULT_JSON: {...}`; el padre la persiste y la explicación de `verificationSkipped` sigue diferenciada de la verificación ejecutable.
+`oma agent spawn` crea una ejecución, inyecta la identidad de ejecución y las instrucciones de resultados en el prompt hijo y permite que el padre capture el código de salida del hijo. El hijo debe escribir su declaración de resultados e informar de sus artefactos; el padre finaliza el registro de verificación gestionado. Un hijo de solo lectura devuelve una línea `OMA_RESULT_JSON: {...}`; el padre la persiste y la explicación de `verificationSkipped` sigue diferenciada de la verificación ejecutable.
 
 Los archivos de resultados legibles por personas en `.agents/results/` y las notas de memoria en `.agents/state/memories/` ayudan a seguir el progreso. El registro de verificación (receipt) legible por máquinas en `.agents/state/agent-runs/` es la evidencia que se usa para reutilizar y reanudar.
 
@@ -239,6 +239,5 @@ La reanudación inicia un intento nuevo; no restaura la conversación interrumpi
 ## Próximos pasos
 
 - Mensajes de error de `begin`, `verify`, `finish` y `resume`: [Solución de problemas](./troubleshooting.md#find-your-error)
-- Errores de análisis, herramientas de proveedor ausentes, estado del dashboard, programaciones y datos de evaluación obsoletos: [Solución de problemas](./troubleshooting.md)
-- Observa las ejecuciones gestionadas mientras trabajan: [Monitoreo del dashboard](./dashboard-monitoring.md)
+- Errores de análisis, herramientas de proveedor ausentes, programaciones y datos de evaluación obsoletos: [Solución de problemas](./troubleshooting.md)
 - Define planes con contratos de tarea: [Proyectos multiagente](./multi-agent-project.md)

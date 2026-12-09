@@ -22,7 +22,7 @@ Utilisez directement ce cycle lorsque vous exécutez un agent natif. Les workflo
 | 6. Fin | `oma agent finish RUN_ID CLAIM_PATH` | Statut final | `status` |
 | 7. Récupération | `oma agent resume SESSION_ID --dry-run`, puis sans `--dry-run` | Point de contrôle de récupération et bail de session | Statut par tâche |
 
-`oma agent spawn` et `oma agent parallel` effectuent les étapes 2 et 6 pour vous : le processus parent démarre l’exécution et la finalise lorsque l’enfant se termine.
+`oma agent spawn` effectue les étapes 2 et 6 pour vous : le processus parent démarre l’exécution et la finalise lorsque l’enfant se termine.
 
 ```mermaid
 flowchart TD
@@ -169,7 +169,7 @@ La commande de fin valide le claim, le contrat courant, les reçus courants et l
 
 ## Comportement des exécutions créées et natives
 
-`oma agent spawn` et `oma agent parallel` créent une exécution, injectent l’identité d’exécution et les instructions de résultat dans l’invite enfant, puis laissent le parent capturer le code de sortie de l’enfant. Un enfant doit écrire son claim et signaler ses artefacts ; le parent finalise le reçu géré. Un enfant en lecture seule renvoie une ligne `OMA_RESULT_JSON: {...}` ; le parent la conserve, et son explication `verificationSkipped` reste distincte d’une vérification exécutable.
+`oma agent spawn` crée une exécution, injecte l’identité d’exécution et les instructions de résultat dans l’invite enfant, puis laisse le parent capturer le code de sortie de l’enfant. Un enfant doit écrire son claim et signaler ses artefacts ; le parent finalise le reçu géré. Un enfant en lecture seule renvoie une ligne `OMA_RESULT_JSON: {...}` ; le parent la conserve, et son explication `verificationSkipped` reste distincte d’une vérification exécutable.
 
 Les fichiers de résultat lisibles dans `.agents/results/` et les notes mémoire dans `.agents/state/memories/` aident les personnes à suivre l’avancement. Le reçu lisible par machine dans `.agents/state/agent-runs/` est la preuve utilisée pour la réutilisation et la reprise.
 
@@ -225,6 +225,5 @@ La reprise commence une nouvelle tentative ; elle ne restaure pas la conversatio
 ## Étapes suivantes
 
 - Messages d’erreur de `begin`, `verify`, `finish` et `resume` : [Dépannage](./troubleshooting.md#find-your-error)
-- Erreurs d’analyse, outils fournisseur manquants, état du tableau de bord, plannings et données d’évaluation obsolètes : [Dépannage](./troubleshooting.md)
-- Suivre les exécutions gérées pendant leur travail : [Surveillance par tableau de bord](./dashboard-monitoring.md)
+- Erreurs d’analyse, outils fournisseur manquants, plannings et données d’évaluation obsolètes : [Dépannage](./troubleshooting.md)
 - Définir des plans avec des contrats de tâche : [Projets multi-agents](./multi-agent-project.md)

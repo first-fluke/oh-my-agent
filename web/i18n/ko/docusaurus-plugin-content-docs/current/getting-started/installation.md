@@ -202,7 +202,7 @@ claude plugin install oma-frontend@oh-my-agent
 
 ## 방법 3: 전역 설치 {#method-3-global-install}
 
-CLI에서 직접 사용하려면(대시보드, 에이전트 스폰, 진단 등) oh-my-agent을 전역으로 설치하세요:
+CLI에서 직접 사용하려면(에이전트 스폰, 진단 등) oh-my-agent을 전역으로 설치하세요:
 
 :::note
 이 섹션은 `oma` 명령을 설치합니다. 스킬, 워크플로우, 룰을 모든 프로젝트용 OMA 글로벌 홈(`~/.oma/.agents/`)에 설치하는 `oma install --global`과는 다릅니다. [글로벌 설치](../guide/global-install.md)를 참고하세요.
@@ -227,10 +227,7 @@ npm install --global oh-my-agent
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

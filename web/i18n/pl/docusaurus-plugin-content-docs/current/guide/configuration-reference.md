@@ -189,7 +189,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Polecenia `oma agent spawn`, `parallel`, `review`, `resume`, `begin` i `verify` przyjmują `--timeout-seconds` albo `--deadline`. Przygotowanie, wykonanie, ponowienia i kontrole dzielą jeden bezwzględny termin. Wygrywa najwcześniejszy skonfigurowany, odziedziczony albo utrwalony termin; ponowienia i wznowienie nie resetują zegara. Pomiń `session.execution` i obie flagi, aby pozostawić ten wymiar bez limitu, chyba że termin podał proces nadrzędny.
+Polecenia `oma agent spawn`, `review`, `resume`, `begin` i `verify` przyjmują `--timeout-seconds` albo `--deadline`. Przygotowanie, wykonanie, ponowienia i kontrole dzielą jeden bezwzględny termin. Wygrywa najwcześniejszy skonfigurowany, odziedziczony albo utrwalony termin; ponowienia i wznowienie nie resetują zegara. Pomiń `session.execution` i obie flagi, aby pozostawić ten wymiar bez limitu, chyba że termin podał proces nadrzędny.
 
 Historia wykonania jest przechowywana w `.agents/state/executions/`. Anulowanie albo przekroczenie limitu czasu blokuje dalsze wykonanie w tej sesji i zapisuje powód zatrzymania. Te kontrole obejmują procesy uruchomione przez zarządzaną ścieżkę CLI. Natywni agenci vendora i dowolne zadania powłoki potrzebują mechanizmu anulowania swojego hosta; limity CPU, RAM i pamięci masowej wymagają wsparcia dostawcy.
 

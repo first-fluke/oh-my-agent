@@ -338,7 +338,7 @@ session:
     timeout_seconds: 1800
 ```
 
-也可以把 `deadline` 设为带时区的 ISO 时间戳。`oma agent spawn`、`parallel`、`review`、`resume`、`begin` 和 `verify` 命令也接受 `--timeout-seconds` 或 `--deadline`。最早的截止时间会在重试和恢复之间保持；设置和检查消耗同一份预算。取消或超时会阻止该会话继续执行。原生供应商智能体、Orca worker，以及托管 CLI 之外的 shell 作业，需要宿主自己的控制。范围和产物保留见[会话执行预算](/docs/guide/configuration-reference#session-execution-budget)。
+也可以把 `deadline` 设为带时区的 ISO 时间戳。`oma agent spawn`、`review`、`resume`、`begin` 和 `verify` 命令也接受 `--timeout-seconds` 或 `--deadline`。最早的截止时间会在重试和恢复之间保持；设置和检查消耗同一份预算。取消或超时会阻止该会话继续执行。原生供应商智能体、Orca worker，以及托管 CLI 之外的 shell 作业，需要宿主自己的控制。范围和产物保留见[会话执行预算](/docs/guide/configuration-reference#session-execution-budget)。
 
 ---
 

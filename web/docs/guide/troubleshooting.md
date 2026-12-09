@@ -1,7 +1,7 @@
 ---
 title: "Guide: Troubleshooting"
 sidebar_label: Troubleshooting
-description: Diagnose installation, configuration, vendor, hook, dashboard, schedule, evaluation, and agent-result failures by symptom or exact error message, with source-backed checks and fixes.
+description: Diagnose installation, configuration, vendor, hook, schedule, evaluation, and agent-result failures by symptom or exact error message, with source-backed checks and fixes.
 ---
 
 # Troubleshooting
@@ -22,7 +22,6 @@ The command should finish with JSON that identifies the install, vendor, configu
 | `oma install` or `oma update` cannot download a release | [An install or update cannot download the release](#an-install-or-update-cannot-download-the-release) |
 | A vendor CLI or model does not start | [A vendor does not start](#a-vendor-does-not-start) |
 | Hooks are installed but nothing happens | [Hooks are installed but do not run](#hooks-are-installed-but-do-not-run) |
-| The dashboard is empty, disconnected, or will not start | [The dashboard is empty or disconnected](#the-dashboard-is-empty-or-disconnected) |
 | A scheduled job is missing or failed | [A schedule is missing or did not run](#a-schedule-is-missing-or-did-not-run) |
 | Skill eval or optimization reports no coverage | [Evaluation or optimization reports no coverage](#evaluation-or-optimization-reports-no-coverage) |
 | An agent run will not verify, finish, or resume | [A result cannot finish or resume](#a-result-cannot-finish-or-resume) |
@@ -41,11 +40,10 @@ Each message below is printed by the CLI. Match the start of the message.
 | `Cannot verify a finished run; start a new run` | `oma agent verify` ran after the run finished | Start a new run with `oma agent begin` |
 | `Choose a command, --required, or --affected` | `oma agent verify` received no verification mode, or more than one | Use exactly one of `--required`, `--affected PATH...`, or `-- <argv>` |
 | `No complete test selection for affected paths: ...` | The graph has no complete test selection for those paths | Use `--required` |
-| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` was called on a run started by `oma agent spawn` or `parallel` | Write the claim at the injected path; the parent finalizes the run |
+| `The spawning parent finalizes managed runs; write the claim file instead` | `oma agent finish` was called on a run started by `oma agent spawn` | Write the claim at the injected path; the parent finalizes the run |
 | `Resume requires a session plan with task contracts` | The session has no plan file | Resume works only for plan-based sessions; spawn the task again instead |
 | `A resume coordinator already owns this session` | Another `oma agent resume` for the session is running, or its lease came from another host | Wait for the other resume to finish; a lease left by a dead process on the same host is reclaimed automatically |
 | `No graph-backed context found for <agent>` | No graph context exists for that agent | Fix the task definition, or continue with the project's documented native search path |
-| `Dashboard failed: port 9847 is already in use. ...` | Another process holds the dashboard port | `DASHBOARD_PORT=8080 oma dashboard web`, or stop the other process |
 | `Invalid DASHBOARD_PORT: ...` | `DASHBOARD_PORT` is not an integer from 1 to 65535 | Set a valid port, or unset it to use 9847 |
 | `Removed option <old>. Use <new>.` | The command used a flag spelling that was removed | Use the flag named in the message |
 | `Unknown command: ... Use oma --help.` | The command path was removed or renamed | Run `oma --help` or `oma describe` for the current paths |
@@ -129,29 +127,6 @@ codex
 
 OMA’s spawned Codex subprocesses pass the bypass flag for their own managed invocation; that does not trust a hook in a Codex session you start yourself. See [Codex Hook Trust](/docs/guide/codex-hook-trust).
 
-## The dashboard is empty or disconnected
-
-Start the terminal dashboard from the project containing the session files:
-
-```bash
-oma dashboard terminal
-```
-
-| Symptom | Cause | Fix |
-|---------|-------|-----|
-| `No agents detected yet` | The workflow has not written session, task, or progress files in the watched memory directory yet, or the dashboard watches another directory | Wait for the first progress file; run from the project root, pass `--project-root <path>`, or set `MEMORIES_DIR` |
-| Files in the legacy `.serena/memories/` directory do not appear | The dashboard reads `.agents/state/memories/` and does not search the legacy directory | Set `MEMORIES_DIR` to the directory that holds the files |
-| `oma dashboard web` exits with `port 9847 is already in use` | Another process holds the port | Use another `DASHBOARD_PORT` |
-| The web page stays Disconnected after you restarted the dashboard | Each start creates a new access token, and the open tab still holds the old one | Reload the page |
-
-The web dashboard binds to loopback and prints its URL. Open it; the page carries its own token for the web API and WebSocket.
-
-```bash
-MEMORIES_DIR=/path/to/.agents/state/memories DASHBOARD_PORT=9847 oma dashboard web
-```
-
-More dashboard signals are in [Dashboard Monitoring](./dashboard-monitoring.md#troubleshooting-runbook).
-
 ## A schedule is missing or did not run
 
 Inspect the manifest and scheduler state. The first two commands are read-only; the last two change state:
@@ -206,6 +181,5 @@ When asking for help, include the relevant `oma doctor --json` output, command, 
 ## See also
 
 - [Using OMA](./usage.md#troubleshooting): setup problems such as missing skills, CLIs, and workspace conflicts
-- [Dashboard Monitoring](./dashboard-monitoring.md#troubleshooting-runbook): stuck, crashed, and disconnected dashboard signals
 - [Agent results and resume](./agent-results-and-resume.md): run records, claims, and recovery
 - [Glossary](../getting-started/glossary.md): terms such as [run record and claim](../getting-started/glossary.md#run-record-and-claim)

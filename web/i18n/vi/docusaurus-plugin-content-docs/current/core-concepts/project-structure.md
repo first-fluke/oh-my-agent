@@ -171,7 +171,6 @@ your-project/
 │   │   │   │   └── memory-schema.md
 │   │   │   ├── scripts/
 │   │   │   │   ├── spawn-agent.sh
-│   │   │   │   ├── parallel-run.sh
 │   │   │   │   └── verify.sh
 │   │   │   └── config/
 │   │   │       └── cli-config.yaml
@@ -315,11 +314,11 @@ Các tệp định nghĩa subagent dùng khi spawn agent qua Agent tool (Claude 
 
 Tệp state workflow đang hoạt động dành cho workflow liên tục. Các JSON này chỉ tồn tại trong lúc workflow liên tục chạy. Xóa chúng, hoặc nói “workflow done”, sẽ tắt workflow.
 
-Thư mục con `state/memories/` là kho memory điều phối chuẩn: state session của orchestrator, task board, tệp progress và result theo agent, session metrics và telemetry chi phí. Đây là đường dẫn dashboard theo dõi và CLI ưu tiên resolve (project cũ fallback về vị trí legacy `.serena/memories/`). Xem [.agents/state/memories/: runtime state](#agentsstatememories-runtime-state) bên dưới.
+Thư mục con `state/memories/` là kho memory điều phối chuẩn: state session của orchestrator, task board, tệp progress và result theo agent, session metrics và telemetry chi phí. Đây là đường dẫn CLI ưu tiên resolve (project cũ fallback về vị trí legacy `.serena/memories/`). Xem [.agents/state/memories/: runtime state](#agentsstatememories-runtime-state) bên dưới.
 
 ### results/
 
-Tệp result của agent. Agent hoàn tất tạo tệp với status (completed/failed), summary, danh sách file đã thay đổi và checklist tiêu chí chấp nhận. Orchestrator đọc chúng khi thu thập kết quả, dashboard đọc để theo dõi.
+Tệp result của agent. Agent hoàn tất tạo tệp với status (completed/failed), summary, danh sách file đã thay đổi và checklist tiêu chí chấp nhận. Orchestrator đọc chúng khi thu thập kết quả.
 
 ### mcp.json
 
@@ -472,7 +471,7 @@ Symlink trỏ tới `.agents/skills/`. Cách này giúp IDE đọc từ `.claude
 
 ## .agents/state/memories/: trạng thái runtime {#agentsstatememories-runtime-state}
 
-Nơi agent ghi progress trong các session orchestration. Đây là kho memory điều phối chuẩn; CLI resolve nó trước và fallback về đường dẫn legacy `.serena/memories/` cho project tạo trước lần chuyển đổi. File session và task-board chứa session ID; file progress và result chứa agent, task, run và session ID. Dashboard theo dõi thư mục này để cập nhật thời gian thực.
+Nơi agent ghi progress trong các session orchestration. Đây là kho memory điều phối chuẩn; CLI resolve nó trước và fallback về đường dẫn legacy `.serena/memories/` cho project tạo trước lần chuyển đổi. File session và task-board chứa session ID; file progress và result chứa agent, task, run và session ID.
 
 | File | Owner | Mục đích |
 |------|-------|---------|

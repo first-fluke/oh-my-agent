@@ -348,7 +348,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Można też ustawić `deadline` na znacznik czasu ISO ze strefą czasową. Polecenia `oma agent spawn`, `parallel`, `review`, `resume`, `begin` i `verify` przyjmują też `--timeout-seconds` albo `--deadline`. Najwcześniejszy deadline utrzymuje się przez ponowienia i wznowienie; konfiguracja i kontrole zużywają ten sam budżet. Anulowanie albo timeout blokuje dalsze wykonanie tej sesji. Natywni agenci vendora, workery Orca i zadania powłoki poza zarządzanym CLI potrzebują własnych kontroli hosta. Zakres i zachowanie artefaktów opisuje [Budżet wykonania sesji](/docs/guide/configuration-reference#session-execution-budget).
+Można też ustawić `deadline` na znacznik czasu ISO ze strefą czasową. Polecenia `oma agent spawn`, `review`, `resume`, `begin` i `verify` przyjmują też `--timeout-seconds` albo `--deadline`. Najwcześniejszy deadline utrzymuje się przez ponowienia i wznowienie; konfiguracja i kontrole zużywają ten sam budżet. Anulowanie albo timeout blokuje dalsze wykonanie tej sesji. Natywni agenci vendora, workery Orca i zadania powłoki poza zarządzanym CLI potrzebują własnych kontroli hosta. Zakres i zachowanie artefaktów opisuje [Budżet wykonania sesji](/docs/guide/configuration-reference#session-execution-budget).
 
 ---
 

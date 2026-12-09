@@ -28,7 +28,6 @@ tree, including newly visible groups; its path strings therefore change.
 | `memory:retry-drain` | `memory retry drain` |
 | `memory:maintain backup/prune/vacuum` | `memory maintain backup/prune/vacuum` |
 | `hook`, `hook:probe` | `hook run`, `hook probe` |
-| `dashboard`, `dashboard:web` | `dashboard terminal`, `dashboard web` |
 | `skills opt` | `skill optimize` |
 | Other `skills` actions | `skill <action>` |
 | `vault rm` | `vault delete` |

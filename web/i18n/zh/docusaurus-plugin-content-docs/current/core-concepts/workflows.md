@@ -606,7 +606,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 ## 另请参阅 {#see-also}
 
-- [并行执行](./parallel-execution.md)：`oma agent spawn`、`oma agent parallel` 和监控
+- [并行执行](./parallel-execution.md)：`oma agent spawn` 和监控
 - [项目结构](./project-structure.md)：工作流状态和记忆文件的存放位置
 - [`oma goal set`](../cli-interfaces/commands.md#goal-set)：持久化工作流的停止关卡和预算
 - [多智能体项目指南](../guide/multi-agent-project.md)

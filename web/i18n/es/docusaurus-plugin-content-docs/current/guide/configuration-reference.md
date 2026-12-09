@@ -189,7 +189,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Los comandos `oma agent spawn`, `parallel`, `review`, `resume`, `begin` y `verify` aceptan `--timeout-seconds` o `--deadline`. La preparación, la ejecución, los reintentos y las comprobaciones comparten un deadline absoluto. Gana el deadline configurado, heredado o persistido más temprano; los reintentos y la reanudación no reinician el reloj. Omite `session.execution` y ambos flags para dejar esta dimensión sin límite, salvo que el proceso principal haya aportado un deadline.
+Los comandos `oma agent spawn`, `review`, `resume`, `begin` y `verify` aceptan `--timeout-seconds` o `--deadline`. La preparación, la ejecución, los reintentos y las comprobaciones comparten un deadline absoluto. Gana el deadline configurado, heredado o persistido más temprano; los reintentos y la reanudación no reinician el reloj. Omite `session.execution` y ambos flags para dejar esta dimensión sin límite, salvo que el proceso principal haya aportado un deadline.
 
 El historial de ejecución se conserva en `.agents/state/executions/`. Una cancelación o un tiempo agotado bloquea la ejecución posterior de esa sesión y registra el motivo de la parada. Estos controles cubren los procesos lanzados por la ruta de CLI gestionada. Los agentes nativos del proveedor y los trabajos de shell arbitrarios necesitan el mecanismo de cancelación de su host; los límites de CPU, RAM y almacenamiento requieren soporte del proveedor.
 

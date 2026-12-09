@@ -30,7 +30,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | 반복 실행 에이전트 예약 | `oma schedule create backend "<task>" --every 2h --dry-run` | 해석된 cron 표현식입니다. `--dry-run` 없이 다시 실행하기 전까지는 아무것도 등록하지 않습니다. |
 | 스킬 또는 하네스 품질 점검 | `oma skill lint` 또는 `oma skill audit` | 오프라인 보고서입니다. 모델을 호출하는 명령을 실행하기 전에 [스킬 또는 하네스 명령 고르기](#choosing-a-skill-or-harness-command)를 참고합니다. |
 
-아래 표준 이름은 `oma describe`가 반환하는 경로입니다. 공백으로 구분한 이 경로만 받습니다. `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` 같은 예전 표기, `agent:parallel` 같은 콜론 형식, `viz`, `s`, `img` 같은 짧은 이름은 `Unknown command` 또는 `Unexpected argument`로 실패합니다. [별칭과 제거된 표기](#aliases)를 참고합니다.
+아래 표준 이름은 `oma describe`가 반환하는 경로입니다. 공백으로 구분한 이 경로만 받습니다. `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` 같은 예전 표기, `agent:spawn` 같은 콜론 형식, `viz`, `s`, `img` 같은 짧은 이름은 `Unknown command` 또는 `Unexpected argument`로 실패합니다. [별칭과 제거된 표기](#aliases)를 참고합니다.
 
 ## 현재 지원하는 명령 {#current-command-surface}
 
@@ -69,19 +69,18 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-다른 OMA 프로세스는 몇 가지 내부 진입점(`agent parallel-supervisor`, `hook script`, `schedule inspect`, `schedule builtin-evolution-add`)을 호출합니다. 이 진입점은 여전히 실행되지만 help와 `oma describe`에는 나오지 않으며, 직접 실행할 필요가 없습니다.
+다른 OMA 프로세스는 몇 가지 내부 진입점(`hook script`, `schedule inspect`, `schedule builtin-evolution-add`)을 호출합니다. 이 진입점은 여전히 실행되지만 help와 `oma describe`에는 나오지 않으며, 직접 실행할 필요가 없습니다.
 
 명령이 남은 인자를 다른 도구에 위임하면 레지스트리는 해당 옵션을 의도적으로 열어 둡니다. 이는 `market run`과 `diagram archify`에 적용됩니다. 변경을 일으키거나 네트워크를 사용하는 작업 전에 해석된 upstream 도움말을 읽습니다.
 
@@ -309,53 +308,6 @@ oma link opencode --global
 ---
 
 ## 모니터링 및 메트릭 {#monitoring--metrics}
-
-### dashboard terminal {#dashboard}
-
-실시간 에이전트 모니터링을 위한 터미널 대시보드를 시작합니다.
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-`<project>/.agents/state/memories/`를 감시합니다. 여기서 project는 `--project-root`(기본값: 현재 디렉토리)입니다. 레거시 `.serena/memories/` 경로로 자동 폴백하지 않습니다. 세션 상태, 에이전트 테이블, 활동 피드가 포함된 박스 드로잉 UI를 표시하며, 파일이 바뀔 때마다 업데이트됩니다. `Ctrl+C`를 눌러 종료합니다.
-
-메모리 디렉토리는 `MEMORIES_DIR` 환경 변수로 오버라이드할 수 있습니다.
-
-**예시:**
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web
-
-웹 대시보드를 시작합니다.
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-`http://127.0.0.1:9847`에서 실시간 업데이트용 WebSocket 연결을 갖춘 HTTP 서버를 시작합니다. 출력된 URL을 브라우저에서 열어 대시보드를 확인합니다.
-
-**환경 변수:**
-
-| 변수 | 기본값 | 설명 |
-|:-----|:-------|:-----|
-| `DASHBOARD_PORT` | `9847` | HTTP/WebSocket 서버의 포트 |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | 메모리 디렉토리 경로입니다. `--project-root`보다 우선합니다. |
-
-**예시:**
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats
 
@@ -651,62 +603,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel
-
-여러 서브에이전트를 병렬로 실행합니다.
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**인자:**
-
-| 인자 | 필수 | 설명 |
-|:-----|:-----|:-----|
-| `tasks` | 예 | YAML 태스크 파일 경로, 또는 (`--inline` 사용 시) 인라인 태스크 사양 |
-
-**옵션:**
-
-| 플래그 | 설명 |
-|:-------|:-----|
-| `--session-id <id>` | 결과를 기존 세션에 연결합니다. YAML의 `id` 값이 태스크 ID가 됩니다 |
-| `--vendor <vendor>` | 모든 에이전트에 대한 CLI 벤더 오버라이드 |
-| `-i, --inline` | 인라인 모드: 태스크를 `agent:task[:workspace]` 인자로 지정 |
-| `--no-wait` | 백그라운드 모드(에이전트를 시작하고 즉시 반환) |
-
-**YAML 태스크 파일 형식:**
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`, `agent`, `task`, `workspace`는 같은 목록 항목에 속하므로 `-` 아래로 들여 씁니다.
-
-**인라인 태스크 형식:** `agent:task` 또는 `agent:task:workspace` (워크스페이스는 `.`이거나 `./` 또는 `/`로 시작해야 함).
-
-**결과 디렉토리:** `<project-root>/.agents/results/parallel-<timestamp>-<id>/`에 각 에이전트의 로그 파일이 포함됩니다.
-
-**예시:**
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review
@@ -1667,7 +1563,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1832,7 +1728,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context`는 그래프가 선택한 컨텍스트를 읽습니다. `begin`은 실행을 시작하고 생성된 run ID와 클레임 경로를 출력합니다. `verify`는 해당 run ID를 받아 고정된 검사(`--required`)를 실행하거나, `--affected`로 범위를 줄이거나, `--` 뒤의 명령을 실행하고 그 종료 코드를 기록합니다. `finish`는 run ID와 클레임 파일 경로를 받습니다. `agent resume <session-id> --dry-run`은 준비되어 재사용할 수 있는 태스크를 보고하며, `agent resume <session-id> --max-attempts <n>`(기본값 `3`)은 계획이 허용하는 태스크만 재시도합니다. `agent verify`와 `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다. 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고합니다. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`, `agent parallel`, `agent review`를 사용하면 됩니다.
+`agent context`는 그래프가 선택한 컨텍스트를 읽습니다. `begin`은 실행을 시작하고 생성된 run ID와 클레임 경로를 출력합니다. `verify`는 해당 run ID를 받아 고정된 검사(`--required`)를 실행하거나, `--affected`로 범위를 줄이거나, `--` 뒤의 명령을 실행하고 그 종료 코드를 기록합니다. `finish`는 run ID와 클레임 파일 경로를 받습니다. `agent resume <session-id> --dry-run`은 준비되어 재사용할 수 있는 태스크를 보고하며, `agent resume <session-id> --max-attempts <n>`(기본값 `3`)은 계획이 허용하는 태스크만 재시도합니다. `agent verify`와 `agent resume`은 다른 프로젝트를 대상으로 하는 `--project-root <path>`를 받습니다. 계획과 클레임 형태는 [에이전트 결과 및 재개](../guide/agent-results-and-resume.md)를 참고합니다. 이 명령은 OMA 실행 계약용이며, 일반 사용자 작업은 `agent spawn`、`agent review`를 사용하면 됩니다.
 
 ### memory
 
@@ -2203,14 +2099,14 @@ oma version
 
 | 증상 | 원인 | 해결 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 짧은 별칭(`viz`, `s`, `img`), 콜론 표기(`agent:parallel`, `memory:init`), 또는 복수형 `skills audit` / `lint` / `eval` / `opt` | [별칭과 제거된 표기](#aliases)의 표준 경로를 사용합니다 |
+| `Unknown command: ... Use oma --help.` | 짧은 별칭(`viz`, `s`, `img`), 콜론 표기(`agent:spawn`, `memory:init`), 또는 복수형 `skills audit` / `lint` / `eval` / `opt` | [별칭과 제거된 표기](#aliases)의 표준 경로를 사용합니다 |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | `vault rm`, `search api <url>`, `verify backend`처럼 이름이 바뀐 서브커맨드 | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (`--root`, `--session`, `--timeout-minutes`, `--max-age-days`도 해당) | 옵션 이름이 바뀌었습니다 | 메시지가 출력하는 표기를 사용합니다: `--project-root`, `--session-id`, `--timeout`, `--expires-after` 또는 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after`나 `--max-age` 같은 기간 옵션에 맨 숫자를 넣었습니다 | `30d`처럼 단위를 붙입니다 |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` 값이 깔끔한 cron 단계가 아닙니다 | `--dry-run`으로 미리 본 뒤 `--accept-rounded`를 추가하거나 `--cron`을 사용합니다 |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 계약 없이 `oma goal set`을 실행했습니다 | `--gate`, `--budget-minutes`, `--description` 중 하나를 추가합니다 |
 
-설치, 벤더, 훅, 대시보드, 예약 작업 문제는 [문제 해결 가이드](../guide/troubleshooting.md)를 참고합니다.
+설치, 벤더, 훅, 예약 작업 문제는 [문제 해결 가이드](../guide/troubleshooting.md)를 참고합니다.
 
 ---
 
@@ -2219,8 +2115,7 @@ oma version
 | 변수 | 설명 | 사용처 |
 |:-----|:-----|:-------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json`으로 설정하면 JSON이 기본 출력이 됩니다. 명시적인 `--output text`가 우선합니다 | 공통 `--json` / `--output` 옵션을 사용하는 명령 |
-| `DASHBOARD_PORT` | 웹 대시보드의 포트 | `dashboard web` |
-| `MEMORIES_DIR` | 메모리 디렉토리 경로 오버라이드 | `dashboard terminal`, `dashboard web` |
+| `MEMORIES_DIR` | 메모리 디렉토리 경로 오버라이드 | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | `url` 인자처럼 `oma bridge`를 호출자가 관리하는 Serena 엔드포인트에 연결 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate`가 설정한 25초 정지 게이트 예산을 줄임 | 지속 모드 Stop 훅 |
 | `OMA_HOOK_DEDUP` | `0`으로 설정하면 `oma hook run`의 중복 전달 억제를 비활성화 | `hook run` |
@@ -2239,7 +2134,7 @@ oma version
 | 예전 표기 | 사용할 형식 |
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
-| `agent:parallel`, `memory:init`, `schedule:add` 같은 콜론 형식 | `agent parallel`, `memory init`, `schedule create` |
+| `agent:spawn`, `memory:init`, `schedule:add` 같은 콜론 형식 | `agent spawn`, `memory init`, `schedule create` |
 | `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

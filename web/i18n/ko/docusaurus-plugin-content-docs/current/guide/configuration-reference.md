@@ -199,7 +199,7 @@ session:
     timeout_seconds: 1800
 ```
 
-`oma agent spawn`, `parallel`, `review`, `resume`, `begin`, `verify` 명령은 `--timeout-seconds` 또는 `--deadline`을 받습니다. 준비, 실행, 재시도, 검사는 하나의 절대 deadline을 공유합니다. 설정된 값, 상속된 값, 저장된 값 중 가장 이른 deadline이 우선하며, 재시도와 재개는 시계를 초기화하지 않습니다. `session.execution`과 두 플래그를 모두 생략하면 부모가 deadline을 넘기지 않은 한 이 차원은 제한되지 않습니다.
+`oma agent spawn`, `review`, `resume`, `begin`, `verify` 명령은 `--timeout-seconds` 또는 `--deadline`을 받습니다. 준비, 실행, 재시도, 검사는 하나의 절대 deadline을 공유합니다. 설정된 값, 상속된 값, 저장된 값 중 가장 이른 deadline이 우선하며, 재시도와 재개는 시계를 초기화하지 않습니다. `session.execution`과 두 플래그를 모두 생략하면 부모가 deadline을 넘기지 않은 한 이 차원은 제한되지 않습니다.
 
 실행 이력은 `.agents/state/executions/` 아래에 남습니다. 취소나 타임아웃은 그 세션의 이후 실행을 막고 중지 이유를 기록합니다. 이 제어는 관리되는 CLI 경로로 시작한 프로세스를 다룹니다. 네이티브 벤더 에이전트와 임의의 셸 작업은 호스트의 취소 수단이 필요하고, CPU·RAM·저장소 상한은 프로바이더 지원이 필요합니다.
 

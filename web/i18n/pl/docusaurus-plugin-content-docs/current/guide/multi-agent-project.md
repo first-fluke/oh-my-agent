@@ -246,52 +246,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
 
-### Wykonanie równoległe przez agent parallel
-
-Za pomocą pliku z zadaniami YAML:
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-W trybie inline:
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-Tryb w tle (bez oczekiwania):
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-Z nadpisaniem dostawcy:
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
----
-
 ## Antywzorce, których należy unikać
 
 ### 1. Mechaniczne zatwierdzanie planu
@@ -358,7 +312,6 @@ Projekt wieloagentowy jest ukończony, gdy:
 
 ## Następne kroki
 
-- Obserwowanie uruchomienia: [Monitorowanie w dashboardzie](./dashboard-monitoring.md)
 - Audyt lub wznowienie wyników: [Wyniki i wznawianie](./agent-results-and-resume.md)
 - Coś się nie powiodło: [Rozwiązywanie problemów](./troubleshooting.md)
 - Przypinanie dostawców i modeli dla agentów: [Modele per agent](./per-agent-models.md)

@@ -113,40 +113,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: inline parallel mode {#agentparallel-inline-parallel-mode}
-
-For a cleaner syntax that handles background process management automatically:
-
-### Syntax
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### Examples
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-The `--inline` flag parses each `agent:task` argument. Add a third colon-delimited path (`agent:task:workspace`) when the task needs a specific workspace. Without `--inline`, pass a YAML task file with `{tasks: [{id?, agent, task, workspace?}]}`. `--session-id` binds the results to an existing session and the task IDs from the YAML file.
-
----
-
 ## oma agent batch: one session per worklist item {#agentbatch-worklist}
 
 Use a batch when many items have the same shape, such as files to translate or modules to migrate. Each item is done when a command says so, not when an agent says so.
@@ -228,7 +194,6 @@ Inside [Orca](https://github.com/stablyai/orca), oma keeps the content of a run 
 | Dispatch | Native subagent when the vendor matches, otherwise `oma agent spawn` | Every agent is an Orca worker: `orca orchestration worker-start --agent <vendor>`, with `--model` and `--effort` when the config pins a model. Any vendor Orca has installed can run a role |
 | Task state | `task-board-*.md` and `progress-*.md` files | Orca Tasks created with `orca orchestration task-create --deps` |
 | Waiting | Completion notifications, or polling `oma agent status` and progress files | The coordinator ends its turn; Orca wakes it when a worker sends `worker_done` or asks a question. No polling |
-| Live view | `oma dashboard` | Orca's own worker list |
 | Evidence | `oma agent begin`/`verify`/`finish` receipts | Unchanged. Each worker runs those commands itself, and the receipt records the worker's vendor |
 | Read-only reviewers | `oma agent spawn --read-only` | By instruction only: the worker's spec says "do not edit files" |
 | Cost and time caps | `session.quota_cap`, `session.execution` | Not applied. Both count `oma agent spawn` runs only |
@@ -272,45 +237,6 @@ The same dispatch rule applies across vendors:
 
 ## Monitoring agents
 
-### Terminal dashboard
-
-```bash
-oma dashboard terminal
-```
-
-Displays a live table with:
-- Session ID and overall status
-- Per-agent status (running, completed, failed)
-- Turn counts
-- Latest activity from progress files
-- Elapsed time
-
-The dashboard watches `.agents/state/memories/` for real-time updates. It refreshes as agents write progress.
-
-### Web dashboard
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-Features:
-- Real-time updates via WebSocket
-- Auto-reconnect on connection drops
-- Colored agent status indicators
-- Activity log streaming from progress and result files
-- Session history
-
-### Recommended terminal layout
-
-Use 3 terminals for optimal visibility:
-
-| Terminal | Run | Purpose |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | Live monitoring |
-| 2 | `oma agent spawn …` or `oma agent parallel …` | Agent spawn commands |
-| 3 | Tests, build logs, git | Verification and git operations |
-
 ### Checking individual agent status
 
 ```bash
@@ -332,7 +258,6 @@ Session IDs group agents working on the same feature. Best practices:
 
 Session IDs determine:
 - Which run-scoped memory files agents read and write (`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`, `result-{agentId}-{taskId}-{runId}-{sessionId}.md`)
-- What the dashboard monitors
 - How results are grouped in the final report
 
 ---
@@ -343,7 +268,7 @@ Session IDs determine:
 
 1. **Lock API contracts first.** Run `/plan` before spawning implementation agents so frontend and backend agents agree on endpoints, request/response schemas, and error formats.
 
-2. **Use one session ID per feature.** This keeps agent outputs grouped and dashboard monitoring coherent.
+2. **Use one session ID per feature.** This keeps agent outputs grouped.
 
 3. **Assign separate workspaces.** Always use `-w` to isolate agents:
    ```bash
@@ -351,7 +276,7 @@ Session IDs determine:
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **Monitor actively.** Open a dashboard terminal to catch issues early. A failing agent wastes turns if not caught quickly.
+4. **Monitor actively.** Check `oma agent status` to catch issues early. A failing agent wastes turns if not caught quickly.
 
 5. **Run QA after implementation.** Spawn the QA agent sequentially after all implementation agents complete:
    ```bash
@@ -407,18 +332,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-Run the dashboard in a second terminal while the agents work. It keeps running until you press Ctrl+C, so do not paste it into the same shell as the spawn commands:
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## See also
 
 - [Agent results and resume](../guide/agent-results-and-resume.md): run receipts, claims, and `oma agent resume`
-- [Dashboard monitoring](../guide/dashboard-monitoring.md)
 - [Multi-agent project guide](../guide/multi-agent-project.md)
 - [Per-agent models](../guide/per-agent-models.md)
 - [The /work workflow](./workflows.md#work)

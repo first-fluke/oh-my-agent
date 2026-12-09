@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel: インライン並列モード {#agentparallel-inline-parallel-mode}
-
-バックグラウンドプロセスの管理を自動化する、より簡潔な構文です。
-
-### 構文
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### 使用例
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-`--inline` フラグは各 `agent:task` 引数を解析します。タスクに専用ワークスペースが必要な場合は、3 番目のコロン区切り値として `agent:task:workspace` を追加します。`--inline` を付けない場合は、`{tasks: [{id?, agent, task, workspace?}]}` の YAML タスクファイルを渡します。`--session-id` は結果を既存のセッションと YAML ファイルのタスク ID に結び付けます。
-
----
-
 ## マルチ CLI 設定
 
 oh-my-agent は `.agents/oma-config.yaml` の `model_preset` に従って、各エージェントを適切な CLI にルーティングします。利用するベンダーの組み込みプリセットを選び、必要に応じて個別のエージェントを上書きします。
@@ -169,7 +135,6 @@ agents:
 | ディスパッチ | ベンダーが一致すればネイティブサブエージェント、そうでなければ `oma agent spawn` | すべてのエージェントが Orca ワーカーです: `orca orchestration worker-start --agent <vendor>`。設定がモデルを固定している場合は `--model` と `--effort` を付けます。Orca にインストール済みのベンダーならどれでもロールを実行できます |
 | タスクの状態 | `task-board-*.md` と `progress-*.md` ファイル | `orca orchestration task-create --deps` で作成する Orca Task |
 | 待機 | 完了通知、または `oma agent status` と progress ファイルのポーリング | コーディネーターはターンを終了し、ワーカーが `worker_done` を送るか質問すると Orca が起こします。ポーリングはしません |
-| ライブ表示 | `oma dashboard` | Orca 自身のワーカー一覧 |
 | エビデンス | `oma agent begin`/`verify`/`finish` のレシート | 変わりません。各ワーカーが自分でこれらのコマンドを実行し、レシートにはワーカーのベンダーが記録されます |
 | 読み取り専用レビュアー | `oma agent spawn --read-only` | 指示のみ: ワーカーの spec に「do not edit files」と書きます |
 | コストと時間の上限 | `session.quota_cap`、`session.execution` | 適用されません。どちらも `oma agent spawn` の実行だけを数えます |
@@ -213,45 +178,6 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 
 ## エージェントのモニタリング
 
-### ターミナルダッシュボード
-
-```bash
-oma dashboard terminal
-```
-
-次の情報を含むライブテーブルを表示します。
-- セッション ID と全体の状態
-- エージェントごとの状態（running、completed、failed）
-- ターン数
-- 進捗ファイルから取得した最新アクティビティ
-- 経過時間
-
-ダッシュボードは `.agents/state/memories/` を監視し、エージェントが進捗を書き込むと更新します。
-
-### Web ダッシュボード
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-機能は次のとおりです。
-- WebSocket によるリアルタイム更新
-- 接続が切れたときの自動再接続
-- 色分けされたエージェント状態
-- 進捗ファイルと結果ファイルからのアクティビティログストリーミング
-- セッション履歴
-
-### 推奨ターミナルレイアウト
-
-最適な可視性を得るには、3 つのターミナルを使います。
-
-| ターミナル | 実行するもの | 目的 |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | ライブモニタリング |
-| 2 | `oma agent spawn …` または `oma agent parallel …` | エージェントのスポーンコマンド |
-| 3 | テスト、ビルドログ、git | 検証と git 操作 |
-
 ### 個別エージェントの状態確認
 
 ```bash
@@ -273,7 +199,6 @@ oma agent status <session-id> <agent-id>
 
 セッション ID によって次が決まります。
 - エージェントが読み書きする実行単位のメモリファイル（`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`、`result-{agentId}-{taskId}-{runId}-{sessionId}.md`）
-- ダッシュボードの監視対象
 - 最終レポートでの結果のグループ化
 
 ---
@@ -284,7 +209,7 @@ oma agent status <session-id> <agent-id>
 
 1. **API コントラクトを先に確定する。** `/plan` を実行してから実装エージェントをスポーンし、フロントエンドとバックエンドがエンドポイント、リクエスト/レスポンススキーマ、エラー形式について合意できるようにします。
 
-2. **機能ごとに 1 つのセッション ID を使う。** これでエージェントの出力がまとまり、ダッシュボードで追跡しやすくなります。
+2. **機能ごとに 1 つのセッション ID を使う。** これでエージェントの出力がまとまります。
 
 3. **別々のワークスペースを割り当てる。** 常に `-w` を使ってエージェントを分離します。
    ```bash
@@ -292,7 +217,7 @@ oma agent status <session-id> <agent-id>
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **積極的にモニタリングする。** ダッシュボードを開いて問題を早く見つけます。失敗したエージェントを長時間放置するとターンを消費します。
+4. **積極的にモニタリングする。** `oma agent status` を確認して問題を早く見つけます。失敗したエージェントを長時間放置するとターンを消費します。
 
 5. **実装後に QA を実行する。** すべての実装エージェントが完了してから、QA エージェントを順番にスポーンします。
    ```bash
@@ -348,18 +273,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-エージェントが作業している間は、2 つ目のターミナルでダッシュボードを実行します。ダッシュボードは Ctrl+C を押すまで動き続けるため、スポーンコマンドと同じシェルに貼り付けないでください。
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## 関連項目
 
 - [エージェントの結果と再開](../guide/agent-results-and-resume.md)：受領記録、申告、`oma agent resume`
-- [ダッシュボード監視](../guide/dashboard-monitoring.md)
 - [マルチエージェントプロジェクトガイド](../guide/multi-agent-project.md)
 - [エージェント別モデル](../guide/per-agent-models.md)
 - [/work ワークフロー](./workflows.md#work)

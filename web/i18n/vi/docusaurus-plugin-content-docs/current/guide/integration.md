@@ -347,22 +347,6 @@ git clean -fd .agents/ .claude/ .serena/
 
 ---
 
-## Thiết lập dashboard
-
-Sau cài đặt có thể bật theo dõi thời gian thực. Xem [Dashboard Monitoring guide](/docs/guide/dashboard-monitoring) để biết chi tiết.
-
-Thiết lập nhanh:
-
-```bash
-# Terminal dashboard (watches .agents/state/memories/ for changes)
-oma dashboard terminal
-
-# Web dashboard (browser-based; OMA prints a tokenized loopback URL)
-oma dashboard web
-```
-
----
-
 ## Installer làm gì bên trong
 
 Khi chạy `oma`, tức command install, các bước là:

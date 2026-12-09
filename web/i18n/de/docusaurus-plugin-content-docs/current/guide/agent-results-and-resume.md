@@ -22,7 +22,7 @@ Verwenden Sie diesen Lebenszyklus direkt, wenn Sie einen nativen Agenten ausfüh
 | 6. Abschließen | `oma agent finish RUN_ID CLAIM_PATH` | Endstatus | `status` |
 | 7. Wiederherstellen | `oma agent resume SESSION_ID --dry-run`, danach ohne `--dry-run` | Wiederherstellungs-Checkpoint und Sitzungs-Lease | Status pro Aufgabe |
 
-`oma agent spawn` und `oma agent parallel` führen die Schritte 2 und 6 für Sie aus: Der übergeordnete Prozess startet den Lauf und finalisiert ihn, wenn das Kind endet.
+`oma agent spawn` führt die Schritte 2 und 6 für Sie aus: Der übergeordnete Prozess startet den Lauf und finalisiert ihn, wenn das Kind endet.
 
 ```mermaid
 flowchart TD
@@ -169,7 +169,7 @@ Der Finish-Befehl prüft die Ergebnisdeklaration, den aktuellen Vertrag, die akt
 
 ## Verhalten bei Spawns und nativen Läufen
 
-`oma agent spawn` und `oma agent parallel` erzeugen einen Lauf, injizieren Laufidentität und Ergebnisanweisungen in den Kinder-Prompt und lassen den übergeordneten Prozess den Exit-Code des Kindes erfassen. Ein Kind schreibt seine Ergebnisdeklaration und meldet seine Artefakte; der übergeordnete Prozess finalisiert den verwalteten Ausführungsbeleg. Ein schreibgeschütztes Kind gibt eine Zeile `OMA_RESULT_JSON: {...}` zurück; der übergeordnete Prozess speichert sie, und die Erklärung zu `verificationSkipped` bleibt von der ausführbaren Prüfung getrennt.
+`oma agent spawn` erzeugt einen Lauf, injiziert Laufidentität und Ergebnisanweisungen in den Kinder-Prompt und lässt den übergeordneten Prozess den Exit-Code des Kindes erfassen. Ein Kind schreibt seine Ergebnisdeklaration und meldet seine Artefakte; der übergeordnete Prozess finalisiert den verwalteten Ausführungsbeleg. Ein schreibgeschütztes Kind gibt eine Zeile `OMA_RESULT_JSON: {...}` zurück; der übergeordnete Prozess speichert sie, und die Erklärung zu `verificationSkipped` bleibt von der ausführbaren Prüfung getrennt.
 
 Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `.agents/state/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg.
 
@@ -225,6 +225,5 @@ Das Fortsetzen startet einen neuen Versuch; die unterbrochene Modellunterhaltung
 ## Nächste Schritte
 
 - Fehlermeldungen von `begin`, `verify`, `finish` und `resume`: [Fehlerbehebung](./troubleshooting.md#find-your-error)
-- Parse-Fehler, fehlende Vendor-Tools, Dashboard-Zustand, Zeitpläne und veraltete Evaluierungsdaten: [Fehlerbehebung](./troubleshooting.md)
-- Verwaltete Läufe während der Arbeit beobachten: [Dashboard-Überwachung](./dashboard-monitoring.md)
+- Parse-Fehler, fehlende Vendor-Tools, Zeitpläne und veraltete Evaluierungsdaten: [Fehlerbehebung](./troubleshooting.md)
 - Pläne mit Aufgabenverträgen definieren: [Multi-Agenten-Projekte](./multi-agent-project.md)

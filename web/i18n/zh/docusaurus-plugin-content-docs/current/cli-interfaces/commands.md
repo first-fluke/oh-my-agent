@@ -31,7 +31,7 @@ sidebar_label: CLI 命令
 | 计划重复运行的智能体 | `oma schedule create backend "<task>" --every 2h --dry-run` | 解析出的 cron 表达式；在去掉 `--dry-run` 重新运行之前，不会注册任何内容。 |
 | 检查技能或 harness 质量 | `oma skill lint` 或 `oma skill audit` | 离线报告；在运行任何会调用模型的命令之前，请先参阅[选择技能或 harness 命令](#choosing-a-skill-or-harness-command)。 |
 
-下面的规范名称来自 `oma describe`。只接受这些以空格分隔的路径：旧写法（例如 `slide new`、`slide viewer`、`image list-vendors`、`video list-providers`）、冒号形式（例如 `agent:parallel`）以及简称 `viz`、`s` 和 `img`，都会以 `Unknown command` 或 `Unexpected argument` 失败。参见[别名与已移除的写法](#aliases)。
+下面的规范名称来自 `oma describe`。只接受这些以空格分隔的路径：旧写法（例如 `slide new`、`slide viewer`、`image list-vendors`、`video list-providers`）、冒号形式（例如 `agent:spawn`）以及简称 `viz`、`s` 和 `img`，都会以 `Unknown command` 或 `Unexpected argument` 失败。参见[别名与已移除的写法](#aliases)。
 
 ## 当前命令范围 {#current-command-surface}
 
@@ -70,19 +70,18 @@ sidebar_label: CLI 命令
 | `diagram` | `diagram`, `diagram resolve`, `diagram update`, `diagram archify` |
 | `help` | `help` |
 | `version` | `version` |
-| `dashboard` | `dashboard`, `dashboard terminal`, `dashboard web` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
 | `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
-| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent parallel`, `agent review` |
+| `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
 | `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-其他 OMA 进程会调用几个内部入口点（`agent parallel-supervisor`、`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
+其他 OMA 进程会调用几个内部入口点（`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
 
 当命令把剩余参数交给其他工具时，注册表会有意不限定它的选项。`market run` 和 `diagram archify` 就属于这种情况；在执行会修改状态或访问网络的操作之前，请先阅读解析出的上游工具帮助。
 
@@ -309,53 +308,6 @@ oma link opencode --global
 ---
 
 ## 监控与指标 {#monitoring--metrics}
-
-### dashboard terminal（终端仪表盘） {#dashboard}
-
-启动终端仪表盘，实时监控智能体。
-
-```text
-oma dashboard terminal [--project-root <path>]
-```
-
-监视 `<project>/.agents/state/memories/`，其中项目由 `--project-root` 指定（默认为当前目录）。不会自动回退到旧版 `.serena/memories/` 路径。用方框绘制字符渲染界面，显示会话状态、智能体表格和活动动态。每次文件变更都会刷新。按 `Ctrl+C` 退出。
-
-可以用 `MEMORIES_DIR` 环境变量覆盖记忆目录。
-
-**示例**：
-```bash
-# Standard usage
-oma dashboard terminal
-
-# Custom memories directory
-MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard terminal
-```
-
-### dashboard web（Web 仪表盘） {#dashboard-web}
-
-启动 Web 仪表盘。
-
-```text
-oma dashboard web [--project-root <path>]
-```
-
-在 `http://127.0.0.1:9847` 上启动 HTTP 服务器，并通过 WebSocket 连接推送实时更新。在浏览器中打开打印出的 URL 即可查看仪表盘。
-
-**环境变量**：
-
-| 变量 | 默认 | 说明 |
-|:---------|:--------|:-----------|
-| `DASHBOARD_PORT` | `9847` | HTTP/WebSocket 服务器的端口 |
-| `MEMORIES_DIR` | `<project-root>/.agents/state/memories` | 记忆目录的路径；优先于 `--project-root` |
-
-**示例**：
-```bash
-# Standard usage
-oma dashboard web
-
-# Custom port
-DASHBOARD_PORT=8080 oma dashboard web
-```
 
 ### stats（统计） {#stats}
 
@@ -651,62 +603,6 @@ oma agent status session-20260324-143000 backend frontend
 
 # Check another project
 oma agent status session-20260324-143000 qa --project-root /path/to/project
-```
-
-### agent parallel（并行智能体） {#agent-parallel}
-
-并行运行多个子智能体。
-
-```text
-oma agent parallel [tasks...] [--session-id <id>] [--vendor <vendor>] [-i, --inline] [--no-wait]
-```
-
-**参数**：
-
-| 参数 | 必填 | 说明 |
-|:---------|:---------|:-----------|
-| `tasks` | 是 | YAML 任务文件路径，或内联任务规格（需配合 `--inline`） |
-
-**选项**：
-
-| 标志 | 说明 |
-|:-----|:-----------|
-| `--session-id <id>` | 将结果绑定到已有会话；YAML 中的 `id` 值会成为任务 ID |
-| `--vendor <vendor>` | 为所有智能体覆盖 CLI 供应商 |
-| `-i, --inline` | 内联模式：以 `agent:task[:workspace]` 参数形式指定任务 |
-| `--no-wait` | 后台模式（启动智能体后立即返回） |
-
-**YAML 任务文件格式**：
-```yaml
-tasks:
-  - id: user-api        # optional task ID
-    agent: backend
-    task: "Implement user API"
-    workspace: ./api    # optional, auto-detected if omitted
-  - agent: frontend
-    task: "Build user dashboard"
-    workspace: ./web
-```
-
-`id`、`agent`、`task` 和 `workspace` 属于同一个列表项，因此要缩进到 `-` 之下。
-
-**内联任务格式**：`agent:task` 或 `agent:task:workspace`（workspace 必须是 `.`，或以 `./` 或 `/` 开头）。
-
-**结果目录**：`<project-root>/.agents/results/parallel-<timestamp>-<id>/` 包含每个智能体的日志文件。
-
-**示例**：
-```bash
-# From YAML file
-oma agent parallel tasks.yaml
-
-# Inline mode
-oma agent parallel --inline "backend:Implement auth API:./api" "frontend:Build login:./web"
-
-# Background mode (no wait)
-oma agent parallel tasks.yaml --no-wait
-
-# Override vendor for all agents
-oma agent parallel tasks.yaml --vendor claude
 ```
 
 ### agent review（智能体审查） {#agent-review}
@@ -1669,7 +1565,7 @@ oma describe
 oma describe "agent spawn"
 
 # Describe a subcommand
-oma describe "agent parallel"
+oma describe "agent status"
 ```
 
 ---
@@ -1834,7 +1730,7 @@ oma agent finish "<run-id>" "<claim-path>"
 oma agent resume "$SESSION_ID" --dry-run
 ```
 
-`agent context` 加载按图选出的上下文；`begin` 启动一次运行，并打印生成的运行 ID 和声明文件路径；`verify` 接收这个运行 ID，执行固定的检查（`--required`）、用 `--affected` 缩小检查范围，或者运行 `--` 之后的命令并记录其退出码；`finish` 接收运行 ID 和声明文件路径。`agent resume <session-id> --dry-run` 报告已就绪和可复用的任务，`agent resume <session-id> --max-attempts <n>`（默认 `3`）只重试计划允许的任务。`agent verify` 和 `agent resume` 接受 `--project-root <path>`，用于指定其他项目。计划和声明的结构参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn`、`agent parallel` 或 `agent review`。
+`agent context` 加载按图选出的上下文；`begin` 启动一次运行，并打印生成的运行 ID 和声明文件路径；`verify` 接收这个运行 ID，执行固定的检查（`--required`）、用 `--affected` 缩小检查范围，或者运行 `--` 之后的命令并记录其退出码；`finish` 接收运行 ID 和声明文件路径。`agent resume <session-id> --dry-run` 报告已就绪和可复用的任务，`agent resume <session-id> --max-attempts <n>`（默认 `3`）只重试计划允许的任务。`agent verify` 和 `agent resume` 接受 `--project-root <path>`，用于指定其他项目。计划和声明的结构参见[智能体结果与恢复](../guide/agent-results-and-resume.md)。这些命令服务于 OMA 执行契约；普通的用户工作可以改用 `agent spawn` 或 `agent review`。
 
 ### memory（记忆） {#memory}
 
@@ -2205,14 +2101,14 @@ oma version
 
 | 症状 | 原因 | 修复 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 使用了简称（`viz`、`s`、`img`）、冒号写法（`agent:parallel`、`memory:init`），或复数形式 `skills audit` / `lint` / `eval` / `opt` | 使用[别名与已移除的写法](#aliases)中的规范路径 |
+| `Unknown command: ... Use oma --help.` | 使用了简称（`viz`、`s`、`img`）、冒号写法（`agent:spawn`、`memory:init`），或复数形式 `skills audit` / `lint` / `eval` / `opt` | 使用[别名与已移除的写法](#aliases)中的规范路径 |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | 使用了已重命名的子命令，例如 `vault rm`、`search api <url>` 或 `verify backend` | `vault delete`、`search api fetch <url>`、`verify agent backend` |
 | `Removed option -r. Use --project-root.`（还有 `--root`、`--session`、`--timeout-minutes`、`--max-age-days`） | 选项已重命名 | 使用消息中打印的写法：`--project-root`、`--session-id`、`--timeout`、`--expires-after` 或 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` 或 `--max-age` 等时长选项收到了不带单位的数字 | 加上单位，例如 `30d` |
 | `Interval was rounded. Review with --dry-run, then re-run with --accept-rounded to register it.` | `--every` 的值无法精确表示为 cron 步长 | 先用 `--dry-run` 预览，再加上 `--accept-rounded`，或改用 `--cron` |
 | `Nothing to set: pass at least one of --gate, --budget-minutes, --description` | 运行 `oma goal set` 时没有提供契约 | 加上 `--gate`、`--budget-minutes` 或 `--description` |
 
-安装、供应商、钩子、仪表盘和计划任务方面的问题，请参阅[故障排除指南](../guide/troubleshooting.md)。
+安装、供应商、钩子和计划任务方面的问题，请参阅[故障排除指南](../guide/troubleshooting.md)。
 
 ---
 
@@ -2221,8 +2117,7 @@ oma version
 | 变量 | 说明 | 使用方 |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | 设为 `json` 时，默认输出 JSON；显式传入 `--output text` 时以它为准 | 使用共享 `--json` / `--output` 选项的命令 |
-| `DASHBOARD_PORT` | Web 仪表盘的端口 | `dashboard web` |
-| `MEMORIES_DIR` | 覆盖记忆目录路径 | `dashboard terminal`、`dashboard web` |
+| `MEMORIES_DIR` | 覆盖记忆目录路径 | `agent status`、`recap --graph`、`state trajectory --open` |
 | `OMA_BRIDGE_URL` | 让 `oma bridge` 连接到调用方自行管理的 Serena 端点，作用与 `url` 参数相同 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | 调低由 `oma goal set --gate` 设置的 25 秒停止关卡预算 | 持久化模式的 Stop 钩子 |
 | `OMA_HOOK_DEDUP` | 设置为 `0` 可禁用 `oma hook run` 中的重复投递抑制。 | `hook run` |
@@ -2241,7 +2136,7 @@ oma version
 | 旧写法 | 改用 |
 |:-------------|:----|
 | `viz`、`s`、`img`、`vid`、`sl` | `visualize`、`search`、`image`、`video`、`slide` |
-| 冒号形式，例如 `agent:parallel`、`memory:init`、`schedule:add` | `agent parallel`、`memory init`、`schedule create` |
+| 冒号形式，例如 `agent:spawn`、`memory:init`、`schedule:add` | `agent spawn`、`memory init`、`schedule create` |
 | `skills audit`、`skills lint`、`skills eval`、`skills opt`、`skills matrix` | `skill audit`、`skill lint`、`skill eval`、`skill optimize`、`skill matrix` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |

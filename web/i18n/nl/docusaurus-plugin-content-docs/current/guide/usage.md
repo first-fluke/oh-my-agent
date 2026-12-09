@@ -1,7 +1,7 @@
 ---
 title: Gebruiksgids
 sidebar_label: OMA gebruiken
-description: Gebruiksgids voor OMA met taakselectie vanuit de lezer, voorbeelden voor single-skill- en multi-domeintaken, workflows, autodetectie, de skillpakketten, parallelle CLI-uitvoering, dashboards, defaults en herstel.
+description: Gebruiksgids voor OMA met taakselectie vanuit de lezer, voorbeelden voor single-skill- en multi-domeintaken, workflows, autodetectie, de skillpakketten, parallelle CLI-uitvoering, defaults en herstel.
 ---
 
 # oh-my-agent gebruiken
@@ -22,7 +22,6 @@ Voor single-domaintaken is geen speciale syntax nodig. Gebruik de [gids voor ski
 | Eén wijziging in één domein | Een gewone prompt (skillroutering) | [Eén skill](./single-skill.md) |
 | Een feature over API, UI, mobile of database | `/work` | [Multi-agentprojecten](./multi-agent-project.md) |
 | Een bug met een foutmelding | `/debug` plus de fout en reproductiestappen | [Bugs oplossen](./bug-fixing.md) |
-| Agenten volgen terwijl ze draaien | `oma dashboard terminal` | [Dashboardmonitoring](./dashboard-monitoring.md) |
 | Agentresultaten auditen of hervatten | `oma agent resume SESSION_ID --dry-run` | [Resultaten en hervatten](./agent-results-and-resume.md) |
 | OMA-documenten vinden of migreren | `oma docs migrate --dry-run` | [Artefactindeling](./artifact-layout.md) |
 | Er is iets misgegaan | `oma doctor --json` | [Probleemoplossing](./troubleshooting.md) |
@@ -175,10 +174,6 @@ wait
 
 # After editing .agents/agents/ or workflows, regenerate vendor-native files
 oma link claude codex antigravity
-
-# Monitor while agents work (separate terminal)
-oma dashboard terminal        # Terminal UI with live table
-oma dashboard web             # Web UI; prints http://127.0.0.1:9847/
 
 # After implementation, run QA
 oma agent spawn qa "Review notification feature across all platforms" session-notif-01
@@ -334,26 +329,6 @@ De `all`-preset van de installer volgt de live registry. De tabel groepeert elke
 
 ---
 
-## Dashboard instellen
-
-```bash
-oma dashboard terminal   # live table in this terminal; Ctrl+C to exit
-oma dashboard web        # prints http://127.0.0.1:9847/; open it in a browser
-```
-
-Beide commando's bewaken `.agents/state/memories/` op voortgang en `.agents/results/` op `result-*.md`-rapporten onder de huidige directory. Geef `--project-root <path>` mee om een ander project te bewaken. `MEMORIES_DIR` houdt het dashboard op die ene aangepaste map. De agenttabel heeft vier kolommen:
-
-| Kolom | Bron |
-|--------|--------|
-| Agent | `task-board.md`, of agentnamen die in geheugenbestanden zijn gevonden |
-| Status | Terminalsymbolen: ● running (groen), ✓ completed (cyaan), ✗ failed (rood), ○ blocked (geel), ◌ pending (gedimd) |
-| Turn | `turn: N` in het `progress-<agent>*.md`-bestand van de agent |
-| Task | Taaktekst uit het task board of het bestand van de agent |
-
-Onder de tabel tonen beide dashboards de laatste activiteit uit de vijf meest recent gewijzigde geheugenbestanden. Indelingen, databronnen en herstelstappen staan in [Dashboardmonitoring](./dashboard-monitoring.md).
-
----
-
 ## Kernconcepten uitgelegd
 
 ### Progressieve onthulling
@@ -404,7 +379,7 @@ De vlag `-w` bij `agent spawn` isoleert een agent in een specifieke directory. D
 
 3. **Leg API-contracten vast vóór implementatieagenten spawnen.** Draai eerst `/plan`, zodat frontend- en backendagenten dezelfde endpointvormen gebruiken.
 
-4. **Monitor actief.** Open een dashboardterminal om falende agenten vroeg te zien, in plaats van problemen pas na voltooiing van alle agenten te ontdekken.
+4. **Monitor actief.** Controleer `oma agent status` om falende agenten vroeg te zien, in plaats van problemen pas na voltooiing van alle agenten te ontdekken.
 
 5. **Itereer met respawns.** Als output niet klopt, spawn je opnieuw met de oorspronkelijke taak plus correctiecontext. Begin niet opnieuw vanaf nul.
 
@@ -429,8 +404,6 @@ Veelvoorkomende problemen staan hieronder. Zie [Probleemoplossing](./troubleshoo
 | Skills worden niet gedetecteerd in de IDE | `.agents/skills/` ontbreekt of bevat geen `SKILL.md`-bestanden | Draai de installer (`bunx oh-my-agent@latest`), controleer symlinks in `.claude/skills/` en start de IDE opnieuw |
 | CLI niet gevonden bij spawnen | Geselecteerde AI-CLI is niet geïnstalleerd of staat niet op `PATH` | Draai `which <selected-cli>` (bijvoorbeeld `claude`, `codex`, `agy`, `qwen` of `kiro-cli`), open een nieuwe shell of installeer volgens de installatiegids |
 | Agenten produceren conflicterende code | Geen werkruimte-isolatie | Gebruik aparte werkruimtes: `-w ./apps/api`, `-w ./apps/web` |
-| Dashboard toont "No agents detected yet" | Agenten hebben nog niet naar geheugen geschreven, of het dashboard bewaakt een andere directory | Wacht op het eerste progressbestand; draai vanuit de projectroot of geef `--project-root <path>` mee |
-| `oma dashboard web` stopt met "port 9847 is already in use" | Een ander proces bezet de poort | `DASHBOARD_PORT=8080 oma dashboard web` |
 | QA-rapport heeft 50+ issues | Normaal bij een eerste review van grote codebases | Richt je eerst op CRITICAL en HIGH. Documenteer MEDIUM/LOW voor latere sprints |
 | Een persistente modus start terwijl je alleen de naam noemde | De prompt noemt `oma-mode`, `ultrawork` of `work mode` buiten een vraag of codeblok | Zeg "workflow done" om de modus vrij te geven. Meld false triggers ter verbetering |
 | Persistente workflow stopt niet | Statusbestand bestaat nog | Zeg "workflow done" in de chat, of verwijder het statusbestand handmatig uit `.agents/state/` |
@@ -446,7 +419,6 @@ Veelvoorkomende problemen staan hieronder. Zie [Probleemoplossing](./troubleshoo
 - Eén wijziging in één domein: [Eén skill](./single-skill.md)
 - Een feature over meerdere domeinen: [Multi-agentprojecten](./multi-agent-project.md)
 - Een bug met een foutmelding: [Bugs oplossen](./bug-fixing.md)
-- Een run volgen: [Dashboardmonitoring](./dashboard-monitoring.md)
 - Agentresultaten auditen of hervatten: [Resultaten en hervatten](./agent-results-and-resume.md)
 - OMA-documenten vinden of migreren: [Artefactindeling](./artifact-layout.md)
 - Er is iets misgegaan: [Probleemoplossing](./troubleshooting.md)

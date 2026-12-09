@@ -188,7 +188,7 @@ claude plugin install oma-frontend@oh-my-agent
 
 ## 方法3: グローバルインストール {#method-3-global-install}
 
-ダッシュボード、エージェントのスポーン、診断など CLI レベルで使う場合は、oh-my-agent をグローバルにインストールします。
+エージェントのスポーン、診断など CLI レベルで使う場合は、oh-my-agent をグローバルにインストールします。
 
 :::note
 この節では `oma` コマンドをインストールします。`oma install --global` とは別物です。`oma install --global` は、スキル、ワークフロー、ルールを OMA のグローバルホーム（`~/.oma/.agents/`）にインストールし、すべてのプロジェクトで使えるようにします。[グローバルインストール](../guide/global-install.md)を参照してください。
@@ -213,10 +213,7 @@ npm install --global oh-my-agent
 ```bash
 oma doctor # Health check
 oma doctor --profile # Show resolved model/CLI per dispatch role
-oma dashboard terminal # Terminal monitoring
-oma dashboard web # Web dashboard at http://127.0.0.1:9847
 oma agent spawn # Spawn agents from terminal
-oma agent parallel # Parallel agent execution
 oma agent status # Check agent status
 oma agent review # Code review via an external CLI
 oma docs verify # Check documentation references

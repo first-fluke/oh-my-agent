@@ -93,40 +93,6 @@ oma agent spawn qa "Review all implementations for security and accessibility" s
 
 ---
 
-## oma agent parallel：内联并行模式 {#agentparallel-inline-parallel-mode}
-
-要使用更简洁的语法，并自动处理后台进程管理：
-
-### 语法 {#syntax}
-
-```bash
-oma agent parallel --inline "<agent1>:<prompt1>" "<agent2>:<prompt2>" [options]
-```
-
-### 示例 {#examples-1}
-
-```bash
-# Basic parallel execution
-oma agent parallel --inline \
-  "backend:Implement auth API" \
-  "frontend:Build login form" \
-  "mobile:Auth screens"
-
-# With no-wait (fire and forget)
-oma agent parallel --inline "backend:Auth API" "frontend:Login form" --no-wait
-
-# All agents share the same session automatically
-oma agent parallel --inline \
-  "backend:JWT auth with refresh tokens" \
-  "frontend:Login form with email validation" \
-  "db:User schema with soft delete and audit trail" \
-  --session-id session-auth-01
-```
-
-`--inline` 标志会解析每个 `agent:task` 参数。如果任务需要指定工作区，可添加第三个以冒号分隔的路径（`agent:task:workspace`）。不使用 `--inline` 时，传入包含 `{tasks: [{id?, agent, task, workspace?}]}` 的 YAML 任务文件。`--session-id` 会将结果绑定到已有会话，以及 YAML 文件中的任务 ID。
-
----
-
 ## 多 CLI 配置 {#multi-cli-configuration}
 
 oh-my-agent 通过 `.agents/oma-config.yaml` 中的 `model_preset` 将每个智能体路由到适当的 CLI。选择正在使用的供应商对应的内置预设，也可以单独覆盖智能体。
@@ -169,7 +135,6 @@ agents:
 | 调度 | 供应商匹配时使用原生子智能体，否则使用 `oma agent spawn` | 每个智能体都是一个 Orca worker：`orca orchestration worker-start --agent <vendor>`，配置固定了模型时带上 `--model` 和 `--effort`。Orca 已安装的任何供应商都可以运行角色 |
 | 任务状态 | `task-board-*.md` 和 `progress-*.md` 文件 | 用 `orca orchestration task-create --deps` 创建的 Orca Task |
 | 等待 | 完成通知，或轮询 `oma agent status` 和进度文件 | 协调者结束本轮；worker 发送 `worker_done` 或提问时，Orca 会唤醒它。不轮询 |
-| 实时视图 | `oma dashboard` | Orca 自己的 worker 列表 |
 | 证据 | `oma agent begin`/`verify`/`finish` 回执 | 不变。每个 worker 自己运行这些命令，回执记录该 worker 的供应商 |
 | 只读审查者 | `oma agent spawn --read-only` | 仅靠指令：worker 的 spec 写明“do not edit files” |
 | 成本和时间上限 | `session.quota_cap`、`session.execution` | 不适用。两者都只统计 `oma agent spawn` 运行 |
@@ -213,45 +178,6 @@ Agent(subagent_type="frontend-engineer", prompt="...", run_in_background=true)
 
 ## 监控智能体 {#monitoring-agents}
 
-### 终端仪表板 {#terminal-dashboard}
-
-```bash
-oma dashboard terminal
-```
-
-显示实时表格，包括：
-- 会话 ID 和整体状态
-- 每个智能体的状态（running、completed、failed）
-- 回合数
-- 进度文件中的最新活动
-- 已用时间
-
-仪表板监控 `.agents/state/memories/`，实时显示更新，并在智能体写入进度时刷新。
-
-### Web 仪表板 {#web-dashboard}
-
-```bash
-oma dashboard web
-# Serves the dashboard at http://127.0.0.1:9847
-```
-
-功能：
-- 通过 WebSocket 实时更新
-- 连接断开后自动重连
-- 带颜色的智能体状态指示器
-- 从进度和结果文件流式传输活动日志
-- 会话历史
-
-### 推荐终端布局 {#recommended-terminal-layout}
-
-使用 3 个终端以获得最佳可见性：
-
-| 终端 | 运行 | 用途 |
-|----------|-----|---------|
-| 1 | `oma dashboard terminal` | 实时监控 |
-| 2 | `oma agent spawn …` 或 `oma agent parallel …` | 智能体启动命令 |
-| 3 | 测试、构建日志、git | 验证和 git 操作 |
-
 ### 检查单个智能体状态 {#checking-individual-agent-status}
 
 ```bash
@@ -274,7 +200,6 @@ oma agent status <session-id> <agent-id>
 会话 ID 决定：
 
 - 智能体读写哪些运行范围内的记忆文件（`progress-{agentId}-{taskId}-{runId}-{sessionId}.md`、`result-{agentId}-{taskId}-{runId}-{sessionId}.md`）
-- 仪表板监控什么
 - 最终报告如何归组结果
 
 ---
@@ -285,7 +210,7 @@ oma agent status <session-id> <agent-id>
 
 1. **先锁定 API 契约**。启动实现智能体前运行 `/plan`，让前端和后端智能体对端点、请求与响应模式以及错误格式达成一致。
 
-2. **每个功能使用一个会话 ID**。这样可以让智能体输出和仪表板监控保持一致。
+2. **每个功能使用一个会话 ID**。这样可以让智能体输出归在一起。
 
 3. **分配独立工作区**。始终使用 `-w` 隔离智能体：
    ```bash
@@ -293,7 +218,7 @@ oma agent status <session-id> <agent-id>
    oma agent spawn frontend "task" session-01 -w ./apps/web &
    ```
 
-4. **主动监控**。打开仪表板终端，尽早发现问题。未被及时发现的失败智能体会浪费回合。
+4. **主动监控**。查看 `oma agent status`，尽早发现问题。未被及时发现的失败智能体会浪费回合。
 
 5. **实现完成后运行 QA**。所有实现智能体结束后按顺序启动 QA 智能体：
    ```bash
@@ -349,18 +274,11 @@ oma agent spawn backend "Fix: QA found missing rate limiting on login endpoint a
 oma agent spawn qa "Re-review backend auth after fixes." session-auth-01
 ```
 
-在智能体工作期间，请在第二个终端中运行仪表板。它会一直运行，直到你按下 Ctrl+C，因此不要把它粘贴到运行启动命令的同一个 shell 中：
-
-```bash
-oma dashboard terminal
-```
-
 ---
 
 ## 另请参阅 {#see-also}
 
 - [智能体结果与恢复](../guide/agent-results-and-resume.md)：运行回执、声明和 `oma agent resume`
-- [仪表板监控](../guide/dashboard-monitoring.md)
 - [多智能体项目指南](../guide/multi-agent-project.md)
 - [按智能体选择模型](../guide/per-agent-models.md)
 - [/work 工作流](./workflows.md#work)

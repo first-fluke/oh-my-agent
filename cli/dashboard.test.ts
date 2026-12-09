@@ -371,9 +371,9 @@ describe("dashboard project directory", () => {
   });
 
   it("watches the given project, not a path taken from argv", async () => {
-    // `oma dashboard web` leaves the subcommand name at argv[3].
+    // `oma state trajectory --open` leaves the subcommand name at argv[3].
     const argv = process.argv;
-    process.argv = [argv[0] ?? "node", "cli.js", "dashboard", "web"];
+    process.argv = [argv[0] ?? "node", "cli.js", "state", "trajectory"];
     try {
       dashboard = startDashboard({ projectDir, port: 0 });
     } finally {
@@ -383,7 +383,9 @@ describe("dashboard project directory", () => {
       join(projectDir, ".agents", "state", "memories"),
     );
     expect(existsSync(dashboard.memoriesDir)).toBe(true);
-    expect(existsSync(join(process.cwd(), "web", ".agents"))).toBe(false);
+    expect(existsSync(join(process.cwd(), "trajectory", ".agents"))).toBe(
+      false,
+    );
     await dashboard.ready;
   });
 });
@@ -510,8 +512,8 @@ describe("dashboard bind failure", () => {
   });
 
   it("still fails loudly when the caller ignores ready", () => {
-    // `oma dashboard web` does not observe `ready`; the rejection must not be
-    // swallowed into a silent exit 0.
+    // A caller that does not observe `ready` must not turn the rejection into
+    // a silent exit 0.
     const dashboardModule = fileURLToPath(
       new URL("./dashboard.ts", import.meta.url),
     );

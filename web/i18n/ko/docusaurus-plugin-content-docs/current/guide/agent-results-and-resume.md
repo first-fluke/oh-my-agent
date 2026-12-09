@@ -22,7 +22,7 @@ OMA는 에이전트 결과를 단순한 프로세스 종료 코드가 아니라 
 | 6. 종료 | `oma agent finish RUN_ID CLAIM_PATH` | 최종 상태 | `status` |
 | 7. 복구 | `oma agent resume SESSION_ID --dry-run` 실행 후 `--dry-run` 없이 실행 | 복구 체크포인트와 세션 잠금 | 작업별 상태 |
 
-`oma agent spawn`과 `oma agent parallel`은 2단계와 6단계를 대신 수행합니다. 상위 프로세스가 실행을 시작하고, 자식이 종료되면 실행을 마무리합니다.
+`oma agent spawn`은 2단계와 6단계를 대신 수행합니다. 상위 프로세스가 실행을 시작하고, 자식이 종료되면 실행을 마무리합니다.
 
 ```mermaid
 flowchart TD
@@ -180,7 +180,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 ## 스폰 및 네이티브 동작
 
-`oma agent spawn`과 `oma agent parallel`은 실행을 만들고, 실행 식별자와 결과 지시를 자식 프롬프트에 주입한 뒤, 상위 프로세스가 자식 종료 코드를 수집하게 합니다. 자식은 `claim`과 산출물을 작성하고 상위 프로세스가 관리되는 실행 기록(`receipt`)을 마무리합니다. 읽기 전용 자식은 `OMA_RESULT_JSON: {...}` 한 줄을 반환하며, 상위 프로세스가 이를 저장합니다. `verificationSkipped` 설명은 실행 가능한 검증과 별도로 유지됩니다.
+`oma agent spawn`은 실행을 만들고, 실행 식별자와 결과 지시를 자식 프롬프트에 주입한 뒤, 상위 프로세스가 자식 종료 코드를 수집하게 합니다. 자식은 `claim`과 산출물을 작성하고 상위 프로세스가 관리되는 실행 기록(`receipt`)을 마무리합니다. 읽기 전용 자식은 `OMA_RESULT_JSON: {...}` 한 줄을 반환하며, 상위 프로세스가 이를 저장합니다. `verificationSkipped` 설명은 실행 가능한 검증과 별도로 유지됩니다.
 
 사람이 읽는 `.agents/results/` 결과 파일과 `.agents/state/memories/` 메모는 진행 상황을 파악하는 데 도움이 됩니다. 재사용과 재개에 사용되는 증거는 `.agents/state/agent-runs/`의 기계 판독용 실행 기록(`receipt`)입니다.
 
@@ -236,6 +236,5 @@ OMA는 `.agents/state/agent-resume/`에 복구 체크포인트를 쓰고 세션 
 ## 다음 단계
 
 - `begin`, `verify`, `finish`, `resume`의 오류 메시지: [문제 해결](./troubleshooting.md#find-your-error)
-- 구문 분석 오류, 벤더 도구 누락, 대시보드 상태, 스케줄, 오래된 평가 데이터: [문제 해결](./troubleshooting.md)
-- 관리되는 실행이 작업하는 동안 지켜보기: [대시보드 모니터링](./dashboard-monitoring.md)
+- 구문 분석 오류, 벤더 도구 누락, 스케줄, 오래된 평가 데이터: [문제 해결](./troubleshooting.md)
 - 작업 계약이 담긴 계획 정의하기: [멀티 에이전트 프로젝트](./multi-agent-project.md)

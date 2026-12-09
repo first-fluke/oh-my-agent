@@ -22,7 +22,7 @@ OMA рассматривает результат агента как небол
 | 6. Finish | `oma agent finish RUN_ID CLAIM_PATH` | Итоговый статус | `status` |
 | 7. Recover | `oma agent resume SESSION_ID --dry-run`, затем без `--dry-run` | Checkpoint восстановления и lease сессии | Статус каждой task |
 
-`oma agent spawn` и `oma agent parallel` выполняют шаги 2 и 6 за вас: parent-процесс начинает run и завершает его, когда child выходит.
+`oma agent spawn` выполняет шаги 2 и 6 за вас: parent-процесс начинает run и завершает его, когда child выходит.
 
 ```mermaid
 flowchart TD
@@ -183,7 +183,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 ## Поведение spawned и native run
 
-`oma agent spawn` и `oma agent parallel` создают run, внедряют в prompt child его identity и инструкции результата, а parent может получить exit code child. Child должен записать claim и сообщить artifact; parent завершает managed receipt. Read-only child возвращает одну строку `OMA_RESULT_JSON: {...}`; parent сохраняет её, а объяснение `verificationSkipped` остаётся отдельным от исполняемой проверки.
+`oma agent spawn` создаёт run, внедряет в prompt child его identity и инструкции результата, а parent может получить exit code child. Child должен записать claim и сообщить artifact; parent завершает managed receipt. Read-only child возвращает одну строку `OMA_RESULT_JSON: {...}`; parent сохраняет её, а объяснение `verificationSkipped` остаётся отдельным от исполняемой проверки.
 
 Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `.agents/state/agent-runs/` — evidence, используемый для повторного применения и возобновления.
 
@@ -239,6 +239,5 @@ OMA записывает checkpoint восстановления в `.agents/sta
 ## Дальнейшие шаги
 
 - Сообщения об ошибках `begin`, `verify`, `finish` и `resume`: [Устранение неполадок](./troubleshooting.md#find-your-error)
-- Ошибки разбора, отсутствие инструментов vendor, состояние dashboard, расписания и устаревшие данные evaluation: [Устранение неполадок](./troubleshooting.md)
-- Наблюдение за managed run во время работы: [Мониторинг через dashboard](./dashboard-monitoring.md)
+- Ошибки разбора, отсутствие инструментов vendor, расписания и устаревшие данные evaluation: [Устранение неполадок](./troubleshooting.md)
 - Определение планов с task contract: [Мультиагентные проекты](./multi-agent-project.md)

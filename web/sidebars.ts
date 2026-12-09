@@ -54,7 +54,6 @@ const sidebars: SidebarsConfig = {
         "guide/multi-agent-project",
         "guide/bug-fixing",
         "guide/agent-results-and-resume",
-        "guide/dashboard-monitoring",
         "guide/troubleshooting",
       ],
     },

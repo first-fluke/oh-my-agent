@@ -348,7 +348,7 @@ session:
     timeout_seconds: 1800
 ```
 
-Como alternativa, defina `deadline` como um timestamp ISO com fuso horário. Os comandos `oma agent spawn`, `parallel`, `review`, `resume`, `begin` e `verify` também aceitam `--timeout-seconds` ou `--deadline`. O deadline mais cedo persiste entre novas tentativas e retomadas; a preparação e as verificações consomem o mesmo orçamento. Cancelamento ou timeout bloqueia a execução seguinte dessa sessão. Agentes nativos do vendor, workers do Orca e jobs de shell fora da CLI gerenciada precisam dos controles do próprio host. Consulte [Orçamento de execução da sessão](/docs/guide/configuration-reference#session-execution-budget) para o escopo e a retenção de artefatos.
+Como alternativa, defina `deadline` como um timestamp ISO com fuso horário. Os comandos `oma agent spawn`, `review`, `resume`, `begin` e `verify` também aceitam `--timeout-seconds` ou `--deadline`. O deadline mais cedo persiste entre novas tentativas e retomadas; a preparação e as verificações consomem o mesmo orçamento. Cancelamento ou timeout bloqueia a execução seguinte dessa sessão. Agentes nativos do vendor, workers do Orca e jobs de shell fora da CLI gerenciada precisam dos controles do próprio host. Consulte [Orçamento de execução da sessão](/docs/guide/configuration-reference#session-execution-budget) para o escopo e a retenção de artefatos.
 
 ---
 

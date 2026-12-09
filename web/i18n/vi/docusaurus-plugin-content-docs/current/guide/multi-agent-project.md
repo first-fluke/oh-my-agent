@@ -78,7 +78,6 @@ Lệnh `agent spawn` là cơ chế cấp thấp mà workflow gọi nội bộ. B
 oma agent spawn backend "Implement user auth API with JWT" session-20260324-143000 -w ./api
 ```
 
-
 **Toàn bộ flag** (`oma agent spawn --help`):
 
 | Flag | Mô tả |
@@ -183,7 +182,6 @@ Luôn có thể dùng:
 oma agent spawn frontend "Build landing page" session-id -w ./packages/web-app
 ```
 
-
 ---
 
 ## Quy tắc contract-first
@@ -247,58 +245,6 @@ oma agent spawn frontend "Build user dashboard with React" session-20260324-1430
 # Spawn from a prompt file
 oma agent spawn backend ./prompts/auth-api.md session-20260324-143000 -w ./api
 ```
-
-
-### Thực thi song song qua agent parallel
-
-Dùng file task YAML:
-
-```yaml
-# tasks.yaml
-tasks:
-  - agent: backend
-    task: "Implement user authentication API with JWT tokens"
-    workspace: ./api
-  - agent: frontend
-    task: "Build login page and auth flow UI"
-    workspace: ./web
-  - agent: mobile
-    task: "Implement mobile auth screens with biometric support"
-    workspace: ./mobile
-```
-
-
-```bash
-oma agent parallel tasks.yaml
-```
-
-
-Dùng inline mode:
-
-```bash
-oma agent parallel --inline \
-  "backend:Implement user auth API:./api" \
-  "frontend:Build login page:./web" \
-  "mobile:Implement auth screens:./mobile"
-```
-
-
-Chế độ background, không chờ:
-
-```bash
-oma agent parallel tasks.yaml --no-wait
-# Returns immediately, results written to .agents/results/parallel-{timestamp}/
-```
-
-
-Với override vendor:
-
-```bash
-oma agent parallel tasks.yaml --vendor claude
-```
-
-
----
 
 ## Anti-pattern cần tránh
 
@@ -366,7 +312,6 @@ Dự án nhiều agent hoàn thành khi:
 
 ## Bước tiếp theo
 
-- Theo dõi run: [Dashboard Monitoring](./dashboard-monitoring.md)
 - Audit hoặc resume kết quả: [Result và Resume](./agent-results-and-resume.md)
 - Có lỗi xảy ra: [Khắc phục sự cố](./troubleshooting.md)
 - Pin vendor và model cho từng agent: [Cấu hình model theo từng agent](./per-agent-models.md)
