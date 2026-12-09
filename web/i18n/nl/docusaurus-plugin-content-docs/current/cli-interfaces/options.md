@@ -171,7 +171,7 @@ Gebruik `select(.supportsDryRun? == true)` op dezelfde manier om commando's met 
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` selecteert een van de tien [benoemde skillpresets](../getting-started/installation.md#presets) en heeft voorrang op de interactieve skillvraag en op de standaard `all` bij onbeheerde installatie. Onbekende namen, lege waarden en `custom` mislukken vóór de installatie; een individuele selectie maak je in het interactieve Custom-menu. Presets selecteren skills en laten de gedeelde bestanden van de runtime, workflow- en agentdefinities, hooks, providers en behouden skills intact. Zie [Kies een setup](../getting-started/choose-setup.md) om instructies tijdelijk voor één skill te laden.
+`--preset` selecteert een installatiepreset uit [Presets](../getting-started/installation.md#presets): een rolpakket (`all`, `engineer`, `researcher`, `marketing`) of een oudere naam die alleen skills betreft (`fullstack`, `frontend`, `research`, `content`, enz.). De optie heeft voorrang op de interactieve presetvraag en op de standaard `all` bij onbeheerde installatie. Rolpakketten vullen vooraf de skills, de DevTools-browserkeuze en de code-intelligenceprovider (Serena) in en worden opgeslagen als `preset:` zodat `oma update` ze opnieuw toepast; oudere namen selecteren alleen skills. Onbekende namen, lege waarden en `custom` mislukken vóór de installatie; een individuele selectie maak je in het interactieve Custom-menu. Beide lagen laten de gedeelde bestanden van de runtime, workflow- en agentdefinities, hooks en behouden skills intact. Zie [Kies een setup](../getting-started/choose-setup.md) om instructies tijdelijk voor één skill te laden.
 
 De interactieve installer schrijft de geselecteerde providerinstellingen naar `.agents/oma-config.yaml`. De browser-DevTools-selectie en de vault-verwijzing van `oma memory keys` volgen dezelfde regel; de CLI-vendorselectie en `oma model propose --write` doen dat wanneer er geen `oma-config.yaml` is. De providervlaggen kiezen de integraties voor websearch, code-intelligentie en semantisch geheugen; `--honcho-url` en `--honcho-workspace` configureren de Honcho-geheugendienst wanneer die provider is gekozen. De rootvlag `-y, --yes` geldt wanneer een installatieproces om bevestiging vraagt.
 
@@ -193,8 +193,8 @@ Met `--json` heeft het rapport de velden `ok` en `issues` op het hoogste niveau,
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Vlag | Kort | Beschrijving | Standaard |
@@ -205,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Sla bevestigingsvragen over. Maakt geen ontbrekende vendormappen aan tenzij dit wordt gecombineerd met `--all` of `--vendor`. | `false` |
 | `--all` | | Maak alle ondersteunde projectgebonden vendors aan of werk ze bij. | `false` |
 | `--vendor <vendors>` | | Maak een kommagescheiden vendorlijst aan of werk die bij, bijvoorbeeld `claude,qwen`. | Alleen bestaande vendormappen |
+| `--preset <name>` | | Installatiepreset om opnieuw toe te passen en te bewaren (`all`, `engineer`, `researcher`, `marketing`); zonder deze optie wordt de opgeslagen `preset:` opnieuw gelezen. `all` behoudt nieuwe skills; de samengestelde rolpakketten niet. | Opgeslagen `preset:` (geen als niet ingesteld) |
 
-`oma update mcp` gebruikt dezelfde besturing met `--yes`, `--ci`, `--all` en `--vendor` bij het kiezen van browser-MCP-servers. Dit commando gebruikt `--force` en `--with-new-skills` niet.
+`oma update mcp` gebruikt dezelfde besturing met `--yes`, `--ci`, `--all`, `--vendor` en `--preset` bij het kiezen van browser-MCP-servers. Dit commando gebruikt `--force` en `--with-new-skills` niet.
 
 **Gedrag met --force:**
 - `oma-config.yaml` wordt vervangen door de standaard uit het register.

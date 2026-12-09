@@ -171,7 +171,7 @@ W ten sam sposób użyj `select(.supportsDryRun? == true)`, aby znaleźć polece
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` wybiera jeden z dziesięciu [nazwanych presetów umiejętności](../getting-started/installation.md#presets) i zastępuje interaktywne pytanie o umiejętności oraz nieinteraktywne domyślne `all`. Nieznane nazwy, puste wartości i `custom` kończą się błędem przed instalacją; indywidualny wybór korzysta z interaktywnego menu Custom. Presety wybierają umiejętności, zachowując pliki współdzielone runtime'u, definicje workflowów i agentów, hooki, dostawców oraz zachowane umiejętności. Tymczasowe ładowanie instrukcji jednej umiejętności opisuje [Wybierz konfigurację](../getting-started/choose-setup.md).
+`--preset` wybiera preset instalacyjny z [Presety](../getting-started/installation.md#presets): pakiet rolowy (`all`, `engineer`, `researcher`, `marketing`) albo starszą nazwę dotyczącą tylko umiejętności (`fullstack`, `frontend`, `research`, `content` itd.). Zastępuje interaktywne pytanie o preset oraz nieinteraktywne domyślne `all`. Pakiety rolowe wstępnie wypełniają umiejętności, wybór przeglądarki DevTools i dostawcę code intelligence (Serena) oraz są zapisywane jako `preset:`, aby `oma update` mógł je ponownie zastosować; starsze nazwy wybierają tylko umiejętności. Nieznane nazwy, puste wartości i `custom` kończą się błędem przed instalacją; indywidualny wybór korzysta z interaktywnego menu Custom. Obie warstwy zachowują pliki współdzielone runtime'u, definicje workflowów i agentów, hooki oraz zachowane umiejętności. Tymczasowe ładowanie instrukcji jednej umiejętności opisuje [Wybierz konfigurację](../getting-started/choose-setup.md).
 
 Instalator interaktywny zapisuje ustawienia wybranego dostawcy w `.agents/oma-config.yaml`. Wybór DevTools przeglądarki i odwołanie do sejfu z `oma memory keys` podlegają tej samej zasadzie, a wybór vendorów CLI i `oma model propose --write` – gdy nie ma `oma-config.yaml`. Flagi dostawców wybierają integracje wyszukiwania w sieci, inteligencji kodu i pamięci semantycznej; `--honcho-url` i `--honcho-workspace` konfigurują usługę pamięci Honcho po wybraniu tego dostawcy. Główna flaga `-y, --yes` działa, gdy przebieg instalacji prosi o potwierdzenie.
 
@@ -193,8 +193,8 @@ Z `--json` raport ma pola najwyższego poziomu `ok` i `issues`, a `doctor` końc
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Flaga | Skrót | Opis | Domyślnie |
@@ -205,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Pomija pytania. Nie tworzy brakujących katalogów dostawców, chyba że użyto `--all` lub `--vendor`. | `false` |
 | `--all` | | Tworzy lub aktualizuje wszystkich obsługiwanych dostawców zakresu projektu. | `false` |
 | `--vendor <vendors>` | | Tworzy lub aktualizuje listę dostawców rozdzielaną przecinkami, np. `claude,qwen`. | Tylko istniejące katalogi dostawców |
+| `--preset <name>` | | Preset instalacyjny do ponownego zastosowania i zapisania (`all`, `engineer`, `researcher`, `marketing`); bez niego zapisany `preset:` jest odczytywany ponownie. `all` zachowuje nowe umiejętności, wyselekcjonowane pakiety rolowe nie. | Zapisany `preset:` (brak, jeśli nie ustawiono) |
 
-`oma update mcp` używa tych samych opcji `--yes`, `--ci`, `--all` i `--vendor` przy wyborze serwerów MCP przeglądarki. Nie używa `--force` ani `--with-new-skills`.
+`oma update mcp` używa tych samych opcji `--yes`, `--ci`, `--all`, `--vendor` i `--preset` przy wyborze serwerów MCP przeglądarki. Nie używa `--force` ani `--with-new-skills`.
 
 **Działanie z --force:**
 - `oma-config.yaml` jest zastępowany domyślną wersją z rejestru.

@@ -171,7 +171,7 @@ Dùng `select(.supportsDryRun? == true)` theo cách tương tự để tìm các
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` chọn một trong mười [skill preset có tên](../getting-started/installation.md#presets) và ghi đè prompt skill tương tác cùng mặc định `all` khi không giám sát. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Preset chọn skill trong khi giữ file dùng chung của runtime, định nghĩa workflow/agent, hook, provider và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
+`--preset` chọn một preset cài đặt từ [Presets](../getting-started/installation.md#presets): một gói theo vai trò (`all`, `engineer`, `researcher`, `marketing`) hoặc tên cũ chỉ dành cho skill (`fullstack`, `frontend`, `research`, `content`, v.v.). Nó ghi đè prompt preset tương tác cùng mặc định `all` khi không giám sát. Các gói theo vai trò điền trước skill, lựa chọn trình duyệt DevTools và provider code intelligence (Serena), đồng thời được lưu thành `preset:` để `oma update` áp dụng lại; tên cũ chỉ chọn skill. Tên không xác định, giá trị rỗng và `custom` thất bại trước khi cài đặt; chọn từng skill dùng menu Custom tương tác. Cả hai lớp đều giữ file dùng chung của runtime, định nghĩa workflow/agent, hook và skill đã giữ lại. Xem [Chọn cách thiết lập](../getting-started/choose-setup.md) để tải instruction của một skill tạm thời.
 
 Trình cài đặt tương tác ghi các thiết lập provider đã chọn vào `.agents/oma-config.yaml`. Các flag provider chọn integration cho web-search, code-intelligence và semantic-memory; `--honcho-url` và `--honcho-workspace` cấu hình dịch vụ memory Honcho khi provider đó được chọn. Flag gốc `-y, --yes` được áp dụng khi luồng cài đặt yêu cầu xác nhận.
 
@@ -193,8 +193,8 @@ Với `--json`, báo cáo có các trường cấp cao nhất `ok` và `issues`,
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Flag | Viết tắt | Mô tả | Mặc định |
@@ -205,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Bỏ qua prompt. Không tạo các thư mục vendor còn thiếu trừ khi dùng kèm `--all` hoặc `--vendor`. | `false` |
 | `--all` | | Tạo/cập nhật mọi vendor phạm vi project được hỗ trợ. | `false` |
 | `--vendor <vendors>` | | Tạo/cập nhật danh sách vendor phân tách bằng dấu phẩy, ví dụ `claude,qwen`. | Chỉ các thư mục vendor đã có |
+| `--preset <name>` | | Preset cài đặt để áp dụng lại và lưu (`all`, `engineer`, `researcher`, `marketing`); nếu không có, `preset:` đã lưu sẽ được đọc lại. `all` giữ skill mới; các gói vai trò được tuyển chọn thì không. | `preset:` đã lưu (không có nếu chưa đặt) |
 
-`oma update mcp` dùng cùng các tùy chọn `--yes`, `--ci`, `--all` và `--vendor` khi chọn browser MCP server. Lệnh này không dùng `--force` hay `--with-new-skills`.
+`oma update mcp` dùng cùng các tùy chọn `--yes`, `--ci`, `--all`, `--vendor` và `--preset` khi chọn browser MCP server. Lệnh này không dùng `--force` hay `--with-new-skills`.
 
 **Hành vi với --force:**
 - `oma-config.yaml` được thay bằng mặc định của registry.

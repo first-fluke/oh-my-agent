@@ -171,7 +171,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` は 10 個の[名前付きスキルプリセット](../getting-started/installation.md#presets)のいずれかを選び、対話式のスキルプロンプトと、無人実行時のデフォルトである `all` を上書きします。未知の名前、空の値、`custom` はインストール前に失敗します。個別に選ぶ場合は対話式の Custom メニューを使います。プリセットはスキルを選択するもので、ランタイムの共有ファイル、ワークフローとエージェント定義、フック、プロバイダー、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
+`--preset` は[プリセット](../getting-started/installation.md#presets)からインストールプリセットを選びます。役割バンドル（`all`、`engineer`、`researcher`、`marketing`）か、従来のスキル専用名（`fullstack`、`frontend`、`research`、`content` など）のいずれかです。対話式のプリセットプロンプトと、無人実行時のデフォルトである `all` を上書きします。役割バンドルはスキル、DevTools ブラウザーの選択、コードインテリジェンスプロバイダー（Serena）を初期化し、`preset:` として保存されて `oma update` が再適用します。従来名はスキルだけを選びます。未知の名前、空の値、`custom` はインストール前に失敗し、個別に選ぶ場合は対話式の Custom メニューを使います。ランタイムの共有ファイル、ワークフローとエージェント定義、フック、保持されているスキルはそのまま残ります。一時的に 1 つのスキルの指示だけをロードする方法は、[セットアップを選ぶ](../getting-started/choose-setup.md) を参照してください。
 
 対話式インストーラーは選択したプロバイダー設定を `.agents/oma-config.yaml` に書き込みます。ブラウザー DevTools の選択と `oma memory keys` の vault 参照も同じ規則に従い、CLI ベンダーの選択と `oma model propose --write` は `oma-config.yaml` がない場合に同じ規則に従います。プロバイダーフラグで web-search、code-intelligence、semantic-memory の連携先を選び、そのプロバイダーを選択した場合は `--honcho-url` と `--honcho-workspace` で Honcho メモリサービスを設定します。インストール中に確認を求められた場合はルートの `-y, --yes` フラグが適用されます。
 
@@ -193,8 +193,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agentType>]
 ### update {#update}
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | フラグ | 短縮形 | 説明 | デフォルト |
@@ -205,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | プロンプトを省略します。`--all` または `--vendor` と組み合わせない限り、不足しているベンダーディレクトリは作成しません。 | `false` |
 | `--all` | | 対応するプロジェクト対象ベンダーをすべて作成または更新します。 | `false` |
 | `--vendor <vendors>` | | `claude,qwen` のようなカンマ区切りのベンダー一覧を作成または更新します。 | 既存のベンダーディレクトリのみ |
+| `--preset <name>` | | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。省略時は保存済み `preset:` を再読み込みし、`all` の場合は新しいスキルを保持し、厳選された役割バンドルの場合は保持しません。 | 保存済み `preset:`（なければなし） |
 
-`oma update mcp` はブラウザー MCP サーバーを選択するときも同じ `--yes`、`--ci`、`--all`、`--vendor` 制御を使います。`--force` と `--with-new-skills` は使いません。
+`oma update mcp` はブラウザー MCP サーバーを選択するときも同じ `--yes`、`--ci`、`--all`、`--vendor`、`--preset` 制御を使います。`--force` と `--with-new-skills` は使いません。
 
 **--force の動作:**
 - `oma-config.yaml` はレジストリのデフォルト値に置き換わります。

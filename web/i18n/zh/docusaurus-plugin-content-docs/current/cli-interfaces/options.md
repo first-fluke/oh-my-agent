@@ -172,7 +172,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` 从十种[具名技能预设](../getting-started/installation.md#presets)中选择一种，并覆盖交互式技能提示和无人值守时的 `all` 默认值。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设在选择技能的同时，保留运行时的共享文件、工作流和智能体定义、钩子、提供商以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
+`--preset` 从[预设](../getting-started/installation.md#presets)中选择一种安装预设：角色包（`all`、`engineer`、`researcher`、`marketing`）或旧的纯技能名称（`fullstack`、`frontend`、`research`、`content` 等）。它会覆盖交互式预设提示和无人值守时的 `all` 默认值。角色包会预填技能、DevTools 浏览器选择和代码智能提供商（Serena），并保存为 `preset:` 供 `oma update` 重新应用；旧名称仅选择技能。未知名称、空值和 `custom` 会在安装前失败；逐项选择使用交互式 Custom 菜单。预设会保留运行时的共享文件、工作流和智能体定义、钩子以及已保留的技能。单个技能的临时指令加载见[选择设置](../getting-started/choose-setup.md)。
 
 交互式安装器会将所选的提供商设置写入 `.agents/oma-config.yaml`。提供商标志用于选择网页搜索、代码智能和语义记忆集成；选中 Honcho 提供商时，`--honcho-url` 和 `--honcho-workspace` 用于配置 Honcho 记忆服务。安装流程请求确认时，根级 `-y, --yes` 标志生效。
 
@@ -194,8 +194,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agentType>]
 ### update（更新） {#update}
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | 标志 | 短标志 | 说明 | 默认值 |
@@ -206,8 +206,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | 跳过提示。除非同时使用 `--all` 或 `--vendor`，否则不会创建缺失的供应商目录。 | `false` |
 | `--all` | | 创建或更新所有受支持的项目级供应商。 | `false` |
 | `--vendor <vendors>` | | 创建或更新以逗号分隔列出的供应商，例如 `claude,qwen`。 | 仅限已有的供应商目录 |
+| `--preset <name>` | | 重新应用并保存的安装预设（`all`、`engineer`、`researcher`、`marketing`）。省略时重新读取已保存的 `preset:`；`all` 会保留新技能，精选角色包则不会。 | 已保存的 `preset:`（未设置则无） |
 
-`oma update mcp` 在选择浏览器 MCP 服务器时使用相同的 `--yes`、`--ci`、`--all` 和 `--vendor` 控制项，但不使用 `--force` 或 `--with-new-skills`。
+`oma update mcp` 在选择浏览器 MCP 服务器时使用相同的 `--yes`、`--ci`、`--all`、`--vendor` 和 `--preset` 控制项，但不使用 `--force` 或 `--with-new-skills`。
 
 **使用 --force 时的行为：**
 - `oma-config.yaml` 会替换为注册表中的默认版本。

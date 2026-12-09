@@ -171,13 +171,21 @@ Use `select(.supportsDryRun? == true)` the same way to find commands with `--dry
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset` selects one of the ten [named skill presets](../getting-started/installation.md#presets)
-and overrides the interactive skill prompt and unattended `all` default. Unknown
-names, empty values, and `custom` fail before installation; individual selection
-uses the interactive Custom menu. Presets select skills while preserving the
-runtime's shared files, workflow/agent definitions, hooks, providers, and retained
-skills. See [Choose a setup](../getting-started/choose-setup.md) for temporary
-one-skill instruction loading.
+`--preset` selects an install preset from [Presets](../getting-started/installation.md#presets):
+a role bundle (`all`, `engineer`, `researcher`, or `marketing`) or a legacy
+skill-only name (`fullstack`, `frontend`, `research`, `content`, and the other
+named skill presets). It overrides the interactive preset prompt and the
+unattended `all` default. A role bundle seeds the skill list, the DevTools
+browser MCP selection, and the code-intelligence provider (Serena for every
+role bundle); each seeded value can be changed at its own prompt or with its
+provider flag, and a role bundle is saved as top-level `preset:` in
+`.agents/oma-config.yaml` for `oma update` to re-apply. A legacy skill-only
+name selects only the skill axis and is not saved as `preset:`. Unknown names,
+empty values, and `custom` fail before installation; individual selection uses
+the interactive Custom menu. Either layer preserves the runtime's shared files,
+workflow/agent definitions, hooks, and retained skills. See
+[Choose a setup](../getting-started/choose-setup.md) for temporary one-skill
+instruction loading.
 
 The interactive installer writes the selected provider settings to `.agents/oma-config.yaml`. The provider flags select the web-search, code-intelligence, and semantic-memory integrations; `--honcho-url` and `--honcho-workspace` configure the Honcho memory service when that provider is selected. The root `-y, --yes` flag applies when an install flow asks for confirmation.
 
@@ -199,20 +207,23 @@ With `--json`, the report has top-level `ok` and `issues` fields, and `doctor` e
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Flag | Short | Description | Default |
 |:-----|:------|:-----------|:--------|
 | `--force` | `-f` | Overwrite user-customized config files during update. Affects: `oma-config.yaml`, `mcp.json`, `stack/` directories. Without this flag, these files are backed up before the update and restored afterward. | `false` |
-| `--with-new-skills` | | Install skills added to the registry since the current installation. | `false` |
+| `--with-new-skills` | | Install skills added to the registry since the current installation. When absent, the saved install preset decides (`all` keeps new skills; the curated role bundles do not). | `false` unless the saved preset is `all` |
 | `--ci` | | Run in non-interactive CI mode. Skips all confirmation prompts, uses plain console output instead of spinners and animations. Required for CI/CD pipelines where stdin is not available. | `false` |
 | `--yes` | `-y` | Skip prompts. Does not create missing vendor directories unless paired with `--all` or `--vendor`. | `false` |
 | `--all` | | Create/update all supported project-scoped vendors. | `false` |
 | `--vendor <vendors>` | | Create/update a comma-separated vendor list, for example `claude,qwen`. | Existing vendor directories only |
+| `--preset <name>` | | Install preset to re-apply and persist: `all`, `engineer`, `researcher`, or `marketing`. Without it, `oma update` re-reads the saved `preset:` for its new-skill policy and `oma update mcp` re-applies its browser seed when no saved browser selection exists. Legacy skill-only names are not accepted here. | Saved `preset:` (none if unset) |
 
-`oma update mcp` uses the same `--yes`, `--ci`, `--all`, and `--vendor` controls while choosing browser MCP servers. It does not use `--force` or `--with-new-skills`.
+`oma update mcp` uses the same `--yes`, `--ci`, `--all`, `--vendor`, and `--preset` controls while choosing browser MCP servers. It does not use `--force` or `--with-new-skills`.
+
+A saved (or newly passed) role bundle also decides the new-skill policy on `oma update` when `--with-new-skills` is absent: `all` keeps skills added in the release, while the curated bundles (`engineer`, `researcher`, `marketing`) do not. An explicit `--with-new-skills` installs new release skills for any bundle.
 
 **Behavior with --force:**
 - `oma-config.yaml` is replaced with the registry default.

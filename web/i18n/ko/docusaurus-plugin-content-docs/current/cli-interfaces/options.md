@@ -171,7 +171,7 @@ oma describe | jq -r '.. | objects | select(.supportsJsonOutput? == true) | .pat
 oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
 
-`--preset`은 10개의 [이름이 지정된 스킬 프리셋](../getting-started/installation.md#presets) 중 하나를 선택하며 대화형 스킬 프롬프트와 비대화형 `all` 기본값을 덮어씁니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 실패하며 개별 선택은 대화형 Custom 메뉴를 사용합니다. 프리셋은 런타임의 공유 파일, 워크플로우/에이전트 정의, 훅, 프로바이더, 유지된 스킬을 보존하면서 스킬을 선택합니다. 단일 스킬 지침을 일시적으로 로드하는 방법은 [설정 방식 선택](../getting-started/choose-setup.md)을 참조하세요.
+`--preset`은 [프리셋](../getting-started/installation.md#presets)에서 설치 프리셋을 선택합니다. 역할 번들(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 이름(`fullstack`, `frontend`, `research`, `content` 등 나머지 이름 지정 스킬 프리셋) 중 하나입니다. 대화형 프리셋 프롬프트와 비대화형 `all` 기본값을 덮어씁니다. 역할 번들은 스킬 목록, DevTools 브라우저 MCP 선택, 코드 인텔리전스 프로바이더(모든 역할 번들에서 Serena)를 채우며, 채워진 각 값은 자기 프롬프트나 프로바이더 플래그로 바꿀 수 있습니다. 역할 번들은 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장되어 `oma update`가 다시 적용합니다. 기존 스킬 전용 이름은 스킬 축만 선택하며 `preset:`으로 저장되지 않습니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 실패하며 개별 선택은 대화형 Custom 메뉴를 사용합니다. 두 층 모두 런타임의 공유 파일, 워크플로우/에이전트 정의, 훅, 유지된 스킬을 보존합니다. 단일 스킬 지침을 일시적으로 로드하는 방법은 [설정 방식 선택](../getting-started/choose-setup.md)을 참조하세요.
 
 대화형 설치기는 선택한 프로바이더 설정을 `.agents/oma-config.yaml`에 기록합니다. 브라우저 DevTools 선택과 `oma memory keys`의 vault 참조도 같은 규칙을 따르며, CLI 벤더 선택과 `oma model propose --write`는 `oma-config.yaml`이 없을 때 같은 규칙을 따릅니다. 프로바이더 플래그는 web-search, code-intelligence, semantic-memory 통합을 선택하며 `--honcho-url`과 `--honcho-workspace`는 해당 프로바이더를 선택했을 때 Honcho 메모리 서비스를 설정합니다. 설치 과정에서 확인을 요청하면 루트 `-y, --yes` 플래그가 적용됩니다.
 
@@ -193,20 +193,23 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agentType>]
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | 플래그 | 축약 | 설명 | 기본값 |
 |:-------|:-----|:-----|:-------|
 | `--force` | `-f` | 업데이트 중 사용자가 커스터마이즈한 설정 파일을 덮어씁니다. 대상: `oma-config.yaml`, `mcp.json`, `stack/` 디렉토리. 이 플래그가 없으면 해당 파일은 업데이트 전에 백업되었다가 이후 복원됩니다. | `false` |
-| `--with-new-skills` | | 현재 설치 뒤 레지스트리에 추가된 스킬을 설치합니다. | `false` |
+| `--with-new-skills` | | 현재 설치 뒤 레지스트리에 추가된 스킬을 설치합니다. 없으면 저장된 설치 프리셋이 결정합니다(`all`은 새 스킬을 유지하고, 엄선된 역할 번들은 유지하지 않습니다). | `false`(저장된 프리셋이 `all`인 경우 제외) |
 | `--ci` | | 비대화형 CI 모드로 실행합니다. 모든 확인 프롬프트를 건너뛰고, 스피너와 애니메이션 대신 일반 콘솔 출력을 사용합니다. stdin을 사용할 수 없는 CI/CD 파이프라인에 필요합니다. | `false` |
 | `--yes` | `-y` | 프롬프트를 건너뜁니다. `--all`이나 `--vendor`와 함께 쓰지 않으면 없는 벤더 디렉토리를 만들지 않습니다. | `false` |
 | `--all` | | 지원하는 모든 프로젝트 범위 벤더를 만들거나 업데이트합니다. | `false` |
 | `--vendor <vendors>` | | 쉼표로 구분한 벤더 목록을 만들거나 업데이트합니다. 예: `claude,qwen`. | 이미 있는 벤더 디렉토리만 |
+| `--preset <name>` | | 다시 적용하고 저장할 설치 프리셋입니다: `all`, `engineer`, `researcher`, `marketing`. 없으면 `oma update`는 저장된 `preset:`을 읽어 새 스킬 정책을 정하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 그 번들의 브라우저 초기값을 다시 적용합니다. 기존 스킬 전용 이름은 여기서 받지 않습니다. | 저장된 `preset:`(없으면 없음) |
 
-`oma update mcp`는 같은 `--yes`, `--ci`, `--all`, `--vendor` 제어를 사용해 브라우저 MCP 서버를 선택합니다. `--force`나 `--with-new-skills`는 사용하지 않습니다.
+`oma update mcp`는 같은 `--yes`, `--ci`, `--all`, `--vendor`, `--preset` 제어를 사용해 브라우저 MCP 서버를 선택합니다. `--force`나 `--with-new-skills`는 사용하지 않습니다.
+
+저장되었거나 새로 넘긴 역할 번들은 `--with-new-skills`가 없을 때 `oma update`의 새 스킬 정책도 결정합니다. `all`은 새 릴리스에서 추가된 스킬을 유지하지만, 엄선된 번들(`engineer`, `researcher`, `marketing`)은 유지하지 않습니다. `--with-new-skills`를 명시하면 어떤 번들에서도 새 릴리스 스킬을 설치합니다.
 
 **--force 사용 시 동작:**
 - `oma-config.yaml`이 레지스트리 기본값으로 대체됩니다.

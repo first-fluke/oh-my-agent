@@ -168,8 +168,10 @@ Verwende `select(.supportsDryRun? == true)` auf dieselbe Weise, um Befehle mit `
 ### install
 
 ```text
-oma install [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
+oma install [--preset <name>] [--web-search <provider>] [--code-intelligence <provider>] [--semantic-memory <provider>] [--honcho-url <url>] [--honcho-workspace <id>]
 ```
+
+`--preset` wählt ein Installationspreset aus [Presets](../getting-started/installation.md#presets): ein Rollenpaket (`all`, `engineer`, `researcher`, `marketing`) oder einen älteren, nur Skills betreffenden Namen (`fullstack`, `frontend`, `research`, `content` usw.). Es ersetzt die interaktive Preset-Abfrage und den unbeaufsichtigten Standard `all`. Rollenpakete füllen Skills, die DevTools-Browserauswahl und den Code-Intelligence-Provider (Serena) vor und werden als `preset:` gespeichert, damit `oma update` sie erneut anwendet; ältere Namen wählen nur Skills. Unbekannte Namen, leere Werte und `custom` schlagen vor der Installation fehl; die Einzelauswahl erfolgt über das interaktive Custom-Menü. Siehe [Setup wählen](../getting-started/choose-setup.md) für das vorübergehende Laden der Anweisungen eines einzelnen Skills.
 
 Der interaktive Installer schreibt die ausgewählten Provider-Einstellungen nach `.agents/oma-config.yaml`. Für die Browser-DevTools-Auswahl und die Vault-Referenz von `oma memory keys` gilt dieselbe Regel, für die CLI-Vendor-Auswahl und `oma model propose --write`, wenn keine `oma-config.yaml` existiert. Die Provider-Flags wählen die Integrationen für Websuche, Codeintelligenz und semantischen Speicher; `--honcho-url` und `--honcho-workspace` konfigurieren den Honcho-Speicherdienst, wenn dieser Provider ausgewählt ist. Das Root-Flag `-y, --yes` gilt, wenn ein Installationsablauf eine Bestätigung anfordert.
 
@@ -191,8 +193,8 @@ Mit `--json` enthält der Bericht die Top-Level-Felder `ok` und `issues`, und `d
 ### update
 
 ```text
-oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>]
-oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
+oma update [-f | --force] [--with-new-skills] [--ci] [-y | --yes] [--all] [--vendor <vendors>] [--preset <name>]
+oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 | Flag | Kurz | Beschreibung | Standard |
@@ -203,8 +205,9 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>]
 | `--yes` | `-y` | Überspringt Nachfragen. Erstellt keine fehlenden Vendor-Verzeichnisse, sofern nicht zusätzlich `--all` oder `--vendor` angegeben ist. | `false` |
 | `--all` | | Erstellt oder aktualisiert alle unterstützten projektbezogenen Vendors. | `false` |
 | `--vendor <vendors>` | | Erstellt oder aktualisiert eine durch Kommas getrennte Vendor-Liste, zum Beispiel `claude,qwen`. | Nur vorhandene Vendor-Verzeichnisse |
+| `--preset <name>` | | Erneut anzuwendendes und zu speicherndes Installationspreset (`all`, `engineer`, `researcher`, `marketing`); ohne es wird das gespeicherte `preset:` erneut gelesen. `all` behält neue Skills, die kuratierten Rollenpakete nicht. | Gespeichertes `preset:` (keines, wenn nicht gesetzt) |
 
-`oma update mcp` verwendet beim Auswählen von Browser-MCP-Servern dieselben Steuerungen `--yes`, `--ci`, `--all` und `--vendor`. Es verwendet weder `--force` noch `--with-new-skills`.
+`oma update mcp` verwendet beim Auswählen von Browser-MCP-Servern dieselben Steuerungen `--yes`, `--ci`, `--all`, `--vendor` und `--preset`. Es verwendet weder `--force` noch `--with-new-skills`.
 
 **Verhalten mit --force:**
 - `oma-config.yaml` wird durch den Registry-Standard ersetzt.

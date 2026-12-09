@@ -91,7 +91,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 
 ### install
 
-인자 없이 `oma`를 실행하면 대화형 런타임 설치 프로그램이 시작됩니다. `oma install`은 명시적 형식이며 스킬 프리셋과 프로바이더 선택 옵션을 받습니다. 태스크 하나를 위한 임시 지침 로딩은 [설정 방식 선택](../getting-started/choose-setup.md)을 참고하세요.
+인자 없이 `oma`를 실행하면 대화형 런타임 설치 프로그램이 시작됩니다. `oma install`은 명시적 형식이며 설치 프리셋과 프로바이더 선택 옵션을 받습니다. 태스크 하나를 위한 임시 지침 로딩은 [설정 방식 선택](../getting-started/choose-setup.md)을 참고하세요.
 
 ```bash
 oma
@@ -102,7 +102,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | 옵션 | 허용 값 |
 |:-------|:----------------|
-| `--preset <name>` | 10개 [이름이 붙은 스킬 프리셋](../getting-started/installation.md#presets) 중 하나(`frontend`, `research`, `all` 등). 개별 Custom 선택은 대화형 메뉴를 사용합니다. |
+| `--preset <name>` | 역할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)이나 기존 스킬 전용 프리셋(`frontend`, `research`, `fullstack` 등 나머지 [이름이 붙은 스킬 프리셋](../getting-started/installation.md#presets)) 중 하나입니다. 개별 Custom 선택은 대화형 메뉴를 사용합니다. |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `serena`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -111,12 +111,12 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 `--web-search`, `--code-intelligence`, `--semantic-memory`를 생략하면 저장된 프로바이더 선택을 유지합니다. 선택한 프로바이더가 Honcho일 때 `--honcho-url`과 `--honcho-workspace`로 새 Honcho 연결을 설정합니다. 루트 `-y, --yes` 플래그는 프롬프트를 건너뛰고 기본값을 사용합니다. `--global`은 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)를 대상으로 합니다. `OMA_HOME`이 설정되어 있어도 프로젝트 설치는 `<cwd>/.agents/`에 그대로 둡니다.
 
-`--preset`은 대화형 스킬 프롬프트와 비대화형 `all` 기본값보다 우선합니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 거부됩니다. 이 옵션은 스킬 콘텐츠를 선택하며 공유 파일, 워크플로우/에이전트 정의, 훅, 프로바이더 설정은 걸러내지 않고 기존에 설치된 다른 스킬도 유지합니다. 따라서 [워크플로우 의존성](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)이 선택한 번들과 다를 수 있습니다.
+`--preset`은 대화형 프리셋 프롬프트와 비대화형 `all` 기본값보다 우선합니다. 알 수 없는 이름, 빈 값, `custom`은 설치 전에 거부됩니다. 역할 번들은 스킬 목록, DevTools 브라우저 MCP 선택, 코드 인텔리전스 프로바이더를 채우고 `.agents/oma-config.yaml`의 최상위 `preset:`에 저장되며, 채워진 각 값은 자기 프롬프트에서 바꿀 수 있습니다. 기존 스킬 전용 이름은 스킬 콘텐츠만 선택합니다. 두 층 모두 공유 파일, 워크플로우/에이전트 정의, 훅은 걸러내지 않고 기존에 설치된 다른 스킬도 유지합니다. 따라서 [워크플로우 의존성](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)이 선택한 번들과 다를 수 있습니다.
 
 **수행 내용:**
 1. 레거시 `.agent/` 디렉토리를 확인하고 발견되면 `.agents/`로 마이그레이션합니다.
 2. 대화형 모드에서는 다른 에이전트 도구를 감지하고 제거할지 묻습니다 (기본값: 유지). `--yes`, `OMA_YES`, CI 설치에서는 유지하며, `oma update`는 제거를 제안하지 않습니다.
-3. `--preset`이 전달되면 그 값을 사용하고, 아니면 대화형 모드에서 스킬 프리셋 또는 개별 Custom 선택을 묻습니다. 비대화형 설정의 기본값은 `all`입니다.
+3. `--preset`이 전달되면 그 값을 사용하고, 아니면 대화형 모드에서는 먼저 설치 프리셋을 묻습니다(채워진 스킬은 미세 조정하거나 Custom 선택으로 바꿀 수 있습니다). 비대화형 재설치에서는 저장된 `preset:`을 재사용하며, `--preset` 없는 첫 비대화형 설정은 모든 스킬을 설치합니다.
 4. 백엔드가 선택된 경우 언어 변형을 요청합니다 (Python, Node.js, Rust, Other).
 5. GitHub Copilot 심볼릭 링크에 대해 질문합니다.
 6. 레지스트리에서 최신 tarball을 다운로드합니다.
@@ -192,7 +192,7 @@ oma doctor --profile
 레지스트리에서 최신 버전으로 스킬을 업데이트합니다.
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **옵션:**
@@ -200,11 +200,12 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | 플래그 | 설명 |
 |:-------|:-----|
 | `-f, --force` | 사용자가 커스터마이즈한 설정 파일(`oma-config.yaml`, `mcp.json`, `stack/` 디렉토리) 덮어쓰기 |
-| `--with-new-skills` | 이번 릴리스에 새로 추가된 스킬을 설치합니다. 이 옵션이 없으면 이미 설치된 스킬만 갱신합니다. |
+| `--with-new-skills` | 이번 릴리스에 새로 추가된 스킬을 설치합니다. 이 옵션이 없으면 저장된 설치 프리셋이 결정합니다(`all`은 새 스킬을 유지하고 엄선된 역할 번들은 유지하지 않습니다). 그 외에는 이미 설치된 스킬만 갱신합니다. |
 | `--ci` | 비대화형 CI 모드로 실행 (프롬프트 건너뛰기, 일반 텍스트 출력) |
 | `-y, --yes` | 프롬프트를 건너뜁니다. 벤더 범위는 그대로입니다. `--all`이나 `--vendor`를 주지 않으면 이미 있는 벤더 디렉토리만 업데이트합니다. |
 | `--all` | 지원하는 모든 프로젝트 범위 벤더를 만들거나 업데이트합니다. |
 | `--vendor <vendors>` | 특정 벤더를 만들거나 업데이트합니다. `claude,qwen`처럼 쉼표로 구분한 목록을 받습니다. |
+| `--preset <name>` | 다시 적용하고 저장할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. 없으면 저장된 `preset:`이 새 스킬 정책을 결정합니다. `oma update mcp --preset <이름>`으로도 받으며, 이 경우 번들의 브라우저 초기값을 다시 적용합니다. |
 
 **수행 내용:**
 1. 레지스트리에서 `prompt-manifest.json`을 가져와 최신 버전을 확인합니다.
@@ -244,7 +245,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp`는 자체 `--yes`, `--ci`, `--all`, `--vendor <vendors>` 옵션을 사용합니다. 선택한 프로젝트 범위 벤더에 대해 지원하는 브라우저 MCP 서버(Aside, Chrome DevTools, Firefox DevTools)를 선택합니다.
+`oma update mcp`는 자체 `--yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` 옵션을 사용합니다. 선택한 프로젝트 범위 벤더에 대해 지원하는 브라우저 MCP 서버(Aside, Chrome DevTools, Firefox DevTools)를 선택합니다.
 
 ### uninstall
 

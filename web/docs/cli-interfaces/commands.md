@@ -92,7 +92,7 @@ When a command delegates its remaining arguments to another tool, the registry i
 ### install
 
 `oma` with no arguments launches the interactive runtime installer. `oma install`
-is the explicit form and accepts a skill preset plus provider-selection options.
+is the explicit form and accepts an install preset plus provider-selection options.
 For temporary instruction loading for one task, use [Choose a setup](../getting-started/choose-setup.md).
 
 ```bash
@@ -104,7 +104,7 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 | Option | Accepted values |
 |:-------|:----------------|
-| `--preset <name>` | One of the ten [named skill presets](../getting-started/installation.md#presets), such as `frontend`, `research`, or `all`. Individual Custom selection uses the interactive menu. |
+| `--preset <name>` | A role install preset (`all`, `engineer`, `researcher`, or `marketing`) or a legacy skill-only preset (`frontend`, `research`, `fullstack`, and the other [named skill presets](../getting-started/installation.md#presets)). Individual Custom selection uses the interactive menu. |
 | `--web-search <provider>` | `native`, `brave` |
 | `--code-intelligence <provider>` | `serena`, `gortex` |
 | `--semantic-memory <provider>` | `agentmemory`, `honcho`, `none` |
@@ -113,17 +113,20 @@ oma install --web-search native --code-intelligence gortex --semantic-memory age
 
 `--web-search`, `--code-intelligence`, and `--semantic-memory` retain the saved provider choice when omitted. `--honcho-url` and `--honcho-workspace` configure a new Honcho connection when that provider is selected. The root `-y, --yes` flag skips prompts and uses defaults; `--global` targets `$OMA_HOME/.agents/` (default `~/.oma/.agents/`). Project installation stays at `<cwd>/.agents/` even when `OMA_HOME` is set.
 
-`--preset` takes priority over the interactive skill prompt and unattended
+`--preset` takes priority over the interactive preset prompt and unattended
 `all` default. Unknown names, empty values, and `custom` are rejected before
-installation. It selects skill content; it does not filter shared files,
-workflow/agent definitions, hooks, or provider setup, and retains other installed
-skills. [Workflow dependencies](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
+installation. A role bundle seeds the skill list, the DevTools browser MCP
+selection, and the code-intelligence provider, and is saved as top-level
+`preset:` in `.agents/oma-config.yaml`; each seeded value can still be changed
+at its own prompt. A legacy skill-only name selects only skill content.
+Neither layer filters shared files, workflow/agent definitions, or hooks, and
+both retain other installed skills. [Workflow dependencies](../getting-started/installation.md#workflows-that-need-skills-outside-a-preset)
 can therefore differ from the selected bundle.
 
 **What it does:**
 1. Checks for legacy `.agent/` directory and migrates to `.agents/` if found.
 2. In interactive mode, detects other agent tools and asks whether to uninstall them (default: keep). `--yes`, `OMA_YES`, and CI installations keep them; `oma update` does not offer removal.
-3. Uses `--preset` when supplied; otherwise prompts for a skill preset or individual Custom selection in interactive mode. Unattended setup defaults to `all`.
+3. Uses `--preset` when supplied; otherwise asks for an install preset first in interactive mode (its seeded skills can be fine-tuned, or replaced through Custom selection) and reuses the saved `preset:` on an unattended reinstall. A fresh unattended setup without `--preset` installs every skill.
 4. If backend is selected, prompts for language variant (Python, Node.js, Rust, Other).
 5. Asks about GitHub Copilot symlinks.
 6. Downloads the latest tarball from the registry.
@@ -203,7 +206,7 @@ oma doctor --profile
 Update skills to the latest version from the registry.
 
 ```text
-oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>]
+oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendor <vendors>] [--preset <name>]
 ```
 
 **Options:**
@@ -211,11 +214,12 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | Flag | Description |
 |:-----|:-----------|
 | `-f, --force` | Overwrite user-customized config files (`oma-config.yaml`, `mcp.json`, `stack/` directories) |
-| `--with-new-skills` | Install skills that are new in this release; without it, refresh only skills already installed. |
+| `--with-new-skills` | Install skills that are new in this release; without it, the saved install preset decides (`all` keeps new skills, the curated role bundles do not), otherwise only skills already installed are refreshed. |
 | `--ci` | Run in non-interactive CI mode (skip prompts, plain text output) |
 | `-y, --yes` | Skip prompts. Vendor scope is unchanged: only existing vendor directories are updated unless `--all` or `--vendor` is provided. |
 | `--all` | Create/update all supported project-scoped vendors. |
 | `--vendor <vendors>` | Create/update specific vendors. Accepts a comma-separated list such as `claude,qwen`. |
+| `--preset <name>` | Install preset to re-apply and persist (`all`, `engineer`, `researcher`, or `marketing`). Without it, the saved `preset:` decides the new-skill policy. Also accepted as `oma update mcp --preset <name>`, where it re-applies the bundle's browser seed. |
 
 **What it does:**
 1. Fetches `prompt-manifest.json` from the registry to check the latest version.
@@ -255,7 +259,7 @@ oma update --vendor claude,qwen
 oma update mcp --ci
 ```
 
-`oma update mcp` has its own `--yes`, `--ci`, `--all`, and `--vendor <vendors>` options. It selects supported browser MCP servers (Aside, Chrome DevTools, or Firefox DevTools), or the ego lite CLI, for the chosen project-scoped vendors.
+`oma update mcp` has its own `--yes`, `--ci`, `--all`, `--vendor <vendors>`, and `--preset <name>` options. It selects supported browser MCP servers (Aside, Chrome DevTools, or Firefox DevTools), or the ego lite CLI, for the chosen project-scoped vendors.
 
 ### uninstall
 
