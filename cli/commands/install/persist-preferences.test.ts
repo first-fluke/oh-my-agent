@@ -16,7 +16,9 @@ const { log } = vi.hoisted(() => ({
 vi.mock("@clack/prompts", () => ({ log }));
 
 const { persistInstallPreferences } = await import("./persist-preferences.js");
-const { getExistingInstallPreset } = await import("./preferences.js");
+const { getExistingInstallPreset } = await import(
+  "../../platform/install-preset-store.js"
+);
 const { readVendorsFromConfig } = await import(
   "../../platform/skills-installer.js"
 );

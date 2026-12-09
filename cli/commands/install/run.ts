@@ -24,6 +24,7 @@ import {
   getInstallMode,
   getInstallRoot,
 } from "../../platform/install-context.js";
+import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 import {
   INSTALL_PRESETS,
   type InstallPreset,
@@ -79,10 +80,7 @@ import {
   renderInstallManifestSummary,
 } from "./install-summary.js";
 import { persistInstallPreferences } from "./persist-preferences.js";
-import {
-  getExistingInstallPreset,
-  resolveInstallLanguage,
-} from "./preferences.js";
+import { resolveInstallLanguage } from "./preferences.js";
 import {
   promptBackendVariant,
   promptDevToolsBrowsers,
@@ -100,6 +98,7 @@ import {
 import { resolvePresetSkills } from "./skill-selection.js";
 import { cleanDanglingSymlinks } from "./symlinks.js";
 
+export { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 export {
   detectWsl,
   type InstallOptions,
@@ -107,7 +106,6 @@ export {
   isNonInteractive,
 } from "./environment.js";
 export {
-  getExistingInstallPreset,
   getExistingLanguage,
   getExistingPreset,
   scanLanguages,

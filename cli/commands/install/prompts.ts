@@ -2,6 +2,7 @@ import { dirname } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
+import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 import {
   INSTALL_PRESET_NAMES,
   INSTALL_PRESETS,
@@ -19,7 +20,7 @@ import {
   vendorRequiresHomeConsent,
 } from "../../platform/skills-installer.js";
 import type { CliTool, CliVendor } from "../../types/index.js";
-import { getExistingInstallPreset, getExistingPreset } from "./preferences.js";
+import { getExistingPreset } from "./preferences.js";
 
 /**
  * Built-in single-vendor model presets, keyed by the CLI vendor they target.

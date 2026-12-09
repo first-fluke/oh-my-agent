@@ -40,6 +40,10 @@ import {
   isProjectModeInHome,
 } from "../../platform/install-context.js";
 import {
+  getExistingInstallPreset,
+  saveInstallPreset,
+} from "../../platform/install-preset-store.js";
+import {
   INSTALL_PRESETS,
   isInstallPresetName,
 } from "../../platform/install-presets.js";
@@ -88,10 +92,6 @@ import {
 import { loadProviders } from "../../utils/providers.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
-import {
-  getExistingInstallPreset,
-  saveInstallPreset,
-} from "../install/preferences.js";
 import { link } from "../link/run.js";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import { resolveAutoUpdateCli } from "./auto-update-config.js";

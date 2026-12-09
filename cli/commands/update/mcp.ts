@@ -6,6 +6,10 @@ import {
   getInstallRoot,
 } from "../../platform/install-context.js";
 import {
+  getExistingInstallPreset,
+  saveInstallPreset,
+} from "../../platform/install-preset-store.js";
+import {
   INSTALL_PRESETS,
   isInstallPresetName,
 } from "../../platform/install-presets.js";
@@ -18,10 +22,6 @@ import {
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
-import {
-  getExistingInstallPreset,
-  saveInstallPreset,
-} from "../install/preferences.js";
 import type { UpdateOptions } from "./types.js";
 import { resolveUpdateVendors } from "./vendors.js";
 
