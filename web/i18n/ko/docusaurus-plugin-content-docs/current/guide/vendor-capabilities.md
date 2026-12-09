@@ -143,7 +143,7 @@ cmd --mod ./commandcode-mod/mods/oma.ts       # one session, without installing
 
 ## Command Code 에이전트 한도 {#command-code-agent-limits}
 
-OMA가 `.commandcode/agents/`에 쓰는 모든 에이전트 파일은 `maxTurns: 1000`을 설정합니다. Command Code가 서브에이전트 턴 한도로 허용하는 범위의 최댓값입니다(Command Code 자체 기본값은 200). OMA는 한도를 에이전트별로 설정하며 Command Code의 설정 파일에는 쓰지 않습니다. 따라서 Command Code의 내장 에이전트는 Command Code 기본값을 그대로 씁니다. 내장 에이전트의 한도를 높이려면 `cmd config set --scope user subagent-max-turns <n>`으로 직접 설정하세요.
+OMA가 `.commandcode/agents/`에 쓰는 모든 에이전트 파일은 `maxTurns: 1000`을 설정합니다. Command Code가 서브에이전트 턴 한도로 허용하는 범위의 최댓값입니다(Command Code 자체 기본값은 200). Command Code 내장 에이전트를 위해 `oma install`, `oma update`, `oma link`는 프로젝트 설치와 전역 설치 모두에서 사용자 파일 `~/.commandcode/settings.json`에 키가 없으면 `subagentMaxTurns: 1000`을 추가합니다. 이미 설정한 값은 그대로 두고, 파싱할 수 없는 파일은 건드리지 않습니다. `~/.commandcode/`가 있으면(Command Code를 실행한 적이 있으면) 파일을 만들고, 없으면 건너뜁니다. 커밋되는 프로젝트 `.commandcode/settings.json`으로는 한도를 올릴 수 없으므로 OMA는 여기에 이 키를 넣지 않으며, `.commandcode/settings.local.json`에도 쓰지 않습니다.
 
 각 에이전트 파일은 역할의 OMA `effort`에서 `reasoningEffort`도 설정합니다(`none`은 `low`, `ultra`는 `max`가 됩니다). 역할에 `effort`가 없으면 `max`입니다. 세션 모델이 해당 수준을 지원하지 않으면 Command Code는 모델 기본값을 사용합니다. 각 에이전트 파일은 `permissionMode: yolo`도 설정하므로 에이전트는 승인 프롬프트 없이 도구를 실행합니다. `plan` 모드인 세션은 여전히 우선하며, Command Code 설정의 `permissions.disableBypass`는 yolo 모드를 차단합니다. OMA는 `disallowedTools`를 설정하지 않고 `tools`도 넓히지 않습니다. 각 역할은 허용 목록을 유지하고, QA 역할에는 쓰기 도구가 없습니다.
 

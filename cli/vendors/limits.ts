@@ -23,11 +23,13 @@
  *   kimi     [background] bash_task_timeout_s = 0                  ~/.kimi-code/config.toml
  *            [subagent] timeout_ms = 0
  *   copilot  workflows.maxConcurrentRuns = 16                      ~/.copilot/settings.json
+ *   commandcode  subagentMaxTurns = 1000                 ~/.commandcode/settings.json
  *
  * Keys and stock values were read from the installed CLIs (Claude Code
- * 2.1.325, Codex 0.167.1, Kiro 3.2.1, Kimi 0.29.0, Copilot 1.0.109).
- * Claude's file-read token ceiling predates this module and stays with the
- * rest of `vendors/claude/settings.ts`.
+ * 2.1.325, Codex 0.167.1, Kiro 3.2.1, Kimi 0.29.0, Copilot 1.0.109);
+ * Command Code's from commandcode.ai/docs/settings. Claude's file-read token
+ * ceiling predates this module and stays with the rest of
+ * `vendors/claude/settings.ts`.
  */
 
 import { existsSync } from "node:fs";
@@ -175,10 +177,17 @@ export function vendorLimitTargets(
     kilo: () => [],
     // No background shells or subagents in core.
     pi: () => [],
-    // The sub-agent turn cap (`subagentMaxTurns`, stock 200) can only be
-    // raised from the personal `settings.local.json` or the user file, which
-    // oma does not write. Every agent oma emits carries its own `maxTurns`.
-    commandcode: () => [],
+    // Turn cap of a sub-agent run (stock 200, range 1-1000): the built-in
+    // agents and any custom agent without its own `maxTurns` (every agent oma
+    // emits carries `maxTurns: 1000`). The committed project `settings.json`
+    // can only lower it, and the project `settings.local.json` is the user's
+    // own, so every install mode raises it in the user file only. Like other
+    // HOME files, it is created when `~/.commandcode` exists and skipped when
+    // it does not. Tool timeouts are environment variables only.
+    commandcode: () =>
+      user(join(home, ".commandcode", "settings.json"), [
+        { keys: ["subagentMaxTurns"], value: 1000 },
+      ]),
     // No resource, timeout, or concurrency key in the settings schema.
     cursor: () => [],
     antigravity: () => [],
