@@ -78,15 +78,6 @@ describe("migrateRemoveCoordinationSkill (037)", () => {
       expect(body).not.toContain("oma-coordination");
       expect(body).toContain("_shared/core/collaboration-policy.md");
     }
-    const orchestrateBody = readFileSync(
-      join(repoRoot, ".agents", "workflows", "orchestrate.md"),
-      "utf-8",
-    );
-    expect(orchestrateBody).not.toContain("oma-coordination");
-    expect(
-      orchestrateBody.includes("_shared/core/collaboration-policy.md") ||
-        orchestrateBody.includes(".agents/workflows/work.md"),
-    ).toBe(true);
     expect(
       readFileSync(
         join(

@@ -108,10 +108,15 @@ beforeEach(() => {
   );
   process.exitCode = 0;
   vi.spyOn(console, "log").mockImplementation(() => undefined);
+  // The suite may itself run inside an Orca session; the Orca hint is opt-in
+  // per test so stderr assertions do not depend on the host.
+  vi.stubEnv("ORCA_CLI_COMMAND", "");
+  vi.stubEnv("ORCA_TERMINAL_HANDLE", "");
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   process.exitCode = 0;
   delete process.env.SCHED_TEST_FOO;
 });
@@ -667,6 +672,19 @@ describe("Orca session hint", () => {
     expect(ORCA_SCHEDULE_HINT).toContain("orca automations");
     // stdout carries `schedule list --json`; the hint must not reach it.
     expect(console.log).not.toHaveBeenCalled();
+  });
+
+  it("keeps `schedule list --json` parseable inside an Orca session", async () => {
+    vi.stubEnv("ORCA_TERMINAL_HANDLE", "term_1");
+    manifestMock.readManifest.mockReturnValue({ version: 1, jobs: [] });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    const stderr = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await run("schedule:list", "--json");
+
+    expect(stderr).toHaveBeenCalledWith(ORCA_SCHEDULE_HINT);
+    const out = JSON.parse(logSpy.mock.calls.map((c) => c[0]).join("\n"));
+    expect(out.jobs).toEqual([]);
   });
 
   it("prints nothing outside an Orca session", () => {
