@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.6.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.6.0...web-v16.6.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **opencode:** stop nested installs failing with Duplicate plugin ID ([#1123](https://github.com/first-fluke/oh-my-agent/issues/1123)) ([79cbaf2](https://github.com/first-fluke/oh-my-agent/commit/79cbaf2adc6265df19f28de6f41260d4aead162f))
+
 ## [16.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.5.1...web-v16.6.0) (2026-12-09)
 
 
