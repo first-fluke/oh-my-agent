@@ -169,6 +169,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - 每处不一致都会计入问题总数（JSON 中的 `issues`）
 - 项目供应商上下文文件（已安装 Codex、Qwen 或 Claude Code ≥ 2.1.277 时，检查 `AGENTS.md` 中的 OMA 区块）。
 - AgentMemory、状态与钩子的健康情况、Serena 回收器诊断，以及相关的问题计数。
+- 悬空的供应商包装器（JSON 中的 `danglingWrappers`）：oma 写入供应商目录的链接和生成的包装文件，其对应的工作流或技能已不在 `.agents/` 中，无论该供应商是否被选中。宿主会把每一个显示为读取缺失文件的命令。每一个都计入问题总数，报告会给出移除它们的命令（`oma link`）。
+- 已停止提供的技能（JSON 中的 `retiredSkills`）：oma 安装过、但本次发布不再提供的技能。由于磁盘上无法判断你是否修改过它们，这些技能会被保留，报告会给出移除每个技能的命令。这只是提示，不计入问题数。
 
 **自动修复**：如果检测到缺少技能，`doctor` 会以交互方式提供安装。如果推荐的 Git 配置缺失或有误，它会提供与 install/update 相同的可选全局修复。
 
@@ -214,7 +216,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. 保留用户自定义的文件（使用 `--force` 时除外）。
 6. 将新文件复制到 `.agents/`，覆盖原有文件。
 7. 恢复保留的文件。
-8. 更新供应商适配并刷新符号链接。默认只处理项目中已存在的供应商目录。
+8. 更新供应商适配并刷新符号链接。默认只处理项目中已存在的供应商目录。同一步骤还会在所有供应商目录中移除工作流或技能已不在 `.agents/` 中的 oma 包装器，包括未选中的供应商和已停止支持的 `.gemini/` 目录。即使安装已是最新，这项清理也会运行。
 9. 提供推荐的**全局** Git 配置（与 install 相同的可选项：`rerere.enabled`、`init.defaultBranch`）。使用 `--yes` 或 `--ci` 时跳过。
 
 **示例**：
@@ -290,6 +292,7 @@ oma link opencode --global
 2. 为所选供应商刷新钩子和本地设置
 3. 为每个已配置的供应商（包括 Claude Code 在内）重新生成 `AGENTS.md` 集成区块。从不创建 `CLAUDE.md` 和 `GEMINI.md`，也不会在其中写入 OMA 区块。Claude Code ≥ 2.1.277 原生读取 `AGENTS.md`，但只要存在 `CLAUDE.md` 就会忽略它，所以当用户自有的 `CLAUDE.md` 存在时，link 会追加一行 `@AGENTS.md` 导入；检测到该版本后，`oma update` 还会移除 `CLAUDE.md` 中旧版的 OMA 区块
 4. 在需要时刷新 Cursor MCP 关联和 CLI 技能符号链接
+5. 从所有供应商目录（不限于本次链接的供应商）移除 oma 的悬空包装器：指向 `.agents/` 的链接，以及工作流或技能已不存在的生成包装文件。你自己编写或修改过的文件会保留。`--dry-run` 会列出将被移除的内容
 
 编辑 `.agents/agents/`、`.agents/workflows/`、`.agents/rules/` 或钩子定义后，运行此命令。
 

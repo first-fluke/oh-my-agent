@@ -168,6 +168,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - Mỗi chỗ không khớp được tính vào tổng số issue (`issues` trong JSON)
 - Tệp ngữ cảnh vendor của project (block OMA trong `AGENTS.md` khi đã cài Codex, Qwen hoặc Claude Code ≥ 2.1.277).
 - AgentMemory, tình trạng state/hooks, chẩn đoán Serena reaper và các bộ đếm issue liên quan.
+- Wrapper vendor mất đích (`danglingWrappers` trong JSON): các liên kết và file wrapper được tạo mà oma đã ghi vào thư mục vendor, dù vendor đó có được chọn hay không, nhưng workflow hoặc skill tương ứng không còn tồn tại trong `.agents/`. Host hiển thị mỗi mục như một lệnh đọc một file không tồn tại. Mỗi mục được tính vào tổng số issue, và báo cáo nêu lệnh để xóa chúng (`oma link`).
+- Skill đã ngừng phát hành (`retiredSkills` trong JSON): các skill oma đã cài mà bản phát hành này không còn cung cấp. Chúng được giữ lại vì không có gì trên đĩa cho biết bạn đã sửa chúng hay chưa, và báo cáo in lệnh để xóa từng skill. Đây là thông báo, không được tính là issue.
 
 **Tự sửa chữa:** Nếu phát hiện thiếu skill, `doctor` đề xuất cài đặt chúng theo cách tương tác. Nếu git config được khuyến nghị bị thiếu hoặc sai, lệnh đề xuất cùng các bản sửa toàn cục dạng opt-in mà install/update sử dụng.
 
@@ -213,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. Giữ nguyên các file do người dùng tùy chỉnh (trừ khi dùng `--force`).
 6. Sao chép các file mới đè lên `.agents/`.
 7. Khôi phục các file đã giữ lại.
-8. Cập nhật vendor adaptation và làm mới symlink. Theo mặc định, bước này chỉ động đến các thư mục vendor đã tồn tại trong project.
+8. Cập nhật vendor adaptation và làm mới symlink. Theo mặc định, bước này chỉ động đến các thư mục vendor đã tồn tại trong project. Cũng ở bước này, các wrapper của oma có workflow hoặc skill không còn tồn tại trong `.agents/` sẽ bị xóa khỏi mọi thư mục vendor, kể cả vendor không được chọn và thư mục `.gemini/` đã ngừng hỗ trợ. Việc dọn dẹp này cũng chạy khi bản cài đặt đã là mới nhất.
 9. Đề xuất git config **toàn cục** được khuyến nghị (cùng cơ chế opt-in như install: `rerere.enabled`, `init.defaultBranch`). Bỏ qua khi dùng `--yes` / `--ci`.
 
 **Ví dụ:**
@@ -289,6 +291,7 @@ Không có `--global`, link nhắm tới `<cwd>/.agents/`; khi có, link nhắm 
 2. Làm mới hook và setting cục bộ cho các vendor đã chọn
 3. Tạo lại block tích hợp `AGENTS.md` cho mọi vendor đã cấu hình, bao gồm cả Claude Code. `CLAUDE.md` và `GEMINI.md` không bao giờ được tạo hoặc nhận block OMA. Claude Code ≥ 2.1.277 hỗ trợ đọc `AGENTS.md` trực tiếp nhưng bỏ qua nó bất cứ khi nào tồn tại `CLAUDE.md`, vì vậy khi có `CLAUDE.md` do user sở hữu, link sẽ thêm một dòng import `@AGENTS.md` duy nhất; `oma update` cũng gỡ block OMA legacy khỏi `CLAUDE.md` khi phát hiện version đó
 4. Làm mới liên kết MCP của Cursor và symlink skill của CLI khi cần
+5. Xóa các wrapper mất đích của oma khỏi mọi thư mục vendor, không chỉ những vendor đang được link: liên kết tới `.agents/` và file wrapper được tạo mà workflow hoặc skill không còn tồn tại. File do bạn viết hoặc đã sửa được giữ nguyên. `--dry-run` liệt kê những gì sẽ bị xóa
 
 Dùng lệnh này sau khi sửa `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` hoặc định nghĩa hook.
 

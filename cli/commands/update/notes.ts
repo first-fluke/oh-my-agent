@@ -6,6 +6,7 @@ import {
   readWorkflowDescription,
   snapshotArtifacts,
 } from "../../platform/manifest.js";
+import type { DanglingWrapper } from "../../platform/skills-installer/dangling-wrappers.js";
 import type { UpdateUI } from "./ui.js";
 
 export type NewSkillNote = {
@@ -74,4 +75,21 @@ export function noteNewSkills(
     ];
     ui.note(lines.join("\n"), "New skills available");
   }
+}
+
+/** Render the note for vendor wrappers removed because their target is gone. */
+export function noteRemovedWrappers(
+  ui: UpdateUI,
+  removed: DanglingWrapper[],
+): void {
+  if (removed.length === 0) return;
+  ui.note(
+    removed
+      .map(
+        ({ display, target }) =>
+          `${pc.green("✓")} ${display} ${pc.dim(`(${target} no longer exists)`)}`,
+      )
+      .join("\n"),
+    "Removed dangling wrappers",
+  );
 }

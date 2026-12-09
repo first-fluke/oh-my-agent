@@ -168,6 +168,8 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
   - Chaque divergence est comptée dans le total des problèmes (`issues` dans le JSON)
 - Fichier de contexte des fournisseurs du projet (bloc OMA de `AGENTS.md` lorsque Codex, Qwen ou Claude Code ≥ 2.1.277 est installé).
 - AgentMemory, état/santé des hooks, diagnostics du reaper Serena et compteurs d’incidents associés.
+- Wrappers de fournisseur orphelins (`danglingWrappers` en JSON) : liens et fichiers wrapper générés qu’oma a écrits dans un dossier de fournisseur, sélectionné ou non, dont le workflow ou la compétence n’existe plus dans `.agents/`. L’hôte affiche chacun comme une commande qui lit un fichier manquant. Chacun compte dans le total des incidents, et le rapport indique la commande qui les supprime (`oma link`).
+- Compétences retirées (`retiredSkills` en JSON) : compétences installées par oma que cette version ne distribue plus. Elles sont conservées, car rien sur le disque n’indique si vous les avez modifiées, et le rapport affiche la commande qui supprime chacune. C’est un avis, non compté comme incident.
 
 **Réparation automatique :** si des compétences manquantes sont détectées, `doctor` propose de les installer de manière interactive. Si la configuration git recommandée est absente ou incorrecte, il propose les mêmes corrections globales facultatives que install/update.
 
@@ -213,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 5. Préserve les fichiers personnalisés par l’utilisateur (sauf avec `--force`).
 6. Copie les nouveaux fichiers dans `.agents/`.
 7. Restaure les fichiers préservés.
-8. Met à jour les adaptations de fournisseurs et actualise les liens symboliques. Par défaut, seuls les répertoires de fournisseurs déjà présents dans le projet sont touchés.
+8. Met à jour les adaptations de fournisseurs et actualise les liens symboliques. Par défaut, seuls les répertoires de fournisseurs déjà présents dans le projet sont touchés. La même étape supprime les wrappers d’oma dont le workflow ou la compétence n’existe plus dans `.agents/`, dans tous les dossiers de fournisseurs, y compris les fournisseurs non sélectionnés et le dossier retiré `.gemini/`. Ce nettoyage s’exécute aussi lorsque l’installation est déjà à jour.
 9. Propose la configuration git **globale** recommandée (comme lors de l’installation : `rerere.enabled`, `init.defaultBranch`). Elle est ignorée avec `--yes` / `--ci`.
 
 **Exemples :**
@@ -289,6 +291,7 @@ Sans `--global`, link cible `<cwd>/.agents/` ; avec cette option, il cible `~/.o
 2. Actualise les hooks et les paramètres locaux des fournisseurs sélectionnés
 3. Régénère le bloc d’intégration `AGENTS.md` pour chaque fournisseur configuré, Claude Code compris. `CLAUDE.md` et `GEMINI.md` ne sont jamais créés ni dotés d’un bloc OMA. Claude Code ≥ 2.1.277 lit `AGENTS.md` nativement, mais l’ignore dès lors qu’un `CLAUDE.md` existe ; lorsqu’un `CLAUDE.md` appartenant à l’utilisateur est présent, link ajoute donc une seule ligne d’import `@AGENTS.md` ; `oma update` supprime aussi l’ancien bloc OMA de `CLAUDE.md` dès que cette version est détectée
 4. Actualise la liaison MCP de Cursor et les liens symboliques des compétences CLI lorsque c’est pertinent
+5. Supprime les wrappers orphelins d’oma de tous les dossiers de fournisseurs, pas seulement des fournisseurs liés : liens vers `.agents/` et fichiers wrapper générés dont le workflow ou la compétence n’existe plus. Un fichier que vous avez écrit ou modifié est conservé. `--dry-run` liste ce qui serait supprimé.
 
 Utilisez cette commande après avoir modifié `.agents/agents/`, `.agents/workflows/`, `.agents/rules/` ou les définitions de hooks.
 

@@ -1,5 +1,6 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { formatDanglingWrappers } from "./dangling-wrappers.js";
 import type { DoctorReport } from "./types.js";
 import { renderFooter } from "./ui/footer.js";
 import {
@@ -32,6 +33,13 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
     for (const notice of report.removedConfigKeys ?? []) {
       p.note(`${pc.yellow("⚠️")}  ${notice.message}`, "Config");
     }
+    for (const notice of report.retiredSkills ?? []) {
+      p.note(`${pc.cyan("ℹ")}  ${notice.message}`, "Skills");
+    }
+    const danglingWrappers = formatDanglingWrappers(
+      report.danglingWrappers ?? [],
+    );
+    if (danglingWrappers) p.note(danglingWrappers, "Vendor wrappers");
     renderCliTable(report);
     renderMcpTable(report);
     renderSkillsTable(report);

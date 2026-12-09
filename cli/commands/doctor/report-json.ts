@@ -1,3 +1,4 @@
+import { DANGLING_WRAPPER_FIX_COMMAND } from "../../platform/skills-installer/dangling-wrappers.js";
 import { AUTH_CHECKERS } from "../../vendors/index.js";
 import type { DoctorReport } from "./types.js";
 
@@ -62,6 +63,15 @@ export function serializeReportAsJson(report: DoctorReport): string {
     selfHealing: report.selfHealing ?? null,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
     removedConfigKeys: report.removedConfigKeys ?? [],
+    retiredSkills: report.retiredSkills ?? [],
+    danglingWrappers: {
+      fixCommand: DANGLING_WRAPPER_FIX_COMMAND,
+      items: (report.danglingWrappers ?? []).map((w) => ({
+        path: w.display,
+        kind: w.kind,
+        target: w.target,
+      })),
+    },
     vendorDocs: report.vendorDocs.map((d) => ({
       file: d.fileName,
       required: d.required,

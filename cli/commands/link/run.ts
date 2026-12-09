@@ -35,6 +35,10 @@ import {
   vendorDocFile,
 } from "../../platform/rules.js";
 import {
+  findDanglingVendorWrappers,
+  removeDanglingVendorWrappers,
+} from "../../platform/skills-installer/dangling-wrappers.js";
+import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
@@ -219,6 +223,21 @@ export function link(opts: LinkOptions = {}): LinkResult {
     );
     process.exitCode = 1;
     return empty;
+  }
+
+  // 0. Remove oma's wrappers whose workflow or skill left `.agents/`, in every
+  //    vendor folder: the per-vendor steps below prune only the vendors this
+  //    run reconciles, so an unselected or retired vendor's folder would keep
+  //    commands that read a missing file.
+  for (const wrapper of dryRun
+    ? findDanglingVendorWrappers(root, nativeRoot)
+    : removeDanglingVendorWrappers(root, nativeRoot)) {
+    record(wrapper.path, "remove", `${wrapper.target} no longer exists`);
+    if (!dryRun && !quiet) {
+      console.log(
+        `${pc.green("✓")} removed ${wrapper.display} (${wrapper.target} no longer exists)`,
+      );
+    }
   }
 
   if (safeGetInstallMode() === "global") {

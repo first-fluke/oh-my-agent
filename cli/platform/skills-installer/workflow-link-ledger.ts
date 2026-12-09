@@ -99,6 +99,15 @@ export class WorkflowLinkLedger {
     );
   }
 
+  /**
+   * The workflow a recorded fallback link mirrors, or `undefined` when
+   * `linkPath` is not one oma still owns (never recorded, or edited since).
+   */
+  recordedSource(linkPath: string): string | undefined {
+    const entry = this.entries.get(this.key(linkPath));
+    return entry && this.owns(linkPath) ? entry.source : undefined;
+  }
+
   /** The fallback link still mirrors `source` and needs no rewrite. */
   isCurrent(linkPath: string, source: string): boolean {
     if (isSameFile(linkPath, source)) return true;

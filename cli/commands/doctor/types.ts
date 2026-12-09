@@ -189,4 +189,16 @@ export interface DoctorReport {
    * them. Advisory only: not counted in `totalIssues`.
    */
   removedConfigKeys?: import("./removed-config-keys.js").RemovedConfigKeyNotice[];
+  /**
+   * oma-generated vendor wrappers (links or generated files, in any vendor
+   * folder) whose workflow or skill no longer exists in `.agents/`. Each one
+   * counts in `totalIssues`; `oma link` removes them.
+   */
+  danglingWrappers?: import("../../platform/skills-installer/dangling-wrappers.js").DanglingWrapper[];
+  /**
+   * Skills oma installed that this release no longer ships. They are kept
+   * (nothing proves they are unmodified). Advisory only: not counted in
+   * `totalIssues`.
+   */
+  retiredSkills?: import("./retired-skills.js").RetiredSkillNotice[];
 }

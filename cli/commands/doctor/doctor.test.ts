@@ -915,6 +915,11 @@ describe("computeEvalCoverage", () => {
       skillsWithEval: 0,
       totalSkills: expect.any(Number),
     });
+    // Dangling vendor wrappers always carry the command that removes them.
+    expect(parsed.danglingWrappers).toEqual({
+      fixCommand: "oma link",
+      items: [],
+    });
 
     vi.useRealTimers();
   });
