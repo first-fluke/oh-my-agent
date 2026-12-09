@@ -79,12 +79,14 @@ oma doctor --json
 ## Install hoặc update không tải được release {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update` và phần repair của `oma doctor` tải release mà `prompt-manifest.json` trên `main` chỉ định. Chúng thử asset `agent-skills.tar.gz` của GitHub release `cli-v<version>` trước, đối chiếu với file `.sha256` của nó, rồi đến source archive của tag đó, rồi đến shallow clone của tag. Checksum không khớp, hoặc payload có `.agents/skills/_version.json` ghi một version khác, sẽ dừng run thay vì thử nguồn khác.
+`oma install`, `oma update` và phần repair của `oma doctor` tải release khớp với CLI đang chạy: `oma` 25.9.0 cài asset của `cli-v25.9.0`, nên `bunx oh-my-agent@25.9.0 update` ghim project vào release đó. Nguồn duy nhất là asset `agent-skills.tar.gz` của GitHub release `cli-v<version>`, đối chiếu với file `.sha256` của nó. Release không có asset đó, checksum không khớp, hoặc payload có `.agents/skills/_version.json` ghi một version khác, sẽ dừng run; source archive của tag không bao giờ được cài, vì không có checksum nào được publish cho nó.
 <!-- oma-docs:ignore-end -->
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |---------|-------|-----|
-| Tải thất bại ngay sau khi release | Manifest nêu một version mà asset vẫn đang được publish | Đợi vài phút rồi thử lại |
+| Tải thất bại ngay sau khi release | Asset của release vẫn đang được publish, hoặc release đã được gắn tag nhưng chưa publish | Đợi vài phút rồi thử lại, hoặc chạy version đã publish mà lỗi nêu ra (`npx oh-my-agent@<version> update`) |
+| `oma update` báo asset đã mới nhất, nhưng có release mới hơn | Asset đi theo version của CLI | Cập nhật CLI rồi chạy lại `oma update`. CLI global tự cập nhật ở cuối `oma update` và yêu cầu chạy lần thứ hai |
+| `oma update` cảnh báo asset đã cài mới hơn CLI | CLI cũ hơn thay asset mới hơn bằng asset của chính version nó | Dừng run và chạy lệnh mà thông báo nêu ra để dùng CLI mới hơn |
 | Bạn cần nội dung chưa phát hành từ `main` | Release chỉ cài nội dung đã gắn tag | Opt in cho một lần chạy bằng `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash

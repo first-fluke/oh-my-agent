@@ -277,10 +277,10 @@ bun install -g oh-my-agent
 
 `oma update --ci` 内部执行：
 
-1. 从 main 分支获取 `prompt-manifest.json` 以获取最新版本号。
+1. 以自身版本作为要安装的发布版本（`npx oh-my-agent@25.9.0 update` 安装 25.9.0）。
 2. 与 `.agents/skills/_version.json` 中的本地版本比较。
 3. 如果版本匹配，以"已是最新"退出。
-4. 如果有新版本可用，下载并解压最新 tarball。
+4. 否则下载该发布版本的 `agent-skills.tar.gz` 资源，并在解压前校验其校验和。缺少该资源的发布版本会使运行停止。
 5. 保留用户自定义文件（除非 `--force`）：`oma-config.yaml`、`mcp.json` 和 stack 目录。
 6. 将新文件覆盖到现有 `.agents/` 目录。
 7. 恢复保留的文件。

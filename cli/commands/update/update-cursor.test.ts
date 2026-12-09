@@ -110,10 +110,6 @@ vi.mock("../../platform/install-context.js", () => ({
 }));
 
 vi.mock("../../platform/manifest.js", () => ({
-  fetchRemoteManifest: vi.fn(async () => ({
-    version: "9.9.9",
-    metadata: { totalFiles: 1 },
-  })),
   getLocalVersion: vi.fn(async () => "9.9.8"),
   getNeedsReconcile: vi.fn(() => false),
   hasInstalledProject: vi.fn(() => true),
@@ -136,6 +132,7 @@ vi.mock("../../io/tarball.js", () => ({
     dir: extractedRepoDir,
     cleanup: cleanupMock,
   })),
+  resolveReleaseVersion: () => "9.9.9",
 }));
 
 vi.mock("../../io/schedule/sync.js", () => ({

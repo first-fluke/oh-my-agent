@@ -49,9 +49,7 @@ vi.mock("./http.js", () => ({
     (error as { isAxiosError?: boolean }).isAxiosError === true,
 }));
 
-vi.mock("../platform/manifest.js", () => ({
-  fetchRemoteManifest: vi.fn(async () => ({ version: "9.9.9" })),
-}));
+vi.mock("../package.json", () => ({ default: { version: "9.9.9" } }));
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -77,8 +75,8 @@ const {
   parseSha256File,
   readExtractedVersion,
   releaseAssetUrls,
+  resolveReleaseVersion,
   resolveUpdateChannel,
-  tagArchiveUrls,
 } = await import("./tarball.js");
 
 const VERSION = "9.9.9";
@@ -164,11 +162,8 @@ describe("downloadAndExtract — release channel", () => {
     expect(existsSync(result.dir)).toBe(false);
   });
 
-  it("rejects an asset whose checksum does not match, without falling back", async () => {
+  it("rejects an asset whose checksum does not match", async () => {
     serveAsset(makeArchive(VERSION), "0".repeat(64));
-    for (const url of tagArchiveUrls(VERSION)) {
-      state.routes.set(url, () => makeArchive(VERSION, "repo"));
-    }
 
     const error = await downloadAndExtract({ version: VERSION }).catch(
       (e: unknown) => e,
@@ -176,25 +171,67 @@ describe("downloadAndExtract — release channel", () => {
 
     expect(error).toBeInstanceOf(DownloadIntegrityError);
     expect(String(error)).toMatch(/Checksum mismatch/);
-    for (const url of tagArchiveUrls(VERSION)) {
-      expect(state.requested).not.toContain(url);
-    }
+    expect(state.requested).toEqual([
+      releaseAssetUrls(VERSION).checksum,
+      releaseAssetUrls(VERSION).archive,
+    ]);
   });
 
-  it("falls back to the tag source archive when the asset is missing", async () => {
-    const [codeload] = tagArchiveUrls(VERSION);
-    state.routes.set(codeload as string, () =>
-      makeArchive(VERSION, "oh-my-agent-cli-v9.9.9"),
+  // cli-v26.0.0 was tagged but never published: its tag archive exists, its
+  // release has no assets. Nothing without a checksum may be installed.
+  it("refuses a release without assets instead of installing its tag source archive", async () => {
+    const tag = "cli-v9.9.9";
+    const unverified = [
+      `https://codeload.github.com/first-fluke/oh-my-agent/tar.gz/refs/tags/${tag}`,
+      `https://github.com/first-fluke/oh-my-agent/archive/refs/tags/${tag}.tar.gz`,
+    ];
+    for (const url of unverified) {
+      state.routes.set(url, () => makeArchive(VERSION, `oh-my-agent-${tag}`));
+    }
+    state.gitImpl = () => {};
+
+    const error = await downloadAndExtract({ version: VERSION }).catch(
+      (e: unknown) => e as Error,
     );
 
-    const result = await downloadAndExtract({ version: VERSION });
-    cleanups.push(result.cleanup);
-
-    expect(result.source).toBe("tag-archive");
-    expect(readExtractedVersion(result.dir)).toBe(VERSION);
-    expect(result.warnings).toHaveLength(1);
-    expect(result.warnings[0]).toMatch(/cli-v9\.9\.9.*unavailable.*HTTP 404/);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(DownloadIntegrityError);
+    expect((error as Error).message).toMatch(
+      /cli-v9\.9\.9\/agent-skills\.tar\.gz \(HTTP 404\)/,
+    );
+    expect((error as Error).message).toMatch(/never from an unverified/);
+    expect(state.requested.some((url) => unverified.includes(url))).toBe(false);
     expect(state.requested.some((url) => MAIN_URLS.includes(url))).toBe(false);
+    expect(state.gitCalls).toEqual([]);
+  });
+
+  it("refuses a release whose archive has no checksum file", async () => {
+    state.routes.set(releaseAssetUrls(VERSION).archive, () =>
+      makeArchive(VERSION),
+    );
+
+    await expect(downloadAndExtract({ version: VERSION })).rejects.toThrow(
+      /was not installed/,
+    );
+    expect(state.requested).not.toContain(releaseAssetUrls(VERSION).archive);
+  });
+
+  it("refuses a checksum file that is not a sha256 digest", async () => {
+    serveAsset(makeArchive(VERSION), "not-a-digest");
+
+    await expect(
+      downloadAndExtract({ version: VERSION }),
+    ).rejects.toBeInstanceOf(DownloadIntegrityError);
+  });
+
+  it("names the latest published version when the release is unavailable", async () => {
+    state.routes.set("https://registry.npmjs.org/oh-my-agent/latest", () => ({
+      version: "9.9.8",
+    }));
+
+    await expect(downloadAndExtract({ version: VERSION })).rejects.toThrow(
+      /latest published version is 9\.9\.8: run `npx oh-my-agent@9\.9\.8 update`/,
+    );
   });
 
   it("rejects content whose _version.json does not match the release", async () => {
@@ -205,29 +242,18 @@ describe("downloadAndExtract — release channel", () => {
     );
   });
 
-  it("errors instead of silently falling back to main when the release is unavailable", async () => {
-    const error = await downloadAndExtract({ version: VERSION }).catch(
-      (e: unknown) => e as Error,
-    );
-
-    expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toMatch(/cli-v9\.9\.9/);
-    expect((error as Error).message).toMatch(/OMA_UPDATE_CHANNEL=main/);
-    expect(state.requested.some((url) => MAIN_URLS.includes(url))).toBe(false);
-    // The clone last resort is pinned to the release tag, never main.
-    expect(state.gitCalls).toHaveLength(1);
-    expect(state.gitCalls[0]).toContain("cli-v9.9.9");
-    expect(state.gitCalls[0]).not.toContain("main");
-  });
-
-  it("pins to the remote manifest's release when no version is passed", async () => {
+  it("installs the running CLI's own release when no version is passed", async () => {
     serveAsset(makeArchive(VERSION));
 
     const result = await downloadAndExtract();
     cleanups.push(result.cleanup);
 
+    expect(resolveReleaseVersion()).toBe(VERSION);
     expect(result.version).toBe(VERSION);
-    expect(state.requested[0]).toBe(releaseAssetUrls(VERSION).checksum);
+    expect(state.requested).toEqual([
+      releaseAssetUrls(VERSION).checksum,
+      releaseAssetUrls(VERSION).archive,
+    ]);
   });
 
   it("refuses a malformed release version before any request", async () => {

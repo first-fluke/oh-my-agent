@@ -280,10 +280,10 @@ De vlag `--ci` voert de update niet-interactief uit: prompts worden overgeslagen
 
 Wat `oma update --ci` intern doet:
 
-1. Haalt `prompt-manifest.json` op uit de main-branch om het nieuwste versienummer te lezen.
+1. Neemt zijn eigen versie als de te installeren release (`npx oh-my-agent@25.9.0 update` installeert 25.9.0).
 2. Vergelijkt dat met de lokale versie in `.agents/skills/_version.json`.
 3. Als de versies gelijk zijn, sluit het af met "Already up to date.".
-4. Als er een nieuwe versie is, downloadt en pakt het de nieuwste tarball uit.
+4. Anders downloadt het het asset `agent-skills.tar.gz` van die release en controleert het de checksum voordat het wordt uitgepakt. Een release zonder dat asset stopt de run.
 5. Behoudt aangepaste bestanden (zonder `--force`): `oma-config.yaml`, `mcp.json` en mappen onder stack/.
 6. Kopieert nieuwe bestanden over de bestaande map `.agents/`.
 7. Zet de bewaarde bestanden terug.

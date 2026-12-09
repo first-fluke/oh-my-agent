@@ -79,12 +79,14 @@ oma doctor --json
 ## 安装或更新无法下载发布版本 {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`、`oma update` 和 `oma doctor` 的修复会下载 `main` 上的 `prompt-manifest.json` 所指定的发布版本。它们先尝试 `cli-v<version>` GitHub 发布版本中的 `agent-skills.tar.gz` 资源，并用其 `.sha256` 文件校验；然后尝试该标签的源码归档；最后对该标签做浅克隆。校验和不匹配，或载荷中 `.agents/skills/_version.json` 指向另一个版本时，运行会直接停止，而不会改试其他来源。
+`oma install`、`oma update` 和 `oma doctor` 的修复会下载与正在运行的 CLI 相匹配的发布版本：`oma` 25.9.0 安装 `cli-v25.9.0` 的资源，因此 `bunx oh-my-agent@25.9.0 update` 会把项目固定在该发布版本上。唯一的来源是 `cli-v<version>` GitHub 发布版本中的 `agent-skills.tar.gz` 资源，并用其 `.sha256` 文件校验。发布版本缺少该资源、校验和不匹配，或载荷中 `.agents/skills/_version.json` 指向另一个版本时，运行会直接停止；标签的源码归档没有发布校验和，因此绝不会被安装。
 <!-- oma-docs:ignore-end -->
 
 | 症状 | 原因 | 修复 |
 |---------|-------|-----|
-| 刚发布后下载失败 | 清单指向的版本，其资源仍在发布中 | 等待几分钟后重试 |
+| 刚发布后下载失败 | 发布版本的资源仍在发布中，或该版本只打了标签而未发布 | 等待几分钟后重试，或运行错误信息指出的已发布版本（`npx oh-my-agent@<version> update`） |
+| 存在更新的发布版本，但 `oma update` 报告资源已是最新 | 资源跟随 CLI 的版本 | 更新 CLI 后再次运行 `oma update`。全局 CLI 会在 `oma update` 结束时自行更新，并提示再运行一次 |
+| `oma update` 警告已安装的资源比 CLI 新 | 较旧的 CLI 会用自身版本的资源替换较新的资源 | 停止运行，并执行提示中给出的命令以使用较新的 CLI |
 | 需要 `main` 上尚未发布的内容 | 发布版本只安装带标签的内容 | 用 `OMA_UPDATE_CHANNEL=main oma update` 为单次运行选择启用 |
 
 ```bash

@@ -207,10 +207,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--vendor <vendors>` | Tworzy lub aktualizuje wskazanych dostawców. Przyjmuje listę rozdzielaną przecinkami, np. `claude,qwen`. |
 
 **Co robi:**
-1. Pobiera `prompt-manifest.json` z rejestru, aby sprawdzić najnowszą wersję.
+1. Przyjmuje wersję uruchomionego CLI jako wydanie do zainstalowania (`bunx oh-my-agent@25.9.0 update` instaluje 25.9.0).
 2. Porównuje ją z lokalną wersją w `.agents/skills/_version.json`.
 3. Jeśli wersja jest aktualna, kończy działanie.
-4. Pobiera i rozpakowuje najnowszy tarball.
+4. Pobiera zasób `agent-skills.tar.gz` tego wydania i sprawdza jego sumę kontrolną przed rozpakowaniem. Wydanie bez tego zasobu zatrzymuje uruchomienie.
 5. Zachowuje pliki dostosowane przez użytkownika (chyba że podano `--force`).
 6. Kopiuje nowe pliki do `.agents/`.
 7. Przywraca zachowane pliki.

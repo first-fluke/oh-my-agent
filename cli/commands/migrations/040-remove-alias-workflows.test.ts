@@ -1,14 +1,18 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { migrateRemoveAliasWorkflows } from "./040-remove-alias-workflows.js";
+import { runMigrationsWithStatus } from "./index.js";
 
 const tempRoots: string[] = [];
 
@@ -96,4 +100,177 @@ describe("migrateRemoveAliasWorkflows (040)", () => {
 
     expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
   });
+});
+
+// Wrappers the link step left behind in fullstack-starter and sajubom, whose
+// `vendors:` list has no claude: no oma:generated marker, YAML-wrapped
+// description, workflow already removed.
+const CLAUDE_ORCHESTRATE_ROUTER =
+  "---\nname: orchestrate\ndescription: Automated CLI-based parallel agent execution that spawns subagents\n  via Gemini CLI, coordinates through MCP Memory, monitors progress, and runs\n  verification\ndisable-model-invocation: true\n---\n\n# /orchestrate\n\nRead and follow `.agents/workflows/orchestrate.md` step by step.\n";
+const CLAUDE_RALPH_ROUTER =
+  "---\nname: ralph\ndescription: Ralph - persistent self-referential execution loop wrapping\n  ultrawork with independent verifier verification\ndisable-model-invocation: true\n---\n\n# /ralph\n\nRead and follow `.agents/workflows/ralph.md` step by step.\n";
+
+function write(root: string, rel: string, body: string): string {
+  const path = join(root, rel);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, body);
+  return path;
+}
+
+const present = (path: string) =>
+  lstatSync(path, { throwIfNoEntry: false }) !== undefined;
+
+describe("migrateRemoveAliasWorkflows (040) — vendor wrappers", () => {
+  it("removes the unmarked Claude routers of both retired workflows", () => {
+    const root = project({});
+    write(
+      root,
+      ".claude/skills/orchestrate/SKILL.md",
+      CLAUDE_ORCHESTRATE_ROUTER,
+    );
+    write(root, ".claude/skills/ralph/SKILL.md", CLAUDE_RALPH_ROUTER);
+    const work = write(
+      root,
+      ".claude/skills/work/SKILL.md",
+      CLAUDE_ORCHESTRATE_ROUTER.replaceAll("orchestrate", "work"),
+    );
+
+    expect(migrateRemoveAliasWorkflows.up(root)).toEqual([
+      ".claude/skills/orchestrate (removed wrapper of retired workflow; use /work)",
+      ".claude/skills/ralph (removed wrapper of retired workflow; use /oma-mode)",
+    ]);
+    expect(existsSync(join(root, ".claude/skills/orchestrate"))).toBe(false);
+    expect(existsSync(join(root, ".claude/skills/ralph"))).toBe(false);
+    expect(existsSync(work)).toBe(true);
+    expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
+  });
+
+  // The consumers' case: update runs with a vendor selection without claude.
+  it("removes them when the run's vendor selection excludes the vendor", () => {
+    const root = project({ "orchestrate.md": ORCHESTRATE_ALIAS });
+    const wrapper = write(
+      root,
+      ".claude/skills/orchestrate/SKILL.md",
+      CLAUDE_ORCHESTRATE_ROUTER,
+    );
+
+    const status = runMigrationsWithStatus(root, { vendors: ["codex"] }, [
+      migrateRemoveAliasWorkflows,
+    ]);
+
+    expect(status.failures).toEqual([]);
+    expect(existsSync(workflow(root, "orchestrate.md"))).toBe(false);
+    expect(existsSync(wrapper)).toBe(false);
+  });
+
+  it("removes the marked wrapper and CRLF copies in other vendor trees", () => {
+    const root = project({});
+    const marked =
+      "---\nname: ralph\ndescription: old\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/ralph.md` step by step.\n";
+    const codex = write(root, ".codex/skills/ralph/SKILL.md", marked);
+    const qwen = write(
+      root,
+      ".qwen/skills/orchestrate/SKILL.md",
+      CLAUDE_ORCHESTRATE_ROUTER.replaceAll("\n", "\r\n"),
+    );
+
+    expect(migrateRemoveAliasWorkflows.up(root)).toHaveLength(2);
+    expect(existsSync(codex)).toBe(false);
+    expect(existsSync(qwen)).toBe(false);
+  });
+
+  it.runIf(process.platform !== "win32")(
+    "removes links that point at the removed workflow or its legacy wrapper",
+    () => {
+      const root = project({});
+      const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
+      mkdirSync(dirname(fileLink), { recursive: true });
+      symlinkSync("../../../.agents/workflows/orchestrate.md", fileLink);
+      const dirLink = join(root, ".codex/skills/ralph");
+      mkdirSync(dirname(dirLink), { recursive: true });
+      symlinkSync("../../.agents/skills/ralph", dirLink);
+
+      expect(migrateRemoveAliasWorkflows.up(root)).toHaveLength(2);
+      expect(present(fileLink)).toBe(false);
+      expect(present(dirname(fileLink))).toBe(false);
+      expect(present(dirLink)).toBe(false);
+    },
+  );
+
+  it.each([
+    [
+      "a skill with its own instructions",
+      "---\nname: orchestrate\ndescription: Orchestrate the release train\n---\n\n# /orchestrate\n\nRun `make release` and watch the pipeline.\n",
+    ],
+    [
+      "a generated-looking wrapper with added notes",
+      `${CLAUDE_ORCHESTRATE_ROUTER}\nAlso page the on-call engineer.\n`,
+    ],
+    [
+      "a wrapper for a different workflow",
+      CLAUDE_ORCHESTRATE_ROUTER.replace(
+        "workflows/orchestrate.md",
+        "workflows/deploy.md",
+      ),
+    ],
+    [
+      "a skill named differently in its frontmatter",
+      CLAUDE_ORCHESTRATE_ROUTER.replace("name: orchestrate", "name: conductor"),
+    ],
+    ["a file without frontmatter", "# /orchestrate\n"],
+  ])("keeps a user's own orchestrate skill: %s", (_label, body) => {
+    const root = project({});
+    const own = write(root, ".claude/skills/orchestrate/SKILL.md", body);
+
+    expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
+    expect(readFileSync(own, "utf-8")).toBe(body);
+  });
+
+  it("keeps the user's other files beside a removed wrapper", () => {
+    const root = project({});
+    const wrapper = write(
+      root,
+      ".claude/skills/ralph/SKILL.md",
+      CLAUDE_RALPH_ROUTER,
+    );
+    const notes = write(root, ".claude/skills/ralph/notes.md", "mine\n");
+
+    expect(migrateRemoveAliasWorkflows.up(root)).toHaveLength(1);
+    expect(existsSync(wrapper)).toBe(false);
+    expect(readFileSync(notes, "utf-8")).toBe("mine\n");
+  });
+
+  it("keeps a wrapper whose workflow is the project's own", () => {
+    const root = project({
+      "orchestrate.md":
+        "---\nname: orchestrate\ndescription: Run the nightly data pipeline stages in order\n---\n",
+    });
+    const wrapper = write(
+      root,
+      ".claude/skills/orchestrate/SKILL.md",
+      CLAUDE_ORCHESTRATE_ROUTER,
+    );
+
+    expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
+    expect(existsSync(wrapper)).toBe(true);
+  });
+
+  it.runIf(process.platform !== "win32")(
+    "keeps links that point somewhere else",
+    () => {
+      const root = project({});
+      write(root, "docs/orchestrate.md", "# mine\n");
+      const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
+      mkdirSync(dirname(fileLink), { recursive: true });
+      symlinkSync("../../../docs/orchestrate.md", fileLink);
+      mkdirSync(join(root, "shared/ralph"), { recursive: true });
+      const dirLink = join(root, ".codex/skills/ralph");
+      mkdirSync(dirname(dirLink), { recursive: true });
+      symlinkSync("../../shared/ralph", dirLink);
+
+      expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
+      expect(present(fileLink)).toBe(true);
+      expect(present(dirLink)).toBe(true);
+    },
+  );
 });

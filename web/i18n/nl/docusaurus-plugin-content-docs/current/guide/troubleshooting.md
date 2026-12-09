@@ -79,12 +79,14 @@ Met `oma update --ci` blijft de run niet-interactief.
 ## Een installatie of update kan de release niet downloaden {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update` en de reparatie van `oma doctor` downloaden de release die `prompt-manifest.json` op `main` noemt. Ze proberen eerst het asset `agent-skills.tar.gz` van de GitHub-release `cli-v<version>`, gecontroleerd tegen het bijbehorende `.sha256`-bestand, daarna het bronarchief van die tag en vervolgens een shallow clone van de tag. Een niet-overeenkomende checksum, of een payload waarvan `.agents/skills/_version.json` een andere versie noemt, stopt de run in plaats van een andere bron te proberen.
+`oma install`, `oma update` en de reparatie van `oma doctor` downloaden de release die bij de draaiende CLI hoort: `oma` 25.9.0 installeert de assets van `cli-v25.9.0`, dus `bunx oh-my-agent@25.9.0 update` zet een project vast op die release. De enige bron is het asset `agent-skills.tar.gz` van de GitHub-release `cli-v<version>`, gecontroleerd tegen het bijbehorende `.sha256`-bestand. Een release zonder dat asset, een niet-overeenkomende checksum, of een payload waarvan `.agents/skills/_version.json` een andere versie noemt, stopt de run; het bronarchief van de tag wordt nooit geïnstalleerd, omdat daarvoor geen checksum wordt gepubliceerd.
 <!-- oma-docs:ignore-end -->
 
 | Symptoom | Oorzaak | Oplossing |
 |---------|-------|-----|
-| De download mislukt vlak na een release | Het manifest noemt een versie waarvan de assets nog worden gepubliceerd | Wacht een paar minuten en probeer het opnieuw |
+| De download mislukt vlak na een release | De release-assets worden nog gepubliceerd, of de release is getagd maar niet gepubliceerd | Wacht een paar minuten en probeer het opnieuw, of voer de gepubliceerde versie uit die de foutmelding noemt (`npx oh-my-agent@<version> update`) |
+| `oma update` meldt dat de assets actueel zijn, terwijl er een nieuwere release bestaat | De assets volgen de CLI-versie | Werk de CLI bij en voer `oma update` opnieuw uit. Een globale CLI werkt zichzelf bij aan het einde van `oma update` en vraagt om de tweede run |
+| `oma update` waarschuwt dat de geïnstalleerde assets nieuwer zijn dan de CLI | Een oudere CLI vervangt nieuwere assets door die van zijn eigen versie | Stop de run en voer het commando uit dat de melding noemt om een nieuwere CLI te gebruiken |
 | Je hebt nog niet uitgebrachte inhoud van `main` nodig | Releases installeren alleen getagde inhoud | Schakel het voor één run expliciet in met `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash
