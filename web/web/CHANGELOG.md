@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.1.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.0...web-v18.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **update:** remove dangling vendor wrappers in every vendor folder ([#1146](https://github.com/first-fluke/oh-my-agent/issues/1146)) ([99461b6](https://github.com/first-fluke/oh-my-agent/commit/99461b60dd4cee3b581b35f2f000e10f6c14c4f7))
+
 ## [18.1.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.0.0...web-v18.1.0) (2026-12-09)
 
 
