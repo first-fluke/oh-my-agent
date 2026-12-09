@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "oma-security",
-  "version": "25.7.0",
+  "version": "25.8.0",
   "description": "Security scans, source review, and verified remediation",
   "author": {
     "name": "First Fluke"
