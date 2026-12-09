@@ -1,5 +1,12 @@
 # Changelog
 
+## [16.7.0](https://github.com/first-fluke/oh-my-agent/compare/web-v16.6.1...web-v16.7.0) (2026-12-09)
+
+
+### Features
+
+* **orchestration:** dispatch through Orca workers and retire /orchestrate and /ralph ([#1126](https://github.com/first-fluke/oh-my-agent/issues/1126)) ([d7eb60d](https://github.com/first-fluke/oh-my-agent/commit/d7eb60d3c59d1dcc33b6c73d8228dc7100a01054))
+
 ## [16.6.1](https://github.com/first-fluke/oh-my-agent/compare/web-v16.6.0...web-v16.6.1) (2026-12-09)
 
 
