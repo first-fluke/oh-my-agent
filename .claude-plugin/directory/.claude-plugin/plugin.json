@@ -1,6 +1,6 @@
 {
   "name": "oh-my-agent",
-  "version": "27.1.1",
+  "version": "27.1.2",
   "description": "33 skills and 13 specialist agents that plan, build in parallel, review, and debug.",
   "author": {
     "name": "First Fluke"
