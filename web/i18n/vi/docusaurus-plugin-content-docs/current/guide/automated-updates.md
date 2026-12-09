@@ -277,10 +277,10 @@ Flag `--ci` chạy update ở non-interactive mode, bỏ prompt và in text thư
 
 `oma update --ci` thực hiện bên trong:
 
-1. Fetch `prompt-manifest.json` từ branch chính để lấy version mới nhất.
+1. Lấy chính version của nó làm release cần cài (`npx oh-my-agent@25.9.0 update` cài 25.9.0).
 2. So với version local trong `.agents/skills/_version.json`.
 3. Nếu trùng, thoát với “Already up to date.”
-4. Nếu có version mới, tải và giải nén tarball mới.
+4. Nếu không trùng, tải asset `agent-skills.tar.gz` của release đó và kiểm tra checksum trước khi giải nén. Release không có asset này sẽ dừng run.
 5. Giữ file user tùy chỉnh, trừ khi có `--force`: `oma-config.yaml`, `mcp.json` và thư mục stack.
 6. Copy file mới lên thư mục `.agents/` hiện có.
 7. Khôi phục file đã giữ.

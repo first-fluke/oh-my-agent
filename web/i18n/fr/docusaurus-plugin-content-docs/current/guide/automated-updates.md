@@ -279,10 +279,10 @@ L'option `--ci` exécute la mise à jour en mode non interactif (toutes les invi
 
 Étapes de `oma update --ci` :
 
-1. Récupère `prompt-manifest.json` depuis la branche principale pour obtenir le dernier numéro de version.
+1. Prend sa propre version comme release à installer (`npx oh-my-agent@25.9.0 update` installe la 25.9.0).
 2. Compare cette version à la version locale dans `.agents/skills/_version.json`.
 3. Si les versions correspondent, quitte avec « Already up to date. ».
-4. Si une nouvelle version existe, télécharge et extrait la dernière archive.
+4. Sinon, télécharge l’asset `agent-skills.tar.gz` de cette release et vérifie sa somme de contrôle avant de l’extraire. Une release sans cet asset interrompt l’exécution.
 5. Préserve les fichiers personnalisés (sauf avec `--force`) : `oma-config.yaml`, `mcp.json` et les répertoires stack.
 6. Copie les nouveaux fichiers par-dessus le répertoire `.agents/` existant.
 7. Restaure les fichiers préservés.

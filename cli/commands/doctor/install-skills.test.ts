@@ -120,7 +120,7 @@ describe("installSkillsFromRemote", () => {
 
   it("returns download notices for the caller to surface", async () => {
     const notice =
-      "Release asset cli-v1.2.3/agent-skills.tar.gz unavailable (HTTP 404); installed cli-v1.2.3 from the tag source archive instead (no checksum available).";
+      "OMA_UPDATE_CHANNEL=main: installing unreleased content from the main branch — not a tagged release and not checksum-verified.";
     const download = {
       dir: "/tmp/extracted-source",
       cleanup: tarballState.cleanup,

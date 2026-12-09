@@ -206,10 +206,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--vendor <vendors>` | Tạo/cập nhật các vendor cụ thể. Nhận danh sách phân tách bằng dấu phẩy, chẳng hạn `claude,qwen`. |
 
 **Hoạt động:**
-1. Lấy `prompt-manifest.json` từ registry để kiểm tra phiên bản mới nhất.
+1. Lấy phiên bản của CLI đang chạy làm release cần cài (`bunx oh-my-agent@25.9.0 update` cài 25.9.0).
 2. So sánh với phiên bản cục bộ trong `.agents/skills/_version.json`.
 3. Thoát nếu đã ở phiên bản mới nhất.
-4. Tải và giải nén tarball mới nhất.
+4. Tải asset `agent-skills.tar.gz` của release đó và kiểm tra checksum trước khi giải nén. Release không có asset này sẽ dừng lần chạy.
 5. Giữ nguyên các file do người dùng tùy chỉnh (trừ khi dùng `--force`).
 6. Sao chép các file mới đè lên `.agents/`.
 7. Khôi phục các file đã giữ lại.

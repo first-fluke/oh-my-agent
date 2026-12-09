@@ -221,10 +221,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--preset <name>` | Install preset to re-apply and persist (`all`, `engineer`, `researcher`, or `marketing`). Without it, the saved `preset:` decides the new-skill policy. Also accepted as `oma update mcp --preset <name>`, where it re-applies the bundle's browser seed. |
 
 **What it does:**
-1. Fetches `prompt-manifest.json` from the registry to check the latest version.
+1. Takes the running CLI's version as the release to install (`bunx oh-my-agent@25.9.0 update` installs 25.9.0).
 2. Compares with the local version in `.agents/skills/_version.json`.
 3. If already up to date, exits.
-4. Downloads and extracts the latest tarball.
+4. Downloads that release's `agent-skills.tar.gz` asset and verifies its checksum before extracting it. A release without the asset stops the run.
 5. Preserves user-customized files (unless `--force`).
 6. Copies new files over `.agents/`.
 7. Restores preserved files.

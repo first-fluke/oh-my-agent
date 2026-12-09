@@ -207,10 +207,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--preset <name>` | 다시 적용하고 저장할 설치 프리셋(`all`, `engineer`, `researcher`, `marketing`)입니다. 없으면 저장된 `preset:`이 새 스킬 정책을 결정합니다. `oma update mcp --preset <이름>`으로도 받으며, 이 경우 번들의 브라우저 초기값을 다시 적용합니다. |
 
 **수행 내용:**
-1. 레지스트리에서 `prompt-manifest.json`을 가져와 최신 버전을 확인합니다.
+1. 실행 중인 CLI의 버전을 설치할 릴리스로 사용합니다(`bunx oh-my-agent@25.9.0 update`는 25.9.0을 설치합니다).
 2. `.agents/skills/_version.json`의 로컬 버전과 비교합니다.
 3. 이미 최신이면 종료합니다.
-4. 최신 tarball을 다운로드하고 추출합니다.
+4. 해당 릴리스의 `agent-skills.tar.gz` 에셋을 다운로드하고, 체크섬을 검증한 뒤 추출합니다. 이 에셋이 없는 릴리스는 실행을 중단합니다.
 5. 사용자가 커스터마이즈한 파일을 보존합니다(`--force` 제외).
 6. `.agents/` 위에 새 파일을 복사합니다.
 7. 보존된 파일을 복원합니다.

@@ -77,12 +77,14 @@ oma doctor --json
 ## 설치 또는 업데이트가 릴리스를 다운로드할 수 없음 {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update`, `oma doctor` 복구는 `main`의 `prompt-manifest.json`이 가리키는 릴리스를 다운로드합니다. `cli-v<version>` GitHub 릴리스의 `agent-skills.tar.gz` 에셋을 먼저 시도하며 `.sha256` 파일로 검증하고, 그다음 해당 태그의 소스 아카이브, 그다음 해당 태그의 shallow clone을 시도합니다. 체크섬이 일치하지 않거나 페이로드의 `.agents/skills/_version.json`이 다른 버전을 가리키면, 다른 소스를 시도하지 않고 실행을 중단합니다.
+`oma install`, `oma update`, `oma doctor` 복구는 실행 중인 CLI와 같은 버전의 릴리스를 다운로드합니다. `oma` 25.9.0은 `cli-v25.9.0` 에셋을 설치하므로, `bunx oh-my-agent@25.9.0 update`로 프로젝트를 그 릴리스에 고정할 수 있습니다. 유일한 소스는 `cli-v<version>` GitHub 릴리스의 `agent-skills.tar.gz` 에셋이며 `.sha256` 파일로 검증합니다. 이 에셋이 없는 릴리스, 체크섬 불일치, 또는 `.agents/skills/_version.json`이 다른 버전을 가리키는 페이로드는 실행을 중단시킵니다. 태그의 소스 아카이브는 체크섬이 게시되지 않으므로 절대 설치하지 않습니다.
 <!-- oma-docs:ignore-end -->
 
 | 증상 | 원인 | 해결 |
 |---------|-------|-----|
-| 릴리스 직후 다운로드가 실패함 | 매니페스트가 아직 에셋이 게시되고 있는 버전을 가리킴 | 몇 분 기다렸다가 다시 시도하세요 |
+| 릴리스 직후 다운로드가 실패함 | 릴리스 에셋이 아직 게시되는 중이거나, 릴리스가 태그만 되고 게시되지 않음 | 몇 분 기다렸다가 다시 시도하거나, 오류가 알려 주는 게시된 버전을 실행하세요(`npx oh-my-agent@<version> update`) |
+| 더 새로운 릴리스가 있는데 `oma update`가 에셋이 최신이라고 보고함 | 에셋은 CLI 버전을 따름 | CLI를 업데이트한 뒤 `oma update`를 다시 실행하세요. 전역 CLI는 `oma update` 마지막에 스스로 업데이트하고 두 번째 실행을 안내합니다 |
+| `oma update`가 설치된 에셋이 CLI보다 새롭다고 경고함 | 오래된 CLI는 더 새로운 에셋을 자신의 버전 에셋으로 교체함 | 실행을 중단하고, 안내에 나온 명령으로 더 새로운 CLI를 사용하세요 |
 | `main`의 릴리스되지 않은 콘텐츠가 필요함 | 릴리스는 태그된 콘텐츠만 설치함 | `OMA_UPDATE_CHANNEL=main oma update`로 그 실행에 한해 명시적으로 활성화하세요 |
 
 ```bash

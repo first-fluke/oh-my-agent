@@ -77,12 +77,14 @@ oma doctor --json
 ## Eine Installation oder ein Update kann das Release nicht herunterladen {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update` und die Reparatur von `oma doctor` laden das Release herunter, das `prompt-manifest.json` auf `main` nennt. Sie versuchen zuerst das Asset `agent-skills.tar.gz` des GitHub-Releases `cli-v<version>`, geprüft gegen die zugehörige `.sha256`-Datei, danach das Quellarchiv dieses Tags und schließlich einen flachen Klon des Tags. Eine Prüfsummenabweichung oder eine Payload, deren `.agents/skills/_version.json` eine andere Version nennt, beendet den Lauf, statt eine andere Quelle zu versuchen.
+`oma install`, `oma update` und die Reparatur von `oma doctor` laden das Release herunter, das zur laufenden CLI passt: `oma` 25.9.0 installiert die Assets von `cli-v25.9.0`, sodass `bunx oh-my-agent@25.9.0 update` ein Projekt auf dieses Release festlegt. Die einzige Quelle ist das Asset `agent-skills.tar.gz` des GitHub-Releases `cli-v<version>`, geprüft gegen die zugehörige `.sha256`-Datei. Ein Release ohne dieses Asset, eine Prüfsummenabweichung oder eine Payload, deren `.agents/skills/_version.json` eine andere Version nennt, beendet den Lauf; das Quellarchiv des Tags wird nie installiert, weil dafür keine Prüfsumme veröffentlicht wird.
 <!-- oma-docs:ignore-end -->
 
 | Symptom | Ursache | Korrektur |
 |---------|-------|-----|
-| Der Download schlägt direkt nach einem Release fehl | Das Manifest nennt eine Version, deren Assets noch veröffentlicht werden | Warten Sie einige Minuten und versuchen Sie es erneut |
+| Der Download schlägt direkt nach einem Release fehl | Die Release-Assets werden noch veröffentlicht, oder das Release wurde getaggt, aber nicht veröffentlicht | Warten Sie einige Minuten und versuchen Sie es erneut, oder führen Sie die veröffentlichte Version aus, die die Fehlermeldung nennt (`npx oh-my-agent@<version> update`) |
+| `oma update` meldet, dass die Assets aktuell sind, obwohl es ein neueres Release gibt | Die Assets folgen der CLI-Version | Aktualisieren Sie die CLI und führen Sie `oma update` erneut aus. Eine globale CLI aktualisiert sich am Ende von `oma update` selbst und fordert zum zweiten Lauf auf |
+| `oma update` warnt, dass die installierten Assets neuer sind als die CLI | Eine ältere CLI ersetzt neuere Assets durch die ihrer eigenen Version | Brechen Sie ab und führen Sie den Befehl aus, den der Hinweis nennt, um eine neuere CLI zu verwenden |
 | Sie benötigen unveröffentlichte Inhalte von `main` | Releases installieren nur getaggte Inhalte | Aktivieren Sie dies für einen Lauf mit `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash

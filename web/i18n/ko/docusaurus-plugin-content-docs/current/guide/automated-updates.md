@@ -277,10 +277,10 @@ npm 레지스트리에서 CLI를 전역으로 설치합니다. `oma` 명령에 �
 
 `oma update --ci`가 내부적으로 수행하는 작업:
 
-1. 최신 버전 번호를 얻기 위해 메인 브랜치에서 `prompt-manifest.json`을 가져옵니다.
+1. 자신의 버전을 설치할 릴리스로 사용합니다(`npx oh-my-agent@25.9.0 update`는 25.9.0을 설치합니다).
 2. `.agents/skills/_version.json`의 로컬 버전과 비교합니다.
 3. 버전이 일치하면 "Already up to date."로 종료합니다.
-4. 새 버전이 사용 가능하면 최신 tarball을 다운로드하고 추출합니다.
+4. 일치하지 않으면 해당 릴리스의 `agent-skills.tar.gz` 에셋을 다운로드하고, 체크섬을 검증한 뒤 추출합니다. 이 에셋이 없는 릴리스는 실행을 중단합니다.
 5. 사용자가 커스터마이즈한 파일을 보존합니다(`--force` 제외): `oma-config.yaml`, `mcp.json`, stack 디렉토리.
 6. 기존 `.agents/` 디렉토리 위에 새 파일을 복사합니다.
 7. 보존된 파일을 복원합니다.

@@ -77,12 +77,14 @@ oma doctor --json
 ## Instalacja lub aktualizacja nie może pobrać wydania {#an-install-or-update-cannot-download-the-release}
 
 <!-- oma-docs:ignore-start -->
-`oma install`, `oma update` oraz naprawa wykonywana przez `oma doctor` pobierają wydanie wskazane przez `prompt-manifest.json` na gałęzi `main`. Najpierw próbują zasobu `agent-skills.tar.gz` z wydania GitHub `cli-v<version>`, sprawdzanego względem jego pliku `.sha256`, potem archiwum źródłowego tego tagu, a na końcu płytkiego klonu tagu. Niezgodność sumy kontrolnej albo payload, którego `.agents/skills/_version.json` wskazuje inną wersję, zatrzymuje uruchomienie zamiast próbować innego źródła.
+`oma install`, `oma update` oraz naprawa wykonywana przez `oma doctor` pobierają wydanie odpowiadające uruchomionemu CLI: `oma` 25.9.0 instaluje zasoby `cli-v25.9.0`, więc `bunx oh-my-agent@25.9.0 update` przypina projekt do tego wydania. Jedynym źródłem jest zasób `agent-skills.tar.gz` z wydania GitHub `cli-v<version>`, sprawdzany względem jego pliku `.sha256`. Wydanie bez tego zasobu, niezgodność sumy kontrolnej albo payload, którego `.agents/skills/_version.json` wskazuje inną wersję, zatrzymuje uruchomienie; archiwum źródłowe tagu nigdy nie jest instalowane, ponieważ nie jest dla niego publikowana suma kontrolna.
 <!-- oma-docs:ignore-end -->
 
 | Objaw | Przyczyna | Poprawka |
 |---------|-------|-----|
-| Pobieranie kończy się niepowodzeniem tuż po wydaniu | Manifest wskazuje wersję, której zasoby nadal są publikowane | Poczekaj kilka minut i spróbuj ponownie |
+| Pobieranie kończy się niepowodzeniem tuż po wydaniu | Zasoby wydania nadal są publikowane albo wydanie zostało otagowane, ale nie opublikowane | Poczekaj kilka minut i spróbuj ponownie albo uruchom opublikowaną wersję wskazaną w błędzie (`npx oh-my-agent@<version> update`) |
+| `oma update` zgłasza, że zasoby są aktualne, choć istnieje nowsze wydanie | Zasoby podążają za wersją CLI | Zaktualizuj CLI, a potem ponownie uruchom `oma update`. Globalne CLI aktualizuje się samo na końcu `oma update` i prosi o drugie uruchomienie |
+| `oma update` ostrzega, że zainstalowane zasoby są nowsze niż CLI | Starsze CLI zastępuje nowsze zasoby zasobami własnej wersji | Przerwij uruchomienie i wykonaj polecenie podane w komunikacie, aby użyć nowszego CLI |
 | Potrzebujesz niewydanej zawartości z `main` | Wydania instalują tylko otagowaną zawartość | Włącz to dla jednego uruchomienia za pomocą `OMA_UPDATE_CHANNEL=main oma update` |
 
 ```bash

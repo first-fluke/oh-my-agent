@@ -207,10 +207,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--vendor <vendors>` | 创建或更新指定的供应商。接受逗号分隔的列表，例如 `claude,qwen`。 |
 
 **功能**：
-1. 从注册表获取 `prompt-manifest.json`，检查最新版本。
+1. 以正在运行的 CLI 的版本作为要安装的发布版本（`bunx oh-my-agent@25.9.0 update` 安装 25.9.0）。
 2. 与 `.agents/skills/_version.json` 中的本地版本比较。
 3. 如果已是最新版本，直接退出。
-4. 下载并解压最新的 tarball。
+4. 下载该发布版本的 `agent-skills.tar.gz` 资源，并在解压前校验其校验和。缺少该资源的发布版本会使运行停止。
 5. 保留用户自定义的文件（使用 `--force` 时除外）。
 6. 将新文件复制到 `.agents/`，覆盖原有文件。
 7. 恢复保留的文件。

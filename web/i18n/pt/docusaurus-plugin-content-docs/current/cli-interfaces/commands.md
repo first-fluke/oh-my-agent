@@ -217,10 +217,10 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--vendor <vendors>` | Cria ou atualiza vendors específicos. Aceita uma lista separada por vírgulas, como `claude,qwen`. |
 
 **O que o comando faz:**
-1. Obtém `prompt-manifest.json` do registro para verificar a versão mais recente.
+1. Usa a versão da CLI em execução como o release a instalar (`bunx oh-my-agent@25.9.0 update` instala a 25.9.0).
 2. Compara com a versão local em `.agents/skills/_version.json`.
 3. Sai se a versão já estiver atualizada.
-4. Baixa e extrai o arquivo mais recente.
+4. Baixa o asset `agent-skills.tar.gz` desse release e verifica o checksum antes de extraí-lo. Um release sem esse asset interrompe a execução.
 5. Preserva os arquivos personalizados pelo usuário (exceto com `--force`).
 6. Copia os arquivos novos para `.agents/`.
 7. Restaura os arquivos preservados.

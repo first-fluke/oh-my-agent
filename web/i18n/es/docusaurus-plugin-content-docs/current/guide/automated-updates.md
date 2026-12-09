@@ -277,10 +277,10 @@ El flag `--ci` ejecuta la actualización en modo no interactivo (omite todos los
 
 Esto es lo que hace internamente `oma update --ci`:
 
-1. Obtiene `prompt-manifest.json` de la rama principal para conocer el número de versión más reciente.
+1. Toma su propia versión como la release que se instala (`npx oh-my-agent@25.9.0 update` instala la 25.9.0).
 2. Lo compara con la versión local de `.agents/skills/_version.json`.
 3. Si las versiones coinciden, termina con «Already up to date.»
-4. Si hay una versión nueva, descarga y extrae el tarball más reciente.
+4. En caso contrario, descarga el asset `agent-skills.tar.gz` de esa release y verifica su checksum antes de extraerlo. Una release sin ese asset detiene la ejecución.
 5. Conserva los archivos personalizados por el usuario (salvo con `--force`): `oma-config.yaml`, `mcp.json` y los directorios `stack/`.
 6. Copia los archivos nuevos sobre el directorio `.agents/` existente.
 7. Restaura los archivos conservados.
