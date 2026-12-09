@@ -41,8 +41,22 @@
  *                                  through ctx.session.prompt)
  *   tool "execute.after"         → "tool.execute.after" (skill-route; completed
  *                                  calls only, `input` passed as `args`)
+ *
+ * One active install per session: OpenCode 2.x loads the plugins of the global
+ * config dir and of the `.opencode` in every ancestor of the session
+ * directory, outermost first, and marks a second plugin with an id already
+ * taken as failed ("Duplicate plugin ID"). A per-project install that sits
+ * below another oma install — a git worktree nested in its main checkout, or
+ * any project next to a global install — therefore takes a path-scoped id and
+ * registers nothing; the outermost install keeps `oh-my-agent` and serves the
+ * session. See `isShadowed`.
  */
 
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import { basename, dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import legacy from "./oma.ts";
 
 type LegacyHooks = Awaited<ReturnType<typeof legacy>>;
@@ -69,17 +83,86 @@ function sessionIDOf(event: Record<string, unknown>): string | undefined {
   return typeof event.sessionID === "string" ? event.sessionID : undefined;
 }
 
+const PLUGIN_ID = "oh-my-agent";
+
+/** True when a config root holds the oma entry OpenCode 2.x auto-discovers. */
+function hasInstall(configRoot: string): boolean {
+  return existsSync(join(configRoot, "plugins", "oma", "index.ts"));
+}
+
+/**
+ * True when OpenCode 2.x loads another oma install before the one in
+ * `selfDir` for every session that loads `selfDir`.
+ *
+ * Only a per-project install (`<project>/.opencode/plugins/oma`) can be
+ * shadowed: the global install and the npm package are outermost by
+ * construction. Its outer install is the global one
+ * (`$XDG_CONFIG_HOME/opencode`, default `~/.config/opencode`) or an ancestor
+ * project's. An install without `index.ts` predates the 2.x entry and is
+ * never loaded by 2.x, so it does not count.
+ */
+function isShadowed(selfDir: string): boolean {
+  const pluginsDir = dirname(selfDir);
+  const configRoot = dirname(pluginsDir);
+  if (
+    basename(selfDir) !== "oma" ||
+    basename(pluginsDir) !== "plugins" ||
+    basename(configRoot) !== ".opencode"
+  ) {
+    return false;
+  }
+
+  const configHome =
+    process.env.XDG_CONFIG_HOME?.trim() || join(homedir(), ".config");
+  if (hasInstall(join(configHome, "opencode"))) return true;
+
+  let dir = dirname(configRoot);
+  for (;;) {
+    const parent = dirname(dir);
+    if (parent === dir) return false;
+    dir = parent;
+    if (hasInstall(join(dir, ".opencode"))) return true;
+  }
+}
+
+/**
+ * Identity of this install: `oh-my-agent` for the outermost one, a stable
+ * path-scoped id for an install another one already serves. Fails open to
+ * the plain id: the worst case is the host's own duplicate report, never two
+ * installs running every hook.
+ */
+function resolveIdentity(): { id: string; shadowed: boolean } {
+  try {
+    const selfDir = dirname(fileURLToPath(import.meta.url));
+    if (isShadowed(selfDir)) {
+      const scope = createHash("sha256")
+        .update(selfDir)
+        .digest("hex")
+        .slice(0, 8);
+      return { id: `${PLUGIN_ID}.shadowed-${scope}`, shadowed: true };
+    }
+  } catch {
+    // Unresolvable module path: keep the plain id.
+  }
+  return { id: PLUGIN_ID, shadowed: false };
+}
+
+const identity = resolveIdentity();
+
 /**
  * The package plugin. V1 object loaders (Kilo, OpenCode 1.18.29+) call
  * `server(input)` and use the returned hooks; OpenCode 2.x reads `id` and
  * calls `setup(ctx)`, which instantiates the legacy bridge with a client
  * adapter (so session.idle re-entry posts through `ctx.session.prompt`) and
- * registers one v2 hook per legacy handler.
+ * registers one v2 hook per legacy handler. A shadowed install registers
+ * none: the outer install already runs every hook for this session.
  */
 export default {
-  id: "oh-my-agent",
+  id: identity.id,
   server: legacy,
   async setup(ctx: OmaV2Context): Promise<void> {
+    if (identity.shadowed) return;
+
     const directory = ctx.location?.directory ?? process.cwd();
     const hooks: LegacyHooks = await legacy({
       directory,
