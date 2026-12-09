@@ -1,4 +1,5 @@
 import {
+  copyFileSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -8,7 +9,16 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { pathToFileURL } from "node:url";
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   installOpencodePlugin,
   OPENCODE_PLUGIN_DIR,
@@ -53,7 +63,8 @@ describe("installOpencodePlugin", () => {
     const entry = join(target, OPENCODE_PLUGIN_DIR, "index.ts");
     expect(existsSync(entry)).toBe(true);
     const src = readFileSync(entry, "utf-8");
-    expect(src).toContain('id: "oh-my-agent"');
+    expect(src).toContain('const PLUGIN_ID = "oh-my-agent"');
+    expect(src).toContain("id: identity.id");
     expect(src).toContain("async setup(");
     expect(src).toContain('import legacy from "./oma.ts"');
 
@@ -91,6 +102,165 @@ describe("installOpencodePlugin", () => {
 
     expect(first).toBe(second);
     rmSync(target, { recursive: true, force: true });
+  });
+});
+
+describe("opencode 2.x entry — one active install per session", () => {
+  // OpenCode 2.x loads the global config dir plus the `.opencode` of every
+  // ancestor of the session directory and fails a second plugin whose id is
+  // taken ("Duplicate plugin ID"). Each case lays the real entry out the way
+  // the installer does and imports it from there, since the entry derives its
+  // identity from its own path.
+  const ENTRY_SOURCE_DIR = join(
+    REPO_ROOT,
+    ".agents",
+    "hooks",
+    "variants",
+    "opencode",
+  );
+  const V2_HOOKS = [
+    "session:prompt",
+    "session:context",
+    "tool:execute.before",
+    "tool:execute.after",
+    "session:experimental.idle",
+  ];
+  const SHADOWED_ID = /^oh-my-agent\.shadowed-[0-9a-f]{8}$/;
+
+  type Entry = { id: string; setup: (ctx: unknown) => Promise<void> };
+
+  let root: string;
+  let importSeq = 0;
+
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "oma-opencode-entry-"));
+    // Keep a developer's real global install out of the picture.
+    vi.stubEnv("XDG_CONFIG_HOME", join(root, "xdg"));
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  /** Copy the entry (and optionally only the pre-2.x bridge) into a dir. */
+  function place(pluginDir: string, files = ["index.ts", "oma.ts"]): string {
+    mkdirSync(pluginDir, { recursive: true });
+    for (const file of files) {
+      copyFileSync(join(ENTRY_SOURCE_DIR, file), join(pluginDir, file));
+    }
+    return pluginDir;
+  }
+
+  function placeProject(projectRoot: string, files?: string[]): string {
+    return place(join(projectRoot, OPENCODE_PLUGIN_DIR), files);
+  }
+
+  function placeGlobal(): string {
+    return place(join(root, "xdg", "opencode", "plugins", "oma"));
+  }
+
+  /** Import an installed entry fresh: its identity is fixed at module scope. */
+  async function load(pluginDir: string): Promise<Entry> {
+    const href = pathToFileURL(join(pluginDir, "index.ts")).href;
+    const mod = await import(`${href}?t=${importSeq++}`);
+    return mod.default as Entry;
+  }
+
+  /** Run `setup` against a stub v2 context and return the hooks it registered. */
+  async function registeredHooks(
+    entry: Entry,
+    directory: string,
+  ): Promise<string[]> {
+    const hooks: string[] = [];
+    const domain = (name: string) => ({
+      hook: async (hook: string) => {
+        hooks.push(`${name}:${hook}`);
+      },
+    });
+    await entry.setup({
+      location: { directory },
+      session: domain("session"),
+      tool: domain("tool"),
+    });
+    return hooks;
+  }
+
+  it("keeps the plain id and registers every hook for a lone project install", async () => {
+    const project = join(root, "project");
+    const entry = await load(placeProject(project));
+
+    expect(entry.id).toBe("oh-my-agent");
+    expect(await registeredHooks(entry, project)).toEqual(V2_HOOKS);
+  });
+
+  it("scopes the id of a worktree nested in a checkout that has its own install", async () => {
+    const checkout = join(root, "checkout");
+    const worktree = join(checkout, "worktree");
+    const outer = await load(placeProject(checkout));
+    const inner = await load(placeProject(worktree));
+
+    expect(outer.id).toBe("oh-my-agent");
+    expect(inner.id).toMatch(SHADOWED_ID);
+    // The checkout's install serves the worktree session; the nested one
+    // must not run every hook a second time.
+    expect(await registeredHooks(outer, worktree)).toEqual(V2_HOOKS);
+    expect(await registeredHooks(inner, worktree)).toEqual([]);
+  });
+
+  it("finds an outer install across directories that have none", async () => {
+    const outerRoot = join(root, "workspace");
+    const project = join(outerRoot, "group", "team", "project");
+    placeProject(outerRoot);
+
+    expect((await load(placeProject(project))).id).toMatch(SHADOWED_ID);
+  });
+
+  it("gives every shadowed install on one ancestor chain a distinct id", async () => {
+    const checkout = join(root, "checkout");
+    const worktree = join(checkout, "worktree");
+    const nested = join(worktree, "nested");
+    const ids = [
+      (await load(placeProject(checkout))).id,
+      (await load(placeProject(worktree))).id,
+      (await load(placeProject(nested))).id,
+    ];
+
+    expect(ids[0]).toBe("oh-my-agent");
+    expect(new Set(ids).size).toBe(3);
+  });
+
+  it("shadows a project install next to a global one, never the global one", async () => {
+    const project = join(root, "project");
+    const globalEntry = await load(placeGlobal());
+    const projectEntry = await load(placeProject(project));
+
+    expect(globalEntry.id).toBe("oh-my-agent");
+    expect(projectEntry.id).toMatch(SHADOWED_ID);
+    expect(await registeredHooks(globalEntry, project)).toEqual(V2_HOOKS);
+    expect(await registeredHooks(projectEntry, project)).toEqual([]);
+  });
+
+  it("ignores an outer install that predates the 2.x entry", async () => {
+    // OpenCode 2.x never loads a plugins/oma/ without index.ts, so the nested
+    // install is the only one running and must stay active.
+    const checkout = join(root, "checkout");
+    const worktree = join(checkout, "worktree");
+    placeProject(checkout, ["oma.ts"]);
+    const inner = await load(placeProject(worktree));
+
+    expect(inner.id).toBe("oh-my-agent");
+    expect(await registeredHooks(inner, worktree)).toEqual(V2_HOOKS);
+  });
+
+  it("keeps the plain id for the npm package even below a project install", async () => {
+    const project = join(root, "project");
+    placeProject(project);
+    const packageEntry = await load(
+      place(join(project, "node_modules", "oh-my-agent-opencode")),
+    );
+
+    expect(packageEntry.id).toBe("oh-my-agent");
   });
 });
 

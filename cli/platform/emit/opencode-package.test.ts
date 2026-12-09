@@ -98,7 +98,8 @@ describe("emitOpencodePackage", () => {
     const entry = readFileSync(join(output, "index.ts"), "utf-8");
     // One default export: OpenCode 2.x reads `{ id, setup }`; Kilo / OpenCode
     // 1.18.29+ require an object with `server()` — the unchanged bridge.
-    expect(entry).toContain('id: "oh-my-agent"');
+    expect(entry).toContain('const PLUGIN_ID = "oh-my-agent"');
+    expect(entry).toContain("id: identity.id");
     expect(entry).toContain("async setup(");
     expect(entry).toContain("server: legacy");
     expect(entry).not.toContain("export const plugin");
