@@ -83,6 +83,7 @@ import { migrateRemoveRalphJudgeProtocol } from "./038-remove-ralph-judge-protoc
 import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 import { migrateRemoveAliasWorkflows } from "./040-remove-alias-workflows.js";
 import { migrateRemoveParallelRunScript } from "./041-remove-parallel-run-script.js";
+import { migrateRemoveRetiredWorkflows } from "./042-remove-retired-workflows.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -110,6 +111,7 @@ const migrations: Migration[] = [
   migrateRemoveCueConfig,
   migrateRemoveAliasWorkflows,
   migrateRemoveParallelRunScript,
+  migrateRemoveRetiredWorkflows,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

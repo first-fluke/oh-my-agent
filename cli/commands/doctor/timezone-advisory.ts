@@ -44,11 +44,13 @@ function systemTimeZone(): string {
 }
 
 /**
- * Warn when the resolved timezone is the old template default: it is
- * Asia/Seoul, the project's shared oma-config (not a local or global layer)
- * sets it, and the host runs in a different zone. A value the user chose
- * cannot be told apart from the leftover, so this only advises; nothing is
- * edited. Setting the timezone in oma-config.local.yaml silences it.
+ * Note which timezone is in effect when the project's shared oma-config (not
+ * a local or global layer) sets Asia/Seoul and the host runs in another zone.
+ * A configured timezone that differs from the host is a valid, often
+ * deliberate team setting, so this is information only: it is not counted as
+ * an issue and its text must never read as something to fix. (An earlier
+ * wording suggested deleting the line, and agents acting on doctor output
+ * removed a team's setting.)
  */
 export function collectTimezoneAdvisory(
   root: string,
@@ -78,9 +80,7 @@ export function collectTimezoneAdvisory(
     configured,
     system,
     message:
-      `timezone: ${configured} in ${name} differs from the system timezone (${system}). ` +
-      `Older oh-my-agent templates shipped ${configured} as a default, so it may not be your choice. ` +
-      `Delete the timezone line in ${name} to follow the system timezone. ` +
-      "If you want it, set it in your local config (oma-config.local.yaml) to silence this warning.",
+      `Times use timezone ${configured} from ${name}; this host is in ${system}. ` +
+      "A configured timezone that differs from the host is valid. No action needed.",
   };
 }

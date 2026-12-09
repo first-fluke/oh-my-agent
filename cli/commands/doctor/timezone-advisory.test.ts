@@ -30,7 +30,7 @@ function setup(
 }
 
 describe("collectTimezoneAdvisory", () => {
-  it("warns when the shared YAML pins Asia/Seoul and the system differs", () => {
+  it("notes the timezone in effect when the shared YAML sets Asia/Seoul and the host differs", () => {
     const { root, env } = setup({
       "oma-config.yaml": "language: en\ntimezone: Asia/Seoul\n",
     });
@@ -45,8 +45,21 @@ describe("collectTimezoneAdvisory", () => {
       configured: "Asia/Seoul",
       system: "Australia/Sydney",
     });
-    expect(advisory?.message).toContain("Older oh-my-agent templates");
     expect(advisory?.message).toContain("oma-config.yaml");
+  });
+
+  it("says no action is needed and never suggests changing the setting", () => {
+    const { root, env } = setup({
+      "oma-config.yaml": "timezone: Asia/Seoul\n",
+    });
+
+    const message =
+      collectTimezoneAdvisory(root, { env, system: "Australia/Sydney" })
+        ?.message ?? "";
+
+    expect(message).toContain("No action needed");
+    expect(message).not.toMatch(/delete|remove|warning|silence|fix/i);
+    expect(message).not.toContain("differs from the system timezone");
   });
 
   it("stays quiet when the system timezone is Asia/Seoul", () => {

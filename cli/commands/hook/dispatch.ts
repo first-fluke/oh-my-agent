@@ -197,6 +197,23 @@ export function toMs(timeout: number): number {
   return timeout >= 1000 ? timeout : timeout * 1000;
 }
 
+/**
+ * Handler ids `oma hook run --vendor <vendor> --event <nativeEvent>` runs, in
+ * dispatch order. A settings file holds one oma-hook.sh entry per event, so
+ * this table (not the settings file) is where the chain order lives; doctor
+ * reads it to check the order of a wrapper entry.
+ */
+export function dispatchedHandlerIds(
+  vendor: string,
+  nativeEvent: string,
+): string[] {
+  const entry = loadVariant(vendor as Vendor)?.events[nativeEvent];
+  if (!entry) return [];
+  return (Array.isArray(entry) ? entry : [entry])
+    .map((e) => e.hook.replace(/\.ts$/, ""))
+    .filter((id) => id in HANDLER_REGISTRY);
+}
+
 function resolveChain(vendor: Vendor, nativeEvent: string): ResolvedHandler[] {
   const variant = loadVariant(vendor);
   if (!variant) {

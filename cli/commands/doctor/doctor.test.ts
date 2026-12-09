@@ -195,6 +195,7 @@ import {
   computeEvalCoverage,
   serializeReportAsJson,
 } from "./report.js";
+import { SERENA_PROBE_TIMEOUT_MS } from "./serena-binary.js";
 
 /**
  * fs mocks below match on '/'-separated suffixes; `path.join` emits '\' on a
@@ -290,8 +291,8 @@ describe("checkCLI via collectDoctorReport", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(spawnState.lastProcs).toHaveLength(10);
 
-    // Advance past the 5000ms probe timeout + 200ms SIGKILL grace
-    await vi.advanceTimersByTimeAsync(5200);
+    // Advance past the longest probe timeout (serena) + 200ms SIGKILL grace
+    await vi.advanceTimersByTimeAsync(SERENA_PROBE_TIMEOUT_MS + 200);
 
     const report = await reportPromise;
 

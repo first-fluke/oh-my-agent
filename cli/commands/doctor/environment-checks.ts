@@ -53,6 +53,7 @@ export async function checkCLI(
   command: string,
   installCmd: string,
   versionArgs: readonly string[] = ["--version"],
+  timeoutMs: number = OMA_DOCTOR_PROBE_TIMEOUT_MS,
 ): Promise<CLICheck> {
   return new Promise<CLICheck>((resolve) => {
     let stdout = "";
@@ -100,7 +101,7 @@ export async function checkCLI(
         } catch {}
       }, OMA_DOCTOR_PROBE_SIGKILL_GRACE_MS);
       settle(false);
-    }, OMA_DOCTOR_PROBE_TIMEOUT_MS);
+    }, timeoutMs);
 
     proc.on("close", () => {
       clearTimeout(probeTimer);
