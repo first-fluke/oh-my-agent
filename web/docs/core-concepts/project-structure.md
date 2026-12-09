@@ -11,7 +11,7 @@ After installing oh-my-agent, your project gains two core directory trees: `.age
 
 ## Representative directory tree
 
-The tree below shows the shared resources and representative domain skills in detail. The current catalog has 32 skill directories; omitted skills follow the same `SKILL.md` plus optional `resources/`, `stack/`, or skill-specific directory pattern. Treat the live `.agents/` tree as authoritative when a generated or optional file is absent.
+The tree below shows the shared resources and representative domain skills in detail. Omitted skills follow the same `SKILL.md` plus optional `resources/`, `stack/`, or skill-specific directory pattern. Treat the live `.agents/` tree as authoritative when a generated or optional file is absent.
 
 ```text
 your-project/
@@ -188,7 +188,7 @@ your-project/
 │   │           ├── merge-risk.md
 │   │           └── ...
 │   │
-│   ├── workflows/                    ← 20 process definitions
+│   ├── workflows/                    ← Process definitions
 │   │   ├── oma-mode.md                ← Persistent: autonomous mode with a judge
 │   │   ├── work.md                    ← Persistent: plan, parallel dispatch, QA review
 │   │   ├── ultrawork.md               ← Persistent: 5-phase quality workflow
@@ -198,7 +198,7 @@ your-project/
 │   │   ├── docs.md / explain.md / recap.md / schedule.md / video.md
 │   │   └── ...                         ← Keep this list aligned with `.agents/workflows/`
 │   │
-│   ├── agents/                        ← 12 checked-in subagent definitions
+│   ├── agents/                        ← Checked-in subagent definitions
 │   │   ├── architecture-reviewer.md / backend-engineer.md
 │   │   ├── db-engineer.md / debug-investigator.md / docs-curator.md
 │   │   ├── frontend-engineer.md / mobile-engineer.md / pm-planner.md
@@ -274,7 +274,7 @@ This list covers the most common keys. See the [configuration reference](../guid
 
 ### skills/
 
-Where skill expertise lives. There are 32 skill directories plus `_shared` resources in the current catalog; the `all` preset derives from this live tree.
+Where skill expertise lives. It holds the skill directories plus `_shared` resources; the `all` preset derives from this live tree.
 
 **`_shared/`**: Resources used by all agents:
 - `core/`: Execution policy, code-intelligence rules, routing, context loading, prompt structure, clarification protocol, context budget, difficulty assessment, quality principles, test approach, vendor detection, session metrics, common checklist, lessons learned, API contract templates
@@ -288,7 +288,7 @@ Where skill expertise lives. There are 32 skill directories plus `_shared` resou
 
 ### workflows/
 
-20 Markdown files defining slash command behavior. Each file contains:
+Markdown files defining slash command behavior. Each file contains:
 - YAML frontmatter with `description`
 - Mandatory rules section (response language, step ordering, MCP tool requirements)
 - Vendor detection instructions
@@ -300,7 +300,7 @@ Non-persistent workflows include `plan.md`, `brainstorm.md`, `architecture.md`, 
 
 ### agents/
 
-12 subagent definition files used when spawning agents via the Agent tool (Claude Code) or CLI, plus per-vendor settings in `variants/`. Each file defines:
+Subagent definition files used when spawning agents via the Agent tool (Claude Code) or CLI, plus per-vendor settings in `variants/`. Each file defines:
 - Frontmatter: `name`, `description`, `skills` (which skill to load)
 - Execution protocol reference (result contract and run-scoped result file)
 - Architecture summary

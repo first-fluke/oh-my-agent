@@ -88,7 +88,7 @@ The dashboards read from the `.agents/state/memories/` directory. This directory
 
 | File Pattern | Created By | Contents |
 |:-------------|:----------|:---------|
-| `orchestrator-session.md` | `/orchestrate` Step 2 | Session ID, start time, status (RUNNING/COMPLETED/FAILED), workflow version |
+| `orchestrator-session.md` | `/work` Step 2 | Session ID, start time, status (RUNNING/COMPLETED/FAILED), workflow version |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | Session metadata, phase progress, user request summary |
 | `task-board.md` | Orchestration workflows | Markdown table with agent assignments, statuses, and tasks |
 | `progress-{agent}-{task}-{run}-{session}.md` | Each spawned agent | Appended `## Turn N` entries: what the agent did, current status, files changed |

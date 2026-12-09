@@ -64,7 +64,7 @@ An unknown name, an empty value, or `custom` is rejected before installation.
 To select individual skills, run `oma install` interactively and choose Custom.
 Without `--preset`, unattended `--yes`/CI setup selects `all`.
 
-The frontend preset selects nine skills. Presets select skill content; the
+The frontend preset selects a subset of the skills. Presets select skill content; the
 installer still sets up shared files, all workflow and agent definitions, hooks,
 and providers. Some workflows need skills outside a domain preset. Check
 [workflow dependencies](https://firstfluke.com/oh-my-agent/docs/getting-started/installation/#workflows-that-need-skills-outside-a-preset)

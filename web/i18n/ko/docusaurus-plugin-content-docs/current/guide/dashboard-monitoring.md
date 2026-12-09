@@ -88,7 +88,7 @@ MEMORIES_DIR=/path/to/.agents/state/memories oma dashboard web
 
 | 파일 패턴 | 생성자 | 내용 |
 |:---------|:------|:-----|
-| `orchestrator-session.md` | `/orchestrate` 2단계 | 세션 ID, 시작 시간, 상태 (RUNNING/COMPLETED/FAILED), 워크플로우 버전 |
+| `orchestrator-session.md` | `/work` 2단계 | 세션 ID, 시작 시간, 상태 (RUNNING/COMPLETED/FAILED), 워크플로우 버전 |
 | `session-{workflow}.md` | `/work`, `/ultrawork` | 세션 메타데이터, 단계 진행, 사용자 요청 요약 |
 | `task-board.md` | 오케스트레이션 워크플로우 | 에이전트 할당, 상태, 태스크가 포함된 Markdown 테이블 |
 | `progress-{agent}-{task}-{run}-{session}.md` | 각 생성된 에이전트 | 덧붙여 쓰는 `## Turn N` 항목: 에이전트가 한 일, 현재 상태, 변경된 파일 |

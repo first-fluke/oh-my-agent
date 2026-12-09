@@ -274,7 +274,7 @@ Run `oma doctor --profile` to inspect the fully resolved model matrix after pres
 oma doctor --profile
 ```
 
-**Sample output** (abridged: `model_preset: mixed` with a `backend` override; all 13 roles are listed in a real run, and the terminal draws each section inside a frame):
+**Sample output** (abridged: `model_preset: mixed` with a `backend` override; every role is listed in a real run, and the terminal draws each section inside a frame):
 
 ```text
  Profile Health (mixed)

@@ -299,7 +299,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | 스폰된 에이전트를 비파괴 도구로 제한하고 자동 승인 플래그를 억제합니다. | `false` |
 
 **유효성 검사:**
-- `agent-id`와 `session-id`는 `..`, `?`, `#`, `%`, 또는 제어 문자를 포함해서는 안 됩니다. `agent spawn`에는 고정된 에이전트 ID 목록이 없습니다. 모델과 벤더 라우팅은 `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`와 함께 `backend-engineer`, `qa-reviewer`, `research-explorer` 같은 별칭을 인식합니다.
+- `agent-id`와 `session-id`는 `..`, `?`, `#`, `%`, 또는 제어 문자를 포함해서는 안 됩니다. `agent spawn`에는 고정된 에이전트 ID 목록이 없습니다. 모델과 벤더 라우팅은 `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`와 함께 `backend-engineer`, `qa-reviewer`, `research-explorer` 같은 별칭을 인식합니다.
 - `--vendor`는 oma 벤더 ID여야 합니다: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen`, `zcode`. 아래 표는 `--help`에 나오는 8개 벤더를 다룹니다.
 
 **벤더별 동작:**

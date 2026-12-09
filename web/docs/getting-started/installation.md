@@ -155,7 +155,6 @@ skill without switching to `all`.
 |----------|-------------|-------------------------|
 | `/oma-mode` | none | every preset |
 | `/work`, `/ultrawork` | oma-pm, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
-| `/orchestrate` | oma-orchestration, oma-qa | all, engineer, fullstack, fullstack-web, fullstack-mobile, frontend, backend, mobile, devops |
 | `/docs` | oma-docs | all, engineer |
 | `/explain` | oma-explanation | all, engineer, researcher |
 | `/security` | oma-security | all, engineer, security |
@@ -188,7 +187,7 @@ claude plugin install oma-frontend@oh-my-agent
 # Alternatives: oma-security@oh-my-agent, oma-research@oh-my-agent
 ```
 
-The domain entries contain 9 frontend, 6 security, or 8 research skills and a
+The domain entries contain the frontend, security, or research skills and a
 matching native agent selection. Their session bootstrap passes that preset to
 the runtime installer. Shared runtime setup and existing installed skills follow
 the installer behavior described above. The `oma` entry retains the full plugin.

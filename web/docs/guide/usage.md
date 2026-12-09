@@ -1,7 +1,7 @@
 ---
 title: Usage Guide
 sidebar_label: Using OMA
-description: Usage guide for OMA, covering reader-first task selection, single-skill and multi-domain examples, workflows, auto-detection, all 32 skill packages, parallel CLI execution, dashboards, defaults, and recovery.
+description: Usage guide for OMA, covering reader-first task selection, single-skill and multi-domain examples, workflows, auto-detection, the skill packages, parallel CLI execution, dashboards, defaults, and recovery.
 ---
 
 # How to Use oh-my-agent
@@ -9,7 +9,7 @@ description: Usage guide for OMA, covering reader-first task selection, single-s
 ## Quick start
 
 1. Open your project in a selected AI-powered IDE or CLI (Claude Code, Codex CLI, Cursor, Antigravity, OpenCode, Kimi, Kiro, Qwen, or another supported host)
-2. The selected host can load [skills](../getting-started/glossary.md#skill) from `.agents/skills/`; enabled hooks add skill hints from natural-language keywords, and start a [workflow](../getting-started/glossary.md#workflow) only from its slash command or, for the three persistent modes, its name
+2. The selected host can load [skills](../getting-started/glossary.md#skill) from `.agents/skills/`; enabled hooks add skill hints from natural-language keywords, and start a [workflow](../getting-started/glossary.md#workflow) only from its slash command or, for the persistent modes, its name
 3. Describe what you want in natural language. The host or selected workflow routes the task to the relevant skill
 4. For multi-agent work, use `/work`
 
@@ -270,7 +270,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 
 ## Auto-detection examples
 
-The keyword hook starts only three persistent modes, and only when the prompt names the mode. Other workflows start from their slash command.
+The keyword hook starts only the persistent modes, and only when the prompt names the mode. Other workflows start from their slash command.
 
 | You Type | Detected Workflow | Language |
 |----------|------------------|----------|
@@ -292,7 +292,7 @@ Sentences such as "plan the authentication feature", "fix the login bug", "do ev
 
 ---
 
-## All 32 skills: quick reference
+## All skills: quick reference
 
 The installer’s `all` preset follows the live registry. The table groups every current skill by its primary use; a skill can still coordinate with another skill at a boundary.
 
