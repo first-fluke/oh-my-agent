@@ -1,7 +1,7 @@
 ---
 title: "가이드: 에이전트별 모델 설정"
 sidebar_label: 에이전트별 모델
-description: oma-config.yaml의 model_preset으로 각 에이전트가 사용할 AI 모델을 설정합니다. 빌트인 프리셋과 역할별 모델, 모델과 CLI 해석 표, 에이전트별 오버라이드, 인라인 모델 정의, extends 기반 커스텀 프리셋, oma doctor --profile, 쿼터 상한, pi/OpenCode/Kimi 전송 방식을 다룹니다.
+description: oma-config.yaml의 model_preset으로 각 에이전트가 사용할 AI 모델을 설정합니다. 빌트인 프리셋과 역할별 모델, 모델과 CLI 해석 표, 에이전트별 오버라이드, 인라인 모델 정의, 제거된 커스텀 프리셋에서 옮기기, oma doctor --profile, 쿼터 상한, pi/OpenCode/Kimi 전송 방식을 다룹니다.
 ---
 
 # 가이드: 에이전트별 모델 설정
@@ -21,7 +21,7 @@ OMA는 공유 설정을 `.agents/oma-config.yaml`에서 읽습니다.
 3. 로컬 설정과 FreeLLMAPI(`free`) 프리셋
 4. `agents:` 맵으로 개별 에이전트 오버라이드하기
 5. `models:`로 커스텀 모델 슬러그 인라인 등록하기
-6. `custom_presets:`와 `extends:`로 커스텀 프리셋 정의하기
+6. 제거된 `custom_presets:` 키에서 옮기기
 7. `oma doctor --profile`로 해석된 설정 확인하기
 8. 레거시 `agent_cli_mapping`에서 마이그레이션하기, 세션 쿼터 상한
 9. pi, OpenCode, Kimi Code CLI를 통한 디스패치
@@ -47,8 +47,8 @@ model_preset: auto
 | `codex` | 모든 에이전트가 OpenAI Codex(GPT-6.1 Terra가 대부분의 역할, GPT-6 Luna가 explore에 사용)를 effort 레벨과 함께 사용합니다. | ChatGPT Plus/Pro 사용자 |
 | `qwen` | 모든 에이전트가 Qwen Code를 사용합니다. 벤더가 일치하는 Qwen 세션은 생성된 네이티브 에이전트를 사용할 수 있고, 다른 런타임은 CLI 디스패치를 사용합니다. | 로컬 또는 자체 호스팅 추론 |
 | `kiro` | 모든 에이전트가 Kiro CLI를 사용합니다. Sonnet은 구현/아키텍처를, Haiku는 오케스트레이션/explore를 담당합니다. | Kiro 사용자 |
-| `cursor` | 모든 에이전트가 Cursor `composer-2.5` 사용 (orchestrator/qa/pm/docs/explore은 `composer-2.5-fast`) | Cursor Pro / Pro Student 사용자 |
-| `mixed` | orchestrator, architecture(Opus), qa, pm, docs는 Claude, 구현 역할은 Codex GPT-6.1 Terra, explore는 GPT-6 Luna | 에이전트별 설정 부담 없이 벤더별 강점을 활용하고 싶을 때 |
+| `cursor` | 모든 에이전트가 Cursor `composer-2.5` 사용 (qa/pm/docs/explore은 `composer-2.5-fast`) | Cursor Pro / Pro Student 사용자 |
+| `mixed` | architecture(Opus), qa, pm, docs는 Claude, 구현 역할은 Codex GPT-6.1 Terra, explore는 GPT-6 Luna | 에이전트별 설정 부담 없이 벤더별 강점을 활용하고 싶을 때 |
 
 빌트인 프리셋은 CLI 패키지에 포함되어 제공되며, `oh-my-agent`을 업그레이드하면 자동으로 갱신됩니다. `gemini`는 `antigravity`로 리디렉션되는 호환성 alias이며 현재 별도의 프리셋이 아닙니다. 로컬 프리셋 파일은 필요하지 않습니다.
 
@@ -58,19 +58,19 @@ model_preset: auto
 
 | 역할 | `antigravity` | `claude` | `codex` | `qwen` | `kiro` | `cursor` | `mixed` |
 |:-----|:--------------|:---------|:--------|:-------|:-------|:---------|:--------|
-| orchestrator, pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
+| pm, docs | gemini-3.8-flash | claude-sonnet-5-5 | gpt-6.1-terra (medium) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | architecture | gemini-4-argon | claude-opus-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | claude-opus-5-5 |
 | qa | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5-fast | claude-sonnet-5-5 |
 | backend, frontend, mobile, db, debug, refactor, tf-infra | gemini-4-argon | claude-sonnet-5-5 | gpt-6.1-terra (high) | qwen3.7-plus (thinking) | claude-sonnet-4-5 | composer-2.5 | gpt-6.1-terra (high) |
 | explore | gemini-3.8-flash | claude-haiku-5-5 | gpt-6-luna (low) | qwen3-coder-next | claude-haiku-3-5 | composer-2.5-fast | gpt-6-luna (low) |
 
-괄호 안의 값은 프리셋의 `effort`(Codex) 또는 `thinking: true`(Qwen)입니다. `eval`처럼 프리셋에 나열되지 않은 역할은 해당 프리셋의 `orchestrator` 항목을 사용합니다.
+괄호 안의 값은 프리셋의 `effort`(Codex) 또는 `thinking: true`(Qwen)입니다. `eval`처럼 프리셋에 나열되지 않은 역할은 `auto`와 마찬가지로 런타임을 따릅니다.
 
 ---
 
 ## OMA가 에이전트의 모델과 CLI를 해석하는 방식 {#how-oma-resolves-an-agents-model-and-cli}
 
-`OMA_MODEL_PRESET`이 설정되어 있으면 가장 먼저 `model_preset`을 대체합니다([설정 로딩](/docs/guide/oma-config-semantics#precedence-table) 참고). 그런 다음 해석기가 다음 중 한 행을 고릅니다.
+`OMA_MODEL_PRESET`이 설정되어 있으면 가장 먼저 `model_preset`을 대체합니다([설정 로딩](/docs/guide/oma-config-semantics#precedence-table) 참고). 모델은 두 단계로 정해집니다. 먼저 `agents.<id>` 오버라이드, 그다음 런타임(`model_preset: auto`) 또는 선택한 빌트인 프리셋입니다. 해석기는 다음 중 한 행을 고릅니다.
 
 | `model_preset` | `agents.<id>` 설정 여부 | CLI에 전달되는 모델 | 에이전트를 실행하는 CLI |
 |:---------------|:-------------------|:----------------------|:------------------------|
@@ -79,16 +79,16 @@ model_preset: auto
 | 아무 값 | `model`이 `providers.<name>` 항목의 `<provider>/<model-id>` | `<model-id>`를 CLI에 그대로 전달 | 위 행의 벤더 규칙. registry는 조회하지 않음 |
 | `auto` | 아니오 | 없음. 벤더 자체의 에이전트와 세션 설정이 적용됩니다. | `--vendor`, 없으면 지원되는 `OMA_RUNTIME_VENDOR`, 없으면 감지된 런타임, 없으면 `agents.default.cli`, 없으면 `claude`. 지원되지 않는 값은 오류입니다. |
 | `auto` | 예 | 오버라이드의 `model` | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
-| 빌트인, alias, 커스텀 | 아니오 | 해당 역할의 프리셋 항목, 없으면 프리셋의 `orchestrator` 항목 | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
-| 빌트인, alias, 커스텀 | 예 | 프리셋 항목에 오버라이드를 얕게 병합한 값(오버라이드 필드가 우선) | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
+| 빌트인 또는 alias | 아니오 | 해당 역할의 프리셋 항목. 프리셋에 없는 역할은 위의 `auto` 행처럼 해석됩니다 | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
+| 빌트인 또는 alias | 예 | 역할에 프리셋 항목이 있으면 거기에 오버라이드를 얕게 병합한 값(오버라이드 필드가 우선) | 해당 모델의 `cli`, 그다음 아래의 벤더 오버라이드 규칙 |
 
 나머지 요소는 다음과 같이 맞물립니다.
 
-- **프리셋 조회.** OMA는 빌트인 이름을 먼저 확인하고, 그다음 alias(`gemini`는 경고와 함께 `antigravity`로 리디렉션), 그다음 `custom_presets`를 확인합니다. 빌트인 이름을 가진 커스텀 프리셋은 무시됩니다. 알 수 없는 이름이면 유효한 이름 목록과 함께 `Unknown model_preset "..."`로 중단합니다.
+- **프리셋 조회.** OMA는 빌트인 이름을 먼저 확인하고, 그다음 alias(`gemini`는 경고와 함께 `antigravity`로 리디렉션)를 확인합니다. 알 수 없는 이름이면 유효한 이름 목록과 함께 `Unknown model_preset "..."`로 중단합니다. `custom_presets`는 더 이상 읽지 않습니다. [커스텀 프리셋(제거됨)](#custom-presets)을 참고하세요.
 - **모델 조회.** 슬러그는 먼저 `models:`에서, 그다음 빌트인 registry에서 찾습니다. 알 수 없는 슬러그이거나 `api_only: true`인 스펙이면 디스패치를 중단합니다.
 - **벤더 오버라이드 규칙.** 모델 기반 행에서 `--vendor` 또는 `OMA_RUNTIME_VENDOR`가 벤더를 지정하면, `pi`는 항상 실행을 넘겨받습니다(실제 프로바이더 모델만 해당. [pi를 통한 디스패치](#dispatching-through-pi-transport-runtime) 참고). 다른 벤더는 모델의 `supports.native_dispatch_from`에 나열된 경우에만 넘겨받습니다. 그렇지 않으면 OMA는 경고하고 모델 자체의 `cli`를 유지합니다.
 - **Effort.** CLI에 effort 플래그가 없는 모델(Claude Code)에서는 경고와 함께 `effort`를 버립니다. pi에서는 유지하며, pi가 이를 `--thinking`으로 매핑합니다.
-- **기본값.** `agents.default`는 위 모든 행에서 자체 값을 하나도 설정하지 않은 역할에 `effort`, `thinking`, `memory`를 제공합니다. 그 `cli`가 각 행에서 `agents.default.cli`라고 부르는 벤더 폴백입니다. 예전 최상위 `default_cli`도 여전히 읽습니다. 모델은 제공하지 않습니다.
+- **기본값.** `agents.default`는 위 모든 행에서 자체 값을 하나도 설정하지 않은 역할에 `effort`, `thinking`, `memory`를 제공합니다. 그 `cli`가 각 행에서 `agents.default.cli`라고 부르는 벤더 폴백입니다. 예전 최상위 `default_cli`도 여전히 읽습니다. 이 `cli`는 `oma agent spawn`만 읽습니다. 모델은 제공하지 않습니다.
 
 ## 자동 디스패치 {#auto-dispatch}
 
@@ -200,7 +200,7 @@ agents:
 | `thinking` | boolean | 선택 | 확장 thinking 활성화 (모델별 동작) |
 | `memory` | `user` \| `project` \| `local` | 선택 | 에이전트의 메모리 스코프 |
 
-유효한 에이전트 ID: `orchestrator`, `architecture`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, `eval`. 빌트인 프리셋은 `eval`을 정의하지 않으므로, 오버라이드하지 않으면 프리셋의 `orchestrator` 항목을 사용합니다.
+유효한 에이전트 ID: `architecture`, `design`, `qa`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, `eval`. 빌트인 프리셋은 `eval`을 정의하지 않으므로, 오버라이드하지 않으면 런타임을 따릅니다.
 
 병합은 얕게 이루어집니다. 오버라이드에 정의한 각 필드가 해당 필드의 프리셋 값을 대체하며, 생략한 필드는 프리셋 값을 그대로 유지합니다.
 
@@ -208,7 +208,7 @@ agents:
 
 ## 모델 슬러그 인라인 등록 {#inlining-model-slugs}
 
-빌트인 레지스트리에 아직 없는 모델 슬러그는 `models:` 아래에 등록합니다. 등록한 슬러그는 `agents:`나 `custom_presets:`에서 참조할 수 있습니다.
+빌트인 레지스트리에 아직 없는 모델 슬러그는 `models:` 아래에 등록합니다. 등록한 슬러그는 `agents:`에서 참조할 수 있습니다. `cli_model`과 `supports.native_dispatch_from`은 `oma agent spawn`만 읽습니다.
 
 ```yaml
 # .agents/oma-config.yaml
@@ -246,32 +246,29 @@ models:
 
 ---
 
-## 커스텀 프리셋 {#custom-presets}
+## 커스텀 프리셋(제거됨) {#custom-presets}
 
-`custom_presets:`에 추가 프리셋을 정의할 수 있습니다. `extends:`를 사용하면 빌트인 프리셋의 모든 에이전트 기본값을 상속하고 필요한 에이전트만 오버라이드할 수 있습니다.
+`custom_presets:`와 그 안의 `extends:`는 더 이상 읽지 않습니다. `orchestrator` 역할(`agents.orchestrator`)도 마찬가지입니다. `oma update`는 `oma-config.yaml`을 바이트 단위로 그대로 두므로 이 키들은 파일에 남아 있을 수 있습니다. 남아 있어도 무시되며, `oma doctor`가 각 키와 대신 쓸 방법을 알려 줍니다.
+
+같은 결과를 얻으려면 `model_preset`을 확장하던 빌트인 프리셋으로 바꾸고, `agent_defaults`의 각 항목을 `agents:`로 옮기세요.
 
 ```yaml
 # .agents/oma-config.yaml
 language: en
-model_preset: my-team
+model_preset: claude            # was: my-team (extends: claude)
 
-custom_presets:
-  my-team:
-    extends: claude              # base preset — partial merge
-    description: "Team A — sonnet base, codex for implementation"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-      # all other agents inherited from claude
+agents:
+  backend: { model: openai/gpt-6.1-terra, effort: high }
+  db:      { model: openai/gpt-6.1-terra, effort: high }
+  # all other agents come from the claude preset
 ```
 
-`extends:`가 없으면 최소한 `orchestrator`를 정의하세요. 프리셋이 생략한 모든 역할은 `orchestrator` 항목을 사용합니다. `extends:`를 사용하면 명시한 항목만 오버라이드되고 나머지는 베이스 프리셋에서 상속됩니다. `extends`에는 빌트인 프리셋이나 다른 커스텀 프리셋을 지정할 수 있으며, 순환 체인은 오류입니다. 빌트인과 같은 이름(예: `claude`)의 커스텀 프리셋은 무시되고 빌트인이 우선합니다.
+`model_preset`이 여전히 커스텀 프리셋 이름이면, 바꿀 때까지 디스패치는 `Unknown model_preset "..."`로 중단합니다.
 
 ---
-
 ## `oma doctor --profile`
 
-`oma doctor --profile`을 실행하면 프리셋 기본값, `custom_presets`, `agents:` 오버라이드가 모두 병합된 후의 최종 모델 매트릭스를 확인할 수 있습니다.
+`oma doctor --profile`을 실행하면 프리셋 기본값과 `agents:` 오버라이드가 병합된 후의 최종 모델 매트릭스를 확인할 수 있습니다.
 
 ```bash
 oma doctor --profile
@@ -289,7 +286,6 @@ oma doctor --profile
 ┌──────────────┬────────────────────────────────────┬──────────────┬────────────────┐
 │ Role         │ Model                              │ CLI          │ Auth Status    │
 ├──────────────┼────────────────────────────────────┼──────────────┼────────────────┤
-│ orchestrator │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ architecture │ anthropic/claude-opus-5-5          │ claude       │ ✓ logged in    │
 │ qa (preset)  │ anthropic/claude-sonnet-5-5        │ claude       │ ✓ logged in    │
 │ backend (over│ openai/gpt-6.1-terra               │ codex        │ ✓ logged in    │
@@ -313,7 +309,6 @@ oma doctor --profile
 | 혼합 벤더 | 가장 빈도 높은 벤더가 `model_preset`으로, 나머지는 `agents:` 오버라이드로 |
 | `AgentSpec` 객체 값 | `agents:`로 그대로 이동 |
 | `models.yaml` 내용 | `oma-config.yaml.models`에 인라인으로 통합 |
-| 커스터마이즈된 `defaults.yaml` | `custom_presets.user-customized`로 보존되며 경고 출력 |
 
 변경 전 원본은 `.agents/backup/008-model-preset/<timestamp>-<pid>/`에 백업됩니다(글로벌 설치는 `~/.oma/backup/008-model-preset/...`). 마이그레이션은 멱등적입니다. 이미 `model_preset`이 있으면 건너뜁니다.
 
@@ -325,7 +320,7 @@ oma doctor --profile
 
 ## 세션 쿼터 상한 {#session-quota-cap}
 
-서브에이전트의 무분별한 스폰을 제한하려면 `oma-config.yaml`에 `session.quota_cap`을 추가합니다.
+서브에이전트의 무분별한 스폰을 제한하려면 `oma-config.yaml`에 `session.quota_cap`을 추가합니다. `oma agent spawn` 실행만 셉니다. 네이티브 서브에이전트와 Orca 워커는 세지도 제한하지도 않습니다.
 
 ```yaml
 session:
@@ -380,14 +375,6 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 
-custom_presets:
-  my-team:
-    extends: claude
-    description: "Sonnet base, Codex for backend/db"
-    agent_defaults:
-      backend: { model: openai/gpt-6.1-terra, effort: high }
-      db:      { model: openai/gpt-6.1-terra, effort: high }
-
 session:
   quota_cap:
     tokens: 2000000
@@ -399,6 +386,8 @@ session:
 ---
 
 ## pi(전송 런타임)를 통한 디스패치 {#dispatching-through-pi-transport-runtime}
+
+pi 전송은 `oma agent spawn`만 사용합니다. Orca 안에서는 워커가 벤더 자체의 CLI로 실행됩니다.
 
 [pi](https://github.com/earendil-works/pi)(Earendil)는 모델 소유자가 아니라
 여러 프로바이더를 중계하는 프록시 런타임입니다. 실제 프로바이더 모델

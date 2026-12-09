@@ -266,14 +266,13 @@ This is the core directory. Everything agents need lives here. It is the only di
 - `language`: Response language code (en, ko, ja, zh, es, fr, de, pt, ru, nl, pl)
 - `date_format`: Timestamp format string (`ISO`, `US`, or `EU`; default `ISO`)
 - `timezone`: IANA timezone identifier; omitted values use the system timezone
-- `model_preset`: Active model preset key (`auto` by default, or a fixed/custom preset)
+- `model_preset`: Active model preset key (`auto` by default, or a fixed built-in preset)
 - `providers`: Capability providers for docs, web, code intelligence, and semantic memory
 - `auto_update_cli`: Background update check (default `true`, opt out with `false`)
 - `telemetry`: Vendor telemetry opt-in (default `false`)
 - `mcp.devtools_browsers`: Optional browser list; unset preserves existing entries
 - `agents`: Optional per-agent overrides (object-only `AgentSpec`)
 - `models`: Optional user-defined model slugs
-- `custom_presets`: Optional user-defined presets with optional `extends:`
 
 This list covers the most common keys. See the [configuration reference](../guide/configuration-reference.md) for the supported keys, their types, and defaults, and [oma-config semantics](../guide/oma-config-semantics.md) for how the `oma-config.yaml` and its local overlay files combine.
 

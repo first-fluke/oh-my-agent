@@ -7,7 +7,7 @@
  * Test cases:
  *  1.  agents override takes precedence over preset default
  *  2.  thinking flag from agents override preserved
- *  3.  missing agentId falls back to orchestrator default
+ *  3.  an agentId the preset does not list follows the runtime
  *  4.  Claude cli-session model → effort dropped + WARN
  *  5.  api_only slug → throws ConfigError
  *  6.  Unknown slug → throws ConfigError with actionable message
@@ -20,7 +20,7 @@
  * 13.  No agents override → uses preset defaults directly
  * 14.  AgentSpec with model only (no effort) → no effort in plan
  * 15.  Unknown model_preset → throws ConfigError
- * 16.  custom_presets with extends merges correctly
+ * 16.  custom_presets is no longer read
  * 17.  buildAgentPlanArgs for Claude → --model args
  * 18.  buildAgentPlanArgs for Codex → -m args
  */
@@ -98,18 +98,49 @@ describe("resolveAgentPlanFromConfig — Case 1: agents override precedence", ()
 });
 
 // ---------------------------------------------------------------------------
-// Case 3: missing agentId falls back to orchestrator
+// Case 3: an agentId the preset does not list follows the runtime
 // ---------------------------------------------------------------------------
 
-describe("resolveAgentPlanFromConfig — Case 3: unknown agentId falls back to orchestrator", () => {
-  it("uses orchestrator preset when agentId not in preset agent_defaults", () => {
+describe("resolveAgentPlanFromConfig — Case 3: unlisted agentId follows the runtime", () => {
+  // The preset.orchestrator fallback is gone: a role with no override and no
+  // preset entry resolves like `auto`, with no model pinned.
+  it("uses the detected runtime vendor and pins no model", () => {
     const plan = resolveAgentPlanFromConfig(
       "nonexistent-role",
       CLAUDE_ONLY_CONFIG,
+      undefined,
+      { CODEX_THREAD_ID: "thread-1" },
     );
-    // claude orchestrator is claude-sonnet-5-5
-    expect(plan.cli).toBe("claude");
-    expect(plan.cliModel).toBe("claude-sonnet-5-5");
+    expect(plan.cli).toBe("codex");
+    expect(plan.cliModel).toBeUndefined();
+  });
+
+  it("uses agents.default.cli when the runtime is unknown", () => {
+    const plan = resolveAgentPlanFromConfig(
+      "nonexistent-role",
+      { ...CLAUDE_ONLY_CONFIG, agents: { default: { cli: "qwen" } } },
+      undefined,
+      {},
+    );
+    expect(plan.cli).toBe("qwen");
+    expect(plan.cliModel).toBeUndefined();
+  });
+
+  it("takes only the override for a role the preset does not list", () => {
+    const plan = resolveAgentPlanFromConfig(
+      "eval-agent",
+      {
+        language: "en",
+        model_preset: "codex",
+        agents: { eval: { model: "openai/gpt-6.1-terra" } },
+      },
+      undefined,
+      {},
+    );
+    expect(plan.cli).toBe("codex");
+    expect(plan.cliModel).toBe("gpt-6.1-terra");
+    // No effort leaks in from another role's preset entry.
+    expect(plan.effort).toBeUndefined();
   });
 });
 
@@ -455,11 +486,11 @@ describe("resolveAgentPlanFromConfig — Case 15: unknown model_preset", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Case 16: custom_presets with extends
+// Case 16: custom_presets is no longer read
 // ---------------------------------------------------------------------------
 
-describe("resolveAgentPlanFromConfig — Case 16: custom_presets with extends", () => {
-  it("custom preset extends claude and overrides backend", () => {
+describe("resolveAgentPlanFromConfig — Case 16: custom_presets is no longer read", () => {
+  it("rejects a model_preset that names a custom preset and says what to use", () => {
     const config = {
       language: "en",
       model_preset: "my-team",
@@ -468,44 +499,8 @@ describe("resolveAgentPlanFromConfig — Case 16: custom_presets with extends", 
           description: "Team preset",
           extends: "claude",
           agent_defaults: {
-            backend: {
-              model: "openai/gpt-5.3-codex",
-              effort: "high" as const,
-            },
+            backend: { model: "openai/gpt-6.1-terra" },
           },
-        },
-      },
-    };
-    // backend is overridden to codex
-    const backendPlan = resolveAgentPlanFromConfig("backend", config);
-    expect(backendPlan.cli).toBe("codex");
-    expect(backendPlan.cliModel).toBe("gpt-5.3-codex");
-
-    // qa is inherited from claude
-    const qaPlan = resolveAgentPlanFromConfig("qa", config);
-    expect(qaPlan.cli).toBe("claude");
-  });
-});
-
-// ---------------------------------------------------------------------------
-// custom_presets — extends chain edge cases
-// ---------------------------------------------------------------------------
-
-describe("resolveAgentPlanFromConfig — extends chain: circular reference", () => {
-  it("throws ConfigError when two custom presets extend each other", () => {
-    const config = {
-      language: "en",
-      model_preset: "alpha",
-      custom_presets: {
-        alpha: {
-          description: "alpha",
-          extends: "beta",
-          agent_defaults: {},
-        },
-        beta: {
-          description: "beta",
-          extends: "alpha",
-          agent_defaults: {},
         },
       },
     };
@@ -513,25 +508,24 @@ describe("resolveAgentPlanFromConfig — extends chain: circular reference", () 
       ConfigError,
     );
     expect(() => resolveAgentPlanFromConfig("backend", config)).toThrow(
-      /Circular extends chain/,
+      /Unknown model_preset "my-team".*custom_presets.*no longer read.*agents\.<id>/s,
     );
   });
 
-  it("throws ConfigError when extends target is neither built-in nor custom", () => {
+  it("ignores a leftover custom_presets block under a built-in preset", () => {
     const config = {
       language: "en",
-      model_preset: "team",
+      model_preset: "claude",
       custom_presets: {
-        team: {
-          description: "team",
-          extends: "ghost-preset",
-          agent_defaults: {},
+        claude: {
+          description: "shadow",
+          agent_defaults: { backend: { model: "openai/gpt-6.1-terra" } },
         },
       },
     };
-    expect(() => resolveAgentPlanFromConfig("backend", config)).toThrow(
-      /Preset "ghost-preset" referenced in 'extends' is not a built-in preset/,
-    );
+    const plan = resolveAgentPlanFromConfig("backend", config);
+    expect(plan.cli).toBe("claude");
+    expect(plan.cliModel).toBe("claude-sonnet-5-5");
   });
 });
 
@@ -575,8 +569,8 @@ describe("buildAgentPlanArgs — Qwen", () => {
     ]);
   });
 
-  it("produces -m + --no-thinking for thinking:false orchestrator", () => {
-    const plan = resolveAgentPlanFromConfig("orchestrator", QWEN_ONLY_CONFIG);
+  it("produces -m + --no-thinking for a thinking:false role", () => {
+    const plan = resolveAgentPlanFromConfig("pm", QWEN_ONLY_CONFIG);
     expect(buildAgentPlanArgs(plan)).toEqual([
       "-m",
       plan.cliModel,

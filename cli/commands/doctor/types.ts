@@ -184,4 +184,9 @@ export interface DoctorReport {
    * elsewhere. Advisory only: not counted in `totalIssues`.
    */
   timezoneAdvisory?: import("./timezone-advisory.js").TimezoneAdvisory | null;
+  /**
+   * Removed config keys still present in a config file. The loader ignores
+   * them. Advisory only: not counted in `totalIssues`.
+   */
+  removedConfigKeys?: import("./removed-config-keys.js").RemovedConfigKeyNotice[];
 }

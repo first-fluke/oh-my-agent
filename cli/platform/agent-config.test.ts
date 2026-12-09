@@ -90,11 +90,18 @@ describe("parseOmaConfig — missing or invalid required fields", () => {
   });
 });
 
-describe("parseOmaConfig — custom_presets passthrough", () => {
-  it("passes through custom_presets block", () => {
+describe("parseOmaConfig — removed keys", () => {
+  // `oma update` keeps oma-config.yaml byte for byte, so a file can hold keys
+  // oma stopped reading. They must not make the whole file unparseable.
+  it("still parses a file that kept custom_presets and agents.orchestrator", () => {
     const yaml = [
       "language: en",
-      "model_preset: my-team",
+      "model_preset: claude",
+      "agents:",
+      "  orchestrator:",
+      "    model: anthropic/claude-sonnet-5-5",
+      "  backend:",
+      "    model: openai/gpt-6.1-terra",
       "custom_presets:",
       "  my-team:",
       "    extends: claude",
@@ -102,7 +109,7 @@ describe("parseOmaConfig — custom_presets passthrough", () => {
     ].join("\n");
     const result = parseOmaConfig(yaml);
     expect(result).not.toBeNull();
-    expect(result?.custom_presets?.["my-team"]).toBeDefined();
+    expect(result?.agents?.backend?.model).toBe("openai/gpt-6.1-terra");
   });
 });
 
@@ -147,7 +154,6 @@ describe("OmaConfig TypeScript interface", () => {
     expect(config.model_preset).toBe("claude");
     expect(config.agents).toBeUndefined();
     expect(config.models).toBeUndefined();
-    expect(config.custom_presets).toBeUndefined();
   });
 
   it("accepts agents override map as partial record (object shape)", () => {

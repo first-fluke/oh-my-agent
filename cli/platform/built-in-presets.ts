@@ -18,9 +18,8 @@ import { getModelSpec } from "./model-registry.js";
 export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
   antigravity: {
     description:
-      "Antigravity CLI (agy) — Gemini 4 Argon for impl/architecture, Gemini 3.8 Flash for orchestration & explore (run over `agy acp`)",
+      "Antigravity CLI (agy) — Gemini 4 Argon for impl/architecture, Gemini 3.8 Flash for PM, docs & explore (run over `agy acp`)",
     agent_defaults: {
-      orchestrator: { model: "antigravity/gemini-3.8-flash" },
       architecture: { model: "antigravity/gemini-4-argon" },
       design: { model: "antigravity/gemini-4-argon" },
       qa: { model: "antigravity/gemini-4-argon" },
@@ -40,7 +39,6 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
   claude: {
     description: "Claude — Max subscription holders",
     agent_defaults: {
-      orchestrator: { model: "anthropic/claude-sonnet-5-5" },
       architecture: { model: "anthropic/claude-opus-5-5" },
       design: { model: "anthropic/claude-sonnet-5-5" },
       qa: { model: "anthropic/claude-sonnet-5-5" },
@@ -60,7 +58,6 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
   codex: {
     description: "Codex — ChatGPT Plus/Pro",
     agent_defaults: {
-      orchestrator: { model: "openai/gpt-6.1-terra", effort: "medium" },
       architecture: { model: "openai/gpt-6.1-terra", effort: "high" },
       design: { model: "openai/gpt-6.1-terra", effort: "high" },
       qa: { model: "openai/gpt-6.1-terra", effort: "high" },
@@ -81,7 +78,6 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
     description:
       "Qwen Code — native subagents support per-agent model selection; Qwen has no --effort, only binary --thinking",
     agent_defaults: {
-      orchestrator: { model: "qwen/qwen3-coder-next", thinking: false },
       architecture: { model: "qwen/qwen3.7-plus", thinking: true },
       design: { model: "qwen/qwen3.7-plus", thinking: true },
       qa: { model: "qwen/qwen3.7-plus", thinking: true },
@@ -100,9 +96,8 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
 
   kiro: {
     description:
-      "Kiro CLI — AWS Bedrock via CodeWhisperer/Q; sonnet for impl/architecture, haiku for explore/orchestration",
+      "Kiro CLI — AWS Bedrock via CodeWhisperer/Q; sonnet for impl/architecture, haiku for explore",
     agent_defaults: {
-      orchestrator: { model: "kiro/claude-haiku-3-5" },
       architecture: { model: "kiro/claude-sonnet-4-5" },
       design: { model: "kiro/claude-sonnet-4-5" },
       qa: { model: "kiro/claude-sonnet-4-5" },
@@ -122,7 +117,6 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
   cursor: {
     description: "Cursor — Cursor Pro / Pro Student",
     agent_defaults: {
-      orchestrator: { model: "cursor/composer-2.5-fast" },
       architecture: { model: "cursor/composer-2.5" },
       design: { model: "cursor/composer-2.5-fast" },
       qa: { model: "cursor/composer-2.5-fast" },
@@ -141,9 +135,8 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
 
   mixed: {
     description:
-      "Mixed — role-optimal vendors per agent (Claude for orchestration/QA/PM, Codex for impl/explore)",
+      "Mixed — role-optimal vendors per agent (Claude for architecture/QA/PM, Codex for impl/explore)",
     agent_defaults: {
-      orchestrator: { model: "anthropic/claude-sonnet-5-5" },
       architecture: { model: "anthropic/claude-opus-5-5" },
       design: { model: "anthropic/claude-sonnet-5-5" },
       qa: { model: "anthropic/claude-sonnet-5-5" },
@@ -185,7 +178,6 @@ export const BUILT_IN_PRESET_ALIASES: Record<string, BuiltInPresetKey> = {
 // ---------------------------------------------------------------------------
 
 const ALL_AGENT_IDS: readonly AgentId[] = [
-  "orchestrator",
   "architecture",
   "design",
   "qa",

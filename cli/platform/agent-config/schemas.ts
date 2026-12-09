@@ -54,7 +54,6 @@ export type AgentDefaults = z.infer<typeof AgentDefaultsSchema>;
 // ---------------------------------------------------------------------------
 
 const AgentIdValues = [
-  "orchestrator",
   "architecture",
   "design",
   "qa",
@@ -71,11 +70,13 @@ const AgentIdValues = [
 const _AgentIdSchema = z.enum(AgentIdValues);
 
 // Partial record — zod v4 makes z.record exhaustive over enum keys. Use a
-// plain object with all 11 entries optional so users can override subsets.
+// plain object with every entry optional so users can override subsets.
 const AgentsMapSchema = z
   .object({
     default: AgentDefaultsSchema.optional(),
-    orchestrator: AgentSpecSchema.optional(),
+    // Removed role. Still accepted, with any shape, so a file that kept the
+    // key parses; the loader drops it (see removed-keys.ts).
+    orchestrator: z.unknown().optional(),
     architecture: AgentSpecSchema.optional(),
     design: AgentSpecSchema.optional(),
     qa: AgentSpecSchema.optional(),
@@ -140,7 +141,9 @@ export const OmaConfigSchema = z
     honcho: HonchoConfigSchema.optional(),
     agents: AgentsMapSchema.optional(),
     models: z.record(z.string(), z.unknown()).optional(),
-    custom_presets: z.record(z.string(), z.unknown()).optional(),
+    // Removed key. Still accepted, with any shape, so a file that kept it
+    // parses; the loader drops it (see removed-keys.ts).
+    custom_presets: z.unknown().optional(),
     // Installer vendor selection (a list). Older templates documented an
     // unread `vendors.pi` map; accept it so those files still parse.
     vendors: z

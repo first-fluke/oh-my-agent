@@ -50,16 +50,16 @@ The following keys are read by the current runtime schema or by shipped OMA cons
 | `auto_update_cli` | boolean | `true` | Background CLI version checks; opt out with `false`. |
 | `telemetry` | boolean | `false` | Vendor telemetry opt-in used by install, update, and link reconciliation. |
 | `vendor_auto_update` | boolean | unset | One switch for every selected vendor CLI's self-updater: `false` writes each vendor's update opt-out, `true` removes the opt-outs OMA wrote, and an absent key leaves vendor update settings untouched. See [the notes](/docs/guide/oma-config-semantics#notes) for the per-vendor keys. |
-| `model_preset` | non-empty string | `auto` in new templates | Built-in or custom model preset. `OMA_MODEL_PRESET` overrides it for one process. |
+| `model_preset` | non-empty string | `auto` in new templates | `auto`, a built-in model preset, or a `providers.<name>` key. `OMA_MODEL_PRESET` overrides it for one process. |
 | `free` | `base_url`, `api_key_env`, `model` | unset | Legacy spelling of `providers.free` (`model` is `default_model` there); still read, and `oma update` moves it. |
 | `providers` | `docs`, `web`, `code_intelligence`, `code_intelligence_guard`, `semantic_memory`; `brave`, `exa`, `honcho` credential sections; any other `<name>` → LLM provider object | `context7`, `native`, `serena`, `block`, `agentmemory`; no credentials or LLM providers | Select documentation, search, code-intelligence, and semantic-memory providers, hold their credential references, and declare LLM endpoints agents can be routed through. See [Providers](#providers). |
 | `brave`, `exa`, `honcho` | as under `providers` | unset | Legacy top-level spellings of `providers.brave`, `providers.exa`, and `providers.honcho`; still read, and `oma update` moves them. |
-| `agents` | agent ID → `model`, optional `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` falls back to `claude` (`codex` for a provider route) | Per-agent overrides applied over the selected preset. Effort is `none`, `low`, `medium`, `high`, or `xhigh`; memory is `user`, `project`, or `local`. `agents.default` fills those fields for every role that sets none, and its `cli` (one of `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) is the vendor used when nothing else selects one: an undetected runtime under `auto`, or a provider route after `--vendor`, `OMA_RUNTIME_VENDOR`, and the detected runtime. A `<provider>/<model-id>` model routes the role through that LLM provider. |
-| `models` | model slug → CLI mapping | unset | Inline model definitions for supported vendor CLIs. |
-| `custom_presets` | preset → description, optional `extends`, `agent_defaults` | unset | User-defined presets; `extends` may inherit a built-in. |
+| `agents` | agent ID → `model`, optional `effort`, `thinking`, `memory`; `default` → `cli`, `effort`, `thinking`, `memory` | preset resolution; `default.cli` falls back to `claude` (`codex` for a provider route) | Per-agent overrides applied over the selected preset. Effort is `none`, `low`, `medium`, `high`, or `xhigh`; memory is `user`, `project`, or `local`. `agents.default` fills those fields for every role that sets none, and its `cli` (one of `claude`, `codex`, `cursor`, `antigravity`, `qwen`, `grok`, `kimi`, `kiro`, `opencode`, `pi`) is read by `oma agent spawn` only and is the vendor used when nothing else selects one: an undetected runtime under `auto`, or a provider route after `--vendor`, `OMA_RUNTIME_VENDOR`, and the detected runtime. A `<provider>/<model-id>` model routes the role through that LLM provider. |
+| `models` | model slug → CLI mapping | unset | Inline model definitions for supported vendor CLIs. `cli_model` and `supports.native_dispatch_from` are read by `oma agent spawn` only. |
+| `custom_presets`, `agents.orchestrator` | any | ignored | Removed. Neither key is read; a file that still has one parses as before, and `oma doctor` names it. Use `auto` or a built-in `model_preset` and put the differences in `agents.<id>`. |
 | `vendors` | `string[]` of selected vendor IDs | absent: `oma link` uses every linkable vendor, `oma update` uses vendors whose project directories exist | Selects which vendor integrations `oma install` and `oma update` project. The dispatch capability map lives in the managed orchestration config; see [Vendor selection and dispatch metadata](#vendor-selection-and-dispatch-metadata). |
 | `default_cli` | vendor ID | unset | Legacy spelling of `agents.default.cli`; still read, and `oma update` moves it. |
-| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | each omitted dimension is uncapped | Recorded token usage and spawn limits checked before the next agent spawn; see [Session quota caps](#session-quota-caps). |
+| `session.quota_cap` | `tokens`, `spawn_count`, `per_vendor: map<string, integer>` | each omitted dimension is uncapped | Recorded token usage and spawn limits checked before the next `oma agent spawn`; native subagents and Orca workers are not counted. See [Session quota caps](#session-quota-caps). |
 | `diagnostic_feedback` | `enabled`, `host_diagnostics`, `timeout_ms` | automatic for supported terminal hosts, `false`, `1400` | Compare Serena diagnostics before and after native file edits; see [Diagnostic feedback](#diagnostic-feedback). |
 | `docs` | `auto_verify`, `check_urls`, `exclude` | `false`, `true`, `[]` | `oma docs verify` behavior and scan exclusions. |
 | `serena` | `mode: bridge\|stdio`, `auto_update` | `bridge`, `true` | Serena v2 REPL |
@@ -170,7 +170,7 @@ The installer uses `http://127.0.0.1:8000` as its initial URL when setting up Ho
 
 ### Session quota caps
 
-`session.quota_cap` is a partial map. Every field is optional; an omitted field leaves that dimension uncapped. Values must be non-negative integers written without `_` separators (YAML reads `2_000_000` as a string, which leaves that dimension uncapped). `per_vendor` maps dispatch vendor IDs such as `claude`, `codex`, or `antigravity` to token budgets:
+`session.quota_cap` is a partial map. It counts `oma agent spawn` runs only: native subagents and Orca workers are not counted or limited. Every field is optional; an omitted field leaves that dimension uncapped. Values must be non-negative integers written without `_` separators (YAML reads `2_000_000` as a string, which leaves that dimension uncapped). `per_vendor` maps dispatch vendor IDs such as `claude`, `codex`, or `antigravity` to token budgets:
 
 ```yaml
 session:
@@ -188,7 +188,7 @@ OMA reserves an input-token estimate when a run starts. When a supported native 
 
 ### Session execution budget
 
-Set `session.execution` to bound elapsed time for OMA-managed CLI dispatch and verification. Use either a positive `timeout_seconds` or an ISO 8601 `deadline` with a timezone:
+Set `session.execution` to bound elapsed time for OMA-managed CLI dispatch and verification (`oma agent spawn` and the commands below; native subagents and Orca workers are not limited). Use either a positive `timeout_seconds` or an ISO 8601 `deadline` with a timezone:
 
 ```yaml
 session:
@@ -249,7 +249,7 @@ The managed `.agents/skills/oma-orchestration/config/cli-config.yaml` contains t
 | `isolation_env` | `NAME=value` string | Optional environment assignment; unsafe loader/interpreter keys are rejected and `$$` expands to the current process ID. |
 | `isolation_flags` | shell-style argument string | Extra isolation arguments split into argv tokens. |
 
-The managed capability file is regenerated by OMA updates. Edit the user-owned `agents`, `models`, and `custom_presets` keys for model selection; use this capability map only when maintaining the managed orchestration data or debugging a vendor adapter. The commented `vendors.pi` object in older templates is fallback metadata and does not replace the selected-vendor list or the managed dispatch registry.
+The managed capability file is regenerated by OMA updates. Edit the user-owned `agents` and `models` keys for model selection; use this capability map only when maintaining the managed orchestration data or debugging a vendor adapter. The commented `vendors.pi` object in older templates is fallback metadata and does not replace the selected-vendor list or the managed dispatch registry.
 
 ## Common changes
 

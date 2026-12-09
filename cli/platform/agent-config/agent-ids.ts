@@ -1,7 +1,6 @@
 import type { AgentId } from "./types.js";
 
 export const AGENT_IDS: ReadonlySet<AgentId> = new Set([
-  "orchestrator",
   "architecture",
   "design",
   "qa",

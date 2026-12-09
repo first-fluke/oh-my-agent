@@ -45,9 +45,6 @@ export function usesGeminiCli(
     const resolvedKey = BUILT_IN_PRESET_ALIASES[rawPreset] ?? rawPreset;
     const builtIn = BUILT_IN_PRESETS[resolvedKey as BuiltInPresetKey];
     if (builtIn && presetTargetsGemini(builtIn)) return true;
-
-    const customPreset = config.custom_presets?.[resolvedKey];
-    if (customPreset && presetTargetsGemini(customPreset)) return true;
   }
 
   if (config.agents) {

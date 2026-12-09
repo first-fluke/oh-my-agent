@@ -72,7 +72,7 @@ oma doctor --profile                           # loaded files, resolved preset, 
 | 증상 또는 메시지 | 원인 | 해결 |
 |--------------------|-------|-----|
 | `OMA_MODEL_PRESET must be non-empty` | 변수가 export되었지만 비어 있음 | `unset OMA_MODEL_PRESET` |
-| `Unknown model_preset "..."` | 오타, 또는 `custom_presets` 항목 누락 | 오류 메시지에 나온 프리셋 이름을 사용 |
+| `Unknown model_preset "..."` | 오타, 또는 제거된 `custom_presets` 키에 정의한 이름 | 오류 메시지에 나온 프리셋 이름을 사용 |
 | `Legacy preset name "..." is no longer valid` | `claude-only`처럼 이름 변경 전의 키 | 메시지 안내대로 이름을 바꾸거나 `oma update` 실행 |
 | `[model-registry] User inline model "..." failed validation` | 불완전하거나 잘못된 `models:` 항목 | [모델 slug 인라인 지정](/docs/guide/per-agent-models#inlining-model-slugs) 참고 |
 
@@ -104,6 +104,6 @@ oma doctor --profile                           # loaded files, resolved preset, 
 - `diagram`(engine `auto` / `archify` / `mermaid`, `explain_sidecar`, `archify.path|quality|open`)은 `video` / `image`와 같은 sparse skill-오버라이드 섹션입니다. `archify.managed|channel|check_interval_min`은 더 이상 쓰이지 않으며 무시됩니다. [Diagram Engine](/docs/guide/diagram-engine)을 참고하세요.
 - `video.hyperframes.check_interval_min`은 실행별 HyperFrames 툴체인(`oma video compose`, `oma update`)의 최신 버전 확인 빈도를 제한합니다. heygen-com/hyperframes 스킬은 skills-CLI로 설치합니다. `oma-config.yaml`이나 local YAML 오버레이에서 설정하세요.
 - `market`(`path|python|save_dir`)은 `oma market`이 쓰는 설치된 `last30days` 엔진을 설정합니다. `managed|channel|check_interval_min`은 더 이상 쓰이지 않으며 무시됩니다. [Market Research](/docs/guide/market-research)를 참고하세요.
-- 타입이 지정된 런타임 스키마는 `providers`, `free`, `agents`, `models`, `custom_presets`, `vendors`, `session`, `docs`와 필요한 값만 담는 스킬 섹션을 다룹니다. 배포 템플릿에는 `scm`, `memory`, `serena_reaper`, `mcp`처럼 각 사용처가 소유하는 블록도 있으며, 그 하위 키는 해당 사용처가 관리합니다. 이 목록에서 키를 추론하지 말고 [설정 레퍼런스](/docs/guide/configuration-reference)와 해당 블록의 기능 가이드를 참고하세요.
+- 타입이 지정된 런타임 스키마는 `providers`, `free`, `agents`, `models`, `vendors`, `session`, `docs`와 필요한 값만 담는 스킬 섹션을 다룹니다. 배포 템플릿에는 `scm`, `memory`, `serena_reaper`, `mcp`처럼 각 사용처가 소유하는 블록도 있으며, 그 하위 키는 해당 사용처가 관리합니다. 이 목록에서 키를 추론하지 말고 [설정 레퍼런스](/docs/guide/configuration-reference)와 해당 블록의 기능 가이드를 참고하세요.
 - `oma-config.yaml`을 직접 편집하는 것은 안전합니다. `oma install`과 `oma update`는 정규식 수준의 필드 치환을 사용하며, 자신이 관리하지 않는 사용자 편집 키(예: 커스텀 `agents:` 오버라이드, `session.quota_cap`)는 그대로 보존합니다.
 - `oma update`는 배포 템플릿에는 있지만 사용자 파일에는 없는 최상위 키를 `# Added by oma update` marker 아래에 템플릿 기본값으로 덧붙입니다. 이미 있는 키는 절대 건드리지 않으므로 기존 내용은 바이트 단위로 그대로 유지됩니다. 일부러 지운 키는 템플릿 기본값으로 다시 나타나므로, 제외하려면 키를 지우는 대신 값을 명시적으로 지정하세요.

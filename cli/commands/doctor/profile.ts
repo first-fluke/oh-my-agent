@@ -1,7 +1,7 @@
 // cli/commands/doctor/profile.ts
 // oma doctor --profile — Profile Health check
 //
-// Loads .agents/oma-config.yaml, resolves the model_preset (built-in or custom),
+// Loads .agents/oma-config.yaml, resolves the built-in model_preset,
 // builds an auth-status matrix for every role-model pairing, calls
 // detectDeprecatedOAuthSession() for Qwen, and emits Antigravity warning.
 
@@ -48,7 +48,6 @@ import {
 
 /** Canonical display order for roles — deterministic matrix output. */
 export const ROLE_ORDER = [
-  "orchestrator",
   "architecture",
   "design",
   "qa",
@@ -148,27 +147,6 @@ function resolvePreset(
   const builtIn =
     BUILT_IN_PRESETS[resolvedKey as keyof typeof BUILT_IN_PRESETS];
   if (builtIn) return { preset: builtIn, resolvedKey };
-
-  const custom = config.custom_presets?.[resolvedKey];
-  if (custom) {
-    if (custom.extends) {
-      const baseKey = BUILT_IN_PRESET_ALIASES[custom.extends] ?? custom.extends;
-      const base = BUILT_IN_PRESETS[baseKey as keyof typeof BUILT_IN_PRESETS];
-      if (base) {
-        return {
-          preset: {
-            description: custom.description,
-            agent_defaults: {
-              ...base.agent_defaults,
-              ...custom.agent_defaults,
-            } as Record<AgentId, AgentSpec>,
-          },
-          resolvedKey,
-        };
-      }
-    }
-    return { preset: custom as ModelPreset, resolvedKey };
-  }
 
   return null;
 }
@@ -322,7 +300,11 @@ export async function collectProfileReport(
     }
     const typedRole = role as AgentId;
     const override = agentsOverride[typedRole];
-    if (profileName === "auto" && !override) {
+    const presetSpec = resolved.preset.agent_defaults[typedRole] as
+      | AgentSpec
+      | undefined;
+    // `auto`, or a role the preset does not list: the runtime decides.
+    if (!presetSpec && !override) {
       const cli = resolveAutoVendor(resolveDefaultCli(config));
       return {
         role,
@@ -332,10 +314,6 @@ export async function collectProfileReport(
         source: "vendor",
       };
     }
-    const presetSpec = resolved.preset.agent_defaults[typedRole] as
-      | AgentSpec
-      | undefined;
-
     let spec: AgentSpec | undefined;
     let source: RowSource;
 
@@ -345,9 +323,7 @@ export async function collectProfileReport(
       source = "override";
       hasAnyOverride = true;
     } else {
-      spec =
-        presetSpec ??
-        (resolved.preset.agent_defaults.orchestrator as AgentSpec | undefined);
+      spec = presetSpec;
       source = "preset";
     }
 
