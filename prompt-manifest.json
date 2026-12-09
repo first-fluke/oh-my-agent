@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "26.0.2",
-  "releaseDate": "2026-12-09T14:45:26.285Z",
+  "releaseDate": "2026-12-09T15:23:30.471Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -561,8 +561,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/vendor-detection.md",
-      "sha256": "23625bc14cad40ebf035e9e2e5940aa6d26ba029cd0779274bcabddc3ea8a15b",
-      "size": 8457
+      "sha256": "97d5cb0f13a81a534e076ee067d598ed5803a4d9968d6b439a8bd8ee613b867b",
+      "size": 8439
     },
     {
       "path": ".agents/skills/_shared/runtime/event-spec.md",
@@ -571,78 +571,78 @@
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/antigravity.md",
-      "sha256": "6682b45c708f5ad881d6af008d43f3dd266e779d86d62bf15b3617d9766395a8",
-      "size": 655
+      "sha256": "5173740cfe5716f8a1bf51e5d555c5de4b3a9c5b267a4dd788f5599db0ad75d4",
+      "size": 631
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/claude.md",
-      "sha256": "ef5ff6e6f7b7e62c15506ba3f4bcfbd2b7af8c6458a5c8e0a8085c38242fdadf",
-      "size": 339
+      "sha256": "c5175240c35223bb12f41b13759c5b4d4bd22bff5fefef32b53aad17bf691c4f",
+      "size": 315
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/codex.md",
-      "sha256": "8da965e20ff429befdbeecaa8e55108bb20e7709cd6f432a6faf2bcd0b4237ba",
-      "size": 616
+      "sha256": "d01b17c56e84cf97185e47b22300878503cfd8e9d1adba54f6fa3ddd55577a6b",
+      "size": 592
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/commandcode.md",
-      "sha256": "8120d3108736290720352b0a8c35f952504e08238eac9442fc8e452094875c0a",
-      "size": 340
+      "sha256": "6f8d8640da46b4de6897a6c40b1ad4d72e5a0bd961848a2184085f074b86b8b7",
+      "size": 316
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/copilot.md",
-      "sha256": "2d497b6cd345820a0e73becad74df848f0c63f8fae483260a180257c8e4e165f",
-      "size": 529
+      "sha256": "51f8c360c93c9ec6e8e698c7e4da9f89c1701fdce01e3c2aed44b5179952bde0",
+      "size": 505
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/cursor.md",
-      "sha256": "77ed691573c7ff24f21481119fbc97ac517d58a627b8726453b54ff4b927bc6b",
-      "size": 334
+      "sha256": "ddcb2c65cf51d955ce8140e86fe27efa64e2ba39bfdb4b568526785ac0aba341",
+      "size": 310
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/grok.md",
-      "sha256": "fc3b4ad351d2efde6a1a777a930718c82a9cf650c6b784de0a36881facc3ac8a",
-      "size": 562
+      "sha256": "f239cdfb313b3e8aa7bb9e864130dfb84e1ac031b76f1e5f356cacb8972e6f7c",
+      "size": 538
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/kilo.md",
-      "sha256": "20e92fbf9539adaafd5ad8848809c92976e0646013c65dbd15a14fea093ac27c",
-      "size": 1064
+      "sha256": "22c324017427a8d0480210fd402f12673420110d5233fdef31aa8163d3554ca9",
+      "size": 1040
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/kimi.md",
-      "sha256": "bf90381d197ae9a7bdf0d4d837dbbac090d0f11bdcb67ece7f23bc29248c40c0",
-      "size": 527
+      "sha256": "a7f539cf51f19537fc11d2aab7d82c3a31f51b1b518ae0769aad0791cd2bc305",
+      "size": 503
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/kiro.md",
-      "sha256": "663cff38160411a100d1ea470ca9967aa6fd05cdf98162266f3fef04d71009b2",
-      "size": 564
+      "sha256": "258f35b3d6619b50b48f6e700a5d2762650666e94977ee78840f7505c58eda5f",
+      "size": 540
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/opencode.md",
-      "sha256": "7998b5604ac37d5676b55198f9be1f3ee25ed092e9cae75e08d63b154d29debf",
-      "size": 1068
+      "sha256": "1e44de41222de36c74da09345fa2b2ea27462e8bbcdabb720de98adea3a407c8",
+      "size": 1044
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/pi.md",
-      "sha256": "8ef9c3dc2861639cb72c78650ce9d3a9ce617ba9b16e006909f408af5a1b7a80",
-      "size": 447
+      "sha256": "c4784cb611b4bcee0ffc4f7e8c2d08f3b4d2d26b56321456d622ed99c028a0fd",
+      "size": 423
     },
     {
       "path": ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
-      "sha256": "bb303114576da6b0a8a650a2845ea0949d795bf9802fd4644623d63d5ddae6c5",
-      "size": 332
+      "sha256": "dca9baf5c4416fe9d62ef6ff4089794c291d82aee0421342c380c56619c3e26c",
+      "size": 308
     },
     {
       "path": ".agents/skills/_shared/runtime/memory-protocol.md",
-      "sha256": "a5ab7fd029e028d72881636210d31ed4e9da101c598a8a251d0afa06a9427be4",
-      "size": 5303
+      "sha256": "71e9c6bb690c4baf8f7885310fcdc6f66aefec2b3f483c1921c1f8b873516dab",
+      "size": 5256
     },
     {
       "path": ".agents/skills/_shared/runtime/result-contract.md",
-      "sha256": "5f42a5210503751fa00e43999d8c8c191eb407e3702bc6472c4b75fe6af27716",
-      "size": 9874
+      "sha256": "830f2b6ca608b665c6265ee6292946c73f1296953d473a2774e28e00824f7c3c",
+      "size": 9851
     },
     {
       "path": ".agents/skills/_shared/runtime/route-selection.md",
@@ -1506,8 +1506,8 @@
     },
     {
       "path": ".agents/skills/oma-orchestration/SKILL.md",
-      "sha256": "c93230c721f3a853bc5835126fbc99cca4874e68965d0dc6290d7f49d78d460b",
-      "size": 22907
+      "sha256": "bb15c715b123fe2f8ee0ab85f7a44707ded7132e2cb4545d841e1af62435fe0a",
+      "size": 22876
     },
     {
       "path": ".agents/skills/oma-orchestration/config/cli-config.yaml",
@@ -1523,11 +1523,6 @@
       "path": ".agents/skills/oma-orchestration/resources/subagent-prompt-template.md",
       "sha256": "cff7b62103ae755845f22745b1392b8fcfc498cc9cb4d4f93ba723848d1adc02",
       "size": 1516
-    },
-    {
-      "path": ".agents/skills/oma-orchestration/scripts/parallel-run.sh",
-      "sha256": "9e17df502471e7e3b12f480086fe7c0ced57712e045ec34d95a2d2d0b42ff584",
-      "size": 231
     },
     {
       "path": ".agents/skills/oma-orchestration/scripts/spawn-agent.sh",
@@ -1611,8 +1606,8 @@
     },
     {
       "path": ".agents/skills/oma-recap/SKILL.md",
-      "sha256": "b1d16a41a4ecbd559ae03a3fbc0cc9a1d99e49855f02c71e66ffcd9672d38468",
-      "size": 8972
+      "sha256": "99ab45c5572a21048050315cd9bf93d33ee44c8b2d255199bf8cba1be19edaf4",
+      "size": 9021
     },
     {
       "path": ".agents/skills/oma-recap/resources/output-formats.md",
@@ -2206,8 +2201,8 @@
     },
     {
       "path": ".agents/workflows/ultrawork.md",
-      "sha256": "6ddef669d1078054a0a657e38f0828d49eea846b89ae9f685777488eb05cd2a2",
-      "size": 31218
+      "sha256": "eac9fe9ac2bde1a61b04f561b91cfdbc9071a99f8eeb8d4b05004f3e69b36ec0",
+      "size": 31190
     },
     {
       "path": ".agents/workflows/unslop.md",
@@ -2231,6 +2226,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 444
+    "totalFiles": 443
   }
 }
