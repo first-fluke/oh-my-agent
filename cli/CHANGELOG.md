@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.0...cli-v26.0.1) (2026-12-09)
+
+
+### Documentation
+
+* **i18n:** sync locales after Orca dispatch, drop inventory counts, fix worktree tests ([#1132](https://github.com/first-fluke/oh-my-agent/issues/1132)) ([bfdc8e0](https://github.com/first-fluke/oh-my-agent/commit/bfdc8e0f74ac8bb7ca42787139a3c2388e47148b))
+
 ## [26.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v25.9.0...cli-v26.0.0) (2026-12-09)
 
 
