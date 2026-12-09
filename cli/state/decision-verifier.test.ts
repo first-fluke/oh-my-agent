@@ -105,9 +105,13 @@ describe("required decision verifier", () => {
       instanceId: "iteration-2:plan-v2",
     });
     expect(result.ok).toBe(false);
-    expect(readEvents(projectDir, "oma-repeat").at(-1)?.payload).toMatchObject({
-      instanceId: "iteration-2:plan-v2",
-    });
+    // Not `.at(-1)`: both events can share a millisecond, and readEvents then
+    // orders them by their random event ids.
+    expect(
+      readEvents(projectDir, "oma-repeat").find(
+        (event) => event.kind === "decision.missing",
+      )?.payload,
+    ).toMatchObject({ instanceId: "iteration-2:plan-v2" });
   });
 
   it.each([
