@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.0...cli-v27.1.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* **doctor:** fix hook order, serena and timezone false alarms; prune retired workflows ([#1137](https://github.com/first-fluke/oh-my-agent/issues/1137)) ([fc9d89e](https://github.com/first-fluke/oh-my-agent/commit/fc9d89e79d1fd4ed2f0f9b00b1fd432210b262d3))
+
 ## [27.1.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.0.0...cli-v27.1.0) (2026-12-09)
 
 
