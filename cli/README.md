@@ -314,7 +314,6 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 |---|---|---|
 | oma-search | Docs, web and code search, noting what was read versus only excerpted | Cited results |
 | oma-market | Pain points, trends and competitors from community signals, framed with SWOT, Porter's 5 Forces and PESTEL | `.agents/results/market/<topic>-<date>.md` |
-| oma-monid | Paid-per-call data endpoints (search/scraping, social, enrichment, verification) via the Monid CLI through bunx | Run output files you choose (`-o`/`--save`) |
 | oma-scholar | Paper search that reads a compact claims file (Knows format, about 700 tokens) instead of the full PDF (about 10K tokens) | `<paper>.knows.yaml` |
 | oma-academic-writing | Drafts and audits academic prose against a rubric | Your file |
 
@@ -420,7 +419,6 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 | **oma-image** | Generates images and reference-guided variations, and can compare AI vendors side by side. |
 | **oma-market** | Researches your market from community signals and frames it with SWOT, 5F, and PESTEL. |
 | **oma-mobile** | Builds mobile apps with Flutter, React Native, or native Swift. |
-| **oma-monid** | Runs paid-per-call data and AI endpoints (social listening, enrichment, monitoring) through one Monid wallet. |
 | **oma-observability** | Routes observability work across metrics, logs, traces, SLOs, and incident forensics. |
 | **oma-orchestration** | Runs multiple agents in parallel from the CLI, automatically or one dispatch at a time. |
 | **oma-pdf** | Converts PDF files to Markdown. |

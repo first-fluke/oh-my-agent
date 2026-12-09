@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "25.8.0",
-  "releaseDate": "2026-12-09T03:22:27.440Z",
+  "releaseDate": "2026-12-09T03:39:30.091Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -291,8 +291,8 @@
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "dd417ce748d45ae1be83efdc806dcb0d3827be066f23ce1a3f2fbd18e8c4f1a5",
-      "size": 45907
+      "sha256": "5a8e23086c2a6dce0a2e290f369605e8f14bbb05336ed851de82fa4212cce51e",
+      "size": 45395
     },
     {
       "path": ".agents/hooks/core/types.ts",
@@ -401,8 +401,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "0dbd107451c65210e9df879e9d182880eda5c53905de34aa978c5d8105aef7fd",
-      "size": 33809
+      "sha256": "9760c651956bd6345e64ff540df36ffa9af18b34baa83eb8450476bed194f1da",
+      "size": 32980
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -1335,16 +1335,6 @@
       "size": 11338
     },
     {
-      "path": ".agents/skills/oma-monid/SKILL.md",
-      "sha256": "87ffb753533346f2ffa7b7ad8b9dc44a5f588bfb5880beac697510dd640bff53",
-      "size": 8515
-    },
-    {
-      "path": ".agents/skills/oma-monid/resources/execution-protocol.md",
-      "sha256": "0b9fb6898b1ad70ed243753d5ba853043d67627cd652a09ce65b0789d536fa88",
-      "size": 5099
-    },
-    {
       "path": ".agents/skills/oma-observability/SKILL.md",
       "sha256": "dfeeec683a74aedf3bd08fac01ddec68140adfc5790530ba501c0c35832b9ff0",
       "size": 17091
@@ -2249,8 +2239,8 @@
     "algorithm": "sha256"
   },
   "metadata": {
-    "skillCount": 34,
+    "skillCount": 33,
     "workflowCount": 26,
-    "totalFiles": 448
+    "totalFiles": 446
   }
 }

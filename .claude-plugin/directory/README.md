@@ -4,7 +4,7 @@
 
 oh-my-agent turns Claude into a team. A planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 
-This plugin adds 34 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
+This plugin adds 33 skills and 13 specialist agents. Claude loads a skill only when a task needs it, so the rest stay out of your context.
 
 ## Agents
 
@@ -39,7 +39,6 @@ This plugin adds 34 skills and 13 specialist agents. Claude loads a skill only w
 - **oma-image** Generate raster images or reference-guided variations through the OMA image CLI. Use for image assets or explicit vendor comparisons; pixel editing uses an editor.
 - **oma-market** Research customer pain points, trends, and competitors through the OMA market engine. Use for market discovery or voice-of-customer analysis.
 - **oma-mobile** Implement Flutter, React Native, native Swift, or native Kotlin Android apps. Use for mobile screens, widgets, platform integrations, and application data flows.
-- **oma-monid** Use Monid's paid-per-call data and AI endpoints (web search/scraping, social media, enrichment, verification, maps, prices) through the OMA bunx wrapper. Use for social listening, people/company enrichment, or content monitoring when a dedicated endpoint fits better than general search.
 - **oma-observability** Design or troubleshoot telemetry, SLOs, and incident diagnostics. Route to the relevant signal, system boundary, or vendor guide.
 - **oma-orchestration** Dispatch and supervise parallel specialist agents with durable task state. Use for automated multi-agent execution, to coordinate agents step by step, or to hand a task to a named vendor or model.
 - **oma-pdf** Extract PDF text, headings, tables, and images into Markdown using opendataloader-pdf. Use for PDF parsing, not PDF layout creation.

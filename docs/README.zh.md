@@ -418,7 +418,6 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 | **oma-image** | 生成图像及基于参考图的变体，也能并排比较多家 AI 供应商 |
 | **oma-market** | 从社区信号研究你的市场，并用 SWOT、5F 和 PESTEL 框架梳理 |
 | **oma-mobile** | 用 Flutter、React Native 或原生 Swift 构建移动应用 |
-| **oma-monid** | 通过一个 Monid 钱包运行按次付费的数据/AI 端点（社交聆听、信息增强、内容监控） |
 | **oma-observability** | 统一路由可观测性工作，覆盖指标、日志、追踪、SLO 与事故取证 |
 | **oma-orchestration** | 通过 CLI 并行运行多个 agent |
 | **oma-pdf** | 将 PDF 文件转换为 Markdown |
