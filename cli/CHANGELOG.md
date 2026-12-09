@@ -1,5 +1,12 @@
 # Changelog
 
+## [26.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.1...cli-v26.0.2) (2026-12-09)
+
+
+### Bug Fixes
+
+* **update:** install only the running CLI's verified release and prune retired workflow wrappers ([#1136](https://github.com/first-fluke/oh-my-agent/issues/1136)) ([30862dd](https://github.com/first-fluke/oh-my-agent/commit/30862dd2285dbcba3c9e1c7543a5f4cfe9ec5f73))
+
 ## [26.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v26.0.0...cli-v26.0.1) (2026-12-09)
 
 
