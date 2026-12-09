@@ -57,11 +57,10 @@ This table is the authoritative list of installed skills. It is generated from e
 
 ## Dispatch roles
 
-The runtime dispatches by canonical role. Each role except `orchestrator` has one checked-in definition under `.agents/agents/`, whose `skills:` frontmatter names the skills it loads. The first listed skill owns the task.
+The runtime dispatches by canonical role. Each role has one checked-in definition under `.agents/agents/`, whose `skills:` frontmatter names the skills it loads. The first listed skill owns the task.
 
 | Role | Definition file | Also accepted | Skills |
 |------|-----------------|---------------|--------|
-| `orchestrator` | none (runtime coordination role) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `design` | `design-reviewer.md` | `design-reviewer` | oma-design |

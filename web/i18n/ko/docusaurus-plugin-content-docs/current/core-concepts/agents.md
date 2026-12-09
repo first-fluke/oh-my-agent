@@ -57,11 +57,10 @@ OMA는 [스킬](../getting-started/glossary.md#skill), 디스패치 역할, [에
 
 ## 디스패치 역할 {#dispatch-roles}
 
-런타임은 표준 역할 단위로 디스패치합니다. `orchestrator`를 제외한 각 역할에는 `.agents/agents/` 아래에 체크인된 정의가 하나씩 있으며, 그 정의의 `skills:` 프론트매터가 로드할 스킬을 지정합니다. 처음 나열된 스킬이 태스크를 담당합니다.
+런타임은 표준 역할 단위로 디스패치합니다. 각 역할에는 `.agents/agents/` 아래에 체크인된 정의가 하나씩 있으며, 그 정의의 `skills:` 프론트매터가 로드할 스킬을 지정합니다. 처음 나열된 스킬이 태스크를 담당합니다.
 
 | 역할 | 정의 파일 | 함께 허용되는 이름 | 스킬 |
 |------|-----------------|---------------|--------|
-| `orchestrator` | 없음 (런타임 조율 역할) | | |
 | `pm` | `pm-planner.md` | `pm-planner` | oma-pm |
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
