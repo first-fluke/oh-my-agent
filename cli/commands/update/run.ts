@@ -17,7 +17,12 @@ import {
   migrateGlobalHome,
 } from "../../io/global-home-migration.js";
 import { ensureGortexProject } from "../../io/gortex.js";
-import { maybeSelfUpdate } from "../../io/self-update.js";
+import {
+  getInstallationInfo,
+  isOutdated,
+  maybeSelfUpdate,
+  PACKAGE_NAME,
+} from "../../io/self-update.js";
 import {
   readSerenaBinaryVersion,
   SERENA_INSTALL_HINT,
@@ -463,6 +468,17 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       }
 
       const isReconcileOnly = localVersion === targetVersion;
+
+      // Assets follow the CLI, so an older CLI replaces newer assets. Say so.
+      if (localVersion && isOutdated(targetVersion, localVersion)) {
+        const newerCli =
+          getInstallationInfo().updateCommand ??
+          `npx ${PACKAGE_NAME}@latest update`;
+        ui.note(
+          `Installed assets are ${localVersion}, newer than this CLI (${targetVersion}). This run replaces them with ${targetVersion}. To keep the newer assets, stop and use a newer CLI: \`${newerCli}\``,
+          "Older CLI",
+        );
+      }
 
       spinner.message(`Downloading ${pc.cyan(targetVersion)}...`);
 

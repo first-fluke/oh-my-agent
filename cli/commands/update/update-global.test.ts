@@ -94,6 +94,7 @@ const selfUpdateState = vi.hoisted(() => ({
     triggered: false,
     reason: "disabled",
   })),
+  getInstallationInfo: vi.fn<() => { updateCommand?: string }>(() => ({})),
 }));
 
 const githubState = vi.hoisted(() => ({
@@ -240,7 +241,10 @@ vi.mock("picocolors", () => ({
 }));
 
 vi.mock("../../io/github.js", () => githubState);
-vi.mock("../../io/self-update.js", () => selfUpdateState);
+vi.mock("../../io/self-update.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../io/self-update.js")>()),
+  ...selfUpdateState,
+}));
 vi.mock("../../io/serena.js", () => serenaState);
 vi.mock("../../io/serena/binary.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../io/serena/binary.js")>()),
@@ -389,6 +393,7 @@ describe("update --global: _install.json lifecycle", () => {
       triggered: false,
       reason: "disabled",
     });
+    selfUpdateState.getInstallationInfo.mockReturnValue({});
     configState.loadSerenaConfig.mockReturnValue({ autoUpdate: false });
     serenaBinaryState.readSerenaBinaryVersion
       .mockReset()
@@ -906,6 +911,40 @@ describe("update --global: _install.json lifecycle", () => {
     await update({ global: true, ci: true });
 
     expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{}, "npx oh-my-agent@latest update"],
+    [
+      { updateCommand: "npm install -g oh-my-agent@latest" },
+      "npm install -g oh-my-agent@latest",
+    ],
+  ])(
+    "names both versions and the newer CLI command before an older CLI replaces newer assets (%j)",
+    async (installation, command) => {
+      manifestState.getLocalVersion.mockResolvedValue("8.2.0");
+      selfUpdateState.getInstallationInfo.mockReturnValue(installation);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      expect(output.mock.calls.flat().join("\n")).toContain(
+        `Installed assets are 8.2.0, newer than this CLI (8.1.0). This run replaces them with 8.1.0. To keep the newer assets, stop and use a newer CLI: \`${command}\``,
+      );
+      expect(tarballState.downloadAndExtract).toHaveBeenCalledWith({
+        version: "8.1.0",
+      });
+    },
+  );
+
+  it("prints no older-CLI notice on an upgrade", async () => {
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    expect(output.mock.calls.flat().join("\n")).not.toContain(
+      "newer than this CLI",
+    );
   });
 
   it("asks for a second run after the CLI upgraded itself", async () => {
