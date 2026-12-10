@@ -5,9 +5,9 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-06 · 1 unstarred
+## 2026-12-10 · 1 unstarred
 
-- **@kimbank** · kimbank · Goyang, Republic of Korea · 31 repos · 127 followers
+- **@colorscale-black** · 0 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
@@ -251,7 +251,6 @@ summaries to spot which persona is churning.
 - @codingbaraGo — 2026-05-05
 - @cognitive-builder — 2026-03-18
 - @cojadb — 2026-04-10
-- @colorscale-black — 2026-03-31
 - @comcom-laeyoung — 2026-02-02
 - @comicsansbestfont — 2026-04-19
 - @cookie98 — 2026-04-22
@@ -347,6 +346,7 @@ summaries to spot which persona is churning.
 - @DreamHouseKSH — 2026-11-18
 - @drewbitt — 2026-03-18
 - @DrMeosch — 2026-09-25
+- @DrOctogon — 2026-12-09
 - @dru519 — 2026-04-30
 - @Dulani — 2026-03-16
 - @duyhaodev — 2026-04-14
