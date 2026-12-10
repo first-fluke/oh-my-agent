@@ -113,9 +113,6 @@ describe("vendor limits", () => {
     expect(read(HOME_FILES.copilot)).toEqual({
       workflows: { maxConcurrentRuns: 16 },
     });
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      subagentMaxTurns: 1000,
-    });
     // One write per file, however many keys it carries.
     expect(changed).toEqual([
       join(root, ".claude/settings.json"),
@@ -123,7 +120,6 @@ describe("vendor limits", () => {
       join(root, ".kiro/settings/cli.json"),
       join(root, HOME_FILES.kimi),
       join(root, HOME_FILES.copilot),
-      join(root, ".commandcode/settings.local.json"),
     ]);
   });
 
@@ -166,42 +162,73 @@ describe("vendor limits", () => {
     });
   });
 
-  // Command Code lets the committed project settings.json only lower the
-  // sub-agent turn cap, so the raise goes to the personal local file.
-  it("raises Command Code's sub-agent turn cap in the local settings file", () => {
-    write(
-      ".commandcode/settings.local.json",
-      '{\n  // mine\n  "permissions": { "allow": ["shell_command(git status)"] }\n}\n',
+  // Command Code honors a raised `subagentMaxTurns` only from the user file:
+  // the committed project `settings.json` can only lower it, and the project
+  // `settings.local.json` is the user's own. Every install mode writes the
+  // user file and never the project files.
+  describe("Command Code", () => {
+    const LOCAL = ".commandcode/settings.local.json";
+    const SHARED = ".commandcode/settings.json";
+    const USER = "home/.commandcode/settings.json";
+    const MODES = [
+      ["project", {}],
+      ["global", { global: true }],
+    ] as const;
+
+    it.each(MODES)(
+      "raises the turn cap in the user file on a %s install",
+      (_mode, options) => {
+        mkdirSync(join(root, ".commandcode"), { recursive: true });
+        mkdirSync(join(root, "home/.commandcode"), { recursive: true });
+
+        expect(syncVendorLimits(root, ["commandcode"], options)).toEqual([
+          join(root, USER),
+        ]);
+
+        expect(read(USER)).toEqual({ subagentMaxTurns: 1000 });
+        expect(existsSync(join(root, LOCAL))).toBe(false);
+        expect(existsSync(join(root, SHARED))).toBe(false);
+      },
     );
-    write(".commandcode/settings.json", '{ "hooks": {} }\n');
 
-    syncVendorLimits(root, ["commandcode"]);
+    it.each(MODES)(
+      "leaves the project files untouched on a %s install",
+      (_mode, options) => {
+        const local =
+          '{\n  // mine\n  "permissions": { "allow": ["shell_command(git status)"] }\n}\n';
+        const shared = '{ "model": "x" }\n';
+        write(LOCAL, local);
+        write(SHARED, shared);
+        write(USER, '{\n  // keep me\n  "theme": "dark"\n}\n');
 
-    expect(text(".commandcode/settings.local.json")).toContain("// mine");
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      permissions: { allow: ["shell_command(git status)"] },
-      subagentMaxTurns: 1000,
+        syncVendorLimits(root, ALL, options);
+
+        expect(text(LOCAL)).toBe(local);
+        expect(text(SHARED)).toBe(shared);
+        expect(text(USER)).toContain("// keep me");
+        expect(read(USER)).toEqual({ theme: "dark", subagentMaxTurns: 1000 });
+      },
+    );
+
+    it("keeps a turn cap the user already set", () => {
+      write(USER, '{ "subagentMaxTurns": 50 }\n');
+      expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
+      expect(read(USER)).toEqual({ subagentMaxTurns: 50 });
     });
-    expect(read(".commandcode/settings.json")).toEqual({ hooks: {} });
-  });
 
-  it("keeps a Command Code turn cap the user already set", () => {
-    write(".commandcode/settings.local.json", '{ "subagentMaxTurns": 50 }\n');
-    expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
-    expect(read(".commandcode/settings.local.json")).toEqual({
-      subagentMaxTurns: 50,
+    it("leaves a user file that does not parse alone", () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      write(USER, '{ "theme": ');
+      expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
+      expect(text(USER)).toBe('{ "theme": ');
+      expect(warn).toHaveBeenCalled();
     });
-  });
 
-  it("writes Command Code's user settings in a global install", () => {
-    mkdirSync(join(root, "home/.commandcode"), { recursive: true });
-    expect(syncVendorLimits(root, ["commandcode"], { global: true })).toEqual([
-      join(root, "home/.commandcode/settings.json"),
-    ]);
-    expect(read("home/.commandcode/settings.json")).toEqual({
-      subagentMaxTurns: 1000,
+    it("creates neither the user directory nor the file when Command Code has never run", () => {
+      expect(syncVendorLimits(root, ["commandcode"])).toEqual([]);
+      expect(existsSync(join(root, "home/.commandcode"))).toBe(false);
+      expect(existsSync(join(root, ".commandcode"))).toBe(false);
     });
-    expect(existsSync(join(root, ".commandcode"))).toBe(false);
   });
 
   it("treats Codex's earlier `max_threads` spelling as the user's cap", () => {
