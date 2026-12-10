@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -29,8 +30,22 @@ function project(files: Record<string, string>): string {
   return root;
 }
 
-const SHIPPED =
-  '# Example parallel tasks file\n# Usage: ./parallel-run.sh tasks-example.yaml\n\ntasks:\n  - agent: backend\n    task: "Implement JWT authentication with register and login endpoints"\n    workspace: ./backend\n';
+const SHIPPED = `# Example parallel tasks file
+# Usage: ./parallel-run.sh tasks-example.yaml
+
+tasks:
+  - agent: backend
+    task: "Implement JWT authentication with register and login endpoints"
+    workspace: ./backend
+
+  - agent: frontend
+    task: "Create login and registration forms with validation"
+    workspace: ./frontend
+
+  - agent: mobile
+    task: "Build authentication screens for iOS and Android"
+    workspace: ./mobile
+`;
 const ACTION =
   "skills/oma-orchestration/templates/tasks-example.yaml (removed retired template; `parallel-run.sh` and `oma agent parallel` are gone, use `oma agent spawn`)";
 
@@ -69,6 +84,16 @@ describe("migrateRemoveParallelTasksTemplate (043)", () => {
 
     expect(migrateRemoveParallelTasksTemplate.up(root)).toEqual([]);
     expect(existsSync(join(templates(root), "tasks-example.yaml"))).toBe(true);
+  });
+
+  it("preserves edits that retain the exact shipped header", () => {
+    const edited = SHIPPED.replace("./backend", "./team-api");
+    const root = project({ "tasks-example.yaml": edited });
+
+    expect(migrateRemoveParallelTasksTemplate.up(root)).toEqual([]);
+    expect(
+      readFileSync(join(templates(root), "tasks-example.yaml"), "utf-8"),
+    ).toBe(edited);
   });
 
   it("does nothing when the template is absent", () => {

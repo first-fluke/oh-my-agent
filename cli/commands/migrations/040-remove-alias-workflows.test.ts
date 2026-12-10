@@ -166,7 +166,7 @@ describe("migrateRemoveAliasWorkflows (040) — vendor wrappers", () => {
   it("removes the marked wrapper and CRLF copies in other vendor trees", () => {
     const root = project({});
     const marked =
-      "---\nname: ralph\ndescription: old\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/ralph.md` step by step.\n";
+      "---\nname: ralph\ndescription: Deprecated alias of oma-mode. Repeats work until an independent judge passes every completion criterion\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/ralph.md` step by step.\n";
     const codex = write(root, ".codex/skills/ralph/SKILL.md", marked);
     const qwen = write(
       root,
@@ -201,6 +201,13 @@ describe("migrateRemoveAliasWorkflows (040) — vendor wrappers", () => {
     [
       "a skill with its own instructions",
       "---\nname: orchestrate\ndescription: Orchestrate the release train\n---\n\n# /orchestrate\n\nRun `make release` and watch the pipeline.\n",
+    ],
+    [
+      "a wrapper with edited permissions",
+      CLAUDE_ORCHESTRATE_ROUTER.replace(
+        "disable-model-invocation: true",
+        "disable-model-invocation: false",
+      ),
     ],
     [
       "a generated-looking wrapper with added notes",

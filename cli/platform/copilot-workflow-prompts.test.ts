@@ -125,7 +125,7 @@ describe("installCopilotWorkflowPrompts", () => {
     const stalePrompt = join(promptsDir, "ralph.prompt.md");
     writeFileSync(
       stalePrompt,
-      "---\ndescription: old\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/ralph.md](../../.agents/workflows/ralph.md) step by step.\n",
+      "---\ndescription: Deprecated alias of oma-mode. Repeats work until an independent judge passes every completion criterion\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/ralph.md](../../.agents/workflows/ralph.md) step by step.\n",
     );
 
     installCopilotWorkflowPrompts(sourceDir, targetDir);
@@ -214,14 +214,15 @@ describe("installCopilotWorkflowPrompts", () => {
     const sourceDir = mkTemp("oma-copilot-src-");
     const targetDir = mkTemp("oma-copilot-dst-");
     setupSource(sourceDir, {
-      debug: "---\ndescription: Updated diagnosis\n---\n",
+      debug: "---\ndescription: Old diagnosis\n---\n",
     });
     const promptsDir = join(targetDir, ".github", "prompts");
     mkdirSync(promptsDir, { recursive: true });
     const prompt = join(promptsDir, "debug.prompt.md");
+    installCopilotWorkflowPrompts(sourceDir, targetDir);
     writeFileSync(
-      prompt,
-      "<!-- oma:generated -->\nOld generated instructions.\n",
+      join(sourceDir, ".agents", "workflows", "debug.md"),
+      "---\ndescription: Updated diagnosis\n---\n",
     );
 
     installCopilotWorkflowPrompts(sourceDir, targetDir);
@@ -232,6 +233,24 @@ describe("installCopilotWorkflowPrompts", () => {
     expect(readFileSync(prompt, "utf-8")).not.toContain(
       "Old generated instructions.",
     );
+  });
+
+  it("preserves metadata edits when refreshing and when pruning an emitted prompt", () => {
+    const sourceDir = mkTemp("oma-copilot-src-");
+    const targetDir = mkTemp("oma-copilot-dst-");
+    setupSource(sourceDir, { debug: "---\ndescription: Diagnosis\n---\n" });
+    installCopilotWorkflowPrompts(sourceDir, targetDir);
+    const path = join(targetDir, ".github", "prompts", "debug.prompt.md");
+    const edited = readFileSync(path, "utf8").replace(
+      "description: Diagnosis",
+      "description: My release checklist",
+    );
+    writeFileSync(path, edited);
+    installCopilotWorkflowPrompts(sourceDir, targetDir);
+    expect(readFileSync(path, "utf8")).toBe(edited);
+    rmSync(join(sourceDir, ".agents", "workflows", "debug.md"));
+    installCopilotWorkflowPrompts(sourceDir, targetDir);
+    expect(readFileSync(path, "utf8")).toBe(edited);
   });
 
   it("is idempotent on repeated calls", () => {

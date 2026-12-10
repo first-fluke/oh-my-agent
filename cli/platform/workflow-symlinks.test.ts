@@ -109,7 +109,7 @@ describe("createVendorWorkflowSymlinks", () => {
     mkdirSync(dir, { recursive: true });
     writeFileSync(
       join(dir, "SKILL.md"),
-      "---\nname: docs\n---\n<!-- oma:generated -->\n",
+      "---\nname: docs\ndescription: Docs drift\n---\n<!-- oma:generated -->\n\nRead and follow `.agents/workflows/docs.md` step by step.\n",
     );
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);

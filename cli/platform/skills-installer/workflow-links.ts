@@ -15,6 +15,10 @@ import {
   WORKFLOW_DEPENDENCIES,
 } from "./workflow-dependencies.js";
 import { isSameFile, WorkflowLinkLedger } from "./workflow-link-ledger.js";
+import {
+  generatedWrapperWorkflow,
+  stampWorkflowWrapper,
+} from "./wrapper-ownership.js";
 
 export const WORKFLOW_GENERATED_MARKER = "<!-- oma:generated -->";
 
@@ -105,9 +109,10 @@ function pruneUnavailableWorkflowSkills(
           // Windows hardlink/copy fallback for the symlink above.
           (ledger.owns(skillFile, workflowSource) ||
             (knownWorkflow &&
-              fs
-                .readFileSync(skillFile, "utf8")
-                .includes(WORKFLOW_GENERATED_MARKER)));
+              generatedWrapperWorkflow(
+                fs.readFileSync(skillFile, "utf8"),
+                extractWorkflowDescription(workflowSource),
+              ) === `.agents/workflows/${entry.name}.md`));
       if (!owned) continue;
       ownedEntry = true;
       fs.rmSync(skillFile, { force: true });
@@ -243,7 +248,10 @@ export function createVendorWorkflowSymlinks(
             } catch {}
             if (
               ledger.owns(skillFile, source) ||
-              content.includes(WORKFLOW_GENERATED_MARKER)
+              generatedWrapperWorkflow(
+                content,
+                extractWorkflowDescription(source),
+              ) === `.agents/workflows/${name}.md`
             ) {
               // Stale fallback link (workflow rewritten) or generated copy.
               fs.rmSync(skillFile, { force: true });
@@ -454,8 +462,14 @@ export function installCopilotWorkflowPrompts(
       } catch {
         continue;
       }
-      if (!existing.includes(WORKFLOW_GENERATED_MARKER)) continue;
       const name = entry.name.slice(0, -".prompt.md".length);
+      if (
+        generatedWrapperWorkflow(
+          existing,
+          extractWorkflowDescription(join(workflowsDir, `${name}.md`)),
+        ) !== `.agents/workflows/${name}.md`
+      )
+        continue;
       if (!names.includes(name)) {
         fs.rmSync(promptFile, { force: true });
       }
@@ -471,9 +485,10 @@ export function installCopilotWorkflowPrompts(
       const existing = fs.lstatSync(promptFile);
       if (
         !existing.isFile() ||
-        !fs
-          .readFileSync(promptFile, "utf-8")
-          .includes(WORKFLOW_GENERATED_MARKER)
+        generatedWrapperWorkflow(
+          fs.readFileSync(promptFile, "utf-8"),
+          extractWorkflowDescription(join(workflowsDir, `${name}.md`)),
+        ) !== `.agents/workflows/${name}.md`
       ) {
         continue;
       }
@@ -484,6 +499,6 @@ export function installCopilotWorkflowPrompts(
       extractWorkflowDescription(join(workflowsDir, `${name}.md`)) ??
       `Workflow: ${name}`;
     const body = `---\ndescription: ${description}\nmode: agent\n---\n${WORKFLOW_GENERATED_MARKER}\n\nRead and follow [.agents/workflows/${name}.md](../../.agents/workflows/${name}.md) step by step.\n`;
-    atomicWriteFileSync(promptFile, body);
+    atomicWriteFileSync(promptFile, stampWorkflowWrapper(body));
   }
 }

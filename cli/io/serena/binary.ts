@@ -57,11 +57,17 @@ export function readSerenaBinaryVersion(): string | undefined {
   }
 }
 
-export function supportsSerenaRepl(version: string | undefined): boolean {
+export function serenaReplCompatibility(
+  version: string | undefined,
+): boolean | null {
   const major = /^(?:serena(?:-agent)?\s+)?v?(\d+)(?:\.|$)/i.exec(
     version?.trim() ?? "",
   )?.[1];
-  return Number(major) >= 2;
+  return major === undefined ? null : Number(major) >= 2;
+}
+
+export function supportsSerenaRepl(version: string | undefined): boolean {
+  return serenaReplCompatibility(version) === true;
 }
 
 export function serenaReplUpgradeMessage(version: string): string {

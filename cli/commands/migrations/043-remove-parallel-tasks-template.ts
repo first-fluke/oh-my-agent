@@ -8,11 +8,11 @@
  * installed copy still opens with "Usage: ./parallel-run.sh" and points the
  * reader at a script and a command that are gone.
  *
- * Only the shipped file is removed. Every released version opened with the
- * two comment lines below, so a project's own file that reuses the name is
- * recognized by a different header and is left alone.
+ * Match the complete released template, allowing checkout line-ending changes.
+ * A project may edit the example while leaving its two header lines intact.
  */
-import { existsSync, readFileSync, rmdirSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Migration } from "./index.js";
 
@@ -23,8 +23,9 @@ const TEMPLATE = join(
   "tasks-example.yaml",
 );
 
-const SHIPPED =
-  /^# Example parallel tasks file\r?\n# Usage: \.\/parallel-run\.sh tasks-example\.yaml\r?\n/;
+// All shipped copies use the same contents (historical Git blob 7436fe158).
+const SHIPPED_SHA256 =
+  "0d067f27fae2992d7b406c820f1aaf26f37ddb5cebf6fa0d780bf0036ab74736";
 
 export const migrateRemoveParallelTasksTemplate: Migration = {
   name: "043-remove-parallel-tasks-template",
@@ -32,9 +33,14 @@ export const migrateRemoveParallelTasksTemplate: Migration = {
   requiresReconcile: false,
   up(cwd: string): string[] {
     const templatePath = join(cwd, ".agents", TEMPLATE);
-    if (!existsSync(templatePath)) return [];
     try {
-      if (!SHIPPED.test(readFileSync(templatePath, "utf-8"))) return [];
+      if (!lstatSync(templatePath).isFile()) return [];
+      const content = readFileSync(templatePath, "utf-8").replace(
+        /\r\n/g,
+        "\n",
+      );
+      if (createHash("sha256").update(content).digest("hex") !== SHIPPED_SHA256)
+        return [];
       rmSync(templatePath, { force: true });
       try {
         // Fails while other templates remain; those stay.

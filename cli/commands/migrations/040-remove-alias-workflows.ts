@@ -30,6 +30,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { generatedWrapperWorkflow } from "../../platform/skills-installer/wrapper-ownership.js";
 import type { Migration } from "./index.js";
 
 const RETIRED: readonly {
@@ -53,27 +54,6 @@ const RETIRED: readonly {
 
 /** Vendors whose `skills/<workflow>/SKILL.md` exposed a workflow as a command. */
 const WRAPPER_VENDOR_DIRS = [".claude", ".codex", ".qwen"] as const;
-
-const FRONTMATTER_RE = /^---\n[\s\S]*?\n---\n/;
-
-/**
- * True for the wrapper bodies oma generated: the Claude router
- * (`# /<name>` heading) and the later marked wrapper. Both are one fixed
- * sentence after the frontmatter; the description in the frontmatter varied
- * by release and is not compared.
- */
-function isGeneratedWrapper(content: string, name: string): boolean {
-  const text = content.replace(/\r\n/g, "\n");
-  const frontmatter = text.match(FRONTMATTER_RE)?.[0];
-  if (!frontmatter || !new RegExp(`^name: ${name}$`, "m").test(frontmatter))
-    return false;
-  const instruction = `Read and follow \`.agents/workflows/${name}.md\` step by step.`;
-  const body = text.slice(frontmatter.length).trim();
-  return (
-    body === `# /${name}\n\n${instruction}` ||
-    body === `<!-- oma:generated -->\n\n${instruction}`
-  );
-}
 
 /**
  * Remove one vendor's wrapper for a workflow that no longer exists. Returns
@@ -111,7 +91,8 @@ function removeStaleWrapper(
       return false;
   } else if (
     !fileStat.isFile() ||
-    !isGeneratedWrapper(readFileSync(skillFile, "utf-8"), name)
+    generatedWrapperWorkflow(readFileSync(skillFile, "utf-8")) !==
+      `.agents/workflows/${name}.md`
   ) {
     return false;
   }

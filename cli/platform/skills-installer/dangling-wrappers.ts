@@ -34,6 +34,10 @@ import type { CliTool } from "../../types/index.js";
 import { safeGetInstallMode } from "../install-context.js";
 import { canProjectSource } from "./persistent-source.js";
 import { vendorSkillsDir } from "./vendor-dirs.js";
+import { generatedWrapperWorkflow } from "./wrapper-ownership.js";
+
+export { generatedWrapperWorkflow } from "./wrapper-ownership.js";
+
 import { WorkflowLinkLedger } from "./workflow-link-ledger.js";
 
 /** Command that removes every wrapper {@link findDanglingVendorWrappers} reports. */
@@ -74,37 +78,6 @@ const FILE_SURFACES: readonly { dir: string; suffix: string }[] = [
   { dir: ".zcode/commands", suffix: ".md" },
   { dir: ".pi/prompts", suffix: ".md" },
   { dir: ".pi/agent/prompts", suffix: ".md" },
-];
-
-const MARKER = "<!-- oma:generated -->";
-const FRONTMATTER_RE = /^---\n[\s\S]*?\n---\n/;
-const WORKFLOW_NAME = "[A-Za-z0-9][A-Za-z0-9._-]*";
-const WORKFLOW_REF = `(?<ref>(?:[^\`\\n]*/)?\\.agents/workflows/(?<name>${WORKFLOW_NAME})\\.md)`;
-const escapeRe = (text: string): string =>
-  text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * Every body oma has generated for a workflow wrapper, matched whole (after
- * the frontmatter, trimmed). The frontmatter is not compared: its description
- * is copied from the workflow and changed between releases.
- */
-const GENERATED_BODIES: readonly RegExp[] = [
-  // Claude router skill.
-  new RegExp(
-    `^# /(?<heading>${WORKFLOW_NAME})\\n\\nRead and follow \`${WORKFLOW_REF}\` step by step\\.$`,
-  ),
-  // Marked skill wrapper.
-  new RegExp(
-    `^${escapeRe(MARKER)}\\n\\nRead and follow \`${WORKFLOW_REF}\` step by step\\.$`,
-  ),
-  // Pi prompt template.
-  new RegExp(
-    `^${escapeRe(MARKER)}\\n\\nRead and follow \`${WORKFLOW_REF}\` step by step\\.\\n\\nUser request:\\n\\$ARGUMENTS$`,
-  ),
-  // Copilot prompt file (link text and link target name the same workflow).
-  new RegExp(
-    `^${escapeRe(MARKER)}\\n\\nRead and follow \\[\\.agents/workflows/(?<name>${WORKFLOW_NAME})\\.md\\]\\(\\.\\./\\.\\./\\.agents/workflows/\\k<name>\\.md\\) step by step\\.$`,
-  ),
 ];
 
 function inside(parent: string, child: string): boolean {
@@ -266,29 +239,6 @@ class Scanner {
       }
     }
   }
-}
-
-/**
- * The `.agents/workflows/<name>.md` reference of a generated workflow wrapper,
- * or `undefined` when `content` is not exactly one oma generated: any text
- * added, removed, or changed in the body makes the file the user's.
- */
-export function generatedWrapperWorkflow(content: string): string | undefined {
-  const text = content.replace(/\r\n/g, "\n");
-  const frontmatter = text.match(FRONTMATTER_RE)?.[0];
-  if (!frontmatter) return undefined;
-  const body = text.slice(frontmatter.length).trim();
-  for (const pattern of GENERATED_BODIES) {
-    const groups = pattern.exec(body)?.groups;
-    if (!groups?.name) continue;
-    if (groups.heading !== undefined && groups.heading !== groups.name)
-      return undefined;
-    // A skill wrapper declares the workflow it routes to as its own name.
-    const declared = /^name:[ \t]*(.+?)[ \t]*$/m.exec(frontmatter)?.[1];
-    if (declared !== undefined && declared !== groups.name) return undefined;
-    return groups.ref ?? `.agents/workflows/${groups.name}.md`;
-  }
-  return undefined;
 }
 
 function wrapperSurfaces(

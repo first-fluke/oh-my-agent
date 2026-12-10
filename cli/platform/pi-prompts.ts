@@ -5,6 +5,11 @@ import { safeGetInstallMode } from "./install-context.js";
 import { canProjectSource } from "./skills-installer/persistent-source.js";
 import { inspectWorkflowAvailability } from "./skills-installer/workflow-dependencies.js";
 
+import {
+  generatedWrapperWorkflow,
+  stampWorkflowWrapper,
+} from "./skills-installer/wrapper-ownership.js";
+
 const PI_PROMPT_MARKER = "<!-- oma:generated -->";
 
 function extractWorkflowDescription(filePath: string): string | null {
@@ -52,6 +57,15 @@ export function installPiPromptTemplates(
     (name) => inspectWorkflowAvailability(sourceDir, name).available,
   );
 
+  const ownsPrompt = (body: string, name: string): boolean => {
+    const source = path.join(workflowsDir, `${name}.md`);
+    const target = generatedWrapperWorkflow(
+      body,
+      extractWorkflowDescription(source),
+    );
+    return target === (global ? source : `.agents/workflows/${name}.md`);
+  };
+
   if (fs.existsSync(promptsRoot)) {
     for (const entry of fs.readdirSync(promptsRoot, { withFileTypes: true })) {
       if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
@@ -62,8 +76,8 @@ export function installPiPromptTemplates(
       } catch {
         continue;
       }
-      if (!existing.includes(PI_PROMPT_MARKER)) continue;
       const name = entry.name.slice(0, -".md".length);
+      if (!ownsPrompt(existing, name)) continue;
       if (!names.includes(name)) {
         fs.rmSync(promptFile, { force: true });
       }
@@ -84,13 +98,13 @@ export function installPiPromptTemplates(
     if (fs.existsSync(promptFile)) {
       if (!fs.statSync(promptFile).isFile()) continue;
       const existing = fs.readFileSync(promptFile, "utf-8");
-      if (!existing.includes(PI_PROMPT_MARKER)) continue;
+      if (!ownsPrompt(existing, name)) continue;
     }
     const workflow = global
       ? path.join(workflowsDir, `${name}.md`)
       : `.agents/workflows/${name}.md`;
     const body = `---\ndescription: ${description}\n---\n${PI_PROMPT_MARKER}\n\nRead and follow \`${workflow}\` step by step.\n\nUser request:\n$ARGUMENTS\n`;
-    fs.writeFileSync(promptFile, body);
+    fs.writeFileSync(promptFile, stampWorkflowWrapper(body));
     written.push(path.relative(targetDir, promptFile));
   }
 

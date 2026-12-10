@@ -28,8 +28,18 @@ describe("checkSerenaBinary", () => {
 
     expect(check.installed).toBe(true);
     expect(check.version).toBeUndefined();
-    expect(check.replCompatible).toBe(true);
+    expect(check.replCompatible).toBeNull();
   });
+
+  it.each(["", "unrecognized"])(
+    "keeps an unparseable version unknown: %s",
+    async (version) => {
+      const check = await checkSerenaBinary({ probe: probeReturning(version) });
+      expect(check.installed).toBe(true);
+      expect(check.replCompatible).toBeNull();
+      expect(check.installCmd).toBe(SERENA_INSTALL_HINT);
+    },
+  );
 
   it("reports serena missing when the probe fails and it is not on PATH", async () => {
     const check = await checkSerenaBinary({
