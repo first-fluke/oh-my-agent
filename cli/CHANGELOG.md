@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.3...cli-v27.1.4) (2026-12-10)
+
+
+### Bug Fixes
+
+* **cli:** preserve user configuration and harden update, scheduling, and releases ([#1152](https://github.com/first-fluke/oh-my-agent/issues/1152)) ([6252bd1](https://github.com/first-fluke/oh-my-agent/commit/6252bd140e14c3dd38fc1a2258f6c5e05cb4892f))
+
 ## [27.1.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.2...cli-v27.1.3) (2026-12-10)
 
 
