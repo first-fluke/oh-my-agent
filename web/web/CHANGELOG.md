@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.1.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.1...web-v18.1.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **commandcode:** raise subagentMaxTurns in the user settings file only ([#1149](https://github.com/first-fluke/oh-my-agent/issues/1149)) ([6cf6bb1](https://github.com/first-fluke/oh-my-agent/commit/6cf6bb1a69edfcee8c8c243ec5a25716a00ab162))
+
 ## [18.1.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.0...web-v18.1.1) (2026-12-09)
 
 
