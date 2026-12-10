@@ -11,9 +11,9 @@
  * Match the complete released template, allowing checkout line-ending changes.
  * A project may edit the example while leaving its two header lines intact.
  */
-import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, rmdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 import type { Migration } from "./index.js";
 
 const TEMPLATE = join(
@@ -35,12 +35,8 @@ export const migrateRemoveParallelTasksTemplate: Migration = {
     const templatePath = join(cwd, ".agents", TEMPLATE);
     try {
       if (!lstatSync(templatePath).isFile()) return [];
-      const content = readFileSync(templatePath, "utf-8").replace(
-        /\r\n/g,
-        "\n",
-      );
-      if (createHash("sha256").update(content).digest("hex") !== SHIPPED_SHA256)
-        return [];
+      const content = normalizeLineEndings(readFileSync(templatePath, "utf-8"));
+      if (sha256Hex(content) !== SHIPPED_SHA256) return [];
       rmSync(templatePath, { force: true });
       try {
         // Fails while other templates remain; those stay.

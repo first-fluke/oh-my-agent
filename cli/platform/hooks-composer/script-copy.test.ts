@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
@@ -103,5 +104,75 @@ describe("hook script ownership", () => {
     expect(readFileSync(join(dest, "hud.ts"), "utf8")).toBe(
       "// user customization\n",
     );
+  });
+
+  describe("line-ending independent manifest hashes", () => {
+    const manifest = (dest: string): Record<string, string> =>
+      JSON.parse(readFileSync(join(dest, ".oma-hook-files.json"), "utf8"))
+        .files;
+
+    it("records the same hash for LF and CRLF hook content", () => {
+      const lf = fixture();
+      const crlf = fixture();
+      writeFileSync(join(lf.core, "hud.ts"), "// managed HUD\nexport {};\n");
+      writeFileSync(
+        join(crlf.core, "hud.ts"),
+        "// managed HUD\r\nexport {};\r\n",
+      );
+      copyHookScripts(lf.root, lf.dest);
+      copyHookScripts(crlf.root, crlf.dest);
+      expect(manifest(crlf.dest)).toEqual(manifest(lf.dest));
+    });
+
+    it("treats a CRLF checkout of a recorded LF copy as unmodified", () => {
+      const { root, dest } = fixture();
+      copyHookScripts(root, dest);
+      const before = manifest(dest);
+      writeFileSync(join(dest, "old.ts"), "// managed old hook\r\n");
+      copyHookScripts(root, dest);
+      expect(manifest(dest)).toEqual(before);
+      copyHookScripts(root, dest, new Set(["hud.ts"]));
+      expect(existsSync(join(dest, "old.ts"))).toBe(false);
+    });
+
+    it("accepts a raw CRLF hash written by older versions as unmodified", () => {
+      const { root, core, dest } = fixture();
+      const crlf = "// managed old hook\r\n";
+      writeFileSync(join(dest, "old.ts"), crlf);
+      writeFileSync(join(dest, "hud.ts"), "// managed HUD\r\n");
+      const raw = (text: string) =>
+        createHash("sha256").update(text).digest("hex");
+      writeFileSync(
+        join(dest, ".oma-hook-files.json"),
+        JSON.stringify({
+          schemaVersion: 1,
+          files: {
+            "old.ts": raw(crlf),
+            "hud.ts": raw("// managed HUD\r\n"),
+          },
+        }),
+      );
+      writeFileSync(join(core, "hud.ts"), "// managed HUD v2\n");
+      copyHookScripts(root, dest, new Set(["hud.ts"]));
+      expect(existsSync(join(dest, "old.ts"))).toBe(false);
+      expect(readFileSync(join(dest, "hud.ts"), "utf8")).toBe(
+        "// managed HUD v2\n",
+      );
+      expect(manifest(dest)).toEqual({ "hud.ts": raw("// managed HUD v2\n") });
+    });
+
+    it("still preserves a real content change made in a CRLF checkout", () => {
+      const { root, dest } = fixture();
+      copyHookScripts(root, dest);
+      writeFileSync(join(dest, "old.ts"), "// user customization\r\n");
+      writeFileSync(join(dest, "hud.ts"), "// user HUD\r\n");
+      copyHookScripts(root, dest, new Set(["hud.ts"]));
+      expect(readFileSync(join(dest, "old.ts"), "utf8")).toBe(
+        "// user customization\r\n",
+      );
+      expect(readFileSync(join(dest, "hud.ts"), "utf8")).toBe(
+        "// user HUD\r\n",
+      );
+    });
   });
 });

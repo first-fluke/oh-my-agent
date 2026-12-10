@@ -29,3 +29,37 @@ export function shortHash(value: unknown): string {
 export function cursorWorkspaceChatHash(workspacePath: string): string {
   return createHash("md5").update(workspacePath).digest("hex");
 }
+
+/** Convert CRLF and lone CR line endings to LF. */
+export function normalizeLineEndings(text: string): string {
+  return text.replace(/\r\n?/g, "\n");
+}
+
+/**
+ * SHA-256 over line-ending-normalized content, so the same file checked out
+ * with LF (macOS/Linux) or CRLF (Windows `core.autocrlf=true`) hashes the
+ * same. Buffers round-trip through latin1, which maps bytes 1:1, so non-text
+ * bytes are preserved and only CR/LF bytes are rewritten.
+ */
+export function normalizedContentSha256(content: string | Buffer): string {
+  if (typeof content === "string")
+    return sha256Hex(normalizeLineEndings(content));
+  return sha256Hex(
+    Buffer.from(normalizeLineEndings(content.toString("latin1")), "latin1"),
+  );
+}
+
+/**
+ * Whether `content` matches a recorded ownership hash. Accepts the
+ * normalized hash written by current versions and the raw-bytes hash written
+ * by older versions (which may have hashed a CRLF working tree).
+ */
+export function contentMatchesHash(
+  content: string | Buffer,
+  storedHash: string,
+): boolean {
+  return (
+    normalizedContentSha256(content) === storedHash ||
+    sha256Hex(content) === storedHash
+  );
+}

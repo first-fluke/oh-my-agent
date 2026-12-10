@@ -12,9 +12,9 @@
  * line-ending differences. Matching a name or description alone can delete
  * a workflow the project edited while keeping its original metadata.
  */
-import { createHash } from "node:crypto";
 import { lstatSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 import type { Migration } from "./index.js";
 
 // Full-content fingerprints from the official .agent/.agents workflow history.
@@ -123,12 +123,10 @@ export const migrateRemoveRetiredWorkflows: Migration = {
       const workflowPath = join(cwd, ".agents", "workflows", file);
       try {
         if (!lstatSync(workflowPath).isFile()) continue;
-        const content = readFileSync(workflowPath, "utf-8").replace(
-          /\r\n/g,
-          "\n",
+        const content = normalizeLineEndings(
+          readFileSync(workflowPath, "utf-8"),
         );
-        if (!hashes.has(createHash("sha256").update(content).digest("hex")))
-          continue;
+        if (!hashes.has(sha256Hex(content))) continue;
         rmSync(workflowPath, { force: true });
         actions.push(
           `workflows/${file} (removed retired workflow; use ${replacement})`,

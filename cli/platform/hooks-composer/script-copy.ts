@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import {
   cpSync,
   existsSync,
@@ -9,6 +8,10 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
+import {
+  contentMatchesHash,
+  normalizedContentSha256,
+} from "../../utils/hash.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { HookVariant } from "./variant-types.js";
 
@@ -98,13 +101,24 @@ export function copyHookScripts(
   } catch {
     /* No trustworthy ownership record. */
   }
-  const digest = (file: string): string | undefined => {
+  // Hashes cover line-ending-normalized content so LF and CRLF checkouts of
+  // the same commit produce identical manifests (core.autocrlf on Windows).
+  const read = (file: string): Buffer | undefined => {
     try {
       if (!lstatSync(file).isFile()) return undefined;
-      return createHash("sha256").update(readFileSync(file)).digest("hex");
+      return readFileSync(file);
     } catch {
       return undefined;
     }
+  };
+  const digest = (file: string): string | undefined => {
+    const content = read(file);
+    return content === undefined ? undefined : normalizedContentSha256(content);
+  };
+  // Also accept raw-bytes hashes recorded by older versions.
+  const matches = (file: string, hash: string): boolean => {
+    const content = read(file);
+    return content !== undefined && contentMatchesHash(content, hash);
   };
   const names = readdirSync(hooksSrc, { withFileTypes: true })
     .filter((entry) => entry.isFile() && (!only || only.has(entry.name)))
@@ -113,7 +127,7 @@ export function copyHookScripts(
   for (const [name, hash] of Object.entries(previous)) {
     if (names.includes(name)) continue;
     const dest = join(hooksDest, name);
-    if (digest(dest) === hash) {
+    if (matches(dest, hash)) {
       clearNonDirectory(dest);
     } else {
       try {
@@ -133,7 +147,7 @@ export function copyHookScripts(
     const sourceHash =
       generated === undefined
         ? digest(src)
-        : createHash("sha256").update(generated).digest("hex");
+        : normalizedContentSha256(generated);
     if (!sourceHash) continue;
     let present = false;
     try {
@@ -142,11 +156,10 @@ export function copyHookScripts(
     } catch {
       /* Missing destination. */
     }
-    const currentHash = digest(dest);
     if (
       present &&
-      currentHash !== sourceHash &&
-      !(previous[name] && currentHash === previous[name]) &&
+      digest(dest) !== sourceHash &&
+      !(previous[name] && matches(dest, previous[name])) &&
       !(options.ownedNamespace && !previous[name])
     ) {
       console.warn(`Preserved user-owned hook script: ${dest}`);
