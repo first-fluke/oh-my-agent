@@ -1,11 +1,10 @@
-import { createHash } from "node:crypto";
+import { normalizeLineEndings, sha256Hex } from "../../utils/hash.js";
 
-const digest = (text: string): string =>
-  createHash("sha256").update(text).digest("hex");
+const digest = (text: string): string => sha256Hex(text);
 
 /** Hash the entire emitted prompt so later cleanup can distinguish edits. */
 export function stampWorkflowWrapper(content: string): string {
-  return `${content}\n<!-- oma:wrapper-sha256=${digest(content.replace(/\r\n/g, "\n"))} -->\n`;
+  return `${content}\n<!-- oma:wrapper-sha256=${digest(normalizeLineEndings(content))} -->\n`;
 }
 
 // The two retired aliases also shipped router files with YAML-wrapped descriptions.
@@ -61,7 +60,9 @@ export function generatedWrapperWorkflow(
   content: string,
   sourceDescription?: string | null,
 ): string | undefined {
-  const normalized = content.replace(/\r\n/g, "\n");
+  // The stamp covers LF-normalized content, so a CRLF checkout (Windows
+  // core.autocrlf) of a generated wrapper still verifies.
+  const normalized = normalizeLineEndings(content);
   const stamp = normalized.match(
     /\n<!-- oma:wrapper-sha256=([a-f0-9]{64}) -->\n$/,
   );

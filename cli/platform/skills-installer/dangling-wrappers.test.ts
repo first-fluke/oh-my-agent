@@ -118,6 +118,25 @@ describe("generatedWrapperWorkflow", () => {
     ).toBeUndefined();
   });
 
+  it("stamps LF and CRLF wrappers identically and verifies CRLF checkouts", () => {
+    const lf = stampWorkflowWrapper(copilotPrompt("ralph"));
+    const crlf = stampWorkflowWrapper(
+      copilotPrompt("ralph").replace(/\n/g, "\r\n"),
+    );
+    const stamp = (text: string) =>
+      text.match(/oma:wrapper-sha256=([a-f0-9]{64})/)?.[1];
+    expect(stamp(crlf)).toBe(stamp(lf));
+    const checkout = lf.replace(/\n/g, "\r\n");
+    expect(generatedWrapperWorkflow(checkout)).toBe(
+      ".agents/workflows/ralph.md",
+    );
+    expect(
+      generatedWrapperWorkflow(
+        checkout.replace("step by step", "step by step, carefully"),
+      ),
+    ).toBeUndefined();
+  });
+
   it.each([
     ["Claude router", routerBody("ralph")],
     ["marked wrapper", markedBody("ralph")],
