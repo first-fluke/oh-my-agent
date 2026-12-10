@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.4...cli-v27.1.5) (2026-12-10)
+
+
+### Bug Fixes
+
+* **cli:** hash hook manifests over line-ending-normalized content ([#1154](https://github.com/first-fluke/oh-my-agent/issues/1154)) ([a2d8706](https://github.com/first-fluke/oh-my-agent/commit/a2d8706513ae74de80a0cd7487c7e99d663456e2))
+
 ## [27.1.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.3...cli-v27.1.4) (2026-12-10)
 
 
