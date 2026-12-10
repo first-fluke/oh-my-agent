@@ -723,7 +723,7 @@ describe("update --global: _install.json lifecycle", () => {
     },
   );
 
-  it("preserves the selected skills after memory failure and a same-version retry", async () => {
+  it("preserves selected skills and MCP across interrupted copy finalization and retries", async () => {
     const actualManifest = await vi.importActual<
       typeof import("../../platform/manifest.js")
     >("../../platform/manifest.js");
@@ -771,6 +771,19 @@ describe("update --global: _install.json lifecycle", () => {
       fs.mkdirSync(path.dirname(skillPath), { recursive: true });
       fs.writeFileSync(skillPath, `updated ${name} skill`);
     }
+    const mcp = path.join(tmpDir, ".agents", "mcp.json");
+    fs.writeFileSync(mcp, '{"user":true}');
+    fs.writeFileSync(
+      path.join(repoDir, ".agents", "mcp.json"),
+      '{"release":true}',
+    );
+    const oldTime = new Date("2001-01-01T00:00:00Z");
+    fs.utimesSync(mcp, oldTime, oldTime);
+    migrationsState.runMigrations
+      .mockReturnValueOnce([])
+      .mockImplementationOnce(() => {
+        throw new Error("post-copy interrupted");
+      });
     memoryState.ensureAgentMemory.mockRejectedValueOnce(
       new Error("memory health check failed"),
     );
@@ -778,6 +791,14 @@ describe("update --global: _install.json lifecycle", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
+      await expect(update({ global: true, ci: true })).rejects.toThrow(
+        "post-copy interrupted",
+      );
+      expect(actualSkills.getInstalledSkillNames(tmpDir)).toEqual([
+        "oma-backend",
+      ]);
+      expect(fs.readFileSync(mcp, "utf8")).toBe('{"user":true}');
+      expect(fs.statSync(mcp).mtimeMs).toBe(oldTime.getTime());
       await expect(update({ global: true, ci: true })).rejects.toThrow(
         "memory health check failed",
       );
@@ -796,7 +817,7 @@ describe("update --global: _install.json lifecycle", () => {
         fs.existsSync(path.join(tmpDir, ".agents", "skills", "oma-video")),
       ).toBe(false);
       expect(memoryState.ensureAgentMemory).toHaveBeenCalledTimes(2);
-      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(2);
+      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(3);
       expect(linkState.link).toHaveBeenCalledOnce();
       expect(actualManifest.getNeedsReconcile(tmpDir)).toBe(false);
     } finally {

@@ -445,6 +445,7 @@ describe("serena binary doctor check", () => {
   it.each([
     ["Serena 1.3.0", false, "uv tool upgrade"],
     ["Serena 2.1.0", true, "uv tool install"],
+    ["unknown version", null, "uv tool install"],
   ])(
     "checks REPL compatibility for %s on PATH",
     async (version, compatible, hint) => {
@@ -458,6 +459,9 @@ describe("serena binary doctor check", () => {
       expect(report.serenaBinary.installed).toBe(true);
       expect(report.serenaBinary.version).toBe(version);
       expect(report.serenaBinary.replCompatible).toBe(compatible);
+      expect(
+        JSON.parse(serializeReportAsJson(report)).serena.binary.replCompatible,
+      ).toBe(compatible);
       expect(report.serenaBinary.installCmd).toContain(hint);
     },
   );

@@ -20,7 +20,10 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     );
   }
 
-  if (report.serenaBinary.installed && !report.serenaBinary.replCompatible) {
+  if (
+    report.serenaBinary.installed &&
+    report.serenaBinary.replCompatible === false
+  ) {
     p.note(
       `${pc.yellow("⚠️")} ${serenaReplUpgradeMessage(report.serenaBinary.version ?? "")}`,
       "Serena Binary",

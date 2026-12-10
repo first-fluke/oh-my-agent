@@ -159,7 +159,7 @@ export interface DoctorReport {
   /** Files in Serena's legacy/knowledge memory directory. */
   serenaFileCount: number;
   /** Availability of the Serena binary and its REPL interface. */
-  serenaBinary: CLICheck & { replCompatible: boolean };
+  serenaBinary: CLICheck & { replCompatible: boolean | null };
   agentMemory: AgentMemoryDoctorCheck;
   serenaReap: SerenaReapDoctorCheck;
   /** Shared per-project serena daemons started by `oma bridge`. */

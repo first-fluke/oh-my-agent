@@ -21,6 +21,7 @@ import {
   WORKFLOW_LINK_LEDGER_PATH,
   WorkflowLinkLedger,
 } from "./workflow-link-ledger.js";
+import { stampWorkflowWrapper } from "./wrapper-ownership.js";
 
 const testHome = vi.hoisted(() => ({ path: undefined as string | undefined }));
 vi.mock("node:os", async (importOriginal) => {
@@ -81,13 +82,13 @@ function skillLink(vendorSkills: string, name: string): string {
 }
 
 const routerBody = (name: string): string =>
-  `---\nname: ${name}\ndescription: Any description\ndisable-model-invocation: true\n---\n\n# /${name}\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`;
+  `---\nname: ${name}\ndescription: Workflow: ${name}\ndisable-model-invocation: true\n---\n\n# /${name}\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`;
 const markedBody = (name: string): string =>
-  `---\nname: ${name}\ndescription: Any description\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`;
+  `---\nname: ${name}\ndescription: Workflow: ${name}\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`;
 const copilotPrompt = (name: string): string =>
-  `---\ndescription: Any description\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/${name}.md](../../.agents/workflows/${name}.md) step by step.\n`;
+  `---\ndescription: Workflow: ${name}\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/${name}.md](../../.agents/workflows/${name}.md) step by step.\n`;
 const piPrompt = (name: string): string =>
-  `---\ndescription: Any description\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n\nUser request:\n$ARGUMENTS\n`;
+  `---\ndescription: Workflow: ${name}\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n\nUser request:\n$ARGUMENTS\n`;
 
 beforeEach(() => {
   base = mkdtempSync(join(tmpdir(), "oma-dangling-wrappers-"));
@@ -104,6 +105,19 @@ afterEach(() => {
 });
 
 describe("generatedWrapperWorkflow", () => {
+  it("recognizes signed Pi prompts using native Windows global paths", () => {
+    const target = String.raw`C:\Users\tester\.agents\workflows\ralph.md`;
+    const body = stampWorkflowWrapper(
+      piPrompt("ralph").replace(".agents/workflows/ralph.md", target),
+    );
+    expect(generatedWrapperWorkflow(body)).toBe(target);
+    expect(
+      generatedWrapperWorkflow(
+        body.replace("description: Workflow: ralph", "description: My policy"),
+      ),
+    ).toBeUndefined();
+  });
+
   it.each([
     ["Claude router", routerBody("ralph")],
     ["marked wrapper", markedBody("ralph")],
@@ -117,6 +131,24 @@ describe("generatedWrapperWorkflow", () => {
   });
 
   it.each([
+    [
+      "an edited description",
+      routerBody("ralph").replace("Workflow: ralph", "Our release procedure"),
+    ],
+    [
+      "a changed permission",
+      routerBody("ralph").replace(
+        "disable-model-invocation: true",
+        "disable-model-invocation: false",
+      ),
+    ],
+    [
+      "an additional permission",
+      markedBody("ralph").replace(
+        "name: ralph",
+        "allowed-tools: Read\nname: ralph",
+      ),
+    ],
     ["an added line", `${routerBody("ralph")}\nAlso run the linter.\n`],
     [
       "a changed instruction",

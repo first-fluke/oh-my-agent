@@ -198,6 +198,41 @@ function refreshSerenaBinary(
   return false;
 }
 
+function refreshGortexProject(cwd: string, ui: UpdateUI) {
+  const gortex = ensureGortexProject(cwd);
+  const lines: string[] = [];
+  if (gortex.excludes.added.length > 0) {
+    lines.push(
+      `Excludes configured for this project: ${gortex.excludes.added.join(", ")}`,
+    );
+  }
+  if (!gortex.binaryAvailable) {
+    lines.push(
+      "gortex not found on PATH — install Gortex, then rerun `oma update` to track this project.",
+    );
+  } else if (gortex.tracked === "tracked") {
+    lines.push(
+      "Project registered in Gortex (initial indexing continues in the background).",
+    );
+  } else if (gortex.tracked === "started") {
+    lines.push(
+      "Gortex tracking requested; confirm with `gortex repos` once the daemon settles.",
+    );
+  } else if (gortex.tracked === "failed") {
+    lines.push(
+      `Could not register the project in Gortex — run \`gortex track ${cwd}\` manually.`,
+    );
+  } else if (gortex.tracked === "unknown") {
+    lines.push(
+      "Could not read Gortex's tracked repositories (daemon unresponsive?); rerun `oma update` later.",
+    );
+  }
+  if (lines.length > 0) ui.note(lines.join("\n"), "Gortex");
+  return (
+    gortex.binaryAvailable && !["failed", "unknown"].includes(gortex.tracked)
+  );
+}
+
 export function shouldCopyProjectAsset(src: string): boolean {
   const normalized = src.replace(/\\/g, "/");
   return (
@@ -457,13 +492,17 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       const targetVersion = resolveReleaseVersion();
 
       if (localVersion === targetVersion && !needsReconcile && !withNewSkills) {
+        const provider = loadProviders(cwd).code_intelligence;
+        const gortexReady =
+          mode === "global" ||
+          provider !== "gortex" ||
+          refreshGortexProject(cwd, ui);
         const serenaReady =
-          loadProviders(cwd).code_intelligence !== "serena" ||
-          refreshSerenaBinary(cwd, ui, false);
+          provider !== "serena" || refreshSerenaBinary(cwd, ui, false);
         await prepareSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
         spinner.stop(
-          migrationsDeferred || !serenaReady
+          migrationsDeferred || !serenaReady || !gortexReady
             ? pc.yellow(
                 "OMA assets are current. See the remaining setup above.",
               )
@@ -513,17 +552,28 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         const userPrefsPath = join(cwd, ".agents", "oma-config.yaml");
         const mcpPath = join(cwd, ".agents", "mcp.json");
         const hadUserPrefs = !force && existsSync(userPrefsPath);
-        const savedMcp =
-          !force && existsSync(mcpPath) ? readFileSync(mcpPath) : null;
-
         const backendStackState = captureBackendStackBeforeCopy(cwd, force);
 
         const beforeArtifacts = snapshotArtifacts(cwd);
 
+        // Never put user-owned config or unselected skills in the write set:
+        // a crash at any point during cpSync must leave the selection intact.
+        const prunedSkills = selectSkillsToPrune(
+          beforeArtifacts.skills,
+          getInstalledSkillNames(repoDir),
+          withNewSkills,
+          collectAgentRequiredSkills(cwd, repoDir),
+        );
+        const skipped = new Set(
+          prunedSkills.map((name) => join(repoDir, ".agents", "skills", name)),
+        );
+        if (!force && existsSync(mcpPath))
+          skipped.add(join(repoDir, ".agents", "mcp.json"));
+        setNeedsReconcile(cwd, true);
         cpSync(join(repoDir, ".agents"), join(cwd, ".agents"), {
           recursive: true,
           force: true,
-          filter: shouldCopyProjectAsset,
+          filter: (src) => !skipped.has(src) && shouldCopyProjectAsset(src),
         });
 
         const evalDir = join(cwd, ".agents", "eval");
@@ -531,8 +581,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           rmSync(evalDir, { recursive: true, force: true });
         }
 
-        // Restore user-customized config files
-        if (savedMcp) writeFileSync(mcpPath, savedMcp);
         syncSharedConfig(repoDir, cwd, force);
 
         restoreBackendStackAfterCopy(cwd, repoDir, backendStackState);
@@ -572,35 +620,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           }
         }
 
-        // Preserve pending vendor work if memory preparation fails after copy.
-        setNeedsReconcile(cwd, true);
-
-        // Preserve the user's skill selection. The bulk copy above drops in
-        // every skill the release ships; prune the ones that are new and were
-        // not already installed so an update refreshes the existing selection
-        // instead of growing it. `--with-new-skills` opts into the new ones.
-        // Capture descriptions before pruning so we can still surface them.
-        const prunedSkills = selectSkillsToPrune(
-          beforeArtifacts.skills,
-          getInstalledSkillNames(cwd),
-          withNewSkills,
-          collectAgentRequiredSkills(cwd),
-        );
         const newSkillNotes = prunedSkills.map((name) => ({
           name,
-          desc: readSkillDescription(cwd, name),
+          desc: readSkillDescription(repoDir, name),
         }));
-        for (const name of prunedSkills) {
-          rmSync(join(cwd, ".agents", "skills", name), {
-            recursive: true,
-            force: true,
-          });
-        }
         const installedSkillNames = getInstalledSkillNames(cwd);
         recordUpdatedSkills(repoDir, cwd);
 
-        // Prune before the fallible memory step so a retry does not mistake
-        // copied release skills for the user's original selection.
         // Use the final configuration, including force resets and local overrides.
         await prepareSharedMemory(cwd, ui);
 
@@ -713,35 +739,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           // OMA exclude patterns and re-registers the root if it was
           // untracked. Global mode is skipped for the same reason as Serena
           // (cwd is $HOME there). Warn-only.
-          const gortex = ensureGortexProject(cwd);
-          const lines: string[] = [];
-          if (gortex.excludes.added.length > 0) {
-            lines.push(
-              `Excludes configured for this project: ${gortex.excludes.added.join(", ")}`,
-            );
-          }
-          if (!gortex.binaryAvailable) {
-            lines.push(
-              "gortex not found on PATH — install Gortex, then rerun `oma update` to track this project.",
-            );
-          } else if (gortex.tracked === "tracked") {
-            lines.push(
-              "Project registered in Gortex (initial indexing continues in the background).",
-            );
-          } else if (gortex.tracked === "started") {
-            lines.push(
-              "Gortex tracking requested; confirm with `gortex repos` once the daemon settles.",
-            );
-          } else if (gortex.tracked === "failed") {
-            lines.push(
-              `Could not register the project in Gortex — run \`gortex track ${cwd}\` manually.`,
-            );
-          } else if (gortex.tracked === "unknown") {
-            lines.push(
-              "Could not read Gortex's tracked repositories (daemon unresponsive?); rerun `oma update` later.",
-            );
-          }
-          if (lines.length > 0) ui.note(lines.join("\n"), "Gortex");
+          refreshGortexProject(cwd, ui);
         }
 
         // --- Always-latest Hyperframes toolchain + heygen-com/hyperframes skills (oma-video) ---

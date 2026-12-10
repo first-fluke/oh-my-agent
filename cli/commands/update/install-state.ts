@@ -18,22 +18,23 @@ export function classifyUpdateTarget(
  *
  * Read AFTER the bulk `.agents` copy so newly shipped agents count.
  */
-export function collectAgentRequiredSkills(cwd: string): string[] {
-  const agentsDir = join(cwd, ".agents", "agents");
-  if (!existsSync(agentsDir)) return [];
-
+export function collectAgentRequiredSkills(
+  cwd: string,
+  overlay?: string,
+): string[] {
   const required = new Set<string>();
-  let files: string[];
-  try {
-    files = readdirSync(agentsDir).filter((f) => f.endsWith(".md"));
-  } catch {
-    return [];
+  // A same-named release definition replaces its installed version.
+  const paths = new Map<string, string>();
+  for (const root of overlay ? [cwd, overlay] : [cwd]) {
+    const dir = join(root, ".agents", "agents");
+    if (!existsSync(dir)) continue;
+    for (const file of readdirSync(dir)) {
+      if (file.endsWith(".md")) paths.set(file, join(dir, file));
+    }
   }
-  for (const file of files) {
+  for (const file of paths.values()) {
     try {
-      const { frontmatter } = parseFrontmatter(
-        readFileSync(join(agentsDir, file), "utf-8"),
-      );
+      const { frontmatter } = parseFrontmatter(readFileSync(file, "utf-8"));
       const skills = frontmatter.skills;
       if (Array.isArray(skills)) {
         for (const s of skills) {
@@ -48,33 +49,20 @@ export function collectAgentRequiredSkills(cwd: string): string[] {
 }
 
 /**
- * Decide which freshly-copied skills to prune after the bulk `.agents` copy.
- *
- * An update overwrites the whole `.agents` tree with the release, which drops
- * in every skill the release ships. To preserve the selection the user made at
- * install time, we prune skills that are new in the release and were not already
- * present — unless the user opts into them with `--with-new-skills`.
- *
- * Skills referenced by shipped agents are never pruned (see
- * `collectAgentRequiredSkills`): an agent without its skill is a broken
- * deliverable, not a selection choice.
- *
- * @param installedBefore skill dirs present before the copy (the user's selection)
- * @param installedAfter  skill dirs present after the copy (the full release set)
- * @param withNewSkills   when true, keep new skills instead of pruning them
- * @param requiredSkills  skill names that must never be pruned (agent dependencies)
- * @returns skill names to remove (sorted): new in the release and not opted in
+ * Return optional release skills to exclude from the copy. Existing selections
+ * and dependencies of the effective agent definitions are always included.
+ * With --with-new-skills the whole release set can be copied.
  */
 export function selectSkillsToPrune(
   installedBefore: string[],
-  installedAfter: string[],
+  releaseSkills: string[],
   withNewSkills: boolean,
   requiredSkills: Iterable<string> = [],
 ): string[] {
   if (withNewSkills) return [];
   const kept = new Set(installedBefore);
   const required = new Set(requiredSkills);
-  return installedAfter
+  return releaseSkills
     .filter(
       (name) =>
         name.startsWith("oma-") && !kept.has(name) && !required.has(name),

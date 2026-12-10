@@ -268,6 +268,22 @@ describe("link --dry-run (real project writers)", () => {
     expect(after).not.toContain(".claude/agents");
   });
 
+  it("plans skill refreshes only for explicitly selected vendors", () => {
+    const root = makeProject("vendors: [claude, qwen]\n");
+    mkdirSync(join(root, ".qwen", "skills"), { recursive: true });
+    const { plan } = link({
+      root,
+      quiet: true,
+      dryRun: true,
+      vendorFilter: ["claude"],
+    });
+    const targets = plan
+      .filter((entry) => entry.kind === "link")
+      .map((entry) => entry.path);
+    expect(targets).toContain(join(root, ".claude", "skills"));
+    expect(targets).not.toContain(join(root, ".qwen", "skills"));
+  });
+
   it("does not select vendors when the config records an empty array", () => {
     const root = makeProject("vendors: []\n");
     process.chdir(root);

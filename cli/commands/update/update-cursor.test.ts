@@ -538,6 +538,26 @@ describe("update cursor vendor adaptations", () => {
     );
   });
 
+  it("retries Gortex setup on a current project without downloading assets", async () => {
+    const projectDir = makeTempRoot("oma-update-current-gortex-");
+    mockInstallRoot = projectDir;
+    writeRepoConfig(projectDir, ["codex"]);
+    createExistingVendorRoots(projectDir, ["codex"]);
+    providerState.loadProviders.mockReturnValue({
+      docs: "context7",
+      web: "native",
+      code_intelligence: "gortex",
+      semantic_memory: "agentmemory",
+    });
+    const { syncProviderMcp } = await import("../../platform/provider-mcp.js");
+    syncProviderMcp(projectDir, ["codex"]);
+    vi.mocked(manifest.getLocalVersion).mockResolvedValueOnce("9.9.9");
+    process.chdir(projectDir);
+    await update({ ci: true });
+    expect(gortexState.ensureGortexProject).toHaveBeenCalledOnce();
+    expect(manifest.saveLocalVersion).not.toHaveBeenCalled();
+  });
+
   it("does not run Gortex project setup when Serena is selected", async () => {
     const projectDir = makeTempRoot("oma-update-serena-project-");
     const repoDir = makeTempRoot("oma-update-serena-repo-");

@@ -187,11 +187,11 @@ describe("link removes dangling oma wrappers in every vendor folder", () => {
   it("removes generated wrapper files and prompts of unselected vendors", () => {
     const router = write(
       join(root, ".claude", "skills", RETIRED_WORKFLOW, "SKILL.md"),
-      `---\nname: ${RETIRED_WORKFLOW}\ndescription: Old\ndisable-model-invocation: true\n---\n\n# /${RETIRED_WORKFLOW}\n\nRead and follow \`.agents/workflows/${RETIRED_WORKFLOW}.md\` step by step.\n`,
+      `---\nname: ${RETIRED_WORKFLOW}\ndescription: Deprecated alias of oma-mode. Repeats work until an independent judge passes every completion criterion\ndisable-model-invocation: true\n---\n\n# /${RETIRED_WORKFLOW}\n\nRead and follow \`.agents/workflows/${RETIRED_WORKFLOW}.md\` step by step.\n`,
     );
     const prompt = write(
       join(root, ".github", "prompts", `${RETIRED_WORKFLOW}.prompt.md`),
-      `---\ndescription: Old\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/${RETIRED_WORKFLOW}.md](../../.agents/workflows/${RETIRED_WORKFLOW}.md) step by step.\n`,
+      `---\ndescription: Deprecated alias of oma-mode. Repeats work until an independent judge passes every completion criterion\nmode: agent\n---\n<!-- oma:generated -->\n\nRead and follow [.agents/workflows/${RETIRED_WORKFLOW}.md](../../.agents/workflows/${RETIRED_WORKFLOW}.md) step by step.\n`,
     );
 
     run();
@@ -207,10 +207,14 @@ describe("link removes dangling oma wrappers in every vendor folder", () => {
         join(root, ".claude", "skills", RETIRED_WORKFLOW, "SKILL.md"),
         `---\nname: ${RETIRED_WORKFLOW}\ndescription: Mine\n---\n\n# My loop\n\nDo it my way.\n`,
       ),
+      write(
+        join(root, ".claude", "skills", RETIRED_WORKFLOW, "SKILL.md"),
+        `---\nname: ${RETIRED_WORKFLOW}\ndescription: Team handoff\ndisable-model-invocation: true\n---\n\n# /${RETIRED_WORKFLOW}\n\nRead and follow \`.agents/workflows/${RETIRED_WORKFLOW}.md\` step by step.\n`,
+      ),
       // A generated wrapper the user extended.
       write(
         join(root, ".kiro", "skills", RETIRED_WORKFLOW, "SKILL.md"),
-        `---\nname: ${RETIRED_WORKFLOW}\ndescription: Old\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${RETIRED_WORKFLOW}.md\` step by step.\n\nThen deploy.\n`,
+        `---\nname: ${RETIRED_WORKFLOW}\ndescription: Deprecated alias of oma-mode. Repeats work until an independent judge passes every completion criterion\n---\n<!-- oma:generated -->\n\nRead and follow \`.agents/workflows/${RETIRED_WORKFLOW}.md\` step by step.\n\nThen deploy.\n`,
       ),
       // User files next to oma's link survive the link's removal.
       write(join(root, ".gemini", "skills", RETIRED_WORKFLOW, "notes.md"), "x"),

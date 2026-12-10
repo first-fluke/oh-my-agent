@@ -205,7 +205,7 @@ export async function collectDoctorReport(
   const serenaBinaryIssues =
     providers.codeIntelligence.provider === "serena" &&
     hasSerena &&
-    !serenaBinary.replCompatible
+    serenaBinary.replCompatible === false
       ? 1
       : 0;
 
