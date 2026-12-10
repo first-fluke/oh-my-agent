@@ -152,72 +152,59 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: gh workflow run release-please.yml --repo "$GH_REPO" --ref main
 
-  # Audit M5: publishing must be gated on the tests passing for the released
-  # commit. Runs the full Test matrix ONLY when a release is being published;
-  # on scheduled/push runs without a release this job is skipped, so the
-  # matrix never runs needlessly. Publish jobs require result == 'success',
-  # which also blocks them when this job is skipped or fails unexpectedly.
-  gate-tests:
+  resolve-cli-target:
     needs: release-please
     if: ${{ needs.release-please.outputs.cli_release_created == 'true' || inputs.force_cli_publish }}
-    uses: ./.github/workflows/test.yml
-    with:
-      # Test exactly what will be published: the fresh release tag (normal
-      # path) or the explicit force-publish tag. Empty (force without a tag)
-      # falls back to the triggering commit, whose cli/package.json defines
-      # the fallback tag.
-      ref: ${{ inputs.cli_tag_name || needs.release-please.outputs.cli_tag_name }}
-
-  publish-artifacts:
-    needs: [release-please, gate-tests]
-    # !cancelled() lets this expression evaluate even when gate-tests is
-    # skipped/failed; the explicit result check then blocks publishing
-    # unless the tests actually passed for this release.
-    if: ${{ !cancelled() && needs.gate-tests.result == 'success' && (needs.release-please.outputs.cli_release_created == 'true' || inputs.force_cli_publish) }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      sha: ${{ steps.target.outputs.sha }}
     steps:
-      # Audit M6: build from the release tag, not main HEAD. On the normal
-      # path release-please has already created the tag in the same run that
-      # reports release_created=true; force-publish with an explicit tag uses
-      # it directly. Force-publish without a tag checks out the triggering
-      # commit here, then switches to the resolved tag below if it exists.
       - uses: actions/checkout@v6
         with:
-          ref: ${{ inputs.cli_tag_name || needs.release-please.outputs.cli_tag_name }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+      - name: Resolve CLI release target
+        id: target
+        env:
+          REQUESTED_TAG: ${{ inputs.cli_tag_name || needs.release-please.outputs.cli_tag_name }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [ -z "$tag" ]; then
+            version=$(jq -er '.version | strings | select(length > 0)' cli/package.json)
+            tag="cli-v$version"
+          fi
+          ref="refs/tags/$tag"
+          git check-ref-format "$ref"
+          if git show-ref --verify --quiet "$ref"; then
+            sha=$(git rev-parse --verify "${ref}^{commit}")
+          elif [ -z "$REQUESTED_TAG" ]; then
+            # A new derived tag will be created at this exact commit.
+            sha=$(git rev-parse --verify HEAD)
+          else
+            echo "Release tag not found: $tag" >&2
+            exit 1
+          fi
+          printf 'tag=%s\nsha=%s\n' "$tag" "$sha" >> "$GITHUB_OUTPUT"
+
+  gate-tests:
+    needs: resolve-cli-target
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ needs.resolve-cli-target.outputs.sha }}
+
+  publish-artifacts:
+    needs: [resolve-cli-target, gate-tests]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.resolve-cli-target.outputs.sha }}
 
       - uses: jdx/mise-action@v5
-
-      - name: Resolve release tag
-        id: release_tag
-        env:
-          MANUAL_TAG: ${{ inputs.cli_tag_name }}
-          RELEASE_PLEASE_TAG: ${{ needs.release-please.outputs.cli_tag_name }}
-        run: |
-          if [ -n "$MANUAL_TAG" ]; then
-            TAG="$MANUAL_TAG"
-          elif [ -n "$RELEASE_PLEASE_TAG" ]; then
-            TAG="$RELEASE_PLEASE_TAG"
-          else
-            TAG="cli-v$(jq -r '.version' cli/package.json)"
-          fi
-          echo "value=$TAG" >> "$GITHUB_OUTPUT"
-          # Force-publish fallback semantics: the tag derived from
-          # cli/package.json may already exist (re-publish) or not. If it
-          # exists, re-checkout below so artifacts match the tagged source;
-          # otherwise keep the triggering-commit checkout and let
-          # action-gh-release create the tag (legacy behavior).
-          if [ -z "$MANUAL_TAG" ] && [ -z "$RELEASE_PLEASE_TAG" ] && \
-             git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "recheckout=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "recheckout=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check out resolved release tag (force-publish fallback)
-        if: steps.release_tag.outputs.recheckout == 'true'
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.release_tag.outputs.value }}
 
       - name: Regenerate prompt-manifest.json
         run: |
@@ -247,11 +234,10 @@ jobs:
           done
 
       - name: Upload release artifacts
-        env:
-          RELEASE_TAG: ${{ steps.release_tag.outputs.value }}
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.RELEASE_TAG }}
+          tag_name: ${{ needs.resolve-cli-target.outputs.tag }}
+          target_commitish: ${{ needs.resolve-cli-target.outputs.sha }}
           files: |
             prompt-manifest.json
             agent-skills.tar.gz
@@ -262,42 +248,16 @@ jobs:
             oma-antigravity-plugin.tar.gz.sha256
 
   publish-npm:
-    needs: [release-please, gate-tests]
-    # Same gate as publish-artifacts: publish only when the release-commit
-    # tests actually passed (skipped/failed gate-tests blocks publishing).
-    if: ${{ !cancelled() && needs.gate-tests.result == 'success' && (needs.release-please.outputs.cli_release_created == 'true' || inputs.force_cli_publish) }}
+    needs: [resolve-cli-target, gate-tests]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       id-token: write
     steps:
-      # Audit M6: publish the tagged source, not main HEAD (see
-      # publish-artifacts for the tag-timing and fallback semantics).
-      - name: Checkout repository
-        uses: actions/checkout@v6
+      - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-          ref: ${{ inputs.cli_tag_name || needs.release-please.outputs.cli_tag_name }}
-
-      # Force-publish without an explicit tag: derive the tag from
-      # cli/package.json (legacy fallback) and, if it already exists, build
-      # from it instead of the triggering commit. If it does not exist, keep
-      # the current checkout (legacy behavior).
-      - name: Resolve fallback release tag
-        id: release_tag
-        if: ${{ !inputs.cli_tag_name && !needs.release-please.outputs.cli_tag_name }}
-        run: |
-          TAG="cli-v$(jq -r '.version' cli/package.json)"
-          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
-            echo "ref=$TAG" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Check out fallback release tag
-        if: steps.release_tag.outputs.ref != ''
-        uses: actions/checkout@v6
-        with:
-          fetch-depth: 0
-          ref: ${{ steps.release_tag.outputs.ref }}
+          ref: ${{ needs.resolve-cli-target.outputs.sha }}
 
       - uses: jdx/mise-action@v5
 

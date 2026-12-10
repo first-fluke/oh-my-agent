@@ -15,10 +15,9 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
-import { hostname } from "node:os";
 import * as path from "node:path";
+import { acquireRunLease } from "../../io/schedule/run-lease.js";
 import { omaHome } from "../../utils/oma-home.js";
 import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import {
@@ -157,23 +156,19 @@ export async function runScheduledJob(
     if (options.omaStateHome) process.env.OMA_STATE_HOME = options.omaStateHome;
     else delete process.env.OMA_STATE_HOME;
   }
-  let lease: string | undefined;
+  let release: (() => void) | undefined;
   try {
-    const leases = path.join(getScheduleDir(), "running");
-    fs.mkdirSync(leases, { recursive: true, mode: 0o700 });
-    lease = path.join(leases, `${process.pid}-${randomUUID()}.json`);
-    fs.writeFileSync(
-      lease,
-      JSON.stringify({ pid: process.pid, hostname: hostname(), jobId: id }),
-      { flag: "wx", mode: 0o600 },
-    );
-    await runBoundScheduledJob(id);
-  } finally {
-    if (lease) {
-      try {
-        fs.unlinkSync(lease);
-      } catch {}
+    release = acquireRunLease(getScheduleDir(), id);
+    if (!release) {
+      console.warn(`schedule:run: job "${id}" already running; skipped.`);
+      return;
     }
+    try {
+      await runBoundScheduledJob(id);
+    } finally {
+      release();
+    }
+  } finally {
     if (previousHome === undefined) delete process.env.OMA_HOME;
     else process.env.OMA_HOME = previousHome;
     if (previousState === undefined) delete process.env.OMA_STATE_HOME;

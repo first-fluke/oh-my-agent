@@ -622,7 +622,12 @@ export function link(opts: LinkOptions = {}): LinkResult {
   // 7. Refresh CLI skill symlinks. HOME-write vendors only proceed if
   //    already in oma-config (consent recorded by `oma install`).
   if (refreshSymlinks) {
-    const cliTools = detectExistingCliSymlinkDirs(root);
+    // An explicit vendor filter scopes refreshes, not the separate dangling
+    // wrapper cleanup above. Unfiltered runs retain legacy folder discovery.
+    const cliTools = detectExistingCliSymlinkDirs(root).filter(
+      (cli) =>
+        opts.vendorFilter === undefined || configuredVendors.includes(cli),
+    );
     if (cliTools.length > 0) {
       const skillNames = getInstalledSkillNames(root);
       const recordedVendors = readVendorsFromConfig(root);

@@ -26,6 +26,12 @@ const mockFsFunctions = vi.hoisted(() => ({
   readdirSync: vi.fn(),
 }));
 
+const mockRelease = vi.hoisted(() => vi.fn());
+const mockAcquireLease = vi.hoisted(() => vi.fn());
+vi.mock("../../io/schedule/run-lease.js", () => ({
+  acquireRunLease: mockAcquireLease,
+}));
+
 const mockSpawnSync = vi.hoisted(() => vi.fn());
 const mockExecSync = vi.hoisted(() => vi.fn());
 
@@ -108,6 +114,7 @@ function makeSampleJob(overrides?: Record<string, unknown>) {
 describe("schedule/runner.ts — runScheduledJob", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAcquireLease.mockReturnValue(mockRelease);
     // Reset process.exitCode before each test
     process.exitCode = 0;
 
@@ -168,9 +175,15 @@ describe("schedule/runner.ts — runScheduledJob", () => {
     });
     expect(process.env.OMA_HOME).toBe("/ambient/oma");
     expect(process.env.OMA_STATE_HOME).toBe("/ambient/profile");
-    expect(mockFsFunctions.unlinkSync).toHaveBeenCalledWith(
-      expect.stringContaining(`${path.sep}running${path.sep}`),
-    );
+    expect(mockRelease).toHaveBeenCalledOnce();
+  });
+
+  it("skips overlapping runs without spawning or updating the manifest", async () => {
+    mockAcquireLease.mockReturnValue(undefined);
+    await runScheduledJob(JOB_ID);
+    expect(mockSpawnSync).not.toHaveBeenCalled();
+    expect(mockUpdateJob).not.toHaveBeenCalled();
+    expect(mockRemoveJob).not.toHaveBeenCalled();
   });
 
   it("uses the registered default profile root instead of an ambient override", async () => {
@@ -186,7 +199,7 @@ describe("schedule/runner.ts — runScheduledJob", () => {
   it("restores home bindings when creating the runner lease fails", async () => {
     vi.stubEnv("OMA_HOME", "/ambient/oma");
     vi.stubEnv("OMA_STATE_HOME", "/ambient/profile");
-    mockFsFunctions.mkdirSync.mockImplementationOnce(() => {
+    mockAcquireLease.mockImplementationOnce(() => {
       throw new Error("denied");
     });
     await expect(
