@@ -1553,7 +1553,14 @@ export function runInvariantShellCommand(
     timeout: options.timeoutMs ?? 30_000,
   };
   if ((options.platform ?? process.platform) !== "win32") {
-    return { checked: spawnSync(command, { ...spawnOptions, shell: true }) };
+    // Own process group, so a timeout stops what the shell started too.
+    const checked = spawnSync(command, {
+      ...spawnOptions,
+      shell: true,
+      ...POSIX_GROUP,
+    });
+    killTimedOutGroup(checked);
+    return { checked };
   }
   const resolved = options.gitBash
     ? options.gitBash()
@@ -1569,6 +1576,25 @@ export function runInvariantShellCommand(
   if (isTimeout(checked.error, checked.signal) && checked.pid)
     killOrphanedGitBash(checked.pid, options.orphanKillTimeout?.() ?? 5_000);
   return { checked };
+}
+
+/**
+ * POSIX: start an invariant as the leader of its own process group
+ * (`detached`, i.e. setsid). spawnSync's timeout signals only the leader, and
+ * `/bin/sh -c "a; b"` does not exec `a`, so a timed-out check's children
+ * (a Python checker, `hk` steps) kept running unless the group is stopped.
+ */
+const POSIX_GROUP = { detached: true } as Record<string, unknown>;
+
+/** POSIX: SIGKILL the timed-out invariant's whole process group. */
+export function killTimedOutGroup(checked: ReturnType<typeof spawnSync>): void {
+  if (process.platform === "win32") return;
+  if (!isTimeout(checked.error, checked.signal) || !checked.pid) return;
+  try {
+    process.kill(-checked.pid, "SIGKILL");
+  } catch {
+    // The group is already gone.
+  }
 }
 
 /**
@@ -1794,7 +1820,9 @@ function runInCandidate(
         stdio: ["ignore", "pipe", "pipe"],
         timeout: timeoutMs,
         windowsHide: true,
+        ...(process.platform === "win32" ? {} : POSIX_GROUP),
       });
+      killTimedOutGroup(checked);
     }
     const shellCommand = checked
       ? undefined

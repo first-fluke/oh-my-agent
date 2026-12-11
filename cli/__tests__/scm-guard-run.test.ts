@@ -1253,11 +1253,41 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     ];
     expect(file).toBe("bash scripts/pre-merge-check.sh feature");
     expect(options.shell).toBe(true);
+    // Its own process group, so a timeout can stop the shell's children.
+    expect(options.detached).toBe(true);
     expect(
       vi
         .mocked(childProcess.execFileSync)
         .mock.calls.some(([command]) => command === "where.exe"),
     ).toBe(false);
+  });
+
+  it("kills the timed-out invariant's whole process group on macOS/Linux", async () => {
+    setPlatform("linux");
+    mockGit(null);
+    mockSpawn(() => ({
+      pid: 777,
+      output: [],
+      status: null,
+      stdout: "",
+      stderr: "",
+      signal: "SIGTERM",
+      error: Object.assign(new Error("spawnSync /bin/sh ETIMEDOUT"), {
+        code: "ETIMEDOUT",
+      }),
+    }));
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+    try {
+      const result = await guard.blockMergeInvariant(
+        "git merge feature",
+        "/tmp/project",
+        config,
+      );
+      expect(result?.type).toBe("block");
+      expect(kill).toHaveBeenCalledWith(-777, "SIGKILL");
+    } finally {
+      kill.mockRestore();
+    }
   });
 
   it("reports the checker's stdout when a failing invariant writes no stderr", async () => {
