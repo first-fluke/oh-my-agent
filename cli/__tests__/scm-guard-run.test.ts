@@ -1290,6 +1290,37 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     }
   });
 
+  it("never signals process group 1 or 0 for a timed-out invariant", async () => {
+    setPlatform("linux");
+    mockGit(null);
+    const kill = vi.spyOn(process, "kill").mockImplementation(() => true);
+    try {
+      for (const pid of [0, 1]) {
+        mockSpawn(() => ({
+          pid,
+          output: [],
+          status: null,
+          stdout: "",
+          stderr: "",
+          signal: "SIGTERM",
+          error: Object.assign(new Error("spawnSync /bin/sh ETIMEDOUT"), {
+            code: "ETIMEDOUT",
+          }),
+        }));
+        const result = await guard.blockMergeInvariant(
+          "git merge feature",
+          "/tmp/project",
+          config,
+        );
+        expect(result?.type).toBe("block");
+      }
+      // kill(-1) would signal every process the user may signal.
+      expect(kill).not.toHaveBeenCalled();
+    } finally {
+      kill.mockRestore();
+    }
+  });
+
   it("reports the checker's stdout when a failing invariant writes no stderr", async () => {
     setPlatform("linux");
     mockGit(null);

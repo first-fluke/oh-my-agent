@@ -1586,12 +1586,17 @@ export function runInvariantShellCommand(
  */
 const POSIX_GROUP = { detached: true } as Record<string, unknown>;
 
-/** POSIX: SIGKILL the timed-out invariant's whole process group. */
+/**
+ * POSIX: SIGKILL the timed-out invariant's whole process group. A pid of 0 or
+ * 1 is never an invariant's group leader: `kill(-1)` signals every process
+ * the user may signal, and `kill(-0)` the hook's own group.
+ */
 export function killTimedOutGroup(checked: ReturnType<typeof spawnSync>): void {
   if (process.platform === "win32") return;
-  if (!isTimeout(checked.error, checked.signal) || !checked.pid) return;
+  const pid = checked.pid;
+  if (!isTimeout(checked.error, checked.signal) || !pid || pid <= 1) return;
   try {
-    process.kill(-checked.pid, "SIGKILL");
+    process.kill(-pid, "SIGKILL");
   } catch {
     // The group is already gone.
   }
