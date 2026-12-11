@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.1.5",
-  "releaseDate": "2026-12-10T02:01:10.613Z",
+  "releaseDate": "2026-12-11T02:13:50.675Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -226,8 +226,8 @@
     },
     {
       "path": ".agents/hooks/core/scm-guard.ts",
-      "sha256": "1ccae9430797eb95e1058a044987beede90a4ad4ef79ee21e8d818b0a0710427",
-      "size": 69663
+      "sha256": "dc58b833f5cbec03b0765df74f86c8e252bc66757c8688677a1f1beeefca1028",
+      "size": 77524
     },
     {
       "path": ".agents/hooks/core/serena-primer.ts",
@@ -1701,8 +1701,8 @@
     },
     {
       "path": ".agents/skills/oma-scm/resources/merge-risk.md",
-      "sha256": "c1a67e9433cdcdf260ea998f749f9077d128c98519b27011a12a1be619222a66",
-      "size": 10327
+      "sha256": "cb2545b6d3a20ff1f35b6927f7a302216d50df7034cf587a9e8e70680546825e",
+      "size": 11775
     },
     {
       "path": ".agents/skills/oma-scm/resources/onboarding-risk-signals.md",
