@@ -5,13 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-10 · 1 unstarred
+## 2026-12-11 · 1 unstarred
 
-- **@colorscale-black** · 0 repos · 0 followers
+- **@elnegrogato** · 0 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1503)
+## Current (1506)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -373,7 +373,6 @@ summaries to spot which persona is churning.
 - @elaranjo — 2026-02-12
 - @ElegantCreationism — 2026-04-09
 - @EliHuxley4 — 2026-04-11
-- @elnegrogato — 2026-03-09
 - @EMESTAY — 2026-04-30
 - @emilioforrer — 2026-03-11
 - @emperuna — 2026-01-31
@@ -443,6 +442,7 @@ summaries to spot which persona is churning.
 - @funetes — 2026-02-24
 - @furkangurr — 2026-04-21
 - @gabrielcesar-dev — 2026-11-13
+- @GabrielHeinemann — 2026-03-09
 - @gabrielzevedo — 2026-02-12
 - @gahyun-git — 2026-02-09
 - @GaliRithvik — 2026-04-11
@@ -864,6 +864,7 @@ summaries to spot which persona is churning.
 - @Little-tale — 2026-04-19
 - @littleist — 2026-04-07
 - @lixuefeng613 — 2026-08-24
+- @llmsnitch — 2026-12-11
 - @lockie — 2026-05-28
 - @lontaian — 2026-04-19
 - @losscutime-bit — 2026-03-07
@@ -1186,6 +1187,7 @@ summaries to spot which persona is churning.
 - @Sang-Hyuk — 2026-03-17
 - @sangwon0707 — 2026-11-12
 - @sanyeof — 2026-06-01
+- @sarapina322 — 2026-12-11
 - @satoshiyamamoto — 2026-03-18
 - @satyaboya — 2026-04-14
 - @Satyamkryo — 2026-02-05
@@ -1315,6 +1317,7 @@ summaries to spot which persona is churning.
 - @th3won — 2026-11-28
 - @thailoc-dev — 2026-03-14
 - @TharllesteAfya — 2026-10-05
+- @theaili — 2026-12-11
 - @TheCrAge100 — 2026-03-05
 - @thekumbhaj — 2026-11-08
 - @themagrus — 2026-04-28
