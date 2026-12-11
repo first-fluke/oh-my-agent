@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.1.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.5...cli-v27.1.6) (2026-12-11)
+
+
+### Bug Fixes
+
+* **scm:** keep windows merge invariants inside their budget ([#1157](https://github.com/first-fluke/oh-my-agent/issues/1157)) ([e69570d](https://github.com/first-fluke/oh-my-agent/commit/e69570d562cead3034cefbb65ce413e34c1aa454))
+
 ## [27.1.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.4...cli-v27.1.5) (2026-12-10)
 
 
