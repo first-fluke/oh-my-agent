@@ -1155,6 +1155,51 @@ describe("scm-guard merge invariants — invariant command shell", () => {
     expect(args).toEqual(["-c", "bash scripts/pre-merge-check.sh feature"]);
     expect(options.shell).toBeUndefined();
     expect(options.cwd).toBe("/tmp/oma-scm-invariant-test");
+    // A run that did not time out stops nothing.
+    expect(calls.some(([file]) => file === "powershell.exe")).toBe(false);
+  });
+
+  it("stops the orphaned usr\\bin\\bash.exe tree when the Git Bash launcher times out", async () => {
+    setPlatform("win32");
+    mockGit(`${GIT_USR}\r\n`);
+    vi.mocked(fs.existsSync).mockImplementation((path) =>
+      [GIT_BIN, GIT_USR].includes(String(path)),
+    );
+    mockSpawn((file) =>
+      file === GIT_BIN
+        ? {
+            pid: 4242,
+            output: [],
+            status: null,
+            stdout: "",
+            stderr: "",
+            signal: "SIGTERM",
+            error: Object.assign(new Error("spawnSync ETIMEDOUT"), {
+              code: "ETIMEDOUT",
+            }),
+          }
+        : {
+            pid: 1,
+            output: [],
+            status: 0,
+            stdout: "",
+            stderr: "",
+            signal: null,
+          },
+    );
+
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      config,
+    );
+    expect(result?.type).toBe("block");
+    expect((result as { reason: string }).reason).toContain("timed out");
+    const kill = invariantSpawns().find(([file]) => file === "powershell.exe");
+    expect(kill).toBeDefined();
+    const script = ((kill?.[1] ?? []) as string[]).at(-1) ?? "";
+    expect(script).toContain("ParentProcessId=4242 AND Name='bash.exe'");
+    expect(script).toContain("taskkill.exe /T /F /PID");
   });
 
   it("honours scm.git_bash before where.exe", async () => {
@@ -1336,5 +1381,145 @@ describe("scm-guard config parsing", () => {
       "*.example",
     ]);
     expect(guard.extractYamlList(yaml, "missing_key")).toBeNull();
+  });
+});
+
+describe("scm-guard merge invariant deadline", () => {
+  it("keeps a cleanup reserve out of work timeouts and records step laps", () => {
+    let clock = 1_000;
+    const deadline = guard.createInvariantDeadline(20_000, () => clock);
+    expect(deadline.workRemaining()).toBe(20_000 - guard.CLEANUP_RESERVE_MS);
+    expect(deadline.workTimeout()).toBe(20_000 - guard.CLEANUP_RESERVE_MS);
+    expect(deadline.workTimeout(5_000)).toBe(5_000);
+    clock += 1_900;
+    deadline.lap("pr lookup");
+    clock += 2_600;
+    deadline.lap("fetch");
+    clock += 14_000;
+    // Inside the reserve: no work time left, cleanup still has the rest.
+    expect(deadline.workRemaining()).toBe(0);
+    expect(deadline.workTimeout()).toBe(1);
+    expect(deadline.timeout(10_000)).toBe(1_500);
+    deadline.lap("invariant");
+    expect(deadline.steps()).toEqual({
+      "pr lookup": 1_900,
+      fetch: 2_600,
+      invariant: 14_000,
+    });
+    expect(deadline.summary()).toBe(
+      "pr lookup 1.9s, fetch 2.6s, invariant 14.0s",
+    );
+  });
+});
+
+describe("scm-guard PR merge pinning", () => {
+  const BASE = "a".repeat(40);
+  const HEAD = "b".repeat(40);
+  const hostPlatform = process.platform;
+
+  beforeEach(() => {
+    vi.mocked(childProcess.execFileSync).mockReset();
+    vi.mocked(childProcess.spawnSync).mockReset();
+    Object.defineProperty(process, "platform", { value: "linux" });
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, "platform", { value: hostPlatform });
+  });
+
+  function mockPr(local: boolean): string[][] {
+    const gitCalls: string[][] = [];
+    vi.mocked(childProcess.execFileSync).mockImplementation((file, args) => {
+      if (file === "gh")
+        return JSON.stringify({
+          baseRefName: "main",
+          headRefName: "feature",
+          baseRefOid: BASE,
+          headRefOid: HEAD,
+          number: 42,
+          url: "https://github.com/acme/project/pull/42",
+        });
+      const values = args as string[];
+      gitCalls.push(values);
+      if (values.includes("rev-parse") && values.includes(`${BASE}^{commit}`)) {
+        if (!local) throw new Error("fatal: bad revision");
+        return `${BASE}\n${HEAD}\n`;
+      }
+      if (values.some((v) => v.startsWith("refs/oma/scm-invariant/base")))
+        return BASE;
+      if (values.some((v) => v.startsWith("refs/oma/scm-invariant/head")))
+        return HEAD;
+      return "";
+    });
+    return gitCalls;
+  }
+
+  let invariantEnv: Record<string, string | undefined> = {};
+  function mockInvariant(): void {
+    mockSpawn((_file, _args) => ({
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    }));
+    const impl = vi.mocked(childProcess.spawnSync).getMockImplementation();
+    vi.mocked(childProcess.spawnSync).mockImplementation(((
+      file: string,
+      args: unknown,
+      options: { env?: Record<string, string | undefined> },
+    ) => {
+      // POSIX invariants use spawnSync(command, options) with shell: true.
+      const spawnOptions = (Array.isArray(args) ? options : args) as
+        | { env?: Record<string, string | undefined> }
+        | undefined;
+      if (file !== "git") invariantEnv = spawnOptions?.env ?? {};
+      return (impl as (...a: unknown[]) => unknown)(file, args, options);
+    }) as never);
+  }
+
+  const config = {
+    scm: {
+      merge_invariants: [
+        {
+          name: "pr invariant",
+          command: "bash scripts/pre-merge-check.sh <PR number or branch>",
+          base_branches: ["main"],
+        },
+      ],
+    },
+  };
+
+  it("uses gh's OIDs without fetching or pinned refs when both are local commits", async () => {
+    const gitCalls = mockPr(true);
+    mockInvariant();
+    const result = await guard.blockMergeInvariant(
+      "gh pr merge 42",
+      "/tmp/project",
+      config,
+    );
+    expect(result).toEqual(
+      passed("pr invariant", "bash scripts/pre-merge-check.sh 42"),
+    );
+    expect(gitCalls.some((args) => args.includes("fetch"))).toBe(false);
+    expect(gitCalls.some((args) => args.includes("update-ref"))).toBe(false);
+    expect(invariantEnv.OMA_SCM_MERGE_BASE).toBe(BASE);
+    expect(invariantEnv.OMA_SCM_MERGE_HEAD).toBe(HEAD);
+    expect(invariantEnv.OMA_SCM_CANDIDATE_TREE).toBe("a1b2c3d4");
+  });
+
+  it("fetches into pinned refs and deletes them in one transaction otherwise", async () => {
+    const gitCalls = mockPr(false);
+    mockInvariant();
+    const result = await guard.blockMergeInvariant(
+      "gh pr merge 42",
+      "/tmp/project",
+      config,
+    );
+    expect(result?.type).toBe("context");
+    expect(gitCalls.some((args) => args.includes("fetch"))).toBe(true);
+    const deletes = gitCalls.filter((args) => args.includes("update-ref"));
+    expect(deletes).toEqual([["-C", "/tmp/project", "update-ref", "--stdin"]]);
   });
 });

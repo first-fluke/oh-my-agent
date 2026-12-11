@@ -123,6 +123,9 @@ jobs:
       #     serena.exe -> python chain), taskkill-based tree stop, and registry
       #     replacement retry when another process holds the file open
       #   - npm self-update prefix detection (global Windows command shims)
+      #   - scm-guard merge invariants through real git + Git Bash: a timed-out
+      #     invariant's orphaned usr\bin\bash.exe tree is stopped, and the
+      #     candidate worktree is still removed
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -140,6 +143,7 @@ jobs:
           io/backup.test utils/safe-write.test
           schedule/persistence.test utils/persistent-path.test
           link/__tests__/link-persistence.test
+          __tests__/scm-guard-candidate.test.ts
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

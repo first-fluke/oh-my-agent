@@ -2,15 +2,49 @@
  * scm-guard merge-invariant candidates against a real git repository: the
  * merged tree comes from `git merge-tree` (no checkout), only the paths the
  * invariant needs are written, the index holds the whole merged tree, and the
- * temporary worktree is gone afterwards.
+ * temporary worktree is gone afterwards. `gh` is the only stub: its
+ * `pr view` answer comes from `ghView`, every git call is real.
  */
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { blockMergeInvariant } from "../../.agents/hooks/core/scm-guard.ts";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const gh = vi.hoisted(() => ({
+  view: undefined as Record<string, unknown> | undefined,
+  calls: [] as string[][],
+}));
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  return {
+    ...actual,
+    execFileSync: ((file: string, args: string[], options: unknown) => {
+      if (file !== "gh")
+        return (actual.execFileSync as (...a: unknown[]) => unknown)(
+          file,
+          args,
+          options,
+        );
+      gh.calls.push(args);
+      if (!gh.view) throw new Error("gh unavailable");
+      return JSON.stringify(gh.view);
+    }) as typeof actual.execFileSync,
+  };
+});
+
+const { blockMergeInvariant, INVARIANT_LOG_RELPATH } = await import(
+  "../../.agents/hooks/core/scm-guard.ts"
+);
 
 const GIT_ENV = {
   ...process.env,
@@ -67,6 +101,8 @@ describe("scm-guard merge invariant candidate (real git)", () => {
   });
 
   afterEach(() => {
+    gh.view = undefined;
+    gh.calls = [];
     rmSync(repo, { recursive: true, force: true });
   });
 
@@ -136,5 +172,168 @@ describe("scm-guard merge invariant candidate (real git)", () => {
     expect(result?.type).toBe("block");
     expect((result as { reason: string }).reason).toContain("broken");
     expect(worktrees()).toHaveLength(1);
+  });
+
+  describe("gh pr merge", () => {
+    /** A PR view as gh reports it: main's tip and feature's tip. */
+    function prView(headRefOid = git(repo, "rev-parse", "feature")) {
+      return {
+        baseRefName: "main",
+        headRefName: "feature",
+        baseRefOid: git(repo, "rev-parse", "main"),
+        headRefOid,
+        number: 42,
+        url: "https://github.com/acme/project/pull/42",
+      };
+    }
+
+    function omaRefs(): string {
+      return git(repo, "for-each-ref", "refs/oma");
+    }
+
+    function logged(): Array<Record<string, unknown>> {
+      const path = join(repo, INVARIANT_LOG_RELPATH);
+      if (!existsSync(path)) return [];
+      return readFileSync(path, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+    }
+
+    it("pins gh's OIDs from local objects without fetching", async () => {
+      // No origin remote: a fetch would fail and block.
+      gh.view = prView();
+      const result = await blockMergeInvariant(
+        "gh pr merge 42 --squash",
+        repo,
+        scm({
+          command:
+            'test "$OMA_SCM_MERGE_HEAD" = "$(git rev-parse feature)" && bash scripts/check.sh <PR number or branch>',
+          candidate_paths: ["scripts"],
+        }),
+      );
+      expect(result).toMatchObject({ type: "context" });
+      expect(omaRefs()).toBe("");
+      expect(worktrees()).toHaveLength(1);
+      const [entry] = logged();
+      expect(entry).toMatchObject({
+        outcome: "passed",
+        invariant: "merge-result",
+      });
+      expect(Object.keys(entry?.steps as object)).toEqual([
+        "pr lookup",
+        "pin (local objects)",
+        "merge-tree",
+        "candidate",
+        "invariant",
+        "cleanup",
+      ]);
+    });
+
+    it("fetches into pinned refs when gh's head is not local, then drops them", async () => {
+      const origin = mkdtempSync(join(tmpdir(), "oma-scm-origin-test-"));
+      try {
+        git(origin, "init", "-q", "--bare");
+        git(repo, "remote", "add", "origin", origin);
+        git(repo, "push", "-q", "origin", "main", "feature");
+        // A PR head only origin has.
+        const other = mkdtempSync(join(tmpdir(), "oma-scm-clone-test-"));
+        git(other, "clone", "-q", origin, ".");
+        git(other, "checkout", "-q", "feature");
+        write(other, "src/remote.txt", "remote");
+        git(other, "add", "-A");
+        git(other, "commit", "-q", "-m", "remote head");
+        git(other, "push", "-q", "origin", "HEAD:refs/pull/42/head");
+        const remoteHead = git(other, "rev-parse", "HEAD");
+        rmSync(other, { recursive: true, force: true });
+
+        gh.view = prView(remoteHead);
+        const result = await blockMergeInvariant(
+          "gh pr merge 42",
+          repo,
+          scm({
+            command:
+              'test "$(git show "$OMA_SCM_CANDIDATE_TREE:src/remote.txt")" = remote',
+          }),
+        );
+        expect(result).toMatchObject({ type: "context" });
+        expect(omaRefs()).toBe("");
+        expect(worktrees()).toHaveLength(1);
+        expect(Object.keys(logged()[0]?.steps as object)).toContain("fetch");
+      } finally {
+        rmSync(origin, { recursive: true, force: true });
+      }
+    });
+
+    it("still blocks a failing invariant on the local-object candidate", async () => {
+      gh.view = prView();
+      const result = await blockMergeInvariant(
+        "gh pr merge 42",
+        repo,
+        scm({ command: "echo alembic heads diverged >&2; exit 1" }),
+      );
+      expect(result?.type).toBe("block");
+      expect((result as { reason: string }).reason).toContain(
+        "alembic heads diverged",
+      );
+      expect(worktrees()).toHaveLength(1);
+      expect(logged()[0]).toMatchObject({ outcome: "failed", exit: 1 });
+    });
+
+    /** Command lines of live processes that contain `marker`. */
+    function processesWith(marker: string): string[] {
+      const lines =
+        process.platform === "win32"
+          ? execFileSync(
+              "powershell.exe",
+              [
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                "Get-CimInstance Win32_Process | ForEach-Object { $_.CommandLine }",
+              ],
+              { encoding: "utf8", windowsHide: true },
+            )
+          : execFileSync("ps", ["-eo", "args"], { encoding: "utf8" });
+      return lines
+        .split(/\r?\n/)
+        .filter(
+          (line) => line.includes(marker) && !line.includes("Win32_Process"),
+        );
+    }
+
+    it("blocks when the invariant outruns the budget, stops its process tree, and cleans up", async () => {
+      gh.view = prView();
+      // A native grandchild of the shell (as Dahaejo's Python checker is),
+      // idle so a leak costs no CPU.
+      const marker = `oma-orphan-${process.pid}-${Date.now()}`;
+      const result = await blockMergeInvariant(
+        "gh pr merge 42",
+        repo,
+        scm({
+          command: `node -e "setInterval(() => {}, 1000)" ${marker}; true`,
+        }),
+        { budgetMs: 12_000 },
+      );
+      expect(result?.type).toBe("block");
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toMatch(/timed out after/);
+      expect(reason).toMatch(/step times: pr lookup [\d.]+s/);
+      // The cleanup reserve leaves time to remove the candidate.
+      expect(reason).not.toContain("cleanup also failed");
+      expect(worktrees()).toHaveLength(1);
+      expect(processesWith(marker)).toEqual([]);
+    }, 40_000);
+
+    it("blocks when the budget runs out before the candidate", async () => {
+      gh.view = prView();
+      const result = await blockMergeInvariant("gh pr merge 42", repo, scm(), {
+        budgetMs: 1,
+      });
+      expect(result?.type).toBe("block");
+      expect((result as { reason: string }).reason).toMatch(/budget|timed out/);
+      expect(worktrees()).toHaveLength(1);
+      expect(omaRefs()).toBe("");
+    });
   });
 });
