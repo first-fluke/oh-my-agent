@@ -665,25 +665,62 @@ export function getConfiguredDefaultBranch(
 /** Budget for one merge-invariant evaluation, under the 26s hook timeout. */
 export const INVARIANT_BUDGET_MS = 20_000;
 
+/**
+ * Part of the budget the invariant command may not use, so the candidate
+ * worktree and pinned refs can still be removed after it times out. Without
+ * it a timed-out invariant left cleanup 1ms per git call, and the refs stayed.
+ * On Windows it also covers stopping a timed-out invariant's orphaned process
+ * tree (about 1s for one PowerShell process query).
+ */
+export const CLEANUP_RESERVE_MS = 3_000;
+
 export interface InvariantDeadline {
   budgetMs: number;
   /** Milliseconds left, never below zero. */
   remaining: () => number;
   /** Timeout for one call: its own cap, never past the deadline (min 1ms). */
   timeout: (cap?: number) => number;
+  /** Milliseconds left before the cleanup reserve, never below zero. */
+  workRemaining: () => number;
+  /** Like `timeout`, but leaves the cleanup reserve untouched (min 1ms). */
+  workTimeout: (cap?: number) => number;
+  /** Close the current step: record the time since the previous lap. */
+  lap: (step: string) => void;
+  /** Closed steps in order, in milliseconds (for the invariant log). */
+  steps: () => Record<string, number>;
+  /** Closed steps as "pr lookup 1.9s, fetch 2.6s, …" (for block reasons). */
+  summary: () => string;
 }
 
 export function createInvariantDeadline(
   budgetMs = INVARIANT_BUDGET_MS,
   now: () => number = Date.now,
 ): InvariantDeadline {
-  const endsAt = now() + budgetMs;
+  const startedAt = now();
+  const endsAt = startedAt + budgetMs;
   const remaining = () => Math.max(0, endsAt - now());
+  const reserve = Math.min(CLEANUP_RESERVE_MS, budgetMs / 4);
+  const workRemaining = () => Math.max(0, remaining() - reserve);
+  const laps: Array<[string, number]> = [];
+  let lapStart = startedAt;
   return {
     budgetMs,
     remaining,
+    workRemaining,
     timeout: (cap) =>
       Math.max(1, Math.min(cap ?? Number.POSITIVE_INFINITY, remaining())),
+    workTimeout: (cap) =>
+      Math.max(1, Math.min(cap ?? Number.POSITIVE_INFINITY, workRemaining())),
+    lap: (step) => {
+      const at = now();
+      const existing = laps.find(([name]) => name === step);
+      if (existing) existing[1] += at - lapStart;
+      else laps.push([step, at - lapStart]);
+      lapStart = at;
+    },
+    steps: () => Object.fromEntries(laps),
+    summary: () =>
+      laps.map(([name, ms]) => `${name} ${(ms / 1000).toFixed(1)}s`).join(", "),
   };
 }
 
@@ -691,12 +728,14 @@ function budgetExhaustedReason(
   deadline: InvariantDeadline,
   step: string,
 ): string {
+  const spent = deadline.summary();
   return (
     `[oma scm-guard] Blocked: the declared SCM merge invariant ran out of its ` +
-    `${Math.round(deadline.budgetMs / 1000)}s budget before ${step}. The ` +
-    "budget stays under the registered hook timeout so a slow check blocks " +
-    "instead of being killed and waived. Run the invariant command manually " +
-    "before merging, or retry when git/gh are responsive."
+    `${Math.round(deadline.budgetMs / 1000)}s budget before ${step}` +
+    (spent ? ` (${spent})` : "") +
+    ". The budget stays under the registered hook timeout so a slow check " +
+    "blocks instead of being killed and waived. Run the invariant command " +
+    "manually before merging, or retry when git/gh are responsive."
   );
 }
 
@@ -738,7 +777,9 @@ function execFailureDetail(error: unknown): string {
 //  - On disk: only `candidate_paths` (default: the directory of every
 //    repository file the command names, else the whole tree).
 //  - OMA_SCM_CANDIDATE_PATHS lists those pathspecs, one per line.
-//  - OMA_SCM_MERGE_BASE / OMA_SCM_MERGE_HEAD are the pinned commits.
+//  - OMA_SCM_MERGE_BASE / OMA_SCM_MERGE_HEAD are the pinned commits. A check
+//    should read these rather than fetch and merge again: fetching twice
+//    spends the budget twice and may check a different snapshot.
 
 interface CandidateContext {
   cwd: string;
@@ -816,26 +857,29 @@ function removeCandidate(
   return problems.length > 0 ? problems.join("; ") : null;
 }
 
-/** Delete the pinned PR refs. Returns what could not be deleted, else null. */
+/**
+ * Delete the pinned PR refs in one `git update-ref --stdin` transaction (one
+ * git start instead of one per ref; a missing ref is not an error). Returns
+ * what could not be deleted, else null.
+ */
 function deleteTempPrRefs(
   projectDir: string,
   deadline: InvariantDeadline,
 ): string | null {
-  const problems: string[] = [];
-  for (const ref of TEMP_PR_REFS) {
-    try {
-      execFileSync("git", ["-C", projectDir, "update-ref", "-d", ref], {
-        stdio: "ignore",
-        timeout: deadline.timeout(10_000),
-        windowsHide: true,
-      });
-    } catch {
-      problems.push(
+  try {
+    execFileSync("git", ["-C", projectDir, "update-ref", "--stdin"], {
+      input: TEMP_PR_REFS.map((ref) => `delete ${ref}\n`).join(""),
+      stdio: ["pipe", "ignore", "ignore"],
+      timeout: deadline.timeout(10_000),
+      windowsHide: true,
+    });
+    return null;
+  } catch {
+    return TEMP_PR_REFS.map(
+      (ref) =>
         `temporary ref ${ref} could not be deleted (\`git update-ref -d ${ref}\`)`,
-      );
-    }
+    ).join("; ");
   }
-  return problems.length > 0 ? problems.join("; ") : null;
 }
 
 /** The merged tree of base+head (a conflict is an error), or head's tree. */
@@ -849,7 +893,7 @@ function candidateTree(
   const args = mergeHead
     ? ["merge-tree", "--write-tree", "--no-messages", baseSha, headSha]
     : ["rev-parse", "--verify", `${headSha}^{tree}`];
-  const timeout = deadline.timeout(15_000);
+  const timeout = deadline.workTimeout(15_000);
   const result = spawnSync("git", ["-C", projectDir, ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
@@ -952,7 +996,7 @@ export function candidatePathspecs(
           {
             encoding: "utf8",
             stdio: ["ignore", "pipe", "ignore"],
-            timeout: deadline.timeout(10_000),
+            timeout: deadline.workTimeout(10_000),
             windowsHide: true,
           },
         )
@@ -1004,6 +1048,7 @@ function tempCandidate(
     mergeHead,
     deadline,
   );
+  deadline.lap("merge-tree");
   if ("error" in built) return early(built.error);
   const { tree } = built;
 
@@ -1051,10 +1096,15 @@ function tempCandidate(
       [...prefix, "-C", cwd, "checkout", tree, "--", ...pathspecs],
     ],
   ];
+  // Step times so far, for a block reason that names where the budget went.
+  const spent = (): string => {
+    deadline.lap("candidate");
+    return ` (${deadline.summary()})`;
+  };
   for (const [label, args] of steps) {
-    if (deadline.remaining() <= 0)
-      return fail(`the evaluation budget ran out before ${label}`);
-    const timeout = deadline.timeout(15_000);
+    if (deadline.workRemaining() <= 0)
+      return fail(`the evaluation budget ran out before ${label}${spent()}`);
+    const timeout = deadline.workTimeout(15_000);
     try {
       execFileSync("git", args, {
         encoding: "utf8",
@@ -1066,11 +1116,12 @@ function tempCandidate(
       const signal = (err as { signal?: string } | undefined)?.signal;
       return fail(
         isTimeout(err, signal)
-          ? `${label} timed out after ${Math.round(timeout / 1000)}s`
+          ? `${label} timed out after ${(timeout / 1000).toFixed(1)}s${spent()}`
           : `${label} failed: ${execFailureDetail(err)}`,
       );
     }
   }
+  deadline.lap("candidate");
 
   return {
     cwd,
@@ -1122,7 +1173,7 @@ function getPrContext(
         cwd: projectDir,
         encoding: "utf8",
         stdio: ["ignore", "pipe", "pipe"],
-        timeout: deadline.timeout(15_000),
+        timeout: deadline.workTimeout(15_000),
         windowsHide: true,
       }),
     ) as Record<string, unknown>;
@@ -1146,16 +1197,66 @@ function getPrContext(
   }
 }
 
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i;
+
+/**
+ * gh's base/head OIDs when both are already commits in the local object
+ * store: the same PR state a fetch would pin, without the network round trip
+ * (about 2.6s for a large repository on Windows). One git start checks both.
+ */
+function localPrCommits(
+  projectDir: string,
+  pr: PrContext,
+  deadline: InvariantDeadline,
+): { baseSha: string; headSha: string } | null {
+  if (!OBJECT_ID.test(pr.baseSha) || !OBJECT_ID.test(pr.headSha)) return null;
+  try {
+    const [base, head] = execFileSync(
+      "git",
+      [
+        "-C",
+        projectDir,
+        "rev-parse",
+        `${pr.baseSha}^{commit}`,
+        `${pr.headSha}^{commit}`,
+      ],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: deadline.workTimeout(10_000),
+        windowsHide: true,
+      },
+    )
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim().toLowerCase());
+    if (base !== pr.baseSha.toLowerCase() || head !== pr.headSha.toLowerCase())
+      return null;
+    return { baseSha: base, headSha: head };
+  } catch {
+    return null; // Not local (or git failed): fetch them.
+  }
+}
+
+/**
+ * Pin the PR's base/head commits for the candidate. When gh's OIDs are local
+ * commits they are used as they are (`pinnedRefs: false`, nothing to delete);
+ * otherwise base and head are fetched into the temporary pinned refs.
+ * `fetched` says whether a fetch ran, so only then are the refs deleted.
+ */
 function ensurePinnedPrObjects(
   projectDir: string,
   pr: PrContext,
   deadline: InvariantDeadline,
-): PrContext | null {
+): (PrContext & { pinnedRefs: boolean }) | { failed: true; fetched: boolean } {
   const baseRef = pr.number
     ? `refs/heads/${pr.base.replace(/^refs\/heads\//, "")}`
     : null;
   const headRef = pr.number ? `refs/pull/${pr.number}/head` : null;
-  if (!baseRef || !headRef) return null;
+  if (!baseRef || !headRef || deadline.workRemaining() <= 0)
+    return { failed: true, fetched: false };
+  const local = localPrCommits(projectDir, pr, deadline);
+  if (local) return { ...pr, ...local, pinnedRefs: false };
   const tempBase = "refs/oma/scm-invariant/base";
   const tempHead = "refs/oma/scm-invariant/head";
   try {
@@ -1169,15 +1270,15 @@ function ensurePinnedPrObjects(
         `+${baseRef}:${tempBase}`,
         `+${headRef}:${tempHead}`,
       ],
-      deadline.timeout(15_000),
+      deadline.workTimeout(15_000),
     );
   } catch {
-    return null;
+    return { failed: true, fetched: true };
   }
   const baseSha = resolveCommit(projectDir, tempBase);
   const headSha = resolveCommit(projectDir, tempHead);
-  if (!baseSha || !headSha) return null;
-  return { ...pr, baseSha, headSha };
+  if (!baseSha || !headSha) return { failed: true, fetched: true };
+  return { ...pr, baseSha, headSha, pinnedRefs: true };
 }
 
 function invariantApplies(
@@ -1440,6 +1541,8 @@ export function runInvariantShellCommand(
     gitBash?: () => GitBashResolution;
     /** Default 30s; merge invariants pass what is left of their budget. */
     timeoutMs?: number;
+    /** Windows: time allowed (asked after a timeout) to stop the orphaned tree. */
+    orphanKillTimeout?: () => number;
   },
 ): InvariantShellResult {
   const spawnOptions = {
@@ -1450,7 +1553,14 @@ export function runInvariantShellCommand(
     timeout: options.timeoutMs ?? 30_000,
   };
   if ((options.platform ?? process.platform) !== "win32") {
-    return { checked: spawnSync(command, { ...spawnOptions, shell: true }) };
+    // Own process group, so a timeout stops what the shell started too.
+    const checked = spawnSync(command, {
+      ...spawnOptions,
+      shell: true,
+      ...POSIX_GROUP,
+    });
+    killTimedOutGroup(checked);
+    return { checked };
   }
   const resolved = options.gitBash
     ? options.gitBash()
@@ -1459,12 +1569,63 @@ export function runInvariantShellCommand(
     return {
       blocked: gitBashNotFoundReason(options.invariantName, resolved.searched),
     };
-  return {
-    checked: spawnSync(resolved.bash, ["-c", command], {
-      ...spawnOptions,
-      windowsHide: true,
-    }),
-  };
+  const checked = spawnSync(resolved.bash, ["-c", command], {
+    ...spawnOptions,
+    windowsHide: true,
+  });
+  if (isTimeout(checked.error, checked.signal) && checked.pid)
+    killOrphanedGitBash(checked.pid, options.orphanKillTimeout?.() ?? 5_000);
+  return { checked };
+}
+
+/**
+ * POSIX: start an invariant as the leader of its own process group
+ * (`detached`, i.e. setsid). spawnSync's timeout signals only the leader, and
+ * `/bin/sh -c "a; b"` does not exec `a`, so a timed-out check's children
+ * (a Python checker, `hk` steps) kept running unless the group is stopped.
+ */
+const POSIX_GROUP = { detached: true } as Record<string, unknown>;
+
+/**
+ * POSIX: SIGKILL the timed-out invariant's whole process group. A pid of 0 or
+ * 1 is never an invariant's group leader: `kill(-1)` signals every process
+ * the user may signal, and `kill(-0)` the hook's own group.
+ */
+export function killTimedOutGroup(checked: ReturnType<typeof spawnSync>): void {
+  if (process.platform === "win32") return;
+  const pid = checked.pid;
+  if (!isTimeout(checked.error, checked.signal) || !pid || pid <= 1) return;
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // The group is already gone.
+  }
+}
+
+/**
+ * Git for Windows' `bin\bash.exe` is a launcher that runs `usr\bin\bash.exe`
+ * as its child. A spawnSync timeout terminates only the launcher, so the real
+ * shell and everything it started (a Python checker, a busy loop) kept
+ * running and holding the candidate directory. Windows keeps the dead
+ * launcher's PID as the child's ParentProcessId, so the orphan is found by it
+ * and stopped with its whole tree. Best-effort, bounded, never throws.
+ */
+function killOrphanedGitBash(launcherPid: number, timeoutMs: number): void {
+  if (!Number.isInteger(launcherPid) || launcherPid <= 0) return;
+  try {
+    spawnSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `Get-CimInstance Win32_Process -Filter "ParentProcessId=${launcherPid} AND Name='bash.exe'" | ForEach-Object { taskkill.exe /T /F /PID $_.ProcessId | Out-Null }`,
+      ],
+      { stdio: "ignore", timeout: timeoutMs, windowsHide: true },
+    );
+  } catch {
+    // A leftover process surfaces as a cleanup failure, which blocks.
+  }
 }
 
 /** Last part of a failed check's output: stderr, else stdout, else the exit. */
@@ -1506,6 +1667,8 @@ function recordInvariantRun(
     exit?: number | null;
     outcome: "passed" | "failed" | "blocked";
     detail?: string;
+    /** Milliseconds per evaluation step (pr lookup, fetch, candidate, …). */
+    steps?: Record<string, number>;
   },
 ): void {
   try {
@@ -1545,11 +1708,13 @@ function runProjectInvariants(
   gitBashSetting: string | undefined,
   deadline: InvariantDeadline,
 ): InvariantRun {
+  // Records are written once cleanup has run, so each carries every step time.
+  const records: Array<Parameters<typeof recordInvariantRun>[1]> = [];
   const block = (
     reason: string,
     entry: { invariant?: string; command?: string; exit?: number | null },
   ): InvariantRun => {
-    recordInvariantRun(projectDir, {
+    records.push({
       ...entry,
       base,
       outcome: entry.exit === undefined ? "blocked" : "failed",
@@ -1557,10 +1722,18 @@ function runProjectInvariants(
     });
     return { block: { type: "block", reason } };
   };
+  const finish = (result: InvariantRun): InvariantRun => {
+    const steps = deadline.steps();
+    for (const record of records)
+      recordInvariantRun(projectDir, { ...record, steps });
+    return result;
+  };
   if ("error" in candidate) {
-    return block(
-      `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
-      {},
+    return finish(
+      block(
+        `[oma scm-guard] Blocked: declared SCM merge invariant could not evaluate the proposed merge result: ${candidate.error}.`,
+        {},
+      ),
     );
   }
 
@@ -1572,7 +1745,7 @@ function runProjectInvariants(
       gitBashSetting,
       deadline,
       block,
-      (entry) => recordInvariantRun(projectDir, { ...entry, base }),
+      (entry) => records.push({ ...entry, base }),
     );
   } catch (err) {
     outcome = block(
@@ -1584,19 +1757,22 @@ function runProjectInvariants(
   // Cleanup failure blocks too: a leftover candidate worktree or pinned ref
   // must be visible, not swallowed after a pass.
   const leftover = candidate.cleanup();
-  if (!leftover) return outcome;
+  deadline.lap("cleanup");
+  if (!leftover) return finish(outcome);
   if ("block" in outcome) {
     const previous = outcome.block as { type: "block"; reason: string };
-    return {
+    return finish({
       block: {
         type: "block",
         reason: `${previous.reason} Candidate cleanup also failed: ${leftover}.`,
       },
-    };
+    });
   }
-  return block(
-    `[oma scm-guard] Blocked: candidate cleanup failed after the merge invariant ran: ${leftover}. ${outcome.passed.join(" ")}`.trim(),
-    {},
+  return finish(
+    block(
+      `[oma scm-guard] Blocked: candidate cleanup failed after the merge invariant ran: ${leftover}. ${outcome.passed.join(" ")}`.trim(),
+      {},
+    ),
   );
 }
 
@@ -1625,12 +1801,12 @@ function runInCandidate(
       OMA_SCM_MERGE_BASE: candidate.baseSha,
       OMA_SCM_MERGE_HEAD: candidate.headSha,
     };
-    if (deadline.remaining() <= 0)
+    if (deadline.workRemaining() <= 0)
       return block(
         budgetExhaustedReason(deadline, `invariant "${invariant.name}" ran`),
         { invariant: invariant.name },
       );
-    const timeoutMs = deadline.timeout();
+    const timeoutMs = deadline.workTimeout();
     let checked: ReturnType<typeof spawnSync> | undefined;
     let ranCommand: string | undefined;
     if (invariant.hkStage) {
@@ -1649,7 +1825,9 @@ function runInCandidate(
         stdio: ["ignore", "pipe", "pipe"],
         timeout: timeoutMs,
         windowsHide: true,
+        ...(process.platform === "win32" ? {} : POSIX_GROUP),
       });
+      killTimedOutGroup(checked);
     }
     const shellCommand = checked
       ? undefined
@@ -1661,6 +1839,7 @@ function runInCandidate(
         env: environment,
         invariantName: invariant.name,
         timeoutMs,
+        orphanKillTimeout: () => deadline.timeout(5_000),
         gitBash: () => {
           gitBash ??= resolveGitBash({
             env: environment,
@@ -1676,13 +1855,17 @@ function runInCandidate(
         });
       checked = ran.checked;
     }
+    deadline.lap("invariant");
     if (!checked || !ranCommand)
       return block(
         `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" has nothing to run.`,
         { invariant: invariant.name },
       );
     if (checked.error || checked.status !== 0) {
-      const detail = invariantFailureDetail(checked, timeoutMs);
+      const timedOut = isTimeout(checked.error, checked.signal);
+      const detail =
+        invariantFailureDetail(checked, timeoutMs) +
+        (timedOut ? `; step times: ${deadline.summary()}` : "");
       return block(
         `[oma scm-guard] Blocked: SCM merge invariant "${invariant.name}" failed or could not be evaluated: ${ranCommand}: ${detail}`,
         {
@@ -1836,6 +2019,7 @@ function evaluateMergeInvariants(
       if (applicable.length === 0) continue;
       const src = segment.head ?? "HEAD";
       const headSha = resolveCommit(segmentDir, src);
+      deadline.lap("resolve");
       if (!headSha)
         return {
           type: "block",
@@ -1871,6 +2055,7 @@ function evaluateMergeInvariants(
       if (applicable.length === 0) continue;
       const baseSha = resolveCommit(segmentDir, "HEAD");
       const headSha = resolveCommit(segmentDir, segment.head ?? "");
+      deadline.lap("resolve");
       if (!baseSha || !headSha)
         return {
           type: "block",
@@ -1901,24 +2086,35 @@ function evaluateMergeInvariants(
             "[oma scm-guard] Blocked: GraphQL or non-REST merge endpoints cannot be analyzed safely as a current merge result.",
         };
       const pr = getPrContext(projectDir, segment.pr, segment.repo, deadline);
+      deadline.lap("pr lookup");
       if (!pr)
         return {
           type: "block",
           reason:
-            deadline.remaining() <= 0
+            deadline.workRemaining() <= 0
               ? budgetExhaustedReason(deadline, "the PR context was read")
               : "[oma scm-guard] Blocked: PR base/head context could not be obtained for the merge invariant.",
         };
       const applicable = applicableInvariants(invariants, pr.base);
       if (applicable.length === 0) continue;
       const pinned = ensurePinnedPrObjects(projectDir, pr, deadline);
-      if (!pinned) {
-        const leftover = deleteTempPrRefs(projectDir, deadline);
+      deadline.lap(
+        "pinnedRefs" in pinned && !pinned.pinnedRefs
+          ? "pin (local objects)"
+          : "fetch",
+      );
+      if ("failed" in pinned) {
+        const leftover = pinned.fetched
+          ? deleteTempPrRefs(projectDir, deadline)
+          : null;
+        const reason =
+          deadline.workRemaining() <= 0
+            ? budgetExhaustedReason(deadline, "the PR commits were pinned")
+            : "[oma scm-guard] Blocked: PR base/head commit objects could not be fetched into pinned temporary refs for the merge invariant.";
         return {
           type: "block",
           reason:
-            "[oma scm-guard] Blocked: PR base/head commit objects could not be fetched into pinned temporary refs for the merge invariant." +
-            (leftover ? ` Cleanup also failed: ${leftover}.` : ""),
+            reason + (leftover ? ` Cleanup also failed: ${leftover}.` : ""),
         };
       }
       const candidate = tempCandidate(
@@ -1932,7 +2128,7 @@ function evaluateMergeInvariants(
           OMA_SCM_MERGE_HEAD_REF: pr.head,
         },
         true,
-        { invariants: applicable, deadline, deleteRefs: true },
+        { invariants: applicable, deadline, deleteRefs: pinned.pinnedRefs },
       );
       const blocked = run(projectDir, applicable, pr.base, candidate);
       if (blocked) return blocked;
