@@ -5,13 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-11 · 1 unstarred
+## 2026-12-12 · 1 unstarred
 
-- **@elnegrogato** · 0 repos · 0 followers
+- **@tech2c-cloud** · 0 repos · 1 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1506)
+## Current (1505)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -1307,7 +1307,6 @@ summaries to spot which persona is churning.
 - @taybin — 2026-03-18
 - @tdjordan — 2026-03-18
 - @TeamConceptKR — 2026-09-12
-- @tech2c-cloud — 2026-03-28
 - @tekim-soulblend — 2026-04-01
 - @templar87 — 2026-02-11
 - @tentrem — 2026-02-01
