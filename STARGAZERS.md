@@ -5,13 +5,14 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-12 · 1 unstarred
+## 2026-12-13 · 1 unstarred
 
-- **@tech2c-cloud** · 0 repos · 1 followers
+- **@negogv** · Daniel · Berlin · 7 repos · 0 followers
+  - TU Berlin student
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1505)
+## Current (1506)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -637,6 +638,7 @@ summaries to spot which persona is churning.
 - @itsyennie — 2026-11-12
 - @ityc — 2026-04-02
 - @itzolbro — 2026-06-30
+- @iykwak10-sys — 2026-12-13
 - @iyuuya — 2026-03-19
 - @izznfkhrlislm — 2026-05-12
 - @j-t-black — 2026-03-26
@@ -991,7 +993,6 @@ summaries to spot which persona is churning.
 - @Navifra-Rumy — 2026-11-12
 - @nclsjn — 2026-09-04
 - @nconnor — 2026-08-25
-- @negogv — 2026-08-27
 - @nerdy2quant — 2026-06-01
 - @neuexg — 2026-05-21
 - @NeuroNexa — 2026-04-07
@@ -1150,6 +1151,7 @@ summaries to spot which persona is churning.
 - @rkafp — 2026-05-20
 - @rkayman — 2026-03-20
 - @rl-rossi — 2026-07-06
+- @rlagusdnjs — 2026-12-13
 - @Rlaslrbs — 2026-11-13
 - @roachesyan — 2026-05-11
 - @robertpelloni — 2026-02-07
