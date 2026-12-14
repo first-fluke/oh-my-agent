@@ -12,7 +12,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1506)
+## Current (1510)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -294,6 +294,7 @@ summaries to spot which persona is churning.
 - @DavidJohnes — 2026-11-17
 - @daybreaker42 — 2026-06-02
 - @DayeonMyeong — 2026-07-01
+- @Daylily-Zeleen — 2026-12-13
 - @Dayoooun — 2026-05-16
 - @dbensmith — 2026-09-19
 - @dbswhd — 2026-06-09
@@ -319,6 +320,7 @@ summaries to spot which persona is churning.
 - @devsosin — 2026-02-02
 - @Dewey1230 — 2026-02-04
 - @dhparkz — 2026-03-23
+- @digital-goblin — 2026-12-14
 - @digitalsok — 2026-02-02
 - @dillonp23 — 2026-03-29
 - @dimlau — 2026-02-02
@@ -812,6 +814,7 @@ summaries to spot which persona is churning.
 - @kppkpy — 2026-04-25
 - @krebinha — 2026-03-19
 - @Krishna-Modi12 — 2026-02-02
+- @krisskross — 2026-12-14
 - @krnomad — 2026-03-16
 - @kruillin-lab — 2026-09-12
 - @ksj1368 — 2026-02-02
@@ -1046,6 +1049,7 @@ summaries to spot which persona is churning.
 - @oliverv — 2026-06-19
 - @omniatec — 2026-08-19
 - @onepisYa — 2026-06-12
+- @opensourceaitech — 2026-12-13
 - @opita04 — 2026-03-02
 - @opti12 — 2026-10-12
 - @orakle — 2026-05-09
