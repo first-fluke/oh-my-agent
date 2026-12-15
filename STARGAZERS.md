@@ -5,14 +5,14 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-13 · 1 unstarred
+## 2026-12-15 · 1 unstarred
 
-- **@negogv** · Daniel · Berlin · 7 repos · 0 followers
-  - TU Berlin student
+- **@rasyidmmz** · Rasyid Muhamad Muflih Zain · Magelang, Jawa Tengah · 10 repos · 0 followers
+  - Want to learn about everything
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1510)
+## Current (1514)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -265,6 +265,7 @@ summaries to spot which persona is churning.
 - @crowdshifter — 2026-05-02
 - @cryptaliac — 2026-04-28
 - @cst20 — 2026-05-22
+- @Cu1ii — 2026-12-14
 - @cuiyuan — 2026-04-22
 - @CustomJH — 2026-02-02
 - @cwindhorst — 2026-08-06
@@ -474,6 +475,7 @@ summaries to spot which persona is churning.
 - @gkgus9630-design — 2026-02-01
 - @gkio — 2026-02-12
 - @gkrost — 2026-12-01
+- @Gleb-Sergeevich-Loktionov — 2026-12-15
 - @Gleisser — 2026-04-25
 - @Global-mindee — 2026-04-11
 - @Gloveman — 2026-05-27
@@ -954,6 +956,7 @@ summaries to spot which persona is churning.
 - @minuum — 2026-11-29
 - @Misaka-No-10032 — 2026-04-22
 - @Mizar999 — 2026-04-14
+- @MLNekit — 2026-12-15
 - @mnm967 — 2026-09-21
 - @mocionism — 2026-11-15
 - @modulexcite — 2026-09-30
@@ -1134,7 +1137,6 @@ summaries to spot which persona is churning.
 - @rangsso — 2026-05-21
 - @raonPsm — 2026-11-13
 - @raphaelhuefner — 2026-03-19
-- @rasyidmmz — 2026-09-13
 - @Rawmanski — 2026-03-18
 - @ray-ho33 — 2026-04-21
 - @RayanYousef — 2026-02-28
@@ -1233,6 +1235,7 @@ summaries to spot which persona is churning.
 - @shyamsalimkumar — 2026-07-19
 - @sibbl — 2026-01-31
 - @sigco3111 — 2026-05-20
+- @SiGuiyang — 2026-12-15
 - @SijiaLiao — 2026-11-06
 - @silobust-hash — 2026-05-17
 - @silverThunder09 — 2026-07-19
@@ -1387,6 +1390,7 @@ summaries to spot which persona is churning.
 - @verserdp — 2026-11-11
 - @verysys-pal — 2026-03-17
 - @vichhka-git — 2026-03-11
+- @vickykim-love — 2026-12-15
 - @victorpreston — 2026-03-09
 - @VictorStochero — 2026-07-16
 - @victoryhb — 2026-03-24
