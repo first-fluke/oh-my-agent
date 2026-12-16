@@ -91,7 +91,7 @@
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
-    "smol-toml": "^1.9.1",
+    "smol-toml": "1.7.1",
     "unified": "^11.0.5",
     "ws": "^8.23.3",
     "yaml": "^2.9.1",
@@ -101,7 +101,7 @@
     "pptxgenjs": "^4.0.1"
   },
   "devDependencies": {
-    "@babel/parser": "8.1.8",
+    "@babel/parser": "7.29.3",
     "@biomejs/biome": "^2.6.11",
     "@types/better-sqlite3": "^9.6.0",
     "@types/mdast": "^4.0.4",
