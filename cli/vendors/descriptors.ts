@@ -22,10 +22,7 @@ export interface NativeAgentVariantFallback {
 }
 
 export type HookSettingsStyle =
-  | "standard"
-  | "copilot"
-  | "grok"
-  | "skip-settings-merge";
+  "standard" | "copilot" | "grok" | "skip-settings-merge";
 
 export interface VendorAdapterDescriptor {
   agent: {

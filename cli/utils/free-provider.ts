@@ -32,10 +32,7 @@ import { llmProviderEntries } from "./providers.js";
 import { isRecord } from "./type-guards.js";
 
 export type LlmTransport =
-  | "chat_completions"
-  | "responses"
-  | "anthropic_messages"
-  | "multi";
+  "chat_completions" | "responses" | "anthropic_messages" | "multi";
 
 /** CLIs that can carry a provider route (chosen by the provider's transport). */
 export type ProviderVendor = "codex" | "claude" | "qwen";

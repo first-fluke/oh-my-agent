@@ -8,11 +8,7 @@ import { httpFetch } from "./http.js";
  */
 
 export type TrustLevel =
-  | "verified"
-  | "official"
-  | "community"
-  | "external"
-  | "unknown";
+  "verified" | "official" | "community" | "external" | "unknown";
 
 export interface TrustScore {
   domain: string;

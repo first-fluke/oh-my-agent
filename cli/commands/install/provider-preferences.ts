@@ -83,13 +83,13 @@ export async function promptProviders(
   };
   const searchRegistry = createSearchProviderRegistry();
   if (explicit.web) searchRegistry.resolve(explicit.web, "web");
-  const uncancel = <T>(value: T | symbol): T => {
+  const uncancel = <T>(value: T): Exclude<T, symbol> => {
     if (p.isCancel(value)) {
       cleanup();
       p.cancel("Cancelled.");
       process.exit(0);
     }
-    return value as T;
+    return value as Exclude<T, symbol>;
   };
   if (!nonInteractive && !explicit.code_intelligence) {
     chosen.providers.code_intelligence = uncancel(

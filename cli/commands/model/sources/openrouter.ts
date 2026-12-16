@@ -9,8 +9,7 @@ export type OpenRouterModel = {
 };
 
 export type OpenRouterResult =
-  | { ok: true; models: OpenRouterModel[] }
-  | { ok: false; error: string };
+  { ok: true; models: OpenRouterModel[] } | { ok: false; error: string };
 
 type OpenRouterResponseItem = {
   id: string;

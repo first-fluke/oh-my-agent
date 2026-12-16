@@ -8,11 +8,7 @@ import type { VendorType } from "../../types/vendors.js";
  * vendor to VENDORS flows here automatically.
  */
 export type RuntimeVendor =
-  | Exclude<VendorType, "commandcode">
-  | "opencode"
-  | "kilo"
-  | "pi"
-  | "unknown";
+  Exclude<VendorType, "commandcode"> | "opencode" | "kilo" | "pi" | "unknown";
 
 export type DispatchMode = "native" | "external";
 

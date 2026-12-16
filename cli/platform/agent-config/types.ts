@@ -25,13 +25,7 @@ export type AgentId =
 // ---------------------------------------------------------------------------
 
 export type BuiltInPresetKey =
-  | "antigravity"
-  | "claude"
-  | "codex"
-  | "cursor"
-  | "kiro"
-  | "qwen"
-  | "mixed";
+  "antigravity" | "claude" | "codex" | "cursor" | "kiro" | "qwen" | "mixed";
 
 // ---------------------------------------------------------------------------
 // ModelPreset — built-in preset definition

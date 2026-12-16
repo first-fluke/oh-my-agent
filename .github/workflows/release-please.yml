@@ -52,7 +52,7 @@ jobs:
       web_tag_name: ${{ steps.release.outputs['web--tag_name'] }}
       web_version: ${{ steps.release.outputs['web--version'] }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: release
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
@@ -101,7 +101,7 @@ jobs:
           done
           echo "merged=${merged}" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         if: ${{ steps.merge.outputs.merged == 'true' }}
         with:
           ref: main
@@ -162,7 +162,7 @@ jobs:
       tag: ${{ steps.target.outputs.tag }}
       sha: ${{ steps.target.outputs.sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -200,7 +200,7 @@ jobs:
     needs: [resolve-cli-target, gate-tests]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.resolve-cli-target.outputs.sha }}
 
@@ -234,7 +234,7 @@ jobs:
           done
 
       - name: Upload release artifacts
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.resolve-cli-target.outputs.tag }}
           target_commitish: ${{ needs.resolve-cli-target.outputs.sha }}
@@ -254,7 +254,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ needs.resolve-cli-target.outputs.sha }}
@@ -265,7 +265,7 @@ jobs:
       # Configure each package with repository first-fluke/oh-my-agent, workflow
       # release-please.yml, and no environment. Packages: oh-my-agent,
       # oh-my-agent-pi, oh-my-agent-opencode, and oh-my-agent-commandcode.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: "24"
           registry-url: "https://registry.npmjs.org"

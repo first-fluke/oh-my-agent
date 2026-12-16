@@ -13,11 +13,7 @@ import {
 } from "../../platform/model-registry.js";
 
 export type ProbeStatus =
-  | "accepted"
-  | "rejected"
-  | "auth_required"
-  | "quota_exceeded"
-  | "unknown";
+  "accepted" | "rejected" | "auth_required" | "quota_exceeded" | "unknown";
 
 export type ProbeResult = {
   slug: string;

@@ -31,12 +31,7 @@ export interface InPageTextElement {
  * frames.
  */
 export type RemoteRefKind =
-  | "media"
-  | "link"
-  | "script"
-  | "frame"
-  | "inline-style"
-  | "stylesheet";
+  "media" | "link" | "script" | "frame" | "inline-style" | "stylesheet";
 
 export interface InPageRemoteRef {
   selector: string;

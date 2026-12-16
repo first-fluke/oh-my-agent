@@ -45,12 +45,7 @@ export function toPiModel(slug: string): string {
 }
 
 export type PiThinkingLevel =
-  | "off"
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh";
+  "off" | "minimal" | "low" | "medium" | "high" | "xhigh";
 
 /**
  * Resolve pi's `--thinking <level>` value from an AgentPlan. pi's levels are a

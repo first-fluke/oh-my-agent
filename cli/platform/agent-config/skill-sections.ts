@@ -27,13 +27,7 @@ import { loadConfigLayers } from "../../utils/config-layers.js";
 
 /** Top-level oma-config keys that hold a skill's user overrides. */
 export type SkillSectionName =
-  | "video"
-  | "image"
-  | "voice"
-  | "hwp"
-  | "pdf"
-  | "scholar"
-  | "market";
+  "video" | "image" | "voice" | "hwp" | "pdf" | "scholar" | "market";
 
 export const OMA_CONFIG_RELATIVE_PATH = path.join(".agents", "oma-config.yaml");
 

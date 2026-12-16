@@ -3,12 +3,7 @@ export type MatrixVendor = (typeof MATRIX_VENDORS)[number];
 export type MatrixDelivery = "native" | "injected";
 export const MATRIX_PROTOCOL_VERSION = "oma-skill-matrix-v2";
 export type JsonValue =
-  | null
-  | boolean
-  | number
-  | string
-  | JsonValue[]
-  | { [key: string]: JsonValue };
+  null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
 
 export interface MatrixCase {
   id: string;

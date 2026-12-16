@@ -8,9 +8,7 @@ const MAX_HANDOFF_BYTES = 32 * 1024;
 const SAFE_HANDOFF_HEADER = "FAILOVER_HANDOFF: safe-to-resume";
 
 export type FailoverTerminalReason =
-  | "quota"
-  | "rate-limit"
-  | "transient-infrastructure";
+  "quota" | "rate-limit" | "transient-infrastructure";
 
 export type FailoverCandidateResult = {
   vendors: string[];

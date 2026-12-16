@@ -6,10 +6,7 @@ export const MAX_REFERENCE_BYTES = 5 * 1024 * 1024;
 export const MAX_REFERENCE_COUNT = 10;
 
 export type ReferenceMime =
-  | "image/png"
-  | "image/jpeg"
-  | "image/gif"
-  | "image/webp";
+  "image/png" | "image/jpeg" | "image/gif" | "image/webp";
 
 export interface ValidatedReference {
   absolutePath: string;
