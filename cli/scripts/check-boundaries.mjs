@@ -97,7 +97,8 @@ function moduleSpecifierOf(node) {
         ? node.moduleReference.expression
         : undefined;
     case "TSImportType":
-      return node.argument;
+      // Babel 8 renamed `argument` to `source` (babel/babel#17610).
+      return node.source ?? node.argument;
     case "CallExpression":
       return node.callee.type === "Import" ||
         (node.callee.type === "Identifier" && node.callee.name === "require")

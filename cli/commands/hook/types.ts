@@ -22,8 +22,7 @@ export type {
 
 /** Copilot shares core handlers through the CLI compatibility adapter. */
 export type Vendor =
-  | import("../../../.agents/hooks/core/types.js").Vendor
-  | "copilot";
+  import("../../../.agents/hooks/core/types.js").Vendor | "copilot";
 
 // ---------------------------------------------------------------------------
 // Dispatch envelope — carries the full context from the CLI entrypoint to the

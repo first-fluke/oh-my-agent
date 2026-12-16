@@ -333,11 +333,7 @@ export async function resolveMarketEngine(
 // ---------------------------------------------------------------------------
 
 export type MarketUpdateAction =
-  | "installed"
-  | "updated"
-  | "skipped-pinned"
-  | "skipped-plugin"
-  | "failed";
+  "installed" | "updated" | "skipped-pinned" | "skipped-plugin" | "failed";
 
 export interface MarketUpdateResult {
   action: MarketUpdateAction;

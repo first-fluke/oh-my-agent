@@ -9,8 +9,7 @@ export type CursorModel = {
 };
 
 export type CursorResult =
-  | { ok: true; models: CursorModel[] }
-  | { ok: false; error: string };
+  { ok: true; models: CursorModel[] } | { ok: false; error: string };
 
 const MODEL_LINE_PATTERN = /^([a-z0-9][a-z0-9.-]*) - .+$/;
 

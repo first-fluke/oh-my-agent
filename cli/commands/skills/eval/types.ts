@@ -99,10 +99,7 @@ export interface NegativeTransferCoverage {
  * - `"n/a"` — mock mode or no live dispatch; not applicable.
  */
 export type IsolationStatus =
-  | "enforced"
-  | "best-effort"
-  | "unavailable"
-  | "n/a";
+  "enforced" | "best-effort" | "unavailable" | "n/a";
 
 /**
  * Whether the measured lift is repeatable. Task-level variation gives the
@@ -190,9 +187,7 @@ export interface TaskCheckerJudge {
 }
 
 export type TaskChecker =
-  | TaskCheckerAssert
-  | TaskCheckerRegex
-  | TaskCheckerJudge;
+  TaskCheckerAssert | TaskCheckerRegex | TaskCheckerJudge;
 
 export interface TaskFixture {
   id: string;

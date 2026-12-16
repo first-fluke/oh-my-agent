@@ -76,10 +76,7 @@ export interface HarnessCheckResult {
 }
 
 export type HarnessReplayAction =
-  | "inspect"
-  | "rescore"
-  | "fixture-replay"
-  | "rerun";
+  "inspect" | "rescore" | "fixture-replay" | "rerun";
 
 export interface HarnessArmEvidence {
   schemaVersion: 1;

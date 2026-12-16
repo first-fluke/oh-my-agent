@@ -13,8 +13,7 @@ import { basename, dirname, join } from "node:path";
 import { DEAD_PID_GRACE_MS } from "./install-lock.js";
 
 export type OwnedDirectoryLockResult =
-  | { ok: true; release(): void }
-  | { ok: false };
+  { ok: true; release(): void } | { ok: false };
 
 const CONTENTION_CODES = new Set([
   "EEXIST",

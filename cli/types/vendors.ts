@@ -25,15 +25,11 @@ export type WorkflowOnlyVendor = (typeof WORKFLOW_ONLY_VENDORS)[number];
  * exclusion at compile time.
  */
 export type CliTool =
-  | Exclude<VendorType, (typeof NO_SKILL_VENDORS)[number]>
-  | InstallOnlyVendor;
+  Exclude<VendorType, (typeof NO_SKILL_VENDORS)[number]> | InstallOnlyVendor;
 
 /** All CLI tools including non-hook, extension-model, and workflow-only vendors. */
 export type CliVendor =
-  | VendorType
-  | ExtensionVendorType
-  | InstallOnlyVendor
-  | WorkflowOnlyVendor;
+  VendorType | ExtensionVendorType | InstallOnlyVendor | WorkflowOnlyVendor;
 
 export interface CLICheck {
   name: string;

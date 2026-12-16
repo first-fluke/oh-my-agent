@@ -23,9 +23,7 @@ export type UpdateChannel = "release" | "main";
 
 /** Where the extracted `.agents/` payload came from. */
 export type ExtractedRepoSource =
-  | "release-asset"
-  | "main-archive"
-  | "main-clone";
+  "release-asset" | "main-archive" | "main-clone";
 
 export interface ExtractedRepo {
   /** Directory whose `.agents/` subtree is the downloaded payload. */

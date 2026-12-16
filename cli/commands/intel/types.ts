@@ -1,10 +1,5 @@
 export type IntelSourceKind =
-  | "commit"
-  | "readme"
-  | "release"
-  | "issue"
-  | "market"
-  | "local";
+  "commit" | "readme" | "release" | "issue" | "market" | "local";
 
 export type IntelSignal = {
   repo: string;
@@ -20,11 +15,7 @@ export type IntelSignal = {
 };
 
 export type ReviewLens =
-  | "evidence"
-  | "fit"
-  | "differentiation"
-  | "scope"
-  | "risk";
+  "evidence" | "fit" | "differentiation" | "scope" | "risk";
 
 export type ReviewFinding = {
   lens: ReviewLens;

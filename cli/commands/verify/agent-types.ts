@@ -1,10 +1,5 @@
 export type AgentType =
-  | "backend"
-  | "frontend"
-  | "mobile"
-  | "qa"
-  | "debug"
-  | "pm";
+  "backend" | "frontend" | "mobile" | "qa" | "debug" | "pm";
 
 export const VALID_AGENTS: AgentType[] = [
   "backend",

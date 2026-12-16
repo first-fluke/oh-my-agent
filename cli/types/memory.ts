@@ -313,13 +313,7 @@ export interface MemoryRetryDrainResult {
 }
 
 export type MemoryImportSource =
-  | "all"
-  | "claude"
-  | "codex"
-  | "cursor"
-  | "gemini"
-  | "qwen"
-  | "retry";
+  "all" | "claude" | "codex" | "cursor" | "gemini" | "qwen" | "retry";
 
 export type MemoryRawTurnRole = "user" | "assistant";
 

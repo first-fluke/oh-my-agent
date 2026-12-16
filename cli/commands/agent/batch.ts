@@ -23,10 +23,7 @@ const VENDOR_FAILURE_LIMIT = 2;
 const CHECK_OUTPUT_LIMIT = 4000;
 
 export type BatchItemStatus =
-  | "already-passing"
-  | "fixed"
-  | "failed"
-  | "not-run";
+  "already-passing" | "fixed" | "failed" | "not-run";
 
 export interface BatchItemResult {
   item: string;

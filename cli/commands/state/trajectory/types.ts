@@ -6,13 +6,7 @@ import type { SessionMeta } from "../../../state/events.js";
  * boundary) that give the ledger its workflow spine.
  */
 export type TrajectoryRecordKind =
-  | "user"
-  | "assistant"
-  | "tool"
-  | "subtool"
-  | "context"
-  | "compacted"
-  | "oma";
+  "user" | "assistant" | "tool" | "subtool" | "context" | "compacted" | "oma";
 
 export type {
   TrajectoryTokens,
