@@ -56,6 +56,10 @@ export default defineConfig({
         // vitest suite. They need the "@cli/" alias — scripts/utils/agent-spawn
         // reuses the cli's vendor resolution — but not the cli setup files,
         // which resolve relative to cli/ and seed cli-only globals.
+        // Vitest 5 made inline projects inherit the root config by default, so
+        // opt out explicitly: inheriting would resolve the root setupFiles
+        // against scripts/ (scripts/test/setup-*.ts) and fail every suite.
+        extends: false,
         resolve: {
           alias: {
             "@cli/": CLI_DIR,
