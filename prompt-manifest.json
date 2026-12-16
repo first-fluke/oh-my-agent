@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.1.6",
-  "releaseDate": "2026-12-11T02:16:29.441Z",
+  "releaseDate": "2026-12-16T13:56:45.615Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -1126,8 +1126,8 @@
     },
     {
       "path": ".agents/skills/oma-hwp/resources/bun.lock",
-      "sha256": "42ff5eed21e6b7e38b03679b70986f3064ab600768cf5904592901d1dd43cb08",
-      "size": 1401
+      "sha256": "02f2d83cc82ed5f8885cae54633a6e3065ace6ed309debab302dbd4a39bdd3c6",
+      "size": 1392
     },
     {
       "path": ".agents/skills/oma-hwp/resources/execution-protocol.md",
@@ -1141,8 +1141,8 @@
     },
     {
       "path": ".agents/skills/oma-hwp/resources/package.json",
-      "sha256": "e5cac60536a38c7fab13fbe4cd74ea7d6b98d23647e9ed7f3a744f4db3649c5f",
-      "size": 252
+      "sha256": "d7c02b7d182f0607af0cc1a602606365b497e50f73feea665f23307962f9a419",
+      "size": 253
     },
     {
       "path": ".agents/skills/oma-hwp/resources/troubleshooting.md",
@@ -2041,7 +2041,7 @@
     },
     {
       "path": ".agents/skills/oma-video/resources/strudel/package.json",
-      "sha256": "96270f18d262b6cc595484539a7efb18e19163cbbc67992690d7af164636adfd",
+      "sha256": "65795ed5a405d0f26ca0bde75c8bda5fc740cf8e996e3c416e9d20da3f3eebfa",
       "size": 423
     },
     {
