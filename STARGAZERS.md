@@ -5,14 +5,13 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-15 · 1 unstarred
+## 2026-12-16 · 1 unstarred
 
-- **@rasyidmmz** · Rasyid Muhamad Muflih Zain · Magelang, Jawa Tengah · 10 repos · 0 followers
-  - Want to learn about everything
+- **@kgkimm** · 김경국 · Seoul · 0 repos · 2 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1514)
+## Current (1516)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -781,7 +780,7 @@ summaries to spot which persona is churning.
 - @KETI-Andy — 2026-08-11
 - @kewiibird-source — 2026-11-13
 - @KFC-original — 2026-05-24
-- @kgkimm — 2026-04-19
+- @kgkim — 2026-04-19
 - @khizarulhaq — 2026-04-01
 - @KhotJarb — 2026-08-04
 - @Kigyu829 — 2026-05-20
@@ -954,6 +953,7 @@ summaries to spot which persona is churning.
 - @MinSung0732 — 2026-11-12
 - @mintheon — 2026-03-21
 - @minuum — 2026-11-29
+- @MiqueiasGFernandes — 2026-12-16
 - @Misaka-No-10032 — 2026-04-22
 - @Mizar999 — 2026-04-14
 - @MLNekit — 2026-12-15
@@ -1384,6 +1384,7 @@ summaries to spot which persona is churning.
 - @uverse-4gsr — 2026-11-26
 - @uyaki — 2026-02-23
 - @v-pietro — 2026-11-30
+- @Vaadimv — 2026-12-16
 - @vanilalatte03 — 2026-06-04
 - @veiman — 2026-03-26
 - @velodona — 2026-11-18
