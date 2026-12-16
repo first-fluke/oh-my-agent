@@ -192,9 +192,13 @@ function setPath(
   path: string[],
   value: unknown,
 ): void {
+  // New tables take the parser's table prototype (smol-toml >= 1.9 returns
+  // null-prototype objects): isDeepStrictEqual compares prototypes, so a
+  // plain `{}` here would fail the round-trip check on every appended table.
+  const tablePrototype: object | null = Object.getPrototypeOf(root);
   let node = root;
   for (const segment of path.slice(0, -1)) {
-    if (!isRecord(node[segment])) node[segment] = {};
+    if (!isRecord(node[segment])) node[segment] = Object.create(tablePrototype);
     node = node[segment] as Record<string, unknown>;
   }
   const last = path[path.length - 1];
