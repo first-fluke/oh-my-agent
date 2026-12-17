@@ -5,9 +5,9 @@ Only commits when the list changes. Unstargazer entries include profile
 summaries to spot which persona is churning.
 
 <!-- unstars-start -->
-## 2026-12-16 · 1 unstarred
+## 2026-12-17 · 1 unstarred
 
-- **@kgkimm** · 김경국 · Seoul · 0 repos · 2 followers
+- **@junglua** · Unknown Variable · 1 repos · 0 followers
 <!-- unstars-end -->
 
 <!-- current-start -->
@@ -541,6 +541,7 @@ summaries to spot which persona is churning.
 - @hartzelljkh — 2026-03-22
 - @hasansezertasan — 2026-08-11
 - @HasooKim — 2026-04-16
+- @haymanutachai-ArchaNOUAH — 2026-12-16
 - @hby1320 — 2026-03-09
 - @hd0126 — 2026-04-26
 - @he9lin — 2026-04-20
@@ -745,7 +746,6 @@ summaries to spot which persona is churning.
 - @jun-shoplive — 2026-02-02
 - @JuneKunst — 2026-04-15
 - @jungeunyooon — 2026-02-27
-- @JungLUA — 2026-08-16
 - @junhyeongheo — 2026-03-08
 - @JunhyungLee25 — 2026-04-24
 - @junminkim1111 — 2026-11-12
