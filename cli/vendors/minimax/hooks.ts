@@ -146,6 +146,12 @@ export function isOmaManagedMiniMaxGroup(group: unknown): boolean {
   });
 }
 
+/**
+ * `$MINIMAX_HOOKS_DIR` as the shell sees it. The doubled `$` keeps the
+ * literal sigil in front of the interpolated variable name.
+ */
+const HOOKS_DIR_REF = `$$${MINIMAX_HOOKS_DIR_ENV}`;
+
 function wrapperCommands(
   eventName: string,
   matcher: string | undefined,
@@ -156,7 +162,7 @@ function wrapperCommands(
     // holding hooks.json, in both scopes — no machine-specific path is baked
     // in. mcode runs a MINIMAX-format command through the shell, so the env
     // var expands on POSIX.
-    command: `"${MINIMAX_HOOKS_DIR_ENV}/${OMA_HOOK_WRAPPER_FILENAME}" ${args}`,
+    command: `"${HOOKS_DIR_REF}/${OMA_HOOK_WRAPPER_FILENAME}" ${args}`,
     // Windows runs the command through its shell too; %VAR% expands there and
     // the wrapper still needs bash (same limitation as every oma vendor).
     commandWindows: `bash "%${MINIMAX_HOOKS_DIR_ENV}%\\${OMA_HOOK_WRAPPER_FILENAME}" ${args}`,

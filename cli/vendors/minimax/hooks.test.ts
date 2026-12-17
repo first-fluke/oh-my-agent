@@ -32,6 +32,11 @@ function readHooks(
   ) as Record<string, unknown>;
 }
 
+/** An oma-managed group, the shape `buildMiniMaxHookGroups` writes. */
+function omaGroup(eventName: string): unknown {
+  return { hooks: [{ name: `oma-hook-${eventName}`, command: "oma" }] };
+}
+
 describe("buildMiniMaxHookGroups", () => {
   const { groups, clampedEvents } = buildMiniMaxHookGroups();
 
@@ -91,7 +96,7 @@ describe("planMiniMaxHookMerge", () => {
     };
     const plan = planMiniMaxHookMerge(
       existing,
-      { PreToolUse: [{ hooks: [] }] },
+      { PreToolUse: [omaGroup("PreToolUse")] },
       { userScope: false },
     );
     const hooks = plan.document.hooks as Record<string, unknown[]>;
@@ -108,7 +113,7 @@ describe("planMiniMaxHookMerge", () => {
   it("enables the user-scope switch only when oma owns the whole file", () => {
     const own = planMiniMaxHookMerge(
       {},
-      { Stop: [{ hooks: [] }] },
+      { Stop: [omaGroup("Stop")] },
       { userScope: true },
     );
     expect(own.document.enabled).toBe(true);
@@ -121,7 +126,7 @@ describe("planMiniMaxHookMerge", () => {
           Stop: [{ hooks: [{ type: "command", command: "mine.sh" }] }],
         },
       },
-      { Stop: [{ hooks: [] }] },
+      { Stop: [omaGroup("Stop")] },
       { userScope: true },
     );
     expect("enabled" in withUserHooks.document).toBe(false);

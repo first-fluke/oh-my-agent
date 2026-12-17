@@ -153,10 +153,18 @@ const cases = [
   },
 ];
 
+// minimax has no browser MCP projection: mcode keeps its MCP servers in its
+// own runtime config, so browserMcpTargets returns no target for it.
+const noBrowserMcpVendors = ["minimax"];
+
 it("covers every installable OMA vendor", () => {
-  expect(cases.map((c) => c.vendor).sort()).toEqual(
-    [...ALL_CLI_VENDORS].sort(),
-  );
+  const covered = [...cases.map((c) => c.vendor), ...noBrowserMcpVendors];
+  expect(covered.sort()).toEqual([...ALL_CLI_VENDORS].sort());
+});
+
+it("writes nothing for a vendor without a browser MCP target", () => {
+  const changes = syncBrowserMcp(root, ["aside"], noBrowserMcpVendors);
+  expect(changes).toEqual([]);
 });
 
 describe.each([false, true])("native browser config (global=%s)", (global) => {

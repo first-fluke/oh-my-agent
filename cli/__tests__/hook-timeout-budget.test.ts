@@ -41,6 +41,20 @@ const variants: Variant[] = readdirSync(VARIANTS_DIR)
 const entriesOf = (raw: Entry | Entry[]): Entry[] =>
   Array.isArray(raw) ? raw : [raw];
 
+/** True when the variant registers a Stop event under any casing. */
+function hasStopEvent(variant: Variant): boolean {
+  return Object.keys(variant.events).some(
+    (event) => event.toLowerCase() === "stop",
+  );
+}
+
+/**
+ * mcode clamps a handler timeout at 10 s (runtime clamp + settings
+ * validation), so the >25 s gate budget can never be granted there: the
+ * minimax variant wires a Stop chain without persistent-mode on purpose.
+ */
+const PERSISTENT_MODE_EXEMPT = new Set(["minimax"]);
+
 /** The event chain (and its name) that runs persistent-mode, if any. */
 function stopChain(variant: Variant): Entry[] | null {
   for (const raw of Object.values(variant.events)) {
@@ -54,6 +68,12 @@ describe("hook timeout budget chain", () => {
   it("covers every vendor variant", () => {
     expect(variants.length).toBeGreaterThanOrEqual(9);
     for (const variant of variants) {
+      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) {
+        // Still a Stop chain — it just cannot host the gate handler.
+        expect(hasStopEvent(variant), variant.vendor).toBe(true);
+        expect(stopChain(variant), variant.vendor).toBeNull();
+        continue;
+      }
       expect(stopChain(variant), variant.vendor).not.toBeNull();
     }
   });
@@ -77,6 +97,7 @@ describe("hook timeout budget chain", () => {
 
   it("gives the gate less time than the persistent-mode handler", () => {
     for (const variant of variants) {
+      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
       const handler = stopChain(variant)?.find(
         (e) => e.hook === "persistent-mode.ts",
       );
@@ -88,6 +109,7 @@ describe("hook timeout budget chain", () => {
 
   it("gives the vendor more time than the whole Stop chain it runs", () => {
     for (const variant of variants) {
+      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
       const chain = stopChain(variant) ?? [];
       const handler = chain.find((e) => e.hook === "persistent-mode.ts");
       // agy registers each handler as its own hook (timeout = the handler's);
