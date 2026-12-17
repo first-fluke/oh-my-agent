@@ -50,23 +50,16 @@ describe("buildMiniMaxHookGroups", () => {
   });
 
   it("registers the oma wrapper through MINIMAX_HOOKS_DIR", () => {
-    const preTool = groups.PreToolUse?.[0] as {
-      matcher?: string;
-      hooks: Array<{
-        name: string;
-        type: string;
-        command: string;
-        commandWindows: string;
-      }>;
-    };
-    expect(preTool.matcher).toBe("bash");
-    expect(preTool.hooks[0].type).toBe("command");
-    expect(preTool.hooks[0].name).toBe("oma-hook-PreToolUse");
-    expect(preTool.hooks[0].command).toContain(
-      "$MINIMAX_HOOKS_DIR/oma-hook.sh",
-    );
-    expect(preTool.hooks[0].command).toContain("--vendor 'minimax'");
-    expect(preTool.hooks[0].commandWindows).toContain(
+    const preTool = groups.PreToolUse?.[0] as
+      | { matcher?: string; hooks?: Array<Record<string, unknown>> }
+      | undefined;
+    expect(preTool?.matcher).toBe("bash");
+    const handler = preTool?.hooks?.[0];
+    expect(handler?.type).toBe("command");
+    expect(handler?.name).toBe("oma-hook-PreToolUse");
+    expect(handler?.command).toContain("$MINIMAX_HOOKS_DIR/oma-hook.sh");
+    expect(handler?.command).toContain("--vendor 'minimax'");
+    expect(handler?.commandWindows).toContain(
       "%MINIMAX_HOOKS_DIR%\\oma-hook.sh",
     );
   });
@@ -103,9 +96,10 @@ describe("planMiniMaxHookMerge", () => {
     );
     const hooks = plan.document.hooks as Record<string, unknown[]>;
     expect(plan.document.description).toBe("user file");
-    expect(hooks.PreToolUse).toHaveLength(2);
-    expect(isOmaManagedMiniMaxGroup(hooks.PreToolUse[0])).toBe(false);
-    expect(isOmaManagedMiniMaxGroup(hooks.PreToolUse[1])).toBe(true);
+    const preTool = hooks.PreToolUse ?? [];
+    expect(preTool).toHaveLength(2);
+    expect(isOmaManagedMiniMaxGroup(preTool[0])).toBe(false);
+    expect(isOmaManagedMiniMaxGroup(preTool[1])).toBe(true);
     expect(hooks.SessionEnd).toHaveLength(1);
     expect(plan.hasUserHooks).toBe(true);
     expect(plan.activationRequired).toBe(true);
