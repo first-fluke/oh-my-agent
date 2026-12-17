@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.3.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.2.0...web-v18.3.0) (2026-12-17)
+
+
+### Features
+
+* **cli:** add MiniMax Code (mcode) vendor support ([#1163](https://github.com/first-fluke/oh-my-agent/issues/1163)) ([26c69fd](https://github.com/first-fluke/oh-my-agent/commit/26c69fdd624ae3381493ba0a8f2e4c5d5dd2e31e))
+
 ## [18.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.2...web-v18.2.0) (2026-12-17)
 
 
