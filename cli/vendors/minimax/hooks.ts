@@ -41,7 +41,7 @@
  * and removal deletes only oma groups.
  */
 
-import { existsSync, mkdirSync, rmSync, rmdirSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, rmdirSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import minimaxVariant from "../../../.agents/hooks/variants/minimax.json" with {
   type: "json",
@@ -81,11 +81,7 @@ export const MINIMAX_HOOKS_DIR_ENV = "MINIMAX_HOOKS_DIR";
 const MATCHERLESS_EVENTS = new Set(["UserPromptSubmit", "Stop"]);
 
 export type MiniMaxHookAction =
-  | "installed"
-  | "unchanged"
-  | "kept-invalid"
-  | "removed"
-  | "absent";
+  "installed" | "unchanged" | "kept-invalid" | "removed" | "absent";
 
 export interface MiniMaxHookResult {
   changed: boolean;
@@ -141,9 +137,7 @@ export function isOmaManagedMiniMaxGroup(group: unknown): boolean {
     const name = typeof handler.name === "string" ? handler.name : "";
     const command = typeof handler.command === "string" ? handler.command : "";
     const commandWindows =
-      typeof handler.commandWindows === "string"
-        ? handler.commandWindows
-        : "";
+      typeof handler.commandWindows === "string" ? handler.commandWindows : "";
     return (
       name.startsWith("oma-hook-") ||
       command.includes(OMA_HOOK_WRAPPER_FILENAME) ||
@@ -170,9 +164,10 @@ function wrapperCommands(
 }
 
 /** The oma hook groups for one event chain, in mcode's nested-group shape. */
-export function buildMiniMaxHookGroups(
-  variant: HookVariant = VARIANT,
-): { groups: Record<string, unknown[]>; clampedEvents: string[] } {
+export function buildMiniMaxHookGroups(variant: HookVariant = VARIANT): {
+  groups: Record<string, unknown[]>;
+  clampedEvents: string[];
+} {
   const groups: Record<string, unknown[]> = {};
   const clampedEvents: string[] = [];
   for (const [eventName, rawConfig] of Object.entries(variant.events)) {

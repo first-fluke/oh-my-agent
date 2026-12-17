@@ -47,7 +47,7 @@ export function removeOwnedScriptDir(dir: string): boolean {
     return false;
   }
 
-  let recorded: Record<string, string> = {};
+  const recorded: Record<string, string> = {};
   try {
     const value: unknown = JSON.parse(
       readFileSync(join(dir, HOOK_FILES_MANIFEST), "utf-8"),
