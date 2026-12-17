@@ -256,6 +256,12 @@ When running in Claude Code, oh-my-agent displays a persistent status indicator 
 
 The HUD is powered by `.claude/hooks/hud.ts` using Claude Code's `statusLine` hook feature.
 
+### Command Code
+
+Command Code has no free-form `statusLine` command: the row under the input is a structured `statusline` object in `~/.commandcode/settings.json`, configured with `/statusline`. When OMA installs or links Command Code, it seeds a default layout **once** — only when you have no `statusline` of your own — enabling the built-in items that match the OMA HUD: model, context used, git branch, and the background-tasks, permission-mode, IDE, pull-request, taste and shortcut-hint badges, plus the right-pinned phase model and the `legacy-mods` group. An existing `statusline` is never overwritten, unrelated settings keys are preserved, and `oma uninstall` removes the key only when it is still exactly the OMA seed; anything you configured or changed with `/statusline` is left alone.
+
+Fields the built-in items cannot show — session cost, the 5h/7d rate limits, lines added/removed, subagent and queue state, the active OMA workflow, tokens and the `[OMA]` label — would need a Command Code mod segment through `cmd.ui.setStatus`. OMA does not ship that segment yet: the vendor status-line payload that carries cost and rate limits is not delivered to mods, and the `oh-my-agent-commandcode` mod is installed separately with `cmd mods add`. The seeded `legacy-mods` group is on, so any future mod segment renders in the row without a settings change.
+
 ---
 
 ## Automatic detection
@@ -287,7 +293,7 @@ oh-my-agent is not limited to Claude Code. Hook-capable vendors share the same `
 | **Kiro** | `oma-hook.sh --vendor kiro --event userPromptSubmit` / `preToolUse` / `stop` | — |
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (global-only TOML `[[hooks]]` in `~/.kimi-code/config.toml`) | — |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
-| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | — |
+| **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | structured `statusline` seed → `~/.commandcode/settings.json` (built-in items; no free-form command) |
 | **OpenCode** | In-process bridge (`installOpencodePlugin`) — not routed through `oma hook run` | — |
 | **pi** | In-process bridge (`installPiExtension`) — not routed through `oma hook run` | — |
 
