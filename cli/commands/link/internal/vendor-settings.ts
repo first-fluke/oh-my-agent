@@ -52,6 +52,7 @@ import {
   needsCodexSettingsUpdate,
   serializeCodexConfig,
 } from "../../../vendors/codex/settings.js";
+import { installCommandCodeStatusline } from "../../../vendors/commandcode/statusline.js";
 import { disableCursorAgentAttribution } from "../../../vendors/cursor/settings.js";
 import {
   applyGrokProjectMcp,
@@ -522,6 +523,36 @@ export function syncVendorSettings(
       record(refreshed, "write", "refreshProjectAgyHooks (path-free oma-*)");
       if (!dryRun && !quiet) {
         console.log(`${pc.green("✓")} agy hooks.json: path-free oma hooks`);
+      }
+    }
+  }
+
+  // 4g-cc. Command Code user status line (~/.commandcode/settings.json). Unlike
+  //   Claude/agy, Command Code has no free-form statusLine command: the row
+  //   under the input is a structured `statusline` object that only the host's
+  //   /statusline editor (and mod segments via cmd.ui.setStatus) feeds. OMA
+  //   seeds a HUD-aligned default ONCE, only when the user has no statusline of
+  //   their own; an existing key is never overwritten. HOME-scoped (the
+  //   statusline store reads the user settings file), skipped when Command Code
+  //   has never run. See vendors/commandcode/statusline.ts.
+  if (configuredVendors.includes("commandcode")) {
+    const ccSettingsPath = join(homedir(), ".commandcode", "settings.json");
+    record(ccSettingsPath, "write", "commandcode statusline (HUD)");
+    if (!dryRun) {
+      const ccResult = installCommandCodeStatusline(homedir());
+      if (ccResult.changed && !quiet) {
+        console.log(
+          `${pc.green("✓")} commandcode: seeded the default status line (${ccSettingsPath})`,
+        );
+      } else if (
+        !quiet &&
+        ccResult.reason &&
+        (ccResult.action === "skipped-no-host" ||
+          ccResult.action === "kept-invalid")
+      ) {
+        console.log(
+          `${pc.yellow("⚠")} commandcode statusline: ${ccResult.reason}`,
+        );
       }
     }
   }

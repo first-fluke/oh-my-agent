@@ -14,6 +14,7 @@ import {
 } from "../../platform/managed-skill-ownership.js";
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
+import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
 
 export type UninstallOptions = {
   target?: "project" | "grok-bot";
@@ -557,6 +558,21 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   // Remove oma-owned entries (install metadata lives inside
   // skills/_version.json which gets removed with the rest of the SSOT)
   applyRemoval(omaOwned);
+
+  // Revert the Command Code status line only when oma seeded it and the user
+  // never customized it (the on-disk key is deep-equal to the oma seed). A
+  // user-owned or modified statusline is preserved. Best-effort: a parse or IO
+  // issue must not fail the uninstall.
+  try {
+    const ccStatusline = removeInstalledCommandCodeStatusline();
+    if (ccStatusline.changed) {
+      console.log(
+        pc.green("Reverted the oma-seeded Command Code status line."),
+      );
+    }
+  } catch {
+    // statusline revert is best-effort; the file/parse guards already no-op.
+  }
 
   p.outro(pc.green("Uninstall complete. User-owned files were preserved."));
 }
