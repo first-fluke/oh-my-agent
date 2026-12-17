@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.2.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.2...web-v18.2.0) (2026-12-17)
+
+
+### Features
+
+* **commandcode:** seed and manage the HUD statusline config ([#1160](https://github.com/first-fluke/oh-my-agent/issues/1160)) ([6c7fc92](https://github.com/first-fluke/oh-my-agent/commit/6c7fc92a21f8ada0b789afb48463d21f5763ff13))
+
 ## [18.1.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.1.1...web-v18.1.2) (2026-12-10)
 
 
