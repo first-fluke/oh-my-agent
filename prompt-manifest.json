@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.2.0",
-  "releaseDate": "2026-12-17T03:06:02.977Z",
+  "releaseDate": "2026-12-17T07:02:11.847Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -151,8 +151,8 @@
     },
     {
       "path": ".agents/hooks/core/constants.ts",
-      "sha256": "1963620aac462121d4eb721de146087c392f564d546aa47f86a45d73e4a63454",
-      "size": 2497
+      "sha256": "e9d8daf06f39a44bc11f0eacf4065666f014e298d3756682fb9920b58fd9d3aa",
+      "size": 2510
     },
     {
       "path": ".agents/hooks/core/event-contract.ts",
@@ -176,8 +176,13 @@
     },
     {
       "path": ".agents/hooks/core/hook-output.ts",
-      "sha256": "2a2a4b281d50cae04e69f81991a5bd8ec36f5cbc3925de0f93eb2b26d1bbaa24",
-      "size": 13783
+      "sha256": "339f10285f6735158f4154b8d36683b53043ddc8d2e6fa539aec2e190d04bbeb",
+      "size": 14004
+    },
+    {
+      "path": ".agents/hooks/core/hud-minimax.ts",
+      "sha256": "e089e7bf7ed9576465eee37c22140f592e77e5d01d7a9da488f865bbdbfe4111",
+      "size": 3333
     },
     {
       "path": ".agents/hooks/core/hud.ts",
@@ -301,13 +306,13 @@
     },
     {
       "path": ".agents/hooks/core/vendor-detect.ts",
-      "sha256": "b105b9cfd2456712ceff911adae6c1310781816e1976f3a98700362293e3a83e",
-      "size": 7375
+      "sha256": "f82c0650156057bb12bafb1bf7e4d35cba45639bd099a53514566967de2101ff",
+      "size": 7765
     },
     {
       "path": ".agents/hooks/core/vendor-renderer.ts",
-      "sha256": "d18837b8e58944569d57b382d115a254f10c3c9dddd2770231150aa38824ef54",
-      "size": 4755
+      "sha256": "ed545d3b4dca107cb35f7d56ad31d1d2eccd30e72ff9757dda49bb6967cf4f45",
+      "size": 4775
     },
     {
       "path": ".agents/hooks/variants/antigravity.json",
@@ -351,8 +356,8 @@
     },
     {
       "path": ".agents/hooks/variants/hook-variant.schema.json",
-      "sha256": "e9926513b30278f4bd766bea72b4f047e287f3ba3da96e35dd262cb9f8660cfd",
-      "size": 6912
+      "sha256": "fcd8286c01d72cfdc08f52a07e3e36d5a6b4d9b3e1c721d9a6569c620f4a9926",
+      "size": 7282
     },
     {
       "path": ".agents/hooks/variants/kimi.json",
@@ -363,6 +368,11 @@
       "path": ".agents/hooks/variants/kiro.json",
       "sha256": "ff3a28f6f069715b7ddf906ece07d69b276651a30143d70d7a0af5ebcdffe9b2",
       "size": 1380
+    },
+    {
+      "path": ".agents/hooks/variants/minimax.json",
+      "sha256": "20c378def7eae65763b29ad0180947224816b7a40a66d960d2be5a41a3b5af1e",
+      "size": 1174
     },
     {
       "path": ".agents/hooks/variants/opencode/index.ts",
@@ -2226,6 +2236,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 443
+    "totalFiles": 445
   }
 }
