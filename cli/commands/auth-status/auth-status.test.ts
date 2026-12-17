@@ -33,6 +33,9 @@ describe("auth:status command", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CURSOR_API_KEY", "");
+    // mcode auth treats a headless API key as authenticated; neutralize it so
+    // the mocked filesystem alone drives the minimax result.
+    vi.stubEnv("MINIMAX_API_KEY", "");
     // pi auth reads provider API keys from the real environment; neutralize them
     // so pi's authenticated state is driven by the mocked auth.json alone.
     for (const key of [
@@ -111,6 +114,7 @@ describe("auth:status command", () => {
         pi: true,
         opencode: true,
         kilo: true,
+        minimax: true,
       });
     });
   });
@@ -142,6 +146,7 @@ describe("auth:status command", () => {
         pi: false,
         opencode: false,
         kilo: false,
+        minimax: false,
       });
     });
   });

@@ -24,7 +24,8 @@ export function makePromptOutput(
         injectSteps: [{ ephemeralMessage: additionalContext }],
       });
     case "claude":
-    case "commandcode": {
+    case "commandcode":
+    case "minimax": {
       // Official Claude Code docs (code.claude.com/docs/en/hooks) specify
       // `hookSpecificOutput.additionalContext` — the top-level field is kept
       // for back-compat with older builds that read it.
@@ -98,6 +99,7 @@ export function makeBlockOutput(vendor: Vendor, reason: string): string {
     case "codex":
     case "commandcode":
     case "kiro":
+    case "minimax":
     case "qwen":
       return JSON.stringify({ decision: "block", reason });
     case "cursor":
@@ -163,6 +165,7 @@ export function makePostToolBlockOutput(
     case "claude":
     case "codex":
     case "commandcode":
+    case "minimax":
     case "qwen":
       return JSON.stringify({
         decision: "block",
@@ -205,8 +208,10 @@ export function makePreToolDenyOutput(vendor: Vendor, reason: string): string {
     case "claude":
     case "codex":
     case "commandcode":
+    case "minimax":
     case "qwen":
-      // Claude-documented PreToolUse deny shape (Codex/Qwen follow the dialect).
+      // Claude-documented PreToolUse deny shape (Codex/Qwen follow the dialect;
+      // MiniMax Code reads the same Claude-compatible wire shape).
       return JSON.stringify({
         hookSpecificOutput: {
           hookEventName: "PreToolUse",
@@ -271,6 +276,7 @@ export function makePreToolContextOutput(
     case "claude":
     case "codex":
     case "commandcode":
+    case "minimax":
     case "qwen":
       return JSON.stringify({
         systemMessage: additionalContext,
@@ -305,6 +311,7 @@ export function makePreToolOutput(
     case "commandcode":
     case "kimi":
     case "kiro":
+    case "minimax":
     case "qwen":
       // Codex requires `permissionDecision: "allow"` alongside `updatedInput`
       // ("other updatedInput shapes are reported as errors" —
@@ -314,6 +321,7 @@ export function makePreToolOutput(
         (vendor === "claude" ||
           vendor === "codex" ||
           vendor === "commandcode" ||
+          vendor === "minimax" ||
           vendor === "qwen")
       ) {
         return JSON.stringify({

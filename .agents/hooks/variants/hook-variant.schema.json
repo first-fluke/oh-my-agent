@@ -24,6 +24,7 @@
         "grok",
         "kimi",
         "kiro",
+        "minimax",
         "qwen"
       ]
     },
@@ -101,6 +102,11 @@
     "featureFlags": {
       "$ref": "#/$defs/featureFlags",
       "description": "Vendor-specific feature flags to enable (e.g., Codex config.toml)."
+    },
+    "dedicatedInstaller": {
+      "type": "boolean",
+      "description": "When true, the generic project-variant install (installHooksFromVariant) is skipped and a vendor-specific installer owns every write (minimax: .minimax/hooks.json needs MiniMax's 1-10s handler timeout cap and its user/project scope semantics).",
+      "default": false
     },
     "flatHookEntries": {
       "type": "boolean",

@@ -553,6 +553,11 @@ describe("Stop-hook timeout contract", () => {
       .filter((f) => f.endsWith(".json") && !f.endsWith(".schema.json"));
     expect(files.length).toBeGreaterThan(0);
 
+    // mcode clamps a handler timeout at 10 s, so the >25 s gate budget can
+    // never be granted there: minimax wires a Stop chain without
+    // persistent-mode on purpose.
+    const persistentModeExempt = new Set(["minimax"]);
+
     for (const file of files) {
       const variant = JSON.parse(
         actualFs.readFileSync(join(variantsDir, file), "utf-8"),
@@ -586,6 +591,10 @@ describe("Stop-hook timeout contract", () => {
               `kills the hook mid-gate and the stop fails open`,
           ).toBeGreaterThan(GATE_TIMEOUT_MS);
         }
+      }
+      if (persistentModeExempt.has(variant.vendor)) {
+        expect(found, `${variant.vendor}: no gate handler`).toBe(false);
+        continue;
       }
       expect(found, `${variant.vendor}: persistent-mode not on Stop`).toBe(
         true,

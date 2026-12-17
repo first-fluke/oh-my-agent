@@ -28,6 +28,7 @@ const VENDOR_ROOTS: Record<CliVendor, string[]> = {
   kimi: [],
   kilo: [".kilo"],
   kiro: [".kiro"],
+  minimax: [".minimax"],
   opencode: [".opencode"],
   pi: [".pi"],
   qwen: [".qwen"],

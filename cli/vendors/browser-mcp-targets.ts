@@ -146,6 +146,10 @@ export function browserMcpTargets(
       return primary;
     },
     commandcode: () => json(scoped(".mcp.json", ".commandcode/mcp.json")),
+    // MiniMax Code's MCP configuration lives in its own runtime config; the
+    // public docs do not pin a project/user file oma may write, so the browser
+    // MCP is not projected for this vendor.
+    minimax: () => [],
     copilot: () =>
       json(scoped(".github/mcp.json", ".copilot/mcp-config.json")).map(
         (target) => ({ ...target, entry: "copilot" }),

@@ -28,6 +28,11 @@ export const CLI_DEFINITIONS: Array<[string, string, string]> = [
   ["grok", "grok", "Follow instructions at https://grok.x.ai"],
   ["kiro", "kiro-cli", "Follow instructions at https://kiro.dev"],
   ["kimi", "kimi", "Follow instructions at https://www.kimi.com/code"],
+  [
+    "minimax",
+    "mcode",
+    "Follow instructions at https://agent.minimax.io/docs/cli/quick-start",
+  ],
   ["pi", "pi", "bun install --global @earendil-works/pi-coding-agent"],
   [
     "kilo",

@@ -69,6 +69,7 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
       "pi",
       "kilo",
       "antigravity",
+      "minimax",
     ]);
   });
 });

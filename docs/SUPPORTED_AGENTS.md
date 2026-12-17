@@ -6,7 +6,7 @@
 
 ## Support Matrix
 
-The installer offers 14 targets. Amp is listed for reference only.
+The installer offers 15 targets. Amp is listed for reference only.
 
 | Tool / IDE | Skill path | Status | Interop Mode | Notes |
 |------------|------------|--------|--------------|-------|
@@ -20,6 +20,7 @@ The installer offers 14 targets. Amp is listed for reference only.
 | Hermes Agent | `~/.hermes/skills/oma/` | Supported | HOME skills + MCP | HOME-only, so it needs consent and has no per-project isolation. MCP in `~/.hermes/config.yaml`. No hooks |
 | Kimi Code CLI | `.agents/skills/` (read directly) + `~/.kimi-code/skills/` | First-class (opt-in) | Native + HOME adapter | Hooks are global-only `[[hooks]]` in `~/.kimi-code/config.toml`; MCP stays in the project `.kimi-code/mcp.json`. HOME writes need consent. No generated agent files |
 | Kiro CLI | `.kiro/skills/` | First-class (opt-in) | Native + Adapter | `.kiro/agents/*.md`, hook agent `.kiro/agents/oma-hooks.json` (set as the default agent when none is set), `.kiro/hooks/oma-hook.sh`, MCP under `.kiro/settings/` |
+| MiniMax Code (`mcode`) | `.agents/skills/` (read directly, no symlinks) | First-class (opt-in) | Native + dedicated installer | Hooks in `.minimax/hooks.json` (project) or `<data dir>/hooks.json` (global), HUD through `tui.statusLine` + `tui.customStatusLine.command` in `~/.minimax/config.yaml`, `AGENTS.md`. Project hooks stay disabled until you activate them in mcode's hook settings. No generated agent files, no MCP projection |
 | OpenCode | `.opencode/skills/` | First-class | In-process plugin | Plugin bridge in `.opencode/plugins/oma/`, registered in `.opencode/opencode.jsonc` (or an existing `.opencode/opencode.json`); generated `.opencode/agents/*.md` |
 | pi | `.agents/skills/` (read directly) | Supported | Extension bridge | Hooks through the `.pi/extensions/oma/` extension, workflow prompts in `.pi/prompts/*.md`, MCP in `.pi/mcp.json` through pi-mcp-adapter, `AGENTS.md` |
 | Qwen Code | `.agents/skills/` (read directly) | First-class | Native + Adapter | Workflow links in `.qwen/skills/`; `.qwen/agents/*.md`, hooks, HUD, and MCP in `.qwen/settings.json`, `AGENTS.md`. No domain skill links |
@@ -50,6 +51,7 @@ Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendo
 | pi | `.pi/extensions/oma/` (in-process extension) | `before_agent_start`, `tool_call`, `agent_settled` | yes | best-effort (needs a pi build with `agent_settled`) |
 | Kiro CLI | `.kiro/agents/oma-hooks.json` | userPromptSubmit, preToolUse, stop | yes | no: Kiro ignores Stop hook output |
 | CommandCode | `.commandcode/settings.json` | SessionStart, PostToolUse, Stop | no prompt hook | yes |
+| MiniMax Code | `.minimax/hooks.json` (project) / `<data dir>/hooks.json` (global) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | no: mcode caps a handler at 10s, below the persistent-mode gate |
 | GitHub Copilot, Hermes, ZCode | none | none | no hooks | no hooks |
 
 Antigravity hooks fire in interactive sessions and in the `agy acp` sessions oma runs agy subagents in (verified on agy 1.5.10: `PreInvocation` per model call, `PostToolUse` per tool call); headless `agy --print` does not run them. oma runs agy subagents and `oma image` over `agy acp` and needs agy 1.5.10 or later (older releases withhold a background subagent's result from ACP clients); `oma doctor` flags an older agy. Codex does not run `.codex/hooks.json` until you trust it once in its `/hooks` browser.
@@ -74,6 +76,7 @@ Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, descri
 | Qwen Code | `.qwen/agents/*.md` | Markdown | Qwen's Agent tool (`subagent_type`); `oma agent spawn` always runs Qwen as an external process |
 | Antigravity CLI | none (no generated files) | none | Native: `@<agent> …` prompt over `agy acp` (ACP) |
 | Kimi Code CLI | none | none | `oma agent spawn --vendor kimi` (external) |
+| MiniMax Code | none | none | mcode's native `task` tool; `oma agent spawn` has no MiniMax target, so cross-vendor roles run in the main session |
 | pi | none (`.pi/prompts/*.md` are workflow prompts, not agents) | none | `oma agent spawn --vendor pi` (external); pi has no native subagent API |
 
 ## What “First-class” Means
@@ -113,6 +116,7 @@ Most hosts hold a project's hooks back until the user trusts the folder, and `-p
 | Kiro (V3 engine) | `workspaceTrusted: true` in `~/.kiro/workspace-roots/<id>/permissions.yaml` (not on Windows) |
 | Command Code | the `~/.commandcode/projects/<slug>` directory |
 | pi (0.79+) | `"<root>": true` in `~/.pi/agent/trust.json` |
+| MiniMax Code | nothing: oma writes the hook file and never touches mcode's per-project enablement record (`<data dir>/hook-settings/state.json`). Project hooks run only after you activate them in mcode's hook settings, and mcode keys each handler by a digest of its event, matcher, command and timeout, so re-running `oma link` after a chain change asks you to activate the new handler |
 
 opencode, Kilo and Kimi load hooks and plugins without a trust gate. Grok, Cursor and Copilot CLI also run the `.claude/settings.json` hooks; when the host has its own oma hooks, the Claude copy steps aside so oma runs once. Trust is recorded for project installs only, except Codex's per-hook hashes, which global hooks need too.
 

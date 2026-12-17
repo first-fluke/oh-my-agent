@@ -24,6 +24,7 @@ export const VENDORS = [
   "grok",
   "kimi",
   "kiro",
+  "minimax",
   "qwen",
 ] as const;
 
@@ -152,6 +153,16 @@ export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
     optIn: true,
   },
   kiro: { projectPath: ".kiro/skills", homePath: ".kiro/skills", optIn: true },
+  minimax: {
+    // MiniMax Code natively discovers `.agents/skills` (project) and
+    // `~/.agents/skills` (user) alongside `.minimax/skills`, so
+    // `vendor-capabilities` marks it `skills.native: true`: no skill
+    // projection is created (no duplicate trees) and a legacy OMA symlink
+    // under this dir is retired.
+    projectPath: ".minimax/skills",
+    homePath: ".minimax/skills",
+    optIn: true,
+  },
   opencode: {
     projectPath: ".opencode/skills",
     homePath: ".opencode/skills",

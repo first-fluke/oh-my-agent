@@ -170,6 +170,9 @@ export function vendorAutoUpdateTargets(
       ),
     // Environment-variable opt-outs only; nothing oma can persist.
     antigravity: () => [],
+    // MiniMax Code updates through its own CLI entry points; the public docs
+    // name no config-file opt-out, so oma writes nothing.
+    minimax: () => [],
     pi: () => [],
     commandcode: () => [],
     // No documented opt-out.

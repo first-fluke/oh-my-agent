@@ -252,6 +252,11 @@ export async function promptVendors(
           },
         ]
       : []),
+    {
+      value: "minimax",
+      label: "MiniMax Code (mcode)",
+      hint: "hooks in .minimax/hooks.json (activate them in mcode) + native .agents/skills + AGENTS.md + HUD via ~/.minimax/config.yaml",
+    },
     { value: "qwen", label: "Qwen Code", hint: "hooks + settings" },
     {
       value: "zcode",

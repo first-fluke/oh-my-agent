@@ -50,6 +50,7 @@ describe("readVendorsFromConfig", () => {
     "kilo",
     "kimi",
     "kiro",
+    "minimax",
     "opencode",
     "pi",
     "qwen",

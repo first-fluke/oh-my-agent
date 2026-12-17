@@ -153,10 +153,20 @@ const cases = [
   },
 ];
 
+// minimax declares no vendor MCP target: mcode keeps its MCP servers in its
+// own runtime config, so only the shared `.agents/mcp.json` is reconciled.
+const noBrowserMcpVendors = ["minimax"];
+
 it("covers every installable OMA vendor", () => {
-  expect(cases.map((c) => c.vendor).sort()).toEqual(
-    [...ALL_CLI_VENDORS].sort(),
-  );
+  const covered = [...cases.map((c) => c.vendor), ...noBrowserMcpVendors];
+  expect(covered.sort()).toEqual([...ALL_CLI_VENDORS].sort());
+});
+
+it("projects no vendor MCP file for a vendor without a target", () => {
+  const changes = syncBrowserMcp(root, ["aside"], noBrowserMcpVendors);
+  // Only the shared OMA target exists; minimax contributes none.
+  expect(changes).toEqual([join(root, ".agents", "mcp.json")]);
+  expect(existsSync(join(root, ".minimax"))).toBe(false);
 });
 
 describe.each([false, true])("native browser config (global=%s)", (global) => {

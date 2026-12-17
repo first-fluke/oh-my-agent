@@ -15,6 +15,9 @@ import {
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
 import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
+import { minimaxHome } from "../../vendors/minimax/auth.js";
+import { removeMiniMaxHooks } from "../../vendors/minimax/hooks.js";
+import { removeInstalledMiniMaxStatusline } from "../../vendors/minimax/statusline.js";
 
 export type UninstallOptions = {
   target?: "project" | "grok-bot";
@@ -572,6 +575,32 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
     }
   } catch {
     // statusline revert is best-effort; the file/parse guards already no-op.
+  }
+
+  // Revert MiniMax Code wiring in both scopes. Only oma-owned hook groups and
+  // the generated wrapper are removed from `.minimax/hooks.json` (project) and
+  // `<dataDir>/hooks.json` (user); the profile status line is reverted only
+  // when it still runs the oma HUD. A custom HUD, user hooks, a wrapper oma did
+  // not write and every other key are preserved. Both scopes are attempted
+  // because a project install can be followed by a global one. Best-effort: a
+  // parse or IO issue must not fail the uninstall.
+  try {
+    const projectHooks = removeMiniMaxHooks(installRoot);
+    if (projectHooks.changed) {
+      console.log(
+        pc.green("Removed the oma MiniMax Code hooks (project scope)."),
+      );
+    }
+    const userHooks = removeMiniMaxHooks(minimaxHome(), { userScope: true });
+    if (userHooks.changed) {
+      console.log(pc.green("Removed the oma MiniMax Code hooks (user scope)."));
+    }
+    const minimaxHud = removeInstalledMiniMaxStatusline(minimaxHome());
+    if (minimaxHud.changed) {
+      console.log(pc.green("Reverted the oma MiniMax Code status line."));
+    }
+  } catch {
+    // MiniMax revert is best-effort; the file/parse guards already no-op.
   }
 
   p.outro(pc.green("Uninstall complete. User-owned files were preserved."));

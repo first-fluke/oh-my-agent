@@ -130,6 +130,17 @@ export const VENDOR_CAPABILITIES: Record<CliVendor, VendorCapabilities> = {
     // (manifest at .kimi-plugin/plugin.json; stored per user).
     plugins: { manifest: ".kimi-plugin/plugin.json" },
   },
+  minimax: {
+    // MiniMax Code reads `.agents/skills` and `~/.agents/skills` natively
+    // (skills.external workspace-agents / user-agents sources, on by default),
+    // so OMA projects nothing and only retires legacy links.
+    skills: skills("minimax", true),
+    agents: { dir: null },
+    hooks: settings("minimax"),
+    // No Agent Plugins package: MiniMax Plugin V1 needs an icon, a
+    // marketplace entry and a content digest oma does not publish.
+    plugins: { manifest: null },
+  },
   kiro: {
     skills: skills("kiro"),
     agents: { dir: ".kiro/agents" },

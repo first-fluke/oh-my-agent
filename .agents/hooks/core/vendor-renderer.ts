@@ -154,6 +154,7 @@ export function renderStateSnapshot(input: StateSnapshotRenderInput): string {
     case "grok":
     case "kimi":
     case "kiro":
+    case "minimax":
     case "pi":
     case "qwen":
       return renderClaudeSnapshot(input);
