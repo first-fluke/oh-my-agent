@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.2.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.6...cli-v27.2.0) (2026-12-17)
+
+
+### Features
+
+* **commandcode:** seed and manage the HUD statusline config ([#1160](https://github.com/first-fluke/oh-my-agent/issues/1160)) ([6c7fc92](https://github.com/first-fluke/oh-my-agent/commit/6c7fc92a21f8ada0b789afb48463d21f5763ff13))
+
 ## [27.1.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.1.5...cli-v27.1.6) (2026-12-11)
 
 
