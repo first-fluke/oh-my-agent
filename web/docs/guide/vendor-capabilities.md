@@ -20,6 +20,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 | Kilo Code | Yes | `.kilo/agents` | Extension | `opencode-package/package.json` |
 | Kimi | Yes | — | Settings | `.kimi-plugin/plugin.json` |
 | Kiro | No | `.kiro/agents` | Settings | `plugin.json` (Agent Plugins package) |
+| MiniMax Code | Yes | — | Settings | — |
 | OpenCode | No | `.opencode/agents` | Extension | `opencode-package/package.json` |
 | Pi | Yes | — | Extension | `pi-package/package.json` |
 | Qwen Code | Yes | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins package) |

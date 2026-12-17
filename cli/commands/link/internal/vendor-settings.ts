@@ -75,6 +75,12 @@ import {
   applyKiroProjectMcp,
   needsKiroMcpUpdate,
 } from "../../../vendors/kiro/settings.js";
+import { minimaxHome } from "../../../vendors/minimax/auth.js";
+import {
+  installMiniMaxHooks,
+  miniMaxHooksPath,
+} from "../../../vendors/minimax/hooks.js";
+import { installMiniMaxStatusline } from "../../../vendors/minimax/statusline.js";
 import {
   ensureQwenHookApproval,
   qwenHookApprovalsPath,
@@ -587,6 +593,55 @@ export function syncVendorSettings(
       const kimiMcp = installKimiMcp(root);
       if (kimiMcp.installed && kimiMcp.path && !quiet) {
         console.log(`${pc.green("✓")} kimi mcp.json: ${kimiMcp.path}`);
+      }
+    }
+  }
+
+  // 4i. MiniMax Code (mcode) — dedicated installer. A project install writes
+  //     `<nativeRoot>/.minimax/hooks.json` (project scope: mcode keeps those
+  //     hooks disabled until the user activates them in its hook settings, so
+  //     oma never touches mcode's enablement record); a global install writes
+  //     the user-scope `hooks.json` in the mcode data directory itself. The
+  //     profile `config.yaml` gets the oma HUD through `tui.statusLine` +
+  //     `tui.customStatusLine.command`. See vendors/minimax/{hooks,statusline}.ts.
+  if (configuredVendors.includes("minimax")) {
+    const userScope = safeGetInstallMode() === "global";
+    const targetDir = userScope ? minimaxHome() : nativeRoot;
+    const hooksPath = miniMaxHooksPath(targetDir, userScope);
+    record(hooksPath, "write", "installMiniMaxHooks (merge)");
+    if (!dryRun) {
+      const hooksResult = installMiniMaxHooks(root, targetDir, { userScope });
+      if (!quiet) {
+        if (hooksResult.action === "kept-invalid" && hooksResult.reason) {
+          console.log(`${pc.yellow("⚠")} minimax hooks: ${hooksResult.reason}`);
+        } else if (hooksResult.activationRequired) {
+          console.log(
+            `${pc.yellow("⚠")} minimax: hooks written to ${hooksPath} — ${hooksResult.reason}`,
+          );
+        } else if (hooksResult.changed) {
+          console.log(
+            `${pc.green("✓")} minimax: oma hooks registered (${hooksPath})`,
+          );
+        }
+      }
+    }
+
+    const dataDir = minimaxHome();
+    const configPath = join(dataDir, "config.yaml");
+    record(configPath, "write", "installMiniMaxStatusline (HUD)");
+    if (!dryRun) {
+      const hudResult = installMiniMaxStatusline(root, dataDir);
+      if (!quiet) {
+        if (hudResult.reason) {
+          console.log(
+            `${pc.yellow("⚠")} minimax status line: ${hudResult.reason}`,
+          );
+        }
+        if (hudResult.changed) {
+          console.log(
+            `${pc.green("✓")} minimax: OMA HUD wired into ${configPath}`,
+          );
+        }
       }
     }
   }

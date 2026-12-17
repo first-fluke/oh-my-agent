@@ -170,6 +170,8 @@ export function vendorLimitTargets(
       ]),
     // The background-agent cap (10) is an environment variable only.
     qwen: () => [],
+    // No documented, config-file limit oma can lift for MiniMax Code.
+    minimax: () => [],
     // The subagent cap is already 32 and background work has no deadline.
     grok: () => [],
     // Background commands have no timeout and agent steps are uncapped.

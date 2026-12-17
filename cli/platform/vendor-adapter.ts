@@ -90,11 +90,12 @@ export function installVendorAdaptations(
     );
     if (existsSync(variantPath)) {
       const variant = safeLoadHookVariant(variantPath, installRoot);
-      if (variant?.homeOnly) {
-        // HOME-scoped vendors (agy, kimi): a dedicated installer (link 4g/4h →
-        // installAntigravityHud / installKimiHooks) owns all writes; a
-        // project-variant install would only produce dead files the vendor
-        // never loads. The stale-dir sweep is agy-specific.
+      if (variant?.homeOnly || variant?.dedicatedInstaller) {
+        // HOME-scoped vendors (agy, kimi) and vendors with a dedicated
+        // installer (minimax): that installer (link 4g/4h →
+        // installAntigravityHud / installKimiHooks / installMiniMaxHooks) owns
+        // all writes; a project-variant install would only produce dead files
+        // the vendor never loads. The stale-dir sweep is agy-specific.
         if (variant.vendor === "antigravity") {
           sweepStaleAgyProjectInstall(installRoot);
         }

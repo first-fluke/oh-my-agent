@@ -9,6 +9,7 @@ export type ProbeVendor =
   | "grok"
   | "kimi"
   | "kiro"
+  | "minimax"
   | "qwen";
 
 export const PROBE_VENDORS: ProbeVendor[] = [
@@ -18,6 +19,7 @@ export const PROBE_VENDORS: ProbeVendor[] = [
   "grok",
   "kimi",
   "kiro",
+  "minimax",
   "qwen",
   "antigravity",
 ];
@@ -144,6 +146,23 @@ export const VENDOR_CASES: Record<ProbeVendor, VendorCase> = {
         prompt,
       },
       env: { KIRO_PROJECT_DIR: projectDir },
+    }),
+  },
+  minimax: {
+    // MiniMax Code (mcode) config-file hooks get a Claude-compatible snake_case
+    // payload plus MINIMAX_PROJECT_DIR (and CLAUDE_PROJECT_DIR) in the env.
+    promptEvent: "UserPromptSubmit",
+    expectedHookEvent: "UserPromptSubmit",
+    injectionFields: ["additionalContext"],
+    usesHookSpecificOutput: false,
+    build: (projectDir, vendorSid, prompt) => ({
+      input: {
+        hook_event_name: "UserPromptSubmit",
+        session_id: vendorSid,
+        cwd: projectDir,
+        prompt,
+      },
+      env: { MINIMAX_PROJECT_DIR: projectDir },
     }),
   },
   qwen: {

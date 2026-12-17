@@ -15,6 +15,9 @@ import {
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { HookVariant } from "./variant-types.js";
 
+/** Ownership record written next to the copied scripts. */
+export const HOOK_FILES_MANIFEST = ".oma-hook-files.json";
+
 /**
  * Compute the set of core scripts that must be materialized in a vendor's
  * hookDir/oma for a given variant. Everything else runs in-process via
@@ -80,7 +83,7 @@ export function copyHookScripts(
 
   mkdirSync(hooksDest, { recursive: true });
 
-  const manifestPath = join(hooksDest, ".oma-hook-files.json");
+  const manifestPath = join(hooksDest, HOOK_FILES_MANIFEST);
   const previous: Record<string, string> = {};
   try {
     const value = JSON.parse(readFileSync(manifestPath, "utf8"));

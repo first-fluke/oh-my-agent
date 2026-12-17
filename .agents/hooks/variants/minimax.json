@@ -1,0 +1,61 @@
+{
+  "$schema": "./hook-variant.schema.json",
+  "vendor": "minimax",
+  "hookDir": ".minimax/hooks",
+  "settingsFile": ".minimax/hooks.json",
+  "projectDirEnv": null,
+  "runtime": "bun",
+  "dedicatedInstaller": true,
+  "events": {
+    "SessionStart": [
+      {
+        "hook": "code-intelligence-primer.ts",
+        "timeout": 2
+      },
+      {
+        "hook": "state-boundary.ts",
+        "timeout": 3
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hook": "keyword-detector.ts",
+        "timeout": 3
+      },
+      {
+        "hook": "skill-injector.ts",
+        "timeout": 2
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hook": "scm-guard.ts",
+        "matcher": "bash",
+        "timeout": 3
+      },
+      {
+        "hook": "code-intelligence-guard.ts",
+        "matcher": "bash",
+        "timeout": 2
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hook": "refactor-guard.ts",
+        "matcher": "write|edit",
+        "timeout": 3
+      },
+      {
+        "hook": "skill-route.ts",
+        "matcher": "read|bash",
+        "timeout": 2
+      }
+    ],
+    "Stop": [
+      {
+        "hook": "refactor-guard.ts",
+        "timeout": 3
+      }
+    ]
+  }
+}

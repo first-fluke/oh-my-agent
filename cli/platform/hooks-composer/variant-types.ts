@@ -29,6 +29,14 @@ export interface HookVariant {
    */
   homeOnly?: boolean;
   /**
+   * When true, `installVendorAdaptations` skips the generic settings-file
+   * install and a vendor-specific installer owns every write. MiniMax Code
+   * (`minimax`) needs it: its `hooks.json` caps a handler timeout at 10s and
+   * distinguishes user scope (file-level `enabled`) from project scope
+   * (per-project enablement the user must grant in mcode).
+   */
+  dedicatedInstaller?: boolean;
+  /**
    * When true, settings hook entries are written as flat
    * `{command, timeout[, matcher]}` objects under each event key (Cursor's
    * hooks.json format — nested `{matcher, hooks: [...]}` groups do not fire

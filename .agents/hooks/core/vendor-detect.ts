@@ -28,6 +28,7 @@ export function inferVendorFromScriptPath(scriptPath: string): Vendor | null {
   if (scriptPath.includes(`${join(".grok", "hooks")}`)) return "grok";
   if (scriptPath.includes(`${join(".kiro", "hooks")}`)) return "kiro";
   if (scriptPath.includes(`${join(".kimi-code", "hooks")}`)) return "kimi";
+  if (scriptPath.includes(`${join(".minimax", "hooks")}`)) return "minimax";
   // pi auto-loads the bridge from `.pi/extensions/oma/`; core scripts are copied
   // alongside it and spawned as subprocesses from there.
   if (scriptPath.includes(`${join(".pi", "extensions")}`)) return "pi";
@@ -129,6 +130,14 @@ export function getProjectDir(
     case "qwen":
       dir = process.env.QWEN_PROJECT_DIR || process.cwd();
       break;
+    case "minimax":
+      // MiniMax Code exports MINIMAX_PROJECT_DIR (and CLAUDE_PROJECT_DIR) for
+      // every hook command it spawns.
+      dir =
+        process.env.MINIMAX_PROJECT_DIR ||
+        (input.cwd as string) ||
+        process.cwd();
+      break;
     case "grok":
       dir =
         process.env.GROK_WORKSPACE_ROOT ||
@@ -172,6 +181,8 @@ export function getHookDir(vendor: Vendor): string {
       return ".grok/hooks";
     case "kiro":
       return ".kiro/hooks";
+    case "minimax":
+      return ".minimax/hooks";
     case "kimi":
       // Kimi Code CLI is global-only (homeOnly variant): runtime hooks live in
       // ~/.kimi-code/hooks, so there is no project hook dir. Mirror antigravity

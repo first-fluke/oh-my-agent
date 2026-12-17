@@ -331,6 +331,29 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
     },
     docs: {},
   },
+  minimax: {
+    agent: {
+      // No generated agent files: MiniMax Code has no documented
+      // project-level agent directory, so `agents.dir` is null.
+      toolMapping: {},
+      allowedFrontmatter: null,
+      supportsSkillsFrontmatter: true,
+      presetPinnedInherit: false,
+      nativeVariantFallback: null,
+      codeIntelligenceGrant: null,
+    },
+    hooks: {
+      // `.minimax/hooks.json` uses the Claude-style nested group shape; the
+      // dedicated installer (vendors/minimax/hooks.ts) owns the write because
+      // of MiniMax's 10s handler timeout cap and its scope semantics.
+      settingsStyle: "standard",
+    },
+    docs: {
+      targetFile: "AGENTS.md",
+      subagentSpawnInstruction:
+        "Same-vendor native dispatch via MiniMax Code's `task` tool (native subagents); oma has no `oma agent spawn` runtime for MiniMax yet, so cross-vendor roles run in the main session",
+    },
+  },
   copilot: {
     agent: {
       toolMapping: {

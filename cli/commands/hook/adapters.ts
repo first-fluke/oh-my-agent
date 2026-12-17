@@ -78,6 +78,7 @@ export function nativeEventToKind(
       return vendor === "claude" ||
         vendor === "commandcode" ||
         vendor === "cursor" ||
+        vendor === "minimax" ||
         vendor === "qwen" ||
         vendor === "copilot"
         ? "prompt"
@@ -396,6 +397,26 @@ function resolvePrompt(
  * cursor                                  : .tool_name or .toolName
  * kiro                                    : .tool_name or .toolName (kiro uses camelCase variants)
  */
+/**
+ * MiniMax Code names its native tools in lowercase (`bash`, `read`, `write`,
+ * `edit`, `task`) and its hook matchers are case-sensitive. OMA handlers
+ * filter on the canonical Claude-style names, so a payload name is mapped back
+ * to that spelling here; an unknown tool keeps its own name.
+ */
+const MINIMAX_TOOL_NAMES: Readonly<Record<string, string>> = {
+  bash: "Bash",
+  read: "Read",
+  write: "Write",
+  edit: "Edit",
+  grep: "Grep",
+  glob: "Glob",
+  task: "Task",
+};
+
+export function minimaxToolName(name: string): string {
+  return MINIMAX_TOOL_NAMES[name.toLowerCase()] ?? name;
+}
+
 function resolveToolName(
   vendor: Vendor,
   payload: Record<string, unknown>,
@@ -406,7 +427,9 @@ function resolveToolName(
     (payload.toolName as string | undefined) ??
     (typeof toolCall?.name === "string" ? toolCall.name : undefined) ??
     "";
-  return vendor === "copilot" ? copilotToolName(name) : name;
+  if (vendor === "copilot") return copilotToolName(name);
+  if (vendor === "minimax") return minimaxToolName(name);
+  return name;
 }
 
 /**

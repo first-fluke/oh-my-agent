@@ -8,6 +8,7 @@ import { isGrokAuthenticated } from "./grok/auth.js";
 import { isKiloAuthenticated } from "./kilo/auth.js";
 import { isKimiAuthenticated } from "./kimi/auth.js";
 import { isKiroAuthenticated } from "./kiro/auth.js";
+import { isMiniMaxAuthenticated } from "./minimax/auth.js";
 import { isOpencodeAuthenticated } from "./opencode/auth.js";
 import { isPiAuthenticated } from "./pi/auth.js";
 import { isQwenAuthenticated } from "./qwen/auth.js";
@@ -97,6 +98,12 @@ export const VENDORS: readonly Vendor[] = [
     isAuthenticated: isKiloAuthenticated,
     authHint: "kilo auth login",
   },
+  {
+    id: "minimax",
+    label: "MiniMax Code (mcode)",
+    isAuthenticated: isMiniMaxAuthenticated,
+    authHint: "mcode login",
+  },
 ];
 
 /**
@@ -129,6 +136,7 @@ export {
   isKiloAuthenticated,
   isKimiAuthenticated,
   isKiroAuthenticated,
+  isMiniMaxAuthenticated,
   isOpencodeAuthenticated,
   isPiAuthenticated,
   isQwenAuthenticated,
