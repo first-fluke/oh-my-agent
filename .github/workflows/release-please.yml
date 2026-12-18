@@ -267,7 +267,7 @@ jobs:
       # oh-my-agent-pi, oh-my-agent-opencode, and oh-my-agent-commandcode.
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26.15.1"
           registry-url: "https://registry.npmjs.org"
           package-manager-cache: false
 
