@@ -33,24 +33,34 @@ interface Candidate {
 interface LayoutContext {
   base: string;
   version: string;
-  binSub: string;
 }
 
-const VERSION = String.raw`(v?\d+\.\d+[^/]*)`;
+interface Manager {
+  pattern: RegExp;
+  /** Dir of launcher binaries that survive upgrades (shims). */
+  shims?: (ctx: LayoutContext) => string;
+  /** Stable stand-in for the version folder (major symlink, `current`, …). */
+  root?: (ctx: LayoutContext) => string;
+}
 
-type StableDirs = (ctx: LayoutContext) => Array<{ dir: string }>;
+const majorOf = (version: string): string =>
+  version.replace(/^v/, "").split(".")[0] ?? version;
 
-const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
+const MANAGERS: Manager[] = [
   {
     // mise: <root>/installs/node/<x.y.z>[/bin/node]
     pattern: new RegExp(String.raw`^(.*)/installs/node/${VERSION}(/.*)?$`, "i"),
-    stable: ({ base, version, binSub }) => [
-      { dir: `${base}/shims` },
-      {
-        // Major symlink (`installs/node/26`) that mise maintains.
-        dir: `${base}/installs/node/${version.replace(/^v/, "").split(".")[0]}${binSub}`,
-      },
-    ],
+    shims: ({ base }) => `${base}/shims`,
+    // Major symlink (`installs/node/26`) that mise maintains.
+    root: ({ base, version }) => `${base}/installs/node/${majorOf(version)}`,
+  },
+  {
+    // mise npm backend: <root>/installs/npm-oh-my-agent/<x.y.z>/…
+    pattern: new RegExp(
+      String.raw`^(.*)/installs/npm-oh-my-agent/${VERSION}(/.*)?$`,
+      "i",
+    ),
+    shims: ({ base }) => `${base}/shims`,
   },
   {
     // asdf: <root>/installs/nodejs/<x.y.z>[/bin/node]
@@ -58,7 +68,7 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*)/installs/nodejs/${VERSION}(/.*)?$`,
       "i",
     ),
-    stable: ({ base }) => [{ dir: `${base}/shims` }],
+    shims: ({ base }) => `${base}/shims`,
   },
   {
     // nodenv: <root>/.nodenv/versions/<x.y.z>[/bin/node]
@@ -66,7 +76,7 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*/\.?nodenv)/versions/${VERSION}(/.*)?$`,
       "i",
     ),
-    stable: ({ base }) => [{ dir: `${base}/shims` }],
+    shims: ({ base }) => `${base}/shims`,
   },
   {
     // nvm (unix): <root>/versions/node/v<x.y.z>[/bin/node]
@@ -74,12 +84,12 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*/\.?nvm)/versions/node/${VERSION}(/.*)?$`,
       "i",
     ),
-    stable: ({ base, binSub }) => [{ dir: `${base}/current${binSub}` }],
+    root: ({ base }) => `${base}/current`,
   },
   {
     // nvm-windows: <root>/nvm/v<x.y.z>/node.exe; NVM_SYMLINK is the stable dir.
     pattern: new RegExp(String.raw`^(.*/nvm)/${VERSION}(/.*)?$`, "i"),
-    stable: () => [{ dir: "C:/Program Files/nodejs" }],
+    root: () => "C:/Program Files/nodejs",
   },
   {
     // fnm: <root>/node-versions/v<x.y.z>/installation[/bin/node]
@@ -87,7 +97,7 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*)/node-versions/${VERSION}/installation(/.*)?$`,
       "i",
     ),
-    stable: ({ base, binSub }) => [{ dir: `${base}/aliases/default${binSub}` }],
+    root: ({ base }) => `${base}/aliases/default`,
   },
   {
     // volta: <root>/tools/image/node/<x.y.z>[/bin/node]
@@ -95,7 +105,12 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*)/tools/image/node/${VERSION}(/.*)?$`,
       "i",
     ),
-    stable: ({ base }) => [{ dir: `${base}/bin` }],
+    shims: ({ base }) => `${base}/bin`,
+  },
+  {
+    // volta package image: <root>/tools/image/packages/oh-my-agent/…
+    pattern: /^(.*)\/tools\/image\/packages\/(oh-my-agent)(\/.*)?$/i,
+    shims: ({ base }) => `${base}/bin`,
   },
   {
     // scoop: <root>/apps/nodejs[-lts…]/<x.y.z>[/node.exe]; `current` is a junction.
@@ -103,7 +118,7 @@ const MANAGERS: Array<{ pattern: RegExp; stable: StableDirs }> = [
       String.raw`^(.*/apps/nodejs[^/]*)/${VERSION}(/.*)?$`,
       "i",
     ),
-    stable: ({ base, binSub }) => [{ dir: `${base}/current${binSub}` }],
+    root: ({ base }) => `${base}/current`,
   },
 ];
 
@@ -118,13 +133,18 @@ function isWindowsPath(value: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(value) || value.includes("\\");
 }
 
-function parse(value: string): {
-  match: RegExpExecArray;
-  stable: StableDirs;
+interface Parsed {
+  manager: Manager;
+  ctx: LayoutContext;
   win: boolean;
+  /** Text after the version folder: `/bin/node`, `/lib/node_modules/…`, ``. */
+  rest: string;
   fileName: string | undefined;
+  /** `rest` without a trailing file name (`/bin`, ``). */
   binSub: string;
-} | null {
+}
+
+function parse(value: string): Parsed | null {
   const win = isWindowsPath(value);
   const normalized = value.replace(/\\/g, "/").replace(/\/+$/, "");
   for (const manager of MANAGERS) {
@@ -132,18 +152,15 @@ function parse(value: string): {
     if (!match) continue;
     const rest = match[3] ?? "";
     const last = rest.split("/").pop() ?? "";
-    // A trailing segment with an extension or the bare tool name is a file;
-    // anything else (`/bin`, ``) is a directory.
+    // A trailing segment other than `bin` is a file; `/bin` and `` are dirs.
     const isFile = rest !== "" && last !== "bin";
-    const dirRest = isFile
-      ? rest.slice(0, rest.length - last.length - 1)
-      : rest;
     return {
-      match,
-      stable: manager.stable,
+      manager,
+      ctx: { base: match[1] ?? "", version: match[2] ?? "" },
       win,
+      rest,
       fileName: isFile ? last : undefined,
-      binSub: dirRest,
+      binSub: isFile ? rest.slice(0, rest.length - last.length - 1) : rest,
     };
   }
   return null;
@@ -165,13 +182,16 @@ function candidates(
 ): { found: Candidate[]; matched: boolean } {
   const parsed = parse(value);
   if (!parsed) return { found: [], matched: false };
-  const { match, win, binSub } = parsed;
-  const base = match[1] ?? "";
-  const version = match[2] ?? "";
+  const { manager, ctx, win, binSub } = parsed;
   const names = nodeFileNames(win, explicitFile ?? parsed.fileName);
+  const dirs = [
+    manager.shims?.(ctx),
+    manager.root ? `${manager.root(ctx)}${binSub}` : undefined,
+  ];
   const found: Candidate[] = [];
   const seen = new Set<string>();
-  for (const { dir } of parsed.stable({ base, version, binSub })) {
+  for (const dir of dirs) {
+    if (!dir) continue;
     for (const name of names) {
       const file = render(`${dir}/${name}`, win);
       if (seen.has(file) || !exists(file)) continue;
@@ -248,4 +268,93 @@ export function stablePathList(
   options: StableNodeOptions = {},
 ): string[] {
   return [...new Set(entries.flatMap((e) => stablePathEntries(e, options)))];
+}
+
+const OMA_ENTRY =
+  /\/(?:node_modules\/oh-my-agent|installs\/npm-oh-my-agent|tools\/image\/packages\/oh-my-agent)\//;
+
+/** True when `entry` is an oh-my-agent script inside a per-version folder. */
+export function isVersionedOmaEntry(entry: string): boolean {
+  return (
+    OMA_ENTRY.test(`${entry.replace(/\\/g, "/")}/`) && parse(entry) !== null
+  );
+}
+
+/**
+ * Stable way to start the oma CLI whose entry script is `entry`.
+ *
+ * `bin` is a launcher that survives Node and OMA upgrades (mise / asdf /
+ * nodenv shims, volta bin); prefer it and drop the script argument.
+ * `script` is the same script reached through the manager's stable root
+ * (mise major symlink, nvm `current`, fnm default, scoop `current`); run it
+ * with Node. Both are undefined when the entry is not under a versioned
+ * folder or no stable counterpart exists.
+ */
+export function stableOmaEntry(
+  entry: string,
+  options: StableNodeOptions = {},
+): { bin?: string; script?: string } {
+  const exists = options.exists ?? existsSync;
+  if (!isVersionedOmaEntry(entry)) return {};
+  const parsed = parse(entry);
+  if (!parsed) return {};
+  const { manager, ctx, win, rest } = parsed;
+  const names = win ? ["oma.exe", "oma.cmd", "oma"] : ["oma"];
+  const shimDir = manager.shims?.(ctx);
+  if (shimDir) {
+    for (const name of names) {
+      const bin = render(`${shimDir}/${name}`, win);
+      if (exists(bin)) return { bin };
+    }
+  }
+  if (manager.root && rest) {
+    const script = render(`${manager.root(ctx)}${rest}`, win);
+    if (exists(script)) return { script };
+  }
+  return {};
+}
+
+export interface Launch {
+  command: string;
+  prefixArgs: string[];
+}
+
+/**
+ * Persistable form of a Node launch (`node <entry>`): the stable `oma` bin when
+ * one exists, else Node and the entry reached through stable paths. Input that
+ * is already stable, or not an `oma`/Node launch, is returned unchanged.
+ */
+export function stabilizeLaunch(
+  launch: Launch,
+  options: StableNodeOptions = {},
+): Launch {
+  const entry =
+    launch.prefixArgs.length === 1 ? launch.prefixArgs[0] : undefined;
+  const found = entry ? stableOmaEntry(entry, options) : {};
+  if (found.bin) return { command: found.bin, prefixArgs: [] };
+  const command =
+    launch.command === "oma"
+      ? launch.command
+      : resolveStableNode(launch.command, options).command;
+  return {
+    command,
+    prefixArgs: found.script ? [found.script] : launch.prefixArgs,
+  };
+}
+
+/**
+ * Same as `stabilizeLaunch` for a registered argv whose launcher is
+ * everything before the first of `markers` (or just argv[0]).
+ */
+export function stabilizeArgv(
+  argv: readonly string[],
+  markers: readonly string[] = ["schedule", "schedule:run"],
+  options: StableNodeOptions = {},
+): string[] {
+  const index = argv.findIndex((arg) => markers.includes(arg));
+  const split = index > 0 ? index : 1;
+  const [command = "", ...prefixArgs] = argv.slice(0, split);
+  if (!command) return [...argv];
+  const launch = stabilizeLaunch({ command, prefixArgs }, options);
+  return [launch.command, ...launch.prefixArgs, ...argv.slice(split)];
 }

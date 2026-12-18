@@ -60,6 +60,13 @@ export async function syncSchedules(
   options: {
     prune?: boolean;
     workspace?: string;
+    /**
+     * With `workspace`, also renew registered jobs of other workspaces whose
+     * launcher points into a per-patch Node/OMA folder (and, where the OS
+     * scheduler cannot be read back, every registered job). Those jobs break
+     * on the next Node or OMA upgrade regardless of workspace.
+     */
+    repairLaunchers?: boolean;
     log?: (line: string) => void;
   } = {},
 ): Promise<SyncSchedulesResult> {
@@ -76,7 +83,7 @@ export async function syncSchedules(
   // tied to `prune`: that flag also boots out OS jobs, which is far heavier
   // than removing a row that could never have run.
   const allJobs = manifest.jobs.filter(isWellFormedScheduleJob);
-  const jobs = options.workspace
+  let jobs = options.workspace
     ? allJobs.filter(
         (job) =>
           canonicalPath(job.workspace) ===
@@ -95,11 +102,21 @@ export async function syncSchedules(
       );
     }
   }
-  if (jobs.length === 0 && !options.prune) return result;
+  if (jobs.length === 0 && !options.prune && !options.repairLaunchers)
+    return result;
 
   const port = await selectAdapter();
   const osLabels = await port.listLabels();
   const osLabelSet = new Set(osLabels);
+  if (options.workspace && options.repairLaunchers) {
+    const inScope = new Set(jobs);
+    jobs = [
+      ...jobs,
+      ...allJobs.filter(
+        (job) => !inScope.has(job) && osLabelSet.has(job.osJobLabel),
+      ),
+    ];
+  }
   const staleLabels = await findStaleLabels(port, jobs, osLabelSet);
 
   for (const job of jobs) {

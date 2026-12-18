@@ -819,7 +819,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         try {
           const { syncSchedules } = await import("../../io/schedule/sync.js");
           const sched = await syncSchedules(
-            mode === "global" ? {} : { workspace: cwd },
+            mode === "global" ? {} : { workspace: cwd, repairLaunchers: true },
           );
           if (sched.synced > 0 || sched.resynced > 0) {
             ui.note(

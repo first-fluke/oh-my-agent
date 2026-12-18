@@ -96,4 +96,43 @@ describe("044 stable node in jobs", () => {
       "<string>/h/.local/share/mise/installs/node/26.13.0/bin/node</string>";
     expect(rewriteVersionedNodePaths(text, { exists: () => false })).toBe(text);
   });
+
+  it("collapses node + versioned entry to the oma shim in plist and unit files", () => {
+    const mise = "/h/.local/share/mise";
+    const exists = (p: string) =>
+      p === `${mise}/shims/node` || p === `${mise}/shims/oma`;
+    const entry = `${mise}/installs/node/26.13.0/lib/node_modules/oh-my-agent/dist/cli.js`;
+    const node = `${mise}/installs/node/26.13.0/bin/node`;
+    expect(
+      rewriteVersionedNodePaths(
+        `<array><string>${node}</string>\n  <string>${entry}</string><string>schedule</string></array>`,
+        { exists },
+      ),
+    ).toBe(`<array><string>${mise}/shims/oma</string><string>schedule</string></array>`);
+    expect(
+      rewriteVersionedNodePaths(`ExecStart="${node}" "${entry}" "serena"`, {
+        exists,
+      }),
+    ).toBe(`ExecStart="${mise}/shims/oma" "serena"`);
+  });
+
+  it("repoints the entry through the major symlink when there is no oma shim", () => {
+    const mise = "/h/.local/share/mise";
+    const script = `${mise}/installs/node/26/lib/node_modules/oh-my-agent/dist/cli.js`;
+    const exists = (p: string) => p === `${mise}/shims/node` || p === script;
+    expect(
+      rewriteVersionedNodePaths(
+        `<string>${mise}/installs/node/26.13.0/bin/node</string><string>${mise}/installs/node/26.13.0/lib/node_modules/oh-my-agent/dist/cli.js</string>`,
+        { exists },
+      ),
+    ).toBe(`<string>${mise}/shims/node</string><string>${script}</string>`);
+  });
+
+  it("re-registers Windows tasks instead of editing text", () => {
+    const repairWindows = vi.fn(() => ["task re-registered"]);
+    expect(
+      rewriteJobFiles({ homeDir: home(), platform: "win32", repairWindows }),
+    ).toEqual(["task re-registered"]);
+    expect(repairWindows).toHaveBeenCalledOnce();
+  });
 });
