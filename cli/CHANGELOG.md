@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.1...cli-v27.4.2) (2026-12-18)
+
+
+### Bug Fixes
+
+* **schedule:** resolve Node through stable paths in generated jobs ([#1173](https://github.com/first-fluke/oh-my-agent/issues/1173)) ([d5f04c1](https://github.com/first-fluke/oh-my-agent/commit/d5f04c157fde911f6acbbadc995acba4f47a529d))
+
 ## [27.4.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.0...cli-v27.4.1) (2026-12-18)
 
 
