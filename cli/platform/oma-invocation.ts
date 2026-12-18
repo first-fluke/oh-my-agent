@@ -1,6 +1,6 @@
 import { dirname, resolve } from "node:path";
 import { resolveOmaInvocation } from "../utils/oma-invocation.js";
-import { resolveStableNode, stablePathEntries } from "../utils/stable-node.js";
+import { stabilizeLaunch, stablePathEntries } from "../utils/stable-node.js";
 
 /**
  * Absolute argv that re-runs the oma currently executing: the runtime binary
@@ -17,11 +17,12 @@ export function currentOmaInvocation(
   execPath: string = process.execPath,
   script: string | undefined = process.argv[1],
 ): string[] {
-  const { command, prefixArgs } = resolveOmaInvocation(execPath, script);
-  // Never persist a per-patch Node folder: it vanishes on the next upgrade.
-  const launcher =
-    command === "oma" ? command : resolveStableNode(command).command;
-  return [launcher, ...prefixArgs.map((arg) => resolve(arg))];
+  // Never persist a per-patch Node or OMA folder: it vanishes on the next
+  // upgrade. Prefer the stable `oma` bin (shims, volta bin) over node + script.
+  const { command, prefixArgs } = stabilizeLaunch(
+    resolveOmaInvocation(execPath, script),
+  );
+  return [command, ...prefixArgs.map((arg) => resolve(arg))];
 }
 
 /** Service PATH with the pinned runtime's directory first. */

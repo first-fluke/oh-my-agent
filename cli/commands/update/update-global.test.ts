@@ -837,7 +837,7 @@ describe("update --global: _install.json lifecycle", () => {
         withNewSkills: true,
       });
       expect(syncSchedulesSpy).toHaveBeenCalledExactlyOnceWith(
-        mode === "global" ? {} : { workspace: tmpDir },
+        mode === "global" ? {} : { workspace: tmpDir, repairLaunchers: true },
       );
     },
   );

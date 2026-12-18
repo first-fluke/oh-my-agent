@@ -6,14 +6,13 @@ import {
 } from "../../utils/find-executable.js";
 import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import { isTransientPath } from "../../utils/persistent-path.js";
-import { resolveStableNode } from "../../utils/stable-node.js";
+import {
+  stabilizeArgv,
+  stabilizeLaunch,
+  stableExecutable,
+} from "../../utils/stable-node.js";
 
 export type ScheduleInvocation = ReturnType<typeof resolveOmaInvocation>;
-
-/** Swap a per-patch Node path (mise/nvm/scoop/…) for its stable entry. */
-export function stabilizeLauncher(command: string): string {
-  return command === "oma" ? command : resolveStableNode(command).command;
-}
 
 function absolute(value: string): boolean {
   return isAbsolute(value) || win32.isAbsolute(value);
@@ -25,7 +24,7 @@ function installedOma(): string | undefined {
       env: { PATH: dir, PATHEXT: process.env.PATHEXT },
     });
     if (candidate && absolute(candidate) && !isTransientPath(candidate))
-      return candidate;
+      return stableExecutable(candidate);
   }
   return undefined;
 }
@@ -41,8 +40,7 @@ export function resolveScheduleInvocation(
   registered?: readonly string[] | null,
 ): ScheduleInvocation | null {
   const current = resolveOmaInvocation();
-  if (stable(current))
-    return { ...current, command: stabilizeLauncher(current.command) };
+  if (stable(current)) return stabilizeLaunch(current);
   if (
     current.command === "oma" &&
     /(?:^|[\\/])oma(?:\.exe)?$/.test(process.execPath) &&
@@ -63,7 +61,7 @@ export function resolveScheduleInvocation(
         findExecutable(existing.command) &&
         existing.prefixArgs.every((arg) => existsSync(arg))
       )
-        return { ...existing, command: stabilizeLauncher(existing.command) };
+        return stabilizeLaunch(existing);
     }
   }
   const command = installedOma();
@@ -85,6 +83,14 @@ export function persistentScheduleCommand(command: string[]): string[] | null {
     !launcher.every((arg) => absolute(arg) && !isTransientPath(arg))
   )
     return null;
-  const [first = "", ...rest] = command;
-  return [stabilizeLauncher(first), ...rest];
+  return stabilizeArgv(command);
+}
+
+/** True when a registered argv launches through a per-patch Node/OMA folder. */
+export function hasVersionedLauncher(registered: readonly string[]): boolean {
+  const stabilized = stabilizeArgv(registered);
+  return (
+    stabilized.length !== registered.length ||
+    stabilized.some((arg, i) => arg !== registered[i])
+  );
 }

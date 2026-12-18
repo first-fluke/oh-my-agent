@@ -60,6 +60,24 @@ describe("stable Node in service invocations", () => {
     ]);
   });
 
+  it("invokes the oma shim instead of node + a versioned entry", () => {
+    writeFileSync(join(mise, "shims", "oma"), "");
+    const entry = join(
+      mise,
+      "installs",
+      "node",
+      "26.13.0",
+      "lib",
+      "node_modules",
+      "oh-my-agent",
+      "dist",
+      "cli.js",
+    );
+    expect(currentOmaInvocation(versioned, entry)).toEqual([
+      join(mise, "shims", "oma"),
+    ]);
+  });
+
   it("lists the stable dir, not the patch folder, in the service PATH", () => {
     const path = pinnedServicePath([versioned, "/x"], "/usr/bin");
     expect(path).toBe(`${join(mise, "shims")}:/usr/bin`);

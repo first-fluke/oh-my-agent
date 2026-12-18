@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   resolveStableNode,
+  stabilizeArgv,
+  stabilizeLaunch,
   stableExecutable,
+  stableOmaEntry,
   stablePathEntries,
   stablePathList,
 } from "./stable-node.js";
@@ -180,5 +183,148 @@ describe("stableExecutable", () => {
   it("keeps the binary when no shim exists", () => {
     const input = `${MISE}/installs/node/26.13.0/bin/agentmemory`;
     expect(stableExecutable(input, present())).toBe(input);
+  });
+});
+
+describe("stableOmaEntry", () => {
+  const entry = `${MISE}/installs/node/26.13.0/lib/node_modules/oh-my-agent/dist/cli.js`;
+
+  it("prefers the oma shim over node + script", () => {
+    expect(stableOmaEntry(entry, present(`${MISE}/shims/oma`))).toEqual({
+      bin: `${MISE}/shims/oma`,
+    });
+  });
+
+  it("falls back to the script behind the major symlink", () => {
+    const script = `${MISE}/installs/node/26/lib/node_modules/oh-my-agent/dist/cli.js`;
+    expect(stableOmaEntry(entry, present(script))).toEqual({ script });
+  });
+
+  it("maps the mise npm backend install to the shim", () => {
+    expect(
+      stableOmaEntry(
+        `${MISE}/installs/npm-oh-my-agent/9.1.0/lib/node_modules/oh-my-agent/dist/cli.js`,
+        present(`${MISE}/shims/oma`),
+      ),
+    ).toEqual({ bin: `${MISE}/shims/oma` });
+  });
+
+  it("maps volta and asdf installs to their bins", () => {
+    expect(
+      stableOmaEntry(
+        "/h/.volta/tools/image/packages/oh-my-agent/lib/node_modules/oh-my-agent/dist/cli.js",
+        present("/h/.volta/bin/oma"),
+      ),
+    ).toEqual({ bin: "/h/.volta/bin/oma" });
+    expect(
+      stableOmaEntry(
+        "/h/.asdf/installs/nodejs/22.1.0/lib/node_modules/oh-my-agent/dist/cli.js",
+        present("/h/.asdf/shims/oma"),
+      ),
+    ).toEqual({ bin: "/h/.asdf/shims/oma" });
+  });
+
+  it("maps a scoop install to current and a mise Windows install to its shim", () => {
+    const script =
+      "C:\\Users\\u\\scoop\\apps\\nodejs\\current\\node_modules\\oh-my-agent\\dist\\cli.js";
+    expect(
+      stableOmaEntry(
+        "C:\\Users\\u\\scoop\\apps\\nodejs\\22.1.0\\node_modules\\oh-my-agent\\dist\\cli.js",
+        present(script),
+      ),
+    ).toEqual({ script });
+    expect(
+      stableOmaEntry(
+        "C:\\Users\\u\\AppData\\Local\\mise\\installs\\node\\26.13.0\\node_modules\\oh-my-agent\\dist\\cli.js",
+        present("C:\\Users\\u\\AppData\\Local\\mise\\shims\\oma.cmd"),
+      ),
+    ).toEqual({ bin: "C:\\Users\\u\\AppData\\Local\\mise\\shims\\oma.cmd" });
+  });
+
+  it("uses the npm global oma.cmd shim instead of a hard-coded Program Files node", () => {
+    const entry =
+      "C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\oh-my-agent\\bin\\cli.js";
+    const shim = "C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd";
+    expect(stableOmaEntry(entry, present(shim))).toEqual({ bin: shim });
+    expect(
+      stabilizeLaunch(
+        {
+          command: "C:\\Program Files\\nodejs\\node.exe",
+          prefixArgs: [entry],
+        },
+        present(shim),
+      ),
+    ).toEqual({ command: shim, prefixArgs: [] });
+    // No shim yet: the launch is left as registered.
+    expect(
+      stabilizeLaunch(
+        {
+          command: "C:\\Program Files\\nodejs\\node.exe",
+          prefixArgs: [entry],
+        },
+        present(),
+      ),
+    ).toEqual({
+      command: "C:\\Program Files\\nodejs\\node.exe",
+      prefixArgs: [entry],
+    });
+  });
+
+  it("ignores source checkouts and system installs", () => {
+    expect(stableOmaEntry("/work/oh-my-agent/cli/cli.ts", present())).toEqual(
+      {},
+    );
+    expect(
+      stableOmaEntry(
+        "/usr/local/lib/node_modules/oh-my-agent/dist/cli.js",
+        present("/usr/local/bin/oma"),
+      ),
+    ).toEqual({});
+  });
+});
+
+describe("stabilizeLaunch / stabilizeArgv", () => {
+  const node = `${MISE}/installs/node/26.13.0/bin/node`;
+  const entry = `${MISE}/installs/node/26.13.0/lib/node_modules/oh-my-agent/dist/cli.js`;
+
+  it("collapses node + versioned entry to the oma shim", () => {
+    expect(
+      stabilizeLaunch(
+        { command: node, prefixArgs: [entry] },
+        present(`${MISE}/shims/node`, `${MISE}/shims/oma`),
+      ),
+    ).toEqual({ command: `${MISE}/shims/oma`, prefixArgs: [] });
+  });
+
+  it("keeps node + script through stable paths when there is no oma bin", () => {
+    const script = `${MISE}/installs/node/26/lib/node_modules/oh-my-agent/dist/cli.js`;
+    expect(
+      stabilizeLaunch(
+        { command: node, prefixArgs: [entry] },
+        present(`${MISE}/shims/node`, script),
+      ),
+    ).toEqual({ command: `${MISE}/shims/node`, prefixArgs: [script] });
+  });
+
+  it("leaves a source-mode launch alone", () => {
+    expect(
+      stabilizeLaunch(
+        { command: "/usr/local/bin/node", prefixArgs: ["/w/cli/cli.ts"] },
+        present(),
+      ),
+    ).toEqual({
+      command: "/usr/local/bin/node",
+      prefixArgs: ["/w/cli/cli.ts"],
+    });
+  });
+
+  it("stabilizes a registered argv up to the schedule marker", () => {
+    expect(
+      stabilizeArgv(
+        [node, entry, "schedule", "run", "sch_1"],
+        ["schedule", "schedule:run"],
+        present(`${MISE}/shims/oma`),
+      ),
+    ).toEqual([`${MISE}/shims/oma`, "schedule", "run", "sch_1"]);
   });
 });
