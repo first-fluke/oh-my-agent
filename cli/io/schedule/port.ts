@@ -100,13 +100,13 @@ export function isStaleScheduleCommand(
   id: string,
 ): boolean {
   if (!registered) return true;
+  // A launcher inside a per-patch Node folder dies on the next Node upgrade.
+  if (registered[0] && stabilizeLauncher(registered[0]) !== registered[0])
+    return true;
   const invocation = resolveScheduleInvocation(registered);
   if (!invocation) return false;
   const expectedTail = expectedScheduleCommand(id, invocation).slice(1);
   const tail = registered.slice(1);
-  // A launcher inside a per-patch Node folder dies on the next Node upgrade.
-  if (registered[0] && stabilizeLauncher(registered[0]) !== registered[0])
-    return true;
   return (
     tail.length !== expectedTail.length ||
     tail.some((arg, i) => arg !== expectedTail[i])
