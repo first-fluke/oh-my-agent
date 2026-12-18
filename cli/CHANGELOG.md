@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.3...cli-v27.4.4) (2026-12-18)
+
+
+### Documentation
+
+* add maintainer follow CTA to README ([e2601de](https://github.com/first-fluke/oh-my-agent/commit/e2601dead5e2dfdaf609cbc630ff3bc47a7b0e07))
+
 ## [27.4.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.2...cli-v27.4.3) (2026-12-18)
 
 
