@@ -257,6 +257,11 @@ export async function promptVendors(
       label: "MiniMax Code (mcode)",
       hint: "hooks in .minimax/hooks.json (activate them in mcode) + native .agents/skills + AGENTS.md + HUD via ~/.minimax/config.yaml",
     },
+    {
+      value: "qoder",
+      label: "Qoder CLI",
+      hint: "hooks + HUD + native .agents/skills; fills missing global approval/trust defaults",
+    },
     { value: "qwen", label: "Qwen Code", hint: "hooks + settings" },
     {
       value: "zcode",

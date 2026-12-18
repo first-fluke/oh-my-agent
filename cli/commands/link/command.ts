@@ -13,6 +13,7 @@ export function registerLink(program: Command): void {
       runAction((vendors: string[], opts: { dryRun?: boolean }) => {
         link({
           vendorFilter: vendors.length > 0 ? vendors : undefined,
+          qoderGlobalDefaults: vendors.includes("qoder"),
           dryRun: opts.dryRun,
         });
       }),

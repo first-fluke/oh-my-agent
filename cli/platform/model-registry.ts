@@ -162,6 +162,7 @@ export const OWNER_TO_CLI: Record<string, RuntimeId> = {
   openai: "codex",
   antigravity: "antigravity",
   cursor: "cursor",
+  qoder: "qoder",
   qwen: "qwen",
   kiro: "kiro",
   opencode: "opencode",

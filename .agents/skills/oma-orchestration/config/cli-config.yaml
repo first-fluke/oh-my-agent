@@ -32,6 +32,14 @@ vendors:
     response_jq: ".response"
     isolation_method: "directory"
 
+  qoder:
+    command: qodercli
+    prompt_flag: "-p"
+    output_format_flag: "--output-format"
+    output_format: "json"
+    model_flag: "--model"
+    isolation_method: "directory"
+
   qwen:
     command: qwen
     prompt_flag: "-p"

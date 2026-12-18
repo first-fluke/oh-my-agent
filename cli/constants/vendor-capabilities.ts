@@ -174,6 +174,12 @@ export const VENDOR_CAPABILITIES: Record<CliVendor, VendorCapabilities> = {
     hooks: { kind: "extension", variant: null },
     plugins: { manifest: "pi-package/package.json" },
   },
+  qoder: {
+    skills: skills("qoder", true),
+    agents: { dir: null },
+    hooks: settings("qoder"),
+    plugins: { manifest: null },
+  },
   qwen: {
     skills: skills("qwen", true),
     agents: { dir: ".qwen/agents" },

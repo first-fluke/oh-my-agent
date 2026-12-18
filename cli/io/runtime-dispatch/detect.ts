@@ -6,6 +6,7 @@ const SUPPORTED_RUNTIME_VENDORS = new Set<RuntimeVendor>([
   "codex",
   "cursor",
   "antigravity",
+  "qoder",
   "qwen",
   "grok",
   "kimi",
@@ -21,6 +22,10 @@ export function detectRuntimeVendor(
   const explicit = env.OMA_RUNTIME_VENDOR?.trim().toLowerCase();
   if (explicit && SUPPORTED_RUNTIME_VENDORS.has(explicit as RuntimeVendor)) {
     return explicit as RuntimeVendor;
+  }
+
+  if (env.QODER_SESSION_ID || env.QODER_PROJECT_DIR) {
+    return "qoder";
   }
 
   if (Object.keys(env).some((key) => key.startsWith("CLAUDE_CODE_"))) {

@@ -84,6 +84,7 @@ export function buildAgentPlanArgs(plan: AgentPlan): string[] {
       // effort is written to .codex/config.toml by setCodexProjectReasoningEffort
       break;
     }
+    case "qoder":
     case "claude": {
       args.push("--model", plan.cliModel);
       // effort is dropped (cli-session); memory is handled by Claude Code flags elsewhere

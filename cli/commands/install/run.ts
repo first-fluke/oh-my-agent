@@ -458,6 +458,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         linkResult = link({
           root: installRoot,
           vendorFilter: configuredVendors,
+          qoderGlobalDefaults: configuredVendors.includes("qoder"),
           quiet: true,
           telemetry: isTelemetryEnabled(installRoot),
           refreshSymlinks: false,

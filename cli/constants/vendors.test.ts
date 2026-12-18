@@ -48,6 +48,7 @@ describe("VENDORS", () => {
       "kimi",
       "kiro",
       "minimax",
+      "qoder",
       "qwen",
     ]);
   });

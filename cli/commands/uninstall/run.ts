@@ -18,6 +18,7 @@ import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/
 import { minimaxHome } from "../../vendors/minimax/auth.js";
 import { removeMiniMaxHooks } from "../../vendors/minimax/hooks.js";
 import { removeInstalledMiniMaxStatusline } from "../../vendors/minimax/statusline.js";
+import { hasQoderHooks, removeQoderHooks } from "../../vendors/qoder/hooks.js";
 
 export type UninstallOptions = {
   target?: "project" | "grok-bot";
@@ -531,6 +532,12 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   const isNonInteractive = explicitYes || isCi;
 
   const { omaOwned, userOwned } = buildRemovalPlan(installRoot);
+  const qoderUserScope = safeGetInstallMode() === "global";
+  const qoderInstalled = hasQoderHooks(installRoot, qoderUserScope);
+  if (qoderInstalled)
+    p.log.info(
+      "Remove OMA Qoder hooks and HUD in the active scope; custom hooks, settings and global approval/trust choices are preserved.",
+    );
 
   // Always show preview (dry-run exits here; real run shows then confirms)
   renderPreview(omaOwned, userOwned, installRoot);
@@ -540,7 +547,7 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
     return;
   }
 
-  if (omaOwned.length === 0) {
+  if (omaOwned.length === 0 && !qoderInstalled) {
     p.outro(pc.dim("Nothing to remove."));
     return;
   }
@@ -561,6 +568,13 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   // Remove oma-owned entries (install metadata lives inside
   // skills/_version.json which gets removed with the rest of the SSOT)
   applyRemoval(omaOwned);
+  try {
+    removeQoderHooks(installRoot, qoderUserScope);
+  } catch {
+    p.log.warn(
+      "Could not remove OMA Qoder wiring; its settings and files were preserved where removal was unsafe.",
+    );
+  }
 
   // Revert the Command Code status line only when oma seeded it and the user
   // never customized it (the on-disk key is deep-equal to the oma seed). A

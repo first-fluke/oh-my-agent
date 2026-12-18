@@ -10,6 +10,7 @@ export type ProbeVendor =
   | "kimi"
   | "kiro"
   | "minimax"
+  | "qoder"
   | "qwen";
 
 export const PROBE_VENDORS: ProbeVendor[] = [
@@ -20,6 +21,7 @@ export const PROBE_VENDORS: ProbeVendor[] = [
   "kimi",
   "kiro",
   "minimax",
+  "qoder",
   "qwen",
   "antigravity",
 ];
@@ -163,6 +165,21 @@ export const VENDOR_CASES: Record<ProbeVendor, VendorCase> = {
         prompt,
       },
       env: { MINIMAX_PROJECT_DIR: projectDir },
+    }),
+  },
+  qoder: {
+    promptEvent: "UserPromptSubmit",
+    expectedHookEvent: "UserPromptSubmit",
+    injectionFields: ["hookSpecificOutput.additionalContext"],
+    usesHookSpecificOutput: true,
+    build: (projectDir, vendorSid, prompt) => ({
+      input: {
+        hook_event_name: "UserPromptSubmit",
+        session_id: vendorSid,
+        cwd: projectDir,
+        prompt,
+      },
+      env: { QODER_PROJECT_DIR: projectDir, QODER_SESSION_ID: vendorSid },
     }),
   },
   qwen: {

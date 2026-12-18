@@ -150,6 +150,15 @@ export function browserMcpTargets(
     // public docs do not pin a project/user file oma may write, so the browser
     // MCP is not projected for this vendor.
     minimax: () => [],
+    qoder: () =>
+      json(
+        options.global
+          ? join(
+              process.env.QODER_CONFIG_DIR || join(home, ".qoder"),
+              "settings.json",
+            )
+          : project(".qoder/settings.json"),
+      ),
     copilot: () =>
       json(scoped(".github/mcp.json", ".copilot/mcp-config.json")).map(
         (target) => ({ ...target, entry: "copilot" }),

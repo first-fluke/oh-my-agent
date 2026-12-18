@@ -94,6 +94,13 @@ jobs:
       # spawn/stdin test that never closes the loop). Skip until fixed; Lint,
       # Build, and install.ps1 smoke still validate Windows (Typecheck is
       # OS-independent and runs on ubuntu only).
+      - name: Qoder lifecycle and isolated-home settings
+        if: matrix.os != 'windows-latest'
+        env:
+          HOME: ${{ runner.temp }}/oma-qoder-home
+          QODER_CONFIG_DIR: ${{ runner.temp }}/oma-qoder-home/.qoder
+        run: bun run --cwd cli test qoder
+
       - name: Test
         if: matrix.os != 'windows-latest'
         run: bun run test

@@ -24,9 +24,13 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
       );
       expect(typeof descriptor?.agent.presetPinnedInherit).toBe("boolean");
       expect(typeof descriptor?.agent.toolMapping).toBe("object");
-      expect(["standard", "copilot", "grok", "skip-settings-merge"]).toContain(
-        descriptor?.hooks.settingsStyle,
-      );
+      expect([
+        "standard",
+        "copilot",
+        "grok",
+        "qoder",
+        "skip-settings-merge",
+      ]).toContain(descriptor?.hooks.settingsStyle);
 
       if (descriptor?.agent.nativeVariantFallback) {
         expect(descriptor.agent.nativeVariantFallback.vendor).toBe(vendor);
@@ -65,6 +69,7 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
       "claude",
       "codex",
       "cursor",
+      "qoder",
       "qwen",
       "pi",
       "kilo",

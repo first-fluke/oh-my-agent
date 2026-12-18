@@ -47,6 +47,7 @@ export function makePromptOutput(
       }
       return JSON.stringify({ additionalContext, hookSpecificOutput });
     }
+    case "qoder":
     case "codex":
       return JSON.stringify({
         hookSpecificOutput: {
@@ -100,6 +101,7 @@ export function makeBlockOutput(vendor: Vendor, reason: string): string {
     case "commandcode":
     case "kiro":
     case "minimax":
+    case "qoder":
     case "qwen":
       return JSON.stringify({ decision: "block", reason });
     case "cursor":
@@ -175,6 +177,8 @@ export function makePostToolBlockOutput(
           additionalContext: reason,
         },
       });
+    case "qoder":
+      return makePromptOutput(vendor, reason, "PostToolUse");
     case "cursor":
       // Cursor's postToolUse feedback channel is `additional_context` only
       // (no block). Include the snake_case field its dialect documents.
@@ -209,6 +213,7 @@ export function makePreToolDenyOutput(vendor: Vendor, reason: string): string {
     case "codex":
     case "commandcode":
     case "minimax":
+    case "qoder":
     case "qwen":
       // Claude-documented PreToolUse deny shape (Codex/Qwen follow the dialect;
       // MiniMax Code reads the same Claude-compatible wire shape).
@@ -277,6 +282,7 @@ export function makePreToolContextOutput(
     case "codex":
     case "commandcode":
     case "minimax":
+    case "qoder":
     case "qwen":
       return JSON.stringify({
         systemMessage: additionalContext,
@@ -298,6 +304,14 @@ export function makePreToolOutput(
   additionalContext?: string,
 ): string {
   switch (vendor) {
+    case "qoder":
+      return JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          updatedInput,
+          ...(additionalContext ? { additionalContext } : {}),
+        },
+      });
     case "cursor":
       return JSON.stringify({
         updated_input: updatedInput,

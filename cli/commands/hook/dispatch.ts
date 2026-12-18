@@ -54,6 +54,9 @@ import kiroVariant from "../../../.agents/hooks/variants/kiro.json" with {
 import minimaxVariant from "../../../.agents/hooks/variants/minimax.json" with {
   type: "json",
 };
+import qoderVariant from "../../../.agents/hooks/variants/qoder.json" with {
+  type: "json",
+};
 import qwenVariant from "../../../.agents/hooks/variants/qwen.json" with {
   type: "json",
 };
@@ -150,6 +153,7 @@ export const VARIANT_ROUTES: Readonly<Record<VendorType, VariantJson>> = {
   kimi: kimiVariant as VariantJson,
   kiro: kiroVariant as VariantJson,
   minimax: minimaxVariant as VariantJson,
+  qoder: withLifecycleHookEvents(qoderVariant) as VariantJson,
   qwen: withQwenHookEvents(qwenVariant) as VariantJson,
 };
 

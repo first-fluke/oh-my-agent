@@ -19,6 +19,11 @@ const OMA_DOCTOR_PROBE_SIGKILL_GRACE_MS = 200;
 export const CLI_DEFINITIONS: Array<[string, string, string]> = [
   ["claude", "claude", "bun install --global @anthropic-ai/claude-code"],
   ["codex", "codex", "bun install --global @openai/codex"],
+  [
+    "qoder",
+    "qodercli",
+    "Follow instructions at https://docs.qoder.com/cli/settings",
+  ],
   ["qwen", "qwen", "bun install --global @qwen-code/qwen-code"],
   [
     "antigravity",

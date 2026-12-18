@@ -26,6 +26,7 @@ const KNOWN_VENDORS: VendorType[] = [
   "kimi",
   "kiro",
   "minimax",
+  "qoder",
   "qwen",
 ];
 

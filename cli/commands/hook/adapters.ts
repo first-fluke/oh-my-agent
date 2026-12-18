@@ -79,6 +79,7 @@ export function nativeEventToKind(
         vendor === "commandcode" ||
         vendor === "cursor" ||
         vendor === "minimax" ||
+        vendor === "qoder" ||
         vendor === "qwen" ||
         vendor === "copilot"
         ? "prompt"
@@ -227,6 +228,7 @@ export function normalizeInput(
       // "workflow done" deactivation through the central dispatch path.
       const responseText = [
         payload.prompt_response,
+        vendor === "qoder" ? payload.last_assistant_message : undefined,
         payload.response,
         payload.content,
         payload.message,
@@ -258,13 +260,16 @@ export function extractSessionId(
   vendor: Vendor,
   raw: string,
 ): string | undefined {
-  if (!raw.trim()) return undefined;
+  const fallback =
+    vendor === "qoder" ? process.env.QODER_SESSION_ID || undefined : undefined;
+  if (!raw.trim()) return fallback;
   let payload: Record<string, unknown>;
   try {
     payload = JSON.parse(raw) as Record<string, unknown>;
   } catch {
-    return undefined;
+    return fallback;
   }
+  if (!payload || typeof payload !== "object") return fallback;
   if (vendor === "antigravity" && isAgyInput(payload)) {
     const conv = agyConversationId(payload);
     if (conv) return conv;
@@ -274,7 +279,7 @@ export function extractSessionId(
     payload.session_id ??
     payload.conversationId ??
     payload.conversation_id;
-  return typeof cand === "string" && cand.length > 0 ? cand : undefined;
+  return typeof cand === "string" && cand.length > 0 ? cand : fallback;
 }
 
 // ---------------------------------------------------------------------------
@@ -329,6 +334,13 @@ function resolveCwd(vendor: Vendor, payload: Record<string, unknown>): string {
         ""
       );
     }
+    case "qoder":
+      return (
+        (typeof payload.cwd === "string" ? payload.cwd : "") ||
+        process.env.QODER_PROJECT_DIR ||
+        process.env.QODER_WORKING_DIR ||
+        ""
+      );
     case "qwen": {
       return (
         process.env.QWEN_PROJECT_DIR ||

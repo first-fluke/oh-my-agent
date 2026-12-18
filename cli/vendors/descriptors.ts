@@ -22,7 +22,7 @@ export interface NativeAgentVariantFallback {
 }
 
 export type HookSettingsStyle =
-  "standard" | "copilot" | "grok" | "skip-settings-merge";
+  "standard" | "copilot" | "grok" | "qoder" | "skip-settings-merge";
 
 export interface VendorAdapterDescriptor {
   agent: {
@@ -170,6 +170,29 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
     docs: {
       targetFile: "AGENTS.md",
       subagentSpawnInstruction: "`@agent-name` (defined in `.cursor/agents/`)",
+    },
+  },
+  qoder: {
+    agent: {
+      toolMapping: {
+        read: "Read",
+        write: "Write",
+        edit: "Edit",
+        bash: "Bash",
+        grep: "Grep",
+        glob: "Glob",
+      },
+      allowedFrontmatter: null,
+      supportsSkillsFrontmatter: true,
+      presetPinnedInherit: false,
+      nativeVariantFallback: null,
+      codeIntelligenceGrant: null,
+    },
+    hooks: { settingsStyle: "qoder" },
+    docs: {
+      targetFile: "AGENTS.md",
+      subagentSpawnInstruction:
+        "Use Qoder's native Agent tool for same-vendor subagents; cross-vendor fallback via `oma agent spawn`",
     },
   },
   qwen: {

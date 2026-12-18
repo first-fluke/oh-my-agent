@@ -1,7 +1,8 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { getVendorDescriptor } from "../vendors/descriptors.js";
+import { mergeQoderSettings } from "../vendors/qoder/settings.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
 import { ensureFeatureFlags } from "./hooks-composer/feature-flags.js";
@@ -130,20 +131,42 @@ export function installHooksFromVariant(
   //    unchanged copies recorded by OMA may be replaced or pruned; user files
   //    and legacy files without ownership evidence are preserved.
   const hooksDest = join(targetDir, variant.hookDir);
+  const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
+  const wrapper = generateOmaHookWrapper(globalHome);
+  if (variant.vendor === "qoder") {
+    try {
+      const owned =
+        lstatSync(wrapperPath).isFile() &&
+        [generateOmaHookWrapper(), wrapper].includes(
+          readFileSync(wrapperPath, "utf8"),
+        );
+      if (!owned) {
+        console.warn(
+          `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
+        );
+        return;
+      }
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    }
+  }
   // Standalone scripts have a dedicated namespace, so a legacy HUD can be
   // upgraded without overwriting an ambiguous file in the shared hook dir.
   copyHookScripts(
     sourceDir,
     join(hooksDest, "oma"),
     requiredVariantScripts(variant),
-    { ownedNamespace: true },
+    { ownedNamespace: variant.vendor !== "qoder" },
   );
 
   // 2. Write the single oma-hook wrapper (one per vendor hookDir).
-  const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
-  atomicWriteFileSync(wrapperPath, generateOmaHookWrapper(globalHome), {
-    mode: 0o755,
-  });
+  if (
+    variant.vendor !== "qoder" ||
+    !existsSync(wrapperPath) ||
+    readFileSync(wrapperPath, "utf8") !== wrapper
+  ) {
+    atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
+  }
 
   // 3. Build hook entries from events.
   const vendorDescriptor = getVendorDescriptor(variant.vendor);
@@ -200,7 +223,9 @@ export function installHooksFromVariant(
         entry = {
           hooks: [
             {
-              name: `oma-hook-${eventName}`,
+              ...(variant.vendor !== "qoder" && {
+                name: `oma-hook-${eventName}`,
+              }),
               type: "command",
               command: omaHookCmd,
               ...(variant.vendor === "codex" && {
@@ -231,6 +256,8 @@ export function installHooksFromVariant(
       type: "command",
       command: bindHome(buildHookCmd(commandVariant, variant.statusLine.hook)),
     };
+    if (variant.vendor === "qoder")
+      statusLineEntry.command = `OMA_HUD_VENDOR=qoder ${statusLineEntry.command}`;
     if (variant.statusLineKey) {
       // Qwen Code reads `ui.statusLine`; a root-level entry is ignored.
       extra[variant.statusLineKey] = { statusLine: statusLineEntry };
@@ -248,7 +275,14 @@ export function installHooksFromVariant(
         ? "skip-settings-merge"
         : (vendorDescriptor?.hooks.settingsStyle ?? "standard");
 
-  if (settingsStyle === "copilot") {
+  if (settingsStyle === "qoder") {
+    mergeQoderSettings(
+      join(targetDir, variant.settingsFile),
+      hookEntries,
+      extra,
+      safeGetInstallMode() === "global",
+    );
+  } else if (settingsStyle === "copilot") {
     // Copilot reads one flat JSON file per source. Its entries use `bash` and
     // `timeoutSec` and are not nested under `hooks[]`, unlike Claude settings.
     const copilotEntries: Record<string, unknown[]> = {};

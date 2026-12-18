@@ -23,6 +23,7 @@ description: Skill discovery, agent definitions, hooks, and package formats acro
 | MiniMax Code | Yes | — | Settings | — |
 | OpenCode | No | `.opencode/agents` | Extension | `opencode-package/package.json` |
 | Pi | Yes | — | Extension | `pi-package/package.json` |
+| Qoder CLI | Yes | — | Settings (project/local/user; preserves custom hooks/HUD) | — |
 | Qwen Code | Yes | `.qwen/agents` | Settings | `plugin.json` (Agent Plugins package) |
 | ZCode | Yes | — | — | `.zcode-plugin/plugin.json` |
 

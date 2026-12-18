@@ -172,6 +172,7 @@ export function vendorLimitTargets(
     qwen: () => [],
     // No documented, config-file limit oma can lift for MiniMax Code.
     minimax: () => [],
+    qoder: () => [],
     // The subagent cap is already 32 and background work has no deadline.
     grok: () => [],
     // Background commands have no timeout and agent steps are uncapped.
