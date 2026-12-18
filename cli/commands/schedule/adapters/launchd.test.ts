@@ -153,6 +153,31 @@ describe("LaunchdAdapter", () => {
       );
     });
 
+    it("embeds the stable mise shim, not the per-patch node folder", async () => {
+      const mise = "/fake/home/.local/share/mise";
+      await adapter.upsert({
+        ...sampleSpec,
+        command: [
+          `${mise}/installs/node/26.13.0/bin/node`,
+          "/opt/oma/cli.ts",
+          "schedule",
+          "run",
+          JOB_ID,
+        ],
+      });
+
+      const writeCall = mockFsFunctions.writeFileSync.mock.calls.find(
+        (c: unknown[]) => c[0] === PLIST_PATH,
+      ) as [string, string] | undefined;
+      const plistContent = writeCall?.[1] ?? "";
+
+      expect(plistContent).toContain(`<string>${mise}/shims/node</string>`);
+      expect(plistContent).toMatch(
+        new RegExp(`<key>PATH</key>\\s*<string>${mise}/shims:`),
+      );
+      expect(plistContent).not.toContain("26.13.0");
+    });
+
     it("calls execFileSync launchctl bootstrap with gui/<uid> and plist path", async () => {
       // bootout throws (not currently loaded), bootstrap succeeds
       mockExecFileSync.mockImplementation((file: string, args: string[]) => {

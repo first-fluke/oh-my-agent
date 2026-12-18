@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
+import { stableExecutable } from "../utils/stable-node.js";
 import type {
   MemoryServiceOptions,
   MemoryServicePresence,
@@ -70,27 +71,30 @@ export function installAgentMemoryService(
   const homeDir = args.homeDir ?? homedir();
   const platform = args.platform ?? process.platform;
   const port = parsePositivePort(args.port) ?? DEFAULT_AGENTMEMORY_PORT;
+  const executable = args.executable
+    ? stableExecutable(args.executable)
+    : undefined;
   const servicePath = agentMemoryServicePath(homeDir, platform);
   const content =
     platform === "darwin"
       ? renderLaunchdService({
           homeDir,
           port,
-          executable: args.executable,
+          executable,
           runtimePath: args.runtimePath,
         })
       : platform === "linux"
         ? renderSystemdService({
             homeDir,
             port,
-            executable: args.executable,
+            executable,
             runtimePath: args.runtimePath,
           })
         : platform === "win32"
           ? renderWindowsTaskXml({
               homeDir,
               port,
-              executable: args.executable,
+              executable,
               runtimePath: args.runtimePath,
               userId: windowsTaskUserId(),
             })

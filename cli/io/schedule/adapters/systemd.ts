@@ -21,6 +21,7 @@ import * as fs from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import { parseCommand, systemdCommand } from "../command-line.js";
+import { stablePathEntries } from "../../../utils/stable-node.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
@@ -53,7 +54,7 @@ function sanitizeUnitName(label: string): string {
  */
 function buildJobPath(binDir: string): string {
   const dirs = [
-    binDir,
+    ...stablePathEntries(binDir),
     "/usr/local/bin",
     path.join(homedir(), ".bun", "bin"),
     path.join(homedir(), ".local", "bin"),

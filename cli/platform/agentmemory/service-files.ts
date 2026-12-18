@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { stablePathList } from "../../utils/stable-node.js";
 
 /**
  * AgentMemory service-file rendering: per-platform service path resolution
@@ -28,7 +29,10 @@ export function servicePathEnvironment(
   const separator = platform === "win32" ? ";" : ":";
   const fallback = platform === "win32" ? defaults.slice(0, 2) : defaults;
   return [
-    ...new Set([...runtimePath.split(separator).filter(Boolean), ...fallback]),
+    ...new Set([
+      ...stablePathList(runtimePath.split(separator).filter(Boolean)),
+      ...fallback,
+    ]),
   ].join(separator);
 }
 
