@@ -57,14 +57,16 @@ export function pruneQoderGroups(groups: unknown[]): unknown[] {
 function mergeHooks(
   settings: Record<string, unknown>,
   entries: Record<string, unknown[]>,
-  inherited?: Record<string, unknown>,
 ): Record<string, unknown> {
   if (settings.hooks !== undefined && !isRecord(settings.hooks))
     return settings;
   const hooks = { ...(isRecord(settings.hooks) ? settings.hooks : {}) };
-  const inheritedHooks = isRecord(inherited?.hooks) ? inherited.hooks : {};
   for (const [event, additions] of Object.entries(entries)) {
-    const existing = hooks[event] ?? inheritedHooks[event] ?? [];
+    // Only this file's own arrays are pruned/appended. Hook arrays from the
+    // user or local scope are concatenated by Qoder at runtime, so inheriting
+    // them would copy machine-specific commands into this file and run them
+    // twice.
+    const existing = hooks[event] ?? [];
     if (!Array.isArray(existing)) continue;
     const groups = [...pruneQoderGroups(existing), ...additions];
     if (groups.length) hooks[event] = groups;
@@ -87,7 +89,7 @@ export function mergeQoderSettings(
   const localPath = join(dirname(path), "settings.local.json");
   const local = userScope ? {} : readSettings(localPath);
   if (!user || !local) return;
-  const after = mergeHooks(before, entries, user);
+  const after = mergeHooks(before, entries);
   const statusLine = before.statusLine ?? user.statusLine;
   if (
     isRecord(extra.statusLine) &&
@@ -101,16 +103,13 @@ export function mergeQoderSettings(
   }
   writeChanged(path, before, after);
   if (!userScope) {
-    // Local event arrays override project arrays, so append only to existing overrides.
-    const localHooks = isRecord(local.hooks) ? local.hooks : {};
-    const overrides = Object.fromEntries(
-      Object.entries(entries).filter(([event]) =>
-        Object.hasOwn(localHooks, event),
-      ),
-    );
-    const localAfter = Object.keys(overrides).length
-      ? mergeHooks(local, overrides)
-      : { ...local };
+    // Qoder concatenates hook arrays across the user/project/local scopes
+    // (every HookDefinitionArray uses mergeStrategy "concat"), so a local
+    // event array adds to rather than replaces the project hooks. Do not
+    // copy OMA entries into local: the project entries already run, and a
+    // second local copy would execute twice. Preserve local as-is and only
+    // refresh an OMA-owned statusLine entry.
+    const localAfter = { ...local };
     if (isRecord(extra.statusLine) && omaStatusLine(local.statusLine))
       localAfter.statusLine = {
         ...(local.statusLine as object),

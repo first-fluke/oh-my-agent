@@ -85,43 +85,48 @@ describe("Qoder settings coexistence", () => {
     });
   });
 
-  it("appends to local event overrides without replacing local custom choices", () => {
+  it("does not inject OMA into local overrides and preserves local custom choices", () => {
     const localPath = join(root, "project", ".qoder", "settings.local.json");
-    seed(localPath, {
+    const localSettings = {
       hooks: { Stop: [{ hooks: [orca] }] },
       statusLine: { command: "local hud" },
       permissions: { allow: ["Bash(git status)"] },
-    });
+    };
+    seed(localPath, localSettings);
     mergeQoderSettings(
       projectPath,
       { ...additions, UserPromptSubmit: [{ hooks: [oma] }] },
       { statusLine },
       false,
     );
-    const local = read(localPath);
-    expect(local.hooks.Stop).toEqual([{ hooks: [orca] }, ...additions.Stop]);
-    expect(local.hooks.UserPromptSubmit).toBeUndefined();
-    expect(local.statusLine).toEqual({ command: "local hud" });
-    expect(read(projectPath).statusLine).toBeUndefined();
+    // Local hook arrays concatenate with project hooks at runtime; OMA is not
+    // copied into local (that would run it twice), and local choices survive.
+    expect(read(localPath)).toEqual(localSettings);
+    // Project still receives the OMA entries, without the local orca hook.
+    const project = read(projectPath);
+    expect(project.hooks.Stop).toEqual([...additions.Stop]);
+    expect(project.hooks.UserPromptSubmit).toEqual([{ hooks: [oma] }]);
+    expect(JSON.stringify(project)).not.toContain("orca hook stop");
+    // A custom local HUD blocks an OMA project statusLine.
+    expect(project.statusLine).toBeUndefined();
     removeQoderSettings(localPath);
-    expect(read(localPath).hooks.Stop).toEqual([{ hooks: [orca] }]);
+    expect(read(localPath)).toEqual(localSettings);
   });
 
-  it("keeps inherited user hooks effective and does not shadow a user HUD", () => {
-    seed(userPath, {
+  it("does not copy user hooks into project settings and does not shadow a user HUD", () => {
+    const userSettings = {
       hooks: { Stop: [{ hooks: [orca] }] },
       statusLine: { command: "user hud" },
-    });
+    };
+    seed(userPath, userSettings);
     mergeQoderSettings(projectPath, additions, { statusLine }, false);
-    expect(read(projectPath).hooks.Stop).toEqual([
-      { hooks: [orca] },
-      ...additions.Stop,
-    ]);
-    expect(read(projectPath).statusLine).toBeUndefined();
-    expect(read(userPath)).toEqual({
-      hooks: { Stop: [{ hooks: [orca] }] },
-      statusLine: { command: "user hud" },
-    });
+    // User-level hooks stay in the user file and concatenate at runtime; they
+    // are not copied into the committed project settings.
+    const project = read(projectPath);
+    expect(project.hooks.Stop).toEqual([...additions.Stop]);
+    expect(JSON.stringify(project)).not.toContain("orca hook stop");
+    expect(project.statusLine).toBeUndefined();
+    expect(read(userPath)).toEqual(userSettings);
   });
 
   it("installs and removes only the OMA statusLine", () => {
