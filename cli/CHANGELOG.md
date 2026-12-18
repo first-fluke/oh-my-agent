@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.2...cli-v27.4.3) (2026-12-18)
+
+
+### Bug Fixes
+
+* **schedule:** launch oma through a stable bin and repair Windows tasks on update ([#1175](https://github.com/first-fluke/oh-my-agent/issues/1175)) ([83e5c33](https://github.com/first-fluke/oh-my-agent/commit/83e5c331611630b5fbc0c10e3e770621c5987f42))
+
 ## [27.4.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.1...cli-v27.4.2) (2026-12-18)
 
 
