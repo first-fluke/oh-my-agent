@@ -1,13 +1,13 @@
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
-import { stableExecutable } from "../utils/stable-node.js";
 import type {
   MemoryServiceOptions,
   MemoryServicePresence,
   MemoryServiceResult,
   MemoryServiceUninstallOptions,
 } from "../types/memory.js";
+import { stableExecutable } from "../utils/stable-node.js";
 import {
   defaultServiceCommandRunner,
   formatServiceCommand,
