@@ -6,8 +6,14 @@ import {
 } from "../../utils/find-executable.js";
 import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import { isTransientPath } from "../../utils/persistent-path.js";
+import { resolveStableNode } from "../../utils/stable-node.js";
 
 export type ScheduleInvocation = ReturnType<typeof resolveOmaInvocation>;
+
+/** Swap a per-patch Node path (mise/nvm/scoop/…) for its stable entry. */
+export function stabilizeLauncher(command: string): string {
+  return command === "oma" ? command : resolveStableNode(command).command;
+}
 
 function absolute(value: string): boolean {
   return isAbsolute(value) || win32.isAbsolute(value);
@@ -35,7 +41,8 @@ export function resolveScheduleInvocation(
   registered?: readonly string[] | null,
 ): ScheduleInvocation | null {
   const current = resolveOmaInvocation();
-  if (stable(current)) return current;
+  if (stable(current))
+    return { ...current, command: stabilizeLauncher(current.command) };
   if (
     current.command === "oma" &&
     /(?:^|[\\/])oma(?:\.exe)?$/.test(process.execPath) &&
@@ -56,7 +63,7 @@ export function resolveScheduleInvocation(
         findExecutable(existing.command) &&
         existing.prefixArgs.every((arg) => existsSync(arg))
       )
-        return existing;
+        return { ...existing, command: stabilizeLauncher(existing.command) };
     }
   }
   const command = installedOma();
@@ -73,8 +80,11 @@ export function persistentScheduleCommand(command: string[]): string[] | null {
     (arg) => arg === "schedule" || arg === "schedule:run",
   );
   const launcher = index > 0 ? command.slice(0, index) : command.slice(0, 1);
-  return launcher.length > 0 &&
-    launcher.every((arg) => absolute(arg) && !isTransientPath(arg))
-    ? command
-    : null;
+  if (
+    launcher.length === 0 ||
+    !launcher.every((arg) => absolute(arg) && !isTransientPath(arg))
+  )
+    return null;
+  const [first = "", ...rest] = command;
+  return [stabilizeLauncher(first), ...rest];
 }

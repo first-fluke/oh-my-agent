@@ -16,6 +16,7 @@ import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import {
   resolveScheduleInvocation,
   type ScheduleInvocation,
+  stabilizeLauncher,
 } from "./invocation.js";
 import { getRunsDir } from "./manifest.js";
 
@@ -99,6 +100,9 @@ export function isStaleScheduleCommand(
   id: string,
 ): boolean {
   if (!registered) return true;
+  // A launcher inside a per-patch Node folder dies on the next Node upgrade.
+  if (registered[0] && stabilizeLauncher(registered[0]) !== registered[0])
+    return true;
   const invocation = resolveScheduleInvocation(registered);
   if (!invocation) return false;
   const expectedTail = expectedScheduleCommand(id, invocation).slice(1);

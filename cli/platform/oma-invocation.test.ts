@@ -1,5 +1,7 @@
-import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import {
   currentOmaInvocation,
   pinnedServicePath,
@@ -40,5 +42,27 @@ describe("pinnedServicePath", () => {
       "/opt/node/bin:/usr/bin",
     );
     expect(pinnedServicePath(["oma"], "/usr/bin")).toBe("/usr/bin");
+  });
+});
+
+describe("stable Node in service invocations", () => {
+  const root = mkdtempSync(join(tmpdir(), "oma-stable-node-"));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  const mise = join(root, "mise");
+  mkdirSync(join(mise, "shims"), { recursive: true });
+  writeFileSync(join(mise, "shims", "node"), "");
+  const versioned = join(mise, "installs", "node", "26.13.0", "bin", "node");
+
+  it("replaces a per-patch mise node with the shim", () => {
+    expect(currentOmaInvocation(versioned, "bin/cli.js")).toEqual([
+      join(mise, "shims", "node"),
+      resolve("bin/cli.js"),
+    ]);
+  });
+
+  it("lists the stable dir, not the patch folder, in the service PATH", () => {
+    const path = pinnedServicePath([versioned, "/x"], "/usr/bin");
+    expect(path).toBe(`${join(mise, "shims")}:/usr/bin`);
+    expect(path).not.toContain("26.13.0");
   });
 });
