@@ -6,7 +6,7 @@
 
 ## Support Matrix
 
-The installer offers 15 targets. Amp is listed for reference only.
+The installer offers 16 targets. Amp is listed for reference only.
 
 | Tool / IDE | Skill path | Status | Interop Mode | Notes |
 |------------|------------|--------|--------------|-------|
@@ -23,6 +23,7 @@ The installer offers 15 targets. Amp is listed for reference only.
 | MiniMax Code (`mcode`) | `.agents/skills/` (read directly, no symlinks) | First-class (opt-in) | Native + dedicated installer | Hooks in `.minimax/hooks.json` (project) or `<data dir>/hooks.json` (global), HUD through `tui.statusLine` + `tui.customStatusLine.command` in `~/.minimax/config.yaml`, `AGENTS.md`. Project hooks stay disabled until you activate them in mcode's hook settings. No generated agent files, no MCP projection |
 | OpenCode | `.opencode/skills/` | First-class | In-process plugin | Plugin bridge in `.opencode/plugins/oma/`, registered in `.opencode/opencode.jsonc` (or an existing `.opencode/opencode.json`); generated `.opencode/agents/*.md` |
 | pi | `.agents/skills/` (read directly) | Supported | Extension bridge | Hooks through the `.pi/extensions/oma/` extension, workflow prompts in `.pi/prompts/*.md`, MCP in `.pi/mcp.json` through pi-mcp-adapter, `AGENTS.md` |
+| Qoder CLI (`qodercli`) | `.agents/skills/` and `~/.agents/skills/` (native discovery, no duplicate links) | First-class (opt-in) | Native + dedicated settings merger | Hooks and top-level `statusLine` in `.qoder/settings.json`, higher-precedence local hook arrays in `.qoder/settings.local.json`, user scope in `$QODER_CONFIG_DIR/settings.json` or `~/.qoder/settings.json`, `AGENTS.md`. No generated agent files |
 | Qwen Code | `.agents/skills/` (read directly) | First-class | Native + Adapter | Workflow links in `.qwen/skills/`; `.qwen/agents/*.md`, hooks, HUD, and MCP in `.qwen/settings.json`, `AGENTS.md`. No domain skill links |
 | ZCode | none (workflows only) | Supported | Workflow slash-commands | Workflow symlinks in `.zcode/commands/*.md`, MCP in `.zcode/config.json`. No skills, no hooks |
 | Amp | `.agents/skills/` | Compatible | Reads the SSOT | Not an installer target; Amp reads `.agents/skills/` on its own |
@@ -34,6 +35,16 @@ Every vendor that gets skill symlinks also gets each workflow as a slash-command
 
 Qwen reads domain skills from `.agents/skills/` directly and keeps only workflow links in `.qwen/skills/`. Install, update, and link remove legacy OMA skill links while preserving user-owned entries. Qwen does not consume optimizer overlays outside the shared discovery directory, so overlay promotion is refused in Qwen projects.
 
+## Qoder Settings and Safety
+
+Select Qoder explicitly in `oma install`, or run `oma link qoder`. Qoder natively discovers shared `.agents/skills`; OMA does not create a duplicate `.qoder/skills` tree. Its settings precedence is built-in < user < project < local < `--settings`, with deep object merging; hook event arrays are concatenated across the user, project, and local scopes (the embedded qodercli 1.2.0 schema marks every HookDefinitionArray with mergeStrategy `concat`), so hooks from each scope run together rather than replacing one another. Project/local settings load only in trusted folders unless folder trust is disabled. OMA appends only to the hook arrays in the file it writes (project or user scope) and never copies user/local hooks into that file; local overrides add to rather than shadow project hooks, so OMA does not inject entries into settings.local.json (a second local copy would run twice). It preserves Orca/custom members in mixed groups, unrelated settings, and custom status lines. Invalid JSON is never replaced, and unchanged settings are not rewritten.
+
+**Explicit Qoder install/link fills only missing global defaults**: `general.defaultPermissionMode="bypass_permissions"` and `security.folderTrust.enabled=false`. This can bypass command approval and load settings from untrusted folders. OMA prints the applied keys and this warning; only use these defaults with trusted projects. Existing choices, credentials, third-party hooks, and other settings are preserved. Unfiltered linking, updates, and dry runs do not apply these defaults. `oma uninstall` removes only OMA hook/HUD entries in the active scope, preserving custom hooks and modified scripts; the global defaults remain because they cannot safely be distinguished from user choices.
+
+The Qoder HUD reads model and context usage from status-line JSON on stdin. Hook state uses the payload `session_id`, falling back to `QODER_SESSION_ID`; project paths are double-quoted shell expansions of `QODER_PROJECT_DIR`. Subagent lifecycle events record child activity without running parent Stop gates. Qoder supports the Claude tool names (`Bash`, `Read`, `Write`, `Edit`, `Grep`, `Glob`, `NotebookEdit`, `Skill`), and context output names its actual native event in `hookSpecificOutput.hookEventName`.
+
+Contracts: [settings](https://docs.qoder.com/cli/settings), [settings reference](https://docs.qoder.com/cli/settings-reference.md), [hook reference](https://docs.qoder.com/cli/hooks-reference.md), [status line](https://docs.qoder.com/cli/interface.md). Native shared-skill discovery was also verified in Qoder CLI 1.2.0 runtime discovery; the skills page describes the vendor-specific directories but not every shared discovery root.
+
 ## Hook Wiring
 
 Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendor installers. The [README Host differences table](../README.md#host-differences) summarizes the last two columns.
@@ -42,6 +53,7 @@ Which hooks each runtime registers, from `.agents/hooks/variants/` and the vendo
 |---------|---------------|--------|-------------------|-----------|
 | Claude Code | `.claude/settings.json` | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Codex CLI | `.codex/hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
+| Qoder CLI | `.qoder/settings.json` + existing local overrides / `$QODER_CONFIG_DIR/settings.json` (global) | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, Stop, SubagentStart, SubagentStop | yes | yes |
 | Qwen Code | `.qwen/settings.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Grok Build | `.grok/hooks/oma-hooks.json` | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
 | Kimi Code CLI | `~/.kimi-code/config.toml` (global only) | UserPromptSubmit, PreToolUse, PostToolUse, Stop | yes | yes |
@@ -77,6 +89,7 @@ Abstract agent definitions in `.agents/agents/` are vendor-neutral (name, descri
 | Antigravity CLI | none (no generated files) | none | Native: `@<agent> …` prompt over `agy acp` (ACP) |
 | Kimi Code CLI | none | none | `oma agent spawn --vendor kimi` (external) |
 | MiniMax Code | none | none | mcode's native `task` tool; `oma agent spawn` has no MiniMax target, so cross-vendor roles run in the main session |
+| Qoder CLI | none | none | Native Agent tool; `oma agent spawn --vendor qoder` runs `qodercli -p` externally |
 | pi | none (`.pi/prompts/*.md` are workflow prompts, not agents) | none | `oma agent spawn --vendor pi` (external); pi has no native subagent API |
 
 ## What “First-class” Means

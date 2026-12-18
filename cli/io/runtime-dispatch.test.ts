@@ -27,6 +27,23 @@ const minimalVendorConfig = {
 };
 
 describe("detectRuntimeVendor", () => {
+  it("detects Qoder sessions and respects explicit runtime selection", () => {
+    expect(detectRuntimeVendor({ QODER_SESSION_ID: "session" })).toBe("qoder");
+    expect(detectRuntimeVendor({ QODER_PROJECT_DIR: "/project" })).toBe(
+      "qoder",
+    );
+    expect(detectRuntimeVendor({ OMA_RUNTIME_VENDOR: "qoder" })).toBe("qoder");
+    expect(
+      detectRuntimeVendor({
+        QODER_SESSION_ID: "session",
+        OMA_RUNTIME_VENDOR: "claude",
+      }),
+    ).toBe("claude");
+    expect(detectRuntimeVendor({ QODER_CONFIG_DIR: "/config" })).toBe(
+      "unknown",
+    );
+  });
+
   it("returns 'qwen' when OMA_RUNTIME_VENDOR=qwen", () => {
     expect(detectRuntimeVendor({ OMA_RUNTIME_VENDOR: "qwen" })).toBe("qwen");
   });

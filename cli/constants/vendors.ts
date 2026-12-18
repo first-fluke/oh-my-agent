@@ -25,6 +25,7 @@ export const VENDORS = [
   "kimi",
   "kiro",
   "minimax",
+  "qoder",
   "qwen",
 ] as const;
 
@@ -166,6 +167,11 @@ export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
   opencode: {
     projectPath: ".opencode/skills",
     homePath: ".opencode/skills",
+  },
+  qoder: {
+    projectPath: ".qoder/skills",
+    homePath: ".qoder/skills",
+    optIn: true,
   },
   qwen: { projectPath: ".qwen/skills", homePath: ".qwen/skills" },
 };

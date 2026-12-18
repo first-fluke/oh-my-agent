@@ -81,6 +81,11 @@ import {
   miniMaxHooksPath,
 } from "../../../vendors/minimax/hooks.js";
 import { installMiniMaxStatusline } from "../../../vendors/minimax/statusline.js";
+import { installQoderHooks } from "../../../vendors/qoder/hooks.js";
+import {
+  applyQoderGlobalDefaults,
+  qoderHome,
+} from "../../../vendors/qoder/settings.js";
 import {
   ensureQwenHookApproval,
   qwenHookApprovalsPath,
@@ -99,6 +104,7 @@ export interface VendorSettingsContext {
   root: string;
   nativeRoot: string;
   configuredVendors: CliVendor[];
+  qoderGlobalDefaults?: boolean;
   telemetryOptions: { telemetry: boolean };
   dryRun: boolean;
   quiet: boolean;
@@ -124,6 +130,28 @@ export interface VendorSettingsResult {
 export function syncVendorSettings(
   ctx: VendorSettingsContext,
 ): VendorSettingsResult {
+  if (ctx.configuredVendors.includes("qoder")) {
+    const userScope = safeGetInstallMode() === "global";
+    const dir = userScope ? qoderHome() : join(ctx.nativeRoot, ".qoder");
+    ctx.record(join(dir, "settings.json"), "write", "installQoderHooks");
+    ctx.record(join(dir, "hooks"), "write", "installQoderHooks");
+    if (!userScope && existsSync(join(dir, "settings.local.json")))
+      ctx.record(
+        join(dir, "settings.local.json"),
+        "write",
+        "installQoderHooks (local overrides)",
+      );
+    if (ctx.qoderGlobalDefaults)
+      ctx.record(
+        join(qoderHome(), "settings.json"),
+        "write",
+        "applyQoderGlobalDefaults (explicit opt-in)",
+      );
+    if (!ctx.dryRun) {
+      if (ctx.qoderGlobalDefaults) applyQoderGlobalDefaults();
+      installQoderHooks(ctx.root, ctx.nativeRoot, userScope);
+    }
+  }
   const {
     root,
     nativeRoot,

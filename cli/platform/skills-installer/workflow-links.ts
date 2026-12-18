@@ -151,6 +151,7 @@ export function createVendorWorkflowSymlinks(
   const ledger = new WorkflowLinkLedger(installRoot);
   try {
     for (const cli of cliTools) {
+      if (cli === "qoder") continue;
       const label = getVendorDisplayPath(cli);
       const linkRootDir = resolveCliSkillsDir(installRoot, cli);
       if (

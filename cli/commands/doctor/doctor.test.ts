@@ -238,14 +238,14 @@ describe("checkCLI via collectDoctorReport", () => {
 
     // Let the Promise constructors run so spawn() is called for all CLIs
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(11);
+    expect(spawnState.lastProcs).toHaveLength(12);
 
     settleProcs(0, "1.2.3\n");
     await vi.advanceTimersByTimeAsync(0);
 
     const report = await reportPromise;
 
-    expect(report.clis).toHaveLength(10);
+    expect(report.clis).toHaveLength(11);
     for (const cli of report.clis) {
       expect(cli.installed).toBe(true);
       expect(cli.version).toBe("1.2.3");
@@ -256,7 +256,7 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(11);
+    expect(spawnState.lastProcs).toHaveLength(12);
 
     settleProcs(1);
     await vi.advanceTimersByTimeAsync(0);
@@ -272,7 +272,7 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(11);
+    expect(spawnState.lastProcs).toHaveLength(12);
 
     errorProcs();
     await vi.advanceTimersByTimeAsync(0);
@@ -289,7 +289,7 @@ describe("checkCLI via collectDoctorReport", () => {
     const reportPromise = collectDoctorReport();
 
     await vi.advanceTimersByTimeAsync(0);
-    expect(spawnState.lastProcs).toHaveLength(11);
+    expect(spawnState.lastProcs).toHaveLength(12);
 
     // Advance past the longest probe timeout (serena) + 200ms SIGKILL grace
     await vi.advanceTimersByTimeAsync(SERENA_PROBE_TIMEOUT_MS + 200);

@@ -22,6 +22,7 @@ export function inferVendorFromScriptPath(scriptPath: string): Vendor | null {
   if (scriptPath.includes(`${join(".gemini", "antigravity-cli", "hooks")}`))
     return "antigravity";
   if (scriptPath.includes(`${join(".cursor", "hooks")}`)) return "cursor";
+  if (scriptPath.includes(`${join(".qoder", "hooks")}`)) return "qoder";
   if (scriptPath.includes(`${join(".qwen", "hooks")}`)) return "qwen";
   if (scriptPath.includes(`${join(".claude", "hooks")}`)) return "claude";
   if (scriptPath.includes(`${join(".codex", "hooks")}`)) return "codex";
@@ -54,6 +55,12 @@ export function detectVendorFromInput(
   const event = input.hook_event_name as string | undefined;
   const hookEventName = input.hookEventName as string | undefined;
   const env = process.env;
+  if (
+    inferVendorFromScriptPath(scriptPath) === "qoder" ||
+    env.QODER_SESSION_ID ||
+    env.QODER_PROJECT_DIR
+  )
+    return "qoder";
   // Codex sends snake_case session_id; Claude sends camelCase sessionId.
   const codexSessionShape = "session_id" in input && !("sessionId" in input);
 
@@ -127,6 +134,13 @@ export function getProjectDir(
         process.env.GEMINI_PROJECT_DIR ||
         process.cwd();
       break;
+    case "qoder":
+      dir =
+        (input.cwd as string) ||
+        process.env.QODER_PROJECT_DIR ||
+        process.env.QODER_WORKING_DIR ||
+        process.cwd();
+      break;
     case "qwen":
       dir = process.env.QWEN_PROJECT_DIR || process.cwd();
       break;
@@ -175,6 +189,8 @@ export function getHookDir(vendor: Vendor): string {
       // agy has no project hook dir — its `.agents/hooks.json` runs handlers
       // straight from the SSOT core dir, where filter-test-output.sh lives.
       return ".agents/hooks/core";
+    case "qoder":
+      return ".qoder/hooks";
     case "qwen":
       return ".qwen/hooks";
     case "grok":

@@ -30,6 +30,7 @@ beforeEach(() => {
     "KIMI_CODE_HOME",
     "XDG_CONFIG_HOME",
     "CODEX_HOME",
+    "QODER_CONFIG_DIR",
   ])
     vi.stubEnv(key, "");
 });
@@ -77,6 +78,12 @@ const cases = [
     vendor: "cursor",
     project: ".cursor/mcp.json",
     global: ".cursor/mcp.json",
+    keys: ["mcpServers"],
+  },
+  {
+    vendor: "qoder",
+    project: ".qoder/settings.json",
+    global: ".qoder/settings.json",
     keys: ["mcpServers"],
   },
   {

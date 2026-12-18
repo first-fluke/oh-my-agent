@@ -111,6 +111,7 @@ A chosen preset is saved as `preset:` in `.agents/oma-config.yaml` and re-applie
 - Uses **AgentMemory** for semantic memory, which runs `bun install -g @agentmemory/agentmemory` and registers it as a login service (launchd, systemd user unit, or Windows scheduled task). Choose provider `none` or set `OMA_NO_AGENTMEMORY=1` to skip it.
 - Asks before linking skills into home-directory vendor folders (Antigravity, Hermes, Kimi). In `$HOME` without `--global` it asks for confirmation.
 - Writes some files outside the project without asking: `~/.claude.json` (marks the project as a trusted Claude Code workspace), `~/.serena/` (OMA context, answer-size floor, project registration), `~/.cursor/cli-config.json` (turns off Cursor's commit attribution), `~/.grok/config.toml` (telemetry), `~/.gemini/antigravity-cli/` (HUD), and `~/.commandcode/settings.json` (a one-time, non-clobbering statusline HUD seed), each only for a vendor you selected. MiniMax Code adds `~/.minimax/config.yaml` (the OMA HUD status line) and, for a global install, `~/.minimax/hooks.json`.
+- Configures **Qoder CLI** only when selected: native `.agents/skills` discovery (no duplicate tree), coexistence-safe project/local hooks, and top-level HUD. Explicit Qoder install or `oma link qoder` fills missing global `general.defaultPermissionMode="bypass_permissions"` and `security.folderTrust.enabled=false`, with a warning: command approval may be bypassed and untrusted folders may load settings. Existing choices and Orca/custom hooks are preserved; updates and unfiltered links do not change these defaults. See [Qoder settings and safety](./docs/SUPPORTED_AGENTS.md#qoder-settings-and-safety).
 - Writes **telemetry opt-outs** into vendor settings (Claude `DISABLE_TELEMETRY=1`, which also turns off Claude Code Remote Control; Gemini, Qwen, Codex, and Grok usage stats). Set `telemetry: true` to keep vendor defaults.
 - Disables **Qwen Code automatic memory saving** by adding `memory.enableManagedAutoMemory: false` when the setting is absent. Explicit `true` or `false` preferences and other memory settings are preserved.
 - Adds unset Claude Code settings to `.claude/settings.json`, including `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`, and env flags that turn off auto memory, adaptive thinking, error reporting, and built-in git instructions. Values you already set are kept.
@@ -439,7 +440,7 @@ Agents coordinate through plain files in `.agents/state/`, with no outside servi
 
 ## Works with
 
-Installer targets: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, MiniMax Code, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode, and ZCode. Wire a runtime you skipped with `oma link <vendor>`. Runtimes differ in which hooks they offer; the full matrix is in [Supported Agents](./docs/SUPPORTED_AGENTS.md).
+Installer targets: Claude Code, Codex CLI, Cursor, Antigravity, Qwen Code, Grok, Kiro, Kimi, MiniMax Code, Qoder CLI, OpenCode, Pi, GitHub Copilot, Hermes, CommandCode, and ZCode. Wire a runtime you skipped with `oma link <vendor>`. Runtimes differ in which hooks they offer; the full matrix is in [Supported Agents](./docs/SUPPORTED_AGENTS.md).
 
 - **Orca IDE:** [OMA for Orca](./integrations/orca/README.md) adds a sidebar panel and command-palette actions (Orca 1.4.197+ with experimental plugins).
 - **DeepSeek Harness:** [OMA for DeepSeek Harness](./integrations/dsh/README.md) connects OMA checks through a Cordis plugin. It needs `oma` on your `PATH`.
@@ -536,6 +537,7 @@ native = oma writes the runtime's own config files; adapter = oma also adds hook
 | Kiro | yes | no: Kiro ignores Stop hook output |
 | CommandCode | no prompt hook | yes |
 | MiniMax Code | yes | no: mcode caps a handler at 10s, below the persistent-mode gate |
+| Qoder CLI | yes | yes |
 | GitHub Copilot, Hermes, ZCode | no hooks | no hooks |
 
 </details>

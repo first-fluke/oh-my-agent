@@ -39,6 +39,7 @@ const VENDOR_DIRS = [
   "claude",
   "codex",
   "cursor",
+  "qoder",
   "qwen",
   "kiro",
   "gemini",

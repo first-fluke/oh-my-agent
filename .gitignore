@@ -36,6 +36,7 @@ docs/generated/
 .claude/
 .codex/
 .qwen/
+.qoder/
 .kiro/
 .commandcode/
 .kimi-code/

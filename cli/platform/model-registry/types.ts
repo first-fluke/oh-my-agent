@@ -10,6 +10,7 @@ export const MODEL_OWNER_CLIS = [
   "codex",
   "cursor",
   "antigravity",
+  "qoder",
   "qwen",
   "kiro",
   "kimi",

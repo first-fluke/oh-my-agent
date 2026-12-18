@@ -31,6 +31,7 @@ const VENDOR_ROOTS: Record<CliVendor, string[]> = {
   minimax: [".minimax"],
   opencode: [".opencode"],
   pi: [".pi"],
+  qoder: [".qoder"],
   qwen: [".qwen"],
   zcode: [".zcode"],
 };

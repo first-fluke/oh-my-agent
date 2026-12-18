@@ -53,6 +53,7 @@ describe("readVendorsFromConfig", () => {
     "minimax",
     "opencode",
     "pi",
+    "qoder",
     "qwen",
     "zcode",
   ];

@@ -173,6 +173,7 @@ export function vendorAutoUpdateTargets(
     // MiniMax Code updates through its own CLI entry points; the public docs
     // name no config-file opt-out, so oma writes nothing.
     minimax: () => [],
+    qoder: () => [],
     pi: () => [],
     commandcode: () => [],
     // No documented opt-out.

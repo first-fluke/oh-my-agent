@@ -81,6 +81,7 @@ export interface LinkOptions {
    * `ALL_CLI_VENDORS`.
    */
   vendorFilter?: string[];
+  qoderGlobalDefaults?: boolean;
 
   /**
    * Suppress decorative stdout (`● Linking vendors:` header, per-vendor
@@ -540,6 +541,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     readFileSync(codexHooksPath, "utf-8") !== codexHooksBefore;
 
   const { agyInstalled, agySkipReason, hostTrust } = syncVendorSettings({
+    qoderGlobalDefaults: opts.qoderGlobalDefaults === true,
     root,
     nativeRoot,
     configuredVendors,

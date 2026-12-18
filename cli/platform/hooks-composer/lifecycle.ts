@@ -2,6 +2,7 @@ import type { HookEvent, HookVariant } from "./variant-types.js";
 
 const LIFECYCLE_EVENTS: Readonly<Record<string, readonly string[]>> = {
   claude: ["SubagentStart", "SubagentStop"],
+  qoder: ["SubagentStart", "SubagentStop"],
   codex: ["SubagentStart", "SubagentStop"],
   copilot: ["subagentStart", "subagentStop"],
 };

@@ -41,7 +41,7 @@ interface StatuslineStdin {
   cwd?: string;
   /** Claude / Qwen: the session the statusline is drawn for. */
   session_id?: string;
-  model?: { id?: string; display_name?: string };
+  model?: string | { id?: string; display_name?: string; name?: string };
   context_window?: {
     context_window_size?: number;
     used_percentage?: number;
@@ -181,17 +181,23 @@ export function getActiveWorkflow(
 }
 
 function statuslineSessionId(input: StatuslineStdin): string | undefined {
-  const id = input.session_id ?? input.conversation_id;
+  const id =
+    input.session_id ??
+    input.conversation_id ??
+    (process.env.OMA_HUD_VENDOR === "qoder"
+      ? process.env.QODER_SESSION_ID
+      : undefined);
   return typeof id === "string" && id.trim() ? id : undefined;
 }
 
 // ── Model Name Shortener ──────────────────────────────────────
 
-export function shortModel(model?: {
-  id?: string;
-  display_name?: string;
-}): string {
-  const name = model?.display_name || model?.id || "";
+export function shortModel(model?: StatuslineStdin["model"]): string {
+  const value =
+    typeof model === "string"
+      ? model
+      : model?.display_name || model?.name || model?.id;
+  const name = typeof value === "string" ? value : "";
   if (!name) return "";
   // Claude: "Claude Opus 4.6 (1M context)" → "Opus 4.6"
   const claude = name.match(/(Opus|Sonnet|Haiku)[\s.]*([\d.]*)/i);
@@ -246,6 +252,11 @@ function formatTokens(n: number): string {
 
 export function buildClaudeStatusline(input: StatuslineStdin): string {
   const projectDir =
+    (process.env.OMA_HUD_VENDOR === "qoder"
+      ? input.cwd ||
+        process.env.QODER_PROJECT_DIR ||
+        process.env.QODER_WORKING_DIR
+      : undefined) ||
     process.env.CLAUDE_PROJECT_DIR ||
     process.env.QWEN_PROJECT_DIR ||
     input.workspace?.project_dir ||
@@ -266,7 +277,7 @@ export function buildClaudeStatusline(input: StatuslineStdin): string {
 
   // 3. Context %
   const ctxPct = input.context_window?.used_percentage;
-  if (ctxPct != null) {
+  if (typeof ctxPct === "number" && Number.isFinite(ctxPct)) {
     parts.push(colorByThreshold(ctxPct, `ctx:${Math.round(ctxPct)}%`));
   }
 

@@ -104,6 +104,7 @@ const BUILT_IN_MODEL_FLAG: Record<string, string> = {
   kiro: "--model",
   opencode: "-m",
   pi: "--model",
+  qoder: "--model",
   qwen: "-m",
 };
 
