@@ -35,6 +35,8 @@ interface LayoutContext {
   version: string;
 }
 
+const VERSION = String.raw`(v?\d+\.\d+[^/]*)`;
+
 interface Manager {
   pattern: RegExp;
   /** Dir of launcher binaries that survive upgrades (shims). */
