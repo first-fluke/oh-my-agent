@@ -13,6 +13,7 @@ import {
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
 import { serenaTransportMode } from "../../utils/config.js";
+import { stabilizeLaunch } from "../../utils/stable-node.js";
 
 export interface DartCheckOptions {
   project: string;
@@ -112,10 +113,15 @@ export function installDartCheckLauncher(
     throw new Error("Use oma serena check directly on Windows");
   if (!entrypoint) throw new Error("OMA entrypoint was not found");
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
+  // The launcher outlives this process: never bake a per-patch Node or OMA path.
+  const launch = stabilizeLaunch({
+    command: runtime,
+    prefixArgs: [realpathSync(entrypoint)],
+  });
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(
     path,
-    `#!/bin/sh\nexec ${quote(runtime)} ${quote(realpathSync(entrypoint))} serena check "$@"\n`,
+    `#!/bin/sh\nexec ${[launch.command, ...launch.prefixArgs].map(quote).join(" ")} serena check "$@"\n`,
   );
   chmodSync(path, 0o755);
   return path;

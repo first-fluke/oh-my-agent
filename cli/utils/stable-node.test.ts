@@ -241,6 +241,35 @@ describe("stableOmaEntry", () => {
     ).toEqual({ bin: "C:\\Users\\u\\AppData\\Local\\mise\\shims\\oma.cmd" });
   });
 
+  it("uses the npm global oma.cmd shim instead of a hard-coded Program Files node", () => {
+    const entry =
+      "C:\\Users\\u\\AppData\\Roaming\\npm\\node_modules\\oh-my-agent\\bin\\cli.js";
+    const shim = "C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd";
+    expect(stableOmaEntry(entry, present(shim))).toEqual({ bin: shim });
+    expect(
+      stabilizeLaunch(
+        {
+          command: "C:\\Program Files\\nodejs\\node.exe",
+          prefixArgs: [entry],
+        },
+        present(shim),
+      ),
+    ).toEqual({ command: shim, prefixArgs: [] });
+    // No shim yet: the launch is left as registered.
+    expect(
+      stabilizeLaunch(
+        {
+          command: "C:\\Program Files\\nodejs\\node.exe",
+          prefixArgs: [entry],
+        },
+        present(),
+      ),
+    ).toEqual({
+      command: "C:\\Program Files\\nodejs\\node.exe",
+      prefixArgs: [entry],
+    });
+  });
+
   it("ignores source checkouts and system installs", () => {
     expect(stableOmaEntry("/work/oh-my-agent/cli/cli.ts", present())).toEqual(
       {},

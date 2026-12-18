@@ -283,6 +283,27 @@ export function isVersionedOmaEntry(entry: string): boolean {
 }
 
 /**
+ * Windows npm global install: `<prefix>\\node_modules\\oh-my-agent\\…`. The
+ * prefix holds the `oma.cmd` shim, which finds Node through PATH, so a task
+ * need not hard-code a Node install (e.g. `C:\\Program Files\\nodejs`).
+ */
+function windowsNpmGlobalBin(
+  entry: string,
+  exists: (path: string) => boolean,
+): { bin?: string } {
+  if (!isWindowsPath(entry)) return {};
+  const match = /^(.*)\/node_modules\/oh-my-agent(?:\/.*)?$/i.exec(
+    entry.replace(/\\/g, "/"),
+  );
+  if (!match) return {};
+  for (const name of ["oma.cmd", "oma.exe"]) {
+    const bin = render(`${match[1]}/${name}`, true);
+    if (exists(bin)) return { bin };
+  }
+  return {};
+}
+
+/**
  * Stable way to start the oma CLI whose entry script is `entry`.
  *
  * `bin` is a launcher that survives Node and OMA upgrades (mise / asdf /
@@ -297,9 +318,9 @@ export function stableOmaEntry(
   options: StableNodeOptions = {},
 ): { bin?: string; script?: string } {
   const exists = options.exists ?? existsSync;
-  if (!isVersionedOmaEntry(entry)) return {};
   const parsed = parse(entry);
-  if (!parsed) return {};
+  if (!parsed) return windowsNpmGlobalBin(entry, exists);
+  if (!isVersionedOmaEntry(entry)) return {};
   const { manager, ctx, win, rest } = parsed;
   const names = win ? ["oma.exe", "oma.cmd", "oma"] : ["oma"];
   const shimDir = manager.shims?.(ctx);

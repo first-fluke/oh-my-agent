@@ -76,6 +76,17 @@ describe("Serena daemon cleanup schedule", () => {
     );
   });
 
+  it("runs the Windows task through the stable oma shim, with no node path", () => {
+    const xml = renderDaemonGcWindowsTaskXml([
+      "C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd",
+    ]);
+    expect(xml).toContain(
+      "<Command>C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd</Command>",
+    );
+    expect(xml).toContain("serena daemon gc --quiet</Arguments>");
+    expect(xml).not.toContain("node.exe");
+  });
+
   it("falls back to a PATH lookup when the entry script is unknown", () => {
     expect(renderDaemonGcSystemdService(homeDir, ["oma"])).toContain(
       `ExecStart=/usr/bin/env "oma" "--oma-home" ${JSON.stringify(home)} "serena" "daemon" "gc" "--quiet"`,
