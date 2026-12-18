@@ -56,7 +56,7 @@ vi.mock("../../io/git-recommended.js", () => ({
   maybeApplyRecommendedGitConfig: vi.fn(),
 }));
 vi.mock("../../io/git-hooks.js", () => ({
-  ensureCoAuthorGuardHook: vi.fn(),
+  ensureCoAuthorGuardHook: vi.fn(() => ({ status: "skipped" })),
   OMA_HOOKS_DIR: ".agents/git-hooks",
 }));
 vi.mock("../../platform/provider-mcp.js", () => ({
