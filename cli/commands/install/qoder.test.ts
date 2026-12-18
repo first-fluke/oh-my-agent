@@ -65,7 +65,8 @@ vi.mock("../../platform/provider-mcp.js", () => ({
 vi.mock("../../vendors/browser-mcp.js", () => ({ syncBrowserMcp: () => [] }));
 vi.mock("../../vendors/aside.js", () => ({ ensureAsideInstalled: vi.fn() }));
 vi.mock("../../vendors/ego.js", () => ({ reportEgoStatus: vi.fn() }));
-vi.mock("../../utils/providers.js", () => ({
+vi.mock("../../utils/providers.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/providers.js")>()),
   loadProviders: () => ({
     code_intelligence: "gortex",
     semantic_memory: "none",
