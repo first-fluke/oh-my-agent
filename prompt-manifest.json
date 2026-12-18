@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.3.0",
-  "releaseDate": "2026-12-17T07:04:58.375Z",
+  "releaseDate": "2026-12-18T03:48:56.220Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -151,8 +151,8 @@
     },
     {
       "path": ".agents/hooks/core/constants.ts",
-      "sha256": "e9d8daf06f39a44bc11f0eacf4065666f014e298d3756682fb9920b58fd9d3aa",
-      "size": 2510
+      "sha256": "bc6db59e9c9f6c33b7c6d9dc97c6f97c6d4a8c68700f0eb5424bf1a3d0f20b23",
+      "size": 2521
     },
     {
       "path": ".agents/hooks/core/event-contract.ts",
@@ -176,8 +176,8 @@
     },
     {
       "path": ".agents/hooks/core/hook-output.ts",
-      "sha256": "339f10285f6735158f4154b8d36683b53043ddc8d2e6fa539aec2e190d04bbeb",
-      "size": 14004
+      "sha256": "30cda87aa5b4ac7e86bea2f8425c1604a8fe3d02f97890a53a288e9646fcc365",
+      "size": 14381
     },
     {
       "path": ".agents/hooks/core/hud-minimax.ts",
@@ -186,8 +186,8 @@
     },
     {
       "path": ".agents/hooks/core/hud.ts",
-      "sha256": "73fae4f29869b41a4186e58267a0790327d99a939466c528dcc7e41e08475a7e",
-      "size": 13121
+      "sha256": "f0ab7555550c8bd51a4542a65e8dc5c9ddeaed5ee49869b8f92f576c301f4152",
+      "size": 13559
     },
     {
       "path": ".agents/hooks/core/inject-log.ts",
@@ -306,13 +306,13 @@
     },
     {
       "path": ".agents/hooks/core/vendor-detect.ts",
-      "sha256": "f82c0650156057bb12bafb1bf7e4d35cba45639bd099a53514566967de2101ff",
-      "size": 7765
+      "sha256": "fd84d41fc0e66317ec598b0706a34954732bdb53adae46442c4d483ce4e7219b",
+      "size": 8208
     },
     {
       "path": ".agents/hooks/core/vendor-renderer.ts",
-      "sha256": "ed545d3b4dca107cb35f7d56ad31d1d2eccd30e72ff9757dda49bb6967cf4f45",
-      "size": 4775
+      "sha256": "c30d201333d72b021a8f7c81949ea3f631f310bc8638d14924545e6f945d4c3a",
+      "size": 4793
     },
     {
       "path": ".agents/hooks/variants/antigravity.json",
@@ -356,8 +356,8 @@
     },
     {
       "path": ".agents/hooks/variants/hook-variant.schema.json",
-      "sha256": "fcd8286c01d72cfdc08f52a07e3e36d5a6b4d9b3e1c721d9a6569c620f4a9926",
-      "size": 7282
+      "sha256": "45a0ef1ea7f6b1d43ba364504f155097f0eb213ff44021be24cb198e9b0e22a2",
+      "size": 7299
     },
     {
       "path": ".agents/hooks/variants/kimi.json",
@@ -393,6 +393,11 @@
       "path": ".agents/hooks/variants/pi/index.ts",
       "sha256": "1985090754d9c82ab4e7d83090fb7b32a70b5819fd24cc44301a6a47bd54a019",
       "size": 11862
+    },
+    {
+      "path": ".agents/hooks/variants/qoder.json",
+      "sha256": "58256228de3d65381ed5fa470dacb06d041992a97b0abcc5999a21dddbdbdc88",
+      "size": 1286
     },
     {
       "path": ".agents/hooks/variants/qwen.json",
@@ -1521,8 +1526,8 @@
     },
     {
       "path": ".agents/skills/oma-orchestration/config/cli-config.yaml",
-      "sha256": "70c155d42d21cb086b916a6bbbaa2b7586321ee93534f0ad2e58bf3371122f1b",
-      "size": 3406
+      "sha256": "ae79c3c22ba0e4b1b07e8c068182da2686ed459e26d1cc627189ba633a56faa2",
+      "size": 3588
     },
     {
       "path": ".agents/skills/oma-orchestration/resources/memory-schema.md",
@@ -2236,6 +2241,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 445
+    "totalFiles": 446
   }
 }
