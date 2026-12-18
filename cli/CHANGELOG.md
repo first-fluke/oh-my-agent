@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.0...cli-v27.4.1) (2026-12-18)
+
+
+### Documentation
+
+* say contributions instead of commits in the tagline ([#1169](https://github.com/first-fluke/oh-my-agent/issues/1169)) ([85e6a0c](https://github.com/first-fluke/oh-my-agent/commit/85e6a0c589276002fed85f069281dd8ea6c54ede))
+
 ## [27.4.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.3.0...cli-v27.4.0) (2026-12-18)
 
 
