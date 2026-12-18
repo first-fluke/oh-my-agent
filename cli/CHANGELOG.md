@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.3.0...cli-v27.4.0) (2026-12-18)
+
+
+### Features
+
+* **cli:** add Qoder CLI vendor support ([#1166](https://github.com/first-fluke/oh-my-agent/issues/1166)) ([8004de7](https://github.com/first-fluke/oh-my-agent/commit/8004de7375badfc40f71c452ba8aa8171008cf81))
+
 ## [27.3.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.2.0...cli-v27.3.0) (2026-12-17)
 
 
