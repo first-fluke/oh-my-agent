@@ -3,8 +3,8 @@ import {
   resolveStableNode,
   stabilizeArgv,
   stabilizeLaunch,
-  stableOmaEntry,
   stableExecutable,
+  stableOmaEntry,
   stablePathEntries,
   stablePathList,
 } from "./stable-node.js";
@@ -242,7 +242,9 @@ describe("stableOmaEntry", () => {
   });
 
   it("ignores source checkouts and system installs", () => {
-    expect(stableOmaEntry("/work/oh-my-agent/cli/cli.ts", present())).toEqual({});
+    expect(stableOmaEntry("/work/oh-my-agent/cli/cli.ts", present())).toEqual(
+      {},
+    );
     expect(
       stableOmaEntry(
         "/usr/local/lib/node_modules/oh-my-agent/dist/cli.js",
@@ -281,7 +283,10 @@ describe("stabilizeLaunch / stabilizeArgv", () => {
         { command: "/usr/local/bin/node", prefixArgs: ["/w/cli/cli.ts"] },
         present(),
       ),
-    ).toEqual({ command: "/usr/local/bin/node", prefixArgs: ["/w/cli/cli.ts"] });
+    ).toEqual({
+      command: "/usr/local/bin/node",
+      prefixArgs: ["/w/cli/cli.ts"],
+    });
   });
 
   it("stabilizes a registered argv up to the schedule marker", () => {

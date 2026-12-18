@@ -108,7 +108,9 @@ describe("044 stable node in jobs", () => {
         `<array><string>${node}</string>\n  <string>${entry}</string><string>schedule</string></array>`,
         { exists },
       ),
-    ).toBe(`<array><string>${mise}/shims/oma</string><string>schedule</string></array>`);
+    ).toBe(
+      `<array><string>${mise}/shims/oma</string><string>schedule</string></array>`,
+    );
     expect(
       rewriteVersionedNodePaths(`ExecStart="${node}" "${entry}" "serena"`, {
         exists,

@@ -21,27 +21,28 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import {
+  daemonGcServicePath,
+  ensureSerenaDaemonGcService,
+} from "../../platform/serena-daemon-gc-service.js";
+import {
+  renderSerenaReaperWindowsTaskXml,
+  serenaReaperServicePath,
+} from "../../platform/serena-reaper/service-files.js";
+import { installSerenaReaperService } from "../../platform/serena-reaper-service.js";
+import {
   isVersionedOmaEntry,
   type StableNodeOptions,
   stableExecutable,
   stableOmaEntry,
   stablePathEntries,
 } from "../../utils/stable-node.js";
-import {
-  daemonGcServicePath,
-  ensureSerenaDaemonGcService,
-} from "../../platform/serena-daemon-gc-service.js";
-import { installSerenaReaperService } from "../../platform/serena-reaper-service.js";
-import {
-  renderSerenaReaperWindowsTaskXml,
-  serenaReaperServicePath,
-} from "../../platform/serena-reaper/service-files.js";
 import type { Migration } from "./index.js";
 
 const PATH_TOKEN = /(?:\/[^\s"'<>:=;]+)+/g;
 // `<string>node</string><string>script</string>` (launchd) and
 // `"node" "script"` (systemd ExecStart): a launcher plus its entry script.
-const PLIST_PAIR = /<string>(\/[^<]+)<\/string>(\s*)<string>(\/[^<]+)<\/string>/g;
+const PLIST_PAIR =
+  /<string>(\/[^<]+)<\/string>(\s*)<string>(\/[^<]+)<\/string>/g;
 const QUOTED_PAIR = /"(\/[^"]+)"(\s+)"(\/[^"]+)"/g;
 
 /**
@@ -53,7 +54,14 @@ export function rewriteVersionedNodePaths(
   text: string,
   options: StableNodeOptions = {},
 ): string {
-  const collapse = (whole: string, _node: string, _gap: string, entry: string, open: string, close: string) => {
+  const collapse = (
+    whole: string,
+    _node: string,
+    _gap: string,
+    entry: string,
+    open: string,
+    close: string,
+  ) => {
     const { bin } = stableOmaEntry(entry, options);
     return bin ? `${open}${bin}${close}` : whole;
   };
@@ -142,7 +150,9 @@ function repairWindowsTasks(homeDir: string): string[] {
   const gcFile = daemonGcServicePath(homeDir, "win32");
   if (gcFile && existsSync(gcFile)) {
     if (ensureSerenaDaemonGcService({ homeDir, platform: "win32" }))
-      actions.push(`${gcFile} (verified or re-registered with a stable launcher)`);
+      actions.push(
+        `${gcFile} (verified or re-registered with a stable launcher)`,
+      );
   }
   return actions;
 }
