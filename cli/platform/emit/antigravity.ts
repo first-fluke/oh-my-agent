@@ -234,7 +234,7 @@ function buildReadme(
 ): string {
   return `# oh-my-agent for Antigravity
 
-**Ship 400+ commits a day.** oh-my-agent turns Antigravity into a team: a planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
+**Ship 400+ contributions a day.** oh-my-agent turns Antigravity into a team: a planner splits the work, engineers build in parallel, a reviewer checks the result, and a debugger fixes the root cause.
 
 This plugin bundles ${skillCount} skills, ${agentCount} specialist agents, and ${ruleCount} scoped rules. Skills load on demand (\`/<skill-name>\`), so the rest stay out of your context.
 
