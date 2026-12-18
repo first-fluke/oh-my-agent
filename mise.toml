@@ -8,7 +8,7 @@ task.auto_infer = ["node"]
 
 [tools]
 bun = "1.4.5"
-node = "26.15.1"
+node = "26"
 hk = "2.17.0"
 
 [tasks.hooks]
