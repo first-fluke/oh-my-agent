@@ -38,6 +38,7 @@ def finish(row: dict) -> str:
 
 
 def main() -> None:
+    sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     print("| Task | Start (UTC) | Finish (UTC) | Sessions | Turns | Wall s | Cost USD | Tokens in / out | Criteria | Checks | Inputs | Deps | Contract lines | Repro lines |")
     print("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     totals = {"sessions": 0, "turns": 0, "wall": 0.0, "cost": 0.0, "in": 0, "out": 0, "json": 0, "repro": 0}

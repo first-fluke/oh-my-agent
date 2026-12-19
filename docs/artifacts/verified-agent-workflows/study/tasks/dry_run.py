@@ -81,6 +81,7 @@ def summarise(result: dict) -> dict:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ids", nargs="*")
     parser.add_argument("--out", type=Path, required=True)

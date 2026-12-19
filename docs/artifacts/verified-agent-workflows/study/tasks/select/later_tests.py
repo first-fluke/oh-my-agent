@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""Test files for induction N (DESIGN.md §3.4), taken mechanically from a non-selected candidate.
+"""Test files for induction N (DESIGN.md section 3.4, Amendment 9), taken mechanically.
 
-Reads the counting selection run's `selection-candidates` and `selection-verified-*`
-artifacts (CI only; nobody opens them by hand), drops every candidate whose base
-commit is a selected task's base (`tasks/manifest.public.json`), keeps candidates
-that passed fail-before/pass-after on every runner, and takes the newest remaining
-one per repository slot. For that candidate it writes only:
+For each named task, reads the counting selection run's `selection-candidates` and
+`selection-verified-*` artifacts (CI only; nobody opens them by hand), finds the task's
+own candidate by its base commit, and takes the nearest *later* candidate in the same
+repository that passed fail-before/pass-after on every runner, whether or not it was
+selected. "Nearest later" is the oldest candidate newer than the task's own. For it,
+this writes only:
 
-- its test files, as they are at its fix commit, under `<out>/<slot>/files/<path>`;
-- `<out>/<slot>/record.json`: slot, its rank among all candidates and among the
-  remaining ones (newest first), its base commit, its subject and the test paths.
+- its test files, as they are at its fix commit, under `<out>/<task>/files/<path>`;
+- `<out>/<task>/record.json`: the task, slot, the candidate's rank among all candidates
+  (newest first), whether it was selected, its base commit, its subject and its test paths.
 
-It never prints or writes a fix SHA, and nothing about a selected commit beyond
-the count of dropped candidates. A non-selected candidate's own fix SHA is not
-written either; its base commit and subject identify it.
+It never prints or writes a fix SHA or a source diff, and it prints no test path or
+content: the files may be another task's reference tests (Amendment 9).
 """
 from __future__ import annotations
 
@@ -29,7 +29,9 @@ from studylib.common import git, read_json, remove_tree, write_json, write_text 
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--task", nargs="+", required=True, help="task ids, e.g. S5")
     parser.add_argument("--candidates", type=Path, required=True)
     parser.add_argument("--verified", type=Path, nargs="+", required=True)
     parser.add_argument("--manifest", type=Path, default=_HERE.parent / "manifest.public.json")
@@ -39,33 +41,42 @@ def main() -> int:
     candidates = read_json(args.candidates)["candidates"]
     runs = [read_json(p)["results"] for p in args.verified]
     ok = set.intersection(*({r["sha"] for r in results if r["qualified"]} for results in runs))
-    selected = {t["base"] for t in read_json(args.manifest)["tasks"] if t.get("base")}
+    tasks = {t["kind"]: t for t in read_json(args.manifest)["tasks"]}
+    selected = {t["base"] for t in tasks.values() if t.get("base")}
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    for slot in sorted({c["slot"] for c in candidates}):
-        mine = sorted((c for c in candidates if c["slot"] == slot), key=lambda c: c["date"], reverse=True)
-        remaining = [c for c in mine if c["base"] not in selected]
-        verified = [c for c in remaining if c["sha"] in ok]
-        dropped = len(mine) - len(remaining)
-        if not verified:
-            print(f"{slot}: no verified non-selected candidate ({dropped} selected dropped)")
+    failed = 0
+    for task_id in args.task:
+        task = tasks[task_id]
+        mine = sorted((c for c in candidates if c["slot"] == task["slot"]), key=lambda c: c["date"], reverse=True)
+        own = [c for c in mine if c["base"] == task["base"]]
+        if len(own) != 1:
+            print(f"{task_id}: {len(own)} candidates have the task's base; expected exactly one")
+            failed += 1
             continue
-        chosen = verified[0]
-        clone = work / slot
-        remove_tree(clone)
-        git(work, "clone", "-q", "--single-branch", "--no-checkout", chosen["repo"], str(clone))
-        out = args.out / slot
+        later = [c for c in mine if c["date"] > own[0]["date"] and c["sha"] in ok]
+        if not later:
+            print(f"{task_id}: no later verified candidate in {task['slot']}")
+            failed += 1
+            continue
+        chosen = min(later, key=lambda c: c["date"])
+        clone = work / task["slot"]
+        if not clone.exists():
+            git(work, "clone", "-q", "--single-branch", "--no-checkout", chosen["repo"], str(clone))
+        out = args.out / task_id
+        remove_tree(out)
         for path in chosen["test_files"]:
             content = git(clone, "show", f"{chosen['sha']}:{path}")["stdout"]
             write_text(out / "files" / path, content)
-        record = {"slot": slot, "repo": chosen["repo"], "rank_among_all": mine.index(chosen) + 1,
-                  "rank_among_remaining": remaining.index(chosen) + 1, "candidates": len(mine),
-                  "selected_dropped": dropped, "base": chosen["base"], "subject": chosen["subject"],
-                  "test_files": chosen["test_files"]}
+        record = {"task": task_id, "slot": task["slot"], "repo": chosen["repo"],
+                  "rank_among_all": mine.index(chosen) + 1, "candidates": len(mine),
+                  "own_rank": mine.index(own[0]) + 1, "selected": chosen["base"] in selected,
+                  "base": chosen["base"], "subject": chosen["subject"], "test_files": chosen["test_files"]}
         write_json(out / "record.json", record)
-        print(f"{slot}: rank {record['rank_among_all']} of {len(mine)} (first after dropping {dropped} selected), "
-              f"base {chosen['base'][:12]}, {len(chosen['test_files'])} test file(s): {', '.join(chosen['test_files'])}")
-    return 0
+        print(f"{task_id}: nearest later verified candidate is rank {record['rank_among_all']} of {len(mine)} "
+              f"(the task's own is rank {record['own_rank']}), selected={record['selected']}, "
+              f"{len(chosen['test_files'])} test file(s)")
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

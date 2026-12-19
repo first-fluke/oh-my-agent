@@ -20,6 +20,7 @@ from __future__ import annotations
 import argparse
 import copy
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -50,6 +51,14 @@ def environment(spec: dict, work: Path) -> dict:
 
 def checks_by_name(plan: dict) -> dict:
     return {f"{node['id']}:{check['id']}": check for node in plan["tasks"] for check in node["required_checks"]}
+
+
+def counts(output: str) -> dict:
+    """Pass/fail counts from a test runner's summary (pytest, tap, mocha), nothing else."""
+    found = {}
+    for number, word in re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output):
+        found[word] = int(number)
+    return found
 
 
 def verify(task_dir: Path, work: Path) -> dict:
@@ -107,6 +116,16 @@ def verify(task_dir: Path, work: Path) -> dict:
             for name, outcome in zip(names, results):
                 observed = "pass" if outcome["exit"] == 0 else "fail"
                 ok = observed == step["expect"][name] and (not outcome["changed"] or step.get("allow_changes"))
+                if step.get("opaque"):
+                    # Amendment 9: N's files are another task's reference tests. Record only the exit
+                    # code and pass/fail counts, never test names, output or changed paths.
+                    row["results"].append({"check": name, "expected": step["expect"][name], "observed": observed,
+                                           "exit": outcome["exit"], "counts": counts(outcome["tail"]),
+                                           "tree_changed": bool(outcome["changed"]), "ok": ok})
+                    if not ok:
+                        report["problems"].append(f"{step['name']}: {name} expected {step['expect'][name]}, "
+                                                  f"observed {observed}")
+                    continue
                 row["results"].append({"check": name, "expected": step["expect"][name], "observed": observed,
                                        "exit": outcome["exit"], "changed": outcome["changed"][:10],
                                        "seconds": outcome["seconds"], "ok": ok,
@@ -136,6 +155,7 @@ def load_task_induction(task_dir: Path, ref):
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ids", nargs="*", help="task ids (default: all)")
     parser.add_argument("--slot", help="only tasks of this repository slot (RA, RB, RC, RD)")
