@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1516)
+## Current (1518)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -932,6 +932,7 @@ summaries to spot which persona is churning.
 - @Melivo — 2026-04-05
 - @mementio — 2026-02-01
 - @menglikanhua — 2026-04-10
+- @Merci236 — 2026-12-18
 - @metacpp — 2026-04-26
 - @metahwi — 2026-04-17
 - @metajpg — 2026-02-12
@@ -1369,6 +1370,7 @@ summaries to spot which persona is churning.
 - @two6ean — 2026-11-12
 - @Twoshobby — 2026-05-28
 - @tylercheungs — 2026-11-27
+- @Tylerlikesps4 — 2026-12-18
 - @u0ho — 2026-11-13
 - @ubaidkhoiri — 2026-04-29
 - @ueno-ryu — 2026-04-23
