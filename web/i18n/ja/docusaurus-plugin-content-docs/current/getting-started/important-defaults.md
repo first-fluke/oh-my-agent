@@ -22,7 +22,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 | Web 検索 | `native` | プロバイダーを選ばない限り、ランタイムのネイティブ Web チャネルで検索します。 | `providers.web` |
 | ドキュメントプロバイダー | `context7` | スキルが要求したとき、Context7 プロバイダーでドキュメントを検索します。 | `providers.docs` |
 | テレメトリ | 無効 | OMA はリンク時にベンダーのオプトアウト設定を書き込みます。 | `telemetry: true` |
-| CLI 自動更新 | 有効 | 無効にしない限り、CLI は更新を確認します。 | `auto_update_cli: false` |
+| CLI 自動更新 | 有効 | 無効にしない限り、CLI は更新を確認します。プロジェクトのアセットが CLI より新しい場合、フックがエージェントに伝え、CLI だけをバックグラウンドで更新します。 | `auto_update_cli: false` |
 | 日付形式 | `ISO` | プロジェクトが形式を設定しない場合、日付は ISO 形式になります。 | `date_format: US` または `EU` |
 | タイムゾーン | システムのタイムゾーン | `timezone` を省略すると、スケジュールと報告の時刻はホストに従います。 | `timezone: Australia/Sydney`（または別の IANA 名） |
 | Serena トランスポート | `bridge` | プロジェクトごとに 1 つの Serena サーバーを共有します。bridge が唯一の経路で、セッション中にデーモンが停止しても自分で復旧します。stdio への自動フォールバックはありません。 | `serena.mode: stdio` |

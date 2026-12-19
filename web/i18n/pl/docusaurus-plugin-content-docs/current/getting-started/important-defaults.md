@@ -25,7 +25,7 @@ Wartości domyślne dobrano tak, aby pierwszy projekt był użyteczny, a konfigu
 | Wyszukiwanie w sieci | `native` | Wyszukiwanie korzysta z natywnego kanału sieciowego runtime’u, chyba że wybrano dostawcę. | `providers.web` |
 | Dostawca dokumentacji | `context7` | Gdy umiejętność tego zażąda, wyszukiwanie dokumentacji korzysta z dostawcy Context7. | `providers.docs` |
 | Telemetria | wyłączona | Podczas linkowania OMA zapisuje ustawienia rezygnacji z telemetrii dostawców. | `telemetry: true` |
-| Automatyczna aktualizacja CLI | włączona | CLI sprawdza dostępność aktualizacji, chyba że je wyłączysz. | `auto_update_cli: false` |
+| Automatyczna aktualizacja CLI | włączona | CLI sprawdza dostępność aktualizacji, chyba że je wyłączysz. Gdy zasoby projektu są nowsze niż CLI, hooki informują o tym agenta i aktualizują w tle wyłącznie CLI. | `auto_update_cli: false` |
 | Format daty | `ISO` | Daty używają formatu ISO, gdy projekt nie ustawi innego formatu. | `date_format: US` albo `EU` |
 | Strefa czasowa | systemowa strefa czasowa | Zaplanowane i raportowane godziny są zgodne z hostem, gdy `timezone` jest pominięte. | `timezone: Australia/Sydney` (albo inna nazwa IANA) |
 | Transport Sereny | `bridge` | Sesje współdzielą jeden serwer Sereny na projekt. Bridge jest jedyną drogą: sam uruchamia ponownie demona, który padł w trakcie sesji, i nie ma automatycznego powrotu do stdio. | `serena.mode: stdio` |

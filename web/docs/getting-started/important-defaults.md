@@ -25,7 +25,7 @@ Defaults are selected to make a first project usable while keeping user-owned co
 | Web search | `native` | Search uses the runtime's native web channel unless a provider is selected. | `providers.web` |
 | Documentation provider | `context7` | Documentation lookup uses the Context7 provider when a skill requests it. | `providers.docs` |
 | Telemetry | disabled | OMA writes vendor opt-out settings during linking. | `telemetry: true` |
-| CLI auto-update | enabled | The CLI checks for updates unless disabled. | `auto_update_cli: false` |
+| CLI auto-update | enabled | The CLI checks for updates unless disabled. When the project's assets are newer than the CLI, hooks tell the agent and update only the CLI in the background. | `auto_update_cli: false` |
 | Date format | `ISO` | Dates use ISO-style formatting when a project sets no format. | `date_format: US` or `EU` |
 | Time zone | system time zone | Scheduled and reported times follow the host when `timezone` is omitted. | `timezone: Australia/Sydney` (or another IANA name) |
 | Serena transport | `bridge` | Sessions share one per-project Serena server. The bridge is the only path: it restarts a daemon that dies mid-session, and there is no stdio fallback. | `serena.mode: stdio` |

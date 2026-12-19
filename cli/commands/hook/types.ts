@@ -42,6 +42,13 @@ export interface HookRequest {
   cwd: string;
   /** Optional session id, extracted from the payload or forwarded externally */
   sid?: string;
+  /**
+   * Set when the running CLI is older than the project's assets; dispatch
+   * turns it into a once-per-session notice on a prompt-kind event.
+   */
+  cliVersionGap?: import("./cli-version.js").CliVersionGap;
+  /** Whether a background CLI self-update was started for this gap. */
+  cliUpdateStarted?: boolean;
 }
 
 export interface HookResponse {

@@ -47,7 +47,7 @@ oma doctor --profile
 | `translation_voice` | `formal`, `balanced`, `interpreter` | 배포 템플릿에서는 `balanced` | `oma-translation`의 문체를 선택합니다. |
 | `date_format` | `ISO`, `US`, `EU` | 배포 템플릿에서는 `ISO`; 생략하면 명시적인 지정 없음 | 날짜 표시 형식을 정합니다. |
 | `timezone` | IANA 시간대 이름 | 시스템 시간대 | 예약 작업과 보고서의 날짜에 적용할 시간대입니다. |
-| `auto_update_cli` | 불리언 | `true` | 백그라운드에서 CLI 버전을 확인합니다. `false`로 끌 수 있습니다. |
+| `auto_update_cli` | 불리언 | `true` | CLI를 백그라운드에서 업데이트합니다. `oma update`가 끝날 때, 그리고 프로젝트 에셋이 CLI보다 새로울 때 `oma hook`에서(CLI만, 최대 6시간에 한 번) 실행됩니다. `false`로 끌 수 있습니다. |
 | `telemetry` | 불리언 | `false` | 설치·업데이트·연동 파일을 갱신할 때 벤더의 텔레메트리 수집 설정에 동의할지 정합니다. |
 | `model_preset` | 비어 있지 않은 문자열 | 새 템플릿에서는 `auto` | 기본 제공 또는 사용자 정의 모델 프리셋입니다. `OMA_MODEL_PRESET`으로 현재 프로세스에서만 바꿀 수 있습니다. |
 | `free` | `base_url`, `api_key_env`, `model` | 지정 없음 | `providers.free`의 예전 표기입니다. 그쪽의 `model`은 `default_model`입니다. 여전히 읽히며 `oma update`가 옮깁니다. |

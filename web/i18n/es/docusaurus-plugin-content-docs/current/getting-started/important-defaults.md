@@ -25,7 +25,7 @@ Los valores predeterminados están pensados para que el primer proyecto sea util
 | Búsqueda web | `native` | La búsqueda usa el canal web nativo del runtime, salvo que se seleccione un proveedor. | `providers.web` |
 | Proveedor de documentación | `context7` | Las consultas de documentación usan Context7 cuando una habilidad lo solicita. | `providers.docs` |
 | Telemetría | desactivada | OMA escribe la configuración de exclusión del proveedor durante el enlazado. | `telemetry: true` |
-| Actualización automática del CLI | activada | El CLI busca actualizaciones, salvo que se desactive. | `auto_update_cli: false` |
+| Actualización automática del CLI | activada | El CLI busca actualizaciones, salvo que se desactive. Si los recursos del proyecto son más nuevos que el CLI, los hooks avisan al agente y actualizan solo el CLI en segundo plano. | `auto_update_cli: false` |
 | Formato de fecha | `ISO` | Las fechas usan el formato ISO cuando el proyecto no define otro formato. | `date_format: US` o `EU` |
 | Zona horaria | zona horaria del sistema | Las horas programadas y mostradas siguen al host cuando se omite `timezone`. | `timezone: Australia/Sydney` (u otro nombre IANA) |
 | Transporte de Serena | `bridge` | Las sesiones comparten un servidor Serena por proyecto. El bridge es el único camino: reinicia por sí mismo un demonio que muere a mitad de sesión y no hay fallback automático a stdio. | `serena.mode: stdio` |

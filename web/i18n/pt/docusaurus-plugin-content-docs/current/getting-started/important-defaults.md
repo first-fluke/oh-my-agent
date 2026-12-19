@@ -25,7 +25,7 @@ Os padrões são escolhidos para tornar o primeiro projeto utilizável e manter 
 | Busca web | `native` | A busca usa o canal web nativo do runtime, a menos que um provider seja selecionado. | `providers.web` |
 | Provider de documentação | `context7` | A consulta de documentação usa o provider Context7 quando uma skill solicita isso. | `providers.docs` |
 | Telemetria | desabilitada | O OMA escreve configurações de opt-out do vendor durante o link. | `telemetry: true` |
-| Atualização automática da CLI | habilitada | A CLI verifica atualizações, salvo se desabilitada. | `auto_update_cli: false` |
+| Atualização automática da CLI | habilitada | A CLI verifica atualizações, salvo se desabilitada. Quando os recursos do projeto são mais novos que a CLI, os hooks avisam o agente e atualizam apenas a CLI em segundo plano. | `auto_update_cli: false` |
 | Formato de data | `ISO` | Datas usam formato ISO quando o projeto não define formato. | `date_format: US` ou `EU` |
 | Fuso horário | fuso do sistema | Horários agendados e informados seguem o host quando `timezone` é omitido. | `timezone: Australia/Sydney` (ou outro nome IANA) |
 | Transporte Serena | `bridge` | Sessões compartilham um servidor Serena por projeto. A bridge é o único caminho: ela reinicia sozinha um daemon que morre no meio da sessão e não há fallback automático para stdio. | `serena.mode: stdio` |

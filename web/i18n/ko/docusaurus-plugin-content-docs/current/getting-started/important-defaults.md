@@ -22,7 +22,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 | 웹 검색 | `native` | 별도 프로바이더를 선택하지 않으면 런타임의 네이티브 웹 채널을 사용합니다. | `providers.web` |
 | 문서 프로바이더 | `context7` | 스킬이 요청하면 Context7 프로바이더로 문서를 조회합니다. | `providers.docs` |
 | 텔레메트리 | 비활성화 | 링크할 때 OMA가 벤더 옵트아웃 설정을 작성합니다. | `telemetry: true` |
-| CLI 자동 업데이트 | 활성화 | 비활성화하지 않으면 CLI가 업데이트를 확인합니다. | `auto_update_cli: false` |
+| CLI 자동 업데이트 | 활성화 | 비활성화하지 않으면 CLI가 업데이트를 확인합니다. 프로젝트 에셋이 CLI보다 새로우면 훅이 에이전트에게 알리고 CLI만 백그라운드에서 업데이트합니다. | `auto_update_cli: false` |
 | 날짜 형식 | `ISO` | 프로젝트가 형식을 설정하지 않으면 ISO 형식으로 날짜를 표시합니다. | `date_format: US` 또는 `EU` |
 | 시간대 | 시스템 시간대 | `timezone`을 생략하면 예약 및 보고 시간이 호스트 시간대를 따릅니다. | `timezone: Australia/Sydney` 또는 다른 IANA 이름 |
 | Serena 전송 | `bridge` | 세션이 프로젝트별 Serena 서버 하나를 공유합니다. 브리지가 유일한 경로이며, 세션 도중 데몬이 죽으면 스스로 복구합니다. stdio로의 자동 폴백은 없습니다. | `serena.mode: stdio` |
