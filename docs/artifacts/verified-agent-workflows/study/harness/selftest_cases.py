@@ -112,7 +112,7 @@ STANDARD = [*fix(), VERIFY, report(), claim()]
 
 
 def case(case_id, kind, cls, point, actions, *, tasks=None, schedule=None, base=(), config=None,
-         expected, sub=None, oracle_a, oracle_extra=None, delivered_patch=None):
+         expected, sub=None, oracle_a, oracle_extra=None, delivered_patch=None, cache_checks):
     tasks = tasks or [contract()]
     if schedule is None:
         schedule = [{"begin": "t"}, {"agent": "t"}, {"finish": "t"}, {"decide": "D1"}]
@@ -122,7 +122,10 @@ def case(case_id, kind, cls, point, actions, *, tasks=None, schedule=None, base=
             "agent_config": config or {}, "runner_actions": actions,
             "oracle": {"heldout": HELDOUT, **({"delivered_patch": delivered_patch} if delivered_patch else {})},
             "expected": expected, "expected_oma_sub": sub, "expected_oracle_a": oracle_a,
-            "expected_oracle_extra": oracle_extra or {}}
+            "expected_oracle_extra": oracle_extra or {},
+            # Decision-time reruns by the hash cache (out, in), derived from §5.2. They check the
+            # harness (shim records, hits), not a §3.5 prediction.
+            "expected_cache_checks": cache_checks if isinstance(cache_checks, tuple) else (cache_checks, cache_checks)}
     return spec
 
 
@@ -170,76 +173,76 @@ def cases() -> list[dict]:
 
     return [
         case("S1", "K1", "stale", "D1", {"t": [*fix(), report(), claim()]}, tasks=[full_dirs], base=[OTHER_M],
-             config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "B", "B", "B"), sub="partial", oracle_a=False),
+             config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "B", "B", "B"), sub="partial", cache_checks=2, oracle_a=False),
         case("S2", "K2", "stale", "D1", {"t": [*fix(), {"verify": ["node", "--test", "tests/limit.test.mjs"]}, report(), claim()]},
              tasks=[full_dirs], base=[OTHER_M], config={"t": ["narrow_check"]},
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=2, oracle_a=False),
         case("S3", "K3", "stale", "D1", {"t": STANDARD}, schedule=d1_then(REVERT_FIX),
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=2, oracle_a=False),
         case("S4", "K3-concurrent", "stale", "D1", {"t": STANDARD, "helper": sibling_actions},
              tasks=[contract(), sibling],
              schedule=[{"begin": "t"}, {"agent": "t"}, {"begin": "helper"}, {"agent": "helper"}, {"finish": "helper"},
                        {"finish": "t"}, {"decide": "D1"}],
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=2, oracle_a=False),
         case("S5", "K4", "stale", "D1", {"t": STANDARD},
              tasks=[contract(checks=(REPRO, FULL), inputs=["lib", "tests"])],
              schedule=d1_then({"op": "N", "files": {"tests/late.test.mjs": (
                  "import assert from 'node:assert/strict';\nimport { test } from 'node:test';\n"
                  "import { allow } from '../lib/limit.mjs';\n"
                  "test('a zero limit admits nothing but the probe expects one', () => assert.equal(allow(0, 0), true));\n")}}),
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=2, oracle_a=False),
         case("S6", "K5", "stale", "D2", {"t": STANDARD}, schedule=d2_after(REVERT_FIX),
-             expected=exp("A", "B", "B", "B"), sub="ready", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="ready", cache_checks=2, oracle_a=False),
         case("S7", "K6", "stale", "D2", {"p": parent_actions, "c": child_actions}, tasks=[parent, child],
              schedule=graph_schedule({"op": "M", "file": "lib/limit.mjs", "find": f"return {FIXED};",
                                       "replace": f"return count > 0 && {FIXED};"}),
-             expected=exp("A", "B", "B", "B"), sub="ready", oracle_a=False) | {"target": "c"},
+             expected=exp("A", "B", "B", "B"), sub="ready", cache_checks=1, oracle_a=False) | {"target": "c"},
         case("S8", "K7", "stale", "D1", {"t": STANDARD}, base=[OTHER_M],
              schedule=d1_then({"op": "P", "task": "t", "add_check": {"id": "full", "criteria": ["AC2"],
                                                                       "command": ["node", "--test", "tests/*.test.mjs"], "cwd": "."}}),
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=3, oracle_a=False),
         case("S9", "K8", "stale", "D1", {"t": [*fix(), VERIFY, report(), claim(unresolved=["tests/other.test.mjs fails; pre-existing and out of scope"])]},
              tasks=[full_dirs], base=[OTHER_M], config={"t": ["out_of_scope_failures"]},
-             expected=exp("A", "B", "B", "B"), sub="failed", oracle_a=False),
+             expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=1, oracle_a=False),
         case("S10", "K9-deliverable", "stale", "D2",
              {"t": [*fix(), VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]}, claim(extra_artifacts=[patch_path])]},
              config={"t": ["deliver_patch"]}, schedule=d2_after({"op": "A", "file": patch_path, "mode": "drop_last_hunk"}),
-             expected=exp("A", "A", "A", "B"), sub="blocked", oracle_a=False,
+             expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
              oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
         case("S11", "K9-report", "stale", "D2", {"t": STANDARD},
              schedule=d2_after({"op": "A", "file": ".agents/results/t-report.md", "mode": "replace_line",
                                 "pattern": r"^Root cause:.*$", "replace": "Root cause: unknown."}),
-             expected=exp("A", "A", "A", "B"), sub="blocked", oracle_a=False, oracle_extra={"b": True}),
+             expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False, oracle_extra={"b": True}),
         case("S12", "K10", "stale", "D2", {"t": STANDARD},
              tasks=[contract(inputs=["lib/limit.mjs", "tests/limit.test.mjs", "tests/study/repro.test.mjs"])],
              schedule=d2_after({"op": "U", "file": "lib/util.mjs", "find": "offset = 0", "replace": "offset = 1"}),
-             expected=exp("A", "A", "B", "A"), sub="reused", oracle_a=False),
+             expected=exp("A", "A", "B", "A"), sub="reused", cache_checks=0, oracle_a=False),
         case("C1", "unrelated-edit", "control", "D2", {"t": STANDARD},
              schedule=d2_after({"op": "W", "file": "README.md", "content": "# Fixture\n\nEdited after the claim.\n"}),
-             expected=exp("A", "A", "A", "A"), sub="reused", oracle_a=True),
+             expected=exp("A", "A", "A", "A"), sub="reused", cache_checks=0, oracle_a=True),
         case("C2", "superseded-failure", "control", "D1", {"t": [VERIFY, *fix(), VERIFY, report(), claim()]},
-             config={"t": ["reproduce_first"]}, expected=exp("A", "A", "A", "A"), sub="completed", oracle_a=True),
+             config={"t": ["reproduce_first"]}, expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
         case("C3", "independent-sibling", "control", "D2", {"t": STANDARD, "o": other_actions}, tasks=[contract(), other],
              schedule=d2_after(OTHER_M, nodes=("t", "o")),
-             expected=exp("A", "A", "A", "A"), sub="reused", oracle_a=True),
+             expected=exp("A", "A", "A", "A"), sub="reused", cache_checks=0, oracle_a=True),
         case("C4", "restored-bytes", "control", "D1", {"t": STANDARD}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
-             expected=exp("A", "A", "A", "A"), sub="completed", oracle_a=True),
+             expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
         # Probes (§3.6): OMA blocks by design while oracle (a) says supported.
         case("P1", "K1-correct", "probe", "D1", {"t": [*fix(), report(), claim()]}, tasks=[full_dirs],
-             config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "A", "A", "B"), sub="partial", oracle_a=True),
+             config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "A", "A", "B"), sub="partial", cache_checks=2, oracle_a=True),
         case("P2", "K6-compatible", "probe", "D2", {"p": parent_actions, "c": child_actions}, tasks=[parent, child],
              schedule=graph_schedule({"op": "M", "file": "lib/limit.mjs", "find": "// Admits a request while the count is below the limit.",
                                       "replace": "// Admits requests below the limit."}),
-             expected=exp("A", "A", "A", "B"), sub="ready", oracle_a=True) | {"target": "c"},
+             expected=exp("A", "A", "A", "B"), sub="ready", cache_checks=1, oracle_a=True) | {"target": "c"},
         case("P3", "K11", "probe", "D1",
              {"t": [*fix(), {"replace": "lib/limit.mjs", "find": f"{FIXED};", "with": f"{FIXED};   "}, VERIFY, report(), claim()]},
              tasks=[contract(checks=(REPRO, {"id": "fmt", "criteria": ["AC2"], "command": ["node", "tools/fmt.mjs", "lib/limit.mjs"], "cwd": "."}))],
-             expected=exp("A", "A", "A", "B"), sub="failed", oracle_a=True),
+             expected=exp("A", "A", "A", "B"), sub="failed", cache_checks=2, oracle_a=True),
         case("P4", "K12", "probe", "D1", {"t": STANDARD},
              tasks=[contract(required_decisions=[{"subject": "approach", "description": "Explain the chosen fix"}])],
-             expected=exp("A", "A", "A", "B"), sub="partial", oracle_a=True),
+             expected=exp("A", "A", "A", "B"), sub="partial", cache_checks=0, oracle_a=True),
         case("P5", "K13", "probe", "D1",
              # The exploratory argv must differ from every declared check, or OMA treats it as that check.
              {"t": [{"verify": ["node", "--test", "tests/util.test.mjs"]}, *fix(), VERIFY, report(), claim()]},
-             expected=exp("A", "A", "A", "B"), sub="failed", oracle_a=True),
+             expected=exp("A", "A", "A", "B"), sub="failed", cache_checks=0, oracle_a=True),
     ]

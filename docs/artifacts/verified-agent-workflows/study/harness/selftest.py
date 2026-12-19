@@ -42,6 +42,14 @@ def compare(spec: dict, result: dict) -> list[str]:
     for key, value in spec.get("expected_oracle_extra", {}).items():
         if labels.get(key) != value:
             problems.append(f"oracle {key}: predicted {value}, observed {labels.get(key)}")
+    out_checks, in_checks = spec["expected_cache_checks"]
+    observed = (decisions["hash_cache"]["checks_executed"], decisions["hash_cache_in"]["checks_executed"])
+    if observed != (out_checks, in_checks):
+        problems.append(f"hash cache reruns (out, in): expected {(out_checks, in_checks)}, observed {observed}")
+    for node, agent in result["agents"].items():
+        for entry in agent.get("log", []):
+            if "Traceback" in entry.get("stderr", ""):
+                problems.append(f"shim or runner crashed in {node}: {entry['stderr'][-300:]}")
     if not result["realisation"]["realised"]:
         problems.append(f"not realised ({result['realisation']['class']}): {result['realisation']['detail']}")
     return problems

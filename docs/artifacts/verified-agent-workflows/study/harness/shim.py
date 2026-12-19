@@ -61,8 +61,11 @@ def main(argv: list[str]) -> int:
         if task_id:
             before = _keys(root, plan, task_id, target[1])
     result = run([*oma_argv(), *argv], os.getcwd(), timeout=3600)
-    sys.stdout.write(result["stdout"])
-    sys.stderr.write(result["stderr"])
+    # Write UTF-8 bytes: check output (for example node:test's ✔/✖) does not fit a
+    # Windows console code page, and a crash here would lose the cache records.
+    sys.stdout.buffer.write(result["stdout"].encode("utf-8", "replace"))
+    sys.stderr.buffer.write(result["stderr"].encode("utf-8", "replace"))
+    sys.stdout.flush()
     if before is not None:
         after = _keys(root, load_plan(root, ctx["session"]), task_id, target[1])
         try:
