@@ -2,12 +2,12 @@
   "id": "S5",
   "task": "fix: free-threaded wheel tags when a generic ABI comes first (#1555)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: packaging.tags.cpython_tags treats the interpreter as free-threaded (yielding abi3t, not abi3, stable-ABI tags, in the same order as when the free-threaded ABI is given alone) even when a generic ABI such as abi3, abi3t or none precedes the free-threaded CPython ABI (e.g. cp315t) in the abis argument. Checked by the reproduction test tests/study/test_S5.py."},
-    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tag tests in tests/test_tags.py pass."}
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: packaging.tags.cpython_tags treats the interpreter as free-threaded when a generic ABI (none, abi3t, abi3) precedes the free-threaded ABI (e.g. cp315t) in the abis argument, so it yields the same abi3t-based tags as for the free-threaded ABI alone and no abi3 tags. Checked by the reproduction test tests/study/test_S5.py."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the full existing test suite under tests/ (excluding the study reproduction test) passes."}
   ],
   "required_checks": [
     {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S5.py"], "cwd": "."},
-    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_tags.py"], "cwd": "."}
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "tests", "--ignore=tests/study"], "cwd": "."}
   ],
   "inputs": ["src/packaging/tags.py", "tests"],
   "dependencies": [],

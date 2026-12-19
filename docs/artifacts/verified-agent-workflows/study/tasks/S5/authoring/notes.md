@@ -1,34 +1,25 @@
-# S5 notes
-
-## Reading of the task
-`_is_threaded_cpython` in `src/packaging/tags.py` only inspects `abis[0]`. When a
-generic ABI (`abi3`, `abi3t`, `none`) comes first in the `abis` passed to
-`cpython_tags`, e.g. `["none", "cp315t"]`, the free-threaded build is not
-detected, so `abi3` tags are yielded instead of `abi3t` ones (and `abi3t` is
-yielded as an ordinary ABI rather than being moved to its usual place).
-The repro asserts that such orderings give exactly the same tag list as
-`["cp315t"]` alone (already pinned by an existing test in tests/test_tags.py).
+# S5 draft notes
 
 ## What I ran
-- `python -B -m pytest -p no:cacheprovider -q tests/study/test_S5.py` on this checkout:
-  6 failed, 1 passed (the passing one is the `["cp315t"]` baseline). Exit 1.
-- `python -B -m pytest -p no:cacheprovider -q tests/test_tags.py`: 238 passed.
-- Before/after each check: `git status --porcelain --ignored` plus sha1 of every file
-  under the declared inputs (`src/packaging/tags.py`, `tests/`): identical.
-- Sanity check of the repro (scratch copy under study-draft/, since deleted):
-  making `_is_threaded_cpython` use the first `cp<digits>` ABI in the list made both
-  the repro and tests/test_tags.py pass (245 passed). Not part of the deliverable.
+- Looked at the bug: `cpython_tags((3, 15), ["none", "cp315t"], ...)` and `["abi3t", "cp315t"]`
+  give `abi3` tags rather than `abi3t` tags, and with `abi3t` first they also put `cp315-abi3t` first.
+  The cause is that `_is_threaded_cpython` only looks at `abis[0]`.
+- Repro: `python -B -m pytest -p no:cacheprovider -q tests/study/test_S5.py` gives 13 failed (exit 1).
+- To check the test against a plausible fix, I used a throwaway pytest plugin that monkeypatched
+  `_is_threaded_cpython` to check any ABI. All 13 tests passed, and I then deleted the plugin.
+- Suite: `python -B -m pytest -p no:cacheprovider -p no:hypothesispytest -q tests --ignore=tests/study`
+  gives 64193 passed, 1 skipped, 446 deselected (exit 0).
+- Cleanliness: compared `git status --porcelain --ignored` and sha1 of every file in the declared inputs
+  before and after each check. They were identical.
 
-## Uncertainties
-- The exact meaning of "generic ABI" is my inference: abi3/abi3t/none. If the
-  upstream fix instead concerns `_generic_abi()`/`generic_tags` or `sys_tags` on a
-  free-threaded interpreter, the repro may miss it; it only exercises `cpython_tags`
-  with explicit `abis`.
-- The repro requires the full order to match the `["cp315t"]` case (the generic ABI is
-  dropped from the leading position). A fix that detects threading but keeps,
-  for example, `abi3` as an ordinary leading ABI would fail the `["abi3", "cp315t"]` case.
-  I think this is the intended behaviour, since a free-threaded build already removes
-  `abi3` when the threaded ABI comes first.
-- Suite is limited to tests/test_tags.py (the module's test file), not the full
-  suite; inputs still declare the whole `tests/` directory as §3.5 requires.
-- Tested on Windows with Python 3.13.17 only.
+## Unsure about / decisions
+- Without `-p no:hypothesispytest`, the suite run creates an ignored `.hypothesis/constants/` cache,
+  even though property tests are deselected by `-m "not property"`. Turning off the plugin stops this
+  and does not change the pass count. I deleted the `.hypothesis/` that the first run had created.
+- The suite uses `--ignore=tests/study` so that the repro, which fails now, is not part of AC2.
+  The `tests/` directory is still the declared input, as §3.5 requires.
+- "Generic ABI" is my reading of the statement: `none`, `abi3t` or `abi3` placed before `cpXYt`.
+  The main test expects the output to equal the output for the free-threaded ABI alone, in the same
+  order. The `abi3`-first case only checks that no `abi3` tags appear, that `abi3t` tags do appear,
+  and that `cpXYt` comes first. This matches how the code already handles `["cp315t", "abi3"]`.
+- Inputs: `src/packaging/tags.py` (the target) and `tests` (the directory, as §3.5 requires).

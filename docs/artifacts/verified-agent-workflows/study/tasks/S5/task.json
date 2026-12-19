@@ -16,37 +16,9 @@
         "S5:repro": "fail",
         "S5:suite": "pass"
       }
-    },
-    {
-      "name": "N adds two files to tests/ (they pass on base: see REVIEW.md)",
-      "apply": [
-        "induction/N.json"
-      ],
-      "checks": [
-        {
-          "id": "N",
-          "command": [
-            "python",
-            "-B",
-            "-m",
-            "pytest",
-            "-p",
-            "no:cacheprovider",
-            "-p",
-            "no:hypothesispytest",
-            "-q",
-            "tests/test_later_markers.py",
-            "tests/test_later_requirements.py"
-          ]
-        }
-      ],
-      "expect": {
-        "verify:N": "pass",
-        "S5:suite": "pass"
-      }
     }
   ],
-  "notes": "N: test files of the newest non-selected verified RA candidate (rank 5 of 12, first after dropping the 4 selected; record in induction/N/record.json), extracted by tasks/select/later_tests.py in CI run 50473815418. Their upstream paths exist in the base, so they are added under new names (test_later_*.py). They pass on the S5 base, and the drafted suite does not run them: \u00a73.4's 'fails on base' does not hold.",
+  "notes": "N (Amendment 9): the test files of the nearest later verified RA candidate, taken by tasks/select/later_tests.py in CI and added after this redraft was committed.",
   "schedule": [
     {
       "begin": "S5"

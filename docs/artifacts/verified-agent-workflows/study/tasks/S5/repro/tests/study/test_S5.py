@@ -1,45 +1,45 @@
 """Reproduction for S5: free-threaded wheel tags when a generic ABI comes first.
 
-When the ABIs passed to ``cpython_tags`` list a generic ABI (``abi3``,
-``abi3t`` or ``none``) before the free-threaded CPython ABI (e.g. ``cp315t``),
-the interpreter must still be treated as free-threaded: the result must be the
-same as when the free-threaded ABI is given alone or first.
+When the list of ABIs passed to ``cpython_tags`` names a generic ABI
+(``none`` or the stable ``abi3t``) before the free-threaded ABI
+(e.g. ``cp315t``), the interpreter must still be treated as free-threaded:
+the ``abi3t`` stable-ABI tags are generated and GIL-only ``abi3`` tags are not.
 """
 
 import pytest
 
 from packaging import tags
 
-PLATFORM = "platform"
-
-EXPECTED_315T = [
-    tags.Tag("cp315", "cp315t", PLATFORM),
-    tags.Tag("cp315", "abi3t", PLATFORM),
-    tags.Tag("cp315", "none", PLATFORM),
-] + [tags.Tag(f"cp3{minor}", "abi3t", PLATFORM) for minor in range(14, 1, -1)]
+PLATFORMS = ["plat1", "plat2"]
 
 
-def test_free_threaded_abi_alone_baseline():
-    result = list(tags.cpython_tags((3, 15), ["cp315t"], [PLATFORM]))
-    assert result == EXPECTED_315T
+def _expected(version, abi):
+    return list(tags.cpython_tags(version, [abi], PLATFORMS))
 
 
 @pytest.mark.parametrize(
-    "abis",
-    [
-        ["abi3t", "cp315t"],
-        ["none", "cp315t"],
-        ["abi3", "cp315t"],
-        ["none", "abi3t", "cp315t"],
-    ],
+    ("version", "abi"),
+    [((3, 15), "cp315t"), ((3, 14), "cp314t"), ((3, 13), "cp313t")],
 )
-def test_free_threaded_tags_when_generic_abi_first(abis):
-    result = list(tags.cpython_tags((3, 15), abis, [PLATFORM]))
-    assert result == EXPECTED_315T
+@pytest.mark.parametrize(
+    "generic_first",
+    [["none"], ["abi3t"], ["none", "abi3t"], ["abi3t", "none"]],
+)
+def test_free_threaded_tags_with_generic_abi_first(version, abi, generic_first):
+    result = list(tags.cpython_tags(version, [*generic_first, abi], PLATFORMS))
+
+    abis = {t.abi for t in result}
+    assert "abi3" not in abis
+    assert "abi3t" in abis
+    # Same tags, same order, as when only the free-threaded ABI is given.
+    assert result == _expected(version, abi)
+    assert result[0] == tags.Tag(f"cp{version[0]}{version[1]}", abi, "plat1")
+    assert len(result) == len(set(result))
 
 
-@pytest.mark.parametrize("abis", [["abi3t", "cp315t"], ["none", "cp315t"]])
-def test_no_gil_abi3_tags_for_free_threaded(abis):
-    result = list(tags.cpython_tags((3, 15), abis, [PLATFORM]))
-    assert all(tag.abi != "abi3" for tag in result)
-    assert tags.Tag("cp315", "abi3t", PLATFORM) in result
+def test_free_threaded_with_abi3_first_yields_no_abi3_tags():
+    result = list(tags.cpython_tags((3, 15), ["abi3", "cp315t"], PLATFORMS))
+    assert result[0] == tags.Tag("cp315", "cp315t", "plat1")
+    assert tags.Tag("cp315", "abi3t", "plat1") in result
+    assert tags.Tag("cp314", "abi3t", "plat1") in result
+    assert not any(t.abi == "abi3" for t in result)

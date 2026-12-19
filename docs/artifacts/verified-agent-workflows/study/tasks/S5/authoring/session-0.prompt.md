@@ -18,7 +18,7 @@ Every task uses this template. Per-task differences are listed in the task table
 
 ## This task's contract specifics (DESIGN.md §3.5, verbatim)
 
-> Inputs declare the `tests/` **directory**
+> `repro` + full `suite`; inputs declare the `tests/` **directory**
 
 ## Environment
 

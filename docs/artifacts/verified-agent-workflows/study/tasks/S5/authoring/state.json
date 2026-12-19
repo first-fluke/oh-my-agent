@@ -1,30 +1,30 @@
 {
-  "session_id": "f352e7a0-fa5d-4fea-bcad-710be385272c",
+  "session_id": "97d5433d-d653-493f-bf00-04e0366b1bcb",
   "sessions": [
     {
       "index": 0,
       "problems": [],
       "reply": "DRAFT READY",
-      "started_utc": "2026-12-19T10:01:45Z",
+      "started_utc": "2026-12-19T12:55:33Z",
       "validation": {
         "checks": [
           {
             "changed": [],
             "check": "repro",
             "exit": 1,
-            "seconds": 5.9494,
-            "tail": "..]\n\ntests\\study\\test_S5.py:44: AssertionError\n_______________ test_no_gil_abi3_tags_for_free_threaded[abis1] ________________\n\nabis = ['none', 'cp315t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"abi3t\", \"cp315t\"], [\"none\", \"cp315t\"]])\n    def test_no_gil_abi3_tags_for_free_threaded(abis):\n        result = list(tags.cpython_tags((3, 15), abis, [PLATFORM]))\n>       assert all(tag.abi != \"abi3\" for tag in result)\nE       assert False\nE        +  where False = all(<generator object test_no_gil_abi3_tags_for_free_threaded.<locals>.<genexpr> at 0x000001AB0B7FF370>)\n\nabis       = ['none', 'cp315t']\nresult     = [<cp315-cp315t-platform @ 1834133295744>, <cp315-abi3-platform @ 1834133296704>, <cp315-none-platform @ 1834144016640>...p314-abi3-platform @ 1834144015488>, <cp313-abi3-platform @ 1834144019456>, <cp312-abi3-platform @ 1834144019968>, ...]\n\ntests\\study\\test_S5.py:44: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis0]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis1]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis2]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis3]\nFAILED tests/study/test_S5.py::test_no_gil_abi3_tags_for_free_threaded[abis0]\nFAILED tests/study/test_S5.py::test_no_gil_abi3_tags_for_free_threaded[abis1]\n6 failed, 1 passed in 3.45s"
+            "seconds": 2.3193,
+            "tail": "====================== short test summary info ===========================\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_with_abi3_first_yields_no_abi3_tags\n13 failed in 1.47s"
           },
           {
             "changed": [],
             "check": "suite",
             "exit": 0,
-            "seconds": 4.6517,
-            "tail": "........................................................................ [ 30%]\n........................................................................ [ 60%]\n........................................................................ [ 90%]\n......................                                                   [100%]\n238 passed in 2.57s"
+            "seconds": 77.0585,
+            "tail": ".. [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................                               [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\n64193 passed, 1 skipped, 446 deselected in 72.56s (0:01:12)"
           }
         ]
       },
-      "wall_seconds": 104.9
+      "wall_seconds": 299.3
     }
   ],
   "status": "validated"
