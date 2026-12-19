@@ -204,6 +204,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | Installeer skills die nieuw zijn in deze release; zonder deze vlag worden alleen al geïnstalleerde skills vernieuwd. |
 | `--ci` | Voer uit in niet-interactieve CI-modus (vragen overslaan, gewone tekstuitvoer) |
 | `-y, --yes` | Sla vragen over. Het vendorbereik blijft gelijk: alleen bestaande vendormappen worden bijgewerkt, tenzij `--all` of `--vendor` is opgegeven. |
+| `--allow-downgrade` | Vervangt nieuwere geïnstalleerde assets door de release van deze oudere CLI. Zonder de vlag werkt `oma update` eerst de CLI bij en stopt, of eindigt met een fout en het uit te voeren commando, zonder assets te schrijven (interactief kan het in plaats daarvan om bevestiging vragen). |
 | `--all` | Maak alle ondersteunde projectgebonden vendors aan of werk ze bij. |
 | `--vendor <vendors>` | Maak specifieke vendors aan of werk ze bij. Accepteert een kommagescheiden lijst, zoals `claude,qwen`. |
 

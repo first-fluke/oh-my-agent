@@ -202,6 +202,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--with-new-skills` | | 現在のインストール以降にレジストリへ追加されたスキルをインストールします。 | `false` |
 | `--ci` | | 非対話式 CI モードで実行します。確認プロンプトをすべて省略し、スピナーやアニメーションの代わりに通常のコンソール出力を使います。stdin を利用できない CI/CD パイプラインで必要です。 | `false` |
 | `--yes` | `-y` | プロンプトを省略します。`--all` または `--vendor` と組み合わせない限り、不足しているベンダーディレクトリは作成しません。 | `false` |
+| `--allow-downgrade` | | インストール済みのより新しいアセットを、この古い CLI のリリースで置き換えます。指定しない場合、`oma update` はまず CLI を更新して停止するか、アセットを書き込まずに、実行すべきコマンドを示してエラー終了します（対話実行では確認することもあります）。 | `false` |
 | `--all` | | 対応するプロジェクト対象ベンダーをすべて作成または更新します。 | `false` |
 | `--vendor <vendors>` | | `claude,qwen` のようなカンマ区切りのベンダー一覧を作成または更新します。 | 既存のベンダーディレクトリのみ |
 | `--preset <name>` | | 再適用して保存するインストールプリセット（`all`、`engineer`、`researcher`、`marketing`）。省略時は保存済み `preset:` を再読み込みし、`all` の場合は新しいスキルを保持し、厳選された役割バンドルの場合は保持しません。 | 保存済み `preset:`（なければなし） |
@@ -743,7 +744,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `stats get` | — | `--json`, `--output <format>` | View productivity metrics |
 | `stats reset` | — | `--json`, `--output <format>` | Reset productivity metrics data |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
-| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
+| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
 | `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |

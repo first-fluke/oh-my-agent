@@ -202,6 +202,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--with-new-skills` | | 현재 설치 뒤 레지스트리에 추가된 스킬을 설치합니다. 없으면 저장된 설치 프리셋이 결정합니다(`all`은 새 스킬을 유지하고, 엄선된 역할 번들은 유지하지 않습니다). | `false`(저장된 프리셋이 `all`인 경우 제외) |
 | `--ci` | | 비대화형 CI 모드로 실행합니다. 모든 확인 프롬프트를 건너뛰고, 스피너와 애니메이션 대신 일반 콘솔 출력을 사용합니다. stdin을 사용할 수 없는 CI/CD 파이프라인에 필요합니다. | `false` |
 | `--yes` | `-y` | 프롬프트를 건너뜁니다. `--all`이나 `--vendor`와 함께 쓰지 않으면 없는 벤더 디렉토리를 만들지 않습니다. | `false` |
+| `--allow-downgrade` | | 설치된 더 새로운 에셋을 이 오래된 CLI의 릴리스로 교체합니다. 이 옵션이 없으면 `oma update`는 먼저 CLI를 업데이트하고 멈추거나, 에셋을 쓰지 않고 실행할 명령과 함께 오류로 종료합니다(대화형 실행에서는 대신 확인을 물을 수 있습니다). | `false` |
 | `--all` | | 지원하는 모든 프로젝트 범위 벤더를 만들거나 업데이트합니다. | `false` |
 | `--vendor <vendors>` | | 쉼표로 구분한 벤더 목록을 만들거나 업데이트합니다. 예: `claude,qwen`. | 이미 있는 벤더 디렉토리만 |
 | `--preset <name>` | | 다시 적용하고 저장할 설치 프리셋입니다: `all`, `engineer`, `researcher`, `marketing`. 없으면 `oma update`는 저장된 `preset:`을 읽어 새 스킬 정책을 정하고, `oma update mcp`는 저장된 브라우저 선택이 없을 때 그 번들의 브라우저 초기값을 다시 적용합니다. 기존 스킬 전용 이름은 여기서 받지 않습니다. | 저장된 `preset:`(없으면 없음) |
@@ -745,7 +746,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `stats get` | — | `--json`, `--output <format>` | View productivity metrics |
 | `stats reset` | — | `--json`, `--output <format>` | Reset productivity metrics data |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
-| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
+| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
 | `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |

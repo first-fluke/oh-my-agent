@@ -346,7 +346,7 @@ agents:
 | `providers` | map | 선택 | 기능 프로바이더(`code_intelligence`의 `serena` 또는 `gortex`, `code_intelligence_guard`의 `block` 또는 `off`, `docs`의 `context7`, `web`의 `native` 또는 `brave`, `semantic_memory`의 `agentmemory`, `honcho`, 또는 `none`), 자격 증명 섹션(`brave`, `exa`, `honcho`), `free`(`model_preset: free`가 사용하는 FreeLLMAPI 게이트웨이) 같은 이름 있는 LLM 프로바이더입니다. API 키는 환경 변수에 보관하세요. |
 | `date_format` | string | 선택 | 타임스탬프 형식 (`ISO`, `US`, `EU`). 기본값: `ISO`. |
 | `timezone` | string | 선택 | 시간대 식별자(예: `Asia/Seoul`). 생략하면 호스트 시스템 시간대를 사용합니다. |
-| `auto_update_cli` | boolean | 선택 | 정기 CLI 확인이 백그라운드에서 업데이트할 수 있는지 결정합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. |
+| `auto_update_cli` | boolean | 선택 | 정기 CLI 확인이 백그라운드에서 업데이트할 수 있는지 결정합니다. 기본값 `true`이며 `false`로 옵트아웃합니다. CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 먼저 CLI를 업데이트하고 다시 실행하라고 안내합니다. 업데이트할 수 없으면 에셋을 바꾸지 않고 멈춥니다. |
 | `telemetry` | boolean | 선택 | 벤더 텔레메트리 옵트인입니다. 기본값 `false`입니다. |
 | `agents` | map | 선택 | 에이전트별 부분 오버라이드 (object 전용 `AgentSpec`). 프리셋 기본값 위에 얕게 병합됩니다. |
 | `models` | map | 선택 | 사용자 정의 모델 슬러그 (이전의 `models.yaml`에서 이동). |

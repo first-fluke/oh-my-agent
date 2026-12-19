@@ -2,9 +2,16 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import {
+  getInstallationInfo,
+  type InstallationInfo,
+  isOutdated,
+} from "../../io/self-update.js";
+import cliPackage from "../../package.json";
+import {
   getLocalVersion,
   readVersionInstallMode,
   readVersionSchemaVersion,
+  VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
 import { omaHome } from "../../utils/oma-home.js";
 
@@ -88,6 +95,49 @@ export async function checkDualInstall(
   }
 
   return { project, global, warnings };
+}
+
+/**
+ * Warn when this CLI is older than an install record it would act on: the
+ * project's `_version.json` and, when present, the user-level one. `oma hook`
+ * routes events and handlers from the CLI, not from the project, so an older
+ * CLI can silently skip handlers the project's assets expect. A record with a
+ * newer `schemaVersion` counts as newer even when the version strings tie.
+ *
+ * Only an older CLI warns; an equal or newer one keeps working with older
+ * assets. The install method is looked up lazily, since detection can run
+ * `brew`.
+ */
+export function checkCliOlderThanInstalls(
+  report: Pick<DualInstallReport, "project" | "global">,
+  cliVersion: string = cliPackage.version,
+  detectInstallation: () => InstallationInfo = getInstallationInfo,
+): string[] {
+  const older = (
+    [
+      ["this project's assets", report.project],
+      ["the user-level assets", report.global],
+    ] as const
+  ).filter(
+    ([, probe]) =>
+      probe.installed &&
+      ((probe.version !== null && isOutdated(cliVersion, probe.version)) ||
+        probe.schemaVersion > VERSION_FILE_SCHEMA_VERSION),
+  );
+  if (older.length === 0) return [];
+
+  const info = detectInstallation();
+  const remedy = info.updateCommand
+    ? `Update it with: ${info.updateCommand}`
+    : `The automatic updater cannot handle this install method${info.updateMessage ? ` (${info.updateMessage})` : ""}; update oma by hand with the tool that installed it (oh-my-agent@latest).`;
+
+  return older.map(([label, probe]) => {
+    const detail =
+      probe.version !== null && isOutdated(cliVersion, probe.version)
+        ? probe.version
+        : `${probe.version ?? "unknown"}, schemaVersion ${probe.schemaVersion}`;
+    return `oma CLI ${cliVersion} is older than ${label} (${detail}). Hooks may skip newer handlers until the CLI is updated. ${remedy}`;
+  });
 }
 
 export type OmaOnPath = {

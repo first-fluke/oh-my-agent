@@ -110,7 +110,7 @@ Isso seleciona as oito skills do preset de frontend. O instalador ainda configur
 - Adiciona ao `.claude/settings.json` as configurações do Claude Code ainda não definidas, incluindo `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180` e flags de env que desativam auto memory, adaptive thinking, relatório de erros e as instruções de git embutidas. Os valores que você já definiu são mantidos.
 - Adiciona um **trailer de coautoria**: a atribuição de commits do Claude Code passa a ser `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>` e os PRs recebem uma linha "Generated with oh-my-agent". Defina `scm.co_author.enabled: false` para desativar.
 - Instala em `.githooks/` uma **guarda de commit-msg** que rejeita endereços `Co-authored-by` fora da lista e define `git config --local core.hooksPath .githooks` quando nenhum outro hook está ativo. Defina `scm.co_author.enforce_hook: false` para desativar.
-- `oma update` atualiza a CLI `oma` em segundo plano (`auto_update_cli: false` ou `OMA_SKIP_VERSION_CHECK=1` para interromper) e executa `uv tool upgrade serena-agent` (`serena.auto_update: false`).
+- `oma update` atualiza a CLI `oma` em segundo plano (`auto_update_cli: false` ou `OMA_SKIP_VERSION_CHECK=1` para interromper) e executa `uv tool upgrade serena-agent` (`serena.auto_update: false`). Se a CLI for mais antiga que os assets do projeto, `oma update` atualiza a CLI e para para que você o execute de novo; se não puder, termina sem alterar nada (`--allow-downgrade` substitui isso).
 - Com o Serena no modo `bridge` padrão, a primeira sessão de agente que inicia um servidor Serena compartilhado registra um **timer de limpeza** que para os servidores Serena compartilhados ociosos a cada 5 minutos (launchd `dev.oma.serena-daemon-gc`, timer de usuário do systemd `oma-serena-daemon-gc.timer` ou tarefa agendada do Windows `OMA Serena Daemon GC`). Defina `serena.mode: stdio` para dispensar o servidor compartilhado e o timer. `oma uninstall` não remove o timer.
 - Execuções não interativas (`-y`, `OMA_YES=1`, `CI=true`) usam o preset de skills `All`, salvo se `--preset` selecionar outro, além de `model_preset: auto` e Python como linguagem de backend. Elas não selecionam nenhum browser MCP (e pulam o script de instalação do Aside), a menos que `mcp.devtools_browsers` já liste um.
 
@@ -571,7 +571,7 @@ Não. Veja [Presets de skills](#install); `All` é o padrão seguro.
 <details>
 <summary><strong>Como sei que está funcionando?</strong></summary>
 
-`oma doctor` mostra as skills instaladas e avisa quando os hooks não encontram o `oma`. Durante um workflow persistente, `oma state list` mostra a sessão ativa e `oma state get <sid>` mostra os eventos de gate dela.
+`oma doctor` mostra as skills instaladas e avisa quando os hooks não encontram o `oma`. Durante um workflow persistente, `oma state list` mostra a sessão ativa e `oma state get <sid>` mostra os eventos de gate dela. Também avisa quando a CLI é mais antiga que os assets do projeto.
 
 </details>
 

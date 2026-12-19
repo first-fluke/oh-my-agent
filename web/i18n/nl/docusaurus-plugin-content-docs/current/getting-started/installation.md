@@ -330,7 +330,7 @@ agents:
 | `providers` | map | Nee | Capability-providers: `code_intelligence` (`serena` of `gortex`), `code_intelligence_guard` (`block` of `off`), `docs` (`context7`), `web` (`native` of `brave`) en `semantic_memory` (`agentmemory`, `honcho` of `none`); hun credentialsecties (`brave`, `exa`, `honcho`); en benoemde LLM-providers zoals `free` (de FreeLLMAPI-gateway die door `model_preset: free` wordt gebruikt). Bewaar API-sleutels in omgevingsvariabelen. |
 | `date_format` | string | Nee | Tijdstempelformaat (`ISO`, `US`, `EU`). Standaard: `ISO`. |
 | `timezone` | string | Nee | Tijdzone-identificator (bijvoorbeeld `Asia/Seoul`). Weggelaten waarden gebruiken de tijdzone van het hostsysteem. |
-| `auto_update_cli` | boolean | Nee | Of routinematige CLI-controles op de achtergrond mogen bijwerken. Standaard: `true` (uitschakelen met `false`). |
+| `auto_update_cli` | boolean | Nee | Of routinematige CLI-controles op de achtergrond mogen bijwerken. Standaard: `true` (uitschakelen met `false`). Als de CLI ouder is dan de assets van het project, werkt `oma update` eerst de CLI bij en vraagt het je opnieuw te draaien; lukt dat niet, dan stopt het zonder de assets te wijzigen. |
 | `telemetry` | boolean | Nee | Opt-in voor telemetrie van vendors. Standaard: `false`. |
 | `agents` | map | Nee | Gedeeltelijke overschrijvingen per agent (alleen object-`AgentSpec`). Worden ondiep samengevoegd met de standaardwaarden van de preset. |
 | `models` | map | Nee | Door de gebruiker gedefinieerde modelslugs, voorheen in `models.yaml`. |

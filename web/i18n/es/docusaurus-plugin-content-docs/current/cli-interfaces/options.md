@@ -202,6 +202,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--with-new-skills` | | Instala las habilidades añadidas al registro desde la instalación actual. | `false` |
 | `--ci` | | Ejecuta en modo CI no interactivo. Omite todos los prompts de confirmación y usa salida de consola plana en lugar de spinners y animaciones. Es necesario para pipelines de CI/CD donde stdin no está disponible. | `false` |
 | `--yes` | `-y` | Omite los prompts. No crea directorios de proveedores ausentes salvo que se combine con `--all` o `--vendor`. | `false` |
+| `--allow-downgrade` | | Sustituye los assets instalados más nuevos por la versión de esta CLI más antigua. Sin la opción, `oma update` primero actualiza la CLI y se detiene, o termina con un error y el comando que debes ejecutar, sin escribir assets (en modo interactivo puede preguntar). | `false` |
 | `--all` | | Crea o actualiza todos los proveedores compatibles con alcance de proyecto. | `false` |
 | `--vendor <vendors>` | | Crea o actualiza una lista de proveedores separada por comas, por ejemplo `claude,qwen`. | Solo directorios de proveedores existentes |
 | `--preset <name>` | | Preset de instalación para volver a aplicar y persistir (`all`, `engineer`, `researcher`, `marketing`); sin él se vuelve a leer el `preset:` guardado. `all` conserva las habilidades nuevas; los paquetes de rol seleccionados no. | `preset:` guardado (ninguno si no está definido) |
@@ -743,7 +744,7 @@ Esta tabla se genera a partir de `oma describe`. No la edites a mano: ejecuta `n
 | `stats get` | — | `--json`, `--output <format>` | View productivity metrics |
 | `stats reset` | — | `--json`, `--output <format>` | Reset productivity metrics data |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
-| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
+| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
 | `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |

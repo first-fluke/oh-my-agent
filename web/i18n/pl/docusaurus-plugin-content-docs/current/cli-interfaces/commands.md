@@ -204,6 +204,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | Instaluje umiejętności nowe w tym wydaniu; bez tej flagi odświeża tylko już zainstalowane. |
 | `--ci` | Uruchamia nieinteraktywny tryb CI (pomija pytania, zwykłe wyjście tekstowe) |
 | `-y, --yes` | Pomija pytania. Zakres dostawców się nie zmienia: aktualizowane są tylko istniejące katalogi dostawców, chyba że podano `--all` lub `--vendor`. |
+| `--allow-downgrade` | Zastępuje nowsze zainstalowane zasoby wydaniem tego starszego CLI. Bez tej flagi `oma update` najpierw aktualizuje CLI i zatrzymuje się albo kończy z błędem i poleceniem do wykonania, nie zapisując zasobów (w trybie interaktywnym może zamiast tego poprosić o potwierdzenie). |
 | `--all` | Tworzy lub aktualizuje wszystkich obsługiwanych dostawców zakresu projektu. |
 | `--vendor <vendors>` | Tworzy lub aktualizuje wskazanych dostawców. Przyjmuje listę rozdzielaną przecinkami, np. `claude,qwen`. |
 

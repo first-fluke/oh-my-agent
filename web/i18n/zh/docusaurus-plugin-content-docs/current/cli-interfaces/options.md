@@ -203,6 +203,7 @@ oma update mcp [-y | --yes] [--ci] [--all] [--vendor <vendors>] [--preset <name>
 | `--with-new-skills` | | 安装自当前安装以来新加入注册表的技能。 | `false` |
 | `--ci` | | 以非交互式 CI 模式运行。跳过所有确认提示，使用纯文本控制台输出，不显示加载指示器和动画。在 stdin 不可用的 CI/CD 流水线中必须使用。 | `false` |
 | `--yes` | `-y` | 跳过提示。除非同时使用 `--all` 或 `--vendor`，否则不会创建缺失的供应商目录。 | `false` |
+| `--allow-downgrade` | | 用这个较旧 CLI 的版本替换已安装的较新资源。不加此标志时，`oma update` 会先更新 CLI 并停止，或在不写入任何资源的情况下报错退出并给出要运行的命令（交互模式下可能改为询问确认）。 | `false` |
 | `--all` | | 创建或更新所有受支持的项目级供应商。 | `false` |
 | `--vendor <vendors>` | | 创建或更新以逗号分隔列出的供应商，例如 `claude,qwen`。 | 仅限已有的供应商目录 |
 | `--preset <name>` | | 重新应用并保存的安装预设（`all`、`engineer`、`researcher`、`marketing`）。省略时重新读取已保存的 `preset:`；`all` 会保留新技能，精选角色包则不会。 | 已保存的 `preset:`（未设置则无） |
@@ -744,7 +745,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `stats get` | — | `--json`, `--output <format>` | View productivity metrics |
 | `stats reset` | — | `--json`, `--output <format>` | Reset productivity metrics data |
 | `uninstall` | — | `--target <name>`, `--workflows-dir <path>`, `--dry-run`, `-y, --yes` | Remove oh-my-agent's owned files (preserves oma-config.yaml, mcp.json, and user-authored skills) |
-| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
+| `update` | — | `-f, --force`, `--with-new-skills`, `--ci`, `-y, --yes`, `--allow-downgrade`, `--all`, `--vendor <vendors>`, `--preset <name>` | Update skills to latest version from registry |
 | `update mcp` | — | `-y, --yes`, `--ci`, `--all`, `--vendor <vendors>`, `--preset <name>` | Choose browsers (Aside, Chrome DevTools, Firefox DevTools MCP; ego lite CLI) |
 | `vault delete` | `<name>` | — | Remove a secret from the keychain and the index |
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
