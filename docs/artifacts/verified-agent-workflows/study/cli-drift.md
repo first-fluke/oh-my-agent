@@ -34,7 +34,7 @@ Do not rerun the artifact's existing drivers unchanged against `main`. `review_e
 
 | Protocol element (paper / `protocol.md`) | Current source | Status |
 |---|---|---|
-| Commands `oma agent begin <agent> <task> <session>`, `verify RUN_ID --required`, `verify RUN_ID -- argv…`, `verify RUN_ID --affected <paths…>`, `finish RUN_ID <claim.json>`, `resume <session> --dry-run [--max-attempts N]`, `--root`, `-w/--workspace` | `cli/commands/agent/command.ts:28-94` (`agent:resume`, `agent:begin`, `agent:verify`, `agent:finish`) | Unchanged names and arguments. New flags were added (see below). |
+| Commands `oma agent begin <agent> <task> <session>`, `verify RUN_ID --required`, `verify RUN_ID -- argv…`, `verify RUN_ID --affected <paths…>`, `finish RUN_ID <claim.json>`, `resume <session> --dry-run [--max-attempts N]`, `--project-root`, `-w/--workspace` | `cli/commands/agent/command.ts:28-94` (`agent:resume`, `agent:begin`, `agent:verify`, `agent:finish`) | Unchanged names and arguments. The source registers `--root`; the public command surface spells it `--project-root` (`cli/utils/command-options.ts` `standardOption`), as `demo.py` uses. New flags were added (see below). |
 | `begin` prints the run record plus `claimPath` as JSON | `cli/commands/agent/results.ts` `beginResult` | Unchanged. The run record gains optional fields. |
 | `verify` prints one receipt (explicit command) or an array (`--required`, `--affected`), and exits 1 if any receipt has `exitCode != 0` or `before != after` | `results.ts` `verifyResult` | Unchanged |
 | `finish` prints the run record and exits 1 unless the status is `completed`. It refuses runs that have a `runnerPid` (managed runs) | `results.ts` `finishResult` | Unchanged |
