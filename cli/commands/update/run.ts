@@ -720,7 +720,10 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
               cwd,
               inferSerenaLanguages(cwd),
             );
-            ensureSerenaProject(cwd, languages, { prunable });
+            ensureSerenaProject(cwd, languages, {
+              prunable,
+              trustAllProjects: loadSerenaConfig(cwd).trustAllProjects,
+            });
           }
 
           const serenaContexts = ensureOmaSerenaContexts();

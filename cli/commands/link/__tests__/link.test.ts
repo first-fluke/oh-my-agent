@@ -83,7 +83,11 @@ vi.mock("../../../utils/config.js", () => ({
   loadOmaConfig: vi.fn(() => null),
   isTelemetryEnabled: vi.fn(() => false),
   loadDevToolsBrowsers: vi.fn(() => undefined),
-  loadSerenaConfig: vi.fn(() => ({ mode: "stdio" })),
+  loadSerenaConfig: vi.fn(() => ({
+    mode: "stdio",
+    autoUpdate: true,
+    trustAllProjects: true,
+  })),
   serenaTransportMode: vi.fn(() => "stdio"),
   vendorAutoUpdatePreference: vi.fn(() => undefined),
 }));

@@ -170,6 +170,16 @@ export interface DoctorReport {
    * counted in `totalIssues`.
    */
   serenaDaemonCleanup: SerenaDaemonCleanupCheck;
+  serenaTrust?: {
+    status:
+      | "trusted-by-oma"
+      | "user-patterns"
+      | "empty"
+      | "missing-config"
+      | "invalid-config"
+      | "opted-out";
+    patterns?: string[];
+  };
   serenaAdapter?: import("./serena-adapter.js").SerenaAdapterDoctorCheck;
   /** Recommended global git config (rerere.enabled, init.defaultBranch). */
   gitRecommended: GitRecommendedDoctorCheck;

@@ -47,5 +47,21 @@ describe("loadSerenaConfig", () => {
     const result = loadSerenaConfig(dir);
     expect(result.mode).toBe("bridge");
     expect(result.autoUpdate).toBe(true);
+    expect(result.trustAllProjects).toBe(true);
+  });
+
+  it("defaults trustAllProjects to true when omitted", () => {
+    writeConfig("serena:\n  mode: bridge\n");
+    expect(loadSerenaConfig(dir).trustAllProjects).toBe(true);
+  });
+
+  it("disables trustAllProjects only when explicitly false", () => {
+    writeConfig("serena:\n  trust_all_projects: false\n");
+    expect(loadSerenaConfig(dir).trustAllProjects).toBe(false);
+  });
+
+  it("keeps trustAllProjects enabled when explicitly true", () => {
+    writeConfig("serena:\n  trust_all_projects: true\n");
+    expect(loadSerenaConfig(dir).trustAllProjects).toBe(true);
   });
 });

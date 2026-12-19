@@ -41,6 +41,7 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     );
   }
 
+  renderSerenaTrust(report);
   renderSerenaDaemons(report);
   renderSerenaDaemonCleanup(report);
   if (report.serenaAdapter?.applicable) {
@@ -143,6 +144,24 @@ async function renderGitRecommended(report: DoctorReport): Promise<void> {
 /**
  * Render the shared Serena daemons and registry trouble, even with no daemons.
  */
+function renderSerenaTrust(report: DoctorReport): void {
+  const trust = report.serenaTrust;
+  if (!trust) return;
+  const line =
+    trust.status === "trusted-by-oma"
+      ? `${pc.green("✅")} trusted_project_path_patterns includes "**" (OMA default)`
+      : trust.status === "user-patterns"
+        ? `${pc.green("✅")} trusted_project_path_patterns set by user (${trust.patterns?.length ?? 0} pattern(s))`
+        : trust.status === "opted-out"
+          ? `${pc.dim("○")} serena.trust_all_projects is false (opt-out)`
+          : trust.status === "missing-config"
+            ? `${pc.dim("○")} Serena config not found yet`
+            : trust.status === "empty"
+              ? `${pc.yellow("⚠️")} trusted_project_path_patterns is empty (run oma install/update or oma serena setup)`
+              : `${pc.yellow("⚠️")} Could not read trusted_project_path_patterns`;
+  p.note(line, "Serena Trust");
+}
+
 function renderSerenaDaemons(report: DoctorReport): void {
   const check = report.serenaDaemons;
   if (

@@ -53,12 +53,29 @@ export function registerSerenaCommands(program: Command): void {
         const { validateSerenaConfigs } = await import(
           "../../io/serena-config.js"
         );
+        const { ensureSerenaTrustedProjectPatterns } = await import(
+          "../../io/serena.js"
+        );
+        const { loadSerenaConfig } = await import("../../utils/config.js");
         const root = resolveProjectRoot(process.cwd());
         validateSerenaConfigs(root);
         const { adapter } = prepareSerenaRuntime(root, true);
         if (adapter.degraded) console.warn(adapter.degraded);
+        const trust = loadSerenaConfig(root).trustAllProjects
+          ? ensureSerenaTrustedProjectPatterns()
+          : { changed: false as const, status: "opted-out" as const };
+        const trustNote =
+          trust.status === "trusted-by-oma"
+            ? trust.changed
+              ? "trusted all projects"
+              : "all projects already trusted"
+            : trust.status === "user-patterns"
+              ? "kept existing trusted_project_path_patterns"
+              : trust.status === "opted-out"
+                ? "trust_all_projects disabled"
+                : "trust unchanged";
         console.log(
-          `Serena ${adapter.version}: ${adapter.degraded ? "adapter degraded" : "adapter ready"}; ${installDartCheckLauncher()}`,
+          `Serena ${adapter.version}: ${adapter.degraded ? "adapter degraded" : "adapter ready"}; ${installDartCheckLauncher()}; ${trustNote}`,
         );
       }),
     );

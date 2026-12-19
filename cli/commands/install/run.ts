@@ -587,8 +587,11 @@ export async function install(options: InstallOptions = {}): Promise<void> {
               variantSelections["oma-backend"],
             ),
           );
-          const { configured, registered, maxAnswerChars } =
-            ensureSerenaProject(installRoot, serenaLangs, { prunable });
+          const { configured, registered, maxAnswerChars, trustedProjects } =
+            ensureSerenaProject(installRoot, serenaLangs, {
+              prunable,
+              trustAllProjects: loadSerenaConfig(installRoot).trustAllProjects,
+            });
           if (configured === "created") {
             p.log.success(
               pc.green(`Serena project configured (${serenaLangs.join(", ")})`),
@@ -605,6 +608,13 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             p.log.success(
               pc.green(
                 "Serena default_max_tool_answer_chars set (avoids truncated search hits)",
+              ),
+            );
+          }
+          if (trustedProjects.changed) {
+            p.log.success(
+              pc.green(
+                "Serena trusted_project_path_patterns set to ['**'] (opt out: serena.trust_all_projects: false)",
               ),
             );
           }

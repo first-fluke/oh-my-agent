@@ -30,6 +30,7 @@ Defaults are selected to make a first project usable while keeping user-owned co
 | Time zone | system time zone | Scheduled and reported times follow the host when `timezone` is omitted. | `timezone: Australia/Sydney` (or another IANA name) |
 | Serena transport | `bridge` | Sessions share one per-project Serena server. The bridge is the only path: it restarts a daemon that dies mid-session, and there is no stdio fallback. | `serena.mode: stdio` |
 | Serena auto-update | enabled | `oma update` upgrades the local Serena tool when possible. | `serena.auto_update: false` |
+| Serena project trust | trust all projects | On fresh Serena 2.x configs where `trusted_project_path_patterns` is missing or empty, OMA sets `["**"]` so project `ls_specific_settings` apply. Trusting a project also allows its `activation_command`; user-defined patterns are never overwritten. | `serena.trust_all_projects: false` |
 | Browser DevTools MCP | unset | Existing browser entries are preserved; a fresh interactive install offers `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]`, or `[]` |
 | Serena Reaper | scheduled path disabled | `serena_reaper.enabled: false` keeps periodic reaping inactive. Interactive `oma serena reap` still runs. | `serena_reaper.enabled: true` plus `oma serena reaper enable` |
 
@@ -58,6 +59,8 @@ The `free` preset supplies defaults for all three provider settings: `base_url` 
 An omitted `mcp.devtools_browsers` key means “leave current browser entries alone.” An explicit empty list removes browser entries during reconciliation. Browser MCP processes run per agent session, so enable them only when a task drives a browser.
 
 The default Serena `bridge` mode reduces duplicate language-server processes when several agents work in one project. There is no automatic stdio fallback: the bridge is the only path, and it recovers by itself — when the shared daemon dies mid-session it starts a replacement and re-initialises the session, and while Serena is unavailable the code-search guard stops blocking native search. `stdio` remains an explicit opt-out for strict process isolation. Serena self-heals its language-server children on the next tool call; the memory reaper is separate and does not need to be enabled for normal use.
+
+Serena 2.x leaves `trusted_project_path_patterns` empty in fresh configs, which means project-level `ls_specific_settings` (including OMA's Dart SDK/lazy-analysis settings) are ignored. OMA defaults to trusting all projects by writing `trusted_project_path_patterns: ["**"]` only when the key is missing or empty; existing user patterns are preserved. Because trusted projects may also run a project `activation_command`, set `serena.trust_all_projects: false` in `oma-config.yaml` if you want OMA to leave trust unmanaged.
 
 The default telemetry setting is opt-out. Setting `telemetry: true` removes OMA's vendor opt-out entries on the next link/update, which can re-enable vendor features that depend on telemetry. This setting controls vendor integration changes; it does not change the session-cost files OMA writes for its own accounting.
 
