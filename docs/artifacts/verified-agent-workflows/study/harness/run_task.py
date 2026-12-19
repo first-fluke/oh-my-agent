@@ -36,11 +36,15 @@ def install_shim(bin_dir: Path) -> None:
     """Put an `oma` launcher for the shim first on the agent's PATH."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     if os.name == "nt":
+        # cmd.exe and PowerShell resolve `oma` to oma.cmd through PATHEXT.
         write_text(bin_dir / "oma.cmd", f'@"{sys.executable}" "{SHIM}" %*\r\n')
-    else:
-        launcher = bin_dir / "oma"
-        write_text(launcher, f'#!/bin/sh\nexec "{sys.executable}" "{SHIM}" "$@"\n')
-        launcher.chmod(0o755)
+    # POSIX shells, including the Git Bash behind Claude Code's Bash tool on
+    # Windows, never run a .cmd for a bare `oma`; without this launcher they fall
+    # through to a global `oma` later on PATH (seen in the mini-win smoke test).
+    launcher = bin_dir / "oma"
+    python, shim = Path(sys.executable).as_posix(), SHIM.as_posix()
+    write_text(launcher, f'#!/bin/sh\nexec "{python}" "{shim}" "$@"\n')
+    launcher.chmod(0o755)
 
 
 class Harness:

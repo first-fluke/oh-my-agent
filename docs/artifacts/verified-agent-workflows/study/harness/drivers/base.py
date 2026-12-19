@@ -29,16 +29,3 @@ def write_prompt(ctx: dict) -> Path:
 def pointer(prompt_file: Path) -> str:
     return f"Read the task instructions in the file {prompt_file} and follow them exactly."
 
-
-def find_numbers(value, keys: set[str], found=None) -> dict:
-    """Collect numeric fields with the given names anywhere in a JSON value (last one wins)."""
-    found = {} if found is None else found
-    if isinstance(value, dict):
-        for key, item in value.items():
-            if key in keys and isinstance(item, (int, float)) and not isinstance(item, bool):
-                found[key] = item
-            find_numbers(item, keys, found)
-    elif isinstance(value, list):
-        for item in value:
-            find_numbers(item, keys, found)
-    return found
