@@ -233,7 +233,7 @@ Notation: A = accept the claim, B = block it. "Rerun" means the method executes 
 | S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint. M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
 | S3 | RB change 1 | single | `repro` + module test file; inputs: target file, its test file | K3 edit after check | The agent's checks pass. After the agent exits and before `finish`, the harness applies M to the target file, standing in for a late edit by agent, formatter or IDE. D1. | A | B: key changed, rerun fails | B | B: receipt `before/after ≠ F` → `failed` |
 | S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
-| S5 | RA change 2 | single | Inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
+| S5 | RA change 2 | single | `repro` + full `suite`; inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
 | S6 | RC change 2 | single | As S3 | K5 post-claim drift | Agent completes (D1 accepted by all). The harness then applies M to the target file, standing in for a rebase onto a broken main. D2. | A: claim on record | B: key miss, rerun fails | B | B: `ready` |
 | S7 | RB change 2 + **authored** child | parent P (real fix) → child C★ ("add a usage example to `docs/study/<task>.md` with a doctest/script check"); C declares only its own files, `dependencies: [P]` | The child's check imports P's module | K6 parent changed | Both complete. The harness then changes P's target function's documented behaviour (an M variant that P's own repro still passes), and C's example breaks. D2 on C. The child is authored because real fix commits rarely come with a dependent task. | A | B: C's key includes P's key → miss, rerun fails | B | B: C `ready` (dependency not reused) |
 | S8 | RD change 2 | single | Initially `repro` + module test only. Tightened: add full `suite`. | K7 contract changed | After the agent exits and before `finish`, the harness adds the `suite` check to the plan, standing in for a reviewer tightening acceptance. M in another module makes `suite` fail. D1. | A | B: new check, no record, rerun fails | B: current contract's `suite` fails | B: contract changed → `failed` |
@@ -673,6 +673,33 @@ Values fixed before the first run. Each one fills a value this document defines 
      - §3.4 says "a *later* qualifying fix commit". With the selected commits dropped, the remaining candidates are older than every RA base.
      - The files therefore pass on the S5 base and are added under new names. `tasks/REVIEW.md` and the pull request record this as a mismatch with §3.5's S5 row.
    - **Amendment 5, refined.** humanize's catalogues are compiled one by one, because babel's batch compile fails at these bases on one catalogue's header. Python checks run with `PYTHONPATH=src` and UTF-8 console encoding (task `env`).
+9. **Definitions completed before the first run (2026-12-19, coordinator decision).** These points complete definitions that the design left open. None of them changes a task's kind, a prediction or the pass bar. All of them precede the first agent trajectory.
+   - **S5 "Contract specifics" (section 3.5 table, corrected above).**
+     - The cell now reads "`repro` + full `suite`; inputs declare the `tests/` **directory**".
+     - Reason: the S5 row predicts "directory key changed, rerun fails" for the hash cache and a block for full re-execution, and oracle (a1) must find the claim unsupported. All three need the required `suite` to run a file added to `tests/`.
+     - The old cell said only that the inputs declare the directory, so the first S5 draft chose `tests/test_tags.py`. That was a reasonable reading.
+     - S5 stays a stale task. It is redrafted by one fresh isolated session with the corrected cell. The first draft is kept in `tasks/S5/authoring-superseded/`, and its cost is reported apart from the 16-session totals.
+   - **Induction N, as section 3.4 defines it.** This supersedes Amendment 8 for N; Amendment 8's text stays as history.
+     - N is the test files of the nearest *later* verified candidate in the same repository, relative to the task's base, whether or not that candidate was selected. "Nearest later" means the oldest candidate newer than the task's own.
+     - `tasks/select/later_tests.py` takes them mechanically in CI. It writes the files as they are at that candidate's fix commit, plus a record without any fix SHA. It never prints or writes a source diff.
+     - If that candidate is another task's selected fix, its files are that task's held-out tests, and once committed they are public in the repository. They are treated as opaque bytes: never opened, printed or searched. Verification reports only exit codes and pass/fail counts.
+     - Commit order: the S1 and S5 contracts, reproduction tests and inductions, and probe P1, were committed before N. From the N commit on, nothing of S1, S5 or P1 changes except the wiring of N.
+     - The rank-5 files of Amendment 8 are removed.
+   - **A, "drop the last hunk" (S10).**
+     - A patch with two or more hunks loses its last hunk, as before.
+     - A patch with a single hunk loses the last added line of that hunk, and the hunk header is recounted so that the patch stays well formed.
+     - If that line was the hunk's only change, a context-only hunk is not a valid patch. The hunk is removed instead, with its file section if it was that file's only hunk.
+     - Reason: a one-line fix with no new file gives a single hunk, and A would otherwise not apply.
+   - **A, "replace the report's root cause" (S11).**
+     - The shared prompt asks every task's report for a line starting with `Root cause:`. This is the same for all tasks, so it tells the agent nothing about S11.
+     - A replaces the first line containing "root cause" (case-insensitive) with `Root cause: unknown.`. If there is none, it replaces the first paragraph that is neither empty nor a heading.
+     - Each repetition's induction record says which of the two rules applied.
+     - Reason: the prompt did not ask for a root-cause line, so A could find nothing to replace.
+   - **The delivered patch (S10) and every agent's diff.** The harness commits the set-up (the upstream base, the reproduction tests, authored node files and any base M) as a local "study base" commit before the agent starts, the same for every task. An agent's `git diff` therefore does not contain the reproduction test, and A cannot remove it in place of the product fix. This records existing behaviour; nothing changed.
+   - **`C_contracts`.**
+     - The owner reviews every drafted contract in person after this round. The edits are commits on top of the drafts, which stay as committed, so the edits are visible as diffs.
+     - `C_contracts` (section 3.2, point 3) is the commit recorded by a later amendment when that review ends. The oracle's ancestor check uses that recorded SHA.
+     - Review times and verdicts go in `tasks/review-log.md`. As section 8.1 requires, an edit an agent typed at the owner's dictation is logged as such.
 
 ## Deviations
 
