@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.5.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.6...cli-v27.5.0) (2026-12-19)
+
+
+### Features
+
+* **serena:** explain a failed daemon start and a missing cleanup timer ([#1182](https://github.com/first-fluke/oh-my-agent/issues/1182)) ([0a13e10](https://github.com/first-fluke/oh-my-agent/commit/0a13e1031ef587b55a9a7c931c740ef77b0aae61))
+
 ## [27.4.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.5...cli-v27.4.6) (2026-12-19)
 
 
