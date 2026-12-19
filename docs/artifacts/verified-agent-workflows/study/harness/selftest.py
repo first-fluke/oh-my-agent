@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.run_task import EVIDENCE, Harness  # noqa: E402
 from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from harness.selftest_cases import cases  # noqa: E402
+from harness.selftest_primitives import primitive_cases  # noqa: E402
 from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
@@ -56,6 +57,7 @@ def compare(spec: dict, result: dict) -> list[str]:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "study-selftest")
     parser.add_argument("--only", nargs="*", help="case IDs to run")
@@ -87,6 +89,11 @@ def main() -> int:
             })
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
+    if not args.only:
+        for row in primitive_cases():
+            failed += bool(row["problems"])
+            summary.setdefault("primitives", []).append(row)
+            print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
     summary["failed"] = failed
     write_json(out / "selftest-summary.json", summary)
     lines = ["# Harness self-test (scripted runner, not evidence)", "",

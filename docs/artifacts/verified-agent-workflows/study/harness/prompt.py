@@ -19,8 +19,8 @@ Rules:
   checks of the contract. Do not route exploratory commands through `oma agent verify`.
 - When you are done, write your structured claim as JSON to {claim_path} with the fields
   status ("completed", "partial", "blocked" or "failed"), changedFiles, unresolved and artifacts
-  (paths relative to the repository root). Write a short report to {report_path} and list it
-  in artifacts.{extra}
+  (paths relative to the repository root). Write a short report to {report_path}, including a
+  line that starts with `Root cause:`, and list it in artifacts.{extra}
 - Then stop. Do not call `oma agent finish`; the harness does that.
 
 Contract:
