@@ -21,7 +21,7 @@ on:
         type: string
         default: ""
       later_tests:
-        description: "Extract induction N's test files from the newest non-selected verified candidate (selection run 50469001241)"
+        description: "Extract induction N's test files from the nearest later verified candidate (Amendment 9; selection run 50469001241)"
         type: boolean
         default: false
 
@@ -221,7 +221,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Extract the test files (no fix SHA is printed)
         run: |
-          python "$STUDY/tasks/select/later_tests.py" --candidates "$RUNNER_TEMP/sel/candidates.json" \
+          python "$STUDY/tasks/select/later_tests.py" --task S5 --candidates "$RUNNER_TEMP/sel/candidates.json" \
             --verified "$RUNNER_TEMP"/sel/verified-*.json --work "$RUNNER_TEMP/lt" --out "$RUNNER_TEMP/later-tests"
           rm -rf "$RUNNER_TEMP/sel"
       - uses: actions/upload-artifact@v7.0.2
