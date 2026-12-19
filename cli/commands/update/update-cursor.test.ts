@@ -52,7 +52,12 @@ vi.mock(
 );
 
 const serenaState = vi.hoisted(() => ({
-  ensureSerenaProject: vi.fn(() => ({ configured: false, registered: false })),
+  ensureSerenaProject: vi.fn(() => ({
+    configured: "unchanged",
+    registered: false,
+    maxAnswerChars: false,
+    trustedProjects: { changed: false, status: "trusted-by-oma" },
+  })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
   inferSerenaLanguages: vi.fn(() => ["typescript"]),
   deriveSerenaLanguages: vi.fn((_cwd: string, languages: string[]) => ({
@@ -92,7 +97,10 @@ vi.mock("../../utils/providers.js", async (original) => ({
 
 vi.mock("../../utils/config.js", async (original) => ({
   ...(await original<typeof import("../../utils/config.js")>()),
-  loadSerenaConfig: vi.fn(() => ({ autoUpdate: false })),
+  loadSerenaConfig: vi.fn(() => ({
+    autoUpdate: false,
+    trustAllProjects: true,
+  })),
 }));
 
 let extractedRepoDir = "";

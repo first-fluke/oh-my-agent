@@ -459,9 +459,9 @@ describe("serena binary doctor check", () => {
       expect(report.serenaBinary.installed).toBe(true);
       expect(report.serenaBinary.version).toBe(version);
       expect(report.serenaBinary.replCompatible).toBe(compatible);
-      expect(
-        JSON.parse(serializeReportAsJson(report)).serena.binary.replCompatible,
-      ).toBe(compatible);
+      const json = JSON.parse(serializeReportAsJson(report));
+      expect(json.serena.binary.replCompatible).toBe(compatible);
+      expect(json.serena.trust.status).toBe("missing-config");
       expect(report.serenaBinary.installCmd).toContain(hint);
     },
   );

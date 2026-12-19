@@ -111,20 +111,33 @@ export function loadDevToolsBrowsers(
  * `autoUpdate` is opt-out (default true). Unless set to false, `oma update`
  * runs `uv tool upgrade serena-agent` so the locally-installed serena
  * binary tracks the latest release.
+ *
+ * `trustAllProjects` is opt-out (default true). Fresh Serena 2.x configs trust
+ * no project, which makes Serena ignore OMA-written `ls_specific_settings`
+ * (including the Dart SDK/lazy-analysis settings). When enabled, OMA sets
+ * `trusted_project_path_patterns: ["**"]` only if the key is missing or empty,
+ * and never overwrites user-defined patterns. Opt out with
+ * `serena.trust_all_projects: false`.
  */
 export interface SerenaConfig {
   mode: "stdio" | "bridge";
   autoUpdate: boolean;
+  trustAllProjects: boolean;
 }
 
 export function loadSerenaConfig(cwd?: string): SerenaConfig {
   const config = loadOmaConfig(cwd) as unknown as {
-    serena?: { mode?: unknown; auto_update?: unknown };
+    serena?: {
+      mode?: unknown;
+      auto_update?: unknown;
+      trust_all_projects?: unknown;
+    };
   } | null;
   const raw = isRecord(config?.serena) ? config.serena : undefined;
   const mode = raw?.mode === "stdio" ? "stdio" : "bridge";
   const autoUpdate = raw?.auto_update !== false;
-  return { mode, autoUpdate };
+  const trustAllProjects = raw?.trust_all_projects !== false;
+  return { mode, autoUpdate, trustAllProjects };
 }
 
 /** Convenience accessor for the vendor MCP-entry builders. */

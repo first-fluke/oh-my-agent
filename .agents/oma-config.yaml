@@ -280,6 +280,7 @@ agents:
 # serena:
 #   mode: stdio                     # opt out of the shared server
 #   auto_update: false              # skip serena-agent upgrade on `oma update`
+#   trust_all_projects: false       # keep trusted_project_path_patterns unmanaged
 #
 # Answer-size default lives in ~/.serena/serena_config.yml (not here):
 #   default_max_tool_answer_chars: 150000

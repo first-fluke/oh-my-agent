@@ -50,6 +50,8 @@ const SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS = 150_000;
 export const SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS = 500_000;
 /** Existing caps below this floor are repaired even if they are customized. */
 export const SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR = 50_000;
+const SERENA_TRUSTED_PROJECTS_KEY = "trusted_project_path_patterns";
+export const SERENA_TRUST_ALL_PROJECTS_PATTERN = "**";
 
 /** Serena tools that belong to its memory/onboarding state plane. */
 export const SERENA_STATE_TOOLS = [
@@ -245,14 +247,14 @@ export function isForbiddenSerenaProjectRoot(cwd: string): boolean {
   return resolve(cwd) === resolve(homedir());
 }
 
-function serenaAnswerConfigPath(): string {
+function serenaConfigPath(): string {
   const home = process.env.SERENA_HOME?.trim();
   return home ? join(home, "serena_config.yml") : SERENA_CONFIG_PATH;
 }
 
 export function readSerenaDefaultMaxAnswerChars(): number | undefined {
   try {
-    const doc = parseDocument(readFileSync(serenaAnswerConfigPath(), "utf8"));
+    const doc = parseDocument(readFileSync(serenaConfigPath(), "utf8"));
     if (doc.errors.length) return undefined;
     const limit = doc.get(SERENA_MAX_ANSWER_KEY);
     return typeof limit === "number" ? limit : undefined;
@@ -261,9 +263,138 @@ export function readSerenaDefaultMaxAnswerChars(): number | undefined {
   }
 }
 
+export type SerenaTrustedProjectsState =
+  | "missing-config"
+  | "invalid-config"
+  | "trusted-by-oma"
+  | "user-patterns"
+  | "empty";
+
+/** Read the current trusted_project_path_patterns state without mutating it. */
+export function readSerenaTrustedProjectPatterns():
+  | { status: SerenaTrustedProjectsState; patterns?: string[] }
+  | { status: "invalid-config" } {
+  const path = serenaConfigPath();
+  if (!existsSync(path)) return { status: "missing-config" };
+  try {
+    const content = readFileSync(path, "utf-8");
+    const doc = parseDocument(content);
+    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
+      return { status: "invalid-config" };
+    }
+    if (!doc.has(SERENA_TRUSTED_PROJECTS_KEY)) {
+      return { status: "empty", patterns: [] };
+    }
+    const node = doc.get(SERENA_TRUSTED_PROJECTS_KEY, true);
+    if (isScalar(node) && (node.value === null || node.value === "")) {
+      return { status: "empty", patterns: [] };
+    }
+    if (node && typeof node === "object" && "items" in node) {
+      const items = (node as { items?: unknown[] }).items ?? [];
+      const patterns = items
+        .map((item) =>
+          isScalar(item) && typeof item.value === "string" ? item.value : null,
+        )
+        .filter((value): value is string => value !== null);
+      if (items.length === 0 || patterns.length === 0) {
+        return { status: "empty", patterns: [] };
+      }
+      if (
+        patterns.length === 1 &&
+        patterns[0] === SERENA_TRUST_ALL_PROJECTS_PATTERN
+      ) {
+        return { status: "trusted-by-oma", patterns };
+      }
+      return { status: "user-patterns", patterns };
+    }
+    return { status: "invalid-config" };
+  } catch {
+    return { status: "invalid-config" };
+  }
+}
+
+/**
+ * Trust all Serena projects by default when the config has no trust patterns.
+ *
+ * Upstream default is "no projects trusted". OMA relies on project-level
+ * `ls_specific_settings` (Dart SDK/lazy analysis), so we opt projects in by
+ * default with `trusted_project_path_patterns: ["**"]`.
+ *
+ * Security note: trusting a project also allows project `activation_command`.
+ * Users can opt out with `serena.trust_all_projects: false` in oma-config.yaml.
+ */
+export function ensureSerenaTrustedProjectPatterns(): {
+  changed: boolean;
+  status: SerenaTrustedProjectsState | "opted-out";
+} {
+  const path = serenaConfigPath();
+  if (!existsSync(path)) return { changed: false, status: "missing-config" };
+
+  try {
+    const content = readFileSync(path, "utf-8");
+    const doc = parseDocument(content);
+    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
+      return { changed: false, status: "invalid-config" };
+    }
+
+    if (!doc.has(SERENA_TRUSTED_PROJECTS_KEY)) {
+      const newline = content.includes("\r\n") ? "\r\n" : "\n";
+      const suffix = content.endsWith("\n") || !content ? "" : newline;
+      writeFileSync(
+        path,
+        `${content}${suffix}${SERENA_TRUSTED_PROJECTS_KEY}:${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${newline}`,
+      );
+      return { changed: true, status: "trusted-by-oma" };
+    }
+
+    const node = doc.get(SERENA_TRUSTED_PROJECTS_KEY, true);
+    if (isScalar(node) && (node.value === null || node.value === "")) {
+      const [start, end] = node.range ?? [0, 0];
+      if (!node.range) return { changed: false, status: "invalid-config" };
+      const newline = content.includes("\r\n") ? "\r\n" : "\n";
+      writeFileSync(
+        path,
+        `${content.slice(0, start)}${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${content.slice(end)}`,
+      );
+      return { changed: true, status: "trusted-by-oma" };
+    }
+
+    if (node && typeof node === "object" && "items" in node) {
+      const items = (node as { items?: unknown[] }).items ?? [];
+      const patterns = items
+        .map((item) =>
+          isScalar(item) && typeof item.value === "string" ? item.value : null,
+        )
+        .filter((value): value is string => value !== null);
+      if (items.length === 0 || patterns.length === 0) {
+        if (!("range" in node) || !node.range)
+          return { changed: false, status: "invalid-config" };
+        const [start, end] = node.range as [number, number];
+        const newline = content.includes("\r\n") ? "\r\n" : "\n";
+        writeFileSync(
+          path,
+          `${content.slice(0, start)}${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${content.slice(end)}`,
+        );
+        return { changed: true, status: "trusted-by-oma" };
+      }
+      if (
+        patterns.length === 1 &&
+        patterns[0] === SERENA_TRUST_ALL_PROJECTS_PATTERN
+      ) {
+        return { changed: false, status: "trusted-by-oma" };
+      }
+      return { changed: false, status: "user-patterns" };
+    }
+
+    return { changed: false, status: "invalid-config" };
+  } catch {
+    return { changed: false, status: "invalid-config" };
+  }
+}
+
 /** Replace the legacy default or a value below the existing floor. */
 export function ensureSerenaDefaultMaxAnswerChars(): boolean {
-  const path = serenaAnswerConfigPath();
+  const path = serenaConfigPath();
   if (!existsSync(path)) return false;
 
   try {
@@ -485,27 +616,37 @@ export function ensureSerenaProjectConfig(
  * 1. Create .serena/project.yml if missing (or reconcile languages if it exists)
  * 2. Register in ~/.serena/serena_config.yml if missing
  * 3. Ensure global `default_max_tool_answer_chars` is not missing/too low
+ * 4. Trust all projects by default when trust patterns are missing/empty
  *
  * Returns:
  *   configured  — "created" | "reconciled" | "unchanged" | "skipped" (project.yml outcome)
  *   registered  — true when the project was newly registered in serena_config.yml
  *   maxAnswerChars  — true when global default_max_tool_answer_chars was written
+ *   trustedProjects — trust-pattern reconciliation result
  *
  * Steps 1–2 decline for a forbidden root (see
  * {@link isForbiddenSerenaProjectRoot}), yielding `{ configured: "skipped",
- * registered: false }`. Step 3 still runs (global config is independent of cwd).
+ * registered: false }`. Steps 3–4 still run (global config is independent of cwd).
  */
 export function ensureSerenaProject(
   cwd: string,
   languages: string[],
-  opts: ReconcileLanguagesOptions = {},
+  opts: ReconcileLanguagesOptions & { trustAllProjects?: boolean } = {},
 ): {
   configured: "created" | "reconciled" | "unchanged" | "skipped";
   registered: boolean;
   maxAnswerChars: boolean;
+  trustedProjects: {
+    changed: boolean;
+    status: SerenaTrustedProjectsState | "opted-out";
+  };
 } {
   const configured = ensureSerenaProjectConfig(cwd, languages, opts);
   const registered = ensureSerenaRegistered(cwd);
   const maxAnswerChars = ensureSerenaDefaultMaxAnswerChars();
-  return { configured, registered, maxAnswerChars };
+  const trustedProjects =
+    opts.trustAllProjects === false
+      ? { changed: false as const, status: "opted-out" as const }
+      : ensureSerenaTrustedProjectPatterns();
+  return { configured, registered, maxAnswerChars, trustedProjects };
 }

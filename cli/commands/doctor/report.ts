@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { inspectRecommendedGitConfig } from "../../io/git-recommended.js";
 import { getCoordinationStorePath } from "../../io/memory.js";
+import { readSerenaTrustedProjectPatterns } from "../../io/serena.js";
 import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
 import { safeGetInstallRoot } from "../../platform/install-context.js";
@@ -13,6 +14,7 @@ import {
 } from "../../platform/skills-installer.js";
 import { evaluateSelfHealingGate } from "../../state/self-healing.js";
 import type { SkillCheck } from "../../types/index.js";
+import { loadSerenaConfig } from "../../utils/config.js";
 import { collectFeedbackBacklog } from "../harness/feedback.js";
 import { auditSkills } from "../skills/audit.js";
 import { MIN_TASKS } from "../skills/eval.js";
@@ -177,6 +179,9 @@ export async function collectDoctorReport(
     resolveProjectRoot(cwd),
     registryBlocked,
   );
+  const serenaTrust = loadSerenaConfig(root).trustAllProjects
+    ? readSerenaTrustedProjectPatterns()
+    : { status: "opted-out" as const };
   const state = collectStateDoctorCheck(root);
   // The full lineage stays in `oma skill promotions --all`; doctor keeps the
   // figures and the latest line per skill.
@@ -260,6 +265,7 @@ export async function collectDoctorReport(
     serenaReap,
     serenaDaemons,
     serenaDaemonCleanup,
+    serenaTrust,
     serenaAdapter,
     gitRecommended,
     totalIssues,

@@ -113,7 +113,12 @@ const lockState = vi.hoisted(() => ({
 }));
 
 const serenaState = vi.hoisted(() => ({
-  ensureSerenaProject: vi.fn(() => ({ configured: false, registered: false })),
+  ensureSerenaProject: vi.fn(() => ({
+    configured: "unchanged",
+    registered: false,
+    maxAnswerChars: false,
+    trustedProjects: { changed: false, status: "trusted-by-oma" },
+  })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
   inferSerenaLanguages: vi.fn(() => ["typescript"]),
   // Detection is exercised in io/serena.test.ts; here it passes the
@@ -141,7 +146,10 @@ const configState = vi.hoisted(() => ({
       model_preset: "claude",
     }),
   ),
-  loadSerenaConfig: vi.fn(() => ({ autoUpdate: false })),
+  loadSerenaConfig: vi.fn(() => ({
+    autoUpdate: false,
+    trustAllProjects: true,
+  })),
 }));
 
 const geminiState = vi.hoisted(() => ({
@@ -394,7 +402,10 @@ describe("update --global: _install.json lifecycle", () => {
       reason: "disabled",
     });
     selfUpdateState.getInstallationInfo.mockReturnValue({});
-    configState.loadSerenaConfig.mockReturnValue({ autoUpdate: false });
+    configState.loadSerenaConfig.mockReturnValue({
+      autoUpdate: false,
+      trustAllProjects: true,
+    });
     serenaBinaryState.readSerenaBinaryVersion
       .mockReset()
       .mockReturnValue("Serena 2.1.0");
@@ -593,7 +604,10 @@ describe("update --global: _install.json lifecycle", () => {
 
   it("retries a Serena v1 upgrade when OMA assets are current", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    configState.loadSerenaConfig.mockReturnValue({ autoUpdate: true });
+    configState.loadSerenaConfig.mockReturnValue({
+      autoUpdate: true,
+      trustAllProjects: true,
+    });
     serenaBinaryState.readSerenaBinaryVersion.mockReturnValueOnce(
       "Serena 1.8.0",
     );

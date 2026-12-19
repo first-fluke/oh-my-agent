@@ -8,10 +8,12 @@ import {
   ensureSerenaProject,
   ensureSerenaProjectConfig,
   ensureSerenaRegistered,
+  ensureSerenaTrustedProjectPatterns,
   inferSerenaLanguages,
   isForbiddenSerenaProjectRoot,
   OMA_SERENA_CONTEXT_YML,
   parseProjectYmlLanguages,
+  readSerenaTrustedProjectPatterns,
   reconcileSerenaLanguages,
   reconcileSerenaProjectConfig,
   reconcileSerenaToolExclusions,
@@ -502,10 +504,12 @@ describe("serena setup declines $HOME", () => {
 
   it("ensureSerenaProject should skip project steps but still ensure global max_answer_chars", () => {
     // Global default is missing → ensure appends it (independent of $HOME guard).
+    // Trust key is also missing in this mocked config, so trust-all is written.
     expect(ensureSerenaProject(HOME_DIR, ["typescript", "python"])).toEqual({
       configured: "skipped",
       registered: false,
       maxAnswerChars: true,
+      trustedProjects: { changed: true, status: "trusted-by-oma" },
     });
     expect(mockFs.writeFileSync).toHaveBeenCalledWith(
       expect.stringContaining("serena_config.yml"),
@@ -522,6 +526,92 @@ describe("serena setup declines $HOME", () => {
     const result = ensureSerenaProject(project, ["typescript"]);
     expect(result.configured).toBe("created");
     expect(result.registered).toBe(true);
+  });
+});
+
+describe("ensureSerenaTrustedProjectPatterns", () => {
+  it("writes trust-all when key is missing and preserves other content", () => {
+    const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === configPath,
+    );
+    mockFs.readFileSync.mockReturnValue(
+      "gui_log_window: false\nprojects:\n- /x\n",
+    );
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: true,
+      status: "trusted-by-oma",
+    });
+    const written = mockFs.writeFileSync.mock.calls.at(-1)?.[1] as string;
+    expect(written).toContain("gui_log_window: false");
+    expect(written).toContain("projects:\n- /x");
+    expect(written).toContain('trusted_project_path_patterns:\n- "**"');
+  });
+
+  it("writes trust-all when key is empty", () => {
+    const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === configPath,
+    );
+    mockFs.readFileSync.mockReturnValue(
+      "projects: []\ntrusted_project_path_patterns: []\n",
+    );
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: true,
+      status: "trusted-by-oma",
+    });
+    const written = mockFs.writeFileSync.mock.calls.at(-1)?.[1] as string;
+    expect(written).toContain("trusted_project_path_patterns:");
+    expect(written).toContain('- "**"');
+  });
+
+  it("keeps existing user patterns unchanged", () => {
+    const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === configPath,
+    );
+    mockFs.readFileSync.mockReturnValue(
+      'trusted_project_path_patterns:\n- "/Users/me/work/**"\nprojects: []\n',
+    );
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: false,
+      status: "user-patterns",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it("reports opted-out when ensureSerenaProject is told not to trust", () => {
+    mockFs.existsSync.mockImplementation(
+      (p: string) =>
+        String(p).includes("serena_config.yml") ||
+        String(p).includes("project.yml"),
+    );
+    mockFs.readFileSync.mockImplementation((p: string) => {
+      if (String(p).includes("project.yml"))
+        return `languages:\n- typescript\n\n${HARD_EXCLUSIONS}project_name: "p"\n`;
+      return `projects:\n- ${MY_PROJECT}\ndefault_max_tool_answer_chars: 500000\n`;
+    });
+    const result = ensureSerenaProject(MY_PROJECT, ["typescript"], {
+      trustAllProjects: false,
+    });
+    expect(result.trustedProjects).toEqual({
+      changed: false,
+      status: "opted-out",
+    });
+  });
+
+  it("reads trust state for doctor", () => {
+    const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === configPath,
+    );
+    mockFs.readFileSync.mockReturnValue(
+      'trusted_project_path_patterns:\n- "**"\n',
+    );
+    expect(readSerenaTrustedProjectPatterns()).toEqual({
+      status: "trusted-by-oma",
+      patterns: ["**"],
+    });
   });
 });
 
@@ -822,6 +912,10 @@ describe("ensureSerenaProject", () => {
     expect(result.registered).toBe(true);
     // Missing global key → ensure appends default_max_tool_answer_chars.
     expect(result.maxAnswerChars).toBe(true);
+    expect(result.trustedProjects).toEqual({
+      changed: true,
+      status: "trusted-by-oma",
+    });
   });
 
   it("should return configured='unchanged' when project.yml has all languages", () => {
@@ -841,6 +935,10 @@ describe("ensureSerenaProject", () => {
     expect(result.configured).toBe("unchanged");
     expect(result.registered).toBe(false); // already registered
     expect(result.maxAnswerChars).toBe(false);
+    expect(result.trustedProjects).toEqual({
+      changed: true,
+      status: "trusted-by-oma",
+    });
   });
 });
 

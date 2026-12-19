@@ -158,7 +158,12 @@ const miscState = vi.hoisted(() => ({
   readVersionInstallMode: vi.fn(() => null),
   applyCursorRules: vi.fn(() => []),
   mergeRulesIndexForVendor: vi.fn(() => false),
-  ensureSerenaProject: vi.fn(() => ({ configured: false, registered: false })),
+  ensureSerenaProject: vi.fn(() => ({
+    configured: "unchanged",
+    registered: false,
+    maxAnswerChars: false,
+    trustedProjects: { changed: false, status: "trusted-by-oma" },
+  })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
   resolveSerenaLanguages: vi.fn(() => ["typescript"]),
   ensureSerenaBinary: vi.fn(() => ({ status: "present" })),

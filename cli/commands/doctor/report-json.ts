@@ -40,6 +40,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
         version: report.serenaBinary.version || null,
         installCmd: report.serenaBinary.installCmd,
       },
+      trust: report.serenaTrust ?? null,
     },
     agentMemory: {
       status: report.agentMemory.status,
