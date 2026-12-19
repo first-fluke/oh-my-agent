@@ -38,7 +38,8 @@ jobs:
       - name: Install the latest released serena-agent
         run: |
           uv tool install -p 3.13 serena-agent@latest
-          serena --version
+          "$(uv tool dir)/serena-agent/bin/python3" -c \
+            "import importlib.metadata as m; print('serena-agent', m.version('serena-agent'))"
 
       - name: Test the adapter against it
         run: |
