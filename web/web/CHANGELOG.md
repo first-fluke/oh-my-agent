@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.2...web-v18.6.0) (2026-12-19)
+
+
+### Features
+
+* **hooks:** report and update an oma CLI older than the project ([#1199](https://github.com/first-fluke/oh-my-agent/issues/1199)) ([2fbb239](https://github.com/first-fluke/oh-my-agent/commit/2fbb23950ab2cef0ee1d18f78572c4a67d92dd0f))
+
 ## [18.5.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.1...web-v18.5.2) (2026-12-19)
 
 
