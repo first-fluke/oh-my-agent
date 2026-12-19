@@ -78,8 +78,11 @@ class InstallerTests(unittest.TestCase):
         patched = self.init.read_text()
         self.assertEqual(patched.count(installer.BLOCK_START), 1)
         self.assertEqual(patched.count(installer.BLOCK_END), 1)
+        # Whole lines only: the guarded block legitimately contains
+        # `_oma_install_symbol_cache()`, which embeds the legacy call.
+        patched_lines = {line.strip() for line in patched.splitlines()}
         for line in LEGACY.splitlines():
-            self.assertNotIn(line, patched)
+            self.assertNotIn(line, patched_lines)
         # A second pass must be a no-op, not a second copy of the block.
         self.assertFalse(installer.reconcile(self.package, "2.1.0", SOURCE)["changed"])
 

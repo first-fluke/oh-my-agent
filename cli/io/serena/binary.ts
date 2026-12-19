@@ -15,11 +15,7 @@ const SERENA_INSTALL_UV_ARGS = [
 /** Human-readable form of {@link SERENA_INSTALL_UV_ARGS} for hints/doctor. */
 export const SERENA_INSTALL_HINT = `uv ${SERENA_INSTALL_UV_ARGS.join(" ")}`;
 
-const SERENA_UPGRADE_UV_ARGS = [
-  "tool",
-  "upgrade",
-  "serena-agent",
-] as const;
+const SERENA_UPGRADE_UV_ARGS = ["tool", "upgrade", "serena-agent"] as const;
 export const SERENA_UPGRADE_HINT = `uv ${SERENA_UPGRADE_UV_ARGS.join(" ")}`;
 
 /** Max wall-clock for `uv tool install` (cold runs fetch Python + serena). */

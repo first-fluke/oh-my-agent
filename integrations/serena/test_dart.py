@@ -79,21 +79,31 @@ class DiagnosticsTests(unittest.TestCase):
         )
 
     def test_sdk_and_completion_validation(self):
+        # validate_result(result, root, package, expected_sdk) -> (diagnostics,
+        # sdk_version); it also pins the repository the analysis came from.
         result = {
             "complete": True,
+            "project_root": str(self.root),
             "scope": ".",
             "sdk_executable": str(self.source),
+            "sdk_version": "3.13.4",
             "diagnostics": {},
         }
-        self.assertEqual(client.validate_result(result, ".", self.source), {})
+        sdk = self.source.resolve()
+        self.assertEqual(
+            client.validate_result(result, self.root, ".", sdk),
+            ({}, "3.13.4"),
+        )
         for invalid in [
             dict(result, complete=False),
             dict(result, scope="other"),
+            dict(result, project_root="/elsewhere"),
             dict(result, sdk_executable="/wrong/dart"),
+            dict(result, sdk_version=""),
             dict(result, diagnostics=None),
         ]:
             with self.assertRaises(ValueError):
-                client.validate_result(invalid, ".", self.source)
+                client.validate_result(invalid, self.root, ".", sdk)
 
     def test_partial_staging_rejected_without_modifying_files(self):
         subprocess.run(["git", "init", "-q", str(self.root)], check=True)
