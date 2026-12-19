@@ -15,7 +15,7 @@ authors:
     given-names: Gahyun
 version: 27.7.0 # x-release-please-version
 date-released: "2026-12-19" # x-release-please-date
-license: MIT
+license: LicenseRef-MITNC-1.0
 repository-code: "https://github.com/first-fluke/oh-my-agent"
 url: "https://github.com/first-fluke/oh-my-agent"
 keywords:
@@ -40,6 +40,6 @@ preferred-citation:
   version: 27.7.0 # x-release-please-version
   year: 2026
   date-released: "2026-12-19" # x-release-please-date
-  license: MIT
+  license: LicenseRef-MITNC-1.0
   url: "https://github.com/first-fluke/oh-my-agent"
   repository-code: "https://github.com/first-fluke/oh-my-agent"

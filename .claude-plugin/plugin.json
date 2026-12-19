@@ -7,7 +7,7 @@
   },
   "homepage": "https://firstfluke.com/oh-my-agent",
   "repository": "https://github.com/first-fluke/oh-my-agent",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "skills": [
     "./.agents/skills/oma-academic-writing",
     "./.agents/skills/oma-architecture",

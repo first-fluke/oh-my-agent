@@ -36,6 +36,7 @@ interface PackageJsonShape {
   description?: string;
   version?: string;
   homepage?: string;
+  license?: string;
   author?: { name?: string; email?: string } | string;
 }
 
@@ -113,7 +114,7 @@ export function emitClaudePlugin(
           typeof pkg.author === "object" ? pkg.author : { name: "First Fluke" },
         homepage: pkg.homepage ?? "https://firstfluke.com/oh-my-agent",
         repository: "https://github.com/first-fluke/oh-my-agent",
-        license: "MIT",
+        license: pkg.license ?? "MIT",
         skills: discoverSkillDirs(repoRoot).map(
           (name) => `./.agents/skills/${name}`,
         ),
@@ -292,7 +293,7 @@ function emitDirectoryPlugin(repoRoot: string, root: string): void {
         documentationUrl: "https://firstfluke.com/oh-my-agent/",
         supportUrl: "https://github.com/first-fluke/oh-my-agent/issues",
         repository: "https://github.com/first-fluke/oh-my-agent",
-        license: "MIT",
+        license: pkg.license ?? "MIT",
         skills: skills.map((skill) => `./skills/${skill}`),
         agents: agents.map((name) => `./agents/${name}`),
       },

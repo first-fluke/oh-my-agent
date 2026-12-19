@@ -3,8 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Vendored Strudel BGM renderer for oma-video. Deps are installed on demand by `oma video doctor --install-strudel`. @strudel/* is AGPL-3.0-or-later and is NEVER imported by the MIT-licensed oma CLI — render.mjs runs as a subprocess.",
-  "license": "MIT",
+  "description": "Vendored Strudel BGM renderer for oma-video. Deps are installed on demand by `oma video doctor --install-strudel`. @strudel/* is AGPL-3.0-or-later and is NEVER imported by the MITNC-1.0-licensed oma CLI — render.mjs runs as a subprocess.",
+  "license": "SEE LICENSE IN LICENSE",
   "dependencies": {
     "@strudel/web": "^1.4.0"
   }
