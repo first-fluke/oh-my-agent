@@ -4,6 +4,7 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import { isMap, parseDocument } from "yaml";
+import { loadSerenaConfig } from "../utils/config.js";
 import {
   serenaReplUpgradeMessage,
   supportsSerenaRepl,
@@ -11,6 +12,7 @@ import {
 import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
+  ensureSerenaTrustedProjectPatterns,
   readSerenaDefaultMaxAnswerChars,
   reconcileSerenaProjectRepl,
 } from "./serena.js";
@@ -115,8 +117,26 @@ export function serenaRuntimeRevision(
   return hash.digest("hex");
 }
 
+/**
+ * True when OMA may manage Serena's project trust for this project.
+ *
+ * An unreadable oma-config is not a reason to write trust the user may have
+ * opted out of, so an unreadable config leaves trust alone instead of guessing.
+ */
+function trustAllProjectsEnabled(root: string): boolean {
+  try {
+    return loadSerenaConfig(root).trustAllProjects;
+  } catch {
+    return false;
+  }
+}
+
 export function prepareSerenaRuntime(root: string, requireDart = false) {
   ensureSerenaDefaultMaxAnswerChars();
+  // Before the server starts, and for the same reason as the answer limit:
+  // Serena reads its global config once at startup, so a trust pattern written
+  // after the daemon is up would not reach the session that is starting.
+  if (trustAllProjectsEnabled(root)) ensureSerenaTrustedProjectPatterns();
   const adapter = ensureSerenaAdapter();
   if (adapter.version !== undefined && !supportsSerenaRepl(adapter.version))
     throw new Error(serenaReplUpgradeMessage(adapter.version));

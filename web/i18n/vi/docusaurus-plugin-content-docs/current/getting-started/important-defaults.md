@@ -27,6 +27,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 | Múi giờ | múi giờ hệ thống | Thời gian lập lịch và báo cáo theo host khi bỏ qua `timezone`. | `timezone: Australia/Sydney` (hoặc tên IANA khác) |
 | Serena transport | `bridge` | Các session dùng chung một Serena server theo project. Bridge là đường đi duy nhất: nó tự khởi động lại daemon chết giữa session, và không có fallback tự động sang stdio. | `serena.mode: stdio` |
 | Serena auto-update | bật | `oma update` nâng cấp Serena cục bộ khi có thể. | `serena.auto_update: false` |
+| Tin cậy project Serena | tin cậy mọi project | Trên cấu hình Serena 2.x mới, nơi `trusted_project_path_patterns` bị thiếu hoặc rỗng, OMA đặt `["**"]` để `ls_specific_settings` của project được áp dụng. Tin cậy một project cũng cho phép `activation_command` của nó; các pattern do người dùng định nghĩa không bao giờ bị ghi đè. | `serena.trust_all_projects: false` |
 | Browser DevTools MCP | chưa đặt | Giữ các browser entry hiện có; thiết lập tương tác mới đề xuất `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` hoặc `[]` |
 | Serena Reaper | scheduled path tắt | `serena_reaper.enabled: false` giữ việc reap định kỳ không hoạt động. `oma serena reap` tương tác vẫn chạy. | `serena_reaper.enabled: true` cùng `oma serena reaper enable` |
 
@@ -55,6 +56,8 @@ Preset `free` cung cấp mặc định cho cả ba thiết lập provider: `base
 Khóa `mcp.devtools_browsers` bị bỏ qua có nghĩa là “giữ nguyên browser entry hiện tại”. List rỗng ghi rõ sẽ xóa browser entry khi reconciliation. Browser MCP process chạy theo từng agent session, vì vậy chỉ bật khi task điều khiển trình duyệt.
 
 Chế độ Serena `bridge` mặc định giảm các language-server process trùng lặp khi nhiều agent làm việc trong một project. Không có fallback tự động sang stdio: bridge là đường đi duy nhất và tự phục hồi — khi daemon dùng chung chết giữa session, bridge khởi động daemon thay thế và khởi tạo lại session, và khi Serena không khả dụng thì guard tìm kiếm mã nguồn không còn chặn tìm kiếm native. `stdio` vẫn là lựa chọn tường minh khi cần process isolation nghiêm ngặt. Serena tự sửa các language-server child ở tool call tiếp theo; memory reaper là thành phần riêng và không cần bật cho việc dùng bình thường.
+
+Serena 2.x để `trusted_project_path_patterns` rỗng trong cấu hình mới, nghĩa là `ls_specific_settings` ở cấp project (bao gồm các thiết lập Dart SDK và lazy analysis của OMA) bị bỏ qua. OMA mặc định tin cậy mọi project bằng cách chỉ ghi `trusted_project_path_patterns: ["**"]` khi khóa bị thiếu hoặc rỗng; các pattern hiện có của người dùng được giữ nguyên. Vì project được tin cậy cũng có thể chạy `activation_command`, hãy đặt `serena.trust_all_projects: false` trong `oma-config.yaml` nếu bạn không muốn OMA quản lý việc tin cậy.
 
 Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ xóa các vendor opt-out entry của OMA ở lần link/update tiếp theo, có thể bật lại các vendor feature phụ thuộc telemetry. Thiết lập này điều khiển thay đổi tích hợp vendor; nó không thay đổi các session-cost file OMA ghi cho việc hạch toán riêng.
 

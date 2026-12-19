@@ -23,6 +23,8 @@ export interface SerenaAdapterStatus {
   version?: string;
   changed?: boolean;
   error?: string;
+  /** Directory of the installed `serena` package, when the installer found it. */
+  package?: string;
   /**
    * Present when an upstream rename disabled part of the adapter at the last
    * Serena start. Serena itself keeps running; `oma serena check` reports it.

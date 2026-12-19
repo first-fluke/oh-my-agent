@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { loadSerenaConfig } from "../utils/config.js";
 import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
@@ -29,8 +31,19 @@ vi.mock("./serena-adapter.js", () => ({
   DART_PROJECT_TOOL: "get_dart_project_diagnostics",
   ensureSerenaAdapter: vi.fn(),
 }));
+vi.mock("../utils/config.js", () => ({
+  loadSerenaConfig: vi.fn(),
+}));
 let root: string;
 let sdk: string;
+let serenaPackage: string;
+/** Shaped like Serena's shipped template: REPL for new users, nothing trusted. */
+const TEMPLATE_YML =
+  "# Serena configuration\nagent_interface: REPL\ntrusted_project_path_patterns: []\nprojects: []\n";
+const SEEDED_YML = TEMPLATE_YML.replace(
+  "trusted_project_path_patterns: []",
+  'trusted_project_path_patterns:\n- "**"',
+);
 const ready = {
   status: "ready" as const,
   version: "2.1.0",
@@ -47,8 +60,22 @@ beforeEach(() => {
     join(root, ".serena/project.yml"),
     "language_servers: [dart]\n",
   );
+  serenaPackage = join(root, "serena-package");
+  mkdirSync(join(serenaPackage, "resources"), { recursive: true });
+  writeFileSync(
+    join(serenaPackage, "resources", "serena_config.template.yml"),
+    TEMPLATE_YML,
+  );
   vi.stubEnv("SERENA_HOME", join(root, "serena-home"));
-  vi.mocked(ensureSerenaAdapter).mockReturnValue(ready);
+  vi.mocked(ensureSerenaAdapter).mockReturnValue({
+    ...ready,
+    package: serenaPackage,
+  });
+  vi.mocked(loadSerenaConfig).mockReturnValue({
+    mode: "bridge",
+    autoUpdate: true,
+    trustAllProjects: true,
+  });
   vi.mocked(execFileSync).mockImplementation((command) =>
     command === "mise"
       ? join(root, "flutter/bin/flutter")
@@ -70,6 +97,56 @@ it("repairs the global answer limit before preparing the adapter", () => {
   prepareSerenaRuntime(root);
 
   expect(ensureSerenaDefaultMaxAnswerChars).toHaveBeenCalledOnce();
+});
+
+it("creates the config from Serena's own template before the server starts", () => {
+  const config = join(root, "serena-home", "serena_config.yml");
+  expect(existsSync(config)).toBe(false);
+
+  prepareSerenaRuntime(root);
+
+  const written = readFileSync(config, "utf8");
+  // Only the trust key changed; trailing whitespace on that line is the space
+  // the in-place edit left before the value it replaced.
+  expect(written.replace(/[ \t]+$/gm, "")).toBe(SEEDED_YML);
+  expect(written).toContain("agent_interface: REPL");
+});
+
+it("writes no config when Serena's template cannot be found", () => {
+  vi.mocked(ensureSerenaAdapter).mockReturnValue(ready);
+
+  prepareSerenaRuntime(root);
+
+  expect(existsSync(join(root, "serena-home", "serena_config.yml"))).toBe(
+    false,
+  );
+});
+
+it("leaves trust alone when serena.trust_all_projects is false", () => {
+  vi.mocked(loadSerenaConfig).mockReturnValue({
+    mode: "bridge",
+    autoUpdate: true,
+    trustAllProjects: false,
+  });
+
+  prepareSerenaRuntime(root);
+
+  expect(existsSync(join(root, "serena-home", "serena_config.yml"))).toBe(
+    false,
+  );
+});
+
+it("keeps an existing config's user patterns when preparing the runtime", () => {
+  const home = join(root, "serena-home");
+  mkdirSync(home, { recursive: true });
+  const config = join(home, "serena_config.yml");
+  const existing =
+    'trusted_project_path_patterns:\n- "/Users/me/work/**"\nprojects: []\n';
+  writeFileSync(config, existing);
+
+  prepareSerenaRuntime(root);
+
+  expect(readFileSync(config, "utf8")).toBe(existing);
 });
 
 it("restores the REPL context and keeps the runtime revision stable", () => {

@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { safeWriteFile } from "../utils/safe-write.js";
 import {
@@ -52,6 +52,38 @@ export const SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS = 500_000;
 export const SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR = 50_000;
 const SERENA_TRUSTED_PROJECTS_KEY = "trusted_project_path_patterns";
 export const SERENA_TRUST_ALL_PROJECTS_PATTERN = "**";
+
+/**
+ * Create `serena_config.yml` the way Serena itself does: a copy of its own
+ * template.
+ *
+ * Serena's template is what a new user is meant to start from — today it sets
+ * `agent_interface: REPL`, and a later release may set more. A hand-written
+ * file would not do: `from_config_file` fills every key missing from the file
+ * with the dataclass default, which is the backward-compatibility value for
+ * existing users, and then re-saves the file with those values.
+ *
+ * Returns false, writing nothing, when the template cannot be located — Serena
+ * is not installed yet, or its layout changed.
+ */
+function seedSerenaConfigFromTemplate(path: string): boolean {
+  const pkg = ensureSerenaAdapter(true).package;
+  const template = pkg
+    ? join(pkg, "resources", "serena_config.template.yml")
+    : undefined;
+  if (!template || !existsSync(template)) return false;
+
+  try {
+    const content = readFileSync(template, "utf-8");
+    mkdirSync(dirname(path), { recursive: true });
+    // Serena restricts this file to the owner on load because it holds its
+    // auth secret; create it that way rather than widening it in between.
+    writeFileSync(path, content, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Serena tools that belong to its memory/onboarding state plane. */
 export const SERENA_STATE_TOOLS = [
@@ -318,7 +350,10 @@ export function readSerenaTrustedProjectPatterns():
  *
  * Upstream default is "no projects trusted". OMA relies on project-level
  * `ls_specific_settings` (Dart SDK/lazy analysis), so we opt projects in by
- * default with `trusted_project_path_patterns: ["**"]`.
+ * default with `trusted_project_path_patterns: ["**"]`. When Serena has not
+ * written its config yet, the file is created from Serena's own template
+ * ({@link seedSerenaConfigFromTemplate}) so the first server start already
+ * sees the trust patterns.
  *
  * Security note: trusting a project also allows project `activation_command`.
  * Users can opt out with `serena.trust_all_projects: false` in oma-config.yaml.
@@ -328,7 +363,14 @@ export function ensureSerenaTrustedProjectPatterns(): {
   status: SerenaTrustedProjectsState | "opted-out";
 } {
   const path = serenaConfigPath();
-  if (!existsSync(path)) return { changed: false, status: "missing-config" };
+  // A machine that has never started Serena has no config to edit, and Serena
+  // would create one from its template on first start with no project trusted.
+  // Creating it first, from that same template, lets the trust edit below land
+  // before the first server reads the file. Nothing is invented when the
+  // template is unavailable; the next install, update, or session retries.
+  if (!existsSync(path) && !seedSerenaConfigFromTemplate(path)) {
+    return { changed: false, status: "missing-config" };
+  }
 
   try {
     const content = readFileSync(path, "utf-8");
