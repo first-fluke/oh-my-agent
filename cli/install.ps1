@@ -101,9 +101,9 @@ if (Test-Command serena) {
   $serenaSetupReady = $true
 } elseif ($serenaSetupReady) {
   Write-Info "Installing serena-agent via uv tool..."
-  & uv tool install -p 3.13 serena-agent@latest --prerelease=allow
+  & uv tool install -p 3.13 serena-agent@latest
   if ($LASTEXITCODE -ne 0) {
-    Write-Warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest --prerelease=allow"
+    Write-Warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest"
     $serenaSetupReady = $false
   } else {
     Add-ToPath "$env:USERPROFILE\.local\bin"

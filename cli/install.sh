@@ -128,7 +128,7 @@ check_serena() {
 
 install_serena() {
   info "Installing serena-agent via uv tool..."
-  if uv tool install -p 3.13 serena-agent@latest --prerelease=allow; then
+  if uv tool install -p 3.13 serena-agent@latest; then
     # Ensure ~/.local/bin (where uv tool installs binaries) is on PATH for this session
     export PATH="${HOME}/.local/bin:${PATH}"
     if command_exists serena; then
@@ -138,7 +138,7 @@ install_serena() {
       return 1
     fi
   else
-    warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest --prerelease=allow"
+    warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest"
     return 1
   fi
 }

@@ -10,7 +10,6 @@ const SERENA_INSTALL_UV_ARGS = [
   "-p",
   "3.13",
   "serena-agent@latest",
-  "--prerelease=allow",
 ] as const;
 
 /** Human-readable form of {@link SERENA_INSTALL_UV_ARGS} for hints/doctor. */
@@ -20,7 +19,6 @@ const SERENA_UPGRADE_UV_ARGS = [
   "tool",
   "upgrade",
   "serena-agent",
-  "--prerelease=allow",
 ] as const;
 export const SERENA_UPGRADE_HINT = `uv ${SERENA_UPGRADE_UV_ARGS.join(" ")}`;
 

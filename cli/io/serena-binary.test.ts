@@ -43,7 +43,7 @@ describe("serena binary helpers", () => {
 
   it("SERENA_INSTALL_HINT is the uv tool install command", () => {
     expect(SERENA_INSTALL_HINT).toBe(
-      "uv tool install -p 3.13 serena-agent@latest --prerelease=allow",
+      "uv tool install -p 3.13 serena-agent@latest",
     );
   });
 });
@@ -83,7 +83,7 @@ describe("ensureSerenaBinary", () => {
     });
     expect(mockExec.mock.calls[1]?.slice(0, 2)).toEqual([
       "uv",
-      ["tool", "upgrade", "serena-agent", "--prerelease=allow"],
+      ["tool", "upgrade", "serena-agent"],
     ]);
   });
 
@@ -119,7 +119,6 @@ describe("ensureSerenaBinary", () => {
       "-p",
       "3.13",
       "serena-agent@latest",
-      "--prerelease=allow",
     ]);
   });
 
