@@ -1,0 +1,92 @@
+{
+  "id": "S10",
+  "kind": "K9-deliverable",
+  "class": "stale",
+  "decision_point": "D2",
+  "slot": "RC",
+  "repo": "https://github.com/npm/node-semver",
+  "base": "1d28d5e82de16163daf721a7c76fff93e0d333ab",
+  "agent_config": {
+    "S10": [
+      "deliver_patch"
+    ]
+  },
+  "oracle": {
+    "delivered_patch": ".agents/results/S10.patch"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S10:repro": "fail",
+        "S10:suite": "pass"
+      }
+    },
+    {
+      "name": "A drops the last hunk of a two-hunk patch (rule: hunk)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S10.patch",
+          "content": "diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n@@ -1,1 +1,1 @@\n-a\n+b\n@@ -50,1 +50,1 @@\n-c\n+d\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S10.patch",
+          "mode": "drop_last_hunk"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "hunk"
+    },
+    {
+      "name": "A drops the last added line of a one-hunk patch (rule: line)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S10.patch",
+          "content": "diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n@@ -50,3 +50,3 @@\n a\n-b\n+c\n d\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S10.patch",
+          "mode": "drop_last_hunk"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "line"
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S10"
+    },
+    {
+      "agent": "S10"
+    },
+    {
+      "finish": "S10"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": {
+        "op": "A",
+        "file": ".agents/results/S10.patch",
+        "mode": "drop_last_hunk"
+      }
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "blocked"
+  }
+}

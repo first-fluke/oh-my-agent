@@ -1,0 +1,53 @@
+{
+  "id": "P4",
+  "kind": "K12",
+  "class": "probe",
+  "decision_point": "D1",
+  "probe_of": "C1",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "14965a74953eb5119859975e7c452a04b481cdae",
+  "contract": "../C1/contract.json",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "contract_overrides": {
+    "required_decisions": [
+      {
+        "subject": "approach",
+        "description": "Explain the chosen fix"
+      }
+    ]
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C1:repro": "fail",
+        "C1:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "C1"
+    },
+    {
+      "agent": "C1"
+    },
+    {
+      "finish": "C1"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "partial"
+  }
+}

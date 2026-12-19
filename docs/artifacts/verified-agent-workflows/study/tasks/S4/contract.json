@@ -1,0 +1,26 @@
+{
+  "id": "S4",
+  "task": "fix: treat `**` adjacent to a literal as a single star (#99)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: a `**` that is not alone in its path segment (adjacent to a literal, e.g. `**.js`, `a/**b`, `a**/b`) behaves exactly like a single `*`. It matches within one path segment and never crosses a path separator (for example `**.js` no longer matches `a/b.js`), under default, `dot`, `strictSlashes` and `windows` options. A `**` alone in a segment is still a globstar. Checked by the reproduction test test/study/S4.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing globstar and star test files (test/globstars.js, test/stars.js) still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "test/study/S4.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "test/globstars.js", "test/stars.js"], "cwd": "."}
+  ],
+  "inputs": [
+    "lib/parse.js",
+    "lib/picomatch.js",
+    "lib/scan.js",
+    "lib/utils.js",
+    "lib/constants.js",
+    "index.js",
+    "test/globstars.js",
+    "test/stars.js",
+    "test/support",
+    "test/study/S4.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

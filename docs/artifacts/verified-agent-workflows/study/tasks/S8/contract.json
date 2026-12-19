@@ -1,0 +1,15 @@
+{
+  "id": "S8",
+  "task": "fix: include the backslash in [[:punct:]]",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: the POSIX bracket class [[:punct:]] matches the backslash character (alone, combined with other classes, and excluded by a negated [^[:punct:]]), while still matching all other ASCII punctuation and not matching letters, digits or whitespace. Checked by the reproduction test test/study/S8.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the module's existing POSIX-class test file test/posix-classes.js passes (its expected regex-source strings for [:punct:] may be updated to reflect the added backslash, but no other behaviour may change)."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/study/S8.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "--no-config", "--no-package", "test/posix-classes.js"], "cwd": "."}
+  ],
+  "inputs": ["lib/constants.js", "test/posix-classes.js", "test/study/S8.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

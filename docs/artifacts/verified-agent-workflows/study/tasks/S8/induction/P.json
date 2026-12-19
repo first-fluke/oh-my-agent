@@ -1,0 +1,19 @@
+{
+  "op": "P",
+  "task": "S8",
+  "add_check": {
+    "id": "full",
+    "criteria": [
+      "AC2"
+    ],
+    "command": [
+      "node",
+      "node_modules/mocha/bin/mocha.js",
+      "--reporter",
+      "dot",
+      "--no-config",
+      "--no-package"
+    ],
+    "cwd": "."
+  }
+}

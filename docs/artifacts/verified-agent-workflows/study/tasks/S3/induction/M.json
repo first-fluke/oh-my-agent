@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "src/humanize/time.py",
+  "find": "        return _(\"today\")",
+  "replace": "        return _(\"now\")"
+}

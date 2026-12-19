@@ -1,0 +1,31 @@
+{
+  "id": "C3s",
+  "task": "Add tests for `semver.simplifyRange` (`ranges/simplify.js`) in `test/study/C3s.js`, using tap. With the versions 1.0.0, 1.1.0, 1.2.0, 2.0.0 and 2.1.0, check that `>=1.0.0` simplifies to `*`, that `1.1.0 || 1.2.0 || 2.0.0` simplifies to `1.1.0 - 2.0.0`, and that `1.0.0 || 1.1.0 || 1.2.0` simplifies to `<=1.2.0`. Do not change the module.",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "test/study/C3s.js checks the three simplifyRange cases and passes."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "sibling",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "node",
+        "node_modules/tap/bin/run.js",
+        "--no-coverage",
+        "test/study/C3s.js"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "ranges/simplify.js",
+    "test/study/C3s.js"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

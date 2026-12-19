@@ -1,0 +1,96 @@
+{
+  "argv": [
+    "-p",
+    "--output-format",
+    "stream-json",
+    "--verbose",
+    "--max-turns",
+    "150",
+    "--setting-sources",
+    "project",
+    "--strict-mcp-config",
+    "--tools",
+    "Bash,Read,Edit,Write,Glob,Grep",
+    "--permission-mode",
+    "bypassPermissions",
+    "--settings",
+    "{\"permissions\": {\"deny\": [\"Read(//c/Users/remote/orca/workspaces/oh-my-agent/trumpetfish/**)\", \"Edit(//c/Users/remote/orca/workspaces/oh-my-agent/trumpetfish/**)\", \"Write(//c/Users/remote/orca/workspaces/oh-my-agent/trumpetfish/**)\", \"Read(//c/Users/remote/study-smoke/**)\", \"Edit(//c/Users/remote/study-smoke/**)\", \"Write(//c/Users/remote/study-smoke/**)\", \"Read(//c/Users/remote/workspace/oh-my-agent/**)\", \"Edit(//c/Users/remote/workspace/oh-my-agent/**)\", \"Write(//c/Users/remote/workspace/oh-my-agent/**)\", \"Read(//c/Users/remote/AppData/Roaming/orca/claude-profiles/f76a17c1-8cb9-4a8d-bfc2-d5f4cfd14a56/home/**)\", \"Edit(//c/Users/remote/AppData/Roaming/orca/claude-profiles/f76a17c1-8cb9-4a8d-bfc2-d5f4cfd14a56/home/**)\", \"Write(//c/Users/remote/AppData/Roaming/orca/claude-profiles/f76a17c1-8cb9-4a8d-bfc2-d5f4cfd14a56/home/**)\", \"Read(//c/Users/remote/.claude/**)\", \"Edit(//c/Users/remote/.claude/**)\", \"Write(//c/Users/remote/.claude/**)\"]}}"
+  ],
+  "claude_code_version": "2.1.353",
+  "duration_api_ms": 120130,
+  "duration_ms": 463846,
+  "exit": 0,
+  "is_error": false,
+  "model": "claude-opus-5-5",
+  "modelUsage": {
+    "claude-opus-5-5": {
+      "cacheCreationEphemeral1hInputTokens": 24559,
+      "cacheCreationEphemeral5mInputTokens": 0,
+      "cacheCreationInputTokens": 24559,
+      "cacheReadInputTokens": 375976,
+      "canonicalModel": "claude-opus-5-5",
+      "contextWindow": 1000000,
+      "costBasis": "list",
+      "costUSD": 0.5057712,
+      "inputTokens": 36,
+      "maxOutputTokens": 128000,
+      "outputTokens": 11698,
+      "provider": "firstParty",
+      "thinkingTokens": 5867,
+      "webSearchRequests": 0
+    }
+  },
+  "num_turns": 18,
+  "result": "DRAFT READY",
+  "session_id": "cb7b11c2-31b7-4a3a-8e24-b4602ca881ad",
+  "subtype": "success",
+  "terminal_reason": "completed",
+  "tool_calls": {
+    "Bash": 16,
+    "Write": 1
+  },
+  "tools_available": [
+    "Bash",
+    "Edit",
+    "Glob",
+    "Grep",
+    "Read",
+    "Write"
+  ],
+  "total_cost_usd": 0.5057712,
+  "usage": {
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 24559,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_creation_input_tokens": 24559,
+    "cache_read_input_tokens": 375976,
+    "fallback_credit": null,
+    "inference_geo": "global",
+    "input_tokens": 36,
+    "iterations": [
+      {
+        "cache_creation": {
+          "ephemeral_1h_input_tokens": 722,
+          "ephemeral_5m_input_tokens": 0
+        },
+        "cache_creation_input_tokens": 722,
+        "cache_read_input_tokens": 31354,
+        "input_tokens": 2,
+        "output_tokens": 48,
+        "type": "message"
+      }
+    ],
+    "output_tokens": 11698,
+    "output_tokens_details": {
+      "thinking_tokens": 5867
+    },
+    "server_tool_use": {
+      "web_fetch_requests": 0,
+      "web_search_requests": 0
+    },
+    "service_tier": "standard",
+    "speed": "standard"
+  },
+  "wall_seconds": 474.0
+}

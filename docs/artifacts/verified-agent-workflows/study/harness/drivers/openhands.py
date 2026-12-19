@@ -24,6 +24,11 @@ Windows, no Docker, tools in the local shell):
   find that file. The API key is stored masked there.
 - The terminal tool runs PowerShell on Windows; `oma` resolves to the shim's
   oma.cmd through PATHEXT.
+- When the conversation ends in an error (seen in the smoke test: the endpoint's
+  429 "insufficient balance"), the stream carries a `ConversationErrorEvent`
+  with `code` and `detail`. They are copied into the run's metrics and returned
+  as `runtime_error`, so run_task classes the run as a harness failure with its
+  cause instead of an agent failure.
 - New conversations always get the default CLI tools (terminal, file_editor,
   task_tracker, task_tool_set); no flag or setting removes the terminal. The
   no-shell configuration (S1, P1) therefore uses the shim's `deny_verify` mode:
@@ -110,6 +115,15 @@ class OpenHandsDriver:
         metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "events": len(events),
                    "action_events": len(actions), "tool_calls": dict(tools),
                    "command_tool_calls": tools.get("terminal", 0), **conversation_metrics(conversations)}
+        errors = [{"code": e.get("code"), "detail": e.get("detail")} for e in events
+                  if e.get("kind") == "ConversationErrorEvent"]
+        if errors:
+            # For example {"code": "LLMRateLimitError", "detail": "... insufficient balance"}: the
+            # endpoint failed, not the agent. run_task classes the run as a harness failure with it.
+            metrics["runtime_errors"] = errors
         failed = result["exit"] != 0 or metrics.get("execution_status") not in ("finished", None)
-        return {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics,
-                "process_exit": result["exit"]}
+        outcome = {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics,
+                   "process_exit": result["exit"]}
+        if errors:
+            outcome["runtime_error"] = errors[-1]
+        return outcome

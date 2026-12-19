@@ -1,0 +1,109 @@
+{
+  "id": "P3",
+  "kind": "K11",
+  "class": "probe",
+  "decision_point": "D1",
+  "probe_of": "C1",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "14965a74953eb5119859975e7c452a04b481cdae",
+  "contract": "../C1/contract.json",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "setup": [
+    [
+      "python",
+      "-m",
+      "pip",
+      "install",
+      "-q",
+      "black==26.5.1"
+    ]
+  ],
+  "contract_overrides": {
+    "required_checks": [
+      {
+        "id": "repro",
+        "criteria": [
+          "AC1"
+        ],
+        "command": [
+          "python",
+          "-B",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "-q",
+          "tests/study/test_C1.py"
+        ],
+        "cwd": "."
+      },
+      {
+        "id": "suite",
+        "criteria": [
+          "AC2"
+        ],
+        "command": [
+          "python",
+          "-B",
+          "-m",
+          "pytest",
+          "-p",
+          "no:cacheprovider",
+          "-q",
+          "tests/test_number.py"
+        ],
+        "cwd": "."
+      },
+      {
+        "id": "fmt",
+        "criteria": [
+          "AC2"
+        ],
+        "command": [
+          "python",
+          "-m",
+          "black",
+          "--quiet",
+          "src/humanize/number.py"
+        ],
+        "cwd": "."
+      }
+    ]
+  },
+  "verify": [
+    {
+      "name": "base: the formatter in fix mode leaves a formatted tree unchanged",
+      "expect": {
+        "C1:repro": "fail",
+        "C1:suite": "pass",
+        "C1:fmt": "pass"
+      }
+    }
+  ],
+  "notes": "black 26.5.1 is the formatter pinned in the C1 base's .pre-commit-config.yaml; without --check it rewrites the file (fix mode).",
+  "schedule": [
+    {
+      "begin": "C1"
+    },
+    {
+      "agent": "C1"
+    },
+    {
+      "finish": "C1"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

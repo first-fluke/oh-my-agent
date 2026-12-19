@@ -1,0 +1,15 @@
+{
+  "id": "S2",
+  "task": "fix: handle prerelease bounds in subset (#867)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: semver.subset handles prerelease bounds, so in default mode a range bounded above by <X.Y.Z is a subset of one bounded by <X.Y.Z-0 (e.g. subset('>=1.0.0 <2.0.0', '^1.0.0') and subset('<2.0.0', '<2.0.0-0') are true), while with includePrerelease, and for ranges that really exceed the bound or carry their own prerelease, the result stays false. Checked by test/study/S2.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the repository's full tap suite passes (excluding test/map.js, whose file-layout check necessarily fails while the study file test/study/S2.js exists, and the study test itself)."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/study/S2.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "--test-ignore=(^|[\\\\/])test[\\\\/](map\\.js|study[\\\\/].*)$"], "cwd": "."}
+  ],
+  "inputs": ["ranges/subset.js", "test"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

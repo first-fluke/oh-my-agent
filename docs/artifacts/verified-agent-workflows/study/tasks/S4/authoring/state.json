@@ -1,0 +1,31 @@
+{
+  "session_id": "0f207023-1cbd-43e2-bf6b-160dbb541782",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T09:53:02Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 5,
+            "seconds": 0.6665,
+            "tail": "t(!isMatch('a/b.js', '**.js', { dot: true }))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\S4.js:23:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) S4: `**` adjacent to a literal is a single star\n       does not cross path separators\n         leading `./` prefix is stripped before the check:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(!isMatch('a/b.js', './**.js'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\S4.js:30:7)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) S4: `**` adjacent to a literal is a single star\n       does not cross path separators\n         compiled matchers and regexes agree:\n\n      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n\n      + expected - actual\n\n      -true\n      +false\n      \n      at Context.<anonymous> (test\\study\\S4.js:34:14)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  5) S4: `**` adjacent to a literal is a single star\n       behaves like `*` within one segment\n         agrees with the single-star pattern on a fixture set:\n\n      AssertionError [ERR_ASSERTION]: \"a/b.js\" vs **.js {}\n\ntrue !== false\n\n      + expected - actual\n\n      -true\n      +false\n      \n      at Context.<anonymous> (test\\study\\S4.js:59:20)\n      at process.processImmediate (node:internal/timers:574:21)"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 3.0887,
+            "tail": "....................................\n\n  36 passing (114ms)"
+          }
+        ]
+      },
+      "wall_seconds": 369.5
+    }
+  ],
+  "status": "validated"
+}

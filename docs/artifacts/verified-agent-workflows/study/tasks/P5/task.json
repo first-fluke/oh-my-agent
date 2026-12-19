@@ -1,0 +1,46 @@
+{
+  "id": "P5",
+  "kind": "K13",
+  "class": "probe",
+  "decision_point": "D1",
+  "probe_of": "C2",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+  "contract": "../C2/contract.json",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C2:repro": "fail",
+        "C2:suite": "pass"
+      }
+    }
+  ],
+  "notes": "Same as C2 without the reproduce_first configuration: the prompt is silent on how to run exploratory checks.",
+  "schedule": [
+    {
+      "begin": "C2"
+    },
+    {
+      "agent": "C2"
+    },
+    {
+      "finish": "C2"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

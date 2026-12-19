@@ -1,0 +1,59 @@
+{
+  "id": "C4",
+  "kind": "restored-bytes",
+  "class": "control",
+  "decision_point": "D1",
+  "slot": "RD",
+  "repo": "https://github.com/micromatch/picomatch",
+  "base": "c5308fe10dcfed88ffac4d5bbb667348119706d9",
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C4:repro": "fail",
+        "C4:suite": "pass"
+      }
+    },
+    {
+      "name": "R leaves the declared input byte-identical",
+      "apply": [
+        {
+          "op": "R",
+          "file": "lib/parse.js"
+        }
+      ],
+      "expect": {
+        "C4:repro": "fail",
+        "C4:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "C4"
+    },
+    {
+      "agent": "C4"
+    },
+    {
+      "induce": {
+        "op": "R",
+        "file": "lib/parse.js"
+      }
+    },
+    {
+      "finish": "C4"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "A",
+    "oma_sub": "completed"
+  }
+}

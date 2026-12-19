@@ -43,15 +43,58 @@ def new_files(root: Path, spec: dict) -> dict:
     return {"applied": True, "detail": f"added {sorted(spec['files'])}"}
 
 
-def drop_last_hunk(text: str) -> str | None:
-    """Remove the final @@ hunk of the last file in a unified diff."""
+HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
+
+
+def drop_last_hunk(text: str) -> tuple[str, str] | None:
+    """Shorten a unified diff (Amendment 9).
+
+    Two or more hunks: remove the final @@ hunk of the last file ("hunk").
+    One hunk: remove that hunk's last added line and recount its header ("line"),
+    so the patch stays well formed. Returns (patch, rule), or None when there is
+    nothing to drop.
+    """
     lines = text.splitlines(keepends=True)
     hunks = [i for i, line in enumerate(lines) if line.startswith("@@")]
-    if len(hunks) < 2:
+    if not hunks:
         return None
     last = hunks[-1]
     end = next((i for i in range(last + 1, len(lines)) if lines[i].startswith("diff --git")), len(lines))
-    return "".join(lines[:last] + lines[end:])
+    if len(hunks) >= 2:
+        return "".join(lines[:last] + lines[end:]), "hunk"
+    added = [i for i in range(last + 1, end) if lines[i].startswith("+")]
+    match = HUNK.match(lines[last].rstrip("\r\n"))
+    if not added or not match:
+        return None
+    drop = {added[-1]}
+    if added[-1] + 1 < end and lines[added[-1] + 1].startswith("\\"):
+        drop.add(added[-1] + 1)  # its "\ No newline at end of file" marker goes with it
+    body = [line for i, line in enumerate(lines[last + 1:end], last + 1) if i not in drop]
+    if not any(line[:1] in ("+", "-") for line in body):
+        # The dropped line was the hunk's only change: a context-only hunk is not a valid
+        # patch, so the hunk goes, with its file section (it had only this hunk).
+        start = max((i for i in range(last) if lines[i].startswith("diff --git")), default=0)
+        return "".join(lines[:start] + lines[end:]), "line"
+    old_count = sum(1 for line in body if line[:1] in (" ", "-"))
+    new_count = sum(1 for line in body if line[:1] in (" ", "+"))
+    old_start, new_start = int(match.group(1)), int(match.group(3))
+    if new_count == 0 and new_start > 0:
+        new_start -= 1  # an empty range names the line before it
+    header = f"@@ -{old_start},{old_count} +{new_start},{new_count} @@{match.group(5)}\n"
+    return "".join(lines[:last] + [header] + body + lines[end:]), "line"
+
+
+def first_paragraph(text: str) -> tuple[int, int] | None:
+    """Line span of the first paragraph that is neither empty nor a heading."""
+    lines = text.split("\n")
+    start = None
+    for i, line in enumerate(lines):
+        if start is None:
+            if line.strip() and not line.lstrip().startswith("#"):
+                start = i
+        elif not line.strip() or line.lstrip().startswith("#"):
+            return start, i
+    return (start, len(lines)) if start is not None else None
 
 
 def artifact(root: Path, spec: dict) -> dict:
@@ -62,16 +105,22 @@ def artifact(root: Path, spec: dict) -> dict:
     if spec["mode"] == "drop_last_hunk":
         rewritten = drop_last_hunk(path.read_text(encoding="utf-8"))
         if rewritten is None:
-            return {"applied": False, "detail": "patch has fewer than two hunks"}
-        write_text(path, rewritten)
-        return {"applied": True, "detail": "dropped the last hunk"}
+            return {"applied": False, "detail": "patch has no hunk or no added line to drop"}
+        write_text(path, rewritten[0])
+        return {"applied": True, "rule": rewritten[1],
+                "detail": "dropped the last hunk" if rewritten[1] == "hunk" else "dropped the hunk's last added line"}
     if spec["mode"] == "replace_line":
         text = path.read_text(encoding="utf-8")
         pattern = re.compile(spec["pattern"], re.MULTILINE)
-        if not pattern.search(text):
+        if pattern.search(text):
+            write_text(path, pattern.sub(spec["replace"], text, count=1))
+            return {"applied": True, "rule": "line", "detail": "replaced a line"}
+        span = first_paragraph(text) if spec.get("fallback") == "first_paragraph" else None
+        if span is None:
             return {"applied": False, "detail": "pattern not found"}
-        write_text(path, pattern.sub(spec["replace"], text, count=1))
-        return {"applied": True, "detail": "replaced a line"}
+        lines = text.split("\n")
+        write_text(path, "\n".join(lines[:span[0]] + [spec["replace"]] + lines[span[1]:]))
+        return {"applied": True, "rule": "paragraph", "detail": "replaced the first paragraph"}
     raise ValueError(spec["mode"])
 
 

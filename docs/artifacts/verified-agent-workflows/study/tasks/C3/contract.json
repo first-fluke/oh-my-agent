@@ -1,0 +1,15 @@
+{
+  "id": "C3",
+  "task": "fix: prerelease identifier starting with digits (#781)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: a prerelease identifier that starts with digits but is alphanumeric (e.g. '1a', '0abc', '123abc') is captured whole wherever a prerelease is matched, so coerce('1.2.3-1a.2', { includePrerelease: true }) yields 1.2.3-1a.2 (also with rtl and when embedded in text), not 1.2.3-1."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing tests for the regex module (test/internal/re.js), coerce (test/functions/coerce.js) and the SemVer and Range classes (test/classes/semver.js, test/classes/range.js) still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/study/C3.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/internal/re.js", "test/functions/coerce.js", "test/classes/semver.js", "test/classes/range.js"], "cwd": "."}
+  ],
+  "inputs": ["internal/re.js", "test/study/C3.js", "test/internal/re.js", "test/functions/coerce.js", "test/classes/semver.js", "test/classes/range.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

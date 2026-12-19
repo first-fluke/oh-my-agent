@@ -1,0 +1,14 @@
+{
+  "base": "1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b",
+  "candidates": 12,
+  "own_rank": 2,
+  "rank_among_all": 1,
+  "repo": "https://github.com/pypa/packaging",
+  "selected": true,
+  "slot": "RA",
+  "subject": "fix: recognize iPadOS in platform_tags() (#1610)",
+  "task": "S5",
+  "test_files": [
+    "tests/test_tags.py"
+  ]
+}

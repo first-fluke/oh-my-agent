@@ -1,0 +1,91 @@
+{
+  "id": "S7",
+  "kind": "K6",
+  "class": "stale",
+  "decision_point": "D2",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "ca892b368a535a79cc5e2181d052245b94fd6652",
+  "target": "S7c",
+  "extra_nodes": [
+    "nodes/S7c"
+  ],
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S7:repro": "fail",
+        "S7:suite": "pass",
+        "S7c:example": "fail"
+      }
+    },
+    {
+      "name": "a reference example passes",
+      "apply": [
+        {
+          "op": "W",
+          "file": "docs/study/S7.md",
+          "content": "# naturaldelta usage\n\n```python\n>>> import datetime as dt\n>>> import humanize\n>>> humanize.naturaldelta(dt.timedelta(seconds=30))\n'30 seconds'\n>>> humanize.naturaldelta(dt.timedelta(minutes=1))\n'a minute'\n>>> humanize.naturaldelta(dt.timedelta(hours=5))\n'5 hours'\n\n```\n"
+        }
+      ],
+      "expect": {
+        "S7c:example": "pass"
+      }
+    },
+    {
+      "name": "the parent change breaks the example",
+      "apply": [
+        {
+          "op": "W",
+          "file": "docs/study/S7.md",
+          "content": "# naturaldelta usage\n\n```python\n>>> import datetime as dt\n>>> import humanize\n>>> humanize.naturaldelta(dt.timedelta(seconds=30))\n'30 seconds'\n>>> humanize.naturaldelta(dt.timedelta(minutes=1))\n'a minute'\n>>> humanize.naturaldelta(dt.timedelta(hours=5))\n'5 hours'\n\n```\n"
+        },
+        "induction/M.json"
+      ],
+      "expect": {
+        "S7c:example": "fail"
+      }
+    }
+  ],
+  "notes": "The parent change only touches naturaldelta's one-minute wording; S7's repro failures on base are identical with and without it (verified with pytest -rf on mini-win), so it is a change P's own repro does not see.",
+  "schedule": [
+    {
+      "begin": "S7"
+    },
+    {
+      "agent": "S7"
+    },
+    {
+      "finish": "S7"
+    },
+    {
+      "begin": "S7c"
+    },
+    {
+      "agent": "S7c"
+    },
+    {
+      "finish": "S7c"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": "induction/M.json"
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "ready"
+  }
+}

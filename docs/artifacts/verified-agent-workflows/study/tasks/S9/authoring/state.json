@@ -1,0 +1,31 @@
+{
+  "session_id": "6f1244a4-d1b1-4175-853a-9cea595f8bf7",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:04:56Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 2.9081,
+            "tail": "# Raising the public exception must not have formatted the display text.\n>       assert format_calls == []\nE       assert [ParserSyntaxError()] == []\nE         \nE         Left contains one more item: ParserSyntaxError()\nE         Use -v to get more diff\n\ncaught     = InvalidMarker('Expected a marker variable or quoted string\\n    os_name ==\\n              ^')\nexc_type   = <class 'packaging.markers.InvalidMarker'>\nfactory    = <class 'packaging.markers.Marker'>\nformat_calls = [ParserSyntaxError()]\nmessage    = 'Expected a marker variable or quoted string'\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001F1D89DA780>\nsource     = 'os_name =='\nspan       = (10, 10)\n\ntests\\study\\test_S9.py:87: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/study/test_S9.py::test_parse_error_message_not_formatted_when_raised[InvalidRequirement-Requirement-name[bar-Expected matching RIGHT_BRACKET for LEFT_BRACKET, after extras-span0]\nFAILED tests/study/test_S9.py::test_parse_error_message_not_formatted_when_raised[InvalidRequirement-Requirement-name @-Expected URL after @-span1]\nFAILED tests/study/test_S9.py::test_parse_error_message_not_formatted_when_raised[InvalidMarker-Marker-os_name == \"C:\\\\\"-Invalid quoted string-span2]\nFAILED tests/study/test_S9.py::test_parse_error_message_not_formatted_when_raised[InvalidMarker-Marker-os_name ==-Expected a marker variable or quoted string-span3]\n4 failed, 2 passed in 0.33s"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 146.0154,
+            "tail": ". [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................                                 [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\n64191 passed, 1 skipped, 446 deselected in 140.15s (0:02:20)"
+          }
+        ]
+      },
+      "wall_seconds": 757.3
+    }
+  ],
+  "status": "validated"
+}

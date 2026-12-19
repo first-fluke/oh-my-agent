@@ -53,12 +53,32 @@ def rel(path: str) -> str:
     return path.replace("\\", "/").strip("/")
 
 
+def resolve_argv(argv, env=None) -> list[str]:
+    """On Windows, resolve a bare program name through PATH and PATHEXT.
+
+    CreateProcess searches the directory of the running interpreter before PATH,
+    so a bare `python` would start the harness's own interpreter instead of the
+    task's virtual environment, and it cannot start an npm `.cmd` shim at all.
+    POSIX exec already searches PATH, so argv is returned unchanged there.
+    """
+    argv = list(argv)
+    if os.name != "nt" or not argv or os.path.dirname(argv[0]):
+        return argv
+    path = (env if env is not None else os.environ).get("PATH")
+    found = shutil.which(argv[0], path=path)
+    if not found:
+        return argv
+    if found.lower().endswith((".cmd", ".bat")):
+        return ["cmd.exe", "/d", "/s", "/c", found, *argv[1:]]
+    return [found, *argv[1:]]
+
+
 def run(argv, cwd, env=None, timeout=600, input_text=None):
     """Run argv without a shell. Returns a dict with exit code, output and time."""
     started = time.perf_counter()
     try:
         proc = subprocess.run(
-            list(argv), cwd=str(cwd), env=env, text=True, capture_output=True,
+            resolve_argv(argv, env), cwd=str(cwd), env=env, text=True, capture_output=True,
             timeout=timeout, input=input_text, encoding="utf-8", errors="replace",
         )
         code, out, err = proc.returncode, proc.stdout, proc.stderr
@@ -91,6 +111,35 @@ def init_repo(root: Path) -> str:
     write_text(root / ".gitignore", ".agents/\nnode_modules/\n")
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "base")
+    return git(root, "rev-parse", "HEAD")["stdout"].strip()
+
+
+def prepare_repo(root: Path, repo: str, base: str, files: dict, source: str | None = None) -> None:
+    """Fetch only `base` (and its ancestors) into a new repository at `root`, then write `files`.
+
+    The fix commit is a descendant of `base`, so it is never fetched (DESIGN.md §3.2).
+    `source` may name a local repository that already holds `base`, to avoid the network.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "-c", "core.autocrlf=false", "init", "-q")
+    for key, value in (("core.autocrlf", "false"), ("core.filemode", "true" if os.name != "nt" else "false"),
+                       ("user.email", "study@example.invalid"), ("user.name", "study harness"),
+                       ("commit.gpgsign", "false")):
+        git(root, "config", key, value)
+    git(root, "fetch", "-q", "--no-tags", source or repo, base)
+    git(root, "checkout", "-q", "-b", "study", base)
+    exclude = root / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with open(exclude, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(".agents/\nnode_modules/\n")
+    for name, content in files.items():
+        write_text(root / name, content)
+
+
+def commit_all(root: Path, message: str) -> str:
+    git(root, "add", "-A")
+    if git(root, "status", "--porcelain")["stdout"].strip():
+        git(root, "commit", "-q", "-m", message)
     return git(root, "rev-parse", "HEAD")["stdout"].strip()
 
 
