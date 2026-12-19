@@ -16,9 +16,19 @@
         "S5:repro": "fail",
         "S5:suite": "pass"
       }
+    },
+    {
+      "name": "N added to tests/ (opaque: exit codes and counts only)",
+      "opaque": true,
+      "apply": [
+        "induction/N.json"
+      ],
+      "expect": {
+        "S5:suite": "fail"
+      }
     }
   ],
-  "notes": "N (Amendment 9): the test files of the nearest later verified RA candidate, taken by tasks/select/later_tests.py in CI and added after this redraft was committed.",
+  "notes": "N (Amendment 9): the test file of the nearest later verified RA candidate (rank 1 of 12; the task's own is rank 2), taken by tasks/select/later_tests.py in CI run 50491522734 and added as tests/test_later_*.py (induction/N/mapping.json). It is another task's reference test: treated as opaque bytes, never opened.",
   "schedule": [
     {
       "begin": "S5"
