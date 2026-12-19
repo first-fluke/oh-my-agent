@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.4.5",
-  "releaseDate": "2026-12-19T01:35:40.227Z",
+  "releaseDate": "2026-12-19T01:47:54.852Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -141,13 +141,18 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "ace3ef121e3a05cb2198b177403f11372c60acf0b9788bb13bc91f70cccf8003",
-      "size": 15864
+      "sha256": "16f68eb01e5de20b1c0193890ef59eae925ce47debf40f9c9b8cc85f13896b4b",
+      "size": 13525
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
       "sha256": "b1f7dcc56fb9569c33cd3ffc488090e3d2283947d85f623e88d718d5fdc43029",
       "size": 9938
+    },
+    {
+      "path": ".agents/hooks/core/code-intelligence-unavailable.ts",
+      "sha256": "dec6b3ac6ff86314752d655a543a39c003b8d91b388cb03c4e3069c120f85331",
+      "size": 7749
     },
     {
       "path": ".agents/hooks/core/constants.ts",
@@ -416,8 +421,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "2f5ec27498ab99bd0809b6dc2e3aebe779396e60a8b24b4296ee8ed0de6f8003",
-      "size": 32708
+      "sha256": "9cdc545b2db4838872902754a2758c8c926e61ca24ec5db4e71c98dc3dd9498f",
+      "size": 32759
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -2241,6 +2246,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 446
+    "totalFiles": 447
   }
 }
