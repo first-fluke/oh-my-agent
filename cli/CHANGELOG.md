@@ -1,5 +1,13 @@
 # Changelog
 
+## [27.6.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.2...cli-v27.6.3) (2026-12-19)
+
+
+### Documentation
+
+* **study:** record the change selection ([48e20c6](https://github.com/first-fluke/oh-my-agent/commit/48e20c6762eb81589243329554f7fbf9c439f2d5))
+* **study:** record the change selection ([13b9ad9](https://github.com/first-fluke/oh-my-agent/commit/13b9ad9dfaaba99c5c0dbc8674b1062872036947))
+
 ## [27.6.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.1...cli-v27.6.2) (2026-12-19)
 
 
