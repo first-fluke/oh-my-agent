@@ -19,6 +19,11 @@ import {
   serenaDaemonMcpArgs,
 } from "../vendors/serena.js";
 import {
+  legacySerenaRegistryIsIdle,
+  migrateLegacySerenaRegistryIfIdle,
+  sweepStaleRegistryTempFiles,
+} from "./serena-daemon/legacy-registry-migration.js";
+import {
   DAEMON_LOG_MAX_BYTES,
   DAEMON_LOG_PATTERN,
   type DaemonRecord,
@@ -970,8 +975,11 @@ export function reclaimIdleDaemons(
   // The process scan runs outside the lock: it is the slow part (~tens of ms)
   // and only reads the process table.
   const running = listDaemons();
+  // Read before the sweep prunes anything: a record whose daemon already died
+  // still pins the legacy registry while one of its clients is alive.
+  const legacyIdle = legacySerenaRegistryIsIdle();
 
-  return withRegistryLock((registry) => {
+  const reclaimedDaemons = withRegistryLock((registry) => {
     const reclaimed: DaemonRecord[] = [];
 
     adoptUnregisteredDaemons(registry, running, nowMs);
@@ -1024,8 +1032,13 @@ export function reclaimIdleDaemons(
     }
 
     sweepDaemonLogs(registry, running, nowMs);
+    sweepStaleRegistryTempFiles(nowMs);
     return reclaimed;
   });
+
+  // Outside the lock: the migration acquires that same legacy registry lock.
+  if (legacyIdle) migrateLegacySerenaRegistryIfIdle();
+  return reclaimedDaemons;
 }
 
 export function daemonGcWatcherPidPath(): string {

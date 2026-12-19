@@ -737,6 +737,20 @@ describe("global service migration", () => {
     },
   );
 
+  it("runs only the requested areas", async () => {
+    file(join(home, ".config/oma/serena-daemons.json"), "{}\n");
+    file(join(home, ".agents/backup/a"), "old");
+
+    const result = await migrate({ areas: ["serena"] });
+
+    expect(result.conflicts).toEqual([]);
+    expect(result.deferred).toEqual([]);
+    expect(
+      existsSync(join(destination, "state/serena/serena-daemons.json")),
+    ).toBe(true);
+    expect(existsSync(join(destination, "backup/a"))).toBe(false);
+  });
+
   it("dry run reports copies without creating the destination or receipts", async () => {
     file(join(home, ".agents/schedule/env/sch_one"), "secret");
     expect((await migrate({ dryRun: true })).copied).toEqual([
