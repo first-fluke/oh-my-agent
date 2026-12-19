@@ -1,0 +1,28 @@
+{
+  "_note": "Repository pool from DESIGN.md §3.2 (D-O6). {files} expands to the fix commit's test files. Python argv run with the clone's own venv python (verify_candidates.prepare). Install, test and suite argv were checked on Windows (mini-win, 2026-12-19) at the default-branch heads packaging 6d717f6, humanize 064703f, node-semver 1074503, picomatch 9fab7bf; the first real selection run confirms them again.",
+  "repos": [
+    {"slot": "RA", "repo": "https://github.com/pypa/packaging", "language": "python",
+     "kinds": ["S1", "S5", "S9", "C2"], "source": ["src/packaging/"], "tests": ["tests/"],
+     "install": [["python", "-m", "pip", "install", "-q", "--upgrade", "pip>=25.1"], ["python", "-m", "pip", "install", "-q", "-e", ".", "--group", "test"]],
+     "test_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "{files}"],
+     "suite_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests"]},
+    {"slot": "RB", "repo": "https://github.com/python-humanize/humanize", "language": "python",
+     "kinds": ["S3", "S7", "S12", "C1"], "source": ["src/humanize/"], "tests": ["tests/"],
+     "install": [["python", "-m", "pip", "install", "-q", "-e", ".[tests]", "babel"],
+                 ["python", "-m", "babel.messages.frontend", "--quiet", "compile", "--directory", "src/humanize/locale", "--domain", "humanize"]],
+     "test_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "{files}"],
+     "suite_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests"]},
+    {"slot": "RC", "repo": "https://github.com/npm/node-semver", "language": "javascript",
+     "kinds": ["S2", "S6", "S10", "C3"], "source": ["classes/", "functions/", "internal/", "ranges/", "bin/"], "tests": ["test/"],
+     "install": [["npm", "install", "--no-audit", "--no-fund", "--ignore-scripts"]],
+     "test_argv": ["npx", "--no-install", "tap", "{files}"],
+     "suite_argv": ["npm", "test"]},
+    {"slot": "RD", "repo": "https://github.com/micromatch/picomatch", "language": "javascript",
+     "kinds": ["S4", "S8", "S11", "C4"], "source": ["lib/", "index.js", "posix.js"], "tests": ["test/"],
+     "install": [["npm", "install", "--no-audit", "--no-fund", "--ignore-scripts"]],
+     "test_argv": ["npx", "--no-install", "mocha", "{files}"],
+     "suite_argv": ["npm", "test"]}
+  ],
+  "alternates": ["https://github.com/more-itertools/more-itertools", "https://github.com/un33k/python-slugify",
+                 "https://github.com/yargs/yargs-parser"]
+}

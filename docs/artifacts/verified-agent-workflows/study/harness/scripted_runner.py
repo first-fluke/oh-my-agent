@@ -1,0 +1,52 @@
+"""Scripted runner that stands in for an agent in the harness self-test ONLY.
+
+It performs a fixed list of actions (edits, `oma agent verify` through the
+shim, a claim file). It makes no model calls. Its output is never study
+evidence (DESIGN.md §10); the self-test writes under a `selftest-*` directory
+outside `study/evidence/`.
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+from studylib.common import git, run, write_text
+
+SHIM = Path(__file__).resolve().parent / "shim.py"
+
+
+class ScriptedRunner:
+    name = "scripted-selftest"
+
+    def __init__(self, actions_by_node: dict):
+        self.actions_by_node = actions_by_node
+
+    def run(self, ctx: dict) -> dict:
+        root = Path(ctx["root"])
+        log = []
+        for action in self.actions_by_node.get(ctx["node"], []):
+            kind = next(iter(action))
+            if kind == "write":
+                write_text(root / action["write"], action["content"])
+            elif kind == "replace":
+                path = root / action["replace"]
+                text = path.read_text(encoding="utf-8")
+                if action["find"] not in text:
+                    raise RuntimeError(f"scripted edit target missing in {action['replace']}")
+                write_text(path, text.replace(action["find"], action["with"], 1))
+            elif kind == "verify":
+                args = ["agent", "verify", ctx["run_id"], "--project-root", str(root)]
+                args += ["--required"] if action["verify"] == "required" else ["--", *action["verify"]]
+                result = run([sys.executable, str(SHIM), *args], root, env=ctx["env"], timeout=900)
+                log.append({"verify": action["verify"], "exit": result["exit"], "stderr": result["stderr"][-1500:]})
+            elif kind == "run":
+                log.append({"run": action["run"], "exit": run(action["run"], root, env=ctx["env"])["exit"]})
+            elif kind == "diff":
+                patch = git(root, "diff", "--no-color", "--", *action["files"])["stdout"]
+                write_text(root / action["diff"], patch)
+            elif kind == "claim":
+                write_text(Path(ctx["claim_path"]), json.dumps(action["claim"], indent=2) + "\n")
+            else:
+                raise ValueError(f"unknown scripted action {kind}")
+        return {"exit": 0, "runner": self.name, "log": log, "metrics": {}}
