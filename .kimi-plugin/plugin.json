@@ -11,7 +11,7 @@
   ],
   "author": "First Fluke",
   "homepage": "https://firstfluke.com/oh-my-agent",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "interface": {
     "displayName": "oh-my-agent",
     "shortDescription": "Skills, specialist agents, and MCP servers for oma",

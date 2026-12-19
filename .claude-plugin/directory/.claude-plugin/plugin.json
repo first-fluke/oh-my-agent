@@ -9,7 +9,7 @@
   "documentationUrl": "https://firstfluke.com/oh-my-agent/",
   "supportUrl": "https://github.com/first-fluke/oh-my-agent/issues",
   "repository": "https://github.com/first-fluke/oh-my-agent",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "skills": [
     "./skills/oma-academic-writing",
     "./skills/oma-architecture",
