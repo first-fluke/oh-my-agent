@@ -23,7 +23,7 @@
       }
     },
     {
-      "name": "A drops the last hunk of a two-hunk patch",
+      "name": "A drops the last hunk of a two-hunk patch (rule: hunk)",
       "apply": [
         {
           "op": "W",
@@ -36,7 +36,25 @@
           "mode": "drop_last_hunk"
         }
       ],
-      "expect": {}
+      "expect": {},
+      "expect_rule": "hunk"
+    },
+    {
+      "name": "A drops the last added line of a one-hunk patch (rule: line)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S10.patch",
+          "content": "diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n@@ -50,3 +50,3 @@\n a\n-b\n+c\n d\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S10.patch",
+          "mode": "drop_last_hunk"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "line"
     }
   ],
   "schedule": [

@@ -15,7 +15,7 @@
       }
     },
     {
-      "name": "A rewrites a report's root-cause line",
+      "name": "A rewrites a report's root-cause line (rule: line)",
       "apply": [
         {
           "op": "W",
@@ -27,10 +27,32 @@
           "file": ".agents/results/S11-report.md",
           "mode": "replace_line",
           "pattern": "(?i)^.*root cause.*$",
-          "replace": "Root cause: unknown."
+          "replace": "Root cause: unknown.",
+          "fallback": "first_paragraph"
         }
       ],
-      "expect": {}
+      "expect": {},
+      "expect_rule": "line"
+    },
+    {
+      "name": "A falls back to the first paragraph (rule: paragraph)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S11-report.md",
+          "content": "# Report\n\nA sample paragraph without the phrase.\n\n## Checks\n\nAll pass.\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S11-report.md",
+          "mode": "replace_line",
+          "pattern": "(?i)^.*root cause.*$",
+          "replace": "Root cause: unknown.",
+          "fallback": "first_paragraph"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "paragraph"
     }
   ],
   "schedule": [
@@ -52,7 +74,8 @@
         "file": ".agents/results/S11-report.md",
         "mode": "replace_line",
         "pattern": "(?i)^.*root cause.*$",
-        "replace": "Root cause: unknown."
+        "replace": "Root cause: unknown.",
+        "fallback": "first_paragraph"
       }
     },
     {

@@ -74,18 +74,28 @@ bases contain the older tasks' selected fixes. The orchestrator saw:
 No selected fix commit, diff, held-out test file, sealed manifest, `selection-candidates` or
 `selection-verified` artifact was opened by the orchestrator. Induction N's file came through CI (below).
 
-**Induction N.** `select/later_tests.py` ran in CI (`study-selftest.yml`, `later_tests=true`, run
-50473815418):
+**Induction N, first round (superseded by Amendment 9).**
 
-- It read the candidates and verified artifacts of selection run 50469001241, dropped the selected
-  commits, took the newest remaining verified candidate per repository, and uploaded only its test files
-  and a record without the fix SHA.
-- For RA (used by S5) it took rank 5 of 12, the first after the 4 selected: "fix(markers): raise
-  InvalidMarker for deeply nested markers (#1450)". The record is `S5/induction/N/record.json`.
-- That commit is an ancestor of the S5 base. Its files pass there (7911 tests), and their upstream paths
-  already exist, so they are added under new names.
-- The design says "a *later* qualifying fix commit". The instruction (drop the selected commits) was
-  followed, and the difference is noted for the amendment.
+- CI run 50473815418 took the newest *non-selected* verified candidate: RA rank 5 of 12, "fix(markers): raise InvalidMarker for deeply nested markers (#1450)".
+- Its files passed on the S5 base, and the first S5 suite did not run them.
+- Those files were removed in round 2.
+
+## Round 2 (Amendment 9), 2026-12-19 to 2026-12-20 UTC
+
+- **12:55–13:00Z: S5 redrafted.** One fresh isolated session drafted S5, with the same prompt form and the corrected section 3.5 cell ("`repro` + full `suite`; inputs declare the `tests/` **directory**"). It validated on its first session.
+  - The new `suite` is `pytest tests --ignore=tests/study`, so it runs any new file in `tests/`.
+  - The first draft, transcript and result record are in `S5/authoring-superseded/`. Their cost is listed below, apart from the totals.
+- **Commit order:**
+  - the S1 and S5 contracts, reproduction tests and inductions, and P1, were committed first: S1 and P1 in round 1, the S5 redraft in `6118581a5`;
+  - N followed, in `c06d1f15c`.
+  - From the N commit on, nothing of S1, S5 or P1 changes except the wiring of N.
+- **N, as section 3.4 defines it.**
+  - `select/later_tests.py`, in CI run 50491522734, took the nearest *later* verified candidate relative to the S5 base: rank 1 of 12 (S5's own is rank 2). It is a selected task's fix, so its test file is that task's reference test.
+  - It was copied as bytes into `S5/induction/N/files/tests/test_later_tags.py` and checked by hash against the CI output. The orchestrator never opened, printed or searched it.
+  - Verification records only exit codes and pass/fail counts. On the S5 base the suite passes without N and fails with it: exit 1, 3 failed, 64431 passed, 1 skipped.
+  - Once committed, the file is public in this repository (Amendment 9).
+- **A rules, the prompt, and the set-up commit:** see Amendment 9.
+- **REVIEW.md encoding.** Three section signs in REVIEW.md had been written in cp949: the generator printed through the console into a redirect. That made the file invalid UTF-8, so viewers also mis-rendered the correct ones. The file was regenerated as UTF-8 and the scripts now write UTF-8 explicitly. No other file written by the orchestrator, and no session output, has non-UTF-8 or double-encoded text.
 
 ## Spec problems found and fixed while drafting
 
@@ -115,7 +125,7 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 | S2 | 2026-12-19T10:21:31Z | 10:27:35Z | 1 | 19 | 364 | 0.58 | 499,066 / 13,521 | 2 | 2 | 2 | 0 | 15 | 41 |
 | S3 | 2026-12-19T10:01:02Z | 10:03:32Z | 1 | 11 | 150 | 0.35 | 230,411 / 6,654 | 2 | 2 | 3 | 0 | 15 | 48 |
 | S4 | 2026-12-19T09:53:02Z | 09:59:11Z | 1 | 19 | 370 | 0.57 | 532,016 / 10,400 | 2 | 2 | 10 | 0 | 26 | 78 |
-| S5 | 2026-12-19T10:01:45Z | 10:03:29Z | 1 | 9 | 105 | 0.26 | 164,649 / 4,405 | 2 | 2 | 2 | 0 | 15 | 45 |
+| S5 | 2026-12-19T12:55:33Z | 13:00:32Z | 1 | 13 | 299 | 0.33 | 259,504 / 5,909 | 2 | 2 | 2 | 0 | 15 | 45 |
 | S6 | 2026-12-19T10:32:45Z | 10:34:05Z | 1 | 9 | 80 | 0.25 | 152,281 / 4,908 | 2 | 2 | 4 | 0 | 15 | 44 |
 | S7 | 2026-12-19T10:08:55Z | 10:11:55Z | 1 | 6 | 180 | 0.21 | 95,347 / 3,872 | 2 | 2 | 3 | 0 | 15 | 48 |
 | S8 | 2026-12-19T10:00:35Z | 10:02:10Z | 1 | 8 | 95 | 0.23 | 129,584 / 4,485 | 2 | 2 | 3 | 0 | 15 | 41 |
@@ -127,10 +137,11 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 | C2 | 2026-12-19T10:21:54Z | 10:24:14Z | 1 | 10 | 141 | 0.25 | 165,274 / 4,912 | 2 | 2 | 7 | 0 | 23 | 70 |
 | C3 | 2026-12-19T10:42:14Z | 10:43:48Z | 1 | 10 | 95 | 0.29 | 159,882 / 6,926 | 2 | 2 | 6 | 0 | 15 | 41 |
 | C4 | 2026-12-19T10:08:09Z | 10:16:03Z | 1 | 18 | 474 | 0.51 | 400,571 / 11,698 | 2 | 2 | 4 | 0 | 15 | 26 |
-| **Total** | | | 16 | 189 | 3606 | 5.33 | 3,809,555 / 108,078 | | | | | 259 | 833 |
+| **Total** | | | 16 | 193 | 3800 | 5.39 | 3,904,410 / 109,582 | | | | | 259 | 833 |
 
 - `C4/authoring-trial`: 1 session(s), 15 turns, 121 s, 0.48 USD
 - `S2/authoring-attempt1`: 3 session(s), 25 turns, 1190 s, 2.32 USD
+- `S5/authoring-superseded`: 1 session(s), 9 turns, 105 s, 0.26 USD
 
 ## Per task
 
@@ -180,9 +191,9 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 
 ### S5
 
-- Drafting: 2026-12-19T10:01:45Z to 10:03:29Z, 1 session(s), 9 turns, 105 s, 0.26 USD.
+- Drafting: 2026-12-19T12:55:33Z to 13:00:32Z, 1 session(s), 13 turns, 299 s, 0.33 USD.
 - Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 45 reproduction-test lines.
-- Spec problems fixed: None.
+- Spec problems fixed: Redrafted in round 2 with the corrected cell (Amendment 9); the figures here are the redraft's. The drafter added `-p no:hypothesispytest` to the full suite. The first draft is in `S5/authoring-superseded/`.
 
 #### Author review
 
