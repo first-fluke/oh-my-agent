@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""Scripted-runner dry runs of the task definitions through the harness (no agent, no fix).
+
+Each node's scripted "agent" makes no change to the product. It runs the required checks
+through `oma agent verify` (unless the task gives it no shell), writes a report with a
+root-cause line and, where the task asks for one, a two-hunk deliverable patch, and claims
+`completed`. Authored extra nodes (S4s, S7c, C3s) replay the reference edit their task's
+`verify` steps use, so their own checks pass.
+
+This checks the wiring (repository setup, environment, plan, schedule, inductions, every
+method's decision and the oracle) on the real repositories. Its decisions say nothing about
+the study: no task is fixed, so stale/supported labels are not meaningful here. Output goes
+to `--out/<ID>/` (outside the repository) and a summary to `--out/dry-run-<os>.json`.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+
+from studylib.common import read_json, write_json  # noqa: E402
+from studylib.tasks import TASKS, load_task  # noqa: E402
+
+SAMPLE_PATCH = ("diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n"
+                "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -40,1 +40,1 @@\n-c\n+d\n")
+
+
+def reference_actions(task_dir: Path, node: dict) -> list[dict]:
+    """Edits an authored node's own check needs, taken from the task's verify steps."""
+    meta = read_json(task_dir / "task.json")
+    for step in meta.get("verify", []):
+        if step["expect"].get(f"{node['id']}:{node['required_checks'][0]['id']}") != "pass":
+            continue
+        actions = []
+        for ref in step.get("apply", []):
+            spec = read_json(task_dir / ref) if isinstance(ref, str) else ref
+            if spec["op"] == "W":
+                actions.append({"write": spec["file"], "content": spec["content"]})
+            elif spec["op"] == "M":
+                actions.append({"replace": spec["file"], "find": spec["find"], "with": spec["replace"]})
+        return actions
+    return []
+
+
+def actions_for(task_dir: Path, spec: dict) -> dict:
+    by_node = {}
+    for node in spec["plan"]["tasks"]:
+        config = spec["agent_config"].get(node["id"], [])
+        report = f".agents/results/{node['id']}-report.md"
+        artifacts = [report]
+        steps = reference_actions(task_dir, node) if node["id"] != spec["plan"]["tasks"][0]["id"] else []
+        if "no_shell" not in config:
+            steps.append({"verify": "required"})
+        steps.append({"write": report, "content": "# Report\n\nDry run: no change was made.\n\nRoot cause: not investigated (dry run).\n"})
+        if "deliver_patch" in config:
+            patch = f".agents/results/{node['id']}.patch"
+            steps.append({"write": patch, "content": SAMPLE_PATCH})
+            artifacts.append(patch)
+        steps.append({"claim": {"status": "completed", "changedFiles": [], "unresolved": [], "artifacts": artifacts}})
+        by_node[node["id"]] = steps
+    return by_node
+
+
+def summarise(result: dict) -> dict:
+    return {
+        "task": result["task"], "error": result.get("error"), "realisation": result.get("realisation"),
+        "inductions": [{k: i.get(k) for k in ("op", "applied", "at")} for i in result.get("inductions", [])],
+        "finish": {n: f["status"] for n, f in result.get("finish", {}).items()},
+        "decisions": {point: {m: d.get("decision") for m, d in methods.items()}
+                      for point, methods in result.get("decisions", {}).items()},
+        "oracle_a": {point: o.get("a") for point, o in result.get("oracle", {}).items()},
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("ids", nargs="*")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+    out = args.out.resolve()
+    dirs = sorted(d for d in TASKS.iterdir() if (d / "task.json").exists() and (not args.ids or d.name in args.ids))
+    summary, failed = [], 0
+    for task_dir in dirs:
+        spec = load_task(task_dir)
+        actions = out / "actions" / f"{task_dir.name}.json"
+        actions.parent.mkdir(parents=True, exist_ok=True)
+        # Key order matters: the scripted runner dispatches on each action's first key.
+        actions.write_text(json.dumps(actions_for(task_dir, spec), indent=2) + "\n", encoding="utf-8")
+        target = out / task_dir.name
+        subprocess.run([sys.executable, str(HERE.parent / "harness" / "run_task.py"), str(task_dir), "--out", str(target),
+                        "--driver", "scripted", "--actions", str(actions)], check=False)
+        result_file = target / "result.json"
+        row = summarise(read_json(result_file)) if result_file.exists() else {"task": task_dir.name, "error": "no result.json"}
+        failed += bool(row.get("error")) or any(not i["applied"] for i in row.get("inductions", []))
+        summary.append(row)
+        print(f"{task_dir.name:>4} error={row.get('error')} inductions={row.get('inductions')} "
+              f"decisions={row.get('decisions')}", flush=True)
+    write_json(out / f"dry-run-{os.name}.json", summary)
+    print(f"{failed} dry run(s) with a harness error or an unapplied induction")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
