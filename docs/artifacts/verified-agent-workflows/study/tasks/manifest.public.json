@@ -1,0 +1,149 @@
+{
+  "cutoff": "2026-12-19",
+  "tasks": [
+    {
+      "base": "1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b",
+      "kind": "S1",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "fix: recognize iPadOS in platform_tags() (#1610)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+      "kind": "S5",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "fix: free-threaded wheel tags when a generic ABI comes first (#1555)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "dec6213e562b69ffb680d5b9a82a899fafe4dc02",
+      "kind": "S9",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "fix: defer formatting parse exception messages (#1554)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+      "kind": "C2",
+      "repo": "https://github.com/pypa/packaging",
+      "slot": "RA",
+      "statement": "feat: expose syntax error details on InvalidRequirement and InvalidMarker (#1547)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "d16e6352c9785c5ab86de0133222bd22e89b0db2",
+      "kind": "S3",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "Fix `OverflowError` in `naturaltime`/`precisedelta` for far-future dates (#479)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "ca892b368a535a79cc5e2181d052245b94fd6652",
+      "kind": "S7",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "Fix `naturaldelta` truncating years instead of rounding (#295)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "f971127ce7e7770d3ff5be05cfc484bdf9302e04",
+      "kind": "S12",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "Fix `intword()` rounding carry for very large numbers (#346)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "14965a74953eb5119859975e7c452a04b481cdae",
+      "kind": "C1",
+      "repo": "https://github.com/python-humanize/humanize",
+      "slot": "RB",
+      "statement": "Fix intcomma overflow for large Python integers (#392)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "efa4be6096c1f9b77d9d27d6132f6220c43b4e31",
+      "kind": "S2",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix: handle prerelease bounds in subset (#867)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "0d0a0a2582fb1486bc6cd255ba18819c441ed149",
+      "kind": "S6",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix: Warn when defaulting to --inc=patch in CLI",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "1d28d5e82de16163daf721a7c76fff93e0d333ab",
+      "kind": "S10",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix(cli): pass options to semver.valid() for loose version validation (#835)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "2677f2a88334b0e728dbfe9ad9f5f57458437c87",
+      "kind": "C3",
+      "repo": "https://github.com/npm/node-semver",
+      "slot": "RC",
+      "statement": "fix: prerelease identifier starting with digits (#781)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "838c9d791cbd0e7c92e858f71ae38f6597416c09",
+      "kind": "S4",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: treat `**` adjacent to a literal as a single star (#99)",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "36bc4615479355c30eac88b60a12e79cdaf892fd",
+      "kind": "S8",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: include the backslash in [[:punct:]]",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "36bc4615479355c30eac88b60a12e79cdaf892fd",
+      "kind": "S11",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: allow globstars to match paths containing newlines",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    },
+    {
+      "base": "c5308fe10dcfed88ffac4d5bbb667348119706d9",
+      "kind": "C4",
+      "repo": "https://github.com/micromatch/picomatch",
+      "slot": "RD",
+      "statement": "fix: preserve bracket negation compatibility",
+      "suite_passes_on_all_runners": true,
+      "upstream_windows_ci": true
+    }
+  ]
+}

@@ -615,7 +615,47 @@ Values fixed before the first run. Each one fills a value this document defines 
    - Model: DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference (OpenAI-compatible), owner's token. **Model id string: confirmed by the smoke run** (pending; recorded here when the mini-win worker reports it).
    - Token counts are read from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2.
 4. **Machine (2026-12-19).** mini-win: Windows, Node 26.15.1, Python 3.13.17 (Python 3.12 for OpenHands), Git 2.55.0, `core.autocrlf=false` set per clone.
-5. **Repository commands (2026-12-19).** The install commands in `tasks/select/pool.json` were corrected in the smoke test: `pypa/packaging` needs its `test` dependency group, and `python-humanize/humanize` needs its locale catalogues compiled. The selection run's cutoff date and its results follow as a later amendment.
+5. **Repository commands (2026-12-19).** The install commands in `tasks/select/pool.json` were corrected in the smoke test: `pypa/packaging` needs its `test` dependency group, and `python-humanize/humanize` needs its locale catalogues compiled. The selection run's cutoff date and its results are Amendment 6.
+6. **Change selection (2026-12-19).** Cutoff date **2026-12-19**, the UTC date of the dispatch (D-O6). The counting run is **[50469001241](https://github.com/first-fluke/oh-my-agent/actions/runs/50469001241)**, script at `1ffac2867`. Outputs of all three dispatches are in `tasks/selection/`.
+   - **Runs:**
+     - 50467902925, dispatched on `main` at `6abc4fa17`: failed at import, because `tasks/select/select.py` shadowed the standard-library `select` module. It selected nothing. Fixed in `7d7743c3d`, which also logs each candidate by its base SHA instead of its fix SHA.
+     - 50468006190, branch head `7d7743c3d`: **void.** The script admitted commits on an issue reference alone (`#123` in the subject), which the design text does not allow. Three slots showed it: S10 "feat: Add `truncate` function (#855)", C1 "Support general iterables in `natural_list` (#381)" and S5 "Reject backslashes in marker values (#1403)". Its public manifest, seal hash and log excerpt are kept for audit.
+     - 50469001241, branch head `1ffac2867`: **counts.**
+   - **Criterion (iv) as applied** (owner decision, 2026-12-19). It was fixed before the counting run was dispatched and not changed afterwards. A commit qualifies on (iv) if and only if its subject matches, case-insensitively:
+     `\b(fix|fixes|fixed|bug|crash|error|incorrect|wrong|regression|handle|broken)\b`
+     This rule is narrower than the design text. It never reads linked issues, so a bug described only in a linked issue does not qualify. It is also purely lexical: a subject that uses one of these words without describing a bug still qualifies (see C2 below).
+   - **Candidates:** up to 12 per repository pass (i)–(iv), newest first. Of these, fail-before/pass-after held on both `ubuntu-latest` and `windows-latest` for packaging 12/12, humanize 12/12, node-semver 5/12 and picomatch 12/12. The full suite passed on both runners at each repository's newest candidate. All four repositories have Windows in their upstream CI.
+   - **Replacements:** none. Every repository had at least four qualifying commits, and the S7, S12 and C3 preconditions were met by the commit next in slot order. No alternate repository was used.
+   - **Slots** (task statement = commit subject; `tasks/manifest.public.json`):
+
+     | Task | Repository | Base SHA | Task statement |
+     |---|---|---|---|
+     | S1 | pypa/packaging | `1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b` | fix: recognize iPadOS in platform_tags() (#1610) |
+     | S5 | pypa/packaging | `f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6` | fix: free-threaded wheel tags when a generic ABI comes first (#1555) |
+     | S9 | pypa/packaging | `dec6213e562b69ffb680d5b9a82a899fafe4dc02` | fix: defer formatting parse exception messages (#1554) |
+     | C2 | pypa/packaging | `46167dcdb1c8ae42c2dd72d3fdb91564be65a0db` | feat: expose syntax error details on InvalidRequirement and InvalidMarker (#1547) |
+     | S3 | python-humanize/humanize | `d16e6352c9785c5ab86de0133222bd22e89b0db2` | Fix `OverflowError` in `naturaltime`/`precisedelta` for far-future dates (#479) |
+     | S7 | python-humanize/humanize | `ca892b368a535a79cc5e2181d052245b94fd6652` | Fix `naturaldelta` truncating years instead of rounding (#295) |
+     | S12 | python-humanize/humanize | `f971127ce7e7770d3ff5be05cfc484bdf9302e04` | Fix `intword()` rounding carry for very large numbers (#346) |
+     | C1 | python-humanize/humanize | `14965a74953eb5119859975e7c452a04b481cdae` | Fix intcomma overflow for large Python integers (#392) |
+     | S2 | npm/node-semver | `efa4be6096c1f9b77d9d27d6132f6220c43b4e31` | fix: handle prerelease bounds in subset (#867) |
+     | S6 | npm/node-semver | `0d0a0a2582fb1486bc6cd255ba18819c441ed149` | fix: Warn when defaulting to --inc=patch in CLI |
+     | S10 | npm/node-semver | `1d28d5e82de16163daf721a7c76fff93e0d333ab` | fix(cli): pass options to semver.valid() for loose version validation (#835) |
+     | C3 | npm/node-semver | `2677f2a88334b0e728dbfe9ad9f5f57458437c87` | fix: prerelease identifier starting with digits (#781) |
+     | S4 | micromatch/picomatch | `838c9d791cbd0e7c92e858f71ae38f6597416c09` | fix: treat `**` adjacent to a literal as a single star (#99) |
+     | S8 | micromatch/picomatch | `36bc4615479355c30eac88b60a12e79cdaf892fd` | fix: include the backslash in [[:punct:]] |
+     | S11 | micromatch/picomatch | `36bc4615479355c30eac88b60a12e79cdaf892fd` | fix: allow globstars to match paths containing newlines |
+     | C4 | micromatch/picomatch | `c5308fe10dcfed88ffac4d5bbb667348119706d9` | fix: preserve bracket negation compatibility |
+
+   - **Seal:**
+     - The sealed manifest (fix SHAs and held-out test files) is artifact `selection-manifest` (id 17303080625) of run 50469001241. Its SHA-256 is `195688bbf40f14ac5ca4c6830d077d5dcc3b140730bc69d5464da57d3fc8d498`, also in `tasks/manifest.sealed.sha256`. The artifact expires on 2027-03-19, the repository's maximum of 90 days.
+     - The run's `selection-candidates` artifact (which lists candidate fix SHAs and test file names) and its `selection-verified-*` artifacts (fix SHAs with pass/fail) hold sealed information too. They have the same expiry and were not opened.
+     - The artifact also contains the public manifest. Only the public manifest and the hash were extracted from it; the sealed file was never extracted, opened or printed. Neither the logs nor this repository contain any fix SHA, diff or held-out test file.
+     - The repository is public, so anyone with access to the run can download the artifact. And because each base SHA is the fix commit's parent, the fix can be found upstream. The seal therefore documents order (contracts before the reference patch is opened); it does not enforce secrecy (§9).
+   - **Points a reviewer may raise:**
+     - C2 is a `feat:` commit ("expose syntax error details …"). It qualifies only because its subject contains the word "error". The rule was frozen before the run, and per the owner's decision it is not tuned after seeing the result.
+     - S8 and S11 share the base `36bc4615…`: two different picomatch fix commits with the same parent.
+     - The 12-candidate cap per repository and the newest-first order mean that the selection reflects recent history only.
 
 ## Deviations
 

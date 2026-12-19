@@ -10,4 +10,4 @@ Every dispatch of the selection job is kept here, including the ones that do not
 |---|---|---|
 | 50467902925 | `main` at 6abc4fa17 | Failed at import (`select.py` shadowed the standard-library `select` module). Selected nothing. |
 | 50468006190 | branch head 7d7743c3d | **Void.** Criterion (iv) admitted commits by an issue reference alone, which the design text does not allow (S10, C1, S5). |
-| see DESIGN.md Amendment 6 | corrected script | Counts. |
+| 50469001241 | branch head 1ffac2867 (criterion (iv) on the subject only) | **Counts.** Its outputs are also at `tasks/manifest.public.json` and `tasks/manifest.sealed.sha256`. |
