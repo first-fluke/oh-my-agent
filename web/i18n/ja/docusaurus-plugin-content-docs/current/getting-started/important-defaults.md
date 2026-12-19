@@ -27,6 +27,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 | タイムゾーン | システムのタイムゾーン | `timezone` を省略すると、スケジュールと報告の時刻はホストに従います。 | `timezone: Australia/Sydney`（または別の IANA 名） |
 | Serena トランスポート | `bridge` | プロジェクトごとに 1 つの Serena サーバーを共有します。bridge が唯一の経路で、セッション中にデーモンが停止しても自分で復旧します。stdio への自動フォールバックはありません。 | `serena.mode: stdio` |
 | Serena 自動更新 | 有効 | 可能な場合、`oma update` がローカルの Serena ツールを更新します。 | `serena.auto_update: false` |
+| Serena プロジェクト信頼 | すべてのプロジェクトを信頼 | `trusted_project_path_patterns` が欠落または空の新しい Serena 2.x 設定では、プロジェクトの `ls_specific_settings` が適用されるように OMA が `["**"]` を設定します。プロジェクトを信頼すると、その `activation_command` も許可されます。ユーザー定義のパターンが上書きされることはありません。 | `serena.trust_all_projects: false` |
 | ブラウザー DevTools MCP | 未設定 | 既存のブラウザーエントリを保持します。初回の対話式インストールでは `aside` を提示します。 | `mcp.devtools_browsers: [aside]`、`[chrome]`、`[firefox]`、`[ego]`、または `[]` |
 | Serena Reaper | スケジュール経路は無効 | `serena_reaper.enabled: false` のため、定期的な reap は無効です。対話式の `oma serena reap` は引き続き実行できます。 | `serena_reaper.enabled: true` と `oma serena reaper enable` |
 
@@ -55,6 +56,8 @@ OMA は `$OMA_HOME/.agents/`（デフォルトは `~/.oma/.agents/`）からグ�
 `mcp.devtools_browsers` キーを省略すると、「現在のブラウザーエントリをそのままにする」という意味になります。空のリストを明示すると、照合時にブラウザーエントリが削除されます。ブラウザー MCP プロセスはエージェントセッションごとに動くため、ブラウザーを操作するタスクでだけ有効にしてください。
 
 デフォルトの Serena `bridge` モードでは、同じプロジェクトで複数のエージェントが動く場合に、重複する言語サーバープロセスを減らせます。stdio への自動フォールバックはありません。bridge が唯一の経路で、共有デーモンがセッション中に停止した場合は bridge が代わりのデーモンを起動してセッションを再初期化します。Serena が利用できない間は、コード検索 guard はネイティブ検索をブロックしません。`stdio` はプロセスを厳密に分離したい場合の明示的なオプトアウトです。Serena は次のツール呼び出しで言語サーバーの子プロセスを自己修復します。メモリの reaper は別の仕組みなので、通常の利用で有効にする必要はありません。
+
+Serena 2.x は新しい設定で `trusted_project_path_patterns` を空のままにするため、プロジェクトレベルの `ls_specific_settings`（OMA の Dart SDK 設定や遅延解析設定を含む）は無視されます。OMA はデフォルトですべてのプロジェクトを信頼し、キーが欠落または空のときにのみ `trusted_project_path_patterns: ["**"]` を書き込みます。既存のユーザーパターンは保持されます。信頼されたプロジェクトは `activation_command` も実行できるため、OMA に信頼の管理を任せない場合は `oma-config.yaml` で `serena.trust_all_projects: false` を設定してください。
 
 テレメトリのデフォルトはオプトアウトです。`telemetry: true` にすると、次回のリンクまたは更新で OMA のベンダーオプトアウトエントリが削除され、テレメトリに依存するベンダー機能が再び有効になることがあります。この設定が変えるのはベンダー統合の変更であり、OMA が自身の集計用に書き込むセッションコストファイルではありません。
 

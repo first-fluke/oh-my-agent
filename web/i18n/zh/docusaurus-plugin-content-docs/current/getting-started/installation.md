@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 浏览器 MCP**：在交互式设置中预先选中；只有保持选中时，才会在缺失时通过 `curl -fsSL https://releases.aside.com/install.sh | bash` 安装。可以在浏览器 MCP 步骤中取消勾选，或之后用 `oma update mcp` 取消。
 - **AgentMemory 服务**：通过 `bun install -g @agentmemory/agentmemory` 安装，并注册为登录服务（launchd、systemd 用户单元或 Windows 计划任务）。
-- **写入项目之外**：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.serena/`（OMA 上下文、回答大小下限、项目注册）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每项都只针对选中的供应商。将技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。
+- **写入项目之外**：`~/.claude.json`（将项目标记为受信任的 Claude Code 工作区）、`~/.serena/`（OMA 上下文、回答大小下限、项目注册，以及在该键缺失或为空时默认设置 `trusted_project_path_patterns: ["**"]`；用 `serena.trust_all_projects: false` 关闭）、`~/.cursor/cli-config.json`（关闭 Cursor 的提交署名）、`~/.grok/config.toml`（遥测）和 `~/.gemini/antigravity-cli/`（HUD），每项都只针对选中的供应商。将技能链接到主目录下的供应商文件夹（Antigravity、Hermes、Kimi）之前会先询问。
 - **遥测退出**：Claude `DISABLE_TELEMETRY=1`（这也会关闭 Claude Code Remote Control），以及 Gemini、Qwen、Codex 和 Grok 的使用统计。设置 `telemetry: true` 可保留供应商默认值。
 - **Claude Code 设置**：补全 `.claude/settings.json` 中尚未设置的键，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
 - **共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。

@@ -58,7 +58,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 
 - **Aside 브라우저 MCP**: 대화형 설정에서 미리 선택되며, 선택을 유지한 경우에 한해 설치되어 있지 않으면 `curl -fsSL https://releases.aside.com/install.sh | bash`로 설치됩니다. 브라우저 MCP 단계에서, 또는 나중에 `oma update mcp`로 선택을 해제할 수 있습니다.
 - **AgentMemory 서비스**: `bun install -g @agentmemory/agentmemory`로 설치되고 로그인 서비스(launchd, systemd 사용자 유닛 또는 Windows 예약 작업)로 등록됩니다.
-- **프로젝트 밖에 쓰는 파일**: `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.serena/`(OMA 컨텍스트, 응답 크기 하한, 프로젝트 등록), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각각 선택한 벤더에 대해서만 씁니다. 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크할 때는 먼저 묻습니다.
+- **프로젝트 밖에 쓰는 파일**: `~/.claude.json`(프로젝트를 신뢰할 수 있는 Claude Code 워크스페이스로 표시), `~/.serena/`(OMA 컨텍스트, 응답 크기 하한, 프로젝트 등록, 그리고 키가 없거나 비어 있으면 기본값으로 `trusted_project_path_patterns: ["**"]`를 설정하며, `serena.trust_all_projects: false`로 끌 수 있습니다), `~/.cursor/cli-config.json`(Cursor의 커밋 attribution 끄기), `~/.grok/config.toml`(텔레메트리), `~/.gemini/antigravity-cli/`(HUD)이며, 각각 선택한 벤더에 대해서만 씁니다. 홈 디렉터리의 벤더 폴더(Antigravity, Hermes, Kimi)에 스킬을 링크할 때는 먼저 묻습니다.
 - **텔레메트리 옵트아웃**: Claude `DISABLE_TELEMETRY=1`(이 값은 Claude Code Remote Control도 끕니다)과 Gemini, Qwen, Codex, Grok의 사용 통계를 끕니다. 벤더 기본값을 유지하려면 `telemetry: true`를 설정하세요.
 - **Claude Code 설정**: `.claude/settings.json`에서 설정되지 않은 키를 채웁니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 유지됩니다.
 - **공동 작성자 트레일러**: Claude Code의 커밋 attribution이 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`이 되고, PR에는 "Generated with oh-my-agent" 줄이 붙습니다. 끄려면 `scm.co_author.enabled: false`를 설정하세요.
