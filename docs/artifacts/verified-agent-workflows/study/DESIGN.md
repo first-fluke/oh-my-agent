@@ -513,6 +513,7 @@ It does **not** guarantee:
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
   - All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+- **Reviewing author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the paper's author who reviews each contract, and every public reader can see the upstream fixes and the newer bases that contain them. Review edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
 - **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
@@ -656,6 +657,22 @@ Values fixed before the first run. Each one fills a value this document defines 
      - C2 is a `feat:` commit ("expose syntax error details …"). It qualifies only because its subject contains the word "error". The rule was frozen before the run, and per the owner's decision it is not tuned after seeing the result.
      - S8 and S11 share the base `36bc4615…`: two different picomatch fix commits with the same parent.
      - The 12-candidate cap per repository and the newest-first order mean that the selection reflects recent history only.
+
+7. **Contract drafting: one isolated session per task (2026-12-19, owner and coordinator decision, before any agent run).** This replaces §3.2's single contract author (enforcement point 2 and 4) and refines §8.1's mode A.
+   - **Why.** Within one repository the selected changes lie on one linear history. Every newer base therefore contains the older tasks' selected fixes. A single author reading several bases of one repository sees fixes of other tasks, whatever the clone procedure. This happened: before the change, the orchestrating author read the S1, S5 and S9 bases. In the S9 base it saw the outcome of C2's selected fix (the new exception attributes and their raise sites). It stopped and reported; nothing had been committed.
+   - **Procedure.** Each contract and reproduction test is drafted by its own headless Claude Code session (R1's CLI, model and login):
+     - its working directory is a clone of that task's base commit only;
+     - tools are `Bash,Read,Edit,Write,Glob,Grep`, with no web and no network;
+     - the prompt (`tasks/draft/PROMPT.md`) is the same in form for every task: the statement, the §3.3 template, the task's §3.5 "Contract specifics" cell verbatim, and the instruction to draft, check on base and report uncertainty;
+     - it is not told the kind, the induction or anything about other tasks, and nothing carries over between sessions.
+   - **Validation.** `tasks/draft/draft.py` validates each draft and copies it unchanged into `tasks/<ID>/`. A failed draft goes back to its own session at most twice and is otherwise reported, not repaired. Transcripts and result records are kept in `tasks/<ID>/authoring/` as the drafting cost.
+   - **The orchestrator authors no contract or reproduction test.** It writes the inductions, the authored extra nodes (S4, S7, C3), the probes' task files, the harness wiring and the verification. It does this in its own base-only clones, so it is exposed to the older selected fixes contained in newer bases. `tasks/authoring-log.md` lists what it saw: the S4 base's merge subject of S11's fix, and a line of the S3 base that is likely S7's fix outcome.
+   - §8.1's "author's edits" are unchanged: the paper's author still reviews each drafted contract in person, and that review is not isolated (§9).
+8. **Task definitions (2026-12-19).**
+   - **Induction N.** Taken mechanically, as instructed, by `tasks/select/later_tests.py` in CI (run 50473815418), from the newest non-selected verified candidate. For RA that is rank 5 of 12.
+     - §3.4 says "a *later* qualifying fix commit". With the selected commits dropped, the remaining candidates are older than every RA base.
+     - The files therefore pass on the S5 base and are added under new names. `tasks/REVIEW.md` and the pull request record this as a mismatch with §3.5's S5 row.
+   - **Amendment 5, refined.** humanize's catalogues are compiled one by one, because babel's batch compile fails at these bases on one catalogue's header. Python checks run with `PYTHONPATH=src` and UTF-8 console encoding (task `env`).
 
 ## Deviations
 
