@@ -18,15 +18,11 @@
  * PreInvocation / beforeSubmitPrompt / userPromptSubmit), after skill-injector.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
+import type { CodeIntelligenceProvider } from "./code-intelligence-unavailable.ts";
+import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
 import { makePromptOutput } from "./hook-output.ts";
 import { normalizePromptInput } from "./prompt-input.ts";
 import type {
@@ -38,9 +34,12 @@ import type {
 import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const SESSION_TTL_MS = 60 * 60 * 1000;
-export const UNAVAILABLE_TTL_MS = 15 * 60 * 1000;
 
-export type CodeIntelligenceProvider = "serena" | "gortex";
+export type {
+  CodeIntelligenceProvider,
+  UnavailableEntry,
+  UnavailableState,
+} from "./code-intelligence-unavailable.ts";
 
 // ── Provider Detection ────────────────────────────────────────
 
@@ -247,116 +246,18 @@ export function claimSession(
 
 // ── Unavailability Marker ─────────────────────────────────────
 
-interface UnavailableEntry {
-  at: number;
-  reason: string;
-}
-
-interface UnavailableState {
-  providers: Partial<Record<CodeIntelligenceProvider, UnavailableEntry>>;
-}
-
-function getUnavailablePath(projectDir: string): string {
-  return join(
-    projectDir,
-    ".agents",
-    "state",
-    "code-intelligence-unavailable.json",
-  );
-}
-
-function readUnavailableState(projectDir: string): UnavailableState {
-  const p = getUnavailablePath(projectDir);
-  if (!existsSync(p)) return { providers: {} };
-  try {
-    const parsed = JSON.parse(readFileSync(p, "utf-8"));
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      parsed.providers &&
-      typeof parsed.providers === "object" &&
-      !Array.isArray(parsed.providers)
-    ) {
-      return parsed as UnavailableState;
-    }
-  } catch {
-    // corrupted — treat as empty
-  }
-  return { providers: {} };
-}
-
-/**
- * Records a short-lived unavailability marker for a code-intelligence provider
- * (e.g. daemon startup failure) so hooks fail open instead of deadlocking.
- */
-export function recordCodeIntelligenceUnavailable(
-  projectDir: string,
-  provider: CodeIntelligenceProvider,
-  reason: string,
-  now: number = Date.now(),
-): void {
-  const p = getUnavailablePath(projectDir);
-  const state = readUnavailableState(projectDir);
-  for (const [key, entry] of Object.entries(state.providers)) {
-    if (
-      !entry ||
-      typeof entry.at !== "number" ||
-      now - entry.at > UNAVAILABLE_TTL_MS
-    ) {
-      delete state.providers[key as CodeIntelligenceProvider];
-    }
-  }
-  state.providers[provider] = { at: now, reason };
-  try {
-    mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, JSON.stringify(state, null, 2));
-  } catch {
-    // failing open is acceptable
-  }
-}
-
-/**
- * Clears the unavailability marker for a single provider, or removes the
- * marker file entirely when `provider` is omitted.
- */
-export function clearCodeIntelligenceUnavailable(
-  projectDir: string,
-  provider?: CodeIntelligenceProvider,
-): void {
-  const p = getUnavailablePath(projectDir);
-  if (!existsSync(p)) return;
-  try {
-    if (!provider) {
-      rmSync(p, { force: true });
-      return;
-    }
-    const state = readUnavailableState(projectDir);
-    delete state.providers[provider];
-    if (Object.keys(state.providers).length === 0) {
-      rmSync(p, { force: true });
-    } else {
-      writeFileSync(p, JSON.stringify(state, null, 2));
-    }
-  } catch {
-    // ignore cleanup failures
-  }
-}
-
-/**
- * Returns true when the given provider is marked unavailable within TTL
- * (15 minutes) or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` is set.
- */
-export function isCodeIntelligenceUnavailable(
-  projectDir: string,
-  provider: CodeIntelligenceProvider,
-  now: number = Date.now(),
-): boolean {
-  if (process.env.OMA_CODE_INTELLIGENCE_UNAVAILABLE === "1") return true;
-  const state = readUnavailableState(projectDir);
-  const entry = state.providers[provider];
-  if (!entry || typeof entry.at !== "number") return false;
-  return now - entry.at <= UNAVAILABLE_TTL_MS;
-}
+// The schema and its single writer live in `code-intelligence-unavailable.ts`,
+// which the Serena bridge (`oma bridge`) also uses: the marker the bridge
+// records when the shared daemon cannot be used is the marker these hooks
+// read. Re-exported here because the guard, the scope helper and the tests
+// import them from this module.
+export {
+  clearCodeIntelligenceUnavailable,
+  isCodeIntelligenceUnavailable,
+  projectMarkerPath,
+  recordCodeIntelligenceUnavailable,
+  UNAVAILABLE_TTL_MS,
+} from "./code-intelligence-unavailable.ts";
 
 // ── Primer Content ────────────────────────────────────────────
 

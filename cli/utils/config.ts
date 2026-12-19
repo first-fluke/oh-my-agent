@@ -102,8 +102,9 @@ export function loadDevToolsBrowsers(
  * Default `bridge` — each vendor's MCP entry runs `oma bridge`, a stdio proxy
  * onto one shared serena HTTP server per project, started on first use. Several
  * agent sessions on a repo then share a single language-server stack instead of
- * each spawning its own; the proxy falls back to a session-local stdio serena
- * whenever the shared one cannot be reached, so nothing is lost when it fails.
+ * each spawning its own. The bridge is the only path: there is no stdio
+ * fallback, and it recovers by itself when the shared server dies mid-session
+ * (it starts a replacement and re-initialises the MCP session).
  *
  * `stdio` opts out, restoring one full serena process per session.
  *

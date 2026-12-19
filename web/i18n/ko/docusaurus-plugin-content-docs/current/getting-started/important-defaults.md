@@ -25,7 +25,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 | CLI 자동 업데이트 | 활성화 | 비활성화하지 않으면 CLI가 업데이트를 확인합니다. | `auto_update_cli: false` |
 | 날짜 형식 | `ISO` | 프로젝트가 형식을 설정하지 않으면 ISO 형식으로 날짜를 표시합니다. | `date_format: US` 또는 `EU` |
 | 시간대 | 시스템 시간대 | `timezone`을 생략하면 예약 및 보고 시간이 호스트 시간대를 따릅니다. | `timezone: Australia/Sydney` 또는 다른 IANA 이름 |
-| Serena 전송 | `bridge` | 세션이 프로젝트별 Serena 서버 하나를 공유하며, 브리지를 사용할 수 없으면 세션별 stdio로 폴백합니다. | `serena.mode: stdio` |
+| Serena 전송 | `bridge` | 세션이 프로젝트별 Serena 서버 하나를 공유합니다. 브리지가 유일한 경로이며, 세션 도중 데몬이 죽으면 스스로 복구합니다. stdio로의 자동 폴백은 없습니다. | `serena.mode: stdio` |
 | Serena 자동 업데이트 | 활성화 | 가능한 경우 `oma update`가 로컬 Serena 도구를 업그레이드합니다. | `serena.auto_update: false` |
 | 브라우저 DevTools MCP | 설정되지 않음 | 기존 브라우저 항목을 유지하며, 새 대화형 설치에서는 `aside`를 제안합니다. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]`, 또는 `[]` |
 | Serena Reaper | 예약 경로 비활성화 | `serena_reaper.enabled: false`이면 주기적인 정리가 비활성화됩니다. 대화형 `oma serena reap`은 계속 실행됩니다. | `serena_reaper.enabled: true`와 `oma serena reaper enable` |
@@ -54,7 +54,7 @@ OMA는 `$OMA_HOME/.agents/`(기본값 `~/.oma/.agents/`)에서 전역 기본값�
 
 `mcp.devtools_browsers` 키를 생략하면 현재 브라우저 항목을 그대로 둡니다. 빈 목록을 명시하면 조정할 때 브라우저 항목을 제거합니다. 브라우저 MCP 프로세스는 에이전트 세션마다 실행되므로 브라우저를 조작하는 태스크에서만 활성화하세요.
 
-기본 Serena `bridge` 모드는 여러 에이전트가 한 프로젝트에서 작업할 때 중복 언어 서버 프로세스를 줄입니다. 로컬 브리지를 시작할 수 없거나 프로세스를 엄격히 격리해야 하면 `stdio`를 복구 선택으로 사용합니다. Serena는 다음 도구 호출 때 언어 서버 자식을 자체 복구하며, 메모리 reaper는 별도 기능이므로 일반 사용에 활성화할 필요가 없습니다.
+기본 Serena `bridge` 모드는 여러 에이전트가 한 프로젝트에서 작업할 때 중복 언어 서버 프로세스를 줄입니다. stdio로의 자동 폴백은 없습니다. 브리지가 유일한 경로이며, 공유 데몬이 세션 도중 죽으면 브리지가 대체 데몬을 시작하고 세션을 다시 초기화합니다. Serena를 사용할 수 없는 동안에는 코드 검색 가드가 네이티브 검색을 차단하지 않습니다. `stdio`는 프로세스를 엄격히 격리해야 할 때 명시적으로 선택하는 옵션입니다. Serena는 다음 도구 호출 때 언어 서버 자식을 자체 복구하며, 메모리 reaper는 별도 기능이므로 일반 사용에 활성화할 필요가 없습니다.
 
 기본 텔레메트리 설정은 옵트아웃입니다. `telemetry: true`로 설정하면 다음 링크/업데이트에서 OMA의 벤더 옵트아웃 항목을 제거하여 텔레메트리에 의존하는 벤더 기능을 다시 활성화할 수 있습니다. 이 설정은 벤더 통합 변경을 제어하며, OMA가 자체 회계를 위해 작성하는 세션 비용 파일에는 영향을 주지 않습니다.
 

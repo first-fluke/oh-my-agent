@@ -81,6 +81,30 @@ function writeRpcMessage(message: Record<string, unknown>): void {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
 
+const TRANSPORT_LOSS_CODES = new Set([
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ECONNABORTED",
+  "EPIPE",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
+
+/**
+ * True when an error means the server stopped answering rather than rejected
+ * the request: connection refused, socket reset, or a response cut mid-flight.
+ * Only these may trigger endpoint recovery — an HTTP error or a JSON-RPC error
+ * means the server is alive and the session is still usable.
+ */
+function isTransportLoss(error: unknown): boolean {
+  const code = (error as NodeJS.ErrnoException | null | undefined)?.code;
+  if (typeof code === "string" && TRANSPORT_LOSS_CODES.has(code)) return true;
+  const message = error instanceof Error ? error.message : String(error ?? "");
+  return /socket hang up|ECONNREFUSED|ECONNRESET|EPIPE|response aborted/i.test(
+    message,
+  );
+}
+
 export interface McpHttpStdioBridgeOptions {
   /** Target MCP HTTP(S) endpoint URL. */
   mcpUrl: string;
@@ -96,6 +120,21 @@ export interface McpHttpStdioBridgeOptions {
   unreachableMessage?: string;
   /** Hook invoked right before process.exit(0) during graceful cleanup. */
   onCleanup?: () => void;
+  /**
+   * Re-resolve the endpoint when the current one stops answering (connection
+   * refused, socket reset, a response cut mid-flight). Returning a URL moves
+   * the transport to it and re-initialises the MCP session, so the host's next
+   * call works without a manual reconnect; returning null means the target
+   * could not be brought back. Omitted for caller-managed endpoints, which the
+   * caller owns.
+   */
+  recoverTarget?: (error: Error) => Promise<string | null>;
+  /** Called when a recovery attempt could not bring a target back. */
+  onRecoveryFailed?: (error: Error) => void;
+  /** Called after the transport switched to a recovered endpoint. */
+  onTargetRecovered?: (url: string) => void;
+  /** Consecutive recovery attempts before the transport gives up. Default 3. */
+  maxRecoveryAttempts?: number;
 }
 
 /**
@@ -116,11 +155,17 @@ export async function runMcpHttpStdioBridge(
       "MCP URL must be HTTP or HTTPS with a non-empty hostname (e.g. http://localhost:12341/mcp)",
     );
   }
-  const isHttps = url.protocol === "https:";
-  const httpModule = isHttps ? https : http;
+  // Reassigned when recovery moves the transport to a new endpoint.
+  let httpModule = url.protocol === "https:" ? https : http;
   const probeTimeoutMs = options.probeTimeoutMs ?? 2000;
+  const maxRecoveryAttempts = options.maxRecoveryAttempts ?? 3;
 
   let isShuttingDown = false;
+  /** True while an endpoint is being re-resolved; host messages queue. */
+  let recovering = false;
+  let recoveryAttempts = 0;
+  let recoveryGivenUp = false;
+  let recoveryInFlight: Promise<void> | undefined;
   let sessionId: string | null = null;
   let protocolVersion: string | undefined;
   let generation = 0;
@@ -260,17 +305,23 @@ export async function runMcpHttpStdioBridge(
       });
 
       res.on("error", (err: Error) =>
-        reconnect(`Server stream error: ${err.message}`),
+        reconnect(`Server stream error: ${err.message}`, err),
       );
       res.on("aborted", () =>
         reconnect("Server stream aborted, reconnecting..."),
       );
     });
 
-    function reconnect(message: string): void {
+    function reconnect(message: string, error?: Error): void {
       if (serverStream !== req) return;
       serverStream = undefined;
       console.error(message);
+      // A dead endpoint is not fixed by retrying the same URL: hand it to
+      // recovery, which re-resolves the target before reconnecting.
+      if (error && isTransportLoss(error)) {
+        recoverFromTransportLoss(error);
+        return;
+      }
       reconnectTimer = setTimeout(() => {
         reconnectTimer = undefined;
         connectServerStream();
@@ -279,7 +330,7 @@ export async function runMcpHttpStdioBridge(
 
     serverStream = req;
     req.on("error", (err: Error) =>
-      reconnect(`Server stream connection error: ${err.message}`),
+      reconnect(`Server stream connection error: ${err.message}`, err),
     );
     req.end();
   }
@@ -307,10 +358,93 @@ export async function runMcpHttpStdioBridge(
   const expiredMessage = "MCP session expired; retry after reconnecting";
 
   function startRecovery(): void {
-    if (!lastInitialize || !lastInitialized) return;
+    if (recovering || !lastInitialize || !lastInitialized) return;
     // Replay only the handshake. The expired server may have run any of the
     // requests it accepted, even when the host never received their replies.
     handleIDEMessage(lastInitialize, "reinitialize");
+  }
+
+  /**
+   * Drop the session without answering anything queued: the endpoint is gone,
+   * and the messages the host sends while it is being replaced must survive
+   * until the new session's handshake completes.
+   */
+  function resetSessionForRecovery(): void {
+    generation += 1;
+    sessionExpired = true;
+    sessionId = null;
+    protocolVersion = undefined;
+    stopServerStream();
+    for (const abort of activePosts) abort(new Error(expiredMessage));
+  }
+
+  /**
+   * Bring a dead endpoint back: ask the caller for a replacement URL, switch
+   * to it and replay the handshake. Bounded (consecutive attempts) and one
+   * attempt at a time, so a daemon that keeps dying cannot spin.
+   */
+  function recoverFromTransportLoss(error: Error): void {
+    if (isShuttingDown || !options.recoverTarget || recoveryGivenUp) return;
+    if (recovering || recoveryInFlight) return;
+    if (recoveryAttempts >= maxRecoveryAttempts) {
+      recoveryGivenUp = true;
+      options.onRecoveryFailed?.(error);
+      return;
+    }
+    recoveryAttempts += 1;
+    recovering = true;
+
+    const attempt = (async () => {
+      let nextUrl: string | null = null;
+      let failure = error;
+      try {
+        nextUrl = (await options.recoverTarget?.(error)) ?? null;
+      } catch (err) {
+        failure = err instanceof Error ? err : new Error(String(err));
+      }
+
+      let target: URL | null = null;
+      if (nextUrl) {
+        try {
+          const parsed = new URL(nextUrl);
+          if (
+            (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+            parsed.hostname
+          ) {
+            target = parsed;
+          } else {
+            failure = new Error(`Unusable MCP endpoint: ${nextUrl}`);
+          }
+        } catch {
+          failure = new Error(`Unusable MCP endpoint: ${nextUrl}`);
+        }
+      }
+
+      // Cleared before the handshake starts so queued messages flow through the
+      // normal recovery path instead of piling up behind this attempt.
+      recovering = false;
+
+      if (!target) {
+        if (recoveryAttempts >= maxRecoveryAttempts) recoveryGivenUp = true;
+        options.onRecoveryFailed?.(failure);
+        rejectPendingMessages(
+          "MCP server is unavailable; reconnect the MCP server",
+        );
+        return;
+      }
+
+      url = target;
+      httpModule = target.protocol === "https:" ? https : http;
+      resetSessionForRecovery();
+      recoveryAttempts = 0;
+      options.onTargetRecovered?.(target.href);
+      if (lastInitialize && lastInitialized) startRecovery();
+      else rejectPendingMessages(expiredMessage);
+    })();
+
+    recoveryInFlight = attempt.finally(() => {
+      recoveryInFlight = undefined;
+    });
   }
 
   function expireSession(expiredGeneration: number): void {
@@ -342,7 +476,7 @@ export async function runMcpHttpStdioBridge(
   };
 
   function enqueueMessage(message: Record<string, unknown>) {
-    if (initializePending === "recovery") {
+    if (recovering || initializePending === "recovery") {
       if (typeof message.method === "string" && message.id !== undefined) {
         pendingMessages.push(message);
       } else if (
@@ -443,6 +577,7 @@ export async function runMcpHttpStdioBridge(
       console.error("POST error:", error.message);
       if (phase === "host" && respond)
         sendRequestError(message, `MCP request failed: ${error.message}`);
+      if (isTransportLoss(error)) recoverFromTransportLoss(error);
       if (isHandshake) {
         initializePending = undefined;
         sessionId = null;

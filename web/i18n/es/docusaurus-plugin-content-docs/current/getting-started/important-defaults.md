@@ -28,7 +28,7 @@ Los valores predeterminados están pensados para que el primer proyecto sea util
 | Actualización automática del CLI | activada | El CLI busca actualizaciones, salvo que se desactive. | `auto_update_cli: false` |
 | Formato de fecha | `ISO` | Las fechas usan el formato ISO cuando el proyecto no define otro formato. | `date_format: US` o `EU` |
 | Zona horaria | zona horaria del sistema | Las horas programadas y mostradas siguen al host cuando se omite `timezone`. | `timezone: Australia/Sydney` (u otro nombre IANA) |
-| Transporte de Serena | `bridge` | Las sesiones comparten un servidor Serena por proyecto; si el bridge no está disponible, se usa stdio local de la sesión. | `serena.mode: stdio` |
+| Transporte de Serena | `bridge` | Las sesiones comparten un servidor Serena por proyecto. El bridge es el único camino: reinicia por sí mismo un demonio que muere a mitad de sesión y no hay fallback automático a stdio. | `serena.mode: stdio` |
 | Actualización automática de Serena | activada | `oma update` actualiza la herramienta local de Serena cuando es posible. | `serena.auto_update: false` |
 | MCP de DevTools del navegador | sin definir | Se conservan las entradas de navegador existentes; una instalación interactiva nueva ofrece `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` o `[]` |
 | Serena Reaper | ruta programada desactivada | `serena_reaper.enabled: false` mantiene desactivada la limpieza periódica. `oma serena reap` interactivo sigue funcionando. | `serena_reaper.enabled: true` y `oma serena reaper enable` |
@@ -57,7 +57,7 @@ El preset `free` proporciona valores predeterminados para los tres ajustes del p
 
 Omitir la clave `mcp.devtools_browsers` significa «dejar intactas las entradas actuales del navegador». Una lista vacía explícita elimina las entradas del navegador durante la reconciliación. Los procesos MCP del navegador se ejecutan por sesión de agente, así que actívalos solo cuando la tarea controle un navegador.
 
-El modo `bridge` predeterminado de Serena reduce los procesos duplicados del servidor de lenguaje cuando varios agentes trabajan en un proyecto. `stdio` es la opción de recuperación cuando no se puede iniciar un bridge local o se necesita un aislamiento estricto de procesos. Serena repara sus hijos del servidor de lenguaje en la siguiente llamada a una herramienta; el reaper de memoria es independiente y no hace falta activarlo para el uso normal.
+El modo `bridge` predeterminado de Serena reduce los procesos duplicados del servidor de lenguaje cuando varios agentes trabajan en un proyecto. No hay fallback automático a stdio: el bridge es el único camino y se recupera solo — si el demonio compartido muere a mitad de sesión, inicia otro y reinicializa la sesión, y mientras Serena no está disponible el guard de búsqueda de código deja de bloquear la búsqueda nativa. `stdio` sigue siendo una opción explícita para el aislamiento estricto de procesos. Serena repara sus hijos del servidor de lenguaje en la siguiente llamada a una herramienta; el reaper de memoria es independiente y no hace falta activarlo para el uso normal.
 
 La telemetría está excluida por defecto. Definir `telemetry: true` elimina las entradas de exclusión del proveedor de OMA en el siguiente enlazado o actualización, lo que puede volver a activar funciones del proveedor que dependen de la telemetría. Este ajuste controla los cambios de integración del proveedor; no cambia los archivos de costo de sesión que OMA escribe para su propia contabilidad.
 
