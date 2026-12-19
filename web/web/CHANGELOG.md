@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.4.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.1...web-v18.4.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **serena:** make the bridge fail open and recover a dead daemon ([#1179](https://github.com/first-fluke/oh-my-agent/issues/1179)) ([1200fb8](https://github.com/first-fluke/oh-my-agent/commit/1200fb8e92f4e9e5bc7a8d7fab7c58a998f5b211))
+
 ## [18.4.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.0...web-v18.4.1) (2026-12-19)
 
 
