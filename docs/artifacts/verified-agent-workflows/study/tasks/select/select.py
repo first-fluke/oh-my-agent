@@ -19,10 +19,16 @@ Its first real run is the first amendment, after the freeze.
 """
 from __future__ import annotations
 
-import argparse
-import re
 import sys
 from pathlib import Path
+
+# This directory holds select.py, which would shadow the standard-library `select`
+# module that subprocess imports. Drop the script directory from the import path.
+_HERE = Path(__file__).resolve().parent
+sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]
+
+import argparse  # noqa: E402
+import re  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
