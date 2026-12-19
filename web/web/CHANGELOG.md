@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.4.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.0...web-v18.4.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **serena:** guard the Python adapter against upstream renames ([#1178](https://github.com/first-fluke/oh-my-agent/issues/1178)) ([1e21d53](https://github.com/first-fluke/oh-my-agent/commit/1e21d539886e4150592590187c1ed98abfda2bdf))
+
 ## [18.4.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.3.0...web-v18.4.0) (2026-12-18)
 
 
