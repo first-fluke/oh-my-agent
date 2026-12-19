@@ -1,6 +1,6 @@
 {
   "name": "oma",
-  "version": "27.4.5",
+  "version": "27.4.6",
   "description": "Portable, vendor-agnostic agent harness for project-specific skills, workflows, and agent teams aligned with your codebase, conventions, and engineering standards.",
   "keywords": [
     "multi-agent",
