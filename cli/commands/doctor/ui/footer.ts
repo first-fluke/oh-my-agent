@@ -3,6 +3,7 @@ import pc from "picocolors";
 import { maybeApplyRecommendedGitConfig } from "../../../io/git-recommended.js";
 import { checkStarred } from "../../../io/github.js";
 import { serenaReplUpgradeMessage } from "../../../io/serena/binary.js";
+import { formatDaemonFailure } from "../../../io/serena-daemon/failure.js";
 import type { DoctorReport } from "../types.js";
 
 export async function renderFooter(report: DoctorReport): Promise<void> {
@@ -41,12 +42,21 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
   }
 
   renderSerenaDaemons(report);
+  renderSerenaDaemonCleanup(report);
   if (report.serenaAdapter?.applicable) {
     const adapter = report.serenaAdapter;
+    // A degraded adapter still serves Serena; upstream renamed something it
+    // patches. Advisory, so it never turns the note into a failure.
+    const advisories = (adapter.advisories ?? []).map(
+      (advisory) => `${pc.yellow("⚠️")} ${advisory}`,
+    );
     p.note(
       adapter.issues.length
-        ? adapter.issues.join("\n")
-        : `Serena ${adapter.adapter?.version}: Dart adapter ready`,
+        ? [...adapter.issues, ...advisories].join("\n")
+        : [
+            `Serena ${adapter.adapter?.version}: ${adapter.adapter?.degraded ? "Dart adapter degraded" : "Dart adapter ready"}`,
+            ...advisories,
+          ].join("\n"),
       "Serena Dart Adapter",
     );
   }
@@ -135,7 +145,12 @@ async function renderGitRecommended(report: DoctorReport): Promise<void> {
  */
 function renderSerenaDaemons(report: DoctorReport): void {
   const check = report.serenaDaemons;
-  if (!check || (check.daemons.length === 0 && check.issues.length === 0))
+  if (
+    !check ||
+    (check.daemons.length === 0 &&
+      check.issues.length === 0 &&
+      !check.lastFailure)
+  )
     return;
 
   const lines = [];
@@ -173,7 +188,31 @@ function renderSerenaDaemons(report: DoctorReport): void {
   }
   if (check.registries)
     lines.push(...check.issues.map((issue) => pc.yellow(issue)));
+  // The log the tail came from may already be gone: the sweep deletes it ten
+  // minutes after the daemon exits, which is why the tail was saved.
+  if (check.lastFailure) {
+    lines.push(pc.yellow("⚠️ last daemon start failed"));
+    for (const line of formatDaemonFailure(check.lastFailure)) {
+      lines.push(pc.dim(line));
+    }
+  }
   p.note(lines.join("\n"), "Serena Daemons");
+}
+
+/**
+ * Report a missing or inactive idle-cleanup timer, and whether the detached
+ * watcher is covering for it. Silent while the timer is active: nothing to
+ * report.
+ */
+function renderSerenaDaemonCleanup(report: DoctorReport): void {
+  const check = report.serenaDaemonCleanup;
+  if (!check || check.advisories.length === 0) return;
+
+  const lines = [
+    `${pc.yellow("⚠️")} ${check.scheduler} cleanup timer ${check.active ? "active" : "not active"} · ${check.watcherRunning ? "watcher running" : "no watcher"}`,
+    ...check.advisories.map((advisory) => pc.dim(advisory)),
+  ];
+  p.note(lines.join("\n"), "Serena Daemon Cleanup");
 }
 
 function renderSerenaReap(report: DoctorReport): void {

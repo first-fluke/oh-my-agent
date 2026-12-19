@@ -13,7 +13,9 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readLastDaemonFailure } from "./serena-daemon/failure.js";
 import {
+  daemonLogPath,
   SerenaRegistryReadError,
   writeRegistry,
 } from "./serena-daemon/registry.js";
@@ -1888,5 +1890,74 @@ describe("runSerenaDaemonGcWatch", () => {
     expect(sweeps).toBe(0);
     expect(reclaim).not.toHaveBeenCalled();
     expect(isDaemonGcWatcherRunning()).toBe(true);
+  });
+});
+
+/**
+ * Why a start failed has to survive the daemon log, which the sweep deletes
+ * ten minutes after the daemon is gone.
+ */
+describe("ensureSerenaDaemon failure records", () => {
+  const fleet = () => ({
+    root: work,
+    context: "oma",
+    probe: async () => false,
+    listDaemons: noDaemons,
+    pollIntervalMs: 5,
+  });
+
+  it("keeps the log tail when the daemon dies during startup", async () => {
+    const port = preferredPort(daemonKey(work, "oma"));
+    mkdirSync(omaStateDir(), { recursive: true });
+    writeFileSync(
+      daemonLogPath(port),
+      "ModuleNotFoundError: No module named 'serena'\n",
+    );
+
+    const handle = await ensureSerenaDaemon({
+      ...fleet(),
+      spawnDaemon: () => 2 ** 30, // a pid that is not running
+    });
+
+    expect(handle).toBeNull();
+    const failure = readLastDaemonFailure();
+    expect(failure).toMatchObject({
+      root: work,
+      reason: "died_during_startup",
+      port,
+      pid: 2 ** 30,
+      logPath: daemonLogPath(port),
+    });
+    expect(failure?.logTail).toEqual([
+      "ModuleNotFoundError: No module named 'serena'",
+    ]);
+  });
+
+  it("records a spawn that produced no process", async () => {
+    const handle = await ensureSerenaDaemon({
+      ...fleet(),
+      spawnDaemon: () => null,
+    });
+
+    expect(handle).toBeNull();
+    expect(readLastDaemonFailure()).toMatchObject({
+      root: work,
+      reason: "spawn_failed",
+    });
+  });
+
+  it("records a daemon that never answers before the deadline", async () => {
+    const handle = await ensureSerenaDaemon({
+      ...fleet(),
+      timeoutMs: 30,
+      spawnDaemon: () => process.pid, // alive, but the port never answers
+    });
+
+    expect(handle).toBeNull();
+    expect(readLastDaemonFailure()).toMatchObject({
+      root: work,
+      reason: "startup_timeout",
+      pid: process.pid,
+    });
   });
 });

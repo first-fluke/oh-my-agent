@@ -104,6 +104,7 @@ export interface StateDoctorCheck {
 import type { SerenaLanguageAdvisory } from "../../io/serena.js";
 import type { SerenaReaperConfig } from "../../io/serena-reaper.js";
 import type { HookWrapperCheck } from "./hook-wrapper-check.js";
+import type { SerenaDaemonCleanupCheck } from "./serena-daemon-cleanup.js";
 import type { SerenaDaemonDoctorCheck } from "./serena-daemons.js";
 import type { SerenaRootSummary } from "./serena-reap.js";
 
@@ -164,6 +165,11 @@ export interface DoctorReport {
   serenaReap: SerenaReapDoctorCheck;
   /** Shared per-project serena daemons started by `oma bridge`. */
   serenaDaemons: SerenaDaemonDoctorCheck;
+  /**
+   * Idle-daemon cleanup timer and its watcher fallback. Advisory only: not
+   * counted in `totalIssues`.
+   */
+  serenaDaemonCleanup: SerenaDaemonCleanupCheck;
   serenaAdapter?: import("./serena-adapter.js").SerenaAdapterDoctorCheck;
   /** Recommended global git config (rerere.enabled, init.defaultBranch). */
   gitRecommended: GitRecommendedDoctorCheck;

@@ -57,3 +57,19 @@ it("reports pending runtime revision on existing daemon", () => {
   vi.mocked(serenaRuntimeRevision).mockReturnValue("old");
   expect(collectSerenaAdapterCheck("/repo").issues).toEqual([]);
 });
+it("reports a degraded adapter as advisory, not as an issue", () => {
+  vi.mocked(ensureSerenaAdapter).mockReturnValue({
+    status: "ready",
+    revision: "v1",
+    degraded:
+      "OMA dart adapter disabled: upstream renamed get_dart_project_diagnostics",
+    disabled: [
+      { part: "dart", reason: "upstream renamed get_dart_project_diagnostics" },
+    ],
+  });
+  const result = collectSerenaAdapterCheck("/repo");
+  expect(result.issues).toEqual([]);
+  expect(result.advisories).toEqual([
+    "OMA dart adapter disabled: upstream renamed get_dart_project_diagnostics",
+  ]);
+});
