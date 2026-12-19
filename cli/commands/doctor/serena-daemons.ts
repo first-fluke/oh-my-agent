@@ -1,5 +1,9 @@
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import {
+  type DaemonFailure,
+  readLastDaemonFailure,
+} from "../../io/serena-daemon/failure.js";
 import { serenaRegistryDirectories } from "../../io/serena-daemon/registry.js";
 import {
   DAEMON_IDLE_GRACE_MS,
@@ -47,6 +51,11 @@ export interface SerenaDaemonDoctorCheck {
   /** Registrations whose daemon process was found dead and removed. */
   prunedCount: number;
   issues: string[];
+  /**
+   * Why the last daemon start failed, with the log tail captured before the
+   * sweep deleted the log. Advisory only: not counted in `issues`.
+   */
+  lastFailure: DaemonFailure | null;
   /** Present when pruning and runtime selection were skipped. */
   registries?: SerenaRegistrySummary[];
 }
@@ -189,6 +198,8 @@ function inspectRegistry(
 export function collectSerenaDaemonCheck(
   nowMs = Date.now(),
 ): SerenaDaemonDoctorCheck {
+  // Never throws, and independent of which registries are readable below.
+  const lastFailure = readLastDaemonFailure();
   try {
     const { canonical, legacy } = serenaRegistryDirectories();
     const snapshots = [inspectRegistry("canonical", canonical, nowMs)];
@@ -215,7 +226,7 @@ export function collectSerenaDaemonCheck(
             `${overdue.length} idle serena daemon(s) past the reclaim grace — freed on the next cleanup sweep`,
           );
         }
-        return { daemons, prunedCount, issues };
+        return { daemons, prunedCount, issues, lastFailure };
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         issues.push(`Could not check the Serena registry. ${message}`);
@@ -225,6 +236,7 @@ export function collectSerenaDaemonCheck(
       daemons: snapshots.flatMap((snapshot) => snapshot.daemons),
       prunedCount: 0,
       issues,
+      lastFailure,
       registries: snapshots.map((snapshot) => snapshot.summary),
     };
   } catch (error) {
@@ -232,6 +244,7 @@ export function collectSerenaDaemonCheck(
       daemons: [],
       prunedCount: 0,
       issues: [error instanceof Error ? error.message : String(error)],
+      lastFailure,
       registries: [],
     };
   }

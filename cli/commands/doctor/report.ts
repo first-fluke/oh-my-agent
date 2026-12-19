@@ -32,6 +32,7 @@ import { collectRemovedConfigKeys } from "./removed-config-keys.js";
 import { collectRetiredSkills } from "./retired-skills.js";
 import { collectSerenaAdapterCheck } from "./serena-adapter.js";
 import { checkSerenaBinary } from "./serena-binary.js";
+import { collectSerenaDaemonCleanupCheck } from "./serena-daemon-cleanup.js";
 import { collectSerenaDaemonCheck } from "./serena-daemons.js";
 import { collectSerenaReapCheck } from "./serena-reap.js";
 import { collectStateDoctorCheck } from "./state-health.js";
@@ -169,6 +170,7 @@ export async function collectDoctorReport(
   const agentMemory = await collectAgentMemoryCheck(root);
   const providers = await collectProviderCheck(root, agentMemory.status);
   const serenaDaemons = collectSerenaDaemonCheck();
+  const serenaDaemonCleanup = collectSerenaDaemonCleanupCheck();
   const registryBlocked = serenaDaemons.registries !== undefined;
   const serenaReap = collectSerenaReapCheck(cwd, registryBlocked);
   const serenaAdapter = collectSerenaAdapterCheck(
@@ -257,6 +259,7 @@ export async function collectDoctorReport(
     agentMemory,
     serenaReap,
     serenaDaemons,
+    serenaDaemonCleanup,
     serenaAdapter,
     gitRecommended,
     totalIssues,

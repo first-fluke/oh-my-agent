@@ -24,6 +24,11 @@ import {
   isCodeIntelligenceUnavailable,
   recordCodeIntelligenceUnavailable,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
+import { recordDaemonFailure } from "../io/serena-daemon/failure.js";
+import {
+  _setOmaStateDirForTests,
+  daemonLogPath,
+} from "../io/serena-daemon/registry.js";
 
 const mocks = vi.hoisted(() => ({
   ensureSerenaDaemon: vi.fn(),
@@ -130,6 +135,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  _setOmaStateDirForTests(null);
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -211,6 +217,56 @@ describe("bridge to hook unavailability marker", () => {
       at: expect.any(Number),
       reason: expect.any(String),
     });
+  });
+});
+
+describe("bridge failure diagnostics", () => {
+  it("names the daemon log and shows its last lines", async () => {
+    useOmaProject();
+    const stateDir = join(root, "serena-state");
+    mkdirSync(stateDir, { recursive: true });
+    _setOmaStateDirForTests(stateDir);
+    const logPath = daemonLogPath(12341);
+    writeFileSync(
+      logPath,
+      "Traceback (most recent call last):\nNo module named serena\n",
+    );
+    recordDaemonFailure({
+      root: projectDir,
+      reason: "died_during_startup",
+      port: 12341,
+    });
+
+    mocks.ensureSerenaDaemon.mockResolvedValue(null);
+    const failure = await bridge(undefined, {
+      cwd: projectDir,
+      context: "oma",
+    }).catch((error: unknown) => error as Error);
+
+    expect(failure.message).toContain("died_during_startup");
+    expect(failure.message).toContain(`Daemon log: ${logPath}`);
+    expect(failure.message).toContain("No module named serena");
+  });
+
+  it("stays quiet about another project's failure", async () => {
+    useOmaProject();
+    const stateDir = join(root, "serena-state");
+    mkdirSync(stateDir, { recursive: true });
+    _setOmaStateDirForTests(stateDir);
+    recordDaemonFailure({
+      root: join(root, "elsewhere"),
+      reason: "spawn_failed",
+      port: 12342,
+    });
+
+    mocks.ensureSerenaDaemon.mockResolvedValue(null);
+    const failure = await bridge(undefined, {
+      cwd: projectDir,
+      context: "oma",
+    }).catch((error: unknown) => error as Error);
+
+    expect(failure.message).toContain("Shared Serena is unavailable");
+    expect(failure.message).not.toContain("Daemon log:");
   });
 });
 

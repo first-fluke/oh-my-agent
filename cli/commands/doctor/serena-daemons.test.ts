@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // No module mocks here on purpose: the state dir has a direct test seam, and
 // mocking node:os routed the import graph through the mock pipeline — the
 // sibling daemon test's forks worker intermittently wedged during collection.
+import { recordDaemonFailure } from "../../io/serena-daemon/failure.js";
 import {
   _setOmaStateDirForTests,
   DAEMON_IDLE_GRACE_MS,
@@ -219,4 +220,29 @@ describe("collectSerenaDaemonCheck", () => {
       expect(readFileSync(badPath, "utf8")).toBe("invalid JSON");
     },
   );
+});
+
+describe("collectSerenaDaemonCheck last failure", () => {
+  it("surfaces the last recorded start failure without counting it as an issue", () => {
+    recordDaemonFailure({
+      root: "/proj",
+      reason: "died_during_startup",
+      port: 12350,
+    });
+
+    const check = collectSerenaDaemonCheck();
+
+    // Advisory: a failure that already happened must not make doctor red.
+    expect(check.issues).toEqual([]);
+    expect(check.lastFailure).toMatchObject({
+      root: "/proj",
+      reason: "died_during_startup",
+      port: 12350,
+      logTail: [],
+    });
+  });
+
+  it("reports no failure when nothing was ever recorded", () => {
+    expect(collectSerenaDaemonCheck().lastFailure).toBeNull();
+  });
 });

@@ -18,6 +18,7 @@ import {
   type SerenaAgentInterface,
   serenaDaemonMcpArgs,
 } from "../vendors/serena.js";
+import { recordDaemonFailure } from "./serena-daemon/failure.js";
 import {
   DAEMON_LOG_MAX_BYTES,
   DAEMON_LOG_PATTERN,
@@ -604,12 +605,18 @@ export async function ensureSerenaDaemon(
         port = candidate;
         break;
       }
-      if (port === null) return null;
+      if (port === null) {
+        recordDaemonFailure({ root, reason: "no_free_port" });
+        return null;
+      }
 
       const pid = agentInterface
         ? spawnFn(port, root, context, agentInterface)
         : spawnFn(port, root, context);
-      if (pid === null) return null;
+      if (pid === null) {
+        recordDaemonFailure({ root, reason: "spawn_failed", port });
+        return null;
+      }
 
       spawned = {
         root,
@@ -659,12 +666,24 @@ export async function ensureSerenaDaemon(
           const record = registry[key];
           if (record && isSameDaemon(record, expected)) delete registry[key];
         });
+        recordDaemonFailure({
+          root,
+          reason: "died_during_startup",
+          port: spawned.port,
+          pid: spawned.pid,
+        });
         return null;
       }
       await new Promise((r) => setTimeout(r, pollIntervalMs));
     }
 
     detachClient(key, process.pid, spawned);
+    recordDaemonFailure({
+      root,
+      reason: "startup_timeout",
+      port: spawned.port,
+      pid: spawned.pid,
+    });
     return null;
   }
 

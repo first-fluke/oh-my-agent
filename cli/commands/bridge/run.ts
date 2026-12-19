@@ -9,6 +9,10 @@ import {
 } from "../../io/mcp-bridge.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
 import {
+  formatDaemonFailure,
+  readLastDaemonFailure,
+} from "../../io/serena-daemon/failure.js";
+import {
   daemonKey,
   detachClient,
   ensureSerenaDaemon,
@@ -34,6 +38,19 @@ function markSerenaUnavailable(root: string, reason: string): void {
 /** Clear only Serena's entry; other providers' entries stay. */
 function clearSerenaUnavailable(root: string): void {
   clearCodeIntelligenceUnavailable(root, "serena");
+}
+
+/**
+ * Name the daemon log and show its last lines, so a failed start is
+ * explainable without hunting through the state directory. The sweep deletes
+ * that log ten minutes after the daemon is gone, so the tail is read from the
+ * copy the daemon step saved. Only this project's failure is shown: another
+ * root's record would point the reader at the wrong log.
+ */
+function daemonFailureDetail(root: string): string {
+  const failure = readLastDaemonFailure();
+  if (!failure || failure.root !== root) return "";
+  return `\n${formatDaemonFailure(failure).join("\n")}`;
 }
 
 export interface BridgeOptions {
@@ -112,7 +129,8 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
       throw new Error(
         `Shared Serena is unavailable for ${root}. Check 'oma doctor' and retry the MCP connection. ` +
           "Automatic stdio fallback is disabled because it duplicates the language-server stack under memory pressure. " +
-          "Use serena.mode: stdio only when a dedicated server is intended.",
+          "Use serena.mode: stdio only when a dedicated server is intended." +
+          daemonFailureDetail(root),
       );
     }
     clearSerenaUnavailable(markerRoot);
@@ -133,6 +151,9 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
       const recovered = await acquire();
       if (!recovered) {
         detachClient(key);
+        console.error(
+          `[Bridge] Shared serena could not be restarted for ${root}.${daemonFailureDetail(root)}`,
+        );
         return null;
       }
       console.error(

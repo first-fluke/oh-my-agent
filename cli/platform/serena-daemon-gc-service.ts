@@ -39,7 +39,7 @@ function boundGcArgs(homeDir?: string): string[] {
   ];
 }
 
-type Runner = (bin: string, args: string[]) => boolean;
+export type GcServiceRunner = (bin: string, args: string[]) => boolean;
 
 function defaultRunner(bin: string, args: string[]): boolean {
   return (
@@ -51,7 +51,21 @@ function defaultRunner(bin: string, args: string[]): boolean {
   );
 }
 
-function serviceActive(platform: NodeJS.Platform, runner: Runner): boolean {
+/**
+ * Read-only status probe for `oma doctor`: is the idle-cleanup timer loaded?
+ * Installs nothing and changes no scheduler state.
+ */
+export function isSerenaDaemonGcServiceActive(
+  platform: NodeJS.Platform = process.platform,
+  runner: GcServiceRunner = defaultRunner,
+): boolean {
+  return serviceActive(platform, runner);
+}
+
+function serviceActive(
+  platform: NodeJS.Platform,
+  runner: GcServiceRunner,
+): boolean {
   if (platform === "darwin") {
     const uid = typeof process.getuid === "function" ? process.getuid() : 0;
     return runner("launchctl", ["print", `gui/${uid}/${LABEL}`]);
@@ -246,7 +260,7 @@ export function ensureSerenaDaemonGcService(
   options: {
     homeDir?: string;
     platform?: NodeJS.Platform;
-    runner?: Runner;
+    runner?: GcServiceRunner;
     /** Command the timer runs; defaults to the oma executing this call. */
     invocation?: readonly string[];
   } = {},
