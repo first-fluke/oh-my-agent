@@ -17,9 +17,11 @@ import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  checkCliOlderThanInstalls,
   checkDualInstall,
   checkOmaPathInstalls,
   findOmaOnPath,
+  type InstallProbe,
 } from "./dual-install.js";
 
 // ── Temp dir lifecycle ───────────────────────────────────────────────────────
@@ -369,5 +371,117 @@ describe("oma installs on PATH", () => {
       expect(warnings).toHaveLength(1);
       expect(warnings[0]).toContain("npm uninstall -g oh-my-agent");
     });
+  });
+});
+
+describe("checkCliOlderThanInstalls", () => {
+  const none: InstallProbe = {
+    installed: false,
+    version: null,
+    mode: null,
+    schemaVersion: 0,
+  };
+  const probe = (
+    version: string,
+    mode: "project" | "global",
+    schemaVersion = 2,
+  ): InstallProbe => ({ installed: true, version, mode, schemaVersion });
+  const npm = () => ({
+    packageManager: "npm" as const,
+    isGlobal: true,
+    updateCommand: "npm install -g oh-my-agent@latest",
+  });
+
+  it("says nothing without an install record", () => {
+    const detect = vi.fn(npm);
+    expect(
+      checkCliOlderThanInstalls(
+        { project: none, global: none },
+        "8.0.0",
+        detect,
+      ),
+    ).toEqual([]);
+    expect(detect).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["equal", "8.1.0"],
+    ["newer", "8.2.0"],
+  ])("says nothing when the CLI is %s than the project", (_label, cli) => {
+    const detect = vi.fn(npm);
+    expect(
+      checkCliOlderThanInstalls(
+        { project: probe("8.1.0", "project"), global: none },
+        cli,
+        detect,
+      ),
+    ).toEqual([]);
+    // Detection can shell out to brew; it only runs once there is a warning.
+    expect(detect).not.toHaveBeenCalled();
+  });
+
+  it("names both versions, the hook consequence and the update command", () => {
+    const [warning, ...rest] = checkCliOlderThanInstalls(
+      { project: probe("8.1.0", "project"), global: none },
+      "8.0.0",
+      npm,
+    );
+    expect(rest).toEqual([]);
+    expect(warning).toBe(
+      "oma CLI 8.0.0 is older than this project's assets (8.1.0). Hooks may skip newer handlers until the CLI is updated. Update it with: npm install -g oh-my-agent@latest",
+    );
+  });
+
+  it("reports the user-level record separately", () => {
+    const warnings = checkCliOlderThanInstalls(
+      {
+        project: probe("8.0.0", "project"),
+        global: probe("8.3.0", "global"),
+      },
+      "8.0.0",
+      npm,
+    );
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain("older than the user-level assets (8.3.0)");
+  });
+
+  it("reports both records when both are newer", () => {
+    expect(
+      checkCliOlderThanInstalls(
+        {
+          project: probe("8.1.0", "project"),
+          global: probe("8.3.0", "global"),
+        },
+        "8.0.0",
+        npm,
+      ),
+    ).toHaveLength(2);
+  });
+
+  it("treats a newer schemaVersion as newer even at the same version", () => {
+    const [warning] = checkCliOlderThanInstalls(
+      { project: probe("8.1.0", "project", 3), global: none },
+      "8.1.0",
+      npm,
+    );
+    expect(warning).toContain("older than this project's assets");
+    expect(warning).toContain("schemaVersion 3");
+  });
+
+  it("gives the by-hand instruction where the updater cannot act", () => {
+    const [warning] = checkCliOlderThanInstalls(
+      { project: probe("8.1.0", "project"), global: none },
+      "8.0.0",
+      () => ({
+        packageManager: "unknown",
+        isGlobal: false,
+        updateMessage:
+          "Cannot tell how this copy was installed; update it with the command you used to install it.",
+      }),
+    );
+    expect(warning).toContain("automatic updater cannot handle");
+    expect(warning).toContain("Cannot tell how this copy was installed");
+    expect(warning).toContain("oh-my-agent@latest");
+    expect(warning).not.toContain("Update it with:");
   });
 });
