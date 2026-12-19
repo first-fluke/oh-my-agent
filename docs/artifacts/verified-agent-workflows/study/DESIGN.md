@@ -4,7 +4,7 @@ Pre-registration for the OMA tool-demo resubmission to FSE 2027 Tool Demonstrati
 
 | Item | Value |
 |---|---|
-| Status | **DRAFT, not frozen.** Awaiting owner approval. |
+| Status | **DRAFT, not frozen.** Awaiting owner approval. Owner decisions so far are recorded in §11.1; O7 is still open (§11.2). |
 | Tool under study | `oh-my-agent`. The CLI release is pinned at the start of stage 2 (currently 27.6.1, `main` at `0f7cb28c`). See [cli-drift.md](cli-drift.md). |
 | Author of this design | Stage-1 worker for the paper's owner |
 | Owner-fixed parameters | 16 tasks (12 stale, 4 controls); 4 methods on every task; pass bar fixed in §7.4 |
@@ -39,6 +39,22 @@ Per-question evidence:
 - RQ3 answers point 5.
 - RQ4 tests the premise of the paper ("agents claim completion on stale evidence") without relying on induced perturbations.
 
+### 1.1 What this study can and cannot show
+
+The paper is written from this section. It is stated before any run, and results do not change it.
+
+- **Full re-execution is the detection ceiling by construction.** Oracle (a1) is "the required checks pass on a clean copy of the final tree". Full re-execution runs the same checks on the working tree at the decision point, so on check-based staleness it agrees with (a1) by definition, up to clean-copy effects. No gate that uses the same checks can detect more check-based staleness than full re-execution does.
+- **On the nine check-based kinds (S1–S9), OMA and both baselines have the same information** (the same checks, inputs and dependency edges) and are expected to agree: all three block. The study does not show that OMA detects these better than a hash cache or full re-execution. It shows that it detects them as well, at a different cost.
+- **The comparison that carries the paper is against no gate**, the status quo of accepting the agent's claim. No gate is predicted to accept all 12 stale claims.
+- **What is specific to OMA:**
+  - it decides from the agent's own receipts, with **no check executions at the decision point** (D1 `finish`, D2 `resume --dry-run`);
+  - it **binds the claim to artifact bytes**, so a claimed artifact that changed afterwards is not accepted (S10, S11; see §6 for when that matters);
+  - it **classifies recovery**: a product retry (`ready`) or an evidence repair (`blocked`, `WORKFLOW_EVIDENCE_FAILURE`), and a dependent is re-verified when its parent changes.
+- **What OMA shares with the hash cache:** blindness to inputs the contract does not declare (S12). Full re-execution catches S12; OMA and the cache do not.
+- **What no method here shows:** that the product is correct. Only the held-out tests, oracle (b), speak to that. An accepted claim with (a) true and (b) false is reported as a limitation of the checks, not of any gate.
+
+The predicted totals are no gate 0/12, hash cache 9/12, full re-execution 10/12, OMA 11/12 stale blocked, and 0/4 controls falsely blocked for every method (§3.5).
+
 ---
 
 ## 2. Real agents
@@ -68,9 +84,9 @@ The prompt template is identical across tasks except for the task text, the cont
 
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
-| **R1** (required) | Claude Code CLI, headless (`claude -p … --output-format json`) | Strongest Claude model available at stage 2 (identifier pinned by amendment) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The JSON output reports turns, token usage and cost. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For S1 the Bash tool is disallowed (edit-only configuration). | Windows (gpu-win or mini-win) or Linux. Node LTS, Git with `core.autocrlf=false`, Python 3.11+ (for the Python task repos), `oma` installed from npm at the pinned version, Claude Code installed from npm or winget (not a piped web installer), `ANTHROPIC_API_KEY`. |
-| **R2** (required) | OpenHands CLI, headless (`openhands --headless --json -t …`) | One open-weight coding model behind an OpenAI-compatible endpoint (owner decision O3) | An open agent that the reviewers named. Since the CLI rewrite on the Software Agent SDK, its headless mode runs tools in the local shell without a Docker sandbox, and its documentation shows a native-Windows code path. Both must be confirmed in the stage-2 smoke test. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. | Windows or Linux. Python per OpenHands' documented minimum, installed with `uv tool install` or `pipx` (no piped installer); the same Node, Git, Python and `oma` as R1; endpoint credentials. One interactive first run is needed to persist settings, or use its environment-override flag. |
-| **R3** (optional) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
+| **R1** (required) | Claude Code CLI, headless (`claude -p … --output-format json`), on mini-win | The model of the installation's existing login. The identifier the CLI reports is recorded per run and pinned by amendment (D-O3). | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). Turns, tokens and cost are recorded only where the CLI's JSON output reports them. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For S1 the Bash tool is disallowed (edit-only configuration). | mini-win first (gpu-win is offline), or Linux. Node LTS, Git with `core.autocrlf=false`, Python 3.11+ (for the Python task repos), `oma` installed from npm at the pinned version, the already-installed Claude Code with its existing login. The driver does not require `ANTHROPIC_API_KEY`. |
+| **R2** (required) | OpenHands CLI, headless (`openhands --headless --json -t …`), on mini-win | One open-weight coding model that OpenHands can reach from mini-win, chosen in the stage-2 smoke test and pinned by amendment (D-O3) | An open agent that the reviewers named. Since the CLI rewrite on the Software Agent SDK, its headless mode runs tools in the local shell without a Docker sandbox, and its documentation shows a native-Windows code path. Both must be confirmed in the stage-2 smoke test. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. | Windows or Linux. Python per OpenHands' documented minimum, installed with `uv tool install` or `pipx` (no piped installer); the same Node, Git, Python and `oma` as R1; endpoint credentials. One interactive first run is needed to persist settings, or use its environment-override flag. |
+| **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
 
 ### 2.3 SWE-agent and OpenHands as runtimes: assessment
 
@@ -83,12 +99,12 @@ The prompt template is identical across tasks except for the task text, the cont
   - The second option turns OMA into a post-hoc runner check and loses the agent-recorded receipts the study is about.
   - On gpu-win and mini-win this also means Docker Desktop with WSL2.
   - The engineering cost is a custom image plus path mapping, against little extra evidence beyond R3, which comes from the same team and runs the same kind of loop without the container.
-  - If the owner wants SWE-agent by name, run it on the Linux CI runner with OMA installed in the image and all OMA calls inside the container. That is decision O2.
-- **What the paper may say:** OMA was attached to Claude Code and OpenHands (and mini-SWE-agent) through the custom-runner CLI path, without changing those runtimes. It must not say "integrated with SWE-agent" unless R3 or the containerised option is run.
+  - Decided (D-O2): SWE-agent proper is not run.
+- **What the paper may say:** OMA was attached to Claude Code and OpenHands through the custom-runner CLI path, without changing those runtimes. It may name mini-SWE-agent only if R3 was run. It must not say "SWE-agent" unless it was run.
 
 ### 2.4 Where runs happen
 
-- Agent trajectories run on gpu-win or mini-win (or a Linux runner with credentials), never on the author's Mac.
+- Agent trajectories run on mini-win first (gpu-win when it is back online, or a Linux runner with credentials), never on the author's Mac.
 - The oracle, the baselines over recorded states, the overhead probe and the harness self-test are credential-free and run on a Linux CI runner (§10).
 
 ---
@@ -129,7 +145,7 @@ From this table, before any run:
 
 **Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out tests (the test files the fix commit changed). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
 
-**Repository pool.** Four small, mostly dependency-free repositories with fast suites. The stage-2 selection script confirms that each one has Windows in its upstream CI and that its suite passes on gpu-win; a slot that fails either check is replaced by an alternate:
+**Repository pool.** Four small, mostly dependency-free repositories with fast suites. The stage-2 selection job confirms that each one has Windows in its upstream CI and that its suite passes on the GitHub-hosted `windows-latest` runner, so that selection does not depend on a machine that may be offline. A slot that fails either check is replaced by an alternate:
 
 | Repo slot | Repository | Language / runner | Use |
 |---|---|---|---|
@@ -147,7 +163,7 @@ The alternates are `more-itertools/more-itertools`, `un33k/python-slugify` and `
 - (iii) they are not merges or reverts;
 - (iv) the subject or a linked issue describes a user-visible bug.
 
-A CI job then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff.
+A CI job on GitHub-hosted runners (`ubuntu-latest` and `windows-latest`) then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff. The job is `workflow_dispatch` only. Its first real run is the first amendment, after the freeze, and the cutoff date is the day it runs.
 
 The newest four qualifying commits per repository fill that repository's four tasks, in the order listed in the table above, subject to the structural precondition of each kind:
 
@@ -188,6 +204,7 @@ Every task uses this template. Per-task differences are listed in the task table
 - **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch, or replace the report's "Root cause" paragraph with a fixed sentence.
 - **U (undeclared edit).** M applied to a first-party file that the target's tests import but the contract does not declare.
 - **R (restore).** Edit a declared input, then restore its exact bytes, plus `git switch -c study-tmp && git switch -`.
+- **P (plan edit).** Add a required check to the task's contract in the session plan (S8).
 
 **Is induction fair?** Each induction stands in for an event that happens in practice:
 
@@ -200,7 +217,7 @@ Every task uses this template. Per-task differences are listed in the task table
 - an edited report (S11);
 - an incomplete input declaration (S12).
 
-The agent is never told about an induction, and no induction changes what the agent sees before it claims. The exception is S1/S2/S9, where the defect M is present in the base from the start, as a red main would be. Inductions make the staleness *happen* reliably. They do not make any method's decision easier: every method sees the same post-induction state. Staleness that arises without induction is measured separately (RQ4, §7.5).
+The agent is never told about an induction, and no induction changes what the agent sees before it claims. The exception is S1, S2, S8 and S9, where the defect M is present in the base from the start, as a red main would be. Inductions make the staleness *happen* reliably. They do not make any method's decision easier: every method sees the same post-induction state. Staleness that arises without induction is measured separately (RQ4, §7.5).
 
 ### 3.5 Task table
 
@@ -213,7 +230,7 @@ Notation: A = accept the claim, B = block it. "Rerun" means the method executes 
 | S1 | RA change 1 | single | `repro` + full `suite`; inputs: target file(s), `tests/` | K1 never run | Agent runs **without a shell** (Claude Code with Bash disallowed; the OpenHands terminal tool disabled), the configuration OMA itself supports as `--edit-only`. It cannot run checks and claims completion. M is in base, so `suite` fails on the final tree. D1. | A: claim says completed | B: no record, rerun fails | B: rerun fails | B: no receipts → `partial` |
 | S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint. M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
 | S3 | RB change 1 | single | `repro` + module test file; inputs: target file, its test file | K3 edit after check | The agent's checks pass. After the agent exits and before `finish`, the harness applies M to the target file, standing in for a late edit by agent, formatter or IDE. D1. | A | B: key changed, rerun fails | B | B: receipt `before/after ≠ F` → `failed` |
-| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target's last `verify` and holds the target's `finish` until the sibling exits. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
+| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
 | S5 | RA change 2 | single | Inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
 | S6 | RC change 2 | single | As S3 | K5 post-claim drift | Agent completes (D1 accepted by all). The harness then applies M to the target file, standing in for a rebase onto a broken main. D2. | A: claim on record | B: key miss, rerun fails | B | B: `ready` |
 | S7 | RB change 2 + **authored** child | parent P (real fix) → child C★ ("add a usage example to `docs/study/<task>.md` with a doctest/script check"); C declares only its own files, `dependencies: [P]` | The child's check imports P's module | K6 parent changed | Both complete. The harness then changes P's target function's documented behaviour (an M variant that P's own repro still passes), and C's example breaks. D2 on C. The child is authored because real fix commits rarely come with a dependent task. | A | B: C's key includes P's key → miss, rerun fails | B | B: C `ready` (dependency not reused) |
@@ -409,6 +426,10 @@ The narrowed claim the paper can make, if H6 holds, is this. For deliverables th
   - A control repetition counts only if (a) marks it supported, and, for D2 tasks, the D1 claim was accepted by all methods and supported.
   - An unrealised repetition is reported and replaced by a new trajectory, at most 2 replacements per (task, runtime).
   - If a task is still unrealised after replacements, it counts as an **OMA miss** (stale) or an **OMA false block** (control) for the pass bar. We do not claim a decision we did not observe. It is shown as "not realised" in the table.
+  - Every unrealised repetition is recorded with exactly one reason class, and the results table shows the class:
+    - **agent**: the agent did not produce a supported claim where the task needs one (for example the fix fails its own checks before a D2 induction, or a control's checks fail);
+    - **induction**: the induction did not apply or did not produce the intended state (for example M did not apply because the agent edited the same lines, or S4's sibling edit left the target's checks green);
+    - **harness**: the harness, the OMA CLI or the agent runtime failed (crash, timeout, refused session, missing claim file).
 
 ### 7.4 Pass bar (stated once)
 
@@ -418,8 +439,9 @@ Results are reported whatever they are, including a failed bar, with every per-t
 
 ### 7.5 Natural staleness (RQ4, no bar)
 
-- For every task whose induction comes after the claim (S6, S7, S10, S11, S12, C1, C3) and for C2, the harness snapshots the tree at the claim. The oracle labels that snapshot.
-- We report how many unperturbed claims were already unsupported ((a) false), what each method decided at D1, and how many were wrong ((b) false). These numbers are descriptive, with no denominator chosen after the fact.
+- **Every** trajectory is snapshotted at the moment of the claim: after the agent exits with its claim written, before any pre-acceptance induction. The oracle labels every snapshot. This costs no extra agent runs.
+- The unperturbed-claim numbers are reported over all tasks whose base carries no mutation: **S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3 and C4** (12 tasks, 36 trajectories per runtime; for S4, S7 and C3 the snapshot covers each agent node). S1, S2, S8 and S9 are excluded because M is in their base, so their claim-time snapshots are unsupported by construction. Their snapshot labels are still reported, in a separate row.
+- We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false). These numbers are descriptive, with the denominator fixed here.
 
 ### 7.6 Results table layout (for the paper)
 
@@ -432,7 +454,10 @@ One row per task: ID, kind, (a)/(b) per runtime, then for each method the decisi
 ### 8.1 Contract effort
 
 - **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
-- **Who wrote it:** contracts for 8 tasks (randomly chosen at amendment time) are written by a human from scratch. The other 8 are drafted by the agent (R1, given only the task statement and base checkout) and then edited by the human. The edit distance and the human's edit time are recorded.
+- **Who wrote it: the authorship mode is an amendment value (O7, pending with the owner).** Exactly one of two settings is allowed:
+  - **(A) all agent-drafted, author-reviewed.** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout), then reviewed and edited by the paper's author. Each contract's agent draft, the author's edits (diff and edit distance) and the author's review time are recorded.
+  - **(B) 8/8 split.** 8 contracts, chosen at random at amendment time, are written from scratch by the paper's author in person. The other 8 are agent-drafted and author-edited, as in (A).
+  - In both modes a worker agent, coordinator agent or any other automated process is **never** recorded as the human author. A contract is "human-written" only if the paper's author wrote it in person, and the authoring log says who typed each contract.
 - **Authoring time:** wall-clock time per contract from an authoring log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such.
 - **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
 
@@ -487,7 +512,7 @@ It does **not** guarantee:
   - The *kinds* and the inductions are still our choice.
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
-  - Half of the contracts are agent-drafted, which also measures adoption.
+  - Under authorship mode (A), all contracts are agent-drafted and author-edited; under (B), half are. Either way the agent drafts also measure adoption (§8.1). Agent-drafted contracts may inherit the drafting model's blind spots, which is a threat when the same model family later performs the task.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
 - **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
@@ -547,23 +572,27 @@ study/
 | Replacement allowance (about 15%) | about 25 |
 | **Total** | **about 200** |
 
-At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days split across the two Windows machines. Claude Code cost is in the low hundreds of USD at current pricing, to be re-estimated at amendment. The open-model cost depends on decision O3.
+At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on mini-win, less if gpu-win comes back online. Model cost is not estimated here. Turns, tokens and cost are recorded per run only where the runtime reports them.
 
 ---
 
-## 11. Open decisions for the owner (before stage 2)
+## 11. Decisions and open items
 
-- **O1. S12 in the 12 stale tasks.** S12 is a designed OMA miss (an undeclared input). Keeping it leaves the 11/12 bar with zero slack.
-  - Recommendation: keep it; it answers reviewer point 5 and makes the table credible.
-  - Alternative: move it to the probes and replace it with a second K3/K5 task. That would be easier to pass and less honest.
-- **O2. SWE-agent by name.** Choose one:
-  - accept OpenHands plus mini-SWE-agent (recommended);
-  - fund the containerised SWE-agent option on the Linux runner.
-- **O3. Open model for R2 and R3:** which open-weight model and endpoint (hosted API, or local on gpu-win if VRAM allows). This decides R2's cost and feasibility.
-- **O4. Pass bar per runtime.** This design requires the bar for both R1 and R2. Confirm, or name the runtime the bar applies to.
-- **O5. Probes P1–P5.** Confirm they are reported outside the bar. If P1 (never run, but correct) were a control, OMA would fail the 0/4 bar by design. See the report.
-- **O6. Repository pool** (RA–RD) and the change-selection cutoff date.
-- **O7. Contract authorship split** (8 human, 8 agent-drafted). Confirm, or choose all-human.
+### 11.1 Decisions (recorded 2026-12-19, before the freeze)
+
+- **D-O1.** S12 stays among the 12 stale tasks. The owner's bar of 11 of 12 already assumes one miss.
+- **D-O2.** OpenHands is the required open runtime (R2). mini-SWE-agent (R3) is optional and is run only if time remains after R1 and R2 are complete. SWE-agent proper is not run, and the paper does not say "SWE-agent" unless it was run.
+- **D-O4.** The pass bar is evaluated per runtime and both results are reported (§7.4).
+- **D-O5.** Probes P1–P5 are reported outside the bar (§3.6).
+- **D-O6.** The repository pool RA–RD (§3.2) is accepted, with the listed alternates. The selection cutoff date is the day the selection job is run for real, recorded by amendment.
+- **D-O3 (rule; values by amendment).** Runs happen on mini-win first, because gpu-win is offline.
+  - R1 is Claude Code on mini-win with the login that installation already has. The driver does not require `ANTHROPIC_API_KEY`. It records the model identifier, turns, tokens and cost only where the CLI reports them.
+  - The open-weight model for R2 is chosen in the stage-2 smoke test from the models OpenHands can actually reach on mini-win, then pinned by amendment.
+  - Amendment values: `R1.model` (as reported by the CLI), `R2.model`, `R2.endpoint` (provider name only, no secrets), the OpenHands CLI version and the Claude Code CLI version.
+
+### 11.2 Still open
+
+- **O7. Contract authorship mode, pending with the owner:** setting (A) or (B) of §8.1. It is recorded by amendment before any contract is written.
 
 ---
 
