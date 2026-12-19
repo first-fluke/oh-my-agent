@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.6.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.1...cli-v27.6.2) (2026-12-19)
+
+
+### Documentation
+
+* add the verified-workflow study design ([#1193](https://github.com/first-fluke/oh-my-agent/issues/1193)) ([11a3430](https://github.com/first-fluke/oh-my-agent/commit/11a3430dffee726671431daa2f215743d95c1ac9))
+
 ## [27.6.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.0...cli-v27.6.1) (2026-12-19)
 
 
