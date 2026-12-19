@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
   ensureSerenaDaemon: vi.fn(),
   detachClient: vi.fn(),
   prepareSerenaRuntime: vi.fn(() => ({ runtimeRevision: undefined })),
-  runMcpHttpStdioBridge: vi.fn(async () => {}),
+  runMcpHttpStdioBridge: vi.fn(async (_options: unknown) => {}),
   validateSerenaConfigs: vi.fn(),
   scheduleSerenaDaemonCleanup: vi.fn(),
 }));
