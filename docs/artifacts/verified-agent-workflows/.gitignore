@@ -24,6 +24,6 @@ evidence/*
 !evidence/review-execution.txt
 !evidence/regression-tests.txt
 !study/
-study/*
-!study/DESIGN.md
-!study/cli-drift.md
+!study/**
+study/**/__pycache__/
+study/evidence/

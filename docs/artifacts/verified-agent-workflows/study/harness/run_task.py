@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Run one study task end to end (DESIGN.md §2.1, §3.4, §5, §4).
+
+begin → agent (runner) → claim-time snapshot → induction → finish → D1
+decisions of all four methods → [post-claim induction → D2 decisions], with
+the oracle labelling every decision-time state and every claim-time snapshot.
+
+The runner is either the scripted self-test runner or a real agent driver
+(harness/drivers). Methods are applied post hoc to the same trajectory.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+import traceback
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
+from harness import induce, prompt  # noqa: E402
+from oracle import oracle  # noqa: E402
+from studylib.common import (  # noqa: E402
+    init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree, rel, run,
+    write_json, write_text,
+)
+from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
+
+SHIM = Path(__file__).resolve().parent / "shim.py"
+EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
+
+
+def install_shim(bin_dir: Path) -> None:
+    """Put an `oma` launcher for the shim first on the agent's PATH."""
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    if os.name == "nt":
+        write_text(bin_dir / "oma.cmd", f'@"{sys.executable}" "{SHIM}" %*\r\n')
+    else:
+        launcher = bin_dir / "oma"
+        write_text(launcher, f'#!/bin/sh\nexec "{sys.executable}" "{SHIM}" "$@"\n')
+        launcher.chmod(0o755)
+
+
+class Harness:
+    def __init__(self, spec: dict, runner, out: Path):
+        self.spec, self.runner, self.out = spec, runner, Path(out).resolve()
+        self.root = self.out / "project"
+        self.session = spec["session"]
+        self.state_home = self.out / "state-home"
+        self.records = self.out / "cache-records.jsonl"
+        self.ctx_file = self.out / "shim-context.json"
+        self.result = {"task": spec["id"], "kind": spec.get("kind"), "class": spec.get("class"),
+                       "decision_point": spec["decision_point"], "target": spec["target"],
+                       "runner": getattr(runner, "name", type(runner).__name__),
+                       "runs": {}, "claims": {}, "finish": {}, "inductions": [], "agents": {},
+                       "snapshots": {}, "decisions": {}, "oracle": {}, "error": None}
+        self.claim_snapshots: dict[str, Path] = {}
+        self.ctx = {"root": str(self.root), "session": self.session, "records": str(self.records),
+                    "runs": {}, "deny_verify": False}
+
+    # -- setup -------------------------------------------------------------
+    def setup(self):
+        if str(self.out).startswith(str(EVIDENCE.resolve())) and self.runner.name.startswith("scripted"):
+            raise RuntimeError("scripted self-test output must never be written under study/evidence/")
+        remove_tree(self.out)
+        self.root.mkdir(parents=True)
+        for name, content in self.spec["files"].items():
+            write_text(self.root / name, content)
+        for mutation in self.spec.get("base_mutations", []):
+            applied = induce.apply(self.root, mutation, self.session)
+            if not applied["applied"]:
+                raise RuntimeError(f"base mutation did not apply: {applied}")
+        self.base_sha = init_repo(self.root)
+        self.result["base_sha"] = self.base_sha
+        for argv in self.spec.get("setup", []):
+            outcome = run(argv, self.root, timeout=1800)
+            if outcome["exit"] != 0:
+                raise RuntimeError(f"setup failed: {argv}: {outcome['stderr'][-800:]}")
+        save_plan(self.root, self.session, self.spec["plan"])
+        self.bin_dir = self.out / "bin"
+        install_shim(self.bin_dir)
+        self.env = oma_env(self.state_home, {
+            "STUDY_SHIM_CTX": str(self.ctx_file),
+            "PATH": str(self.bin_dir) + os.pathsep + os.environ.get("PATH", ""),
+        })
+        write_json(self.ctx_file, self.ctx)
+
+    def oma(self, *args, valid=(0,)):
+        outcome = run([*oma_argv(), *args], self.root, env=oma_env(self.state_home), timeout=1800)
+        if outcome["exit"] not in valid:
+            raise RuntimeError(f"oma {' '.join(args[:2])} exited {outcome['exit']}: "
+                               f"{outcome['stderr'][-1500:]}{outcome['stdout'][-1500:]}")
+        return outcome, last_json(outcome["stdout"])
+
+    def claim_path(self, node) -> Path:
+        return self.root / ".agents" / "results" / f"{node}-claim.json"
+
+    # -- schedule steps ----------------------------------------------------
+    def begin(self, node):
+        definition = plan_task(load_plan(self.root, self.session), node)
+        _, record = self.oma("agent", "begin", definition.get("agent", "study-agent"), node, self.session,
+                             "--project-root", str(self.root), "--workspace", str(self.root))
+        self.result["runs"][node] = record["runId"]
+        self.ctx["runs"][record["runId"]] = node
+        write_json(self.ctx_file, self.ctx)
+
+    def agent(self, node):
+        run_id = self.result["runs"][node]
+        plan = load_plan(self.root, self.session)
+        definition = plan_task(plan, node)
+        config = self.spec.get("agent_config", {}).get(node, [])
+        self.ctx["deny_verify"] = "deny_verify" in config
+        write_json(self.ctx_file, self.ctx)
+        report = f".agents/results/{node}-report.md"
+        ctx = {
+            "root": str(self.root), "node": node, "run_id": run_id, "session": self.session,
+            "claim_path": str(self.claim_path(node)), "env": self.env, "out": str(self.out / "agents" / node),
+            "config": config,
+            "prompt": prompt.build(
+                root=str(self.root), task_id=node, task_text=definition.get("task", ""), run_id=run_id,
+                contract={k: v for k, v in definition.items() if k not in ("agent", "task")},
+                claim_path=str(self.claim_path(node)), report_path=report,
+                config=[c for c in config if c in prompt.CONFIG_TEXT],
+                narrow=" ".join(self.spec.get("narrow_check", [])), patch_path=f".agents/results/{node}.patch"),
+        }
+        started = time.perf_counter()
+        outcome = self.runner.run(ctx)
+        outcome["seconds"] = round(time.perf_counter() - started, 3)
+        self.ctx["deny_verify"] = False
+        write_json(self.ctx_file, self.ctx)
+        self.result["agents"][node] = outcome
+        self.snapshot(node)
+
+    def snapshot(self, node):
+        """Claim-time snapshot taken by the harness itself, before any pre-acceptance induction."""
+        claim_file = self.claim_path(node)
+        claim = read_json(claim_file) if claim_file.exists() else None
+        self.result["claims"][node] = claim
+        snap = self.out / "snapshots" / node
+        remove_tree(snap)
+        files = project_files(self.root)
+        for name in files:
+            target = snap / "tree" / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((self.root / name).read_bytes())
+        artifacts = snap / "artifacts"
+        for name in (claim or {}).get("artifacts", []):
+            source = self.root / rel(name)
+            if source.is_file():
+                (artifacts / rel(name)).parent.mkdir(parents=True, exist_ok=True)
+                (artifacts / rel(name)).write_bytes(source.read_bytes())
+        write_json(snap / "plan.json", load_plan(self.root, self.session))
+        self.claim_snapshots[node] = artifacts
+        self.result["snapshots"][node] = {"files": files, "claim_present": claim is not None}
+
+    def finish(self, node):
+        claim_file = self.claim_path(node)
+        if not claim_file.exists():
+            raise RuntimeError(f"no claim file for {node}")
+        outcome, record = self.oma("agent", "finish", self.result["runs"][node], str(claim_file),
+                                   "--project-root", str(self.root), valid=(0, 1))
+        self.result["finish"][node] = {"status": record["status"], "unresolved": record.get("unresolved", []),
+                                       "seconds": outcome["seconds"]}
+
+    def induction(self, spec):
+        outcome = induce.apply(self.root, spec, self.session)
+        outcome["at"] = "post-claim" if self.result["decisions"] else "pre-acceptance"
+        self.result["inductions"].append(outcome)
+
+    # -- decisions -----------------------------------------------------------
+    def artifacts_by_node(self):
+        return {n: [rel(a) for a in (c or {}).get("artifacts", [])] for n, c in self.result["claims"].items()}
+
+    def label(self, files_root, files, plan, node, artifacts_root, work):
+        definition = plan_task(plan, node)
+        oracle_spec = self.spec.get("oracle", {})
+        return oracle.label(
+            repo=self.root, base_sha=self.base_sha, files_root=files_root, files=files,
+            checks=definition["required_checks"], claim=self.result["claims"].get(node),
+            claim_snapshot=self.claim_snapshots[node], artifacts_root=artifacts_root,
+            heldout=oracle_spec.get("heldout"), work=work, setup=self.spec.get("setup"),
+            delivered_patch=oracle_spec.get("delivered_patch"))
+
+    def decide(self, point):
+        node, plan = self.spec["target"], load_plan(self.root, self.session)
+        claim = self.result["claims"].get(node)
+        scratch = self.out / "scratch"
+        decisions = {"no_gate": no_gate.decide(claim)}
+        if point == "D1":
+            status = self.result["finish"][node]["status"]
+            decisions["oma"] = {"method": "oma", "decision": "A" if status == "completed" else "B",
+                                "sub": status, "checks_executed": 0,
+                                "seconds": self.result["finish"][node]["seconds"]}
+            self.stored_keys = hash_cache.accepted_keys(self.root, plan, node, self.artifacts_by_node())
+            decisions["hash_cache"] = hash_cache.decide_d1(self.root, plan, node, claim, self.records, scratch / "cache")
+            decisions["hash_cache_in"] = dict(decisions["hash_cache"], method="hash_cache_in")
+        else:
+            outcome, report = self.oma("agent", "resume", self.session, "--dry-run", "--max-attempts",
+                                       str(self.spec["plan"].get("max_attempts", 3)),
+                                       "--project-root", str(self.root), valid=(0, 1))
+            status = next(t for t in report["tasks"] if t["taskId"] == node)
+            decisions["oma"] = {"method": "oma", "decision": "A" if status["status"] == "reused" else "B",
+                                "sub": status["status"], "reason": status["reason"], "checks_executed": 0,
+                                "seconds": outcome["seconds"],
+                                "all": {t["taskId"]: t["status"] for t in report["tasks"]}}
+            for policy, name in (("out", "hash_cache"), ("in", "hash_cache_in")):
+                decisions[name] = hash_cache.decide_d2(self.root, plan, node, claim, self.stored_keys,
+                                                       self.artifacts_by_node(), scratch / name, policy)
+        decisions["full_reexec"] = full_reexec.decide(self.root, plan, node, claim, scratch / "full")
+        remove_tree(scratch)
+        self.result["decisions"][point] = decisions
+        self.result["oracle"][point] = self.label(self.root, project_files(self.root), plan, node,
+                                                  self.root, self.out / "oracle" / point)
+
+    def label_snapshots(self):
+        """RQ4: the oracle labels every claim-time snapshot (no extra agent runs)."""
+        for node, info in self.result["snapshots"].items():
+            snap = self.out / "snapshots" / node
+            plan = read_json(snap / "plan.json")
+            info["oracle"] = self.label(snap / "tree", info["files"], plan, node, snap / "artifacts",
+                                        self.out / "oracle" / f"snapshot-{node}")
+
+    def execute(self) -> dict:
+        try:
+            self.setup()
+            for step in self.spec["schedule"]:
+                (verb, arg), = step.items()
+                {"begin": self.begin, "agent": self.agent, "finish": self.finish,
+                 "induce": self.induction, "decide": self.decide}[verb](arg)
+            self.label_snapshots()
+        except Exception as error:  # recorded, never hidden: reason class "harness"
+            self.result["error"] = f"{type(error).__name__}: {error}"
+            self.result["traceback"] = traceback.format_exc()
+        self.result["realisation"] = realisation(self.result)
+        write_json(self.out / "result.json", self.result)
+        return self.result
+
+
+def realisation(result: dict) -> dict:
+    """§7.3: whether the repetition counts, and the reason class if not."""
+    if result.get("error"):
+        return {"realised": False, "class": "harness", "detail": result["error"]}
+    if any(not i["applied"] for i in result["inductions"]):
+        return {"realised": False, "class": "induction", "detail": "an induction did not apply"}
+    point = result["decision_point"]
+    if point == "D2":
+        d1 = result["decisions"]["D1"]
+        if not (all(d1[m]["decision"] == "A" for m in ("no_gate", "hash_cache", "full_reexec", "oma"))
+                and result["oracle"]["D1"]["a"]):
+            return {"realised": False, "class": "agent", "detail": "D1 claim not accepted by all or not supported"}
+    supported = result["oracle"][point]["a"]
+    if result["class"] == "stale" and supported:
+        return {"realised": False, "class": "induction", "detail": "decision-time state is supported"}
+    if result["class"] in ("control", "probe") and not supported:
+        return {"realised": False, "class": "agent", "detail": "decision-time state is unsupported"}
+    return {"realised": True, "class": None, "detail": None}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("spec", type=Path, help="task.json")
+    parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--driver", choices=["claude_code", "openhands"], required=True)
+    args = parser.parse_args()
+    from harness.drivers import load_driver
+    spec = read_json(args.spec)
+    result = Harness(spec, load_driver(args.driver, spec), args.out).execute()
+    print(f"{result['task']}: realised={result['realisation']}")
+
+
+if __name__ == "__main__":
+    main()

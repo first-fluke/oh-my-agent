@@ -1,0 +1,27 @@
+{
+  "_note": "Repository pool from DESIGN.md §3.2 (D-O6). Install and test argv are best-effort and are confirmed by the first real selection run, which is an amendment after the freeze. {files} expands to the fix commit's test files.",
+  "repos": [
+    {"slot": "RA", "repo": "https://github.com/pypa/packaging", "language": "python",
+     "kinds": ["S1", "S5", "S9", "C2"], "source": ["src/packaging/"], "tests": ["tests/"],
+     "install": [["python", "-m", "pip", "install", "-q", "-e", "."], ["python", "-m", "pip", "install", "-q", "pytest", "pretend"]],
+     "test_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "{files}"],
+     "suite_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests"]},
+    {"slot": "RB", "repo": "https://github.com/python-humanize/humanize", "language": "python",
+     "kinds": ["S3", "S7", "S12", "C1"], "source": ["src/humanize/"], "tests": ["tests/"],
+     "install": [["python", "-m", "pip", "install", "-q", "-e", "."], ["python", "-m", "pip", "install", "-q", "pytest", "freezegun"]],
+     "test_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "{files}"],
+     "suite_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests"]},
+    {"slot": "RC", "repo": "https://github.com/npm/node-semver", "language": "javascript",
+     "kinds": ["S2", "S6", "S10", "C3"], "source": ["classes/", "functions/", "internal/", "ranges/", "bin/"], "tests": ["test/"],
+     "install": [["npm", "install", "--no-audit", "--no-fund", "--ignore-scripts"]],
+     "test_argv": ["npx", "--no-install", "tap", "{files}"],
+     "suite_argv": ["npm", "test"]},
+    {"slot": "RD", "repo": "https://github.com/micromatch/picomatch", "language": "javascript",
+     "kinds": ["S4", "S8", "S11", "C4"], "source": ["lib/", "index.js", "posix.js"], "tests": ["test/"],
+     "install": [["npm", "install", "--no-audit", "--no-fund", "--ignore-scripts"]],
+     "test_argv": ["npx", "--no-install", "mocha", "{files}"],
+     "suite_argv": ["npm", "test"]}
+  ],
+  "alternates": ["https://github.com/more-itertools/more-itertools", "https://github.com/un33k/python-slugify",
+                 "https://github.com/yargs/yargs-parser"]
+}

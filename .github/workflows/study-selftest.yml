@@ -1,0 +1,153 @@
+name: Study self-test
+
+# Credential-free parts of the verified-workflow study
+# (docs/artifacts/verified-agent-workflows/study/DESIGN.md §10). No agent runs
+# and no model calls happen here. Self-test output is uploaded as an artifact
+# and is never study evidence.
+
+on:
+  pull_request:
+    paths:
+      - "docs/artifacts/verified-agent-workflows/study/**"
+      - ".github/workflows/study-selftest.yml"
+  workflow_dispatch:
+    inputs:
+      selection:
+        description: "Run the real change selection (first amendment; only after the design is frozen)"
+        type: boolean
+        default: false
+      cutoff:
+        description: "Selection cutoff date YYYY-MM-DD (the day the selection runs, D-O6)"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  OMA_VERSION: "27.6.1"
+  OMA_SKIP_VERSION_CHECK: "1"
+  STUDY: docs/artifacts/verified-agent-workflows/study
+
+jobs:
+  selftest:
+    name: selftest (${{ matrix.os }})
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.selection }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install the pinned OMA CLI
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" "oh-my-agent@${OMA_VERSION}"
+          python -c "import json, os; print('STUDY_OMA=' + json.dumps(['node', os.path.join(os.environ['RUNNER_TEMP'], 'oma', 'node_modules', 'oh-my-agent', 'bin', 'cli.js')]))" >> "$GITHUB_ENV"
+      - name: Show tool versions
+        run: |
+          node --version
+          python --version
+          git --version
+          python -c "import json, os, subprocess; print(subprocess.run(json.loads(os.environ['STUDY_OMA']) + ['--version'], capture_output=True, text=True).stdout)"
+      - name: Harness self-test (scripted runner; oracle and baselines over its states)
+        run: python "$STUDY/harness/selftest.py" --out "$RUNNER_TEMP/study-selftest"
+      - name: Results tables over the self-test states
+        if: always()
+        run: python "$STUDY/analysis/tables.py" "$RUNNER_TEMP/study-selftest" --out "$RUNNER_TEMP/study-selftest"
+      - name: Overhead probe (smoke matrix)
+        if: always()
+        run: python "$STUDY/overhead/probe.py" --sizes 100 2000 --reps 3 --out "$RUNNER_TEMP/study-overhead"
+      - name: Upload self-test output (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-selftest-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/study-selftest/**/result.json
+            ${{ runner.temp }}/study-selftest/selftest-summary.*
+            ${{ runner.temp }}/study-selftest/tables.*
+            ${{ runner.temp }}/study-overhead/overhead-summary.json
+          if-no-files-found: warn
+
+  selection-list:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.selection }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: List candidates from commit metadata
+        run: |
+          test -n "${{ inputs.cutoff }}" || { echo "cutoff is required"; exit 1; }
+          python "$STUDY/tasks/select/select.py" list --cutoff "${{ inputs.cutoff }}" --work "$RUNNER_TEMP/sel" --out "$RUNNER_TEMP/sel-out"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel-out/candidates.json
+
+  selection-verify:
+    needs: selection-list
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel-in
+      - name: Fail-before/pass-after (prints pass/fail only)
+        run: python "$STUDY/tasks/select/verify_candidates.py" --candidates "$RUNNER_TEMP/sel-in/candidates.json" --work "$RUNNER_TEMP/selv" --out "$RUNNER_TEMP/selv-out"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: selection-verified-${{ matrix.os }}
+          path: ${{ runner.temp }}/selv-out/verified-*.json
+
+  selection-assign:
+    needs: selection-verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: selection-*
+          path: ${{ runner.temp }}/sel-all
+          merge-multiple: true
+      - name: Assign slots and seal the manifest
+        run: |
+          python "$STUDY/tasks/select/select.py" assign --candidates "$RUNNER_TEMP/sel-all/candidates.json" \
+            --verified "$RUNNER_TEMP"/sel-all/verified-*.json --work "$RUNNER_TEMP/sela" --out "$RUNNER_TEMP/sela-out"
+          cat "$RUNNER_TEMP/sela-out/manifest.sealed.sha256"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: selection-manifest
+          path: ${{ runner.temp }}/sela-out/

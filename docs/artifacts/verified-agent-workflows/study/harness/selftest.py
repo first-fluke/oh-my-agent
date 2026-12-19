@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Harness self-test: every §3.5 kind and control, and every §3.6 probe, on a tiny fixture.
+
+A scripted runner stands in for the agent. For each case the four methods
+decide on the resulting state and the oracle labels it; the results are
+compared with the predictions written in DESIGN.md. Output goes to --out
+(default: a `study-selftest` directory in the system temp dir), never under
+study/evidence/. Exit status 1 if any case errored or any prediction failed.
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+import tempfile
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from harness.run_task import EVIDENCE, Harness  # noqa: E402
+from harness.scripted_runner import ScriptedRunner  # noqa: E402
+from harness.selftest_cases import cases  # noqa: E402
+from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
+
+METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
+
+
+def compare(spec: dict, result: dict) -> list[str]:
+    if result.get("error"):
+        return [f"harness error: {result['error']}"]
+    point = spec["decision_point"]
+    problems = []
+    decisions = result["decisions"][point]
+    for method in METHODS:
+        expected, actual = spec["expected"][method], decisions[method]["decision"]
+        if expected != actual:
+            problems.append(f"{method}: predicted {expected}, observed {actual}")
+    if spec.get("expected_oma_sub") and decisions["oma"]["sub"] != spec["expected_oma_sub"]:
+        problems.append(f"oma status: predicted {spec['expected_oma_sub']}, observed {decisions['oma']['sub']}")
+    labels = result["oracle"][point]
+    if labels["a"] != spec["expected_oracle_a"]:
+        problems.append(f"oracle (a): predicted {spec['expected_oracle_a']}, observed {labels['a']}")
+    for key, value in spec.get("expected_oracle_extra", {}).items():
+        if labels.get(key) != value:
+            problems.append(f"oracle {key}: predicted {value}, observed {labels.get(key)}")
+    if not result["realisation"]["realised"]:
+        problems.append(f"not realised ({result['realisation']['class']}): {result['realisation']['detail']}")
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "study-selftest")
+    parser.add_argument("--only", nargs="*", help="case IDs to run")
+    args = parser.parse_args()
+    out = args.out.resolve()
+    if str(out).startswith(str(EVIDENCE.resolve())):
+        raise SystemExit("self-test output must not be written under study/evidence/")
+    version = run([*oma_argv(), "--version"], Path.cwd())
+    summary = {"kind": "harness self-test with a scripted runner; NOT study evidence",
+               "oma_version": version["stdout"].strip(), "cases": []}
+    failed = 0
+    for spec in cases():
+        if args.only and spec["id"] not in args.only:
+            continue
+        runner = ScriptedRunner(spec["runner_actions"])
+        result = Harness(spec, runner, out / spec["id"]).execute()
+        problems = compare(spec, result)
+        failed += bool(problems)
+        point = spec["decision_point"]
+        row = {"id": spec["id"], "class": spec["class"], "kind": spec["kind"], "point": point,
+               "problems": problems}
+        if not result.get("error"):
+            row.update({
+                "observed": {m: result["decisions"][point][m]["decision"] for m in METHODS},
+                "oma_sub": result["decisions"][point]["oma"]["sub"],
+                "checks_executed": {m: result["decisions"][point][m]["checks_executed"] for m in METHODS},
+                "oracle": {k: result["oracle"][point].get(k) for k in ("a", "b", "b_delivered")},
+                "snapshot_a": {n: s.get("oracle", {}).get("a") for n, s in result["snapshots"].items()},
+            })
+        summary["cases"].append(row)
+        print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
+    summary["failed"] = failed
+    write_json(out / "selftest-summary.json", summary)
+    lines = ["# Harness self-test (scripted runner, not evidence)", "",
+             f"OMA: `{summary['oma_version']}`", "",
+             "| Case | Point | no gate | cache | cache (in) | full | OMA | OMA status | (a) | Problems |",
+             "|---|---|---|---|---|---|---|---|---|---|"]
+    for row in summary["cases"]:
+        obs = row.get("observed", {})
+        lines.append(f"| {row['id']} | {row['point']} | " + " | ".join(obs.get(m, "-") for m in METHODS) +
+                     f" | {row.get('oma_sub', '-')} | {row.get('oracle', {}).get('a', '-')} | {'; '.join(row['problems']) or 'none'} |")
+    write_text(out / "selftest-summary.md", "\n".join(lines) + "\n")
+    print(f"{failed} case(s) with problems; summary in {out}")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
