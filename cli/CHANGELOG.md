@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.4.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.4...cli-v27.4.5) (2026-12-19)
+
+
+### Bug Fixes
+
+* **serena:** guard the Python adapter against upstream renames ([#1178](https://github.com/first-fluke/oh-my-agent/issues/1178)) ([1e21d53](https://github.com/first-fluke/oh-my-agent/commit/1e21d539886e4150592590187c1ed98abfda2bdf))
+
 ## [27.4.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.4.3...cli-v27.4.4) (2026-12-18)
 
 
