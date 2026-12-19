@@ -56,8 +56,9 @@ export function registerSerenaCommands(program: Command): void {
         const root = resolveProjectRoot(process.cwd());
         validateSerenaConfigs(root);
         const { adapter } = prepareSerenaRuntime(root, true);
+        if (adapter.degraded) console.warn(adapter.degraded);
         console.log(
-          `Serena ${adapter.version}: adapter ready; ${installDartCheckLauncher()}`,
+          `Serena ${adapter.version}: ${adapter.degraded ? "adapter degraded" : "adapter ready"}; ${installDartCheckLauncher()}`,
         );
       }),
     );

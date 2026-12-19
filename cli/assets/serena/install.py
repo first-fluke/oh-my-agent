@@ -10,11 +10,79 @@ from pathlib import Path
 import re
 import tempfile
 
-IMPORT = "from .oma_dart import GetDartProjectDiagnosticsTool\n"
-CACHE_IMPORT = "from .oma_symbol_cache import install_symbol_cache as _install_symbol_cache\n_install_symbol_cache()\n"
 # The adapter client calls Serena's REPL, which requires v2.
 MIN_VERSION = (2, 0, 0)
 MAX_MAJOR = 2
+
+# The appended block is delimited so a later reconcile can replace it instead of
+# appending a second copy, and so a human can see what OMA added.
+BLOCK_START = "# >>> oma adapter (managed by oma; safe to remove) >>>"
+BLOCK_END = "# <<< oma adapter <<<"
+# Installs patched before the guard appended these lines directly. They must be
+# replaced, never duplicated, when such an installation is reconciled again.
+LEGACY_LINES = frozenset(
+    {
+        "from .oma_dart import GetDartProjectDiagnosticsTool",
+        "from .oma_symbol_cache import install_symbol_cache as _install_symbol_cache",
+        "_install_symbol_cache()",
+    }
+)
+# Written by the guarded block at import time; read back here for doctor/check.
+STATUS_FILE = "tools/oma_adapter_status.json"
+
+BLOCK_BODY = '''
+def _oma_record_adapter(part, error):
+    """Record one adapter part beside this package; recording never raises."""
+    try:
+        import json as _oma_json
+        from pathlib import Path as _oma_Path
+
+        path = _oma_Path(__file__).with_name("oma_adapter_status.json")
+        try:
+            status = _oma_json.loads(path.read_text())
+        except Exception:
+            status = {}
+        if not isinstance(status, dict):
+            status = {}
+        parts = status.get("parts")
+        if not isinstance(parts, dict):
+            parts = {}
+        parts[part] = (
+            {"status": "enabled"}
+            if error is None
+            else {
+                "status": "disabled",
+                "reason": f"{type(error).__name__}: {error}",
+            }
+        )
+        status["parts"] = parts
+        path.write_text(_oma_json.dumps(status))
+    except Exception:
+        pass
+
+
+# An upstream rename must only disable OMA's adapter, never `import serena.tools`.
+try:
+    from . import oma_dart as _oma_dart
+
+    _oma_dart.install_dart_adapter()
+except Exception as _oma_error:
+    _oma_record_adapter("dart", _oma_error)
+else:
+    GetDartProjectDiagnosticsTool = _oma_dart.GetDartProjectDiagnosticsTool
+    _oma_record_adapter("dart", None)
+
+try:
+    from .oma_symbol_cache import install_symbol_cache as _oma_install_symbol_cache
+
+    _oma_install_symbol_cache()
+except Exception as _oma_error:
+    _oma_record_adapter("symbol-cache", _oma_error)
+else:
+    _oma_record_adapter("symbol-cache", None)
+'''
+
+BLOCK = f"{BLOCK_START}\n{BLOCK_BODY.strip()}\n{BLOCK_END}\n"
 
 
 def version_tuple(version):
@@ -47,6 +115,43 @@ def atomic_write(path, content):
         Path(temporary).unlink(missing_ok=True)
 
 
+def strip_adapter(text):
+    """Remove every OMA block and legacy unguarded line, keeping upstream text."""
+    without_blocks = re.sub(
+        re.escape(BLOCK_START) + r".*?" + re.escape(BLOCK_END) + r"\n?",
+        "",
+        text,
+        flags=re.DOTALL,
+    )
+    return "".join(
+        line
+        for line in without_blocks.splitlines(keepends=True)
+        if line.strip() not in LEGACY_LINES
+    )
+
+
+def patched(text):
+    """Upstream text plus exactly one guarded block."""
+    base = strip_adapter(text).rstrip("\n")
+    return f"{base}\n\n{BLOCK}" if base else BLOCK
+
+
+def read_disabled(package):
+    """Adapter parts the last Serena start recorded as disabled, with reasons."""
+    try:
+        status = json.loads((package / STATUS_FILE).read_text())
+    except (OSError, ValueError):
+        return []
+    parts = status.get("parts") if isinstance(status, dict) else None
+    if not isinstance(parts, dict):
+        return []
+    return [
+        {"part": part, "reason": str(entry.get("reason", "unknown"))}
+        for part, entry in sorted(parts.items())
+        if isinstance(entry, dict) and entry.get("status") == "disabled"
+    ]
+
+
 def reconcile(package, version, source, check_only=False):
     if not is_supported(version):
         return {
@@ -60,9 +165,7 @@ def reconcile(package, version, source, check_only=False):
     cache_payload = (source / "oma_symbol_cache.py").read_text()
     init = package / "tools/__init__.py"
     text = init.read_text()
-    updated = text if IMPORT in text else text.rstrip() + "\n" + IMPORT
-    if CACHE_IMPORT not in updated:
-        updated = updated.rstrip() + "\n" + CACHE_IMPORT
+    updated = patched(text)
     target = package / "tools/oma_dart.py"
     cache_target = package / "tools/oma_symbol_cache.py"
     changed = (
@@ -77,14 +180,24 @@ def reconcile(package, version, source, check_only=False):
         atomic_write(cache_target, cache_payload)
         if updated != text:
             atomic_write(init, updated)
-    revision = hashlib.sha256((version + payload + cache_payload).encode()).hexdigest()
-    return {
+    revision = hashlib.sha256(
+        (version + payload + cache_payload + BLOCK).encode()
+    ).hexdigest()
+    result = {
         "status": "missing" if check_only and changed else "ready",
         "version": version,
         "changed": changed and not check_only,
         "revision": revision,
         "package": str(package),
     }
+    disabled = read_disabled(package)
+    if disabled:
+        result["disabled"] = disabled
+        result["degraded"] = "; ".join(
+            f"OMA {entry['part']} adapter disabled: {entry['reason']}"
+            for entry in disabled
+        )
+    return result
 
 
 def main():
