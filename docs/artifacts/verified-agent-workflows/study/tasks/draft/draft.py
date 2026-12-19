@@ -200,8 +200,16 @@ def collect(task_id: str) -> dict:
     repo = paths(task_id)["repo"]
     status = git(repo, "status", "--porcelain", "--untracked-files=all")["stdout"].splitlines()
     modified = [line[3:] for line in status if not line.startswith("??")]
-    new = [rel(line[3:]) for line in status if line.startswith("??")]
-    files = {n: (repo / n).read_text(encoding="utf-8") for n in new if (repo / n).is_file()}
+    new = {rel(line[3:]) for line in status if line.startswith("??")}
+    # Some repositories ignore everything not allow-listed (node-semver's `.gitignore` is `/*`),
+    # so git does not list study-draft/ or the reproduction test there: read them from disk too.
+    draft_dir = repo / "study-draft"
+    if draft_dir.is_dir():
+        new |= {rel(str(p.relative_to(repo))) for p in draft_dir.rglob("*") if p.is_file()}
+    language = pool_entry(manifest_task(task_id)["repo"])["language"]
+    if (repo / repro_path(task_id, language)).is_file():
+        new.add(repro_path(task_id, language))
+    files = {n: (repo / n).read_text(encoding="utf-8") for n in sorted(new) if (repo / n).is_file()}
     return {"modified": modified, "files": files}
 
 

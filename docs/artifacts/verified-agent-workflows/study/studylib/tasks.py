@@ -170,7 +170,9 @@ def validate_task(task_dir: Path) -> list[str]:
     for node in spec["plan"]["tasks"]:
         for check in node["required_checks"]:
             for arg in check["command"]:
-                if re.fullmatch(r"(tests?/study/\S+)", arg) and arg not in spec["files"]:
+                # A file the node's own task asks the agent to write (C3's sibling) need not be provided.
+                if (re.fullmatch(r"(tests?/study/\S+)", arg) and arg not in spec["files"]
+                        and f"`{arg}`" not in node.get("task", "")):
                     problems.append(f"{node['id']}: check {check['id']} names {arg}, which no task file provides")
     return problems
 
