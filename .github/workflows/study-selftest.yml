@@ -84,6 +84,40 @@ jobs:
             ${{ runner.temp }}/study-overhead/overhead-summary.json
           if-no-files-found: warn
 
+  # The task definitions on their real base commits (DESIGN.md §3.4, §10): each task loads and
+  # validates, its declared checks pass or fail on the base as stated, and each induction has its
+  # stated effect. No agent runs; the reproduction tests are the drafting sessions' own.
+  tasks:
+    name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests) }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        slot: [RA, RB, RC, RD]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Verify the task definitions on their base commits
+        run: python "$STUDY/tasks/verify_tasks.py" --slot "${{ matrix.slot }}" --work "$RUNNER_TEMP/study-tasks" --out "$RUNNER_TEMP/study-tasks-out"
+      - name: Upload task verification (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-tasks-${{ matrix.os }}-${{ matrix.slot }}
+          path: ${{ runner.temp }}/study-tasks-out/*.json
+          if-no-files-found: warn
+
   selection-list:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.selection }}
     runs-on: ubuntu-latest
