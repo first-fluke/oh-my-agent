@@ -20,6 +20,10 @@ on:
         description: "Selection cutoff date YYYY-MM-DD (the day the selection runs, D-O6)"
         type: string
         default: ""
+      later_tests:
+        description: "Extract induction N's test files from the newest non-selected verified candidate (selection run 50469001241)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +36,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.selection }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -151,3 +155,42 @@ jobs:
         with:
           name: selection-manifest
           path: ${{ runner.temp }}/sela-out/
+
+  # Induction N (DESIGN.md §3.4): test files of the newest verified candidate that is not one of
+  # the 16 selected changes, per repository. The sealed artifacts are read only by this script,
+  # which prints and uploads no fix SHA.
+  later-tests:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.later_tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Only the candidates and the verification results; never `selection-manifest` (the seal).
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: selection-verified-*
+          path: ${{ runner.temp }}/sel
+          merge-multiple: true
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Extract the test files (no fix SHA is printed)
+        run: |
+          python "$STUDY/tasks/select/later_tests.py" --candidates "$RUNNER_TEMP/sel/candidates.json" \
+            --verified "$RUNNER_TEMP"/sel/verified-*.json --work "$RUNNER_TEMP/lt" --out "$RUNNER_TEMP/later-tests"
+          rm -rf "$RUNNER_TEMP/sel"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: later-tests
+          path: ${{ runner.temp }}/later-tests/
