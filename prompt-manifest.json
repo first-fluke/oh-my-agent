@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.7.0",
-  "releaseDate": "2026-12-19T10:38:05.386Z",
+  "releaseDate": "2026-12-19T22:21:21.214Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -2061,8 +2061,8 @@
     },
     {
       "path": ".agents/skills/oma-video/resources/strudel/package.json",
-      "sha256": "65795ed5a405d0f26ca0bde75c8bda5fc740cf8e996e3c416e9d20da3f3eebfa",
-      "size": 423
+      "sha256": "2e5a7752188b4f96af5ba63986abad85daf9db97b5e1f8991c2c10dd45f12f15",
+      "size": 448
     },
     {
       "path": ".agents/skills/oma-video/resources/strudel/page.html",
