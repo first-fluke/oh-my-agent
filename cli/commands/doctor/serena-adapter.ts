@@ -14,6 +14,12 @@ export interface SerenaAdapterDoctorCheck {
   adapter?: SerenaAdapterStatus;
   pendingRestart: boolean;
   issues: string[];
+  /**
+   * Adapter parts an upstream rename disabled at the last Serena start. Serena
+   * itself keeps running, so this is advisory and not counted in
+   * `totalIssues` — `oma serena check` reports the same thing.
+   */
+  advisories: string[];
 }
 
 export function collectSerenaAdapterCheck(
@@ -24,6 +30,7 @@ export function collectSerenaAdapterCheck(
     applicable: false,
     pendingRestart: false,
     issues: [],
+    advisories: [],
   };
   try {
     if (!projectUsesDart(root)) return result;
@@ -33,6 +40,8 @@ export function collectSerenaAdapterCheck(
       result.issues.push(
         "Serena REPL is missing from the OMA context. Run oma serena setup.",
       );
+    if (result.adapter.degraded)
+      result.advisories.push(result.adapter.degraded);
     if (result.adapter.status !== "ready") {
       result.issues.push(
         `Dart adapter ${result.adapter.status}: ${result.adapter.error ?? "run oma serena setup"}`,

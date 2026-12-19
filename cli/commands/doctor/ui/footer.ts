@@ -45,10 +45,18 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
   renderSerenaDaemonCleanup(report);
   if (report.serenaAdapter?.applicable) {
     const adapter = report.serenaAdapter;
+    // A degraded adapter still serves Serena; upstream renamed something it
+    // patches. Advisory, so it never turns the note into a failure.
+    const advisories = (adapter.advisories ?? []).map(
+      (advisory) => `${pc.yellow("⚠️")} ${advisory}`,
+    );
     p.note(
       adapter.issues.length
-        ? adapter.issues.join("\n")
-        : `Serena ${adapter.adapter?.version}: Dart adapter ready`,
+        ? [...adapter.issues, ...advisories].join("\n")
+        : [
+            `Serena ${adapter.adapter?.version}: ${adapter.adapter?.degraded ? "Dart adapter degraded" : "Dart adapter ready"}`,
+            ...advisories,
+          ].join("\n"),
       "Serena Dart Adapter",
     );
   }
