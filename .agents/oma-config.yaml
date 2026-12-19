@@ -265,9 +265,10 @@ agents:
 # start or configure: the first session brings the server up, later ones reuse
 # it, and one with no sessions left for 10 minutes is shut down again.
 #
-# If the shared server cannot be reached for any reason, the proxy falls back to
-# a session-local stdio serena — the worst case is the old behaviour, never a
-# session without code intelligence.
+# There is no stdio fallback. If the shared server dies mid-session, the proxy
+# starts a replacement and re-initialises the session by itself; if it cannot be
+# started at all, the code-search guard stops blocking native search until it is
+# back.
 #
 # `mode: stdio` opts out entirely, giving every session its own serena process.
 #

@@ -25,7 +25,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 | CLI auto-update | bật | CLI kiểm tra cập nhật trừ khi tắt. | `auto_update_cli: false` |
 | Định dạng ngày | `ISO` | Ngày dùng định dạng kiểu ISO khi project không đặt format. | `date_format: US` hoặc `EU` |
 | Múi giờ | múi giờ hệ thống | Thời gian lập lịch và báo cáo theo host khi bỏ qua `timezone`. | `timezone: Australia/Sydney` (hoặc tên IANA khác) |
-| Serena transport | `bridge` | Các session dùng chung một Serena server theo project; bridge không khả dụng sẽ fallback sang stdio theo session. | `serena.mode: stdio` |
+| Serena transport | `bridge` | Các session dùng chung một Serena server theo project. Bridge là đường đi duy nhất: nó tự khởi động lại daemon chết giữa session, và không có fallback tự động sang stdio. | `serena.mode: stdio` |
 | Serena auto-update | bật | `oma update` nâng cấp Serena cục bộ khi có thể. | `serena.auto_update: false` |
 | Browser DevTools MCP | chưa đặt | Giữ các browser entry hiện có; thiết lập tương tác mới đề xuất `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` hoặc `[]` |
 | Serena Reaper | scheduled path tắt | `serena_reaper.enabled: false` giữ việc reap định kỳ không hoạt động. `oma serena reap` tương tác vẫn chạy. | `serena_reaper.enabled: true` cùng `oma serena reaper enable` |
@@ -54,7 +54,7 @@ Preset `free` cung cấp mặc định cho cả ba thiết lập provider: `base
 
 Khóa `mcp.devtools_browsers` bị bỏ qua có nghĩa là “giữ nguyên browser entry hiện tại”. List rỗng ghi rõ sẽ xóa browser entry khi reconciliation. Browser MCP process chạy theo từng agent session, vì vậy chỉ bật khi task điều khiển trình duyệt.
 
-Chế độ Serena `bridge` mặc định giảm các language-server process trùng lặp khi nhiều agent làm việc trong một project. `stdio` là lựa chọn khôi phục khi bridge cục bộ không khởi động được hoặc khi cần process isolation nghiêm ngặt. Serena tự sửa các language-server child ở tool call tiếp theo; memory reaper là thành phần riêng và không cần bật cho việc dùng bình thường.
+Chế độ Serena `bridge` mặc định giảm các language-server process trùng lặp khi nhiều agent làm việc trong một project. Không có fallback tự động sang stdio: bridge là đường đi duy nhất và tự phục hồi — khi daemon dùng chung chết giữa session, bridge khởi động daemon thay thế và khởi tạo lại session, và khi Serena không khả dụng thì guard tìm kiếm mã nguồn không còn chặn tìm kiếm native. `stdio` vẫn là lựa chọn tường minh khi cần process isolation nghiêm ngặt. Serena tự sửa các language-server child ở tool call tiếp theo; memory reaper là thành phần riêng và không cần bật cho việc dùng bình thường.
 
 Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ xóa các vendor opt-out entry của OMA ở lần link/update tiếp theo, có thể bật lại các vendor feature phụ thuộc telemetry. Thiết lập này điều khiển thay đổi tích hợp vendor; nó không thay đổi các session-cost file OMA ghi cho việc hạch toán riêng.
 

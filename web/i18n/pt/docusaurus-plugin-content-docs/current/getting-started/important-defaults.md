@@ -28,7 +28,7 @@ Os padrões são escolhidos para tornar o primeiro projeto utilizável e manter 
 | Atualização automática da CLI | habilitada | A CLI verifica atualizações, salvo se desabilitada. | `auto_update_cli: false` |
 | Formato de data | `ISO` | Datas usam formato ISO quando o projeto não define formato. | `date_format: US` ou `EU` |
 | Fuso horário | fuso do sistema | Horários agendados e informados seguem o host quando `timezone` é omitido. | `timezone: Australia/Sydney` (ou outro nome IANA) |
-| Transporte Serena | `bridge` | Sessões compartilham um servidor Serena por projeto; uma bridge indisponível recorre a stdio local da sessão. | `serena.mode: stdio` |
+| Transporte Serena | `bridge` | Sessões compartilham um servidor Serena por projeto. A bridge é o único caminho: ela reinicia sozinha um daemon que morre no meio da sessão e não há fallback automático para stdio. | `serena.mode: stdio` |
 | Atualização automática do Serena | habilitada | `oma update` atualiza a ferramenta Serena local quando possível. | `serena.auto_update: false` |
 | MCP do Browser DevTools | não definido | Entradas existentes do navegador são preservadas; uma instalação interativa nova oferece `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` ou `[]` |
 | Serena Reaper | caminho agendado desabilitado | `serena_reaper.enabled: false` mantém a limpeza periódica inativa. `oma serena reap` interativo continua funcionando. | `serena_reaper.enabled: true` e `oma serena reaper enable` |
@@ -57,7 +57,7 @@ O preset `free` fornece padrões para as três configurações de provider: `bas
 
 Uma chave `mcp.devtools_browsers` omitida significa “deixar as entradas atuais do navegador como estão”. Uma lista vazia explícita remove as entradas durante a reconciliação. Processos MCP de navegador rodam por sessão de agente; habilite-os somente quando a tarefa controlar um navegador.
 
-O modo Serena padrão `bridge` reduz processos duplicados do servidor de linguagem quando vários agentes trabalham no mesmo projeto. `stdio` é a opção de recuperação quando uma bridge local não inicia ou quando o isolamento estrito de processos importa. O Serena recupera sozinho os processos filhos do language server na próxima tool call; o memory reaper é separado e não precisa ser habilitado no uso normal.
+O modo Serena padrão `bridge` reduz processos duplicados do servidor de linguagem quando vários agentes trabalham no mesmo projeto. Não há fallback automático para stdio: a bridge é o único caminho e se recupera sozinha — se o daemon compartilhado morre no meio da sessão, ela inicia outro e reinicializa a sessão, e enquanto o Serena está indisponível o guard de busca de código deixa de bloquear a busca nativa. `stdio` continua sendo uma opção explícita para isolamento estrito de processos. O Serena recupera sozinho os processos filhos do language server na próxima tool call; o memory reaper é separado e não precisa ser habilitado no uso normal.
 
 A configuração padrão de telemetria é opt-out. Definir `telemetry: true` remove as entradas de opt-out do OMA no próximo link/update, o que pode reativar recursos do vendor que dependem de telemetria. Essa configuração controla alterações da integração do vendor; não altera os arquivos de custo da sessão que o OMA grava para sua própria contabilidade.
 

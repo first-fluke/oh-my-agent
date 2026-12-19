@@ -27,7 +27,7 @@ De standaardinstellingen maken een eerste project bruikbaar en houden configurat
 | Automatische CLI-update | ingeschakeld | De CLI controleert op updates tenzij je dit uitschakelt. | `auto_update_cli: false` |
 | Datumnotatie | `ISO` | Datums gebruiken ISO-notatie als het project geen formaat instelt. | `date_format: US` of `EU` |
 | Tijdzone | systeemtijdzone | Geplande en gerapporteerde tijden volgen de host wanneer `timezone` ontbreekt. | `timezone: Australia/Sydney` (of een andere IANA-naam) |
-| Serena-transport | `bridge` | Sessies delen één Serena-server per project; een niet-beschikbare bridge valt terug op stdio per sessie. | `serena.mode: stdio` |
+| Serena-transport | `bridge` | Sessies delen één Serena-server per project. De bridge is het enige pad: hij start een daemon die midden in een sessie sterft zelf opnieuw op, en er is geen automatische stdio-fallback. | `serena.mode: stdio` |
 | Automatische Serena-update | ingeschakeld | `oma update` werkt de lokale Serena-tool indien mogelijk bij. | `serena.auto_update: false` |
 | Browser DevTools MCP | niet ingesteld | Bestaande browservermeldingen blijven behouden; een nieuwe interactieve installatie biedt `aside` aan. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]` of `[]` |
 | Serena Reaper | gepland pad uitgeschakeld | `serena_reaper.enabled: false` houdt periodiek opruimen uitgeschakeld. Interactief uitvoeren met `oma serena reap` blijft mogelijk. | `serena_reaper.enabled: true` plus `oma serena reaper enable` |
@@ -56,7 +56,7 @@ De `free`-preset levert standaardwaarden voor alle drie de providerinstellingen:
 
 Als `mcp.devtools_browsers` ontbreekt, betekent dat: “huidige browservermeldingen ongemoeid laten”. Een expliciete lege lijst verwijdert browservermeldingen tijdens de reconciliatie. Browser-MCP-processen draaien per agentsessie; schakel ze dus alleen in wanneer een taak een browser bestuurt.
 
-De standaardmodus `bridge` van Serena beperkt het aantal dubbele language-serverprocessen wanneer meerdere agenten in één project werken. `stdio` is de herstelkeuze wanneer een lokale bridge niet kan starten of wanneer strikte procesisolatie nodig is. Serena herstelt zijn language-server-kindprocessen bij de volgende toolaanroep vanzelf; de memory-reaper staat daar los van en hoeft voor normaal gebruik niet te worden ingeschakeld.
+De standaardmodus `bridge` van Serena beperkt het aantal dubbele language-serverprocessen wanneer meerdere agenten in één project werken. Er is geen automatische stdio-fallback: de bridge is het enige pad en herstelt zichzelf — sterft de gedeelde daemon midden in een sessie, dan start de bridge een vervanger en initialiseert hij de sessie opnieuw, en zolang Serena niet beschikbaar is blokkeert de codezoek-guard native zoeken niet meer. `stdio` blijft een expliciete keuze voor strikte procesisolatie. Serena herstelt zijn language-server-kindprocessen bij de volgende toolaanroep vanzelf; de memory-reaper staat daar los van en hoeft voor normaal gebruik niet te worden ingeschakeld.
 
 Telemetrie staat standaard op opt-out. Met `telemetry: true` verwijdert OMA bij de volgende link of update de opt-outvermeldingen van vendors. Daardoor kunnen vendorfeatures die telemetrie nodig hebben opnieuw worden ingeschakeld. Deze instelling regelt wijzigingen in vendorintegraties; ze verandert niet de sessiekostenbestanden die OMA voor zijn eigen administratie schrijft.
 

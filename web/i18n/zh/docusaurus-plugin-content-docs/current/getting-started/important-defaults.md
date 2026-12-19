@@ -26,7 +26,7 @@ sidebar_label: 重要默认值
 | CLI 自动更新 | enabled | 除非禁用，否则 CLI 会检查更新。 | `auto_update_cli: false` |
 | 日期格式 | `ISO` | 项目未设置格式时使用 ISO 风格格式。 | `date_format: US` 或 `EU` |
 | 时区 | system time zone | 省略 `timezone` 时，计划任务和报告时间遵循宿主时区。 | `timezone: Australia/Sydney`（或其他 IANA 名称） |
-| Serena 传输 | `bridge` | 会话共享一个按项目划分的 Serena 服务器；bridge 不可用时回退到会话本地 stdio。 | `serena.mode: stdio` |
+| Serena 传输 | `bridge` | 会话共享一个按项目划分的 Serena 服务器。bridge 是唯一路径：会话中途守护进程崩溃时会自行恢复，且没有自动回退到 stdio。 | `serena.mode: stdio` |
 | Serena 自动更新 | enabled | `oma update` 会在可能时升级本地 Serena 工具。 | `serena.auto_update: false` |
 | 浏览器 DevTools MCP | unset | 保留现有浏览器条目；新的交互式安装会提供 `aside`。 | `mcp.devtools_browsers: [aside]`、`[chrome]`、`[firefox]`、`[ego]` 或 `[]` |
 | Serena Reaper | scheduled path disabled | `serena_reaper.enabled: false` 会让定期回收保持停用。交互式 `oma serena reap` 仍会运行。 | `serena_reaper.enabled: true` 加 `oma serena reaper enable` |
@@ -55,7 +55,7 @@ OMA 从 `$OMA_HOME/.agents/`（默认为 `~/.oma/.agents/`）加载全局默认�
 
 省略 `mcp.devtools_browsers` 键表示“保留当前浏览器条目”。明确的空列表会在协调时移除浏览器条目。浏览器 MCP 进程按智能体会话运行，因此仅在任务需要驱动浏览器时启用它们。
 
-默认的 Serena `bridge` 模式会在多个智能体共用项目时减少重复的语言服务器进程。如果本地 bridge 无法启动，或严格的进程隔离更重要，应选择 `stdio` 进行恢复。Serena 会在下一次工具调用时自我修复语言服务器子进程；内存回收器是独立的，正常使用不必启用它。
+默认的 Serena `bridge` 模式会在多个智能体共用项目时减少重复的语言服务器进程。没有自动回退到 stdio：bridge 是唯一路径，并且会自行恢复——共享守护进程在会话中途崩溃时，它会启动新的守护进程并重新初始化会话；在 Serena 不可用期间，代码搜索 guard 不再阻止原生搜索。`stdio` 仍是需要严格进程隔离时的显式选择。Serena 会在下一次工具调用时自我修复语言服务器子进程；内存回收器是独立的，正常使用不必启用它。
 
 默认遥测设置为退出。设置 `telemetry: true` 后，下一次链接或更新会移除 OMA 的供应商退出条目，这可能重新启用依赖遥测的供应商功能。此设置控制供应商集成变更，不会改变 OMA 为自身记账而写入的会话成本文件。
 
