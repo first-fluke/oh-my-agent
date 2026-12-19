@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.5.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.2...web-v18.5.0) (2026-12-19)
+
+
+### Features
+
+* **serena:** trust all projects by default with an opt-out ([#1183](https://github.com/first-fluke/oh-my-agent/issues/1183)) ([29c6800](https://github.com/first-fluke/oh-my-agent/commit/29c6800bb4502d247482ff4e84ecb511ff944115))
+
 ## [18.4.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.1...web-v18.4.2) (2026-12-19)
 
 
