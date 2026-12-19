@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.7.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.4...cli-v27.7.0) (2026-12-19)
+
+
+### Features
+
+* **hooks:** report and update an oma CLI older than the project ([#1199](https://github.com/first-fluke/oh-my-agent/issues/1199)) ([2fbb239](https://github.com/first-fluke/oh-my-agent/commit/2fbb23950ab2cef0ee1d18f78572c4a67d92dd0f))
+
 ## [27.6.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.3...cli-v27.6.4) (2026-12-19)
 
 
