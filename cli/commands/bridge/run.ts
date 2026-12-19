@@ -1,5 +1,8 @@
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  clearCodeIntelligenceUnavailable,
+  recordCodeIntelligenceUnavailable,
+} from "../../../.agents/hooks/core/code-intelligence-unavailable.js";
+import { resolveProjectRoot as resolveHookProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   clearBridgeRuntimeListeners,
   runMcpHttpStdioBridge,
@@ -18,43 +21,19 @@ import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 
 export { validateSerenaConfigs };
 
-const CODE_INTELLIGENCE_UNAVAILABLE_REL = join(
-  ".agents",
-  "state",
-  "code-intelligence-unavailable.json",
-);
-
-function recordSerenaUnavailable(root: string): void {
-  try {
-    const markerPath = join(root, CODE_INTELLIGENCE_UNAVAILABLE_REL);
-    mkdirSync(dirname(markerPath), { recursive: true });
-    writeFileSync(
-      markerPath,
-      `${JSON.stringify(
-        {
-          provider: "serena",
-          reason: "daemon_unavailable",
-          recordedAt: Date.now(),
-        },
-        null,
-        2,
-      )}\n`,
-      "utf-8",
-    );
-  } catch {
-    // Best-effort fail-open marker for code-intelligence guard.
-  }
+/**
+ * Record "Serena is not there" in the shape the PreToolUse guard reads, so the
+ * guard stops blocking native search instead of sending the agent to tools
+ * that cannot answer. The writer and schema are the hooks' own module — one
+ * definition, not two copies kept in step by hand.
+ */
+function markSerenaUnavailable(root: string, reason: string): void {
+  recordCodeIntelligenceUnavailable(root, "serena", reason);
 }
 
+/** Clear only Serena's entry; other providers' entries stay. */
 function clearSerenaUnavailable(root: string): void {
-  try {
-    const markerPath = join(root, CODE_INTELLIGENCE_UNAVAILABLE_REL);
-    if (existsSync(markerPath)) {
-      rmSync(markerPath, { force: true });
-    }
-  } catch {
-    // Best-effort marker cleanup.
-  }
+  clearCodeIntelligenceUnavailable(root, "serena");
 }
 
 export interface BridgeOptions {
@@ -77,6 +56,13 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   const context = omaSerenaContext(opts.context ?? "ide");
   const cwd = opts.cwd ?? process.cwd();
   const root = resolveProjectRoot(cwd);
+  /**
+   * Where the hooks read the unavailability marker. The hooks resolve their own
+   * project root (nearest OMA install, else the git root), which can differ
+   * from the daemon's root inside a monorepo — writing to the daemon root
+   * would leave the guard reading a file that does not exist.
+   */
+  const markerRoot = resolveHookProjectRoot(cwd);
   /** Set once this proxy is counted as a client, so exit knows to detach. */
   let attachedKey: string | null = null;
 
@@ -86,35 +72,50 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   // otherwise oma resolves the project's shared daemon and starts it on demand.
   const explicitUrl = mcpUrlArg || process.env.OMA_BRIDGE_URL;
   let mcpUrl: string;
+  let recoverTarget: ((error: Error) => Promise<string | null>) | undefined;
 
   if (explicitUrl) {
     mcpUrl = explicitUrl;
   } else {
     if (isUnservableProjectRoot(root)) {
+      markSerenaUnavailable(markerRoot, "unservable_project_root");
       throw new Error(
         `Shared Serena needs a project directory, but ${root} is outside any project. ` +
           "Start the session inside a repository (a directory with .git or .serena/project.yml).",
       );
     }
     const agentInterface = context === OMA_SERENA_CONTEXT ? "repl" : undefined;
-    const runtime = agentInterface ? prepareSerenaRuntime(root) : undefined;
+    let runtime: ReturnType<typeof prepareSerenaRuntime> | undefined;
+    if (agentInterface) {
+      try {
+        runtime = prepareSerenaRuntime(root);
+      } catch (error) {
+        // An unusable runtime (e.g. Serena older than v2) never reaches the
+        // daemon step, so this path has to record the marker itself.
+        markSerenaUnavailable(markerRoot, "runtime_prepare_failed");
+        throw error;
+      }
+    }
     const key = daemonKey(root, context, agentInterface);
-    const daemon = await ensureSerenaDaemon({
-      root,
-      context,
-      agentInterface,
-      runtimeRevision: runtime?.runtimeRevision,
-    });
+    /** Same project key and runtime revision for the first start and recovery. */
+    const acquire = () =>
+      ensureSerenaDaemon({
+        root,
+        context,
+        agentInterface,
+        runtimeRevision: runtime?.runtimeRevision,
+      });
+    const daemon = await acquire();
     if (!daemon) {
       detachClient(key);
-      recordSerenaUnavailable(root);
+      markSerenaUnavailable(markerRoot, "daemon_unavailable");
       throw new Error(
         `Shared Serena is unavailable for ${root}. Check 'oma doctor' and retry the MCP connection. ` +
           "Automatic stdio fallback is disabled because it duplicates the language-server stack under memory pressure. " +
           "Use serena.mode: stdio only when a dedicated server is intended.",
       );
     }
-    clearSerenaUnavailable(root);
+    clearSerenaUnavailable(markerRoot);
     console.error(
       daemon.recoveredFromPid !== undefined
         ? `[Bridge] Restarted unresponsive shared serena for ${root} (replaced pid ${daemon.recoveredFromPid}) on port ${daemon.port}`
@@ -124,6 +125,21 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     );
     mcpUrl = daemon.url;
     attachedKey = key;
+
+    // A shared daemon can die mid-session (crash, memory-pressure kill, a
+    // manual kill). Re-run the same ensure step instead of leaving every later
+    // call failing until the user reconnects the MCP server by hand.
+    recoverTarget = async () => {
+      const recovered = await acquire();
+      if (!recovered) {
+        detachClient(key);
+        return null;
+      }
+      console.error(
+        `[Bridge] Recovered shared serena for ${root} on port ${recovered.port}`,
+      );
+      return recovered.url;
+    };
 
     // The shared server survives this bridge. Keep its idle cleanup scheduled
     // even when every bridge process has exited.
@@ -148,6 +164,10 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
     initializeTimeoutMs: opts.initializeTimeoutMs,
     connectedMessage: `Connected to existing Serena server at ${mcpUrl}`,
     unreachableMessage: `No MCP server reachable at ${mcpUrl}. Retry the MCP connection when the server is available.`,
+    recoverTarget,
+    onRecoveryFailed: () =>
+      markSerenaUnavailable(markerRoot, "daemon_recovery_failed"),
+    onTargetRecovered: () => clearSerenaUnavailable(markerRoot),
     onCleanup: () => {
       if (attachedKey) detachClient(attachedKey);
     },
