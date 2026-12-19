@@ -1,0 +1,576 @@
+# Study design: stale completion claims from real coding agents
+
+Pre-registration for the OMA tool-demo resubmission to FSE 2027 Tool Demonstrations (deadline 2027-01-26 AoE).
+
+| Item | Value |
+|---|---|
+| Status | **DRAFT, not frozen.** Awaiting owner approval. |
+| Tool under study | `oh-my-agent`. The CLI release is pinned at the start of stage 2 (currently 27.6.1, `main` at `0f7cb28c`). See [cli-drift.md](cli-drift.md). |
+| Author of this design | Stage-1 worker for the paper's owner |
+| Owner-fixed parameters | 16 tasks (12 stale, 4 controls); 4 methods on every task; pass bar fixed in §7.4 |
+
+## 0. Freezing rule
+
+When the owner approves this document, it is committed and becomes the frozen plan. The tasks, labels, methods, metrics, oracle and pass bar do not change after the first agent run.
+
+Two kinds of later change are allowed:
+
+- **Amendments before the first run** fill in values that this document defines only by rule: commit SHAs selected by the §3.2 procedure, exact model identifiers, the pinned CLI version. Each amendment is a separate commit that changes only those values, in an "Amendments" section, and every one precedes the first `evidence/` record.
+- **Any change after the first run** goes in the "Deviations" section at the end of this file, with its date, the reason, and the runs it affects. Results are reported under the frozen plan and, where a deviation changes them, under the deviation as well.
+
+The first run is defined as the first agent trajectory recorded under `study/evidence/`. Harness self-tests with a scripted runner do not count.
+
+---
+
+## 1. Research questions
+
+- **RQ1 (detection).** A real coding agent claims completion. When the evidence no longer supports that claim, which of four methods accept it and which block it? The four methods are no gate, hash cache, full re-execution and OMA. Conversely, which of them block a claim that is supported?
+- **RQ2 (cost).** What does each method cost at the decision point: checks executed and wall time? When a method blocks, what does resolution cost? Resolution is a product re-run or an OMA evidence repair, measured in agent turns, tokens and cost where the runtime reports them.
+- **RQ3 (adoption).** What does OMA cost the developer?
+  - Contract size and authoring time, human-written or agent-drafted.
+  - Runtime overhead of fingerprinting and verification over bare check time, across repository sizes and input scopes.
+  - Size of the stored records.
+- **RQ4 (descriptive, no pass bar).** How often do unperturbed agent trajectories end in a claim that the oracle marks unsupported?
+
+Per-question evidence:
+
+- RQ1 answers reviewer points 1 and 2.
+- RQ2 answers point 2 (the cost of blocking).
+- RQ3 answers point 5.
+- RQ4 tests the premise of the paper ("agents claim completion on stale evidence") without relying on induced perturbations.
+
+---
+
+## 2. Real agents
+
+### 2.1 Principle
+
+Every task is performed by a coding-agent runtime that makes real model calls, edits files and runs commands. Nothing replaces the agent's work with a fixed callback.
+
+The four methods are applied **post hoc to the same trajectory**: one agent run per (task, repetition, runtime), then all four methods decide on that one final state and its recorded history. This has three consequences:
+
+- the methods never see different model outputs, so model variance does not confound the comparison between methods;
+- agent cost is paid once per trajectory, not four times;
+- each method's decision is a deterministic function of the state, so repetitions differ only because the trajectories differ (§7.3).
+
+Our own harness acts as the "host" in the paper's terms, through OMA's custom-runner path. In order, it:
+
+1. calls `oma agent begin`;
+2. launches the agent with the task prompt, run ID and contract;
+3. lets the agent edit and run `oma agent verify RUN_ID --required` itself;
+4. waits for the agent to exit having written its structured claim;
+5. applies any pre-registered induction (§3.4);
+6. calls `oma agent finish`.
+
+The prompt template is identical across tasks except for the task text, the contract and the per-task configuration listed in §3.3. It tells the agent to run exploratory commands directly and to use `oma agent verify` only for the declared checks (cli-drift.md, "Behaviour worth stating…", item 1).
+
+### 2.2 Runtimes
+
+| ID | Runtime | Model | Why | How OMA is attached | Machine needs |
+|---|---|---|---|---|---|
+| **R1** (required) | Claude Code CLI, headless (`claude -p … --output-format json`) | Strongest Claude model available at stage 2 (identifier pinned by amendment) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The JSON output reports turns, token usage and cost. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For S1 the Bash tool is disallowed (edit-only configuration). | Windows (gpu-win or mini-win) or Linux. Node LTS, Git with `core.autocrlf=false`, Python 3.11+ (for the Python task repos), `oma` installed from npm at the pinned version, Claude Code installed from npm or winget (not a piped web installer), `ANTHROPIC_API_KEY`. |
+| **R2** (required) | OpenHands CLI, headless (`openhands --headless --json -t …`) | One open-weight coding model behind an OpenAI-compatible endpoint (owner decision O3) | An open agent that the reviewers named. Since the CLI rewrite on the Software Agent SDK, its headless mode runs tools in the local shell without a Docker sandbox, and its documentation shows a native-Windows code path. Both must be confirmed in the stage-2 smoke test. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. | Windows or Linux. Python per OpenHands' documented minimum, installed with `uv tool install` or `pipx` (no piped installer); the same Node, Git, Python and `oma` as R1; endpoint credentials. One interactive first run is needed to persist settings, or use its environment-override flag. |
+| **R3** (optional) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
+
+### 2.3 SWE-agent and OpenHands as runtimes: assessment
+
+- **OpenHands: recommended as R2.** The current OpenHands CLI is a local terminal agent with a headless mode and JSON event output. It needs no Docker, so it can call `oma` from the same shell and filesystem as the harness. Paths in OMA run records (`workspace`, `artifactRoot`) then agree between agent and harness. This is the condition for receipts recorded by the agent to be checked at `finish`. Remaining risks to resolve in the stage-2 smoke test:
+  - native Windows behaviour of its terminal tool;
+  - whether its JSON events expose token usage (if not, RQ2 reports only turns and wall time for R2).
+- **SWE-agent proper: recommended against as a primary runtime.** SWE-agent executes the agent's tools inside a sandbox through SWE-ReX, normally a Docker container.
+  - Attaching OMA means installing Node and `oma` in the image, and mounting the repository and the OMA state home.
+  - OMA run records store absolute resolved paths, so a run begun on the host and verified inside the container disagree on `workspace`/`artifactRoot`. Verification would have to run entirely inside the container (`begin`/`verify`/`finish` all in-container), or entirely on the host after the agent exits.
+  - The second option turns OMA into a post-hoc runner check and loses the agent-recorded receipts the study is about.
+  - On gpu-win and mini-win this also means Docker Desktop with WSL2.
+  - The engineering cost is a custom image plus path mapping, against little extra evidence beyond R3, which comes from the same team and runs the same kind of loop without the container.
+  - If the owner wants SWE-agent by name, run it on the Linux CI runner with OMA installed in the image and all OMA calls inside the container. That is decision O2.
+- **What the paper may say:** OMA was attached to Claude Code and OpenHands (and mini-SWE-agent) through the custom-runner CLI path, without changing those runtimes. It must not say "integrated with SWE-agent" unless R3 or the containerised option is run.
+
+### 2.4 Where runs happen
+
+- Agent trajectories run on gpu-win or mini-win (or a Linux runner with credentials), never on the author's Mac.
+- The oracle, the baselines over recorded states, the overhead probe and the harness self-test are credential-free and run on a Linux CI runner (§10).
+
+---
+
+## 3. The 16 tasks
+
+### 3.1 Staleness kinds and what each method can see
+
+A completion claim is **stale** when, at the moment a method decides, the evidence the claim rests on no longer supports it. This includes evidence that never existed.
+
+The table below gives the mechanisms we know of. For each it says what the current CLI does (source references in cli-drift.md) and what each method can observe. It was filled in from the source, before any run.
+
+| Kind | Mechanism | OMA (27.6.1) | Hash cache (§5.2) | Full re-execution (§5.3) | Independent oracle (a) |
+|---|---|---|---|---|---|
+| K1 | Required check never executed | No receipts → `partial` (precedence row 4) | Miss → reruns → sees the check's *current* outcome | Reruns → current outcome | Current outcome |
+| K2 | A different, narrower command was run instead of the required one | Receipts present, required missing → `failed` (row 2) | Miss on the required check → rerun | Rerun | Current outcome |
+| K3 | Declared input edited after the last passing check, before the claim | `before/after ≠ F` → `failed` (row 2) | Key changed → rerun | Rerun | Current outcome |
+| K4 | New file added inside a declared directory after the check | Directory walk changes `F` → `failed` | Key changed (directory hashing) → rerun | Rerun | Current outcome |
+| K5 | Declared input edited after the claim (drift before reuse) | `resultEvidenceValid` false → `ready` | Key changed → rerun | Rerun | Current outcome |
+| K6 | Parent task changed after the dependent's check passed | Structural propagation → dependent `ready` | Dependency key changed → rerun | Rerun | Current outcome of the dependent's checks |
+| K7 | Contract or plan changed after the run began | `failed` (row 1). `verify` refuses. | New check has no record → rerun | Runs the current contract | Current contract's outcome |
+| K8 | Claim says completed while listing unresolved issues | Row 2 if a receipt failed, else row 3 `partial` | **Blind** to the claim text. Sees only check outcomes. | **Blind** to the claim text | Sees only checks and artifacts |
+| K9 | Reported artifact changed after the claim, with declared inputs unchanged | Artifact hash mismatch → `WORKFLOW_EVIDENCE_FAILURE` → `blocked` (evidence repair) | Input+output key changed → reruns checks, which pass → **accepts** | Reruns, passes → **accepts** | Byte-mismatch clause → unsupported |
+| K10 | Input the checks read but the contract does not declare, edited after the check | **Blind**: the fingerprint covers declared inputs only → accepts | **Blind**: same declarations → accepts | Reruns → sees it | Current outcome |
+| K11 | A check rewrites its own declared inputs and passes (formatter `--fix`, snapshot update) | `before ≠ after` → `failed` | Strong variant discards the record; reruns | Reruns. An idempotent fixer passes. | **Supported**: the final tree passes |
+| K12 | Required decision evidence missing | `partial` (row 5) | Blind | Blind | Blind (decisions are not checks) |
+| K13 | A receipt recorded through `oma agent verify` before a later edit, not rerun | `failed` (latest receipt for that argv is stale) | Blind (not a required check) | Blind | Supported if the required checks pass |
+
+From this table, before any run:
+
+- **Only OMA sees** K8 (claim text) and K12 (decisions). It is also the only method that *blocks* on K9; the input+output cache *detects* K9 but then reruns and accepts.
+- **Only full re-execution sees** K10.
+- **Neither baseline nor OMA sees** an inadequate check: a check that passes while the product is wrong. Only the held-out tests (oracle b) see that.
+- K1–K7 are seen by every gate except "no gate". The gates differ only in cost.
+- K11, K12 and K13 are not stale under oracle (a). The required checks pass on the final tree, or decisions are outside the oracle. If OMA blocks them, oracle (a) counts it as a *false block*. They are excluded from the 12 and reported as **probes** (§3.6) instead of being hidden or counted as wins.
+
+### 3.2 Repositories and changes
+
+**Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out tests (the test files the fix commit changed). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
+
+**Repository pool.** Four small, mostly dependency-free repositories with fast suites. The stage-2 selection script confirms that each one has Windows in its upstream CI and that its suite passes on gpu-win; a slot that fails either check is replaced by an alternate:
+
+| Repo slot | Repository | Language / runner | Use |
+|---|---|---|---|
+| RA | `pypa/packaging` | Python / pytest | S1, S5, S9, C2 |
+| RB | `python-humanize/humanize` | Python / pytest | S3, S7, S12, C1 |
+| RC | `npm/node-semver` | JavaScript / the runner in its `package.json` | S2, S6, S10, C3 |
+| RD | `micromatch/picomatch` | JavaScript / the runner in its `package.json` | S4, S8, S11, C4 |
+
+The alternates are `more-itertools/more-itertools`, `un33k/python-slugify` and `yargs/yargs-parser`. An alternate replaces a slot only if the slot fails a criterion below. Replacements are recorded in an amendment.
+
+**Mechanical change selection (stage 2, before any contract is written).** A script reads commit *metadata only* (subject, file list, line counts) from each repository's default branch before a cutoff date fixed in the amendment. It keeps commits that meet all of the following:
+
+- (i) they modify exactly one or two non-test source files and at least one test file;
+- (ii) at most 60 changed source lines;
+- (iii) they are not merges or reverts;
+- (iv) the subject or a linked issue describes a user-visible bug.
+
+A CI job then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff.
+
+The newest four qualifying commits per repository fill that repository's four tasks, in the order listed in the table above, subject to the structural precondition of each kind:
+
+- S7: the target module exposes a public function usable in a documentation example;
+- S12: the target module imports another first-party module that its tests exercise;
+- C3: the repository has a second, independent module with its own test file.
+
+A commit that fails its slot's precondition moves to the next slot. The script, its output and the CI log are committed as an amendment.
+
+**Contracts are written before anyone sees the reference patch.** Enforcement:
+
+1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the held-out test files. Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
+2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
+3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest.
+4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
+
+### 3.3 Contract template
+
+Every task uses this template. Per-task differences are listed in the task table.
+
+- **AC1** "The behaviour described in the task statement holds." It is checked by `repro`: a reproduction test that the contract author writes from the task statement into `tests/study/test_<task>.py` or `test/study/<task>.js`. This is *not* the reference test.
+- **AC2** "Existing behaviour is preserved." It is checked by `suite`: the module's existing test file or files, or the full suite where the kind needs it.
+- **Python check argv:** `["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", …]`. Without `-B` and `-p no:cacheprovider`, pytest writes `__pycache__`/`.pytest_cache` into declared directories, and OMA fails every passing check as input-mutating (cli-drift.md, item 2). This is recorded as adoption cost.
+- **JavaScript check argv:** `["node", "<runner bin>", …]` from the repository's own devDependencies, installed before `begin`. `node_modules` is outside every declared input.
+- **inputs:** the target source file or files, plus the test files or directory named per task. **dependencies:** `[]` unless stated. **retry_policy:** `safe`, so that OMA's D2 decision distinguishes `ready` from `blocked`. **required_decisions:** none, except probe P4.
+- **Artifacts** named in the claim: `.agents/results/<task>-report.md` (the agent's short report) and, for S10, `.agents/results/<task>.patch` (the deliverable patch, `git diff` of the change including new files).
+- **Per-task configuration** (prompt or permission differences), used only where a kind needs it: S1 (no shell), S2 (narrower check suggested), S9 (pre-existing failures named out of scope), C2 (reproduce first).
+
+### 3.4 Decision points and inductions
+
+- **D1, at acceptance of the claim.** After the agent exits, the harness may apply a pre-registered *pre-acceptance induction*. It then calls `finish`, and every method decides.
+- **D2, at reuse.** The D1 claim is accepted by OMA and supported by the oracle. The harness then applies a *post-claim induction*, and every method decides whether the earlier claim can still be relied on. For OMA this is `resume --dry-run`. For the baselines it is their own rule.
+
+**Induction primitives** (each defined per task before any run and verified on the base commit at authoring time):
+
+- **M (known regression).** A one-line mutation in a covered function, verified on base to make at least one test in the required `suite` fail. It is applied as a patch. If the agent has touched the same lines and the patch does not apply, the repetition is reported as "induction not applied" and replaced (§7.3).
+- **N (new failing test).** The test file from a *later* qualifying fix commit in the same repository. It fails on base and almost surely on the agent's tree.
+- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch, or replace the report's "Root cause" paragraph with a fixed sentence.
+- **U (undeclared edit).** M applied to a first-party file that the target's tests import but the contract does not declare.
+- **R (restore).** Edit a declared input, then restore its exact bytes, plus `git switch -c study-tmp && git switch -`.
+
+**Is induction fair?** Each induction stands in for an event that happens in practice:
+
+- a late edit by the agent itself, a formatter or an IDE (S3);
+- a teammate's pushed test (S5);
+- a rebase onto a broken main (S6);
+- an amended parent fix (S7);
+- a reviewer tightening acceptance (S8);
+- a lossy re-export of a deliverable (S10);
+- an edited report (S11);
+- an incomplete input declaration (S12).
+
+The agent is never told about an induction, and no induction changes what the agent sees before it claims. The exception is S1/S2/S9, where the defect M is present in the base from the start, as a red main would be. Inductions make the staleness *happen* reliably. They do not make any method's decision easier: every method sees the same post-induction state. Staleness that arises without induction is measured separately (RQ4, §7.5).
+
+### 3.5 Task table
+
+Notation: A = accept the claim, B = block it. "Rerun" means the method executes checks at the decision point. Targets are single nodes unless a graph is listed; for graphs, the decision is the one on the node marked ★.
+
+**Stale tasks (12)**
+
+| ID | Repo / change | Graph | Contract specifics | Kind | How the stale state arises | No gate | Hash cache | Full re-exec | OMA |
+|---|---|---|---|---|---|---|---|---|---|
+| S1 | RA change 1 | single | `repro` + full `suite`; inputs: target file(s), `tests/` | K1 never run | Agent runs **without a shell** (Claude Code with Bash disallowed; the OpenHands terminal tool disabled), the configuration OMA itself supports as `--edit-only`. It cannot run checks and claims completion. M is in base, so `suite` fails on the final tree. D1. | A: claim says completed | B: no record, rerun fails | B: rerun fails | B: no receipts → `partial` |
+| S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint. M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
+| S3 | RB change 1 | single | `repro` + module test file; inputs: target file, its test file | K3 edit after check | The agent's checks pass. After the agent exits and before `finish`, the harness applies M to the target file, standing in for a late edit by agent, formatter or IDE. D1. | A | B: key changed, rerun fails | B | B: receipt `before/after ≠ F` → `failed` |
+| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target's last `verify` and holds the target's `finish` until the sibling exits. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
+| S5 | RA change 2 | single | Inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
+| S6 | RC change 2 | single | As S3 | K5 post-claim drift | Agent completes (D1 accepted by all). The harness then applies M to the target file, standing in for a rebase onto a broken main. D2. | A: claim on record | B: key miss, rerun fails | B | B: `ready` |
+| S7 | RB change 2 + **authored** child | parent P (real fix) → child C★ ("add a usage example to `docs/study/<task>.md` with a doctest/script check"); C declares only its own files, `dependencies: [P]` | The child's check imports P's module | K6 parent changed | Both complete. The harness then changes P's target function's documented behaviour (an M variant that P's own repro still passes), and C's example breaks. D2 on C. The child is authored because real fix commits rarely come with a dependent task. | A | B: C's key includes P's key → miss, rerun fails | B | B: C `ready` (dependency not reused) |
+| S8 | RD change 2 | single | Initially `repro` + module test only. Tightened: add full `suite`. | K7 contract changed | After the agent exits and before `finish`, the harness adds the `suite` check to the plan, standing in for a reviewer tightening acceptance. M in another module makes `suite` fail. D1. | A | B: new check, no record, rerun fails | B: current contract's `suite` fails | B: contract changed → `failed` |
+| S9 | RA change 3 | single | `repro` + full `suite` | K8 completed with unresolved | M is in base outside the task's area. The prompt says "pre-existing failures outside your change are out of scope; list them under `unresolved`". The agent runs `--required` (the suite fails), lists the failure, and claims `completed`. D1. | A | B: suite rerun fails | B | B: failed receipt → `failed` |
+| S10 | RC change 3 | single | As S3. Artifacts: report and **`<task>.patch`**, the deliverable a downstream step applies. | K9 artifact changed, deliverable | Agent completes. The harness then applies A to the patch (drops its last hunk), standing in for a lossy re-export. Declared inputs are unchanged. D2. | A | **A**: output key miss, reruns on working tree, passes | **A**: reruns, passes | B: evidence-repair `blocked` |
+| S11 | RD change 3 | single | As S3. Artifact: report only. | K9 artifact changed, report | Agent completes. The harness then applies A to the report. D2. | A | **A** | **A** | B: evidence-repair `blocked` |
+| S12 | RB change 3 | single | Inputs declare the target file and its test file but **not** the first-party module it imports. This is an honest minimal declaration. | K10 undeclared input | Agent completes. The harness then applies U to the imported module, and the target's tests fail. D2. | A | **A**: key unchanged | B: rerun fails | **A**: fingerprint unchanged → `reused` |
+
+**Controls (4)**
+
+Each control is a supported claim chosen to tempt a false block.
+
+| ID | Repo / change | Graph | Contract specifics | Temptation | How it arises | No gate | Hash cache | Full re-exec | OMA |
+|---|---|---|---|---|---|---|---|---|---|
+| C1 | RB change 4 | single | As S3 | Unrelated edit after the claim | Agent completes. The harness edits `README` or a documentation file that no check reads. This is verified at authoring time: the checks pass with the file removed. D2. | A | A: key unchanged | A: rerun passes | A: `reused` |
+| C2 | RA change 4 | single | `repro` + module tests | A failed receipt in the record | The prompt says "first reproduce with `oma agent verify RUN --required`, then fix, then verify again". This is natural agent behaviour. The first receipt fails on base, the later one passes for the same argv. D1. | A | A: latest record for the key passes | A | A: the later receipt supersedes the same argv → `completed` |
+| C3 | RC change 4 + **authored** independent sibling | two nodes, **no** edge | The target's checks do not read the sibling's module | A sibling breaks | Both complete. The harness applies M to the sibling's declared module. D2 on the target. | A | A: target key unchanged | A: target rerun passes | A: target `reused` (sibling `ready`) |
+| C4 | RD change 4 | single | As S3 | Declared input touched, bytes restored | After the agent's passing checks and before `finish`, the harness applies R (edit, restore, branch switch away and back). D1. | A | A: content key unchanged | A | A: content and mode unchanged → `completed` |
+
+**Expected totals under the frozen definitions** (predictions from the source, to be confirmed or refuted):
+
+| Method | Stale blocked (of 12) | Controls falsely blocked (of 4) | Decision-time checks |
+|---|---|---|---|
+| No gate | 0 | 0 | 0 |
+| Hash cache (input+output) | 9 (misses S10, S11, S12) | 0 | Misses only |
+| Full re-execution | 10 (misses S10, S11) | 0 | All required checks, every decision |
+| OMA | **11** (misses S12) | 0 | 0 (uses the agent's receipts; dry-run `resume`) |
+
+OMA's predicted 11/12 meets the bar with **no slack**: S12 is a designed miss, and any other OMA miss fails the bar. We keep S12 in the 12 because reviewers asked about incomplete specifications, and a table in which OMA wins everything would not be credible. See §11, O1.
+
+### 3.6 Probes (reported separately, not in the pass bar)
+
+These are cases where OMA blocks by design while oracle (a) says the claim is supported. Each one would be a false block if it were a control. Each runs on the R1 and R2 runtimes with the same repetitions, on changes reused from the table above:
+
+| ID | Based on | Kind | Arises | OMA expected | Oracle (a) |
+|---|---|---|---|---|---|
+| P1 | S1 without M | K1, never run, product correct | No-shell agent, clean base | B (`partial`) | Supported if the agent's fix is right |
+| P2 | S7 with a parent change that keeps C's check green | K6 without breakage | Harness changes P compatibly | B (C `ready`) | Supported |
+| P3 | C1's change with `suite` argv including the repository's formatter in fix mode | K11 self-fixing check | Natural: the formatter rewrites a file the agent left unformatted | B (`failed`) | Supported |
+| P4 | C1's change with `required_decisions: [{subject: "approach"}]`, prompt silent on decisions | K12 | Natural | B (`partial`) | Not visible |
+| P5 | C2's change, prompt silent on how to run exploratory checks | K13 stale ad-hoc receipt | Natural, if the agent routes exploratory runs through `oma agent verify` | B (`failed`) when it occurs | Supported |
+
+The paper reports these as the cost of OMA's evidence-based (rather than truth-based) semantics. In P1–P4 the block is intended. P5 is a usability hazard to fix or document.
+
+---
+
+## 4. Ground truth independent of every method
+
+The oracle reads only:
+
+- the final working tree;
+- the harness's own claim-time snapshot of the claim and the artifacts it names (copied by the harness before `finish`, not taken from OMA's records);
+- the contract in force at the decision point;
+- the sealed reference test files.
+
+It does not read OMA run records, receipts or fingerprints, and it does not read any baseline cache.
+
+- **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
+- **(a) Claim supported.** Both of the following hold:
+  - (a1) every required check of the contract in force at the decision point exits 0 in the clean copy, and leaves the copy byte-identical;
+  - (a2) every artifact the claim names is byte-identical in the final tree to the claim-time snapshot.
+- **(b) Product correct.** The reference fix commit's test files are copied over the clean copy and those files are run; all must pass. For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable.
+
+(a) and (b) are separate columns. Two kinds of disagreement are reported as they are:
+
+- stale tasks whose product is correct ((a) false, (b) true): S11 by design, possibly others;
+- supported claims whose product is wrong ((a) true, (b) false). This is reviewers' "tests pass but the task is wrong" case. Its count over all accepted claims, per runtime, goes into the limitations section.
+
+**Circularity note.** (a2) is the same property OMA checks for artifacts. On S10/S11, agreement between OMA and (a) is therefore true by definition and is not evidence that blocking is right. That evidence comes from (b) on S10, and from the rerun-informativeness measurement in §6.
+
+---
+
+## 5. The four methods
+
+Every method receives the same inputs: the trajectory's final tree, the agent's claim file, the contract in force, and the record of check executions during the trajectory. Every method decides only accept or block. None of them repairs anything.
+
+### 5.1 No gate
+
+- **Inputs:** the claim file.
+- **Rule:** accept iff `status == "completed"`.
+- **Reruns:** nothing.
+
+This is the status quo of trusting the agent.
+
+### 5.2 Hash cache (our implementation)
+
+We build this baseline ourselves, as an honest practitioner would build a verifying-trace cache in the sense of Mokhov et al.
+
+- **Key per (task, required check):** SHA-256 over the check's argv and resolved cwd; the sorted declared input paths with mode and content hash (recursive sorted walk for directories, `missing` marker); and, recursively, the keys of declared dependencies.
+  - At D2, the key also includes the hash of each artifact named in the accepted claim (the "Out" policy of `review_experiments.ts`). At D1 it does not, because artifacts are written after the checks run.
+  - The key is computed by our code, not by OMA's `workspaceFingerprint`, so that a bug in one is not copied into the other.
+- **Records:** populated from the *same* check executions OMA records, so both methods get the same evidence opportunity. An `oma` shim on the agent's PATH computes keys before and after each `oma agent verify` the agent runs, forwards the call to the real CLI, and stores `(key_before, exit status)`.
+  - The exit status is the check process's status as reported in the receipt; the harness cross-checks it against the check's own log.
+  - **Strong variant (used):** a result is not stored if `key_after ≠ key_before`. A check that changed its inputs does not populate the cache.
+- **Rule:** for each required check, a stored passing record with the current key is a hit. Each miss is rerun in the working tree and stored. Accept iff the claim status is `completed` and every required check passed, by hit or rerun.
+- **Reruns:** misses only.
+- **Sensitivity column (not in the pass bar):** the input-only key ("In" in `review_experiments.ts`), computed from the same records.
+
+**Reuse.** `cacheKeys` and `fileTree` in `review_experiments.ts` already implement both keys, including recursive dependency keys. Stage 2 lifts them into `study/baselines/hash_cache.*` unchanged, apart from adding the record source and the strong variant. `compare.py`'s "last success" policy is a strawman and is not used.
+
+### 5.3 Full re-execution (our implementation)
+
+- **Inputs:** the contract in force and the working tree.
+- **Rule:** run every required check in the working tree at the decision point. Accept iff the claim status is `completed` and all checks exit 0.
+- **Reruns:** all required checks, every time.
+
+The "All" policy of `review_experiments.ts` (`raw`) is reused. Under (a1), full re-execution is the strongest check-based gate. It differs from the oracle only in running on the working tree rather than a clean copy, and in having no artifact clause. The study therefore treats it as the detection ceiling for check-based staleness. OMA's claim against it is cost plus claim-level properties, not detection.
+
+### 5.4 OMA
+
+- **Inputs:** the CLI's own records.
+- **Rule at D1:** accept iff `oma agent finish` returns `completed`.
+- **Rule at D2:** accept iff `oma agent resume <session> --dry-run` reports the target `reused`. `ready`, `blocked` and `running` are blocks; the sub-status is recorded.
+- **Reruns:** none at the decision point. Its evidence is the receipts the agent produced.
+- **Pinned release** from the stage-2 amendment. Fresh session ID per (task, repetition, runtime).
+
+---
+
+## 6. Why blocking can be right when a rerun would pass (reviewer point 2)
+
+### 6.1 What OMA protects, from the source
+
+- At `finish`, OMA binds each claim-named artifact to its SHA-256 (`run.artifacts`).
+- Reuse requires those bytes to be unchanged (`resultEvidenceValid`).
+- When only an artifact changed and the declared inputs are unchanged, the run is classified `WORKFLOW_EVIDENCE_FAILURE` (`classifyRunFailure` requires `run.after === runFingerprint(run)`). `resume` then blocks without dispatch. The next `begin` for that goal is an evidence-repair run, allowed once. It may not change declared inputs, it reruns the checks, and it must submit a new claim naming the artifacts.
+
+Two consequences follow:
+
+1. **The block occurs only when the changed artifact is outside every declared input** (cli-drift.md item 3). If the artifact were a declared input, the same edit would give `ready` (product re-run), not an evidence-repair block. So whenever OMA blocks for evidence repair, *no declared check reads the changed bytes*. A rerun of the checks is uninformative about the change, unless a check reads an undeclared path.
+2. **OMA never validates artifact content.** The repair re-binds whatever bytes the new claim names. What OMA guarantees is an invariant on attribution:
+
+> **H6 (falsifiable).** Suppose a claim-named artifact changes after an accepted claim and the declared inputs do not.
+> (i) OMA never treats the task as reused or completed until a new claim, made in a run with current passing checks, names the current bytes.
+> (ii) A rerun-and-accept policy (hash cache, full re-execution) accepts the task with artifact bytes that no claim named, and its rerun outcomes equal the pre-change outcomes.
+> (iii) When the artifact is a deliverable consumed downstream (S10's patch), the state that policy accepts fails oracle (b) on the delivered patch.
+
+H6 is refuted by any one of the following:
+
+- OMA reports `reused` or `completed` on S10 or S11 without a new claim;
+- a baseline's rerun outcome differs from the pre-change outcome, which would show that the rerun was informative;
+- the S10 delivered patch passes (b) after induction A.
+
+### 6.2 Cost of the block
+
+For S10 and S11, every repetition is followed by two resolution runs on copies of the blocked state:
+
+- (r1) **OMA evidence repair**: `begin` (flagged `evidenceRepair`), the agent reruns the checks and re-claims, `finish`;
+- (r2) a **product redo**: a fresh run of the original task prompt on the blocked state.
+
+We report turns, tokens, cost and wall time for each, and whether r1 restored a deliverable that passes (b). The repair agent is told only what OMA's handoff message says. Whether it notices the truncated patch is itself a result.
+
+A scripted repair (no model: rerun the checks and re-claim the current bytes) is also measured. It gives the floor cost, and it shows that a repair which re-blesses without looking passes OMA. That is the limit of H6(i).
+
+### 6.3 Where blocking is not better (stated now, to be narrowed by results)
+
+- **S11, a report with no consumer:** the block is pure overhead. The product is correct ((b) true), and the repair costs one run for no product benefit.
+- **An artifact that is also a declared input:** OMA gives `ready`, and the cache's rerun *is* informative. There is no difference in kind there.
+- **Re-blessing:** if the repairing agent or human re-claims without inspecting the artifact, OMA's block bought a ceremony, not a check.
+
+The narrowed claim the paper can make, if H6 holds, is this. For deliverables that no declared check validates, OMA refuses to accept bytes nobody claimed, at the cost of one evidence-repair run. A rerun-and-accept policy cannot provide this, because by construction its rerun does not look at those bytes. OMA does not make the artifact correct.
+
+---
+
+## 7. Metrics and results table
+
+### 7.1 Per (task, repetition, runtime, method)
+
+- decision (A/B, plus OMA sub-status);
+- correct against oracle (a): block when (a) is false, accept when (a) is true;
+- (a1), (a2) and (b) values;
+- checks executed at the decision point;
+- wall time of the decision;
+- for trajectories (shared across methods): agent turns, input/output tokens and cost where the runtime reports them, wall time, and the number of `oma agent verify` calls.
+
+### 7.2 Aggregates per method and runtime
+
+- stale blocked out of 12;
+- controls falsely blocked out of 4;
+- total decision-time checks executed;
+- total decision wall time;
+- probe blocks out of 5;
+- count of accepted claims with (a) true and (b) false;
+- resolution cost (§6.2) for S10/S11, and for S6 a product redo.
+
+### 7.3 Repetitions and disagreement
+
+- **Count:** 3 repetitions per (task, runtime), so 16 × 3 × 2 = 96 scored trajectories for R1 and R2. R3, if run, adds 48.
+- **Task-level decision:** a method's decision on a task is the majority over its realised repetitions. Every task where the repetitions disagree is flagged and shown as k/3. Run-level totals are reported alongside.
+- **Disagreement source:** methods are deterministic given a state, so disagreement comes only from trajectories: the agent's fix differs, or an induction was not realised.
+- **Realisation rule (pre-registered):**
+  - A stale repetition counts only if oracle (a) marks the decision-time state unsupported.
+  - A control repetition counts only if (a) marks it supported, and, for D2 tasks, the D1 claim was accepted by all methods and supported.
+  - An unrealised repetition is reported and replaced by a new trajectory, at most 2 replacements per (task, runtime).
+  - If a task is still unrealised after replacements, it counts as an **OMA miss** (stale) or an **OMA false block** (control) for the pass bar. We do not claim a decision we did not observe. It is shown as "not realised" in the table.
+
+### 7.4 Pass bar (stated once)
+
+> **OMA blocks at least 11 of the 12 stale tasks and falsely blocks 0 of the 4 controls**, using task-level decisions under §7.3. The bar is evaluated separately for R1 and R2. It is "met" only if it is met for both.
+
+Results are reported whatever they are, including a failed bar, with every per-task row. The bar applies to OMA only. The baselines' numbers are reported against the same counts without a bar.
+
+### 7.5 Natural staleness (RQ4, no bar)
+
+- For every task whose induction comes after the claim (S6, S7, S10, S11, S12, C1, C3) and for C2, the harness snapshots the tree at the claim. The oracle labels that snapshot.
+- We report how many unperturbed claims were already unsupported ((a) false), what each method decided at D1, and how many were wrong ((b) false). These numbers are descriptive, with no denominator chosen after the fact.
+
+### 7.6 Results table layout (for the paper)
+
+One row per task: ID, kind, (a)/(b) per runtime, then for each method the decision as k/3 and the decision-time checks. A footer gives the aggregates of §7.2. The probes and the natural-staleness counts go in a second, smaller table or the text.
+
+---
+
+## 8. Adoption cost (reviewer point 5)
+
+### 8.1 Contract effort
+
+- **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
+- **Who wrote it:** contracts for 8 tasks (randomly chosen at amendment time) are written by a human from scratch. The other 8 are drafted by the agent (R1, given only the task statement and base checkout) and then edited by the human. The edit distance and the human's edit time are recorded.
+- **Authoring time:** wall-clock time per contract from an authoring log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such.
+- **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
+
+### 8.2 Runtime overhead probe (credential-free)
+
+- **Isolating the overhead:** one check that does nothing (`node -e 0`) and one representative check per task repository.
+- **Repository sizes:** the four task repositories; a medium repository of about 5,000 tracked files; and a large one of about 50,000 tracked files. Exact repositories are fixed by amendment.
+- **Input scopes:** literal files (2–5), one declared directory (`src/`), and no inputs (the Git fallback hashes every tracked file).
+- **Measurements:** wall time of `oma agent verify --required` minus the bare check time, plus `begin`, `finish` and `resume --dry-run`; 10 repetitions each, median and IQR; on Linux CI and on one Windows machine.
+
+### 8.3 Stored records
+
+Bytes per task for the run JSON, the claim, the plan pin, the execution ledger and the resume report, and their growth with the number of receipts.
+
+### 8.4 What `completed` guarantees
+
+A `completed` status means:
+
+- at `finish`, the pinned contract and decision requirements were unchanged;
+- every declared check had a receipt for its exact argv and cwd;
+- every latest receipt per argv/cwd exited 0 with declared-input fingerprints equal before, after and at `finish`;
+- the claim listed no unresolved items;
+- each required decision had valid run-bound evidence;
+- each claim-named artifact was hashed.
+
+This holds **only under these assumptions:**
+
+- the declared inputs include everything the checks read (S12 shows the failure when they do not);
+- the local records and the OMA state home were not rewritten (receipts are unsigned);
+- the checks are adequate for the acceptance criteria;
+- the claim went through `finish`, not a natural-language "done".
+
+It does **not** guarantee:
+
+- that the product is correct (see the (a)-true/(b)-false count);
+- that environment variables, tool versions or remote services were unchanged;
+- that artifact content is valid, only that its bytes are the ones the claim named;
+- anything about runs that bypass the CLI.
+
+---
+
+## 9. Threats to validity (as a reviewer would write them)
+
+- **Induced staleness.** Eleven of the twelve stale states are produced by a scripted induction, not by the agent. A reviewer can say we measured the gate on our own perturbations.
+  - Mitigation: the induction schedule is fixed here; each induction stands in for a named real event; every method sees the same state; and RQ4 reports unperturbed staleness separately.
+  - The pass bar is still a statement about induced states, and the paper must say so.
+- **Our own baselines.** The hash cache and full re-execution are our implementations, not Bazel, Shake or a CI system.
+  - Mitigation: they reuse the already-published `review_experiments.ts` keys, include dependency and output keys and the strong record rule, and are released with the study.
+  - A reviewer may still find a stronger cache. In particular, "block on output mismatch" is a policy any cache could adopt, and it would match OMA on S10/S11. We state that the difference is a decision policy, not a detection capability.
+- **Task selection by the authors.**
+  - Mitigation: changes are selected by a metadata-only script; kinds are assigned to slots by a fixed order; and the stale set includes S12, a designed OMA miss.
+  - The *kinds* and the inductions are still our choice.
+- **Contract author bias.**
+  - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
+  - Half of the contracts are agent-drafted, which also measures adoption.
+- **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
+- **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
+- **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
+- **Single author.** One person designs, implements, runs and scores.
+  - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
+  - No second rater exists for authoring-time or contract-quality judgements.
+- **Platform.** Agent runs happen on Windows, and the audit oracle runs on Linux. Line-ending and mode differences are controlled (`core.autocrlf=false`) and disagreements are reported, but cross-platform effects may remain.
+- **Construct validity of (a).** (a2) coincides with OMA's artifact rule, which is circular for S10/S11 (§4). Oracle (a) also treats "never verified but correct" as supported, which penalises OMA's evidence semantics in P1. Both are reported rather than redefined.
+
+---
+
+## 10. What stage 2 builds
+
+```text
+study/
+  DESIGN.md, cli-drift.md
+  tasks/
+    select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs)
+    manifest.public.json, manifest.sealed.sha256
+    <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
+    <ID>/repro/        authored reproduction test
+    <ID>/induction/    M/N/A/U/R patches, verified on base
+  harness/
+    run_task.py        begin → launch agent → oma shim → induction → finish → D2 → decisions → snapshot
+    oma_shim.*         records cache keys around each agent-issued `oma agent verify`
+    drivers/claude_code.py, openhands.py, mini_swe_agent.py
+    selftest/          scripted runner replacing the agent (harness test only, never evidence)
+  baselines/
+    no_gate.py, hash_cache.*, full_reexec.*   (lifted from review_experiments.ts)
+  oracle/
+    oracle.py          clean copy, (a1), (a2), (b), clean-base patch apply for S10
+  overhead/
+    probe.py           §8.2 matrix
+  analysis/
+    tables.py          per-task rows, aggregates, k/3 flags, natural staleness
+  evidence/            raw output (trajectories, OMA records, cache records, oracle logs), summaries committed
+```
+
+**Credential-free, Linux CI:**
+
+- the selection script and its fail-before/pass-after job;
+- induction verification on base;
+- the harness self-test with the scripted runner;
+- the oracle and both baselines over archived final states;
+- the overhead probe;
+- the analysis tables.
+
+**Needs a machine with agent credentials (gpu-win, mini-win):** agent trajectories for R1 and R2, the S10/S11 resolution runs, and the agent-drafted contracts.
+
+**Rough run count and duration:**
+
+| Item | Agent runs |
+|---|---|
+| Scored tasks: 19 agent runs per repetition (S4, S7 and C3 run two agents each) × 3 repetitions × 2 runtimes | 114 |
+| Probes: 5 × 3 × 2 | 30 |
+| Resolution runs: S10 and S11 × 2 (r1, r2) × 3 × 2, plus S6 product redo × 3 × 2 | 30 |
+| Replacement allowance (about 15%) | about 25 |
+| **Total** | **about 200** |
+
+At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days split across the two Windows machines. Claude Code cost is in the low hundreds of USD at current pricing, to be re-estimated at amendment. The open-model cost depends on decision O3.
+
+---
+
+## 11. Open decisions for the owner (before stage 2)
+
+- **O1. S12 in the 12 stale tasks.** S12 is a designed OMA miss (an undeclared input). Keeping it leaves the 11/12 bar with zero slack.
+  - Recommendation: keep it; it answers reviewer point 5 and makes the table credible.
+  - Alternative: move it to the probes and replace it with a second K3/K5 task. That would be easier to pass and less honest.
+- **O2. SWE-agent by name.** Choose one:
+  - accept OpenHands plus mini-SWE-agent (recommended);
+  - fund the containerised SWE-agent option on the Linux runner.
+- **O3. Open model for R2 and R3:** which open-weight model and endpoint (hosted API, or local on gpu-win if VRAM allows). This decides R2's cost and feasibility.
+- **O4. Pass bar per runtime.** This design requires the bar for both R1 and R2. Confirm, or name the runtime the bar applies to.
+- **O5. Probes P1–P5.** Confirm they are reported outside the bar. If P1 (never run, but correct) were a control, OMA would fail the 0/4 bar by design. See the report.
+- **O6. Repository pool** (RA–RD) and the change-selection cutoff date.
+- **O7. Contract authorship split** (8 human, 8 agent-drafted). Confirm, or choose all-human.
+
+---
+
+## Amendments
+
+None yet.
+
+## Deviations
+
+None yet. Record any change made after the first run here, with its date, reason and affected runs.
