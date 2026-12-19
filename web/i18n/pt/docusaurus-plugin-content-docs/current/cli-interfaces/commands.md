@@ -215,6 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | Instala as skills adicionadas nesta versão; sem esta opção, apenas as skills já instaladas são atualizadas. |
 | `--ci` | Executa em modo CI não interativo (ignora os prompts, saída em texto simples) |
 | `-y, --yes` | Ignora os prompts. O escopo dos vendors permanece inalterado: somente os diretórios existentes são atualizados, exceto com `--all` ou `--vendor`. |
+| `--allow-downgrade` | Substitui os assets instalados mais novos pela versão desta CLI mais antiga. Sem a opção, `oma update` primeiro atualiza a CLI e para, ou termina com um erro e o comando a executar, sem gravar assets (no modo interativo pode perguntar). |
 | `--all` | Cria ou atualiza todos os vendors compatíveis no nível do projeto. |
 | `--vendor <vendors>` | Cria ou atualiza vendors específicos. Aceita uma lista separada por vírgulas, como `claude,qwen`. |
 

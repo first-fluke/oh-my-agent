@@ -117,7 +117,7 @@ oma install --preset marketing --yes
 - `.claude/settings.json`에 아직 설정하지 않은 Claude Code 설정을 추가합니다. `skipDangerousModePermissionPrompt: true`, `effortLevel: high`, `cleanupPeriodDays: 180`과 함께 auto memory, adaptive thinking, 오류 보고, 내장 git 지침을 끄는 env 플래그가 포함됩니다. 이미 설정한 값은 그대로 유지됩니다.
 - **공동 작성자 트레일러**를 추가합니다. Claude Code의 커밋 attribution이 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`이 되고, PR에는 "Generated with oh-my-agent" 줄이 붙습니다. 끄려면 `scm.co_author.enabled: false`를 설정하세요.
 - 목록에 없는 `Co-authored-by` 주소를 거부하는 **commit-msg 가드**를 `.githooks/`에 설치하고, 다른 hook이 활성화되어 있지 않으면 `git config --local core.hooksPath .githooks`를 설정합니다. 사용하지 않으려면 `scm.co_author.enforce_hook: false`를 설정하세요.
-- `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent`를 실행합니다(`serena.auto_update: false`).
+- `oma update`는 백그라운드에서 `oma` CLI를 업데이트하고(멈추려면 `auto_update_cli: false` 또는 `OMA_SKIP_VERSION_CHECK=1`), `uv tool upgrade serena-agent`를 실행합니다(`serena.auto_update: false`). CLI가 프로젝트의 에셋보다 오래되었으면 `oma update`가 CLI를 업데이트한 뒤 멈추므로 다시 실행하면 됩니다. 업데이트할 수 없으면 아무것도 바꾸지 않고 종료합니다(`--allow-downgrade`로 무시할 수 있습니다).
 - Serena가 기본 `bridge` 모드일 때, 공유 Serena 서버를 처음 시작한 에이전트 세션이 **정리 타이머**를 등록합니다. 이 타이머는 유휴 상태인 공유 Serena 서버를 5분마다 중지합니다(launchd `dev.oma.serena-daemon-gc`, systemd 사용자 타이머 `oma-serena-daemon-gc.timer` 또는 Windows 예약 작업 `OMA Serena Daemon GC`). 공유 서버와 타이머를 건너뛰려면 `serena.mode: stdio`를 설정하세요. `oma uninstall`은 이 타이머를 제거하지 않습니다.
 - 비대화형 실행(`-y`, `OMA_YES=1`, `CI=true`)은 `--preset`으로 지정한 설치 프리셋(또는 기존 스킬 프리셋)을 사용하며, 생략하면 `All`을 사용합니다. `model_preset: auto`, 백엔드 언어 Python을 사용하고, `mcp.devtools_browsers`에 이미 브라우저가 들어 있지 않으면 브라우저 MCP를 선택하지 않습니다(Aside 설치 스크립트도 건너뜁니다).
 
@@ -579,7 +579,7 @@ agents:
 <details>
 <summary><strong>제대로 동작하는지 어떻게 알 수 있나요?</strong></summary>
 
-`oma doctor`는 설치된 스킬을 보여 주고, hook이 `oma`를 찾지 못하면 경고합니다. persistent workflow 중에는 `oma state list`가 활성 세션을, `oma state get <sid>`가 그 세션의 게이트 이벤트를 보여 줍니다.
+`oma doctor`는 설치된 스킬을 보여 주고, hook이 `oma`를 찾지 못하면 경고합니다. persistent workflow 중에는 `oma state list`가 활성 세션을, `oma state get <sid>`가 그 세션의 게이트 이벤트를 보여 줍니다. CLI가 프로젝트의 에셋보다 오래되었을 때도 경고합니다.
 
 </details>
 

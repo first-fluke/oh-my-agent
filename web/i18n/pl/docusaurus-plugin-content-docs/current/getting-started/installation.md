@@ -330,7 +330,7 @@ agents:
 | `providers` | map | Nie | Dostawcy możliwości: `code_intelligence` (`serena` albo `gortex`), `code_intelligence_guard` (`block` albo `off`), `docs` (`context7`), `web` (`native` albo `brave`) oraz `semantic_memory` (`agentmemory`, `honcho` albo `none`); ich sekcje poświadczeń (`brave`, `exa`, `honcho`); oraz nazwani dostawcy LLM, tacy jak `free` (brama FreeLLMAPI używana przez `model_preset: free`). Klucze API przechowuj w zmiennych środowiskowych. |
 | `date_format` | string | Nie | Format znacznika czasu (`ISO`, `US`, `EU`). Domyślnie: `ISO`. |
 | `timezone` | string | Nie | Identyfikator strefy czasowej (np. `Asia/Seoul`). Pominięte wartości używają strefy czasowej systemu hosta. |
-| `auto_update_cli` | boolean | Nie | Czy rutynowe sprawdzenia CLI mogą aktualizować je w tle. Domyślnie: `true` (wyłącz przez `false`). |
+| `auto_update_cli` | boolean | Nie | Czy rutynowe sprawdzenia CLI mogą aktualizować je w tle. Domyślnie: `true` (wyłącz przez `false`). Jeśli CLI jest starsze niż zasoby projektu, `oma update` najpierw aktualizuje CLI i prosi o ponowne uruchomienie; gdy się nie da, zatrzymuje się bez zmiany zasobów. |
 | `telemetry` | boolean | Nie | Zgoda na telemetrię dostawcy. Domyślnie: `false`. |
 | `agents` | map | Nie | Częściowe nadpisania per agent (tylko obiektowy `AgentSpec`). Są płytko scalane z domyślnymi wartościami presetu. |
 | `models` | map | Nie | Zdefiniowane przez użytkownika slugi modeli, wcześniej przechowywane w `models.yaml`. |

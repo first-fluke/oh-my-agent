@@ -94,7 +94,9 @@ const selfUpdateState = vi.hoisted(() => ({
     triggered: false,
     reason: "disabled",
   })),
-  getInstallationInfo: vi.fn<() => { updateCommand?: string }>(() => ({})),
+  getInstallationInfo: vi.fn<
+    () => { updateCommand?: string; updateMessage?: string }
+  >(() => ({})),
 }));
 
 const githubState = vi.hoisted(() => ({
@@ -296,11 +298,14 @@ vi.mock("../../state/runtime-migration.js", () => runtimeMigrationState);
 // Imports (after mocks)
 // ---------------------------------------------------------------------------
 
+import * as clack from "@clack/prompts";
 import {
   _resetInstallContext,
   setInstallContext,
 } from "../../platform/install-context.js";
 import { update } from "../update/run.js";
+
+const clackConfirm = vi.mocked(clack.confirm);
 
 // ---------------------------------------------------------------------------
 // Test helpers
@@ -955,13 +960,13 @@ describe("update --global: _install.json lifecycle", () => {
       "npm install -g oh-my-agent@latest",
     ],
   ])(
-    "names both versions and the newer CLI command before an older CLI replaces newer assets (%j)",
+    "names both versions and the newer CLI command when --allow-downgrade replaces newer assets (%j)",
     async (installation, command) => {
       manifestState.getLocalVersion.mockResolvedValue("8.2.0");
       selfUpdateState.getInstallationInfo.mockReturnValue(installation);
       const output = vi.spyOn(console, "log").mockImplementation(() => {});
 
-      await update({ global: true, ci: true });
+      await update({ global: true, ci: true, allowDowngrade: true });
 
       expect(output.mock.calls.flat().join("\n")).toContain(
         `Installed assets are 8.2.0, newer than this CLI (8.1.0). This run replaces them with 8.1.0. To keep the newer assets, stop and use a newer CLI: \`${command}\``,
@@ -969,6 +974,201 @@ describe("update --global: _install.json lifecycle", () => {
       expect(tarballState.downloadAndExtract).toHaveBeenCalledWith({
         version: "8.1.0",
       });
+      // The override replaces the guard, not the post-update self-update.
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  describe("an older CLI than the installed assets", () => {
+    function expectNothingWritten(): void {
+      expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+      expect(migrationState.migrateGlobalHome).not.toHaveBeenCalled();
+      expect(lockState.acquireLock).not.toHaveBeenCalled();
+      expect(migrationsState.runMigrationsWithStatus).not.toHaveBeenCalled();
+      expect(migrationsState.runMigrations).not.toHaveBeenCalled();
+      expect(runtimeMigrationState.migrateRuntimeState).not.toHaveBeenCalled();
+      expect(linkState.link).not.toHaveBeenCalled();
+      expect(manifestState.setNeedsReconcile).not.toHaveBeenCalled();
+    }
+
+    beforeEach(() => {
+      manifestState.getLocalVersion.mockResolvedValue("8.2.0");
+    });
+
+    it("updates the CLI first, writes no assets and asks for a second run", async () => {
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: true,
+        latest: "8.2.0",
+      });
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledTimes(1);
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: true }),
+      );
+      expectNothingWritten();
+      const text = output.mock.calls.flat().join("\n");
+      expect(text).toContain(
+        "Installed assets are 8.2.0, newer than this CLI (8.1.0).",
+      );
+      expect(text).toContain("Run `oma update` again with the new CLI.");
+    });
+
+    it("stops without writing and names the command when auto_update_cli is off", async () => {
+      configState.loadOmaConfig.mockReturnValue({
+        language: "en",
+        model_preset: "claude",
+        auto_update_cli: false,
+      });
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: false,
+        reason: "disabled",
+      });
+      selfUpdateState.getInstallationInfo.mockReturnValue({
+        updateCommand: "bun add -g oh-my-agent@latest",
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(update({ global: true, ci: true })).rejects.toThrow(
+        /auto_update_cli: false.*bun add -g oh-my-agent@latest.*--allow-downgrade/,
+      );
+
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false }),
+      );
+      expectNothingWritten();
+    });
+
+    it.each([
+      ["update-failed"],
+      ["spawn-failed"],
+      ["fetch-failed"],
+      ["path-conflict"],
+    ] as const)(
+      "stops without writing when the CLI update ends as %s",
+      async (reason) => {
+        selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+          triggered: reason !== "fetch-failed",
+          reason,
+        });
+        vi.spyOn(console, "error").mockImplementation(() => {});
+
+        await expect(update({ global: true, ci: true })).rejects.toThrow(
+          new RegExp(`${reason}.*--allow-downgrade`),
+        );
+
+        expectNothingWritten();
+      },
+    );
+
+    it("tells a version-manager install to update by hand", async () => {
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: false,
+        reason: "non-upgradable",
+      });
+      selfUpdateState.getInstallationInfo.mockReturnValue({
+        updateMessage: "Cannot tell how this copy was installed.",
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(update({ global: true, ci: true })).rejects.toThrow(
+        /Cannot tell how this copy was installed\..*npx oh-my-agent@latest update/,
+      );
+
+      expectNothingWritten();
+    });
+
+    it("does not treat a registry release older than the assets as a fix", async () => {
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: true,
+        latest: "8.1.5",
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(update({ global: true, ci: true })).rejects.toThrow(
+        /--allow-downgrade/,
+      );
+
+      expectNothingWritten();
+    });
+
+    it("never downgrades in a non-interactive run without the flag", async () => {
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: false,
+        reason: "disabled",
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(
+        update({ global: true, ci: true, yes: true }),
+      ).rejects.toThrow();
+
+      expect(clackConfirm).not.toHaveBeenCalled();
+      expectNothingWritten();
+    });
+
+    it("asks an interactive run before replacing the assets and stops on no", async () => {
+      delete process.env.CI;
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: false,
+        reason: "disabled",
+      });
+      clackConfirm.mockResolvedValueOnce(false);
+      const exitCode = process.exitCode;
+
+      try {
+        await update({ global: true });
+
+        expect(clackConfirm).toHaveBeenCalledTimes(1);
+        expect(process.exitCode).toBe(1);
+        expectNothingWritten();
+      } finally {
+        process.exitCode = exitCode;
+      }
+    });
+
+    it("applies to a newer install-record schema at the same version", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      fs.writeFileSync(
+        path.join(tmpDir, ".agents", "skills", "_version.json"),
+        `${JSON.stringify({ version: "8.1.0", mode: "global", schemaVersion: 3 })}\n`,
+      );
+      selfUpdateState.maybeSelfUpdate.mockResolvedValue({
+        triggered: false,
+        reason: "up-to-date",
+        latest: "8.1.0",
+      });
+      vi.spyOn(console, "error").mockImplementation(() => {});
+
+      await expect(update({ global: true, ci: true })).rejects.toThrow(
+        /schemaVersion 3.*--allow-downgrade/,
+      );
+
+      expectNothingWritten();
+    });
+  });
+
+  it.each([
+    ["equal", "8.1.0"],
+    ["older than the CLI", "8.0.0"],
+  ])(
+    "behaves as before when the installed assets are %s",
+    async (_label, installed) => {
+      manifestState.getLocalVersion.mockResolvedValue(installed);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true, force: true });
+
+      // Only the existing post-update self-update runs, after reconciliation.
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledTimes(1);
+      expect(linkState.link.mock.invocationCallOrder[0]).toBeLessThan(
+        selfUpdateState.maybeSelfUpdate.mock.invocationCallOrder[0] ?? Infinity,
+      );
+      expect(output.mock.calls.flat().join("\n")).not.toContain(
+        "newer than this CLI",
+      );
     },
   );
 

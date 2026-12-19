@@ -218,6 +218,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | Install skills that are new in this release; without it, the saved install preset decides (`all` keeps new skills, the curated role bundles do not), otherwise only skills already installed are refreshed. |
 | `--ci` | Run in non-interactive CI mode (skip prompts, plain text output) |
 | `-y, --yes` | Skip prompts. Vendor scope is unchanged: only existing vendor directories are updated unless `--all` or `--vendor` is provided. |
+| `--allow-downgrade` | Replace newer installed assets with this older CLI's release. Without it, `oma update` first updates the CLI and stops, or exits with an error and the command to run, without writing any assets (an interactive run may ask instead). |
 | `--all` | Create/update all supported project-scoped vendors. |
 | `--vendor <vendors>` | Create/update specific vendors. Accepts a comma-separated list such as `claude,qwen`. |
 | `--preset <name>` | Install preset to re-apply and persist (`all`, `engineer`, `researcher`, or `marketing`). Without it, the saved `preset:` decides the new-skill policy. Also accepted as `oma update mcp --preset <name>`, where it re-applies the bundle's browser seed. |

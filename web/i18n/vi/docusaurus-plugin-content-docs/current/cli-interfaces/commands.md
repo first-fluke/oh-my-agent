@@ -204,6 +204,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | Cài đặt các skill mới có trong bản phát hành này; nếu không có flag này, chỉ làm mới các skill đã cài. |
 | `--ci` | Chạy ở chế độ CI không tương tác (bỏ qua prompt, đầu ra văn bản thuần) |
 | `-y, --yes` | Bỏ qua prompt. Phạm vi vendor không đổi: chỉ các thư mục vendor đã tồn tại được cập nhật, trừ khi truyền `--all` hoặc `--vendor`. |
+| `--allow-downgrade` | Thay các asset đã cài mới hơn bằng bản phát hành của CLI cũ này. Nếu không có cờ này, `oma update` trước tiên cập nhật CLI rồi dừng, hoặc thoát với lỗi và lệnh cần chạy mà không ghi asset (chế độ tương tác có thể hỏi xác nhận thay vào đó). |
 | `--all` | Tạo/cập nhật mọi vendor được hỗ trợ ở phạm vi project. |
 | `--vendor <vendors>` | Tạo/cập nhật các vendor cụ thể. Nhận danh sách phân tách bằng dấu phẩy, chẳng hạn `claude,qwen`. |
 

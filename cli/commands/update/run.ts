@@ -58,9 +58,11 @@ import {
   getNeedsReconcile,
   hasInstalledProject,
   readSkillDescription,
+  readVersionSchemaVersion,
   saveLocalVersion,
   setNeedsReconcile,
   snapshotArtifacts,
+  VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
@@ -278,6 +280,93 @@ async function prepareSharedMemory(root: string, ui: UpdateUI): Promise<void> {
   );
 }
 
+type OlderCliOutcome = "proceed" | "stop";
+
+/**
+ * The running CLI is older than the assets recorded in `_version.json` (or the
+ * record uses a newer schema than this CLI writes). Decided before any asset,
+ * migration or state is written, because assets follow the CLI: continuing
+ * would replace newer assets with this release.
+ *
+ * 1. `auto_update_cli` allows it: upgrade the CLI and stop; the next run, with
+ *    the new CLI, updates the assets.
+ * 2. Otherwise stop with the command for this install method. An interactive
+ *    run may confirm the downgrade instead; a non-interactive one never does
+ *    without `--allow-downgrade`.
+ */
+async function resolveOlderCli(
+  installRoot: string,
+  installed: string | null,
+  ui: UpdateUI,
+  nonInteractive: boolean,
+  ci: boolean,
+): Promise<OlderCliOutcome> {
+  if (!installed) return "proceed";
+  const cliVersion = resolveReleaseVersion();
+  const schemaVersion = readVersionSchemaVersion(installRoot);
+  const olderVersion = isOutdated(cliVersion, installed);
+  const olderSchema = schemaVersion > VERSION_FILE_SCHEMA_VERSION;
+  if (!olderVersion && !olderSchema) return "proceed";
+
+  const found = olderVersion
+    ? `Installed assets are ${installed}, newer than this CLI (${cliVersion}).`
+    : `The install record at ${installRoot} uses schemaVersion ${schemaVersion}, newer than this CLI (${cliVersion}) supports (${VERSION_FILE_SCHEMA_VERSION}).`;
+
+  const cli = await maybeSelfUpdate({
+    currentVersion: pkg.version,
+    enabled: resolveAutoUpdateCli(installRoot),
+    onSpawnStart: (msg) => ui.note(msg, "CLI update"),
+    onNotice: (msg) => ui.note(msg, "CLI update"),
+  });
+  const upgraded =
+    cli.triggered &&
+    cli.reason === undefined &&
+    // A registry release older than the assets cannot fix a newer record.
+    !(cli.latest && olderVersion && isOutdated(cli.latest, installed));
+  if (upgraded) {
+    ui.note(
+      `${found} The CLI was updated${cli.latest ? ` to ${cli.latest}` : ""}. No assets were changed. Run \`oma update\` again with the new CLI.`,
+      "Older CLI",
+    );
+    ui.outro("CLI updated; run `oma update` again to update the assets.");
+    return "stop";
+  }
+
+  const info = getInstallationInfo();
+  const newerCli = info.updateCommand ?? `npx ${PACKAGE_NAME}@latest update`;
+  const why =
+    cli.reason === "disabled"
+      ? "Automatic CLI update is off (auto_update_cli: false)."
+      : cli.reason === "skipped-env"
+        ? "Automatic CLI update is skipped (OMA_SKIP_VERSION_CHECK or development mode)."
+        : cli.reason === "up-to-date"
+          ? `The newest published CLI${cli.latest ? ` (${cli.latest})` : ""} is not newer than the installed assets.`
+          : cli.reason === "non-upgradable"
+            ? "This installation cannot be updated automatically."
+            : cli.reason
+              ? `The CLI could not be updated (${cli.reason}).`
+              : "The CLI could not be updated.";
+  const hint = info.updateCommand
+    ? `Update it with: ${info.updateCommand}`
+    : `${info.updateMessage ?? "Update the CLI with the command you used to install it."} Or run: ${newerCli}`;
+  const message = `${found} Updating would replace them with ${cliVersion}, so nothing was changed. ${why} ${hint}. To downgrade on purpose, run \`oma update --allow-downgrade\`.`;
+
+  if (!nonInteractive) {
+    const confirmed = await p.confirm({
+      message: `${found} ${why} Replace them with ${cliVersion}?`,
+      initialValue: false,
+    });
+    if (!p.isCancel(confirmed) && confirmed) return "proceed";
+    ui.logError(message);
+    process.exitCode = 1;
+    return "stop";
+  }
+  ui.logError(message);
+  if (ci) throw new Error(message);
+  process.exitCode = 1;
+  return "stop";
+}
+
 export async function update(options: UpdateOptions = {}): Promise<void> {
   const { force = false, ci = false, yes = false } = options;
   const nonInteractive =
@@ -303,6 +392,23 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
     throw new Error(
       `Unknown install preset ${JSON.stringify(requestedPreset)}. Choose one of: all, engineer, researcher, marketing`,
     );
+  }
+
+  // Before the first write (global home migration, lock, migrations, copy).
+  // The record is read once here and reused below; only a global-home
+  // migration can change it in between, so that mode reads it again.
+  const installedVersion = await getLocalVersion(installRoot);
+  if (
+    !options.allowDowngrade &&
+    (await resolveOlderCli(
+      installRoot,
+      installedVersion,
+      ui,
+      nonInteractive,
+      ci,
+    )) === "stop"
+  ) {
+    return;
   }
 
   if (mode === "global") {
@@ -363,7 +469,8 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
 
   try {
     if (mode === "global") createGlobalSkillDiscoveryLinks(installRoot);
-    const localVersion = await getLocalVersion(cwd);
+    const localVersion =
+      mode === "global" ? await getLocalVersion(cwd) : installedVersion;
     const hasExistingInstall = hasInstalledProject(cwd);
     const targetState = classifyUpdateTarget(localVersion, hasExistingInstall);
 

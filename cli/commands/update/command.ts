@@ -20,6 +20,10 @@ export function registerUpdate(program: Command): void {
     )
     .option("--ci", "Run in non-interactive CI mode (skip prompts)")
     .option("-y, --yes", "Skip prompts")
+    .option(
+      "--allow-downgrade",
+      "Replace newer installed assets with this older CLI's release",
+    )
     .option("--all", "Create/update all supported project-scoped vendors")
     .option(
       "--vendor <vendors>",
@@ -37,6 +41,7 @@ export function registerUpdate(program: Command): void {
           withNewSkills?: boolean;
           ci?: boolean;
           yes?: boolean;
+          allowDowngrade?: boolean;
           all?: boolean;
           vendor?: string;
           preset?: string;
@@ -47,6 +52,7 @@ export function registerUpdate(program: Command): void {
             withNewSkills: options.withNewSkills,
             ci: options.ci,
             yes: options.yes,
+            allowDowngrade: options.allowDowngrade,
             global: globalFlag,
             all: options.all,
             vendor: options.vendor,

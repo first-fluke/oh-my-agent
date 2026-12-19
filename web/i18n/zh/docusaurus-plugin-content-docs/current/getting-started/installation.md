@@ -330,7 +330,7 @@ agents:
 | `providers` | map | 否 | 能力提供商：`code_intelligence`（`serena` 或 `gortex`）、`code_intelligence_guard`（`block` 或 `off`）、`docs`（`context7`）、`web`（`native` 或 `brave`）和 `semantic_memory`（`agentmemory`、`honcho` 或 `none`）；对应的凭据章节（`brave`、`exa`、`honcho`）；以及具名 LLM 提供商，如 `free`（`model_preset: free` 使用的 FreeLLMAPI 网关）。请把 API 密钥保留在环境变量中。 |
 | `date_format` | string | 否 | 时间戳格式（`ISO`、`US`、`EU`）。默认值：`ISO`。 |
 | `timezone` | string | 否 | 时区标识符（例如 `Asia/Seoul`）。省略时使用主机系统时区。 |
-| `auto_update_cli` | boolean | 否 | 是否允许例行 CLI 检查在后台更新。默认值：`true`（使用 `false` 退出）。 |
+| `auto_update_cli` | boolean | 否 | 是否允许例行 CLI 检查在后台更新。默认值：`true`（使用 `false` 退出）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并请你再运行一次；若无法更新，则在不更改资源的情况下停止。 |
 | `telemetry` | boolean | 否 | 是否加入供应商遥测。默认值：`false`。 |
 | `agents` | map | 否 | 按智能体进行的部分覆盖（仅对象形式的 `AgentSpec`）。在预设默认值之上进行浅合并。 |
 | `models` | map | 否 | 用户定义的模型 slug，过去保存在 `models.yaml` 中。 |

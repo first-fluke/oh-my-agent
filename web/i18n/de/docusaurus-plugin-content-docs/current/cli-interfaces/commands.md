@@ -204,6 +204,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 | `--with-new-skills` | In dieser Version neue Skills installieren; ohne das Flag werden nur bereits installierte Skills aktualisiert. |
 | `--ci` | Nicht-interaktiven CI-Modus ausführen (Nachfragen überspringen, Klartextausgabe) |
 | `-y, --yes` | Nachfragen überspringen. Der Vendor-Geltungsbereich bleibt unverändert: Nur vorhandene Vendor-Verzeichnisse werden aktualisiert, sofern nicht `--all` oder `--vendor` angegeben ist. |
+| `--allow-downgrade` | Ersetzt neuere installierte Assets durch das Release dieser älteren CLI. Ohne das Flag aktualisiert `oma update` zuerst die CLI und hält an, oder endet mit einem Fehler und dem auszuführenden Befehl, ohne Assets zu schreiben (interaktiv kann stattdessen nachgefragt werden). |
 | `--all` | Alle unterstützten projektbezogenen Vendors erstellen oder aktualisieren. |
 | `--vendor <vendors>` | Bestimmte Vendors erstellen oder aktualisieren. Akzeptiert eine durch Kommas getrennte Liste wie `claude,qwen`. |
 
