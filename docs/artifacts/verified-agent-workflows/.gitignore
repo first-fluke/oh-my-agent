@@ -23,3 +23,7 @@ evidence/*
 !evidence/review-baseline-commands.json
 !evidence/review-execution.txt
 !evidence/regression-tests.txt
+!study/
+study/*
+!study/DESIGN.md
+!study/cli-drift.md
