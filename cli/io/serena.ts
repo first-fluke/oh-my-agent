@@ -54,20 +54,36 @@ const SERENA_TRUSTED_PROJECTS_KEY = "trusted_project_path_patterns";
 export const SERENA_TRUST_ALL_PROJECTS_PATTERN = "**";
 
 /**
- * Smallest config a machine without `serena_config.yml` can start Serena with.
+ * Create `serena_config.yml` the way Serena itself does: a copy of its own
+ * template.
  *
- * Serena generates that file itself on its first start, from a template whose
- * `trusted_project_path_patterns` is empty — so the brand-new install it was
- * written for would run every project untrusted until the next `oma install`
- * or `oma update`. OMA therefore seeds the file first, with only the two keys
- * Serena needs: the trust patterns, and `projects` (Serena refuses to load a
- * config without it). Every other setting stays Serena's own default, and its
- * first start rewrites the file as its full commented config.
+ * Serena's template is what a new user is meant to start from — today it sets
+ * `agent_interface: REPL`, and a later release may set more. A hand-written
+ * file would not do: `from_config_file` fills every key missing from the file
+ * with the dataclass default, which is the backward-compatibility value for
+ * existing users, and then re-saves the file with those values.
+ *
+ * Returns false, writing nothing, when the template cannot be located — Serena
+ * is not installed yet, or its layout changed.
  */
-const SERENA_TRUST_SEED_CONFIG = `${SERENA_TRUSTED_PROJECTS_KEY}:
-- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"
-projects: []
-`;
+function seedSerenaConfigFromTemplate(path: string): boolean {
+  const pkg = ensureSerenaAdapter(true).package;
+  const template = pkg
+    ? join(pkg, "resources", "serena_config.template.yml")
+    : undefined;
+  if (!template || !existsSync(template)) return false;
+
+  try {
+    const content = readFileSync(template, "utf-8");
+    mkdirSync(dirname(path), { recursive: true });
+    // Serena restricts this file to the owner on load because it holds its
+    // auth secret; create it that way rather than widening it in between.
+    writeFileSync(path, content, { mode: 0o600 });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 /** Serena tools that belong to its memory/onboarding state plane. */
 export const SERENA_STATE_TOOLS = [
@@ -335,8 +351,9 @@ export function readSerenaTrustedProjectPatterns():
  * Upstream default is "no projects trusted". OMA relies on project-level
  * `ls_specific_settings` (Dart SDK/lazy analysis), so we opt projects in by
  * default with `trusted_project_path_patterns: ["**"]`. When Serena has not
- * written its config yet, the minimal {@link SERENA_TRUST_SEED_CONFIG} is
- * created so the first server start already sees the trust patterns.
+ * written its config yet, the file is created from Serena's own template
+ * ({@link seedSerenaConfigFromTemplate}) so the first server start already
+ * sees the trust patterns.
  *
  * Security note: trusting a project also allows project `activation_command`.
  * Users can opt out with `serena.trust_all_projects: false` in oma-config.yaml.
@@ -346,17 +363,13 @@ export function ensureSerenaTrustedProjectPatterns(): {
   status: SerenaTrustedProjectsState | "opted-out";
 } {
   const path = serenaConfigPath();
-  if (!existsSync(path)) {
-    try {
-      mkdirSync(dirname(path), { recursive: true });
-      // Serena restricts this file to the owner on load because it holds its
-      // auth secret; create it that way rather than widening it in between.
-      writeFileSync(path, SERENA_TRUST_SEED_CONFIG, { mode: 0o600 });
-      return { changed: true, status: "trusted-by-oma" };
-    } catch {
-      // Nothing was written; the next install, update, or session retries.
-      return { changed: false, status: "missing-config" };
-    }
+  // A machine that has never started Serena has no config to edit, and Serena
+  // would create one from its template on first start with no project trusted.
+  // Creating it first, from that same template, lets the trust edit below land
+  // before the first server reads the file. Nothing is invented when the
+  // template is unavailable; the next install, update, or session retries.
+  if (!existsSync(path) && !seedSerenaConfigFromTemplate(path)) {
+    return { changed: false, status: "missing-config" };
   }
 
   try {

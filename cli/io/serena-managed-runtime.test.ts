@@ -36,6 +36,14 @@ vi.mock("../utils/config.js", () => ({
 }));
 let root: string;
 let sdk: string;
+let serenaPackage: string;
+/** Shaped like Serena's shipped template: REPL for new users, nothing trusted. */
+const TEMPLATE_YML =
+  "# Serena configuration\nagent_interface: REPL\ntrusted_project_path_patterns: []\nprojects: []\n";
+const SEEDED_YML = TEMPLATE_YML.replace(
+  "trusted_project_path_patterns: []",
+  'trusted_project_path_patterns:\n- "**"',
+);
 const ready = {
   status: "ready" as const,
   version: "2.1.0",
@@ -52,8 +60,17 @@ beforeEach(() => {
     join(root, ".serena/project.yml"),
     "language_servers: [dart]\n",
   );
+  serenaPackage = join(root, "serena-package");
+  mkdirSync(join(serenaPackage, "resources"), { recursive: true });
+  writeFileSync(
+    join(serenaPackage, "resources", "serena_config.template.yml"),
+    TEMPLATE_YML,
+  );
   vi.stubEnv("SERENA_HOME", join(root, "serena-home"));
-  vi.mocked(ensureSerenaAdapter).mockReturnValue(ready);
+  vi.mocked(ensureSerenaAdapter).mockReturnValue({
+    ...ready,
+    package: serenaPackage,
+  });
   vi.mocked(loadSerenaConfig).mockReturnValue({
     mode: "bridge",
     autoUpdate: true,
@@ -82,15 +99,25 @@ it("repairs the global answer limit before preparing the adapter", () => {
   expect(ensureSerenaDefaultMaxAnswerChars).toHaveBeenCalledOnce();
 });
 
-it("trusts all projects before the server starts on a machine without a Serena config", () => {
+it("creates the config from Serena's own template before the server starts", () => {
   const config = join(root, "serena-home", "serena_config.yml");
   expect(existsSync(config)).toBe(false);
 
   prepareSerenaRuntime(root);
 
   const written = readFileSync(config, "utf8");
-  expect(written).toContain('trusted_project_path_patterns:\n- "**"');
-  expect(written).toContain("projects: []");
+  expect(written).toBe(SEEDED_YML);
+  expect(written).toContain("agent_interface: REPL");
+});
+
+it("writes no config when Serena's template cannot be found", () => {
+  vi.mocked(ensureSerenaAdapter).mockReturnValue(ready);
+
+  prepareSerenaRuntime(root);
+
+  expect(existsSync(join(root, "serena-home", "serena_config.yml"))).toBe(
+    false,
+  );
 });
 
 it("leaves trust alone when serena.trust_all_projects is false", () => {

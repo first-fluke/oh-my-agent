@@ -22,6 +22,7 @@ import {
   SERENA_STATE_TOOLS,
   unregisterSerenaProject,
 } from "./serena.js";
+import { ensureSerenaAdapter } from "./serena-adapter.js";
 
 // Use platform-resolved paths so assertions match what production resolve() returns.
 const MY_PROJECT = resolve("/my/project");
@@ -29,6 +30,20 @@ const OTHER_PROJECT = resolve("/other/project");
 /** Matches the mocked node:os homedir() below. */
 const HOME_DIR = resolve("/mock/home");
 const HARD_EXCLUSIONS = `excluded_tools:\n${SERENA_STATE_TOOLS.map((tool) => `- ${tool}`).join("\n")}\n`;
+/** Stand-in for the installed serena package the adapter reports. */
+const SERENA_PACKAGE = "/mock/serena";
+const SERENA_TEMPLATE_PATH = join(
+  SERENA_PACKAGE,
+  "resources",
+  "serena_config.template.yml",
+);
+/** Shaped like Serena's shipped template: REPL for new users, nothing trusted. */
+const SERENA_TEMPLATE_YML =
+  "# Serena configuration\nagent_interface: REPL\ntrusted_project_path_patterns: []\nprojects: []\n";
+const SEEDED_YML = SERENA_TEMPLATE_YML.replace(
+  "trusted_project_path_patterns: []",
+  'trusted_project_path_patterns:\n- "**"',
+);
 
 // Mock fs
 const mockFs = vi.hoisted(() => ({
@@ -600,9 +615,16 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
     });
   });
 
-  it("seeds a minimal config when Serena has not written one yet", () => {
+  it("creates the config from Serena's own template, then edits only trust", () => {
     const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
-    mockFs.existsSync.mockReturnValue(false);
+    vi.mocked(ensureSerenaAdapter).mockReturnValue({
+      status: "ready",
+      package: SERENA_PACKAGE,
+    });
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === SERENA_TEMPLATE_PATH,
+    );
+    mockFs.readFileSync.mockReturnValue(SERENA_TEMPLATE_YML);
 
     expect(ensureSerenaTrustedProjectPatterns()).toEqual({
       changed: true,
@@ -611,15 +633,54 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
     expect(mockFs.mkdirSync).toHaveBeenCalledWith(join(HOME_DIR, ".serena"), {
       recursive: true,
     });
-    const [writtenPath, written] = mockFs.writeFileSync.mock.calls.at(-1) ?? [];
-    expect(writtenPath).toBe(configPath);
-    expect(written).toContain('trusted_project_path_patterns:\n- "**"');
-    // Serena refuses to load a config without a `projects` key.
-    expect(written).toContain("projects: []");
+    // Created as Serena's template, readable by its owner only.
+    expect(mockFs.writeFileSync.mock.calls.at(0)).toEqual([
+      configPath,
+      SERENA_TEMPLATE_YML,
+      { mode: 0o600 },
+    ]);
+    // Every other template value survives; a hand-written file would make
+    // Serena fill the gaps with its legacy defaults (agent_interface: TOOLS).
+    const written = mockFs.writeFileSync.mock.calls.at(-1)?.[1] as string;
+    expect(written).toBe(SEEDED_YML);
+    expect(written).toContain("agent_interface: REPL");
   });
 
-  it("reports missing-config when the seed cannot be written", () => {
+  it("writes nothing when the adapter cannot name the serena package", () => {
+    vi.mocked(ensureSerenaAdapter).mockReturnValue({ status: "unavailable" });
     mockFs.existsSync.mockReturnValue(false);
+
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: false,
+      status: "missing-config",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+    expect(mockFs.mkdirSync).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing when the package has no config template", () => {
+    vi.mocked(ensureSerenaAdapter).mockReturnValue({
+      status: "ready",
+      package: SERENA_PACKAGE,
+    });
+    mockFs.existsSync.mockReturnValue(false);
+
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: false,
+      status: "missing-config",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it("reports missing-config when the template cannot be written", () => {
+    vi.mocked(ensureSerenaAdapter).mockReturnValue({
+      status: "ready",
+      package: SERENA_PACKAGE,
+    });
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === SERENA_TEMPLATE_PATH,
+    );
+    mockFs.readFileSync.mockReturnValue(SERENA_TEMPLATE_YML);
     // One-shot: beforeEach clears calls, not implementations, so a permanent
     // throw here would leak into every later test in this file.
     mockFs.mkdirSync.mockImplementationOnce(() => {
@@ -634,7 +695,14 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
   });
 
   it("creates no config when ensureSerenaProject is told not to trust", () => {
-    mockFs.existsSync.mockReturnValue(false);
+    vi.mocked(ensureSerenaAdapter).mockReturnValue({
+      status: "ready",
+      package: SERENA_PACKAGE,
+    });
+    mockFs.existsSync.mockImplementation(
+      (p: string) => String(p) === SERENA_TEMPLATE_PATH,
+    );
+    mockFs.readFileSync.mockReturnValue(SERENA_TEMPLATE_YML);
 
     const result = ensureSerenaProject(MY_PROJECT, ["typescript"], {
       trustAllProjects: false,
