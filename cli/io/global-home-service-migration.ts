@@ -29,10 +29,22 @@ export interface GlobalServiceMigrationResult {
   deferred: string[];
 }
 
+export type GlobalServiceMigrationArea =
+  "serena" | "vault" | "schedule" | "backup";
+
 export interface GlobalServiceMigrationOptions {
   homeDir: string;
   destinationHome: string;
   dryRun?: boolean;
+  /** Restrict the run to these areas; every area runs by default. */
+  areas?: readonly GlobalServiceMigrationArea[];
+  /**
+   * The caller already established, under the registry lock, that the legacy
+   * Serena registry has no live daemon and no live client. Skips the
+   * process-table scan, which otherwise defers forever for anyone who always
+   * has a bridge open. Registry liveness is still re-checked under the lock.
+   */
+  serenaRegistryVerifiedIdle?: boolean;
   /** Test seams: inspection never signals or mutates a running process. */
   isProcessAlive?: (pid: number) => boolean;
   listProcesses?: () => string;
@@ -101,6 +113,9 @@ export async function migrateGlobalServices(
   const backup = join(home, ".agents", "backup");
   const receipts = join(destination, "state", "migrations");
   const isAlive = options.isProcessAlive ?? alive;
+  const areas = new Set<GlobalServiceMigrationArea>(
+    options.areas ?? ["serena", "vault", "schedule", "backup"],
+  );
   const sourceKey = createHash("sha256")
     .update(home)
     .digest("hex")
@@ -482,7 +497,7 @@ export async function migrateGlobalServices(
       release = lock.release;
     }
     const safeConfig = existsSync(config) && sourceSafe(config);
-    if (safeConfig && !completed("serena")) {
+    if (areas.has("serena") && safeConfig && !completed("serena")) {
       const before = counts();
       let releaseSerena: (() => void) | undefined;
       try {
@@ -494,17 +509,19 @@ export async function migrateGlobalServices(
         } else {
           let busy =
             !!options.dryRun && lockActive(join(config, "serena-daemons.lock"));
-          try {
-            // An old daemon may write its log before registering its PID.
-            // Ambiguous command-line matches defer while the startup lock is held.
-            busy ||= hasProcess(
-              /(?:serena\S*\s+start-mcp-server\b.*--transport(?:\s+|=)streamable-http\b|(?:oma|cli\.[cm]?[jt]s)\b.*\bbridge\b)/,
-            );
-          } catch (error) {
-            busy = true;
-            result.deferred.push(
-              `Cannot inspect legacy Serena processes: ${String(error)}`,
-            );
+          if (!options.serenaRegistryVerifiedIdle) {
+            try {
+              // An old daemon may write its log before registering its PID.
+              // Ambiguous command-line matches defer while the startup lock is held.
+              busy ||= hasProcess(
+                /(?:serena\S*\s+start-mcp-server\b.*--transport(?:\s+|=)streamable-http\b|(?:oma|cli\.[cm]?[jt]s)\b.*\bbridge\b)/,
+              );
+            } catch (error) {
+              busy = true;
+              result.deferred.push(
+                `Cannot inspect legacy Serena processes: ${String(error)}`,
+              );
+            }
           }
           const registry = join(config, "serena-daemons.json");
           if (existsSync(registry)) {
@@ -574,7 +591,12 @@ export async function migrateGlobalServices(
     }
 
     const vault = join(config, "vault-index.json");
-    if (safeConfig && existsSync(vault) && !completed("vault")) {
+    if (
+      areas.has("vault") &&
+      safeConfig &&
+      existsSync(vault) &&
+      !completed("vault")
+    ) {
       const before = counts();
       const target = join(destination, "state", "vault-index.json");
       let releaseVault: (() => void) | undefined;
@@ -647,6 +669,7 @@ export async function migrateGlobalServices(
     }
 
     if (
+      areas.has("schedule") &&
       existsSync(schedule) &&
       sourceSafe(schedule) &&
       !completed("schedule")
@@ -717,7 +740,12 @@ export async function migrateGlobalServices(
       }
     }
 
-    if (existsSync(backup) && sourceSafe(backup) && !completed("backup")) {
+    if (
+      areas.has("backup") &&
+      existsSync(backup) &&
+      sourceSafe(backup) &&
+      !completed("backup")
+    ) {
       const before = counts();
       copyTree(backup, join(destination, "backup"));
       finish("backup", before);
