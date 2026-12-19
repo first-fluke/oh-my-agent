@@ -1,7 +1,14 @@
 import type { Command } from "commander";
 import { VENDORS } from "../../constants/vendors.js";
+import pkg from "../../package.json";
 import { runAction } from "../../utils/cli-framework.js";
 import { extractSessionId } from "./adapters.js";
+import {
+  BACKGROUND_UPDATE_COMMAND,
+  detectCliVersionGap,
+  maybeStartBackgroundCliUpdate,
+  runBackgroundCliUpdate,
+} from "./cli-version.js";
 import { shouldDispatchHookDelivery } from "./dedup.js";
 import { runHookDispatch } from "./dispatch.js";
 import { shouldYieldToHostRegistration } from "./foreign-host.js";
@@ -166,6 +173,17 @@ export function registerHook(program: Command): void {
 
         const sid = extractSessionId(vendor, rawStdin);
 
+        // The routing tables are embedded in this CLI, so a CLI older than
+        // the project skips what the project expects. One file read; the
+        // updater loads only when the CLI is older, and is never awaited.
+        const cliVersionGap = detectCliVersionGap({
+          cwd,
+          cliVersion: pkg.version,
+        });
+        const cliUpdateStarted =
+          cliVersionGap !== null &&
+          (await maybeStartBackgroundCliUpdate(cliVersionGap)) === "started";
+
         const req: HookRequest = {
           vendor,
           nativeEvent,
@@ -173,6 +191,7 @@ export function registerHook(program: Command): void {
           rawStdin,
           cwd,
           sid,
+          ...(cliVersionGap ? { cliVersionGap, cliUpdateStarted } : {}),
         };
 
         try {
@@ -188,6 +207,18 @@ export function registerHook(program: Command): void {
           );
         }
         // Always exit 0 (process.exitCode default is 0).
+      }),
+    );
+
+  // Internal: the detached child `oma hook` starts when the CLI is older than
+  // the project. Runs only the CLI self-update, never the asset update.
+  program
+    .command(BACKGROUND_UPDATE_COMMAND, { hidden: true })
+    .description("Internal: background CLI self-update started by oma hook")
+    .requiredOption("--project <dir>", "Project root that requested it")
+    .action(
+      runAction(async (options) => {
+        await runBackgroundCliUpdate(String(options.project), pkg.version);
       }),
     );
 

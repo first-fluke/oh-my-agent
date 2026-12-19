@@ -22,7 +22,7 @@ Các mặc định được chọn để dự án đầu tiên có thể sử d�
 | Web search | `native` | Search dùng kênh web native của runtime trừ khi chọn provider khác. | `providers.web` |
 | Documentation provider | `context7` | Tra cứu documentation dùng Context7 khi skill yêu cầu. | `providers.docs` |
 | Telemetry | tắt | OMA ghi thiết lập opt-out của vendor khi linking. | `telemetry: true` |
-| CLI auto-update | bật | CLI kiểm tra cập nhật trừ khi tắt. | `auto_update_cli: false` |
+| CLI auto-update | bật | CLI kiểm tra cập nhật trừ khi tắt. Khi asset của dự án mới hơn CLI, hook báo cho agent và chỉ cập nhật CLI ở chế độ nền. | `auto_update_cli: false` |
 | Định dạng ngày | `ISO` | Ngày dùng định dạng kiểu ISO khi project không đặt format. | `date_format: US` hoặc `EU` |
 | Múi giờ | múi giờ hệ thống | Thời gian lập lịch và báo cáo theo host khi bỏ qua `timezone`. | `timezone: Australia/Sydney` (hoặc tên IANA khác) |
 | Serena transport | `bridge` | Các session dùng chung một Serena server theo project. Bridge là đường đi duy nhất: nó tự khởi động lại daemon chết giữa session, và không có fallback tự động sang stdio. | `serena.mode: stdio` |

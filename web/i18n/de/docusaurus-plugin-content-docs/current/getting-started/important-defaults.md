@@ -22,7 +22,7 @@ Die Standardwerte machen ein neues Projekt sofort nutzbar und bewahren zugleich 
 | Websuche | `native` | Die Suche verwendet den nativen Web-Kanal der Laufzeit, sofern kein Provider ausgewählt ist. | `providers.web` |
 | Dokumentations-Provider | `context7` | Für von einem Skill angeforderte Dokumentationsabfragen wird der Context7-Provider verwendet. | `providers.docs` |
 | Telemetrie | deaktiviert | OMA schreibt beim Verknüpfen Opt-out-Einstellungen für die Vendors. | `telemetry: true` |
-| Automatische CLI-Updates | aktiviert | Die CLI prüft auf Updates, sofern dies nicht deaktiviert wurde. | `auto_update_cli: false` |
+| Automatische CLI-Updates | aktiviert | Die CLI prüft auf Updates, sofern dies nicht deaktiviert wurde. Sind die Projekt-Assets neuer als die CLI, melden Hooks das dem Agenten und aktualisieren nur die CLI im Hintergrund. | `auto_update_cli: false` |
 | Datumsformat | `ISO` | Ohne projektspezifisches Format werden Datumsangaben im ISO-Stil ausgegeben. | `date_format: US` oder `EU` |
 | Zeitzone | Systemzeitzone | Geplante und gemeldete Zeiten folgen dem Host, wenn `timezone` fehlt. | `timezone: Australia/Sydney` (oder ein anderer IANA-Name) |
 | Serena-Transport | `bridge` | Sitzungen teilen sich einen Serena-Server pro Projekt. Die Bridge ist der einzige Weg: Sie startet einen mitten in der Sitzung gestorbenen Daemon selbst neu, und es gibt keinen automatischen stdio-Fallback. | `serena.mode: stdio` |

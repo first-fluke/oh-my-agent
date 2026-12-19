@@ -67,6 +67,7 @@ import { withSelectedHookMemory } from "../../state/hook-memory.js";
 import type { VendorType } from "../../types/vendors.js";
 import { withQwenHookEvents } from "../../vendors/qwen/hooks.js";
 import { nativeEventToKind, normalizeInput } from "./adapters.js";
+import { deliversPromptContext, takeCliVersionNotice } from "./cli-version.js";
 import { coreHookVendor, renderCopilotHookResult } from "./copilot.js";
 import * as diagnosticFeedback from "./diagnostic-feedback.js";
 import { resolveHookConfig } from "./hook-config.js";
@@ -423,6 +424,20 @@ export function renderHookResult(
   }
 }
 
+/** Put the CLI version notice ahead of a prompt chain's context. */
+function withCliNotice(
+  result: HandlerResult | null,
+  notice: string | null,
+): HandlerResult | null {
+  if (!notice) return result;
+  if (!result) return { type: "context", additionalContext: notice };
+  if (result.type !== "context") return result;
+  return {
+    type: "context",
+    additionalContext: `${notice}\n\n${result.additionalContext}`,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // runHookDispatch — central dispatch entry point called by `oma hook run`.
 // ---------------------------------------------------------------------------
@@ -457,17 +472,31 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
   // and read here agree. State files and config resolve under this root.
   const projectRoot = resolveProjectRoot(input.cwd || cwd);
 
+  // A CLI older than the project: tell the agent once per session, through
+  // the same context channel the prompt handlers use.
+  const cliNotice =
+    req.cliVersionGap && deliversPromptContext(vendor, kind, nativeEvent)
+      ? takeCliVersionNotice(req.cliVersionGap, {
+          sid,
+          autoUpdate: req.cliUpdateStarted ? "started" : "pending",
+        })
+      : null;
+
   const chain = resolveChain(vendor, nativeEvent);
-  if (chain.length === 0) {
+  if (chain.length === 0 && !cliNotice) {
     return { output: "" };
   }
 
-  const result = await runConfiguredHookChain(chain, input, {
-    vendor: handlerVendor,
-    ...(handlerVendor !== vendor ? { host: vendor } : {}),
-    cwd: projectRoot,
-    sid,
-  });
+  const chainResult =
+    chain.length === 0
+      ? null
+      : await runConfiguredHookChain(chain, input, {
+          vendor: handlerVendor,
+          ...(handlerVendor !== vendor ? { host: vendor } : {}),
+          cwd: projectRoot,
+          sid,
+        });
+  const result = withCliNotice(chainResult, cliNotice);
   if (result && vendor === "copilot") {
     return { output: renderCopilotHookResult(result, kind, nativeEvent) };
   }

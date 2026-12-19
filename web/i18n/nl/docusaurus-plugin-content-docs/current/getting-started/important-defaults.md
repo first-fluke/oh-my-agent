@@ -24,7 +24,7 @@ De standaardinstellingen maken een eerste project bruikbaar en houden configurat
 | Web search | `native` | Search gebruikt het native webkanaal van de runtime tenzij je een provider selecteert. | `providers.web` |
 | Documentatieprovider | `context7` | Documentatie wordt opgezocht via de Context7-provider wanneer een skill daar om vraagt. | `providers.docs` |
 | Telemetrie | uitgeschakeld | OMA schrijft opt-out-instellingen voor vendors tijdens het linken. | `telemetry: true` |
-| Automatische CLI-update | ingeschakeld | De CLI controleert op updates tenzij je dit uitschakelt. | `auto_update_cli: false` |
+| Automatische CLI-update | ingeschakeld | De CLI controleert op updates tenzij je dit uitschakelt. Zijn de projectassets nieuwer dan de CLI, dan melden hooks dat aan de agent en werken ze alleen de CLI op de achtergrond bij. | `auto_update_cli: false` |
 | Datumnotatie | `ISO` | Datums gebruiken ISO-notatie als het project geen formaat instelt. | `date_format: US` of `EU` |
 | Tijdzone | systeemtijdzone | Geplande en gerapporteerde tijden volgen de host wanneer `timezone` ontbreekt. | `timezone: Australia/Sydney` (of een andere IANA-naam) |
 | Serena-transport | `bridge` | Sessies delen één Serena-server per project. De bridge is het enige pad: hij start een daemon die midden in een sessie sterft zelf opnieuw op, en er is geen automatische stdio-fallback. | `serena.mode: stdio` |

@@ -1,0 +1,425 @@
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { isOutdated } from "../../io/self-update.js";
+import { VERSION_FILE_SCHEMA_VERSION } from "../../platform/manifest.js";
+import { acquireLock } from "../../utils/install-lock.js";
+import {
+  CLI_SUPPORTED_SCHEMA_VERSION,
+  type CliVersionGap,
+  deliversPromptContext,
+  detectCliVersionGap,
+  isVersionOlder,
+  maybeStartBackgroundCliUpdate,
+  NOTICE_INTERVAL_MS,
+  readUpdateOutcome,
+  runBackgroundCliUpdate,
+  takeCliVersionNotice,
+  UPDATE_ATTEMPT_INTERVAL_MS,
+} from "./cli-version.js";
+
+const mocks = vi.hoisted(() => ({
+  maybeSelfUpdate: vi.fn(),
+  getInstallationInfo: vi.fn(),
+  resolveAutoUpdateCli: vi.fn((_root: string) => true),
+}));
+
+vi.mock("../../io/self-update.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../io/self-update.js")>()),
+  maybeSelfUpdate: mocks.maybeSelfUpdate,
+  getInstallationInfo: mocks.getInstallationInfo,
+}));
+
+vi.mock("../../utils/config.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../utils/config.js")>()),
+  isAutoUpdateCliEnabled: mocks.resolveAutoUpdateCli,
+}));
+
+let root: string;
+
+function writeVersionFile(content: Record<string, unknown> | null): void {
+  mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+  if (content) {
+    writeFileSync(
+      join(root, ".agents", "skills", "_version.json"),
+      JSON.stringify(content),
+    );
+  }
+}
+
+function gap(overrides: Partial<CliVersionGap> = {}): CliVersionGap {
+  return {
+    projectRoot: root,
+    cliVersion: "1.0.0",
+    projectVersion: "2.0.0",
+    projectSchemaVersion: 2,
+    reason: "version",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), "oma-cli-version-"));
+  // A git root stops resolveProjectRoot from walking past the fixture.
+  mkdirSync(join(root, ".git"));
+  mocks.maybeSelfUpdate.mockReset();
+  mocks.getInstallationInfo.mockReset();
+  mocks.resolveAutoUpdateCli.mockReset();
+  mocks.resolveAutoUpdateCli.mockReturnValue(true);
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+describe("isVersionOlder", () => {
+  it("matches isOutdated from the self-update module", () => {
+    const pairs: [string, string][] = [
+      ["1.0.0", "1.0.0"],
+      ["1.0.0", "1.0.1"],
+      ["1.2.0", "1.1.9"],
+      ["2.0.0", "10.0.0"],
+      ["1.0.0-beta.1", "1.0.0"],
+      ["1.0.0", "not-a-version"],
+      ["27.6.3", "27.10.0"],
+    ];
+    for (const [a, b] of pairs) {
+      expect(isVersionOlder(a, b)).toBe(isOutdated(a, b));
+    }
+  });
+
+  it("mirrors the schemaVersion the manifest writer uses", () => {
+    expect(CLI_SUPPORTED_SCHEMA_VERSION).toBe(VERSION_FILE_SCHEMA_VERSION);
+  });
+});
+
+describe("detectCliVersionGap", () => {
+  const env = {} as NodeJS.ProcessEnv;
+
+  it("does nothing without an install marker", () => {
+    writeVersionFile(null);
+    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
+      null,
+    );
+  });
+
+  it("does nothing when the CLI equals the project", () => {
+    writeVersionFile({ version: "1.0.0", schemaVersion: 2 });
+    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
+      null,
+    );
+  });
+
+  it("does nothing when the CLI is newer than the project", () => {
+    writeVersionFile({ version: "1.0.0", schemaVersion: 2 });
+    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.4.0", env })).toBe(
+      null,
+    );
+  });
+
+  it("reports a CLI older than the project", () => {
+    writeVersionFile({ version: "2.1.0", schemaVersion: 2 });
+    expect(
+      detectCliVersionGap({ cwd: join(root), cliVersion: "2.0.9", env }),
+    ).toEqual({
+      projectRoot: root,
+      cliVersion: "2.0.9",
+      projectVersion: "2.1.0",
+      projectSchemaVersion: 2,
+      reason: "version",
+    });
+  });
+
+  it("resolves the project root from a subdirectory", () => {
+    writeVersionFile({ version: "2.1.0", schemaVersion: 2 });
+    const sub = join(root, "packages", "app");
+    mkdirSync(sub, { recursive: true });
+    expect(
+      detectCliVersionGap({ cwd: sub, cliVersion: "2.0.0", env })?.projectRoot,
+    ).toBe(root);
+  });
+
+  it("reports a project schemaVersion the CLI does not know", () => {
+    writeVersionFile({
+      version: "1.0.0",
+      schemaVersion: CLI_SUPPORTED_SCHEMA_VERSION + 1,
+    });
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })?.reason,
+    ).toBe("schema");
+  });
+
+  it("treats a legacy file without schemaVersion as schema 1", () => {
+    writeVersionFile({ version: "3.0.0" });
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "2.0.0", env }),
+    ).toMatchObject({ projectSchemaVersion: 1, reason: "version" });
+  });
+
+  it("honours OMA_SKIP_VERSION_CHECK=1", () => {
+    writeVersionFile({ version: "9.0.0", schemaVersion: 9 });
+    expect(
+      detectCliVersionGap({
+        cwd: root,
+        cliVersion: "1.0.0",
+        env: { OMA_SKIP_VERSION_CHECK: "1" } as NodeJS.ProcessEnv,
+      }),
+    ).toBe(null);
+  });
+
+  it("fails open on a damaged _version.json", () => {
+    mkdirSync(join(root, ".agents", "skills"), { recursive: true });
+    writeFileSync(join(root, ".agents", "skills", "_version.json"), "{oops");
+    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
+      null,
+    );
+  });
+});
+
+describe("deliversPromptContext", () => {
+  it("delivers on prompt-kind events only", () => {
+    expect(deliversPromptContext("claude", "prompt", "SessionStart")).toBe(
+      true,
+    );
+    expect(deliversPromptContext("codex", "prompt", "UserPromptSubmit")).toBe(
+      true,
+    );
+    expect(deliversPromptContext("claude", "pre_tool", "PreToolUse")).toBe(
+      false,
+    );
+    expect(deliversPromptContext("claude", null, "Notification")).toBe(false);
+  });
+
+  it("skips Copilot prompt events that render no context", () => {
+    expect(deliversPromptContext("copilot", "prompt", "UserPromptSubmit")).toBe(
+      false,
+    );
+    expect(deliversPromptContext("copilot", "prompt", "SessionStart")).toBe(
+      true,
+    );
+  });
+});
+
+describe("takeCliVersionNotice", () => {
+  const now = Date.parse("2026-12-19T00:00:00Z");
+
+  it("names both versions, the skipped hooks, and the command", () => {
+    const notice = takeCliVersionNotice(gap(), { sid: "s1", now });
+    expect(notice).toContain("1.0.0");
+    expect(notice).toContain("2.0.0");
+    expect(notice).toContain("hooks may be skipped");
+    expect(notice).toContain("npm install -g oh-my-agent@latest");
+    expect(
+      existsSync(join(root, ".agents", "state", "cli-version-notice.json")),
+    ).toBe(true);
+  });
+
+  it("shows once per session", () => {
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBe(null);
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now: now + 1 })).toBe(null);
+    expect(takeCliVersionNotice(gap(), { sid: "s2", now: now + 2 })).not.toBe(
+      null,
+    );
+  });
+
+  it("shows once per day without a session id", () => {
+    expect(takeCliVersionNotice(gap(), { now })).not.toBe(null);
+    expect(takeCliVersionNotice(gap(), { now: now + 60_000 })).toBe(null);
+    expect(
+      takeCliVersionNotice(gap(), { now: now + NOTICE_INTERVAL_MS }),
+    ).not.toBe(null);
+  });
+
+  it("shows again when the version gap changes", () => {
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBe(null);
+    expect(
+      takeCliVersionNotice(gap({ projectVersion: "2.1.0" }), {
+        sid: "s1",
+        now,
+      }),
+    ).not.toBe(null);
+  });
+
+  it("says why the last background update failed and what to run", () => {
+    mkdirSync(join(root, ".agents", "state"), { recursive: true });
+    writeFileSync(
+      join(root, ".agents", "state", "cli-self-update.json"),
+      JSON.stringify({
+        attemptedAt: new Date(now).toISOString(),
+        outcome: {
+          at: new Date(now).toISOString(),
+          cliVersion: "1.0.0",
+          reason: "fetch-failed",
+          manualCommand: "bun add -g oh-my-agent@2.0.0",
+        },
+      }),
+    );
+    const notice = takeCliVersionNotice(gap(), { sid: "s1", now });
+    expect(notice).toContain("npm registry could not be reached");
+    expect(notice).toContain("bun add -g oh-my-agent@2.0.0");
+  });
+
+  it("describes a schema gap", () => {
+    expect(
+      takeCliVersionNotice(
+        gap({
+          reason: "schema",
+          projectVersion: "1.0.0",
+          projectSchemaVersion: 3,
+        }),
+        { sid: "s1", now },
+      ),
+    ).toContain("schema 3");
+  });
+});
+
+describe("maybeStartBackgroundCliUpdate", () => {
+  const now = Date.parse("2026-12-19T00:00:00Z");
+  const env = {} as NodeJS.ProcessEnv;
+
+  it("does not start when auto_update_cli is false", async () => {
+    const spawnChild = vi.fn(() => true);
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        now,
+        env,
+        platform: "darwin",
+        resolveAutoUpdate: () => false,
+        spawnChild,
+      }),
+    ).resolves.toBe("disabled");
+    expect(spawnChild).not.toHaveBeenCalled();
+    expect(readUpdateOutcome(root)).toBe(null);
+  });
+
+  it("starts once, then waits six hours before the next attempt", async () => {
+    const spawnChild = vi.fn(() => true);
+    const deps = {
+      env,
+      platform: "darwin" as const,
+      resolveAutoUpdate: () => true,
+      spawnChild,
+    };
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), { ...deps, now }),
+    ).resolves.toBe("started");
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), { ...deps, now: now + 60_000 }),
+    ).resolves.toBe("throttled");
+    expect(spawnChild).toHaveBeenCalledTimes(1);
+    expect(spawnChild).toHaveBeenCalledWith(root);
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        ...deps,
+        now: now + UPDATE_ATTEMPT_INTERVAL_MS,
+      }),
+    ).resolves.toBe("started");
+    expect(spawnChild).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads auto_update_cli for the project by default", async () => {
+    mocks.resolveAutoUpdateCli.mockReturnValue(false);
+    const spawnChild = vi.fn(() => true);
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        now,
+        env,
+        platform: "darwin",
+        spawnChild,
+      }),
+    ).resolves.toBe("disabled");
+    expect(mocks.resolveAutoUpdateCli).toHaveBeenCalledWith(root);
+    expect(spawnChild).not.toHaveBeenCalled();
+  });
+
+  it("records why on Windows instead of replacing a running oma.exe", async () => {
+    const spawnChild = vi.fn(() => true);
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        now,
+        env,
+        platform: "win32",
+        resolveAutoUpdate: () => true,
+        spawnChild,
+      }),
+    ).resolves.toBe("unsupported");
+    expect(spawnChild).not.toHaveBeenCalled();
+    expect(readUpdateOutcome(root)?.reason).toBe("unsupported-platform");
+  });
+
+  it("records a child that could not be started", async () => {
+    await expect(
+      maybeStartBackgroundCliUpdate(gap(), {
+        now,
+        env,
+        platform: "linux",
+        resolveAutoUpdate: () => true,
+        spawnChild: () => false,
+      }),
+    ).resolves.toBe("failed");
+    expect(readUpdateOutcome(root)?.reason).toBe("spawn-failed");
+  });
+});
+
+describe("runBackgroundCliUpdate", () => {
+  it("runs only the CLI self-update and records an offline failure", async () => {
+    mocks.maybeSelfUpdate.mockResolvedValue({
+      triggered: false,
+      reason: "fetch-failed",
+    });
+    mocks.getInstallationInfo.mockReturnValue({
+      packageManager: "npm",
+      isGlobal: true,
+      updateCommand: "npm install -g oh-my-agent@latest",
+    });
+    const outcome = await runBackgroundCliUpdate(root, "1.0.0");
+    expect(mocks.maybeSelfUpdate).toHaveBeenCalledWith(
+      expect.objectContaining({ currentVersion: "1.0.0", enabled: true }),
+    );
+    expect(outcome).toMatchObject({
+      reason: "fetch-failed",
+      manualCommand: "npm install -g oh-my-agent@latest",
+    });
+    expect(readUpdateOutcome(root)?.reason).toBe("fetch-failed");
+    // The install lock is released afterwards.
+    expect(existsSync(join(root, ".agents", "_install.lock"))).toBe(false);
+  });
+
+  it("does not run while another install or update holds the lock", async () => {
+    const lock = acquireLock(root);
+    expect(lock.ok).toBe(true);
+    try {
+      const outcome = await runBackgroundCliUpdate(root, "1.0.0");
+      expect(outcome.reason).toBe("locked");
+      expect(mocks.maybeSelfUpdate).not.toHaveBeenCalled();
+    } finally {
+      if (lock.ok) lock.release();
+    }
+  });
+
+  it("keeps the attempt stamp when it records the outcome", async () => {
+    mkdirSync(join(root, ".agents", "state"), { recursive: true });
+    const stampPath = join(root, ".agents", "state", "cli-self-update.json");
+    writeFileSync(
+      stampPath,
+      JSON.stringify({ attemptedAt: "2026-12-19T00:00:00.000Z" }),
+    );
+    mocks.maybeSelfUpdate.mockResolvedValue({
+      triggered: true,
+      latest: "2.0.0",
+    });
+    const outcome = await runBackgroundCliUpdate(root, "1.0.0");
+    expect(outcome.reason).toBeUndefined();
+    const stamp = JSON.parse(readFileSync(stampPath, "utf-8"));
+    expect(stamp.attemptedAt).toBe("2026-12-19T00:00:00.000Z");
+    expect(stamp.outcome.latest).toBe("2.0.0");
+  });
+});

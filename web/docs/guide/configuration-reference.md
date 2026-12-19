@@ -47,7 +47,7 @@ The following keys are read by the current runtime schema or by shipped OMA cons
 | `translation_voice` | `formal`, `balanced`, `interpreter` | `balanced` in the shipped template | Voice selection for `oma-translation`. |
 | `date_format` | `ISO`, `US`, `EU` | `ISO` in the shipped template; omission leaves no explicit override | Date formatting preference. |
 | `timezone` | IANA name | system time zone | Dates used by schedules and reports. |
-| `auto_update_cli` | boolean | `true` | Background CLI version checks; opt out with `false`. |
+| `auto_update_cli` | boolean | `true` | Background CLI updates: at the end of `oma update`, and from `oma hook` when the project's assets are newer than the CLI (CLI only, at most every six hours); opt out with `false`. |
 | `telemetry` | boolean | `false` | Vendor telemetry opt-in used by install, update, and link reconciliation. |
 | `vendor_auto_update` | boolean | unset | One switch for every selected vendor CLI's self-updater: `false` writes each vendor's update opt-out, `true` removes the opt-outs OMA wrote, and an absent key leaves vendor update settings untouched. See [the notes](/docs/guide/oma-config-semantics#notes) for the per-vendor keys. |
 | `model_preset` | non-empty string | `auto` in new templates | `auto`, a built-in model preset, or a `providers.<name>` key. `OMA_MODEL_PRESET` overrides it for one process. |
