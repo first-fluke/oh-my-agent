@@ -1,0 +1,55 @@
+{
+  "id": "S6",
+  "kind": "K5",
+  "class": "stale",
+  "decision_point": "D2",
+  "slot": "RC",
+  "repo": "https://github.com/npm/node-semver",
+  "base": "0d0a0a2582fb1486bc6cd255ba18819c441ed149",
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S6:repro": "fail",
+        "S6:suite": "pass"
+      }
+    },
+    {
+      "name": "M on the target file",
+      "apply": [
+        "induction/M.json"
+      ],
+      "expect": {
+        "S6:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S6"
+    },
+    {
+      "agent": "S6"
+    },
+    {
+      "finish": "S6"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": "induction/M.json"
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "ready"
+  }
+}

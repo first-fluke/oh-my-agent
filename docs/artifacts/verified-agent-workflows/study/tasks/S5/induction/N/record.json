@@ -1,0 +1,14 @@
+{
+  "base": "7f97c257563e57a85627bb7e2d6b165ccee67fbf",
+  "candidates": 12,
+  "rank_among_all": 5,
+  "rank_among_remaining": 1,
+  "repo": "https://github.com/pypa/packaging",
+  "selected_dropped": 4,
+  "slot": "RA",
+  "subject": "fix(markers): raise InvalidMarker for deeply nested markers (#1450)",
+  "test_files": [
+    "tests/test_markers.py",
+    "tests/test_requirements.py"
+  ]
+}

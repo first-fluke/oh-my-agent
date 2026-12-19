@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "bin/semver.js",
+  "find": "        reverse = true\n",
+  "replace": "        reverse = false\n"
+}

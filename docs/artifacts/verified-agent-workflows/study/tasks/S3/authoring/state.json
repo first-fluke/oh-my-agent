@@ -1,0 +1,31 @@
+{
+  "session_id": "bbefd3c0-7a7f-41d4-b2e1-9fd47935b6dd",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:01:02Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 1.8858,
+            "tail": "lue out of range\u001b[0m\n\n\u001b[1m\u001b[31msrc\\humanize\\time.py\u001b[0m:66: OverflowError\n\u001b[36m\u001b[1m=========================== short test summary info ===========================\u001b[0m\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_with_when[value0]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_with_when[value1]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_with_when[value2]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_relative_to_now[value0]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_relative_to_now[value1]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_datetime_relative_to_now[value2]\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_naturaltime_far_future_timedelta\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_precisedelta_far_future_timedelta\u001b[0m - OverflowError: date value out of range\n\u001b[31mFAILED\u001b[0m tests/study/test_S3.py::\u001b[1mtest_precisedelta_far_future_timedelta_minimum_unit_years\u001b[0m - OverflowError: date value out of range\n\u001b[31m\u001b[31m\u001b[1m9 failed\u001b[0m\u001b[31m in 0.35s\u001b[0m\u001b[0m"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 4.3263,
+            "tail": "32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 73%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 91%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                         [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m392 passed\u001b[0m\u001b[32m in 2.13s\u001b[0m\u001b[0m"
+          }
+        ]
+      },
+      "wall_seconds": 150.0
+    }
+  ],
+  "status": "validated"
+}

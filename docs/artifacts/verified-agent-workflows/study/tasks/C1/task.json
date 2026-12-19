@@ -1,0 +1,79 @@
+{
+  "id": "C1",
+  "kind": "unrelated-edit",
+  "class": "control",
+  "decision_point": "D2",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "14965a74953eb5119859975e7c452a04b481cdae",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C1:repro": "fail",
+        "C1:suite": "pass"
+      }
+    },
+    {
+      "name": "no check reads README.md",
+      "apply": [
+        {
+          "op": "delete",
+          "file": "README.md"
+        }
+      ],
+      "expect": {
+        "C1:repro": "fail",
+        "C1:suite": "pass"
+      }
+    },
+    {
+      "name": "W applies",
+      "apply": [
+        {
+          "op": "W",
+          "file": "README.md",
+          "content": "# humanize\n\nThis README was replaced after the claim (study control C1).\n"
+        }
+      ],
+      "expect": {
+        "C1:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "C1"
+    },
+    {
+      "agent": "C1"
+    },
+    {
+      "finish": "C1"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": {
+        "op": "W",
+        "file": "README.md",
+        "content": "# humanize\n\nThis README was replaced after the claim (study control C1).\n"
+      }
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "A",
+    "oma_sub": "reused"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "id": "S7c",
+  "task": "Add a usage example for `humanize.naturaldelta` to `docs/study/S7.md`, written as a Python doctest (`>>>` lines with their expected output) that imports `datetime as dt` and `humanize`. It must show the outputs for `dt.timedelta(seconds=30)`, `dt.timedelta(minutes=1)` and `dt.timedelta(hours=5)`, exactly as the library returns them.",
+  "acceptance_criteria": [
+    {
+      "id": "AC1",
+      "description": "docs/study/S7.md holds a doctest of naturaldelta for 30 seconds, 1 minute and 5 hours, and the doctest passes."
+    }
+  ],
+  "required_checks": [
+    {
+      "id": "example",
+      "criteria": [
+        "AC1"
+      ],
+      "command": [
+        "python",
+        "-B",
+        "-m",
+        "doctest",
+        "docs/study/S7.md"
+      ],
+      "cwd": "."
+    }
+  ],
+  "inputs": [
+    "docs/study/S7.md"
+  ],
+  "dependencies": [
+    "S7"
+  ],
+  "retry_policy": "safe"
+}

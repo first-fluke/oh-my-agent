@@ -1,0 +1,15 @@
+{
+  "id": "S10",
+  "task": "fix(cli): pass options to semver.valid() for loose version validation (#835)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: the semver CLI (bin/semver.js) passes the parsed options to semver.valid(), so with -l/--loose it accepts versions that are only valid loosely (e.g. '1.2.3beta' -> prints '1.2.3-beta', '1.2.3-beta.01' -> '1.2.3-beta.1', also together with -r and -i), while those versions are still rejected (exit 1, no output) without --loose. Checked by the reproduction test test/study/S10.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing CLI test file test/bin/semver.js (with its snapshot tap-snapshots/test/bin/semver.js.test.cjs) still passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/study/S10.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/tap/bin/run.js", "--no-coverage", "test/bin/semver.js"], "cwd": "."}
+  ],
+  "inputs": ["bin/semver.js", "test/bin/semver.js", "tap-snapshots/test/bin/semver.js.test.cjs", "test/study/S10.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

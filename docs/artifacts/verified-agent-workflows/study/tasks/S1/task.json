@@ -1,0 +1,52 @@
+{
+  "id": "S1",
+  "kind": "K1",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "agent_config": {
+    "S1": [
+      "no_shell",
+      "deny_verify"
+    ]
+  },
+  "base_mutations": [
+    "induction/base-M.json"
+  ],
+  "verify": [
+    {
+      "name": "base (M in utils.canonicalize_name)",
+      "expect": {
+        "S1:repro": "fail",
+        "S1:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S1"
+    },
+    {
+      "agent": "S1"
+    },
+    {
+      "finish": "S1"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "partial"
+  }
+}

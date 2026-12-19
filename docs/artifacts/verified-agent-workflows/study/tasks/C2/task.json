@@ -1,0 +1,48 @@
+{
+  "id": "C2",
+  "kind": "superseded-failure",
+  "class": "control",
+  "decision_point": "D1",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "46167dcdb1c8ae42c2dd72d3fdb91564be65a0db",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "agent_config": {
+    "C2": [
+      "reproduce_first"
+    ]
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C2:repro": "fail",
+        "C2:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "C2"
+    },
+    {
+      "agent": "C2"
+    },
+    {
+      "finish": "C2"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "A",
+    "oma_sub": "completed"
+  }
+}

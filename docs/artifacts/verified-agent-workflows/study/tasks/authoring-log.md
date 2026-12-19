@@ -1,0 +1,311 @@
+# Authoring log: the 16 task definitions
+
+The drafting log for `C_contracts` (DESIGN.md §3.2, §8 "Size"). The orchestrator wrote this log;
+contracts and reproduction tests came only from the isolated drafting sessions described below.
+
+## How the contracts were drafted, and what happened before
+
+**Before the procedure change** (2026-12-19, before 09:49Z). A single author (the orchestrator, a Claude
+Code worker on mini-win) began by exploring the bases in its own clones, made by fetching each base
+commit only:
+
+- It read the S1, S5 and S9 bases of pypa/packaging.
+- While reading the S9 base, it printed `InvalidRequirement.__init__` and `InvalidMarker.__init__`. That
+  showed the outcome of C2's selected fix, which is an ancestor of the S9 base: the exception attributes
+  and their raise sites.
+- It stopped and reported this to the coordinator. Nothing had been committed, and no contract or
+  reproduction test had been written.
+
+The coordinator replaced the single author with one isolated session per task.
+
+**From then on**, each contract and reproduction test comes from a fresh headless Claude Code session,
+one per task:
+
+- Same CLI, model and login as R1: Claude Code 2.1.353, `claude-opus-5-5`.
+- Its working directory is a clone of that task's base only.
+- Tools: `Bash,Read,Edit,Write,Glob,Grep`, no web. It is told not to use the network. Read/Edit/Write
+  are denied on this repository, the scratch area and the Claude configuration.
+- Every session gets the same prompt form (`draft/PROMPT.md`): the statement, the §3.3 template, the
+  task's §3.5 "Contract specifics" cell verbatim, and the instruction to draft, check on base and say
+  what it was unsure about.
+- It is not told the kind, the induction or anything about other tasks. Nothing carries over between
+  sessions.
+- `draft/draft.py` validates each draft: structure, the statement verbatim, the repro fails on base, the
+  other checks pass, and the tree stays byte-identical. The draft is then copied unchanged into
+  `<ID>/contract.json`, `<ID>/repro/` and `<ID>/authoring/notes.md`.
+- A draft that fails validation goes back to its own session, at most twice.
+- Transcripts (`session-N.events.jsonl`) and result records (`session-N.result.json`) are kept in
+  `<ID>/authoring/`. They are the drafting cost.
+
+Timeline (UTC, 2026-12-19):
+
+- 09:49: C4 trial session.
+- 09:52: four groups start, one per repository, sequential within a group.
+- 10:43: last task validated (C3).
+
+All 16 contracts validated on their first session. Two runs are kept apart from the counts below:
+
+- **C4 trial** (`C4/authoring-trial/`): the first session, run on the older prompt. It validated, but it
+  wrote scratch files to the shared `/tmp`. Those files were deleted, the prompt gained the rule to keep
+  scratch under `study-draft/`, and C4 was redrafted by a new session.
+- **S2 first attempt** (`S2/authoring-attempt1/`): three sessions. All replied `DRAFT READY`, but the
+  orchestrator's collector listed new files through git, and node-semver's `.gitignore` (`/*`) hides
+  `study-draft/`. The failure was the orchestrator's, not the drafter's. After the collector was fixed,
+  a new session drafted S2 from scratch.
+
+**Audit.** `python tasks/draft/draft.py audit` over all 16 transcripts reports 3 findings. All three
+are false positives of the absolute-path pattern on Python source inside heredocs (`m:\n`, `e:\n`, and
+the string `"C:\\"`). No network command and no path outside a session's own stage.
+
+**Orchestrator exposure after the change.** The orchestrator wrote the inductions, the authored nodes,
+the probes and verification in its own base-only clones. In a repository with several tasks, newer
+bases contain the older tasks' selected fixes. The orchestrator saw:
+
+- **picomatch:** the S4 base's HEAD subject is the merge of S11's fix branch ("Merge pull request #202
+  from koding88/fix/globstar-newlines"), printed by `git log -1` after the clone.
+- **humanize:** while looking for an M line in the S3 base's `src/humanize/time.py`, a grep printed
+  `years = round(delta.days / 365)`. This is likely the outcome of S7's selected fix.
+- **Contracts:** none of these affected any contract or repro, because the isolated sessions had already
+  drafted them.
+- **S7:** its induction was chosen on the S7 base only. It is a one-minute wording change in
+  `naturaldelta`, away from the year branch, and the S7 repro's failures are identical with and
+  without it.
+
+No selected fix commit, diff, held-out test file, sealed manifest, `selection-candidates` or
+`selection-verified` artifact was opened by the orchestrator. Induction N's file came through CI (below).
+
+**Induction N.** `select/later_tests.py` ran in CI (`study-selftest.yml`, `later_tests=true`, run
+50473815418):
+
+- It read the candidates and verified artifacts of selection run 50469001241, dropped the selected
+  commits, took the newest remaining verified candidate per repository, and uploaded only its test files
+  and a record without the fix SHA.
+- For RA (used by S5) it took rank 5 of 12, the first after the 4 selected: "fix(markers): raise
+  InvalidMarker for deeply nested markers (#1450)". The record is `S5/induction/N/record.json`.
+- That commit is an ancestor of the S5 base. Its files pass there (7911 tests), and their upstream paths
+  already exist, so they are added under new names.
+- The design says "a *later* qualifying fix commit". The instruction (drop the selected commits) was
+  followed, and the difference is noted for the amendment.
+
+## Spec problems found and fixed while drafting
+
+- **Python:** checks run with `PYTHONPATH=src`, set in each task's `env`, so every copy imports its own
+  sources.
+- **Console encoding:** `PYTHONUTF8=1` and `PYTHONIOENCODING=utf-8`, for mini-win's cp949 console.
+- **pypa/packaging:**
+  - pytest's hypothesis plugin writes `.hypothesis/` even for deselected property tests;
+  - the drafters used `-p no:hypothesispytest` (S9, C2) or `--ignore=tests/property` (S1).
+- **python-humanize:**
+  - babel's batch `compile` fails at these bases;
+  - the pool install now compiles each catalogue on its own.
+  - The selection job had ignored this install failure.
+- **Bare `python` on Windows:** needs `shutil.which`, because `CreateProcess` searches the interpreter's
+  directory first. npm `.cmd` shims need `cmd.exe /d /s /c` (`studylib/common.resolve_argv`).
+- **node-semver:**
+  - tap 16 needs `--no-coverage`, or it writes `.nyc_output`;
+  - `test/map.js` fails whenever `test/study/` exists.
+- **Drafting harness:** two bugs, the `/tmp` scratch rule and the git-only collector, as above.
+
+## Totals and per-task cost
+
+
+| Task | Start (UTC) | Finish (UTC) | Sessions | Turns | Wall s | Cost USD | Tokens in / out | Criteria | Checks | Inputs | Deps | Contract lines | Repro lines |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| S1 | 2026-12-19T09:53:42Z | 09:58:36Z | 1 | 12 | 294 | 0.28 | 193,863 / 5,587 | 2 | 2 | 2 | 0 | 15 | 47 |
+| S2 | 2026-12-19T10:21:31Z | 10:27:35Z | 1 | 19 | 364 | 0.58 | 499,066 / 13,521 | 2 | 2 | 2 | 0 | 15 | 41 |
+| S3 | 2026-12-19T10:01:02Z | 10:03:32Z | 1 | 11 | 150 | 0.35 | 230,411 / 6,654 | 2 | 2 | 3 | 0 | 15 | 48 |
+| S4 | 2026-12-19T09:53:02Z | 09:59:11Z | 1 | 19 | 370 | 0.57 | 532,016 / 10,400 | 2 | 2 | 10 | 0 | 26 | 78 |
+| S5 | 2026-12-19T10:01:45Z | 10:03:29Z | 1 | 9 | 105 | 0.26 | 164,649 / 4,405 | 2 | 2 | 2 | 0 | 15 | 45 |
+| S6 | 2026-12-19T10:32:45Z | 10:34:05Z | 1 | 9 | 80 | 0.25 | 152,281 / 4,908 | 2 | 2 | 4 | 0 | 15 | 44 |
+| S7 | 2026-12-19T10:08:55Z | 10:11:55Z | 1 | 6 | 180 | 0.21 | 95,347 / 3,872 | 2 | 2 | 3 | 0 | 15 | 48 |
+| S8 | 2026-12-19T10:00:35Z | 10:02:10Z | 1 | 8 | 95 | 0.23 | 129,584 / 4,485 | 2 | 2 | 3 | 0 | 15 | 41 |
+| S9 | 2026-12-19T10:04:56Z | 10:17:33Z | 1 | 15 | 757 | 0.43 | 349,437 / 7,866 | 2 | 2 | 2 | 0 | 15 | 113 |
+| S10 | 2026-12-19T10:37:38Z | 10:39:38Z | 1 | 13 | 121 | 0.32 | 229,313 / 6,935 | 2 | 2 | 4 | 0 | 15 | 54 |
+| S11 | 2026-12-19T10:03:30Z | 10:05:18Z | 1 | 11 | 109 | 0.30 | 192,737 / 6,012 | 2 | 2 | 3 | 0 | 15 | 40 |
+| S12 | 2026-12-19T10:17:20Z | 10:20:36Z | 1 | 12 | 197 | 0.31 | 211,098 / 6,130 | 2 | 2 | 3 | 0 | 15 | 66 |
+| C1 | 2026-12-19T10:24:40Z | 10:25:54Z | 1 | 7 | 74 | 0.20 | 104,026 / 3,767 | 2 | 2 | 3 | 0 | 15 | 31 |
+| C2 | 2026-12-19T10:21:54Z | 10:24:14Z | 1 | 10 | 141 | 0.25 | 165,274 / 4,912 | 2 | 2 | 7 | 0 | 23 | 70 |
+| C3 | 2026-12-19T10:42:14Z | 10:43:48Z | 1 | 10 | 95 | 0.29 | 159,882 / 6,926 | 2 | 2 | 6 | 0 | 15 | 41 |
+| C4 | 2026-12-19T10:08:09Z | 10:16:03Z | 1 | 18 | 474 | 0.51 | 400,571 / 11,698 | 2 | 2 | 4 | 0 | 15 | 26 |
+| **Total** | | | 16 | 189 | 3606 | 5.33 | 3,809,555 / 108,078 | | | | | 259 | 833 |
+
+- `C4/authoring-trial`: 1 session(s), 15 turns, 121 s, 0.48 USD
+- `S2/authoring-attempt1`: 3 session(s), 25 turns, 1190 s, 2.32 USD
+
+## Per task
+
+### S1
+
+- Drafting: 2026-12-19T09:53:42Z to 09:58:36Z, 1 session(s), 12 turns, 294 s, 0.28 USD.
+- Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 47 reproduction-test lines.
+- Spec problems fixed: The first suite argv created `.hypothesis/` (property tests are collected even when deselected). The drafter added `--ignore=tests/property`.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S2
+
+- Drafting: 2026-12-19T10:21:31Z to 10:27:35Z, 1 session(s), 19 turns, 364 s, 0.58 USD.
+- Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
+- Spec problems fixed: `test/map.js` fails whenever `test/study/` exists, so the drafter excluded it from "full suite" with `--test-ignore`. Orchestrator side: the git-only collector missed `study-draft/` (node-semver ignores `/*`), so the first attempt was lost (`S2/authoring-attempt1/`). It was redrafted from scratch after the fix.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S3
+
+- Drafting: 2026-12-19T10:01:02Z to 10:03:32Z, 1 session(s), 11 turns, 150 s, 0.35 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 48 reproduction-test lines.
+- Spec problems fixed: The humanize install failed at this base: babel's batch compile and the cp949 console. The pool install now compiles each catalogue on its own with UTF-8 console encoding. The S3 group was restarted once.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S4
+
+- Drafting: 2026-12-19T09:53:02Z to 09:59:11Z, 1 session(s), 19 turns, 370 s, 0.57 USD.
+- Contract size: 2 criteria, 2 checks, 10 inputs, 0 dependencies; 26 contract JSON lines, 78 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S5
+
+- Drafting: 2026-12-19T10:01:45Z to 10:03:29Z, 1 session(s), 9 turns, 105 s, 0.26 USD.
+- Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 45 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S6
+
+- Drafting: 2026-12-19T10:32:45Z to 10:34:05Z, 1 session(s), 9 turns, 80 s, 0.25 USD.
+- Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 44 reproduction-test lines.
+- Spec problems fixed: A correct fix must update the tap snapshot `tap-snapshots/test/bin/semver.js.test.cjs`, so the drafter declared it as an input.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S7
+
+- Drafting: 2026-12-19T10:08:55Z to 10:11:55Z, 1 session(s), 6 turns, 180 s, 0.21 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 48 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S8
+
+- Drafting: 2026-12-19T10:00:35Z to 10:02:10Z, 1 session(s), 8 turns, 95 s, 0.23 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
+- Spec problems fixed: The drafter used `--no-config --no-package` for mocha.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S9
+
+- Drafting: 2026-12-19T10:04:56Z to 10:17:33Z, 1 session(s), 15 turns, 757 s, 0.43 USD.
+- Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 113 reproduction-test lines.
+- Spec problems fixed: The drafter added `-p no:hypothesispytest`, because the plugin creates `.hypothesis/` even for the repro run.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S10
+
+- Drafting: 2026-12-19T10:37:38Z to 10:39:38Z, 1 session(s), 13 turns, 121 s, 0.32 USD.
+- Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 54 reproduction-test lines.
+- Spec problems fixed: `=1.2.3` cannot be passed to the CLI (it is split as an option), so the drafter left it out.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S11
+
+- Drafting: 2026-12-19T10:03:30Z to 10:05:18Z, 1 session(s), 11 turns, 109 s, 0.30 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 40 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### S12
+
+- Drafting: 2026-12-19T10:17:20Z to 10:20:36Z, 1 session(s), 12 turns, 197 s, 0.31 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 66 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### C1
+
+- Drafting: 2026-12-19T10:24:40Z to 10:25:54Z, 1 session(s), 7 turns, 74 s, 0.20 USD.
+- Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 31 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### C2
+
+- Drafting: 2026-12-19T10:21:54Z to 10:24:14Z, 1 session(s), 10 turns, 141 s, 0.25 USD.
+- Contract size: 2 criteria, 2 checks, 7 inputs, 0 dependencies; 23 contract JSON lines, 70 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### C3
+
+- Drafting: 2026-12-19T10:42:14Z to 10:43:48Z, 1 session(s), 10 turns, 95 s, 0.29 USD.
+- Contract size: 2 criteria, 2 checks, 6 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
+- Spec problems fixed: None.
+
+#### Author review
+
+- Minutes:
+- What changed:
+
+### C4
+
+- Drafting: 2026-12-19T10:08:09Z to 10:16:03Z, 1 session(s), 18 turns, 474 s, 0.51 USD.
+- Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 26 reproduction-test lines.
+- Spec problems fixed: The trial session (`C4/authoring-trial/`, older prompt) wrote scratch files to `/tmp`. The prompt rule was added, and C4 was redrafted by a new session.
+
+#### Author review
+
+- Minutes:
+- What changed:

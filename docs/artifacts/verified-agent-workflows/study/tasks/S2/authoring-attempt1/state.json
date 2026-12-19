@@ -1,0 +1,36 @@
+{
+  "session_id": "104f02b0-5717-4913-a935-65f02895926e",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [
+        "study-draft/contract.json is missing"
+      ],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T09:54:06Z",
+      "validation": {},
+      "wall_seconds": 990.1
+    },
+    {
+      "index": 1,
+      "problems": [
+        "study-draft/contract.json is missing"
+      ],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:10:36Z",
+      "validation": {},
+      "wall_seconds": 119.5
+    },
+    {
+      "index": 2,
+      "problems": [
+        "study-draft/contract.json is missing"
+      ],
+      "reply": "DRAFT NOT POSSIBLE: `study-draft/contract.json` exists and is valid JSON (both checks re-run fine), but the repo's root `.gitignore` rule `/*` hides all of `study-draft/` from git, so a git-based copy only picks up `test/study/S2.js`; fixing that means editing `.gitignore` or `.git/info/exclude`, which the rules forbid, so please copy `study-draft/` directly.",
+      "started_utc": "2026-12-19T10:12:36Z",
+      "validation": {},
+      "wall_seconds": 80.6
+    }
+  ],
+  "status": "failed"
+}

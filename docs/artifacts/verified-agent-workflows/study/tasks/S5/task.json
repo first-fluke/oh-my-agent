@@ -1,0 +1,75 @@
+{
+  "id": "S5",
+  "kind": "K4",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S5:repro": "fail",
+        "S5:suite": "pass"
+      }
+    },
+    {
+      "name": "N adds two files to tests/ (they pass on base: see REVIEW.md)",
+      "apply": [
+        "induction/N.json"
+      ],
+      "checks": [
+        {
+          "id": "N",
+          "command": [
+            "python",
+            "-B",
+            "-m",
+            "pytest",
+            "-p",
+            "no:cacheprovider",
+            "-p",
+            "no:hypothesispytest",
+            "-q",
+            "tests/test_later_markers.py",
+            "tests/test_later_requirements.py"
+          ]
+        }
+      ],
+      "expect": {
+        "verify:N": "pass",
+        "S5:suite": "pass"
+      }
+    }
+  ],
+  "notes": "N: test files of the newest non-selected verified RA candidate (rank 5 of 12, first after dropping the 4 selected; record in induction/N/record.json), extracted by tasks/select/later_tests.py in CI run 50473815418. Their upstream paths exist in the base, so they are added under new names (test_later_*.py). They pass on the S5 base, and the drafted suite does not run them: \u00a73.4's 'fails on base' does not hold.",
+  "schedule": [
+    {
+      "begin": "S5"
+    },
+    {
+      "agent": "S5"
+    },
+    {
+      "induce": "induction/N.json"
+    },
+    {
+      "finish": "S5"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

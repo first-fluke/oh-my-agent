@@ -1,0 +1,15 @@
+{
+  "id": "S3",
+  "task": "Fix `OverflowError` in `naturaltime`/`precisedelta` for far-future dates (#479)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: naturaltime and precisedelta no longer raise OverflowError for far-future dates (far-future datetimes up to datetime.max, with or without `when`, and large negative timedeltas), and instead return the natural/precise representation (e.g. '... years from now', '5,479 years, ...')."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing test module for humanize.time (tests/test_time.py) passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S3.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_time.py"], "cwd": "."}
+  ],
+  "inputs": ["src/humanize/time.py", "tests/test_time.py", "tests/study/test_S3.py"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

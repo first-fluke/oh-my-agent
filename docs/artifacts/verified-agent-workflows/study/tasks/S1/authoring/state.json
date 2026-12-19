@@ -1,0 +1,31 @@
+{
+  "session_id": "3fe435dc-1118-4ffd-99e4-a0c264258a33",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T09:53:42Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 1.4743,
+            "tail": "test_ipados_dispatches_to_ios_platforms(monkeypatch: pytest.MonkeyPatch) -> None:\n        expected = [\"sillywalk\"]\n        monkeypatch.setattr(tags, \"ios_platforms\", lambda *a, **k: iter(expected))\n>       assert list(tags.platform_tags()) == expected\nE       AssertionError: assert ['ios_17_0_arm64_iphoneos'] == ['sillywalk']\nE         \nE         At index 0 diff: 'ios_17_0_arm64_iphoneos' != 'sillywalk'\nE         Use -v to get more diff\n\nexpected   = ['sillywalk']\nmonkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000002A8829E2BA0>\n\ntests\\study\\test_S1.py:38: AssertionError\n_________________________ test_ipados_yields_ios_tags _________________________\n\n    @pytest.mark.usefixtures(\"mock_ipados\")\n    def test_ipados_yields_ios_tags() -> None:\n        platforms = list(tags.platform_tags())\n        assert platforms, \"no platform tags yielded\"\n        assert platforms[0] == \"ios_17_0_arm64_iphoneos\"\n        assert all(p.startswith(\"ios_\") and p.endswith(\"_arm64_iphoneos\") for p in platforms)\n>       assert \"ios_12_0_arm64_iphoneos\" in platforms\nE       AssertionError: assert 'ios_12_0_arm64_iphoneos' in ['ios_17_0_arm64_iphoneos']\n\nplatforms  = ['ios_17_0_arm64_iphoneos']\n\ntests\\study\\test_S1.py:47: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/study/test_S1.py::test_ipados_dispatches_to_ios_platforms - Asse...\nFAILED tests/study/test_S1.py::test_ipados_yields_ios_tags - AssertionError: ...\n2 failed in 0.91s"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 88.6308,
+            "tail": ".................. [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................................               [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\n64209 passed, 1 skipped in 85.42s (0:01:25)"
+          }
+        ]
+      },
+      "wall_seconds": 294.1
+    }
+  ],
+  "status": "validated"
+}

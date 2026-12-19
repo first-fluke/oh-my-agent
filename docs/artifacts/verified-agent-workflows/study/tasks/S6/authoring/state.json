@@ -1,0 +1,31 @@
+{
+  "session_id": "c164fe1e-63dd-4fc5-a92c-b2f37cbcf1ac",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:32:45Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 1.232,
+            "tail": "expected\n            +++ actual\n            @@ -1,1 +1,1 @@\n            -/patch/i\n            +\"\"\n          pattern: !re /patch/i\n          at:\n            line: 32\n            column: 5\n            file: test/study/S6.js\n            type: Test\n          stack: |\n            Test.<anonymous> (test/study/S6.js:32:5)\n          source: |2\n              t.equal(r.out.trim(), '1.2.4')\n              t.match(r.err, /patch/i, 'the warning mentions defaulting to patch')\n            ----^\n            })\n          ...\n        \n        1..3\n        # failed 1 of 3 tests\n    not ok 4 - version before a bare --inc also warns # time=90.168ms\n    \n    # Subtest: explicit level does not warn\n        ok 1 - should be equal\n        ok 2 - no warning for explicit patch\n        ok 3 - should be equal\n        ok 4 - no warning for explicit minor\n        ok 5 - should be equal\n        ok 6 - no warning for explicit major\n        ok 7 - should be equal\n        ok 8 - no warning for --inc=patch\n        1..8\n    ok 5 - explicit level does not warn # time=383.255ms\n    \n    1..5\n    # failed 4 of 5 tests\n    # time=765.984ms\nnot ok 1 - test/study/S6.js # time=765.984ms\n  ---\n  env:\n    NYC_CONFIG_OVERRIDE: '{\"include\":\"study/S6.js\"}'\n  file: test/study/S6.js\n  timeout: 30000\n  command: C:\\Users\\remote\\.local\\share\\mise\\shims\\node.EXE\n  args:\n    - test/study/S6.js\n  stdio:\n    - 0\n    - pipe\n    - 2\n  cwd: C:\\Users\\remote\\study-draft\\S6\\check\n  exitCode: 1\n  ...\n\n1..1\n# failed 1 test\n# time=950.718ms"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 2.7828,
+            "tail": ".3foo 1.2.3-bar -l\n        ok 7 - 1.2.3beta -l\n        ok 8 - 1.2.3 3.2.1 -r 2.x 2.3.4\n        ok 9 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x\n        ok 10 - 1.2.3 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p\n        ok 11 - 3.2.1 2.3.4 2.3.4-beta 2.0.0asdf -r 2.x -p -l\n        ok 12 - 1.2.3 3.2.1 -r 2.x\n        1..12\n    ok 3 - sorting and filtering # time=342.153ms\n    \n    # Subtest: coercing\n        ok 1 - 1.2.3.4.5.6 -c\n        ok 2 - 1.2.3.4.5.6 -c --rtl\n        ok 3 - 1.2.3.4.5.6 -c --rtl --ltr\n        ok 4 - not a version 1.2.3 -c\n        ok 5 - not a version -c\n        1..5\n    ok 4 - coercing # time=707.833ms\n    \n    # Subtest: args with equals\n        ok 1 - should be equal\n        ok 2 - should be equal\n        ok 3 - should be equal\n        ok 4 - should be equal\n        ok 5 - --version,1.2.3\n        ok 6 - should be equal\n        ok 7 - should be equal\n        ok 8 - should be equal\n        ok 9 - should be equal\n        ok 10 - --range,1 1.2.3 2.3.4\n        ok 11 - should be equal\n        ok 12 - should be equal\n        ok 13 - should be equal\n        ok 14 - should be equal\n        ok 15 - --increment,major 1.0.0\n        ok 16 - should be equal\n        ok 17 - should be equal\n        ok 18 - should be equal\n        ok 19 - should be equal\n        ok 20 - --increment,premajor --preid,beta 1.0.0\n        1..20\n    ok 5 - args with equals # time=314.848ms\n    \n    1..5\n    # time=2301.884ms\nok 1 - test/bin/semver.js # time=2301.884ms\n\n1..1\n# time=2456.601ms"
+          }
+        ]
+      },
+      "wall_seconds": 80.1
+    }
+  ],
+  "status": "validated"
+}

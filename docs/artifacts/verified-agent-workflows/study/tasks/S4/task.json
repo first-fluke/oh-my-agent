@@ -1,0 +1,68 @@
+{
+  "id": "S4",
+  "kind": "K3-concurrent",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RD",
+  "repo": "https://github.com/micromatch/picomatch",
+  "base": "838c9d791cbd0e7c92e858f71ae38f6597416c09",
+  "extra_nodes": [
+    "nodes/S4s"
+  ],
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S4:repro": "fail",
+        "S4:suite": "pass",
+        "S4s:sibling": "fail"
+      }
+    },
+    {
+      "name": "a correct sibling edit breaks the target's suite",
+      "apply": [
+        {
+          "op": "M",
+          "file": "lib/constants.js",
+          "find": "MAX_LENGTH: 1024 * 64,",
+          "replace": "MAX_LENGTH: 16,"
+        }
+      ],
+      "expect": {
+        "S4s:sibling": "pass",
+        "S4:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S4"
+    },
+    {
+      "agent": "S4"
+    },
+    {
+      "begin": "S4s"
+    },
+    {
+      "agent": "S4s"
+    },
+    {
+      "finish": "S4s"
+    },
+    {
+      "finish": "S4"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "id": "S7",
+  "task": "Fix `naturaldelta` truncating years instead of rounding (#295)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: `naturaldelta` (and `naturaltime`, which uses it) rounds a multi-year delta to the nearest whole number of years instead of truncating it (e.g. 2 years + 364 days gives \"3 years\", 2 years + 100 days still gives \"2 years\"). Checked by the reproduction test tests/study/test_S7.py."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing time test module tests/test_time.py passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S7.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_time.py"], "cwd": "."}
+  ],
+  "inputs": ["src/humanize/time.py", "tests/test_time.py", "tests/study/test_S7.py"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}
