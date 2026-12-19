@@ -241,7 +241,12 @@ describe("bridge failure diagnostics", () => {
     const failure = await bridge(undefined, {
       cwd: projectDir,
       context: "oma",
-    }).catch((error: unknown) => error as Error);
+    }).then(
+      () => {
+        throw new Error("the bridge unexpectedly started");
+      },
+      (error: unknown) => error as Error,
+    );
 
     expect(failure.message).toContain("died_during_startup");
     expect(failure.message).toContain(`Daemon log: ${logPath}`);
@@ -263,7 +268,12 @@ describe("bridge failure diagnostics", () => {
     const failure = await bridge(undefined, {
       cwd: projectDir,
       context: "oma",
-    }).catch((error: unknown) => error as Error);
+    }).then(
+      () => {
+        throw new Error("the bridge unexpectedly started");
+      },
+      (error: unknown) => error as Error,
+    );
 
     expect(failure.message).toContain("Shared Serena is unavailable");
     expect(failure.message).not.toContain("Daemon log:");
