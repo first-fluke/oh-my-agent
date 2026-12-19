@@ -1,0 +1,46 @@
+name: Serena adapter
+
+# The adapter patches the installed Serena Python package, so it has to be
+# exercised against a real serena-agent. These runs do that on pull requests
+# that touch it, and daily so an upstream release that breaks the patch turns
+# main red instead of breaking a user's Serena start.
+on:
+  pull_request:
+    paths:
+      - cli/assets/serena/**
+      - integrations/serena/**
+      - .github/workflows/serena-adapter.yml
+  schedule:
+    - cron: "43 4 * * *"
+  workflow_dispatch:
+
+# Steps only check out the repo and install serena-agent; no write scopes needed.
+permissions:
+  contents: read
+
+jobs:
+  adapter:
+    name: Latest released serena-agent
+    # The tests are OS-independent, so one runner is enough.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install uv
+        run: python -m pip install --disable-pip-version-check uv
+
+      # No --prerelease: the adapter is only ever shipped against releases.
+      - name: Install the latest released serena-agent
+        run: |
+          uv tool install -p 3.13 serena-agent@latest
+          serena --version
+
+      - name: Test the adapter against it
+        run: |
+          "$(uv tool dir)/serena-agent/bin/python3" -m unittest discover \
+            -s integrations/serena -p 'test_*.py'
