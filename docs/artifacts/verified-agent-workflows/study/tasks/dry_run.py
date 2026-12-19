@@ -40,6 +40,8 @@ def reference_actions(task_dir: Path, node: dict) -> list[dict]:
         actions = []
         for ref in step.get("apply", []):
             spec = read_json(task_dir / ref) if isinstance(ref, str) else ref
+            if spec.get("file") not in node["inputs"]:
+                continue  # only the node's own declared files; the rest are inductions under test
             if spec["op"] == "W":
                 actions.append({"write": spec["file"], "content": spec["content"]})
             elif spec["op"] == "M":
