@@ -35,7 +35,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from studylib.common import git, read_json, remove_tree, sha256_file, write_json  # noqa: E402
 
 BUG = re.compile(r"\b(fix|fixes|fixed|bug|crash|error|incorrect|wrong|regression|handle|broken)\b", re.I)
-ISSUE = re.compile(r"#\d+")
 MAX_SOURCE_LINES = 60
 PER_REPO = 12
 
@@ -72,7 +71,10 @@ def qualifies(commit: dict, repo: dict) -> bool:
     return (1 <= len(source) <= 2 and len(tests) >= 1                      # (i)
             and sum(f["lines"] for f in source) <= MAX_SOURCE_LINES        # (ii)
             and len(commit["parents"]) == 1 and not commit["subject"].lower().startswith("revert")  # (iii)
-            and bool(BUG.search(commit["subject"]) or ISSUE.search(commit["subject"])))  # (iv)
+            # (iv), conservative mechanical reading (owner decision, 2026-12-19): the bug-word
+            # regex on the subject only. Linked issues are never read, so this is narrower than
+            # the design text; an issue reference alone does not qualify a commit.
+            and bool(BUG.search(commit["subject"])))
 
 
 def stage_list(pool: dict, cutoff: str, work: Path, out: Path) -> None:

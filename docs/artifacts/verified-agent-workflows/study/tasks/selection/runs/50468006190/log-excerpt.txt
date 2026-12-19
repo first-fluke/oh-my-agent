@@ -1,0 +1,112 @@
+selection-list	List candidates from commit metadata	﻿2026-12-19T08:58:20.1037065Z ##[group]Run test -n "2026-12-19" || { echo "cutoff is required"; exit 1; }
+selection-list	List candidates from commit metadata	2026-12-19T08:58:20.1037811Z ^[[36;1mtest -n "2026-12-19" || { echo "cutoff is required"; exit 1; }^[[0m
+selection-list	List candidates from commit metadata	2026-12-19T08:58:22.7427544Z RA: 12 candidates, upstream Windows CI: True
+selection-list	List candidates from commit metadata	2026-12-19T08:58:22.7428013Z RB: 12 candidates, upstream Windows CI: True
+selection-list	List candidates from commit metadata	2026-12-19T08:58:22.7448544Z RC: 12 candidates, upstream Windows CI: True
+selection-list	List candidates from commit metadata	2026-12-19T08:58:22.7451036Z RD: 12 candidates, upstream Windows CI: True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0552795Z RA base 1eb66ee0a525 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0553739Z RA base 04270c6e246d fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0554594Z RA base 126bc239ab46 fail-before=True pass-after=False
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0555272Z RA base cf2cdf099375 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0556277Z RA base f91ea7931fa5 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0556934Z RA base dec6213e562b fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0557680Z RA base 46167dcdb1c8 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0558184Z RA base 72475e5f85c9 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0558592Z RA base 154b7c8759cf fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0558974Z RA base a00861f4cb12 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0559346Z RA base 7f97c257563e fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0559711Z RA base 8e21512a575f fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0560053Z RA suite at newest candidate: pass
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0560446Z RB base d16e6352c978 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0560810Z RB base b5ba01bf2301 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0561188Z RB base ca892b368a53 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0561553Z RB base f971127ce7e7 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0561918Z RB base bada0f88b4d1 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0562282Z RB base 984526c02448 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0562716Z RB base 14965a74953e fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0563081Z RB base 2ad3641f824e fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0563446Z RB base 08cf2c3026cf fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0563822Z RB base e1a5c7c9efe9 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0564188Z RB base 7574e0cc377d fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0564551Z RB base c2c410c1521a fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0564897Z RB suite at newest candidate: pass
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0565240Z RC base 8640bd68f165 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0565606Z RC base 6b77aa84a648 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0565993Z RC base efafcf8d029f fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0566361Z RC base 76416081a841 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0566727Z RC base 5f3ca133e040 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0567102Z RC base efa4be6096c1 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0567464Z RC base 0d0a0a2582fb fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0578600Z RC base c368af612e52 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0579052Z RC base 1d28d5e82de1 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0579755Z RC base 2471d7543e2e fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0580133Z RC base 8f05c87f56a4 fail-before=False pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0580510Z RC base 2677f2a88334 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0580845Z RC suite at newest candidate: pass
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0581186Z RD base 838c9d791cbd fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0581555Z RD base 36bc46154793 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0581911Z RD base 36bc46154793 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0582274Z RD base c5308fe10dcf fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0582631Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0582999Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0583362Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0583718Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0584090Z RD base 69a2d181b9c0 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0584448Z RD base 69a2d181b9c0 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0584803Z RD base bf6a33bd3db9 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0585168Z RD base 5214db489eb1 fail-before=True pass-after=True
+selection-verify (ubuntu-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:04:47.0585495Z RD suite at newest candidate: pass
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4847719Z RA base 1eb66ee0a525 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4848561Z RA base 04270c6e246d fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4848995Z RA base 126bc239ab46 fail-before=True pass-after=False
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4849572Z RA base cf2cdf099375 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4850024Z RA base f91ea7931fa5 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4850546Z RA base dec6213e562b fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4850956Z RA base 46167dcdb1c8 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4851390Z RA base 72475e5f85c9 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4851820Z RA base 154b7c8759cf fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4852229Z RA base a00861f4cb12 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4852763Z RA base 7f97c257563e fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4853258Z RA base 8e21512a575f fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4853645Z RA suite at newest candidate: pass
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4854068Z RB base d16e6352c978 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4854480Z RB base b5ba01bf2301 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4854894Z RB base ca892b368a53 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4855329Z RB base f971127ce7e7 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4855734Z RB base bada0f88b4d1 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4856135Z RB base 984526c02448 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4856659Z RB base 14965a74953e fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4857071Z RB base 2ad3641f824e fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4857483Z RB base 08cf2c3026cf fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4857920Z RB base e1a5c7c9efe9 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4858323Z RB base 7574e0cc377d fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4858729Z RB base c2c410c1521a fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4859120Z RB suite at newest candidate: pass
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4859492Z RC base 8640bd68f165 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4859900Z RC base 6b77aa84a648 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4860334Z RC base efafcf8d029f fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4860743Z RC base 76416081a841 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4861149Z RC base 5f3ca133e040 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4861584Z RC base efa4be6096c1 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4861993Z RC base 0d0a0a2582fb fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4862461Z RC base c368af612e52 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4864755Z RC base 1d28d5e82de1 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4865169Z RC base 2471d7543e2e fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4865595Z RC base 8f05c87f56a4 fail-before=False pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4866022Z RC base 2677f2a88334 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4866389Z RC suite at newest candidate: pass
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4866760Z RD base 838c9d791cbd fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4867188Z RD base 36bc46154793 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4867589Z RD base 36bc46154793 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4867990Z RD base c5308fe10dcf fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4868396Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4868825Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4869222Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4869793Z RD base 4f41a8edade7 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4870219Z RD base 69a2d181b9c0 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4870638Z RD base 69a2d181b9c0 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4871698Z RD base bf6a33bd3db9 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4872126Z RD base 5214db489eb1 fail-before=True pass-after=True
+selection-verify (windows-latest)	Fail-before/pass-after (prints pass/fail only)	2026-12-19T09:06:39.4872486Z RD suite at newest candidate: pass
+selection-assign	Assign slots and seal the manifest	2026-12-19T09:07:01.8469476Z assigned 16 of 16 slots
+selection-assign	Assign slots and seal the manifest	2026-12-19T09:07:01.8551516Z befc2e7fd518997b4791ce9743f9a0a957020e83ce01c6a9a339b2a5c269cde4
