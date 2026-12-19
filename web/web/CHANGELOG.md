@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.5.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.0...web-v18.5.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* **serena:** trust projects before the first session on a new install ([#1190](https://github.com/first-fluke/oh-my-agent/issues/1190)) ([3b979e0](https://github.com/first-fluke/oh-my-agent/commit/3b979e02123e54ed517019a767e1cbe4a8e2e721))
+
 ## [18.5.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.4.2...web-v18.5.0) (2026-12-19)
 
 
