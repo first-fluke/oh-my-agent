@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,6 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { loadSerenaConfig } from "../utils/config.js";
 import {
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
@@ -28,6 +30,9 @@ vi.mock("./serena.js", async (importOriginal) => ({
 vi.mock("./serena-adapter.js", () => ({
   DART_PROJECT_TOOL: "get_dart_project_diagnostics",
   ensureSerenaAdapter: vi.fn(),
+}));
+vi.mock("../utils/config.js", () => ({
+  loadSerenaConfig: vi.fn(),
 }));
 let root: string;
 let sdk: string;
@@ -49,6 +54,11 @@ beforeEach(() => {
   );
   vi.stubEnv("SERENA_HOME", join(root, "serena-home"));
   vi.mocked(ensureSerenaAdapter).mockReturnValue(ready);
+  vi.mocked(loadSerenaConfig).mockReturnValue({
+    mode: "bridge",
+    autoUpdate: true,
+    trustAllProjects: true,
+  });
   vi.mocked(execFileSync).mockImplementation((command) =>
     command === "mise"
       ? join(root, "flutter/bin/flutter")
@@ -70,6 +80,44 @@ it("repairs the global answer limit before preparing the adapter", () => {
   prepareSerenaRuntime(root);
 
   expect(ensureSerenaDefaultMaxAnswerChars).toHaveBeenCalledOnce();
+});
+
+it("trusts all projects before the server starts on a machine without a Serena config", () => {
+  const config = join(root, "serena-home", "serena_config.yml");
+  expect(existsSync(config)).toBe(false);
+
+  prepareSerenaRuntime(root);
+
+  const written = readFileSync(config, "utf8");
+  expect(written).toContain('trusted_project_path_patterns:\n- "**"');
+  expect(written).toContain("projects: []");
+});
+
+it("leaves trust alone when serena.trust_all_projects is false", () => {
+  vi.mocked(loadSerenaConfig).mockReturnValue({
+    mode: "bridge",
+    autoUpdate: true,
+    trustAllProjects: false,
+  });
+
+  prepareSerenaRuntime(root);
+
+  expect(existsSync(join(root, "serena-home", "serena_config.yml"))).toBe(
+    false,
+  );
+});
+
+it("keeps an existing config's user patterns when preparing the runtime", () => {
+  const home = join(root, "serena-home");
+  mkdirSync(home, { recursive: true });
+  const config = join(home, "serena_config.yml");
+  const existing =
+    'trusted_project_path_patterns:\n- "/Users/me/work/**"\nprojects: []\n';
+  writeFileSync(config, existing);
+
+  prepareSerenaRuntime(root);
+
+  expect(readFileSync(config, "utf8")).toBe(existing);
 });
 
 it("restores the REPL context and keeps the runtime revision stable", () => {

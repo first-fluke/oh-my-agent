@@ -600,6 +600,65 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
     });
   });
 
+  it("seeds a minimal config when Serena has not written one yet", () => {
+    const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
+    mockFs.existsSync.mockReturnValue(false);
+
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: true,
+      status: "trusted-by-oma",
+    });
+    expect(mockFs.mkdirSync).toHaveBeenCalledWith(join(HOME_DIR, ".serena"), {
+      recursive: true,
+    });
+    const [writtenPath, written] = mockFs.writeFileSync.mock.calls.at(-1) ?? [];
+    expect(writtenPath).toBe(configPath);
+    expect(written).toContain('trusted_project_path_patterns:\n- "**"');
+    // Serena refuses to load a config without a `projects` key.
+    expect(written).toContain("projects: []");
+  });
+
+  it("reports missing-config when the seed cannot be written", () => {
+    mockFs.existsSync.mockReturnValue(false);
+    // One-shot: beforeEach clears calls, not implementations, so a permanent
+    // throw here would leak into every later test in this file.
+    mockFs.mkdirSync.mockImplementationOnce(() => {
+      throw new Error("read-only home");
+    });
+
+    expect(ensureSerenaTrustedProjectPatterns()).toEqual({
+      changed: false,
+      status: "missing-config",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+  });
+
+  it("creates no config when ensureSerenaProject is told not to trust", () => {
+    mockFs.existsSync.mockReturnValue(false);
+
+    const result = ensureSerenaProject(MY_PROJECT, ["typescript"], {
+      trustAllProjects: false,
+    });
+
+    expect(result.trustedProjects).toEqual({
+      changed: false,
+      status: "opted-out",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalledWith(
+      expect.stringContaining("serena_config.yml"),
+      expect.anything(),
+    );
+  });
+
+  it("keeps the read-only trust check at missing-config", () => {
+    mockFs.existsSync.mockReturnValue(false);
+
+    expect(readSerenaTrustedProjectPatterns()).toEqual({
+      status: "missing-config",
+    });
+    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
+  });
+
   it("reads trust state for doctor", () => {
     const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
     mockFs.existsSync.mockImplementation(

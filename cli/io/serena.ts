@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { safeWriteFile } from "../utils/safe-write.js";
 import {
@@ -52,6 +52,22 @@ export const SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS = 500_000;
 export const SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR = 50_000;
 const SERENA_TRUSTED_PROJECTS_KEY = "trusted_project_path_patterns";
 export const SERENA_TRUST_ALL_PROJECTS_PATTERN = "**";
+
+/**
+ * Smallest config a machine without `serena_config.yml` can start Serena with.
+ *
+ * Serena generates that file itself on its first start, from a template whose
+ * `trusted_project_path_patterns` is empty — so the brand-new install it was
+ * written for would run every project untrusted until the next `oma install`
+ * or `oma update`. OMA therefore seeds the file first, with only the two keys
+ * Serena needs: the trust patterns, and `projects` (Serena refuses to load a
+ * config without it). Every other setting stays Serena's own default, and its
+ * first start rewrites the file as its full commented config.
+ */
+const SERENA_TRUST_SEED_CONFIG = `${SERENA_TRUSTED_PROJECTS_KEY}:
+- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"
+projects: []
+`;
 
 /** Serena tools that belong to its memory/onboarding state plane. */
 export const SERENA_STATE_TOOLS = [
@@ -318,7 +334,9 @@ export function readSerenaTrustedProjectPatterns():
  *
  * Upstream default is "no projects trusted". OMA relies on project-level
  * `ls_specific_settings` (Dart SDK/lazy analysis), so we opt projects in by
- * default with `trusted_project_path_patterns: ["**"]`.
+ * default with `trusted_project_path_patterns: ["**"]`. When Serena has not
+ * written its config yet, the minimal {@link SERENA_TRUST_SEED_CONFIG} is
+ * created so the first server start already sees the trust patterns.
  *
  * Security note: trusting a project also allows project `activation_command`.
  * Users can opt out with `serena.trust_all_projects: false` in oma-config.yaml.
@@ -328,7 +346,18 @@ export function ensureSerenaTrustedProjectPatterns(): {
   status: SerenaTrustedProjectsState | "opted-out";
 } {
   const path = serenaConfigPath();
-  if (!existsSync(path)) return { changed: false, status: "missing-config" };
+  if (!existsSync(path)) {
+    try {
+      mkdirSync(dirname(path), { recursive: true });
+      // Serena restricts this file to the owner on load because it holds its
+      // auth secret; create it that way rather than widening it in between.
+      writeFileSync(path, SERENA_TRUST_SEED_CONFIG, { mode: 0o600 });
+      return { changed: true, status: "trusted-by-oma" };
+    } catch {
+      // Nothing was written; the next install, update, or session retries.
+      return { changed: false, status: "missing-config" };
+    }
+  }
 
   try {
     const content = readFileSync(path, "utf-8");
