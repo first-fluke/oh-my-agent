@@ -106,7 +106,9 @@ it("creates the config from Serena's own template before the server starts", () 
   prepareSerenaRuntime(root);
 
   const written = readFileSync(config, "utf8");
-  expect(written).toBe(SEEDED_YML);
+  // Only the trust key changed; trailing whitespace on that line is the space
+  // the in-place edit left before the value it replaced.
+  expect(written.replace(/[ \t]+$/gm, "")).toBe(SEEDED_YML);
   expect(written).toContain("agent_interface: REPL");
 });
 

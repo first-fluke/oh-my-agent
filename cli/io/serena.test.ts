@@ -641,8 +641,10 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
     ]);
     // Every other template value survives; a hand-written file would make
     // Serena fill the gaps with its legacy defaults (agent_interface: TOOLS).
+    // The in-place edit keeps the space that preceded the empty list, so
+    // trailing whitespace is ignored: only the trust key changed.
     const written = mockFs.writeFileSync.mock.calls.at(-1)?.[1] as string;
-    expect(written).toBe(SEEDED_YML);
+    expect(written.replace(/[ \t]+$/gm, "")).toBe(SEEDED_YML);
     expect(written).toContain("agent_interface: REPL");
   });
 
