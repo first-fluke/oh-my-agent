@@ -234,8 +234,7 @@ def validate(task_id: str, produced: dict) -> tuple[list[str], dict]:
             write_text(check_root / name, content)
     env = task_env(task_id)
     for argv in pool_entry(task["repo"])["install"]:
-        if argv[0] in ("npm",) or "babel.messages.frontend" in argv or "-e" in argv:
-            run(argv, check_root, env=env, timeout=1800)
+        run(argv, check_root, env=env, timeout=1800)
     for name in contract["inputs"]:
         if not (check_root / rel(name)).exists():
             problems.append(f"declared input {name} does not exist")
