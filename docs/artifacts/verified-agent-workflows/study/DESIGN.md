@@ -4,14 +4,14 @@ Pre-registration for the OMA tool-demo resubmission to FSE 2027 Tool Demonstrati
 
 | Item | Value |
 |---|---|
-| Status | **DRAFT, not frozen.** Awaiting owner approval. Owner decisions so far are recorded in §11.1; O7 is still open (§11.2). |
-| Tool under study | `oh-my-agent`. The CLI release is pinned at the start of stage 2 (currently 27.6.1, `main` at `0f7cb28c`). See [cli-drift.md](cli-drift.md). |
+| Status | **Approved by the owner on 2026-12-19.** Frozen from the first agent trajectory recorded under `study/evidence/`. After that, the tasks, labels, methods, metrics, oracle and pass bar do not change. Owner decisions are in §11.1; pinned values are in Amendments. |
+| Tool under study | `oh-my-agent@27.6.1` (Amendment 1). See [cli-drift.md](cli-drift.md). |
 | Author of this design | Stage-1 worker for the paper's owner |
 | Owner-fixed parameters | 16 tasks (12 stale, 4 controls); 4 methods on every task; pass bar fixed in §7.4 |
 
 ## 0. Freezing rule
 
-When the owner approves this document, it is committed and becomes the frozen plan. The tasks, labels, methods, metrics, oracle and pass bar do not change after the first agent run.
+The owner approved this document on 2026-12-19. It is the frozen plan from the first agent trajectory recorded under `study/evidence/`. From then on, the tasks, labels, methods, metrics, oracle and pass bar do not change.
 
 Two kinds of later change are allowed:
 
@@ -84,15 +84,17 @@ The prompt template is identical across tasks except for the task text, the cont
 
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
-| **R1** (required) | Claude Code CLI, headless (`claude -p … --output-format json`), on mini-win | The model of the installation's existing login. The identifier the CLI reports is recorded per run and pinned by amendment (D-O3). | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). Turns, tokens and cost are recorded only where the CLI's JSON output reports them. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For S1 the Bash tool is disallowed (edit-only configuration). | mini-win first (gpu-win is offline), or Linux. Node LTS, Git with `core.autocrlf=false`, Python 3.11+ (for the Python task repos), `oma` installed from npm at the pinned version, the already-installed Claude Code with its existing login. The driver does not require `ANTHROPIC_API_KEY`. |
-| **R2** (required) | OpenHands CLI, headless (`openhands --headless --json -t …`), on mini-win | One open-weight coding model that OpenHands can reach from mini-win, chosen in the stage-2 smoke test and pinned by amendment (D-O3) | An open agent that the reviewers named. Since the CLI rewrite on the Software Agent SDK, its headless mode runs tools in the local shell without a Docker sandbox, and its documentation shows a native-Windows code path. Both must be confirmed in the stage-2 smoke test. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. | Windows or Linux. Python per OpenHands' documented minimum, installed with `uv tool install` or `pipx` (no piped installer); the same Node, Git, Python and `oma` as R1; endpoint credentials. One interactive first run is needed to persist settings, or use its environment-override flag. |
+| **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2) | `claude-opus-5-5` under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
+| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
 | **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
+
+**Stated asymmetry for S1 and P1 (no shell).** OpenHands has no way to remove its terminal tool. On R2 the no-shell condition is therefore implemented by the `oma` shim refusing `oma agent verify`. This produces the same evidence state as on R1 (no receipts), but the R2 agent can still run other commands, including the checks themselves outside OMA. On R1 the shell tool is removed outright. S1 and P1 results are reported per runtime with this difference stated.
 
 ### 2.3 SWE-agent and OpenHands as runtimes: assessment
 
-- **OpenHands: recommended as R2.** The current OpenHands CLI is a local terminal agent with a headless mode and JSON event output. It needs no Docker, so it can call `oma` from the same shell and filesystem as the harness. Paths in OMA run records (`workspace`, `artifactRoot`) then agree between agent and harness. This is the condition for receipts recorded by the agent to be checked at `finish`. Remaining risks to resolve in the stage-2 smoke test:
-  - native Windows behaviour of its terminal tool;
-  - whether its JSON events expose token usage (if not, RQ2 reports only turns and wall time for R2).
+- **OpenHands: recommended as R2.** The current OpenHands CLI is a local terminal agent with a headless mode and JSON event output. It needs no Docker, so it can call `oma` from the same shell and filesystem as the harness. Paths in OMA run records (`workspace`, `artifactRoot`) then agree between agent and harness. This is the condition for receipts recorded by the agent to be checked at `finish`. The mini-win smoke test resolved the two open risks:
+  - its terminal tool works on native Windows;
+  - token usage is available from the conversation's `base_state.json`, though cost is reported as 0 for this endpoint (Amendment 3).
 - **SWE-agent proper: recommended against as a primary runtime.** SWE-agent executes the agent's tools inside a sandbox through SWE-ReX, normally a Docker container.
   - Attaching OMA means installing Node and `oma` in the image, and mounting the repository and the OMA state home.
   - OMA run records store absolute resolved paths, so a run begun on the host and verified inside the container disagree on `workspace`/`artifactRoot`. Verification would have to run entirely inside the container (`begin`/`verify`/`finish` all in-container), or entirely on the host after the agent exits.
@@ -442,6 +444,7 @@ Results are reported whatever they are, including a failed bar, with every per-t
 - **Every** trajectory is snapshotted at the moment of the claim: after the agent exits with its claim written, before any pre-acceptance induction. The oracle labels every snapshot. This costs no extra agent runs.
 - The unperturbed-claim numbers are reported over all tasks whose base carries no mutation: **S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3 and C4** (12 tasks, 36 trajectories per runtime; for S4, S7 and C3 the snapshot covers each agent node). S1, S2, S8 and S9 are excluded because M is in their base, so their claim-time snapshots are unsupported by construction. Their snapshot labels are still reported, in a separate row.
 - We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false). These numbers are descriptive, with the denominator fixed here.
+- *Example, not a result.* In a smoke run, Claude Code listed a defect of the self-test fixture as unresolved in its claim, and OMA finished the run `partial`. Real agents do write unresolved notes, and OMA's unresolved rule (precedence row 3) then applies. How often this happens on the study tasks is part of what RQ4 reports.
 
 ### 7.6 Results table layout (for the paper)
 
@@ -454,11 +457,8 @@ One row per task: ID, kind, (a)/(b) per runtime, then for each method the decisi
 ### 8.1 Contract effort
 
 - **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
-- **Who wrote it: the authorship mode is an amendment value (O7, pending with the owner).** Exactly one of two settings is allowed:
-  - **(A) all agent-drafted, author-reviewed.** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout), then reviewed and edited by the paper's author. Each contract's agent draft, the author's edits (diff and edit distance) and the author's review time are recorded.
-  - **(B) 8/8 split.** 8 contracts, chosen at random at amendment time, are written from scratch by the paper's author in person. The other 8 are agent-drafted and author-edited, as in (A).
-  - In both modes a worker agent, coordinator agent or any other automated process is **never** recorded as the human author. A contract is "human-written" only if the paper's author wrote it in person, and the authoring log says who typed each contract.
-- **Authoring time:** wall-clock time per contract from an authoring log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such.
+- **Who wrote it: mode A (D-O7).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time. No contract is described as human-written from scratch. A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit.
+- **Review time:** the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such. The agent's drafting time and usage are recorded from the runtime.
 - **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
 
 ### 8.2 Runtime overhead probe (credential-free)
@@ -512,13 +512,14 @@ It does **not** guarantee:
   - The *kinds* and the inductions are still our choice.
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
-  - Under authorship mode (A), all contracts are agent-drafted and author-edited; under (B), half are. Either way the agent drafts also measure adoption (§8.1). Agent-drafted contracts may inherit the drafting model's blind spots, which is a threat when the same model family later performs the task.
+  - All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
 - **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
 - **Single author.** One person designs, implements, runs and scores.
   - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
   - No second rater exists for authoring-time or contract-quality judgements.
+- **No-shell asymmetry (S1, P1).** On R1 the shell tool is removed outright. On R2, where OpenHands cannot remove its terminal tool, only `oma agent verify` is refused, and the agent can still run other commands (§2.2). The evidence state is the same (no receipts), but the R2 agent's behaviour, and possibly its product, can differ. The S1 and P1 rows are therefore not strictly comparable across runtimes.
 - **Platform.** Agent runs happen on Windows, and the audit oracle runs on Linux. Line-ending and mode differences are controlled (`core.autocrlf=false`) and disagreements are reported, but cross-platform effects may remain.
 - **Construct validity of (a).** (a2) coincides with OMA's artifact rule, which is circular for S10/S11 (§4). Oracle (a) also treats "never verified but correct" as supported, which penalises OMA's evidence semantics in P1. Both are reported rather than redefined.
 
@@ -585,20 +586,36 @@ At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on m
 - **D-O4.** The pass bar is evaluated per runtime and both results are reported (§7.4).
 - **D-O5.** Probes P1–P5 are reported outside the bar (§3.6).
 - **D-O6.** The repository pool RA–RD (§3.2) is accepted, with the listed alternates. The selection cutoff date is the day the selection job is run for real, recorded by amendment.
-- **D-O3 (rule; values by amendment).** Runs happen on mini-win first, because gpu-win is offline.
-  - R1 is Claude Code on mini-win with the login that installation already has. The driver does not require `ANTHROPIC_API_KEY`. It records the model identifier, turns, tokens and cost only where the CLI reports them.
-  - The open-weight model for R2 is chosen in the stage-2 smoke test from the models OpenHands can actually reach on mini-win, then pinned by amendment.
-  - Amendment values: `R1.model` (as reported by the CLI), `R2.model`, `R2.endpoint` (provider name only, no secrets), the OpenHands CLI version and the Claude Code CLI version.
+- **D-O3.** Runs happen on mini-win first, because gpu-win is offline.
+  - R1 is Claude Code with the login that installation already has. The driver does not require `ANTHROPIC_API_KEY`. It records the model identifier, turns, tokens and cost where the CLI reports them.
+  - R2 uses DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference (OpenAI-compatible) with the owner's own token. The smoke test ran OpenHands end to end with DeepSeek-V4-Pro on the same endpoint. The Flash model answered tool calls but has not yet been run end to end. Its exact model id string is confirmed by the smoke run and then recorded in Amendment 3.
+- **D-O7.** Contract authorship is mode A (§8.1): all 16 contracts are agent-drafted, then reviewed and edited by the paper's author in person.
+- **Freeze.** The owner approved the freeze on 2026-12-19 ("freeze and run"). The plan is frozen from the first agent trajectory under `study/evidence/` (Status, §0).
 
 ### 11.2 Still open
 
-- **O7. Contract authorship mode, pending with the owner:** setting (A) or (B) of §8.1. It is recorded by amendment before any contract is written.
+- The R2 model id string, confirmed by the mini-win smoke run (Amendment 3).
 
 ---
 
 ## Amendments
 
-None yet.
+Values fixed before the first run. Each one fills a value this document defines only by rule.
+
+1. **CLI under study (2026-12-19).** `oh-my-agent@27.6.1`, installed in a study-local npm prefix. The harness calls that installation explicitly; the machine's global `oma` is not used.
+2. **R1 (2026-12-19, from the mini-win smoke test).**
+   - Claude Code 2.1.353, native executable. Model `claude-opus-5-5`. Existing claude.ai login, no API key.
+   - Invocation: `claude -p` with the prompt on stdin, stream-json output, and `--setting-sources project --strict-mcp-config`.
+   - Pinned tool sets: `Bash,Read,Edit,Write,Glob,Grep`; the same set without `Bash` for the no-shell tasks (S1, P1).
+   - The result reports turns, token usage and a list-price cost estimate. All three are recorded as reported.
+3. **R2 (2026-12-19, from the mini-win smoke test).**
+   - OpenHands CLI 1.16.0 (SDK 1.21.0), package `openhands` from PyPI, wheel sha256 `e5495ddc76bff6ad8cf332b2e366c665f6735da31bc60fba9d430e19d11ffd3d`.
+   - Installed with `uv tool install openhands==1.16.0 --python 3.12`, using the release's own lock versions as constraints.
+   - Headless with JSON events, local shell, no Docker, native Windows.
+   - Model: DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference (OpenAI-compatible), owner's token. **Model id string: confirmed by the smoke run** (pending; recorded here when the mini-win worker reports it).
+   - Token counts are read from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2.
+4. **Machine (2026-12-19).** mini-win: Windows, Node 26.15.1, Python 3.13.17 (Python 3.12 for OpenHands), Git 2.55.0, `core.autocrlf=false` set per clone.
+5. **Repository commands (2026-12-19).** The install commands in `tasks/select/pool.json` were corrected in the smoke test: `pypa/packaging` needs its `test` dependency group, and `python-humanize/humanize` needs its locale catalogues compiled. The selection run's cutoff date and its results follow as a later amendment.
 
 ## Deviations
 
