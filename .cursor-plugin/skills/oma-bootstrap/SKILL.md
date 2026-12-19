@@ -51,7 +51,7 @@ the PowerShell installer with `OMA_INSTALL_NO_RUN=1`.
 | Failure | Recovery |
 |---|---|
 | Installer succeeds but `oma --version` fails | Inspect `command -v oma` and PATH. Do not create another global install that shadows an existing npm or Homebrew binary. |
-| Required Serena binary is still missing | If `uv` is available, run `uv tool install -p 3.13 serena-agent@latest --prerelease=allow` once, then `uv tool update-shell`. Report failure if it remains unavailable. |
+| Required Serena binary is still missing | If `uv` is available, run `uv tool install -p 3.13 serena-agent@latest` once, then `uv tool update-shell`. Report failure if it remains unavailable. |
 | Existing project has configuration or registration issues | Inspect `oma doctor --json`; apply only the indicated repair covered by the task's authorization and preserve local changes. |
 | Dependency or setup cannot proceed | Continue independent instruction-only work and report the blocked command. Do not substitute an invented implementation of `oma`. |
 

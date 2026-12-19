@@ -4,7 +4,7 @@
  *
  * Background: Serena's official install guide moved from ephemeral git-based
  * `uvx --from git+...` invocations to a persistent `uv tool install -p 3.13
- * serena-agent@latest --prerelease=allow` flow. The MCP transport now invokes
+ * serena-agent@latest` flow. The MCP transport now invokes
  * the globally-installed `serena` binary directly. Per the upstream client
  * matrix, each vendor gets its own `--context`:
  *   - Claude Code → claude-code

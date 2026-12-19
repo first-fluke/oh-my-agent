@@ -44,6 +44,13 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
       throw new Error("--project must be inside the repository");
     validateSerenaConfigs(root);
     const runtime = prepareSerenaRuntime(root, true);
+    // The patch is in place, but upstream renamed something it needs: fail
+    // closed with the recorded reason instead of a missing-tool error.
+    const disabled = runtime.adapter.disabled?.find(
+      (entry) => entry.part === "dart",
+    );
+    if (disabled)
+      throw new Error(`OMA Dart adapter disabled: ${disabled.reason}`);
     const sdk = options.dartSdk ? realpathSync(options.dartSdk) : runtime.sdk;
     if (!sdk || sdk !== runtime.sdk)
       throw new Error("--dart-sdk differs from the configured Serena SDK");

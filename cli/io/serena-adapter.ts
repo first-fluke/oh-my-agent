@@ -10,6 +10,12 @@ export const SERENA_ASSETS = fileURLToPath(
   new URL("../assets/serena/", import.meta.url),
 );
 
+/** One adapter part the last Serena start could not install. */
+export interface SerenaAdapterDisabledPart {
+  part: string;
+  reason: string;
+}
+
 export interface SerenaAdapterStatus {
   status: "ready" | "missing" | "unsupported" | "unavailable" | "error";
   python?: string;
@@ -17,6 +23,12 @@ export interface SerenaAdapterStatus {
   version?: string;
   changed?: boolean;
   error?: string;
+  /**
+   * Present when an upstream rename disabled part of the adapter at the last
+   * Serena start. Serena itself keeps running; `oma serena check` reports it.
+   */
+  degraded?: string;
+  disabled?: SerenaAdapterDisabledPart[];
 }
 
 /** Follow the actual Serena entrypoint, not the system Python's packages. */

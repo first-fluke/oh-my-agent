@@ -108,8 +108,8 @@ export function loadDevToolsBrowsers(
  * `stdio` opts out, restoring one full serena process per session.
  *
  * `autoUpdate` is opt-out (default true). Unless set to false, `oma update`
- * runs `uv tool upgrade serena-agent --prerelease=allow` so the
- * locally-installed serena binary tracks the latest prerelease.
+ * runs `uv tool upgrade serena-agent` so the locally-installed serena
+ * binary tracks the latest release.
  */
 export interface SerenaConfig {
   mode: "stdio" | "bridge";

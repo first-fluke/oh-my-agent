@@ -149,6 +149,33 @@ it("returns incomplete and detaches only the check client if diagnostics cannot 
   expect(stopDaemon).not.toHaveBeenCalled();
 });
 
+it("fails closed with the recorded reason when upstream disabled the Dart adapter", async () => {
+  vi.mocked(prepareSerenaRuntime).mockReturnValue({
+    sdk,
+    runtimeRevision: "v2",
+    adapter: {
+      status: "ready",
+      python: "/python",
+      degraded:
+        "OMA dart adapter disabled: ImportError: cannot import name 'Tool'",
+      disabled: [
+        {
+          part: "dart",
+          reason: "ImportError: cannot import name 'Tool'",
+        },
+      ],
+    },
+  });
+
+  expect(await checkDart({ project: ".", timeout: "1" })).toBe(2);
+  expect(spawn).not.toHaveBeenCalled();
+  expect(console.error).toHaveBeenCalledWith(
+    expect.stringContaining(
+      "OMA Dart adapter disabled: ImportError: cannot import name 'Tool'",
+    ),
+  );
+});
+
 it("schedules idle cleanup when a standalone Dart check starts the daemon", async () => {
   _setOmaStateDirForTests(join(root, "standalone-state"));
   spawnDaemon.mockClear();

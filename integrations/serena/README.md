@@ -6,10 +6,21 @@ an adapter shipped in `cli/assets/serena/`. Upgrades that remove the patch are
 repaired automatically. Context regeneration retains the diagnostic tool when the
 adapter is compatible. No Flutter build or second analyzer is started.
 
-The adapter modifies the local Serena Python installation. It is tested against
-**serena-agent 1.7.0 and 2.0.0 with Dart 3.13.4**. Untested Serena versions are
-rejected for Dart checks. Update the compatibility check only after testing the
-upstream APIs; there is no fallback that silently skips analysis.
+The adapter modifies the local Serena Python installation. The installer accepts
+**serena-agent >=2.0.0, <3.0.0**; it does not reject untested 2.x minors, and it
+never installs prereleases. CI runs `integrations/serena` against the latest
+released `serena-agent` on pull requests that touch the adapter and daily on
+`main`, so an upstream release that breaks the patch fails there first.
+
+Every patch the adapter applies is guarded. If an upstream release renames a
+private symbol the adapter imports or replaces, `import serena.tools` still
+succeeds, that adapter part is skipped, and the reason is recorded in
+`serena/tools/oma_adapter_status.json` inside the installed package.
+`install.py --check` returns it as `degraded`/`disabled`, `oma serena setup`
+prints it, and `oma serena check` fails closed with it instead of reporting a
+missing tool. Already-patched installations are moved to the guarded form on the
+next reconcile: the old unguarded lines are replaced, never duplicated. There is
+no fallback that silently skips analysis.
 
 ## Commands
 

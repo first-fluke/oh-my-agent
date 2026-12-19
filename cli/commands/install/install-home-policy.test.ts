@@ -197,8 +197,7 @@ vi.mock("../../io/serena.js", () => ({
   // skill-derived set straight through.
   deriveSerenaLanguages: (_cwd: string, languages: string[]) => ({ languages }),
   ensureSerenaBinary: miscState.ensureSerenaBinary,
-  SERENA_INSTALL_HINT:
-    "uv tool install -p 3.13 serena-agent@latest --prerelease=allow",
+  SERENA_INSTALL_HINT: "uv tool install -p 3.13 serena-agent@latest",
 }));
 const gortexState = vi.hoisted(() => ({
   ensureGortexProject: vi.fn(() => ({

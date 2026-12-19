@@ -272,7 +272,7 @@ agents:
 # `mode: stdio` opts out entirely, giving every session its own serena process.
 #
 # `auto_update` is opt-out (default true): `oma update` runs
-# `uv tool upgrade serena-agent --prerelease=allow` after vendor reconcile
+# `uv tool upgrade serena-agent` after vendor reconcile
 # unless set to false. Failures (uv missing, network) are warned-only — the
 # previously installed serena keeps working.
 #

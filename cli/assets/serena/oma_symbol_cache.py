@@ -1,7 +1,9 @@
-"""File-granular symbol caching for Serena 1.7/2.0's long-lived Python process.
+"""File-granular symbol caching for Serena 2.x's long-lived Python process.
 
 Legacy pickles eagerly restore every file and retain mutable workspace trees.
 SQLite keeps cold files on disk; serialized entries isolate request mutations.
+install_symbol_cache() validates the upstream members it replaces and raises
+instead of patching a language server whose cache API has moved.
 """
 
 import hashlib
@@ -14,6 +16,17 @@ from collections.abc import MutableMapping
 log = logging.getLogger(__name__)
 FORMAT_VERSION = 1
 MAX_ENTRY_BYTES = 16 * 1024 * 1024
+
+# Upstream members the patch replaces or calls. A rename must leave upstream's
+# own caching in place rather than half-replace it.
+REQUIRED_MEMBERS = (
+    "_load_raw_document_symbols_cache",
+    "_load_document_symbols_cache",
+    "_save_raw_document_symbols_cache",
+    "_save_document_symbols_cache",
+    "_raw_document_symbols_cache_version",
+    "_document_symbols_cache_version",
+)
 
 
 class DiskSymbolCache(MutableMapping):
@@ -104,29 +117,54 @@ class DiskSymbolCache(MutableMapping):
         self.close()
 
 
-def _load_raw(self):
-    self._raw_document_symbols_cache = DiskSymbolCache(
-        self.cache_dir, "raw-symbols", self._raw_document_symbols_cache_version()
+def _disk_cache(server, kind, version_member):
+    """A file-granular cache, or upstream's in-memory dict when it cannot be built."""
+    try:
+        return DiskSymbolCache(
+            server.cache_dir, kind, getattr(server, version_member)()
+        )
+    except Exception as error:
+        log.warning(
+            "OMA %s symbol cache unavailable (%s); using upstream in-memory caching",
+            kind,
+            error,
+        )
+        return {}
+
+
+def _load_raw(self, *args, **kwargs):
+    self._raw_document_symbols_cache = _disk_cache(
+        self, "raw-symbols", "_raw_document_symbols_cache_version"
     )
 
 
-def _load_documents(self):
-    self._document_symbols_cache = DiskSymbolCache(
-        self.cache_dir, "document-symbols", self._document_symbols_cache_version()
+def _load_documents(self, *args, **kwargs):
+    self._document_symbols_cache = _disk_cache(
+        self, "document-symbols", "_document_symbols_cache_version"
     )
 
 
-def _save_raw(self):
+def _save_raw(self, *args, **kwargs):
+    # Every write already reached SQLite; upstream only needs its dirty flag
+    # cleared so it never pickles the on-disk cache object.
     self._raw_document_symbols_cache_is_modified = False
 
 
-def _save_documents(self):
+def _save_documents(self, *args, **kwargs):
     self._document_symbols_cache_is_modified = False
 
 
 def install_symbol_cache():
+    """Replace upstream's pickle caches, or raise and leave upstream untouched."""
     from solidlsp.ls import SolidLanguageServer
 
+    missing = [
+        name for name in REQUIRED_MEMBERS if not hasattr(SolidLanguageServer, name)
+    ]
+    if missing:
+        raise RuntimeError(
+            "upstream SolidLanguageServer no longer defines: " + ", ".join(missing)
+        )
     SolidLanguageServer._load_raw_document_symbols_cache = _load_raw
     SolidLanguageServer._load_document_symbols_cache = _load_documents
     SolidLanguageServer._save_raw_document_symbols_cache = _save_raw

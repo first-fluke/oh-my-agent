@@ -1,6 +1,9 @@
-"""Dart project diagnostics on Serena's existing language server (Serena 1.7/2.0).
+"""Dart project diagnostics on Serena's existing language server (Serena 2.x).
 
 Installed as serena.tools.oma_dart. No second analysis server is launched.
+Importing this module patches nothing: serena.tools calls install_dart_adapter(),
+which applies every patch or none, so an upstream rename cannot leave a
+half-patched language server behind.
 """
 
 import hashlib
@@ -16,6 +19,23 @@ from urllib.parse import unquote, urlparse
 from serena.tools.tools_base import Tool, ToolMarkerSymbolicRead
 from solidlsp.language_servers.dart_language_server import DartLanguageServer
 from solidlsp.ls_config import LanguageServerId
+
+# Upstream members the patches replace or call. A rename has to disable the
+# adapter as a whole: serena.tools reports it and Serena keeps running.
+REQUIRED_MEMBERS = (
+    "__init__",
+    "_setup_runtime_dependencies",
+    "_observe_server_notification",
+    "request_text_document_diagnostics",
+    "_validate_text_document_diagnostics_request",
+    "_get_cached_published_diagnostics",
+    "_filter_diagnostics",
+    "_get_process_launch_info",
+    "open_file",
+)
+
+_sdk_root = ContextVar("oma_dart_project_root", default=None)
+_installed = False
 
 
 def snapshot(root):
@@ -57,12 +77,6 @@ def snapshot(root):
     return result
 
 
-_original_setup = DartLanguageServer._setup_runtime_dependencies
-_original_init = DartLanguageServer.__init__
-_original_observe = DartLanguageServer._observe_server_notification
-_sdk_root = ContextVar("oma_dart_project_root", default=None)
-
-
 class AnalysisBarrier:
     """Require a new start/end pair, as the Dart 3.13 reanalyze test does."""
 
@@ -94,57 +108,72 @@ class AnalysisBarrier:
                 raise TimeoutError("Dart did not report a new completed analysis cycle")
 
 
-def _init(self, *args, **kwargs):
-    self._oma_analysis = AnalysisBarrier()
-    root = args[1] if len(args) > 1 else kwargs["repository_root_path"]
-    token = _sdk_root.set(root)
-    try:
-        _original_init(self, *args, **kwargs)
-    finally:
-        _sdk_root.reset(token)
-    command = self._get_process_launch_info().cmd
-    self._oma_sdk_executable = command[0] if isinstance(command, list) else None
-    self.server.on_notification("$/analyzerStatus", lambda _: None)
+def install_dart_adapter():
+    """Apply every Dart patch or none; raise when upstream renamed a symbol."""
+    global _installed
+    if _installed:
+        return
+    missing = [
+        name for name in REQUIRED_MEMBERS if not hasattr(DartLanguageServer, name)
+    ]
+    if missing:
+        raise RuntimeError(
+            "upstream DartLanguageServer no longer defines: " + ", ".join(missing)
+        )
+    original_setup = DartLanguageServer._setup_runtime_dependencies
+    original_init = DartLanguageServer.__init__
+    original_observe = DartLanguageServer._observe_server_notification
 
-
-def _observe(self, method, params):
-    _original_observe(self, method, params)
-    if method == "$/analyzerStatus" and isinstance(params, dict):
-        busy = params.get("isAnalyzing")
-        if isinstance(busy, bool):
-            self._oma_analysis.notify(busy)
-
-
-def _setup(cls, settings):
-    executable = settings.get_ls_specific_settings(LanguageServerId.DART).get(
-        "dart_executable"
-    )
-    if not executable:
-        return _original_setup(settings)
-    if executable == "mise":
+    def _init(self, *args, **kwargs):
+        self._oma_analysis = AnalysisBarrier()
+        root = args[1] if len(args) > 1 else kwargs["repository_root_path"]
+        token = _sdk_root.set(root)
         try:
-            flutter = subprocess.check_output(
-                ["mise", "which", "flutter"], cwd=_sdk_root.get(),
-                text=True, stderr=subprocess.PIPE, timeout=5,
-            ).strip()
-            executable = str(Path(flutter).parent / "cache/dart-sdk/bin/dart")
-            if not Path(executable).is_file():
-                raise FileNotFoundError(executable)
-        except (subprocess.SubprocessError, FileNotFoundError):
-            executable = subprocess.check_output(
-                ["mise", "which", "dart"], cwd=_sdk_root.get(),
-                text=True, timeout=5,
-            ).strip()
-    path = Path(executable).expanduser().resolve(strict=True)
-    if not path.is_file() or not os.access(path, os.X_OK):
-        raise ValueError(f"Not an executable Dart SDK: {path}")
-    # An argv list also supports SDK paths containing spaces.
-    return [str(path), "language-server", "--client-id", "oma.serena"]
+            original_init(self, *args, **kwargs)
+        finally:
+            _sdk_root.reset(token)
+        command = self._get_process_launch_info().cmd
+        self._oma_sdk_executable = command[0] if isinstance(command, list) else None
+        self.server.on_notification("$/analyzerStatus", lambda _: None)
 
+    def _observe(self, method, params):
+        original_observe(self, method, params)
+        if method == "$/analyzerStatus" and isinstance(params, dict):
+            busy = params.get("isAnalyzing")
+            if isinstance(busy, bool):
+                self._oma_analysis.notify(busy)
 
-DartLanguageServer._setup_runtime_dependencies = classmethod(_setup)
-DartLanguageServer.__init__ = _init
-DartLanguageServer._observe_server_notification = _observe
+    def _setup(cls, settings):
+        executable = settings.get_ls_specific_settings(LanguageServerId.DART).get(
+            "dart_executable"
+        )
+        if not executable:
+            return original_setup(settings)
+        if executable == "mise":
+            try:
+                flutter = subprocess.check_output(
+                    ["mise", "which", "flutter"], cwd=_sdk_root.get(),
+                    text=True, stderr=subprocess.PIPE, timeout=5,
+                ).strip()
+                executable = str(Path(flutter).parent / "cache/dart-sdk/bin/dart")
+                if not Path(executable).is_file():
+                    raise FileNotFoundError(executable)
+            except (subprocess.SubprocessError, FileNotFoundError):
+                executable = subprocess.check_output(
+                    ["mise", "which", "dart"], cwd=_sdk_root.get(),
+                    text=True, timeout=5,
+                ).strip()
+        path = Path(executable).expanduser().resolve(strict=True)
+        if not path.is_file() or not os.access(path, os.X_OK):
+            raise ValueError(f"Not an executable Dart SDK: {path}")
+        # An argv list also supports SDK paths containing spaces.
+        return [str(path), "language-server", "--client-id", "oma.serena"]
+
+    DartLanguageServer._setup_runtime_dependencies = classmethod(_setup)
+    DartLanguageServer.__init__ = _init
+    DartLanguageServer._observe_server_notification = _observe
+    DartLanguageServer.request_text_document_diagnostics = file_diagnostics
+    _installed = True
 
 
 def refresh(ls, timeout):
@@ -168,9 +197,6 @@ def file_diagnostics(
         refresh(self, 60)
         diagnostics = self._get_cached_published_diagnostics(uri) or []
     return self._filter_diagnostics(diagnostics, start_line, end_line, min_severity)
-
-
-DartLanguageServer.request_text_document_diagnostics = file_diagnostics
 
 
 def collect(ls, package, repository, timeout):
