@@ -59,18 +59,21 @@ function bump(version: string, delta: number): string {
         : `${Math.max(major - 1, 0)}.0.0`;
 }
 
-async function runHook(projectVersion: string): Promise<void> {
+async function runHook(
+  projectVersion: string,
+  { vendor = "claude", cwd = root }: { vendor?: string; cwd?: string } = {},
+): Promise<void> {
   mkdirSync(join(root, ".agents", "skills"), { recursive: true });
   writeFileSync(
     join(root, ".agents", "skills", "_version.json"),
     JSON.stringify({ version: projectVersion, schemaVersion: 2 }),
   );
-  vi.spyOn(process, "cwd").mockReturnValue(root);
+  vi.spyOn(process, "cwd").mockReturnValue(cwd);
   const { registerHook } = await import("./command.js");
   const program = new Command();
   registerHook(program);
   await program.parseAsync(
-    ["hook", "--vendor", "claude", "--event", "UserPromptSubmit"],
+    ["hook", "--vendor", vendor, "--event", "UserPromptSubmit"],
     { from: "user" },
   );
 }
@@ -135,5 +138,19 @@ describe("oma hook CLI version gate", () => {
     await runHook(bump(pkg.version, 1));
     expect(loaded.requests[0]?.cliVersionGap).toBeUndefined();
     expect(loaded.autoUpdateConfig).toBe(false);
+  });
+
+  it("reads the project dispatch uses when the vendor reports it outside the process cwd", async () => {
+    // Qwen names its project in QWEN_PROJECT_DIR; the hook process runs
+    // elsewhere, where no OMA install exists.
+    const elsewhere = mkdtempSync(join(tmpdir(), "oma-hook-elsewhere-"));
+    mkdirSync(join(elsewhere, ".git"));
+    vi.stubEnv("QWEN_PROJECT_DIR", root);
+    try {
+      await runHook(bump(pkg.version, 1), { vendor: "qwen", cwd: elsewhere });
+      expect(loaded.requests[0]?.cliVersionGap?.projectRoot).toBe(root);
+    } finally {
+      rmSync(elsewhere, { recursive: true, force: true });
+    }
   });
 });

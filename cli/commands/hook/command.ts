@@ -2,7 +2,7 @@ import type { Command } from "commander";
 import { VENDORS } from "../../constants/vendors.js";
 import pkg from "../../package.json";
 import { runAction } from "../../utils/cli-framework.js";
-import { extractSessionId } from "./adapters.js";
+import { extractSessionId, normalizeInput } from "./adapters.js";
 import {
   BACKGROUND_UPDATE_COMMAND,
   detectCliVersionGap,
@@ -176,8 +176,11 @@ export function registerHook(program: Command): void {
         // The routing tables are embedded in this CLI, so a CLI older than
         // the project skips what the project expects. One file read; the
         // updater loads only when the CLI is older, and is never awaited.
+        // Resolve the root from the payload cwd first, as runHookDispatch
+        // does, so both read the same project when a vendor reports its
+        // project directory only in the payload or its env.
         const cliVersionGap = detectCliVersionGap({
-          cwd,
+          cwd: normalizeInput(vendor, nativeEvent, rawStdin)?.cwd || cwd,
           cliVersion: pkg.version,
         });
         const cliUpdateStarted =
