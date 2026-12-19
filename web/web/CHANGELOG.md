@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.5.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.1...web-v18.5.2) (2026-12-19)
+
+
+### Bug Fixes
+
+* **update:** refuse to downgrade project assets with an older CLI ([#1198](https://github.com/first-fluke/oh-my-agent/issues/1198)) ([1cd23d8](https://github.com/first-fluke/oh-my-agent/commit/1cd23d8d1310387921e16e2ec7c76d8cf847bd65))
+
 ## [18.5.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.0...web-v18.5.1) (2026-12-19)
 
 
