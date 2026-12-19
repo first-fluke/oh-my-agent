@@ -1,0 +1,3 @@
+selection-list	List candidates from commit metadata	﻿2026-12-19T08:57:05.9296991Z ##[group]Run test -n "2026-12-19" || { echo "cutoff is required"; exit 1; }
+selection-list	List candidates from commit metadata	2026-12-19T08:57:05.9297615Z ^[[36;1mtest -n "2026-12-19" || { echo "cutoff is required"; exit 1; }^[[0m
+selection-list	List candidates from commit metadata	2026-12-19T08:57:07.3638441Z ImportError: cannot import name 'git' from partially initialized module 'studylib.common' (most likely due to a circular import) (/home/runner/work/oh-my-agent/oh-my-agent/docs/artifacts/verified-agent-workflows/study/studylib/common.py)

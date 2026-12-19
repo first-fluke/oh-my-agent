@@ -10,12 +10,18 @@ assign` keeps only candidates that qualify on all of them.
 """
 from __future__ import annotations
 
-import argparse
-import os
-import shutil
 import sys
-import venv
 from pathlib import Path
+
+# This directory holds select.py, which would shadow the standard-library `select`
+# module that subprocess imports. Drop the script directory from the import path.
+_HERE = Path(__file__).resolve().parent
+sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]
+
+import argparse  # noqa: E402
+import os  # noqa: E402
+import shutil  # noqa: E402
+import venv  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
@@ -85,7 +91,8 @@ def main() -> int:
             qualified = fails_before and passes_after
             results.append({"slot": slot, "sha": c["sha"], "fails_before": fails_before,
                             "passes_after": passes_after, "qualified": qualified})
-            print(f"{slot} {c['sha'][:12]} fail-before={fails_before} pass-after={passes_after}")
+            # Identify the candidate by its base (parent) commit, never by the sealed fix commit.
+            print(f"{slot} base {c['base'][:12]} fail-before={fails_before} pass-after={passes_after}")
         newest = max(mine, key=lambda c: c["date"])
         git(clone, "checkout", "-q", "--force", newest["sha"])
         python = prepare(clone, repo, env_dir)
