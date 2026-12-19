@@ -134,6 +134,9 @@ def verify(task_dir: Path, work: Path) -> dict:
                     report["problems"].append(f"{step['name']}: {name} expected {step['expect'][name]}, "
                                               f"observed {observed}" + (f", changed {outcome['changed'][:5]}"
                                                                         if outcome["changed"] else ""))
+            rules = [a.get("rule") for a in applied if a.get("op") == "A"]
+            if "expect_rule" in step and rules != [step["expect_rule"]]:
+                report["problems"].append(f"{step['name']}: A applied rule {rules}, expected {step['expect_rule']}")
             if any(not a["applied"] for a in applied):
                 report["problems"].append(f"{step['name']}: an induction did not apply: {applied}")
             report["steps"].append(row)
