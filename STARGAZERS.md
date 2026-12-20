@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1518)
+## Current (1521)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -38,6 +38,7 @@ summaries to spot which persona is churning.
 - @6oRim — 2026-04-26
 - @810230010 — 2026-04-21
 - @90sRehem — 2026-09-20
+- @975269528 — 2026-12-20
 - @9hakboiii — 2026-11-13
 - @aaronedev — 2026-06-17
 - @abcfy2 — 2026-04-25
@@ -779,6 +780,7 @@ summaries to spot which persona is churning.
 - @kerosupport-stevecomerford — 2026-09-19
 - @KETI-Andy — 2026-08-11
 - @kewiibird-source — 2026-11-13
+- @Keyco55 — 2026-12-19
 - @KFC-original — 2026-05-24
 - @kgkim — 2026-04-19
 - @khizarulhaq — 2026-04-01
@@ -1187,6 +1189,7 @@ summaries to spot which persona is churning.
 - @sabill123 — 2026-11-12
 - @sabino — 2026-04-09
 - @sagos95 — 2026-03-31
+- @sajidmohamad2 — 2026-12-19
 - @samjegal — 2026-03-18
 - @samtuckerdavis — 2026-06-21
 - @Samuel3740 — 2026-11-13
