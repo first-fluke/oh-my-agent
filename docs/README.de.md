@@ -645,4 +645,4 @@ Die Planung und die Wahl des nächsten Schritts bleiben beim Modell deines Agent
 ## Lizenz
 
 MIT + NO CLAUDE License (MITNC-1.0). See [LICENSE](LICENSE).
-Versions and contributions before 2026-12-20 were released under the MIT License (see `LICENSES/MIT.txt`); this is historical context only and is not a license for the current code.
+Versions and contributions before 2026-12-20 were released under the MIT License; this is historical context only and is not a license for the current code.
