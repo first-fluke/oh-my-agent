@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.7.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.7.0...cli-v27.7.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* change the license to MITNC-1.0 ([1407d41](https://github.com/first-fluke/oh-my-agent/commit/1407d41634762aa97da1f66a18309772071a1e47))
+
 ## [27.7.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.6.4...cli-v27.7.0) (2026-12-19)
 
 
