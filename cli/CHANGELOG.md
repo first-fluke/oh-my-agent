@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.8.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.7.1...cli-v27.8.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** turn off Command Code commit trailers ([#1208](https://github.com/first-fluke/oh-my-agent/issues/1208)) ([2f4c0e2](https://github.com/first-fluke/oh-my-agent/commit/2f4c0e29413f21d947ee3e3e64b315aa3a9354fe))
+
 ## [27.7.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.7.0...cli-v27.7.1) (2026-12-20)
 
 
