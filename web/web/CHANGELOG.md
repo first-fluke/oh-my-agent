@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.7.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.6.0...web-v18.7.0) (2026-12-20)
+
+
+### Features
+
+* **cli:** turn off Command Code commit trailers ([#1208](https://github.com/first-fluke/oh-my-agent/issues/1208)) ([2f4c0e2](https://github.com/first-fluke/oh-my-agent/commit/2f4c0e29413f21d947ee3e3e64b315aa3a9354fe))
+
 ## [18.6.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.5.2...web-v18.6.0) (2026-12-19)
 
 
