@@ -52,7 +52,14 @@ import {
   needsCodexSettingsUpdate,
   serializeCodexConfig,
 } from "../../../vendors/codex/settings.js";
-import { installCommandCodeStatusline } from "../../../vendors/commandcode/statusline.js";
+import {
+  disableCommandCodeCommitTrailer,
+  isCommandCodeCommitTrailerDisabled,
+} from "../../../vendors/commandcode/attribution.js";
+import {
+  COMMANDCODE_SETTINGS_REL,
+  installCommandCodeStatusline,
+} from "../../../vendors/commandcode/statusline.js";
 import { disableCursorAgentAttribution } from "../../../vendors/cursor/settings.js";
 import {
   applyGrokProjectMcp,
@@ -327,6 +334,38 @@ export function syncVendorSettings(
           settings.includeCoAuthoredBy = false;
           safeWriteJson(settingsPath, settings);
         }
+      }
+    }
+  }
+
+  // 4d'. Command Code native commit trailer. Command Code tells its model to
+  //      end every commit with `Co-authored-by: CommandCodeBot`; setting
+  //      `attribution.commit` to "" turns that off, independently of OMA's
+  //      co-author policy, as for Copilot above. Command Code reads the same
+  //      relative path as its committed project layer and as its user layer,
+  //      so this is the project file for a project link and
+  //      ~/.commandcode/settings.json for a global one — the file OMA's
+  //      Command Code hooks already merge into. See
+  //      vendors/commandcode/attribution.ts.
+  if (configuredVendors.includes("commandcode")) {
+    const commandCodeSettingsPath = join(nativeRoot, COMMANDCODE_SETTINGS_REL);
+    const commandCodeSettings = readJsonMergeBaseOrWarn(
+      commandCodeSettingsPath,
+    );
+    if (
+      commandCodeSettings &&
+      !isCommandCodeCommitTrailerDisabled(commandCodeSettings)
+    ) {
+      record(
+        commandCodeSettingsPath,
+        "write",
+        "commandcode settings (native co-author)",
+      );
+      if (!dryRun) {
+        safeWriteJson(
+          commandCodeSettingsPath,
+          disableCommandCodeCommitTrailer(commandCodeSettings),
+        );
       }
     }
   }
