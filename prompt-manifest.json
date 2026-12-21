@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.9.0",
-  "releaseDate": "2026-12-21T05:20:10.380Z",
+  "releaseDate": "2026-12-21T14:49:46.056Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -1601,13 +1601,13 @@
     },
     {
       "path": ".agents/skills/oma-qa/SKILL.md",
-      "sha256": "b8cd3fe138f7bd17a46af4c9f1b3f17884295c30b88383f02d2c004232620f2d",
-      "size": 6959
+      "sha256": "865809f7c4102885abdf4879e3927f24519972ddc894abdad8099216acaab49b",
+      "size": 7035
     },
     {
       "path": ".agents/skills/oma-qa/resources/checklist.md",
-      "sha256": "4bc8f38d05af26e6564c473fe888386f9a103efcedaf91f1c5f517666c35a935",
-      "size": 11419
+      "sha256": "665a8d2758a995cd8ee630f9c387ec5fc8d8a8fb438b2252c8738b3003300dbd",
+      "size": 11425
     },
     {
       "path": ".agents/skills/oma-qa/resources/error-playbook.md",
@@ -1616,8 +1616,8 @@
     },
     {
       "path": ".agents/skills/oma-qa/resources/execution-protocol.md",
-      "sha256": "f84f70bf7ba2472a6adeb27c76112110f35205d3d0262422286aeb0c15fe82da",
-      "size": 11486
+      "sha256": "56b5bf78f40d972de63cb91e0d1ed469f859989b737686738dcffbdc87d14338",
+      "size": 11492
     },
     {
       "path": ".agents/skills/oma-qa/resources/iso-quality.md",
@@ -1626,13 +1626,13 @@
     },
     {
       "path": ".agents/skills/oma-qa/resources/test-smell-audit.md",
-      "sha256": "7657682ec9eeed5791eb8806a79c4353e921f44d0a9438ce1018bd29b315b1e4",
-      "size": 10827
+      "sha256": "481803ad0cbca4f557a2391edd147defd9e5691d176a951c9012c6a5bde90894",
+      "size": 20639
     },
     {
       "path": ".agents/skills/oma-qa/resources/test-smell-audit.py",
-      "sha256": "881603ef3b8350fd0dc77607a4b17cd0db2eeb79560825395e91aead37cd4fa4",
-      "size": 108485
+      "sha256": "5251d5dc1f311071e41118bbeb013fe744f9186390f086c2ba1aeb20b9da9070",
+      "size": 181188
     },
     {
       "path": ".agents/skills/oma-recap/SKILL.md",
