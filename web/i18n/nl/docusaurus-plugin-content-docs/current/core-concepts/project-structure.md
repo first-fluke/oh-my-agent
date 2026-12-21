@@ -117,7 +117,9 @@ your-project/
 │   │   │       ├── execution-protocol.md
 │   │   │       ├── iso-quality.md
 │   │   │       ├── checklist.md
-│   │   │       └── error-playbook.md
+│   │   │       ├── error-playbook.md
+│   │   │       ├── test-smell-audit.md
+│   │   │       └── test-smell-audit.py
 │   │   │
 │   │   ├── oma-debug/
 │   │   │   ├── SKILL.md

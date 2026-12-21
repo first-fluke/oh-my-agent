@@ -461,6 +461,7 @@ Macierz pokrycia ma cztery warstwy (L3, L4, mesh, L7), cztery granice (multi-ten
 - Każde ustalenie dotyczące defektu musi dać się odtworzyć; hipotezy i niedostępne kontrole zapisuje się jako luki w weryfikacji, a dopóki wymagane kontrole pozostają niezweryfikowane, nie wydaje się PASS
 - Ustalenia bezpieczeństwa są tu ustaleniami z przeglądu kodu; kandydaci ze skanerów, dowód exploita i statusy `confirmed` / `needs_validation` należą do oma-security
 - Dostarczaj kod remediacji, a nie tylko opisy
+- Dla testów Vitest i pytest uruchamiaj audyt test smelli (`resources/test-smell-audit.md`) przez REPL Sereny, gdy jest dostępny. Zgłasza on general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot wraz z plikiem, symbolem i dowodem; ustalenia poprawia się w testach, nie wycisza
 
 ---
 

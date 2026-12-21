@@ -460,7 +460,8 @@ La matrice de couverture comprend quatre couches (L3, L4, mesh, L7), quatre fron
 - exécuter les commandes de lint, de test et de couverture du projet lorsque la demande de revue ou le workflow actif exige ces preuves ; sinon, les signaler comme non exécutées ;
 - chaque constat de défaut doit être reproductible ; les hypothèses et les contrôles indisponibles sont consignés comme lacunes de vérification, et aucun PASS n’est délivré tant que des contrôles requis restent non vérifiés ;
 - les constats de sécurité relèvent ici de la revue de code ; les candidats de scanner, les preuves d’exploitation et les dispositions `confirmed` / `needs_validation` relèvent d’oma-security ;
-- fournir du code de remédiation, pas seulement des descriptions.
+- fournir du code de remédiation, pas seulement des descriptions ;
+- pour les tests Vitest et pytest, exécuter l’audit des test smells (`resources/test-smell-audit.md`) via le REPL de Serena lorsqu’il est disponible : il signale general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot avec fichier, symbole et preuve ; les constats se corrigent dans les tests, ils ne sont pas supprimés.
 
 ---
 

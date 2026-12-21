@@ -1,0 +1,2502 @@
+"""Test-smell audit for Vitest (TS/JS) and pytest, run inside Serena's REPL.
+
+Load it from `serena_repl` (no import machinery, so no bytecode is written
+next to the skill) and pass the REPL's `s` object at call time:
+
+    tsa = {"__name__": "oma_test_smell_audit"}
+    exec(compile(open("<skill dir>/resources/test-smell-audit.py", encoding="utf-8").read(), "test-smell-audit.py", "exec"), tsa)
+    tsa["audit_json"](s, base="origin/main")   # test files changed against a ref
+    tsa["audit_json"](s)                       # every test file
+
+Only the documented REPL facades are used: `s.fs.read_file`, `s.fs.find_file`,
+`s.shell.execute_shell_command` (git, changed-files mode only),
+`s.lsp.find_declaration`, `s.lsp.find_referencing_symbols` and
+`s.lsp.find_symbol`. Standard library only; nothing under test is imported or
+executed, and no file is written.
+
+Smells: general-fixture, eager-test, lazy-test, dependent-test, verbose-test,
+overcommented-test, complex-snapshot. Structure (tests, hooks, fixtures,
+comments, snapshots) is read from the source; which callee is production code,
+and whether two sites name the same declaration, is answered by the language
+server. `DEFAULT_OPTIONS` lists every threshold. A finding is fixed in the
+test code: there is no option that hides or downgrades one.
+"""
+
+from __future__ import annotations
+
+import ast
+import bisect
+import io
+import json
+import re
+import sys
+import tokenize
+
+VERSION = 1
+SMELLS = (
+    "general-fixture",
+    "eager-test",
+    "lazy-test",
+    "dependent-test",
+    "verbose-test",
+    "overcommented-test",
+    "complex-snapshot",
+)
+
+DEFAULT_OPTIONS = {
+    # verbose-test: code lines (no blank, comment-only or docstring lines) in one test body.
+    "verbose_max_lines": 30,
+    # overcommented-test: comment-only lines / (comment-only + code lines), and the
+    # fewest comment-only lines a test must have before density is considered.
+    "overcommented_max_density": 0.3,
+    "overcommented_min_comment_lines": 3,
+    # complex-snapshot: non-blank lines and {}/[] nesting of one inline or stored snapshot.
+    "snapshot_max_lines": 50,
+    "snapshot_max_depth": 5,
+    # eager-test: distinct production callables one test may check with assertions.
+    "eager_max_checked_calls": 1,
+    # eager-test: count every production call in the test, asserted or not (tsDetect's reading).
+    "eager_count_unasserted_calls": False,
+    # lazy-test: tests that check the same call on the same fixture before they are one test.
+    "lazy_min_tests": 2,
+    # general-fixture: a setup field is general when at least this many in-scope tests,
+    # and at least this share of them (1.0 = no test uses it), do not use it.
+    "general_fixture_min_unused_tests": 1,
+    "general_fixture_min_unused_share": 0.0,
+    # Declarations under these paths (regexes on "/"-separated paths) are test support,
+    # not production code. Test files themselves never count as production.
+    "test_support_patterns": [
+        r"(?:^|/)(?:__tests__|__mocks__|__fixtures__|tests?|testing|fixtures|e2e)/",
+        r"(?:^|/)conftest\.py$",
+        r"(?:^|/)test[-_]?(?:utils?|helpers?|support)(?:/|\.)",
+    ],
+    # Language-server requests one audit may make. Candidates left over are listed
+    # under "unresolved", never dropped.
+    "max_lsp_calls": 400,
+}
+
+JS_TEST_FILE = re.compile(r"(?:\.(?:test|spec)\.[cm]?[jt]sx?|(?:^|/)__tests__/[^/]+\.[cm]?[jt]sx?)$")
+PY_TEST_FILE = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
+SKIPPED_DIR = re.compile(r"(?:^|/)(?:node_modules|\.git|\.venv|venv|site-packages)/")
+_SAFE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@^~-]*$")
+
+
+class AuditError(ValueError):
+    """The audit could not start: bad option, bad ref, or no way to list files."""
+
+
+class _Unresolved(Exception):
+    """The language server was needed and gave no usable answer."""
+
+
+class _ParseError(Exception):
+    pass
+
+
+def language_of(path):
+    """'js', 'python' or None for a "/"-separated path."""
+    normalized = path.replace("\\", "/")
+    if SKIPPED_DIR.search(normalized) or normalized.endswith(".d.ts"):
+        return None
+    if JS_TEST_FILE.search(normalized):
+        return "js"
+    if PY_TEST_FILE.search(normalized):
+        return "python"
+    return None
+
+
+def _options(overrides):
+    options = dict(DEFAULT_OPTIONS)
+    for key, value in (overrides or {}).items():
+        if key not in DEFAULT_OPTIONS:
+            raise AuditError("unknown option %r; known: %s" % (key, ", ".join(sorted(DEFAULT_OPTIONS))))
+        default = DEFAULT_OPTIONS[key]
+        if isinstance(default, bool):
+            valid = isinstance(value, bool)
+        elif isinstance(default, int):
+            valid = isinstance(value, int) and not isinstance(value, bool) and value >= 0
+        elif isinstance(default, float):
+            valid = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 <= value <= 1
+        else:
+            valid = isinstance(value, (list, tuple)) and all(isinstance(item, str) for item in value)
+        if not valid:
+            raise AuditError("option %r has an invalid value: %r" % (key, value))
+        options[key] = list(value) if isinstance(value, tuple) else value
+    for key in ("lazy_min_tests", "general_fixture_min_unused_tests"):
+        if options[key] < 1:
+            raise AuditError("option %r must be at least 1" % key)
+    if options["lazy_min_tests"] < 2:
+        raise AuditError("option 'lazy_min_tests' must be at least 2")
+    return options
+
+
+class _Lsp:
+    """Budgeted, cached access to the `s.lsp` facade."""
+
+    def __init__(self, s, limit):
+        self.s = s
+        self.limit = limit
+        self.calls = 0
+        self.failures = []
+        self._cache = {}
+
+    def _request(self, key, run):
+        if key in self._cache:
+            return self._cache[key]
+        if self.calls >= self.limit:
+            raise _Unresolved("language-server budget (max_lsp_calls=%d) is used up" % self.limit)
+        self.calls += 1
+        try:
+            value = run()
+        except (ValueError, KeyError, LookupError):
+            # Serena raises ValueError when the server has no declaration in the workspace.
+            value = None
+        except Exception as error:  # server down, timeout: the answer is unknown, not "no"
+            message = "%s: %s" % (type(error).__name__, str(error)[:200])
+            if message not in self.failures:
+                self.failures.append(message)
+            raise _Unresolved("language server failed: " + message)
+        self._cache[key] = value
+        return value
+
+    def declaration(self, path, line, col, name):
+        """Declaration of the identifier at 0-based (line, col), or None."""
+
+        def run():
+            regex = r"\A(?:[^\n]*\n){%d}[^\n]{%d}(%s)" % (line, col, re.escape(name))
+            found = self.s.lsp.find_declaration(path, regex)
+            symbol = getattr(found, "symbol", found)
+            if symbol is None or not getattr(symbol, "relative_path", None):
+                return None
+            return {
+                "path": symbol.relative_path.replace("\\", "/"),
+                "name_path": symbol.get_name_path(),
+                "kind": symbol.symbol_kind_name,
+                "line": symbol.line,
+            }
+
+        return self._request(("decl", path, line, col, name), run)
+
+    def reference_lines(self, name_path, path):
+        """0-based lines in `path` that reference the symbol, or None."""
+
+        def run():
+            found = self.s.lsp.find_referencing_symbols(name_path, path)
+            lines = set()
+            for reference in found.references:
+                where = getattr(reference.symbol, "relative_path", None)
+                if where is None or where.replace("\\", "/") == path:
+                    lines.add(reference.line)
+            return sorted(lines)
+
+        return self._request(("refs", path, name_path), run)
+
+    def has_symbol(self, name_path, path):
+        def run():
+            return len(self.s.lsp.find_symbol("/" + name_path.lstrip("/"), relative_path=path)) > 0
+
+        return bool(self._request(("sym", path, name_path), run))
+
+
+class _Context:
+    def __init__(self, s, options):
+        self.s = s
+        self.options = options
+        self.lsp = _Lsp(s, options["max_lsp_calls"])
+        self.support = [re.compile(pattern) for pattern in options["test_support_patterns"]]
+        self.findings = []
+        self.unresolved = []
+        self._texts = {}
+
+    def read(self, path):
+        """File text, or None when it does not exist."""
+        if path not in self._texts:
+            try:
+                self._texts[path] = self.s.fs.read_file(path).text
+            except (OSError, ValueError):
+                self._texts[path] = None
+        return self._texts[path]
+
+    def role(self, path):
+        """'production', 'test' or 'external' for a declaration's file."""
+        if not path:
+            return "external"
+        normalized = path.replace("\\", "/")
+        if SKIPPED_DIR.search(normalized) or normalized.endswith(".d.ts"):
+            return "external"
+        if JS_TEST_FILE.search(normalized) or PY_TEST_FILE.search(normalized):
+            return "test"
+        if any(pattern.search(normalized) for pattern in self.support):
+            return "test"
+        return "production"
+
+    def production(self, declaration):
+        if declaration and self.role(declaration["path"]) == "production":
+            return "%s::%s" % (declaration["path"], declaration["name_path"])
+        return None
+
+    def add(self, smell, framework, path, test, message, evidence):
+        self.findings.append(
+            {
+                "file": path,
+                "line": test["line"],
+                "end_line": test["end_line"],
+                "symbol": test["symbol"],
+                "smell": smell,
+                "framework": framework,
+                "message": message,
+                "evidence": evidence,
+            }
+        )
+
+    def unresolve(self, smell, path, symbol, reason):
+        entry = {"file": path, "symbol": symbol, "smell": smell, "reason": reason}
+        if entry not in self.unresolved:
+            self.unresolved.append(entry)
+
+
+# --------------------------------------------------------------------------
+# Checks shared by both languages. A test is a dict with: symbol, line,
+# end_line (1-based), code_lines, comment_lines.
+# --------------------------------------------------------------------------
+
+
+def _size_checks(ctx, framework, path, tests):
+    options = ctx.options
+    for test in tests:
+        code, comments = test["code_lines"], test["comment_lines"]
+        if code > options["verbose_max_lines"]:
+            ctx.add(
+                "verbose-test",
+                framework,
+                path,
+                test,
+                "test body has %d code lines (limit %d)" % (code, options["verbose_max_lines"]),
+                {"code_lines": code, "limit": options["verbose_max_lines"]},
+            )
+        total = code + comments
+        density = comments / total if total else 0.0
+        if comments >= options["overcommented_min_comment_lines"] and density > options["overcommented_max_density"]:
+            ctx.add(
+                "overcommented-test",
+                framework,
+                path,
+                test,
+                "%d of %d body lines are comments (density %.2f, limit %.2f)"
+                % (comments, total, density, options["overcommented_max_density"]),
+                {
+                    "comment_lines": comments,
+                    "code_lines": code,
+                    "density": round(density, 3),
+                    "limit": options["overcommented_max_density"],
+                    "min_comment_lines": options["overcommented_min_comment_lines"],
+                },
+            )
+
+
+def _measure_snapshot(text):
+    """(non-blank lines, deepest {}/[] nesting) of serialized snapshot text."""
+    lines = sum(1 for line in text.splitlines() if line.strip())
+    depth = deepest = 0
+    quote = None
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if quote:
+            if char == "\\":
+                index += 1
+            elif char == quote:
+                quote = None
+        elif char in "\"'":
+            quote = char
+        elif char in "{[":
+            depth += 1
+            deepest = max(deepest, depth)
+        elif char in "}]":
+            depth = max(0, depth - 1)
+        index += 1
+    return lines, deepest
+
+
+def _snapshot_check(ctx, framework, path, test, kind, lines, depth, extra):
+    options = ctx.options
+    over = []
+    if lines > options["snapshot_max_lines"]:
+        over.append("%d lines (limit %d)" % (lines, options["snapshot_max_lines"]))
+    if depth > options["snapshot_max_depth"]:
+        over.append("nesting %d (limit %d)" % (depth, options["snapshot_max_depth"]))
+    if not over:
+        return
+    evidence = {
+        "snapshot": kind,
+        "lines": lines,
+        "depth": depth,
+        "max_lines": options["snapshot_max_lines"],
+        "max_depth": options["snapshot_max_depth"],
+    }
+    evidence.update(extra)
+    ctx.add("complex-snapshot", framework, path, test, "%s snapshot has %s" % (kind, " and ".join(over)), evidence)
+
+
+def _call_checks(ctx, framework, path, tests, facts_of):
+    """eager-test and lazy-test from per-test call facts.
+
+    `facts_of(test)` returns {"checked": {callable: [lines]}, "all": {...},
+    "fingerprint": hashable, "scope": hashable} and may raise _Unresolved.
+    """
+    options = ctx.options
+    groups = {}
+    for test in tests:
+        try:
+            facts = facts_of(test)
+        except _Unresolved as error:
+            ctx.unresolve("eager-test", path, test["symbol"], str(error))
+            ctx.unresolve("lazy-test", path, test["symbol"], str(error))
+            continue
+        counted = facts["all"] if options["eager_count_unasserted_calls"] else facts["checked"]
+        if len(counted) > options["eager_max_checked_calls"]:
+            ctx.add(
+                "eager-test",
+                framework,
+                path,
+                test,
+                "test %s %d distinct production callables (limit %d)"
+                % (
+                    "calls" if options["eager_count_unasserted_calls"] else "checks",
+                    len(counted),
+                    options["eager_max_checked_calls"],
+                ),
+                {
+                    "callables": [{"callable": name, "lines": sorted(set(lines))} for name, lines in sorted(counted.items())],
+                    "limit": options["eager_max_checked_calls"],
+                    "counted": "all production calls" if options["eager_count_unasserted_calls"] else "asserted production calls",
+                },
+            )
+        if len(facts["checked"]) == 1:
+            callable_name = next(iter(facts["checked"]))
+            groups.setdefault((facts["scope"], callable_name, facts["fingerprint"]), []).append(test)
+    for (_scope, callable_name, _fingerprint), members in groups.items():
+        if len(members) < options["lazy_min_tests"]:
+            continue
+        ctx.add(
+            "lazy-test",
+            framework,
+            path,
+            members[0],
+            "%d tests check the same call to %s on the same fixture; they differ only in what they assert"
+            % (len(members), callable_name),
+            {
+                "callable": callable_name,
+                "tests": [{"symbol": member["symbol"], "line": member["line"]} for member in members],
+                "min_tests": options["lazy_min_tests"],
+            },
+        )
+
+
+def _general_fields(ctx, fields, tests_total):
+    """Keep the fields that enough tests leave unused. Each field: {"unused_by": [...]}."""
+    options = ctx.options
+    kept = []
+    for field in fields:
+        unused = len(field["unused_by"])
+        if tests_total == 0 or unused < options["general_fixture_min_unused_tests"]:
+            continue
+        if unused / tests_total < options["general_fixture_min_unused_share"]:
+            continue
+        kept.append(field)
+    return kept
+
+
+def _general_evidence(field, tests_total):
+    return {
+        "name": field["name"],
+        "line": field["line"],
+        "tests_in_scope": tests_total,
+        "used_by": tests_total - len(field["unused_by"]),
+        "unused_by": field["unused_by"][:20],
+        "unused_by_count": len(field["unused_by"]),
+        "resolution": field.get("resolution", "source"),
+    }
+
+
+# --------------------------------------------------------------------------
+# JS/TS front end: a lexer with bracket matching. Enough to find runner
+# calls, their bodies, declarations, references and call sites.
+# --------------------------------------------------------------------------
+
+_JS_HARD_KEYWORDS = frozenset(
+    "break case catch class const continue debugger default delete do else export extends "
+    "finally for function if import in instanceof let new return switch throw try typeof var "
+    "void while with yield await async of as satisfies keyof static".split()
+)
+_JS_NONREF = _JS_HARD_KEYWORDS | frozenset("true false null undefined this super".split())
+_JS_PUNCT = (
+    ">>>=", "...", "===", "!==", "**=", "<<=", ">>=", ">>>", "&&=", "||=", "??=",
+    "=>", "==", "!=", "<=", ">=", "&&", "||", "??", "?.", "++", "--", "+=", "-=", "*=", "/=",
+    "%=", "&=", "|=", "^=", "**", "<<", ">>",
+)  # fmt: skip
+_JS_ID = re.compile(r"[^\W\d][\w$]*|\$[\w$]*")
+_JS_NUM = re.compile(r"0[xXoObB][\w]+|(?:\d[\d_]*\.?[\d_]*|\.\d[\d_]*)(?:[eE][+-]?\d+)?n?")
+_JS_REGEX_AFTER = frozenset("return typeof case in of delete void throw new instanceof yield await do else".split())
+_JS_COMPOUND_ASSIGN = frozenset(("+=", "-=", "*=", "/=", "%=", "**=", "<<=", ">>=", ">>>=", "&=", "|=", "^=", "&&=", "||=", "??=", "++", "--"))
+_JS_MUTATORS = frozenset(
+    "push pop shift unshift splice sort reverse fill copyWithin set add delete clear append".split()
+)
+_JS_TESTS = frozenset(("it", "test"))
+_JS_SUITES = frozenset(("describe",))
+_JS_SETUP = frozenset(("beforeEach", "beforeAll"))
+_JS_HOOKS = frozenset(("beforeEach", "beforeAll", "afterEach", "afterAll"))
+_JS_RUNNER = _JS_TESTS | _JS_SUITES | _JS_HOOKS
+_JS_EXTERNAL_MODULE = re.compile(r"^(?:vitest|jest|bun:|node:|@vitest/|@jest/|chai$|sinon$|assert$)")
+_JS_ASSERT = re.compile(r"^(?:assert|expect|verify)(?:[A-Z_]\w*)?$|^should$")
+_JS_INLINE_SNAPSHOT = frozenset(("toMatchInlineSnapshot", "toThrowErrorMatchingInlineSnapshot"))
+_JS_STORED_SNAPSHOT = frozenset(("toMatchSnapshot", "toThrowErrorMatchingSnapshot"))
+
+
+class _Tok(object):
+    __slots__ = ("kind", "text", "start", "end", "line", "eline", "col")
+
+    def __init__(self, kind, text, start, end, line, eline, col):
+        self.kind = kind
+        self.text = text
+        self.start = start
+        self.end = end
+        self.line = line
+        self.eline = eline
+        self.col = col
+
+
+def _js_skip_string(text, index):
+    quote = text[index]
+    cursor = index + 1
+    while cursor < len(text) and text[cursor] != quote and text[cursor] != "\n":
+        cursor += 2 if text[cursor] == "\\" else 1
+    return min(cursor + 1, len(text))
+
+
+def _js_skip_template(text, index):
+    cursor = index + 1
+    while cursor < len(text):
+        char = text[cursor]
+        if char == "\\":
+            cursor += 2
+        elif char == "`":
+            return cursor + 1
+        elif char == "$" and text[cursor + 1 : cursor + 2] == "{":
+            cursor = _js_skip_substitution(text, cursor + 2)
+        else:
+            cursor += 1
+    return len(text)
+
+
+def _js_skip_substitution(text, cursor):
+    depth = 1
+    while cursor < len(text):
+        char = text[cursor]
+        if char == "{":
+            depth += 1
+        elif char == "}":
+            depth -= 1
+            if depth == 0:
+                return cursor + 1
+        elif char == "`":
+            cursor = _js_skip_template(text, cursor)
+            continue
+        elif char in "\"'":
+            cursor = _js_skip_string(text, cursor)
+            continue
+        cursor += 1
+    return len(text)
+
+
+def _js_skip_regex(text, index):
+    """End of a regex literal starting at `index`, or 0 when it is not one."""
+    cursor = index + 1
+    in_class = False
+    while cursor < len(text) and text[cursor] != "\n":
+        char = text[cursor]
+        if char == "\\":
+            cursor += 2
+            continue
+        if char == "[":
+            in_class = True
+        elif char == "]":
+            in_class = False
+        elif char == "/" and not in_class:
+            cursor += 1
+            while cursor < len(text) and text[cursor].isalpha():
+                cursor += 1
+            return cursor
+        cursor += 1
+    return 0
+
+
+def _js_lex(text):
+    tokens = []
+    comments = []  # (first line, last line, start offset, end offset), 0-based lines
+    index = 0
+    size = len(text)
+    line = 0
+    line_start = 0
+    while index < size:
+        char = text[index]
+        if char == "\n":
+            line += 1
+            index += 1
+            line_start = index
+            continue
+        if char.isspace() or char == "\ufeff":
+            index += 1
+            continue
+        two = text[index : index + 2]
+        if two == "//":
+            end = text.find("\n", index)
+            end = size if end < 0 else end
+            comments.append((line, line, index, end))
+            index = end
+            continue
+        if two == "/*":
+            end = text.find("*/", index + 2)
+            end = size if end < 0 else end + 2
+            newlines = text.count("\n", index, end)
+            comments.append((line, line + newlines, index, end))
+            if newlines:
+                line += newlines
+                line_start = text.rfind("\n", index, end) + 1
+            index = end
+            continue
+        kind = "punct"
+        end = index + 1
+        if char in "\"'":
+            kind, end = "str", _js_skip_string(text, index)
+        elif char == "`":
+            kind, end = "tpl", _js_skip_template(text, index)
+        elif char == "/" and _js_regex_allowed(tokens) and _js_skip_regex(text, index):
+            kind, end = "re", _js_skip_regex(text, index)
+        elif char.isdigit() or (char == "." and text[index + 1 : index + 2].isdigit()):
+            kind, end = "num", _JS_NUM.match(text, index).end()
+        else:
+            found = _JS_ID.match(text, index)
+            if found:
+                kind, end = "id", found.end()
+            else:
+                for punct in _JS_PUNCT:
+                    if text.startswith(punct, index):
+                        end = index + len(punct)
+                        break
+        newlines = text.count("\n", index, end) if kind == "tpl" else 0
+        tokens.append(_Tok(kind, text[index:end], index, end, line, line + newlines, index - line_start))
+        if newlines:
+            line += newlines
+            line_start = text.rfind("\n", index, end) + 1
+        index = end
+    return tokens, comments
+
+
+def _js_regex_allowed(tokens):
+    if not tokens:
+        return True
+    previous = tokens[-1]
+    if previous.kind == "punct":
+        return previous.text not in (")", "]", "}", "++", "--")
+    return previous.kind == "id" and previous.text in _JS_REGEX_AFTER
+
+
+class _Suite(object):
+    def __init__(self, parent, title, body):
+        self.parent = parent
+        self.title = title
+        self.body = body
+        self.children = []
+        self.tests = []
+        self.hooks = []
+        self.decls = {}  # name -> {"kind", "tok", "inits": [range|None]}
+
+    def chain(self):
+        node, out = self, []
+        while node is not None:
+            out.append(node)
+            node = node.parent
+        return out
+
+    def titles(self):
+        return [suite.title for suite in reversed(self.chain()) if suite.parent is not None]
+
+    def all_tests(self):
+        out = list(self.tests)
+        for child in self.children:
+            out.extend(child.all_tests())
+        return out
+
+
+class _Js(object):
+    """One parsed JS/TS test file."""
+
+    def __init__(self, path, text):
+        self.path = path
+        self.text = text
+        self.toks, self.comments = _js_lex(text)
+        self.n = len(self.toks)
+        self.match = self._match_brackets()
+        self.root = _Suite(None, "", (0, self.n))
+        self.tests = []
+        self.helpers = {}  # name -> token range of the function (declaration body or expression)
+        self.helper_bodies = {}  # name -> (start, end, is_block) of the function body
+        self.imports = {}  # name -> module specifier
+        self._locals = {}
+        self._ref_names = {}
+        self._scan(0, self.n, self.root)
+        self._link_setup(self.root)
+        self.sites = self._all_sites()
+        self._site_index = [site["i"] for site in self.sites]
+        self._site_by_i = dict((site["i"], site) for site in self.sites)
+        self._facts = {}
+
+    # ---- tokens
+
+    def tx(self, index):
+        return self.toks[index].text if 0 <= index < self.n else ""
+
+    def kind(self, index):
+        return self.toks[index].kind if 0 <= index < self.n else ""
+
+    def slice_text(self, a, b):
+        return " ".join(tok.text for tok in self.toks[a:b])
+
+    def _match_brackets(self):
+        pairs = {")": "(", "]": "[", "}": "{"}
+        match, stack = {}, []
+        for index, tok in enumerate(self.toks):
+            if tok.kind != "punct":
+                continue
+            if tok.text in ("(", "[", "{"):
+                stack.append(index)
+            elif tok.text in pairs:
+                if not stack or self.toks[stack[-1]].text != pairs[tok.text]:
+                    raise _ParseError("unbalanced %r on line %d" % (tok.text, tok.line + 1))
+                opened = stack.pop()
+                match[opened] = index
+                match[index] = opened
+        if stack:
+            raise _ParseError("unclosed %r on line %d" % (self.toks[stack[-1]].text, self.toks[stack[-1]].line + 1))
+        return match
+
+    def _line_break_ends_statement(self, tok, following):
+        if tok.kind == "punct" and tok.text not in (")", "]", "}", "++", "--"):
+            return False
+        if tok.kind == "id" and tok.text in _JS_HARD_KEYWORDS:
+            return False
+        if following.kind == "punct" and following.text not in ("{", "++", "--", "!", "~", "@"):
+            return False
+        if following.kind == "tpl":
+            return False
+        return not (following.kind == "id" and following.text in ("instanceof", "in", "as", "satisfies", "of", "else", "catch", "finally"))
+
+    def stmt_end(self, start, limit):
+        """Exclusive end of the statement that contains token `start`."""
+        index = start
+        while index < limit:
+            tok = self.toks[index]
+            if tok.kind == "punct":
+                if tok.text in ("(", "[", "{"):
+                    index = self.match[index]
+                    tok = self.toks[index]
+                elif tok.text in (")", "]", "}", ";"):
+                    return index
+            if index + 1 >= limit:
+                return limit
+            following = self.toks[index + 1]
+            if following.line > tok.eline and self._line_break_ends_statement(tok, following):
+                return index + 1
+            index += 1
+        return limit
+
+    def stmt_start(self, index, floor):
+        """First token of the statement that contains token `index`."""
+        cursor = index - 1
+        while cursor >= floor:
+            tok = self.toks[cursor]
+            following = self.toks[cursor + 1]
+            if following.line > tok.eline and self._line_break_ends_statement(tok, following):
+                return cursor + 1
+            if tok.kind == "punct":
+                if tok.text in (";", "(", "[", "{"):
+                    return cursor + 1
+                if tok.text in (")", "]", "}"):
+                    cursor = self.match[cursor] - 1
+                    continue
+            cursor -= 1
+        return floor
+
+    def split_args(self, opened, closed):
+        args, start, index = [], opened + 1, opened + 1
+        while index < closed:
+            tok = self.toks[index]
+            if tok.kind == "punct" and tok.text in ("(", "[", "{"):
+                index = self.match[index] + 1
+                continue
+            if tok.kind == "punct" and tok.text == ",":
+                args.append((start, index))
+                start = index + 1
+            index += 1
+        if start < closed:
+            args.append((start, closed))
+        return args
+
+    def fn_body(self, rng):
+        """(start, end, is_block) of the function expression in a token range, or None."""
+        index, end = rng
+        while index < end:
+            tok = self.toks[index]
+            if tok.kind == "punct" and tok.text in ("(", "[", "{"):
+                index = self.match[index] + 1
+                continue
+            if tok.kind == "punct" and tok.text == "=>":
+                if self.tx(index + 1) == "{":
+                    return (index + 2, self.match[index + 1], True)
+                return (index + 1, end, False)
+            if tok.kind == "id" and tok.text == "function":
+                cursor = index + 1
+                while cursor < end and self.tx(cursor) != "(":
+                    cursor += 1
+                if cursor >= end:
+                    return None
+                cursor = self.match[cursor] + 1
+                while cursor < end and self.tx(cursor) != "{":
+                    cursor += 1
+                if cursor >= end:
+                    return None
+                return (cursor + 1, self.match[cursor], True)
+            index += 1
+        return None
+
+    # ---- structure
+
+    def _scan(self, start, end, suite):
+        index, depth = start, 0
+        while index < end:
+            tok = self.toks[index]
+            if tok.kind == "punct":
+                if tok.text in ("(", "[", "{"):
+                    depth += 1
+                elif tok.text in (")", "]", "}"):
+                    depth -= 1
+                index += 1
+                continue
+            if tok.kind != "id":
+                index += 1
+                continue
+            previous = self.tx(index - 1)
+            if tok.text in _JS_RUNNER and previous not in (".", "?.", "function"):
+                call = self._runner_call(index)
+                if call:
+                    self._register(call, suite)
+                    index = call["close"] + 1
+                    continue
+            if depth == 0 and previous not in (".", "?."):
+                if tok.text == "import" and suite is self.root and self.tx(index + 1) != "(":
+                    index = self._import(index)
+                    continue
+                if tok.text in ("let", "const", "var"):
+                    for name_tok, init in self.parse_decl(index, end):
+                        name = self.toks[name_tok].text
+                        suite.decls[name] = {"kind": tok.text, "tok": name_tok, "inits": [init]}
+                        if init and self.fn_body(init) and self._starts_function(init):
+                            self.helpers[name] = init
+                            self.helper_bodies[name] = self.fn_body(init)
+                elif tok.text == "function" and self.kind(index + 1) == "id":
+                    body = self.fn_body((index, end))
+                    if body:
+                        self.helpers[self.tx(index + 1)] = (body[0], body[1])
+                        self.helper_bodies[self.tx(index + 1)] = body
+                        suite.decls[self.tx(index + 1)] = {"kind": "function", "tok": index + 1, "inits": []}
+            index += 1
+
+    def _starts_function(self, rng):
+        index = rng[0] + (1 if self.tx(rng[0]) == "async" else 0)
+        if self.tx(index) == "function":
+            return True
+        if self.tx(index) == "(":
+            return self.tx(self.match[index] + 1) in ("=>", ":")
+        return self.kind(index) == "id" and self.tx(index + 1) == "=>"
+
+    def _link_setup(self, suite):
+        """Record what beforeEach/beforeAll assign to variables declared in an enclosing scope."""
+        for hook in suite.hooks:
+            if hook["name"] not in _JS_SETUP:
+                continue
+            a, b = hook["body"]
+            local = self.local_vars(a, b)
+            for index in self.refs(a, b):
+                name = self.tx(index)
+                if name in local or self.tx(index + 1) != "=":
+                    continue
+                for scope in suite.chain():
+                    if name in scope.decls:
+                        scope.decls[name]["inits"].append((index + 2, self.stmt_end(index + 2, b)))
+                        break
+        for child in suite.children:
+            self._link_setup(child)
+
+    def _import(self, index):
+        cursor = index + 1
+        names = []
+        while cursor < self.n and self.kind(cursor) != "str" and self.tx(cursor) != ";":
+            tok = self.toks[cursor]
+            if tok.kind == "id" and tok.text not in ("from", "as", "type", "typeof", "default"):
+                following = self.tx(cursor + 1)
+                type_only = self.tx(cursor - 1) == "type"
+                if following != "as" and not type_only:
+                    names.append(tok.text)
+            cursor += 1
+        if self.tx(index + 1) != "type" and self.kind(cursor) == "str":
+            for name in names:
+                self.imports[name] = self.toks[cursor].text[1:-1]
+        return cursor + 1
+
+    def parse_decl(self, index, limit):
+        """Declarators of the let/const/var at `index`: [(name token, init range|None)]."""
+        out = []
+        cursor = index + 1
+        while cursor < limit:
+            names = []
+            if self.kind(cursor) == "id" and self.tx(cursor) not in _JS_HARD_KEYWORDS:
+                names = [cursor]
+                cursor += 1
+            elif self.tx(cursor) in ("{", "["):
+                closed = self.match[cursor]
+                names = self.pattern_names(cursor, closed)
+                cursor = closed + 1
+            else:
+                break
+            end = self.stmt_end(cursor, limit)
+            equals = None
+            scan = cursor
+            in_type = False
+            angle = 0
+            while scan < end:
+                text = self.tx(scan)
+                if self.kind(scan) == "punct" and text in ("(", "[", "{"):
+                    scan = self.match[scan] + 1
+                    continue
+                if text == ":":
+                    in_type = True
+                elif in_type and text == "<":
+                    angle += 1
+                elif angle > 0 and text in (">", ">>", ">>>"):
+                    angle -= len(text)
+                elif angle > 0 and text in (">=", ">>="):
+                    equals = scan  # the generic's closing bracket lexed together with "="
+                    break
+                elif angle <= 0 and text in ("=", ","):
+                    equals = scan if text == "=" else None
+                    break
+                scan += 1
+            init = (equals + 1, end) if equals is not None else None
+            for name in names:
+                out.append((name, init))
+            if equals is None and self.tx(scan) == ",":
+                cursor = scan + 1
+                continue
+            break
+        return out
+
+    def pattern_names(self, opened, closed):
+        names = []
+        for index in range(opened + 1, closed):
+            tok = self.toks[index]
+            if tok.kind != "id" or tok.text in _JS_NONREF:
+                continue
+            if self.tx(index + 1) in (":", "(", ".") or self.tx(index - 1) in ("=", "."):
+                continue
+            names.append(index)
+        return names
+
+    def _runner_call(self, index):
+        cursor = index + 1
+        modifiers = []
+        while self.tx(cursor) in (".", "?.") and self.kind(cursor + 1) == "id":
+            modifiers.append(self.tx(cursor + 1))
+            cursor += 2
+        while True:
+            if self.kind(cursor) == "tpl":
+                cursor += 1
+                continue
+            if self.tx(cursor) == "(" and self.tx(self.match[cursor] + 1) == "(":
+                cursor = self.match[cursor] + 1
+                continue
+            break
+        if self.tx(cursor) != "(":
+            return None
+        closed = self.match[cursor]
+        args = self.split_args(cursor, closed)
+        name = self.tx(index)
+        body = None
+        for arg in reversed(args):
+            body = self.fn_body(arg)
+            if body:
+                break
+        title = ""
+        if args and name not in _JS_HOOKS:
+            first, last = args[0]
+            if last - first == 1 and self.kind(first) in ("str", "tpl"):
+                title = self.tx(first)[1:-1]
+            else:
+                title = self.text[self.toks[first].start : self.toks[last - 1].end]
+        return {"name": name, "modifiers": modifiers, "i": index, "open": cursor, "close": closed, "title": title, "body": body}
+
+    def _register(self, call, suite):
+        body = call["body"]
+        if body is None or "todo" in call["modifiers"]:
+            return
+        line = self.toks[call["i"]].line + 1
+        end_line = self.toks[call["close"]].eline + 1
+        if call["name"] in _JS_SUITES:
+            child = _Suite(suite, call["title"], (body[0], body[1]))
+            suite.children.append(child)
+            self._scan(body[0], body[1], child)
+        elif call["name"] in _JS_HOOKS:
+            suite.hooks.append({"name": call["name"], "body": (body[0], body[1]), "line": line, "end_line": end_line, "suite": suite})
+        else:
+            code, comments = self._line_counts(body, call)
+            test = {
+                "symbol": " > ".join(suite.titles() + [call["title"]]),
+                "title": call["title"],
+                "line": line,
+                "end_line": end_line,
+                "body": (body[0], body[1]),
+                "suite": suite,
+                "code_lines": code,
+                "comment_lines": comments,
+            }
+            suite.tests.append(test)
+            self.tests.append(test)
+
+    def _line_counts(self, body, call):
+        code = set()
+        for tok in self.toks[body[0] : body[1]]:
+            # A multi-line template literal (an inline snapshot, a fixture text) is
+            # data: it counts as the lines it starts and ends on, not as code.
+            code.update((tok.line, tok.eline))
+        if not body[2]:
+            return len(code), 0
+        low = self.toks[body[0] - 1].end
+        high = self.toks[body[1]].start if body[1] < self.n else len(self.text)
+        commented = set()
+        for first, last, start, _end in self.comments:
+            if low <= start < high:
+                commented.update(range(first, last + 1))
+        return len(code), len(commented - code)
+
+    # ---- references and call sites
+
+    def refs(self, a, b):
+        """Indexes of identifier tokens in [a, b) that read or write a binding."""
+        out = []
+        for index in range(a, b):
+            tok = self.toks[index]
+            if tok.kind != "id" or tok.text in _JS_NONREF:
+                continue
+            previous = self.tx(index - 1)
+            if previous in (".", "?."):
+                continue
+            if self.tx(index + 1) == ":" and previous in ("{", ",", "("):
+                continue
+            out.append(index)
+        return out
+
+    def local_vars(self, a, b):
+        """name -> init ranges for let/const/var declared in [a, b), plus their reassignments."""
+        if (a, b) in self._locals:
+            return self._locals[(a, b)]
+        out = {}
+        for index in range(a, b):
+            if self.kind(index) == "id" and self.tx(index) in ("let", "const", "var") and self.tx(index - 1) != ".":
+                for name_tok, init in self.parse_decl(index, b):
+                    out.setdefault(self.tx(name_tok), []).append(init)
+        for index in range(a, b):
+            if self.kind(index) == "id" and self.tx(index) in out and self.tx(index + 1) == "=" and self.tx(index - 1) in (";", "{", "}", ""):
+                out[self.tx(index)].append((index + 2, self.stmt_end(index + 2, b)))
+        self._locals[(a, b)] = out
+        return out
+
+    def ref_names(self, rng):
+        if rng not in self._ref_names:
+            self._ref_names[rng] = set(self.tx(index) for index in self.refs(rng[0], rng[1]))
+        return self._ref_names[rng]
+
+    def _all_sites(self):
+        sites = []
+        starts = {}
+        for index in range(self.n):
+            tok = self.toks[index]
+            if tok.kind != "id" or tok.text in _JS_HARD_KEYWORDS or tok.text in ("super",):
+                continue
+            opened = index + 1
+            if self.tx(opened) != "(":
+                continue
+            closed = self.match[opened]
+            previous = self.tx(index - 1)
+            if previous == "function" or (self.tx(closed + 1) == "{" and previous not in (".", "?.", "new")):
+                continue
+            chain = [index]
+            cursor = index
+            while self.tx(cursor - 1) in (".", "?.") and self.kind(cursor - 2) == "id" and self.tx(cursor - 2) not in _JS_HARD_KEYWORDS:
+                cursor -= 2
+                chain.insert(0, cursor)
+            root, base = cursor, None
+            if self.tx(cursor - 1) in (".", "?."):
+                root = None
+                receiver = cursor - 2
+                if self.tx(receiver) == "!":
+                    receiver -= 1
+                if self.tx(receiver) == ")" and self.kind(self.match[receiver] - 1) == "id":
+                    base = self.match[receiver] - 1
+            start = cursor if root is not None else starts.get(base, index)
+            starts[index] = start
+            sites.append(
+                {
+                    "i": index,
+                    "chain": [self.tx(item) for item in chain],
+                    "root": root,
+                    "base": base,
+                    "open": opened,
+                    "close": closed,
+                    "start": start,
+                }
+            )
+        return sites
+
+    def sites_in(self, a, b):
+        low = bisect.bisect_left(self._site_index, a)
+        high = bisect.bisect_left(self._site_index, b)
+        return self.sites[low:high]
+
+    def env(self, suite, local):
+        """Name lookup for code in `suite` with `local` declarations."""
+
+        def lookup(name):
+            if name in local:
+                for init in local[name]:
+                    if init and self.tx(init[0]) in ("await", "import"):
+                        start = init[0] + (1 if self.tx(init[0]) == "await" else 0)
+                        if self.tx(start) == "import" and self.kind(start + 2) == "str":
+                            return ("import", self.tx(start + 2)[1:-1])
+                return ("var", local[name])
+            for scope in suite.chain():
+                if name in scope.decls:
+                    if name in self.helpers:
+                        return ("helper", self.helpers[name])
+                    return ("var", scope.decls[name]["inits"])
+            if name in self.imports:
+                return ("import", self.imports[name])
+            if name in self.helpers:
+                return ("helper", self.helpers[name])
+            return None
+
+        return lookup
+
+    def origin(self, site, env, depth=0):
+        """('cand', key) | ('helper', range) | ('ext',) | None for a call site."""
+        if depth > 6:
+            return None
+        if site["root"] is None:
+            base = self._site_by_i.get(site["base"]) if site["base"] is not None else None
+            found = self.origin(base, env, depth + 1) if base else None
+            if found and found[0] == "cand":
+                return ("cand", found[1] + "()." + ".".join(site["chain"]))
+            return found if found and found[0] == "ext" else None
+        name, rest = site["chain"][0], site["chain"][1:]
+        declared = env(name)
+        if declared is None:
+            return None
+        if declared[0] == "import":
+            if _JS_EXTERNAL_MODULE.search(declared[1]):
+                return ("ext",)
+            return ("cand", ".".join(site["chain"]))
+        if declared[0] == "helper":
+            return ("helper", declared[1]) if not rest else None
+        inits = [init for init in declared[1] if init]
+        if not rest:
+            for init in inits:
+                if self.fn_body(init) and self._starts_function(init):
+                    return ("helper", init)
+            return None
+        for init in inits:
+            producers = self.sites_in(init[0], init[1])
+            if producers:
+                found = self.origin(producers[0], env, depth + 1)
+                if found and found[0] == "cand":
+                    return ("cand", found[1] + "#" + ".".join(rest))
+        return None
+
+    def regions(self, a, b):
+        out = []
+        index = a
+        while index < b:
+            tok = self.toks[index]
+            if tok.kind == "id" and _JS_ASSERT.match(tok.text) and self.tx(index - 1) not in (".", "?.") and self.tx(index + 1) in ("(", "."):
+                start, end = self.stmt_start(index, a), self.stmt_end(index, b)
+                out.append((start, end))
+                index = max(end, index + 1)
+                continue
+            index += 1
+        return out
+
+    def _callback_between(self, opened, index):
+        return any(self.tx(cursor) in ("=>", "function") for cursor in range(opened + 1, index))
+
+    def facts(self, rng, suite, resolve, stack=()):
+        """Production-call facts for the code in token range `rng`."""
+        key = (rng[0], rng[1])
+        if key in self._facts:
+            return self._facts[key]
+        a, b = rng
+        local = self.local_vars(a, b)
+        env = self.env(suite, local)
+        regions = self.regions(a, b)
+
+        def in_region(index):
+            return any(start <= index < end for start, end in regions)
+
+        wrappers = []  # (site, callable or None, helper facts or None)
+        for site in self.sites_in(a, b):
+            found = self.origin(site, env)
+            if not found or found[0] == "ext":
+                continue
+            if found[0] == "helper":
+                if found[1] in stack or (found[1][0] <= site["i"] < found[1][1]):
+                    continue
+                wrappers.append((site, None, self.facts(found[1], self.root, resolve, stack + (found[1],))))
+            else:
+                callable_name = resolve(found[1], site)
+                if callable_name:
+                    wrappers.append((site, callable_name, None))
+        nested = set()
+        inputs = set()  # tokens that are a wrapper's receiver or argument
+        for site, _name, _sub in wrappers:
+            for other, _other_name, _other_sub in wrappers:
+                if other is not site and site["open"] < other["i"] < site["close"] and not self._callback_between(site["open"], other["i"]):
+                    nested.add(other["i"])
+            if site["base"] is not None:
+                nested.add(site["base"])
+            inputs.update(range(site["start"], site["close"] + 1))
+        all_calls, checked = {}, {}
+
+        def count(target, site, name, sub, as_checked):
+            line = self.toks[site["i"]].line + 1
+            if name:
+                target.setdefault(name, []).append(line)
+            elif sub:
+                source = sub["outer"] if as_checked else sub["all"]
+                for callable_name in source:
+                    target.setdefault(callable_name, []).append(line)
+
+        outer = {}
+        for site, name, sub in wrappers:
+            count(all_calls, site, name, sub, False)
+            if sub:
+                for callable_name, lines in sub["checked"].items():
+                    checked.setdefault(callable_name, []).extend(lines)
+            if site["i"] not in nested:
+                count(outer, site, name, sub, True)
+                if in_region(site["i"]):
+                    count(checked, site, name, sub, True)
+        asserted = [self.tx(index) for start, end in regions for index in self.refs(start, end) if index not in inputs]
+        seen = set()
+        while asserted:
+            name = asserted.pop()
+            if name in seen or name not in local:
+                continue
+            seen.add(name)
+            for init in local[name]:
+                if not init:
+                    continue
+                producers = [entry for entry in wrappers if init[0] <= entry[0]["i"] < init[1] and entry[0]["i"] not in nested]
+                for site, callable_name, sub in producers:
+                    count(checked, site, callable_name, sub, True)
+                if not producers:
+                    asserted.extend(self.tx(index) for index in self.refs(init[0], init[1]))
+        act = []
+        cursor = a
+        for start, end in regions:
+            act.append(self.slice_text(cursor, start))
+            cursor = max(cursor, end)
+        act.append(self.slice_text(cursor, b))
+        checked_text = sorted(
+            set(
+                self.slice_text(site["start"], site["close"] + 1)
+                for site, _name, _sub in wrappers
+                if in_region(site["i"]) and site["i"] not in nested
+            )
+        )
+        result = {
+            "all": all_calls,
+            "checked": checked,
+            "outer": outer,
+            "fingerprint": (" ".join(part for part in act if part), tuple(checked_text)),
+            "scope": id(suite),
+        }
+        self._facts[key] = result
+        return result
+
+    def events(self, name, a, b):
+        """[(token, 'w'|'m'|'r')] for references to `name` in [a, b): assign, mutate, read."""
+        out = []
+        for index in self.refs(a, b):
+            if self.tx(index) != name:
+                continue
+            previous = self.tx(index - 1)
+            if previous in ("let", "const", "var"):
+                continue
+            cursor = index + 1
+            path = []
+            while True:
+                if self.tx(cursor) in (".", "?.") and self.kind(cursor + 1) == "id":
+                    path.append(self.tx(cursor + 1))
+                    cursor += 2
+                elif self.tx(cursor) == "[":
+                    path.append("[]")
+                    cursor = self.match[cursor] + 1
+                else:
+                    break
+            following = self.tx(cursor)
+            if previous in ("++", "--", "delete") or following in _JS_COMPOUND_ASSIGN:
+                out.append((index, "m"))
+            elif following == "=":
+                out.append((index, "m" if path else "w"))
+            elif following == "(" and path and path[-1] in _JS_MUTATORS:
+                out.append((index, "m"))
+            else:
+                out.append((index, "r"))
+        return out
+
+
+def _js_resolver(ctx, js):
+    cache = {}
+
+    def resolve(key, site):
+        if key not in cache:
+            tok = js.toks[site["i"]]
+            cache[key] = ctx.production(ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text))
+        return cache[key]
+
+    return resolve
+
+
+def _js_helper_refs(js, body):
+    """Names referenced by a test body, following helpers declared in the file."""
+    names = set()
+    pending = [body]
+    seen = set()
+    while pending:
+        rng = pending.pop()
+        if rng in seen:
+            continue
+        seen.add(rng)
+        shadow = set(js.local_vars(rng[0], rng[1])) if rng != body else set()
+        for index in js.refs(rng[0], rng[1]):
+            name = js.tx(index)
+            if name in shadow:
+                continue
+            names.add(name)
+            if name in js.helpers and js.helpers[name] != rng:
+                pending.append(js.helpers[name])
+    return names
+
+
+def _js_general_fixture(ctx, js):
+    for suite in _js_suites(js.root):
+        tests = suite.all_tests()
+        if not tests:
+            continue
+        for hook in suite.hooks:
+            if hook["name"] not in _JS_SETUP:
+                continue
+            a, b = hook["body"]
+            local = js.local_vars(a, b)
+            visible = {}
+            for scope in suite.chain():
+                for name, declared in scope.decls.items():
+                    if declared["kind"] in ("let", "var"):
+                        visible.setdefault(name, declared)
+            fields = {}
+            for index in js.refs(a, b):
+                name = js.tx(index)
+                if name in local or name not in visible or name in fields:
+                    continue
+                if js.tx(index + 1) == "=" and js.tx(index - 1) not in ("let", "const", "var"):
+                    fields[name] = {"tok": index, "rhs": (index + 2, js.stmt_end(index + 2, b))}
+            if not fields:
+                continue
+            depends = dict((name, set(js.tx(i) for i in js.refs(*field["rhs"])) & set(fields)) for name, field in fields.items())
+            used_by_test = []
+            for test in tests:
+                local_test = set(js.local_vars(*test["body"]))
+                names = _js_helper_refs(js, test["body"]) - local_test
+                for scope in test["suite"].chain():
+                    for other in scope.hooks:
+                        if other is not hook and other["name"] in _JS_SETUP:
+                            names |= set(js.tx(i) for i in js.refs(*other["body"]))
+                closed = set(names)
+                grew = True
+                while grew:
+                    grew = False
+                    for name in list(closed):
+                        extra = depends.get(name, set()) - closed
+                        if extra:
+                            closed |= extra
+                            grew = True
+                used_by_test.append(closed)
+            candidates = []
+            for name, field in fields.items():
+                unused = [test for test, used in zip(tests, used_by_test) if name not in used]
+                candidates.append({"name": name, "tok": field["tok"], "line": js.toks[field["tok"]].line + 1, "unused_tests": unused})
+            symbol = " > ".join(suite.titles() + [hook["name"]])
+            anchor = {"symbol": symbol, "line": hook["line"], "end_line": hook["end_line"]}
+            kept = []
+            for field in candidates:
+                field["unused_by"] = [test["symbol"] for test in field["unused_tests"]]
+                if not _general_fields(ctx, [field], len(tests)):
+                    continue
+                try:
+                    _js_confirm_unused(ctx, js, field, tests)
+                except _Unresolved as error:
+                    ctx.unresolve("general-fixture", js.path, symbol + " :: " + field["name"], str(error))
+                    continue
+                kept.extend(_general_fields(ctx, [field], len(tests)))
+            if kept:
+                ctx.add(
+                    "general-fixture",
+                    "vitest",
+                    js.path,
+                    anchor,
+                    "%s sets up %s that some tests in its scope never use" % (hook["name"], ", ".join(field["name"] for field in kept)),
+                    {"setup": hook["name"], "fields": [_general_evidence(field, len(tests)) for field in kept]},
+                )
+
+
+def _js_confirm_unused(ctx, js, field, tests):
+    """Drop tests the language server shows do reference the field (directly, by line)."""
+    tok = js.toks[field["tok"]]
+    declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
+    lines = None
+    if declaration and declaration["path"] == js.path:
+        lines = ctx.lsp.reference_lines(declaration["name_path"], js.path)
+    if lines is None:
+        field["resolution"] = "source"
+        return
+    field["resolution"] = "lsp"
+    still_unused = []
+    for test in field["unused_tests"]:
+        if not any(test["line"] - 1 <= line <= test["end_line"] - 1 for line in lines):
+            still_unused.append(test)
+    field["unused_tests"] = still_unused
+    field["unused_by"] = [test["symbol"] for test in still_unused]
+
+
+def _js_suites(suite):
+    out = [suite]
+    for child in suite.children:
+        out.extend(_js_suites(child))
+    return out
+
+
+def _js_factory_fixture(ctx, js):
+    """A factory declared in the test file whose returned object parts some callers never use."""
+    for name, body in sorted(js.helper_bodies.items()):
+        keys = _js_returned_keys(js, body)
+        if len(keys) < 2:
+            continue
+        usage = []
+        for test in js.tests:
+            a, b = test["body"]
+            used = None
+            for site in js.sites_in(a, b):
+                if site["chain"] != [name] or site["root"] is None:
+                    continue
+                start = js.stmt_start(site["i"], a)
+                current = set()
+                if js.tx(start) in ("const", "let", "var") and js.tx(start + 1) == "{":
+                    closed = js.match[start + 1]
+                    inner = js.slice_text(start + 2, closed)
+                    current = set(keys) if "..." in inner else set(k for k in keys if re.search(r"(?:^|[ ,])%s(?:[ ,:=]|$)" % re.escape(k), inner))
+                elif js.tx(start) in ("const", "let", "var") and js.kind(start + 1) == "id":
+                    bound = js.tx(start + 1)
+                    for index in js.refs(a, b):
+                        if js.tx(index) != bound or index == start + 1:
+                            continue
+                        if js.tx(index + 1) in (".", "?.") and js.kind(index + 2) == "id":
+                            current.add(js.tx(index + 2))
+                        else:
+                            current = set(keys)
+                            break
+                elif js.tx(site["close"] + 1) in (".", "?.") and js.kind(site["close"] + 2) == "id":
+                    current = set([js.tx(site["close"] + 2)])
+                else:
+                    current = set(keys)
+                used = current if used is None else used | current
+            if used is not None:
+                usage.append((test, used))
+        if len(usage) < 1:
+            continue
+        fields = []
+        for key, line in keys.items():
+            unused = [test["symbol"] for test, used in usage if key not in used]
+            fields.append({"name": key, "line": line, "unused_by": unused})
+        kept = _general_fields(ctx, fields, len(usage))
+        if kept:
+            first = js.toks[body[0]].line + 1
+            ctx.add(
+                "general-fixture",
+                "vitest",
+                js.path,
+                {"symbol": name, "line": first, "end_line": js.toks[min(body[1], js.n - 1)].eline + 1},
+                "factory %s builds %s that some calling tests never use" % (name, ", ".join(field["name"] for field in kept)),
+                {"setup": "factory", "fields": [_general_evidence(field, len(usage)) for field in kept]},
+            )
+
+
+def _js_returned_keys(js, body):
+    """{key: line} of the object literal a function returns, {} when it is not one."""
+    a, b, is_block = body
+    opened = None
+    if not is_block:
+        if js.tx(a) == "(" and js.tx(a + 1) == "{":
+            opened = a + 1  # arrow expression body: => ({ ... })
+    else:
+        index, returns = a, []
+        while index < b:
+            if js.kind(index) == "punct" and js.tx(index) in ("(", "[", "{"):
+                index = js.match[index] + 1
+                continue
+            if js.tx(index) == "return":
+                returns.append(index)
+            index += 1
+        if len(returns) == 1 and js.tx(returns[0] + 1) == "{":
+            opened = returns[0] + 1
+    if opened is None:
+        return {}
+    keys = {}
+    for start, end in js.split_args(opened, js.match[opened]):
+        if js.tx(start) == "..." or js.kind(start) != "id":
+            return {}
+        if end - start == 1 or js.tx(start + 1) in (":", "("):
+            keys[js.tx(start)] = js.toks[start].line + 1
+    return keys
+
+
+def _js_dependent(ctx, js):
+    candidates = []  # (name, declaring suite or None for imports, declaration token or None)
+    for suite in _js_suites(js.root):
+        for name, declared in suite.decls.items():
+            if declared["kind"] in ("let", "var", "const") and name not in js.helpers:
+                candidates.append((name, suite, declared["tok"]))
+    for name, module in js.imports.items():
+        if not _JS_EXTERNAL_MODULE.search(module):
+            candidates.append((name, None, None))
+    for name, owner, declared_tok in candidates:
+        scope_tests = owner.all_tests() if owner is not None else js.tests
+        writers, readers = [], []
+        for test in scope_tests:
+            a, b = test["body"]
+            if name not in js.ref_names(test["body"]) or name in js.local_vars(a, b):
+                continue
+            events = js.events(name, a, b)
+            if not events:
+                continue
+            reset_before = reset_after = False
+            for scope in test["suite"].chain():
+                for hook in scope.hooks:
+                    if name in js.ref_names(hook["body"]) and any(kind != "r" for _i, kind in js.events(name, *hook["body"])):
+                        reset_before = reset_before or hook["name"] in ("beforeEach", "afterEach")
+                        reset_after = reset_after or hook["name"] == "afterEach"
+            first_write = next((index for index, kind in events if kind != "r"), None)
+            if first_write is not None and not reset_after:
+                writers.append((test, first_write))
+            if events[0][1] != "w" and not reset_before:
+                readers.append((test, events[0][0]))
+        pairs = [(reader, site) for reader, site in readers if any(writer is not reader for writer, _site in writers)]
+        if not pairs or not writers:
+            continue
+        reader, read_site = pairs[0]
+        writer, write_site = next((w, site) for w, site in writers if w is not reader)
+        resolution = "source"
+        try:
+            first = js.toks[write_site]
+            second = js.toks[read_site]
+            one = ctx.lsp.declaration(js.path, first.line, first.col, first.text)
+            two = ctx.lsp.declaration(js.path, second.line, second.col, second.text)
+        except _Unresolved as error:
+            ctx.unresolve("dependent-test", js.path, reader["symbol"] + " :: " + name, str(error))
+            continue
+        if one and two:
+            if (one["path"], one["name_path"], one["line"]) != (two["path"], two["name_path"], two["line"]):
+                continue
+            if one["kind"] in ("Function", "Method", "Class", "Interface", "Module", "Namespace"):
+                continue
+            resolution = "lsp"
+            declared = {"file": one["path"], "line": one["line"] + 1}
+        elif owner is None:
+            continue  # an imported name the language server cannot place in the workspace
+        else:
+            declared = {"file": js.path, "line": js.toks[declared_tok].line + 1}
+        ctx.add(
+            "dependent-test",
+            "vitest",
+            js.path,
+            reader,
+            "test reads shared state %s that another test writes, with no per-test reset" % name,
+            {
+                "state": name,
+                "declared": declared,
+                "writers": [{"symbol": test["symbol"], "line": js.toks[site].line + 1} for test, site in writers],
+                "readers": [{"symbol": test["symbol"], "line": js.toks[site].line + 1} for test, site in pairs],
+                "resolution": resolution,
+            },
+        )
+
+
+def _js_snapshots(ctx, js):
+    stored = {}
+    wants_stored = False
+    for test in js.tests:
+        a, b = test["body"]
+        for index in range(a, b):
+            name = js.tx(index)
+            if js.kind(index) != "id" or js.tx(index - 1) not in (".", "?.") or js.tx(index + 1) != "(":
+                continue
+            if name in _JS_INLINE_SNAPSHOT:
+                for start, end in js.split_args(index + 1, js.match[index + 1]):
+                    if end - start == 1 and js.kind(start) in ("tpl", "str"):
+                        lines, depth = _measure_snapshot(js.tx(start)[1:-1])
+                        _snapshot_check(ctx, "vitest", js.path, test, "inline", lines, depth, {"matcher": name, "matcher_line": js.toks[index].line + 1})
+            elif name in _JS_STORED_SNAPSHOT:
+                wants_stored = True
+            elif name == "toMatchFileSnapshot":
+                args = js.split_args(index + 1, js.match[index + 1])
+                if args and args[0][1] - args[0][0] == 1 and js.kind(args[0][0]) == "str":
+                    target = _join(_dirname(js.path), js.tx(args[0][0])[1:-1])
+                    text = ctx.read(target)
+                    if text is not None:
+                        lines, depth = _measure_snapshot(text)
+                        _snapshot_check(ctx, "vitest", js.path, test, "file", lines, depth, {"snapshot_file": target, "matcher_line": js.toks[index].line + 1})
+    if not wants_stored:
+        return
+    snap_path = _join(_dirname(js.path), "__snapshots__/" + js.path.rsplit("/", 1)[-1] + ".snap")
+    text = ctx.read(snap_path)
+    if text is None:
+        return
+    try:
+        tokens, _comments = _js_lex(text)
+    except Exception:
+        return
+    for index in range(len(tokens) - 4):
+        if tokens[index].text == "exports" and tokens[index + 1].text == "[" and tokens[index + 2].kind == "tpl" and tokens[index + 4].text == "=":
+            stored[tokens[index + 2].text[1:-1]] = tokens[index + 5].text[1:-1] if index + 5 < len(tokens) else ""
+    by_name = dict((test["symbol"], test) for test in js.tests)
+    for key in sorted(stored):
+        lines, depth = _measure_snapshot(stored[key])
+        title = re.sub(r" \d+$", "", key)
+        test = by_name.get(title)
+        anchor = test or {"symbol": key, "line": 1, "end_line": 1}
+        _snapshot_check(ctx, "vitest", js.path, anchor, "stored", lines, depth, {"snapshot_file": snap_path, "snapshot_key": key, "matched_test": test is not None})
+
+
+def _dirname(path):
+    return path.rsplit("/", 1)[0] if "/" in path else ""
+
+
+def _join(directory, relative):
+    parts = [part for part in directory.split("/") if part]
+    for part in relative.split("/"):
+        if part == "..":
+            if parts:
+                parts.pop()
+        elif part not in ("", "."):
+            parts.append(part)
+    return "/".join(parts)
+
+
+def _audit_js(ctx, path, text):
+    js = _Js(path, text)
+    _size_checks(ctx, "vitest", path, js.tests)
+    _js_snapshots(ctx, js)
+    resolve = _js_resolver(ctx, js)
+    _call_checks(ctx, "vitest", path, js.tests, lambda test: js.facts(test["body"], test["suite"], resolve))
+    _js_general_fixture(ctx, js)
+    _js_factory_fixture(ctx, js)
+    _js_dependent(ctx, js)
+
+
+# --------------------------------------------------------------------------
+# Python front end (ast).
+# --------------------------------------------------------------------------
+
+_PY_TEST_LIBS = frozenset(("pytest", "unittest", "_pytest", "mock", "pytest_asyncio", "pytest_mock", "hypothesis", "syrupy", "inline_snapshot"))
+_PY_STDLIB = frozenset(getattr(sys, "stdlib_module_names", ())) | frozenset(
+    ("os", "sys", "json", "re", "pathlib", "typing", "collections", "itertools", "functools", "datetime", "subprocess", "shutil", "tempfile", "io", "time", "math", "random", "logging", "asyncio", "dataclasses", "contextlib", "textwrap", "copy", "uuid", "decimal", "enum", "abc")
+)
+_PY_MUTATORS = frozenset("append extend insert remove pop clear update add discard setdefault popitem sort reverse appendleft popleft".split())
+_PY_SETUP = frozenset(("setUp", "setup_method", "asyncSetUp", "setUpClass", "setup_class"))
+_PY_RESET = frozenset(("setUp", "setup_method", "asyncSetUp", "tearDown", "teardown_method", "asyncTearDown", "setup_function", "teardown_function"))
+_PY_ASSERT_NAME = re.compile(r"^_*(?:assert|expect|verify|check)")
+_PY_RAISES = frozenset(("raises", "warns", "deprecated_call", "assertRaises", "assertRaisesRegex", "assertWarns", "assertWarnsRegex"))
+_PY_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _py_chain(node):
+    """(names, root) for a Name/Attribute chain; root is the innermost non-attribute node."""
+    names = []
+    while isinstance(node, ast.Attribute):
+        names.insert(0, node.attr)
+        node = node.value
+    if isinstance(node, ast.Name):
+        names.insert(0, node.id)
+        return names, node
+    return names, node
+
+
+def _py_walk(node, into_functions=True):
+    """ast.walk that can stop at nested function and lambda bodies."""
+    pending = [node]
+    while pending:
+        current = pending.pop()
+        yield current
+        for child in ast.iter_child_nodes(current):
+            if not into_functions and isinstance(child, _PY_FUNCTIONS + (ast.Lambda, ast.ClassDef)):
+                continue
+            pending.append(child)
+
+
+def _py_decorator_name(node):
+    target = node.func if isinstance(node, ast.Call) else node
+    names, _root = _py_chain(target)
+    return names
+
+
+class _PyFixture(object):
+    def __init__(self, name, node, path):
+        self.name = name
+        self.node = node
+        self.path = path
+        self.autouse = False
+        self.values = []
+        for decorator in node.decorator_list:
+            if isinstance(decorator, ast.Call):
+                for keyword in decorator.keywords:
+                    if keyword.arg == "autouse" and isinstance(keyword.value, ast.Constant):
+                        self.autouse = bool(keyword.value.value)
+        for inner in _py_walk(node, into_functions=False):
+            if isinstance(inner, (ast.Return, ast.Yield)) and inner.value is not None:
+                if not (isinstance(inner.value, ast.Constant) and inner.value.value is None):
+                    self.values.append(inner.value)
+
+
+def _py_fixtures(tree, path):
+    out = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, _PY_FUNCTIONS):
+            continue
+        for decorator in node.decorator_list:
+            names = _py_decorator_name(decorator)
+            if names and names[-1] == "fixture":
+                name = node.name
+                if isinstance(decorator, ast.Call):
+                    for keyword in decorator.keywords:
+                        if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
+                            name = keyword.value.value
+                out[name] = _PyFixture(name, node, path)
+    return out
+
+
+class _Py(object):
+    """One parsed pytest file."""
+
+    def __init__(self, ctx, path, text):
+        self.path = path
+        self.text = text
+        self.tree = ast.parse(text)
+        self.parents = {}
+        for parent in ast.walk(self.tree):
+            for child in ast.iter_child_nodes(parent):
+                self.parents[child] = parent
+        self.comment_only = set()
+        try:
+            previous_line = -1
+            for token in tokenize.generate_tokens(io.StringIO(text).readline):
+                if token.type == tokenize.COMMENT and token.start[0] != previous_line:
+                    self.comment_only.add(token.start[0])
+                if token.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT):
+                    previous_line = token.end[0]
+        except (tokenize.TokenError, IndentationError):
+            pass
+        self.lines = text.splitlines()
+        self.imports = {}  # bound name -> dotted module
+        self.defs = {}  # module-level helper functions
+        self.module_vars = {}  # name -> line
+        self.classes = {}
+        self.fixtures = {}
+        directory = _dirname(path)
+        chain = []
+        while True:
+            chain.append(_join(directory, "conftest.py"))
+            if not directory:
+                break
+            directory = _dirname(directory)
+        for conftest in reversed(chain):
+            source = ctx.read(conftest)
+            if source is None:
+                continue
+            try:
+                self.fixtures.update(_py_fixtures(ast.parse(source), conftest))
+            except SyntaxError:
+                continue
+        self.fixtures.update(_py_fixtures(self.tree, path))
+        fixture_nodes = set(fixture.node for fixture in self.fixtures.values())
+        self.tests = []
+        for node in self.tree.body:
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    self.imports[alias.asname or alias.name.split(".")[0]] = alias.name
+            elif isinstance(node, ast.ImportFrom):
+                for alias in node.names:
+                    self.imports[alias.asname or alias.name] = ("." * node.level) + (node.module or "")
+            elif isinstance(node, _PY_FUNCTIONS):
+                if node.name.startswith("test"):
+                    self.tests.append(self._test(node, None))
+                elif node not in fixture_nodes:
+                    self.defs[node.name] = node
+            elif isinstance(node, ast.ClassDef):
+                self.classes[node.name] = node
+                if node.name.startswith("Test") or any("TestCase" in ".".join(_py_chain(base)[0]) for base in node.bases):
+                    for member in node.body:
+                        if isinstance(member, _PY_FUNCTIONS) and member.name.startswith("test"):
+                            self.tests.append(self._test(member, node))
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    if isinstance(target, ast.Name):
+                        self.module_vars[target.id] = node.lineno
+
+    def _test(self, node, cls):
+        body = list(node.body)
+        if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+            body = body[1:]
+        first = body[0].lineno if body else node.end_lineno + 1
+        while first - 1 > node.lineno and (first - 1 in self.comment_only or not self.lines[first - 2].strip()):
+            first -= 1
+        code = comments = 0
+        data = set()  # inner lines of multi-line string and inline-snapshot literals: data, not code
+        for inner in ast.walk(node):
+            literal = None
+            if isinstance(inner, ast.Constant) and isinstance(inner.value, (str, bytes)):
+                literal = inner
+            elif isinstance(inner, ast.Call) and isinstance(inner.func, ast.Name) and inner.func.id == "snapshot" and inner.args:
+                literal = inner.args[0]
+            if literal is not None and literal.end_lineno > literal.lineno:
+                data.update(range(literal.lineno + 1, literal.end_lineno))
+        for number in range(first, node.end_lineno + 1):
+            stripped = self.lines[number - 1].strip() if number <= len(self.lines) else ""
+            if not stripped or number in data:
+                continue
+            if number in self.comment_only:
+                comments += 1
+            else:
+                code += 1
+        params = [arg.arg for arg in node.args.posonlyargs + node.args.args + node.args.kwonlyargs if arg.arg not in ("self", "cls")]
+        parametrized = set()
+        for decorator in node.decorator_list:
+            names = _py_decorator_name(decorator)
+            if names and names[-1] == "parametrize" and isinstance(decorator, ast.Call) and decorator.args:
+                first_arg = decorator.args[0]
+                if isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
+                    parametrized.update(part.strip() for part in first_arg.value.split(","))
+                elif isinstance(first_arg, (ast.List, ast.Tuple)):
+                    parametrized.update(item.value for item in first_arg.elts if isinstance(item, ast.Constant))
+        return {
+            "symbol": "%s/%s" % (cls.name, node.name) if cls else node.name,
+            "line": node.lineno,
+            "end_line": node.end_lineno,
+            "node": node,
+            "cls": cls,
+            "body": body,
+            "code_lines": code,
+            "comment_lines": comments,
+            "fixtures": [name for name in params if name not in parametrized],
+            "names": set(inner.id for inner in ast.walk(node) if isinstance(inner, ast.Name)),
+        }
+
+    def class_methods(self, cls):
+        return dict((member.name, member) for member in cls.body if isinstance(member, _PY_FUNCTIONS)) if cls else {}
+
+    def setup_fields(self, cls):
+        """{field: (line, value node, setup name)} assigned on self/cls in xunit setup methods."""
+        fields = {}
+        for name, method in self.class_methods(cls).items():
+            if name not in _PY_SETUP:
+                continue
+            for node in _py_walk(method, into_functions=False):
+                targets = []
+                if isinstance(node, ast.Assign):
+                    targets = [(target, node.value) for target in node.targets]
+                elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                    targets = [(node.target, node.value)]
+                for target, value in targets:
+                    if isinstance(target, ast.Attribute) and isinstance(target.value, ast.Name) and target.value.id in ("self", "cls"):
+                        fields.setdefault(target.attr, (node.lineno, value, name))
+        return fields
+
+    def local_values(self, function):
+        """name -> value nodes bound in a function body."""
+        out = {}
+        for node in _py_walk(function, into_functions=False):
+            pairs = []
+            if isinstance(node, ast.Assign):
+                pairs = [(target, node.value) for target in node.targets]
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                pairs = [(node.target, node.value)]
+            elif isinstance(node, ast.NamedExpr):
+                pairs = [(node.target, node.value)]
+            elif isinstance(node, (ast.With, ast.AsyncWith)):
+                pairs = [(item.optional_vars, item.context_expr) for item in node.items if item.optional_vars is not None]
+            for target, value in pairs:
+                if isinstance(target, ast.Name):
+                    out.setdefault(target.id, []).append(value)
+                elif isinstance(target, (ast.Tuple, ast.List)):
+                    for element in target.elts:
+                        if isinstance(element, ast.Name):
+                            out.setdefault(element.id, []).append(value)
+        return out
+
+    def origin(self, call, function, cls, local, depth=0):
+        """('cand', key, fallback) | ('helper', node, cls) | None for a call."""
+        if depth > 6:
+            return None
+        names, root = _py_chain(call.func)
+        if not isinstance(root, ast.Name):
+            if isinstance(root, ast.Call) and names:
+                found = self.origin(root, function, cls, local, depth + 1)
+                if found and found[0] == "cand":
+                    return ("cand", found[1] + "()." + ".".join(names), root if len(names) == 1 else None)
+            return None
+        name, rest = names[0], names[1:]
+        params = set(arg.arg for arg in function.args.posonlyargs + function.args.args + function.args.kwonlyargs)
+        if name in local:
+            if not rest:
+                return None
+            for value in local[name]:
+                producer = self._producer(value, function, cls, local, depth)
+                if producer:
+                    return ("cand", producer[0] + "#" + ".".join(rest), producer[1] if len(rest) == 1 else None)
+            return None
+        if name in ("self", "cls") and cls is not None and name in params:
+            methods = self.class_methods(cls)
+            if len(rest) == 1 and rest[0] in methods and not rest[0].startswith("test"):
+                return ("helper", methods[rest[0]], cls)
+            fields = self.setup_fields(cls)
+            if len(rest) >= 2 and rest[0] in fields:
+                producer = self._producer(fields[rest[0]][1], methods[fields[rest[0]][2]], cls, {}, depth)
+                if producer:
+                    return ("cand", "self.%s:%s#%s" % (rest[0], producer[0], ".".join(rest[1:])), producer[1] if len(rest) == 2 else None)
+            return None
+        if name in params:
+            fixture = self.fixtures.get(name)
+            if not rest or fixture is None or fixture.path != self.path:
+                return None
+            for value in fixture.values:
+                producer = self._producer(value, fixture.node, None, self.local_values(fixture.node), depth)
+                if producer:
+                    return ("cand", "fixture %s:%s#%s" % (name, producer[0], ".".join(rest)), producer[1] if len(rest) == 1 else None)
+            return None
+        if name in self.defs:
+            return ("helper", self.defs[name], None) if not rest else None
+        if name in self.imports:
+            module = self.imports[name].lstrip(".")
+            top = module.split(".")[0]
+            if not self.imports[name].startswith(".") and (top in _PY_TEST_LIBS or top in _PY_STDLIB):
+                return None
+            return ("cand", ".".join(names), None)
+        return None
+
+    def _producer(self, value, function, cls, local, depth):
+        """(key, call node) when a value is produced by a candidate call."""
+        if isinstance(value, ast.Await):
+            value = value.value
+        if not isinstance(value, ast.Call):
+            return None
+        found = self.origin(value, function, cls, local, depth + 1)
+        if found and found[0] == "cand":
+            return (found[1], value)
+        return None
+
+
+def _py_position(call):
+    """0-based (line, col, name) of the callee identifier of a call."""
+    func = call.func
+    if isinstance(func, ast.Attribute):
+        return func.end_lineno - 1, func.end_col_offset - len(func.attr), func.attr
+    return func.lineno - 1, func.col_offset, func.id
+
+
+def _py_resolver(ctx, py):
+    cache = {}
+
+    def resolve(key, call, fallback):
+        if key in cache:
+            return cache[key]
+        line, col, name = _py_position(call)
+        declaration = ctx.lsp.declaration(py.path, line, col, name)
+        result = ctx.production(declaration)
+        if declaration is None and fallback is not None and isinstance(call.func, ast.Attribute):
+            # An untyped fixture or attribute hides the receiver's type from the server;
+            # the constructor that produced it is still resolvable.
+            producer_line, producer_col, producer_name = _py_position(fallback)
+            owner = ctx.lsp.declaration(py.path, producer_line, producer_col, producer_name)
+            if owner and owner["kind"] == "Class" and ctx.role(owner["path"]) == "production":
+                member = owner["name_path"] + "/" + call.func.attr
+                if ctx.lsp.has_symbol(member, owner["path"]):
+                    result = "%s::%s" % (owner["path"], member)
+        cache[key] = result
+        return result
+
+    return resolve
+
+
+def _py_region_nodes(function):
+    """Statements whose content is checked: assert, assert helpers, pytest.raises bodies."""
+    out = []
+    for node in _py_walk(function, into_functions=False):
+        if isinstance(node, ast.Assert):
+            out.append(node)
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
+            names, _root = _py_chain(node.value.func)
+            if names and _PY_ASSERT_NAME.match(names[-1]):
+                out.append(node)
+        elif isinstance(node, (ast.With, ast.AsyncWith)):
+            for item in node.items:
+                if isinstance(item.context_expr, ast.Call):
+                    names, _root = _py_chain(item.context_expr.func)
+                    if names and names[-1] in _PY_RAISES:
+                        out.extend(node.body)
+    return out
+
+
+def _py_facts(py, function, cls, resolve, memo, stack=()):
+    if function in memo:
+        return memo[function]
+    local = py.local_values(function)
+    region_nodes = _py_region_nodes(function)
+    in_region = set()
+    for region in region_nodes:
+        for node in ast.walk(region):
+            in_region.add(node)
+    wrappers = []  # (call, callable or None, helper facts or None)
+    for node in _py_walk(function, into_functions=False):
+        if not isinstance(node, ast.Call):
+            continue
+        found = py.origin(node, function, cls, local)
+        if not found:
+            continue
+        if found[0] == "helper":
+            if found[1] in stack or found[1] is function:
+                continue
+            wrappers.append((node, None, _py_facts(py, found[1], found[2], resolve, memo, stack + (function,))))
+        else:
+            callable_name = resolve(found[1], node, found[2])
+            if callable_name:
+                wrappers.append((node, callable_name, None))
+    wrapper_calls = set(entry[0] for entry in wrappers)
+    nested, inputs = set(), set()
+    for call, _name, _sub in wrappers:
+        for argument in list(call.args) + [keyword.value for keyword in call.keywords]:
+            for node in _py_walk(argument, into_functions=False):
+                inputs.add(node)
+                if node in wrapper_calls:
+                    nested.add(node)
+        for node in ast.walk(call.func):
+            inputs.add(node)
+            if node in wrapper_calls:
+                nested.add(node)
+    all_calls, checked, outer = {}, {}, {}
+
+    def count(target, call, name, sub, as_checked):
+        if name:
+            target.setdefault(name, []).append(call.lineno)
+        elif sub:
+            for callable_name in sub["outer"] if as_checked else sub["all"]:
+                target.setdefault(callable_name, []).append(call.lineno)
+
+    for call, name, sub in wrappers:
+        count(all_calls, call, name, sub, False)
+        if sub:
+            for callable_name, lines in sub["checked"].items():
+                checked.setdefault(callable_name, []).extend(lines)
+        if call not in nested:
+            count(outer, call, name, sub, True)
+            if call in in_region:
+                count(checked, call, name, sub, True)
+    asserted = [node.id for node in in_region if isinstance(node, ast.Name) and node not in inputs]
+    seen = set()
+    while asserted:
+        name = asserted.pop()
+        if name in seen or name not in local:
+            continue
+        seen.add(name)
+        for value in local[name]:
+            inside = set(_py_walk(value, into_functions=False))
+            producers = [entry for entry in wrappers if entry[0] in inside and entry[0] not in nested]
+            for call, callable_name, sub in producers:
+                count(checked, call, callable_name, sub, True)
+            if not producers:
+                asserted.extend(node.id for node in inside if isinstance(node, ast.Name))
+    region_set = set(region_nodes)
+    body = [node for node in function.body if node not in region_set]
+    if body and isinstance(body[0], ast.Expr) and isinstance(body[0].value, ast.Constant) and isinstance(body[0].value.value, str):
+        body = body[1:]
+    act = tuple(ast.dump(node) for node in body)
+    checked_text = tuple(sorted(set(ast.dump(call) for call, _name, _sub in wrappers if call in in_region and call not in nested)))
+    result = {"all": all_calls, "checked": checked, "outer": outer, "fingerprint": (act, checked_text), "scope": None}
+    memo[function] = result
+    return result
+
+
+def _py_general_fixture(ctx, py):
+    # xunit setup: fields on self/cls that a test in the class never reaches.
+    by_class = {}
+    for test in py.tests:
+        if test["cls"] is not None:
+            by_class.setdefault(test["cls"], []).append(test)
+    for cls, tests in by_class.items():
+        fields = py.setup_fields(cls)
+        if not fields:
+            continue
+        methods = py.class_methods(cls)
+
+        def attributes(function, seen):
+            names = set()
+            for node in ast.walk(function):
+                if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("self", "cls"):
+                    names.add(node.attr)
+                    helper = methods.get(node.attr)
+                    if helper is not None and helper not in seen and node.attr not in _PY_SETUP and not node.attr.startswith("test"):
+                        seen.add(helper)
+                        names |= attributes(helper, seen)
+            return names
+
+        depends = {}
+        for name, (_line, value, _setup) in fields.items():
+            depends[name] = set(
+                node.attr for node in ast.walk(value) if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
+            ) & set(fields)
+        usage = []
+        for test in tests:
+            used = attributes(test["node"], set())
+            grew = True
+            while grew:
+                grew = False
+                for name in list(used):
+                    extra = depends.get(name, set()) - used
+                    if extra:
+                        used |= extra
+                        grew = True
+            usage.append(used)
+        by_setup = {}
+        for name, (line, _value, setup) in fields.items():
+            unused = [test["symbol"] for test, used in zip(tests, usage) if name not in used]
+            by_setup.setdefault(setup, []).append({"name": name, "line": line, "unused_by": unused})
+        for setup, candidates in sorted(by_setup.items()):
+            kept = _general_fields(ctx, candidates, len(tests))
+            if kept:
+                node = methods[setup]
+                ctx.add(
+                    "general-fixture",
+                    "pytest",
+                    py.path,
+                    {"symbol": "%s/%s" % (cls.name, setup), "line": node.lineno, "end_line": node.end_lineno},
+                    "%s sets up %s that some tests in the class never use" % (setup, ", ".join(field["name"] for field in kept)),
+                    {"setup": setup, "fields": [_general_evidence(field, len(tests)) for field in kept]},
+                )
+    # pytest fixtures: a requested value the test never touches, and composite
+    # values (dict/tuple literals) whose parts a requesting test never reads.
+    parts_usage = {}
+    for test in py.tests:
+        loads = {}
+        for node in ast.walk(test["node"]):
+            if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Store):
+                loads.setdefault(node.id, []).append(node)
+        for name in test["fixtures"]:
+            fixture = py.fixtures.get(name)
+            if fixture is None or not fixture.values:
+                continue
+            if name not in loads:
+                ctx.add(
+                    "general-fixture",
+                    "pytest",
+                    py.path,
+                    test,
+                    "test requests fixture %s, which builds a value, and never uses it" % name,
+                    {
+                        "setup": "fixture",
+                        "fixture": name,
+                        "declared": {"file": fixture.path, "line": fixture.node.lineno},
+                        "fix": "use the value, drop the parameter, or request a side-effect-only fixture with @pytest.mark.usefixtures",
+                    },
+                )
+                continue
+            parts = _py_fixture_parts(fixture)
+            if len(parts) < 2:
+                continue
+            used = set()
+            for node in loads[name]:
+                parent = py.parents.get(node)
+                key = None
+                if isinstance(parent, ast.Subscript) and parent.value is node:
+                    index = parent.slice
+                    if isinstance(index, ast.Constant):
+                        key = index.value
+                if key is None and isinstance(parent, ast.Assign) and parent.value is node and len(parent.targets) == 1 and isinstance(parent.targets[0], (ast.Tuple, ast.List)):
+                    for position, element in enumerate(parent.targets[0].elts):
+                        if isinstance(element, ast.Name) and not element.id.startswith("_") and element.id in loads:
+                            used.add(position)
+                    continue
+                if key is None:
+                    used = set(parts)
+                    break
+                used.add(key)
+            parts_usage.setdefault(name, []).append((test, used))
+    for name, usage in sorted(parts_usage.items()):
+        fixture = py.fixtures[name]
+        parts = _py_fixture_parts(fixture)
+        fields = [{"name": repr(key), "line": line, "unused_by": [test["symbol"] for test, used in usage if key not in used]} for key, line in parts.items()]
+        kept = _general_fields(ctx, fields, len(usage))
+        if kept:
+            ctx.add(
+                "general-fixture",
+                "pytest",
+                fixture.path,
+                {"symbol": name, "line": fixture.node.lineno, "end_line": fixture.node.end_lineno},
+                "fixture %s builds parts %s that some requesting tests never read" % (name, ", ".join(field["name"] for field in kept)),
+                {"setup": "fixture", "requested_from": py.path, "fields": [_general_evidence(field, len(usage)) for field in kept]},
+            )
+
+
+def _py_fixture_parts(fixture):
+    """{key or position: line} when the fixture's single value is a dict or tuple literal."""
+    if len(fixture.values) != 1:
+        return {}
+    value = fixture.values[0]
+    if isinstance(value, ast.Dict):
+        if not all(isinstance(key, ast.Constant) for key in value.keys):
+            return {}
+        return dict((key.value, key.lineno) for key in value.keys)
+    if isinstance(value, ast.Tuple):
+        return dict((position, element.lineno) for position, element in enumerate(value.elts))
+    return {}
+
+
+def _py_events(py, name, function):
+    """Sorted [(line, col, kind)] for a module-level name in a function; None when shadowed."""
+    declared_global = set()
+    for node in ast.walk(function):
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
+            declared_global.update(node.names)
+    events = []
+    for node in ast.walk(function):
+        if not isinstance(node, ast.Name) or node.id != name:
+            continue
+        parent = py.parents.get(node)
+        if isinstance(node.ctx, (ast.Store, ast.Del)):
+            if name not in declared_global:
+                return None
+            kind = "m" if isinstance(parent, ast.AugAssign) or isinstance(node.ctx, ast.Del) else "w"
+        else:
+            top, above = node, parent
+            while isinstance(above, (ast.Attribute, ast.Subscript)) and above.value is top:
+                top, above = above, py.parents.get(above)
+            kind = "r"
+            if top is not node:
+                if isinstance(top.ctx, (ast.Store, ast.Del)):
+                    kind = "m"
+                elif isinstance(above, ast.Call) and above.func is top and isinstance(top, ast.Attribute) and top.attr in _PY_MUTATORS:
+                    kind = "m"
+        events.append((node.lineno, node.col_offset, kind))
+    return sorted(events)
+
+
+def _py_dependent(ctx, py):
+    test_names = dict((test["node"].name, test) for test in py.tests)
+    for test in py.tests:
+        for decorator in test["node"].decorator_list:
+            names = _py_decorator_name(decorator)
+            ordered = len(names) >= 2 and names[-2] == "mark" and names[-1] in ("order", "run", "dependency")
+            if ordered and isinstance(decorator, ast.Call) and (decorator.args or decorator.keywords):
+                if names[-1] == "dependency" and not any(keyword.arg == "depends" for keyword in decorator.keywords):
+                    continue
+                ctx.add(
+                    "dependent-test",
+                    "pytest",
+                    py.path,
+                    test,
+                    "test declares that it depends on execution order (%s)" % ".".join(names),
+                    {"marker": ".".join(names), "marker_line": decorator.lineno},
+                )
+        for node in ast.walk(test["node"]):
+            if not isinstance(node, ast.Call):
+                continue
+            names, root = _py_chain(node.func)
+            target = None
+            if isinstance(root, ast.Name) and len(names) == 1 and names[0] in test_names:
+                target = test_names[names[0]]
+            elif isinstance(root, ast.Name) and len(names) == 2 and names[0] == "self" and names[1] in test_names:
+                target = test_names[names[1]]
+            if target is not None and target is not test and (target["cls"] is test["cls"] or target["cls"] is None):
+                ctx.add(
+                    "dependent-test",
+                    "pytest",
+                    py.path,
+                    test,
+                    "test calls another test, %s" % target["symbol"],
+                    {"calls_test": target["symbol"], "call_line": node.lineno},
+                )
+    resetters = [fixture.node for fixture in py.fixtures.values() if fixture.autouse and fixture.path == py.path]
+    resetters += [node for name, node in py.defs.items() if name in _PY_RESET]
+    candidates = [(name, line) for name, line in py.module_vars.items()]
+    candidates += [(name, None) for name, module in py.imports.items() if module.startswith(".") or module.split(".")[0] not in (_PY_TEST_LIBS | _PY_STDLIB)]
+    for name, declared_line in sorted(candidates, key=lambda item: item[0]):
+        if name in py.defs or name in py.classes or name in py.fixtures:
+            continue
+        if any(_py_events(py, name, node) for node in resetters):
+            continue
+        writers, readers = [], []
+        for test in py.tests:
+            events = _py_events(py, name, test["node"]) if name in test["names"] else None
+            if not events:
+                continue
+            reset = False
+            for method_name, method in py.class_methods(test["cls"]).items():
+                if method_name in _PY_RESET and _py_events(py, name, method):
+                    reset = True
+            for fixture_name in test["fixtures"]:
+                fixture = py.fixtures.get(fixture_name)
+                if fixture is not None and fixture.path == py.path and _py_events(py, name, fixture.node):
+                    reset = True
+            if reset:
+                continue
+            first_write = next((event for event in events if event[2] != "r"), None)
+            if first_write is not None:
+                writers.append((test, first_write))
+            if events[0][2] != "w":
+                readers.append((test, events[0]))
+        pairs = [(reader, event) for reader, event in readers if any(writer is not reader for writer, _event in writers)]
+        if not pairs:
+            continue
+        reader, read_event = pairs[0]
+        _writer, write_event = next((w, event) for w, event in writers if w is not reader)
+        resolution = "source"
+        try:
+            one = ctx.lsp.declaration(py.path, write_event[0] - 1, write_event[1], name)
+            two = ctx.lsp.declaration(py.path, read_event[0] - 1, read_event[1], name)
+        except _Unresolved as error:
+            ctx.unresolve("dependent-test", py.path, reader["symbol"] + " :: " + name, str(error))
+            continue
+        if one and two:
+            if (one["path"], one["name_path"], one["line"]) != (two["path"], two["name_path"], two["line"]):
+                continue
+            if one["kind"] in ("Function", "Method", "Class", "Module", "Namespace", "Package"):
+                continue
+            resolution = "lsp"
+            declared = {"file": one["path"], "line": one["line"] + 1}
+        elif declared_line is None:
+            continue  # an imported name the language server cannot place in the workspace
+        else:
+            declared = {"file": py.path, "line": declared_line}
+        ctx.add(
+            "dependent-test",
+            "pytest",
+            py.path,
+            reader,
+            "test reads shared state %s that another test writes, with no per-test reset" % name,
+            {
+                "state": name,
+                "declared": declared,
+                "writers": [{"symbol": test["symbol"], "line": event[0]} for test, event in writers],
+                "readers": [{"symbol": test["symbol"], "line": event[0]} for test, event in pairs],
+                "resolution": resolution,
+            },
+        )
+
+
+def _py_depth(node, depth=0):
+    nested = isinstance(node, (ast.Dict, ast.List, ast.Tuple, ast.Set, ast.Call))
+    here = depth + (1 if nested else 0)
+    deepest = here
+    for child in ast.iter_child_nodes(node):
+        deepest = max(deepest, _py_depth(child, here))
+    return deepest
+
+
+def _py_snapshots(ctx, py):
+    inline = py.imports.get("snapshot", "").split(".")[0] == "inline_snapshot"
+    wants_stored = False
+    for test in py.tests:
+        if "snapshot" in test["fixtures"]:
+            wants_stored = True
+        if not inline:
+            continue
+        for node in ast.walk(test["node"]):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "snapshot" and node.args:
+                value = node.args[0]
+                lines = value.end_lineno - value.lineno + 1
+                _snapshot_check(ctx, "pytest", py.path, test, "inline", lines, _py_depth(value), {"matcher": "inline_snapshot.snapshot", "matcher_line": node.lineno})
+    if not wants_stored:
+        return
+    stem = py.path.rsplit("/", 1)[-1][:-3]
+    snap_path = _join(_dirname(py.path), "__snapshots__/%s.ambr" % stem)
+    text = ctx.read(snap_path)
+    if text is None:
+        return
+    by_name = dict((test["symbol"].replace("/", "."), test) for test in py.tests)
+    key, buffer = None, []
+    for line in text.splitlines() + ["# ---"]:
+        if line.startswith("# name: "):
+            key, buffer = line[len("# name: ") :].strip(), []
+        elif line.startswith("# ---"):
+            if key is not None:
+                lines, depth = _measure_snapshot("\n".join(buffer))
+                title = re.sub(r"\.\d+$", "", re.sub(r"\[.*\]", "", key))
+                test = by_name.get(title)
+                anchor = test or {"symbol": key, "line": 1, "end_line": 1}
+                _snapshot_check(ctx, "pytest", py.path, anchor, "stored", lines, depth, {"snapshot_file": snap_path, "snapshot_key": key, "matched_test": test is not None})
+            key = None
+        elif key is not None:
+            buffer.append(line)
+
+
+def _audit_python(ctx, path, text):
+    py = _Py(ctx, path, text)
+    _size_checks(ctx, "pytest", path, py.tests)
+    _py_snapshots(ctx, py)
+    resolve = _py_resolver(ctx, py)
+    memo = {}
+
+    def facts_of(test):
+        facts = dict(_py_facts(py, test["node"], test["cls"], resolve, memo))
+        decorators = tuple(ast.dump(decorator) for decorator in test["node"].decorator_list)
+        facts["scope"] = (test["cls"].name if test["cls"] else "", tuple(sorted(test["fixtures"])), decorators)
+        return facts
+
+    _call_checks(ctx, "pytest", path, py.tests, facts_of)
+    _py_general_fixture(ctx, py)
+    _py_dependent(ctx, py)
+
+
+# --------------------------------------------------------------------------
+# Entry points.
+# --------------------------------------------------------------------------
+
+
+def _git_lines(s, root, command):
+    output = s.shell.execute_shell_command(command, cwd=None if root == "." else root, capture_stderr=True)
+    if output.return_code != 0:
+        raise AuditError("git failed (%s): %s" % (command, (output.stderr or output.stdout or "").strip()[:300]))
+    return [line.strip() for line in output.stdout.splitlines() if line.strip()]
+
+
+def changed_test_files(s, base, root="."):
+    """Test files changed since the merge base with `base`, plus uncommitted and untracked ones."""
+    if not isinstance(base, str) or not _SAFE_REF.match(base):
+        raise AuditError("base must be a plain git ref, got %r" % (base,))
+    if not hasattr(s, "shell"):
+        raise AuditError("the shell facade is unavailable; pass files=[...] instead of base")
+    merge_base = _git_lines(s, root, "git merge-base %s HEAD" % base)
+    if not merge_base:
+        raise AuditError("no merge base between %s and HEAD" % base)
+    names = _git_lines(s, root, "git -c core.quotePath=false diff --name-only --diff-filter=d --relative %s" % merge_base[0])
+    names += _git_lines(s, root, "git -c core.quotePath=false ls-files --others --exclude-standard")
+    return sorted(set(name for name in names if language_of(name)))
+
+
+def all_test_files(s, root="."):
+    """Every test file Serena does not ignore under `root` (paths relative to `root`)."""
+    found = set()
+    for mask in ("*.test.*", "*.spec.*", "test_*.py", "*_test.py"):
+        for path in s.fs.find_file(mask, root, skip_ignored_files=True):
+            found.add(path.replace("\\", "/"))
+    prefix = "" if root in (".", "") else root.strip("/") + "/"
+    out = []
+    for path in sorted(found):
+        relative = path[len(prefix) :] if prefix and path.startswith(prefix) else path
+        if language_of(relative):
+            out.append(relative)
+    return out
+
+
+def audit(s, files=None, base=None, root=".", options=None):
+    """Audit test files and return the result as a dict.
+
+    `files`: explicit test files, relative to `root`. `base`: a git ref; audits
+    the test files changed against it. Neither: every test file under `root`.
+    `root`: directory of the checkout, relative to Serena's project root.
+    """
+    effective = _options(options)
+    if files is not None and base is not None:
+        raise AuditError("pass files or base, not both")
+    root = (root or ".").replace("\\", "/").strip("/") or "."
+    prefix = "" if root == "." else root + "/"
+    if files is not None:
+        mode, selected = "files", sorted(set(path.replace("\\", "/") for path in files))
+    elif base is not None:
+        mode, selected = "changed", changed_test_files(s, base, root)
+    else:
+        mode, selected = "full", all_test_files(s, root)
+    ctx = _Context(s, effective)
+    checked, unchecked = [], []
+    for relative in selected:
+        path = prefix + relative
+        language = language_of(relative)
+        if language is None:
+            unchecked.append({"file": path, "reason": "not a Vitest or pytest test file"})
+            continue
+        text = ctx.read(path)
+        if text is None:
+            unchecked.append({"file": path, "reason": "file not found"})
+            continue
+        before = len(ctx.findings)
+        try:
+            if language == "js":
+                _audit_js(ctx, path, text)
+            else:
+                _audit_python(ctx, path, text)
+        except (_ParseError, SyntaxError) as error:
+            del ctx.findings[before:]
+            unchecked.append({"file": path, "reason": "cannot parse: %s" % error})
+            continue
+        except Exception as error:  # one unreadable construct must not hide the other files
+            del ctx.findings[before:]
+            unchecked.append({"file": path, "reason": "analysis failed: %s: %s" % (type(error).__name__, error)})
+            continue
+        checked.append(path)
+    findings = sorted(ctx.findings, key=lambda item: (item["file"], item["line"], item["smell"], item["symbol"]))
+    by_smell = dict((smell, 0) for smell in SMELLS)
+    for finding in findings:
+        by_smell[finding["smell"]] += 1
+    return {
+        "tool": "oma-test-smell-audit",
+        "version": VERSION,
+        "mode": mode,
+        "base": base,
+        "root": root,
+        "options": effective,
+        "checked": checked,
+        "unchecked": unchecked,
+        "findings": findings,
+        "unresolved": ctx.unresolved,
+        "summary": {"files_checked": len(checked), "findings": len(findings), "by_smell": by_smell},
+        "lsp": {"calls": ctx.lsp.calls, "limit": ctx.lsp.limit, "failures": ctx.lsp.failures},
+    }
+
+
+def audit_json(s, files=None, base=None, root=".", options=None):
+    """`audit` rendered as JSON text, which the REPL returns unchanged."""
+    return json.dumps(audit(s, files=files, base=base, root=root, options=options), indent=2, sort_keys=True, ensure_ascii=False)

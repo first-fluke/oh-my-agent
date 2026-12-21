@@ -115,6 +115,7 @@ Check the changed UI against the WCAG 2.2 AA success criteria the project target
 - [ ] Tests assert observable behavior; list tests that only pad coverage, pin implementation details, or are mostly mocks as cleanup candidates (report, do not delete)
 - [ ] Test duration and feedback time meet the project's check/CI budget
 - [ ] No flaky tests
+- [ ] Vitest and pytest tests in scope pass the test-smell audit (`test-smell-audit.md`) with no findings, unchecked files or unresolved candidates; findings are fixed in the tests, not suppressed
 
 ### Integration Tests
 - [ ] All API endpoints tested

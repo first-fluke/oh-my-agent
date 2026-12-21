@@ -461,6 +461,7 @@ A matriz de cobertura tem quatro camadas (L3, L4, mesh, L7), quatro fronteiras (
 - Cada achado de defeito deve ser reproduzível; hipóteses e verificações indisponíveis são registradas como lacunas de verificação, e nenhum PASS é emitido enquanto verificações obrigatórias continuarem sem verificação
 - Os achados de segurança aqui são achados de revisão de código; candidatos de scanner, prova de exploit e as disposições `confirmed` / `needs_validation` pertencem ao oma-security
 - Fornecer código de correção, não apenas descrições
+- Para testes Vitest e pytest, executar a auditoria de test smells (`resources/test-smell-audit.md`) pelo REPL do Serena quando estiver disponível. Ela reporta general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot com arquivo, símbolo e evidência; os achados são corrigidos nos testes, não suprimidos
 
 ---
 
