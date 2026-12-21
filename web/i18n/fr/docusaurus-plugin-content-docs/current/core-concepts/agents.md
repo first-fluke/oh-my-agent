@@ -461,7 +461,7 @@ La matrice de couverture comprend quatre couches (L3, L4, mesh, L7), quatre fron
 - chaque constat de défaut doit être reproductible ; les hypothèses et les contrôles indisponibles sont consignés comme lacunes de vérification, et aucun PASS n’est délivré tant que des contrôles requis restent non vérifiés ;
 - les constats de sécurité relèvent ici de la revue de code ; les candidats de scanner, les preuves d’exploitation et les dispositions `confirmed` / `needs_validation` relèvent d’oma-security ;
 - fournir du code de remédiation, pas seulement des descriptions ;
-- pour les tests Vitest et pytest, exécuter l’audit des test smells (`resources/test-smell-audit.md`) via le REPL de Serena lorsqu’il est disponible : il signale general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot avec fichier, symbole et preuve ; les constats se corrigent dans les tests, ils ne sont pas supprimés.
+- pour les tests Vitest, pytest et Dart (`package:test`, `flutter_test`), exécuter l’audit des test smells (`resources/test-smell-audit.md`) via le REPL de Serena lorsqu’il est disponible : il signale general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot avec fichier, symbole et preuve, et pour Dart aussi les test smells qu’aucun lint Dart ne signale (assertions absentes, conditionnelles et redondantes, gestion d’exception par try/catch, attentes fixes, skips sans motif, noms en double, tests vides, `debugPrint`) ; les constats se corrigent dans les tests, ils ne sont pas supprimés.
 
 ---
 

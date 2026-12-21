@@ -461,7 +461,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 - Mỗi phát hiện về lỗi phải tái hiện được; giả thuyết và các kiểm tra không khả dụng được ghi nhận là lỗ hổng xác minh, và không cấp PASS khi các kiểm tra bắt buộc vẫn chưa được xác minh
 - Phát hiện bảo mật ở đây là phát hiện từ code review; candidate từ trình quét, bằng chứng khai thác và các trạng thái xử lý `confirmed` / `needs_validation` thuộc về oma-security
 - Cung cấp mã khắc phục, không chỉ mô tả
-- Với test Vitest và pytest, chạy kiểm tra test smell (`resources/test-smell-audit.md`) qua Serena REPL khi có sẵn. Công cụ báo cáo general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot kèm tệp, symbol và bằng chứng; các phát hiện được sửa trong test, không bị ẩn đi
+- Với test Vitest, pytest và Dart (`package:test`, `flutter_test`), chạy kiểm tra test smell (`resources/test-smell-audit.md`) qua Serena REPL khi có sẵn. Công cụ báo cáo general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot kèm tệp, symbol và bằng chứng, và với Dart còn báo cáo các test smell mà không lint Dart nào phát hiện (thiếu assertion, assertion có điều kiện, assertion thừa, xử lý ngoại lệ bằng try/catch, chờ theo thời gian cố định, skip không có lý do, tên trùng lặp, test rỗng, `debugPrint`); các phát hiện được sửa trong test, không bị ẩn đi
 
 ---
 

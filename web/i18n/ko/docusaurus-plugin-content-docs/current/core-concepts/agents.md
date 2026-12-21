@@ -461,7 +461,7 @@ flowchart TD
 - 모든 결함 발견 사항은 재현 가능해야 함. 가설과 실행할 수 없는 검사는 검증 공백으로 기록하며, 필수 검사가 검증되지 않은 동안에는 PASS를 내지 않음
 - 여기서 다루는 보안 발견 사항은 코드 리뷰 발견 사항이며, 스캐너 후보, 익스플로잇 증명, `confirmed` / `needs_validation` 판정은 oma-security가 담당
 - 설명만이 아닌 수정 코드 제공
-- Vitest와 pytest 테스트는 Serena REPL을 쓸 수 있을 때 테스트 스멜 감사(`resources/test-smell-audit.md`)를 실행. general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot을 파일, 심볼, 근거와 함께 보고하며, 발견 사항은 억제하지 않고 테스트 코드에서 수정
+- Vitest, pytest, Dart(`package:test`, `flutter_test`) 테스트는 Serena REPL을 쓸 수 있을 때 테스트 스멜 감사(`resources/test-smell-audit.md`)를 실행. general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot을 파일, 심볼, 근거와 함께 보고하고, Dart에서는 Dart 린트가 잡지 않는 테스트 스멜(단언 없음, 조건부 단언, 무의미한 단언, try/catch 예외 처리, 고정 시간 대기, 사유 없는 skip, 중복된 이름, 빈 테스트, `debugPrint`)도 보고하며, 발견 사항은 억제하지 않고 테스트 코드에서 수정
 
 ---
 

@@ -1,5 +1,5 @@
 {
-  "comment": "Fixture project for cli/commands/verify/skill-test-smell-audit.test.ts. `files` is a small Vitest + pytest project with an offending and a clean case per smell; `declarations`, `untyped` and `symbols` replay the answers Serena 2.1.0's language servers gave for it; `expected` is what the live audit reported.",
+  "comment": "Fixture project for cli/commands/verify/skill-test-smell-audit.test.ts. `files` is a small Vitest + pytest project (`src/`, `tests/`) and a small Dart package (`lib/`, `test/`) with an offending and a clean case per smell; `declarations`, `untyped` and `symbols` replay the answers Serena 2.1.0's language servers gave for it (TypeScript, Python, and the Dart analysis server of SDK 3.7.1 and 3.13.4, which answered alike); `expected` is what the live audit reported. `test/widget_test.dart` imports flutter_test, which the pure Dart package does not have: the server answers nothing for it, as the doubles do.",
   "declarations": {
     "ts": {
       "Cart": ["src/cart.ts", "Cart", "Class", 0],
@@ -26,18 +26,218 @@
       "build_report": ["src/cartpy.py", "build_report", "Function", 18],
       "REGISTRY": ["src/cartpy.py", "REGISTRY", "Constant", 22],
       "STATE": ["@self", "STATE", "Constant", 4]
+    },
+    "dart": {
+      "Cart": ["lib/cart.dart", "Cart", "Class", 0],
+      "add": ["lib/cart.dart", "Cart/add", "Method", 3],
+      "backup": [
+        "@self",
+        "main/group(\"general fixture offending\")",
+        "Method",
+        28
+      ],
+      "buildReport": ["lib/cart.dart", "buildReport", "Function", 12],
+      "cartHasTotal": [
+        "test/support/expectations.dart",
+        "cartHasTotal",
+        "Function",
+        3
+      ],
+      "checkout": ["lib/cart.dart", "checkout", "Function", 19],
+      "count": ["lib/cart.dart", "Cart/count", "Method", 7],
+      "counter": ["@self", "counter", "Variable", 3],
+      "fill": ["test/support/expectations.dart", "fill", "Function", 7],
+      "formatPrice": ["lib/cart.dart", "formatPrice", "Function", 10],
+      "registry": ["lib/cart.dart", "registry", "Variable", 25],
+      "renderReport": ["lib/cart.dart", "renderReport", "Function", 17],
+      "seen": ["@self", "main", "Function", 5],
+      "spareCart": ["@self", "spareCart", "Variable", 10],
+      "stampOf": ["lib/cart.dart", "stampOf", "Function", 31],
+      "total": ["lib/cart.dart", "Cart/total", "Method", 5]
     }
   },
   "untyped": [
     {
       "path": "tests/test_general_fixture.py",
       "receiver": "spare_cart"
+    },
+    {
+      "path": "test/dependent_test.dart",
+      "receiver": "registry"
+    },
+    {
+      "path": "test/dependent_test.dart",
+      "receiver": "seen"
+    },
+    {
+      "path": "test/general_fixture_test.dart",
+      "receiver": "log"
     }
   ],
   "symbols": {
     "src/cartpy.py": ["Cart/add", "Cart/total", "Cart/count"]
   },
   "expected": [
+    [
+      "test/assertions_test.dart",
+      12,
+      "missing-assertion",
+      "missing assertion > adds an item and checks nothing"
+    ],
+    [
+      "test/assertions_test.dart",
+      17,
+      "missing-assertion",
+      "missing assertion > calls a helper that checks nothing"
+    ],
+    [
+      "test/assertions_test.dart",
+      34,
+      "conditional-assertion",
+      "conditional assertion > asserts only when the cart has items"
+    ],
+    [
+      "test/assertions_test.dart",
+      41,
+      "conditional-assertion",
+      "conditional assertion > asserts once per price"
+    ],
+    [
+      "test/assertions_test.dart",
+      49,
+      "conditional-assertion",
+      "conditional assertion > asserts in the catch block"
+    ],
+    [
+      "test/assertions_test.dart",
+      65,
+      "exception-handling",
+      "exception handling > records the failure in a flag"
+    ],
+    [
+      "test/assertions_test.dart",
+      96,
+      "sleepy-test",
+      "sleepy > waits a fixed time for the total"
+    ],
+    [
+      "test/assertions_test.dart",
+      110,
+      "skipped-without-reason",
+      "skipped > is skipped without a reason"
+    ],
+    [
+      "test/assertions_test.dart",
+      124,
+      "duplicate-test-name",
+      "duplicate names > formats a price"
+    ],
+    [
+      "test/assertions_test.dart",
+      136,
+      "empty-test",
+      "empty > does nothing yet"
+    ],
+    ["test/assertions_test.dart", 138, "empty-test", "empty > has no test"],
+    [
+      "test/assertions_test.dart",
+      146,
+      "print-in-test",
+      "printing > logs the total"
+    ],
+    [
+      "test/assertions_test.dart",
+      159,
+      "redundant-assertion",
+      "redundant > compares a value with itself"
+    ],
+    [
+      "test/assertions_test.dart",
+      164,
+      "redundant-assertion",
+      "redundant > compares two literals"
+    ],
+    [
+      "test/dependent_test.dart",
+      15,
+      "dependent-test",
+      "dependent offending > sees the earlier increment"
+    ],
+    [
+      "test/dependent_test.dart",
+      24,
+      "dependent-test",
+      "dependent offending > finds the registered name"
+    ],
+    [
+      "test/dependent_test.dart",
+      33,
+      "dependent-test",
+      "dependent offending > counts the earlier visit"
+    ],
+    [
+      "test/eager_test.dart",
+      9,
+      "eager-test",
+      "eager > checks total, count and formatting at once"
+    ],
+    ["test/general_fixture_test.dart", 5, "general-fixture", "makeContext"],
+    [
+      "test/general_fixture_test.dart",
+      15,
+      "general-fixture",
+      "top-level fixture offending > setUp"
+    ],
+    [
+      "test/general_fixture_test.dart",
+      33,
+      "general-fixture",
+      "general fixture offending > setUp"
+    ],
+    ["test/lazy_test.dart", 6, "lazy-test", "lazy > returns a string"],
+    [
+      "test/overcommented_test.dart",
+      6,
+      "overcommented-test",
+      "overcommented > explains every step"
+    ],
+    ["test/skipped_file_test.dart", 1, "skipped-without-reason", "@Skip"],
+    [
+      "test/snapshot_test.dart",
+      8,
+      "complex-snapshot",
+      "snapshot > expects a long report inline"
+    ],
+    [
+      "test/snapshot_test.dart",
+      70,
+      "complex-snapshot",
+      "snapshot > expects a deep value inline"
+    ],
+    [
+      "test/snapshot_test.dart",
+      86,
+      "complex-snapshot",
+      "snapshot > compares with a stored report"
+    ],
+    [
+      "test/verbose_test.dart",
+      6,
+      "verbose-test",
+      "verbose > adds many items one by one"
+    ],
+    [
+      "test/widget_test.dart",
+      11,
+      "sleepy-test",
+      "waits in real time inside runAsync"
+    ],
+    [
+      "test/widget_test.dart",
+      17,
+      "missing-assertion",
+      "renders without checking anything"
+    ],
     [
       "tests/dependent.test.ts",
       12,
@@ -190,6 +390,20 @@
     "tests/test_snapshot_inline.py": "from inline_snapshot import snapshot\n\nfrom src.cartpy import build_report\n\n\ndef test_long_report_inline():\n    assert build_report(52) == snapshot(\n        {\n            \"row-1\": 1,\n            \"row-2\": 2,\n            \"row-3\": 3,\n            \"row-4\": 4,\n            \"row-5\": 5,\n            \"row-6\": 6,\n            \"row-7\": 7,\n            \"row-8\": 8,\n            \"row-9\": 9,\n            \"row-10\": 10,\n            \"row-11\": 11,\n            \"row-12\": 12,\n            \"row-13\": 13,\n            \"row-14\": 14,\n            \"row-15\": 15,\n            \"row-16\": 16,\n            \"row-17\": 17,\n            \"row-18\": 18,\n            \"row-19\": 19,\n            \"row-20\": 20,\n            \"row-21\": 21,\n            \"row-22\": 22,\n            \"row-23\": 23,\n            \"row-24\": 24,\n            \"row-25\": 25,\n            \"row-26\": 26,\n            \"row-27\": 27,\n            \"row-28\": 28,\n            \"row-29\": 29,\n            \"row-30\": 30,\n            \"row-31\": 31,\n            \"row-32\": 32,\n            \"row-33\": 33,\n            \"row-34\": 34,\n            \"row-35\": 35,\n            \"row-36\": 36,\n            \"row-37\": 37,\n            \"row-38\": 38,\n            \"row-39\": 39,\n            \"row-40\": 40,\n            \"row-41\": 41,\n            \"row-42\": 42,\n            \"row-43\": 43,\n            \"row-44\": 44,\n            \"row-45\": 45,\n            \"row-46\": 46,\n            \"row-47\": 47,\n            \"row-48\": 48,\n            \"row-49\": 49,\n            \"row-50\": 50,\n            \"row-51\": 51,\n            \"row-52\": 52,\n        }\n    )\n\n\ndef test_deep_value_inline():\n    assert {\"a\": build_report(1)} == snapshot({\"a\": {\"b\": {\"c\": {\"d\": {\"e\": {\"f\": 1}}}}}})\n\n\ndef test_small_report_inline():\n    assert build_report(2) == snapshot({\"row-1\": 1, \"row-2\": 2})\n",
     "tests/test_snapshot_stored.py": "from src.cartpy import build_report\n\n\ndef test_long_report_stored(snapshot):\n    assert build_report(60) == snapshot\n\n\ndef test_small_report_stored(snapshot):\n    assert build_report(3) == snapshot\n",
     "tests/__snapshots__/test_snapshot_stored.ambr": "# serializer version: 1\n# name: test_long_report_stored\n  dict({\n    'row-1': 1,\n    'row-2': 2,\n    'row-3': 3,\n    'row-4': 4,\n    'row-5': 5,\n    'row-6': 6,\n    'row-7': 7,\n    'row-8': 8,\n    'row-9': 9,\n    'row-10': 10,\n    'row-11': 11,\n    'row-12': 12,\n    'row-13': 13,\n    'row-14': 14,\n    'row-15': 15,\n    'row-16': 16,\n    'row-17': 17,\n    'row-18': 18,\n    'row-19': 19,\n    'row-20': 20,\n    'row-21': 21,\n    'row-22': 22,\n    'row-23': 23,\n    'row-24': 24,\n    'row-25': 25,\n    'row-26': 26,\n    'row-27': 27,\n    'row-28': 28,\n    'row-29': 29,\n    'row-30': 30,\n    'row-31': 31,\n    'row-32': 32,\n    'row-33': 33,\n    'row-34': 34,\n    'row-35': 35,\n    'row-36': 36,\n    'row-37': 37,\n    'row-38': 38,\n    'row-39': 39,\n    'row-40': 40,\n    'row-41': 41,\n    'row-42': 42,\n    'row-43': 43,\n    'row-44': 44,\n    'row-45': 45,\n    'row-46': 46,\n    'row-47': 47,\n    'row-48': 48,\n    'row-49': 49,\n    'row-50': 50,\n    'row-51': 51,\n    'row-52': 52,\n    'row-53': 53,\n    'row-54': 54,\n    'row-55': 55,\n    'row-56': 56,\n    'row-57': 57,\n    'row-58': 58,\n    'row-59': 59,\n    'row-60': 60,\n  })\n# ---\n# name: test_small_report_stored\n  dict({\n    'row-1': 1,\n    'row-2': 2,\n    'row-3': 3,\n  })\n# ---\n",
-    "tests/broken.test.ts": "import { describe, expect, it } from \"vitest\";\n\ndescribe(\"broken\", () => {\n  it(\"never closes\", () => {\n    expect(1).toBe(1);\n  });\n"
-  }
+    "tests/broken.test.ts": "import { describe, expect, it } from \"vitest\";\n\ndescribe(\"broken\", () => {\n  it(\"never closes\", () => {\n    expect(1).toBe(1);\n  });\n",
+    "lib/cart.dart": "class Cart {\n  final List<int> _prices = [];\n\n  void add(String name, int price) => _prices.add(price);\n\n  int total() => _prices.fold(0, (sum, price) => sum + price);\n\n  int count() => _prices.length;\n}\n\nString formatPrice(int amount) => '\\$$amount.00';\n\nMap<String, Object?> buildReport(Cart cart) => {\n  'count': cart.count(),\n  'total': cart.total(),\n};\n\nString renderReport(Cart cart) => 'count: ${cart.count()}\\ntotal: ${cart.total()}\\n';\n\nvoid checkout(Cart cart) {\n  if (cart.count() == 0) {\n    throw StateError('empty cart');\n  }\n}\n\nfinal List<String> registry = <String>[];\n\nabstract class Clock {\n  DateTime now();\n}\n\nString stampOf(Clock clock) => '${clock.now().year}';\n",
+    "test/support/expectations.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid cartHasTotal(Cart cart, int total) {\n  expect(cart.total(), total);\n}\n\nvoid fill(Cart cart) {\n  cart.add('tea', 2);\n}\n\n/// Stand-in for Flutter's `debugPrint`, which this pure Dart package cannot import.\nvoid debugPrint(String message) {}\n",
+    "test/eager_test.dart": "import 'package:mocktail/mocktail.dart';\nimport 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nclass _MockClock extends Mock implements Clock {}\n\nvoid main() {\n  group('eager', () {\n    test('checks total, count and formatting at once', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n      expect(cart.total(), 2);\n      expect(cart.count(), equals(1));\n      expect(formatPrice(cart.total()), r'$2.00');\n    });\n\n    test('checks the total only', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n      final total = cart.total();\n      expect(total, 2);\n    });\n\n    test('stubs and verifies a collaborator around one checked call', () {\n      final clock = _MockClock();\n      when(() => clock.now()).thenReturn(DateTime(2026));\n      final stamp = stampOf(clock);\n      expect(stamp, '2026');\n      verify(() => clock.now()).called(1);\n    });\n  });\n}\n",
+    "test/lazy_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid main() {\n  group('lazy', () {\n    test('returns a string', () {\n      final text = formatPrice(2);\n      expect(text, isA<String>());\n    });\n\n    test('uses two decimals', () {\n      final text = formatPrice(2);\n      expect(text, endsWith('.00'));\n    });\n  });\n\n  group('not lazy', () {\n    test('formats two', () {\n      expect(formatPrice(2), r'$2.00');\n    });\n\n    test('formats three', () {\n      expect(formatPrice(3), r'$3.00');\n    });\n  });\n}\n",
+    "test/dependent_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nint counter = 0;\n\nvoid main() {\n  final seen = <String>[];\n\n  group('dependent offending', () {\n    test('increments the counter', () {\n      counter += 1;\n      expect(counter, 1);\n    });\n\n    test('sees the earlier increment', () {\n      expect(counter, 1);\n    });\n\n    test('registers a name', () {\n      registry.add('tea');\n      expect(registry, contains('tea'));\n    });\n\n    test('finds the registered name', () {\n      expect(registry.length, 1);\n    });\n\n    test('records a visit', () {\n      seen.add('home');\n      expect(seen, hasLength(1));\n    });\n\n    test('counts the earlier visit', () {\n      expect(seen, hasLength(1));\n    });\n  });\n\n  group('dependent clean', () {\n    var local = 0;\n\n    setUp(() {\n      local = 0;\n    });\n\n    test('starts from zero', () {\n      local += 1;\n      expect(local, 1);\n    });\n\n    test('starts from zero again', () {\n      expect(local, 0);\n    });\n  });\n}\n",
+    "test/general_fixture_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\n({Cart cart, List<String> log}) makeContext() {\n  final cart = Cart();\n  final log = <String>[];\n  return (cart: cart, log: log);\n}\n\nlate Cart sharedCart;\nlate Cart spareCart;\n\nvoid main() {\n  group('top-level fixture offending', () {\n    setUp(() {\n      sharedCart = Cart();\n      spareCart = Cart();\n    });\n\n    test('counts the shared cart', () {\n      expect(sharedCart.count(), 0);\n    });\n\n    test('counts both carts', () {\n      expect(sharedCart.count() + spareCart.count(), 0);\n    });\n  });\n\n  group('general fixture offending', () {\n    late Cart cart;\n    late Cart backup;\n\n    setUp(() {\n      cart = Cart();\n      backup = Cart();\n    });\n\n    test('totals the cart', () {\n      cart.add('tea', 2);\n      expect(cart.total(), 2);\n    });\n\n    test('copies into the backup', () {\n      backup.add('tea', 2);\n      expect(cart.count() + backup.count(), 1);\n    });\n  });\n\n  group('general fixture clean', () {\n    late Cart cart;\n\n    setUp(() {\n      cart = Cart();\n    });\n\n    test('starts empty', () {\n      expect(cart.count(), 0);\n    });\n\n    test('names the cart in a message', () {\n      expect('${cart.count()} items', '0 items');\n    });\n  });\n\n  group('factory offending', () {\n    test('uses the cart only', () {\n      final (:cart, log: _) = makeContext();\n      expect(cart.count(), 0);\n    });\n\n    test('uses the cart and the log', () {\n      final (:cart, :log) = makeContext();\n      log.add('${cart.count()} items');\n      expect(log, ['0 items']);\n    });\n  });\n}\n",
+    "test/verbose_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid main() {\n  group('verbose', () {\n    test('adds many items one by one', () {\n      final cart = Cart();\n      cart.add('item 1', 1);\n      cart.add('item 2', 2);\n      cart.add('item 3', 3);\n      cart.add('item 4', 4);\n      cart.add('item 5', 5);\n      cart.add('item 6', 6);\n      cart.add('item 7', 7);\n      cart.add('item 8', 8);\n      cart.add('item 9', 9);\n      cart.add('item 10', 10);\n      cart.add('item 11', 11);\n      cart.add('item 12', 12);\n      cart.add('item 13', 13);\n      cart.add('item 14', 14);\n      cart.add('item 15', 15);\n      cart.add('item 16', 16);\n      cart.add('item 17', 17);\n      cart.add('item 18', 18);\n      cart.add('item 19', 19);\n      cart.add('item 20', 20);\n      cart.add('item 21', 21);\n      cart.add('item 22', 22);\n      cart.add('item 23', 23);\n      cart.add('item 24', 24);\n      cart.add('item 25', 25);\n      cart.add('item 26', 26);\n      cart.add('item 27', 27);\n      cart.add('item 28', 28);\n      cart.add('item 29', 29);\n      expect(cart.count(), 29);\n    });\n\n    test('adds one item', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n      expect(cart.count(), 1);\n    });\n  });\n}\n",
+    "test/overcommented_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid main() {\n  group('overcommented', () {\n    test('explains every step', () {\n      // Create the cart.\n      final cart = Cart();\n      // Add the tea.\n      cart.add('tea', 2);\n      // Add the milk.\n      cart.add('milk', 3);\n      // Check the total.\n      expect(cart.total(), 5);\n    });\n\n    test('states only the surprising part', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n      // Prices are whole units, so no rounding happens here.\n      cart.add('milk', 4);\n      expect(cart.total(), 6);\n    });\n  });\n}\n",
+    "test/snapshot_test.dart": "import 'dart:io';\n\nimport 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid main() {\n  group('snapshot', () {\n    test('expects a long report inline', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n      expect(\n        buildReport(cart),\n        equals({\n          'line 1': 1,\n          'line 2': 2,\n          'line 3': 3,\n          'line 4': 4,\n          'line 5': 5,\n          'line 6': 6,\n          'line 7': 7,\n          'line 8': 8,\n          'line 9': 9,\n          'line 10': 10,\n          'line 11': 11,\n          'line 12': 12,\n          'line 13': 13,\n          'line 14': 14,\n          'line 15': 15,\n          'line 16': 16,\n          'line 17': 17,\n          'line 18': 18,\n          'line 19': 19,\n          'line 20': 20,\n          'line 21': 21,\n          'line 22': 22,\n          'line 23': 23,\n          'line 24': 24,\n          'line 25': 25,\n          'line 26': 26,\n          'line 27': 27,\n          'line 28': 28,\n          'line 29': 29,\n          'line 30': 30,\n          'line 31': 31,\n          'line 32': 32,\n          'line 33': 33,\n          'line 34': 34,\n          'line 35': 35,\n          'line 36': 36,\n          'line 37': 37,\n          'line 38': 38,\n          'line 39': 39,\n          'line 40': 40,\n          'line 41': 41,\n          'line 42': 42,\n          'line 43': 43,\n          'line 44': 44,\n          'line 45': 45,\n          'line 46': 46,\n          'line 47': 47,\n          'line 48': 48,\n          'line 49': 49,\n          'line 50': 50,\n          'line 51': 51,\n          'line 52': 52,\n        }),\n      );\n    });\n\n    test('expects a deep value inline', () {\n      final cart = Cart();\n      cart.add('milk', 3);\n      expect(buildReport(cart), {\n        'a': {\n          'b': {\n            'c': {\n              'd': {\n                'e': [1],\n              },\n            },\n          },\n        },\n      });\n    });\n\n    test('compares with a stored report', () {\n      final cart = Cart();\n      cart.add('salt', 1);\n      expect(renderReport(cart), File('test/goldens/report.txt').readAsStringSync());\n    });\n\n    test('expects a small value inline', () {\n      final cart = Cart();\n      expect(buildReport(cart), {'count': 0, 'total': 0});\n    });\n  });\n}\n",
+    "test/assertions_test.dart": "import 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nimport 'support/expectations.dart';\n\nvoid _cartIsEmpty(Cart cart) {\n  expect(cart.count(), 0);\n}\n\nvoid main() {\n  group('missing assertion', () {\n    test('adds an item and checks nothing', () {\n      final cart = Cart();\n      cart.add('tea', 2);\n    });\n\n    test('calls a helper that checks nothing', () {\n      final cart = Cart();\n      fill(cart);\n    });\n\n    test('asserts through a helper of this file', () {\n      final cart = Cart();\n      _cartIsEmpty(cart);\n    });\n\n    test('asserts through a helper of another file', () {\n      final cart = Cart();\n      cartHasTotal(cart, 0);\n    });\n  });\n\n  group('conditional assertion', () {\n    test('asserts only when the cart has items', () {\n      final cart = Cart();\n      if (cart.count() > 0) {\n        expect(cart.total(), greaterThan(0));\n      }\n    });\n\n    test('asserts once per price', () {\n      final cart = Cart();\n      for (final price in [1, 2]) {\n        cart.add('tea', price);\n        expect(cart.total(), greaterThan(0));\n      }\n    });\n\n    test('asserts in the catch block', () {\n      final cart = Cart();\n      try {\n        checkout(cart);\n      } on StateError catch (error) {\n        expect(error.message, 'empty cart');\n      }\n    });\n\n    test('asserts unconditionally', () {\n      final cart = Cart();\n      expect(() => checkout(cart), throwsStateError);\n    });\n  });\n\n  group('exception handling', () {\n    test('records the failure in a flag', () {\n      final cart = Cart();\n      var threw = false;\n      try {\n        checkout(cart);\n      } on StateError {\n        threw = true;\n      }\n      expect(threw, isTrue);\n    });\n\n    test('leaves try, fail and catch to the lint', () {\n      final cart = Cart();\n      try {\n        checkout(cart);\n        fail('expected a StateError');\n      } on StateError catch (error) {\n        expect(error.message, 'empty cart');\n      }\n    });\n\n    test('uses a matcher with a message check', () {\n      final cart = Cart();\n      expect(\n        () => checkout(cart),\n        throwsA(isA<StateError>().having((error) => error.message, 'message', 'empty cart')),\n      );\n    });\n  });\n\n  group('sleepy', () {\n    test('waits a fixed time for the total', () async {\n      final cart = Cart();\n      await Future<void>.delayed(const Duration(milliseconds: 10));\n      expect(cart.total(), 0);\n    });\n\n    test('yields to the event loop', () async {\n      final cart = Cart();\n      await Future<void>.delayed(Duration.zero);\n      expect(cart.count(), 0);\n    });\n  });\n\n  group('skipped', () {\n    test('is skipped without a reason', () {\n      expect(formatPrice(1), r'$1.00');\n    }, skip: true);\n\n    test('is skipped with a reason', () {\n      expect(formatPrice(2), r'$2.00');\n    }, skip: 'waits for the price API');\n  });\n\n  group('duplicate names', () {\n    test('formats a price', () {\n      expect(formatPrice(3), r'$3.00');\n    });\n\n    test('formats a price', () {\n      expect(formatPrice(4), r'$4.00');\n    });\n\n    for (final amount in [5, 6]) {\n      test('formats $amount', () {\n        expect(formatPrice(amount), '\\$$amount.00');\n      });\n    }\n  });\n\n  group('empty', () {\n    test('does nothing yet', () {});\n\n    group('has no test', () {});\n\n    test('has a body', () {\n      expect(formatPrice(7), r'$7.00');\n    });\n  });\n\n  group('printing', () {\n    test('logs the total', () {\n      final cart = Cart();\n      debugPrint('total ${cart.total()}');\n      expect(cart.total(), 0);\n    });\n\n    test('reports through the assertion', () {\n      final cart = Cart();\n      expect(cart.total(), 0, reason: 'a new cart is empty');\n    });\n  });\n\n  group('redundant', () {\n    test('compares a value with itself', () {\n      final cart = Cart();\n      expect(cart, equals(cart));\n    });\n\n    test('compares two literals', () {\n      expect(1 + 1, 2);\n    });\n\n    test('compares with the expected value', () {\n      final cart = Cart();\n      expect(cart.count(), 0);\n    });\n  });\n}\n",
+    "test/widget_test.dart": "import 'package:flutter/material.dart';\nimport 'package:flutter_test/flutter_test.dart';\n\nvoid main() {\n  testWidgets('advances the fake clock by a fixed duration', (WidgetTester tester) async {\n    await tester.pumpWidget(const MaterialApp(home: Text('2 items')));\n    await tester.pump(const Duration(milliseconds: 300));\n    expect(find.text('2 items'), findsOneWidget);\n  });\n\n  testWidgets('waits in real time inside runAsync', (tester) async {\n    await tester.pumpWidget(const MaterialApp(home: Text('2 items')));\n    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));\n    expect(find.text('2 items'), findsOneWidget);\n  });\n\n  testWidgets('renders without checking anything', (tester) async {\n    await tester.pumpWidget(const MaterialApp(home: Text('2 items')));\n  });\n}\n",
+    "test/skipped_file_test.dart": "@Skip()\nlibrary;\n\nimport 'package:smell_fixture/cart.dart';\nimport 'package:test/test.dart';\n\nvoid main() {\n  test('formats a price', () {\n    expect(formatPrice(8), r'$8.00');\n  });\n}\n",
+    "test/goldens/report.txt": "line 1: 1\nline 2: 2\nline 3: 3\nline 4: 4\nline 5: 5\nline 6: 6\nline 7: 7\nline 8: 8\nline 9: 9\nline 10: 10\nline 11: 11\nline 12: 12\nline 13: 13\nline 14: 14\nline 15: 15\nline 16: 16\nline 17: 17\nline 18: 18\nline 19: 19\nline 20: 20\nline 21: 21\nline 22: 22\nline 23: 23\nline 24: 24\nline 25: 25\nline 26: 26\nline 27: 27\nline 28: 28\nline 29: 29\nline 30: 30\nline 31: 31\nline 32: 32\nline 33: 33\nline 34: 34\nline 35: 35\nline 36: 36\nline 37: 37\nline 38: 38\nline 39: 39\nline 40: 40\nline 41: 41\nline 42: 42\nline 43: 43\nline 44: 44\nline 45: 45\nline 46: 46\nline 47: 47\nline 48: 48\nline 49: 49\nline 50: 50\nline 51: 51\nline 52: 52\nline 53: 53\nline 54: 54\nline 55: 55\nline 56: 56\nline 57: 57\nline 58: 58\nline 59: 59\nline 60: 60\n"
+  },
+  "external": ["test", "group", "testWidgets"]
 }
