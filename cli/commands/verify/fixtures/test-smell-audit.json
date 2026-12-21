@@ -1,0 +1,195 @@
+{
+  "comment": "Fixture project for cli/commands/verify/skill-test-smell-audit.test.ts. `files` is a small Vitest + pytest project with an offending and a clean case per smell; `declarations`, `untyped` and `symbols` replay the answers Serena 2.1.0's language servers gave for it; `expected` is what the live audit reported.",
+  "declarations": {
+    "ts": {
+      "Cart": ["src/cart.ts", "Cart", "Class", 0],
+      "add": ["src/cart.ts", "Cart/add", "Method", 2],
+      "total": ["src/cart.ts", "Cart/total", "Method", 5],
+      "count": ["src/cart.ts", "Cart/count", "Method", 8],
+      "formatPrice": ["src/cart.ts", "formatPrice", "Function", 13],
+      "buildReport": ["src/cart.ts", "buildReport", "Function", 17],
+      "registry": ["src/cart.ts", "registry", "Constant", 25],
+      "counter": ["@self", "counter", "Variable", 3],
+      "backup": [
+        "@self",
+        "describe(\"general fixture offending\") callback/backup",
+        "Variable",
+        5
+      ]
+    },
+    "py": {
+      "Cart": ["src/cartpy.py", "Cart", "Class", 0],
+      "add": ["src/cartpy.py", "Cart/add", "Method", 4],
+      "total": ["src/cartpy.py", "Cart/total", "Method", 7],
+      "count": ["src/cartpy.py", "Cart/count", "Method", 10],
+      "format_price": ["src/cartpy.py", "format_price", "Function", 14],
+      "build_report": ["src/cartpy.py", "build_report", "Function", 18],
+      "REGISTRY": ["src/cartpy.py", "REGISTRY", "Constant", 22],
+      "STATE": ["@self", "STATE", "Constant", 4]
+    }
+  },
+  "untyped": [
+    {
+      "path": "tests/test_general_fixture.py",
+      "receiver": "spare_cart"
+    }
+  ],
+  "symbols": {
+    "src/cartpy.py": ["Cart/add", "Cart/total", "Cart/count"]
+  },
+  "expected": [
+    [
+      "tests/dependent.test.ts",
+      12,
+      "dependent-test",
+      "dependent offending > sees the earlier increment"
+    ],
+    [
+      "tests/dependent.test.ts",
+      21,
+      "dependent-test",
+      "dependent offending > finds the registered name"
+    ],
+    [
+      "tests/eager.test.ts",
+      5,
+      "eager-test",
+      "eager > checks total, count and formatting at once"
+    ],
+    [
+      "tests/general-fixture.test.ts",
+      7,
+      "general-fixture",
+      "general fixture offending > beforeEach"
+    ],
+    ["tests/general-fixture.test.ts", 40, "general-fixture", "makeContext"],
+    ["tests/lazy.test.ts", 5, "lazy-test", "lazy > returns a string"],
+    [
+      "tests/overcommented.test.ts",
+      5,
+      "overcommented-test",
+      "overcommented > explains every step"
+    ],
+    [
+      "tests/snapshot.test.ts",
+      5,
+      "complex-snapshot",
+      "snapshot > renders a long report inline"
+    ],
+    [
+      "tests/snapshot.test.ts",
+      64,
+      "complex-snapshot",
+      "snapshot > renders a deep value inline"
+    ],
+    [
+      "tests/snapshot.test.ts",
+      79,
+      "complex-snapshot",
+      "snapshot > stores a long report"
+    ],
+    [
+      "tests/test_dependent.py",
+      19,
+      "dependent-test",
+      "test_sees_the_earlier_increment"
+    ],
+    [
+      "tests/test_dependent.py",
+      28,
+      "dependent-test",
+      "test_finds_the_registered_name"
+    ],
+    [
+      "tests/test_dependent.py",
+      42,
+      "dependent-test",
+      "test_runs_after_the_others"
+    ],
+    [
+      "tests/test_dependent.py",
+      46,
+      "dependent-test",
+      "test_repeats_another_test"
+    ],
+    [
+      "tests/test_eager.py",
+      4,
+      "eager-test",
+      "test_checks_total_count_and_formatting"
+    ],
+    [
+      "tests/test_general_fixture.py",
+      7,
+      "general-fixture",
+      "TestSetupOffending/setup_method"
+    ],
+    ["tests/test_general_fixture.py", 33, "general-fixture", "context"],
+    [
+      "tests/test_general_fixture.py",
+      51,
+      "general-fixture",
+      "test_never_touches_the_spare"
+    ],
+    ["tests/test_lazy.py", 4, "lazy-test", "test_returns_a_string"],
+    [
+      "tests/test_overcommented.py",
+      4,
+      "overcommented-test",
+      "test_explains_every_step"
+    ],
+    [
+      "tests/test_snapshot_inline.py",
+      6,
+      "complex-snapshot",
+      "test_long_report_inline"
+    ],
+    [
+      "tests/test_snapshot_inline.py",
+      65,
+      "complex-snapshot",
+      "test_deep_value_inline"
+    ],
+    [
+      "tests/test_snapshot_stored.py",
+      4,
+      "complex-snapshot",
+      "test_long_report_stored"
+    ],
+    [
+      "tests/test_verbose.py",
+      4,
+      "verbose-test",
+      "test_adds_many_items_one_by_one"
+    ],
+    [
+      "tests/verbose.test.ts",
+      5,
+      "verbose-test",
+      "verbose > adds many items one by one"
+    ]
+  ],
+  "files": {
+    "src/cart.ts": "export class Cart {\n  private items: { name: string; price: number }[] = [];\n  add(name: string, price: number): void {\n    this.items.push({ name, price });\n  }\n  total(): number {\n    return this.items.reduce((sum, item) => sum + item.price, 0);\n  }\n  count(): number {\n    return this.items.length;\n  }\n}\n\nexport function formatPrice(value: number): string {\n  return `$${value.toFixed(2)}`;\n}\n\nexport function buildReport(size: number): Record<string, number> {\n  const report: Record<string, number> = {};\n  for (let row = 1; row <= size; row += 1) {\n    report[`row-${row}`] = row;\n  }\n  return report;\n}\n\nexport const registry: string[] = [];\n",
+    "src/__init__.py": "",
+    "src/cartpy.py": "class Cart:\n    def __init__(self):\n        self.items = []\n\n    def add(self, name, price):\n        self.items.append((name, price))\n\n    def total(self):\n        return sum(price for _, price in self.items)\n\n    def count(self):\n        return len(self.items)\n\n\ndef format_price(value):\n    return f\"${value:.2f}\"\n\n\ndef build_report(size):\n    return {f\"row-{row}\": row for row in range(1, size + 1)}\n\n\nREGISTRY = []\n",
+    "tests/eager.test.ts": "import { describe, expect, it } from \"vitest\";\nimport { Cart, formatPrice } from \"../src/cart\";\n\ndescribe(\"eager\", () => {\n  it(\"checks total, count and formatting at once\", () => {\n    const cart = new Cart();\n    cart.add(\"tea\", 2);\n    expect(cart.total()).toBe(2);\n    expect(cart.count()).toBe(1);\n    expect(formatPrice(cart.total())).toBe(\"$2.00\");\n  });\n\n  it(\"checks the total only\", () => {\n    const cart = new Cart();\n    cart.add(\"tea\", 2);\n    const total = cart.total();\n    expect(total).toBe(2);\n  });\n});\n",
+    "tests/lazy.test.ts": "import { describe, expect, it } from \"vitest\";\nimport { formatPrice } from \"../src/cart\";\n\ndescribe(\"lazy\", () => {\n  it(\"returns a string\", () => {\n    expect(typeof formatPrice(2)).toBe(\"string\");\n  });\n\n  it(\"uses two decimals\", () => {\n    expect(formatPrice(2)).toBe(\"$2.00\");\n  });\n\n  it(\"formats another amount\", () => {\n    expect(formatPrice(3.5)).toBe(\"$3.50\");\n  });\n});\n",
+    "tests/dependent.test.ts": "import { beforeEach, describe, expect, it } from \"vitest\";\nimport { registry } from \"../src/cart\";\n\nlet counter = 0;\n\ndescribe(\"dependent offending\", () => {\n  it(\"increments the counter\", () => {\n    counter += 1;\n    expect(counter).toBe(1);\n  });\n\n  it(\"sees the earlier increment\", () => {\n    expect(counter).toBe(1);\n  });\n\n  it(\"registers a name\", () => {\n    registry.push(\"tea\");\n    expect(registry).toHaveLength(1);\n  });\n\n  it(\"finds the registered name\", () => {\n    expect(registry).toContain(\"tea\");\n  });\n});\n\ndescribe(\"dependent clean\", () => {\n  let visits: string[];\n  beforeEach(() => {\n    visits = [];\n  });\n\n  it(\"records a visit\", () => {\n    visits.push(\"home\");\n    expect(visits).toEqual([\"home\"]);\n  });\n\n  it(\"starts empty\", () => {\n    expect(visits).toEqual([]);\n  });\n});\n",
+    "tests/general-fixture.test.ts": "import { beforeEach, describe, expect, it } from \"vitest\";\nimport { Cart } from \"../src/cart\";\n\ndescribe(\"general fixture offending\", () => {\n  let cart: Cart;\n  let backup: Cart;\n  beforeEach(() => {\n    cart = new Cart();\n    backup = new Cart();\n  });\n\n  it(\"totals the cart\", () => {\n    cart.add(\"tea\", 2);\n    expect(cart.total()).toBe(2);\n  });\n\n  it(\"copies into the backup\", () => {\n    backup.add(\"tea\", 2);\n    expect(backup.count() + cart.count()).toBe(1);\n  });\n});\n\ndescribe(\"general fixture clean\", () => {\n  let cart: Cart;\n  beforeEach(() => {\n    cart = new Cart();\n  });\n\n  it(\"starts empty\", () => {\n    expect(cart.count()).toBe(0);\n  });\n\n  it(\"counts one item\", () => {\n    cart.add(\"tea\", 2);\n    expect(cart.count()).toBe(1);\n  });\n});\n\nfunction makeContext() {\n  const cart = new Cart();\n  const log: string[] = [];\n  return { cart, log };\n}\n\ndescribe(\"factory offending\", () => {\n  it(\"uses only the cart\", () => {\n    const { cart } = makeContext();\n    expect(cart.count()).toBe(0);\n  });\n\n  it(\"uses both parts\", () => {\n    const { cart, log } = makeContext();\n    log.push(\"checked\");\n    expect(cart.count() + log.length).toBe(1);\n  });\n});\n",
+    "tests/verbose.test.ts": "import { describe, expect, it } from \"vitest\";\nimport { Cart } from \"../src/cart\";\n\ndescribe(\"verbose\", () => {\n  it(\"adds many items one by one\", () => {\n    const cart = new Cart();\n    cart.add(\"item-1\", 1);\n    cart.add(\"item-2\", 1);\n    cart.add(\"item-3\", 1);\n    cart.add(\"item-4\", 1);\n    cart.add(\"item-5\", 1);\n    cart.add(\"item-6\", 1);\n    cart.add(\"item-7\", 1);\n    cart.add(\"item-8\", 1);\n    cart.add(\"item-9\", 1);\n    cart.add(\"item-10\", 1);\n    cart.add(\"item-11\", 1);\n    cart.add(\"item-12\", 1);\n    cart.add(\"item-13\", 1);\n    cart.add(\"item-14\", 1);\n    cart.add(\"item-15\", 1);\n    cart.add(\"item-16\", 1);\n    cart.add(\"item-17\", 1);\n    cart.add(\"item-18\", 1);\n    cart.add(\"item-19\", 1);\n    cart.add(\"item-20\", 1);\n    cart.add(\"item-21\", 1);\n    cart.add(\"item-22\", 1);\n    cart.add(\"item-23\", 1);\n    cart.add(\"item-24\", 1);\n    cart.add(\"item-25\", 1);\n    cart.add(\"item-26\", 1);\n    cart.add(\"item-27\", 1);\n    cart.add(\"item-28\", 1);\n    cart.add(\"item-29\", 1);\n    expect(cart.count()).toBe(29);\n  });\n\n  it(\"adds one item\", () => {\n    const cart = new Cart();\n    cart.add(\"tea\", 2);\n    expect(cart.count()).toBe(1);\n  });\n});\n",
+    "tests/overcommented.test.ts": "import { describe, expect, it } from \"vitest\";\nimport { Cart } from \"../src/cart\";\n\ndescribe(\"overcommented\", () => {\n  it(\"explains every step\", () => {\n    // create the cart\n    const cart = new Cart();\n    // add the tea\n    cart.add(\"tea\", 2);\n    // read the total\n    // and compare it\n    expect(cart.total()).toBe(2);\n  });\n\n  it(\"states only the surprising part\", () => {\n    const cart = new Cart();\n    // a zero price is allowed\n    cart.add(\"water\", 0);\n    expect(cart.total()).toBe(0);\n  });\n});\n",
+    "tests/snapshot.test.ts": "import { describe, expect, it } from \"vitest\";\nimport { buildReport } from \"../src/cart\";\n\ndescribe(\"snapshot\", () => {\n  it(\"renders a long report inline\", () => {\n    expect(buildReport(52)).toMatchInlineSnapshot(`\n      {\n        \"row-1\": 1,\n        \"row-2\": 2,\n        \"row-3\": 3,\n        \"row-4\": 4,\n        \"row-5\": 5,\n        \"row-6\": 6,\n        \"row-7\": 7,\n        \"row-8\": 8,\n        \"row-9\": 9,\n        \"row-10\": 10,\n        \"row-11\": 11,\n        \"row-12\": 12,\n        \"row-13\": 13,\n        \"row-14\": 14,\n        \"row-15\": 15,\n        \"row-16\": 16,\n        \"row-17\": 17,\n        \"row-18\": 18,\n        \"row-19\": 19,\n        \"row-20\": 20,\n        \"row-21\": 21,\n        \"row-22\": 22,\n        \"row-23\": 23,\n        \"row-24\": 24,\n        \"row-25\": 25,\n        \"row-26\": 26,\n        \"row-27\": 27,\n        \"row-28\": 28,\n        \"row-29\": 29,\n        \"row-30\": 30,\n        \"row-31\": 31,\n        \"row-32\": 32,\n        \"row-33\": 33,\n        \"row-34\": 34,\n        \"row-35\": 35,\n        \"row-36\": 36,\n        \"row-37\": 37,\n        \"row-38\": 38,\n        \"row-39\": 39,\n        \"row-40\": 40,\n        \"row-41\": 41,\n        \"row-42\": 42,\n        \"row-43\": 43,\n        \"row-44\": 44,\n        \"row-45\": 45,\n        \"row-46\": 46,\n        \"row-47\": 47,\n        \"row-48\": 48,\n        \"row-49\": 49,\n        \"row-50\": 50,\n        \"row-51\": 51,\n        \"row-52\": 52,\n      }\n    `);\n  });\n\n  it(\"renders a deep value inline\", () => {\n    expect({ a: { b: { c: { d: { e: { f: buildReport(1) } } } } } }).toMatchInlineSnapshot(`\n      {\"a\": {\"b\": {\"c\": {\"d\": {\"e\": {\"f\": {\"row-1\": 1}}}}}}}\n    `);\n  });\n\n  it(\"renders a small report inline\", () => {\n    expect(buildReport(2)).toMatchInlineSnapshot(`\n      {\n        \"row-1\": 1,\n        \"row-2\": 2,\n      }\n    `);\n  });\n\n  it(\"stores a long report\", () => {\n    expect(buildReport(60)).toMatchSnapshot();\n  });\n\n  it(\"stores a small report\", () => {\n    expect(buildReport(3)).toMatchSnapshot();\n  });\n});\n",
+    "tests/__snapshots__/snapshot.test.ts.snap": "// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html\n\nexports[`snapshot > stores a long report 1`] = `\n{\n  \"row-1\": 1,\n  \"row-2\": 2,\n  \"row-3\": 3,\n  \"row-4\": 4,\n  \"row-5\": 5,\n  \"row-6\": 6,\n  \"row-7\": 7,\n  \"row-8\": 8,\n  \"row-9\": 9,\n  \"row-10\": 10,\n  \"row-11\": 11,\n  \"row-12\": 12,\n  \"row-13\": 13,\n  \"row-14\": 14,\n  \"row-15\": 15,\n  \"row-16\": 16,\n  \"row-17\": 17,\n  \"row-18\": 18,\n  \"row-19\": 19,\n  \"row-20\": 20,\n  \"row-21\": 21,\n  \"row-22\": 22,\n  \"row-23\": 23,\n  \"row-24\": 24,\n  \"row-25\": 25,\n  \"row-26\": 26,\n  \"row-27\": 27,\n  \"row-28\": 28,\n  \"row-29\": 29,\n  \"row-30\": 30,\n  \"row-31\": 31,\n  \"row-32\": 32,\n  \"row-33\": 33,\n  \"row-34\": 34,\n  \"row-35\": 35,\n  \"row-36\": 36,\n  \"row-37\": 37,\n  \"row-38\": 38,\n  \"row-39\": 39,\n  \"row-40\": 40,\n  \"row-41\": 41,\n  \"row-42\": 42,\n  \"row-43\": 43,\n  \"row-44\": 44,\n  \"row-45\": 45,\n  \"row-46\": 46,\n  \"row-47\": 47,\n  \"row-48\": 48,\n  \"row-49\": 49,\n  \"row-50\": 50,\n  \"row-51\": 51,\n  \"row-52\": 52,\n  \"row-53\": 53,\n  \"row-54\": 54,\n  \"row-55\": 55,\n  \"row-56\": 56,\n  \"row-57\": 57,\n  \"row-58\": 58,\n  \"row-59\": 59,\n  \"row-60\": 60,\n}\n`;\n\nexports[`snapshot > stores a small report 1`] = `\n{\n  \"row-1\": 1,\n  \"row-2\": 2,\n  \"row-3\": 3,\n}\n`;\n",
+    "tests/test_eager.py": "from src.cartpy import Cart, format_price\n\n\ndef test_checks_total_count_and_formatting():\n    cart = Cart()\n    cart.add(\"tea\", 2)\n    assert cart.total() == 2\n    assert cart.count() == 1\n    assert format_price(cart.total()) == \"$2.00\"\n\n\ndef test_checks_total_only():\n    cart = Cart()\n    cart.add(\"tea\", 2)\n    total = cart.total()\n    assert total == 2\n",
+    "tests/test_lazy.py": "from src.cartpy import format_price\n\n\ndef test_returns_a_string():\n    assert isinstance(format_price(2), str)\n\n\ndef test_uses_two_decimals():\n    assert format_price(2) == \"$2.00\"\n\n\ndef test_formats_another_amount():\n    assert format_price(3.5) == \"$3.50\"\n",
+    "tests/test_dependent.py": "import pytest\n\nfrom src.cartpy import REGISTRY\n\nSTATE = {\"count\": 0}\nVISITS = []\n\n\n@pytest.fixture(autouse=True)\ndef _reset_visits():\n    VISITS.clear()\n\n\ndef test_increments_the_count():\n    STATE[\"count\"] += 1\n    assert STATE[\"count\"] == 1\n\n\ndef test_sees_the_earlier_increment():\n    assert STATE[\"count\"] == 1\n\n\ndef test_registers_a_name():\n    REGISTRY.append(\"tea\")\n    assert len(REGISTRY) == 1\n\n\ndef test_finds_the_registered_name():\n    assert \"tea\" in REGISTRY\n\n\ndef test_records_a_visit():\n    VISITS.append(\"home\")\n    assert VISITS == [\"home\"]\n\n\ndef test_starts_without_visits():\n    assert VISITS == []\n\n\n@pytest.mark.order(2)\ndef test_runs_after_the_others():\n    assert len(\"tea\") == 3\n\n\ndef test_repeats_another_test():\n    test_runs_after_the_others()\n",
+    "tests/test_general_fixture.py": "import pytest\n\nfrom src.cartpy import Cart\n\n\nclass TestSetupOffending:\n    def setup_method(self):\n        self.cart = Cart()\n        self.backup = Cart()\n\n    def test_totals_the_cart(self):\n        self.cart.add(\"tea\", 2)\n        assert self.cart.total() == 2\n\n    def test_copies_into_the_backup(self):\n        self.backup.add(\"tea\", 2)\n        assert self.backup.count() + self.cart.count() == 1\n\n\nclass TestSetupClean:\n    def setup_method(self):\n        self.cart = Cart()\n\n    def test_starts_empty(self):\n        assert self.cart.count() == 0\n\n    def test_counts_one_item(self):\n        self.cart.add(\"tea\", 2)\n        assert self.cart.count() == 1\n\n\n@pytest.fixture\ndef context():\n    return {\"cart\": Cart(), \"log\": []}\n\n\n@pytest.fixture\ndef spare_cart():\n    return Cart()\n\n\ndef test_uses_only_the_cart(context):\n    assert context[\"cart\"].count() == 0\n\n\ndef test_uses_both_parts(context):\n    context[\"log\"].append(\"checked\")\n    assert context[\"cart\"].count() + len(context[\"log\"]) == 1\n\n\ndef test_never_touches_the_spare(spare_cart):\n    assert Cart().count() == 0\n\n\ndef test_uses_the_spare(spare_cart):\n    assert spare_cart.count() == 0\n",
+    "tests/test_verbose.py": "from src.cartpy import Cart\n\n\ndef test_adds_many_items_one_by_one():\n    cart = Cart()\n    cart.add(\"item-1\", 1)\n    cart.add(\"item-2\", 1)\n    cart.add(\"item-3\", 1)\n    cart.add(\"item-4\", 1)\n    cart.add(\"item-5\", 1)\n    cart.add(\"item-6\", 1)\n    cart.add(\"item-7\", 1)\n    cart.add(\"item-8\", 1)\n    cart.add(\"item-9\", 1)\n    cart.add(\"item-10\", 1)\n    cart.add(\"item-11\", 1)\n    cart.add(\"item-12\", 1)\n    cart.add(\"item-13\", 1)\n    cart.add(\"item-14\", 1)\n    cart.add(\"item-15\", 1)\n    cart.add(\"item-16\", 1)\n    cart.add(\"item-17\", 1)\n    cart.add(\"item-18\", 1)\n    cart.add(\"item-19\", 1)\n    cart.add(\"item-20\", 1)\n    cart.add(\"item-21\", 1)\n    cart.add(\"item-22\", 1)\n    cart.add(\"item-23\", 1)\n    cart.add(\"item-24\", 1)\n    cart.add(\"item-25\", 1)\n    cart.add(\"item-26\", 1)\n    cart.add(\"item-27\", 1)\n    cart.add(\"item-28\", 1)\n    cart.add(\"item-29\", 1)\n    assert cart.count() == 29\n\n\ndef test_adds_one_item():\n    cart = Cart()\n    cart.add(\"tea\", 2)\n    assert cart.count() == 1\n",
+    "tests/test_overcommented.py": "from src.cartpy import Cart\n\n\ndef test_explains_every_step():\n    # create the cart\n    cart = Cart()\n    # add the tea\n    cart.add(\"tea\", 2)\n    # read the total\n    # and compare it\n    assert cart.total() == 2\n\n\ndef test_states_only_the_surprising_part():\n    cart = Cart()\n    # a zero price is allowed\n    cart.add(\"water\", 0)\n    assert cart.total() == 0\n",
+    "tests/test_snapshot_inline.py": "from inline_snapshot import snapshot\n\nfrom src.cartpy import build_report\n\n\ndef test_long_report_inline():\n    assert build_report(52) == snapshot(\n        {\n            \"row-1\": 1,\n            \"row-2\": 2,\n            \"row-3\": 3,\n            \"row-4\": 4,\n            \"row-5\": 5,\n            \"row-6\": 6,\n            \"row-7\": 7,\n            \"row-8\": 8,\n            \"row-9\": 9,\n            \"row-10\": 10,\n            \"row-11\": 11,\n            \"row-12\": 12,\n            \"row-13\": 13,\n            \"row-14\": 14,\n            \"row-15\": 15,\n            \"row-16\": 16,\n            \"row-17\": 17,\n            \"row-18\": 18,\n            \"row-19\": 19,\n            \"row-20\": 20,\n            \"row-21\": 21,\n            \"row-22\": 22,\n            \"row-23\": 23,\n            \"row-24\": 24,\n            \"row-25\": 25,\n            \"row-26\": 26,\n            \"row-27\": 27,\n            \"row-28\": 28,\n            \"row-29\": 29,\n            \"row-30\": 30,\n            \"row-31\": 31,\n            \"row-32\": 32,\n            \"row-33\": 33,\n            \"row-34\": 34,\n            \"row-35\": 35,\n            \"row-36\": 36,\n            \"row-37\": 37,\n            \"row-38\": 38,\n            \"row-39\": 39,\n            \"row-40\": 40,\n            \"row-41\": 41,\n            \"row-42\": 42,\n            \"row-43\": 43,\n            \"row-44\": 44,\n            \"row-45\": 45,\n            \"row-46\": 46,\n            \"row-47\": 47,\n            \"row-48\": 48,\n            \"row-49\": 49,\n            \"row-50\": 50,\n            \"row-51\": 51,\n            \"row-52\": 52,\n        }\n    )\n\n\ndef test_deep_value_inline():\n    assert {\"a\": build_report(1)} == snapshot({\"a\": {\"b\": {\"c\": {\"d\": {\"e\": {\"f\": 1}}}}}})\n\n\ndef test_small_report_inline():\n    assert build_report(2) == snapshot({\"row-1\": 1, \"row-2\": 2})\n",
+    "tests/test_snapshot_stored.py": "from src.cartpy import build_report\n\n\ndef test_long_report_stored(snapshot):\n    assert build_report(60) == snapshot\n\n\ndef test_small_report_stored(snapshot):\n    assert build_report(3) == snapshot\n",
+    "tests/__snapshots__/test_snapshot_stored.ambr": "# serializer version: 1\n# name: test_long_report_stored\n  dict({\n    'row-1': 1,\n    'row-2': 2,\n    'row-3': 3,\n    'row-4': 4,\n    'row-5': 5,\n    'row-6': 6,\n    'row-7': 7,\n    'row-8': 8,\n    'row-9': 9,\n    'row-10': 10,\n    'row-11': 11,\n    'row-12': 12,\n    'row-13': 13,\n    'row-14': 14,\n    'row-15': 15,\n    'row-16': 16,\n    'row-17': 17,\n    'row-18': 18,\n    'row-19': 19,\n    'row-20': 20,\n    'row-21': 21,\n    'row-22': 22,\n    'row-23': 23,\n    'row-24': 24,\n    'row-25': 25,\n    'row-26': 26,\n    'row-27': 27,\n    'row-28': 28,\n    'row-29': 29,\n    'row-30': 30,\n    'row-31': 31,\n    'row-32': 32,\n    'row-33': 33,\n    'row-34': 34,\n    'row-35': 35,\n    'row-36': 36,\n    'row-37': 37,\n    'row-38': 38,\n    'row-39': 39,\n    'row-40': 40,\n    'row-41': 41,\n    'row-42': 42,\n    'row-43': 43,\n    'row-44': 44,\n    'row-45': 45,\n    'row-46': 46,\n    'row-47': 47,\n    'row-48': 48,\n    'row-49': 49,\n    'row-50': 50,\n    'row-51': 51,\n    'row-52': 52,\n    'row-53': 53,\n    'row-54': 54,\n    'row-55': 55,\n    'row-56': 56,\n    'row-57': 57,\n    'row-58': 58,\n    'row-59': 59,\n    'row-60': 60,\n  })\n# ---\n# name: test_small_report_stored\n  dict({\n    'row-1': 1,\n    'row-2': 2,\n    'row-3': 3,\n  })\n# ---\n",
+    "tests/broken.test.ts": "import { describe, expect, it } from \"vitest\";\n\ndescribe(\"broken\", () => {\n  it(\"never closes\", () => {\n    expect(1).toBe(1);\n  });\n"
+  }
+}

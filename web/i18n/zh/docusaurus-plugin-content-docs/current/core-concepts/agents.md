@@ -461,6 +461,7 @@ flowchart TD
 - 每个缺陷发现都必须可复现；假设和无法执行的检查记录为验证缺口，必需检查尚未验证时不给出 PASS
 - 这里的安全发现属于代码审查发现；扫描器候选结果、漏洞利用证明以及 `confirmed` / `needs_validation` 判定归 oma-security 负责
 - 提供修复代码，而非仅描述
+- 对 Vitest 和 pytest 测试，在 Serena REPL 可用时运行测试异味审计（`resources/test-smell-audit.md`）。它会报告 general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot，并附文件、符号和证据；发现的问题应在测试代码中修复，而不是屏蔽
 
 ---
 
