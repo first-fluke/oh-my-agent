@@ -506,7 +506,7 @@ exec "$HOME/.local/bin/oma" "$@"`,
       join(project, ".agents/state/plugin-bootstrap.last-error.log"),
     );
     expect(diagnostic.byteLength).toBeLessThanOrEqual(65536);
-    expect(diagnostic.toString()).toContain("fixture wiring diagnostic");
+    expect(diagnostic.toString("utf8")).toContain("fixture wiring diagnostic");
     expect(result.stderr).not.toContain("oma is ready");
   });
 

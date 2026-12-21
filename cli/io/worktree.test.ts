@@ -6,7 +6,7 @@
  * module shells out to git; mocking it would not test the integration.
  */
 
-import { execFileSync, execSync } from "node:child_process";
+import { execFileSync, execSync, spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -33,41 +33,30 @@ beforeEach(() => {
 
 afterEach(() => {
   // Clean up any worktrees created off the test repo before deleting it
-  try {
-    const list = execSync("git worktree list --porcelain", {
-      cwd: repoDir,
-      encoding: "utf-8",
-    });
-    for (const line of list.split("\n")) {
-      const match = line.match(/^worktree (.+)$/);
-      if (match?.[1] && match[1] !== repoDir) {
-        try {
-          execSync(`git worktree remove ${JSON.stringify(match[1])} --force`, {
-            cwd: repoDir,
-            stdio: "pipe",
-          });
-          // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
-        } catch {
-          // ignore — best effort
-        }
-      }
+  // spawnSync reports a failed git run in its status instead of throwing; a
+  // repo that is already torn down lists no worktrees.
+  const list = spawnSync("git", ["worktree", "list", "--porcelain"], {
+    cwd: repoDir,
+    encoding: "utf-8",
+  });
+  const listed = list.status === 0 ? list.stdout : "";
+  for (const line of listed.split("\n")) {
+    const match = line.match(/^worktree (.+)$/);
+    if (match?.[1] && match[1] !== repoDir) {
+      // A worktree git cannot remove is deleted with the tmp roots below.
+      spawnSync("git", ["worktree", "remove", match[1], "--force"], {
+        cwd: repoDir,
+        stdio: "pipe",
+      });
     }
-    // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort; the repo may already be gone
-  } catch {
-    // ignore — repo may already be torn down
   }
 
-  // Clean up any worktree directories from tmp
+  // Clean up any worktree directories from tmp; force ignores missing ones.
   for (const sess of sessionsToCleanup) {
-    try {
-      const wtRoot = path.join(tmpdir(), "oma-worktrees", sess);
-      if (existsSync(wtRoot)) {
-        rmSync(wtRoot, { recursive: true, force: true });
-      }
-      // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
-    } catch {
-      // ignore
-    }
+    rmSync(path.join(tmpdir(), "oma-worktrees", sess), {
+      recursive: true,
+      force: true,
+    });
   }
 
   if (existsSync(repoDir)) {

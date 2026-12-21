@@ -190,7 +190,7 @@ describe("runBatch", () => {
       dispatch: async ({ item }) => {
         running++;
         peak = Math.max(peak, running);
-        await new Promise((resolve) => setTimeout(resolve, 5));
+        await new Promise((resolve) => setImmediate(resolve));
         running--;
         done.add(item);
         return 0;

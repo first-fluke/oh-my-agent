@@ -275,7 +275,9 @@ describe("uninstall (actual removal with --yes)", () => {
 
     await uninstall({ yes: true });
 
-    expect(() => fs.lstatSync(link)).toThrow();
+    expect(() => fs.lstatSync(link)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(fs.readFileSync(note, "utf-8")).toBe("My debugging notes.\n");
     expect(fs.readFileSync(script, "utf-8")).toBe("echo diagnose\n");
   });
@@ -430,7 +432,9 @@ describe("uninstall extended — user content preservation", () => {
     await uninstall({ yes: true });
 
     // Symlink must be gone (lstatSync to avoid following the link)
-    expect(() => fs.lstatSync(symlinkPath)).toThrow();
+    expect(() => fs.lstatSync(symlinkPath)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
 
     // User dir must be intact
     expect(fs.existsSync(userDirPath)).toBe(true);
@@ -630,7 +634,9 @@ describe("home-consent vendor symlinks", () => {
     await uninstall({ yes: true });
 
     expect(fs.lstatSync(foreignLink).isSymbolicLink()).toBe(true);
-    expect(() => fs.lstatSync(ownLink)).toThrow();
+    expect(() => fs.lstatSync(ownLink)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   it("preserves dangling skill links without ownership evidence", () => {

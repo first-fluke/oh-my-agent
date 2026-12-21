@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 
 it("preserves both a newly registered job and a concurrent last-run update", async () => {
   const home = mkdtempSync(join(tmpdir(), "oma-schedule-concurrent-"));
@@ -46,21 +46,19 @@ it("preserves both a newly registered job and a concurrent last-run update", asy
       );
     });
   };
-  const waitFor = async (name: string) => {
-    const deadline = Date.now() + 10_000;
-    while (!existsSync(join(home, name))) {
-      if (Date.now() > deadline)
-        throw new Error(`Worker did not reach ${name}`);
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-  };
+  const waitFor = (name: string) =>
+    vi.waitUntil(() => existsSync(join(home, name)), {
+      timeout: 10_000,
+      interval: 10,
+    });
   const pending: Promise<void>[] = [];
   try {
     pending.push(launch("add"));
     await waitFor("add.read");
     pending.push(launch("update"));
-    await waitFor("update.started");
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    // Release the add worker only once the update worker is blocked on the
+    // lock it holds.
+    await waitFor("update.contended");
     writeFileSync(join(home, "release"), "go");
     await Promise.all(pending);
     const result = JSON.parse(readFileSync(target, "utf-8"));

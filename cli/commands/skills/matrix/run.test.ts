@@ -207,7 +207,9 @@ describe("skill matrix planning and execution", () => {
     const report = await runSkillsMatrix({ suite });
     saveMatrixReport(path, report);
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(report);
-    expect(() => saveMatrixReport(path, report)).toThrow();
+    expect(() => saveMatrixReport(path, report)).toThrow(
+      expect.objectContaining({ code: "EEXIST" }),
+    );
     expect(readFileSync(suite, "utf8")).toContain("matrix-review");
   });
 });

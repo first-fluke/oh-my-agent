@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runMatrixInvocation } from "./runtime.js";
 import type { MatrixVendor } from "./types.js";
 
@@ -292,8 +292,20 @@ setInterval(()=>{},1000);`,
     const pid = Number(
       readFileSync(join(test.workspace, "descendant-pid"), "utf8"),
     );
-    await new Promise((done) => setTimeout(done, 50));
-    expect(() => process.kill(pid, 0)).toThrow();
+    // The killed descendant is reparented and reaped shortly after.
+    const reaped = () => {
+      try {
+        process.kill(pid, 0);
+        return false;
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code === "ESRCH") return true;
+        throw error;
+      }
+    };
+    await vi.waitUntil(reaped, { timeout: 1000, interval: 10 });
+    expect(() => process.kill(pid, 0)).toThrow(
+      expect.objectContaining({ code: "ESRCH" }),
+    );
   });
 
   it("aborts an active process and restores signal listeners", async () => {
@@ -312,13 +324,10 @@ setInterval(()=>{},1000);`,
       ...test.input,
       signal: signal.signal,
     });
-    const readyDeadline = Date.now() + 5000;
-    while (
-      !existsSync(join(test.workspace, "runtime-home")) &&
-      Date.now() < readyDeadline
-    ) {
-      await new Promise((done) => setTimeout(done, 20));
-    }
+    await vi.waitUntil(() => existsSync(join(test.workspace, "runtime-home")), {
+      timeout: 5000,
+      interval: 20,
+    });
     signal.abort();
     const run = await running;
     expect(run.error).toBe("Native CLI invocation interrupted.");

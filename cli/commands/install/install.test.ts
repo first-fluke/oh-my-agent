@@ -265,7 +265,7 @@ describe("cleanDanglingSymlinks", () => {
     expect(() => {
       const { lstatSync } = require("node:fs");
       lstatSync(broken);
-    }).toThrow();
+    }).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 
   it("preserves a valid symlink whose target exists", () => {

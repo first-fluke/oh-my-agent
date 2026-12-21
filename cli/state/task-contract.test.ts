@@ -301,14 +301,16 @@ describe("acceptance contracts", () => {
     );
   });
   it.each([
-    { label: "non-array", value: {} },
+    { label: "non-array", value: {}, path: [] },
     {
       label: "blank",
       value: [{ subject: " ", description: "Choose the API" }],
+      path: [0, "subject"],
     },
     {
       label: "missing description",
       value: [{ subject: "backend.api-contract" }],
+      path: [0, "description"],
     },
     {
       label: "duplicate",
@@ -316,17 +318,24 @@ describe("acceptance contracts", () => {
         { subject: "backend.api-contract", description: "Choose the API" },
         { subject: " backend.api-contract ", description: "Choose again" },
       ],
+      path: [],
     },
   ])(
     "rejects $label decision requirements without executable checks",
-    ({ value }) => {
+    ({ value, path }) => {
       writeFileSync(
         join(root, ".agents/results/plan-s1.json"),
         JSON.stringify({ tasks: [{ id: "T1", required_decisions: value }] }),
       );
       expect(loadTaskContract(root, "s1", "T1")).toBeNull();
-      expect(() => loadTaskDecisionRequirements(root, "s1", "T1")).toThrow();
-      expect(start).toThrow();
+      const invalid = expect.objectContaining({
+        name: "ZodError",
+        issues: [expect.objectContaining({ path })],
+      });
+      expect(() => loadTaskDecisionRequirements(root, "s1", "T1")).toThrow(
+        invalid,
+      );
+      expect(start).toThrow(invalid);
     },
   );
   it("snapshots decision requirements without adding an executable contract", () => {

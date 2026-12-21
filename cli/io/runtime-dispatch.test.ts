@@ -471,7 +471,7 @@ describe("planDispatch — plan integration (T10b)", () => {
     // No .codex/config.toml written (Claude path, not Codex)
     expect(() =>
       readFileSync(join(tempDir, ".codex", "config.toml"), "utf-8"),
-    ).toThrow();
+    ).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 
   it("Qwen runtime + Codex target → forced external without Qwen-only flags", () => {

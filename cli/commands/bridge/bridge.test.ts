@@ -276,7 +276,7 @@ describe("bridge command", () => {
       vi.mocked(ensureSerenaDaemon).mockResolvedValue(null);
       await expect(
         bridge(undefined, { cwd: "/project", context }),
-      ).rejects.toThrow();
+      ).rejects.toThrow("Shared Serena is unavailable");
       expect(ensureSerenaDaemon).toHaveBeenCalledWith({
         root: expect.any(String),
         context: "oma",

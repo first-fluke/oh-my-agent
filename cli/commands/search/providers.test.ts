@@ -71,5 +71,7 @@ it("rejects malformed provider IDs", () => {
     join(root, ".agents", "oma-config.yaml"),
     "providers:\n  web: ../plugin\n",
   );
-  expect(() => searchProviderReport(root)).toThrow();
+  expect(() => searchProviderReport(root)).toThrow(
+    /Invalid string: must match pattern/,
+  );
 });

@@ -118,7 +118,9 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
         "codex",
         () => false,
       ),
-    ).toThrow();
+    ).toThrow(
+      "Plugin installation smoke only runs on a fresh GitHub-hosted CI runner",
+    );
   });
 
   it("rejects existing host config and overridden host configuration roots", () => {
@@ -227,7 +229,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
     expect(parseHostJson('Progress...\n{"success":true}\n')).toEqual({
       success: true,
     });
-    expect(() => parseHostJson("Progress only")).toThrow();
+    expect(() => parseHostJson("Progress only")).toThrow(SyntaxError);
   });
 
   it("replaces only payload transport in an isolated Bun process without running an installer", () => {
@@ -334,7 +336,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
         f.output,
         () => "",
       ),
-    ).toThrow();
+    ).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 
   it.each(Object.keys(DOMAIN_PRESETS) as (keyof typeof DOMAIN_PRESETS)[])(
@@ -344,7 +346,7 @@ describe("real-host smoke control logic (fake CLI responses; no local host insta
       expect(() => assertClaudeDetails(text, domain)).not.toThrow();
       expect(() =>
         assertClaudeDetails(text.replace("Hooks (4)", "Hooks (0)"), domain),
-      ).toThrow();
+      ).toThrow("Claude did not discover four lifecycle hooks");
     },
   );
 

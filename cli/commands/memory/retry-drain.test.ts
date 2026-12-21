@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { retryObservePath } from "../../state/events.js";
 import { drainMemoryDeliveries } from "../../state/memory-delivery.js";
 import { createMemoryDeliveryTarget } from "../../state/memory-delivery-target.js";
@@ -151,7 +152,7 @@ describe("memory retry drain concurrency", () => {
     expect(() => {
       result = drainMemoryRetryQueue({ projectDir });
     }).not.toThrow();
-    await expect(result).rejects.toThrow();
+    await expect(result).rejects.toThrow(ZodError);
   });
 
   it("remembers completed observations when a later observation throws", async () => {

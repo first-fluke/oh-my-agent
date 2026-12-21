@@ -1118,7 +1118,9 @@ describe("update --global: _install.json lifecycle", () => {
 
       await expect(
         update({ global: true, ci: true, yes: true }),
-      ).rejects.toThrow();
+      ).rejects.toThrow(
+        /Automatic CLI update is off \(auto_update_cli: false\)\..*--allow-downgrade/,
+      );
 
       expect(clackConfirm).not.toHaveBeenCalled();
       expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);

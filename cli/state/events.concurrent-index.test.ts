@@ -105,7 +105,19 @@ describe("state index concurrent writers", () => {
       const second = launch(secondModule, "second");
       await waitFor("second.started");
       // The contender must not enter the mutation while the first owns it.
-      await new Promise((accept) => setTimeout(accept, 150));
+      // Wait until it is blocked on that lock: its owner record stays in its
+      // own candidate directory until the first writer releases.
+      const locks = join(projectStateDir(root), "locks");
+      await vi.waitUntil(
+        () =>
+          existsSync(locks) &&
+          readdirSync(locks).some(
+            (entry) =>
+              entry.startsWith("owner-") &&
+              existsSync(join(locks, entry, entry)),
+          ),
+        { timeout: 10_000, interval: 5 },
+      );
       const enteredBeforeRelease = existsSync(join(root, "second.entered"));
       writeFileSync(join(root, "release"), "");
       await Promise.all([first.done, second.done]);
@@ -133,7 +145,7 @@ describe("state index concurrent writers", () => {
     const first = launch(cliModule, "first", true);
     await waitFor("first.entered");
     first.child.kill("SIGKILL");
-    await expect(first.done).rejects.toThrow();
+    await expect(first.done).rejects.toThrow(/^SIGKILL: /);
     const next = launch(hookModule, "second");
     await next.done;
     expect(readIndex(root).active).toEqual({ second: "sid-second" });

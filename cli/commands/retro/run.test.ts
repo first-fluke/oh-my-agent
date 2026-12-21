@@ -84,7 +84,9 @@ describe("retro --json", () => {
   });
 
   it("throws an invalid window instead of printing usage notes", async () => {
-    await expect(retro("not-a-window", { json: true })).rejects.toThrow();
+    await expect(retro("not-a-window", { json: true })).rejects.toThrow(
+      "Invalid window: not-a-window.",
+    );
     expect(prompts.note).not.toHaveBeenCalled();
     expect(log).not.toHaveBeenCalled();
   });

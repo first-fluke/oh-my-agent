@@ -320,13 +320,9 @@ describe("install --global: _install.json schema and meta", () => {
   afterEach(() => {
     // Real cleanup of temp dir — we only use real fs for mkdtempSync in beforeEach
     // (the test mocks node:fs, so actual disk files are not written during install)
-    try {
-      const realFs = require("node:fs") as typeof import("node:fs");
-      realFs.rmSync(tmpDir, { recursive: true, force: true });
-      // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
-    } catch {
-      // best-effort
-    }
+    // rmSync with force does not throw for a directory that is already gone.
+    const realFs = require("node:fs") as typeof import("node:fs");
+    realFs.rmSync(tmpDir, { recursive: true, force: true });
 
     if (originalOmaHome === undefined) delete process.env.OMA_HOME;
     else process.env.OMA_HOME = originalOmaHome;

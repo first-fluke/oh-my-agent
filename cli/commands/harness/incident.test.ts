@@ -276,9 +276,9 @@ describe("incident to regression", () => {
       join(runtimeStateDir(root, "agent-runs"), `${started.runId}.json`),
       join(legacy, `${started.runId}.json`),
     );
-    expect(() =>
-      captureHarnessIncident(root, specPath, started.runId),
-    ).toThrow();
+    expect(() => captureHarnessIncident(root, specPath, started.runId)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(existsSync(join(legacy, `${started.runId}.json`))).toBe(true);
     expect(
       existsSync(

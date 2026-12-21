@@ -279,7 +279,9 @@ describe("project runtime migration", () => {
       );
     }
     expect(readAgentRun(root, secondId).status).toBe("completed");
-    expect(() => readAgentRun(root, firstId)).toThrow();
+    expect(() => readAgentRun(root, firstId)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   it("preserves a finished HOME bundle instead of reviving its stale native run", async () => {
@@ -441,11 +443,14 @@ describe("project runtime migration", () => {
     );
   });
 
-  it.for(["symlink", "oversize", "unreadable"])(
+  it.each([
+    // File symlinks need elevated privileges on Windows.
+    ...(process.platform === "win32" ? [] : ["symlink"]),
+    "oversize",
+    "unreadable",
+  ])(
     "defers a session's whole runtime when its lease is %s",
-    async (unsafe, { skip }) => {
-      // File symlinks need elevated privileges on Windows.
-      skip(unsafe === "symlink" && process.platform === "win32");
+    async (unsafe) => {
       const sessionFiles = completedSessionFiles();
       receipt({ runId: secondId, sessionId: "independent", sequence: 12 });
       const lease = source("agent-resume", "session-1.lease.json");

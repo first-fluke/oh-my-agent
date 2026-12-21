@@ -73,7 +73,12 @@ describe("install command options", () => {
     program.exitOverride().configureOutput({ writeErr: () => {} });
     await expect(
       program.parseAsync(["node", "oma", "install", "--target", "grokbot"]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining("argument 'grokbot' is invalid"),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 
@@ -117,7 +122,12 @@ describe("install command options", () => {
           "--preset",
           preset,
         ]),
-      ).rejects.toThrow();
+      ).rejects.toThrow(
+        expect.objectContaining({
+          code: "commander.invalidArgument",
+          message: expect.stringContaining(`argument '${preset}' is invalid`),
+        }),
+      );
       expect(installMock).not.toHaveBeenCalled();
     },
   );
@@ -162,7 +172,12 @@ describe("install command options", () => {
         "--code-intelligence",
         "invalid",
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining("argument 'invalid' is invalid"),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 
@@ -193,7 +208,14 @@ describe("install command options", () => {
         "--web-search",
         "unregistered-provider",
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining(
+          "argument 'unregistered-provider' is invalid",
+        ),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 });

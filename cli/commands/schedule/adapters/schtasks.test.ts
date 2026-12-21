@@ -426,7 +426,9 @@ describe("cronToSchtasksFlags", () => {
 
   it("throws on unsupported complex shape '0 9 1 * 1'", () => {
     // both dom and dow specified -- ambiguous; schtasks doesn't support this directly
-    expect(() => cronToSchtasksFlags("0 9 1 * 1")).toThrow();
+    expect(() => cronToSchtasksFlags("0 9 1 * 1")).toThrow(
+      /cannot be translated to a single schtasks \/Create schedule/,
+    );
   });
 
   it("throws on invalid field count", () => {

@@ -260,7 +260,7 @@ describe("meta-optimization run", () => {
       inFlight += 1;
       peak = Math.max(peak, inFlight);
       order.push(`${request.skill}:${request.repeat}`);
-      await new Promise((resolve) => setTimeout(resolve, 5));
+      await new Promise((resolve) => setImmediate(resolve));
       inFlight -= 1;
       return {
         skill: request.skill,

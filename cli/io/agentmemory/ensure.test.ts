@@ -538,8 +538,9 @@ describe("ensureAgentMemory", () => {
       const concurrentDeps = {
         ...deps,
         now: Date.now,
+        // Yield to the first run instead of waiting on a real timer.
         sleep: async () =>
-          new Promise<void>((resolve) => setTimeout(resolve, 1)),
+          new Promise<void>((resolve) => setImmediate(resolve)),
       };
       const first = ensureAgentMemory({ homeDir, env: {} }, concurrentDeps);
       await entered;

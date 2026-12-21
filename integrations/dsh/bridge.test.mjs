@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, realpath, symlink, writeFile } from "node:fs/promises";
+import { mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { join, sep } from "node:path";
 import { test } from "node:test";
 import { registerBridge } from "./bridge.mjs";
@@ -642,15 +642,18 @@ test("aborted tool hook returns cancel and unloading drains an active subprocess
   abort.abort();
   assert.deepEqual(await pending, { kind: "cancel" });
   assert.throws(() => process.kill(pid, 0), /ESRCH/);
+  // Drop the first run's pid so waitStarted reports the second subprocess.
+  await rm(join(f.cwd, "pid"));
   const second = ctx.handlers.get("tools/pre-execute")(
     execution(agent),
     async () => {
       assert.fail("must not dispatch");
     },
   );
-  await new Promise((resolve) => setTimeout(resolve, 80));
+  const secondPid = await f.waitStarted();
   await ctx.dispose();
   assert.deepEqual(await second, { kind: "cancel" });
+  assert.throws(() => process.kill(secondPid, 0), /ESRCH/);
 });
 
 test("a root agent ties the active OMA session to its DSH session once", async (t) => {

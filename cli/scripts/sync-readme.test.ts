@@ -110,7 +110,9 @@ describe("sync-readme --check", () => {
 
   it("exits 1 when cli/README.md is missing and does not create it", () => {
     expect(main(["--check"], { rootPath, cliPath })).toBe(1);
-    expect(() => readFileSync(cliPath, "utf-8")).toThrow();
+    expect(() => readFileSync(cliPath, "utf-8")).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   it("exits 0 once synced, and sync rewrites a drifted file", () => {

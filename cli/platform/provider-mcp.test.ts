@@ -260,9 +260,9 @@ describe("native provider MCP projection", () => {
     const original = readFileSync(join(root, ".mcp.json"), "utf8");
     mkdirSync(join(root, ".codex"));
     writeFileSync(join(root, ".codex/config.toml"), "[invalid");
-    expect(() =>
-      syncProviderMcp(root, ["claude", "codex"], { home }),
-    ).toThrow();
+    expect(() => syncProviderMcp(root, ["claude", "codex"], { home })).toThrow(
+      /Invalid TOML document/,
+    );
     expect(readFileSync(join(root, ".mcp.json"), "utf8")).toBe(original);
     expect(existsSync(join(root, ".agents/state"))).toBe(false);
   });

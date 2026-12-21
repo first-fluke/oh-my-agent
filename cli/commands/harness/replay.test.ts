@@ -330,7 +330,7 @@ describe("fixture transcript replay", () => {
     required(fixture.steps[0]).writes = [{ path: "../escaped", content: "no" }];
     expect(() =>
       replayHarnessFixtureTranscript(snapshot, fixture, temporary()),
-    ).toThrow();
+    ).toThrow("Fixture replay cannot change harness controls");
     required(fixture.steps[0]).writes = [
       { path: ".agents/rules/override.md", content: "no" },
     ];

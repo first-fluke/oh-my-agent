@@ -111,7 +111,7 @@ describe("monorepo sub-package install", () => {
     expect(state.goal).toEqual({ description: "ship it" });
     expect(() =>
       readFileSync(join(repo, ".agents", "state", "work-state-sid-1.json")),
-    ).toThrow();
+    ).toThrow(expect.objectContaining({ code: "ENOENT" }));
   });
 });
 

@@ -23,6 +23,17 @@ fs.readFileSync = (file, ...args) => {
   }
   return content;
 };
+const rename = fs.renameSync;
+fs.renameSync = (from, to, ...args) => {
+  try {
+    return rename.call(fs, from, to, ...args);
+  } catch (error) {
+    // The add worker holds the lock: tell the test this worker now waits on it.
+    if (role === "update" && String(to).endsWith("manifest.lock"))
+      writeFile(join(home, "update.contended"), "ready");
+    throw error;
+  }
+};
 syncBuiltinESMExports();
 const manifest = await import("../../../io/schedule/manifest.ts");
 if (manifest.getManifestPath() !== manifestPath)

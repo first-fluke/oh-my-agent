@@ -66,17 +66,21 @@ describe("safeWriteJson", () => {
     expect(backupContent).toEqual(original);
   });
 
-  it("T3: keeps exactly 3 backups after 5 writes", async () => {
+  it("T3: keeps exactly 3 backups after 5 writes", () => {
     const target = path.join(tmpDir, "rotating.json");
 
+    // Back-to-back writes: backup names stay distinct even within one
+    // millisecond.
     for (let i = 0; i < 5; i++) {
-      // Small delay to ensure distinct timestamps
-      await new Promise((resolve) => setTimeout(resolve, 5));
       safeWriteJson(target, { i });
     }
 
     const backups = listBackups(target);
     expect(backups).toHaveLength(3);
+    // The newest three snapshots survive, newest first.
+    expect(
+      backups.map((file) => JSON.parse(fs.readFileSync(file, "utf-8"))),
+    ).toEqual([{ i: 3 }, { i: 2 }, { i: 1 }]);
 
     // Sorted newest-first: mtime of each pair should be non-increasing
     const entries = backupMtimes(backups);
@@ -200,17 +204,19 @@ describe("listBackups", () => {
     expect(listBackups(target)).toEqual([]);
   });
 
-  it("T7b: returns backups sorted newest-first", async () => {
+  it("T7b: returns backups sorted newest-first", () => {
     const target = path.join(tmpDir, "sorted.json");
 
     // Write 3 versions to produce 2 backups (first write creates none)
     for (let i = 0; i < 3; i++) {
-      await new Promise((resolve) => setTimeout(resolve, 10));
       safeWriteJson(target, { i });
     }
 
     const backups = listBackups(target);
     expect(backups.length).toBeGreaterThanOrEqual(2);
+    expect(
+      backups.map((file) => JSON.parse(fs.readFileSync(file, "utf-8"))),
+    ).toEqual([{ i: 1 }, { i: 0 }]);
 
     // Verify newest-first ordering using { filePath, mtime } structs
     const entries = backupMtimes(backups);

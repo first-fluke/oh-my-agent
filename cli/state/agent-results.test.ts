@@ -238,7 +238,9 @@ describe("agent execution evidence", () => {
     writeFileSync(claimPath(root, first.runId), JSON.stringify(claim));
     process.env.OMA_PROFILE = "1";
     expect(listAgentRuns(root)).toEqual([]);
-    expect(() => readAgentRun(root, first.runId)).toThrow();
+    expect(() => readAgentRun(root, first.runId)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(existsSync(claimPath(root, first.runId))).toBe(false);
     const second = start(false);
     expect(second.sequence).toBe(1);
@@ -304,8 +306,12 @@ describe("agent execution evidence", () => {
       join(canonical, `${run.runId}.claim.json`),
     );
     expect(listAgentRuns(root)).toEqual([]);
-    expect(() => readAgentRun(root, run.runId)).toThrow();
-    expect(() => finishAgentRun(root, run.runId, 0)).toThrow();
+    expect(() => readAgentRun(root, run.runId)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
+    expect(() => finishAgentRun(root, run.runId, 0)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(start(false).sequence).toBe(1);
     expect(existsSync(join(canonical, "_sequence.json"))).toBe(true);
     expect(readFileSync(join(legacy, "_sequence.json"), "utf8")).toBe("17");
@@ -316,7 +322,9 @@ describe("agent execution evidence", () => {
     ).toBe("running");
     process.env.OMA_PROFILE = "1";
     expect(listAgentRuns(root)).toEqual([]);
-    expect(() => readAgentRun(root, run.runId)).toThrow();
+    expect(() => readAgentRun(root, run.runId)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(start(false).sequence).toBe(1);
   });
 

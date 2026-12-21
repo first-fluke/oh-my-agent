@@ -156,7 +156,7 @@ describe("protected evolution execution", () => {
       directory = String(options?.cwd);
       throw failure;
     });
-    expect(() => runEvolutionPrompt("training-secret")).toThrow();
+    expect(() => runEvolutionPrompt("training-secret")).toThrow(failure);
     expect(directory).not.toBe("");
     expect(existsSync(directory)).toBe(false);
     expect(evolutionErrorMessage(failure)).not.toContain("training-secret");

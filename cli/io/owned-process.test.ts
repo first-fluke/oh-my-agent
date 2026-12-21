@@ -35,8 +35,12 @@ afterEach(async () => {
   for (const child of children.splice(0)) {
     try {
       if (child.pid) process.kill(-child.pid, "SIGKILL");
-      // biome-ignore lint/plugin/empty-catch: teardown kill is best effort; the child may already have exited
-    } catch {}
+    } catch (error) {
+      // The group may already be gone (ESRCH) or hold only zombies, which
+      // macOS reports as EPERM.
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code !== "ESRCH" && code !== "EPERM") throw error;
+    }
     if (child.exitCode === null && child.signalCode === null)
       await once(child, "exit");
   }
@@ -46,10 +50,8 @@ afterEach(async () => {
 async function waitForFile(file: string): Promise<void> {
   // Process startup can be delayed on a busy host; cancellation waits below
   // retain their independent, short bounds.
-  const until = Date.now() + 5000;
-  while (!existsSync(file) && Date.now() < until)
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  if (!existsSync(file)) throw new Error(`${file} did not appear within 5s`);
+  // Throws once the 5s budget passes without the file.
+  await vi.waitUntil(() => existsSync(file), { timeout: 5000, interval: 20 });
 }
 
 async function startTree(exitOnTerm = false): Promise<{
