@@ -235,12 +235,15 @@ setInterval(()=>{},1000);
     )?.id;
     expect(pidPath).toBeTruthy();
     expect(fs.existsSync(`${pidPath}.resources.json`)).toBe(true);
-    if (fs.existsSync(pidPath ?? "")) {
-      // An unavailable final census keeps ownership, even after the fixture's
-      // known workers have independently been observed exiting.
-      expect(fs.existsSync(`${pidPath}.json`)).toBe(true);
-      expect(run.output()).toContain("termination unconfirmed");
-    } else expect(fs.existsSync(`${pidPath}.json`)).toBe(false);
+    // An unavailable final census keeps ownership (pid file, its metadata
+    // and an "unconfirmed" notice), even after the fixture's known workers
+    // have independently been observed exiting; a confirmed stop releases
+    // the pid file and its metadata together.
+    const ownershipKept = fs.existsSync(pidPath ?? "");
+    expect(fs.existsSync(`${pidPath}.json`)).toBe(ownershipKept);
+    expect(run.output().includes("termination unconfirmed")).toBe(
+      ownershipKept,
+    );
   }, 12000);
 
   it("cancels with SIGTERM before removing ownership and preserves the signal exit code on resume", async () => {

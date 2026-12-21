@@ -238,23 +238,24 @@ describe("installAntigravityHud", () => {
     );
     const settingsWrite = writes.find(([path]) => path === SETTINGS);
     const settings = JSON.parse(settingsWrite?.[1] as string);
-    if (process.platform === "win32") {
-      // agy's Windows runner has no shell for an inline OMA_HOME= prefix:
-      // the HUD runs through a generated launcher that binds it.
-      const launcher = join(HOME_HOOKS_DIR, HUD_GLOBAL_LAUNCHER);
-      expect(settings.statusLine.command).toBe(`bun ${launcher}`);
-      const launcherWrite = writes.find(([path]) => path === launcher);
-      expect(launcherWrite?.[1]).toBe(
-        hudLauncherSource(join(HOME_HOOKS_DIR, "hud.ts"), omaHome),
-      );
-      expect(launcherWrite?.[1]).toContain(
-        `OMA_HOME: ${JSON.stringify(omaHome)}`,
-      );
-    } else {
-      expect(settings.statusLine.command).toBe(
-        `OMA_HOME='/custom OMA'\\''s $root' bun "${join(HOME_HOOKS_DIR, "hud.ts")}"`,
-      );
-    }
+    // agy's Windows runner has no shell for an inline OMA_HOME= prefix:
+    // the HUD runs through a generated launcher that binds it.
+    const launcher = join(HOME_HOOKS_DIR, HUD_GLOBAL_LAUNCHER);
+    const launcherSource = hudLauncherSource(
+      join(HOME_HOOKS_DIR, "hud.ts"),
+      omaHome,
+    );
+    expect(launcherSource).toContain(`OMA_HOME: ${JSON.stringify(omaHome)}`);
+    expect({
+      command: settings.statusLine.command,
+      launcher: writes.find(([path]) => path === launcher)?.[1],
+    }).toMatchObject(
+      process.platform === "win32"
+        ? { command: `bun ${launcher}`, launcher: launcherSource }
+        : {
+            command: `OMA_HOME='/custom OMA'\\''s $root' bun "${join(HOME_HOOKS_DIR, "hud.ts")}"`,
+          },
+    );
     expect(
       writes.some(
         ([path]) =>

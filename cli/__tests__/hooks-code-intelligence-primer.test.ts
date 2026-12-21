@@ -1,7 +1,15 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   clearCodeIntelligenceUnavailable,
   detectCodeIntelligenceProvider,
@@ -72,12 +80,11 @@ describe("code-intelligence-primer", () => {
     );
 
     expect(result?.type).toBe("context");
-    if (result?.type === "context") {
-      expect(result.additionalContext).toContain("[OMA GORTEX PRIMER]");
-      expect(result.additionalContext).toContain("Gortex MCP tools");
-      expect(result.additionalContext).toContain("ignored paths");
-      expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
-    }
+    assert(result?.type === "context");
+    expect(result.additionalContext).toContain("[OMA GORTEX PRIMER]");
+    expect(result.additionalContext).toContain("Gortex MCP tools");
+    expect(result.additionalContext).toContain("ignored paths");
+    expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
   });
 
   it("injects OMA SERENA PRIMER for serena provider", async () => {
@@ -90,12 +97,11 @@ describe("code-intelligence-primer", () => {
     );
 
     expect(result?.type).toBe("context");
-    if (result?.type === "context") {
-      expect(result.additionalContext).toContain("[OMA SERENA PRIMER]");
-      expect(result.additionalContext).toContain("initial_instructions");
-      expect(result.additionalContext).toContain("ignored paths");
-      expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
-    }
+    assert(result?.type === "context");
+    expect(result.additionalContext).toContain("[OMA SERENA PRIMER]");
+    expect(result.additionalContext).toContain("initial_instructions");
+    expect(result.additionalContext).toContain("ignored paths");
+    expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
   });
 
   it("deduplicates within the same session", async () => {
@@ -127,11 +133,10 @@ describe("code-intelligence-primer", () => {
     );
 
     expect(result?.type).toBe("context");
-    if (result?.type === "context") {
-      expect(result.additionalContext).toContain("git ls-files");
-      expect(result.additionalContext).toContain("grep -n");
-      expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
-    }
+    assert(result?.type === "context");
+    expect(result.additionalContext).toContain("git ls-files");
+    expect(result.additionalContext).toContain("grep -n");
+    expect(result.additionalContext).not.toContain("OMA_CI_ALLOW_NATIVE");
   });
 
   it("tracks unavailability markers with TTL expiry and clears cleanly", () => {

@@ -44,7 +44,6 @@ describe("oma-hook wrapper duplicate handling", () => {
   });
 
   it("is identical for every vendor (no vendor-specific preamble)", () => {
-    expect.hasAssertions();
     const vendors = ["claude", "codex", "qwen", "cursor"];
     const installed = vendors.map((vendor) => {
       const targetDir = mkdtempSync(join(tmpdir(), `oma-wrapper-${vendor}-`));
@@ -64,9 +63,7 @@ describe("oma-hook wrapper duplicate handling", () => {
         rmSync(targetDir, { recursive: true, force: true });
       }
     });
-    for (const content of installed) {
-      expect(content).toBe(generateOmaHookWrapper());
-    }
+    expect(installed).toEqual(vendors.map(() => generateOmaHookWrapper()));
   });
 });
 
@@ -494,34 +491,40 @@ describe("requiredVariantScripts", () => {
   });
 
   it("every required script exists in .agents/hooks/core for every variant", () => {
-    expect.hasAssertions();
-    for (const variant of allVendorVariants()) {
-      for (const script of requiredVariantScripts(variant)) {
-        expect(
-          existsSync(join(coreDir, script)),
-          `${variant.vendor}: ${script} missing from core`,
-        ).toBe(true);
-      }
-    }
+    const required = allVendorVariants().flatMap((variant) =>
+      requiredVariantScripts(variant).map((script) => ({
+        vendor: variant.vendor,
+        script,
+      })),
+    );
+    expect(required.length).toBeGreaterThan(0);
+    const missing = required
+      .filter(({ script }) => !existsSync(join(coreDir, script)))
+      .map(({ vendor, script }) => `${vendor}: ${script}`);
+    expect(missing, "required variant scripts missing from core").toEqual([]);
   });
 
   it("required .ts scripts have no runtime sibling imports outside the required set", () => {
-    expect.hasAssertions();
     // The whitelist copies only the required scripts, so any RUNTIME (non
     // type-only) relative import of a sibling that is not also required would
     // break at `bun <hookDir>/<script>` execution. `import type` is erased by
     // bun at transpile time and is therefore safe.
     const runtimeSiblingImport = /^import\s+(?!type\b)[^;]*?from\s+["']\.\//m;
-    for (const variant of allVendorVariants()) {
-      for (const script of requiredVariantScripts(variant)) {
-        if (!script.endsWith(".ts")) continue;
-        const source = readFileSync(join(coreDir, script), "utf-8");
-        expect(
-          runtimeSiblingImport.test(source),
-          `${script} has a runtime sibling import — add it to requiredVariantScripts or the copy whitelist`,
-        ).toBe(false);
-      }
-    }
+    const tsScripts = [
+      ...new Set(
+        allVendorVariants().flatMap((variant) =>
+          requiredVariantScripts(variant),
+        ),
+      ),
+    ].filter((script) => script.endsWith(".ts"));
+    expect(tsScripts.length).toBeGreaterThan(0);
+    const offenders = tsScripts.filter((script) =>
+      runtimeSiblingImport.test(readFileSync(join(coreDir, script), "utf-8")),
+    );
+    expect(
+      offenders,
+      "scripts with a runtime sibling import — add it to requiredVariantScripts or the copy whitelist",
+    ).toEqual([]);
   });
 
   it("installHooksFromVariant preserves legacy scripts without ownership evidence", () => {

@@ -11,7 +11,7 @@
  */
 
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", () => ({
   existsSync: vi.fn(() => true),
@@ -67,11 +67,10 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
       setPlatform("linux");
       const result = await runWith("npm test");
       expect(result?.type).toBe("mutate");
-      if (result?.type === "mutate") {
-        const cmd = result.updatedInput.command as string;
-        expect(cmd).toContain("set -o pipefail");
-        expect(cmd).toContain("filter-test-output.sh");
-      }
+      assert(result?.type === "mutate");
+      const cmd = result.updatedInput.command as string;
+      expect(cmd).toContain("set -o pipefail");
+      expect(cmd).toContain("filter-test-output.sh");
     });
 
     it("does not wrap an already filtered command again", async () => {
@@ -90,11 +89,10 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
       const original = 'npm test -- --grep "foo bar" --reporter=dot';
       const result = await runWith(original);
       expect(result?.type).toBe("mutate");
-      if (result?.type === "mutate") {
-        expect(result.updatedInput.command as string).toContain(
-          `(\n${original}\n)`,
-        );
-      }
+      assert(result?.type === "mutate");
+      expect(result.updatedInput.command as string).toContain(
+        `(\n${original}\n)`,
+      );
     });
 
     it("keeps the original command on its own lines inside the subshell", async () => {
@@ -105,11 +103,10 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
       ]) {
         const result = await runWith(original);
         expect(result?.type).toBe("mutate");
-        if (result?.type === "mutate") {
-          expect(result.updatedInput.command as string).toMatch(
-            /^set -o pipefail; \(\n[\s\S]*\n\) 2>&1 \| bash "/,
-          );
-        }
+        assert(result?.type === "mutate");
+        expect(result.updatedInput.command as string).toMatch(
+          /^set -o pipefail; \(\n[\s\S]*\n\) 2>&1 \| bash "/,
+        );
       }
     });
 
@@ -125,11 +122,10 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
         { vendor: "claude", cwd: "/tmp/project" },
       );
       expect(result?.type).toBe("mutate");
-      if (result?.type === "mutate") {
-        expect(result.updatedInput.command as string).toContain(
-          `bash "${join("/tmp/project", ".claude", "hooks", "oma", "filter-test-output.sh")}"`,
-        );
-      }
+      assert(result?.type === "mutate");
+      expect(result.updatedInput.command as string).toContain(
+        `bash "${join("/tmp/project", ".claude", "hooks", "oma", "filter-test-output.sh")}"`,
+      );
     });
 
     it("prefers the packaged bridge dir a host plugin exports via OMA_HOOK_BRIDGE_DIR", async () => {
@@ -139,11 +135,10 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
       try {
         const result = await runWith("npm test");
         expect(result?.type).toBe("mutate");
-        if (result?.type === "mutate") {
-          expect(result.updatedInput.command as string).toContain(
-            `bash "${join(bridgeDir, "filter-test-output.sh")}"`,
-          );
-        }
+        assert(result?.type === "mutate");
+        expect(result.updatedInput.command as string).toContain(
+          `bash "${join(bridgeDir, "filter-test-output.sh")}"`,
+        );
       } finally {
         vi.unstubAllEnvs();
       }
@@ -161,13 +156,12 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
         { vendor: "antigravity", cwd: "/tmp/project" },
       );
       expect(result?.type).toBe("mutate");
-      if (result?.type === "mutate") {
-        expect(result.updatedInput.command).toBeUndefined();
-        expect(result.updatedInput.CommandLine as string).toContain(
-          "filter-test-output.sh",
-        );
-        expect(result.updatedInput.WaitMsBeforeAsync).toBe(5000);
-      }
+      assert(result?.type === "mutate");
+      expect(result.updatedInput.command).toBeUndefined();
+      expect(result.updatedInput.CommandLine as string).toContain(
+        "filter-test-output.sh",
+      );
+      expect(result.updatedInput.WaitMsBeforeAsync).toBe(5000);
     });
   });
 });

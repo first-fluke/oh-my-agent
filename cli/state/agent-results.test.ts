@@ -271,16 +271,20 @@ describe("agent execution evidence", () => {
     ) as { sequence: number; runId: string };
     expect(second.sequence).toBe(1);
     expect(listAgentRuns(root).map((run) => run.runId)).toEqual([first.runId]);
-    if (process.platform !== "win32") {
-      expect(statSync(runtimeStateDir(root, "agent-runs")).mode & 0o777).toBe(
-        0o700,
-      );
-      expect(
-        statSync(
-          join(runtimeStateDir(root, "agent-runs"), `${first.runId}.json`),
-        ).mode & 0o777,
-      ).toBe(0o600);
-    }
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("keeps the runtime run directory and its records private", {
+    skip: process.platform === "win32",
+  }, () => {
+    const first = start(false);
+    expect(statSync(runtimeStateDir(root, "agent-runs")).mode & 0o777).toBe(
+      0o700,
+    );
+    expect(
+      statSync(join(runtimeStateDir(root, "agent-runs"), `${first.runId}.json`))
+        .mode & 0o777,
+    ).toBe(0o600);
   });
 
   it("ignores old project runs, claims, and sequence counters without migrating or deleting them", () => {

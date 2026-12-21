@@ -374,21 +374,20 @@ describe("Claude settings never flip explicit user values", () => {
     expect(out.env.CLAUDE_AUTOCOMPACT_PCT_OVERRIDE).toBe("80");
   });
 
-  it("apply then check never asks for another write", () => {
-    expect.hasAssertions();
-    const inputs: Array<[Record<string, unknown>, object]> = [
-      [{}, {}],
-      [{ env: { DISABLE_PROMPT_CACHING: "1" } }, {}],
-      [{ env: { cleanupPeriodDays: 400 } }, {}],
-      [{ env: {}, effortLevel: "max", attribution: { commit: "" } }, {}],
-      [{ env: { DISABLE_TELEMETRY: "1" } }, { telemetry: true }],
-      [{ env: {} }, { attribution: false }],
-    ];
-    for (const [input, options] of inputs) {
+  it.each<[Record<string, unknown>, object]>([
+    [{}, {}],
+    [{ env: { DISABLE_PROMPT_CACHING: "1" } }, {}],
+    [{ env: { cleanupPeriodDays: 400 } }, {}],
+    [{ env: {}, effortLevel: "max", attribution: { commit: "" } }, {}],
+    [{ env: { DISABLE_TELEMETRY: "1" } }, { telemetry: true }],
+    [{ env: {} }, { attribution: false }],
+  ])(
+    "apply then check never asks for another write (%j, %j)",
+    (input, options) => {
       const out = applyClaudeSettings(structuredClone(input), options);
       expect(needsClaudeSettingsUpdate(out, options)).toBe(false);
-    }
-  });
+    },
+  );
 
   it("migrates a legacy env.cleanupPeriodDays without lowering it", () => {
     const out = applyClaudeSettings({ env: { cleanupPeriodDays: 400 } });

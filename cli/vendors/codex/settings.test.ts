@@ -503,14 +503,13 @@ args = ["--from", "serena", "start"]
 // ---------------------------------------------------------------------------
 
 describe("setCodexReasoningEffort", () => {
-  it("sets model_reasoning_effort for each valid EffortLevel", () => {
-    expect.hasAssertions();
-    const levels: EffortLevel[] = ["none", "low", "medium", "high", "xhigh"];
-    for (const level of levels) {
+  it.each<EffortLevel>(["none", "low", "medium", "high", "xhigh"])(
+    "sets model_reasoning_effort for the EffortLevel %s",
+    (level) => {
       const result = setCodexReasoningEffort({}, level);
       expect(result.model_reasoning_effort).toBe(level);
-    }
-  });
+    },
+  );
 
   it("removes model_reasoning_effort when effort is undefined", () => {
     const settings = { model_reasoning_effort: "high" };

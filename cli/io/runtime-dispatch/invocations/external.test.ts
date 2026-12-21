@@ -229,29 +229,22 @@ describe("buildExternalInvocation — table-driven: all external vendors suppres
     });
   }
 
-  it("all external vendors: readOnly:false emits auto-approve flags (back-compat)", () => {
-    expect.hasAssertions();
-    const vendorFlags: Array<{
-      vendor: string;
-      promptFlag: string | null;
-      expectedAutoApprove: string;
-      extraConfig?: Partial<VendorConfig>;
-    }> = [
-      { vendor: "cursor", promptFlag: null, expectedAutoApprove: "--yolo" },
-      {
-        vendor: "kiro",
-        promptFlag: null,
-        expectedAutoApprove: "--trust-all-tools",
-      },
-      { vendor: "grok", promptFlag: "-p", expectedAutoApprove: "--yolo" },
-    ];
-
-    for (const {
-      vendor,
-      promptFlag,
-      expectedAutoApprove,
-      extraConfig,
-    } of vendorFlags) {
+  it.each<{
+    vendor: string;
+    promptFlag: string | null;
+    expectedAutoApprove: string;
+    extraConfig?: Partial<VendorConfig>;
+  }>([
+    { vendor: "cursor", promptFlag: null, expectedAutoApprove: "--yolo" },
+    {
+      vendor: "kiro",
+      promptFlag: null,
+      expectedAutoApprove: "--trust-all-tools",
+    },
+    { vendor: "grok", promptFlag: "-p", expectedAutoApprove: "--yolo" },
+  ])(
+    "external $vendor: readOnly:false emits auto-approve flags (back-compat)",
+    ({ vendor, promptFlag, expectedAutoApprove, extraConfig }) => {
       const cfg: VendorConfig = {
         command: vendor === "kiro" ? "kiro-cli" : vendor,
         auto_approve_flag: undefined,
@@ -277,8 +270,8 @@ describe("buildExternalInvocation — table-driven: all external vendors suppres
         },
       );
       expect(inv.args).toContain(expectedAutoApprove);
-    }
-  });
+    },
+  );
 });
 
 describe("buildExternalInvocation — opencode", () => {

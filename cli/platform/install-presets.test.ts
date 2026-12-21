@@ -18,13 +18,13 @@ describe("INSTALL_PRESETS", () => {
   });
 
   it("defines every bundle as a non-empty subset of the registry", () => {
-    expect.hasAssertions();
     const catalogue = new Set(PRESETS.all);
+    expect(INSTALL_PRESET_NAMES.length).toBeGreaterThan(0);
     for (const name of INSTALL_PRESET_NAMES) {
       const skills = INSTALL_PRESETS[name].skills;
       expect(skills.length).toBeGreaterThan(0);
       expect(new Set(skills).size).toBe(skills.length);
-      for (const skill of skills) expect(catalogue.has(skill)).toBe(true);
+      expect(skills.filter((skill) => !catalogue.has(skill))).toEqual([]);
     }
   });
 
@@ -33,16 +33,19 @@ describe("INSTALL_PRESETS", () => {
   });
 
   it("keeps each role bundle narrower than `all`", () => {
-    expect.hasAssertions();
-    for (const name of INSTALL_PRESET_NAMES.filter((n) => n !== "all")) {
-      expect(INSTALL_PRESETS[name].skills.length).toBeLessThan(
-        INSTALL_PRESETS.all.skills.length,
-      );
-    }
+    const roles = INSTALL_PRESET_NAMES.filter((n) => n !== "all");
+    expect(roles.length).toBeGreaterThan(0);
+    expect(
+      roles.filter(
+        (name) =>
+          INSTALL_PRESETS[name].skills.length >=
+          INSTALL_PRESETS.all.skills.length,
+      ),
+    ).toEqual([]);
   });
 
   it("only uses axes that already have a reader", () => {
-    expect.hasAssertions();
+    expect(INSTALL_PRESET_NAMES.length).toBeGreaterThan(0);
     for (const name of INSTALL_PRESET_NAMES) {
       const preset = INSTALL_PRESETS[name];
       expect(["serena", "gortex"]).toContain(preset.codeIntelligence);

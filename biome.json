@@ -60,23 +60,5 @@
         "organizeImports": "on"
       }
     }
-  },
-  "overrides": [
-    {
-      "includes": [
-        "**/*.test.*",
-        "**/*.spec.*",
-        "**/__tests__/**",
-        "tests/**",
-        "e2e/**"
-      ],
-      "linter": {
-        "rules": {
-          "suspicious": {
-            "noConditionalExpect": "warn"
-          }
-        }
-      }
-    }
-  ]
+  }
 }

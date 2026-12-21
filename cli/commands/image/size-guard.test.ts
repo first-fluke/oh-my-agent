@@ -8,9 +8,7 @@ describe("validateSize", () => {
 
   it("accepts gpt-image-1 canonical sizes", () => {
     for (const s of ["1024x1024", "1024x1536", "1536x1024"]) {
-      const r = validateSize(s);
-      expect(r.ok).toBe(true);
-      if (r.ok) expect(r.size).toBe(s);
+      expect(validateSize(s)).toEqual({ ok: true, size: s });
     }
   });
 
@@ -27,14 +25,18 @@ describe("validateSize", () => {
 
   it("rejects non-WxH strings", () => {
     const r = validateSize("1024");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/WxH/);
+    expect(r).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/WxH/),
+    });
   });
 
   it("rejects values not aligned to 16", () => {
     const r = validateSize("500x500");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/multiples of 16/);
+    expect(r).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/multiples of 16/),
+    });
   });
 
   it("rejects below minimum edge", () => {
@@ -44,13 +46,17 @@ describe("validateSize", () => {
 
   it("rejects above max edge", () => {
     const r = validateSize("4096x1024");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/3840/);
+    expect(r).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/3840/),
+    });
   });
 
   it("rejects aspect ratio outside 1:3..3:1", () => {
     const r = validateSize("16x1024");
-    expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.reason).toMatch(/aspect ratio/);
+    expect(r).toMatchObject({
+      ok: false,
+      reason: expect.stringMatching(/aspect ratio/),
+    });
   });
 });

@@ -252,30 +252,30 @@ describe("global service migration", () => {
     });
   });
 
+  it("still rejects a canonical daemon log target that is a directory", async () => {
+    const target = join(destination, "state/serena/serena-daemon-18500.log");
+    file(join(home, ".config/oma/serena-daemon-18500.log"), "past output");
+    mkdirSync(target, { recursive: true });
+    const result = await migrate();
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.conflicts[0]).toContain("Differing destination");
+  });
+
   // File symlinks need elevated privileges on Windows.
-  it.each(
-    process.platform === "win32" ? ["directory"] : ["directory", "symlink"],
-  )(
-    "still rejects a canonical daemon log target that is a %s",
-    async (kind) => {
-      const target = join(destination, "state/serena/serena-daemon-18500.log");
-      file(join(home, ".config/oma/serena-daemon-18500.log"), "past output");
-      if (kind === "directory") mkdirSync(target, { recursive: true });
-      else {
-        const outside = join(home, "outside-log");
-        file(outside, "keep outside output");
-        mkdirSync(join(target, ".."), { recursive: true });
-        symlinkSync(outside, target);
-      }
-      const result = await migrate();
-      expect(result.conflicts).toHaveLength(1);
-      expect(result.conflicts[0]).toContain(
-        kind === "symlink" ? "Unsafe destination" : "Differing destination",
-      );
-      if (kind === "symlink")
-        expect(readFileSync(target, "utf8")).toBe("keep outside output");
-    },
-  );
+  it("still rejects a canonical daemon log target that is a symlink", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const target = join(destination, "state/serena/serena-daemon-18500.log");
+    file(join(home, ".config/oma/serena-daemon-18500.log"), "past output");
+    const outside = join(home, "outside-log");
+    file(outside, "keep outside output");
+    mkdirSync(join(target, ".."), { recursive: true });
+    symlinkSync(outside, target);
+    const result = await migrate();
+    expect(result.conflicts).toHaveLength(1);
+    expect(result.conflicts[0]).toContain("Unsafe destination");
+    expect(readFileSync(target, "utf8")).toBe("keep outside output");
+  });
 
   it("reports a canonical registry directory and retries after reconciliation", async () => {
     const registry = join(home, ".config/oma/serena-daemons.json");
@@ -375,7 +375,7 @@ describe("global service migration", () => {
     expect(existsSync(destination)).toBe(false);
     expect(existsSync(lock)).toBe(false);
   });
-  it("copies service state and secret env with private permissions, preserving originals", async () => {
+  async function migrateServiceState() {
     const registry = join(home, ".config/oma/serena-daemons.json");
     const env = join(home, ".agents/schedule/env/sch_one");
     const backup = join(home, ".agents/backup/safe-write/settings.original");
@@ -395,6 +395,11 @@ describe("global service migration", () => {
     file(env, '{"TOKEN":"secret"}');
     file(backup, "original");
     const result = await migrate();
+    return { registry, env, backup, result };
+  }
+
+  it("copies service state and secret env, preserving originals", async () => {
+    const { registry, env, backup, result } = await migrateServiceState();
     expect(result.conflicts).toEqual([]);
     expect(result.deferred).toEqual([]);
     expect(result.copied).toHaveLength(6);
@@ -403,17 +408,22 @@ describe("global service migration", () => {
     expect(
       readFileSync(join(destination, "schedule/env/sch_one"), "utf8"),
     ).toBe(readFileSync(env, "utf8"));
-    if (process.platform !== "win32") {
-      expect(
-        statSync(join(destination, "schedule/env/sch_one")).mode & 0o777,
-      ).toBe(0o600);
-      expect(statSync(join(destination, "schedule/env")).mode & 0o777).toBe(
-        0o700,
-      );
-      expect(
-        statSync(join(destination, "state/vault-index.json")).mode & 0o777,
-      ).toBe(0o600);
-    }
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("copies the secret env and vault index with private permissions", {
+    skip: process.platform === "win32",
+  }, async () => {
+    await migrateServiceState();
+    expect(
+      statSync(join(destination, "schedule/env/sch_one")).mode & 0o777,
+    ).toBe(0o600);
+    expect(statSync(join(destination, "schedule/env")).mode & 0o777).toBe(
+      0o700,
+    );
+    expect(
+      statSync(join(destination, "state/vault-index.json")).mode & 0o777,
+    ).toBe(0o600);
   });
 
   it("does not overwrite conflicts and can retry after destination reconciliation", async () => {
@@ -494,8 +504,24 @@ describe("global service migration", () => {
     file(target, JSON.stringify({ version: 1, jobs: [] }));
     expect((await migrate()).conflicts).toEqual([]);
     expect(JSON.parse(readFileSync(target, "utf8")).jobs).toEqual([]);
-    if (process.platform !== "win32")
-      expect(statSync(target).mode & 0o777).toBe(0o600);
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("writes a merged schedule manifest privately", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const source = join(home, ".agents/schedule/schedules.json");
+    const target = join(destination, "schedule/schedules.json");
+    file(
+      source,
+      JSON.stringify({
+        version: 1,
+        jobs: [{ id: "sch_old", prompt: "old" }],
+      }),
+    );
+    file(target, JSON.stringify({ version: 1, jobs: [] }));
+    expect((await migrate()).conflicts).toEqual([]);
+    expect(statSync(target).mode & 0o777).toBe(0o600);
   });
 
   it("does not overwrite different schedule jobs with the same ID and retries after reconciliation", async () => {

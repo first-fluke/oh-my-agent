@@ -112,7 +112,21 @@ describe("ensureCoAuthorGuardHook", () => {
     expect(result.reason).toBe("scm.co_author.enforce_hook is false");
   });
 
-  it("writes an executable hook, seeds the allowlist, and claims core.hooksPath", () => {
+  // Execute bits: a hook without them is present but inert. Windows has no
+  // POSIX mode bits (git for Windows runs hooks regardless).
+  it("makes the written commit-msg hook executable", {
+    skip: process.platform === "win32",
+  }, () => {
+    const repo = makeRepo();
+    writeConfig(repo, { enabled: true, email: "bot@example.com" });
+
+    ensureCoAuthorGuardHook(repo);
+
+    const hook = join(repo, OMA_HOOKS_DIR, "commit-msg");
+    expect(statSync(hook).mode & 0o111).not.toBe(0);
+  });
+
+  it("writes a hook, seeds the allowlist, and claims core.hooksPath", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
 
@@ -123,10 +137,6 @@ describe("ensureCoAuthorGuardHook", () => {
 
     const hook = join(repo, OMA_HOOKS_DIR, "commit-msg");
     expect(existsSync(hook)).toBe(true);
-    // Execute bits: a hook without them is present but inert. Windows has no
-    // POSIX mode bits (git for Windows runs hooks regardless).
-    if (process.platform !== "win32")
-      expect(statSync(hook).mode & 0o111).not.toBe(0);
 
     const allow = readFileSync(
       join(repo, OMA_HOOKS_DIR, CO_AUTHORS_ALLOW_FILE),

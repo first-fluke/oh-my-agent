@@ -152,18 +152,18 @@ describe("whitelist-based skill filtering", () => {
   });
 
   it("SKILLS registry should not contain internal files or hidden files", () => {
-    expect.hasAssertions();
     const allSkills = skills.getAllSkills();
 
-    for (const skill of allSkills) {
-      expect(skill.name).not.toMatch(/^\./);
-      expect(skill.name).not.toMatch(/^_/);
-      expect(skill.name).not.toMatch(/\.json$/);
-    }
+    expect(allSkills.length).toBeGreaterThan(0);
+    const internal = allSkills
+      .map((skill) => skill.name)
+      .filter(
+        (name) => /^\./.test(name) || /^_/.test(name) || /\.json$/.test(name),
+      );
+    expect(internal).toEqual([]);
   });
 
   it("getAllSkills should include all domain, coordination, and utility skills", () => {
-    expect.hasAssertions();
     const allSkills = skills.getAllSkills();
     const skillNames = allSkills.map((s) => s.name);
 
@@ -179,9 +179,7 @@ describe("whitelist-based skill filtering", () => {
       "oma-scm",
     ];
 
-    for (const expected of expectedSkills) {
-      expect(skillNames).toContain(expected);
-    }
+    expect(skillNames).toEqual(expect.arrayContaining(expectedSkills));
   });
 });
 
@@ -243,11 +241,9 @@ describe("selectSkillsToPrune (preserve skill selection on update)", () => {
   });
 
   it("never prunes a skill the user already had", () => {
-    expect.hasAssertions();
     const pruned = selectSkillsToPrune(before, after, false);
-    for (const kept of before) {
-      expect(pruned).not.toContain(kept);
-    }
+    expect(before.length).toBeGreaterThan(0);
+    expect(pruned.filter((skill) => before.includes(skill))).toEqual([]);
   });
 
   it("never prunes a new skill that a shipped agent requires", () => {

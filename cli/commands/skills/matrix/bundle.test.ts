@@ -256,7 +256,7 @@ describe("installed skill bundle snapshot", () => {
     expect(() => collector.assertUnchanged()).toThrow(/changed/);
   });
 
-  it("bounds tree depth and total bytes and rejects special files", () => {
+  it("bounds tree depth and total bytes", () => {
     const deep = project();
     write(
       deep,
@@ -276,15 +276,17 @@ describe("installed skill bundle snapshot", () => {
     expect(() => loadInstalledMatrixBundle(large, ["oma-example"])).toThrow(
       /total byte/,
     );
-    if (process.platform !== "win32") {
-      const special = project();
-      execFileSync("mkfifo", [
-        path.join(special, ".agents/skills/oma-example/resources/pipe"),
-      ]);
-      expect(() => loadInstalledMatrixBundle(special, ["oma-example"])).toThrow(
-        /special/,
-      );
-    }
+  });
+
+  // Windows has no mkfifo.
+  it("rejects special files", { skip: process.platform === "win32" }, () => {
+    const special = project();
+    execFileSync("mkfifo", [
+      path.join(special, ".agents/skills/oma-example/resources/pipe"),
+    ]);
+    expect(() => loadInstalledMatrixBundle(special, ["oma-example"])).toThrow(
+      /special/,
+    );
   });
 
   it("rejects unbounded/invalid selections and missing entry frontmatter", () => {
@@ -304,20 +306,25 @@ describe("installed skill bundle snapshot", () => {
 });
 
 describe("installed bundle delivery", () => {
+  function prepareClaudeCase(delivery: "native" | "injected") {
+    const root = project();
+    const bundle = loadInstalledMatrixBundle(root, ["oma-example"]);
+    const testCase = bundle.cases[0];
+    if (!testCase) throw new Error("Missing case");
+    const prepared = prepareInstalledMatrixCase(
+      bundle,
+      testCase,
+      directory(),
+      "claude",
+      delivery,
+    );
+    return { bundle, testCase, prepared };
+  }
+
   it.each(["native", "injected"] as const)(
     "preserves paths and byte hashes for Claude %s delivery",
     (delivery) => {
-      const root = project();
-      const bundle = loadInstalledMatrixBundle(root, ["oma-example"]);
-      const testCase = bundle.cases[0];
-      if (!testCase) throw new Error("Missing case");
-      const prepared = prepareInstalledMatrixCase(
-        bundle,
-        testCase,
-        directory(),
-        "claude",
-        delivery,
-      );
+      const { bundle, prepared } = prepareClaudeCase(delivery);
       expect(prepared.protectedRoot).toBe(
         path.join(
           prepared.workspace,
@@ -339,13 +346,20 @@ describe("installed bundle delivery", () => {
         JSON.stringify(path.join(prepared.skillRoot, "SKILL.md")),
       );
       expect(prepared.prompt).toContain("read-access audit only");
-      if (delivery === "injected")
-        expect(prepared.prompt).toContain(
-          `## Skill oma-example\nSource: ${path.join(prepared.skillRoot, "SKILL.md")}\n${testCase.files["SKILL.md"]}`,
-        );
-      else expect(prepared.prompt).not.toContain(testCase.files["SKILL.md"]);
     },
   );
+
+  it("inlines the skill source into the prompt for Claude injected delivery", () => {
+    const { testCase, prepared } = prepareClaudeCase("injected");
+    expect(prepared.prompt).toContain(
+      `## Skill oma-example\nSource: ${path.join(prepared.skillRoot, "SKILL.md")}\n${testCase.files["SKILL.md"]}`,
+    );
+  });
+
+  it("leaves the skill source out of the prompt for Claude native delivery", () => {
+    const { testCase, prepared } = prepareClaudeCase("native");
+    expect(prepared.prompt).not.toContain(testCase.files["SKILL.md"]);
+  });
 
   it("marks missing/excluded coverage incomplete and guards the full installed tree", () => {
     const bundle = loadInstalledMatrixBundle(

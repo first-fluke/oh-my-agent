@@ -47,11 +47,10 @@ describe("CORE_REGISTRY", () => {
   });
 
   it("does not contain any moonshotai/* slug", async () => {
-    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
-    for (const slug of CORE_REGISTRY.keys()) {
-      expect(slug.startsWith("moonshotai/")).toBe(false);
-    }
+    const slugs = [...CORE_REGISTRY.keys()];
+    expect(slugs.length).toBeGreaterThan(0);
+    expect(slugs.filter((slug) => slug.startsWith("moonshotai/"))).toEqual([]);
   });
 
   it("exposes antigravity (agy) entries for native dispatch", async () => {
@@ -70,15 +69,21 @@ describe("CORE_REGISTRY", () => {
   // `Error: invalid --model` before running the prompt, killing every spawned
   // antigravity subagent. Verify the current list with `agy models`.
   it("antigravity cli_model values use agy display-ID form, not slugs", async () => {
-    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
-    for (const [slug, spec] of CORE_REGISTRY) {
-      if (spec.cli !== "antigravity") continue;
-      expect(
-        spec.cli_model,
-        `${slug}: cli_model must be an \`agy models\` display ID`,
-      ).toMatch(/^\S+(?: \S+)+ \((Low|Medium|High|Thinking)\)$/);
-    }
+    const antigravity = [...CORE_REGISTRY].filter(
+      ([, spec]) => spec.cli === "antigravity",
+    );
+    expect(antigravity.length).toBeGreaterThan(0);
+    const slugShaped = antigravity
+      .filter(
+        ([, spec]) =>
+          !/^\S+(?: \S+)+ \((Low|Medium|High|Thinking)\)$/.test(spec.cli_model),
+      )
+      .map(([slug, spec]) => `${slug}: ${spec.cli_model}`);
+    expect(
+      slugShaped,
+      "antigravity cli_model values that are not `agy models` display IDs",
+    ).toEqual([]);
   });
 
   // The orchestrator's cli-config.yaml is the other place an agy model id is
@@ -101,13 +106,15 @@ describe("CORE_REGISTRY", () => {
   });
 
   it("all entries have api_only: false", async () => {
-    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
-    for (const [slug, spec] of CORE_REGISTRY) {
-      expect(spec.supports.api_only, `${slug} must not be api_only`).toBe(
-        false,
-      );
-    }
+    const entries = [...CORE_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries
+        .filter(([, spec]) => spec.supports.api_only !== false)
+        .map(([slug]) => slug),
+      "entries that must not be api_only",
+    ).toEqual([]);
   });
 });
 
@@ -147,33 +154,29 @@ describe("hasModelSpec", () => {
 
 describe("ModelSpec shape validation", () => {
   it("Anthropic slugs use cli-session effort type", async () => {
-    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
-    const slugs = [
+    for (const slug of [
       "anthropic/claude-opus-5-5",
       "anthropic/claude-sonnet-5-5",
       "anthropic/claude-haiku-5-5",
       "anthropic/claude-opus-4-7",
       "anthropic/claude-sonnet-4-6",
       "anthropic/claude-haiku-4-5",
-    ];
-    for (const slug of slugs) {
+    ]) {
       const spec = getModelSpec(slug);
       expect(spec?.supports.effort).toMatchObject({ type: "cli-session" });
     }
   });
 
   it("OpenAI Codex slugs use granular effort type with all 5 levels", async () => {
-    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
-    const slugs = [
+    for (const slug of [
       "openai/gpt-5.5",
       "openai/gpt-5.4",
       "openai/gpt-5.4-pro",
       "openai/gpt-5.4-mini",
       "openai/gpt-5.3-codex",
-    ];
-    for (const slug of slugs) {
+    ]) {
       const spec = getModelSpec(slug);
       expect(spec?.supports.effort).toMatchObject({
         type: "granular",
@@ -200,15 +203,13 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("Qwen slugs use binary-thinking effort type", async () => {
-    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
-    const slugs = [
+    for (const slug of [
       "qwen/qwen3.7-plus",
       "qwen/qwen3.6-plus",
       "qwen/qwen3-coder-plus",
       "qwen/qwen3-coder-next",
-    ];
-    for (const slug of slugs) {
+    ]) {
       const spec = getModelSpec(slug);
       expect(spec?.supports.effort).toMatchObject({ type: "binary-thinking" });
       expect(spec?.supports.native_dispatch_from).toHaveLength(0);
@@ -222,25 +223,29 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("all entries have a non-empty auth_hint", async () => {
-    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
-    for (const [slug, spec] of CORE_REGISTRY) {
-      expect(spec.auth_hint, `${slug} must have auth_hint`).toBeTruthy();
-    }
+    const entries = [...CORE_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries.filter(([, spec]) => !spec.auth_hint).map(([slug]) => slug),
+      "entries without an auth_hint",
+    ).toEqual([]);
   });
 
   it("keeps user-facing registry hints in English", async () => {
-    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
-    for (const [slug, spec] of CORE_REGISTRY) {
-      expect(spec.auth_hint, `${slug} auth_hint must be English`).not.toMatch(
-        /[가-힣]/,
-      );
-      expect(
-        spec.pricing_note ?? "",
-        `${slug} pricing_note must be English`,
-      ).not.toMatch(/[가-힣]/);
-    }
+    const entries = [...CORE_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    const korean = /[가-힣]/;
+    expect(
+      entries
+        .filter(
+          ([, spec]) =>
+            korean.test(spec.auth_hint) || korean.test(spec.pricing_note ?? ""),
+        )
+        .map(([slug]) => slug),
+      "entries whose auth_hint or pricing_note is not English",
+    ).toEqual([]);
   });
 });
 

@@ -7,7 +7,7 @@ import {
 } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import {
   _forceReleaseLock,
   acquireLock,
@@ -43,11 +43,10 @@ describe("acquireLock", () => {
 
     const result = acquireLock(root);
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      expect(existsSync(lockPath(root))).toBe(true);
-      result.release();
-      expect(existsSync(lockPath(root))).toBe(false);
-    }
+    assert(result.ok);
+    expect(existsSync(lockPath(root))).toBe(true);
+    result.release();
+    expect(existsSync(lockPath(root))).toBe(false);
   });
 
   it("returns ok:false when another live process holds it (simulate with self pid)", () => {
@@ -68,10 +67,9 @@ describe("acquireLock", () => {
 
     const result = acquireLock(root);
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe("active");
-      expect(result.held.pid).toBe(process.pid);
-    }
+    assert(!result.ok);
+    expect(result.reason).toBe("active");
+    expect(result.held.pid).toBe(process.pid);
   });
 
   it("auto-clears a dead-pid lock older than the grace window", () => {
@@ -121,10 +119,9 @@ describe("acquireLock", () => {
 
     const result = acquireLock(root);
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe("active");
-      expect(result.held.pid).toBe(deadPid);
-    }
+    assert(!result.ok);
+    expect(result.reason).toBe("active");
+    expect(result.held.pid).toBe(deadPid);
   });
 
   it("does NOT auto-clear when hostname differs", () => {
@@ -147,10 +144,9 @@ describe("acquireLock", () => {
 
     const result = acquireLock(root);
     expect(result.ok).toBe(false);
-    if (!result.ok) {
-      // Should be treated as active (foreign host)
-      expect(result.reason).toBe("active");
-    }
+    assert(!result.ok);
+    // Should be treated as active (foreign host)
+    expect(result.reason).toBe("active");
   });
 
   it("release() is idempotent and does not throw on double-call", () => {
@@ -159,10 +155,9 @@ describe("acquireLock", () => {
 
     const result = acquireLock(root);
     expect(result.ok).toBe(true);
-    if (result.ok) {
-      result.release();
-      expect(() => result.release()).not.toThrow();
-    }
+    assert(result.ok);
+    result.release();
+    expect(() => result.release()).not.toThrow();
   });
 
   it("_forceReleaseLock removes the lock file", () => {

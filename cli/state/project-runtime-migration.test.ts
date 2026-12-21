@@ -138,6 +138,23 @@ describe("project runtime migration", () => {
     ];
   }
 
+  // Windows does not store POSIX mode bits.
+  it("copies a completed receipt into a private runtime directory", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const value = receipt();
+    output(value);
+    const reports = await migrateProjectRuntime({ projectDir: root });
+    expect(reports.every((item) => item.status === "copied")).toBe(true);
+    expect(statSync(runtimeStateDir(root, "agent-runs")).mode & 0o777).toBe(
+      0o700,
+    );
+    expect(
+      statSync(join(runtimeStateDir(root, "agent-runs"), `${value.runId}.json`))
+        .mode & 0o777,
+    ).toBe(0o600);
+  });
+
   it("copies completed receipts, companions, pins, and checkpoints without changing sources", async () => {
     const value = receipt();
     const outputFile = output(value);
@@ -183,16 +200,6 @@ describe("project runtime migration", () => {
         ),
       ),
     ).toBe(7);
-    if (process.platform !== "win32") {
-      expect(statSync(runtimeStateDir(root, "agent-runs")).mode & 0o777).toBe(
-        0o700,
-      );
-      expect(
-        statSync(
-          join(runtimeStateDir(root, "agent-runs"), `${value.runId}.json`),
-        ).mode & 0o777,
-      ).toBe(0o600);
-    }
     const modified = statSync(
       join(runtimeStateDir(root, "agent-runs"), `${value.runId}.json`),
     ).mtimeMs;
@@ -249,12 +256,19 @@ describe("project runtime migration", () => {
         expect(readFileSync(file)).toEqual(originals[index]);
         const report = reports.find((item) => item.source === file);
         expect(report?.status, file).toBe("copied");
-        if (file !== source("agent-runs", `${firstId}.json`)) {
-          expect(readFileSync(report?.destination ?? "")).toEqual(
-            originals[index],
-          );
-        }
       }
+      // Every companion is copied byte for byte; only the live run receipt
+      // itself is rewritten at its destination.
+      const liveReceipt = source("agent-runs", `${firstId}.json`);
+      expect(files).toContain(liveReceipt);
+      const companions = files.filter((file) => file !== liveReceipt);
+      expect(
+        companions.map((file) =>
+          readFileSync(
+            reports.find((item) => item.source === file)?.destination ?? "",
+          ),
+        ),
+      ).toEqual(companions.map((file) => originals[files.indexOf(file)]));
 
       const repeated = await migrateProjectRuntime({ projectDir: root });
       expect(repeated.every((item) => item.status === "unchanged")).toBe(true);
@@ -283,7 +297,6 @@ describe("project runtime migration", () => {
   });
 
   it("preserves a finished HOME bundle instead of reviving its stale native run", async () => {
-    expect.hasAssertions();
     const stale = receipt({
       status: "running",
       finishedAt: undefined,
@@ -321,12 +334,13 @@ describe("project runtime migration", () => {
     const targetFiles = [targetReceipt, targetOutput, targetClaim];
     const canonical = targetFiles.map((file) => readFileSync(file));
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (const attempt of [1, 2]) {
       const reports = await migrateProjectRuntime({ projectDir: root });
       expect(
         reports
           .filter((item) => item.source.includes(firstId))
           .every((item) => item.status === "unchanged"),
+        `attempt ${attempt}`,
       ).toBe(true);
       expect(readAgentRun(root, firstId).status).toBe("completed");
       for (const [index, file] of files.entries()) {

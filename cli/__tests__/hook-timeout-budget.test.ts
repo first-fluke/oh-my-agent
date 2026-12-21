@@ -64,73 +64,101 @@ function stopChain(variant: Variant): Entry[] | null {
   return null;
 }
 
+const gatedVariants = variants.filter(
+  (v) => !PERSISTENT_MODE_EXEMPT.has(v.vendor),
+);
+const exemptVariants = variants.filter((v) =>
+  PERSISTENT_MODE_EXEMPT.has(v.vendor),
+);
+
+/** The timeout the vendor grants the Stop entry that runs persistent-mode. */
+function vendorSecondsOf(variant: Variant): number {
+  const chain = stopChain(variant) ?? [];
+  const handler = chain.find((e) => e.hook === "persistent-mode.ts");
+  // agy registers each handler as its own hook (timeout = the handler's);
+  // every other vendor runs the chain in one `oma hook run` entry.
+  return variant.homeOnly && variant.vendor === "antigravity"
+    ? (handler?.timeout ?? 0)
+    : chainTimeoutSeconds(chain);
+}
+
 describe("hook timeout budget chain", () => {
   it("covers every vendor variant", () => {
     expect(variants.length).toBeGreaterThanOrEqual(9);
-    for (const variant of variants) {
-      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) {
-        // Still a Stop chain — it just cannot host the gate handler.
-        expect(hasStopEvent(variant), variant.vendor).toBe(true);
-        expect(stopChain(variant), variant.vendor).toBeNull();
-        continue;
-      }
-      expect(stopChain(variant), variant.vendor).not.toBeNull();
-    }
+    expect(exemptVariants.map((v) => v.vendor)).toEqual([
+      ...PERSISTENT_MODE_EXEMPT,
+    ]);
   });
+
+  it.each(exemptVariants)(
+    "keeps a Stop chain without the gate handler for exempt $vendor",
+    (variant) => {
+      // Still a Stop chain — it just cannot host the gate handler.
+      expect(hasStopEvent(variant), variant.vendor).toBe(true);
+      expect(stopChain(variant), variant.vendor).toBeNull();
+    },
+  );
+
+  it.each(gatedVariants)(
+    "runs persistent-mode in the $vendor Stop chain",
+    (variant) => {
+      expect(stopChain(variant), variant.vendor).not.toBeNull();
+    },
+  );
 
   it("keeps every variant timeout inside the schema's integer-seconds range", () => {
-    expect.hasAssertions();
-    for (const variant of variants) {
-      for (const [event, raw] of Object.entries(variant.events)) {
-        for (const entry of entriesOf(raw)) {
-          const where = `${variant.vendor}.${event}.${entry.hook}`;
-          expect(Number.isInteger(entry.timeout), where).toBe(true);
-          expect(entry.timeout, where).toBeGreaterThanOrEqual(
-            TIMEOUT_SCHEMA.minimum,
-          );
-          expect(entry.timeout, where).toBeLessThanOrEqual(
-            TIMEOUT_SCHEMA.maximum,
-          );
-        }
-      }
-    }
+    const entries = variants.flatMap((variant) =>
+      Object.entries(variant.events).flatMap(([event, raw]) =>
+        entriesOf(raw).map((entry) => ({
+          where: `${variant.vendor}.${event}.${entry.hook}`,
+          timeout: entry.timeout,
+        })),
+      ),
+    );
+    expect(entries.length).toBeGreaterThan(0);
+    const outOfRange = entries.filter(
+      ({ timeout }) =>
+        !Number.isInteger(timeout) ||
+        timeout < TIMEOUT_SCHEMA.minimum ||
+        timeout > TIMEOUT_SCHEMA.maximum,
+    );
+    expect(outOfRange).toEqual([]);
   });
 
-  it("gives the gate less time than the persistent-mode handler", () => {
-    expect.hasAssertions();
-    for (const variant of variants) {
-      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
+  it.each(gatedVariants)(
+    "gives the gate less time than the $vendor persistent-mode handler",
+    (variant) => {
       const handler = stopChain(variant)?.find(
         (e) => e.hook === "persistent-mode.ts",
       );
       expect(toMs(handler?.timeout ?? 0), variant.vendor).toBeGreaterThan(
         GATE_TIMEOUT_MS,
       );
-    }
-  });
+    },
+  );
 
-  it("gives the vendor more time than the whole Stop chain it runs", () => {
-    expect.hasAssertions();
-    for (const variant of variants) {
-      if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
-      const chain = stopChain(variant) ?? [];
-      const handler = chain.find((e) => e.hook === "persistent-mode.ts");
-      // agy registers each handler as its own hook (timeout = the handler's);
-      // every other vendor runs the chain in one `oma hook run` entry.
-      const vendorSeconds =
-        variant.homeOnly && variant.vendor === "antigravity"
-          ? (handler?.timeout ?? 0)
-          : chainTimeoutSeconds(chain);
-      expect(vendorSeconds * 1000, variant.vendor).toBeGreaterThan(
+  it.each(gatedVariants)(
+    "gives $vendor more time than the gate it runs",
+    (variant) => {
+      expect(vendorSecondsOf(variant) * 1000, variant.vendor).toBeGreaterThan(
         GATE_TIMEOUT_MS,
       );
-      if (variant.vendor !== "antigravity") {
-        expect(vendorSeconds, variant.vendor).toBeGreaterThan(
-          handler?.timeout ?? 0,
-        );
-      }
-    }
-  });
+    },
+  );
+
+  // antigravity's per-handler budget is the handler's own timeout, so only
+  // the vendors that run the whole chain in one entry must exceed it.
+  it.each(gatedVariants.filter((v) => v.vendor !== "antigravity"))(
+    "gives $vendor more time than the whole Stop chain it runs",
+    (variant) => {
+      const handler = stopChain(variant)?.find(
+        (e) => e.hook === "persistent-mode.ts",
+      );
+      expect(vendorSecondsOf(variant), variant.vendor).toBeGreaterThan(
+        handler?.timeout ?? 0,
+      );
+    },
+  );
 
   it("runs persistent-mode with the handler budget in the pi and opencode bridges", () => {
     const claudeHandler = stopChain(

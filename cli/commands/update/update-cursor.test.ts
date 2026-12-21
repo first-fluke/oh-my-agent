@@ -699,12 +699,14 @@ describe("update cursor vendor adaptations", () => {
     {
       ok: false,
       detail: "update: skills CLI exit 1: offline",
-      expected: "skills: update: skills CLI exit 1: offline",
+      report: expect.stringContaining(
+        "skills: update: skills CLI exit 1: offline",
+      ),
     },
-    { ok: true, detail: "", expected: undefined },
+    { ok: true, detail: "", report: expect.not.stringContaining("skills:") },
   ])(
     "reports only failed Hyperframes skill updates (ok=$ok)",
-    async ({ ok, detail, expected }) => {
+    async ({ ok, detail, report }) => {
       const projectDir = makeTempRoot("oma-update-output-project-");
       extractedRepoDir = makeTempRoot("oma-update-output-repo-");
       mockInstallRoot = projectDir;
@@ -728,8 +730,7 @@ describe("update cursor vendor adaptations", () => {
       await update({ ci: true });
 
       const output = logSpy.mock.calls.flat().join("\n");
-      if (expected) expect(output).toContain(expected);
-      else expect(output).not.toContain("skills:");
+      expect(output).toEqual(report);
       expect(output).not.toContain("hyperframes 0.8.74");
       logSpy.mockRestore();
     },

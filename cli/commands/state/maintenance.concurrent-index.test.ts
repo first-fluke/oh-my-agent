@@ -50,8 +50,11 @@ describe("maintenance preserves newer index writes", () => {
         olderThan: "90d",
         now: new Date("2026-09-05T00:00:00.000Z"),
       });
-      if ("purged" in result) expect(result.purged).toEqual(["oma-old"]);
-      else expect(result.archived.map(({ sid }) => sid)).toEqual(["oma-old"]);
+      const removed =
+        "purged" in result
+          ? result.purged
+          : result.archived.map(({ sid }) => sid);
+      expect(removed).toEqual(["oma-old"]);
       expect(events.readIndex(root)).toMatchObject({
         active: { research: "oma-new" },
         lastSession: { vendorSid: "new-vendor-session" },

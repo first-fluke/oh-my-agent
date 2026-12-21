@@ -117,7 +117,6 @@ describe("REGISTERED_MIGRATIONS — structural invariants", () => {
   });
 
   it("gates vendor-owned path references behind allowsVendor()", () => {
-    expect.hasAssertions();
     const vendorPathPattern =
       /["'`][^"'`]*?(?:\.(?:codex|qwen|cursor|claude|kiro|opencode|grok|kimi|zcode|mcp\.json|claude\.json)(?:[/"'`]|$)|\.pi\/)/;
 
@@ -129,16 +128,21 @@ describe("REGISTERED_MIGRATIONS — structural invariants", () => {
       ],
     ]);
 
-    for (const file of numberedFiles) {
-      if (ungated.has(file)) continue;
-      const source = readFileSync(join(migrationsDir, file), "utf-8");
-      if (vendorPathPattern.test(source)) {
-        expect(
-          source,
-          `${file} references a vendor-owned path without gating via allowsVendor()`,
-        ).toMatch(/\ballowsVendor\s*\(/);
-      }
-    }
+    const vendorPathMigrations = numberedFiles
+      .filter((file) => !ungated.has(file))
+      .map((file) => ({
+        file,
+        source: readFileSync(join(migrationsDir, file), "utf-8"),
+      }))
+      .filter(({ source }) => vendorPathPattern.test(source));
+    expect(vendorPathMigrations.length).toBeGreaterThan(0);
+    const ungatedReferences = vendorPathMigrations
+      .filter(({ source }) => !/\ballowsVendor\s*\(/.test(source))
+      .map(({ file }) => file);
+    expect(
+      ungatedReferences,
+      "migrations that reference a vendor-owned path without gating via allowsVendor()",
+    ).toEqual([]);
   });
 
   it("is idempotent and error-free on a clean empty directory", () => {

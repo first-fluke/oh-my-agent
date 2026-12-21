@@ -591,13 +591,13 @@ describe("Stop-hook timeout contract", () => {
           ).toBeGreaterThan(GATE_TIMEOUT_MS);
         }
       }
-      if (persistentModeExempt.has(variant.vendor)) {
-        expect(found, `${variant.vendor}: no gate handler`).toBe(false);
-        continue;
-      }
-      expect(found, `${variant.vendor}: persistent-mode not on Stop`).toBe(
-        true,
-      );
+      // Exempt vendors keep a Stop chain without the gate handler; every
+      // other vendor must run persistent-mode on Stop.
+      const exempt = persistentModeExempt.has(variant.vendor);
+      expect(
+        found,
+        `${variant.vendor}: persistent-mode on Stop must be ${!exempt}`,
+      ).toBe(!exempt);
     }
   });
 });

@@ -40,17 +40,22 @@ function loadSchema() {
   return JSON.parse(readFileSync(SCHEMA_PATH, "utf-8"));
 }
 
+const HOME_ONLY_VENDORS = KNOWN_VENDORS.filter(
+  (vendor) => loadVariant(vendor).homeOnly,
+);
+const PROJECT_VENDORS = KNOWN_VENDORS.filter(
+  (vendor) => !loadVariant(vendor).homeOnly,
+);
+
 describe("hook variant files", () => {
   it("every VendorType has a matching variant JSON", () => {
-    expect.hasAssertions();
     const files = readdirSync(VARIANTS_DIR).filter(
       (f) => f.endsWith(".json") && !f.endsWith(".schema.json"),
     );
     const vendors = files.map((f) => f.replace(".json", ""));
 
-    for (const v of KNOWN_VENDORS) {
-      expect(vendors, `missing variant for vendor: ${v}`).toContain(v);
-    }
+    const missing = KNOWN_VENDORS.filter((v) => !vendors.includes(v));
+    expect(missing, "vendors without a variant JSON").toEqual([]);
   });
 
   it("schema vendor enum matches VendorType", () => {
@@ -60,32 +65,38 @@ describe("hook variant files", () => {
     expect(schemaVendors.sort()).toEqual([...KNOWN_VENDORS].sort());
   });
 
-  it("each variant has required fields", () => {
-    expect.hasAssertions();
-    for (const vendor of KNOWN_VENDORS) {
-      const v = loadVariant(vendor);
-      expect(v.vendor).toBe(vendor);
-      if (v.homeOnly) {
-        // homeOnly vendors (agy) have no project hook dir of their own —
-        // hookDir points at the SSOT core dir their workspace hooks.json runs.
-        expect(v.hookDir).toBe(".agents/hooks/core");
-      } else {
-        expect(v.hookDir).toMatch(/^\.\w+(?:\/[\w-]+)?\/hooks$/);
-      }
-      expect(v.settingsFile).toBeTruthy();
-      expect(v.runtime).toBeTruthy();
-      expect(Object.keys(v.events).length).toBeGreaterThan(0);
-    }
+  it.each(KNOWN_VENDORS)("%s variant has required fields", (vendor) => {
+    const v = loadVariant(vendor);
+    expect(v.vendor).toBe(vendor);
+    expect(v.settingsFile).toBeTruthy();
+    expect(v.runtime).toBeTruthy();
+    expect(Object.keys(v.events).length).toBeGreaterThan(0);
+  });
+
+  it("finds both home-only and project-hook variants", () => {
+    expect(HOME_ONLY_VENDORS).toEqual(["antigravity", "kimi"]);
+    expect(PROJECT_VENDORS.length).toBeGreaterThan(0);
+  });
+
+  // homeOnly vendors (agy, kimi) have no project hook dir of their own —
+  // hookDir points at the SSOT core dir their workspace hooks.json runs.
+  it.each(HOME_ONLY_VENDORS)(
+    "home-only %s variant points hookDir at the core dir",
+    (vendor) => {
+      expect(loadVariant(vendor).hookDir).toBe(".agents/hooks/core");
+    },
+  );
+
+  it.each(PROJECT_VENDORS)("%s variant has a project hook dir", (vendor) => {
+    expect(loadVariant(vendor).hookDir).toMatch(/^\.\w+(?:\/[\w-]+)?\/hooks$/);
   });
 
   it("every vendor with a hook variant is registered in HOOK_VENDORS", () => {
-    expect.hasAssertions();
-    for (const v of KNOWN_VENDORS) {
-      expect(
-        isHookVendor(v),
-        `${v} has a hook variant JSON but is missing from HOOK_VENDORS in skills-installer.ts`,
-      ).toBe(true);
-    }
+    const unregistered = KNOWN_VENDORS.filter((v) => !isHookVendor(v));
+    expect(
+      unregistered,
+      "vendors with a hook variant JSON but missing from HOOK_VENDORS in skills-installer.ts",
+    ).toEqual([]);
   });
 
   // Regression: July 2026 CLI audit against installed Grok / Qwen binaries.
@@ -93,61 +104,55 @@ describe("hook variant files", () => {
   // test-filter hook dead on the native hooks path.
   // PreToolUse is now a chain (scm-guard → test-filter); every entry must
   // carry the vendor's real shell tool matcher.
-  const preToolEntries = (v: {
+  const preToolMatchers = (v: {
     events: Record<string, { matcher?: string } | Array<{ matcher?: string }>>;
-  }): Array<{ matcher?: string }> => {
+  }): Array<string | undefined> => {
     const e = v.events.PreToolUse;
-    if (!e) return [];
-    return Array.isArray(e) ? e : [e];
+    const entries = e === undefined ? [] : Array.isArray(e) ? e : [e];
+    return entries.map((entry) => entry.matcher);
   };
 
   it("grok PreToolUse matchers are the Bash alias (real tool: run_terminal_command)", () => {
-    expect.hasAssertions();
     // Grok CLI 0.2.93's shell tool is `run_terminal_command`, not
     // `run_terminal_cmd`; the `Bash` alias is doc-guaranteed to match both.
-    const v = loadVariant("grok");
-    for (const entry of preToolEntries(v)) {
-      expect(entry.matcher).toBe("Bash");
-    }
+    const matchers = preToolMatchers(loadVariant("grok"));
+    expect(matchers.length).toBeGreaterThan(0);
+    expect(matchers.filter((m) => m !== "Bash")).toEqual([]);
   });
 
   it("qwen PreToolUse matchers are run_shell_command (real Qwen shell tool)", () => {
-    expect.hasAssertions();
     // Qwen Code 0.12.6's shell tool is `run_shell_command`; `Bash` is a
     // subagent-type enum there and never matches a PreToolUse tool name.
-    const v = loadVariant("qwen");
-    for (const entry of preToolEntries(v)) {
-      expect(entry.matcher).toBe("run_shell_command");
-    }
+    const matchers = preToolMatchers(loadVariant("qwen"));
+    expect(matchers.length).toBeGreaterThan(0);
+    expect(matchers.filter((m) => m !== "run_shell_command")).toEqual([]);
   });
 
-  it("each event references a file that exists in core/", () => {
-    expect.hasAssertions();
-    const coreDir = join(__dirname, "../../.agents/hooks/core");
-    const coreFiles = readdirSync(coreDir);
-
-    for (const vendor of KNOWN_VENDORS) {
+  it.each(KNOWN_VENDORS)(
+    "each %s event references a file that exists in core/",
+    (vendor) => {
+      const coreDir = join(__dirname, "../../.agents/hooks/core");
+      const coreFiles = readdirSync(coreDir);
       const v = loadVariant(vendor);
-      for (const [event, rawConfig] of Object.entries(v.events) as [
-        string,
-        { hook: string } | { hook: string }[],
-      ][]) {
-        const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
-        for (const config of configs) {
-          expect(
-            coreFiles,
-            `${vendor}.${event} references missing core file: ${config.hook}`,
-          ).toContain(config.hook);
-        }
-      }
-      if (v.statusLine) {
-        expect(
-          coreFiles,
-          `${vendor}.statusLine references missing core file: ${v.statusLine.hook}`,
-        ).toContain(v.statusLine.hook);
-      }
-    }
-  });
+      const references = (
+        Object.entries(v.events) as [
+          string,
+          { hook: string } | { hook: string }[],
+        ][]
+      ).flatMap(([event, rawConfig]) =>
+        (Array.isArray(rawConfig) ? rawConfig : [rawConfig]).map(
+          (config) => `${event}: ${config.hook}`,
+        ),
+      );
+      if (v.statusLine) references.push(`statusLine: ${v.statusLine.hook}`);
+
+      expect(references.length).toBeGreaterThan(0);
+      const missing = references.filter(
+        (ref) => !coreFiles.includes(ref.slice(ref.indexOf(": ") + 2)),
+      );
+      expect(missing, `${vendor} references missing core files`).toEqual([]);
+    },
+  );
 });
 
 // Regression: Qwen Code 0.25.x controls hooks with the top-level

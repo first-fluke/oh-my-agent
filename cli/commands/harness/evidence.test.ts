@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 describe("harness raw artifact snapshots", () => {
-  it("round-trips binary bytes, empty directories, and file/directory permissions", () => {
+  function roundTripSnapshot() {
     const source = temporary();
     const target = temporary();
     mkdirSync(join(source, "data"));
@@ -46,15 +46,25 @@ describe("harness raw artifact snapshots", () => {
       excludeHarnessControls: false,
     });
     materializeHarnessSnapshot(snapshot, target);
+    return { target, snapshot };
+  }
+
+  it("round-trips binary bytes, empty directories, and file/directory permissions", () => {
+    const { target, snapshot } = roundTripSnapshot();
     expect(readFileSync(join(target, "data", "payload.bin"))).toEqual(
       Buffer.from([0, 255, 128, 10]),
     );
-    // Windows does not store POSIX mode bits; chmod only toggles read-only.
-    if (process.platform !== "win32")
-      expect(statSync(join(target, "data")).mode & 0o777).toBe(0o750);
     expect(
       captureHarnessSnapshot(target, { excludeHarnessControls: false }),
     ).toEqual(snapshot);
+  });
+
+  // Windows does not store POSIX mode bits; chmod only toggles read-only.
+  it("restores the POSIX directory mode bits", {
+    skip: process.platform === "win32",
+  }, () => {
+    const { target } = roundTripSnapshot();
+    expect(statSync(join(target, "data")).mode & 0o777).toBe(0o750);
   });
 
   // Windows file symlinks need elevated privileges.

@@ -13,7 +13,7 @@ import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { NATIVE_TRANSCRIPT_BYTE_LIMIT } from "../../io/native-transcript/identity.js";
 import { sha256Hex } from "../../utils/hash.js";
-import { HarnessDispatchError, runHarnessInvocation } from "./dispatch.js";
+import { runHarnessInvocation } from "./dispatch.js";
 import {
   captureHarnessToolTrace,
   HARNESS_TOOL_CALL_LIMIT,
@@ -144,9 +144,14 @@ function fixture(
 }
 
 describe("native harness tool observations", () => {
-  it.each(["claude", "codex"] as const)(
-    "captures %s call/response identity and digests without payload text",
-    (vendor) => {
+  // Only Claude transcripts flag a failed tool result (`is_error`); Codex
+  // function_call_output rows carry no error flag.
+  it.each([
+    { vendor: "claude", isError: true },
+    { vendor: "codex", isError: undefined },
+  ] as const)(
+    "captures $vendor call/response identity and digests without payload text",
+    ({ vendor, isError }) => {
       const input = fixture(vendor);
       const trace = captureHarnessToolTrace(input);
       expect(trace.status).toBe("captured");
@@ -160,7 +165,7 @@ describe("native harness tool observations", () => {
         },
         response: { status: "captured", sha256: sha256Hex(input.response) },
       });
-      if (vendor === "claude") expect(trace.calls[0]?.isError).toBe(true);
+      expect(trace.calls[0]?.isError).toBe(isError);
       expect(JSON.stringify(trace)).not.toContain("secret request");
       expect(JSON.stringify(trace)).not.toContain("secret response");
     },
@@ -305,7 +310,7 @@ describe("native harness tool observations", () => {
     );
     expect(result.output).toBe("done");
     expect(result.toolTrace?.status).toBe("captured");
-    try {
+    expect(() =>
       runHarnessInvocation(
         {
           ...invocation,
@@ -316,11 +321,12 @@ describe("native harness tool observations", () => {
         null,
         10_000,
         { vendor: "codex" },
-      );
-      expect.fail("Expected interrupted subprocess failure");
-    } catch (error) {
-      expect(error).toBeInstanceOf(HarnessDispatchError);
-      expect((error as HarnessDispatchError).toolTrace?.status).toBe("partial");
-    }
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        name: "HarnessDispatchError",
+        toolTrace: expect.objectContaining({ status: "partial" }),
+      }),
+    );
   });
 });

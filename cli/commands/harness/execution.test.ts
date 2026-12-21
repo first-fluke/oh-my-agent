@@ -132,8 +132,13 @@ describe("harness execution manifest", () => {
       "ANTHROPIC_API_KEY",
     );
     expect(manifest.environmentPolicy.passed).toContain("OPENAI_API_KEY");
-    if (manifest.modelSource === "vendor-default")
-      expect(manifest.model).toBe("gpt-5.4");
+    // An agent plan that pins a codex model (read from the project config in
+    // cwd) wins; otherwise the vendor default fills the model in.
+    expect({ source: manifest.modelSource, model: manifest.model }).toEqual(
+      manifest.modelSource === "agent-plan"
+        ? { source: "agent-plan", model: expect.any(String) }
+        : { source: "vendor-default", model: "gpt-5.4" },
+    );
   });
 
   it("reports an unavailable probe instead of inventing a version", () => {

@@ -269,17 +269,14 @@ describe("splitTrainVal", () => {
   });
 
   it("train and val contain no duplicate task IDs", () => {
-    expect.hasAssertions();
     const tasks = Array.from({ length: 10 }, (_, i) =>
       makeTaskFixture(`dup-${i}`),
     );
     const { train, val } = splitTrainVal(tasks);
     const trainIds = new Set(train.map((t) => t.id));
-    const valIds = new Set(val.map((t) => t.id));
+    expect(val.length).toBeGreaterThan(0);
     // No overlap
-    for (const id of valIds) {
-      expect(trainIds.has(id)).toBe(false);
-    }
+    expect(val.filter((t) => trainIds.has(t.id)).map((t) => t.id)).toEqual([]);
   });
 
   it("respects a custom ratio", () => {

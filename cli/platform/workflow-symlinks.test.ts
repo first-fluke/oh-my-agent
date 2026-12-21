@@ -225,15 +225,15 @@ describe("createVendorWorkflowSymlinks", () => {
       expect(existsSync(ledgerFile())).toBe(false);
     });
 
-    it("writes no ledger when every link is a symlink", () => {
+    it("writes no ledger when every link is a symlink, and records a fallback copy", () => {
       createVendorWorkflowSymlinks(root, ["claude"], [WF]);
-      if (lstatSync(skillFile("claude")).isSymbolicLink()) {
-        expect(existsSync(ledgerFile())).toBe(false);
-      } else {
-        expect(new WorkflowLinkLedger(root).owns(skillFile("claude"))).toBe(
-          true,
-        );
-      }
+      // Where symlinks are unavailable (Windows without the privilege) the
+      // fallback copy is recorded in the ledger instead.
+      const fellBack = !lstatSync(skillFile("claude")).isSymbolicLink();
+      expect(existsSync(ledgerFile())).toBe(fellBack);
+      expect(new WorkflowLinkLedger(root).owns(skillFile("claude"))).toBe(
+        fellBack,
+      );
     });
   });
 });

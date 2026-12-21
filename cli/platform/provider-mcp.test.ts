@@ -102,14 +102,12 @@ describe("native provider MCP projection", () => {
           command: unknown;
           args?: string[];
         };
-        expect(gortex.command).toEqual(
+        // opencode takes the whole argv as `command`; the rest split it.
+        expect(gortex).toMatchObject(
           target.entry === "opencode"
-            ? ["gortex", "mcp", "--tools", "compact"]
-            : "gortex",
+            ? { command: ["gortex", "mcp", "--tools", "compact"] }
+            : { command: "gortex", args: ["mcp", "--tools", "compact"] },
         );
-        if (target.entry !== "opencode") {
-          expect(gortex.args).toEqual(["mcp", "--tools", "compact"]);
-        }
       }
       expect(readFileSync(join(root, ".agents/mcp.json"), "utf8")).toBe(
         original,

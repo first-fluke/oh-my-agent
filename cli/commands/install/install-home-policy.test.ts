@@ -502,11 +502,9 @@ describe("install home policy", () => {
 
     // HOME-shared vendors (Antigravity, Hermes, Kimi) are hidden on Windows by
     // design (prompts.ts allowHomeWriteVendors).
-    if (process.platform === "win32") {
-      expect(optionValues).not.toContain("antigravity");
-    } else {
-      expect(optionValues).toContain("antigravity");
-    }
+    expect(optionValues.includes("antigravity")).toBe(
+      process.platform !== "win32",
+    );
     expect(optionValues).not.toContain("gemini");
     // OpenCode is selectable from the install picker (issue #575) so users no
     // longer need a follow-up `oma link opencode` step.

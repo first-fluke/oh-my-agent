@@ -113,35 +113,39 @@ describe("agentmemory-service", () => {
   });
 
   describe("installAgentMemoryService", () => {
-    it.each(["darwin", "linux"] as const)(
-      "keeps the Node manager runtime directory in the %s service environment",
-      (platform) => {
-        const runtime = "/custom Node & tools/$manager/versions/26%1/bin";
-        // Exercise backslash escaping even when the host uses POSIX paths.
-        const executable = join(homeDir, ".bun\\bin", "agentmemory");
-        const result = installAgentMemoryService({
-          homeDir,
-          platform,
-          dryRun: true,
-          executable,
-          runtimePath: `${runtime}:/usr/bin:${runtime}`,
-        });
-        if (platform === "darwin") {
-          expect(result.content).toContain(
-            `<string>${runtime.replaceAll("&", "&amp;")}:`,
-          );
-          expect(result.content).toContain(`<string>${executable}</string>`);
-        } else {
-          expect(result.content).toContain(
-            `Environment="PATH=${runtime.replaceAll("%", "%%")}:`,
-          );
-          expect(result.content).toContain(
-            `ExecStart="${executable.replaceAll("\\", "\\\\")}"`,
-          );
-        }
-        expect(result.content?.match(/versions\/26/g)).toHaveLength(1);
-      },
-    );
+    function installWithManagerRuntime(platform: "darwin" | "linux") {
+      const runtime = "/custom Node & tools/$manager/versions/26%1/bin";
+      // Exercise backslash escaping even when the host uses POSIX paths.
+      const executable = join(homeDir, ".bun\\bin", "agentmemory");
+      const result = installAgentMemoryService({
+        homeDir,
+        platform,
+        dryRun: true,
+        executable,
+        runtimePath: `${runtime}:/usr/bin:${runtime}`,
+      });
+      return { runtime, executable, content: result.content };
+    }
+
+    it("keeps the Node manager runtime directory in the darwin service environment", () => {
+      const { runtime, executable, content } =
+        installWithManagerRuntime("darwin");
+      expect(content).toContain(`<string>${runtime.replaceAll("&", "&amp;")}:`);
+      expect(content).toContain(`<string>${executable}</string>`);
+      expect(content?.match(/versions\/26/g)).toHaveLength(1);
+    });
+
+    it("keeps the Node manager runtime directory in the linux service environment", () => {
+      const { runtime, executable, content } =
+        installWithManagerRuntime("linux");
+      expect(content).toContain(
+        `Environment="PATH=${runtime.replaceAll("%", "%%")}:`,
+      );
+      expect(content).toContain(
+        `ExecStart="${executable.replaceAll("\\", "\\\\")}"`,
+      );
+      expect(content?.match(/versions\/26/g)).toHaveLength(1);
+    });
 
     it("preserves Windows runtime PATH and executable as literal encoded PowerShell values", () => {
       const runtime = "C:\\Node tools\\$manager%NAME%&O'Brien\\bin";
@@ -186,29 +190,39 @@ describe("agentmemory-service", () => {
       );
     });
 
-    it.each(["darwin", "linux", "win32"] as const)(
-      "pins the discovered executable in the %s service",
-      (platform) => {
+    it.each<{
+      platform: "darwin" | "linux" | "win32";
+      pinned: string;
+      excluded: string[];
+    }>([
+      {
+        platform: "darwin",
+        pinned: "<string>/custom path/agent&amp;memory%1</string>",
+        excluded: ["<string>/usr/bin/env</string>"],
+      },
+      {
+        platform: "linux",
+        pinned: 'ExecStart="/custom path/agent&memory%%1"',
+        excluded: [],
+      },
+      {
+        platform: "win32",
+        pinned: "&amp;&amp; &quot;/custom path/agent&amp;memory%1&quot;",
+        excluded: [],
+      },
+    ])(
+      "pins the discovered executable in the $platform service",
+      ({ platform, pinned, excluded }) => {
         const result = installAgentMemoryService({
           homeDir,
           platform,
           dryRun: true,
           executable: "/custom path/agent&memory%1",
         });
-        if (platform === "darwin") {
-          expect(result.content).toContain(
-            "<string>/custom path/agent&amp;memory%1</string>",
-          );
-          expect(result.content).not.toContain("<string>/usr/bin/env</string>");
-        } else if (platform === "linux") {
-          expect(result.content).toContain(
-            'ExecStart="/custom path/agent&memory%%1"',
-          );
-        } else {
-          expect(result.content).toContain(
-            "&amp;&amp; &quot;/custom path/agent&amp;memory%1&quot;",
-          );
-        }
+        expect(result.content).toContain(pinned);
+        expect(
+          excluded.filter((text) => result.content?.includes(text)),
+        ).toEqual([]);
       },
     );
 

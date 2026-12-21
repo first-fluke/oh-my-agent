@@ -180,7 +180,6 @@ describe("acquireOwnedDirectoryLock", () => {
         // before B resumes removal of that original owner's unique file.
         advanced = true;
         published = acquireOwnedDirectoryLock(path);
-        expect(published.ok).toBe(true);
       }
       return snapshot;
     }) as typeof fs.readFileSync);
@@ -188,6 +187,8 @@ describe("acquireOwnedDirectoryLock", () => {
     const staleCaller = acquireOwnedDirectoryLock(path);
 
     expect(staleCaller).toEqual({ ok: false });
+    // Caller A published from inside the stale read.
+    expect(advanced).toBe(true);
     expect(published?.ok).toBe(true);
     expect(fs.readdirSync(path)).toHaveLength(1);
     expect(fs.readdirSync(path)).not.toContain(staleOwner);

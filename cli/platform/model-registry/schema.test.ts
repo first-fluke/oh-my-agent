@@ -58,8 +58,7 @@ describe("ModelSpecSchema — cli field", () => {
   });
 
   it("accepts all canonical vendor values", () => {
-    expect.hasAssertions();
-    const vendors = [
+    for (const vendor of [
       "claude",
       "codex",
       "cursor",
@@ -68,8 +67,7 @@ describe("ModelSpecSchema — cli field", () => {
       "kiro",
       "opencode",
       "kilo",
-    ] as const;
-    for (const vendor of vendors) {
+    ] as const) {
       const result = ModelSpecSchema.safeParse({
         cli: vendor,
         cli_model: "test-model",
@@ -83,37 +81,34 @@ describe("ModelSpecSchema — cli field", () => {
 
 describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
   it("all RAW_REGISTRY entries parse without error", () => {
-    expect.hasAssertions();
-    for (const [slug, spec] of RAW_REGISTRY) {
+    const entries = [...RAW_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    const invalid = entries.flatMap(([slug, spec]) => {
       const result = ModelSpecSchema.safeParse(spec);
-      expect(
-        result.success,
-        `RAW_REGISTRY["${slug}"] should parse: ${
-          result.success
-            ? ""
-            : JSON.stringify((result as { error: unknown }).error)
-        }`,
-      ).toBe(true);
-    }
+      return result.success
+        ? []
+        : [`${slug}: ${JSON.stringify((result as { error: unknown }).error)}`];
+    });
+    expect(invalid, "RAW_REGISTRY entries that do not parse").toEqual([]);
   });
 
   it("no RAW_REGISTRY entry uses cli:'opencode' (guardrail: no hardcoded opencode specs)", () => {
-    expect.hasAssertions();
-    for (const [slug, spec] of RAW_REGISTRY) {
-      expect(
-        spec.cli,
-        `RAW_REGISTRY["${slug}"] must not hardcode cli:"opencode"`,
-      ).not.toBe("opencode");
-    }
+    const entries = [...RAW_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries
+        .filter(([, spec]) => spec.cli === "opencode")
+        .map(([slug]) => slug),
+      'RAW_REGISTRY entries that hardcode cli:"opencode"',
+    ).toEqual([]);
   });
 
   it("no RAW_REGISTRY entry uses cli:'kilo' (kilo slugs come from `kilo models`)", () => {
-    expect.hasAssertions();
-    for (const [slug, spec] of RAW_REGISTRY) {
-      expect(
-        spec.cli,
-        `RAW_REGISTRY["${slug}"] must not hardcode cli:"kilo"`,
-      ).not.toBe("kilo");
-    }
+    const entries = [...RAW_REGISTRY];
+    expect(entries.length).toBeGreaterThan(0);
+    expect(
+      entries.filter(([, spec]) => spec.cli === "kilo").map(([slug]) => slug),
+      'RAW_REGISTRY entries that hardcode cli:"kilo"',
+    ).toEqual([]);
   });
 });

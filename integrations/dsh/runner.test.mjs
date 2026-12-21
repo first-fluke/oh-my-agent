@@ -16,6 +16,16 @@ import { fixture } from "./test-support.mjs";
 
 const cleanupTimer = globalThis.setTimeout;
 
+/** `null` while `pid` is alive, else the error code signalling it raised. */
+function probeProcess(pid) {
+  try {
+    process.kill(pid, 0);
+    return null;
+  } catch (error) {
+    return error.code;
+  }
+}
+
 test("default runner resolves the plugin dependency lazily without a host oma command", async (t) => {
   const f = await fixture(t);
   const plugin = join(f.cwd, "plugin");
@@ -143,16 +153,16 @@ test("cleanup kills descendants after the hook root exits immediately on SIGTERM
   t.mock.timers.tick(500);
   t.mock.timers.tick(250);
   await rejected;
-  for (let i = 0; i < 30; i += 1) {
-    try {
-      process.kill(descendant, 0);
-    } catch (error) {
-      assert.equal(error.code, "ESRCH");
-      return;
-    }
+  let signalError = probeProcess(descendant);
+  for (let i = 0; i < 30 && signalError === null; i += 1) {
     await new Promise((resolve) => cleanupTimer(resolve, 10));
+    signalError = probeProcess(descendant);
   }
-  assert.fail("descendant survived process-group cleanup");
+  assert.equal(
+    signalError,
+    "ESRCH",
+    "descendant survived process-group cleanup",
+  );
 });
 
 test("stdout bounds, stdin bounds, and missing executables fail explicitly", async (t) => {

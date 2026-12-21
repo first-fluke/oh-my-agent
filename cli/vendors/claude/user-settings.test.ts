@@ -224,26 +224,22 @@ describe("checkClaudeFeedbackDraftsSetting", () => {
     expect(readRaw()).toBe(afterFirst);
   });
 
-  it("never puts the file's contents in the result", () => {
-    expect.hasAssertions();
-    const secret = "sk-ant-do-not-leak";
-    const cases = [
-      JSON.stringify({ env: { ANTHROPIC_API_KEY: secret } }),
-      JSON.stringify({
-        env: { ANTHROPIC_API_KEY: secret },
-        feedbackDrafts: secret,
-      }),
-      JSON.stringify({
-        env: { ANTHROPIC_API_KEY: secret },
-        feedbackDrafts: "off",
-      }),
-      `{ "env": { "ANTHROPIC_API_KEY": "${secret}" `,
-    ];
-    for (const content of cases) {
-      writeUserSettings(content);
-      const result = checkClaudeFeedbackDraftsSetting(home);
-      expect(JSON.stringify(result)).not.toContain(secret);
-    }
+  const leakSecret = "sk-ant-do-not-leak";
+  it.each([
+    JSON.stringify({ env: { ANTHROPIC_API_KEY: leakSecret } }),
+    JSON.stringify({
+      env: { ANTHROPIC_API_KEY: leakSecret },
+      feedbackDrafts: leakSecret,
+    }),
+    JSON.stringify({
+      env: { ANTHROPIC_API_KEY: leakSecret },
+      feedbackDrafts: "off",
+    }),
+    `{ "env": { "ANTHROPIC_API_KEY": "${leakSecret}" `,
+  ])("never puts the file's contents in the result (%s)", (content) => {
+    writeUserSettings(content);
+    const result = checkClaudeFeedbackDraftsSetting(home);
+    expect(JSON.stringify(result)).not.toContain(leakSecret);
   });
 
   describe("dryRun", () => {

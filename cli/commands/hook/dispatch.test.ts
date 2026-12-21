@@ -5,7 +5,7 @@
  * the router's merge-rule and timeout/isolation logic.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 import { nativeEventToKind } from "./adapters.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
 
@@ -103,8 +103,8 @@ describe("runChain — prompt: concat additionalContext in order", () => {
       ctx,
     );
     expect(result?.type).toBe("context");
-    if (result?.type === "context")
-      expect(result.additionalContext).toBe("first");
+    assert(result?.type === "context");
+    expect(result.additionalContext).toBe("first");
   });
 
   it("concatenates multiple context results in order with \\n\\n", async () => {
@@ -118,8 +118,8 @@ describe("runChain — prompt: concat additionalContext in order", () => {
       ctx,
     );
     expect(result?.type).toBe("context");
-    if (result?.type === "context")
-      expect(result.additionalContext).toBe("first\n\nsecond\n\nthird");
+    assert(result?.type === "context");
+    expect(result.additionalContext).toBe("first\n\nsecond\n\nthird");
   });
 
   it("skips null results and concatenates only non-null context", async () => {
@@ -133,8 +133,8 @@ describe("runChain — prompt: concat additionalContext in order", () => {
       ctx,
     );
     expect(result?.type).toBe("context");
-    if (result?.type === "context")
-      expect(result.additionalContext).toBe("alpha\n\ngamma");
+    assert(result?.type === "context");
+    expect(result.additionalContext).toBe("alpha\n\ngamma");
   });
 });
 
@@ -158,7 +158,8 @@ describe("runChain — pre_tool: block short-circuits the chain", () => {
       ctx,
     );
     expect(result?.type).toBe("block");
-    if (result?.type === "block") expect(result.reason).toBe("no way");
+    assert(result?.type === "block");
+    expect(result.reason).toBe("no way");
     // The second handler must NOT have been called.
     expect(laterMutate).not.toHaveBeenCalled();
   });
@@ -175,8 +176,8 @@ describe("runChain — pre_tool: block short-circuits the chain", () => {
       ctx,
     );
     expect(result?.type).toBe("block");
-    if (result?.type === "block")
-      expect(result.reason).toBe("blocked mid-chain");
+    assert(result?.type === "block");
+    expect(result.reason).toBe("blocked mid-chain");
     expect(afterBlock).not.toHaveBeenCalled();
   });
 });
@@ -205,8 +206,8 @@ describe("runChain — pre_tool: mutate last-wins", () => {
       ctx,
     );
     expect(result?.type).toBe("mutate");
-    if (result?.type === "mutate")
-      expect(result.updatedInput.command).toBe("mutated-only");
+    assert(result?.type === "mutate");
+    expect(result.updatedInput.command).toBe("mutated-only");
   });
 
   it("last mutate wins when multiple handlers mutate", async () => {
@@ -220,8 +221,8 @@ describe("runChain — pre_tool: mutate last-wins", () => {
       ctx,
     );
     expect(result?.type).toBe("mutate");
-    if (result?.type === "mutate")
-      expect(result.updatedInput.command).toBe("last-mutate");
+    assert(result?.type === "mutate");
+    expect(result.updatedInput.command).toBe("last-mutate");
   });
 });
 
@@ -417,8 +418,8 @@ describe("runChain — stop: any block returns block", () => {
       ctx,
     );
     expect(result?.type).toBe("block");
-    if (result?.type === "block")
-      expect(result.reason).toBe("persistent active");
+    assert(result?.type === "block");
+    expect(result.reason).toBe("persistent active");
   });
 });
 
@@ -439,10 +440,9 @@ describe("runChain — per-handler timeout: slow handler is skipped", () => {
       ctx,
     );
     expect(result?.type).toBe("context");
-    if (result?.type === "context") {
-      expect(result.additionalContext).not.toContain("slow-result");
-      expect(result.additionalContext).toContain("fast-result");
-    }
+    assert(result?.type === "context");
+    expect(result.additionalContext).not.toContain("slow-result");
+    expect(result.additionalContext).toContain("fast-result");
   }, 2_000);
 
   it("returns null when only handler times out", async () => {
@@ -497,8 +497,8 @@ describe("runChain — handler throw isolation: throwing handler is skipped", ()
       ctx,
     );
     expect(result?.type).toBe("context");
-    if (result?.type === "context")
-      expect(result.additionalContext).toBe("ok-result");
+    assert(result?.type === "context");
+    expect(result.additionalContext).toBe("ok-result");
   });
 
   it("skips a throwing handler in a pre_tool chain", async () => {
@@ -517,8 +517,8 @@ describe("runChain — handler throw isolation: throwing handler is skipped", ()
       ctx,
     );
     expect(result?.type).toBe("mutate");
-    if (result?.type === "mutate")
-      expect(result.updatedInput.command).toBe("safe");
+    assert(result?.type === "mutate");
+    expect(result.updatedInput.command).toBe("safe");
   });
 
   it("skips a throwing handler in a stop chain and returns null", async () => {

@@ -220,6 +220,19 @@ describe("isOmaManagedQwenHooks", () => {
 });
 
 describe("ensureQwenHookApproval", () => {
+  // Windows does not store POSIX mode bits.
+  it("writes the approvals file privately", {
+    skip: process.platform === "win32",
+  }, () => {
+    const home = scratch("oma-home-");
+    const root = project({ hooks: OMA_HOOKS, other: true });
+    const path = qwenHookApprovalsPath(context(home));
+
+    ensureQwenHookApproval(root, context(home));
+
+    expect(statSync(path).mode & 0o777).toBe(0o600);
+  });
+
   it("records an approval bound to the current hooks and keeps other entries", () => {
     const home = scratch("oma-home-");
     const root = project({ hooks: OMA_HOOKS, other: true });
@@ -247,8 +260,6 @@ describe("ensureQwenHookApproval", () => {
       }),
     );
     expect(qwenHookApprovalState(root, context(home))).toBe("approved");
-    if (process.platform !== "win32")
-      expect(statSync(path).mode & 0o777).toBe(0o600);
 
     // Idempotent.
     expect(ensureQwenHookApproval(root, context(home))).toEqual({

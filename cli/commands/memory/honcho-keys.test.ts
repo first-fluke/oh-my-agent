@@ -97,7 +97,7 @@ describe("Honcho credential setup", () => {
       before,
     );
   });
-  it("writes embedding credentials privately in the server profile, preserving other settings", async () => {
+  async function writeEmbeddingProfile() {
     const profile = join(root, ".honcho", "profiles", "oma");
     mkdirSync(profile, { recursive: true });
     writeFileSync(
@@ -110,7 +110,12 @@ describe("Honcho credential setup", () => {
       fromEnv: "INPUT_KEY",
       env,
     });
-    const text = readFileSync(join(profile, ".env"), "utf8");
+    return { envFile: join(profile, ".env"), result };
+  }
+
+  it("writes embedding credentials in the server profile, preserving other settings", async () => {
+    const { envFile, result } = await writeEmbeddingProfile();
+    const text = readFileSync(envFile, "utf8");
     expect(text).toContain("# preserve\nCUSTOM_SETTING=value");
     expect(text).not.toContain("=old");
     expect(text).toContain(`LLM_OPENAI_API_KEY='${secret}'`);
@@ -120,12 +125,18 @@ describe("Honcho credential setup", () => {
     expect(text).toContain("DREAM_ENABLED='false'");
     expect(text).toContain("DERIVER_ENABLED='false'");
     expect(text).toContain("EMBED_MESSAGES='true'");
-    // Windows does not store POSIX mode bits.
-    if (process.platform !== "win32")
-      expect(statSync(join(profile, ".env")).mode & 0o777).toBe(0o600);
     expect(JSON.stringify(result)).not.toContain(secret);
     expect(storeSecret).not.toHaveBeenCalled();
   });
+
+  // Windows does not store POSIX mode bits.
+  it("writes the embedding credentials file privately", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const { envFile } = await writeEmbeddingProfile();
+    expect(statSync(envFile).mode & 0o777).toBe(0o600);
+  });
+
   it.each(["../escape", ".", "a/b"])(
     "rejects unsafe profile %s before collecting a key",
     async (profile) => {

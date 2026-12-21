@@ -237,16 +237,16 @@ describe("code-intelligence-guard run() — serena configured", () => {
   });
 
   it("is not advertised in the shipped config", () => {
-    expect.hasAssertions();
     const repoRoot = join(import.meta.dirname, "..", "..");
-    const files = [".agents/oma-config.yaml"];
-    if (existsSync(join(repoRoot, "com.firstfluke.oma/oma-config.yaml"))) {
-      files.push("com.firstfluke.oma/oma-config.yaml");
-    }
-    for (const file of files) {
-      const content = readFileSync(join(repoRoot, file), "utf8");
-      expect(content, file).not.toContain(BYPASS_TOKEN);
-    }
+    const files = [
+      ".agents/oma-config.yaml",
+      "com.firstfluke.oma/oma-config.yaml",
+    ].filter((file) => existsSync(join(repoRoot, file)));
+    expect(files).toContain(".agents/oma-config.yaml");
+    const advertising = files.filter((file) =>
+      readFileSync(join(repoRoot, file), "utf8").includes(BYPASS_TOKEN),
+    );
+    expect(advertising).toEqual([]);
   });
 
   it("allows non-search shell commands and non-recursive grep", async () => {

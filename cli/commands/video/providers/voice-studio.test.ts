@@ -91,23 +91,11 @@ describe("VoiceboxVoiceProvider VoiceStudio backend", () => {
 
   it("auto falls through to VoiceStudio when Voicebox is down", async () => {
     mockHealth({ voicebox: false, studio: true });
-    httpPost.mockImplementation(async (url: string, body: unknown) => {
+    httpPost.mockImplementation(async (url: string) => {
       if (url === SPEECH_URL) {
-        expect(body).toEqual({
-          model: "tts-1",
-          voice: "studio-profile",
-          input: "one two",
-          response_format: "wav",
-        });
         return { status: 200, data: bytes(WAV), headers: {} };
       }
       if (url === TRANSCRIBE_URL) {
-        const form = body as FormData;
-        expect(form.get("response_format")).toBe("verbose_json");
-        expect(form.getAll("timestamp_granularities[]")).toEqual([
-          "segment",
-          "word",
-        ]);
         return { status: 200, data: VERBOSE, headers: {} };
       }
       throw new Error(`unexpected POST ${url}`);
@@ -129,6 +117,26 @@ describe("VoiceboxVoiceProvider VoiceStudio backend", () => {
     ]);
     const postedUrls = httpPost.mock.calls.map((call) => call[0]);
     expect(postedUrls).not.toContain(`${VOICEBOX}/mcp`);
+    const speechBodies = httpPost.mock.calls
+      .filter(([url]) => url === SPEECH_URL)
+      .map(([, body]) => body);
+    expect(speechBodies).toEqual([
+      {
+        model: "tts-1",
+        voice: "studio-profile",
+        input: "one two",
+        response_format: "wav",
+      },
+    ]);
+    const transcribeForms = httpPost.mock.calls
+      .filter(([url]) => url === TRANSCRIBE_URL)
+      .map(([, body]) => body as FormData);
+    expect(transcribeForms).toHaveLength(1);
+    expect(transcribeForms[0]?.get("response_format")).toBe("verbose_json");
+    expect(transcribeForms[0]?.getAll("timestamp_granularities[]")).toEqual([
+      "segment",
+      "word",
+    ]);
   });
 
   it("auto keeps Voicebox when both backends are healthy", async () => {

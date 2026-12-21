@@ -10,12 +10,12 @@ import { buildPattern, StrudelMusicProvider } from "./music-strudel.js";
 const PRESETS: MusicPreset[] = ["calm", "upbeat", "cinematic", "lofi", "piano"];
 
 describe("buildPattern", () => {
-  it("is deterministic for a given (preset, seed, bars)", () => {
-    expect.hasAssertions();
-    for (const preset of PRESETS) {
+  it.each(PRESETS)(
+    "is deterministic for a given (%s, seed, bars)",
+    (preset) => {
       expect(buildPattern(preset, 7, 16)).toBe(buildPattern(preset, 7, 16));
-    }
-  });
+    },
+  );
 
   it("changes key/mode with the seed and character with the preset", () => {
     expect(buildPattern("calm", 0, 16)).not.toBe(buildPattern("calm", 1, 16));
@@ -57,18 +57,18 @@ describe("buildPattern", () => {
     }
   });
 
-  it("stays oscillator-only so renders are byte-identical on replay", () => {
-    expect.hasAssertions();
-    // superdough fills noise buffers from Math.random(), so white/pink/brown
-    // would break byte-identical replay. Percussion is a high-passed blip.
-    for (const preset of PRESETS) {
-      for (let seed = 0; seed < 4; seed++) {
+  // superdough fills noise buffers from Math.random(), so white/pink/brown
+  // would break byte-identical replay. Percussion is a high-passed blip.
+  it.each(PRESETS)(
+    "stays oscillator-only for %s so renders are byte-identical on replay",
+    (preset) => {
+      for (const seed of [0, 1, 2, 3]) {
         expect(buildPattern(preset, seed, 16)).not.toMatch(
           /s\("(white|pink|brown|crackle)"\)/,
         );
       }
-    }
-  });
+    },
+  );
 
   it("clamps degenerate bar counts instead of emitting an empty arrangement", () => {
     expect(() => buildPattern("lofi", 1, 0)).not.toThrow();

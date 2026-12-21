@@ -137,10 +137,18 @@ it.each([
   await updateMcp({ yes: true });
   expect(readFileSync(join(root, path), "utf-8")).toContain("aside");
   expect(existsSync(join(root, ".codex/config.toml"))).toBe(false);
-  if (vendor === "pi")
-    expect(readFileSync(join(root, ".pi/settings.json"), "utf-8")).toContain(
-      "npm:pi-mcp-adapter",
-    );
+});
+
+it("update mcp registers the pi MCP adapter package for pi installations", async () => {
+  writeFileSync(
+    join(root, ".agents/oma-config.yaml"),
+    "language: ko\nvendors: [pi]\n",
+  );
+  prompt.mockResolvedValue(["aside"]);
+  await updateMcp({ yes: true });
+  expect(readFileSync(join(root, ".pi/settings.json"), "utf-8")).toContain(
+    "npm:pi-mcp-adapter",
+  );
 });
 
 vi.mock("../../vendors/aside.js", () => ({
