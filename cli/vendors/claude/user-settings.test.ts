@@ -276,37 +276,35 @@ describe("checkClaudeFeedbackDraftsSetting", () => {
   });
 
   // Windows has no POSIX permission bits; chmod modes are not observable.
-  it.skipIf(process.platform === "win32")(
-    "keeps a locked-down file mode across the write",
-    () => {
-      writeUserSettings(JSON.stringify({ model: "opus" }));
-      chmodSync(settingsPath(), 0o600);
+  it("keeps a locked-down file mode across the write", {
+    skip: process.platform === "win32",
+  }, () => {
+    writeUserSettings(JSON.stringify({ model: "opus" }));
+    chmodSync(settingsPath(), 0o600);
 
-      const result = checkClaudeFeedbackDraftsSetting(home);
+    const result = checkClaudeFeedbackDraftsSetting(home);
 
-      expect(result).toEqual({ changed: true, warned: false });
-      expect(statSync(settingsPath()).mode & 0o777).toBe(0o600);
-    },
-  );
+    expect(result).toEqual({ changed: true, warned: false });
+    expect(statSync(settingsPath()).mode & 0o777).toBe(0o600);
+  });
 
   // A read-only directory blocks the write; root ignores the permission.
-  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
-    "returns reason and keeps the file when it cannot be written",
-    () => {
-      const original = JSON.stringify({ model: "opus" });
-      writeUserSettings(original);
-      chmodSync(join(home, ".claude"), 0o500);
-      try {
-        const result = checkClaudeFeedbackDraftsSetting(home);
-        expect(result).toEqual({
-          changed: false,
-          warned: false,
-          reason: "could not write settings.json",
-        });
-        expect(readRaw()).toBe(original);
-      } finally {
-        chmodSync(join(home, ".claude"), 0o700);
-      }
-    },
-  );
+  it("returns reason and keeps the file when it cannot be written", {
+    skip: process.platform === "win32" || process.getuid?.() === 0,
+  }, () => {
+    const original = JSON.stringify({ model: "opus" });
+    writeUserSettings(original);
+    chmodSync(join(home, ".claude"), 0o500);
+    try {
+      const result = checkClaudeFeedbackDraftsSetting(home);
+      expect(result).toEqual({
+        changed: false,
+        warned: false,
+        reason: "could not write settings.json",
+      });
+      expect(readRaw()).toBe(original);
+    } finally {
+      chmodSync(join(home, ".claude"), 0o700);
+    }
+  });
 });

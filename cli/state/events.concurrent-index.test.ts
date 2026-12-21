@@ -9,7 +9,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
 import { projectStateDir, readIndex, updateIndex } from "./events.js";
 
@@ -84,9 +84,13 @@ describe("state index concurrent writers", () => {
   }
 
   async function waitFor(name: string, timeout = 10000) {
-    await expect
-      .poll(() => existsSync(join(root, name)), { timeout })
-      .toBe(true);
+    await vi.waitFor(
+      () => {
+        if (!existsSync(join(root, name)))
+          throw new Error(`${name} did not appear`);
+      },
+      { timeout },
+    );
   }
 
   for (const [name, firstModule, secondModule] of [

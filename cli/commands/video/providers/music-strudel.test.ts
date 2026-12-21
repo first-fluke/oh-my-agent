@@ -125,24 +125,23 @@ describe("StrudelMusicProvider", () => {
   // Real offline render. Needs the AGPL deps on disk (`oma video doctor
   // --install-strudel`) plus a Chrome, so it self-skips instead of failing CI.
   const installed = getStrudelProjectStatus().installed;
-  it.skipIf(!installed)(
-    "renders, masters and encodes a real bed",
-    async () => {
-      const bed = await provider.compose(opts("piano", tmp));
-      expect(bed.reason).toBeUndefined();
-      expect(bed.pathTaken).toBe("real");
-      // Must stay run-dir-relative + POSIX for Hyperframes's staticFile().
-      expect(bed.path).toBe("music/bgm.wav");
-      expect(bed.mp3Path).toBe("music/bgm.mp3");
-      const wav = path.join(tmp, "music", "bgm.wav");
-      expect(existsSync(wav)).toBe(true);
-      // 4s of 44.1kHz stereo s16 is ~705KB; anything tiny means a silent stub.
-      expect(statSync(wav).size).toBeGreaterThan(500_000);
-      expect(statSync(path.join(tmp, "music", "bgm.mp3")).size).toBeGreaterThan(
-        1_000,
-      );
-      expect(existsSync(path.join(tmp, "music", "pattern.strudel"))).toBe(true);
-    },
-    180_000,
-  );
+  it("renders, masters and encodes a real bed", {
+    skip: !installed,
+    timeout: 180_000,
+  }, async () => {
+    const bed = await provider.compose(opts("piano", tmp));
+    expect(bed.reason).toBeUndefined();
+    expect(bed.pathTaken).toBe("real");
+    // Must stay run-dir-relative + POSIX for Hyperframes's staticFile().
+    expect(bed.path).toBe("music/bgm.wav");
+    expect(bed.mp3Path).toBe("music/bgm.mp3");
+    const wav = path.join(tmp, "music", "bgm.wav");
+    expect(existsSync(wav)).toBe(true);
+    // 4s of 44.1kHz stereo s16 is ~705KB; anything tiny means a silent stub.
+    expect(statSync(wav).size).toBeGreaterThan(500_000);
+    expect(statSync(path.join(tmp, "music", "bgm.mp3")).size).toBeGreaterThan(
+      1_000,
+    );
+    expect(existsSync(path.join(tmp, "music", "pattern.strudel"))).toBe(true);
+  });
 });

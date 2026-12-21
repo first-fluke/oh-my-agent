@@ -99,18 +99,15 @@ describe("isSerenaLockActive", () => {
   });
 
   // File symlinks need elevated privileges on Windows.
-  it.skipIf(process.platform === "win32")(
-    "does not follow or delete a symlink lock",
-    () => {
-      const target = join(directory, "target");
-      writeFileSync(target, "");
-      symlinkSync(target, lock);
+  it("does not follow or delete a symlink lock", {
+    skip: process.platform === "win32",
+  }, () => {
+    const target = join(directory, "target");
+    writeFileSync(target, "");
+    symlinkSync(target, lock);
 
-      expect(() => isSerenaLockActive(lock)).toThrow(
-        "Invalid Serena lock file",
-      );
-      expect(lstatSync(lock).isSymbolicLink()).toBe(true);
-      expect(existsSync(target)).toBe(true);
-    },
-  );
+    expect(() => isSerenaLockActive(lock)).toThrow("Invalid Serena lock file");
+    expect(lstatSync(lock).isSymbolicLink()).toBe(true);
+    expect(existsSync(target)).toBe(true);
+  });
 });

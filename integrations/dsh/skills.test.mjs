@@ -30,9 +30,11 @@ function injectableContext() {
   let callback;
   let cleanup;
   let stopped = false;
+  const injected = [];
   return {
+    injected,
     inject(deps, register) {
-      assert.deepEqual(deps, ["skills"]);
+      injected.push(deps);
       callback = register;
       return {
         async dispose() {
@@ -80,6 +82,7 @@ test("setup provider invalidates through public control without duplicating nati
 test("late skills services and replacements register and release on their injected lifecycle", async () => {
   const ctx = injectableContext();
   const invalidator = createSkillInvalidator(ctx);
+  assert.deepEqual(ctx.injected, [["skills"]]);
   invalidator.invalidate();
   const first = registry();
   await ctx.provide(first);
@@ -105,6 +108,7 @@ test("late skills services and replacements register and release on their inject
 test("disposing before a late service arrives prevents provider registration", async () => {
   const ctx = injectableContext();
   const invalidator = createSkillInvalidator(ctx);
+  assert.deepEqual(ctx.injected, [["skills"]]);
   await invalidator.dispose();
   const skills = registry();
   await ctx.provide(skills);

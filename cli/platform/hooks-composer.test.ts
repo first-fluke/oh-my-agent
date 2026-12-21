@@ -409,48 +409,47 @@ describe("generateOmaHookWrapper machine independence", () => {
     expect(wrapper).toContain("$HOME");
   });
 
-  it.skipIf(process.platform === "win32")(
-    "runs the first candidate that exists and stays fail-open otherwise",
-    () => {
-      const dir = mkdtempSync(join(tmpdir(), "oma-wrapper-run-"));
-      try {
-        const fakeOma = join(dir, "oma");
-        writeFileSync(
-          fakeOma,
-          '#!/usr/bin/env bash\necho "ran: $* via $OMA_HOOK_WRAPPER"\n',
-          { mode: 0o755 },
-        );
-        const wrapperPath = join(dir, "oma-hook.sh");
-        writeFileSync(wrapperPath, generateOmaHookWrapper(), { mode: 0o755 });
+  it("runs the first candidate that exists and stays fail-open otherwise", {
+    skip: process.platform === "win32",
+  }, () => {
+    const dir = mkdtempSync(join(tmpdir(), "oma-wrapper-run-"));
+    try {
+      const fakeOma = join(dir, "oma");
+      writeFileSync(
+        fakeOma,
+        '#!/usr/bin/env bash\necho "ran: $* via $OMA_HOOK_WRAPPER"\n',
+        { mode: 0o755 },
+      );
+      const wrapperPath = join(dir, "oma-hook.sh");
+      writeFileSync(wrapperPath, generateOmaHookWrapper(), { mode: 0o755 });
 
-        const run = (env: NodeJS.ProcessEnv) =>
-          spawnSync("bash", [wrapperPath, "--vendor", "claude"], {
-            encoding: "utf-8",
-            env: { ...process.env, PATH: "/usr/bin:/bin", ...env },
-          });
-
-        // $OMA_BIN wins, and oma learns which wrapper launched it.
-        const found = run({ OMA_BIN: fakeOma });
-        expect(found.status).toBe(0);
-        expect(found.stdout).toContain(
-          `ran: hook run --vendor claude via ${wrapperPath}`,
-        );
-
-        // Back-to-back runs both reach oma (no time-window suppression).
-        expect(run({ OMA_BIN: fakeOma }).stdout).toContain("ran: hook run");
-
-        // No oma anywhere it looks → still exit 0, no output.
-        const missing = run({
-          OMA_BIN: join(dir, "nope"),
-          HOME: dir,
+      const run = (env: NodeJS.ProcessEnv) =>
+        spawnSync("bash", [wrapperPath, "--vendor", "claude"], {
+          encoding: "utf-8",
+          env: { ...process.env, PATH: "/usr/bin:/bin", ...env },
         });
-        expect(missing.status).toBe(0);
-        expect(missing.stdout).not.toContain("ran:");
-      } finally {
-        rmSync(dir, { recursive: true, force: true });
-      }
-    },
-  );
+
+      // $OMA_BIN wins, and oma learns which wrapper launched it.
+      const found = run({ OMA_BIN: fakeOma });
+      expect(found.status).toBe(0);
+      expect(found.stdout).toContain(
+        `ran: hook run --vendor claude via ${wrapperPath}`,
+      );
+
+      // Back-to-back runs both reach oma (no time-window suppression).
+      expect(run({ OMA_BIN: fakeOma }).stdout).toContain("ran: hook run");
+
+      // No oma anywhere it looks → still exit 0, no output.
+      const missing = run({
+        OMA_BIN: join(dir, "nope"),
+        HOME: dir,
+      });
+      expect(missing.status).toBe(0);
+      expect(missing.stdout).not.toContain("ran:");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 // ---------------------------------------------------------------------------

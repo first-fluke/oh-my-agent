@@ -215,20 +215,16 @@ describe("Test Smells check", () => {
       expect(report.ok).toBe(true);
     });
 
-    it.skipIf(pythonCommands().length === 0)(
-      "checks Python and JS/TS test files in one run",
-      () => {
-        write("src/add.test.ts", SMELLY);
-        write("tests/test_add.py", "def test_add():\n    add(1, 2)\n");
-        const scan = scanTestSmells(
-          workspace,
-          changedTestFiles(workspace) ?? [],
-        );
-        expect(scan.checked).toEqual(["src/add.test.ts", "tests/test_add.py"]);
-        expect(
-          scan.findings.map((finding) => `${finding.path}:${finding.code}`),
-        ).toEqual(["src/add.test.ts:JS001", "tests/test_add.py:TS001"]);
-      },
-    );
+    it("checks Python and JS/TS test files in one run", {
+      skip: pythonCommands().length === 0,
+    }, () => {
+      write("src/add.test.ts", SMELLY);
+      write("tests/test_add.py", "def test_add():\n    add(1, 2)\n");
+      const scan = scanTestSmells(workspace, changedTestFiles(workspace) ?? []);
+      expect(scan.checked).toEqual(["src/add.test.ts", "tests/test_add.py"]);
+      expect(
+        scan.findings.map((finding) => `${finding.path}:${finding.code}`),
+      ).toEqual(["src/add.test.ts:JS001", "tests/test_add.py:TS001"]);
+    });
   });
 });

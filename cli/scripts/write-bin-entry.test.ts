@@ -69,7 +69,9 @@ describe("write-bin-entry", () => {
     expect(result.stdout.trim()).toContain("node-compile-cache");
   });
 
-  it.skipIf(process.platform === "win32")("writes an executable entry", () => {
+  it("writes an executable entry", {
+    skip: process.platform === "win32",
+  }, () => {
     const { entry } = setup("");
     expect(statSync(entry).mode & 0o111).not.toBe(0);
   });

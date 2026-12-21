@@ -31,8 +31,9 @@ describe("OMA_VIDEO_MOCK determinism", () => {
     brief: string,
     seed: string,
   ): Promise<{
-    script: string;
-    renderSpec: string;
+    exitCode: number;
+    script: () => string;
+    renderSpec: () => string;
   }> {
     const tmp = await mkdtemp(path.join(os.tmpdir(), "oma-video-det-"));
     dirs.push(tmp);
@@ -46,24 +47,27 @@ describe("OMA_VIDEO_MOCK determinism", () => {
       opts: { dryRun: true, seed, format: "json" },
       cwd: tmp,
     });
-    expect(result.exitCode).toBe(0);
     const runDir = result.runDir ?? "";
     return {
-      script: readFileSync(path.join(runDir, "script.json"), "utf8"),
-      renderSpec: readFileSync(path.join(runDir, "render-spec.json"), "utf8"),
+      exitCode: result.exitCode,
+      script: () => readFileSync(path.join(runDir, "script.json"), "utf8"),
+      renderSpec: () =>
+        readFileSync(path.join(runDir, "render-spec.json"), "utf8"),
     };
   }
 
   it("produces byte-identical render-spec.json on replay", async () => {
     const first = await run("deterministic shorts replay", "99");
     const second = await run("deterministic shorts replay", "99");
-    expect(second.renderSpec).toBe(first.renderSpec);
-    expect(second.script).toBe(first.script);
+    expect([first.exitCode, second.exitCode]).toEqual([0, 0]);
+    expect(second.renderSpec()).toBe(first.renderSpec());
+    expect(second.script()).toBe(first.script());
   });
 
   it("differs when the seed changes (seed is embedded)", async () => {
     const a = await run("deterministic shorts replay", "1");
     const b = await run("deterministic shorts replay", "2");
-    expect(b.renderSpec).not.toBe(a.renderSpec);
+    expect([a.exitCode, b.exitCode]).toEqual([0, 0]);
+    expect(b.renderSpec()).not.toBe(a.renderSpec());
   });
 });

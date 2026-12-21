@@ -144,8 +144,11 @@ if (args[0] === "--version") {
         ...extra,
       },
     });
-    expect(result.error).toBeUndefined();
-    expect(result.status).toBe(0);
+    if (result.error) throw result.error;
+    if (result.status !== 0)
+      throw new Error(
+        `${command} exited ${result.status}\nstdout: ${result.stdout}\nstderr: ${result.stderr}`,
+      );
     return result;
   };
   const runManifest = (
@@ -158,7 +161,10 @@ if (args[0] === "--version") {
       readFileSync(join(plugin, "hooks/hooks.json"), "utf8"),
     ) as Settings;
     const hooks = manifest.hooks[event].flatMap((group) => group.hooks);
-    expect(hooks).toHaveLength(1);
+    if (hooks.length !== 1)
+      throw new Error(
+        `expected one ${event} manifest hook, got ${hooks.length}`,
+      );
     return run(projectDir, hooks[0].command, input, extra);
   };
   const runProjectHook = (projectDir: string, event: Event, input: string) => {
@@ -168,7 +174,8 @@ if (args[0] === "--version") {
     const hooks = settings.hooks[event]
       .flatMap((group) => group.hooks)
       .filter((hook) => hook.name === `oma-hook-${event}`);
-    expect(hooks).toHaveLength(1);
+    if (hooks.length !== 1)
+      throw new Error(`expected one oma-hook-${event}, got ${hooks.length}`);
     return run(projectDir, hooks[0].command, input, {}, projectDir);
   };
   const invocations = (): Invocation[] =>
