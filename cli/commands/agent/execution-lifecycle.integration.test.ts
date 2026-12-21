@@ -89,6 +89,7 @@ setInterval(()=>{},1000);
         for (const pid of [pids.child, pids.pid]) {
           try {
             process.kill(pid, "SIGKILL");
+            // biome-ignore lint/plugin/empty-catch: teardown kill is best effort; the process may already have exited
           } catch {}
         }
       }
@@ -151,6 +152,7 @@ setInterval(()=>{},1000);
             encoding: "utf8",
             stdio: ["ignore", "pipe", "ignore"],
           }).trim();
+          // biome-ignore lint/plugin/empty-catch: ps exits non-zero once the pid is gone, which the assertion below treats as reaped
         } catch {}
         let detail = "";
         if (state && !state.startsWith("Z")) {
@@ -160,6 +162,7 @@ setInterval(()=>{},1000);
               ["-p", String(pid), "-o", "pid=,ppid=,pgid=,stat=,command="],
               { encoding: "utf8" },
             );
+            // biome-ignore lint/plugin/empty-catch: diagnostic detail only; the assertion below does not depend on it
           } catch {}
         }
         expect(!state || state.startsWith("Z"), `${output}\n${detail}`).toBe(

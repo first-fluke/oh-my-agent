@@ -79,7 +79,7 @@ describe("warnGeminiDeprecationOnce", () => {
     warnGeminiDeprecationOnce("test-b");
     const firstCallCount = warnSpy.mock.calls.length;
     warnGeminiDeprecationOnce("test-b");
-    expect(warnSpy.mock.calls.length).toBe(firstCallCount);
+    expect(warnSpy).toHaveBeenCalledTimes(firstCallCount);
   });
 
   it("warns once per distinct context key", () => {

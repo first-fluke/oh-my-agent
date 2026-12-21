@@ -44,6 +44,7 @@ describe("oma-hook wrapper duplicate handling", () => {
   });
 
   it("is identical for every vendor (no vendor-specific preamble)", () => {
+    expect.hasAssertions();
     const vendors = ["claude", "codex", "qwen", "cursor"];
     const installed = vendors.map((vendor) => {
       const targetDir = mkdtempSync(join(tmpdir(), `oma-wrapper-${vendor}-`));
@@ -494,6 +495,7 @@ describe("requiredVariantScripts", () => {
   });
 
   it("every required script exists in .agents/hooks/core for every variant", () => {
+    expect.hasAssertions();
     for (const variant of allVendorVariants()) {
       for (const script of requiredVariantScripts(variant)) {
         expect(
@@ -505,6 +507,7 @@ describe("requiredVariantScripts", () => {
   });
 
   it("required .ts scripts have no runtime sibling imports outside the required set", () => {
+    expect.hasAssertions();
     // The whitelist copies only the required scripts, so any RUNTIME (non
     // type-only) relative import of a sibling that is not also required would
     // break at `bun <hookDir>/<script>` execution. `import type` is erased by

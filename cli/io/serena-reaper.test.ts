@@ -100,7 +100,7 @@ const EIGHTY_SEC_AGO = NOW_MS - 80 * 1000;
 describe("parsePsOutput", () => {
   it("parses valid rows and skips the header", () => {
     const rows = parsePsOutput(FIXTURE_PS_OUTPUT);
-    expect(rows.length).toBe(9);
+    expect(rows).toHaveLength(9);
   });
 
   it("parses pid, ppid, rssKb and command correctly", () => {
@@ -271,7 +271,7 @@ describe("discoverSerenaRoots", () => {
 
   it("finds serena root processes", () => {
     const roots = discoverSerenaRoots(FIXTURE_PS_OUTPUT, activityResolver);
-    expect(roots.length).toBe(3); // PIDs 200, 300, 500
+    expect(roots).toHaveLength(3); // PIDs 200, 300, 500
   });
 
   it("assigns correct project from --project arg", () => {
@@ -524,7 +524,7 @@ describe("computeReapTargets — LRU policy", () => {
       NOW_MS,
     );
     // keepWarm=2: roots 3 and 2 are kept; root 1 is the target
-    expect(targets.length).toBe(1);
+    expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(1);
   });
 
@@ -578,7 +578,7 @@ describe("computeReapTargets — LRU policy", () => {
     );
     // Effective: root1=2min ago, root2=5min ago, root3=30min ago
     // keepWarm=2: top 2 are root1 (most recent) and root2; root3 is targeted
-    expect(targets.length).toBe(1);
+    expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(3);
   });
 
@@ -612,7 +612,7 @@ describe("computeReapTargets — idle policy", () => {
       makeRoot(2, FIVE_MIN_AGO), // 5min idle → not target
     ];
     const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
-    expect(targets.length).toBe(1);
+    expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(1);
   });
 
@@ -629,7 +629,7 @@ describe("computeReapTargets — idle policy", () => {
       makeRoot(2, FIFTY_MIN_AGO), // 50min idle → target
     ];
     const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
-    expect(targets.length).toBe(1);
+    expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(2);
   });
 
@@ -970,7 +970,7 @@ describe("executeReapPlan", () => {
     );
 
     // Root 200 has LSP children 201, 202, 203
-    expect(results.length).toBe(3);
+    expect(results).toHaveLength(3);
     // All should succeed (valid paths, ancestry, names)
     const succeeded = results.filter((r) => r.success);
     const failed = results.filter((r) => !r.success);
@@ -978,8 +978,8 @@ describe("executeReapPlan", () => {
     // 201: tsserver under .serena/ → valid
     // 202: pyright under .serena/ → valid
     // 203: bash-language-server under .serena/ → valid
-    expect(succeeded.length).toBe(3);
-    expect(failed.length).toBe(0);
+    expect(succeeded).toHaveLength(3);
+    expect(failed).toHaveLength(0);
   });
 });
 

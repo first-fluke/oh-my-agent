@@ -162,6 +162,7 @@ function run(options: { dryRun?: boolean } = {}): ReturnType<typeof link> {
 
 describe("link removes dangling oma wrappers in every vendor folder", () => {
   it("cleans the selected vendor's folder", () => {
+    expect.hasAssertions();
     const { retired, live } = seedVendor(SELECTED);
 
     run();

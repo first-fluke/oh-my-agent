@@ -40,7 +40,9 @@ describe("applyKimiMcp / needsKimiMcpUpdate", () => {
 
   it("adds serena to an empty config", () => {
     const next = applyKimiMcp({});
-    expectOmaSerenaEntry(next.mcpServers?.serena, "ide");
+    expect(() =>
+      expectOmaSerenaEntry(next.mcpServers?.serena, "ide"),
+    ).not.toThrow();
   });
 
   it("leaves chrome-devtools out unless the browser is opted in", () => {

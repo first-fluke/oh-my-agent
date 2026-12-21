@@ -103,20 +103,24 @@ function runRegression(name: string) {
 // NTFS), and a `#!` script made executable with chmod.
 describe.skipIf(process.platform === "win32")("skill recipe helpers", () => {
   it("includes all apps for shared, root, and unknown changes", () => {
+    expect.hasAssertions();
     runRegression("test_shared_unknown_and_app_paths");
   });
 
   it("checks the whole branch even when the last commit only changes docs", () => {
+    expect.hasAssertions();
     runRegression(
       "test_complete_branch_diff_survives_documentation_final_commit",
     );
   });
 
   it("handles staged changes before the first commit and preserves file names", () => {
+    expect.hasAssertions();
     runRegression("test_staged_first_commit_works_and_preserves_unusual_paths");
   });
 
   it("passes hostile file names as single arguments without executing them", () => {
+    expect.hasAssertions();
     runRegression("test_git_churn_and_measurement_do_not_execute_filenames");
   });
 });

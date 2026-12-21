@@ -323,6 +323,7 @@ describe("install --global: _install.json schema and meta", () => {
     try {
       const realFs = require("node:fs") as typeof import("node:fs");
       realFs.rmSync(tmpDir, { recursive: true, force: true });
+      // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
     } catch {
       // best-effort
     }

@@ -321,7 +321,9 @@ describe("codex settings", () => {
     };
 
     const result = applyCodexSettings(settings);
-    expectOmaSerenaEntry(result.mcp_servers?.serena, "codex");
+    expect(() =>
+      expectOmaSerenaEntry(result.mcp_servers?.serena, "codex"),
+    ).not.toThrow();
   });
 
   it.each([
@@ -502,6 +504,7 @@ args = ["--from", "serena", "start"]
 
 describe("setCodexReasoningEffort", () => {
   it("sets model_reasoning_effort for each valid EffortLevel", () => {
+    expect.hasAssertions();
     const levels: EffortLevel[] = ["none", "low", "medium", "high", "xhigh"];
     for (const level of levels) {
       const result = setCodexReasoningEffort({}, level);

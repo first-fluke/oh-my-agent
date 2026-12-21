@@ -330,7 +330,9 @@ describe("qwen settings", () => {
     };
 
     const result = applyQwenSettings(settings);
-    expectOmaSerenaEntry(result.mcpServers?.serena, "ide");
+    expect(() =>
+      expectOmaSerenaEntry(result.mcpServers?.serena, "ide"),
+    ).not.toThrow();
   });
 
   it("preserves a serena entry oma does not recognize", () => {

@@ -1150,6 +1150,7 @@ describe("bridge command", () => {
     });
 
     it("should handle 409 Conflict without retrying", async () => {
+      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
       // Capture GET callbacks
@@ -1209,6 +1210,7 @@ describe("bridge command", () => {
     });
 
     it("should handle 405 Method Not Allowed and reset serverStreamActive", async () => {
+      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
       let getCallback: ((res: http.IncomingMessage) => void) | null = null;
@@ -1261,6 +1263,7 @@ describe("bridge command", () => {
     });
 
     it("should forward server notifications from GET stream to stdout", async () => {
+      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
       let getCallback: ((res: http.IncomingMessage) => void) | null = null;
@@ -1363,7 +1366,7 @@ describe("bridge command", () => {
         initRes.emit("end");
       }
 
-      expect(getCallbacks.length).toBe(1);
+      expect(getCallbacks).toHaveLength(1);
 
       // Simulate stream close
       const getRes = createMockRes({ statusCode: 200 });
@@ -1378,7 +1381,7 @@ describe("bridge command", () => {
 
       // After reconnect delay, a new GET should be attempted
       await vi.advanceTimersByTimeAsync(1000);
-      expect(getCallbacks.length).toBe(2);
+      expect(getCallbacks).toHaveLength(2);
     });
   });
 

@@ -97,11 +97,11 @@ describe("session-summary", () => {
         events,
       );
       expect(content.length).toBeLessThanOrEqual(24_001);
-      expect(content.includes("\n## Forged")).toBe(false);
-      expect(content.includes("\u001b")).toBe(false);
-      expect(content.includes("do-not-export")).toBe(false);
+      expect(content).not.toContain("\n## Forged");
+      expect(content).not.toContain("\u001b");
+      expect(content).not.toContain("do-not-export");
       expect(content).toContain("instance-99");
-      expect(content.includes("instance-0]")).toBe(false);
+      expect(content).not.toContain("instance-0]");
     });
 
     it("includes failed gate reasons, blockers, terminal reasons, and decision instance ids", () => {

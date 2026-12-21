@@ -230,6 +230,7 @@ describe("buildExternalInvocation — table-driven: all external vendors suppres
   }
 
   it("all external vendors: readOnly:false emits auto-approve flags (back-compat)", () => {
+    expect.hasAssertions();
     const vendorFlags: Array<{
       vendor: string;
       promptFlag: string | null;

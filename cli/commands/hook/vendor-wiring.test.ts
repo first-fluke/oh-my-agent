@@ -75,6 +75,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("every variant vendor resolves to a core runtime or a CLI compatibility adapter", () => {
+    expect.hasAssertions();
     for (const v of variants) {
       expect(
         VENDORS,
@@ -85,6 +86,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("every variant vendor has an embedded route in VARIANT_ROUTES", () => {
+    expect.hasAssertions();
     for (const v of variants) {
       expect(
         VARIANT_ROUTES[v.vendor as keyof typeof VARIANT_ROUTES],
@@ -96,6 +98,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("every VARIANT_ROUTES entry has a backing variant JSON (no phantom vendors)", () => {
+    expect.hasAssertions();
     const fileVendors = new Set(variants.map((v) => v.vendor));
     for (const vendor of Object.keys(VARIANT_ROUTES)) {
       expect(
@@ -106,6 +109,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("test-filter getHookDir(vendor) matches each variant's hookDir", () => {
+    expect.hasAssertions();
     for (const v of variants) {
       if (v.vendor === "copilot") {
         // Copilot uses CLI-normalized handlers and rewrites test-filter's
@@ -124,6 +128,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("PROBE_VENDORS covers every variant vendor that registers a prompt-submit event", () => {
+    expect.hasAssertions();
     // The probe simulates the prompt-SUBMIT injection flow (UserPromptSubmit /
     // beforeSubmitPrompt / …), so vendors whose only prompt-kind event is
     // session-start (commandcode: SessionStart; the rest of its surface is
@@ -148,6 +153,7 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
   });
 
   it("every handler (non-hud) event maps to a HookInput kind", () => {
+    expect.hasAssertions();
     for (const v of variants) {
       for (const [eventName, rawConfig] of Object.entries(v.events)) {
         const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];

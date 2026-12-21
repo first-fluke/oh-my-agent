@@ -46,11 +46,13 @@ afterEach(() => {
             cwd: repoDir,
             stdio: "pipe",
           });
+          // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
         } catch {
           // ignore — best effort
         }
       }
     }
+    // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort; the repo may already be gone
   } catch {
     // ignore — repo may already be torn down
   }
@@ -62,6 +64,7 @@ afterEach(() => {
       if (existsSync(wtRoot)) {
         rmSync(wtRoot, { recursive: true, force: true });
       }
+      // biome-ignore lint/plugin/empty-catch: teardown cleanup is best effort
     } catch {
       // ignore
     }

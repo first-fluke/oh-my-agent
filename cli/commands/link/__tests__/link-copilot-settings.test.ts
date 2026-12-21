@@ -142,6 +142,7 @@ describe("link Copilot project settings", () => {
   );
 
   it("keeps already-disabled settings byte-identical on repeated links", () => {
+    expect.hasAssertions();
     const original =
       '{\n  // Keep this comment\n  "includeCoAuthoredBy": false,\n}\n';
     seed(original);

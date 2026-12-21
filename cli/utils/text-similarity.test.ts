@@ -39,6 +39,7 @@ describe("pairwiseSimilarity", () => {
   });
 
   it("sorts results by similarity descending", () => {
+    expect.hasAssertions();
     const pairs = pairwiseSimilarity([
       { id: "a", text: "alpha beta gamma" },
       { id: "b", text: "alpha beta delta" },

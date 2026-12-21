@@ -107,6 +107,7 @@ describe("extractDocRefs - all 6 ref kinds (basic.md)", () => {
   });
 
   it("each ref has a 1-based line number", async () => {
+    expect.hasAssertions();
     const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
     const doc = index.docs[0];
     assert(doc, "expected at least one doc");

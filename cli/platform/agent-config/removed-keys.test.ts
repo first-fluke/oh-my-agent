@@ -42,6 +42,7 @@ describe("findRemovedConfigKeys", () => {
   });
 
   it("says what to use instead for every removed key", () => {
+    expect.hasAssertions();
     for (const entry of REMOVED_CONFIG_KEYS)
       expect(entry.replacement.length).toBeGreaterThan(0);
   });

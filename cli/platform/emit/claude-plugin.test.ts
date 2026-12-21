@@ -72,6 +72,7 @@ describe("emitClaudePlugin", () => {
   });
 
   it("packages only each domain's selected skills, roles, and preset bootstrap", () => {
+    expect.hasAssertions();
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-domains-"));
     const root = path.resolve(import.meta.dirname, "../../..");
     emitClaudePlugin(root, outDir);

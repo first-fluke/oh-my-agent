@@ -14,6 +14,7 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
   });
 
   it("matches VENDOR_CAPABILITIES and has valid descriptor fields for every vendor", () => {
+    expect.hasAssertions();
     for (const vendor of ALL_CLI_VENDORS) {
       const descriptor = getVendorDescriptor(vendor);
       expect(descriptor).toBeDefined();
