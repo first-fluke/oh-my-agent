@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.9.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.8.1...cli-v27.9.0) (2026-12-21)
+
+
+### Features
+
+* **skills:** add a serena repl test-smell audit to oma-qa ([#1221](https://github.com/first-fluke/oh-my-agent/issues/1221)) ([a71934d](https://github.com/first-fluke/oh-my-agent/commit/a71934d45b653a07237be86954fbcfb6a1546ae6))
+
 ## [27.8.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.8.0...cli-v27.8.1) (2026-12-21)
 
 
