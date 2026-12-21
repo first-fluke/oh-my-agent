@@ -36,21 +36,20 @@ vi.mock("node:fs", () => ({
 }));
 
 /**
- * Assert that content matching `matcher` was atomically written to `dest`.
+ * Content and options of every write that reached `dest` atomically.
  *
  * Generated agent files go to a temp sibling and only reach their real name via
- * renameSync, so the destination has to be read back off the rename.
+ * renameSync, so the destination has to be read back off the rename. Empty when
+ * nothing was renamed onto `dest`.
  */
-function expectAtomicWrite(dest: string, matcher: unknown): void {
+function atomicWritesTo(dest: string): unknown[][] {
   const renames = (fs.renameSync as unknown as ReturnType<typeof vi.fn>).mock
     .calls as [string, string][];
   const tmp = renames.find(([, target]) => target === dest)?.[0];
-  expect(tmp, `nothing was atomically written to ${dest}`).toBeDefined();
-  expect(fs.writeFileSync).toHaveBeenCalledWith(
-    tmp,
-    matcher,
-    expect.objectContaining({ encoding: "utf-8" }),
-  );
+  if (tmp === undefined) return [];
+  const writes = (fs.writeFileSync as unknown as ReturnType<typeof vi.fn>).mock
+    .calls as unknown[][];
+  return writes.filter(([file]) => file === tmp).map(([, ...rest]) => rest);
 }
 
 vi.mock("node:os", async (original) => ({
@@ -420,31 +419,55 @@ describe("installVendorAdaptations", () => {
 
     installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude", "codex"]);
 
-    expectAtomicWrite(
-      join(mockTargetDir, ".claude", "agents", "architecture-reviewer.md"),
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".claude", "agents", "architecture-reviewer.md"),
+      ),
+    ).toContainEqual([
       expect.stringContaining("execution-protocols/claude.md"),
-    );
-    expectAtomicWrite(
-      join(mockTargetDir, ".codex", "agents", "architecture-reviewer.toml"),
-      // The variant asks for a sandbox; Codex ignores that key in an agent file.
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
+    // The variant asks for a sandbox; Codex ignores that key in an agent file.
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".codex", "agents", "architecture-reviewer.toml"),
+      ),
+    ).toContainEqual([
       expect.not.stringContaining("sandbox_mode"),
-    );
-    expectAtomicWrite(
-      join(mockTargetDir, ".codex", "agents", "architecture-reviewer.toml"),
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".codex", "agents", "architecture-reviewer.toml"),
+      ),
+    ).toContainEqual([
       expect.stringContaining("[[skills.config]]"),
-    );
-    expectAtomicWrite(
-      join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      ),
+    ).toContainEqual([
       expect.stringContaining("execution-protocols/codex.md"),
-    );
-    expectAtomicWrite(
-      join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      ),
+    ).toContainEqual([
       expect.stringContaining('model = "gpt-5.6-terra"'),
-    );
-    expectAtomicWrite(
-      join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
+    expect(
+      atomicWritesTo(
+        join(mockTargetDir, ".codex", "agents", "tf-infra-engineer.toml"),
+      ),
+    ).toContainEqual([
       expect.stringContaining('model_reasoning_effort = "high"'),
-    );
+      expect.objectContaining({ encoding: "utf-8" }),
+    ]);
   });
 });
 

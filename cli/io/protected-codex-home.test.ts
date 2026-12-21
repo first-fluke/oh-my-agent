@@ -33,8 +33,9 @@ function nativeHome(config = 'model = "selected-model"\n') {
 const noFileSymlinks = process.platform === "win32";
 
 describe("protected Codex native config home", () => {
-  it.skipIf(noFileSymlinks).each([undefined, "file"])(
+  it.each([undefined, "file"])(
     "references native config and %s file storage in a private per-call home",
+    { skip: noFileSymlinks },
     (store) => {
       const source = nativeHome(
         'model = "selected-model"\nmodel_provider = "native-provider"\n' +
@@ -87,24 +88,23 @@ describe("protected Codex native config home", () => {
     );
   });
 
-  it.skipIf(noFileSymlinks)(
-    "stages only the Codex profile and keeps the prompt and model request intact",
-    () => {
-      const source = nativeHome();
-      const invocation = {
-        command: "node",
-        args: ["constant bridge"],
-        env: { CODEX_HOME: source },
-        protectedProfile: "codex-app-server-text-v1",
-        input: '{"model":"selected-model","prompt":"literal text"}',
-      };
-      const prepared = prepareProtectedTextWorkspace(invocation);
-      roots.push(prepared.invocation.env.CODEX_HOME as string);
-      expect(prepared.invocation.input).toBe(invocation.input);
-      expect(prepared.invocation.env.CODEX_HOME).not.toBe(source);
-      prepared.cleanup();
-      const claude = { ...invocation, protectedProfile: "claude-text-v1" };
-      expect(prepareProtectedTextWorkspace(claude).invocation).toBe(claude);
-    },
-  );
+  it("stages only the Codex profile and keeps the prompt and model request intact", {
+    skip: noFileSymlinks,
+  }, () => {
+    const source = nativeHome();
+    const invocation = {
+      command: "node",
+      args: ["constant bridge"],
+      env: { CODEX_HOME: source },
+      protectedProfile: "codex-app-server-text-v1",
+      input: '{"model":"selected-model","prompt":"literal text"}',
+    };
+    const prepared = prepareProtectedTextWorkspace(invocation);
+    roots.push(prepared.invocation.env.CODEX_HOME as string);
+    expect(prepared.invocation.input).toBe(invocation.input);
+    expect(prepared.invocation.env.CODEX_HOME).not.toBe(source);
+    prepared.cleanup();
+    const claude = { ...invocation, protectedProfile: "claude-text-v1" };
+    expect(prepareProtectedTextWorkspace(claude).invocation).toBe(claude);
+  });
 });

@@ -17,7 +17,7 @@ import {
 /** The agy argv an ACP-driver invocation carries (`… agent:acp <agy> …`). */
 function agyArgv(args: string[]): string[] {
   const index = args.indexOf("agent:acp");
-  expect(index).toBeGreaterThanOrEqual(0);
+  if (index < 0) throw new Error(`no agent:acp in ${args.join(" ")}`);
   return args.slice(index + 1);
 }
 

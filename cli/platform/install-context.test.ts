@@ -223,22 +223,20 @@ describe("install-context", () => {
 
     // The deny-list holds POSIX system paths; subpaths are matched with the
     // host separator, and "/etc/foo" is not a system path on Windows.
-    it.skipIf(process.platform === "win32")(
-      "rejects /etc/foo (subpath) with 'forbidden'",
-      () => {
-        // Defense-in-depth: subpaths of forbidden prefixes also rejected
-        // pre-realpath, regardless of whether the path exists.
-        expect(() => validateOmaHome("/etc/foo")).toThrow(/forbidden/);
-      },
-    );
+    it("rejects /etc/foo (subpath) with 'forbidden'", {
+      skip: process.platform === "win32",
+    }, () => {
+      // Defense-in-depth: subpaths of forbidden prefixes also rejected
+      // pre-realpath, regardless of whether the path exists.
+      expect(() => validateOmaHome("/etc/foo")).toThrow(/forbidden/);
+    });
 
-    it.skipIf(process.platform === "win32")(
-      "rejects subpaths like /usr/local with 'forbidden'",
-      () => {
-        // /usr/local resolves to itself on both macOS and Linux — deny-list fires
-        expect(() => validateOmaHome("/usr/local")).toThrow(/forbidden/);
-      },
-    );
+    it("rejects subpaths like /usr/local with 'forbidden'", {
+      skip: process.platform === "win32",
+    }, () => {
+      // /usr/local resolves to itself on both macOS and Linux — deny-list fires
+      expect(() => validateOmaHome("/usr/local")).toThrow(/forbidden/);
+    });
 
     it("accepts a new absolute home under a writable existing ancestor", () => {
       const nonExistent = path.join(makeTmpDir(), "new", "oma-home");
@@ -246,16 +244,15 @@ describe("install-context", () => {
       expect(fs.existsSync(nonExistent)).toBe(false);
     });
 
-    it.skipIf(process.platform === "win32")(
-      "rejects a new home reached through a system-directory symlink",
-      () => {
-        const dir = makeTmpDir();
-        fs.symlinkSync("/usr", path.join(dir, "system"), "dir");
-        expect(() =>
-          validateOmaHome(path.join(dir, "system", "new-oma-home")),
-        ).toThrow(/forbidden/);
-      },
-    );
+    it("rejects a new home reached through a system-directory symlink", {
+      skip: process.platform === "win32",
+    }, () => {
+      const dir = makeTmpDir();
+      fs.symlinkSync("/usr", path.join(dir, "system"), "dir");
+      expect(() =>
+        validateOmaHome(path.join(dir, "system", "new-oma-home")),
+      ).toThrow(/forbidden/);
+    });
 
     it("rejects a new home whose nearest ancestor is a file", () => {
       const file = path.join(makeTmpDir(), "file");
@@ -265,19 +262,18 @@ describe("install-context", () => {
       );
     });
 
-    it.skipIf(process.platform === "win32")(
-      "rejects readonly path with 'not writable' (skip on Windows)",
-      () => {
-        const dir = makeTmpDir();
-        fs.chmodSync(dir, 0o444);
-        try {
-          expect(() => validateOmaHome(dir)).toThrow(/not writable/);
-        } finally {
-          // Restore permissions so cleanup can delete it
-          fs.chmodSync(dir, 0o755);
-        }
-      },
-    );
+    it("rejects readonly path with 'not writable' (skip on Windows)", {
+      skip: process.platform === "win32",
+    }, () => {
+      const dir = makeTmpDir();
+      fs.chmodSync(dir, 0o444);
+      try {
+        expect(() => validateOmaHome(dir)).toThrow(/not writable/);
+      } finally {
+        // Restore permissions so cleanup can delete it
+        fs.chmodSync(dir, 0o755);
+      }
+    });
   });
 });
 

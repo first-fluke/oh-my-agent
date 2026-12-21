@@ -166,42 +166,40 @@ describe("VideoCompositor", () => {
   //
   // This is opt-in because it needs a cloned, installed MPT checkout. A failed
   // setup/render is an error with diagnostics; placeholders are mock-only.
-  const mptE2e = process.env.OMA_VIDEO_MPT_E2E === "1" ? it : it.skip;
-  mptE2e(
-    "exercises the real mpt branch end-to-end when toolchain + checkout are present",
-    async () => {
-      delete process.env.OMA_VIDEO_MOCK;
-      const ffmpeg = (await binaryAvailable("ffmpeg", ["-version"])).ok;
-      const project = getMptProjectStatus();
-      const mptSpec: RenderSpec = { ...SPEC, compositor: "mpt" };
-      // The MPT driver reads narration from the run dir's script.json; provide a
-      // minimal one so the real branch has a non-empty script.
-      writeFileSync(
-        path.join(tmp, "script.json"),
-        JSON.stringify({
-          scenes: [
-            { narration: "Ocean waves at dusk." },
-            { narration: "A calm horizon meets the sea." },
-          ],
-        }),
-        "utf8",
-      );
-      writeFileSync(
-        path.join(tmp, "render-spec.json"),
-        JSON.stringify(mptSpec),
-        "utf8",
-      );
-      const artifact = await new VideoCompositor("mpt").render(mptSpec);
+  it("exercises the real mpt branch end-to-end when toolchain + checkout are present", {
+    skip: process.env.OMA_VIDEO_MPT_E2E !== "1",
+    timeout: 600_000,
+  }, async () => {
+    delete process.env.OMA_VIDEO_MOCK;
+    const ffmpeg = (await binaryAvailable("ffmpeg", ["-version"])).ok;
+    const project = getMptProjectStatus();
+    const mptSpec: RenderSpec = { ...SPEC, compositor: "mpt" };
+    // The MPT driver reads narration from the run dir's script.json; provide a
+    // minimal one so the real branch has a non-empty script.
+    writeFileSync(
+      path.join(tmp, "script.json"),
+      JSON.stringify({
+        scenes: [
+          { narration: "Ocean waves at dusk." },
+          { narration: "A calm horizon meets the sea." },
+        ],
+      }),
+      "utf8",
+    );
+    writeFileSync(
+      path.join(tmp, "render-spec.json"),
+      JSON.stringify(mptSpec),
+      "utf8",
+    );
+    const artifact = await new VideoCompositor("mpt").render(mptSpec);
 
-      if (!(ffmpeg && project.installed)) return;
+    if (!(ffmpeg && project.installed)) return;
 
-      const outPath = path.join(tmp, artifact.path);
-      expect(artifact.pathTaken).toBe("real");
-      expect(statSync(outPath).size).toBeGreaterThan(1000);
-      const head = readFileSync(outPath).subarray(4, 8).toString("ascii");
-      expect(head).toBe("ftyp"); // ISO Media / MP4 box signature
-      expect(artifact.durationSec).toBeGreaterThan(0);
-    },
-    600_000,
-  );
+    const outPath = path.join(tmp, artifact.path);
+    expect(artifact.pathTaken).toBe("real");
+    expect(statSync(outPath).size).toBeGreaterThan(1000);
+    const head = readFileSync(outPath).subarray(4, 8).toString("ascii");
+    expect(head).toBe("ftyp"); // ISO Media / MP4 box signature
+    expect(artifact.durationSec).toBeGreaterThan(0);
+  });
 });

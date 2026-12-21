@@ -112,24 +112,23 @@ describe("shared daemon registry", () => {
   });
 
   // Windows can reject replacing a file that a reader still has open.
-  it.skipIf(process.platform === "win32")(
-    "publishes a new snapshot while an open reader retains the previous one",
-    () => {
-      const { before, after } = registrySnapshots();
-      const path = daemonRegistryPath();
-      mkdirSync(omaStateDir(), { recursive: true });
-      writeFileSync(path, JSON.stringify(before), { mode: 0o600 });
-      const reader = openSync(path, "r");
-      try {
-        writeRegistry(after);
-        expect(JSON.parse(readFileSync(reader, "utf8"))).toEqual(before);
-        expect(readRegistry()).toEqual(after);
-        expect(statSync(path).mode & 0o777).toBe(0o600);
-      } finally {
-        closeSync(reader);
-      }
-    },
-  );
+  it("publishes a new snapshot while an open reader retains the previous one", {
+    skip: process.platform === "win32",
+  }, () => {
+    const { before, after } = registrySnapshots();
+    const path = daemonRegistryPath();
+    mkdirSync(omaStateDir(), { recursive: true });
+    writeFileSync(path, JSON.stringify(before), { mode: 0o600 });
+    const reader = openSync(path, "r");
+    try {
+      writeRegistry(after);
+      expect(JSON.parse(readFileSync(reader, "utf8"))).toEqual(before);
+      expect(readRegistry()).toEqual(after);
+      expect(statSync(path).mode & 0o777).toBe(0o600);
+    } finally {
+      closeSync(reader);
+    }
+  });
 });
 
 describe("omaStateDir", () => {
@@ -1614,19 +1613,18 @@ describe("parseWindowsDaemons", () => {
 });
 
 describe("listRunningDaemons", () => {
-  it.runIf(process.platform === "win32")(
-    "sees daemons through Win32_Process on Windows",
-    () => {
-      // Regression: the scan used `ps -axo`, which Windows lacks, so it was
-      // always empty and replacing a stale-runtime daemon failed with
-      // "Cannot verify stale Serena process identity".
-      const parsed = parseWindowsDaemons(
-        `4242 1 serena start-mcp-server --transport streamable-http --port 12345 --project C:\\p --context oma`,
-      );
-      expect(parsed).toHaveLength(1);
-      expect(Array.isArray(listRunningDaemons("win32"))).toBe(true);
-    },
-  );
+  it("sees daemons through Win32_Process on Windows", {
+    skip: process.platform !== "win32",
+  }, () => {
+    // Regression: the scan used `ps -axo`, which Windows lacks, so it was
+    // always empty and replacing a stale-runtime daemon failed with
+    // "Cannot verify stale Serena process identity".
+    const parsed = parseWindowsDaemons(
+      `4242 1 serena start-mcp-server --transport streamable-http --port 12345 --project C:\\p --context oma`,
+    );
+    expect(parsed).toHaveLength(1);
+    expect(Array.isArray(listRunningDaemons("win32"))).toBe(true);
+  });
 });
 
 describe("ensureSerenaDaemon — stale runtime on Windows", () => {

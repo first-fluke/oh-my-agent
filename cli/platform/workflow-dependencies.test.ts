@@ -297,27 +297,26 @@ describe("workflow selective-install requirements", () => {
   });
 
   // The fixture itself is a file symlink (needs privilege on Windows).
-  it.skipIf(!canCreateFileSymlink())(
-    "removes legacy generated links but preserves links to unrelated files",
-    () => {
-      const f = fixture();
-      f.write(".agents/skills/custom/SKILL.md", "<!-- oma:generated -->\n");
-      mkdirSync(join(f.root, ".claude/skills"), { recursive: true });
-      symlinkSync(
-        join(f.root, ".agents/skills/custom"),
-        join(f.root, ".claude/skills/custom"),
-      );
-      f.write("private/SKILL.md", "Private skill\n");
-      mkdirSync(join(f.root, ".codex/skills/custom"), { recursive: true });
-      symlinkSync(
-        join(f.root, "private/SKILL.md"),
-        join(f.root, ".codex/skills/custom/SKILL.md"),
-      );
-      createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
-      expect(existsSync(join(f.root, ".claude/skills/custom"))).toBe(false);
-      expect(
-        readFileSync(join(f.root, ".codex/skills/custom/SKILL.md"), "utf8"),
-      ).toBe("Private skill\n");
-    },
-  );
+  it("removes legacy generated links but preserves links to unrelated files", {
+    skip: !canCreateFileSymlink(),
+  }, () => {
+    const f = fixture();
+    f.write(".agents/skills/custom/SKILL.md", "<!-- oma:generated -->\n");
+    mkdirSync(join(f.root, ".claude/skills"), { recursive: true });
+    symlinkSync(
+      join(f.root, ".agents/skills/custom"),
+      join(f.root, ".claude/skills/custom"),
+    );
+    f.write("private/SKILL.md", "Private skill\n");
+    mkdirSync(join(f.root, ".codex/skills/custom"), { recursive: true });
+    symlinkSync(
+      join(f.root, "private/SKILL.md"),
+      join(f.root, ".codex/skills/custom/SKILL.md"),
+    );
+    createVendorWorkflowSymlinks(f.root, ["claude", "codex"], ["custom"]);
+    expect(existsSync(join(f.root, ".claude/skills/custom"))).toBe(false);
+    expect(
+      readFileSync(join(f.root, ".codex/skills/custom/SKILL.md"), "utf8"),
+    ).toBe("Private skill\n");
+  });
 });

@@ -8,7 +8,6 @@ import type { DispatchPlan } from "./types.js";
 
 function argumentAt(args: string[], index: number): string {
   const value = args[index];
-  expect(value).toBeDefined();
   if (value === undefined)
     throw new Error(`Missing invocation argument ${index}`);
   return value;

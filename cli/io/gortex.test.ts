@@ -37,7 +37,7 @@ type Handlers = {
 /** Route mocked `gortex` invocations by subcommand. */
 function stubGortex(handlers: Handlers) {
   mockExecFileSync.mockImplementation((cmd: string, args: string[]) => {
-    expect(cmd).toBe("gortex");
+    if (cmd !== "gortex") throw new Error(`unexpected command ${cmd}`);
     const [head, ...rest] = args;
     if (head === "version") return handlers.version?.() ?? "gortex v0.64.1";
     if (head === "repos") return must(handlers.repos, args)();

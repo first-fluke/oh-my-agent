@@ -60,14 +60,23 @@ describe.skipIf(pythonCommands().length === 0)(
       writeFileSync(file, `${lines.join("\n")}\n`);
     }
 
-    function scan(lines: string[], path = "tests/test_sample.py"): string[] {
-      write(path, lines);
-      const result = analyzePythonTests(workspace, [path]);
-      expect(result.unchecked).toEqual([]);
-      expect(result.checked).toEqual([path]);
-      return result.findings.map(
-        (finding) => `${finding.line}:${finding.code}:${finding.test}`,
-      );
+    const samplePath = "tests/test_sample.py";
+
+    function scan(lines: string[]) {
+      write(samplePath, lines);
+      const result = analyzePythonTests(workspace, [samplePath]);
+      return {
+        checked: result.checked,
+        unchecked: result.unchecked,
+        findings: result.findings.map(
+          (finding) => `${finding.line}:${finding.code}:${finding.test}`,
+        ),
+      };
+    }
+
+    // The sample file must parse and be checked; only the findings vary per test.
+    function scanned(findings: string[]) {
+      return { checked: [samplePath], unchecked: [], findings };
     }
 
     it("TS001 reports a test without any assertion", () => {
@@ -84,7 +93,9 @@ describe.skipIf(pythonCommands().length === 0)(
           "    def test_not_collected(self):",
           "        run()",
         ]),
-      ).toEqual(["1:TS001:test_runs", "5:TS001:ServiceTests.test_method"]);
+      ).toEqual(
+        scanned(["1:TS001:test_runs", "5:TS001:ServiceTests.test_method"]),
+      );
     });
 
     it("TS001 accepts assertions in every supported form", () => {
@@ -111,7 +122,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "    def test_method(self):",
           "        self.assertEqual(run(), 1)",
         ]),
-      ).toEqual([]);
+      ).toEqual(scanned([]));
     });
 
     it("TS001 accepts a smoke test named, documented or commented as one", () => {
@@ -127,7 +138,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "def test_commented():",
           "    run()  # no exception expected",
         ]),
-      ).toEqual([]);
+      ).toEqual(scanned([]));
     });
 
     it("TS001 follows asserting helpers, local and imported", () => {
@@ -158,7 +169,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "def test_plain_function():",
           "    build(run())",
         ]),
-      ).toEqual(["16:TS001:test_plain_function"]);
+      ).toEqual(scanned(["16:TS001:test_plain_function"]));
     });
 
     it("TS002 reports assertions that only run inside a branch or loop", () => {
@@ -187,7 +198,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "    for item in items:",
           "        assert item.ok",
         ]),
-      ).toEqual(["1:TS002:test_loop", "5:TS002:test_branch"]);
+      ).toEqual(scanned(["1:TS002:test_loop", "5:TS002:test_branch"]));
     });
 
     it("TS003 reports a swallowed exception", () => {
@@ -220,7 +231,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "        caught = exc",
           "    assert caught is not None",
         ]),
-      ).toEqual(["4:TS003:test_swallowed", "9:TS003:test_suppress"]);
+      ).toEqual(scanned(["4:TS003:test_swallowed", "9:TS003:test_suppress"]));
     });
 
     it("TS004 reports tests that never run or cannot fail", () => {
@@ -251,12 +262,14 @@ describe.skipIf(pythonCommands().length === 0)(
           "    def test_method(self):",
           "        self.assertTrue(run())",
         ]),
-      ).toEqual([
-        "1:TS004:test_skipped",
-        "5:TS004:test_skipif_constant",
-        "9:TS004:test_xfail",
-        "22:TS004:ServiceTests.test_method",
-      ]);
+      ).toEqual(
+        scanned([
+          "1:TS004:test_skipped",
+          "5:TS004:test_skipif_constant",
+          "9:TS004:test_xfail",
+          "22:TS004:ServiceTests.test_method",
+        ]),
+      );
     });
 
     it("TS004 accepts a bare xfail when the project makes xfail strict", () => {
@@ -266,7 +279,7 @@ describe.skipIf(pythonCommands().length === 0)(
       ]);
       expect(
         scan(["@pytest.mark.xfail", "def test_xfail():", "    assert run()"]),
-      ).toEqual([]);
+      ).toEqual(scanned([]));
     });
 
     it("TS005 reports assertions no production value reaches", () => {
@@ -297,12 +310,14 @@ describe.skipIf(pythonCommands().length === 0)(
           "    run(mock)",
           "    assert mock.call_count == 1",
         ]),
-      ).toEqual([
-        "3:TS005:test_literal",
-        "8:TS005:test_mock_echo",
-        "12:TS005:test_self_compare",
-        "15:TS005:test_constant",
-      ]);
+      ).toEqual(
+        scanned([
+          "3:TS005:test_literal",
+          "8:TS005:test_mock_echo",
+          "12:TS005:test_self_compare",
+          "15:TS005:test_constant",
+        ]),
+      );
     });
 
     it("honors an ignore pragma on the reported line or the def line", () => {
@@ -317,7 +332,7 @@ describe.skipIf(pythonCommands().length === 0)(
           "def test_other_code():  # test-smell: ignore[TS002] wrong code",
           "    run()",
         ]),
-      ).toEqual(["7:TS001:test_other_code"]);
+      ).toEqual(scanned(["7:TS001:test_other_code"]));
     });
 
     it("reports an unparsable file as unchecked and keeps checking the rest", () => {
@@ -339,9 +354,9 @@ describe.skipIf(pythonCommands().length === 0)(
       // A workspace file named like a standard-library module must not shadow it.
       write("ast.py", ["raise SystemExit('workspace code was executed')"]);
       write("json.py", ["raise SystemExit('workspace code was executed')"]);
-      expect(scan(["def test_runs():", "    run()"])).toEqual([
-        "1:TS001:test_runs",
-      ]);
+      expect(scan(["def test_runs():", "    run()"])).toEqual(
+        scanned(["1:TS001:test_runs"]),
+      );
     });
   },
 );

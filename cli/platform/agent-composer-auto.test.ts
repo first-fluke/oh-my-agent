@@ -47,33 +47,37 @@ describe("native agent configuration with auto", () => {
     rmSync(target, { recursive: true, force: true });
   });
 
-  function generate(config: string): string {
+  function generate(config: string): { installed: number; output: string } {
     writeFileSync(join(target, ".agents", "oma-config.yaml"), config);
-    expect(installVendorAgents(source, target, "codex")).toBe(1);
-    return readFileSync(
+    const installed = installVendorAgents(source, target, "codex");
+    const output = readFileSync(
       join(target, ".codex", "agents", "backend-engineer.toml"),
       "utf8",
     );
+    return { installed, output };
   }
 
   it("keeps vendor agent definitions when no model is explicitly overridden", () => {
-    const output = generate("model_preset: auto\n");
+    const { installed, output } = generate("model_preset: auto\n");
+    expect(installed).toBe(1);
     expect(output).toContain('model = "vendor-model"');
     expect(output).toContain('model_reasoning_effort = "medium"');
   });
 
   it("applies the installed project's same-vendor override over native defaults", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: auto\nagents:\n  backend:\n    model: openai/gpt-5.5\n    effort: high\n",
     );
+    expect(installed).toBe(1);
     expect(output).toContain('model = "gpt-5.5"');
     expect(output).toContain('model_reasoning_effort = "high"');
   });
 
   it("keeps cross-vendor model overrides out of incompatible native files", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: auto\nagents:\n  backend:\n    model: anthropic/claude-sonnet-4-6\n",
     );
+    expect(installed).toBe(1);
     expect(output).toContain('model = "vendor-model"');
     expect(output).not.toContain("claude-sonnet");
   });
@@ -132,56 +136,65 @@ describe("native agent configuration with a pinned preset", () => {
     config: string,
     vendor: "codex" | "claude",
     file: string,
-  ): string {
+  ): { installed: number; output: string } {
     writeFileSync(join(target, ".agents", "oma-config.yaml"), config);
-    expect(installVendorAgents(source, target, vendor)).toBe(2);
-    return readFileSync(join(target, `.${vendor}`, "agents", file), "utf8");
+    const installed = installVendorAgents(source, target, vendor);
+    const output = readFileSync(
+      join(target, `.${vendor}`, "agents", file),
+      "utf8",
+    );
+    return { installed, output };
   }
 
   it("pins the preset's routed Codex model and effort instead of the variant default", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: codex\n",
       "codex",
       "backend-engineer.toml",
     );
+    expect(installed).toBe(2);
     expect(output).toContain('model = "gpt-6.1-terra"');
     expect(output).toContain('model_reasoning_effort = "high"');
   });
 
   it("applies an agents override on top of the preset", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: codex\nagents:\n  backend:\n    model: openai/gpt-6-luna\n    effort: low\n",
       "codex",
       "backend-engineer.toml",
     );
+    expect(installed).toBe(2);
     expect(output).toContain('model = "gpt-6-luna"');
     expect(output).toContain('model_reasoning_effort = "low"');
   });
 
   it("inherits the parent model for a role the preset routes to another vendor", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: mixed\n",
       "codex",
       "architecture-reviewer.toml",
     );
+    expect(installed).toBe(2);
     expect(output).not.toMatch(/^model = /m);
   });
 
   it("pins the preset's Claude model per role", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: claude\n",
       "claude",
       "architecture-reviewer.md",
     );
+    expect(installed).toBe(2);
     expect(output).toMatch(/^model: claude-opus-5-5$/m);
   });
 
   it("inherits the parent model when the preset cannot be resolved", () => {
-    const output = generate(
+    const { installed, output } = generate(
       "model_preset: missing-preset\n",
       "codex",
       "backend-engineer.toml",
     );
+    expect(installed).toBe(2);
     expect(output).not.toMatch(/^model = /m);
   });
 });

@@ -49,7 +49,7 @@ async function waitForFile(file: string): Promise<void> {
   const until = Date.now() + 5000;
   while (!existsSync(file) && Date.now() < until)
     await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(existsSync(file)).toBe(true);
+  if (!existsSync(file)) throw new Error(`${file} did not appear within 5s`);
 }
 
 async function startTree(exitOnTerm = false): Promise<{
@@ -84,7 +84,6 @@ async function startTree(exitOnTerm = false): Promise<{
     generatedPaths: [ready],
     externalResources: [{ provider: "docker", id: "explicit-container-id" }],
   });
-  expect(record?.processGroupId).toBe(child.pid);
   if (!record) throw new Error("Fake worker identity unavailable");
   return {
     child,
@@ -97,6 +96,11 @@ async function startTree(exitOnTerm = false): Promise<{
 describe.skipIf(process.platform === "win32")(
   "owned process cancellation",
   () => {
+    it("records the worker as the leader of its own process group", async () => {
+      const { child, record } = await startTree();
+      expect(record.processGroupId).toBe(child.pid);
+    });
+
     it("kills a child and grandchild that ignore TERM while retaining resource evidence", async () => {
       const { record, grandchild, file } = await startTree();
       const stopped = await stopOwnedProcess(record, {

@@ -652,32 +652,29 @@ describe("project runtime migration", () => {
   });
 
   // File symlinks need elevated privileges on Windows.
-  it.skipIf(process.platform === "win32")(
-    "reports conflicts for source symlinks and escaped output references",
-    async () => {
-      const value = receipt();
-      value.output = { path: "../outside.txt", bytes: 1, truncated: false };
-      put("agent-runs", `${firstId}.json`, value);
-      symlinkSync(
-        source("agent-runs", `${firstId}.json`),
-        source("agent-runs", `${secondId}.json`),
-      );
-      const reports = await migrateProjectRuntime({ projectDir: root });
-      expect(
-        reports
-          .filter(
-            (item) =>
-              item.source.includes(firstId) || item.source.includes(secondId),
-          )
-          .every((item) => item.status === "conflict"),
-      ).toBe(true);
-      expect(
-        existsSync(
-          join(runtimeStateDir(root, "agent-runs"), `${firstId}.json`),
-        ),
-      ).toBe(false);
-    },
-  );
+  it("reports conflicts for source symlinks and escaped output references", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const value = receipt();
+    value.output = { path: "../outside.txt", bytes: 1, truncated: false };
+    put("agent-runs", `${firstId}.json`, value);
+    symlinkSync(
+      source("agent-runs", `${firstId}.json`),
+      source("agent-runs", `${secondId}.json`),
+    );
+    const reports = await migrateProjectRuntime({ projectDir: root });
+    expect(
+      reports
+        .filter(
+          (item) =>
+            item.source.includes(firstId) || item.source.includes(secondId),
+        )
+        .every((item) => item.status === "conflict"),
+    ).toBe(true);
+    expect(
+      existsSync(join(runtimeStateDir(root, "agent-runs"), `${firstId}.json`)),
+    ).toBe(false);
+  });
 
   it("rejects symbolic destination ancestors before lock creation", async () => {
     receipt();

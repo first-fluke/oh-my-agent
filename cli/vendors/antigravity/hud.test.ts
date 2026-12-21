@@ -492,8 +492,8 @@ describe("installAntigravityHud", () => {
       const call = (
         fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
       ).mock.calls.find(([p]) => p === PROJECT_HOOKS_JSON);
-      expect(call).toBeDefined();
-      return JSON.parse(call?.[1] as string);
+      if (!call) throw new Error(`${PROJECT_HOOKS_JSON} was not written`);
+      return JSON.parse(call[1] as string);
     }
 
     it("merges into .agents/hooks.json — user hooks survive, stale oma-* swept", () => {

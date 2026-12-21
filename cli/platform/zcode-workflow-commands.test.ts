@@ -87,24 +87,23 @@ describe("installZcodeWorkflowCommands", () => {
   });
 
   // The fixture itself is a file symlink (needs privilege on Windows).
-  it.skipIf(!canCreateFileSymlink())(
-    "prunes stale oma-owned command links whose workflow was removed",
-    () => {
-      const root = mkTemp("oma-zcode-");
-      setupWorkflows(root, { debug: "---\ndescription: Bug\n---\n" });
-      // Seed a stale link pointing at a now-removed workflow.
-      const commandsDir = join(root, ".zcode", "commands");
-      mkdirSync(commandsDir, { recursive: true });
-      const workflowsDir = resolve(root, ".agents", "workflows");
-      const staleLink = join(commandsDir, "ralph.md");
-      symlinkSync(join(workflowsDir, "ralph.md"), staleLink);
+  it("prunes stale oma-owned command links whose workflow was removed", {
+    skip: !canCreateFileSymlink(),
+  }, () => {
+    const root = mkTemp("oma-zcode-");
+    setupWorkflows(root, { debug: "---\ndescription: Bug\n---\n" });
+    // Seed a stale link pointing at a now-removed workflow.
+    const commandsDir = join(root, ".zcode", "commands");
+    mkdirSync(commandsDir, { recursive: true });
+    const workflowsDir = resolve(root, ".agents", "workflows");
+    const staleLink = join(commandsDir, "ralph.md");
+    symlinkSync(join(workflowsDir, "ralph.md"), staleLink);
 
-      installZcodeWorkflowCommands(root);
+    installZcodeWorkflowCommands(root);
 
-      expect(existsSync(staleLink)).toBe(false); // pruned (target gone)
-      expectLinkedTo(commandPath(root, "debug"), workflowPath(root, "debug"));
-    },
-  );
+    expect(existsSync(staleLink)).toBe(false); // pruned (target gone)
+    expectLinkedTo(commandPath(root, "debug"), workflowPath(root, "debug"));
+  });
 
   it("prunes a recorded hardlink fallback whose workflow was removed", () => {
     // Unprivileged Windows layout, seeded directly so it runs everywhere.
