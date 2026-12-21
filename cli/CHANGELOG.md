@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.10.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.9.0...cli-v27.10.0) (2026-12-21)
+
+
+### Features
+
+* **skills:** add dart tests to the serena repl test-smell audit ([#1225](https://github.com/first-fluke/oh-my-agent/issues/1225)) ([9c5a2cb](https://github.com/first-fluke/oh-my-agent/commit/9c5a2cb0ae2c773d0a9136094ce8f94efffb6f45))
+
 ## [27.9.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.8.1...cli-v27.9.0) (2026-12-21)
 
 
