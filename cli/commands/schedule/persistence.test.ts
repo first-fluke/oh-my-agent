@@ -187,38 +187,35 @@ describe("schedule sync persistence through real scheduler adapters", () => {
     },
   );
 
-  it.skipIf(hostPlatform === "win32")(
-    "retains an existing stable launcher, migrates legacy command syntax and becomes idempotent",
-    async () => {
-      Object.defineProperty(process, "platform", { value: "darwin" });
-      writeManifest({ version: 1, jobs: [job()] });
-      await explicitSync();
-      const before = persisted();
-      fixture.registrations = [];
-      vi.stubEnv("PATH", dirname(process.argv[1] as string));
-      await explicitSync();
-      await explicitSync();
-      expect(fixture.registrations).toEqual([]);
-      const plist = join(
-        fixture.home,
-        "Library",
-        "LaunchAgents",
-        `${job().osJobLabel}.plist`,
-      );
-      writeFileSync(
-        plist,
-        readFileSync(plist, "utf8").replace(
-          /<string>schedule<\/string>\s*<string>run<\/string>/,
-          "<string>schedule:run</string>",
-        ),
-      );
-      await explicitSync();
-      expect(readFileSync(plist, "utf8")).toContain(
-        "<string>schedule</string>",
-      );
-      expect(before).toContain(launcher);
-    },
-  );
+  it("retains an existing stable launcher, migrates legacy command syntax and becomes idempotent", {
+    skip: hostPlatform === "win32",
+  }, async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    writeManifest({ version: 1, jobs: [job()] });
+    await explicitSync();
+    const before = persisted();
+    fixture.registrations = [];
+    vi.stubEnv("PATH", dirname(process.argv[1] as string));
+    await explicitSync();
+    await explicitSync();
+    expect(fixture.registrations).toEqual([]);
+    const plist = join(
+      fixture.home,
+      "Library",
+      "LaunchAgents",
+      `${job().osJobLabel}.plist`,
+    );
+    writeFileSync(
+      plist,
+      readFileSync(plist, "utf8").replace(
+        /<string>schedule<\/string>\s*<string>run<\/string>/,
+        "<string>schedule:run</string>",
+      ),
+    );
+    await explicitSync();
+    expect(readFileSync(plist, "utf8")).toContain("<string>schedule</string>");
+    expect(before).toContain(launcher);
+  });
 
   it.each(platforms)(
     "leaves prior registrations untouched when no stable launcher is available on %s",
@@ -247,43 +244,39 @@ describe("schedule sync persistence through real scheduler adapters", () => {
     },
   );
 
-  it.skipIf(hostPlatform === "win32")(
-    "limits automatic project sync to its workspace while explicit sync remains global",
-    async () => {
-      Object.defineProperty(process, "platform", { value: "darwin" });
-      const own = job();
-      const foreign = job("sch_fixture2", join(scratch, "other-project"));
-      writeManifest({ version: 1, jobs: [own, foreign] });
-      expect((await syncSchedules({ workspace: own.workspace })).synced).toBe(
-        1,
-      );
-      expect(fixture.registrations.flat()).not.toContain(foreign.osJobLabel);
-      await explicitSync();
-      expect(
-        existsSync(
-          join(
-            fixture.home,
-            "Library",
-            "LaunchAgents",
-            `${foreign.osJobLabel}.plist`,
-          ),
+  it("limits automatic project sync to its workspace while explicit sync remains global", {
+    skip: hostPlatform === "win32",
+  }, async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const own = job();
+    const foreign = job("sch_fixture2", join(scratch, "other-project"));
+    writeManifest({ version: 1, jobs: [own, foreign] });
+    expect((await syncSchedules({ workspace: own.workspace })).synced).toBe(1);
+    expect(fixture.registrations.flat()).not.toContain(foreign.osJobLabel);
+    await explicitSync();
+    expect(
+      existsSync(
+        join(
+          fixture.home,
+          "Library",
+          "LaunchAgents",
+          `${foreign.osJobLabel}.plist`,
         ),
-      ).toBe(true);
-    },
-  );
+      ),
+    ).toBe(true);
+  });
 
-  it.skipIf(hostPlatform === "win32")(
-    "preserves legitimate stable source-mode sync when the entrypoint changes",
-    async () => {
-      Object.defineProperty(process, "platform", { value: "darwin" });
-      const own = job();
-      writeManifest({ version: 1, jobs: [own] });
-      process.argv = [runtime, executable(join(scratch, "old", "cli.ts"))];
-      await explicitSync();
-      process.argv = [runtime, executable(join(scratch, "new", "cli.ts"))];
-      expect((await syncSchedules()).resynced).toBe(1);
-      expect(persisted()).toContain(process.argv[1]);
-      expect(expectedScheduleCommand(own.id)).toContain(process.argv[1]);
-    },
-  );
+  it("preserves legitimate stable source-mode sync when the entrypoint changes", {
+    skip: hostPlatform === "win32",
+  }, async () => {
+    Object.defineProperty(process, "platform", { value: "darwin" });
+    const own = job();
+    writeManifest({ version: 1, jobs: [own] });
+    process.argv = [runtime, executable(join(scratch, "old", "cli.ts"))];
+    await explicitSync();
+    process.argv = [runtime, executable(join(scratch, "new", "cli.ts"))];
+    expect((await syncSchedules()).resynced).toBe(1);
+    expect(persisted()).toContain(process.argv[1]);
+    expect(expectedScheduleCommand(own.id)).toContain(process.argv[1]);
+  });
 });

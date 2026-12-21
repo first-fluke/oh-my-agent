@@ -76,8 +76,9 @@ describe("cleanup safety", () => {
 
   // POSIX-only: mocks `ps` identity output and asserts SIGTERM reaping; Windows
   // reads identity through CIM and stops processes with taskkill instead.
-  it.skipIf(process.platform === "win32").each([false, true])(
+  it.each([false, true])(
     "reaps a verified orphan and protects a reused PID (reused=%s)",
+    { skip: process.platform === "win32" },
     async (reused) => {
       const pid = 12345;
       const runner = 23456;

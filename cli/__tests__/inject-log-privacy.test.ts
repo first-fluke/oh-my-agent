@@ -125,31 +125,24 @@ describe("inject-log privacy (D52/D57)", () => {
       expect(path?.endsWith("2026-06-02T20-00-00-000Z.md")).toBe(true);
     });
 
-    it.runIf(isPosix)("creates user-only files and dirs", () => {
+    it("creates user-only files and dirs", { skip: !isPosix }, () => {
       const path = writeInjectLog(projectDir, sid, baseEntry()) as string;
       expect(statSync(path).mode & 0o077).toBe(0);
       expect(statSync(injectLogDir(projectDir, sid)).mode & 0o077).toBe(0);
     });
 
-    it.runIf(isPosix)(
-      "returns null without throwing when the location is unwritable",
-      () => {
-        const sessionRoot = join(
-          projectDir,
-          ".agents",
-          "state",
-          "sessions",
-          sid,
-        );
-        mkdirSync(sessionRoot, { recursive: true });
-        chmodSync(sessionRoot, 0o400);
-        try {
-          expect(writeInjectLog(projectDir, sid, baseEntry())).toBeNull();
-        } finally {
-          chmodSync(sessionRoot, 0o700);
-        }
-      },
-    );
+    it("returns null without throwing when the location is unwritable", {
+      skip: !isPosix,
+    }, () => {
+      const sessionRoot = join(projectDir, ".agents", "state", "sessions", sid);
+      mkdirSync(sessionRoot, { recursive: true });
+      chmodSync(sessionRoot, 0o400);
+      try {
+        expect(writeInjectLog(projectDir, sid, baseEntry())).toBeNull();
+      } finally {
+        chmodSync(sessionRoot, 0o700);
+      }
+    });
   });
 
   describe("session summary never includes inject logs (D57)", () => {

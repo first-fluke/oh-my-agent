@@ -181,7 +181,9 @@ function connectionRefused(): Error {
 /** Start the bridge on the shared-daemon path and complete the handshake. */
 async function startBridge(): Promise<void> {
   void bridge(undefined, { cwd: projectDir, context: "oma" }).catch(() => {});
-  await vi.waitFor(() => expect(stdinHandler).not.toBeNull());
+  await vi.waitFor(() => {
+    if (stdinHandler === null) throw new Error("bridge has not read stdin yet");
+  });
   send(INITIALIZE);
   reply(
     lastPost(),

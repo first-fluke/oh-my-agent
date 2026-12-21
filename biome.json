@@ -73,7 +73,6 @@
       "linter": {
         "rules": {
           "suspicious": {
-            "noMisplacedAssertion": "warn",
             "noConditionalExpect": "warn"
           }
         }

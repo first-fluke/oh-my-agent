@@ -42,19 +42,18 @@ describe("verification process evidence", () => {
     );
   });
 
-  it.skipIf(process.platform === "win32")(
-    "does not accept success text from a terminated command",
-    () => {
-      const result = runCheckCommand(
-        process.execPath,
-        ["-e", 'console.log("passed"); process.kill(process.pid, "SIGTERM");'],
-        process.cwd(),
-      );
-      expect(result.signal).toBe("SIGTERM");
-      expect(result.exitCode).toBeNull();
-      expect(checkCommandResult("Tests", result, "Pass", "Fail").status).toBe(
-        "fail",
-      );
-    },
-  );
+  it("does not accept success text from a terminated command", {
+    skip: process.platform === "win32",
+  }, () => {
+    const result = runCheckCommand(
+      process.execPath,
+      ["-e", 'console.log("passed"); process.kill(process.pid, "SIGTERM");'],
+      process.cwd(),
+    );
+    expect(result.signal).toBe("SIGTERM");
+    expect(result.exitCode).toBeNull();
+    expect(checkCommandResult("Tests", result, "Pass", "Fail").status).toBe(
+      "fail",
+    );
+  });
 });

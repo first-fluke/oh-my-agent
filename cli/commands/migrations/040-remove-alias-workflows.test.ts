@@ -179,23 +179,22 @@ describe("migrateRemoveAliasWorkflows (040) — vendor wrappers", () => {
     expect(existsSync(qwen)).toBe(false);
   });
 
-  it.runIf(process.platform !== "win32")(
-    "removes links that point at the removed workflow or its legacy wrapper",
-    () => {
-      const root = project({});
-      const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
-      mkdirSync(dirname(fileLink), { recursive: true });
-      symlinkSync("../../../.agents/workflows/orchestrate.md", fileLink);
-      const dirLink = join(root, ".codex/skills/ralph");
-      mkdirSync(dirname(dirLink), { recursive: true });
-      symlinkSync("../../.agents/skills/ralph", dirLink);
+  it("removes links that point at the removed workflow or its legacy wrapper", {
+    skip: process.platform === "win32",
+  }, () => {
+    const root = project({});
+    const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
+    mkdirSync(dirname(fileLink), { recursive: true });
+    symlinkSync("../../../.agents/workflows/orchestrate.md", fileLink);
+    const dirLink = join(root, ".codex/skills/ralph");
+    mkdirSync(dirname(dirLink), { recursive: true });
+    symlinkSync("../../.agents/skills/ralph", dirLink);
 
-      expect(migrateRemoveAliasWorkflows.up(root)).toHaveLength(2);
-      expect(present(fileLink)).toBe(false);
-      expect(present(dirname(fileLink))).toBe(false);
-      expect(present(dirLink)).toBe(false);
-    },
-  );
+    expect(migrateRemoveAliasWorkflows.up(root)).toHaveLength(2);
+    expect(present(fileLink)).toBe(false);
+    expect(present(dirname(fileLink))).toBe(false);
+    expect(present(dirLink)).toBe(false);
+  });
 
   it.each([
     [
@@ -262,22 +261,21 @@ describe("migrateRemoveAliasWorkflows (040) — vendor wrappers", () => {
     expect(existsSync(wrapper)).toBe(true);
   });
 
-  it.runIf(process.platform !== "win32")(
-    "keeps links that point somewhere else",
-    () => {
-      const root = project({});
-      write(root, "docs/orchestrate.md", "# mine\n");
-      const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
-      mkdirSync(dirname(fileLink), { recursive: true });
-      symlinkSync("../../../docs/orchestrate.md", fileLink);
-      mkdirSync(join(root, "shared/ralph"), { recursive: true });
-      const dirLink = join(root, ".codex/skills/ralph");
-      mkdirSync(dirname(dirLink), { recursive: true });
-      symlinkSync("../../shared/ralph", dirLink);
+  it("keeps links that point somewhere else", {
+    skip: process.platform === "win32",
+  }, () => {
+    const root = project({});
+    write(root, "docs/orchestrate.md", "# mine\n");
+    const fileLink = join(root, ".claude/skills/orchestrate/SKILL.md");
+    mkdirSync(dirname(fileLink), { recursive: true });
+    symlinkSync("../../../docs/orchestrate.md", fileLink);
+    mkdirSync(join(root, "shared/ralph"), { recursive: true });
+    const dirLink = join(root, ".codex/skills/ralph");
+    mkdirSync(dirname(dirLink), { recursive: true });
+    symlinkSync("../../shared/ralph", dirLink);
 
-      expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
-      expect(present(fileLink)).toBe(true);
-      expect(present(dirLink)).toBe(true);
-    },
-  );
+    expect(migrateRemoveAliasWorkflows.up(root)).toEqual([]);
+    expect(present(fileLink)).toBe(true);
+    expect(present(dirLink)).toBe(true);
+  });
 });

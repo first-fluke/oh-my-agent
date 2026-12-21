@@ -75,9 +75,14 @@ describe("installed standalone semantic delivery", () => {
   });
 
   afterEach(() => {
-    expect(coreFingerprint()).toBe(initialCore);
+    // Failing a hook fails the test that just ran, so a test that touches the
+    // repository's hook sources is reported by name.
+    const core = coreFingerprint();
     vi.unstubAllEnvs();
     rmSync(root, { recursive: true, force: true });
+    if (core !== initialCore) {
+      throw new Error("the test modified the repository's .agents/hooks/core");
+    }
   });
 
   function configure(provider: "agentmemory" | "none" | "honcho") {
@@ -108,21 +113,10 @@ describe("installed standalone semantic delivery", () => {
     );
     const agy = join(root, "home/.gemini/antigravity-cli");
     mkdirSync(agy, { recursive: true });
-    const result = installAntigravityHud(root);
-    expect(result.installed).toBe(true);
-    const hooks = join(agy, "hooks");
-    const doc = JSON.parse(
-      readFileSync(join(root, ".agents/hooks.json"), "utf8"),
-    );
-    // Project hooks.json is path-free; it runs the same `oma hook script`
-    // dispatch the HOME wrapper invoked below spawns.
-    expect(doc["oma-persistent-mode"].Stop[0].command).toBe(
-      "oma hook script --vendor antigravity --script persistent-mode.ts",
-    );
-    expect(
-      Object.keys(doc).filter((key) => key === "oma-persistent-mode"),
-    ).toHaveLength(1);
-    return hooks;
+    if (!installAntigravityHud(root).installed) {
+      throw new Error("installAntigravityHud did not install the hooks");
+    }
+    return join(agy, "hooks");
   }
 
   function seedEnding() {
@@ -161,137 +155,158 @@ describe("installed standalone semantic delivery", () => {
       encoding: "utf8",
       timeout: 15_000,
     });
-    expect(result.error).toBeUndefined();
-    expect(result.status, result.stderr).toBe(0);
     return result;
   }
 
-  for (const vendor of ["pi", "opencode", "kilo", "antigravity"] as const) {
-    it.runIf(execsShebangLauncher)(
-      `${vendor} writes one L1 event and a destination-bound HOME retry`,
-      () => {
-        configure("agentmemory");
-        const hooks = install(vendor);
-        seedEnding();
-        invoke(hooks);
+  /** The exit fields of an invoke() result; CLEAN_EXIT when the hook succeeded. */
+  function exitOf(result: ReturnType<typeof invoke>) {
+    return { error: result.error, status: result.status };
+  }
+  const CLEAN_EXIT = { error: undefined, status: 0 };
 
-        const ended = readEvents(root, sid).filter(
-          (event) => event.kind === "session.ended",
-        );
-        expect(ended).toHaveLength(1);
-        const path = retryObservePath(root);
-        const { projectId, projectDir } = projectIdentity(root);
-        expect(path).toBe(
-          join(
-            process.env.OMA_STATE_HOME as string,
-            "u/7/projects",
-            projectId,
-            "retry/observe.jsonl",
-          ),
-        );
-        const queue = readFileSync(path, "utf8")
-          .split("\n")
-          .filter(Boolean)
-          .map((line) => JSON.parse(line));
-        expect(queue).toHaveLength(1);
-        expect(queue[0].eventId).toBe(ended[0]?.eventId);
-        expect(queue[0].memoryTarget).toMatchObject({
-          provider: "agentmemory",
-          profile: "7",
-          projectId,
-          projectDir,
-          destination: { endpoint: "http://127.0.0.1:1" },
-        });
-        expect(
-          existsSync(join(root, ".agents/state/retry/observe.jsonl")),
-        ).toBe(false);
-        invoke(hooks);
-        expect(
-          readEvents(root, sid).filter(
-            (event) => event.kind === "session.ended",
-          ),
-        ).toHaveLength(1);
-      },
+  it("antigravity install writes a path-free project Stop hook", {
+    skip: !execsShebangLauncher,
+  }, () => {
+    install("antigravity");
+    const doc = JSON.parse(
+      readFileSync(join(root, ".agents/hooks.json"), "utf8"),
     );
+    // Project hooks.json is path-free; it runs the same `oma hook script`
+    // dispatch the HOME wrapper spawns.
+    expect(doc["oma-persistent-mode"].Stop[0].command).toBe(
+      "oma hook script --vendor antigravity --script persistent-mode.ts",
+    );
+    expect(
+      Object.keys(doc).filter((key) => key === "oma-persistent-mode"),
+    ).toHaveLength(1);
+  });
+
+  for (const vendor of ["pi", "opencode", "kilo", "antigravity"] as const) {
+    it(`${vendor} writes one L1 event and a destination-bound HOME retry`, {
+      skip: !execsShebangLauncher,
+    }, () => {
+      configure("agentmemory");
+      const hooks = install(vendor);
+      seedEnding();
+      const firstStop = invoke(hooks);
+      expect(exitOf(firstStop), firstStop.stderr).toEqual(CLEAN_EXIT);
+
+      const ended = readEvents(root, sid).filter(
+        (event) => event.kind === "session.ended",
+      );
+      expect(ended).toHaveLength(1);
+      const path = retryObservePath(root);
+      const { projectId, projectDir } = projectIdentity(root);
+      expect(path).toBe(
+        join(
+          process.env.OMA_STATE_HOME as string,
+          "u/7/projects",
+          projectId,
+          "retry/observe.jsonl",
+        ),
+      );
+      const queue = readFileSync(path, "utf8")
+        .split("\n")
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+      expect(queue).toHaveLength(1);
+      expect(queue[0].eventId).toBe(ended[0]?.eventId);
+      expect(queue[0].memoryTarget).toMatchObject({
+        provider: "agentmemory",
+        profile: "7",
+        projectId,
+        projectDir,
+        destination: { endpoint: "http://127.0.0.1:1" },
+      });
+      expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
+        false,
+      );
+      const secondStop = invoke(hooks);
+      expect(exitOf(secondStop), secondStop.stderr).toEqual(CLEAN_EXIT);
+      expect(
+        readEvents(root, sid).filter((event) => event.kind === "session.ended"),
+      ).toHaveLength(1);
+    });
   }
 
-  it.runIf(execsShebangLauncher)(
-    "honors explicit none while still recording L1",
-    () => {
-      configure("none");
-      const hooks = install("pi");
-      seedEnding();
-      invoke(hooks);
-      expect(
-        readEvents(root, sid).filter((event) => event.kind === "session.ended"),
-      ).toHaveLength(1);
-      expect(existsSync(retryObservePath(root))).toBe(false);
-      expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
-        false,
-      );
-    },
-  );
+  it("honors explicit none while still recording L1", {
+    skip: !execsShebangLauncher,
+  }, () => {
+    configure("none");
+    const hooks = install("pi");
+    seedEnding();
+    const stop = invoke(hooks);
+    expect(exitOf(stop), stop.stderr).toEqual(CLEAN_EXIT);
+    expect(
+      readEvents(root, sid).filter((event) => event.kind === "session.ended"),
+    ).toHaveLength(1);
+    expect(existsSync(retryObservePath(root))).toBe(false);
+    expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
+      false,
+    );
+  });
 
-  it.runIf(execsShebangLauncher)(
-    "invalid provider config cannot fall back to the core legacy writer",
-    () => {
-      configure("honcho");
-      const hooks = install("opencode");
-      seedEnding();
-      invoke(hooks);
-      expect(
-        readEvents(root, sid).filter((event) => event.kind === "session.ended"),
-      ).toHaveLength(1);
-      expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
-        false,
-      );
-    },
-  );
+  it("invalid provider config cannot fall back to the core legacy writer", {
+    skip: !execsShebangLauncher,
+  }, () => {
+    configure("honcho");
+    const hooks = install("opencode");
+    seedEnding();
+    const stop = invoke(hooks);
+    expect(exitOf(stop), stop.stderr).toEqual(CLEAN_EXIT);
+    expect(
+      readEvents(root, sid).filter((event) => event.kind === "session.ended"),
+    ).toHaveLength(1);
+    expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
+      false,
+    );
+  });
 
-  it.runIf(execsShebangLauncher)(
-    "uses the payload project when the wrapper starts in another directory",
-    () => {
-      configure("agentmemory");
-      const hooks = install("opencode");
-      const elsewhere = join(root, "elsewhere");
-      mkdirSync(elsewhere);
-      seedEnding();
-      invoke(hooks, "persistent-mode.ts", elsewhere);
-      expect(
-        readEvents(root, sid).filter((event) => event.kind === "session.ended"),
-      ).toHaveLength(1);
-      const queue = readFileSync(retryObservePath(root), "utf8").trim();
-      expect(JSON.parse(queue).memoryTarget.projectDir).toBe(
-        projectIdentity(root).projectDir,
-      );
-    },
-  );
+  it("uses the payload project when the wrapper starts in another directory", {
+    skip: !execsShebangLauncher,
+  }, () => {
+    configure("agentmemory");
+    const hooks = install("opencode");
+    const elsewhere = join(root, "elsewhere");
+    mkdirSync(elsewhere);
+    seedEnding();
+    const stop = invoke(hooks, "persistent-mode.ts", elsewhere);
+    expect(exitOf(stop), stop.stderr).toEqual(CLEAN_EXIT);
+    expect(
+      readEvents(root, sid).filter((event) => event.kind === "session.ended"),
+    ).toHaveLength(1);
+    const queue = readFileSync(retryObservePath(root), "utf8").trim();
+    expect(JSON.parse(queue).memoryTarget.projectDir).toBe(
+      projectIdentity(root).projectDir,
+    );
+  });
 
-  it.runIf(execsShebangLauncher)(
-    "keeps Antigravity post-tool recording and Stop enforcement distinct without event fields",
-    () => {
-      configure("none");
-      writeFileSync(
-        join(root, ".agents/oma-config.yaml"),
-        "providers:\n  semantic_memory: none\nrefactor_guard:\n  enabled: true\n  max_lines: 500\n",
-      );
-      const hooks = install("antigravity");
-      mkdirSync(join(root, "src"));
-      const edited = join(root, "src/big.ts");
-      writeFileSync(edited, Array(600).fill("const x = 1;").join("\n"));
-      const payload = { conversationId: vendorSid, workspacePaths: [root] };
-      const recorded = invoke(hooks, "refactor-guard.ts", root, {
-        ...payload,
-        toolCall: { name: "write_to_file", args: { TargetFile: edited } },
-      });
-      expect(JSON.parse(recorded.stdout)).toEqual({});
-      const stopped = invoke(hooks, "refactor-guard.ts", root, payload);
-      expect(JSON.parse(stopped.stdout)).toMatchObject({
-        decision: "continue",
-        reason: expect.stringContaining("big.ts"),
-      });
-    },
-  );
+  it("keeps Antigravity post-tool recording and Stop enforcement distinct without event fields", {
+    skip: !execsShebangLauncher,
+  }, () => {
+    configure("none");
+    writeFileSync(
+      join(root, ".agents/oma-config.yaml"),
+      "providers:\n  semantic_memory: none\nrefactor_guard:\n  enabled: true\n  max_lines: 500\n",
+    );
+    const hooks = install("antigravity");
+    mkdirSync(join(root, "src"));
+    const edited = join(root, "src/big.ts");
+    writeFileSync(edited, Array(600).fill("const x = 1;").join("\n"));
+    const payload = { conversationId: vendorSid, workspacePaths: [root] };
+    const recorded = invoke(hooks, "refactor-guard.ts", root, {
+      ...payload,
+      toolCall: { name: "write_to_file", args: { TargetFile: edited } },
+    });
+    expect(exitOf(recorded), recorded.stderr).toEqual(CLEAN_EXIT);
+    expect(JSON.parse(recorded.stdout)).toEqual({});
+    const stopped = invoke(hooks, "refactor-guard.ts", root, payload);
+    expect(exitOf(stopped), stopped.stderr).toEqual(CLEAN_EXIT);
+    expect(JSON.parse(stopped.stdout)).toMatchObject({
+      decision: "continue",
+      reason: expect.stringContaining("big.ts"),
+    });
+  });
 
   it("rejects arbitrary script paths without executing them", () => {
     configure("none");
@@ -325,6 +340,7 @@ describe("installed standalone semantic delivery", () => {
     seedEnding();
     vi.stubEnv("OMA_BIN", join(root, "missing-cli"));
     const result = invoke(hooks);
+    expect(exitOf(result), result.stderr).toEqual(CLEAN_EXIT);
     expect(result.stderr).toContain("standalone dispatch unavailable");
     expect(
       readEvents(root, sid).filter((event) => event.kind === "session.ended"),

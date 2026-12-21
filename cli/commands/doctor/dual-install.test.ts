@@ -236,27 +236,26 @@ describe("oma installs on PATH", () => {
     return binDir;
   }
 
-  it.skipIf(process.platform === "win32")(
-    "lists distinct installs in PATH order with their versions",
-    () => {
-      const root = makeTempRoot();
-      const stale = installAt(root, "homebrew", "15.0.17");
-      const current = installAt(root, "mise", "15.6.0");
-      const shimDir = join(root, "shims");
-      mkdirSync(shimDir);
-      writeFileSync(join(shimDir, "oma"), "#!/bin/sh\n");
+  it("lists distinct installs in PATH order with their versions", {
+    skip: process.platform === "win32",
+  }, () => {
+    const root = makeTempRoot();
+    const stale = installAt(root, "homebrew", "15.0.17");
+    const current = installAt(root, "mise", "15.6.0");
+    const shimDir = join(root, "shims");
+    mkdirSync(shimDir);
+    writeFileSync(join(shimDir, "oma"), "#!/bin/sh\n");
 
-      const found = findOmaOnPath(
-        [shimDir, stale, current, stale].join(delimiter),
-        "darwin",
-      );
+    const found = findOmaOnPath(
+      [shimDir, stale, current, stale].join(delimiter),
+      "darwin",
+    );
 
-      expect(found).toEqual([
-        { path: join(stale, "oma"), version: "15.0.17", dead: false },
-        { path: join(current, "oma"), version: "15.6.0", dead: false },
-      ]);
-    },
-  );
+    expect(found).toEqual([
+      { path: join(stale, "oma"), version: "15.0.17", dead: false },
+      { path: join(current, "oma"), version: "15.6.0", dead: false },
+    ]);
+  });
 
   it("warns only when the versions on PATH differ", () => {
     expect(

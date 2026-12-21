@@ -258,21 +258,20 @@ describe("pi bridge handlers", () => {
 
   // The installed scm-guard wrapper execs $OMA_BIN, a `#!` launcher here,
   // which Windows cannot exec without a shell.
-  it.skipIf(process.platform === "win32")(
-    "tool_call blocks `git add .env` via the REAL scm-guard script",
-    async () => {
-      // scm-guard.ts is intentionally NOT faked: this verifies the actual
-      // core-script dialect (hookSpecificOutput.permissionDecision) matches the
-      // bridge's extraction, returning pi's { block, reason } shape.
-      const event = { toolName: "bash", input: { command: "git add .env" } };
-      const out = await handlers.tool_call(event);
-      expect(out?.block).toBe(true);
-      expect(out?.reason).toContain(".env");
-      // The blocked command must not fall through to the test-filter rewrite.
-      expect(event.input.command).toBe("git add .env");
-      rmSync(target, { recursive: true, force: true });
-    },
-  );
+  it("tool_call blocks `git add .env` via the REAL scm-guard script", {
+    skip: process.platform === "win32",
+  }, async () => {
+    // scm-guard.ts is intentionally NOT faked: this verifies the actual
+    // core-script dialect (hookSpecificOutput.permissionDecision) matches the
+    // bridge's extraction, returning pi's { block, reason } shape.
+    const event = { toolName: "bash", input: { command: "git add .env" } };
+    const out = await handlers.tool_call(event);
+    expect(out?.block).toBe(true);
+    expect(out?.reason).toContain(".env");
+    // The blocked command must not fall through to the test-filter rewrite.
+    expect(event.input.command).toBe("git add .env");
+    rmSync(target, { recursive: true, force: true });
+  });
 
   it("tool_result forwards a SKILL.md read to skill-route and never alters the result", async () => {
     const capture = join(target, "skill-route-stdin.json");

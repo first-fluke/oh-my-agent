@@ -42,8 +42,9 @@ async function rewrite(command: string): Promise<string> {
     },
     { vendor: "claude", cwd: projectDir },
   );
-  expect(result?.type).toBe("mutate");
-  if (result?.type !== "mutate") throw new Error("command was not rewritten");
+  if (result?.type !== "mutate") {
+    throw new Error(`command was not rewritten: ${JSON.stringify(result)}`);
+  }
   return result.updatedInput.command as string;
 }
 
@@ -56,43 +57,42 @@ function execBash(command: string) {
 }
 
 // The rewrite is Bash-only and never applied on win32 (#618).
-describe.skipIf(process.platform === "win32")(
-  "test-filter rewrite executes under bash",
-  () => {
-    it("keeps working when the command ends with a # comment", async () => {
-      const result = execBash(
-        await rewrite("echo vitest-output # run the vitest suite"),
-      );
-      expect(result.stderr).not.toContain("syntax error");
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain("vitest-output");
-    });
+describe("test-filter rewrite executes under bash", {
+  skip: process.platform === "win32",
+}, () => {
+  it("keeps working when the command ends with a # comment", async () => {
+    const result = execBash(
+      await rewrite("echo vitest-output # run the vitest suite"),
+    );
+    expect(result.stderr).not.toContain("syntax error");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("vitest-output");
+  });
 
-    it("keeps working when the command ends with a heredoc", async () => {
-      const result = execBash(
-        await rewrite("cat <<'EOF'\nvitest heredoc body\nEOF"),
-      );
-      expect(result.stderr).not.toContain("syntax error");
-      expect(result.stderr).not.toContain("here-document");
-      expect(result.status).toBe(0);
-      expect(result.stdout).toContain("vitest heredoc body");
-    });
+  it("keeps working when the command ends with a heredoc", async () => {
+    const result = execBash(
+      await rewrite("cat <<'EOF'\nvitest heredoc body\nEOF"),
+    );
+    expect(result.stderr).not.toContain("syntax error");
+    expect(result.stderr).not.toContain("here-document");
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("vitest heredoc body");
+  });
 
-    it("propagates the test command's own exit code through the filter", async () => {
-      const result = execBash(await rewrite('echo "vitest: 1 failed"; exit 7'));
-      expect(result.status).toBe(7);
-      expect(result.stdout).toContain("1 failed");
-    });
+  it("propagates the test command's own exit code through the filter", async () => {
+    const result = execBash(await rewrite('echo "vitest: 1 failed"; exit 7'));
+    expect(result.status).toBe(7);
+    expect(result.stdout).toContain("1 failed");
+  });
 
-    it("still filters passing lines and keeps failures", async () => {
-      const result = execBash(
-        await rewrite(
-          "printf '%s\\n' ' ✓ passes quietly' 'FAIL src/a.test.ts' # vitest",
-        ),
-      );
-      expect(result.status).toBe(0);
-      expect(result.stdout).not.toContain("passes quietly");
-      expect(result.stdout).toContain("FAIL src/a.test.ts");
-    });
-  },
-);
+  it("still filters passing lines and keeps failures", async () => {
+    const result = execBash(
+      await rewrite(
+        "printf '%s\\n' ' ✓ passes quietly' 'FAIL src/a.test.ts' # vitest",
+      ),
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("passes quietly");
+    expect(result.stdout).toContain("FAIL src/a.test.ts");
+  });
+});

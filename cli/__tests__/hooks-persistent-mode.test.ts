@@ -296,49 +296,48 @@ describe("persistent-mode", () => {
       );
     });
 
-    it.skipIf(process.platform === "win32")(
-      "kills the gate's process group on timeout and records it as a budgeted failure",
-      async () => {
-        vi.stubEnv("OMA_GATE_TIMEOUT_MS", "300");
-        mockFsFor(baseState({ goal: { completion: { gate: "test" } } }));
-        const gate = hangingGate();
-        spawnMock().mockImplementation(() => gate);
-        const killed: Array<[number, unknown]> = [];
-        vi.spyOn(process, "kill").mockImplementation(((
-          pid: number,
-          signal?: string | number,
-        ) => {
-          killed.push([pid, signal]);
-          if (pid === -FAKE_GATE_PID) {
-            setImmediate(() => {
-              gate.emit("exit", null, "SIGKILL");
-              gate.emit("close", null, "SIGKILL");
-            });
-            return true;
-          }
-          throw Object.assign(new Error("no such process"), { code: "ESRCH" });
-        }) as typeof process.kill);
-
-        try {
-          const result = await run(stopInput, ctx);
-
-          // Whole group, not just the package-manager pid.
-          expect(killed[0]).toEqual([-FAKE_GATE_PID, "SIGKILL"]);
-          expect(result?.type).toBe("block");
-          const reason = (result as { reason: string }).reason;
-          expect(reason).toContain("timed out after 0.3s");
-          expect(reason).toContain("Stop-hook gate budget");
-          expect(reason).toContain("`oma goal set --gate lint`");
-          expect(reason).toContain("`oma goal set --gate typecheck`");
-          expect(fs.writeFileSync).toHaveBeenCalledWith(
-            statePath,
-            expect.stringContaining('"reinforcementCount": 1'),
-          );
-        } finally {
-          vi.unstubAllEnvs();
+    it("kills the gate's process group on timeout and records it as a budgeted failure", {
+      skip: process.platform === "win32",
+    }, async () => {
+      vi.stubEnv("OMA_GATE_TIMEOUT_MS", "300");
+      mockFsFor(baseState({ goal: { completion: { gate: "test" } } }));
+      const gate = hangingGate();
+      spawnMock().mockImplementation(() => gate);
+      const killed: Array<[number, unknown]> = [];
+      vi.spyOn(process, "kill").mockImplementation(((
+        pid: number,
+        signal?: string | number,
+      ) => {
+        killed.push([pid, signal]);
+        if (pid === -FAKE_GATE_PID) {
+          setImmediate(() => {
+            gate.emit("exit", null, "SIGKILL");
+            gate.emit("close", null, "SIGKILL");
+          });
+          return true;
         }
-      },
-    );
+        throw Object.assign(new Error("no such process"), { code: "ESRCH" });
+      }) as typeof process.kill);
+
+      try {
+        const result = await run(stopInput, ctx);
+
+        // Whole group, not just the package-manager pid.
+        expect(killed[0]).toEqual([-FAKE_GATE_PID, "SIGKILL"]);
+        expect(result?.type).toBe("block");
+        const reason = (result as { reason: string }).reason;
+        expect(reason).toContain("timed out after 0.3s");
+        expect(reason).toContain("Stop-hook gate budget");
+        expect(reason).toContain("`oma goal set --gate lint`");
+        expect(reason).toContain("`oma goal set --gate typecheck`");
+        expect(fs.writeFileSync).toHaveBeenCalledWith(
+          statePath,
+          expect.stringContaining('"reinforcementCount": 1'),
+        );
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
 
     it("never lets the env override raise the gate budget", async () => {
       const { gateTimeoutMs, GATE_TIMEOUT_MS } = await import(
