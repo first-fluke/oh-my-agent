@@ -16,8 +16,8 @@
     label { display: block; margin: 12px 0 5px; font-weight: 600; }
     button, select, textarea { font: inherit; color: inherit; border: 1px solid var(--border, #52525b); border-radius: 6px; background: var(--secondary, #27272a); }
     button { padding: 8px 10px; cursor: pointer; text-align: left; }
-    button:hover:not(:disabled) { background: var(--accent, #3f3f46); }
     button:disabled { opacity: .5; cursor: default; }
+    button:hover:not(:disabled) { background: var(--accent, #3f3f46); }
     :focus-visible { outline: 2px solid var(--ring, #a5b4fc); outline-offset: 2px; }
     select, textarea { width: 100%; padding: 8px; }
     textarea { resize: vertical; min-height: 160px; }
@@ -108,7 +108,7 @@
     window.addEventListener("message", (event) => {
       if (event.source !== window.parent) return;
       const data = event.data;
-      if (!data || data.type !== "orca-panel-action-result") return;
+      if (data?.type !== "orca-panel-action-result") return;
       const request = pending.get(data.requestId);
       if (!request) return;
       pending.delete(data.requestId);

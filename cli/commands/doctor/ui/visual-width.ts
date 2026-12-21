@@ -1,9 +1,13 @@
 // ── Visual-width helpers (ANSI + emoji aware) ────────────────────────
 
+/** ESC (U+001B), the byte that opens an ANSI escape sequence. */
+const ESC = "\u001b";
+/** SGR sequences such as `ESC[1;32m`: the same match as /\x1b\[[0-9;]*m/g. */
+const ANSI_SGR = new RegExp(`${ESC}\\[[0-9;]*m`, "g");
+
 /** Strip ANSI escape sequences so we measure only visible characters. */
 function stripAnsi(s: string): string {
-  // biome-ignore lint: the regex is intentionally broad to cover all ANSI sequences
-  return s.replace(/\x1b\[[0-9;]*m/g, "");
+  return s.replace(ANSI_SGR, "");
 }
 
 /**

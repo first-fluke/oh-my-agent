@@ -51,7 +51,7 @@ const majorOf = (version: string): string =>
 const MANAGERS: Manager[] = [
   {
     // mise: <root>/installs/node/<x.y.z>[/bin/node]
-    pattern: new RegExp(String.raw`^(.*)/installs/node/${VERSION}(/.*)?$`, "i"),
+    pattern: new RegExp(`^(.*)/installs/node/${VERSION}(/.*)?$`, "i"),
     shims: ({ base }) => `${base}/shims`,
     // Major symlink (`installs/node/26`) that mise maintains.
     root: ({ base, version }) => `${base}/installs/node/${majorOf(version)}`,
@@ -59,17 +59,14 @@ const MANAGERS: Manager[] = [
   {
     // mise npm backend: <root>/installs/npm-oh-my-agent/<x.y.z>/…
     pattern: new RegExp(
-      String.raw`^(.*)/installs/npm-oh-my-agent/${VERSION}(/.*)?$`,
+      `^(.*)/installs/npm-oh-my-agent/${VERSION}(/.*)?$`,
       "i",
     ),
     shims: ({ base }) => `${base}/shims`,
   },
   {
     // asdf: <root>/installs/nodejs/<x.y.z>[/bin/node]
-    pattern: new RegExp(
-      String.raw`^(.*)/installs/nodejs/${VERSION}(/.*)?$`,
-      "i",
-    ),
+    pattern: new RegExp(`^(.*)/installs/nodejs/${VERSION}(/.*)?$`, "i"),
     shims: ({ base }) => `${base}/shims`,
   },
   {
@@ -90,23 +87,20 @@ const MANAGERS: Manager[] = [
   },
   {
     // nvm-windows: <root>/nvm/v<x.y.z>/node.exe; NVM_SYMLINK is the stable dir.
-    pattern: new RegExp(String.raw`^(.*/nvm)/${VERSION}(/.*)?$`, "i"),
+    pattern: new RegExp(`^(.*/nvm)/${VERSION}(/.*)?$`, "i"),
     root: () => "C:/Program Files/nodejs",
   },
   {
     // fnm: <root>/node-versions/v<x.y.z>/installation[/bin/node]
     pattern: new RegExp(
-      String.raw`^(.*)/node-versions/${VERSION}/installation(/.*)?$`,
+      `^(.*)/node-versions/${VERSION}/installation(/.*)?$`,
       "i",
     ),
     root: ({ base }) => `${base}/aliases/default`,
   },
   {
     // volta: <root>/tools/image/node/<x.y.z>[/bin/node]
-    pattern: new RegExp(
-      String.raw`^(.*)/tools/image/node/${VERSION}(/.*)?$`,
-      "i",
-    ),
+    pattern: new RegExp(`^(.*)/tools/image/node/${VERSION}(/.*)?$`, "i"),
     shims: ({ base }) => `${base}/bin`,
   },
   {
@@ -116,10 +110,7 @@ const MANAGERS: Manager[] = [
   },
   {
     // scoop: <root>/apps/nodejs[-lts…]/<x.y.z>[/node.exe]; `current` is a junction.
-    pattern: new RegExp(
-      String.raw`^(.*/apps/nodejs[^/]*)/${VERSION}(/.*)?$`,
-      "i",
-    ),
+    pattern: new RegExp(`^(.*/apps/nodejs[^/]*)/${VERSION}(/.*)?$`, "i"),
     root: ({ base }) => `${base}/current`,
   },
 ];

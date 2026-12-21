@@ -113,8 +113,7 @@
   text-decoration: none;
 }
 
-.taskCard:focus-visible,
-.caseLink:focus-visible {
+.taskCard:focus-visible {
   outline: 3px solid var(--ifm-color-primary);
   outline-offset: 4px;
 }
@@ -162,6 +161,11 @@
 .caseLink {
   flex-shrink: 0;
   font-weight: 600;
+}
+
+.caseLink:focus-visible {
+  outline: 3px solid var(--ifm-color-primary);
+  outline-offset: 4px;
 }
 
 .walkthrough {
