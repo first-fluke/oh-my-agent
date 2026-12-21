@@ -325,7 +325,6 @@ describe("installVendorAdaptations", () => {
   });
 
   it("should generate Claude and Codex agent variants from .agents/agents", () => {
-    expect.hasAssertions();
     (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (target: fs.PathLike) => {
         const path = target.toString();

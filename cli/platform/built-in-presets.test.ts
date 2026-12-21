@@ -127,11 +127,22 @@ describe("BUILT_IN_PRESET_ALIASES", () => {
     expect(Array.isArray(BUILT_IN_PRESET_ALIASES)).toBe(false);
   });
 
-  it("every key in BUILT_IN_PRESET_ALIASES is a string", async () => {
+  // Consumers look an alias up by the raw `model_preset` value, after the
+  // `auto` short-circuit and the `free` provider check, so an alias only works
+  // when it is a lowercase kebab-case slug that neither name shadows.
+  it("every alias key is a reachable lowercase kebab-case model_preset value", async () => {
     const { BUILT_IN_PRESET_ALIASES } = await import("./built-in-presets.js");
+    const { FREE_PROVIDER_NAME } = await import("../utils/free-provider.js");
     const keys = Object.keys(BUILT_IN_PRESET_ALIASES);
     expect(keys.length).toBeGreaterThan(0);
-    expect(keys.filter((key) => typeof key !== "string")).toEqual([]);
+    expect(
+      keys.filter((key) => !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(key)),
+      "alias keys that are not lowercase kebab-case slugs",
+    ).toEqual([]);
+    expect(
+      keys.filter((key) => key === "auto" || key === FREE_PROVIDER_NAME),
+      "alias keys shadowed by the auto preset or the free provider",
+    ).toEqual([]);
   });
 
   it("every alias value resolves to a real BuiltInPresetKey", async () => {
