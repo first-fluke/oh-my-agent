@@ -134,17 +134,30 @@ describe("published skill CLI examples", () => {
     }
   });
 
-  it("rejects internal registration names that the public surface removed", () => {
-    for (const args of [
+  it.each([
+    [
       ["image", "generate", "example", "--format", "json"],
+      "Removed option --format. Use --output.",
+    ],
+    [
       ["image", "list-vendors"],
+      "Unexpected argument for oma image. Use oma image vendor list.",
+    ],
+    [
       ["slide", "new", "--dir", "example"],
+      "Unexpected argument for oma slide. Use oma slide create.",
+    ],
+    [
       ["verify", "qa"],
-      ["emit", "--out", "example"],
-    ]) {
-      expect(() => surface.normalize(args)).toThrow();
-    }
-  });
+      "Unexpected argument for oma verify. Use oma verify agent <agent-type>.",
+    ],
+    [["emit", "--out", "example"], "Removed option --out. Use --output-dir."],
+  ])(
+    "rejects the internal registration %j that the public surface removed",
+    (args, message) => {
+      expect(() => surface.normalize(args)).toThrow(message);
+    },
+  );
 
   it("dispatches the verification wrapper through the public agent action", {
     skip: !canTokenize,

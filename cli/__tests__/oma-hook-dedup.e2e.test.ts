@@ -10,10 +10,17 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { generateOmaHookWrapper } from "../platform/hooks-composer.js";
 
 const REPO_ROOT = join(__dirname, "..", "..");
@@ -99,16 +106,26 @@ afterEach(() => {
 
 describe.skipIf(process.platform === "win32")("oma hook dedup (e2e)", () => {
   it("guards every parallel tool call — the second one is not dropped", async () => {
-    // Start the benign call first so the old time-window lock would always
-    // have swallowed the secret-staging call that follows it.
+    // Start the benign call first and wait until it holds its claim, so the
+    // old time-window lock would always have swallowed the secret-staging
+    // call that follows it.
+    const claims = join(root, "claims");
+    const env = { OMA_HOOK_DEDUP_DIR: claims };
     const readmeRun = runWrapper(
       projectWrapper,
       payload("git add README.md", "toolu_A"),
+      env,
     );
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await vi.waitUntil(
+      () =>
+        existsSync(claims) &&
+        readdirSync(claims).some((name) => !name.endsWith(".tmp")),
+      { timeout: 10_000, interval: 20 },
+    );
     const secretRun = runWrapper(
       projectWrapper,
       payload("git add .env", "toolu_B"),
+      env,
     );
     const [readme, secret] = await Promise.all([readmeRun, secretRun]);
     expect(readme.status).toBe(0);

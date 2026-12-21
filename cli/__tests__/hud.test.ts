@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -542,27 +543,25 @@ describe("hud.ts", () => {
     // SIGKILLed the process ("command failed: signal: killed").
     it("exits with a fallback line when stdin never closes", async () => {
       const { spawn } = await import("node:child_process");
+      // A hang is SIGKILLed by spawn's own timeout and then fails the
+      // exit-code assertion below.
       const child = spawn("bun", [HUD_PATH], {
         stdio: ["pipe", "pipe", "pipe"],
         env: { ...process.env, CLAUDE_PROJECT_DIR: HUD_PROJECT_DIR },
+        timeout: 5000,
+        killSignal: "SIGKILL",
       });
       // Intentionally never write to or close child.stdin.
       let stdout = "";
       child.stdout.on("data", (d: Buffer) => {
         stdout += d.toString();
       });
-      const exited = new Promise<number | null>((resolve) => {
-        child.on("close", resolve);
-      });
-      const result = await Promise.race([
-        exited,
-        new Promise<"hang">((resolve) =>
-          setTimeout(() => resolve("hang"), 5000),
-        ),
-      ]);
-      if (result === "hang") child.kill("SIGKILL");
+      const [code, signal] = (await once(child, "close")) as [
+        number | null,
+        NodeJS.Signals | null,
+      ];
 
-      expect(result).toBe(0);
+      expect({ code, signal }).toEqual({ code: 0, signal: null });
       expect(stripAnsi(stdout)).toContain("[OMA]");
     }, 10_000);
   });

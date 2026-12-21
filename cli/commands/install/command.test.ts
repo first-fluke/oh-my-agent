@@ -13,8 +13,13 @@ vi.mock("./run.js", async (importOriginal) => {
   return { ...actual, install: installMock };
 });
 
-function makeProgram(): Command {
+function makeProgram(options: { exitOverride?: boolean } = {}): Command {
+  // Subcommands copy exit and output settings when they are registered. Set
+  // them first so a parse error reaches the test as a CommanderError instead
+  // of calling process.exit.
   const program = new Command();
+  if (options.exitOverride)
+    program.exitOverride().configureOutput({ writeErr: () => {} });
   registerDefaultInstallAction(program);
   registerInstall(program);
   return program;
@@ -69,11 +74,15 @@ describe("install command options", () => {
   });
 
   it("rejects a mistyped Bot target before installation", async () => {
-    const program = makeProgram();
-    program.exitOverride().configureOutput({ writeErr: () => {} });
+    const program = makeProgram({ exitOverride: true });
     await expect(
       program.parseAsync(["node", "oma", "install", "--target", "grokbot"]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining("argument 'grokbot' is invalid"),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 
@@ -106,8 +115,7 @@ describe("install command options", () => {
   it.each(["unknown-preset", "custom", "__proto__"])(
     "rejects preset %s before installation",
     async (preset) => {
-      const program = makeProgram();
-      program.exitOverride().configureOutput({ writeErr: () => {} });
+      const program = makeProgram({ exitOverride: true });
       await expect(
         program.parseAsync([
           "node",
@@ -117,7 +125,12 @@ describe("install command options", () => {
           "--preset",
           preset,
         ]),
-      ).rejects.toThrow();
+      ).rejects.toThrow(
+        expect.objectContaining({
+          code: "commander.invalidArgument",
+          message: expect.stringContaining(`argument '${preset}' is invalid`),
+        }),
+      );
       expect(installMock).not.toHaveBeenCalled();
     },
   );
@@ -152,8 +165,7 @@ describe("install command options", () => {
   });
 
   it("rejects unsupported provider names before installation", async () => {
-    const program = makeProgram();
-    program.exitOverride().configureOutput({ writeErr: () => {} });
+    const program = makeProgram({ exitOverride: true });
     await expect(
       program.parseAsync([
         "node",
@@ -162,7 +174,12 @@ describe("install command options", () => {
         "--code-intelligence",
         "invalid",
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining("argument 'invalid' is invalid"),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 
@@ -182,8 +199,7 @@ describe("install command options", () => {
   );
 
   it("rejects unregistered web providers before installation", async () => {
-    const program = makeProgram();
-    program.exitOverride().configureOutput({ writeErr: () => {} });
+    const program = makeProgram({ exitOverride: true });
     await expect(
       program.parseAsync([
         "node",
@@ -193,7 +209,14 @@ describe("install command options", () => {
         "--web-search",
         "unregistered-provider",
       ]),
-    ).rejects.toThrow();
+    ).rejects.toThrow(
+      expect.objectContaining({
+        code: "commander.invalidArgument",
+        message: expect.stringContaining(
+          "argument 'unregistered-provider' is invalid",
+        ),
+      }),
+    );
     expect(installMock).not.toHaveBeenCalled();
   });
 });

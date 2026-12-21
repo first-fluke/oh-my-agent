@@ -78,20 +78,48 @@ function fixture() {
 describe("canonical command surface", () => {
   it("rejects removed command paths and option spellings", () => {
     const { surface } = fixture();
-    for (const argv of [
-      ["schedule:list"],
-      ["agent:spawn", "qa", "p", "sid"],
-      ["img", "generate", "p"],
-      ["state", "sid"],
-      ["search", "api", "https://example.test"],
-      ["schedule", "create", "qa", "p", "--model", "codex"],
-      ["schedule", "create", "qa", "p", "-mcodex"],
-      ["schedule", "create", "qa", "p", "--max-age-days", "2"],
-      ["agent", "spawn", "qa", "p", "sid", "--root", "/tmp"],
-      ["state", "list", "--archive"],
-      ["image", "generate", "p", "--out", "/tmp"],
-    ])
-      expect(() => surface.normalize(argv), argv.join(" ")).toThrow();
+    const unknown = (argv: string[]) =>
+      `Unknown command: ${argv.join(" ")}. Use oma --help.`;
+    for (const [argv, message] of [
+      [["schedule:list"], unknown(["schedule:list"])],
+      [
+        ["agent:spawn", "qa", "p", "sid"],
+        unknown(["agent:spawn", "qa", "p", "sid"]),
+      ],
+      [["img", "generate", "p"], unknown(["img", "generate", "p"])],
+      [["state", "sid"], unknown(["state", "sid"])],
+      [
+        ["search", "api", "https://example.test"],
+        "Unexpected argument for oma search. Use oma search api fetch <url>.",
+      ],
+      [
+        ["schedule", "create", "qa", "p", "--model", "codex"],
+        "Removed option --model. Use --vendor.",
+      ],
+      [
+        ["schedule", "create", "qa", "p", "-mcodex"],
+        "Removed option -m. Use --vendor.",
+      ],
+      [
+        ["schedule", "create", "qa", "p", "--max-age-days", "2"],
+        "Removed option --max-age-days. Use --expires-after.",
+      ],
+      [
+        ["agent", "spawn", "qa", "p", "sid", "--root", "/tmp"],
+        "Removed option --root. Use --project-root.",
+      ],
+      [
+        ["state", "list", "--archive"],
+        "Removed option --archive. Use an explicit action; see oma --help.",
+      ],
+      [
+        ["image", "generate", "p", "--out", "/tmp"],
+        "Removed option --out. Use --output-dir.",
+      ],
+    ] as const)
+      expect(() => surface.normalize([...argv]), argv.join(" ")).toThrow(
+        message,
+      );
     // Removed positional forms name their replacement; paths without a
     // recorded replacement keep the generic --help pointer.
     expect(() =>

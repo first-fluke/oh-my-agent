@@ -148,7 +148,9 @@ describe("createVendorSymlinks (real fs)", () => {
       ".qwen/skills/oma-test",
     ]);
     for (const [name] of targets)
-      expect(() => lstatSync(join(skills, name))).toThrow();
+      expect(() => lstatSync(join(skills, name))).toThrow(
+        expect.objectContaining({ code: "ENOENT" }),
+      );
     expect(createVendorSymlinks(root, ["qwen"], ["oma-test"]).removed).toEqual(
       [],
     );
@@ -197,7 +199,9 @@ describe("createVendorSymlinks (real fs)", () => {
     const result = createVendorSymlinks(root, ["qwen"], []);
 
     expect(result.removed).toEqual([".qwen/skills/oma-old"]);
-    expect(() => lstatSync(link)).toThrow();
+    expect(() => lstatSync(link)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   it("removes a legacy managed overlay link without creating another qwen link", () => {
@@ -222,7 +226,9 @@ describe("createVendorSymlinks (real fs)", () => {
     const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
 
     expect(result.removed).toEqual([".qwen/skills/oma-test"]);
-    expect(() => lstatSync(link)).toThrow();
+    expect(() => lstatSync(link)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(result.created).toEqual([]);
   });
 
@@ -274,8 +280,12 @@ describe("createVendorSymlinks (real fs)", () => {
       ".qwen/skills/oma-shared",
       ".qwen/skills/oma-test",
     ]);
-    expect(() => lstatSync(link)).toThrow();
-    expect(() => lstatSync(sharedLink)).toThrow();
+    expect(() => lstatSync(link)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
+    expect(() => lstatSync(sharedLink)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(
       readFileSync(
         join(testHome.path, ".agents", "skills", "oma-test", "SKILL.md"),
@@ -306,7 +316,9 @@ describe("createVendorSymlinks (real fs)", () => {
 
     expect(result.created).toEqual([]);
     expect(result.removed).toEqual(["~/.kimi-code/skills/oma-test"]);
-    expect(() => lstatSync(legacyLink)).toThrow();
+    expect(() => lstatSync(legacyLink)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
     expect(readFileSync(join(userSkill, "SKILL.md"), "utf8")).toBe(
       "user skill",
     );

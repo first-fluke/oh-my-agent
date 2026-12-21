@@ -207,9 +207,10 @@ describe("Explain HTML Validation (`oma explain validate`)", () => {
     // Create circular symlink pointing to parent
     try {
       fs.symlinkSync(tmpDir, path.join(subDir, "circular-link"), "dir");
-      // biome-ignore lint/plugin/empty-catch: some hosts refuse directory symlinks; the validator must still pass without one
-    } catch {
-      // Ignore OS symlink permission constraints if restricted
+    } catch (error) {
+      // Hosts without symlink privilege (Windows) refuse with EPERM; the
+      // validator must still pass without the link.
+      if ((error as NodeJS.ErrnoException).code !== "EPERM") throw error;
     }
 
     const code = await runExplainValidate({ dir: tmpDir, format: "json" });

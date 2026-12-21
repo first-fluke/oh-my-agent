@@ -232,24 +232,30 @@ describe("adoption options", () => {
     expect(parseOptions([])).toEqual({ ...options, out: undefined });
   });
 
+  const repo = "--repo must be owner/name.";
+  const npmPackage =
+    "--package must be an npm package name (optionally @scope/name).";
   it.each([
-    ["--repo", "missing-owner"],
-    ["--repo", "owner/name?token=secret"],
-    ["--package", "../package"],
-    ["--package", "bad;command"],
-    ["--out", ""],
-    ["--unknown"],
-    ["--repo"],
-    ["unexpected-positional"],
-  ])("rejects invalid arguments %j before any requests", async (...args) => {
-    expect(() => parseOptions(args)).toThrow();
+    [["--repo", "missing-owner"], repo],
+    [["--repo", "owner/name?token=secret"], repo],
+    [["--package", "../package"], npmPackage],
+    [["--package", "bad;command"], npmPackage],
+    [["--out", ""], "--out must be a nonempty file path."],
+    [["--unknown"], "Unknown option '--unknown'"],
+    [["--repo"], "Option '--repo <value>' argument missing"],
+    [
+      ["unexpected-positional"],
+      "Unexpected argument 'unexpected-positional'. This command does not take positional arguments",
+    ],
+  ])("rejects invalid arguments %j before any requests", (args, message) => {
+    expect(() => parseOptions(args)).toThrow(message);
   });
 
   it("validates direct collector inputs before requesting sources", async () => {
     const f = fixture();
     await expect(
       collectSnapshot({ ...options, repo: "invalid" }, f.adapters),
-    ).rejects.toThrow();
+    ).rejects.toThrow("--repo must be owner/name.");
     expect(f.adapters.github).not.toHaveBeenCalled();
     expect(f.adapters.npm).not.toHaveBeenCalled();
   });

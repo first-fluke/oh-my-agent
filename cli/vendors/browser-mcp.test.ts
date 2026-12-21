@@ -101,7 +101,9 @@ describe("browser MCP reconciliation", () => {
     const original = '{"mcpServers":{"chrome-devtools":{"command":"chrome"}}}';
     write(".cursor/mcp.json", original);
     write("home/.cursor/mcp.json", "{broken");
-    expect(() => syncBrowserMcp(root, ["aside"], ["cursor"])).toThrow();
+    expect(() => syncBrowserMcp(root, ["aside"], ["cursor"])).toThrow(
+      SyntaxError,
+    );
     expect(readFileSync(join(root, ".cursor/mcp.json"), "utf8")).toBe(original);
   });
   it("cleans inherited browsers without installing Aside globally", () => {
@@ -210,7 +212,9 @@ describe("browser MCP reconciliation", () => {
     ).toHaveLength(2);
     write(".agents/mcp.json", '{"mcpServers":{}}');
     write(".codex/config.toml", "[broken");
-    expect(() => syncBrowserMcp(root, ["aside"], ["codex"])).toThrow();
+    expect(() => syncBrowserMcp(root, ["aside"], ["codex"])).toThrow(
+      /Invalid TOML document/,
+    );
     expect(read(".agents/mcp.json")).toEqual({ mcpServers: {} });
   });
 });
@@ -267,7 +271,9 @@ it("writes no MCP entry and no pi adapter for an ego-only selection", () => {
   );
   syncBrowserMcp(root, ["ego"], ["claude", "pi"]);
   expect(read(".mcp.json").mcpServers).toEqual({});
-  expect(() => readFileSync(join(root, ".pi", "settings.json"))).toThrow();
+  expect(() => readFileSync(join(root, ".pi", "settings.json"))).toThrow(
+    expect.objectContaining({ code: "ENOENT" }),
+  );
 });
 
 it("keeps MCP entries for the other browsers when ego is also selected", () => {

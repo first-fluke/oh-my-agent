@@ -9,7 +9,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeTestPlan } from "../../state/__fixtures__/task-contract.js";
 import { beginAgentRun, readAgentRun } from "../../state/agent-results.js";
 
@@ -20,14 +20,8 @@ const bun = execFileSync("bun", ["-p", "process.execPath"], {
   encoding: "utf8",
   timeout: 5000,
 }).trim();
-const waitUntil = async (condition: () => boolean, timeout = 7000) => {
-  const end = Date.now() + timeout;
-  while (!condition()) {
-    if (Date.now() >= end)
-      throw new Error("Fixture did not reach its expected state");
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-};
+const waitUntil = (condition: () => boolean, timeout = 7000) =>
+  vi.waitUntil(condition, { timeout, interval: 25 });
 
 describe("managed execution cancellation and deadlines", {
   skip: process.platform === "win32",
@@ -89,8 +83,10 @@ setInterval(()=>{},1000);
       for (const pid of [pids.child, pids.pid]) {
         try {
           process.kill(pid, "SIGKILL");
-          // biome-ignore lint/plugin/empty-catch: teardown kill is best effort; the process may already have exited
-        } catch {}
+        } catch (error) {
+          // Only an already-exited process is expected here.
+          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+        }
       }
     }
     const ledgerDir = path.join(root, ".agents/state/executions");
@@ -148,25 +144,21 @@ setInterval(()=>{},1000);
   const liveTreeProcesses = (): string[] => {
     const live: string[] = [];
     for (const pid of [started().pid, started().child]) {
-      let state = "";
-      try {
-        state = execFileSync("ps", ["-p", String(pid), "-o", "stat="], {
+      // ps exits non-zero with empty output once the pid is gone, which
+      // counts as reaped.
+      const ps = (format: string) => {
+        const result = spawnSync("ps", ["-p", String(pid), "-o", format], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "ignore"],
-        }).trim();
-        // biome-ignore lint/plugin/empty-catch: ps exits non-zero once the pid is gone, which the assertion below treats as reaped
-      } catch {}
-      let detail = "";
-      if (state && !state.startsWith("Z")) {
-        try {
-          detail = execFileSync(
-            "ps",
-            ["-p", String(pid), "-o", "pid=,ppid=,pgid=,stat=,command="],
-            { encoding: "utf8" },
-          );
-          // biome-ignore lint/plugin/empty-catch: diagnostic detail only; the assertion below does not depend on it
-        } catch {}
-      }
+        });
+        if (result.error) throw result.error;
+        return result.stdout.trim();
+      };
+      const state = ps("stat=");
+      const detail =
+        state && !state.startsWith("Z")
+          ? ps("pid=,ppid=,pgid=,stat=,command=")
+          : "";
       if (state && !state.startsWith("Z"))
         live.push(detail || `${pid} ${state}`);
     }

@@ -68,12 +68,17 @@ describe("capability provider selection", () => {
     expect(
       resolveProviders({ code_intelligence: "gortex" }).code_intelligence,
     ).toBe("gortex");
-    for (const value of [
-      null,
-      { code_intelligence: "none" },
-      { code_intelligence: "typo" },
-    ]) {
-      expect(() => resolveProviders(value)).toThrow();
+    for (const [value, path] of [
+      [null, []],
+      [{ code_intelligence: "none" }, ["code_intelligence"]],
+      [{ code_intelligence: "typo" }, ["code_intelligence"]],
+    ] as const) {
+      expect(() => resolveProviders(value)).toThrow(
+        expect.objectContaining({
+          name: "ZodError",
+          issues: [expect.objectContaining({ path })],
+        }),
+      );
     }
   });
   it("keeps legacy defaults, including from a nested cwd", () => {
@@ -114,15 +119,20 @@ describe("capability provider selection", () => {
     ).toBe("off");
   });
   it.each([
-    "code_intelligence: typo",
-    "code_intelligence_guard: warn",
-    "semantic_memory: typo",
-    "docs: honcho",
-    "code-intelligence: gortex",
-  ])("rejects invalid explicit selection %s", (selection) => {
+    ["code_intelligence: typo", "code_intelligence"],
+    ["code_intelligence_guard: warn", "code_intelligence_guard"],
+    ["semantic_memory: typo", "semantic_memory"],
+    ["docs: honcho", "docs"],
+    ["code-intelligence: gortex", "code-intelligence"],
+  ])("rejects invalid explicit selection %s", (selection, field) => {
     expect(() =>
       loadProviders(project(`providers:\n  ${selection}\n`)),
-    ).toThrow();
+    ).toThrow(
+      expect.objectContaining({
+        name: "ZodError",
+        issues: [expect.objectContaining({ path: [field] })],
+      }),
+    );
   });
   it("validates workspace IDs and bounded budgets", () => {
     expect(

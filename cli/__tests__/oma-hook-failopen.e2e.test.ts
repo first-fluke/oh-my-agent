@@ -22,6 +22,7 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -196,30 +197,30 @@ describe("oma hook fail-open guarantees", () => {
    * node startup + chain — 15s is generous headroom for slow CI).
    */
   it("Case 7: stdin held open → exits on its own, exit 0", async () => {
-    const child = spawn(NODE, [
-      CLI_BIN,
-      "hook",
-      "run",
-      "--vendor",
-      "codex",
-      "--event",
-      "UserPromptSubmit",
-    ]);
+    // A hang is SIGKILLed by spawn's own timeout and then fails the
+    // exit-code assertion below.
+    const child = spawn(
+      NODE,
+      [
+        CLI_BIN,
+        "hook",
+        "run",
+        "--vendor",
+        "codex",
+        "--event",
+        "UserPromptSubmit",
+      ],
+      { timeout: 15_000, killSignal: "SIGKILL" },
+    );
     child.stdin.write(JSON.stringify({ prompt: "hello", cwd: tempDir }));
     // Intentionally never call child.stdin.end().
 
-    const exitCode = await new Promise<number | null>((resolve) => {
-      const killer = setTimeout(() => {
-        child.kill("SIGKILL");
-        resolve(null);
-      }, 15_000);
-      child.on("exit", (code) => {
-        clearTimeout(killer);
-        resolve(code);
-      });
-    });
+    const [code, signal] = (await once(child, "exit")) as [
+      number | null,
+      NodeJS.Signals | null,
+    ];
 
-    expect(exitCode).toBe(0);
+    expect({ code, signal }).toEqual({ code: 0, signal: null });
   }, 20_000);
 });
 

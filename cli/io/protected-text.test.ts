@@ -186,12 +186,25 @@ describe("protected text capability", () => {
     });
   });
 
-  it.each(["instructions", "approval", "requirements", "storage"])(
+  it.each([
+    ["instructions", "provider did not preserve protected thread settings"],
+    ["approval", "provider did not preserve protected thread settings"],
+    ["requirements", "provider did not preserve protected configuration"],
+    [
+      "storage",
+      "protected config home requires native file credential storage",
+    ],
+  ])(
     "rejects invalid %s provenance before sending the prompt",
     { skip: noShebang },
-    (mode) => {
+    (mode, reason) => {
       const fake = fakeCodex(mode);
-      expect(() => runFake(fake)).toThrow();
+      expect(() => runFake(fake)).toThrow(
+        expect.objectContaining({
+          status: 1,
+          stderr: `Protected Codex dispatch failed: ${reason}\n`,
+        }),
+      );
       expect(requests(fake).some((r) => r.method === "turn/start")).toBe(false);
       expect(readFileSync(fake.trace, "utf8")).not.toContain(
         "training evidence",
@@ -199,11 +212,21 @@ describe("protected text capability", () => {
     },
   );
 
-  it.each(["request", "tool", "failed", "commentary"])(
+  it.each([
+    ["request", "server requested a tool, approval, or external input"],
+    ["tool", "provider emitted a non-text item"],
+    ["failed", "turn did not complete with an answer"],
+    ["commentary", "turn did not complete with an answer"],
+  ])(
     "does not accept a successful-looking answer after %s",
     { skip: noShebang },
-    (mode) => {
-      expect(() => runFake(fakeCodex(mode))).toThrow();
+    (mode, reason) => {
+      expect(() => runFake(fakeCodex(mode))).toThrow(
+        expect.objectContaining({
+          status: 1,
+          stderr: `Protected Codex dispatch failed: ${reason}\n`,
+        }),
+      );
     },
   );
 
@@ -218,7 +241,13 @@ describe("protected text capability", () => {
     expect(start?.permissions).toBe("locked");
     expect(start).not.toHaveProperty("sandbox");
     const wrong = fakeCodex("custom-wrong");
-    expect(() => runFake(wrong)).toThrow();
+    expect(() => runFake(wrong)).toThrow(
+      expect.objectContaining({
+        status: 1,
+        stderr:
+          "Protected Codex dispatch failed: provider did not preserve protected thread settings\n",
+      }),
+    );
     expect(requests(wrong).some((r) => r.method === "turn/start")).toBe(false);
   });
 
@@ -226,8 +255,16 @@ describe("protected text capability", () => {
     skip: noShebang,
   }, () => {
     const fake = fakeCodex("version");
-    expect(() => runFake(fake)).toThrow();
-    expect(() => readFileSync(fake.trace)).toThrow();
+    expect(() => runFake(fake)).toThrow(
+      expect.objectContaining({
+        status: 1,
+        stderr:
+          "Protected Codex dispatch failed: requires verified Codex 0.154.x app-server protocol\n",
+      }),
+    );
+    expect(() => readFileSync(fake.trace)).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   it("terminates a stalled server within the request budget", {

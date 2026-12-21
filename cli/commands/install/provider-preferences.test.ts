@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { ZodError } from "zod";
 import {
   promptProviders,
   reportProviderSetup,
@@ -149,9 +150,11 @@ it("rejects malformed config and incompatible connection options before writing"
       semanticMemory: "honcho",
       honchoWorkspace: "../bad",
     }),
-  ).rejects.toThrow();
+  ).rejects.toThrow(ZodError);
   writeFileSync(config, "providers: [bad]\n");
-  await expect(promptProviders(root, true, vi.fn())).rejects.toThrow();
+  await expect(promptProviders(root, true, vi.fn())).rejects.toThrow(
+    "Expected provider settings to be a mapping.",
+  );
   expect(readFileSync(config, "utf8")).toBe("providers: [bad]\n");
 });
 

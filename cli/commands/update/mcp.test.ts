@@ -117,7 +117,9 @@ it("does not change preferences when a vendor config is malformed", async () => 
   mkdirSync(join(root, ".codex"));
   writeFileSync(join(root, ".codex", "config.toml"), "[broken");
   prompt.mockResolvedValue(["aside"]);
-  await expect(updateMcp({ yes: true })).rejects.toThrow();
+  await expect(updateMcp({ yes: true })).rejects.toThrow(
+    /Invalid TOML document/,
+  );
   expect(loadDevToolsBrowsers(root)).toBeUndefined();
 });
 

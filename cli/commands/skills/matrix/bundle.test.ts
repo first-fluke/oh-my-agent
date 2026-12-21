@@ -218,29 +218,45 @@ describe("installed skill bundle snapshot", () => {
   });
 
   it("rejects credential values and binary or oversized resource files", () => {
-    for (const content of [
-      `sk-proj-${"a".repeat(40)}`,
-      "-----BEGIN PRIVATE KEY-----\nprivate",
-      Buffer.from([0xff, 0xfe]),
-      "a".repeat(INSTALLED_MATRIX_LIMITS.fileBytes + 1),
-    ]) {
+    for (const [content, message] of [
+      [`sk-proj-${"a".repeat(40)}`, "credential material is forbidden"],
+      [
+        "-----BEGIN PRIVATE KEY-----\nprivate",
+        "credential material is forbidden",
+      ],
+      [Buffer.from([0xff, 0xfe]), "files must contain valid UTF-8 text"],
+      [
+        "a".repeat(INSTALLED_MATRIX_LIMITS.fileBytes + 1),
+        "file is not a bounded regular file",
+      ],
+    ] as const) {
       const root = project();
       write(root, ".agents/skills/oma-example/resources/value.txt", content);
-      expect(() => loadInstalledMatrixBundle(root, ["oma-example"])).toThrow();
+      expect(() => loadInstalledMatrixBundle(root, ["oma-example"])).toThrow(
+        `Invalid installed matrix bundle: ${message}`,
+      );
     }
   });
 
   it("rejects symlink source files, dependency roots and ancestor segments", () => {
-    for (const target of [
-      "oma-example/resources/link.md",
-      "_shared",
-      "oma-example",
-    ]) {
+    for (const [target, message] of [
+      [
+        "oma-example/resources/link.md",
+        "links and special files are forbidden",
+      ],
+      ["_shared", "source dependency is a symlink"],
+      [
+        "oma-example",
+        "a source or installation directory is a link or non-directory",
+      ],
+    ] as const) {
       const root = project();
       const file = path.join(root, ".agents/skills", target);
       rmSync(file, { recursive: true, force: true });
       symlinkSync(directory(), file, "junction");
-      expect(() => loadInstalledMatrixBundle(root, ["oma-example"])).toThrow();
+      expect(() => loadInstalledMatrixBundle(root, ["oma-example"])).toThrow(
+        `Invalid installed matrix bundle: ${message}`,
+      );
     }
   });
 
@@ -289,13 +305,16 @@ describe("installed skill bundle snapshot", () => {
 
   it("rejects unbounded/invalid selections and missing entry frontmatter", () => {
     const root = project();
-    for (const names of [
-      [],
-      ["../outside"],
-      ["oma-example", "oma-example"],
-      Array.from({ length: 33 }, (_, index) => `skill-${index}`),
-    ])
-      expect(() => loadInstalledMatrixBundle(root, names)).toThrow();
+    const unbounded = "select a nonempty, unique bounded skill list";
+    for (const [names, message] of [
+      [[], unbounded],
+      [["../outside"], "skill names must be lowercase skill identifiers"],
+      [["oma-example", "oma-example"], unbounded],
+      [Array.from({ length: 33 }, (_, index) => `skill-${index}`), unbounded],
+    ] as const)
+      expect(() => loadInstalledMatrixBundle(root, [...names])).toThrow(
+        `Invalid installed matrix bundle: ${message}`,
+      );
     write(root, ".agents/skills/oma-example/SKILL.md", entry("wrong"));
     expect(() => loadInstalledMatrixBundle(root, ["oma-example"])).toThrow(
       /frontmatter/,

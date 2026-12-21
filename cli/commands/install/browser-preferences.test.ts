@@ -42,6 +42,8 @@ it("distinguishes an unset preference from an explicit empty selection", () => {
 
 it("does not overwrite invalid YAML", () => {
   writeFileSync(path, "mcp: [broken");
-  expect(() => saveDevToolsBrowsers(root, ["aside"])).toThrow();
+  expect(() => saveDevToolsBrowsers(root, ["aside"])).toThrow(
+    /Invalid YAML in/,
+  );
   expect(readFileSync(path, "utf-8")).toBe("mcp: [broken");
 });

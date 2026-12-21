@@ -241,13 +241,18 @@ describe("existing Serena diagnostic provider", () => {
 
   it("rejects malformed, out-of-scope and truncated diagnostic results", () => {
     expect(parseFileDiagnostics({}, "sample.ts")).toEqual([]);
-    for (const value of [
-      null,
-      "truncated",
-      { "other.ts": grouped["sample.ts"] },
-      { "sample.ts": { Error: { "<file>": [{ message: "missing range" }] } } },
-    ]) {
-      expect(() => parseFileDiagnostics(value, "sample.ts")).toThrow();
+    for (const [value, message] of [
+      [null, "Invalid diagnostic response"],
+      ["truncated", "Invalid diagnostic response"],
+      [{ "other.ts": grouped["sample.ts"] }, "Unexpected diagnostic scope"],
+      [
+        {
+          "sample.ts": { Error: { "<file>": [{ message: "missing range" }] } },
+        },
+        "Invalid diagnostic location",
+      ],
+    ] as const) {
+      expect(() => parseFileDiagnostics(value, "sample.ts")).toThrow(message);
     }
   });
 });

@@ -369,13 +369,17 @@ describe("schedule/manifest.ts", () => {
     });
 
     it.each([
-      ["not a cron", "wrong number of fields"],
-      ["60 9 * * *", "minute out of range"],
-      ["0 24 * * *", "hour out of range"],
-      ["0 9 0 * *", "day-of-month out of range"],
-      ["0 9 * 0 *", "month out of range (0)"],
-    ])("rejects invalid expression: %s (%s)", (expr) => {
-      expect(() => validateCronExpression(expr)).toThrow();
+      ["not a cron", "wrong number of fields", "must have exactly 5 fields"],
+      ["60 9 * * *", "minute out of range", 'minute: "60" out of bounds'],
+      ["0 24 * * *", "hour out of range", 'hour: "24" out of bounds'],
+      [
+        "0 9 0 * *",
+        "day-of-month out of range",
+        'day-of-month: "0" out of bounds',
+      ],
+      ["0 9 * 0 *", "month out of range (0)", 'month: "0" out of bounds'],
+    ])("rejects invalid expression: %s (%s)", (expr, _reason, message) => {
+      expect(() => validateCronExpression(expr)).toThrow(message);
     });
 
     it("rejects expressions with fewer than 5 fields", () => {

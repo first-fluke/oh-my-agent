@@ -81,7 +81,9 @@ describe("applyCursorMcpConfig", () => {
 
     applyCursorMcpConfig(root);
 
-    expect(() => lstatSync(join(root, ".cursor", "mcp.json"))).toThrow();
+    expect(() => lstatSync(join(root, ".cursor", "mcp.json"))).toThrow(
+      expect.objectContaining({ code: "ENOENT" }),
+    );
   });
 
   // File symlinks need admin or Developer Mode on Windows.

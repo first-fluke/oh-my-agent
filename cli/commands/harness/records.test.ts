@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { ZodError } from "zod";
 import { loadHarnessRecord, writeHarnessRecord } from "./records.js";
 import type { HarnessArmRun } from "./types.js";
 
@@ -82,6 +83,6 @@ describe("harness records", () => {
         baselineHash: "baseline",
         candidateHash: "candidate",
       }),
-    ).toThrow();
+    ).toThrow(ZodError);
   });
 });

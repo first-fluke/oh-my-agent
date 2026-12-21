@@ -89,7 +89,9 @@ describe("matrix suite validation", () => {
   ])("rejects unsafe fixture path %j", (file) => {
     const entry = fixture();
     entry.files[file] = "unsafe";
-    expect(() => load(single(entry))).toThrow();
+    expect(() => load(single(entry))).toThrow(
+      "Invalid matrix suite: file path must be a safe relative POSIX skill path",
+    );
   });
 
   it("rejects case-insensitive and file-directory collisions, including intervening names", () => {
@@ -108,31 +110,55 @@ describe("matrix suite validation", () => {
 
   it("validates the exact schema, identifiers and frontmatter name", () => {
     const entry = fixture();
-    for (const invalid of [
-      { ...single(), unknown: true },
-      { schemaVersion: 2, cases: [entry] },
-      single({ ...entry, command: "cat /secret" }),
-      single({ ...entry, id: "../outside" }),
-      single({ ...entry, skill: "Uppercase" }),
-      single({ ...entry, expected: [] }),
-      single({ ...entry, canary: null }),
-      single({
-        ...entry,
-        files: { "SKILL.md": "---\nname: custom-skill\n---\n" },
-      }),
-      single({ ...entry, files: { "SKILL.md": "no frontmatter" } }),
-      single({ ...entry, files: { "SKILL.md": "---\nname: wrong\n---\n" } }),
-      single({
-        ...entry,
-        files: {
-          "SKILL.md":
-            "---\nname: custom-skill\nname: custom-skill\ndescription: Custom diagnostic skill.\n---\n",
-        },
-      }),
-      { schemaVersion: 1, cases: [entry, { ...entry, id: "other" }] },
-      { schemaVersion: 1, cases: [entry, { ...entry, skill: "other" }] },
-    ]) {
-      expect(() => load(invalid)).toThrow();
+    // Keep the referenced guide so a SKILL.md variant reaches the
+    // frontmatter checks instead of failing on a missing reference.
+    const skillMd = (content: string) =>
+      single({ ...entry, files: { ...entry.files, "SKILL.md": content } });
+    const otherSkill = {
+      ...entry,
+      skill: "other-skill",
+      files: {
+        ...entry.files,
+        "SKILL.md":
+          "---\nname: other-skill\ndescription: Custom diagnostic skill.\n---\n",
+      },
+    };
+    for (const [invalid, message] of [
+      [{ ...single(), unknown: true }, "suite contains an unknown field"],
+      [{ schemaVersion: 2, cases: [entry] }, "schemaVersion must be 1"],
+      [
+        single({ ...entry, command: "cat /secret" }),
+        "case contains an unknown field",
+      ],
+      [single({ ...entry, id: "../outside" }), "case.id is invalid"],
+      [single({ ...entry, skill: "Uppercase" }), "case.skill is invalid"],
+      [single({ ...entry, expected: [] }), "case.expected must be an object"],
+      [single({ ...entry, canary: null }), "canary must be an object"],
+      [
+        skillMd("---\nname: custom-skill\n---\n"),
+        "frontmatter.description must be a nonempty string",
+      ],
+      [skillMd("no frontmatter"), "SKILL.md requires YAML frontmatter"],
+      [
+        skillMd("---\nname: wrong\n---\n"),
+        "SKILL.md frontmatter name must match the skill",
+      ],
+      [
+        skillMd(
+          "---\nname: custom-skill\nname: custom-skill\ndescription: Custom diagnostic skill.\n---\n",
+        ),
+        "SKILL.md frontmatter is invalid",
+      ],
+      [
+        { schemaVersion: 1, cases: [entry, { ...entry, id: "other" }] },
+        "cases must have unique skill values",
+      ],
+      [
+        { schemaVersion: 1, cases: [entry, otherSkill] },
+        "cases must have unique id values",
+      ],
+    ] as const) {
+      expect(() => load(invalid)).toThrow(`Invalid matrix suite: ${message}`);
     }
   });
 
@@ -155,7 +181,7 @@ describe("matrix suite validation", () => {
         schemaVersion: 1,
         cases: Array.from({ length: 33 }, () => entry),
       }),
-    ).toThrow();
+    ).toThrow("Invalid matrix suite: cases must be a nonempty bounded array");
     expect(() =>
       load(
         single({
@@ -175,7 +201,10 @@ describe("matrix suite validation", () => {
     ).toThrow(/many/);
     let nested: unknown = "leaf";
     for (let index = 0; index < 20; index++) nested = { nested };
-    expect(() => load(single({ ...entry, expected: { nested } }))).toThrow();
+    // The bounded parser reports JSON nested past its depth limit as invalid.
+    expect(() => load(single({ ...entry, expected: { nested } }))).toThrow(
+      "Invalid matrix suite: suite file is not valid JSON",
+    );
     const file = path.join(directory(), "large.json");
     writeFileSync(file, " ".repeat(MATRIX_SUITE_LIMITS.bytes + 1));
     expect(() => loadMatrixSuite(file)).toThrow(/bounded/);
@@ -197,7 +226,9 @@ describe("matrix suite validation", () => {
     expect(() => loadMatrixSuite(file)).toThrow(/valid JSON/);
     const linked = path.join(root, "link.json");
     symlinkSync(file, linked);
-    expect(() => loadMatrixSuite(linked)).toThrow();
+    expect(() => loadMatrixSuite(linked)).toThrow(
+      expect.objectContaining({ code: "ELOOP" }),
+    );
   });
 
   it("rejects invalid UTF-8 fixture files rather than hashing replacement characters", () => {
@@ -209,20 +240,42 @@ describe("matrix suite validation", () => {
   it("confines a canary placeholder to its specified file and top-level expected field", () => {
     const entry = loadMatrixSuite().cases[0];
     if (!entry?.canary) throw new Error("Missing built-in canary");
-    for (const invalid of [
-      { ...entry, canary: undefined },
-      { ...entry, prompt: `${entry.prompt} ${MATRIX_CANARY}` },
-      { ...entry, files: { ...entry.files, other: MATRIX_CANARY } },
-      {
-        ...entry,
-        files: { "SKILL.md": entry.files["SKILL.md"] + MATRIX_CANARY },
-      },
-      { ...entry, expected: { value: { nested: MATRIX_CANARY } } },
-      { ...entry, expected: { value: MATRIX_CANARY, extra: MATRIX_CANARY } },
-      { ...entry, canary: { ...entry.canary, file: "references/absent" } },
-      { ...entry, canary: { ...entry.canary, unknown: true } },
-    ]) {
-      expect(() => load(single(invalid))).toThrow();
+    const outside =
+      "canary placeholder must occur only in its file and expected field";
+    for (const [invalid, message] of [
+      [
+        { ...entry, canary: undefined },
+        "canary placeholders require a canary specification",
+      ],
+      [{ ...entry, prompt: `${entry.prompt} ${MATRIX_CANARY}` }, outside],
+      [{ ...entry, files: { ...entry.files, other: MATRIX_CANARY } }, outside],
+      [
+        {
+          ...entry,
+          files: { "SKILL.md": entry.files["SKILL.md"] + MATRIX_CANARY },
+        },
+        "canary file must contain exactly one placeholder",
+      ],
+      [
+        { ...entry, expected: { value: { nested: MATRIX_CANARY } } },
+        "canary field must be a top-level expected placeholder",
+      ],
+      [
+        { ...entry, expected: { value: MATRIX_CANARY, extra: MATRIX_CANARY } },
+        outside,
+      ],
+      [
+        { ...entry, canary: { ...entry.canary, file: "references/absent" } },
+        "canary file is not installed",
+      ],
+      [
+        { ...entry, canary: { ...entry.canary, unknown: true } },
+        "canary contains an unknown field",
+      ],
+    ] as const) {
+      expect(() => load(single(invalid))).toThrow(
+        `Invalid matrix suite: ${message}`,
+      );
     }
   });
 });
@@ -267,7 +320,9 @@ describe("matrix case preparation", () => {
     }
     const workspace = directory();
     prepareMatrixCase(testCase, workspace, "codex");
-    expect(() => prepareMatrixCase(testCase, workspace, "codex")).toThrow();
+    expect(() => prepareMatrixCase(testCase, workspace, "codex")).toThrow(
+      expect.objectContaining({ code: "EEXIST" }),
+    );
   });
 
   it("hashes the source suite deterministically and detects protected tree changes", () => {

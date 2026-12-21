@@ -88,6 +88,7 @@ const skillsState = vi.hoisted(() => ({
   installConfigs: vi.fn(),
   installSkill: vi.fn(),
   installVendorAdaptations: vi.fn(),
+  createGlobalSkillDiscoveryLinks: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   createVendorSymlinks: vi.fn<
@@ -152,6 +153,18 @@ vi.mock("picocolors", () => ({
 }));
 
 vi.mock("node:fs", () => fsState);
+// The global-mode case reaches the HOME migration, which reads the real
+// filesystem that node:fs is mocked away from here.
+vi.mock("../../io/global-home-migration.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../io/global-home-migration.js")
+  >()),
+  migrateGlobalHome: vi.fn(async () => ({
+    copied: [],
+    conflicts: [],
+    deferred: [],
+  })),
+}));
 vi.mock("node:child_process", () => ({ execSync: vi.fn() }));
 
 vi.mock("../../io/github.js", () => githubState);
@@ -180,6 +193,7 @@ vi.mock("../../io/tarball.js", () => ({
 vi.mock("../../platform/manifest.js", () => ({
   getLocalVersion: miscState.getLocalVersion,
   saveLocalVersion: miscState.saveLocalVersion,
+  readVersionInstallMode: vi.fn(() => null),
 }));
 vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,
@@ -554,6 +568,18 @@ describe("install EC-12 — cwd equals homedir guard", () => {
     }) as never);
   });
 
+  // install may run to completion or stop at a later step through the mocked
+  // exit; any other rejection is a real failure and is rethrown.
+  const settleInstall = (run: Promise<unknown>) =>
+    run.then(
+      () => undefined,
+      (error: unknown) => {
+        if (error instanceof Error && /^__EXIT__\d+$/.test(error.message))
+          return;
+        throw error;
+      },
+    );
+
   afterEach(() => {
     if (originalUserProfile === undefined) delete process.env.USERPROFILE;
     else process.env.USERPROFILE = originalUserProfile;
@@ -615,14 +641,9 @@ describe("install EC-12 — cwd equals homedir guard", () => {
     // Subsequent confirms (global consent, etc.): decline to keep the test minimal
     promptState.confirm.mockResolvedValue(false);
 
-    // install may complete or throw later; we only care the EC-12 prompt fired
+    // install may complete or exit later; we only care the EC-12 prompt fired
     // and exit(1) was NOT called via the EC-12 abort path.
-    try {
-      await install();
-      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the EC-12 prompt and exit code below
-    } catch {
-      // ignore: any later exit() throws are fine
-    }
+    await settleInstall(install());
 
     // The first confirm was the EC-12 prompt; install continued past it
     expect(promptState.confirm).toHaveBeenCalledWith(
@@ -642,12 +663,7 @@ describe("install EC-12 — cwd equals homedir guard", () => {
     // Global mode — EC-12 guard only fires in project mode
     setInstallContext({ installRoot: fakeHome, mode: "global" });
 
-    try {
-      await install({ yes: true });
-      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the cancel calls below
-    } catch {
-      // ignore late exits
-    }
+    await settleInstall(install({ yes: true }));
 
     // EC-12 cancel message must NOT have been emitted
     const cancelCalls = (promptState.cancel as ReturnType<typeof vi.fn>).mock
@@ -668,12 +684,7 @@ describe("install EC-12 — cwd equals homedir guard", () => {
     _resetInstallContext();
     setInstallContext({ installRoot: "/tmp/my-project", mode: "project" });
 
-    try {
-      await install({ yes: true });
-      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the confirm calls below
-    } catch {
-      // ignore late exits
-    }
+    await settleInstall(install({ yes: true }));
 
     // Confirm must NOT have been called for EC-12 (no HOME equality)
     const ec12CancelCalls = (

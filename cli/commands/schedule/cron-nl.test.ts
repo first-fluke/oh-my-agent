@@ -89,23 +89,33 @@ describe("parseIntervalToCron — rounding cases", () => {
 
 describe("parseIntervalToCron — error cases", () => {
   it("throws on empty string", () => {
-    expect(() => parseIntervalToCron("")).toThrow();
+    expect(() => parseIntervalToCron("")).toThrow(
+      'Cannot derive an interval from "".',
+    );
   });
 
   it("throws on whitespace-only string", () => {
-    expect(() => parseIntervalToCron("   ")).toThrow();
+    expect(() => parseIntervalToCron("   ")).toThrow(
+      'Cannot derive an interval from "   ".',
+    );
   });
 
   it("throws on plain text with no interval", () => {
-    expect(() => parseIntervalToCron("run every morning")).toThrow();
+    expect(() => parseIntervalToCron("run every morning")).toThrow(
+      'Cannot derive an interval from "run every morning".',
+    );
   });
 
   it("throws on garbage input", () => {
-    expect(() => parseIntervalToCron("abc def xyz")).toThrow();
+    expect(() => parseIntervalToCron("abc def xyz")).toThrow(
+      'Cannot derive an interval from "abc def xyz".',
+    );
   });
 
   it("throws on unit with no number", () => {
-    expect(() => parseIntervalToCron("every minutes")).toThrow();
+    expect(() => parseIntervalToCron("every minutes")).toThrow(
+      'Cannot derive an interval from "every minutes".',
+    );
   });
 });
 

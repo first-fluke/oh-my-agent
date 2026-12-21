@@ -231,7 +231,9 @@ it("preserves an explicit SDK and refuses a nonexistent SDK", () => {
   expect(prepareSerenaRuntime(root, true).sdk).toBe(sdk);
   expect(readFileSync(config, "utf8")).toContain(`dart_executable: ${sdk}`);
   rmSync(sdk);
-  expect(() => prepareSerenaRuntime(root, true)).toThrow();
+  expect(() => prepareSerenaRuntime(root, true)).toThrow(
+    expect.objectContaining({ code: "ENOENT" }),
+  );
 });
 
 it("allows discovery without a project SDK but rejects package checks", () => {

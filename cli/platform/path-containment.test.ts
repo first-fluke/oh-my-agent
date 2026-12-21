@@ -29,9 +29,13 @@ describe("assertContainedRelPath", () => {
   });
 
   it("rejects empty or non-string input", () => {
-    expect(() => assertContainedRelPath(root, "", "x")).toThrow();
+    expect(() => assertContainedRelPath(root, "", "x")).toThrow(
+      "Refusing x: path is empty or not a string.",
+    );
     // @ts-expect-error intentional bad input
-    expect(() => assertContainedRelPath(root, undefined, "x")).toThrow();
+    expect(() => assertContainedRelPath(root, undefined, "x")).toThrow(
+      "Refusing x: path is empty or not a string.",
+    );
   });
 
   it("allows a sneaky path that stays within root after normalization", () => {

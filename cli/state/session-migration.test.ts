@@ -271,7 +271,9 @@ describe("legacy session migration", () => {
       join(legacySessionsDir(project), "_index.json"),
       "{broken",
     );
-    expect(() => migrateLegacySessions({ projectDir: project })).toThrow();
+    expect(() => migrateLegacySessions({ projectDir: project })).toThrow(
+      SyntaxError,
+    );
     expect(migrateProfileSessions.up(project)[0]).toContain("deferred");
     expect(fs.existsSync(source)).toBe(true);
     vi.stubEnv("OMA_PROFILE", "1");
