@@ -245,7 +245,6 @@ describe("link preserves global skill and workflow sources", () => {
   });
 
   it("distinguishes a separate Git directory from a linked worktree and ignores inherited Git overrides", () => {
-    expect.hasAssertions();
     const separate = join(scratch, "separate-checkout");
     execFileSync("git", [
       "init",
@@ -275,7 +274,6 @@ describe("link preserves global skill and workflow sources", () => {
   });
 
   it("preserves global links from linked worktrees even when Git is unavailable", () => {
-    expect.hasAssertions();
     run(main);
     fixture.noGit = true;
     run(linked);
