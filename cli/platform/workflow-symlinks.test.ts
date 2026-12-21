@@ -14,7 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { expectLinkedTo } from "../test/link-assertions.js";
+import { linkedFile } from "../test/link-assertions.js";
 import {
   WORKFLOW_LINK_LEDGER_PATH,
   WorkflowLinkLedger,
@@ -76,7 +76,7 @@ describe("createVendorWorkflowSymlinks", () => {
 
     const file = skillFile("claude");
     // Symlink on POSIX; hardlink fallback on unprivileged Windows.
-    expectLinkedTo(file, workflowFile());
+    expect(linkedFile(file, workflowFile())).toBe(resolve(workflowFile()));
     expect(readFileSync(file, "utf-8")).toBe(WF_BODY);
   });
 
@@ -99,7 +99,9 @@ describe("createVendorWorkflowSymlinks", () => {
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
     expect(res.created).toContain(`.claude/skills/${WF}`);
-    expectLinkedTo(skillFile("claude"), workflowFile());
+    expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
+      resolve(workflowFile()),
+    );
     // The legacy wrapper the junction pointed at is not touched.
     expect(existsSync(join(wrapper, "SKILL.md"))).toBe(true);
   });
@@ -114,7 +116,9 @@ describe("createVendorWorkflowSymlinks", () => {
 
     const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
     expect(res.created).toContain(`.claude/skills/${WF}`);
-    expectLinkedTo(skillFile("claude"), workflowFile());
+    expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
+      resolve(workflowFile()),
+    );
   });
 
   it("never touches a user-authored real SKILL.md", () => {
@@ -141,7 +145,9 @@ describe("createVendorWorkflowSymlinks", () => {
     const res = createVendorWorkflowSymlinks(root, ["claude", "codex"], [WF]);
     expect(res.created).toContain(`.claude/skills/${WF}`);
     expect(res.created).toContain(`.codex/skills/${WF}`);
-    expectLinkedTo(skillFile("codex"), workflowFile());
+    expect(linkedFile(skillFile("codex"), workflowFile())).toBe(
+      resolve(workflowFile()),
+    );
   });
 
   // Windows without symlink privilege links workflow files as hardlinks (or
@@ -176,7 +182,9 @@ describe("createVendorWorkflowSymlinks", () => {
       const res = createVendorWorkflowSymlinks(root, ["claude"], [WF]);
 
       expect(res.created).toContain(`.claude/skills/${WF}`);
-      expectLinkedTo(skillFile("claude"), workflowFile());
+      expect(linkedFile(skillFile("claude"), workflowFile())).toBe(
+        resolve(workflowFile()),
+      );
       expect(readFileSync(skillFile("claude"), "utf-8")).toBe(next);
     });
 

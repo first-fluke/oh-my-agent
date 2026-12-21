@@ -8,22 +8,22 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
-import { expect } from "vitest";
 import { isSameFile } from "../platform/skills-installer/workflow-link-ledger.js";
 
 /**
- * Assert `linkPath` is an oma file link to `source`, whatever mechanism
- * `createLink` used: a symlink (POSIX, or Windows with symlink privilege) or
- * the Windows hardlink fallback (same file identity).
+ * The file `linkPath` refers to, whatever mechanism `createLink` used, so a test
+ * can assert `expect(linkedFile(link, source)).toBe(resolve(source))`:
+ * - a symlink (POSIX, or Windows with symlink privilege) yields its resolved
+ *   target path;
+ * - the Windows hardlink fallback yields `resolve(source)` when both paths have
+ *   the same file identity;
+ * - anything else (an independent copy or a different file) yields `linkPath`
+ *   itself, so the mismatch names the unlinked path.
  */
-export function expectLinkedTo(linkPath: string, source: string): void {
-  if (lstatSync(linkPath).isSymbolicLink()) {
-    expect(resolve(dirname(linkPath), readlinkSync(linkPath))).toBe(
-      resolve(source),
-    );
-  } else {
-    expect(isSameFile(linkPath, source)).toBe(true);
-  }
+export function linkedFile(linkPath: string, source: string): string {
+  if (lstatSync(linkPath).isSymbolicLink())
+    return resolve(dirname(linkPath), readlinkSync(linkPath));
+  return isSameFile(linkPath, source) ? resolve(source) : resolve(linkPath);
 }
 
 let fileSymlinks: boolean | undefined;
