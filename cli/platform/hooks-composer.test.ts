@@ -492,7 +492,7 @@ describe("requiredVariantScripts", () => {
 
   it("every required script exists in .agents/hooks/core for every variant", () => {
     const required = allVendorVariants().flatMap((variant) =>
-      requiredVariantScripts(variant).map((script) => ({
+      [...requiredVariantScripts(variant)].map((script) => ({
         vendor: variant.vendor,
         script,
       })),
@@ -512,9 +512,9 @@ describe("requiredVariantScripts", () => {
     const runtimeSiblingImport = /^import\s+(?!type\b)[^;]*?from\s+["']\.\//m;
     const tsScripts = [
       ...new Set(
-        allVendorVariants().flatMap((variant) =>
-          requiredVariantScripts(variant),
-        ),
+        allVendorVariants().flatMap((variant) => [
+          ...requiredVariantScripts(variant),
+        ]),
       ),
     ].filter((script) => script.endsWith(".ts"));
     expect(tsScripts.length).toBeGreaterThan(0);
