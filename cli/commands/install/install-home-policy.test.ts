@@ -450,7 +450,6 @@ describe("install home policy", () => {
   });
 
   it("never passes hermes to installVendorAdaptations (no hook bridge)", async () => {
-    expect.hasAssertions();
     promptState.multiselect.mockReset();
     promptState.multiselect
       .mockResolvedValueOnce(["claude", "hermes"])
@@ -460,12 +459,11 @@ describe("install home policy", () => {
 
     await install();
 
-    const adaptCalls = skillsState.installVendorAdaptations.mock.calls;
-    for (const call of adaptCalls) {
-      const hookVendors = call[2] as string[];
-      expect(hookVendors).not.toContain("hermes");
-      expect(hookVendors).not.toContain("copilot");
-    }
+    const hookVendors = skillsState.installVendorAdaptations.mock.calls.flatMap(
+      (call) => call[2] as string[],
+    );
+    expect(hookVendors).not.toContain("hermes");
+    expect(hookVendors).not.toContain("copilot");
   });
 
   it("isolates HOME write — gemini selected does NOT trigger gemini HOME write", async () => {

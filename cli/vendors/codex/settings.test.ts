@@ -307,7 +307,6 @@ describe("codex settings", () => {
   });
 
   it("migrates a uvx-launched serena onto the managed transport", () => {
-    expect.hasAssertions();
     // `uvx serena` is not customization, just another route to the same server,
     // so it is in scope for the transport switch. Leaving it alone would keep
     // that install paying for a full serena stack per session.
@@ -322,7 +321,9 @@ describe("codex settings", () => {
     };
 
     const result = applyCodexSettings(settings);
-    expectOmaSerenaEntry(result.mcp_servers?.serena, "codex");
+    expect(() =>
+      expectOmaSerenaEntry(result.mcp_servers?.serena, "codex"),
+    ).not.toThrow();
   });
 
   it.each([

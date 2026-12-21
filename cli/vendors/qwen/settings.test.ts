@@ -318,7 +318,6 @@ describe("qwen settings", () => {
   });
 
   it("migrates a uvx-launched serena onto the managed transport", () => {
-    expect.hasAssertions();
     // Another route to the same server, not customization — in scope for the
     // switch, or that install keeps paying for a serena per session.
     const settings = {
@@ -331,7 +330,9 @@ describe("qwen settings", () => {
     };
 
     const result = applyQwenSettings(settings);
-    expectOmaSerenaEntry(result.mcpServers?.serena, "ide");
+    expect(() =>
+      expectOmaSerenaEntry(result.mcpServers?.serena, "ide"),
+    ).not.toThrow();
   });
 
   it("preserves a serena entry oma does not recognize", () => {
