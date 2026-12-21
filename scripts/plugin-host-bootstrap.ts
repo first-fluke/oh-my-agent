@@ -1,4 +1,3 @@
-import { strict as assert } from "node:assert";
 import {
   chmodSync,
   mkdirSync,
@@ -9,6 +8,11 @@ import {
 import { join } from "node:path";
 import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
 import { isValidSkillManifest } from "../cli/platform/skills-installer/workflow-dependencies.js";
+import {
+  invariant,
+  invariantDeepEqual,
+  invariantEqual,
+} from "./utils/invariant.js";
 
 export function runScopedBootstrap(
   domain: keyof typeof DOMAIN_PRESETS,
@@ -70,13 +74,13 @@ export function runScopedBootstrap(
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("_"))
     .map((entry) => entry.name)
     .sort();
-  assert.deepEqual(
+  invariantDeepEqual(
     selected,
     [...DOMAIN_PRESETS[domain].skills].sort(),
     "Bootstrap installed beyond the selected scope",
   );
   for (const skill of selected)
-    assert(
+    invariant(
       isValidSkillManifest(project, skill),
       `Bootstrap produced an invalid ${skill} manifest`,
     );
@@ -86,18 +90,19 @@ export function runScopedBootstrap(
     `plugin-bootstrap.${domain}.version`,
   );
   const cliVersion = readFileSync(marker, "utf8").trim();
-  assert(cliVersion, "Bootstrap did not record verified readiness");
-  assert.equal(
+  invariant(cliVersion, "Bootstrap did not record verified readiness");
+  invariantEqual(
     readFileSync(
       join(project, ".agents/state/plugin-bootstrap.selection"),
       "utf8",
     ).trim(),
     domain,
+    "Bootstrap recorded the wrong selection",
   );
   const installedSettings = JSON.parse(
     readFileSync(join(project, ".claude/settings.json"), "utf8"),
   );
-  assert(
+  invariant(
     installedSettings.permissions &&
       typeof installedSettings.permissions === "object",
     "Bootstrap permissions missing",
@@ -108,9 +113,12 @@ export function runScopedBootstrap(
   >;
   for (const [key, values] of Object.entries(permissions)) {
     const actual = installedPermissions[key];
-    assert(Array.isArray(actual), `Bootstrap changed ${key} permission type`);
+    invariant(
+      Array.isArray(actual),
+      `Bootstrap changed ${key} permission type`,
+    );
     for (const value of values)
-      assert(actual.includes(value), `Bootstrap lost ${key} permission`);
+      invariant(actual.includes(value), `Bootstrap lost ${key} permission`);
   }
   invoke(
     "sh",
@@ -123,7 +131,7 @@ export function runScopedBootstrap(
     .trim()
     .split(/\r?\n/)
     .filter((args) => args.startsWith("install"));
-  assert.deepEqual(
+  invariantDeepEqual(
     installCalls,
     [`install --yes --preset ${domain}`],
     "Bootstrap scope or second-session idempotence changed",

@@ -7,8 +7,8 @@
 // installer download that needs a login for anything past `powers install`,
 // and Hermes is a Python application with no npm distribution.
 //
-// Only Node built-ins are imported so the script runs before `bun install`.
-import { strict as assert } from "node:assert";
+// Only Node built-ins (and a local helper that uses them) are imported so the
+// script runs before `bun install`.
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -19,6 +19,7 @@ import {
 } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { invariant, invariantEqual } from "./utils/invariant.js";
 
 export const AGENT_PLUGIN_HOST_VERSIONS = {
   copilot: "1.0.107",
@@ -95,10 +96,10 @@ export function expectedPackageFiles(pkg: string): string[] {
 export function assertInstalledCopy(pkg: string, installed: string): void {
   const files = new Set(listFiles(installed));
   for (const file of expectedPackageFiles(pkg)) {
-    assert(files.has(file), `installed copy is missing ${file}`);
-    assert.equal(
-      readFileSync(join(installed, file), "utf8"),
-      readFileSync(join(pkg, file), "utf8"),
+    invariant(files.has(file), `installed copy is missing ${file}`);
+    invariant(
+      readFileSync(join(installed, file), "utf8") ===
+        readFileSync(join(pkg, file), "utf8"),
       `installed copy of ${file} differs from the package`,
     );
   }
@@ -107,8 +108,8 @@ export function assertInstalledCopy(pkg: string, installed: string): void {
 export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
   const { host, pkg, home, output } = options;
   const run = options.run ?? defaultRun;
-  assert(isAbsolute(pkg) && isAbsolute(home), "absolute paths required");
-  assert(
+  invariant(isAbsolute(pkg) && isAbsolute(home), "absolute paths required");
+  invariant(
     existsSync(join(pkg, "plugin.json")),
     "package root has no plugin.json",
   );
@@ -117,13 +118,14 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
   // marketplace and opens an interactive plugin picker instead of installing
   // the Agent Plugins package; the repository root is such a directory.
   if (host === "qwen")
-    assert(
+    invariant(
       !existsSync(join(pkg, ".claude-plugin", "marketplace.json")),
       `${pkg} carries .claude-plugin/marketplace.json; point the qwen smoke at the emitted codex-plugin/ tree`,
     );
-  assert.equal(
+  invariantEqual(
     manifest.$schema,
     "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    "package is not an Agent Plugins 1.0 manifest",
   );
   mkdirSync(home, { recursive: true });
   mkdirSync(output, { recursive: true });
@@ -157,7 +159,7 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
       join(output, `command-${(receipt.commands as unknown[]).length}.log`),
       `${result.stdout}\n${result.stderr}`,
     );
-    assert.equal(
+    invariantEqual(
       result.status,
       0,
       `${command} ${args.join(" ")} exited ${result.status}: ${result.stderr}`,
@@ -166,7 +168,7 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
   };
   try {
     const version = invoke(host, ["--version"]).trim();
-    assert(
+    invariant(
       version.includes(AGENT_PLUGIN_HOST_VERSIONS[host]),
       `expected pinned ${host} ${AGENT_PLUGIN_HOST_VERSIONS[host]}, got ${version}`,
     );
@@ -174,7 +176,7 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
     let installed: string;
     if (host === "copilot") {
       const out = invoke("copilot", ["plugin", "install", pkg]);
-      assert(
+      invariant(
         /installed successfully/i.test(out),
         `copilot did not report a successful install: ${out}`,
       );
@@ -182,8 +184,12 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
         invoke("copilot", ["plugin", "list", "--json"]),
       ) as Array<Record<string, unknown>>;
       const entry = list.find((plugin) => plugin.name === manifest.name);
-      assert(entry?.enabled === true, "copilot did not enable the plugin");
-      assert.equal(entry.version, manifest.version);
+      invariant(entry?.enabled === true, "copilot did not enable the plugin");
+      invariantEqual(
+        entry.version,
+        manifest.version,
+        "copilot recorded another plugin version",
+      );
       const config = JSON.parse(
         readFileSync(join(home, ".copilot", "config.json"), "utf8")
           .split("\n")
@@ -193,7 +199,7 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
       const record = config.installedPlugins.find(
         (plugin) => plugin.name === manifest.name,
       );
-      assert(
+      invariant(
         typeof record?.cache_path === "string",
         "copilot cache path missing",
       );
@@ -205,16 +211,22 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
         "com.github.copilot/agents",
         "com.github.copilot/commands",
       ])
-        assert(existsSync(join(installed, rel)), `installed copy lacks ${rel}`);
+        invariant(
+          existsSync(join(installed, rel)),
+          `installed copy lacks ${rel}`,
+        );
     } else {
       const out = invoke("qwen", ["extensions", "install", pkg, "--consent"]);
-      assert(
+      invariant(
         /installed successfully/i.test(out),
         `qwen did not report a successful install: ${out}`,
       );
       const list = invoke("qwen", ["extensions", "list"]);
-      assert(list.includes(manifest.name), "qwen did not list the extension");
-      assert(
+      invariant(
+        list.includes(manifest.name),
+        "qwen did not list the extension",
+      );
+      invariant(
         list.includes("Origin: AgentPlugins"),
         "qwen did not load the package through its Agent Plugins adapter",
       );
@@ -222,17 +234,21 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
       const install = JSON.parse(
         readFileSync(join(installed, ".qwen-extension-install.json"), "utf8"),
       );
-      assert.equal(install.originSource, "AgentPlugins");
+      invariantEqual(
+        install.originSource,
+        "AgentPlugins",
+        "qwen recorded another install origin",
+      );
       // Qwen converts foreign manifests; a native one here would mean the
       // Agent Plugins path was bypassed.
-      assert(
+      invariant(
         !existsSync(join(installed, "qwen-extension.json")),
         "qwen generated a native manifest instead of loading the package",
       );
       const skills = list
         .split(/\r?\n/)
         .filter((line) => /^\s{2}oma-[a-z0-9-]+$/.test(line)).length;
-      assert.equal(
+      invariantEqual(
         skills,
         expectedPackageFiles(pkg).filter((f) => f.startsWith("skills/")).length,
         "qwen skill count differs from the package",
@@ -258,12 +274,12 @@ export function runAgentPluginHostSmoke(options: SmokeOptions): Receipt {
 
 if (import.meta.main) {
   const host = process.argv[2] as AgentPluginHost;
-  assert(
+  invariant(
     Object.hasOwn(AGENT_PLUGIN_HOST_VERSIONS, host),
     "Usage: bun scripts/agent-plugin-host-smoke.ts <copilot|qwen> [package-dir]",
   );
   const scratch = process.env.OMA_SMOKE_HOME;
-  assert(
+  invariant(
     scratch && isAbsolute(scratch),
     "OMA_SMOKE_HOME must point at an absolute scratch directory",
   );

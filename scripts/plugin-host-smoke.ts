@@ -1,4 +1,3 @@
-import { strict as assert } from "node:assert";
 import { spawnSync } from "node:child_process";
 import {
   existsSync,
@@ -13,6 +12,11 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMAIN_PRESETS } from "../cli/platform/domain-presets.js";
 import { runScopedBootstrap } from "./plugin-host-bootstrap.js";
+import {
+  invariant,
+  invariantDeepEqual,
+  invariantEqual,
+} from "./utils/invariant.js";
 
 export const HOST_VERSIONS = { codex: "0.164.0", claude: "2.1.311" } as const;
 type Host = keyof typeof HOST_VERSIONS;
@@ -32,7 +36,7 @@ const names = [
 ].sort();
 
 function record(value: unknown): JsonRecord {
-  assert(
+  invariant(
     value && typeof value === "object" && !Array.isArray(value),
     "Expected host JSON object",
   );
@@ -45,7 +49,7 @@ export function parseHostJson(text: string): unknown {
   } catch {}
   // Claude documents one machine-readable result on the final stdout line.
   const last = text.trim().split(/\r?\n/).at(-1);
-  assert(last, "Host returned no JSON");
+  invariant(last, "Host returned no JSON");
   return JSON.parse(last);
 }
 
@@ -70,22 +74,22 @@ export function assertFreshHostedRunner(
   host: Host,
   configExists: (file: string) => boolean = existsSync,
 ): void {
-  assert(
+  invariant(
     env.CI === "true" &&
       env.GITHUB_ACTIONS === "true" &&
       env.RUNNER_ENVIRONMENT === "github-hosted",
     "Plugin installation smoke only runs on a fresh GitHub-hosted CI runner",
   );
-  assert(
+  invariant(
     env.GITHUB_WORKSPACE &&
       realpathSync(env.GITHUB_WORKSPACE) === realpathSync(root),
     "CI checkout mismatch",
   );
-  assert(
+  invariant(
     env.RUNNER_TEMP && isAbsolute(env.RUNNER_TEMP),
     "CI runner temporary directory is required",
   );
-  assert(
+  invariant(
     !env.CODEX_HOME && !env.CLAUDE_CONFIG_DIR,
     "Use the fresh runner's default host configuration",
   );
@@ -93,7 +97,7 @@ export function assertFreshHostedRunner(
     host === "codex"
       ? join(homedir(), ".codex/config.toml")
       : join(homedir(), ".claude/settings.json");
-  assert(
+  invariant(
     !configExists(config),
     "Refusing to change a pre-existing host configuration",
   );
@@ -107,7 +111,7 @@ export function inspectInstalledSubset(
   pluginRoot: string,
   domain: keyof typeof DOMAIN_PRESETS,
 ) {
-  assert(
+  invariant(
     isAbsolute(pluginRoot) && existsSync(pluginRoot),
     "Installed plugin root is missing",
   );
@@ -120,20 +124,20 @@ export function inspectInstalledSubset(
     .filter((entry) => entry.isDirectory() && entry.name !== "_shared")
     .map((entry) => entry.name)
     .sort();
-  assert.deepEqual(
+  invariantDeepEqual(
     skills,
     [...preset.skills].sort(),
     `${domain} installed skill scope changed`,
   );
   for (const skill of skills)
-    assert(
+    invariant(
       existsSync(join(pluginRoot, "skills", skill, "SKILL.md")),
       `Missing installed skill ${skill}`,
     );
   const agents = readdirSync(join(pluginRoot, "agents"))
     .filter((name) => name.endsWith(".md"))
     .sort();
-  assert.deepEqual(
+  invariantDeepEqual(
     agents,
     preset.agents.map((name) => `${name}.md`).sort(),
     `${domain} agent file scope changed`,
@@ -143,12 +147,12 @@ export function inspectInstalledSubset(
   const start = record(
     (record((hooks.SessionStart as unknown[])[0]).hooks as unknown[])[0],
   );
-  assert.equal(
+  invariantEqual(
     start.command,
     `sh "\${CLAUDE_PLUGIN_ROOT}/scripts/plugin-bootstrap.sh" ${domain}`,
     "Unexpected scoped bootstrap command",
   );
-  assert(
+  invariant(
     existsSync(join(pluginRoot, "scripts/plugin-bootstrap.sh")),
     "Installed bootstrap script missing",
   );
@@ -165,25 +169,25 @@ export function assertClaudeDetails(
   domain: keyof typeof DOMAIN_PRESETS,
 ): void {
   const skillsLine = /^\s*Skills \((\d+)\)\s*(.*)$/m.exec(text);
-  assert(skillsLine, "Claude did not report a skill inventory");
-  assert.equal(
+  invariant(skillsLine, "Claude did not report a skill inventory");
+  invariantEqual(
     Number(skillsLine[1]),
     DOMAIN_PRESETS[domain].skills.length,
     "Claude skill count differs",
   );
   const observed = (skillsLine[2] ?? "").split(/,\s*/).filter(Boolean).sort();
-  assert.deepEqual(
+  invariantDeepEqual(
     observed,
     [...DOMAIN_PRESETS[domain].skills].sort(),
     "Claude loaded another domain's skills",
   );
   const hookLine = /^\s*Hooks \((\d+)\)\s*(.*)$/m.exec(text);
-  assert(
+  invariant(
     hookLine && Number(hookLine[1]) === 4,
     "Claude did not discover four lifecycle hooks",
   );
   for (const name of ["SessionStart", "UserPromptSubmit", "PreToolUse", "Stop"])
-    assert(hookLine[2]?.includes(name), `Claude did not discover ${name}`);
+    invariant(hookLine[2]?.includes(name), `Claude did not discover ${name}`);
 }
 
 export function runHostSmoke(
@@ -203,7 +207,7 @@ export function runHostSmoke(
     resolve(env.RUNNER_TEMP as string),
     outputPath,
   );
-  assert(
+  invariant(
     relativeOutput &&
       !relativeOutput.startsWith("..") &&
       !isAbsolute(relativeOutput),
@@ -243,7 +247,7 @@ export function runHostSmoke(
   };
   try {
     const version = invoke(host, ["--version"]).trim();
-    assert(
+    invariant(
       new RegExp(
         `(?:^|\\s)${HOST_VERSIONS[host].replaceAll(".", "\\.")}(?:$|\\s)`,
       ).test(version),
@@ -295,7 +299,7 @@ export function runHostSmoke(
           String(plugin.name ?? plugin.pluginId ?? plugin.id).split("@")[0],
       )
       .sort();
-    assert.deepEqual(
+    invariantDeepEqual(
       found,
       names,
       "Real host did not discover all four marketplace entries",
@@ -318,15 +322,23 @@ export function runHostSmoke(
       let pluginRoot: string;
       if (host === "codex") {
         const result = record(installed);
-        assert.equal(result.pluginId, selector);
-        assert.equal(typeof result.installedPath, "string");
+        invariantEqual(
+          result.pluginId,
+          selector,
+          "Codex installed another plugin id",
+        );
+        invariantEqual(
+          typeof result.installedPath,
+          "string",
+          "Codex did not report an installed path",
+        );
         pluginRoot = result.installedPath as string;
       } else {
         const installedList = ownPlugins(
           parseHostJson(invoke(host, ["plugin", "list", "--json"])),
         );
         const entry = installedList.find((plugin) => plugin.id === selector);
-        assert(
+        invariant(
           entry &&
             entry.enabled === true &&
             typeof entry.installPath === "string",
@@ -360,11 +372,11 @@ export function runHostSmoke(
         ]),
       ),
     );
-    assert(
+    invariant(
       !final.some((entry) => (entry.pluginId ?? entry.id) === `oma@${catalog}`),
       "Full plugin was installed unexpectedly",
     );
-    assert.equal(
+    invariantEqual(
       final.length,
       3,
       "Expected exactly three installed domain plugins",
@@ -391,7 +403,7 @@ export const realHostRunner: HostRunner = (command, args, options) => {
     maxBuffer: 16 * 1024 * 1024,
   });
   if (result.stderr) process.stderr.write(result.stderr);
-  assert(
+  invariant(
     !result.error && result.status === 0,
     `${command} ${args.join(" ")} failed: ${result.error?.message ?? result.stderr}`,
   );
@@ -400,7 +412,7 @@ export const realHostRunner: HostRunner = (command, args, options) => {
 
 if (import.meta.main) {
   const host = process.argv[2] as Host;
-  assert(
+  invariant(
     Object.hasOwn(HOST_VERSIONS, host),
     "Usage: bun scripts/plugin-host-smoke.ts <claude|codex>",
   );
