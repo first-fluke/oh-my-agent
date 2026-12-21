@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.9.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.8.0...web-v18.9.0) (2026-12-21)
+
+
+### Features
+
+* **skills:** add dart tests to the serena repl test-smell audit ([#1225](https://github.com/first-fluke/oh-my-agent/issues/1225)) ([9c5a2cb](https://github.com/first-fluke/oh-my-agent/commit/9c5a2cb0ae2c773d0a9136094ce8f94efffb6f45))
+
 ## [18.8.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.7.0...web-v18.8.0) (2026-12-21)
 
 
