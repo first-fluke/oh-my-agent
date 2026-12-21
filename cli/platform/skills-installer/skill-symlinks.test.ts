@@ -8,9 +8,9 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { expectLinkedTo } from "../../test/link-assertions.js";
+import { linkedFile } from "../../test/link-assertions.js";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
@@ -240,7 +240,9 @@ describe("createVendorSymlinks (real fs)", () => {
 
     const command = join(root, ".qwen", "skills", "demo", "SKILL.md");
     // Symlink on POSIX; hardlink fallback on unprivileged Windows.
-    expectLinkedTo(command, join(workflows, "demo.md"));
+    expect(linkedFile(command, join(workflows, "demo.md"))).toBe(
+      resolve(join(workflows, "demo.md")),
+    );
     expect(readFileSync(command, "utf8")).toContain("Demo workflow");
   });
 

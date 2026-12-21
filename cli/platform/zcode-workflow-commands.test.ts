@@ -12,10 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  canCreateFileSymlink,
-  expectLinkedTo,
-} from "../test/link-assertions.js";
+import { canCreateFileSymlink, linkedFile } from "../test/link-assertions.js";
 import { WORKFLOW_DEPENDENCIES } from "./skills-installer/workflow-dependencies.js";
 import { installZcodeWorkflowCommands } from "./skills-installer.js";
 
@@ -68,7 +65,9 @@ describe("installZcodeWorkflowCommands", () => {
     // Flat command files — NOT the <name>/SKILL.md skill layout. Symlink on
     // POSIX; hardlink fallback on unprivileged Windows.
     for (const name of ["ralph", "debug"]) {
-      expectLinkedTo(commandPath(root, name), workflowPath(root, name));
+      expect(
+        linkedFile(commandPath(root, name), workflowPath(root, name)),
+      ).toBe(resolve(workflowPath(root, name)));
     }
     expect(created).toContain(".zcode/commands/ralph");
     expect(created).toContain(".zcode/commands/debug");
@@ -102,7 +101,9 @@ describe("installZcodeWorkflowCommands", () => {
     installZcodeWorkflowCommands(root);
 
     expect(existsSync(staleLink)).toBe(false); // pruned (target gone)
-    expectLinkedTo(commandPath(root, "debug"), workflowPath(root, "debug"));
+    expect(
+      linkedFile(commandPath(root, "debug"), workflowPath(root, "debug")),
+    ).toBe(resolve(workflowPath(root, "debug")));
   });
 
   it("prunes a recorded hardlink fallback whose workflow was removed", () => {
@@ -123,7 +124,9 @@ describe("installZcodeWorkflowCommands", () => {
     installZcodeWorkflowCommands(root);
 
     expect(existsSync(commandPath(root, "ralph"))).toBe(false);
-    expectLinkedTo(commandPath(root, "debug"), workflowPath(root, "debug"));
+    expect(
+      linkedFile(commandPath(root, "debug"), workflowPath(root, "debug")),
+    ).toBe(resolve(workflowPath(root, "debug")));
   });
 
   it("does not touch user-authored real command files", () => {
@@ -164,7 +167,9 @@ describe("installZcodeWorkflowCommands", () => {
     installZcodeWorkflowCommands(root);
     const { created, skipped } = installZcodeWorkflowCommands(root);
 
-    expectLinkedTo(commandPath(root, "ralph"), workflowPath(root, "ralph"));
+    expect(
+      linkedFile(commandPath(root, "ralph"), workflowPath(root, "ralph")),
+    ).toBe(resolve(workflowPath(root, "ralph")));
     expect(created).toHaveLength(0);
     expect(skipped).toContain(".zcode/commands/ralph (already linked)");
   });

@@ -22,7 +22,7 @@ import {
   createVendorSymlinks,
   createVendorWorkflowSymlinks,
 } from "../../../platform/skills-installer.js";
-import { expectLinkedTo } from "../../../test/link-assertions.js";
+import { linkedFile } from "../../../test/link-assertions.js";
 import { link } from "../run.js";
 
 const fixture = vi.hoisted(() => ({
@@ -172,20 +172,26 @@ describe("link preserves global skill and workflow sources", () => {
       }
       for (let count = 0; count < 2; count++) run(source);
       expect(readlinkSync(globalSkill)).toBe(priorSkill);
-      expectLinkedTo(
-        globalWorkflow,
-        join(main, ".agents", "workflows", `${workflow}.md`),
-      );
+      expect(
+        linkedFile(
+          globalWorkflow,
+          join(main, ".agents", "workflows", `${workflow}.md`),
+        ),
+      ).toBe(resolve(join(main, ".agents", "workflows", `${workflow}.md`)));
       expect(readFileSync(globalWorkflow, "utf8")).toBe(priorWorkflow);
       expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
-      expectLinkedTo(
-        join(source, ".cursor", "skills", skill),
-        join(source, ".agents", "skills", skill),
-      );
-      expectLinkedTo(
-        join(source, ".cursor", "skills", workflow, "SKILL.md"),
-        join(source, ".agents", "workflows", `${workflow}.md`),
-      );
+      expect(
+        linkedFile(
+          join(source, ".cursor", "skills", skill),
+          join(source, ".agents", "skills", skill),
+        ),
+      ).toBe(resolve(join(source, ".agents", "skills", skill)));
+      expect(
+        linkedFile(
+          join(source, ".cursor", "skills", workflow, "SKILL.md"),
+          join(source, ".agents", "workflows", `${workflow}.md`),
+        ),
+      ).toBe(resolve(join(source, ".agents", "workflows", `${workflow}.md`)));
     },
   );
 
@@ -208,10 +214,12 @@ describe("link preserves global skill and workflow sources", () => {
     );
     run(source);
     run(source);
-    expectLinkedTo(
-      join(globalSkills(), skill),
-      join(main, ".agents", "skills", skill),
-    );
+    expect(
+      linkedFile(
+        join(globalSkills(), skill),
+        join(main, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(main, ".agents", "skills", skill)));
     expect(lstatSync(dangling).isSymbolicLink()).toBe(true);
   });
 
@@ -248,18 +256,22 @@ describe("link preserves global skill and workflow sources", () => {
     ]);
     seed(separate);
     run(separate);
-    expectLinkedTo(
-      join(globalSkills(), skill),
-      join(separate, ".agents", "skills", skill),
-    );
+    expect(
+      linkedFile(
+        join(globalSkills(), skill),
+        join(separate, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(separate, ".agents", "skills", skill)));
     vi.stubEnv("GIT_DIR", join(main, ".git"));
     vi.stubEnv("GIT_COMMON_DIR", join(main, ".git"));
     vi.stubEnv("GIT_WORK_TREE", main);
     run(linked);
-    expectLinkedTo(
-      join(globalSkills(), skill),
-      join(separate, ".agents", "skills", skill),
-    );
+    expect(
+      linkedFile(
+        join(globalSkills(), skill),
+        join(separate, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(separate, ".agents", "skills", skill)));
   });
 
   it("preserves global links from linked worktrees even when Git is unavailable", () => {
@@ -268,14 +280,18 @@ describe("link preserves global skill and workflow sources", () => {
     fixture.noGit = true;
     run(linked);
     run(linked);
-    expectLinkedTo(
-      join(globalSkills(), skill),
-      join(main, ".agents", "skills", skill),
-    );
-    expectLinkedTo(
-      join(globalSkills(), workflow, "SKILL.md"),
-      join(main, ".agents", "workflows", `${workflow}.md`),
-    );
+    expect(
+      linkedFile(
+        join(globalSkills(), skill),
+        join(main, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(main, ".agents", "skills", skill)));
+    expect(
+      linkedFile(
+        join(globalSkills(), workflow, "SKILL.md"),
+        join(main, ".agents", "workflows", `${workflow}.md`),
+      ),
+    ).toBe(resolve(join(main, ".agents", "workflows", `${workflow}.md`)));
   });
 
   it("refreshes ordinary checkouts and a deliberate stable global install", () => {
@@ -283,22 +299,28 @@ describe("link preserves global skill and workflow sources", () => {
     const other = join(scratch, "installed");
     seed(other);
     run(other);
-    expectLinkedTo(
-      join(globalSkills(), skill),
-      join(other, ".agents", "skills", skill),
-    );
+    expect(
+      linkedFile(
+        join(globalSkills(), skill),
+        join(other, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(other, ".agents", "skills", skill)));
     _resetInstallContext();
     setInstallContext({ mode: "global", installRoot: other });
     createVendorSymlinks(other, ["antigravity", "cursor"], [skill]);
     createVendorWorkflowSymlinks(other, ["antigravity", "cursor"], [workflow]);
-    expectLinkedTo(
-      join(fixture.home, ".cursor", "skills", skill),
-      join(other, ".agents", "skills", skill),
-    );
-    expectLinkedTo(
-      join(globalSkills(), workflow, "SKILL.md"),
-      join(other, ".agents", "workflows", `${workflow}.md`),
-    );
+    expect(
+      linkedFile(
+        join(fixture.home, ".cursor", "skills", skill),
+        join(other, ".agents", "skills", skill),
+      ),
+    ).toBe(resolve(join(other, ".agents", "skills", skill)));
+    expect(
+      linkedFile(
+        join(globalSkills(), workflow, "SKILL.md"),
+        join(other, ".agents", "workflows", `${workflow}.md`),
+      ),
+    ).toBe(resolve(join(other, ".agents", "workflows", `${workflow}.md`)));
     expect(existsSync(join(other, ".agents", "skills", skill))).toBe(true);
   });
 });
