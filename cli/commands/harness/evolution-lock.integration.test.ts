@@ -28,10 +28,6 @@ afterEach(async () => {
     rmSync(root, { recursive: true, force: true });
 });
 
-async function waitFor(path: string): Promise<void> {
-  await expect.poll(() => existsSync(path), { timeout: 10_000 }).toBe(true);
-}
-
 describe("scheduled harness evolution SQLite lock", () => {
   it("releases a killed process lock so a later tick can acquire it", async () => {
     const root = mkdtempSync(join(tmpdir(), "oma-evolution-lock-"));
@@ -65,7 +61,9 @@ describe("scheduled harness evolution SQLite lock", () => {
       });
     });
 
-    await waitFor(entered);
+    await expect
+      .poll(() => existsSync(entered), { timeout: 10_000 })
+      .toBe(true);
     expect(acquireHarnessEvolutionLock(root)).toBeUndefined();
     child.kill("SIGKILL");
     await done;

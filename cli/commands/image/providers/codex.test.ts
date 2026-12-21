@@ -207,13 +207,15 @@ describe("CodexProvider.generate", () => {
     });
   }
 
-  async function failure(input: GenerateInput): Promise<string> {
-    const err = await new CodexProvider().generate(input).then(
+  /** The kind and cause message of the error generate() rejects with. */
+  async function failure(
+    input: GenerateInput,
+  ): Promise<{ kind?: string; message?: string }> {
+    const err = (await new CodexProvider().generate(input).then(
       () => null,
       (e: unknown) => e,
-    );
-    expect(err).toMatchObject({ kind: "other" });
-    return (err as { cause: Error }).cause.message;
+    )) as { kind?: string; cause?: Error } | null;
+    return { kind: err?.kind, message: err?.cause?.message };
   }
 
   function contents(files: { filePath: string }[]): string[] {
@@ -271,8 +273,9 @@ describe("CodexProvider.generate", () => {
       ),
     );
 
-    const message = await failure(bareInput(outDir));
+    const { kind, message } = await failure(bareInput(outDir));
 
+    expect(kind).toBe("other");
     expect(message).toContain(path.join(codexHome, "generated_images", THREAD));
     expect(message).toContain("No tool.");
   });
@@ -292,8 +295,9 @@ describe("CodexProvider.generate", () => {
       1,
     );
 
-    expect(await failure(bareInput(outDir))).toBe(
-      "The 'gpt-x' model is not supported.",
-    );
+    expect(await failure(bareInput(outDir))).toEqual({
+      kind: "other",
+      message: "The 'gpt-x' model is not supported.",
+    });
   });
 });

@@ -99,36 +99,35 @@ describe("install.ps1", () => {
     );
   });
 
-  it.skipIf(!powerShellAvailable)(
-    "uses npm lifecycle tooling when available and preserves the package argument",
-    () => {
-      const packagePath = "C:\\oma checkout\\cli";
-      const result = runCliSetup(packagePath, false, true);
-      expect(result.status, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout.trim())).toEqual([
-        "install",
-        "--global",
-        packagePath,
-      ]);
-    },
-  );
+  it("uses npm lifecycle tooling when available and preserves the package argument", {
+    skip: !powerShellAvailable,
+  }, () => {
+    const packagePath = "C:\\oma checkout\\cli";
+    const result = runCliSetup(packagePath, false, true);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual([
+      "install",
+      "--global",
+      packagePath,
+    ]);
+  });
 
-  it.skipIf(!powerShellAvailable)(
-    "passes an overridden checkout path with spaces as one package argument",
-    () => {
-      const packagePath = "C:\\oma checkout\\cli";
-      const result = runCliSetup(packagePath);
-      expect(result.status, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout.trim())).toEqual([
-        "install",
-        "--global",
-        packagePath,
-      ]);
-    },
-  );
+  it("passes an overridden checkout path with spaces as one package argument", {
+    skip: !powerShellAvailable,
+  }, () => {
+    const packagePath = "C:\\oma checkout\\cli";
+    const result = runCliSetup(packagePath);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual([
+      "install",
+      "--global",
+      packagePath,
+    ]);
+  });
 
-  it.skipIf(!powerShellAvailable).each([undefined, ""])(
+  it.each([undefined, ""])(
     "keeps the latest package default for override %s",
+    { skip: !powerShellAvailable },
     (override) => {
       const result = runCliSetup(override);
       expect(result.status, result.stderr).toBe(0);
@@ -140,12 +139,11 @@ describe("install.ps1", () => {
     },
   );
 
-  it.skipIf(!powerShellAvailable)(
-    "keeps an existing oma even with a package override",
-    () => {
-      const result = runCliSetup("C:\\oma checkout\\cli", true);
-      expect(result.status, result.stderr).toBe(0);
-      expect(JSON.parse(result.stdout.trim())).toEqual([]);
-    },
-  );
+  it("keeps an existing oma even with a package override", {
+    skip: !powerShellAvailable,
+  }, () => {
+    const result = runCliSetup("C:\\oma checkout\\cli", true);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout.trim())).toEqual([]);
+  });
 });

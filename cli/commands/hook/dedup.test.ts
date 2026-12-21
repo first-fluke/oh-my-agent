@@ -286,14 +286,13 @@ describe("resolveHookDedupDir", () => {
     expect(existsSync(join(root, "off"))).toBe(false);
   });
 
-  it.skipIf(process.platform === "win32")(
-    "refuses a symlinked claim directory",
-    () => {
-      const real = join(root, "real");
-      mkdirSync(real, { mode: 0o700 });
-      const link = join(root, "link");
-      symlinkSync(real, link);
-      expect(resolveHookDedupDir({ OMA_HOOK_DEDUP_DIR: link })).toBeNull();
-    },
-  );
+  it("refuses a symlinked claim directory", {
+    skip: process.platform === "win32",
+  }, () => {
+    const real = join(root, "real");
+    mkdirSync(real, { mode: 0o700 });
+    const link = join(root, "link");
+    symlinkSync(real, link);
+    expect(resolveHookDedupDir({ OMA_HOOK_DEDUP_DIR: link })).toBeNull();
+  });
 });

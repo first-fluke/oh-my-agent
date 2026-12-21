@@ -980,16 +980,31 @@ describe("update --global: _install.json lifecycle", () => {
   );
 
   describe("an older CLI than the installed assets", () => {
-    function expectNothingWritten(): void {
-      expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
-      expect(migrationState.migrateGlobalHome).not.toHaveBeenCalled();
-      expect(lockState.acquireLock).not.toHaveBeenCalled();
-      expect(migrationsState.runMigrationsWithStatus).not.toHaveBeenCalled();
-      expect(migrationsState.runMigrations).not.toHaveBeenCalled();
-      expect(runtimeMigrationState.migrateRuntimeState).not.toHaveBeenCalled();
-      expect(linkState.link).not.toHaveBeenCalled();
-      expect(manifestState.setNeedsReconcile).not.toHaveBeenCalled();
+    /** Call counts of every step that writes assets or state; all zero when nothing was written. */
+    function writeCallCounts(): Record<string, number> {
+      return {
+        downloadAndExtract: tarballState.downloadAndExtract.mock.calls.length,
+        migrateGlobalHome: migrationState.migrateGlobalHome.mock.calls.length,
+        acquireLock: lockState.acquireLock.mock.calls.length,
+        runMigrationsWithStatus:
+          migrationsState.runMigrationsWithStatus.mock.calls.length,
+        runMigrations: migrationsState.runMigrations.mock.calls.length,
+        migrateRuntimeState:
+          runtimeMigrationState.migrateRuntimeState.mock.calls.length,
+        link: linkState.link.mock.calls.length,
+        setNeedsReconcile: manifestState.setNeedsReconcile.mock.calls.length,
+      };
     }
+    const NOTHING_WRITTEN = {
+      downloadAndExtract: 0,
+      migrateGlobalHome: 0,
+      acquireLock: 0,
+      runMigrationsWithStatus: 0,
+      runMigrations: 0,
+      migrateRuntimeState: 0,
+      link: 0,
+      setNeedsReconcile: 0,
+    };
 
     beforeEach(() => {
       manifestState.getLocalVersion.mockResolvedValue("8.2.0");
@@ -1008,7 +1023,7 @@ describe("update --global: _install.json lifecycle", () => {
       expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ enabled: true }),
       );
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
       const text = output.mock.calls.flat().join("\n");
       expect(text).toContain(
         "Installed assets are 8.2.0, newer than this CLI (8.1.0).",
@@ -1038,7 +1053,7 @@ describe("update --global: _install.json lifecycle", () => {
       expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledWith(
         expect.objectContaining({ enabled: false }),
       );
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
     it.each([
@@ -1059,7 +1074,7 @@ describe("update --global: _install.json lifecycle", () => {
           new RegExp(`${reason}.*--allow-downgrade`),
         );
 
-        expectNothingWritten();
+        expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
       },
     );
 
@@ -1077,7 +1092,7 @@ describe("update --global: _install.json lifecycle", () => {
         /Cannot tell how this copy was installed\..*npx oh-my-agent@latest update/,
       );
 
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
     it("does not treat a registry release older than the assets as a fix", async () => {
@@ -1091,7 +1106,7 @@ describe("update --global: _install.json lifecycle", () => {
         /--allow-downgrade/,
       );
 
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
     it("never downgrades in a non-interactive run without the flag", async () => {
@@ -1106,7 +1121,7 @@ describe("update --global: _install.json lifecycle", () => {
       ).rejects.toThrow();
 
       expect(clackConfirm).not.toHaveBeenCalled();
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
     it("asks an interactive run before replacing the assets and stops on no", async () => {
@@ -1123,7 +1138,7 @@ describe("update --global: _install.json lifecycle", () => {
 
         expect(clackConfirm).toHaveBeenCalledTimes(1);
         expect(process.exitCode).toBe(1);
-        expectNothingWritten();
+        expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
       } finally {
         process.exitCode = exitCode;
       }
@@ -1146,7 +1161,7 @@ describe("update --global: _install.json lifecycle", () => {
         /schemaVersion 3.*--allow-downgrade/,
       );
 
-      expectNothingWritten();
+      expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
   });
 

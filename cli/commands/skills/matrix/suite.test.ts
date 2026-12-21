@@ -182,24 +182,23 @@ describe("matrix suite validation", () => {
   });
 
   // File symlinks need elevated privileges on Windows.
-  it.skipIf(process.platform === "win32")(
-    "rejects duplicate JSON keys and symlink suite files",
-    () => {
-      const root = directory();
-      const file = path.join(root, "suite.json");
-      writeFileSync(
-        file,
-        JSON.stringify(single()).replace(
-          '"schemaVersion":1',
-          '"schemaVersion":2,"schemaVersion":1',
-        ),
-      );
-      expect(() => loadMatrixSuite(file)).toThrow(/valid JSON/);
-      const linked = path.join(root, "link.json");
-      symlinkSync(file, linked);
-      expect(() => loadMatrixSuite(linked)).toThrow();
-    },
-  );
+  it("rejects duplicate JSON keys and symlink suite files", {
+    skip: process.platform === "win32",
+  }, () => {
+    const root = directory();
+    const file = path.join(root, "suite.json");
+    writeFileSync(
+      file,
+      JSON.stringify(single()).replace(
+        '"schemaVersion":1',
+        '"schemaVersion":2,"schemaVersion":1',
+      ),
+    );
+    expect(() => loadMatrixSuite(file)).toThrow(/valid JSON/);
+    const linked = path.join(root, "link.json");
+    symlinkSync(file, linked);
+    expect(() => loadMatrixSuite(linked)).toThrow();
+  });
 
   it("rejects invalid UTF-8 fixture files rather than hashing replacement characters", () => {
     const file = path.join(directory(), "suite.json");

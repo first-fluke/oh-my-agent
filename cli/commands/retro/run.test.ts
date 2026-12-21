@@ -39,20 +39,35 @@ describe("retro --json", () => {
     vi.restoreAllMocks();
   });
 
-  function onlyJsonDocument(): unknown {
-    expect(clear).not.toHaveBeenCalled();
-    expect(prompts.intro).not.toHaveBeenCalled();
-    expect(prompts.spinner).not.toHaveBeenCalled();
-    expect(prompts.note).not.toHaveBeenCalled();
-    expect(prompts.outro).not.toHaveBeenCalled();
-    expect(log).toHaveBeenCalledTimes(1);
+  /** How often retro touched each console and prompt surface. */
+  function outputCallCounts(): Record<string, number> {
+    return {
+      clear: clear.mock.calls.length,
+      intro: prompts.intro.mock.calls.length,
+      spinner: prompts.spinner.mock.calls.length,
+      note: prompts.note.mock.calls.length,
+      outro: prompts.outro.mock.calls.length,
+      log: log.mock.calls.length,
+    };
+  }
+  const ONLY_ONE_LOG = {
+    clear: 0,
+    intro: 0,
+    spinner: 0,
+    note: 0,
+    outro: 0,
+    log: 1,
+  };
+
+  function firstLoggedJson(): unknown {
     return JSON.parse(log.mock.calls[0]?.[0] as string);
   }
 
   it("prints a single JSON document even when the window has no commits", async () => {
     metrics.commits = 0;
     await retro("7d", { json: true });
-    expect(onlyJsonDocument()).toMatchObject({
+    expect(outputCallCounts()).toEqual(ONLY_ONE_LOG);
+    expect(firstLoggedJson()).toMatchObject({
       metrics: { commits: 0 },
       harnessSignals: [],
     });
@@ -61,7 +76,8 @@ describe("retro --json", () => {
   it("prints a single JSON document in compare mode", async () => {
     metrics.commits = 3;
     await retro("7d", { json: true, compare: true });
-    expect(onlyJsonDocument()).toMatchObject({
+    expect(outputCallCounts()).toEqual(ONLY_ONE_LOG);
+    expect(firstLoggedJson()).toMatchObject({
       current: { metrics: { commits: 3 } },
       previous: { metrics: { commits: 3 } },
     });

@@ -60,8 +60,8 @@ const canTokenize =
   spawnSync("python3", ["-c", "import shlex"]).status === 0;
 
 // Tokenize examples as data. No shell, CLI action, generation, or scan runs.
-function tokenize(commands: string[]): string[][] {
-  const result = spawnSync(
+function tokenize(commands: string[]) {
+  return spawnSync(
     "python3",
     [
       "-c",
@@ -69,11 +69,10 @@ function tokenize(commands: string[]): string[][] {
     ],
     { input: JSON.stringify(commands), encoding: "utf8" },
   );
-  expect(result.status, result.stderr).toBe(0);
-  return JSON.parse(result.stdout);
 }
 
-function validatePublicFlags(help: Command, tokens: string[]) {
+/** Option tokens in `tokens` that the public command surface does not define. */
+function unknownPublicFlags(help: Command, tokens: string[]): string[] {
   let leaf = help;
   let offset = 0;
   for (; offset < tokens.length; offset++) {
@@ -85,6 +84,7 @@ function validatePublicFlags(help: Command, tokens: string[]) {
   for (let node: Command | null = leaf; node; node = node.parent) {
     options.push(...node.options);
   }
+  const unknown: string[] = [];
   for (let i = offset; i < tokens.length; i++) {
     const token = tokens[i];
     if (token === undefined) continue;
@@ -92,45 +92,47 @@ function validatePublicFlags(help: Command, tokens: string[]) {
     if (!token.startsWith("-")) continue;
     const name = token.split("=")[0];
     const option = options.find((o) => o.long === name || o.short === name);
-    expect(
-      option,
-      `Unknown public option ${name} for ${tokens.join(" ")}`,
-    ).toBeDefined();
+    if (!option) unknown.push(name ?? token);
     if (option?.required && !token.includes("=")) i++;
   }
+  return unknown;
 }
 
 describe("published skill CLI examples", () => {
   const surface = fixture();
 
-  it.runIf(canTokenize)(
-    "uses the public command paths and option spellings without running actions",
-    () => {
-      const files = [
-        "oma-image",
-        "oma-video",
-        "oma-slide",
-        "oma-orchestration",
-      ].flatMap((skill) => markdownFiles(join(skillsRoot, skill)));
-      const examples = files.flatMap((file) =>
-        commandsFromMarkdown(file).map((command) => ({ file, command })),
-      );
-      expect(examples.length).toBeGreaterThan(0);
-      const tokens = tokenize(examples.map((e) => e.command));
-      expect(tokens).toHaveLength(examples.length);
-      for (const [i, command] of tokens.entries()) {
-        const example = examples[i];
-        if (!example) throw new Error("Missing example for tokenized command");
-        const end = command.findIndex((word) => /^[>|;&]/.test(word));
-        const args = command.slice(1, end === -1 ? undefined : end);
-        expect(
-          () => surface.normalize(args),
-          `${example.file}: ${example.command}`,
-        ).not.toThrow();
-        validatePublicFlags(surface.help, args);
-      }
-    },
-  );
+  it("uses the public command paths and option spellings without running actions", {
+    skip: !canTokenize,
+  }, () => {
+    const files = [
+      "oma-image",
+      "oma-video",
+      "oma-slide",
+      "oma-orchestration",
+    ].flatMap((skill) => markdownFiles(join(skillsRoot, skill)));
+    const examples = files.flatMap((file) =>
+      commandsFromMarkdown(file).map((command) => ({ file, command })),
+    );
+    expect(examples.length).toBeGreaterThan(0);
+    const tokenized = tokenize(examples.map((e) => e.command));
+    expect(tokenized.status, tokenized.stderr).toBe(0);
+    const tokens: string[][] = JSON.parse(tokenized.stdout);
+    expect(tokens).toHaveLength(examples.length);
+    for (const [i, command] of tokens.entries()) {
+      const example = examples[i];
+      if (!example) throw new Error("Missing example for tokenized command");
+      const end = command.findIndex((word) => /^[>|;&]/.test(word));
+      const args = command.slice(1, end === -1 ? undefined : end);
+      expect(
+        () => surface.normalize(args),
+        `${example.file}: ${example.command}`,
+      ).not.toThrow();
+      expect(
+        unknownPublicFlags(surface.help, args),
+        `Unknown public options for ${example.file}: ${example.command}`,
+      ).toEqual([]);
+    }
+  });
 
   it("rejects internal registration names that the public surface removed", () => {
     for (const args of [
@@ -144,25 +146,29 @@ describe("published skill CLI examples", () => {
     }
   });
 
-  it.runIf(canTokenize)(
-    "dispatches the verification wrapper through the public agent action",
-    () => {
-      const wrapper = readFileSync(
-        join(skillsRoot, "oma-orchestration/scripts/verify.sh"),
-        "utf8",
-      );
-      const line = wrapper
-        .split("\n")
-        .find((text) => text.startsWith("exec oma "));
-      expect(line).toBeDefined();
-      const [command] = tokenize([line?.replace(/^exec /, "") ?? ""]);
-      if (!command) throw new Error("Missing tokenized wrapper command");
-      const args = command.slice(1);
-      const populated = args.map((arg) =>
-        arg === "$AGENT_TYPE" ? "qa" : arg === "$WORKSPACE" ? "example" : arg,
-      );
-      expect(() => surface.normalize(populated)).not.toThrow();
-      validatePublicFlags(surface.help, populated);
-    },
-  );
+  it("dispatches the verification wrapper through the public agent action", {
+    skip: !canTokenize,
+  }, () => {
+    const wrapper = readFileSync(
+      join(skillsRoot, "oma-orchestration/scripts/verify.sh"),
+      "utf8",
+    );
+    const line = wrapper
+      .split("\n")
+      .find((text) => text.startsWith("exec oma "));
+    expect(line).toBeDefined();
+    const tokenized = tokenize([line?.replace(/^exec /, "") ?? ""]);
+    expect(tokenized.status, tokenized.stderr).toBe(0);
+    const [command]: string[][] = JSON.parse(tokenized.stdout);
+    if (!command) throw new Error("Missing tokenized wrapper command");
+    const args = command.slice(1);
+    const populated = args.map((arg) =>
+      arg === "$AGENT_TYPE" ? "qa" : arg === "$WORKSPACE" ? "example" : arg,
+    );
+    expect(() => surface.normalize(populated)).not.toThrow();
+    expect(
+      unknownPublicFlags(surface.help, populated),
+      `Unknown public options for ${populated.join(" ")}`,
+    ).toEqual([]);
+  });
 });

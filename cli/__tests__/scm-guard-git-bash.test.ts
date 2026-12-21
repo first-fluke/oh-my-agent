@@ -212,53 +212,50 @@ describe("runInvariantShellCommand", () => {
   const posixCommand =
     '[ "$OMA_SCM_PR_NUMBER" = 42 ] && printf "ok-%s" "$(echo $OMA_SCM_PR_NUMBER)"';
 
-  it.skipIf(!realBash || !existsSync(realBash))(
-    "runs the expanded command through the resolved bash on Windows",
-    () => {
-      const ran = runInvariantShellCommand(posixCommand, {
-        cwd: tmpdir(),
-        env: { ...process.env, OMA_SCM_PR_NUMBER: "42" },
-        platform: "win32",
-        gitBash: () => ({ bash: realBash, searched: [] }),
-      });
-      expect("checked" in ran).toBe(true);
-      if (!("checked" in ran)) return;
-      expect(ran.checked.status).toBe(0);
-      expect(ran.checked.stdout).toBe("ok-42");
-    },
-  );
+  it("runs the expanded command through the resolved bash on Windows", {
+    skip: !realBash || !existsSync(realBash),
+  }, () => {
+    const ran = runInvariantShellCommand(posixCommand, {
+      cwd: tmpdir(),
+      env: { ...process.env, OMA_SCM_PR_NUMBER: "42" },
+      platform: "win32",
+      gitBash: () => ({ bash: realBash, searched: [] }),
+    });
+    expect("checked" in ran).toBe(true);
+    if (!("checked" in ran)) return;
+    expect(ran.checked.status).toBe(0);
+    expect(ran.checked.stdout).toBe("ok-42");
+  });
 
-  it.skipIf(!realBash || !existsSync(realBash))(
-    "reports a failing Windows invariant's exit status",
-    () => {
-      const ran = runInvariantShellCommand("echo nope >&2; exit 3", {
-        cwd: tmpdir(),
-        env: { ...process.env },
-        platform: "win32",
-        gitBash: () => ({ bash: realBash, searched: [] }),
-      });
-      if (!("checked" in ran)) throw new Error("expected a run");
-      expect(ran.checked.status).toBe(3);
-      expect(String(ran.checked.stderr).trim()).toBe("nope");
-    },
-  );
+  it("reports a failing Windows invariant's exit status", {
+    skip: !realBash || !existsSync(realBash),
+  }, () => {
+    const ran = runInvariantShellCommand("echo nope >&2; exit 3", {
+      cwd: tmpdir(),
+      env: { ...process.env },
+      platform: "win32",
+      gitBash: () => ({ bash: realBash, searched: [] }),
+    });
+    if (!("checked" in ran)) throw new Error("expected a run");
+    expect(ran.checked.status).toBe(3);
+    expect(String(ran.checked.stderr).trim()).toBe("nope");
+  });
 
-  it.skipIf(process.platform === "win32")(
-    "keeps the POSIX shell path on macOS/Linux",
-    () => {
-      const ran = runInvariantShellCommand(posixCommand, {
-        cwd: tmpdir(),
-        env: { ...process.env, OMA_SCM_PR_NUMBER: "42" },
-        platform: process.platform,
-        gitBash: () => {
-          throw new Error("Git Bash must not be resolved off Windows");
-        },
-      });
-      if (!("checked" in ran)) throw new Error("expected a run");
-      expect(ran.checked.status).toBe(0);
-      expect(ran.checked.stdout).toBe("ok-42");
-    },
-  );
+  it("keeps the POSIX shell path on macOS/Linux", {
+    skip: process.platform === "win32",
+  }, () => {
+    const ran = runInvariantShellCommand(posixCommand, {
+      cwd: tmpdir(),
+      env: { ...process.env, OMA_SCM_PR_NUMBER: "42" },
+      platform: process.platform,
+      gitBash: () => {
+        throw new Error("Git Bash must not be resolved off Windows");
+      },
+    });
+    if (!("checked" in ran)) throw new Error("expected a run");
+    expect(ran.checked.status).toBe(0);
+    expect(ran.checked.stdout).toBe("ok-42");
+  });
 
   it("fails closed with an actionable diagnostic when no bash is found", () => {
     const searched = ["where.exe bash", GIT_BIN];

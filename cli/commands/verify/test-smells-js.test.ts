@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { analyzeJsTestSource } from "./test-smells-js.js";
 
-function findings(body: string, path = "sample.test.ts") {
+/**
+ * `line:code:test` for each finding. A parse error is listed as an entry of its
+ * own, so the exact-list assertions below fail on it.
+ */
+function findings(body: string, path = "sample.test.ts"): string[] {
   const result = analyzeJsTestSource(path, body);
-  expect(result.parseError).toBeUndefined();
-  return result.findings.map(
-    (finding) => `${finding.line}:${finding.code}:${finding.test}`,
-  );
+  const parseError =
+    result.parseError === undefined
+      ? []
+      : [`parse error: ${result.parseError}`];
+  return [
+    ...parseError,
+    ...result.findings.map(
+      (finding) => `${finding.line}:${finding.code}:${finding.test}`,
+    ),
+  ];
 }
 
 function codes(body: string): string[] {

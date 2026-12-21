@@ -72,10 +72,27 @@ describe("standalone hook observation delivery", () => {
     rmSync(projectDir, { recursive: true, force: true });
   });
 
-  function assertSingleEvent(event: OmaEvent): void {
+  /** Stored events of the session and the envelope errors of each one. */
+  function storedEvents(): {
+    events: unknown[];
+    envelopeErrors: unknown[];
+  } {
     const events = readEvents(projectDir, sid);
-    expect(events).toEqual([JSON.parse(JSON.stringify(event))]);
-    expect(validateEventEnvelope(events[0])).toEqual([]);
+    return {
+      events,
+      envelopeErrors: events.map((stored) => validateEventEnvelope(stored)),
+    };
+  }
+
+  /** What storedEvents() returns when `event` is the only, valid event. */
+  function onlyValidEvent(event: OmaEvent): {
+    events: unknown[];
+    envelopeErrors: unknown[];
+  } {
+    return {
+      events: [JSON.parse(JSON.stringify(event))],
+      envelopeErrors: [[]],
+    };
   }
 
   it("acknowledges the explicit opt-out without an injected adapter", async () => {
@@ -93,7 +110,7 @@ describe("standalone hook observation delivery", () => {
   it("keeps valid L1 evidence without retries when AgentMemory is explicitly disabled", async () => {
     vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
     const event = await emitEvent(projectDir, sid, decision);
-    assertSingleEvent(event);
+    expect(storedEvents()).toEqual(onlyValidEvent(event));
     expect(existsSync(legacyRetryPath(projectDir))).toBe(false);
   });
 
@@ -118,7 +135,7 @@ process.stdout.write(JSON.stringify(event));`,
         timeout: 10_000,
       },
     );
-    assertSingleEvent(JSON.parse(output));
+    expect(storedEvents()).toEqual(onlyValidEvent(JSON.parse(output)));
     expect(existsSync(legacyRetryPath(projectDir))).toBe(false);
     expect(existsSync(join(projectDir, "cli"))).toBe(false);
   });
@@ -135,7 +152,7 @@ process.stdout.write(JSON.stringify(event));`,
       const event = await withMemoryAdapter(adapter, () =>
         emitEvent(projectDir, sid, decision),
       );
-      assertSingleEvent(event);
+      expect(storedEvents()).toEqual(onlyValidEvent(event));
       expect(observe).toHaveBeenCalledExactlyOnceWith({
         sessionId: sid,
         content: `${JSON.stringify(event)}\n`,
@@ -161,7 +178,7 @@ process.stdout.write(JSON.stringify(event));`,
       const event = await withSelectedHookMemory(projectDir, () =>
         emitEvent(projectDir, sid, decision),
       );
-      assertSingleEvent(event);
+      expect(storedEvents()).toEqual(onlyValidEvent(event));
       expect(readMemoryRetryQueue(projectDir)).toHaveLength(1);
       expect(
         JSON.parse(readMemoryRetryQueue(projectDir)[0]?.line ?? "{}"),
@@ -182,7 +199,7 @@ process.stdout.write(JSON.stringify(event));`,
       () => emitEvent(projectDir, sid, decision),
     );
     await expect(emitted).resolves.toMatchObject(decision);
-    assertSingleEvent(await emitted);
+    expect(storedEvents()).toEqual(onlyValidEvent(await emitted));
     expect(stderr).toHaveBeenCalledWith(
       expect.stringContaining("observation retry write failed"),
     );
@@ -222,7 +239,7 @@ process.stdout.write(JSON.stringify(event));`,
     } finally {
       closeSync(fd);
     }
-    assertSingleEvent(event);
+    expect(storedEvents()).toEqual(onlyValidEvent(event));
     const observed: string[] = [];
     remember.mockClear();
     provider.observe = async (payload) => {

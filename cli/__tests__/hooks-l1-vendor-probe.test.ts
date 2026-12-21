@@ -41,13 +41,20 @@ function runHook(
   });
 }
 
-function expectPromptOutput(vendor: Vendor, raw: string): void {
-  expect(raw.trim()).not.toBe("");
+/**
+ * Reduces a prompt-hook stdout to the vendor-specific envelope fields: the
+ * `typeof` of each context field, plus the literal `hookEventName`. Returns
+ * `null` for empty stdout so callers can assert on it directly.
+ */
+function promptEnvelopeShape(
+  vendor: Vendor,
+  raw: string,
+): Record<string, string> | null {
+  if (raw.trim() === "") return null;
   const parsed = JSON.parse(raw) as Record<string, unknown>;
 
   if (vendor === "claude") {
-    expect(parsed.additionalContext).toEqual(expect.any(String));
-    return;
+    return { additionalContext: typeof parsed.additionalContext };
   }
 
   if (vendor === "antigravity") {
@@ -55,29 +62,39 @@ function expectPromptOutput(vendor: Vendor, raw: string): void {
     const steps = parsed.injectSteps as
       | Array<Record<string, unknown>>
       | undefined;
-    expect(steps?.[0]?.ephemeralMessage).toEqual(expect.any(String));
-    return;
+    return { ephemeralMessage: typeof steps?.[0]?.ephemeralMessage };
   }
 
   if (vendor === "cursor") {
-    expect(parsed.additionalContext).toEqual(expect.any(String));
-    expect(parsed.additional_context).toEqual(expect.any(String));
-    return;
+    return {
+      additionalContext: typeof parsed.additionalContext,
+      additional_context: typeof parsed.additional_context,
+    };
   }
 
   // Grok ignores passive prompt-hook stdout. Its hook still records the L1
   // state events asserted below, but it has no additional-context envelope.
   if (vendor === "grok") {
-    expect(parsed.hookSpecificOutput).toBeUndefined();
-    return;
+    return { hookSpecificOutput: typeof parsed.hookSpecificOutput };
   }
 
   const hookSpecificOutput = parsed.hookSpecificOutput as
     | Record<string, unknown>
     | undefined;
-  expect(hookSpecificOutput?.additionalContext).toEqual(expect.any(String));
-  expect(hookSpecificOutput?.hookEventName).toBe("UserPromptSubmit");
+  return {
+    additionalContext: typeof hookSpecificOutput?.additionalContext,
+    hookEventName: String(hookSpecificOutput?.hookEventName),
+  };
 }
+
+const EXPECTED_PROMPT_ENVELOPE: Record<Vendor, Record<string, string>> = {
+  claude: { additionalContext: "string" },
+  antigravity: { ephemeralMessage: "string" },
+  cursor: { additionalContext: "string", additional_context: "string" },
+  grok: { hookSpecificOutput: "undefined" },
+  codex: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
+  qwen: { additionalContext: "string", hookEventName: "UserPromptSubmit" },
+};
 
 function getAdditionalContext(vendor: Vendor, raw: string): string {
   const parsed = JSON.parse(raw) as Record<string, unknown>;
@@ -202,13 +219,20 @@ describe("L1 hook vendor probe", () => {
     (vendor) => {
       const { input, env } = makeCase(vendor);
       const keywordOutput = runHook("keyword-detector.ts", input, env);
-      expectPromptOutput(vendor, keywordOutput);
+      expect(promptEnvelopeShape(vendor, keywordOutput)).toEqual(
+        EXPECTED_PROMPT_ENVELOPE[vendor],
+      );
 
       const boundaryOutput = runHook("state-boundary.ts", input, env);
-      expectPromptOutput(vendor, boundaryOutput);
+      expect(promptEnvelopeShape(vendor, boundaryOutput)).toEqual(
+        EXPECTED_PROMPT_ENVELOPE[vendor],
+      );
 
       const skillOutput = runHook("skill-injector.ts", input, env);
-      if (skillOutput.trim()) expectPromptOutput(vendor, skillOutput);
+      // skill-injector may print nothing; when it prints, it is a valid envelope.
+      expect([null, EXPECTED_PROMPT_ENVELOPE[vendor]]).toContainEqual(
+        promptEnvelopeShape(vendor, skillOutput),
+      );
 
       const index = readIndex(projectDir);
       const sid = index.active.main;
@@ -320,11 +344,18 @@ describe("L1 hook vendor probe", () => {
         reopenedVendorSid,
       } = caseByVendor[vendor];
 
-      expectPromptOutput(
-        vendor,
-        runHook("keyword-detector.ts", firstInput, env),
-      );
-      expectPromptOutput(vendor, runHook("state-boundary.ts", firstInput, env));
+      expect(
+        promptEnvelopeShape(
+          vendor,
+          runHook("keyword-detector.ts", firstInput, env),
+        ),
+      ).toEqual(EXPECTED_PROMPT_ENVELOPE[vendor]);
+      expect(
+        promptEnvelopeShape(
+          vendor,
+          runHook("state-boundary.ts", firstInput, env),
+        ),
+      ).toEqual(EXPECTED_PROMPT_ENVELOPE[vendor]);
 
       const firstIndex = readIndex(projectDir);
       const sid = firstIndex.active.main;
@@ -332,7 +363,9 @@ describe("L1 hook vendor probe", () => {
       if (!sid) throw new Error("expected active main sid");
 
       const reopenedOutput = runHook("state-boundary.ts", reopenedInput, env);
-      expectPromptOutput(vendor, reopenedOutput);
+      expect(promptEnvelopeShape(vendor, reopenedOutput)).toEqual(
+        EXPECTED_PROMPT_ENVELOPE[vendor],
+      );
       const additionalContext = getAdditionalContext(vendor, reopenedOutput);
       expect(additionalContext).toContain("[OMA STATE SNAPSHOT]");
       expect(additionalContext).toContain(`sid: ${sid}`);

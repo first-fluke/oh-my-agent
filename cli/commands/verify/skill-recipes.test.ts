@@ -84,6 +84,7 @@ class RecipeRegression(unittest.TestCase):
 unittest.main(argv=[sys.argv[0], "RecipeRegression." + sys.argv[2]], verbosity=2)
 `;
 
+/** Runs one RecipeRegression case; PASSED matches when it succeeded. */
 function runRegression(name: string) {
   const result = spawnSync(
     "python3",
@@ -95,33 +96,43 @@ function runRegression(name: string) {
       maxBuffer: 1024 * 1024,
     },
   );
-  expect(result.error, result.stderr || result.stdout).toBeUndefined();
-  expect(result.status, result.stderr || result.stdout).toBe(0);
+  return {
+    error: result.error,
+    status: result.status,
+    output: result.stderr || result.stdout,
+  };
 }
+const PASSED = { error: undefined, status: 0 };
 
 // POSIX-only: needs `python3`, file names containing newline/tab (invalid on
 // NTFS), and a `#!` script made executable with chmod.
-describe.skipIf(process.platform === "win32")("skill recipe helpers", () => {
+describe("skill recipe helpers", { skip: process.platform === "win32" }, () => {
   it("includes all apps for shared, root, and unknown changes", () => {
-    expect.hasAssertions();
-    runRegression("test_shared_unknown_and_app_paths");
-  });
-
-  it("checks the whole branch even when the last commit only changes docs", () => {
-    expect.hasAssertions();
-    runRegression(
-      "test_complete_branch_diff_survives_documentation_final_commit",
+    expect(runRegression("test_shared_unknown_and_app_paths")).toMatchObject(
+      PASSED,
     );
   });
 
+  it("checks the whole branch even when the last commit only changes docs", () => {
+    expect(
+      runRegression(
+        "test_complete_branch_diff_survives_documentation_final_commit",
+      ),
+    ).toMatchObject(PASSED);
+  });
+
   it("handles staged changes before the first commit and preserves file names", () => {
-    expect.hasAssertions();
-    runRegression("test_staged_first_commit_works_and_preserves_unusual_paths");
+    expect(
+      runRegression(
+        "test_staged_first_commit_works_and_preserves_unusual_paths",
+      ),
+    ).toMatchObject(PASSED);
   });
 
   it("passes hostile file names as single arguments without executing them", () => {
-    expect.hasAssertions();
-    runRegression("test_git_churn_and_measurement_do_not_execute_filenames");
+    expect(
+      runRegression("test_git_churn_and_measurement_do_not_execute_filenames"),
+    ).toMatchObject(PASSED);
   });
 });
 
