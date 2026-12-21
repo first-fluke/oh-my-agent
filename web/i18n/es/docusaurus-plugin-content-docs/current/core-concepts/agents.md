@@ -461,7 +461,7 @@ La matriz de cobertura tiene cuatro capas (L3, L4, mesh, L7), cuatro fronteras (
 - Cada hallazgo de defecto debe ser reproducible; las hipótesis y las comprobaciones no disponibles se registran como brechas de verificación, y no se emite ningún PASS mientras queden comprobaciones obligatorias sin verificar
 - Los hallazgos de seguridad aquí son hallazgos de revisión de código; los candidatos de escáneres, la prueba de explotación y las disposiciones `confirmed` / `needs_validation` pertenecen a oma-security
 - Proporcionar código de remediación, no solo descripciones
-- Para pruebas de Vitest y pytest, ejecutar la auditoría de test smells (`resources/test-smell-audit.md`) mediante el REPL de Serena cuando esté disponible. Informa de general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot con archivo, símbolo y evidencia; los hallazgos se corrigen en las pruebas, no se suprimen
+- Para pruebas de Vitest, pytest y Dart (`package:test`, `flutter_test`), ejecutar la auditoría de test smells (`resources/test-smell-audit.md`) mediante el REPL de Serena cuando esté disponible. Informa de general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot con archivo, símbolo y evidencia, y en Dart también los test smells que ningún lint de Dart detecta (aserciones ausentes, condicionales y redundantes, manejo de excepciones con try/catch, esperas fijas, skips sin motivo, nombres duplicados, pruebas vacías, `debugPrint`); los hallazgos se corrigen en las pruebas, no se suprimen
 
 ---
 

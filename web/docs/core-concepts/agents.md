@@ -462,7 +462,7 @@ The coverage matrix has four layers (L3, L4, mesh, L7), four boundaries (multi-t
 - Every defect finding must be reproducible; hypotheses and unavailable checks are recorded as verification gaps, and no PASS is issued while required checks remain unverified
 - Security findings here are code-review findings; scanner candidates, exploit proof, and `confirmed` / `needs_validation` dispositions belong to oma-security
 - Provide remediation code, not just descriptions
-- For Vitest and pytest tests, run the test-smell audit (`resources/test-smell-audit.md`) through the Serena REPL when it is available. It reports general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, and complex snapshot findings with file, symbol, and evidence; fix them in the tests instead of suppressing them
+- For Vitest, pytest, and Dart (`package:test`, `flutter_test`) tests, run the test-smell audit (`resources/test-smell-audit.md`) through the Serena REPL when it is available. It reports general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, and complex snapshot findings with file, symbol, and evidence, and for Dart also the test smells no Dart lint reports (missing, conditional, and redundant assertions, try/catch exception handling, fixed waits, skips without a reason, duplicate names, empty tests, `debugPrint`); fix them in the tests instead of suppressing them
 
 ---
 

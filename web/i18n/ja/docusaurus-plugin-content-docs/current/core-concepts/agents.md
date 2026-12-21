@@ -461,7 +461,7 @@ flowchart TD
 - 不具合の指摘はすべて再現可能であること。仮説と利用できないチェックは検証のギャップとして記録し、必須のチェックが未検証の間は PASS を出さない
 - ここでのセキュリティの指摘はコードレビューの指摘である。スキャナーの候補、エクスプロイトの証明、`confirmed` / `needs_validation` の判定は oma-security が担当する
 - 説明だけでなく修正コードを提供
-- Vitest と pytest のテストでは、Serena REPL が利用できる場合にテストスメル監査（`resources/test-smell-audit.md`）を実行する。general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot をファイル、シンボル、根拠とともに報告する。指摘は抑制せず、テストコードで修正する
+- Vitest、pytest、Dart（`package:test`、`flutter_test`）のテストでは、Serena REPL が利用できる場合にテストスメル監査（`resources/test-smell-audit.md`）を実行する。general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot をファイル、シンボル、根拠とともに報告する。Dart では、Dart のリントが検出しないテストスメル（アサーションなし、条件付きアサーション、冗長なアサーション、try/catch による例外処理、固定時間の待機、理由のない skip、名前の重複、空のテスト、`debugPrint`）も報告する。指摘は抑制せず、テストコードで修正する
 
 ---
 

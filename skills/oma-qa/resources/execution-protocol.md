@@ -24,7 +24,7 @@ When applicable, map findings and gaps to:
 
 Use `resources/checklist.md` as the review guide; check the items that apply to the scope.
 
-When Vitest or pytest test files are in scope and the code-intelligence provider
+When Vitest, pytest or Dart test files are in scope and the code-intelligence provider
 exposes `serena_repl`, run the test-smell audit in `resources/test-smell-audit.md`
 on the changed test files and report its findings, `unchecked` files and
 `unresolved` candidates. Without `serena_repl`, record the audit as not run.

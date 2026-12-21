@@ -1,4 +1,4 @@
-"""Test-smell audit for Vitest (TS/JS) and pytest, run inside Serena's REPL.
+"""Test-smell audit for Vitest (TS/JS), pytest and Dart tests, run inside Serena's REPL.
 
 Load it from `serena_repl` (no import machinery, so no bytecode is written
 next to the skill) and pass the REPL's `s` object at call time:
@@ -18,7 +18,8 @@ Smells: general-fixture, eager-test, lazy-test, dependent-test, verbose-test,
 overcommented-test, complex-snapshot. Structure (tests, hooks, fixtures,
 comments, snapshots) is read from the source; which callee is production code,
 and whether two sites name the same declaration, is answered by the language
-server. `DEFAULT_OPTIONS` lists every threshold. A finding is fixed in the
+server. Dart files (`*_test.dart`, package:test and flutter_test) get the same
+seven and, because no Dart lint reports them, `DART_SMELLS` as well. `DEFAULT_OPTIONS` lists every threshold. A finding is fixed in the
 test code: there is no option that hides or downgrades one.
 """
 
@@ -32,7 +33,21 @@ import re
 import sys
 import tokenize
 
-VERSION = 1
+VERSION = 2
+# Reported for Dart only: lint rules report these for JS/TS and Python, and the Dart
+# linter does not. What a Dart lint already reports is left to it (`print` to
+# avoid_print, `try { ...; fail(); } catch` to use_test_throws_matchers).
+DART_SMELLS = (
+    "missing-assertion",
+    "conditional-assertion",
+    "exception-handling",
+    "sleepy-test",
+    "skipped-without-reason",
+    "duplicate-test-name",
+    "empty-test",
+    "print-in-test",
+    "redundant-assertion",
+)
 SMELLS = (
     "general-fixture",
     "eager-test",
@@ -41,7 +56,7 @@ SMELLS = (
     "verbose-test",
     "overcommented-test",
     "complex-snapshot",
-)
+) + DART_SMELLS
 
 DEFAULT_OPTIONS = {
     # verbose-test: code lines (no blank, comment-only or docstring lines) in one test body.
@@ -66,7 +81,7 @@ DEFAULT_OPTIONS = {
     # Declarations under these paths (regexes on "/"-separated paths) are test support,
     # not production code. Test files themselves never count as production.
     "test_support_patterns": [
-        r"(?:^|/)(?:__tests__|__mocks__|__fixtures__|tests?|testing|fixtures|e2e)/",
+        r"(?:^|/)(?:__tests__|__mocks__|__fixtures__|tests?|testing|fixtures|e2e|integration_test|test_driver)/",
         r"(?:^|/)conftest\.py$",
         r"(?:^|/)test[-_]?(?:utils?|helpers?|support)(?:/|\.)",
     ],
@@ -77,7 +92,8 @@ DEFAULT_OPTIONS = {
 
 JS_TEST_FILE = re.compile(r"(?:\.(?:test|spec)\.[cm]?[jt]sx?|(?:^|/)__tests__/[^/]+\.[cm]?[jt]sx?)$")
 PY_TEST_FILE = re.compile(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$")
-SKIPPED_DIR = re.compile(r"(?:^|/)(?:node_modules|\.git|\.venv|venv|site-packages)/")
+DART_TEST_FILE = re.compile(r"(?:^|/)[^/]*_test\.dart$")
+SKIPPED_DIR = re.compile(r"(?:^|/)(?:node_modules|\.git|\.venv|venv|site-packages|\.dart_tool|\.pub-cache)/")
 _SAFE_REF = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/@^~-]*$")
 
 
@@ -94,7 +110,7 @@ class _ParseError(Exception):
 
 
 def language_of(path):
-    """'js', 'python' or None for a "/"-separated path."""
+    """'js', 'python', 'dart' or None for a "/"-separated path."""
     normalized = path.replace("\\", "/")
     if SKIPPED_DIR.search(normalized) or normalized.endswith(".d.ts"):
         return None
@@ -102,6 +118,8 @@ def language_of(path):
         return "js"
     if PY_TEST_FILE.search(normalized):
         return "python"
+    if DART_TEST_FILE.search(normalized):
+        return "dart"
     return None
 
 
@@ -191,6 +209,21 @@ class _Lsp:
 
         return self._request(("refs", path, name_path), run)
 
+    def resolves_imports(self, path, line, col, name):
+        """False when the server has no declaration at all for `name`, which an imported package declares."""
+
+        def run():
+            regex = r"\A(?:[^\n]*\n){%d}[^\n]{%d}(%s)" % (line, col, re.escape(name))
+            try:
+                self.s.lsp.find_declaration(path, regex)
+            except ValueError as error:
+                # Serena refuses a declaration outside the workspace and says so; an import
+                # the server could not resolve leaves no declaration to refuse.
+                return "outside" in str(error)
+            return True
+
+        return self._request(("imports", path), run) is not False
+
     def has_symbol(self, name_path, path):
         def run():
             return len(self.s.lsp.find_symbol("/" + name_path.lstrip("/"), relative_path=path)) > 0
@@ -207,6 +240,7 @@ class _Context:
         self.findings = []
         self.unresolved = []
         self._texts = {}
+        self._parsed = {}
 
     def read(self, path):
         """File text, or None when it does not exist."""
@@ -217,6 +251,12 @@ class _Context:
                 self._texts[path] = None
         return self._texts[path]
 
+    def parsed(self, path, text):
+        """The parsed Dart file, shared by the audit of a test and of the tests that use its helpers."""
+        if path not in self._parsed:
+            self._parsed[path] = _Dart(path, text)
+        return self._parsed[path]
+
     def role(self, path):
         """'production', 'test' or 'external' for a declaration's file."""
         if not path:
@@ -224,7 +264,7 @@ class _Context:
         normalized = path.replace("\\", "/")
         if SKIPPED_DIR.search(normalized) or normalized.endswith(".d.ts"):
             return "external"
-        if JS_TEST_FILE.search(normalized) or PY_TEST_FILE.search(normalized):
+        if JS_TEST_FILE.search(normalized) or PY_TEST_FILE.search(normalized) or DART_TEST_FILE.search(normalized):
             return "test"
         if any(pattern.search(normalized) for pattern in self.support):
             return "test"
@@ -256,7 +296,7 @@ class _Context:
 
 
 # --------------------------------------------------------------------------
-# Checks shared by both languages. A test is a dict with: symbol, line,
+# Checks shared by all languages. A test is a dict with: symbol, line,
 # end_line (1-based), code_lines, comment_lines.
 # --------------------------------------------------------------------------
 
@@ -611,6 +651,9 @@ class _Suite(object):
         self.tests = []
         self.hooks = []
         self.decls = {}  # name -> {"kind", "tok", "inits": [range|None]}
+        self.call = None
+        self.line = self.end_line = 0
+        self.unread = []
 
     def chain(self):
         node, out = self, []
@@ -632,10 +675,29 @@ class _Suite(object):
 class _Js(object):
     """One parsed JS/TS test file."""
 
+    # What the Dart front end (a subclass) replaces.
+    framework = "vitest"
+    HARD = _JS_HARD_KEYWORDS
+    NONREF = _JS_NONREF
+    SUITES = _JS_SUITES
+    HOOKS = _JS_HOOKS
+    SETUP = _JS_SETUP
+    PER_TEST = ("beforeEach", "afterEach")  # hooks that run around every test
+    AFTER_EACH = "afterEach"
+    ASSERT = _JS_ASSERT
+    MEMBER = (".", "?.")
+    POSTFIX = ()
+    MUTATORS = _JS_MUTATORS
+    DECL_WORDS = ("let", "const", "var")
+    ASSIGNABLE = ("let", "var")
+    STATE_KINDS = ("let", "var", "const")
+    NON_STATE_KINDS = ("Function", "Method", "Class", "Interface", "Module", "Namespace")
+    NON_CALLABLE_KINDS = ()
+
     def __init__(self, path, text):
         self.path = path
         self.text = text
-        self.toks, self.comments = _js_lex(text)
+        self.toks, self.comments = self._lex(text)
         self.n = len(self.toks)
         self.match = self._match_brackets()
         self.root = _Suite(None, "", (0, self.n))
@@ -653,6 +715,9 @@ class _Js(object):
         self._facts = {}
 
     # ---- tokens
+
+    def _lex(self, text):
+        return _js_lex(text)
 
     def tx(self, index):
         return self.toks[index].text if 0 <= index < self.n else ""
@@ -823,7 +888,7 @@ class _Js(object):
     def _link_setup(self, suite):
         """Record what beforeEach/beforeAll assign to variables declared in an enclosing scope."""
         for hook in suite.hooks:
-            if hook["name"] not in _JS_SETUP:
+            if hook["name"] not in self.SETUP:
                 continue
             a, b = hook["body"]
             local = self.local_vars(a, b)
@@ -951,11 +1016,12 @@ class _Js(object):
             return
         line = self.toks[call["i"]].line + 1
         end_line = self.toks[call["close"]].eline + 1
-        if call["name"] in _JS_SUITES:
+        if call["name"] in self.SUITES:
             child = _Suite(suite, call["title"], (body[0], body[1]))
+            child.call, child.line, child.end_line = call, line, end_line
             suite.children.append(child)
             self._scan(body[0], body[1], child)
-        elif call["name"] in _JS_HOOKS:
+        elif call["name"] in self.HOOKS:
             suite.hooks.append({"name": call["name"], "body": (body[0], body[1]), "line": line, "end_line": end_line, "suite": suite})
         else:
             code, comments = self._line_counts(body, call)
@@ -968,6 +1034,7 @@ class _Js(object):
                 "suite": suite,
                 "code_lines": code,
                 "comment_lines": comments,
+                "call": call,
             }
             suite.tests.append(test)
             self.tests.append(test)
@@ -1020,38 +1087,84 @@ class _Js(object):
         self._locals[(a, b)] = out
         return out
 
+    def names(self, a, b):
+        """Names the code in [a, b) refers to."""
+        return set(self.tx(index) for index in self.refs(a, b))
+
     def ref_names(self, rng):
         if rng not in self._ref_names:
-            self._ref_names[rng] = set(self.tx(index) for index in self.refs(rng[0], rng[1]))
+            self._ref_names[rng] = self.names(rng[0], rng[1])
         return self._ref_names[rng]
+
+    def declares(self, index):
+        """True when identifier token `index` is the name in a declaration."""
+        return self.tx(index - 1) in self.DECL_WORDS
+
+    def named(self, declaration, name):
+        """True when a language-server declaration is the symbol of `name` itself."""
+        return True
+
+    def call_open(self, index):
+        """Token of the "(" that opens the arguments of a call to identifier `index`, or None."""
+        return index + 1 if self.tx(index + 1) == "(" else None
+
+    def is_signature(self, index, closed):
+        """True when `name(...)` at `index` declares a callable instead of calling one."""
+        previous = self.tx(index - 1)
+        return previous == "function" or (self.tx(closed + 1) == "{" and previous not in (".", "?.", "new"))
+
+    def chain_previous(self, cursor):
+        """Identifier token before `cursor` in a member chain (`a.b`), or None."""
+        if self.tx(cursor - 1) in (".", "?.") and self.kind(cursor - 2) == "id" and self.tx(cursor - 2) not in self.HARD:
+            return cursor - 2
+        return None
+
+    def interaction(self, site):
+        """True for a call that only records or verifies a test double, never production code."""
+        return False
+
+    def checked_regions(self, regions):
+        """The parts of the assertion statements whose calls count as checked."""
+        return regions
+
+    def resets_itself(self, name, test):
+        """True when the test registers its own cleanup for the shared state `name`."""
+        return False
+
+    def shared_imports(self):
+        """Imported names that may be shared production state."""
+        return [name for name, module in self.imports.items() if not _JS_EXTERNAL_MODULE.search(module)]
 
     def _all_sites(self):
         sites = []
         starts = {}
+        callee = {}  # "(" token -> identifier token the call is made on
         for index in range(self.n):
             tok = self.toks[index]
-            if tok.kind != "id" or tok.text in _JS_HARD_KEYWORDS or tok.text in ("super",):
+            if tok.kind != "id" or tok.text in self.HARD or tok.text in ("super",):
                 continue
-            opened = index + 1
-            if self.tx(opened) != "(":
+            opened = self.call_open(index)
+            if opened is None:
                 continue
             closed = self.match[opened]
-            previous = self.tx(index - 1)
-            if previous == "function" or (self.tx(closed + 1) == "{" and previous not in (".", "?.", "new")):
+            if self.is_signature(index, closed):
                 continue
+            callee[opened] = index
             chain = [index]
             cursor = index
-            while self.tx(cursor - 1) in (".", "?.") and self.kind(cursor - 2) == "id" and self.tx(cursor - 2) not in _JS_HARD_KEYWORDS:
-                cursor -= 2
+            while self.chain_previous(cursor) is not None:
+                cursor = self.chain_previous(cursor)
                 chain.insert(0, cursor)
             root, base = cursor, None
-            if self.tx(cursor - 1) in (".", "?."):
+            if self.tx(cursor - 1) in self.MEMBER:
                 root = None
                 receiver = cursor - 2
                 if self.tx(receiver) == "!":
                     receiver -= 1
-                if self.tx(receiver) == ")" and self.kind(self.match[receiver] - 1) == "id":
-                    base = self.match[receiver] - 1
+                if self.tx(receiver) == ")":
+                    base = callee.get(self.match[receiver])
+                    if base is None and self.kind(self.match[receiver] - 1) == "id":
+                        base = self.match[receiver] - 1
             start = cursor if root is not None else starts.get(base, index)
             starts[index] = start
             sites.append(
@@ -1135,7 +1248,7 @@ class _Js(object):
         index = a
         while index < b:
             tok = self.toks[index]
-            if tok.kind == "id" and _JS_ASSERT.match(tok.text) and self.tx(index - 1) not in (".", "?.") and self.tx(index + 1) in ("(", "."):
+            if tok.kind == "id" and self.ASSERT.match(tok.text) and self.tx(index - 1) not in self.MEMBER and self.tx(index + 1) in ("(", "."):
                 start, end = self.stmt_start(index, a), self.stmt_end(index, b)
                 out.append((start, end))
                 index = max(end, index + 1)
@@ -1155,12 +1268,15 @@ class _Js(object):
         local = self.local_vars(a, b)
         env = self.env(suite, local)
         regions = self.regions(a, b)
+        checked_regions = self.checked_regions(regions)
 
         def in_region(index):
-            return any(start <= index < end for start, end in regions)
+            return any(start <= index < end for start, end in checked_regions)
 
         wrappers = []  # (site, callable or None, helper facts or None)
         for site in self.sites_in(a, b):
+            if self.interaction(site):
+                continue
             found = self.origin(site, env)
             if not found or found[0] == "ext":
                 continue
@@ -1202,7 +1318,7 @@ class _Js(object):
                 count(outer, site, name, sub, True)
                 if in_region(site["i"]):
                     count(checked, site, name, sub, True)
-        asserted = [self.tx(index) for start, end in regions for index in self.refs(start, end) if index not in inputs]
+        asserted = [self.tx(index) for start, end in checked_regions for index in self.refs(start, end) if index not in inputs]
         seen = set()
         while asserted:
             name = asserted.pop()
@@ -1247,12 +1363,14 @@ class _Js(object):
             if self.tx(index) != name:
                 continue
             previous = self.tx(index - 1)
-            if previous in ("let", "const", "var"):
+            if self.declares(index):
                 continue
             cursor = index + 1
             path = []
             while True:
-                if self.tx(cursor) in (".", "?.") and self.kind(cursor + 1) == "id":
+                if self.tx(cursor) in self.POSTFIX:
+                    cursor += 1
+                elif self.tx(cursor) in self.MEMBER and self.kind(cursor + 1) == "id":
                     path.append(self.tx(cursor + 1))
                     cursor += 2
                 elif self.tx(cursor) == "[":
@@ -1265,7 +1383,7 @@ class _Js(object):
                 out.append((index, "m"))
             elif following == "=":
                 out.append((index, "m" if path else "w"))
-            elif following == "(" and path and path[-1] in _JS_MUTATORS:
+            elif following == "(" and path and path[-1] in self.MUTATORS:
                 out.append((index, "m"))
             else:
                 out.append((index, "r"))
@@ -1278,7 +1396,10 @@ def _js_resolver(ctx, js):
     def resolve(key, site):
         if key not in cache:
             tok = js.toks[site["i"]]
-            cache[key] = ctx.production(ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text))
+            declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
+            if declaration and declaration["kind"] in js.NON_CALLABLE_KINDS:
+                declaration = None
+            cache[key] = ctx.production(declaration)
         return cache[key]
 
     return resolve
@@ -1295,8 +1416,7 @@ def _js_helper_refs(js, body):
             continue
         seen.add(rng)
         shadow = set(js.local_vars(rng[0], rng[1])) if rng != body else set()
-        for index in js.refs(rng[0], rng[1]):
-            name = js.tx(index)
+        for name in js.names(rng[0], rng[1]):
             if name in shadow:
                 continue
             names.add(name)
@@ -1310,34 +1430,38 @@ def _js_general_fixture(ctx, js):
         tests = suite.all_tests()
         if not tests:
             continue
+        if any(other.get("opaque") for scope in suite.chain() for other in scope.hooks):
+            continue  # a setup passed by reference from another file: what it touches is not visible
         for hook in suite.hooks:
-            if hook["name"] not in _JS_SETUP:
+            if hook["name"] not in js.SETUP:
                 continue
             a, b = hook["body"]
             local = js.local_vars(a, b)
             visible = {}
             for scope in suite.chain():
                 for name, declared in scope.decls.items():
-                    if declared["kind"] in ("let", "var"):
+                    if declared["kind"] in js.ASSIGNABLE:
                         visible.setdefault(name, declared)
             fields = {}
             for index in js.refs(a, b):
                 name = js.tx(index)
                 if name in local or name not in visible or name in fields:
                     continue
-                if js.tx(index + 1) == "=" and js.tx(index - 1) not in ("let", "const", "var"):
+                if js.tx(index + 1) == "=" and not js.declares(index):
                     fields[name] = {"tok": index, "rhs": (index + 2, js.stmt_end(index + 2, b))}
             if not fields:
                 continue
-            depends = dict((name, set(js.tx(i) for i in js.refs(*field["rhs"])) & set(fields)) for name, field in fields.items())
+            depends = dict((name, js.names(*field["rhs"]) & set(fields)) for name, field in fields.items())
             used_by_test = []
             for test in tests:
                 local_test = set(js.local_vars(*test["body"]))
                 names = _js_helper_refs(js, test["body"]) - local_test
                 for scope in test["suite"].chain():
                     for other in scope.hooks:
-                        if other is not hook and other["name"] in _JS_SETUP:
-                            names |= set(js.tx(i) for i in js.refs(*other["body"]))
+                        if other.get("opaque"):
+                            names |= set(fields)
+                        elif other is not hook and other["name"] in js.SETUP:
+                            names |= js.names(*other["body"])
                 closed = set(names)
                 grew = True
                 while grew:
@@ -1368,7 +1492,7 @@ def _js_general_fixture(ctx, js):
             if kept:
                 ctx.add(
                     "general-fixture",
-                    "vitest",
+                    js.framework,
                     js.path,
                     anchor,
                     "%s sets up %s that some tests in its scope never use" % (hook["name"], ", ".join(field["name"] for field in kept)),
@@ -1381,7 +1505,7 @@ def _js_confirm_unused(ctx, js, field, tests):
     tok = js.toks[field["tok"]]
     declaration = ctx.lsp.declaration(js.path, tok.line, tok.col, tok.text)
     lines = None
-    if declaration and declaration["path"] == js.path:
+    if declaration and declaration["path"] == js.path and js.named(declaration, tok.text):
         lines = ctx.lsp.reference_lines(declaration["name_path"], js.path)
     if lines is None:
         field["resolution"] = "source"
@@ -1490,11 +1614,10 @@ def _js_dependent(ctx, js):
     candidates = []  # (name, declaring suite or None for imports, declaration token or None)
     for suite in _js_suites(js.root):
         for name, declared in suite.decls.items():
-            if declared["kind"] in ("let", "var", "const") and name not in js.helpers:
+            if declared["kind"] in js.STATE_KINDS and name not in js.helpers:
                 candidates.append((name, suite, declared["tok"]))
-    for name, module in js.imports.items():
-        if not _JS_EXTERNAL_MODULE.search(module):
-            candidates.append((name, None, None))
+    for name in js.shared_imports():
+        candidates.append((name, None, None))
     for name, owner, declared_tok in candidates:
         scope_tests = owner.all_tests() if owner is not None else js.tests
         writers, readers = [], []
@@ -1505,12 +1628,13 @@ def _js_dependent(ctx, js):
             events = js.events(name, a, b)
             if not events:
                 continue
-            reset_before = reset_after = False
+            reset_before = False
+            reset_after = js.resets_itself(name, test)
             for scope in test["suite"].chain():
                 for hook in scope.hooks:
-                    if name in js.ref_names(hook["body"]) and any(kind != "r" for _i, kind in js.events(name, *hook["body"])):
-                        reset_before = reset_before or hook["name"] in ("beforeEach", "afterEach")
-                        reset_after = reset_after or hook["name"] == "afterEach"
+                    if hook.get("opaque") or (name in js.ref_names(hook["body"]) and any(kind != "r" for _i, kind in js.events(name, *hook["body"]))):
+                        reset_before = reset_before or hook["name"] in js.PER_TEST
+                        reset_after = reset_after or hook["name"] == js.AFTER_EACH
             first_write = next((index for index, kind in events if kind != "r"), None)
             if first_write is not None and not reset_after:
                 writers.append((test, first_write))
@@ -1530,10 +1654,12 @@ def _js_dependent(ctx, js):
         except _Unresolved as error:
             ctx.unresolve("dependent-test", js.path, reader["symbol"] + " :: " + name, str(error))
             continue
+        one = one if one and js.named(one, name) else None
+        two = two if two and js.named(two, name) else None
         if one and two:
             if (one["path"], one["name_path"], one["line"]) != (two["path"], two["name_path"], two["line"]):
                 continue
-            if one["kind"] in ("Function", "Method", "Class", "Interface", "Module", "Namespace"):
+            if one["kind"] in js.NON_STATE_KINDS:
                 continue
             resolution = "lsp"
             declared = {"file": one["path"], "line": one["line"] + 1}
@@ -1543,7 +1669,7 @@ def _js_dependent(ctx, js):
             declared = {"file": js.path, "line": js.toks[declared_tok].line + 1}
         ctx.add(
             "dependent-test",
-            "vitest",
+            js.framework,
             js.path,
             reader,
             "test reads shared state %s that another test writes, with no per-test reset" % name,
@@ -2392,6 +2518,1411 @@ def _audit_python(ctx, path, text):
 
 
 # --------------------------------------------------------------------------
+# Dart front end (package:test, flutter_test): the JS lexer-and-brackets
+# design with Dart's tokens, statements, declarations and test runner.
+# --------------------------------------------------------------------------
+
+_DART_HARD_KEYWORDS = frozenset(
+    "abstract as assert async await break case catch class const continue covariant default do else enum "
+    "export extends extension external factory final finally for if implements import in is late library "
+    "mixin new part required rethrow return sealed static switch sync throw try typedef var void while with yield".split()
+)
+_DART_NONREF = _DART_HARD_KEYWORDS | frozenset("true false null this super".split())
+_DART_PUNCT = (
+    "?..", "...?", "...", "??=", "~/=", "<<=", "&&=", "||=",
+    "=>", "==", "!=", "<=", "&&", "||", "??", "?.", "..", "++", "--", "+=", "-=", "*=", "/=",
+    "%=", "&=", "|=", "^=", "~/", "<<",
+)  # fmt: skip  (">" is always one token, so nested type arguments close one at a time)
+_DART_TESTS = frozenset(("test", "testWidgets"))
+_DART_SUITES = frozenset(("group",))
+_DART_SETUP = frozenset(("setUp", "setUpAll"))
+_DART_HOOKS = frozenset(("setUp", "setUpAll", "tearDown", "tearDownAll"))
+_DART_RUNNER = _DART_TESTS | _DART_SUITES | _DART_HOOKS
+_DART_MODIFIERS = frozenset(("late", "final", "var", "const", "static", "covariant", "required", "external"))
+_DART_CLASS_WORDS = frozenset(("class", "abstract", "sealed", "base", "interface", "mixin", "extension", "enum", "typedef"))
+_DART_MUTATORS = frozenset(
+    "add addAll addEntries insert insertAll remove removeAt removeLast removeWhere removeRange retainWhere "
+    "clear sort shuffle fillRange setAll setRange replaceRange update updateAll putIfAbsent".split()
+)
+_DART_ASSERT = re.compile(r"^(?:assert|expect|verify)(?:[A-Z_]\w*)?$|^check$")
+# A call with one of these names is an assertion: package:test, mocktail/mockito, package:checks,
+# the `expect*`/`verify*`/`assert*` helper convention, and golden_toolkit's golden assertions.
+_DART_ASSERTION = re.compile(r"^(?:expect|verify|assert)(?:[A-Z_]\w*)?$|^(?:check|fail|screenMatchesGolden|multiScreenGolden)$")
+_DART_INTERACTIONS = frozenset(
+    "when verify verifyNever verifyInOrder verifyNoMoreInteractions verifyZeroInteractions untilCalled clearInteractions reset".split()
+)
+_DART_EXTERNAL_URI = re.compile(
+    r"^(?:dart:|package:(?:test|test_api|test_core|flutter_test|flutter|matcher|mocktail|mockito|checks|fake_async|"
+    r"integration_test|bloc_test|golden_toolkit|alchemist|patrol|patrol_finders|meta|collection|async|clock|path)/)"
+)
+# Names that package:test, flutter_test, mocktail/mockito and the Dart core libraries
+# declare. A call rooted in one of them is never production code, so the language
+# server is not asked about it.
+_DART_EXTERNAL_NAMES = frozenset(
+    "expect expectLater expectAsync0 expectAsync1 expectAsync2 expectAsyncUntil0 fail addTearDown printOnFailure "
+    "markTestSkipped pumpEventQueue check equals isA isNull isNotNull isTrue isFalse isEmpty isNotEmpty isNaN isNotNaN "
+    "isZero isNonZero isPositive isNegative isNonPositive isNonNegative isList isMap contains containsAll containsAllInOrder "
+    "containsPair containsValue containsOnce hasLength same anything anyOf allOf isNot isIn everyElement anyElement "
+    "orderedEquals unorderedEquals unorderedMatches pairwiseCompare predicate closeTo inInclusiveRange inExclusiveRange "
+    "inOpenClosedRange inClosedOpenRange greaterThan greaterThanOrEqualTo lessThan lessThanOrEqualTo startsWith endsWith "
+    "matches equalsIgnoringCase equalsIgnoringWhitespace stringContainsInOrder collapseWhitespace throwsA throwsException "
+    "throwsStateError throwsArgumentError throwsFormatException throwsUnsupportedError throwsUnimplementedError "
+    "throwsRangeError throwsNoSuchMethodError throwsConcurrentModificationError throwsCyclicInitializationError "
+    "throwsAssertionError throwsFlutterError returnsNormally completes completion doesNotComplete emits emitsInOrder "
+    "emitsAnyOf emitsDone emitsError emitsThrough emitsInAnyOrder mayEmit mayEmitMultiple neverEmits prints wrapMatcher "
+    "TypeMatcher find findsOneWidget findsNothing findsWidgets findsNWidgets findsAtLeastNWidgets findsAny findsOne "
+    "findsExactly findsAtLeast matchesGoldenFile isSameColorAs moreOrLessEquals within rectMoreOrLessEquals "
+    "offsetMoreOrLessEquals isInCard hasOneLineDescription isSemantics matchesSemantics meetsGuideline "
+    "when verify verifyNever verifyInOrder verifyNoMoreInteractions verifyZeroInteractions untilCalled clearInteractions "
+    "reset resetMocktailState any captureAny anyNamed captureAnyNamed argThat captureThat registerFallbackValue "
+    "throwOnMissingStub provideDummy fakeAsync "
+    "Future Stream Duration DateTime Timer List Map Set String int double num bool Object Exception Error StateError "
+    "ArgumentError FormatException UnsupportedError UnimplementedError RangeError TypeError Uri RegExp Iterable Completer "
+    "StreamController Zone Symbol Type Record BigInt StringBuffer Stopwatch File Directory Platform Random print identical "
+    "debugPrint debugPrintStack jsonEncode jsonDecode utf8 base64 json min max sleep unawaited scheduleMicrotask runZoned "
+    "runZonedGuarded".split()
+)
+_DART_INTERPOLATED = re.compile(r"(?<![\w$.])[^\W\d][\w$]*")
+
+
+def _dart_skip_string(text, index, raw):
+    """(end offset, interpolated identifiers) of the string literal that opens at `index`."""
+    quote = text[index]
+    triple = text.startswith(quote * 3, index)
+    closing = quote * 3 if triple else quote
+    cursor = index + len(closing)
+    size = len(text)
+    names = []
+    while cursor < size:
+        char = text[cursor]
+        if text.startswith(closing, cursor):
+            return cursor + len(closing), names
+        if char == "\n" and not triple:
+            return cursor, names
+        if raw:
+            cursor += 1
+        elif char == "\\":
+            cursor += 2
+        elif char == "$" and text[cursor + 1 : cursor + 2] == "{":
+            depth = 1
+            inner = cursor + 2
+            start = inner
+            while inner < size and depth:
+                if text[inner] in "\"'":
+                    inner, nested = _dart_skip_string(text, inner, False)
+                    names.extend(nested)
+                    continue
+                depth += {"{": 1, "}": -1}.get(text[inner], 0)
+                inner += 1
+            names.extend(_DART_INTERPOLATED.findall(re.sub(r"'[^']*'|\"[^\"]*\"", "", text[start : inner - 1])))
+            cursor = inner
+        elif char == "$":
+            found = _JS_ID.match(text, cursor + 1)
+            if found:
+                names.append(found.group(0))
+                cursor = found.end()
+            else:
+                cursor += 1
+        else:
+            cursor += 1
+    return size, names
+
+
+def _dart_lex(text):
+    """(tokens, comments, {token index: identifiers its string interpolates})."""
+    tokens = []
+    comments = []
+    interpolated = {}
+    index = 0
+    size = len(text)
+    line = 0
+    line_start = 0
+    while index < size:
+        char = text[index]
+        if char == "\n":
+            line += 1
+            index += 1
+            line_start = index
+            continue
+        if char.isspace() or char == "\ufeff":
+            index += 1
+            continue
+        two = text[index : index + 2]
+        if two == "//":
+            end = text.find("\n", index)
+            end = size if end < 0 else end
+            comments.append((line, line, index, end))
+            index = end
+            continue
+        if two == "/*":
+            depth = 1
+            end = index + 2
+            while end < size and depth:
+                if text.startswith("/*", end):
+                    depth += 1
+                    end += 2
+                elif text.startswith("*/", end):
+                    depth -= 1
+                    end += 2
+                else:
+                    end += 1
+            newlines = text.count("\n", index, end)
+            comments.append((line, line + newlines, index, end))
+            if newlines:
+                line += newlines
+                line_start = text.rfind("\n", index, end) + 1
+            index = end
+            continue
+        kind = "punct"
+        end = index + 1
+        raw = char == "r" and text[index + 1 : index + 2] in ("'", '"')
+        if char in "\"'" or raw:
+            kind = "str"
+            end, names = _dart_skip_string(text, index + (1 if raw else 0), raw)
+            if names:
+                interpolated[len(tokens)] = names
+        elif char.isdigit() or (char == "." and text[index + 1 : index + 2].isdigit()):
+            kind, end = "num", _JS_NUM.match(text, index).end()
+        else:
+            found = _JS_ID.match(text, index)
+            if found:
+                kind, end = "id", found.end()
+            else:
+                for punct in _DART_PUNCT:
+                    if text.startswith(punct, index):
+                        end = index + len(punct)
+                        break
+        newlines = text.count("\n", index, end) if kind == "str" else 0
+        tokens.append(_Tok(kind, text[index:end], index, end, line, line + newlines, index - line_start))
+        if newlines:
+            line += newlines
+            line_start = text.rfind("\n", index, end) + 1
+        index = end
+    return tokens, comments, interpolated
+
+
+def _dart_string_value(literal):
+    """Content of a Dart string literal token, without prefix and quotes."""
+    body = literal[1:] if literal[:1] == "r" else literal
+    width = 3 if body[:3] in ("'''", '"""') else 1
+    return body[width:-width] if len(body) >= 2 * width else ""
+
+
+class _Dart(_Js):
+    """One parsed Dart test file."""
+
+    HARD = _DART_HARD_KEYWORDS
+    NONREF = _DART_NONREF
+    SUITES = _DART_SUITES
+    HOOKS = _DART_HOOKS
+    SETUP = _DART_SETUP
+    PER_TEST = ("setUp", "tearDown")
+    AFTER_EACH = "tearDown"
+    ASSERT = _DART_ASSERT
+    MEMBER = (".", "?.", "..", "?..")
+    POSTFIX = ("!",)
+    MUTATORS = _DART_MUTATORS
+    DECL_WORDS = ("var", "final", "const", "late")
+    ASSIGNABLE = ("var",)
+    STATE_KINDS = ("var", "final", "const")
+    NON_STATE_KINDS = ("Function", "Method", "Class", "Constructor", "Enum", "EnumMember", "Interface", "Module", "Namespace", "Package")
+    # Building an object is arrangement: a constructor (the server reports the class for an
+    # implicit one) is not a callable a test checks.
+    NON_CALLABLE_KINDS = ("Class", "Constructor", "Enum")
+
+    def __init__(self, path, text):
+        self.classes = set()  # classes, mixins, enums and extensions the file declares (test doubles, robots)
+        self.methods = {}  # method name -> body ranges, over every class in the file
+        self.prefixes = {}  # import prefix -> library URI
+        self.shown = {}  # name from `show` -> library URI
+        self.uris = []
+        self.annotations = []  # file-level annotations: (name, argument range or None, line)
+        self.decl_toks = set()
+        self.decl_kinds = {}
+        self.unresolved_imports = None  # why the server cannot answer for this file, when it cannot
+        self._local_tags = {}
+        self._asserts = {}
+        self._tester_names = set()
+        super().__init__(path, text)
+        self.framework = "flutter_test" if any(uri.startswith("package:flutter_test/") for uri in self.uris) else "package:test"
+        self.project_imports = any(not _DART_EXTERNAL_URI.search(uri) for uri in self.uris)
+        self.live_binding = any(tok.kind == "id" and tok.text in ("IntegrationTestWidgetsFlutterBinding", "LiveTestWidgetsFlutterBinding") for tok in self.toks)
+        self._interactions = [
+            (site["open"], site["close"]) for site in self.sites if site["root"] is not None and len(site["chain"]) == 1 and site["chain"][0] in _DART_INTERACTIONS
+        ]
+
+    # ---- tokens and statements
+
+    def _lex(self, text):
+        tokens, comments, self.interpolated = _dart_lex(text)
+        self.parent = self._parents(tokens)
+        return tokens, comments
+
+    @staticmethod
+    def _parents(tokens):
+        """For every token, the bracket token that encloses it (None at the top level)."""
+        out, stack = [], []
+        for index, tok in enumerate(tokens):
+            if tok.kind == "punct" and tok.text in (")", "]", "}") and stack:
+                stack.pop()
+            out.append(stack[-1] if stack else None)
+            if tok.kind == "punct" and tok.text in ("(", "[", "{"):
+                stack.append(index)
+        return out
+
+    def _line_break_ends_statement(self, tok, following):
+        return False  # Dart statements end with ";" or a block
+
+    def block_ends_statement(self, closed):
+        """True when the "}" at `closed` ends a statement or a declaration."""
+        following = self.tx(closed + 1)
+        if following == "(":
+            # `}` then `(...) name`: the next declaration starts with a record type.
+            return self.kind(self.match[closed + 1] + 1) == "id"
+        if self.kind(closed + 1) == "punct":
+            return following in ("}", "@")
+        return following not in ("else", "catch", "on", "finally", "as", "is")
+
+    def stmt_start(self, index, floor):
+        cursor = index - 1
+        while cursor >= floor:
+            tok = self.toks[cursor]
+            if tok.kind == "punct":
+                if tok.text in (";", "(", "[", "{"):
+                    return cursor + 1
+                if tok.text == "}" and self.block_ends_statement(cursor):
+                    return cursor + 1
+                if tok.text in (")", "]", "}"):
+                    cursor = self.match[cursor] - 1
+                    continue
+            cursor -= 1
+        return floor
+
+    def statement_stop(self, index, end):
+        """Exclusive end of the statement or declaration that starts at token `index`."""
+        cursor = index
+        while cursor < end:
+            tok = self.toks[cursor]
+            if tok.kind == "punct":
+                if tok.text == ";":
+                    return cursor + 1
+                if tok.text in (")", "]", "}"):
+                    return max(cursor, index + 1)
+                if tok.text in ("(", "["):
+                    cursor = self.match[cursor] + 1
+                    continue
+                if tok.text == "{":
+                    cursor = self.match[cursor]
+                    if self.block_ends_statement(cursor):
+                        return cursor + 1
+            cursor += 1
+        return end
+
+    def type_args(self, index):
+        """Token after the type-argument list that opens with "<" at `index`, or None when it is not one."""
+        if self.tx(index) != "<":
+            return None
+        depth = brackets = 0
+        cursor = index
+        while cursor < self.n and cursor - index < 200:
+            tok = self.toks[cursor]
+            if tok.text == "<":
+                depth += 1
+            elif tok.text == ">":
+                depth -= 1
+                if depth == 0:
+                    return cursor + 1 if brackets == 0 else None
+            elif tok.text in ("(", "[", "{"):
+                brackets += 1  # record and function types
+            elif tok.text in (")", "]", "}"):
+                brackets -= 1
+                if brackets < 0:
+                    return None
+            elif tok.kind != "id" and tok.text not in (",", ".", "?"):
+                return None
+            cursor += 1
+        return None
+
+    def top(self, start, end, stops):
+        """First token in [start, end) outside brackets and type arguments whose text is in `stops`, else `end`."""
+        cursor = start
+        while cursor < end:
+            tok = self.toks[cursor]
+            if tok.kind == "punct":
+                if tok.text in stops:
+                    return cursor
+                if tok.text in ("(", "[", "{"):
+                    cursor = self.match[cursor] + 1
+                    continue
+                if tok.text == "<" and self.type_args(cursor):
+                    cursor = self.type_args(cursor)
+                    continue
+            cursor += 1
+        return end
+
+    def split_args(self, opened, closed):
+        args, start = [], opened + 1
+        while start < closed:
+            stop = self.top(start, closed, (",",))
+            if stop > start:
+                args.append((start, stop))
+            start = stop + 1
+        return args
+
+    def arguments(self, opened):
+        """(positional ranges, {name: range}) of the argument list that opens at `opened`."""
+        positional, named = [], {}
+        for start, end in self.split_args(opened, self.match[opened]):
+            if self.kind(start) == "id" and self.tx(start + 1) == ":":
+                named[self.tx(start)] = (start + 2, end)
+            else:
+                positional.append((start, end))
+        return positional, named
+
+    def fn_body(self, rng):
+        """(start, end, is_block) of the function literal that starts a token range, or None."""
+        index, end = rng
+        if self.tx(index) == "<" and self.type_args(index):
+            index = self.type_args(index)
+        if self.tx(index) != "(" or index >= end:
+            return None
+        cursor = self.match[index] + 1
+        if self.tx(cursor) in ("async", "sync"):
+            cursor += 2 if self.tx(cursor + 1) == "*" else 1
+        if self.tx(cursor) == "{":
+            return (cursor + 1, self.match[cursor], True)
+        if self.tx(cursor) == "=>":
+            return (cursor + 1, end, False)
+        return None
+
+    def _starts_function(self, rng):
+        return self.fn_body(rng) is not None
+
+    def expected_literal(self, opened):
+        """(matcher, start, end, kind) of the literal an expect call that opens at `opened` compares with, or None.
+
+        The literal is the second argument itself or the argument of `equals(...)`: a list,
+        map or set literal ("collection") or a multi-line string ("string").
+        """
+        positional, _named = self.arguments(opened)
+        if len(positional) < 2:
+            return None
+        start, end = positional[1]
+        matcher = "literal"
+        if self.tx(start) == "equals" and self.tx(start + 1) == "(" and self.match[start + 1] == end - 1:
+            matcher, start, end = "equals", start + 2, end - 1
+        if self.tx(start) == "const":
+            start += 1
+        if self.tx(start) == "<" and self.type_args(start):
+            start = self.type_args(start)
+        if start >= end:
+            return None
+        if self.tx(start) in ("{", "[") and self.match[start] == end - 1:
+            return matcher, start, end, "collection"
+        if end - start == 1 and self.kind(start) == "str" and self.toks[start].eline > self.toks[start].line:
+            return matcher, start, end, "string"
+        return None
+
+    def _line_counts(self, body, call):
+        code, comments = _Js._line_counts(self, body, call)
+        # Like an inline snapshot, the inside of an expected-value literal is data, not code.
+        data = set()
+        for index in range(body[0], body[1]):
+            if self.kind(index) == "id" and self.tx(index) in ("expect", "expectLater") and self.tx(index + 1) == "(" and self.tx(index - 1) not in self.MEMBER:
+                found = self.expected_literal(index + 1)
+                if found and found[3] == "collection":
+                    data.update(range(self.toks[found[1]].line + 1, self.toks[found[2] - 1].eline))
+        if data:
+            code -= len(data & set(line for tok in self.toks[body[0] : body[1]] for line in (tok.line, tok.eline)))
+        return code, comments
+
+    def source(self, start, end):
+        return self.text[self.toks[start].start : self.toks[end - 1].end] if end > start else ""
+
+    # ---- declarations
+
+    def _skip_type(self, cursor):
+        """Token after the type that starts at `cursor`, or None."""
+        tok_kind, text = self.kind(cursor), self.tx(cursor)
+        if text == "(":
+            cursor = self.match[cursor] + 1  # record type
+        elif tok_kind == "id" and (text not in _DART_HARD_KEYWORDS or text == "void"):
+            cursor += 1
+            while self.tx(cursor) == "." and self.kind(cursor + 1) == "id":
+                cursor += 2
+            if self.tx(cursor) == "<":
+                cursor = self.type_args(cursor)
+                if cursor is None:
+                    return None
+        else:
+            return None
+        while True:
+            if self.tx(cursor) == "?":
+                cursor += 1
+            elif self.tx(cursor) == "Function" and self.tx(cursor + 1) in ("(", "<"):
+                cursor = self.top(cursor + 1, self.n, ("(",))
+                cursor = self.match[cursor] + 1 if cursor < self.n else self.n
+            else:
+                return cursor
+
+    def _declared_name(self, cursor, modified):
+        """Name token of the declarator at `cursor` (an optional type, then the name), or None."""
+        ends = ("=", ";", ",", "in", ")")
+        typed = self._skip_type(cursor)
+        if typed is not None and typed > cursor and self.kind(typed) == "id" and self.tx(typed) not in _DART_HARD_KEYWORDS and self.tx(typed + 1) in ends:
+            return typed
+        if modified and self.kind(cursor) == "id" and self.tx(cursor) not in _DART_HARD_KEYWORDS and self.tx(cursor + 1) in ends:
+            return cursor
+        return None
+
+    def parse_decl(self, index, limit):
+        """Variables the statement at `index` declares: [(name token, init range|None)]."""
+        cursor = index
+        words = []
+        while self.kind(cursor) == "id" and self.tx(cursor) in _DART_MODIFIERS:
+            words.append(self.tx(cursor))
+            cursor += 1
+        out = []
+        if words and self.tx(cursor) in ("(", "[", "{") and self.tx(self.match[cursor] + 1) == "=":
+            closed = self.match[cursor]
+            init = (closed + 2, self.stmt_end(closed + 2, limit))
+            out = [(name, init) for name in self.pattern_names(cursor, closed)]
+        else:
+            if words and self.kind(cursor) == "id" and self.tx(cursor + 1) == "(" and self.tx(self.match[cursor + 1] + 1) == "=":
+                closed = self.match[cursor + 1]  # object pattern: final Point(:x, :y) = ...
+                init = (closed + 2, self.stmt_end(closed + 2, limit))
+                out = [(name, init) for name in self.pattern_names(cursor + 1, closed)]
+            name = None if out else self._declared_name(cursor, bool(words))
+            while name is not None:
+                end = self.stmt_end(name + 1, limit)
+                stop = name + 1
+                if self.tx(name + 1) == "=":
+                    stop = self.top(name + 2, end, (",",))
+                    out.append((name, (name + 2, stop)))
+                else:
+                    out.append((name, None))
+                following = stop + 1
+                if self.tx(stop) == "," and self.kind(following) == "id" and self.tx(following + 1) in ("=", ";", ","):
+                    name = following
+                else:
+                    name = None
+        for name, init in out:
+            self.decl_toks.add(name)
+            if "const" in words:
+                self.decl_kinds[name] = "const"
+            else:
+                self.decl_kinds[name] = "final" if "final" in words and init is not None else "var"
+        return out
+
+    def pattern_names(self, opened, closed):
+        """Variables a destructuring pattern binds: `(:a, b: c, d: _)` binds a and c."""
+        names = []
+        for index in range(opened + 1, closed):
+            tok = self.toks[index]
+            if tok.kind != "id" or tok.text in _DART_NONREF or tok.text == "_":
+                continue
+            if self.tx(index + 1) in (",", ")", "]", "}") and self.tx(index - 1) not in (".", "?."):
+                names.append(index)
+        return names
+
+    def declares(self, index):
+        return index in self.decl_toks
+
+    def named(self, declaration, name):
+        # For a variable local to a function (the usual `late` fixture in `main`), the
+        # Dart server has no symbol; Serena answers with the enclosing function.
+        return declaration["name_path"].rsplit("/", 1)[-1] == name
+
+    # ---- structure
+
+    def _annotation(self, index, top_level):
+        cursor = index + 1
+        name = self.tx(cursor)
+        cursor += 1
+        while self.tx(cursor) == "." and self.kind(cursor + 1) == "id":
+            cursor += 2
+        args = None
+        if self.tx(cursor) == "(" and self.toks[cursor].start == self.toks[cursor - 1].end:
+            args = (cursor + 1, self.match[cursor])
+            cursor = self.match[cursor] + 1
+        if top_level:
+            self.annotations.append((name, args, self.toks[index].line + 1))
+        return cursor
+
+    def _function(self, index, stop):
+        """(name token, body) when the statement in [index, stop) declares a function, else None."""
+        cursor = index
+        while cursor < stop:
+            tok = self.toks[cursor]
+            if tok.kind == "punct":
+                if tok.text in ("=", "=>", ";"):
+                    return None
+                if tok.text in ("(", "[", "{"):
+                    cursor = self.match[cursor] + 1
+                    continue
+                if tok.text == "<" and self.type_args(cursor):
+                    cursor = self.type_args(cursor)
+                    continue
+            elif tok.kind == "id" and tok.text not in _DART_HARD_KEYWORDS:
+                opened = cursor + 1
+                if self.tx(opened) == "<" and self.type_args(opened):
+                    opened = self.type_args(opened)
+                if self.tx(opened) == "(":
+                    after = self.match[opened] + 1
+                    if self.tx(after) in ("async", "sync"):
+                        after += 2 if self.tx(after + 1) == "*" else 1
+                    if self.tx(after) == "{":
+                        return cursor, (after + 1, self.match[after], True)
+                    if self.tx(after) == "=>":
+                        return cursor, (after + 1, self.top(after + 1, stop, (";",)), False)
+                    return None
+            elif tok.kind == "id" and tok.text not in ("void", "static", "external", "final", "const", "late", "covariant"):
+                return None
+            cursor += 1
+        return None
+
+    def _class(self, index, stop):
+        cursor = index
+        while cursor < stop and self.tx(cursor) in _DART_CLASS_WORDS | frozenset(("final", "type")):
+            cursor += 1
+        if self.kind(cursor) == "id" and self.tx(cursor) != "on":  # `extension on T` declares no name
+            self.classes.add(self.tx(cursor))
+        opened = self.top(index, stop, ("{",))
+        if opened >= stop:
+            return
+        member = opened + 1
+        closed = self.match[opened]
+        while member < closed:
+            if self.tx(member) == "@":
+                member = self._annotation(member, False)
+                continue
+            end = self.statement_stop(member, closed)
+            found = self._function(member, end)
+            if found:
+                self.methods.setdefault(self.tx(found[0]), []).append((found[1][0], found[1][1]))
+            member = max(end, member + 1)
+
+    def _helpers(self, start, end):
+        """Top-level functions and classes, known before the tests that use them are read."""
+        index = start
+        while index < end:
+            if self.tx(index) == "@":
+                index = self._annotation(index, False)
+                continue
+            stop = self.statement_stop(index, end)
+            first = self.tx(index)
+            if first in _DART_CLASS_WORDS or (first == "final" and self.tx(index + 1) in _DART_CLASS_WORDS):
+                self._class(index, stop)
+            elif first not in ("import", "export", "part", "library"):
+                found = self._function(index, stop)
+                if found and self.tx(found[0]) != "main":
+                    self.helpers[self.tx(found[0])] = (found[1][0], found[1][1])
+                    self.helper_bodies[self.tx(found[0])] = found[1]
+            index = max(stop, index + 1)
+
+    def _scan(self, start, end, suite):
+        if suite is self.root and start == 0:
+            self._helpers(start, end)
+        index = start
+        while index < end:
+            if self.tx(index) == "@":
+                index = self._annotation(index, suite is self.root and start == 0)
+                continue
+            stop = self.statement_stop(index, end)
+            first = self.tx(index)
+            if first in ("import", "export", "part", "library"):
+                self._import(index, stop)
+            elif first in _DART_CLASS_WORDS or (first == "final" and self.tx(index + 1) in _DART_CLASS_WORDS):
+                pass  # read by _helpers
+            elif first in _DART_RUNNER and self.kind(index) == "id" and self.tx(index + 1) == "(" and self.tx(self.match[index + 1] + 1) in (";", ""):
+                self._register(self._runner_call(index), suite)
+            else:
+                found = self._function(index, stop) if self.kind(index) != "id" or first not in _DART_HARD_KEYWORDS or first == "void" else None
+                if found:
+                    name = self.tx(found[0])
+                    if name == "main" and found[1][2]:
+                        self._scan(found[1][0], found[1][1], suite)
+                    else:
+                        self.helpers[name] = (found[1][0], found[1][1])
+                        self.helper_bodies[name] = found[1]
+                        suite.decls[name] = {"kind": "function", "tok": found[0], "inits": []}
+                else:
+                    declared = self.parse_decl(index, stop) if self.kind(index) == "id" else []
+                    for name_tok, init in declared:
+                        name = self.tx(name_tok)
+                        suite.decls[name] = {"kind": self.decl_kinds[name_tok], "tok": name_tok, "inits": [init]}
+                        if init and self.fn_body(init):
+                            self.helpers[name] = init
+                            self.helper_bodies[name] = self.fn_body(init)
+                    if not declared:
+                        self._nested_runners(index, stop, suite)
+            index = max(stop, index + 1)
+
+    def _nested_runners(self, start, end, suite):
+        """Tests and groups declared inside another statement (a loop over cases, a platform check)."""
+        index = start
+        while index < end:
+            tok = self.toks[index]
+            if tok.kind == "id" and tok.text in _DART_RUNNER and self.tx(index + 1) == "(" and self.tx(index - 1) not in self.MEMBER:
+                closed = self.match[index + 1]
+                if self.tx(closed + 1) == ";":
+                    self._register(self._runner_call(index), suite)
+                    index = closed + 1
+                    continue
+            index += 1
+
+    def _import(self, index, stop):
+        if self.tx(index) != "import" or self.kind(index + 1) != "str":
+            return
+        uri = _dart_string_value(self.tx(index + 1))
+        self.uris.append(uri)
+        cursor = index + 2
+        while cursor < stop:
+            if self.tx(cursor) == "as" and self.kind(cursor + 1) == "id":
+                self.prefixes[self.tx(cursor + 1)] = uri
+            elif self.tx(cursor) == "show":
+                cursor += 1
+                while cursor < stop and self.tx(cursor) not in (";", "hide"):
+                    if self.kind(cursor) == "id":
+                        self.shown[self.tx(cursor)] = uri
+                    cursor += 1
+                continue
+            cursor += 1
+
+    def _runner_call(self, index):
+        opened = index + 1
+        closed = self.match[opened]
+        positional, named = self.arguments(opened)
+        name = self.tx(index)
+        body = None
+        for arg in reversed(positional):
+            body = self.fn_body(arg)
+            if body:
+                if name == "testWidgets" and self.kind(self.match[arg[0]] - 1) == "id":
+                    self._tester_names.add(self.tx(self.match[arg[0]] - 1))
+                break
+        reference = None
+        if body is None and positional and positional[-1][1] - positional[-1][0] == 1 and self.kind(positional[-1][0]) == "id":
+            reference = self.tx(positional[-1][0])
+        title, literal = "", False
+        if positional and name not in _DART_HOOKS:
+            first, last = positional[0]
+            if all(self.kind(cursor) == "str" for cursor in range(first, last)):
+                title = "".join(_dart_string_value(self.tx(cursor)) for cursor in range(first, last))
+                literal = not any(cursor in self.interpolated for cursor in range(first, last))
+            else:
+                title = self.source(first, last)
+        return {
+            "name": name,
+            "modifiers": [],
+            "i": index,
+            "open": opened,
+            "close": closed,
+            "title": title,
+            "literal": literal,
+            "named": named,
+            "body": body,
+            "reference": reference,
+        }
+
+    def _register(self, call, suite):
+        if call["body"] is None and call["reference"] in self.helper_bodies:
+            call["body"] = self.helper_bodies[call["reference"]]
+        if call["body"] is None and call["name"] in _DART_HOOKS:
+            # A hook passed by reference from another file: what it sets or resets is unknown.
+            line = self.toks[call["i"]].line + 1
+            suite.hooks.append({"name": call["name"], "body": (0, 0), "line": line, "end_line": self.toks[call["close"]].eline + 1, "suite": suite, "opaque": True})
+            return
+        if call["body"] is None and call["name"] in _DART_TESTS:
+            suite.unread.append(self.toks[call["i"]].line + 1)  # a test whose body is declared in another file
+        _Js._register(self, call, suite)
+
+    # ---- references and call sites
+
+    def refs(self, a, b):
+        out = []
+        for index in range(a, b):
+            tok = self.toks[index]
+            if tok.kind != "id" or tok.text in _DART_NONREF:
+                continue
+            previous = self.tx(index - 1)
+            if previous in self.MEMBER:
+                continue
+            if self.tx(index + 1) == ":" and previous in ("{", ",", "("):
+                continue  # a named argument or a record field label
+            out.append(index)
+        return out
+
+    def names(self, a, b):
+        found = _Js.names(self, a, b)
+        for index in range(a, b):
+            if index in self.interpolated:
+                found.update(self.interpolated[index])
+        return found
+
+    def local_vars(self, a, b):
+        """name -> init ranges for variables and closure parameters declared in [a, b)."""
+        if (a, b) in self._locals:
+            return self._locals[(a, b)]
+        out = {}
+        for index in range(a, b):
+            tok = self.toks[index]
+            if tok.kind == "id" and (index == a or self.tx(index - 1) in (";", "{", "}", "(")):
+                for name_tok, init in self.parse_decl(index, b):
+                    out.setdefault(self.tx(name_tok), []).append(init)
+            elif tok.text == "(" and self.tx(index - 1) not in ("if", "for", "while", "switch", "catch") and self.fn_body((index, b)):
+                closed = self.match[index]
+                for cursor in range(index + 1, closed):
+                    if self.kind(cursor) == "id" and self.tx(cursor + 1) in (",", ")", "=") and self.tx(cursor - 1) not in (".", ":") and self.tx(cursor) not in _DART_NONREF:
+                        if self.parent[cursor] == index or self.tx(self.parent[cursor]) in ("{", "["):
+                            self.decl_toks.add(cursor)
+                            out.setdefault(self.tx(cursor), []).append(None)
+        for index in range(a, b):
+            if self.kind(index) == "id" and self.tx(index) in out and self.tx(index + 1) == "=" and self.tx(index - 1) in (";", "{", "}", ""):
+                out[self.tx(index)].append((index + 2, self.stmt_end(index + 2, b)))
+        self._locals[(a, b)] = out
+        self._local_tags[id(out)] = "@%d" % a
+        return out
+
+    def call_open(self, index):
+        opened = index + 1
+        if self.tx(opened) == "<":
+            opened = self.type_args(opened)
+            if opened is None:
+                return None
+        return opened if self.tx(opened) == "(" else None
+
+    def is_signature(self, index, closed):
+        after = self.tx(closed + 1)
+        return after in ("{", "=>", "async", "sync") and self.tx(index - 1) not in self.MEMBER
+
+    def chain_previous(self, cursor):
+        before = cursor - 1
+        if self.tx(before) not in (".", "?."):
+            return None
+        before -= 1
+        if self.tx(before) == "!":
+            before -= 1
+        if self.kind(before) == "id" and self.tx(before) not in _DART_HARD_KEYWORDS:
+            return before
+        return None
+
+    def interaction(self, site):
+        return any(opened < site["i"] < closed for opened, closed in self._interactions)
+
+    def _callback_between(self, opened, index):
+        return any(self.tx(cursor) in ("=>", "{") for cursor in range(opened + 1, index))
+
+    def events(self, name, a, b):
+        self.local_vars(a, b)  # marks the declaring tokens that `declares` skips
+        return _Js.events(self, name, a, b)
+
+    def checked_regions(self, regions):
+        # expect(actual, matcher): the matcher builds the expected value, so only calls in
+        # `actual` are checked. verify(...) checks an interaction with a test double, not a
+        # production call. Other assertion helpers keep their whole statement.
+        out = []
+        for start, end in regions:
+            narrowed = (start, end)
+            for index in range(start, end):
+                if self.kind(index) != "id" or self.tx(index + 1) != "(" or self.tx(index - 1) in self.MEMBER:
+                    continue
+                if self.tx(index) in _DART_INTERACTIONS:
+                    narrowed = None
+                    break
+                if self.tx(index) in ("expect", "expectLater"):
+                    positional, _named = self.arguments(index + 1)
+                    if positional:
+                        narrowed = positional[0]
+                    break
+                if _DART_ASSERT.match(self.tx(index)):
+                    break
+            if narrowed:
+                out.append(narrowed)
+        return out
+
+    def resets_itself(self, name, test):
+        a, b = test["body"]
+        for site in self.sites_in(a, b):
+            if site["chain"] == ["addTearDown"] and site["root"] is not None and name in self.names(site["open"], site["close"]):
+                return True
+        return False
+
+    def shared_imports(self):
+        """Names no declaration in the file explains and some test assigns or mutates."""
+        if not self.project_imports or self.unresolved_imports:
+            return []
+        known = set(self.helpers) | self.classes | set(self.prefixes)
+        for suite in _js_suites(self.root):
+            known |= set(suite.decls)
+        out = []
+        for test in self.tests:
+            a, b = test["body"]
+            local = self.local_vars(a, b)
+            for name in sorted(self.ref_names(test["body"])):
+                if name in out or name in known or name in local or name in _DART_EXTERNAL_NAMES or name in self._tester_names or not name[:1].islower():
+                    continue
+                if any(kind != "r" for _index, kind in self.events(name, a, b)):
+                    out.append(name)
+        return out
+
+    def env(self, suite, local):
+        tag = self._local_tags.get(id(local), "")
+
+        def lookup(name):
+            if name in local:
+                return ("var", local[name], tag)
+            for scope in suite.chain():
+                if name in scope.decls:
+                    if name in self.helpers:
+                        return ("helper", self.helpers[name])
+                    return ("var", scope.decls[name]["inits"], "")
+            if name in self.prefixes:
+                return ("import", self.prefixes[name])
+            if name in self.shown:
+                return ("import", self.shown[name])
+            if name in self.helpers:
+                return ("helper", self.helpers[name])
+            if name in self.classes:
+                return ("class",)
+            return None
+
+        return lookup
+
+    def origin(self, site, env, depth=0):
+        """('cand', key) | ('helper', range) | ('ext',) | None for a call site."""
+        if depth > 6:
+            return None
+        if site["root"] is None:
+            base = self._site_by_i.get(site["base"]) if site["base"] is not None else None
+            found = self.origin(base, env, depth + 1) if base else None
+            if found and found[0] == "cand":
+                return ("cand", found[1] + "()." + ".".join(site["chain"]))
+            return found if found and found[0] == "ext" else None
+        name, rest = site["chain"][0], site["chain"][1:]
+        declared = env(name)
+        if declared is None:
+            # Dart imports do not name what they bring in: an unknown name is a candidate
+            # when the file imports a project library, and the language server decides.
+            if name in _DART_EXTERNAL_NAMES or name in self._tester_names or not self.project_imports:
+                return ("ext",)
+            return ("cand", ".".join(site["chain"]))
+        if declared[0] == "import":
+            return ("ext",) if _DART_EXTERNAL_URI.search(declared[1]) else ("cand", ".".join(site["chain"]))
+        if declared[0] == "class":
+            return ("ext",)  # a class of the test file: a mock, a fake, a page object
+        if declared[0] == "helper":
+            return ("helper", declared[1]) if not rest else None
+        inits = [init for init in declared[1] if init]
+        if not rest:
+            for init in inits:
+                body = self.fn_body(init)
+                if body:
+                    return ("helper", (body[0], body[1]))
+            return None
+        for init in inits:
+            producers = [producer for producer in self.sites_in(init[0], init[1]) if not self.interaction(producer)]
+            if producers:
+                found = self.origin(producers[0], env, depth + 1)
+                if found and found[0] == "cand":
+                    return ("cand", found[1] + "#" + ".".join(rest))
+                if found and found[0] == "ext":
+                    return ("ext",)
+        if name in self._tester_names and not inits:
+            return ("ext",)  # the WidgetTester a testWidgets callback receives
+        # A typed variable whose value the test file does not show (a parameter, a record
+        # field, a `late` field set elsewhere): the server knows the receiver's static type.
+        return ("cand", "var %s%s#%s" % (name, declared[2], ".".join(rest)))
+
+    # ---- assertions and control flow
+
+    def asserts(self, a, b, stack=()):
+        """True when the code in [a, b), or a helper or method of this file it calls, asserts."""
+        if (a, b) in self._asserts:
+            return self._asserts[(a, b)]
+        result = False
+        for index in range(a, b):
+            tok = self.toks[index]
+            if tok.kind != "id" or self.tx(index + 1) not in ("(", "<"):
+                continue
+            member = self.tx(index - 1) in self.MEMBER
+            if _DART_ASSERTION.match(tok.text):
+                result = True
+                break
+            targets = self.methods.get(tok.text, []) if member else [self.helpers[tok.text]] if tok.text in self.helpers else []
+            for target in targets:
+                if target in stack or target[0] <= index < target[1]:
+                    continue
+                if self.asserts(target[0], target[1], stack + (target,)):
+                    result = True
+                    break
+            if result:
+                break
+        if not stack:
+            self._asserts[(a, b)] = result
+        return result
+
+    def assertion_tokens(self, a, b):
+        return [
+            index
+            for index in range(a, b)
+            if self.kind(index) == "id" and _DART_ASSERT.match(self.tx(index)) and self.tx(index + 1) in ("(", "<") and self.tx(index - 1) not in self.MEMBER
+        ]
+
+    def tries(self, a, b):
+        """try statements in [a, b): body range, catch block ranges, and whether the lint covers them."""
+        out = []
+        for index in range(a, b):
+            if self.tx(index) != "try" or self.kind(index) != "id" or self.tx(index + 1) != "{":
+                continue
+            closed = self.match[index + 1]
+            catches = []
+            cursor = closed + 1
+            while cursor < b:
+                if self.tx(cursor) == "on":
+                    cursor += 1
+                    while cursor < b and self.tx(cursor) not in ("catch", "{"):
+                        cursor += 1
+                if self.tx(cursor) == "catch" and self.tx(cursor + 1) == "(":
+                    cursor = self.match[cursor + 1] + 1
+                if self.tx(cursor) == "{" and self.tx(cursor - 1) != "finally":
+                    catches.append((cursor + 1, self.match[cursor]))
+                    cursor = self.match[cursor] + 1
+                    continue
+                break
+            if not catches:
+                continue
+            last = closed - 1
+            ends_with_fail = self.tx(last) == ";" and self.tx(last - 1) == ")" and self.tx(self.match[last - 1] - 1) == "fail"
+            out.append(
+                {
+                    "line": self.toks[index].line + 1,
+                    "body": (index + 2, closed),
+                    "catches": catches,
+                    # use_test_throws_matchers reports a try whose body ends with fail(...) and
+                    # that has exactly one catch clause and no finally block.
+                    "linted": ends_with_fail and len(catches) == 1 and self.tx(cursor) != "finally",
+                }
+            )
+        return out
+
+    def construct(self, index, floor, tries):
+        """The conditional, loop or catch that decides whether token `index` runs, or None."""
+        start = self.stmt_start(index, floor)
+        first = self.tx(start)
+        if first in ("if", "else"):
+            return "if"
+        if first in ("for", "while", "do") or (first == "await" and self.tx(start + 1) == "for"):
+            return "loop"
+        cursor = self.parent[index]
+        while cursor is not None and cursor >= floor:
+            text = self.tx(cursor)
+            if text == "{":
+                for entry in tries:
+                    if any(block[0] - 1 == cursor for block in entry["catches"]):
+                        return None if entry["linted"] else "catch"
+                before = self.tx(cursor - 1)
+                if before in ("else",):
+                    return "if"
+                if before == "do":
+                    return "loop"
+                if before == ")":
+                    keyword = self.tx(self.match[cursor - 1] - 1)
+                    if keyword == "if":
+                        return "if"
+                    if keyword in ("for", "while"):
+                        return "loop"
+                    if keyword == "switch":
+                        return "switch"
+            elif text == "(" and self.tx(cursor - 1) == "forEach":
+                return "loop"
+            inner = self.tx(self.stmt_start(cursor, floor))  # a control statement without braces around a callback
+            if inner in ("if", "else"):
+                return "if"
+            if inner in ("for", "while", "do"):
+                return "loop"
+            cursor = self.parent[cursor]
+        return None
+
+
+def _dart_units(dart):
+    """Tests, then hooks with a readable body: the places a syntactic test smell is reported on."""
+    out = [(test, test["body"], True) for test in dart.tests]
+    for suite in _js_suites(dart.root):
+        for hook in suite.hooks:
+            if not hook.get("opaque"):
+                anchor = {"symbol": " > ".join(suite.titles() + [hook["name"]]), "line": hook["line"], "end_line": hook["end_line"]}
+                out.append((anchor, hook["body"], False))
+    return out
+
+
+def _dart_factory_fixture(ctx, dart):
+    """A factory declared in the test file whose returned record fields some callers never use."""
+    for name, body in sorted(dart.helper_bodies.items()):
+        keys = _dart_returned_fields(dart, body)
+        if len(keys) < 2:
+            continue
+        usage = []
+        for test in dart.tests:
+            a, b = test["body"]
+            used = None
+            for site in dart.sites_in(a, b):
+                if site["chain"] != [name] or site["root"] is None:
+                    continue
+                start = dart.stmt_start(site["i"], a)
+                pattern = start + 1 if dart.tx(start) in ("final", "var") and dart.tx(start + 1) == "(" else None
+                declared = dart.parse_decl(start, b) if pattern is None else []
+                current = set(keys)
+                if pattern is not None and dart.tx(dart.match[pattern] + 1) == "=":
+                    current = set()
+                    for first, last in dart.split_args(pattern, dart.match[pattern]):
+                        if dart.tx(first) == ":":
+                            current.add(dart.tx(last - 1))
+                        elif dart.kind(first) == "id" and dart.tx(first + 1) == ":":
+                            if dart.source(first + 2, last) != "_":
+                                current.add(dart.tx(first))
+                        else:
+                            current = set(keys)
+                            break
+                elif len(declared) == 1 and declared[0][1] and declared[0][1][0] <= site["i"] < declared[0][1][1]:
+                    bound = dart.tx(declared[0][0])
+                    current = set()
+                    for index in dart.refs(a, b):
+                        if dart.tx(index) != bound or index == declared[0][0]:
+                            continue
+                        if dart.tx(index + 1) in (".", "?.") and dart.kind(index + 2) == "id":
+                            current.add(dart.tx(index + 2))
+                        else:
+                            current = set(keys)
+                            break
+                    if any(bound in dart.interpolated.get(index, ()) for index in range(a, b)):
+                        current = set(keys)
+                elif dart.tx(site["close"] + 1) in (".", "?.") and dart.kind(site["close"] + 2) == "id":
+                    current = set([dart.tx(site["close"] + 2)])
+                used = current if used is None else used | current
+            if used is not None:
+                usage.append((test, used))
+        if not usage:
+            continue
+        fields = [{"name": key, "line": line, "unused_by": [test["symbol"] for test, used in usage if key not in used]} for key, line in keys.items()]
+        kept = _general_fields(ctx, fields, len(usage))
+        if kept:
+            first = dart.toks[body[0]].line + 1
+            ctx.add(
+                "general-fixture",
+                dart.framework,
+                dart.path,
+                {"symbol": name, "line": first, "end_line": dart.toks[min(body[1], dart.n - 1)].eline + 1},
+                "factory %s builds %s that some calling tests never use" % (name, ", ".join(field["name"] for field in kept)),
+                {"setup": "factory", "fields": [_general_evidence(field, len(usage)) for field in kept]},
+            )
+
+
+def _dart_returned_fields(dart, body):
+    """{field: line} of the named record a function returns, {} when it is not one."""
+    a, b, is_block = body
+    opened = None
+    if not is_block:
+        if dart.tx(a) == "(" and dart.match[a] == b - 1:
+            opened = a
+    else:
+        returns = [index for index in range(a, b) if dart.tx(index) == "return" and dart.kind(index) == "id" and dart.parent[index] == a - 1]
+        if len(returns) == 1 and dart.tx(returns[0] + 1) == "(" and dart.tx(dart.match[returns[0] + 1] + 1) == ";":
+            opened = returns[0] + 1
+    if opened is None:
+        return {}
+    keys = {}
+    for start, _end in dart.split_args(opened, dart.match[opened]):
+        if dart.kind(start) != "id" or dart.tx(start + 1) != ":":
+            return {}
+        keys[dart.tx(start)] = dart.toks[start].line + 1
+    return keys
+
+
+def _dart_package_root(path):
+    """Directory of the package a test file belongs to: the part before test/ or integration_test/."""
+    found = list(re.finditer(r"(?:^|/)(?:test|integration_test)/", path))
+    return path[: found[-1].start()] if found else _dirname(path)
+
+
+def _dart_snapshots(ctx, dart):
+    """Expected values written out in the test: literal matchers and text files read for comparison.
+
+    Image goldens (`matchesGoldenFile`) are binary and have no lines or nesting to measure.
+    """
+    for test in dart.tests:
+        a, b = test["body"]
+        for site in dart.sites_in(a, b):
+            if site["root"] is None or site["chain"] not in (["expect"], ["expectLater"]):
+                continue
+            line = dart.toks[site["i"]].line + 1
+            for index in range(site["open"], site["close"]):
+                if dart.tx(index) == "File" and dart.tx(index + 1) == "(" and dart.kind(index + 2) == "str" and dart.tx(index + 3) == ")":
+                    if dart.tx(index + 4) != "." or not dart.tx(index + 5).startswith("readAs") or (index + 2) in dart.interpolated:
+                        continue
+                    relative = _dart_string_value(dart.tx(index + 2))
+                    for target in (_join(_dart_package_root(dart.path), relative), _join(_dirname(dart.path), relative)):
+                        text = ctx.read(target)
+                        if text is not None:
+                            lines, depth = _measure_snapshot(text)
+                            _snapshot_check(ctx, dart.framework, dart.path, test, "file", lines, depth, {"snapshot_file": target, "matcher_line": line})
+                            break
+            found = dart.expected_literal(site["open"])
+            if found is None:
+                continue
+            matcher, start, end, kind = found
+            if kind == "collection":
+                depth = deepest = 0
+                for index in range(start, end):
+                    if dart.kind(index) == "punct" and dart.tx(index) in ("{", "["):
+                        depth += 1
+                        deepest = max(deepest, depth)
+                    elif dart.kind(index) == "punct" and dart.tx(index) in ("}", "]"):
+                        depth -= 1
+                lines = sum(1 for text_line in dart.source(start, end).splitlines() if text_line.strip())
+                _snapshot_check(ctx, dart.framework, dart.path, test, "inline", lines, deepest, {"matcher": matcher, "matcher_line": line})
+            else:
+                lines, depth = _measure_snapshot(_dart_string_value(dart.tx(start)))
+                _snapshot_check(ctx, dart.framework, dart.path, test, "inline", lines, depth, {"matcher": matcher, "matcher_line": line})
+
+
+def _dart_helper_asserts(ctx, dart, test):
+    """True when a function the test calls, declared in another test-support file, asserts."""
+    a, b = test["body"]
+    env = dart.env(test["suite"], dart.local_vars(a, b))
+    seen = set()
+    for site in dart.sites_in(a, b):
+        name = site["chain"][0]
+        if site["root"] is None or len(site["chain"]) != 1 or name in seen or env(name) is not None:
+            continue
+        if name in _DART_EXTERNAL_NAMES or not name[:1].islower() or not dart.project_imports:
+            continue
+        seen.add(name)
+        if dart.unresolved_imports:
+            raise _Unresolved(dart.unresolved_imports)
+        tok = dart.toks[site["i"]]
+        declaration = ctx.lsp.declaration(dart.path, tok.line, tok.col, tok.text)
+        if not declaration or declaration["path"] == dart.path or ctx.role(declaration["path"]) != "test":
+            continue
+        text = ctx.read(declaration["path"])
+        if text is None:
+            continue
+        try:
+            other = ctx.parsed(declaration["path"], text)
+        except _ParseError as error:
+            raise _Unresolved("cannot read helper %s in %s: %s" % (name, declaration["path"], error)) from None
+        if name in other.helpers and other.asserts(*other.helpers[name]):
+            return True
+    return False
+
+
+def _dart_literal(dart, start, end):
+    """True when the tokens in [start, end) are a constant: no identifier but true, false and null."""
+    if start >= end:
+        return False
+    for index in range(start, end):
+        tok = dart.toks[index]
+        if tok.kind == "id" and tok.text not in ("true", "false", "null"):
+            return False
+        if tok.kind == "str" and index in dart.interpolated:
+            return False
+        if tok.kind == "punct" and tok.text in ("(", "[", "{", "<"):
+            return False
+    return True
+
+
+def _dart_redundant(dart, site):
+    """Why an expect call cannot fail on the code under test, or None."""
+    positional, _named = dart.arguments(site["open"])
+    if not positional:
+        return None
+    start, end = positional[0]
+    if _dart_literal(dart, start, end):
+        return {"kind": "constant actual", "actual": dart.source(start, end)}
+
+    def plain(first, last):
+        return last > first and not any(dart.tx(index) == "(" for index in range(first, last))
+
+    operator = dart.top(start, end, ("==", "!="))
+    if operator < end and plain(start, end) and dart.slice_text(start, operator) == dart.slice_text(operator + 1, end):
+        return {"kind": "self-comparison", "actual": dart.source(start, end)}
+    if dart.tx(start) == "identical" and dart.tx(start + 1) == "(" and dart.match[start + 1] == end - 1:
+        both = dart.split_args(start + 1, end - 1)
+        if len(both) == 2 and plain(start + 2, end - 1) and dart.slice_text(*both[0]) == dart.slice_text(*both[1]):
+            return {"kind": "self-comparison", "actual": dart.source(start, end)}
+    if len(positional) < 2:
+        return None
+    first, last = positional[1]
+    while dart.tx(first) in ("equals", "same") and dart.tx(first + 1) == "(" and dart.match[first + 1] == last - 1:
+        first, last = first + 2, last - 1
+    if plain(start, end) and dart.slice_text(start, end) == dart.slice_text(first, last):
+        return {"kind": "self-comparison", "actual": dart.source(start, end), "expected": dart.source(*positional[1])}
+    return None
+
+
+def _dart_delays(dart, a, b, widget_test):
+    """Fixed real-time waits in [a, b): [{call, line, argument}]."""
+    out = []
+    for site in dart.sites_in(a, b):
+        chain = site["chain"]
+        positional, _named = dart.arguments(site["open"])
+        argument = dart.source(*positional[0]) if positional else ""
+        call = None
+        if chain == ["Future", "delayed"] or (chain == ["delayed"] and dart.tx(site["i"] - 2) == ">" and site["root"] is None):
+            call = "Future.delayed"
+        elif chain == ["sleep"] and site["root"] is not None:
+            call = "sleep"
+        elif chain[-1] == "pump" and len(chain) > 1 and dart.live_binding and "Duration" in argument:
+            call = ".".join(chain)  # on a live binding the clock is real, so pump(duration) waits
+        if call is None or re.sub(r"\s|const", "", argument) in ("Duration.zero", "Duration()", ""):
+            continue
+        enclosing = set()
+        cursor = dart.parent[site["i"]]
+        while cursor is not None and cursor >= a:
+            if dart.tx(cursor) == "(" and dart.kind(cursor - 1) == "id":
+                enclosing.add(dart.tx(cursor - 1))
+            cursor = dart.parent[cursor]
+        if "fakeAsync" in enclosing:
+            continue  # virtual time
+        if widget_test and not dart.live_binding and call != "sleep" and "runAsync" not in enclosing:
+            continue  # testWidgets runs on a fake clock; only runAsync leaves it
+        out.append({"call": call, "line": dart.toks[site["i"]].line + 1, "argument": argument})
+    return out
+
+
+def _dart_test_checks(ctx, dart):
+    """The test smells a linter reports for JS/TS and no Dart lint reports."""
+    path, framework = dart.path, dart.framework
+
+    def add(smell, anchor, message, evidence):
+        ctx.add(smell, framework, path, anchor, message, evidence)
+
+    for name, args, line in dart.annotations:
+        if name == "Skip" and (args is None or args[0] == args[1] or dart.source(*args) in ("''", '""')):
+            add("skipped-without-reason", {"symbol": "@Skip", "line": line, "end_line": line}, "@Skip() skips the whole file and gives no reason", {"skip": "@Skip()", "scope": "file"})
+    for suite in _js_suites(dart.root):
+        if suite.parent is None:
+            continue
+        anchor = {"symbol": " > ".join(suite.titles()), "line": suite.line, "end_line": suite.end_line}
+        unread = any(scope.unread for scope in _js_suites(suite))
+        if not suite.all_tests() and not unread and (suite.parent.parent is None or suite.parent.all_tests()):
+            add("empty-test", anchor, "group declares no test", {"kind": "group"})
+        _dart_skip(dart, add, anchor, suite.call, "group")
+    by_name = {}
+    for test in dart.tests:
+        node, literal = test["suite"], test["call"]["literal"]
+        while node.parent is not None:
+            literal = literal and node.call["literal"]
+            node = node.parent
+        if literal:
+            by_name.setdefault(test["symbol"], []).append(test)
+    for symbol, members in by_name.items():
+        if len(members) > 1:
+            add(
+                "duplicate-test-name",
+                members[1],
+                "%d tests share the name %r" % (len(members), symbol),
+                {"name": symbol, "lines": [member["line"] for member in members]},
+            )
+    for anchor, body, is_test in _dart_units(dart):
+        a, b = body
+        widget_test = is_test and anchor["call"]["name"] == "testWidgets"
+        delays = _dart_delays(dart, a, b, widget_test)
+        if delays:
+            add("sleepy-test", anchor, "waits a fixed time (%s) instead of for the condition" % ", ".join(sorted(set(delay["call"] for delay in delays))), {"waits": delays})
+        prints = [
+            {"call": dart.tx(index), "line": dart.toks[index].line + 1}
+            for index in range(a, b)
+            if dart.kind(index) == "id" and dart.tx(index) in ("debugPrint", "debugPrintStack") and dart.tx(index + 1) == "(" and dart.tx(index - 1) not in dart.MEMBER
+        ]
+        if prints:
+            add("print-in-test", anchor, "writes to the console with %s" % ", ".join(sorted(set(item["call"] for item in prints))), {"calls": prints})
+        if not is_test:
+            continue
+        test = anchor
+        _dart_skip(dart, add, test, test["call"], "test")
+        if a == b and test["call"]["body"][2]:
+            add("empty-test", test, "test body is empty", {"kind": "test"})
+            continue
+        tries = dart.tries(a, b)
+        conditional = []
+        for index in dart.assertion_tokens(a, b):
+            construct = dart.construct(index, a, tries)
+            if construct:
+                conditional.append({"assertion": dart.tx(index), "line": dart.toks[index].line + 1, "inside": construct})
+        if conditional:
+            inside = sorted(set(item["inside"] for item in conditional))
+            fix = "; assert the exception with a throwsA matcher" if "catch" in inside else ""
+            add("conditional-assertion", test, "assertion runs only inside %s%s" % (" and ".join(inside), fix), {"assertions": conditional})
+        handled = []
+        for entry in tries:
+            if entry["linted"]:
+                continue
+            blocks = entry["catches"]
+            if any(dart.assertion_tokens(start, end) for start, end in blocks):
+                continue  # reported as conditional-assertion inside catch
+            if all(any(dart.tx(index) in ("rethrow", "throw") for index in range(start, end)) for start, end in blocks):
+                continue  # cleanup that passes the exception on
+            handled.append({"try_line": entry["line"], "catch_lines": [dart.toks[start - 1].line + 1 for start, _end in blocks]})
+        if handled:
+            add("exception-handling", test, "test catches an exception itself; assert it with a throwsA matcher", {"handlers": handled})
+        redundant = []
+        for site in dart.sites_in(a, b):
+            if site["root"] is not None and site["chain"] in (["expect"], ["expectLater"]):
+                reason = _dart_redundant(dart, site)
+                if reason:
+                    reason["line"] = dart.toks[site["i"]].line + 1
+                    redundant.append(reason)
+        if redundant:
+            add("redundant-assertion", test, "assertion cannot fail: %s" % ", ".join(sorted(set(item["kind"] for item in redundant))), {"assertions": redundant})
+        if dart.asserts(a, b):
+            continue
+        try:
+            if _dart_helper_asserts(ctx, dart, test):
+                continue
+        except _Unresolved as error:
+            ctx.unresolve("missing-assertion", path, test["symbol"], str(error))
+            continue
+        add("missing-assertion", test, "test makes no assertion", {"assertions": 0, "looked_for": "expect*, verify*, assert*, check, fail, and helpers that call them"})
+
+
+def _dart_skip(dart, add, anchor, call, kind):
+    skip = call["named"].get("skip") if call else None
+    if skip is None:
+        return
+    value = dart.source(*skip)
+    if value in ("true", "''", '""'):
+        line = dart.toks[skip[0]].line + 1
+        add("skipped-without-reason", anchor, "%s is skipped and gives no reason" % kind, {"skip": value, "skip_line": line, "scope": kind})
+
+
+def _audit_dart(ctx, path, text):
+    dart = ctx.parsed(path, text)
+    framework = dart.framework
+    _size_checks(ctx, framework, path, dart.tests)
+    _dart_snapshots(ctx, dart)
+    if dart.project_imports and dart.tests:
+        # Without `pub get` the server resolves no `package:` import and would answer
+        # "not production" for every call: say so instead of reporting a clean file.
+        probe = dart.toks[dart.tests[0]["call"]["i"]]
+        try:
+            if not ctx.lsp.resolves_imports(path, probe.line, probe.col, probe.text):
+                dart.unresolved_imports = "the Dart language server resolves no package import of this file (run `dart pub get` or `flutter pub get` first)"
+        except _Unresolved:
+            pass  # budget or server failure: every candidate below reports it
+    if dart.unresolved_imports:
+        for smell in ("eager-test", "lazy-test", "dependent-test"):
+            ctx.unresolve(smell, path, "(every test)", dart.unresolved_imports)
+    else:
+        resolve = _js_resolver(ctx, dart)
+        _call_checks(ctx, framework, path, dart.tests, lambda test: dart.facts(test["body"], test["suite"], resolve))
+    _js_general_fixture(ctx, dart)
+    _dart_factory_fixture(ctx, dart)
+    _js_dependent(ctx, dart)
+    _dart_test_checks(ctx, dart)
+
+
+# --------------------------------------------------------------------------
 # Entry points.
 # --------------------------------------------------------------------------
 
@@ -2420,7 +3951,7 @@ def changed_test_files(s, base, root="."):
 def all_test_files(s, root="."):
     """Every test file Serena does not ignore under `root` (paths relative to `root`)."""
     found = set()
-    for mask in ("*.test.*", "*.spec.*", "test_*.py", "*_test.py"):
+    for mask in ("*.test.*", "*.spec.*", "test_*.py", "*_test.py", "*_test.dart"):
         for path in s.fs.find_file(mask, root, skip_ignored_files=True):
             found.add(path.replace("\\", "/"))
     prefix = "" if root in (".", "") else root.strip("/") + "/"
@@ -2456,7 +3987,7 @@ def audit(s, files=None, base=None, root=".", options=None):
         path = prefix + relative
         language = language_of(relative)
         if language is None:
-            unchecked.append({"file": path, "reason": "not a Vitest or pytest test file"})
+            unchecked.append({"file": path, "reason": "not a Vitest, pytest or Dart test file"})
             continue
         text = ctx.read(path)
         if text is None:
@@ -2466,6 +3997,8 @@ def audit(s, files=None, base=None, root=".", options=None):
         try:
             if language == "js":
                 _audit_js(ctx, path, text)
+            elif language == "dart":
+                _audit_dart(ctx, path, text)
             else:
                 _audit_python(ctx, path, text)
         except (_ParseError, SyntaxError) as error:

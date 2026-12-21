@@ -461,7 +461,7 @@ Die Abdeckungsmatrix umfasst vier Schichten (L3, L4, Mesh, L7), vier Grenzen (Mu
 - Jeder Defektbefund muss reproduzierbar sein; Hypothesen und nicht verfügbare Prüfungen werden als Verifikationslücken festgehalten, und es wird kein PASS erteilt, solange erforderliche Prüfungen unverifiziert bleiben
 - Sicherheitsbefunde sind hier Code-Review-Befunde; Scanner-Kandidaten, Exploit-Nachweise und die Einstufungen `confirmed` / `needs_validation` gehören zu oma-security
 - Behebungscode bereitstellen, nicht nur Beschreibungen
-- Für Vitest- und pytest-Tests das Test-Smell-Audit (`resources/test-smell-audit.md`) über die Serena-REPL ausführen, sofern sie verfügbar ist. Es meldet general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot mit Datei, Symbol und Beleg; die Befunde werden in den Tests behoben, nicht unterdrückt
+- Für Vitest-, pytest- und Dart-Tests (`package:test`, `flutter_test`) das Test-Smell-Audit (`resources/test-smell-audit.md`) über die Serena-REPL ausführen, sofern sie verfügbar ist. Es meldet general fixture, eager test, lazy test, dependent test, verbose test, overcommented test, complex snapshot mit Datei, Symbol und Beleg, für Dart außerdem die Test-Smells, die kein Dart-Lint meldet (fehlende, bedingte und redundante Assertions, Ausnahmebehandlung mit try/catch, feste Wartezeiten, Skips ohne Begründung, doppelte Namen, leere Tests, `debugPrint`); die Befunde werden in den Tests behoben, nicht unterdrückt
 
 ---
 
