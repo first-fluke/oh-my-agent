@@ -152,6 +152,7 @@ describe("whitelist-based skill filtering", () => {
   });
 
   it("SKILLS registry should not contain internal files or hidden files", () => {
+    expect.hasAssertions();
     const allSkills = skills.getAllSkills();
 
     for (const skill of allSkills) {
@@ -162,6 +163,7 @@ describe("whitelist-based skill filtering", () => {
   });
 
   it("getAllSkills should include all domain, coordination, and utility skills", () => {
+    expect.hasAssertions();
     const allSkills = skills.getAllSkills();
     const skillNames = allSkills.map((s) => s.name);
 
@@ -241,6 +243,7 @@ describe("selectSkillsToPrune (preserve skill selection on update)", () => {
   });
 
   it("never prunes a skill the user already had", () => {
+    expect.hasAssertions();
     const pruned = selectSkillsToPrune(before, after, false);
     for (const kept of before) {
       expect(pruned).not.toContain(kept);
@@ -299,7 +302,6 @@ describe("update stack/ preservation logic", () => {
 
     expect(hasLegacyFiles).toBe(true);
     expect(hasBackendStack).toBe(false);
-    expect(hasLegacyFiles && !hasBackendStack).toBe(true);
   });
 
   it("should not migrate when stack/ already exists", () => {

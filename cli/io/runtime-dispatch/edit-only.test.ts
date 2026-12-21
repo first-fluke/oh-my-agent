@@ -123,6 +123,7 @@ describe("edit-only invocations", () => {
   ] as const)(
     "native %s carries the restriction and no blanket approval",
     (vendor, build) => {
+      expect.hasAssertions();
       const { args } = build(
         "backend-engineer",
         prompt,
@@ -146,6 +147,7 @@ describe("edit-only invocations", () => {
   it.each(["claude", "codex", "grok", "antigravity", "qwen", "kiro", "pi"])(
     "external %s carries the restriction and no blanket approval",
     (vendor) => {
+      expect.hasAssertions();
       const { args } = buildExternalInvocation(
         vendor,
         { auto_approve_flag: "--yolo" },

@@ -137,6 +137,7 @@ test("cleanup kills descendants after the hook root exits immediately on SIGTERM
   t.after(() => {
     try {
       process.kill(descendant, "SIGKILL");
+      // biome-ignore lint/plugin/empty-catch: teardown kill is best effort; the descendant may already have exited
     } catch {}
   });
   t.mock.timers.tick(500);

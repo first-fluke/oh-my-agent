@@ -538,6 +538,7 @@ describe("estimateUsd", () => {
   });
 
   it("returns 0 for zero tokens regardless of vendor", () => {
+    expect.hasAssertions();
     for (const vendor of Object.keys(DEFAULT_VENDOR_PRICING)) {
       expect(estimateUsd(0, vendor)).toBe(0);
     }

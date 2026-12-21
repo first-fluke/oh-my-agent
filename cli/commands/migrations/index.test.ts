@@ -117,6 +117,7 @@ describe("REGISTERED_MIGRATIONS — structural invariants", () => {
   });
 
   it("gates vendor-owned path references behind allowsVendor()", () => {
+    expect.hasAssertions();
     const vendorPathPattern =
       /["'`][^"'`]*?(?:\.(?:codex|qwen|cursor|claude|kiro|opencode|grok|kimi|zcode|mcp\.json|claude\.json)(?:[/"'`]|$)|\.pi\/)/;
 

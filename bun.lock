@@ -11,12 +11,13 @@
         "@biomejs/biome": "^2.6.11",
         "@commitlint/cli": "21.3.0",
         "@commitlint/config-conventional": "21.3.0",
+        "@gracefullight/biome-plugin": "^0.2.11",
         "typescript": "^7.0.2",
       },
     },
     "cli": {
       "name": "oh-my-agent",
-      "version": "27.3.0",
+      "version": "27.8.0",
       "bin": {
         "oh-my-agent": "./bin/cli.js",
         "oma": "./bin/cli.js",
@@ -66,7 +67,7 @@
     },
     "web": {
       "name": "web",
-      "version": "18.3.0",
+      "version": "18.7.0",
       "dependencies": {
         "@docusaurus/core": "3.10.2",
         "@docusaurus/faster": "3.10.2",
@@ -604,6 +605,8 @@
     "@emnapi/runtime": ["@emnapi/runtime@1.10.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-ewvYlk86xUoGI0zQRNq/mC+16R1QeDlKQy21Ki3oSYXNgLb45GV1P6A0M+/s6nyCuNDqe5VpaY84BzXGwVbwFA=="],
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@1.2.1", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w=="],
+
+    "@gracefullight/biome-plugin": ["@gracefullight/biome-plugin@0.2.11", "", {}, "sha512-nel8qTC1UsTdzwucMZ18k9sjN9JVQ6PIdxO/P+PQpgodkxCvf5r3Fc3I5BawFyh7GsvCzdzh7FgplIWRUMir6w=="],
 
     "@gracefullight/docusaurus-plugin-copy-markdown": ["@gracefullight/docusaurus-plugin-copy-markdown@0.4.0", "", { "dependencies": { "@docusaurus/utils": "^3", "@docusaurus/utils-validation": "^3", "gray-matter": "^4.0.3" } }, "sha512-cwVxX7QUPNerD5pq46+7HXVkqY+nW0GsJBIOUgWqSFRz712xX66TJsb1H1AuPrgUh6V/DTwaXnzS6MuYc7Tncg=="],
 

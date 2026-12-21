@@ -104,7 +104,7 @@ describe("agent execution evidence", () => {
     });
     const kept = readFileSync(join(root, result.output?.path ?? ""), "utf8");
     expect(kept.endsWith("TAIL")).toBe(true);
-    expect(kept.length).toBe(RUN_OUTPUT_LIMIT);
+    expect(kept).toHaveLength(RUN_OUTPUT_LIMIT);
     expect(readAgentRun(root, run.runId).output).toEqual(result.output);
     // A missing or empty log leaves the record without an output field.
     const silent = start();

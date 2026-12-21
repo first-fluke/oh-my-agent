@@ -1,5 +1,6 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "extends": ["@gracefullight/biome-plugin/test-rules"],
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -59,5 +60,24 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/__tests__/**",
+        "tests/**",
+        "e2e/**"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noMisplacedAssertion": "warn",
+            "noConditionalExpect": "warn"
+          }
+        }
+      }
+    }
+  ]
 }

@@ -215,6 +215,7 @@ describe("adoption snapshot", () => {
   });
 
   it("keeps a replaced snapshot private", async () => {
+    expect.hasAssertions();
     const f = fixture();
     const root = mkdtempSync(join(tmpdir(), "oma-adoption-replace-"));
     roots.push(root);

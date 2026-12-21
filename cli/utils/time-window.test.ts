@@ -212,6 +212,7 @@ describe("resolveWindowBounds", () => {
   });
 
   it("window always spans exactly 24h regardless of timezone", () => {
+    expect.hasAssertions();
     const timezones = [
       "UTC",
       "Asia/Seoul",

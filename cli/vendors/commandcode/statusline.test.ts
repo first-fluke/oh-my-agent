@@ -64,6 +64,7 @@ describe("omaCommandcodeStatusline seed", () => {
   });
 
   it("maps every OMA HUD builtin field to a known statusline item id", () => {
+    expect.hasAssertions();
     const known = new Set<string>([
       ...COMMANDCODE_STATUSELINE_ITEM_IDS,
       COMMANDCODE_MODS_GROUP_ID,

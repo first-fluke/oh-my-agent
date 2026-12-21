@@ -35,6 +35,7 @@ afterEach(async () => {
   for (const child of children.splice(0)) {
     try {
       if (child.pid) process.kill(-child.pid, "SIGKILL");
+      // biome-ignore lint/plugin/empty-catch: teardown kill is best effort; the child may already have exited
     } catch {}
     if (child.exitCode === null && child.signalCode === null)
       await once(child, "exit");

@@ -246,14 +246,16 @@ describe("install-context", () => {
       expect(fs.existsSync(nonExistent)).toBe(false);
     });
 
-    it("rejects a new home reached through a system-directory symlink", () => {
-      if (process.platform === "win32") return;
-      const dir = makeTmpDir();
-      fs.symlinkSync("/usr", path.join(dir, "system"), "dir");
-      expect(() =>
-        validateOmaHome(path.join(dir, "system", "new-oma-home")),
-      ).toThrow(/forbidden/);
-    });
+    it.skipIf(process.platform === "win32")(
+      "rejects a new home reached through a system-directory symlink",
+      () => {
+        const dir = makeTmpDir();
+        fs.symlinkSync("/usr", path.join(dir, "system"), "dir");
+        expect(() =>
+          validateOmaHome(path.join(dir, "system", "new-oma-home")),
+        ).toThrow(/forbidden/);
+      },
+    );
 
     it("rejects a new home whose nearest ancestor is a file", () => {
       const file = path.join(makeTmpDir(), "file");
@@ -263,17 +265,19 @@ describe("install-context", () => {
       );
     });
 
-    it("rejects readonly path with 'not writable' (skip on Windows)", () => {
-      if (process.platform === "win32") return;
-      const dir = makeTmpDir();
-      fs.chmodSync(dir, 0o444);
-      try {
-        expect(() => validateOmaHome(dir)).toThrow(/not writable/);
-      } finally {
-        // Restore permissions so cleanup can delete it
-        fs.chmodSync(dir, 0o755);
-      }
-    });
+    it.skipIf(process.platform === "win32")(
+      "rejects readonly path with 'not writable' (skip on Windows)",
+      () => {
+        const dir = makeTmpDir();
+        fs.chmodSync(dir, 0o444);
+        try {
+          expect(() => validateOmaHome(dir)).toThrow(/not writable/);
+        } finally {
+          // Restore permissions so cleanup can delete it
+          fs.chmodSync(dir, 0o755);
+        }
+      },
+    );
   });
 });
 

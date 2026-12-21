@@ -11,6 +11,7 @@ const PRESETS: MusicPreset[] = ["calm", "upbeat", "cinematic", "lofi", "piano"];
 
 describe("buildPattern", () => {
   it("is deterministic for a given (preset, seed, bars)", () => {
+    expect.hasAssertions();
     for (const preset of PRESETS) {
       expect(buildPattern(preset, 7, 16)).toBe(buildPattern(preset, 7, 16));
     }
@@ -57,6 +58,7 @@ describe("buildPattern", () => {
   });
 
   it("stays oscillator-only so renders are byte-identical on replay", () => {
+    expect.hasAssertions();
     // superdough fills noise buffers from Math.random(), so white/pink/brown
     // would break byte-identical replay. Percussion is a high-passed blip.
     for (const preset of PRESETS) {

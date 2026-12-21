@@ -392,14 +392,14 @@ describe("skill-injector", () => {
   describe("stripCodeBlocks", () => {
     it("removes fenced code blocks", () => {
       const input = "before\n```ts\nconst x = 1;\n```\nafter";
-      expect(stripCodeBlocks(input).includes("const x")).toBe(false);
+      expect(stripCodeBlocks(input)).not.toContain("const x");
     });
 
     it("removes inline code and quoted strings", () => {
       const input = 'use `backtick` and "quoted" text';
       const out = stripCodeBlocks(input);
-      expect(out.includes("backtick")).toBe(false);
-      expect(out.includes("quoted")).toBe(false);
+      expect(out).not.toContain("backtick");
+      expect(out).not.toContain("quoted");
     });
   });
 
@@ -502,17 +502,17 @@ describe("skill-injector", () => {
     });
 
     it("ignores slashes in URLs and paths", () => {
-      expect(parseExplicitSlash("see https://example.com/foo")).toBe(null);
-      expect(parseExplicitSlash("path/to/file")).toBe(null);
+      expect(parseExplicitSlash("see https://example.com/foo")).toBeNull();
+      expect(parseExplicitSlash("path/to/file")).toBeNull();
     });
 
     it("returns null when no slash command is present", () => {
-      expect(parseExplicitSlash("just regular text")).toBe(null);
-      expect(parseExplicitSlash("")).toBe(null);
+      expect(parseExplicitSlash("just regular text")).toBeNull();
+      expect(parseExplicitSlash("")).toBeNull();
     });
 
     it("requires a name to start with a letter", () => {
-      expect(parseExplicitSlash("/123abc")).toBe(null);
+      expect(parseExplicitSlash("/123abc")).toBeNull();
     });
   });
 
@@ -564,7 +564,7 @@ describe("skill-injector", () => {
       );
 
       const entry = findClaudeSlashSkill("ralph", "/repo");
-      expect(entry).not.toBe(null);
+      expect(entry).not.toBeNull();
       expect(entry?.name).toBe("ralph");
       expect(entry?.skillRelPath).toContain(".claude/skills/ralph/SKILL.md");
       expect(entry?.body).toContain("Read and follow");
@@ -577,14 +577,14 @@ describe("skill-injector", () => {
       (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
         "---\nname: foo\n---\n\nbody",
       );
-      expect(findClaudeSlashSkill("foo", "/repo")).toBe(null);
+      expect(findClaudeSlashSkill("foo", "/repo")).toBeNull();
     });
 
     it("returns null when SKILL.md is missing in both candidate paths", () => {
       (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
         false,
       );
-      expect(findClaudeSlashSkill("nope", "/repo")).toBe(null);
+      expect(findClaudeSlashSkill("nope", "/repo")).toBeNull();
     });
 
     it("normalizes backslash paths to forward slashes (Windows)", () => {

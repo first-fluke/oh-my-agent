@@ -231,8 +231,8 @@ describe("splitTrainVal", () => {
     );
     const { train, val } = splitTrainVal(tasks);
     expect(train.length + val.length).toBe(tasks.length);
-    expect(train.length).toBe(5);
-    expect(val.length).toBe(5);
+    expect(train).toHaveLength(5);
+    expect(val).toHaveLength(5);
   });
 
   it("partitions correctly with default ratio on odd count", () => {
@@ -269,6 +269,7 @@ describe("splitTrainVal", () => {
   });
 
   it("train and val contain no duplicate task IDs", () => {
+    expect.hasAssertions();
     const tasks = Array.from({ length: 10 }, (_, i) =>
       makeTaskFixture(`dup-${i}`),
     );
@@ -286,8 +287,8 @@ describe("splitTrainVal", () => {
       makeTaskFixture(`r-${i}`),
     );
     const { train, val } = splitTrainVal(tasks, 0.8);
-    expect(train.length).toBe(8);
-    expect(val.length).toBe(2);
+    expect(train).toHaveLength(8);
+    expect(val).toHaveLength(2);
   });
 
   it("handles empty input without throwing", () => {
@@ -1039,8 +1040,8 @@ describe("mock determinism", () => {
     // Both runs must produce byte-identical results
     expect(r1.baselineLift).toBe(r2.baselineLift);
     expect(r1.finalLift).toBe(r2.finalLift);
-    expect(r1.epochs.length).toBe(r2.epochs.length);
-    expect(r1.acceptedEdits.length).toBe(r2.acceptedEdits.length);
+    expect(r1.epochs).toHaveLength(r2.epochs.length);
+    expect(r1.acceptedEdits).toHaveLength(r2.acceptedEdits.length);
     expect(r1.rejectedCount).toBe(r2.rejectedCount);
     expect(r1.finalSkillMd).toBe(r2.finalSkillMd);
     expect(r1.diff).toBe(r2.diff);

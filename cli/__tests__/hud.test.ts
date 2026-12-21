@@ -424,7 +424,7 @@ describe("hud.ts", () => {
     it("should gracefully handle empty input", () => {
       const result = stripAnsi(hud({}));
       expect(result).toContain("[OMA]");
-      expect(result.split("│").length).toBe(1);
+      expect(result.split("│")).toHaveLength(1);
     });
   });
 

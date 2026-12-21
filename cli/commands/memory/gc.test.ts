@@ -64,7 +64,7 @@ describe("garbageCollectLocalState — L1 sessions", () => {
       scope: "sessions",
       nowMs: NOW,
     });
-    expect(r.prunedSessions.length).toBe(3);
+    expect(r.prunedSessions).toHaveLength(3);
     expect(r.keptSessions).toBe(3);
     expect(existsSync(join(sessionsDir(), "oma-s0"))).toBe(true);
     expect(existsSync(join(sessionsDir(), "oma-s5"))).toBe(false);
@@ -96,7 +96,7 @@ describe("garbageCollectLocalState — L1 sessions", () => {
       dryRun: true,
       nowMs: NOW,
     });
-    expect(r.prunedSessions.length).toBe(3);
+    expect(r.prunedSessions).toHaveLength(3);
     expect(existsSync(join(sessionsDir(), "oma-d3"))).toBe(true);
   });
 });
@@ -306,7 +306,7 @@ describe("memory.gc config precedence affects pruning", () => {
       nowMs: NOW,
     });
     expect(r.keptSessions).toBe(2);
-    expect(r.prunedSessions.length).toBe(3);
+    expect(r.prunedSessions).toHaveLength(3);
   });
 
   it("an explicit keep overrides the config value", () => {
@@ -319,7 +319,7 @@ describe("memory.gc config precedence affects pruning", () => {
       nowMs: NOW,
     });
     expect(r.keptSessions).toBe(4); // flag wins over config
-    expect(r.prunedSessions.length).toBe(1);
+    expect(r.prunedSessions).toHaveLength(1);
   });
 });
 

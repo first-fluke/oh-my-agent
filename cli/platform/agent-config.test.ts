@@ -55,6 +55,7 @@ describe("parseOmaConfig — minimal valid config", () => {
   });
 
   it("accepts all 6 built-in preset keys", () => {
+    expect.hasAssertions();
     const presets = [
       "antigravity",
       "claude",
@@ -169,6 +170,7 @@ describe("OmaConfig TypeScript interface", () => {
   });
 
   it("AgentSpec supports all effort levels", () => {
+    expect.hasAssertions();
     const levels: AgentSpec["effort"][] = [
       "none",
       "low",
@@ -183,6 +185,7 @@ describe("OmaConfig TypeScript interface", () => {
   });
 
   it("AgentSpec supports all memory tiers", () => {
+    expect.hasAssertions();
     const tiers: AgentSpec["memory"][] = ["user", "project", "local"];
     for (const memory of tiers) {
       const spec: AgentSpec = { model: "anthropic/claude-sonnet-4-6", memory };
@@ -352,6 +355,7 @@ describe("loadExecutionProtocol — execution-protocol parity", () => {
   });
 
   it("every exempt vendor is still a real VENDOR (no stale exemptions)", () => {
+    expect.hasAssertions();
     // Prevents the exemption list from silently masking a removed/renamed
     // vendor — keeps the guard honest as VENDORS evolves.
     for (const vendor of PROTOCOL_EXEMPT_VENDORS) {

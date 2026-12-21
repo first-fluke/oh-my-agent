@@ -273,6 +273,7 @@ describe("migration 011 — unify-workflow-skills", () => {
   // 7. Per-vendor coverage — all three vendors migrated simultaneously
   // -------------------------------------------------------------------------
   it("migrates marker-stamped entries across all three vendors in one run", () => {
+    expect.hasAssertions();
     const skillContent = `${MARKER}\n# orchestrate\n`;
     const ssotDir = seedSsotSkill(root, "orchestrate", skillContent);
 

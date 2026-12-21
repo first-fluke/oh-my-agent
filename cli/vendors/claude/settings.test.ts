@@ -375,6 +375,7 @@ describe("Claude settings never flip explicit user values", () => {
   });
 
   it("apply then check never asks for another write", () => {
+    expect.hasAssertions();
     const inputs: Array<[Record<string, unknown>, object]> = [
       [{}, {}],
       [{ env: { DISABLE_PROMPT_CACHING: "1" } }, {}],

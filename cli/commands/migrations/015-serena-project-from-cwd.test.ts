@@ -57,7 +57,7 @@ describe("migrateSerenaProjectFromCwd (015)", () => {
 
     const actions = migrateSerenaProjectFromCwd.up(root);
 
-    expect(actions.length).toBe(3);
+    expect(actions).toHaveLength(3);
     for (const path of [mcp, agents, qwen]) {
       const parsed = JSON.parse(readFileSync(path, "utf-8"));
       expect(parsed.mcpServers.serena.args).toEqual([

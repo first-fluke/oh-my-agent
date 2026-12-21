@@ -41,7 +41,7 @@ describe("scopeSlideCss", () => {
     const out = scopeSlideCss(":is(h1, h2) { color: red; }", "slide-01");
     // One scoped selector, not two fragments.
     expect(out).toContain("#slide-01 :is(h1, h2)");
-    expect((out.match(/#slide-01/g) ?? []).length).toBe(1);
+    expect(out.match(/#slide-01/g) ?? []).toHaveLength(1);
   });
 
   it("does not touch class names that merely start with 'slide'", () => {

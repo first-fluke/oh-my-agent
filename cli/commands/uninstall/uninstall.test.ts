@@ -356,6 +356,7 @@ describe("uninstall (actual removal with --yes)", () => {
 
 describe("uninstall extended — dry-run vs real removal symmetry", () => {
   it("dry-run preview paths match the set of paths actually removed", async () => {
+    expect.hasAssertions();
     const root = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);

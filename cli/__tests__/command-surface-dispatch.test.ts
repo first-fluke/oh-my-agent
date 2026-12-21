@@ -108,9 +108,6 @@ describe("actual CLI command surface dispatch", () => {
         _resetInstallContext();
       }
     }
-    console.log(
-      `Verified parent actions: ${parents.map(({ path }) => path).join(", ")}`,
-    );
   });
 
   it("preserves explicit help and bare discovery groups", () => {

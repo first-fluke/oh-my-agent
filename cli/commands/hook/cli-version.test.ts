@@ -82,6 +82,7 @@ afterEach(() => {
 
 describe("isVersionOlder", () => {
   it("matches isOutdated from the self-update module", () => {
+    expect.hasAssertions();
     const pairs: [string, string][] = [
       ["1.0.0", "1.0.0"],
       ["1.0.0", "1.0.1"],
@@ -106,23 +107,23 @@ describe("detectCliVersionGap", () => {
 
   it("does nothing without an install marker", () => {
     writeVersionFile(null);
-    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
-      null,
-    );
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env }),
+    ).toBeNull();
   });
 
   it("does nothing when the CLI equals the project", () => {
     writeVersionFile({ version: "1.0.0", schemaVersion: 2 });
-    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
-      null,
-    );
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env }),
+    ).toBeNull();
   });
 
   it("does nothing when the CLI is newer than the project", () => {
     writeVersionFile({ version: "1.0.0", schemaVersion: 2 });
-    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.4.0", env })).toBe(
-      null,
-    );
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "1.4.0", env }),
+    ).toBeNull();
   });
 
   it("reports a CLI older than the project", () => {
@@ -172,15 +173,15 @@ describe("detectCliVersionGap", () => {
         cliVersion: "1.0.0",
         env: { OMA_SKIP_VERSION_CHECK: "1" } as NodeJS.ProcessEnv,
       }),
-    ).toBe(null);
+    ).toBeNull();
   });
 
   it("fails open on a damaged _version.json", () => {
     mkdirSync(join(root, ".agents", "skills"), { recursive: true });
     writeFileSync(join(root, ".agents", "skills", "_version.json"), "{oops");
-    expect(detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env })).toBe(
-      null,
-    );
+    expect(
+      detectCliVersionGap({ cwd: root, cliVersion: "1.0.0", env }),
+    ).toBeNull();
   });
 });
 
@@ -223,29 +224,29 @@ describe("takeCliVersionNotice", () => {
   });
 
   it("shows once per session", () => {
-    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBe(null);
-    expect(takeCliVersionNotice(gap(), { sid: "s1", now: now + 1 })).toBe(null);
-    expect(takeCliVersionNotice(gap(), { sid: "s2", now: now + 2 })).not.toBe(
-      null,
-    );
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBeNull();
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now: now + 1 })).toBeNull();
+    expect(
+      takeCliVersionNotice(gap(), { sid: "s2", now: now + 2 }),
+    ).not.toBeNull();
   });
 
   it("shows once per day without a session id", () => {
-    expect(takeCliVersionNotice(gap(), { now })).not.toBe(null);
-    expect(takeCliVersionNotice(gap(), { now: now + 60_000 })).toBe(null);
+    expect(takeCliVersionNotice(gap(), { now })).not.toBeNull();
+    expect(takeCliVersionNotice(gap(), { now: now + 60_000 })).toBeNull();
     expect(
       takeCliVersionNotice(gap(), { now: now + NOTICE_INTERVAL_MS }),
-    ).not.toBe(null);
+    ).not.toBeNull();
   });
 
   it("shows again when the version gap changes", () => {
-    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBe(null);
+    expect(takeCliVersionNotice(gap(), { sid: "s1", now })).not.toBeNull();
     expect(
       takeCliVersionNotice(gap({ projectVersion: "2.1.0" }), {
         sid: "s1",
         now,
       }),
-    ).not.toBe(null);
+    ).not.toBeNull();
   });
 
   it("says why the last background update failed and what to run", () => {
@@ -297,7 +298,7 @@ describe("maybeStartBackgroundCliUpdate", () => {
       }),
     ).resolves.toBe("disabled");
     expect(spawnChild).not.toHaveBeenCalled();
-    expect(readUpdateOutcome(root)).toBe(null);
+    expect(readUpdateOutcome(root)).toBeNull();
   });
 
   it("starts once, then waits six hours before the next attempt", async () => {

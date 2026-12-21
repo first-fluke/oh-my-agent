@@ -211,7 +211,7 @@ describe("checkDualInstall", () => {
     const result = await checkDualInstall(projectDir, homeDir);
 
     expect(result.project.installed).toBe(true);
-    expect(result.project.mode).toBe(null);
+    expect(result.project.mode).toBeNull();
     const backfillHint = result.warnings.find((w) =>
       w.includes("pre-dates the install-mode marker"),
     );

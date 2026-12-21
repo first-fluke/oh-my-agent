@@ -283,6 +283,7 @@ describe("project runtime migration", () => {
   });
 
   it("preserves a finished HOME bundle instead of reviving its stale native run", async () => {
+    expect.hasAssertions();
     const stale = receipt({
       status: "running",
       finishedAt: undefined,

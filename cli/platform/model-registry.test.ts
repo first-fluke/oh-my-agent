@@ -47,6 +47,7 @@ describe("CORE_REGISTRY", () => {
   });
 
   it("does not contain any moonshotai/* slug", async () => {
+    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
     for (const slug of CORE_REGISTRY.keys()) {
       expect(slug.startsWith("moonshotai/")).toBe(false);
@@ -69,6 +70,7 @@ describe("CORE_REGISTRY", () => {
   // `Error: invalid --model` before running the prompt, killing every spawned
   // antigravity subagent. Verify the current list with `agy models`.
   it("antigravity cli_model values use agy display-ID form, not slugs", async () => {
+    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
     for (const [slug, spec] of CORE_REGISTRY) {
       if (spec.cli !== "antigravity") continue;
@@ -99,6 +101,7 @@ describe("CORE_REGISTRY", () => {
   });
 
   it("all entries have api_only: false", async () => {
+    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
     for (const [slug, spec] of CORE_REGISTRY) {
       expect(spec.supports.api_only, `${slug} must not be api_only`).toBe(
@@ -144,6 +147,7 @@ describe("hasModelSpec", () => {
 
 describe("ModelSpec shape validation", () => {
   it("Anthropic slugs use cli-session effort type", async () => {
+    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
     const slugs = [
       "anthropic/claude-opus-5-5",
@@ -160,6 +164,7 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("OpenAI Codex slugs use granular effort type with all 5 levels", async () => {
+    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
     const slugs = [
       "openai/gpt-5.5",
@@ -195,6 +200,7 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("Qwen slugs use binary-thinking effort type", async () => {
+    expect.hasAssertions();
     const { getModelSpec } = await import("./model-registry.js");
     const slugs = [
       "qwen/qwen3.7-plus",
@@ -216,6 +222,7 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("all entries have a non-empty auth_hint", async () => {
+    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
     for (const [slug, spec] of CORE_REGISTRY) {
       expect(spec.auth_hint, `${slug} must have auth_hint`).toBeTruthy();
@@ -223,6 +230,7 @@ describe("ModelSpec shape validation", () => {
   });
 
   it("keeps user-facing registry hints in English", async () => {
+    expect.hasAssertions();
     const { CORE_REGISTRY } = await import("./model-registry.js");
     for (const [slug, spec] of CORE_REGISTRY) {
       expect(spec.auth_hint, `${slug} auth_hint must be English`).not.toMatch(

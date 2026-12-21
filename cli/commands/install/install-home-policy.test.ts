@@ -450,6 +450,7 @@ describe("install home policy", () => {
   });
 
   it("never passes hermes to installVendorAdaptations (no hook bridge)", async () => {
+    expect.hasAssertions();
     promptState.multiselect.mockReset();
     promptState.multiselect
       .mockResolvedValueOnce(["claude", "hermes"])
@@ -620,6 +621,7 @@ describe("install EC-12 — cwd equals homedir guard", () => {
     // and exit(1) was NOT called via the EC-12 abort path.
     try {
       await install();
+      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the EC-12 prompt and exit code below
     } catch {
       // ignore: any later exit() throws are fine
     }
@@ -644,6 +646,7 @@ describe("install EC-12 — cwd equals homedir guard", () => {
 
     try {
       await install({ yes: true });
+      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the cancel calls below
     } catch {
       // ignore late exits
     }
@@ -669,6 +672,7 @@ describe("install EC-12 — cwd equals homedir guard", () => {
 
     try {
       await install({ yes: true });
+      // biome-ignore lint/plugin/empty-catch: install may exit later through the mocked exit; the test asserts on the confirm calls below
     } catch {
       // ignore late exits
     }

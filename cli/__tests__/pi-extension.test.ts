@@ -364,7 +364,7 @@ describe("pi bridge handlers", () => {
         }),
       );
       for (let i = 0; i < 8; i++) await handlers.agent_settled({}, ctx());
-      expect(sent.length).toBe(5);
+      expect(sent).toHaveLength(5);
 
       // A genuine user turn resets the backstop, allowing re-entry again.
       await handlers.before_agent_start(
@@ -372,7 +372,7 @@ describe("pi bridge handlers", () => {
         ctx(),
       );
       await handlers.agent_settled({}, ctx());
-      expect(sent.length).toBe(6);
+      expect(sent).toHaveLength(6);
     } finally {
       delete process.env.OMA_PI_MAX_REENTRIES;
     }

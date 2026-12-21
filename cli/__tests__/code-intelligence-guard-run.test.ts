@@ -237,6 +237,7 @@ describe("code-intelligence-guard run() — serena configured", () => {
   });
 
   it("is not advertised in the shipped config", () => {
+    expect.hasAssertions();
     const repoRoot = join(import.meta.dirname, "..", "..");
     const files = [".agents/oma-config.yaml"];
     if (existsSync(join(repoRoot, "com.firstfluke.oma/oma-config.yaml"))) {

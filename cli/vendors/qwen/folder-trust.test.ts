@@ -28,9 +28,9 @@ describe("qwenTrustDecision", () => {
     ).toBe(false);
     // TRUST_PARENT applies to the entry's parent folder.
     expect(qwenTrustDecision({ "/w/x": "TRUST_PARENT" }, "/w/app")).toBe(true);
-    expect(qwenTrustDecision({ "/w-old": "TRUST_FOLDER" }, "/w")).toBe(
-      undefined,
-    );
+    expect(
+      qwenTrustDecision({ "/w-old": "TRUST_FOLDER" }, "/w"),
+    ).toBeUndefined();
   });
 });
 

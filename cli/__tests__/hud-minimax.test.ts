@@ -37,7 +37,7 @@ describe("hud-minimax adapter", () => {
     );
     expect(line).toContain("[OMA]");
     expect(line).toContain("MiniMax-M3");
-    expect(line.includes("\n")).toBe(false);
+    expect(line).not.toContain("\n");
   });
 
   it("still renders a line for an empty or invalid payload", () => {

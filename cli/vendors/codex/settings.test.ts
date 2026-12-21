@@ -307,6 +307,7 @@ describe("codex settings", () => {
   });
 
   it("migrates a uvx-launched serena onto the managed transport", () => {
+    expect.hasAssertions();
     // `uvx serena` is not customization, just another route to the same server,
     // so it is in scope for the transport switch. Leaving it alone would keep
     // that install paying for a full serena stack per session.
@@ -502,6 +503,7 @@ args = ["--from", "serena", "start"]
 
 describe("setCodexReasoningEffort", () => {
   it("sets model_reasoning_effort for each valid EffortLevel", () => {
+    expect.hasAssertions();
     const levels: EffortLevel[] = ["none", "low", "medium", "high", "xhigh"];
     for (const level of levels) {
       const result = setCodexReasoningEffort({}, level);

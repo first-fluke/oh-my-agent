@@ -225,6 +225,7 @@ describe("checkClaudeFeedbackDraftsSetting", () => {
   });
 
   it("never puts the file's contents in the result", () => {
+    expect.hasAssertions();
     const secret = "sk-ant-do-not-leak";
     const cases = [
       JSON.stringify({ env: { ANTHROPIC_API_KEY: secret } }),

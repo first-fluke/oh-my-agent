@@ -58,7 +58,7 @@ describe("handler run() exports — lockstep guard (T1-a)", () => {
       expect(typeof (mod as Record<string, unknown>).run).toBe("function");
     });
 
-    it(`${name} run() returns a Promise`, () => {
+    it(`${name} run() returns a Promise`, async () => {
       const run = (mod as Record<string, unknown>).run as (
         input: unknown,
         ctx: unknown,
@@ -73,7 +73,7 @@ describe("handler run() exports — lockstep guard (T1-a)", () => {
       );
       expect(result).toBeInstanceOf(Promise);
       // Resolve to null — non-matching input, no active state on disk.
-      return expect(result).resolves.toBeNull();
+      await expect(result).resolves.toBeNull();
     });
   }
 

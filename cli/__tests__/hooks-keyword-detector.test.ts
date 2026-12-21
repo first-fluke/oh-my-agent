@@ -743,7 +743,8 @@ describe("keyword-detector", () => {
         matchIndex,
         POST_FIX_KO_INFORMATIONAL,
       );
-      expect(blockedByWindow || isAnalyticalQuestion(prompt)).toBe(false);
+      expect(blockedByWindow).toBe(false);
+      expect(isAnalyticalQuestion(prompt)).toBe(false);
     });
 
     it("still suppresses the meta-discussion prompt without '한번 봐'", () => {
@@ -755,6 +756,7 @@ describe("keyword-detector", () => {
     });
 
     it("[TO-BE] still allows genuine ralph requests to trigger", () => {
+      expect.hasAssertions();
       // Prompts that genuinely request the ralph workflow must NOT be
       // suppressed. Both layers must let them through.
       const genuine = [
@@ -849,6 +851,7 @@ describe("keyword-detector", () => {
     });
 
     it("still allows genuine persistent-workflow requests", () => {
+      expect.hasAssertions();
       // Real run requests put the workflow keyword near the START (command
       // position) and are not interrogative — neither RC1 nor RC2 fires.
       const genuine = [
@@ -1290,6 +1293,7 @@ describe("keyword-detector", () => {
     });
 
     it("should cover all supported languages", () => {
+      expect.hasAssertions();
       const expectedLangs = [
         "en",
         "ko",
@@ -2470,6 +2474,7 @@ memory was written by Serena into its internal store.
     });
 
     it("lists every explicit invocation in the workflow's keyword banks, and nothing else", () => {
+      expect.hasAssertions();
       for (const [name, def] of Object.entries(liveConfig.workflows)) {
         const keywords = collectLangEntries(def.keywords).map((k) =>
           k.toLowerCase(),

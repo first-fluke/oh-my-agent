@@ -39,6 +39,7 @@ describe("applyKimiMcp / needsKimiMcpUpdate", () => {
   });
 
   it("adds serena to an empty config", () => {
+    expect.hasAssertions();
     const next = applyKimiMcp({});
     expectOmaSerenaEntry(next.mcpServers?.serena, "ide");
   });

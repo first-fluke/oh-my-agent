@@ -71,9 +71,9 @@ describe("findExecutable", () => {
       writeFileSync(bin, "#!/bin/sh\n");
       chmodSync(bin, 0o644);
       const env = { PATH: dir };
-      expect(findExecutable("agentmemory", { env, platform: "linux" })).toBe(
-        undefined,
-      );
+      expect(
+        findExecutable("agentmemory", { env, platform: "linux" }),
+      ).toBeUndefined();
       chmodSync(bin, 0o755);
       expect(findExecutable("agentmemory", { env, platform: "linux" })).toBe(
         bin,

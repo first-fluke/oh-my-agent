@@ -116,7 +116,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const matches = report.findings.filter(
       (f) => f.severity === "error" && f.path === "doi",
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
   });
 
   it("legacy actors[] array → error suggesting actor", () => {
@@ -140,7 +140,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const matches = report.findings.filter(
       (f) => f.path === "provenance.actor.type" && f.severity === "error",
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
   });
 
   it("legacy `type` on statement → error", () => {
@@ -198,7 +198,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const warns = report.findings.filter(
       (f) => f.severity === "warning" && f.path.endsWith(".object_ref"),
     );
-    expect(errs.length).toBe(0);
+    expect(errs).toHaveLength(0);
     expect(warns.length).toBeGreaterThan(0);
   });
 
@@ -219,7 +219,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const refFindings = report.findings.filter(
       (f) => f.path.endsWith(".subject_ref") || f.path.endsWith(".object_ref"),
     );
-    expect(refFindings.length).toBe(0);
+    expect(refFindings).toHaveLength(0);
     expect(report.errors).toBe(0);
   });
 
@@ -246,7 +246,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const matches = report.findings.filter(
       (f) => f.path === "coverage.evidence",
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
     expect(matches[0]?.severity).toBe("warning");
   });
 
@@ -267,7 +267,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
     const matches = report.findings.filter(
       (f) => f.path.endsWith(".predicate") && f.message.includes("past-tense"),
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
     expect(matches[0]?.severity).toBe("warning");
     expect(matches[0]?.fix).toContain("evaluates_on");
   });
@@ -292,7 +292,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
         f.path === "relations" &&
         f.message.includes("avg relations/statement"),
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
   });
 
   it("statement with zero relations → warning per orphan", () => {
@@ -315,7 +315,7 @@ describe("lintDoc — v0.9.0 sidecar", () => {
         f.path.includes("stmt:orphan") &&
         f.message.includes("no incoming/outgoing relations"),
     );
-    expect(matches.length).toBe(1);
+    expect(matches).toHaveLength(1);
   });
 });
 

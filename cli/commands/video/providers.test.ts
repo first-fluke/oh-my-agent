@@ -62,6 +62,7 @@ describe("AgentScriptProvider", () => {
   });
 
   it("never leaks a 'Scene N' marker into narration or on-screen text", () => {
+    expect.hasAssertions();
     const brief: Brief = {
       text: "AI made writing code cheap. Maintenance is the real cost. oma fixes that.",
       mode: "explainer",

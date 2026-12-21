@@ -229,6 +229,7 @@ model_preset: qwen
 
 describe("collectProfileReport — all CLIs logged out", () => {
   it("marks all known-CLI rows as not_logged_in", async () => {
+    expect.hasAssertions();
     // All auth checkers default to false (set in beforeEach)
     const report = await profileModule.collectProfileReport("/fake/cwd");
 

@@ -42,6 +42,7 @@ function loadSchema() {
 
 describe("hook variant files", () => {
   it("every VendorType has a matching variant JSON", () => {
+    expect.hasAssertions();
     const files = readdirSync(VARIANTS_DIR).filter(
       (f) => f.endsWith(".json") && !f.endsWith(".schema.json"),
     );
@@ -60,6 +61,7 @@ describe("hook variant files", () => {
   });
 
   it("each variant has required fields", () => {
+    expect.hasAssertions();
     for (const vendor of KNOWN_VENDORS) {
       const v = loadVariant(vendor);
       expect(v.vendor).toBe(vendor);
@@ -77,6 +79,7 @@ describe("hook variant files", () => {
   });
 
   it("every vendor with a hook variant is registered in HOOK_VENDORS", () => {
+    expect.hasAssertions();
     for (const v of KNOWN_VENDORS) {
       expect(
         isHookVendor(v),
@@ -99,6 +102,7 @@ describe("hook variant files", () => {
   };
 
   it("grok PreToolUse matchers are the Bash alias (real tool: run_terminal_command)", () => {
+    expect.hasAssertions();
     // Grok CLI 0.2.93's shell tool is `run_terminal_command`, not
     // `run_terminal_cmd`; the `Bash` alias is doc-guaranteed to match both.
     const v = loadVariant("grok");
@@ -108,6 +112,7 @@ describe("hook variant files", () => {
   });
 
   it("qwen PreToolUse matchers are run_shell_command (real Qwen shell tool)", () => {
+    expect.hasAssertions();
     // Qwen Code 0.12.6's shell tool is `run_shell_command`; `Bash` is a
     // subagent-type enum there and never matches a PreToolUse tool name.
     const v = loadVariant("qwen");
@@ -117,6 +122,7 @@ describe("hook variant files", () => {
   });
 
   it("each event references a file that exists in core/", () => {
+    expect.hasAssertions();
     const coreDir = join(__dirname, "../../.agents/hooks/core");
     const coreFiles = readdirSync(coreDir);
 

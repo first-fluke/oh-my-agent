@@ -58,6 +58,7 @@ describe("ModelSpecSchema — cli field", () => {
   });
 
   it("accepts all canonical vendor values", () => {
+    expect.hasAssertions();
     const vendors = [
       "claude",
       "codex",
@@ -82,6 +83,7 @@ describe("ModelSpecSchema — cli field", () => {
 
 describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
   it("all RAW_REGISTRY entries parse without error", () => {
+    expect.hasAssertions();
     for (const [slug, spec] of RAW_REGISTRY) {
       const result = ModelSpecSchema.safeParse(spec);
       expect(
@@ -96,6 +98,7 @@ describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
   });
 
   it("no RAW_REGISTRY entry uses cli:'opencode' (guardrail: no hardcoded opencode specs)", () => {
+    expect.hasAssertions();
     for (const [slug, spec] of RAW_REGISTRY) {
       expect(
         spec.cli,
@@ -105,6 +108,7 @@ describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
   });
 
   it("no RAW_REGISTRY entry uses cli:'kilo' (kilo slugs come from `kilo models`)", () => {
+    expect.hasAssertions();
     for (const [slug, spec] of RAW_REGISTRY) {
       expect(
         spec.cli,

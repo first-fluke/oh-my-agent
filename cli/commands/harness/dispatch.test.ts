@@ -133,20 +133,21 @@ describe("runHarnessInvocation", () => {
         10_000,
       ),
     ).toThrow(HarnessDispatchError);
-    try {
+    expect(() =>
       runHarnessInvocation(
         nodeInvocation(script),
         workspace(),
         "prompt",
         null,
         10_000,
-      );
-    } catch (error) {
-      const failure = error as HarnessDispatchError;
-      expect(failure.message).toBe("quota");
-      expect(failure.exitCode).toBe(0);
-      expect(failure.output).toBe(envelope);
-    }
+      ),
+    ).toThrow(
+      expect.objectContaining({
+        message: "quota",
+        exitCode: 0,
+        output: envelope,
+      }),
+    );
   });
 
   it("returns stdout for a successful process with unknown usage", () => {

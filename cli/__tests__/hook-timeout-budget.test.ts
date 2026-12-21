@@ -79,6 +79,7 @@ describe("hook timeout budget chain", () => {
   });
 
   it("keeps every variant timeout inside the schema's integer-seconds range", () => {
+    expect.hasAssertions();
     for (const variant of variants) {
       for (const [event, raw] of Object.entries(variant.events)) {
         for (const entry of entriesOf(raw)) {
@@ -96,6 +97,7 @@ describe("hook timeout budget chain", () => {
   });
 
   it("gives the gate less time than the persistent-mode handler", () => {
+    expect.hasAssertions();
     for (const variant of variants) {
       if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
       const handler = stopChain(variant)?.find(
@@ -108,6 +110,7 @@ describe("hook timeout budget chain", () => {
   });
 
   it("gives the vendor more time than the whole Stop chain it runs", () => {
+    expect.hasAssertions();
     for (const variant of variants) {
       if (PERSISTENT_MODE_EXEMPT.has(variant.vendor)) continue;
       const chain = stopChain(variant) ?? [];

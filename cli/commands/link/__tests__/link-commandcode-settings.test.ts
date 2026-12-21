@@ -175,6 +175,7 @@ describe("link Command Code settings", () => {
   );
 
   it("keeps already-disabled settings byte-identical on repeated links", () => {
+    expect.hasAssertions();
     const original =
       '{\n  // Keep this comment\n  "attribution": { "commit": "" },\n}\n';
     seed(original);

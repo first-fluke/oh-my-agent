@@ -80,6 +80,7 @@ describe("BUILT_IN_PRESETS", () => {
   it.each(EXPECTED_PRESET_KEYS)(
     "every agent_defaults entry in '%s' has a non-empty model slug",
     async (key) => {
+      expect.hasAssertions();
       const { BUILT_IN_PRESETS } = await import("./built-in-presets.js");
       const preset = BUILT_IN_PRESETS[key];
       for (const agentId of EXPECTED_AGENT_IDS) {
@@ -100,6 +101,7 @@ describe("BUILT_IN_PRESETS", () => {
   it.each(EXPECTED_PRESET_KEYS)(
     "every model slug in '%s' resolves via getModelSpec",
     async (key) => {
+      expect.hasAssertions();
       const { BUILT_IN_PRESETS } = await import("./built-in-presets.js");
       const { getModelSpec } = await import("./model-registry.js");
       const preset = BUILT_IN_PRESETS[key];
@@ -131,6 +133,7 @@ describe("BUILT_IN_PRESET_ALIASES", () => {
   });
 
   it("every key in BUILT_IN_PRESET_ALIASES is a string", async () => {
+    expect.hasAssertions();
     const { BUILT_IN_PRESET_ALIASES } = await import("./built-in-presets.js");
     for (const key of Object.keys(BUILT_IN_PRESET_ALIASES)) {
       expect(typeof key).toBe("string");
@@ -138,6 +141,7 @@ describe("BUILT_IN_PRESET_ALIASES", () => {
   });
 
   it("every alias value resolves to a real BuiltInPresetKey", async () => {
+    expect.hasAssertions();
     const { BUILT_IN_PRESETS, BUILT_IN_PRESET_ALIASES } = await import(
       "./built-in-presets.js"
     );
@@ -153,6 +157,7 @@ describe("BUILT_IN_PRESET_ALIASES", () => {
   });
 
   it("no alias key collides with an existing preset key", async () => {
+    expect.hasAssertions();
     const { BUILT_IN_PRESETS, BUILT_IN_PRESET_ALIASES } = await import(
       "./built-in-presets.js"
     );

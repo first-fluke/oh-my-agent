@@ -262,7 +262,7 @@ describe("scm-guard merge invariants", () => {
         .extractScmMergeSegments("git merge feature && git status")
         .map((segment) => segment.kind),
     ).toEqual(["git_merge"]);
-    expect(guard.extractScmMergeSegments("git merge --abort").length).toBe(0);
+    expect(guard.extractScmMergeSegments("git merge --abort")).toHaveLength(0);
     expect(
       guard
         .extractScmMergeSegments("git push origin main")

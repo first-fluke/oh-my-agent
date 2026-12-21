@@ -53,6 +53,7 @@
     "@biomejs/biome": "^2.6.11",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
+    "@gracefullight/biome-plugin": "^0.2.11",
     "typescript": "^7.0.2"
   },
   "dependencies": {

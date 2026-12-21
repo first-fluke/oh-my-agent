@@ -185,11 +185,11 @@ describe("free preset dispatch", () => {
       expect(() => resolveFreeProvider({ free: { base_url } }, {})).toThrow(
         /HTTP/,
       );
-      try {
-        resolveFreeProvider({ free: { base_url } }, {});
-      } catch (error) {
-        expect(String(error)).not.toContain("secret");
-      }
+      expect(() => resolveFreeProvider({ free: { base_url } }, {})).toThrow(
+        expect.objectContaining({
+          message: expect.not.stringContaining("secret"),
+        }),
+      );
     },
   );
   it("preserves the free preset in a nested workspace without local config", () => {
@@ -234,11 +234,11 @@ describe("free preset dispatch", () => {
           FREELLM_API_KEY: "test-key",
         });
       expect(run).toThrow(/overriding the free route/);
-      try {
-        run();
-      } catch (error) {
-        expect(String(error)).not.toContain("private-conflict");
-      }
+      expect(run).toThrow(
+        expect.objectContaining({
+          message: expect.not.stringContaining("private-conflict"),
+        }),
+      );
     },
   );
 });
