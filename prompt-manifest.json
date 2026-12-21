@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
-  "version": "27.9.0",
-  "releaseDate": "2026-12-21T14:49:46.056Z",
+  "version": "27.10.0",
+  "releaseDate": "2026-12-21T14:52:32.448Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -676,8 +676,8 @@
     },
     {
       "path": ".agents/skills/_version.json",
-      "sha256": "af2bb1381e01b40d8e573efad4a9dabcfe9a7bd3a35858b66db1e0b2204e76d5",
-      "size": 25
+      "sha256": "fcecbab4098420a8a8c528273ab92b9aa57531c53f606250e4db370e80740198",
+      "size": 26
     },
     {
       "path": ".agents/skills/oma-academic-writing/SKILL.md",
