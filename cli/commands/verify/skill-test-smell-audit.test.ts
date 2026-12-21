@@ -246,7 +246,11 @@ class TestSmellAudit(unittest.TestCase):
                 }
             ],
         )
-        dependent = [item for item in result["findings"] if item["evidence"].get("state") == "registry"][0]
+        dependent = [
+            item
+            for item in result["findings"]
+            if item["file"] == "tests/dependent.test.ts" and item["evidence"].get("state") == "registry"
+        ][0]
         self.assertEqual(dependent["evidence"]["declared"], {"file": "src/cart.ts", "line": 26})
         self.assertEqual(dependent["evidence"]["writers"], [{"symbol": "dependent offending > registers a name", "line": 17}])
         self.assertEqual(dependent["evidence"]["resolution"], "lsp")
