@@ -152,6 +152,18 @@ vi.mock("picocolors", () => ({
 }));
 
 vi.mock("node:fs", () => fsState);
+// The global-mode case reaches the HOME migration, which reads the real
+// filesystem that node:fs is mocked away from here.
+vi.mock("../../io/global-home-migration.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../io/global-home-migration.js")
+  >()),
+  migrateGlobalHome: vi.fn(async () => ({
+    copied: [],
+    conflicts: [],
+    deferred: [],
+  })),
+}));
 vi.mock("node:child_process", () => ({ execSync: vi.fn() }));
 
 vi.mock("../../io/github.js", () => githubState);
