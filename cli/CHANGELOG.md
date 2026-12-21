@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.8.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.8.0...cli-v27.8.1) (2026-12-21)
+
+
+### Refactoring
+
+* **scripts:** replace runtime assert calls with invariant checks ([#1216](https://github.com/first-fluke/oh-my-agent/issues/1216)) ([296a298](https://github.com/first-fluke/oh-my-agent/commit/296a298b43202d448cf2648c285efc9f1a6dcade))
+
 ## [27.8.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.7.1...cli-v27.8.0) (2026-12-20)
 
 
