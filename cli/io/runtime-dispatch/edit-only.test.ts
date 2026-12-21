@@ -123,7 +123,6 @@ describe("edit-only invocations", () => {
   ] as const)(
     "native %s carries the restriction and no blanket approval",
     (vendor, build) => {
-      expect.hasAssertions();
       const { args } = build(
         "backend-engineer",
         prompt,
@@ -131,10 +130,10 @@ describe("edit-only invocations", () => {
         { auto_approve_flag: "--dangerously-skip-permissions" },
         editOnly,
       );
-      for (const arg of resolveEditOnlyArgs(vendor, {})) {
-        expect(args).toContain(arg);
-      }
-      for (const flag of BLANKET) expect(args).not.toContain(flag);
+      const restriction = resolveEditOnlyArgs(vendor, {});
+      expect(restriction.length).toBeGreaterThan(0);
+      expect(args).toEqual(expect.arrayContaining(restriction));
+      expect(args.filter((arg) => BLANKET.includes(arg))).toEqual([]);
     },
   );
 
@@ -147,7 +146,6 @@ describe("edit-only invocations", () => {
   it.each(["claude", "codex", "grok", "antigravity", "qwen", "kiro", "pi"])(
     "external %s carries the restriction and no blanket approval",
     (vendor) => {
-      expect.hasAssertions();
       const { args } = buildExternalInvocation(
         vendor,
         { auto_approve_flag: "--yolo" },
@@ -156,10 +154,10 @@ describe("edit-only invocations", () => {
         undefined,
         editOnly,
       );
-      for (const arg of resolveEditOnlyArgs(vendor, {})) {
-        expect(args).toContain(arg);
-      }
-      for (const flag of BLANKET) expect(args).not.toContain(flag);
+      const restriction = resolveEditOnlyArgs(vendor, {});
+      expect(restriction.length).toBeGreaterThan(0);
+      expect(args).toEqual(expect.arrayContaining(restriction));
+      expect(args.filter((arg) => BLANKET.includes(arg))).toEqual([]);
     },
   );
 

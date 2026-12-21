@@ -28,68 +28,75 @@ describe("free preset dispatch", () => {
     rmSync(root, { force: true, recursive: true });
   });
 
+  function planFreeDispatch(vendor: string) {
+    const env = {
+      HOME: root,
+      OMA_RUNTIME_VENDOR: vendor,
+      FREELLM_API_KEY: "test-proxy-key",
+      ANTHROPIC_API_KEY: "old-key",
+      CLAUDE_CODE_USE_BEDROCK: "1",
+    };
+    const before = { ...env };
+    const { invocation } = planDispatch(
+      "backend",
+      vendor,
+      {
+        subcommand: "exec",
+        default_model: "paid-default",
+        model_flag: "--model",
+      },
+      "-p",
+      "test task",
+      env,
+    );
+    return { env, before, invocation };
+  }
+
   it.each(["codex", "claude", "qwen"])(
     "routes %s with the proxy model and a child-only key",
     (vendor) => {
-      const env = {
-        HOME: root,
-        OMA_RUNTIME_VENDOR: vendor,
-        FREELLM_API_KEY: "test-proxy-key",
-        ANTHROPIC_API_KEY: "old-key",
-        CLAUDE_CODE_USE_BEDROCK: "1",
-      };
-      const before = { ...env };
-      const { invocation } = planDispatch(
-        "backend",
-        vendor,
-        {
-          subcommand: "exec",
-          default_model: "paid-default",
-          model_flag: "--model",
-        },
-        "-p",
-        "test task",
-        env,
-      );
+      const { env, before, invocation } = planFreeDispatch(vendor);
       expect(invocation.args).toContain("auto");
       expect(invocation.args.join(" ")).not.toContain("test-proxy-key");
       expect(invocation.args).not.toContain("paid-default");
       expect(env).toEqual(before);
       expect(invocation.env.OMA_MODEL_PRESET).toBe("free");
       expect(invocation.env.FREELLM_BASE_URL).toBe("http://127.0.0.1:31415/v1");
-      if (vendor === "codex") {
-        expect(invocation.env.OMA_FREELLM_API_KEY).toBe("test-proxy-key");
-        const providerArg = invocation.args.find((arg) =>
-          arg.startsWith("model_providers.oma_free="),
-        );
-        expect(providerArg).toBeDefined();
-        if (!providerArg) throw new Error("Missing provider argument");
-        const value = parseToml(providerArg);
-        expect(value).toMatchObject({
-          model_providers: {
-            oma_free: {
-              wire_api: "responses",
-              requires_openai_auth: false,
-              base_url: "http://127.0.0.1:31415/v1",
-            },
-          },
-        });
-      } else if (vendor === "claude") {
-        expect(invocation.env.ANTHROPIC_BASE_URL).toBe(
-          "http://127.0.0.1:31415",
-        );
-        expect(invocation.env.ANTHROPIC_AUTH_TOKEN).toBe("test-proxy-key");
-        expect(invocation.env.ANTHROPIC_API_KEY).toBeUndefined();
-        expect(invocation.env.CLAUDE_CODE_USE_BEDROCK).toBeUndefined();
-      } else {
-        expect(invocation.env.OPENAI_BASE_URL).toBe(
-          "http://127.0.0.1:31415/v1",
-        );
-        expect(invocation.env.OPENAI_API_KEY).toBe("test-proxy-key");
-        expect(invocation.args).toContain("--auth-type");
-      }
     },
   );
+
+  it("points codex at the oma_free responses provider", () => {
+    const { invocation } = planFreeDispatch("codex");
+    expect(invocation.env.OMA_FREELLM_API_KEY).toBe("test-proxy-key");
+    const providerArgs = invocation.args.filter((arg) =>
+      arg.startsWith("model_providers.oma_free="),
+    );
+    expect(providerArgs).toHaveLength(1);
+    expect(parseToml(providerArgs[0] ?? "")).toMatchObject({
+      model_providers: {
+        oma_free: {
+          wire_api: "responses",
+          requires_openai_auth: false,
+          base_url: "http://127.0.0.1:31415/v1",
+        },
+      },
+    });
+  });
+
+  it("points claude at the proxy and drops vendor credentials", () => {
+    const { invocation } = planFreeDispatch("claude");
+    expect(invocation.env.ANTHROPIC_BASE_URL).toBe("http://127.0.0.1:31415");
+    expect(invocation.env.ANTHROPIC_AUTH_TOKEN).toBe("test-proxy-key");
+    expect(invocation.env.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(invocation.env.CLAUDE_CODE_USE_BEDROCK).toBeUndefined();
+  });
+
+  it("points qwen at the OpenAI-compatible proxy", () => {
+    const { invocation } = planFreeDispatch("qwen");
+    expect(invocation.env.OPENAI_BASE_URL).toBe("http://127.0.0.1:31415/v1");
+    expect(invocation.env.OPENAI_API_KEY).toBe("test-proxy-key");
+    expect(invocation.args).toContain("--auth-type");
+  });
 
   it("does not fall back to vendor credentials when the proxy key is missing", () => {
     expect(() =>

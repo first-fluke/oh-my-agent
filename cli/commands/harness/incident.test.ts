@@ -215,7 +215,7 @@ describe("incident to regression", () => {
     );
   });
 
-  it("snapshots and verifies a HOME receipt inside the incident before runtime cleanup", () => {
+  function captureHomeReceipt() {
     const { root, specPath } = setup();
     const started = beginAgentRun({
       root,
@@ -229,7 +229,6 @@ describe("incident to regression", () => {
       runtimeStateDir(root, "agent-runs"),
       `${started.runId}.json`,
     );
-    expect(isPathInside(root, receipt)).toBe(false);
     const sourceBytes = readFileSync(receipt);
     const { incident, path } = captureHarnessIncident(
       root,
@@ -237,6 +236,22 @@ describe("incident to regression", () => {
       started.runId,
     );
     const saved = resolve(root, incident.source.record?.path ?? "");
+    return { root, started, receipt, sourceBytes, incident, path, saved };
+  }
+
+  // Windows does not store POSIX mode bits.
+  it("keeps the HOME receipt snapshot and its directory private", {
+    skip: process.platform === "win32",
+  }, () => {
+    const { path, saved } = captureHomeReceipt();
+    expect(lstatSync(saved).mode & 0o777).toBe(0o600);
+    expect(lstatSync(join(path, "..")).mode & 0o777).toBe(0o700);
+  });
+
+  it("snapshots and verifies a HOME receipt inside the incident before runtime cleanup", () => {
+    const { root, started, receipt, sourceBytes, incident, saved } =
+      captureHomeReceipt();
+    expect(isPathInside(root, receipt)).toBe(false);
     expect(saved).toBe(
       join(
         root,
@@ -246,10 +261,6 @@ describe("incident to regression", () => {
     expect(lstatSync(saved).isFile()).toBe(true);
     expect(lstatSync(saved).isSymbolicLink()).toBe(false);
     expect(readFileSync(saved)).toEqual(sourceBytes);
-    if (process.platform !== "win32") {
-      expect(lstatSync(saved).mode & 0o777).toBe(0o600);
-      expect(lstatSync(join(path, "..")).mode & 0o777).toBe(0o700);
-    }
     rmSync(runtimeStateDir(root, "agent-runs"), { recursive: true });
     expect(readHarnessIncident(root, incident.id).source.runId).toBe(
       started.runId,

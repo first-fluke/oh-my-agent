@@ -287,13 +287,18 @@ describe("provider-aware CLI hooks", () => {
       expect(readEvents(root, event.sid)).toEqual([event]);
       const pending = readMemoryRetryQueue(root);
       expect(pending).toHaveLength(remember ? 1 : 0);
-      if (remember) {
-        if (!pending[0]) throw new Error("Expected the queued hook fact");
-        expect(parseMemoryRetryLine(pending[0].line)).toMatchObject({
-          event: JSON.parse(JSON.stringify(event)),
-          delivery: { observe: false, remember: true },
-        });
-      }
+      // Only a remembered fact is queued for retry once Honcho is back.
+      const queued = remember
+        ? [
+            {
+              event: JSON.parse(JSON.stringify(event)),
+              delivery: { observe: false, remember: true },
+            },
+          ]
+        : [];
+      expect(
+        pending.map((entry) => parseMemoryRetryLine(entry.line)),
+      ).toMatchObject(queued);
     },
   );
   it.each(["false", "throw"])(

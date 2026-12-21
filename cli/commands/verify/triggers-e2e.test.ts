@@ -175,7 +175,6 @@ describe("triggers end-to-end (real keyword-detector, mini-corpus)", () => {
   });
 
   it("keeps corpus entries isolated (no reinforcement-suppression leakage across entries)", async () => {
-    expect.hasAssertions();
     // Regression: if all entries shared one scratch dir, the 3rd+ trigger of
     // the same workflow within 60s would be reinforcement-suppressed and
     // wrongly look like a missed-fire. Running the same workflow's keyword
@@ -186,8 +185,10 @@ describe("triggers end-to-end (real keyword-detector, mini-corpus)", () => {
       detectOne({ prompt, lang: "en", expected: "ultrawork" }),
       detectOne({ prompt, lang: "en", expected: "ultrawork" }),
     ]);
-    for (const r of results) {
-      expect(r.detected).toBe("ultrawork");
-    }
+    expect(results.map((r) => r.detected)).toEqual([
+      "ultrawork",
+      "ultrawork",
+      "ultrawork",
+    ]);
   });
 });

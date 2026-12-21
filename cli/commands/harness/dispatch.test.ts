@@ -65,13 +65,12 @@ describe("runHarnessInvocation", () => {
           { vendor },
         );
       expect(invoke(0).output).toBe(finalAnswer);
-      try {
-        invoke(3);
-        expect.fail("Expected subprocess failure");
-      } catch (error) {
-        expect(error).toBeInstanceOf(HarnessDispatchError);
-        expect((error as HarnessDispatchError).output).toBe(finalAnswer);
-      }
+      expect(() => invoke(3)).toThrow(
+        expect.objectContaining({
+          name: "HarnessDispatchError",
+          output: finalAnswer,
+        }),
+      );
     },
   );
 

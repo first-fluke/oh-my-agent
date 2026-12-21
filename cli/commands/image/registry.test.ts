@@ -63,10 +63,7 @@ describe("Registry", () => {
     r.register(new BrokenProvider());
     const results = await r.listHealthy();
     const h = results[0]?.health;
-    expect(h?.ok).toBe(false);
-    if (h && !h.ok) {
-      expect(h.hint).toBe("boom");
-    }
+    expect(h).toMatchObject({ ok: false, hint: "boom" });
   });
 });
 

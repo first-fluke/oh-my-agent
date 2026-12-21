@@ -62,7 +62,6 @@ describe("AgentScriptProvider", () => {
   });
 
   it("never leaks a 'Scene N' marker into narration or on-screen text", () => {
-    expect.hasAssertions();
     const brief: Brief = {
       text: "AI made writing code cheap. Maintenance is the real cost. oma fixes that.",
       mode: "explainer",
@@ -72,6 +71,7 @@ describe("AgentScriptProvider", () => {
       seed: 1,
     };
     const script = buildSkeletonScript(brief, { maxScenes: 40 });
+    expect(script.scenes.length).toBeGreaterThan(0);
     for (const scene of script.scenes) {
       expect(scene.narration).not.toMatch(/Scene \d/);
       expect(scene.onScreenText).toEqual([]);

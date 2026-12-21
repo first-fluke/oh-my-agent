@@ -211,20 +211,16 @@ describe("resolveWindowBounds", () => {
     expect(s.getUTCHours()).toBe(5); // EST = UTC-5
   });
 
-  it("window always spans exactly 24h regardless of timezone", () => {
-    expect.hasAssertions();
-    const timezones = [
-      "UTC",
-      "Asia/Seoul",
-      "America/New_York",
-      "America/Los_Angeles",
-      "Asia/Kolkata",
-      "Europe/London",
-      "Pacific/Auckland",
-    ];
-    for (const tz of timezones) {
-      const { start, end } = resolveWindowBounds(undefined, "2026-06-15", tz);
-      expect(end - start).toBe(86_400_000);
-    }
+  it.each([
+    "UTC",
+    "Asia/Seoul",
+    "America/New_York",
+    "America/Los_Angeles",
+    "Asia/Kolkata",
+    "Europe/London",
+    "Pacific/Auckland",
+  ])("window always spans exactly 24h in %s", (tz) => {
+    const { start, end } = resolveWindowBounds(undefined, "2026-06-15", tz);
+    expect(end - start).toBe(86_400_000);
   });
 });

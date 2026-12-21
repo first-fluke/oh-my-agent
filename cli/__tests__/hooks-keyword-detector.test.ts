@@ -1,6 +1,14 @@
 import * as fs from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 
 vi.mock("node:fs", () => ({
   existsSync: vi.fn(),
@@ -755,16 +763,11 @@ describe("keyword-detector", () => {
       ).toBe(true);
     });
 
-    it("[TO-BE] still allows genuine ralph requests to trigger", () => {
-      expect.hasAssertions();
-      // Prompts that genuinely request the ralph workflow must NOT be
-      // suppressed. Both layers must let them through.
-      const genuine = [
-        "랄프로 끝까지 해줘",
-        "ralph this task",
-        "멈추지말고 끝까지 해",
-      ];
-      for (const prompt of genuine) {
+    // Prompts that genuinely request the ralph workflow must NOT be
+    // suppressed. Both layers must let them through.
+    it.each(["랄프로 끝까지 해줘", "ralph this task", "멈추지말고 끝까지 해"])(
+      "[TO-BE] still allows the genuine ralph request %s to trigger",
+      (prompt) => {
         expect(isAnalyticalQuestion(prompt)).toBe(false);
         const keyword = prompt.includes("랄프")
           ? "랄프"
@@ -772,17 +775,12 @@ describe("keyword-detector", () => {
             ? "ralph"
             : prompt;
         const matchIndex = prompt.indexOf(keyword);
-        if (matchIndex >= 0) {
-          expect(
-            isInformationalContext(
-              prompt,
-              matchIndex,
-              POST_FIX_KO_INFORMATIONAL,
-            ),
-          ).toBe(false);
-        }
-      }
-    });
+        expect(matchIndex).toBeGreaterThanOrEqual(0);
+        expect(
+          isInformationalContext(prompt, matchIndex, POST_FIX_KO_INFORMATIONAL),
+        ).toBe(false);
+      },
+    );
   });
 
   describe("meta-discussion false-positive regression (ultrawork/ralph)", () => {
@@ -850,34 +848,29 @@ describe("keyword-detector", () => {
       expect(isPastedContent(cleanedIdx, true, cleanedIdx + 50)).toBe(false);
     });
 
-    it("still allows genuine persistent-workflow requests", () => {
-      expect.hasAssertions();
-      // Real run requests put the workflow keyword near the START (command
-      // position) and are not interrogative — neither RC1 nor RC2 fires.
-      const genuine = [
-        "랄프로 끝까지 해줘",
-        "ralph this task",
-        "ultrawork로 로그인 기능 구현해줘",
-        "ulw 이 버그 끝까지 고쳐줘",
-        "왜 안 고쳐져? ultrawork로 끝까지 고쳐줘",
-        "정리해서 ultrawork로 리팩토링 해줘",
-        "ralph 돌려서 테스트 다 통과시켜",
-        "ultrawork 시작",
-        "이거 ralph로 끝까지 해줘",
-      ];
-      for (const prompt of genuine) {
-        expect(isAnalyticalQuestion(prompt), prompt).toBe(false);
-        const orig = normalizeForMatching(prompt);
-        for (const kw of ["ultrawork", "ralph", "ulw", "랄프"]) {
-          const idx = orig.indexOf(kw);
-          if (idx >= 0) {
-            expect(
-              isPastedContent(idx, true, orig.length),
-              `${prompt} :: ${kw}`,
-            ).toBe(false);
-          }
-        }
-      }
+    // Real run requests put the workflow keyword near the START (command
+    // position) and are not interrogative — neither RC1 nor RC2 fires.
+    it.each([
+      "랄프로 끝까지 해줘",
+      "ralph this task",
+      "ultrawork로 로그인 기능 구현해줘",
+      "ulw 이 버그 끝까지 고쳐줘",
+      "왜 안 고쳐져? ultrawork로 끝까지 고쳐줘",
+      "정리해서 ultrawork로 리팩토링 해줘",
+      "ralph 돌려서 테스트 다 통과시켜",
+      "ultrawork 시작",
+      "이거 ralph로 끝까지 해줘",
+    ])("still allows the genuine persistent-workflow request %s", (prompt) => {
+      expect(isAnalyticalQuestion(prompt), prompt).toBe(false);
+      const orig = normalizeForMatching(prompt);
+      const hits = ["ultrawork", "ralph", "ulw", "랄프"]
+        .map((kw) => ({ kw, idx: orig.indexOf(kw) }))
+        .filter(({ idx }) => idx >= 0);
+      expect(hits.length, prompt).toBeGreaterThan(0);
+      const suppressed = hits
+        .filter(({ idx }) => isPastedContent(idx, true, orig.length))
+        .map(({ kw }) => kw);
+      expect(suppressed, prompt).toEqual([]);
     });
   });
 
@@ -1292,26 +1285,13 @@ describe("keyword-detector", () => {
       expect(DEACTIVATION_PHRASES.ko?.length).toBeGreaterThan(0);
     });
 
-    it("should cover all supported languages", () => {
-      expect.hasAssertions();
-      const expectedLangs = [
-        "en",
-        "ko",
-        "ja",
-        "zh",
-        "es",
-        "fr",
-        "de",
-        "pt",
-        "ru",
-        "nl",
-        "pl",
-      ];
-      for (const lang of expectedLangs) {
+    it.each(["en", "ko", "ja", "zh", "es", "fr", "de", "pt", "ru", "nl", "pl"])(
+      "should cover the supported language %s",
+      (lang) => {
         expect(DEACTIVATION_PHRASES[lang]).toBeDefined();
         expect(DEACTIVATION_PHRASES[lang]?.length).toBeGreaterThan(0);
-      }
-    });
+      },
+    );
   });
 
   // ── Guard 1: UserPromptSubmit-only trigger ────────────────────
@@ -2474,7 +2454,7 @@ memory was written by Serena into its internal store.
     });
 
     it("lists every explicit invocation in the workflow's keyword banks, and nothing else", () => {
-      expect.hasAssertions();
+      expect(Object.keys(liveConfig.workflows).length).toBeGreaterThan(0);
       for (const [name, def] of Object.entries(liveConfig.workflows)) {
         const keywords = collectLangEntries(def.keywords).map((k) =>
           k.toLowerCase(),
@@ -2605,9 +2585,8 @@ memory was written by Serena into its internal store.
         { vendor: "claude", cwd: "/tmp", sid: "m14-sess" },
       );
       expect(result?.type).toBe("context");
-      if (result?.type === "context") {
-        expect(result.additionalContext).toContain("[OMA WORKFLOW: OMA-MODE]");
-      }
+      assert(result?.type === "context");
+      expect(result.additionalContext).toContain("[OMA WORKFLOW: OMA-MODE]");
     });
 
     it("work still fires on its explicit workflow phrase", async () => {
@@ -2617,9 +2596,8 @@ memory was written by Serena into its internal store.
         { vendor: "claude", cwd: "/tmp", sid: "m14-sess" },
       );
       expect(result?.type).toBe("context");
-      if (result?.type === "context") {
-        expect(result.additionalContext).toContain("[OMA WORKFLOW: WORK]");
-      }
+      assert(result?.type === "context");
+      expect(result.additionalContext).toContain("[OMA WORKFLOW: WORK]");
     });
   });
 });

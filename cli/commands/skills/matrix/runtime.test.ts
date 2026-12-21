@@ -90,9 +90,39 @@ function finalEvent(vendor: MatrixVendor, expression: string): string {
 describe("isolated native matrix invocation", {
   skip: process.platform === "win32",
 }, () => {
-  it.each(["claude", "codex"] as const)(
-    "uses %s native skills, stdin, and credential-only configuration",
-    async (vendor) => {
+  it.each([
+    {
+      vendor: "claude",
+      requiredArgs: [
+        "--restricted",
+        "--strict-mcp-config",
+        "--no-session-persistence",
+        "--tools",
+        "Read,Glob,Grep,Skill",
+        "--setting-sources",
+        "",
+      ],
+      forbiddenArgs: ["--disable-slash-commands", "--safe-mode", "--bare"],
+    },
+    {
+      vendor: "codex",
+      requiredArgs: [
+        "--ask-for-approval",
+        "never",
+        "exec",
+        "--json",
+        "--sandbox",
+        "read-only",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "-",
+      ],
+      forbiddenArgs: [],
+    },
+  ] as const)(
+    "uses $vendor native skills, stdin, and credential-only configuration",
+    async ({ vendor, requiredArgs, forbiddenArgs }) => {
       const test = fixture(
         vendor,
         `
@@ -130,37 +160,12 @@ ${finalEvent(vendor, "snapshot")}`,
       expect(snapshot.args).toContain("--model");
       expect(snapshot.args).not.toContain("--agent");
       expect(snapshot.args).not.toContain(test.input.prompt);
-      if (vendor === "claude") {
-        expect(snapshot.args).toEqual(
-          expect.arrayContaining([
-            "--restricted",
-            "--strict-mcp-config",
-            "--no-session-persistence",
-            "--tools",
-            "Read,Glob,Grep,Skill",
-            "--setting-sources",
-            "",
-          ]),
-        );
-        expect(snapshot.args).not.toContain("--disable-slash-commands");
-        expect(snapshot.args).not.toContain("--safe-mode");
-        expect(snapshot.args).not.toContain("--bare");
-      } else {
-        expect(snapshot.args).toEqual(
-          expect.arrayContaining([
-            "--ask-for-approval",
-            "never",
-            "exec",
-            "--json",
-            "--sandbox",
-            "read-only",
-            "--ephemeral",
-            "--ignore-user-config",
-            "--ignore-rules",
-            "-",
-          ]),
-        );
-      }
+      expect(snapshot.args).toEqual(expect.arrayContaining([...requiredArgs]));
+      expect(
+        (snapshot.args as string[]).filter((arg) =>
+          (forbiddenArgs as readonly string[]).includes(arg),
+        ),
+      ).toEqual([]);
       expect(readFileSync(join(test.codex, "config.toml"), "utf8")).toContain(
         "must-not-copy",
       );

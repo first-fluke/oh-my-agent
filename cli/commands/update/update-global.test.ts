@@ -718,16 +718,6 @@ describe("update --global: _install.json lifecycle", () => {
       expect(linkState.link).not.toHaveBeenCalled();
       expect(selfUpdateState.maybeSelfUpdate).not.toHaveBeenCalled();
       expect(release).toHaveBeenCalledOnce();
-      if (!alreadyCurrent) {
-        expect(manifestState.setNeedsReconcile).toHaveBeenCalledWith(
-          tmpDir,
-          true,
-        );
-        expect(manifestState.setNeedsReconcile).not.toHaveBeenCalledWith(
-          tmpDir,
-          false,
-        );
-      }
       expect(output.mock.calls.flat().join("\n")).not.toMatch(
         /assets are already up to date|Updated OMA assets to version/,
       );
@@ -741,6 +731,25 @@ describe("update --global: _install.json lifecycle", () => {
       expect(version.installedAt).toBe("2026-01-01T00:00:00.000Z");
     },
   );
+
+  it("keeps an upgrade marked for reconcile when shared memory is unavailable", async () => {
+    lockState.acquireLock.mockReturnValue({ ok: true, release: vi.fn() });
+    memoryState.ensureAgentMemory.mockRejectedValueOnce(
+      new Error("memory health check failed"),
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    await expect(update({ global: true, ci: true })).rejects.toThrow(
+      "memory health check failed",
+    );
+
+    expect(manifestState.setNeedsReconcile).toHaveBeenCalledWith(tmpDir, true);
+    expect(manifestState.setNeedsReconcile).not.toHaveBeenCalledWith(
+      tmpDir,
+      false,
+    );
+  });
 
   it("preserves selected skills and MCP across interrupted copy finalization and retries", async () => {
     const actualManifest = await vi.importActual<

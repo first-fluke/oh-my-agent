@@ -11,7 +11,7 @@
 
 import * as fs from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { assert, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", () => ({
   existsSync: vi.fn(() => false),
@@ -138,12 +138,11 @@ describe("handler run() exports — lockstep guard (T1-a)", () => {
       );
       expect(result).not.toBeNull();
       expect(result?.type).toBe("mutate");
-      if (result?.type === "mutate") {
-        expect(typeof result.updatedInput.command).toBe("string");
-        expect(result.updatedInput.command as string).toContain(
-          "filter-test-output.sh",
-        );
-      }
+      assert(result?.type === "mutate");
+      expect(typeof result.updatedInput.command).toBe("string");
+      expect(result.updatedInput.command as string).toContain(
+        "filter-test-output.sh",
+      );
     });
   });
 

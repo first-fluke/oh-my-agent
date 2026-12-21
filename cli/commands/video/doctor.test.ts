@@ -54,9 +54,15 @@ describe("video readiness checks (pure)", () => {
     const tc = describeToolchain();
     const check = checkHyperframesToolchain();
     expect(check.name).toBe("hyperframes-toolchain");
-    expect(check.ok).toBe(Boolean(tc.version) && tc.browserReady);
-    if (check.ok) expect(check.detail).toContain(`hyperframes ${tc.version}`);
-    else expect(check.remediation).toContain("--install");
+    const ready = Boolean(tc.version) && tc.browserReady;
+    expect(check).toMatchObject(
+      ready
+        ? {
+            ok: true,
+            detail: expect.stringContaining(`hyperframes ${tc.version}`),
+          }
+        : { ok: false, remediation: expect.stringContaining("--install") },
+    );
   });
 
   it("reports heygen-com/hyperframes cache state without network", () => {
@@ -65,26 +71,28 @@ describe("video readiness checks (pure)", () => {
     const found = findHyperframesSkills();
     const check = checkHyperframesSkills();
     expect(check.name).toBe("hyperframes-skills");
-    if (!check.ok) {
-      expect(check.remediation).toContain("--install");
-      return;
-    }
-    for (const name of Object.keys(found.skills)) {
-      expect(check.detail).toContain(`${name} (${found.sources[name]})`);
-    }
+    const listed = Object.keys(found.skills).map(
+      (name) => `${name} (${found.sources[name]})`,
+    );
+    expect(check).toMatchObject(
+      found.missing.length === 0
+        ? { ok: true, detail: expect.stringContaining(listed.join(", ")) }
+        : { ok: false, remediation: expect.stringContaining("--install") },
+    );
   });
 
   it("reports the pretendard font status consistently", () => {
     const tc = describeToolchain();
     const check = checkPretendardFont();
     expect(check.name).toBe("pretendard-font");
-    if (!tc.version) {
-      expect(check.ok).toBe(false);
-      return;
-    }
-    expect(check.ok).toBe(tc.fontReady);
-    if (check.ok) expect(check.detail).toContain("embedded");
-    else expect(check.remediation).toContain("--install");
+    // Without a cached toolchain there is no font either; both cases point
+    // at `doctor --install`.
+    const fontReady = Boolean(tc.version) && tc.fontReady;
+    expect(check).toMatchObject(
+      fontReady
+        ? { ok: true, detail: expect.stringContaining("embedded") }
+        : { ok: false, remediation: expect.stringContaining("--install") },
+    );
   });
 
   it("reports the mpt project readiness consistently", () => {
@@ -94,12 +102,10 @@ describe("video readiness checks (pure)", () => {
     const status = getMptProjectStatus();
     const check = checkMptProject();
     expect(check.name).toBe("mpt-project");
-    expect(check.ok).toBe(status.installed);
-    if (!check.ok) {
-      expect(check.remediation).toBeDefined();
-      expect(check.remediation).toContain("--install-mpt");
-    } else {
-      expect(check.detail).toContain("ready");
-    }
+    expect(check).toMatchObject(
+      status.installed
+        ? { ok: true, detail: expect.stringContaining("ready") }
+        : { ok: false, remediation: expect.stringContaining("--install-mpt") },
+    );
   });
 });

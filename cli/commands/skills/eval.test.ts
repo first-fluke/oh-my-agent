@@ -9,7 +9,15 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
 import {
   assessRolloutStaleness,
   buildRolloutExpectation,
@@ -1383,9 +1391,8 @@ describe("judge default resolution — loadTaskFixtures", () => {
     const checker = fixtures[0]?.checker;
     expect(checker?.type).toBe("judge");
     // rubric field on the checker is undefined — caller uses JUDGE_DEFAULT_RUBRIC
-    if (checker?.type === "judge") {
-      expect(checker.rubric).toBeUndefined();
-    }
+    assert(checker?.type === "judge");
+    expect(checker.rubric).toBeUndefined();
   });
 
   it("fixture with checker block but no type defaults to type: judge", async () => {
@@ -1405,9 +1412,8 @@ describe("judge default resolution — loadTaskFixtures", () => {
     expect(fixtures).toHaveLength(1);
     const checker = fixtures[0]?.checker;
     expect(checker?.type).toBe("judge");
-    if (checker?.type === "judge") {
-      expect(checker.rubric).toBe("Output must mention section=claims");
-    }
+    assert(checker?.type === "judge");
+    expect(checker.rubric).toBe("Output must mention section=claims");
   });
 
   it("explicit type: judge fixture loads correctly", async () => {
@@ -1422,9 +1428,8 @@ describe("judge default resolution — loadTaskFixtures", () => {
     const { fixtures } = loadTaskFixtures(dir);
     expect(fixtures).toHaveLength(1);
     expect(fixtures[0]?.checker.type).toBe("judge");
-    if (fixtures[0]?.checker.type === "judge") {
-      expect(fixtures[0].checker.rubric).toBe("Does it do the thing?");
-    }
+    assert(fixtures[0]?.checker.type === "judge");
+    expect(fixtures[0].checker.rubric).toBe("Does it do the thing?");
   });
 
   it("assert and regex checkers are unaffected by judge default logic", async () => {
@@ -3395,12 +3400,13 @@ describe("runSkillsEval — routing (activation) measurement", () => {
     );
     for (const t of tasks) writeTask(taskDir, t);
 
-    let routingPrompts = 0;
+    const routingCalls: Array<{ arm: string; listsSkillX: boolean }> = [];
     const dispatch: LiveDispatchFn = (arm, prompt) => {
       if (prompt.includes("## Available skills")) {
-        routingPrompts += 1;
-        expect(arm).toBe("baseline");
-        expect(prompt).toContain("- skill-x — Handle x tasks.");
+        routingCalls.push({
+          arm,
+          listsSkillX: prompt.includes("- skill-x — Handle x tasks."),
+        });
         return prompt.includes("task-0") ? "skill-y" : "skill-x";
       }
       return arm === "treatment" ? "EXPECTED" : "no";
@@ -3417,7 +3423,13 @@ describe("runSkillsEval — routing (activation) measurement", () => {
       _workspace: rootDir,
       _liveDispatchFn: dispatch,
     });
-    expect(routingPrompts).toBe(MIN_TASKS);
+    // One baseline routing prompt per task, each listing the skill catalog.
+    expect(routingCalls).toEqual(
+      Array.from({ length: MIN_TASKS }, () => ({
+        arm: "baseline",
+        listsSkillX: true,
+      })),
+    );
     const liveJson = JSON.parse(
       logSpy.mock.calls
         .map((c: unknown[]) => String(c[0]))

@@ -353,7 +353,6 @@ describe("uninstall (actual removal with --yes)", () => {
 
 describe("uninstall extended — dry-run vs real removal symmetry", () => {
   it("dry-run preview paths match the set of paths actually removed", async () => {
-    expect.hasAssertions();
     const root = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);
@@ -362,6 +361,7 @@ describe("uninstall extended — dry-run vs real removal symmetry", () => {
     // by both dry-run and the real run) so we can compare them.
     const { omaOwned: planEntries } = buildRemovalPlan(root);
     const previewPaths = new Set(planEntries.map((e) => e.path));
+    expect(previewPaths.size).toBeGreaterThan(0);
 
     // Real run: execute removal
     _resetInstallContext();
@@ -369,9 +369,8 @@ describe("uninstall extended — dry-run vs real removal symmetry", () => {
     await uninstall({ yes: true });
 
     // Every path that was in the preview should now be absent.
-    for (const p of previewPaths) {
-      expect(fs.existsSync(p), `Expected ${p} to be removed`).toBe(false);
-    }
+    const survivors = [...previewPaths].filter((p) => fs.existsSync(p));
+    expect(survivors, "previewed paths that were not removed").toEqual([]);
   });
 });
 

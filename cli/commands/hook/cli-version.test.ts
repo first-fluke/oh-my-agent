@@ -81,20 +81,16 @@ afterEach(() => {
 });
 
 describe("isVersionOlder", () => {
-  it("matches isOutdated from the self-update module", () => {
-    expect.hasAssertions();
-    const pairs: [string, string][] = [
-      ["1.0.0", "1.0.0"],
-      ["1.0.0", "1.0.1"],
-      ["1.2.0", "1.1.9"],
-      ["2.0.0", "10.0.0"],
-      ["1.0.0-beta.1", "1.0.0"],
-      ["1.0.0", "not-a-version"],
-      ["27.6.3", "27.10.0"],
-    ];
-    for (const [a, b] of pairs) {
-      expect(isVersionOlder(a, b)).toBe(isOutdated(a, b));
-    }
+  it.each([
+    ["1.0.0", "1.0.0"],
+    ["1.0.0", "1.0.1"],
+    ["1.2.0", "1.1.9"],
+    ["2.0.0", "10.0.0"],
+    ["1.0.0-beta.1", "1.0.0"],
+    ["1.0.0", "not-a-version"],
+    ["27.6.3", "27.10.0"],
+  ])("matches isOutdated from the self-update module for %s vs %s", (a, b) => {
+    expect(isVersionOlder(a, b)).toBe(isOutdated(a, b));
   });
 
   it("mirrors the schemaVersion the manifest writer uses", () => {

@@ -72,10 +72,12 @@ describe("emitClaudePlugin", () => {
   });
 
   it("packages only each domain's selected skills, roles, and preset bootstrap", () => {
-    expect.hasAssertions();
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-domains-"));
     const root = path.resolve(import.meta.dirname, "../../..");
     emitClaudePlugin(root, outDir);
+    expect(readdirSync(path.join(outDir, "domains")).sort()).toEqual(
+      Object.keys(DOMAIN_PRESETS).sort(),
+    );
     for (const [domain, preset] of Object.entries(DOMAIN_PRESETS)) {
       const domainRoot = path.join(outDir, "domains", domain);
       // The shared references are emitted once per domain package.

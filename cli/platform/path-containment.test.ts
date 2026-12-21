@@ -46,11 +46,10 @@ describe("assertContainedRelPath", () => {
 describe("normalizeCaseForContainment", () => {
   it("lowercases on darwin and win32, leaves linux unchanged", () => {
     const p = "/Tmp/OMA-Install-Root/SubDir";
-    if (process.platform === "darwin" || process.platform === "win32") {
-      expect(normalizeCaseForContainment(p)).toBe(p.toLowerCase());
-    } else {
-      expect(normalizeCaseForContainment(p)).toBe(p);
-    }
+    const caseInsensitive = ["darwin", "win32"].includes(process.platform);
+    expect(normalizeCaseForContainment(p)).toBe(
+      caseInsensitive ? p.toLowerCase() : p,
+    );
   });
 
   it("case-variant path that stays inside root is accepted on any platform", () => {

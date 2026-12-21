@@ -82,6 +82,21 @@ afterAll(() => {
 // Fail-open guarantees — each asserts exit 0
 // ---------------------------------------------------------------------------
 
+/**
+ * Parse a hook's trimmed stdout: `null` when the hook wrote nothing, the JSON
+ * value otherwise. Malformed output throws with the offending text.
+ */
+function parseHookStdout(out: string): unknown {
+  if (out === "") return null;
+  try {
+    return JSON.parse(out);
+  } catch (error) {
+    throw new Error(`stdout must be valid JSON; got: ${out.slice(0, 200)}`, {
+      cause: error,
+    });
+  }
+}
+
 describe("oma hook fail-open guarantees", () => {
   /**
    * Case 1: Empty stdin.
@@ -177,10 +192,11 @@ describe("oma hook fail-open guarantees", () => {
     expect(r.status).toBe(0);
     // Routes are embedded — the chain must NOT report a missing variant.
     expect(r.stderr).not.toMatch(/no embedded variant route-table/i);
+    // Empty stdout is a valid no-op; any output must be a JSON envelope.
     const out = r.stdout.trim();
-    if (out.length > 0) {
-      expect(() => JSON.parse(out)).not.toThrow();
-    }
+    expect(parseHookStdout(out)).toEqual(
+      out === "" ? null : expect.any(Object),
+    );
   });
 
   /**
@@ -265,16 +281,10 @@ describe("oma hook chain-semantics (e2e)", () => {
     expect(r.status).toBe(0);
 
     const out = r.stdout.trim();
-    if (out.length > 0) {
-      let parsed: unknown;
-      expect(
-        () => {
-          parsed = JSON.parse(out);
-        },
-        `stdout must be valid JSON; got: ${out.slice(0, 200)}`,
-      ).not.toThrow();
-      const obj = parsed as Record<string, unknown>;
-      expect(typeof obj.additionalContext).toBe("string");
-    }
+    expect(parseHookStdout(out)).toEqual(
+      out === ""
+        ? null
+        : expect.objectContaining({ additionalContext: expect.any(String) }),
+    );
   }, 20_000); // node startup + bundle load + full chain ~6s; allow headroom
 });

@@ -39,17 +39,13 @@ describe("pairwiseSimilarity", () => {
   });
 
   it("sorts results by similarity descending", () => {
-    expect.hasAssertions();
     const pairs = pairwiseSimilarity([
       { id: "a", text: "alpha beta gamma" },
       { id: "b", text: "alpha beta delta" },
       { id: "c", text: "epsilon zeta eta" },
     ]);
-    for (let i = 1; i < pairs.length; i++) {
-      const prev = pairs[i - 1];
-      const curr = pairs[i];
-      if (!prev || !curr) continue;
-      expect(prev.similarity).toBeGreaterThanOrEqual(curr.similarity);
-    }
+    const similarities = pairs.map((pair) => pair.similarity);
+    expect(similarities.length).toBeGreaterThan(1);
+    expect(similarities).toEqual([...similarities].sort((a, b) => b - a));
   });
 });

@@ -115,10 +115,18 @@ describe("vault index roundtrip (without keyring backend)", () => {
     expect(existsSync(path.join(tmpHome, ".config/oma/vault-index.json"))).toBe(
       false,
     );
-    if (process.platform !== "win32")
-      expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(await removeSecret("openai")).toBe(true);
     expect(listSecrets()).toEqual([]);
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("writes the key-name index privately", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const { storeSecret } = await import("./vault.js");
+    await storeSecret("openai", "sensitive-value");
+    const file = path.join(tmpHome, "custom-oma/state/vault-index.json");
+    expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
   it("refuses a concurrent writer before changing the secret or index", async () => {

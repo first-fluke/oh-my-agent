@@ -228,6 +228,16 @@ describe("required decision verifier", () => {
     expect(eventSpec).toContain('oma state emit "decision.made"');
     expect(eventSpec).toContain("oma state verify --workflow");
 
+    // The security workflow keeps its decisions in the findings contract.
+    const securityContract =
+      ".agents/skills/oma-security/resources/findings-contract.md";
+    expect(
+      readFileSync(
+        new URL("../../.agents/workflows/security.md", import.meta.url),
+        "utf-8",
+      ),
+    ).toContain(securityContract);
+
     for (const [workflow, checkpoints] of Object.entries(table)) {
       let body = readFileSync(
         new URL(`../../.agents/workflows/${workflow}.md`, import.meta.url),
@@ -238,11 +248,8 @@ describe("required decision verifier", () => {
         ".agents/skills/_shared/runtime/event-spec.md",
       );
       if (workflow === "security") {
-        const resource =
-          ".agents/skills/oma-security/resources/findings-contract.md";
-        expect(body).toContain(resource);
         body += readFileSync(
-          new URL(`../../${resource}`, import.meta.url),
+          new URL(`../../${securityContract}`, import.meta.url),
           "utf-8",
         );
       }

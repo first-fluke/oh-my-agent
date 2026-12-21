@@ -106,15 +106,12 @@ describe("check-boundaries", () => {
     const parseSource = vi.fn(() => {
       throw parserError;
     });
-    try {
-      collectImports([file], parseSource);
-      throw new Error("Expected parse failure");
-    } catch (error) {
-      expect(error).toMatchObject({
+    expect(() => collectImports([file], parseSource)).toThrow(
+      expect.objectContaining({
         message: `Could not parse ${file}: Invalid syntax`,
         cause: parserError,
-      });
-    }
+      }),
+    );
     expect(parseSource).toHaveBeenCalledOnce();
   });
 

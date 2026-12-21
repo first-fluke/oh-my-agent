@@ -200,7 +200,7 @@ describe("adoption snapshot", () => {
     );
   });
 
-  it("writes a private local snapshot including partial-source status", async () => {
+  async function writePartialSnapshot() {
     const f = fixture();
     f.adapters.npm = async () => {
       throw new SourceUnavailable("npm unavailable.");
@@ -209,21 +209,33 @@ describe("adoption snapshot", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-adoption-"));
     roots.push(root);
     const file = writeSnapshot(snapshot, join(root, "nested/snapshot.json"));
+    return { snapshot, file };
+  }
+
+  it("writes a local snapshot including partial-source status", async () => {
+    const { snapshot, file } = await writePartialSnapshot();
     expect(JSON.parse(readFileSync(file, "utf8"))).toEqual(snapshot);
-    if (process.platform !== "win32")
-      expect(statSync(file).mode & 0o777).toBe(0o600);
   });
 
-  it("keeps a replaced snapshot private", async () => {
-    expect.hasAssertions();
+  // Windows does not store POSIX mode bits.
+  it("writes the local snapshot privately", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const { file } = await writePartialSnapshot();
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("keeps a replaced snapshot private", {
+    skip: process.platform === "win32",
+  }, async () => {
     const f = fixture();
     const root = mkdtempSync(join(tmpdir(), "oma-adoption-replace-"));
     roots.push(root);
     const path = join(root, "snapshot.json");
     writeFileSync(path, "old snapshot", { mode: 0o644 });
     writeSnapshot(await collectSnapshot(options, f.adapters), path);
-    if (process.platform !== "win32")
-      expect(statSync(path).mode & 0o777).toBe(0o600);
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });
 

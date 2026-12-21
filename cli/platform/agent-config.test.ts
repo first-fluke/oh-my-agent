@@ -54,22 +54,14 @@ describe("parseOmaConfig — minimal valid config", () => {
     expect(result?.auto_update_cli).toBe(true);
   });
 
-  it("accepts all 6 built-in preset keys", () => {
-    expect.hasAssertions();
-    const presets = [
-      "antigravity",
-      "claude",
-      "codex",
-      "qwen",
-      "cursor",
-      "mixed",
-    ];
-    for (const preset of presets) {
+  it.each(["antigravity", "claude", "codex", "qwen", "cursor", "mixed"])(
+    "accepts the built-in preset key %s",
+    (preset) => {
       const result = parseOmaConfig(`language: en\nmodel_preset: ${preset}\n`);
       expect(result, `preset=${preset} should parse`).not.toBeNull();
       expect(result?.model_preset).toBe(preset);
-    }
-  });
+    },
+  );
 });
 
 describe("parseOmaConfig — missing or invalid required fields", () => {
@@ -169,29 +161,21 @@ describe("OmaConfig TypeScript interface", () => {
     expect(config.agents?.backend?.effort).toBe("high");
   });
 
-  it("AgentSpec supports all effort levels", () => {
-    expect.hasAssertions();
-    const levels: AgentSpec["effort"][] = [
-      "none",
-      "low",
-      "medium",
-      "high",
-      "xhigh",
-    ];
-    for (const effort of levels) {
+  it.each<AgentSpec["effort"]>(["none", "low", "medium", "high", "xhigh"])(
+    "AgentSpec supports the effort level %s",
+    (effort) => {
       const spec: AgentSpec = { model: "openai/gpt-5.4", effort };
       expect(spec.effort).toBe(effort);
-    }
-  });
+    },
+  );
 
-  it("AgentSpec supports all memory tiers", () => {
-    expect.hasAssertions();
-    const tiers: AgentSpec["memory"][] = ["user", "project", "local"];
-    for (const memory of tiers) {
+  it.each<AgentSpec["memory"]>(["user", "project", "local"])(
+    "AgentSpec supports the memory tier %s",
+    (memory) => {
       const spec: AgentSpec = { model: "anthropic/claude-sonnet-4-6", memory };
       expect(spec.memory).toBe(memory);
-    }
-  });
+    },
+  );
 
   it("AgentSpec supports thinking flag", () => {
     const spec: AgentSpec = {
@@ -355,12 +339,13 @@ describe("loadExecutionProtocol — execution-protocol parity", () => {
   });
 
   it("every exempt vendor is still a real VENDOR (no stale exemptions)", () => {
-    expect.hasAssertions();
     // Prevents the exemption list from silently masking a removed/renamed
     // vendor — keeps the guard honest as VENDORS evolves.
-    for (const vendor of PROTOCOL_EXEMPT_VENDORS) {
-      expect(VENDORS).toContain(vendor);
-    }
+    const stale = [...PROTOCOL_EXEMPT_VENDORS].filter(
+      (vendor) => !(VENDORS as readonly string[]).includes(vendor),
+    );
+    expect(PROTOCOL_EXEMPT_VENDORS.size).toBeGreaterThan(0);
+    expect(stale).toEqual([]);
   });
 
   it("loads the common policy even for a vendor without a transport protocol", () => {

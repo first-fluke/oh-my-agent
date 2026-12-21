@@ -175,15 +175,16 @@ describe("link Command Code settings", () => {
   );
 
   it("keeps already-disabled settings byte-identical on repeated links", () => {
-    expect.hasAssertions();
     const original =
       '{\n  // Keep this comment\n  "attribution": { "commit": "" },\n}\n';
     seed(original);
 
-    for (let pass = 0; pass < 2; pass++) {
+    for (const pass of [1, 2]) {
       const { plan } = link({ root, quiet: true });
 
-      expect(readFileSync(settingsPath, "utf-8")).toBe(original);
+      expect(readFileSync(settingsPath, "utf-8"), `pass ${pass}`).toBe(
+        original,
+      );
       expect(listBackups(settingsPath)).toEqual([]);
       expect(plan.some((entry) => entry.path === settingsPath)).toBe(false);
     }
@@ -204,26 +205,32 @@ describe("link Command Code settings", () => {
     expect(plan.some((entry) => entry.path === settingsPath)).toBe(false);
   });
 
-  it.each([undefined, '{ "includeCoAuthoredBy": true }\n'])(
-    "previews the settings write without creating or changing files (%j)",
-    (original) => {
-      if (original !== undefined) seed(original);
+  it("previews the settings write without creating the settings directory", () => {
+    const { plan } = link({ root, quiet: true, dryRun: true });
 
-      const { plan } = link({ root, quiet: true, dryRun: true });
+    expect(plan).toContainEqual({
+      path: settingsPath,
+      kind: "write",
+      reason: REASON,
+    });
+    expect(existsSync(dirname(settingsPath))).toBe(false);
+    expect(listBackups(settingsPath)).toEqual([]);
+  });
 
-      expect(plan).toContainEqual({
-        path: settingsPath,
-        kind: "write",
-        reason: REASON,
-      });
-      if (original === undefined) {
-        expect(existsSync(dirname(settingsPath))).toBe(false);
-      } else {
-        expect(readFileSync(settingsPath, "utf-8")).toBe(original);
-      }
-      expect(listBackups(settingsPath)).toEqual([]);
-    },
-  );
+  it("previews the settings write without changing existing settings", () => {
+    const original = '{ "includeCoAuthoredBy": true }\n';
+    seed(original);
+
+    const { plan } = link({ root, quiet: true, dryRun: true });
+
+    expect(plan).toContainEqual({
+      path: settingsPath,
+      kind: "write",
+      reason: REASON,
+    });
+    expect(readFileSync(settingsPath, "utf-8")).toBe(original);
+    expect(listBackups(settingsPath)).toEqual([]);
+  });
 
   it.each(['{ "attribution":', "null", "[]"])(
     "leaves invalid settings untouched and warns (%s)",

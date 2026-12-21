@@ -148,9 +148,15 @@ describe("codexWritableRoots", () => {
       codexWritableRoots({ env: { OMA_STATE_HOME: stateHome }, home }),
     ).toEqual([stateHome]);
     expect(statSync(stateHome).isDirectory()).toBe(true);
-    if (process.platform !== "win32") {
-      expect(statSync(stateHome).mode & 0o777).toBe(0o700);
-    }
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("creates the missing OMA state home privately", {
+    skip: process.platform === "win32",
+  }, () => {
+    const stateHome = join(base, "fresh-state");
+    codexWritableRoots({ env: { OMA_STATE_HOME: stateHome }, home });
+    expect(statSync(stateHome).mode & 0o777).toBe(0o700);
   });
 
   it("uses an absolute OMA_STATE_HOME and rejects a relative one", () => {

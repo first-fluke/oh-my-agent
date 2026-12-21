@@ -49,23 +49,21 @@ describe("PollinationsProvider.health", () => {
     delete process.env.POLLINATIONS_API_KEY;
     const p = new PollinationsProvider(stubConfig);
     const h = await p.health();
-    expect(h.ok).toBe(false);
-    if (!h.ok) {
-      expect(h.reason).toBe("not-authenticated");
-      expect(h.hint).toMatch(/POLLINATIONS_API_KEY/);
-    }
+    expect(h).toMatchObject({
+      ok: false,
+      reason: "not-authenticated",
+      hint: expect.stringMatching(/POLLINATIONS_API_KEY/),
+    });
   });
 
   it("reports healthy when key is set and exposes both free and credit-gated models", async () => {
     process.env.POLLINATIONS_API_KEY = "sk_test";
     const p = new PollinationsProvider(stubConfig);
     const h = await p.health();
-    expect(h.ok).toBe(true);
-    if (h.ok) {
-      expect(h.supportedModels).toContain("flux");
-      expect(h.supportedModels).toContain("zimage");
-      expect(h.supportedModels).toContain("qwen-image");
-    }
+    expect(h).toMatchObject({
+      ok: true,
+      supportedModels: expect.arrayContaining(["flux", "zimage", "qwen-image"]),
+    });
   });
 });
 

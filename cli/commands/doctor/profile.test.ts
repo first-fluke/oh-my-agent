@@ -229,17 +229,15 @@ model_preset: qwen
 
 describe("collectProfileReport — all CLIs logged out", () => {
   it("marks all known-CLI rows as not_logged_in", async () => {
-    expect.hasAssertions();
     // All auth checkers default to false (set in beforeEach)
     const report = await profileModule.collectProfileReport("/fake/cwd");
 
-    for (const row of report.rows) {
-      if (row.cli !== "unknown") {
-        expect(row.authStatus, `role ${row.role} should be not_logged_in`).toBe(
-          "not_logged_in",
-        );
-      }
-    }
+    const knownRows = report.rows.filter((row) => row.cli !== "unknown");
+    expect(knownRows.length).toBeGreaterThan(0);
+    const loggedIn = knownRows
+      .filter((row) => row.authStatus !== "not_logged_in")
+      .map((row) => row.role);
+    expect(loggedIn, "roles that should be not_logged_in").toEqual([]);
   });
 });
 

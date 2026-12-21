@@ -268,12 +268,19 @@ describe("shouldDispatchHookDelivery", () => {
 });
 
 describe("resolveHookDedupDir", () => {
-  it("creates a private directory at OMA_HOOK_DEDUP_DIR", () => {
+  it("creates a directory at OMA_HOOK_DEDUP_DIR", () => {
     const target = join(root, "fresh");
     expect(resolveHookDedupDir({ OMA_HOOK_DEDUP_DIR: target })).toBe(target);
-    if (process.platform !== "win32") {
-      expect(statSync(target).mode & 0o777).toBe(0o700);
-    }
+    expect(statSync(target).isDirectory()).toBe(true);
+  });
+
+  // Windows does not store POSIX mode bits.
+  it("makes the OMA_HOOK_DEDUP_DIR directory private", {
+    skip: process.platform === "win32",
+  }, () => {
+    const target = join(root, "fresh");
+    resolveHookDedupDir({ OMA_HOOK_DEDUP_DIR: target });
+    expect(statSync(target).mode & 0o777).toBe(0o700);
   });
 
   it("is disabled by OMA_HOOK_DEDUP=0", () => {

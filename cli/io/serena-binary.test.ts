@@ -149,9 +149,9 @@ describe("ensureSerenaBinary", () => {
     });
 
     const outcome = ensureSerenaBinary();
-    expect(outcome.status).toBe("install-failed");
-    if (outcome.status === "install-failed") {
-      expect(outcome.error).toContain("network unreachable");
-    }
+    expect(outcome).toMatchObject({
+      status: "install-failed",
+      error: expect.stringContaining("network unreachable"),
+    });
   });
 });

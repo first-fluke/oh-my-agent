@@ -3,6 +3,7 @@ import { EventEmitter } from "node:events";
 import type * as http from "node:http";
 import {
   afterEach,
+  assert,
   beforeEach,
   describe,
   expect,
@@ -1150,18 +1151,17 @@ describe("bridge command", () => {
     });
 
     it("should handle 409 Conflict without retrying", async () => {
-      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
       // Capture GET callbacks
-      let getCallback: ((res: http.IncomingMessage) => void) | null = null;
+      const getCallbacks: ((res: http.IncomingMessage) => void)[] = [];
       mockHttp.request.mockImplementation(
         (
           opts: Record<string, unknown>,
           cb?: (res: http.IncomingMessage) => void,
         ) => {
           if (opts.method === "GET" && cb) {
-            getCallback = cb;
+            getCallbacks.push(cb);
           }
           return createMockReq();
         },
@@ -1197,30 +1197,29 @@ describe("bridge command", () => {
       }
 
       // Now simulate 409 on the GET stream
-      if (getCallback) {
-        const cb409 = getCallback as (res: http.IncomingMessage) => void;
-        const res409 = createMockRes({ statusCode: 409 });
-        cb409(res409 as unknown as http.IncomingMessage);
+      expect(getCallbacks).toHaveLength(1);
+      const [cb409] = getCallbacks;
+      assert(cb409);
+      const res409 = createMockRes({ statusCode: 409 });
+      cb409(res409 as unknown as http.IncomingMessage);
 
-        expect(res409.resume).toHaveBeenCalled();
-        expect(consoleErrorSpy).toHaveBeenCalledWith(
-          "GET stream already open for this session (409)",
-        );
-      }
+      expect(res409.resume).toHaveBeenCalled();
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        "GET stream already open for this session (409)",
+      );
     });
 
     it("should handle 405 Method Not Allowed and reset serverStreamActive", async () => {
-      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
-      let getCallback: ((res: http.IncomingMessage) => void) | null = null;
+      const getCallbacks: ((res: http.IncomingMessage) => void)[] = [];
       mockHttp.request.mockImplementation(
         (
           opts: Record<string, unknown>,
           cb?: (res: http.IncomingMessage) => void,
         ) => {
           if (opts.method === "GET" && cb) {
-            getCallback = cb;
+            getCallbacks.push(cb);
           }
           return createMockReq();
         },
@@ -1254,26 +1253,25 @@ describe("bridge command", () => {
         initRes.emit("end");
       }
 
-      if (getCallback) {
-        const cb405 = getCallback as (res: http.IncomingMessage) => void;
-        const res405 = createMockRes({ statusCode: 405 });
-        cb405(res405 as unknown as http.IncomingMessage);
-        expect(res405.resume).toHaveBeenCalled();
-      }
+      expect(getCallbacks).toHaveLength(1);
+      const [cb405] = getCallbacks;
+      assert(cb405);
+      const res405 = createMockRes({ statusCode: 405 });
+      cb405(res405 as unknown as http.IncomingMessage);
+      expect(res405.resume).toHaveBeenCalled();
     });
 
     it("should forward server notifications from GET stream to stdout", async () => {
-      expect.hasAssertions();
       const { triggerStdin } = setupBridgeAndInitialize();
 
-      let getCallback: ((res: http.IncomingMessage) => void) | null = null;
+      const getCallbacks: ((res: http.IncomingMessage) => void)[] = [];
       mockHttp.request.mockImplementation(
         (
           opts: Record<string, unknown>,
           cb?: (res: http.IncomingMessage) => void,
         ) => {
           if (opts.method === "GET" && cb) {
-            getCallback = cb;
+            getCallbacks.push(cb);
           }
           return createMockReq();
         },
@@ -1307,19 +1305,19 @@ describe("bridge command", () => {
         initRes.emit("end");
       }
 
-      if (getCallback) {
-        const cbNotify = getCallback as (res: http.IncomingMessage) => void;
-        const getRes = createMockRes({ statusCode: 200 });
-        cbNotify(getRes as unknown as http.IncomingMessage);
+      expect(getCallbacks).toHaveLength(1);
+      const [cbNotify] = getCallbacks;
+      assert(cbNotify);
+      const getRes = createMockRes({ statusCode: 200 });
+      cbNotify(getRes as unknown as http.IncomingMessage);
 
-        const notification =
-          'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n';
-        getRes.emit("data", notification);
+      const notification =
+        'event: message\ndata: {"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n\n';
+      getRes.emit("data", notification);
 
-        expect(stdoutWriteSpy).toHaveBeenCalledWith(
-          '{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n',
-        );
-      }
+      expect(stdoutWriteSpy).toHaveBeenCalledWith(
+        '{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}\n',
+      );
     });
 
     it("should reconnect GET stream after it closes", async () => {

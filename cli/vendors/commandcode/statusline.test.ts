@@ -64,14 +64,13 @@ describe("omaCommandcodeStatusline seed", () => {
   });
 
   it("maps every OMA HUD builtin field to a known statusline item id", () => {
-    expect.hasAssertions();
     const known = new Set<string>([
       ...COMMANDCODE_STATUSELINE_ITEM_IDS,
       COMMANDCODE_MODS_GROUP_ID,
     ]);
-    for (const id of Object.values(OMA_HUD_TO_BUILTIN)) {
-      expect(known.has(id)).toBe(true);
-    }
+    const mapped = Object.values(OMA_HUD_TO_BUILTIN);
+    expect(mapped.length).toBeGreaterThan(0);
+    expect(mapped.filter((id) => !known.has(id))).toEqual([]);
   });
 });
 

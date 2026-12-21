@@ -13,9 +13,9 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
     expect(descriptorKeys).toEqual([...ALL_CLI_VENDORS].sort());
   });
 
-  it("matches VENDOR_CAPABILITIES and has valid descriptor fields for every vendor", () => {
-    expect.hasAssertions();
-    for (const vendor of ALL_CLI_VENDORS) {
+  it.each(ALL_CLI_VENDORS)(
+    "matches VENDOR_CAPABILITIES and has valid descriptor fields for %s",
+    (vendor) => {
       const descriptor = getVendorDescriptor(vendor);
       expect(descriptor).toBeDefined();
       expect(VENDOR_CAPABILITIES[vendor]).toBeDefined();
@@ -32,22 +32,38 @@ describe("VENDOR_ADAPTER_DESCRIPTORS", () => {
         "qoder",
         "skip-settings-merge",
       ]).toContain(descriptor?.hooks.settingsStyle);
+    },
+  );
 
-      if (descriptor?.agent.nativeVariantFallback) {
-        expect(descriptor.agent.nativeVariantFallback.vendor).toBe(vendor);
-        expect(VENDOR_CAPABILITIES[vendor].agents.dir).toBe(
-          descriptor.agent.nativeVariantFallback.destDir,
-        );
-      }
+  const fallbackVendors = ALL_CLI_VENDORS.filter(
+    (vendor) => getVendorDescriptor(vendor)?.agent.nativeVariantFallback,
+  );
+  const docTargetVendors = ALL_CLI_VENDORS.filter(
+    (vendor) => getVendorDescriptor(vendor)?.docs.targetFile,
+  );
 
-      if (descriptor?.docs.targetFile) {
-        expect(descriptor.docs.targetFile).toBe("AGENTS.md");
-        expect(
-          descriptor.docs.subagentSpawnInstruction?.trim().length,
-        ).toBeGreaterThan(0);
-      }
-    }
+  it("has vendors with a native variant fallback and vendors with a docs target", () => {
+    expect(fallbackVendors.length).toBeGreaterThan(0);
+    expect(docTargetVendors.length).toBeGreaterThan(0);
   });
+
+  it.each(fallbackVendors)(
+    "points the %s native variant fallback at its own agents dir",
+    (vendor) => {
+      const fallback = getVendorDescriptor(vendor)?.agent.nativeVariantFallback;
+      expect(fallback?.vendor).toBe(vendor);
+      expect(VENDOR_CAPABILITIES[vendor].agents.dir).toBe(fallback?.destDir);
+    },
+  );
+
+  it.each(docTargetVendors)(
+    "writes %s docs to AGENTS.md with a subagent spawn instruction",
+    (vendor) => {
+      const docs = getVendorDescriptor(vendor)?.docs;
+      expect(docs?.targetFile).toBe("AGENTS.md");
+      expect(docs?.subagentSpawnInstruction?.trim().length).toBeGreaterThan(0);
+    },
+  );
 
   it("uses the unified antigravity subagent spawn instruction and preserves pi --vendor", () => {
     expect(

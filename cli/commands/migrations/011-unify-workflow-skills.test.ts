@@ -220,14 +220,12 @@ describe("migration 011 — unify-workflow-skills", () => {
 
     const vendorSkillPath = join(root, ".codex", "skills", "legacy-workflow");
 
-    // Must not be a symlink pointing to a non-existent target
-    if (isSymlink(vendorSkillPath)) {
-      // If a symlink was somehow created, its target must exist (not dangling)
-      expect(existsSync(vendorSkillPath)).toBe(true);
-    } else {
-      // Preferred path: migration skips conversion, no dangling symlink created
-      expect(isSymlink(vendorSkillPath)).toBe(false);
-    }
+    // The migration skips the conversion: no symlink to the missing target,
+    // and the vendor's own directory is left as it was.
+    expect(isSymlink(vendorSkillPath)).toBe(false);
+    expect(readFileSync(join(vendorSkillPath, "SKILL.md"), "utf-8")).toBe(
+      skillContent,
+    );
 
     // SSOT target must still not exist (migration must not create it)
     const ssotTarget = join(root, ".agents", "skills", "legacy-workflow");
@@ -273,7 +271,6 @@ describe("migration 011 — unify-workflow-skills", () => {
   // 7. Per-vendor coverage — all three vendors migrated simultaneously
   // -------------------------------------------------------------------------
   it("migrates marker-stamped entries across all three vendors in one run", () => {
-    expect.hasAssertions();
     const skillContent = `${MARKER}\n# orchestrate\n`;
     const ssotDir = seedSsotSkill(root, "orchestrate", skillContent);
 
@@ -285,6 +282,11 @@ describe("migration 011 — unify-workflow-skills", () => {
 
     const actions = migrateUnifyWorkflowSkills.up(root);
 
+    expect(
+      vendors.filter((vendor) =>
+        isSymlink(join(root, `.${vendor}`, "skills", "orchestrate")),
+      ),
+    ).toEqual([...vendors]);
     for (const vendor of vendors) {
       const linkPath = join(root, `.${vendor}`, "skills", "orchestrate");
 

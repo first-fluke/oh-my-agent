@@ -440,12 +440,11 @@ describe("planRows", () => {
       panels: [text(), text(3), { ...text(), minWidth: 700 }, text()],
     });
     expect(plan.rows[1]?.columns).toEqual([{ panels: [1], width: 900 }]);
-    for (const row of plan.rows) {
-      for (const column of row.columns) {
-        if (column.panels.includes(2))
-          expect(column.width).toBeGreaterThanOrEqual(700);
-      }
-    }
+    const panelTwoColumns = plan.rows
+      .flatMap((row) => row.columns)
+      .filter((column) => column.panels.includes(2));
+    expect(panelTwoColumns).toHaveLength(1);
+    expect(panelTwoColumns[0]?.width).toBeGreaterThanOrEqual(700);
   });
 
   it("falls back to one panel per row when the input is unusable", () => {
