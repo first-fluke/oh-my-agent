@@ -88,6 +88,7 @@ const skillsState = vi.hoisted(() => ({
   installConfigs: vi.fn(),
   installSkill: vi.fn(),
   installVendorAdaptations: vi.fn(),
+  createGlobalSkillDiscoveryLinks: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   createVendorSymlinks: vi.fn<
