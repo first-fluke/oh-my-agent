@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -16,6 +17,7 @@ import {
 import {
   applyKiroOmaHooksAgent,
   applyKiroProjectMcp,
+  KIRO_PROJECT_MCP_PATH,
   KIRO_PROJECT_OMA_HOOKS_AGENT_PATH,
   KIRO_PROJECT_SETTINGS_PATH,
   needsKiroMcpUpdate,
@@ -58,14 +60,15 @@ describe("kiro settings", () => {
     return root;
   }
 
-  it("adds chrome-devtools and serena MCP servers to project cli settings", () => {
+  it("adds chrome-devtools and serena to the file Kiro reads MCP servers from", () => {
     const root = tempRoot();
 
     applyKiroProjectMcp(root);
 
     const parsed = JSON.parse(
-      readFileSync(join(root, KIRO_PROJECT_SETTINGS_PATH), "utf-8"),
+      readFileSync(join(root, KIRO_PROJECT_MCP_PATH), "utf-8"),
     );
+    expect(existsSync(join(root, KIRO_PROJECT_SETTINGS_PATH))).toBe(false);
     expect(parsed.mcpServers["chrome-devtools"]).toEqual(
       RECOMMENDED_KIRO_MCP["chrome-devtools"],
     );
@@ -75,9 +78,47 @@ describe("kiro settings", () => {
     expect(needsKiroMcpUpdate(root)).toBe(false);
   });
 
+  // Regression: the entries went to cli.json, where Kiro never reads them.
+  it("moves its entries out of cli.json and keeps everything else there", () => {
+    const root = tempRoot();
+    const cliPath = join(root, KIRO_PROJECT_SETTINGS_PATH);
+    mkdirSync(join(root, ".kiro", "settings"), { recursive: true });
+    const other = { url: "https://other.example.com/mcp" };
+    const custom = { command: "custom-chrome-mcp" };
+    writeFileSync(
+      cliPath,
+      JSON.stringify({
+        "chat.defaultAgent": "custom-agent",
+        mcpServers: {
+          serena: { command: "serena", args: ["start-mcp-server"] },
+          "chrome-devtools": custom,
+          other,
+        },
+      }),
+    );
+
+    expect(needsKiroMcpUpdate(root)).toBe(true);
+    applyKiroProjectMcp(root);
+
+    expect(JSON.parse(readFileSync(cliPath, "utf-8"))).toEqual({
+      "chat.defaultAgent": "custom-agent",
+      mcpServers: { other },
+    });
+    const { mcpServers } = JSON.parse(
+      readFileSync(join(root, KIRO_PROJECT_MCP_PATH), "utf-8"),
+    );
+    expect(Object.keys(mcpServers).sort()).toEqual([
+      "chrome-devtools",
+      "serena",
+    ]);
+    expect(mcpServers["chrome-devtools"]).toEqual(custom);
+    expectOmaSerenaEntry(mcpServers.serena, "ide");
+    expect(needsKiroMcpUpdate(root)).toBe(false);
+  });
+
   it("preserves existing chrome-devtools config", () => {
     const root = tempRoot();
-    const path = join(root, KIRO_PROJECT_SETTINGS_PATH);
+    const path = join(root, KIRO_PROJECT_MCP_PATH);
     mkdirSync(join(root, ".kiro", "settings"), { recursive: true });
     writeFileSync(
       path,
@@ -99,14 +140,14 @@ describe("kiro settings", () => {
 
   it("repairs a local Serena bridge pin while preserving its environment", () => {
     const root = tempRoot();
-    const path = join(root, KIRO_PROJECT_SETTINGS_PATH);
+    const path = join(root, KIRO_PROJECT_MCP_PATH);
     mkdirSync(join(root, ".kiro", "settings"), { recursive: true });
     const environment = {
       SERENA_LOG_LEVEL: "debug",
       CUSTOM_SERENA_SETTING: "custom-value",
     };
     const settings = {
-      "chat.defaultAgent": "custom-agent",
+      identityProvider: { issuer: "https://idp.example.com" },
       mcpServers: {
         serena: {
           command: "oma",
@@ -130,7 +171,7 @@ describe("kiro settings", () => {
       settings.mcpServers["chrome-devtools"],
     );
     expect(repaired.mcpServers.other).toEqual(settings.mcpServers.other);
-    expect(repaired["chat.defaultAgent"]).toBe("custom-agent");
+    expect(repaired.identityProvider).toEqual(settings.identityProvider);
     expect(needsKiroMcpUpdate(root)).toBe(false);
     applyKiroProjectMcp(root);
     expect(readFileSync(path, "utf-8")).toBe(repairedText);

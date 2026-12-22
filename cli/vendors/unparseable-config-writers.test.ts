@@ -44,9 +44,9 @@ describe("config writers leave unparseable files untouched", () => {
     return () => readFileSync(path, "utf-8");
   }
 
-  it("kiro .kiro/settings/cli.json", () => {
+  it.each(["mcp.json", "cli.json"])("kiro .kiro/settings/%s", (file) => {
     const broken = '{ "mcpServers": { "mine": ';
-    const read = seed(".kiro/settings/cli.json", broken);
+    const read = seed(`.kiro/settings/${file}`, broken);
     applyKiroProjectMcp(root);
     applyKiroOmaHooksAgent(root);
     expect(read()).toBe(broken);
