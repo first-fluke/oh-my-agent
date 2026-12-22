@@ -209,6 +209,32 @@ describe("promptUninstallCompetitors", () => {
     );
   });
 
+  it.each([
+    '"oh-my-opencode"',
+    '"oh-my-opencode@3.1.0"',
+    '["oh-my-openagent", { "agents": {} }]',
+  ])("removes the plugin entry %s and keeps comments", async (entry) => {
+    // The `//` in the schema URL is not a comment.
+    const config = (plugins: string) => `{
+  "$schema": "https://opencode.ai/config.json",
+  // my model
+  "model": "keep",
+  "plugin": [${plugins}],
+}
+`;
+    const path = writeFixture(
+      home,
+      ".config/opencode/opencode.jsonc",
+      config(`"other", ${entry}`),
+    );
+    promptState.confirm.mockResolvedValue(true);
+
+    expect(await promptUninstallCompetitors(project)).toEqual([
+      `oh-my-opencode removed from ${path}`,
+    ]);
+    expect(readFileSync(path, "utf-8")).toBe(config('"other"'));
+  });
+
   it("reports a failed uninstall without deleting that tool's project files", async () => {
     const state = writeFixture(project, ".omx/state.json");
     execFileSync.mockImplementation((command: string) => {
