@@ -382,9 +382,24 @@ describe("cronToSchtasksFlags", () => {
     expect(scheduleArgs).toEqual(["/SC", "MONTHLY", "/D", "1", "/ST", "00:00"]);
   });
 
+  it.each([
+    ["0 */1 * * *", ["/SC", "HOURLY", "/ST", "00:00"]],
+    ["15 */2 * * *", ["/SC", "HOURLY", "/MO", "2", "/ST", "00:15"]],
+    ["0 0 */1 * *", ["/SC", "DAILY", "/ST", "00:00"]],
+    ["0 0 */3 * *", ["/SC", "DAILY", "/MO", "3", "/ST", "00:00"]],
+  ])("translates the hourly and daily periods of --every: %s", (cron, args) => {
+    expect(cronToSchtasksFlags(cron).scheduleArgs).toEqual(args);
+  });
+
+  it("throws on an hour step that would drift across days", () => {
+    expect(() => cronToSchtasksFlags("0 */5 * * *")).toThrow(
+      /cannot be translated/,
+    );
+  });
+
   it("throws on complex minute field like '0,30 9 * * *'", () => {
     expect(() => cronToSchtasksFlags("0,30 9 * * *")).toThrow(
-      /complex minute\/hour/,
+      /cannot be translated/,
     );
   });
 
@@ -414,13 +429,13 @@ describe("cronToSchtasksFlags", () => {
 
   it("throws on invalid dow like '0 9 * * 8'", () => {
     expect(() => cronToSchtasksFlags("0 9 * * 8")).toThrow(
-      /invalid day-of-week/,
+      /cron field day-of-week/,
     );
   });
 
   it("throws on reversed dow range like '0 9 * * 5-1'", () => {
     expect(() => cronToSchtasksFlags("0 9 * * 5-1")).toThrow(
-      /invalid day-of-week/,
+      /cron field day-of-week/,
     );
   });
 

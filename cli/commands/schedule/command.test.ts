@@ -25,7 +25,6 @@ const manifestMock = vi.hoisted(() => ({
   readManifest: vi.fn(),
   removeJob: vi.fn(() => true),
   updateJob: vi.fn(),
-  validateCronExpression: vi.fn(),
 }));
 
 // cron-nl is NOT mocked — we test integration with the real parser
@@ -62,6 +61,7 @@ vi.mock("./port.js", async (importOriginal) => ({
   // only the adapter selection is faked.
   ...(await importOriginal<typeof import("./port.js")>()),
   selectAdapter: vi.fn(async () => ({
+    name: "launchd",
     upsert: upsertSpy,
     remove: removeSpy,
     listLabels: listLabelsSpy,
@@ -72,6 +72,7 @@ vi.mock("./port.js", async (importOriginal) => ({
 vi.mock("../../io/schedule/port.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../io/schedule/port.js")>()),
   selectAdapter: vi.fn(async () => ({
+    name: "launchd",
     upsert: upsertSpy,
     remove: removeSpy,
     listLabels: listLabelsSpy,
@@ -131,9 +132,6 @@ describe("schedule:add", () => {
       "0 9 * * *",
     );
 
-    expect(manifestMock.validateCronExpression).toHaveBeenCalledWith(
-      "0 9 * * *",
-    );
     expect(upsertSpy).toHaveBeenCalledTimes(1);
     const spec = upsertSpy.mock.calls[0]?.[0];
     expect(spec?.command).toEqual(expectedScheduleCommand("sch_testid01234"));
@@ -144,6 +142,7 @@ describe("schedule:add", () => {
     expect(job).toMatchObject({
       id: "sch_testid01234",
       cron: "0 9 * * *",
+      osBackend: "launchd",
       agentId: "qa-reviewer",
       prompt: "review the diff",
       promptPath: null,
@@ -413,8 +412,6 @@ describe("schedule:add --every", () => {
     expect(manifestMock.addJob).toHaveBeenCalledTimes(1);
     const job = manifestMock.addJob.mock.calls[0]?.[0];
     expect(job?.cron).toBe("*/5 * * * *");
-    // validateCronExpression should NOT be called when --every is used
-    expect(manifestMock.validateCronExpression).not.toHaveBeenCalled();
   });
 
   it('--every "every 2 hours" produces cron 0 */2 * * * into addJob', async () => {

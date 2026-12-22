@@ -17,172 +17,76 @@
 
 import { execFileSync } from "node:child_process";
 import { windowsCommand } from "../command-line.js";
+import { type CronField, parseCron } from "../cron.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
 
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// cron -> schtasks schedule flags translator
-//
-// schtasks /SC supports: MINUTE, HOURLY, DAILY, WEEKLY, MONTHLY, ONCE, etc.
-// We translate the common cron shapes that map cleanly to a single schtasks
-// /Create invocation. Unsupported shapes throw a clear error.
-//
-// Supported cron shapes:
-//   */N * * * *        -> /SC MINUTE /MO N
-//   M * * * *          -> /SC HOURLY /ST 00:M  (at minute M of every hour)
-//   M H * * *          -> /SC DAILY  /ST H:M
-//   M H * * D          -> /SC WEEKLY /D <dow>  /ST H:M
-//   0 0 1 * *          -> /SC MONTHLY /D 1     /ST 0:00
-//
-// All times use HH:MM format (24-hour, no seconds).
-// ---------------------------------------------------------------------------
-
-interface SchtasksFlags {
-  /** All flags following /Create /TN /TR /F, e.g. ["/SC", "DAILY", "/ST", "09:00"] */
-  scheduleArgs: string[];
-}
-
-const DOW_MAP: Record<string, string> = {
-  "0": "SUN",
-  "1": "MON",
-  "2": "TUE",
-  "3": "WED",
-  "4": "THU",
-  "5": "FRI",
-  "6": "SAT",
-  "7": "SUN",
-};
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 function pad2(n: number): string {
   return String(n).padStart(2, "0");
 }
 
-/**
- * Expand a cron day-of-week field (single number, range "1-5", or comma list
- * "1,3,5") to a comma-separated schtasks day-name list ("MON,WED,FRI").
- * Returns null when the field is not a numeric dow expression.
- */
-function dowFieldToSchtasksDays(field: string): string | null {
-  const numbers: number[] = [];
-  for (const part of field.split(",")) {
-    const range = /^(\d+)-(\d+)$/.exec(part);
-    if (range) {
-      const from = Number(range[1]);
-      const to = Number(range[2]);
-      if (to < from) return null;
-      for (let d = from; d <= to; d++) numbers.push(d);
-    } else if (/^\d+$/.test(part)) {
-      numbers.push(Number(part));
-    } else {
-      return null;
-    }
-  }
-  const names: string[] = [];
-  for (const n of numbers) {
-    const name = DOW_MAP[String(n)];
-    if (!name) return null;
-    if (!names.includes(name)) names.push(name);
-  }
-  return names.length > 0 ? names.join(",") : null;
+/** The only value of a field, if it has exactly one. */
+function single(field: CronField): number | undefined {
+  return field?.length === 1 ? field[0] : undefined;
+}
+
+/** N when a field matches every Nth value from its minimum on. */
+function everyNth(field: CronField, min: number, max: number) {
+  if (!field) return 1;
+  const step = (field[1] ?? min) - min;
+  return step > 0 &&
+    min + field.length * step > max &&
+    field.every((value, i) => value === min + i * step)
+    ? step
+    : undefined;
 }
 
 /**
  * Translate a 5-field cron expression to schtasks /Create schedule flags.
- * Throws for unsupported shapes.
+ * Task Scheduler takes one start time and one interval, so shapes that need
+ * more than that throw.
  */
-export function cronToSchtasksFlags(cron: string): SchtasksFlags {
-  const parts = cron.trim().split(/\s+/);
-  if (parts.length !== 5) {
-    throw new Error(
-      `SchtasksAdapter: invalid cron expression "${cron}". ` +
-        `Expected 5 fields (minute hour dom month dow).`,
-    );
-  }
+export function cronToSchtasksFlags(cron: string): { scheduleArgs: string[] } {
+  const [minutes, hours, days, months, weekdays] = parseCron(cron);
+  const flags = (type: string, ...rest: string[]) => ({
+    scheduleArgs: ["/SC", type, ...rest],
+  });
+  const every = (step: number) => (step > 1 ? ["/MO", String(step)] : []);
+  const daily = !days && !months && !weekdays;
 
-  const [minuteStr, hourStr, domStr, monthStr, dowStr] = parts as [
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
+  const minuteStep = everyNth(minutes, 0, 59);
+  if (minuteStep && !hours && daily)
+    return flags("MINUTE", "/MO", String(minuteStep));
 
-  const isWildcard = (f: string) => f === "*";
-  const isNumber = (f: string) => /^\d+$/.test(f);
-  const isStep = (f: string) => /^\*\/\d+$/.test(f);
+  const minute = single(minutes);
+  const hour = single(hours);
+  const hourStep = everyNth(hours, 0, 23);
+  // An hour step that does not divide the day would drift from day to day.
+  if (minute !== undefined && hourStep && 24 % hourStep === 0 && daily)
+    return flags("HOURLY", ...every(hourStep), "/ST", `00:${pad2(minute)}`);
 
-  // Shape: */N * * * *  -> every N minutes
-  if (
-    isStep(minuteStr) &&
-    isWildcard(hourStr) &&
-    isWildcard(domStr) &&
-    isWildcard(monthStr) &&
-    isWildcard(dowStr)
-  ) {
-    const stepMatch = /^\*\/(\d+)$/.exec(minuteStr);
-    const interval = stepMatch?.[1] ?? "1";
-    return { scheduleArgs: ["/SC", "MINUTE", "/MO", interval] };
-  }
-
-  // Shape: M * * * *  -> at minute M of every hour
-  if (
-    isNumber(minuteStr) &&
-    isWildcard(hourStr) &&
-    isWildcard(domStr) &&
-    isWildcard(monthStr) &&
-    isWildcard(dowStr)
-  ) {
-    const minute = Number(minuteStr);
-    const startTime = `00:${pad2(minute)}`;
-    return { scheduleArgs: ["/SC", "HOURLY", "/ST", startTime] };
-  }
-
-  // Remaining shapes require specific hour + minute
-  if (!isNumber(minuteStr) || !isNumber(hourStr)) {
-    throw new Error(
-      `SchtasksAdapter: cron expression "${cron}" has a complex minute/hour ` +
-        `field that cannot be expressed as a single schtasks schedule. ` +
-        `Use a simple hour:minute (e.g. "0 9 * * *") or "*/N" step.`,
-    );
-  }
-
-  const minute = Number(minuteStr);
-  const hour = Number(hourStr);
-  const startTime = `${pad2(hour)}:${pad2(minute)}`;
-
-  // Shape: M H * * *  -> daily at H:M
-  if (isWildcard(domStr) && isWildcard(monthStr) && isWildcard(dowStr)) {
-    return { scheduleArgs: ["/SC", "DAILY", "/ST", startTime] };
-  }
-
-  // Shape: M H * * D  -> weekly on day(s) D at H:M
-  // D may be a single day ("1"), a range ("1-5"), or a comma list ("1,3,5").
-  if (isWildcard(domStr) && isWildcard(monthStr) && !isWildcard(dowStr)) {
-    const dowNames = dowFieldToSchtasksDays(dowStr);
-    if (!dowNames) {
-      throw new Error(
-        `SchtasksAdapter: invalid day-of-week "${dowStr}" in cron "${cron}".`,
-      );
+  if (minute !== undefined && hour !== undefined && !months) {
+    const start = ["/ST", `${pad2(hour)}:${pad2(minute)}`];
+    const day = single(days);
+    const dayStep = everyNth(days, 1, 31);
+    if (weekdays && !days) {
+      const names = weekdays.map((value) => WEEKDAYS[value]).join(",");
+      return flags("WEEKLY", "/D", names, ...start);
     }
-    return {
-      scheduleArgs: ["/SC", "WEEKLY", "/D", dowNames, "/ST", startTime],
-    };
-  }
-
-  // Shape: M H D * *  -> monthly on day D at H:M
-  if (isNumber(domStr) && isWildcard(monthStr) && isWildcard(dowStr)) {
-    return { scheduleArgs: ["/SC", "MONTHLY", "/D", domStr, "/ST", startTime] };
+    if (!weekdays && day !== undefined)
+      return flags("MONTHLY", "/D", String(day), ...start);
+    if (!weekdays && dayStep)
+      return flags("DAILY", ...every(dayStep), ...start);
   }
 
   throw new Error(
     `SchtasksAdapter: cron expression "${cron}" cannot be translated to a ` +
       `single schtasks /Create schedule. Supported shapes: ` +
-      `"*/N * * * *" (every N minutes), "M * * * *" (hourly at :M), ` +
-      `"M H * * *" (daily), "M H * * D" (weekly; D may be a day, range, or comma list), "M H D * *" (monthly).`,
+      `"*/N * * * *" (every N minutes), "M */N * * *" (every N hours, N divides 24), ` +
+      `"M H * * *" (daily), "M H */N * *" (every N days), ` +
+      `"M H * * D" (weekly; D may be a day, range, or comma list), "M H D * *" (monthly).`,
   );
 }
 
@@ -203,6 +107,8 @@ function normalizeTaskName(raw: string): string {
 // ---------------------------------------------------------------------------
 
 export class SchtasksAdapter implements SchedulerPort {
+  readonly name = "schtasks";
+
   async isAvailable(): Promise<boolean> {
     return process.platform === "win32";
   }

@@ -376,7 +376,9 @@ describe("cronToOnCalendar", () => {
   });
 
   it("translates '*/5 * * * *' (every 5 minutes) correctly", () => {
-    expect(cronToOnCalendar("*/5 * * * *")).toBe("*-*-* *:*/5:00");
+    expect(cronToOnCalendar("*/5 * * * *")).toBe(
+      "*-*-* *:00,05,10,15,20,25,30,35,40,45,50,55:00",
+    );
   });
 
   it("translates '30 6 * * 1' (Monday at 06:30) with dow name", () => {
@@ -386,11 +388,11 @@ describe("cronToOnCalendar", () => {
   });
 
   it("translates '0 0 1 * *' (first of month at midnight)", () => {
-    expect(cronToOnCalendar("0 0 1 * *")).toBe("*-*-1 00:00:00");
+    expect(cronToOnCalendar("0 0 1 * *")).toBe("*-*-01 00:00:00");
   });
 
   it("translates '0 12 * 6 *' (noon in June)", () => {
-    expect(cronToOnCalendar("0 12 * 6 *")).toBe("*-6-* 12:00:00");
+    expect(cronToOnCalendar("0 12 * 6 *")).toBe("*-06-* 12:00:00");
   });
 
   it("translates list dow '0 9 * * 1,3,5' (Mon/Wed/Fri)", () => {
@@ -403,12 +405,20 @@ describe("cronToOnCalendar", () => {
   it("translates range dom '0 8 1-5 * *'", () => {
     // range 1-5 in dom
     const result = cronToOnCalendar("0 8 1-5 * *");
-    expect(result).toContain("1..5");
+    expect(result).toContain("01,02,03,04,05");
     expect(result).toContain("08:00:00");
   });
 
-  it("throws on unsupported range+step pattern", () => {
-    expect(() => cronToOnCalendar("0 9 * * 1-5/2")).toThrow(/range\+step/);
+  // OnCalendar has no `*/N`: systemd refused every hourly and daily period.
+  it.each([
+    ["0 */4 * * *", "*-*-* 00,04,08,12,16,20:00:00"],
+    ["0 */1 * * *", "*-*-* *:00:00"],
+    ["0 0 */1 * *", "*-*-* 00:00:00"],
+    ["0 0 */10 * *", "*-*-01,11,21,31 00:00:00"],
+    ["0 9 * * 1-5/2", "Mon,Wed,Fri *-*-* 09:00:00"],
+    ["0 9 * * 7", "Sun *-*-* 09:00:00"],
+  ])("writes steps as value lists: %s", (cron, expected) => {
+    expect(cronToOnCalendar(cron)).toBe(expected);
   });
 
   it("throws on invalid cron (wrong number of fields)", () => {

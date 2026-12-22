@@ -150,6 +150,8 @@ function extractLabel(line: string): string | null {
 // ---------------------------------------------------------------------------
 
 export class CrontabAdapter implements SchedulerPort {
+  readonly name = "crontab";
+
   async isAvailable(): Promise<boolean> {
     try {
       execFileSync("sh", ["-c", "command -v crontab"], {

@@ -42,6 +42,8 @@ export interface ScheduledJobSpec {
 // ---------------------------------------------------------------------------
 
 export interface SchedulerPort {
+  /** Backend name stored as osBackend in the manifest. */
+  readonly name: string;
   /** Register (or idempotently update) a job in the OS scheduler. */
   upsert(spec: ScheduledJobSpec): Promise<void>;
   /** Remove a job from the OS scheduler by its OS label. No-op if absent. */
