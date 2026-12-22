@@ -117,7 +117,9 @@ describe("memory commands", () => {
   });
 
   it("fails loudly when setup --start cannot reach AgentMemory", async () => {
-    const fetchMock = vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED"));
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new Error("connect ECONNREFUSED"));
     vi.stubGlobal("fetch", fetchMock);
     try {
       await expect(

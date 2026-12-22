@@ -331,6 +331,6 @@ async function ensureConfiguredAgentMemory(
     started: true,
     reused: false,
     reason,
-    warning: `AgentMemory was installed but is not ready yet (${reason}). OMA install/update completed; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+    warning: `AgentMemory is not ready yet (${reason}). OMA continues without it; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
   };
 }

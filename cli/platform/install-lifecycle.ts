@@ -51,7 +51,8 @@ export async function prepareSharedMemory(
 ): Promise<string | undefined> {
   if (loadProviders(installRoot).semantic_memory !== "agentmemory") return;
   const memory = await ensureAgentMemory({ onProgress });
-  if (memory.state === "disabled") return "Shared memory disabled by OMA_NO_AGENTMEMORY.";
+  if (memory.state === "disabled")
+    return "Shared memory disabled by OMA_NO_AGENTMEMORY.";
   if (memory.state === "degraded") return memory.warning;
   return "Shared memory ready.";
 }

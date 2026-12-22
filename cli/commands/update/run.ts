@@ -206,7 +206,7 @@ async function refreshSharedMemory(root: string, ui: UpdateUI): Promise<void> {
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     ui.note(
-      `Shared memory setup failed: ${reason}\nOMA install/update completed; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+      `Shared memory setup failed: ${reason}\nOMA continues without it; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
       "Memory",
     );
   }

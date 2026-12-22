@@ -131,7 +131,10 @@ export async function setupAgentMemory(
   });
   let status = await provider.status();
   if (args.start && !args.dryRun && !status.reachable) {
-    const deadline = Date.now() + (args.healthTimeoutMs ?? ((args.platform ?? process.platform) === "win32" ? 60_000 : 15_000));
+    const deadline =
+      Date.now() +
+      (args.healthTimeoutMs ??
+        ((args.platform ?? process.platform) === "win32" ? 60_000 : 15_000));
     while (Date.now() < deadline && !status.reachable) {
       await new Promise((resolve) => setTimeout(resolve, 250));
       status = await provider.status();

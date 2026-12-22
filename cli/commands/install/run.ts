@@ -386,10 +386,11 @@ export async function install(options: InstallOptions = {}): Promise<void> {
               ),
             );
           } catch (error) {
-            const reason = error instanceof Error ? error.message : String(error);
+            const reason =
+              error instanceof Error ? error.message : String(error);
             spinner.stop("Shared memory setup failed");
             p.log.warn(
-              `Shared memory setup failed: ${reason}\nOMA install/update completed; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+              `Shared memory setup failed: ${reason}\nOMA continues without it; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
             );
           }
         }
