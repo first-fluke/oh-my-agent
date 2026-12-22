@@ -8,7 +8,6 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { persistCodexEffortToToml } from "../io/runtime-dispatch/codex-effort.js";
 import { registerOpencodePlugin } from "../platform/opencode-plugin-composer.js";
 import { applyCursorMcpConfig } from "../platform/skills-installer/cursor-mcp.js";
 import {
@@ -84,13 +83,6 @@ describe("config writers leave unparseable files untouched", () => {
     const after = JSON.parse(readJsonc());
     expect(after.theme).toBe("x");
     expect(after.plugin).toContain("./plugins/oma/oma.ts");
-  });
-
-  it("codex .codex/config.toml (effort persistence)", () => {
-    const broken = 'model = "gpt-5"\n[mcp_servers.x\n';
-    const read = seed(".codex/config.toml", broken);
-    persistCodexEffortToToml(root, "high");
-    expect(read()).toBe(broken);
   });
 
   it("kimi .kimi-code/mcp.json (project mode)", () => {

@@ -73,7 +73,12 @@ describe("auto model selection", () => {
     );
     expect(plan.cli).toBe("codex");
     expect(plan.effort).toBe("high");
-    expect(buildAgentPlanArgs(plan)).toEqual(["-m", "gpt-5.5"]);
+    expect(buildAgentPlanArgs(plan)).toEqual([
+      "-c",
+      'model_reasoning_effort="high"',
+      "-m",
+      "gpt-5.5",
+    ]);
   });
 
   it("validates explicit models instead of silently inheriting", () => {

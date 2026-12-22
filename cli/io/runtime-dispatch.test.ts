@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -354,45 +355,105 @@ describe("planDispatch — plan integration (T10b)", () => {
     vi.restoreAllMocks();
   });
 
-  it("persists Codex effort to project-local .codex/config.toml when plan has effort", () => {
+  it("passes Codex effort to the launch and leaves .codex/config.toml alone", () => {
     // codex preset: backend = { model: openai/gpt-5.3-codex, effort: high }
     writeFileSync(
       join(tempDir, ".agents", "oma-config.yaml"),
       "language: en\nmodel_preset: codex\n",
     );
 
-    planDispatch("backend", "codex", minimalVendorConfig, "-p", "hello", {
-      CODEX_CI: "1",
-    });
+    const { invocation } = planDispatch(
+      "backend",
+      "codex",
+      minimalVendorConfig,
+      "-p",
+      "hello",
+      { CODEX_CI: "1" },
+    );
 
-    const tomlPath = join(tempDir, ".codex", "config.toml");
-    const content = readFileSync(tomlPath, "utf-8");
-    expect(content).toContain('model_reasoning_effort = "high"');
+    const index = invocation.args.indexOf('model_reasoning_effort="high"');
+    expect(invocation.args[index - 1]).toBe("-c");
+    expect(existsSync(join(tempDir, ".codex"))).toBe(false);
   });
 
-  it("is idempotent — identical effort does not rewrite the TOML needlessly", () => {
+  it("passes agents.default effort to Codex when no model is planned", () => {
     writeFileSync(
       join(tempDir, ".agents", "oma-config.yaml"),
-      "language: en\nmodel_preset: codex\nagents:\n  backend:\n    model: openai/gpt-5.3-codex\n    effort: medium\n",
+      "language: en\nmodel_preset: auto\nagents:\n  default: { effort: medium }\n",
     );
 
-    planDispatch("backend", "codex", minimalVendorConfig, "-p", "hi", {
-      CODEX_CI: "1",
-    });
-    const tomlAfterFirst = readFileSync(
-      join(tempDir, ".codex", "config.toml"),
-      "utf-8",
+    const { invocation } = planDispatch(
+      "backend",
+      "codex",
+      minimalVendorConfig,
+      "-p",
+      "hello",
+      { CODEX_CI: "1" },
     );
 
-    planDispatch("backend", "codex", minimalVendorConfig, "-p", "hi", {
-      CODEX_CI: "1",
-    });
-    const tomlAfterSecond = readFileSync(
-      join(tempDir, ".codex", "config.toml"),
-      "utf-8",
+    expect(invocation.args).toContain('model_reasoning_effort="medium"');
+    expect(invocation.args).not.toContain("-m");
+  });
+
+  it.each([
+    ["native", { OMA_RUNTIME_VENDOR: "kiro" }],
+    ["external", { CLAUDECODE: "1" }],
+  ])(
+    "kiro %s dispatch passes the planned model before the prompt",
+    (mode, env) => {
+      writeFileSync(
+        join(tempDir, ".agents", "oma-config.yaml"),
+        "language: en\nmodel_preset: claude\nagents:\n  backend:\n    model: kiro/claude-sonnet-4-5\n",
+      );
+
+      const plan = planDispatch(
+        "backend",
+        "kiro",
+        {},
+        null,
+        "do the task",
+        env,
+      );
+
+      expect(plan.mode).toBe(mode);
+      expect(plan.invocation.args.slice(-3)).toEqual([
+        "--model",
+        "anthropic.claude-sonnet-4-5-20251001-v1:0",
+        "do the task",
+      ]);
+    },
+  );
+
+  it("kimi dispatch passes the planned model", () => {
+    writeFileSync(
+      join(tempDir, ".agents", "oma-config.yaml"),
+      [
+        "language: en",
+        "model_preset: claude",
+        "models:",
+        "  kimi-custom:",
+        "    cli: kimi",
+        "    cli_model: kimi-custom-model",
+        '    auth_hint: "kimi login"',
+        "    supports:",
+        "      effort: null",
+        "      apply_patch: false",
+        "      task_budget: false",
+        "      prompt_cache: false",
+        "      computer_use: false",
+        "      native_dispatch_from: [kimi]",
+        "      api_only: false",
+        "agents:",
+        "  backend:",
+        "    model: kimi-custom",
+      ].join("\n"),
     );
 
-    expect(tomlAfterSecond).toBe(tomlAfterFirst);
+    const { args } = planDispatch("backend", "kimi", {}, null, "do the task", {
+      CLAUDECODE: "1",
+    }).invocation;
+
+    expect(args[args.indexOf("-m") + 1]).toBe("kimi-custom-model");
   });
 
   it("kilo-routed agent: `kilo run` with -m before the trailing prompt and --agent <id>", () => {
@@ -525,13 +586,17 @@ describe("planDispatch — plan integration (T10b)", () => {
       "language: en\nmodel_preset: codex\nagents:\n  backend:\n    model: openai/gpt-5.4\n    effort: low\n",
     );
 
-    planDispatch("backend", "codex", minimalVendorConfig, "-p", "hi", {
-      CODEX_CI: "1",
-    });
+    const { invocation } = planDispatch(
+      "backend",
+      "codex",
+      minimalVendorConfig,
+      "-p",
+      "hi",
+      { CODEX_CI: "1" },
+    );
 
-    const toml = readFileSync(join(tempDir, ".codex", "config.toml"), "utf-8");
     // Must reflect oma-config.yaml agents override effort "low", not preset default "high".
-    expect(toml).toContain('model_reasoning_effort = "low"');
+    expect(invocation.args).toContain('model_reasoning_effort="low"');
   });
 
   it("session.quota_cap in oma-config.yaml does not block planDispatch itself", () => {

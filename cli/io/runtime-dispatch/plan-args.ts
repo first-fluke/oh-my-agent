@@ -66,22 +66,27 @@ export function agyModelForEffort(
  * Returns args to splice into a subprocess invocation after the subcommand.
  *
  * Vendor translation:
- * - codex:  -m {cliModel}  (effort → project TOML, not CLI args)
+ * - codex:  -m {cliModel}  + `-c model_reasoning_effort="…"` for this launch only
  * - claude: --model {cliModel}
  * - qwen:   -m {cliModel}  + optional --thinking / --no-thinking flag
- * - cursor: [] (model flag injected before trailing prompt by injectCursorModelBeforeTrailingPrompt)
+ * - cursor, kiro: [] (injectModelBeforeTrailingPrompt puts the model flag before the prompt)
+ * - kimi:   -m {cliModel}
  * - antigravity: --model {display ID}; the ACP driver maps it to the session
  *                model id. Effort rides on the model's parenthesised tier —
  *                see agyModelForEffort.
  */
 export function buildAgentPlanArgs(plan: AgentPlan): string[] {
-  if (!plan.cliModel) return [];
   const args: string[] = [];
+  // Never written to .codex/config.toml: the user's own sessions read that file.
+  if (plan.cli === "codex" && plan.effort) {
+    args.push("-c", `model_reasoning_effort="${plan.effort}"`);
+  }
+  if (!plan.cliModel) return args;
 
   switch (plan.cli) {
-    case "codex": {
+    case "codex":
+    case "kimi": {
       args.push("-m", plan.cliModel);
-      // effort is written to .codex/config.toml by setCodexProjectReasoningEffort
       break;
     }
     case "qoder":
@@ -96,9 +101,10 @@ export function buildAgentPlanArgs(plan: AgentPlan): string[] {
       if (thinkingFlag) args.push(thinkingFlag);
       break;
     }
+    case "kiro":
     case "cursor": {
       // Model flag is injected before the trailing prompt positional argument
-      // by injectCursorModelBeforeTrailingPrompt in runtime-dispatch.ts.
+      // by injectModelBeforeTrailingPrompt in runtime-dispatch.ts.
       // buildAgentPlanArgs must return [] here to avoid duplicating --model.
       break;
     }

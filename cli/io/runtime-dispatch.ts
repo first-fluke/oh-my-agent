@@ -1,7 +1,6 @@
 import { isOpencodeFamily } from "../constants/opencode-family.js";
 import type { VendorConfig } from "../platform/agent-config.js";
 import { wrapAgyInvocationForAcp } from "./runtime-dispatch/agy-acp.js";
-import { persistCodexEffortToToml } from "./runtime-dispatch/codex-effort.js";
 import { ConfigError } from "./runtime-dispatch/config-error.js";
 import {
   detectRuntimeVendor,
@@ -77,7 +76,7 @@ function applyPlanArgs(invocation: Invocation, plan: AgentPlan): Invocation {
 /**
  * Inject `{modelFlag} {cliModel}` immediately before the trailing positional
  * prompt argument. Used by vendors whose prompt is a trailing positional
- * (cursor: `--model`; opencode: `-m`), where appending the model flag after the
+ * (cursor, kiro: `--model`; opencode: `-m`), where appending the model flag after the
  * prompt would let a variadic positional swallow it.
  */
 function injectModelBeforeTrailingPrompt(
@@ -140,8 +139,9 @@ function applyResolvedPlan(
   plan: AgentPlan | null,
   targetVendor: string,
 ): Invocation {
-  if (!plan?.cliModel) return invocation;
-  if (targetVendor === "cursor") {
+  if (!plan) return invocation;
+  if (!plan.cliModel) return applyPlanArgs(invocation, plan);
+  if (targetVendor === "cursor" || targetVendor === "kiro") {
     return injectModelBeforeTrailingPrompt(
       invocation,
       "--model",
@@ -300,10 +300,6 @@ export function planDispatch(
   const effectiveVendorConfig =
     explicitModelConfig ??
     (activePlan ? vendorConfigWithoutModel(vendorConfig) : vendorConfig);
-
-  if (activePlan?.cli === "codex" && activePlan.effort !== undefined) {
-    persistCodexEffortToToml(process.cwd(), activePlan.effort);
-  }
 
   // Shared tail for every dispatch path: apply the resolved per-agent plan flags
   // (vendor-aware) and assemble the DispatchPlan result.
