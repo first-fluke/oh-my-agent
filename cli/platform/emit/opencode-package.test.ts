@@ -2,7 +2,6 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { STANDALONE_HOOK_SCRIPTS } from "../../constants/standalone-hooks.js";
 import {
   OPENCODE_BRIDGE_SOURCE,
   OPENCODE_PACKAGE_ENTRY_SOURCE,
@@ -29,7 +28,7 @@ afterEach(() => {
 });
 
 describe("emitOpencodePackage", () => {
-  it("emits the SSOT bridge, one handler entry per standalone script and the filter script", () => {
+  it("emits the SSOT bridge, its entry and the filter script", () => {
     const output = join(scratch(), "opencode-package");
     const report = emitOpencodePackage(REPO_ROOT, output);
 
@@ -40,18 +39,10 @@ describe("emitOpencodePackage", () => {
     expect(readFileSync(join(output, "index.ts"), "utf-8")).toBe(
       readFileSync(join(REPO_ROOT, OPENCODE_PACKAGE_ENTRY_SOURCE), "utf-8"),
     );
-    for (const script of Object.keys(STANDALONE_HOOK_SCRIPTS)) {
-      const entry = readFileSync(join(output, script), "utf-8");
-      expect(entry, script).toContain('"--vendor", "opencode"');
-      expect(entry, script).toContain(`"--script", ${JSON.stringify(script)}`);
-      // Dispatch goes through the installed CLI and must not fail closed.
-      expect(entry, script).toContain("standalone dispatch unavailable");
-    }
     expect(existsSync(join(output, "filter-test-output.sh"))).toBe(true);
     expect(report.files).toEqual([
       "index.ts",
       "oma.ts",
-      ...Object.keys(STANDALONE_HOOK_SCRIPTS),
       "filter-test-output.sh",
       "README.md",
     ]);
@@ -81,7 +72,6 @@ describe("emitOpencodePackage", () => {
     expect(manifest.files).toEqual([
       "index.ts",
       "oma.ts",
-      ...Object.keys(STANDALONE_HOOK_SCRIPTS),
       "filter-test-output.sh",
       "README.md",
     ]);
@@ -131,13 +121,9 @@ describe("emitOpencodePackage", () => {
     cpSync(fixture, source, { recursive: true });
     const output = join(root, "opencode-package");
     const report = emitOpencodePackage(source, output);
-    // Handler entries are generated from the CLI constants, not copied, so
-    // they are present even without an SSOT hooks tree; the bridge and the
-    // filter script are not.
     expect(report.files).not.toContain("oma.ts");
     expect(report.files).not.toContain("index.ts");
     expect(report.files).not.toContain("filter-test-output.sh");
-    expect(existsSync(join(output, "keyword-detector.ts"))).toBe(true);
     expect(JSON.parse(readFileSync(report.manifestPath, "utf-8")).version).toBe(
       "0.0.1",
     );

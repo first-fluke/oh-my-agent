@@ -1088,9 +1088,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Opção | Obrigatório | Descrição |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Sim | Identidade do vendor. Um de: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` ou `qwen`. (O vendor `pi` **não** é válido aqui: ele usa o bridge `installPiExtension` em processo em vez de `oma hook run`.) |
+| `--vendor <v>` | Sim | Identidade do vendor. Um de: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` ou `qwen`. |
 | `--event <e>` | Sim | Nome do evento de hook nativo registrado nas configurações do vendor (por exemplo, `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Não | Nome de ferramenta ou matcher opcional repassado pelo registro do hook (por exemplo, `Bash`) |
+| `--raw` | Não | Imprime o resultado dos handlers como JSON. É usado pelas bridges em processo; `--vendor` também aceita `pi`, `opencode` e `kilo` nesse caso |
 
 **Contrato de stdin / stdout:**
 - **stdin**: payload JSON nativo do vendor (o mesmo objeto que o vendor repassa aos processos de hook).
@@ -1133,7 +1134,6 @@ Uma saída stdout vazia significa que a cadeia não fez nada para esse evento. U
 
 **Notas de escopo:**
 - As entradas `statusLine`/hud não passam por `oma hook run` (a exibição no caminho crítico continua em um caminho `bun` direto).
-- O vendor pi usa seu bridge em processo `installPiExtension`, e não `oma hook run`.
 - Quando uma instalação de projeto e uma global registram o mesmo evento, a global não faz nada em `oma hook run`; os hooks do projeto cuidam dele.
 
 Consulte `cli/commands/hook/command.ts` para a implementação do roteador e `cli/commands/hook/probe/` para a matriz de compatibilidade por vendor.

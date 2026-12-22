@@ -1074,9 +1074,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | 플래그 | 필수 | 설명 |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | 예 | 벤더 식별자: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` 중 하나입니다. (`pi` 벤더는 여기서 **유효하지 않습니다**. `oma hook run` 대신 인프로세스 `installPiExtension` 브릿지를 씁니다.) |
+| `--vendor <v>` | 예 | 벤더 식별자: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, `qwen` 중 하나입니다. |
 | `--event <e>` | 예 | 벤더 설정에 등록된 네이티브 훅 이벤트 이름(예: `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | 아니요 | 훅 등록에서 넘어온 선택적 도구 이름이나 매처(예: `Bash`) |
+| `--raw` | 아니요 | 핸들러 결과를 JSON으로 출력합니다. 인프로세스 브릿지가 쓰며, 이때 `--vendor`에 `pi`, `opencode`, `kilo`도 쓸 수 있습니다 |
 
 **stdin / stdout 계약:**
 - **stdin**: 벤더 네이티브 JSON 페이로드(벤더가 훅 프로세스에 넘기는 것과 같은 객체).
@@ -1119,7 +1120,6 @@ stdout이 비어 있으면 해당 이벤트에서 체인이 아무 일도 하지
 
 **범위 참고:**
 - `statusLine`과 hud 항목은 `oma hook run`을 거치지 않습니다(자주 호출되는 표시 경로는 `bun`을 직접 호출합니다).
-- pi 벤더는 `oma hook run`이 아니라 인프로세스 `installPiExtension` 브릿지를 씁니다.
 - 프로젝트 설치와 전역 설치가 같은 이벤트를 등록하면 전역 쪽은 `oma hook run`에서 아무것도 하지 않고, 프로젝트 훅이 처리합니다.
 
 라우터 구현은 `cli/commands/hook/command.ts`를, 벤더별 호환성 매트릭스는 `cli/commands/hook/probe/`를 참고하세요.

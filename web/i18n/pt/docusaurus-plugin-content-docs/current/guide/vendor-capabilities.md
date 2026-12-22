@@ -95,13 +95,13 @@ Este formato foi conferido contra a documentação do pacote Pi 0.78.1 instalado
 
 ## Pacote de plugin do OpenCode e do Kilo Code
 
-`oma link` instala a bridge de hooks da família opencode por projeto: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` para o Kilo) mais as entradas de handler que ela inicia, registradas em `plugin` no `opencode.json` / `kilo.json`. A mesma bridge também é emitida como pacote de plugin npm, para que um projeto (ou uma configuração global) possa carregá-la sem uma instalação por projeto:
+`oma link` instala a bridge de hooks da família opencode por projeto: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` para o Kilo), registrada em `plugin` no `opencode.json` / `kilo.json`. A mesma bridge também é emitida como pacote de plugin npm, para que um projeto (ou uma configuração global) possa carregá-la sem uma instalação por projeto:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-A saída padrão é `opencode-package/` (o único pacote emitido que permanece commitado, para que um clone possa carregá-lo como plugin de diretório); `--output-dir <base>` a grava em `<base>/opencode-package/`. O pacote (`oh-my-agent-opencode`) contém a bridge da SSOT sem alterações (`oma.ts`), uma entrada de pacote (`index.ts`, o `main`/`exports`), uma entrada de handler gerada por script de hook independente (cada uma executa `oma hook script --vendor opencode --script <name>`), `filter-test-output.sh` e um README. Ele não tem dependências; a CLI `oma` precisa estar no PATH e o `bun` precisa estar instalado, e todo hook falha aberto quando um dos dois falta.
+A saída padrão é `opencode-package/` (o único pacote emitido que permanece commitado, para que um clone possa carregá-lo como plugin de diretório); `--output-dir <base>` a grava em `<base>/opencode-package/`. O pacote (`oh-my-agent-opencode`) contém a bridge da SSOT sem alterações (`oma.ts`), uma entrada de pacote (`index.ts`, o `main`/`exports`), `filter-test-output.sh` e um README. Ele não tem dependências; a CLI `oma` precisa estar no PATH, e todo hook falha aberto quando ela falta.
 
 Os dois hosts carregam plugins de pacote por contratos diferentes, e a entrada atende os dois a partir de um único export padrão: o OpenCode 2.x lê `{ id, setup(ctx) }` e `setup` registra `ctx.session.hook("prompt" | "context" | "experimental.idle")` e `ctx.tool.hook("execute.before")`, cada um adaptado para os handlers `chat.message`, `experimental.chat.system.transform`, `session.idle` e `tool.execute.before` da bridge; o Kilo Code e o OpenCode 1.18.29+ exigem um objeto com `server()`, que é a própria bridge. A lógica dos handlers não é duplicada.
 

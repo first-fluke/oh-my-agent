@@ -11,25 +11,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { projectIdentity } from "../../.agents/hooks/core/session-storage.ts";
 import {
   emitEvent as appendEvent,
   readEvents,
 } from "../../.agents/hooks/core/state-core.ts";
-import {
-  STANDALONE_HOOK_SCRIPTS,
-  type StandaloneHookVendor,
-} from "../constants/standalone-hooks.js";
-import {
-  installOpencodePlugin,
-  OPENCODE_PLUGIN_DIR,
-} from "../platform/opencode-plugin-composer.js";
-import {
-  installPiExtension,
-  PI_EXTENSION_DIR,
-} from "../platform/pi-extension-composer.js";
+import type { StandaloneHookVendor } from "../constants/standalone-hooks.js";
 import { retryObservePath } from "../state/memory-retry-queue.js";
 import { installAntigravityHud } from "../vendors/antigravity/hud.js";
 
@@ -92,31 +81,19 @@ describe("installed standalone semantic delivery", () => {
     );
   }
 
-  function install(vendor: StandaloneHookVendor): string {
-    if (vendor === "pi") {
-      installPiExtension(REPO_ROOT, root);
-      return join(root, PI_EXTENSION_DIR);
-    }
-    if (vendor === "opencode") {
-      installOpencodePlugin(REPO_ROOT, root);
-      return join(root, OPENCODE_PLUGIN_DIR);
-    }
-    if (vendor === "kilo") {
-      installOpencodePlugin(REPO_ROOT, root, "kilo");
-      return join(root, ".kilo", "plugins", "oma");
+  /** The command that vendor's Stop hook runs. */
+  function install(vendor: StandaloneHookVendor): string[] {
+    if (vendor !== "antigravity") {
+      const args = ["hook", "run", "--vendor", vendor, "--event", "Stop"];
+      return [cliLauncher, ...args, "--raw"];
     }
     cpSync(CORE, join(root, ".agents/hooks/core"), { recursive: true });
-    mkdirSync(join(root, ".agents/hooks/variants"), { recursive: true });
-    cpSync(
-      join(REPO_ROOT, ".agents/hooks/variants/antigravity.json"),
-      join(root, ".agents/hooks/variants/antigravity.json"),
-    );
     const agy = join(root, "home/.gemini/antigravity-cli");
     mkdirSync(agy, { recursive: true });
     if (!installAntigravityHud(root).installed) {
       throw new Error("installAntigravityHud did not install the hooks");
     }
-    return join(agy, "hooks");
+    return ["bun", join(agy, "hooks/persistent-mode.ts")];
   }
 
   function seedEnding() {
@@ -138,8 +115,7 @@ describe("installed standalone semantic delivery", () => {
   }
 
   function invoke(
-    hooks: string,
-    script = "persistent-mode.ts",
+    [command = "", ...args]: string[],
     cwd = root,
     payload: Record<string, unknown> = {
       cwd: root,
@@ -147,7 +123,7 @@ describe("installed standalone semantic delivery", () => {
       hook_event_name: "Stop",
     },
   ) {
-    const result = spawnSync("bun", [join(hooks, script)], {
+    const result = spawnSync(command, args, {
       cwd,
       env: process.env,
       input: JSON.stringify(payload),
@@ -263,7 +239,7 @@ describe("installed standalone semantic delivery", () => {
     );
   });
 
-  it("uses the payload project when the wrapper starts in another directory", {
+  it("uses the payload project when the hook starts in another directory", {
     skip: !execsShebangLauncher,
   }, () => {
     configure("agentmemory");
@@ -271,7 +247,7 @@ describe("installed standalone semantic delivery", () => {
     const elsewhere = join(root, "elsewhere");
     mkdirSync(elsewhere);
     seedEnding();
-    const stop = invoke(hooks, "persistent-mode.ts", elsewhere);
+    const stop = invoke(hooks, elsewhere);
     expect(exitOf(stop), stop.stderr).toEqual(CLEAN_EXIT);
     expect(
       readEvents(root, sid).filter((event) => event.kind === "session.ended"),
@@ -292,7 +268,8 @@ describe("installed standalone semantic delivery", () => {
       join(root, ".agents/oma-config.yaml"),
       "providers:\n  semantic_memory: none\nrefactor_guard:\n  enabled: true\n  max_lines: 500\n",
     );
-    const hooks = install("antigravity");
+    const [, persistent = ""] = install("antigravity");
+    const guard = ["bun", join(dirname(persistent), "refactor-guard.ts")];
     mkdirSync(join(root, "src"));
     spawnSync("git", ["init", "-q", root]);
     writeFileSync(
@@ -300,7 +277,7 @@ describe("installed standalone semantic delivery", () => {
       Array(600).fill("const x = 1;").join("\n"),
     );
     const payload = { conversationId: vendorSid, workspacePaths: [root] };
-    const stopped = invoke(hooks, "refactor-guard.ts", root, payload);
+    const stopped = invoke(guard, root, payload);
     expect(exitOf(stopped), stopped.stderr).toEqual(CLEAN_EXIT);
     expect(JSON.parse(stopped.stdout)).toMatchObject({
       decision: "continue",
@@ -334,9 +311,9 @@ describe("installed standalone semantic delivery", () => {
     expect(existsSync(retryObservePath(root))).toBe(false);
   });
 
-  it("missing CLI fails open without executing the old copied handler", () => {
+  it("missing CLI fails open", () => {
     configure("agentmemory");
-    const hooks = install("pi");
+    const hooks = install("antigravity");
     seedEnding();
     vi.stubEnv("OMA_BIN", join(root, "missing-cli"));
     const result = invoke(hooks);
@@ -349,25 +326,5 @@ describe("installed standalone semantic delivery", () => {
     expect(existsSync(join(root, ".agents/state/retry/observe.jsonl"))).toBe(
       false,
     );
-  });
-
-  it("installs wrappers idempotently and preserves user-modified entries", () => {
-    configure("none");
-    const hooks = install("pi");
-    const path = join(hooks, "persistent-mode.ts");
-    const wrapper = readFileSync(path, "utf8");
-    install("pi");
-    expect(readFileSync(path, "utf8")).toBe(wrapper);
-    writeFileSync(path, "// user customization\n");
-    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
-    install("pi");
-    expect(readFileSync(path, "utf8")).toBe("// user customization\n");
-    expect(warning).toHaveBeenCalled();
-    warning.mockRestore();
-    expect(
-      Object.keys(STANDALONE_HOOK_SCRIPTS).every((script) =>
-        existsSync(join(hooks, script)),
-      ),
-    ).toBe(true);
   });
 });

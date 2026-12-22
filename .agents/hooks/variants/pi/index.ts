@@ -2,17 +2,12 @@
  * oh-my-agent — pi (Earendil pi-coding-agent) hook bridge.
  *
  * SSOT source. At install time `installPiExtension` copies this file to
- * `.pi/extensions/oma/index.ts` alongside the core hook scripts. pi
- * auto-discovers it as a directory extension (`.pi/extensions/*​/index.ts`).
+ * `.pi/extensions/oma/index.ts`, where pi auto-discovers it as a directory
+ * extension.
  *
- * Why a bridge instead of a `variants/*.json` entry: pi does NOT register
- * settings-file hooks like the other vendors. It loads in-process TS
- * extensions and dispatches `pi.on(event, handler)`. So rather than the
- * generic `installHooksFromVariant` path (events → settings file → `bun
- * <script>` subprocess), pi gets this thin shim that maps pi lifecycle events
- * onto oma's existing, vendor-agnostic core scripts via subprocess. All
- * matching logic stays in the core scripts; the per-vendor output dialect for
- * `"pi"` lives in `hook-output.ts`.
+ * pi has no settings-file hooks: it loads in-process extensions and dispatches
+ * `pi.on(event, handler)`. This bridge passes each event to
+ * `oma hook run --raw` and applies the result.
  *
  * Event mapping (see README.md):
  *   before_agent_start  ← UserPromptSubmit  (keyword-detector + skill-injector)
@@ -27,8 +22,7 @@
  *
  * persistent-mode: `agent_settled` fires once a run has fully settled (no
  * pending retry / compaction / queued continuation) — the pi analog of a Stop
- * hook. The bridge spawns `persistent-mode.ts` there; if it returns a `block`
- * decision, the bridge re-enters the loop with the reinforcement text via
+ * hook. If persistent-mode returns a `block` there, the bridge re-enters the loop with the reinforcement text via
  * `pi.sendUserMessage` (which always triggers a fresh turn). This event was
  * added after pi 0.78.1, so its registration is capability-guarded: on older
  * pi builds the handler is simply never emitted and persistent workflows
@@ -36,47 +30,48 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
-/**
- * persistent-mode may run a goal stop gate (25s cap in persistent-mode.ts).
- * Its budget matches the variant Stop handler timeout (30s) so this bridge
- * never kills the hook mid-gate — the other core scripts keep 5s.
- */
-const PERSISTENT_MODE_TIMEOUT_MS = 30_000;
-
-/** scm-guard may run declared merge invariants (20s budget in scm-guard.ts). */
-const SCM_GUARD_TIMEOUT_MS = 30_000;
-
-/** Absolute path to a core script copied next to this bridge at install time. */
-function corePath(script: string): string {
-  return fileURLToPath(new URL(`./${script}`, import.meta.url));
+/** The result of an oma hook event; `type` says which fields are set. */
+interface HookResult {
+  type?: "context" | "mutate" | "block";
+  additionalContext?: string;
+  updatedInput?: { command?: string };
+  reason?: string;
 }
 
+/** Bound to the global OMA home by a global install. */
+const OMA_HOME = "" as string;
+
 /**
- * Run an oma core hook script as a subprocess: feed it JSON on stdin, parse
- * its JSON stdout. Fail-open (returns null) on any error — a broken hook must
- * never block the agent. Spawns with `cwd` = pi's working directory so the
- * core scripts resolve the project (git) root the same way they do for every
- * other vendor.
+ * Run one event through the installed CLI. Null when no handler has anything
+ * to say, and on any failure: a broken hook must never block the agent. The
+ * time limit covers the handlers' own (25s for a stop gate, 20s for a merge
+ * check), so oma stops a slow one and not this bridge.
  */
-function runCore(
-  script: string,
+function omaHook(
+  event: string,
   payload: Record<string, unknown>,
-  timeoutMs = 5000,
-): Record<string, unknown> | null {
+  cwd: string,
+): HookResult | null {
   try {
-    const res = spawnSync("bun", [corePath(script)], {
-      input: JSON.stringify(payload),
-      cwd: process.cwd(),
-      encoding: "utf-8",
-      timeout: timeoutMs,
-      env: process.env,
-    });
-    const out = (res.stdout ?? "").trim();
-    if (!out) return null;
-    return JSON.parse(out) as Record<string, unknown>;
+    const bin = process.env.OMA_BIN || "oma";
+    const { stdout } = spawnSync(
+      bin,
+      ["hook", "run", "--vendor", "pi", "--event", event, "--raw"],
+      {
+        input: JSON.stringify({ ...payload, cwd }),
+        cwd,
+        encoding: "utf-8",
+        timeout: ["PreToolUse", "Stop"].includes(event) ? 40_000 : 15_000,
+        maxBuffer: 4 * 1024 * 1024,
+        env: { ...process.env, ...(OMA_HOME && { OMA_HOME }) },
+        // A bare name on Windows resolves to `oma.cmd` only through the shell;
+        // the arguments are fixed literals.
+        shell: process.platform === "win32" && !/[\\/]/.test(bin),
+      },
+    );
+    return stdout ? (JSON.parse(stdout) as HookResult) : null;
   } catch {
     return null;
   }
@@ -85,9 +80,7 @@ function runCore(
 // Dedup: pi auto-discovers extensions from BOTH `~/.pi/agent/extensions/`
 // (global) and `.pi/extensions/` (project). When oma is installed in both
 // global and project mode, this module loads twice in the SAME pi process —
-// a single globalThis guard registers handlers exactly once. (The shell
-// HOOK_DEDUP_PREAMBLE other vendors use does not apply here: pi loads
-// extensions in-process, not as shell-wrapped subprocesses.)
+// a single globalThis guard registers handlers exactly once.
 const guard = globalThis as { __OMA_PI_EXT_REGISTERED?: boolean };
 
 // Prefix that persistent-mode.ts prepends to every reinforcement reason (see
@@ -102,7 +95,7 @@ const REENTRY_SENTINEL = "[OMA PERSISTENT MODE:";
 // state file (5-reinforcement + staleness cap) is the primary terminator; this
 // only defends against a pathological state file that never exhausts.
 //
-// Env-overridable for tests: each re-entry spawns a real core-script
+// Env-overridable for tests: each re-entry spawns a real oma
 // subprocess (spawnSync), so proving the cap at 50 costs 55 sequential
 // spawns — enough to blow the test timeout on a loaded machine. Tests lower
 // the cap instead of paying for it.
@@ -141,30 +134,17 @@ export default function omaHooks(pi: ExtensionAPI): void {
     reentryCount = 0;
 
     const sessionId = sessionIdOf(ctx);
-    const payload = {
-      prompt: event.prompt ?? "",
-      cwd: process.cwd(),
-      hook_event_name: "UserPromptSubmit",
-      // Thread the session id so keyword-detector's activateMode persists the
-      // workflow state file (it refuses to write under an unknown session).
-      ...(sessionId ? { sessionId } : {}),
-    };
-
-    // Order matches the Claude chain: keyword-detector first (it may activate
-    // a persistent workflow), then skill-injector (it skips when one is
-    // already active for the session).
-    const parts: string[] = [];
-    const kd = runCore("keyword-detector.ts", payload);
-    if (kd && typeof kd.additionalContext === "string") {
-      parts.push(kd.additionalContext);
-    }
-    const si = runCore("skill-injector.ts", payload);
-    if (si && typeof si.additionalContext === "string") {
-      parts.push(si.additionalContext);
-    }
-
-    if (parts.length === 0) return undefined;
-    return { systemPrompt: `${event.systemPrompt}\n\n${parts.join("\n\n")}` };
+    const context = omaHook(
+      "UserPromptSubmit",
+      {
+        prompt: event.prompt ?? "",
+        // Without a session id keyword-detector refuses to persist a workflow.
+        ...(sessionId ? { sessionId } : {}),
+      },
+      process.cwd(),
+    )?.additionalContext;
+    if (!context) return undefined;
+    return { systemPrompt: `${event.systemPrompt}\n\n${context}` };
   });
 
   // tool_call ← PreToolUse (Bash). scm-guard first: it denies `git add` of
@@ -178,37 +158,18 @@ export default function omaHooks(pi: ExtensionAPI): void {
     const command = input?.command;
     if (!command) return undefined;
 
-    const sg = runCore(
-      "scm-guard.ts",
-      {
-        tool_name: "Bash",
-        tool_input: { command },
-        cwd: process.cwd(),
-        hook_event_name: "PreToolUse",
-      },
-      SCM_GUARD_TIMEOUT_MS,
+    const result = omaHook(
+      "PreToolUse",
+      { tool_name: "Bash", tool_input: { command } },
+      process.cwd(),
     );
-    // The core script emits the claude dialect
-    // (`hookSpecificOutput.permissionDecision: "deny"`).
-    const hso = sg?.hookSpecificOutput as
-      | { permissionDecision?: string; permissionDecisionReason?: string }
-      | undefined;
-    if (hso?.permissionDecision === "deny") {
+    if (result?.type === "block") {
       return {
         block: true,
-        reason: hso.permissionDecisionReason ?? "Blocked by oma scm-guard.",
+        reason: result.reason ?? "Blocked by oma scm-guard.",
       };
     }
-
-    const tf = runCore("test-filter.ts", {
-      tool_name: "Bash",
-      tool_input: { command },
-      cwd: process.cwd(),
-      hook_event_name: "PreToolUse",
-    });
-
-    const updated = (tf?.updatedInput as { command?: string } | undefined)
-      ?.command;
+    const updated = result?.updatedInput?.command;
     if (updated && input) input.command = updated;
     return undefined;
   });
@@ -229,13 +190,15 @@ export default function omaHooks(pi: ExtensionAPI): void {
           return undefined;
         }
         const sessionId = sessionIdOf(ctx);
-        runCore("skill-route.ts", {
-          tool_name: event.toolName,
-          tool_input: input,
-          cwd: process.cwd(),
-          hook_event_name: "PostToolUse",
-          ...(sessionId ? { sessionId } : {}),
-        });
+        omaHook(
+          "PostToolUse",
+          {
+            tool_name: event.toolName,
+            tool_input: input,
+            ...(sessionId ? { sessionId } : {}),
+          },
+          process.cwd(),
+        );
       } catch {
         // Observation only: never fail a tool result.
       }
@@ -246,7 +209,7 @@ export default function omaHooks(pi: ExtensionAPI): void {
   }
 
   // agent_settled ← Stop. Persistent-mode re-entry: after a run fully settles,
-  // ask persistent-mode.ts whether a workflow is still active; if so, re-enter
+  // ask oma whether a workflow is still active; if so, re-enter
   // the loop with its reinforcement text. Capability-guarded — pi builds before
   // this event existed never emit it, so this is a no-op there (workflows then
   // degrade to next-user-turn re-injection, the historical behavior).
@@ -260,25 +223,15 @@ export default function omaHooks(pi: ExtensionAPI): void {
         if (typeof pi.sendUserMessage !== "function") return undefined;
 
         const sessionId = sessionIdOf(ctx);
-        const pm = runCore(
-          "persistent-mode.ts",
-          {
-            cwd: process.cwd(),
-            hook_event_name: "Stop",
-            ...(sessionId ? { sessionId } : {}),
-          },
-          PERSISTENT_MODE_TIMEOUT_MS,
+        const result = omaHook(
+          "Stop",
+          sessionId ? { sessionId } : {},
+          process.cwd(),
         );
-
-        // persistent-mode classifies this subprocess as a generic vendor, so
-        // the decision arrives as `{ decision: "block" }`; also accept pi's
-        // native `{ block: true }` dialect for forward-compat.
-        const blocked = pm?.decision === "block" || pm?.block === true;
-        const reason = typeof pm?.reason === "string" ? pm.reason : undefined;
-        if (!blocked || !reason) return undefined;
+        if (result?.type !== "block" || !result.reason) return undefined;
 
         reentryCount += 1;
-        void pi.sendUserMessage(reason);
+        void pi.sendUserMessage(result.reason);
       } catch {
         // Best-effort: a broken persistent-mode must never wedge pi.
       }

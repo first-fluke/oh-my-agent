@@ -1117,9 +1117,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flag | Erforderlich | Beschreibung |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Ja | Vendor-Identität. Einer von: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` oder `qwen`. (Der Vendor `pi` ist hier **nicht** gültig — er verwendet die In-Process-Bridge `installPiExtension` statt `oma hook run`.) |
+| `--vendor <v>` | Ja | Vendor-Identität. Einer von: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` oder `qwen`. |
 | `--event <e>` | Ja | Nativer Hook-Eventname, wie er in den Vendor-Einstellungen registriert ist (z. B. `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Nein | Optionaler Toolname oder Matcher, der aus der Hook-Registrierung weitergereicht wird (z. B. `Bash`) |
+| `--raw` | Nein | Gibt das Ergebnis der Handler als JSON aus. Die In-Process-Bridges verwenden es; `--vendor` akzeptiert dann auch `pi`, `opencode` und `kilo` |
 
 **Stdin-/Stdout-Vertrag:**
 - **stdin**: Vendor-nativer JSON-Payload (dasselbe Objekt, das der Vendor an Hook-Prozesse übergibt).
@@ -1162,7 +1163,6 @@ Leere stdout-Ausgabe bedeutet, dass die Kette für dieses Event einen No-op erze
 
 **Hinweise zum Geltungsbereich:**
 - `statusLine`-/Hud-Einträge werden nicht über `oma hook run` geleitet (die Anzeige im Hot Path bleibt auf einem direkten `bun`-Pfad).
-- Der pi-Vendor verwendet seine In-Process-Bridge `installPiExtension`, nicht `oma hook run`.
 - Registrieren sowohl eine Projekt- als auch eine globale Installation ein Event, tut die globale in `oma hook run` nichts; die Projekt-Hooks übernehmen es.
 
 Siehe `cli/commands/hook/command.ts` für die Router-Implementierung und `cli/commands/hook/probe/` für die Vendor-Kompatibilitätsmatrix.

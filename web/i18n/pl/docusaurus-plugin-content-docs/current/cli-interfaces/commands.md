@@ -1120,9 +1120,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flaga | Wymagane | Opis |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Tak | Tożsamość dostawcy. Jedna z wartości: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` lub `qwen`. (Dostawca `pi` jest tutaj **nieprawidłowy** — używa mostu `installPiExtension` w procesie zamiast `oma hook run`.) |
+| `--vendor <v>` | Tak | Tożsamość dostawcy. Jedna z wartości: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` lub `qwen`. |
 | `--event <e>` | Tak | Natywna nazwa zdarzenia hooka zarejestrowana w ustawieniach dostawcy (np. `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Nie | Opcjonalna nazwa narzędzia / matcher przekazany z rejestracji hooka (np. `Bash`) |
+| `--raw` | Nie | Wypisuje wynik handlerów jako JSON. Używają tego mostki w procesie; `--vendor` przyjmuje wtedy także `pi`, `opencode` i `kilo` |
 
 **Kontrakt stdin / stdout:**
 - **stdin**: natywny dla dostawcy ładunek JSON (ten sam obiekt, który dostawca przekazuje procesom hooka).
@@ -1165,7 +1166,6 @@ Pusty stdout oznacza, że łańcuch nie wykonał działania dla tego zdarzenia. 
 
 **Uwagi dotyczące zakresu:**
 - Wpisy `statusLine`/hud nie przechodzą przez `oma hook run` (wyświetlanie na szybkiej ścieżce pozostaje na bezpośredniej ścieżce `bun`).
-- Dostawca pi używa mostu `installPiExtension` w procesie, a nie `oma hook run`.
 - Gdy to samo zdarzenie rejestruje instalacja projektowa i globalna, globalna nic nie robi w `oma hook run`; obsługują je hooki projektu.
 
 Implementację routera znajdziesz w `cli/commands/hook/command.ts`, a macierz zgodności dostawców w `cli/commands/hook/probe/`.

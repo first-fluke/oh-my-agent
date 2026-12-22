@@ -254,7 +254,7 @@ Claude Code で実行すると、oh-my-agent はステータスバーに `[OMA]`
 - 色分けされたコンテキスト使用率（緑 < 70%、黄 70〜85%、赤 > 85%）
 - 永続ワークフローが実行中の場合は、その状態
 
-HUD は Claude Code の `statusLine` フック機能を使う `.claude/hooks/hud.ts` で動作します。
+HUD は Claude Code の `statusLine` フック機能を使う `.agents/hooks/core/hud.ts` で動作します。
 
 ---
 
@@ -279,7 +279,7 @@ oh-my-agent は Claude Code に限定されません。フック対応ベンダ�
 
 | ベンダー | フックの配送 | StatusLine |
 |--------|--------------|------------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts`（直接実行、変更なし） |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts`（直接実行、変更なし） |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | なし |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | `ui.statusLine` 経由の `bun` パス |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | なし |
@@ -288,8 +288,8 @@ oh-my-agent は Claude Code に限定されません。フック対応ベンダ�
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop`（`~/.kimi-code/config.toml` のグローバル専用 `[[hooks]]`） | なし |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | なし |
-| **OpenCode** | インプロセスブリッジ（`installOpencodePlugin`）。`oma hook run` は経由しません。 | なし |
-| **pi** | インプロセスブリッジ（`installPiExtension`）。`oma hook run` は経由しません。 | なし |
+| **OpenCode** | インプロセスブリッジ（`installOpencodePlugin`） → `oma hook run --raw` | なし |
+| **pi** | インプロセスブリッジ（`installPiExtension`） → `oma hook run --raw` | なし |
 
 `.agents/` ディレクトリが引き続き SSOT です。インストールは、選択したベンダーにスキル、ワークフロー、フック、エージェント定義をリンクまたは投影します。利用できる機能はベンダーによって異なります。同じベンダーのネイティブサブエージェントも、CLI で起動した異なるベンダーのエージェントも、同じソースを読みます。
 

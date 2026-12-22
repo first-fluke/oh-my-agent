@@ -13,6 +13,8 @@ import * as skillInjector from "../../../.agents/hooks/core/skill-injector.js";
 import * as skillRoute from "../../../.agents/hooks/core/skill-route.js";
 import * as stateBoundary from "../../../.agents/hooks/core/state-boundary.js";
 import * as testFilter from "../../../.agents/hooks/core/test-filter.js";
+import { isOpencodeFamily } from "../../constants/opencode-family.js";
+import type { StandaloneHookVendor } from "../../constants/standalone-hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
 import { withLifecycleHookEvents } from "../../platform/hooks-composer/lifecycle.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
@@ -119,8 +121,11 @@ interface ResolvedHandler {
   timeoutMs: number;
 }
 
-function resolveChain(vendor: Vendor, nativeEvent: string): ResolvedHandler[] {
-  const entry = loadVariant(vendor)?.events[nativeEvent] ?? [];
+function resolveChain(
+  events: HookVariant["events"] | undefined,
+  nativeEvent: string,
+): ResolvedHandler[] {
+  const entry = events?.[nativeEvent] ?? [];
   return (Array.isArray(entry) ? entry : [entry]).flatMap((e) => {
     const id = e.hook.replace(/\.ts$/, "");
     const run = HANDLER_REGISTRY[id];
@@ -138,7 +143,9 @@ export function dispatchedHandlerIds(
   vendor: string,
   nativeEvent: string,
 ): string[] {
-  return resolveChain(vendor as Vendor, nativeEvent).map(({ id }) => id);
+  return resolveChain(loadVariant(vendor as Vendor)?.events, nativeEvent).map(
+    ({ id }) => id,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -309,7 +316,7 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
         })
       : null;
 
-  const chain = resolveChain(vendor, nativeEvent);
+  const chain = resolveChain(loadVariant(vendor)?.events, nativeEvent);
   if (chain.length === 0 && !cliNotice) {
     return { output: "" };
   }
@@ -329,4 +336,51 @@ export async function runHookDispatch(req: HookRequest): Promise<HookResponse> {
     kind,
     kind === "post_tool" ? nativeEvent : promptHookEventName(nativeEvent),
   );
+}
+
+// ---------------------------------------------------------------------------
+// runBridgeHook — `oma hook run --raw`, for hosts that load oma in-process.
+// ---------------------------------------------------------------------------
+
+/** What the pi, OpenCode, Kilo and Command Code bridges run per event. */
+export const BRIDGE_EVENTS: HookVariant["events"] = {
+  SessionStart: [
+    { hook: "code-intelligence-primer.ts", timeout: 3 },
+    { hook: "state-boundary.ts", timeout: 5 },
+  ],
+  UserPromptSubmit: [
+    { hook: "keyword-detector.ts", timeout: 5 },
+    { hook: "skill-injector.ts", timeout: 3 },
+  ],
+  PreToolUse: [
+    { hook: "scm-guard.ts", timeout: 26 },
+    { hook: "test-filter.ts", timeout: 5 },
+  ],
+  PostToolUse: { hook: "skill-route.ts", timeout: 3 },
+  Stop: { hook: "persistent-mode.ts", timeout: 30 },
+};
+
+/** Run one bridge event; the output is the handler result itself, as JSON. */
+export async function runBridgeHook(
+  req: Omit<HookRequest, "vendor"> & { vendor: StandaloneHookVendor },
+): Promise<HookResponse> {
+  const { vendor, nativeEvent, rawStdin, cwd, sid } = req;
+  // OpenCode and Kilo are no hook vendors of their own; their payload is
+  // Claude-shaped.
+  const handlerVendor = isOpencodeFamily(vendor) ? "claude" : vendor;
+  const input = nativeEventToKind(handlerVendor, nativeEvent)
+    ? normalizeInput(handlerVendor, nativeEvent, rawStdin)
+    : null;
+  if (!input) return { output: "" };
+  const result = await runConfiguredHookChain(
+    resolveChain(BRIDGE_EVENTS, nativeEvent),
+    input,
+    {
+      vendor: handlerVendor,
+      ...(handlerVendor !== vendor ? { host: vendor } : {}),
+      cwd: resolveProjectRoot(input.cwd || cwd),
+      sid,
+    },
+  );
+  return { output: result ? JSON.stringify(result) : "" };
 }

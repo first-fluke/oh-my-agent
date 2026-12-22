@@ -231,10 +231,7 @@ your-project/
 ├── .claude/                           ← IDE Integration Layer
 │   ├── settings.json                  ← Hooks registration and permissions
 │   ├── hooks/                         ← Only the variant's runtime-required files (see below)
-│   │   ├── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
-│   │   └── oma/                       ← OMA-owned scripts this vendor needs at runtime
-│   │       ├── hud.ts                 ← [OMA] statusline indicator (bun path, not routed via oma hook)
-│   │       └── filter-test-output.sh  ← Test-output filter; in-process test-filter pipes Bash test commands through it
+│   │   └── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
 │   ├── skills/                        ← Symlinks → .agents/skills/
 │   │   ├── oma-frontend -> ../../.agents/skills/oma-frontend
 │   │   ├── oma-backend -> ../../.agents/skills/oma-backend
@@ -363,7 +360,7 @@ MCP 服务器配置，包括：
 
 **`oma-hook.sh`**：由 `oma link`、`oma install` 或 `oma update` 写入的生成包装脚本。每个供应商钩子事件都会通过此文件。运行时解析顺序为：`$OMA_BIN`（显式覆盖）→ `command -v oma`（PATH）→ `$HOME/.bun/bin` 和 `$HOME/.local/share/mise/shims` 等已知安装目录（GUI 启动的智能体会继承精简 PATH）→ `exit 0`（故障开放，绝不阻塞智能体）。脚本不会写入机器特定信息，因此所有开发者得到的文件都逐字节相同，可安全提交。它会原样传递 `"$@"`，因此 `--vendor`、`--event` 和 `--matcher` 参数会不变地传到 `oma hook run`。
 
-**`hud.ts`**：在状态栏中渲染 `[OMA]` 指示器，显示模型名称、上下文使用量（按绿/黄/红标色）和活动工作流状态。它直接注册在 `statusLine` 下（不经 `oma hook run`），以保留热路径的渲染延迟。仅当供应商变体注册 `statusLine` 或仅 HUD 事件时才会生成（例如 claude、antigravity 和 qwen）。它从自身安装路径推断供应商方言，因此每个供应商的副本都承担实际作用。
+**`hud.ts`**：在状态栏中渲染 `[OMA]` 指示器，显示模型名称、上下文使用量（按绿/黄/红标色）和活动工作流状态。它直接注册在 `statusLine` 下（不经 `oma hook run`），以保留热路径的渲染延迟。
 
 **`filter-test-output.sh`**：削减测试运行器噪声的 Shell 过滤器。进程内的 test-filter 处理器会把检测到的 Bash 测试命令重写为通过 `<hookDir>/oma/filter-test-output.sh`，因此每个注册 `test-filter.ts` 变体的供应商都会生成此文件（cursor 除外）。
 
@@ -394,47 +391,6 @@ MCP 服务器配置，包括：
 - `ko`/`ja`/`zh`/等：特定语言的措辞。
 
 所有区段始终加载；`.agents/oma-config.yaml` 中的 `language` 设置只控制响应语言。单词边界取决于关键词本身：ASCII 关键词匹配完整单词，含有非 ASCII 文本的关键词按子串匹配。
-
-#### 供应商生成：之前与之后 {#per-vendor-materialization-before--after}
-
-较旧的安装会把 `.agents/hooks/core/` 的**全部**文件（约 20 个）复制到每个供应商的钩子目录，虽然进程内调度使其中大部分成为无效文件：
-
-```text
-# BEFORE — every vendor hookDir (.claude/hooks, .codex/hooks, .cursor/hooks, …)
-hooks/
-├── oma-hook.sh            ← executed (event dispatch)
-├── hud.ts                 ← executed (statusLine)
-├── filter-test-output.sh  ← read (test-filter pipe target)
-├── keyword-detector.ts    ← dead copy (runs in-process via oma hook)
-├── persistent-mode.ts     ← dead copy
-├── skill-injector.ts      ← dead copy
-├── state-boundary.ts      ← dead copy
-├── test-filter.ts         ← dead copy
-├── code-intelligence-primer.ts ← dead copy
-├── triggers.json          ← dead copy (inlined into the oma binary)
-├── types.ts, constants.ts, fs-utils.ts, hook-output.ts,
-│   agentmemory-client.ts, agy-input.ts,
-│   inject-log.ts, state-emit.ts, state-marker.ts,
-│   vendor-renderer.ts     ← dead copies (handler-chain internals)
-└── …
-```
-
-现在，安装器从供应商的变体 JSON（`cli/platform/hooks-composer.ts` 中的 `requiredVariantScripts`）派生白名单，只生成该供应商实际执行或读取的文件。`oma-hook.sh` 保留在钩子目录根部，其他脚本放入其 `oma/` 子目录：
-
-<!-- oma-docs:ignore-start -->
-
-| 供应商 | 生成的文件 | 原因 |
-|---|---|---|
-| claude、qwen | `oma-hook.sh`、`oma/hud.ts`、`oma/filter-test-output.sh` | statusLine + test-filter |
-| codex、grok、kiro | `oma-hook.sh`、`oma/filter-test-output.sh` | test-filter，无 statusLine |
-| cursor | `oma-hook.sh` | 无 statusLine，无 test-filter |
-| commandcode | `oma-hook.sh` | 仅 Stop；Command Code 没有 prompt 事件，且 PreToolUse 无法重写输入（[钩子参考](https://commandcode.ai/docs/hooks/reference)） |
-| antigravity | 无（项目内）→ `hud.ts` + 核心钩子复制到 `~/.gemini/antigravity-cli/hooks/` | agy 只从 HOME 读取设置，并从 `.agents/hooks.json` 读取工作区钩子；后者直接运行 `.agents/hooks/core/` 中的处理器。项目 `.gemini/antigravity-cli/` 永远不会加载（`homeOnly` 变体标志） |
-| pi | `.agents/hooks/core/` 全部文件放在 `.pi/extensions/oma/` 下 | pi 桥接会把处理器作为子进程启动，而不是使用设置钩子 |
-
-<!-- oma-docs:ignore-end -->
-
-目标目录在复制前会清空，因此在旧安装上重新运行 `oma install`、`oma update` 或 `oma link` 会自动清除旧的完整复制文件。
 
 #### 单独调试处理器链 {#debugging-a-handler-chain-in-isolation}
 

@@ -1112,9 +1112,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | フラグ | 必須 | 説明 |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | 必須 | ベンダー識別子。`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` のいずれかです。（`pi` ベンダーはここでは **無効** で、`oma hook run` ではなくインプロセスの `installPiExtension` ブリッジを使います。） |
+| `--vendor <v>` | 必須 | ベンダー識別子。`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` のいずれかです。 |
 | `--event <e>` | 必須 | ベンダー設定に登録されたネイティブフックイベント名（例: `UserPromptSubmit`、`PreToolUse`、`Stop`）。 |
 | `--matcher <m>` | 任意 | フック登録から転送される任意のツール名/マッチャー（例: `Bash`）。 |
+| `--raw` | 任意 | ハンドラーの結果を JSON で出力します。インプロセスブリッジが使い、`--vendor` に `pi`、`opencode`、`kilo` も指定できます。 |
 
 **標準入力・標準出力の契約:**
 - **stdin:** ベンダー固有の JSON ペイロード（ベンダーがフックプロセスへ渡すものと同じオブジェクト）。
@@ -1157,7 +1158,6 @@ echo '{"prompt":"brainstorm","cwd":"/path/to/project"}' \
 
 **スコープに関する注意:**
 - `statusLine`/hud エントリは `oma hook run` を経由しません（ホットパス表示は直接の `bun` 経路に残ります）。
-- pi ベンダーは `oma hook run` ではなく、インプロセスの `installPiExtension` ブリッジを使います。
 - プロジェクトとグローバルの両方が同じイベントを登録している場合、グローバル側は `oma hook run` で何もせず、プロジェクトのフックが処理します。
 
 ルーター実装は `cli/commands/hook/command.ts`、ベンダー別互換マトリクスは `cli/commands/hook/probe/` を参照してください。

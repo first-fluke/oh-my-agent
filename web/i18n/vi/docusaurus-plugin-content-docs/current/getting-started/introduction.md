@@ -256,7 +256,7 @@ Khi chạy trong Claude Code, oh-my-agent hiển thị chỉ báo trạng thái 
 - Mức sử dụng context với màu (xanh < 70%, vàng 70-85%, đỏ > 85%)
 - State workflow đang hoạt động (nếu có workflow liên tục)
 
-HUD được cung cấp bởi `.claude/hooks/hud.ts`, dùng tính năng hook `statusLine` của Claude Code.
+HUD được cung cấp bởi `.agents/hooks/core/hud.ts`, dùng tính năng hook `statusLine` của Claude Code.
 
 ---
 
@@ -281,7 +281,7 @@ oh-my-agent không chỉ giới hạn ở Claude Code. Vendor có hook dùng chu
 
 | Vendor | Phân phối hook | StatusLine |
 |--------|--------------|------------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts` (trực tiếp, không thay đổi) |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (trực tiếp, không thay đổi) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | Không có |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | Đường dẫn `bun` qua `ui.statusLine` |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | Không có |
@@ -290,8 +290,8 @@ oh-my-agent không chỉ giới hạn ở Claude Code. Vendor có hook dùng chu
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML `[[hooks]]` chỉ global trong `~/.kimi-code/config.toml`) | Không có |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | Không có |
-| **OpenCode** | Bridge trong process (`installOpencodePlugin`) không đi qua `oma hook run` | Không có |
-| **pi** | Bridge trong process (`installPiExtension`) không đi qua `oma hook run` | Không có |
+| **OpenCode** | Bridge trong process (`installOpencodePlugin`) → `oma hook run --raw` | Không có |
+| **pi** | Bridge trong process (`installPiExtension`) → `oma hook run --raw` | Không có |
 
 Thư mục `.agents/` vẫn là nguồn sự thật. Việc cài đặt link hoặc project skill, workflow, hook và định nghĩa agent vào vendor bạn chọn; khả năng khác nhau theo vendor. Subagent native cùng vendor và agent cross-vendor spawn bằng CLI đều đọc từ nguồn đó.
 

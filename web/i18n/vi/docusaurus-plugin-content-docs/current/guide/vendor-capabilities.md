@@ -95,13 +95,13 @@ Pi cũng hỗ trợ nguồn Git và npm. Repository đã khai báo skill source 
 
 ## Package plugin OpenCode và Kilo Code {#opencode-and-kilo-code-plugin-package}
 
-`oma link` cài cầu nối hook họ opencode theo từng project: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` với Kilo) cùng các mục handler mà nó spawn, đăng ký dưới `plugin` trong `opencode.json` / `kilo.json`. Cùng cầu nối đó cũng được emit thành package plugin npm để một project (hoặc một cấu hình global) tải nó mà không cần cài theo từng project:
+`oma link` cài cầu nối hook họ opencode theo từng project: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` với Kilo), đăng ký dưới `plugin` trong `opencode.json` / `kilo.json`. Cùng cầu nối đó cũng được emit thành package plugin npm để một project (hoặc một cấu hình global) tải nó mà không cần cài theo từng project:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-Output mặc định là `opencode-package/` (package được emit duy nhất vẫn được commit, để một clone có thể tải nó như plugin thư mục); `--output-dir <base>` ghi nó dưới `<base>/opencode-package/`. Package (`oh-my-agent-opencode`) chứa cầu nối SSOT không đổi (`oma.ts`), một entry package (`index.ts`, `main`/`exports`), một entry handler được sinh cho mỗi script hook độc lập (mỗi entry chạy `oma hook script --vendor opencode --script <name>`), `filter-test-output.sh` và một README. Nó không có dependency; CLI `oma` phải có trên PATH và `bun` phải được cài, và mọi hook fail-open khi thiếu một trong hai.
+Output mặc định là `opencode-package/` (package được emit duy nhất vẫn được commit, để một clone có thể tải nó như plugin thư mục); `--output-dir <base>` ghi nó dưới `<base>/opencode-package/`. Package (`oh-my-agent-opencode`) chứa cầu nối SSOT không đổi (`oma.ts`), một entry package (`index.ts`, `main`/`exports`), `filter-test-output.sh` và một README. Nó không có dependency; CLI `oma` phải có trên PATH, và mọi hook fail-open khi thiếu nó.
 
 Hai host tải plugin package qua các hợp đồng khác nhau, và entry phục vụ cả hai từ một default export: OpenCode 2.x đọc `{ id, setup(ctx) }` và `setup` đăng ký `ctx.session.hook("prompt" | "context" | "experimental.idle")` cùng `ctx.tool.hook("execute.before")`, mỗi cái được chuyển sang các handler `chat.message`, `experimental.chat.system.transform`, `session.idle` và `tool.execute.before` của cầu nối; Kilo Code và OpenCode 1.18.29+ cần một object có `server()`, chính là cầu nối. Logic handler không bị nhân đôi.
 

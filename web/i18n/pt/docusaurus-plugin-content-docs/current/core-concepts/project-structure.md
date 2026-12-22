@@ -231,10 +231,7 @@ your-project/
 ├── .claude/                           ← IDE Integration Layer
 │   ├── settings.json                  ← Hooks registration and permissions
 │   ├── hooks/                         ← Only the variant's runtime-required files (see below)
-│   │   ├── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
-│   │   └── oma/                       ← OMA-owned scripts this vendor needs at runtime
-│   │       ├── hud.ts                 ← [OMA] statusline indicator (bun path, not routed via oma hook)
-│   │       └── filter-test-output.sh  ← Test-output filter; in-process test-filter pipes Bash test commands through it
+│   │   └── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
 │   ├── skills/                        ← Symlinks → .agents/skills/
 │   │   ├── oma-frontend -> ../../.agents/skills/oma-frontend
 │   │   ├── oma-backend -> ../../.agents/skills/oma-backend
@@ -363,7 +360,7 @@ O diretório `hooks/` de um vendor contém **somente os arquivos que algo execut
 
 **`oma-hook.sh`**: script wrapper gerado por `oma link`/`oma install`/`oma update`. Cada evento de hook do vendor passa por esse arquivo. A ordem de resolução em runtime é: `$OMA_BIN` (override explícito) → `command -v oma` (PATH) → diretórios de instalação conhecidos, como `$HOME/.bun/bin` e `$HOME/.local/share/mise/shims` (agentes iniciados pela GUI herdam um PATH mínimo) → `exit 0` (fail-open, nunca bloqueia o agente). Nada específico da máquina é gravado no script, então o arquivo é idêntico byte a byte para cada desenvolvedor e pode ser versionado com segurança. O script repassa `"$@"` literalmente, para que os argumentos `--vendor`, `--event` e `--matcher` cheguem a `oma hook run` sem alterações.
 
-**`hud.ts`**: renderiza o indicador `[OMA]` na barra de status, mostrando o nome do modelo, o uso de contexto (codificado por cor: verde/amarelo/vermelho) e o estado do workflow ativo. É registrado diretamente em `statusLine` (não roteado por `oma hook run`) para preservar a latência de renderização do caminho rápido. É materializado apenas para vendors cuja variante registra `statusLine` ou um evento exclusivo do HUD (por exemplo, claude, antigravity e qwen). O arquivo infere o dialeto do vendor a partir do próprio caminho instalado, por isso a cópia por vendor é necessária para o funcionamento.
+**`hud.ts`**: renderiza o indicador `[OMA]` na barra de status, mostrando o nome do modelo, o uso de contexto (codificado por cor: verde/amarelo/vermelho) e o estado do workflow ativo. É registrado diretamente em `statusLine` (não roteado por `oma hook run`) para preservar a latência de renderização do caminho rápido.
 
 **`filter-test-output.sh`**: filtro de shell que remove o ruído da saída dos executores de testes. O handler de filtro de testes em processo reescreve comandos de teste Bash detectados para passarem por `<hookDir>/oma/filter-test-output.sh`; por isso, esse arquivo é materializado para todos os vendors cuja variante registra `test-filter.ts` (exceto cursor).
 
@@ -394,47 +391,6 @@ As seções de idioma em `keywords` e `informationalPatterns` seguem esta conven
 - `ko`/`ja`/`zh`/etc.: formulações específicas do idioma.
 
 Todas as seções são sempre carregadas; a configuração `language` em `.agents/oma-config.yaml` controla apenas o idioma das respostas. Os limites de palavra dependem da própria palavra-chave: palavras-chave ASCII correspondem a palavras inteiras, e palavras-chave com texto não ASCII correspondem como substrings.
-
-#### Materialização por vendor: antes → depois {#per-vendor-materialization-before--after}
-
-Instalações antigas copiavam o conjunto **inteiro** de `.agents/hooks/core/` (cerca de 20 arquivos) para o diretório de hooks de cada vendor, embora o despacho em processo tornasse a maioria deles arquivos sem uso:
-
-```text
-# BEFORE — every vendor hookDir (.claude/hooks, .codex/hooks, .cursor/hooks, …)
-hooks/
-├── oma-hook.sh            ← executed (event dispatch)
-├── hud.ts                 ← executed (statusLine)
-├── filter-test-output.sh  ← read (test-filter pipe target)
-├── keyword-detector.ts    ← dead copy (runs in-process via oma hook)
-├── persistent-mode.ts     ← dead copy
-├── skill-injector.ts      ← dead copy
-├── state-boundary.ts      ← dead copy
-├── test-filter.ts         ← dead copy
-├── code-intelligence-primer.ts ← dead copy
-├── triggers.json          ← dead copy (inlined into the oma binary)
-├── types.ts, constants.ts, fs-utils.ts, hook-output.ts,
-│   agentmemory-client.ts, agy-input.ts,
-│   inject-log.ts, state-emit.ts, state-marker.ts,
-│   vendor-renderer.ts     ← dead copies (handler-chain internals)
-└── …
-```
-
-Agora o instalador deriva uma lista de permissões do JSON da variante do vendor (`requiredVariantScripts` em `cli/platform/hooks-composer.ts`) e materializa apenas o que esse vendor executa ou lê. `oma-hook.sh` permanece na raiz do diretório de hooks; os demais scripts vão para o subdiretório `oma/`:
-
-<!-- oma-docs:ignore-start -->
-
-| Vendor | Arquivos materializados | Motivo |
-|---|---|---|
-| claude, qwen | `oma-hook.sh`, `oma/hud.ts`, `oma/filter-test-output.sh` | statusLine + filtro de testes |
-| codex, grok, kiro | `oma-hook.sh`, `oma/filter-test-output.sh` | filtro de testes, sem statusLine |
-| cursor | `oma-hook.sh` | sem statusLine e sem filtro de testes |
-| commandcode | `oma-hook.sh` | somente Stop — o Command Code não tem evento de prompt e PreToolUse não pode reescrever a entrada ([referência de hooks](https://commandcode.ai/docs/hooks/reference)) |
-| antigravity | nenhum (projeto) — `hud.ts` + hooks centrais copiados para `~/.gemini/antigravity-cli/hooks/` | agy lê configurações apenas do HOME e hooks do workspace de `.agents/hooks.json`, que executa handlers diretamente de `.agents/hooks/core/`; um projeto `.gemini/antigravity-cli/` nunca é carregado (flag de variante `homeOnly`) |
-| pi | conjunto completo de `.agents/hooks/core/` em `.pi/extensions/oma/` | o bridge do pi inicia handlers como subprocessos em vez de usar hooks de configurações |
-
-<!-- oma-docs:ignore-end -->
-
-O diretório de destino é limpo antes da cópia. Assim, executar novamente `oma install`/`oma update`/`oma link` em uma instalação antiga também remove automaticamente os arquivos obsoletos da cópia completa.
 
 #### Depuração de uma cadeia de handlers isolada
 

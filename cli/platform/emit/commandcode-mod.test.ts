@@ -140,7 +140,7 @@ describe("commandcode bridge source — locked hook names", () => {
   it("records skill loads after tool calls without altering the result", () => {
     const start = src.indexOf("afterToolCall:");
     const body = src.slice(start, src.indexOf("onStop:", start));
-    expect(body).toContain('"skill-route.ts"');
+    expect(body).toContain('"PostToolUse"');
     expect(body).toContain('"activate_skill"');
     expect(body).not.toMatch(/return\s*\{/);
   });
@@ -150,10 +150,7 @@ describe("commandcode bridge source — locked hook names", () => {
     expect(src).toContain("OMA_HOOK_BRIDGE_DIR");
   });
 
-  it("runs scm-guard before test-filter and blocks via the documented return shape", () => {
-    expect(src.indexOf('"scm-guard.ts"')).toBeLessThan(
-      src.indexOf('"test-filter.ts"'),
-    );
+  it("answers in the documented return shapes", () => {
     expect(src).toContain("block: true");
     expect(src).toContain("continue: true");
     expect(src).toContain('action: "continue"');

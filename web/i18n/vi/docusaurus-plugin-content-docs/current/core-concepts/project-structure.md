@@ -231,10 +231,7 @@ your-project/
 ├── .claude/                           ← IDE Integration Layer
 │   ├── settings.json                  ← Hooks registration and permissions
 │   ├── hooks/                         ← Only the variant's runtime-required files (see below)
-│   │   ├── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
-│   │   └── oma/                       ← OMA-owned scripts this vendor needs at runtime
-│   │       ├── hud.ts                 ← [OMA] statusline indicator (bun path, not routed via oma hook)
-│   │       └── filter-test-output.sh  ← Test-output filter; in-process test-filter pipes Bash test commands through it
+│   │   └── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
 │   ├── skills/                        ← Symlinks → .agents/skills/
 │   │   ├── oma-frontend -> ../../.agents/skills/oma-frontend
 │   │   ├── oma-backend -> ../../.agents/skills/oma-backend
@@ -363,7 +360,7 @@ Thư mục `hooks/` của vendor **chỉ chứa các file được runtime thự
 
 **`oma-hook.sh`**: Script wrapper được tạo bởi `oma link`/`oma install`/`oma update`. Mọi event hook của vendor đi qua file này. Thứ tự resolve lúc runtime: `$OMA_BIN` (override rõ ràng) → `command -v oma` (PATH) → thư mục cài đặt quen thuộc như `$HOME/.bun/bin` và `$HOME/.local/share/mise/shims` (agent khởi chạy từ GUI nhận PATH tối thiểu) → `exit 0` (fail-open, không bao giờ block agent). Script không ghi thông tin riêng cho máy nên byte-identical với mọi developer và an toàn để commit. Truyền `"$@"` nguyên vẹn để các arg `--vendor`, `--event` và `--matcher` tới `oma hook run` không đổi.
 
-**`hud.ts`**: Render chỉ báo `[OMA]` trên status bar, hiển thị tên model, mức dùng context (mã màu xanh/vàng/đỏ) và state workflow đang hoạt động. Được đăng ký trực tiếp dưới `statusLine` (không đi qua `oma hook run`) để giữ độ trễ render hot path. Chỉ materialize cho vendor có variant đăng ký `statusLine` hoặc event chỉ dành cho HUD (ví dụ claude, antigravity và qwen). Nó suy ra dialect vendor từ path đã cài, nên bản sao theo vendor có vai trò thực tế.
+**`hud.ts`**: Render chỉ báo `[OMA]` trên status bar, hiển thị tên model, mức dùng context (mã màu xanh/vàng/đỏ) và state workflow đang hoạt động. Được đăng ký trực tiếp dưới `statusLine` (không đi qua `oma hook run`) để giữ độ trễ render hot path.
 
 **`filter-test-output.sh`**: Shell filter cắt bớt output ồn của test runner. Handler test-filter trong process viết lại lệnh test Bash được phát hiện để pipe qua `<hookDir>/oma/filter-test-output.sh`, vì vậy file này được materialize cho mọi vendor có variant đăng ký `test-filter.ts` (tất cả trừ cursor).
 
@@ -394,47 +391,6 @@ Các section ngôn ngữ trong `keywords` và `informationalPatterns` theo quy �
 - `ko`/`ja`/`zh`/etc.: Cách diễn đạt theo ngôn ngữ cụ thể.
 
 Mọi section đều luôn được tải; setting `language` trong `.agents/oma-config.yaml` chỉ điều khiển ngôn ngữ phản hồi. Ranh giới từ phụ thuộc vào chính keyword: keyword ASCII khớp nguyên từ, keyword chứa văn bản không phải ASCII khớp như chuỗi con.
-
-#### Materialize theo vendor: before → after
-
-Các bản cài cũ sao chép **toàn bộ** tập `.agents/hooks/core/` (khoảng 20 file) vào thư mục hook của mỗi vendor, dù dispatch trong process khiến phần lớn trở thành file chết:
-
-```text
-# BEFORE — every vendor hookDir (.claude/hooks, .codex/hooks, .cursor/hooks, …)
-hooks/
-├── oma-hook.sh            ← executed (event dispatch)
-├── hud.ts                 ← executed (statusLine)
-├── filter-test-output.sh  ← read (test-filter pipe target)
-├── keyword-detector.ts    ← dead copy (runs in-process via oma hook)
-├── persistent-mode.ts     ← dead copy
-├── skill-injector.ts      ← dead copy
-├── state-boundary.ts      ← dead copy
-├── test-filter.ts         ← dead copy
-├── code-intelligence-primer.ts ← dead copy
-├── triggers.json          ← dead copy (inlined into the oma binary)
-├── types.ts, constants.ts, fs-utils.ts, hook-output.ts,
-│   agentmemory-client.ts, agy-input.ts,
-│   inject-log.ts, state-emit.ts, state-marker.ts,
-│   vendor-renderer.ts     ← dead copies (handler-chain internals)
-└── …
-```
-
-Bây giờ installer tạo whitelist từ JSON variant của vendor (`requiredVariantScripts` trong `cli/platform/hooks-composer.ts`) và chỉ materialize những gì vendor đó thực thi hoặc đọc. `oma-hook.sh` nằm ở gốc thư mục hook; các script khác nằm trong thư mục con `oma/`:
-
-<!-- oma-docs:ignore-start -->
-
-| Vendor | File được materialize | Lý do |
-|---|---|---|
-| claude, qwen | `oma-hook.sh`, `oma/hud.ts`, `oma/filter-test-output.sh` | statusLine + test-filter |
-| codex, grok, kiro | `oma-hook.sh`, `oma/filter-test-output.sh` | test-filter, không có statusLine |
-| cursor | `oma-hook.sh` | không có statusLine, không có test-filter |
-| commandcode | `oma-hook.sh` | Chỉ Stop, Command Code không có prompt event và PreToolUse không thể viết lại input ([hooks reference](https://commandcode.ai/docs/hooks/reference)) |
-| antigravity | không có (project), `hud.ts` + core hook được copy vào `~/.gemini/antigravity-cli/hooks/` | agy chỉ đọc setting từ HOME và workspace hook từ `.agents/hooks.json`, chạy handler trực tiếp từ `.agents/hooks/core/`; `.gemini/antigravity-cli/` trong project không bao giờ được tải (`homeOnly` variant flag) |
-| pi | toàn bộ tập `.agents/hooks/core/` dưới `.pi/extensions/oma/` | bridge pi spawn handler như subprocess thay vì dùng setting hook |
-
-<!-- oma-docs:ignore-end -->
-
-Thư mục đích được xóa trước khi copy, vì vậy chạy lại `oma install`/`oma update`/`oma link` trên cài đặt cũ sẽ tự dọn các file stale từ bản sao toàn bộ trước đó.
 
 #### Gỡ lỗi chuỗi handler độc lập
 

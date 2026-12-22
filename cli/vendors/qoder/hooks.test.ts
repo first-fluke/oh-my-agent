@@ -83,7 +83,7 @@ describe("Qoder hook contract", () => {
       expect(groups[0]?.hooks[0]?.command).not.toContain("bun");
     }
     expect(settings.statusLine.command).toContain(
-      '"$QODER_PROJECT_DIR/.qoder/hooks/oma/hud.ts"',
+      '"$QODER_PROJECT_DIR/.agents/hooks/core/hud.ts"',
     );
     expect(settings.ui).toBeUndefined();
     expect(settings.permissions).toBeUndefined();
@@ -152,18 +152,13 @@ describe("Qoder hook contract", () => {
     },
   );
 
-  it("preserves custom and modified hook scripts during install and uninstall", () => {
+  it("keeps a custom script during install and uninstall", () => {
     mkdirSync(join(root, ".qoder/hooks/oma"), { recursive: true });
     const hud = join(root, ".qoder/hooks/oma/hud.ts");
     writeFileSync(hud, "custom HUD");
-    vi.spyOn(console, "warn").mockImplementation(() => {});
     installQoderHooks(sourceDir, root, false);
-    expect(readFileSync(hud, "utf8")).toBe("custom HUD");
-    const filter = join(root, ".qoder/hooks/oma/filter-test-output.sh");
-    writeFileSync(filter, "customized filter");
     removeQoderHooks(root, false);
     expect(readFileSync(hud, "utf8")).toBe("custom HUD");
-    expect(readFileSync(filter, "utf8")).toBe("customized filter");
   });
 
   it("rewrites without silently approving a tool", () => {

@@ -1077,9 +1077,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Option | Obligatoire | Description |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Oui | Identité du fournisseur. L’un de : `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` ou `qwen`. (Le fournisseur `pi` n’est **pas** valide ici : il utilise le bridge `installPiExtension` en processus au lieu de `oma hook run`.) |
+| `--vendor <v>` | Oui | Identité du fournisseur. L’un de : `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` ou `qwen`. |
 | `--event <e>` | Oui | Nom de l’événement de hook natif enregistré dans les paramètres du fournisseur (par exemple `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Non | Nom d’outil ou matcher facultatif transmis par l’enregistrement du hook (par exemple `Bash`) |
+| `--raw` | Non | Affiche le résultat des handlers en JSON. Les ponts in-process l’utilisent ; `--vendor` accepte alors aussi `pi`, `opencode` et `kilo` |
 
 **Contrat stdin / stdout :**
 - **stdin** : payload JSON natif du fournisseur (le même objet que celui transmis aux processus de hook).
@@ -1122,7 +1123,6 @@ Une sortie stdout vide signifie que la chaîne n’a rien fait pour cet événem
 
 **Notes de portée :**
 - Les entrées `statusLine`/hud ne passent pas par `oma hook run` (l’affichage du chemin critique reste sur un chemin `bun` direct).
-- Le fournisseur pi utilise son bridge en processus `installPiExtension`, et non `oma hook run`.
 - Quand une installation de projet et une installation globale enregistrent le même événement, la globale ne fait rien dans `oma hook run` ; les hooks du projet s’en chargent.
 
 Voir `cli/commands/hook/command.ts` pour l’implémentation du routeur et `cli/commands/hook/probe/` pour la matrice de compatibilité par fournisseur.

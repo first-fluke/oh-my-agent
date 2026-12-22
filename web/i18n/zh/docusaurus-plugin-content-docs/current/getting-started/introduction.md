@@ -256,7 +256,7 @@ flowchart TD
 - 带颜色编码的上下文使用量（绿色 < 70%，黄色 70% 至 85%，红色 > 85%）
 - 活动工作流状态（如果正在运行持久化工作流）
 
-HUD 由 `.claude/hooks/hud.ts` 提供，使用 Claude Code 的 `statusLine` 钩子功能。
+HUD 由 `.agents/hooks/core/hud.ts` 提供，使用 Claude Code 的 `statusLine` 钩子功能。
 
 ---
 
@@ -281,7 +281,7 @@ oh-my-agent 不局限于 Claude Code。支持钩子的供应商共享 `oma hook 
 
 | 供应商 | 钩子传递 | 状态栏 |
 |--------|----------|--------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts`（直接调用，不变） |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts`（直接调用，不变） |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | 无 |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | 通过 `ui.statusLine` 的 `bun` 路径 |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | 无 |
@@ -290,8 +290,8 @@ oh-my-agent 不局限于 Claude Code。支持钩子的供应商共享 `oma hook 
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop`（`~/.kimi-code/config.toml` 中仅支持全局的 `[[hooks]]`） | 无 |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 无 |
-| **OpenCode** | 进程内桥接（`installOpencodePlugin`），不通过 `oma hook run` 路由 | 无 |
-| **pi** | 进程内桥接（`installPiExtension`），不通过 `oma hook run` 路由 | 无 |
+| **OpenCode** | 进程内桥接（`installOpencodePlugin`） → `oma hook run --raw` | 无 |
+| **pi** | 进程内桥接（`installPiExtension`） → `oma hook run --raw` | 无 |
 
 `.agents/` 目录仍是事实来源。安装会把技能、工作流、钩子和智能体定义链接或投影到你选择的供应商中；不同供应商的能力有所区别。同供应商的原生子智能体和 CLI 启动的跨供应商智能体都会从这个来源读取。
 

@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { STANDALONE_HOOK_VENDORS } from "../../constants/standalone-hooks.js";
 import { VENDORS } from "../../constants/vendors.js";
 import pkg from "../../package.json";
 import { runAction } from "../../utils/cli-framework.js";
@@ -9,7 +10,7 @@ import {
   maybeStartBackgroundCliUpdate,
   runBackgroundCliUpdate,
 } from "./cli-version.js";
-import { runHookDispatch } from "./dispatch.js";
+import { runBridgeHook, runHookDispatch } from "./dispatch.js";
 import {
   shouldYieldToHostRegistration,
   shouldYieldToProject,
@@ -127,10 +128,28 @@ export function registerHook(program: Command): void {
       "--matcher <m>",
       "Optional tool name / matcher forwarded from the hook registration",
     )
+    .option(
+      "--raw",
+      "Print the handler result as JSON, for the pi, opencode, kilo and commandcode bridges",
+    )
     .action(
       runAction(async (options) => {
         const vendorRaw = (options.vendor as string).trim().toLowerCase();
         const nativeEvent = (options.event as string).trim();
+
+        const bridge = STANDALONE_HOOK_VENDORS.find((v) => v === vendorRaw);
+        if (options.raw && bridge) {
+          const rawStdin = await readAllStdin();
+          const { output } = await runBridgeHook({
+            vendor: bridge,
+            nativeEvent,
+            rawStdin,
+            cwd: process.cwd(),
+            sid: extractSessionId(vendorRaw as Vendor, rawStdin),
+          });
+          process.stdout.write(output);
+          return;
+        }
 
         // Validate --vendor against the VENDORS whitelist.
         if (!VENDORS.includes(vendorRaw as (typeof VENDORS)[number])) {
