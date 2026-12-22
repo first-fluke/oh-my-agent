@@ -14,12 +14,20 @@
 
 * **release:** releases no longer carry prompt-manifest.json, and the copy on main no longer changes. CLIs up to 26.0.1 read it to find new assets, so their `oma update` stops at the frozen version.
 * **cli:** `oma verify triggers` is removed. Run the test cli/commands/verify/triggers.test.ts in the OMA repository instead.
+* **cli:** `oma video generate --visual aigc` is removed. Use `--visual generate` or `--visual stock`. The key video.providers.pixelle is ignored and `oma doctor` names it; `default_visual: aigc` is read as auto.
 * **cli:** schedule list --json no longer has malformedManifestEntries. Such rows are skipped on every read and leave the file with the next write.
+* **cli:** `oma recap --tool gemini` and `oma memory import --source gemini` are gone. Gemini CLI is no longer a supported vendor. An unknown `--tool` name is now an error instead of an empty recap.
+* **cli:** `oma bridge <url>` and OMA_BRIDGE_URL are gone. Point the MCP client at the URL itself.
 * **agents:** `tools` in a file you wrote or changed under .agents/agents/, including its variants/, reach every host unchanged. Leave `tools` out to give the agent the host's default tools, or write the names your host uses.
 * **cleanup:** `oma cleanup` no longer empties .gemini/antigravity/ in a project and no longer removes old pids.txt lists. Delete the folder by hand if you want it gone, and drop --yes from scripts: the command asks nothing.
 * **agent:** oma retro --interactive is gone. Use oma retro; notes that were saved before stay in .serena/retrospectives.
+* **agent:** without `-w`, `oma agent spawn` no longer reads monorepo configs to find a package. It starts in the first usual folder that exists, such as apps/web or apps/api. Pass `-w` for any other.
 * **hooks:** with refactor_guard enabled, a stop checks the files git reports as changed. Files that were over the budget before the session count too. Projects without git are not checked.
-* **cli:** the commands and options above no longer exist, the doctor JSON has no selfHealing field, and session snapshots no longer announce skill promotions.
+* **hooks:** OMA_HOOK_DEDUP and OMA_HOOK_DEDUP_DIR are gone. A global hook does not run where the project registers its own oma hooks, even when the host has not trusted the project hooks yet. If you have a global install, run `oma --global update` once.
+* **hooks:** hook scripts are no longer copied into .claude/hooks/oma and its siblings, and changes made to such a copy have no effect any more. The pi, OpenCode, Kilo and Command Code bridges need this CLI or a newer one.
+* **cli:** the skill lab is removed: `oma skill matrix`, `optimize`, `meta-optimize`, `procedure`, `evolution-stats`, `promotions` and `rollback`, the whole `oma harness` group, `oma state heal-check` and `oma doctor --heal-check`. The doctor JSON has no selfHealing field, and session snapshots no longer announce skill promotions.
+
+The migration steps are in [#1270](https://github.com/first-fluke/oh-my-agent/pull/1270).
 
 ### Refactoring
 
