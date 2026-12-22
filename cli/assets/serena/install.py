@@ -27,6 +27,7 @@ LEGACY_LINES = frozenset(
         "_install_symbol_cache()",
     }
 )
+MODULES = ("oma_dart.py", "oma_symbol_cache.py", "oma_lifecycle.py")
 # Written by the guarded block at import time; read back here for doctor/check.
 STATUS_FILE = "tools/oma_adapter_status.json"
 
@@ -80,6 +81,15 @@ except Exception as _oma_error:
     _oma_record_adapter("symbol-cache", _oma_error)
 else:
     _oma_record_adapter("symbol-cache", None)
+
+try:
+    from .oma_lifecycle import install_lifecycle as _oma_install_lifecycle
+
+    _oma_install_lifecycle()
+except Exception as _oma_error:
+    _oma_record_adapter("lifecycle", _oma_error)
+else:
+    _oma_record_adapter("lifecycle", None)
 '''
 
 BLOCK = f"{BLOCK_START}\n{BLOCK_BODY.strip()}\n{BLOCK_END}\n"
@@ -106,7 +116,7 @@ def atomic_write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".oma-")
     try:
-        with os.fdopen(fd, "w") as output:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
             output.write(content)
         if path.exists():
             os.chmod(temporary, path.stat().st_mode & 0o777)
@@ -161,27 +171,25 @@ def reconcile(package, version, source, check_only=False):
                      f"(supported: >={'.'.join(map(str, MIN_VERSION))}, "
                      f"<{MAX_MAJOR + 1}.0.0)",
         }
-    payload = (source / "oma_dart.py").read_text()
-    cache_payload = (source / "oma_symbol_cache.py").read_text()
+    payloads = {
+        package / "tools" / name: (source / name).read_text("utf-8") for name in MODULES
+    }
     init = package / "tools/__init__.py"
-    text = init.read_text()
+    text = init.read_text("utf-8")
     updated = patched(text)
-    target = package / "tools/oma_dart.py"
-    cache_target = package / "tools/oma_symbol_cache.py"
-    changed = (
-        updated != text
-        or not target.is_file()
-        or target.read_text() != payload
-        or not cache_target.is_file()
-        or cache_target.read_text() != cache_payload
-    )
-    if changed and not check_only:
-        atomic_write(target, payload)
-        atomic_write(cache_target, cache_payload)
+    outdated = [
+        target
+        for target, payload in payloads.items()
+        if not target.is_file() or target.read_text("utf-8") != payload
+    ]
+    changed = updated != text or bool(outdated)
+    if not check_only:
+        for target in outdated:
+            atomic_write(target, payloads[target])
         if updated != text:
             atomic_write(init, updated)
     revision = hashlib.sha256(
-        (version + payload + cache_payload + BLOCK).encode()
+        "".join([version, *payloads.values(), BLOCK]).encode()
     ).hexdigest()
     result = {
         "status": "missing" if check_only and changed else "ready",

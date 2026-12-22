@@ -26,11 +26,14 @@ import {
   recordCodeIntelligenceUnavailable,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
 import { clearBridgeRuntimeListeners } from "../io/mcp-bridge.js";
+import { _setOmaStateDirForTests } from "../io/serena-daemon/registry.js";
 
 const mocks = vi.hoisted(() => ({
   ensureSerenaDaemon: vi.fn(),
   detachClient: vi.fn(),
-  prepareSerenaRuntime: vi.fn(() => ({ runtimeRevision: undefined })),
+  prepareSerenaRuntime: vi.fn<
+    () => { runtimeRevision?: string; adapter?: { revision: string } }
+  >(() => ({ runtimeRevision: undefined })),
   validateSerenaConfigs: vi.fn(),
   scheduleSerenaDaemonCleanup: vi.fn(),
   http: { get: vi.fn(), request: vi.fn() },
@@ -178,12 +181,16 @@ function connectionRefused(): Error {
   });
 }
 
-/** Start the bridge on the shared-daemon path and complete the handshake. */
-async function startBridge(): Promise<void> {
+async function openBridge(): Promise<void> {
   void bridge(undefined, { cwd: projectDir, context: "oma" }).catch(() => {});
   await vi.waitFor(() => {
     if (stdinHandler === null) throw new Error("bridge has not read stdin yet");
   });
+}
+
+/** Start the bridge on the shared-daemon path and complete the handshake. */
+async function startBridge(): Promise<void> {
+  await openBridge();
   send(INITIALIZE);
   reply(
     lastPost(),
@@ -371,5 +378,158 @@ describe("bridge recovery after the shared daemon dies", () => {
     });
     // The second failure joined the first attempt instead of starting its own.
     expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("bridge without a running daemon", () => {
+  const HANDSHAKE = { protocolVersion: PROTOCOL, serverInfo: { name: "S" } };
+  const TOOLS = { tools: [{ name: "serena_repl" }] };
+  const LIST = { jsonrpc: "2.0", id: 9, method: "tools/list" };
+  const daemon = (port: number) => ({
+    url: `http://127.0.0.1:${port}/mcp`,
+    port,
+    started: true,
+  });
+
+  beforeEach(() => {
+    _setOmaStateDirForTests(join(root, "serena-state"));
+    vi.stubEnv("SERENA_HOME", join(root, "serena-home"));
+    mocks.prepareSerenaRuntime.mockImplementation(() => ({
+      runtimeRevision: "r1",
+      adapter: { revision: "a1" },
+    }));
+  });
+
+  afterEach(() => _setOmaStateDirForTests(null));
+
+  /** A first session, from which the bridge keeps the connection answers. */
+  async function recordHandshake(): Promise<void> {
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12341));
+    await openBridge();
+    send(INITIALIZE);
+    reply(
+      lastPost(),
+      { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
+      "session-1",
+    );
+    send(INITIALIZED);
+    accept(lastPost());
+    send(LIST);
+    reply(lastPost(), { jsonrpc: "2.0", id: 9, result: TOOLS });
+  }
+
+  /** Answer the handshake the bridge replays against a daemon it started. */
+  async function acceptReplay(port: number): Promise<void> {
+    await vi.waitFor(() => {
+      if (
+        portOf(lastPost()) !== port ||
+        bodyOf(lastPost()) !== JSON.stringify(INITIALIZE)
+      )
+        throw new Error("the handshake was not replayed yet");
+    });
+    reply(
+      lastPost(),
+      { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
+      `session-${port}`,
+    );
+    accept(lastPost());
+  }
+
+  it("connects from the stored answers and starts Serena on the first call", async () => {
+    await recordHandshake();
+    mocks.ensureSerenaDaemon.mockClear();
+    stdoutWrite.mockClear();
+    requests = [];
+    stdinHandler = null;
+
+    // Another folder with the same tools, which has never run Serena.
+    const other = join(root, "other");
+    mkdirSync(join(other, ".git"), { recursive: true });
+    projectDir = other;
+    await openBridge();
+    send(INITIALIZE);
+    send(INITIALIZED);
+    send(LIST);
+    send({ jsonrpc: "2.0", id: 10, method: "ping" });
+
+    expect(replies()).toEqual([
+      { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
+      { jsonrpc: "2.0", id: 9, result: TOOLS },
+      { jsonrpc: "2.0", id: 10, result: {} },
+    ]);
+    expect(requests).toEqual([]);
+    expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12350));
+    send(call(2));
+    await acceptReplay(12350);
+    expect(mocks.ensureSerenaDaemon).toHaveBeenCalledWith(
+      expect.objectContaining({ root: other }),
+    );
+    expect(bodyOf(lastPost())).toBe(JSON.stringify(call(2)));
+    reply(lastPost(), { jsonrpc: "2.0", id: 2, result: { ok: true } });
+    expect(replies().at(-1)).toEqual({
+      jsonrpc: "2.0",
+      id: 2,
+      result: { ok: true },
+    });
+  });
+
+  it("starts Serena at once for a host that asks for another protocol", async () => {
+    await recordHandshake();
+    stdinHandler = null;
+    await openBridge();
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12351));
+    const older = {
+      ...INITIALIZE,
+      id: 20,
+      params: { protocolVersion: "2024-11-05" },
+    };
+    send(older);
+    await vi.waitFor(() => {
+      expect(portOf(lastPost())).toBe(12351);
+      expect(bodyOf(lastPost())).toBe(JSON.stringify(older));
+    });
+  });
+
+  it("stays off after Serena ended while idle, until the next call", async () => {
+    await recordHandshake();
+    const stream = requests
+      .filter((req) => req.options.method === "GET")
+      .at(-1);
+    const res = makeResponse(200, { "content-type": "text/event-stream" });
+    stream?.respond(res);
+    res.emit("end");
+
+    send({ ...LIST, id: 11 });
+    expect(replies().at(-1)).toEqual({ jsonrpc: "2.0", id: 11, result: TOOLS });
+    expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(1);
+
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12352));
+    send(call(3));
+    await acceptReplay(12352);
+    expect(bodyOf(lastPost())).toBe(JSON.stringify(call(3)));
+  });
+
+  it("tries again with the next call after a failed start", async () => {
+    await recordHandshake();
+    stdinHandler = null;
+    await openBridge();
+    send(INITIALIZE);
+    send(INITIALIZED);
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(null);
+    send(call(4));
+    await vi.waitFor(() =>
+      expect(replies().at(-1)).toEqual(
+        expect.objectContaining({ id: 4, error: expect.any(Object) }),
+      ),
+    );
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
+
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12353));
+    send(call(5));
+    await acceptReplay(12353);
+    expect(bodyOf(lastPost())).toBe(JSON.stringify(call(5)));
+    expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(false);
   });
 });

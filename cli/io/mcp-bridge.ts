@@ -105,9 +105,40 @@ function isTransportLoss(error: unknown): boolean {
   );
 }
 
+/** Answers to a host's connection calls, kept from an earlier session. */
+export interface HandshakeCache {
+  /** True when a host can connect without the server. */
+  complete: boolean;
+  get: (request: string) => unknown;
+  set: (request: string, result: unknown) => void;
+}
+
+const CACHED_LISTS = new Set([
+  "tools/list",
+  "prompts/list",
+  "resources/list",
+  "resources/templates/list",
+]);
+
+/** Cache key of a call whose answer does not change between sessions. */
+function handshakeKey(message: Record<string, unknown>): string | undefined {
+  const params = isRecord(message.params) ? message.params : {};
+  // The server answers with a version derived from the requested one.
+  if (message.method === "initialize")
+    return `initialize@${params.protocolVersion}`;
+  if (typeof message.method !== "string" || params.cursor !== undefined)
+    return undefined;
+  return CACHED_LISTS.has(message.method) ? message.method : undefined;
+}
+
 export interface McpHttpStdioBridgeOptions {
-  /** Target MCP HTTP(S) endpoint URL. */
-  mcpUrl: string;
+  /**
+   * Target MCP HTTP(S) endpoint URL. Without one the bridge starts suspended:
+   * `handshake` answers the host's connection calls, and `recoverTarget`
+   * brings the server up when the host first needs it.
+   */
+  mcpUrl?: string;
+  handshake?: HandshakeCache;
   /** Verify the server is reachable before attaching stdio. */
   probeReachability?: boolean;
   /** Timeout for the reachability probe in milliseconds. */
@@ -133,8 +164,6 @@ export interface McpHttpStdioBridgeOptions {
   onRecoveryFailed?: (error: Error) => void;
   /** Called after the transport switched to a recovered endpoint. */
   onTargetRecovered?: (url: string) => void;
-  /** Consecutive recovery attempts before the transport gives up. Default 3. */
-  maxRecoveryAttempts?: number;
 }
 
 /**
@@ -146,7 +175,7 @@ export async function runMcpHttpStdioBridge(
 ): Promise<void> {
   clearBridgeRuntimeListeners();
 
-  let url = new URL(options.mcpUrl);
+  let url = new URL(options.mcpUrl ?? "http://127.0.0.1/mcp");
   if (
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     !url.hostname
@@ -158,14 +187,17 @@ export async function runMcpHttpStdioBridge(
   // Reassigned when recovery moves the transport to a new endpoint.
   let httpModule = url.protocol === "https:" ? https : http;
   const probeTimeoutMs = options.probeTimeoutMs ?? 2000;
-  const maxRecoveryAttempts = options.maxRecoveryAttempts ?? 3;
 
   let isShuttingDown = false;
   /** True while an endpoint is being re-resolved; host messages queue. */
   let recovering = false;
-  let recoveryAttempts = 0;
-  let recoveryGivenUp = false;
   let recoveryInFlight: Promise<void> | undefined;
+  /**
+   * True while there is no server and nothing is waiting for one: before the
+   * first call, after an idle server ended itself, or after a failed restart.
+   * The next host message that needs the server brings it back.
+   */
+  let suspended = options.mcpUrl === undefined;
   let sessionId: string | null = null;
   let protocolVersion: string | undefined;
   let generation = 0;
@@ -315,6 +347,12 @@ export async function runMcpHttpStdioBridge(
     function reconnect(message: string, error?: Error): void {
       if (serverStream !== req) return;
       serverStream = undefined;
+      if (options.recoverTarget && activePosts.size === 0) {
+        // Nothing is running, so a server that ended while idle stays off.
+        resetSessionForRecovery();
+        suspended = true;
+        return;
+      }
       console.error(message);
       // A dead endpoint is not fixed by retrying the same URL: hand it to
       // recovery, which re-resolves the target before reconnecting.
@@ -350,7 +388,7 @@ export async function runMcpHttpStdioBridge(
 
   let stdinBuffer = "";
   let initializePending: "host" | "recovery" | undefined;
-  let sessionExpired = false;
+  let sessionExpired = suspended;
   let lastInitialize: Record<string, unknown> | undefined;
   let lastInitialized: Record<string, unknown> | undefined;
   let hostProtocolVersion: string | undefined;
@@ -358,6 +396,10 @@ export async function runMcpHttpStdioBridge(
   const expiredMessage = "MCP session expired; retry after reconnecting";
 
   function startRecovery(): void {
+    if (suspended) {
+      recoverFromTransportLoss(new Error("MCP server is not running"));
+      return;
+    }
     if (recovering || !lastInitialize || !lastInitialized) return;
     // Replay only the handshake. The expired server may have run any of the
     // requests it accepted, even when the host never received their replies.
@@ -380,18 +422,12 @@ export async function runMcpHttpStdioBridge(
 
   /**
    * Bring a dead endpoint back: ask the caller for a replacement URL, switch
-   * to it and replay the handshake. Bounded (consecutive attempts) and one
-   * attempt at a time, so a daemon that keeps dying cannot spin.
+   * to it and replay the handshake. One attempt at a time, and after a failed
+   * one only the host can start another, so a broken server cannot spin.
    */
   function recoverFromTransportLoss(error: Error): void {
-    if (isShuttingDown || !options.recoverTarget || recoveryGivenUp) return;
+    if (isShuttingDown || !options.recoverTarget) return;
     if (recovering || recoveryInFlight) return;
-    if (recoveryAttempts >= maxRecoveryAttempts) {
-      recoveryGivenUp = true;
-      options.onRecoveryFailed?.(error);
-      return;
-    }
-    recoveryAttempts += 1;
     recovering = true;
 
     const attempt = (async () => {
@@ -425,7 +461,9 @@ export async function runMcpHttpStdioBridge(
       recovering = false;
 
       if (!target) {
-        if (recoveryAttempts >= maxRecoveryAttempts) recoveryGivenUp = true;
+        // The next host message tries again; nothing retries on its own.
+        resetSessionForRecovery();
+        suspended = true;
         options.onRecoveryFailed?.(failure);
         rejectPendingMessages(
           "MCP server is unavailable; reconnect the MCP server",
@@ -436,10 +474,13 @@ export async function runMcpHttpStdioBridge(
       url = target;
       httpModule = target.protocol === "https:" ? https : http;
       resetSessionForRecovery();
-      recoveryAttempts = 0;
+      suspended = false;
       options.onTargetRecovered?.(target.href);
       if (lastInitialize && lastInitialized) startRecovery();
-      else rejectPendingMessages(expiredMessage);
+      else if (pendingMessages[0]?.method === "initialize") {
+        sessionExpired = false;
+        flushPendingMessages();
+      } else rejectPendingMessages(expiredMessage);
     })();
 
     recoveryInFlight = attempt.finally(() => {
@@ -475,8 +516,39 @@ export async function runMcpHttpStdioBridge(
     }
   };
 
+  /** Handle what needs no server. Returns false when the message needs one. */
+  function answerWhileSuspended(message: Record<string, unknown>): boolean {
+    if (typeof message.method !== "string" || message.id === undefined) {
+      if (message.method === "notifications/initialized")
+        lastInitialized = message;
+      return true;
+    }
+    const key = handshakeKey(message);
+    const result =
+      message.method === "ping" ? {} : key && options.handshake?.get(key);
+    if (!isRecord(result)) return false;
+    if (message.method === "initialize") {
+      lastInitialize = message;
+      lastInitialized = {
+        jsonrpc: "2.0",
+        method: "notifications/initialized",
+      };
+      hostProtocolVersion =
+        typeof result.protocolVersion === "string"
+          ? result.protocolVersion
+          : undefined;
+    }
+    writeRpcMessage({ jsonrpc: "2.0", id: message.id, result });
+    return true;
+  }
+
   function enqueueMessage(message: Record<string, unknown>) {
-    if (recovering || initializePending === "recovery") {
+    if (suspended && !recovering) {
+      if (answerWhileSuspended(message)) return;
+      if (message.method === "initialize") lastInitialize = undefined;
+      pendingMessages.push(message);
+      startRecovery();
+    } else if (recovering || initializePending === "recovery") {
       if (typeof message.method === "string" && message.id !== undefined) {
         pendingMessages.push(message);
       } else if (
@@ -605,6 +677,11 @@ export async function runMcpHttpStdioBridge(
         return;
       }
       if (phase === "host") writeRpcMessage(response);
+      if (phase === "host" && response.id === message.id) {
+        const key = handshakeKey(message);
+        if (key && isRecord(response.result))
+          options.handshake?.set(key, response.result);
+      }
       if (settled || !expectsReply || response.id !== message.id) return;
 
       if (isInitialize && "error" in response) {

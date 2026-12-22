@@ -1,0 +1,230 @@
+"""`oma bridge` with a real Serena: two folders, idle stop, killed sessions.
+
+Runs the CLI from source with `bun` and needs `serena` on PATH. Skipped unless
+OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
+"""
+
+import json
+import os
+import queue
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+
+import psutil
+
+CLI = Path(__file__).resolve().parents[2] / "cli/cli.ts"
+CONFIG = """\
+providers:
+  code_intelligence: serena
+serena:
+  language_server_idle_minutes: {language_server}
+  idle_minutes: {serena}
+"""
+
+
+class Session:
+    """One MCP host connected through its own bridge process."""
+
+    def __init__(self, folder, env):
+        self.process = subprocess.Popen(
+            ["bun", str(CLI), "bridge", "--context", "oma"],
+            cwd=folder,
+            env=env,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        self.replies = queue.Queue()
+        self.last_id = 0
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            self.replies.put(json.loads(line))
+
+    def send(self, method, params=None, **extra):
+        message = {"jsonrpc": "2.0", "method": method, "params": params or {}, **extra}
+        self.process.stdin.write(json.dumps(message) + "\n")
+        self.process.stdin.flush()
+
+    def call(self, method, params=None):
+        self.last_id += 1
+        self.send(method, params, id=self.last_id)
+        while True:
+            reply = self.replies.get(timeout=150)
+            if reply.get("id") == self.last_id:
+                return reply["result"]
+
+    def connect(self):
+        self.call(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"},
+            },
+        )
+        self.send("notifications/initialized")
+        self.call("tools/list")
+        return self
+
+    def repl(self, code):
+        result = self.call(
+            "tools/call",
+            {"name": "serena_repl", "arguments": {"session": "test", "code": code}},
+        )
+        return result["content"][0]["text"]
+
+    def references(self, name):
+        return self.repl(
+            f"s.lsp.find_referencing_symbols({name!r}, relative_path='src/main.ts')"
+        )
+
+    def kill(self):
+        # The hard way out: SIGKILL, or TerminateProcess on Windows.
+        self.process.kill()
+        self.process.wait()
+
+
+def serena_of(folder):
+    """The daemon's processes; on Windows a launcher chain and the interpreter."""
+    found = []
+    for process in psutil.process_iter(["cmdline"]):
+        arguments = process.info["cmdline"] or []
+        if "start-mcp-server" in arguments and str(folder) in arguments:
+            found.append(process)
+    return found
+
+
+def tree_of(folder):
+    processes = {}
+    for root in serena_of(folder):
+        for process in [root, *root.children(recursive=True)]:
+            processes[process.pid] = process
+    return list(processes.values())
+
+
+def names(processes):
+    commands = []
+    for process in processes:
+        try:
+            commands += process.cmdline()
+        except psutil.NoSuchProcess:
+            pass
+    return " ".join(commands)
+
+
+@unittest.skipUnless(os.environ.get("OMA_BRIDGE_TESTS") == "1", "opt-in")
+class BridgeLifecycleTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.env = {
+            **os.environ,
+            "OMA_HOME": str(self.root / "oma-home"),
+            "OMA_SKIP_VERSION_CHECK": "1",
+        }
+
+    def folder(self, name, language_server=5, serena=15):
+        folder = self.root / name
+        for directory in (".git", ".agents", ".serena", "src"):
+            (folder / directory).mkdir(parents=True)
+        (folder / ".agents/oma-config.yaml").write_text(
+            CONFIG.format(language_server=language_server, serena=serena)
+        )
+        (folder / ".serena/project.yml").write_text(
+            f"project_name: {name}\nlanguage_servers:\n- typescript\n- python\n"
+        )
+        (folder / "tsconfig.json").write_text('{"include": ["src"]}')
+        (folder / "src/main.ts").write_text(
+            f"export function only_{name}() {{ return 1 }}\n"
+            f"export function shared() {{ return only_{name}() }}\n"
+        )
+        (folder / "tool.py").write_text("def unused_language():\n    return 1\n")
+        return folder
+
+    def session(self, folder):
+        session = Session(folder, self.env)
+        self.addCleanup(session.kill)
+        return session.connect()
+
+    def assert_ends(self, processes, seconds):
+        self.assertTrue(processes)
+        _, alive = psutil.wait_procs(processes, timeout=seconds)
+        self.assertEqual([process.pid for process in alive], [])
+
+    def test_folders_stay_apart_and_a_killed_session_takes_only_its_own_serena(self):
+        one, two = self.folder("one"), self.folder("two")
+        first, second = self.session(one), self.session(two)
+        # The second folder connects without a Serena of its own.
+        self.assertEqual(serena_of(two), [])
+
+        self.assertIn("shared", first.references("only_one"))
+        self.assertIn("typescript-language-server", names(tree_of(one)))
+        self.assertNotIn("pyright", names(tree_of(one)))
+
+        self.assertIn("shared", second.references("only_two"))
+        self.assertEqual(second.repl("s.lsp.find_symbol('only_one', relative_path='src')"), "[]")
+        second.repl(
+            "s.edit.replace_content('src/main.ts', 'return 1', 'return 2', mode='literal')"
+        )
+        self.assertIn("return 2", (two / "src/main.ts").read_text())
+        self.assertIn("return 1", (one / "src/main.ts").read_text())
+
+        belongings = tree_of(one)
+        first.kill()
+        self.assert_ends(belongings, 60)
+        self.assertIn("shared", second.references("only_two"))
+
+        # Serena itself is killed: its language servers must not outlive it,
+        # and the open session gets a new one.
+        roots = serena_of(two)
+        belongings = tree_of(two)
+        for process in roots:
+            process.kill()
+        self.assert_ends(belongings, 30)
+        deadline = time.monotonic() + 60
+        while True:
+            try:
+                self.assertIn("shared", second.references("only_two"))
+                break
+            except KeyError:  # the call that noticed the loss gets an error
+                self.assertLess(time.monotonic(), deadline)
+
+    def test_idle_servers_stop_and_come_back_with_the_next_call(self):
+        folder = self.folder("idle", language_server=0.1, serena=0.4)
+        session = self.session(folder)
+        self.assertIn("shared", session.references("only_idle"))
+        serena = serena_of(folder)
+        language_servers = [
+            process
+            for process in tree_of(folder)
+            if "typescript" in names([process]) and process not in serena
+        ]
+        self.assert_ends(language_servers, 40)
+        self.assertTrue(all(process.is_running() for process in serena))
+        self.assert_ends(serena, 60)
+        self.assertIsNone(session.process.poll())
+        self.assertIn("shared", session.references("only_idle"))
+
+    def test_a_session_killed_while_serena_starts_leaves_nothing(self):
+        folder = self.folder("brief")
+        session = Session(folder, self.env)
+        self.addCleanup(session.kill)
+        session.send("initialize", {"protocolVersion": "2025-06-18"}, id=1)
+        deadline = time.monotonic() + 60
+        while not (starting := serena_of(folder)):
+            self.assertLess(time.monotonic(), deadline)
+        session.kill()
+        self.assert_ends(starting, 60)
+        self.assertEqual(serena_of(folder), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
