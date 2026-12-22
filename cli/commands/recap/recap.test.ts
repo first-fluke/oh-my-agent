@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The parsers read these once on import; a developer may have them set.
+vi.hoisted(() => {
+  vi.stubEnv("CLAUDE_CONFIG_DIR", "");
+  vi.stubEnv("CODEX_HOME", "");
+});
+
 // Mock fs modules before importing parsers
 const mockExistsSync = vi.hoisted(() => vi.fn());
 const mockCreateReadStream = vi.hoisted(() => vi.fn());

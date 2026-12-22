@@ -16,7 +16,8 @@ import {
   streamJsonl,
 } from "../utils/history-parser.js";
 
-const CLAUDE_DIR = join(homedir(), ".claude");
+const CLAUDE_DIR =
+  process.env.CLAUDE_CONFIG_DIR?.trim() || join(homedir(), ".claude");
 const HISTORY_PATH = join(CLAUDE_DIR, "history.jsonl");
 const PROJECTS_DIR = join(CLAUDE_DIR, "projects");
 

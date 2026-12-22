@@ -14,6 +14,8 @@ vi.mock("node:os", async () => {
   return { ...actual, homedir: () => tempHome };
 });
 
+// Read once on import; a developer may have it set.
+vi.stubEnv("CODEX_HOME", "");
 const { getParsers } = await import("../registry.js");
 await import("./codex.js");
 const parser = getParsers().find((p) => p.name === "codex");
@@ -144,5 +146,25 @@ describe("codex parser", () => {
   it("detects codex sessions without history.jsonl", async () => {
     mkdirSync(join(tempHome, ".codex", "sessions"), { recursive: true });
     expect(await parser?.detect()).toBe(true);
+  });
+
+  it("reads the folder CODEX_HOME names", async () => {
+    const dir = join(tempHome, "profile");
+    const ts = Date.parse("2026-05-29T00:00:00.000Z");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "history.jsonl"),
+      JSON.stringify({ ts: ts / 1000, text: "hi" }),
+      "utf-8",
+    );
+    vi.stubEnv("CODEX_HOME", dir);
+    vi.resetModules();
+    const registry = await import("../registry.js");
+    await import("./codex.js");
+    const moved = registry.getParsers().find((p) => p.name === "codex");
+
+    expect(await moved?.parse(ts - 1000, ts + 1000)).toMatchObject([
+      { prompt: "hi" },
+    ]);
   });
 });
