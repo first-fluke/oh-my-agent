@@ -981,7 +981,7 @@ flowchart LR
   bridgeB -->|HTTP| server
 ```
 
-**生命周期**：第一个会话启动服务器，之后的会话复用它，每个代理都会把自己注册为客户端。最后一个会话断开后，服务器会保持预热 10 分钟，在此期间重启的会话会重新连接；否则，下一个启动的 bridge 会关闭它。不会自动回退到 stdio：如果共享服务器无法启动，MCP 连接会以 `Shared Serena is unavailable for <root>` 失败。请运行 `oma doctor`，然后重试 MCP 连接。
+**生命周期**：内存取决于实际使用，而不是打开的会话数量。代理用之前保存的应答完成 MCP 连接，并在第一次工具调用时启动服务器；只有升级 Serena 或 OMA 后的第一个会话会立即启动它。语言服务器在首次请求该语言的文件时启动，闲置 `serena.language_server_idle_minutes`（5 分钟）后停止。即使会话仍然打开，服务器在 `serena.idle_minutes`（15 分钟）内没有工具调用也会停止，并在下一次调用时重新启动。最后一个会话结束或被强制终止后，服务器及其语言服务器会在约 30 秒内结束。一个服务器只服务一个文件夹，因此 Git worktree 之间的结果和编辑不会混在一起。不会自动回退到 stdio：如果共享服务器无法启动，MCP 连接或工具调用会失败。请运行 `oma doctor`，然后重试。
 
 在 `.agents/oma-config.yaml` 中设置 `serena.mode: stdio` 可停用此功能。
 

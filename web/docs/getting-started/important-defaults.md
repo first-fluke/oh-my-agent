@@ -28,7 +28,7 @@ Defaults are selected to make a first project usable while keeping user-owned co
 | CLI auto-update | enabled | The CLI checks for updates unless disabled. When the project's assets are newer than the CLI, hooks tell the agent and update only the CLI in the background. | `auto_update_cli: false` |
 | Date format | `ISO` | Dates use ISO-style formatting when a project sets no format. | `date_format: US` or `EU` |
 | Time zone | system time zone | Scheduled and reported times follow the host when `timezone` is omitted. | `timezone: Australia/Sydney` (or another IANA name) |
-| Serena transport | `bridge` | Sessions share one per-project Serena server. The bridge is the only path: it restarts a daemon that dies mid-session, and there is no stdio fallback. | `serena.mode: stdio` |
+| Serena transport | `bridge` | Sessions share one Serena server per folder. It starts with the first tool call and stops after 15 minutes without one; language servers stop after 5. The bridge is the only path: it restarts a daemon that dies mid-session, and there is no stdio fallback. | `serena.mode: stdio` |
 | Serena auto-update | enabled | `oma update` upgrades the local Serena tool when possible. | `serena.auto_update: false` |
 | Serena project trust | trust all projects | On fresh Serena 2.x configs where `trusted_project_path_patterns` is missing or empty, OMA sets `["**"]` so project `ls_specific_settings` apply. Trusting a project also allows its `activation_command`; user-defined patterns are never overwritten. | `serena.trust_all_projects: false` |
 | Browser DevTools MCP | unset | Existing browser entries are preserved; a fresh interactive install offers `aside`. | `mcp.devtools_browsers: [aside]`, `[chrome]`, `[firefox]`, `[ego]`, or `[]` |

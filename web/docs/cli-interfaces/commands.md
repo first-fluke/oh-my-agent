@@ -1039,13 +1039,24 @@ flowchart LR
   bridgeB -->|HTTP| server
 ```
 
-**Lifecycle:** the first session starts the server, later ones reuse it, and
-each proxy registers itself as a client. When the last session detaches the
-server is kept warm for 10 minutes — a restart re-attaches — and is otherwise
-shut down by the next bridge to start. There is no automatic stdio fallback: if
-the shared server cannot start, the MCP connection fails with
-`Shared Serena is unavailable for <root>`. Run `oma doctor`, then retry the MCP
-connection.
+**Lifecycle:** memory follows use, not the number of open sessions.
+
+- The proxy answers the MCP handshake and the tool list from answers it stored
+  earlier and starts the server with the first tool call. Only the first session
+  after a Serena or OMA upgrade starts it right away.
+- A language server starts with the first request for a file of its language. A
+  project-wide symbol search starts one only for files that are not cached yet.
+  It stops after `serena.language_server_idle_minutes` (5) without use.
+- The server stops after `serena.idle_minutes` (15) without a tool call, even
+  while sessions are open. The next call starts it again, which takes a few
+  seconds.
+- When the last session ends or is killed, the server and its language servers
+  end within about 30 seconds. A restarted agent re-attaches in that time.
+- One server serves one folder. Git worktrees of a repository do not share one,
+  so results and edits never cross between them.
+
+There is no automatic stdio fallback: if the shared server cannot start, the MCP
+connection or the tool call fails. Run `oma doctor`, then retry.
 
 Opt out with `serena.mode: stdio` in `.agents/oma-config.yaml`.
 
@@ -1331,10 +1342,10 @@ oma cleanup --json
 ### serena
 
 Reclaim memory from Serena's per-project language servers. Serena spawns an LSP
-stack (`tsserver`, `pyright`, …, ~300 MB) per open project and keeps it warm for
-the whole session — with several projects open this adds up. The reaper kills
-idle LSP children; Serena self-heals and respawns them on the next tool call (no
-restart needed).
+stack (`tsserver`, `pyright`, …, ~300 MB) per open project. OMA already stops
+language servers that are not used (see [`bridge`](#bridge)); the reaper is an
+extra, stricter policy that keeps only the most recently used projects warm.
+Serena respawns a reaped server on the next tool call (no restart needed).
 
 ```text
 oma serena reap [--dry-run] [--quiet]

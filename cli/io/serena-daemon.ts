@@ -24,6 +24,7 @@ import {
   migrateLegacySerenaRegistryIfIdle,
   sweepStaleRegistryTempFiles,
 } from "./serena-daemon/legacy-registry-migration.js";
+import { daemonLifecycleEnv } from "./serena-daemon/lifecycle-env.js";
 import {
   DAEMON_LOG_MAX_BYTES,
   DAEMON_LOG_PATTERN,
@@ -301,6 +302,10 @@ function spawnDaemonProcess(
     {
       cwd: root,
       detached: true,
+      env: {
+        ...process.env,
+        ...daemonLifecycleEnv(port, root, context, agentInterface),
+      },
       stdio: ["ignore", log, log],
       // On Windows a detached console app pops open its own console window;
       // this suppresses it. No-op elsewhere. (Windows behaviour is untested —
