@@ -1,5 +1,12 @@
 # Changelog
 
+## [18.9.3](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.2...web-v18.9.3) (2026-12-22)
+
+
+### Refactoring
+
+* **hooks:** run handlers only inside the CLI and drop the duplicated hook code ([#1259](https://github.com/first-fluke/oh-my-agent/issues/1259)) ([86c3da8](https://github.com/first-fluke/oh-my-agent/commit/86c3da8fed8250eaafeb43ade81fb41e2c0a3ee9))
+
 ## [18.9.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.1...web-v18.9.2) (2026-12-22)
 
 
