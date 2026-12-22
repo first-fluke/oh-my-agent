@@ -1339,9 +1339,9 @@ oma serena setup
 | `serena check` | Analiza un paquete Dart mediante el LSP compartido y gestionado de Serena. `--project` es `apps/mobile` de forma predeterminada; `--timeout` (predeterminado `60s`) se aplica al arranque y al análisis; `--staged` rechaza las entradas que difieren del índice de Git. |
 | `serena setup` | Repara el adaptador gestionado e instala el lanzador de compatibilidad `oma-dart-check`. |
 
-**Política:** `lru` (predeterminada) mantiene activos los proyectos más recientes hasta `keepWarm`
-y recupera el resto; `idle` recupera cualquier proyecto inactivo más allá de `idleMinutes`. Una
-ventana `graceSeconds` protege las llamadas de herramientas en curso.
+**Política:** `lru` (predeterminada) mantiene activos los proyectos más recientes hasta `keep_warm`
+y recupera el resto; `idle` recupera cualquier proyecto inactivo más allá de `idle_minutes`. Una
+ventana `grace_seconds` protege las llamadas de herramientas en curso.
 
 **Configuración** (`.agents/oma-config.yaml`, opt-in; desactivada de forma predeterminada):
 
@@ -1349,9 +1349,9 @@ ventana `graceSeconds` protege las llamadas de herramientas en curso.
 serena_reaper:
   enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
   policy: lru        # lru | idle
-  keepWarm: 2        # LRU: keep this many most-recently-active projects warm
-  idleMinutes: 10    # idle threshold / LRU secondary floor
-  graceSeconds: 90   # in-flight protection; SIGTERM→SIGKILL window
+  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
+  idle_minutes: 10   # idle threshold / LRU secondary floor
+  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
 ```
 
 Los diagnósticos (estado KEEP/REAP por proyecto y fuente de la señal de actividad) se

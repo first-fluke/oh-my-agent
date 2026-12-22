@@ -713,7 +713,13 @@ export function parseSerenaReaperConfig(raw: unknown): SerenaReaperConfig {
   const defaults = { ...DEFAULT_SERENA_REAPER_CONFIG };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return defaults;
 
-  const block = raw as RawSerenaReaperBlock;
+  // Up to 27.10.0 the shipped config and the docs named these keys in camelCase.
+  const block: RawSerenaReaperBlock = Object.fromEntries(
+    Object.entries(raw).map(([key, value]) => [
+      key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`),
+      value,
+    ]),
+  );
 
   const enabled =
     typeof block.enabled === "boolean" ? block.enabled : defaults.enabled;

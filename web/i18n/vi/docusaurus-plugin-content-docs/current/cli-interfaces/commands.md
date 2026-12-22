@@ -1339,9 +1339,9 @@ oma serena setup
 | `serena check` | Phân tích một Dart package qua Serena LSP dùng chung được quản lý. `--project` mặc định là `apps/mobile`; `--timeout` (mặc định `60s`) áp dụng cho cả khởi động lẫn phân tích; `--staged` từ chối các input khác với Git index. |
 | `serena setup` | Sửa adapter được quản lý và cài launcher tương thích `oma-dart-check`. |
 
-**Chính sách:** `lru` (mặc định) giữ ấm `keepWarm` project hoạt động gần đây nhất
-và thu hồi phần còn lại; `idle` thu hồi mọi project rảnh quá `idleMinutes`. Một
-khoảng `graceSeconds` bảo vệ các tool call đang thực hiện.
+**Chính sách:** `lru` (mặc định) giữ ấm `keep_warm` project hoạt động gần đây nhất
+và thu hồi phần còn lại; `idle` thu hồi mọi project rảnh quá `idle_minutes`. Một
+khoảng `grace_seconds` bảo vệ các tool call đang thực hiện.
 
 **Cấu hình** (`.agents/oma-config.yaml`, opt-in — tắt theo mặc định):
 
@@ -1349,9 +1349,9 @@ khoảng `graceSeconds` bảo vệ các tool call đang thực hiện.
 serena_reaper:
   enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
   policy: lru        # lru | idle
-  keepWarm: 2        # LRU: keep this many most-recently-active projects warm
-  idleMinutes: 10    # idle threshold / LRU secondary floor
-  graceSeconds: 90   # in-flight protection; SIGTERM→SIGKILL window
+  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
+  idle_minutes: 10   # idle threshold / LRU secondary floor
+  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
 ```
 
 Thông tin chẩn đoán (trạng thái KEEP/REAP theo project và nguồn tín hiệu hoạt động) được
