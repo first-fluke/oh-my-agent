@@ -11,7 +11,6 @@ function makeRecap(overrides: Partial<RecapOutput> = {}): RecapOutput {
       totalPrompts: 0,
       byTool: {
         grok: 0,
-        gemini: 0,
         claude: 0,
         codex: 0,
         qwen: 0,
@@ -70,7 +69,7 @@ describe("formatMermaid", () => {
       makeRecap({
         entries: [
           {
-            tool: "gemini",
+            tool: "qwen",
             timestamp: base + 1000,
             prompt: "test",
             project: "my;project#1:foo",

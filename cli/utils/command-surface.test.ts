@@ -553,9 +553,10 @@ describe("removed positional forms on the actual CLI", () => {
       expect(() => surface.normalize(argv), key).toThrow(
         `Unexpected argument for oma ${parent}. Use oma ${replacement}.`,
       );
-      // The replacement itself must be a real command path.
+      // The replacement itself must be a real command path; advice may follow it.
       let node: Command | undefined = surface.help;
       for (const name of replacement
+        .replace(/,.*/, "")
         .split(" ")
         .filter((w) => !w.startsWith("<")))
         node = node?.commands.find((c) => c.name() === name);

@@ -380,7 +380,7 @@ oma stats reset
 
 ### recap
 
-Recap AI tool conversation history across Claude, Codex, Gemini, Antigravity, Qwen, Cursor, and Grok sessions.
+Recap AI tool conversation history across Claude, Codex, Antigravity, Qwen, Cursor, and Grok sessions.
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -392,7 +392,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Time window: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Specific date (`YYYY-MM-DD`); takes precedence over `--window` | |
-| `--tool <tools>` | Comma-separated filter: `grok,claude,codex,gemini,qwen,cursor,antigravity` | all |
+| `--tool <tools>` | Comma-separated filter: `grok,claude,codex,qwen,cursor,antigravity` | all |
 | `--top <n>` | Show top N projects/topics | |
 | `--sort <metric>` | Sort by `count` or `duration` | `count` |
 | `--mermaid` | Output as Mermaid Gantt chart | |
@@ -1002,14 +1002,8 @@ oma auth status --json
 Proxy MCP stdio onto a shared per-project Serena server.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Arguments:**
-
-| Argument | Required | Description |
-|:---------|:---------|:-----------|
-| `url` | No | Connect to a caller-managed endpoint instead of resolving a shared daemon. `OMA_BRIDGE_URL` has the same effect. |
 
 **Options:**
 
@@ -2031,7 +2025,6 @@ For installation, vendor, hook, and schedule problems, see the [Troubleshooting 
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Set to `json` to make JSON the default output; an explicit `--output text` wins | Commands that use the shared `--json` / `--output` options |
 | `MEMORIES_DIR` | Override the memories directory path | `agent status` |
-| `OMA_BRIDGE_URL` | Connect `oma bridge` to a caller-managed Serena endpoint, like the `url` argument | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Lower the 25-second stop-gate budget set by `oma goal set --gate` | persistent-mode Stop hook |
 
 `oma skill eval` has no environment override for its mode; only `--live` makes a run live.
@@ -2051,6 +2044,8 @@ Older spellings are rejected with `Unknown command`, `Unexpected argument`, or `
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | No replacement: the Gemini CLI history reader was removed; Antigravity has its own (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Point the MCP client at the URL itself; `oma bridge` always uses the project's shared server |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

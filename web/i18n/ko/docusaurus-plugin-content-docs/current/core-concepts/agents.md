@@ -585,7 +585,7 @@ flowchart TD
 
 ### oma-recap
 
-**도메인:** 여러 AI 도구(Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok)의 대화 이력 분석 및 주제별 일/기간 작업 요약.
+**도메인:** 여러 AI 도구(Claude, Codex, Antigravity, Qwen, Cursor, Grok)의 대화 이력 분석 및 주제별 일/기간 작업 요약.
 
 **사용 시기:** 하루 또는 기간의 작업 활동 요약, 여러 AI 도구에 걸친 작업 흐름 파악, 세션 간 도구 전환 패턴 분석, 데일리 스탠드업/주간 회고/작업 로그 준비.
 

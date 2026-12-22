@@ -585,7 +585,7 @@ Ma trận bao phủ có bốn tầng (L3, L4, mesh, L7), bốn ranh giới (mult
 
 ### oma-recap
 
-**Lĩnh vực:** Phân tích lịch sử hội thoại qua nhiều công cụ AI (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) với tóm tắt công việc theo chủ đề hàng ngày/theo kỳ.
+**Lĩnh vực:** Phân tích lịch sử hội thoại qua nhiều công cụ AI (Claude, Codex, Antigravity, Qwen, Cursor, Grok) với tóm tắt công việc theo chủ đề hàng ngày/theo kỳ.
 
 **Khi nào sử dụng:** Tóm tắt một ngày hoặc kỳ hoạt động làm việc, hiểu luồng công việc qua nhiều công cụ AI, phân tích mẫu chuyển đổi công cụ giữa các session, chuẩn bị standup hàng ngày / retro hàng tuần / nhật ký công việc.
 

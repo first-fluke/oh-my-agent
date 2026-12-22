@@ -1,5 +1,5 @@
 /**
- * Tests for schedule/sync.ts — malformed manifest entries.
+ * Tests for schedule/sync.ts.
  *
  * A manifest row missing its required fields (seen in the wild as a bare
  * `{ "id": "new-job" }` left behind by a test worker) used to crash the whole
@@ -13,7 +13,6 @@ import type { ScheduledJobSpec } from "../../io/schedule/port.js";
 import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 
 const manifestState = vi.hoisted(() => ({ jobs: [] as unknown[] }));
-const writeManifest = vi.hoisted(() => vi.fn());
 const upsert = vi.hoisted(() =>
   vi.fn(async (_spec: ScheduledJobSpec): Promise<void> => {}),
 );
@@ -31,7 +30,6 @@ vi.mock("../../io/schedule/manifest.js", async (importOriginal) => {
   return {
     ...actual,
     readManifest: () => ({ version: 1, jobs: manifestState.jobs }),
-    writeManifest,
   };
 });
 
@@ -72,7 +70,6 @@ const healthy: ScheduleJob = {
 
 beforeEach(() => {
   manifestState.jobs = [];
-  writeManifest.mockClear();
   upsert.mockClear();
   remove.mockClear();
   listLabels.mockClear();
@@ -112,7 +109,6 @@ describe("schedule ownership during prune", () => {
       expect(result.pruned).toBe(1);
       expect(remove.mock.calls).toEqual([[orphan]]);
       expect(upsert).not.toHaveBeenCalled();
-      expect(writeManifest).not.toHaveBeenCalled();
       expect(lines).toEqual([`  pruned: ${orphan}`]);
       expect(readCommand.mock.calls.map((call) => call[0])).toEqual(
         hasHealthyJob ? [healthy.osJobLabel] : [],
@@ -132,7 +128,7 @@ describe("schedule ownership during prune", () => {
   });
 });
 
-describe("syncSchedules with malformed manifest entries", () => {
+describe("syncSchedules registrations", () => {
   it("rewrites an existing registration after storage or profile roots move", async () => {
     manifestState.jobs = [healthy];
     listLabels.mockResolvedValue([healthy.osJobLabel]);
@@ -161,44 +157,6 @@ describe("syncSchedules with malformed manifest entries", () => {
       process.argv = previous;
     }
   });
-  it("drops the bad row and still registers the healthy job", async () => {
-    manifestState.jobs = [{ id: "new-job" }, healthy];
-    const lines: string[] = [];
-
-    const result = await syncSchedules({ log: (line) => lines.push(line) });
-
-    expect(result).toEqual({
-      synced: 1,
-      resynced: 0,
-      pruned: 0,
-      malformed: 1,
-    });
-    expect(upsert).toHaveBeenCalledTimes(1);
-    expect(upsert.mock.calls[0]?.[0]).toMatchObject({
-      id: healthy.id,
-      cron: healthy.cron,
-      label: healthy.osJobLabel,
-    });
-    expect(lines).toContain("  dropped (malformed manifest entry): new-job");
-    expect(writeManifest).toHaveBeenCalledTimes(1);
-    expect(writeManifest.mock.calls[0]?.[0]).toEqual({
-      version: 1,
-      jobs: [healthy],
-    });
-  });
-
-  it("names an entry without an id and never touches the scheduler when nothing is healthy", async () => {
-    manifestState.jobs = [{ cron: "* * * * *" }];
-    const lines: string[] = [];
-
-    const result = await syncSchedules({ log: (line) => lines.push(line) });
-
-    expect(result.malformed).toBe(1);
-    expect(lines).toContain("  dropped (malformed manifest entry): <no id>");
-    expect(writeManifest.mock.calls[0]?.[0]).toEqual({ version: 1, jobs: [] });
-    expect(listLabels).not.toHaveBeenCalled();
-    expect(upsert).not.toHaveBeenCalled();
-  });
 
   it("leaves a manifest of healthy jobs untouched", async () => {
     manifestState.jobs = [healthy];
@@ -206,20 +164,8 @@ describe("syncSchedules with malformed manifest entries", () => {
 
     const result = await syncSchedules();
 
-    expect(result.malformed).toBe(0);
-    expect(writeManifest).not.toHaveBeenCalled();
+    expect(result).toEqual({ synced: 0, resynced: 0, pruned: 0 });
     expect(upsert).not.toHaveBeenCalled();
-  });
-
-  it("does not count malformed rows as orphans or prune targets", async () => {
-    manifestState.jobs = [{ id: "new-job" }, { id: "new-job" }, healthy];
-    listLabels.mockResolvedValue([healthy.osJobLabel]);
-
-    const result = await syncSchedules({ prune: true });
-
-    expect(result.malformed).toBe(2);
-    expect(result.pruned).toBe(0);
-    expect(remove).not.toHaveBeenCalled();
   });
 });
 

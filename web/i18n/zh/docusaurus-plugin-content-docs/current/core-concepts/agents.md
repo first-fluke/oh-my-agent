@@ -585,7 +585,7 @@ flowchart TD
 
 ### oma-recap
 
-**领域：** 分析多个 AI 工具（Claude、Codex、Gemini、Antigravity、Qwen、Cursor、Grok）的对话历史，生成主题化的每日或周期工作摘要。
+**领域：** 分析多个 AI 工具（Claude、Codex、Antigravity、Qwen、Cursor、Grok）的对话历史，生成主题化的每日或周期工作摘要。
 
 **何时使用：** 汇总一天或一段时间的工作活动，理解多个 AI 工具之间的工作流，分析会话之间的工具切换模式，准备每日站会、每周回顾或工作日志。
 

@@ -360,7 +360,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 时间窗口，格式为 `<n>h`、`<n>d` 或 `<n>w`（例如 `1d`、`3d`、`7d`、`2w`、`30d`）。超过 30 天的值会被限制为 30 天并给出警告。设置了 `--date` 时忽略。 | `1d` |
 | `--date <date>` | 指定日期（`YYYY-MM-DD`），优先于 `--window`。 | |
-| `--tool <tools>` | 按工具筛选会话，多个值以逗号分隔：`antigravity`、`claude`、`codex`、`cursor`、`gemini`、`grok`、`qwen`。 | 所有工具 |
+| `--tool <tools>` | 按工具筛选会话，多个值以逗号分隔：`antigravity`、`claude`、`codex`、`cursor`、`grok`、`qwen`。 | 所有工具 |
 | `--top <n>` | 摘要中只显示前 N 个项目/主题。 | 不限 |
 | `--sort <metric>` | 按 `count` 或 `duration` 对会话排序。 | `count` |
 | `--mermaid` | 输出 Mermaid 甘特图，而不是默认摘要。`--json` 优先。 | `false` |
@@ -596,7 +596,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `agent status` | `<session-id> [agent-ids...]` | `--project-root <path>` (default: current directory) | Check status of subagents |
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
-| `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
+| `bridge` | — | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |

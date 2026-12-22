@@ -138,9 +138,9 @@ describe("bridge to hook unavailability marker", () => {
     expect((await runGrep())?.type).toBe("block");
 
     mocks.ensureSerenaDaemon.mockResolvedValue(null);
-    await expect(
-      bridge(undefined, { cwd: projectDir, context: "oma" }),
-    ).rejects.toThrow("Shared Serena is unavailable");
+    await expect(bridge({ cwd: projectDir, context: "oma" })).rejects.toThrow(
+      "Shared Serena is unavailable",
+    );
 
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
     expect(await runGrep()).toBeNull();
@@ -152,9 +152,9 @@ describe("bridge to hook unavailability marker", () => {
       throw new Error("Serena older than v2 is not supported");
     });
 
-    await expect(
-      bridge(undefined, { cwd: projectDir, context: "oma" }),
-    ).rejects.toThrow("Serena older than v2");
+    await expect(bridge({ cwd: projectDir, context: "oma" })).rejects.toThrow(
+      "Serena older than v2",
+    );
     expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
     expect(await runGrep()).toBeNull();
@@ -166,7 +166,7 @@ describe("bridge to hook unavailability marker", () => {
     recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon down");
 
     mocks.ensureSerenaDaemon.mockResolvedValue(DAEMON);
-    await bridge(undefined, { cwd: projectDir, context: "oma" });
+    await bridge({ cwd: projectDir, context: "oma" });
 
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(false);
     expect(isCodeIntelligenceUnavailable(projectDir, "gortex")).toBe(true);
@@ -182,9 +182,9 @@ describe("bridge to hook unavailability marker", () => {
     expect((await runGrep())?.type).toBe("block");
 
     mocks.ensureSerenaDaemon.mockResolvedValue(null);
-    await expect(
-      bridge(undefined, { cwd: projectDir, context: "oma" }),
-    ).rejects.toThrow("Shared Serena is unavailable");
+    await expect(bridge({ cwd: projectDir, context: "oma" })).rejects.toThrow(
+      "Shared Serena is unavailable",
+    );
 
     expect(existsSync(join(projectDir, ".agents"))).toBe(false);
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
@@ -216,7 +216,7 @@ describe("bridge failure diagnostics", () => {
     });
 
     mocks.ensureSerenaDaemon.mockResolvedValue(null);
-    const failure = await bridge(undefined, {
+    const failure = await bridge({
       cwd: projectDir,
       context: "oma",
     }).then(
@@ -243,7 +243,7 @@ describe("bridge failure diagnostics", () => {
     });
 
     mocks.ensureSerenaDaemon.mockResolvedValue(null);
-    const failure = await bridge(undefined, {
+    const failure = await bridge({
       cwd: projectDir,
       context: "oma",
     }).then(
@@ -270,7 +270,7 @@ describe("bridge recovery wiring", () => {
       });
     recordCodeIntelligenceUnavailable(projectDir, "serena", "daemon down");
 
-    await bridge(undefined, { cwd: projectDir, context: "oma" });
+    await bridge({ cwd: projectDir, context: "oma" });
 
     const options = bridgeOptions();
     expect(typeof options.recoverTarget).toBe("function");
@@ -292,7 +292,7 @@ describe("bridge recovery wiring", () => {
       .mockResolvedValueOnce(DAEMON)
       .mockResolvedValueOnce(null);
 
-    await bridge(undefined, { cwd: projectDir, context: "oma" });
+    await bridge({ cwd: projectDir, context: "oma" });
 
     const options = bridgeOptions();
     expect(await options.recoverTarget?.(new Error("ECONNREFUSED"))).toBeNull();

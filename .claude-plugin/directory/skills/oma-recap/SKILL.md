@@ -112,7 +112,7 @@ Extract normalized conversation history via CLI.
 # Today (calendar day, all tools); other date and window forms are in the canonical command path
 oma recap --date $(date +%F) --json
 
-# Tool filter (supported: grok, claude, codex, gemini, qwen, cursor, antigravity)
+# Tool filter (supported: grok, claude, codex, qwen, cursor, antigravity)
 oma recap --tool claude,codex --json
 ```
 

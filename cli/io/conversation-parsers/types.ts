@@ -4,7 +4,6 @@ export const toolNames = [
   "grok",
   "claude",
   "codex",
-  "gemini",
   "qwen",
   "cursor",
   "antigravity",

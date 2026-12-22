@@ -12,6 +12,7 @@ import {
   vi,
 } from "vitest";
 import { lastCall as mockLastCall } from "../../__tests__/helpers.js";
+import { runMcpHttpStdioBridge } from "../../io/mcp-bridge.js";
 import { detachClient, ensureSerenaDaemon } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { bridge, validateSerenaConfigs } from "../bridge/run.js";
@@ -140,15 +141,6 @@ function createMockRes(
   return res;
 }
 
-function setupServerRunning() {
-  mockHttp.get.mockImplementation(
-    (_url: string | URL, cb?: (res: http.IncomingMessage) => void) => {
-      if (cb) cb({} as http.IncomingMessage);
-      return createMockReq();
-    },
-  );
-}
-
 /**
  * Point the bridge at a fixed endpoint so these tests exercise the stdio↔HTTP
  * proxy in isolation. Without it every call would go through per-project daemon
@@ -156,6 +148,12 @@ function setupServerRunning() {
  * in daemon.test.ts.
  */
 const PROXY_ONLY_URL = "http://localhost:12341/mcp";
+
+/** The transport on its own, attached to a server at `mcpUrl`. */
+const proxy = (
+  mcpUrl: string,
+  options: { initializeTimeoutMs?: number } = {},
+) => runMcpHttpStdioBridge({ mcpUrl, ...options });
 
 describe("bridge command", () => {
   let mockProcess: MockProcess;
@@ -213,44 +211,11 @@ describe("bridge command", () => {
     vi.useRealTimers();
   });
 
-  describe("explicit endpoint", () => {
-    it("connects to a reachable server without spawning anything", async () => {
-      setupServerRunning();
-
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
-      await vi.advanceTimersByTimeAsync(100);
-
-      expect(child_process.spawn).not.toHaveBeenCalled();
-      expect(consoleErrorSpy).toHaveBeenCalledWith(
-        expect.stringContaining("Connected to existing Serena server"),
-      );
-    });
-
-    it("reports an unreachable endpoint without spawning another server", async () => {
-      mockHttp.get.mockImplementation(
-        (_url: string | URL, _cb?: (res: http.IncomingMessage) => void) => ({
-          on: (event: string, handler: (err?: Error) => void) => {
-            if (event === "error") handler(new Error("ECONNREFUSED"));
-          },
-          end: vi.fn(),
-          destroy: vi.fn(),
-          write: vi.fn(),
-          setTimeout: vi.fn(),
-        }),
-      );
-
-      await expect(bridge(PROXY_ONLY_URL)).rejects.toThrow(
-        "No MCP server reachable",
-      );
-      expect(child_process.spawn).not.toHaveBeenCalled();
-    });
-  });
-
   it("does not amplify a shared-daemon timeout with a private Python stack", async () => {
     vi.mocked(ensureSerenaDaemon).mockResolvedValue(null);
-    await expect(
-      bridge(undefined, { cwd: "/project", context: "oma" }),
-    ).rejects.toThrow("Shared Serena is unavailable");
+    await expect(bridge({ cwd: "/project", context: "oma" })).rejects.toThrow(
+      "Shared Serena is unavailable",
+    );
     expect(child_process.spawn).not.toHaveBeenCalled();
     expect(detachClient).toHaveBeenCalled();
   });
@@ -259,7 +224,7 @@ describe("bridge command", () => {
     "refuses to start a shared daemon for %s outside any project",
     async (cwd) => {
       mockFs.existsSync.mockReturnValue(false);
-      await expect(bridge(undefined, { cwd, context: "oma" })).rejects.toThrow(
+      await expect(bridge({ cwd, context: "oma" })).rejects.toThrow(
         "outside any project",
       );
       expect(ensureSerenaDaemon).not.toHaveBeenCalled();
@@ -271,9 +236,9 @@ describe("bridge command", () => {
     "uses the same registry context for the managed alias %s",
     async (context) => {
       vi.mocked(ensureSerenaDaemon).mockResolvedValue(null);
-      await expect(
-        bridge(undefined, { cwd: "/project", context }),
-      ).rejects.toThrow("Shared Serena is unavailable");
+      await expect(bridge({ cwd: "/project", context })).rejects.toThrow(
+        "Shared Serena is unavailable",
+      );
       expect(ensureSerenaDaemon).toHaveBeenCalledWith({
         root: expect.any(String),
         context: "oma",
@@ -285,7 +250,7 @@ describe("bridge command", () => {
   it("leaves the agent interface to Serena for a custom context", async () => {
     vi.mocked(ensureSerenaDaemon).mockResolvedValue(null);
     await expect(
-      bridge(undefined, { cwd: "/project", context: "my-team-context" }),
+      bridge({ cwd: "/project", context: "my-team-context" }),
     ).rejects.toThrow("Shared Serena is unavailable");
     expect(prepareSerenaRuntime).not.toHaveBeenCalled();
     expect(ensureSerenaDaemon).toHaveBeenCalledWith({
@@ -303,8 +268,6 @@ describe("bridge command", () => {
       getPostCallback: () => (res: http.IncomingMessage) => void;
       getPostOptions: () => Record<string, unknown>;
     } {
-      setupServerRunning();
-
       let stdinHandler: ((chunk: string) => void) | null = null;
 
       const origSetEncoding = process.stdin.setEncoding.bind(process.stdin);
@@ -339,7 +302,7 @@ describe("bridge command", () => {
 
     it("forwards batched Serena REPL code unchanged", async () => {
       const { triggerStdin } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       const request = {
         jsonrpc: "2.0",
         id: 42,
@@ -355,7 +318,7 @@ describe("bridge command", () => {
 
     it("preserves answer caps for other tools", async () => {
       const { triggerStdin } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       const request = {
         jsonrpc: "2.0",
         id: 42,
@@ -376,7 +339,7 @@ describe("bridge command", () => {
       const { triggerStdin, getPostCallback, getPostOptions } =
         setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       const initMsg = JSON.stringify({
@@ -415,7 +378,7 @@ describe("bridge command", () => {
     it("should send POST with correct Accept header", async () => {
       const { triggerStdin, getPostOptions } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -439,7 +402,7 @@ describe("bridge command", () => {
         const { triggerStdin, getPostCallback, getPostOptions } =
           setupBridgeWithStdin();
         const requestPath = "/mcp?tenant=example&filter=a%2Bb&tag=one&tag=two";
-        await bridge(`${protocol}://localhost:12341${requestPath}#local`);
+        await proxy(`${protocol}://localhost:12341${requestPath}#local`);
         triggerStdin(
           JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
         );
@@ -461,26 +424,9 @@ describe("bridge command", () => {
       },
     );
 
-    it("preserves query parameters from OMA_BRIDGE_URL", async () => {
-      const { triggerStdin, getPostOptions } = setupBridgeWithStdin();
-      vi.stubEnv("OMA_BRIDGE_URL", "http://localhost:12341/mcp?tenant=example");
-      try {
-        await bridge();
-        triggerStdin(
-          JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
-        );
-        expect(getPostOptions()).toMatchObject({
-          method: "POST",
-          path: "/mcp?tenant=example",
-        });
-      } finally {
-        vi.unstubAllEnvs();
-      }
-    });
-
     it("passes an IPv6 literal and credentials through to HTTP options", async () => {
       const { triggerStdin, getPostOptions } = setupBridgeWithStdin();
-      await bridge("http://user:pass@[::1]:12341/mcp");
+      await proxy("http://user:pass@[::1]:12341/mcp");
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -497,7 +443,7 @@ describe("bridge command", () => {
       async (expiredMethod) => {
         const { triggerStdin, getPostCallback, getPostOptions } =
           setupBridgeWithStdin();
-        await bridge(PROXY_ONLY_URL);
+        await proxy(PROXY_ONLY_URL);
         const protocolVersion = "2025-06-18";
         const initialize = JSON.stringify({
           jsonrpc: "2.0",
@@ -596,7 +542,7 @@ describe("bridge command", () => {
     it("terminates the HTTP session once and bounds shutdown if DELETE hangs", async () => {
       const { triggerStdin, getPostCallback, getPostOptions } =
         setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -644,7 +590,7 @@ describe("bridge command", () => {
         requests.push(req);
         return req;
       });
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -673,7 +619,7 @@ describe("bridge command", () => {
 
     it("reports an aborted initialize response and releases queued requests", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -692,7 +638,7 @@ describe("bridge command", () => {
 
     it("expires initialization instead of leaving later requests queued", async () => {
       const { triggerStdin } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL, { initializeTimeoutMs: 1000 });
+      await proxy(PROXY_ONLY_URL, { initializeTimeoutMs: 1000 });
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -713,7 +659,7 @@ describe("bridge command", () => {
 
     it("turns an HTTP failure into JSON-RPC errors without forwarding HTML", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -733,7 +679,7 @@ describe("bridge command", () => {
 
     it("preserves UTF-8 characters split across JSON response chunks", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
       );
@@ -753,7 +699,7 @@ describe("bridge command", () => {
 
     it("releases initialization on its SSE response before the stream ends", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -772,7 +718,7 @@ describe("bridge command", () => {
       "rejects initialization when a %s response ends without a reply",
       async (contentType) => {
         const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-        await bridge(PROXY_ONLY_URL);
+        await proxy(PROXY_ONLY_URL);
         triggerStdin(
           JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
         );
@@ -795,7 +741,7 @@ describe("bridge command", () => {
 
     it("rejects a 202 initialize response without losing notification behavior", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -816,7 +762,7 @@ describe("bridge command", () => {
 
     it("ignores an old initialize stream error while a new initialize is pending", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
-      await bridge(PROXY_ONLY_URL);
+      await proxy(PROXY_ONLY_URL);
       triggerStdin(
         JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" }),
       );
@@ -849,7 +795,7 @@ describe("bridge command", () => {
     it("should handle SSE response with CRLF line endings", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -881,7 +827,7 @@ describe("bridge command", () => {
     it("should handle SSE response with LF line endings", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -913,7 +859,7 @@ describe("bridge command", () => {
     it("should ignore SSE priming events with empty data", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -949,7 +895,7 @@ describe("bridge command", () => {
     it("should handle 202 Accepted and drain response", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -974,7 +920,7 @@ describe("bridge command", () => {
     it("should handle JSON response (non-SSE)", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -1000,7 +946,7 @@ describe("bridge command", () => {
     it("should log error for invalid JSON from stdin", async () => {
       const { triggerStdin } = setupBridgeWithStdin();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin("not-valid-json");
@@ -1017,8 +963,6 @@ describe("bridge command", () => {
       triggerStdin: (msg: string) => void;
       getPostCallback: () => (res: http.IncomingMessage) => void;
     } {
-      setupServerRunning();
-
       let stdinHandler: ((chunk: string) => void) | null = null;
 
       const origSetEncoding = process.stdin.setEncoding.bind(process.stdin);
@@ -1050,7 +994,7 @@ describe("bridge command", () => {
     it("should open GET stream after successful initialize", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeAndInitialize();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       const requestCallsBefore = mockHttp.request.mock.calls.length;
@@ -1094,7 +1038,7 @@ describe("bridge command", () => {
     it("should not open duplicate GET streams (serverStreamActive guard)", async () => {
       const { triggerStdin, getPostCallback } = setupBridgeAndInitialize();
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       // First initialize
@@ -1163,7 +1107,7 @@ describe("bridge command", () => {
         },
       );
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -1221,7 +1165,7 @@ describe("bridge command", () => {
         },
       );
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -1273,7 +1217,7 @@ describe("bridge command", () => {
         },
       );
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -1332,7 +1276,7 @@ describe("bridge command", () => {
         },
       );
 
-      const _bridgePromise = bridge(PROXY_ONLY_URL);
+      const _bridgePromise = proxy(PROXY_ONLY_URL);
       await vi.advanceTimersByTimeAsync(100);
 
       triggerStdin(
@@ -1383,8 +1327,6 @@ describe("bridge command", () => {
     function setupAndGetSSEParser(): {
       feedSSE: (chunk: string) => void;
     } {
-      setupServerRunning();
-
       let stdinHandler: ((chunk: string) => void) | null = null;
       const origSetEncoding = process.stdin.setEncoding.bind(process.stdin);
       const origOn = process.stdin.on.bind(process.stdin);
@@ -1403,7 +1345,7 @@ describe("bridge command", () => {
 
       let sseRes: ReturnType<typeof createMockRes> | null = null;
 
-      bridge(PROXY_ONLY_URL).catch(() => {});
+      proxy(PROXY_ONLY_URL).catch(() => {});
 
       // Wait for bridge to set up, then send initialize
       setTimeout(() => {
@@ -1533,7 +1475,7 @@ describe("bridge hostname validation", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
-      await expect(bridge(SENTINEL)).rejects.toThrow(/non-empty hostname/);
+      await expect(proxy(SENTINEL)).rejects.toThrow(/non-empty hostname/);
     } finally {
       vi.unstubAllGlobals();
     }

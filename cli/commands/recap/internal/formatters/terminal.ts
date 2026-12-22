@@ -7,7 +7,6 @@ import type { RecapOutput } from "../index.js";
 const TOOL_COLORS: Record<ToolName, (s: string) => string> = {
   grok: pc.cyan,
   claude: pc.yellow,
-  gemini: pc.blue,
   codex: pc.green,
   qwen: pc.magenta,
   cursor: pc.gray,

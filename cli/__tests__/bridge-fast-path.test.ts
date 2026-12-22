@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const CLI = resolve(import.meta.dirname, "..", "cli.ts");
 
 // `oma bridge` registers only its own command (cli.ts fast path), so it must
-// still parse its arguments and reach the bridge without the full tree.
+// still parse its arguments without the full tree.
 describe("oma bridge fast path", () => {
   it("lists only the bridge command's own options", () => {
     const result = spawnSync("bun", [CLI, "bridge", "--help"], {
@@ -17,7 +17,7 @@ describe("oma bridge fast path", () => {
     expect(result.stdout).toContain("--context <name>");
   });
 
-  it("reaches the bridge with an explicit endpoint", () => {
+  it("refuses the removed endpoint argument", () => {
     const result = spawnSync("bun", [CLI, "bridge", "http://127.0.0.1:1/mcp"], {
       encoding: "utf-8",
       input: "",
@@ -25,7 +25,7 @@ describe("oma bridge fast path", () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain(
-      "No MCP server reachable at http://127.0.0.1:1/mcp",
+      "Use oma bridge, or point the MCP client at the URL itself.",
     );
   });
 });

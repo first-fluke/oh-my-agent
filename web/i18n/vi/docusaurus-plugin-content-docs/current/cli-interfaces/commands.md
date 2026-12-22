@@ -359,7 +359,7 @@ oma stats reset
 
 ### recap
 
-Tóm tắt lịch sử hội thoại với các công cụ AI qua các session Claude, Codex, Gemini, Antigravity, Qwen, Cursor và Grok.
+Tóm tắt lịch sử hội thoại với các công cụ AI qua các session Claude, Codex, Antigravity, Qwen, Cursor và Grok.
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Khoảng thời gian: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Ngày cụ thể (`YYYY-MM-DD`); được ưu tiên hơn `--window` | |
-| `--tool <tools>` | Bộ lọc phân tách bằng dấu phẩy: `grok,claude,codex,gemini,qwen,cursor,antigravity` | tất cả |
+| `--tool <tools>` | Bộ lọc phân tách bằng dấu phẩy: `grok,claude,codex,qwen,cursor,antigravity` | tất cả |
 | `--top <n>` | Hiển thị N project/chủ đề hàng đầu | |
 | `--sort <metric>` | Sắp xếp theo `count` hoặc `duration` | `count` |
 | `--mermaid` | Xuất dạng biểu đồ Gantt của Mermaid | |
@@ -981,14 +981,8 @@ oma auth status --json
 Proxy MCP stdio tới một Serena server dùng chung theo từng project.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Đối số:**
-
-| Đối số | Bắt buộc | Mô tả |
-|:---------|:---------|:-----------|
-| `url` | Không | Kết nối tới một endpoint do bên gọi quản lý thay vì resolve một daemon dùng chung. `OMA_BRIDGE_URL` có tác dụng tương tự. |
 
 **Tùy chọn:**
 
@@ -2004,7 +1998,6 @@ Với các sự cố về cài đặt, vendor, hook và schedule, xem [hướng 
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Đặt thành `json` để JSON trở thành đầu ra mặc định; một `--output text` tường minh được ưu tiên | Các lệnh dùng chung tùy chọn `--json` / `--output` |
 | `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `agent status` |
-| `OMA_BRIDGE_URL` | Kết nối `oma bridge` tới một Serena endpoint do bên gọi quản lý, giống đối số `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Giảm ngân sách 25 giây của stop gate do `oma goal set --gate` đặt | Stop hook của persistent-mode |
 
 `oma skill eval` không có biến môi trường nào ghi đè chế độ của nó; chỉ `--live` mới khiến một lần chạy là live.
@@ -2024,6 +2017,8 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | Không có thay thế: đã bỏ phần đọc lịch sử Gemini CLI; Antigravity có phần đọc riêng (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Trỏ thẳng MCP client tới URL; `oma bridge` luôn dùng server chung của dự án |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

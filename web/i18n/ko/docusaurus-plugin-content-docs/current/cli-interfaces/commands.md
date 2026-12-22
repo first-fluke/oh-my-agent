@@ -360,7 +360,7 @@ oma stats reset
 
 ### recap
 
-Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok 세션에 걸친 AI 도구 대화 이력을 요약합니다.
+Claude, Codex, Antigravity, Qwen, Cursor, Grok 세션에 걸친 AI 도구 대화 이력을 요약합니다.
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -372,7 +372,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 시간 구간: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | 특정 날짜(`YYYY-MM-DD`). `--window`보다 우선합니다 | |
-| `--tool <tools>` | 쉼표로 구분한 필터: `grok,claude,codex,gemini,qwen,cursor,antigravity` | 전체 |
+| `--tool <tools>` | 쉼표로 구분한 필터: `grok,claude,codex,qwen,cursor,antigravity` | 전체 |
 | `--top <n>` | 상위 N개 프로젝트와 주제 표시 | |
 | `--sort <metric>` | `count` 또는 `duration` 기준 정렬 | `count` |
 | `--mermaid` | Mermaid 간트 차트로 출력 | |
@@ -946,14 +946,8 @@ oma auth status --json
 공유 프로젝트별 Serena 서버에 MCP stdio를 프록시합니다.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**인자:**
-
-| 인자 | 필수 | 설명 |
-|:-----|:-----|:-----|
-| `url` | 아니요 | 공유 데몬을 해석하는 대신 호출자가 관리하는 엔드포인트에 연결합니다. `OMA_BRIDGE_URL`도 같은 효과를 냅니다. |
 
 **옵션:**
 
@@ -1950,7 +1944,6 @@ oma version
 |:-----|:-----|:-------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json`으로 설정하면 JSON이 기본 출력이 됩니다. 명시적인 `--output text`가 우선합니다 | 공통 `--json` / `--output` 옵션을 사용하는 명령 |
 | `MEMORIES_DIR` | 메모리 디렉토리 경로 오버라이드 | `agent status` |
-| `OMA_BRIDGE_URL` | `url` 인자처럼 `oma bridge`를 호출자가 관리하는 Serena 엔드포인트에 연결 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate`가 설정한 25초 정지 게이트 예산을 줄임 | 지속 모드 Stop 훅 |
 
 `oma skill eval`에는 모드를 바꾸는 환경 변수가 없습니다. `--live`만 라이브 실행을 만듭니다.
@@ -1970,6 +1963,8 @@ oma version
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | 대체 없음. Gemini CLI 기록 읽기는 제거되었습니다. Antigravity는 별도로 지원합니다(`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | MCP 클라이언트에 URL을 직접 지정하세요. `oma bridge`는 항상 프로젝트의 공유 서버를 사용합니다 |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

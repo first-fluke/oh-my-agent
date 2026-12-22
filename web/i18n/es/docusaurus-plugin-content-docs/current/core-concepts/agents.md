@@ -585,7 +585,7 @@ Estos son valores predeterminados del flujo; la configuración de modelo, provee
 
 ### oma-recap
 
-**Dominio:** Análisis del historial de conversaciones a través de múltiples herramientas de IA (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) con resúmenes temáticos de trabajo diarios/periódicos.
+**Dominio:** Análisis del historial de conversaciones a través de múltiples herramientas de IA (Claude, Codex, Antigravity, Qwen, Cursor, Grok) con resúmenes temáticos de trabajo diarios/periódicos.
 
 **Cuándo usar:** Resumir la actividad de trabajo de un día o período, entender el flujo de trabajo a través de múltiples herramientas de IA, analizar patrones de cambio de herramientas entre sesiones, preparar standups diarios / retros semanales / registros de trabajo.
 

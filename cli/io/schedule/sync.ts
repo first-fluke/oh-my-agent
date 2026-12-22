@@ -1,11 +1,6 @@
 import { canonicalPath } from "../../utils/persistent-path.js";
 import { resolveScheduleInvocation } from "./invocation.js";
-import {
-  describeManifestEntry,
-  isWellFormedScheduleJob,
-  readManifest,
-  writeManifest,
-} from "./manifest.js";
+import { readManifest } from "./manifest.js";
 import {
   expectedScheduleCommand,
   isScheduleJobLabel,
@@ -21,11 +16,6 @@ export interface SyncSchedulesResult {
   resynced: number;
   /** Orphan OS jobs removed (only with `prune`). */
   pruned: number;
-  /**
-   * Manifest entries missing a required field, dropped from the manifest.
-   * They carry no cron to register and no label to look up, so nothing is lost.
-   */
-  malformed: number;
 }
 
 /**
@@ -75,14 +65,8 @@ export async function syncSchedules(
     synced: 0,
     resynced: 0,
     pruned: 0,
-    malformed: 0,
   };
-  const manifest = readManifest();
-  // A malformed entry has no cron to register and no label to look up, so it
-  // is dropped here rather than left to crash every later sync. This is not
-  // tied to `prune`: that flag also boots out OS jobs, which is far heavier
-  // than removing a row that could never have run.
-  const allJobs = manifest.jobs.filter(isWellFormedScheduleJob);
+  const allJobs = readManifest().jobs;
   let jobs = options.workspace
     ? allJobs.filter(
         (job) =>
@@ -90,18 +74,6 @@ export async function syncSchedules(
           canonicalPath(options.workspace as string),
       )
     : allJobs;
-  const malformed = manifest.jobs.filter(
-    (job) => !isWellFormedScheduleJob(job),
-  );
-  result.malformed = options.workspace ? 0 : malformed.length;
-  if (malformed.length > 0 && !options.workspace) {
-    writeManifest({ ...manifest, jobs });
-    for (const job of malformed) {
-      log(
-        `  dropped (malformed manifest entry): ${describeManifestEntry(job)}`,
-      );
-    }
-  }
   if (jobs.length === 0 && !options.prune && !options.repairLaunchers)
     return result;
 

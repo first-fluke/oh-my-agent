@@ -359,7 +359,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Ventana temporal como `<n>h`, `<n>d` o `<n>w` (por ejemplo `1d`, `3d`, `7d`, `2w`, `30d`). Los valores superiores a 30 días se limitan a 30 días con una advertencia. Se ignora cuando se establece `--date`. | `1d` |
 | `--date <date>` | Fecha específica (`YYYY-MM-DD`). Tiene precedencia sobre `--window`. | |
-| `--tool <tools>` | Filtra sesiones por herramienta. Separadas por comas: `antigravity`, `claude`, `codex`, `cursor`, `gemini`, `grok`, `qwen`. | todas las herramientas |
+| `--tool <tools>` | Filtra sesiones por herramienta. Separadas por comas: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | todas las herramientas |
 | `--top <n>` | Muestra solo los N proyectos o temas principales del resumen. | sin límite |
 | `--sort <metric>` | Ordena las sesiones por `count` o `duration`. | `count` |
 | `--mermaid` | Genera un gráfico de Gantt de Mermaid en lugar del resumen predeterminado. `--json` tiene precedencia. | `false` |
@@ -595,7 +595,7 @@ Esta tabla se genera a partir de `oma describe`. No la edites a mano: ejecuta `n
 | `agent status` | `<session-id> [agent-ids...]` | `--project-root <path>` (default: current directory) | Check status of subagents |
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
-| `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
+| `bridge` | — | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |

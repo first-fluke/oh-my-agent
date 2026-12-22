@@ -359,7 +359,7 @@ oma stats reset
 
 ### recap {#recap}
 
-Claude、Codex、Gemini、Antigravity、Qwen、Cursor、Grok のセッションにまたがる AI ツールの会話履歴を振り返ります。
+Claude、Codex、Antigravity、Qwen、Cursor、Grok のセッションにまたがる AI ツールの会話履歴を振り返ります。
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 期間: `1d`、`3d`、`7d`、`2w`、`30d` | `1d` |
 | `--date <date>` | 指定日（`YYYY-MM-DD`）。`--window` より優先されます。 | |
-| `--tool <tools>` | カンマ区切りのフィルター: `grok,claude,codex,gemini,qwen,cursor,antigravity` | すべて |
+| `--tool <tools>` | カンマ区切りのフィルター: `grok,claude,codex,qwen,cursor,antigravity` | すべて |
 | `--top <n>` | 上位 N 件のプロジェクトまたはトピックを表示します。 | |
 | `--sort <metric>` | `count` または `duration` で並べ替えます。 | `count` |
 | `--mermaid` | Mermaid ガントチャートとして出力します。 | |
@@ -974,14 +974,8 @@ oma auth status --json
 MCP stdio をプロジェクトごとの共有 Serena サーバーへプロキシします。
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**引数:**
-
-| 引数 | 必須 | 説明 |
-|:-----|:-----|:-----------|
-| `url` | 任意 | 呼び出し元が管理するエンドポイントに接続し、共有デーモンの解決は行いません。`OMA_BRIDGE_URL` でも同じ効果があります。 |
 
 **オプション:**
 
@@ -1994,7 +1988,6 @@ oma version
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json` に設定すると JSON がデフォルトの出力になります。明示的な `--output text` が優先されます。 | 共通の `--json` / `--output` オプションを使うコマンド |
 | `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `agent status` |
-| `OMA_BRIDGE_URL` | `url` 引数と同様に、`oma bridge` を呼び出し元が管理する Serena エンドポイントへ接続します。 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate` が設定する 25 秒の停止ゲート予算を短くします。 | persistent-mode の Stop フック |
 
 `oma skill eval` にはモードを上書きする環境変数がありません。ライブ実行になるのは `--live` を指定した場合だけです。
@@ -2014,6 +2007,8 @@ oma version
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | 代替なし。Gemini CLI の履歴読み取りは削除されました。Antigravity は `--tool antigravity` で読み取れます |
+| `bridge <url>`, `OMA_BRIDGE_URL` | MCP クライアントに URL を直接指定してください。`oma bridge` は常にプロジェクトの共有サーバーを使います |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

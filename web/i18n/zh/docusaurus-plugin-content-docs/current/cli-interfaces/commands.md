@@ -360,7 +360,7 @@ oma stats reset
 
 ### recap（回顾） {#recap}
 
-回顾 Claude、Codex、Gemini、Antigravity、Qwen、Cursor 和 Grok 会话中的 AI 工具对话历史。
+回顾 Claude、Codex、Antigravity、Qwen、Cursor 和 Grok 会话中的 AI 工具对话历史。
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -372,7 +372,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | 时间窗口：`1d`、`3d`、`7d`、`2w`、`30d` | `1d` |
 | `--date <date>` | 指定日期（`YYYY-MM-DD`）；优先于 `--window` | |
-| `--tool <tools>` | 逗号分隔的过滤条件：`grok,claude,codex,gemini,qwen,cursor,antigravity` | 全部 |
+| `--tool <tools>` | 逗号分隔的过滤条件：`grok,claude,codex,qwen,cursor,antigravity` | 全部 |
 | `--top <n>` | 显示前 N 个项目或主题 | |
 | `--sort <metric>` | 按 `count` 或 `duration` 排序 | `count` |
 | `--mermaid` | 输出为 Mermaid 甘特图 | |
@@ -946,14 +946,8 @@ oma auth status --json
 将 MCP stdio 代理到按项目共享的 Serena 服务器。
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**参数**：
-
-| 参数 | 必填 | 说明 |
-|:---------|:---------|:-----------|
-| `url` | 否 | 连接到调用方自行管理的端点，而不是解析共享守护进程。`OMA_BRIDGE_URL` 的效果相同。 |
 
 **选项**：
 
@@ -1952,7 +1946,6 @@ oma version
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | 设为 `json` 时，默认输出 JSON；显式传入 `--output text` 时以它为准 | 使用共享 `--json` / `--output` 选项的命令 |
 | `MEMORIES_DIR` | 覆盖记忆目录路径 | `agent status` |
-| `OMA_BRIDGE_URL` | 让 `oma bridge` 连接到调用方自行管理的 Serena 端点，作用与 `url` 参数相同 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | 调低由 `oma goal set --gate` 设置的 25 秒停止关卡预算 | 持久化模式的 Stop 钩子 |
 
 `oma skill eval` 没有用于覆盖其模式的环境变量；只有 `--live` 会让运行成为实时运行。
@@ -1972,6 +1965,8 @@ oma version
 | `skills audit`、`skills lint`、`skills eval` | `skill audit`、`skill lint`、`skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | 无替代：Gemini CLI 历史读取已移除；Antigravity 有自己的读取器（`--tool antigravity`） |
+| `bridge <url>`, `OMA_BRIDGE_URL` | 直接在 MCP 客户端中填写该 URL；`oma bridge` 始终使用项目的共享服务器 |
 | `search api <url>`、`search api:search`、`search rss <url>`、`search rss:google` | `search api fetch <url>`、`search api search`、`search rss fetch <url>`、`search rss google` |
 | `slide new`、`slide viewer`、`image list-vendors`、`video list-providers` | `slide create`、`slide preview`、`image vendor list`、`video provider list` |
 | `-r`、`--root` | `--project-root` |

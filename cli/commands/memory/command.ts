@@ -145,7 +145,7 @@ export function registerMemory(program: Command): void {
       .description("Import vendor conversation history into AgentMemory")
       .option(
         "--source <source>",
-        "Import source: all, claude, codex, cursor, gemini, qwen, retry",
+        "Import source: all, claude, codex, cursor, qwen, retry",
         "all",
       )
       .option(

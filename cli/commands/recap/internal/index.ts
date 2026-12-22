@@ -2,6 +2,7 @@ import {
   filterParsers,
   type NormalizedEntry,
   type ToolName,
+  toolNames,
 } from "../../../io/conversation-parsers/index.js";
 import { resolveWindowBounds } from "../../../utils/time-window.js";
 
@@ -21,6 +22,11 @@ export async function collectRecap(options: RecapOptions) {
     options.date,
   );
   const tools = options.tool?.split(",").map((tool) => tool.trim());
+  for (const tool of tools ?? [])
+    if (!(toolNames as readonly string[]).includes(tool))
+      throw new Error(
+        `invalid recap tool: ${tool} (use ${toolNames.join(", ")})`,
+      );
   const results = await Promise.all(
     filterParsers(tools).map(async (parser) =>
       (await parser.detect()) ? parser.parse(start, end) : [],

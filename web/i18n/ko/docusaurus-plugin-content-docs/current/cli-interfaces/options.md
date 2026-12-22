@@ -361,7 +361,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-------|:-----|:-------|
 | `--window <period>` | `<n>h`, `<n>d`, `<n>w` 형식의 시간 범위입니다 (예: `1d`, `3d`, `7d`, `2w`, `30d`). 30일을 넘는 값은 경고와 함께 30일로 제한됩니다. `--date`가 설정되면 무시됩니다. | `1d` |
 | `--date <date>` | 특정 날짜 (`YYYY-MM-DD`). `--window`보다 우선합니다. | |
-| `--tool <tools>` | 도구별로 세션을 필터링합니다. 쉼표로 구분: `antigravity`, `claude`, `codex`, `cursor`, `gemini`, `grok`, `qwen`. | 모든 도구 |
+| `--tool <tools>` | 도구별로 세션을 필터링합니다. 쉼표로 구분: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | 모든 도구 |
 | `--top <n>` | 요약에서 상위 N개의 프로젝트/주제만 표시합니다. | 무제한 |
 | `--sort <metric>` | 세션을 `count` 또는 `duration` 기준으로 정렬합니다. | `count` |
 | `--mermaid` | 기본 요약 대신 Mermaid Gantt 차트를 출력합니다. `--json`이 우선합니다. | `false` |
@@ -597,7 +597,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `agent status` | `<session-id> [agent-ids...]` | `--project-root <path>` (default: current directory) | Check status of subagents |
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
-| `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
+| `bridge` | — | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |

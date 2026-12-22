@@ -2,7 +2,6 @@
 import "./parsers/grok.js";
 import "./parsers/claude.js";
 import "./parsers/codex.js";
-import "./parsers/gemini.js";
 import "./parsers/qwen.js";
 import "./parsers/cursor.js";
 import "./parsers/antigravity.js";

@@ -222,6 +222,25 @@ describe("schedule/manifest.ts", () => {
     });
   });
 
+  it("reads past a row without the required fields and drops it on the next write", () => {
+    // A leaked test worker once left a bare `{ id }` row in a real manifest,
+    // which broke every later list and sync.
+    const job = makeSampleJob();
+    mockFsFunctions.existsSync.mockReturnValue(true);
+    mockFsFunctions.readFileSync.mockReturnValue(
+      JSON.stringify({ version: 1, jobs: [{ id: "new-job" }, null, job] }),
+    );
+
+    expect(readManifest().jobs).toEqual([job]);
+    updateJob(job.id, { cron: "0 1 * * *" });
+
+    const [, written] = mockFsFunctions.writeFileSync.mock.calls.find(
+      (c: unknown[]) =>
+        typeof c[0] === "string" && c[0].startsWith(`${MANIFEST_PATH}.`),
+    ) as [string, string];
+    expect(JSON.parse(written).jobs).toHaveLength(1);
+  });
+
   describe("removeJob", () => {
     it("removes a job by id", () => {
       const job = makeSampleJob();

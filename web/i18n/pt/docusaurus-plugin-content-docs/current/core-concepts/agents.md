@@ -585,7 +585,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 ### oma-recap
 
-**Domínio:** Análise de histórico de conversas em várias ferramentas de IA (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) com resumos de trabalho temáticos diários/periódicos.
+**Domínio:** Análise de histórico de conversas em várias ferramentas de IA (Claude, Codex, Antigravity, Qwen, Cursor, Grok) com resumos de trabalho temáticos diários/periódicos.
 
 **Quando usar:** Resumir um dia ou período de atividade de trabalho, compreender o fluxo de trabalho em várias ferramentas de IA, analisar padrões de troca de ferramentas entre sessões, preparar standups diários / retros semanais / registros de trabalho.
 

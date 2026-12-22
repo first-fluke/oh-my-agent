@@ -359,7 +359,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Khoảng thời gian dạng `<n>h`, `<n>d` hoặc `<n>w` (ví dụ `1d`, `3d`, `7d`, `2w`, `30d`). Giá trị trên 30 ngày bị giới hạn ở 30 ngày kèm cảnh báo. Bị bỏ qua khi đặt `--date`. | `1d` |
 | `--date <date>` | Ngày cụ thể (`YYYY-MM-DD`). Được ưu tiên hơn `--window`. | |
-| `--tool <tools>` | Lọc session theo công cụ. Phân tách bằng dấu phẩy: `antigravity`, `claude`, `codex`, `cursor`, `gemini`, `grok`, `qwen`. | mọi công cụ |
+| `--tool <tools>` | Lọc session theo công cụ. Phân tách bằng dấu phẩy: `antigravity`, `claude`, `codex`, `cursor`, `grok`, `qwen`. | mọi công cụ |
 | `--top <n>` | Chỉ hiển thị N project/chủ đề hàng đầu trong phần tóm tắt. | không giới hạn |
 | `--sort <metric>` | Sắp xếp session theo `count` hoặc `duration`. | `count` |
 | `--mermaid` | Xuất biểu đồ Gantt Mermaid thay cho phần tóm tắt mặc định. `--json` được ưu tiên hơn. | `false` |
@@ -595,7 +595,7 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `agent status` | `<session-id> [agent-ids...]` | `--project-root <path>` (default: current directory) | Check status of subagents |
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
-| `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
+| `bridge` | — | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
 | `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |

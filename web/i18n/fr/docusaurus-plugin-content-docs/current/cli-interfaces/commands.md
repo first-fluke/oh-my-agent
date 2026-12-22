@@ -359,7 +359,7 @@ oma stats reset
 
 ### recap
 
-Récapitule l’historique des conversations des outils IA à travers les sessions Claude, Codex, Gemini, Antigravity, Qwen, Cursor et Grok.
+Récapitule l’historique des conversations des outils IA à travers les sessions Claude, Codex, Antigravity, Qwen, Cursor et Grok.
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Période : `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Date précise (`YYYY-MM-DD`) ; prioritaire sur `--window` | |
-| `--tool <tools>` | Filtre séparé par des virgules : `grok,claude,codex,gemini,qwen,cursor,antigravity` | tous |
+| `--tool <tools>` | Filtre séparé par des virgules : `grok,claude,codex,qwen,cursor,antigravity` | tous |
 | `--top <n>` | Affiche les N premiers projets/sujets | |
 | `--sort <metric>` | Trie selon `count` ou `duration` | `count` |
 | `--mermaid` | Affiche un diagramme de Gantt Mermaid | |
@@ -946,14 +946,8 @@ oma auth status --json
 Fait transiter le protocole MCP stdio vers un serveur Serena partagé par projet.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Arguments :**
-
-| Argument | Obligatoire | Description |
-|:---------|:---------|:-----------|
-| `url` | Non | Se connecte à un endpoint géré par l’appelant au lieu de résoudre un daemon partagé. `OMA_BRIDGE_URL` a le même effet. |
 
 **Options :**
 
@@ -1953,7 +1947,6 @@ Pour les problèmes d’installation, de fournisseurs, de hooks et de planificat
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Définie à `json` pour faire du JSON la sortie par défaut ; une option `--output text` explicite reste prioritaire | Commandes qui utilisent les options partagées `--json` / `--output` |
 | `MEMORIES_DIR` | Remplace le chemin du répertoire de mémoires | `agent status` |
-| `OMA_BRIDGE_URL` | Connecte `oma bridge` à un endpoint Serena géré par l’appelant, comme l’argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Réduit le budget de 25 secondes de la porte d’arrêt définie par `oma goal set --gate` | Hook Stop du mode persistant |
 
 `oma skill eval` n’a aucune surcharge d’environnement pour son mode ; seul `--live` rend une exécution directe.
@@ -1973,6 +1966,8 @@ Les anciennes formes sont refusées avec `Unknown command`, `Unexpected argument
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | Aucun remplacement : la lecture de l'historique de Gemini CLI a été supprimée ; Antigravity a la sienne (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Indiquez l'URL directement dans le client MCP ; `oma bridge` utilise toujours le serveur partagé du projet |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

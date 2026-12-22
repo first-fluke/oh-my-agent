@@ -19,13 +19,7 @@ import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { resolveWindowBounds } from "../../utils/time-window.js";
 import { drainMemoryRetryQueue } from "./retry-drain.js";
 
-const VENDOR_IMPORT_SOURCES = [
-  "claude",
-  "codex",
-  "cursor",
-  "gemini",
-  "qwen",
-] as const;
+const VENDOR_IMPORT_SOURCES = ["claude", "codex", "cursor", "qwen"] as const;
 
 type VendorImportSource = (typeof VENDOR_IMPORT_SOURCES)[number];
 
@@ -56,7 +50,6 @@ function parseImportSources(source?: string): MemoryImportSource[] {
     "claude",
     "codex",
     "cursor",
-    "gemini",
     "qwen",
     "retry",
   ]);

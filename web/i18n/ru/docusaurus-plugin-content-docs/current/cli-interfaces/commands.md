@@ -359,7 +359,7 @@ oma stats reset
 
 ### recap
 
-Сводит историю разговоров AI-инструментов в сессиях Claude, Codex, Gemini, Antigravity, Qwen, Cursor и Grok.
+Сводит историю разговоров AI-инструментов в сессиях Claude, Codex, Antigravity, Qwen, Cursor и Grok.
 
 ```text
 oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--sort <metric>] [--mermaid] [--graph] [--json] [--output <format>]
@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Временное окно: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Конкретная дата (`YYYY-MM-DD`); имеет приоритет над `--window` | |
-| `--tool <tools>` | Фильтр через запятую: `grok,claude,codex,gemini,qwen,cursor,antigravity` | все |
+| `--tool <tools>` | Фильтр через запятую: `grok,claude,codex,qwen,cursor,antigravity` | все |
 | `--top <n>` | Показать N самых активных проектов/тем | |
 | `--sort <metric>` | Сортировка по `count` или `duration` | `count` |
 | `--mermaid` | Вывод в виде диаграммы Ганта Mermaid | |
@@ -981,14 +981,8 @@ oma auth status --json
 Проксирует MCP stdio к общему серверу Serena проекта.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Аргументы:**
-
-| Аргумент | Обязателен | Описание |
-|:---------|:---------|:-----------|
-| `url` | Нет | Подключиться к endpoint, управляемому вызывающей стороной, вместо поиска общего демона. `OMA_BRIDGE_URL` даёт тот же эффект. |
 
 **Параметры:**
 
@@ -2004,7 +1998,6 @@ oma version
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Значение `json` делает JSON форматом вывода по умолчанию; явно указанный `--output text` имеет приоритет | Команды, использующие общие параметры `--json` / `--output` |
 | `MEMORIES_DIR` | Переопределяет путь к каталогу memories | `agent status` |
-| `OMA_BRIDGE_URL` | Подключает `oma bridge` к endpoint Serena, управляемому вызывающей стороной, так же как аргумент `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Уменьшает 25-секундный бюджет stop gate, заданного через `oma goal set --gate` | хук Stop режима persistent-mode |
 
 У `oma skill eval` нет переменной окружения для выбора режима; запуск становится live только с `--live`.
@@ -2024,6 +2017,8 @@ oma version
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | Замены нет: чтение истории Gemini CLI удалено; у Antigravity своё чтение (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Укажите URL прямо в MCP-клиенте; `oma bridge` всегда использует общий сервер проекта |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

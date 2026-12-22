@@ -72,6 +72,7 @@ export const REMOVED_POSITIONAL_FORMS: Readonly<Record<string, string>> = {
   "image list-vendors": "image vendor list",
   "video list-providers": "video provider list",
   "intel run": "intel suggest",
+  bridge: "bridge, or point the MCP client at the URL itself",
 };
 
 /** Replacement for a removed positional form, or undefined when none is recorded. */
