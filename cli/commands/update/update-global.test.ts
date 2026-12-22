@@ -82,7 +82,6 @@ const tarballState = vi.hoisted(() => ({
 
 const linkState = vi.hoisted(() => ({
   link: vi.fn(() => ({
-    symlinksCreated: [],
     mergedDocs: [],
     agyInstalled: false,
     agySkipReason: undefined,

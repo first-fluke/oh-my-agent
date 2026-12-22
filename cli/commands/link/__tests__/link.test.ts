@@ -229,7 +229,6 @@ describe("link kernel", () => {
         vendors: expect.any(Array),
         agyInstalled: expect.any(Boolean),
         mergedDocs: expect.any(Array),
-        symlinksCreated: expect.any(Array),
       });
     });
 
@@ -1078,7 +1077,6 @@ describe("link kernel", () => {
       const result = link({ quiet: true, dryRun: true });
 
       expect(result.mergedDocs).toEqual([]);
-      expect(result.symlinksCreated).toEqual([]);
       expect(result.agyInstalled).toBe(false);
       expect(result.plan.length).toBeGreaterThan(0);
     });

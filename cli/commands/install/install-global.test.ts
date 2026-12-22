@@ -242,7 +242,6 @@ vi.mock("../../utils/install-lock.js", () => ({
 }));
 vi.mock("../link/run.js", () => ({
   link: vi.fn(() => ({
-    symlinksCreated: [],
     mergedDocs: [],
     agyInstalled: false,
     agySkipReason: undefined,
