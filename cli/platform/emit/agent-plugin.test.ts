@@ -14,12 +14,12 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   BASE_KEYWORDS,
   buildPluginManifest,
-  buildPortableMcpConfig,
   CODEX_PLUGIN_DIR,
   emitAgentPlugin,
   OMA_EXTENSION_NAMESPACE,
 } from "./agent-plugin.js";
 import { COPILOT_EXTENSION_NAMESPACE } from "./copilot-plugin.js";
+import { buildMcpServers } from "./native-manifest.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
 
@@ -34,9 +34,9 @@ function isValidPluginName(name: string): boolean {
   );
 }
 
-describe("buildPortableMcpConfig", () => {
+describe("portable MCP servers", () => {
   it("converts stdio and remote entries with explicit transport types", () => {
-    const conversion = buildPortableMcpConfig(FIXTURES_REPO);
+    const conversion = buildMcpServers(FIXTURES_REPO, { portable: true });
     expect(conversion).toBeDefined();
     expect(conversion?.mcpServers["good-stdio"]).toEqual({
       type: "stdio",
@@ -55,14 +55,14 @@ describe("buildPortableMcpConfig", () => {
   });
 
   it("drops oma-only fields like available_tools", () => {
-    const conversion = buildPortableMcpConfig(FIXTURES_REPO);
+    const conversion = buildMcpServers(FIXTURES_REPO, { portable: true });
     expect(conversion?.mcpServers["good-stdio"]).not.toHaveProperty(
       "available_tools",
     );
   });
 
   it("skips invalid entries per-server instead of failing the config", () => {
-    const conversion = buildPortableMcpConfig(FIXTURES_REPO);
+    const conversion = buildMcpServers(FIXTURES_REPO, { portable: true });
     const skippedNames = conversion?.skipped.map((s) => s.server).sort();
     expect(skippedNames).toEqual([
       "bad-entry",

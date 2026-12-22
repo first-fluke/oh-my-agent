@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { localeCopies, replaceMarkedBlock } from "./generate-skill-catalog.mjs";
 
 // Regenerates the public command registry in the CLI options reference from
 // `oma describe`, the canonical command tree. Only the text between the two
@@ -16,9 +17,6 @@ const cliDir = resolve(scriptDir, "..");
 const repoRoot = resolve(cliDir, "..");
 
 const OPTIONS_DOC = "cli-interfaces/options.md";
-const ENGLISH_DOC = `web/docs/${OPTIONS_DOC}`;
-const I18N_DIR = "web/i18n";
-const I18N_DOC = `docusaurus-plugin-content-docs/current/${OPTIONS_DOC}`;
 
 // A table cell cannot hold a raw pipe or a line break. GFM requires `\|` even
 // inside code spans, so pipes are escaped everywhere.
@@ -114,39 +112,20 @@ export function renderRegistry(describe, context = {}) {
   return lines.join("\n");
 }
 
-// Returns the content with the marked block replaced, or null when either
-// marker is missing or they are out of order.
-export function replaceMarkedBlock(content, body) {
-  const lines = content.split("\n");
-  const start = lines.findIndex((line) => line.trim() === START_MARKER);
-  const end = lines.findIndex((line) => line.trim() === END_MARKER);
-  if (start === -1 || end === -1 || end < start) return null;
-  return [...lines.slice(0, start + 1), "", body, "", ...lines.slice(end)].join(
-    "\n",
-  );
-}
-
-export function hasMarkers(content) {
-  return replaceMarkedBlock(content, "") !== null;
+// A blank line on both sides keeps the table a Markdown block of its own.
+function replaceRegistry(content, body) {
+  return replaceMarkedBlock(content, START_MARKER, END_MARKER, `\n${body}\n`);
 }
 
 // The English page is always a target; translated copies are targets only
 // once they carry both markers.
 export function findTargets(root = repoRoot) {
-  const targets = [resolve(root, ENGLISH_DOC)];
-  const i18nRoot = resolve(root, I18N_DIR);
-  if (!existsSync(i18nRoot)) return targets;
-  const locales = readdirSync(i18nRoot, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .sort();
-  for (const locale of locales) {
-    const file = resolve(i18nRoot, locale, I18N_DOC);
-    if (existsSync(file) && hasMarkers(readFileSync(file, "utf8"))) {
-      targets.push(file);
-    }
-  }
-  return targets;
+  return [
+    resolve(root, "web/docs", OPTIONS_DOC),
+    ...localeCopies(root, OPTIONS_DOC).filter(
+      (file) => replaceRegistry(readFileSync(file, "utf8"), "") !== null,
+    ),
+  ];
 }
 
 export function runDescribe(cwd = cliDir) {
@@ -176,7 +155,7 @@ export function generateCliReference({
   const changed = [];
   for (const file of targets) {
     const current = readFileSync(file, "utf8");
-    const next = replaceMarkedBlock(current, body);
+    const next = replaceRegistry(current, body);
     if (next === null) {
       throw new Error(`${file} is missing ${START_MARKER} / ${END_MARKER}`);
     }

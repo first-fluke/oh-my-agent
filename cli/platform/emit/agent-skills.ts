@@ -1,17 +1,14 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../../utils/frontmatter.js";
+import {
+  copyIfPresent,
+  EXCLUDED_RESOURCE_NAMES,
+  writePackageFile,
+} from "./files.js";
 import { bundleSharedResources } from "./shared-resources.js";
 import type { SkillEmitResult, SkillValidationResult } from "./types.js";
 
@@ -28,16 +25,6 @@ const OPTIONAL_FIELDS = [
 
 /** Recommended (not enforced) body length before overflow to references/. */
 const RECOMMENDED_MAX_BODY_LINES = 500;
-
-/** Names never copied from a skill's resources/ tree, at any directory depth. */
-export const EXCLUDED_RESOURCE_NAMES = new Set([
-  "node_modules",
-  ".DS_Store",
-  ".git",
-  "package-lock.json",
-  "bun.lock",
-  "yarn.lock",
-]);
 
 const NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
@@ -192,31 +179,6 @@ export function discoverSkillDirs(repoRoot: string): string[] {
 }
 
 /**
- * Recursively copy a directory's contents, skipping `SKILL.md` (handled
- * separately) and `EXCLUDED_RESOURCE_NAMES` at every directory level.
- */
-function copySkillAssets(sourceDir: string, destDir: string): void {
-  if (!existsSync(sourceDir)) return;
-  for (const entry of readdirSync(sourceDir, { withFileTypes: true })) {
-    if (entry.name === "SKILL.md") continue;
-    if (EXCLUDED_RESOURCE_NAMES.has(entry.name)) continue;
-    const src = join(sourceDir, entry.name);
-    const dest = join(destDir, entry.name);
-    if (entry.isDirectory()) {
-      mkdirSync(dest, { recursive: true });
-      cpSync(src, dest, {
-        recursive: true,
-        force: true,
-        filter: (source) => !EXCLUDED_RESOURCE_NAMES.has(basename(source)),
-      });
-    } else {
-      mkdirSync(destDir, { recursive: true });
-      cpSync(src, dest, { force: true });
-    }
-  }
-}
-
-/**
  * Validate and transform every skill under `.agents/skills/` into a
  * conformant Agent Skills folder under `outDir/<skill-name>/`.
  */
@@ -250,26 +212,22 @@ export function emitAgentSkills(
     );
     const transformed = transformSkill(frontmatter, body);
 
+    const skillDir = join(repoRoot, SKILLS_DIR, dirName);
     const skillOutDir = join(outDir, dirName);
-    mkdirSync(skillOutDir, { recursive: true });
-    writeFileSync(
+    copyIfPresent(skillDir, skillOutDir, skillMdPath);
+    writePackageFile(
       join(skillOutDir, "SKILL.md"),
       serializeFrontmatter(transformed.frontmatter, transformed.body.trim()),
     );
-
     if (transformed.overflow) {
-      const referencesDir = join(skillOutDir, "references");
-      mkdirSync(referencesDir, { recursive: true });
-      writeFileSync(
-        join(referencesDir, "overflow.md"),
+      writePackageFile(
+        join(skillOutDir, "references", "overflow.md"),
         `${transformed.overflow.trim()}\n`,
       );
     }
-
-    copySkillAssets(join(repoRoot, SKILLS_DIR, dirName), skillOutDir);
     bundleSharedResources(
       repoRoot,
-      join(repoRoot, SKILLS_DIR, dirName),
+      skillDir,
       skillOutDir,
       EXCLUDED_RESOURCE_NAMES,
       options.sharedResources === "package"
@@ -289,7 +247,8 @@ export function emitAgentSkills(
   return results;
 }
 
-/** True when `path` exists and is a directory. */
-export function isDirectory(path: string): boolean {
-  return existsSync(path) && statSync(path).isDirectory();
+/** Skill results with their validation counts, as every report carries them. */
+export function skillReport(skills: SkillEmitResult[]) {
+  const passCount = skills.filter((s) => s.validation.valid).length;
+  return { skills, passCount, failCount: skills.length - passCount };
 }

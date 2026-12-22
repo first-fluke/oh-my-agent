@@ -65,7 +65,6 @@ describe("emitCommandcodeMod", () => {
     const report = emitCommandcodeMod(source, output);
     const manifest = JSON.parse(readFileSync(report.manifestPath, "utf-8"));
 
-    expect(report.target).toBe("commandcode-mod");
     expect(manifest).toMatchObject({
       name: COMMANDCODE_MOD_PACKAGE_NAME,
       version: "0.0.1",

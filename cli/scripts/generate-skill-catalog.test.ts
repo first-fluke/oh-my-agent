@@ -13,7 +13,7 @@ import {
   collectSkills,
   END_MARKER,
   renderCatalog,
-  replaceGeneratedBlock,
+  replaceMarkedBlock,
   START_MARKER,
   syncSkillCatalog,
 } from "./generate-skill-catalog.mjs";
@@ -97,20 +97,21 @@ describe("renderCatalog", () => {
   });
 });
 
-describe("replaceGeneratedBlock", () => {
+describe("replaceMarkedBlock", () => {
+  const replace = (document: string, block: string) =>
+    replaceMarkedBlock(document, START_MARKER, END_MARKER, block);
+
   it("replaces only the marked block and is idempotent", () => {
-    const once = replaceGeneratedBlock(page(), "NEW");
+    const once = replace(page(), "NEW");
     expect(once).toBe(
       `# Agents\n\nIntro.\n\n${START_MARKER}\nNEW\n${END_MARKER}\n\n## After\n`,
     );
-    expect(replaceGeneratedBlock(once ?? "", "NEW")).toBe(once);
+    expect(replace(once ?? "", "NEW")).toBe(once);
   });
 
   it("returns null when a marker is missing or the markers are reversed", () => {
-    expect(replaceGeneratedBlock("# No markers\n", "NEW")).toBeNull();
-    expect(
-      replaceGeneratedBlock(`${END_MARKER}\nx\n${START_MARKER}\n`, "NEW"),
-    ).toBeNull();
+    expect(replace("# No markers\n", "NEW")).toBeNull();
+    expect(replace(`${END_MARKER}\nx\n${START_MARKER}\n`, "NEW")).toBeNull();
   });
 });
 

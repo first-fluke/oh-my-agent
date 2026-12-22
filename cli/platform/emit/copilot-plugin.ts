@@ -1,21 +1,20 @@
-import {
-  cpSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   parseFrontmatter,
   serializeFrontmatter,
 } from "../../utils/frontmatter.js";
+import { safeReadJson } from "../../utils/safe-json.js";
 import { renderVendorAgentFiles } from "../agent-composer.js";
 import { chainTimeoutSeconds } from "../hooks-composer.js";
 import { inspectWorkflowAvailability } from "../skills-installer/workflow-dependencies.js";
-import type { CopilotExtensionEmitReport } from "./types.js";
+import {
+  copyIfPresent,
+  listMarkdownFiles,
+  writeJson,
+  writePackageFile,
+} from "./files.js";
+import { AGENTS_DIR, descriptionOf, RULES_DIR } from "./native-manifest.js";
 
 /**
  * GitHub Copilot CLI's reverse-domain client-extension namespace. In an Agent
@@ -28,10 +27,7 @@ export const COPILOT_EXTENSION_NAMESPACE = "com.github.copilot";
 /** Marker shared with the project-level `.github/prompts` wrappers. */
 const GENERATED_MARKER = "<!-- oma:generated -->";
 
-const AGENTS_DIR = ".agents/agents";
 const WORKFLOWS_DIR = ".agents/workflows";
-const RULES_DIR = ".agents/rules";
-const HOOK_VARIANT = ".agents/hooks/variants/copilot.json";
 
 /**
  * Plugin lifecycle scripts, copied from `scripts/` beside the hooks file. Both
@@ -71,23 +67,13 @@ interface HookVariantShape {
   >;
 }
 
-function readHookVariant(repoRoot: string): HookVariantShape | undefined {
-  const file = join(repoRoot, HOOK_VARIANT);
-  if (!existsSync(file)) return undefined;
-  try {
-    return JSON.parse(readFileSync(file, "utf-8")) as HookVariantShape;
-  } catch {
-    return undefined;
-  }
-}
-
 /**
  * Vendor-side timeout for one event: the whole handler chain's budget plus
  * the CLI startup margin (see `chainTimeoutSeconds`), never below the floor
  * the Claude marketplace entry uses for the same event.
  */
 function eventTimeoutSeconds(
-  variant: HookVariantShape | undefined,
+  variant: HookVariantShape | null,
   event: string,
   floor: number,
 ): number {
@@ -111,7 +97,9 @@ function hookCommand(script: string, args: string): string {
 export function buildCopilotHooksConfig(
   repoRoot: string,
 ): Record<string, unknown> {
-  const variant = readHookVariant(repoRoot);
+  const variant = safeReadJson<HookVariantShape>(
+    join(repoRoot, ".agents/hooks/variants/copilot.json"),
+  );
   const hooks: Record<string, unknown[]> = {
     SessionStart: [
       {
@@ -176,13 +164,6 @@ export function buildCopilotRule(
   };
 }
 
-function workflowDescription(file: string): string | undefined {
-  const { frontmatter } = parseFrontmatter(readFileSync(file, "utf-8"));
-  return typeof frontmatter.description === "string"
-    ? frontmatter.description.replace(/\s+/g, " ").trim()
-    : undefined;
-}
-
 /**
  * Emit the `com.github.copilot/` tree into `packageRoot`. The directory is
  * owned by the emitter and rebuilt from scratch so removed SSOT entries cannot
@@ -191,81 +172,60 @@ function workflowDescription(file: string): string | undefined {
  * rules are the file-scoped and always-on SSOT rules, and hooks forward to the
  * fail-open plugin scripts.
  */
-export function emitCopilotExtension(
-  repoRoot: string,
-  packageRoot: string,
-): CopilotExtensionEmitReport {
+export function emitCopilotExtension(repoRoot: string, packageRoot: string) {
   const dir = join(packageRoot, COPILOT_EXTENSION_NAMESPACE);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
+  const write = (kind: string, name: string, content: string) => {
+    writePackageFile(join(dir, kind, name), content);
+    return name;
+  };
 
-  const agents: string[] = [];
-  if (existsSync(join(repoRoot, AGENTS_DIR))) {
-    for (const file of renderVendorAgentFiles(repoRoot, "copilot")) {
-      // Copilot plugin agents are `NAME.agent.md` (plugins-creating guide).
-      const fileName = `${file.agentKey}.agent.md`;
-      mkdirSync(join(dir, "agents"), { recursive: true });
-      writeFileSync(join(dir, "agents", fileName), file.content);
-      agents.push(fileName);
-    }
-  }
+  // Copilot plugin agents are `NAME.agent.md` (plugins-creating guide).
+  const agents = existsSync(join(repoRoot, AGENTS_DIR))
+    ? renderVendorAgentFiles(repoRoot, "copilot").map((file) =>
+        write("agents", `${file.agentKey}.agent.md`, file.content),
+      )
+    : [];
 
-  const commands: string[] = [];
   const workflowsDir = join(repoRoot, WORKFLOWS_DIR);
-  if (existsSync(workflowsDir)) {
-    const names = readdirSync(workflowsDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name.slice(0, -".md".length))
-      .sort();
-    for (const name of names) {
-      if (!inspectWorkflowAvailability(repoRoot, name).available) continue;
-      const description =
-        workflowDescription(join(workflowsDir, `${name}.md`)) ??
-        `Workflow: ${name}`;
-      mkdirSync(join(dir, "commands"), { recursive: true });
-      writeFileSync(
-        join(dir, "commands", `${name}.md`),
+  const commands = listMarkdownFiles(workflowsDir)
+    .map((file) => file.slice(0, -".md".length))
+    .filter((name) => inspectWorkflowAvailability(repoRoot, name).available)
+    .map((name) => {
+      const { frontmatter } = parseFrontmatter(
+        readFileSync(join(workflowsDir, `${name}.md`), "utf-8"),
+      );
+      const description = descriptionOf(frontmatter) || `Workflow: ${name}`;
+      return write(
+        "commands",
+        `${name}.md`,
         buildCopilotCommand(name, description),
       );
-      commands.push(`${name}.md`);
-    }
-  }
+    });
 
-  const rules: string[] = [];
+  // Copilot's rule files are `NAME.instructions.md`.
   const rulesDir = join(repoRoot, RULES_DIR);
-  if (existsSync(rulesDir)) {
-    const names = readdirSync(rulesDir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort();
-    for (const name of names) {
-      const rule = buildCopilotRule(
-        readFileSync(join(rulesDir, name), "utf-8"),
-      );
-      if (!rule) continue;
-      // Copilot's rule files are `NAME.instructions.md`.
-      const fileName = `${name.slice(0, -".md".length)}.instructions.md`;
-      mkdirSync(join(dir, "rules"), { recursive: true });
-      writeFileSync(join(dir, "rules", fileName), rule.content);
-      rules.push(fileName);
-    }
-  }
+  const rules = listMarkdownFiles(rulesDir).flatMap((file) => {
+    const rule = buildCopilotRule(readFileSync(join(rulesDir, file), "utf-8"));
+    const name = `${file.slice(0, -".md".length)}.instructions.md`;
+    return rule ? [write("rules", name, rule.content)] : [];
+  });
 
-  let hooks = false;
-  const scripts = COPILOT_PLUGIN_SCRIPTS.filter((script) =>
+  const hooks = COPILOT_PLUGIN_SCRIPTS.every((script) =>
     existsSync(join(repoRoot, "scripts", script)),
   );
-  if (scripts.length === COPILOT_PLUGIN_SCRIPTS.length) {
-    mkdirSync(join(dir, "scripts"), { recursive: true });
-    for (const script of scripts) {
-      cpSync(join(repoRoot, "scripts", script), join(dir, "scripts", script));
+  if (hooks) {
+    for (const script of COPILOT_PLUGIN_SCRIPTS) {
+      copyIfPresent(
+        join(repoRoot, "scripts", script),
+        join(dir, "scripts", script),
+      );
     }
-    mkdirSync(join(dir, "hooks"), { recursive: true });
-    writeFileSync(
+    writeJson(
       join(dir, "hooks", "hooks.json"),
-      `${JSON.stringify(buildCopilotHooksConfig(repoRoot), null, 2)}\n`,
+      buildCopilotHooksConfig(repoRoot),
     );
-    hooks = true;
   }
 
   return { dir, agents, commands, rules, hooks };

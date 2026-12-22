@@ -1,14 +1,14 @@
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  buildClaudeStyleMcpServers,
+  buildMcpServers,
   expandGlobBraces,
   listAgentFiles,
   readAgents,
-  readPackageMetadata,
   readRules,
   splitGlobList,
 } from "./native-manifest.js";
+import { readPackageMetadata } from "./package-metadata.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
 
@@ -74,9 +74,9 @@ describe("agents and rules", () => {
   });
 });
 
-describe("buildClaudeStyleMcpServers", () => {
+describe("buildMcpServers", () => {
   it("converts stdio and remote servers and drops oma-only keys", () => {
-    const result = buildClaudeStyleMcpServers(FIXTURES_REPO);
+    const result = buildMcpServers(FIXTURES_REPO);
     // Unlike the Agent Plugins spec, the Claude-style shape has no
     // loopback-only rule for plain http, so insecure-http converts too.
     expect(result?.servers).toEqual([
@@ -109,8 +109,6 @@ describe("buildClaudeStyleMcpServers", () => {
   });
 
   it("returns undefined without an SSOT mcp.json", () => {
-    expect(
-      buildClaudeStyleMcpServers(path.join(FIXTURES_REPO, "nope")),
-    ).toBeUndefined();
+    expect(buildMcpServers(path.join(FIXTURES_REPO, "nope"))).toBeUndefined();
   });
 });

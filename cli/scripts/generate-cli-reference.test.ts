@@ -16,7 +16,6 @@ import {
   formatArguments,
   generateCliReference,
   renderRegistry,
-  replaceMarkedBlock,
   START_MARKER,
 } from "./generate-cli-reference.mjs";
 
@@ -149,38 +148,6 @@ describe("generate-cli-reference rendering", () => {
   });
 });
 
-describe("generate-cli-reference block replacement", () => {
-  it("replaces only the text between the markers", () => {
-    const doc = [
-      "# Title",
-      "Intro",
-      START_MARKER,
-      "old row",
-      END_MARKER,
-      "Outro",
-    ].join("\n");
-    expect(replaceMarkedBlock(doc, "| new |")).toBe(
-      [
-        "# Title",
-        "Intro",
-        START_MARKER,
-        "",
-        "| new |",
-        "",
-        END_MARKER,
-        "Outro",
-      ].join("\n"),
-    );
-  });
-
-  it("returns null when a marker is missing or out of order", () => {
-    expect(replaceMarkedBlock(`a\n${START_MARKER}\nb`, "x")).toBeNull();
-    expect(
-      replaceMarkedBlock(`${END_MARKER}\nb\n${START_MARKER}`, "x"),
-    ).toBeNull();
-  });
-});
-
 describe("generate-cli-reference targets and --check", () => {
   let root: string;
   let english: string;
@@ -241,7 +208,9 @@ describe("generate-cli-reference targets and --check", () => {
     const targets = findTargets(root);
     generateCliReference({ describe: fixture, targets });
     expect(readFileSync(english, "utf8")).not.toContain("stale");
-    expect(readFileSync(english, "utf8")).toContain("| `state emit` |");
+    expect(readFileSync(english, "utf8")).toBe(
+      `# Options\n${START_MARKER}\n\n${renderRegistry(fixture)}\n\n${END_MARKER}\n`,
+    );
     expect(
       generateCliReference({ describe: fixture, targets, check: true }),
     ).toEqual([]);

@@ -1,7 +1,8 @@
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { readdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DOMAIN_PRESETS } from "../platform/domain-presets.ts";
+import { collectSkills } from "./generate-skill-catalog.mjs";
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const cliDir = resolve(scriptDir, "..");
@@ -128,62 +129,6 @@ const PRESETS = {
   ],
 };
 
-function parseFrontmatter(content) {
-  const match = content.match(/^---\s*\n([\s\S]*?)\n---/);
-  if (!match) return {};
-  const block = match[1];
-  const fields = {};
-  let currentKey = null;
-  let mode = "inline";
-  let buffer = [];
-
-  const flush = () => {
-    if (currentKey === null) return;
-    const joiner = mode === "literal" ? "\n" : " ";
-    fields[currentKey] = buffer.join(joiner).trim();
-    currentKey = null;
-    mode = "inline";
-    buffer = [];
-  };
-
-  for (const rawLine of block.split("\n")) {
-    const trimmedRight = rawLine.replace(/\s+$/, "");
-    const kv = trimmedRight.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
-
-    if (kv && !/^\s/.test(rawLine)) {
-      flush();
-      currentKey = kv[1];
-      const value = kv[2];
-      if (value === ">" || value === ">-") {
-        mode = "folded";
-        buffer = [];
-      } else if (value === "|" || value === "|-") {
-        mode = "literal";
-        buffer = [];
-      } else {
-        mode = "inline";
-        buffer = value ? [stripQuotes(value)] : [];
-      }
-    } else if (currentKey && /^\s+/.test(rawLine)) {
-      buffer.push(trimmedRight.trim());
-    } else if (!trimmedRight) {
-    }
-  }
-  flush();
-  return fields;
-}
-
-function stripQuotes(value) {
-  const v = value.trim();
-  if (
-    (v.startsWith('"') && v.endsWith('"')) ||
-    (v.startsWith("'") && v.endsWith("'"))
-  ) {
-    return v.slice(1, -1);
-  }
-  return v;
-}
-
 function escapeForTemplate(value) {
   return value
     .replace(/\\/g, "\\\\")
@@ -192,35 +137,13 @@ function escapeForTemplate(value) {
 }
 
 function discoverSkills() {
-  const entries = readdirSync(skillsDir, { withFileTypes: true });
-  const skills = [];
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    if (entry.name.startsWith("_") || entry.name.startsWith(".")) continue;
-
-    const skillMdPath = join(skillsDir, entry.name, "SKILL.md");
-    let content;
-    try {
-      content = readFileSync(skillMdPath, "utf-8");
-    } catch {
-      continue;
-    }
-
-    const fm = parseFrontmatter(content);
-    const name = fm.name || entry.name;
-    const description = fm.description || "";
+  return collectSkills(skillsDir).map(({ name, description }) => {
     if (!description) {
       console.warn(`[generate-skill-data] missing description: ${name}`);
     }
-
-    const category = fm.category || CATEGORY_OVERRIDES[name] || "utility";
-
-    skills.push({ name, desc: description, category });
-  }
-
-  skills.sort((a, b) => a.name.localeCompare(b.name));
-  return skills;
+    const category = CATEGORY_OVERRIDES[name] || "utility";
+    return { name, desc: description, category };
+  });
 }
 
 function buildRegistry(skills) {

@@ -1,11 +1,8 @@
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { emitAgentSkills } from "./agent-skills.js";
-import {
-  inheritedManifestFields,
-  readPackageMetadata,
-} from "./package-metadata.js";
-import type { CommandcodeModEmitReport } from "./types.js";
+import { emitAgentSkills, skillReport } from "./agent-skills.js";
+import { copyIfPresent, writeJson, writePackageFile } from "./files.js";
+import { npmManifestFields } from "./package-metadata.js";
 
 /** npm name `cmd mods add` installs. */
 export const COMMANDCODE_MOD_PACKAGE_NAME = "oh-my-agent-commandcode";
@@ -36,12 +33,7 @@ const FILTER_SCRIPT = "filter-test-output.sh";
  * TypeScript entry with jiti at load. This emits only; publishing is a
  * release step.
  */
-export function emitCommandcodeMod(
-  repoRoot: string,
-  outDir: string,
-): CommandcodeModEmitReport {
-  const metadata = readPackageMetadata(repoRoot);
-  mkdirSync(join(outDir, "mods"), { recursive: true });
+export function emitCommandcodeMod(repoRoot: string, outDir: string) {
   // Replace the emitter-owned skill tree so removed source skills do not linger.
   rmSync(join(outDir, "skills"), { recursive: true, force: true });
   // The host installs the package whole: shared references live once at
@@ -51,54 +43,26 @@ export function emitCommandcodeMod(
   });
 
   const modPath = join(outDir, MOD_ENTRY);
-  const bridgeSrc = join(repoRoot, COMMANDCODE_BRIDGE_SOURCE);
-  if (existsSync(bridgeSrc)) {
-    cpSync(bridgeSrc, modPath, { force: true, dereference: true });
-  }
-
-  const filterSrc = join(repoRoot, ".agents", "hooks", "core", FILTER_SCRIPT);
-  if (existsSync(filterSrc)) {
-    cpSync(filterSrc, join(outDir, FILTER_SCRIPT), {
-      force: true,
-      dereference: true,
-    });
-  }
-
-  writeFileSync(join(outDir, "README.md"), readme());
-
-  const manifestPath = join(outDir, "package.json");
-  writeFileSync(
-    manifestPath,
-    `${JSON.stringify(
-      {
-        name: COMMANDCODE_MOD_PACKAGE_NAME,
-        ...inheritedManifestFields(
-          metadata,
-          "oh-my-agent hooks and skills for Command Code",
-        ),
-        type: "module",
-        keywords: ["cmd-mod", "cmd-mod-hook", "agent-skills", "oh-my-agent"],
-        files: ["mods", "skills", FILTER_SCRIPT, "README.md"],
-        commandcode: {
-          mods: ["./mods/oma.ts"],
-          skills: ["./skills"],
-        },
-      },
-      null,
-      2,
-    )}\n`,
+  copyIfPresent(join(repoRoot, COMMANDCODE_BRIDGE_SOURCE), modPath);
+  copyIfPresent(
+    join(repoRoot, ".agents", "hooks", "core", FILTER_SCRIPT),
+    join(outDir, FILTER_SCRIPT),
   );
+  writePackageFile(join(outDir, "README.md"), readme());
 
-  const passCount = skills.filter((skill) => skill.validation.valid).length;
-  return {
-    target: "commandcode-mod",
-    outDir,
-    manifestPath,
-    modPath,
-    skills,
-    passCount,
-    failCount: skills.length - passCount,
-  };
+  const manifestPath = writeJson(join(outDir, "package.json"), {
+    name: COMMANDCODE_MOD_PACKAGE_NAME,
+    ...npmManifestFields(
+      repoRoot,
+      "oh-my-agent hooks and skills for Command Code",
+    ),
+    type: "module",
+    keywords: ["cmd-mod", "cmd-mod-hook", "agent-skills", "oh-my-agent"],
+    files: ["mods", "skills", FILTER_SCRIPT, "README.md"],
+    commandcode: { mods: ["./mods/oma.ts"], skills: ["./skills"] },
+  });
+
+  return { outDir, manifestPath, modPath, ...skillReport(skills) };
 }
 
 function readme(): string {

@@ -5,17 +5,11 @@ export interface EnglishDraft {
   source_url?: string;
 }
 
-export interface JapaneseDraft {
+/** A Qiita or TabNews article; TabNews has no tag system. */
+export interface ArticleDraft {
   title: string;
   body: string;
-  tags: string[];
-  source_url: string;
-}
-
-// TabNews has no tag system; content is title + body + source_url only.
-export interface PortugueseDraft {
-  title: string;
-  body: string;
+  tags?: string[];
   source_url: string;
 }
 

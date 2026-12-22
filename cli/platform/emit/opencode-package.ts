@@ -1,4 +1,3 @@
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { STANDALONE_HOOK_SCRIPTS } from "../../constants/standalone-hooks.js";
 import { standaloneHookSources } from "../hooks-composer/standalone-wrapper.js";
@@ -6,11 +5,8 @@ import {
   OPENCODE_BRIDGE_SOURCE,
   OPENCODE_PACKAGE_ENTRY_SOURCE,
 } from "../opencode-plugin-composer.js";
-import {
-  inheritedManifestFields,
-  readPackageMetadata,
-} from "./package-metadata.js";
-import type { OpencodePackageEmitReport } from "./types.js";
+import { copyIfPresent, writeJson, writePackageFile } from "./files.js";
+import { npmManifestFields } from "./package-metadata.js";
 
 /** npm name registered under `plugin` in `opencode.json` / `kilo.json`. */
 export const OPENCODE_PACKAGE_NAME = "oh-my-agent-opencode";
@@ -51,80 +47,51 @@ const FILTER_SCRIPT = "filter-test-output.sh";
  * to the Claude output dialect in `runStandaloneHookScript`, so one package
  * serves both hosts. This emits only; publishing is a release step.
  */
-export function emitOpencodePackage(
-  repoRoot: string,
-  outDir: string,
-): OpencodePackageEmitReport {
-  const metadata = readPackageMetadata(repoRoot);
-  mkdirSync(outDir, { recursive: true });
-
+export function emitOpencodePackage(repoRoot: string, outDir: string) {
+  /** Package-relative files written. */
   const files: string[] = [];
-  for (const [source, name] of [
-    [OPENCODE_PACKAGE_ENTRY_SOURCE, PACKAGE_ENTRY],
-    [OPENCODE_BRIDGE_SOURCE, BRIDGE],
-  ] as const) {
-    const src = join(repoRoot, source);
-    if (!existsSync(src)) continue;
-    cpSync(src, join(outDir, name), { force: true, dereference: true });
-    files.push(name);
-  }
-
-  for (const [script, source] of standaloneHookSources("opencode")) {
-    writeFileSync(join(outDir, script), source);
-    files.push(script);
-  }
-
-  const filterSrc = join(repoRoot, ".agents", "hooks", "core", FILTER_SCRIPT);
-  if (existsSync(filterSrc)) {
-    cpSync(filterSrc, join(outDir, FILTER_SCRIPT), {
-      force: true,
-      dereference: true,
-    });
-    files.push(FILTER_SCRIPT);
-  }
-
-  writeFileSync(join(outDir, "README.md"), readme());
-  files.push("README.md");
-
-  const manifestPath = join(outDir, "package.json");
-  writeFileSync(
-    manifestPath,
-    `${JSON.stringify(
-      {
-        name: OPENCODE_PACKAGE_NAME,
-        ...inheritedManifestFields(
-          metadata,
-          "oh-my-agent hook bridge for OpenCode and Kilo Code",
-        ),
-        type: "module",
-        keywords: [
-          "opencode",
-          "opencode-plugin",
-          "kilo",
-          "kilocode",
-          "oh-my-agent",
-        ],
-        main: `./${PACKAGE_ENTRY}`,
-        exports: { ".": `./${PACKAGE_ENTRY}` },
-        files: [
-          PACKAGE_ENTRY,
-          BRIDGE,
-          ...Object.keys(STANDALONE_HOOK_SCRIPTS),
-          FILTER_SCRIPT,
-          "README.md",
-        ],
-      },
-      null,
-      2,
-    )}\n`,
-  );
-
-  return {
-    target: "opencode-package",
-    outDir,
-    manifestPath,
-    files,
+  const copy = (source: string, name: string) => {
+    if (copyIfPresent(join(repoRoot, source), join(outDir, name)))
+      files.push(name);
   };
+  const write = (name: string, content: string) => {
+    writePackageFile(join(outDir, name), content);
+    files.push(name);
+  };
+
+  copy(OPENCODE_PACKAGE_ENTRY_SOURCE, PACKAGE_ENTRY);
+  copy(OPENCODE_BRIDGE_SOURCE, BRIDGE);
+  for (const [script, source] of standaloneHookSources("opencode"))
+    write(script, source);
+  copy(join(".agents", "hooks", "core", FILTER_SCRIPT), FILTER_SCRIPT);
+  write("README.md", readme());
+
+  const manifestPath = writeJson(join(outDir, "package.json"), {
+    name: OPENCODE_PACKAGE_NAME,
+    ...npmManifestFields(
+      repoRoot,
+      "oh-my-agent hook bridge for OpenCode and Kilo Code",
+    ),
+    type: "module",
+    keywords: [
+      "opencode",
+      "opencode-plugin",
+      "kilo",
+      "kilocode",
+      "oh-my-agent",
+    ],
+    main: `./${PACKAGE_ENTRY}`,
+    exports: { ".": `./${PACKAGE_ENTRY}` },
+    files: [
+      PACKAGE_ENTRY,
+      BRIDGE,
+      ...Object.keys(STANDALONE_HOOK_SCRIPTS),
+      FILTER_SCRIPT,
+      "README.md",
+    ],
+  });
+
+  return { outDir, manifestPath, files };
 }
 
 function readme(): string {
