@@ -80,6 +80,7 @@ import {
 import {
   applyKiroOmaHooksAgent,
   applyKiroProjectMcp,
+  KIRO_PROJECT_MCP_PATH,
   needsKiroMcpUpdate,
 } from "../../../vendors/kiro/settings.js";
 import { minimaxHome } from "../../../vendors/minimax/auth.js";
@@ -420,7 +421,7 @@ export function syncVendorSettings(
     }
   }
 
-  // 4f-kiro. Kiro uses agent configuration for hooks and settings for MCP.
+  // 4f-kiro. Kiro uses agent configuration for hooks and mcp.json for MCP.
   if (configuredVendors.includes("kiro")) {
     record(
       join(nativeRoot, ".kiro", "agents", "oma-hooks.json"),
@@ -432,7 +433,7 @@ export function syncVendorSettings(
     }
     if (needsKiroMcpUpdate(nativeRoot)) {
       record(
-        join(nativeRoot, ".kiro", "settings", "cli.json"),
+        join(nativeRoot, KIRO_PROJECT_MCP_PATH),
         "write",
         "kiro mcpServers",
       );
