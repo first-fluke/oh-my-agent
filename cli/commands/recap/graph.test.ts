@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
+import type { NormalizedEntry } from "../../io/conversation-parsers/index.js";
 import { buildGraphData } from "../recap/internal/graph.js";
-import type { NormalizedEntry } from "../recap/internal/schema.js";
 
 function entry(
   overrides: Partial<NormalizedEntry> & { timestamp: number },

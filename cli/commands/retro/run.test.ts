@@ -4,25 +4,30 @@ const prompts = vi.hoisted(() => ({
   intro: vi.fn(),
   outro: vi.fn(),
   note: vi.fn(),
-  spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
+  spinner: vi.fn(() => ({ start: vi.fn(), message: vi.fn(), stop: vi.fn() })),
 }));
 vi.mock("@clack/prompts", () => prompts);
 
 const metrics = vi.hoisted(() => ({ commits: 0 }));
-vi.mock("./types.js", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("./types.js")>();
-  const snapshot = () => ({ window: "7d", metrics: { ...metrics } });
-  return {
-    ...actual,
-    fetchOrigin: vi.fn(),
-    getGitUserName: vi.fn(() => "dev"),
-    analyze: vi.fn(snapshot),
-    getDisplayData: vi.fn(() => ({ sessions: [], hourly: [] })),
-    collectHarnessSignals: vi.fn(() => []),
-    saveSnapshot: vi.fn(() => "snapshot.json"),
-    loadPreviousSnapshot: vi.fn(() => null),
-  };
-});
+vi.mock("./internal/git.js", () => ({
+  fetchOrigin: vi.fn(),
+  getGitUserName: vi.fn(() => "dev"),
+}));
+vi.mock("./internal/analysis.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./internal/analysis.js")>()),
+  analyze: vi.fn(() => ({
+    snapshot: { window: "7d", metrics: { ...metrics } },
+    sessions: [],
+    hourly: [],
+  })),
+}));
+vi.mock("./internal/harness-signals.js", () => ({
+  collectHarnessSignals: vi.fn(() => []),
+}));
+vi.mock("./internal/persistence.js", () => ({
+  saveSnapshot: vi.fn(() => "snapshot.json"),
+  loadPreviousSnapshot: vi.fn(() => null),
+}));
 
 import { retro } from "./run.js";
 
@@ -83,11 +88,13 @@ describe("retro --json", () => {
     });
   });
 
-  it("throws an invalid window instead of printing usage notes", async () => {
-    await expect(retro("not-a-window", { json: true })).rejects.toThrow(
-      "Invalid window: not-a-window.",
-    );
-    expect(prompts.note).not.toHaveBeenCalled();
-    expect(log).not.toHaveBeenCalled();
-  });
+  it.each([true, false])(
+    "throws an invalid window before any output (json: %s)",
+    async (json) => {
+      await expect(retro("not-a-window", { json })).rejects.toThrow(
+        "Invalid window: not-a-window.",
+      );
+      expect(outputCallCounts()).toEqual({ ...ONLY_ONE_LOG, log: 0 });
+    },
+  );
 });

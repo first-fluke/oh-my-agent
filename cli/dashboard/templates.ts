@@ -2,53 +2,6 @@ const TW_HEAD = `<meta charset="utf-8"><meta name="viewport" content="width=devi
 <script src="https://cdn.tailwindcss.com"></script>
 <script>tailwind.config={theme:{extend:{colors:{bg:'#0f0b1a',surface:'#1a1428','surface-2':'#241e33',bd:'#3d2e5c',purple:{DEFAULT:'#9b59b6',light:'#c39bd3',dark:'#6c3483'},dim:'#8a7da0',ok:'#2ecc71',err:'#e74c3c',warn:'#f1c40f',cyan:'#1abc9c'}}}}</script>`;
 
-export const DASHBOARD_HTML = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  ${TW_HEAD}
-  <title>OMA Memory Dashboard</title>
-  <style>@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}.pulse-dot{animation:pulse-dot 2s ease-in-out infinite}</style>
-</head>
-<body class="bg-bg text-[#e8e0f0] font-mono min-h-screen p-6">
-  <div class="flex items-center gap-4 mb-6 pb-4 border-b-2 border-bd">
-    <div class="w-12 h-12 bg-gradient-to-br from-purple to-purple-dark rounded-xl flex items-center justify-center text-2xl font-bold text-white">O</div>
-    <div><h1 class="text-xl text-purple-light">OMA Memory Dashboard</h1><div class="text-xs text-dim">Real-time agent orchestration monitor</div></div>
-    <div class="ml-auto px-3 py-1 rounded-xl text-[11px] font-semibold border border-warn/30 bg-warn/15 text-warn" id="connBadge">Connecting...</div>
-  </div>
-  <div class="bg-surface border border-bd rounded-lg px-5 py-4 mb-5 flex items-center gap-5">
-    <span>Session:</span><span class="text-sm font-semibold" id="sessionId">N/A</span>
-    <span class="px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide bg-dim/15 text-dim" id="sessionStatus">UNKNOWN</span>
-    <span class="ml-auto text-[11px] text-dim" id="updatedAt">--</span>
-  </div>
-  <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-    <div class="bg-surface border border-bd rounded-lg overflow-hidden">
-      <div class="px-4 py-3 border-b border-bd text-[13px] font-semibold text-purple-light bg-surface-2">Agent Status</div>
-      <div class="p-4"><table class="w-full text-[13px]"><thead><tr class="text-dim text-[11px] uppercase tracking-wide border-b border-bd"><th class="text-left px-3 py-2 font-medium">Agent</th><th class="text-left px-3 py-2 font-medium">Status</th><th class="text-left px-3 py-2 font-medium">Turn</th><th class="text-left px-3 py-2 font-medium">Task</th></tr></thead><tbody id="agentBody"><tr><td colspan="4" class="text-dim text-xs italic py-3">No agents detected yet</td></tr></tbody></table></div>
-    </div>
-    <div class="bg-surface border border-bd rounded-lg overflow-hidden">
-      <div class="px-4 py-3 border-b border-bd text-[13px] font-semibold text-purple-light bg-surface-2">Latest Activity</div>
-      <div class="p-4"><ul class="text-xs" id="activityList"><li class="text-dim italic">No activity yet</li></ul></div>
-    </div>
-  </div>
-  <div class="mt-5 pt-3 border-t border-bd flex justify-between text-[11px] text-dim"><span>OMA Memory Dashboard</span><span id="footerTime">--</span></div>
-  <script>
-    const $=s=>document.querySelector(s);
-    const AUTH_TOKEN=window.__OMA_DASHBOARD_TOKEN__||'';
-    const AUTH_HEADERS={'X-OMA-Dashboard-Token':AUTH_TOKEN};
-    function normalizeStatus(s){const l=(s||'').toLowerCase();if(['running','active','in_progress','in-progress'].includes(l))return'running';if(['completed','done','finished'].includes(l))return'completed';if(['failed','error'].includes(l))return'failed';if(['blocked','waiting'].includes(l))return'blocked';return'pending'}
-    const statusCls={running:'bg-ok/15 text-ok border-ok/30',completed:'bg-cyan/15 text-cyan border-cyan/30',failed:'bg-err/15 text-err border-err/30',blocked:'bg-warn/15 text-warn border-warn/30',pending:'bg-dim/15 text-dim border-dim/30'};
-    const dotCls={running:'bg-ok shadow-[0_0_6px] shadow-ok',completed:'bg-cyan',failed:'bg-err',blocked:'bg-warn',pending:'bg-dim'};
-    function clearChildren(el){while(el.firstChild)el.removeChild(el.firstChild)}
-    function createTextEl(tag,text,cls){const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el}
-    function renderAgents(agents){const tbody=$('#agentBody');clearChildren(tbody);if(!agents||!agents.length){const tr=document.createElement('tr'),td=createTextEl('td','No agents detected yet','text-dim text-xs italic py-3');td.setAttribute('colspan','4');tr.appendChild(td);tbody.appendChild(tr);return}agents.forEach(a=>{const ns=normalizeStatus(a.status),tr=document.createElement('tr');tr.className='border-b border-bd/40 last:border-b-0';const td1=createTextEl('td',a.agent,'px-3 py-2.5');tr.appendChild(td1);const std=document.createElement('td');std.className='px-3 py-2.5';const dot=document.createElement('span');dot.className='inline-block w-2 h-2 rounded-full mr-1.5 '+(dotCls[ns]||'bg-dim')+(ns==='running'?' pulse-dot':'');std.appendChild(dot);std.appendChild(createTextEl('span',ns));tr.appendChild(std);tr.appendChild(createTextEl('td',a.turn!=null?String(a.turn):'-','px-3 py-2.5'));tr.appendChild(createTextEl('td',a.task||'','px-3 py-2.5'));tbody.appendChild(tr)})}
-    function renderActivity(activity){const list=$('#activityList');clearChildren(list);if(!activity||!activity.length){list.appendChild(createTextEl('li','No activity yet','text-dim italic'));return}activity.forEach(a=>{const li=document.createElement('li');li.className='py-2 border-b border-bd/30 last:border-b-0 flex gap-2';li.appendChild(createTextEl('span','['+a.agent+']','text-purple-light font-semibold whitespace-nowrap'));li.appendChild(createTextEl('span',a.message,'text-dim'));list.appendChild(li)})}
-    function renderState(state){$('#sessionId').textContent=state.session?.id||'N/A';const st=(state.session?.status||'UNKNOWN').toUpperCase(),ns=normalizeStatus(st),sel=$('#sessionStatus');sel.textContent=st;sel.className='px-2.5 py-0.5 rounded-md text-[11px] font-bold uppercase tracking-wide border '+(statusCls[ns]||statusCls.pending);if(state.updatedAt){const ts=new Date(state.updatedAt).toLocaleString();$('#updatedAt').textContent='Updated: '+ts;$('#footerTime').textContent=ts}renderAgents(state.agents);renderActivity(state.activity)}
-    let ws,rd=1000;function connect(){const b=$('#connBadge');b.textContent='Connecting...';b.className='ml-auto px-3 py-1 rounded-xl text-[11px] font-semibold border border-warn/30 bg-warn/15 text-warn';const p=location.protocol==='https:'?'wss:':'ws:';ws=new WebSocket(p+'//'+location.host+'/?token='+encodeURIComponent(AUTH_TOKEN));ws.onopen=()=>{b.textContent='Connected';b.className='ml-auto px-3 py-1 rounded-xl text-[11px] font-semibold border border-ok/30 bg-ok/15 text-ok';rd=1000};ws.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.data)renderState(m.data)}catch{}};ws.onclose=()=>{b.textContent='Disconnected';b.className='ml-auto px-3 py-1 rounded-xl text-[11px] font-semibold border border-err/30 bg-err/15 text-err';setTimeout(()=>{rd=Math.min(rd*1.5,10000);connect()},rd)};ws.onerror=()=>ws.close()}
-    fetch('/api/state',{headers:AUTH_HEADERS}).then(r=>{if(!r.ok)throw new Error('unauthorized');return r.json()}).then(renderState).catch(()=>{});connect();
-  </script>
-</body>
-</html>`;
-
 export const RECAP_HTML = `<!DOCTYPE html>
 <html lang="en">
 <head>

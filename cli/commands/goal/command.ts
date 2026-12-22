@@ -14,7 +14,7 @@ import {
 } from "../../state/events.js";
 import {
   addOutputOptions,
-  resolveJsonMode,
+  printResult,
   runAction,
 } from "../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
@@ -39,7 +39,11 @@ interface PersistentModeState {
   };
 }
 
-function findStateFiles(projectDir: string, workflow?: string): string[] {
+function findStateFiles(
+  projectDir: string,
+  workflow?: string,
+  session?: string,
+): string[] {
   const stateDir = path.join(projectDir, ".agents", "state");
   if (!fs.existsSync(stateDir)) return [];
   return fs
@@ -47,7 +51,8 @@ function findStateFiles(projectDir: string, workflow?: string): string[] {
     .filter(
       (f) =>
         /-state-.+\.json$/.test(f) &&
-        (!workflow || f.startsWith(`${workflow}-state-`)),
+        (!workflow || f.startsWith(`${workflow}-state-`)) &&
+        (!session || f.endsWith(`-state-${session}.json`)),
     )
     .map((f) => path.join(stateDir, f));
 }
@@ -67,12 +72,11 @@ function resolveStatusSid(
     if (activeSid) return activeSid;
   }
 
-  let candidates = findStateFiles(projectDir, options.workflow);
-  if (options.sessionId) {
-    candidates = candidates.filter((file) =>
-      file.endsWith(`-state-${options.sessionId}.json`),
-    );
-  }
+  const candidates = findStateFiles(
+    projectDir,
+    options.workflow,
+    options.sessionId,
+  );
   if (!candidates.length && options.sessionId && !options.workflow) {
     return options.sessionId;
   }
@@ -179,25 +183,19 @@ function registerGoalStatus(program: Command): void {
           }
         }
 
-        if (resolveJsonMode(options)) {
-          console.log(
-            JSON.stringify(
-              {
-                sid,
-                status,
-                message,
-                eventId: latestPass?.eventId,
-                gate: latestPass?.payload?.gate,
-                fingerprint: recorded,
-                current,
-              },
-              null,
-              2,
-            ),
-          );
-        } else {
-          console.log(message);
-        }
+        printResult(
+          options,
+          {
+            sid,
+            status,
+            message,
+            eventId: latestPass?.eventId,
+            gate: latestPass?.payload?.gate,
+            fingerprint: recorded,
+            current,
+          },
+          () => message,
+        );
         if (status === "stale" || status === "unverified") process.exitCode = 1;
       },
       { supportsJsonOutput: true },
@@ -229,95 +227,54 @@ export function registerGoal(program: Command): void {
       .option("--description <text>", "Human description of the objective"),
   ).action(
     runAction(
-      async (options) => {
-        const jsonMode = resolveJsonMode(options);
-        const projectDir = resolveProjectRoot();
-
-        const gate = options.gate as string | undefined;
-        if (gate && !GATE_KEYWORDS.has(gate)) {
+      (options) => {
+        const { gate, description, workflow, session } = options;
+        if (gate && !GATE_KEYWORDS.has(gate))
           throw new Error(
             `--gate must be one of: ${[...GATE_KEYWORDS].join(", ")} (got ${JSON.stringify(gate)}). ` +
               "Free-form commands are intentionally not supported: the gate value lives in an agent-writable state file and is executed by the Stop hook.",
           );
-        }
-        const budgetRaw = options.budgetMinutes as string | undefined;
-        const budgetMinutes = budgetRaw ? Number(budgetRaw) : undefined;
-        if (
-          budgetRaw !== undefined &&
-          (!Number.isFinite(budgetMinutes) || (budgetMinutes as number) <= 0)
-        ) {
-          throw new Error(`--budget-minutes must be a positive number`);
-        }
-        if (!gate && budgetMinutes === undefined && !options.description) {
+        const minutes = options.budgetMinutes && Number(options.budgetMinutes);
+        if (minutes !== undefined && !(minutes > 0 && Number.isFinite(minutes)))
+          throw new Error("--budget-minutes must be a positive number");
+        if (!gate && !minutes && !description)
           throw new Error(
             "Nothing to set: pass at least one of --gate, --budget-minutes, --description",
           );
-        }
-
-        let candidates = findStateFiles(
-          projectDir,
-          options.workflow as string | undefined,
+        const [file, ...others] = findStateFiles(
+          resolveProjectRoot(),
+          workflow,
+          session,
         );
-        if (options.session) {
-          candidates = candidates.filter((f) =>
-            f.endsWith(`-state-${options.session}.json`),
-          );
-        }
-        if (candidates.length === 0) {
+        if (!file)
           throw new Error(
             "No active persistent-workflow state file found. Start a persistent workflow (ultrawork/work/oma-mode) first, or check --workflow/--session.",
           );
-        }
-        if (candidates.length > 1) {
+        if (others.length > 0)
           throw new Error(
-            `Multiple active state files match — disambiguate with --workflow/--session:\n${candidates
-              .map((f) => `  ${path.basename(f)}`)
-              .join("\n")}`,
+            `Multiple active state files match — disambiguate with --workflow/--session:\n${[file, ...others].map((f) => `  ${path.basename(f)}`).join("\n")}`,
           );
-        }
-
-        const stateFile = candidates[0] as string;
-        const state = JSON.parse(
-          fs.readFileSync(stateFile, "utf-8"),
-        ) as PersistentModeState;
-        state.goal = {
-          ...state.goal,
-          ...(options.description
-            ? { description: options.description as string }
-            : {}),
-          ...(budgetMinutes !== undefined
-            ? {
-                budget: {
-                  ...state.goal?.budget,
-                  wallClockMinutes: budgetMinutes,
-                },
-              }
-            : {}),
-          ...(gate ? { completion: { ...state.goal?.completion, gate } } : {}),
-        };
-        fs.writeFileSync(stateFile, JSON.stringify(state, null, 2));
-
-        if (jsonMode) {
-          console.log(
-            JSON.stringify(
-              { file: path.basename(stateFile), goal: state.goal },
-              null,
-              2,
-            ),
-          );
-        } else {
-          console.log(`Goal contract written to ${path.basename(stateFile)}:`);
-          if (state.goal?.description)
-            console.log(`  description: ${state.goal.description}`);
-          if (state.goal?.completion?.gate)
-            console.log(
-              `  stop gate: ${state.goal.completion.gate} (stop is allowed only when this package script passes)`,
-            );
-          if (state.goal?.budget?.wallClockMinutes)
-            console.log(
-              `  budget: ${state.goal.budget.wallClockMinutes} minutes wall-clock (exceeding it allows an honest partial stop)`,
-            );
-        }
+        const state: PersistentModeState = JSON.parse(
+          fs.readFileSync(file, "utf-8"),
+        );
+        const goal = { ...state.goal };
+        if (description) goal.description = description;
+        if (minutes)
+          goal.budget = { ...goal.budget, wallClockMinutes: minutes };
+        if (gate) goal.completion = { ...goal.completion, gate };
+        fs.writeFileSync(file, JSON.stringify({ ...state, goal }, null, 2));
+        printResult(options, { file: path.basename(file), goal }, () =>
+          [
+            `Goal contract written to ${path.basename(file)}:`,
+            goal.description && `  description: ${goal.description}`,
+            goal.completion?.gate &&
+              `  stop gate: ${goal.completion.gate} (stop is allowed only when this package script passes)`,
+            goal.budget?.wallClockMinutes &&
+              `  budget: ${goal.budget.wallClockMinutes} minutes wall-clock (exceeding it allows an honest partial stop)`,
+          ]
+            .filter(Boolean)
+            .join("\n"),
+        );
       },
       { supportsJsonOutput: true },
     ),

@@ -45,9 +45,9 @@ describe("backup retention", () => {
     utimesSync(old, stale, stale);
     utimesSync(safeWrite, stale, stale);
 
-    const removed = pruneBackupRoot(repo, { nowMs: now });
+    pruneBackupRoot(repo);
 
-    expect(removed).toEqual([old]);
+    expect(existsSync(old)).toBe(false);
     expect(existsSync(fresh)).toBe(true);
     expect(existsSync(safeWrite)).toBe(true);
   });

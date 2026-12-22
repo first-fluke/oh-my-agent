@@ -9,11 +9,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  buildExternalInvocation,
-  detectRuntimeVendor,
-  planDispatch,
-} from "./runtime-dispatch.js";
+import { buildExternalInvocation } from "./runtime-dispatch/invocations.js";
+import { detectRuntimeVendor, planDispatch } from "./runtime-dispatch.js";
 
 /** The agy argv an ACP-driver invocation carries (`… agent:acp <agy> …`). */
 function agyArgv(args: string[]): string[] {
@@ -456,7 +453,7 @@ describe("planDispatch — plan integration (T10b)", () => {
     expect(args[args.indexOf("-m") + 1]).toBe("kimi-custom-model");
   });
 
-  it("kilo-routed agent: `kilo run` with -m before the trailing prompt and --agent <id>", () => {
+  it("kilo-routed agent: `kilo run` with the planned -m, --agent <id> and a trailing prompt", () => {
     writeFileSync(
       join(tempDir, ".agents", "oma-config.yaml"),
       [
@@ -488,12 +485,12 @@ describe("planDispatch — plan integration (T10b)", () => {
     expect(plan.runtimeVendor).toBe("kilo");
     expect(plan.mode).toBe("external");
     expect(plan.invocation.command).toBe("kilo");
-    expect(plan.invocation.args[0]).toBe("run");
-    expect(plan.invocation.args.slice(-3)).toEqual([
+    expect(plan.invocation.args.slice(0, 3)).toEqual([
+      "run",
       "-m",
       "kilo/~anthropic/claude-sonnet-latest",
-      "do the task",
     ]);
+    expect(plan.invocation.args.at(-1)).toBe("do the task");
     const agentIdx = plan.invocation.args.indexOf("--agent");
     expect(plan.invocation.args[agentIdx + 1]).toBe("backend");
     expect(plan.invocation.args).toContain("--auto");
@@ -640,8 +637,7 @@ describe("planDispatch — plan integration (T10b)", () => {
     expect(args.at(-1)).toContain("do-the-thing");
     // Model flag is the last option before the trailing positional prompt.
     expect(modelIdx + 2).toBe(args.length - 1);
-    // No duplicate --model flag (regression for the
-    // vendorConfigWithoutModel + injectCursorModelBeforeTrailingPrompt path).
+    // The planned model replaces the vendor default instead of joining it.
     expect(args.filter((a) => a === "--model")).toHaveLength(1);
   });
 

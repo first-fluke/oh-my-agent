@@ -13,6 +13,7 @@ import {
   activateWorkflowSession,
   emitEvent,
   eventsPath,
+  isValidSid,
   metaPath,
   readIndex,
   sessionArchiveRoot,
@@ -20,26 +21,26 @@ import {
   sessionsDir,
   setActiveSession,
 } from "../../state/events.js";
+import { listInjectLogs, viewInjectLog } from "./inject-log.js";
 import {
-  activateStateSession,
   archiveStateSessions,
-  collectArchivedState,
-  collectState,
-  isValidSid,
-  listInjectLogs,
-  parseOlderThan,
   purgeStateSessions,
+  repairStateSessions,
+} from "./maintenance.js";
+import {
   renderArchivedStateList,
-  renderArchiveResult,
   renderInjectLogView,
-  renderPurgeResult,
   renderRepairResult,
   renderSessionView,
   renderStateList,
-  repairStateSessions,
-  viewInjectLog,
+  renderSweepResult,
+} from "./render.js";
+import {
+  collectArchivedState,
+  collectState,
+  parseOlderThan,
   viewSession,
-} from "./command.js";
+} from "./sessions.js";
 
 describe("state command helpers", () => {
   let projectDir: string;
@@ -66,7 +67,7 @@ describe("state command helpers", () => {
       kind: "workflow.phase",
       payload: { phase: "implement" },
     });
-    activateStateSession("oma-main", "qa", projectDir);
+    setActiveSession(projectDir, "qa", "oma-main");
 
     const state = collectState(projectDir);
     expect(state.index.active).toMatchObject({
@@ -94,7 +95,7 @@ describe("state command helpers", () => {
     expect(list).toContain("debug");
 
     const session = viewSession("oma-view", projectDir);
-    const detail = renderSessionView("oma-view", session.meta, session.events);
+    const detail = renderSessionView(session);
     expect(detail).toContain("OMA session oma-view");
     expect(detail).toContain("workflow: debug");
     expect(detail).toContain("session.created");
@@ -123,11 +124,7 @@ describe("state command helpers", () => {
     });
 
     const session = viewSession("oma-decisions", projectDir);
-    const detail = renderSessionView(
-      "oma-decisions",
-      session.meta,
-      session.events,
-    );
+    const detail = renderSessionView(session);
     expect(detail).toContain("Decisions");
     expect(detail).toContain("work.remediation-choice");
     expect(detail).toContain("Missing Decisions");
@@ -191,7 +188,7 @@ describe("state command helpers", () => {
     expect(parseOlderThan("30m")).toBe(30 * 60 * 1000);
     expect(result.purged).toEqual(["oma-old"]);
     expect(existsSync(sessionDir(projectDir, "oma-old"))).toBe(true);
-    expect(renderPurgeResult(result)).toContain("purge preview");
+    expect(renderSweepResult(result)).toContain("purge preview");
   });
 
   it("archives inactive terminal sessions into monthly buckets", () => {
@@ -242,7 +239,7 @@ describe("state command helpers", () => {
         join(sessionArchiveRoot(projectDir), "2026-01", "oma-old-done"),
       ),
     ).toBe(true);
-    expect(renderArchiveResult(result)).toContain("OMA state archive");
+    expect(renderSweepResult(result)).toContain("OMA state archive");
   });
 
   it("lists and views archived sessions", () => {
@@ -279,15 +276,7 @@ describe("state command helpers", () => {
     const session = viewSession("oma-archived", projectDir);
     expect(session.archived).toBe(true);
     expect(session.archivePath).toContain("2026-01");
-    const detail = renderSessionView(
-      "oma-archived",
-      session.meta,
-      session.events,
-      {
-        archived: session.archived,
-        archivePath: session.archivePath,
-      },
-    );
+    const detail = renderSessionView(session);
     expect(detail).toContain("archived: yes");
     expect(detail).toContain("archivePath:");
   });
@@ -396,8 +385,8 @@ describe("state command helpers", () => {
       sid: "oma-live",
       workflow: "work",
     });
-    activateStateSession("missing-main", "main", projectDir);
-    activateStateSession("missing-tool", "tool.debug", projectDir);
+    setActiveSession(projectDir, "main", "missing-main");
+    setActiveSession(projectDir, "tool.debug", "missing-tool");
 
     const result = repairStateSessions({ projectDir });
 

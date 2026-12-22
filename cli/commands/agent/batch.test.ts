@@ -4,11 +4,11 @@ import {
   type BatchDispatch,
   parseBatchItems,
   parseCheckTemplate,
-  parseFallbackVendors,
   renderBatchPrompt,
   renderCheck,
   runBatch,
 } from "./batch.js";
+import { parseFallbackVendors } from "./failover.js";
 
 /**
  * A fake worklist: an item passes its check once it is in `done`. `onDispatch`

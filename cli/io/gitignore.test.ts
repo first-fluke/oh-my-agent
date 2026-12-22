@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -62,6 +63,7 @@ describe("isGitRepo", () => {
 
 describe("ensureGitignored", () => {
   let repo: string;
+  const read = () => readFileSync(join(repo, ".gitignore"), "utf-8");
 
   beforeEach(() => {
     repo = makeRepo("oma-gitignore-ensure-");
@@ -72,101 +74,60 @@ describe("ensureGitignored", () => {
   });
 
   it("creates .gitignore when missing and writes the patterns", () => {
-    const result = ensureGitignored(repo, ["docs/generated/"]);
-
-    expect(result.skipped).toBe(false);
-    expect(result.added).toEqual(["docs/generated/"]);
-    expect(result.alreadyPresent).toEqual([]);
-
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content).toContain("docs/generated/");
+    ensureGitignored(repo, ["docs/generated/"]);
+    expect(read()).toBe("docs/generated/\n");
   });
 
-  it("appends patterns when .gitignore already exists", () => {
-    writeFileSync(join(repo, ".gitignore"), "node_modules\n");
-
-    const result = ensureGitignored(repo, ["docs/generated/"]);
-
-    expect(result.added).toEqual(["docs/generated/"]);
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content).toContain("node_modules");
-    expect(content).toContain("docs/generated/");
+  it("appends after existing lines, with or without a trailing newline", () => {
+    for (const existing of ["node_modules\n", "node_modules"]) {
+      writeFileSync(join(repo, ".gitignore"), existing);
+      ensureGitignored(repo, ["docs/generated/"]);
+      expect(read()).toBe("node_modules\n\ndocs/generated/\n");
+    }
   });
 
-  it("does not duplicate exact-match patterns", () => {
-    writeFileSync(join(repo, ".gitignore"), "docs/generated/\n");
-
-    const result = ensureGitignored(repo, ["docs/generated/"]);
-
-    expect(result.added).toEqual([]);
-    expect(result.alreadyPresent).toEqual(["docs/generated/"]);
-
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content.match(/docs\/generated\//g)?.length).toBe(1);
-  });
-
-  it("ignores comments and blanks when checking for duplicates", () => {
-    writeFileSync(
-      join(repo, ".gitignore"),
-      "# generated artifacts\n\ndocs/generated/\n",
-    );
-
-    const result = ensureGitignored(repo, ["docs/generated/"]);
-    expect(result.added).toEqual([]);
-    expect(result.alreadyPresent).toEqual(["docs/generated/"]);
+  it("leaves the file alone when every pattern is listed", () => {
+    const existing = "# generated artifacts\n\ndocs/generated/\n";
+    writeFileSync(join(repo, ".gitignore"), existing);
+    ensureGitignored(repo, ["docs/generated/", "  docs/generated/  "]);
+    expect(read()).toBe(existing);
   });
 
   it("writes header once and skips it on the second run", () => {
     const opts = { header: "# oma docs generated" };
-
-    const first = ensureGitignored(repo, ["docs/generated/"], opts);
-    expect(first.added).toEqual(["docs/generated/"]);
-
-    const second = ensureGitignored(repo, ["other/path/"], opts);
-    expect(second.added).toEqual(["other/path/"]);
-
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content.match(/# oma docs generated/g)?.length).toBe(1);
-    expect(content).toContain("docs/generated/");
-    expect(content).toContain("other/path/");
+    ensureGitignored(repo, ["docs/generated/"], opts);
+    ensureGitignored(repo, ["other/path/"], opts);
+    expect(read()).toBe(
+      "# oma docs generated\ndocs/generated/\n\nother/path/\n",
+    );
   });
 
-  it("normalises missing trailing newline before appending", () => {
-    writeFileSync(join(repo, ".gitignore"), "node_modules");
-
-    ensureGitignored(repo, ["docs/generated/"]);
-
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    const lines = content.split("\n");
-    expect(lines).toContain("node_modules");
-    expect(lines).toContain("docs/generated/");
-  });
-
-  it("returns skipped: true outside a git repo", () => {
+  it("writes nothing outside a git repo", () => {
     const plain = mkdtempSync(join(tmpdir(), "oma-gitignore-noop-"));
     try {
-      const result = ensureGitignored(plain, ["docs/generated/"]);
-      expect(result).toEqual({
-        added: [],
-        alreadyPresent: [],
-        skipped: true,
-      });
+      ensureGitignored(plain, ["docs/generated/"]);
+      expect(existsSync(join(plain, ".gitignore"))).toBe(false);
     } finally {
       rmSync(plain, { recursive: true, force: true });
     }
   });
-
-  it("treats trimmed patterns as identical to existing ones", () => {
-    writeFileSync(join(repo, ".gitignore"), "docs/generated/\n");
-
-    const result = ensureGitignored(repo, ["  docs/generated/  "]);
-    expect(result.added).toEqual([]);
-    expect(result.alreadyPresent).toEqual(["docs/generated/"]);
-  });
 });
 
 describe("ensureOmaProjectGitignore", () => {
+  const HEADER = "# oh-my-agent runtime (local artifacts — do not commit)";
+  const MANAGED = [
+    ".agents/oma-config.local.yaml",
+    ANTIGRAVITYCLI_GITIGNORE,
+    AGENTS_RESULTS_GITIGNORE,
+    AGENTS_STATE_GITIGNORE,
+    AGENTS_BACKUP_GITIGNORE,
+    DOCS_PLANS_GITIGNORE,
+    MIGRATION_BACKUP_GITIGNORE,
+    QWEN_TMP_GITIGNORE,
+    COMMANDCODE_LOCAL_SETTINGS,
+  ];
   let repo: string;
+  const read = () => readFileSync(join(repo, ".gitignore"), "utf-8");
 
   beforeEach(() => {
     repo = makeRepo("oma-gitignore-oma-project-");
@@ -177,88 +138,30 @@ describe("ensureOmaProjectGitignore", () => {
   });
 
   it("adds managed patterns when missing", () => {
-    const result = ensureOmaProjectGitignore(repo);
-
-    expect(result.skipped).toBe(false);
-    expect(result.added).toEqual([
-      ".agents/oma-config.local.yaml",
-      ANTIGRAVITYCLI_GITIGNORE,
-      AGENTS_RESULTS_GITIGNORE,
-      AGENTS_STATE_GITIGNORE,
-      AGENTS_BACKUP_GITIGNORE,
-      DOCS_PLANS_GITIGNORE,
-      MIGRATION_BACKUP_GITIGNORE,
-      QWEN_TMP_GITIGNORE,
-      COMMANDCODE_LOCAL_SETTINGS,
-    ]);
-
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content).toContain(ANTIGRAVITYCLI_GITIGNORE);
-    expect(content).toContain(AGENTS_RESULTS_GITIGNORE);
-    expect(content).toContain(AGENTS_STATE_GITIGNORE);
-    expect(content).toContain(AGENTS_BACKUP_GITIGNORE);
-    expect(content).toContain(DOCS_PLANS_GITIGNORE);
-    expect(content).toContain(MIGRATION_BACKUP_GITIGNORE);
-    expect(content).toContain(QWEN_TMP_GITIGNORE);
-    expect(content).toContain(COMMANDCODE_LOCAL_SETTINGS);
-    expect(content).toContain(
-      "# oh-my-agent runtime (local artifacts — do not commit)",
-    );
+    ensureOmaProjectGitignore(repo);
+    expect(read()).toBe(`${[HEADER, ...MANAGED].join("\n")}\n`);
   });
 
   it("adds only missing patterns when one entry already exists", () => {
     writeFileSync(join(repo, ".gitignore"), ".antigravitycli/\n");
-
-    const result = ensureOmaProjectGitignore(repo);
-
-    expect(result.added).toEqual([
-      ".agents/oma-config.local.yaml",
-      AGENTS_RESULTS_GITIGNORE,
-      AGENTS_STATE_GITIGNORE,
-      AGENTS_BACKUP_GITIGNORE,
-      DOCS_PLANS_GITIGNORE,
-      MIGRATION_BACKUP_GITIGNORE,
-      QWEN_TMP_GITIGNORE,
-      COMMANDCODE_LOCAL_SETTINGS,
-    ]);
-    expect(result.alreadyPresent).toEqual([ANTIGRAVITYCLI_GITIGNORE]);
+    ensureOmaProjectGitignore(repo);
+    const missing = MANAGED.filter((line) => line !== ANTIGRAVITYCLI_GITIGNORE);
+    expect(read()).toBe(
+      `.antigravitycli/\n\n${[HEADER, ...missing].join("\n")}\n`,
+    );
   });
 
   it("does not duplicate existing entries", () => {
-    writeFileSync(
-      join(repo, ".gitignore"),
-      ".agents/oma-config.local.yaml\n.antigravitycli/\n.agents/results/\n.agents/state/\n.agents/backup/\ndocs/plans/\n.migration-backup/\n.qwen/tmp/\n.commandcode/settings.local.json\n",
-    );
-
-    const result = ensureOmaProjectGitignore(repo);
-
-    expect(result.added).toEqual([]);
-    expect(result.alreadyPresent).toEqual([
-      ".agents/oma-config.local.yaml",
-      ANTIGRAVITYCLI_GITIGNORE,
-      AGENTS_RESULTS_GITIGNORE,
-      AGENTS_STATE_GITIGNORE,
-      AGENTS_BACKUP_GITIGNORE,
-      DOCS_PLANS_GITIGNORE,
-      MIGRATION_BACKUP_GITIGNORE,
-      QWEN_TMP_GITIGNORE,
-      COMMANDCODE_LOCAL_SETTINGS,
-    ]);
-    const content = readFileSync(join(repo, ".gitignore"), "utf-8");
-    expect(content.match(/\.antigravitycli\//g)?.length).toBe(1);
-    expect(content.match(/\.agents\/results\//g)?.length).toBe(1);
-    expect(content.match(/\.agents\/state\//g)?.length).toBe(1);
-    expect(content.match(/docs\/plans\//g)?.length).toBe(1);
-    expect(content.match(/\.migration-backup\//g)?.length).toBe(1);
+    const existing = `${MANAGED.join("\n")}\n`;
+    writeFileSync(join(repo, ".gitignore"), existing);
+    ensureOmaProjectGitignore(repo);
+    expect(read()).toBe(existing);
   });
 
   it("appends slash patterns when only a different line shape exists", () => {
     writeFileSync(join(repo, ".gitignore"), ".agents/results\n");
-
-    const result = ensureOmaProjectGitignore(repo);
-
-    expect(result.alreadyPresent).toEqual([]);
-    expect(result.added).toContain(AGENTS_RESULTS_GITIGNORE);
+    ensureOmaProjectGitignore(repo);
+    expect(read().split("\n")).toContain(AGENTS_RESULTS_GITIGNORE);
   });
 });
 

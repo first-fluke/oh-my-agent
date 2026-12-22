@@ -17,7 +17,6 @@ import {
   stopUnidentifiedOwnedChild,
 } from "../../io/owned-process.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
-import { detectRuntimeVendor } from "../../io/runtime-dispatch/detect.js";
 import { prepareAgentDispatch } from "../../io/runtime-dispatch/prepared-agent-dispatch.js";
 import {
   checkCap,
@@ -338,7 +337,6 @@ export async function spawnAgent(
       fallbackVendors,
       vendor,
       config,
-      detectRuntimeVendor(),
     );
     const hasFailover = fallbackCandidates.vendors.length > 0;
     for (const rejected of fallbackCandidates.rejected) {
@@ -840,14 +838,14 @@ export async function spawnAgent(
               code: "failover.transition",
               subject: `agent.failover.${agentId}`,
               decision: `Continue ${agentId} from ${vendor} with ${nextVendor}`,
-              rationale: `${vendor} ended with ${terminalReason}; fresh safe handoff checkpoint: ${safeHandoff.path}`,
+              rationale: `${vendor} ended with ${terminalReason}; fresh safe handoff checkpoint: ${safeHandoff}`,
               instanceId: run.runId,
               agentId,
               runId: run.runId,
               fromVendor: vendor,
               toVendor: nextVendor,
               reason: terminalReason,
-              handoffPath: safeHandoff.path,
+              handoffPath: safeHandoff,
             },
           });
           console.log(
@@ -859,11 +857,7 @@ export async function spawnAgent(
           cleanup(stopped?.stopped ?? false);
           void spawnAgent(
             agentId,
-            buildFailoverPrompt({
-              originalPrompt: initialTaskPrompt,
-              handoff: safeHandoff,
-              reason: terminalReason,
-            }),
+            buildFailoverPrompt(initialTaskPrompt, safeHandoff, terminalReason),
             sessionId,
             resolvedWorkspace,
             nextVendor,

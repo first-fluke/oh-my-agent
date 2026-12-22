@@ -24,7 +24,6 @@ describe("agent failover", () => {
         " codex,pi,codex,unknown,cursor,opencode,qwen ",
         "claude",
         { vendors: { codex: {}, cursor: {}, opencode: {}, qwen: {} } },
-        "claude",
       ),
     ).toEqual({
       vendors: ["codex", "cursor", "opencode"],
@@ -39,19 +38,14 @@ describe("agent failover", () => {
 
   it("allows an oma-owned subprocess to fall back into the host vendor", () => {
     expect(
-      resolveFailoverCandidates(
-        "codex",
-        "claude",
-        { vendors: { codex: {} } },
-        "codex",
-      ),
+      resolveFailoverCandidates("codex", "claude", { vendors: { codex: {} } }),
     ).toEqual({ vendors: ["codex"], rejected: [] });
   });
 
   it("does not classify arbitrary stdout-like text as a terminal provider error", () => {
     expect(
       classifyFailoverTerminal(1, "agent wrote: quota exceeded\n"),
-    ).toBeNull();
+    ).toBeUndefined();
     expect(classifyFailoverTerminal(1, "Error: HTTP 429 rate limited\n")).toBe(
       "rate-limit",
     );
@@ -63,22 +57,18 @@ describe("agent failover", () => {
         1,
         "Error: HTTP 429 rate limited\nError: ordinary task failure\n",
       ),
-    ).toBeNull();
+    ).toBeUndefined();
     expect(
       classifyFailoverTerminal(null, "Error: HTTP 429 rate limited\n"),
-    ).toBeNull();
+    ).toBeUndefined();
   });
 
   it("builds a handoff prompt with evidence path and original task", () => {
-    const prompt = buildFailoverPrompt({
-      originalPrompt: "update the API",
-      reason: "quota",
-      handoff: {
-        path: "/repo/.agents/results/failover-handoff-run-1.md",
-        vendor: "claude",
-        runId: "run-1",
-      },
-    });
+    const prompt = buildFailoverPrompt(
+      "update the API",
+      "/repo/.agents/results/failover-handoff-run-1.md",
+      "quota",
+    );
     expect(prompt).toContain("failover-handoff-run-1.md");
     expect(prompt).toContain("update the API");
     expect(prompt).toContain("Do not repeat network");
@@ -109,7 +99,7 @@ describe("agent failover", () => {
         vendor: "claude",
         startedAtMs: Date.now() - 1_000,
       }),
-    ).toMatchObject({ path: handoffPath, runId: "run-1" });
+    ).toBe(handoffPath);
     expect(
       findSafeFailoverHandoff({
         root,
@@ -119,7 +109,7 @@ describe("agent failover", () => {
         vendor: "claude",
         startedAtMs: Date.now() - 1_000,
       }),
-    ).toBeNull();
+    ).toBeUndefined();
     writeFileSync(
       handoffPath,
       [
@@ -139,6 +129,6 @@ describe("agent failover", () => {
         vendor: "claude",
         startedAtMs: Date.now() - 1_000,
       }),
-    ).toBeNull();
+    ).toBeUndefined();
   });
 });

@@ -2163,7 +2163,7 @@ oma version
 | 変数 | 説明 | 使用先 |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json` に設定すると JSON がデフォルトの出力になります。明示的な `--output text` が優先されます。 | 共通の `--json` / `--output` オプションを使うコマンド |
-| `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `agent status`、`recap --graph`、`state trajectory --open` |
+| `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `agent status` |
 | `OMA_BRIDGE_URL` | `url` 引数と同様に、`oma bridge` を呼び出し元が管理する Serena エンドポイントへ接続します。 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate` が設定する 25 秒の停止ゲート予算を短くします。 | persistent-mode の Stop フック |
 | `OMA_HOOK_DEDUP` | `0` に設定すると、`oma hook run` の重複配信の抑制を無効にします。 | `hook run` |

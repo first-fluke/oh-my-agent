@@ -529,10 +529,13 @@ describe("agent/spawn-status.ts", () => {
     // Prompt is the last positional arg and never preceded by -p (=password).
     expect(args).not.toContain("-p");
     expect(args.at(-1)).toContain("implement feature");
-    // -m must sit immediately before the trailing prompt (not swallowed by the
-    // variadic positional).
-    expect(args[args.length - 3]).toBe("-m");
-    expect(args[args.length - 2]).toBe("opencode-go/deepseek-v4-flash");
+    // -m must come before the trailing prompt (not swallowed by the variadic
+    // positional).
+    expect(args.slice(0, 3)).toEqual([
+      "run",
+      "-m",
+      "opencode-go/deepseek-v4-flash",
+    ]);
 
     // A throwaway primary wrapper was written under .opencode/agents/.
     const wrapperWrite = mockFsFunctions.writeFileSync.mock.calls.find((call) =>
@@ -834,7 +837,7 @@ describe("agent/spawn-status.ts", () => {
         ({
           mtimeMs: Date.now() + 10_000,
           size: 100,
-          isSymbolicLink: () => false,
+          isFile: () => true,
         }) as fs.Stats,
     );
     let finishMemory!: (event: events.OmaEvent) => void;

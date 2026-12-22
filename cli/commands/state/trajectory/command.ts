@@ -1,6 +1,7 @@
 import type { Command } from "commander";
 import * as pc from "picocolors";
 import { resolveDecisionVerifierSid } from "../../../state/decision-verifier.js";
+import { isValidSid } from "../../../state/events.js";
 import {
   addOutputOptions,
   resolveJsonMode,
@@ -8,7 +9,6 @@ import {
 } from "../../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../../utils/fs-utils.js";
 import { openUrl } from "../../../utils/open-url.js";
-import { isValidSid } from "../sessions.js";
 import { buildTrajectory } from "./build.js";
 import { type RenderTrajectoryOptions, renderTrajectory } from "./render.js";
 

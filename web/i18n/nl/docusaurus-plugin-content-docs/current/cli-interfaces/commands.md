@@ -2169,7 +2169,7 @@ Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen
 | Variabele | Beschrijving | Gebruikt door |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Stel in op `json` om JSON de standaarduitvoer te maken; een expliciete `--output text` heeft voorrang | Commando's die de gedeelde opties `--json` / `--output` gebruiken |
-| `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `agent status` |
 | `OMA_BRIDGE_URL` | Verbind `oma bridge` met een door de aanroeper beheerd Serena-endpoint, net als het argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Verlaag het budget van 25 seconden voor de stop gate dat met `oma goal set --gate` is ingesteld | Stop-hook van de persistente modus |
 | `OMA_HOOK_DEDUP` | Stel in op `0` om het onderdrukken van dubbele leveringen in `oma hook run` uit te schakelen. | `hook run` |

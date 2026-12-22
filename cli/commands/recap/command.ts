@@ -1,9 +1,5 @@
 import type { Command } from "commander";
-import {
-  addOutputOptions,
-  resolveJsonMode,
-  runAction,
-} from "../../utils/cli-framework.js";
+import { addOutputOptions, runAction } from "../../utils/cli-framework.js";
 import { recap } from "./run.js";
 
 export function registerRecap(program: Command): void {
@@ -21,20 +17,5 @@ export function registerRecap(program: Command): void {
       .option("--sort <metric>", "Sort by: count, duration", "count")
       .option("--mermaid", "Output Mermaid gantt chart")
       .option("--graph", "Open interactive graph in browser"),
-  ).action(
-    runAction(
-      async (options) => {
-        await recap(resolveJsonMode(options), {
-          window: options.window,
-          date: options.date,
-          tool: options.tool,
-          top: options.top,
-          sort: options.sort,
-          mermaid: options.mermaid,
-          graph: options.graph,
-        });
-      },
-      { supportsJsonOutput: true },
-    ),
-  );
+  ).action(runAction(recap, { supportsJsonOutput: true }));
 }

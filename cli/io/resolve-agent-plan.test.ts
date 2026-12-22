@@ -20,17 +20,13 @@
  * 14.  AgentSpec with model only (no effort) → no effort in plan
  * 15.  Unknown model_preset → throws ConfigError
  * 16.  custom_presets is no longer read
- * 17.  buildAgentPlanArgs for Claude → --model args
- * 18.  buildAgentPlanArgs for Codex → -m and -c model_reasoning_effort args
+ * 17.  Codex effort → a launch-only -c model_reasoning_effort
  */
 
 import { describe, expect, it, vi } from "vitest";
-import {
-  buildAgentPlanArgs,
-  ConfigError,
-  qwenThinkingFlag,
-  resolveAgentPlanFromConfig,
-} from "./runtime-dispatch.js";
+import { ConfigError } from "./runtime-dispatch/config-error.js";
+import { planModel, planThinkingArgs } from "./runtime-dispatch/plan-args.js";
+import { resolveAgentPlanFromConfig } from "./runtime-dispatch/resolve-plan.js";
 
 // ---------------------------------------------------------------------------
 // Fixtures — OmaConfig objects
@@ -211,12 +207,7 @@ describe("resolveAgentPlanFromConfig — Case 8c: pi vendorOverride", () => {
     expect(plan.cliModel).toBe("openai/gpt-6.1-terra");
     expect(plan.effort).toBe("high");
     // plan-args translates effort → pi --thinking and keeps the provider slug.
-    expect(buildAgentPlanArgs(plan)).toEqual([
-      "--model",
-      "openai/gpt-6.1-terra",
-      "--thinking",
-      "high",
-    ]);
+    expect(planThinkingArgs(plan)).toEqual(["--thinking", "high"]);
   });
 
   it("claude model via pi keeps effort (not dropped as cli-session)", () => {
@@ -234,12 +225,7 @@ describe("resolveAgentPlanFromConfig — Case 8c: pi vendorOverride", () => {
     );
     expect(plan.cli).toBe("pi");
     expect(plan.cliModel).toBe("anthropic/claude-sonnet-4-6");
-    expect(buildAgentPlanArgs(plan)).toEqual([
-      "--model",
-      "anthropic/claude-sonnet-4-6",
-      "--thinking",
-      "high",
-    ]);
+    expect(planThinkingArgs(plan)).toEqual(["--thinking", "high"]);
   });
 
   it("rejects CLI-proprietary owners (cursor) with ConfigError", () => {
@@ -295,7 +281,7 @@ describe("resolveAgentPlanFromConfig — Case 8b: cursor preset", () => {
 // Cases 10 & 11: Qwen effort translation
 // ---------------------------------------------------------------------------
 
-describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
+describe("planThinkingArgs — Cases 10 & 11: Qwen effort translation", () => {
   it("returns --thinking for effort=high (Case 10)", () => {
     const config = {
       ...QWEN_ONLY_CONFIG,
@@ -306,10 +292,8 @@ describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
     const plan = resolveAgentPlanFromConfig("backend", config);
     expect(plan.cli).toBe("qwen");
     expect(plan.effort).toBe("high");
-    expect(qwenThinkingFlag(plan)).toBe("--thinking");
-    expect(buildAgentPlanArgs(plan)).toContain("--thinking");
-    expect(buildAgentPlanArgs(plan)).toContain("-m");
-    expect(buildAgentPlanArgs(plan)).toContain("qwen3-coder-plus");
+    expect(planThinkingArgs(plan)).toEqual(["--thinking"]);
+    expect(planModel(plan)).toBe("qwen3-coder-plus");
   });
 
   it("returns --no-thinking for effort=none (Case 11)", () => {
@@ -324,8 +308,7 @@ describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
       },
     };
     const plan = resolveAgentPlanFromConfig("backend", config);
-    expect(qwenThinkingFlag(plan)).toBe("--no-thinking");
-    expect(buildAgentPlanArgs(plan)).toContain("--no-thinking");
+    expect(planThinkingArgs(plan)).toEqual(["--no-thinking"]);
   });
 
   it("returns --no-thinking for effort=medium", () => {
@@ -340,7 +323,7 @@ describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
       },
     };
     const plan = resolveAgentPlanFromConfig("backend", config);
-    expect(qwenThinkingFlag(plan)).toBe("--no-thinking");
+    expect(planThinkingArgs(plan)).toEqual(["--no-thinking"]);
   });
 
   it("thinking:true override takes priority over effort level", () => {
@@ -355,7 +338,7 @@ describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
       },
     };
     const plan = resolveAgentPlanFromConfig("backend", config);
-    expect(qwenThinkingFlag(plan)).toBe("--thinking");
+    expect(planThinkingArgs(plan)).toEqual(["--thinking"]);
   });
 
   it("thinking:false override takes priority over effort level", () => {
@@ -370,7 +353,7 @@ describe("qwenThinkingFlag — Cases 10 & 11: Qwen effort translation", () => {
       },
     };
     const plan = resolveAgentPlanFromConfig("backend", config);
-    expect(qwenThinkingFlag(plan)).toBe("--no-thinking");
+    expect(planThinkingArgs(plan)).toEqual(["--no-thinking"]);
   });
 });
 
@@ -484,85 +467,32 @@ describe("resolveAgentPlanFromConfig — Case 16: custom_presets is no longer re
 });
 
 // ---------------------------------------------------------------------------
-// buildAgentPlanArgs — Claude
+// Codex effort and preset thinking flags
 // ---------------------------------------------------------------------------
 
-describe("buildAgentPlanArgs — Claude", () => {
-  it("produces --model {cliModel} args for Claude", () => {
-    const plan = resolveAgentPlanFromConfig("qa", CLAUDE_ONLY_CONFIG);
-    expect(plan.cli).toBe("claude");
-    expect(buildAgentPlanArgs(plan)).toEqual(["--model", "claude-sonnet-5-5"]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// buildAgentPlanArgs — Codex
-// ---------------------------------------------------------------------------
-
-describe("buildAgentPlanArgs — Codex", () => {
-  it("produces the model and a launch-only effort for codex backend", () => {
+describe("planThinkingArgs — presets", () => {
+  it("passes the Codex effort for this launch only", () => {
     const plan = resolveAgentPlanFromConfig("backend", CODEX_ONLY_CONFIG);
     expect(plan.cli).toBe("codex");
-    expect(plan.cliModel).toBe("gpt-6.1-terra");
-    expect(buildAgentPlanArgs(plan)).toEqual([
+    expect(planModel(plan)).toBe("gpt-6.1-terra");
+    expect(planThinkingArgs(plan)).toEqual([
       "-c",
       'model_reasoning_effort="high"',
-      "-m",
-      "gpt-6.1-terra",
-    ]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// buildAgentPlanArgs — Qwen
-// ---------------------------------------------------------------------------
-
-describe("buildAgentPlanArgs — Qwen", () => {
-  it("produces -m + --thinking for thinking:true backend", () => {
-    const plan = resolveAgentPlanFromConfig("backend", QWEN_ONLY_CONFIG);
-    expect(plan.cli).toBe("qwen");
-    expect(buildAgentPlanArgs(plan)).toEqual([
-      "-m",
-      plan.cliModel,
-      "--thinking",
     ]);
   });
 
-  it("produces -m + --no-thinking for a thinking:false role", () => {
-    const plan = resolveAgentPlanFromConfig("pm", QWEN_ONLY_CONFIG);
-    expect(buildAgentPlanArgs(plan)).toEqual([
-      "-m",
-      plan.cliModel,
-      "--no-thinking",
-    ]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// buildAgentPlanArgs — antigravity / unknown vendor branches
-// ---------------------------------------------------------------------------
-
-describe("buildAgentPlanArgs — antigravity & unknown", () => {
-  it("antigravity passes --model {cliModel} (display name, mapped by the ACP driver)", () => {
-    const basePlan = resolveAgentPlanFromConfig("backend", CODEX_ONLY_CONFIG);
-    const antigravityPlan = {
-      ...basePlan,
-      cli: "antigravity" as const,
-      cliModel: "Gemini 3.1 Pro (High)",
-    };
-    expect(buildAgentPlanArgs(antigravityPlan)).toEqual([
-      "--model",
-      "Gemini 3.1 Pro (High)",
-    ]);
+  it("adds nothing for Claude, which has no effort flag", () => {
+    const plan = resolveAgentPlanFromConfig("qa", CLAUDE_ONLY_CONFIG);
+    expect(planModel(plan)).toBe("claude-sonnet-5-5");
+    expect(planThinkingArgs(plan)).toEqual([]);
   });
 
-  it("unknown cli yields empty args", () => {
-    const basePlan = resolveAgentPlanFromConfig("backend", CODEX_ONLY_CONFIG);
-    const unknownPlan = {
-      ...basePlan,
-      cli: "made-up-vendor" as unknown as typeof basePlan.cli,
-    };
-    expect(buildAgentPlanArgs(unknownPlan)).toEqual([]);
+  it.each([
+    ["backend", "--thinking"],
+    ["pm", "--no-thinking"],
+  ])("follows the qwen preset for %s", (role, flag) => {
+    const plan = resolveAgentPlanFromConfig(role, QWEN_ONLY_CONFIG);
+    expect(planThinkingArgs(plan)).toEqual([flag]);
   });
 });
 

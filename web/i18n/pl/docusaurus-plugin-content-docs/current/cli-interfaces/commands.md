@@ -2173,7 +2173,7 @@ Problemy z instalacją, dostawcami, hookami i harmonogramami opisuje przewodnik 
 | Zmienna | Opis | Używane przez |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Ustaw `json`, aby JSON był domyślnym wyjściem; jawne `--output text` ma pierwszeństwo | Polecenia korzystające ze wspólnych opcji `--json` / `--output` |
-| `MEMORIES_DIR` | Nadpisuje ścieżkę katalogu pamięci | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Nadpisuje ścieżkę katalogu pamięci | `agent status` |
 | `OMA_BRIDGE_URL` | Łączy `oma bridge` z punktem końcowym Serena zarządzanym przez wywołującego, tak jak argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Obniża 25-sekundowy budżet bramki zatrzymania ustawiany przez `oma goal set --gate` | hook Stop trybu trwałego |
 | `OMA_HOOK_DEDUP` | Ustaw `0`, aby wyłączyć tłumienie zduplikowanych dostarczeń w `oma hook run`. | `hook run` |

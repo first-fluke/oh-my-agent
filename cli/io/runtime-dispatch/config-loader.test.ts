@@ -68,37 +68,4 @@ describe("loadUserConfig", () => {
     const config = loadUserConfig(nested);
     expect(config.model_preset).toBe("claude");
   });
-
-  // -------------------------------------------------------------------------
-  // Hard-error on legacy preset names (added in migration 010)
-  // -------------------------------------------------------------------------
-
-  const legacyCases: Array<[string, string]> = [
-    ["claude-only", "claude"],
-    ["codex-only", "codex"],
-    ["gemini-only", "antigravity"],
-    ["qwen-only", "qwen"],
-    ["cursor-only", "cursor"],
-  ];
-
-  for (const [legacy, canonical] of legacyCases) {
-    it(`throws ConfigError when model_preset is legacy "${legacy}"`, () => {
-      const filePath = join(tempDir, ".agents", "oma-config.yaml");
-      writeFileSync(filePath, `language: en\nmodel_preset: ${legacy}\n`);
-
-      let caught: unknown;
-      try {
-        loadUserConfig(tempDir);
-      } catch (err) {
-        caught = err;
-      }
-
-      expect(caught).toBeInstanceOf(ConfigError);
-      const err = caught as ConfigError;
-      expect(err.message).toContain(`Legacy preset name "${legacy}"`);
-      expect(err.message).toContain(`Rename it to "${canonical}"`);
-      expect(err.message).toContain("oma update");
-      expect(err.message).toContain(filePath);
-    });
-  }
 });

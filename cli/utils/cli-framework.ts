@@ -90,6 +90,17 @@ export function resolveJsonMode(options?: JsonCapableOptions): boolean {
   return resolveOutputFormat(options) === "json";
 }
 
+/** Print a result as JSON when the caller asked for it, else as text. */
+export function printResult<T>(
+  options: JsonCapableOptions,
+  result: T,
+  render: (result: T) => string,
+): void {
+  console.log(
+    resolveJsonMode(options) ? JSON.stringify(result, null, 2) : render(result),
+  );
+}
+
 function getActionCommand(args: unknown[]): Command | null {
   const maybeCommand = args.at(-1);
   return maybeCommand instanceof Command ? maybeCommand : null;

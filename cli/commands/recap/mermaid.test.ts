@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMermaid } from "../recap/internal/formatters/mermaid.js";
-import type { RecapOutput } from "../recap/internal/schema.js";
+import type { RecapOutput } from "../recap/internal/index.js";
 
 function makeRecap(overrides: Partial<RecapOutput> = {}): RecapOutput {
   return {

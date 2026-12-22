@@ -14,7 +14,6 @@
  * covers every vendor at once because git enforces it below the agent.
  */
 
-import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -27,6 +26,7 @@ import {
 import { join, resolve } from "node:path";
 import { loadOmaConfig } from "../utils/config.js";
 import { isRecord } from "../utils/type-guards.js";
+import { tryGit } from "./git.js";
 import { isGitRepo } from "./gitignore.js";
 
 /** Directory (repo-relative) that holds the oma-managed hooks. */
@@ -204,13 +204,7 @@ export function loadCoAuthorGuardSettings(cwd?: string): {
 
 /** `git config <key>` in `repoRoot`, or undefined when unset. */
 function gitConfig(repoRoot: string, key: string): string | undefined {
-  const res = spawnSync("git", ["config", key], {
-    cwd: repoRoot,
-    encoding: "utf-8",
-  });
-  if (res.status !== 0 || typeof res.stdout !== "string") return undefined;
-  const value = res.stdout.trim();
-  return value.length > 0 ? value : undefined;
+  return tryGit(repoRoot, ["config", key])?.trim() || undefined;
 }
 
 /**
@@ -218,13 +212,8 @@ function gitConfig(repoRoot: string, key: string): string | undefined {
  * git so a linked worktree or submodule (where `.git` is a file) is handled.
  */
 function defaultHooksDir(repoRoot: string): string {
-  const res = spawnSync("git", ["rev-parse", "--git-path", "hooks"], {
-    cwd: repoRoot,
-    encoding: "utf-8",
-  });
-  const out =
-    res.status === 0 && typeof res.stdout === "string" ? res.stdout.trim() : "";
-  return resolve(repoRoot, out || join(".git", "hooks"));
+  const dir = tryGit(repoRoot, ["rev-parse", "--git-path", "hooks"]);
+  return resolve(repoRoot, dir || join(".git", "hooks"));
 }
 
 /**
@@ -233,30 +222,16 @@ function defaultHooksDir(repoRoot: string): string {
  * count when they resolve to a file: git follows them when running a hook.
  */
 function activeDefaultHooks(hooksDir: string): string[] {
-  let names: string[];
-  try {
-    names = readdirSync(hooksDir);
-  } catch {
-    return [];
-  }
-  return names
-    .filter((name) => {
-      if (name.endsWith(".sample")) return false;
-      try {
-        return statSync(join(hooksDir, name)).isFile();
-      } catch {
-        return false;
-      }
-    })
+  if (!existsSync(hooksDir)) return [];
+  const isFile = (name: string) =>
+    statSync(join(hooksDir, name), { throwIfNoEntry: false })?.isFile();
+  return readdirSync(hooksDir)
+    .filter((name) => !name.endsWith(".sample") && isFile(name))
     .sort();
 }
 
 function setGitConfig(repoRoot: string, key: string, value: string): boolean {
-  const res = spawnSync("git", ["config", "--local", key, value], {
-    cwd: repoRoot,
-    encoding: "utf-8",
-  });
-  return res.status === 0;
+  return tryGit(repoRoot, ["config", "--local", key, value]) !== null;
 }
 
 /**

@@ -1,6 +1,10 @@
 import { TZDate } from "@date-fns/tz";
 import { format } from "date-fns";
-import type { NormalizedEntry, RecapOutput, ToolName } from "../schema.js";
+import type {
+  NormalizedEntry,
+  ToolName,
+} from "../../../../io/conversation-parsers/index.js";
+import type { RecapOutput } from "../index.js";
 
 let _tz: string;
 

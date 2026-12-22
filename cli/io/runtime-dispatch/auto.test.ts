@@ -13,13 +13,11 @@ import {
   getExistingPreset,
   patchUserConfig,
 } from "../../commands/install/preferences.js";
-import { resolveVendor } from "../../platform/agent-config.js";
-import {
-  buildAgentPlanArgs,
-  planDispatch,
-  resolveAgentPlanFromConfig,
-} from "../runtime-dispatch.js";
+import { type OmaConfig, resolveVendor } from "../../platform/agent-config.js";
+import { planDispatch } from "../runtime-dispatch.js";
 import { resolveAutoVendor } from "./detect.js";
+import { planModel, planThinkingArgs } from "./plan-args.js";
+import { resolveAgentPlanFromConfig } from "./resolve-plan.js";
 
 describe("auto model selection", () => {
   afterEach(() => vi.restoreAllMocks());
@@ -44,7 +42,8 @@ describe("auto model selection", () => {
       { OMA_RUNTIME_VENDOR: vendor },
     );
     expect(plan).toEqual({ cli: vendor });
-    expect(buildAgentPlanArgs(plan)).toEqual([]);
+    expect(planModel(plan)).toBeUndefined();
+    expect(planThinkingArgs(plan)).toEqual([]);
   });
 
   it("detects Codex from its session and uses default_cli only without a runtime", () => {
@@ -73,11 +72,10 @@ describe("auto model selection", () => {
     );
     expect(plan.cli).toBe("codex");
     expect(plan.effort).toBe("high");
-    expect(buildAgentPlanArgs(plan)).toEqual([
+    expect(planModel(plan)).toBe("gpt-5.5");
+    expect(planThinkingArgs(plan)).toEqual([
       "-c",
       'model_reasoning_effort="high"',
-      "-m",
-      "gpt-5.5",
     ]);
   });
 
@@ -105,6 +103,19 @@ describe("auto model selection", () => {
         {},
       ),
     ).toThrow("invalid/missing");
+  });
+
+  it("follows the runtime when a role sets tuning but no model", () => {
+    const plan = resolveAgentPlanFromConfig(
+      "backend",
+      {
+        model_preset: "auto",
+        agents: { backend: { effort: "low" } },
+      } as unknown as Partial<OmaConfig>,
+      undefined,
+      { CODEX_THREAD_ID: "session" },
+    );
+    expect(plan).toEqual({ cli: "codex", effort: "low" });
   });
 
   it("keeps fixed presets independent of the invoking runtime", () => {

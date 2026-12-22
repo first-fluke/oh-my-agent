@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { buildExternalInvocation } from "@cli/io/runtime-dispatch/invocations/external.ts";
+import { buildExternalInvocation } from "@cli/io/runtime-dispatch/invocations.ts";
 import type { RuntimeVendor } from "@cli/io/runtime-dispatch/types.ts";
 import {
   resolvePromptFlag,

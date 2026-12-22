@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EffortLevel, ModelSpec } from "../../platform/model-registry.js";
-import { agyModelForEffort, buildAgentPlanArgs } from "./plan-args.js";
+import { planModel } from "./plan-args.js";
 import type { AgentPlan } from "./types.js";
 
 // ---------------------------------------------------------------------------
@@ -16,7 +16,7 @@ function agyPlan(
   cliModel: string,
   levels: EffortLevel[],
   effort?: EffortLevel,
-): AgentPlan & { cliModel: string } {
+): AgentPlan {
   const spec = {
     cli: "antigravity",
     cli_model: cliModel,
@@ -30,24 +30,22 @@ function agyPlan(
   return { cli: "antigravity", cliModel, effort, spec };
 }
 
-describe("agyModelForEffort", () => {
+describe("planModel — antigravity", () => {
   it("keeps the registry default tier when the agent pins no effort", () => {
-    expect(
-      agyModelForEffort(agyPlan("Gemini 3.1 Pro (High)", ["low", "high"])),
-    ).toBe("Gemini 3.1 Pro (High)");
+    expect(planModel(agyPlan("Gemini 3.1 Pro (High)", ["low", "high"]))).toBe(
+      "Gemini 3.1 Pro (High)",
+    );
   });
 
   it("swaps the tier suffix for a published effort level", () => {
     expect(
-      agyModelForEffort(
-        agyPlan("Gemini 3.1 Pro (High)", ["low", "high"], "low"),
-      ),
+      planModel(agyPlan("Gemini 3.1 Pro (High)", ["low", "high"], "low")),
     ).toBe("Gemini 3.1 Pro (Low)");
   });
 
   it("uses the XHigh tier when agy publishes it (Gemini 4 Hydrogen)", () => {
     expect(
-      agyModelForEffort(
+      planModel(
         agyPlan(
           "Gemini 4 Hydrogen (High)",
           ["low", "medium", "high", "xhigh"],
@@ -59,9 +57,7 @@ describe("agyModelForEffort", () => {
 
   it("collapses xhigh onto the published High tier", () => {
     expect(
-      agyModelForEffort(
-        agyPlan("Gemini 3.1 Pro (Low)", ["low", "high"], "xhigh"),
-      ),
+      planModel(agyPlan("Gemini 3.1 Pro (Low)", ["low", "high"], "xhigh")),
     ).toBe("Gemini 3.1 Pro (High)");
   });
 
@@ -69,25 +65,13 @@ describe("agyModelForEffort", () => {
   // degrading, so an unpublished tier must fall back instead of being invented.
   it("falls back to the default when the tier is not published", () => {
     expect(
-      agyModelForEffort(
-        agyPlan("Gemini 3.1 Pro (High)", ["low", "high"], "medium"),
-      ),
+      planModel(agyPlan("Gemini 3.1 Pro (High)", ["low", "high"], "medium")),
     ).toBe("Gemini 3.1 Pro (High)");
   });
 
   it("leaves a model without a tier suffix untouched", () => {
-    expect(
-      agyModelForEffort(agyPlan("GPT-OSS 120B", ["low", "high"], "low")),
-    ).toBe("GPT-OSS 120B");
-  });
-});
-
-describe("buildAgentPlanArgs — antigravity", () => {
-  it("passes the agy display ID, never the slug form", () => {
-    const args = buildAgentPlanArgs(
-      agyPlan("Gemini 3.1 Pro (High)", ["low", "high"]),
+    expect(planModel(agyPlan("GPT-OSS 120B", ["low", "high"], "low"))).toBe(
+      "GPT-OSS 120B",
     );
-    expect(args).toEqual(["--model", "Gemini 3.1 Pro (High)"]);
-    expect(args).not.toContain("gemini-3.1-pro");
   });
 });

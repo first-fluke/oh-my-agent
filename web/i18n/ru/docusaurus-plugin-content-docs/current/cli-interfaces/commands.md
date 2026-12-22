@@ -2173,7 +2173,7 @@ oma version
 | Переменная | Описание | Используют |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Значение `json` делает JSON форматом вывода по умолчанию; явно указанный `--output text` имеет приоритет | Команды, использующие общие параметры `--json` / `--output` |
-| `MEMORIES_DIR` | Переопределяет путь к каталогу memories | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Переопределяет путь к каталогу memories | `agent status` |
 | `OMA_BRIDGE_URL` | Подключает `oma bridge` к endpoint Serena, управляемому вызывающей стороной, так же как аргумент `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Уменьшает 25-секундный бюджет stop gate, заданного через `oma goal set --gate` | хук Stop режима persistent-mode |
 | `OMA_HOOK_DEDUP` | Установите `0`, чтобы отключить подавление дублирующихся доставок в `oma hook run`. | `hook run` |
