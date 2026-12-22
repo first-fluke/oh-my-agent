@@ -4,9 +4,6 @@ import { resolveVendor } from "../../../platform/agent-config.js";
 import { buildJudgeDispatchFn } from "./dispatch.js";
 import { awaitDispatchResult } from "./envelope.js";
 
-vi.mock("../../../io/runtime-dispatch/resolve-plan.js", () => ({
-  resolveAgentPlan: vi.fn(() => ({ effort: "high" })),
-}));
 vi.mock("node:child_process", async () => {
   const { existsSync } = await import("node:fs");
   const execFileSync = vi.fn(

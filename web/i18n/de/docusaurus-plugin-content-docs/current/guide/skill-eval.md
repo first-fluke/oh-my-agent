@@ -230,7 +230,7 @@ Aufzeichnungen werden vor der Verwendung auch auf Veraltetheit geprüft. Geände
 Der Optimierer bewertet Kandidateninhalte von SKILL.md. Da eine Aufzeichnung nur für den Text gültig ist, mit dem sie erstellt wurde, besitzen Kandidaten keine passenden Rollouts und melden fehlende Abdeckung. Verwenden Sie `--live`, um Kandidaten zu bewerten.
 :::
 
-Sicher für CI. Setzen Sie `OMA_SKILLEVAL_MOCK=1`, um diesen Modus zu erzwingen.
+Sicher für CI.
 
 ```bash
 oma skill eval --skill oma-scholar

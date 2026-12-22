@@ -3,15 +3,13 @@
 //
 // Covers:
 //   1. Auth matrix — all 4 CLI states (logged in / not logged in)
-//   2. Qwen OAuth migration warning detection
-//   3. Antigravity runtime fallback detection
-//   4. Stable role ordering
-//   5. Defensive: missing defaults.yaml
-//   6. model → CLI vendor mapping
-//   7. auth_hint presence for not-logged-in rows
+//   2. Antigravity runtime fallback detection
+//   3. Stable role ordering
+//   4. Defensive: missing defaults.yaml
+//   5. model → CLI vendor mapping
+//   6. auth_hint presence for not-logged-in rows
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { DeprecatedOAuthSessionResult } from "../../vendors/qwen/auth.js";
 
 // ---------------------------------------------------------------------------
 // Module-level mocks (hoisted — apply to all imports in this file)
@@ -63,16 +61,6 @@ vi.mock("../../vendors/index.js", () => {
   };
 });
 
-vi.mock("../../vendors/qwen/auth.js", () => ({
-  detectDeprecatedOAuthSession: vi.fn(
-    (): DeprecatedOAuthSessionResult => ({
-      hasLegacySession: false,
-      migrationNeeded: false,
-    }),
-  ),
-  printMigrationGuide: vi.fn(),
-}));
-
 vi.mock("../../io/runtime-dispatch.js", () => ({
   detectRuntimeVendor: vi.fn(() => "claude"),
 }));
@@ -105,7 +93,6 @@ model_preset: mixed
 import * as fsMock from "node:fs";
 import * as runtimeDispatchMock from "../../io/runtime-dispatch.js";
 import * as vendorsMock from "../../vendors/index.js";
-import * as qwenAuthMock from "../../vendors/qwen/auth.js";
 import * as profileModule from "./profile.js";
 
 // ---------------------------------------------------------------------------
@@ -113,17 +100,13 @@ import * as profileModule from "./profile.js";
 // ---------------------------------------------------------------------------
 
 beforeEach(() => {
-  // Default: all CLIs logged out, no legacy OAuth, claude runtime
+  // Default: all CLIs logged out, claude runtime
   vi.mocked(vendorsMock.isAntigravityAuthenticated).mockReturnValue(false);
   vi.mocked(vendorsMock.isClaudeAuthenticated).mockReturnValue(false);
   vi.mocked(vendorsMock.isCodexAuthenticated).mockReturnValue(false);
   vi.mocked(vendorsMock.isQwenAuthenticated).mockReturnValue(false);
   vi.mocked(vendorsMock.isOpencodeAuthenticated).mockReset();
   vi.mocked(vendorsMock.isOpencodeAuthenticated).mockReturnValue(false);
-  vi.mocked(qwenAuthMock.detectDeprecatedOAuthSession).mockReturnValue({
-    hasLegacySession: false,
-    migrationNeeded: false,
-  });
   vi.mocked(runtimeDispatchMock.detectRuntimeVendor).mockReturnValue("claude");
   vi.mocked(fsMock.existsSync).mockImplementation((path) =>
     String(path).endsWith("oma-config.yaml"),
@@ -238,38 +221,6 @@ describe("collectProfileReport — all CLIs logged out", () => {
       .filter((row) => row.authStatus !== "not_logged_in")
       .map((row) => row.role);
     expect(loggedIn, "roles that should be not_logged_in").toEqual([]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Tests: Qwen OAuth deprecation detection (T9)
-// ---------------------------------------------------------------------------
-
-describe("collectProfileReport — Qwen OAuth deprecation detection", () => {
-  it("surfaces migrationNeeded: true when legacy session detected", async () => {
-    vi.mocked(qwenAuthMock.detectDeprecatedOAuthSession).mockReturnValue({
-      hasLegacySession: true,
-      migrationNeeded: true,
-      tokenPath: "/home/user/.qwen/oauth.json",
-    });
-
-    const report = await profileModule.collectProfileReport("/fake/cwd");
-
-    expect(report.qwenOAuth.hasLegacySession).toBe(true);
-    expect(report.qwenOAuth.migrationNeeded).toBe(true);
-    expect(report.qwenOAuth.tokenPath).toBe("/home/user/.qwen/oauth.json");
-  });
-
-  it("surfaces migrationNeeded: false when no legacy session found", async () => {
-    vi.mocked(qwenAuthMock.detectDeprecatedOAuthSession).mockReturnValue({
-      hasLegacySession: false,
-      migrationNeeded: false,
-    });
-
-    const report = await profileModule.collectProfileReport("/fake/cwd");
-
-    expect(report.qwenOAuth.hasLegacySession).toBe(false);
-    expect(report.qwenOAuth.migrationNeeded).toBe(false);
   });
 });
 

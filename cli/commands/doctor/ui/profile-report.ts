@@ -4,14 +4,12 @@
 
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { printMigrationGuide } from "../../../vendors/qwen/auth.js";
 import type { ProfileReport } from "../profile.js";
 import { renderTable } from "./visual-width.js";
 
 /**
  * Renders the auth-status matrix for every role-model pairing in the
- * active profile, Qwen OAuth migration warning, and Antigravity fallback
- * warning.
+ * active profile, and the Antigravity fallback warning.
  */
 export async function renderProfileReport(
   report: ProfileReport,
@@ -87,22 +85,6 @@ export async function renderProfileReport(
     }),
   );
   p.note(table, "Auth Status Matrix");
-
-  // ── Qwen OAuth migration warning (T9) ──────────────────────────────────
-  if (report.qwenOAuth.migrationNeeded) {
-    p.log.warn(
-      [
-        pc.yellow("Qwen OAuth sessions were deprecated on 2026-04-15."),
-        pc.dim("Run `qwen /auth` to re-authenticate with an API key."),
-        report.qwenOAuth.tokenPath
-          ? pc.dim(`Legacy token: ${report.qwenOAuth.tokenPath}`)
-          : "",
-      ]
-        .filter(Boolean)
-        .join("\n"),
-    );
-    printMigrationGuide(report.qwenOAuth);
-  }
 
   // ── Antigravity runtime fallback warning ────────────────────────────────
   if (report.isAntigravity && report.antigravityFallbackRoles.length > 0) {

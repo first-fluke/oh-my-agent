@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessRolloutStaleness, loadRolloutEntries } from "./fixtures.js";
-import { negativeTransferTaskHash } from "./negative-transfer.js";
 import {
   buildRolloutExpectation,
   collectLiveRollouts,
@@ -125,13 +124,12 @@ describe("task and evaluator provenance", () => {
     ).toEqual([]);
   });
 
-  it("hashes effective default rubrics identically and shares the transfer contract", async () => {
+  it("hashes effective default rubrics identically", async () => {
     const explicit = {
       ...task,
       checker: { type: "judge" as const, rubric: JUDGE_DEFAULT_RUBRIC },
     };
     expect(taskFixtureHash(explicit)).toBe(taskFixtureHash(task));
-    expect(negativeTransferTaskHash(task)).toBe(taskFixtureHash(task));
   });
 
   it.each(["SKILL_EVAL_PROTOCOL_REVISION", "JUDGE_DEFAULT_RUBRIC"] as const)(

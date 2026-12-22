@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { DispatchResult, DispatchUsage } from "./envelope.js";
 import type { RoutingOutcome, SkillRoutingSummary } from "./routing.js";
 // --- Constants (design 016, T1-a) ---
@@ -6,9 +7,6 @@ export const MIN_TASKS = 5;
 export const UTILITY_WARN_LIFT = 0.05;
 export const UTILITY_FAIL_LIFT = 0;
 export const NEG_TRANSFER_FAIL = -0.1;
-
-/** Environment variable that signals mock mode (OMA_MARKET_MOCK precedent). */
-export const SKILLEVAL_MOCK_ENV = "OMA_SKILLEVAL_MOCK";
 
 /**
  * ReDoS stop-gap (T1-d: untrusted fixtures).
@@ -170,83 +168,72 @@ export interface SkillUtilityReport {
 
 // --- Task fixture schema ---
 
-export interface TaskCheckerAssert {
-  type: "assert";
-  expect_contains: string[];
-}
+/** A mistyped checker has no score, so it is rejected instead of passing. */
+const taskCheckerSchema = z.discriminatedUnion("type", [
+  z.object({
+    type: z.literal("assert"),
+    expect_contains: z.array(z.string()),
+  }),
+  z.object({ type: z.literal("regex"), pattern: z.string() }),
+  z.object({
+    type: z.literal("judge"),
+    /** Grading instruction. Falls back to JUDGE_DEFAULT_RUBRIC when absent. */
+    rubric: z.string().optional(),
+  }),
+]);
+export type TaskChecker = z.infer<typeof taskCheckerSchema>;
 
-export interface TaskCheckerRegex {
-  type: "regex";
-  pattern: string;
-}
-
-export interface TaskCheckerJudge {
-  type: "judge";
-  /** Grading instruction for the LLM judge. Falls back to JUDGE_DEFAULT_RUBRIC when absent. */
-  rubric?: string;
-}
-
-export type TaskChecker =
-  TaskCheckerAssert | TaskCheckerRegex | TaskCheckerJudge;
-
-export interface TaskFixture {
-  id: string;
-  skill: string;
-  domain: string;
-  prompt: string;
-  checker: TaskChecker;
-  weight: number;
+export const taskFixtureSchema = z.object({
+  id: z.string(),
+  skill: z.string(),
+  domain: z.string(),
+  prompt: z.string(),
+  checker: taskCheckerSchema,
+  weight: z.number(),
   /**
    * Optional family label. Fixtures sharing a group are kept in the same
    * optimization partition so a near-duplicate cannot leak from train to test.
    */
-  group?: string;
-}
+  group: z.string().optional(),
+});
+export type TaskFixture = z.infer<typeof taskFixtureSchema>;
 
 // --- Rollout fixture schema ---
 
-export interface RolloutEntry {
-  taskId: string;
-  arm: "baseline" | "treatment";
-  output: string;
+export const rolloutEntrySchema = z.object({
+  taskId: z.string(),
+  arm: z.enum(["baseline", "treatment"]),
+  output: z.string(),
   /** Zero-based repetition index when an arm ran more than once; absent means 0. */
-  trial?: number;
+  trial: z.number().int().min(0).optional(),
   /**
-   * Recorded judge verdict for this arm (0 = FAIL, 1 = PASS).
-   * Written when the task uses a judge checker and `--live --record` is set.
-   * During `--mock`, this replaces a live judge call so mock mode stays
-   * deterministic and fully offline (design 016 amendment 2026-06-04).
+   * Recorded judge verdict for this arm (0 = FAIL, 1 = PASS). During `--mock`
+   * it replaces a live judge call, so mock mode stays offline.
    */
-  score?: 0 | 1;
+  score: z.literal([0, 1]).optional(),
   /** Judge text behind `score`, unwrapped and bounded; absent for non-judge tasks. */
-  judgeResponse?: string;
+  judgeResponse: z.string().optional(),
   /** Tokens and cost of this arm's dispatch, when the vendor reported them. */
-  usage?: DispatchUsage;
+  usage: z.custom<DispatchUsage>().optional(),
   /** Tokens and cost of the judge call behind `score`. */
-  judgeUsage?: DispatchUsage;
+  judgeUsage: z.custom<DispatchUsage>().optional(),
   /**
    * Provenance: `contentHash` of the SKILL.md body prepended to the treatment
-   * prompt at record time. Recorded on `arm: "treatment"` only — the baseline
-   * arm withholds the skill, so its output cannot depend on the body.
-   *
-   * `--mock` compares this against the current body and discards the entry on
-   * mismatch. Without it, editing SKILL.md silently replays the previous body's
-   * score as if it measured the current one.
+   * prompt at record time. Recorded on `arm: "treatment"` only, because the
+   * baseline arm withholds the skill. `--mock` discards the entry when the
+   * current body differs.
    */
-  skillBodyHash?: string;
-  /**
-   * Provenance: `contentHash` of `task.prompt` at record time. Recorded on both
-   * arms — both embed the prompt. Lets `--mock` discard entries whose fixture
-   * prompt has since been edited.
-   */
-  promptHash?: string;
+  skillBodyHash: z.string().optional(),
+  /** Provenance: `contentHash` of `task.prompt` at record time, on both arms. */
+  promptHash: z.string().optional(),
   /** Skill whose interference was measured; distinct from the task's own skill. */
-  candidateSkill?: string;
+  candidateSkill: z.string().optional(),
   /** Links the two arms of one fresh negative-transfer comparison. */
-  comparisonId?: string;
+  comparisonId: z.string().optional(),
   /** Hash of the task, effective checker/default rubric, and evaluator protocol revision. */
-  taskHash?: string;
-}
+  taskHash: z.string().optional(),
+});
+export type RolloutEntry = z.infer<typeof rolloutEntrySchema>;
 
 /**
  * Expected provenance for a rollout replay, supplied by the caller that knows
@@ -347,11 +334,4 @@ export interface SkillsEvalOptions {
    * This is used for path-traversal validation of --task-dir and for SKILL.md lookup.
    */
   _workspace?: string;
-  /**
-   * In-memory SKILL.md body to use as the treatment arm instead of reading from disk.
-   * When provided, `loadSkillMdBody` is NOT called; the disk file is never accessed.
-   * Intended for the `oma skill optimize` optimizer, which scores candidate bodies without
-   * writing them to disk. Only meaningful with --live.
-   */
-  skillMdOverride?: string;
 }

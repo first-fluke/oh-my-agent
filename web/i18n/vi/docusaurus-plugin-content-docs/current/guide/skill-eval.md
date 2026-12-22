@@ -228,7 +228,7 @@ Recording cũng được kiểm tra độ cũ trước khi dùng. Skill body, pr
 Optimizer chấm body `SKILL.md` candidate. Vì recording chỉ hợp lệ với body đã tạo ra nó, candidate body không có rollout khớp và được báo là uncovered. Dùng `--live` để chấm candidate.
 :::
 
-An toàn cho CI. Đặt `OMA_SKILLEVAL_MOCK=1` để ép chế độ này.
+An toàn cho CI.
 
 ```bash
 oma skill eval --skill oma-scholar

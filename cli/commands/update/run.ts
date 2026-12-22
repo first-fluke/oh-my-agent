@@ -82,14 +82,9 @@ import {
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
-  loadOmaConfig,
   loadSerenaConfig,
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
-import {
-  formatGeminiDeprecationWarning,
-  usesGeminiCli,
-} from "../../utils/gemini-deprecation.js";
 import {
   acquireLock,
   bindInstallLockRelease,
@@ -950,11 +945,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
             `Could not re-sync scheduled jobs: ${err instanceof Error ? err.message : String(err)}. Run \`oma schedule sync\` manually.`,
             "Schedules",
           );
-        }
-
-        const postUpdateOmaConfig = loadOmaConfig(cwd);
-        if (usesGeminiCli(postUpdateOmaConfig)) {
-          ui.note(formatGeminiDeprecationWarning(), "Gemini CLI deprecation");
         }
 
         await maybeApplyRecommendedGitConfig({ nonInteractive });

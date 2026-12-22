@@ -22,14 +22,12 @@ import {
   assessRolloutStaleness,
   buildRolloutExpectation,
   collectLiveRollouts,
-  computeNegativeTransfer,
   computeUtility,
   contentHash,
   discoverNeighborTasks,
   type IsolationStatus,
   JUDGE_DEFAULT_RUBRIC,
   type JudgeDispatchFn,
-  judgeScore,
   judgeVerdict,
   type LiveDispatchFn,
   loadRolloutEntries,
@@ -48,13 +46,11 @@ import {
   renderSkillUtilityReport,
   resolveSkillIsolation,
   runEvalDispatch,
-  runEvalDispatchDetailedAsync,
   runSkillsEval,
   type ScoreSkillBodyOptions,
   type SkillsEvalOptions,
   type SkillUtilityReport,
   scoreChecker,
-  scoreNeighborInLive,
   scoreNeighborInMock,
   scoreSkillBody,
   serializeSkillUtilityReport,
@@ -364,7 +360,7 @@ describe("loadTaskFixtures", () => {
 
   it("skips schema-invalid YAML files and reports them in skippedFiles", async () => {
     writeTask(dir, makeTaskFixture("valid"));
-    // YAML parses OK but fails isTaskFixture (missing required fields)
+    // YAML parses OK but fails the schema (missing required fields)
     writeFileSync(join(dir, "no-schema.yaml"), "foo: bar\nbaz: 42\n", "utf-8");
     const { fixtures, skippedFiles } = loadTaskFixtures(dir);
     expect(fixtures).toHaveLength(1);
@@ -1468,71 +1464,43 @@ describe("judge default resolution — loadTaskFixtures", () => {
   });
 });
 
-describe("judgeScore — verdict parsing (mocked dispatch, no real LLM)", () => {
+describe("judgeVerdict — verdict parsing (mocked dispatch, no real LLM)", () => {
   const makeMockDispatch = (response: string): JudgeDispatchFn =>
     vi.fn(() => response);
+  const verdictOf = async (response: string) =>
+    (await judgeVerdict("task", "output", "rubric", makeMockDispatch(response)))
+      .score;
 
   it("returns 1 when LLM responds PASS", async () => {
-    expect(
-      await judgeScore("task", "output", "rubric", makeMockDispatch("PASS")),
-    ).toBe(1);
+    expect(await verdictOf("PASS")).toBe(1);
   });
 
   it("returns 1 when PASS appears in mixed-case response", async () => {
-    expect(
-      await judgeScore("task", "output", "rubric", makeMockDispatch("pass")),
-    ).toBe(1);
+    expect(await verdictOf("pass")).toBe(1);
   });
 
   it("returns 0 when LLM responds FAIL", async () => {
-    expect(
-      await judgeScore("task", "output", "rubric", makeMockDispatch("FAIL")),
-    ).toBe(0);
+    expect(await verdictOf("FAIL")).toBe(0);
   });
 
   it("returns 0 when LLM responds fail (lowercase)", async () => {
-    expect(
-      await judgeScore("task", "output", "rubric", makeMockDispatch("fail")),
-    ).toBe(0);
+    expect(await verdictOf("fail")).toBe(0);
   });
 
   it("returns 0 on ambiguous response (neither PASS nor FAIL)", async () => {
-    expect(
-      await judgeScore(
-        "task",
-        "output",
-        "rubric",
-        makeMockDispatch("I don't know"),
-      ),
-    ).toBe(0);
+    expect(await verdictOf("I don't know")).toBe(0);
   });
 
   it("returns 0 on empty response", async () => {
-    expect(
-      await judgeScore("task", "output", "rubric", makeMockDispatch("")),
-    ).toBe(0);
+    expect(await verdictOf("")).toBe(0);
   });
 
   it("PASS wins when PASS appears before FAIL in response", async () => {
-    expect(
-      await judgeScore(
-        "task",
-        "output",
-        "rubric",
-        makeMockDispatch("PASS or FAIL? PASS"),
-      ),
-    ).toBe(1);
+    expect(await verdictOf("PASS or FAIL? PASS")).toBe(1);
   });
 
   it("FAIL wins when FAIL appears before PASS in response", async () => {
-    expect(
-      await judgeScore(
-        "task",
-        "output",
-        "rubric",
-        makeMockDispatch("FAIL — but almost PASS"),
-      ),
-    ).toBe(0);
+    expect(await verdictOf("FAIL — but almost PASS")).toBe(0);
   });
 
   it("reads the verdict from a Claude JSON envelope instead of its bookkeeping fields", async () => {
@@ -1546,22 +1514,8 @@ describe("judgeScore — verdict parsing (mocked dispatch, no real LLM)", () => 
         permission_denials: [],
         result,
       });
-    expect(
-      await judgeScore(
-        "task",
-        "output",
-        "rubric",
-        makeMockDispatch(envelope("PASS")),
-      ),
-    ).toBe(1);
-    expect(
-      await judgeScore(
-        "task",
-        "output",
-        "rubric",
-        makeMockDispatch(envelope("FAIL")),
-      ),
-    ).toBe(0);
+    expect(await verdictOf(envelope("PASS"))).toBe(1);
+    expect(await verdictOf(envelope("FAIL"))).toBe(0);
   });
 
   it("grades the unwrapped candidate answer and records the judge text", async () => {
@@ -1591,15 +1545,15 @@ describe("judgeScore — verdict parsing (mocked dispatch, no real LLM)", () => 
     expect(parseJudgeVerdict("Verdict: pass")).toBe(1);
   });
 
-  it("dispatch is called exactly once per judgeScore call", async () => {
+  it("dispatch is called exactly once per verdict", async () => {
     const dispatch = vi.fn(() => "PASS");
-    await judgeScore("task", "output", "rubric", dispatch);
+    await judgeVerdict("task", "output", "rubric", dispatch);
     expect(dispatch).toHaveBeenCalledTimes(1);
   });
 
   it("grading prompt includes task prompt, output, and rubric", async () => {
     const dispatch = vi.fn((_prompt: string) => "PASS");
-    await judgeScore("MY_TASK_PROMPT", "MY_OUTPUT", "MY_RUBRIC", dispatch);
+    await judgeVerdict("MY_TASK_PROMPT", "MY_OUTPUT", "MY_RUBRIC", dispatch);
     const calledWith = dispatch.mock.calls[0]?.[0] ?? "";
     expect(calledWith).toContain("MY_TASK_PROMPT");
     expect(calledWith).toContain("MY_OUTPUT");
@@ -2134,15 +2088,8 @@ describe("candidate-specific negative transfer", () => {
         writeFileSync(join(workspace, "baseline-marker"), "state");
       return arm === "baseline" ? "EXPECTED" : "wrong";
     };
-    const result = await scoreNeighborInLive(
-      task,
-      join(evalRoot, "skill-y"),
-      body,
-      dispatch,
-      undefined,
-      rootDir,
-    );
-    expect(result).toEqual({ scoreWithoutX: 1, scoreWithX: 0 });
+    const result = await measure("live", { dispatchFn: dispatch });
+    expect(result.entries).toMatchObject([{ taskId: task.id, delta: -1 }]);
     expect(calls.map(({ arm, prompt }) => ({ arm, prompt }))).toEqual([
       { arm: "baseline", prompt: task.prompt },
       { arm: "treatment", prompt: `${body}\n\n---\n\n${task.prompt}` },
@@ -2166,16 +2113,12 @@ describe("candidate-specific negative transfer", () => {
     const judge = vi.fn<JudgeDispatchFn>((prompt) =>
       prompt.includes("FRESH_GOOD") ? "PASS" : "FAIL",
     );
-    expect(
-      await scoreNeighborInLive(
-        judgedTask,
-        neighborDir,
-        body,
-        dispatch,
-        judge,
-        rootDir,
-      ),
-    ).toEqual({ scoreWithoutX: 0, scoreWithX: 1 });
+    writeTask(neighborDir, judgedTask);
+    const result = await measure("live", {
+      dispatchFn: dispatch,
+      judgeFn: judge,
+    });
+    expect(result.entries).toMatchObject([{ taskId: task.id, delta: 1 }]);
     expect(dispatch).toHaveBeenCalledTimes(2);
     expect(judge).toHaveBeenCalledTimes(2);
   });
@@ -2333,30 +2276,6 @@ describe("candidate-specific negative transfer", () => {
       expect.stringContaining("1 dropped"),
     );
   });
-
-  it.each([
-    [-1, "EXPECTED", "wrong"],
-    [1, "wrong", "EXPECTED"],
-  ] as const)(
-    "preserves the array API with candidate-specific delta %s",
-    async (delta, baseline, treatment) => {
-      expect(
-        (
-          await computeNegativeTransfer(
-            "skill-x",
-            new Set(["test"]),
-            evalRoot,
-            "live",
-            undefined,
-            body,
-            (arm) => (arm === "baseline" ? baseline : treatment),
-            undefined,
-            rootDir,
-          )
-        )[0]?.delta,
-      ).toBe(delta);
-    },
-  );
 
   it("scoreSkillBody discovers neighbors from the workspace and detects interference", async () => {
     const tasks = Array.from({ length: MIN_TASKS }, (_, index) =>
@@ -2721,7 +2640,7 @@ describe("runSkillsEval — neg-transfer flag (mock mode, no LLM)", () => {
 
     await runSkillsEval(true, opts);
 
-    // computeNegativeTransfer should have warned about the cap
+    // The sampling should have warned about the cap
     const warnings = warnSpy.mock.calls.map((c: unknown[]) => String(c[0]));
     expect(
       warnings.some(
@@ -2866,7 +2785,6 @@ describe("scoreSkillBody", () => {
       skill: "oma-unaffected",
       taskDir,
       _workspace: rootDir,
-      // No skillMdOverride — default behavior
     };
 
     await runSkillsEval(true, evalOpts);
@@ -2948,7 +2866,7 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
     // Regression for plan-013 T4: a prompt starting with '-' (SKILL.md frontmatter)
     // was misparsed as a CLI option by `claude -p <prompt>` → empty output.
     const prompt = "--- name: oma-scholar frontmatter";
-    const out = runEvalDispatch(
+    const { output: out } = await runEvalDispatch(
       {
         command: process.execPath,
         args: [echoArgv, "-p", prompt],
@@ -2966,7 +2884,7 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
     // Real eval invocations append plan flags (e.g. `--model sonnet`) AFTER `-p <prompt>`,
     // so the prompt is NOT the last arg. Only the prompt VALUE must move to stdin.
     const prompt = "--- frontmatter prompt";
-    const out = runEvalDispatch(
+    const { output: out } = await runEvalDispatch(
       {
         command: process.execPath,
         args: [echoArgv, "-p", prompt, "--model", "x"],
@@ -2981,7 +2899,7 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
 
   it("passes a non-dash prompt as an argv value (stdin unused)", async () => {
     const prompt = "plain task prompt";
-    const out = runEvalDispatch(
+    const { output: out } = await runEvalDispatch(
       {
         command: process.execPath,
         args: [echoArgv, "-p", prompt],
@@ -3007,7 +2925,7 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
         "else{process.stdout.write('answer');}",
     );
     try {
-      const out = runEvalDispatch(
+      const { output: out } = await runEvalDispatch(
         { command: process.execPath, args: [slowOnce], env: process.env },
         dir,
         "x",
@@ -3021,43 +2939,14 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
 
       const alwaysSlow = join(dir, "always-slow.cjs");
       writeFileSync(alwaysSlow, "setTimeout(()=>{},10000);");
-      expect(() =>
+      await expect(
         runEvalDispatch(
           { command: process.execPath, args: [alwaysSlow], env: process.env },
           dir,
           "x",
           null,
         ),
-      ).toThrow("Evaluation dispatch timed out after 1s");
-    } finally {
-      vi.unstubAllEnvs();
-      warnSpy.mockRestore();
-    }
-  }, 20_000);
-
-  it("retries a timed-out asynchronous dispatch once as well", async () => {
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    vi.stubEnv("OMA_SKILL_EVAL_TIMEOUT_MS", "1000");
-    const marker = join(dir, "first-async-attempt");
-    const slowOnce = join(dir, "slow-once-async.cjs");
-    writeFileSync(
-      slowOnce,
-      `const fs=require('fs');const m=${JSON.stringify(marker)};` +
-        "if(!fs.existsSync(m)){fs.writeFileSync(m,'1');setTimeout(()=>{},10000);}" +
-        "else{process.stdout.write('answer');}",
-    );
-    try {
-      const { output } = await runEvalDispatchDetailedAsync(
-        { command: process.execPath, args: [slowOnce], env: process.env },
-        dir,
-        "x",
-        null,
-      );
-      expect(output).toBe("answer");
-      expect(warnSpy.mock.calls.map((call) => String(call[0]))).toEqual([
-        "[oma skill eval] dispatch timed out after 1s.",
-        "[oma skill eval] retrying the timed-out dispatch once.",
-      ]);
+      ).rejects.toThrow("Evaluation dispatch timed out after 1s");
     } finally {
       vi.unstubAllEnvs();
       warnSpy.mockRestore();
@@ -3068,14 +2957,14 @@ describe("runEvalDispatch (dash-leading prompt handling)", () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
     const failer = join(dir, "fail.cjs");
     writeFileSync(failer, "process.stdout.write('partial');process.exit(3);");
-    expect(() =>
+    await expect(
       runEvalDispatch(
         { command: process.execPath, args: [failer], env: process.env },
         dir,
         "x",
         null,
       ),
-    ).toThrow("Evaluation dispatch failed (exit 3)");
+    ).rejects.toThrow("Evaluation dispatch failed (exit 3)");
     expect(warnSpy).toHaveBeenCalled();
     warnSpy.mockRestore();
   });

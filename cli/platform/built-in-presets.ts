@@ -159,8 +159,8 @@ export const BUILT_IN_PRESETS: Record<BuiltInPresetKey, ModelPreset> = {
 // `antigravity` is no longer aliased: it is now a first-class preset that
 // targets the agy CLI directly (see BUILT_IN_PRESETS above).
 //
-// The standalone `gemini` preset was removed (Gemini CLI deprecation, see
-// gemini-deprecation.ts). Existing `model_preset: gemini` configs soft-redirect
+// The standalone `gemini` preset was removed with the Gemini CLI vendor.
+// Existing `model_preset: gemini` configs soft-redirect
 // to `antigravity` — Google's designated successor CLI — so they keep resolving.
 // ---------------------------------------------------------------------------
 

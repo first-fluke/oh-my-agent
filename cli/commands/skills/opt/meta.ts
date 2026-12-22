@@ -7,8 +7,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
+import pMap from "p-map";
 import { AGENTS_DIR } from "../../../constants/paths.js";
-import { mapWithLimit } from "../eval/concurrency.js";
 import { contentHash } from "../eval/rollouts.js";
 import { unifiedDiff } from "./diff.js";
 import { applyEdit } from "./edits.js";
@@ -410,9 +410,8 @@ async function runArm(
   // Each skill's evidence lands in its own artifact file, so skills may run
   // side by side; repeats of one skill append to the same file and stay
   // serial.
-  const perSkill = await mapWithLimit(
+  const perSkill = await pMap(
     skills,
-    metaConcurrency(skills.length),
     async (skill) => {
       const outcomes: InnerRunOutcome[] = [];
       for (let repeat = 0; repeat < repeats; repeat += 1) {
@@ -453,6 +452,7 @@ async function runArm(
       }
       return outcomes;
     },
+    { concurrency: metaConcurrency(skills.length) },
   );
   return perSkill.flat();
 }

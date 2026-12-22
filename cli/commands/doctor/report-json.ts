@@ -42,25 +42,8 @@ export function serializeReportAsJson(report: DoctorReport): string {
       },
       trust: report.serenaTrust ?? null,
     },
-    agentMemory: {
-      status: report.agentMemory.status,
-      binary: report.agentMemory.binary,
-      retryQueue: report.agentMemory.retryQueue,
-      service: report.agentMemory.service,
-      daemon: report.agentMemory.daemon,
-      issues: report.agentMemory.issues,
-    },
-    state: {
-      rootPath: report.state.rootPath,
-      rootExists: report.state.rootExists,
-      gitignored: report.state.gitignored,
-      gitignoreSkipped: report.state.gitignoreSkipped,
-      index: report.state.index,
-      sessions: report.state.sessions,
-      archiveSessions: report.state.archiveSessions,
-      issues: report.state.issues,
-      hookOrder: report.state.hookOrder,
-    },
+    agentMemory: report.agentMemory,
+    state: report.state,
     selfHealing: report.selfHealing ?? null,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
     removedConfigKeys: report.removedConfigKeys ?? [],
@@ -98,10 +81,7 @@ export function serializeReportAsJson(report: DoctorReport): string {
       })),
       sizeFinding: report.skillAudit.sizeFinding ?? null,
     },
-    skillEval: {
-      skillsWithEval: report.skillEval.skillsWithEval,
-      totalSkills: report.skillEval.totalSkills,
-    },
+    skillEval: report.skillEval,
     dualInstall: {
       project: report.dualInstall.project.installed
         ? {
@@ -125,44 +105,14 @@ export function serializeReportAsJson(report: DoctorReport): string {
       status: w.status,
       remediation: w.remediation ?? null,
     })),
-    serenaDaemons: {
-      daemons: report.serenaDaemons.daemons,
-      prunedCount: report.serenaDaemons.prunedCount,
-      issues: report.serenaDaemons.issues,
-      lastFailure: report.serenaDaemons.lastFailure ?? null,
-      registries: report.serenaDaemons.registries,
-    },
+    serenaDaemons: report.serenaDaemons,
     serenaDaemonCleanup: report.serenaDaemonCleanup ?? null,
     serenaAdapter: report.serenaAdapter,
     serenaReap: {
       rootCount: report.serenaReap.roots.length,
-      totalLspRssMb: report.serenaReap.totalLspRssMb,
-      reapableRssMb: report.serenaReap.reapableRssMb,
-      reapTargetCount: report.serenaReap.reapTargetCount,
-      config: report.serenaReap.config,
-      roots: report.serenaReap.roots.map((r) => ({
-        pid: r.pid,
-        project: r.project,
-        signalSource: r.signalSource,
-        idleMinutes: r.idleMinutes,
-        lspRssMb: r.lspRssMb,
-        lspCount: r.lspCount,
-        lspNames: r.lspNames,
-        isReapTarget: r.isReapTarget,
-      })),
-      languageAdvisories: report.serenaReap.languageAdvisories.map((a) => ({
-        language: a.language,
-        reason: a.reason,
-        suggestion: a.suggestion,
-      })),
-      issues: report.serenaReap.issues,
+      ...report.serenaReap,
     },
-    gitRecommended: {
-      available: report.gitRecommended.available,
-      allOk: report.gitRecommended.allOk,
-      issueCount: report.gitRecommended.issueCount,
-      items: report.gitRecommended.items,
-    },
+    gitRecommended: report.gitRecommended,
   };
   return JSON.stringify(payload, null, 2);
 }

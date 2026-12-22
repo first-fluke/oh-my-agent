@@ -230,7 +230,7 @@ Les enregistrements sont également vérifiés pour détecter l’obsolescence a
 L’optimiseur note les corps candidats de SKILL.md. Comme un enregistrement n’est valide que pour le corps qui l’a produit, les corps candidats n’ont aucun rollout correspondant et sont signalés comme non couverts. Utilisez `--live` pour noter les candidats.
 :::
 
-Ce mode est sûr pour la CI. Définissez `OMA_SKILLEVAL_MOCK=1` pour le forcer.
+Ce mode est sûr pour la CI.
 
 ```bash
 oma skill eval --skill oma-scholar
