@@ -373,7 +373,7 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 
 **`keyword-detector.ts`**: 키워드 감지를 담당하는 순수 핸들러(`run(input, ctx): HandlerResult | null`)입니다. 동작은 다음과 같습니다.
 1. 입력을 정제합니다 (코드 블록, 인용 문자열, 붙여넣은 시스템 에코 블록 제거)
-2. 정제된 입력을 트리거 `keywords`(리터럴) 및 `patterns`(정규식)와 대조해 스캔합니다
+2. 정제된 입력을 트리거 `keywords`와 대조해 스캔합니다
 3. 각 매치 주변 60자 윈도우에서 정보성 패턴을 확인합니다
 4. 강화 가드를 적용합니다 (동일 워크플로우가 60초 안에 2회 이상 트리거되면 억제)
 5. `[OMA WORKFLOW: ...]` 또는 `[OMA PERSISTENT MODE: ...]`를 주입하는 `context` 결과를 반환합니다
@@ -385,11 +385,10 @@ Claude Code용 훅과 권한을 등록합니다. 이제 각 이벤트 훅 항목
 **`code-intelligence-guard.ts`**: `PreToolUse`에서 동작하는 순수 핸들러(`run()`)로, "Code Search" 규칙을 기계적으로 강제합니다. `providers.code_intelligence`가 `serena`(또는 `gortex`)로 해석되고 `providers.code_intelligence_guard`가 `off`가 아닌 동안에는 네이티브 검색 도구(Claude Code의 `Grep`, `Glob`)와, 맨 앞에 오는 바이너리가 재귀 코드 검색인 셸 명령(`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`)을 거부하며, 거부 사유는 대신 써야 할 프로바이더 도구(Serena의 경우 `serena_repl`)의 이름을 알려 줍니다. 재귀가 아닌 `grep`(파이프 필터, 단일 파일), 이름 조건이 없는 `find`, 읽기는 어떤 경우에도 건드리지 않습니다. claude, codex, cursor, grok, kimi, kiro, qwen에서는 `scm-guard` 바로 뒤에 등록되며, 설치 프로그램이 체인의 matcher를 하나로 합치므로 Claude의 `PreToolUse` 항목은 `Bash|Grep|Glob`이 됩니다.
 
 **`triggers.json`**: 키워드-워크플로우 매핑으로, 빌드 시점에 `oma` 바이너리에 정적으로 인라인됩니다(원본은 `.agents/hooks/core/triggers.json`). 다음을 정의합니다.
-- `workflows`: 워크플로우 이름에서 `{ persistent: boolean, keywords: { language: [...] }, patterns?: { language: [...] }, explicit?: [...] }`로의 매핑. `keywords`는 리터럴 문구이며, `patterns`는 원시 정규식 문자열입니다(`iu` 플래그로 컴파일됨). `explicit`(지속 워크플로우 전용)은 명시적 호출로 인정되는 키워드를 나열하며, 이 키워드만 지속 모드를 활성화합니다. 나머지 일치는 모두 제안으로 주입됩니다.
+- `workflows`: 워크플로우 이름에서 `{ persistent: boolean, keywords: { language: [...] } }`로의 매핑. `keywords`는 워크플로우를 시작하는 이름의 목록입니다.
 - `informationalPatterns`: 질문을 나타내는 문구 (자동 감지에서 필터링됨)
-- `excludedWorkflows`: 명시적 `/command` 호출이 필요한 워크플로우
 
-`keywords`, `patterns`, `informationalPatterns` 내 언어 섹션은 다음 컨벤션을 따릅니다:
+`keywords`, `informationalPatterns` 내 언어 섹션은 다음 컨벤션을 따릅니다:
 - `*`: 공통/영어.
 - `en`: 기능적으로 `*`와 동일합니다.
 - `ko`/`ja`/`zh`/etc.: 언어별 표현.

@@ -372,7 +372,7 @@ Die Handlerquellen sind unter `.agents/hooks/core/` die SSOT und laufen prozessi
 
 **`keyword-detector.ts`** ist ein reiner Handler (`run(input, ctx): HandlerResult | null`) für die Schlüsselworterkennung. Die Logik:
 1. Bereinigt die Eingabe (entfernt Codeblöcke, zitierte Zeichenketten und eingefügte System-Echo-Blöcke)
-2. Durchsucht die bereinigte Eingabe nach Trigger-`keywords` (wörtlich) und `patterns` (reguläre Ausdrücke)
+2. Durchsucht die bereinigte Eingabe nach Trigger-`keywords`
 3. Prüft in einem Fenster von 60 Zeichen um jeden Treffer auf Informationsmuster
 4. Wendet eine Verstärkungssperre an (unterdrückt die Auslösung, wenn derselbe Workflow innerhalb von 60 Sekunden mindestens zweimal ausgelöst wurde)
 5. Gibt ein `context`-Ergebnis zurück, das `[OMA WORKFLOW: ...]` oder `[OMA PERSISTENT MODE: ...]` injiziert
@@ -384,11 +384,10 @@ Die Handlerquellen sind unter `.agents/hooks/core/` die SSOT und laufen prozessi
 **`code-intelligence-guard.ts`** ist ein reiner Handler (`run()`) für `PreToolUse`, der die Regel „Code Search“ mechanisch durchsetzt. Solange `providers.code_intelligence` zu `serena` (oder `gortex`) aufgelöst wird und `providers.code_intelligence_guard` nicht `off` ist, blockiert er die nativen Suchwerkzeuge (`Grep`, `Glob` in Claude Code) sowie Shell-Befehle, deren führendes Binary eine rekursive Codesuche ist (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`); der Blockierungsgrund nennt das stattdessen zu verwendende Provider-Tool (bei Serena ist das `serena_repl`). Nicht rekursives `grep` (Pipe-Filter, einzelne Dateien), `find` ohne Namensprädikat und Lesezugriffe bleiben immer unberührt. Er wird für Claude, Codex, Cursor, Grok, Kimi, Kiro und Qwen unmittelbar nach `scm-guard` registriert; der Installer bildet die Vereinigung der Matcher der Kette, sodass der `PreToolUse`-Eintrag von Claude zu `Bash|Grep|Glob` wird.
 
 **`triggers.json`** ist die Zuordnung von Schlüsselwörtern zu Workflows. Sie wird beim Build statisch in das `oma`-Binary eingebettet (Quelle: `.agents/hooks/core/triggers.json`). Sie definiert:
-- `workflows`: Map von Workflownamen auf `{ persistent: boolean, keywords: { language: [...] }, patterns?: { language: [...] }, explicit?: [...] }`. `keywords` sind wörtliche Phrasen; `patterns` sind rohe Regex-Zeichenketten (mit den Flags `iu` kompiliert). `explicit` (nur persistente Workflows) listet die Schlüsselwörter auf, die als expliziter Aufruf gelten — nur diese aktivieren den persistenten Modus; jeder andere Treffer wird als Vorschlag eingefügt
+- `workflows`: Map von Workflownamen auf `{ persistent: boolean, keywords: { language: [...] } }`. `keywords` listet die Namen auf, die den Workflow starten
 - `informationalPatterns`: Phrasen, die Fragen kennzeichnen und aus der automatischen Erkennung herausgefiltert werden
-- `excludedWorkflows`: Workflows, die einen expliziten Aufruf über `/command` verlangen
 
-Für die Sprachabschnitte in `keywords`, `patterns` und `informationalPatterns` gilt:
+Für die Sprachabschnitte in `keywords` und `informationalPatterns` gilt:
 - `*`: Universal/Englisch
 - `en`: funktional gleichwertig mit `*`
 - `ko`/`ja`/`zh`/usw.: sprachspezifische Formulierungen

@@ -493,16 +493,16 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 
 1. 사용자가 프롬프트를 입력합니다.
 2. 훅이 프롬프트가 `/command`로 시작하는지 확인합니다. 그러면 키워드 주입을 건너뛰고 명령이 워크플로우를 로드합니다. 지속 모드의 슬래시 명령은 그 모드의 상태 파일을 기록합니다.
-3. 훅이 입력을 정제(코드 블록, 인용 문자열, 붙여넣은 시스템 에코 블록 제거)한 뒤 `.agents/hooks/core/triggers.json`의 `workflows` 키워드 목록을 스캔합니다. 그 목록에는 `oma-mode`, `ultrawork`, `work`의 명시적 이름만 있습니다. 강화 가드는 동일 워크플로우가 최근 60초 내에 2회 이상 발동된 경우 재트리거를 억제합니다.
+3. 훅이 입력을 정제(코드 블록, 인용 문자열, 붙여넣은 시스템 에코 블록 제거)한 뒤 `.agents/hooks/core/triggers.json`의 `workflows` 키워드 목록을 스캔합니다. 그 목록에는 `oma-mode`, `ultrawork`, `work`의 명시적 이름만 있습니다.
 4. 매칭이 발견되면, 입력이 정보성 패턴에 해당하는지 확인합니다.
 5. 정보성이면 필터링되며(예: "what is ultrawork?"), 워크플로우는 트리거되지 않습니다.
-6. 명시적 이름이 일치하면 `[OMA WORKFLOW: {workflow-name}]`를 주입하고 그 워크플로우를 바로 시작하라고 알립니다. 여러 명시적 이름이 일치하면 더 긴 키워드가 우선하고, 그다음이 선언 순서입니다.
+6. 명시적 이름이 일치하면 `[OMA WORKFLOW: {workflow-name}]`를 주입하고 그 워크플로우를 바로 시작하라고 알립니다. 여러 명시적 이름이 일치하면 더 긴 키워드가 우선하고, 그다음은 먼저 나온 이름입니다.
 7. 같은 명시적 일치가 지속 모드 상태 파일을 기록합니다. 짧은 질문 안에 모드 이름이 있으면 시작합니다(`ultrawork로 해줄래?`). 모드에 대한 질문(`What is ultrawork?`)은 시작하지 않습니다.
 8. 에이전트가 주입된 태그를 읽고 `.agents/workflows/`에서 해당 워크플로우 파일을 로드합니다.
 
 ### 언어 섹션 컨벤션
 
-`.agents/hooks/core/triggers.json`은 `keywords`, `patterns`, `informationalPatterns`에 대해 언어별 섹션 구조를 사용합니다.
+`.agents/hooks/core/triggers.json`은 `keywords`, `informationalPatterns`에 대해 언어별 섹션 구조를 사용합니다.
 
 | 섹션 | 동작 |
 |---------|----------|
@@ -513,29 +513,6 @@ oh-my-agent은 각 사용자 메시지가 처리되기 전에 실행되는 `User
 모든 섹션은 항상 로드됩니다. 사용자는 자신이 생각하는 언어로 프롬프트를 입력하며, `.agents/oma-config.yaml`의 `language` 설정은 응답 언어만 제어하기 때문입니다. 한 언어로 쓴 키워드는 그 언어의 문자가 들어 있는 프롬프트에만 일치할 수 있으므로, 모든 섹션을 합쳐도 관련 없는 프롬프트에서 발동하지 않습니다.
 
 단어 경계는 키워드 자체에만 좌우되며 `language` 설정과는 무관합니다. ASCII 키워드는 전체 단어일 때만 일치하므로 "work"는 "network"와 일치하지 않고 "ulw"는 더 긴 식별자와 일치하지 않습니다. ASCII가 아닌 텍스트를 포함한 키워드는 CJK 조사가 단어에 바로 붙기 때문에 부분 문자열로 일치합니다("디버그해줘").
-
-### Pattern 필드 (원시 정규식) {#pattern-field-raw-regex}
-
-detector는 워크플로우 `patterns` 필드를 여전히 컴파일할 수 있습니다. `iu` 플래그의 원시 정규식이며, 키워드 목록으로 표현하기 어려운 멀티 토큰 의도에 씁니다. 배포된 `workflows` 표는 `patterns`를 선언하지 않습니다. 명시적 이름은 모두 `keywords`에도 있어야 합니다. 매칭된 키워드 문자열이 그 워크플로우의 `explicit` 목록에 있을 때만 명시적 호출로 세기 때문입니다.
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-작성 규칙:
-- 문자열은 그대로 컴파일됩니다. JSON용으로 한 번, 정규식용으로 한 번씩 백슬래시를 이스케이프해야 합니다 (`\\b`, `\\s+`).
-- 자동 단어 경계 래핑이 없습니다. 패턴 작성자가 직접 `\b`를 처리해야 합니다.
-- 잘못된 정규식은 런타임에 조용히 무시됩니다 (설정 편집 시점에 테스트 실패로 확인 가능).
 
 ### 정보성 패턴 필터링
 
@@ -554,7 +531,7 @@ detector는 워크플로우 `patterns` 필드를 여전히 컴파일할 수 있�
 
 ### 키워드 훅이 열지 않는 워크플로우
 
-`oma-mode`, `ultrawork`, `work`를 제외한 모든 워크플로우는 슬래시 명령으로 시작합니다. 절차 파일은 `.agents/workflows/`에 그대로 있습니다. `excludedWorkflows`에는 `stack-set`, `schedule`, `convert`가 있어서, 나중에 키워드 은행을 추가해도 이 셋은 라우팅되지 않습니다. `/explain`은 "explain"이 일상 어휘라서 슬래시로만 시작합니다. 같은 파일의 skill 키워드 힌트는 별개이며 계속 skill 컨텍스트를 주입합니다.
+`oma-mode`, `ultrawork`, `work`를 제외한 모든 워크플로우는 슬래시 명령으로 시작합니다. 절차 파일은 `.agents/workflows/`에 그대로 있습니다. `/explain`은 "explain"이 일상 어휘라서 슬래시로만 시작합니다. 같은 파일의 skill 키워드 힌트는 별개이며 계속 skill 컨텍스트를 주입합니다.
 
 ---
 

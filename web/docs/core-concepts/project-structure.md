@@ -372,7 +372,7 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 
 **`keyword-detector.ts`**: Pure handler (`run(input, ctx): HandlerResult | null`) for keyword detection. Logic:
 1. Sanitizes input (strips code blocks, quoted strings, pasted system-echo blocks)
-2. Scans cleaned input against trigger `keywords` (literal) and `patterns` (regex)
+2. Scans cleaned input against trigger `keywords`
 3. Checks for informational patterns in a 60-character window around each match
 4. Returns a `context` result injecting `[OMA WORKFLOW: ...]` or `[OMA PERSISTENT MODE: ...]`
 
@@ -383,11 +383,10 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 **`code-intelligence-guard.ts`**: Pure handler (`run()`) on `PreToolUse` that enforces the "Code Search" rule mechanically. While `providers.code_intelligence` resolves to `serena` (or `gortex`) and `providers.code_intelligence_guard` is not `off`, it denies the native search tools (`Grep`, `Glob` on Claude Code) and shell commands whose leading binary is a recursive code search (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), and the deny reason names the provider tool to use instead (for Serena, `serena_repl`). Non-recursive `grep` (pipe filters, single files), `find` without a name predicate, and reads are never touched. Registered right after `scm-guard` for claude, codex, cursor, grok, kimi, kiro, and qwen; the installer unions the chain's matchers, so Claude's `PreToolUse` entry becomes `Bash|Grep|Glob`.
 
 **`triggers.json`**: The keyword-to-workflow mapping, statically inlined into the `oma` binary at build time (source: `.agents/hooks/core/triggers.json`). Defines:
-- `workflows`: Map of workflow name to `{ persistent: boolean, keywords: { language: [...] }, patterns?: { language: [...] }, explicit?: [...] }`. `keywords` are literal phrases; `patterns` are raw regex strings (compiled with `iu` flags). `explicit` (persistent workflows only) lists the keywords that count as an explicit invocation — only those activate persistent mode; every other match is injected as a suggestion.
+- `workflows`: Map of workflow name to `{ persistent: boolean, keywords: { language: [...] } }`. `keywords` lists the names that start the workflow.
 - `informationalPatterns`: Phrases that indicate questions (filtered out from auto-detection)
-- `excludedWorkflows`: Workflows that require explicit `/command` invocation
 
-Language sections in `keywords`, `patterns`, and `informationalPatterns` follow this convention:
+Language sections in `keywords` and `informationalPatterns` follow this convention:
 - `*`: Universal/English.
 - `en`: Functionally equivalent to `*`.
 - `ko`/`ja`/`zh`/etc.: Language-specific phrasing.

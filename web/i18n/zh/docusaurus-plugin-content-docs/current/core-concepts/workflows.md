@@ -482,16 +482,16 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 1. 用户输入提示。
 2. 钩子检查提示是否以 `/command` 开头（如果是，则跳过关键词注入；由该命令加载工作流）。持久化工作流的斜杠命令仍会写入该模式的状态文件。
-3. 钩子会清理输入（去除代码块、引号字符串和粘贴的系统回显块），然后扫描 `.agents/hooks/core/triggers.json` 中的 `workflows` 关键词列表。这些列表只包含 `oma-mode`、`ultrawork` 和 `work` 的显式名称。如果同一工作流在最近 60 秒内已触发 2 次或更多次，强化保护机制会抑制再次触发。
+3. 钩子会清理输入（去除代码块、引号字符串和粘贴的系统回显块），然后扫描 `.agents/hooks/core/triggers.json` 中的 `workflows` 关键词列表。这些列表只包含 `oma-mode`、`ultrawork` 和 `work` 的显式名称。
 4. 如果找到匹配项，检查输入是否匹配信息性模式。
 5. 如果属于信息性问题（例如“什么是 ultrawork？”），将其过滤，不触发工作流。
-6. 如果显式名称匹配，注入 `[OMA WORKFLOW: {workflow-name}]`，并让智能体立即启动该工作流。多个显式名称同时匹配时，最长的关键词优先，其次按声明顺序。
+6. 如果显式名称匹配，注入 `[OMA WORKFLOW: {workflow-name}]`，并让智能体立即启动该工作流。多个显式名称同时匹配时，最长的关键词优先，其次是最先出现的名称。
 7. 同一次显式匹配会写入持久化模式状态文件。在简短的问句中点名模式仍会启动它（`ultrawork로 해줄래?`）。询问该模式本身的问题（`What is ultrawork?`）则不会。
 8. 智能体读取注入的标签，并从 `.agents/workflows/` 加载对应的工作流文件。
 
 ### 语言分节约定 {#language-section-convention}
 
-`.agents/hooks/core/triggers.json` 对 `keywords`、`patterns` 和 `informationalPatterns` 使用按语言分节的结构：
+`.agents/hooks/core/triggers.json` 对 `keywords` 和 `informationalPatterns` 使用按语言分节的结构：
 
 | 分节 | 行为 |
 |----------|----------|
@@ -502,30 +502,6 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 所有区段始终加载：用户会用自己习惯的语言输入提示，而 `.agents/oma-config.yaml` 中的 `language` 设置只控制响应语言。用某种语言写成的关键词，只能匹配含有该种文字的提示，因此合并所有区段不会在无关的提示上触发。
 
 单词边界只取决于关键词本身，与 `language` 无关：ASCII 关键词只匹配完整单词（所以“work”不会匹配“network”，“ulw”不会匹配更长的标识符），而含有非 ASCII 文本的关键词按子串匹配，因为 CJK 的助词会直接附着在词上（“디버그해줘”）。
-
-### 模式字段（原始正则） {#pattern-field-raw-regex}
-
-检测器仍然可以编译工作流的 `patterns` 字段：使用 `iu` 标志的原始正则字符串，用于表达关键词列表无法表达的多标记意图。随附的 `workflows` 表没有声明 `patterns`。每个显式名称也同时出现在 `keywords` 中，因为只有匹配到的关键词文本位于该工作流的 `explicit` 列表中时，匹配才算显式。
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-编写规则：
-
-- 字符串会直接编译。反斜杠要分别为 JSON 和正则转义一次（`\\b`、`\\s+`）。
-- 不会自动包裹单词边界，模式作者要自行处理 `\b`。
-- 无效正则会在运行时静默跳过，但可在配置编辑时通过测试失败发现。
 
 ### 信息性模式过滤 {#informational-pattern-filtering}
 
@@ -545,7 +521,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 ### 关键词钩子不会打开的工作流 {#workflows-the-keyword-hook-does-not-open}
 
-除 `oma-mode`、`ultrawork` 和 `work` 之外，每个工作流都从其斜杠命令启动。流程文件仍位于 `.agents/workflows/`。`excludedWorkflows` 列出 `stack-set`、`schedule` 和 `convert`，因此即使日后为它们添加了关键词库，也无法路由这三个工作流。`/explain` 保持仅限斜杠调用，因为“explain”是日常词语。同一文件中的技能关键词提示是独立的，仍会注入技能上下文。
+除 `oma-mode`、`ultrawork` 和 `work` 之外，每个工作流都从其斜杠命令启动。流程文件仍位于 `.agents/workflows/`。`/explain` 保持仅限斜杠调用，因为“explain”是日常词语。同一文件中的技能关键词提示是独立的，仍会注入技能上下文。
 
 ---
 

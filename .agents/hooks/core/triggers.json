@@ -2,21 +2,18 @@
   "workflows": {
     "ultrawork": {
       "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
       "keywords": {
         "*": ["ultrawork", "ulw"]
       }
     },
     "work": {
       "persistent": true,
-      "explicit": ["work mode", "work workflow"],
       "keywords": {
         "*": ["work mode", "work workflow"]
       }
     },
     "oma-mode": {
       "persistent": true,
-      "explicit": ["oma-mode"],
       "keywords": {
         "*": ["oma-mode"]
       }
@@ -1595,34 +1592,5 @@
       "fałszywy alarm",
       "wykryto"
     ]
-  },
-  "excludedWorkflows": ["stack-set", "schedule", "convert"],
-  "extensionRouting": {
-    "frontend-engineer": [
-      "tsx",
-      "jsx",
-      "css",
-      "scss",
-      "less",
-      "vue",
-      "svelte",
-      "html",
-      "figma",
-      "sketch",
-      "svg"
-    ],
-    "backend-engineer": [
-      "go",
-      "py",
-      "java",
-      "rs",
-      "rb",
-      "php",
-      "controller",
-      "service",
-      "resolver"
-    ],
-    "db-engineer": ["sql", "prisma", "graphql", "migration"],
-    "mobile-engineer": ["dart", "swift", "kt", "xib", "storyboard"]
   }
 }

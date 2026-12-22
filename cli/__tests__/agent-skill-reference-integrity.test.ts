@@ -14,11 +14,9 @@ import { parse as parseYaml } from "yaml";
 
 /**
  * Cross-file reference integrity for the shipped `.agents/` SSOT:
- *   - triggers.json `extensionRouting` keys must name a real agent definition;
  *   - every agent frontmatter `skills:` entry must name a shipped skill;
  *   - every `oma-*` skill a workflow mentions must exist under `.agents/skills/`.
- * A dangling reference is silently ignored at runtime (routing drops the
- * agent, the skill never loads), so only a test catches it.
+ * A dangling reference is silently ignored at runtime (the skill never loads), so only a test catches it.
  */
 
 const REPO_ROOT = join(__dirname, "..", "..");
@@ -57,20 +55,6 @@ function frontmatter(text: string): Record<string, unknown> {
   return parsed && typeof parsed === "object"
     ? (parsed as Record<string, unknown>)
     : {};
-}
-
-function extensionRoutingViolations(root: string): string[] {
-  const triggers = JSON.parse(
-    readFileSync(
-      join(root, ".agents", "hooks", "core", "triggers.json"),
-      "utf8",
-    ),
-  ) as { extensionRouting?: Record<string, unknown> };
-  return Object.keys(triggers.extensionRouting ?? {})
-    .filter(
-      (agent) => !existsSync(join(root, ".agents", "agents", `${agent}.md`)),
-    )
-    .map((agent) => `extensionRouting → missing .agents/agents/${agent}.md`);
 }
 
 function agentSkillViolations(root: string): string[] {
@@ -120,10 +104,6 @@ function workflowSkillViolations(root: string): string[] {
 }
 
 describe("shipped .agents reference integrity", () => {
-  it("extensionRouting names only defined agents", () => {
-    expect(extensionRoutingViolations(REPO_ROOT)).toEqual([]);
-  });
-
   it("agent frontmatter skills all exist", () => {
     expect(agentSkillViolations(REPO_ROOT)).toEqual([]);
   });
@@ -156,18 +136,6 @@ describe("reference integrity detectors", () => {
 
   afterEach(() => {
     rmSync(root, { recursive: true, force: true });
-  });
-
-  it("flags an extensionRouting agent with no definition", () => {
-    write(
-      ".agents/hooks/core/triggers.json",
-      JSON.stringify({
-        extensionRouting: { "frontend-engineer": ["tsx"], designer: ["svg"] },
-      }),
-    );
-    expect(extensionRoutingViolations(root)).toEqual([
-      "extensionRouting → missing .agents/agents/designer.md",
-    ]);
   });
 
   it("flags an agent skills: entry with no SKILL.md", () => {

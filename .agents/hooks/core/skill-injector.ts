@@ -11,18 +11,17 @@
  * persistent workflow is active (those modes own the session context).
  */
 
+import { type Dirent, existsSync, readdirSync } from "node:fs";
+import { join, resolve } from "node:path";
 import {
-  type Dirent,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { toPosixPath } from "./fs-utils.ts";
+  collectLangEntries,
+  escapeRegex,
+  startsWithSlashCommand,
+  stripCodeBlocks,
+} from "./keyword-detector.ts";
 import { omaHome } from "./oma-home.ts";
 import { isRelayedAgentMessage } from "./prompt-input.ts";
+import { claimForSession } from "./session-once.ts";
 import {
   explicitSkillMentions,
   knownSkillNames,
@@ -32,7 +31,6 @@ import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
 
 const MAX_SKILLS = 3;
-const SESSION_TTL_MS = 60 * 60 * 1000;
 
 // ── Config Loading ────────────────────────────────────────────
 
@@ -47,10 +45,6 @@ interface SkillsTriggerConfig {
 const TRIGGERS = embeddedTriggers as unknown as SkillsTriggerConfig;
 
 // ── Pattern Building ──────────────────────────────────────────
-
-export function escapeRegex(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
 
 /**
  * Boundaries depend only on the trigger itself (same rule as
@@ -176,26 +170,7 @@ function compiledTriggersFor(
   const jsonEntry = config.skills?.[skillName];
   let compiled: CompiledSkillTriggers | null = null;
   if (jsonEntry) {
-    // All languages merged, never gated by config language: users prompt in
-    // whichever language they think in (`language` controls the RESPONSE
-    // language). A keyword written in language X can only match a prompt
-    // containing X-script text, so merging cannot fire on unrelated prompts.
-    const jsonTriggers = [
-      ...(jsonEntry.keywords["*"] ?? []),
-      ...(jsonEntry.keywords.en ?? []),
-      ...Object.entries(jsonEntry.keywords)
-        .filter(([key]) => key !== "*" && key !== "en")
-        .flatMap(([, entries]) => entries),
-    ];
-
-    const seen = new Set<string>();
-    const triggers: string[] = [];
-    for (const t of jsonTriggers) {
-      const key = t.toLowerCase();
-      if (seen.has(key)) continue;
-      seen.add(key);
-      triggers.push(t);
-    }
+    const triggers = collectLangEntries(jsonEntry.keywords);
     if (triggers.length > 0) {
       compiled = { triggers, patterns: buildTriggerPatterns(triggers) };
     }
@@ -244,74 +219,6 @@ export function matchSkills(
   return matches.slice(0, MAX_SKILLS);
 }
 
-// ── Session Dedup State ───────────────────────────────────────
-
-interface SessionState {
-  sessions: Record<string, { injected: string[]; timestamp: number }>;
-}
-
-function getStatePath(projectDir: string): string {
-  return join(projectDir, ".agents", "state", "skill-sessions.json");
-}
-
-function readState(projectDir: string): SessionState {
-  const p = getStatePath(projectDir);
-  if (!existsSync(p)) return { sessions: {} };
-  try {
-    const parsed = JSON.parse(readFileSync(p, "utf-8"));
-    if (parsed && typeof parsed === "object" && parsed.sessions) {
-      return parsed as SessionState;
-    }
-  } catch {
-    // corrupted — reset
-  }
-  return { sessions: {} };
-}
-
-function writeState(projectDir: string, state: SessionState): void {
-  const p = getStatePath(projectDir);
-  try {
-    mkdirSync(dirname(p), { recursive: true });
-    writeFileSync(p, JSON.stringify(state, null, 2));
-  } catch {
-    // dedup failing open is acceptable
-  }
-}
-
-export function filterFreshMatches(
-  matches: SkillMatch[],
-  projectDir: string,
-  sessionId: string,
-  now: number = Date.now(),
-): { fresh: SkillMatch[]; nextState: SessionState } {
-  const state = readState(projectDir);
-
-  for (const [id, sess] of Object.entries(state.sessions)) {
-    if (now - sess.timestamp > SESSION_TTL_MS) {
-      delete state.sessions[id];
-    }
-  }
-
-  const current = state.sessions[sessionId];
-  const alreadyInjected = new Set(
-    current && now - current.timestamp <= SESSION_TTL_MS
-      ? current.injected
-      : [],
-  );
-
-  const fresh = matches.filter((m) => !alreadyInjected.has(m.relPath));
-
-  if (fresh.length > 0) {
-    const existing = state.sessions[sessionId]?.injected ?? [];
-    state.sessions[sessionId] = {
-      injected: [...new Set([...existing, ...fresh.map((m) => m.relPath)])],
-      timestamp: now,
-    };
-  }
-
-  return { fresh, nextState: state };
-}
-
 // ── Workflow Guard ────────────────────────────────────────────
 
 export function isPersistentWorkflowActive(
@@ -322,117 +229,10 @@ export function isPersistentWorkflowActive(
   if (!existsSync(stateDir)) return false;
   try {
     const files = readdirSync(stateDir);
-    return files.some(
-      (f) =>
-        f.endsWith(`-state-${sessionId}.json`) && f !== "skill-sessions.json",
-    );
+    return files.some((f) => f.endsWith(`-state-${sessionId}.json`));
   } catch {
     return false;
   }
-}
-
-// ── Prompt Sanitation ─────────────────────────────────────────
-
-export function startsWithSlashCommand(prompt: string): boolean {
-  return /^\/[a-zA-Z][\w-]*/.test(prompt.trim());
-}
-
-// Match an explicit `/<name>` token at the very start of the prompt
-// or after whitespace. Stays conservative to avoid path/URL false positives.
-export function parseExplicitSlash(prompt: string): string | null {
-  const m = /(?:^|\s)\/([a-z][a-z0-9_-]{0,40})\b/i.exec(prompt);
-  return m?.[1] ?? null;
-}
-
-// ── Claude Slash Skill Resolution ─────────────────────────────
-// Claude Code deprecated `.claude/commands/` and now uses `.claude/skills/`
-// for slash-invocable workflows. To express "user-only invocation" (slash
-// command typed by the user but NOT auto-callable by the model), the
-// Claude Code idiom is `disable-model-invocation: true` in SKILL.md
-// frontmatter. Such skills are absent from the available-skills list,
-// so when the user types /<name> the model has no native signal that it
-// exists. This resolver bridges that gap. Other vendors use different
-// command/skill mechanisms; this is intentionally Claude-specific.
-
-export interface ClaudeSlashSkillEntry {
-  name: string;
-  skillRelPath: string;
-  body: string;
-}
-
-export function parseSkillFrontmatter(content: string): {
-  frontmatter: Record<string, string | boolean>;
-  body: string;
-} {
-  const m = /^---\s*\r?\n([\s\S]*?)\r?\n---\s*\r?\n?([\s\S]*)$/.exec(content);
-  if (!m) return { frontmatter: {}, body: content };
-  const fm: Record<string, string | boolean> = {};
-  const block = m[1] ?? "";
-  for (const line of block.split(/\r?\n/)) {
-    const kv = /^([a-z][\w-]*)\s*:\s*(.*)$/i.exec(line);
-    if (!kv) continue;
-    const key = kv[1];
-    const rawValue = (kv[2] ?? "").trim();
-    if (!key) continue;
-    if (rawValue === "true") fm[key] = true;
-    else if (rawValue === "false") fm[key] = false;
-    else fm[key] = rawValue.replace(/^['"]|['"]$/g, "");
-  }
-  return { frontmatter: fm, body: m[2] ?? "" };
-}
-
-export function findClaudeSlashSkill(
-  name: string,
-  projectDir: string,
-): ClaudeSlashSkillEntry | null {
-  const candidates = [
-    join(projectDir, ".claude", "skills", name, "SKILL.md"),
-    join(projectDir, ".agents", "skills", name, "SKILL.md"),
-  ];
-
-  for (const skillPath of candidates) {
-    if (!existsSync(skillPath)) continue;
-    let content: string;
-    try {
-      content = readFileSync(skillPath, "utf-8");
-    } catch {
-      continue;
-    }
-    const { frontmatter, body } = parseSkillFrontmatter(content);
-    if (frontmatter["disable-model-invocation"] !== true) continue;
-    const posixPath = toPosixPath(skillPath);
-    const posixRoot = toPosixPath(projectDir);
-    return {
-      name,
-      skillRelPath: posixPath.startsWith(`${posixRoot}/`)
-        ? posixPath.slice(posixRoot.length + 1)
-        : posixPath,
-      body: body.trim(),
-    };
-  }
-  return null;
-}
-
-export function formatClaudeSlashSkillContext(
-  entry: ClaudeSlashSkillEntry,
-): string {
-  return [
-    `[OMA SLASH SKILL INVOKED: ${entry.name}]`,
-    `The user explicitly invoked /${entry.name}. Follow the skill content below.`,
-    `Source: ${entry.skillRelPath}`,
-    "Read referenced workflow / resource files as needed.",
-    "",
-    entry.body,
-  ].join("\n");
-}
-
-export function stripCodeBlocks(text: string): string {
-  return text
-    .replace(/(`{3,})[^\n]*\n[\s\S]*?\1/g, "")
-    .replace(/(`{3,})[^\n]*\n[\s\S]*/g, "")
-    .replace(/`{3,}[^`]*`{3,}/g, "")
-    .replace(/`[^`\n]+`/g, "")
-    .replace(/"[^"\n]*"/g, "");
 }
 
 // ── Context Formatting ────────────────────────────────────────
@@ -494,21 +294,6 @@ export async function run(
     );
   }
 
-  // Claude-specific: slash-skill resolution must run BEFORE the slash early-exit
-  // and persistent-workflow guard (same order as the original standalone path).
-  if (vendor === "claude") {
-    const slashName = parseExplicitSlash(prompt);
-    if (slashName) {
-      const slashSkill = findClaudeSlashSkill(slashName, projectDir);
-      if (slashSkill) {
-        return {
-          type: "context",
-          additionalContext: formatClaudeSlashSkillContext(slashSkill),
-        };
-      }
-    }
-  }
-
   if (startsWithSlashCommand(prompt)) return null;
   if (isPersistentWorkflowActive(projectDir, sessionId)) return null;
 
@@ -518,14 +303,14 @@ export async function run(
   const matches = matchSkills(cleaned, skills, TRIGGERS);
   if (matches.length === 0) return null;
 
-  const { fresh, nextState } = filterFreshMatches(
-    matches,
+  const claimed = claimForSession(
     projectDir,
     sessionId,
+    matches.map((match) => match.relPath),
   );
+  const fresh = matches.filter((match) => claimed.includes(match.relPath));
   if (fresh.length === 0) return null;
 
-  writeState(projectDir, nextState);
   // Routing telemetry: why each skill was suggested (matched trigger
   // keywords only — never the prompt text).
   await recordSkillRoutes(

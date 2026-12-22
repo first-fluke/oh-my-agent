@@ -14,19 +14,15 @@ vi.mock("node:fs", () => ({
 const {
   buildTriggerPatterns,
   matchSkills,
-  filterFreshMatches,
   isPersistentWorkflowActive,
   formatContext,
-  escapeRegex,
-  startsWithSlashCommand,
-  stripCodeBlocks,
   discoverSkills,
-  parseExplicitSlash,
-  parseSkillFrontmatter,
-  findClaudeSlashSkill,
-  formatClaudeSlashSkillContext,
   run,
 } = await import("../../.agents/hooks/core/skill-injector.ts");
+
+const { claimForSession } = await import(
+  "../../.agents/hooks/core/session-once.ts"
+);
 
 const { normalizePromptInput } = await import(
   "../../.agents/hooks/core/prompt-input.ts"
@@ -39,13 +35,6 @@ describe("skill-injector", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  describe("escapeRegex", () => {
-    it("escapes regex metacharacters", () => {
-      expect(escapeRegex("a.b*c")).toBe("a\\.b\\*c");
-      expect(escapeRegex("(group)")).toBe("\\(group\\)");
-    });
   });
 
   describe("buildTriggerPatterns", () => {
@@ -257,86 +246,44 @@ describe("skill-injector", () => {
     });
   });
 
-  describe("filterFreshMatches", () => {
-    const makeMatch = (name: string) => ({
-      name,
-      relPath: `.agents/skills/${name}/SKILL.md`,
-      score: 10,
-      matchedTriggers: ["x"],
-    });
-
-    it("returns all matches on fresh session", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        false,
-      );
-      const { fresh, nextState } = filterFreshMatches(
-        [makeMatch("a"), makeMatch("b")],
-        "/repo",
-        "sess-1",
-        Date.now(),
-      );
-      expect(fresh).toHaveLength(2);
-      expect(nextState.sessions["sess-1"]?.injected).toHaveLength(2);
-    });
-
-    it("filters out skills already injected in session", () => {
-      const now = Date.now();
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
+  describe("claimForSession", () => {
+    const now = Date.now();
+    const stored = (injected: string[], timestamp: number) =>
       (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        JSON.stringify({
-          sessions: {
-            "sess-1": {
-              injected: [".agents/skills/a/SKILL.md"],
-              timestamp: now - 1000,
-            },
-          },
-        }),
+        JSON.stringify({ sessions: { "sess-1": { injected, timestamp } } }),
       );
-      const { fresh } = filterFreshMatches(
-        [makeMatch("a"), makeMatch("b")],
-        "/repo",
-        "sess-1",
-        now,
-      );
-      expect(fresh.map((m) => m.name)).toEqual(["b"]);
+
+    it("returns every key of a new session and records them", () => {
+      stored([], now);
+      expect(claimForSession("/repo", "sess-2", ["a", "b"], now)).toEqual([
+        "a",
+        "b",
+      ]);
+      const [, written] = vi.mocked(fs.writeFileSync).mock.calls[0] ?? [];
+      expect(JSON.parse(String(written)).sessions["sess-2"]).toEqual({
+        injected: ["a", "b"],
+        timestamp: now,
+      });
     });
 
-    it("treats expired sessions as fresh", () => {
-      const now = Date.now();
-      const twoHoursAgo = now - 2 * 60 * 60 * 1000;
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        JSON.stringify({
-          sessions: {
-            "sess-1": {
-              injected: [".agents/skills/a/SKILL.md"],
-              timestamp: twoHoursAgo,
-            },
-          },
-        }),
-      );
-      const { fresh } = filterFreshMatches(
-        [makeMatch("a")],
-        "/repo",
-        "sess-1",
-        now,
-      );
-      expect(fresh).toHaveLength(1);
+    it("leaves out keys the session already holds", () => {
+      stored(["a"], now - 1000);
+      expect(claimForSession("/repo", "sess-1", ["a", "b"], now)).toEqual([
+        "b",
+      ]);
+      expect(claimForSession("/repo", "sess-1", ["a"], now)).toEqual([]);
     });
 
-    it("survives corrupted state file", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
+    it("forgets a session after an hour", () => {
+      stored(["a"], now - 2 * 60 * 60 * 1000);
+      expect(claimForSession("/repo", "sess-1", ["a"], now)).toEqual(["a"]);
+    });
+
+    it("survives a corrupted state file", () => {
       (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
         "not json",
       );
-      const { fresh } = filterFreshMatches([makeMatch("a")], "/repo", "sess-1");
-      expect(fresh).toHaveLength(1);
+      expect(claimForSession("/repo", "sess-1", ["a"], now)).toEqual(["a"]);
     });
   });
 
@@ -377,29 +324,6 @@ describe("skill-injector", () => {
         false,
       );
       expect(isPersistentWorkflowActive("/repo", "sess-1")).toBe(false);
-    });
-  });
-
-  describe("startsWithSlashCommand", () => {
-    it("detects slash commands", () => {
-      expect(startsWithSlashCommand("/search query")).toBe(true);
-      expect(startsWithSlashCommand("  /oma-search ")).toBe(true);
-      expect(startsWithSlashCommand("not a command")).toBe(false);
-      expect(startsWithSlashCommand("/")).toBe(false);
-    });
-  });
-
-  describe("stripCodeBlocks", () => {
-    it("removes fenced code blocks", () => {
-      const input = "before\n```ts\nconst x = 1;\n```\nafter";
-      expect(stripCodeBlocks(input)).not.toContain("const x");
-    });
-
-    it("removes inline code and quoted strings", () => {
-      const input = 'use `backtick` and "quoted" text';
-      const out = stripCodeBlocks(input);
-      expect(out).not.toContain("backtick");
-      expect(out).not.toContain("quoted");
     });
   });
 
@@ -490,148 +414,6 @@ describe("skill-injector", () => {
     });
   });
 
-  describe("parseExplicitSlash", () => {
-    it("extracts a leading slash command name", () => {
-      expect(parseExplicitSlash("/ralph")).toBe("ralph");
-      expect(parseExplicitSlash("  /oma-image generate cat")).toBe("oma-image");
-    });
-
-    it("extracts a slash command after whitespace anywhere in the prompt", () => {
-      expect(parseExplicitSlash("플랜 B까지 하세요 /ralph")).toBe("ralph");
-      expect(parseExplicitSlash("run /loop /foo")).toBe("loop");
-    });
-
-    it("ignores slashes in URLs and paths", () => {
-      expect(parseExplicitSlash("see https://example.com/foo")).toBeNull();
-      expect(parseExplicitSlash("path/to/file")).toBeNull();
-    });
-
-    it("returns null when no slash command is present", () => {
-      expect(parseExplicitSlash("just regular text")).toBeNull();
-      expect(parseExplicitSlash("")).toBeNull();
-    });
-
-    it("requires a name to start with a letter", () => {
-      expect(parseExplicitSlash("/123abc")).toBeNull();
-    });
-  });
-
-  describe("parseSkillFrontmatter", () => {
-    it("parses scalar values, booleans, and quotes", () => {
-      const content = [
-        "---",
-        "name: ralph",
-        "description: Ralph loop",
-        "disable-model-invocation: true",
-        'aliases: "r"',
-        "---",
-        "",
-        "# /ralph",
-        "Body text.",
-      ].join("\n");
-      const { frontmatter, body } = parseSkillFrontmatter(content);
-      expect(frontmatter.name).toBe("ralph");
-      expect(frontmatter["disable-model-invocation"]).toBe(true);
-      expect(frontmatter.aliases).toBe("r");
-      expect(body.trim().startsWith("# /ralph")).toBe(true);
-    });
-
-    it("returns the whole content as body when no frontmatter", () => {
-      const { frontmatter, body } = parseSkillFrontmatter("just body");
-      expect(frontmatter).toEqual({});
-      expect(body).toBe("just body");
-    });
-  });
-
-  describe("findClaudeSlashSkill", () => {
-    it("returns the skill when .claude/skills has disable-model-invocation: true", () => {
-      const skillContent = [
-        "---",
-        "name: ralph",
-        "disable-model-invocation: true",
-        "---",
-        "",
-        "# /ralph",
-        "Read and follow `.agents/workflows/ralph.md`.",
-      ].join("\n");
-
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (p: string) =>
-          p.replace(/\\/g, "/").endsWith("/.claude/skills/ralph/SKILL.md"),
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        skillContent,
-      );
-
-      const entry = findClaudeSlashSkill("ralph", "/repo");
-      expect(entry).not.toBeNull();
-      expect(entry?.name).toBe("ralph");
-      expect(entry?.skillRelPath).toContain(".claude/skills/ralph/SKILL.md");
-      expect(entry?.body).toContain("Read and follow");
-    });
-
-    it("returns null when frontmatter lacks disable-model-invocation", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        "---\nname: foo\n---\n\nbody",
-      );
-      expect(findClaudeSlashSkill("foo", "/repo")).toBeNull();
-    });
-
-    it("returns null when SKILL.md is missing in both candidate paths", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        false,
-      );
-      expect(findClaudeSlashSkill("nope", "/repo")).toBeNull();
-    });
-
-    it("normalizes backslash paths to forward slashes (Windows)", () => {
-      const skillContent =
-        "---\nname: ralph\ndisable-model-invocation: true\n---\nbody";
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        skillContent,
-      );
-
-      const entry = findClaudeSlashSkill("ralph", "C:\\repo");
-      expect(entry?.skillRelPath).not.toContain("\\");
-      expect(entry?.skillRelPath).toBe(".claude/skills/ralph/SKILL.md");
-    });
-
-    it("falls back to .agents/skills when .claude/skills lacks the skill", () => {
-      const skillContent =
-        "---\nname: shared\ndisable-model-invocation: true\n---\nshared body";
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (p: string) =>
-          p.replace(/\\/g, "/").endsWith("/.agents/skills/shared/SKILL.md"),
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        skillContent,
-      );
-
-      const entry = findClaudeSlashSkill("shared", "/repo");
-      expect(entry?.skillRelPath).toContain(".agents/skills/shared/SKILL.md");
-    });
-  });
-
-  describe("formatClaudeSlashSkillContext", () => {
-    it("emits the OMA SLASH SKILL INVOKED header and the SKILL.md body", () => {
-      const ctx = formatClaudeSlashSkillContext({
-        name: "ralph",
-        skillRelPath: ".claude/skills/ralph/SKILL.md",
-        body: "# /ralph\nRead and follow `.agents/workflows/ralph.md`.",
-      });
-      expect(ctx).toContain("[OMA SLASH SKILL INVOKED: ralph]");
-      expect(ctx).toContain(".claude/skills/ralph/SKILL.md");
-      expect(ctx).toContain("Read and follow `.agents/workflows/ralph.md`");
-      expect(ctx).toContain("The user explicitly invoked /ralph.");
-    });
-  });
-
   // ── FINDING 1: ContentPart[] prompt normalization (Kimi Code CLI) ──
   // skill-injector's stdin read runs the raw `prompt` through
   // normalizePromptInput before delegating to run(). A Kimi ContentPart[]
@@ -674,40 +456,32 @@ describe("skill-injector", () => {
     const ctx = { vendor: "claude" as const, cwd: "/repo", sid: "sess-1" };
 
     it("normalized ContentPart[] and the equivalent string yield identical run() results", async () => {
-      const skillContent = [
-        "---",
-        "name: ralph",
-        "disable-model-invocation: true",
-        "---",
-        "",
-        "# /ralph",
-        "Read and follow `.agents/workflows/ralph.md`.",
-      ].join("\n");
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (p: string) =>
-          p.replace(/\\/g, "/").endsWith("/.claude/skills/ralph/SKILL.md"),
+      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        true,
       );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        skillContent,
+      (
+        fs.readdirSync as unknown as ReturnType<typeof vi.fn>
+      ).mockImplementation((_dir: string, options?: unknown) =>
+        options ? [{ name: "oma-translation", isDirectory: () => true }] : [],
       );
-
+      const prompt = "translate this page";
       const viaArray = await run(
         {
           kind: "prompt",
-          prompt: normalizePromptInput([{ type: "text", text: "/ralph" }]),
+          prompt: normalizePromptInput([{ type: "text", text: prompt }]),
           cwd: "/repo",
         },
         ctx,
       );
       const viaString = await run(
-        { kind: "prompt", prompt: "/ralph", cwd: "/repo" },
+        { kind: "prompt", prompt, cwd: "/repo" },
         ctx,
       );
       if (viaArray?.type !== "context") {
         throw new Error("expected a context result");
       }
       expect(viaArray.additionalContext).toContain(
-        "[OMA SLASH SKILL INVOKED: ralph]",
+        "[OMA SKILLS DETECTED: oma-translation]",
       );
       expect(viaArray).toEqual(viaString);
     });

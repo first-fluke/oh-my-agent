@@ -374,7 +374,7 @@ Les sources des handlers sont la SSOT dans `.agents/hooks/core/` et s'exécutent
 
 **`keyword-detector.ts`** : handler pur (`run(input, ctx): HandlerResult | null`) pour la détection de mots-clés. Logique :
 1. Nettoie l'entrée (retire les blocs de code, les chaînes entre guillemets et les blocs d'écho système collés)
-2. Analyse l'entrée nettoyée avec les `keywords` (littéraux) et `patterns` (expressions régulières) des déclencheurs
+2. Analyse l'entrée nettoyée avec les `keywords` des déclencheurs
 3. Vérifie les patterns informationnels dans une fenêtre de 60 caractères autour de chaque correspondance
 4. Applique la protection contre le renforcement (supprime le déclenchement si le même workflow a été déclenché au moins deux fois en 60 s)
 5. Renvoie un résultat `context` injectant `[OMA WORKFLOW: ...]` ou `[OMA PERSISTENT MODE: ...]`
@@ -386,11 +386,10 @@ Les sources des handlers sont la SSOT dans `.agents/hooks/core/` et s'exécutent
 **`code-intelligence-guard.ts`** : handler pur (`run()`) sur `PreToolUse` qui applique mécaniquement la règle « Code Search ». Tant que `providers.code_intelligence` se résout en `serena` (ou `gortex`) et que `providers.code_intelligence_guard` n'est pas `off`, il refuse les outils de recherche natifs (`Grep`, `Glob` sur Claude Code) et les commandes shell dont le binaire principal est une recherche récursive de code (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`) ; le motif du refus nomme l'outil du fournisseur à utiliser à la place (`serena_repl` pour Serena). Les `grep` non récursifs (filtres de pipe, fichiers uniques), les `find` sans prédicat de nom et les lectures ne sont jamais touchés. Il est enregistré juste après `scm-guard` pour claude, codex, cursor, grok, kimi, kiro et qwen ; l'installateur réunit les matchers de la chaîne, si bien que l'entrée `PreToolUse` de Claude devient `Bash|Grep|Glob`.
 
 **`triggers.json`** : mapping mot-clé→workflow, intégré statiquement au binaire `oma` lors du build (source : `.agents/hooks/core/triggers.json`). Il définit :
-- `workflows` : map du nom du workflow vers `{ persistent: boolean, keywords: { language: [...] }, patterns?: { language: [...] }, explicit?: [...] }`. `keywords` contient des phrases littérales ; `patterns` contient des chaînes regex brutes (compilées avec les flags `iu`). `explicit` (workflows persistants uniquement) liste les mots-clés qui comptent comme une invocation explicite — seuls ceux-ci activent le mode persistant ; toute autre correspondance est injectée comme suggestion.
+- `workflows` : map du nom du workflow vers `{ persistent: boolean, keywords: { language: [...] } }`. `keywords` liste les noms qui lancent le workflow.
 - `informationalPatterns` : phrases qui indiquent une question (filtrées de la détection automatique)
-- `excludedWorkflows` : workflows qui nécessitent un appel explicite à `/command`
 
-Les sections de langue de `keywords`, `patterns` et `informationalPatterns` suivent cette convention :
+Les sections de langue de `keywords` et `informationalPatterns` suivent cette convention :
 - `*` : universel/anglais.
 - `en` : fonctionnellement équivalent à `*`.
 - `ko`/`ja`/`zh`/etc. : formulations propres à une langue.

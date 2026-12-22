@@ -482,16 +482,16 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 
 1. Użytkownik wpisuje prompt
 2. Hook sprawdza, czy prompt zaczyna się od `/command` (jeśli tak, pomija wstrzykiwanie słów kluczowych; komenda ładuje workflow). Trwała komenda slash nadal zapisuje plik stanu danego trybu
-3. Hook oczyszcza wejście (usuwa bloki kodu, ciągi w cudzysłowach i wklejone bloki echo systemu), a następnie skanuje listy słów kluczowych `workflows` w `.agents/hooks/core/triggers.json`. Listy te zawierają wyłącznie jawne nazwy `oma-mode`, `ultrawork` i `work`. Strażnik wzmocnienia tłumi ponowne wyzwolenia, jeśli ten sam workflow uruchomił się co najmniej 2 razy w ostatnich 60 sekundach.
+3. Hook oczyszcza wejście (usuwa bloki kodu, ciągi w cudzysłowach i wklejone bloki echo systemu), a następnie skanuje listy słów kluczowych `workflows` w `.agents/hooks/core/triggers.json`. Listy te zawierają wyłącznie jawne nazwy `oma-mode`, `ultrawork` i `work`.
 4. Jeśli znaleziono dopasowanie, sprawdź, czy wejście pasuje do wzorców informacyjnych
 5. Jeśli jest informacyjne (np. „what is ultrawork?”), odfiltruj je (workflow nie zostaje wyzwolony)
-6. Jeśli pasuje jawna nazwa, wstrzyknij `[OMA WORKFLOW: {workflow-name}]` i poleć agentowi natychmiast rozpocząć ten workflow. Gdy pasuje kilka jawnych nazw, wygrywa najdłuższe słowo kluczowe, a następnie kolejność deklaracji
+6. Jeśli pasuje jawna nazwa, wstrzyknij `[OMA WORKFLOW: {workflow-name}]` i poleć agentowi natychmiast rozpocząć ten workflow. Gdy pasuje kilka jawnych nazw, wygrywa najdłuższe słowo kluczowe, a następnie to, które występuje wcześniej
 7. To samo jawne dopasowanie zapisuje plik stanu trybu trwałego. Wymienienie trybu w krótkim pytaniu nadal go uruchamia (`ultrawork로 해줄래?`). Pytanie o sam tryb (`What is ultrawork?`) go nie uruchamia
 8. Agent odczytuje wstrzyknięty znacznik i ładuje odpowiadający plik workflowu z `.agents/workflows/`
 
 ### Konwencja sekcji językowych {#language-section-convention}
 
-`.agents/hooks/core/triggers.json` używa struktury sekcji per język dla `keywords`, `patterns` i `informationalPatterns`:
+`.agents/hooks/core/triggers.json` używa struktury sekcji per język dla `keywords` i `informationalPatterns`:
 
 | Sekcja | Zachowanie |
 |---------|----------|
@@ -502,29 +502,6 @@ oh-my-agent używa hooka `UserPromptSubmit` uruchamianego przed przetworzeniem k
 Każda sekcja jest zawsze ładowana: użytkownicy piszą prompty w języku, w którym myślą, a ustawienie `language` w `.agents/oma-config.yaml` steruje wyłącznie językiem odpowiedzi. Słowo kluczowe zapisane w jednym języku może pasować tylko do promptu zawierającego to pismo, więc scalenie wszystkich sekcji nie może wyzwolić workflowu w niepowiązanych promptach.
 
 Granice słów zależą wyłącznie od samego słowa kluczowego, nigdy od `language`: słowa kluczowe ASCII dopasowują się tylko jako całe słowa (więc „work” nie pasuje do „network”, a „ulw” nie pasuje do dłuższego identyfikatora), natomiast słowa kluczowe zawierające tekst spoza ASCII dopasowują się jako podciągi, ponieważ partykuły w językach CJK doklejają się bezpośrednio do słowa („디버그해줘”).
-
-### Pole Pattern (surowy regex) {#pattern-field-raw-regex}
-
-Detektor nadal potrafi skompilować pole `patterns` workflowu: surowe ciągi regex z flagami `iu`, dla intencji obejmującej wiele tokenów, której nie da się wyrazić listą słów kluczowych. Dostarczana tabela `workflows` nie deklaruje `patterns`. Każda jawna nazwa występuje też w `keywords`, ponieważ dopasowanie liczy się jako jawne tylko wtedy, gdy dopasowany tekst słowa kluczowego znajduje się na liście `explicit` tego workflowu.
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-Reguły autorstwa:
-- Ciągi są kompilowane bezpośrednio; backslashe należy escapować raz dla JSON-a i raz dla regexu (`\\b`, `\\s+`)
-- Nie ma automatycznego owijania granicami słów; autor wzorca sam obsługuje `\b`
-- Nieprawidłowy regex jest po cichu pomijany w runtime (w czasie edycji konfiguracji widać to przez niepowodzenia testów)
 
 ### Filtrowanie wzorców informacyjnych {#informational-pattern-filtering}
 
@@ -543,7 +520,7 @@ Jeśli wejście pasuje jednocześnie do jawnej nazwy trybu i wzorca informacyjne
 
 ### Workflowy, których hook słów kluczowych nie otwiera {#workflows-the-keyword-hook-does-not-open}
 
-Każdy workflow inny niż `oma-mode`, `ultrawork` i `work` uruchamia się swoją komendą slash. Plik procedury pozostaje w `.agents/workflows/`. `excludedWorkflows` wymienia `stack-set`, `schedule` i `convert`, więc bank słów kluczowych nie może kierować do tych trzech, nawet jeśli zostanie później dodany. `/explain` pozostaje dostępny tylko przez slash, ponieważ „explain” jest codziennym słowem. Podpowiedzi słów kluczowych umiejętności w tym samym pliku są osobne i nadal wstrzykują kontekst umiejętności.
+Każdy workflow inny niż `oma-mode`, `ultrawork` i `work` uruchamia się swoją komendą slash. Plik procedury pozostaje w `.agents/workflows/`. `/explain` pozostaje dostępny tylko przez slash, ponieważ „explain” jest codziennym słowem. Podpowiedzi słów kluczowych umiejętności w tym samym pliku są osobne i nadal wstrzykują kontekst umiejętności.
 
 ---
 
