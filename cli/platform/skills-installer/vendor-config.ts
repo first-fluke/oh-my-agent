@@ -11,8 +11,9 @@ import { isRecord } from "../../utils/type-guards.js";
 export function readVendorsFromConfig(installRoot: string): CliVendor[] {
   const raw: unknown = loadOmaConfig(installRoot)?.vendors;
   if (!Array.isArray(raw)) return [...ALL_CLI_VENDORS];
-  return raw.filter(
-    (vendor): vendor is CliVendor => typeof vendor === "string",
+  // A name no host has (a typo, or a host oma dropped) has nothing to link.
+  return raw.filter((vendor): vendor is CliVendor =>
+    ALL_CLI_VENDORS.includes(vendor),
   );
 }
 

@@ -41,6 +41,8 @@ change the current project's identity or memory scope.
 
 The following keys are read by the current runtime schema or by shipped OMA consumers. A key marked sparse is intentionally partial: omit a nested value to keep the code default.
 
+`oma update` and `oma doctor` name every key they do not know and every value of the wrong kind, with the file that holds it. OMA ignores such a line, so a typo has no other effect.
+
 | Key | Type or accepted values | Default when absent | Purpose |
 | --- | --- | --- | --- |
 | `language` | string | `en` | Response language used by workflows and skills. Install retains an existing value or initializes it from the system language without prompting. |

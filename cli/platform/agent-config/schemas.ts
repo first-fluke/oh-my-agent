@@ -1,10 +1,12 @@
 import { z } from "zod";
+import { ALL_CLI_VENDORS } from "../../constants/vendors.js";
 import {
   BraveConfigSchema,
   ExaConfigSchema,
   HonchoConfigSchema,
   ProvidersSchema,
 } from "../../utils/providers.js";
+import { isRecord } from "../../utils/type-guards.js";
 
 // ---------------------------------------------------------------------------
 // AgentSpec — object only (no string shorthand)
@@ -53,46 +55,19 @@ export type AgentDefaults = z.infer<typeof AgentDefaultsSchema>;
 // Zod schemas for runtime validation
 // ---------------------------------------------------------------------------
 
-const AgentIdValues = [
-  "architecture",
-  "design",
-  "qa",
-  "pm",
-  "backend",
-  "frontend",
-  "mobile",
-  "db",
-  "debug",
-  "tf-infra",
-  "retrieval",
-] as const;
+// A role override is merged over the preset's entry, so it may leave out the
+// model.
+const AgentOverrideSchema = AgentSpecSchema.partial();
 
-const _AgentIdSchema = z.enum(AgentIdValues);
-
-// Partial record — zod v4 makes z.record exhaustive over enum keys. Use a
-// plain object with every entry optional so users can override subsets.
+// Any other key is a custom agent id, or a dispatch id such as `opt`.
 const AgentsMapSchema = z
   .object({
     default: AgentDefaultsSchema.optional(),
     // Removed role. Still accepted, with any shape, so a file that kept the
     // key parses; the loader drops it (see removed-keys.ts).
     orchestrator: z.unknown().optional(),
-    architecture: AgentSpecSchema.optional(),
-    design: AgentSpecSchema.optional(),
-    qa: AgentSpecSchema.optional(),
-    pm: AgentSpecSchema.optional(),
-    backend: AgentSpecSchema.optional(),
-    frontend: AgentSpecSchema.optional(),
-    mobile: AgentSpecSchema.optional(),
-    db: AgentSpecSchema.optional(),
-    debug: AgentSpecSchema.optional(),
-    refactor: AgentSpecSchema.optional(),
-    docs: AgentSpecSchema.optional(),
-    "tf-infra": AgentSpecSchema.optional(),
-    explore: AgentSpecSchema.optional(),
-    eval: AgentSpecSchema.optional(),
   })
-  .strict();
+  .catchall(AgentOverrideSchema);
 
 const OmaDocsConfigSchema = z
   .object({
@@ -148,6 +123,12 @@ export const OmaConfigSchema = z
     // unread `vendors.pi` map; accept it so those files still parse.
     vendors: z
       .union([z.array(z.string()), z.record(z.string(), z.unknown())])
+      .superRefine((vendors, ctx) => {
+        if (!Array.isArray(vendors)) return;
+        for (const name of vendors)
+          if (!ALL_CLI_VENDORS.some((vendor) => vendor === name))
+            ctx.addIssue(`oma has no host named "${name}"`);
+      })
       .optional(),
     session: z.unknown().optional(),
     docs: OmaDocsConfigSchema.optional(),
@@ -162,8 +143,41 @@ export const OmaConfigSchema = z
     scholar: SkillSectionSchema,
     // Legacy spelling of `agents.default.cli`; still read, migrated by 033.
     default_cli: z.string().optional(),
+    // Retired with the diagram skill; existing keys are ignored.
+    diagram: z.unknown().optional(),
+    // Read by their own loaders, which check the values.
+    market: SkillSectionSchema,
+    mcp: SkillSectionSchema,
+    memory: SkillSectionSchema,
+    refactor_guard: SkillSectionSchema,
+    scm: SkillSectionSchema,
+    serena: SkillSectionSchema,
+    serena_reaper: SkillSectionSchema,
+    translation_voice: z.enum(["formal", "balanced", "interpreter"]).optional(),
   })
-  .passthrough();
+  .strict();
+
+/**
+ * What oma cannot use in one parsed config file: unknown keys (mostly typos)
+ * and values of the wrong kind. Every key is optional here, because a local or
+ * global file holds only a part of the settings. So is an empty one (`serena:`
+ * with all its lines commented out).
+ */
+export function findConfigProblems(config: unknown): string[] {
+  const settings = isRecord(config)
+    ? Object.fromEntries(
+        Object.entries(config).filter(([, value]) => value !== null),
+      )
+    : (config ?? {});
+  const result = OmaConfigSchema.partial().safeParse(settings);
+  return (result.error?.issues ?? []).flatMap((issue) =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map(
+          (key) => `${[...issue.path, key].join(".")} is not a setting of oma`,
+        )
+      : [`${issue.path.join(".") || "the file"}: ${issue.message}`],
+  );
+}
 
 // ---------------------------------------------------------------------------
 // Zod schemas for VendorConfig and CliConfig
