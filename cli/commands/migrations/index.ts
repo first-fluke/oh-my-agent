@@ -59,19 +59,15 @@ import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
 // Pre-v22 non-vendor-scoped migrations (`001`–`005`, `008`, `010`, `012`–`014`,
 // `016`–`021`) were compressed into `000-legacy-epoch.ts`.
 // 006-gemini-cli-compat was removed with the Gemini CLI vendor.
+// `007`, `009`, `015`, `024`, `025` and `029` repaired old Serena launchers;
+// link replaces every one of them (see refreshSerenaEntry).
 // `034`, `036`–`038` and `040`–`042` are rows of `043-remove-retired-files.ts`.
-import { migrateCodexQwenSerena } from "./007-codex-qwen-serena.js";
-import { migrateSerenaUvTool } from "./009-serena-uv-tool.js";
 import { migrateUnifyWorkflowSkills } from "./011-unify-workflow-skills.js";
-import { migrateSerenaProjectFromCwd } from "./015-serena-project-from-cwd.js";
 import { migrateUnifySkillConfigs } from "./022-unify-skill-configs.js";
 import { migrateCapabilitySkillNames } from "./023-capability-skill-names.js";
-import { migrateSerenaNoMemories } from "./024-serena-no-memories.js";
-import { migrateUnifiedSerenaContext } from "./025-unify-serena-context.js";
 import { migrateGlobalCodexSerenaTransport } from "./026-global-codex-serena-transport.js";
 import { migrateAntigravityDesktopSerenaBridge } from "./027-antigravity-desktop-serena-bridge.js";
 import { migrateProfileSessions } from "./028-profile-sessions.js";
-import { migrateProjectSerenaBridge } from "./029-project-serena-bridge.js";
 import { migrateLegacyGeminiMcp } from "./030-legacy-gemini-mcp.js";
 import { migrateClaudeMdAgents } from "./031-claude-md-agents.js";
 import { migrateArtifactLayoutPaths } from "./032-artifact-layout.js";
@@ -83,18 +79,12 @@ import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
-  migrateCodexQwenSerena,
-  migrateSerenaUvTool,
   migrateUnifyWorkflowSkills,
-  migrateSerenaProjectFromCwd,
   migrateUnifySkillConfigs,
   migrateCapabilitySkillNames,
-  migrateSerenaNoMemories,
-  migrateUnifiedSerenaContext,
   migrateGlobalCodexSerenaTransport,
   migrateAntigravityDesktopSerenaBridge,
   migrateProfileSessions,
-  migrateProjectSerenaBridge,
   migrateLegacyGeminiMcp,
   migrateClaudeMdAgents,
   migrateArtifactLayoutPaths,

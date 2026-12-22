@@ -95,16 +95,22 @@ import * as runtimeDispatchMock from "../../io/runtime-dispatch.js";
 import * as vendorsMock from "../../vendors/index.js";
 import * as profileModule from "./profile.js";
 
+function setLoggedIn(cli: string, loggedIn: boolean): void {
+  const check = vendorsMock.AUTH_CHECKERS[cli];
+  if (!check) throw new Error(`no auth check for ${cli}`);
+  vi.mocked(check).mockReturnValue(loggedIn);
+}
+
 // ---------------------------------------------------------------------------
 // Setup: reset mock implementations before each test
 // ---------------------------------------------------------------------------
 
 beforeEach(() => {
   // Default: all CLIs logged out, claude runtime
-  vi.mocked(vendorsMock.isAntigravityAuthenticated).mockReturnValue(false);
-  vi.mocked(vendorsMock.isClaudeAuthenticated).mockReturnValue(false);
-  vi.mocked(vendorsMock.isCodexAuthenticated).mockReturnValue(false);
-  vi.mocked(vendorsMock.isQwenAuthenticated).mockReturnValue(false);
+  setLoggedIn("antigravity", false);
+  setLoggedIn("claude", false);
+  setLoggedIn("codex", false);
+  setLoggedIn("qwen", false);
   vi.mocked(vendorsMock.isOpencodeAuthenticated).mockReset();
   vi.mocked(vendorsMock.isOpencodeAuthenticated).mockReturnValue(false);
   vi.mocked(runtimeDispatchMock.detectRuntimeVendor).mockReturnValue("claude");
@@ -137,7 +143,7 @@ describe("collectProfileReport — role ordering", () => {
 
 describe("collectProfileReport — Claude logged in", () => {
   it("marks Claude-based roles as logged_in", async () => {
-    vi.mocked(vendorsMock.isClaudeAuthenticated).mockReturnValue(true);
+    setLoggedIn("claude", true);
 
     const report = await profileModule.collectProfileReport("/fake/cwd");
 
@@ -164,7 +170,7 @@ describe("collectProfileReport — Claude logged in", () => {
 
 describe("collectProfileReport — Codex logged in", () => {
   it("marks Codex-based roles as logged_in when isCodexAuthenticated returns true", async () => {
-    vi.mocked(vendorsMock.isCodexAuthenticated).mockReturnValue(true);
+    setLoggedIn("codex", true);
 
     const report = await profileModule.collectProfileReport("/fake/cwd");
 
@@ -184,7 +190,7 @@ describe("collectProfileReport — Codex logged in", () => {
 
 describe("collectProfileReport — Qwen logged in", () => {
   it("marks Qwen-based roles as logged_in when isQwenAuthenticated returns true", async () => {
-    vi.mocked(vendorsMock.isQwenAuthenticated).mockReturnValue(true);
+    setLoggedIn("qwen", true);
 
     // Use qwen preset so all agents resolve to Qwen models
     const qwenYaml = `

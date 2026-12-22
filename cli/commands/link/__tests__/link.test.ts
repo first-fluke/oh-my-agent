@@ -3,7 +3,6 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -42,12 +41,16 @@ vi.mock("../../../platform/rules.js", () => ({
   ),
 }));
 
-vi.mock("../../../platform/pi-extension-composer.js", () => ({
-  installPiExtension: vi.fn(),
+// Covered by vendors/host-settings.test.ts and platform/host-mcp.test.ts.
+vi.mock("../../../vendors/host-settings.js", () => ({
+  syncHostSettings: vi.fn(() => []),
+}));
+vi.mock("../../../platform/host-mcp.js", () => ({
+  seedHostMcp: vi.fn(() => []),
 }));
 
-vi.mock("../../../platform/pi-prompts.js", () => ({
-  installPiPromptTemplates: vi.fn(() => []),
+vi.mock("../../../platform/pi-extension-composer.js", () => ({
+  installPiExtension: vi.fn(),
 }));
 
 vi.mock("../../../platform/skills-installer.js", () => ({
@@ -58,12 +61,11 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   })),
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   createGlobalSkillDiscoveryLinks: vi.fn(() => []),
-  createCliSymlinks: vi.fn(() => ({ created: [], skipped: [], removed: [] })),
   detectExistingCliSymlinkDirs: vi.fn(() => []),
-  applyCursorMcpConfig: vi.fn(),
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   installCopilotWorkflowPrompts: vi.fn(),
+  installPiPromptTemplates: vi.fn(() => []),
   isHookVendor: vi.fn((v: string) =>
     ["claude", "codex", "cursor", "qwen"].includes(v),
   ),
@@ -89,23 +91,11 @@ vi.mock("../../../utils/config.js", () => ({
     trustAllProjects: true,
   })),
   serenaTransportMode: vi.fn(() => "stdio"),
-  vendorAutoUpdatePreference: vi.fn(() => undefined),
 }));
 
 vi.mock("../../../vendors/antigravity/hud.js", () => ({
   installAntigravityHud: vi.fn(() => agyInstalledResult),
   refreshProjectAgyHooks: vi.fn(() => undefined),
-}));
-
-vi.mock("../../../vendors/claude/mcp.js", () => ({
-  applyClaudeMcp: vi.fn((mcp: unknown) => mcp),
-  needsClaudeMcpUpdate: vi.fn(() => false),
-}));
-
-vi.mock("../../../vendors/claude/settings.js", () => ({
-  applyClaudeSettings: vi.fn(),
-  claudeAttributionEnabled: vi.fn(() => true),
-  needsClaudeSettingsUpdate: vi.fn(() => false),
 }));
 
 // Stub workspace trust so link() never touches the real ~/.claude.json. The
@@ -121,13 +111,6 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
     alreadyTrusted: true,
   })),
 }));
-vi.mock("../../../vendors/claude/user-settings.js", () => ({
-  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
-  checkClaudeFeedbackDraftsSetting: vi.fn(() => ({
-    changed: false,
-    warned: false,
-  })),
-}));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: vi.fn(() => ({
     changed: false,
@@ -137,52 +120,18 @@ vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   qwenHookApprovalsPath: vi.fn(() => "/tmp/hookApprovals.json"),
 }));
 
-vi.mock("../../../vendors/codex/settings.js", () => ({
-  applyCodexSettings: vi.fn((s: unknown) => s),
-  needsCodexSettingsUpdate: vi.fn(() => false),
-  parseCodexConfig: vi.fn(() => ({})),
-  serializeCodexConfig: vi.fn(() => ""),
-}));
-
-vi.mock("../../../vendors/grok/settings.js", () => ({
-  applyGrokTelemetryConfig: vi.fn(),
-  needsGrokTelemetryUpdate: vi.fn(() => false),
-}));
-
-vi.mock("../../../vendors/limits.js", () => ({
-  syncVendorLimits: vi.fn(() => []),
-}));
-
-vi.mock("../../../vendors/qwen/settings.js", () => ({
-  applyQwenSettings: vi.fn((s: unknown) => s),
-  needsQwenSettingsUpdate: vi.fn(() => false),
-}));
-
-// Keep link() independent of the developer's real ~/.qwen/settings.json.
-vi.mock("../../../vendors/qwen/user-settings.js", () => ({
-  hasUserQwenModelProviders: vi.fn(() => false),
-  checkQwenFolderTrustSetting: vi.fn(() => ({
-    changed: false,
-    warned: false,
-  })),
-}));
-
 import {
   _resetInstallContext,
   setInstallContext,
 } from "../../../platform/install-context.js";
 import * as piExtension from "../../../platform/pi-extension-composer.js";
-import * as piPrompts from "../../../platform/pi-prompts.js";
 import * as rules from "../../../platform/rules.js";
 import * as skills from "../../../platform/skills-installer.js";
 import * as vendorAdapter from "../../../platform/vendor-adapter.js";
 import * as safeWrite from "../../../utils/safe-write.js";
 import * as antigravity from "../../../vendors/antigravity/hud.js";
-import * as claudeMcp from "../../../vendors/claude/mcp.js";
-import * as claudeUserSettings from "../../../vendors/claude/user-settings.js";
-import * as grok from "../../../vendors/grok/settings.js";
+import * as hostSettings from "../../../vendors/host-settings.js";
 import * as hostTrust from "../../../vendors/host-trust.js";
-import * as qwen from "../../../vendors/qwen/settings.js";
 import { link } from "../run.js";
 
 describe("link kernel", () => {
@@ -234,7 +183,6 @@ describe("link kernel", () => {
         vendors: expect.any(Array),
         agyInstalled: expect.any(Boolean),
         mergedDocs: expect.any(Array),
-        symlinksCreated: expect.any(Array),
       });
     });
 
@@ -311,7 +259,7 @@ describe("link kernel", () => {
         expect.stringContaining("oma-link-test-"),
         expect.stringContaining("oma-link-test-"),
       );
-      expect(piPrompts.installPiPromptTemplates).toHaveBeenCalledWith(
+      expect(skills.installPiPromptTemplates).toHaveBeenCalledWith(
         expect.stringContaining("oma-link-test-"),
         expect.stringContaining("oma-link-test-"),
       );
@@ -370,39 +318,44 @@ describe("link kernel", () => {
     });
   });
 
-  describe("telemetry propagation", () => {
-    it("threads explicit telemetry: true to vendor settings checkers", () => {
-      const projectDir = makeProject(["qwen"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true, telemetry: true });
-
-      expect(qwen.needsQwenSettingsUpdate).toHaveBeenCalledWith(
-        expect.anything(),
-        { telemetry: true, userModelProviders: false },
-      );
+  describe("host settings", () => {
+    beforeEach(() => {
+      _resetInstallContext();
     });
 
-    it("threads explicit telemetry: false to vendor settings checkers", () => {
-      const projectDir = makeProject(["qwen"]);
-      process.chdir(projectDir);
+    it.each([true, false])(
+      "passes telemetry: %s and the vendors on",
+      (telemetry) => {
+        const projectDir = makeProject(["qwen"]);
+        process.chdir(projectDir);
 
-      link({ quiet: true, telemetry: false });
+        link({ quiet: true, telemetry });
 
-      expect(qwen.needsQwenSettingsUpdate).toHaveBeenCalledWith(
-        expect.anything(),
-        { telemetry: false, userModelProviders: false },
-      );
-    });
+        expect(hostSettings.syncHostSettings).toHaveBeenCalledWith(
+          expect.stringContaining(projectDir),
+          ["qwen"],
+          { telemetry, global: false, dryRun: false, quiet: true },
+        );
+      },
+    );
 
-    it("skips Grok telemetry writes unless grok is selected", () => {
+    it("records each written file, also in a global preview", () => {
       const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
+      setInstallContext({ installRoot: projectDir, mode: "global" });
+      vi.mocked(hostSettings.syncHostSettings).mockReturnValueOnce(["/x.json"]);
 
-      link({ quiet: true, telemetry: false });
+      const { plan } = link({ quiet: true, dryRun: true });
 
-      expect(grok.needsGrokTelemetryUpdate).not.toHaveBeenCalled();
-      expect(grok.applyGrokTelemetryConfig).not.toHaveBeenCalled();
+      expect(hostSettings.syncHostSettings).toHaveBeenCalledWith(
+        projectDir,
+        ["claude"],
+        expect.objectContaining({ global: true, dryRun: true }),
+      );
+      expect(plan).toContainEqual({
+        path: "/x.json",
+        kind: "write",
+        reason: "host settings",
+      });
     });
   });
 
@@ -530,52 +483,6 @@ describe("link kernel", () => {
   });
 
   describe("safeWriteJson routing", () => {
-    it("calls safeWriteJson for Claude .mcp.json (NOT .claude.json) when update is needed", () => {
-      (
-        claudeMcp.needsClaudeMcpUpdate as ReturnType<typeof vi.fn>
-      ).mockReturnValueOnce(true);
-
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true });
-
-      const calls = (
-        safeWrite.safeWriteJson as ReturnType<typeof vi.fn>
-      ).mock.calls.map((args: unknown[]) => args[0] as string);
-      const mcpCall = calls.find((p: string) => p.endsWith(".mcp.json"));
-      expect(mcpCall).toBeDefined();
-      const forbidden = calls.find((p: string) => p.endsWith(".claude.json"));
-      expect(forbidden).toBeUndefined();
-    });
-
-    it("writes Qwen settings with automatic memory disabled when missing", async () => {
-      const actual = await vi.importActual<
-        typeof import("../../../vendors/qwen/settings.js")
-      >("../../../vendors/qwen/settings.js");
-      vi.mocked(qwen.needsQwenSettingsUpdate).mockImplementationOnce(
-        actual.needsQwenSettingsUpdate,
-      );
-      vi.mocked(qwen.applyQwenSettings).mockImplementationOnce(
-        actual.applyQwenSettings,
-      );
-
-      const projectDir = makeProject(["qwen"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true });
-
-      expect(safeWrite.safeWriteJson).toHaveBeenCalledWith(
-        join(realpathSync(projectDir), ".qwen", "settings.json"),
-        expect.objectContaining({
-          memory: {
-            enableManagedAutoMemory: false,
-            enableManagedAutoDream: false,
-          },
-        }),
-      );
-    });
-
     it("never calls safeWriteJson with .claude.json for any vendor", () => {
       const projectDir = makeProject(["claude", "qwen", "codex"]);
       process.chdir(projectDir);
@@ -838,150 +745,6 @@ describe("link kernel", () => {
     });
   });
 
-  describe("claude user settings (feedbackDrafts)", () => {
-    const check = vi.mocked(
-      claudeUserSettings.checkClaudeFeedbackDraftsSetting,
-    );
-    const planEntry = {
-      path: "/nonexistent/.claude/settings.json",
-      kind: "write",
-      reason: "claude user settings (feedbackDrafts off)",
-    };
-
-    // Earlier blocks pin a global-mode context; start each test from none.
-    beforeEach(() => {
-      _resetInstallContext();
-    });
-
-    function logsOf(run: () => void): string {
-      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-      try {
-        run();
-        return logSpy.mock.calls.map((c) => String(c[0])).join("\n");
-      } finally {
-        logSpy.mockRestore();
-      }
-    }
-
-    it("checks the HOME settings when claude is configured", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true });
-
-      expect(check).toHaveBeenCalledTimes(1);
-      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: false });
-    });
-
-    it("applies to a global install too", () => {
-      const projectDir = makeProject(["claude"]);
-      setInstallContext({ installRoot: projectDir, mode: "global" });
-
-      link({ quiet: true });
-
-      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: false });
-    });
-
-    it("leaves the HOME settings alone when claude is not configured", () => {
-      const projectDir = makeProject(["codex", "qwen"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true });
-
-      expect(check).not.toHaveBeenCalled();
-    });
-
-    it("records the write in the plan when the key was added", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({ changed: true, warned: false });
-
-      const { plan } = link({ quiet: true });
-
-      expect(plan).toContainEqual(planEntry);
-    });
-
-    it("previews the write under dryRun, in the read-only mode", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({ changed: true, warned: false });
-
-      const logged = logsOf(() => {
-        const { plan } = link({ quiet: false, dryRun: true });
-        expect(plan).toContainEqual(planEntry);
-      });
-
-      expect(check).toHaveBeenCalledTimes(1);
-      expect(check).toHaveBeenCalledWith(osMock.home, { dryRun: true });
-      // Nothing was set, so nothing claims it was.
-      expect(logged).not.toContain("set feedbackDrafts");
-    });
-
-    it("records nothing when there is nothing to change", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      for (const result of [
-        { changed: false, warned: false },
-        { changed: false, warned: true },
-        { changed: false, warned: false, reason: "settings file absent" },
-      ]) {
-        check.mockReturnValueOnce(result);
-        const { plan } = link({ quiet: true });
-        expect(plan.map((e) => e.reason)).not.toContain(planEntry.reason);
-      }
-    });
-
-    it("reports the change it made", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({ changed: true, warned: false });
-
-      const logged = logsOf(() => link({ quiet: false }));
-
-      expect(logged).toContain('claude: set feedbackDrafts to "off"');
-    });
-
-    it("warns, and does not overwrite, when the user chose another value", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({ changed: false, warned: true });
-
-      let plan: { reason: string }[] = [];
-      const logged = logsOf(() => {
-        plan = link({ quiet: false }).plan;
-      });
-
-      expect(logged).toContain(
-        'claude: feedbackDrafts in /nonexistent/.claude/settings.json is not "off" — left as it is',
-      );
-      expect(plan.map((e) => e.reason)).not.toContain(planEntry.reason);
-    });
-
-    it("says nothing about a skipped file", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({
-        changed: false,
-        warned: false,
-        reason: "could not parse settings.json",
-      });
-
-      const logged = logsOf(() => link({ quiet: false }));
-
-      expect(logged).not.toContain("feedbackDrafts");
-    });
-
-    it("keeps the warning out of quiet runs (install, update)", () => {
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-      check.mockReturnValueOnce({ changed: false, warned: true });
-
-      const logged = logsOf(() => link({ quiet: true }));
-
-      expect(logged).not.toContain("feedbackDrafts");
-    });
-  });
-
   describe("dry-run", () => {
     // Earlier blocks pin a global-mode context; reset so the kernel resolves
     // project mode from cwd and the .gitignore step is in scope.
@@ -1036,11 +799,10 @@ describe("link kernel", () => {
       expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
       expect(skills.createVendorSymlinks).not.toHaveBeenCalled();
       expect(skills.createVendorWorkflowSymlinks).not.toHaveBeenCalled();
-      expect(skills.applyCursorMcpConfig).not.toHaveBeenCalled();
       expect(rules.applyCursorRules).not.toHaveBeenCalled();
       expect(rules.mergeRulesIndexForVendor).not.toHaveBeenCalled();
       expect(piExtension.installPiExtension).not.toHaveBeenCalled();
-      expect(piPrompts.installPiPromptTemplates).not.toHaveBeenCalled();
+      expect(skills.installPiPromptTemplates).not.toHaveBeenCalled();
       expect(antigravity.installAntigravityHud).not.toHaveBeenCalled();
       expect(safeWrite.safeWriteJson).not.toHaveBeenCalled();
     });
@@ -1083,7 +845,6 @@ describe("link kernel", () => {
       const result = link({ quiet: true, dryRun: true });
 
       expect(result.mergedDocs).toEqual([]);
-      expect(result.symlinksCreated).toEqual([]);
       expect(result.agyInstalled).toBe(false);
       expect(result.plan.length).toBeGreaterThan(0);
     });

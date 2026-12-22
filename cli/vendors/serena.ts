@@ -1,4 +1,4 @@
-import { isIP } from "node:net";
+import { isDeepStrictEqual } from "node:util";
 import { safeGetInstallMode } from "../platform/install-context.js";
 import { omaHome } from "../utils/oma-home.js";
 
@@ -28,23 +28,6 @@ export const RECOMMENDED_ASIDE_MCP = {
 
 /** `ego` (ego lite) is CLI + skill based: it writes no MCP entry. */
 export type DevToolsBrowser = "aside" | "chrome" | "ego" | "firefox";
-
-export type SerenaMcpServerLike = {
-  command?: unknown;
-  args?: unknown;
-};
-
-export function isLegacyUvxSerena(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (server?.command !== "uvx") return false;
-  if (!Array.isArray(server.args)) return false;
-  return server.args.some(
-    (arg) =>
-      typeof arg === "string" &&
-      arg.includes("git+https://github.com/oraios/serena"),
-  );
-}
 
 const DISABLE_DASHBOARD_OPEN_ARGS = ["--open-web-dashboard", "false"] as const;
 export const SERENA_NO_MEMORY_MODE_ARGS = [
@@ -96,40 +79,6 @@ export function serenaStartMcpArgs(context: string): string[] {
     ...SERENA_NO_MEMORY_MODE_ARGS,
     ...DISABLE_DASHBOARD_OPEN_ARGS,
   ];
-}
-
-/** Upgrade a managed direct launcher while keeping its other settings. */
-export function withSerenaRepl<T extends SerenaMcpServerLike>(entry: T): T {
-  const { command } = entry;
-  const commandArray = Array.isArray(command);
-  const binary = commandArray ? command[0] : command;
-  const argv = commandArray ? command.slice(1) : entry.args;
-  if (
-    binary !== "serena" ||
-    !Array.isArray(argv) ||
-    argv[0] !== "start-mcp-server" ||
-    serenaContext({ args: argv }) !== OMA_SERENA_CONTEXT
-  )
-    return entry;
-  const args = [...argv];
-  const index = args.findIndex(
-    (arg) => typeof arg === "string" && /^--agent-interface(?:=|$)/.test(arg),
-  );
-  if (index === -1) args.push("--agent-interface", "repl");
-  else if (args[index] === "--agent-interface=repl") return entry;
-  else if (args[index] !== "--agent-interface") {
-    args.splice(index, 1, "--agent-interface", "repl");
-  } else if (args[index + 1] !== "repl") {
-    const value = args[index + 1];
-    args.splice(
-      index + 1,
-      typeof value === "string" && !value.startsWith("--") ? 1 : 0,
-      "repl",
-    );
-  } else return entry;
-  return commandArray
-    ? { ...entry, command: [binary, ...args] }
-    : { ...entry, args };
 }
 
 export function serenaDaemonMcpArgs(
@@ -218,264 +167,93 @@ export function serenaMcpEntry(
   };
 }
 
-/** True for an oma-managed serena entry in bridge form. */
-export function isBridgeSerenaEntry(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (!server || !Array.isArray(server.args)) return false;
-  return server.args.includes("bridge") && server.args.includes("--context");
-}
-
-/** A fixed local daemon URL bypasses OMA's project lookup and cold start. */
-export function hasPinnedLocalSerenaBridge(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (server?.command !== "oma" || !isBridgeSerenaEntry(server)) return false;
-  const args: unknown[] = Array.isArray(server.args) ? server.args : [];
-  const context = args[args.indexOf("--context") + 1];
-  if (
-    typeof context !== "string" ||
-    !(
-      context === OMA_SERENA_CONTEXT ||
-      OMA_SERENA_BASE_CONTEXT_SET.has(context) ||
-      OMA_SERENA_LEGACY_CONTEXT_SET.has(context)
-    )
-  )
-    return false;
-  return args.slice(args.indexOf("bridge") + 1).some((arg) => {
-    if (typeof arg !== "string") return false;
-    try {
-      const url = new URL(arg);
-      return (
-        (url.protocol === "http:" || url.protocol === "https:") &&
-        (url.pathname === "/mcp" || url.pathname === "/mcp/") &&
-        (url.hostname === "localhost" ||
-          url.hostname === "[::1]" ||
-          (isIP(url.hostname) === 4 && url.hostname.startsWith("127.")))
-      );
-    } catch {
-      return false;
-    }
-  });
-}
-
-/**
- * True for an entry that launches serena in any form oma recognizes:
- * the `oma bridge` proxy, the `serena` binary, or a `uv`/`uvx` invocation of the
- * package.
- *
- * All of these are the same server reached by a different route, so oma owns
- * their transport — leaving one behind would silently keep that install paying
- * for a full serena stack per session while every other install shares one.
- *
- * What this deliberately does NOT match is an entry oma cannot recognize: a
- * fork, a wrapper script with bespoke env, or a remote `url` entry. Those are
- * genuine customization and are left exactly as the user wrote them.
- */
-export function isSerenaLauncherEntry(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (!server) return false;
-  if (isBridgeSerenaEntry(server)) return true;
-  if (server.command === "serena") return true;
-  if (server.command === "uvx" || server.command === "uv") {
+/** Loopback URL of a daemon an old bridge entry was pinned to. */
+function isLocalDaemonUrl(arg: string): boolean {
+  try {
+    const { protocol, hostname, pathname } = new URL(arg);
     return (
-      Array.isArray(server.args) &&
-      server.args.some(
-        (arg) => typeof arg === "string" && arg.includes("serena"),
-      )
+      /^https?:$/.test(protocol) &&
+      /^(localhost|\[::1\]|127\.\d+\.\d+\.\d+)$/.test(hostname) &&
+      /^\/mcp\/?$/.test(pathname)
     );
+  } catch {
+    return false;
   }
-  return false;
 }
 
+/** Options oma's launchers have carried, with the values it gave them. */
+const LAUNCHER_OPTIONS: Record<string, (value: string) => boolean> = {
+  // `agent` was written for Qwen before it got the `ide` context.
+  "--context": (value) =>
+    value === "agent" || omaSerenaContext(value) === OMA_SERENA_CONTEXT,
+  "--project": () => true,
+  "--agent-interface": () => true,
+  "--add-mode": (value) => value === "no-memories",
+  "--open-web-dashboard": () => true,
+  "--oma-home": () => true,
+  "--oma-state-home": () => true,
+};
+
 /**
- * True when an oma-written entry disagrees with what oma would write now:
- * wrong transport for the configured mode, or a bridge entry that still
- * launches oma by absolute path or pins a local daemon URL.
- *
- * Every vendor's "does this config need rewriting?" check has to consult this.
- * The entries left behind by earlier oma versions are otherwise perfectly
- * valid, so without it the switch to (or away from) the shared daemon — and
- * the repair of 11.0.0's machine-specific-path entries — would never reach an
- * install that already has serena working.
+ * True for a launcher in a form oma has written: the `oma bridge` proxy, also
+ * by absolute script path or pinned to a local daemon; the `serena` binary; or
+ * `uvx` running the upstream package. One argument of the user's own, a wrapper
+ * script or a remote URL makes the entry theirs.
  */
-export function hasStaleSerenaTransport(
-  server: SerenaMcpServerLike | undefined,
-  mode: "bridge" | "stdio",
-): boolean {
-  if (!isSerenaLauncherEntry(server)) return false;
-  if ((mode === "bridge") !== isBridgeSerenaEntry(server)) return true;
-  if (hasPinnedLocalSerenaBridge(server)) return true;
-  if (!hasOmaSerenaContext(server)) return true;
-  if (mode === "stdio") {
-    if (!hasSerenaNoMemories(server)) return true;
-    const args = Array.isArray(server?.args) ? server.args : [];
-    const index = args.indexOf("--agent-interface");
+function isOmaSerenaLauncher(argv: readonly string[]): boolean {
+  const [command = ""] = argv;
+  const bridge = argv.indexOf("bridge");
+  let rest: readonly string[];
+  if (command === "oma" ? bridge === 1 : bridge === 2) {
+    rest = argv.slice(bridge + 1);
+    if (!rest.includes("--context")) return false;
+    if (isLocalDaemonUrl(rest[0] ?? "")) rest = rest.slice(1);
+  } else if (/^(serena|uvx?)$/.test(command)) {
+    const serena = argv.lastIndexOf("serena");
+    if (serena === -1) return false;
+    const source = argv.slice(1, serena);
     if (
-      serenaContext(server) === OMA_SERENA_CONTEXT &&
-      !args.includes("--agent-interface=repl") &&
-      (index < 0 || args[index + 1] !== "repl")
+      !source.every((arg) => arg === "--from" || arg.includes("oraios/serena"))
     )
-      return true;
+      return false;
+    rest = argv.slice(serena + 1);
+    if (rest.length > 0 && rest[0] !== "start-mcp-server") return false;
+    rest = rest.slice(1);
+  } else return false;
+
+  for (let i = 0; i < rest.length; i++) {
+    const [option = "", inline] = (rest[i] ?? "").split("=", 2);
+    if (option === "--project-from-cwd") continue;
+    const value = inline ?? rest[++i];
+    if (value === undefined || !LAUNCHER_OPTIONS[option]?.(value)) return false;
   }
-  if (mode === "bridge" && safeGetInstallMode() === "global") {
-    const args: unknown[] = Array.isArray(server?.args) ? server.args : [];
-    const rootIndex = args.indexOf("--oma-home");
-    if (rootIndex < 0 || args[rootIndex + 1] !== omaHome()) return true;
-    const stateIndex = args.indexOf("--oma-state-home");
-    if (
-      process.env.OMA_STATE_HOME !== undefined &&
-      (stateIndex < 0 || args[stateIndex + 1] !== process.env.OMA_STATE_HOME)
-    )
-      return true;
-    if (process.env.OMA_STATE_HOME === undefined && stateIndex >= 0)
-      return true;
-  }
-  // 11.0.0 briefly wrote bridge entries as `<abs node> <abs script> bridge …`.
-  // Those are machine-specific (and committed, for Claude's .mcp.json), so any
-  // bridge entry not invoking the bare `oma` binary is due for a rewrite.
-  return isBridgeSerenaEntry(server) && server?.command !== "oma";
-}
-
-function serenaContext(
-  server: SerenaMcpServerLike | undefined,
-): string | undefined {
-  if (!Array.isArray(server?.args)) return undefined;
-  const index = server.args.indexOf("--context");
-  const context: unknown = index === -1 ? undefined : server.args[index + 1];
-  return typeof context === "string" ? context : undefined;
-}
-
-/** True when the launcher selects the shared context or a custom context. */
-export function hasOmaSerenaContext(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  const context = serenaContext(server);
-  if (context === undefined) return false;
-  // Unknown custom contexts remain user-owned. Built-ins and OMA's superseded
-  // per-client contexts are stale; only the shared `oma` context is current.
-  return (
-    context === OMA_SERENA_CONTEXT ||
-    (!OMA_SERENA_BASE_CONTEXT_SET.has(context) &&
-      !OMA_SERENA_LEGACY_CONTEXT_SET.has(context))
-  );
-}
-
-export function hasSerenaDashboardOpenDisabled(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (server?.command !== "serena" || !Array.isArray(server.args)) {
-    return true;
-  }
-  const idx = server.args.indexOf("--open-web-dashboard");
-  return idx !== -1 && String(server.args[idx + 1]).toLowerCase() === "false";
-}
-
-export function hasSerenaNoMemories(
-  server: SerenaMcpServerLike | undefined,
-): boolean {
-  if (server?.command !== "serena" || !Array.isArray(server.args)) {
-    return true;
-  }
-  const args = server.args;
-  return args.some(
-    (arg, index) =>
-      (arg === "--add-mode" || arg === "--mode") &&
-      args[index + 1] === "no-memories",
-  );
-}
-
-/** Restrict direct Serena launches to code intelligence only. */
-export function withSerenaNoMemories<T extends SerenaMcpServerLike>(
-  server: T,
-): T {
-  if (server.command !== "serena" || !Array.isArray(server.args)) return server;
-  if (hasSerenaNoMemories(server)) return server;
-  return {
-    ...server,
-    args: [...server.args, ...SERENA_NO_MEMORY_MODE_ARGS],
-  } as T;
-}
-
-export function withSerenaDashboardOpenDisabled<T extends SerenaMcpServerLike>(
-  server: T,
-): T {
-  if (server.command !== "serena" || !Array.isArray(server.args)) return server;
-  if (hasSerenaDashboardOpenDisabled(server)) return server;
-
-  const idx = server.args.indexOf("--open-web-dashboard");
-  if (idx !== -1) {
-    const nextArgs = [...server.args];
-    nextArgs[idx + 1] = "false";
-    return { ...server, args: nextArgs } as T;
-  }
-
-  return {
-    ...server,
-    args: [...server.args, ...DISABLE_DASHBOARD_OPEN_ARGS],
-  } as T;
+  return true;
 }
 
 /**
- * Resolve and stamp a managed Serena entry's `--context`, inserting the flag
- * when absent. OMA's known client and legacy contexts converge on `oma`;
- * unknown custom contexts remain unchanged.
+ * Replace a launcher oma wrote with `current`, the one it writes now. Every
+ * other key (env, timeouts, `enabled`) stays. Returns `entry` itself when it is
+ * current or not oma's.
  */
-export function withSerenaContext<T extends SerenaMcpServerLike>(
-  server: T,
-  context: string,
-): T {
-  // Applies to both entry shapes: `serena … --context X` and the bridge's
-  // `oma bridge --context X`.
-  const isManaged =
-    server.command === "serena" ||
-    (server.command === "oma" &&
-      Array.isArray(server.args) &&
-      server.args.includes("bridge"));
-  if (!isManaged || !Array.isArray(server.args)) return server;
-
-  const resolvedContext = omaSerenaContext(context);
-  const idx = server.args.indexOf("--context");
-  if (idx === -1) {
-    return {
-      ...server,
-      args: [...server.args, "--context", resolvedContext],
-    } as T;
-  }
-  if (server.args[idx + 1] === resolvedContext) return server;
-
-  const nextArgs = [...server.args];
-  nextArgs[idx + 1] = resolvedContext;
-  return { ...server, args: nextArgs } as T;
-}
-
-/**
- * Force a serena entry to resolve its project from the working directory.
- *
- * `--project .` pins the literal cwd as the project (no walk-up), whereas
- * `--project-from-cwd` searches upward for `.serena/project.yml` or `.git`
- * (graceful CWD fallback) — the form serena's own `client_setup` ships for
- * Claude Code / Codex. The two flags are mutually exclusive (serena raises a
- * UsageError when both are present), so this strips any `--project <value>`
- * before inserting `--project-from-cwd`. No-op for non-serena entries or when
- * `--project-from-cwd` is already set.
- */
-export function withSerenaProjectFromCwd<T extends SerenaMcpServerLike>(
-  server: T,
-): T {
-  if (server.command !== "serena" || !Array.isArray(server.args)) return server;
-  if (server.args.includes("--project-from-cwd")) return server;
-
-  const idx = server.args.indexOf("--project");
-  if (idx === -1) {
-    return { ...server, args: [...server.args, "--project-from-cwd"] } as T;
-  }
-
-  const nextArgs = [...server.args];
-  // Drop `--project` plus its value when the next token is a value (not a flag).
-  const hasValue =
-    idx + 1 < nextArgs.length && !String(nextArgs[idx + 1]).startsWith("--");
-  nextArgs.splice(idx, hasValue ? 2 : 1, "--project-from-cwd");
-  return { ...server, args: nextArgs } as T;
+export function refreshSerenaEntry(
+  entry: Record<string, unknown>,
+  current: Record<string, unknown>,
+): Record<string, unknown> {
+  // The opencode family keeps the whole argv in `command`.
+  const argvOf = ({ command, args }: Record<string, unknown>): unknown[] =>
+    [command, args ?? []].flat();
+  const argv = argvOf(entry);
+  if (
+    !argv.every((part) => typeof part === "string") ||
+    !isOmaSerenaLauncher(argv) ||
+    isDeepStrictEqual(argv, argvOf(current))
+  )
+    return entry;
+  // Codex refuses to start when a `required` server is down.
+  const { required: _required, ...rest } = entry;
+  return {
+    ...rest,
+    command: current.command,
+    ...(current.args === undefined ? {} : { args: current.args }),
+  };
 }

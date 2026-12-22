@@ -116,28 +116,4 @@ export const AUTH_CHECKERS: Record<string, () => boolean> = Object.fromEntries(
   VENDORS.map((v) => [v.id, v.isAuthenticated]),
 );
 
-export {
-  type CodeIntelligenceGrant,
-  type CodeIntelligenceGrantFn,
-  DOC_VENDOR_ORDER,
-  getVendorDescriptor,
-  type HookSettingsStyle,
-  type NativeAgentVariantFallback,
-  VENDOR_ADAPTER_DESCRIPTORS,
-  type VendorAdapterDescriptor,
-} from "./descriptors.js";
-export {
-  isAntigravityAuthenticated,
-  isClaudeAuthenticated,
-  isCodexAuthenticated,
-  isCommandCodeAuthenticated,
-  isCursorAuthenticated,
-  isGrokAuthenticated,
-  isKiloAuthenticated,
-  isKimiAuthenticated,
-  isKiroAuthenticated,
-  isMiniMaxAuthenticated,
-  isOpencodeAuthenticated,
-  isPiAuthenticated,
-  isQwenAuthenticated,
-};
+export { isKiloAuthenticated, isOpencodeAuthenticated };

@@ -17,6 +17,7 @@ vi.mock("node:fs", () => ({
   cpSync: vi.fn(),
   chmodSync: vi.fn(),
   lstatSync: vi.fn(),
+  statSync: vi.fn(),
   readlinkSync: vi.fn(),
   realpathSync: vi.fn(),
   renameSync: vi.fn(),

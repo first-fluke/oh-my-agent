@@ -21,6 +21,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 // Host trust writes HOME files (~/.codex, ~/.cursor, ~/.pi, …).
+// Writes HOME files (~/.claude/settings.json).
+vi.mock("../../../vendors/host-settings.js", () => ({
+  syncHostSettings: () => [],
+}));
 vi.mock("../../../vendors/host-trust.js", () => ({
   hostTrustSteps: vi.fn(() => []),
 }));
@@ -29,13 +33,6 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
   ensureClaudeWorkspaceTrust: vi.fn(() => ({
     changed: false,
     alreadyTrusted: true,
-  })),
-}));
-vi.mock("../../../vendors/claude/user-settings.js", () => ({
-  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
-  checkClaudeFeedbackDraftsSetting: vi.fn(() => ({
-    changed: false,
-    warned: false,
   })),
 }));
 

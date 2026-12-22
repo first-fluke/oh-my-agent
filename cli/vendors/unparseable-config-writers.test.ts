@@ -8,17 +8,9 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { seedHostMcp } from "../platform/host-mcp.js";
 import { registerOpencodePlugin } from "../platform/opencode-plugin-composer.js";
-import { applyCursorMcpConfig } from "../platform/skills-installer/cursor-mcp.js";
-import {
-  applyGrokProjectMcp,
-  needsGrokProjectMcpUpdate,
-} from "./grok/settings.js";
-import { installKimiMcp } from "./kimi/mcp.js";
-import {
-  applyKiroOmaHooksAgent,
-  applyKiroProjectMcp,
-} from "./kiro/settings.js";
+import { applyKiroOmaHooksAgent } from "./kiro/settings.js";
 
 /**
  * Every writer that merges into a user/vendor-owned config must leave a file
@@ -44,27 +36,23 @@ describe("config writers leave unparseable files untouched", () => {
     return () => readFileSync(path, "utf-8");
   }
 
-  it.each(["mcp.json", "cli.json"])("kiro .kiro/settings/%s", (file) => {
+  it("kiro .kiro/settings/cli.json", () => {
     const broken = '{ "mcpServers": { "mine": ';
-    const read = seed(`.kiro/settings/${file}`, broken);
-    applyKiroProjectMcp(root);
+    const read = seed(".kiro/settings/cli.json", broken);
     applyKiroOmaHooksAgent(root);
     expect(read()).toBe(broken);
   });
 
-  it("grok .grok/config.toml", () => {
-    const broken = "[mcp_servers.mine\ncommand = 'x'\n";
-    const read = seed(".grok/config.toml", broken);
-    expect(needsGrokProjectMcpUpdate(root)).toBe(false);
-    applyGrokProjectMcp(root);
-    expect(read()).toBe(broken);
-  });
-
-  it("cursor .cursor/mcp.json", () => {
-    seed(".agents/mcp.json", '{ "mcpServers": {} }');
-    const broken = '{ "mcpServers": { "mine": { "command": ';
-    const read = seed(".cursor/mcp.json", broken);
-    applyCursorMcpConfig(root);
+  it.each([
+    ["kiro", ".kiro/settings/mcp.json", '{ "mcpServers": { "mine": '],
+    ["kiro", ".kiro/settings/cli.json", '{ "mcpServers": { "mine": '],
+    ["grok", ".grok/config.toml", "[mcp_servers.mine\ncommand = 'x'\n"],
+    ["cursor", ".cursor/mcp.json", '{ "mcpServers": { "mine": '],
+    ["kimi", ".kimi-code/mcp.json", '{ "mcpServers": { "mine": '],
+    ["claude", ".mcp.json", '{ "mcpServers": [] }'],
+  ])("%s MCP servers in %s", (vendor, path, broken) => {
+    const read = seed(path, broken);
+    expect(seedHostMcp(root, [vendor])).not.toContain(join(root, path));
     expect(read()).toBe(broken);
   });
 
@@ -83,13 +71,5 @@ describe("config writers leave unparseable files untouched", () => {
     const after = JSON.parse(readJsonc());
     expect(after.theme).toBe("x");
     expect(after.plugin).toContain("./plugins/oma/oma.ts");
-  });
-
-  it("kimi .kimi-code/mcp.json (project mode)", () => {
-    const broken = '{ "mcpServers": { "mine": ';
-    const read = seed(".kimi-code/mcp.json", broken);
-    const result = installKimiMcp(root);
-    expect(result.installed).toBe(false);
-    expect(read()).toBe(broken);
   });
 });

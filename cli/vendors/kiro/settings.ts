@@ -1,39 +1,12 @@
 import { existsSync, readFileSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
-import { serenaTransportMode } from "../../utils/config.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import {
-  hasPinnedLocalSerenaBridge,
-  hasSerenaDashboardOpenDisabled,
-  hasStaleSerenaTransport,
-  RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  type SerenaMcpEntry,
-  serenaMcpEntry,
-  withSerenaDashboardOpenDisabled,
-} from "../serena.js";
-
 export const KIRO_PROJECT_SETTINGS_PATH = ".kiro/settings/cli.json";
-export const KIRO_PROJECT_MCP_PATH = ".kiro/settings/mcp.json";
 export const KIRO_PROJECT_OMA_HOOKS_AGENT_PATH = ".kiro/agents/oma-hooks.json";
-export const KIRO_GLOBAL_SETTINGS_PATH = join(
-  homedir(),
-  ".kiro",
-  "settings",
-  "cli.json",
-);
-
-export const RECOMMENDED_KIRO_MCP = {
-  "chrome-devtools": RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  get serena(): SerenaMcpEntry {
-    return serenaMcpEntry("ide", serenaTransportMode());
-  },
-};
-
 export const OMA_KIRO_HOOKS_AGENT_NAME = "oma-hooks";
 
 /**
@@ -112,104 +85,6 @@ function writeJson(path: string, data: JsonRecord): void {
   safeWriteJson(path, data);
 }
 
-/**
- * Kiro's `cli.json` and `mcp.json` are user-owned. Null when the file exists
- * but does not parse: callers skip their write instead of rewriting the file
- * from `{}`.
- */
-function readUserSettings(path: string): JsonRecord | null {
-  return readJsonMergeBaseOrWarn(path);
-}
-
-const kiroServers = (settings: JsonRecord | null): JsonRecord =>
-  isRecord(settings?.mcpServers) ? settings.mcpServers : {};
-
-/**
- * OMA's servers that earlier releases wrote to `cli.json`. Kiro reads MCP
- * servers only from `mcp.json` (kiro.dev/docs/mcp/configuration), so they
- * never loaded from there.
- */
-function misplacedKiroServers(cwd: string): JsonRecord {
-  const servers = kiroServers(
-    readUserSettings(join(cwd, KIRO_PROJECT_SETTINGS_PATH)),
-  );
-  return Object.fromEntries(
-    ["chrome-devtools", "serena"]
-      .filter((name) => servers[name] !== undefined)
-      .map((name) => [name, servers[name]]),
-  );
-}
-
-/**
- * Returns true if Kiro's `mcp.json` needs OMA's MCP entries added or repaired,
- * or `cli.json` still holds them.
- */
-export function needsKiroMcpUpdate(cwd: string): boolean {
-  const settings = readUserSettings(join(cwd, KIRO_PROJECT_MCP_PATH));
-  if (!settings) return false;
-  if (Object.keys(misplacedKiroServers(cwd)).length > 0) return true;
-  const mcp = kiroServers(settings);
-  const chromeDevtools = isRecord(mcp["chrome-devtools"])
-    ? mcp["chrome-devtools"]
-    : {};
-  const serena = isRecord(mcp.serena) ? mcp.serena : {};
-  if (
-    !(
-      typeof chromeDevtools.command === "string" ||
-      typeof chromeDevtools.url === "string"
-    )
-  ) {
-    return true;
-  }
-  if (hasStaleSerenaTransport(serena, serenaTransportMode())) return true;
-  return !(
-    (typeof serena.command === "string" || typeof serena.url === "string") &&
-    hasSerenaDashboardOpenDisabled(serena)
-  );
-}
-
-/**
- * Writes OMA's MCP entries into `.kiro/settings/mcp.json`, moving the ones an
- * earlier release left in `cli.json`. Other servers in either file stay.
- */
-export function applyKiroProjectMcp(cwd: string): void {
-  if (!needsKiroMcpUpdate(cwd)) return;
-
-  const path = join(cwd, KIRO_PROJECT_MCP_PATH);
-  const settings = readUserSettings(path);
-  if (!settings) return;
-  const misplaced = misplacedKiroServers(cwd);
-  const currentMcp = { ...misplaced, ...kiroServers(settings) };
-  const currentSerena = isRecord(currentMcp.serena) ? currentMcp.serena : {};
-
-  writeJson(path, {
-    ...settings,
-    mcpServers: {
-      ...currentMcp,
-      "chrome-devtools":
-        currentMcp["chrome-devtools"] ??
-        RECOMMENDED_KIRO_MCP["chrome-devtools"],
-      serena: withSerenaDashboardOpenDisabled({
-        ...currentSerena,
-        ...RECOMMENDED_KIRO_MCP.serena,
-        ...(hasPinnedLocalSerenaBridge(currentSerena) &&
-        currentSerena.env !== undefined
-          ? { env: currentSerena.env }
-          : {}),
-      }),
-    },
-  });
-
-  if (Object.keys(misplaced).length === 0) return;
-  const cliPath = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
-  const cliSettings = readUserSettings(cliPath);
-  if (!cliSettings) return;
-  const kept = kiroServers(cliSettings);
-  for (const name of Object.keys(misplaced)) delete kept[name];
-  if (Object.keys(kept).length === 0) delete cliSettings.mcpServers;
-  writeJson(cliPath, cliSettings);
-}
-
 function kiroOmaHooksAgent(cwd: string) {
   if (safeGetInstallMode() !== "global") return OMA_KIRO_HOOKS_AGENT;
   const wrapper = shellQuote(join(cwd, ".kiro", "hooks", "oma-hook.sh"));
@@ -247,7 +122,7 @@ export function applyKiroOmaHooksAgent(cwd: string): void {
   }
 
   const settingsPath = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
-  const settings = readUserSettings(settingsPath);
+  const settings = readJsonMergeBaseOrWarn(settingsPath);
   if (!settings) return;
   let changed = false;
 

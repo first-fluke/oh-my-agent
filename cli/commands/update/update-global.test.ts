@@ -82,7 +82,6 @@ const tarballState = vi.hoisted(() => ({
 
 const linkState = vi.hoisted(() => ({
   link: vi.fn(() => ({
-    symlinksCreated: [],
     mergedDocs: [],
     agyInstalled: false,
     agySkipReason: undefined,
@@ -282,6 +281,10 @@ vi.mock("../../utils/install-lock.js", () => lockState);
 vi.mock("../../utils/config.js", () => configState);
 vi.mock("../../utils/i18n.js", () => ({
   t: vi.fn((key: string) => key),
+}));
+// Reads the configs in HOME; covered by provider-mcp.test.ts.
+vi.mock("../../platform/provider-mcp.js", () => ({
+  syncProviderMcp: vi.fn(() => []),
 }));
 vi.mock("../link/run.js", () => linkState);
 vi.mock("../migrations/index.js", () => migrationsState);

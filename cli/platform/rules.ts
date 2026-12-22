@@ -14,8 +14,8 @@ import {
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import {
-  DOC_VENDOR_ORDER,
-  getVendorDescriptor,
+  VENDOR_DESCRIPTORS,
+  vendorDescriptor,
 } from "../vendors/descriptors.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { createSearchProviderRegistry } from "./search-providers.js";
@@ -179,27 +179,11 @@ const OMA_END = "<!-- OMA:END -->";
 
 /** The doc a vendor's OMA block is merged into, if it has one. */
 export function vendorDocFile(vendor: string): string | undefined {
-  return getVendorDescriptor(vendor)?.docs.targetFile;
+  return vendorDescriptor(vendor).subagents ? "AGENTS.md" : undefined;
 }
 
 function vendorSpawnInstruction(vendor: string): string {
-  return (
-    getVendorDescriptor(vendor)?.docs.subagentSpawnInstruction ??
-    "`oma agent spawn`"
-  );
-}
-
-/**
- * Order vendors by `DOC_VENDOR_ORDER` from the unified vendor descriptor
- * registry, so a doc shared by several vendors renders identically no matter
- * which vendor triggered the merge (`oma link` vs `oma link cursor`). Unknown
- * vendors or vendors without a managed doc target are dropped.
- */
-function orderedDocVendors(vendors: readonly string[]): string[] {
-  const order: readonly string[] = DOC_VENDOR_ORDER;
-  return Array.from(new Set(vendors))
-    .filter((v) => Boolean(vendorDocFile(v)))
-    .sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  return vendorDescriptor(vendor).subagents ?? "`oma agent spawn`";
 }
 
 /**
@@ -345,13 +329,11 @@ export function mergeRulesIndexForVendor(
   const fileName = vendorDocFile(vendor);
   if (!fileName) return false;
 
-  // Co-vendors that write a different doc are irrelevant here; the ones sharing
-  // this file must stay described in it, or linking a single vendor silently
-  // replaces the others' subagent instructions.
-  const vendors = orderedDocVendors([
-    vendor,
-    ...coVendors.filter((v) => vendorDocFile(v) === fileName),
-  ]);
+  // Every vendor that reads this file stays described in it, in table order,
+  // whichever one triggered the merge (`oma link` or `oma link cursor`).
+  const vendors = Object.keys(VENDOR_DESCRIPTORS).filter(
+    (v) => vendorDocFile(v) && [vendor, ...coVendors].includes(v),
+  );
 
   const rules = readRules(sourceDir);
   let block = buildVendorBlock(

@@ -25,7 +25,6 @@ vi.mock("node:os", async (original) => ({
 vi.mock("../internal/vendor-settings.js", () => ({
   syncVendorSettings: () => ({ agyInstalled: false, hostTrust: {} }),
 }));
-vi.mock("../../../vendors/limits.js", () => ({ syncVendorLimits: () => [] }));
 
 let scratch: string;
 let root: string;
