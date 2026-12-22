@@ -6,81 +6,76 @@
  * the package metadata, agent listing, rule parsing, and MCP conversion are
  * collected here once and each emitter only decides the host-specific shape.
  */
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
+import { safeReadJson } from "../../utils/safe-json.js";
+import { isRecord } from "../../utils/type-guards.js";
+import { DOMAIN_PRESETS } from "../domain-presets.js";
+import { listMarkdownFiles } from "./files.js";
+import {
+  REPOSITORY_URL,
+  type readPackageMetadata,
+} from "./package-metadata.js";
+import type { McpConversion } from "./types.js";
 
-/** Stable public identity shared with the Claude marketplace and Agent Plugins package. */
-export const NATIVE_PLUGIN_NAME = "oma";
-export const NATIVE_MARKETPLACE_NAME = "oh-my-agent";
-export const REPOSITORY_URL = "https://github.com/first-fluke/oh-my-agent";
-export const HOMEPAGE_URL = "https://firstfluke.com/oh-my-agent";
-export const DEFAULT_AUTHOR_NAME = "First Fluke";
+/** Stable public identity shared by the marketplaces and the Agent Plugins package. */
+export const PLUGIN_NAME = "oma";
+export const MARKETPLACE_NAME = "oh-my-agent";
 
 // Agent and rule definitions come from the tracked `.agents/` SSOT, never
-// from the gitignored per-machine `.claude/` projection (see claude-plugin.ts).
+// from the gitignored per-machine `.claude/` projection: sourcing the latter
+// made the emitted manifest differ between a dev machine and a CI checkout.
 export const AGENTS_DIR = ".agents/agents";
 export const RULES_DIR = ".agents/rules";
-const MCP_SOURCE = ".agents/mcp.json";
 
-export interface PackageMetadata {
-  description: string;
-  version: string;
-  homepage: string;
-  license: string;
-  keywords: string[];
-  author: { name: string; email?: string; url?: string };
-}
+type Metadata = ReturnType<typeof readPackageMetadata>;
 
-interface PackageJsonShape {
-  description?: string;
-  version?: string;
-  homepage?: string;
-  license?: string;
-  keywords?: string[];
-  author?: { name?: string; email?: string; url?: string } | string;
-}
-
-const DEFAULT_KEYWORDS = ["multi-agent", "orchestrator", "skills", "workflows"];
-
-/** Normalized package.json metadata with the defaults every host manifest shares. */
-export function readPackageMetadata(repoRoot: string): PackageMetadata {
-  const pkgPath = join(repoRoot, "package.json");
-  const pkg: PackageJsonShape = existsSync(pkgPath)
-    ? (JSON.parse(readFileSync(pkgPath, "utf-8")) as PackageJsonShape)
-    : {};
-  const author =
-    typeof pkg.author === "string"
-      ? { name: pkg.author }
-      : {
-          name: pkg.author?.name ?? DEFAULT_AUTHOR_NAME,
-          ...(pkg.author?.email ? { email: pkg.author.email } : {}),
-          ...(pkg.author?.url ? { url: pkg.author.url } : {}),
-        };
-  // "pi-package" is Pi's discovery marker on the workspace root, not a tag.
-  const keywords = (pkg.keywords ?? []).filter((k) => k !== "pi-package");
+/** Leading manifest fields every Claude-compatible plugin.json shares. */
+export function pluginIdentity(pkg: Metadata) {
   return {
-    // The workspace package.json carries no description; the Cursor manifest's
-    // sentence is the canonical listing copy for the native-manifest hosts.
-    description:
-      pkg.description ??
-      "Portable, vendor-agnostic agent harness for project-specific skills, workflows, and agent teams aligned with your codebase, conventions, and engineering standards.",
-    version: pkg.version ?? "0.0.0",
-    homepage: pkg.homepage ?? HOMEPAGE_URL,
-    license: pkg.license ?? "MIT",
-    keywords: keywords.length > 0 ? keywords : DEFAULT_KEYWORDS,
-    author,
+    name: PLUGIN_NAME,
+    version: pkg.version,
+    description: pkg.description,
+    author: pkg.author,
+    homepage: pkg.homepage,
+    repository: REPOSITORY_URL,
+    license: pkg.license,
   };
+}
+
+/** Catalog entries: the repository root as `oma`, then one per domain package. */
+export function marketplaceEntries(pkg: Metadata) {
+  return [
+    {
+      name: PLUGIN_NAME,
+      description: pkg.description,
+      category: "development",
+      path: "./",
+      keywords: pkg.keywords,
+      tags: ["skills", "agents", "workflows"],
+    },
+    ...Object.entries(DOMAIN_PRESETS).map(([domain, preset]) => ({
+      name: `${PLUGIN_NAME}-${domain}`,
+      description: preset.description,
+      category: domain,
+      path: `./.claude-plugin/domains/${domain}`,
+      keywords: [domain, ...preset.skills],
+      tags: ["skills", "agents", domain],
+    })),
+  ];
 }
 
 /** Sorted `<name>.md` agent files directly under `.agents/agents/` (variants/ excluded). */
 export function listAgentFiles(repoRoot: string): string[] {
-  const dir = join(repoRoot, AGENTS_DIR);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => entry.name)
-    .sort();
+  return listMarkdownFiles(join(repoRoot, AGENTS_DIR));
+}
+
+/** Whitespace-collapsed `description:` of a definition, or "". */
+export function descriptionOf(frontmatter: Record<string, unknown>): string {
+  return typeof frontmatter.description === "string"
+    ? frontmatter.description.replace(/\s+/g, " ").trim()
+    : "";
 }
 
 export interface ParsedAgent {
@@ -106,10 +101,7 @@ export function readAgents(repoRoot: string): ParsedAgent[] {
     return {
       id,
       name: typeof frontmatter.name === "string" ? frontmatter.name : id,
-      description:
-        typeof frontmatter.description === "string"
-          ? frontmatter.description.replace(/\s+/g, " ").trim()
-          : "",
+      description: descriptionOf(frontmatter),
       skills,
       body: body.trim(),
     };
@@ -164,139 +156,102 @@ export function splitGlobList(value: string): string[] {
 /** Parse every SSOT rule (`.agents/rules/*.md`). */
 export function readRules(repoRoot: string): ParsedRule[] {
   const dir = join(repoRoot, RULES_DIR);
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
-    .map((entry) => entry.name)
-    .sort()
-    .map((file) => {
-      const { frontmatter, body } = parseFrontmatter(
-        readFileSync(join(dir, file), "utf-8"),
-      );
-      const rawGlobs = frontmatter.globs;
-      const globList = Array.isArray(rawGlobs)
-        ? rawGlobs.filter((g): g is string => typeof g === "string")
-        : typeof rawGlobs === "string"
-          ? splitGlobList(rawGlobs)
-          : [];
-      return {
-        id: file.replace(/\.md$/, ""),
-        description:
-          typeof frontmatter.description === "string"
-            ? frontmatter.description.replace(/\s+/g, " ").trim()
-            : "",
-        globs: globList
-          .map((g) => g.trim())
-          .filter(Boolean)
-          .flatMap(expandGlobBraces),
-        alwaysApply: frontmatter.alwaysApply === true,
-        body: body.trim(),
-      };
-    });
+  return listMarkdownFiles(dir).map((file) => {
+    const { frontmatter, body } = parseFrontmatter(
+      readFileSync(join(dir, file), "utf-8"),
+    );
+    const rawGlobs = frontmatter.globs;
+    const globList = Array.isArray(rawGlobs)
+      ? rawGlobs.filter((g): g is string => typeof g === "string")
+      : typeof rawGlobs === "string"
+        ? splitGlobList(rawGlobs)
+        : [];
+    return {
+      id: file.replace(/\.md$/, ""),
+      description: descriptionOf(frontmatter),
+      globs: globList
+        .map((g) => g.trim())
+        .filter(Boolean)
+        .flatMap(expandGlobBraces),
+      alwaysApply: frontmatter.alwaysApply === true,
+      body: body.trim(),
+    };
+  });
 }
 
-export type ClaudeStyleMcpServer = Record<string, unknown>;
+const LOOPBACK_HOSTS = ["localhost", "127.0.0.1", "[::1]"];
 
-export interface ClaudeStyleMcpConversion {
-  mcpServers: Record<string, ClaudeStyleMcpServer>;
-  servers: string[];
-  skipped: Array<{ server: string; reason: string }>;
+/** One SSOT server in the host's shape, or the reason it is skipped. */
+function convertMcpServer(
+  entry: unknown,
+  portable: boolean,
+): Record<string, unknown> | string {
+  if (!isRecord(entry)) return "entry is not an object";
+  if (typeof entry.command === "string") {
+    if (/\s/.test(entry.command))
+      return "stdio command must be a single executable token";
+    return {
+      ...(portable ? { type: "stdio" } : {}),
+      command: entry.command,
+      ...(Array.isArray(entry.args) ? { args: entry.args } : {}),
+      ...(isRecord(entry.env) ? { env: entry.env } : {}),
+      ...(typeof entry.cwd === "string" ? { cwd: entry.cwd } : {}),
+    };
+  }
+  if (typeof entry.url !== "string")
+    return "entry has neither a stdio command nor a remote url";
+  if (!URL.canParse(entry.url)) return `invalid url "${entry.url}"`;
+  const { protocol, hostname } = new URL(entry.url);
+  if (protocol !== "https:" && protocol !== "http:")
+    return `unsupported url scheme "${protocol}"`;
+  if (portable && protocol === "http:" && !LOOPBACK_HOSTS.includes(hostname))
+    return "plain http is only allowed for loopback hosts";
+  const http = portable ? "streamable-http" : "http";
+  return {
+    type: entry.type === "sse" ? "sse" : http,
+    url: entry.url,
+    ...(isRecord(entry.headers) ? { headers: entry.headers } : {}),
+  };
 }
 
 /**
  * Convert the SSOT `.agents/mcp.json` (superset format) into the plain
- * Claude-style `mcpServers` object the native-manifest hosts read: stdio
- * servers keep `command`/`args`/`env`/`cwd`, remote servers keep
- * `type: "http" | "sse"`, `url`, and `headers`. oma-only keys
- * (`available_tools`, `memoryConfig`, `toolGroups`) never leak through
- * because fields are copied allowlist-style. Returns undefined when the SSOT
- * has no mcp.json.
+ * Claude-style `mcpServers` object, or with `portable` into the closed Agent
+ * Plugins 1.0 variant (explicit transport types, plain http only on loopback).
+ * Fields are copied allowlist-style, so oma-only keys (`available_tools`,
+ * `memoryConfig`, `toolGroups`) never leak. Invalid entries are skipped, not
+ * fatal. Returns undefined when the SSOT has no mcp.json.
  */
-export function buildClaudeStyleMcpServers(
+export function buildMcpServers(
   repoRoot: string,
-): ClaudeStyleMcpConversion | undefined {
-  const sourcePath = join(repoRoot, MCP_SOURCE);
+  { portable = false } = {},
+): McpConversion | undefined {
+  const sourcePath = join(repoRoot, ".agents/mcp.json");
   if (!existsSync(sourcePath)) return undefined;
-  const conversion: ClaudeStyleMcpConversion = {
+  const conversion: McpConversion = {
     mcpServers: {},
     servers: [],
     skipped: [],
   };
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(readFileSync(sourcePath, "utf-8"));
-  } catch {
-    return conversion;
-  }
-  const sourceServers =
-    parsed && typeof parsed === "object"
-      ? (parsed as Record<string, unknown>).mcpServers
-      : undefined;
-  if (!sourceServers || typeof sourceServers !== "object") return conversion;
-
-  for (const [name, raw] of Object.entries(sourceServers)) {
-    if (!raw || typeof raw !== "object") {
-      conversion.skipped.push({
-        server: name,
-        reason: "entry is not an object",
-      });
-      continue;
-    }
-    const entry = raw as Record<string, unknown>;
-    if (typeof entry.command === "string") {
-      if (/\s/.test(entry.command)) {
-        conversion.skipped.push({
-          server: name,
-          reason: "stdio command must be a single executable token",
-        });
-        continue;
-      }
-      const server: ClaudeStyleMcpServer = { command: entry.command };
-      if (Array.isArray(entry.args)) server.args = entry.args;
-      if (entry.env && typeof entry.env === "object") server.env = entry.env;
-      if (typeof entry.cwd === "string") server.cwd = entry.cwd;
+  const source = safeReadJson<{ mcpServers?: unknown }>(sourcePath);
+  if (!isRecord(source?.mcpServers)) return conversion;
+  for (const [name, entry] of Object.entries(source.mcpServers)) {
+    const server = convertMcpServer(entry, portable);
+    if (typeof server === "string") {
+      conversion.skipped.push({ server: name, reason: server });
+    } else {
       conversion.mcpServers[name] = server;
       conversion.servers.push(name);
-      continue;
     }
-    if (typeof entry.url === "string") {
-      let url: URL;
-      try {
-        url = new URL(entry.url);
-      } catch {
-        conversion.skipped.push({
-          server: name,
-          reason: `invalid url "${entry.url}"`,
-        });
-        continue;
-      }
-      if (url.protocol !== "https:" && url.protocol !== "http:") {
-        conversion.skipped.push({
-          server: name,
-          reason: `unsupported url scheme "${url.protocol}"`,
-        });
-        continue;
-      }
-      const server: ClaudeStyleMcpServer = {
-        type: entry.type === "sse" ? "sse" : "http",
-        url: entry.url,
-      };
-      if (entry.headers && typeof entry.headers === "object") {
-        server.headers = entry.headers;
-      }
-      conversion.mcpServers[name] = server;
-      conversion.servers.push(name);
-      continue;
-    }
-    conversion.skipped.push({
-      server: name,
-      reason: "entry has neither a stdio command nor a remote url",
-    });
   }
   return conversion;
 }
 
-/** Serialize a manifest with the repo's two-space style and trailing newline. */
-export function serializeJson(value: unknown): string {
-  return `${JSON.stringify(value, null, 2)}\n`;
+/** Conversion outcome for the emit report; `emitted` is false without an mcp.json. */
+export function mcpReport(mcp: McpConversion | undefined) {
+  return {
+    emitted: mcp !== undefined,
+    servers: mcp?.servers ?? [],
+    skipped: mcp?.skipped ?? [],
+  };
 }

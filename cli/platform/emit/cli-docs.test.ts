@@ -88,7 +88,6 @@ describe("emitCliDocs", () => {
 
     const report = emitCliDocs(repoRoot, outDir);
 
-    expect(report.target).toBe("cli-docs");
     expect(report.files).toHaveLength(1);
     const codex = report.files.find((f) => f.vendor === "codex");
     expect(codex?.changed).toBe(true);

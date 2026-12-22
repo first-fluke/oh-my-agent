@@ -10,13 +10,8 @@ const defaultRepoRoot = resolve(scriptDir, "..", "..");
 export const START_MARKER = "<!-- oma:generated skill-catalog:start -->";
 export const END_MARKER = "<!-- oma:generated skill-catalog:end -->";
 
-const SOURCE_DOC = join("web", "docs", "core-concepts", "agents.md");
-const LOCALE_DOC = join(
-  "docusaurus-plugin-content-docs",
-  "current",
-  "core-concepts",
-  "agents.md",
-);
+const DOC = join("core-concepts", "agents.md");
+const LOCALE_DOCS = join("docusaurus-plugin-content-docs", "current");
 
 // SKILL.md frontmatter is YAML: descriptions are usually quoted scalars, but
 // some use folded (`>`) blocks, so a real YAML parser keeps both readable.
@@ -70,31 +65,32 @@ export function renderCatalog(skills) {
 
 // Replaces only the text between the markers. Returns null when either marker
 // is missing or they are out of order, so callers can skip or fail explicitly.
-export function replaceGeneratedBlock(document, block) {
-  const start = document.indexOf(START_MARKER);
-  const end = document.indexOf(END_MARKER);
+export function replaceMarkedBlock(document, startMarker, endMarker, block) {
+  const start = document.indexOf(startMarker);
+  const end = document.indexOf(endMarker);
   if (start === -1 || end === -1 || end < start) return null;
-  const before = document.slice(0, start + START_MARKER.length);
-  const after = document.slice(end);
-  return `${before}\n${block}\n${after}`;
+  const before = document.slice(0, start + startMarker.length);
+  return `${before}\n${block}\n${document.slice(end)}`;
+}
+
+// The translated copies of a page under web/docs/, sorted by locale.
+export function localeCopies(repoRoot, doc) {
+  const i18nDir = join(repoRoot, "web", "i18n");
+  if (!existsSync(i18nDir)) return [];
+  return readdirSync(i18nDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => join(i18nDir, entry.name, LOCALE_DOCS, doc))
+    .filter((path) => existsSync(path))
+    .sort();
 }
 
 // The English page must carry the markers. A locale copy is updated only when
 // it already contains both markers (translation adds them later).
-export function catalogTargets(repoRoot) {
-  const targets = [{ path: join(repoRoot, SOURCE_DOC), required: true }];
-  const i18nDir = join(repoRoot, "web", "i18n");
-  if (existsSync(i18nDir)) {
-    const locales = readdirSync(i18nDir, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
-      .sort();
-    for (const locale of locales) {
-      const path = join(i18nDir, locale, LOCALE_DOC);
-      if (existsSync(path)) targets.push({ path, required: false });
-    }
-  }
-  return targets;
+function catalogTargets(repoRoot) {
+  return [
+    { path: join(repoRoot, "web", "docs", DOC), required: true },
+    ...localeCopies(repoRoot, DOC).map((path) => ({ path, required: false })),
+  ];
 }
 
 export function syncSkillCatalog({
@@ -113,7 +109,7 @@ export function syncSkillCatalog({
   for (const target of catalogTargets(repoRoot)) {
     const rel = relative(repoRoot, target.path);
     const current = readFileSync(target.path, "utf-8");
-    const next = replaceGeneratedBlock(current, block);
+    const next = replaceMarkedBlock(current, START_MARKER, END_MARKER, block);
     if (next === null) {
       if (target.required) result.missing.push(rel);
       continue;

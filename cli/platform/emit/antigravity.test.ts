@@ -189,7 +189,6 @@ describe("emitAntigravityPlugin", () => {
   it("emits a self-contained package with skills, agents, rules, and mcp_config", () => {
     outDir = mkdtempSync(path.join(tmpdir(), "oma-emit-agy-"));
     const report = emitAntigravityPlugin(FIXTURES_REPO, outDir);
-    expect(report.target).toBe("antigravity-plugin");
     expect(report.skills).toHaveLength(4);
     expect(report.agents).toEqual(["fixture-agent"]);
     expect(report.rules).toEqual(["fixture-rule"]);

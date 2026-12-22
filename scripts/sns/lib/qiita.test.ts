@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSyncReviewPrompt,
+  buildReviewPrompt,
   buildTranslatePrompt,
-  buildWeeklyJapanesePrompt,
-} from "./qiita.ts";
-import type { EnglishDraft, JapaneseDraft } from "./types.ts";
+  buildWeeklyPrompt,
+  QIITA,
+} from "./articles.ts";
+import type { ArticleDraft, EnglishDraft } from "./types.ts";
 
 const english: EnglishDraft = {
   title: "oh-my-agent: failed runs now turn into skill regression tests",
@@ -13,7 +14,7 @@ const english: EnglishDraft = {
   source_url: "https://dev.to/x/article",
 };
 
-const draft: JapaneseDraft = {
+const draft: ArticleDraft = {
   title: "oh-my-agent: 失敗した実行をスキルの回帰テストに変える",
   body: "# 本文",
   tags: ["AI"],
@@ -27,14 +28,14 @@ const draft: JapaneseDraft = {
 // version number that the source title never claimed.
 describe("Qiita sync prompts constrain the title", () => {
   it("makes the translator keep the source title's claim", () => {
-    const prompt = buildTranslatePrompt("SOUL", english);
+    const prompt = buildTranslatePrompt(QIITA, "SOUL", english);
     expect(prompt).toContain(english.title);
     expect(prompt).toContain("faithful translation of the source title");
     expect(prompt).toContain("version numbers");
   });
 
   it("stops the reviewer from reintroducing title drift", () => {
-    const prompt = buildSyncReviewPrompt("REVIEW", "SOUL", english, draft);
+    const prompt = buildReviewPrompt(QIITA, "REVIEW", "SOUL", english, draft);
     expect(prompt).toContain(english.title);
     expect(prompt).toContain(
       "faithful translation of the English source title",
@@ -45,7 +46,7 @@ describe("Qiita sync prompts constrain the title", () => {
   it("leaves the weekly prompt free to write an original title", () => {
     // The weekly path drafts from git context, so there is no source title to
     // stay faithful to and the rule must not leak into it.
-    const prompt = buildWeeklyJapanesePrompt("SOUL", "commits");
+    const prompt = buildWeeklyPrompt("SOUL", "commits");
     expect(prompt).not.toContain("faithful translation");
   });
 });

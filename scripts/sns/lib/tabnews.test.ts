@@ -1,19 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
-  buildSyncReviewPrompt,
+  buildReviewPrompt,
   buildTranslatePrompt,
-  parsePortugueseDraft,
-} from "./tabnews.ts";
-import type { EnglishDraft, PortugueseDraft } from "./types.ts";
+  parseArticleDraft,
+  TABNEWS,
+} from "./articles.ts";
+import type { ArticleDraft, EnglishDraft } from "./types.ts";
 
-describe("parsePortugueseDraft", () => {
+describe("parseArticleDraft without tags", () => {
   it("parses a valid draft (no tags field)", () => {
     const raw = JSON.stringify({
       title: "Titulo",
       body: "corpo",
       source_url: "https://dev.to/x",
     });
-    expect(parsePortugueseDraft(raw)).toEqual({
+    expect(parseArticleDraft(TABNEWS, raw)).toEqual({
       title: "Titulo",
       body: "corpo",
       source_url: "https://dev.to/x",
@@ -27,13 +28,13 @@ describe("parsePortugueseDraft", () => {
       source_url: "https://dev.to/x",
       tags: ["ai"],
     });
-    const parsed = parsePortugueseDraft(raw);
+    const parsed = parseArticleDraft(TABNEWS, raw);
     expect("tags" in parsed).toBe(false);
   });
 
   it("returns a skip payload when the agent skips", () => {
     const raw = JSON.stringify({ skip: true, reason: "empty article" });
-    expect(parsePortugueseDraft(raw)).toEqual({
+    expect(parseArticleDraft(TABNEWS, raw)).toEqual({
       skip: true,
       reason: "empty article",
     });
@@ -41,7 +42,9 @@ describe("parsePortugueseDraft", () => {
 
   it("throws when required fields are missing", () => {
     const raw = JSON.stringify({ title: "Titulo", body: "corpo" });
-    expect(() => parsePortugueseDraft(raw)).toThrow(/missing required fields/);
+    expect(() => parseArticleDraft(TABNEWS, raw)).toThrow(
+      /missing required fields/,
+    );
   });
 });
 
@@ -52,7 +55,7 @@ const english: EnglishDraft = {
   source_url: "https://dev.to/x/article",
 };
 
-const draft: PortugueseDraft = {
+const draft: ArticleDraft = {
   title: "oh-my-agent: runs que falham viram testes de regressao",
   body: "# Corpo",
   source_url: "https://dev.to/x/article",
@@ -63,14 +66,14 @@ const draft: PortugueseDraft = {
 // number to the Japanese title alone).
 describe("TabNews sync prompts constrain the title", () => {
   it("makes the translator keep the source title's claim", () => {
-    const prompt = buildTranslatePrompt("SOUL", english);
+    const prompt = buildTranslatePrompt(TABNEWS, "SOUL", english);
     expect(prompt).toContain(english.title);
     expect(prompt).toContain("faithful translation of the source title");
     expect(prompt).toContain("version numbers");
   });
 
   it("stops the reviewer from reintroducing title drift", () => {
-    const prompt = buildSyncReviewPrompt("REVIEW", "SOUL", english, draft);
+    const prompt = buildReviewPrompt(TABNEWS, "REVIEW", "SOUL", english, draft);
     expect(prompt).toContain(english.title);
     expect(prompt).toContain(
       "faithful translation of the English source title",

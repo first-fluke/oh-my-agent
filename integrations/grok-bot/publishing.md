@@ -15,13 +15,8 @@ The existing [Cursor manifest](../../.cursor-plugin/plugin.json) exposes the
 portable OMA skills, the `oma-bootstrap` skill, specialist agents, rules and MCP
 definitions. No binary build is required to submit this public Git repository.
 
-Validate the checkout and print the public application fields:
-
-```bash
-node integrations/grok-bot/marketplace.mjs
-```
-
-Submit the prepared fields at [Cursor Marketplace](https://cursor.com/marketplace/publish).
+The application fields (name, description, repository, homepage, author and
+logo) are those of the Cursor manifest. Submit them at [Cursor Marketplace](https://cursor.com/marketplace/publish).
 Submission is an external publication action and requires the maintainer's
 approval. Cursor reviews the application; submission alone is not an installable
 listing. Do not invent a plugin ID or treat HTTP 200 as proof of publication.
@@ -29,16 +24,14 @@ Not-found marketplace pages can also return HTTP 200.
 
 ## Activate the link
 
-After approval, obtain OMA's actual `https://x.ai/bot/plugin/<id>` link and run:
+After approval, open OMA's actual `https://x.ai/bot/plugin/<id>` link. Check
+that the page names Oh My Agent, that First Fluke published it, and that it
+offers **Add to Grok Bot**. Then write the numeric ID and the time of the check
+into [the site's marketplace record](../../web/src/data/grok-bot-marketplace.json):
 
-```bash
-node integrations/grok-bot/marketplace.mjs --record-install-url 'https://x.ai/bot/plugin/ACTUAL_ID'
+```json
+{ "pluginId": "<id>", "verifiedAt": "<ISO 8601 time>" }
 ```
-
-The command must verify OMA's identity and the **Add to Grok Bot** action before
-writing [the site's marketplace record](../../web/src/data/grok-bot-marketplace.json).
-It refuses other plugins, not-found pages and non-native URLs. `ACTUAL_ID` above
-is a placeholder, not an installation link.
 
 Review and publish the recorded link with the site. The stable entry point is
 `https://firstfluke.com/oh-my-agent/grok-bot/`. Until a verified record exists,

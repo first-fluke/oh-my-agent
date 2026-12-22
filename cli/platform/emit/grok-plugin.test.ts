@@ -7,7 +7,7 @@ import {
   buildGrokManifest,
   buildGrokMarketplace,
   emitGrokPlugin,
-} from "./grok-plugin.js";
+} from "./native-plugins.js";
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");

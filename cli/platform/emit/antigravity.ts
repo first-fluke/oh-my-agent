@@ -17,25 +17,21 @@
  * `scripts/plugin-hook.sh` does not do; `oma install` provisions the native
  * Antigravity hook bridge (`.agents/hooks/variants/antigravity.json`) instead.
  */
-import { cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { serializeFrontmatter } from "../../utils/frontmatter.js";
-import { emitAgentSkills } from "./agent-skills.js";
+import { emitAgentSkills, skillReport } from "./agent-skills.js";
+import { copyIfPresent, writeJson, writePackageFile } from "./files.js";
 import {
-  buildClaudeStyleMcpServers,
-  HOMEPAGE_URL,
-  NATIVE_PLUGIN_NAME,
+  buildMcpServers,
+  mcpReport,
   type ParsedRule,
-  REPOSITORY_URL,
+  PLUGIN_NAME,
   readAgents,
-  readPackageMetadata,
   readRules,
-  serializeJson,
 } from "./native-manifest.js";
-import type { AntigravityEmitReport } from "./types.js";
+import { REPOSITORY_URL, readPackageMetadata } from "./package-metadata.js";
 
-/** Self-contained Antigravity install root (relative to the repo root). */
-export const ANTIGRAVITY_PLUGIN_DIR = "antigravity-plugin";
 export const ANTIGRAVITY_SCHEMA_URL =
   "https://antigravity.google/schemas/v1/plugin.json";
 const LOGO_SOURCE = "web/static/icons/ios/512.png";
@@ -61,7 +57,7 @@ export function buildAntigravityManifest(
   const pkg = readPackageMetadata(repoRoot);
   return {
     $schema: ANTIGRAVITY_SCHEMA_URL,
-    name: NATIVE_PLUGIN_NAME,
+    name: PLUGIN_NAME,
     displayName: "oh-my-agent",
     description: ANTIGRAVITY_DESCRIPTION,
     version: pkg.version,
@@ -71,7 +67,7 @@ export function buildAntigravityManifest(
       name: pkg.author.name,
       url: pkg.author.url ?? "https://github.com/first-fluke",
     },
-    homepage: pkg.homepage || HOMEPAGE_URL,
+    homepage: pkg.homepage,
     repository: REPOSITORY_URL,
     license: pkg.license,
     keywords: [...pkg.keywords, "antigravity"],
@@ -117,12 +113,8 @@ export function antigravityMcpServers(
 }
 
 /** Emit the Antigravity package under `outDir` (the package root itself). */
-export function emitAntigravityPlugin(
-  repoRoot: string,
-  outDir: string,
-): AntigravityEmitReport {
+export function emitAntigravityPlugin(repoRoot: string, outDir: string) {
   rmSync(outDir, { recursive: true, force: true });
-  mkdirSync(outDir, { recursive: true });
 
   // The host installs the package whole: shared references live once at
   // `skills/_shared/` rather than being bundled into every skill.
@@ -131,26 +123,21 @@ export function emitAntigravityPlugin(
   });
 
   const agents = readAgents(repoRoot);
-  if (agents.length > 0) mkdirSync(join(outDir, "agents"), { recursive: true });
-  for (const agent of agents) {
-    writeFileSync(
-      join(outDir, "agents", `${agent.id}.md`),
-      serializeFrontmatter(
-        { name: agent.name, description: agent.description },
-        agent.body,
-      ),
+  for (const { id, name, description, body } of agents) {
+    writePackageFile(
+      join(outDir, "agents", `${id}.md`),
+      serializeFrontmatter({ name, description }, body),
     );
   }
 
   const rules = readRules(repoRoot);
-  mkdirSync(join(outDir, "rules"), { recursive: true });
   for (const rule of rules) {
-    writeFileSync(
+    writePackageFile(
       join(outDir, "rules", `${rule.id}.md`),
       serializeFrontmatter(antigravityRuleFrontmatter(rule), rule.body),
     );
   }
-  writeFileSync(
+  writePackageFile(
     join(outDir, "rules", "AGENTS.md"),
     buildAlwaysOnRule(
       skills.map((s) => s.skill),
@@ -158,46 +145,30 @@ export function emitAntigravityPlugin(
     ),
   );
 
-  const mcp = buildClaudeStyleMcpServers(repoRoot);
+  const mcp = buildMcpServers(repoRoot);
   if (mcp) {
-    writeFileSync(
-      join(outDir, "mcp_config.json"),
-      serializeJson({ mcpServers: antigravityMcpServers(mcp.mcpServers) }),
-    );
+    writeJson(join(outDir, "mcp_config.json"), {
+      mcpServers: antigravityMcpServers(mcp.mcpServers),
+    });
   }
-
-  const logoSource = join(repoRoot, LOGO_SOURCE);
-  if (existsSync(logoSource)) {
-    mkdirSync(join(outDir, "assets"), { recursive: true });
-    cpSync(logoSource, join(outDir, LOGO_PATH));
-  }
-  if (existsSync(join(repoRoot, "LICENSE")))
-    cpSync(join(repoRoot, "LICENSE"), join(outDir, "LICENSE"));
 
   const manifest = buildAntigravityManifest(repoRoot);
-  if (!existsSync(logoSource)) delete manifest.logo;
-  const manifestPath = join(outDir, "plugin.json");
-  writeFileSync(manifestPath, serializeJson(manifest));
-  writeFileSync(
+  if (!copyIfPresent(join(repoRoot, LOGO_SOURCE), join(outDir, LOGO_PATH)))
+    delete manifest.logo;
+  copyIfPresent(join(repoRoot, "LICENSE"), join(outDir, "LICENSE"));
+  const manifestPath = writeJson(join(outDir, "plugin.json"), manifest);
+  writePackageFile(
     join(outDir, "README.md"),
     buildReadme(skills.length, agents.length, rules.length, mcp?.servers ?? []),
   );
 
-  const passCount = skills.filter((s) => s.validation.valid).length;
   return {
-    target: "antigravity-plugin",
     outDir,
     manifestPath,
-    skills,
-    passCount,
-    failCount: skills.length - passCount,
+    ...skillReport(skills),
     agents: agents.map((a) => a.id),
     rules: rules.map((r) => r.id),
-    mcp: {
-      emitted: mcp !== undefined,
-      servers: mcp?.servers ?? [],
-      skipped: mcp?.skipped ?? [],
-    },
+    mcp: mcpReport(mcp),
   };
 }
 

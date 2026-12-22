@@ -3,11 +3,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parseFrontmatter } from "../../utils/frontmatter.js";
-import {
-  buildKimiManifest,
-  emitKimiPlugin,
-  KIMI_NAME_RE,
-} from "./kimi-plugin.js";
+import { buildKimiManifest, emitKimiPlugin } from "./native-plugins.js";
+
+/** Kimi plugin id constraint. */
+const KIMI_NAME_RE = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+)*(@[A-Za-z0-9_-]+)?$/;
 
 const FIXTURES_REPO = path.resolve(import.meta.dirname, "__fixtures__", "repo");
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");

@@ -6,6 +6,16 @@ import {
   formatContextForPrompt,
 } from "../../utils/git-context.ts";
 import {
+  type ArticlePlatform,
+  buildReviewPrompt,
+  buildTranslatePrompt,
+  buildWeeklyPrompt,
+  QIITA,
+  readGuide,
+  runArticleAgent,
+  TABNEWS,
+} from "./articles.ts";
+import {
   announceLink,
   generateBlueskyAnnounce,
   prepareAnnouncePrompt,
@@ -22,29 +32,10 @@ import {
 import {
   ensureDraftDir,
   writeBlueskyDraft,
-  writeEnglishDraft,
-  writeJapaneseDraft,
-  writePortugueseDraft,
+  writeDraft,
   writePrompt,
 } from "./drafts.ts";
-import {
-  generateWeeklyJapanese,
-  prepareSyncReviewPrompt,
-  prepareTranslatePrompt,
-  prepareWeeklyJapanesePrompt,
-  prepareWeeklyReviewPrompt,
-  publishToQiita,
-  reviewJapaneseDraft,
-  translateToJapanese,
-} from "./qiita.ts";
-import {
-  prepareSyncReviewPrompt as prepareTabnewsReviewPrompt,
-  prepareTranslatePrompt as prepareTabnewsTranslatePrompt,
-  publishToTabnews,
-  reviewPortugueseDraft,
-  translateToPortuguese,
-} from "./tabnews.ts";
-import type { EnglishDraft, JapaneseDraft, PortugueseDraft } from "./types.ts";
+import type { ArticleDraft, EnglishDraft } from "./types.ts";
 
 export type SnsTarget = "devto" | "qiita" | "tabnews" | "bluesky";
 
@@ -131,119 +122,84 @@ function uploadMode(args: SnsArgs): string {
   return "draft (upload unpublished drafts)";
 }
 
-async function finalizeJapanese(
+/** Save the first draft, review it against its source, save and upload it. */
+async function finalizeArticle(
+  platform: ArticlePlatform,
   label: string,
-  draft: JapaneseDraft,
+  draft: ArticleDraft,
+  source: string | EnglishDraft,
   args: SnsArgs,
   outDir: string,
-  reviewPrompt?: string,
-): Promise<JapaneseDraft | null> {
-  const draftPaths = writeJapaneseDraft(outDir, `${label}-draft`, draft);
-  console.log(`[ja/qiita draft] ${draft.title}`);
-  console.log(`  md: ${draftPaths.mdPath}`);
+): Promise<void> {
+  const tag = `${platform.lang}/${platform.id}`;
+  const draftPath = writeDraft(outDir, `${label}-draft`, platform.lang, draft);
+  console.log(`[${tag} draft] ${draft.title}`);
+  console.log(`  md: ${draftPath}`);
 
-  let japanese = draft;
-  if (!args.skipReview && reviewPrompt) {
-    const reviewPromptPath = writePrompt(
-      outDir,
-      `${label}-review`,
-      reviewPrompt,
+  let final = draft;
+  if (!args.skipReview) {
+    const prompt = buildReviewPrompt(
+      platform,
+      readGuide(platform, "REVIEW.md"),
+      readGuide(platform, "SOUL.md"),
+      source,
+      draft,
     );
-    console.log(`  prompt (review): ${reviewPromptPath}`);
+    const promptPath = writePrompt(
+      outDir,
+      `${label}-${platform.promptPrefix}review`,
+      prompt,
+    );
+    console.log(`  prompt (review): ${promptPath}`);
     console.log(`Spawning reviewer (vendor=${args.vendor ?? "auto"})...`);
-    const reviewed = reviewJapaneseDraft(draft, args.vendor, reviewPrompt);
+    const reviewed = runArticleAgent(platform, "review", prompt, args.vendor);
     if ("skip" in reviewed) {
       console.log(
-        `[ja/qiita review] skipped: ${reviewed.reason}; using first-pass draft`,
+        `[${tag} review] skipped: ${reviewed.reason}; using first-pass draft`,
       );
     } else {
-      japanese = reviewed;
+      final = reviewed;
     }
   }
 
-  const jaPaths = writeJapaneseDraft(outDir, label, japanese);
-  console.log(`[ja/qiita final] ${japanese.title}`);
-  console.log(`  md: ${jaPaths.mdPath}`);
+  const finalPath = writeDraft(outDir, label, platform.lang, final);
+  console.log(`[${tag} final] ${final.title}`);
+  console.log(`  md: ${finalPath}`);
 
-  if (args.dryRun) return null;
-
-  if (args.targets.has("qiita")) {
-    const posted = await publishToQiita(japanese, args.force);
-    const where = args.force ? "published" : "saved as private draft";
-    console.log(`Qiita: ${where} (${posted.url})`);
-  }
-  return japanese;
+  const posted = await platform.publish(final, args.force);
+  const where = args.force ? "published" : platform.draftState;
+  console.log(
+    `${platform.name}: ${where} (${posted.url ?? `id=${posted.id}`})`,
+  );
 }
 
-async function finalizePortuguese(
-  label: string,
-  draft: PortugueseDraft,
-  args: SnsArgs,
-  outDir: string,
-  reviewPrompt?: string,
-): Promise<PortugueseDraft | null> {
-  const draftPaths = writePortugueseDraft(outDir, `${label}-draft`, draft);
-  console.log(`[pt/tabnews draft] ${draft.title}`);
-  console.log(`  md: ${draftPaths.mdPath}`);
-
-  let portuguese = draft;
-  if (!args.skipReview && reviewPrompt) {
-    const reviewPromptPath = writePrompt(
-      outDir,
-      `${label}-tabnews-review`,
-      reviewPrompt,
-    );
-    console.log(`  prompt (review): ${reviewPromptPath}`);
-    console.log(`Spawning reviewer (vendor=${args.vendor ?? "auto"})...`);
-    const reviewed = reviewPortugueseDraft(draft, args.vendor, reviewPrompt);
-    if ("skip" in reviewed) {
-      console.log(
-        `[pt/tabnews review] skipped: ${reviewed.reason}; using first-pass draft`,
-      );
-    } else {
-      portuguese = reviewed;
-    }
-  }
-
-  const ptPaths = writePortugueseDraft(outDir, label, portuguese);
-  console.log(`[pt/tabnews final] ${portuguese.title}`);
-  console.log(`  md: ${ptPaths.mdPath}`);
-
-  if (args.dryRun) return null;
-
-  const posted = await publishToTabnews(portuguese, args.force);
-  const where = args.force ? "published" : "saved as draft";
-  console.log(`TabNews: ${where} (${posted.url ?? `id=${posted.id}`})`);
-  return portuguese;
-}
-
-async function runSyncTabnews(
+async function runSyncArticle(
+  platform: ArticlePlatform,
   label: string,
   english: EnglishDraft,
   args: SnsArgs,
   outDir: string,
 ): Promise<void> {
-  const translatePrompt = prepareTabnewsTranslatePrompt(english);
-  const translatePromptPath = writePrompt(
-    outDir,
-    `${label}-tabnews-translate`,
-    translatePrompt,
+  const prompt = buildTranslatePrompt(
+    platform,
+    readGuide(platform, "SOUL.md"),
+    english,
   );
-  console.log(`  prompt (tabnews translate): ${translatePromptPath}`);
+  const kind = `${platform.promptPrefix}translate`;
+  const promptPath = writePrompt(outDir, `${label}-${kind}`, prompt);
+  console.log(`  prompt (${kind.replace("-", " ")}): ${promptPath}`);
 
   if (args.dryRun) return;
 
-  console.log(`Spawning pt-BR translator (vendor=${args.vendor ?? "auto"})...`);
-  const draft = translateToPortuguese(english, args.vendor, translatePrompt);
+  console.log(
+    `Spawning ${platform.translator} (vendor=${args.vendor ?? "auto"})...`,
+  );
+  const draft = runArticleAgent(platform, "translate", prompt, args.vendor);
   if ("skip" in draft) {
-    console.log(`[pt/tabnews] skipped: ${draft.reason}`);
+    console.log(`[${platform.lang}/${platform.id}] skipped: ${draft.reason}`);
     return;
   }
-
-  const reviewPrompt = args.skipReview
-    ? undefined
-    : prepareTabnewsReviewPrompt(english, draft);
-  await finalizePortuguese(label, draft, args, outDir, reviewPrompt);
+  await finalizeArticle(platform, label, draft, english, args, outDir);
 }
 
 async function runAnnounceBluesky(
@@ -302,9 +258,9 @@ async function runWeeklyDevto(
     return;
   }
 
-  const enPaths = writeEnglishDraft(outDir, "weekly", english);
+  const enPath = writeDraft(outDir, "weekly", "en", english);
   console.log(`[en/dev.to] ${english.title}`);
-  console.log(`  md: ${enPaths.mdPath}`);
+  console.log(`  md: ${enPath}`);
 
   const posted = await publishToDevto(english, args.force);
   const where = args.force ? "published" : "saved as draft";
@@ -319,24 +275,20 @@ async function runWeeklyQiita(
   args: SnsArgs,
   outDir: string,
   gitBlock: string,
-  jaPrompt: string,
 ): Promise<void> {
-  const jaPromptPath = writePrompt(outDir, "weekly-ja", jaPrompt);
-  console.log(`[ja/qiita] prompt: ${jaPromptPath}`);
+  const prompt = buildWeeklyPrompt(readGuide(QIITA, "SOUL.md"), gitBlock);
+  const promptPath = writePrompt(outDir, "weekly-ja", prompt);
+  console.log(`[ja/qiita] prompt: ${promptPath}`);
 
   if (args.dryRun) return;
 
   console.log(`Spawning Qiita author (vendor=${args.vendor ?? "auto"})...`);
-  const draft = generateWeeklyJapanese(args.since, args.vendor, jaPrompt);
+  const draft = runArticleAgent(QIITA, "author", prompt, args.vendor);
   if ("skip" in draft) {
     console.log(`[ja/qiita] skipped: ${draft.reason}`);
     return;
   }
-
-  const reviewPrompt = args.skipReview
-    ? undefined
-    : prepareWeeklyReviewPrompt(gitBlock, draft);
-  await finalizeJapanese("weekly", draft, args, outDir, reviewPrompt);
+  await finalizeArticle(QIITA, "weekly", draft, gitBlock, args, outDir);
 }
 
 async function runWeekly(args: SnsArgs, outDir: string): Promise<void> {
@@ -348,10 +300,7 @@ async function runWeekly(args: SnsArgs, outDir: string): Promise<void> {
   }
   const gitBlock = formatContextForPrompt(ctx);
 
-  const needEn = args.targets.has("devto");
-  const needJa = args.targets.has("qiita");
-
-  if (needEn) {
+  if (args.targets.has("devto")) {
     const enPrepared = prepareWeeklyEnglishPrompt(args.since);
     if ("skip" in enPrepared) {
       console.log(`[en/dev.to] skipped: ${enPrepared.reason}`);
@@ -360,47 +309,13 @@ async function runWeekly(args: SnsArgs, outDir: string): Promise<void> {
     }
   }
 
-  if (needJa) {
-    const jaPrepared = prepareWeeklyJapanesePrompt(args.since);
-    if ("skip" in jaPrepared) {
-      console.log(`[ja/qiita] skipped: ${jaPrepared.reason}`);
-    } else {
-      await runWeeklyQiita(args, outDir, gitBlock, jaPrepared.prompt);
-    }
+  if (args.targets.has("qiita")) {
+    await runWeeklyQiita(args, outDir, gitBlock);
   }
 
   if (args.dryRun) {
     console.log("[weekly] dry-run: prompts saved; skipping agents and upload");
   }
-}
-
-async function runSyncQiita(
-  label: string,
-  english: EnglishDraft,
-  args: SnsArgs,
-  outDir: string,
-): Promise<void> {
-  const translatePrompt = prepareTranslatePrompt(english);
-  const translatePromptPath = writePrompt(
-    outDir,
-    `${label}-translate`,
-    translatePrompt,
-  );
-  console.log(`  prompt (translate): ${translatePromptPath}`);
-
-  if (args.dryRun) return;
-
-  console.log(`Spawning translator (vendor=${args.vendor ?? "auto"})...`);
-  const draft = translateToJapanese(english, args.vendor, translatePrompt);
-  if ("skip" in draft) {
-    console.log(`[ja/qiita] skipped: ${draft.reason}`);
-    return;
-  }
-
-  const reviewPrompt = args.skipReview
-    ? undefined
-    : prepareSyncReviewPrompt(english, draft);
-  await finalizeJapanese(label, draft, args, outDir, reviewPrompt);
 }
 
 async function runSync(args: SnsArgs, outDir: string): Promise<void> {
@@ -417,14 +332,18 @@ async function runSync(args: SnsArgs, outDir: string): Promise<void> {
     console.log(`\nFetching dev.to article id=${summary.id}...`);
     const article = await fetchDevtoArticle(summary.id);
     const english = articleToEnglishDraft(article);
-    const enPaths = writeEnglishDraft(outDir, String(summary.id), english);
+    const enPath = writeDraft(outDir, String(summary.id), "en", english);
     console.log(`[en/dev.to source] ${english.title}`);
-    console.log(`  md: ${enPaths.mdPath}`);
-    if (args.targets.has("qiita")) {
-      await runSyncQiita(String(summary.id), english, args, outDir);
-    }
-    if (args.targets.has("tabnews")) {
-      await runSyncTabnews(String(summary.id), english, args, outDir);
+    console.log(`  md: ${enPath}`);
+    for (const platform of [QIITA, TABNEWS]) {
+      if (args.targets.has(platform.id))
+        await runSyncArticle(
+          platform,
+          String(summary.id),
+          english,
+          args,
+          outDir,
+        );
     }
     if (args.targets.has("bluesky")) {
       await runAnnounceBluesky(

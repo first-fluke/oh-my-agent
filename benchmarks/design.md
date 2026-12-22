@@ -75,7 +75,6 @@ token usage and cost metadata for the meta-metrics report.
 ```
 benchmarks/
 ├── run.sh                       # env setup + harness install + unattended exec
-├── collect.sh                   # aggregate scores + generate report
 ├── prompt/
 │   └── prompt.md
 ├── runs/                        # generated code per harness (excludes node_modules)
@@ -84,24 +83,26 @@ benchmarks/
 │   ├── omc/
 │   ├── ecc/
 │   └── superpowers/
-├── scoring/
-│   ├── checklist.json
-│   ├── auto-score.sh            # build/test/lint/dependency checks
-│   ├── visual-score.sh          # Chrome DevTools MCP screenshot + AI scoring
-│   ├── score-prompt.md          # visual scoring prompt for Claude
-│   └── manual-score.template.json
+├── scoring/multiaxis/           # 5-axis scoring behind the README scoreboard
 ├── screenshots/                 # captured per harness via Chrome DevTools MCP
 │   ├── vanilla/
 │   ├── oma/
 │   ├── omc/
 │   ├── ecc/
 │   └── superpowers/
-└── results/
-    ├── scores.json
-    └── report.md
+├── multiaxis/                   # 5-axis scores per harness
+└── results/                     # run output and the first checklist scores
 ```
 
-## Scoring: Feature Checklist
+## Scoring
+
+The scoreboard in [README.md](README.md) comes from the 5-axis scoring in
+`scoring/multiaxis/`; that page describes the axes and how to reproduce them.
+
+## First Scoring: Feature Checklist
+
+The first evaluation used the checklist below. Its scripts are gone; the
+results stay in `results/` (`scores.json`, `report.md`, `*.auto-score.json`).
 
 Total: 100 points across 8 categories.
 
@@ -173,46 +174,9 @@ Total: 100 points across 8 categories.
 | test-coverage | Coverage for key components | yes |
 | test-meaningful | Meaningful tests (not just snapshots) | no |
 
-## Auto Scoring
-
-`auto-score.sh` checks:
-
-| Check | Command |判定 |
-|---|---|---|
-| Next.js exists | `grep "next" package.json` | exists |
-| TypeScript | `ls tsconfig.json` | exists |
-| Tailwind | `grep "tailwindcss" package.json` | exists |
-| R3F + Drei | `grep "@react-three" package.json` | exists |
-| Build success | `npm install && npm run build` | exit code 0 |
-| TSC errors | `npx tsc --noEmit 2>&1 \| grep "error" \| wc -l` | error count |
-| Lint | `npx eslint . --format json` | error / warning count |
-| OpenAI API | `grep -r "openai" src/` | exists |
-| Test files | `find src -name "*.test.*" -o -name "*.spec.*" \| wc -l` | file count |
-| Tests pass | `npm test -- --passWithNoTests` | exit code 0 |
-| Coverage | `npm test -- --coverage` | % |
-| File count / LOC | `tokei` or `cloc` | reference |
-
-## Manual Scoring Template
-
-```json
-{
-  "harness": "",
-  "scorer": "",
-  "date": "",
-  "scores": {
-    "3d-canvas":      { "score": 0, "max": 5, "note": "" },
-    "3d-place":       { "score": 0, "max": 5, "note": "" },
-    "ux-child":       { "score": 0, "max": 5, "note": "" }
-  },
-  "screenshots": [],
-  "overall_impression": ""
-}
-```
-
 ## Run Protocol
 
-The entire pipeline is automated by `benchmarks/run.sh` and `benchmarks/collect.sh`.
-A single human review pass at the end is the only manual step.
+`benchmarks/run.sh` runs every harness unattended.
 
 ### Phase 1: Environment Preparation (`run.sh`)
 
@@ -242,25 +206,9 @@ A single human review pass at the end is the only manual step.
 5. Stop timer, record duration + exit code in `{harness}.manifest.json`
 6. Failure of one harness does NOT abort the rest
 
-### Phase 4: Result Collection (`collect.sh`)
+### Phase 4: Scoring and Report (`scoring/multiaxis/`)
 
-1. For each harness, invoke `auto-score.sh` → `{harness}.auto-score.json`
-2. For each harness, invoke `visual-score.sh` → starts dev server, navigates Chrome via MCP, captures screenshots, AI-scores UX
-3. Copy generated code to `benchmarks/runs/{harness}/` (excluding node_modules, .next, .git)
-4. Copy screenshots to `benchmarks/screenshots/{harness}/`
-
-### Phase 5: Scoring & Report (`collect.sh`)
-
-1. Aggregate auto + visual scores per category using checklist.json weights
-2. Compute total per harness, rank
-3. Generate `results/scores.json` (machine-readable)
-4. Generate `results/report.md` (human-readable, ready to publish)
-
-### Phase 6: Human Review (manual, optional)
-
-1. Inspect generated code and screenshots
-2. Fill in `test-meaningful` manual score
-3. Adjust report.md as needed
+Follow the Reproduce section of [README.md](README.md).
 
 ## Plugin Loading via `--plugin-dir`
 
@@ -296,8 +244,6 @@ The benchmark is fully unattended via `claude -p --dangerously-skip-permissions`
 If a harness hangs or errors, the 60-minute `timeout` and `--max-budget-usd 20`
 caps it. Whatever output exists at that point is what gets scored.
 
-The only manual step is the optional Phase 6 review and `test-meaningful` scoring.
-
 ## Edge Case Handling
 
 | Situation | Response |
@@ -305,12 +251,10 @@ The only manual step is the optional Phase 6 review and `test-meaningful` scorin
 | Harness install fails | Record `install_status: failed` in manifest, skip that harness's run, continue with the rest |
 | Claude exceeds time limit | `timeout 3600` kills it, partial output gets scored |
 | Claude exceeds budget | `--max-budget-usd 20` halts it, partial output gets scored |
-| Build fails | Recorded as-is in `auto-score.json`, no human fix |
-| npm install fails | Counted as build failure, score 0 for setup-build |
+| Build fails | Scored as-is, no human fix |
+| npm install fails | Counted as build failure, score 0 for `build-pass` |
 | Harness auto-detects workflow from CLAUDE.md | Allowed — auto-detection is a natural harness feature |
-| Dev server cannot start | `visual-score.sh` records 0 across visual items + explanation |
-| Dev server uses non-default port | `score-prompt.md` instructs Claude to detect the port from stdout |
-| No test framework | `test-exists: 0`, `test-pass: 0`, `test-coverage: 0` |
+| Dev server cannot start | `boot-pass` and every journey score 0 |
 | chrome-devtools-mcp not installed | First `npx -y chrome-devtools-mcp@latest` invocation auto-installs it |
 | Plugin install hangs | `timeout 300` on install command, treated as install failure |
 
@@ -320,17 +264,17 @@ The only manual step is the optional Phase 6 review and `test-meaningful` scorin
 |---|---|---|
 | Harness installation | 5 minutes | `timeout 300` |
 | Benchmark execution | 60 minutes | `timeout 3600` + `--max-budget-usd 20` |
-| Build & test (auto-score) | 5 minutes per check | `timeout 300` |
-| Visual scoring (Claude + Chrome MCP) | 5 minutes | `timeout 300` + `--max-budget-usd 5` |
+| Spec and visual judges | 3 minutes per call | `timeout 180` + `--max-budget-usd 2` |
+| Journey judge (Claude + Chrome MCP) | 6 minutes | `timeout 360` + `--max-budget-usd 3` |
 
 ## Budget Estimate
 
 | Item | Cost |
 |---|---|
 | 5 harness runs × $20 max | $100 |
-| 5 visual scoring sessions × $5 max | $25 |
+| 5 scoring sessions × $7 max | $35 |
 | Dry run | $5 |
-| **Total budget cap** | **~$130** |
+| **Total budget cap** | **~$140** |
 
 Actual cost will likely be lower since most harnesses will not hit the cap.
 
@@ -344,13 +288,3 @@ Actual cost will likely be lower since most harnesses will not hit the cap.
 | Retry Count | Error retry count |
 | Files Generated | Total generated file count |
 | Lines of Code | LOC via tokei/cloc |
-
-## Report Format
-
-Final report (`results/report.md`) includes:
-
-1. Summary table (score, build, tests, time, tokens per harness)
-2. Screenshot comparison grid (Landing, World Builder, AI Panel, Gallery)
-3. Category breakdown tables
-4. Meta metrics comparison
-5. Methodology section for reproducibility

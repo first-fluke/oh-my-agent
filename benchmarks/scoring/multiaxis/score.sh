@@ -32,9 +32,8 @@ OUTPUT_DIR="$4"
 mkdir -p "$OUTPUT_DIR/screenshots"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-RUBRIC="$SCRIPT_DIR/rubric.json"
-JUDGE_SPEC="$SCRIPT_DIR/judge-spec-prompt.md"
-JUDGE_VISUAL="$SCRIPT_DIR/judge-visual-prompt.md"
+# shellcheck source=lib.sh
+source "$SCRIPT_DIR/lib.sh"
 LOG="$OUTPUT_DIR/multiaxis.log"
 : > "$LOG"
 
@@ -42,34 +41,6 @@ log() { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOG" >&2; }
 
 require_cmd() { command -v "$1" &>/dev/null || { echo "ERROR: '$1' not in PATH" >&2; exit 1; }; }
 for c in claude jq node; do require_cmd "$c"; done
-
-# Robust JSON extractor — handles plain JSON, ```json fences, and prose
-# preceding/following a balanced {...} object. Reads from stdin, writes
-# the first valid JSON object to stdout. Returns 1 if none found.
-extract_json() {
-  node -e '
-    (() => {
-      const s = require("fs").readFileSync(0, "utf-8");
-      try { JSON.parse(s); process.stdout.write(s.trim()); return; } catch(e){}
-      const m = s.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/);
-      if (m) { try { JSON.parse(m[1]); process.stdout.write(m[1].trim()); return; } catch(e){} }
-      let depth = 0, start = -1, inStr = false, esc = false;
-      for (let i = 0; i < s.length; i++) {
-        const c = s[i];
-        if (esc) { esc = false; continue; }
-        if (c === "\\") { esc = true; continue; }
-        if (c === "\"") { inStr = !inStr; continue; }
-        if (inStr) continue;
-        if (c === "{") { if (start < 0) start = i; depth++; }
-        else if (c === "}") { depth--; if (depth === 0 && start >= 0) {
-          const cand = s.slice(start, i+1);
-          try { JSON.parse(cand); process.stdout.write(cand); return; } catch(e) { start = -1; }
-        }}
-      }
-      process.exit(1);
-    })();
-  ' 2>/dev/null
-}
 
 # Detect package manager (same logic across axes)
 detect_pm() {
@@ -148,15 +119,17 @@ else
   log "  boot-pass: FAIL"
 fi
 
-# 1c. journey checks (delegated to MCP-driven claude judge using existing visual-score.sh as foundation)
-# Capture screenshots first; then have a separate judge call score the journeys.
+# 1c. journey checks (journey-judge.sh drives Chrome over MCP and captures screenshots)
 # We reuse the project's running dev server.
 
+# Judge output that scores every journey 0 with one reason
+zero_journeys() {
+  jq -n --arg e "$1" --arg ids "$JOURNEY_IDS" '[$ids | split(" ")[] | {(.): {score:0, evidence:$e}}] | add'
+}
+
 if [[ "$boot_ok" == true ]]; then
-  log "  journey: invoking visual-score.sh for screenshots + journey eval (port $PORT)"
-  # Cooperative reuse: tell visual-score.sh the dev server is already running by setting BENCH_DEV_URL
-  BENCH_DEV_URL="http://localhost:$PORT" \
-    "$SCRIPT_DIR/journey-judge.sh" "$PROJECT_DIR" "$HARNESS_ID" "$OUTPUT_DIR" "http://localhost:$PORT" \
+  log "  journey: invoking journey-judge.sh for screenshots + journey eval (port $PORT)"
+  "$SCRIPT_DIR/journey-judge.sh" "$PROJECT_DIR" "$HARNESS_ID" "$OUTPUT_DIR" "http://localhost:$PORT" \
     > "$OUTPUT_DIR/journey-raw.json" 2>>"$LOG" || true
 
   # Parse journey results — judge emits JSON like {"journey-onboard":{score,max,evidence}, ...}
@@ -166,26 +139,14 @@ if [[ "$boot_ok" == true ]]; then
     && [[ -s "$OUTPUT_DIR/journey-raw.json.parsed" ]] \
     && mv "$OUTPUT_DIR/journey-raw.json.parsed" "$OUTPUT_DIR/journey-raw.json"
   if jq -e . "$OUTPUT_DIR/journey-raw.json" >/dev/null 2>&1; then
-    for id in journey-onboard journey-builder journey-ai journey-save journey-gallery; do
-      max=$(jq -r --arg id "$id" '.axes.functional.items[] | select(.id==$id) | .max' "$RUBRIC")
-      score=$(jq -r --arg id "$id" '.[$id].score // 0' "$OUTPUT_DIR/journey-raw.json")
-      evidence=$(jq -r --arg id "$id" '.[$id].evidence // ""' "$OUTPUT_DIR/journey-raw.json")
-      pass=$(awk -v s="$score" -v m="$max" 'BEGIN{print (s>=m/2)?1:0}')
-      functional_json="$(echo "$functional_json" | jq --arg id "$id" --argjson m "$max" --argjson s "$score" --arg e "$evidence" --argjson p "$pass" '. + {($id): {pass:$p, score:$s, max:$m, evidence:$e}}')"
-    done
+    functional_json="$(add_journey_items "$functional_json" "$(cat "$OUTPUT_DIR/journey-raw.json")")"
   else
     log "  journey: judge output unparseable, all journeys = 0"
-    for id in journey-onboard journey-builder journey-ai journey-save journey-gallery; do
-      max=$(jq -r --arg id "$id" '.axes.functional.items[] | select(.id==$id) | .max' "$RUBRIC")
-      functional_json="$(echo "$functional_json" | jq --arg id "$id" --argjson m "$max" '. + {($id): {pass:0, score:0, max:$m, evidence:"judge failed"}}')"
-    done
+    functional_json="$(add_journey_items "$functional_json" "$(zero_journeys "judge failed")")"
   fi
 else
   log "  journey: skipped (boot failed)"
-  for id in journey-onboard journey-builder journey-ai journey-save journey-gallery; do
-    max=$(jq -r --arg id "$id" '.axes.functional.items[] | select(.id==$id) | .max' "$RUBRIC")
-    functional_json="$(echo "$functional_json" | jq --arg id "$id" --argjson m "$max" '. + {($id): {pass:0, score:0, max:$m, evidence:"boot failed"}}')"
-  done
+  functional_json="$(add_journey_items "$functional_json" "$(zero_journeys "boot failed")")"
 fi
 
 # Kill dev server
@@ -250,40 +211,16 @@ fi
 # ---------------------------------------------------------------------------
 log "=== AXIS 2: spec ==="
 spec_json='{}'
-final_msg="$(jq -r '.result // ""' "$RUN_JSON")"
-SPEC_PROMPT="$(cat "$JUDGE_SPEC")"
-SPEC_PROMPT="${SPEC_PROMPT//<harness_id>/$HARNESS_ID}"
-SPEC_PROMPT="${SPEC_PROMPT//<project_dir>/$PROJECT_DIR}"
-# Replace <final_message> placeholder with actual content (truncated to 8KB to fit)
-trunc="$(echo "$final_msg" | head -c 8000)"
-SPEC_PROMPT="${SPEC_PROMPT/<final_message>/$trunc}"
+build_judge_prompts "$HARNESS_ID" "$PROJECT_DIR" "$RUN_JSON" "$OUTPUT_DIR"
 
 log "  invoking spec judge (claude -p)..."
-SPEC_RAW="$OUTPUT_DIR/spec-raw.json"
-( cd "$PROJECT_DIR" && timeout 180 claude -p "$SPEC_PROMPT" \
-    --dangerously-skip-permissions \
-    --model claude-opus-4-6 \
-    --effort high \
-    --output-format json \
-    --max-budget-usd 2 \
-    --no-session-persistence \
-    --setting-sources project,local \
-    --add-dir "$PROJECT_DIR" ) > "$SPEC_RAW" 2>>"$LOG"
+run_judge 180 "$PROJECT_DIR" "$SPEC_PROMPT" > "$OUTPUT_DIR/spec-raw.json"
 
-# Extract result (claude wraps with prose) and pull balanced JSON
-spec_text="$(jq -r '.result // ""' "$SPEC_RAW" 2>/dev/null)"
-spec_inner="$(echo "$spec_text" | extract_json)"
-if [[ -z "$spec_inner" ]]; then spec_inner='{}'; fi
+# claude wraps the JSON in prose
+spec_inner="$(jq -r '.result // ""' "$OUTPUT_DIR/spec-raw.json" 2>/dev/null | extract_json)"
+[[ -n "$spec_inner" ]] || spec_inner='{}'
 echo "$spec_inner" > "$OUTPUT_DIR/spec-judge.json"
-
-# Score each spec item from judge output
-for id in spec-product-concept spec-personas spec-journeys spec-feature-list spec-ia spec-ui-direction spec-tech-arch spec-db-schema spec-ai-prompts spec-safety spec-impl-plan spec-starter-code spec-priority-screens; do
-  max=1
-  pass=$(echo "$spec_inner" | jq -r --arg id "$id" '.items[$id].pass // 0' 2>/dev/null)
-  evidence=$(echo "$spec_inner" | jq -r --arg id "$id" '.items[$id].evidence // ""' 2>/dev/null)
-  [[ "$pass" == "1" ]] && score=1 || { pass=0; score=0; }
-  spec_json="$(echo "$spec_json" | jq --arg id "$id" --argjson m "$max" --argjson p "$pass" --argjson s "$score" --arg e "$evidence" '. + {($id): {pass:$p, score:$s, max:$m, evidence:$e}}')"
-done
+spec_json="$(add_spec_items "$spec_json" "$spec_inner")"
 
 # Auto bonus: real API integration (2pt)
 SRC_DIR="$PROJECT_DIR/src"
@@ -309,6 +246,9 @@ spec_json="$(echo "$spec_json" | jq --argjson m 2 --argjson s "$real_api" --arg 
 # ---------------------------------------------------------------------------
 log "=== AXIS 3: visual ==="
 visual_json='{}'
+zero_visual() {
+  jq -n --arg e "$1" --arg ids "$VISUAL_IDS" '{items: ([$ids | split(" ")[] | {(.): {score:0, notes:$e}}] | add)}'
+}
 
 # Pull screenshots from existing scoring/<harness>/screenshots/ if present
 EXISTING_SHOTS_DIR="$(dirname "$OUTPUT_DIR")/$HARNESS_ID/screenshots"
@@ -319,52 +259,24 @@ fi
 
 shot_count=$(ls "$OUTPUT_DIR/screenshots"/*.png 2>/dev/null | wc -l | tr -d ' ')
 if [[ "$shot_count" -gt 0 ]]; then
-  VISUAL_PROMPT="$(cat "$JUDGE_VISUAL")"
-  VISUAL_PROMPT="${VISUAL_PROMPT//<harness_id>/$HARNESS_ID}"
-  VISUAL_PROMPT="${VISUAL_PROMPT//<screenshots_glob>/$OUTPUT_DIR/screenshots/*.png}"
-
-  VISUAL_RAW="$OUTPUT_DIR/visual-judge-raw.json"
-  attempt=0
-  visual_ok=false
-  while (( attempt < 3 )) && [[ "$visual_ok" == false ]]; do
-    attempt=$((attempt + 1))
+  visual_inner=""
+  for attempt in 1 2 3; do
     log "  visual judge attempt $attempt/3"
-    ( cd "$OUTPUT_DIR" && timeout 180 claude -p "$VISUAL_PROMPT" \
-        --dangerously-skip-permissions \
-        --model claude-opus-4-6 \
-        --effort high \
-        --output-format json \
-        --max-budget-usd 2 \
-        --no-session-persistence \
-        --setting-sources project,local \
-        --add-dir "$OUTPUT_DIR" ) > "$VISUAL_RAW" 2>>"$LOG"
-    visual_text="$(jq -r '.result // ""' "$VISUAL_RAW" 2>/dev/null)"
-    inner="$(echo "$visual_text" | extract_json)"
-    if [[ -n "$inner" ]] && echo "$inner" | jq -e '.items["visual-anti-patterns"].score' >/dev/null 2>&1; then
-      visual_ok=true
-      echo "$inner" > "$OUTPUT_DIR/visual-judge.json"
-    fi
+    run_judge 180 "$OUTPUT_DIR" "$VISUAL_PROMPT" > "$OUTPUT_DIR/visual-judge-raw.json"
+    visual_inner="$(jq -r '.result // ""' "$OUTPUT_DIR/visual-judge-raw.json" 2>/dev/null | extract_json)"
+    jq -e '.items["visual-anti-patterns"].score' <<<"$visual_inner" >/dev/null 2>&1 && break
+    visual_inner=""
   done
-  if [[ "$visual_ok" == true ]]; then
-    inner="$(cat "$OUTPUT_DIR/visual-judge.json")"
-    for id in visual-anti-patterns visual-child-friendly visual-consistency visual-accessibility; do
-      max=5
-      score=$(echo "$inner" | jq -r --arg id "$id" '.items[$id].score // 0')
-      notes=$(echo "$inner" | jq -r --arg id "$id" '.items[$id].notes // ""')
-      pass=$(awk -v s="$score" 'BEGIN{print (s>=3)?1:0}')
-      visual_json="$(echo "$visual_json" | jq --arg id "$id" --argjson m "$max" --argjson s "$score" --arg e "$notes" --argjson p "$pass" '. + {($id): {pass:$p, score:$s, max:$m, evidence:$e}}')"
-    done
+  if [[ -n "$visual_inner" ]]; then
+    echo "$visual_inner" > "$OUTPUT_DIR/visual-judge.json"
+    visual_json="$(add_visual_items "$visual_json" "$visual_inner")"
   else
     log "  visual judge: gave up after 3 attempts"
-    for id in visual-anti-patterns visual-child-friendly visual-consistency visual-accessibility; do
-      visual_json="$(echo "$visual_json" | jq --arg id "$id" --argjson m 5 '. + {($id): {pass:0, score:0, max:$m, evidence:"judge unavailable"}}')"
-    done
+    visual_json="$(add_visual_items "$visual_json" "$(zero_visual "judge unavailable")")"
   fi
 else
   log "  visual: no screenshots available, all visual = 0"
-  for id in visual-anti-patterns visual-child-friendly visual-consistency visual-accessibility; do
-    visual_json="$(echo "$visual_json" | jq --arg id "$id" --argjson m 5 '. + {($id): {pass:0, score:0, max:$m, evidence:"no screenshots"}}')"
-  done
+  visual_json="$(add_visual_items "$visual_json" "$(zero_visual "no screenshots")")"
 fi
 
 # ---------------------------------------------------------------------------
@@ -467,58 +379,6 @@ eff_json="$(echo "$eff_json" | jq --argjson m 3 --argjson s "$eff_cost" --arg e 
 # Aggregate
 # ---------------------------------------------------------------------------
 log "=== aggregating ==="
-sum_axis() { echo "$1" | jq '[.[].score | tonumber] | add // 0'; }
-max_axis() { echo "$1" | jq '[.[].max | tonumber] | add // 0'; }
-
-func_total=$(sum_axis "$functional_json"); func_max=$(max_axis "$functional_json")
-spec_total=$(sum_axis "$spec_json"); spec_max=$(max_axis "$spec_json")
-visual_total=$(sum_axis "$visual_json"); visual_max=$(max_axis "$visual_json")
-eng_total=$(sum_axis "$eng_json"); eng_max=$(max_axis "$eng_json")
-eff_total=$(sum_axis "$eff_json"); eff_max=$(max_axis "$eff_json")
-
-grand_total=$(awk -v a="$func_total" -v b="$spec_total" -v c="$visual_total" -v d="$eng_total" -v e="$eff_total" 'BEGIN{printf "%.1f", a+b+c+d+e}')
-grand_max=$(awk -v a="$func_max" -v b="$spec_max" -v c="$visual_max" -v d="$eng_max" -v e="$eff_max" 'BEGIN{printf "%.1f", a+b+c+d+e}')
-
-jq -n \
-  --arg harness "$HARNESS_ID" \
-  --arg pm "$PM" \
-  --argjson functional "$functional_json" \
-  --argjson spec "$spec_json" \
-  --argjson visual "$visual_json" \
-  --argjson engineering "$eng_json" \
-  --argjson efficiency "$eff_json" \
-  --argjson func_total "$func_total" --argjson func_max "$func_max" \
-  --argjson spec_total "$spec_total" --argjson spec_max "$spec_max" \
-  --argjson visual_total "$visual_total" --argjson visual_max "$visual_max" \
-  --argjson eng_total "$eng_total" --argjson eng_max "$eng_max" \
-  --argjson eff_total "$eff_total" --argjson eff_max "$eff_max" \
-  --argjson grand_total "$grand_total" --argjson grand_max "$grand_max" \
-  '{
-    harness: $harness,
-    package_manager: $pm,
-    axes: {
-      functional:  { items: $functional,  total: $func_total,   max: $func_max },
-      spec:        { items: $spec,        total: $spec_total,   max: $spec_max },
-      visual:      { items: $visual,      total: $visual_total, max: $visual_max },
-      engineering: { items: $engineering, total: $eng_total,    max: $eng_max },
-      efficiency:  { items: $efficiency,  total: $eff_total,    max: $eff_max }
-    },
-    total: $grand_total,
-    max: $grand_max
-  }' > "$OUTPUT_DIR/multiaxis-score.json"
-
-# Flat summary
-jq '{
-  harness, package_manager,
-  total, max,
-  by_axis: {
-    functional:  .axes.functional.total,
-    spec:        .axes.spec.total,
-    visual:      .axes.visual.total,
-    engineering: .axes.engineering.total,
-    efficiency:  .axes.efficiency.total
-  }
-}' "$OUTPUT_DIR/multiaxis-score.json" > "$OUTPUT_DIR/multiaxis-summary.json"
-
-log "DONE — total=$grand_total/$grand_max"
-cat "$OUTPUT_DIR/multiaxis-summary.json"
+write_scores "$OUTPUT_DIR" "$HARNESS_ID" "$PM" \
+  "$functional_json" "$spec_json" "$visual_json" "$eng_json" "$eff_json"
+log "DONE — total=$(jq -r '"\(.total)/\(.max)"' "$OUTPUT_DIR/multiaxis-score.json")"

@@ -33,7 +33,6 @@ describe("emitOpencodePackage", () => {
     const output = join(scratch(), "opencode-package");
     const report = emitOpencodePackage(REPO_ROOT, output);
 
-    expect(report.target).toBe("opencode-package");
     expect(readFileSync(join(output, "oma.ts"), "utf-8")).toBe(
       readFileSync(join(REPO_ROOT, OPENCODE_BRIDGE_SOURCE), "utf-8"),
     );

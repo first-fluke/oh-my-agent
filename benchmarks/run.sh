@@ -669,7 +669,7 @@ main() {
   info "All done. Results in: $BASE/results/"
   info "Run manifest: $BASE/results/run-manifest.json"
 
-  # Print base path to stdout so collect.sh can locate it
+  # Print base path to stdout so the scoring step can locate it
   echo "$BASE"
 }
 
