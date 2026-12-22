@@ -206,6 +206,11 @@ export interface DoctorReport {
    */
   removedConfigKeys?: import("./removed-config-keys.js").RemovedConfigKeyNotice[];
   /**
+   * Unknown keys and wrong values in the config files. Advisory only: not
+   * counted in `totalIssues`.
+   */
+  configProblems?: string[];
+  /**
    * oma-generated vendor wrappers (links or generated files, in any vendor
    * folder) whose workflow or skill no longer exists in `.agents/`. Each one
    * counts in `totalIssues`; `oma link` removes them.

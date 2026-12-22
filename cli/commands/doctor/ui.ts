@@ -33,6 +33,9 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
     for (const notice of report.removedConfigKeys ?? []) {
       p.note(`${pc.yellow("⚠️")}  ${notice.message}`, "Config");
     }
+    if (report.configProblems?.length) {
+      p.note(report.configProblems.join("\n"), "Config");
+    }
     for (const notice of report.retiredSkills ?? []) {
       p.note(`${pc.cyan("ℹ")}  ${notice.message}`, "Skills");
     }

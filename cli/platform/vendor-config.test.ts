@@ -68,10 +68,12 @@ describe("readVendorsFromConfig", () => {
     expect(readVendorsFromConfig(dir)).toEqual(ALL);
   });
 
-  it("reads vendors from config", () => {
-    const dir = createTemp("language: en\nvendors:\n  - claude\n  - gemini\n");
+  it("reads vendors from config and drops names oma has no host for", () => {
+    const dir = createTemp(
+      "language: en\nvendors:\n  - claude\n  - gemini\n  - cluade\n",
+    );
     const vendors = readVendorsFromConfig(dir);
-    expect(vendors).toEqual(["claude", "gemini"]);
+    expect(vendors).toEqual(["claude"]);
   });
 
   it("reads single vendor", () => {
