@@ -13,7 +13,6 @@
  *  6.  Unknown slug → throws ConfigError with actionable message
  *  7.  vendorOverride matches native_dispatch_from → cli overridden
  *  8.  vendorOverride not in native_dispatch_from → WARN, cli NOT overridden
- *  9.  Codex effort="high" → setCodexReasoningEffort reflects "high"
  * 10.  Qwen effort="high" → --thinking flag
  * 11.  Qwen effort="none" → --no-thinking flag
  * 12.  Gemini effort translation to thinking-budget
@@ -22,15 +21,10 @@
  * 15.  Unknown model_preset → throws ConfigError
  * 16.  custom_presets is no longer read
  * 17.  buildAgentPlanArgs for Claude → --model args
- * 18.  buildAgentPlanArgs for Codex → -m args
+ * 18.  buildAgentPlanArgs for Codex → -m and -c model_reasoning_effort args
  */
 
 import { describe, expect, it, vi } from "vitest";
-import {
-  parseCodexConfig,
-  serializeCodexConfig,
-  setCodexReasoningEffort,
-} from "../vendors/codex/settings.js";
 import {
   buildAgentPlanArgs,
   ConfigError,
@@ -298,46 +292,6 @@ describe("resolveAgentPlanFromConfig — Case 8b: cursor preset", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Case 9: Codex effort="high" → setCodexReasoningEffort
-// ---------------------------------------------------------------------------
-
-describe("setCodexReasoningEffort — Case 9: Codex effort in TOML", () => {
-  it("sets model_reasoning_effort to 'high'", () => {
-    const base = parseCodexConfig("");
-    const updated = setCodexReasoningEffort(base, "high");
-    expect(updated.model_reasoning_effort).toBe("high");
-  });
-
-  it("idempotent: calling twice gives same result", () => {
-    const base = parseCodexConfig("");
-    const first = setCodexReasoningEffort(base, "high");
-    const second = setCodexReasoningEffort(first, "high");
-    expect(second.model_reasoning_effort).toBe("high");
-    expect(serializeCodexConfig(second)).toContain(
-      'model_reasoning_effort = "high"',
-    );
-  });
-
-  it("clears model_reasoning_effort when effort is undefined", () => {
-    const base = { model_reasoning_effort: "high" };
-    const updated = setCodexReasoningEffort(base, undefined);
-    expect(updated.model_reasoning_effort).toBeUndefined();
-  });
-
-  it("codex backend plan has effort=high → TOML shows model_reasoning_effort=high", () => {
-    // codex preset: backend = { model: openai/gpt-5.5, effort: high }
-    const plan = resolveAgentPlanFromConfig("backend", CODEX_ONLY_CONFIG);
-    expect(plan.cli).toBe("codex");
-    expect(plan.effort).toBe("high");
-    const tomlSettings = setCodexReasoningEffort({}, plan.effort);
-    expect(tomlSettings.model_reasoning_effort).toBe("high");
-    expect(serializeCodexConfig(tomlSettings)).toContain(
-      'model_reasoning_effort = "high"',
-    );
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Cases 10 & 11: Qwen effort translation
 // ---------------------------------------------------------------------------
 
@@ -546,11 +500,16 @@ describe("buildAgentPlanArgs — Claude", () => {
 // ---------------------------------------------------------------------------
 
 describe("buildAgentPlanArgs — Codex", () => {
-  it("produces -m gpt-6.1-terra args for codex backend", () => {
+  it("produces the model and a launch-only effort for codex backend", () => {
     const plan = resolveAgentPlanFromConfig("backend", CODEX_ONLY_CONFIG);
     expect(plan.cli).toBe("codex");
     expect(plan.cliModel).toBe("gpt-6.1-terra");
-    expect(buildAgentPlanArgs(plan)).toEqual(["-m", "gpt-6.1-terra"]);
+    expect(buildAgentPlanArgs(plan)).toEqual([
+      "-c",
+      'model_reasoning_effort="high"',
+      "-m",
+      "gpt-6.1-terra",
+    ]);
   });
 });
 
