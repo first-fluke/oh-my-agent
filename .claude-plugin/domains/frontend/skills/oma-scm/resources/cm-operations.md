@@ -27,7 +27,7 @@
 ## 5) Verification & audit
 
 1. Required CI and `merge_group` when merge queue applies.
-2. Never stage/commit secrets (`.env`, keys, raw tokens). Filename patterns from the effective `scm` configuration `forbidden_patterns` are enforced mechanically by the `scm-guard` PreToolUse hook; for content-level leaks (tokens hardcoded in ordinary source files), run a scanner when available (`gitleaks protect --staged`, `trufflehog git`) before large or unfamiliar commits.
+2. Never stage/commit secrets (`.env`, keys, raw tokens). Filename patterns from the effective `scm` configuration `forbidden_patterns` are enforced mechanically by the `scm-guard` PreToolUse hook for `git add` (folders and `-A` included) and `git commit -a`; `*.env.schema` (Varlock) holds no values and is always allowed; for content-level leaks (tokens hardcoded in ordinary source files), run a scanner when available (`gitleaks protect --staged`, `trufflehog git`) before large or unfamiliar commits.
 3. Call out signed-commit expectations when the org cares about verification badges.
 4. CODEOWNERS: apply the checks in `codeowners-playbook.md`.
 

@@ -413,6 +413,7 @@ scm:
     - "*.tfstate.*"
     - ".netrc"
     - ".pypirc"
+  # Varlock schemas (`*.env.schema`) hold no values and are always allowed.
   allowed_exceptions:
     - "*.example"
     - "*.sample"

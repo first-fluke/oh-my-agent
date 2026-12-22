@@ -6,14 +6,17 @@
 // Works with: Claude Code, Codex CLI, Cursor, Grok, Kimi, Kiro, Qwen Code.
 //
 // Scope decisions:
-//  - For secrets, only `git add` segments are guarded. Untracked secrets must pass through
-//    `git add` to ever reach a commit (`git commit <path>` / `-a` only touch
-//    already-tracked files), so staging is the single choke point.
-//  - Broad staging (`git add -A` / `git add .`) is NOT blocked here: the rule
-//    ("never without explicit permission") depends on user consent the hook
-//    cannot observe. It stays an agent-level guardrail.
+//  - For secrets, `git add` / `git stage` and `git commit -a` are guarded: a new
+//    file only reaches a commit through `git add`, and `commit -a` stages the
+//    changes of files that are already tracked.
+//  - Broad staging (`git add -A`, `git add .`, `git add <folder>`) is not blocked
+//    for being broad: that rule depends on user consent the hook cannot observe.
+//    Git is asked which new or changed files it would stage, and only a
+//    likely-secret one blocks. A path git cannot resolve here (a shell glob or
+//    variable) is checked by its name only.
+//  - `git commit <path>` is not checked: a path cannot be told from message text.
 //  - Escape hatch: `OMA_SCM_ALLOW_SECRETS=1` as an env-assignment prefix of the
-//    very `git add` segment being guarded (e.g.
+//    very git segment being guarded (e.g.
 //    `OMA_SCM_ALLOW_SECRETS=1 git add file`) bypasses the guard for THAT
 //    segment only, mirroring SKILL.md Guardrail 0 (explicit user override —
 //    surface once, then proceed). The token elsewhere (another segment, an
@@ -28,8 +31,8 @@ import {
   readFileSync,
   rmSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { join, win32 } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { join, resolve, win32 } from "node:path";
 import {
   makePreToolContextOutput,
   makePreToolDenyOutput,
@@ -71,6 +74,12 @@ const DEFAULT_FORBIDDEN_PATTERNS = [
 ];
 
 const DEFAULT_ALLOWED_EXCEPTIONS = ["*.example", "*.sample", "*.template"];
+
+/**
+ * Varlock schemas describe variables and hold no values. Always allowed, so
+ * projects whose config lists its own exceptions can commit them too.
+ */
+const SCHEMA_EXCEPTION = "*.env.schema";
 
 const BYPASS_TOKEN = "OMA_SCM_ALLOW_SECRETS=1";
 
@@ -187,60 +196,147 @@ function basename(path: string): string {
 export function matchesForbidden(path: string, config: GuardConfig): boolean {
   const name = basename(path);
   if (!name) return false;
-  if (config.exceptions.some((p) => globToRegExp(p).test(name))) return false;
+  if (
+    [SCHEMA_EXCEPTION, ...config.exceptions].some((p) =>
+      globToRegExp(p).test(name),
+    )
+  )
+    return false;
   return config.forbidden.some((p) => globToRegExp(p).test(name));
 }
 
 // --- Command parsing ---
 
 const SEGMENT_SPLIT_RE = /&&|\|\||;|\||\n/;
-const GIT_ADD_RE = /\bgit\s+(?:[-\w]+=\S+\s+)*add\b(.*)$/;
+const ENV_PREFIX = String.raw`(?:[-\w]+=\S+\s+)*`;
+const SHELL_WORD = String.raw`(?:"[^"]*"|'[^']*'|[^\s"'])+`;
+/** `git` with its global options (`-C dir`, `-c k=v`, `--git-dir=…`), captured. */
+const GIT = String.raw`git\s+((?:(?:-[cC]\s+|--(?:git-dir|work-tree|namespace)\s+)${SHELL_WORD}\s+|-(?![cC]\s)[-\w]+(?:=${SHELL_WORD})?\s+)*)`;
+const GIT_ADD_RE = new RegExp(String.raw`\b${GIT}(?:add|stage)(?=\s|$)(.*)$`);
+// Anchored at the segment start so `git log --grep commit` is not a commit.
+const GIT_COMMIT_RE = new RegExp(
+  String.raw`^${ENV_PREFIX}${GIT}commit(?=\s|$)(.*)$`,
+);
+const CD_RE = new RegExp(String.raw`^[({\s]*cd\s+(${SHELL_WORD})\s*$`);
 // Bypass is granted only when the segment STARTS with an env-assignment chain
-// containing the token, immediately followed by the `git … add` invocation.
+// containing the token, immediately followed by the `git` invocation.
 // A token in an argument position (`echo OMA_SCM_ALLOW_SECRETS=1 git add …`),
 // in another segment, or after the paths does not match this anchor.
 const BYPASS_PREFIX_RE = new RegExp(
-  `^(?:[-\\w]+=\\S+\\s+)*${BYPASS_TOKEN}\\s+(?:[-\\w]+=\\S+\\s+)*git\\s+(?:[-\\w]+=\\S+\\s+)*add\\b`,
+  String.raw`^${ENV_PREFIX}${BYPASS_TOKEN}\s+${ENV_PREFIX}git\s`,
 );
+/** Shell syntax this parser does not expand. */
+const UNEXPANDED_RE = /[$`*?[{]/;
 
-export interface GitAddSegment {
+export interface StageSegment {
+  /** Pathspecs as written, without options. */
   paths: string[];
-  /** True only when the bypass token env-prefixes this very `git add`. */
+  /** True only when the bypass token env-prefixes this very segment. */
   bypassed: boolean;
+  /** Directory git runs in, or null when the command does not spell it out. */
+  dir: string | null;
+  /** `git ls-files` arguments that list what the segment would stage. */
+  listArgs: string[];
+}
+
+function unquote(word: string): string {
+  return word.replace(/^["']|["']$/g, "");
+}
+
+/** `path` resolved from `base`, or null when only the shell knows the result. */
+function resolveDir(base: string | null, path: string): string | null {
+  if (base === null || UNEXPANDED_RE.test(path)) return null;
+  return resolve(base, path.replace(/^~(?=\/|$)/, homedir()));
 }
 
 /**
- * Parse every `git add` segment of a shell command. Naive quoting-aware-ish
- * tokenizer: segments split on shell control operators; option tokens (`-…`)
- * and the `--` separator are skipped. Each segment reports whether the bypass
- * token is an env-assignment prefix of that segment's own `git add`.
+ * Parse every `git add` / `git stage` / `git commit -a` segment of a shell
+ * command run in `cwd`. Naive quoting-aware-ish tokenizer: segments split on
+ * shell control operators, redirections are dropped, options are not paths.
  */
-export function extractGitAddSegments(command: string): GitAddSegment[] {
-  const result: GitAddSegment[] = [];
-  for (const segment of command.split(SEGMENT_SPLIT_RE)) {
-    const m = segment.match(GIT_ADD_RE);
-    if (!m) continue;
-    const rest = m[1] ?? "";
-    // Tokenize, honoring simple single/double quotes.
-    const tokens = rest.match(/"[^"]*"|'[^']*'|\S+/g) ?? [];
-    const paths: string[] = [];
-    for (const raw of tokens) {
-      const token = raw.replace(/^["']|["']$/g, "");
-      if (token === "--") continue;
-      if (token.startsWith("-")) continue; // options (incl. -A/--all; see header)
-      paths.push(token);
+export function extractStageSegments(
+  command: string,
+  cwd: string,
+): StageSegment[] {
+  const result: StageSegment[] = [];
+  let shellDir: string | null = cwd;
+  for (const raw of command.split(SEGMENT_SPLIT_RE)) {
+    const segment = raw.trim().replace(/^[({\s]+/, "");
+    const cd = segment.match(CD_RE)?.[1];
+    if (cd) {
+      shellDir = resolveDir(shellDir, unquote(cd));
+      continue;
     }
-    result.push({ paths, bypassed: BYPASS_PREFIX_RE.test(segment.trim()) });
+    const commit = segment.match(GIT_COMMIT_RE);
+    const match = commit ?? segment.match(GIT_ADD_RE);
+    if (!match) continue;
+    const globals = match[1] ?? "";
+    const rest = (match[2] ?? "")
+      .replace(/\s[\d&]*>{1,2}\s*\S+/g, "")
+      .replace(/[\s)]+$/, "");
+
+    const options: string[] = [];
+    const paths: string[] = [];
+    let optionsEnded = false;
+    for (const word of rest.match(/"[^"]*"|'[^']*'|\S+/g) ?? []) {
+      // An unclosed quote starts text that continues past this segment.
+      if (/^["'][^"']*$/.test(word)) break;
+      const token = unquote(word);
+      if (token === "--") optionsEnded = true;
+      else if (!optionsEnded && token.startsWith("-")) options.push(token);
+      else paths.push(token);
+    }
+    const has = (pattern: RegExp) => options.some((o) => pattern.test(o));
+    if (commit && !has(/^(?:--all|-[einopqsvz]*a[a-zA-Z]*)$/)) continue;
+
+    const trackedOnly = commit !== null || has(/^(?:--update|-[a-zA-Z]*u.*)$/);
+    const whole = trackedOnly || has(/^(?:--all|-[a-zA-Z]*A.*)$/);
+    const pathspecs =
+      commit || (paths.length === 0 && whole)
+        ? [":/"]
+        : paths.filter((path) => !UNEXPANDED_RE.test(path));
+    let dir = /--(?:git-dir|work-tree)/.test(globals) ? null : shellDir;
+    for (const [, path] of globals.matchAll(
+      new RegExp(String.raw`(?:^|\s)-C\s+(${SHELL_WORD})`, "g"),
+    ))
+      dir = resolveDir(dir, unquote(path ?? ""));
+
+    result.push({
+      paths: commit ? [] : paths,
+      bypassed: BYPASS_PREFIX_RE.test(segment),
+      dir: pathspecs.length > 0 ? dir : null,
+      listArgs: [
+        "-m",
+        ...(trackedOnly ? [] : ["-o"]),
+        ...(trackedOnly || has(/^(?:--force|-[a-zA-Z]*f.*)$/)
+          ? []
+          : ["--exclude-standard"]),
+        "--",
+        ...pathspecs,
+      ],
+    });
   }
   return result;
 }
 
 /**
- * Extract candidate pathspec tokens from every `git add` segment of a shell
- * command (including bypassed segments; callers decide what to scan).
+ * New and changed files a segment would stage. Deletions are left out, so a
+ * secret can always be removed. Fail-open: an error lists nothing.
  */
-export function extractGitAddPaths(command: string): string[] {
-  return extractGitAddSegments(command).flatMap((segment) => segment.paths);
+function filesToStage({ dir, listArgs }: StageSegment): string[] {
+  if (dir === null) return [];
+  try {
+    return execFileSync("git", ["-C", dir, "ls-files", "-z", ...listArgs], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 2_000,
+      windowsHide: true,
+    })
+      .split("\0")
+      .filter((path) => path && existsSync(join(dir, path)));
+  } catch {
+    return [];
+  }
 }
 
 // --- Commit while subagents run ---
@@ -252,9 +348,6 @@ export function extractGitAddPaths(command: string): string[] {
 // (Claude Code, Codex, Copilot), so a commit made while one is open is refused.
 
 const BUSY_BYPASS_TOKEN = "OMA_SCM_ALLOW_BUSY=1";
-// Anchored at the segment start so `git log --grep commit` is not a commit.
-const GIT_COMMIT_RE =
-  /^(?:[-\w]+=\S+\s+)*git\s+(?:(?:-[cC]\s+\S+|--?[\w-]+(?:=\S+)?)\s+)*commit(?:\s|$)/;
 const BUSY_BYPASS_PREFIX_RE = new RegExp(
   `^(?:[-\\w]+=\\S+\\s+)*${BUSY_BYPASS_TOKEN}\\s`,
 );
@@ -1524,8 +1617,7 @@ export function loadGitBashSetting(
 }
 
 type InvariantShellResult =
-  | { checked: ReturnType<typeof spawnSync> }
-  | { blocked: string };
+  { checked: ReturnType<typeof spawnSync> } | { blocked: string };
 
 /**
  * Run an expanded invariant command in the candidate worktree: `/bin/sh` via
@@ -2181,25 +2273,37 @@ export async function run(
   // secret-staging scan below still runs for the same command.
   const passed = invariant?.type === "context" ? invariant : null;
 
-  // The bypass applies per segment: only the `git add` env-prefixed by the
-  // token is exempt; every other segment is still scanned.
-  const candidates = extractGitAddSegments(command)
-    .filter((segment) => !segment.bypassed)
-    .flatMap((segment) => segment.paths);
-  if (candidates.length === 0) return passed;
+  // The bypass applies per segment: only the one env-prefixed by the token is
+  // exempt; every other segment is still scanned.
+  const segments = extractStageSegments(
+    command,
+    input.cwd || projectDir,
+  ).filter((segment) => !segment.bypassed);
+  if (segments.length === 0) return passed;
 
   const config = loadGuardConfig(projectDir, ctx.config);
-  const flagged = candidates.filter((p) => matchesForbidden(p, config));
-  if (flagged.length === 0) return passed;
+  const flagged = new Set(
+    segments
+      .flatMap((segment) => [
+        // An exclude pathspec (`:!.env`) names a file that is left out.
+        ...segment.paths.filter((path) => !/^:(?:[!^]|\(exclude)/.test(path)),
+        ...filesToStage(segment),
+      ])
+      .filter((path) => matchesForbidden(path, config)),
+  );
+  if (flagged.size === 0) return passed;
 
+  const names = [...flagged];
   return {
     type: "block",
     reason:
-      `[oma scm-guard] Blocked: staging likely-secret file(s): ${flagged.join(", ")} ` +
+      `[oma scm-guard] Blocked: staging likely-secret file(s): ${names.slice(0, 10).join(", ")}` +
+      `${names.length > 10 ? ` and ${names.length - 10} more` : ""} ` +
       `(matched forbidden_patterns in ${MAIN_CONFIG_RELPATH}). ` +
       `Surface this to the user; if they explicitly approve committing these files, ` +
-      `re-run the git add segment prefixed with ${BYPASS_TOKEN} ` +
-      `(the bypass applies only to that segment).`,
+      `re-run that git segment prefixed with ${BYPASS_TOKEN} ` +
+      `(the bypass applies only to that segment). ` +
+      `To leave a file out of a broad add, exclude it: git add <paths> ':!<file>'.`,
   };
 }
 
