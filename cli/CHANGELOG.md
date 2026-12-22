@@ -1,5 +1,17 @@
 # Changelog
 
+## [27.10.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.1...cli-v27.10.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent:** stop leaking Codex effort and dropping Kiro and Kimi models ([#1238](https://github.com/first-fluke/oh-my-agent/issues/1238)) ([fe9e8bd](https://github.com/first-fluke/oh-my-agent/commit/fe9e8bd40d013d0293ed68970aeec499b3c84679))
+* **doctor:** report real issues, project MCP files and profile JSON ([#1254](https://github.com/first-fluke/oh-my-agent/issues/1254)) ([1c8bd13](https://github.com/first-fluke/oh-my-agent/commit/1c8bd133b6d0bd5e802893d20d1de6568ad6a900))
+* **link:** keep the user's own links and stop starting git per skill ([#1239](https://github.com/first-fluke/oh-my-agent/issues/1239)) ([29d4c60](https://github.com/first-fluke/oh-my-agent/commit/29d4c60183507f6cea380c0b9ff4f8df16e80670))
+* **schedule:** register hourly and daily periods on Linux and Windows ([#1233](https://github.com/first-fluke/oh-my-agent/issues/1233)) ([91f0f27](https://github.com/first-fluke/oh-my-agent/commit/91f0f279c71b4e2a4ebf52c127b9fa6f07b13126))
+* **serena:** read the documented reaper keys and name Windows projects correctly ([#1240](https://github.com/first-fluke/oh-my-agent/issues/1240)) ([3f8c135](https://github.com/first-fluke/oh-my-agent/commit/3f8c13588ff9a0635bed38304e72f4632ff4465d))
+* **skills:** reject unknown checkers and keep --json output clean ([#1243](https://github.com/first-fluke/oh-my-agent/issues/1243)) ([7fce9bf](https://github.com/first-fluke/oh-my-agent/commit/7fce9bf8168c6bf1985589f3094e9cc45244af88))
+
 ## [27.10.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.0...cli-v27.10.1) (2026-12-22)
 
 
