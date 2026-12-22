@@ -139,7 +139,14 @@ describe("dashboard HTML security headers", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
     expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(res.headers.get("content-security-policy")).toContain("connect-src");
+    const csp = res.headers.get("content-security-policy") ?? "";
+    expect(csp).toContain("connect-src");
+    // The page is blank when its policy blocks the scripts it loads.
+    const scripts = [...res.body.matchAll(/<script src="([^"]+)"/g)];
+    expect(scripts).toHaveLength(2);
+    const allowed = /script-src ([^;]+)/.exec(csp)?.[1]?.split(" ");
+    for (const [, src] of scripts)
+      expect(allowed).toContain(new URL(src ?? "").origin);
   });
 });
 
