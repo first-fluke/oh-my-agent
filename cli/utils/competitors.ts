@@ -1,13 +1,85 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import {
+  existsSync,
+  lstatSync,
+  readFileSync,
+  realpathSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { join, sep } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
+import { safeWriteFile } from "./safe-write.js";
 
 interface Competitor {
-  name: string;
   displayName: string;
-  uninstall: () => void;
+  /**
+   * Removes only what is proven to come from the tool: content between its own
+   * markers, a link into its clone, or whatever its own uninstaller removes.
+   * Returns what was done.
+   */
+  uninstall?: () => string;
+  /** Matched by name only, so possibly the user's own: listed, never deleted. */
+  leftovers: string[];
+}
+
+const OMC_BLOCK = /<!-- OMC:START[\s\S]*?OMC:END -->\n?/g;
+
+/** Names oh-my-claudecode has used under `~/.claude`; most are generic. */
+const OMC_CLAUDE_PATHS = [
+  ...[
+    "architect",
+    "document-specialist",
+    "explore",
+    "designer",
+    "writer",
+    "vision",
+    "critic",
+    "analyst",
+    "executor",
+    "planner",
+  ].map((name) => `agents/${name}.md`),
+  ...[
+    "coordinator",
+    "omc",
+    "ultrawork",
+    "deepsearch",
+    "analyze",
+    "plan",
+    "review",
+    "planner",
+    "orchestrator",
+    "update",
+  ].map((name) => `commands/${name}.md`),
+  "skills/git-master",
+  "skills/frontend-ui-ux",
+  "hooks/keyword-detector.sh",
+  "hooks/silent-auto-update.sh",
+  "hooks/stop-continuation.sh",
+  ".omc-version.json",
+  ".omc-silent-update.json",
+  ".omc-update.log",
+  ".omc-config.json",
+];
+
+function readText(path: string): string {
+  try {
+    return readFileSync(path, "utf-8");
+  } catch {
+    return "";
+  }
+}
+
+function isLinkInto(link: string, dir: string): boolean {
+  try {
+    return (
+      lstatSync(link).isSymbolicLink() &&
+      realpathSync(link).startsWith(realpathSync(dir) + sep)
+    );
+  } catch {
+    return false;
+  }
 }
 
 function detectCompetitors(cwd: string): Competitor[] {
@@ -15,168 +87,28 @@ function detectCompetitors(cwd: string): Competitor[] {
   const competitors: Competitor[] = [];
 
   // --- omc (oh-my-claudecode) ---
-  const claudeMdPath = join(homeDir, ".claude", "CLAUDE.md");
-  const omcProjectDir = join(cwd, ".omc");
-  let omcDetected = false;
-  if (existsSync(claudeMdPath)) {
-    try {
-      const content = readFileSync(claudeMdPath, "utf-8");
-      omcDetected = content.includes("OMC:START");
-    } catch {
-      // ignore
-    }
-  }
-  if (omcDetected) {
+  const claudeDir = join(homeDir, ".claude");
+  const claudeMdPath = join(claudeDir, "CLAUDE.md");
+  const omcDetected = readText(claudeMdPath).search(OMC_BLOCK) !== -1;
+  const omcLeftovers = [
+    ...(omcDetected
+      ? OMC_CLAUDE_PATHS.map((name) => join(claudeDir, name))
+      : []),
+    join(cwd, ".omc"),
+  ].filter((path) => existsSync(path));
+  if (omcDetected || omcLeftovers.length > 0) {
     competitors.push({
-      name: "omc",
       displayName: "oh-my-claudecode",
-      uninstall: () => {
-        const claudeDir = join(homeDir, ".claude");
-
-        // Remove agents
-        for (const agent of [
-          "architect",
-          "document-specialist",
-          "explore",
-          "designer",
-          "writer",
-          "vision",
-          "critic",
-          "analyst",
-          "executor",
-          "planner",
-        ]) {
-          const agentPath = join(claudeDir, "agents", `${agent}.md`);
-          if (existsSync(agentPath)) rmSync(agentPath, { force: true });
-        }
-
-        // Remove commands
-        for (const cmd of [
-          "coordinator",
-          "omc",
-          "ultrawork",
-          "deepsearch",
-          "analyze",
-          "plan",
-          "review",
-          "planner",
-          "orchestrator",
-          "update",
-        ]) {
-          const cmdPath = join(claudeDir, "commands", `${cmd}.md`);
-          if (existsSync(cmdPath)) rmSync(cmdPath, { force: true });
-        }
-
-        // Remove omc-only skills (skip directories that contain oma's SKILL.md router)
-        for (const skill of ["ultrawork", "git-master", "frontend-ui-ux"]) {
-          const skillPath = join(claudeDir, "skills", skill);
-          if (!existsSync(skillPath)) continue;
-
-          const skillMd = join(skillPath, "SKILL.md");
-          if (existsSync(skillMd)) {
-            try {
-              const content = readFileSync(skillMd, "utf-8");
-              if (content.includes(".agents/workflows/")) continue;
-            } catch {
-              // can't read — skip to be safe
-              continue;
-            }
+      leftovers: omcLeftovers,
+      uninstall: omcDetected
+        ? () => {
+            safeWriteFile(
+              claudeMdPath,
+              readFileSync(claudeMdPath, "utf-8").replace(OMC_BLOCK, ""),
+            );
+            return `oh-my-claudecode block removed from ${claudeMdPath}`;
           }
-          rmSync(skillPath, { recursive: true, force: true });
-        }
-
-        // Remove hooks
-        for (const hook of [
-          "keyword-detector.sh",
-          "silent-auto-update.sh",
-          "stop-continuation.sh",
-        ]) {
-          const hookPath = join(claudeDir, "hooks", hook);
-          if (existsSync(hookPath)) rmSync(hookPath, { force: true });
-        }
-
-        // Remove state/version files
-        for (const file of [
-          ".omc-version.json",
-          ".omc-silent-update.json",
-          ".omc-update.log",
-          ".omc-config.json",
-        ]) {
-          const filePath = join(claudeDir, file);
-          if (existsSync(filePath)) rmSync(filePath, { force: true });
-        }
-
-        // Remove project-level .omc directory
-        if (existsSync(omcProjectDir))
-          rmSync(omcProjectDir, { recursive: true, force: true });
-
-        // Clean OMC hooks from settings.json
-        const settingsPath = join(claudeDir, "settings.json");
-        if (existsSync(settingsPath)) {
-          try {
-            const settings = JSON.parse(readFileSync(settingsPath, "utf-8"));
-            if (settings.hooks) {
-              for (const event of Object.keys(settings.hooks)) {
-                if (!Array.isArray(settings.hooks[event])) continue;
-                settings.hooks[event] = settings.hooks[event]
-                  .map((entry: { hooks?: { command?: string }[] }) => {
-                    if (Array.isArray(entry.hooks)) {
-                      entry.hooks = entry.hooks.filter(
-                        (h: { command?: string }) =>
-                          !h.command ||
-                          !(
-                            h.command.includes("keyword-detector.sh") ||
-                            h.command.includes("silent-auto-update.sh") ||
-                            h.command.includes("stop-continuation.sh")
-                          ),
-                      );
-                    }
-                    return entry;
-                  })
-                  .filter(
-                    (entry: { hooks?: unknown[] }) =>
-                      !entry.hooks || entry.hooks.length > 0,
-                  );
-                if (settings.hooks[event].length === 0)
-                  delete settings.hooks[event];
-              }
-              if (Object.keys(settings.hooks).length === 0)
-                delete settings.hooks;
-              writeFileSync(
-                settingsPath,
-                `${JSON.stringify(settings, null, 2)}\n`,
-              );
-            }
-          } catch {
-            // settings.json parse failed, skip hook cleanup
-          }
-        }
-
-        // Clean OMC block from CLAUDE.md
-        const globalClaudeMd = join(claudeDir, "CLAUDE.md");
-        if (existsSync(globalClaudeMd)) {
-          try {
-            const content = readFileSync(globalClaudeMd, "utf-8");
-            if (content.includes("OMC:START")) {
-              const cleaned = content.replace(
-                /<!-- OMC:START[\s\S]*?OMC:END -->\n?/g,
-                "",
-              );
-              writeFileSync(globalClaudeMd, cleaned);
-            }
-          } catch {
-            // ignore
-          }
-        }
-      },
-    });
-  } else if (existsSync(omcProjectDir)) {
-    competitors.push({
-      name: "omc",
-      displayName: "oh-my-claudecode (project files)",
-      uninstall: () => {
-        rmSync(omcProjectDir, { recursive: true, force: true });
-      },
+        : undefined,
     });
   }
 
@@ -198,8 +130,8 @@ function detectCompetitors(cwd: string): Competitor[] {
         config.plugin.includes("oh-my-opencode")
       ) {
         competitors.push({
-          name: "omo",
           displayName: "oh-my-opencode",
+          leftovers: [],
           uninstall: () => {
             const freshRaw = readFileSync(configPath, "utf-8");
             const freshClean = freshRaw
@@ -211,6 +143,7 @@ function detectCompetitors(cwd: string): Competitor[] {
               (pl: string) => pl !== "oh-my-opencode",
             );
             writeFileSync(configPath, JSON.stringify(freshConfig, null, 2));
+            return `oh-my-opencode removed from ${configPath}`;
           },
         });
         break;
@@ -223,15 +156,20 @@ function detectCompetitors(cwd: string): Competitor[] {
   // --- superpowers ---
   const spSkillDir = join(homeDir, ".agents", "skills", "superpowers");
   const spCloneDir = join(homeDir, ".codex", "superpowers");
-  if (existsSync(spSkillDir) || existsSync(spCloneDir)) {
+  const spLinked = isLinkInto(spSkillDir, spCloneDir);
+  const spLeftovers = [...(spLinked ? [] : [spSkillDir]), spCloneDir].filter(
+    (path) => existsSync(path),
+  );
+  if (spLeftovers.length > 0) {
     competitors.push({
-      name: "superpowers",
       displayName: "superpowers",
-      uninstall: () => {
-        for (const dir of [spSkillDir, spCloneDir]) {
-          if (existsSync(dir)) rmSync(dir, { recursive: true, force: true });
-        }
-      },
+      leftovers: spLeftovers,
+      uninstall: spLinked
+        ? () => {
+            unlinkSync(spSkillDir);
+            return `superpowers link removed: ${spSkillDir}`;
+          }
+        : undefined,
     });
   }
 
@@ -249,21 +187,18 @@ function detectCompetitors(cwd: string): Competitor[] {
   }
   if (omxGlobalInstalled || existsSync(omxProjectDir)) {
     competitors.push({
-      name: "omx",
-      displayName: omxGlobalInstalled
-        ? "oh-my-codex"
-        : "oh-my-codex (project files)",
-      uninstall: () => {
-        if (omxGlobalInstalled) {
-          execFileSync("npx", ["oh-my-codex@latest", "uninstall", "--yes"], {
-            cwd,
-            stdio: "pipe",
-            timeout: 60_000,
-          });
-        }
-        if (existsSync(omxProjectDir))
-          rmSync(omxProjectDir, { recursive: true, force: true });
-      },
+      displayName: "oh-my-codex",
+      leftovers: existsSync(omxProjectDir) ? [omxProjectDir] : [],
+      uninstall: omxGlobalInstalled
+        ? () => {
+            execFileSync("npx", ["oh-my-codex@latest", "uninstall", "--yes"], {
+              cwd,
+              stdio: "pipe",
+              timeout: 60_000,
+            });
+            return "oh-my-codex removed by its own uninstaller";
+          }
+        : undefined,
     });
   }
 
@@ -271,16 +206,32 @@ function detectCompetitors(cwd: string): Competitor[] {
 }
 
 /**
- * Detect competing oh-my-* tools and prompt the user to remove them.
+ * Detect competing oh-my-* tools and offer to remove what is proven to be
+ * theirs. Files matched by name only are listed and left alone.
  * Returns list of actions taken.
  */
 export async function promptUninstallCompetitors(
   cwd: string,
 ): Promise<string[]> {
   const competitors = detectCompetitors(cwd);
-  if (competitors.length === 0) return [];
+  const leftovers = competitors.flatMap((c) =>
+    c.leftovers.map((path) => `${c.displayName}: ${path}`),
+  );
+  if (leftovers.length > 0) {
+    p.note(
+      [
+        "These match other agent tools by name only and may be your own files.",
+        "oma leaves them in place; delete the ones you no longer need.",
+        ...leftovers,
+      ].join("\n"),
+      "Other agent tools",
+    );
+  }
 
-  const names = competitors.map((c) => c.displayName);
+  const removable = competitors.filter((c) => c.uninstall);
+  if (removable.length === 0) return [];
+
+  const names = removable.map((c) => c.displayName);
   const shouldRemove = await p.confirm({
     message: `${pc.yellow(names.join(", "))} detected. Uninstall them?`,
     initialValue: false,
@@ -292,13 +243,13 @@ export async function promptUninstallCompetitors(
   const spinner = p.spinner();
   spinner.start("Uninstalling selected tools...");
 
-  for (const c of competitors) {
+  for (const { displayName, uninstall } of removable) {
+    if (!uninstall) continue;
     try {
-      c.uninstall();
-      actions.push(`${c.displayName} removed`);
+      actions.push(uninstall());
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      actions.push(`${c.displayName} removal failed: ${msg}`);
+      actions.push(`${displayName} removal failed: ${msg}`);
     }
   }
 
