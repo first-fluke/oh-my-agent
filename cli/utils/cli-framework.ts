@@ -147,12 +147,19 @@ function assertValidUrl(value: string, label: string): void {
   }
 }
 
+type ValidationMode = "text" | "prompt" | "identifier" | "url";
+
 function validateValue(
   value: unknown,
   label: string,
-  mode: "text" | "identifier" | "url" = "text",
+  mode: ValidationMode = "text",
 ): void {
   if (typeof value === "string") {
+    if (mode === "prompt") {
+      assertNoControlChars(value.replace(/[\t\n\r]/g, ""), label);
+      return;
+    }
+
     if (mode === "identifier") {
       assertSafeIdentifier(value, label);
       return;
@@ -174,21 +181,17 @@ function validateValue(
   }
 }
 
-function validationModeForName(name: string): "text" | "identifier" | "url" {
-  const normalized = name.toLowerCase();
-  if (normalized === "url" || normalized.endsWith("url")) {
-    return "url";
-  }
-  if (
-    normalized.includes("id") ||
-    normalized.includes("type") ||
-    normalized.includes("vendor") ||
-    normalized.includes("session")
-  ) {
-    return "identifier";
-  }
+const IDENTIFIER_WORD = /^(ids?|sid|types?|vendors?|sessions?)$/;
 
-  return "text";
+function validationModeForName(name: string): ValidationMode {
+  // Whole words only: "slide" and "candidate" contain "id" but name files.
+  const words = name
+    .replace(/([a-z])([A-Z])/g, "$1-$2")
+    .toLowerCase()
+    .split("-");
+  if (words.at(-1) === "url") return "url";
+  if (words.some((word) => IDENTIFIER_WORD.test(word))) return "identifier";
+  return words[0] === "prompt" || words[0] === "brief" ? "prompt" : "text";
 }
 
 function validateKnownOptionValues(options: Record<string, unknown>): void {

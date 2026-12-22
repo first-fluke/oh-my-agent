@@ -1,10 +1,12 @@
 import * as child_process from "node:child_process";
 import type * as fs from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as orca from "../../io/orca-subagent.js";
 import { stopOwnedProcess } from "../../io/owned-process.js";
 import { forgetSubagentProcess } from "../../io/subagent-process.js";
 import * as agentConfig from "../../platform/agent-config.js";
+import { beginAgentRun } from "../../state/agent-results.js";
 import * as events from "../../state/events.js";
 import { spawnAgent } from "./spawn-status.js";
 
@@ -63,11 +65,21 @@ const mockFsFunctions = vi.hoisted(() => ({
   mkdirSync: vi.fn(),
   readdirSync: vi.fn(),
   appendFileSync: vi.fn(),
+  copyFileSync: vi.fn(),
 }));
 
 vi.mock("node:fs", async () => ({
   default: mockFsFunctions,
   ...mockFsFunctions,
+}));
+
+vi.mock("../../io/worktree.js", () => ({
+  createWorktree: vi.fn(() => ({
+    path: "/tmp/oma-worktree",
+    branch: "oma/session1/agent1",
+    base: "main",
+  })),
+  formatWorktreeSummary: vi.fn(() => ""),
 }));
 
 vi.mock("node:child_process", () => ({
@@ -174,6 +186,72 @@ describe("agent/spawn-status.ts", () => {
     });
     await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1));
   });
+
+  it("copies the git-ignored plan into an isolated worktree before the run begins", async () => {
+    const plan = ".agents/results/plan-session1.json";
+    mockFsFunctions.existsSync.mockImplementation((file: string) =>
+      n(String(file)).endsWith(plan),
+    );
+    mockFsFunctions.readFileSync.mockReturnValue("");
+    mockFsFunctions.openSync.mockReturnValue(123);
+    vi.mocked(beginAgentRun).mockImplementationOnce(() => {
+      const [from, to] = mockFsFunctions.copyFileSync.mock.calls[0] ?? [];
+      expect(n(String(from))).toBe(n(join(process.cwd(), plan)));
+      expect(n(String(to))).toContain(`/tmp/oma-worktree/${plan}`);
+      return { runId: "test-run" } as ReturnType<typeof beginAgentRun>;
+    });
+    vi.mocked(child_process.spawn).mockReturnValue({
+      pid: 12345,
+      on: vi.fn(),
+    } as unknown as child_process.ChildProcess);
+
+    await spawnAgent(
+      "agent1",
+      "work",
+      "session1",
+      ".",
+      undefined,
+      undefined,
+      "worktree",
+    );
+
+    expect(mockFsFunctions.copyFileSync).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [1, ["src/a.ts"], "Simple"],
+    [1, undefined, "Medium"],
+    [3, ["src/a.ts"], "Medium"],
+    [5, ["src/a.ts"], "Complex"],
+  ])(
+    "sizes a task with %i criteria and inputs %j as %s",
+    async (criteria, inputs, difficulty) => {
+      mockFsFunctions.existsSync.mockReturnValue(false);
+      mockFsFunctions.readFileSync.mockReturnValue("");
+      mockFsFunctions.openSync.mockReturnValue(123);
+      vi.mocked(beginAgentRun).mockReturnValueOnce({
+        runId: "test-run",
+        contract: {
+          acceptance_criteria: Array.from({ length: criteria }, (_, i) => ({
+            id: `AC-${i}`,
+            description: "done",
+          })),
+          inputs,
+        },
+      } as ReturnType<typeof beginAgentRun>);
+      vi.mocked(child_process.spawn).mockReturnValue({
+        pid: 12345,
+        on: vi.fn(),
+      } as unknown as child_process.ChildProcess);
+      const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await spawnAgent("agent1", "work", "session1", "/tmp");
+
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining(`Difficulty: ${difficulty}`),
+      );
+    },
+  );
 
   it("starts Orca tracking after spawn and drains Stop before runner exit", async () => {
     mockFsFunctions.existsSync.mockReturnValue(false);

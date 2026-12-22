@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { getCoordinationStoreDirs } from "../../io/memory.js";
+import { normalizeAgentId } from "../../platform/agent-config.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
 
 function receiptFiles(root: string): string[] {
@@ -21,6 +22,18 @@ export interface VerifySelection {
   taskId?: string;
   runId?: string;
   artifactRoot?: string;
+  /** Role name the run was started with, such as "backend-engineer". */
+  agentId?: string;
+}
+
+function hasAgentType(
+  run: Record<string, unknown>,
+  agentType: string,
+): run is Record<string, unknown> & { agentId: string } {
+  return (
+    typeof run.agentId === "string" &&
+    normalizeAgentId(run.agentId) === agentType
+  );
 }
 
 export function resolveVerifySelection(
@@ -53,7 +66,7 @@ export function resolveVerifySelection(
     >;
     if (
       run.runId !== selection.runId ||
-      run.agentId !== agentType ||
+      !hasAgentType(run, agentType) ||
       typeof run.workspace !== "string" ||
       resolve(run.workspace) !== resolve(workspace) ||
       typeof run.sessionId !== "string" ||
@@ -71,6 +84,7 @@ export function resolveVerifySelection(
       sessionId: run.sessionId,
       taskId: run.taskId,
       artifactRoot: root,
+      agentId: run.agentId,
     };
   }
   if (!selection.sessionId || !selection.taskId)
@@ -90,7 +104,7 @@ export function findResultFile(
   const expected = new Set<string>();
   if (selection.sessionId && selection.taskId && selection.runId) {
     expected.add(
-      `result-${agentType}-${selection.taskId}-${selection.runId}-${selection.sessionId}.md`,
+      `result-${selection.agentId ?? agentType}-${selection.taskId}-${selection.runId}-${selection.sessionId}.md`,
     );
   } else if (selection.sessionId) {
     for (const file of receiptFiles(root)) {
@@ -98,7 +112,7 @@ export function findResultFile(
       try {
         const run = JSON.parse(readFileSync(file, "utf8"));
         if (
-          run.agentId !== agentType ||
+          !hasAgentType(run, agentType) ||
           run.sessionId !== selection.sessionId ||
           typeof run.workspace !== "string" ||
           resolve(run.workspace) !== resolve(workspace) ||
@@ -111,7 +125,7 @@ export function findResultFile(
         )
           continue;
         expected.add(
-          `result-${agentType}-${run.taskId}-${run.runId}-${run.sessionId}.md`,
+          `result-${run.agentId}-${run.taskId}-${run.runId}-${run.sessionId}.md`,
         );
       } catch {
         // An unreadable receipt cannot bind a report to this task/session.
