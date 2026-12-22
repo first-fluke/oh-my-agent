@@ -1,6 +1,6 @@
 {
   "name": "oma-frontend",
-  "version": "27.10.5",
+  "version": "28.0.0",
   "description": "Frontend implementation, interface design, review, and debugging",
   "author": {
     "name": "First Fluke"

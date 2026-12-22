@@ -1,5 +1,30 @@
 # Changelog
 
+## [28.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.5...cli-v28.0.0) (2026-12-22)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release:** releases no longer carry prompt-manifest.json, and the copy on main no longer changes. CLIs up to 26.0.1 read it to find new assets, so their `oma update` stops at the frozen version.
+* **cli:** `oma verify triggers` is removed. Run the test cli/commands/verify/triggers.test.ts in the OMA repository instead.
+* **cli:** schedule list --json no longer has malformedManifestEntries. Such rows are skipped on every read and leave the file with the next write.
+* **agents:** `tools` in a file you wrote or changed under .agents/agents/, including its variants/, reach every host unchanged. Leave `tools` out to give the agent the host's default tools, or write the names your host uses.
+* **cleanup:** `oma cleanup` no longer empties .gemini/antigravity/ in a project and no longer removes old pids.txt lists. Delete the folder by hand if you want it gone, and drop --yes from scripts: the command asks nothing.
+* **agent:** oma retro --interactive is gone. Use oma retro; notes that were saved before stay in .serena/retrospectives.
+* **hooks:** with refactor_guard enabled, a stop checks the files git reports as changed. Files that were over the budget before the session count too. Projects without git are not checked.
+* **cli:** the commands and options above no longer exist, the doctor JSON has no selfHealing field, and session snapshots no longer announce skill promotions.
+
+### Refactoring
+
+* **agent:** remove the guided retro and workspace guessing ([8b3a2f3](https://github.com/first-fluke/oh-my-agent/commit/8b3a2f309a16413d408047e0c5344635958d6c22))
+* **agents:** write an agent's tools as they are ([58912a4](https://github.com/first-fluke/oh-my-agent/commit/58912a493202da4aef6d2e5e12290fa371b818ec))
+* **cleanup:** stop deleting Gemini folders ([1c7cd15](https://github.com/first-fluke/oh-my-agent/commit/1c7cd1515b99149c56f6f8d3d3a1d3badb6c2181))
+* **cli:** drop old schedule, recap and bridge inputs ([adb8f1b](https://github.com/first-fluke/oh-my-agent/commit/adb8f1bc217c20693d647f5cbbd7117b29e83171))
+* **cli:** remove the skill lab ([b2196b4](https://github.com/first-fluke/oh-my-agent/commit/b2196b45884683533927281d12c1ff446307941c))
+* **cli:** remove verify triggers and aigc video scenes ([5d4de05](https://github.com/first-fluke/oh-my-agent/commit/5d4de05d24f553531beff72ac57970637c71f5f8))
+* **hooks:** run hooks without script copies ([6a98ca6](https://github.com/first-fluke/oh-my-agent/commit/6a98ca6511fb829d5a3985c4aae3b4bc4120d2b3))
+* **release:** stop publishing prompt-manifest.json ([10fcd0c](https://github.com/first-fluke/oh-my-agent/commit/10fcd0cc18ae810fe2fa7863bf05a73b9180280f))
+
 ## [27.10.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.4...cli-v27.10.5) (2026-12-22)
 
 
