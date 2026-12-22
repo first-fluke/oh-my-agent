@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.10.3",
-  "releaseDate": "2026-12-22T08:46:01.843Z",
+  "releaseDate": "2026-12-22T08:50:04.050Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -121,13 +121,13 @@
     },
     {
       "path": ".agents/hooks/core/agentmemory-client.ts",
-      "sha256": "b8964e9749a24f9c2fa037448f6ab7fd399d8cefe2d587e294dd9d4f82ba072a",
-      "size": 13018
+      "sha256": "f78335bb4fbc6b338c2343096bfe52bc41e6ce908934288f7f07e7d1a811bb71",
+      "size": 4460
     },
     {
       "path": ".agents/hooks/core/agy-input.ts",
-      "sha256": "d383f8123fd4dd9e1816e0f04894cd710c7cae5549df1721a2e3de472b4ce64f",
-      "size": 7648
+      "sha256": "c38fa73da430c4879cc45da03fa85241be26112efc0506a0bc51917861c3bacd",
+      "size": 5396
     },
     {
       "path": ".agents/hooks/core/code-fingerprint.ts",
@@ -136,23 +136,23 @@
     },
     {
       "path": ".agents/hooks/core/code-intelligence-guard.ts",
-      "sha256": "ee068930350f5fe60b5b1f0f133afb65d5be3d615b269c8578c29f9cb8680dae",
-      "size": 17910
+      "sha256": "a1dbbc762248729382cbc63a9c2d57c982f55ec3f41e6ac9f88b9742d9aa2a23",
+      "size": 13024
     },
     {
       "path": ".agents/hooks/core/code-intelligence-primer.ts",
-      "sha256": "16f68eb01e5de20b1c0193890ef59eae925ce47debf40f9c9b8cc85f13896b4b",
-      "size": 13525
+      "sha256": "582463560d7fbbb06faae47e636dae4160e4d31e9e1623df2bf1245d06a5e71b",
+      "size": 6420
     },
     {
       "path": ".agents/hooks/core/code-intelligence-scope.ts",
-      "sha256": "b1f7dcc56fb9569c33cd3ffc488090e3d2283947d85f623e88d718d5fdc43029",
-      "size": 9938
+      "sha256": "4145c3021df349690089dcc830f117e714af130294bf146af1a621fd1ae99f08",
+      "size": 2871
     },
     {
       "path": ".agents/hooks/core/code-intelligence-unavailable.ts",
-      "sha256": "dec6b3ac6ff86314752d655a543a39c003b8d91b388cb03c4e3069c120f85331",
-      "size": 7749
+      "sha256": "c64fac969fd94baca3185e55367ea1e1cb5f1026586d0e025b6d753e77dc438e",
+      "size": 3133
     },
     {
       "path": ".agents/hooks/core/constants.ts",
@@ -176,13 +176,13 @@
     },
     {
       "path": ".agents/hooks/core/fs-utils.ts",
-      "sha256": "7482ae97f2d93ade2719601c1996bfc6bd2cea036090c333904eef7ad7f535d1",
-      "size": 2778
+      "sha256": "6969386d5aa2bd17e1321add2eb0f813d884f15465a993e89ed84b615e83b9dc",
+      "size": 2268
     },
     {
       "path": ".agents/hooks/core/hook-output.ts",
-      "sha256": "30cda87aa5b4ac7e86bea2f8425c1604a8fe3d02f97890a53a288e9646fcc365",
-      "size": 14381
+      "sha256": "7c5965838d8477324d3a5c9d731cba31a051e53d01c793aacc2c19bb14a4d081",
+      "size": 5982
     },
     {
       "path": ".agents/hooks/core/hud-minimax.ts",
@@ -196,18 +196,18 @@
     },
     {
       "path": ".agents/hooks/core/inject-log.ts",
-      "sha256": "1a2d8d128156409cb0ee1fe1da9b118e8d43048b027850e60594c2e5458d8ea7",
-      "size": 5111
+      "sha256": "a3d94df38401e9940c507ddaa92c10ce20323b49be4765200d8fb9698845b0c5",
+      "size": 5109
     },
     {
       "path": ".agents/hooks/core/keyword-detector.ts",
-      "sha256": "68284669a878be015e88842cef33c69bb62be7b2a586cd0bafeb56ce9c95fd03",
-      "size": 52839
+      "sha256": "8ed749054ece148d3720832f4f8d68415457e852c826978c81d9053233cf60d0",
+      "size": 30686
     },
     {
       "path": ".agents/hooks/core/memory-adapter.ts",
-      "sha256": "cd4fdcae6a162bd85c780499dfafc9a510698b2857f0406a8cad5990d6514290",
-      "size": 1697
+      "sha256": "81b8c49f33be36fcbc8c045d6e82b4d6639b735d2d52aa7d485b1f286d1cd65d",
+      "size": 741
     },
     {
       "path": ".agents/hooks/core/oma-home.ts",
@@ -221,8 +221,8 @@
     },
     {
       "path": ".agents/hooks/core/persistent-mode.ts",
-      "sha256": "7e2998992831f511651a6a6df64b49324a841569254969e5862970304355c038",
-      "size": 33658
+      "sha256": "dac8032de2876615be42ef56f96ebb4f93dea7d31390417f29580d4e82f77149",
+      "size": 29064
     },
     {
       "path": ".agents/hooks/core/prompt-input.ts",
@@ -231,18 +231,18 @@
     },
     {
       "path": ".agents/hooks/core/refactor-guard.ts",
-      "sha256": "dd5cd2089602b90199a32f6fd30f70c1183dad2c3ae81fa8f5b520eb60f78606",
-      "size": 21969
+      "sha256": "245e3380876f3b58048399d03fc299fef7de5b00d6430b599505a1e8a611ac2d",
+      "size": 16338
     },
     {
       "path": ".agents/hooks/core/scm-guard.ts",
-      "sha256": "c785ac77145120449448eb3b9e890b3ab7740b8d297591c6b47c0397bdd03243",
-      "size": 81320
+      "sha256": "6a602227a3a12ed2e6b4bb9c308133cef9a1e042b3bce2d35e5e9a657a778f7b",
+      "size": 77181
     },
     {
-      "path": ".agents/hooks/core/serena-primer.ts",
-      "sha256": "1e8c6ec7513ca68c84981c0bf4c824d905322238d5b12213356088a56d4a941d",
-      "size": 334
+      "path": ".agents/hooks/core/session-once.ts",
+      "sha256": "8964d01ef83362000b9efa765eb6f599e187b07ae0be57d194d14d7b05c51ada",
+      "size": 1535
     },
     {
       "path": ".agents/hooks/core/session-storage.ts",
@@ -256,28 +256,28 @@
     },
     {
       "path": ".agents/hooks/core/skill-injector.ts",
-      "sha256": "06ce19ec68da31efac8fd8f1410b062a812168d73ececc3df7141838ff158ccf",
-      "size": 19501
+      "sha256": "42e8f2caac30b1a942b01515cc67eb63bd79fb5e5dab993bdd035c310bf1ad5d",
+      "size": 10384
     },
     {
       "path": ".agents/hooks/core/skill-route.ts",
-      "sha256": "fe5f2cf2464d7a8d47306aafba9e1807952b9b667699c77331fbd07882ed0205",
-      "size": 23229
+      "sha256": "87a372bf58832edf3b81e8503c8d988528336e69820e7c626de337a709262ace",
+      "size": 21494
     },
     {
       "path": ".agents/hooks/core/state-boundary.ts",
-      "sha256": "d114be8104178af6992daa2389df798a971513d87dea900c338ee3eb5c0aa854",
-      "size": 8027
+      "sha256": "8e20ba0a70456bbc663951a821c6b5cc713d294ae1db5685810b522a837578f3",
+      "size": 6188
     },
     {
       "path": ".agents/hooks/core/state-core.ts",
-      "sha256": "29afd3e18e49904b1b8b287489363575679e28d0c92b148e26b84582803dbaa0",
-      "size": 14122
+      "sha256": "ae8d144ef1861ca48caa2703e2373dbfd0e94aa5ede26cfa27c9b42b860186db",
+      "size": 13944
     },
     {
       "path": ".agents/hooks/core/state-emit.ts",
-      "sha256": "2b60814bf695b0effec72197e426a8bd84f55e6b2d78b793dab825060ff96ec7",
-      "size": 1870
+      "sha256": "c3448da22c7630dd7d0af266eb829b2930eeb3ff749ff93eac41a969ab580639",
+      "size": 683
     },
     {
       "path": ".agents/hooks/core/state-index-lock.ts",
@@ -285,34 +285,24 @@
       "size": 4163
     },
     {
-      "path": ".agents/hooks/core/state-marker.ts",
-      "sha256": "a8a055d17dcb35c4092c5475f308e9f20a26fd0616c840af0b4753f26b591949",
-      "size": 330
-    },
-    {
       "path": ".agents/hooks/core/test-filter.ts",
-      "sha256": "d3f8952c7f2e62620957d74707a39dac9ac87fbe7dc1151f79bdc083374f39fb",
-      "size": 6588
+      "sha256": "b9358ddac1881c7904545ab830cfc50f05e158704abb7bd69c9a3fd4f36575ec",
+      "size": 4288
     },
     {
       "path": ".agents/hooks/core/triggers.json",
-      "sha256": "a4c5cd8ecd8602381fa5de8aa24f6545038b59c6b7d1314bd8e08508eac4d5f6",
-      "size": 42790
+      "sha256": "cbbcc67a2a43024d4d87ec5178da56f3ae4ff165784c51b18aa37c7eea8c9f5b",
+      "size": 42099
     },
     {
       "path": ".agents/hooks/core/types.ts",
-      "sha256": "a2d94b087e9b1b28a387618c81f7246d71e22623e2a3a72d092604cb793a0606",
-      "size": 6466
-    },
-    {
-      "path": ".agents/hooks/core/vendor-detect.ts",
-      "sha256": "d8cbeeb939914fa1c89367654f6b7e2974a6f47b0721f6788dc455d038454a33",
-      "size": 6733
+      "sha256": "9bd548fcb1b5af7659b4f3a0670d0e94b822e3c0729a547d4828c753d957e5b7",
+      "size": 5614
     },
     {
       "path": ".agents/hooks/core/vendor-renderer.ts",
-      "sha256": "c30d201333d72b021a8f7c81949ea3f631f310bc8638d14924545e6f945d4c3a",
-      "size": 4793
+      "sha256": "8198d42e73634311fa9854d4d72a633ea2aa629e4f48a449cff585e5f1c4c3ba",
+      "size": 4378
     },
     {
       "path": ".agents/hooks/variants/antigravity.json",
@@ -356,8 +346,8 @@
     },
     {
       "path": ".agents/hooks/variants/hook-variant.schema.json",
-      "sha256": "45a0ef1ea7f6b1d43ba364504f155097f0eb213ff44021be24cb198e9b0e22a2",
-      "size": 7299
+      "sha256": "12d70ea171ec6dc3e9b174261bba3ad662558fecc33794def1d8513584989808",
+      "size": 6437
     },
     {
       "path": ".agents/hooks/variants/kimi.json",
@@ -501,8 +491,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/code-intelligence.md",
-      "sha256": "2a516e86d8ea7a3d5d5f48626de78795001c326d767fb12382a0347947f83761",
-      "size": 2495
+      "sha256": "9f548fe53bec478c367cce0710ef1d3f40c24fbb4ec30eb1c75949361d0d0396",
+      "size": 2497
     },
     {
       "path": ".agents/skills/_shared/core/collaboration-policy.md",
@@ -2251,6 +2241,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 448
+    "totalFiles": 446
   }
 }
