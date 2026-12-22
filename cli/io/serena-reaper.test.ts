@@ -1015,6 +1015,16 @@ describe("parseSerenaReaperConfig", () => {
     expect(config.graceSeconds).toBe(120);
   });
 
+  it("reads the camelCase names older docs showed", () => {
+    expect(
+      parseSerenaReaperConfig({
+        keepWarm: 3,
+        idleMinutes: 20,
+        graceSeconds: 5,
+      }),
+    ).toMatchObject({ keepWarm: 3, idleMinutes: 20, graceSeconds: 5 });
+  });
+
   it("applies defaults for missing fields", () => {
     const config = parseSerenaReaperConfig({ enabled: true });
     expect(config.enabled).toBe(true);

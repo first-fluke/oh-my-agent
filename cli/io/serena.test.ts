@@ -1003,6 +1003,29 @@ describe("ensureSerenaProjectConfig", () => {
     expect(content).toContain('project_name: "project"');
   });
 
+  it("names a Windows project after its folder", () => {
+    mockFs.existsSync.mockReturnValue(false);
+    ensureSerenaProjectConfig("C:\\Users\\me\\app", ["typescript"]);
+    const [, content] = mockFs.writeFileSync.mock.calls.find((c: string[]) =>
+      (c[0] as string).includes("project.yml"),
+    ) as [string, string];
+    expect(content).toContain('project_name: "app"');
+  });
+
+  it("repairs a project name that holds a whole Windows path", () => {
+    mockFs.existsSync.mockReturnValue(true);
+    mockFs.readFileSync.mockReturnValue(
+      `languages:\n- typescript\n\n${HARD_EXCLUSIONS}project_name: "C:\\Users\\me\\app"\n`,
+    );
+    expect(ensureSerenaProjectConfig("/my/project", ["typescript"])).toBe(
+      "reconciled",
+    );
+    expect(mockFs.writeFileSync).toHaveBeenCalledWith(
+      expect.stringContaining("project.yml"),
+      expect.stringContaining('project_name: "app"\n'),
+    );
+  });
+
   it("should create .gitignore and memories directory on creation", () => {
     mockFs.existsSync.mockReturnValue(false);
     ensureSerenaProjectConfig("/my/project", ["typescript"]);

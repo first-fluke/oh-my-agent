@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, win32 } from "node:path";
 import { isMap, isScalar, parseDocument } from "yaml";
 import { safeWriteFile } from "../utils/safe-write.js";
 import {
@@ -226,8 +226,14 @@ export function reconcileSerenaProjectConfig(
   if (!existsSync(projectYml)) return false;
 
   const existing = readFileSync(projectYml, "utf-8");
+  // Up to 27.10.0 Windows projects got their whole path as the name, which is
+  // not valid YAML.
+  const repaired = existing.replace(
+    /^(project_name: )"[A-Za-z]:\\(?:.*\\)?([^\\"]+)"$/m,
+    '$1"$2"',
+  );
   const languageUpdated =
-    reconcileSerenaLanguages(existing, derivedLanguages, opts) ?? existing;
+    reconcileSerenaLanguages(repaired, derivedLanguages, opts) ?? repaired;
   const exclusionsUpdated =
     reconcileSerenaToolExclusions(languageUpdated) ?? languageUpdated;
   const updated =
@@ -585,7 +591,7 @@ agent_interface: REPL
 excluded_tools:
 ${SERENA_STATE_TOOLS.map((tool) => `- ${tool}`).join("\n")}
 initial_prompt: ""
-project_name: "${projectName}"
+project_name: ${JSON.stringify(projectName)}
 included_optional_tools: []
 base_modes:
 default_modes:
@@ -625,8 +631,8 @@ export function ensureSerenaProjectConfig(
     return changed ? "reconciled" : "unchanged";
   }
 
-  const projectName =
-    cwd.split("/").pop() || cwd.split("\\").pop() || "project";
+  // win32.basename splits on both kinds of slash.
+  const projectName = win32.basename(cwd) || "project";
 
   mkdirSync(serenaDir, { recursive: true });
   const content = DEFAULT_PROJECT_YML(languages, projectName);

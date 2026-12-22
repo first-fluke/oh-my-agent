@@ -1285,7 +1285,7 @@ oma serena setup
 | `serena check` | 通过受管的共享 Serena LSP 分析 Dart 包。`--project` 默认为 `apps/mobile`；`--timeout`（默认 `60s`）同时适用于启动和分析；`--staged` 会拒绝与 Git 索引不一致的输入。 |
 | `serena setup` | 修复受管适配器，并安装 `oma-dart-check` 兼容启动器。 |
 
-**策略**：`lru`（默认）让最近最活跃的 `keepWarm` 个项目保持预热，回收其余项目；`idle` 回收空闲时间超过 `idleMinutes` 的所有项目。`graceSeconds` 时间窗口用于保护正在进行的工具调用。
+**策略**：`lru`（默认）让最近最活跃的 `keep_warm` 个项目保持预热，回收其余项目；`idle` 回收空闲时间超过 `idle_minutes` 的所有项目。`grace_seconds` 时间窗口用于保护正在进行的工具调用。
 
 **配置**（`.agents/oma-config.yaml`，需选择启用，默认禁用）：
 
@@ -1293,9 +1293,9 @@ oma serena setup
 serena_reaper:
   enabled: false     # gates the scheduled (--quiet) path; interactive reap always runs
   policy: lru        # lru | idle
-  keepWarm: 2        # LRU: keep this many most-recently-active projects warm
-  idleMinutes: 10    # idle threshold / LRU secondary floor
-  graceSeconds: 90   # in-flight protection; SIGTERM→SIGKILL window
+  keep_warm: 2       # LRU: keep this many most-recently-active projects warm
+  idle_minutes: 10   # idle threshold / LRU secondary floor
+  grace_seconds: 90  # in-flight protection; SIGTERM→SIGKILL window
 ```
 
 诊断信息（每个项目的 KEEP/REAP 状态和活动信号来源）由 [`oma doctor`](#doctor) 显示。孤立的（客户端已退出的）Serena LSP 由 [`oma cleanup`](#cleanup) 回收，不受此设置影响。

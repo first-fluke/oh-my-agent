@@ -309,9 +309,9 @@ agents:
 # serena_reaper:
 #   enabled: false        # opt-in: scheduled task no-ops until set true
 #   policy: lru           # lru | idle
-#   keepWarm: 2           # LRU: keep this many most-recently-active projects warm
-#   idleMinutes: 10       # idle policy threshold / LRU secondary floor
-#   graceSeconds: 90      # in-flight protection; SIGTERM→SIGKILL window
+#   keep_warm: 2          # LRU: keep this many most-recently-active projects warm
+#   idle_minutes: 10      # idle policy threshold / LRU secondary floor
+#   grace_seconds: 90     # in-flight protection; SIGTERM→SIGKILL window
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 8. Browser DevTools MCP
