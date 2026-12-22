@@ -34,8 +34,8 @@ export function loadPreviousSnapshot(cwd: string): RetroSnapshot | null {
   try {
     const files = readdirSync(dir)
       .filter((file) => file.endsWith(".json"))
-      .sort()
-      .reverse();
+      // Numeric, so that the tenth snapshot of a day follows the ninth.
+      .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
 
     if (files.length === 0) return null;
 

@@ -1,4 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -82,5 +88,18 @@ describe("retro/persistence.ts", () => {
     const loaded = loadPreviousSnapshot(root);
     expect(loaded?.metrics.commits).toBe(1);
     expect(loaded?.window).toBe("7d");
+  });
+
+  it("compares with the tenth snapshot of a day, not the ninth", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-retro-"));
+    tempRoots.push(root);
+    const dir = join(root, ".serena", "retrospectives");
+    mkdirSync(dir, { recursive: true });
+    for (const n of [1, 9, 10])
+      writeFileSync(
+        join(dir, `2026-04-14-${n}.json`),
+        JSON.stringify({ metrics: { commits: n } }),
+      );
+    expect(loadPreviousSnapshot(root)?.metrics.commits).toBe(10);
   });
 });

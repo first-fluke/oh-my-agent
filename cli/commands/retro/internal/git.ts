@@ -283,17 +283,12 @@ export function countAIAssistedCommits(
     safeBranch,
     `--since=${window.since}`,
     ...(window.until ? [`--until=${window.until}`] : []),
-    "--format=%b",
+    "--format=%x00%b",
   ];
   const raw = execGitArgs(cwd, args);
-  if (!raw) return 0;
 
-  // Count AI co-author lines in TypeScript (replaces: grep -ci "..." || echo 0)
+  // One body per commit, so a commit with several AI co-authors counts once.
   const aiPattern =
     /co-authored-by.*noreply@anthropic\.com|co-authored-by.*copilot|co-authored-by.*openai/i;
-  let count = 0;
-  for (const line of raw.split("\n")) {
-    if (aiPattern.test(line)) count++;
-  }
-  return count;
+  return raw.split("\0").filter((body) => aiPattern.test(body)).length;
 }

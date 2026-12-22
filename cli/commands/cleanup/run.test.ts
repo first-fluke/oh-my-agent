@@ -41,6 +41,31 @@ afterEach(() => {
   state.root = "";
 });
 
+describe("Antigravity leftovers", () => {
+  function seed() {
+    const brain = join(state.root, ".gemini/antigravity/brain");
+    fs.mkdirSync(join(brain, "session-1"), { recursive: true });
+    fs.writeFileSync(join(brain, "session-1", "task.md"), "notes");
+    vi.spyOn(process, "cwd").mockReturnValue(state.root);
+    return brain;
+  }
+
+  it("removes session directories with --yes", async () => {
+    const brain = seed();
+    await cleanup(false, true, true);
+    expect(fs.readdirSync(brain)).toEqual([]);
+  });
+
+  it.each([
+    ["dry run", true, true],
+    ["JSON mode without --yes", false, false],
+  ])("keeps them in %s", async (_label, dryRun, yes) => {
+    const brain = seed();
+    await cleanup(dryRun, true, yes);
+    expect(fs.existsSync(join(brain, "session-1", "task.md"))).toBe(true);
+  });
+});
+
 describe("cleanup safety", () => {
   it("does not reclaim daemons or modify files in dry-run mode", async () => {
     const file = join(os.tmpdir(), "subagent-stale.pid");

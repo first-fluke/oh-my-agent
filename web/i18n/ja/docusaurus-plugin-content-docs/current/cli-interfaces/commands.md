@@ -1279,7 +1279,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - OS の一時ディレクトリ（`os.tmpdir()`。通常は Linux で `/tmp`、macOS で `$TMPDIR`、Windows で `%TEMP%`）にある孤立した `subagent-*.pid` ファイル。
 - 同じディレクトリにある孤立した `subagent-*.log` ファイル。
 - **孤立した Serena 言語サーバー:** MCP クライアント（例: Claude）が終了すると、`serena start-mcp-server` は init の子プロセスになり、LSP 子プロセス（`tsserver`、`pyright`、…、数百 MB）がクライアントなしで残ります。ここで回収します。*アイドルだが接続中* のケースは [`serena reap`](#serena) で別に処理します。
-- `.gemini/antigravity/` 配下の Gemini Antigravity ディレクトリ（brain、implicit、knowledge）。
+- `.gemini/antigravity/` 配下の Gemini Antigravity ディレクトリ（brain、implicit、knowledge）。`--json` は `--yes` を併用したときだけ中身を削除し、`~/.gemini/antigravity/` には触れません。
 
 **例:**
 ```bash

@@ -12,6 +12,8 @@ export interface Metrics {
   lastSessionStatus?: string;
   lastSessionStarted?: string;
   lastSessionDuration?: number;
+  /** Commits up to this one are already in the totals. */
+  lastCommit?: string;
 }
 
 export interface Retrospective {
