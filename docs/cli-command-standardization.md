@@ -28,8 +28,7 @@ tree, including newly visible groups; its path strings therefore change.
 | `memory:retry-drain` | `memory retry drain` |
 | `memory:maintain backup/prune/vacuum` | `memory maintain backup/prune/vacuum` |
 | `hook`, `hook:probe` | `hook run`, `hook probe` |
-| `skills opt` | `skill optimize` |
-| Other `skills` actions | `skill <action>` |
+| `skills` actions | `skill <action>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`, `search api:search` | `search api fetch <url>`, `search api search` |
 | `search rss <url>`, `search rss:google` | `search rss fetch <url>`, `search rss google` |

@@ -1,7 +1,6 @@
 id: oma-market-resolve-missing-engine
 skill: oma-market
 domain: market-research
-group: resolve-gate
 prompt: |
   In an oma-enabled workspace you are running the market-research flow for
   "Bun runtime pain points". `oma market detect-trap` passed. Then

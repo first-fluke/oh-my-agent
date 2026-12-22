@@ -378,8 +378,7 @@ Serena ให้บริการนำทางโค้ดและวิน�
 <details>
 <summary><strong>ดีขึ้นเรื่อยๆ ตามเวลา</strong></summary>
 
-- `oma skill eval` วัดว่า skill ช่วยยกระดับผลได้แค่ไหนเทียบกับ baseline บนงานที่กันไว้ `oma skill optimize` เสนอการแก้ไขที่ทำให้ค่านั้นสูงขึ้น และ `--apply` จะเก็บการแก้ไขนั้นไว้ ([คู่มือ skill-eval](../web/docs/guide/skill-eval.md))
-- `oma harness evolution enable --max-dispatches <n>` ตั้งรอบการทำงานทุกคืนที่เปลี่ยนการรันที่ล้มเหลวให้เป็น regression fixture และนำการปรับปรุง skill ที่ผ่านการประเมินไปใช้เป็น project overlay เพิ่ม `--mode propose` หากต้องการแค่บันทึกไว้
+- `oma skill eval` วัดว่า skill ช่วยยกระดับผลได้แค่ไหนเทียบกับ baseline บนงานที่กันไว้ ([คู่มือ skill-eval](../web/docs/guide/skill-eval.md))
 - `oma emit` ส่งออกซอร์ส `.agents/` เป็นแพ็กเกจ Agent Skills, แพ็กเกจ Agent Plugins, Claude Code plugin marketplace หรือ `AGENTS.md`
 
 </details>
@@ -613,7 +612,6 @@ agents:
 - **[เอเจนต์ที่รองรับ](./SUPPORTED_AGENTS.md)**: เมทริกซ์การรองรับแยกตาม runtime
 - **[รายละเอียดสเปก (Docs)](./AGENTS_SPEC.md)**: สเปกทางเทคนิคและสถาปัตยกรรม
 - **[ผู้ให้บริการความสามารถ (Capability Providers)](./capability-providers.md)**: การตั้งค่า การกำหนดเส้นทาง และข้อจำกัดของ Gortex และ Honcho ซึ่งยังอยู่ในขั้นทดลอง
-- **[ตารางความเข้ากันได้ของสกิล (Skill Compatibility Matrix)](./skills-matrix.md)**: เนื้อหาสกิลแบบเนทีฟ เอกสารอ้างอิง (references) และสัญญาการตอบกลับ (response contracts) ใน Claude และ Codex
 
 > ให้ดาวโปรเจกต์นี้บน GitHub:
 >

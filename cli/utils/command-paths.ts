@@ -15,13 +15,6 @@ export const COMMAND_PATHS: Record<string, string> = {
   "skills audit": "skill audit",
   "skills lint": "skill lint",
   "skills eval": "skill eval",
-  "skills opt": "skill optimize",
-  "skills promotions": "skill promotions",
-  "skills rollback": "skill rollback",
-  "skills procedure": "skill procedure",
-  "skills meta-optimize": "skill meta-optimize",
-  "skills evolution-stats": "skill evolution-stats",
-  "skills matrix": "skill matrix",
   "slide new": "slide create",
   "slide viewer": "slide preview",
   "slide pdf": "slide export pdf",
@@ -163,7 +156,6 @@ export const EXPANDED_COMMANDS = [
 export const INTERNAL_COMMAND_PATHS: ReadonlySet<string> = new Set([
   "hook script",
   "schedule inspect",
-  "schedule builtin-evolution-add",
 ]);
 
 /** Descriptions for command groups that exist only as public path prefixes. */

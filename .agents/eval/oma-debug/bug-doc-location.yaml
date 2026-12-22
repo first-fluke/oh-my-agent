@@ -2,7 +2,6 @@
 id: oma-debug-bug-doc-location
 skill: oma-debug
 domain: debugging
-group: output-contract
 prompt: |
   You are the OMA debugging agent. You have finished a fix: root cause
   identified, minimal change applied, regression test green. You want to

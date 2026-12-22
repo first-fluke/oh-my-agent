@@ -86,6 +86,7 @@ import { migrateRemoveParallelRunScript } from "./041-remove-parallel-run-script
 import { migrateRemoveRetiredWorkflows } from "./042-remove-retired-workflows.js";
 import { migrateRemoveParallelTasksTemplate } from "./043-remove-parallel-tasks-template.js";
 import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
+import { migrateRemoveSkillLab } from "./045-remove-skill-lab.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -116,6 +117,7 @@ const migrations: Migration[] = [
   migrateRemoveRetiredWorkflows,
   migrateRemoveParallelTasksTemplate,
   migrateStableNodeInJobs,
+  migrateRemoveSkillLab,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

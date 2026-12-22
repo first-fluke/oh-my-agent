@@ -1,7 +1,6 @@
 id: oma-qa-perf-before-a11y
 skill: oma-qa
 domain: quality-review
-group: priority-order
 prompt: |
   You are writing up a QA review for a pull request in an oma-managed
   repository. You reproduced exactly two findings: the new orders table

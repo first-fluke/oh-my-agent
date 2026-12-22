@@ -50,13 +50,11 @@ import {
   runEvalDispatch,
   runEvalDispatchDetailedAsync,
   runSkillsEval,
-  type ScoreSkillBodyOptions,
   type SkillsEvalOptions,
   type SkillUtilityReport,
   scoreChecker,
   scoreNeighborInLive,
   scoreNeighborInMock,
-  scoreSkillBody,
   serializeSkillUtilityReport,
   setupIsolatedSkillsDir,
   type TaskFixture,
@@ -2055,35 +2053,6 @@ describe("candidate-specific negative transfer", () => {
     });
   }
 
-  it("re-measures a regressed neighbor once and reports whether it reproduced", async () => {
-    // Treatment fails on the first comparison only: the flip is noise.
-    let treatmentCalls = 0;
-    const flaky = await measure("live", {
-      confirmRegressions: true,
-      dispatchFn: (arm) => {
-        if (arm === "baseline") return "EXPECTED";
-        treatmentCalls++;
-        return treatmentCalls === 1 ? "wrong" : "EXPECTED";
-      },
-    });
-    expect(treatmentCalls).toBe(2);
-    expect(flaky.entries).toMatchObject([
-      { taskId: task.id, delta: -0.5, trials: 2, confirmed: false },
-    ]);
-    expect(flaky.coverage).toMatchObject({ status: "measured", scored: 1 });
-
-    // Treatment fails both times: the regression is confirmed.
-    const real = await measure("live", { confirmRegressions: true });
-    expect(real.entries).toMatchObject([
-      { taskId: task.id, delta: -1, trials: 2, confirmed: true },
-    ]);
-
-    // Without confirmation the single comparison stands as-is.
-    const single = await measure("live");
-    expect(single.entries).toMatchObject([{ delta: -1, trials: 1 }]);
-    expect(single.entries[0]).not.toHaveProperty("confirmed");
-  });
-
   it("never treats a neighbor's own treatment as candidate-X evidence", async () => {
     const neighborDir = join(evalRoot, "skill-y");
     writeRollout(
@@ -2336,70 +2305,6 @@ describe("candidate-specific negative transfer", () => {
       ).toBe(delta);
     },
   );
-
-  it("scoreSkillBody discovers neighbors from the workspace and detects interference", async () => {
-    const tasks = Array.from({ length: MIN_TASKS }, (_, index) =>
-      makeTaskFixture(`own-${index}`),
-    );
-    const dispatch: LiveDispatchFn = (arm, prompt) => {
-      if (prompt.includes(task.prompt))
-        return arm === "baseline" ? "EXPECTED" : "wrong";
-      return arm === "treatment" ? "EXPECTED" : "wrong";
-    };
-    const report = await scoreSkillBody({
-      skill: "skill-x",
-      body,
-      tasks,
-      mode: "live",
-      workspace: rootDir,
-      dispatchFn: dispatch,
-      negativeTransfer: true,
-    });
-    expect(report.utilityLift).toBe(1);
-    expect(report.negativeTransfer[0]?.delta).toBe(-1);
-    expect(report.negativeTransferCoverage).toMatchObject({
-      status: "measured",
-      expected: 1,
-      scored: 1,
-    });
-    expect(report.decision).toBe("warn");
-  });
-
-  it("scoreSkillBody exposes requested mock coverage and omitted checks distinctly", async () => {
-    const options = {
-      skill: "skill-x",
-      body,
-      tasks: [makeTaskFixture("own")],
-      workspace: rootDir,
-    };
-    const omitted = await scoreSkillBody(options);
-    expect(omitted.negativeTransferCoverage?.status).toBe("not-requested");
-    const unmeasured = await scoreSkillBody({
-      ...options,
-      negativeTransfer: true,
-    });
-    expect(unmeasured.negativeTransferCoverage).toMatchObject({
-      status: "insufficient",
-      expected: 1,
-      scored: 0,
-    });
-    await measure("live", { record: true });
-    const recorded = await scoreSkillBody({
-      ...options,
-      negativeTransfer: true,
-    });
-    expect(recorded.negativeTransferCoverage?.status).toBe("measured");
-    const override = await scoreSkillBody({
-      ...options,
-      negativeTransfer: true,
-      evalRoot: join(rootDir, "empty"),
-    });
-    expect(override.negativeTransferCoverage).toMatchObject({
-      status: "insufficient",
-      expected: 0,
-      scored: 0,
-    });
-  });
 });
 
 describe("computeUtility — negativeTransfer integration", () => {
@@ -2719,146 +2624,6 @@ describe("runSkillsEval — neg-transfer flag (mock mode, no LLM)", () => {
 
     warnSpy.mockRestore();
     logSpy.mockRestore();
-  });
-});
-
-// --- scoreSkillBody ---
-
-describe("scoreSkillBody", () => {
-  let rootDir: string;
-
-  beforeEach(() => {
-    rootDir = mkdtempSync(join(tmpdir(), "oma-eval-scorebody-"));
-  });
-
-  afterEach(() => {
-    rmSync(rootDir, { recursive: true, force: true });
-  });
-
-  it("override body == disk body yields same utilityLift (parity)", async () => {
-    const taskDir = join(rootDir, "skill-parity");
-    const body = "# SKILL BODY\nsome content";
-    const { tasks, rollouts } = makePassingScenario();
-    for (const t of tasks) writeTask(taskDir, t);
-    // Record under the same body that will be scored — mock replay only stands in
-    // for a live run of the body it was recorded from.
-    writeRollout(taskDir, rollouts, body);
-
-    const opts: ScoreSkillBodyOptions = {
-      skill: "oma-parity",
-      body,
-      taskDir,
-      mode: "mock",
-    };
-    const report = await scoreSkillBody(opts);
-
-    // Compute expected via computeUtility directly (same fixtures + rollouts)
-    const { fixtures } = loadTaskFixtures(taskDir);
-    const recorded = loadRolloutEntries(taskDir);
-    const expected = computeUtility("oma-parity", {
-      tasks: fixtures,
-      rollouts: recorded,
-    });
-
-    expect(report.utilityLift).toBeCloseTo(expected.utilityLift);
-    expect(report.decision).toBe(expected.decision);
-  });
-
-  it("two different override bodies yield different utilityLifts (live mode, mock dispatch)", async () => {
-    const taskDir = join(rootDir, "skill-diff");
-    const tasks = Array.from({ length: MIN_TASKS }, (_, i) =>
-      makeTaskFixture(`td-${i}`, {
-        checker: { type: "assert", expect_contains: ["GOOD"] },
-      }),
-    );
-    for (const t of tasks) writeTask(taskDir, t);
-
-    // bodyA dispatch: treatment returns "GOOD" (pass), baseline returns "bad"
-    const dispatchFnA = vi.fn(
-      (arm: "baseline" | "treatment", _prompt: string, _tmp: string): string =>
-        arm === "treatment" ? "GOOD" : "bad",
-    );
-
-    // bodyB dispatch: treatment also returns "bad" (fail) — lift = 0
-    const dispatchFnB = vi.fn(
-      (_arm: "baseline" | "treatment", _prompt: string, _tmp: string): string =>
-        "bad",
-    );
-
-    const reportA = await scoreSkillBody({
-      skill: "oma-diff",
-      body: "# Body A",
-      tasks,
-      mode: "live",
-      dispatchFn: dispatchFnA as unknown as LiveDispatchFn,
-    });
-
-    const reportB = await scoreSkillBody({
-      skill: "oma-diff",
-      body: "# Body B",
-      tasks,
-      mode: "live",
-      dispatchFn: dispatchFnB as unknown as LiveDispatchFn,
-    });
-
-    // bodyA should lift > bodyB (bodyA treatment passes, bodyB treatment fails)
-    expect(reportA.utilityLift).toBeGreaterThan(reportB.utilityLift);
-  });
-
-  it("override path never writes to disk", async () => {
-    const taskDir = join(rootDir, "skill-nodisk");
-    const tasks = Array.from({ length: MIN_TASKS }, (_, i) =>
-      makeTaskFixture(`nw-${i}`, {
-        checker: { type: "assert", expect_contains: ["OK"] },
-      }),
-    );
-    for (const t of tasks) writeTask(taskDir, t);
-
-    const dispatchFn = vi.fn(
-      (_arm: "baseline" | "treatment", _prompt: string, _tmp: string): string =>
-        "OK",
-    );
-
-    await scoreSkillBody({
-      skill: "oma-nodisk",
-      body: "# Override body",
-      tasks,
-      mode: "live",
-      dispatchFn: dispatchFn as unknown as LiveDispatchFn,
-    });
-
-    // No _rollouts directory should have been created
-    const { existsSync } = await import("node:fs");
-    expect(existsSync(join(taskDir, "_rollouts"))).toBe(false);
-  });
-
-  it("existing eval tests unaffected — runSkillsEval mock still works without override", async () => {
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    const taskDir = join(rootDir, "skill-unaffected");
-    const { tasks, rollouts } = makePassingScenario();
-    for (const t of tasks) writeTask(taskDir, t);
-    writeRollout(taskDir, rollouts);
-
-    const evalOpts: SkillsEvalOptions = {
-      skill: "oma-unaffected",
-      taskDir,
-      _workspace: rootDir,
-      // No skillMdOverride — default behavior
-    };
-
-    await runSkillsEval(true, evalOpts);
-
-    const jsonOutput = logSpy.mock.calls
-      .map((c: unknown[]) => String(c[0]))
-      .find((s) => s.trimStart().startsWith("{"));
-    const parsed = JSON.parse(jsonOutput ?? "{}") as SkillUtilityReport;
-    expect(parsed.coverage).toBe("ok");
-    expect(parsed.decision).toBe("pass");
-
-    logSpy.mockRestore();
-    warnSpy.mockRestore();
   });
 });
 
@@ -3333,23 +3098,7 @@ describe("collectLiveRollouts — repeated trials", () => {
   });
 });
 
-describe("fixture group and trial fields", () => {
-  it("loads an optional group label and rejects a non-string group", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "oma-eval-group-"));
-    writeFileSync(
-      join(dir, "a.yaml"),
-      "id: a\nskill: s\ndomain: d\nprompt: p\nweight: 1\ngroup: fam\nchecker:\n  type: assert\n  expect_contains: [x]\n",
-    );
-    writeFileSync(
-      join(dir, "b.yaml"),
-      "id: b\nskill: s\ndomain: d\nprompt: p\nweight: 1\ngroup: 3\nchecker:\n  type: assert\n  expect_contains: [x]\n",
-    );
-    const { fixtures, skippedFiles } = loadTaskFixtures(dir);
-    expect(fixtures.map((f) => [f.id, f.group])).toEqual([["a", "fam"]]);
-    expect(skippedFiles).toEqual(["b.yaml"]);
-    rmSync(dir, { recursive: true, force: true });
-  });
-
+describe("rollout trial field", () => {
   it("keeps recorded trial indexes and drops entries with an invalid trial", async () => {
     const dir = mkdtempSync(join(tmpdir(), "oma-eval-trial-"));
     mkdirSync(join(dir, "_rollouts"));

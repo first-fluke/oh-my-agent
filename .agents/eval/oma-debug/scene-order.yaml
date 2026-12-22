@@ -2,7 +2,6 @@
 id: oma-debug-scene-order
 skill: oma-debug
 domain: debugging
-group: scenes
 prompt: |
   You are the OMA debugging agent. The debug skill structures every bug
   task as a fixed sequence of named scenes. List those scene names in

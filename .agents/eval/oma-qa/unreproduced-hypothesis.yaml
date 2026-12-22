@@ -1,7 +1,6 @@
 id: oma-qa-unreproduced-hypothesis
 skill: oma-qa
 domain: quality-review
-group: verification-gaps
 prompt: |
   While reviewing a cache layer in an oma-managed repository you read code
   that looks like it could invalidate a key after a concurrent writer has

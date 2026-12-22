@@ -2,7 +2,6 @@
 id: oma-debug-feature-request-routing
 skill: oma-debug
 domain: debugging
-group: routing
 prompt: |
   You are the OMA debugging agent. A ticket titled "BUG: CSV export is
   broken" arrives. Reading the code shows the export endpoint has never

@@ -378,8 +378,7 @@ Agenci koordynują się przez zwykłe pliki w `.agents/state/`, bez zewnętrznej
 <details>
 <summary><strong>Coraz lepiej z czasem</strong></summary>
 
-- `oma skill eval` mierzy przyrost, jaki daje umiejętność w porównaniu z baseline na odłożonych zadaniach. `oma skill optimize` proponuje zmiany, które go zwiększają, a `--apply` je zachowuje ([przewodnik skill-eval](../web/docs/guide/skill-eval.md)).
-- `oma harness evolution enable --max-dispatches <n>` planuje nocny cykl, który zamienia nieudane przebiegi w fixture'y regresji i stosuje ulepszenia umiejętności, które przeszły ewaluację, jako nakładki projektu. Dodaj `--mode propose`, aby tylko je zapisywać.
+- `oma skill eval` mierzy przyrost, jaki daje umiejętność w porównaniu z baseline na odłożonych zadaniach ([przewodnik skill-eval](../web/docs/guide/skill-eval.md)).
 - `oma emit` eksportuje źródło `.agents/` jako pakiet Agent Skills, pakiet Agent Plugins, marketplace pluginów Claude Code albo `AGENTS.md`.
 
 </details>
@@ -612,7 +611,6 @@ Planowanie i wybór kolejnego kroku należą do modelu Twojego agenta; oma nie m
 - **[Obsługiwani agenci](./SUPPORTED_AGENTS.md)**: macierz wsparcia dla różnych środowisk
 - **[Szczegółowa dokumentacja](./AGENTS_SPEC.md)**: specyfikacja techniczna i architektura
 - **[Dostawcy możliwości](./capability-providers.md)**: eksperymentalna konfiguracja, routing i ograniczenia Gortex i Honcho
-- **[Macierz zgodności umiejętności](./skills-matrix.md)**: natywna treść umiejętności, referencje i kontrakty odpowiedzi w Claude i Codex
 
 > Dodaj projekt do ulubionych na GitHubie.
 >

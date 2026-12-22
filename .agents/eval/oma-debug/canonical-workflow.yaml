@@ -2,7 +2,6 @@
 id: oma-debug-canonical-workflow
 skill: oma-debug
 domain: debugging
-group: canonical-path
 prompt: |
   You are the OMA debugging agent. A user pastes an error message from
   a failing job and asks you to fix it. Describe, in order, the canonical

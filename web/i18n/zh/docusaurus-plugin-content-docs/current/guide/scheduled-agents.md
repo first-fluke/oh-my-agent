@@ -213,8 +213,6 @@ sch_mnopqrst4567   */30 * * * *   backend            claude   launchd  true   mi
   dev.oma.sch_old (in OS scheduler but not in manifest)
 ```
 
-由 `oma harness evolution enable` 创建的任务以智能体 `__builtin__` 列出；它们会在对应项目中运行 `oma harness evolution run --scheduled`。请使用 `oma harness evolution enable` 和 `disable` 管理这些任务（见[项目 Harness 演进](./harness-evolution.md)），而不是 `oma schedule delete`。`oma schedule --help` 中出现的 `oma schedule builtin-evolution-add` 和 `oma schedule inspect` 是该命令的内部辅助命令。
-
 **示例：**
 
 ```bash
@@ -375,10 +373,3 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 请注意，`schtasks` 无法表达每一种 cron 形状。支持的形状是：`*/N * * * *`（每 N 分钟）、`M * * * *`（每小时的第 M 分钟）、`M H * * *`（每天）、`M H * * D`（每周；`D` 可以是单日、`1-5` 这样的范围，或 `1,3,5` 这样的逗号列表），以及 `M H D * *`（每月）。其他表达式（例如分钟字段中的逗号列表）会在 Windows 上运行 `schedule create` 时被拒绝。
 
 只有能整除 60 的分钟间隔（例如 `--every 5m` 或 `--every 30m`），`--every` 才会生成受支持的形状。小时和天的间隔（`--every 2h`、`--every "every 6 hours"`、`--every 1d`）以及 `--cron "0 */4 * * *"` 这样的小时步长会生成 `0 */N * * *` 或 `0 0 */N * *`，Task Scheduler 会在 `schedule create` 时拒绝它们。在 Windows 上，请改用固定时间，例如 `--cron "0 9 * * 1-5"`。
-
----
-
-## 另请参阅 {#see-also}
-
-- [项目 Harness 演进](./harness-evolution.md)：运行有预算的技能改进的内置 `__builtin__` 任务。
-- [Harness 评估](./harness-eval.md)：各评估命令如何配合使用。

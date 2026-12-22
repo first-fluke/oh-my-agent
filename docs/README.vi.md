@@ -381,8 +381,7 @@ Các agent phối hợp qua các file thường trong `.agents/state/`, không c
 <details>
 <summary><strong>Ngày càng tốt hơn theo thời gian</strong></summary>
 
-- `oma skill eval` đo mức cải thiện của một skill so với baseline trên các task giữ riêng. `oma skill optimize` đề xuất các chỉnh sửa làm tăng mức đó, và `--apply` giữ lại chúng ([hướng dẫn skill-eval](../web/docs/guide/skill-eval.md)).
-- `oma harness evolution enable --max-dispatches <n>` lên lịch một chu trình hằng đêm, biến các lần chạy thất bại thành regression fixture và áp dụng những cải tiến skill vượt qua đánh giá dưới dạng overlay của dự án. Thêm `--mode propose` để chỉ ghi lại chúng.
+- `oma skill eval` đo mức cải thiện của một skill so với baseline trên các task giữ riêng ([hướng dẫn skill-eval](../web/docs/guide/skill-eval.md)).
 - `oma emit` xuất mã nguồn `.agents/` thành một gói Agent Skills, một gói Agent Plugins, một Claude Code plugin marketplace hoặc `AGENTS.md`.
 
 </details>
@@ -616,7 +615,6 @@ Việc lập kế hoạch và chọn bước tiếp theo vẫn thuộc về mode
 - **[Agent được hỗ trợ](./SUPPORTED_AGENTS.md)**: ma trận hỗ trợ theo runtime
 - **[Tài liệu chi tiết](./AGENTS_SPEC.md)**: đặc tả kỹ thuật và kiến trúc
 - **[Capability Provider](./capability-providers.md)**: cấu hình, định tuyến và giới hạn của Gortex và Honcho (thử nghiệm)
-- **[Ma trận tương thích skill](./skills-matrix.md)**: nội dung skill gốc, tài liệu tham chiếu và response contract trong Claude và Codex
 
 > Gắn sao cho dự án trên GitHub.
 >

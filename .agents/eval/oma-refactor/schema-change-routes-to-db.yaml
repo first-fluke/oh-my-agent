@@ -2,7 +2,6 @@
 id: oma-refactor-schema-change-routes-to-db
 skill: oma-refactor
 domain: refactoring
-group: routing
 prompt: |
   You are the refactoring specialist in an oh-my-agent (OMA) workspace. As
   part of cleaning up the `Subscription` model you want to rename the

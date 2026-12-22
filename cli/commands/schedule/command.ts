@@ -36,7 +36,6 @@ import {
   isWellFormedScheduleJob,
   readManifest,
   removeJob,
-  updateJob,
   validateCronExpression,
 } from "./manifest.js";
 import {
@@ -238,68 +237,6 @@ async function scheduleAdd(
   console.log(`  Vendor:  ${options.model ?? "auto"}`);
   console.log(`  Project: ${projectLabel}`);
   console.log(`  Once:    ${!recurring}`);
-}
-
-async function scheduleBuiltinEvolutionAdd(
-  workspaceArg: string,
-  options: { cron: string },
-): Promise<void> {
-  validateCronExpression(options.cron);
-  const workspace = path.resolve(workspaceArg);
-  const existing = readManifest().jobs.find(
-    (job) => job.builtin === "harness-evolution" && job.workspace === workspace,
-  );
-  if (existing) {
-    const port = await selectAdapter();
-    await port.upsert({
-      id: existing.id,
-      cron: options.cron,
-      command: registrationCommand(
-        existing.id,
-        await port.readCommand?.(existing.osJobLabel),
-      ),
-      label: existing.osJobLabel,
-      workspace,
-    });
-    updateJob(existing.id, {
-      cron: options.cron,
-      osBackend: await getAdapterName(port),
-    });
-    console.log(
-      JSON.stringify({ id: existing.id, existing: true, repaired: true }),
-    );
-    return;
-  }
-  const id = generateJobId();
-  const port = await selectAdapter();
-  const job = {
-    id,
-    cron: options.cron,
-    // Legacy fields stay populated so old manifest readers keep working.
-    agentId: "__builtin__",
-    prompt: null,
-    promptPath: null,
-    vendor: null,
-    workspace,
-    projectLabel: deriveProjectLabel(workspace),
-    recurring: true,
-    maxAgeDays: 0,
-    capturedEnvRef: null,
-    createdAt: new Date().toISOString(),
-    lastFiredAt: null,
-    osBackend: await getAdapterName(port),
-    osJobLabel: `dev.oma.${id}`,
-    builtin: "harness-evolution" as const,
-  };
-  await port.upsert({
-    id,
-    cron: job.cron,
-    command: registrationCommand(id),
-    label: job.osJobLabel,
-    workspace,
-  });
-  addJob(job);
-  console.log(JSON.stringify({ id, existing: false }));
 }
 
 /** Derive a human-readable adapter name for the manifest osBackend field. */
@@ -560,18 +497,6 @@ export function registerSchedule(program: Command): void {
       runAction(async (agentId, prompt, options) => {
         printOrcaScheduleHint();
         await scheduleAdd(agentId, prompt, options);
-      }),
-    );
-
-  // Internal fixed job registration. This deliberately accepts no command or
-  // prompt: the OS scheduler can only invoke OMA's deterministic evolution
-  // tick, never an arbitrary shell command or an LLM shell agent.
-  program
-    .command("schedule:builtin-evolution-add <workspace>")
-    .requiredOption("--cron <expr>", "5-field cron expression")
-    .action(
-      runAction(async (workspace, options) => {
-        await scheduleBuiltinEvolutionAdd(workspace, options);
       }),
     );
 

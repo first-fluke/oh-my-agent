@@ -48,7 +48,6 @@ function isTaskFixture(value: unknown): value is TaskFixture {
   ) {
     return false;
   }
-  if (obj.group !== undefined && typeof obj.group !== "string") return false;
   // Apply judge default before type-checking the checker shape
   applyCheckerDefaults(obj);
   const checker = obj.checker as Record<string, unknown>;

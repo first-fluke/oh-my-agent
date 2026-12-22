@@ -28,7 +28,7 @@ Chọn lệnh nhỏ nhất đủ để trả lời câu hỏi của bạn. Mỗi
 | Xây dựng một slide deck | `oma slide create --output-dir <dir>` | Một working directory có thể author, validate, bundle và export. |
 | Rà soát drift của tài liệu | `oma docs verify --json` | Một báo cáo có cấu trúc về các tham chiếu hỏng và reference index được tạo lại. |
 | Lên lịch một agent định kỳ | `oma schedule create backend "<task>" --every 2h --dry-run` | Biểu thức cron đã resolve; không có gì được đăng ký cho đến khi bạn chạy lại mà không có `--dry-run`. |
-| Kiểm tra chất lượng skill hoặc harness | `oma skill lint` hoặc `oma skill audit` | Các báo cáo offline; xem [Chọn lệnh skill hoặc harness](#choosing-a-skill-or-harness-command) trước khi dùng bất kỳ lệnh nào gọi model. |
+| Kiểm tra chất lượng skill | `oma skill lint` hoặc `oma skill audit` | Các báo cáo offline; xem [Chọn lệnh skill](#choosing-a-skill-command) trước khi dùng bất kỳ lệnh nào gọi model. |
 
 Các tên chuẩn bên dưới lấy từ `oma describe`. Chỉ các đường dẫn phân tách bằng dấu cách này được chấp nhận: các cách viết cũ như `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, dạng dấu hai chấm như `agent:spawn`, và các tên ngắn `viz`, `s`, `img` đều thất bại với `Unknown command` hoặc `Unexpected argument`. Xem [Bí danh và cách viết đã bị loại bỏ](#aliases).
 
@@ -59,7 +59,6 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `star` | `star` |
 | `visualize` | `visualize` |
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
-| `harness` | `harness`, `harness eval`, `harness incident`, `harness incident scan`, `harness incident capture`, `harness incident show`, `harness incident export`, `harness incident promote`, `harness incident reproduce`, `harness feedback`, `harness evolution`, `harness evolution enable`, `harness evolution status`, `harness evolution disable`, `harness evolution run` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
 | `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
@@ -71,16 +70,16 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
-| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
+| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
-| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
+| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Các process khác của OMA gọi một vài entry point nội bộ (`hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Chúng vẫn chạy, nhưng help và `oma describe` ẩn chúng đi; bạn không cần chạy chúng bằng tay.
+Các process khác của OMA gọi một vài entry point nội bộ (`hook script`, `schedule inspect`). Chúng vẫn chạy, nhưng help và `oma describe` ẩn chúng đi; bạn không cần chạy chúng bằng tay.
 
 Khi một lệnh chuyển các đối số còn lại cho một công cụ khác, registry cố ý để ngỏ các tùy chọn của lệnh đó. Điều này áp dụng cho `market run` và `diagram archify`; hãy đọc help của upstream đã resolve trước khi chạy một thao tác làm thay đổi dữ liệu hoặc có truy cập mạng.
 
@@ -143,7 +142,7 @@ oma install --preset frontend
 Kiểm tra sức khỏe cho các bản cài đặt CLI, cấu hình MCP và trạng thái skill.
 
 ```text
-oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
+oma doctor [--json] [--output <format>] [--profile]
 ```
 
 **Tùy chọn:**
@@ -153,7 +152,6 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--json` | Xuất dạng JSON. Lệnh thoát với mã `1` khi số `issues` trong báo cáo lớn hơn 0. |
 | `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
 | `--profile` | Hiển thị ma trận sức khỏe của profile. Cho biết model slug đã phân giải, CLI và trạng thái xác thực của từng agent dựa trên `model_preset` đang hoạt động và các override `agents:`. Xem [Cấu hình model theo từng agent](../guide/per-agent-models.md). |
-| `--heal-check <agent-type>` | Đưa kiểm tra cổng self-healing của agent đó vào báo cáo. |
 
 **Kiểm tra:**
 - Cài đặt CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` và `pi` (phiên bản và đường dẫn).
@@ -1760,7 +1758,7 @@ oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` yêu cầu `--workflow`, `--checkpoint` và `--instance`; liệt kê các checkpoint của một workflow bằng `state decisions list <workflow>`. `state summary [session-id]` xuất bản tóm tắt session vào coordination store, và `state heal-check --agent <type>` báo cáo liệu self-healing có được phép cho một agent hay không.
+`state verify` yêu cầu `--workflow`, `--checkpoint` và `--instance`; liệt kê các checkpoint của một workflow bằng `state decisions list <workflow>`. `state summary [session-id]` xuất bản tóm tắt session vào coordination store.
 
 `state emit` ghi một [L1](../getting-started/glossary.md#l1-and-l2-memory) event với category và metadata session tường minh. `state migrate` chuyển các session legacy sang profile đã chọn. `state repair` sửa các state file bị lỗi định dạng. `state decisions list` và `state inject-log list|get` kiểm tra các quyết định bắt buộc và các mục audit về injection. `state trajectory` ghép các L1 event của một session với transcript của các vendor session tương ứng. Kết quả là một bản ghi theo từng lượt gồm prompt, phản hồi của model, tool call, thời gian thực thi và lượng token sử dụng; `--open` mở bản ghi này trong web dashboard tại `/trajectory`. Transcript được đọc từ kho session riêng của từng vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness và Cursor. Các biến `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` và `DSH_HOME` được tôn trọng. Kiro chỉ ghi thời gian cho prompt, còn Cursor không ghi thời gian lẫn kết quả tool, nên transcript của Cursor được hiển thị toàn bộ thay vì cắt theo session. Vendor không có transcript đọc được chỉ hiển thị L1 event. `state activate`, `state archive` và `state purge` là các hành động tường minh; các flag hành động dạng boolean cũ bị từ chối. Chỉ archive hoặc purge sau khi đã xem kết quả dry-run, vì các lệnh này thay đổi state cục bộ.
 
@@ -1811,7 +1809,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 ## Quản lý skill
 
-### Chọn lệnh skill hoặc harness {#choosing-a-skill-or-harness-command}
+### Chọn lệnh skill {#choosing-a-skill-command}
 
 Hãy bắt đầu với các lệnh offline. Các lệnh được đánh dấu **live** gọi model qua các vendor CLI bạn đã cấu hình, việc này tốn quota hoặc tiền; hầu hết các lệnh đó in bản xem trước chi phí và yêu cầu xác nhận trừ khi bạn truyền `--yes`.
 
@@ -1821,19 +1819,8 @@ Hãy bắt đầu với các lệnh offline. Các lệnh được đánh dấu *
 | Lint việc soạn SKILL.md | `oma skill lint [--skill <id>]` | Không | Không ghi gì | Các skill đã cài |
 | Phát lại các verdict utility đã ghi | `oma skill eval --skill <id>` (mock, mặc định) | Không | Không ghi gì | Task fixture trong `.agents/eval/<id>/` với `_rollouts/` đã ghi; cần ít nhất 5 task chấm điểm được để ra quyết định |
 | Đo utility của skill | `oma skill eval --skill <id> --live [--record]` | **Live**: một arm baseline và một arm treatment cho mỗi task (lặp lại với `--trials`), cộng thêm các lần gọi judge | `_rollouts/` chỉ khi có `--record` | Task fixture |
-| Đề xuất chỉnh sửa SKILL.md | `oma skill optimize --skill <id> --live` | **Live**, mỗi epoch | Evolution evidence; SKILL.md không thay đổi | Ít nhất 5 task fixture |
-| Áp dụng một chỉnh sửa cải thiện | `oma skill optimize --skill <id> --live --apply` | **Live**, mỗi epoch | SKILL.md (bản gốc được sao lưu trước); các skill `oma-*` còn cần `--yes` | Cả validation lẫn mức lift của final-test đều cải thiện thực sự |
-| Hoàn tác chỉnh sửa được áp dụng gần nhất | `oma skill rollback --skill <id>` | Không | SKILL.md | Một promotion đã được ghi lại |
-| Xem lại lịch sử evolution | `oma skill promotions --skill <id>`, `oma skill evolution-stats --skill <id>` | Không | Không ghi gì | Các lần chạy optimization đã ghi |
-| Tinh chỉnh chính optimizer | `oma skill meta-optimize --skill <ids...> --live` | **Live**, nhiều lần chạy bên trong (bắt buộc `--live`) | File procedure chỉ khi có `--apply` | Các skill held-out có fixture |
-| Kiểm tra native skill discovery | `oma skill matrix [--live]` | **Live** chỉ khi có `--live` (chạy CLI `claude` và `codex`); nếu không thì in kế hoạch | Một báo cáo JSON chỉ khi có `--report <path>` | Đã cài các vendor CLI |
-| Phát lại một phép so sánh harness | `oma harness eval --suite <yaml> --candidate <dir>` (mock, mặc định) | Không | Không ghi gì | Một lần chạy đã ghi khớp với suite, baseline và candidate |
-| So sánh một harness overlay | `oma harness eval --suite <yaml> --candidate <dir> --live [--record]` | **Live**: một arm baseline và một arm candidate cho mỗi task | Một bản ghi chỉ khi có `--record` | Suite và fixture nằm trong project |
-| Biến một run thất bại thành fixture | `oma harness incident scan`, rồi `capture --spec <file>`, rồi `promote <id>` | Chỉ `promote`: một lần gọi routing khi bỏ qua `--skill`; với `--draft`, một bản nháp rubric của opt-agent và một lần kiểm tra của judge | Incident record; regression fixture | Một agent run bị failed, blocked hoặc partial |
-| Tối ưu các skill đứng sau incident | `oma harness feedback [--live \| --apply]` | **Live** chỉ khi có `--live` hoặc `--apply` | Fixture; các chỉnh sửa SKILL.md được chấp nhận chỉ khi có `--apply` | Các incident đã capture, hoặc `--scan-runs` |
-| Chạy feedback theo lịch | `oma harness evolution enable --max-dispatches <n>` | **Live**, tối đa bằng ngân sách cho mỗi lần chạy theo lịch | Một scheduled job (xem [Agent theo lịch](#scheduled-agents)); mặc định `--mode apply`, hoặc `--mode propose` | Một OS scheduler |
 
-`skill optimize` không có `--live` thoát với mã `1`: CLI không có nguồn proposal đã ghi cho optimization dạng mock. Để phát lại các lần evaluation offline, dùng `oma skill eval`. Với kết quả "no coverage" hoặc "insufficient", xem [Khắc phục sự cố](../guide/troubleshooting.md).
+Với kết quả "no coverage" hoặc "insufficient", xem [Khắc phục sự cố](../guide/troubleshooting.md).
 
 ### skill audit {#skills-audit}
 
@@ -1989,154 +1976,6 @@ Xem [hướng dẫn Đánh giá Utility của Skill](../guide/skill-eval.md) đ�
 
 ---
 
-### skill optimize {#skills-opt}
-
-Tối ưu `SKILL.md` của một skill bằng cơ chế persistent evolution theo phong cách WikiSkill. Maintainer tổng hợp rollout evidence có thể quan sát thành scoped knowledge, Proposer tạo các edit add/delete/replace có giới hạn, và các kết quả bị từ chối được lưu lại qua các lần chạy. Candidate phải cải thiện nghiêm ngặt trên held-out validation split; `--apply` còn yêu cầu cải thiện nghiêm ngặt trên final-test split do runner sở hữu. Cơ sở nghiên cứu: WikiSkill (arXiv:2608.27454).
-
-```text
-oma skill optimize [--skill <id>] --live [--dry-run | --apply]
-                   [--max-epochs <n>] [--edits-per-epoch <k>] [--lr <chars>]
-                   [--memory <mode>] [--yes] [--json] [--output <format>]
-```
-
-**Tùy chọn:**
-
-| Flag | Mặc định | Mô tả |
-|:-----|:--------|:-----------|
-| `--skill <id>` | `_all` | Skill ID cần tối ưu (tên đơn giản, không có dấu phân cách đường dẫn). |
-| `--dry-run` | **có (mặc định)** | Đề xuất edit và in diff mà không thay đổi `SKILL.md`; evolution evidence được tạo ra vẫn được ghi lại. |
-| `--apply` | — | Áp dụng các edit được chấp nhận; sao lưu bản gốc trước khi ghi atomic và chỉ ghi một cải tiến đã được validate. |
-| `--mock` | — | Không chạy được từ CLI: optimization không có nguồn proposal đã ghi và thoát với mã `1`. Để phát lại các lần evaluation, dùng `oma skill eval --mock`. |
-| `--live` | bắt buộc | Dispatch LLM optimizer trực tiếp — phát sinh model call thật ở mỗi epoch. In bản xem trước chi phí và hỏi xác nhận trừ khi có `--yes`. |
-| `--max-epochs <n>` | `8` | Số epoch tối ưu tối đa. |
-| `--edits-per-epoch <k>` | `4` | Số candidate edit được đề xuất mỗi epoch. |
-| `--lr <chars>` | `600` | Textual learning-rate budget: số ký tự thay đổi ròng tối đa cho mỗi edit. |
-| `--memory <mode>` | `recall` | `recall` dùng lại tri thức evolution đã lưu; `none` bắt đầu từ memory rỗng để so sánh với cùng ngân sách. |
-| `--yes` | — | Bỏ qua bước xác nhận sau bản xem trước chi phí (chỉ với `--live`). |
-| `--json` | — | Xuất dạng JSON cho CI/CD. |
-| `--output <format>` | `text` | Định dạng đầu ra (`text` hoặc `json`). |
-
-**Dependency cứng:** Cần ít nhất 5 task fixture trong `.agents/eval/<skill>/`. Báo lỗi kèm thông báo rõ ràng khi tìm thấy ít hơn. Xem [hướng dẫn Đánh giá Utility của Skill](../guide/skill-eval.md) để biết cách viết chúng.
-
-**Chia train/validation/test:** Fixture được chia một cách xác định theo tỷ lệ 60/20/20. Maintainer và Proposer chỉ thấy evidence của TRAIN, việc chọn candidate dùng các held-out VALIDATION task, và TEST split do runner sở hữu được giữ ẩn cho đến khi evolution kết thúc. `--apply` chỉ ghi khi cả validation lift lẫn final-test lift đều cải thiện nghiêm ngặt.
-
-**Lưu ý về SSOT:** Các skill có ID bắt đầu bằng `oma-` sẽ bị `oma update` ghi đè. Với các skill đó, không nên dùng `--apply` — hãy dùng `--dry-run` mặc định và đưa diff đề xuất lên upstream. Với các skill `oma-*`, `--apply` chỉ ghi khi đồng thời truyền `--yes`; nếu không, lệnh in cảnh báo và không ghi gì. Skill do người dùng viết có thể áp dụng thoải mái.
-
-**Mã thoát:** `0` khi tối ưu hoàn tất; `1` khi không đủ fixture, chạy mà không có `--live`, hoặc đối số không hợp lệ.
-
-**Ví dụ:**
-```bash
-# Propose edits with a cost preview (SKILL.md unchanged)
-oma skill optimize --skill oma-scholar --live
-
-# Skip confirmation and apply only if validation and final-test lift improve
-# (--yes is also required to apply to an oma-* skill)
-oma skill optimize --skill oma-scholar --live --apply --yes
-
-# JSON output
-oma skill optimize --skill oma-scholar --live --json
-
-# Tune epochs and edits budget
-oma skill optimize --skill oma-scholar --live --max-epochs 4 --edits-per-epoch 2 --lr 300
-
-# Offline alternative: replay recorded evaluations
-oma skill eval --skill oma-scholar --json
-```
-
-Xem [hướng dẫn Tối ưu hóa Skill](../guide/skill-opt.md) để có phần walkthrough end-to-end đầy đủ và chi tiết về cơ chế bảo vệ SSOT / overfitting.
-
----
-
-### harness eval
-
-So sánh một candidate overlay `.agents/` với OMA harness hiện tại trên các repository task ghép cặp và cô lập. Target agent và vendor route được giữ cố định; các deterministic check chấm điểm file và đầu ra do mỗi arm tạo ra.
-
-```text
-oma harness eval --suite <path> --candidate <path> [--partition <name>]
-                 [--mock | --live | --action <mode>] [--transcript <path>]
-                 [--record] [--record-file <path>] [--yes]
-                 [--timeout <duration>] [--require-coverage]
-                 [--json] [--output <format>]
-```
-
-| Flag | Mô tả |
-|:-----|:------------|
-| `--suite <path>` | Suite YAML bắt buộc. Suite và các fixture workspace phải nằm trong project root. |
-| `--candidate <path>` | Candidate root bắt buộc, chứa một overlay `.agents/` có phạm vi. |
-| `--partition <name>` | `validation` (mặc định) hoặc `final-test`. |
-| `--mock` | Kiểm tra các verdict đã ghi khớp với suite, baseline và candidate (mặc định; không replay agent). |
-| `--action <mode>` | `inspect`, `rescore`, `fixture-replay` hoặc `rerun`. |
-| `--transcript <path>` | Transcript của tool fixture cho `fixture-replay`. |
-| `--live` | Chạy baseline arm và candidate arm qua target agent của suite. |
-| `--record` | Lưu một live run để replay ở chế độ mock về sau. Yêu cầu `--live`. |
-| `--record-file <path>` | Ghi đè đường dẫn recording; đường dẫn này phải nằm trong project root. |
-| `--yes` | Bỏ qua bước xác nhận chi phí của live run. |
-| `--timeout <duration>` | Timeout cho mỗi arm kèm đơn vị, giống nhau cho baseline và candidate. Mặc định: `15m`. Cách viết cũ `--timeout-minutes` bị từ chối. |
-| `--require-coverage` | Thoát với mã khác 0 khi có ít hơn năm paired task có thể chấm điểm. |
-| `--json` | Xuất toàn bộ kết quả đánh giá dưới dạng JSON. |
-| `--output <format>` | Định dạng đầu ra (`text` hoặc `json`). |
-
-**Cổng quyết định:** để pass cần ít nhất 5 paired task đã chấm điểm, lift ít nhất 5 điểm phần trăm và không có regression nào. Với ít nhất 5 cặp, mọi regression hoặc lift âm đều dẫn đến fail, còn lift dưới 5 điểm mà không có regression là `warn`. Một lỗi dispatch luôn dẫn đến fail. Coverage dưới mức tối thiểu là `insufficient` và chỉ thoát với mã khác 0 khi có `--require-coverage`.
-
-**Cô lập:** file của candidate chỉ có thể thay thế nội dung `.agents/agents`, `.agents/rules`, `.agents/skills` và `.agents/workflows` trong candidate arm tạm thời. Hook, config, state, eval fixture, symlink, vendor variant, thay đổi frontmatter thực thi của protected agent và các vendor harness file do fixture sở hữu đều bị từ chối. Một arm thất bại nếu nó sửa đổi các protected definition trong lúc thực thi. Việc khám phá vendor dựa trên HOME bị từ chối khi live evaluation. Primary agent route được cố định; việc ghim model cho nested subagent chưa được áp dụng.
-
-```bash
-# Generate a live measurement and recording
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --live --record
-
-# Replay the same measurement in CI
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --mock --require-coverage --json
-```
-
-Xem [hướng dẫn Đánh giá Harness](../guide/harness-eval.md) để biết schema của suite, các check được hỗ trợ, mô hình cô lập và các giới hạn hiện tại.
-
-### harness incident promote
-
-Biến một sự cố đã ghi nhận thành fixture hồi quy cho skill mà agent gây lỗi đã thực thi.
-
-```text
-oma harness incident promote <id> [--skill <id>] [--draft] [--force] [--json]
-```
-
-Không có `--skill`, một lần gọi routing live sẽ chọn skill, và skill trong định nghĩa agent là phương án fallback. `--draft` yêu cầu opt-agent soạn nháp một judge rubric khi các check không phải là output assertion. `--force` chấp nhận một fixture không thể validate dựa trên đầu ra quan sát được.
-
-Các lệnh incident khác:
-
-| Lệnh | Mục đích | Tùy chọn chính |
-|:--------|:--------|:------------|
-| `oma harness incident scan` | Liệt kê các agent run bị failed, blocked hoặc partial mà chưa incident đã capture nào tham chiếu tới | `--limit <n>`, `--skeleton <run-id>` (in khung đặc tả) |
-| `oma harness incident capture --spec <path>` | Capture một incident từ một file đặc tả JSON | `--run <id>` nhập metadata quan sát được từ một agent run |
-| `oma harness incident show <id>` | Hiển thị nguồn gốc của incident | `--json` |
-| `oma harness incident export <id>` | Xuất fixture của incident | `--json` |
-| `oma harness incident reproduce <id> --candidate <path>` | Đánh giá một candidate overlay `.agents/` trên incident; không có `--action` thì bắt đầu một live run mới | `--action inspect\|rescore\|fixture-replay\|rerun`, `--record`, `--record-file`, `--transcript`, `--yes`, `--timeout <duration>` (`15m`) |
-
-### harness feedback
-
-Thăng cấp mọi sự cố chưa được thăng cấp và, với `--live` hoặc `--apply`, tối ưu từng skill bị ảnh hưởng trên suite đã mở rộng của nó.
-
-```text
-oma harness feedback [--scan-runs] [--live] [--apply] [--max-epochs <n>] [--incident <ids...>] [--json]
-```
-
-`--apply` ngụ ý `--live` và chỉ ghi các chỉnh sửa được chấp nhận đã vượt qua mọi gate. `--max-epochs` mặc định là `1`. `--scan-runs` trước tiên capture các run thất bại chưa được capture thành incident từ task contract của chúng.
-
-Xem [hướng dẫn Ca hồi quy của sự cố](../guide/harness-incidents.md).
-
-### harness evolution
-
-Lên lịch các chu kỳ feedback có giới hạn ngân sách cho project hiện tại.
-
-```text
-oma harness evolution enable --max-dispatches <n> [--cron <expr>] [--mode apply|propose]
-oma harness evolution status
-oma harness evolution run
-oma harness evolution disable
-```
-
-`enable` đăng ký một scheduled job (cron mặc định `0 3 * * *`, chế độ mặc định `apply`) với ngân sách dispatch model hữu hạn cho mỗi lần chạy; `disable` gỡ job đó. `run` bắt đầu một chu kỳ ngay bây giờ, còn `status` hiển thị cấu hình và scheduled job của nó. Xem [hướng dẫn Harness Evolution](../guide/harness-evolution.md).
-
----
-
 ### help
 
 Hiển thị thông tin trợ giúp.
@@ -2163,7 +2002,7 @@ Xuất phiên bản CLI hiện tại rồi thoát.
 
 | Triệu chứng | Nguyên nhân | Cách sửa |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | Một alias ngắn (`viz`, `s`, `img`), một cách viết dấu hai chấm (`agent:spawn`, `memory:init`), hoặc dạng số nhiều `skills audit` / `lint` / `eval` / `opt` | Dùng đường dẫn chuẩn trong [Bí danh và cách viết đã bị loại bỏ](#aliases) |
+| `Unknown command: ... Use oma --help.` | Một alias ngắn (`viz`, `s`, `img`), một cách viết dấu hai chấm (`agent:spawn`, `memory:init`), hoặc dạng số nhiều `skills audit` / `lint` / `eval` | Dùng đường dẫn chuẩn trong [Bí danh và cách viết đã bị loại bỏ](#aliases) |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | Một lệnh con đã đổi tên, chẳng hạn `vault rm`, `search api <url>` hoặc `verify backend` | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (cũng như `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | Tùy chọn đã được đổi tên | Dùng cách viết mà thông báo in ra: `--project-root`, `--session-id`, `--timeout`, `--expires-after` hoặc `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Một tùy chọn thời lượng như `--expires-after` hoặc `--max-age` nhận một số trần | Thêm đơn vị, ví dụ `30d` |
@@ -2199,7 +2038,7 @@ Các cách viết cũ bị từ chối với `Unknown command`, `Unexpected argu
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
 | Các dạng dấu hai chấm như `agent:spawn`, `memory:init`, `schedule:add` | `agent spawn`, `memory init`, `schedule create` |
-| `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
+| `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |

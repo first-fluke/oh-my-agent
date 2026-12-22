@@ -578,53 +578,6 @@ describe("AgentMemory doctor checks", () => {
   });
 });
 
-describe("self-healing doctor check", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-    spawnState.lastProcs.length = 0;
-    vi.clearAllMocks();
-    vi.mocked(existsSync).mockReturnValue(false);
-    vi.mocked(readFileSync).mockReturnValue("");
-    spawnState.execFileSyncFn.mockImplementation((_command, args) => {
-      const gitArgs = args as string[];
-      if (gitArgs.includes("--is-inside-work-tree")) return "true\n";
-      if (gitArgs.includes("HEAD")) return "abc123\n";
-      if (gitArgs.includes("status")) return "";
-      return "";
-    });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it("adds an optional self-healing gate result and counts a blocked gate as one issue", async () => {
-    const reportPromise = collectDoctorReport({ healCheckAgent: "debug" });
-    await vi.advanceTimersByTimeAsync(0);
-    await settleInstalledClis([]);
-
-    const report = await reportPromise;
-
-    expect(report.selfHealing).toMatchObject({
-      ok: false,
-      reasons: ["no-git-tracked-changes", "missing-skill-output-metadata"],
-      skill: {
-        agentType: "debug",
-        hasStructuredOutputs: false,
-      },
-    });
-    expect(report.totalIssues).toBe(
-      report.missingCLIs.length +
-        report.missingSkills.length +
-        report.agentMemory.issues.length +
-        report.serenaReap.issues.length +
-        report.state.issues.length +
-        report.gitRecommended.issueCount +
-        1,
-    );
-  });
-});
-
 describe("state and hook doctor checks", () => {
   beforeEach(() => {
     vi.useFakeTimers();

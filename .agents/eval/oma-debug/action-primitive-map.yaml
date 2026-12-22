@@ -2,7 +2,6 @@
 id: oma-debug-action-primitive-map
 skill: oma-debug
 domain: debugging
-group: ssl-primitives
 prompt: |
   You are the OMA debugging agent. The debug skill maps each of its
   actions to an SSL primitive. State the primitive for each of these

@@ -195,28 +195,13 @@ async function runBoundScheduledJob(id: string): Promise<void> {
     return;
   }
 
-  if (job.builtin === "harness-evolution") {
-    const invocation = resolveOmaInvocation();
-    const result = spawnSync(
-      invocation.command,
-      [...invocation.prefixArgs, "harness", "evolution", "run", "--scheduled"],
-      {
-        cwd: job.workspace,
-        encoding: "utf-8",
-        timeout: 60 * 60 * 1000,
-      },
+  // 1c. A nightly `oma harness evolution` job from before 28.0.0. The command is
+  // gone, so the job removes itself if no `oma update` has removed it yet.
+  if (job.builtin) {
+    await selfRemove(job);
+    console.log(
+      `schedule:run: job "${id}" ran oma harness evolution, which was removed in 28.0.0; removed.`,
     );
-    const output = [
-      result.stdout ?? "",
-      result.stderr ?? "",
-      result.error?.message ?? "",
-    ]
-      .filter(Boolean)
-      .join("\n");
-    const exitCode = result.status ?? 1;
-    writeRunResult(id, `schedule-${id}-${Date.now()}`, exitCode, output);
-    updateJob(id, { lastFiredAt: new Date().toISOString() });
-    if (exitCode !== 0) process.exitCode = 1;
     return;
   }
 

@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | 예 | 두 갈래에 모두 디스패치할 태스크 프롬프트 |
 | `checker` | 아니오 | 갈래 출력을 채점하는 방식입니다. 생략하면 `{ type: judge }`가 기본값입니다. |
 | `weight` | 예 | 가중 평균에 쓰는 상대 가중치(태스크 중요도가 다르지 않다면 `1`을 쓰세요) |
-| `group` | 아니오 | 계열 라벨입니다. `oma skill optimize`는 같은 group을 공유하는 픽스처를 같은 train/validation/final-test 분할에 두므로, 거의 중복인 픽스처가 분할 경계를 넘어 새지 않습니다. |
 
 ### 체커 종류 {#checker-types}
 
@@ -226,10 +225,6 @@ judge 태스크에 `_rollouts/`의 기록 점수가 없으면 콘솔 경고와 �
 
 기록은 쓰기 전에 낡았는지도 확인합니다. 스킬 본문, 프롬프트, 태스크/체커 계약, 실제 적용되는 judge 루브릭, 평가자 프로토콜 리비전이 바뀌면 영향받는 항목이 무효가 됩니다. 출처 정보가 없는 항목도 파일명과 개수를 밝히는 경고와 함께 버립니다. 그 결과 채점 가능한 태스크가 `MIN_TASKS`보다 적어지면 판정 대신 `coverage: "insufficient"`를 보고합니다.
 
-:::note `oma skill optimize --mock`
-최적화기는 후보 SKILL.md 본문을 채점합니다. 기록은 그것이 만들어진 본문에만 유효하므로, 후보 본문에는 맞는 롤아웃이 없어 커버리지 없음으로 보고됩니다. 후보를 채점하려면 `--live`를 쓰세요.
-:::
-
 CI에서 안전합니다. `OMA_SKILLEVAL_MOCK=1`을 설정하면 이 모드를 강제합니다.
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-각 갈래를 `eval` 에이전트 역할의 CLI로 읽기 전용 디스패치합니다([평가 및 최적화기 모델 선택](#choose-the-evaluation-and-optimizer-models) 참고). 태스크의 각 갈래는 자기만의 임시 워크스페이스에서 돌기 때문에, 한 갈래가 만든 파일이 다른 갈래에 영향을 주지 않습니다. 프로세스 실패, API 오류 엔벨로프(envelope), judge 실패가 생기면 짝지은 비교 전체를 채점과 기록에서 제외하며, 부분 출력은 진단용 데이터입니다.
+각 갈래를 `eval` 에이전트 역할의 CLI로 읽기 전용 디스패치합니다([평가 모델 선택](#choose-the-evaluation-model) 참고). 태스크의 각 갈래는 자기만의 임시 워크스페이스에서 돌기 때문에, 한 갈래가 만든 파일이 다른 갈래에 영향을 주지 않습니다. 프로세스 실패, API 오류 엔벨로프(envelope), judge 실패가 생기면 짝지은 비교 전체를 채점과 기록에서 제외하며, 부분 출력은 진단용 데이터입니다.
 
 디스패치 전에 태스크 수, 갈래 디스패치 수, judge 디스패치 수, 해석된 벤더를 나열한 비용 미리보기를 출력합니다. `y`로 확인하거나 `--yes`로 건너뛰세요.
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### 평가 및 최적화기 모델 선택 {#choose-the-evaluation-and-optimizer-models}
+#### 평가 모델 선택 {#choose-the-evaluation-model}
 
 태스크 갈래, judge, 라우팅 프로브는 `eval` 에이전트 역할을 해석합니다. `.agents/oma-config.yaml`에서 고정하세요.
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-`oma skill optimize`의 Maintainer와 Proposer는 `opt-agent` 역할을 해석합니다. `agents:` 맵에는 `opt` 키가 없으므로(설정 스키마가 알 수 없는 키를 거부합니다) 이 역할은 항상 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `agents.eval`이 없으면 `eval` 역할도 같은 폴백을 사용합니다. 승격에는 `isolation: enforced`가 필요하며, 이는 보호된 Claude 프로필과 네이티브 Codex 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).
+`agents.eval`이 없으면 `eval` 역할은 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `isolation: enforced`는 보호된 Claude 프로필과 네이티브 Codex 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).
 
 #### 음의 전이 측정 {#negative-transfer-measurement}
 
@@ -449,18 +444,13 @@ mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 
 
 ## 문제 해결 {#troubleshooting}
 
-아래 메시지는 `oma skill eval`과 `oma skill optimize`가 출력합니다.
+아래 메시지는 `oma skill eval`이 출력합니다.
 
 | 메시지 또는 증상 | 원인 | 해결 |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/`에 유효한 픽스처가 5개 미만이거나, `--skill`을 생략함(이때는 `_all`을 읽음). | 픽스처를 추가하고([빠른 시작](#a-minimal-working-fixture-set) 참고) `--skill <id>`를 전달하세요. |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. | 빠진 필드를 추가하세요(예: `weight: 1`). |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 기록 이후 스킬 본문, 프롬프트, 체커, 평가자 프로토콜이 바뀜. | `--live --record`를 다시 실행하세요. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 건너뛰기와 제외 후 채점된 태스크가 5개 미만임. | 그 위에 출력된 경고를 해결한 뒤 다시 기록하세요. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 또는 Codex 모델로 설정하세요([평가 및 최적화기 모델 선택](#choose-the-evaluation-and-optimizer-models) 참고). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 또는 Codex 모델로 설정하세요([평가 모델 선택](#choose-the-evaluation-model) 참고). |
 | `[oma skill eval] dispatch timed out after <N>s.` | 갈래 또는 judge 호출이 `OMA_SKILL_EVAL_TIMEOUT_MS`를 초과함. | 긴 답이 필요한 픽스처라면 `OMA_SKILL_EVAL_TIMEOUT_MS`를 높이세요. |
 | `Choose either --live or --mock` | 두 플래그를 모두 전달함. | 둘 중 하나만 전달하세요. |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize`를 `--live` 없이 실행함. | `--live`를 추가하거나, 오프라인 검사에는 `oma skill eval --mock`을 쓰세요. |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | `opt-agent` 역할이 보호된 텍스트 전송 경로가 없는 벤더로 해석됨. | Claude 또는 Codex로 해석되는 `model_preset`(또는 `model_preset: auto`에서는 `agents.default.cli`)을 선택하세요. |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...` (아무것도 쓰지 않음) | `--yes` 없이 `oma-*` 스킬에 `--apply`를 실행함. | dry-run diff를 보관해 업스트림에 반영하거나, `--yes`로 다시 실행하세요. |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [프로젝트 하네스 진화](./harness-evolution.md)가 이 스킬에 오버레이를 설치함. | 먼저 `oma skill rollback --skill <id>`를 실행하거나, 진화 사이클이 변경을 적용하도록 두세요. |

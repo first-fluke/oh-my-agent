@@ -1,7 +1,6 @@
 id: oma-docs-lint-mode-selection
 skill: oma-docs
 domain: docs-drift
-group: mode-selection
 prompt: |
   The Japanese docs under `docs/ja/` are not out of sync with the English
   sources, but reviewers complain about inconsistent register and style

@@ -386,8 +386,7 @@ Serena는 LSP 기반 코드 탐색과 진단을 제공하며, 지원되는 경�
 <details>
 <summary><strong>쓸수록 나아지는 구조</strong></summary>
 
-- `oma skill eval`은 홀드아웃 태스크에서 baseline과 비교해 스킬이 성능을 얼마나 끌어올리는지 측정합니다. `oma skill optimize`는 그 수치를 높이는 수정을 제안하고, `--apply`를 붙이면 그 수정을 반영합니다([skill-eval 가이드](../web/docs/guide/skill-eval.md)).
-- `oma harness evolution enable --max-dispatches <n>`은 매일 밤 실행되는 사이클을 예약합니다. 이 사이클은 실패한 실행을 회귀 픽스처로 바꾸고, 평가를 통과한 스킬 개선을 프로젝트 오버레이로 적용합니다. `--mode propose`를 붙이면 기록만 합니다.
+- `oma skill eval`은 홀드아웃 태스크에서 baseline과 비교해 스킬이 성능을 얼마나 끌어올리는지 측정합니다([skill-eval 가이드](../web/docs/guide/skill-eval.md)).
 - `oma emit`은 `.agents/` 소스를 Agent Skills 패키지, Agent Plugins 패키지, Claude Code 플러그인 마켓플레이스, 또는 `AGENTS.md`로 내보냅니다.
 
 </details>
@@ -620,7 +619,6 @@ agents:
 - **[지원 에이전트](./SUPPORTED_AGENTS.md)**: 런타임별 지원 현황
 - **[상세 문서](./AGENTS_SPEC.md)**: 기술 스펙과 아키텍처
 - **[기능 프로바이더](./capability-providers.md)**: 실험적 Gortex와 Honcho의 설정, 라우팅, 제약
-- **[스킬 호환성 매트릭스](./skills-matrix.md)**: Claude와 Codex에서의 네이티브 스킬 콘텐츠, 레퍼런스, 응답 계약
 
 > GitHub에서 프로젝트에 별표를 표시하려면:
 >

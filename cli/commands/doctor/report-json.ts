@@ -61,7 +61,6 @@ export function serializeReportAsJson(report: DoctorReport): string {
       issues: report.state.issues,
       hookOrder: report.state.hookOrder,
     },
-    selfHealing: report.selfHealing ?? null,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
     removedConfigKeys: report.removedConfigKeys ?? [],
     retiredSkills: report.retiredSkills ?? [],

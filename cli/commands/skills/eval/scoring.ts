@@ -147,10 +147,6 @@ export interface ComputeUtilityOptions {
   isolation?: IsolationStatus;
   /** Vendor resolved for live dispatch. */
   isolationVendor?: string;
-  /** Include observable prompts/outputs in findings for the optimizer only. */
-  includeEvidence?: boolean;
-  /** Minimum scored tasks required for coverage; public eval defaults to MIN_TASKS. */
-  minimumCoverage?: number;
 }
 
 /**
@@ -184,9 +180,8 @@ export function computeUtility(
   }
 
   const taskCount = tasks.length;
-  const minimumCoverage = Math.max(1, options.minimumCoverage ?? MIN_TASKS);
 
-  if (taskCount < minimumCoverage) {
+  if (taskCount < MIN_TASKS) {
     return {
       skill,
       taskCount,
@@ -315,9 +310,6 @@ export function computeUtility(
     const liftStdDev = sampleStdDev(perTrialLift);
     if (trialsForTask > 1) withinTaskStdDevs.push(liftStdDev);
     const lift = treatmentScore - baselineScore;
-    const first = pairedTrials[0] ?? 0;
-    const baselineOutput = arms.baseline.get(first)?.output ?? "";
-    const treatmentOutput = arms.treatment.get(first)?.output ?? "";
     const w = task.weight;
     baselineScores.push(baselineScore);
     treatmentScores.push(treatmentScore);
@@ -331,23 +323,12 @@ export function computeUtility(
       lift,
       trials: trialsForTask,
       liftStdDev,
-      ...(options.includeEvidence
-        ? {
-            evidence: {
-              domain: task.domain,
-              prompt: task.prompt,
-              checker: task.checker,
-              baselineOutput,
-              treatmentOutput,
-            },
-          }
-        : {}),
     });
   }
 
   // If all judge tasks were excluded (no recorded verdicts) the scored count
   // may drop below MIN_TASKS — treat as insufficient coverage.
-  if (findings.length < minimumCoverage) {
+  if (findings.length < MIN_TASKS) {
     return {
       skill,
       taskCount,

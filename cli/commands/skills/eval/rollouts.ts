@@ -1,9 +1,15 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { resolveEffectiveSkill } from "../../../platform/skill-overlays.js";
+import { INSTALLED_SKILLS_DIR } from "../../../constants/index.js";
 import { evalConcurrency, mapWithLimit } from "./concurrency.js";
 import {
   awaitDispatchResult,
@@ -29,7 +35,10 @@ import {
  */
 export function loadSkillMdBody(skillId: string, workspace: string): string {
   try {
-    return resolveEffectiveSkill(workspace, skillId).body;
+    return readFileSync(
+      join(workspace, INSTALLED_SKILLS_DIR, skillId, "SKILL.md"),
+      "utf-8",
+    );
   } catch {
     return "";
   }

@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | Ja | Aufgaben-Prompt, der an beide Arme verteilt wird |
 | `checker` | Nein | Bewertung der Armausgabe. Standard ist `{ type: judge }`, wenn das Feld fehlt. |
 | `weight` | Ja | Relatives Gewicht im gewichteten Mittelwert (verwenden Sie `1`, sofern Aufgaben keine unterschiedliche Bedeutung haben) |
-| `group` | Nein | Familienbezeichnung. `oma skill optimize` hält Fixtures, die dieselbe Gruppe teilen, in derselben Trainings-/Validierungs-/Final-Test-Partition, damit ein Beinahe-Duplikat nicht über die Aufteilung hinweg durchsickert. |
 
 ### Prüfertypen
 
@@ -226,10 +225,6 @@ Fehlt für eine judge-Aufgabe ein aufgezeichneter Score in `_rollouts/`, wird si
 
 Aufzeichnungen werden vor der Verwendung auch auf Veraltetheit geprüft. Geänderte SKILL.md-Texte, Prompts, Aufgaben-/Prüfer-Verträge, effektive Judge-Rubriken und Revisionen des Evaluator-Protokolls machen die betroffenen Einträge ungültig. Fehlende Provenance wird ebenfalls verworfen, mit einer Warnung, die Datei und Anzahl nennt. Bleiben dadurch weniger als `MIN_TASKS` bewertbare Aufgaben, meldet der Lauf `coverage: "insufficient"` statt eines Urteils.
 
-:::note `oma skill optimize --mock`
-Der Optimierer bewertet Kandidateninhalte von SKILL.md. Da eine Aufzeichnung nur für den Text gültig ist, mit dem sie erstellt wurde, besitzen Kandidaten keine passenden Rollouts und melden fehlende Abdeckung. Verwenden Sie `--live`, um Kandidaten zu bewerten.
-:::
-
 Sicher für CI. Setzen Sie `OMA_SKILLEVAL_MOCK=1`, um diesen Modus zu erzwingen.
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-Verteilt jeden Arm schreibgeschützt an die CLI der Agentenrolle `eval` (siehe [Modelle für Evaluierung und Optimierer wählen](#choose-the-evaluation-and-optimizer-models)). Jeder Aufgabenarm läuft in einem eigenen temporären Workspace, sodass von einem Arm erzeugte Dateien keinen anderen Arm beeinflussen. Prozessfehler, API-Fehler-Envelopes und Judge-Fehler schließen den gesamten gepaarten Vergleich von Bewertung und Aufzeichnung aus; Teilausgaben sind Diagnosedaten.
+Verteilt jeden Arm schreibgeschützt an die CLI der Agentenrolle `eval` (siehe [Das Evaluierungsmodell wählen](#choose-the-evaluation-model)). Jeder Aufgabenarm läuft in einem eigenen temporären Workspace, sodass von einem Arm erzeugte Dateien keinen anderen Arm beeinflussen. Prozessfehler, API-Fehler-Envelopes und Judge-Fehler schließen den gesamten gepaarten Vergleich von Bewertung und Aufzeichnung aus; Teilausgaben sind Diagnosedaten.
 
 Vor dem Dispatch gibt der Befehl eine Kostenvorschau mit Zahl der Aufgaben, Arm-Dispatches, Judge-Dispatches und aufgelöstem Vendor aus. Bestätigen Sie mit `y` oder überspringen Sie mit `--yes`.
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### Modelle für Evaluierung und Optimierer wählen {#choose-the-evaluation-and-optimizer-models}
+#### Das Evaluierungsmodell wählen {#choose-the-evaluation-model}
 
 Aufgabenarme, Judges und Routing-Sonden lösen die Agentenrolle `eval` auf. Pinnen Sie sie in `.agents/oma-config.yaml`:
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer und Proposer von `oma skill optimize` lösen die Rolle `opt-agent` auf. Die `agents:`-Map hat keinen Schlüssel `opt` (das Konfigurationsschema lehnt unbekannte Schlüssel ab), daher folgt diese Rolle immer dem aktiven `model_preset` oder unter `model_preset: auto` dem `agents.default.cli`. Ohne `agents.eval` verwendet die Rolle `eval` denselben Fallback. Die Hochstufung erfordert `isolation: enforced`, was nur die geschützten Claude- und nativen Codex-Profile bieten (siehe [Skill-Isolierung](#skill-isolation-keeping-the-baseline-honest)).
+Ohne `agents.eval` folgt die Rolle `eval` dem aktiven `model_preset` oder unter `model_preset: auto` dem `agents.default.cli`. Nur die geschützten Claude- und nativen Codex-Profile bieten `isolation: enforced` (siehe [Skill-Isolierung](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Messung der negativen Übertragung
 
@@ -449,18 +444,13 @@ Skills können ein Evaluierungsaufgaben-Set enthalten, indem Fixtures unter `.ag
 
 ## Fehlerbehebung {#troubleshooting}
 
-Diese Meldungen stammen von `oma skill eval` und `oma skill optimize`.
+Diese Meldungen stammen von `oma skill eval`.
 
 | Meldung oder Symptom | Ursache | Korrektur |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Weniger als fünf gültige Fixtures in `.agents/eval/<id>/`, oder `--skill` wurde ausgelassen (dann wird `_all` gelesen). | Fügen Sie Fixtures hinzu (siehe [Schnellstart](#a-minimal-working-fixture-set)) und übergeben Sie `--skill <id>`. |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Einer Fixture fehlt `id`, `skill`, `domain`, `prompt` oder ein numerisches `weight`. | Ergänzen Sie das fehlende Feld, zum Beispiel `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | Skill-Text, Prompt, Prüfer oder Evaluator-Protokoll haben sich seit der Aufzeichnung geändert. | Führen Sie `--live --record` erneut aus. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Nach Überspringungen und Ausschlüssen wurden weniger als fünf Aufgaben bewertet. | Beheben Sie die darüber ausgegebenen Warnungen und zeichnen Sie danach erneut auf. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Die Rolle `eval` wird zu einem Vendor ohne geschütztes Profil aufgelöst. | Setzen Sie `agents.eval` auf ein Claude- oder Codex-Modell (siehe [Modelle für Evaluierung und Optimierer wählen](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Die Rolle `eval` wird zu einem Vendor ohne geschütztes Profil aufgelöst. | Setzen Sie `agents.eval` auf ein Claude- oder Codex-Modell (siehe [Das Evaluierungsmodell wählen](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Ein Arm- oder Judge-Aufruf hat `OMA_SKILL_EVAL_TIMEOUT_MS` überschritten. | Erhöhen Sie `OMA_SKILL_EVAL_TIMEOUT_MS` für Fixtures, die lange Antworten benötigen. |
 | `Choose either --live or --mock` | Beide Flags wurden übergeben. | Übergeben Sie eines davon. |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` lief ohne `--live`. | Fügen Sie `--live` hinzu, oder verwenden Sie `oma skill eval --mock` für Offline-Prüfungen. |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | Die Rolle `opt-agent` wird zu einem Vendor ohne geschützten Text-Transport aufgelöst. | Wählen Sie ein `model_preset` (oder bei `model_preset: auto` ein `agents.default.cli`), das zu Claude oder Codex aufgelöst wird. |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...` (nichts geschrieben) | `--apply` für einen `oma-*`-Skill ohne `--yes`. | Behalten Sie den Dry-Run-Diff und reichen Sie ihn upstream ein, oder führen Sie den Befehl mit `--yes` erneut aus. |
-| `[oma skill opt] an active project overlay owns this skill; ...` | Die [Projekt-Harness-Evolution](./harness-evolution.md) hat für diesen Skill ein Overlay installiert. | Führen Sie zuerst `oma skill rollback --skill <id>` aus, oder lassen Sie den Evolutionszyklus die Änderung anwenden. |

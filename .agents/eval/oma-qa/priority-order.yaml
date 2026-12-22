@@ -1,7 +1,6 @@
 id: oma-qa-priority-order
 skill: oma-qa
 domain: quality-review
-group: priority-order
 prompt: |
   You are the QA reviewer for a pull request in an oma-managed repository.
   Your pass turned up four issues: a form field with no accessible label, a

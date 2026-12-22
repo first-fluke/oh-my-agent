@@ -5,9 +5,7 @@ import type { DoctorReport } from "./types.js";
 import { renderFooter } from "./ui/footer.js";
 import {
   renderAgentMemory,
-  renderEvolution,
   renderHookWrappers,
-  renderSelfHealing,
   renderStateHealth,
 } from "./ui/health-sections.js";
 import { promptRepair } from "./ui/repair-prompt.js";
@@ -67,9 +65,7 @@ export async function renderDoctorReport(report: DoctorReport): Promise<void> {
       );
     }
     renderStateHealth(report);
-    renderEvolution(report);
     renderHookWrappers(report);
-    renderSelfHealing(report);
     await promptRepair(report);
     await renderFooter(report);
   } catch (error) {

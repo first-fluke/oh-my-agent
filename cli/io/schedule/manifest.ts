@@ -50,7 +50,7 @@ export interface ScheduleJob {
   osBackend: string;
   /** OS-side job label, e.g. "dev.oma.sch_xxxxx" */
   osJobLabel: string;
-  /** Fixed internal job. Absent means the legacy agent:spawn job shape. */
+  /** Set only on `oma harness evolution` jobs registered before 28.0.0. */
   builtin?: "harness-evolution";
 }
 

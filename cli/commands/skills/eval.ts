@@ -92,8 +92,6 @@ export {
   taskSetHash,
   writeRolloutRecord,
 } from "./eval/rollouts.js";
-export type { ScoreSkillBodyOptions } from "./eval/score-skill-body.js";
-export { scoreSkillBody } from "./eval/score-skill-body.js";
 export type { ComputeUtilityOptions } from "./eval/scoring.js";
 export {
   computeUtility,
@@ -309,14 +307,8 @@ export async function runSkillsEval(
     }
 
     // Load SKILL.md for treatment arm.
-    // When skillMdOverride is provided (e.g. from scoreSkillBody), use it directly
-    // so no disk read is performed and the candidate body is scored as-is.
     const skillMdBody =
-      options.skillMdOverride !== undefined
-        ? options.skillMdOverride
-        : skillId !== "_all"
-          ? loadSkillMdBody(skillId, workspace)
-          : "";
+      skillId !== "_all" ? loadSkillMdBody(skillId, workspace) : "";
 
     // Skill isolation (plan 013): exclude the target skill from runtime discovery
     // for BOTH arms. Only meaningful for the real dispatch path and a single skill
@@ -464,11 +456,7 @@ export async function runSkillsEval(
   // `_all` has no single SKILL.md body, so body validation is skipped there and
   // task/evaluator contracts and prompt drift are still checked.
   const mockSkillMdBody =
-    options.skillMdOverride !== undefined
-      ? options.skillMdOverride
-      : skillId !== "_all"
-        ? loadSkillMdBody(skillId, workspace)
-        : undefined;
+    skillId !== "_all" ? loadSkillMdBody(skillId, workspace) : undefined;
   const rollouts = loadRolloutEntries(
     taskDir,
     buildRolloutExpectation(tasks, mockSkillMdBody),

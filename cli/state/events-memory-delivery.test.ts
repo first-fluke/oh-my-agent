@@ -84,15 +84,6 @@ describe("independent event memory delivery", () => {
   it.each([
     { kind: "gate.passed", payload: { gate: "PLAN_GATE" } },
     { kind: "session.ended", payload: { status: "completed" } },
-    {
-      kind: "skill.proposal.gated",
-      payload: {
-        skillId: "oma-test",
-        suiteHash: "suite-1",
-        outcome: "accepted",
-        edit: { op: "add", anchor: "## Rules", after: "Use a fallback" },
-      },
-    },
   ])(
     "does not queue unsupported Honcho facts after failed initialization: $kind",
     async (event) => {

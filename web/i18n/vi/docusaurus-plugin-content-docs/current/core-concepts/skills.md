@@ -386,5 +386,5 @@ Một thử nghiệm thực sự ghi lại giả thuyết, bằng chứng baseli
 - [Workflow](./workflows.md): các slash workflow đọc skill
 - [Cấu trúc dự án](./project-structure.md): nơi `.agents/skills/` nằm sau khi cài đặt
 - [Kết quả agent và resume](../guide/agent-results-and-resume.md): vòng đời native `oma agent begin` → `oma agent finish`
-- [Đánh giá skill](../guide/skill-eval.md) và [Tối ưu skill](../guide/skill-opt.md)
+- [Đánh giá skill](../guide/skill-eval.md)
 - Soạn skill: dùng skill `oma-skill-creation`, sau đó chạy `oma skill lint` và `oma skill audit`

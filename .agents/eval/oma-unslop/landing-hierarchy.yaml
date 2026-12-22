@@ -1,7 +1,6 @@
 id: landing-hierarchy
 skill: oma-unslop
 domain: product-copy
-group: hierarchy
 prompt: |
   Rewrite this fictional landing page for clinic staff. They want to see an example of the FAQ shown to patients. Keep the main navigation and the skip link. Return only the revised Markdown page.
 

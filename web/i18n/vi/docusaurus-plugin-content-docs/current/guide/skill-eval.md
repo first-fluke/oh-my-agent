@@ -152,7 +152,6 @@ weight: 1
 | `prompt` | Có | Task prompt được dispatch cho cả hai arm |
 | `checker` | Không | Cách chấm agent output. Mặc định là `{ type: judge }` nếu bỏ qua. |
 | `weight` | Có | Trọng số tương đối cho weighted mean (dùng `1` nếu task không quan trọng hơn) |
-| `group` | Không | Family label. `oma skill optimize` giữ các fixture có chung group trong cùng một partition train/validation/final-test để một near-duplicate không thể rò rỉ qua ranh giới split. |
 
 ### Các checker type {#checker-types}
 
@@ -224,10 +223,6 @@ Nếu judge task không có score đã ghi trong `_rollouts/`, task bị loại 
 
 Recording cũng được kiểm tra độ cũ trước khi dùng. Skill body, prompt, task/checker contract, judge rubric hiệu lực và evaluator protocol revision bị thay đổi sẽ làm các entry bị ảnh hưởng mất hiệu lực. Provenance bị thiếu cũng bị loại kèm cảnh báo nêu file và số lượng. Khi còn ít hơn `MIN_TASKS` task có thể chấm, run báo `coverage: "insufficient"` thay vì verdict.
 
-:::note `oma skill optimize --mock`
-Optimizer chấm body `SKILL.md` candidate. Vì recording chỉ hợp lệ với body đã tạo ra nó, candidate body không có rollout khớp và được báo là uncovered. Dùng `--live` để chấm candidate.
-:::
-
 An toàn cho CI. Đặt `OMA_SKILLEVAL_MOCK=1` để ép chế độ này.
 
 ```bash
@@ -236,7 +231,7 @@ oma skill eval --skill oma-scholar
 
 ### `--live` {#live}
 
-Dispatch mỗi arm ở chế độ read-only tới CLI của agent role `eval` (xem [Chọn model cho evaluation và optimizer](#choose-the-evaluation-and-optimizer-models)). Mỗi task arm chạy trong workspace tạm riêng của nó, nên file do một arm tạo ra không ảnh hưởng arm khác. Process failure, API error envelope và judge failure loại toàn bộ so sánh ghép cặp khỏi việc chấm và ghi; partial output là dữ liệu diagnostic.
+Dispatch mỗi arm ở chế độ read-only tới CLI của agent role `eval` (xem [Chọn model cho evaluation](#choose-the-evaluation-model)). Mỗi task arm chạy trong workspace tạm riêng của nó, nên file do một arm tạo ra không ảnh hưởng arm khác. Process failure, API error envelope và judge failure loại toàn bộ so sánh ghép cặp khỏi việc chấm và ghi; partial output là dữ liệu diagnostic.
 
 Trước khi dispatch, command in cost preview gồm số task, số arm dispatch, số judge dispatch và vendor đã resolve. Xác nhận bằng `y` hoặc bỏ qua bằng `--yes`.
 
@@ -259,7 +254,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### Chọn model cho evaluation và optimizer {#choose-the-evaluation-and-optimizer-models}
+#### Chọn model cho evaluation {#choose-the-evaluation-model}
 
 Task arm, judge và routing probe resolve agent role `eval`. Pin nó trong `.agents/oma-config.yaml`:
 
@@ -269,7 +264,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer và Proposer của `oma skill optimize` resolve role `opt-agent`. Map `agents:` không có key `opt` (config schema từ chối key không xác định), nên role này luôn theo `model_preset` đang hoạt động, hoặc `agents.default.cli` khi dùng `model_preset: auto`. Khi không có `agents.eval`, role `eval` dùng cùng fallback đó. Việc thăng cấp cần `isolation: enforced`, điều mà chỉ protected profile của Claude và Codex native cung cấp (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
+Khi không có `agents.eval`, role `eval` theo `model_preset` đang hoạt động, hoặc `agents.default.cli` khi dùng `model_preset: auto`. Chỉ protected profile của Claude và Codex native cung cấp `isolation: enforced` (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Đo negative transfer {#negative-transfer-measurement}
 
@@ -447,18 +442,13 @@ Skill có thể kèm task set bằng cách đặt fixture tại `.agents/eval/<s
 
 ## Khắc phục sự cố {#troubleshooting}
 
-Các thông báo này đến từ `oma skill eval` và `oma skill optimize`.
+Các thông báo này đến từ `oma skill eval`.
 
 | Thông báo hoặc triệu chứng | Nguyên nhân | Cách sửa |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Có ít hơn năm fixture hợp lệ trong `.agents/eval/<id>/`, hoặc đã bỏ qua `--skill` (khi đó lệnh đọc `_all`). | Thêm fixture (xem [Bắt đầu nhanh](#a-minimal-working-fixture-set)) và truyền `--skill <id>`. |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Fixture thiếu `id`, `skill`, `domain`, `prompt` hoặc `weight` dạng số. | Thêm trường còn thiếu, ví dụ `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | Skill body, prompt, checker hoặc evaluator protocol đã thay đổi kể từ lúc ghi. | Chạy lại `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Có ít hơn năm task được chấm sau khi bỏ qua và loại trừ. | Sửa các cảnh báo được in phía trên thông báo này, rồi ghi lại. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude hoặc Codex (xem [Chọn model cho evaluation và optimizer](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude hoặc Codex (xem [Chọn model cho evaluation](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Một arm hoặc judge call vượt quá `OMA_SKILL_EVAL_TIMEOUT_MS`. | Nâng `OMA_SKILL_EVAL_TIMEOUT_MS` cho các fixture cần câu trả lời dài. |
 | `Choose either --live or --mock` | Đã truyền cả hai flag. | Chỉ truyền một trong hai. |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` chạy mà không có `--live`. | Thêm `--live`, hoặc dùng `oma skill eval --mock` cho các check offline. |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | Role `opt-agent` resolve tới một vendor không có protected text transport. | Chọn một `model_preset` (hoặc, với `model_preset: auto`, một `agents.default.cli`) resolve tới Claude hoặc Codex. |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...` (không ghi gì) | `--apply` trên một skill `oma-*` mà không có `--yes`. | Giữ diff của dry-run và đưa nó lên upstream, hoặc chạy lại với `--yes`. |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [Project harness evolution](./harness-evolution.md) đã cài một overlay cho skill này. | Chạy `oma skill rollback --skill <id>` trước, hoặc để evolution cycle áp dụng thay đổi. |

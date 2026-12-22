@@ -1,7 +1,6 @@
 id: korean-headings
 skill: oma-unslop
 domain: product-copy
-group: wording
 prompt: |
   Rewrite these headings and the evidence link for a Korean landing page. The sections show patient FAQs, a draft note, and instructions for sending an appointment request. The report compares measurements before and after a site migration. Preserve the section order, three Markdown headings and link URL. Return only the revised copy.
 

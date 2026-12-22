@@ -16,17 +16,14 @@ describe("skill command paths", () => {
     const paths = (skills?.commands ?? []).map((c) =>
       canonicalCommandPath(`skills ${c.name()}`),
     );
-    expect(paths).toContain("skill matrix");
+    expect(paths).toContain("skill eval");
     expect(paths.filter((path) => !path.startsWith("skill "))).toEqual([]);
   });
 
-  it("routes skill matrix to the registered command and rejects the old spelling", () => {
+  it("routes skill eval to the registered command and rejects the old spelling", () => {
     const surface = createCommandSurface(program());
-    expect(surface.normalize(["skill", "matrix"])).toEqual([
-      "skills",
-      "matrix",
-    ]);
-    expect(() => surface.normalize(["skills", "matrix"])).toThrow(
+    expect(surface.normalize(["skill", "eval"])).toEqual(["skills", "eval"]);
+    expect(() => surface.normalize(["skills", "eval"])).toThrow(
       "Unknown command",
     );
   });

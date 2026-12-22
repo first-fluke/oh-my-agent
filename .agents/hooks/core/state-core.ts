@@ -40,12 +40,6 @@ export const SEMANTIC_EVENT_KINDS = new Set([
   "session.ended",
   "decision.made",
   "decision.missing",
-  "skill.evolution.started",
-  "skill.rollout.recorded",
-  "skill.pattern.consolidated",
-  "skill.proposal.created",
-  "skill.proposal.gated",
-  "skill.evolution.completed",
 ]);
 
 export type EventKind =
@@ -57,12 +51,6 @@ export type EventKind =
   | "blocker.raised"
   | "decision.made"
   | "decision.missing"
-  | "skill.evolution.started"
-  | "skill.rollout.recorded"
-  | "skill.pattern.consolidated"
-  | "skill.proposal.created"
-  | "skill.proposal.gated"
-  | "skill.evolution.completed"
   | "skill.routed"
   | "session.ended";
 

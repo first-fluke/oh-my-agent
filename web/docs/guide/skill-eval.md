@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | Yes | The task prompt dispatched to both arms |
 | `checker` | No | How to score arm output. Defaults to `{ type: judge }` when omitted. |
 | `weight` | Yes | Relative weight for the weighted mean score (use `1` unless tasks have different importance) |
-| `group` | No | Family label. `oma skill optimize` keeps fixtures that share a group in the same train/validation/final-test partition so a near-duplicate cannot leak across the split. |
 
 ### Checker types
 
@@ -226,10 +225,6 @@ If a judge task has no recorded score in `_rollouts/`, it is excluded from the r
 
 Recordings are also checked for staleness before use. Changed skill bodies, prompts, task/checker contracts, effective judge rubrics, and evaluator protocol revisions invalidate the affected entries. Missing provenance is also discarded with a warning naming the file and count. When that leaves fewer than `MIN_TASKS` scoreable tasks the run reports `coverage: "insufficient"` instead of a verdict.
 
-:::note `oma skill optimize --mock`
-The optimizer scores candidate SKILL.md bodies. Because a recording is only valid for the body it was made from, candidate bodies have no matching rollouts and report as uncovered. Use `--live` to score candidates.
-:::
-
 Safe for CI. Set `OMA_SKILLEVAL_MOCK=1` to force this mode.
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-Dispatches each arm read-only to the CLI of the `eval` agent role (see [Choose the evaluation and optimizer models](#choose-the-evaluation-and-optimizer-models)). Each task arm runs in its own temporary workspace, so files produced by one arm do not affect another. Process failures, API error envelopes, and judge failures exclude the entire paired comparison from scoring and recording; partial output is diagnostic data.
+Dispatches each arm read-only to the CLI of the `eval` agent role (see [Choose the evaluation model](#choose-the-evaluation-model)). Each task arm runs in its own temporary workspace, so files produced by one arm do not affect another. Process failures, API error envelopes, and judge failures exclude the entire paired comparison from scoring and recording; partial output is diagnostic data.
 
 Before dispatching, the command prints a cost preview listing the number of tasks, arm dispatches, judge dispatches, and the resolved vendor. Confirm with `y` or skip with `--yes`.
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### Choose the evaluation and optimizer models
+#### Choose the evaluation model
 
 Task arms, judges, and routing probes resolve the `eval` agent role. Pin it in `.agents/oma-config.yaml`:
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-The Maintainer and Proposer of `oma skill optimize` resolve the `opt-agent` role. The `agents:` map has no `opt` key (the config schema rejects unknown keys), so this role always follows the active `model_preset`, or `agents.default.cli` under `model_preset: auto`. Without `agents.eval`, the `eval` role uses the same fallback. Promotion needs `isolation: enforced`, which only the protected Claude and native Codex profiles provide (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
+Without `agents.eval`, the `eval` role follows the active `model_preset`, or `agents.default.cli` under `model_preset: auto`. Only the protected Claude and native Codex profiles provide `isolation: enforced` (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Negative-transfer measurement
 
@@ -457,18 +452,13 @@ Skills can include an eval task set by placing fixtures at `.agents/eval/<skill>
 
 ## Troubleshooting
 
-These messages come from `oma skill eval` and `oma skill optimize`.
+These messages come from `oma skill eval`.
 
 | Message or symptom | Cause | Fix |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Fewer than five valid fixtures in `.agents/eval/<id>/`, or `--skill` was omitted (it then reads `_all`). | Add fixtures (see [Quick start](#a-minimal-working-fixture-set)) and pass `--skill <id>`. |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. | Add the missing field, for example `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | The skill body, prompt, checker, or evaluator protocol changed since recording. | Run `--live --record` again. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Fewer than five tasks were scored after skips and exclusions. | Fix the warnings printed above it, then record again. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude or Codex model (see [Choose the evaluation and optimizer models](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude or Codex model (see [Choose the evaluation model](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | An arm or judge call exceeded `OMA_SKILL_EVAL_TIMEOUT_MS`. | Raise `OMA_SKILL_EVAL_TIMEOUT_MS` for fixtures that need long answers. |
 | `Choose either --live or --mock` | Both flags were passed. | Pass one of them. |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` ran without `--live`. | Add `--live`, or use `oma skill eval --mock` for offline checks. |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | The `opt-agent` role resolves to a vendor without a protected text transport. | Choose a `model_preset` (or, with `model_preset: auto`, an `agents.default.cli`) that resolves to Claude or Codex. |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...` (nothing written) | `--apply` on an `oma-*` skill without `--yes`. | Keep the dry-run diff and upstream it, or re-run with `--yes`. |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [Project harness evolution](./harness-evolution.md) installed an overlay for this skill. | Run `oma skill rollback --skill <id>` first, or let the evolution cycle apply the change. |

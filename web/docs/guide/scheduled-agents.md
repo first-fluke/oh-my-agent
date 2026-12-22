@@ -213,8 +213,6 @@ sch_mnopqrst4567   */30 * * * *   backend            claude   launchd  true   mi
   dev.oma.sch_old (in OS scheduler but not in manifest)
 ```
 
-Jobs created by `oma harness evolution enable` are listed with agent `__builtin__`; they run `oma harness evolution run --scheduled` in that project. Manage them with `oma harness evolution enable` and `disable` (see [Project Harness Evolution](./harness-evolution.md)) rather than `oma schedule delete`. `oma schedule builtin-evolution-add` and `oma schedule inspect`, which appear in `oma schedule --help`, are internal helpers for that command.
-
 **Examples:**
 
 ```bash
@@ -375,10 +373,3 @@ On Windows, oma uses `schtasks` to register jobs. Task Scheduler registrations c
 Note that `schtasks` cannot express every cron shape. Supported shapes are: `*/N * * * *` (every N minutes), `M * * * *` (hourly at :M), `M H * * *` (daily), `M H * * D` (weekly; `D` may be a single day, a range like `1-5`, or a comma list like `1,3,5`), and `M H D * *` (monthly). Other expressions (e.g. a comma list in the minute field) are rejected at `schedule create` time on Windows.
 
 `--every` produces a supported shape only for minute intervals that divide 60 (for example `--every 5m` or `--every 30m`). Hour and day intervals (`--every 2h`, `--every "every 6 hours"`, `--every 1d`) and hour steps such as `--cron "0 */4 * * *"` produce `0 */N * * *` or `0 0 */N * *`, which Task Scheduler rejects at `schedule create`. On Windows, use a fixed time instead, for example `--cron "0 9 * * 1-5"`.
-
----
-
-## See also
-
-- [Project Harness Evolution](./harness-evolution.md) — the built-in `__builtin__` job that runs budgeted skill improvement.
-- [Harness Evaluation](./harness-eval.md) — how the evaluation commands fit together.

@@ -28,7 +28,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | 슬라이드 덱 만들기 | `oma slide create --output-dir <dir>` | 작성, 검증, 번들링, 내보내기에 사용할 작업 디렉토리입니다. |
 | 문서 드리프트 검토 | `oma docs verify --json` | 깨진 참조를 담은 구조화 보고서와 재생성된 참조 인덱스입니다. |
 | 반복 실행 에이전트 예약 | `oma schedule create backend "<task>" --every 2h --dry-run` | 해석된 cron 표현식입니다. `--dry-run` 없이 다시 실행하기 전까지는 아무것도 등록하지 않습니다. |
-| 스킬 또는 하네스 품질 점검 | `oma skill lint` 또는 `oma skill audit` | 오프라인 보고서입니다. 모델을 호출하는 명령을 실행하기 전에 [스킬 또는 하네스 명령 고르기](#choosing-a-skill-or-harness-command)를 참고합니다. |
+| 스킬 품질 점검 | `oma skill lint` 또는 `oma skill audit` | 오프라인 보고서입니다. 모델을 호출하는 명령을 실행하기 전에 [스킬 명령 고르기](#choosing-a-skill-command)를 참고합니다. |
 
 아래 표준 이름은 `oma describe`가 반환하는 경로입니다. 공백으로 구분한 이 경로만 받습니다. `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` 같은 예전 표기, `agent:spawn` 같은 콜론 형식, `viz`, `s`, `img` 같은 짧은 이름은 `Unknown command` 또는 `Unexpected argument`로 실패합니다. [별칭과 제거된 표기](#aliases)를 참고합니다.
 
@@ -59,7 +59,6 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `star` | `star` |
 | `visualize` | `visualize` |
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
-| `harness` | `harness`, `harness eval`, `harness incident`, `harness incident scan`, `harness incident capture`, `harness incident show`, `harness incident export`, `harness incident promote`, `harness incident reproduce`, `harness feedback`, `harness evolution`, `harness evolution enable`, `harness evolution status`, `harness evolution disable`, `harness evolution run` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
 | `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
@@ -71,16 +70,16 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
-| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
+| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
-| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
+| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-다른 OMA 프로세스는 몇 가지 내부 진입점(`hook script`, `schedule inspect`, `schedule builtin-evolution-add`)을 호출합니다. 이 진입점은 여전히 실행되지만 help와 `oma describe`에는 나오지 않으며, 직접 실행할 필요가 없습니다.
+다른 OMA 프로세스는 몇 가지 내부 진입점(`hook script`, `schedule inspect`)을 호출합니다. 이 진입점은 여전히 실행되지만 help와 `oma describe`에는 나오지 않으며, 직접 실행할 필요가 없습니다.
 
 명령이 남은 인자를 다른 도구에 위임하면 레지스트리는 해당 옵션을 의도적으로 열어 둡니다. 이는 `market run`과 `diagram archify`에 적용됩니다. 변경을 일으키거나 네트워크를 사용하는 작업 전에 해석된 upstream 도움말을 읽습니다.
 
@@ -143,7 +142,7 @@ oma install --preset frontend
 CLI 설치 상태, MCP 설정, 스킬 상태를 검사합니다.
 
 ```text
-oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
+oma doctor [--json] [--output <format>] [--profile]
 ```
 
 **옵션:**
@@ -153,7 +152,6 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--json` | JSON으로 출력합니다. 보고서의 `issues` 수가 0보다 크면 종료 코드 `1`로 끝납니다. |
 | `--output <format>` | 출력 형식 (`text` 또는 `json`) |
 | `--profile` | 프로필 상태 매트릭스를 표시합니다. 활성 `model_preset`과 `agents:` 오버라이드에서 해석한 에이전트별 모델 슬러그, CLI, 인증 상태를 보여줍니다. [에이전트별 모델](../guide/per-agent-models.md)을 참고합니다. |
-| `--heal-check <agent-type>` | 해당 에이전트의 자가 치유 게이트 검사를 보고서에 포함합니다. |
 
 **검사 항목:**
 - CLI 설치: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi`, `pi` (버전 및 경로).
@@ -1700,7 +1698,7 @@ oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify`에는 `--workflow`, `--checkpoint`, `--instance`가 필요합니다. 워크플로우의 체크포인트 목록은 `state decisions list <workflow>`로 확인합니다. `state summary [session-id]`는 세션 요약을 조율 저장소로 내보내고, `state heal-check --agent <type>`은 해당 에이전트에 자가 치유가 허용되는지 보고합니다.
+`state verify`에는 `--workflow`, `--checkpoint`, `--instance`가 필요합니다. 워크플로우의 체크포인트 목록은 `state decisions list <workflow>`로 확인합니다. `state summary [session-id]`는 세션 요약을 조율 저장소로 내보냅니다.
 
 `state emit`은 명시적인 category와 세션 메타데이터를 포함한 [L1](../getting-started/glossary.md#l1-and-l2-memory) 이벤트를 하나 기록합니다. `state migrate`는 레거시 세션을 선택한 프로필로 옮깁니다. `state repair`는 잘못된 상태 파일을 복구합니다. `state decisions list`와 `state inject-log list|get`은 필수 결정과 주입 감사 항목을 검사합니다. `state trajectory`는 세션의 L1 이벤트를 그 세션이 실행된 벤더 세션의 트랜스크립트와 합쳐, 프롬프트, 모델 응답, 도구 호출, 소요 시간, 토큰 사용량을 턴 단위로 정리한 기록 하나로 보여줍니다. `--open`을 붙이면 웹 대시보드의 `/trajectory`에서 엽니다. 트랜스크립트는 각 벤더의 세션 저장소에서 읽으며, Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness, Cursor를 지원합니다. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR`, `DSH_HOME`을 따릅니다. Kiro는 프롬프트에만 시각을 기록하고 Cursor는 시각과 도구 결과를 기록하지 않으므로, Cursor 트랜스크립트는 세션 구간으로 자르지 않고 전체를 보여줍니다. 트랜스크립트를 읽을 수 없는 벤더는 L1 이벤트만 나옵니다. `state activate`, `state archive`, `state purge`는 명시적 작업이며 예전 불리언 작업 플래그는 거부됩니다. 이 명령은 로컬 상태를 바꾸므로 dry-run을 검토한 뒤에만 archive 또는 purge를 실행합니다.
 
@@ -1751,7 +1749,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 ## 스킬 관리 {#skill-management}
 
-### 스킬 또는 하네스 명령 고르기 {#choosing-a-skill-or-harness-command}
+### 스킬 명령 고르기 {#choosing-a-skill-command}
 
 오프라인 명령부터 시작합니다. **라이브**로 표시된 명령은 설정된 벤더 CLI를 통해 모델을 호출하므로 쿼터나 비용이 듭니다. 대부분은 비용 미리보기를 출력하고, `--yes`를 전달하지 않으면 확인을 요청합니다.
 
@@ -1761,19 +1759,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 | SKILL.md 작성 품질 lint | `oma skill lint [--skill <id>]` | 없음 | 없음 | 설치된 스킬 |
 | 기록된 유용성 판정 재생 | `oma skill eval --skill <id>` (mock, 기본값) | 없음 | 없음 | 기록된 `_rollouts/`가 있는 `.agents/eval/<id>/`의 태스크 픽스처. 판정에는 채점 가능한 태스크가 최소 5개 필요 |
 | 스킬 유용성 측정 | `oma skill eval --skill <id> --live [--record]` | **라이브**: 태스크마다 baseline과 treatment 갈래(`--trials`로 반복), 그리고 judge 호출 | `--record`일 때만 `_rollouts/` | 태스크 픽스처 |
-| SKILL.md 편집 제안 | `oma skill optimize --skill <id> --live` | **라이브**, 에폭마다 | 진화 근거. SKILL.md는 바뀌지 않음 | 태스크 픽스처 최소 5개 |
-| 개선 편집 적용 | `oma skill optimize --skill <id> --live --apply` | **라이브**, 에폭마다 | SKILL.md(원본을 먼저 백업). `oma-*` 스킬은 `--yes`도 필요 | 검증과 최종 테스트 향상이 모두 엄격히 개선 |
-| 최근 적용한 편집 되돌리기 | `oma skill rollback --skill <id>` | 없음 | SKILL.md | 기록된 승격 |
-| 진화 이력 검토 | `oma skill promotions --skill <id>`, `oma skill evolution-stats --skill <id>` | 없음 | 없음 | 기록된 최적화 실행 |
-| 최적화기 자체 튜닝 | `oma skill meta-optimize --skill <ids...> --live` | **라이브**, 내부 실행 다수(`--live` 필수) | `--apply`일 때만 절차 파일 | 픽스처가 있는 held-out 스킬 |
-| 네이티브 스킬 탐색 확인 | `oma skill matrix [--live]` | `--live`일 때만 **라이브**(`claude`와 `codex` CLI 실행). 그 외에는 계획만 출력 | `--report <path>`일 때만 JSON 보고서 | 벤더 CLI 설치 |
-| 하네스 비교 재생 | `oma harness eval --suite <yaml> --candidate <dir>` (mock, 기본값) | 없음 | 없음 | 스위트, baseline, candidate와 일치하는 기록된 실행 |
-| 하네스 오버레이 비교 | `oma harness eval --suite <yaml> --candidate <dir> --live [--record]` | **라이브**: 태스크마다 baseline과 candidate 갈래 | `--record`일 때만 기록 | 프로젝트 안의 스위트와 픽스처 |
-| 실패한 실행을 픽스처로 만들기 | `oma harness incident scan`, 이어서 `capture --spec <file>`, 이어서 `promote <id>` | `promote`만: `--skill`을 생략하면 라우팅 호출, `--draft`면 opt-agent 루브릭 초안과 judge 검사 | 인시던트 기록, 회귀 픽스처 | 실패, 차단 또는 부분 완료된 에이전트 실행 |
-| 인시던트 관련 스킬 최적화 | `oma harness feedback [--live \| --apply]` | `--live` 또는 `--apply`일 때만 **라이브** | 픽스처. `--apply`일 때만 수락된 SKILL.md 편집 | 캡처한 인시던트 또는 `--scan-runs` |
-| 피드백을 일정에 따라 실행 | `oma harness evolution enable --max-dispatches <n>` | **라이브**, 예약 실행마다 예산 한도까지 | 예약 작업([예약 에이전트](#scheduled-agents) 참고). 기본값 `--mode apply`, 또는 `--mode propose` | OS 스케줄러 |
 
-`--live` 없이 `skill optimize`를 실행하면 `1`로 종료합니다. mock 최적화에 쓸 기록된 제안 소스가 CLI에 없기 때문입니다. 평가를 오프라인으로 재생하려면 `oma skill eval`을 사용합니다. "no coverage"나 "insufficient" 결과는 [문제 해결](../guide/troubleshooting.md)을 참고합니다.
+"no coverage"나 "insufficient" 결과는 [문제 해결](../guide/troubleshooting.md)을 참고합니다.
 
 ### skill audit {#skills-audit}
 
@@ -1929,154 +1916,6 @@ oma skill eval --skill oma-scholar --max-tasks 10
 
 ---
 
-### skill optimize {#skills-opt}
-
-WikiSkill 방식의 영속 진화로 스킬의 `SKILL.md`를 최적화합니다. Maintainer가 관측 가능한 롤아웃 근거를 범위가 지정된 지식으로 통합하고, Proposer가 제한된 추가·삭제·교체 편집을 제안하며, 거부 결과는 다음 실행에도 남습니다. 후보는 held-out 검증 분할에서 엄격히 향상되어야 하고, `--apply`에는 실행기 전용 최종 테스트 분할의 엄격한 향상도 필요합니다. 연구 근거는 WikiSkill(arXiv:2608.27454)입니다.
-
-```text
-oma skill optimize [--skill <id>] --live [--dry-run | --apply]
-                   [--max-epochs <n>] [--edits-per-epoch <k>] [--lr <chars>]
-                   [--memory <mode>] [--yes] [--json] [--output <format>]
-```
-
-**옵션:**
-
-| 플래그 | 기본값 | 설명 |
-|:-----|:--------|:-----------|
-| `--skill <id>` | `_all` | 최적화할 스킬 ID(단순 이름이며 경로 구분자를 쓰지 않습니다). |
-| `--dry-run` | **예 (기본값)** | 편집을 제안하고 diff를 출력하되 `SKILL.md`는 바꾸지 않습니다. 생성된 진화 근거는 그래도 기록합니다. |
-| `--apply` | — | 수락된 편집을 적용합니다. 원자적으로 쓰기 전에 원본을 백업하며, 검증된 개선만 반영합니다. |
-| `--mock` | — | CLI에서는 실행할 수 없습니다. 최적화에는 기록된 제안 소스가 없어 `1`로 종료합니다. 평가를 재생하려면 `oma skill eval --mock`을 사용합니다. |
-| `--live` | 필수 | 실제 LLM 최적화를 디스패치합니다. 에폭마다 실제 모델 호출이 발생합니다. 비용 미리보기를 출력하고 `--yes`가 없으면 확인을 받습니다. |
-| `--max-epochs <n>` | `8` | 최대 최적화 에폭 수. |
-| `--edits-per-epoch <k>` | `4` | 에폭당 제안하는 후보 편집 수. |
-| `--lr <chars>` | `600` | 텍스트 학습률 예산으로, 편집당 순 문자 변화의 상한입니다. |
-| `--memory <mode>` | `recall` | `recall`은 영속 진화 지식을 재사용하고, `none`은 같은 예산으로 비교하기 위해 빈 메모리에서 시작합니다. |
-| `--yes` | — | 비용 미리보기 확인을 생략합니다(`--live`와 함께일 때만). |
-| `--json` | — | CI/CD용 JSON으로 출력합니다. |
-| `--output <format>` | `text` | 출력 형식 (`text` 또는 `json`). |
-
-**필수 의존성:** `.agents/eval/<skill>/`에 태스크 픽스처가 최소 5개 있어야 합니다. 그보다 적으면 명확한 메시지와 함께 오류를 냅니다. 작성 방법은 [스킬 유용성 평가 가이드](../guide/skill-eval.md)를 참고하세요.
-
-**학습·검증·테스트 분할:** 픽스처는 결정론적으로 60/20/20으로 나뉩니다. Maintainer와 Proposer는 TRAIN 근거만 보고, 후보 선택은 held-out VALIDATION 태스크를 사용합니다. 실행기 전용 TEST 분할은 진화가 끝날 때까지 숨겨집니다. `--apply`는 검증과 최종 테스트 향상이 모두 엄격히 개선될 때만 파일을 씁니다.
-
-**SSOT 유의 사항:** ID가 `oma-`로 시작하는 스킬은 `oma update`가 덮어씁니다. 이런 스킬에는 `--apply`를 권장하지 않습니다. 기본값인 `--dry-run`을 사용하고 제안된 diff를 업스트림에 반영하세요. `oma-*` 스킬에서 `--apply`는 `--yes`도 함께 전달할 때만 파일을 쓰며, 그렇지 않으면 경고를 출력하고 아무것도 쓰지 않습니다. 사용자가 직접 만든 스킬에는 자유롭게 적용됩니다.
-
-**종료 코드:** 최적화가 끝나면 `0`, 픽스처가 부족하거나 `--live` 없이 실행했거나 인자가 잘못되면 `1`.
-
-**예시:**
-```bash
-# Propose edits with a cost preview (SKILL.md unchanged)
-oma skill optimize --skill oma-scholar --live
-
-# Skip confirmation and apply only if validation and final-test lift improve
-# (--yes is also required to apply to an oma-* skill)
-oma skill optimize --skill oma-scholar --live --apply --yes
-
-# JSON output
-oma skill optimize --skill oma-scholar --live --json
-
-# Tune epochs and edits budget
-oma skill optimize --skill oma-scholar --live --max-epochs 4 --edits-per-epoch 2 --lr 300
-
-# Offline alternative: replay recorded evaluations
-oma skill eval --skill oma-scholar --json
-```
-
-전체 흐름과 SSOT·과적합 방지 세부 사항은 [스킬 최적화 가이드](../guide/skill-opt.md)를 참고하세요.
-
----
-
-### harness eval
-
-후보 `.agents/` 오버레이를 현재 OMA 하네스와 비교합니다. 짝지어진 격리 저장소 태스크에서 평가하며, 대상 에이전트와 벤더 경로는 고정한 채 결정론적 검사로 각 갈래가 만든 파일과 출력을 채점합니다.
-
-```text
-oma harness eval --suite <path> --candidate <path> [--partition <name>]
-                 [--mock | --live | --action <mode>] [--transcript <path>]
-                 [--record] [--record-file <path>] [--yes]
-                 [--timeout <duration>] [--require-coverage]
-                 [--json] [--output <format>]
-```
-
-| 플래그 | 설명 |
-|:-----|:------------|
-| `--suite <path>` | 필수 스위트 YAML입니다. 스위트와 픽스처 워크스페이스는 프로젝트 루트 안에 있어야 합니다. |
-| `--candidate <path>` | 범위가 지정된 `.agents/` 오버레이를 담은 필수 후보 루트입니다. |
-| `--partition <name>` | `validation`(기본값) 또는 `final-test`. |
-| `--mock` | 스위트, baseline, candidate와 일치하는 기록된 판정을 검사합니다(기본값. 에이전트를 재실행하지 않습니다). |
-| `--action <mode>` | `inspect`, `rescore`, `fixture-replay`, `rerun`. |
-| `--transcript <path>` | `fixture-replay`용 도구 픽스처 트랜스크립트. |
-| `--live` | 스위트의 대상 에이전트로 baseline과 candidate 갈래를 실행합니다. |
-| `--record` | 이후 mock 재생을 위해 라이브 실행을 저장합니다. `--live`가 필요합니다. |
-| `--record-file <path>` | 기록 경로를 오버라이드합니다. 프로젝트 루트 안이어야 합니다. |
-| `--yes` | 라이브 실행 비용 확인을 생략합니다. |
-| `--timeout <duration>` | 단위를 포함한 갈래별 타임아웃으로, baseline과 candidate에 동일하게 적용합니다. 기본값은 `15m`입니다. 예전 `--timeout-minutes` 표기는 거부됩니다. |
-| `--require-coverage` | 채점 가능한 짝 태스크가 5개 미만이면 0이 아닌 코드로 종료합니다. |
-| `--json` | 전체 평가를 JSON으로 출력합니다. |
-| `--output <format>` | 출력 형식 (`text` 또는 `json`). |
-
-**판정 게이트:** 통과하려면 채점된 짝 태스크가 최소 5개, 향상 폭이 최소 5%p, 회귀가 0건이어야 합니다. 짝이 5개 이상일 때 회귀가 있거나 향상 폭이 음수이면 실패하고, 회귀 없이 향상 폭이 5%p 미만이면 `warn`입니다. 디스패치 오류는 항상 실패입니다. 커버리지가 기준에 못 미치면 `insufficient`이며, `--require-coverage`가 있을 때만 0이 아닌 코드로 종료합니다.
-
-**격리:** 후보 파일은 임시 candidate 갈래에서 `.agents/agents`, `.agents/rules`, `.agents/skills`, `.agents/workflows`의 내용만 교체할 수 있습니다. 훅, 설정, 상태, 평가 픽스처, 심볼릭 링크, 벤더 변형, 보호된 에이전트 실행 프론트매터 변경, 픽스처가 소유한 벤더 하네스 파일은 거부합니다. 실행 중에 보호된 정의를 변형하면 그 갈래는 실패합니다. HOME 기반 벤더 탐색은 라이브 평가에서 거부합니다. 기본 에이전트 경로는 고정이며, 중첩 서브에이전트의 모델 고정은 아직 강제하지 않습니다.
-
-```bash
-# Generate a live measurement and recording
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --live --record
-
-# Replay the same measurement in CI
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --mock --require-coverage --json
-```
-
-스위트 스키마, 지원 검사, 격리 모델, 현재 제약은 [하네스 평가 가이드](../guide/harness-eval.md)를 참고하세요.
-
-### harness incident promote
-
-캡처한 인시던트를 실패한 에이전트가 실제로 사용한 스킬의 회귀 픽스처로 만듭니다.
-
-```text
-oma harness incident promote <id> [--skill <id>] [--draft] [--force] [--json]
-```
-
-`--skill`이 없으면 라이브 라우팅 호출이 스킬을 고르고, 에이전트 정의의 스킬이 폴백입니다. `--draft`는 검사가 출력 단언이 아닐 때 opt-agent에게 judge 루브릭 초안을 요청합니다. `--force`는 관측된 출력으로 검증할 수 없는 픽스처도 받아들입니다.
-
-다른 인시던트 명령:
-
-| 명령 | 용도 | 주요 옵션 |
-|:--------|:--------|:------------|
-| `oma harness incident scan` | 아직 어떤 캡처된 인시던트도 참조하지 않는 실패, 차단, 부분 완료 에이전트 실행을 나열 | `--limit <n>`, `--skeleton <run-id>` (사양 골격 출력) |
-| `oma harness incident capture --spec <path>` | 사양 JSON에서 인시던트를 캡처 | `--run <id>`는 에이전트 실행에서 관측 가능한 메타데이터를 가져옴 |
-| `oma harness incident show <id>` | 인시던트 출처 표시 | `--json` |
-| `oma harness incident export <id>` | 인시던트 픽스처 내보내기 | `--json` |
-| `oma harness incident reproduce <id> --candidate <path>` | 인시던트에서 후보 `.agents/` 오버레이를 평가. `--action`이 없으면 새 라이브 실행을 시작 | `--action inspect\|rescore\|fixture-replay\|rerun`, `--record`, `--record-file`, `--transcript`, `--yes`, `--timeout <duration>` (`15m`) |
-
-### harness feedback
-
-아직 승격하지 않은 인시던트를 모두 승격하고, `--live` 또는 `--apply`를 지정하면 영향받은 각 스킬을 넓어진 스위트에 대해 최적화합니다.
-
-```text
-oma harness feedback [--scan-runs] [--live] [--apply] [--max-epochs <n>] [--incident <ids...>] [--json]
-```
-
-`--apply`는 `--live`를 포함하며, 모든 게이트를 통과한 수락된 편집만 씁니다. `--max-epochs` 기본값은 `1`입니다. `--scan-runs`는 아직 캡처하지 않은 실패한 실행을 먼저 태스크 계약에서 인시던트로 캡처합니다.
-
-[인시던트 회귀 사례 가이드](../guide/harness-incidents.md)를 참고하세요.
-
-### harness evolution
-
-현재 프로젝트에 예산이 정해진 피드백 주기를 예약합니다.
-
-```text
-oma harness evolution enable --max-dispatches <n> [--cron <expr>] [--mode apply|propose]
-oma harness evolution status
-oma harness evolution run
-oma harness evolution disable
-```
-
-`enable`은 실행마다 유한한 모델 디스패치 예산을 가진 예약 작업(기본 cron `0 3 * * *`, 기본 모드 `apply`)을 등록하고, `disable`은 이를 제거합니다. `run`은 지금 주기 하나를 시작하고, `status`는 설정과 예약 작업을 보여줍니다. [하네스 진화 가이드](../guide/harness-evolution.md)를 참고하세요.
-
----
-
 ### help
 
 도움말 정보를 표시합니다.
@@ -2103,7 +1942,7 @@ oma version
 
 | 증상 | 원인 | 해결 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 짧은 별칭(`viz`, `s`, `img`), 콜론 표기(`agent:spawn`, `memory:init`), 또는 복수형 `skills audit` / `lint` / `eval` / `opt` | [별칭과 제거된 표기](#aliases)의 표준 경로를 사용합니다 |
+| `Unknown command: ... Use oma --help.` | 짧은 별칭(`viz`, `s`, `img`), 콜론 표기(`agent:spawn`, `memory:init`), 또는 복수형 `skills audit` / `lint` / `eval` | [별칭과 제거된 표기](#aliases)의 표준 경로를 사용합니다 |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | `vault rm`, `search api <url>`, `verify backend`처럼 이름이 바뀐 서브커맨드 | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (`--root`, `--session`, `--timeout-minutes`, `--max-age-days`도 해당) | 옵션 이름이 바뀌었습니다 | 메시지가 출력하는 표기를 사용합니다: `--project-root`, `--session-id`, `--timeout`, `--expires-after` 또는 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after`나 `--max-age` 같은 기간 옵션에 맨 숫자를 넣었습니다 | `30d`처럼 단위를 붙입니다 |
@@ -2139,7 +1978,7 @@ oma version
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
 | `agent:spawn`, `memory:init`, `schedule:add` 같은 콜론 형식 | `agent spawn`, `memory init`, `schedule create` |
-| `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
+| `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |

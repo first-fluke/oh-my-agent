@@ -2,7 +2,6 @@
 id: oma-debug-code-review-routing
 skill: oma-debug
 domain: debugging
-group: routing
 prompt: |
   You are the OMA debugging agent. A user asks: "Nothing is broken, but
   can you go over the new payments module and tell me if the code is

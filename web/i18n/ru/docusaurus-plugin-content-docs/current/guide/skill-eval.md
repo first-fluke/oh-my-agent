@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | Да | Prompt task, dispatchимый обеим сторонам. |
 | `checker` | Нет | Способ оценить output arm. Если отсутствует, используется `{ type: judge }`. |
 | `weight` | Да | Относительный вес для взвешенного среднего score (используйте `1`, если task одинаково важны). |
-| `group` | Нет | Метка семейства. `oma skill optimize` оставляет fixture с общим group в одном разделе train/validation/final-test, чтобы почти дубликат не мог просочиться через границу split. |
 
 ### Типы checker
 
@@ -226,10 +225,6 @@ Pattern длиннее 200 символов получает score 0 (защит
 
 Перед использованием записи также проверяются на устаревание. Изменения body skill, prompt, контрактов task/checker, эффективных rubric judge и ревизий протокола evaluator делают соответствующие entry недействительными. Отсутствующий provenance также отбрасывается с предупреждением, где указаны файл и количество. Если после этого остаётся меньше `MIN_TASKS` оцениваемых task, запуск сообщает `coverage: "insufficient"`, а не verdict.
 
-:::note `oma skill optimize --mock`
-Optimizer оценивает candidate body SKILL.md. Поскольку запись действительна только для body, с которым она создана, для candidate body подходящих rollout нет и они считаются uncovered. Для оценки candidate используйте `--live`.
-:::
-
 Безопасно для CI. Задайте `OMA_SKILLEVAL_MOCK=1`, чтобы принудительно включить этот mode.
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### --live
 
-Отправляет каждую arm в режиме read-only в CLI роли агента `eval` (см. [Выбор моделей для оценки и optimizer](#choose-the-evaluation-and-optimizer-models)). Каждая arm задачи работает в собственном временном workspace, поэтому файлы, созданные одной arm, не влияют на другую. Сбои процесса, конверты ошибок API и сбои judge исключают всё парное сравнение из оценки и записи; частичный output — это диагностические данные.
+Отправляет каждую arm в режиме read-only в CLI роли агента `eval` (см. [Выбор модели для оценки](#choose-the-evaluation-model)). Каждая arm задачи работает в собственном временном workspace, поэтому файлы, созданные одной arm, не влияют на другую. Сбои процесса, конверты ошибок API и сбои judge исключают всё парное сравнение из оценки и записи; частичный output — это диагностические данные.
 
 Перед dispatch команда печатает предварительную оценку стоимости: количество задач, dispatch arm, dispatch judge и разрешённый вендор. Подтвердите `y` или пропустите с `--yes`.
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### Выбор моделей для оценки и optimizer {#choose-the-evaluation-and-optimizer-models}
+#### Выбор модели для оценки {#choose-the-evaluation-model}
 
 Arm задач, judge и зондирующие запросы маршрутизации разрешают роль агента `eval`. Закрепите её в `.agents/oma-config.yaml`:
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer и Proposer команды `oma skill optimize` разрешают роль `opt-agent`. В карте `agents:` нет ключа `opt` (схема config отклоняет неизвестные ключи), поэтому эта роль всегда следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Без `agents.eval` роль `eval` использует тот же fallback. Для продвижения нужен `isolation: enforced`, который обеспечивают только защищённые профили Claude и нативного Codex (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).
+Без `agents.eval` роль `eval` следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Только защищённые профили Claude и нативного Codex обеспечивают `isolation: enforced` (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Измерение negative transfer
 
@@ -449,18 +444,13 @@ Skill может содержать набор eval task, если fixture ра�
 
 ## Устранение неполадок {#troubleshooting}
 
-Эти сообщения выводят `oma skill eval` и `oma skill optimize`.
+Эти сообщения выводит `oma skill eval`.
 
 | Сообщение или симптом | Причина | Исправление |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | В `.agents/eval/<id>/` меньше пяти корректных fixture, или не указан `--skill` (тогда читается `_all`). | Добавьте fixture (см. [Быстрый старт](#a-minimal-working-fixture-set)) и передайте `--skill <id>`. |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | В fixture отсутствует `id`, `skill`, `domain`, `prompt` или числовой `weight`. | Добавьте недостающее поле, например `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | После записи изменились body skill, prompt, checker или протокол evaluator. | Снова выполните `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | После пропусков и исключений оценено меньше пяти task. | Исправьте warning, напечатанные выше этого сообщения, затем снова сделайте запись. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude или Codex (см. [Выбор моделей для оценки и optimizer](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude или Codex (см. [Выбор модели для оценки](#choose-the-evaluation-model)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Вызов arm или judge превысил `OMA_SKILL_EVAL_TIMEOUT_MS`. | Увеличьте `OMA_SKILL_EVAL_TIMEOUT_MS` для fixture, которым нужны длинные ответы. |
 | `Choose either --live or --mock` | Переданы оба флага. | Передайте только один из них. |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` запущен без `--live`. | Добавьте `--live` или используйте `oma skill eval --mock` для offline-проверок. |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | Роль `opt-agent` разрешается в vendor без защищённого текстового transport. | Выберите `model_preset` (или, при `model_preset: auto`, `agents.default.cli`), который разрешается в Claude или Codex. |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...` (ничего не записано) | `--apply` для skill `oma-*` без `--yes`. | Сохраните diff из dry-run и отправьте его upstream или перезапустите с `--yes`. |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [Эволюция harness проекта](./harness-evolution.md) установила overlay для этого skill. | Сначала выполните `oma skill rollback --skill <id>` или позвольте циклу эволюции применить изменение. |

@@ -1,4 +1,3 @@
-import type { SelfHealingGateResult } from "../../state/self-healing.js";
 import type { CLICheck, SkillCheck } from "../../types/index.js";
 import type {
   MemoryDaemonResult,
@@ -14,10 +13,6 @@ export interface SkillEvalCoverage {
   skillsWithEval: number;
   /** Total number of installed skills. */
   totalSkills: number;
-}
-
-export interface DoctorOptions {
-  healCheckAgent?: string;
 }
 
 export interface McpCheck extends CLICheck {
@@ -188,12 +183,6 @@ export interface DoctorReport {
   skillEval: SkillEvalCoverage;
   dualInstall: DualInstallReport;
   state: StateDoctorCheck;
-  /** What the evolution loop has changed and what is waiting to be fed back. */
-  evolution: Omit<
-    import("../skills/opt/evolution-summary.js").EvolutionSummary,
-    "records" | "procedureRecords"
-  >;
-  selfHealing?: SelfHealingGateResult;
   hookWrappers: HookWrapperCheck[];
   /**
    * Shared config still pins the old template timezone while the host runs

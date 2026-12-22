@@ -29,7 +29,7 @@ sidebar_label: CLI 命令
 | 制作幻灯片 | `oma slide create --output-dir <dir>` | 可在其中编写、校验、打包和导出的工作目录。 |
 | 检查文档漂移 | `oma docs verify --json` | 结构化的失效引用报告，以及重新生成的引用索引。 |
 | 计划重复运行的智能体 | `oma schedule create backend "<task>" --every 2h --dry-run` | 解析出的 cron 表达式；在去掉 `--dry-run` 重新运行之前，不会注册任何内容。 |
-| 检查技能或 harness 质量 | `oma skill lint` 或 `oma skill audit` | 离线报告；在运行任何会调用模型的命令之前，请先参阅[选择技能或 harness 命令](#choosing-a-skill-or-harness-command)。 |
+| 检查技能质量 | `oma skill lint` 或 `oma skill audit` | 离线报告；在运行任何会调用模型的命令之前，请先参阅[选择技能命令](#choosing-a-skill-command)。 |
 
 下面的规范名称来自 `oma describe`。只接受这些以空格分隔的路径：旧写法（例如 `slide new`、`slide viewer`、`image list-vendors`、`video list-providers`）、冒号形式（例如 `agent:spawn`）以及简称 `viz`、`s` 和 `img`，都会以 `Unknown command` 或 `Unexpected argument` 失败。参见[别名与已移除的写法](#aliases)。
 
@@ -60,7 +60,6 @@ sidebar_label: CLI 命令
 | `star` | `star` |
 | `visualize` | `visualize` |
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
-| `harness` | `harness`, `harness eval`, `harness incident`, `harness incident scan`, `harness incident capture`, `harness incident show`, `harness incident export`, `harness incident promote`, `harness incident reproduce`, `harness feedback`, `harness evolution`, `harness evolution enable`, `harness evolution status`, `harness evolution disable`, `harness evolution run` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
 | `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
@@ -72,16 +71,16 @@ sidebar_label: CLI 命令
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
-| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
+| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
-| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
+| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-其他 OMA 进程会调用几个内部入口点（`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
+其他 OMA 进程会调用几个内部入口点（`hook script`、`schedule inspect`）。它们仍可运行，但帮助和 `oma describe` 会将其隐藏；无需手动使用。
 
 当命令把剩余参数交给其他工具时，注册表会有意不限定它的选项。`market run` 和 `diagram archify` 就属于这种情况；在执行会修改状态或访问网络的操作之前，请先阅读解析出的上游工具帮助。
 
@@ -144,7 +143,7 @@ oma install --preset frontend
 检查 CLI 安装、MCP 配置和技能状态。
 
 ```text
-oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
+oma doctor [--json] [--output <format>] [--profile]
 ```
 
 **选项**：
@@ -154,7 +153,6 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--json` | 以 JSON 格式输出。报告中的 `issues` 计数大于零时，命令以 `1` 退出。 |
 | `--output <format>` | 输出格式（`text` 或 `json`） |
 | `--profile` | 显示配置档健康矩阵。根据当前生效的 `model_preset` 和 `agents:` 覆盖项，列出每个智能体解析出的模型 slug、CLI 和身份验证状态。参见[按智能体配置模型](../guide/per-agent-models.md)。 |
-| `--heal-check <agent-type>` | 在报告中包含该智能体的自愈关卡检查。 |
 
 **检查内容**：
 - CLI 安装情况：`claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi` 和 `pi`（版本和路径）。
@@ -1702,7 +1700,7 @@ oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` 需要 `--workflow`、`--checkpoint` 和 `--instance`；用 `state decisions list <workflow>` 列出某个工作流的检查点。`state summary [session-id]` 将会话摘要导出到协调存储，`state heal-check --agent <type>` 报告某个智能体是否允许自愈。
+`state verify` 需要 `--workflow`、`--checkpoint` 和 `--instance`；用 `state decisions list <workflow>` 列出某个工作流的检查点。`state summary [session-id]` 将会话摘要导出到协调存储。
 
 `state emit` 记录一条带有显式类别和会话元数据的 [L1](../getting-started/glossary.md#l1-and-l2-memory) 事件。`state migrate` 把旧版会话迁移到所选配置档。`state repair` 修复格式错误的状态文件。`state decisions list` 和 `state inject-log list|get` 用于查看必需的决策和注入审计条目。`state trajectory` 把会话的 L1 事件和对应供应商会话的转录合并，按回合列出提示词、模型响应、工具调用、耗时和 token 用量；加上 `--open` 会在 Web 仪表盘的 `/trajectory` 中打开。转录从各供应商自己的会话存储读取：Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness 和 Cursor。会遵循 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR` 和 `DSH_HOME`。Kiro 只给提示词记录时间，Cursor 既不记录时间也不记录工具结果，因此 Cursor 的转录不按会话范围截取，而是完整显示。无法读取转录的供应商只显示 L1 事件。`state activate`、`state archive` 和 `state purge` 是显式操作；旧的布尔操作标志会被拒绝。这些命令会改变本地状态，因此请先审查试运行结果，再执行归档或清除。
 
@@ -1753,7 +1751,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 ## 技能管理 {#skill-management}
 
-### 选择技能或 harness 命令 {#choosing-a-skill-or-harness-command}
+### 选择技能命令 {#choosing-a-skill-command}
 
 先从离线命令开始。标为 **live** 的命令会通过你配置的供应商 CLI 调用模型，因而会消耗配额或费用；其中大多数会先打印成本预览并请求确认，除非传入 `--yes`。
 
@@ -1763,19 +1761,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 | 检查 SKILL.md 的编写质量 | `oma skill lint [--skill <id>]` | 无 | 无 | 已安装的技能 |
 | 重放已记录的效用判定 | `oma skill eval --skill <id>`（mock，默认） | 无 | 无 | `.agents/eval/<id>/` 中的任务 fixture 及已记录的 `_rollouts/`；做出决策至少需要 5 个可评分任务 |
 | 衡量技能效用 | `oma skill eval --skill <id> --live [--record]` | **Live**：每个任务一个基线分支和一个处理分支（使用 `--trials` 时重复），另加 judge 调用 | 仅在使用 `--record` 时写入 `_rollouts/` | 任务 fixture |
-| 提议 SKILL.md 编辑 | `oma skill optimize --skill <id> --live` | **Live**，每个 epoch 都调用 | 演进证据；SKILL.md 保持不变 | 至少 5 个任务 fixture |
-| 应用带来提升的编辑 | `oma skill optimize --skill <id> --live --apply` | **Live**，每个 epoch 都调用 | SKILL.md（先备份原文件）；`oma-*` 技能还需要 `--yes` | 验证提升和最终测试提升都严格提高 |
-| 撤销最近一次应用的编辑 | `oma skill rollback --skill <id>` | 无 | SKILL.md | 一条已记录的晋升 |
-| 查看演进历史 | `oma skill promotions --skill <id>`、`oma skill evolution-stats --skill <id>` | 无 | 无 | 已记录的优化运行 |
-| 调优优化器本身 | `oma skill meta-optimize --skill <ids...> --live` | **Live**，包含多次内部运行（必须使用 `--live`） | 仅在使用 `--apply` 时写入流程文件 | 带 fixture 的保留技能 |
-| 检查原生技能发现 | `oma skill matrix [--live]` | 仅在使用 `--live` 时为 **Live**（运行 `claude` 和 `codex` CLI）；否则只打印计划 | 仅在使用 `--report <path>` 时写入 JSON 报告 | 已安装供应商 CLI |
-| 重放 harness 比较 | `oma harness eval --suite <yaml> --candidate <dir>`（mock，默认） | 无 | 无 | 与套件、基线和候选都匹配的已记录运行 |
-| 比较 harness 覆盖层 | `oma harness eval --suite <yaml> --candidate <dir> --live [--record]` | **Live**：每个任务一个基线分支和一个候选分支 | 仅在使用 `--record` 时写入记录 | 位于项目内的套件和 fixture |
-| 把失败的运行转成 fixture | 先运行 `oma harness incident scan`，再运行 `capture --spec <file>`，然后运行 `promote <id>` | 仅 `promote`：省略 `--skill` 时发起一次路由调用；使用 `--draft` 时，由 opt-agent 起草评分标准并进行 judge 检查 | 事故记录；回归 fixture | 一次失败、受阻或部分完成的智能体运行 |
-| 优化事故背后的技能 | `oma harness feedback [--live \| --apply]` | 仅在使用 `--live` 或 `--apply` 时为 **Live** | fixture；仅在使用 `--apply` 时写入已接受的 SKILL.md 编辑 | 已捕获的事故，或 `--scan-runs` |
-| 按计划运行反馈 | `oma harness evolution enable --max-dispatches <n>` | **Live**，每次计划运行不超过预算 | 一个计划任务（参见[计划智能体](#scheduled-agents)）；默认 `--mode apply`，也可用 `--mode propose` | 操作系统调度器 |
 
-不带 `--live` 的 `skill optimize` 会以 `1` 退出：CLI 没有可用于 mock 优化的已记录提议来源。要离线重放评估，请使用 `oma skill eval`。遇到“no coverage”或“insufficient”结果时，请参阅[故障排除](../guide/troubleshooting.md)。
+遇到“no coverage”或“insufficient”结果时，请参阅[故障排除](../guide/troubleshooting.md)。
 
 ### skill audit（技能审计） {#skills-audit}
 
@@ -1931,154 +1918,6 @@ oma skill eval --skill oma-scholar --max-tasks 10
 
 ---
 
-### skill optimize（技能优化） {#skills-opt}
-
-以 WikiSkill 风格的持久演进方式优化技能的 `SKILL.md`。Maintainer 把可观察到的 rollout 证据整理成有范围的知识，Proposer 生成有边界的添加、删除和替换编辑，被拒绝的结果会跨运行保留。候选必须在保留集验证拆分上严格提升；`--apply` 还要求在运行器拥有的最终测试拆分上严格提升。研究依据：WikiSkill（arXiv:2608.27454）。
-
-```text
-oma skill optimize [--skill <id>] --live [--dry-run | --apply]
-                   [--max-epochs <n>] [--edits-per-epoch <k>] [--lr <chars>]
-                   [--memory <mode>] [--yes] [--json] [--output <format>]
-```
-
-**选项**：
-
-| 标志 | 默认 | 说明 |
-|:-----|:--------|:-----------|
-| `--skill <id>` | `_all` | 要优化的技能 ID（简单名称，不能包含路径分隔符）。 |
-| `--dry-run` | **是**（默认） | 提议编辑并打印 diff，不修改 `SKILL.md`；生成的演进证据仍会记录。 |
-| `--apply` | — | 应用已接受的编辑；原子写入前先备份原文件，并且只写入经过验证的改进。 |
-| `--mock` | — | 无法从 CLI 运行：优化没有已记录的提议来源，会以 `1` 退出。要重放评估，请使用 `oma skill eval --mock`。 |
-| `--live` | 必需 | 实时调度 LLM 优化器，每个 epoch 都会产生真实的模型调用。会打印成本预览，除非使用 `--yes`，否则提示确认。 |
-| `--max-epochs <n>` | `8` | 最大优化 epoch 数。 |
-| `--edits-per-epoch <k>` | `4` | 每个 epoch 提议的候选编辑数。 |
-| `--lr <chars>` | `600` | 文本学习率预算：每次编辑允许的最大净字符变化。 |
-| `--memory <mode>` | `recall` | `recall` 复用持久的演进知识；`none` 从空记忆开始，用于同等预算下的比较。 |
-| `--yes` | — | 跳过成本预览确认（仅搭配 `--live`）。 |
-| `--json` | — | 以 JSON 格式输出，供 CI/CD 使用。 |
-| `--output <format>` | `text` | 输出格式（`text` 或 `json`）。 |
-
-**硬性依赖**：`.agents/eval/<skill>/` 中至少需要 5 个任务 fixture。数量不足时会报错并给出明确信息。如何编写 fixture，参见[技能效用评估指南](../guide/skill-eval.md)。
-
-**训练/验证/测试拆分**：fixture 按 60/20/20 确定性地拆分。Maintainer 和 Proposer 只能看到 TRAIN 证据，候选选择使用保留的 VALIDATION 任务，运行器拥有的 TEST 拆分在演进结束前保持隐藏。只有验证提升和最终测试提升都严格提高时，`--apply` 才会写入。
-
-**SSOT 注意事项**：ID 以 `oma-` 开头的技能会被 `oma update` 覆盖。对这些技能，不建议使用 `--apply`，请使用默认的 `--dry-run`，并把提议的 diff 提交到上游。对于 `oma-*` 技能，只有同时传入 `--yes` 时 `--apply` 才会写入；否则只打印警告，不写入任何内容。用户编写的技能可以放心应用。
-
-**退出码**：`0` 表示优化完成；`1` 表示 fixture 不足、未使用 `--live` 运行，或参数无效。
-
-**示例**：
-```bash
-# Propose edits with a cost preview (SKILL.md unchanged)
-oma skill optimize --skill oma-scholar --live
-
-# Skip confirmation and apply only if validation and final-test lift improve
-# (--yes is also required to apply to an oma-* skill)
-oma skill optimize --skill oma-scholar --live --apply --yes
-
-# JSON output
-oma skill optimize --skill oma-scholar --live --json
-
-# Tune epochs and edits budget
-oma skill optimize --skill oma-scholar --live --max-epochs 4 --edits-per-epoch 2 --lr 300
-
-# Offline alternative: replay recorded evaluations
-oma skill eval --skill oma-scholar --json
-```
-
-完整的端到端演练，以及 SSOT 和过拟合防护的细节，参见[技能优化指南](../guide/skill-opt.md)。
-
----
-
-### harness eval（harness 评估） {#harness-eval}
-
-在成对、隔离的仓库任务上，比较候选 `.agents/` 覆盖层与当前的 OMA harness。目标智能体和供应商路由保持不变；确定性检查会为每个分支产生的文件和输出评分。
-
-```text
-oma harness eval --suite <path> --candidate <path> [--partition <name>]
-                 [--mock | --live | --action <mode>] [--transcript <path>]
-                 [--record] [--record-file <path>] [--yes]
-                 [--timeout <duration>] [--require-coverage]
-                 [--json] [--output <format>]
-```
-
-| 标志 | 说明 |
-|:-----|:------------|
-| `--suite <path>` | 必需的套件 YAML。套件和 fixture 工作区都必须位于项目根目录内。 |
-| `--candidate <path>` | 必需的候选根目录，其中包含限定范围的 `.agents/` 覆盖层。 |
-| `--partition <name>` | `validation`（默认）或 `final-test`。 |
-| `--mock` | 查看与套件、基线和候选都匹配的已记录判定（默认；不重放智能体）。 |
-| `--action <mode>` | `inspect`、`rescore`、`fixture-replay` 或 `rerun`。 |
-| `--transcript <path>` | 用于 `fixture-replay` 的工具 fixture 转录。 |
-| `--live` | 通过套件的目标智能体运行基线分支和候选分支。 |
-| `--record` | 保存实时运行，供以后 mock 重放。需要搭配 `--live`。 |
-| `--record-file <path>` | 覆盖记录路径；路径必须位于项目根目录内。 |
-| `--yes` | 跳过实时运行的成本确认。 |
-| `--timeout <duration>` | 每个分支的超时时间，需带单位，基线和候选相同。默认：`15m`。旧的 `--timeout-minutes` 写法会被拒绝。 |
-| `--require-coverage` | 可评分的成对任务少于五个时，以非零状态退出。 |
-| `--json` | 以 JSON 格式输出完整的评估结果。 |
-| `--output <format>` | 输出格式（`text` 或 `json`）。 |
-
-**决策关卡**：通过需要至少 5 个已评分的成对任务、至少 5 个百分点的提升，并且没有任何回归。成对任务达到 5 个时，只要出现回归或提升为负就判定失败；没有回归但提升低于 5 个百分点时为 `warn`。调度错误总是判定失败。覆盖低于最低要求时为 `insufficient`，仅在使用 `--require-coverage` 时以非零状态退出。
-
-**隔离**：在临时的候选分支中，候选文件只能替换 `.agents/agents`、`.agents/rules`、`.agents/skills` 和 `.agents/workflows` 中的内容。钩子、配置、状态、评估 fixture、符号链接、供应商变体、对受保护的智能体执行 frontmatter 的修改，以及 fixture 自带的供应商 harness 文件，都会被拒绝。分支如果在执行期间修改受保护的定义，就会判定失败。实时评估拒绝基于 HOME 的供应商发现。主智能体路由固定不变；目前尚未强制固定嵌套子智能体的模型。
-
-```bash
-# Generate a live measurement and recording
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --live --record
-
-# Replay the same measurement in CI
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --mock --require-coverage --json
-```
-
-套件架构、支持的检查、隔离模型和当前限制，参见 [Harness 评估指南](../guide/harness-eval.md)。
-
-### harness incident promote（晋升事故） {#harness-incident-promote}
-
-为失败智能体当时执行的技能，把已捕获的事故转成回归 fixture。
-
-```text
-oma harness incident promote <id> [--skill <id>] [--draft] [--force] [--json]
-```
-
-不使用 `--skill` 时，由一次实时路由调用选择技能，并以智能体定义中的技能作为回退。检查项不是输出断言时，`--draft` 会让 opt-agent 起草一份 judge 评分标准。`--force` 会接纳无法根据观察到的输出进行验证的 fixture。
-
-其他事故命令：
-
-| 命令 | 用途 | 主要选项 |
-|:--------|:--------|:------------|
-| `oma harness incident scan` | 列出尚未被任何已捕获事故引用的失败、受阻或部分完成的智能体运行 | `--limit <n>`、`--skeleton <run-id>`（打印规格骨架） |
-| `oma harness incident capture --spec <path>` | 根据规格 JSON 捕获事故 | `--run <id>` 从某次智能体运行导入可观察的元数据 |
-| `oma harness incident show <id>` | 显示事故的来源信息 | `--json` |
-| `oma harness incident export <id>` | 导出事故 fixture | `--json` |
-| `oma harness incident reproduce <id> --candidate <path>` | 在该事故上评估候选 `.agents/` 覆盖层；不带 `--action` 时启动一次新的实时运行 | `--action inspect\|rescore\|fixture-replay\|rerun`、`--record`、`--record-file`、`--transcript`、`--yes`、`--timeout <duration>`（`15m`） |
-
-### harness feedback（harness 反馈） {#harness-feedback}
-
-晋升每个尚未晋升的事故；加上 `--live` 或 `--apply` 时，还会针对扩大后的套件优化每个受影响的技能。
-
-```text
-oma harness feedback [--scan-runs] [--live] [--apply] [--max-epochs <n>] [--incident <ids...>] [--json]
-```
-
-`--apply` 隐含 `--live`，并且只写入通过所有关卡的已接受编辑。`--max-epochs` 默认为 `1`。`--scan-runs` 会先根据任务契约，把尚未捕获的失败运行捕获为事故。
-
-参见[事故回归用例指南](../guide/harness-incidents.md)。
-
-### harness evolution（harness 演进） {#harness-evolution}
-
-为当前项目计划有预算限制的反馈周期。
-
-```text
-oma harness evolution enable --max-dispatches <n> [--cron <expr>] [--mode apply|propose]
-oma harness evolution status
-oma harness evolution run
-oma harness evolution disable
-```
-
-`enable` 注册一个计划任务（默认 cron 为 `0 3 * * *`，默认模式为 `apply`），每次运行都有有限的模型调度预算；`disable` 将其移除。`run` 立即启动一个周期，`status` 显示配置及其计划任务。参见 [Harness 演进指南](../guide/harness-evolution.md)。
-
----
-
 ### help（帮助） {#help}
 
 显示帮助信息。
@@ -2105,7 +1944,7 @@ oma version
 
 | 症状 | 原因 | 修复 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 使用了简称（`viz`、`s`、`img`）、冒号写法（`agent:spawn`、`memory:init`），或复数形式 `skills audit` / `lint` / `eval` / `opt` | 使用[别名与已移除的写法](#aliases)中的规范路径 |
+| `Unknown command: ... Use oma --help.` | 使用了简称（`viz`、`s`、`img`）、冒号写法（`agent:spawn`、`memory:init`），或复数形式 `skills audit` / `lint` / `eval` | 使用[别名与已移除的写法](#aliases)中的规范路径 |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | 使用了已重命名的子命令，例如 `vault rm`、`search api <url>` 或 `verify backend` | `vault delete`、`search api fetch <url>`、`verify agent backend` |
 | `Removed option -r. Use --project-root.`（还有 `--root`、`--session`、`--timeout-minutes`、`--max-age-days`） | 选项已重命名 | 使用消息中打印的写法：`--project-root`、`--session-id`、`--timeout`、`--expires-after` 或 `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` 或 `--max-age` 等时长选项收到了不带单位的数字 | 加上单位，例如 `30d` |
@@ -2141,7 +1980,7 @@ oma version
 |:-------------|:----|
 | `viz`、`s`、`img`、`vid`、`sl` | `visualize`、`search`、`image`、`video`、`slide` |
 | 冒号形式，例如 `agent:spawn`、`memory:init`、`schedule:add` | `agent spawn`、`memory init`、`schedule create` |
-| `skills audit`、`skills lint`、`skills eval`、`skills opt`、`skills matrix` | `skill audit`、`skill lint`、`skill eval`、`skill optimize`、`skill matrix` |
+| `skills audit`、`skills lint`、`skills eval` | `skill audit`、`skill lint`、`skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`、`search api:search`、`search rss <url>`、`search rss:google` | `search api fetch <url>`、`search api search`、`search rss fetch <url>`、`search rss google` |

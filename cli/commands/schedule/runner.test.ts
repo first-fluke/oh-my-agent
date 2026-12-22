@@ -210,6 +210,20 @@ describe("schedule/runner.ts — runScheduledJob", () => {
     expect(process.env.OMA_STATE_HOME).toBe("/ambient/profile");
   });
 
+  it("removes a nightly harness evolution job instead of running it", async () => {
+    mockGetJobById.mockReturnValue(
+      makeSampleJob({ agentId: "__builtin__", builtin: "harness-evolution" }),
+    );
+    vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await runScheduledJob(JOB_ID);
+
+    expect(mockSpawnSync).not.toHaveBeenCalled();
+    expect(mockPortRemove).toHaveBeenCalledWith(`dev.oma.${JOB_ID}`);
+    expect(mockRemoveJob).toHaveBeenCalledWith(JOB_ID);
+    expect(process.exitCode).toBe(0);
+  });
+
   // ---------------------------------------------------------------------------
   // Happy path
   // ---------------------------------------------------------------------------

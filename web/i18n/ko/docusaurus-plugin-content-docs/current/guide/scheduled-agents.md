@@ -213,8 +213,6 @@ sch_mnopqrst4567   */30 * * * *   backend            claude   launchd  true   mi
   dev.oma.sch_old (in OS scheduler but not in manifest)
 ```
 
-`oma harness evolution enable`로 만든 작업은 에이전트가 `__builtin__`으로 표시되며, 해당 프로젝트에서 `oma harness evolution run --scheduled`를 실행합니다. 이 작업은 `oma schedule delete`가 아니라 `oma harness evolution enable`과 `disable`로 관리하세요([프로젝트 하네스 진화](./harness-evolution.md) 참고). `oma schedule --help`에 나오는 `oma schedule builtin-evolution-add`와 `oma schedule inspect`는 그 명령을 위한 내부 헬퍼입니다.
-
 **예제:**
 
 ```bash
@@ -375,10 +373,3 @@ Windows에서는 oma가 `schtasks`로 작업을 등록합니다. 작업 스케�
 다만 `schtasks`는 모든 cron 형태를 표현하지 못합니다. 지원하는 형태는 `*/N * * * *`(N분마다), `M * * * *`(매시 M분), `M H * * *`(매일), `M H * * D`(매주. `D`는 요일 하나, `1-5` 같은 범위, `1,3,5` 같은 쉼표 목록 가능), `M H D * *`(매월)입니다. 그 밖의 표현식(예: 분 필드의 쉼표 목록)은 Windows에서 `schedule create` 시점에 거부합니다.
 
 `--every`는 60을 나누는 분 간격(예: `--every 5m`, `--every 30m`)일 때만 지원되는 형태를 만듭니다. 시간·일 간격(`--every 2h`, `--every "every 6 hours"`, `--every 1d`)과 `--cron "0 */4 * * *"` 같은 시간 단계는 `0 */N * * *` 또는 `0 0 */N * *`를 만들며, 작업 스케줄러는 `schedule create` 시점에 이를 거부합니다. Windows에서는 `--cron "0 9 * * 1-5"`처럼 고정 시각을 쓰세요.
-
----
-
-## 함께 보기
-
-- [프로젝트 하네스 진화](./harness-evolution.md): 예산 범위 안에서 스킬 개선을 실행하는 내장 `__builtin__` 작업.
-- [하네스 평가](./harness-eval.md): 평가 명령들이 서로 어떻게 맞물리는지.

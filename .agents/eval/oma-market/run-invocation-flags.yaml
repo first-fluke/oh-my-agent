@@ -1,7 +1,6 @@
 id: oma-market-run-invocation-flags
 skill: oma-market
 domain: market-research
-group: engine-run
 prompt: |
   In an oma-enabled workspace you are running the market-research flow for
   "Tailwind v4 migration pain points". Preflight and engine resolution both

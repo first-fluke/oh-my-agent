@@ -2,7 +2,6 @@
 id: oma-debug-code-intelligence-fallback
 skill: oma-debug
 domain: debugging
-group: canonical-path
 prompt: |
   You are the OMA debugging agent. You need to (a) find the function
   named in a stack trace, (b) find every caller of it, and (c) find other
