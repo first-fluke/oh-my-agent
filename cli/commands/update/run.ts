@@ -39,6 +39,7 @@ import {
 import { downloadAndExtract, resolveReleaseVersion } from "../../io/tarball.js";
 import pkg from "../../package.json";
 import { appendMissingConfigKeys } from "../../platform/agent-config/config-merge.js";
+import { collectConfigProblems } from "../../platform/agent-config/config-problems.js";
 import {
   getInstallMode,
   getInstallRoot,
@@ -143,6 +144,8 @@ const UPDATE_COPY_EXCLUSIONS = [
 const SHARED_CONFIG_NAME = "oma-config.yaml";
 
 async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
+  const configProblems = collectConfigProblems(cwd);
+  if (configProblems.length > 0) ui.note(configProblems.join("\n"), "Config");
   // Reconcile the assets before replacing the executable for the next run.
   const cli = await maybeSelfUpdate({
     currentVersion: pkg.version,

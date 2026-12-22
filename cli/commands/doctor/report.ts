@@ -5,6 +5,7 @@ import { getCoordinationStorePath } from "../../io/memory.js";
 import { readSerenaTrustedProjectPatterns } from "../../io/serena.js";
 import { resolveProjectRoot } from "../../io/serena-daemon.js";
 import { downloadAndExtract } from "../../io/tarball.js";
+import { collectConfigProblems } from "../../platform/agent-config/config-problems.js";
 import { safeGetInstallRoot } from "../../platform/install-context.js";
 import { findDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import {
@@ -207,6 +208,7 @@ export async function collectDoctorReport(
   const hookWrappers = collectHookWrapperChecks(root);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);
+  const configProblems = collectConfigProblems(root);
   // Vendor commands that read a missing file; `oma link` removes them.
   const danglingWrappers = findDanglingVendorWrappers(root);
   const retiredSkills = collectRetiredSkills(root);
@@ -292,6 +294,7 @@ export async function collectDoctorReport(
     hookWrappers,
     timezoneAdvisory,
     removedConfigKeys,
+    configProblems,
     danglingWrappers,
     retiredSkills,
   };
