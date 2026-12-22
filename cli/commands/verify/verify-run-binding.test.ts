@@ -59,7 +59,12 @@ describe("run-scoped TDD evidence", () => {
     );
   }
 
-  function receipt(runId: string, sessionId: string, taskId = "task-api") {
+  function receipt(
+    runId: string,
+    sessionId: string,
+    taskId = "task-api",
+    agentId = "backend",
+  ) {
     mkdirSync(runtimeStateDir(workspace, "agent-runs"), { recursive: true });
     writeFileSync(
       join(runtimeStateDir(workspace, "agent-runs"), `${runId}.json`),
@@ -67,7 +72,7 @@ describe("run-scoped TDD evidence", () => {
         runId,
         sessionId,
         taskId,
-        agentId: "backend",
+        agentId,
         workspace,
       }),
     );
@@ -241,6 +246,22 @@ describe("run-scoped TDD evidence", () => {
     expect(() =>
       resolveVerifySelection(workspace, "backend", { runId: "run-current" }),
     ).toThrow("Run receipt not found");
+  });
+
+  it("accepts a run started with the role's subagent name", () => {
+    plan("current");
+    receipt("run-current", "current", "task-api", "backend-engineer");
+    writeFileSync(
+      join(
+        workspace,
+        ".agents/state/memories/result-backend-engineer-task-api-run-current-current.md",
+      ),
+      "TDD_EVIDENCE:\n- task: task-api\n  red: failed\n  green: passed\n",
+    );
+    for (const identity of [{ runId: "run-current" }, { sessionId: "current" }])
+      expect(checkTddEvidence(workspace, "backend", identity).status).toBe(
+        "pass",
+      );
   });
 
   it("rejects a receipt belonging to a different workspace or identity", () => {
