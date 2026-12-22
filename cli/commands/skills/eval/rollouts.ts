@@ -341,7 +341,8 @@ export function promptConfirm(question: string): Promise<boolean> {
     }
     const rl = createInterface({
       input: process.stdin,
-      output: process.stdout,
+      // stdout is reserved for the report.
+      output: process.stderr,
     });
     rl.question(question, (answer) => {
       rl.close();

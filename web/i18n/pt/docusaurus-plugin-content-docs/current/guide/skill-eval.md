@@ -454,7 +454,7 @@ Estas mensagens vêm de `oma skill eval` e `oma skill optimize`.
 | Mensagem ou sintoma | Causa | Correção |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Há menos de cinco fixtures válidas em `.agents/eval/<id>/`, ou `--skill` foi omitido (nesse caso, ele lê `_all`). | Adicione fixtures (consulte o [Início rápido](#a-minimal-working-fixture-set)) e passe `--skill <id>`. |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Falta em uma fixture `id`, `skill`, `domain`, `prompt` ou um `weight` numérico. | Adicione o campo ausente, por exemplo `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Falta em uma fixture `id`, `skill`, `domain`, `prompt` ou um `weight` numérico. Ou `checker.type` não é `judge`, `assert` nem `regex`, ou falta `expect_contains` ou `pattern`. | Adicione ou corrija o campo, por exemplo `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | O corpo da skill, o prompt, o verificador ou o protocolo do avaliador mudou desde a gravação. | Execute `--live --record` novamente. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Menos de cinco tarefas foram pontuadas depois das omissões e exclusões. | Corrija os avisos impressos acima dela e grave novamente. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | O papel `eval` resolve para um vendor sem perfil protegido. | Defina `agents.eval` como um modelo Claude ou Codex (consulte [Escolher os modelos de avaliação e do otimizador](#choose-the-evaluation-and-optimizer-models)). |

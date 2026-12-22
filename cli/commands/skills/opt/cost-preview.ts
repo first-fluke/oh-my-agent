@@ -68,7 +68,8 @@ export async function confirmLiveRun(
 ): Promise<boolean> {
   const calls = estimateLiveDispatchCalls(maxEpochs, editsPerEpoch, profile);
   const callUnit = profile ? "underlying model calls" : "dispatch groups";
-  console.log(
+  // stderr, so that --json output stays parseable.
+  console.error(
     `[oma skill opt] --live cost preview: up to ${calls} ${callUnit}` +
       ` (${maxEpochs} epochs; two arms per task, plus judge calls where configured).` +
       " Includes the initial validation baseline and 2 runner-owned final-test scores." +
@@ -85,7 +86,7 @@ export async function confirmLiveRun(
     ((prompt: string): Promise<string> => {
       const rl = createInterface({
         input: process.stdin,
-        output: process.stdout,
+        output: process.stderr,
       });
       return new Promise((resolve) => {
         rl.question(prompt, (answer) => {

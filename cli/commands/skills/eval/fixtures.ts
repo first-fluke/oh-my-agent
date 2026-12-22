@@ -51,8 +51,24 @@ function isTaskFixture(value: unknown): value is TaskFixture {
   if (obj.group !== undefined && typeof obj.group !== "string") return false;
   // Apply judge default before type-checking the checker shape
   applyCheckerDefaults(obj);
-  const checker = obj.checker as Record<string, unknown>;
-  return typeof checker.type === "string";
+  return isTaskChecker(obj.checker as Record<string, unknown>);
+}
+
+/** A mistyped checker has no score; accepting it would read as a pass. */
+function isTaskChecker(checker: Record<string, unknown>): boolean {
+  switch (checker.type) {
+    case "judge":
+      return checker.rubric === undefined || typeof checker.rubric === "string";
+    case "regex":
+      return typeof checker.pattern === "string";
+    case "assert":
+      return (
+        Array.isArray(checker.expect_contains) &&
+        checker.expect_contains.every((text) => typeof text === "string")
+      );
+    default:
+      return false;
+  }
 }
 
 function isRolloutEntry(value: unknown): value is RolloutEntry {

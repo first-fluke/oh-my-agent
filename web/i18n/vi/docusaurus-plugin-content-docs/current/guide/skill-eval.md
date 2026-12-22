@@ -452,7 +452,7 @@ Các thông báo này đến từ `oma skill eval` và `oma skill optimize`.
 | Thông báo hoặc triệu chứng | Nguyên nhân | Cách sửa |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Có ít hơn năm fixture hợp lệ trong `.agents/eval/<id>/`, hoặc đã bỏ qua `--skill` (khi đó lệnh đọc `_all`). | Thêm fixture (xem [Bắt đầu nhanh](#a-minimal-working-fixture-set)) và truyền `--skill <id>`. |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Fixture thiếu `id`, `skill`, `domain`, `prompt` hoặc `weight` dạng số. | Thêm trường còn thiếu, ví dụ `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Fixture thiếu `id`, `skill`, `domain`, `prompt` hoặc `weight` dạng số. Hoặc `checker.type` không phải `judge`, `assert` hay `regex`, hoặc thiếu `expect_contains` hay `pattern`. | Thêm hoặc sửa trường, ví dụ `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | Skill body, prompt, checker hoặc evaluator protocol đã thay đổi kể từ lúc ghi. | Chạy lại `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Có ít hơn năm task được chấm sau khi bỏ qua và loại trừ. | Sửa các cảnh báo được in phía trên thông báo này, rồi ghi lại. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude hoặc Codex (xem [Chọn model cho evaluation và optimizer](#choose-the-evaluation-and-optimizer-models)). |

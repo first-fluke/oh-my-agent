@@ -454,7 +454,7 @@ mock 的确定性来自于：在 `--live --record` 期间将 judge 的二元判�
 | 消息或症状 | 原因 | 修复 |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/` 中的有效 fixture 少于五个，或省略了 `--skill`（此时会读取 `_all`）。 | 添加 fixture（参见[快速开始](#a-minimal-working-fixture-set)），并传入 `--skill <id>`。 |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | fixture 缺少 `id`、`skill`、`domain`、`prompt` 或数值型 `weight`。 | 补上缺失字段，例如 `weight: 1`。 |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | fixture 缺少 `id`、`skill`、`domain`、`prompt` 或数值型 `weight`。或者 `checker.type` 不是 `judge`、`assert` 或 `regex`，或缺少 `expect_contains` 或 `pattern`。 | 补上或更正字段，例如 `weight: 1`。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 记录之后，技能正文、提示、检查器或评估器协议发生了变化。 | 再次运行 `--live --record`。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 经过跳过和排除后，已评分任务少于五个。 | 修复其上方打印的警告，然后重新记录。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 角色解析到了没有受保护配置档的供应商。 | 将 `agents.eval` 设置为 Claude 或 Codex 模型（参见[选择评估和优化器模型](#choose-the-evaluation-and-optimizer-models)）。 |

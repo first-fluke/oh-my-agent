@@ -454,7 +454,7 @@ mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 
 | 메시지 또는 증상 | 원인 | 해결 |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/`에 유효한 픽스처가 5개 미만이거나, `--skill`을 생략함(이때는 `_all`을 읽음). | 픽스처를 추가하고([빠른 시작](#a-minimal-working-fixture-set) 참고) `--skill <id>`를 전달하세요. |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. | 빠진 필드를 추가하세요(예: `weight: 1`). |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. 또는 `checker.type`이 `judge`, `assert`, `regex`가 아니거나 `expect_contains`나 `pattern`이 없음. | 필드를 추가하거나 고치세요(예: `weight: 1`). |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 기록 이후 스킬 본문, 프롬프트, 체커, 평가자 프로토콜이 바뀜. | `--live --record`를 다시 실행하세요. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 건너뛰기와 제외 후 채점된 태스크가 5개 미만임. | 그 위에 출력된 경고를 해결한 뒤 다시 기록하세요. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 또는 Codex 모델로 설정하세요([평가 및 최적화기 모델 선택](#choose-the-evaluation-and-optimizer-models) 참고). |

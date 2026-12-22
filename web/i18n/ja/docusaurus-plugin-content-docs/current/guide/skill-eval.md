@@ -454,7 +454,7 @@ oma skill eval --skill oma-scholar --json --require-coverage
 | メッセージまたは症状 | 原因 | 対処法 |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/` の有効なフィクスチャが 5 つ未満、または `--skill` を省略した（その場合は `_all` を読み込む）。 | フィクスチャを追加し（[クイックスタート](#a-minimal-working-fixture-set)を参照）、`--skill <id>` を渡す。 |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。 | 不足しているフィールド（例: `weight: 1`）を追加する。 |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。または `checker.type` が `judge`、`assert`、`regex` のいずれでもないか、`expect_contains` や `pattern` がない。 | フィールドを追加または修正する（例: `weight: 1`）。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 記録後にスキル本文、プロンプト、チェッカー、評価器プロトコルのいずれかが変わった。 | `--live --record` を再実行する。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | スキップと除外の後に採点されたタスクが 5 つ未満。 | その上に表示された警告を修正してから、再度記録する。 |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude または Codex のモデルを設定する（[評価と最適化のモデルを選ぶ](#choose-the-evaluation-and-optimizer-models)を参照）。 |
