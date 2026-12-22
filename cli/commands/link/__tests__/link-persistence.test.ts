@@ -27,15 +27,14 @@ import { link } from "../run.js";
 
 const fixture = vi.hoisted(() => ({
   home: "/unused-fixture-home",
-  noGit: false,
+  gitStarts: 0,
 }));
 vi.mock("node:child_process", async (original) => {
   const actual = await original<typeof import("node:child_process")>();
   return {
     ...actual,
     execFileSync: ((...args: Parameters<typeof actual.execFileSync>) => {
-      if (fixture.noGit && args[0] === "git")
-        throw new Error("git unavailable");
+      if (args[0] === "git") fixture.gitStarts++;
       return actual.execFileSync(...args);
     }) as typeof actual.execFileSync,
   };
@@ -91,7 +90,6 @@ function seed(root: string): void {
 beforeEach(() => {
   // A checkout-relative scratch directory is stable; only the second fixture
   // is under an OS temp root. Everything, including HOME, stays disposable.
-  fixture.noGit = false;
   scratch = mkdtempSync(join(process.cwd(), ".oma-link-persistence-"));
   temporary = mkdtempSync(join(tmpdir(), "oma-link-transient-"));
   fixture.home = join(scratch, "home");
@@ -273,11 +271,14 @@ describe("link preserves global skill and workflow sources", () => {
     ).toBe(resolve(join(separate, ".agents", "skills", skill)));
   });
 
-  it("preserves global links from linked worktrees even when Git is unavailable", () => {
+  // Regression: git ran for every skill of every vendor, about 200 times per
+  // global link.
+  it("preserves global links from linked worktrees without starting git", () => {
     run(main);
-    fixture.noGit = true;
-    run(linked);
-    run(linked);
+    fixture.gitStarts = 0;
+    createVendorSymlinks(linked, ["antigravity", "cursor"], [skill]);
+    createVendorWorkflowSymlinks(linked, ["antigravity", "cursor"], [workflow]);
+    expect(fixture.gitStarts).toBe(0);
     expect(
       linkedFile(
         join(globalSkills(), skill),

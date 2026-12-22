@@ -11,7 +11,7 @@ import {
   resolveEffectiveSkill,
   SKILL_OVERLAYS_DIR,
 } from "../skill-overlays.js";
-import { canProjectSource } from "./persistent-source.js";
+import { canProjectSource, inside } from "./persistent-source.js";
 import {
   getVendorDisplayPath,
   resolveCliSkillsDir,
@@ -19,23 +19,30 @@ import {
 } from "./vendor-dirs.js";
 
 /**
- * Remove symlinks in `linkRootDir` whose target no longer exists (e.g. legacy
- * skill names left behind after a rename, or skills removed from SSOT).
- * Only dangling symlinks are touched — real dirs/files and symlinks with a
- * live target are left alone. Best-effort: fs errors abort silently.
+ * Remove OMA's symlinks in `linkRootDir` whose target no longer exists (e.g.
+ * legacy skill names left behind after a rename, or skills removed from SSOT).
+ * OMA links point into this install's `.agents/`, or into `~/.agents/` when
+ * they predate OMA_HOME; a broken link to anywhere else is the user's (an
+ * unmounted disk, a checkout they moved) and stays. Best-effort: fs errors
+ * abort silently.
  */
-function pruneDanglingSymlinks(linkRootDir: string): string[] {
+function pruneDanglingSymlinks(
+  installRoot: string,
+  linkRootDir: string,
+): string[] {
+  const agentsRoots = [installRoot, homedir()].map((root) =>
+    resolve(root, ".agents"),
+  );
   const removed: string[] = [];
   try {
     for (const entry of fs.readdirSync(linkRootDir, { withFileTypes: true })) {
       if (!entry.isSymbolicLink()) continue;
       const link = join(linkRootDir, entry.name);
-      try {
-        fs.realpathSync(link);
-      } catch {
-        fs.unlinkSync(link);
-        removed.push(entry.name);
-      }
+      const target = resolve(linkRootDir, fs.readlinkSync(link));
+      if (fs.existsSync(link) || !agentsRoots.some((r) => inside(r, target)))
+        continue;
+      fs.unlinkSync(link);
+      removed.push(entry.name);
     }
   } catch {
     // Missing dir or unreadable entry — nothing to prune
@@ -157,7 +164,7 @@ export function createVendorSymlinks(
     }
 
     removed.push(
-      ...pruneDanglingSymlinks(linkRootDir).map(
+      ...pruneDanglingSymlinks(installRoot, linkRootDir).map(
         (name) => `${skillsDir}/${name}`,
       ),
     );

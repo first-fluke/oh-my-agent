@@ -96,6 +96,18 @@ describe("createVendorSymlinks (real fs)", () => {
     expect(lstatSync(join(root, CURSOR_SKILLS, "oma-backend"))).toBeDefined();
   });
 
+  it("keeps a broken link the user pointed outside .agents", () => {
+    setupSsotSkill(root, "oma-test");
+    const link = join(root, CURSOR_SKILLS, "my-skill");
+    mkdirSync(join(root, CURSOR_SKILLS), { recursive: true });
+    symlinkSync(join(root, "unmounted", "my-skill"), link, "junction");
+
+    const result = createVendorSymlinks(root, ["cursor"], ["oma-test"]);
+
+    expect(result.removed).toEqual([]);
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  });
+
   it("never touches real directories or live foreign symlinks", () => {
     setupSsotSkill(root, "oma-test");
 

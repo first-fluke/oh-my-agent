@@ -247,7 +247,7 @@ function wrapperSurfaces(
 ): WrapperSurface[] {
   const surfaces = new Map<string, WrapperSurface>();
   // A global projection is only pruned from a persistent install source (not
-  // a temp directory or linked worktree). Asked once: the answer runs git.
+  // a temp directory or linked worktree).
   let persistentSource: boolean | undefined;
   const add = (surface: WrapperSurface): void => {
     const dir = resolve(surface.dir);

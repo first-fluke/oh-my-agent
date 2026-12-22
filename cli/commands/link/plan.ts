@@ -94,7 +94,7 @@ export function renderLinkPlan(
           "",
         ]),
     pc.dim(
-      "Refreshing symlinks also prunes links whose target no longer exists.",
+      "Refreshing symlinks also prunes oma links whose target no longer exists.",
     ),
     pc.dim("HOME-scoped writes are skipped when that vendor is not installed."),
   ].join("\n");

@@ -16,8 +16,11 @@
  * Safety rules:
  * - Real directory WITH marker  → back up, remove, replace with symlink
  * - Real directory WITHOUT marker → user-authored, leave untouched
- * - Already a symlink → idempotent no-op (warn if target differs from SSOT)
- * - SSOT target does not exist → warn and skip (no dangling symlinks)
+ * - Already a symlink → no-op, wherever it points
+ * - SSOT target does not exist → skip (no dangling symlinks)
+ *
+ * Actions: only changes are returned. `oma update` downloads and copies the
+ * whole release again when a migration returns one, so a skip must not.
  *
  * Backup path: <cwd>/.agents/backup/011-unify-skills/.<vendor>/skills/<entry>/
  *
@@ -30,10 +33,9 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  readlinkSync,
   rmSync,
 } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { dirname, join, relative } from "node:path";
 import { backupPathFromRoot } from "../../io/backup.js";
 import { createLink } from "../../platform/fs-link.js";
 import type { Migration } from "./index.js";
@@ -131,24 +133,9 @@ export const migrateUnifyWorkflowSkills: Migration = {
         }
 
         // ---------------------------------------------------------------
-        // Case 1: Already a symlink — idempotent no-op
+        // Case 1: Already a symlink — OMA's own or the user's, no change.
         // ---------------------------------------------------------------
-        if (stat.isSymbolicLink()) {
-          try {
-            const linkTarget = readlinkSync(entryPath);
-            const resolvedTarget = resolve(dirname(entryPath), linkTarget);
-            const expectedTarget = resolve(join(ssotSkillsDir, entryName));
-            if (resolvedTarget !== expectedTarget) {
-              actions.push(
-                `.${vendor}/skills/${entryName}: symlink points to unexpected target (skipped) — expected ${join(".agents", "skills", entryName)}, got ${linkTarget}`,
-              );
-            }
-            // Already linked correctly (or noted above) — no change needed.
-          } catch {
-            // Could not read link — leave it alone.
-          }
-          continue;
-        }
+        if (stat.isSymbolicLink()) continue;
 
         // ---------------------------------------------------------------
         // Case 2: Real directory
@@ -167,36 +154,22 @@ export const migrateUnifyWorkflowSkills: Migration = {
         // Case 3: oma:generated real directory — convert to symlink
         // ---------------------------------------------------------------
         const ssotTarget = join(ssotSkillsDir, entryName);
-        if (!existsSync(ssotTarget)) {
-          actions.push(
-            `.${vendor}/skills/${entryName}: SSOT target missing at ${join(".agents", "skills", entryName)}, skipped (no dangling symlink)`,
-          );
-          continue;
-        }
+        if (!existsSync(ssotTarget)) continue;
 
-        // Back up before destructive operation
+        // Back up before the destructive step. A failure changes nothing, so
+        // it is deferred work, not an action (see "Actions" above).
         try {
           backupDirectory(entryPath, cwd, vendor, entryName);
-          actions.push(
-            `.agents/backup/011-unify-skills/.${vendor}/skills/${entryName} (backed up)`,
-          );
-        } catch {
-          // Best-effort backup; log and continue
-          actions.push(
-            `.${vendor}/skills/${entryName}: backup failed, skipping conversion`,
-          );
-          continue;
-        }
-
-        // Remove the real directory
-        try {
           rmSync(entryPath, { recursive: true, force: true });
         } catch {
-          actions.push(
-            `.${vendor}/skills/${entryName}: failed to remove real directory, skipping`,
+          ctx?.reportDeferred?.(
+            `.${vendor}/skills/${entryName}: could not be backed up and replaced by a link`,
           );
           continue;
         }
+        actions.push(
+          `.agents/backup/011-unify-skills/.${vendor}/skills/${entryName} (backed up)`,
+        );
 
         // Create the symlink using a relative path (same convention as
         // createVendorSymlinks in skills-installer.ts)
