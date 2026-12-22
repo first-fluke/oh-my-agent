@@ -76,11 +76,11 @@ function suggestFor(
     };
   }
   if (kind === "blocker.raised") {
-    if (key === "spawn.no-workspace-artifact") {
+    if (key === "spawn.incomplete-result") {
       return {
         target: ".agents/oma-config.yaml (agents: override)",
         action:
-          "external vendor dispatch produced no workspace artifact — pin the affected agent to a reliable vendor or use native dispatch",
+          "a spawned agent ended without a verified result — read the unresolved items; if one vendor recurs, pin the agent to another or use native dispatch",
       };
     }
     return {

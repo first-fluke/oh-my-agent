@@ -1284,7 +1284,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Verwaiste `subagent-*.pid`-Dateien im temporären Verzeichnis des Betriebssystems (`os.tmpdir()`: meist `/tmp` unter Linux, `$TMPDIR` unter macOS, `%TEMP%` unter Windows).
 - Verwaiste `subagent-*.log`-Dateien im selben Verzeichnis.
 - **Verwaiste Serena-Sprachserver** — wenn ein MCP-Client (z. B. Claude) beendet wird, wird sein `serena start-mcp-server` an init vererbt und seine LSP-Kinder (`tsserver`, `pyright`, …, Hunderte MB) laufen ohne Client weiter. Sie werden hier beendet. Der Fall *inaktiv, aber noch verbunden* wird separat durch [`serena reap`](#serena) behandelt.
-- Gemini-Antigravity-Verzeichnisse (brain, implicit, knowledge) unter `.gemini/antigravity/`.
+- Gemini-Antigravity-Verzeichnisse (brain, implicit, knowledge) unter `.gemini/antigravity/`. `--json` löscht ihren Inhalt nur zusammen mit `--yes`; `~/.gemini/antigravity/` wird nie angefasst.
 
 **Beispiele:**
 ```bash

@@ -22,16 +22,25 @@ function execGit(cwd: string, args: string[]): string | null {
   }
 }
 
-export function getGitStats(cwd: string): {
+export function getHeadCommit(cwd: string): string | null {
+  return execGit(cwd, ["rev-parse", "HEAD"]);
+}
+
+/** Changes committed after `since`, or the last ten commits and the worktree. */
+export function getGitStats(
+  cwd: string,
+  since?: string,
+): {
   filesChanged: number;
   linesAdded: number;
   linesRemoved: number;
 } {
   // Old shell: `git diff --stat HEAD~10 2>/dev/null || git diff --stat`.
   // The fallback covers shallow history (<10 commits) and detached states.
-  const diffStat =
-    execGit(cwd, ["diff", "--stat", "HEAD~10"]) ??
-    execGit(cwd, ["diff", "--stat"]);
+  const diffStat = since
+    ? execGit(cwd, ["diff", "--stat", "--end-of-options", since, "HEAD"])
+    : (execGit(cwd, ["diff", "--stat", "HEAD~10"]) ??
+      execGit(cwd, ["diff", "--stat"]));
 
   if (diffStat) {
     const lines = diffStat.split("\n");

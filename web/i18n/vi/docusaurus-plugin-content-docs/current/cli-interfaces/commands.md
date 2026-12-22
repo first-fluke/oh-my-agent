@@ -1287,7 +1287,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Các file `subagent-*.pid` mồ côi trong thư mục tạm của OS (`os.tmpdir()`: thường là `/tmp` trên Linux, `$TMPDIR` trên macOS, `%TEMP%` trên Windows).
 - Các file `subagent-*.log` mồ côi trong cùng thư mục đó.
 - **Serena language server mồ côi** — khi một MCP client (ví dụ Claude) thoát, `serena start-mcp-server` của nó được gán lại cho init và các LSP con (`tsserver`, `pyright`, …, hàng trăm MB) tiếp tục chạy mà không có client. Lệnh này thu hồi chúng. Trường hợp *rảnh nhưng vẫn còn gắn kết* được xử lý riêng bởi [`serena reap`](#serena).
-- Các thư mục Gemini Antigravity (brain, implicit, knowledge) trong `.gemini/antigravity/`.
+- Các thư mục Gemini Antigravity (brain, implicit, knowledge) trong `.gemini/antigravity/`. `--json` chỉ xóa nội dung của chúng khi đi kèm `--yes`; `~/.gemini/antigravity/` không bao giờ bị đụng tới.
 
 **Ví dụ:**
 ```bash
