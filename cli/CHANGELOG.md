@@ -1,5 +1,15 @@
 # Changelog
 
+## [28.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.2...cli-v28.0.3) (2026-12-22)
+
+
+### Documentation
+
+* **study:** add the 16 task definitions ([#1204](https://github.com/first-fluke/oh-my-agent/issues/1204)) ([0c52399](https://github.com/first-fluke/oh-my-agent/commit/0c523999e866d3c05e801e345fdeff8984e9331f))
+* **study:** apply the owner's decisions to the task contracts ([ea96810](https://github.com/first-fluke/oh-my-agent/commit/ea96810b8db61cb74fce393fab00bdae75119228))
+* **study:** nest amendment 10 under its list number ([3890577](https://github.com/first-fluke/oh-my-agent/commit/389057736c87c2997ea48aaece44108a48e9e0b3))
+* **study:** record how the contracts were reviewed ([4e64fa3](https://github.com/first-fluke/oh-my-agent/commit/4e64fa32d97b6cdbcdf4745b0fa5af685bcbac87))
+
 ## [28.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.1...cli-v28.0.2) (2026-12-22)
 
 
