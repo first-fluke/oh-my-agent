@@ -100,10 +100,6 @@
       "type": "object",
       "description": "Additional top-level settings to merge (e.g., permissions)."
     },
-    "featureFlags": {
-      "$ref": "#/$defs/featureFlags",
-      "description": "Vendor-specific feature flags to enable (e.g., Codex config.toml)."
-    },
     "dedicatedInstaller": {
       "type": "boolean",
       "description": "When true, the generic project-variant install (installHooksFromVariant) is skipped and a vendor-specific installer owns every write (minimax: .minimax/hooks.json needs MiniMax's 1-10s handler timeout cap and its user/project scope semantics).",
@@ -156,29 +152,6 @@
         "hook": {
           "type": "string",
           "description": "Filename of the hook script in .agents/hooks/core/."
-        }
-      }
-    },
-    "featureFlags": {
-      "type": "object",
-      "description": "Feature flags to enable in a vendor config file.",
-      "required": ["file", "section", "flags"],
-      "additionalProperties": false,
-      "properties": {
-        "file": {
-          "type": "string",
-          "description": "Relative path to the config file (e.g., .codex/config.toml)."
-        },
-        "section": {
-          "type": "string",
-          "description": "TOML section name (e.g., features)."
-        },
-        "flags": {
-          "type": "object",
-          "description": "Key-value pairs of flags to set.",
-          "additionalProperties": {
-            "type": "boolean"
-          }
         }
       }
     }

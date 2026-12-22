@@ -22,12 +22,10 @@ export function normalizeCaseForContainment(p: string): string {
  * resolution. Throws on absolute paths or any `..` traversal that escapes
  * `root`.
  *
- * Vendor variant JSON (`.agents/{agents,hooks}/variants/<vendor>.json`) is
- * read from the working project and is therefore attacker-controlled when a
+ * Vendor agent variant JSON (`.agents/agents/variants/<vendor>.json`) is read
+ * from the working project and is therefore attacker-controlled when a
  * developer clones a hostile repo and runs `oma link` / `install` / `update`.
- * Its path-bearing fields (`destDir`, `hookDir`, `settingsFile`,
- * `featureFlags.file`) are written verbatim through `join()`, which collapses
- * `..` — so a value like `../../../../tmp/evil` escapes the workspace and lets
+ * Its `destDir` is written verbatim through `join()`, which collapses `..` — so a value like `../../../../tmp/evil` escapes the workspace and lets
  * the installer write arbitrary files. Callers MUST validate those fields with
  * this guard before any filesystem write.
  *
