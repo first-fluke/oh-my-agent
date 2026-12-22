@@ -161,7 +161,7 @@ export async function promptProviders(
   }
   if (chosen.providers.semantic_memory === "honcho") {
     const saved = HonchoConfigSchema.parse(
-      readMapping(doc.get("honcho", true)),
+      existing.honcho ?? readMapping(doc.get("honcho", true)),
     );
     let base_url =
       options.honchoUrl ?? saved.base_url ?? "http://127.0.0.1:8000";
@@ -220,9 +220,12 @@ export function saveProviders(
   for (const [key, value] of Object.entries(selection.providers)) {
     doc.setIn(["providers", key], value);
   }
+  // `providers.honcho` is what loadHonchoConfig reads first. A top-level
+  // `honcho:` is the legacy spelling; its values are in the selection already.
   for (const [key, value] of Object.entries(selection.honcho ?? {})) {
-    doc.setIn(["honcho", key], value);
+    doc.setIn(["providers", "honcho", key], value);
   }
+  if (selection.honcho) doc.delete("honcho");
   writeFileSync(path, doc.toString());
 }
 
