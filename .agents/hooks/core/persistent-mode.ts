@@ -366,7 +366,8 @@ async function finishPersistentSessions(
       reason: ending.reason,
     };
     try {
-      const { emitEvent, readEvents } = await import("./state-emit.ts");
+      const { readEvents } = await import("./state-core.ts");
+      const { emitEvent } = await import("./state-emit.ts");
       const previousStopFailure =
         ending.reason === "workflow_done"
           ? undefined

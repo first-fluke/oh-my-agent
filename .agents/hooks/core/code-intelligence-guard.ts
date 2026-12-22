@@ -444,7 +444,7 @@ export async function run(
   // (non-search) path never touches the filesystem.
   const provider = detectCodeIntelligenceProvider(projectDir, ctx.config);
   if (!provider) return null;
-  if (detectCodeIntelligenceGuardMode(projectDir, ctx.config) === "off") {
+  if (detectCodeIntelligenceGuardMode(ctx.config) === "off") {
     return null;
   }
   if (isCodeIntelligenceUnavailable(projectDir, provider)) {

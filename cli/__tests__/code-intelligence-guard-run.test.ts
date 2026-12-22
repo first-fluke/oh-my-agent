@@ -28,6 +28,7 @@ import {
   recordCodeIntelligenceUnavailable,
   UNAVAILABLE_TTL_MS,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
+import { resolveHookConfig } from "../commands/hook/hook-config.js";
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -48,7 +49,11 @@ function writeConfig(yaml: string, file = "oma-config.yaml"): void {
 function runTool(toolName: string, toolInput: Record<string, unknown> = {}) {
   return run(
     { kind: "pre_tool", toolName, toolInput, cwd: projectDir },
-    { vendor: "claude", cwd: projectDir },
+    {
+      vendor: "claude",
+      cwd: projectDir,
+      config: resolveHookConfig(projectDir).config,
+    },
   );
 }
 
@@ -265,7 +270,11 @@ describe("code-intelligence-guard run() — serena configured", () => {
     expect(
       await run(
         { kind: "prompt", prompt: "rg foo", cwd: projectDir },
-        { vendor: "claude", cwd: projectDir },
+        {
+          vendor: "claude",
+          cwd: projectDir,
+          config: resolveHookConfig(projectDir).config,
+        },
       ),
     ).toBeNull();
   });

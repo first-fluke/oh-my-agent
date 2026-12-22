@@ -806,8 +806,8 @@ async function activateL1WorkflowSession(
 ): Promise<string | null> {
   try {
     const [
-      { claimActiveSession },
-      { createSessionId, emitEvent, readEvents, vendorHomePayload },
+      { claimActiveSession, createSessionId, readEvents, vendorHomePayload },
+      { emitEvent },
     ] = await Promise.all([
       import("./state-core.ts"),
       import("./state-emit.ts"),

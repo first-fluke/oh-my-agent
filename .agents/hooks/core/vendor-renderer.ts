@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { stripVTControlCharacters } from "node:util";
-import type { OmaEvent } from "./state-emit.ts";
+import type { OmaEvent } from "./state-core.ts";
 import type { Vendor } from "./types.ts";
 
 export interface MemoryFact {

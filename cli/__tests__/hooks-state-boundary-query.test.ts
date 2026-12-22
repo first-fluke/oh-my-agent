@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildRecallQuery } from "../../.agents/hooks/core/state-boundary.ts";
-import type { OmaEvent } from "../../.agents/hooks/core/state-emit.ts";
+import type { OmaEvent } from "../../.agents/hooks/core/state-core.ts";
 
 function event(kind: string, payload: Record<string, unknown>): OmaEvent {
   return {

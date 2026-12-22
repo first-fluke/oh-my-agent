@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", () => ({
-  // No project config on disk → handler uses its embedded default patterns.
+  // No config in ctx → handler uses its embedded default patterns.
   existsSync: vi.fn(() => false),
   readFileSync: vi.fn(() => ""),
   mkdtempSync: vi.fn(() => "/tmp/oma-scm-invariant-test"),
@@ -1422,26 +1422,6 @@ describe("scm-guard config parsing", () => {
         },
       })[0]?.invalidReason,
     ).toContain("candidate_paths");
-  });
-
-  it("extractYamlList parses quoted list items and stops at the next key", () => {
-    const yaml = [
-      "forbidden_patterns:",
-      '  - "*.env"',
-      "  # comment inside the list",
-      '  - "id_rsa*"',
-      "",
-      "allowed_exceptions:",
-      '  - "*.example"',
-    ].join("\n");
-    expect(guard.extractYamlList(yaml, "forbidden_patterns")).toEqual([
-      "*.env",
-      "id_rsa*",
-    ]);
-    expect(guard.extractYamlList(yaml, "allowed_exceptions")).toEqual([
-      "*.example",
-    ]);
-    expect(guard.extractYamlList(yaml, "missing_key")).toBeNull();
   });
 });
 

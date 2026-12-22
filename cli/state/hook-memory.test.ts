@@ -9,21 +9,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import * as agentMemoryClient from "../../.agents/hooks/core/agentmemory-client.js";
 import {
   observeWithTimeout,
   recallFacts,
 } from "../../.agents/hooks/core/agentmemory-client.js";
-import { currentMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
 import { onBoundary } from "../../.agents/hooks/core/state-boundary.js";
-import {
-  retryObservePath as legacyRetryPath,
-  setActiveSession,
-} from "../../.agents/hooks/core/state-core.js";
+import { setActiveSession } from "../../.agents/hooks/core/state-core.js";
 import { emitEvent as emitHookEvent } from "../../.agents/hooks/core/state-emit.js";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import { http } from "../io/http.js";
-import { syncProviderMcp } from "../platform/provider-mcp.js";
 import type { MemoryProvider } from "../types/memory.js";
 import {
   createAgentMemoryScope,
@@ -86,7 +80,7 @@ describe("provider-aware CLI hooks", () => {
     expect(readEvents(root, event.sid)).toEqual([event]);
     expect(provider.observe).toHaveBeenCalledOnce();
     expect(provider.remember).toHaveBeenCalledOnce();
-    expect(existsSync(legacyRetryPath(root))).toBe(false);
+    expect(existsSync(join(root, ".agents/state/retry"))).toBe(false);
     const pending = readMemoryRetryQueue(root);
     expect(pending).toHaveLength(1);
     expect(parseMemoryRetryLine(pending[0]?.line ?? "")).toMatchObject({
@@ -102,9 +96,6 @@ describe("provider-aware CLI hooks", () => {
     const root = project("agentmemory");
     const scope = createAgentMemoryScope(root);
     vi.stubEnv("AGENTMEMORY_URL", "http://memory.test");
-    vi.spyOn(agentMemoryClient, "isAgentMemoryReachable").mockResolvedValue(
-      true,
-    );
     const post = vi.spyOn(http, "post").mockResolvedValue({
       status: 200,
       data: {
@@ -158,9 +149,6 @@ describe("provider-aware CLI hooks", () => {
     const scope = createAgentMemoryScope(root);
     const foreign = createAgentMemoryScope(project("agentmemory"));
     vi.stubEnv("AGENTMEMORY_URL", "http://memory.test");
-    vi.spyOn(agentMemoryClient, "isAgentMemoryReachable").mockResolvedValue(
-      true,
-    );
     vi.spyOn(semanticMemory, "createMemoryProvider").mockReturnValue({
       name: "agentmemory",
       status: async () => ({ provider: "agentmemory", reachable: true }),
@@ -395,29 +383,6 @@ describe("provider-aware CLI hooks", () => {
     ).toBeNull();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
-  it.each(["honcho", "none"])(
-    "standalone hooks keep raw events local after linking %s",
-    async (provider) => {
-      const root = project(provider);
-      syncProviderMcp(root, []);
-      const adapter = currentMemoryAdapter(root);
-      expect(adapter).toBeDefined();
-      expect(await adapter?.recall("query", 5)).toEqual([]);
-      expect(
-        await adapter?.observe({
-          sessionId: "s1",
-          content: "raw transcript",
-          source: "hook",
-        }),
-      ).toBe(true);
-      writeFileSync(
-        join(root, ".agents/oma-config.yaml"),
-        "providers: { semantic_memory: agentmemory }\n",
-      );
-      syncProviderMcp(root, []);
-      expect(currentMemoryAdapter(root)).toBeUndefined();
-    },
-  );
   it("none retains local evidence without network calls or retry pollution", async () => {
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);

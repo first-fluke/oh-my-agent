@@ -3,12 +3,7 @@ import { createServer, type Server } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  _resetReachableCache,
-  isAgentMemoryReachable,
-  recallFacts,
-  resolveAgentMemorySecret as resolveHookSecret,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
+import { recallFacts } from "../../.agents/hooks/core/agentmemory-client.ts";
 import {
   agentMemoryAuthHeaders,
   isLoopbackUrl,
@@ -156,18 +151,6 @@ describe("resolveAgentMemorySecret", () => {
     expect(isLoopbackUrl("http://10.0.0.1")).toBe(false);
     expect(isLoopbackUrl("not a url")).toBe(false);
   });
-
-  it("stays in sync with the hook-side mirror", () => {
-    const env = { AGENTMEMORY_SECRET: "mirror" };
-    expect(resolveHookSecret("http://127.0.0.1:1", env)).toBe(
-      resolveAgentMemorySecret("http://127.0.0.1:1", { env }),
-    );
-    expect(
-      resolveHookSecret("http://memory.internal", {
-        AGENTMEMORY_CREDENTIAL_MODE: "explicit",
-      }),
-    ).toBe("");
-  });
 });
 
 describe("AgentMemory bearer auth against a secret-enforcing daemon", () => {
@@ -176,7 +159,6 @@ describe("AgentMemory bearer auth against a secret-enforcing daemon", () => {
     for (const fn of cleanup.splice(0)) fn();
     delete process.env.AGENTMEMORY_URL;
     delete process.env.AGENTMEMORY_SECRET;
-    _resetReachableCache();
   });
 
   it("provider health/observe/remember/recall authenticate with the stored secret", async () => {
@@ -232,7 +214,7 @@ describe("AgentMemory bearer auth against a secret-enforcing daemon", () => {
     });
   });
 
-  it("hook client probe and CLI-hook recall send the bearer secret", async () => {
+  it("hook recall sends the bearer secret", async () => {
     const scope = createAgentMemoryScope();
     const { server, url, authHeaders } = await startAuthServer({
       results: [
@@ -250,14 +232,12 @@ describe("AgentMemory bearer auth against a secret-enforcing daemon", () => {
     process.env.AGENTMEMORY_URL = url;
     process.env.AGENTMEMORY_SECRET = SECRET;
 
-    await expect(isAgentMemoryReachable()).resolves.toBe(true);
     const facts = await withSelectedHookMemory(
       scope.projectDir,
       () => recallFacts("hooks authenticate", 5, scope.projectDir),
       "agentmemory",
     );
     expect(facts.map((f) => f.text)).toEqual(["Decision: hooks authenticate."]);
-    expect(authHeaders.length).toBeGreaterThanOrEqual(2);
-    expect(authHeaders.every((h) => h === `Bearer ${SECRET}`)).toBe(true);
+    expect(authHeaders).toEqual([`Bearer ${SECRET}`]);
   });
 });

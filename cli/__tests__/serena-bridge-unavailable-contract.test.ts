@@ -24,6 +24,7 @@ import {
   isCodeIntelligenceUnavailable,
   recordCodeIntelligenceUnavailable,
 } from "../../.agents/hooks/core/code-intelligence-primer.ts";
+import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { recordDaemonFailure } from "../io/serena-daemon/failure.js";
 import {
   _setOmaStateDirForTests,
@@ -90,7 +91,11 @@ function runGrep() {
       toolInput: { pattern: "foo" },
       cwd: projectDir,
     },
-    { vendor: "claude", cwd: projectDir },
+    {
+      vendor: "claude",
+      cwd: projectDir,
+      config: resolveHookConfig(projectDir).config,
+    },
   );
 }
 

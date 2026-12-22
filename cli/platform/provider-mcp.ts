@@ -142,23 +142,6 @@ export function syncProviderMcp(
     const change = doc.result();
     if (change) changes.push(change);
   }
-  // Standalone Bun hooks cannot import the CLI's dependency tree. Keep their
-  // raw-event path local when a different memory provider is selected.
-  const selectionPath = join(
-    root,
-    ".agents",
-    "state",
-    "provider-selection.json",
-  );
-  const selection = `${JSON.stringify(providers)}\n`;
-  if (
-    (providers.semantic_memory !== "agentmemory" ||
-      existsSync(selectionPath)) &&
-    (!existsSync(selectionPath) ||
-      readFileSync(selectionPath, "utf8") !== selection)
-  ) {
-    changes.push({ path: selectionPath, content: selection });
-  }
   const serialized = JSON.stringify(state, null, 2);
   if (JSON.stringify(JSON.parse(original)) !== JSON.stringify(state)) {
     changes.unshift({ path: statePath, content: `${serialized}\n` });

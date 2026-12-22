@@ -33,15 +33,13 @@ import {
   emitEvent as appendStateEvent,
   atomicWriteJson,
   claimActiveSession,
-  readIndex,
-} from "./state-core.ts";
-import {
   createSessionId,
-  emitEvent,
   type OmaEvent,
   readEvents,
+  readIndex,
   vendorHomePayload,
-} from "./state-emit.ts";
+} from "./state-core.ts";
+import { emitEvent } from "./state-emit.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
 
 export type SkillRouteSource =

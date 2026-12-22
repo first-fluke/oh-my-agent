@@ -18,16 +18,12 @@ vi.mock("node:child_process", () => ({ spawn: spawnMock }));
 
 const { run } = await import("../../.agents/hooks/core/refactor-guard.ts");
 
+const config = { refactor_guard: { enabled: true, max_lines: 500 } };
 let projectDir: string;
 
 beforeEach(() => {
   spawnMock.mockClear();
   projectDir = mkdtempSync(join(tmpdir(), "oma-refactor-dispatch-"));
-  mkdirSync(join(projectDir, ".agents"), { recursive: true });
-  writeFileSync(
-    join(projectDir, ".agents", "oma-config.yaml"),
-    "refactor_guard:\n  enabled: true\n  max_lines: 500\n",
-  );
   mkdirSync(join(projectDir, "src"), { recursive: true });
   writeFileSync(
     join(projectDir, "src", "big.ts"),
@@ -47,14 +43,14 @@ function record(vendor: "kiro" | "claude") {
       toolInput: { path: join(projectDir, "src", "big.ts") },
       cwd: projectDir,
     },
-    { vendor, cwd: projectDir, sid: "sid-1" },
+    { vendor, cwd: projectDir, sid: "sid-1", config },
   );
 }
 
 function stop(vendor: "kiro" | "claude") {
   return run(
     { kind: "stop", cwd: projectDir },
-    { vendor, cwd: projectDir, sid: "sid-1" },
+    { vendor, cwd: projectDir, sid: "sid-1", config },
   );
 }
 
@@ -97,7 +93,7 @@ describe("refactor-guard edit tool coverage", () => {
         toolInput: { file_path: join(projectDir, "src", "big.ts") },
         cwd: projectDir,
       },
-      { vendor: "grok", cwd: projectDir, sid: "sid-1" },
+      { vendor: "grok", cwd: projectDir, sid: "sid-1", config },
     );
     expect((await stop("claude"))?.type).toBe("block");
   });
@@ -112,7 +108,7 @@ describe("refactor-guard edit tool coverage", () => {
           toolInput: { path: join(projectDir, "src", "big.ts") },
           cwd: projectDir,
         },
-        { vendor: "kiro", cwd: projectDir, sid: "sid-1" },
+        { vendor: "kiro", cwd: projectDir, sid: "sid-1", config },
       );
       expect((await stop("claude"))?.type).toBe("block");
     },
