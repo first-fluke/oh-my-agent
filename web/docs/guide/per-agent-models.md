@@ -79,6 +79,7 @@ Values in parentheses are the preset's `effort` (Codex) or `thinking: true` (Qwe
 | Any | `model` is `<provider>/<model-id>` for a `providers.<name>` entry | `<model-id>`, passed to the CLI as-is | The vendor rule of the row above; the registry is not consulted |
 | `auto` | No | None. The vendor's own agent and session settings apply. | `--vendor`, else a supported `OMA_RUNTIME_VENDOR`, else the detected runtime, else `agents.default.cli`, else `claude`. An unsupported value is an error. |
 | `auto` | Yes | The override's `model` | That model's `cli`, then the vendor override rule below |
+| `auto` | Yes, without `model` | None, as in the row for `auto` without an entry; the role's `effort`, `thinking`, and `memory` still apply | As in the row for `auto` without an entry |
 | Built-in or alias | No | The preset's entry for the role. A role the preset does not list resolves like the `auto` row above | That model's `cli`, then the vendor override rule below |
 | Built-in or alias | Yes | The preset entry, when the role has one, shallow-merged with the override (override fields win) | That model's `cli`, then the vendor override rule below |
 
@@ -195,7 +196,7 @@ Each entry is an `AgentSpec` object:
 
 | Field | Type | Required | Description |
 |:------|:-----|:---------|:-----------|
-| `model` | string | Yes | Model slug (built-in or user-defined) |
+| `model` | string | No | Model slug (built-in or user-defined). Without it the role keeps the preset's model, or follows the runtime when there is none |
 | `effort` | `none` \| `low` \| `medium` \| `high` \| `xhigh` | No | Reasoning effort (ignored on models that do not support it) |
 | `thinking` | boolean | No | Enable extended thinking (model-specific) |
 | `memory` | `user` \| `project` \| `local` | No | Memory scope for the agent |
@@ -226,6 +227,8 @@ models:
       native_dispatch_from: [antigravity]
       api_only: false
 ```
+
+Only `cli`, `cli_model`, and `supports.native_dispatch_from` are required. A missing `effort` counts as `null`, and the other `supports` flags as `false`.
 
 Two rules apply to a registered slug you reference from `agents:`:
 

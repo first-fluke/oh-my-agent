@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { parse as parseYaml } from "yaml";
 
 // ---------------------------------------------------------------------------
 // model-registry.test.ts
@@ -241,7 +242,8 @@ describe("ModelSpec shape validation", () => {
       entries
         .filter(
           ([, spec]) =>
-            korean.test(spec.auth_hint) || korean.test(spec.pricing_note ?? ""),
+            korean.test(spec.auth_hint ?? "") ||
+            korean.test(spec.pricing_note ?? ""),
         )
         .map(([slug]) => slug),
       "entries whose auth_hint or pricing_note is not English",
@@ -487,6 +489,27 @@ describe("buildUnknownSlugError", () => {
     expect(msg).toContain("cli_model: gpt-99-future");
   });
 
+  it.each(["openai/gpt-99-future", "mistral/large-99"])(
+    "suggests a block for %s that oma accepts as pasted",
+    async (slug) => {
+      const { buildUnknownSlugError, getModelSpec } = await import(
+        "./model-registry.js"
+      );
+      const block = buildUnknownSlugError(slug)
+        .match(/^models:\n(?: .*\n?)+/m)?.[0]
+        .replaceAll("<cli>", "codex");
+      const { models } = parseYaml(block ?? "") as {
+        models: Record<string, unknown>;
+      };
+
+      expect(getModelSpec(slug, models)).toMatchObject({
+        cli: "codex",
+        cli_model: slug.split("/")[1],
+        supports: { effort: null, native_dispatch_from: ["codex"] },
+      });
+    },
+  );
+
   it("scaffolds for qwen pairing", async () => {
     const { buildUnknownSlugError } = await import("./model-registry.js");
     const msg = buildUnknownSlugError("qwen/qwen99-plus");
@@ -499,7 +522,7 @@ describe("buildUnknownSlugError", () => {
     expect(msg).toContain('Owner "mistral" is not bundled');
     expect(msg).toContain("anthropic (claude)");
     expect(msg).toContain("openai (codex)");
-    expect(msg).toContain("cli: <your-cli-binary>");
+    expect(msg).toContain("cli: <cli>");
     expect(msg).toContain("cli_model: large-99");
     expect(msg).not.toContain("openrouter.ai/models"); // no scaffold for unsupported owner
   });

@@ -37,19 +37,22 @@ function agentDefaults(config: Partial<OmaConfig>): AgentDefaults {
     : {};
 }
 
-/** Fill effort / thinking / memory from `agents.default` where the plan has none. */
+/** Fill effort / thinking / memory from `tuning` where the plan has none. */
+function withTuning(plan: AgentPlan, tuning: AgentDefaults): AgentPlan {
+  if (plan.effort === undefined && tuning.effort !== undefined)
+    plan.effort = tuning.effort as EffortLevel;
+  if (plan.thinking === undefined && tuning.thinking !== undefined)
+    plan.thinking = tuning.thinking;
+  if (plan.memory === undefined && tuning.memory !== undefined)
+    plan.memory = tuning.memory;
+  return plan;
+}
+
 function withAgentDefaults(
   plan: AgentPlan,
   config: Partial<OmaConfig>,
 ): AgentPlan {
-  const defaults = agentDefaults(config);
-  if (plan.effort === undefined && defaults.effort !== undefined)
-    plan.effort = defaults.effort as EffortLevel;
-  if (plan.thinking === undefined && defaults.thinking !== undefined)
-    plan.thinking = defaults.thinking;
-  if (plan.memory === undefined && defaults.memory !== undefined)
-    plan.memory = defaults.memory;
-  return plan;
+  return withTuning(plan, agentDefaults(config));
 }
 
 /** The per-role fields (`agents.<id>`) that apply to a provider-routed plan. */
@@ -84,10 +87,7 @@ function providerPlan(
     provider,
     providerFromPreset: fromPreset,
   };
-  if (tuning.effort !== undefined) plan.effort = tuning.effort as EffortLevel;
-  if (tuning.thinking !== undefined) plan.thinking = tuning.thinking;
-  if (tuning.memory !== undefined) plan.memory = tuning.memory;
-  return withAgentDefaults(plan, config);
+  return withAgentDefaults(withTuning(plan, tuning), config);
 }
 
 /**
@@ -175,16 +175,15 @@ export function resolveAgentPlanFromConfig(
   const override = config.agents?.[typedAgentId];
 
   const spec = override ? { ...presetSpec, ...override } : presetSpec;
-  if (!spec) {
+  if (!spec?.model) {
     // `auto`, or a role the built-in preset does not list (a custom agent
-    // id): the runtime decides. `agents.default.cli` names the vendor when
-    // the runtime is unknown.
-    return withAgentDefaults(
-      {
-        cli: resolveAutoVendor(resolveDefaultCli(config), vendorOverride, env),
-      },
-      config,
-    );
+    // id), without a pinned model: the runtime decides, and the role keeps its
+    // own tuning. `agents.default.cli` names the vendor when the runtime is
+    // unknown.
+    const plan: AgentPlan = {
+      cli: resolveAutoVendor(resolveDefaultCli(config), vendorOverride, env),
+    };
+    return withAgentDefaults(withTuning(plan, spec ?? {}), config);
   }
 
   if (override && JSON.stringify(override) === JSON.stringify(presetSpec)) {

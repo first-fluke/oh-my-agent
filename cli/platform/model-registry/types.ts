@@ -62,6 +62,6 @@ export type ModelSpec = {
     api_only: boolean;
   };
   pricing_note?: string;
-  auth_hint: string;
+  auth_hint?: string;
   subscription_tier?: string;
 };
