@@ -280,7 +280,7 @@ oma install --preset marketing --yes
 | oma-dev-workflow | mise 태스크, lint/format/typecheck, commitlint, git hook, CI/CD, 릴리스 |
 | oma-observability | OpenTelemetry, SLO, 알림, 인시던트 포렌식 |
 
-`/stack-set`은 매니페스트를 읽어 backend, frontend, mobile 스킬용 스택별 레퍼런스를 씁니다. 모노레포에서는 프런트엔드, 백엔드, 모바일 엔지니어가 각자의 workspace(pnpm, npm/yarn/bun workspaces, lerna, nx, turbo, `mise.toml`)로 안내됩니다.
+`/stack-set`은 매니페스트를 읽어 backend, frontend, mobile 스킬용 스택별 레퍼런스를 씁니다. 모노레포에서는 프런트엔드, 백엔드, 모바일 엔지니어가 `apps/web`이나 `apps/api`처럼 흔히 쓰는 폴더 중 처음 찾은 곳에서 시작합니다. 다른 폴더는 `-w`로 지정합니다.
 
 </details>
 

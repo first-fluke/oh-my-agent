@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | フラグ | 説明 |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLIベンダーの上書き（antigravity/claude/codex/cursor/opencode/qwen/grok/pi）。このスポーンのモデル解決を上書きします。 |
-| `-w, --workspace <path>` | エージェントの作業ディレクトリ。省略時はモノレポ設定から自動検出します。 |
+| `-w, --workspace <path>` | エージェントの作業ディレクトリです。省略または `.` の場合は、`apps/web` など、その役割でよく使うフォルダのうち最初に見つかったものを使い、なければ現在のディレクトリを使います。 |
 | `--task-id <id>` | スポーンをセッションプランのタスクに紐付けます。デフォルトはエージェントIDです。 |
 | `--isolation worktree` | スポーン用のgit worktreeを作成します。デフォルトでは追加の分離を行いません。 |
 | `--read-only` | 子エージェントを調査ツールだけに制限し、自動承認フラグを抑制します。 |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 設定の詳細は[エージェント別モデル](./per-agent-models.md)を参照してください。
 
-**ワークスペース自動検出**では、次の順序でモノレポ設定を調べます。pnpm-workspace.yaml、package.jsonのworkspaces、lerna.json、nx.json、turbo.json、mise.toml。各ワークスペースディレクトリをエージェント種別のキーワード（frontendなら「web」「frontend」「client」など）で採点します。モノレポ設定がない場合は、`apps/web`、`apps/frontend`、`frontend/`などのハードコードされた候補にフォールバックします。
+**既定のフォルダ:** `-w` を省略すると、エージェントはよく使うフォルダのうち最初に見つかったもので起動します。frontend エージェントなら `apps/web` や `frontend` などです。ほかのフォルダを使うときは `-w` を指定してください。
 
 **プロンプトの解決**：`<prompt>`引数にはインラインテキストまたはファイルパスを指定できます。パスが既存ファイルに解決される場合は、その内容を読み込んでプロンプトとして使います。CLIは`.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`からベンダー固有の実行プロトコルも注入します。
 
@@ -147,26 +147,9 @@ session-YYYYMMDD-HHMMSS
 
 各エージェントはファイル競合を防ぐため、分離されたワークスペースディレクトリでスポーンされます。割り当ては次のルールに従います。
 
-### 自動検出
+### 既定のフォルダ
 
-`-w`を省略するか`.`にすると、CLIは次の方法で最適なワークスペースを検出します。
-
-1. モノレポ設定ファイル（pnpm-workspace.yaml、package.json、lerna.json、nx.json、turbo.json、mise.toml）を調べます。
-2. `apps/*`などのglobパターンを実際のディレクトリに展開します。
-3. エージェント種別のキーワードで各ディレクトリを採点します。
-
-| エージェント種別 | キーワード（優先順） |
-|:-----------|:---------------------------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. ディレクトリ名が完全一致なら100点、キーワードを含むなら50点、パスに含むなら25点です。
-5. 最も高いディレクトリを選びます。
-
-### フォールバック候補
-
-モノレポ設定がない場合は、次の候補を順番に確認します。
+`-w` を省略した場合（または `-w .` の場合）、CLI は次のうち最初に見つかったフォルダを使います。
 
 - **frontend：** `apps/web`、`apps/frontend`、`apps/client`、`packages/web`、`packages/frontend`、`frontend`、`web`、`client`
 - **backend：** `apps/api`、`apps/backend`、`apps/server`、`packages/api`、`packages/backend`、`backend`、`api`、`server`

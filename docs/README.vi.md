@@ -275,7 +275,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 | oma-dev-workflow | mise task, lint/format/typecheck, commitlint, git hook, CI/CD và release |
 | oma-observability | OpenTelemetry, SLO, cảnh báo và điều tra sự cố |
 
-`/stack-set` đọc các manifest của bạn và viết tài liệu tham chiếu riêng cho stack để các skill backend, frontend và mobile dùng. Trong monorepo, các kỹ sư frontend, backend và mobile được trỏ tới workspace của họ (pnpm, workspace npm/yarn/bun, lerna, nx, turbo, `mise.toml`).
+`/stack-set` đọc các manifest của bạn và viết tài liệu tham chiếu riêng cho stack để các skill backend, frontend và mobile dùng. Trong monorepo, các kỹ sư frontend, backend và mobile bắt đầu ở thư mục thông dụng đầu tiên có tồn tại, ví dụ `apps/web` hoặc `apps/api`; dùng `-w` cho thư mục khác.
 
 </details>
 

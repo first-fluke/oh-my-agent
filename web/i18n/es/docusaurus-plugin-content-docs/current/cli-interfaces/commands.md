@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Retrospectiva de ingeniería con métricas y tendencias.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Argumentos:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Salida como JSON |
 | `--output <format>` | Formato de salida (`text` o `json`) |
-| `--interactive` | Modo interactivo con entrada manual |
 | `--compare` | Compara la ventana actual con la ventana anterior de la misma duración |
 
 **Qué muestra:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -536,7 +532,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Flag | Descripción |
 |:-----|:-----------|
 | `--vendor <vendor>` | Sobrescritura del proveedor CLI: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Directorio de trabajo del agente. Si se omite, se autodetecta a partir de la configuración del monorepo. |
+| `-w, --workspace <path>` | Directorio de trabajo del agente. Si se omite o es `.`, la primera carpeta habitual del rol que exista, como `apps/web`; si no hay ninguna, el directorio actual. |
 | `--resumed-from <run-id>` | Vincula un reintento con el ID de la ejecución anterior. |
 | `--task-id <id>` | ID de la tarea del plan de sesión. Por defecto, el ID del agente. |
 | `--isolation <mode>` | Modo de aislamiento por spawn. Actualmente admite `worktree`: crea un worktree git nuevo en `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`, en la rama `oma/{sessionId}/{agentId}`, y ejecuta allí el agente. El worktree se conserva después de terminar; se imprimen comandos de merge o descarte para revisión manual (sin merge automático). |

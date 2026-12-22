@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Engineering-Retrospektive mit Metriken und Trends.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Argumente:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Ausgabe als JSON |
 | `--output <format>` | Ausgabeformat (`text` oder `json`) |
-| `--interactive` | Interaktiver Modus mit manueller Eingabe |
 | `--compare` | Aktuelles Fenster mit dem vorherigen Fenster gleicher Länge vergleichen |
 
 **Angezeigt werden:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -536,7 +532,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Flag | Beschreibung |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLI-Vendor-Überschreibung: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Arbeitsverzeichnis des Agenten. Wird automatisch aus der Monorepo-Konfiguration erkannt, wenn es weggelassen wird. |
+| `-w, --workspace <path>` | Arbeitsverzeichnis für den Agenten. Ohne Angabe oder mit `.` der erste vorhandene übliche Ordner der Rolle, zum Beispiel `apps/web`, sonst das aktuelle Verzeichnis. |
 | `--resumed-from <run-id>` | Verknüpft einen Wiederholungslauf mit der Run-ID seines Vorgängers. |
 | `--task-id <id>` | Task-ID aus dem Sitzungsplan. Standardmäßig die Agent-ID. |
 | `--isolation <mode>` | Isolationsmodus pro Start. Derzeit wird `worktree` unterstützt: Erstellt ein neues Git-Worktree unter `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` auf dem Branch `oma/{sessionId}/{agentId}` und führt den Agenten dort aus. Das Worktree bleibt nach dem Beenden erhalten; Befehle zum Zusammenführen oder Verwerfen werden zur manuellen Prüfung ausgegeben (kein automatisches Zusammenführen). |

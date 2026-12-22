@@ -16,15 +16,6 @@ export interface Metrics {
   lastCommit?: string;
 }
 
-export interface Retrospective {
-  id: string;
-  date: string;
-  summary: string;
-  keyLearnings: string[];
-  filesChanged: string[];
-  nextSteps: string[];
-}
-
 export interface CleanupResult {
   cleaned: number;
   skipped: number;

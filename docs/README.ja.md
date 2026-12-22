@@ -275,7 +275,7 @@ oma install --preset frontend --yes
 | oma-dev-workflow | mise タスク、lint/format/typecheck、commitlint、git hook、CI/CD、リリース |
 | oma-observability | OpenTelemetry、SLO、アラート、インシデント調査 |
 
-`/stack-set` はマニフェストを読み、backend、frontend、mobile の各スキル向けにスタック別のリファレンスを書き出します。monorepo では、フロントエンド・バックエンド・モバイルの各エンジニアがそれぞれの workspace（pnpm、npm/yarn/bun workspaces、lerna、nx、turbo、`mise.toml`）に向けられます。
+`/stack-set` はマニフェストを読み、backend、frontend、mobile の各スキル向けにスタック別のリファレンスを書き出します。monorepo では、フロントエンド・バックエンド・モバイルの各エンジニアは `apps/web` や `apps/api` など、よく使うフォルダのうち最初に見つかったもので起動します。ほかのフォルダを使うときは `-w` を指定します。
 
 </details>
 

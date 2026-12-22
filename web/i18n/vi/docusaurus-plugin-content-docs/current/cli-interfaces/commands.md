@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Retrospective kỹ thuật với số liệu và xu hướng.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Đối số:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Xuất dạng JSON |
 | `--output <format>` | Định dạng đầu ra (`text` hoặc `json`) |
-| `--interactive` | Chế độ tương tác với nhập liệu thủ công |
 | `--compare` | So sánh khoảng thời gian hiện tại với khoảng trước đó có cùng độ dài |
 
 **Hiển thị:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -536,7 +532,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Flag | Mô tả |
 |:-----|:-----------|
 | `--vendor <vendor>` | Ghi đè CLI vendor: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Thư mục làm việc của agent. Tự động phát hiện từ config monorepo nếu bỏ qua. |
+| `-w, --workspace <path>` | Thư mục làm việc của agent. Nếu bỏ qua hoặc đặt là `.`, dùng thư mục thông dụng đầu tiên của vai trò có tồn tại, ví dụ `apps/web`; nếu không có thì dùng thư mục hiện tại. |
 | `--resumed-from <run-id>` | Liên kết một lần retry với run ID trước đó. |
 | `--task-id <id>` | Task ID trong session plan. Mặc định là agent ID. |
 | `--isolation <mode>` | Chế độ cô lập cho từng lần spawn. Hiện hỗ trợ `worktree`: tạo một git worktree mới tại `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` trên branch `oma/{sessionId}/{agentId}` và chạy agent ở đó. Worktree được giữ lại sau khi thoát; các lệnh merge hoặc discard được in ra để review thủ công (không tự động merge). |

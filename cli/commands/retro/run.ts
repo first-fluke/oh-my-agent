@@ -80,13 +80,8 @@ function render(
 
 export async function retro(
   windowArg?: string,
-  options: { json?: boolean; compare?: boolean; interactive?: boolean } = {},
+  options: { json?: boolean; compare?: boolean } = {},
 ): Promise<void> {
-  if (options.interactive) {
-    const { retro: legacyRetro } = await import("./interactive.js");
-    await legacyRetro();
-    return;
-  }
   const cwd = process.cwd();
   // JSON mode writes exactly one JSON document to stdout.
   const { json, compare } = options;

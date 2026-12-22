@@ -246,12 +246,11 @@ oma stats reset [--json | --output <format>]
 ### retro
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 | Флаг | Описание | По умолчанию |
 |:-----|:-----------|:--------|
-| `--interactive` | Устаревший пошаговый ввод: спрашивает, что вы сделали, ключевые выводы и следующие шаги. Игнорирует окно, `--compare` и `--json`. | `false` |
 | `--compare` | Сравнивает текущее временное окно с предыдущим окном той же длины. Показывает изменения метрик (например, коммиты +12, добавленные строки -340). | `false` |
 
 **Формат аргумента окна:** число, за которым следует `h`, `d` или `w`.
@@ -290,7 +289,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors` | — | Явная упорядоченная цепочка fallback-вендоров через запятую. | |
 | `--task-id` | — | ID задачи из плана сессии. | ID агента |
 | `--vendor` | — | Переопределение CLI-вендора. `--help` перечисляет `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok` и `pi`. | Определяется из конфигурации |
-| `--workspace` | `-w` | Рабочий каталог агента. Если не указан или равен `.`, CLI автоматически определяет рабочее пространство по конфигурационным файлам монорепозитория (pnpm-workspace.yaml, package.json, lerna.json, nx.json, turbo.json, mise.toml). | Определяется автоматически или `.` |
+| `--workspace` | `-w` | Рабочий каталог агента. Если опция не указана или равна `.`, берётся первая существующая обычная папка этой роли, например `apps/web`, а если её нет, текущий каталог. | Определяется автоматически или `.` |
 | `--isolation` | — | Режим изоляции: `worktree` создаёт отдельный git worktree для каждого запуска; по умолчанию — `none`. | `none` |
 | `--read-only` | — | Ограничивает запущенного агента неразрушающими инструментами и отключает флаги автоподтверждения. | `false` |
 
@@ -658,7 +657,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
 | `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
-| `retro` | `[window]` | `--interactive`, `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
+| `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |
 | `schedule list` | — | `--json`, `--output <format>` | List scheduled jobs with OS drift state (synced/stale/missing-in-os/orphan-in-os), grouped by project |

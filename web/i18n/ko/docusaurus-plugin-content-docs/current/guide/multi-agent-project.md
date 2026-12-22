@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | 플래그 | 설명 |
 |:-------|:-----|
 | `--vendor <vendor>` | CLI 벤더 오버라이드 (antigravity/claude/codex/cursor/opencode/qwen/grok/pi). 이 스폰의 모델 해석을 오버라이드합니다. |
-| `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략 시 모노레포 설정에서 자동 감지. |
+| `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. |
 | `--task-id <id>` | 세션 계획의 태스크에 스폰을 바인딩합니다. 기본값은 에이전트 ID입니다. |
 | `--isolation worktree` | 스폰용 git worktree를 만듭니다. 기본값은 추가 격리 없음입니다. |
 | `--read-only` | 자식을 검사 도구로 제한하고 auto-approve 플래그를 억제합니다. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 설정 방법은 [에이전트별 모델](./per-agent-models.md)을 참고하세요.
 
-**워크스페이스 자동 감지**는 다음 순서로 모노레포 설정을 확인합니다: pnpm-workspace.yaml, package.json workspaces, lerna.json, nx.json, turbo.json, mise.toml. 각 워크스페이스 디렉토리에는 에이전트 타입 키워드(예: 프론트엔드 에이전트의 경우 "web", "frontend", "client")를 기준으로 점수를 매깁니다. 모노레포 설정이 없으면 `apps/web`, `apps/frontend`, `frontend/` 등의 하드코딩된 후보로 폴백합니다.
+**기본 폴더:** `-w`를 생략하면 에이전트는 흔히 쓰는 폴더 중 처음 찾은 곳에서 시작합니다. 프론트엔드 에이전트라면 `apps/web`이나 `frontend` 등입니다. 다른 폴더를 쓰려면 `-w`로 지정하세요.
 
 **프롬프트 해석:** `<prompt>` 인자는 인라인 텍스트 또는 파일 경로가 될 수 있습니다. 경로가 기존 파일로 해석되면 해당 파일 내용이 프롬프트로 사용됩니다. CLI는 또한 `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`에서 벤더별 실행 프로토콜을 자동으로 주입합니다.
 
@@ -147,26 +147,9 @@ session-YYYYMMDD-HHMMSS
 
 각 에이전트는 파일 충돌을 방지하기 위해 격리된 워크스페이스 디렉토리에서 생성됩니다. 할당은 다음 규칙을 따릅니다:
 
-### 자동 감지
+### 기본 폴더
 
-`-w`가 생략되거나 `.`로 설정된 경우, CLI는 다음과 같이 최적의 워크스페이스를 감지합니다:
-
-1. 모노레포 설정 파일 스캔 (pnpm-workspace.yaml, package.json, lerna.json, nx.json, turbo.json, mise.toml).
-2. 글로브 패턴 확장 (예: `apps/*`를 실제 디렉토리로).
-3. 에이전트 타입 키워드를 기준으로 각 디렉토리에 점수 매기기:
-
-| 에이전트 타입 | 키워드 (우선순위 순) |
-|:-------------|:--------------------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. 정확한 디렉토리 이름 매치는 100점, 키워드 포함은 50점, 경로 포함은 25점.
-5. 가장 높은 점수의 디렉토리가 선택됩니다.
-
-### 폴백 후보
-
-모노레포 설정이 없으면, CLI는 하드코딩된 경로를 순서대로 확인합니다:
+`-w`를 생략하거나 `-w .`로 지정하면 CLI는 다음 폴더 중 처음 찾은 것을 사용합니다.
 
 - **frontend:** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client`
 - **backend:** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server`

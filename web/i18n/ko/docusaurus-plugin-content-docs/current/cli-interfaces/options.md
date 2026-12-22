@@ -248,12 +248,11 @@ oma stats reset [--json | --output <format>]
 ### retro
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 | 플래그 | 설명 | 기본값 |
 |:-------|:-----|:-------|
-| `--interactive` | 레거시 안내형 입력입니다. 달성한 일, 주요 배운 점, 다음 단계를 묻습니다. window, `--compare`, `--json`은 무시합니다. | `false` |
 | `--compare` | 현재 시간 범위를 이전 동일 기간과 비교합니다. 변동 메트릭을 표시합니다 (예: 커밋 +12, 추가된 줄 -340). | `false` |
 
 **window 인자 형식:** 숫자 뒤에 `h`, `d`, `w` 중 하나를 붙입니다.
@@ -292,7 +291,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors` | — | 쉼표로 구분한, 순서가 있는 명시적 벤더 폴백 체인입니다. | |
 | `--task-id` | — | 세션 계획의 태스크 ID입니다. | 에이전트 ID |
 | `--vendor` | — | CLI 벤더 오버라이드. `--help`에는 `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi`가 나열됩니다. | 설정에서 해석 |
-| `--workspace` | `-w` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 CLI가 모노레포 설정 파일(pnpm-workspace.yaml, package.json, lerna.json, nx.json, turbo.json, mise.toml)에서 워크스페이스를 자동 감지합니다. | 자동 감지 또는 `.` |
+| `--workspace` | `-w` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. | 자동 감지 또는 `.` |
 | `--isolation` | — | 격리 모드입니다. `worktree`는 스폰마다 git 워크트리를 만들며, 기본값은 `none`입니다. | `none` |
 | `--read-only` | — | 스폰된 에이전트를 비파괴 도구로 제한하고 자동 승인 플래그를 억제합니다. | `false` |
 
@@ -660,7 +659,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
 | `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
-| `retro` | `[window]` | `--interactive`, `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
+| `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |
 | `schedule list` | — | `--json`, `--output <format>` | List scheduled jobs with OS drift state (synced/stale/missing-in-os/orphan-in-os), grouped by project |

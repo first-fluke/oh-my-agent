@@ -274,7 +274,7 @@ oma install --preset frontend --yes
 | oma-dev-workflow | mise 任务、lint/format/typecheck、commitlint、git hook、CI/CD 和发布 |
 | oma-observability | OpenTelemetry、SLO、告警和事故取证 |
 
-`/stack-set` 读取你的 manifest 文件，为 backend、frontend 和 mobile 技能写入针对该技术栈的参考资料。在 monorepo 中，前端、后端和移动端工程师会被指向各自的 workspace（pnpm、npm/yarn/bun workspaces、lerna、nx、turbo、`mise.toml`）。
+`/stack-set` 读取你的 manifest 文件，为 backend、frontend 和 mobile 技能写入针对该技术栈的参考资料。在 monorepo 中，前端、后端和移动端工程师会在第一个存在的常用文件夹中启动，例如 `apps/web` 或 `apps/api`；其他文件夹请用 `-w` 指定。
 
 </details>
 

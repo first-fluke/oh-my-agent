@@ -414,7 +414,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Engineering retrospective with metrics and trends.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Arguments:**
@@ -429,7 +429,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Output as JSON |
 | `--output <format>` | Output format (`text` or `json`) |
-| `--interactive` | Interactive mode with manual entry |
 | `--compare` | Compare current window vs prior same-length window |
 
 **What it shows:**
@@ -455,9 +454,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -557,7 +553,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Flag | Description |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLI vendor override: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Working directory for the agent. Auto-detected from monorepo config if omitted. |
+| `-w, --workspace <path>` | Working directory for the agent. If omitted or `.`, the first usual folder of the role that exists, such as `apps/web`, or else the current directory. |
 | `--resumed-from <run-id>` | Link a retry to its preceding run ID. |
 | `--task-id <id>` | Task ID from the session plan. Defaults to the agent ID. |
 | `--isolation <mode>` | Per-spawn isolation mode. Currently supports `worktree`: creates a fresh git worktree at `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` on branch `oma/{sessionId}/{agentId}` and runs the agent there. The worktree is retained after exit; merge or discard commands are printed for manual review (no auto-merge). |

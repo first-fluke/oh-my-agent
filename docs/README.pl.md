@@ -272,7 +272,7 @@ Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środo
 | oma-dev-workflow | Zadania mise, lint/format/typecheck, commitlint, git hooks, CI/CD i releasy |
 | oma-observability | OpenTelemetry, SLO, alerting i analiza incydentów |
 
-`/stack-set` czyta Twoje manifesty i zapisuje referencje specyficzne dla stosu dla umiejętności backend, frontend i mobile. W monorepo inżynierowie frontendu, backendu i mobile są kierowani do swojego workspace'u (pnpm, workspace'y npm/yarn/bun, lerna, nx, turbo, `mise.toml`).
+`/stack-set` czyta Twoje manifesty i zapisuje referencje specyficzne dla stosu dla umiejętności backend, frontend i mobile. W monorepo inżynierowie frontendu, backendu i mobile zaczynają w pierwszym istniejącym typowym folderze, np. `apps/web` lub `apps/api`; każdy inny podaj przez `-w`.
 
 </details>
 

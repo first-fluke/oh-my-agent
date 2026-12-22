@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 メトリクスと傾向を含むエンジニアリング振り返りを表示します。
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **引数:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | JSON として出力します。 |
 | `--output <format>` | 出力形式（`text` または `json`）です。 |
-| `--interactive` | 手動入力を行う対話モードです。 |
 | `--compare` | 現在の期間と同じ長さの直前期間を比較します。 |
 
 **表示内容:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -531,7 +527,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | フラグ | 説明 |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLI ベンダーの上書き: `antigravity`、`claude`、`codex`、`cursor`、`opencode`、`qwen`、`grok`、`pi` |
-| `-w, --workspace <path>` | エージェントの作業ディレクトリ。省略時はモノレポ設定から自動検出します。 |
+| `-w, --workspace <path>` | エージェントの作業ディレクトリです。省略または `.` の場合は、`apps/web` など、その役割でよく使うフォルダのうち最初に見つかったものを使い、なければ現在のディレクトリを使います。 |
 | `--resumed-from <run-id>` | 再試行を直前の実行の run ID に関連付けます。 |
 | `--task-id <id>` | セッションプランのタスク ID。省略時はエージェント ID です。 |
 | `--isolation <mode>` | 起動ごとの分離モード。現在は `worktree` に対応し、`${tmpdir}/oma-worktrees/{sessionId}/{agentId}` に `oma/{sessionId}/{agentId}` ブランチの新しい Git worktree を作ってそこでエージェントを実行します。終了後も worktree は保持され、マージまたは破棄のコマンドを確認用に表示します（自動マージはしません）。 |

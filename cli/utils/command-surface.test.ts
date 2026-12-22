@@ -64,6 +64,7 @@ function fixture() {
     .option("--skill <ids...>")
     .option("--json")
     .action(action);
+  program.command("retro [window]").option("--compare").action(action);
   const image = program.command("image").alias("img");
   image
     .command("generate <prompt...>")
@@ -111,6 +112,10 @@ describe("canonical command surface", () => {
       [
         ["state", "list", "--archive"],
         "Removed option --archive. Use an explicit action; see oma --help.",
+      ],
+      [
+        ["retro", "--interactive"],
+        "Removed option --interactive. Use an explicit action; see oma --help.",
       ],
       [
         ["image", "generate", "p", "--out", "/tmp"],
