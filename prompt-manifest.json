@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.10.4",
-  "releaseDate": "2026-12-22T09:10:18.443Z",
+  "releaseDate": "2026-12-22T09:17:02.397Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -506,8 +506,8 @@
     },
     {
       "path": ".agents/skills/_shared/core/context-budget.md",
-      "sha256": "0c2fb15bfb4004d948b79e8767a79c34c2352ba47749ef808ad87dbf104aa678",
-      "size": 2124
+      "sha256": "98ecf9425c6fe26cefe28941f343e84c307406d4060ac5557e2b1eca2baee85e",
+      "size": 2069
     },
     {
       "path": ".agents/skills/_shared/core/context-loading.md",
@@ -1036,8 +1036,8 @@
     },
     {
       "path": ".agents/skills/oma-docs/resources/commands.md",
-      "sha256": "a3dcd0ee9c56f99d55b403df88235298dd5785cf7de2a6a80dd4529617e285c0",
-      "size": 3028
+      "sha256": "7492d3d586569eedac255ba16310f92bab6a8306bcfd2aafa1626aac72c88156",
+      "size": 3012
     },
     {
       "path": ".agents/skills/oma-explanation/SKILL.md",
@@ -2001,8 +2001,8 @@
     },
     {
       "path": ".agents/skills/oma-video/resources/execution-protocol.md",
-      "sha256": "60aa8f8b49cff23ad78fa8ab8754c20c2ee889ea06bd9014a268fe75f85227c8",
-      "size": 9538
+      "sha256": "7b10d475c53cc4ba448b9a55a8d967ac72f33d0403e083541d85403eb901f5e3",
+      "size": 9536
     },
     {
       "path": ".agents/skills/oma-video/resources/existing-media.md",
@@ -2071,8 +2071,8 @@
     },
     {
       "path": ".agents/skills/oma-video/resources/vendor-matrix.md",
-      "sha256": "9237234e2e109e03e9f3ce37ef7cce210501337ce82ac9e0853e10707c336621",
-      "size": 9087
+      "sha256": "0499dcf0c6401daf9fe224657e719d1220cb41c30cdef80adaf2852ee1df6ba6",
+      "size": 9089
     },
     {
       "path": ".agents/skills/oma-voice/SKILL.md",
@@ -2146,8 +2146,8 @@
     },
     {
       "path": ".agents/workflows/docs.md",
-      "sha256": "9edbb62c69a3515fe2d082c8dd755ad82ec8f402f5e2f010791ed672ba8727a5",
-      "size": 9931
+      "sha256": "4594be2c6f018235e1094bd684b889093f81c324788fcc73f829d6dfa3f4e8a7",
+      "size": 9774
     },
     {
       "path": ".agents/workflows/explain.md",
