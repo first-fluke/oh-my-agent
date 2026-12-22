@@ -19,7 +19,7 @@ import {
 } from "../../platform/skills-installer.js";
 import type { CliTool, CliVendor } from "../../types/index.js";
 import { answered } from "../../utils/prompt-answer.js";
-import { getExistingPreset } from "./preferences.js";
+import { getExistingPreset, getExistingVendors } from "./preferences.js";
 
 /**
  * Hosts with a model preset of their own. The others (OpenCode, grok, kiro,
@@ -231,8 +231,8 @@ export async function promptVendors(
     },
   ];
 
-  // Seed the default vendor selection from any preset already in config
-  // (re-install UX): a single-vendor preset pre-selects only that vendor. A
+  // The saved list is the selection (re-install). Without one, seed it from
+  // any preset in config: a single-vendor preset selects only that vendor. A
   // fresh install (no preset yet) or a cross-vendor preset falls back to the
   // full default list (all non-opt-in, non-home-consent, non-extension vendors).
   const fullDefaultVendors = vendorOptions
@@ -250,16 +250,18 @@ export async function promptVendors(
   const presetVendor = vendorOptions.find(
     ({ value }) => value === existingPreset && PRESET_VENDORS.includes(value),
   );
-  const defaultVendors = presetVendor
-    ? [presetVendor.value]
-    : fullDefaultVendors;
+  const defaultVendors =
+    getExistingVendors(installRoot) ??
+    (presetVendor ? [presetVendor.value] : fullDefaultVendors);
   if (nonInteractive) return defaultVendors as CliVendor[];
 
   return answered(
     await p.multiselect({
       message: "CLI tools to configure (deselect all to skip):",
       options: vendorOptions,
-      initialValues: defaultVendors,
+      initialValues: vendorOptions
+        .map(({ value }) => value)
+        .filter((value) => defaultVendors.includes(value)),
       required: false,
     }),
   ) as CliVendor[];
@@ -364,6 +366,7 @@ export async function promptBackendVariant(
  * requiresHomeConsent require explicit consent; other vendors are added directly.
  */
 export async function selectClisWithConsent(
+  installRoot: string,
   vendors: CliVendor[],
   nonInteractive: boolean,
   cleanup: () => void,
@@ -378,7 +381,15 @@ export async function selectClisWithConsent(
     if (vendorRequiresHomeConsent(cli)) {
       // HOME-base vendors require explicit consent. In non-interactive mode
       // we never auto-approve writes to the user's HOME directory.
+      // Hermes is only ever saved after the user agreed, so keep that answer.
       if (nonInteractive) {
+        if (
+          cli === "hermes" &&
+          getExistingVendors(installRoot)?.includes(cli)
+        ) {
+          selectedClis.push(cli);
+          continue;
+        }
         p.log.info(
           pc.dim(`Skipped ${cli} export (HOME write requires -y opt-in).`),
         );
