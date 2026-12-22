@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.10.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.0...cli-v27.10.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **update:** keep the user's own .agents/eval files ([#1230](https://github.com/first-fluke/oh-my-agent/issues/1230)) ([a830b0c](https://github.com/first-fluke/oh-my-agent/commit/a830b0cf36c46c8c7f2c7a206e3a944f7a8e3570))
+
 ## [27.10.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.9.0...cli-v27.10.0) (2026-12-21)
 
 
