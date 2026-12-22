@@ -26,7 +26,7 @@ import {
 } from "./settings.js";
 
 /**
- * refactor-guard / diagnostic-feedback (every edit tool) plus one skill-route
+ * diagnostic-feedback (every edit tool) plus one skill-route
  * entry per read/shell/skill tool id.
  */
 function kiroPostToolUse(wrapper: string) {
@@ -177,7 +177,7 @@ describe("kiro settings", () => {
     expect(readFileSync(path, "utf-8")).toBe(repairedText);
   });
 
-  it("installs the post-tool refactor guard hook and remains idempotent", () => {
+  it("installs the edit and skill hooks and remains idempotent", () => {
     const root = tempRoot();
 
     applyKiroOmaHooksAgent(root);

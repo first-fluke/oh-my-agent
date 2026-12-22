@@ -170,6 +170,8 @@ export function installHooksFromVariant(
     hookEntries.SubagentStart = [];
     hookEntries.PostToolUseFailure = [];
   }
+  // Only the refactor guard's edit recorder used it.
+  if (variant.vendor === "cursor") hookEntries.afterFileEdit = [];
   for (const [eventName, rawConfig] of Object.entries(variant.events)) {
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
     if (configs.length === 0) continue;

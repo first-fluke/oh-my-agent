@@ -77,11 +77,11 @@ describe("installKimiHooks", () => {
     // Include native edits before execution for diagnostic baselines.
     const preTool = hooks.find((h) => h.event === "PreToolUse");
     expect(preTool?.matcher).toBe("Bash|Write|Edit|WriteFile|StrReplaceFile");
-    // PostToolUse carries the kimi file-edit tools (refactor-guard) and the
+    // PostToolUse carries the kimi file-edit tools (diagnostic-feedback) and the
     // skill-load tools (skill-route); legacy names stay for older builds.
     const postTool = hooks.find((h) => h.event === "PostToolUse");
     expect(postTool?.matcher).toBe(
-      "Write|Edit|Skill|Read|Bash|WriteFile|StrReplaceFile",
+      "Skill|Read|Bash|Write|Edit|WriteFile|StrReplaceFile",
     );
   });
 

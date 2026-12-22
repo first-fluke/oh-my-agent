@@ -74,7 +74,7 @@ const OMA_KIRO_HOOKS_AGENT = {
       })),
     ],
     postToolUse: [
-      // refactor-guard / diagnostic-feedback: every edit tool.
+      // diagnostic-feedback: every edit tool.
       ...KIRO_EDIT_TOOLS.map((matcher) => ({
         matcher,
         command: `bash .kiro/hooks/oma-hook.sh --vendor kiro --event postToolUse --matcher ${matcher}`,

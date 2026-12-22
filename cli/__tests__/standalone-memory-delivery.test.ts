@@ -284,7 +284,7 @@ describe("installed standalone semantic delivery", () => {
     );
   });
 
-  it("keeps Antigravity post-tool recording and Stop enforcement distinct without event fields", {
+  it("enforces an Antigravity Stop without event fields", {
     skip: !execsShebangLauncher,
   }, () => {
     configure("none");
@@ -294,15 +294,12 @@ describe("installed standalone semantic delivery", () => {
     );
     const hooks = install("antigravity");
     mkdirSync(join(root, "src"));
-    const edited = join(root, "src/big.ts");
-    writeFileSync(edited, Array(600).fill("const x = 1;").join("\n"));
+    spawnSync("git", ["init", "-q", root]);
+    writeFileSync(
+      join(root, "src/big.ts"),
+      Array(600).fill("const x = 1;").join("\n"),
+    );
     const payload = { conversationId: vendorSid, workspacePaths: [root] };
-    const recorded = invoke(hooks, "refactor-guard.ts", root, {
-      ...payload,
-      toolCall: { name: "write_to_file", args: { TargetFile: edited } },
-    });
-    expect(exitOf(recorded), recorded.stderr).toEqual(CLEAN_EXIT);
-    expect(JSON.parse(recorded.stdout)).toEqual({});
     const stopped = invoke(hooks, "refactor-guard.ts", root, payload);
     expect(exitOf(stopped), stopped.stderr).toEqual(CLEAN_EXIT);
     expect(JSON.parse(stopped.stdout)).toMatchObject({
