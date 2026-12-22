@@ -5,10 +5,10 @@ import {
   readFileSync,
   realpathSync,
   unlinkSync,
-  writeFileSync,
 } from "node:fs";
 import { join, sep } from "node:path";
 import * as p from "@clack/prompts";
+import { applyEdits, modify, type ParseError, parse } from "jsonc-parser";
 import pc from "picocolors";
 import { safeWriteFile } from "./safe-write.js";
 
@@ -82,6 +82,26 @@ function isLinkInto(link: string, dir: string): boolean {
   }
 }
 
+/**
+ * The `plugin` list of an opencode config without oh-my-opencode (or its newer
+ * name), or undefined when the config does not list it.
+ */
+function withoutOmo(config: string): unknown[] | undefined {
+  const errors: ParseError[] = [];
+  const plugins: unknown = parse(config, errors, {
+    allowTrailingComma: true,
+  })?.plugin;
+  if (errors.length > 0 || !Array.isArray(plugins)) return undefined;
+  // An entry is a package, `package@version`, or `[package, options]`.
+  const others = plugins.filter(
+    (entry: unknown) =>
+      !/^oh-my-open(code|agent)(@|$)/.test(
+        String(Array.isArray(entry) ? entry[0] : entry),
+      ),
+  );
+  return others.length < plugins.length ? others : undefined;
+}
+
 function detectCompetitors(cwd: string): Competitor[] {
   const homeDir = process.env.HOME || process.env.USERPROFILE || "";
   const competitors: Competitor[] = [];
@@ -115,42 +135,19 @@ function detectCompetitors(cwd: string): Competitor[] {
   // --- omo (oh-my-opencode) ---
   for (const name of ["opencode.json", "opencode.jsonc"]) {
     const configPath = join(homeDir, ".config", "opencode", name);
-    if (!existsSync(configPath)) continue;
-
-    try {
-      const raw = readFileSync(configPath, "utf-8");
-      const clean = raw
-        .replace(/\/\/.*$/gm, "")
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/,\s*([\]}])/g, "$1");
-      const config = JSON.parse(clean);
-
-      if (
-        Array.isArray(config.plugin) &&
-        config.plugin.includes("oh-my-opencode")
-      ) {
-        competitors.push({
-          displayName: "oh-my-opencode",
-          leftovers: [],
-          uninstall: () => {
-            const freshRaw = readFileSync(configPath, "utf-8");
-            const freshClean = freshRaw
-              .replace(/\/\/.*$/gm, "")
-              .replace(/\/\*[\s\S]*?\*\//g, "")
-              .replace(/,\s*([\]}])/g, "$1");
-            const freshConfig = JSON.parse(freshClean);
-            freshConfig.plugin = (freshConfig.plugin as string[]).filter(
-              (pl: string) => pl !== "oh-my-opencode",
-            );
-            writeFileSync(configPath, JSON.stringify(freshConfig, null, 2));
-            return `oh-my-opencode removed from ${configPath}`;
-          },
-        });
-        break;
-      }
-    } catch {
-      // ignore
-    }
+    if (!withoutOmo(readText(configPath))) continue;
+    competitors.push({
+      displayName: "oh-my-opencode",
+      leftovers: [],
+      uninstall: () => {
+        const config = readFileSync(configPath, "utf-8");
+        // The whole list: jsonc-parser breaks the file when it removes the
+        // last item of an array.
+        const edits = modify(config, ["plugin"], withoutOmo(config), {});
+        safeWriteFile(configPath, applyEdits(config, edits));
+        return `oh-my-opencode removed from ${configPath}`;
+      },
+    });
   }
 
   // --- superpowers ---
