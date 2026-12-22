@@ -156,9 +156,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | そのエージェントの自己修復ゲートチェックをレポートに含めます。 |
 
 **確認対象:**
-- CLI のインストール: `claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi`、`pi`（バージョンとパス）。
+- CLI のインストール: `claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi`、`pi`（バージョンとパス）。CLI がない場合に問題として数えるのは、`oma-config.yaml` の `vendors:` にその CLI があるときだけです。
 - 各 CLI の認証状態。
-- Claude Code（`~/.claude.json`）と Codex（`~/.codex/config.toml`）の MCP 設定。
+- インストール済みの各 CLI の MCP 設定：ホストが読むファイルのうち、サーバーを定義している最初のもの（プロジェクト、ユーザーの順）。
 - インストール済みスキルとその状態。
 - メモリストアディレクトリ: `.agents/state/memories/` の存在とファイル数（古いプロジェクトでは従来の `.serena/memories/` にフォールバックします）。
 - プロジェクトとグローバルの二重インストールマーカーと関連する警告。

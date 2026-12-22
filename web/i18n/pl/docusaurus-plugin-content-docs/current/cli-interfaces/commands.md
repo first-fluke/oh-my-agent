@@ -156,9 +156,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | Dołącza do raportu kontrolę bramki samonaprawy dla tego agenta. |
 
 **Co sprawdza:**
-- Instalacje CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` i `pi` (wersja i ścieżka).
+- Instalacje CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` i `pi` (wersja i ścieżka). Brakujące CLI liczy się jako problem tylko wtedy, gdy wymienia je `vendors:` w `oma-config.yaml`.
 - Status uwierzytelnienia każdego CLI.
-- Konfigurację MCP dla Claude Code (`~/.claude.json`) i Codex (`~/.codex/config.toml`).
+- Konfigurację MCP każdego zainstalowanego CLI: pierwszy plik czytany przez hosta, który wskazuje serwer, najpierw projektu, potem użytkownika.
 - Zainstalowane umiejętności: które są obecne i jaki mają status.
 - Katalog pamięci: obecność `.agents/state/memories/` i liczba plików (starsze projekty używają starszej ścieżki `.serena/memories/`).
 - Znaczniki podwójnej instalacji (projektowa i globalna) oraz powiązane ostrzeżenia.

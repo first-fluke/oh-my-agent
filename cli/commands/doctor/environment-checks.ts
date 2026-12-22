@@ -9,6 +9,9 @@ import {
 } from "../../platform/skills-installer.js";
 import type { CLICheck, SkillCheck } from "../../types/index.js";
 import { claudeReadsAgentsMd } from "../../utils/claude-version.js";
+import { isRecord } from "../../utils/type-guards.js";
+import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
+import { browserMcpTargets } from "../../vendors/browser-mcp-targets.js";
 import type { VendorDocCheck } from "./types.js";
 
 const OMA_DOCTOR_PROBE_TIMEOUT_MS = Number(
@@ -119,34 +122,26 @@ export async function checkCLI(
   });
 }
 
-export function checkMCPConfig(cliName: string): {
-  configured: boolean;
-  path?: string;
-} {
-  const homeDir = process.env.HOME || process.env.USERPROFILE || "";
-  const configs: Record<
-    string,
-    { path: string; type: "json" | "yaml" | "toml" }
-  > = {
-    claude: { path: `${homeDir}/.claude.json`, type: "json" },
-    codex: { path: `${homeDir}/.codex/config.toml`, type: "toml" },
-  };
-
-  const config = configs[cliName];
-  if (!config) return { configured: false };
-  if (!existsSync(config.path)) return { configured: false };
-
-  try {
-    const content = readFileSync(config.path, "utf-8");
-    if (config.type === "json") {
-      const json = JSON.parse(content);
-      const hasMCP = json.mcpServers || json.mcp;
-      return { configured: !!hasMCP, path: config.path };
+/** First MCP file this host reads, project before user, that names a server. */
+export function checkMCPConfig(
+  root: string,
+  vendor: string,
+): { configured: boolean; path?: string } {
+  for (const global of [false, true]) {
+    for (const target of browserMcpTargets(root, [vendor], { global })) {
+      // Every target list starts with OMA's own template, which no host reads.
+      if (target.removeOnly || target.path === join(root, ".agents/mcp.json"))
+        continue;
+      try {
+        const servers = browserMcpDocument(target).get(target.keys);
+        if (isRecord(servers) && Object.keys(servers).length > 0)
+          return { configured: true, path: target.path };
+      } catch {
+        // A file that does not parse configures nothing.
+      }
     }
-    return { configured: true, path: config.path };
-  } catch {
-    return { configured: false };
   }
+  return { configured: false };
 }
 
 /**

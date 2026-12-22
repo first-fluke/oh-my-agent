@@ -156,9 +156,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | Neem de self-healing-gatecontrole voor die agent op in het rapport. |
 
 **Wat het controleert:**
-- CLI-installaties: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` en `pi` (versie en pad).
+- CLI-installaties: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` en `pi` (versie en pad). Een ontbrekende CLI telt alleen als probleem wanneer `vendors:` in `oma-config.yaml` die noemt.
 - Authenticatiestatus voor elke CLI.
-- MCP-configuratie voor Claude Code (`~/.claude.json`) en Codex (`~/.codex/config.toml`).
+- MCP-configuratie van elke geïnstalleerde CLI: het eerste bestand dat de host leest en dat een server noemt, project vóór gebruiker.
 - Geïnstalleerde skills: welke skills aanwezig zijn en wat hun status is.
 - Map van de memorystore: aanwezigheid en aantal bestanden van `.agents/state/memories/` (oudere projecten vallen terug op het legacy-pad `.serena/memories/`).
 - Markeringen voor dubbele installatie (project tegenover globaal) en bijbehorende waarschuwingen.

@@ -6,6 +6,7 @@ import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { printMigrationGuide } from "../../../vendors/qwen/auth.js";
 import type { ProfileReport } from "../profile.js";
+import { renderTable } from "./visual-width.js";
 
 /**
  * Renders the auth-status matrix for every role-model pairing in the
@@ -68,104 +69,24 @@ export async function renderProfileReport(
   }
 
   // ── Auth-status matrix ──────────────────────────────────────────────────
-  const COL_ROLE = 14;
-  const COL_MODEL = 36;
-  const COL_CLI = 14;
-  const COL_AUTH = 16;
-
-  function pad(s: string, n: number): string {
-    return s.slice(0, n).padEnd(n);
-  }
-
-  const borderTop =
-    "┌" +
-    "─".repeat(COL_ROLE) +
-    "┬" +
-    "─".repeat(COL_MODEL) +
-    "┬" +
-    "─".repeat(COL_CLI) +
-    "┬" +
-    "─".repeat(COL_AUTH) +
-    "┐";
-  const borderMid =
-    "├" +
-    "─".repeat(COL_ROLE) +
-    "┼" +
-    "─".repeat(COL_MODEL) +
-    "┼" +
-    "─".repeat(COL_CLI) +
-    "┼" +
-    "─".repeat(COL_AUTH) +
-    "┤";
-  const borderBot =
-    "└" +
-    "─".repeat(COL_ROLE) +
-    "┴" +
-    "─".repeat(COL_MODEL) +
-    "┴" +
-    "─".repeat(COL_CLI) +
-    "┴" +
-    "─".repeat(COL_AUTH) +
-    "┘";
-
-  function headerRow(): string {
-    return (
-      "│" +
-      pad(" Role", COL_ROLE) +
-      "│" +
-      pad(" Model", COL_MODEL) +
-      "│" +
-      pad(" CLI", COL_CLI) +
-      "│" +
-      pad(" Auth Status", COL_AUTH) +
-      "│"
-    );
-  }
-
-  function dataRow(
-    role: string,
-    model: string,
-    cli: string,
-    authStatus: string,
-  ): string {
-    return (
-      "│" +
-      pad(` ${role}`, COL_ROLE) +
-      "│" +
-      pad(` ${model}`, COL_MODEL) +
-      "│" +
-      pad(` ${cli}`, COL_CLI) +
-      "│" +
-      pad(` ${authStatus}`, COL_AUTH) +
-      "│"
-    );
-  }
-
-  const matrixLines: string[] = [borderTop, headerRow(), borderMid];
-
-  for (const row of report.rows) {
-    let authLabel: string;
-    if (row.authStatus === "logged_in") {
-      authLabel = pc.green("✓ logged in");
-    } else if (row.authStatus === "not_logged_in") {
+  const table = renderTable(
+    ["Role", "Model", "CLI", "Auth Status"],
+    report.rows.map((row) => {
       const hint = row.authHint ? ` (${row.authHint})` : "";
-      authLabel = pc.red(`✗ not logged in${hint}`);
-    } else {
-      authLabel = pc.yellow("? unknown");
-    }
-    // Append source annotation to role label
-    const sourceTag =
-      "source" in row && row.source === "override"
-        ? pc.cyan(" (override)")
-        : pc.dim(row.source === "vendor" ? " (vendor)" : " (preset)");
-    matrixLines.push(
-      dataRow(`${row.role}${sourceTag}`, row.model, row.cli, authLabel),
-    );
-  }
-
-  matrixLines.push(borderBot);
-
-  p.note(matrixLines.join("\n"), "Auth Status Matrix");
+      const auth =
+        row.authStatus === "logged_in"
+          ? pc.green("✓ logged in")
+          : row.authStatus === "not_logged_in"
+            ? pc.red(`✗ not logged in${hint}`)
+            : pc.yellow("? unknown");
+      const source =
+        row.source === "override"
+          ? pc.cyan("(override)")
+          : pc.dim(`(${row.source})`);
+      return [`${row.role} ${source}`, row.model, row.cli, auth];
+    }),
+  );
+  p.note(table, "Auth Status Matrix");
 
   // ── Qwen OAuth migration warning (T9) ──────────────────────────────────
   if (report.qwenOAuth.migrationNeeded) {

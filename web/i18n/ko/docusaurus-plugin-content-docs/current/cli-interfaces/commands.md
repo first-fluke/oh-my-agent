@@ -156,9 +156,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | 해당 에이전트의 자가 치유 게이트 검사를 보고서에 포함합니다. |
 
 **검사 항목:**
-- CLI 설치: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi`, `pi` (버전 및 경로).
+- CLI 설치: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi`, `pi` (버전 및 경로). 없는 CLI는 `oma-config.yaml`의 `vendors:`에 있을 때만 문제로 셉니다.
 - 각 CLI의 인증 상태.
-- Claude Code(`~/.claude.json`)와 Codex(`~/.codex/config.toml`)의 MCP 설정.
+- 설치된 각 CLI의 MCP 설정: 호스트가 읽는 파일 가운데 서버가 적힌 첫 번째 파일(프로젝트, 사용자 순).
 - 설치된 스킬: 어떤 스킬이 있고 상태가 어떤지.
 - 메모리 스토어 디렉토리: `.agents/state/memories/` 존재 여부 및 파일 수 (구버전 프로젝트는 레거시 `.serena/memories/` 경로로 폴백).
 - 이중 설치 마커(프로젝트 vs 전역) 및 관련 경고.
