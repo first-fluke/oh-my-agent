@@ -35,9 +35,8 @@ export class PixelleVisualProvider implements VisualProvider {
   }
 
   estimateCost(): CostEstimate {
-    // RunningHub credits are paid; surface a non-zero estimate so the cost gate
-    // (--max-usd) engages before any AIGC generation runs.
-    return { usd: 0.2, basis: "Pixelle-MCP / RunningHub credits (estimate)" };
+    // produce() only writes a placeholder, so no RunningHub credits are spent.
+    return { usd: 0, basis: "placeholder (Pixelle-MCP is not wired)" };
   }
 
   async produce(scene: Scene, opts: VisualOpts): Promise<VisualAsset> {

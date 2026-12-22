@@ -341,7 +341,8 @@ describe("visual providers (mock fallback)", () => {
     delete process.env.RUNNINGHUB_API_KEY;
     const provider = new PixelleVisualProvider();
     expect((await provider.available()).ok).toBe(false);
-    expect(provider.estimateCost().usd).toBeGreaterThan(0);
+    // It only writes placeholders, so it must not count against --max-usd.
+    expect(provider.estimateCost().usd).toBe(0);
     const asset = await provider.produce(scene, { ...opts, runDir: tmp });
     expect(asset.pathTaken).toBe("fallback");
   });
