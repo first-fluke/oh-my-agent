@@ -149,6 +149,25 @@ describe("generatedWrapperWorkflow", () => {
     );
   });
 
+  // Routers earlier releases wrote with a YAML-wrapped description, found in
+  // projects whose `vendors:` list has no claude.
+  it.each([
+    [
+      "orchestrate",
+      "Automated CLI-based parallel agent execution that spawns subagents\n  via Gemini CLI, coordinates through MCP Memory, monitors progress, and runs\n  verification",
+    ],
+    [
+      "ralph",
+      "Ralph - persistent self-referential execution loop wrapping\n  ultrawork with independent verifier verification",
+    ],
+  ])("recognizes the shipped %s router", (name, description) => {
+    expect(
+      generatedWrapperWorkflow(
+        `---\nname: ${name}\ndescription: ${description}\ndisable-model-invocation: true\n---\n\n# /${name}\n\nRead and follow \`.agents/workflows/${name}.md\` step by step.\n`,
+      ),
+    ).toBe(`.agents/workflows/${name}.md`);
+  });
+
   it.each([
     [
       "an edited description",

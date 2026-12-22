@@ -515,7 +515,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         for (const entry of changed)
           counts.set(entry.status, (counts.get(entry.status) ?? 0) + 1);
         ui.note(
-          `${[...counts].map(([status, count]) => `${status}: ${count}`).join(", ")}\nOriginals preserved; unbound retries are excluded from delivery.${runtime.ok ? "" : "\nReview remaining records with oma state migrate --runtime --dry-run."}`,
+          `${[...counts].map(([status, count]) => `${status}: ${count}`).join(", ")}\nOriginals preserved.${runtime.ok ? "" : "\nReview remaining records with oma state migrate --runtime --dry-run."}`,
           "Runtime migration",
         );
       }

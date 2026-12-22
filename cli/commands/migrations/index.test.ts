@@ -120,16 +120,7 @@ describe("REGISTERED_MIGRATIONS — structural invariants", () => {
     const vendorPathPattern =
       /["'`][^"'`]*?(?:\.(?:codex|qwen|cursor|claude|kiro|opencode|grok|kimi|zcode|mcp\.json|claude\.json)(?:[/"'`]|$)|\.pi\/)/;
 
-    // Deliberately ungated, each with the reason the gate would be wrong.
-    const ungated = new Map([
-      [
-        "040-remove-alias-workflows.ts",
-        "deletes only wrappers oma generated for a workflow that no longer exists; the link step never prunes a deselected vendor, so gating would leave them forever",
-      ],
-    ]);
-
     const vendorPathMigrations = numberedFiles
-      .filter((file) => !ungated.has(file))
       .map((file) => ({
         file,
         source: readFileSync(join(migrationsDir, file), "utf-8"),

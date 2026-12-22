@@ -59,6 +59,7 @@ import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
 // Pre-v22 non-vendor-scoped migrations (`001`–`005`, `008`, `010`, `012`–`014`,
 // `016`–`021`) were compressed into `000-legacy-epoch.ts`.
 // 006-gemini-cli-compat was removed with the Gemini CLI vendor.
+// `034`, `036`–`038` and `040`–`042` are rows of `043-remove-retired-files.ts`.
 import { migrateCodexQwenSerena } from "./007-codex-qwen-serena.js";
 import { migrateSerenaUvTool } from "./009-serena-uv-tool.js";
 import { migrateUnifyWorkflowSkills } from "./011-unify-workflow-skills.js";
@@ -75,16 +76,9 @@ import { migrateLegacyGeminiMcp } from "./030-legacy-gemini-mcp.js";
 import { migrateClaudeMdAgents } from "./031-claude-md-agents.js";
 import { migrateArtifactLayoutPaths } from "./032-artifact-layout.js";
 import { migrateConsolidateConfigKeys } from "./033-consolidate-config-keys.js";
-import { migrateRemoveToolsWorkflow } from "./034-remove-tools-workflow.js";
 import { migrateRemoveMcpToolGroups } from "./035-remove-mcp-tool-groups.js";
-import { migrateRemoveUnscopedRules } from "./036-remove-unscoped-rules.js";
-import { migrateRemoveCoordinationSkill } from "./037-remove-coordination-skill.js";
-import { migrateRemoveRalphJudgeProtocol } from "./038-remove-ralph-judge-protocol.js";
 import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
-import { migrateRemoveAliasWorkflows } from "./040-remove-alias-workflows.js";
-import { migrateRemoveParallelRunScript } from "./041-remove-parallel-run-script.js";
-import { migrateRemoveRetiredWorkflows } from "./042-remove-retired-workflows.js";
-import { migrateRemoveParallelTasksTemplate } from "./043-remove-parallel-tasks-template.js";
+import { migrateRemoveRetiredFiles } from "./043-remove-retired-files.js";
 import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
 
 const migrations: Migration[] = [
@@ -105,16 +99,9 @@ const migrations: Migration[] = [
   migrateClaudeMdAgents,
   migrateArtifactLayoutPaths,
   migrateConsolidateConfigKeys,
-  migrateRemoveToolsWorkflow,
   migrateRemoveMcpToolGroups,
-  migrateRemoveUnscopedRules,
-  migrateRemoveCoordinationSkill,
-  migrateRemoveRalphJudgeProtocol,
   migrateRemoveCueConfig,
-  migrateRemoveAliasWorkflows,
-  migrateRemoveParallelRunScript,
-  migrateRemoveRetiredWorkflows,
-  migrateRemoveParallelTasksTemplate,
+  migrateRemoveRetiredFiles,
   migrateStableNodeInJobs,
 ];
 
