@@ -55,7 +55,7 @@ sidebar_label: CLI 命令
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -986,7 +986,6 @@ oma bridge http://localhost:12341/mcp
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **`verify agent` 参数**：
@@ -1012,7 +1011,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 `verify judge` 是 `/oma-mode` 的 judge 关卡。它只读取产物：当 judge 报告绑定到会话 `{sessionId}-judge` 中一条已完成的 `qa-reviewer` 运行回执，且该回执的工作区指纹仍然一致，或会话文件记录了 `judge-inline-fallback at iteration {N}` 时，以 `0` 退出；否则以 `1` 退出并给出原因。`warning:` 行不会阻断：其中一行会提示 judge 与实现方使用了相同的供应商和模型。
 
-`verify triggers` 根据带标签的提示词语料库衡量关键词检测器的准确率，百分比阈值即为关卡。注册路径是 `verify agent`；旧的顶层写法 `oma verify <agent-type>` 会以 `Unexpected argument` 被拒绝。
+注册路径是 `verify agent`；旧的顶层写法 `oma verify <agent-type>` 会以 `Unexpected argument` 被拒绝。
 
 **通用检查**（所有智能体类型）：
 - **范围检查**：读取 `.agents/results/plan-{sessionId}.json` 中的任务范围，将 `git diff` 中的变更文件与定义的范围模式比较。如果修改了智能体分配范围之外的文件，则检查失败。
@@ -1506,7 +1505,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` 接受 `--mode shorts|explainer|demo`、`--aspect`、`--locale`、`--captions`、`--visual`、`--voice`、`--music`、`--duration`、`--compositor hyperframes|mpt`、`--capture`、`--source file|web`、`--url`、`--device`、`--ready-selector`、`--show-cursor`、`--polish`、`--capture-timeout` 和 `--capture-stop duration:<seconds>|selector:<css>`。demo 使用你通过 `--capture` 提供的录制文件；默认为 `--source file`，`--source web --url <url>` 只会把该 URL 作为上下文加入（CLI 不会打开浏览器，也不会录制）。`--polish` 让采集内容经过 `Demo` 组合，个人信息在其中被遮蔽；不加该选项时，输出的 MP4 就是未经遮蔽的原始采集内容。`--visual stock` 和 `--visual aigc` 在设置了相应密钥时选择 Pexels 和 Pixelle 提供商；幻灯片视觉素材需要脚本中的 `visual.ref` 指向已有的演示文稿目录。`--output-dir` 选择运行根目录，`--allow-external-output` 允许使用 `$PWD` 之外的路径，`--max-usd` 设置成本上限，`-y, --yes` 跳过成本确认，`--seed` 稳定规划输入，`--timeout` 限制每次视觉和音乐提供商调用的时长，`--script` 注入由智能体编写的 `script.json`，`--no-brief-in-manifest` 只存储简述的哈希，而不存储原文。`--dry-run` 在规划完成后停止。`--output text|json` 控制 CLI 输出信封。
+`generate` 接受 `--mode shorts|explainer|demo`、`--aspect`、`--locale`、`--captions`、`--visual`、`--voice`、`--music`、`--duration`、`--compositor hyperframes|mpt`、`--capture`、`--source file|web`、`--url`、`--device`、`--ready-selector`、`--show-cursor`、`--polish`、`--capture-timeout` 和 `--capture-stop duration:<seconds>|selector:<css>`。demo 使用你通过 `--capture` 提供的录制文件；默认为 `--source file`，`--source web --url <url>` 只会把该 URL 作为上下文加入（CLI 不会打开浏览器，也不会录制）。`--polish` 让采集内容经过 `Demo` 组合，个人信息在其中被遮蔽；不加该选项时，输出的 MP4 就是未经遮蔽的原始采集内容。`--visual stock` 在设置了相应密钥时选择 Pexels 提供商；幻灯片视觉素材需要脚本中的 `visual.ref` 指向已有的演示文稿目录。`--output-dir` 选择运行根目录，`--allow-external-output` 允许使用 `$PWD` 之外的路径，`--max-usd` 设置成本上限，`-y, --yes` 跳过成本确认，`--seed` 稳定规划输入，`--timeout` 限制每次视觉和音乐提供商调用的时长，`--script` 注入由智能体编写的 `script.json`，`--no-brief-in-manifest` 只存储简述的哈希，而不存储原文。`--dry-run` 在规划完成后停止。`--output text|json` 控制 CLI 输出信封。
 
 `doctor` 检查缓存的 HyperFrames/MPT 工具链，接受 `--install`、`--upgrade`、`--install-mpt` 和 `--install-strudel`。`provider list` 报告提供商的可用性和密钥状态。`compose` 为运行搭建或刷新组合，并报告编写契约；`render` 对输出执行 lint、渲染和探测。缺少合成器、组合或工具链依赖都会报错。仅供测试使用的 `OMA_VIDEO_MOCK=1` 路径是唯一的占位模式；正常运行绝不会用文本或极小的文件冒充 MP4。
 

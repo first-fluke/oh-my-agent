@@ -40,7 +40,7 @@ export class OmaImageVisualProvider implements VisualProvider {
 
   estimateCost(): CostEstimate {
     // oma-image vendors are OAuth/free-tier (codex / antigravity / pollinations);
-    // treat as zero for the cost gate, which is reserved for paid AIGC credits.
+    // treat as zero for the cost gate.
     return { usd: 0, basis: "oma-image (OAuth / free vendors)" };
   }
 

@@ -29,7 +29,6 @@ describe("loadVideoConfig", () => {
     delete process.env.OMA_VIDEO_DEFAULT_OUT;
     delete process.env.OMA_VIDEO_YES;
     delete process.env.PEXELS_API_KEY;
-    delete process.env.RUNNINGHUB_API_KEY;
   });
 
   afterEach(() => {
@@ -44,11 +43,7 @@ describe("loadVideoConfig", () => {
     expect(cfg.providers.compositor.order).toEqual(["hyperframes", "mpt"]);
     expect(cfg.hyperframes.checkIntervalMin).toBe(60);
     expect(cfg.defaultOutputDir).toBe(".agents/results/videos");
-    expect(cfg.providers.visual.order).toEqual([
-      "oma-image",
-      "pexels",
-      "pixelle",
-    ]);
+    expect(cfg.providers.visual.order).toEqual(["oma-image", "pexels"]);
     expect(cfg.cost.guardrailUsd).toBe(0.2);
     expect(cfg.limits.maxDurationSec).toBe(180);
   });
@@ -58,13 +53,11 @@ describe("loadVideoConfig", () => {
     process.env.OMA_VIDEO_DEFAULT_OUT = "tmp/videos";
     process.env.OMA_VIDEO_YES = "1";
     process.env.PEXELS_API_KEY = "pexels-test";
-    process.env.RUNNINGHUB_API_KEY = "runninghub-test";
     const cfg = await loadVideoConfig(tmp);
     expect(cfg.defaultMode).toBe("demo");
     expect(cfg.defaultOutputDir).toBe("tmp/videos");
     expect(cfg.yes).toBe(true);
     expect(cfg.providers.pexels.enabled).toBe(true);
-    expect(cfg.providers.pixelle.enabled).toBe(true);
   });
 
   describe("voice backend", () => {
@@ -122,11 +115,12 @@ describe("loadVideoConfig", () => {
       expect(cfg.limits.maxScenes).toBe(7);
       // Sibling keys the section omits keep tracking the shipped default.
       expect(cfg.limits.maxDurationSec).toBe(180);
-      expect(cfg.providers.visual.order).toEqual([
-        "oma-image",
-        "pexels",
-        "pixelle",
-      ]);
+      expect(cfg.providers.visual.order).toEqual(["oma-image", "pexels"]);
+    });
+
+    it("reads the removed aigc visual as the default", async () => {
+      writeOmaConfig("video:\n  default_visual: aigc\n");
+      expect((await loadVideoConfig(tmp)).defaultVisual).toBe("auto");
     });
 
     it("ignores the legacy skill config entirely", async () => {

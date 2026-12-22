@@ -131,7 +131,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`。 |
 | `--locale <lang>` | ナレーション／字幕の言語タグ。 |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none`（キーなしの整列）。 |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`。映像プロバイダーの順序を選択します。[映像チェーン](#visual-chain)を参照してください。 |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`。映像プロバイダーの順序を選択します。[映像チェーン](#visual-chain)を参照してください。 |
 | `--voice <profile>` | ナレーション音声。`none`（デフォルト）を指定するか、フラグを省略すると、推定した字幕タイミングで音声なしの動画をレンダーします。 |
 | `--music <mode>` | `upbeat`、`calm`、`cinematic`、`lofi`、`piano`、または `none`。 |
 | `--compositor <c>` | `hyperframes`（デフォルト） \| `mpt`。 |
@@ -163,7 +163,6 @@ oma video provider list         # provider availability + key/fallback status
 | script | `--script <path>` で渡したエージェント作成の `script.json`（`/video` ワークフローが書き込む） | brief のテキストから作る決定的な 3 シーンの骨格 |
 | voice | `--voice <profile>` を指定した `oma-voice`（Voicebox または VoiceStudio、ローカル。`voice.backend` で選択） | 推定タイミングの無音動画（デフォルトの `--voice none`） |
 | visual | デフォルトでは `oma-image` の静止画。`visual.ref` が既存のデッキディレクトリであるシーンでは `oma-slide` のフレーム。`PEXELS_API_KEY` を設定して `--visual stock` を指定した場合は Pexels のストッククリップ | プレースホルダーアセット |
-| visual: `aigc` | `RUNNINGHUB_API_KEY` が設定されている場合に `--visual aigc` で選択される。ライブ呼び出しはまだ接続されていないため、プロバイダーは引き続きプレースホルダーを書き込む | プレースホルダーアセット |
 | caption | `timing.json` に合わせた `.srt` と `.vtt`（スクリプトの言語） | 同じ。`--locale` への翻訳はまだ接続されていない |
 | music | `oma video doctor --install-strudel` 実行後の Strudel の BGM | 音楽トラックなし |
 | capture | `--capture <file>` で渡した録画 | なし。`--capture` がない場合、demo モードは録画の手順を表示して終了コード 3 で終了する |
@@ -175,14 +174,13 @@ oma video provider list         # provider availability + key/fallback status
 
 | `--visual` | モード | 順序 |
 |------------|------|-------|
-| `auto`（デフォルト） | `shorts`、`demo` | `providers.visual.order`（デフォルトは `oma-image`、`pexels`、`pixelle`） |
+| `auto`（デフォルト） | `shorts`、`demo` | `providers.visual.order`（デフォルトは `oma-image`、`pexels`） |
 | `auto`（デフォルト） | `explainer` | `oma-slide`、`oma-image`、続いて `providers.visual.order` |
 | `generate` | すべて | `oma-image` |
 | `slide` | すべて | `oma-slide`、`oma-image` |
 | `stock` | すべて | `pexels`、`oma-image` |
-| `aigc` | すべて | `pixelle`、`oma-image` |
 
-- チェーンが次に進むのは、プロバイダーが利用できないか例外を送出した場合だけです。`oma-image` と `oma-slide` は常に利用でき、例外を送出せずにプレースホルダーを書き込むため、それより後ろに並んだプロバイダーには到達しません。したがって、デフォルトの順序では `oma-image` がすべてのシーンを担当します。Pexels には `--visual stock` と `PEXELS_API_KEY`、Pixelle には `--visual aigc` と `RUNNINGHUB_API_KEY` が必要です。
+- チェーンが次に進むのは、プロバイダーが利用できないか例外を送出した場合だけです。`oma-image` と `oma-slide` は常に利用でき、例外を送出せずにプレースホルダーを書き込むため、それより後ろに並んだプロバイダーには到達しません。したがって、デフォルトの順序では `oma-image` がすべてのシーンを担当します。Pexels には `--visual stock` と `PEXELS_API_KEY` が必要です。
 - `oma-slide` がフレームをエクスポートするのは、`script.json` 内の `visual.ref` が既存のデッキディレクトリのパスを指しているシーンだけです（デッキ自体の生成は行いません）。最初にエクスポートされたフレームがそのシーンの映像になるため、スライドを使う各シーンには専用の単一スライドデッキを用意してください。それ以外のシーン（`--visual auto` の下でデッキを持たない explainer の各シーンも含む）にはプレースホルダーが使われます。あらかじめ `oma-slide` でデッキを作成しておくか、`oma-image` の静止画を使う場合は `--visual generate` を渡してください。
 - プレースホルダーは、そのシーンのフォールバックパスとして `warnings` に記録されます。
 
@@ -202,7 +200,7 @@ oma video provider list         # provider availability + key/fallback status
 oma video doctor
 ```
 
-`node`、`chromium`、`ffmpeg`、`ffprobe`、`hyperframes-toolchain`、`hyperframes-skills`、`pretendard-font`、`mpt-project`、`strudel`、`voicebox`、`voicestudio`、`oma-image`、`pixelle`、`cap` を報告し、不足しているもののインストール方法を表示します。正確な一覧は `oma video doctor --output json` で確認してください。基準として、Node.js 22 以上、HyperFrames ツールチェーンとその Chrome ブラウザー、FFmpeg/FFprobe、`oma-image` が必要です。実際の MP4 には、作成した HTML も必要です。
+`node`、`chromium`、`ffmpeg`、`ffprobe`、`hyperframes-toolchain`、`hyperframes-skills`、`pretendard-font`、`mpt-project`、`strudel`、`voicebox`、`voicestudio`、`oma-image`、`cap` を報告し、不足しているもののインストール方法を表示します。正確な一覧は `oma video doctor --output json` で確認してください。基準として、Node.js 22 以上、HyperFrames ツールチェーンとその Chrome ブラウザー、FFmpeg/FFprobe、`oma-image` が必要です。実際の MP4 には、作成した HTML も必要です。
 
 ツールチェーンを準備するにはインストールフラグを使います。
 

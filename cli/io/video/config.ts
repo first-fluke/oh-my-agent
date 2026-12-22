@@ -56,7 +56,6 @@ export interface VideoConfig {
     music: ProviderOrderConfig;
     compositor: ProviderOrderConfig;
     pexels: EnvGatedProviderConfig;
-    pixelle: EnvGatedProviderConfig;
   };
   cost: {
     guardrailUsd: number;
@@ -91,13 +90,12 @@ export const DEFAULT_VIDEO_CONFIG: VideoConfig = {
   providers: {
     script: { order: ["agent-script"] },
     voice: { order: ["oma-voice"] },
-    visual: { order: ["oma-image", "pexels", "pixelle"] },
+    visual: { order: ["oma-image", "pexels"] },
     caption: { order: ["oma-captions"] },
     capture: { order: ["cap"] },
     music: { order: ["strudel"] },
     compositor: { order: ["hyperframes", "mpt"] },
     pexels: { enabled: false, envVar: "PEXELS_API_KEY" },
-    pixelle: { enabled: false, envVar: "RUNNINGHUB_API_KEY" },
   },
   cost: { guardrailUsd: 0.2 },
   limits: { maxDurationSec: 180, maxScenes: 40 },
@@ -128,6 +126,10 @@ export async function loadVideoConfig(
   if (section) raw = deepMerge(raw, camelizeKeys(section));
 
   const merged = raw as unknown as VideoConfig;
+  // Removed in 28.0.0; it only ever produced placeholders.
+  if ((merged.defaultVisual as string) === "aigc") {
+    merged.defaultVisual = DEFAULT_VIDEO_CONFIG.defaultVisual;
+  }
   const interval: unknown = merged.hyperframes.checkIntervalMin;
   if (typeof interval !== "number" || interval < 0) {
     merged.hyperframes = { ...DEFAULT_VIDEO_CONFIG.hyperframes };
@@ -153,5 +155,4 @@ function applyEnvOverrides(cfg: VideoConfig): void {
     cfg.yes = true;
   }
   cfg.providers.pexels.enabled = Boolean(process.env.PEXELS_API_KEY);
-  cfg.providers.pixelle.enabled = Boolean(process.env.RUNNINGHUB_API_KEY);
 }

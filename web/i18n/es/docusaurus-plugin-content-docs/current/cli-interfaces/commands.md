@@ -54,7 +54,7 @@ Usa el `--help` de cada familia o `oma describe <path>` para la gramática exact
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1029,7 +1029,6 @@ Verifica la salida del subagente frente a los criterios esperados.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **Argumentos de `verify agent`:**
@@ -1055,7 +1054,7 @@ Cuando coinciden varios planes de sesión o registros de verificación de ejecuc
 
 `verify judge` es la compuerta del juez de `/oma-mode`. Solo lee artefactos y termina con `0` cuando el informe del juez está vinculado a un recibo de ejecución `qa-reviewer` finalizado en la sesión `{sessionId}-judge` cuya huella del workspace sigue coincidiendo, o cuando el archivo de sesión registra `judge-inline-fallback at iteration {N}`; en caso contrario termina con `1` e indica el motivo. Las líneas `warning:` no bloquean: una avisa de un juez que comparte proveedor y modelo con el implementador.
 
-`verify triggers` mide la precisión del detector de palabras clave frente a un corpus de prompts etiquetado. Los umbrales porcentuales son puertas de control. La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma verify <agent-type>` se rechaza con `Unexpected argument`.
+La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma verify <agent-type>` se rechaza con `Unexpected argument`.
 
 **Comprobaciones comunes (todos los tipos de agente):**
 - **Comprobación de alcance**: Lee los alcances de tarea de `.agents/results/plan-{sessionId}.json`. Compara los archivos modificados por `git diff` con los patrones de alcance definidos. Falla si se modifican archivos fuera del alcance asignado al agente.
@@ -1558,7 +1557,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` acepta `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` y `--capture-stop duration:<seconds>|selector:<css>`. Una demo toma una grabación que tú aportas con `--capture`; `--source file` es el valor predeterminado, y `--source web --url <url>` solo añade la URL como contexto (el CLI no abre ni graba un navegador). `--polish` pasa la captura por la composición `Demo`, donde se enmascara la información personal; sin él, el MP4 de salida es la captura sin procesar y sin enmascarar. `--visual stock` y `--visual aigc` seleccionan los proveedores Pexels y Pixelle cuando sus claves están definidas, y un visual de diapositiva necesita que `visual.ref` en el script apunte a un directorio de deck existente. `--output-dir` selecciona la raíz de ejecución, `--allow-external-output` permite una ruta fuera de `$PWD`, `--max-usd` establece un límite de coste, `-y, --yes` omite la confirmación del coste, `--seed` estabiliza las entradas de planificación, `--timeout` limita cada llamada a un proveedor visual o de música, `--script` inyecta un `script.json` escrito por el agente y `--no-brief-in-manifest` guarda el hash del brief en lugar de su texto. `--dry-run` se detiene después de planificar. `--output text|json` controla el envoltorio del CLI.
+`generate` acepta `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` y `--capture-stop duration:<seconds>|selector:<css>`. Una demo toma una grabación que tú aportas con `--capture`; `--source file` es el valor predeterminado, y `--source web --url <url>` solo añade la URL como contexto (el CLI no abre ni graba un navegador). `--polish` pasa la captura por la composición `Demo`, donde se enmascara la información personal; sin él, el MP4 de salida es la captura sin procesar y sin enmascarar. `--visual stock` selecciona el proveedor Pexels cuando su clave está definida, y un visual de diapositiva necesita que `visual.ref` en el script apunte a un directorio de deck existente. `--output-dir` selecciona la raíz de ejecución, `--allow-external-output` permite una ruta fuera de `$PWD`, `--max-usd` establece un límite de coste, `-y, --yes` omite la confirmación del coste, `--seed` estabiliza las entradas de planificación, `--timeout` limita cada llamada a un proveedor visual o de música, `--script` inyecta un `script.json` escrito por el agente y `--no-brief-in-manifest` guarda el hash del brief en lugar de su texto. `--dry-run` se detiene después de planificar. `--output text|json` controla el envoltorio del CLI.
 
 `doctor` comprueba la toolchain almacenada en caché de HyperFrames/MPT y acepta `--install`, `--upgrade`, `--install-mpt` y `--install-strudel`. `provider list` informa de la disponibilidad del proveedor y del estado de sus claves. `compose` crea o refresca la composición de la ejecución e informa del contrato de autoría; `render` ejecuta lint, renderiza y sondea la salida. La falta de compositor, composición o dependencias de la toolchain son errores. La ruta exclusiva de pruebas `OMA_VIDEO_MOCK=1` es el único modo placeholder; una ejecución normal nunca sustituye el MP4 por un archivo de texto o diminuto.
 

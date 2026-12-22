@@ -445,7 +445,6 @@ oma memory init [--json] [--output <format>] [--force]
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 | Flag | Kurz | Beschreibung | Standard |
@@ -459,7 +458,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 `verify judge` prüft, ob der `/oma-mode`-Judge-Bericht für `--session-id` an einen unabhängigen `qa-reviewer`-Run-Beleg oder an einen verzeichneten Inline-Fallback gebunden ist. `--iteration <n>` wählt statt der neuesten eine bestimmte Judge-Iteration, und `--no-emit` unterdrückt bei einem Fehlschlag das `gate.failed`-Ereignis.
 
-`verify triggers` misst die Genauigkeit des Keyword-Detektors anhand eines beschrifteten Korpus. Die prozentualen Schwellenwerte sind Gates; verwende JSON-Ausgabe, wenn ein CI-Job einzelne Befunde prüfen muss. Die alte Schreibweise `oma verify <agent-type>` schlägt fehl; verwende `verify agent <agent-type>`.
+Die alte Schreibweise `oma verify <agent-type>` schlägt fehl; verwende `verify agent <agent-type>`.
 
 ---
 
@@ -484,7 +483,6 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 | `doctor --json` | `0` keine Probleme, `1` ein oder mehrere Probleme |
 | `verify agent` | `0` alle Prüfungen bestanden, `1` eine Prüfung ist fehlgeschlagen oder der Agententyp ist ungültig, `2` Workspace nicht gefunden |
 | `verify judge` | `0` Judge-Bericht an einen unabhängigen Run oder einen verzeichneten Inline-Fallback gebunden, `1` nicht verifiziert |
-| `verify triggers` | `0` innerhalb der Schwellenwerte, `1` ein Schwellenwert überschritten |
 | `docs verify` | `1` defekte Referenzen gefunden |
 | `vault get` | `1` ungültiger Schlüsselname, `2` kein solcher Eintrag |
 
@@ -728,7 +726,6 @@ Diese Tabelle wird aus `oma describe` erzeugt. Bearbeite sie nicht von Hand: Fü
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
 | `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output (backend, frontend, mobile, qa, debug, pm) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent qa-reviewer run |
-| `verify triggers` | — | `--corpus <path>`, `--max-false-fire <pct>`, `--max-missed-fire <pct>`, `--json`, `--output <format>` | Measure keyword-detector trigger accuracy against a labeled prompt corpus |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |
 | `video doctor` | — | `--output <format>` (default: `text`), `--install`, `--upgrade`, `--install-mpt`, `--install-strudel` | Check video provider and compositor readiness |

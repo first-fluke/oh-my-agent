@@ -243,7 +243,7 @@ oma install --preset frontend --yes
 | `/video` | ブリーフからキー不要でも動くパイプラインで完成した MP4 を作成 |
 | `/work` | 標準のマルチエージェントチームワークフロー。計画を読み込むか作成し、専門家を並列で動かし、タスクを検証して QA レビューを実行する（persistent） |
 
-`oma verify triggers` は、ラベル付きの英語・韓国語 212 プロンプトのコーパスで検出器を評価します。誤検出が 10% を超えるか見逃しが 20% を超えると CI が失敗します。最新の計測結果は **見逃し 0%、誤検出 0%** です。詳細なリファレンス: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
+テストで、ラベル付きの英語・韓国語 212 プロンプトのコーパスで検出器を評価します。誤検出が 10% を超えるか見逃しが 20% を超えると CI が失敗します。最新の計測結果は **見逃し 0%、誤検出 0%** です。詳細なリファレンス: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
 
 </details>
 

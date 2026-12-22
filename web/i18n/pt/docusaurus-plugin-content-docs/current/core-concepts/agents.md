@@ -860,7 +860,7 @@ Estes são padrões do workflow; as configurações de modelo, vendor, paralelis
 
 **Regras principais:**
 - Encaminhe o trabalho com clipes existentes para a referência de processamento de mídia antes da seleção de modo de criação/provider; essas operações usam ferramentas instaladas, não um novo modo de geração da CLI
-- A configuração de providers é opcional por chave para fallbacks de assets compatíveis. Os providers de stock e AIGC (Pexels, Pixelle) só são alcançados com `--visual stock` ou `--visual aigc` e a respectiva chave de ambiente; caso contrário, os visuais são stills do `oma-image`, que não exigem chave. Uma falha do compositor nunca é substituída por um vídeo fallback
+- A configuração de providers é opcional por chave para fallbacks de assets compatíveis. O provider de stock (Pexels) só é alcançado com `--visual stock` e a respectiva chave de ambiente; caso contrário, os visuais são stills do `oma-image`, que não exigem chave. Uma falha do compositor nunca é substituída por um vídeo fallback
 - Um frame do `oma-slide` só é usado em uma cena cujo `visual.ref` é um diretório de deck existente; o provider não gera um deck, e uma cena de slide sem deck renderiza um placeholder
 - A criação usa a proteção de custo em ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` para trabalho pago já autorizado) e limites de 180 s de duração / 40 cenas; essas configurações ficam em `video:` no `.agents/oma-config.yaml`
 - Entradas de render são registradas em `render-spec.json`, junto com assets, seed e Pretendard incorporado; `OMA_VIDEO_MOCK=1` é um harness de teste para fixtures golden, não uma entrega ao usuário

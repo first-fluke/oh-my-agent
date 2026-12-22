@@ -1,6 +1,6 @@
 // `oma video doctor` — real toolchain readiness checks (design 013 §4.2, §6).
 // Reports Node / Chromium / FFmpeg presence, Voicebox /health, oma-image
-// vendors (via `oma image doctor`), Pixelle (RunningHub key), and Cap, with
+// vendors (via `oma image doctor`), and Cap, with
 // remediation. Exit 0 when the key-free baseline (Node + Chromium + FFmpeg +
 // oma-image) is ready; exit 1 otherwise so callers can gate.
 import color from "picocolors";

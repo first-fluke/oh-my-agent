@@ -240,7 +240,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 | `/video` | Zet een briefing om in een afgewerkte MP4 via een pijplijn die ook zonder sleutels werkt |
 | `/work` | Canonieke multi-agent-teamworkflow: laadt of maakt een plan, laat specialisten parallel draaien, verifieert taken en voert een QA-review uit (persistent) |
 
-`oma verify triggers` evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 212 prompts. CI faalt boven 10% false fires of 20% missed fires. Laatste meting: **0% missed-fire, 0% false-fire**. Volledige referentie: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+Een test evalueert de detector tegen een gelabeld Engels en Koreaans corpus van 212 prompts. CI faalt boven 10% false fires of 20% missed fires. Laatste meting: **0% missed-fire, 0% false-fire**. Volledige referentie: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

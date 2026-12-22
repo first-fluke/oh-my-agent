@@ -26,6 +26,11 @@ export const REMOVED_CONFIG_KEYS: readonly RemovedConfigKey[] = [
     replacement:
       "the session you run is the coordinator and uses its own model; pin other roles with `agents.<id>`",
   },
+  {
+    key: "video.providers.pixelle",
+    replacement:
+      "delete it; Pixelle only ever produced placeholders, use `--visual generate` or `--visual stock`",
+  },
 ];
 
 function parentOf(

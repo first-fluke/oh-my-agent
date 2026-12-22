@@ -249,7 +249,7 @@ A slash command starts a workflow. A plain request does not, but on runtimes wit
 | `/video` | Turns a brief into a finished MP4 through a key-optional pipeline |
 | `/work` | Canonical multi-agent team workflow: loads or creates a plan, runs specialists in parallel, verifies tasks, and runs QA review (persistent) |
 
-`oma verify triggers` evaluates the detector against a labeled English and Korean corpus of 212 prompts. CI fails above 10% false fires or 20% missed fires. Last measured: **0% missed-fire, 0% false-fire**. Full reference: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+A test evaluates the detector against a labeled English and Korean corpus of 212 prompts. CI fails above 10% false fires or 20% missed fires. Last measured: **0% missed-fire, 0% false-fire**. Full reference: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

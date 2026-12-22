@@ -242,7 +242,7 @@ oma install --preset frontend --yes
 | `/video` | 通过密钥可选的流水线，把一份 brief 做成完整的 MP4 |
 | `/work` | 标准的多 agent 团队工作流：加载或创建计划，并行运行专家，验证任务并运行 QA 审查（持久型） |
 
-`oma verify triggers` 使用一份带标注、包含 212 条英文和韩文提示的语料评估检测器，误检超过 10% 或漏检超过 20% 时 CI 就会失败。最近一次实测：**漏检 0%，误检 0%**。完整参考：[工作流](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
+测试使用一份带标注、包含 212 条英文和韩文提示的语料评估检测器，误检超过 10% 或漏检超过 20% 时 CI 就会失败。最近一次实测：**漏检 0%，误检 0%**。完整参考：[工作流](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/)。
 
 </details>
 

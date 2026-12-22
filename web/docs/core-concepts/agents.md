@@ -861,7 +861,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 **Core rules:**
 - Route existing-clip work to the media-processing reference before creation-mode/provider selection; these operations use installed tools, not a new CLI generation mode
-- Provider configuration is key-optional for supported asset fallbacks. Stock and AIGC providers (Pexels, Pixelle) are reached only with `--visual stock` or `--visual aigc` and their env key; otherwise visuals are key-free `oma-image` stills. A compositor failure is never replaced with a fallback video
+- Provider configuration is key-optional for supported asset fallbacks. The stock provider (Pexels) is reached only with `--visual stock` and its env key; otherwise visuals are key-free `oma-image` stills. A compositor failure is never replaced with a fallback video
 - An `oma-slide` frame is used only for a scene whose `visual.ref` is an existing deck directory; the provider does not generate a deck, and a slide scene without one renders a placeholder
 - Creation uses the cost guardrail at ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` for already authorized paid work) and limits of 180s duration / 40 scenes; these settings live under `video:` in `.agents/oma-config.yaml`
 - Render inputs are recorded in `render-spec.json`, assets, seed, and embedded Pretendard; `OMA_VIDEO_MOCK=1` is a test harness for golden fixtures, not a user deliverable

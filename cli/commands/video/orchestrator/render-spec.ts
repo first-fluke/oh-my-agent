@@ -28,7 +28,6 @@ export function visualProviderOrder(
 ): string[] {
   if (visual === "generate") return ["oma-image"];
   if (visual === "stock") return ["pexels", "oma-image"];
-  if (visual === "aigc") return ["pixelle", "oma-image"];
   if (visual === "slide") return ["oma-slide", "oma-image"];
   if (mode === "explainer") return ["oma-slide", "oma-image", ...defaultOrder];
   return defaultOrder;

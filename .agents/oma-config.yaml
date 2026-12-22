@@ -459,7 +459,7 @@ scm:
 #   providers:
 #     script:     { order: [agent-script] }
 #     voice:      { order: [oma-voice] }
-#     visual:     { order: [oma-image, pexels, pixelle] }
+#     visual:     { order: [oma-image, pexels] }
 #     caption:    { order: [oma-captions] }
 #     capture:    { order: [cap] }
 #     music:      { order: [strudel] }
@@ -467,7 +467,6 @@ scm:
 #     # Paid providers turn themselves on when their key is in the environment;
 #     # only the variable name is configurable.
 #     pexels:     { env_var: PEXELS_API_KEY }
-#     pixelle:    { env_var: RUNNINGHUB_API_KEY }
 #   cost:
 #     guardrail_usd: 0.20
 #   limits:

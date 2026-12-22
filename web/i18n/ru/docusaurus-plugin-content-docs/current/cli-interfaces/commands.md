@@ -54,7 +54,7 @@ description: "Полный справочник всех команд CLI oh-my-
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1029,7 +1029,6 @@ oma bridge http://localhost:12341/mcp
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **Аргументы `verify agent`:**
@@ -1055,7 +1054,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 `verify judge` — это гейт judge для `/oma-mode`. Он только читает артефакты и завершается с кодом `0`, когда отчёт judge привязан к завершённой квитанции запуска `qa-reviewer` в сессии `{sessionId}-judge`, отпечаток рабочего дерева которой по-прежнему совпадает, либо когда в файле сессии записано `judge-inline-fallback at iteration {N}`; иначе он завершается с кодом `1` и называет причину. Строки `warning:` ничего не блокируют: одна из них сообщает, что judge работал на том же вендоре и модели, что и исполнитель.
 
-`verify triggers` измеряет точность keyword-detector на размеченном корпусе промптов. Процентные пороги работают как шлюзы. Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
+Зарегистрированный путь — `verify agent`; старое написание на верхнем уровне `oma verify <agent-type>` отклоняется с ошибкой `Unexpected argument`.
 
 **Общие проверки для всех типов агентов:**
 - **Scope Check**: читает scope задач из `.agents/results/plan-{sessionId}.json`. Сравнивает файлы, изменённые по `git diff`, с заданными шаблонами scope. Завершается ошибкой, если изменены файлы вне scope, назначенного агенту.
@@ -1558,7 +1557,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` принимает `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` и `--capture-stop duration:<seconds>|selector:<css>`. Для demo нужна запись, которую вы передаёте через `--capture`; по умолчанию действует `--source file`, а `--source web --url <url>` лишь добавляет URL как контекст (CLI не открывает браузер и не записывает его). `--polish` направляет захват через composition `Demo`, где маскируются персональные данные; без него итоговый MP4 остаётся исходным, немаскированным захватом. `--visual stock` и `--visual aigc` выбирают провайдеров Pexels и Pixelle, если заданы их ключи, а визуалу-слайду нужно, чтобы `visual.ref` в скрипте указывал на существующий каталог презентации. `--output-dir` задаёт корневой каталог запуска, `--allow-external-output` разрешает путь вне `$PWD`, `--max-usd` задаёт потолок стоимости, `-y, --yes` пропускает подтверждение стоимости, `--seed` стабилизирует входные данные планирования, `--timeout` ограничивает каждый вызов провайдеров визуальных материалов и музыки, `--script` подставляет `script.json`, написанный агентом, а `--no-brief-in-manifest` сохраняет хеш brief вместо его текста. `--dry-run` останавливается после планирования. `--output text|json` управляет форматом конверта вывода CLI.
+`generate` принимает `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` и `--capture-stop duration:<seconds>|selector:<css>`. Для demo нужна запись, которую вы передаёте через `--capture`; по умолчанию действует `--source file`, а `--source web --url <url>` лишь добавляет URL как контекст (CLI не открывает браузер и не записывает его). `--polish` направляет захват через composition `Demo`, где маскируются персональные данные; без него итоговый MP4 остаётся исходным, немаскированным захватом. `--visual stock` выбирает провайдера Pexels, если задан его ключ, а визуалу-слайду нужно, чтобы `visual.ref` в скрипте указывал на существующий каталог презентации. `--output-dir` задаёт корневой каталог запуска, `--allow-external-output` разрешает путь вне `$PWD`, `--max-usd` задаёт потолок стоимости, `-y, --yes` пропускает подтверждение стоимости, `--seed` стабилизирует входные данные планирования, `--timeout` ограничивает каждый вызов провайдеров визуальных материалов и музыки, `--script` подставляет `script.json`, написанный агентом, а `--no-brief-in-manifest` сохраняет хеш brief вместо его текста. `--dry-run` останавливается после планирования. `--output text|json` управляет форматом конверта вывода CLI.
 
 `doctor` проверяет закэшированную toolchain HyperFrames/MPT и принимает `--install`, `--upgrade`, `--install-mpt` и `--install-strudel`. `provider list` сообщает о доступности провайдеров и состоянии ключей. `compose` создаёт или обновляет composition запуска и выводит контракт авторинга; `render` выполняет lint, рендеринг и проверку результата. Отсутствие compositor, composition или зависимостей toolchain считается ошибкой. Путь `OMA_VIDEO_MOCK=1`, предназначенный только для тестов, — единственный режим с placeholder; обычный запуск никогда не подменяет MP4 текстом или крошечным файлом.
 

@@ -5,10 +5,9 @@
 - [ ] Duration ≤ 180s and the script stays ≤ 40 scenes.
 - [ ] `--output-dir` is inside the project, or `--allow-external-output` is set.
 - [ ] For `demo`: `--capture <path>` exists, is absolute + inside `$PWD`, and is a valid video format — or you accept the guided protocol. `--polish` is set unless the raw capture itself is the intended output.
-- [ ] Provider readiness checked with `oma video doctor` (Node/Chromium/FFmpeg · Voicebox MCP or VoiceStudio · oma-image vendors · Pixelle-MCP · Cap).
-- [ ] Stock or AIGC visuals (Pexels / Pixelle) are selected with `--visual stock|aigc` and have their env key set, OR you accept the key-free oma-image fallback.
+- [ ] Provider readiness checked with `oma video doctor` (Node/Chromium/FFmpeg · Voicebox MCP or VoiceStudio · oma-image vendors · Cap).
+- [ ] Stock visuals (Pexels) are selected with `--visual stock` and have `PEXELS_API_KEY` set, OR you accept the key-free oma-image fallback.
 - [ ] Slide visuals: every slide scene's `visual.ref` points at an existing deck directory; otherwise that scene renders a placeholder.
-- [ ] Pixelle-MCP, if used: one-time explicit consent + source review done; `--max-usd` set for RunningHub credits.
 - [ ] Estimated cost is acceptable. Run `--dry-run` first for unfamiliar combinations.
 - [ ] Secrets are not in the brief, or `--no-brief-in-manifest` is set.
 

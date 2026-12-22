@@ -54,7 +54,7 @@ description: 모든 oh-my-agent CLI 명령어의 종합 레퍼런스입니다. �
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -986,7 +986,6 @@ oma bridge http://localhost:12341/mcp
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **`verify agent` 인자:**
@@ -1012,7 +1011,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 `verify judge`는 `/oma-mode`의 judge 게이트입니다. 아티팩트만 읽으며, judge 보고서가 세션 `{sessionId}-judge`의 완료된 `qa-reviewer` 실행 영수증에 묶여 있고 그 워크스페이스 지문이 여전히 일치하거나, 세션 파일에 `judge-inline-fallback at iteration {N}`이 기록되어 있으면 `0`으로 종료합니다. 그렇지 않으면 사유와 함께 `1`로 종료합니다. `warning:` 줄은 실행을 막지 않으며, judge가 구현자와 같은 벤더·모델로 실행된 경우를 알리는 줄이 여기에 포함됩니다.
 
-`verify triggers`는 라벨이 지정된 프롬프트 corpus를 기준으로 키워드 감지기 정확도를 측정합니다. 백분율 임계값은 게이트입니다. 등록된 경로는 `verify agent`이며, 예전 최상위 표기인 `oma verify <agent-type>`은 `Unexpected argument`로 거부됩니다.
+등록된 경로는 `verify agent`이며, 예전 최상위 표기인 `oma verify <agent-type>`은 `Unexpected argument`로 거부됩니다.
 
 **공통 검사 (모든 에이전트 타입):**
 - **범위 검사**: `.agents/results/plan-{sessionId}.json`의 태스크 범위를 읽고, `git diff`로 변경된 파일을 정의된 범위 패턴과 비교합니다. 에이전트에 할당된 범위 외의 파일이 수정되면 실패합니다.
@@ -1504,7 +1503,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate`는 `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout`, `--capture-stop duration:<seconds>|selector:<css>`를 받습니다. 데모는 `--capture`로 전달한 녹화본을 사용합니다. 기본값은 `--source file`이며, `--source web --url <url>`은 URL을 컨텍스트로 추가할 뿐입니다(CLI는 브라우저를 열거나 녹화하지 않습니다). `--polish`는 캡처를 `Demo` 컴포지션에 통과시키며, 개인정보는 이 컴포지션에서 마스킹됩니다. `--polish`가 없으면 출력 MP4는 마스킹되지 않은 원본 캡처입니다. `--visual stock`과 `--visual aigc`는 키가 설정되어 있을 때 Pexels와 Pixelle 프로바이더를 선택하며, 슬라이드 비주얼은 스크립트의 `visual.ref`가 기존 덱 디렉토리를 가리켜야 합니다. `--output-dir`는 실행 루트를 선택하고, `--allow-external-output`은 `$PWD` 밖의 경로를 허용하며, `--max-usd`는 비용 상한을 지정하고, `-y, --yes`는 비용 확인을 건너뛰고, `--seed`는 계획 입력을 안정화하고, `--timeout`은 비주얼·음악 프로바이더 호출마다 제한 시간을 두고, `--script`는 에이전트가 작성한 `script.json`을 주입하고, `--no-brief-in-manifest`는 텍스트 대신 brief 해시를 저장합니다. `--dry-run`은 계획 뒤 중지합니다. `--output text|json`은 CLI 봉투 형식을 정합니다.
+`generate`는 `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout`, `--capture-stop duration:<seconds>|selector:<css>`를 받습니다. 데모는 `--capture`로 전달한 녹화본을 사용합니다. 기본값은 `--source file`이며, `--source web --url <url>`은 URL을 컨텍스트로 추가할 뿐입니다(CLI는 브라우저를 열거나 녹화하지 않습니다). `--polish`는 캡처를 `Demo` 컴포지션에 통과시키며, 개인정보는 이 컴포지션에서 마스킹됩니다. `--polish`가 없으면 출력 MP4는 마스킹되지 않은 원본 캡처입니다. `--visual stock`은 키가 설정되어 있을 때 Pexels 프로바이더를 선택하며, 슬라이드 비주얼은 스크립트의 `visual.ref`가 기존 덱 디렉토리를 가리켜야 합니다. `--output-dir`는 실행 루트를 선택하고, `--allow-external-output`은 `$PWD` 밖의 경로를 허용하며, `--max-usd`는 비용 상한을 지정하고, `-y, --yes`는 비용 확인을 건너뛰고, `--seed`는 계획 입력을 안정화하고, `--timeout`은 비주얼·음악 프로바이더 호출마다 제한 시간을 두고, `--script`는 에이전트가 작성한 `script.json`을 주입하고, `--no-brief-in-manifest`는 텍스트 대신 brief 해시를 저장합니다. `--dry-run`은 계획 뒤 중지합니다. `--output text|json`은 CLI 봉투 형식을 정합니다.
 
 `doctor`는 캐시된 HyperFrames/MPT 도구 체인을 검사하며 `--install`, `--upgrade`, `--install-mpt`, `--install-strudel`을 받습니다. `provider list`는 프로바이더 가용성과 키 상태를 보고합니다. `compose`는 실행 컴포지션을 만들거나 새로 고치고 작성 계약을 보고하며, `render`는 lint와 렌더링을 실행하고 출력을 검사합니다. compositor, 컴포지션, 도구 체인 의존성이 없으면 오류입니다. 테스트 전용 `OMA_VIDEO_MOCK=1` 경로만 placeholder 모드이며, 일반 실행은 텍스트나 아주 작은 파일을 MP4로 대신하지 않습니다.
 

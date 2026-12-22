@@ -243,7 +243,7 @@ Slash command khởi động một workflow. Yêu cầu thông thường thì kh
 | `/video` | Biến một bản brief thành file MP4 hoàn chỉnh qua pipeline không bắt buộc có key |
 | `/work` | Workflow nhóm đa agent chuẩn: tải hoặc tạo kế hoạch, cho các chuyên gia chạy song song, xác minh task và chạy QA review (persistent) |
 
-`oma verify triggers` đánh giá bộ phát hiện trên một corpus 212 prompt tiếng Anh và tiếng Hàn đã gán nhãn. CI thất bại khi false-fire vượt 10% hoặc missed-fire vượt 20%. Lần đo gần nhất: **0% missed-fire, 0% false-fire**. Tài liệu đầy đủ: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+Một bài test đánh giá bộ phát hiện trên một corpus 212 prompt tiếng Anh và tiếng Hàn đã gán nhãn. CI thất bại khi false-fire vượt 10% hoặc missed-fire vượt 20%. Lần đo gần nhất: **0% missed-fire, 0% false-fire**. Tài liệu đầy đủ: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

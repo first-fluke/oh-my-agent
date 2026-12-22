@@ -8,7 +8,6 @@ import {
   AgentScriptProvider,
   type ScriptInjector,
 } from "./providers/script.js";
-import { PixelleVisualProvider } from "./providers/visual-aigc.js";
 import { OmaImageVisualProvider } from "./providers/visual-image.js";
 import { OmaSlideVisualProvider } from "./providers/visual-slide.js";
 import { PexelsVisualProvider } from "./providers/visual-stock.js";
@@ -91,7 +90,6 @@ export function defaultVideoRegistry(
     .register("visual", new OmaImageVisualProvider())
     .register("visual", new OmaSlideVisualProvider())
     .register("visual", new PexelsVisualProvider())
-    .register("visual", new PixelleVisualProvider())
     .register("caption", new TimedCaptionProvider())
     .register("capture", new GuidedCaptureProvider(options.cwd))
     .register("music", new StrudelMusicProvider())

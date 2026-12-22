@@ -18,10 +18,7 @@ export function registerVideoCommand(program: Command): void {
     .option("--aspect <aspect>", "Aspect: 9:16 | 16:9 | 1:1 | auto")
     .option("--locale <lang>", "Locale/language tag")
     .option("--captions <style>", "Captions: tiktok | lower-third | none")
-    .option(
-      "--visual <mode>",
-      "Visuals: auto | generate | stock | aigc | slide",
-    )
+    .option("--visual <mode>", "Visuals: auto | generate | stock | slide")
     .option("--voice <profile>", "Voice profile, or none")
     .option(
       "--music <mode>",

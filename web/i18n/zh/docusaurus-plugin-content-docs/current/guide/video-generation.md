@@ -130,7 +130,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`。 |
 | `--locale <lang>` | 旁白或字幕的语言标签。 |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none`（无需密钥的对齐）。 |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`。选择视觉供应商顺序，见[视觉链](#visual-chain)。 |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`。选择视觉供应商顺序，见[视觉链](#visual-chain)。 |
 | `--voice <profile>` | 旁白声音，或 `none`（默认值；省略后视频将静音，并使用估算的字幕时间）。 |
 | `--music <mode>` | `upbeat`、`calm`、`cinematic`、`lofi`、`piano` 或 `none`。 |
 | `--compositor <c>` | `hyperframes`（默认）\| `mpt`。 |
@@ -162,7 +162,6 @@ oma video provider list         # provider availability + key/fallback status
 | script | 通过 `--script <path>` 传入的智能体编写 `script.json`（由 `/video` 工作流写入） | 根据简述文本生成的确定性三场景骨架 |
 | voice | 配合 `--voice <profile>` 使用的 `oma-voice`（本地 Voicebox 或 VoiceStudio，由 `voice.backend` 选择） | 使用估算时间的静音视频（`--voice none`，默认值） |
 | visual | 默认生成 `oma-image` 静态图；当场景的 `visual.ref` 指向现有演示文稿目录时生成 `oma-slide` 帧；传入 `--visual stock` 且设置 `PEXELS_API_KEY` 时使用 Pexels 素材片段 | 占位素材 |
-| visual: `aigc` | 设置 `RUNNINGHUB_API_KEY` 且传入 `--visual aigc` 时选用；实时调用尚未接入，因此该供应商仍写入占位内容 | 占位素材 |
 | caption | 与 `timing.json` 对齐的 `.srt` 和 `.vtt`，使用脚本的语言 | 相同；尚未接入翻译到 `--locale` |
 | music | 运行 `oma video doctor --install-strudel` 后的 Strudel 背景音乐 | 无音乐轨道 |
 | capture | 你通过 `--capture <file>` 提供的录制文件 | 无：没有 `--capture` 时，demo 模式会打印录制说明并以退出码 3 退出 |
@@ -174,14 +173,13 @@ oma video provider list         # provider availability + key/fallback status
 
 | `--visual` | 模式 | 顺序 |
 |------------|------|-------|
-| `auto`（默认） | `shorts`、`demo` | `providers.visual.order`（默认 `oma-image`、`pexels`、`pixelle`） |
+| `auto`（默认） | `shorts`、`demo` | `providers.visual.order`（默认 `oma-image`、`pexels`） |
 | `auto`（默认） | `explainer` | `oma-slide`、`oma-image`，随后 `providers.visual.order` |
 | `generate` | 任意 | `oma-image` |
 | `slide` | 任意 | `oma-slide`、`oma-image` |
 | `stock` | 任意 | `pexels`、`oma-image` |
-| `aigc` | 任意 | `pixelle`、`oma-image` |
 
-- 只有当某个供应商不可用或抛出异常时，链条才会继续向后推进。`oma-image` 和 `oma-slide` 始终可用，并且会写入占位内容而不是抛出异常，因此排在它们之后的供应商不会被触发。在默认顺序下，`oma-image` 会接管所有场景：使用 Pexels 需要传入 `--visual stock` 并配置 `PEXELS_API_KEY`，使用 Pixelle 需要传入 `--visual aigc` 并配置 `RUNNINGHUB_API_KEY`。
+- 只有当某个供应商不可用或抛出异常时，链条才会继续向后推进。`oma-image` 和 `oma-slide` 始终可用，并且会写入占位内容而不是抛出异常，因此排在它们之后的供应商不会被触发。在默认顺序下，`oma-image` 会接管所有场景：使用 Pexels 需要传入 `--visual stock` 并配置 `PEXELS_API_KEY`。
 - 只有当 `script.json` 中场景的 `visual.ref` 是现有演示文稿目录的路径时，`oma-slide` 才会导出对应帧；它不会自动生成演示文稿。导出的第一帧将成为该场景视觉画面，因此请为每个幻灯片场景准备独立的单页演示文稿目录。它处理的其他场景都会得到占位内容，这包括在 `--visual auto` 下没有对应演示文稿的 explainer 场景。请先用 `oma-slide` 构建演示文稿，或传入 `--visual generate` 生成 `oma-image` 静态图。
 - 占位内容会作为该场景的回退路径记录在 `warnings` 中。
 
@@ -201,7 +199,7 @@ oma video provider list         # provider availability + key/fallback status
 oma video doctor
 ```
 
-它会报告 `node`、`chromium`、`ffmpeg`、`ffprobe`、`hyperframes-toolchain`、`hyperframes-skills`、`pretendard-font`、`mpt-project`、`strudel`、`voicebox`、`voicestudio`、`oma-image`、`pixelle` 和 `cap` 的状态，并为缺失项打印安装提示。运行 `oma video doctor --output json` 可获取权威列表。基线要求 Node.js 22+、HyperFrames 工具链及其 Chrome 浏览器、FFmpeg/FFprobe 和 `oma-image`。要得到真实 MP4，还需要编写好的 HTML。
+它会报告 `node`、`chromium`、`ffmpeg`、`ffprobe`、`hyperframes-toolchain`、`hyperframes-skills`、`pretendard-font`、`mpt-project`、`strudel`、`voicebox`、`voicestudio`、`oma-image` 和 `cap` 的状态，并为缺失项打印安装提示。运行 `oma video doctor --output json` 可获取权威列表。基线要求 Node.js 22+、HyperFrames 工具链及其 Chrome 浏览器、FFmpeg/FFprobe 和 `oma-image`。要得到真实 MP4，还需要编写好的 HTML。
 
 使用安装标志配置工具链：
 

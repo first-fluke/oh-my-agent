@@ -67,7 +67,7 @@ describe("oma verify judge", () => {
     return started.runId;
   };
 
-  it("is registered beside verify agent and verify triggers", () => {
+  it("is registered beside verify agent", () => {
     const program = new Command("oma").exitOverride();
     registerVerify(program);
     const surface = createCommandSurface(program);

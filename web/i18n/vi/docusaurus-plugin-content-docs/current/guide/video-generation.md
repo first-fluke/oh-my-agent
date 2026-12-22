@@ -131,7 +131,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | Language tag của narration/caption. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (alignment không cần key). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. Chọn thứ tự visual provider; xem [Visual chain](#visual-chain). |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Chọn thứ tự visual provider; xem [Visual chain](#visual-chain). |
 | `--voice <profile>` | Narration voice hoặc `none` (mặc định; bỏ qua để video silent với caption timing ước tính). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` hoặc `none`. |
 | `--compositor <c>` | `hyperframes` (mặc định) \| `mpt`. |
@@ -163,7 +163,6 @@ Provider stage resolve tới **real branch** và, khi stage hỗ trợ, **determ
 | script | `script.json` do agent author, truyền bằng `--script <path>` (workflow `/video` ghi file này) | skeleton ba scene deterministic từ nội dung brief |
 | voice | `oma-voice` (Voicebox hoặc VoiceStudio, local; chọn bằng `voice.backend`) với `--voice <profile>` | video silent với timing ước tính (`--voice none`, mặc định) |
 | visual | mặc định dùng ảnh tĩnh `oma-image`; frame `oma-slide` cho scene có `visual.ref` là thư mục deck sẵn có; stock clip Pexels với `--visual stock` khi đặt `PEXELS_API_KEY` | placeholder asset |
-| visual: `aigc` | được chọn với `--visual aigc` khi đặt `RUNNINGHUB_API_KEY`; lời gọi thực tế chưa được nối, nên provider vẫn ghi placeholder | placeholder asset |
 | caption | `.srt` và `.vtt` căn theo `timing.json`, bằng ngôn ngữ của script | như cũ; việc dịch sang `--locale` chưa được nối |
 | music | nhạc nền Strudel sau `oma video doctor --install-strudel` | không có music track |
 | capture | recording bạn cung cấp bằng `--capture <file>` | không có: thiếu `--capture`, demo mode in hướng dẫn ghi hình và thoát với code 3 |
@@ -175,14 +174,13 @@ Provider stage resolve tới **real branch** và, khi stage hỗ trợ, **determ
 
 | `--visual` | Mode | Thứ tự |
 |------------|------|--------|
-| `auto` (mặc định) | `shorts`, `demo` | `providers.visual.order` (mặc định `oma-image`, `pexels`, `pixelle`) |
+| `auto` (mặc định) | `shorts`, `demo` | `providers.visual.order` (mặc định `oma-image`, `pexels`) |
 | `auto` (mặc định) | `explainer` | `oma-slide`, `oma-image`, sau đó `providers.visual.order` |
 | `generate` | bất kỳ | `oma-image` |
 | `slide` | bất kỳ | `oma-slide`, `oma-image` |
 | `stock` | bất kỳ | `pexels`, `oma-image` |
-| `aigc` | bất kỳ | `pixelle`, `oma-image` |
 
-- Chuỗi chỉ đi tiếp qua một provider khi provider đó không khả dụng hoặc báo lỗi. `oma-image` và `oma-slide` luôn khả dụng và ghi placeholder thay vì ném lỗi, nên không provider nào đứng sau chúng được chạm tới. Với thứ tự mặc định, `oma-image` do đó đảm nhận mọi scene: Pexels cần `--visual stock` kèm `PEXELS_API_KEY`, và Pixelle cần `--visual aigc` kèm `RUNNINGHUB_API_KEY`.
+- Chuỗi chỉ đi tiếp qua một provider khi provider đó không khả dụng hoặc báo lỗi. `oma-image` và `oma-slide` luôn khả dụng và ghi placeholder thay vì ném lỗi, nên không provider nào đứng sau chúng được chạm tới. Với thứ tự mặc định, `oma-image` do đó đảm nhận mọi scene: Pexels cần `--visual stock` kèm `PEXELS_API_KEY`.
 - `oma-slide` chỉ xuất một frame cho scene có `visual.ref` trong `script.json` trỏ tới đường dẫn của thư mục deck sẵn có; nó không tạo deck mới. Frame đầu tiên được xuất trở thành visual của scene, vì vậy hãy cấp cho mỗi scene slide một deck một slide riêng. Mọi scene khác mà nó xử lý sẽ nhận placeholder, bao gồm từng scene explainer không có deck dưới `--visual auto`. Hãy dựng deck bằng `oma-slide` trước, hoặc truyền `--visual generate` để dùng ảnh tĩnh `oma-image`.
 - Placeholder được ghi vào `warnings` như một đường dẫn fallback cho scene đó.
 
@@ -202,7 +200,7 @@ Heavy toolchain (`node_modules` của project HyperFrames được quản lý, P
 oma video doctor
 ```
 
-Nó báo cáo `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle` và `cap`, đồng thời in install hint cho thứ còn thiếu. Chạy `oma video doctor --output json` để xem danh sách chính thức. Baseline yêu cầu Node.js 22+, HyperFrames toolchain cùng Chrome browser của nó, FFmpeg/FFprobe và `oma-image`. MP4 thật còn cần HTML đã được author.
+Nó báo cáo `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image` và `cap`, đồng thời in install hint cho thứ còn thiếu. Chạy `oma video doctor --output json` để xem danh sách chính thức. Baseline yêu cầu Node.js 22+, HyperFrames toolchain cùng Chrome browser của nó, FFmpeg/FFprobe và `oma-image`. MP4 thật còn cần HTML đã được author.
 
 Dùng install flag để provision toolchain:
 

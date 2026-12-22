@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectAll } from "./triggers-detect.js";
+import { detectAll } from "../../test/trigger-detection.js";
 
 describe("visual design workflow routing", () => {
   it.each([

@@ -860,7 +860,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 **Règles fondamentales :**
 - orienter le travail sur des clips existants vers la référence de traitement média avant de choisir le mode de création ou le fournisseur ; ces opérations utilisent les outils installés, pas un nouveau mode de génération du CLI ;
-- la configuration des fournisseurs est facultative pour les fallbacks d’assets pris en charge. Les fournisseurs stock et AIGC (Pexels, Pixelle) ne sont sollicités qu’avec `--visual stock` ou `--visual aigc` et leur clé d’environnement ; sinon, les visuels sont des images fixes `oma-image` sans clé. Une panne du compositeur n’est jamais remplacée par une vidéo de fallback ;
+- la configuration des fournisseurs est facultative pour les fallbacks d’assets pris en charge. Le fournisseur stock (Pexels) n’est sollicité qu’avec `--visual stock` et sa clé d’environnement ; sinon, les visuels sont des images fixes `oma-image` sans clé. Une panne du compositeur n’est jamais remplacée par une vidéo de fallback ;
 - une frame `oma-slide` n’est utilisée que pour une scène dont `visual.ref` est un répertoire de deck existant ; le fournisseur ne génère pas de deck, et une scène de slide qui n’en a pas affiche un placeholder ;
 - la création applique la garde de coût à ≥ `$0.20` (`--yes`/`OMA_VIDEO_YES=1` pour un travail payant déjà autorisé) et des limites de 180 s de durée / 40 scènes ; ces réglages se trouvent sous `video:` dans `.agents/oma-config.yaml` ;
 - les entrées du rendu sont enregistrées dans `render-spec.json`, les assets, le seed et le Pretendard embarqué ; `OMA_VIDEO_MOCK=1` est un harnais de test pour les fixtures golden, pas un livrable utilisateur ;

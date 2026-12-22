@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { loadTriggerCorpus } from "./triggers-corpus.js";
-import { detectAll } from "./triggers-detect.js";
+import { detectAll, loadTriggerCorpus } from "../../test/trigger-detection.js";
 
 describe("security workflow routing", () => {
   it("keeps /security out of the keyword corpus", () => {
