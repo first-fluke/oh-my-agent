@@ -216,7 +216,7 @@ describe("migration 011 — unify-workflow-skills", () => {
     seedSkillDir(root, "codex", "legacy-workflow", skillContent);
     // Intentionally do NOT create .agents/skills/legacy-workflow/
 
-    migrateUnifyWorkflowSkills.up(root);
+    expect(migrateUnifyWorkflowSkills.up(root)).toEqual([]);
 
     const vendorSkillPath = join(root, ".codex", "skills", "legacy-workflow");
 
@@ -265,6 +265,19 @@ describe("migration 011 — unify-workflow-skills", () => {
           a.includes(".qwen/skills/orchestrate") && a.includes("symlinked"),
       ),
     ).toBe(false);
+  });
+
+  // Regression: the skip was returned as an action, and one action makes every
+  // `oma update` download and copy the whole release again.
+  it("reports no action for a link the user pointed elsewhere", () => {
+    const vendorSkillsDir = join(root, ".claude", "skills");
+    const own = join(root, "my-skills", "mine");
+    mkdirSync(vendorSkillsDir, { recursive: true });
+    mkdirSync(own, { recursive: true });
+    symlinkSync(own, join(vendorSkillsDir, "mine"), "junction");
+
+    expect(migrateUnifyWorkflowSkills.up(root)).toEqual([]);
+    expect(realpath(join(vendorSkillsDir, "mine"))).toBe(realpath(own));
   });
 
   // -------------------------------------------------------------------------
