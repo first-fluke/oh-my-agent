@@ -58,7 +58,9 @@ import { standaloneHookSources } from "../../platform/hooks-composer/standalone-
 import { safeGetInstallMode } from "../../platform/install-context.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
+import { safeReadJson } from "../../utils/safe-json.js";
 import { safeWriteFile, safeWriteJson } from "../../utils/safe-write.js";
+import { isRecord } from "../../utils/type-guards.js";
 
 /**
  * agy `settings.json` allowlist — the ONLY top-level keys agy persists in
@@ -245,18 +247,6 @@ function isOmaHookName(name: string): boolean {
   return name.startsWith("oma-");
 }
 
-function readJsonRecord(path: string): Record<string, unknown> | null {
-  try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8"));
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * Merge the regenerated oma hook entries into an existing agy hooks.json.
  * User-registered hooks (any name without the `oma-` prefix — e.g. ones added
@@ -352,7 +342,7 @@ export function refreshProjectAgyHooks(
   const hooksJsonPath = join(projectRoot, PROJECT_HOOKS_JSON);
   if (!existsSync(hooksJsonPath)) return undefined;
   if (!existsSync(join(projectRoot, PROJECT_CORE_HOOKS))) return undefined;
-  const existing = readJsonRecord(hooksJsonPath);
+  const existing = safeReadJson(hooksJsonPath, isRecord);
   if (!existing || !Object.keys(existing).some(isOmaHookName)) return undefined;
 
   const next = mergeAgyHooksDoc(
@@ -367,9 +357,7 @@ export function refreshProjectAgyHooks(
 interface AgyInstallResult {
   installed: boolean;
   reason?: string;
-  settingsPath?: string;
   hooksJsonPath?: string;
-  hooksDir?: string;
 }
 
 export interface AntigravityHudOptions {
@@ -455,7 +443,6 @@ export function installAntigravityHud(
       installed: false,
       reason: `could not parse ${settingsPath}; left it unchanged`,
       hooksJsonPath: writtenHooksJson,
-      hooksDir,
     };
   }
   const settings: AgySettings = parsedSettings;
@@ -494,7 +481,7 @@ export function installAntigravityHud(
   // and executes the hook from this file). Remove it ONLY when it contains
   // nothing but oma's earlier (incorrect) install artifacts.
   if (existsSync(staleHooksJson)) {
-    const parsed = readJsonRecord(staleHooksJson);
+    const parsed = safeReadJson(staleHooksJson, isRecord);
     const onlyOmaEntries =
       parsed !== null && Object.keys(parsed).every(isOmaHookName);
     if (onlyOmaEntries) {
@@ -508,8 +495,6 @@ export function installAntigravityHud(
 
   return {
     installed: true,
-    settingsPath,
     hooksJsonPath: writtenHooksJson,
-    hooksDir,
   };
 }
