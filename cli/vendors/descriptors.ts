@@ -14,8 +14,6 @@ export interface CodeIntelligenceGrant {
 export interface VendorDescriptor {
   /** Frontmatter the host accepts in an agent file. Absent: anything. */
   frontmatter?: readonly string[];
-  /** Host names of the abstract tools in a hand-written agent file. */
-  toolMapping?: Readonly<Record<string, string>>;
   /**
    * The host's variant inherits the session model, but a pinned preset still
    * routes each role to its own model.
@@ -60,14 +58,6 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         "memory",
         "permissionMode",
       ],
-      toolMapping: {
-        read: "Read",
-        write: "Write",
-        edit: "Edit",
-        bash: "Bash",
-        grep: "Grep",
-        glob: "Glob",
-      },
       codeIntelligenceGrant: (server) => ({ tools: [`mcp__${server}__*`] }),
       subagents:
         "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
@@ -79,14 +69,6 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
     },
     cursor: {
-      toolMapping: {
-        read: "read_file",
-        write: "write_file",
-        edit: "replace",
-        bash: "run_shell_command",
-        grep: "grep_search",
-        glob: "glob",
-      },
       subagents: "`@agent-name` (defined in `.cursor/agents/`)",
     },
     qoder: {
@@ -102,14 +84,6 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         "approvalMode",
         "maxTurns",
       ],
-      toolMapping: {
-        read: "read_file",
-        write: "write_file",
-        edit: "edit",
-        bash: "run_shell_command",
-        grep: "grep_search",
-        glob: "glob",
-      },
       presetPinnedInherit: true,
       builtInVariant: {
         vendor: "qwen",
@@ -143,17 +117,7 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
     opencode: {
       frontmatter: OPENCODE_FRONTMATTER,
     },
-    grok: {
-      toolMapping: {
-        read: "read_file",
-        write: "write_file",
-        edit: "search_replace",
-        bash: "run_terminal_cmd",
-        grep: "grep",
-        glob: "list_dir",
-        ask: "ask_user",
-      },
-    },
+    grok: {},
     kiro: {
       codeIntelligenceGrant: (server) => ({
         tools: [`@${server}`],
@@ -181,14 +145,6 @@ export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
         "metadata",
         "target",
       ],
-      toolMapping: {
-        read: "read",
-        write: "edit",
-        edit: "edit",
-        bash: "execute",
-        grep: "search",
-        glob: "search",
-      },
       builtInVariant: {
         vendor: "copilot",
         destDir: ".github/agents",

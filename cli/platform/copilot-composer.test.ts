@@ -129,7 +129,7 @@ describe("Copilot native projection", () => {
   });
 
   it.each([
-    { tools: ["read", "bash"], expected: ["read", "execute"] },
+    { tools: ["read", "bash"], expected: ["read", "bash"] },
     { tools: [], expected: [] },
   ])(
     "preserves explicit tool and instruction overrides: $tools",
