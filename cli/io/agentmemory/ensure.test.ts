@@ -472,12 +472,27 @@ describe("ensureAgentMemory", () => {
     );
   });
 
-  it("fails when health does not become ready before the deadline", async () => {
+  it("uses a longer default health timeout on Windows", async () => {
+    const deps = dependencies();
+    deps.status.mockReset().mockResolvedValue(deps.unreachable);
+    await expect(
+      ensureAgentMemory({ homeDir, env: {}, platform: "win32" }, deps),
+    ).resolves.toMatchObject({ state: "degraded", started: true });
+    expect(deps.now()).toBe(60_000);
+  });
+
+  it("warns and degrades when health does not become ready before the deadline", async () => {
     const deps = dependencies();
     deps.status.mockReset().mockResolvedValue(deps.unreachable);
     await expect(
       ensureAgentMemory({ homeDir, env: {}, healthTimeoutMs: 25 }, deps),
-    ).rejects.toThrow("did not become ready: not running");
+    ).resolves.toMatchObject({
+      state: "degraded",
+      endpoint: "http://127.0.0.1:3111",
+      started: true,
+      reason: "not running",
+      warning: expect.stringContaining("oma memory setup --start"),
+    });
     expect(deps.now()).toBe(25);
     expect(deps.sleep).toHaveBeenCalledOnce();
   });

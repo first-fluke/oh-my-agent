@@ -139,6 +139,8 @@ export interface MemorySetupOptions {
   platform?: NodeJS.Platform;
   installer?: AgentMemoryInstaller;
   serviceRunner?: MemoryServiceCommandRunner;
+  healthTimeoutMs?: number;
+  daemonController?: typeof import("../io/agentmemory/daemon.js").controlAgentMemoryDaemon;
 }
 
 export interface MemoryServiceOptions {

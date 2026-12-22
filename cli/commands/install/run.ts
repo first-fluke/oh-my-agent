@@ -379,11 +379,19 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
         if (loadProviders(installRoot).semantic_memory === "agentmemory") {
           spinner.start("Preparing shared memory...");
-          spinner.stop(
-            await prepareSharedMemory(installRoot, (message) =>
-              spinner.message(message),
-            ),
-          );
+          try {
+            spinner.stop(
+              await prepareSharedMemory(installRoot, (message) =>
+                spinner.message(message),
+              ),
+            );
+          } catch (error) {
+            const reason = error instanceof Error ? error.message : String(error);
+            spinner.stop("Shared memory setup failed");
+            p.log.warn(
+              `Shared memory setup failed: ${reason}\nOMA install/update completed; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+            );
+          }
         }
 
         // Reconcile all vendor adaptations via the link kernel. agy HUD,

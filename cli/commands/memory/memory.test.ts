@@ -116,6 +116,37 @@ describe("memory commands", () => {
     });
   });
 
+  it("fails loudly when setup --start cannot reach AgentMemory", async () => {
+    const fetchMock = vi.fn().mockRejectedValue(new Error("connect ECONNREFUSED"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(
+        setupAgentMemory({
+          homeDir: projectDir,
+          env: { AGENTMEMORY_URL: "http://127.0.0.1:9" },
+          start: true,
+          healthTimeoutMs: 0,
+          platform: "linux",
+          daemonController: async () => ({
+            action: "start",
+            homeDir: projectDir,
+            pidPath: join(projectDir, ".agentmemory", "daemon.pid"),
+            ownedProcessRunning: false,
+            endpoint: "http://127.0.0.1:9",
+            status: {
+              provider: "agentmemory",
+              reachable: false,
+              reason: "not running",
+            },
+            dryRun: false,
+          }),
+        }),
+      ).rejects.toThrow(/AgentMemory did not become ready/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("installs AgentMemory only when setup install is requested", async () => {
     let installCount = 0;
     const serviceCommands: string[] = [];

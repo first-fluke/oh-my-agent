@@ -112,7 +112,8 @@ export async function setupAgentMemory(
   }
 
   if (args.start) {
-    daemon = await controlAgentMemoryDaemon({
+    const startDaemon = args.daemonController ?? controlAgentMemoryDaemon;
+    daemon = await startDaemon({
       action: "start",
       homeDir,
       env: args.env,
@@ -128,7 +129,19 @@ export async function setupAgentMemory(
     env: args.env,
     homeDir,
   });
-  const status = await provider.status();
+  let status = await provider.status();
+  if (args.start && !args.dryRun && !status.reachable) {
+    const deadline = Date.now() + (args.healthTimeoutMs ?? ((args.platform ?? process.platform) === "win32" ? 60_000 : 15_000));
+    while (Date.now() < deadline && !status.reachable) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      status = await provider.status();
+    }
+  }
+  if (args.start && !args.dryRun && !status.reachable) {
+    throw new Error(
+      `AgentMemory did not become ready: ${status.reason ?? "health check failed"}. Run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+    );
+  }
 
   return {
     homeDir,

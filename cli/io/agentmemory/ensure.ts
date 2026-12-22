@@ -40,11 +40,13 @@ export interface EnsureAgentMemoryOptions {
 }
 
 export interface EnsureAgentMemoryResult {
-  state: "ready" | "disabled";
+  state: "ready" | "disabled" | "degraded";
   endpoint?: string;
   installed: boolean;
   started: boolean;
   reused: boolean;
+  reason?: string;
+  warning?: string;
 }
 
 interface EnsureContext {
@@ -207,6 +209,9 @@ async function ensureConfiguredAgentMemory(
     platform,
     env: { ...env, AGENTMEMORY_URL: endpoint },
   };
+  // Windows scheduled-task startup and first-run engine init can exceed 15s.
+  const healthTimeoutMs =
+    options.healthTimeoutMs ?? (platform === "win32" ? 60_000 : 15_000);
   // Quiet the engine log for the instance OMA manages (see engine-config.ts).
   // Best effort; a running engine picks it up on its next start.
   if (managed) deps.seedEngineLogLevel({ homeDir, env, platform });
@@ -301,8 +306,8 @@ async function ensureConfiguredAgentMemory(
       );
     }
   }
-  const deadline = deps.now() + (options.healthTimeoutMs ?? 15_000);
-  let status: MemoryProviderStatus;
+  const deadline = deps.now() + healthTimeoutMs;
+  let status: MemoryProviderStatus | undefined;
   do {
     status = await deps.status(context);
     if (status.reachable) {
@@ -318,7 +323,14 @@ async function ensureConfiguredAgentMemory(
     if (remaining <= 0) break;
     await deps.sleep(Math.min(250, remaining));
   } while (deps.now() <= deadline);
-  throw new Error(
-    `AgentMemory did not become ready: ${status.reason ?? "health check timed out"}. Run oma memory status and oma memory setup --start to diagnose and retry.`,
-  );
+  const reason = status?.reason ?? "health check timed out";
+  return {
+    state: "degraded",
+    endpoint,
+    installed,
+    started: true,
+    reused: false,
+    reason,
+    warning: `AgentMemory was installed but is not ready yet (${reason}). OMA install/update completed; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+  };
 }

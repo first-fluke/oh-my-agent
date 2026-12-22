@@ -51,9 +51,9 @@ export async function prepareSharedMemory(
 ): Promise<string | undefined> {
   if (loadProviders(installRoot).semantic_memory !== "agentmemory") return;
   const memory = await ensureAgentMemory({ onProgress });
-  return memory.state === "disabled"
-    ? "Shared memory disabled by OMA_NO_AGENTMEMORY."
-    : "Shared memory ready.";
+  if (memory.state === "disabled") return "Shared memory disabled by OMA_NO_AGENTMEMORY.";
+  if (memory.state === "degraded") return memory.warning;
+  return "Shared memory ready.";
 }
 
 /** Register the project in Gortex. `ready` is false when the user must act. */

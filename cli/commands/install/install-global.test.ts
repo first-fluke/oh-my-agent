@@ -585,28 +585,30 @@ describe("install --global: _install.json schema and meta", () => {
     },
   );
 
-  it("fails before linking and releases the lock when shared memory is unavailable", async () => {
+  it("warns but completes install when shared memory setup fails", async () => {
     const release = vi.fn();
     miscState.acquireLock.mockReturnValue({ ok: true, release });
     memoryState.ensureAgentMemory.mockRejectedValueOnce(
       new Error("memory health check failed"),
     );
-    vi.spyOn(process, "exit").mockImplementation(((code: number) => {
-      throw new Error(`__EXIT__${code}`);
-    }) as never);
 
-    await expect(install({ yes: true })).rejects.toThrow("__EXIT__1");
+    await install({ yes: true });
 
-    expect(promptState.log.error).toHaveBeenCalledWith(
-      "memory health check failed",
+    expect(promptState.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "Shared memory setup failed: memory health check failed",
+      ),
     );
-    expect(promptState.outro).not.toHaveBeenCalled();
-    expect(link).not.toHaveBeenCalled();
+    expect(promptState.log.warn).toHaveBeenCalledWith(
+      expect.stringContaining("oma memory setup --start"),
+    );
+    expect(promptState.outro).toHaveBeenCalledWith("Done!");
+    expect(link).toHaveBeenCalled();
     expect(release).toHaveBeenCalledOnce();
     const modeStampCalls = (
       miscState.saveLocalVersion.mock.calls as unknown[][]
     ).filter((args) => args.length === 3);
-    expect(modeStampCalls).toHaveLength(0);
+    expect(modeStampCalls).toHaveLength(1);
   });
 
   it("saves alternative providers before linking and skips all Serena setup", async () => {

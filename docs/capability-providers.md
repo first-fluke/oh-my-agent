@@ -307,13 +307,17 @@ OMA does not silently activate Serena as a second provider.
 `oma install` and `oma update` prepare AgentMemory when it is the selected memory
 provider. They reuse a healthy endpoint. For the managed local endpoint, they
 install a missing package and service, start the service, and wait for a health
-check before reporting success. A failed installation, service activation, or
-readiness check stops the command with a repair instruction.
+check before reporting success. On Windows, OMA waits longer for the scheduled
+service to start and for first-run engine initialization. If a managed local
+endpoint is still not ready, OMA completes the install/update, records a warning,
+and tells you to run `oma memory status` and `oma memory setup --start`.
 
 An explicitly configured endpoint, including `AGENTMEMORY_URL`, is checked in
 place. OMA does not overwrite it or substitute a local daemon if it is unavailable.
-Selecting Honcho or `none`, or setting `OMA_NO_AGENTMEMORY=1`, skips automatic
-AgentMemory setup. Saved provider choices are retained during update.
+The explicit `oma memory setup --start` command is still strict: it fails when the
+started service does not become reachable. Selecting Honcho or `none`, or setting
+`OMA_NO_AGENTMEMORY=1`, skips automatic AgentMemory setup. Saved provider choices
+are retained during update.
 
 One AgentMemory service can serve multiple projects and profiles. OMA uses
 `project: oma:<profile>:<hash>`, where the hash identifies the canonical absolute
