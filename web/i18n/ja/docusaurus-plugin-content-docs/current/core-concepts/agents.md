@@ -585,7 +585,7 @@ flowchart TD
 
 ### oma-recap
 
-**ドメイン：** 複数の AI ツール（Claude、Codex、Gemini、Antigravity、Qwen、Cursor、Grok）の会話履歴分析とテーマ別の日次/期間作業サマリー。
+**ドメイン：** 複数の AI ツール（Claude、Codex、Antigravity、Qwen、Cursor、Grok）の会話履歴分析とテーマ別の日次/期間作業サマリー。
 
 **使用すべき場合：** 1日または期間の作業活動の要約、複数のAIツールにまたがる作業の流れの把握、セッション間のツール切り替えパターンの分析、デイリースタンドアップ／週次レトロ／作業ログの準備。
 

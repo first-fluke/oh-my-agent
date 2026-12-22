@@ -35,10 +35,10 @@ describe("buildGraphData", () => {
   it("assigns primaryTool from most-used tool per project", () => {
     const { nodes } = buildGraphData([
       entry({ timestamp: 1000, project: "proj", tool: "claude" }),
-      entry({ timestamp: 2000, project: "proj", tool: "gemini" }),
-      entry({ timestamp: 3000, project: "proj", tool: "gemini" }),
+      entry({ timestamp: 2000, project: "proj", tool: "qwen" }),
+      entry({ timestamp: 3000, project: "proj", tool: "qwen" }),
     ]);
-    expect(nodes[0]?.primaryTool).toBe("gemini");
+    expect(nodes[0]?.primaryTool).toBe("qwen");
   });
 
   it("creates edges between projects used within 30min", () => {

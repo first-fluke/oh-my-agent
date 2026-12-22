@@ -139,16 +139,8 @@ export interface McpHttpStdioBridgeOptions {
    */
   mcpUrl?: string;
   handshake?: HandshakeCache;
-  /** Verify the server is reachable before attaching stdio. */
-  probeReachability?: boolean;
-  /** Timeout for the reachability probe in milliseconds. */
-  probeTimeoutMs?: number;
   /** Deadline for an MCP initialize response. */
   initializeTimeoutMs?: number;
-  /** Log message printed to stderr when a probed server is reachable. */
-  connectedMessage?: string;
-  /** Error message thrown when a probed server is unreachable. */
-  unreachableMessage?: string;
   /** Hook invoked right before process.exit(0) during graceful cleanup. */
   onCleanup?: () => void;
   /**
@@ -156,8 +148,7 @@ export interface McpHttpStdioBridgeOptions {
    * refused, socket reset, a response cut mid-flight). Returning a URL moves
    * the transport to it and re-initialises the MCP session, so the host's next
    * call works without a manual reconnect; returning null means the target
-   * could not be brought back. Omitted for caller-managed endpoints, which the
-   * caller owns.
+   * could not be brought back.
    */
   recoverTarget?: (error: Error) => Promise<string | null>;
   /** Called when a recovery attempt could not bring a target back. */
@@ -186,7 +177,6 @@ export async function runMcpHttpStdioBridge(
   }
   // Reassigned when recovery moves the transport to a new endpoint.
   let httpModule = url.protocol === "https:" ? https : http;
-  const probeTimeoutMs = options.probeTimeoutMs ?? 2000;
 
   let isShuttingDown = false;
   /** True while an endpoint is being re-resolved; host messages queue. */
@@ -204,41 +194,6 @@ export async function runMcpHttpStdioBridge(
   let serverStream: ClientRequest | undefined;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const activePosts = new Set<(error?: Error) => void>();
-
-  async function checkServer(): Promise<boolean> {
-    const probeTargets = [url];
-    if (url.hostname === "localhost") {
-      const fallback = new URL(url);
-      fallback.hostname = "127.0.0.1";
-      probeTargets.push(fallback);
-    }
-
-    for (const target of probeTargets) {
-      const isReachable = await new Promise<boolean>((resolve) => {
-        let req: ClientRequest | undefined;
-        req = httpModule.get(target.href, (_res) => {
-          resolve(true);
-          req?.destroy();
-        });
-
-        req.setTimeout(probeTimeoutMs, () => {
-          req?.destroy();
-          resolve(false);
-        });
-
-        req.on("error", () => {
-          resolve(false);
-        });
-      });
-
-      if (isReachable) {
-        url = target;
-        return true;
-      }
-    }
-
-    return false;
-  }
 
   function sessionHeaders(): Record<string, string> {
     return {
@@ -371,19 +326,6 @@ export async function runMcpHttpStdioBridge(
       reconnect(`Server stream connection error: ${err.message}`, err),
     );
     req.end();
-  }
-
-  if (options.probeReachability) {
-    // A failed caller-managed endpoint must not silently launch a local stack.
-    if (!(await checkServer())) {
-      throw new Error(
-        options.unreachableMessage ??
-          `No MCP server reachable at ${options.mcpUrl}. Retry the MCP connection when the server is available.`,
-      );
-    }
-    if (options.connectedMessage) {
-      console.error(options.connectedMessage);
-    }
   }
 
   let stdinBuffer = "";

@@ -12,6 +12,16 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it, vi } from "vitest";
 
+const job = (id: string, prompt: string) => ({
+  id,
+  prompt,
+  cron: "0 9 * * *",
+  agentId: "backend",
+  workspace: "/project",
+  osBackend: "crontab",
+  osJobLabel: `dev.oma.${id}`,
+});
+
 it("preserves both a newly registered job and a concurrent last-run update", async () => {
   const home = mkdtempSync(join(tmpdir(), "oma-schedule-concurrent-"));
   const directory = join(home, ".oma", "schedule");
@@ -21,7 +31,7 @@ it("preserves both a newly registered job and a concurrent last-run update", asy
     target,
     JSON.stringify({
       version: 1,
-      jobs: [{ id: "existing-job", prompt: "original" }],
+      jobs: [job("existing-job", "original")],
     }),
   );
   const worker = fileURLToPath(
@@ -63,8 +73,8 @@ it("preserves both a newly registered job and a concurrent last-run update", asy
     await Promise.all(pending);
     const result = JSON.parse(readFileSync(target, "utf-8"));
     expect(result.jobs).toEqual([
-      { id: "existing-job", prompt: "updated" },
-      { id: "new-job", prompt: "new" },
+      job("existing-job", "updated"),
+      job("new-job", "new"),
     ]);
   } finally {
     for (const child of children)

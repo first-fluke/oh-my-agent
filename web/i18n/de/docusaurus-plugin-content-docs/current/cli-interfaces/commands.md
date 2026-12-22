@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Zeitfenster: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Bestimmtes Datum (`YYYY-MM-DD`); hat Vorrang vor `--window` | |
-| `--tool <tools>` | Filter durch Kommas getrennt: `grok,claude,codex,gemini,qwen,cursor,antigravity` | alle |
+| `--tool <tools>` | Filter durch Kommas getrennt: `grok,claude,codex,qwen,cursor,antigravity` | alle |
 | `--top <n>` | Die N wichtigsten Projekte oder Themen anzeigen | |
 | `--sort <metric>` | Nach `count` oder `duration` sortieren | `count` |
 | `--mermaid` | Als Mermaid-Gantt-Diagramm ausgeben | |
@@ -981,14 +981,8 @@ oma auth status --json
 MCP-stdio an einen gemeinsamen Serena-Server pro Projekt weiterleiten.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Argumente:**
-
-| Argument | Erforderlich | Beschreibung |
-|:---------|:---------|:-----------|
-| `url` | Nein | Mit einem vom Aufrufer verwalteten Endpunkt verbinden, statt einen gemeinsamen Daemon aufzulösen. `OMA_BRIDGE_URL` hat dieselbe Wirkung. |
 
 **Optionen:**
 
@@ -2001,7 +1995,6 @@ Für Probleme mit Installation, Vendors, Hooks und Zeitplänen siehe den Leitfad
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Auf `json` setzen, um JSON zur Standardausgabe zu machen; ein explizites `--output text` hat Vorrang | Befehle, die die gemeinsamen Optionen `--json` / `--output` verwenden |
 | `MEMORIES_DIR` | Pfad zum Memory-Verzeichnis überschreiben | `agent status` |
-| `OMA_BRIDGE_URL` | `oma bridge` wie mit dem Argument `url` mit einem vom Aufrufer verwalteten Serena-Endpunkt verbinden | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Das von `oma goal set --gate` gesetzte Stop-Gate-Budget von 25 Sekunden verringern | Stop-Hook des persistenten Modus |
 
 `oma skill eval` hat keine Umgebungsüberschreibung für seinen Modus; nur `--live` macht einen Lauf zu einem Live-Lauf.
@@ -2021,6 +2014,8 @@ Für Probleme mit Installation, Vendors, Hooks und Zeitplänen siehe den Leitfad
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | Kein Ersatz: Das Lesen der Gemini-CLI-Verläufe wurde entfernt; Antigravity hat ein eigenes (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Die URL direkt im MCP-Client eintragen; `oma bridge` nutzt immer den gemeinsamen Server des Projekts |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

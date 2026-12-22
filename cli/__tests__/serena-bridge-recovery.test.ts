@@ -182,7 +182,7 @@ function connectionRefused(): Error {
 }
 
 async function openBridge(): Promise<void> {
-  void bridge(undefined, { cwd: projectDir, context: "oma" }).catch(() => {});
+  void bridge({ cwd: projectDir, context: "oma" }).catch(() => {});
   await vi.waitFor(() => {
     if (stdinHandler === null) throw new Error("bridge has not read stdin yet");
   });

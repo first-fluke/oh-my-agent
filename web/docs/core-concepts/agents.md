@@ -586,7 +586,7 @@ These are workflow defaults; model, vendor, parallelism, and budget settings res
 
 ### oma-recap
 
-**Domain:** Conversation history analysis across multiple AI tools (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) with themed daily/period work summaries.
+**Domain:** Conversation history analysis across multiple AI tools (Claude, Codex, Antigravity, Qwen, Cursor, Grok) with themed daily/period work summaries.
 
 **When to use:** Summarizing a day or period of work activity, understanding the flow of work across multiple AI tools, analyzing tool-switching patterns between sessions, preparing daily standups / weekly retros / work logs.
 

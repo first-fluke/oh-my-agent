@@ -585,7 +585,7 @@ To domyślne ustawienia workflowu; ustawienia modelu, dostawcy, równoległości
 
 ### oma-recap
 
-**Domena:** Analiza historii konwersacji z wielu narzędzi AI (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) i tematyczne podsumowania dzienne/okresowe.
+**Domena:** Analiza historii konwersacji z wielu narzędzi AI (Claude, Codex, Antigravity, Qwen, Cursor, Grok) i tematyczne podsumowania dzienne/okresowe.
 
 **Kiedy używać:** Podsumowanie dnia lub okresu pracy, zrozumienie przebiegu pracy w wielu narzędziach AI, analiza przełączania narzędzi między sesjami, przygotowanie codziennych stand-upów, tygodniowych retrospektyw i dzienników pracy.
 

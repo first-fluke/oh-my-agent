@@ -5,7 +5,7 @@ import { bridge } from "./run.js";
 
 export function registerBridge(program: Command): void {
   program
-    .command("bridge [url]")
+    .command("bridge")
     .description(
       "Proxy MCP stdio to a shared per-project Serena server (started on demand)",
     )
@@ -25,21 +25,18 @@ export function registerBridge(program: Command): void {
     )
     .action(
       runAction(
-        async (
-          url,
-          options: {
-            context?: string;
-            omaHome?: string;
-            omaStateHome?: string;
-          },
-        ) => {
+        async (options: {
+          context?: string;
+          omaHome?: string;
+          omaStateHome?: string;
+        }) => {
           if (options.omaHome !== undefined)
             process.env.OMA_HOME = omaHome({ OMA_HOME: options.omaHome });
           if (options.omaStateHome !== undefined)
             process.env.OMA_STATE_HOME = profileStateHome({
               OMA_STATE_HOME: options.omaStateHome,
             });
-          await bridge(url, { context: options.context });
+          await bridge({ context: options.context });
         },
       ),
     );

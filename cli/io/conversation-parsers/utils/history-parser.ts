@@ -2,7 +2,6 @@ import { readdirSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import type { MemoryRawTurn } from "../../../types/memory.js";
 import { shortHash } from "../../../utils/hash.js";
-import { type HistoryParser, registerParser } from "../registry.js";
 import type { NormalizedEntry, ToolName } from "../types.js";
 
 // Every vendor keeps its conversations in another shape. A parser turns them
@@ -133,24 +132,4 @@ export function toRawTurns(
   )
     .flat()
     .sort((a, b) => a.timestamp - b.timestamp);
-}
-
-/** Register a vendor whose session files hold everything recap needs. */
-export function registerSessionParser(
-  name: MemoryRawTurn["vendor"],
-  detect: HistoryParser["detect"],
-  readSessions: () => Iterable<Session>,
-): void {
-  registerParser({
-    name,
-    detect,
-    parse: async (start, end) =>
-      Array.from(readSessions(), ({ messages }) =>
-        pairEntries(name, messages).filter((entry) =>
-          inWindow(entry.timestamp, start, end),
-        ),
-      ).flat(),
-    parseRaw: async (start, end) =>
-      toRawTurns(name, readSessions(), start, end),
-  });
 }

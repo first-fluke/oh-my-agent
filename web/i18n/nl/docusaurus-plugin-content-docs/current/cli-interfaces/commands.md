@@ -371,7 +371,7 @@ oma recap [--window <period>] [--date <date>] [--tool <tools>] [--top <n>] [--so
 |:-----|:-----------|:--------|
 | `--window <period>` | Tijdvenster: `1d`, `3d`, `7d`, `2w`, `30d` | `1d` |
 | `--date <date>` | Specifieke datum (`YYYY-MM-DD`); heeft voorrang op `--window` | |
-| `--tool <tools>` | Kommagescheiden filter: `grok,claude,codex,gemini,qwen,cursor,antigravity` | alle |
+| `--tool <tools>` | Kommagescheiden filter: `grok,claude,codex,qwen,cursor,antigravity` | alle |
 | `--top <n>` | Toon de bovenste N projecten/onderwerpen | |
 | `--sort <metric>` | Sorteer op `count` of `duration` | `count` |
 | `--mermaid` | Geef een Mermaid-Gantt-grafiek terug | |
@@ -980,14 +980,8 @@ oma auth status --json
 Proxy MCP-stdio naar een gedeelde Serena-server per project.
 
 ```text
-oma bridge [url] [--context <name>]
+oma bridge [--context <name>]
 ```
-
-**Argumenten:**
-
-| Argument | Verplicht | Beschrijving |
-|:---------|:---------|:-----------|
-| `url` | Nee | Maak verbinding met een door de aanroeper beheerd endpoint in plaats van een gedeelde daemon op te lossen. `OMA_BRIDGE_URL` heeft hetzelfde effect. |
 
 **Opties:**
 
@@ -2000,7 +1994,6 @@ Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Stel in op `json` om JSON de standaarduitvoer te maken; een expliciete `--output text` heeft voorrang | Commando's die de gedeelde opties `--json` / `--output` gebruiken |
 | `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `agent status` |
-| `OMA_BRIDGE_URL` | Verbind `oma bridge` met een door de aanroeper beheerd Serena-endpoint, net als het argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Verlaag het budget van 25 seconden voor de stop gate dat met `oma goal set --gate` is ingesteld | Stop-hook van de persistente modus |
 
 `oma skill eval` heeft geen omgevingsoverschrijving voor de modus; alleen `--live` maakt een run live.
@@ -2020,6 +2013,8 @@ Oudere schrijfwijzen worden geweigerd met `Unknown command`, `Unexpected argumen
 | `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
+| `recap --tool gemini`, `memory import --source gemini` | Geen vervanging: het lezen van de Gemini CLI-geschiedenis is verwijderd; Antigravity heeft een eigen lezer (`--tool antigravity`) |
+| `bridge <url>`, `OMA_BRIDGE_URL` | Stel de URL rechtstreeks in de MCP-client in; `oma bridge` gebruikt altijd de gedeelde server van het project |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |
 | `slide new`, `slide viewer`, `image list-vendors`, `video list-providers` | `slide create`, `slide preview`, `image vendor list`, `video provider list` |
 | `-r`, `--root` | `--project-root` |

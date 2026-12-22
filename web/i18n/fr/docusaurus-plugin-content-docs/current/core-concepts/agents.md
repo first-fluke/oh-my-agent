@@ -585,7 +585,7 @@ Ce sont des valeurs par défaut du workflow ; les réglages de modèle, de fourn
 
 ### oma-recap
 
-**Domaine :** Analyse d’historique de conversations entre plusieurs outils IA (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) avec résumés quotidiens ou périodiques thématiques.
+**Domaine :** Analyse d’historique de conversations entre plusieurs outils IA (Claude, Codex, Antigravity, Qwen, Cursor, Grok) avec résumés quotidiens ou périodiques thématiques.
 
 **Quand l’utiliser :** résumer une journée ou une période d’activité de travail, comprendre le flux de travail entre plusieurs outils IA, analyser les patterns de changement d’outil entre sessions, préparer des standups quotidiens / rétros hebdomadaires / journaux de travail.
 

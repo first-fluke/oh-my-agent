@@ -585,7 +585,7 @@ Dit zijn workflowstandaarden; model-, vendor-, parallellisme- en budgetinstellin
 
 ### oma-recap
 
-**Domein:** Conversatiegeschiedenis over meerdere AI-tools (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) analyseren en thematische dagelijkse of periodieke werksamenvattingen maken.
+**Domein:** Conversatiegeschiedenis over meerdere AI-tools (Claude, Codex, Antigravity, Qwen, Cursor, Grok) analyseren en thematische dagelijkse of periodieke werksamenvattingen maken.
 
 **Wanneer gebruiken:** Een werkdag of periode samenvatten, de werkstroom over meerdere AI-tools begrijpen, tool-switching-patronen tussen sessies analyseren of dagelijkse stand-ups, weekretrospectives en werklogboeken voorbereiden.
 

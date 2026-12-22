@@ -585,7 +585,7 @@ Dies sind Workflow-Standards; Modell-, Vendor-, Parallelitäts- und Budgeteinste
 
 ### oma-recap
 
-**Domäne:** Analyse von Konversationshistorien über mehrere KI-Tools hinweg (Claude, Codex, Gemini, Antigravity, Qwen, Cursor, Grok) mit themenbezogenen täglichen/periodischen Arbeitszusammenfassungen.
+**Domäne:** Analyse von Konversationshistorien über mehrere KI-Tools hinweg (Claude, Codex, Antigravity, Qwen, Cursor, Grok) mit themenbezogenen täglichen/periodischen Arbeitszusammenfassungen.
 
 **Einsatzbereich:** Zusammenfassung eines Tages oder Zeitraums von Arbeitsaktivität, Verständnis des Arbeitsflusses über mehrere KI-Tools hinweg, Analyse von Tool-Wechselmustern zwischen Sitzungen, Vorbereitung täglicher Standups/wöchentlicher Retros/Arbeitsprotokolle.
 

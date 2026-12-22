@@ -101,12 +101,15 @@ describe("collectRecap", () => {
   });
 
   it("filters by tool", async () => {
-    const result = await collectRecap({
-      window: "1d",
-      tool: "gemini,qwen",
-    });
+    const result = await collectRecap({ window: "1d", tool: "grok,qwen" });
 
     expect(result.stats.totalPrompts).toBe(0);
+  });
+
+  it("names the supported tools when one is unknown", async () => {
+    await expect(
+      collectRecap({ window: "1d", tool: "claude,gemini" }),
+    ).rejects.toThrow(/invalid recap tool: gemini .*antigravity/);
   });
 
   it("sorts entries by timestamp", async () => {
