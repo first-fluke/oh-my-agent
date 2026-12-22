@@ -279,31 +279,30 @@ export async function runSkillsEval(
     const totalDispatches =
       armCount + judgeDispatchCount + routingDispatchCount;
 
+    // With --json, stdout carries only the report.
+    const info = jsonMode ? console.error : console.log;
+
     // Cost preview (task 7)
-    console.log("\nSkill eval live run preview:");
-    console.log(`  skill: ${skillId}`);
-    console.log(
+    info("\nSkill eval live run preview:");
+    info(`  skill: ${skillId}`);
+    info(
       `  tasks: ${tasks.length}  trials: ${trials}  spawns: ${armCount} arm + ${judgeDispatchCount} judge${routingDispatchCount ? ` + ${routingDispatchCount} routing` : ""} = ${totalDispatches} dispatches`,
     );
-    console.log(`  vendor/model: ${vendor}`);
-    console.log(`  read-only: enforced (all spawns use readOnly: true)`);
+    info(`  vendor/model: ${vendor}`);
+    info(`  read-only: enforced (all spawns use readOnly: true)`);
     if (options.record) {
-      console.log(
-        `  record: rollouts will be written to ${taskDir}/_rollouts/`,
-      );
+      info(`  record: rollouts will be written to ${taskDir}/_rollouts/`);
     }
     if (options.negTransfer) {
-      console.log(
-        `  neg-transfer: enabled — will sample same-domain neighbor tasks`,
-      );
+      info(`  neg-transfer: enabled — will sample same-domain neighbor tasks`);
     }
-    console.log();
+    info();
 
     // Confirm unless --yes
     if (!options.yes) {
       const confirmed = await promptConfirm("Proceed? [y/N] ");
       if (!confirmed) {
-        console.log("Aborted by user. No spawns issued.");
+        info("Aborted by user. No spawns issued.");
         process.exit(0);
       }
     }
@@ -342,7 +341,7 @@ export async function runSkillsEval(
     const judgeDispatchFn = options._judgeDispatchFn ?? buildJudgeDispatchFn();
 
     // Run both arms per task; judge tasks get their verdict computed inline
-    console.log("Running live arms...");
+    info("Running live arms...");
     const { rollouts: liveRollouts, cleanupTmp } = await collectLiveRollouts(
       tasks,
       skillMdBody,
@@ -357,7 +356,7 @@ export async function runSkillsEval(
       // Judge verdicts (entry.score) are persisted so --mock replay is offline.
       if (options.record) {
         const recordedPath = writeRolloutRecord(taskDir, liveRollouts);
-        console.log(`Rollouts recorded: ${recordedPath}`);
+        info(`Rollouts recorded: ${recordedPath}`);
       }
 
       const transfer =
@@ -415,7 +414,7 @@ export async function runSkillsEval(
             rmSync(routingBase, { recursive: true, force: true });
           }
           if (options.record)
-            console.log(
+            info(
               `Routing recorded: ${writeRoutingRecord(taskDir, skillId, hash, entries)}`,
             );
           attachRouting(

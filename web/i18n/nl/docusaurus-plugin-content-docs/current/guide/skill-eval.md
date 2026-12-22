@@ -452,7 +452,7 @@ Deze meldingen komen van `oma skill eval` en `oma skill optimize`.
 | Melding of symptoom | Oorzaak | Oplossing |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Minder dan vijf geldige fixtures in `.agents/eval/<id>/`, of `--skill` is weggelaten (dan wordt `_all` gelezen). | Voeg fixtures toe (zie [Snel starten](#a-minimal-working-fixture-set)) en geef `--skill <id>` mee. |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Een fixture mist `id`, `skill`, `domain`, `prompt` of een numeriek `weight`. | Voeg het ontbrekende veld toe, bijvoorbeeld `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Een fixture mist `id`, `skill`, `domain`, `prompt` of een numeriek `weight`. Of `checker.type` is geen `judge`, `assert` of `regex`, of `expect_contains` of `pattern` ontbreekt. | Voeg het veld toe of corrigeer het, bijvoorbeeld `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | De skillbody, prompt, checker of het evaluatorprotocol is sinds de opname gewijzigd. | Voer `--live --record` opnieuw uit. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Na overslaan en uitsluitingen zijn minder dan vijf taken gescoord. | Los de waarschuwingen op die erboven worden geprint en neem daarna opnieuw op. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | De rol `eval` wordt opgelost naar een vendor zonder beschermd profiel. | Stel `agents.eval` in op een Claude- of Codex-model (zie [De evaluatie- en optimizermodellen kiezen](#choose-the-evaluation-and-optimizer-models)). |

@@ -371,6 +371,27 @@ describe("loadTaskFixtures", () => {
     expect(skippedFiles).toContain("no-schema.yaml");
   });
 
+  it.each([
+    ["an unknown type", "type: asert\n  expect_contains: [x]"],
+    ["an assert without strings", "type: assert"],
+    ["a regex without a pattern", "type: regex"],
+  ])(
+    "skips a checker with %s instead of scoring it",
+    async (_name, checker) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      writeFileSync(
+        join(dir, "typo.yaml"),
+        `id: a\nskill: s\ndomain: d\nprompt: p\nweight: 1\nchecker:\n  ${checker}\n`,
+      );
+      expect(loadTaskFixtures(dir)).toEqual({
+        fixtures: [],
+        skippedFiles: ["typo.yaml"],
+      });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("typo.yaml"));
+      warn.mockRestore();
+    },
+  );
+
   // Fix 3 regression test: malformed double-quoted regex + 5 valid tasks
   it("warns on double-quoted regex YAML (bad escape) and still loads 5 valid tasks", async () => {
     for (let i = 0; i < 5; i++) {
@@ -3390,6 +3411,7 @@ describe("runSkillsEval — routing (activation) measurement", () => {
   it("measures routing live, records it, and replays it in mock mode", async () => {
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
     installSkill("skill-x", "Handle x tasks.");
     installSkill("skill-y", "Handle y tasks.");
     const evalRoot = join(rootDir, ".agents", "eval");
@@ -3430,11 +3452,9 @@ describe("runSkillsEval — routing (activation) measurement", () => {
         listsSkillX: true,
       })),
     );
-    const liveJson = JSON.parse(
-      logSpy.mock.calls
-        .map((c: unknown[]) => String(c[0]))
-        .find((s) => s.trimStart().startsWith("{")) ?? "{}",
-    ) as {
+    // Previews and notices go to stderr; stdout is the report alone.
+    expect(logSpy).toHaveBeenCalledOnce();
+    const liveJson = JSON.parse(String(logSpy.mock.calls[0]?.[0])) as {
       routing?: Record<string, unknown>;
       findings: Array<{ taskId: string; routing?: string }>;
     };

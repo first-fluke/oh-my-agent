@@ -1595,7 +1595,7 @@ describe("confirmLiveRun", () => {
   it("returns true and prints preview when --yes is true (no prompt)", async () => {
     const logs: string[] = [];
     const consoleSpy = vi
-      .spyOn(console, "log")
+      .spyOn(console, "error")
       .mockImplementation((...args: unknown[]) => {
         logs.push(String(args[0]));
       });
@@ -2178,7 +2178,7 @@ describe("runSkillsOpt OUTPUT layer: --live cost preview", () => {
 
     const logs: string[] = [];
     const consoleSpy = vi
-      .spyOn(console, "log")
+      .spyOn(console, "error")
       .mockImplementation((...args: unknown[]) => {
         logs.push(String(args[0]));
       });

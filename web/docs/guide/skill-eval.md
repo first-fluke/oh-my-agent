@@ -462,7 +462,7 @@ These messages come from `oma skill eval` and `oma skill optimize`.
 | Message or symptom | Cause | Fix |
 |---|---|---|
 | `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | Fewer than five valid fixtures in `.agents/eval/<id>/`, or `--skill` was omitted (it then reads `_all`). | Add fixtures (see [Quick start](#a-minimal-working-fixture-set)) and pass `--skill <id>`. |
-| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. | Add the missing field, for example `weight: 1`. |
+| `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. Or `checker.type` is not `judge`, `assert`, or `regex`, or its `expect_contains` or `pattern` is missing. | Add or correct the field, for example `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | The skill body, prompt, checker, or evaluator protocol changed since recording. | Run `--live --record` again. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Fewer than five tasks were scored after skips and exclusions. | Fix the warnings printed above it, then record again. |
 | `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude or Codex model (see [Choose the evaluation and optimizer models](#choose-the-evaluation-and-optimizer-models)). |
