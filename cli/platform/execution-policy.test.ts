@@ -24,6 +24,15 @@ describe("shared execution policy", () => {
       );
     }
   });
+  // Projects receive .agents/ only, never this repository's scripts/ folder.
+  it("measures context without a script that is not shipped", () => {
+    const budget = readFileSync(
+      join(root, ".agents/skills/_shared/core/context-budget.md"),
+      "utf8",
+    );
+    expect(budget).not.toMatch(/\bscripts\//);
+    expect(budget).toContain("`wc -c`");
+  });
   it("does not reintroduce unconditional approval for authorized fixes or plans", () => {
     for (const workflow of ["debug", "work", "plan", "brainstorm", "design"]) {
       const body = readFileSync(
