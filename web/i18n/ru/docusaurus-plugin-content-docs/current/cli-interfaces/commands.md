@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Инженерная ретроспектива с метриками и трендами.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Аргументы:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Вывод в формате JSON |
 | `--output <format>` | Формат вывода (`text` или `json`) |
-| `--interactive` | Интерактивный режим с ручным вводом |
 | `--compare` | Сравнить текущее окно с предыдущим окном той же длины |
 
 **Что показывает:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -536,7 +532,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Флаг | Описание |
 |:-----|:-----------|
 | `--vendor <vendor>` | Переопределение CLI-вендора: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Рабочая директория агента. Если не указана, определяется автоматически по конфигурации монорепозитория. |
+| `-w, --workspace <path>` | Рабочий каталог агента. Если опция не указана или равна `.`, берётся первая существующая обычная папка этой роли, например `apps/web`, а если её нет, текущий каталог. |
 | `--resumed-from <run-id>` | Связывает повторный запуск с ID предыдущего запуска. |
 | `--task-id <id>` | ID задачи из плана сессии. По умолчанию — ID агента. |
 | `--isolation <mode>` | Режим изоляции для отдельного запуска. Сейчас поддерживается `worktree`: создаёт новый git worktree в `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` на ветке `oma/{sessionId}/{agentId}` и запускает агента там. После завершения worktree сохраняется; команды merge или discard выводятся для ручной проверки (автоматического merge нет). |

@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | Flag | Description |
 |:-----|:-----------|
 | `--vendor <vendor>` | Surcharge du fournisseur CLI (antigravity/claude/codex/cursor/opencode/qwen/grok/pi). Remplace la résolution du modèle pour ce lancement. |
-| `-w, --workspace <path>` | Répertoire de travail de l'agent. Détecté automatiquement depuis la configuration monorepo s'il est omis. |
+| `-w, --workspace <path>` | Répertoire de travail de l'agent. Si l'option est omise ou vaut `.`, le premier dossier habituel du rôle qui existe, comme `apps/web`, sinon le répertoire courant. |
 | `--task-id <id>` | Lie le lancement à une tâche du plan de session ; la valeur par défaut est l'ID de l'agent. |
 | `--isolation worktree` | Crée un worktree Git pour le lancement ; par défaut, aucune isolation supplémentaire. |
 | `--read-only` | Limite l'enfant aux outils d'inspection et désactive les flags d'approbation automatique. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 Consultez [les modèles par agent](./per-agent-models.md) pour les détails de configuration.
 
-**L'auto-détection du workspace** vérifie les configurations monorepo dans cet ordre : pnpm-workspace.yaml, package.json avec workspaces, lerna.json, nx.json, turbo.json et mise.toml. Chaque répertoire de workspace est évalué selon les mots-clés du type d'agent (par exemple « web », « frontend » et « client » pour l'agent frontend). Si aucune configuration monorepo n'est trouvée, le CLI utilise des candidats comme `apps/web`, `apps/frontend` et `frontend/`.
+**Dossier par défaut :** sans `-w`, l'agent démarre dans le premier de ses dossiers habituels qui existe, comme `apps/web` ou `frontend` pour l'agent frontend. Utilisez `-w` pour tout autre dossier.
 
 **Résolution du prompt :** l'argument `<prompt>` peut contenir du texte inline ou un chemin de fichier. Si le chemin correspond à un fichier existant, son contenu est lu et utilisé comme prompt. Le CLI injecte également les protocoles d'exécution propres au fournisseur depuis `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 
@@ -147,26 +147,9 @@ L'identifiant de session est généré à l'étape 0 de `/work` et transmis à t
 
 Chaque agent est lancé dans un répertoire de workspace isolé pour éviter les conflits de fichiers. L'attribution suit les règles suivantes :
 
-### Détection automatique
+### Dossier par défaut
 
-Lorsque `-w` est omis (ou vaut `.`), le CLI détecte le meilleur workspace ainsi :
-
-1. analyse les fichiers de configuration monorepo (pnpm-workspace.yaml, workspaces de package.json, lerna.json, nx.json, turbo.json et mise.toml) ;
-2. développe les motifs glob, comme `apps/*`, en répertoires réels ;
-3. attribue un score à chaque répertoire selon les mots-clés du type d'agent :
-
-| Type d'agent | Mots-clés (par ordre de priorité) |
-|:-----------|:-----------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. une correspondance exacte du nom du répertoire vaut 100, un mot-clé contenu vaut 50 et un mot-clé dans le chemin vaut 25 ;
-5. le répertoire au score le plus élevé est choisi.
-
-### Candidats de repli
-
-Si aucune configuration monorepo n'existe, le CLI vérifie ces chemins codés en dur dans cet ordre :
+Sans `-w` (ou avec `-w .`), la CLI utilise le premier de ces dossiers qui existe :
 
 - **frontend :** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client` ;
 - **backend :** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server` ;

@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | Flag | Description |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLI vendor override (antigravity/claude/codex/cursor/opencode/qwen/grok/pi). Overrides model resolution for this spawn. |
-| `-w, --workspace <path>` | Working directory for the agent. Auto-detected from monorepo config if omitted. |
+| `-w, --workspace <path>` | Working directory for the agent. If omitted or `.`, the first usual folder of the role that exists, such as `apps/web`, or else the current directory. |
 | `--task-id <id>` | Binds the spawn to a task in the session plan; defaults to the agent ID. |
 | `--isolation worktree` | Creates a git worktree for the spawn; the default is no extra isolation. |
 | `--read-only` | Restricts the child to inspection tools and suppresses auto-approve flags. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 See [Per-Agent Models](./per-agent-models.md) for configuration details.
 
-**Workspace auto-detection** checks monorepo configs in this order: pnpm-workspace.yaml, package.json workspaces, lerna.json, nx.json, turbo.json, mise.toml. Each workspace directory is scored against agent type keywords (e.g., "web", "frontend", "client" for the frontend agent). If no monorepo config is found, it falls back to hardcoded candidates like `apps/web`, `apps/frontend`, `frontend/`, etc.
+**Default folder:** without `-w`, the agent starts in the first of its usual folders that exists, such as `apps/web` or `frontend` for the frontend agent. Pass `-w` for any other folder.
 
 **Prompt resolution:** The `<prompt>` argument can be either inline text or a file path. If the path resolves to an existing file, its contents are read and used as the prompt. The CLI also injects vendor-specific execution protocols from `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 
@@ -147,26 +147,9 @@ The session ID is generated at Step 0 of `/work` and passed to all spawned agent
 
 Each agent is spawned in an isolated workspace directory to prevent file conflicts. The assignment follows these rules:
 
-### Automatic detection
+### Default folder
 
-When `-w` is omitted (or set to `.`), the CLI detects the best workspace by:
-
-1. Scanning monorepo config files (pnpm-workspace.yaml, package.json, lerna.json, nx.json, turbo.json, mise.toml).
-2. Expanding glob patterns (e.g., `apps/*`) into actual directories.
-3. Scoring each directory against agent-type keywords:
-
-| Agent Type | Keywords (in priority order) |
-|:-----------|:---------------------------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. Exact directory name match scores 100, contains-keyword scores 50, path-contains scores 25.
-5. Highest-scoring directory wins.
-
-### Fallback candidates
-
-If no monorepo config exists, the CLI checks hardcoded paths in order:
+Without `-w` (or with `-w .`), the CLI uses the first of these folders that exists:
 
 - **frontend:** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client`
 - **backend:** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server`

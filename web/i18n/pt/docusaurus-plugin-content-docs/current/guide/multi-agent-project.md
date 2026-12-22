@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | Flag | Descrição |
 |:-----|:-----------|
 | `--vendor <vendor>` | Substituição do vendor da CLI (antigravity/claude/codex/cursor/opencode/qwen/grok/pi). Substitui a resolução do modelo para esta criação. |
-| `-w, --workspace <path>` | Diretório de trabalho do agente. Detectado automaticamente a partir da configuração do monorepo quando omitido. |
+| `-w, --workspace <path>` | Diretório de trabalho do agente. Se omitido ou `.`, a primeira pasta usual do papel que existir, como `apps/web`; se não houver nenhuma, o diretório atual. |
 | `--task-id <id>` | Vincula a criação a uma tarefa do plano da sessão; usa o ID do agente por padrão. |
 | `--isolation worktree` | Cria um worktree Git para a criação; o padrão é não adicionar isolamento. |
 | `--read-only` | Restringe o processo filho a ferramentas de inspeção e suprime flags de auto-aprovação. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 Consulte [Modelos por agente](./per-agent-models.md) para detalhes de configuração.
 
-**A detecção automática do workspace** verifica as configurações de monorepo nesta ordem: pnpm-workspace.yaml, package.json workspaces, lerna.json, nx.json, turbo.json, mise.toml. Cada diretório de workspace recebe uma pontuação conforme as palavras-chave do tipo de agente (por exemplo, "web", "frontend", "client" para o agente frontend). Se nenhuma configuração de monorepo for encontrada, recorre a candidatos fixos como `apps/web`, `apps/frontend`, `frontend/` etc.
+**Pasta padrão:** sem `-w`, o agente começa na primeira de suas pastas usuais que existir, como `apps/web` ou `frontend` para o agente de frontend. Use `-w` para qualquer outra pasta.
 
 **Resolução do prompt:** o argumento `<prompt>` pode ser texto inline ou caminho de arquivo. Se o caminho resolver para um arquivo existente, seu conteúdo será lido e usado como prompt. A CLI também injeta protocolos de execução específicos do vendor de `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 
@@ -147,26 +147,9 @@ O ID da sessão é gerado na Etapa 0 de `/work` e passado a todos os agentes ini
 
 Cada agente é iniciado em um diretório de workspace isolado para evitar conflitos de arquivo. A atribuição segue estas regras:
 
-### Detecção automática
+### Pasta padrão
 
-Quando `-w` é omitido (ou definido como `.`), a CLI detecta o melhor workspace:
-
-1. Examina arquivos de configuração do monorepo (pnpm-workspace.yaml, package.json, lerna.json, nx.json, turbo.json, mise.toml).
-2. Expande padrões glob (por exemplo, `apps/*`) para diretórios reais.
-3. Pontua cada diretório conforme as palavras-chave do tipo de agente:
-
-| Tipo de agente | Palavras-chave (em ordem de prioridade) |
-|:-----------|:-----------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. A correspondência exata do nome do diretório recebe 100, a correspondência por palavra recebe 50 e a presença no caminho recebe 25.
-5. O diretório com a maior pontuação vence.
-
-### Candidatos de fallback
-
-Se não houver configuração de monorepo, a CLI verifica os caminhos fixos na ordem:
+Sem `-w` (ou com `-w .`), a CLI usa a primeira destas pastas que existir:
 
 - **frontend:** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client`
 - **backend:** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server`

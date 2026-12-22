@@ -394,7 +394,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 查看包含指标和趋势的工程复盘。
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **参数**：
@@ -409,7 +409,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | 以 JSON 格式输出 |
 | `--output <format>` | 输出格式（`text` 或 `json`） |
-| `--interactive` | 交互模式，可手动录入 |
 | `--compare` | 将当前窗口与之前等长的窗口比较 |
 
 **显示内容**：
@@ -435,9 +434,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -514,7 +510,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | 标志 | 说明 |
 |:-----|:-----------|
 | `--vendor <vendor>` | 覆盖 CLI 供应商：`antigravity`、`claude`、`codex`、`cursor`、`opencode`、`qwen`、`grok`、`pi` |
-| `-w, --workspace <path>` | 智能体的工作目录。省略时根据 monorepo 配置自动检测。 |
+| `-w, --workspace <path>` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 |
 | `--resumed-from <run-id>` | 将这次重试关联到前一次运行的 ID。 |
 | `--task-id <id>` | 会话计划中的任务 ID。默认为智能体 ID。 |
 | `--isolation <mode>` | 单次启动的隔离模式。目前支持 `worktree`：在 `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` 创建新的 Git 工作树（分支为 `oma/{sessionId}/{agentId}`），并在其中运行智能体。退出后工作树会保留，并打印合并或丢弃命令供人工审查（不会自动合并）。 |

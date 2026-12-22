@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | Vlag | Beschrijving |
 |:-----|:-------------|
 | `--vendor <vendor>` | Overschrijving van de CLI-vendor (antigravity/claude/codex/cursor/opencode/qwen/grok/pi). Overschrijft de modelresolutie voor deze spawn. |
-| `-w, --workspace <path>` | Werkdirectory voor de agent. Wordt automatisch uit de monorepo-configuratie afgeleid als deze ontbreekt. |
+| `-w, --workspace <path>` | Werkmap voor de agent. Zonder waarde of met `.` de eerste gebruikelijke map van de rol die bestaat, zoals `apps/web`, en anders de huidige map. |
 | `--task-id <id>` | Koppelt de spawn aan een taak in het sessieplan; standaard de agent-ID. |
 | `--isolation worktree` | Maakt een git-worktree voor de spawn; standaard is er geen extra isolatie. |
 | `--read-only` | Beperkt het child tot inspectietools en onderdrukt auto-approve-vlaggen. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 Zie [Modellen per agent](./per-agent-models.md) voor configuratiedetails.
 
-**Automatische workspace-detectie** controleert monorepo-configuraties in deze volgorde: `pnpm-workspace.yaml`, `package.json` workspaces, `lerna.json`, `nx.json`, `turbo.json`, `mise.toml`. Elke workspacedirectory krijgt een score op basis van trefwoorden voor het agenttype (zoals "web", "frontend", "client" voor de frontendagent). Als er geen monorepo-configuratie wordt gevonden, valt de detectie terug op vaste kandidaten zoals `apps/web`, `apps/frontend`, `frontend/` enzovoort.
+**Standaardmap:** zonder `-w` start de agent in de eerste van zijn gebruikelijke mappen die bestaat, zoals `apps/web` of `frontend` voor de frontend-agent. Geef `-w` op voor elke andere map.
 
 **Promptresolutie:** Het argument `<prompt>` kan inline tekst of een bestandspad zijn. Als het pad naar een bestaand bestand verwijst, worden de inhoud ervan als prompt gebruikt. De CLI injecteert ook vendorspecifieke uitvoeringsprotocollen uit `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 
@@ -147,26 +147,9 @@ De sessie-ID wordt in stap 0 van `/work` gegenereerd en aan alle gestarte agente
 
 Elke agent wordt gestart in een geïsoleerde workspace om bestandsconflicten te voorkomen. De toewijzing volgt deze regels:
 
-### Automatische detectie
+### Standaardmap
 
-Wanneer `-w` ontbreekt (of op `.` staat), detecteert de CLI de beste workspace door:
-
-1. Monorepo-configuraties te scannen (`pnpm-workspace.yaml`, `package.json`, `lerna.json`, `nx.json`, `turbo.json`, `mise.toml`).
-2. Globpatronen (zoals `apps/*`) uit te breiden naar bestaande directories.
-3. Elke directory te scoren op basis van trefwoorden voor het agenttype:
-
-| Agenttype | Trefwoorden (in volgorde van prioriteit) |
-|:----------|:-----------------------------------------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. De directorynaam exact te vergelijken (score 100), daarna matches in de naam (score 50) en matches in het pad (score 25).
-5. De directory met de hoogste score te kiezen.
-
-### Terugvalkandidaten
-
-Als er geen monorepo-configuratie bestaat, controleert de CLI deze paden in deze volgorde:
+Zonder `-w` (of met `-w .`) gebruikt de CLI de eerste van deze mappen die bestaat:
 
 - **frontend:** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client`
 - **backend:** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server`

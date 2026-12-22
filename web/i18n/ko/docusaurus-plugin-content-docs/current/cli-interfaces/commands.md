@@ -394,7 +394,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 메트릭과 트렌드가 포함된 엔지니어링 회고입니다.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **인자:**
@@ -409,7 +409,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-------|:-----|
 | `--json` | JSON으로 출력 |
 | `--output <format>` | 출력 형식 (`text` 또는 `json`) |
-| `--interactive` | 수동 입력이 있는 대화형 모드 |
 | `--compare` | 현재 구간과 같은 길이의 직전 구간 비교 |
 
 **표시 내용:**
@@ -435,9 +434,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -514,7 +510,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | 플래그 | 설명 |
 |:-------|:-----|
 | `--vendor <vendor>` | CLI 벤더 오버라이드: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략하면 모노레포 설정에서 자동 감지. |
+| `-w, --workspace <path>` | 에이전트의 작업 디렉토리. 생략하거나 `.`로 설정하면 `apps/web`처럼 그 역할이 흔히 쓰는 폴더 중 처음 찾은 것을 쓰고, 없으면 현재 디렉토리를 씁니다. |
 | `--resumed-from <run-id>` | 재시도를 선행 run ID에 연결합니다. |
 | `--task-id <id>` | 세션 계획의 태스크 ID입니다. 기본값은 에이전트 ID입니다. |
 | `--isolation <mode>` | 스폰별 격리 모드입니다. 현재 `worktree`를 지원하며, `${tmpdir}/oma-worktrees/{sessionId}/{agentId}`에 `oma/{sessionId}/{agentId}` 브랜치로 새 git 워크트리를 만들고 거기서 에이전트를 실행합니다. 종료 후에도 워크트리는 남으며, 수동 검토용 머지·폐기 명령을 출력합니다(자동 머지는 하지 않습니다). |

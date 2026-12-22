@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Technische terugblik met metrieken en trends.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Argumenten:**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Geef uitvoer als JSON |
 | `--output <format>` | Uitvoerformaat (`text` of `json`) |
-| `--interactive` | Interactieve modus met handmatige invoer |
 | `--compare` | Vergelijk het huidige venster met het vorige venster van dezelfde lengte |
 
 **Wat het toont:**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -536,7 +532,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Vlag | Beschrijving |
 |:-----|:-----------|
 | `--vendor <vendor>` | Overschrijving van de CLI-vendor: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Werkmap voor de agent. Wordt automatisch uit monorepo-configuratie gedetecteerd wanneer je deze weglaat. |
+| `-w, --workspace <path>` | Werkmap voor de agent. Zonder waarde of met `.` de eerste gebruikelijke map van de rol die bestaat, zoals `apps/web`, en anders de huidige map. |
 | `--resumed-from <run-id>` | Koppelt een nieuwe poging aan de run-ID van de vorige run. |
 | `--task-id <id>` | Taak-ID uit het sessieplan. Standaard de agent-ID. |
 | `--isolation <mode>` | Isolatiemodus per spawn. Ondersteunt momenteel `worktree`: maakt een verse git-worktree aan op `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` op branch `oma/{sessionId}/{agentId}` en voert de agent daar uit. De worktree blijft na afloop behouden; merge- of discard-commando's worden afgedrukt voor handmatige beoordeling (geen automatische merge). |

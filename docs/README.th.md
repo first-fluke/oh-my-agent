@@ -272,7 +272,7 @@ oma install --preset frontend --yes
 | oma-dev-workflow | mise tasks, lint/format/typecheck, commitlint, git hooks, CI/CD และ release |
 | oma-observability | OpenTelemetry, SLO, alerting และการสืบหาสาเหตุของ incident |
 
-`/stack-set` อ่าน manifest ของคุณและเขียน reference เฉพาะ stack ให้ skill ฝั่ง backend, frontend และ mobile ใน monorepo วิศวกร frontend, backend และ mobile จะถูกชี้ไปยัง workspace ของตัวเอง (pnpm, npm/yarn/bun workspaces, lerna, nx, turbo, `mise.toml`)
+`/stack-set` อ่าน manifest ของคุณและเขียน reference เฉพาะ stack ให้ skill ฝั่ง backend, frontend และ mobile ใน monorepo วิศวกร frontend, backend และ mobile จะเริ่มในโฟลเดอร์ที่ใช้ทั่วไปโฟลเดอร์แรกที่มีอยู่ เช่น `apps/web` หรือ `apps/api` ส่วนโฟลเดอร์อื่นให้ระบุด้วย `-w`
 
 </details>
 

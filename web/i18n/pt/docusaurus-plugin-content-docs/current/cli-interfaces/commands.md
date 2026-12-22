@@ -404,7 +404,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Retrospectiva de engenharia com métricas e tendências.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Argumentos:**
@@ -419,7 +419,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Exibe em formato JSON |
 | `--output <format>` | Formato de saída (`text` ou `json`) |
-| `--interactive` | Modo interativo com entrada manual |
 | `--compare` | Compara a janela de tempo atual com a janela anterior de mesma duração |
 
 **O que é exibido:**
@@ -445,9 +444,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -525,7 +521,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Opção | Descrição |
 |:-----|:-----------|
 | `--vendor <vendor>` | Substituição do vendor da CLI: `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Diretório de trabalho do agente. Detectado automaticamente a partir da configuração do monorepo, se omitido. |
+| `-w, --workspace <path>` | Diretório de trabalho do agente. Se omitido ou `.`, a primeira pasta usual do papel que existir, como `apps/web`; se não houver nenhuma, o diretório atual. |
 | `--resumed-from <run-id>` | Vincula uma nova tentativa ao ID da execução anterior. |
 | `--task-id <id>` | ID da tarefa no plano da sessão. Por padrão, o ID do agente. |
 | `--isolation <mode>` | Modo de isolamento por execução. Atualmente suporta `worktree`: cria um novo worktree git em `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` na branch `oma/{sessionId}/{agentId}` e executa o agente nele. O worktree é mantido após o término; os comandos de merge ou de descarte são exibidos para revisão manual (sem merge automático). |

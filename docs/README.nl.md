@@ -272,7 +272,7 @@ Een slash command start een workflow. Een gewoon verzoek doet dat niet, maar kri
 | oma-dev-workflow | mise-taken, lint/format/typecheck, commitlint, git hooks, CI/CD en releases |
 | oma-observability | OpenTelemetry, SLO's, alerting en incident forensics |
 
-`/stack-set` leest je manifests en schrijft stack-specifieke referenties voor de backend-, frontend- en mobile-skills. In een monorepo worden frontend-, backend- en mobile-engineers naar hun eigen workspace geleid (pnpm, npm/yarn/bun-workspaces, lerna, nx, turbo, `mise.toml`).
+`/stack-set` leest je manifests en schrijft stack-specifieke referenties voor de backend-, frontend- en mobile-skills. In een monorepo starten frontend-, backend- en mobile-engineers in de eerste gebruikelijke map die bestaat, zoals `apps/web` of `apps/api`; geef `-w` op voor elke andere map.
 
 </details>
 

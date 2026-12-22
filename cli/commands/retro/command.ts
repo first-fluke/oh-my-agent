@@ -11,7 +11,6 @@ export function registerRetro(program: Command): void {
     program
       .command("retro [window]")
       .description("Engineering retrospective with metrics & trends")
-      .option("--interactive", "Interactive mode (manual entry)")
       .option(
         "--compare",
         "Compare current window vs prior same-length window",
@@ -22,7 +21,6 @@ export function registerRetro(program: Command): void {
         await retro(window, {
           json: resolveJsonMode(options),
           compare: options.compare,
-          interactive: options.interactive,
         });
       },
       { supportsJsonOutput: true },

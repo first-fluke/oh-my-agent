@@ -247,12 +247,11 @@ oma stats reset [--json | --output <format>]
 ### retro（复盘） {#retro}
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 | 标志 | 说明 | 默认值 |
 |:-----|:-----------|:--------|
-| `--interactive` | 旧版引导式录入：询问你完成了什么、主要收获和下一步计划。会忽略窗口参数、`--compare` 和 `--json`。 | `false` |
 | `--compare` | 将当前时间窗口与前一个等长窗口对比。显示变化量指标（例如提交 +12、新增行数 -340）。 | `false` |
 
 **窗口参数格式：** 数字后跟 `h`、`d` 或 `w`。
@@ -291,7 +290,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--fallback-vendors` | 无 | 显式指定的回退供应商链，按顺序排列并以逗号分隔。 | |
 | `--task-id` | 无 | 会话计划中的任务 ID。 | 智能体 ID |
 | `--vendor` | 无 | 覆盖 CLI 供应商。`--help` 列出 `antigravity`、`claude`、`codex`、`cursor`、`opencode`、`qwen`、`grok` 和 `pi`。 | 从配置解析 |
-| `--workspace` | `-w` | 智能体的工作目录。省略或设为 `.` 时，CLI 会根据 monorepo 配置文件（pnpm-workspace.yaml、package.json、lerna.json、nx.json、turbo.json、mise.toml）自动检测工作区。 | 自动检测或 `.` |
+| `--workspace` | `-w` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 | 自动检测或 `.` |
 | `--isolation` | 无 | 隔离模式：`worktree` 会为每次启动创建一个 Git 工作树；默认值为 `none`。 | `none` |
 | `--read-only` | 无 | 将启动的智能体限制为只能使用非破坏性工具，并且不附加自动批准标志。 | `false` |
 
@@ -659,7 +658,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `profile show` | `[slot]` | `--json`, `--output <format>` | Show a local profile |
 | `profile use` | `<slot>` | `--shell <shell>`, `--json`, `--output <format>` | Print shell code to activate an existing profile |
 | `recap` | — | `--window <period>` (default: `1d`), `--date <date>`, `--tool <tools>`, `--top <n>`, `--sort <metric>` (default: `count`), `--mermaid`, `--graph`, `--json`, `--output <format>` | Recap AI tool conversation history |
-| `retro` | `[window]` | `--interactive`, `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
+| `retro` | `[window]` | `--compare`, `--json`, `--output <format>` | Engineering retrospective with metrics & trends |
 | `schedule create` | `<agent-id> <prompt>` | `--cron <expr>`, `--every <phrase>`, `--vendor <vendor>`, `-w, --workspace <path>`, `--once`, `--expires-after <duration>`, `--env <keys>`, `--dry-run`, `--accept-rounded` | Register a scheduled agent job |
 | `schedule delete` | `<id>` | — | Remove a scheduled job from manifest and OS scheduler |
 | `schedule list` | — | `--json`, `--output <format>` | List scheduled jobs with OS drift state (synced/stale/missing-in-os/orphan-in-os), grouped by project |

@@ -12,9 +12,7 @@ import {
   ensureMemorySchema,
   getCompletedTasksCount,
   getCoordinationStoreDirs,
-  getRecentAgentActivities,
   getResultsPath,
-  getSessionSummary,
   listMemoryFiles,
   resolveCoordinationFile,
 } from "./memory.js";
@@ -45,8 +43,6 @@ describe("canonical result reports", () => {
 
     expect(resolveCoordinationFile(root, filename)).toBe(canonical);
     expect(getCompletedTasksCount(root)).toBe(1);
-    expect(getSessionSummary(root).completedTasks).toEqual(["canonical"]);
-    expect(getRecentAgentActivities(root)).toHaveLength(1);
     expect(listMemoryFiles(root)).toEqual([filename]);
   });
 
@@ -66,7 +62,6 @@ describe("canonical result reports", () => {
     expect(resolveCoordinationFile(root, "result-qa-old.md")).toBe(legacy);
     expect(resolveCoordinationFile(root, "task-board.md")).toBeNull();
     expect(getCompletedTasksCount(root)).toBe(1);
-    expect(getSessionSummary(root).inProgressTasks).toEqual(["API"]);
     expect(listMemoryFiles(root).sort()).toEqual([
       "progress-backend-task-run-session.md",
       "result-qa-old.md",

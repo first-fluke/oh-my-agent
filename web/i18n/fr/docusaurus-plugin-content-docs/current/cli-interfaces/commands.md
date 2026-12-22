@@ -393,7 +393,7 @@ oma recap --window 30d --graph                # Interactive browser graph
 Rétrospective d’ingénierie avec métriques et tendances.
 
 ```text
-oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
+oma retro [window] [--json] [--output <format>] [--compare]
 ```
 
 **Arguments :**
@@ -408,7 +408,6 @@ oma retro [window] [--json] [--output <format>] [--interactive] [--compare]
 |:-----|:-----------|
 | `--json` | Affiche au format JSON |
 | `--output <format>` | Format de sortie (`text` ou `json`) |
-| `--interactive` | Mode interactif avec saisie manuelle |
 | `--compare` | Compare la période actuelle avec la période précédente de même durée |
 
 **Contenu affiché :**
@@ -434,9 +433,6 @@ oma retro 2w
 
 # Compare with previous period
 oma retro 7d --compare
-
-# Interactive mode
-oma retro --interactive
 
 # JSON for automation
 oma retro 7d --json
@@ -514,7 +510,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 | Option | Description |
 |:-----|:-----------|
 | `--vendor <vendor>` | Surcharge du fournisseur CLI : `antigravity`, `claude`, `codex`, `cursor`, `opencode`, `qwen`, `grok`, `pi` |
-| `-w, --workspace <path>` | Répertoire de travail de l’agent. Détecté automatiquement depuis la configuration du monorepo s’il est omis. |
+| `-w, --workspace <path>` | Répertoire de travail de l'agent. Si l'option est omise ou vaut `.`, le premier dossier habituel du rôle qui existe, comme `apps/web`, sinon le répertoire courant. |
 | `--resumed-from <run-id>` | Relie une nouvelle tentative à l’ID de l’exécution précédente. |
 | `--task-id <id>` | ID de tâche issu du plan de session. Par défaut, l’ID de l’agent. |
 | `--isolation <mode>` | Mode d’isolation par lancement. Prend actuellement en charge `worktree` : crée un worktree git à `${tmpdir}/oma-worktrees/{sessionId}/{agentId}` sur la branche `oma/{sessionId}/{agentId}` et y exécute l’agent. Le worktree est conservé après la fin ; les commandes de fusion ou de suppression sont affichées pour une revue manuelle (aucune fusion automatique). |

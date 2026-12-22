@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | Flag | Mô tả |
 |:-----|:-----------|
 | `--vendor <vendor>` | Override vendor CLI gồm antigravity/claude/codex/cursor/opencode/qwen/grok/pi; ghi đè resolution model cho lần spawn này. |
-| `-w, --workspace <path>` | Thư mục làm việc của agent; tự phát hiện từ monorepo config nếu bỏ qua. |
+| `-w, --workspace <path>` | Thư mục làm việc của agent. Nếu bỏ qua hoặc đặt là `.`, dùng thư mục thông dụng đầu tiên của vai trò có tồn tại, ví dụ `apps/web`; nếu không có thì dùng thư mục hiện tại. |
 | `--task-id <id>` | Gắn spawn với task trong session plan; mặc định là agent ID. |
 | `--isolation worktree` | Tạo git worktree cho spawn; mặc định không thêm isolation. |
 | `--read-only` | Chỉ cho child dùng tool inspection và tắt flag auto-approve. |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 Xem [Cấu hình model theo từng agent](./per-agent-models.md) để biết cấu hình.
 
-**Tự phát hiện workspace** kiểm tra monorepo config theo thứ tự: `pnpm-workspace.yaml`, `package.json workspaces`, `lerna.json`, `nx.json`, `turbo.json`, `mise.toml`. Mỗi thư mục workspace được chấm theo keyword loại agent, như “web”, “frontend”, “client” cho frontend. Nếu không có monorepo config, CLI dùng candidate cố định như `apps/web`, `apps/frontend`, `frontend/`.
+**Thư mục mặc định:** khi không có `-w`, agent bắt đầu ở thư mục thông dụng đầu tiên có tồn tại, ví dụ `apps/web` hoặc `frontend` với agent frontend. Dùng `-w` cho mọi thư mục khác.
 
 **Resolve prompt:** đối số `<prompt>` có thể là text inline hoặc đường dẫn file. Nếu đường dẫn tồn tại, CLI đọc nội dung làm prompt. CLI cũng inject execution protocol theo vendor từ `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 
@@ -147,26 +147,9 @@ Session ID được tạo ở Step 0 của `/work` và truyền cho mọi agent.
 
 Mỗi agent được spawn trong workspace tách biệt để tránh xung đột file. Assignment theo quy tắc sau.
 
-### Tự động phát hiện
+### Thư mục mặc định
 
-Khi bỏ qua `-w` hoặc đặt là `.`, CLI tìm workspace tốt nhất bằng cách:
-
-1. Quét monorepo config: `pnpm-workspace.yaml`, `package.json`, `lerna.json`, `nx.json`, `turbo.json`, `mise.toml`.
-2. Mở rộng glob, ví dụ `apps/*`, thành thư mục thật.
-3. Chấm từng thư mục theo keyword loại agent.
-
-| Loại agent | Keyword (theo thứ tự ưu tiên) |
-|:-----------|:---------------------------|
-| frontend | web, frontend, client, ui, app, dashboard, admin, portal |
-| backend | api, backend, server, service, gateway, core |
-| mobile | mobile, ios, android, native, rn, expo |
-
-4. Tên thư mục khớp chính xác được 100 điểm, chứa keyword được 50 điểm và path chứa keyword được 25 điểm.
-5. Thư mục có điểm cao nhất được chọn.
-
-### Candidate fallback
-
-Nếu không có monorepo config, CLI kiểm tra các path cố định theo thứ tự:
+Khi không có `-w` (hoặc dùng `-w .`), CLI dùng thư mục đầu tiên có tồn tại trong danh sách này:
 
 - **frontend:** `apps/web`, `apps/frontend`, `apps/client`, `packages/web`, `packages/frontend`, `frontend`, `web`, `client`
 - **backend:** `apps/api`, `apps/backend`, `apps/server`, `packages/api`, `packages/backend`, `backend`, `api`, `server`

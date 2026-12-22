@@ -104,6 +104,7 @@ function normalizeOptions(
       (route.sourcePath === "state" &&
         ["--activate", "--archive", "--purge"].includes(name)) ||
       (route.sourcePath === "stats" && name === "--reset") ||
+      (route.sourcePath === "retro" && name === "--interactive") ||
       (route.path.startsWith("state inject-log ") && name === "--entry")
     )
       throw new Error(

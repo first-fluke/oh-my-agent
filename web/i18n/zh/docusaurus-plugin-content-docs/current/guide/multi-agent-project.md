@@ -83,7 +83,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 | 标志 | 说明 |
 |:-----|:-----------|
 | `--vendor <vendor>` | CLI 供应商覆盖（antigravity/claude/codex/cursor/opencode/qwen/grok/pi）。覆盖本次启动的模型解析。 |
-| `-w, --workspace <path>` | 智能体的工作目录。如果省略，从单体仓库配置自动检测。 |
+| `-w, --workspace <path>` | 智能体的工作目录。省略或设为 `.` 时，使用该角色常用文件夹中第一个存在的，例如 `apps/web`；都不存在则使用当前目录。 |
 | `--task-id <id>` | 将启动绑定到会话计划中的任务；默认使用智能体 ID。 |
 | `--isolation worktree` | 为启动创建 Git worktree；默认不增加隔离。 |
 | `--read-only` | 将子智能体限制为检查工具，并抑制自动批准标志。 |
@@ -98,7 +98,7 @@ oma agent spawn backend "Implement user auth API with JWT" session-20260324-1430
 
 配置详情请参见[按智能体选择模型](./per-agent-models.md)。
 
-**工作区自动检测**按以下顺序检查单体仓库配置：pnpm-workspace.yaml、package.json workspaces、lerna.json、nx.json、turbo.json、mise.toml。每个工作区目录根据智能体类型关键词评分（例如，frontend 智能体匹配 "web"、"frontend"、"client"）。如果找不到单体仓库配置，则回退到 `apps/web`、`apps/frontend`、`frontend/` 等硬编码候选路径。
+**默认文件夹：**不带 `-w` 时，智能体会在其常用文件夹中第一个存在的文件夹里启动，例如前端智能体的 `apps/web` 或 `frontend`。其他文件夹请用 `-w` 指定。
 
 **提示词解析：**`<prompt>` 参数可以是内联文本或文件路径。如果路径解析为现有文件，则读取其内容作为提示词。CLI 还会从 `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` 注入供应商专用执行协议。
 
@@ -147,26 +147,9 @@ session-YYYYMMDD-HHMMSS
 
 每个智能体在隔离的工作区目录中启动，以防止文件冲突。分配遵循以下规则：
 
-### 自动检测 {#automatic-detection}
+### 默认文件夹
 
-当省略 `-w`（或设置为 `.`）时，CLI 通过以下方式检测最佳工作区：
-
-1. 扫描 monorepo 配置文件（pnpm-workspace.yaml、package.json、lerna.json、nx.json、turbo.json、mise.toml）。
-2. 将 glob 模式（如 `apps/*`）展开为实际目录。
-3. 根据智能体类型关键词对每个目录评分：
-
-| 智能体类型 | 关键词（按优先级排列） |
-|:-----------|:---------------------------|
-| frontend | web、frontend、client、ui、app、dashboard、admin、portal |
-| backend | api、backend、server、service、gateway、core |
-| mobile | mobile、ios、android、native、rn、expo |
-
-4. 精确目录名匹配得 100 分，包含关键词得 50 分，路径包含得 25 分。
-5. 最高分的目录获胜。
-
-### 回退候选 {#fallback-candidates}
-
-如果不存在 monorepo 配置，CLI 按顺序检查硬编码路径：
+不带 `-w`（或使用 `-w .`）时，CLI 使用以下文件夹中第一个存在的：
 
 - **frontend：** `apps/web`、`apps/frontend`、`apps/client`、`packages/web`、`packages/frontend`、`frontend`、`web`、`client`
 - **backend：** `apps/api`、`apps/backend`、`apps/server`、`packages/api`、`packages/backend`、`backend`、`api`、`server`
