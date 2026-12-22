@@ -52,7 +52,7 @@ Oba skrypty bootstrapu działają tak samo:
 6. Konfigurują warstwy integracji runtime'u (hooki, dowiązania symboliczne i ustawienia dla wykrytych dostawców)
 7. Konfigurują serwery MCP dla inteligencji kodu i pamięci
 
-Bootstrap kontynuuje działanie po błędach opcjonalnych zależności i podaje polecenia dalszych czynności. AgentMemory jest domyślnym providerem pamięci semantycznej: `oma install` i `oma update` kończą się błędem, jeśli jego instalacja, uruchomienie lub health check się nie powiedzie. Wybranie `providers.semantic_memory: none` lub `honcho` albo ustawienie `OMA_NO_AGENTMEMORY=1` pomija automatyczne przygotowanie AgentMemory. Po zakończeniu instalatora uruchom `oma doctor`.
+Bootstrap kontynuuje działanie po błędach opcjonalnych zależności i podaje polecenia dalszych czynności. AgentMemory jest domyślnym providerem pamięci semantycznej. Jeśli instalacja, uruchomienie lub health check AgentMemory się nie powiedzie, `oma install` i `oma update` wyświetlą ostrzeżenie i mimo to zakończą działanie; uruchom `oma memory status` i `oma memory setup --start`, aby to naprawić. Wybranie `providers.semantic_memory: none` lub `honcho` albo ustawienie `OMA_NO_AGENTMEMORY=1` pomija automatyczne przygotowanie AgentMemory. Po zakończeniu instalatora uruchom `oma doctor`.
 
 ### Co instalator robi domyślnie poza tym {#what-the-installer-also-does-by-default}
 

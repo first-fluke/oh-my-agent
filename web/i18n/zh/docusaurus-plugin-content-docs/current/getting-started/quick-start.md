@@ -62,7 +62,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` 可能会把可选集成的问题报告为警告。默认的 AgentMemory 准备工作会在 `oma install` 和 `oma update` 期间检查；安装、启动或健康检查失败会让这些命令停止。选择 `providers.semantic_memory: none` 或 `honcho`，或设置 `OMA_NO_AGENTMEMORY=1`，会跳过该准备工作。
+`oma doctor` 可能会把可选集成的问题报告为警告。默认的 AgentMemory 准备工作会在 `oma install` 和 `oma update` 期间检查。如果 AgentMemory 的安装、启动或健康检查失败，`oma install` 和 `oma update` 会发出警告但仍会完成；请运行 `oma memory status` 和 `oma memory setup --start` 进行修复。选择 `providers.semantic_memory: none` 或 `honcho`，或设置 `OMA_NO_AGENTMEMORY=1`，会跳过该准备工作。
 
 如需机器可读的状态，`oma doctor --json` 在报告包含问题时会返回非零状态。使用 `oma doctor --profile` 可以检查每个规范智能体角色解析出的模型和 CLI。
 

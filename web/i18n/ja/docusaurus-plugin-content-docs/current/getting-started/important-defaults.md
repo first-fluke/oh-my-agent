@@ -18,7 +18,7 @@ description: ルーティング、モデル選択、プロバイダー、更新�
 | スキルの内容（[スキルプリセット](./glossary.md#skill-preset)） | 対話式で選択。無人セットアップでは `--preset` を指定しない限り `all` | プリセットはスキルを選びます。共有ファイル、すべてのワークフローとエージェント定義、フック、プロバイダーのセットアップは、ランタイムインストールの一部のままです。既存の他のスキルは保持します。 | `oma install --preset <name>`。[プリセットの範囲](./installation.md#presets)を参照 |
 | コードインテリジェンス（[機能プロバイダー](./glossary.md#capability-provider)） | `serena` | 新規インストールでは Serena のインストールを試み、MCP 設定を接続します。 | `providers.code_intelligence: gortex` または `serena` |
 | コード検索ガード | `block` | コードインテリジェンスのプロバイダーが設定されている間、PreToolUse フックがネイティブの `Grep`/`Glob` と再帰的なシェル検索（`rg`、`grep -r`、`find -name`）を拒否し、プロバイダーのツールを使うようエージェントに案内します。確認済みの除外対象、またはプロジェクト外のパスだけを対象にした検索は許可されます。フックは、プロジェクトのソースに対する迂回方法を案内しません。 | `providers.code_intelligence_guard: off` |
-| 意味メモリ | `agentmemory` | インストールと更新では、正常な AgentMemory エンドポイントを再利用するか、管理対象のローカルサービスをインストールして起動し、準備完了を確認してから成功とします。明示したカスタムエンドポイントは置き換えずに確認だけします。 | `providers.semantic_memory: honcho` または `none`。`OMA_NO_AGENTMEMORY=1` で AgentMemory のセットアップを省略します。 |
+| 意味メモリ | `agentmemory` | インストールと更新では、正常な AgentMemory エンドポイントを再利用するか、管理対象のローカルサービスをインストールして起動します。AgentMemory のインストール、起動、またはヘルスチェックに失敗した場合、`oma install` と `oma update` は警告を表示して処理を完了します。修復するには `oma memory status` と `oma memory setup --start` を実行してください。明示したカスタムエンドポイントは置き換えずに確認だけします。 | `providers.semantic_memory: honcho` または `none`。`OMA_NO_AGENTMEMORY=1` で AgentMemory のセットアップを省略します。 |
 | Web 検索 | `native` | プロバイダーを選ばない限り、ランタイムのネイティブ Web チャネルで検索します。 | `providers.web` |
 | ドキュメントプロバイダー | `context7` | スキルが要求したとき、Context7 プロバイダーでドキュメントを検索します。 | `providers.docs` |
 | テレメトリ | 無効 | OMA はリンク時にベンダーのオプトアウト設定を書き込みます。 | `telemetry: true` |

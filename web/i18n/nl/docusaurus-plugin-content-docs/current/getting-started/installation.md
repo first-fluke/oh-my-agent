@@ -52,7 +52,7 @@ Beide bootstrap-scripts werken hetzelfde:
 6. Stelt runtime-integratielagen in (hooks, symlinks en instellingen voor gedetecteerde vendors)
 7. Configureert code-intelligence- en memory-MCP-servers
 
-De bootstrap gaat door na fouten met optionele dependencies en geeft vervolgcommando's. AgentMemory is de standaardprovider voor semantisch geheugen: `oma install` en `oma update` mislukken als de installatie, het opstarten of de health check ervan mislukt. Kies `providers.semantic_memory: none` of `honcho`, of zet `OMA_NO_AGENTMEMORY=1`, om de automatische voorbereiding van AgentMemory over te slaan. Voer `oma doctor` uit nadat de installer klaar is.
+De bootstrap gaat door na fouten met optionele dependencies en geeft vervolgcommando's. AgentMemory is de standaardprovider voor semantisch geheugen. Als de installatie, het opstarten of de health check van AgentMemory mislukt, geven `oma install` en `oma update` een waarschuwing en worden ze toch voltooid; voer `oma memory status` en `oma memory setup --start` uit om dit te herstellen. Kies `providers.semantic_memory: none` of `honcho`, of zet `OMA_NO_AGENTMEMORY=1`, om de automatische voorbereiding van AgentMemory over te slaan. Voer `oma doctor` uit nadat de installer klaar is.
 
 ### Wat de installer standaard nog meer doet {#what-the-installer-also-does-by-default}
 

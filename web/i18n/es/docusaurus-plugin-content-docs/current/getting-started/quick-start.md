@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` puede informar de problemas de integraciones opcionales como advertencias. La preparación predeterminada de AgentMemory se comprueba durante `oma install` y `oma update`; los fallos de instalación, arranque o salud detienen esos comandos. Seleccionar `providers.semantic_memory: none` o `honcho`, o establecer `OMA_NO_AGENTMEMORY=1`, omite esa preparación.
+`oma doctor` puede informar de problemas de integraciones opcionales como advertencias. La preparación predeterminada de AgentMemory se comprueba durante `oma install` y `oma update`. Si la instalación, el arranque o la comprobación de estado de AgentMemory falla, `oma install` y `oma update` muestran una advertencia y aun así terminan; ejecuta `oma memory status` y `oma memory setup --start` para repararlo. Seleccionar `providers.semantic_memory: none` o `honcho`, o establecer `OMA_NO_AGENTMEMORY=1`, omite esa preparación.
 
 Para obtener un estado legible por máquina, `oma doctor --json` devuelve un estado distinto de cero cuando el informe contiene problemas. Usa `oma doctor --profile` para inspeccionar el modelo y el CLI resueltos para cada rol de agente canónico.
 
