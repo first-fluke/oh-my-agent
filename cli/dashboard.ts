@@ -214,7 +214,7 @@ export function startDashboard(
       res.writeHead(200, {
         "Content-Type": "text/html",
         "Content-Security-Policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline';",
+          "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline';",
         "X-Content-Type-Options": "nosniff",
         "Referrer-Policy": "no-referrer",
       });

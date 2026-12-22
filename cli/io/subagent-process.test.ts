@@ -20,7 +20,7 @@ const snapshot = (
   parent: number,
   started = "Mon Oct 5 10:11:12 2026",
   command = "codex exec task",
-) => `${pid} ${parent} ${started} ${command}\n`;
+) => `${pid} ${parent} ${pid} ${started} ${command}\n`;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-process-ownership-"));
 });
@@ -59,6 +59,20 @@ describe("subagent process ownership", () => {
     expect(isOwnedOrphan(file, pid, root)).toBe(false);
     forgetSubagentProcess(file);
     expect(isOwnedOrphan(file, pid, root)).toBe(false);
+  });
+
+  it("saves the process group with the identity, not from a second query", {
+    skip: process.platform === "win32",
+  }, () => {
+    vi.mocked(childProcess.execFileSync)
+      .mockImplementation(() => {
+        throw Object.assign(new Error("ps timed out"), { code: "ETIMEDOUT" });
+      })
+      .mockReturnValueOnce(snapshot(process.pid));
+    const record = recordSubagentProcess(join(root, "a.pid"), pid, root, {
+      isolatedProcessGroup: true,
+    });
+    expect(record?.processGroupId).toBe(pid);
   });
 
   it("preserves invalid, unrecorded and permission-protected processes", () => {

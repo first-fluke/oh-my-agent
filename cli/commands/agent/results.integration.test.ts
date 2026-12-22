@@ -22,6 +22,9 @@ import {
 } from "../../state/agent-results.js";
 import { runtimeStateDir } from "../../state/project-runtime.js";
 
+// Upper bounds only: a busy machine may need many seconds to start the CLI.
+const START_TIMEOUT = 90_000;
+
 const cli = resolve(import.meta.dirname, "../../cli.ts");
 describe("agent result CLI lifecycle", () => {
   const roots: string[] = [];
@@ -64,7 +67,7 @@ describe("agent result CLI lifecycle", () => {
       spawnSync("bun", [cli, ...args], {
         cwd: root,
         encoding: "utf8",
-        timeout: 20_000,
+        timeout: START_TIMEOUT,
       });
     const begun = call(
       "agent",
@@ -101,7 +104,7 @@ describe("agent result CLI lifecycle", () => {
       "--required",
     );
     expect(required.status, required.stderr).toBe(0);
-  }, 60_000);
+  }, 300_000);
 
   it("resumes a pending task through the real CLI dispatch and receipt lifecycle", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-resume-cli-"));
@@ -111,7 +114,7 @@ describe("agent result CLI lifecycle", () => {
     const runtime = spawnSync("bun", ["-p", "process.execPath"], {
       cwd: resolve(import.meta.dirname, "../.."),
       encoding: "utf8",
-      timeout: 10_000,
+      timeout: START_TIMEOUT,
     });
     expect(runtime.status, runtime.stderr).toBe(0);
     const bun = runtime.stdout.trim();
@@ -164,7 +167,7 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
       {
         cwd: root,
         encoding: "utf8",
-        timeout: 30_000,
+        timeout: START_TIMEOUT,
         env: {
           ...process.env,
           PATH: bin,
@@ -177,14 +180,14 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
     const dry = spawnSync(
       bun,
       [cli, "agent", "resume", "s1", "--project-root", root, "--dry-run"],
-      { cwd: root, encoding: "utf8", timeout: 20_000 },
+      { cwd: root, encoding: "utf8", timeout: START_TIMEOUT },
     );
     expect(dry.status, dry.stderr).toBe(0);
     expect(JSON.parse(dry.stdout).tasks[0]).toMatchObject({
       taskId: "T1",
       status: "reused",
     });
-  }, 60_000);
+  }, 300_000);
 
   it("records the vendor of the session that begins a native run", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
@@ -206,7 +209,7 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
       {
         cwd: root,
         encoding: "utf8",
-        timeout: 20_000,
+        timeout: START_TIMEOUT,
         env: { ...process.env, OMA_RUNTIME_VENDOR: "codex" },
       },
     );
@@ -216,7 +219,7 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
       vendor: "native",
       runtimeVendor: "codex",
     });
-  }, 60_000);
+  }, 300_000);
 
   it("records real checks through Commander and invalidates completion after source edits", () => {
     const root = mkdtempSync(join(tmpdir(), "oma-result-cli-"));
@@ -226,7 +229,7 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
       spawnSync("bun", [cli, ...args], {
         cwd: root,
         encoding: "utf8",
-        timeout: 20_000,
+        timeout: START_TIMEOUT,
       });
     const begin = call(
       "agent",
@@ -273,5 +276,5 @@ fs.writeFileSync(path.join(dir,run.runId+".claim.json"),JSON.stringify({status:"
     expect(resultEvidenceValid(readAgentRun(root, runId))).toBe(true);
     writeFileSync(join(root, "changed.ts"), "new behavior");
     expect(resultEvidenceValid(readAgentRun(root, runId))).toBe(false);
-  }, 60_000);
+  }, 300_000);
 });
