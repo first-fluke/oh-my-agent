@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Point `homedir()` at a fixture HOME: Command Code's status line seed writes
@@ -22,9 +23,6 @@ vi.mock("node:os", async (importOriginal) => ({
 vi.mock("../../../vendors/host-trust.js", () => ({
   hostTrustSteps: () => [],
 }));
-vi.mock("../../../vendors/limits.js", () => ({
-  syncVendorLimits: () => [],
-}));
 
 import {
   _resetInstallContext,
@@ -33,7 +31,7 @@ import {
 import { listBackups } from "../../../utils/safe-write.js";
 import { link } from "../run.js";
 
-const REASON = "commandcode settings (native co-author)";
+const REASON = "host settings";
 
 describe("link Command Code settings", () => {
   let root: string;
@@ -66,7 +64,7 @@ describe("link Command Code settings", () => {
   }
 
   function readSettings(path = settingsPath): unknown {
-    return JSON.parse(readFileSync(path, "utf-8"));
+    return parseJsonc(readFileSync(path, "utf-8"));
   }
 
   it("creates project settings with an empty commit trailer", () => {
@@ -146,7 +144,7 @@ describe("link Command Code settings", () => {
       expected: { commit: "", extra: 1 },
     },
   ])(
-    "merges JSONC settings into strict JSON without losing unrelated values ($attribution)",
+    "merges JSONC settings without losing unrelated values ($attribution)",
     ({ attribution, expected }) => {
       const original = `{
   // Team settings
@@ -281,8 +279,9 @@ describe("link Command Code settings", () => {
       expect(existsSync(settingsPath)).toBe(false);
     });
 
-    it("plans nothing when the user settings already turn the trailer off", () => {
-      const original = '{ "attribution": { "commit": "" }, "theme": "dark" }\n';
+    it("plans nothing when the user settings are complete", () => {
+      const original =
+        '{ "attribution": { "commit": "" }, "subagentMaxTurns": 50 }\n';
       seed(original, userSettingsPath);
 
       const { plan } = link({ root, quiet: true, dryRun: true });

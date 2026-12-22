@@ -50,7 +50,7 @@ export function safeWriteJson(targetPath: string, value: unknown): void {
 }
 
 export interface AtomicWriteOptions {
-  /** Mode for the created file, e.g. `0o755` for executable wrappers. */
+  /** Mode for the file, e.g. `0o755`; by default an existing file keeps its own. */
   mode?: number;
 }
 
@@ -87,14 +87,19 @@ export function atomicWriteFileSync(
   const stamp = `${Date.now()}-${process.pid}-${atomicWriteCounter++}`;
   const tmpPath = path.join(dir, `.${basename}.tmp-${stamp}`);
 
+  // The swap creates a new file. A settings file the user locked down (0600)
+  // must not come back readable by everyone.
+  const existing = fs.statSync(finalPath, { throwIfNoEntry: false });
+  const mode = options.mode ?? (existing && existing.mode & 0o777);
+
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(tmpPath, content, { encoding: "utf-8", mode: options.mode });
+  fs.writeFileSync(tmpPath, content, { encoding: "utf-8", mode });
 
   try {
     // writeFileSync's `mode` is only honored when it creates the file; a
     // restrictive umask would otherwise silently drop the executable bit off
     // hook wrappers.
-    if (options.mode !== undefined) fs.chmodSync(tmpPath, options.mode);
+    if (mode !== undefined) fs.chmodSync(tmpPath, mode);
     fs.renameSync(tmpPath, finalPath);
   } catch (err) {
     if (
@@ -102,7 +107,7 @@ export function atomicWriteFileSync(
       (err as NodeJS.ErrnoException).code === "EXDEV"
     ) {
       fs.copyFileSync(tmpPath, finalPath);
-      if (options.mode !== undefined) fs.chmodSync(finalPath, options.mode);
+      if (mode !== undefined) fs.chmodSync(finalPath, mode);
       fs.unlinkSync(tmpPath);
       return;
     }

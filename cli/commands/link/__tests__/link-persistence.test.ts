@@ -54,7 +54,6 @@ vi.mock("../../../platform/vendor-adapter.js", () => ({
 vi.mock("../../../platform/provider-mcp.js", () => ({
   syncProviderMcp: () => [],
 }));
-vi.mock("../../../vendors/limits.js", () => ({ syncVendorLimits: () => [] }));
 vi.mock("../../../io/git-hooks.js", () => ({
   OMA_HOOKS_DIR: ".githooks",
   ensureCoAuthorGuardHook: () => ({ status: "unchanged" }),

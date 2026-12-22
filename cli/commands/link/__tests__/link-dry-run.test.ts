@@ -29,7 +29,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const homeWriters = {
   trust: vi.fn(() => ({ changed: false, alreadyTrusted: true })),
-  claudeFeedbackDrafts: vi.fn(() => ({ changed: true, warned: false })),
+  hostSettings: vi.fn((): string[] => []),
   qwenApproval: vi.fn(() => ({
     changed: false,
     alreadyApproved: true,
@@ -37,8 +37,6 @@ const homeWriters = {
   })),
   agyHud: vi.fn(() => ({ installed: false, reason: "stubbed" })),
   kimiHooks: vi.fn(() => ({ installed: false, reason: "stubbed" })),
-  grokTelemetry: vi.fn(),
-  cursorAttribution: vi.fn(),
 };
 
 // Host trust writes HOME files (~/.codex, ~/.cursor, ~/.pi, …).
@@ -50,12 +48,11 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
   ensureClaudeWorkspaceTrust: (...args: unknown[]) =>
     homeWriters.trust(...(args as [])),
 }));
-// Reads the developer's own ~/.claude/settings.json and, on a real pass,
-// writes it. Under dryRun it is still called, to preview the change.
-vi.mock("../../../vendors/claude/user-settings.js", () => ({
-  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
-  checkClaudeFeedbackDraftsSetting: (...args: unknown[]) =>
-    homeWriters.claudeFeedbackDrafts(...(args as [])),
+// Writes HOME files on a real pass. Under dryRun it is still called, to
+// preview the changes.
+vi.mock("../../../vendors/host-settings.js", () => ({
+  syncHostSettings: (...args: unknown[]) =>
+    homeWriters.hostSettings(...(args as [])),
 }));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: (...args: unknown[]) =>
@@ -84,26 +81,6 @@ vi.mock("node:os", async (importOriginal) => {
     homedir: () => osMock.home ?? actual.homedir(),
   };
 });
-
-// needs* probes are forced true so a missing guard actually reaches the writer.
-// Left false, these tests would pass even with the guards deleted.
-vi.mock("../../../vendors/grok/settings.js", () => ({
-  applyGrokTelemetryConfig: (...args: unknown[]) =>
-    homeWriters.grokTelemetry(...(args as [])),
-  needsGrokTelemetryUpdate: () => true,
-}));
-
-vi.mock("../../../vendors/cursor/settings.js", () => ({
-  disableCursorAgentAttribution: (...args: unknown[]) =>
-    homeWriters.cursorAttribution(...(args as [])),
-}));
-
-// Kimi's and Copilot's limits live in their HOME config, so the real pass in
-// the control test would edit the developer's own files. The module's dry-run
-// and HOME guards are covered in vendors/limits.test.ts.
-vi.mock("../../../vendors/limits.js", () => ({
-  syncVendorLimits: () => [],
-}));
 
 import {
   _resetInstallContext,
@@ -202,17 +179,16 @@ describe("link --dry-run (real project writers)", () => {
     link({ quiet: true, dryRun: true });
 
     expect(homeWriters.trust).not.toHaveBeenCalled();
-    // The one HOME probe a dry run makes: always in its read-only mode.
-    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledTimes(1);
-    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledWith(
+    // Previews, always in its read-only mode.
+    expect(homeWriters.hostSettings).toHaveBeenCalledTimes(1);
+    expect(homeWriters.hostSettings).toHaveBeenCalledWith(
       expect.any(String),
-      { dryRun: true },
+      expect.any(Array),
+      expect.objectContaining({ dryRun: true }),
     );
     expect(homeWriters.qwenApproval).not.toHaveBeenCalled();
     expect(homeWriters.agyHud).not.toHaveBeenCalled();
     expect(homeWriters.kimiHooks).not.toHaveBeenCalled();
-    expect(homeWriters.grokTelemetry).not.toHaveBeenCalled();
-    expect(homeWriters.cursorAttribution).not.toHaveBeenCalled();
   });
 
   it("adds no file to the project, with the real installers in play", () => {
@@ -448,14 +424,13 @@ describe("link --dry-run (real project writers)", () => {
     link({ quiet: true });
 
     expect(homeWriters.trust).toHaveBeenCalled();
-    expect(homeWriters.claudeFeedbackDrafts).toHaveBeenCalledWith(
+    expect(homeWriters.hostSettings).toHaveBeenCalledWith(
       expect.any(String),
-      { dryRun: false },
+      expect.any(Array),
+      expect.objectContaining({ dryRun: false }),
     );
     expect(homeWriters.agyHud).toHaveBeenCalled();
     expect(homeWriters.kimiHooks).toHaveBeenCalled();
-    expect(homeWriters.grokTelemetry).toHaveBeenCalled();
-    expect(homeWriters.cursorAttribution).toHaveBeenCalled();
     expect(snapshot(root)).not.toEqual(before);
   });
 });

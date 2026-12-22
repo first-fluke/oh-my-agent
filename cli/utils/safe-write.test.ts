@@ -6,6 +6,7 @@ import {
   atomicWriteFileSync,
   FORBIDDEN_VENDOR_FILES,
   listBackups,
+  safeWriteFile,
   safeWriteJson,
 } from "./safe-write.js";
 
@@ -154,6 +155,20 @@ describe("atomicWriteFileSync", () => {
 
     expect(fs.statSync(target).mode & 0o777).toBe(0o755);
   });
+
+  // Regression: a settings file locked to 0600 came back readable by everyone.
+  it.each([atomicWriteFileSync, safeWriteFile])(
+    "keeps the mode of an existing file (%o)",
+    { skip: process.platform === "win32" },
+    (write) => {
+      const target = path.join(tmpDir, "settings.json");
+      fs.writeFileSync(target, "{}", { mode: 0o600 });
+
+      write(target, '{ "a": 1 }');
+
+      expect(fs.statSync(target).mode & 0o777).toBe(0o600);
+    },
+  );
 
   // File symlinks require admin/Developer Mode on Windows (EPERM).
   it("A5: writes through a symlink instead of replacing it", {

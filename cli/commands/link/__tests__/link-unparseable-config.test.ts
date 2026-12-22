@@ -8,6 +8,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -18,6 +19,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * HOME-scoped writers are stubbed so the test never touches the real HOME.
  */
 
+const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
+vi.mock("node:os", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:os")>()),
+  homedir: () => fixture.home,
+}));
 // Host trust writes HOME files (~/.codex, ~/.cursor, ~/.pi, …).
 vi.mock("../../../vendors/host-trust.js", () => ({
   hostTrustSteps: vi.fn(() => []),
@@ -29,13 +35,6 @@ vi.mock("../../../vendors/claude/trust.js", () => ({
     alreadyTrusted: true,
   })),
 }));
-vi.mock("../../../vendors/claude/user-settings.js", () => ({
-  claudeUserSettingsPath: () => "/nonexistent/.claude/settings.json",
-  checkClaudeFeedbackDraftsSetting: vi.fn(() => ({
-    changed: false,
-    warned: false,
-  })),
-}));
 vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
   ensureQwenHookApproval: vi.fn(() => ({
     changed: false,
@@ -43,13 +42,6 @@ vi.mock("../../../vendors/qwen/hook-approvals.js", () => ({
     path: "/tmp/hookApprovals.json",
   })),
   qwenHookApprovalsPath: vi.fn(() => "/tmp/hookApprovals.json"),
-}));
-vi.mock("../../../vendors/qwen/user-settings.js", () => ({
-  hasUserQwenModelProviders: vi.fn(() => false),
-  checkQwenFolderTrustSetting: vi.fn(() => ({
-    changed: false,
-    warned: false,
-  })),
 }));
 
 import {
@@ -65,6 +57,7 @@ describe("link never rewrites a user config it cannot parse", () => {
   beforeEach(() => {
     _resetInstallContext();
     root = mkdtempSync(join(tmpdir(), "oma-link-unparseable-"));
+    fixture.home = join(root, "home");
     mkdirSync(join(root, ".agents", "rules"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
@@ -102,7 +95,7 @@ describe("link never rewrites a user config it cannot parse", () => {
 
     link({ quiet: true });
 
-    const after = JSON.parse(readFileSync(settings, "utf-8"));
+    const after = parseJsonc(readFileSync(settings, "utf-8"));
     expect(after.permissions.allow).toEqual(
       expect.arrayContaining(["Bash(npm test)", "mcp__github__*"]),
     );

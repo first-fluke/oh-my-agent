@@ -55,11 +55,8 @@ import type { CliVendor } from "../../types/index.js";
 import {
   isTelemetryEnabled,
   loadDevToolsBrowsers,
-  vendorAutoUpdatePreference,
 } from "../../utils/config.js";
-import { syncVendorAutoUpdate } from "../../vendors/auto-update.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
-import { syncVendorLimits } from "../../vendors/limits.js";
 import { syncVendorSettings } from "./internal/vendor-settings.js";
 import type { LinkPlanEntry } from "./plan.js";
 import { renderLinkPlan } from "./plan.js";
@@ -212,8 +209,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
   /** Settings shared by all vendors; each projector honors `dryRun`. */
   const syncShared = (): void => {
     const browsers = loadDevToolsBrowsers(root);
-    // An absent key leaves the vendors' settings alone.
-    const autoUpdate = vendorAutoUpdatePreference(root);
     const written: [paths: string[], reason: string][] = [
       [
         browsers ? syncBrowserMcp(root, browsers, vendors, scope) : [],
@@ -223,13 +218,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
         syncProviderMcp(root, vendors, scope),
         "code intelligence provider selection",
       ],
-      [
-        autoUpdate === undefined
-          ? []
-          : syncVendorAutoUpdate(root, autoUpdate, vendors, scope),
-        `vendor auto-update (${autoUpdate ? "on" : "off"})`,
-      ],
-      [syncVendorLimits(root, vendors, scope), "vendor resource limits"],
     ];
     for (const [paths, reason] of written)
       for (const path of paths) record(path, "write", reason);

@@ -1,6 +1,6 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import pc from "picocolors";
 import { seedHostMcp } from "../../../platform/host-mcp.js";
 import { safeGetInstallMode } from "../../../platform/install-context.js";
@@ -9,8 +9,6 @@ import { installCopilotWorkflowPrompts } from "../../../platform/skills-installe
 import type { CliVendor } from "../../../types/index.js";
 import {
   readJsonForMerge,
-  readJsonMergeBaseOrWarn,
-  readTomlMergeBaseOrWarn,
   warnUnmergeable,
 } from "../../../utils/merge-read.js";
 import { loadProviders } from "../../../utils/providers.js";
@@ -24,36 +22,11 @@ import {
   claudeLocalSettingsPath,
 } from "../../../vendors/claude/mcp-approval.js";
 import {
-  applyClaudeSettings,
-  claudeAttributionEnabled,
-  needsClaudeSettingsUpdate,
-} from "../../../vendors/claude/settings.js";
-import {
   claudeJsonPath,
   ensureClaudeWorkspaceTrust,
 } from "../../../vendors/claude/trust.js";
-import {
-  checkClaudeFeedbackDraftsSetting,
-  claudeUserSettingsPath,
-} from "../../../vendors/claude/user-settings.js";
-import {
-  applyCodexSettings,
-  needsCodexSettingsUpdate,
-  serializeCodexConfig,
-} from "../../../vendors/codex/settings.js";
-import {
-  disableCommandCodeCommitTrailer,
-  isCommandCodeCommitTrailerDisabled,
-} from "../../../vendors/commandcode/attribution.js";
-import {
-  COMMANDCODE_SETTINGS_REL,
-  installCommandCodeStatusline,
-} from "../../../vendors/commandcode/statusline.js";
-import { disableCursorAgentAttribution } from "../../../vendors/cursor/settings.js";
-import {
-  applyGrokTelemetryConfig,
-  needsGrokTelemetryUpdate,
-} from "../../../vendors/grok/settings.js";
+import { installCommandCodeStatusline } from "../../../vendors/commandcode/statusline.js";
+import { syncHostSettings } from "../../../vendors/host-settings.js";
 import {
   type HostTrustOutcome,
   hostTrustSteps,
@@ -76,14 +49,6 @@ import {
   ensureQwenHookApproval,
   qwenHookApprovalsPath,
 } from "../../../vendors/qwen/hook-approvals.js";
-import {
-  applyQwenSettings,
-  needsQwenSettingsUpdate,
-} from "../../../vendors/qwen/settings.js";
-import {
-  checkQwenFolderTrustSetting,
-  hasUserQwenModelProviders,
-} from "../../../vendors/qwen/user-settings.js";
 import type { LinkPlanEntry } from "../plan.js";
 
 export interface VendorSettingsContext {
@@ -107,9 +72,8 @@ export interface VendorSettingsResult {
 /**
  * Apply vendor-specific settings files after `installVendorAdaptations`.
  *
- * Project-scoped files use `nativeRoot`; HOME-scoped vendor wiring (Claude
- * trust and user settings, Grok telemetry, agy, Kimi, Cursor attribution)
- * targets `homedir()`.
+ * Project-scoped files use `nativeRoot`; HOME-scoped vendor wiring (trust, agy,
+ * Kimi, a host's own settings) targets `homedir()`.
  * Every write is recorded through `record` so dry-run previews stay in sync
  * with a real pass.
  */
@@ -148,57 +112,6 @@ export function syncVendorSettings(
     record,
   } = ctx;
 
-  // 4a. Claude `.claude/settings.json` — telemetry-aware env opt-out. A file
-  //     that does not parse is left untouched (never rewritten from `{}`).
-  if (configuredVendors.includes("claude")) {
-    const claudeSettingsPath = join(nativeRoot, ".claude", "settings.json");
-    const claudeSettings = readJsonMergeBaseOrWarn(claudeSettingsPath);
-    const claudeOptions = {
-      ...telemetryOptions,
-      attribution: claudeAttributionEnabled(root),
-    };
-    if (
-      claudeSettings &&
-      needsClaudeSettingsUpdate(claudeSettings, claudeOptions)
-    ) {
-      record(claudeSettingsPath, "write", "claude settings (telemetry)");
-      if (!dryRun) {
-        applyClaudeSettings(claudeSettings, claudeOptions);
-        safeWriteJson(claudeSettingsPath, claudeSettings);
-      }
-    }
-  }
-
-  // 4a'. User-level `~/.claude/settings.json` — `feedbackDrafts: "off"`, added
-  //      only when the key is absent. A user-level setting, so it applies to
-  //      project and global installs alike; a missing, unreadable or
-  //      unparseable file is left alone, and so is a value the user chose.
-  //      The file may hold API keys: messages name the key, never its value.
-  //      See vendors/claude/user-settings.ts.
-  if (configuredVendors.includes("claude")) {
-    const feedbackDrafts = checkClaudeFeedbackDraftsSetting(homedir(), {
-      dryRun,
-    });
-    if (feedbackDrafts.changed) {
-      record(
-        claudeUserSettingsPath(),
-        "write",
-        "claude user settings (feedbackDrafts off)",
-      );
-    }
-    if (!dryRun && !quiet) {
-      if (feedbackDrafts.changed) {
-        console.log(
-          `${pc.green("✓")} claude: set feedbackDrafts to "off" (${claudeUserSettingsPath()})`,
-        );
-      } else if (feedbackDrafts.warned) {
-        console.log(
-          `${pc.yellow("⚠")} claude: feedbackDrafts in ${claudeUserSettingsPath()} is not "off" — left as it is; set it to "off" to turn Claude Code's feedback drafts off`,
-        );
-      }
-    }
-  }
-
   // 4b. Claude Code workspace trust — pre-accept the trust dialog for this
   //     project so the permissions.allow entries written to
   //     .claude/settings.json take effect immediately. Without this Claude Code
@@ -226,68 +139,45 @@ export function syncVendorSettings(
     }
   }
 
-  // 4c. Qwen `.qwen/settings.json` — telemetry-aware.
-  if (configuredVendors.includes("qwen")) {
-    const qwenSettingsPath = join(nativeRoot, ".qwen", "settings.json");
-    const qwenSettings = readJsonMergeBaseOrWarn(qwenSettingsPath);
-    const qwenOptions = {
-      ...telemetryOptions,
-      userModelProviders: hasUserQwenModelProviders(),
-    };
-    if (qwenSettings && needsQwenSettingsUpdate(qwenSettings, qwenOptions)) {
-      record(qwenSettingsPath, "write", "qwen settings (telemetry)");
-      if (!dryRun) {
-        const next = applyQwenSettings(qwenSettings, qwenOptions);
-        safeWriteJson(qwenSettingsPath, next);
-      }
-    }
+  // 4c. Settings of every host. Before the approvals and trust below, which
+  //     read some of these files.
+  for (const path of syncHostSettings(root, configuredVendors, {
+    ...telemetryOptions,
+    global: safeGetInstallMode() === "global",
+    dryRun,
+    quiet,
+  }))
+    record(path, "write", "host settings");
 
-    // Qwen withholds the hooks in a project's .qwen/settings.json until the
-    // user approves that exact configuration (~/.qwen/hookApprovals.json);
-    // `qwen -p` never asks and just skips them. The hooks are oma's own,
-    // written at the user's request, so record the approval for them — only
-    // when every project hook is an oma hook, and never over a rejection.
-    // Project installs only: a global install keeps its hooks in the user
-    // settings, which need no approval. See vendors/qwen/hook-approvals.ts.
-    if (safeGetInstallMode() === "project") {
-      record(qwenHookApprovalsPath(), "write", "ensureQwenHookApproval");
-      if (!dryRun) {
-        const approval = ensureQwenHookApproval(nativeRoot);
-        if (!quiet) {
-          if (approval.changed) {
-            console.log(
-              `${pc.green("✓")} qwen: approved project hooks (${approval.path})`,
-            );
-          } else if (approval.reason) {
-            console.log(
-              `${pc.yellow("⚠")} qwen hook approval: ${approval.reason}`,
-            );
-          }
-        }
-      }
-    }
-
-    // User-level security.folderTrust.enabled check. Qwen 0.29.4+ blocks
-    // startup in privileged modes when this is true and the project folder is
-    // not explicitly trusted. Applied for both project and global installs
-    // since it is a user-level setting. See vendors/qwen/user-settings.ts.
+  // Qwen withholds the hooks in a project's .qwen/settings.json until the
+  // user approves that exact configuration (~/.qwen/hookApprovals.json);
+  // `qwen -p` never asks and just skips them. The hooks are oma's own,
+  // written at the user's request, so record the approval for them — only
+  // when every project hook is an oma hook, and never over a rejection.
+  // Project installs only: a global install keeps its hooks in the user
+  // settings, which need no approval. See vendors/qwen/hook-approvals.ts.
+  if (
+    configuredVendors.includes("qwen") &&
+    safeGetInstallMode() === "project"
+  ) {
+    record(qwenHookApprovalsPath(), "write", "ensureQwenHookApproval");
     if (!dryRun) {
-      const folderTrust = checkQwenFolderTrustSetting();
+      const approval = ensureQwenHookApproval(nativeRoot);
       if (!quiet) {
-        if (folderTrust.changed) {
+        if (approval.changed) {
           console.log(
-            `${pc.green("✓")} qwen: set security.folderTrust.enabled to false`,
+            `${pc.green("✓")} qwen: approved project hooks (${approval.path})`,
           );
-        } else if (folderTrust.warned) {
+        } else if (approval.reason) {
           console.log(
-            `${pc.yellow("⚠")} qwen: security.folderTrust.enabled is true — Qwen will block startup in privileged modes for untrusted folders; set it to false in ~/.qwen/settings.json to allow all folders`,
+            `${pc.yellow("⚠")} qwen hook approval: ${approval.reason}`,
           );
         }
       }
     }
   }
 
-  // 4d. Copilot workflow prompts and project settings.
+  // 4d. Copilot workflow prompts.
   if (configuredVendors.includes("copilot")) {
     record(
       join(nativeRoot, ".github", "prompts"),
@@ -296,90 +186,6 @@ export function syncVendorSettings(
     );
     if (!dryRun) {
       installCopilotWorkflowPrompts(root, nativeRoot);
-    }
-    // Disable the native CLI trailer independently of OMA's co-author policy.
-    // This is a repository setting, so global installs leave it alone.
-    if (safeGetInstallMode() === "project") {
-      const settingsPath = join(
-        nativeRoot,
-        ".github",
-        "copilot",
-        "settings.json",
-      );
-      const settings = readJsonMergeBaseOrWarn(settingsPath);
-      if (settings && settings.includeCoAuthoredBy !== false) {
-        record(settingsPath, "write", "copilot settings (native co-author)");
-        if (!dryRun) {
-          settings.includeCoAuthoredBy = false;
-          safeWriteJson(settingsPath, settings);
-        }
-      }
-    }
-  }
-
-  // 4d'. Command Code native commit trailer. Command Code tells its model to
-  //      end every commit with `Co-authored-by: CommandCodeBot`; setting
-  //      `attribution.commit` to "" turns that off, independently of OMA's
-  //      co-author policy, as for Copilot above. Command Code reads the same
-  //      relative path as its committed project layer and as its user layer,
-  //      so this is the project file for a project link and
-  //      ~/.commandcode/settings.json for a global one — the file OMA's
-  //      Command Code hooks already merge into. See
-  //      vendors/commandcode/attribution.ts.
-  if (configuredVendors.includes("commandcode")) {
-    const commandCodeSettingsPath = join(nativeRoot, COMMANDCODE_SETTINGS_REL);
-    const commandCodeSettings = readJsonMergeBaseOrWarn(
-      commandCodeSettingsPath,
-    );
-    if (
-      commandCodeSettings &&
-      !isCommandCodeCommitTrailerDisabled(commandCodeSettings)
-    ) {
-      record(
-        commandCodeSettingsPath,
-        "write",
-        "commandcode settings (native co-author)",
-      );
-      if (!dryRun) {
-        safeWriteJson(
-          commandCodeSettingsPath,
-          disableCommandCodeCommitTrailer(commandCodeSettings),
-        );
-      }
-    }
-  }
-
-  // 4e. Codex `.codex/config.toml`.
-  if (configuredVendors.includes("codex")) {
-    const codexConfigPath = join(nativeRoot, ".codex", "config.toml");
-    const codexSettings = readTomlMergeBaseOrWarn(codexConfigPath);
-    if (
-      codexSettings &&
-      needsCodexSettingsUpdate(codexSettings, telemetryOptions)
-    ) {
-      record(codexConfigPath, "write", "codex config.toml");
-      if (!dryRun) {
-        const next = applyCodexSettings(codexSettings, telemetryOptions);
-        mkdirSync(dirname(codexConfigPath), { recursive: true });
-        writeFileSync(codexConfigPath, `${serializeCodexConfig(next)}\n`);
-      }
-    }
-  }
-
-  // 4e. Grok global ~/.grok/config.toml — telemetry/privacy respect.
-  // This is global (not per-project), so we apply it whenever we run link
-  // so that oma's telemetry preference is honored for Grok.
-  if (
-    configuredVendors.includes("grok") &&
-    needsGrokTelemetryUpdate(telemetryOptions)
-  ) {
-    record(
-      join(homedir(), ".grok", "config.toml"),
-      "write",
-      "grok telemetry (HOME-scoped)",
-    );
-    if (!dryRun) {
-      applyGrokTelemetryConfig(telemetryOptions);
     }
   }
 
@@ -571,18 +377,11 @@ export function syncVendorSettings(
     }
   }
 
-  // 5. Cursor-specific: rules + disable cursor-agent commit/PR attribution (no "Co-authored-by:
-  //    Cursor" stamping).
+  // 5. Cursor rules.
   if (configuredVendors.includes("cursor")) {
     record(join(nativeRoot, ".cursor", "rules"), "write", "applyCursorRules");
-    record(
-      join(homedir(), ".cursor", "cli-config.json"),
-      "write",
-      "disableCursorAgentAttribution",
-    );
     if (!dryRun) {
       applyCursorRules(nativeRoot, root);
-      disableCursorAgentAttribution();
     }
   }
 
