@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.1](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.0...cli-v28.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **install:** keep the saved vendors list with --yes ([a40aa5f](https://github.com/first-fluke/oh-my-agent/commit/a40aa5f3a74c02caba02b1eda8374941b1044b2e))
+
 ## [28.0.0](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.5...cli-v28.0.0) (2026-12-22)
 
 
