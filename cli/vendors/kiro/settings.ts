@@ -18,6 +18,7 @@ import {
 } from "../serena.js";
 
 export const KIRO_PROJECT_SETTINGS_PATH = ".kiro/settings/cli.json";
+export const KIRO_PROJECT_MCP_PATH = ".kiro/settings/mcp.json";
 export const KIRO_PROJECT_OMA_HOOKS_AGENT_PATH = ".kiro/agents/oma-hooks.json";
 export const KIRO_GLOBAL_SETTINGS_PATH = join(
   homedir(),
@@ -112,22 +113,42 @@ function writeJson(path: string, data: JsonRecord): void {
 }
 
 /**
- * `.kiro/settings/cli.json` is user-owned (MCP servers, chat settings). Null
- * when it exists but does not parse: callers skip their write instead of
- * rewriting the file from `{}`.
+ * Kiro's `cli.json` and `mcp.json` are user-owned. Null when the file exists
+ * but does not parse: callers skip their write instead of rewriting the file
+ * from `{}`.
  */
 function readUserSettings(path: string): JsonRecord | null {
   return readJsonMergeBaseOrWarn(path);
 }
 
+const kiroServers = (settings: JsonRecord | null): JsonRecord =>
+  isRecord(settings?.mcpServers) ? settings.mcpServers : {};
+
 /**
- * Returns true if the project Kiro settings need the Serena MCP entry added.
+ * OMA's servers that earlier releases wrote to `cli.json`. Kiro reads MCP
+ * servers only from `mcp.json` (kiro.dev/docs/mcp/configuration), so they
+ * never loaded from there.
+ */
+function misplacedKiroServers(cwd: string): JsonRecord {
+  const servers = kiroServers(
+    readUserSettings(join(cwd, KIRO_PROJECT_SETTINGS_PATH)),
+  );
+  return Object.fromEntries(
+    ["chrome-devtools", "serena"]
+      .filter((name) => servers[name] !== undefined)
+      .map((name) => [name, servers[name]]),
+  );
+}
+
+/**
+ * Returns true if Kiro's `mcp.json` needs OMA's MCP entries added or repaired,
+ * or `cli.json` still holds them.
  */
 export function needsKiroMcpUpdate(cwd: string): boolean {
-  const path = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
-  const settings = readUserSettings(path);
+  const settings = readUserSettings(join(cwd, KIRO_PROJECT_MCP_PATH));
   if (!settings) return false;
-  const mcp = isRecord(settings.mcpServers) ? settings.mcpServers : {};
+  if (Object.keys(misplacedKiroServers(cwd)).length > 0) return true;
+  const mcp = kiroServers(settings);
   const chromeDevtools = isRecord(mcp["chrome-devtools"])
     ? mcp["chrome-devtools"]
     : {};
@@ -148,18 +169,20 @@ export function needsKiroMcpUpdate(cwd: string): boolean {
 }
 
 /**
- * Writes the Serena MCP entry into the project `.kiro/settings/cli.json`.
+ * Writes OMA's MCP entries into `.kiro/settings/mcp.json`, moving the ones an
+ * earlier release left in `cli.json`. Other servers in either file stay.
  */
 export function applyKiroProjectMcp(cwd: string): void {
   if (!needsKiroMcpUpdate(cwd)) return;
 
-  const path = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
+  const path = join(cwd, KIRO_PROJECT_MCP_PATH);
   const settings = readUserSettings(path);
   if (!settings) return;
-  const currentMcp = isRecord(settings.mcpServers) ? settings.mcpServers : {};
+  const misplaced = misplacedKiroServers(cwd);
+  const currentMcp = { ...misplaced, ...kiroServers(settings) };
   const currentSerena = isRecord(currentMcp.serena) ? currentMcp.serena : {};
 
-  const updated: JsonRecord = {
+  writeJson(path, {
     ...settings,
     mcpServers: {
       ...currentMcp,
@@ -175,9 +198,16 @@ export function applyKiroProjectMcp(cwd: string): void {
           : {}),
       }),
     },
-  };
+  });
 
-  writeJson(path, updated);
+  if (Object.keys(misplaced).length === 0) return;
+  const cliPath = join(cwd, KIRO_PROJECT_SETTINGS_PATH);
+  const cliSettings = readUserSettings(cliPath);
+  if (!cliSettings) return;
+  const kept = kiroServers(cliSettings);
+  for (const name of Object.keys(misplaced)) delete kept[name];
+  if (Object.keys(kept).length === 0) delete cliSettings.mcpServers;
+  writeJson(cliPath, cliSettings);
 }
 
 function kiroOmaHooksAgent(cwd: string) {
