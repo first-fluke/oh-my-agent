@@ -2,7 +2,6 @@ import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   contentMatchesHash,
-  cursorWorkspaceChatHash,
   normalizedContentSha256,
   sha256Hex,
   shortHash,
@@ -34,12 +33,6 @@ describe("shortHash", () => {
     expect(shortHash("x")).not.toBe(
       createHash("sha256").update("x").digest("hex").slice(0, 16),
     );
-  });
-});
-
-describe("cursorWorkspaceChatHash", () => {
-  it("matches MD5 hex of workspace path", () => {
-    expect(cursorWorkspaceChatHash("/tmp/proj")).toMatch(/^[a-f0-9]{32}$/);
   });
 });
 

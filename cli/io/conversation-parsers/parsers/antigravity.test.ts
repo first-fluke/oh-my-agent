@@ -141,8 +141,8 @@ describe("antigravity parser", () => {
       tool: "antigravity",
       prompt: "hello",
       project: "cached-proj",
-      response: undefined,
     });
+    expect(entries[0]?.response).toBeUndefined();
   });
 
   it("skips conversations without a transcript and bad lines", async () => {

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   MemoryRawTurn,
   MemoryRawTurnLoadResult,
-} from "../../../../types/memory.js";
+} from "../../../types/memory.js";
 
 const tempHome = mkdtempSync(join(os.tmpdir(), "oma-codex-home-"));
 

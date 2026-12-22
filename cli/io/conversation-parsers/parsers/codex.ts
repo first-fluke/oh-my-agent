@@ -1,49 +1,24 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, join } from "node:path";
-import type { MemoryRawTurn } from "../../../types/memory.js";
+import { join } from "node:path";
 import { parseTimestampMs, readJsonlSync } from "../../conversation-log.js";
 import { registerParser } from "../registry.js";
-import type { NormalizedEntry } from "../types.js";
 import {
-  createRawTurn,
-  findResponse,
+  contentText,
   inWindow,
-  type PairMessage,
+  listDir,
+  type Message,
+  pairEntries,
   pathToProjectName,
-  preview,
-  sortRawTurns,
-  streamJsonl,
+  type Session,
+  toRawTurns,
 } from "../utils/history-parser.js";
 
 const CODEX_DIR = process.env.CODEX_HOME?.trim() || join(homedir(), ".codex");
 const HISTORY_PATH = join(CODEX_DIR, "history.jsonl");
-const SESSION_DIRS = ["sessions", "archived_sessions"] as const;
-
-interface SessionData {
-  project: string;
-  responses: Map<string, string>; // promptText → responseSnippet
-}
-
-/**
- * Build session_id → { project, responses } from session files.
- * Reads session_meta for cwd and event_msg/response_item for responses.
- */
-function loadSessionData(): Map<string, SessionData> {
-  const map = new Map<string, SessionData>();
-
-  for (const dir of SESSION_DIRS) {
-    const base = join(CODEX_DIR, dir);
-    if (!existsSync(base)) continue;
-    try {
-      scanDir(base, map);
-    } catch {
-      // ignore
-    }
-  }
-
-  return map;
-}
+const SESSION_DIRS = ["sessions", "archived_sessions"].map((name) =>
+  join(CODEX_DIR, name),
+);
 
 interface CodexRow {
   timestamp?: string;
@@ -53,204 +28,93 @@ interface CodexRow {
     timestamp?: string;
     cwd?: string;
     role?: string;
-    content?: Array<{ type?: string; text?: string }>;
+    content?: unknown;
   };
 }
 
-function codexRowTimestamp(row: CodexRow): number {
-  return parseTimestampMs(row.timestamp ?? row.payload?.timestamp);
+/** Context Codex injects in the user's name. */
+const INJECTED = /^<(environment_context|user_instructions)>/;
+
+function readSession(path: string): Session {
+  const [first, ...rows] = readJsonlSync<CodexRow>(path);
+  const sessionId = first?.payload?.id;
+  if (first?.type !== "session_meta" || !sessionId)
+    return { path, messages: [] };
+  const cwd = first.payload?.cwd;
+  const messages = rows.flatMap(({ type, timestamp, payload }): Message[] => {
+    const role = payload?.role;
+    if (type !== "response_item" || (role !== "user" && role !== "assistant"))
+      return [];
+    const kind = role === "user" ? "input_text" : "output_text";
+    const text = contentText(payload?.content, " ", kind);
+    if (role === "user" && INJECTED.test(text)) return [];
+    return [
+      {
+        role,
+        text,
+        timestamp: parseTimestampMs(timestamp ?? payload?.timestamp),
+        sessionId,
+        project: pathToProjectName(cwd),
+        cwd,
+      },
+    ];
+  });
+  return { path, messages };
 }
 
-function codexRowText(
-  row: CodexRow,
-  role: "user" | "assistant",
-): string | null {
-  const content = row.payload?.content ?? [];
-  const type = role === "user" ? "input_text" : "output_text";
-  const text = content
-    .filter((item) => item.type === type)
-    .map((item) => item.text ?? "")
-    .join(" ")
-    .trim();
-  if (!text) return null;
-  if (role === "user" && text.startsWith("<environment_context>")) return null;
-  if (role === "user" && text.startsWith("<user_instructions>")) return null;
-  return text;
-}
-
-function scanDir(dir: string, map: Map<string, SessionData>): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      scanDir(full, map);
-    } else if (entry.name.endsWith(".jsonl")) {
-      const rows = readJsonlSync<CodexRow>(full);
-      const first = rows[0];
-      if (first?.type !== "session_meta") continue;
-
-      const sid = first.payload?.id;
-      const cwd = first.payload?.cwd;
-      if (!sid || !cwd) continue;
-
-      // Collect response_items with user/assistant roles.
-      const items: PairMessage[] = [];
-      for (const row of rows) {
-        if (row.type !== "response_item") continue;
-        const p = row.payload;
-        if (!p?.role || !p.content) continue;
-        if (p.role === "user") {
-          const text = p.content
-            .filter((c) => c.type === "input_text")
-            .map((c) => c.text || "")
-            .join(" ")
-            .trim();
-          if (text && !text.startsWith("<environment_context>")) {
-            items.push({ role: "user", text });
-          }
-        } else if (p.role === "assistant") {
-          const text = p.content
-            .filter((c) => c.type === "output_text")
-            .map((c) => c.text || "")
-            .join(" ")
-            .trim();
-          if (text) items.push({ role: "assistant", text });
-        }
-      }
-
-      const responses = new Map<string, string>();
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i];
-        if (item?.role !== "user") continue;
-        const resp = findResponse(items, i, "first");
-        if (resp) responses.set(item.text.slice(0, 100), preview(resp));
-      }
-
-      map.set(sid, {
-        project: pathToProjectName(cwd) ?? cwd,
-        responses,
-      });
-    }
-  }
-}
-
-function scanRawDir(
-  dir: string,
-  start: number,
-  end: number,
-  turns: MemoryRawTurn[],
-): void {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      scanRawDir(full, start, end, turns);
-      continue;
-    }
-    if (!entry.name.endsWith(".jsonl")) continue;
-
-    const rows = readJsonlSync<CodexRow>(full);
-    const first = rows[0];
-    if (first?.type !== "session_meta") continue;
-
-    const sessionId = first.payload?.id;
-    if (!sessionId) continue;
-    const cwd = first.payload?.cwd;
-    const project = pathToProjectName(cwd);
-    const projectDir =
-      typeof cwd === "string" && isAbsolute(cwd) ? cwd : undefined;
-
-    for (const row of rows) {
-      if (row.type !== "response_item") continue;
-      const role =
-        row.payload?.role === "user" || row.payload?.role === "assistant"
-          ? row.payload.role
-          : null;
-      if (!role) continue;
-
-      const timestamp = codexRowTimestamp(row);
-      if (!inWindow(timestamp, start, end)) continue;
-
-      const text = codexRowText(row, role);
-      if (!text) continue;
-
-      turns.push(
-        createRawTurn({
-          vendor: "codex",
-          role,
-          text,
-          timestamp,
-          sourcePath: full,
-          vendorSessionId: sessionId,
-          project,
-          projectDir,
-        }),
-      );
-    }
-  }
-}
-
-function loadRawTurns(start: number, end: number): MemoryRawTurn[] {
-  const turns: MemoryRawTurn[] = [];
-  for (const dir of SESSION_DIRS) {
-    const base = join(CODEX_DIR, dir);
-    if (!existsSync(base)) continue;
-    try {
-      scanRawDir(base, start, end, turns);
-    } catch {
-      // ignore unreadable session trees
-    }
-  }
-  return sortRawTurns(turns);
+function* readSessions(): Generator<Session> {
+  for (const dir of SESSION_DIRS)
+    for (const name of listDir(dir, true))
+      if (name.endsWith(".jsonl")) yield readSession(join(dir, name));
 }
 
 registerParser({
   name: "codex",
 
   async detect() {
-    return (
-      existsSync(HISTORY_PATH) ||
-      existsSync(join(CODEX_DIR, "sessions")) ||
-      existsSync(join(CODEX_DIR, "archived_sessions"))
-    );
+    return [HISTORY_PATH, ...SESSION_DIRS].some((path) => existsSync(path));
   },
 
   async parseRaw(start, end) {
-    return loadRawTurns(start, end);
+    return toRawTurns("codex", readSessions(), start, end);
   },
 
+  // history.jsonl holds what the user typed; session files also hold the
+  // prompts of `codex exec` runs, so they only supply project and answers.
   async parse(start, end) {
-    if (!existsSync(HISTORY_PATH)) return [];
-
-    const sessionData = loadSessionData();
-    const entries: NormalizedEntry[] = [];
-
-    for await (const row of streamJsonl<{
+    const history = readJsonlSync<{
       ts?: number;
       text?: string;
       session_id?: string;
-    }>(HISTORY_PATH)) {
-      // Codex uses Unix seconds — convert to ms.
-      const ts = (row.ts ?? 0) * 1000;
-      if (!inWindow(ts, start, end)) continue;
+    }>(HISTORY_PATH)
+      // Codex uses Unix seconds.
+      .map((row) => ({ ...row, timestamp: (row.ts ?? 0) * 1000 }))
+      .filter((row) => row.text && inWindow(row.timestamp, start, end));
+    if (history.length === 0) return [];
 
-      const prompt = row.text;
-      if (!prompt) continue;
-
-      const sessionId = row.session_id || undefined;
-      const data = sessionId ? sessionData.get(sessionId) : undefined;
-
-      // Match response by prompt text prefix.
-      const response = data?.responses.get(prompt.slice(0, 100));
-
-      entries.push({
-        tool: "codex",
-        timestamp: ts,
-        project: data?.project,
-        prompt,
-        response,
-        sessionId,
-      });
-    }
-
-    return entries;
+    const sessions = new Map(
+      Array.from(readSessions(), ({ messages }) => [
+        messages[0]?.sessionId,
+        {
+          project: messages[0]?.project,
+          answers: new Map(
+            pairEntries("codex", messages)
+              .filter((entry) => entry.response)
+              .map((entry) => [entry.prompt.slice(0, 100), entry.response]),
+          ),
+        },
+      ]),
+    );
+    return history.map(({ text = "", session_id, timestamp }) => {
+      const session = session_id ? sessions.get(session_id) : undefined;
+      return {
+        tool: "codex" as const,
+        timestamp,
+        project: session?.project,
+        prompt: text,
+        response: session?.answers.get(text.trim().slice(0, 100)),
+        sessionId: session_id || undefined,
+      };
+    });
   },
 });
