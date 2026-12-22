@@ -272,7 +272,13 @@ oma uninstall --dry-run
 oma uninstall --yes
 ```
 
-`--dry-run` lists removals without changing files. `--yes` skips the confirmation prompt. The command preserves `oma-config.yaml`, `mcp.json`, and user-authored skills according to the registered command description. If the preview includes a file you still need, stop and keep the dry-run output for review.
+`--dry-run` lists removals without changing files. `--yes` skips the confirmation prompt. The command preserves `oma-config.yaml`, `mcp.json`, and the skills, agents, workflows, and rules you wrote.
+
+In the host folders it removes OMA's hooks, plugins, generated agents and rules, MCP entries that start `oma`, and the OMA block in `AGENTS.md`. Your own entries in the same files stay; the preview marks such files with `~`. Other settings OMA added, such as permissions, `env`, browser MCP servers, `.gitignore` lines, and `.githooks/`, also stay.
+
+The AgentMemory service, the Serena cleanup timer, and the Serena reaper serve every project on the machine, so only `oma uninstall --global` removes them.
+
+If the preview includes a file you still need, stop and keep the dry-run output for review.
 
 ### link
 

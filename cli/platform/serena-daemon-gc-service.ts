@@ -371,6 +371,36 @@ export function ensureSerenaDaemonGcService(
   }
 }
 
+/** Unload and delete the idle-daemon timer. Returns false when there is none. */
+export function removeSerenaDaemonGcService(
+  options: {
+    homeDir?: string;
+    platform?: NodeJS.Platform;
+    runner?: GcServiceRunner;
+  } = {},
+): boolean {
+  const platform = options.platform ?? process.platform;
+  const runner = options.runner ?? defaultRunner;
+  const path = daemonGcServicePath(options.homeDir ?? homedir(), platform);
+  if (!path || !existsSync(path)) return false;
+  if (platform === "darwin") {
+    const uid = typeof process.getuid === "function" ? process.getuid() : 0;
+    runner("launchctl", ["bootout", `gui/${uid}/${LABEL}`]);
+  } else if (platform === "linux") {
+    runner("systemctl", [
+      "--user",
+      "disable",
+      "--now",
+      "oma-serena-daemon-gc.timer",
+    ]);
+    rmSync(path.replace(/\.timer$/, ".service"), { force: true });
+  } else {
+    runner("schtasks", ["/delete", "/tn", TASK_NAME, "/f"]);
+  }
+  rmSync(path, { force: true });
+  return true;
+}
+
 export type WatcherSpawner = (
   command: string,
   args: readonly string[],

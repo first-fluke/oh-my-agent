@@ -115,7 +115,7 @@ oma install --preset frontend --yes
 - リストにない `Co-authored-by` アドレスを拒否する **commit-msg ガード**を `.githooks/` にインストールし、ほかのフックが有効でなければ `git config --local core.hooksPath .githooks` を設定します。オプトアウトするには `scm.co_author.enforce_hook: false` を設定してください。
 - `oma update` はバックグラウンドで `oma` CLI を更新し（止めるには `auto_update_cli: false` または `OMA_SKIP_VERSION_CHECK=1`）、`uv tool upgrade serena-agent` を実行します（`serena.auto_update: false`）。 CLI がプロジェクトのアセットより古い場合、`oma update` は CLI を更新して停止するので、もう一度実行してください。更新できない場合は何も変更せずに終了します（`--allow-downgrade` で上書きできます）。
 - プロジェクトのアセットが `oma` CLI より新しい場合、`oma hook` は CLI を更新するまでフックがスキップされる可能性があることをセッションごとに 1 回エージェントに伝え、`auto_update_cli: false` でなければ CLI だけをバックグラウンドで更新します（最大 6 時間に 1 回。結果は `.agents/state/cli-self-update.json` に残ります）。フックから `oma update` を実行することはありません。`OMA_SKIP_VERSION_CHECK=1` でこの確認を止められます。
-- Serena がデフォルトの `bridge` モードのとき、共有 Serena サーバーを最初に起動したエージェントセッションが**クリーンアップタイマー**を登録し、アイドル状態の共有 Serena サーバーを 5 分ごとに停止します（launchd `dev.oma.serena-daemon-gc`、systemd ユーザータイマー `oma-serena-daemon-gc.timer`、または Windows のスケジュールされたタスク `OMA Serena Daemon GC`）。共有サーバーとタイマーを使わない場合は `serena.mode: stdio` を設定してください。`oma uninstall` はこのタイマーを削除しません。
+- Serena がデフォルトの `bridge` モードのとき、共有 Serena サーバーを最初に起動したエージェントセッションが**クリーンアップタイマー**を登録し、アイドル状態の共有 Serena サーバーを 5 分ごとに停止します（launchd `dev.oma.serena-daemon-gc`、systemd ユーザータイマー `oma-serena-daemon-gc.timer`、または Windows のスケジュールされたタスク `OMA Serena Daemon GC`）。共有サーバーとタイマーを使わない場合は `serena.mode: stdio` を設定してください。このタイマーは全プロジェクトで共有されるため、`oma uninstall --global` だけが削除します。
 - 非対話の実行（`-y`、`OMA_YES=1`、`CI=true`）では、`--preset` で別のプリセットを選ばない限り `All` スキルプリセットを使い、あわせて `model_preset: auto` とバックエンド言語の Python を使います。`mcp.devtools_browsers` にブラウザがすでに登録されていない限り、ブラウザ MCP は選択されません（Aside のインストールスクリプトも実行しません）。
 
 </details>

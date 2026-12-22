@@ -32,13 +32,16 @@ export function isOmaWrapperScript(path: string): boolean {
 }
 
 /**
- * Delete `dir` when every file in it is one `copyHookScripts` recorded and
- * still matches its recorded hash. An untracked file, a user-modified copy, a
- * subdirectory or a missing ownership record leaves the directory in place.
+ * True when every file in `dir` is one `copyHookScripts` recorded and still
+ * matches its recorded hash. An untracked file, a user-modified copy, a
+ * subdirectory or a missing ownership record makes it false.
  *
- * @returns whether the directory was removed.
+ * @param unrecorded - Names oma rewrites on every link without recording them.
  */
-export function removeOwnedScriptDir(dir: string): boolean {
+export function isOwnedScriptDir(
+  dir: string,
+  unrecorded: readonly string[] = [],
+): boolean {
   if (!existsSync(dir)) return false;
   let entries: Dirent[];
   try {
@@ -67,7 +70,8 @@ export function removeOwnedScriptDir(dir: string): boolean {
 
   for (const entry of entries) {
     if (!entry.isFile()) return false;
-    if (entry.name === HOOK_FILES_MANIFEST) continue;
+    if (entry.name === HOOK_FILES_MANIFEST || unrecorded.includes(entry.name))
+      continue;
     const hash = recorded[entry.name];
     if (!hash) return false;
     try {
@@ -79,6 +83,12 @@ export function removeOwnedScriptDir(dir: string): boolean {
     }
   }
 
+  return true;
+}
+
+/** Delete `dir` when {@link isOwnedScriptDir}; returns whether it did. */
+export function removeOwnedScriptDir(dir: string): boolean {
+  if (!isOwnedScriptDir(dir)) return false;
   rmSync(dir, { recursive: true, force: true });
   return true;
 }

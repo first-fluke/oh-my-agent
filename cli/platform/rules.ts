@@ -333,6 +333,18 @@ function mergeOmaBlock(filePath: string, block: string): void {
   }
 }
 
+/** `text` without the OMA block; the user's content around it stays. */
+export function stripOmaBlock(text: string): string {
+  const start = text.indexOf(OMA_START_PREFIX);
+  const end = text.indexOf(OMA_END, start);
+  if (start === -1 || end === -1) return text;
+  const around = [text.slice(0, start), text.slice(end + OMA_END.length)];
+  return `${around
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join("\n\n")}\n`;
+}
+
 /**
  * Generate and merge the OMA block (usage guide + rules index)
  * into the vendor's local markdown file.

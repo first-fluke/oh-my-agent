@@ -273,6 +273,24 @@ function formatPresets() {
   return lines.join("\n");
 }
 
+/** Names under `.agents/<kind>/` that oma ships and `oma uninstall` removes. */
+function formatDefinitions() {
+  const lines = [
+    "export const SHIPPED_DEFINITIONS: Record<string, readonly string[]> = {",
+  ];
+  for (const kind of ["agents", "hooks", "rules", "workflows"]) {
+    const names = readdirSync(resolve(repoRoot, ".agents", kind))
+      .filter((name) => !name.startsWith("."))
+      .sort()
+      .map((name) => JSON.stringify(name));
+    const inline = `  ${kind}: [${names.join(", ")}],`;
+    if (inline.length <= 80) lines.push(inline);
+    else lines.push(`  ${kind}: [`, ...names.map((n) => `    ${n},`), "  ],");
+  }
+  lines.push("};");
+  return lines.join("\n");
+}
+
 const skills = discoverSkills();
 const registry = buildRegistry(skills);
 
@@ -285,6 +303,8 @@ const output = `${header}
 ${formatRegistry(registry)}
 
 ${formatPresets()}
+
+${formatDefinitions()}
 `;
 
 writeFileSync(outputPath, output);
