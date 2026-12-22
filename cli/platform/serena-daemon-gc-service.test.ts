@@ -8,12 +8,13 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   daemonGcServicePath,
   ensureSerenaDaemonGcService,
   ensureSerenaDaemonGcWatcher,
+  removeSerenaDaemonGcService,
   renderDaemonGcLaunchdPlist,
   renderDaemonGcSystemdService,
   renderDaemonGcSystemdTimer,
@@ -316,5 +317,25 @@ describe("Serena daemon cleanup schedule", () => {
       }),
     ).toBe(true);
     expect(spawnWatcher).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["darwin", "launchctl", "bootout"],
+    ["linux", "systemctl", "disable"],
+    ["win32", "schtasks", "/delete"],
+  ] as const)("removes the timer on %s", (platform, bin, action) => {
+    const path = daemonGcServicePath(homeDir, platform) ?? "";
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, "timer");
+    const runner = vi.fn(() => true);
+
+    expect(removeSerenaDaemonGcService({ homeDir, platform, runner })).toBe(
+      true,
+    );
+    expect(runner).toHaveBeenCalledWith(bin, expect.arrayContaining([action]));
+    expect(existsSync(path)).toBe(false);
+    expect(removeSerenaDaemonGcService({ homeDir, platform, runner })).toBe(
+      false,
+    );
   });
 });

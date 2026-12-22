@@ -126,7 +126,7 @@ oma uninstall --global --dry-run
 oma uninstall --global
 ```
 
-The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated Copilot prompt files. User-owned content (`oma-config.yaml`, `mcp.json`, and skills not recorded as managed) is never deleted. Run `--dry-run` first to see the exact list.
+The uninstall command separates oma-owned files from user-owned files. It removes only the skills recorded as OMA-managed in `managed-skills.json` under `.agents/state/`; the `<!-- oma:generated -->` marker identifies generated prompt files. It also takes OMA's hooks, generated agents, and MCP entries out of the vendor folders in HOME, and stops the AgentMemory service, the Serena cleanup timer, and the Serena reaper. User-owned content (`oma-config.yaml`, `mcp.json`, skills not recorded as managed, and your own agents, workflows, and rules) is never deleted. Run `--dry-run` first to see the exact list.
 
 To uninstall a project install, omit `--global`:
 

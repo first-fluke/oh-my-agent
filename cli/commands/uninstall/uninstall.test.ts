@@ -2,26 +2,49 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agentMemoryServicePath } from "../../platform/agentmemory/service-files.js";
 import {
   _resetInstallContext,
   setInstallContext,
 } from "../../platform/install-context.js";
 import { recordManagedSkills } from "../../platform/managed-skill-ownership.js";
+import { daemonGcServicePath } from "../../platform/serena-daemon-gc-service.js";
 import { buildRemovalPlan, uninstall } from "./run.js";
 
 // buildRemovalPlan resolves home-consent vendor dirs (hermes, antigravity,
 // kimi) via homedir(); tests must NEVER scan or mutate the real HOME.
-// `mockHome` defaults to a nonexistent sentinel and is pointed at a fresh
+// `mock.home` defaults to a nonexistent sentinel and is pointed at a fresh
 // tmp dir per test that needs it.
-let mockHome = "/nonexistent-oma-uninstall-test-home";
+// Hoisted: some modules resolve paths under homedir() while they load.
+const mock = vi.hoisted(() => ({
+  home: "/nonexistent-oma-uninstall-test-home",
+}));
 vi.mock("node:os", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:os")>();
   return {
     ...actual,
-    homedir: () => mockHome,
-    default: { ...actual, homedir: () => mockHome },
+    homedir: () => mock.home,
+    default: { ...actual, homedir: () => mock.home },
   };
 });
+
+// Never touch this machine's real launchd, systemd or Task Scheduler.
+const services = vi.hoisted(() => ({
+  uninstallAgentMemoryService: vi.fn(),
+  removeSerenaDaemonGcService: vi.fn(),
+}));
+vi.mock("../../platform/agentmemory-service.js", () => ({
+  uninstallAgentMemoryService: services.uninstallAgentMemoryService,
+}));
+vi.mock(
+  "../../platform/serena-daemon-gc-service.js",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("../../platform/serena-daemon-gc-service.js")
+    >()),
+    removeSerenaDaemonGcService: services.removeSerenaDaemonGcService,
+  }),
+);
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -95,7 +118,8 @@ function seedOmaLayout(root: string): void {
 
 beforeEach(() => {
   _resetInstallContext();
-  mockHome = "/nonexistent-oma-uninstall-test-home";
+  vi.clearAllMocks();
+  mock.home = "/nonexistent-oma-uninstall-test-home";
 });
 
 afterEach(() => {
@@ -114,20 +138,20 @@ describe("buildRemovalPlan", () => {
     skip: process.platform === "win32",
   }, async () => {
     const root = makeTmpDir();
-    mockHome = makeTmpDir();
+    mock.home = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "global" });
     seedOmaLayout(root);
     const skill = path.join(root, ".agents", "skills", "oma-frontend");
-    const common = path.join(mockHome, ".agents", "skills", "oma-frontend");
-    const vendor = path.join(mockHome, ".codex", "skills", "oma-frontend");
+    const common = path.join(mock.home, ".agents", "skills", "oma-frontend");
+    const vendor = path.join(mock.home, ".codex", "skills", "oma-frontend");
     for (const link of [common, vendor]) {
       fs.mkdirSync(path.dirname(link), { recursive: true });
       fs.symlinkSync(skill, link, "dir");
     }
-    const user = path.join(mockHome, ".agents", "skills", "user-skill");
+    const user = path.join(mock.home, ".agents", "skills", "user-skill");
     fs.mkdirSync(user);
     fs.writeFileSync(path.join(user, "SKILL.md"), "user content");
-    const commands = path.join(mockHome, ".zcode", "commands");
+    const commands = path.join(mock.home, ".zcode", "commands");
     fs.mkdirSync(commands, { recursive: true });
     const workflow = path.join(root, ".agents", "workflows", "debug.md");
     fs.writeFileSync(workflow, "# Debug");
@@ -440,6 +464,84 @@ describe("uninstall extended — user content preservation", () => {
   });
 });
 
+describe("uninstall extended — definitions, hooks and services", () => {
+  it("removes shipped agents and hooks but keeps the user's own definitions", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const write = (rel: string): string => {
+      const file = path.join(root, ".agents", rel);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, "content\n");
+      return file;
+    };
+    const shipped = [
+      write("agents/backend-engineer.md"),
+      write("agents/variants/claude.json"),
+      write("hooks/core/hud.ts"),
+      write("workflows/debug.md"),
+      write("rules/mobile.md"),
+    ];
+    const own = [
+      write("agents/my-agent.md"),
+      write("workflows/my-flow.md"),
+      write("rules/my-rule.md"),
+    ];
+
+    await uninstall({ yes: true });
+
+    expect(shipped.filter((file) => fs.existsSync(file))).toEqual([]);
+    expect(own.filter((file) => fs.existsSync(file))).toEqual(own);
+    expect(fs.existsSync(path.join(root, ".agents", "hooks"))).toBe(false);
+  });
+
+  it("removes oma's hook registration and keeps the user's settings", async () => {
+    const root = makeTmpDir();
+    setInstallContext({ installRoot: root, mode: "project" });
+    seedOmaLayout(root);
+    const settings = path.join(root, ".claude", "settings.json");
+    fs.writeFileSync(
+      settings,
+      JSON.stringify({
+        model: "opus",
+        hooks: {
+          Stop: [{ hooks: [{ command: ".claude/hooks/oma-hook.sh" }] }],
+        },
+      }),
+    );
+
+    await uninstall({ yes: true });
+
+    expect(JSON.parse(fs.readFileSync(settings, "utf-8"))).toEqual({
+      model: "opus",
+    });
+  });
+
+  it.each(["project", "global"] as const)(
+    "stops the shared services only for a global uninstall (%s)",
+    async (mode) => {
+      const root = makeTmpDir();
+      mock.home = makeTmpDir();
+      setInstallContext({ installRoot: root, mode });
+      seedOmaLayout(root);
+      for (const file of [
+        agentMemoryServicePath(mock.home, process.platform),
+        daemonGcServicePath(mock.home, process.platform),
+      ]) {
+        if (!file) return;
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, "service");
+      }
+
+      await uninstall({ yes: true });
+
+      const calls = mode === "global" ? 1 : 0;
+      expect(services.uninstallAgentMemoryService).toHaveBeenCalledTimes(calls);
+      expect(services.removeSerenaDaemonGcService).toHaveBeenCalledTimes(calls);
+    },
+  );
+});
+
 describe("uninstall extended — .github/prompts marker handling", () => {
   it("removes oma-generated prompt file; preserves user-authored prompt", async () => {
     const root = makeTmpDir();
@@ -564,7 +666,7 @@ describe("uninstall extended — non-interactive behavior", () => {
 describe("home-consent vendor symlinks", () => {
   /** Seed a hermes-style symlink under the mocked HOME. */
   function seedHermesSymlink(root: string, name: string): string {
-    const hermesDir = path.join(mockHome, ".hermes", "skills", "oma");
+    const hermesDir = path.join(mock.home, ".hermes", "skills", "oma");
     fs.mkdirSync(hermesDir, { recursive: true });
     const linkPath = path.join(hermesDir, name);
     fs.symlinkSync(
@@ -577,7 +679,7 @@ describe("home-consent vendor symlinks", () => {
 
   it("project mode: finds oma-owned symlinks under HOME", () => {
     const root = makeTmpDir();
-    mockHome = makeTmpDir();
+    mock.home = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);
     const linkPath = seedHermesSymlink(root, "oma-frontend");
@@ -593,12 +695,12 @@ describe("home-consent vendor symlinks", () => {
   it("preserves symlinks that point at another install", () => {
     const root = makeTmpDir();
     const otherRoot = makeTmpDir();
-    mockHome = makeTmpDir();
+    mock.home = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);
 
     // Symlink created by ANOTHER project's install — must not be claimed.
-    const hermesDir = path.join(mockHome, ".hermes", "skills", "oma");
+    const hermesDir = path.join(mock.home, ".hermes", "skills", "oma");
     fs.mkdirSync(hermesDir, { recursive: true });
     const foreignSkill = path.join(otherRoot, ".agents", "skills", "oma-qa");
     fs.mkdirSync(foreignSkill, { recursive: true });
@@ -619,7 +721,7 @@ describe("home-consent vendor symlinks", () => {
   it("removes this install's HOME symlinks on real uninstall, keeps foreign ones", async () => {
     const root = makeTmpDir();
     const otherRoot = makeTmpDir();
-    mockHome = makeTmpDir();
+    mock.home = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     seedOmaLayout(root);
     const ownLink = seedHermesSymlink(root, "oma-frontend");
@@ -640,10 +742,10 @@ describe("home-consent vendor symlinks", () => {
 
   it("preserves dangling skill links without ownership evidence", () => {
     const root = makeTmpDir();
-    mockHome = makeTmpDir();
+    mock.home = makeTmpDir();
     setInstallContext({ installRoot: root, mode: "project" });
     // No .agents on disk — half-removed install; link target is dangling.
-    const hermesDir = path.join(mockHome, ".hermes", "skills", "oma");
+    const hermesDir = path.join(mock.home, ".hermes", "skills", "oma");
     fs.mkdirSync(hermesDir, { recursive: true });
     const danglingLink = path.join(hermesDir, "oma-frontend");
     fs.symlinkSync(
