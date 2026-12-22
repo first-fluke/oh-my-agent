@@ -46,6 +46,9 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
  */
 const PERSISTENT_MODE_TIMEOUT_MS = 30_000;
 
+/** scm-guard may run declared merge invariants (20s budget in scm-guard.ts). */
+const SCM_GUARD_TIMEOUT_MS = 30_000;
+
 /** Absolute path to a core script copied next to this bridge at install time. */
 function corePath(script: string): string {
   return fileURLToPath(new URL(`./${script}`, import.meta.url));
@@ -175,12 +178,16 @@ export default function omaHooks(pi: ExtensionAPI): void {
     const command = input?.command;
     if (!command) return undefined;
 
-    const sg = runCore("scm-guard.ts", {
-      tool_name: "Bash",
-      tool_input: { command },
-      cwd: process.cwd(),
-      hook_event_name: "PreToolUse",
-    });
+    const sg = runCore(
+      "scm-guard.ts",
+      {
+        tool_name: "Bash",
+        tool_input: { command },
+        cwd: process.cwd(),
+        hook_event_name: "PreToolUse",
+      },
+      SCM_GUARD_TIMEOUT_MS,
+    );
     // The core script emits the claude dialect
     // (`hookSpecificOutput.permissionDecision: "deny"`).
     const hso = sg?.hookSpecificOutput as

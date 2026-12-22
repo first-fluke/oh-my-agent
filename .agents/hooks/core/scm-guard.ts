@@ -747,7 +747,7 @@ export function getConfiguredDefaultBranch(
 
 // ── Merge-invariant budget ───────────────────────────────────────
 //
-// The registered PreToolUse hook timeout (Claude and Codex: 26s) is the
+// The registered PreToolUse hook timeout (26s or more; MiniMax: 10s) is the
 // vendor's kill switch, and a hook the vendor kills is a non-blocking error:
 // the merge would run unchecked. So the whole evaluation (PR lookup, fetch,
 // candidate, invariant commands, cleanup) runs against its own deadline under
@@ -757,6 +757,9 @@ export function getConfiguredDefaultBranch(
 
 /** Budget for one merge-invariant evaluation, under the 26s hook timeout. */
 export const INVARIANT_BUDGET_MS = 20_000;
+
+/** MiniMax stops every hook after 10s, startup included. */
+export const MINIMAX_INVARIANT_BUDGET_MS = 6_000;
 
 /**
  * Part of the budget the invariant command may not use, so the candidate
@@ -1726,7 +1729,7 @@ function invariantFailureDetail(
   timeoutMs?: number,
 ): string {
   if (isTimeout(checked.error, checked.signal))
-    return `timed out after ${Math.round((timeoutMs ?? 30_000) / 1000)}s (the merge invariant budget is ${Math.round(INVARIANT_BUDGET_MS / 1000)}s, under the registered hook timeout)`;
+    return `timed out after ${Math.round((timeoutMs ?? 30_000) / 1000)}s (kept under the registered hook timeout)`;
   if (checked.error) return checked.error.message;
   // Both streams: a checker may print its verdict to stdout while stderr only
   // carries tool warnings (uv's "--no-sync has no effect" in Dahaejo's case).
@@ -2267,7 +2270,10 @@ export async function run(
   const busy = await blockCommitWhileSubagentsRun(command, projectDir, ctx.sid);
   if (busy) return busy;
 
-  const invariant = await blockMergeInvariant(command, projectDir, ctx.config);
+  const invariant = await blockMergeInvariant(command, projectDir, ctx.config, {
+    budgetMs:
+      ctx.vendor === "minimax" ? MINIMAX_INVARIANT_BUDGET_MS : undefined,
+  });
   if (invariant?.type === "block") return invariant;
   // Passed invariants report through the PreToolUse context channel, but the
   // secret-staging scan below still runs for the same command.

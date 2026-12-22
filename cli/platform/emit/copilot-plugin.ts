@@ -58,7 +58,7 @@ const HOOK_EVENTS: ReadonlyArray<{
   minTimeoutSec: number;
 }> = [
   { event: "UserPromptSubmit", minTimeoutSec: 15 },
-  { event: "PreToolUse", matcher: "Bash", minTimeoutSec: 15 },
+  { event: "PreToolUse", matcher: "Bash", minTimeoutSec: 26 },
   { event: "Stop", minTimeoutSec: 40 },
 ];
 

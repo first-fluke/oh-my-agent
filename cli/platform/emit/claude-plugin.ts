@@ -46,6 +46,13 @@ function readPackageJson(repoRoot: string): PackageJsonShape {
   return JSON.parse(readFileSync(pkgPath, "utf-8")) as PackageJsonShape;
 }
 
+/** Seconds per hook event; PreToolUse outlives the 20s merge-invariant budget. */
+const HOOK_TIMEOUT_S: Record<string, number> = {
+  SessionStart: 600,
+  PreToolUse: 26,
+  Stop: 40,
+};
+
 /** Build the catalog; each entry delegates components to its own manifest. */
 export function buildMarketplaceManifest(
   repoRoot: string,
@@ -191,7 +198,7 @@ export function emitClaudePlugin(
               ? `sh "\${CLAUDE_PLUGIN_ROOT}/scripts/plugin-bootstrap.sh" ${domain}`
               : `sh "\${CLAUDE_PLUGIN_ROOT}/scripts/plugin-hook.sh" ${event}${matcher ? ` ${matcher}` : ""}`,
           ...(event === "SessionStart" ? { async: true } : {}),
-          timeout: event === "SessionStart" ? 600 : event === "Stop" ? 40 : 15,
+          timeout: HOOK_TIMEOUT_S[event] ?? 15,
         },
       ],
     });
