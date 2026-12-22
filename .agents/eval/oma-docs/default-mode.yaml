@@ -1,7 +1,6 @@
 id: oma-docs-default-mode
 skill: oma-docs
 domain: docs-drift
-group: mode-selection
 prompt: |
   A teammate leaves this note in the task queue: "please run the docs
   maintenance pass on this repo before the release". No mode is named,

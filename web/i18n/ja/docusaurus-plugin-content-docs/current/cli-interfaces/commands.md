@@ -28,7 +28,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | スライドデッキを作る | `oma slide create --output-dir <dir>` | 作成、検証、バンドル、エクスポートができる作業ディレクトリ。 |
 | ドキュメントのずれを確認する | `oma docs verify --json` | 壊れた参照の構造化レポートと再生成された参照インデックス。 |
 | 定期実行するエージェントをスケジュールする | `oma schedule create backend "<task>" --every 2h --dry-run` | 解決された cron 式。`--dry-run` を外して再実行するまで何も登録されません。 |
-| スキルやハーネスの品質を確認する | `oma skill lint` または `oma skill audit` | オフラインのレポート。モデルを呼び出すコマンドを使う前に [スキル・ハーネスコマンドの選び方](#choosing-a-skill-or-harness-command) を参照してください。 |
+| スキルの品質を確認する | `oma skill lint` または `oma skill audit` | オフラインのレポート。モデルを呼び出すコマンドを使う前に [スキルコマンドの選び方](#choosing-a-skill-command) を参照してください。 |
 
 以下の正規名は `oma describe` が返すパスです。受け付けるのは空白区切りのこれらのパスだけです。`slide new`、`slide viewer`、`image list-vendors`、`video list-providers` などの古い表記、`agent:spawn` のようなコロン形式、短縮名 `viz`、`s`、`img` は `Unknown command` または `Unexpected argument` で失敗します。[エイリアスと削除された表記](#aliases) を参照してください。
 
@@ -59,7 +59,6 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `star` | `star` |
 | `visualize` | `visualize` |
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
-| `harness` | `harness`, `harness eval`, `harness incident`, `harness incident scan`, `harness incident capture`, `harness incident show`, `harness incident export`, `harness incident promote`, `harness incident reproduce`, `harness feedback`, `harness evolution`, `harness evolution enable`, `harness evolution status`, `harness evolution disable`, `harness evolution run` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
 | `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
@@ -71,16 +70,16 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
-| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
+| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
-| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
+| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`schedule inspect`、`schedule builtin-evolution-add`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
+OMA の他のプロセスは、いくつかの内部エントリーポイント（`hook script`、`schedule inspect`）を呼び出します。これらは引き続き動作しますが、ヘルプと `oma describe` には表示されません。手動で実行する必要はありません。
 
 コマンドが残りの引数を別のツールに渡す場合、レジストリでは意図的にオプションを限定していません。`market run` と `diagram archify` が該当します。状態を変更する操作やネットワーク操作の前に、解決された上流ツールのヘルプを確認してください。
 
@@ -143,7 +142,7 @@ oma install --preset frontend
 CLI のインストール、MCP 設定、スキルの状態を確認します。
 
 ```text
-oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
+oma doctor [--json] [--output <format>] [--profile]
 ```
 
 **オプション:**
@@ -153,7 +152,6 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--json` | JSON として出力します。レポートの `issues` 件数が 0 より大きい場合、コマンドは `1` で終了します。 |
 | `--output <format>` | 出力形式（`text` または `json`）です。 |
 | `--profile` | プロファイルのヘルスマトリクスを表示します。アクティブな `model_preset` と `agents:` の上書きから解決したモデルスラッグ、CLI、エージェントごとの認証状態を表示します。[エージェント別モデル](../guide/per-agent-models.md) を参照してください。 |
-| `--heal-check <agent-type>` | そのエージェントの自己修復ゲートチェックをレポートに含めます。 |
 
 **確認対象:**
 - CLI のインストール: `claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi`、`pi`（バージョンとパス）。CLI がない場合に問題として数えるのは、`oma-config.yaml` の `vendors:` にその CLI があるときだけです。
@@ -1744,7 +1742,7 @@ oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` には `--workflow`、`--checkpoint`、`--instance` が必要です。ワークフローのチェックポイントは `state decisions list <workflow>` で一覧表示します。`state summary [session-id]` はセッション要約を連携ストアへエクスポートし、`state heal-check --agent <type>` はエージェントに自己修復が許可されているかを報告します。
+`state verify` には `--workflow`、`--checkpoint`、`--instance` が必要です。ワークフローのチェックポイントは `state decisions list <workflow>` で一覧表示します。`state summary [session-id]` はセッション要約を連携ストアへエクスポートします。
 
 `state emit` はカテゴリとセッションメタデータを明示した [L1](../getting-started/glossary.md#l1-and-l2-memory) イベントを記録します。`state migrate` は従来セッションを選択プロファイルへ移します。`state repair` は壊れた状態ファイルを修復します。`state decisions list` と `state inject-log list|get` は必須判断と注入監査エントリを確認します。`state trajectory` は、セッションの L1 イベントと、そのセッションが実行されたベンダーセッションのトランスクリプトを結合し、ターンごとの記録として表示します。記録にはプロンプト、モデル応答、ツール呼び出し、所要時間、トークン使用量が含まれます。`--open` を付けると Web ダッシュボードの `/trajectory` で開きます。トランスクリプトは各ベンダーのセッションストアから読み込み、Claude Code、Codex、Antigravity、Grok、Qwen Code、Kiro、pi、Command Code、Kimi、DeepSeek Harness、Cursor に対応しています。`CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`KIMI_SHARE_DIR`、`DSH_HOME` の設定に従います。Kiro はプロンプトにしか時刻を記録せず、Cursor は時刻もツールの結果も記録しません。そのため Cursor のトランスクリプトはセッションの範囲で切り出さず、全体を表示します。トランスクリプトを読み込めないベンダーは L1 イベントのみを表示します。`state activate`、`state archive`、`state purge` は明示的な操作で、古い真偽値フラグは拒否されます。状態を変更するため、dry-run を確認してから archive または purge を実行します。
 
@@ -1795,7 +1793,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 ## スキル管理 {#skill-management}
 
-### スキル・ハーネスコマンドの選び方 {#choosing-a-skill-or-harness-command}
+### スキルコマンドの選び方 {#choosing-a-skill-command}
 
 まずオフラインのコマンドから始めます。**live** と記したコマンドは、設定済みのベンダー CLI を通じてモデルを呼び出すため、クォータや費用を消費します。その多くはコスト見積もりを表示し、`--yes` を渡さない限り確認を求めます。
 
@@ -1805,19 +1803,8 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 | SKILL.md の作成内容を lint する | `oma skill lint [--skill <id>]` | なし | なし | インストール済みスキル |
 | 記録済みの有用性判定を再生する | `oma skill eval --skill <id>`（mock、デフォルト） | なし | なし | 記録済み `_rollouts/` を含む `.agents/eval/<id>/` のタスクフィクスチャ。判定には採点可能なタスクが 5 件以上必要 |
 | スキルの有用性を測定する | `oma skill eval --skill <id> --live [--record]` | **Live**: タスクごとに baseline と treatment のアーム（`--trials` で反復）と judge 呼び出し | `--record` 時だけ `_rollouts/` | タスクフィクスチャ |
-| SKILL.md の編集を提案する | `oma skill optimize --skill <id> --live` | **Live**、エポックごと | 進化の証拠。SKILL.md は変更されません | 5 件以上のタスクフィクスチャ |
-| 改善する編集を適用する | `oma skill optimize --skill <id> --live --apply` | **Live**、エポックごと | SKILL.md（先に元ファイルをバックアップ）。`oma-*` スキルには `--yes` も必要 | 検証と最終テストの lift がともに厳密に改善すること |
-| 最後に適用した編集を元に戻す | `oma skill rollback --skill <id>` | なし | SKILL.md | 記録済みの昇格 |
-| 進化の履歴を確認する | `oma skill promotions --skill <id>`、`oma skill evolution-stats --skill <id>` | なし | なし | 記録済みの最適化実行 |
-| 最適化手法そのものを調整する | `oma skill meta-optimize --skill <ids...> --live` | **Live**、多数の内部実行（`--live` が必須） | `--apply` 時だけ手順ファイル | フィクスチャを持つ保留スキル |
-| ネイティブのスキル検出を確認する | `oma skill matrix [--live]` | `--live` 時だけ **Live**（`claude` と `codex` の CLI を実行）。それ以外は計画を表示 | `--report <path>` 時だけ JSON レポート | ベンダー CLI のインストール |
-| ハーネス比較を再生する | `oma harness eval --suite <yaml> --candidate <dir>`（mock、デフォルト） | なし | なし | suite、baseline、candidate に一致する記録済み実行 |
-| ハーネスのオーバーレイを比較する | `oma harness eval --suite <yaml> --candidate <dir> --live [--record]` | **Live**: タスクごとに baseline と candidate のアーム | `--record` 時だけ記録 | プロジェクト内の suite とフィクスチャ |
-| 失敗した実行をフィクスチャにする | `oma harness incident scan`、次に `capture --spec <file>`、次に `promote <id>` | `promote` のみ: `--skill` 省略時のルーティング呼び出し。`--draft` 時は opt-agent のルーブリック下書きと judge チェック | インシデント記録、回帰フィクスチャ | 失敗、ブロック、または部分完了のエージェント実行 |
-| インシデントの原因となったスキルを最適化する | `oma harness feedback [--live \| --apply]` | `--live` または `--apply` 時だけ **Live** | フィクスチャ。`--apply` 時だけ受理した SKILL.md の編集 | キャプチャ済みインシデント、または `--scan-runs` |
-| フィードバックをスケジュール実行する | `oma harness evolution enable --max-dispatches <n>` | **Live**、スケジュール実行ごとに予算まで | スケジュールジョブ（[スケジュール実行エージェント](#scheduled-agents) を参照）。デフォルトは `--mode apply`、または `--mode propose` | OS スケジューラー |
 
-`--live` なしの `skill optimize` は `1` で終了します。mock 最適化に使える記録済みの提案ソースが CLI にないためです。評価をオフラインで再生するには `oma skill eval` を使います。「no coverage」や「insufficient」の結果については [トラブルシューティング](../guide/troubleshooting.md) を参照してください。
+「no coverage」や「insufficient」の結果については [トラブルシューティング](../guide/troubleshooting.md) を参照してください。
 
 ### skill audit {#skills-audit}
 
@@ -1973,154 +1960,6 @@ oma skill eval --skill oma-scholar --max-tasks 10
 
 ---
 
-### skill optimize {#skills-opt}
-
-スキルの `SKILL.md` を WikiSkill 型の継続進化で最適化します。Maintainer は観測したロールアウト証拠を範囲付き知識へ統合し、Proposer は追加/削除/置換の編集を制限付きで出力します。却下結果は実行間で保持されます。候補は保留検証分割を厳密に改善する必要があり、`--apply` には runner 所有の最終テスト分割での厳密な改善も必要です。根拠は WikiSkill（arXiv:2608.27454）です。
-
-```text
-oma skill optimize [--skill <id>] --live [--dry-run | --apply]
-                   [--max-epochs <n>] [--edits-per-epoch <k>] [--lr <chars>]
-                   [--memory <mode>] [--yes] [--json] [--output <format>]
-```
-
-**オプション:**
-
-| フラグ | デフォルト値 | 説明 |
-|:-----|:--------|:------------|
-| `--skill <id>` | `_all` | 最適化するスキル ID（単純名、パス区切りなし）。 |
-| `--dry-run` | **yes（デフォルト）** | `SKILL.md` を変更せず編集案と差分を表示します。進化の証拠は記録します。 |
-| `--apply` | — | 受理した編集を適用します。アトミック書き込みの前に元ファイルをバックアップし、検証済みの改善だけを書き込みます。 |
-| `--mock` | — | CLI からは実行できません。最適化には記録済みの提案ソースがなく、`1` で終了します。評価を再生するには `oma skill eval --mock` を使います。 |
-| `--live` | 必須 | LLM 最適化をライブでディスパッチします。エポックごとに実際のモデル呼び出しが発生します。コスト見積もりを表示し、`--yes` がなければ確認を求めます。 |
-| `--max-epochs <n>` | `8` | 最適化エポックの最大数。 |
-| `--edits-per-epoch <k>` | `4` | エポックごとに提案する編集候補数。 |
-| `--lr <chars>` | `600` | 文章の学習率予算。編集ごとの最大純文字変更数です。 |
-| `--memory <mode>` | `recall` | `recall` は永続的な進化の知識を再利用します。`none` は同じ予算で比較するため、空のメモリから開始します。 |
-| `--yes` | — | コスト見積もりの確認を省略します（`--live` の場合だけ有効）。 |
-| `--json` | — | CI/CD 用に JSON で出力します。 |
-| `--output <format>` | `text` | 出力形式（`text` または `json`）。 |
-
-**必須条件:** `.agents/eval/<skill>/` に少なくとも 5 件のタスクフィクスチャが必要です。5 件未満の場合は明確なメッセージを出してエラーになります。作成方法は [スキル有用性評価ガイド](../guide/skill-eval.md) を参照してください。
-
-**学習・検証・テストの分割:** フィクスチャは決定的に 60/20/20 へ分割されます。Maintainer と Proposer が見るのは TRAIN の証拠だけで、候補選択には保持した VALIDATION タスクを使い、runner が所有する TEST 分割は進化が終わるまで隠します。`--apply` が書き込むのは、検証と最終テストの lift がともに厳密に改善した場合だけです。
-
-**SSOT に関する注意:** ID が `oma-` で始まるスキルは `oma update` によって上書きされます。そのようなスキルでは `--apply` を避け、デフォルトの `--dry-run` を使って提案差分を上流へ反映してください。`oma-*` スキルでは、`--yes` も渡した場合にだけ `--apply` が書き込みます。それ以外の場合は警告を表示し、何も書き込みません。ユーザー作成のスキルには自由に適用できます。
-
-**終了コード:** `0` は最適化完了、`1` はフィクスチャ不足、`--live` なしの実行、または無効な引数です。
-
-**例:**
-```bash
-# Propose edits with a cost preview (SKILL.md unchanged)
-oma skill optimize --skill oma-scholar --live
-
-# Skip confirmation and apply only if validation and final-test lift improve
-# (--yes is also required to apply to an oma-* skill)
-oma skill optimize --skill oma-scholar --live --apply --yes
-
-# JSON output
-oma skill optimize --skill oma-scholar --live --json
-
-# Tune epochs and edits budget
-oma skill optimize --skill oma-scholar --live --max-epochs 4 --edits-per-epoch 2 --lr 300
-
-# Offline alternative: replay recorded evaluations
-oma skill eval --skill oma-scholar --json
-```
-
-詳しい手順は [スキル最適化ガイド](../guide/skill-opt.md) を参照してください。SSOT と過学習ガードも説明しています。
-
----
-
-### harness eval {#harness-eval}
-
-候補の `.agents/` オーバーレイを現在の OMA ハーネスと、分離したリポジトリタスクで比較します。対象エージェントとベンダールートは固定し、決定的なチェックで各アームが生成したファイルと出力を採点します。
-
-```text
-oma harness eval --suite <path> --candidate <path> [--partition <name>]
-                 [--mock | --live | --action <mode>] [--transcript <path>]
-                 [--record] [--record-file <path>] [--yes]
-                 [--timeout <duration>] [--require-coverage]
-                 [--json] [--output <format>]
-```
-
-| フラグ | 説明 |
-|:-----|:------------|
-| `--suite <path>` | 必須の suite YAML。suite と fixture workspace はプロジェクトルート内に必要です。 |
-| `--candidate <path>` | `.agents/` オーバーレイを含む候補ルートが必須です。 |
-| `--partition <name>` | `validation`（デフォルト）または `final-test`。 |
-| `--mock` | suite、baseline、candidate に一致する記録済みの判定を確認します（デフォルト、エージェントの再生なし）。 |
-| `--action <mode>` | `inspect`、`rescore`、`fixture-replay`、`rerun` のいずれか。 |
-| `--transcript <path>` | `fixture-replay` 用のツールフィクスチャのトランスクリプト。 |
-| `--live` | suite の対象エージェントで baseline と candidate のアームを実行します。 |
-| `--record` | 後で mock 再生できるようライブ実行を保存します。`--live` が必要です。 |
-| `--record-file <path>` | 記録先を上書きします。プロジェクトルート内に置く必要があります。 |
-| `--yes` | ライブ実行のコスト確認を省略します。 |
-| `--timeout <duration>` | baseline と candidate に共通する、単位付きのアームごとのタイムアウト。デフォルトは `15m`。古い `--timeout-minutes` 表記は拒否されます。 |
-| `--require-coverage` | 対になったタスクが 5 件未満で採点可能な場合はゼロ以外で終了します。 |
-| `--json` | 評価全体を JSON で出力します。 |
-| `--output <format>` | 出力形式（`text` または `json`）。 |
-
-**判定ゲート:** pass には採点済みの対タスクが少なくとも 5 件、5 パーセントポイント以上の lift、回帰ゼロが必要です。対が 5 件以上ある場合、回帰または負の lift が 1 つでもあれば失敗し、回帰がなく lift が 5 ポイント未満なら `warn` です。ディスパッチエラーは常に失敗です。最小値未満のカバレッジは `insufficient` で、`--require-coverage` を指定した場合だけゼロ以外で終了します。
-
-**分離:** 候補ファイルが置き換えられるのは、一時的な候補アーム内の `.agents/agents`、`.agents/rules`、`.agents/skills`、`.agents/workflows` の内容だけです。フック、設定、状態、評価フィクスチャ、シンボリックリンク、ベンダーバリアント、保護されたエージェント実行 frontmatter の変更、フィクスチャ所有のベンダーハーネスファイルは拒否されます。実行中に保護された定義を変更すると、そのアームは失敗します。ライブ評価では HOME を基準にしたベンダー探索を拒否します。プライマリエージェントの経路は固定され、ネストしたサブエージェントのモデル固定はまだ強制されません。
-
-```bash
-# Generate a live measurement and recording
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --live --record
-
-# Replay the same measurement in CI
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --mock --require-coverage --json
-```
-
-詳しい形式、対応チェック、分離モデル、現在の制限は [ハーネス評価ガイド](../guide/harness-eval.md) を参照してください。
-
-### harness incident promote {#harness-incident-promote}
-
-キャプチャしたインシデントを、失敗したエージェントが使ったスキルの回帰フィクスチャに変換します。
-
-```text
-oma harness incident promote <id> [--skill <id>] [--draft] [--force] [--json]
-```
-
-`--skill` を省略すると、ライブのルーティング呼び出しがスキルを選び、エージェント定義のスキルがフォールバックになります。`--draft` は、チェックが出力アサーションでない場合に opt-agent へ judge ルーブリックの下書きを依頼します。`--force` は、観測された出力に対して検証できないフィクスチャも受け入れます。
-
-その他のインシデントコマンド:
-
-| コマンド | 用途 | 主なオプション |
-|:--------|:--------|:------------|
-| `oma harness incident scan` | キャプチャ済みインシデントがまだ参照していない、失敗・ブロック・部分完了のエージェント実行を一覧表示します | `--limit <n>`、`--skeleton <run-id>`（仕様のスケルトンを出力） |
-| `oma harness incident capture --spec <path>` | 仕様 JSON からインシデントをキャプチャします | `--run <id>` はエージェント実行から観測可能なメタデータを取り込みます |
-| `oma harness incident show <id>` | インシデントの来歴を表示します | `--json` |
-| `oma harness incident export <id>` | インシデントのフィクスチャをエクスポートします | `--json` |
-| `oma harness incident reproduce <id> --candidate <path>` | インシデントに対して候補の `.agents/` オーバーレイを評価します。`--action` なしでは新しいライブ実行を開始します | `--action inspect\|rescore\|fixture-replay\|rerun`、`--record`、`--record-file`、`--transcript`、`--yes`、`--timeout <duration>`（`15m`） |
-
-### harness feedback {#harness-feedback}
-
-昇格していないインシデントをすべて昇格し、`--live` または `--apply` を指定した場合は、影響を受けた各スキルを拡大したスイートに対して最適化します。
-
-```text
-oma harness feedback [--scan-runs] [--live] [--apply] [--max-epochs <n>] [--incident <ids...>] [--json]
-```
-
-`--apply` は `--live` を含意し、すべてのゲートを通過した受理済みの編集だけを書き込みます。`--max-epochs` のデフォルトは `1` です。`--scan-runs` は、まだキャプチャされていない失敗した実行を、タスク契約からインシデントとして先にキャプチャします。
-
-[インシデント回帰ケースガイド](../guide/harness-incidents.md) を参照してください。
-
-### harness evolution {#harness-evolution}
-
-現在のプロジェクトに対して、予算付きのフィードバックサイクルをスケジュールします。
-
-```text
-oma harness evolution enable --max-dispatches <n> [--cron <expr>] [--mode apply|propose]
-oma harness evolution status
-oma harness evolution run
-oma harness evolution disable
-```
-
-`enable` は、実行ごとに有限のモデルディスパッチ予算を持つスケジュールジョブ（デフォルトの cron は `0 3 * * *`、デフォルトのモードは `apply`）を登録し、`disable` はそれを削除します。`run` は今すぐ 1 サイクルを開始し、`status` は設定とそのスケジュールジョブを表示します。[ハーネス進化ガイド](../guide/harness-evolution.md) を参照してください。
-
----
-
 ### help {#help}
 
 ヘルプ情報を表示します。
@@ -2147,7 +1986,7 @@ oma version
 
 | 症状 | 原因 | 対処 |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | 短縮エイリアス（`viz`、`s`、`img`）、コロン表記（`agent:spawn`、`memory:init`）、または複数形の `skills audit` / `lint` / `eval` / `opt` | [エイリアスと削除された表記](#aliases) の正規パスを使います |
+| `Unknown command: ... Use oma --help.` | 短縮エイリアス（`viz`、`s`、`img`）、コロン表記（`agent:spawn`、`memory:init`）、または複数形の `skills audit` / `lint` / `eval` | [エイリアスと削除された表記](#aliases) の正規パスを使います |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | `vault rm`、`search api <url>`、`verify backend` など、名前が変わったサブコマンド | `vault delete`、`search api fetch <url>`、`verify agent backend` |
 | `Removed option -r. Use --project-root.`（`--root`、`--session`、`--timeout-minutes`、`--max-age-days` も同様） | オプション名が変更されました | メッセージが示す表記を使います: `--project-root`、`--session-id`、`--timeout`、`--expires-after` または `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | `--expires-after` や `--max-age` などの期間オプションに単位なしの数値が渡されました | `30d` のように単位を付けます |
@@ -2183,7 +2022,7 @@ oma version
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
 | `agent:spawn`、`memory:init`、`schedule:add` などのコロン形式 | `agent spawn`, `memory init`, `schedule create` |
-| `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
+| `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |

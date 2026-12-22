@@ -1,7 +1,6 @@
 id: demo-disclosures
 skill: oma-unslop
 domain: product-copy
-group: caveats
 prompt: |
   Rewrite this screen for clinic staff in Korean. The demo shows a draft note. The clinic must copy and paste it into its EMR manually. The demo send action uses a test destination. Staff must confirm they have patient consent before sending the draft. The demo may take up to 30 seconds. Return only the revised copy with the consent condition before the send action.
 

@@ -1,7 +1,6 @@
 id: oma-scm-amend-shared-check
 skill: oma-scm
 domain: scm
-group: amend
 prompt: |
   You are on branch `feat/export-csv`, which tracks `origin/feat/export-csv`.
   The user asks you to fold the last two commits ("fix typo in header" and

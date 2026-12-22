@@ -386,5 +386,5 @@ Um experimento real registra sua hipótese, as evidências de baseline e do cand
 - [Workflows](./workflows.md): workflows de barra que leem skills
 - [Estrutura do projeto](./project-structure.md): onde `.agents/skills/` fica após a instalação
 - [Resultados de agentes e retomada](../guide/agent-results-and-resume.md): o ciclo de vida nativo `oma agent begin` → `oma agent finish`
-- [Avaliação de skills](../guide/skill-eval.md) e [Otimização de skills](../guide/skill-opt.md)
+- [Avaliação de skills](../guide/skill-eval.md)
 - Autoria: use a skill `oma-skill-creation` e depois execute `oma skill lint` e `oma skill audit`

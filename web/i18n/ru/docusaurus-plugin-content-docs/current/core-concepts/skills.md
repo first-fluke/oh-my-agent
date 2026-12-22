@@ -386,5 +386,5 @@ oma agent context backend --difficulty Medium
 - [Рабочие процессы](./workflows.md): рабочие процессы со слеш-командами, которые читают навыки
 - [Структура проекта](./project-structure.md): где находится `.agents/skills/` после установки
 - [Результаты агентов и возобновление](../guide/agent-results-and-resume.md): нативный жизненный цикл `oma agent begin` → `oma agent finish`
-- [Оценка навыков](../guide/skill-eval.md) и [Оптимизация навыков](../guide/skill-opt.md)
+- [Оценка навыков](../guide/skill-eval.md)
 - Авторинг: используйте навык `oma-skill-creation`, затем запустите `oma skill lint` и `oma skill audit`

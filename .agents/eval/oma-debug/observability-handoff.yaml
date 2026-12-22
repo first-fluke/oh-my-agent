@@ -2,7 +2,6 @@
 id: oma-debug-observability-handoff
 skill: oma-debug
 domain: debugging
-group: routing
 prompt: |
   You are the OMA debugging agent. A production incident report gives
   you only a request identifier from the tracing system and says the

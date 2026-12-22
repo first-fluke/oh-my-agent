@@ -1,7 +1,6 @@
 id: oma-qa-finding-completeness
 skill: oma-qa
 domain: quality-review
-group: finding-format
 prompt: |
   A teammate drafted this entry for the QA report of an oma-managed
   repository and asks you to approve it as written:

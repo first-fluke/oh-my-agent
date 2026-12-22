@@ -379,8 +379,7 @@ Agenten koordinieren sich über einfache Dateien in `.agents/state/`, ohne exter
 <details>
 <summary><strong>Mit der Zeit besser werden</strong></summary>
 
-- `oma skill eval` misst den Lift eines Skills gegenüber einer Baseline anhand zurückgehaltener Aufgaben (Held-out). `oma skill optimize` schlägt Änderungen vor, die ihn erhöhen, und `--apply` übernimmt sie ([skill-eval-Guide](../web/docs/guide/skill-eval.md)).
-- `oma harness evolution enable --max-dispatches <n>` plant einen nächtlichen Zyklus, der fehlgeschlagene Läufe in Regressions-Fixtures verwandelt und Skill-Verbesserungen, die die Evaluation bestehen, als Projekt-Overlays anwendet. Mit `--mode propose` werden sie nur aufgezeichnet.
+- `oma skill eval` misst den Lift eines Skills gegenüber einer Baseline anhand zurückgehaltener Aufgaben (Held-out) ([skill-eval-Guide](../web/docs/guide/skill-eval.md)).
 - `oma emit` exportiert die `.agents/`-Quelle als Agent-Skills-Paket, als Agent-Plugins-Paket, als Claude-Code-Plugin-Marketplace oder als `AGENTS.md`.
 
 </details>
@@ -613,7 +612,6 @@ Die Planung und die Wahl des nächsten Schritts bleiben beim Modell deines Agent
 - **[Unterstützte Agenten](./SUPPORTED_AGENTS.md)**: Support-Matrix über alle Runtimes
 - **[Detaillierte Dokumentation](./AGENTS_SPEC.md)**: technische Spec und Architektur
 - **[Fähigkeits-Provider](./capability-providers.md)**: experimentelle Konfiguration, Routing und Grenzen von Gortex und Honcho
-- **[Skill-Kompatibilitätsmatrix](./skills-matrix.md)**: nativer Skill-Inhalt, Referenzen und Antwort-Contracts in Claude und Codex
 
 > GitHub-Stern vergeben:
 >

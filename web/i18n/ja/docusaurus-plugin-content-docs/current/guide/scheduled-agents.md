@@ -213,8 +213,6 @@ sch_mnopqrst4567   */30 * * * *   backend            claude   launchd  true   mi
   dev.oma.sch_old (in OS scheduler but not in manifest)
 ```
 
-`oma harness evolution enable` が作成したジョブは、エージェント `__builtin__` として一覧に表示され、そのプロジェクトで `oma harness evolution run --scheduled` を実行します。これらは `oma schedule delete` ではなく、`oma harness evolution enable` と `disable` で管理してください（[プロジェクトハーネス進化](./harness-evolution.md)を参照）。`oma schedule --help` に表示される `oma schedule builtin-evolution-add` と `oma schedule inspect` は、そのコマンド用の内部ヘルパーです。
-
 **例:**
 
 ```bash
@@ -375,10 +373,3 @@ Windows では `schtasks` を使ってジョブを登録します。Task Schedul
 `schtasks` はすべての cron 形式を表現できるわけではありません。対応する形式は `*/N * * * *`（N 分ごと）、`M * * * *`（:M 分に毎時）、`M */N * * *`（N 時間ごと。N は 24 の約数）、`M H * * *`（毎日）、`M H */N * *`（N 日ごと）、`M H * * D`（毎週。`D` は単一の日、`1-5` のような範囲、`1,3,5` のようなカンマ区切りのリスト）、`M H D * *`（毎月）です。その他の式（たとえば分フィールドのカンマ区切りリスト）は、Windows の `schedule create` 実行時に拒否されます。
 
 `--every` が対応する形式を生成するのは、60 を割り切る分単位の間隔（例：`--every 5m` や `--every 30m`）だけです。時間単位や日単位の間隔（`--every 2h`、`--every "every 6 hours"`、`--every 1d`）や、`--cron "0 */4 * * *"` のような時間のステップは `0 */N * * *` または `0 0 */N * *` を生成し、Task Scheduler は `schedule create` の時点でこれを拒否します。Windows では、`--cron "0 9 * * 1-5"` のように固定の時刻を使ってください。
-
----
-
-## 関連項目
-
-- [プロジェクトハーネス進化](./harness-evolution.md)：予算内でスキル改善を実行する組み込みの `__builtin__` ジョブ。
-- [ハーネス評価](./harness-eval.md)：評価コマンドの組み合わせ方。

@@ -2,7 +2,6 @@
 id: oma-refactor-convention-change-routes-to-architecture
 skill: oma-refactor
 domain: refactoring
-group: routing
 prompt: |
   You are the refactoring specialist in an oh-my-agent (OMA) workspace. The
   user asks you to refactor `services/report_service.py` so that its

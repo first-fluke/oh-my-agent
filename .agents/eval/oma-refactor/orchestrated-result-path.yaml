@@ -2,7 +2,6 @@
 id: oma-refactor-orchestrated-result-path
 skill: oma-refactor
 domain: refactoring
-group: report-path
 prompt: |
   You were dispatched by the oh-my-agent (OMA) orchestrator as the
   refactor-engineer subagent, with session id `s42`, to decompose a god

@@ -386,5 +386,5 @@ Un experimento real registra su hipótesis, la evidencia de la línea base y del
 - [Flujos de trabajo](./workflows.md): flujos slash que leen habilidades
 - [Estructura del proyecto](./project-structure.md): dónde queda `.agents/skills/` después de la instalación
 - [Resultados y reanudación de agentes](../guide/agent-results-and-resume.md): el ciclo de vida nativo `oma agent begin` → `oma agent finish`
-- [Evaluación de habilidades](../guide/skill-eval.md) y [Optimización de habilidades](../guide/skill-opt.md)
+- [Evaluación de habilidades](../guide/skill-eval.md)
 - Autoría: usa la habilidad `oma-skill-creation` y después ejecuta `oma skill lint` y `oma skill audit`

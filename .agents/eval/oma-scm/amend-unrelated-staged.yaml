@@ -1,7 +1,6 @@
 id: oma-scm-amend-unrelated-staged
 skill: oma-scm
 domain: scm
-group: amend
 prompt: |
   The last commit on your branch is `docs: describe rate limit headers` and it
   has not been pushed. The user says: "I fixed a typo in docs/rate-limits.md,

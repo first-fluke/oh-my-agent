@@ -5,7 +5,6 @@ import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import type { CliTool } from "../../types/index.js";
 import { createLink } from "../fs-link.js";
 import { readManagedSkills } from "../managed-skill-ownership.js";
-import { resolveEffectiveSkill } from "../skill-overlays.js";
 import { canProjectSource } from "./persistent-source.js";
 import {
   canLinkSkills,
@@ -13,6 +12,9 @@ import {
   vendorSkillsDir,
 } from "./vendor-dirs.js";
 import { readDir, VendorLinks } from "./vendor-links.js";
+
+/** Project overlays that `oma harness evolution` wrote before 28.0.0. */
+export const SKILL_OVERLAYS_DIR = ".agents/evolution/skills";
 
 /**
  * Link `skillNames` into each vendor's skill folder and remove oma's links
@@ -64,15 +66,10 @@ export function createVendorSymlinks(
 
     fs.mkdirSync(dir, { recursive: true });
     for (const name of skillNames) {
-      const managedSource = join(ssotSkillsDir, name);
-      // A project-owned overlay must never be projected into a HOME-scoped
-      // vendor directory, where it could change another project's runtime.
-      const source = isProjectLocalSkillPath(dir, installRoot)
-        ? resolveEffectiveSkill(installRoot, name).directory
-        : managedSource;
+      const source = join(ssotSkillsDir, name);
       const reason = !canLinkSkills(installRoot, cli, [source])
         ? "transient source"
-        : !fs.existsSync(managedSource)
+        : !fs.existsSync(source)
           ? "source missing"
           : links.place(join(dir, name), source, "dir");
       if (reason) skipped.push(`${label}/${name} (${reason})`);
@@ -197,43 +194,6 @@ export function detectExistingCliSymlinkDirs(installRoot: string): CliTool[] {
     }
   }
   return tools;
-}
-
-/** Refresh already-authorized vendor links after an overlay apply or rollback. */
-export function refreshSkillOverlayVendorLinks(
-  installRoot: string,
-  skillName: string,
-): { created: string[]; skipped: string[]; removed: string[] } {
-  const tools = detectExistingCliSymlinkDirs(installRoot).filter((tool) =>
-    isProjectLocalSkillPath(vendorSkillsDir(tool, installRoot), installRoot),
-  );
-  if (tools.length === 0) return { created: [], skipped: [], removed: [] };
-  return createVendorSymlinks(installRoot, tools, [skillName]);
-}
-
-/** Refuse an overlay apply that would leave a project vendor consuming a stale copy. */
-export function assertSkillOverlayVendorLinks(
-  installRoot: string,
-  skillName: string,
-): void {
-  // Qwen consumes the managed source directly, so an overlay outside that
-  // discovery tree cannot be promoted as if Qwen would load it.
-  if (
-    fs.existsSync(join(installRoot, ".qwen", "settings.json")) ||
-    fs.existsSync(join(installRoot, ".qwen", "skills"))
-  )
-    throw new Error(
-      "[oma skill opt] cannot apply overlay: Qwen reads .agents/skills directly and does not consume skill overlays",
-    );
-  for (const tool of detectExistingCliSymlinkDirs(installRoot)) {
-    const root = vendorSkillsDir(tool, installRoot);
-    if (!isProjectLocalSkillPath(root, installRoot)) continue;
-    const link = join(root, skillName);
-    if (fs.existsSync(link) && !fs.lstatSync(link).isSymbolicLink())
-      throw new Error(
-        `[oma skill opt] cannot apply overlay: ${link} is a real vendor skill directory and would not consume the effective overlay`,
-      );
-  }
 }
 
 export function isProjectLocalSkillPath(

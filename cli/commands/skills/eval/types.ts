@@ -41,34 +41,15 @@ export interface SkillUtilityFinding {
   liftStdDev?: number;
   /** Which skill the routing arm chose for this task, when routing was measured. */
   routing?: RoutingOutcome;
-  /**
-   * Observable evidence for skill evolution. Present only when the scorer is
-   * explicitly asked for it; public eval serialization intentionally omits it.
-   */
-  evidence?: {
-    domain: string;
-    prompt: string;
-    checker: TaskChecker;
-    baselineOutput: string;
-    treatmentOutput: string;
-  };
 }
 
 export interface NegativeTransfer {
   otherSkill: string;
   domain: string;
-  /** Mean paired delta over `trials` comparisons (1 unless a regression was re-measured). */
   delta: number;
   taskId?: string;
   candidateSkill?: string;
   skillBodyHash?: string;
-  /** Number of paired comparisons behind `delta`. */
-  trials?: number;
-  /**
-   * Set only when the first comparison regressed and was re-measured:
-   * `true` when the repeat also regressed, `false` when it did not.
-   */
-  confirmed?: boolean;
 }
 
 export interface NegativeTransferCoverage {
@@ -190,11 +171,6 @@ export const taskFixtureSchema = z.object({
   prompt: z.string(),
   checker: taskCheckerSchema,
   weight: z.number(),
-  /**
-   * Optional family label. Fixtures sharing a group are kept in the same
-   * optimization partition so a near-duplicate cannot leak from train to test.
-   */
-  group: z.string().optional(),
 });
 export type TaskFixture = z.infer<typeof taskFixtureSchema>;
 

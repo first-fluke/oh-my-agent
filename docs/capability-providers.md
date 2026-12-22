@@ -550,8 +550,7 @@ the Honcho server, databases, model credentials, or retention/deletion policies.
 Honcho server licensing and deployment requirements should be reviewed separately
 in the [upstream repository](https://github.com/plastic-labs/honcho).
 
-The CLI event pipeline, skill optimization recall, and installed hooks use
-the selected provider. Generated pi/OpenCode/Antigravity wrappers route each
+The CLI event pipeline and installed hooks use the selected provider. Generated pi/OpenCode/Antigravity wrappers route each
 handler through the CLI adapter, including Honcho recall and `none` opt-out.
 
 `oma memory status` and the provider section of `oma doctor` check Honcho workspace

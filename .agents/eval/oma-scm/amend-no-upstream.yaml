@@ -1,7 +1,6 @@
 id: oma-scm-amend-no-upstream
 skill: oma-scm
 domain: scm
-group: amend
 prompt: |
   You are on branch `fix/retry-backoff`. `git status -sb` shows
   `## fix/retry-backoff` with no tracking information, and `git log` shows

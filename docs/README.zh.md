@@ -380,8 +380,7 @@ agent 之间通过 `.agents/state/` 中的普通文件协调，不依赖任何�
 <details>
 <summary><strong>越用越好</strong></summary>
 
-- `oma skill eval` 在留出任务上测量技能相对 baseline 的提升幅度。`oma skill optimize` 会提出能进一步提高这一幅度的修改，加上 `--apply` 则保留这些修改（[skill-eval 指南](../web/docs/guide/skill-eval.md)）。
-- `oma harness evolution enable --max-dispatches <n>` 会安排一个每晚运行的周期：把失败的运行转成回归 fixture，并把通过评测的技能改进作为项目 overlay 应用。加上 `--mode propose` 则只记录这些改进。
+- `oma skill eval` 在留出任务上测量技能相对 baseline 的提升幅度（[skill-eval 指南](../web/docs/guide/skill-eval.md)）。
 - `oma emit` 把 `.agents/` 源导出为 Agent Skills 包、Agent Plugins 包、Claude Code 插件市场或 `AGENTS.md`。
 
 </details>
@@ -615,7 +614,6 @@ agents:
 - **[支持的 Agent](./SUPPORTED_AGENTS.md)**：各运行时的支持矩阵
 - **[详细文档](./AGENTS_SPEC.md)**：技术规格和架构
 - **[能力提供商](./capability-providers.md)**：实验性 Gortex 与 Honcho 的配置、路由和限制
-- **[Skill 兼容性矩阵](./skills-matrix.md)**：Claude 和 Codex 中原生 skill 的内容、引用和响应契约
 
 > 在 GitHub 上为项目加星：
 >

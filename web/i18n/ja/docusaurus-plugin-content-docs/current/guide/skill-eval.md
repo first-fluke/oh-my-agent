@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | はい | 両方の実験群へディスパッチするタスクプロンプト。 |
 | `checker` | いいえ | 実験群の出力を採点する方法。省略時は `{ type: judge }`。 |
 | `weight` | はい | 加重平均スコアでの相対的な重み。タスクの重要度が同じなら `1` を使います。 |
-| `group` | いいえ | ファミリーのラベル。`oma skill optimize` は、同じグループを共有するフィクスチャを学習・検証・最終テストの同じ分割に保ちます。ほぼ重複するタスクが分割をまたいで漏れるのを防ぐためです。 |
 
 ### チェッカーの種類
 
@@ -226,10 +225,6 @@ judge タスクに `_rollouts/` の記録済みスコアがなければ、コン
 
 使用前に記録が古くないかも確認します。スキル本文、プロンプト、タスク／チェッカーの契約、適用される judge ルーブリック、評価器プロトコルのリビジョンのいずれかが変わると、影響を受けるエントリは無効になります。出所情報がないエントリも、ファイル名と件数を示す警告とともに破棄されます。採点可能なタスクが `MIN_TASKS` 未満になった場合、判定ではなく `coverage: "insufficient"` を報告します。
 
-:::note `oma skill optimize --mock`
-最適化では候補の `SKILL.md` 本文を採点します。記録は作成時の本文に対してだけ有効なので、候補本文には一致するロールアウトがなく、未カバーとして報告されます。候補を採点するには `--live` を使います。
-:::
-
 CI でも安全に使えます。
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### `--live`
 
-各実験群を、`eval` エージェントロールの CLI へ読み取り専用でディスパッチします（[評価と最適化のモデルを選ぶ](#choose-the-evaluation-and-optimizer-models)を参照）。各タスクの実験群はそれぞれ専用の一時ワークスペースで実行されるため、一方の実験群が生成したファイルが他方に影響することはありません。プロセスの失敗、API のエラーエンベロープ、judge の失敗があると、そのペア比較全体が採点と記録の対象から除外されます。部分的な出力は診断データとして扱われます。
+各実験群を、`eval` エージェントロールの CLI へ読み取り専用でディスパッチします（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。各タスクの実験群はそれぞれ専用の一時ワークスペースで実行されるため、一方の実験群が生成したファイルが他方に影響することはありません。プロセスの失敗、API のエラーエンベロープ、judge の失敗があると、そのペア比較全体が採点と記録の対象から除外されます。部分的な出力は診断データとして扱われます。
 
 ディスパッチ前に、タスク数、実験群のディスパッチ数、judge のディスパッチ数、判定されたベンダーを含むコストプレビューを表示します。`y` で確認するか、`--yes` で省略します。
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### 評価と最適化のモデルを選ぶ {#choose-the-evaluation-and-optimizer-models}
+#### 評価モデルを選ぶ {#choose-the-evaluation-model}
 
 タスクの実験群、judge、ルーティングのプローブは `eval` エージェントロールを解決します。`.agents/oma-config.yaml` で固定します。
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-`oma skill optimize` の Maintainer と Proposer は `opt-agent` ロールを解決します。`agents:` マップには `opt` キーがありません（設定スキーマは未知のキーを拒否します）。そのため、このロールは常にアクティブな `model_preset` に従い、`model_preset: auto` では `agents.default.cli` に従います。`agents.eval` がない場合、`eval` ロールも同じフォールバックを使います。昇格には `isolation: enforced` が必要で、これを提供するのは保護された Claude のプロファイルだけです（[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照）。
+`agents.eval` がない場合、`eval` ロールはアクティブな `model_preset` に従い、`model_preset: auto` では `agents.default.cli` に従います。`isolation: enforced` を提供するのは、保護された Claude のプロファイルだけです（[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照）。
 
 #### 負の転移の測定
 
@@ -296,7 +291,7 @@ agents:
 | `unavailable` | HOME ベースのベンダー（例: `~/.gemini/antigravity-cli/skills` を読む **antigravity**）。クリーンな cwd では隠せない。警告を表示し、結果を低信頼度として扱う。 |
 | `n/a` | モックモード。ライブのディスパッチはありません。 |
 
-他のランタイムプロファイルも探索的な評価には使えますが、`best-effort` と `unavailable` の結果は、ライブ最適化の昇格をブロックします。評価ベンダーは `eval` エージェントロールに従います。Codex は `codex exec` として読み取り専用サンドボックスで実行され、既存のログイン、モデル、プロバイダーを使います。HOME の指示とスキルは引き続き読み込まれるため、ステータスは `best-effort` です。
+他のランタイムプロファイルも探索的な評価には使えます。評価ベンダーは `eval` エージェントロールに従います。Codex は `codex exec` として読み取り専用サンドボックスで実行され、既存のログイン、モデル、プロバイダーを使います。HOME の指示とスキルは引き続き読み込まれるため、ステータスは `best-effort` です。
 
 judge は、最適化メモリを無効にした新しい一時ディレクトリで実行されます。judge は評価の実験群と同じトランスポートを使います。judge のベンダー設定は、その実行中は固定されます。
 
@@ -437,7 +432,7 @@ oma skill eval --skill oma-scholar --json --require-coverage
 
 **データ送信：** `--live` では、judge が候補実験群の出力を設定されたベンダーへ送って採点します。各ライブ実行の開始時に 1 回限りの警告を表示します。
 
-モック実行でカバレッジ不足が出た場合は、破棄または欠落した `_rollouts` エントリの警告を確認し、フィクスチャまたはスキルを修正してからライブ記録を行います。ライブでの昇格には、動作する保護された Claude のプロファイルと `isolation: "enforced"` が必要です。他のプロファイルは探索用のままです。
+モック実行でカバレッジ不足が出た場合は、破棄または欠落した `_rollouts` エントリの警告を確認し、フィクスチャまたはスキルを修正してからライブ記録を行います。
 
 ---
 
@@ -449,18 +444,13 @@ oma skill eval --skill oma-scholar --json --require-coverage
 
 ## トラブルシューティング {#troubleshooting}
 
-以下のメッセージは `oma skill eval` と `oma skill optimize` が出力します。
+以下のメッセージは `oma skill eval` が出力します。
 
 | メッセージまたは症状 | 原因 | 対処法 |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/` の有効なフィクスチャが 5 つ未満、または `--skill` を省略した（その場合は `_all` を読み込む）。 | フィクスチャを追加し（[クイックスタート](#a-minimal-working-fixture-set)を参照）、`--skill <id>` を渡す。 |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。または `checker.type` が `judge`、`assert`、`regex` のいずれでもないか、`expect_contains` や `pattern` がない。 | フィールドを追加または修正する（例: `weight: 1`）。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 記録後にスキル本文、プロンプト、チェッカー、評価器プロトコルのいずれかが変わった。 | `--live --record` を再実行する。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | スキップと除外の後に採点されたタスクが 5 つ未満。 | その上に表示された警告を修正してから、再度記録する。 |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude のモデルを設定する（[評価と最適化のモデルを選ぶ](#choose-the-evaluation-and-optimizer-models)を参照）。 |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude のモデルを設定する（[評価モデルを選ぶ](#choose-the-evaluation-model)を参照）。 |
 | `[oma skill eval] dispatch timed out after <N>s.` | 実験群または judge の呼び出しが `OMA_SKILL_EVAL_TIMEOUT_MS` を超えた。 | 長い回答が必要なフィクスチャでは `OMA_SKILL_EVAL_TIMEOUT_MS` を引き上げる。 |
 | `Choose either --live or --mock` | 両方のフラグを渡した。 | どちらか一方を渡す。 |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` を `--live` なしで実行した。 | `--live` を追加するか、オフラインでの確認には `oma skill eval --mock` を使う。 |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | `opt-agent` ロールが、保護されたテキストトランスポートを持たないベンダーに解決される。 | Claude または Codex に解決される `model_preset`（`model_preset: auto` の場合は `agents.default.cli`）を選ぶ。 |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...`（何も書き込まれない） | `oma-*` スキルに `--yes` なしで `--apply` を使った。 | dry-run の diff を残してアップストリームに提出するか、`--yes` を付けて再実行する。 |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [プロジェクトのハーネス進化](./harness-evolution.md)がこのスキルにオーバーレイをインストールした。 | 先に `oma skill rollback --skill <id>` を実行するか、進化サイクルに変更を適用させる。 |

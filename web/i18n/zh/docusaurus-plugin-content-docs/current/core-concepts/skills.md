@@ -386,5 +386,5 @@ oma agent context backend --difficulty Medium
 - [工作流](./workflows.md)：读取技能的斜杠工作流
 - [项目结构](./project-structure.md)：安装后 `.agents/skills/` 的位置
 - [智能体结果与恢复](../guide/agent-results-and-resume.md)：原生的 `oma agent begin` → `oma agent finish` 生命周期
-- [技能评估](../guide/skill-eval.md)和[技能优化](../guide/skill-opt.md)
+- [技能评估](../guide/skill-eval.md)
 - 编写技能：使用 `oma-skill-creation` 技能，然后运行 `oma skill lint` 和 `oma skill audit`

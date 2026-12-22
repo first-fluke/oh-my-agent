@@ -9,7 +9,6 @@ import {
   taskFixtureHash,
   writeRolloutRecord,
 } from "./rollouts.js";
-import { scoreSkillBody } from "./score-skill-body.js";
 import { JUDGE_DEFAULT_RUBRIC, type TaskFixture } from "./types.js";
 
 describe("task and evaluator provenance", () => {
@@ -58,15 +57,12 @@ describe("task and evaluator provenance", () => {
       taskFixtureHash(task),
       taskFixtureHash(task),
     ]);
-    const report = await scoreSkillBody({
-      skill: task.skill,
-      body,
-      taskDir: dir,
-      tasks: [task],
-      minimumCoverage: 1,
-    });
-    expect(report.coverage).toBe("ok");
-    expect(report.utilityLift).toBe(1);
+    expect(
+      loadRolloutEntries(dir, buildRolloutExpectation([task], body)),
+    ).toMatchObject([
+      { arm: "baseline", score: 0 },
+      { arm: "treatment", score: 1 },
+    ]);
   });
 
   it.each([
@@ -85,15 +81,7 @@ describe("task and evaluator provenance", () => {
       for (const entry of entries) {
         expect(assessRolloutStaleness(entry, expected)).toBe("task-changed");
       }
-      const report = await scoreSkillBody({
-        skill: task.skill,
-        body,
-        taskDir: dir,
-        tasks: [updated],
-        minimumCoverage: 1,
-      });
-      expect(report.coverage).toBe("insufficient");
-      expect(report.findings).toEqual([]);
+      expect(loadRolloutEntries(dir, expected)).toEqual([]);
     },
   );
 
@@ -103,15 +91,9 @@ describe("task and evaluator provenance", () => {
       taskHash: undefined,
     }));
     writeRolloutRecord(dir, entries);
-    const report = await scoreSkillBody({
-      skill: task.skill,
-      body,
-      taskDir: dir,
-      tasks: [task],
-      minimumCoverage: 1,
-    });
-    expect(report.coverage).toBe("insufficient");
-    expect(report.findings).toEqual([]);
+    expect(
+      loadRolloutEntries(dir, buildRolloutExpectation([task], body)),
+    ).toEqual([]);
   });
 
   it("validates expectations that contain only the full task contract", async () => {

@@ -1,6 +1,5 @@
 import { basename } from "node:path";
 import { recallFacts } from "./agentmemory-client.ts";
-import { evolutionNoticeLines } from "./evolution-notice.ts";
 import { writeInjectLog } from "./inject-log.ts";
 import {
   getActiveSid,
@@ -113,19 +112,12 @@ export async function onBoundary(
   const facts: MemoryFact[] = recallQuery
     ? await recallFacts(recallQuery, 5, projectDir)
     : [];
-  let evolution: string[] = [];
-  try {
-    evolution = evolutionNoticeLines(projectDir);
-  } catch {
-    // The notice is a courtesy; a damaged lineage log must not break the hook.
-  }
   const rendered = renderStateSnapshot({
     vendor,
     sid,
     reason: "vendor/session boundary",
     recentEvents,
     facts,
-    evolution,
   });
 
   // D52: forensic inject audit trail (best-effort, redacted, user-only perms).

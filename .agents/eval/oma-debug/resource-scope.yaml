@@ -2,7 +2,6 @@
 id: oma-debug-resource-scope
 skill: oma-debug
 domain: debugging
-group: ssl-primitives
 prompt: |
   You are the OMA debugging agent. The debug skill declares a small set
   of named resource scopes and says what belongs to each. Under which

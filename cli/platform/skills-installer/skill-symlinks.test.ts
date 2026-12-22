@@ -14,7 +14,6 @@ import { linkedFile } from "../../test/link-assertions.js";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import { _resetInstallContext, setInstallContext } from "../install-context.js";
 import { recordManagedSkills } from "../managed-skill-ownership.js";
-import { applySkillOverlay, resolveEffectiveSkill } from "../skill-overlays.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -218,22 +217,15 @@ describe("createVendorSymlinks (real fs)", () => {
 
   it("removes a legacy managed overlay link without creating another qwen link", () => {
     setupSsotSkill(root, "oma-test");
-    const base = resolveEffectiveSkill(root, "oma-test");
-    applySkillOverlay({
-      workspace: root,
-      skillId: "oma-test",
-      body: "# optimized",
-      expectedBaseHash: base.baseHash,
-      expectedEffectiveHash: base.effectiveHash,
-    });
+    const overlay = join(
+      root,
+      ".agents/evolution/skills/oma-test/versions/0123456789abcdef",
+    );
+    mkdirSync(overlay, { recursive: true });
     const skills = join(root, ".qwen", "skills");
     mkdirSync(skills, { recursive: true });
     const link = join(skills, "oma-test");
-    symlinkSync(
-      resolveEffectiveSkill(root, "oma-test").directory,
-      link,
-      "junction",
-    );
+    symlinkSync(overlay, link, "junction");
 
     const result = createVendorSymlinks(root, ["qwen"], ["oma-test"]);
 

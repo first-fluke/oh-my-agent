@@ -251,16 +251,6 @@ describe("provider-aware CLI hooks", () => {
       remember: true,
     },
     { kind: "gate.passed", payload: { gate: "PLAN_GATE" }, remember: false },
-    {
-      kind: "skill.proposal.gated",
-      payload: {
-        skillId: "oma-test",
-        suiteHash: "suite-1",
-        outcome: "accepted",
-        edit: { op: "add", anchor: "## Rules", after: "Use a fallback" },
-      },
-      remember: false,
-    },
   ])(
     "still runs the local hook after failed Honcho initialization: $kind",
     async ({ kind, payload, remember }) => {

@@ -381,8 +381,7 @@ Serena は LSP ベースのコードナビゲーションと診断を提供し�
 <details>
 <summary><strong>使うほど良くなる仕組み</strong></summary>
 
-- `oma skill eval` は、ホールドアウトタスクでスキルの向上幅を baseline と比べて測定します。`oma skill optimize` はそれを高める編集を提案し、`--apply` でその編集を反映します（[skill-eval ガイド](../web/docs/guide/skill-eval.md)）。
-- `oma harness evolution enable --max-dispatches <n>` は、毎晩のサイクルをスケジュールします。このサイクルは失敗した実行をリグレッションフィクスチャに変え、評価に合格したスキル改善をプロジェクトのオーバーレイとして適用します。`--mode propose` を付けると記録だけを行います。
+- `oma skill eval` は、ホールドアウトタスクでスキルの向上幅を baseline と比べて測定します（[skill-eval ガイド](../web/docs/guide/skill-eval.md)）。
 - `oma emit` は、`.agents/` のソースを Agent Skills パッケージ、Agent Plugins パッケージ、Claude Code プラグインマーケットプレイス、または `AGENTS.md` としてエクスポートします。
 
 </details>
@@ -616,7 +615,6 @@ agents:
 - **[対応エージェント](./SUPPORTED_AGENTS.md)**: ランタイムごとの対応マトリクス
 - **[詳細ドキュメント](./AGENTS_SPEC.md)**: 技術仕様とアーキテクチャ
 - **[機能プロバイダー](./capability-providers.md)**: 実験的な Gortex と Honcho の設定、ルーティング、制限
-- **[スキル互換性マトリクス](./skills-matrix.md)**: Claude と Codex におけるネイティブスキルの内容、リファレンス、レスポンス契約
 
 > GitHub でプロジェクトにスターを付けるには:
 >

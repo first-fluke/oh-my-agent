@@ -2,7 +2,6 @@
 id: oma-debug-verify-fail-transition
 skill: oma-debug
 domain: debugging
-group: scenes
 prompt: |
   You are the OMA debugging agent. You applied what you believed was
   the minimal fix and wrote a regression test, but on re-running the

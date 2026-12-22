@@ -48,17 +48,9 @@ const FLOW_DISALLOWED_UI = new Set(["@clack/prompts", "picocolors"]);
 //     MIN_TASKS, VARIANT_ROUTES).
 //   install -> link, update -> link : install/update finish by running the
 //     link flow; link.ts is the single owner of symlink reconciliation.
-//   harness -> skills : the harness runner reuses the skill evaluator's
-//     dispatch envelope and judge, and the deployment-feedback loop turns
-//     captured incidents into skill regression fixtures and runs the skill
-//     optimizer (incident-promote, incident-scan, feedback).
-//   doctor -> harness : doctor's Evolution note reports the feedback backlog
-//     (captured incidents without a fixture, uncaptured failed runs).
 const ALLOWED_EDGES = new Set([
   "doctor->skills",
   "doctor->hook",
-  "doctor->harness",
-  "harness->skills",
   "install->link",
   "update->link",
 ]);

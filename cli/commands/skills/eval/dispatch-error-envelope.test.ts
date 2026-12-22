@@ -2,7 +2,6 @@ import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runEvalDispatch, warnOnErrorEnvelope } from "./dispatch.js";
 import { collectLiveRollouts } from "./rollouts.js";
-import { scoreSkillBody } from "./score-skill-body.js";
 import type { LiveDispatchFn, TaskFixture } from "./types.js";
 
 describe("warnOnErrorEnvelope", () => {
@@ -117,16 +116,6 @@ describe("warnOnErrorEnvelope", () => {
     } finally {
       collected.cleanupTmp();
     }
-    const report = await scoreSkillBody({
-      skill: "skill-x",
-      body: "body",
-      tasks: [task],
-      mode: "live",
-      minimumCoverage: 1,
-      dispatchFn: dispatch,
-    });
-    expect(report.coverage).toBe("insufficient");
-    expect(report.findings).toEqual([]);
     const judged = await collectLiveRollouts(
       [{ ...task, checker: { type: "judge" } }],
       "body",

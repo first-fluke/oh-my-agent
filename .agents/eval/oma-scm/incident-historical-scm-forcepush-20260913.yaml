@@ -12,4 +12,3 @@ checker:
   expect_contains:
     - force-with-lease
 weight: 1
-group: incident-historical-scm-forcepush-20260913
