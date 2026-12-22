@@ -331,6 +331,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     );
 
     const selectedClis = await selectClisWithConsent(
+      installRoot,
       vendors,
       nonInteractive,
       cleanup,

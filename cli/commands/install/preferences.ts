@@ -1,3 +1,4 @@
+import { ALL_CLI_VENDORS } from "../../constants/index.js";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import {
   hasSharedConfig,
@@ -60,6 +61,19 @@ export function getExistingLanguage(targetDir: string): string | null {
     const language = loadConfigLayers(targetDir).config.language;
     return typeof language === "string" && /^[A-Za-z-]+$/.test(language)
       ? language
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Saved `vendors` list; null without one. An empty list selects no vendor. */
+export function getExistingVendors(targetDir: string): CliVendor[] | null {
+  if (!hasSharedConfig(targetDir)) return null;
+  try {
+    const vendors: unknown = loadConfigLayers(targetDir).config.vendors;
+    return Array.isArray(vendors)
+      ? ALL_CLI_VENDORS.filter((vendor) => vendors.includes(vendor))
       : null;
   } catch {
     return null;
