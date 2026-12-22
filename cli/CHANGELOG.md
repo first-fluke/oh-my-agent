@@ -1,5 +1,30 @@
 # Changelog
 
+## [27.10.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.2...cli-v27.10.3) (2026-12-22)
+
+
+### Bug Fixes
+
+* **agent:** accept multi-line prompts and find the plan of isolated runs ([#1241](https://github.com/first-fluke/oh-my-agent/issues/1241)) ([e944cc8](https://github.com/first-fluke/oh-my-agent/commit/e944cc8c4ab02165a8013ad47669b03e112ff744))
+* **agent:** keep hold of agent processes on busy and Windows machines ([#1251](https://github.com/first-fluke/oh-my-agent/issues/1251)) ([6cea014](https://github.com/first-fluke/oh-my-agent/commit/6cea014d4f74a2eb565ae00f6fd8e0ca890e798d))
+* **cli:** correct what stats, retro and cleanup report ([#1250](https://github.com/first-fluke/oh-my-agent/issues/1250)) ([70ac3fd](https://github.com/first-fluke/oh-my-agent/commit/70ac3fd0e9d605ebfb4853ba9fdd1d017bd3545f))
+* **hooks:** close the gaps in the secret guard, merge gate, workflows and test filter ([#1244](https://github.com/first-fluke/oh-my-agent/issues/1244)) ([ff636f8](https://github.com/first-fluke/oh-my-agent/commit/ff636f82f291b0127e7c71c7a0bbae8f6cc327df))
+* **install:** never delete files that only share a name with another tool ([#1232](https://github.com/first-fluke/oh-my-agent/issues/1232)) ([0c0f9f6](https://github.com/first-fluke/oh-my-agent/commit/0c0f9f6d8ca1b58fddfde93c8c1906185617cfa0))
+* **kiro:** write MCP servers to the file Kiro reads ([#1242](https://github.com/first-fluke/oh-my-agent/issues/1242)) ([c7b5c93](https://github.com/first-fluke/oh-my-agent/commit/c7b5c9307af72d3fe0bca57c70b33713abe8bae7))
+* **memory:** back up the folder AgentMemory really stores its data in ([#1231](https://github.com/first-fluke/oh-my-agent/issues/1231)) ([8990de0](https://github.com/first-fluke/oh-my-agent/commit/8990de04d516a07dfd5db43e8c7a0973e3f9795e))
+* **memory:** import Gemini and Cursor conversations again ([#1236](https://github.com/first-fluke/oh-my-agent/issues/1236)) ([cf8dbe6](https://github.com/first-fluke/oh-my-agent/commit/cf8dbe661cf49562ac89ee213b022d47e24c93ae))
+* **recap:** read the folders CLAUDE_CONFIG_DIR and CODEX_HOME name ([#1249](https://github.com/first-fluke/oh-my-agent/issues/1249)) ([2e83153](https://github.com/first-fluke/oh-my-agent/commit/2e831530c43098fa2818258ce6a38360e7a27705))
+* **serena:** start serena and language servers on use and stop them when idle ([#1228](https://github.com/first-fluke/oh-my-agent/issues/1228)) ([fd17b30](https://github.com/first-fluke/oh-my-agent/commit/fd17b30cc9405e0aff08fb2e2ff4d1402d2b6879))
+* **skills:** let Codex run skill evaluations again ([#1248](https://github.com/first-fluke/oh-my-agent/issues/1248)) ([c159bd6](https://github.com/first-fluke/oh-my-agent/commit/c159bd6f41a94222cd234c7eefef208b72eb5998))
+* **uninstall:** remove the hooks, agents and services oma installed ([#1253](https://github.com/first-fluke/oh-my-agent/issues/1253)) ([a25c41b](https://github.com/first-fluke/oh-my-agent/commit/a25c41b97769632dcba0077668a9473eb1ea4f13))
+* **update:** stop downloading the installed release again ([#1256](https://github.com/first-fluke/oh-my-agent/issues/1256)) ([18be26a](https://github.com/first-fluke/oh-my-agent/commit/18be26acf3952de9883b8b08c15b9efc7291d26f))
+
+
+### Refactoring
+
+* **agents:** write agent and rule files on one path ([#1252](https://github.com/first-fluke/oh-my-agent/issues/1252)) ([677f9fd](https://github.com/first-fluke/oh-my-agent/commit/677f9fda3ffa2522bb3cf2c063ea3ddbee65b609))
+* **migrations:** remove retired files from one table ([#1247](https://github.com/first-fluke/oh-my-agent/issues/1247)) ([02a7fc1](https://github.com/first-fluke/oh-my-agent/commit/02a7fc122ab4c164c5d5757068347f50b44b9190))
+
 ## [27.10.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.1...cli-v27.10.2) (2026-12-22)
 
 
