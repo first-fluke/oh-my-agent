@@ -311,29 +311,56 @@ exec /bin/ps "$@"
   },
 );
 
-it("keeps Windows tree ownership unverified after its recorded root exits", () => {
-  const platform = Object.getOwnPropertyDescriptor(process, "platform");
-  if (!platform) throw new Error("Missing platform descriptor");
-  try {
-    Object.defineProperty(process, "platform", { ...platform, value: "win32" });
-    const kill = vi.spyOn(process, "kill").mockImplementation(() => {
-      throw Object.assign(new Error("root gone"), { code: "ESRCH" });
-    });
-    const record: SubagentProcessRecord = {
-      schemaVersion: 1,
-      root,
-      runnerPid: process.pid,
-      process: {
-        pid: 12345,
-        ppid: process.pid,
-        started: "fixture",
-        command: "worker",
-      },
-    };
-    expect(ownedProcessHasLiveMembers(record)).toBeUndefined();
-    kill.mockReturnValue(true);
+describe("Windows ownership after the recorded root exits", () => {
+  const recordOf = (pid: number): SubagentProcessRecord => ({
+    schemaVersion: 1,
+    root,
+    runnerPid: process.pid,
+    process: { pid, ppid: process.pid, started: "fixture", command: "worker" },
+  });
+
+  it("stays unverified when the process list is unavailable", {
+    skip: process.platform === "win32",
+  }, () => {
+    const platform = Object.getOwnPropertyDescriptor(process, "platform");
+    if (!platform) throw new Error("Missing platform descriptor");
+    try {
+      Object.defineProperty(process, "platform", {
+        ...platform,
+        value: "win32",
+      });
+      const kill = vi.spyOn(process, "kill").mockImplementation(() => {
+        throw Object.assign(new Error("root gone"), { code: "ESRCH" });
+      });
+      expect(ownedProcessHasLiveMembers(recordOf(12345))).toBeUndefined();
+      kill.mockReturnValue(true);
+      expect(ownedProcessHasLiveMembers(recordOf(12345))).toBe(true);
+    } finally {
+      Object.defineProperty(process, "platform", platform);
+    }
+  });
+
+  it("ends once no child of the root is left", {
+    skip: process.platform !== "win32",
+  }, async () => {
+    const ready = join(root, "orphan.pid");
+    const orphan = `require('node:fs').writeFileSync(${JSON.stringify(ready)}, String(process.pid)); setInterval(()=>{},1000);`;
+    const leader = spawn(
+      process.execPath,
+      [
+        "-e",
+        `const fs=require('node:fs'); require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(orphan)}],{stdio:'ignore',detached:true}).unref();
+          const timer=setInterval(()=>{if(fs.existsSync(${JSON.stringify(ready)})){clearInterval(timer);}},20);`,
+      ],
+      { stdio: "ignore", windowsHide: true },
+    );
+    await once(leader, "exit");
+    const record = recordOf(Number(leader.pid));
+    const orphanPid = Number(readFileSync(ready, "utf8"));
     expect(ownedProcessHasLiveMembers(record)).toBe(true);
-  } finally {
-    Object.defineProperty(process, "platform", platform);
-  }
+    process.kill(orphanPid);
+    await expect
+      .poll(() => ownedProcessHasLiveMembers(record), { timeout: 20_000 })
+      .toBe(false);
+  });
 });

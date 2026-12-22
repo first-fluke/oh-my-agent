@@ -134,6 +134,8 @@ jobs:
       #   - scm-guard merge invariants through real git + Git Bash: a timed-out
       #     invariant's orphaned usr\bin\bash.exe tree is stopped, and the
       #     candidate worktree is still removed
+      #   - child processes that outlive a recorded agent (Win32_Process scan
+      #     that lets oma cleanup drop stale PID files)
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -148,7 +150,7 @@ jobs:
           platform/workflow-symlinks.test platform/zcode-workflow-commands.test
           platform/workflow-dependencies.test io/serena-daemon.test
           io/serena-daemon/registry-write.test io/self-update.test
-          io/backup.test utils/safe-write.test
+          io/backup.test utils/safe-write.test io/owned-process.test
           schedule/persistence.test schedule/adapters/native.test
           utils/persistent-path.test
           link/__tests__/link-persistence.test

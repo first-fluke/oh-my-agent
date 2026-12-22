@@ -106,12 +106,33 @@ function readGroup(
   }
 }
 
+/** Windows keeps the parent PID of a process whose parent has exited. */
+function hasWindowsChildren(pid: number): boolean | undefined {
+  try {
+    const count = execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `@(Get-CimInstance Win32_Process -Filter 'ParentProcessId = ${pid}' -ErrorAction Stop).Count`,
+      ],
+      { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] },
+    ).trim();
+    return /^\d+$/.test(count) ? Number(count) > 0 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Undefined means inspection failed, so persisted ownership must be retained. */
 export function ownedProcessHasLiveMembers(
   record: SubagentProcessRecord,
 ): boolean | undefined {
   if (process.platform === "win32") {
-    return processIsAlive(record.process.pid) ? true : undefined;
+    return processIsAlive(record.process.pid)
+      ? true
+      : hasWindowsChildren(record.process.pid);
   }
   if (record.processGroupId === record.process.pid) {
     const members = readGroup(record.processGroupId);
