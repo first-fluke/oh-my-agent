@@ -35,14 +35,21 @@
  *    `command` / `colorMode` keys of an oma-owned `customStatusLine`.
  */
 
-import { existsSync, readFileSync, statSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+} from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
-import { copyHookScripts } from "../../platform/hooks-composer/script-copy.js";
+import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { minimaxHome } from "./auth.js";
-import { removeOwnedScriptDir } from "./owned-files.js";
 
 /** Profile config file inside the mcode data directory. */
 export const MINIMAX_CONFIG_FILE = "config.yaml";
@@ -277,9 +284,15 @@ export function installMiniMaxStatusline(
     return { changed: false, action: "kept-existing", path: configPath };
   }
 
-  copyHookScripts(sourceDir, hudDir, new Set(MINIMAX_HUD_SCRIPTS), {
-    ownedNamespace: true,
-  });
+  removeHookCopies(hudDir);
+  mkdirSync(hudDir, { recursive: true });
+  for (const script of MINIMAX_HUD_SCRIPTS) {
+    cpSync(
+      join(sourceDir, ".agents", "hooks", "core", script),
+      join(hudDir, script),
+      { dereference: true },
+    );
+  }
   atomicWriteFileSync(configPath, doc.toString(), {
     mode: fileMode(configPath, 0o600),
   });
@@ -303,7 +316,16 @@ export function removeInstalledMiniMaxStatusline(
 ): MiniMaxStatuslineResult {
   const configPath = join(dataDir, MINIMAX_CONFIG_FILE);
   // The HUD scripts are oma's whatever the config says now.
-  removeOwnedScriptDir(join(dataDir, MINIMAX_HUD_DIR));
+  const hudDir = join(dataDir, MINIMAX_HUD_DIR);
+  removeHookCopies(hudDir);
+  for (const script of MINIMAX_HUD_SCRIPTS) {
+    rmSync(join(hudDir, script), { force: true });
+  }
+  try {
+    rmdirSync(hudDir);
+  } catch {
+    // Absent, or holds files that are not oma's.
+  }
   if (!existsSync(configPath)) {
     return { changed: false, action: "absent", path: configPath };
   }

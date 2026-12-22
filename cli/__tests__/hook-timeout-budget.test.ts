@@ -14,8 +14,8 @@ import {
   INVARIANT_BUDGET_MS,
   MINIMAX_INVARIANT_BUDGET_MS,
 } from "../../.agents/hooks/core/scm-guard.ts";
+import { BRIDGE_EVENTS } from "../commands/hook/dispatch.js";
 import { withDiagnosticFeedbackHookEvents } from "../platform/hooks-composer/diagnostic-feedback.js";
-import { standaloneHookSources } from "../platform/hooks-composer/standalone-wrapper.js";
 import type { HookVariant } from "../platform/hooks-composer/variant-types.js";
 import {
   chainTimeoutSeconds,
@@ -166,28 +166,6 @@ describe("hook timeout budget chain", () => {
       );
     },
   );
-
-  it("runs persistent-mode with the handler budget in the pi and opencode bridges", () => {
-    const claudeHandler = stopChain(
-      variants.find((v) => v.vendor === "claude") as Variant,
-    )?.find((e) => e.hook === "persistent-mode.ts");
-    for (const bridge of ["pi/index.ts", "opencode/oma.ts"]) {
-      const source = readFileSync(join(VARIANTS_DIR, bridge), "utf-8");
-      const declared = source.match(
-        /const PERSISTENT_MODE_TIMEOUT_MS = ([\d_]+);/,
-      )?.[1];
-      expect(declared, bridge).toBeDefined();
-      const budgetMs = Number(declared?.replaceAll("_", ""));
-      expect(budgetMs, bridge).toBeGreaterThan(GATE_TIMEOUT_MS);
-      expect(budgetMs, bridge).toBeGreaterThanOrEqual(
-        (claudeHandler?.timeout ?? 0) * 1000,
-      );
-      // The persistent-mode spawn must actually use it.
-      expect(source, bridge).toMatch(
-        /"persistent-mode\.ts",[\s\S]{0,200}?PERSISTENT_MODE_TIMEOUT_MS/,
-      );
-    }
-  });
 });
 
 describe("merge invariant budget", () => {
@@ -216,23 +194,21 @@ describe("merge invariant budget", () => {
     expect(granted).toBeGreaterThanOrEqual(budget / 1000 + margin);
   });
 
-  it("fits the bridges that start the guard themselves", () => {
-    for (const bridge of [
-      "pi/index.ts",
-      "opencode/oma.ts",
-      "commandcode/oma.ts",
-    ]) {
+  it.each(["pi/index.ts", "opencode/oma.ts", "commandcode/oma.ts"])(
+    "fits the bridge %s",
+    (bridge) => {
       const source = readFileSync(join(VARIANTS_DIR, bridge), "utf-8");
-      const declared = source.match(/SCM_GUARD_TIMEOUT_MS = ([\d_]+);/)?.[1];
-      expect(Number(declared?.replaceAll("_", "")), bridge).toBeGreaterThan(
-        INVARIANT_BUDGET_MS,
+      const granted = Number(
+        /\["PreToolUse", "Stop"\]\.includes\(event\)\s*\? ([\d_]+)/
+          .exec(source)?.[1]
+          ?.replaceAll("_", ""),
       );
-      expect(source, bridge).toMatch(
-        /"scm-guard\.ts",[\s\S]{0,250}?SCM_GUARD_TIMEOUT_MS/,
-      );
-    }
-    expect(standaloneHookSources("pi").get("scm-guard.ts")).toContain(
-      "timeout: 35000",
-    );
-  });
+      for (const event of ["PreToolUse", "Stop"]) {
+        const chain = entriesOf(BRIDGE_EVENTS[event] as Entry | Entry[]);
+        expect(granted / 1000).toBeGreaterThanOrEqual(
+          chainTimeoutSeconds(chain),
+        );
+      }
+    },
+  );
 });

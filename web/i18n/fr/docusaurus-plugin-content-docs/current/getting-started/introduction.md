@@ -253,7 +253,7 @@ Dans Claude Code, oh-my-agent affiche dans la barre d'état un indicateur persis
 - l'utilisation du contexte avec un code couleur (vert < 70 %, jaune 70-85 %, rouge > 85 %)
 - l'état du workflow actif (lorsqu'un workflow persistant est en cours)
 
-Le HUD est alimenté par `.claude/hooks/hud.ts` grâce à la fonctionnalité `statusLine` de Claude Code.
+Le HUD est alimenté par `.agents/hooks/core/hud.ts` grâce à la fonctionnalité `statusLine` de Claude Code.
 
 ---
 
@@ -278,7 +278,7 @@ Les fournisseurs compatibles avec les hooks partagent la même ABI `oma hook run
 
 | Fournisseur | Livraison des hooks | Barre d'état |
 |----------|----------|----------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts` (direct, inchangé) |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (direct, inchangé) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | chemin `bun` via `ui.statusLine` |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
@@ -287,8 +287,8 @@ Les fournisseurs compatibles avec les hooks partagent la même ABI `oma hook run
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML global uniquement `[[hooks]]` dans `~/.kimi-code/config.toml`) | — |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | — |
-| **OpenCode** | Pont in-process (`installOpencodePlugin`) — non routé par `oma hook run` | — |
-| **pi** | Pont in-process (`installPiExtension`) — non routé par `oma hook run` | — |
+| **OpenCode** | Pont in-process (`installOpencodePlugin`) → `oma hook run --raw` | — |
+| **pi** | Pont in-process (`installPiExtension`) → `oma hook run --raw` | — |
 
 Le répertoire `.agents/` reste la source de vérité. L'installation lie ou projette ses compétences, workflows, hooks et définitions d'agents vers les fournisseurs sélectionnés ; les capacités varient selon le fournisseur. Les sous-agents natifs du même fournisseur et les agents inter-fournisseurs lancés par la CLI lisent tous cette source.
 

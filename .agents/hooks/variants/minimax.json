@@ -41,11 +41,6 @@
     ],
     "PostToolUse": [
       {
-        "hook": "refactor-guard.ts",
-        "matcher": "write|edit",
-        "timeout": 3
-      },
-      {
         "hook": "skill-route.ts",
         "matcher": "read|bash",
         "timeout": 2

@@ -1,4 +1,5 @@
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -73,17 +74,10 @@ describe("installOpencodePlugin (kilo)", () => {
     rmSync(target, { recursive: true, force: true });
   });
 
-  it("materializes the shared bridge and kilo-identified handler entries under .kilo/plugins/oma/", () => {
+  it("installs the shared bridge, and nothing else, under .kilo/plugins/oma/", () => {
     installOpencodePlugin(REPO_ROOT, target, "kilo");
     const pluginDir = join(target, KILO_PLUGIN_DIR);
-    for (const f of [
-      "oma.ts",
-      "keyword-detector.ts",
-      "test-filter.ts",
-      "filter-test-output.sh",
-    ]) {
-      expect(existsSync(join(pluginDir, f)), `missing ${f}`).toBe(true);
-    }
+    expect(readdirSync(pluginDir)).toEqual(["oma.ts"]);
     // The bridge is the opencode SSOT file, copied unchanged.
     expect(readFileSync(join(pluginDir, "oma.ts"), "utf-8")).toBe(
       readFileSync(
@@ -91,20 +85,7 @@ describe("installOpencodePlugin (kilo)", () => {
         "utf-8",
       ),
     );
-    // Generated handler entries dispatch with the kilo vendor identity.
-    const entry = readFileSync(join(pluginDir, "keyword-detector.ts"), "utf-8");
-    expect(entry).toContain('"--vendor", "kilo"');
     expect(existsSync(join(target, ".opencode"))).toBe(false);
-  });
-
-  it("keeps opencode handler entries on the opencode identity", () => {
-    installOpencodePlugin(REPO_ROOT, target);
-    const entry = readFileSync(
-      join(target, ".opencode", "plugins", "oma", "keyword-detector.ts"),
-      "utf-8",
-    );
-    expect(entry).toContain('"--vendor", "opencode"');
-    expect(existsSync(join(target, ".kilo"))).toBe(false);
   });
 });
 
@@ -190,10 +171,10 @@ describe("kilo global projection", () => {
     home = join(root, "native-home");
     oma = join(root, "oma-home");
     mkdirSync(home);
-    mkdirSync(join(oma, ".agents", "hooks", "core"), { recursive: true });
-    writeFileSync(
-      join(oma, ".agents", "hooks", "core", "keyword-detector.ts"),
-      "// fixture handler",
+    cpSync(
+      join(REPO_ROOT, ".agents", "hooks", "variants"),
+      join(oma, ".agents", "hooks", "variants"),
+      { recursive: true },
     );
     vi.stubEnv("OMA_HOME", oma);
     _resetInstallContext();
@@ -208,12 +189,12 @@ describe("kilo global projection", () => {
   it("projects the bridge and config into ~/.config/kilo with OMA_HOME pinned", () => {
     installOpencodePlugin(oma, home, "kilo");
     registerOpencodePlugin(home, "kilo");
-    const dir = join(home, ".config", "kilo", "plugins", "oma");
-    const generated = readdirSync(dir)
-      .filter((name) => name.endsWith(".ts"))
-      .map((name) => readFileSync(join(dir, name), "utf8"))
-      .join("\n");
-    expect(generated).toContain(`OMA_HOME: ${JSON.stringify(oma)}`);
+    expect(
+      readFileSync(
+        join(home, ".config", "kilo", "plugins", "oma", "oma.ts"),
+        "utf8",
+      ),
+    ).toContain(`const OMA_HOME = ${JSON.stringify(oma)};`);
     expect(existsSync(join(home, ".config", "kilo", "kilo.jsonc"))).toBe(true);
     expect(existsSync(join(home, ".kilo"))).toBe(false);
     expect(existsSync(join(oma, ".config"))).toBe(false);

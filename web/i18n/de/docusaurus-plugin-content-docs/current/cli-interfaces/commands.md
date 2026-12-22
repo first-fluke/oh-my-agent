@@ -1115,9 +1115,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flag | Erforderlich | Beschreibung |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Ja | Vendor-Identität. Einer von: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` oder `qwen`. (Der Vendor `pi` ist hier **nicht** gültig — er verwendet die In-Process-Bridge `installPiExtension` statt `oma hook run`.) |
+| `--vendor <v>` | Ja | Vendor-Identität. Einer von: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` oder `qwen`. |
 | `--event <e>` | Ja | Nativer Hook-Eventname, wie er in den Vendor-Einstellungen registriert ist (z. B. `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Nein | Optionaler Toolname oder Matcher, der aus der Hook-Registrierung weitergereicht wird (z. B. `Bash`) |
+| `--raw` | Nein | Gibt das Ergebnis der Handler als JSON aus. Die In-Process-Bridges verwenden es; `--vendor` akzeptiert dann auch `pi`, `opencode` und `kilo` |
 
 **Stdin-/Stdout-Vertrag:**
 - **stdin**: Vendor-nativer JSON-Payload (dasselbe Objekt, das der Vendor an Hook-Prozesse übergibt).
@@ -1160,8 +1161,7 @@ Leere stdout-Ausgabe bedeutet, dass die Kette für dieses Event einen No-op erze
 
 **Hinweise zum Geltungsbereich:**
 - `statusLine`-/Hud-Einträge werden nicht über `oma hook run` geleitet (die Anzeige im Hot Path bleibt auf einem direkten `bun`-Pfad).
-- Der pi-Vendor verwendet seine In-Process-Bridge `installPiExtension`, nicht `oma hook run`.
-- Doppelte Zustellungen aus einer Doppelinstallation (Projekt und global) werden innerhalb von `oma hook run` verworfen (identische Payload, gestartet von einem anderen `oma-hook.sh`-Wrapper); verschiedene Events, auch parallele Tool-Aufrufe, laufen immer.
+- Registrieren sowohl eine Projekt- als auch eine globale Installation ein Event, tut die globale in `oma hook run` nichts; die Projekt-Hooks übernehmen es.
 
 Siehe `cli/commands/hook/command.ts` für die Router-Implementierung und `cli/commands/hook/probe/` für die Vendor-Kompatibilitätsmatrix.
 
@@ -2012,8 +2012,6 @@ Für Probleme mit Installation, Vendors, Hooks und Zeitplänen siehe den Leitfad
 | `MEMORIES_DIR` | Pfad zum Memory-Verzeichnis überschreiben | `agent status` |
 | `OMA_BRIDGE_URL` | `oma bridge` wie mit dem Argument `url` mit einem vom Aufrufer verwalteten Serena-Endpunkt verbinden | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Das von `oma goal set --gate` gesetzte Stop-Gate-Budget von 25 Sekunden verringern | Stop-Hook des persistenten Modus |
-| `OMA_HOOK_DEDUP` | Auf `0` setzen, um die Unterdrückung doppelter Zustellungen in `oma hook run` zu deaktivieren. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Das private Claim-Verzeichnis überschreiben, das zum Unterdrücken doppelter Hook-Zustellungen dient (Standard: `$XDG_RUNTIME_DIR/oma-hook-dedup`, sonst `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` hat keine Umgebungsüberschreibung für seinen Modus; nur `--live` macht einen Lauf zu einem Live-Lauf.
 

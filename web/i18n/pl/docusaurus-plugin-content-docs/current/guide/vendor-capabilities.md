@@ -95,13 +95,13 @@ Ten format sprawdzono 2026-11-05 względem dokumentacji zainstalowanego pakietu 
 
 ## Pakiet wtyczki OpenCode i Kilo Code {#opencode-and-kilo-code-plugin-package}
 
-`oma link` instaluje mostek hooków rodziny opencode per projekt: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` dla Kilo) oraz wpisy handlerów, które uruchamia, zarejestrowane pod `plugin` w `opencode.json` / `kilo.json`. Ten sam mostek jest też emitowany jako pakiet wtyczki npm, aby projekt (albo konfiguracja globalna) mógł go załadować bez instalacji per projekt:
+`oma link` instaluje mostek hooków rodziny opencode per projekt: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` dla Kilo), zarejestrowany pod `plugin` w `opencode.json` / `kilo.json`. Ten sam mostek jest też emitowany jako pakiet wtyczki npm, aby projekt (albo konfiguracja globalna) mógł go załadować bez instalacji per projekt:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-Domyślne wyjście to `opencode-package/` (jedyny emitowany pakiet, który pozostaje commitowany, więc klon może załadować go jako wtyczkę katalogową); `--output-dir <base>` zapisuje je w `<base>/opencode-package/`. Pakiet (`oh-my-agent-opencode`) zawiera niezmieniony mostek SSOT (`oma.ts`), wpis pakietu (`index.ts`, `main`/`exports`), jeden wygenerowany wpis handlera na samodzielny skrypt hooka (każdy uruchamia `oma hook script --vendor opencode --script <name>`), `filter-test-output.sh` i README. Nie ma zależności; CLI `oma` musi być na PATH, a `bun` musi być zainstalowany, i każdy hook działa w trybie fail-open, gdy brakuje jednego z nich.
+Domyślne wyjście to `opencode-package/` (jedyny emitowany pakiet, który pozostaje commitowany, więc klon może załadować go jako wtyczkę katalogową); `--output-dir <base>` zapisuje je w `<base>/opencode-package/`. Pakiet (`oh-my-agent-opencode`) zawiera niezmieniony mostek SSOT (`oma.ts`), wpis pakietu (`index.ts`, `main`/`exports`), `filter-test-output.sh` i README. Nie ma zależności; CLI `oma` musi być na PATH, a każdy hook działa w trybie fail-open, gdy go brakuje.
 
 Oba hosty ładują wtyczki pakietowe przez różne kontrakty, a wpis obsługuje oba z jednego domyślnego eksportu: OpenCode 2.x czyta `{ id, setup(ctx) }`, a `setup` rejestruje `ctx.session.hook("prompt" | "context" | "experimental.idle")` i `ctx.tool.hook("execute.before")`, każde zaadaptowane na handlery mostka `chat.message`, `experimental.chat.system.transform`, `session.idle` i `tool.execute.before`; Kilo Code i OpenCode 1.18.29+ wymagają obiektu z `server()`, którym jest sam mostek. Logika handlerów nie jest duplikowana.
 

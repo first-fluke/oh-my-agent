@@ -230,10 +230,7 @@ your-project/
 ├── .claude/                           ← IDE Integration Layer
 │   ├── settings.json                  ← Hooks registration and permissions
 │   ├── hooks/                         ← Only the variant's runtime-required files (see below)
-│   │   ├── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
-│   │   └── oma/                       ← OMA-owned scripts this vendor needs at runtime
-│   │       ├── hud.ts                 ← [OMA] statusline indicator (bun path, not routed via oma hook)
-│   │       └── filter-test-output.sh  ← Test-output filter; in-process test-filter pipes Bash test commands through it
+│   │   └── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
 │   ├── skills/                        ← Symlinks → .agents/skills/
 │   │   ├── oma-frontend -> ../../.agents/skills/oma-frontend
 │   │   ├── oma-backend -> ../../.agents/skills/oma-backend
@@ -360,9 +357,9 @@ The `statusLine` entry stays on a direct `bun` path (hot-path display, not route
 
 A vendor's `hooks/` directory contains **only the files that something executes or reads from that directory at runtime**. The handler chain itself (keyword detection, persistent mode, skill injection, …) runs in-process inside the `oma` binary via `oma hook run` — handler `.ts` files are bundled into the CLI at build time and are NOT materialized into vendor directories.
 
-**`oma-hook.sh`**: Generated wrapper script written by `oma link`/`oma install`/`oma update`. Every vendor hook event routes through this file. Resolution order at runtime: `$OMA_BIN` (explicit override) → `command -v oma` (PATH) → well-known install dirs such as `$HOME/.bun/bin` and `$HOME/.local/share/mise/shims` (GUI-launched agents inherit a minimal PATH) → `exit 0` (fail-open, never blocks the agent). Nothing machine-specific is written into the script, so the file is byte-identical for every developer and safe to commit. Passes `"$@"` verbatim so `--vendor`, `--event`, and `--matcher` args reach `oma hook run` unchanged. Includes the self-dedup preamble that suppresses double-fire when both a project and a global install register the same event.
+**`oma-hook.sh`**: Generated wrapper script written by `oma link`/`oma install`/`oma update`. Every vendor hook event routes through this file. Resolution order at runtime: `$OMA_BIN` (explicit override) → `command -v oma` (PATH) → well-known install dirs such as `$HOME/.bun/bin` and `$HOME/.local/share/mise/shims` (GUI-launched agents inherit a minimal PATH) → `exit 0` (fail-open, never blocks the agent). Nothing machine-specific is written into the script, so the file is byte-identical for every developer and safe to commit. Passes `"$@"` verbatim so `--vendor`, `--event`, and `--matcher` args reach `oma hook run` unchanged.
 
-**`hud.ts`**: Renders the `[OMA]` indicator in the status bar showing model name, context usage (color-coded: green/yellow/red), and active workflow state. Registered directly under `statusLine` (not routed through `oma hook run`) to preserve hot-path render latency. Materialized only for vendors whose variant registers a `statusLine` or hud-only event (for example, claude, antigravity, and qwen). It infers its vendor dialect from its own installed path, so the per-vendor copy is load-bearing.
+**`hud.ts`**: Renders the `[OMA]` indicator in the status bar showing model name, context usage (color-coded: green/yellow/red), and active workflow state. Registered directly under `statusLine` (not routed through `oma hook run`) to preserve hot-path render latency.
 
 **`filter-test-output.sh`**: Shell filter that trims noisy test-runner output. The in-process test-filter handler rewrites detected Bash test commands to pipe through the copy in `.agents/hooks/core/` of the project, or of the global install (`~/.oma`) when the project has none. The opencode npm package and the Command Code mod use the copy they ship.
 
@@ -392,47 +389,6 @@ Language sections in `keywords` and `informationalPatterns` follow this conventi
 - `ko`/`ja`/`zh`/etc.: Language-specific phrasing.
 
 Every section is always loaded; the `language` setting in `.agents/oma-config.yaml` controls only the response language. Word boundaries depend on the keyword itself: ASCII keywords match whole words, keywords containing non-ASCII text match as substrings.
-
-#### Per-vendor materialization: before → after
-
-Older installs copied the **entire** `.agents/hooks/core/` set (~20 files) into every vendor's hook directory, even though the in-process dispatch made most of them dead files:
-
-```text
-# BEFORE — every vendor hookDir (.claude/hooks, .codex/hooks, .cursor/hooks, …)
-hooks/
-├── oma-hook.sh            ← executed (event dispatch)
-├── hud.ts                 ← executed (statusLine)
-├── filter-test-output.sh  ← read (test-filter pipe target)
-├── keyword-detector.ts    ← dead copy (runs in-process via oma hook)
-├── persistent-mode.ts     ← dead copy
-├── skill-injector.ts      ← dead copy
-├── state-boundary.ts      ← dead copy
-├── test-filter.ts         ← dead copy
-├── code-intelligence-primer.ts ← dead copy
-├── triggers.json          ← dead copy (inlined into the oma binary)
-├── types.ts, constants.ts, fs-utils.ts, hook-output.ts,
-│   agentmemory-client.ts, agy-input.ts,
-│   inject-log.ts, state-emit.ts, state-marker.ts,
-│   vendor-renderer.ts     ← dead copies (handler-chain internals)
-└── …
-```
-
-Now the installer derives a whitelist from the vendor's variant JSON (`requiredVariantScripts` in `cli/platform/hooks-composer.ts`) and materializes only what that vendor executes or reads. `oma-hook.sh` stays at the root of the hook directory; the other scripts go into its `oma/` subdirectory:
-
-<!-- oma-docs:ignore-start -->
-
-| Vendor | Materialized files | Why |
-|---|---|---|
-| claude, qwen | `oma-hook.sh`, `oma/hud.ts`, `oma/filter-test-output.sh` | statusLine + test-filter |
-| codex, grok, kiro | `oma-hook.sh`, `oma/filter-test-output.sh` | test-filter, no statusLine |
-| cursor | `oma-hook.sh` | no statusLine, no test-filter |
-| commandcode | `oma-hook.sh` | Stop only — Command Code has no prompt event and PreToolUse cannot rewrite input ([hooks reference](https://commandcode.ai/docs/hooks/reference)) |
-| antigravity | none (project) — `hud.ts` + core hooks copied to `~/.gemini/antigravity-cli/hooks/` | agy reads settings only from HOME and workspace hooks from `.agents/hooks.json`, which runs handlers straight from `.agents/hooks/core/`; a project `.gemini/antigravity-cli/` is never loaded (`homeOnly` variant flag) |
-| pi | full `.agents/hooks/core/` set under `.pi/extensions/oma/` | the pi bridge spawns handlers as subprocesses instead of using settings hooks |
-
-<!-- oma-docs:ignore-end -->
-
-The destination directory is cleared before copying, so re-running `oma install`/`oma update`/`oma link` on an older install automatically sweeps the stale full-copy files.
 
 #### Debugging a handler chain in isolation
 

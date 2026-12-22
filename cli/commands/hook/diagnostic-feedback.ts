@@ -7,10 +7,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
-import {
-  isRefactorableFile,
-  resolveEditedPaths,
-} from "../../../.agents/hooks/core/refactor-guard.js";
+import { isRefactorableFile } from "../../../.agents/hooks/core/refactor-guard.js";
 import {
   type DiagnosticProvider,
   existingSerenaDiagnostics,
@@ -20,6 +17,45 @@ import { acquireOwnedDirectoryLock } from "../../utils/owned-directory-lock.js";
 import { resolveProviders } from "../../utils/providers.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.js";
+
+/**
+ * Resolve edited file paths from the tool input across vendor dialects.
+ * Most tools carry a single path field; codex's `apply_patch` embeds paths
+ * in the patch body (`*** Add File:` / `*** Update File:` markers).
+ */
+function resolveEditedPaths(
+  toolName: string,
+  toolInput: Record<string, unknown>,
+): string[] {
+  if (toolName.toLowerCase() === "apply_patch") {
+    for (const value of Object.values(toolInput)) {
+      if (typeof value !== "string" || !value.includes("*** ")) continue;
+      const paths = extractPatchPaths(value);
+      if (paths.length > 0) return paths;
+    }
+    return [];
+  }
+  const cand =
+    toolInput.file_path ??
+    toolInput.filePath ??
+    toolInput.notebook_path ??
+    toolInput.path ??
+    // antigravity tool args use PascalCase (`write_file` / `edit_file` carry
+    // `Path`; Cortex `write_to_file` / `replace_file_content` carry `TargetFile`).
+    toolInput.Path ??
+    toolInput.TargetFile;
+  return typeof cand === "string" && cand.length > 0 ? [cand] : [];
+}
+
+/** Extract Add/Update file paths from an apply_patch body (deletes ignored). */
+function extractPatchPaths(patch: string): string[] {
+  const paths: string[] = [];
+  for (const line of patch.split(/\r?\n/)) {
+    const m = line.match(/^\*{3} (?:Add|Update) File: (.+)$/);
+    if (m?.[1]) paths.push(m[1].trim());
+  }
+  return paths;
+}
 
 const EDIT_TOOLS = new Set([
   "edit",

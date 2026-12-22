@@ -1115,9 +1115,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Vlag | Verplicht | Beschrijving |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Ja | Vendoridentiteit. Een van: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` of `qwen`. (De vendor `pi` is hier **niet** geldig — die gebruikt de in-process `installPiExtension`-bridge in plaats van `oma hook run`.) |
+| `--vendor <v>` | Ja | Vendoridentiteit. Een van: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` of `qwen`. |
 | `--event <e>` | Ja | Native hookeventnaam zoals geregistreerd in de vendorsettings (bijvoorbeeld `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Nee | Optionele toolnaam/matcher die vanuit de hookregistratie wordt doorgegeven (bijvoorbeeld `Bash`) |
+| `--raw` | Nee | Drukt het resultaat van de handlers af als JSON. De in-process bridges gebruiken dit; `--vendor` accepteert dan ook `pi`, `opencode` en `kilo` |
 
 **Stdin-/stdout-contract:**
 - **stdin**: vendor-native JSON-payload (hetzelfde object dat de vendor aan hookprocessen doorgeeft).
@@ -1160,8 +1161,7 @@ Lege stdout betekent dat de keten voor dat event een no-op produceerde. Een even
 
 **Notities over scope:**
 - `statusLine`/hud-items worden niet via `oma hook run` gerouteerd (weergave op het hot path blijft via een direct `bun`-pad lopen).
-- De pi-vendor gebruikt de in-process `installPiExtension`-bridge, niet `oma hook run`.
-- Dubbele leveringen van een dubbele installatie (project + globaal) worden binnen `oma hook run` genegeerd (identieke payload die door een andere `oma-hook.sh`-wrapper is gestart); verschillende events, waaronder parallelle toolaanroepen, worden altijd uitgevoerd.
+- Als een projectinstallatie en een globale installatie hetzelfde event registreren, doet de globale niets in `oma hook run`; de projecthooks handelen het af.
 
 Zie `cli/commands/hook/command.ts` voor de routerimplementatie en `cli/commands/hook/probe/` voor de compatibiliteitsmatrix per vendor.
 
@@ -2011,8 +2011,6 @@ Zie de [gids voor probleemoplossing](../guide/troubleshooting.md) voor problemen
 | `MEMORIES_DIR` | Overschrijf het pad naar de memorymap | `agent status` |
 | `OMA_BRIDGE_URL` | Verbind `oma bridge` met een door de aanroeper beheerd Serena-endpoint, net als het argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Verlaag het budget van 25 seconden voor de stop gate dat met `oma goal set --gate` is ingesteld | Stop-hook van de persistente modus |
-| `OMA_HOOK_DEDUP` | Stel in op `0` om het onderdrukken van dubbele leveringen in `oma hook run` uit te schakelen. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Overschrijf de privémap voor claims die wordt gebruikt om dubbele hookleveringen te onderdrukken (standaard: `$XDG_RUNTIME_DIR/oma-hook-dedup`, anders `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` heeft geen omgevingsoverschrijving voor de modus; alleen `--live` maakt een run live.
 

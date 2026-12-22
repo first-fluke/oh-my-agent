@@ -3,9 +3,10 @@
  * output is not processed by the host (aws/amazon-q lineage), so on the first
  * block of each offending file the enforcer spawns a detached
  * `oma agent spawn refactor-engineer` instead of relying on the (ignored)
- * block reason. child_process is mocked; no real process is spawned.
+ * block reason. `spawn` is mocked; no agent is started.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,7 +15,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const spawnMock = vi.hoisted(() =>
   vi.fn(() => ({ on: vi.fn(), unref: vi.fn() })),
 );
-vi.mock("node:child_process", () => ({ spawn: spawnMock }));
+vi.mock("node:child_process", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:child_process")>()),
+  spawn: spawnMock,
+}));
 
 const { run } = await import("../../.agents/hooks/core/refactor-guard.ts");
 
@@ -24,6 +28,7 @@ let projectDir: string;
 beforeEach(() => {
   spawnMock.mockClear();
   projectDir = mkdtempSync(join(tmpdir(), "oma-refactor-dispatch-"));
+  execFileSync("git", ["init", "-q", projectDir]);
   mkdirSync(join(projectDir, "src"), { recursive: true });
   writeFileSync(
     join(projectDir, "src", "big.ts"),
@@ -35,18 +40,6 @@ afterEach(() => {
   rmSync(projectDir, { recursive: true, force: true });
 });
 
-function record(vendor: "kiro" | "claude") {
-  return run(
-    {
-      kind: "post_tool",
-      toolName: "fs_write",
-      toolInput: { path: join(projectDir, "src", "big.ts") },
-      cwd: projectDir,
-    },
-    { vendor, cwd: projectDir, sid: "sid-1", config },
-  );
-}
-
 function stop(vendor: "kiro" | "claude") {
   return run(
     { kind: "stop", cwd: projectDir },
@@ -56,7 +49,6 @@ function stop(vendor: "kiro" | "claude") {
 
 describe("refactor-guard direct dispatch (non-blocking-stop vendors)", () => {
   it("spawns a detached oma agent spawn on kiro's first stop block only", async () => {
-    await record("kiro");
     expect((await stop("kiro"))?.type).toBe("block");
     expect(spawnMock).toHaveBeenCalledTimes(1);
     const [cmd, args, opts] = spawnMock.mock.calls[0] as unknown as [
@@ -76,41 +68,7 @@ describe("refactor-guard direct dispatch (non-blocking-stop vendors)", () => {
   });
 
   it("does not direct-dispatch for vendors with a blocking stop", async () => {
-    await record("claude");
     expect((await stop("claude"))?.type).toBe("block");
     expect(spawnMock).not.toHaveBeenCalled();
   });
-});
-
-describe("refactor-guard edit tool coverage", () => {
-  it("records Grok's standard-toolset search_replace edits", async () => {
-    // Grok 1.0.77 edits through `search_replace` / `write` (`Edit`/`Write`
-    // alias onto them); the guard used to list only the hashline toolset.
-    await run(
-      {
-        kind: "post_tool",
-        toolName: "search_replace",
-        toolInput: { file_path: join(projectDir, "src", "big.ts") },
-        cwd: projectDir,
-      },
-      { vendor: "grok", cwd: projectDir, sid: "sid-1", config },
-    );
-    expect((await stop("claude"))?.type).toBe("block");
-  });
-
-  it.each(["str_replace", "fs_append"])(
-    "records Kiro V3 %s edits (path argument)",
-    async (toolName) => {
-      await run(
-        {
-          kind: "post_tool",
-          toolName,
-          toolInput: { path: join(projectDir, "src", "big.ts") },
-          cwd: projectDir,
-        },
-        { vendor: "kiro", cwd: projectDir, sid: "sid-1", config },
-      );
-      expect((await stop("claude"))?.type).toBe("block");
-    },
-  );
 });

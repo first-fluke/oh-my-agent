@@ -575,16 +575,14 @@ scm:
 # 12. Refactor guard hook (refactor-guard)
 # ─────────────────────────────────────────────────────────────────────────────
 #
-# Two-phase hook: PostToolUse silently RECORDS code files touched by
-# Edit/Write tools (never interrupts mid-turn); when the turn tries to end,
-# the Stop hook re-counts recorded files and blocks the stop while any
-# exceeds `max_lines`, instructing the agent to dispatch the
-# `refactor-engineer` subagent first. Bounded per file (2 stop blocks) so a
-# turn can always terminate. Code-file extensions only (generated /
-# dependency trees are skipped). Wired for every hook vendor: claude / codex /
-# qwen / commandcode / kimi / cursor (afterFileEdit) / grok / antigravity /
-# kiro. kiro's Stop output is ignored by its host, so there the enforcer
-# directly spawns `oma agent spawn refactor-engineer` (detached) instead.
+# When the turn tries to end, the Stop hook counts the lines of every code file
+# git reports as changed (staged, unstaged, or untracked) and blocks the stop
+# while any exceeds `max_lines`, instructing the agent to dispatch the
+# `refactor-engineer` subagent first. A changed file that was over the budget
+# before the session counts too; a committed one does not. Bounded per file
+# (2 stop blocks) so a turn can always terminate. Code-file extensions only
+# (generated / dependency trees are skipped). kiro ignores Stop output, so
+# there the guard spawns `oma agent spawn refactor-engineer` (detached) instead.
 # Handler: `.agents/hooks/core/refactor-guard.ts`.
 #
 # Opt-in — forced refactoring is off by default. `max_lines` is the per-file

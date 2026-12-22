@@ -96,13 +96,13 @@ Pi は Git と npm のソースも対応します。リポジトリはルート�
 
 ## OpenCode と Kilo Code のプラグインパッケージ
 
-`oma link` は、opencode 系のフックブリッジをプロジェクトごとにインストールします。`.opencode/plugins/oma/oma.ts`（Kilo では `.kilo/plugins/oma/`）と、それが起動するハンドラーエントリを、`opencode.json` / `kilo.json` の `plugin` に登録します。同じブリッジは npm プラグインパッケージとしても生成されるため、プロジェクト（またはグローバル設定）はプロジェクトごとのインストールなしで読み込めます。
+`oma link` は、opencode 系のフックブリッジをプロジェクトごとにインストールします。`.opencode/plugins/oma/oma.ts`（Kilo では `.kilo/plugins/oma/`）を、`opencode.json` / `kilo.json` の `plugin` に登録します。同じブリッジは npm プラグインパッケージとしても生成されるため、プロジェクト（またはグローバル設定）はプロジェクトごとのインストールなしで読み込めます。
 
 ```bash
 oma emit --target opencode-package
 ```
 
-デフォルトの出力は `opencode-package/` です（コミットされたまま残る唯一の生成パッケージ。クローンがディレクトリプラグインとして読み込めます）。`--output-dir <base>` は `<base>/opencode-package/` の下に書きます。パッケージ（`oh-my-agent-opencode`）には、変更していない SSOT ブリッジ（`oma.ts`）、パッケージエントリ（`index.ts`。`main` / `exports`）、スタンドアロンのフックスクリプトごとに 1 つの生成ハンドラーエントリ（それぞれが `oma hook script --vendor opencode --script <name>` を実行）、`filter-test-output.sh`、README が含まれます。依存はありません。`oma` CLI が PATH 上にあり、`bun` がインストールされている必要があります。どちらが欠けても、すべてのフックは失敗しても止まりません。
+デフォルトの出力は `opencode-package/` です（コミットされたまま残る唯一の生成パッケージ。クローンがディレクトリプラグインとして読み込めます）。`--output-dir <base>` は `<base>/opencode-package/` の下に書きます。パッケージ（`oh-my-agent-opencode`）には、変更していない SSOT ブリッジ（`oma.ts`）、パッケージエントリ（`index.ts`。`main` / `exports`）、`filter-test-output.sh`、README が含まれます。依存はありません。`oma` CLI が PATH 上にある必要があります。欠けていても、すべてのフックは失敗しても止まりません。
 
 2 つのホストは異なる契約でパッケージプラグインを読み込み、エントリは 1 つのデフォルトエクスポートで両方に応えます。OpenCode 2.x は `{ id, setup(ctx) }` を読み、`setup` が `ctx.session.hook("prompt" | "context" | "experimental.idle")` と `ctx.tool.hook("execute.before")` を登録します。それぞれはブリッジの `chat.message`、`experimental.chat.system.transform`、`session.idle`、`tool.execute.before` ハンドラーに合わせます。Kilo Code と OpenCode 1.18.29 以降は `server()` を持つオブジェクトを必要とし、それがブリッジそのものです。ハンドラーのロジックは複製しません。
 

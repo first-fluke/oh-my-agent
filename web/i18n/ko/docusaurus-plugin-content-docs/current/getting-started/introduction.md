@@ -254,7 +254,7 @@ Claude Code에서 실행 시, oh-my-agent은 상태바에 지속적으로 `[OMA]
 - 컨텍스트 사용량 색상 코딩 (초록 < 70%, 노랑 70-85%, 빨강 > 85%)
 - 활성 워크플로우 상태 (지속 워크플로우 실행 중인 경우)
 
-HUD는 `.claude/hooks/hud.ts`에서 Claude Code의 `statusLine` 훅 기능을 사용합니다.
+HUD는 `.agents/hooks/core/hud.ts`에서 Claude Code의 `statusLine` 훅 기능을 사용합니다.
 
 ---
 
@@ -279,7 +279,7 @@ oh-my-agent은 Claude Code에 한정되지 않습니다. 훅을 지원하는 벤
 
 | 벤더 | 훅 전달 방식 | StatusLine |
 |--------|--------------|------------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts` (직접 호출, 변경 없음) |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (직접 호출, 변경 없음) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | 없음 |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | `ui.statusLine`을 통한 `bun` 경로 |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | 없음 |
@@ -288,8 +288,8 @@ oh-my-agent은 Claude Code에 한정되지 않습니다. 훅을 지원하는 벤
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (`~/.kimi-code/config.toml`의 글로벌 전용 TOML `[[hooks]]`) | 없음 |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | 없음 |
-| **OpenCode** | 인프로세스 브릿지(`installOpencodePlugin`)를 쓰며 `oma hook run`을 거치지 않습니다 | 없음 |
-| **pi** | 인프로세스 브릿지(`installPiExtension`)를 쓰며 `oma hook run`을 거치지 않습니다 | 없음 |
+| **OpenCode** | 인프로세스 브릿지(`installOpencodePlugin`) → `oma hook run --raw` | 없음 |
+| **pi** | 인프로세스 브릿지(`installPiExtension`) → `oma hook run --raw` | 없음 |
 
 `.agents/` 디렉토리는 소스 오브 트루스입니다. 설치 과정은 선택한 벤더에 스킬, 워크플로우, 훅, 에이전트 정의를 연결하거나 투영하며, 벤더마다 지원 범위가 다릅니다. 같은 벤더의 네이티브 서브에이전트와 CLI로 스폰한 크로스 벤더 에이전트 모두 이 소스를 읽습니다.
 

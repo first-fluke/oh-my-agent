@@ -41,7 +41,7 @@ function omaStatusLine(value: unknown): boolean {
     isRecord(value) &&
     typeof value.command === "string" &&
     value.command.startsWith("OMA_HUD_VENDOR=qoder ") &&
-    /\/oma\/hud\.ts["']?$/.test(value.command)
+    /\/(?:oma|hooks\/core)\/hud\.ts["']?$/.test(value.command)
   );
 }
 

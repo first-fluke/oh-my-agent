@@ -95,13 +95,13 @@ Este formato se comprobó contra la documentación del paquete Pi 0.78.1 instala
 
 ## Paquete de plugin de OpenCode y Kilo Code {#opencode-and-kilo-code-plugin-package}
 
-`oma link` instala el puente de hooks de la familia opencode por proyecto: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` para Kilo) más las entradas de handler que genera, registradas bajo `plugin` en `opencode.json` / `kilo.json`. El mismo puente también se emite como paquete de plugin npm para que un proyecto (o una configuración global) pueda cargarlo sin una instalación por proyecto:
+`oma link` instala el puente de hooks de la familia opencode por proyecto: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` para Kilo), registrado bajo `plugin` en `opencode.json` / `kilo.json`. El mismo puente también se emite como paquete de plugin npm para que un proyecto (o una configuración global) pueda cargarlo sin una instalación por proyecto:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-La salida por defecto es `opencode-package/` (el único paquete emitido que permanece en el commit, para que un clone pueda cargarlo como plugin de directorio); `--output-dir <base>` lo escribe bajo `<base>/opencode-package/`. El paquete (`oh-my-agent-opencode`) contiene el puente de la fuente de verdad sin cambios (`oma.ts`), una entrada de paquete (`index.ts`, el `main`/`exports`), una entrada de handler generada por cada script de hook independiente (cada una ejecuta `oma hook script --vendor opencode --script <name>`), `filter-test-output.sh` y un README. No tiene dependencias; la CLI `oma` debe estar en el PATH y `bun` debe estar instalado, y cada hook queda fail-open cuando falta cualquiera de los dos.
+La salida por defecto es `opencode-package/` (el único paquete emitido que permanece en el commit, para que un clone pueda cargarlo como plugin de directorio); `--output-dir <base>` lo escribe bajo `<base>/opencode-package/`. El paquete (`oh-my-agent-opencode`) contiene el puente de la fuente de verdad sin cambios (`oma.ts`), una entrada de paquete (`index.ts`, el `main`/`exports`), `filter-test-output.sh` y un README. No tiene dependencias; la CLI `oma` debe estar en el PATH, y cada hook queda fail-open cuando falta.
 
 Los dos hosts cargan plugins de paquete con contratos distintos, y la entrada sirve a ambos desde un único export por defecto: OpenCode 2.x lee `{ id, setup(ctx) }` y `setup` registra `ctx.session.hook("prompt" | "context" | "experimental.idle")` y `ctx.tool.hook("execute.before")`, cada uno adaptado a los handlers del puente `chat.message`, `experimental.chat.system.transform`, `session.idle` y `tool.execute.before`; Kilo Code y OpenCode 1.18.29+ exigen un objeto con `server()`, que es el propio puente. La lógica de los handlers no se duplica.
 

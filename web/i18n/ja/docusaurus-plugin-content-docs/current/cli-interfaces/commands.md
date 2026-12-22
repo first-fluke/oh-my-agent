@@ -1110,9 +1110,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | フラグ | 必須 | 説明 |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | 必須 | ベンダー識別子。`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` のいずれかです。（`pi` ベンダーはここでは **無効** で、`oma hook run` ではなくインプロセスの `installPiExtension` ブリッジを使います。） |
+| `--vendor <v>` | 必須 | ベンダー識別子。`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro`、`qwen` のいずれかです。 |
 | `--event <e>` | 必須 | ベンダー設定に登録されたネイティブフックイベント名（例: `UserPromptSubmit`、`PreToolUse`、`Stop`）。 |
 | `--matcher <m>` | 任意 | フック登録から転送される任意のツール名/マッチャー（例: `Bash`）。 |
+| `--raw` | 任意 | ハンドラーの結果を JSON で出力します。インプロセスブリッジが使い、`--vendor` に `pi`、`opencode`、`kilo` も指定できます。 |
 
 **標準入力・標準出力の契約:**
 - **stdin:** ベンダー固有の JSON ペイロード（ベンダーがフックプロセスへ渡すものと同じオブジェクト）。
@@ -1155,8 +1156,7 @@ echo '{"prompt":"brainstorm","cwd":"/path/to/project"}' \
 
 **スコープに関する注意:**
 - `statusLine`/hud エントリは `oma hook run` を経由しません（ホットパス表示は直接の `bun` 経路に残ります）。
-- pi ベンダーは `oma hook run` ではなく、インプロセスの `installPiExtension` ブリッジを使います。
-- プロジェクトとグローバルの二重インストールによる重複配信は、`oma hook run` の内部で破棄されます（別の `oma-hook.sh` ラッパーから起動された同一のペイロード）。異なるイベントは、並列のツール呼び出しも含めて、常に実行されます。
+- プロジェクトとグローバルの両方が同じイベントを登録している場合、グローバル側は `oma hook run` で何もせず、プロジェクトのフックが処理します。
 
 ルーター実装は `cli/commands/hook/command.ts`、ベンダー別互換マトリクスは `cli/commands/hook/probe/` を参照してください。
 
@@ -2005,8 +2005,6 @@ oma version
 | `MEMORIES_DIR` | メモリディレクトリのパスを上書きします。 | `agent status` |
 | `OMA_BRIDGE_URL` | `url` 引数と同様に、`oma bridge` を呼び出し元が管理する Serena エンドポイントへ接続します。 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate` が設定する 25 秒の停止ゲート予算を短くします。 | persistent-mode の Stop フック |
-| `OMA_HOOK_DEDUP` | `0` に設定すると、`oma hook run` の重複配信の抑制を無効にします。 | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | 重複したフック配信の抑制に使うプライベートな claim ディレクトリを上書きします（デフォルト: `$XDG_RUNTIME_DIR/oma-hook-dedup`、なければ `<tmpdir>/oma-hook-dedup-<uid>`）。 | `hook run` |
 
 `oma skill eval` にはモードを上書きする環境変数がありません。ライブ実行になるのは `--live` を指定した場合だけです。
 

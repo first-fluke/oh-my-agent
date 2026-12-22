@@ -1,6 +1,6 @@
 import type { HookVariant } from "./variant-types.js";
 
-/** Build hook command string from variant config.
+/** Build the command that runs a script of the installed hook core directly.
  *
  * Uses the bare runtime name (e.g. `bun`) so the written settings are
  * machine-independent. Resolving to an absolute path at install time caused
@@ -9,17 +9,23 @@ import type { HookVariant } from "./variant-types.js";
  *
  * Only used for statusLine/hud entries — event hooks now use buildOmaHookCmd.
  *
+ * @param omaHome - Set for a global install, whose core is not in the project.
+ *
  * All variant-derived values are wrapped with shellQuote() so shell
  * metacharacters in runtime/hookDir/script (from a malicious project's
  * .agents/hooks/variants/*.json) cannot inject commands into the generated
  * settings string that the vendor agent executes via the shell.
  */
-export function buildHookCmd(variant: HookVariant, script: string): string {
+export function buildHookCmd(
+  variant: HookVariant,
+  script: string,
+  omaHome?: string,
+): string {
   // runtime is single-quoted; the path keeps `$ENV` expandable (double-quoted)
   // while neutralising metacharacters in the variant-controlled hookDir/script.
   const path = buildVariantPath(
     variant.projectDirEnv,
-    `${variant.hookDir}/oma/${script}`,
+    `${omaHome ? `${omaHome}/` : ""}.agents/hooks/core/${script}`,
   );
   return `${shellQuote(variant.runtime)} ${path}`;
 }

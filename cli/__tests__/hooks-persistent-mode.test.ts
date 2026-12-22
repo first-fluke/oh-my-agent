@@ -548,34 +548,6 @@ describe("Stop-hook timeout contract", () => {
   });
 });
 
-// ── Variant wiring: qwen refactor-guard must see incremental edit tools ─────
-describe("refactor-guard PostToolUse matcher wiring", () => {
-  it("qwen matcher covers write_file/edit/notebook_edit (+ legacy replace)", async () => {
-    // Regression: qwen's real edit tools are `edit` and `notebook_edit`; a
-    // matcher of only "write_file|replace" (legacy gemini name) never fired the
-    // recorder for incremental edits, so the >500-line Stop enforcement missed
-    // edited files. The handler's EDIT_TOOLS already understands these names.
-    const actualFs = await vi.importActual<typeof import("node:fs")>("node:fs");
-    const { fileURLToPath } = await import("node:url");
-    const qwenPath = fileURLToPath(
-      new URL("../../.agents/hooks/variants/qwen.json", import.meta.url),
-    );
-    const qwen = JSON.parse(actualFs.readFileSync(qwenPath, "utf-8")) as {
-      events: { PostToolUse: Array<{ hook: string; matcher?: string }> };
-    };
-    const entry = qwen.events.PostToolUse.find(
-      (c) => c.hook === "refactor-guard.ts",
-    );
-    expect(entry).toBeDefined();
-    const tokens = (entry?.matcher ?? "").split("|");
-    for (const tool of ["write_file", "edit", "notebook_edit", "replace"]) {
-      expect(tokens, `qwen refactor-guard matcher missing ${tool}`).toContain(
-        tool,
-      );
-    }
-  });
-});
-
 // ── H4: assistant narration must never deactivate ──────────────────────────
 describe("isStandaloneDeactivation (H4 guard)", () => {
   it("rejects assistant narration that embeds a phrase", () => {

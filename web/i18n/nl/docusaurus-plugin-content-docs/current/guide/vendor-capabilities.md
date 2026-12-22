@@ -95,13 +95,13 @@ Dit formaat is op 2026-11-05 gecontroleerd tegen de documentatie en de pakketres
 
 ## Pluginpakket voor OpenCode en Kilo Code {#opencode-and-kilo-code-plugin-package}
 
-`oma link` installeert de hookbrug van de opencode-familie per project: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` voor Kilo) plus de handlerinvoeren die het start, geregistreerd onder `plugin` in `opencode.json` / `kilo.json`. Dezelfde brug wordt ook als npm-pluginpakket geëmit, zodat een project (of een globale configuratie) die kan laden zonder een installatie per project:
+`oma link` installeert de hookbrug van de opencode-familie per project: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` voor Kilo), geregistreerd onder `plugin` in `opencode.json` / `kilo.json`. Dezelfde brug wordt ook als npm-pluginpakket geëmit, zodat een project (of een globale configuratie) die kan laden zonder een installatie per project:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-De standaarduitvoer is `opencode-package/` (het enige geëmitte pakket dat gecommit blijft, zodat een clone het als directoryplugin kan laden); `--output-dir <base>` schrijft het onder `<base>/opencode-package/`. Het pakket (`oh-my-agent-opencode`) bevat de ongewijzigde SSOT-brug (`oma.ts`), een pakketinvoer (`index.ts`, de `main`/`exports`), één gegenereerde handlerinvoer per zelfstandig hookscript (elk voert `oma hook script --vendor opencode --script <name>` uit), `filter-test-output.sh` en een README. Het heeft geen afhankelijkheden; de `oma`-CLI moet op PATH staan en `bun` moet geïnstalleerd zijn, en elke hook faalt open wanneer een van beide ontbreekt.
+De standaarduitvoer is `opencode-package/` (het enige geëmitte pakket dat gecommit blijft, zodat een clone het als directoryplugin kan laden); `--output-dir <base>` schrijft het onder `<base>/opencode-package/`. Het pakket (`oh-my-agent-opencode`) bevat de ongewijzigde SSOT-brug (`oma.ts`), een pakketinvoer (`index.ts`, de `main`/`exports`), `filter-test-output.sh` en een README. Het heeft geen afhankelijkheden; de `oma`-CLI moet op PATH staan, en elke hook faalt open wanneer die ontbreekt.
 
 De twee hosts laden pakketplugins via verschillende contracten, en de invoer bedient beide vanuit één default export: OpenCode 2.x leest `{ id, setup(ctx) }` en `setup` registreert `ctx.session.hook("prompt" | "context" | "experimental.idle")` en `ctx.tool.hook("execute.before")`, elk omgezet naar de handlers `chat.message`, `experimental.chat.system.transform`, `session.idle` en `tool.execute.before` van de brug; Kilo Code en OpenCode 1.18.29+ vereisen een object met `server()`, en dat is de brug zelf. Handlerlogica wordt niet gedupliceerd.
 

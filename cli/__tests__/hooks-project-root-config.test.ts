@@ -8,6 +8,7 @@
  *   parent / global install's config, and a broken config never disables them.
  */
 
+import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   mkdtempSync,
@@ -120,7 +121,8 @@ describe("dispatcher config reaches the handlers", () => {
 
   beforeEach(() => {
     project = join(root, "project");
-    mkdirSync(join(project, ".git"), { recursive: true });
+    mkdirSync(project, { recursive: true });
+    execFileSync("git", ["init", "-q", project]);
   });
 
   it("honors scm and refactor_guard set only in oma-config.local.yaml", async () => {
@@ -147,10 +149,6 @@ describe("dispatcher config reaches the handlers", () => {
     expect(staged.output).toContain("scm-guard");
     expect(staged.output).toContain('"permissionDecision":"deny"');
 
-    await dispatch("PostToolUse", sub, {
-      tool_name: "Edit",
-      tool_input: { file_path: "big.ts" },
-    });
     const stop = await dispatch("Stop", sub, {});
     expect(stop.output).toContain("refactor-guard");
     expect(stop.output).toContain("packages/lib/big.ts");

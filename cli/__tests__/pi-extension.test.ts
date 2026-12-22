@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -58,20 +59,9 @@ describe("installPiExtension", () => {
     // mkdtemp dirs are individually cleaned in each test body below.
   });
 
-  it("materializes the bridge entry point and core scripts", () => {
+  it("installs only the bridge", () => {
     installPiExtension(REPO_ROOT, target);
-    const extDir = join(target, PI_EXTENSION_DIR);
-
-    for (const f of [
-      "index.ts",
-      "keyword-detector.ts",
-      "skill-injector.ts",
-      "test-filter.ts",
-      "filter-test-output.sh",
-      "triggers.json",
-    ]) {
-      expect(existsSync(join(extDir, f)), `missing ${f}`).toBe(true);
-    }
+    expect(readdirSync(join(target, PI_EXTENSION_DIR))).toEqual(["index.ts"]);
     rmSync(target, { recursive: true, force: true });
   });
 
@@ -83,12 +73,6 @@ describe("installPiExtension", () => {
   });
 });
 
-/**
- * End-to-end bridge wiring, isolated from `.agents/` by replacing the spawned
- * core scripts with deterministic fakes. This exercises the real bridge glue
- * (subprocess spawn → JSON parse → systemPrompt assembly / in-place command
- * rewrite) without depending on keyword config or mutating the repo.
- */
 describe("installPiPromptTemplates", () => {
   let target: string;
 
@@ -145,8 +129,19 @@ describe("pi bridge handlers", () => {
   let handlers: PiHandlers;
   let sent: string[];
 
-  function fakeScript(json: object): string {
-    return `console.log(${JSON.stringify(JSON.stringify(json))});\n`;
+  /** What the fake `oma hook run --raw` prints per event. */
+  let results: Record<string, object>;
+  const calls = () =>
+    existsSync(join(target, "calls"))
+      ? readFileSync(join(target, "calls"), "utf8")
+          .trim()
+          .split("\n")
+          .map((line) => JSON.parse(line))
+      : [];
+
+  function answer(next: Record<string, object>): void {
+    results = { ...results, ...next };
+    writeFileSync(join(target, "results.json"), JSON.stringify(results));
   }
 
   /** Minimal pi ExtensionContext stub for handlers that read ctx. */
@@ -160,31 +155,27 @@ describe("pi bridge handlers", () => {
 
   beforeEach(async () => {
     target = mkdtempSync(join(tmpdir(), "oma-pi-bridge-"));
-    const launcher = join(target, "oma-source-cli");
+    const bin = join(target, "oma");
     writeFileSync(
-      launcher,
-      `#!/usr/bin/env bun\nimport ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
-      { mode: 0o700 },
+      bin,
+      `#!/usr/bin/env node
+const { appendFileSync, readFileSync } = require("node:fs");
+const event = process.argv[process.argv.indexOf("--event") + 1];
+const payload = JSON.parse(readFileSync(0, "utf8"));
+appendFileSync(${JSON.stringify(join(target, "calls"))}, JSON.stringify({ event, ...payload }) + "\\n");
+const result = JSON.parse(readFileSync(${JSON.stringify(join(target, "results.json"))}, "utf8"))[event];
+if (result) console.log(JSON.stringify(result));
+`,
+      { mode: 0o755 },
     );
-    vi.stubEnv("OMA_BIN", launcher);
-    vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
+    vi.stubEnv("OMA_BIN", bin);
+    results = {};
+    answer({
+      UserPromptSubmit: { type: "context", additionalContext: "[CONTEXT]" },
+      PreToolUse: { type: "mutate", updatedInput: { command: "FILTERED" } },
+    });
     installPiExtension(REPO_ROOT, target);
     extDir = join(target, PI_EXTENSION_DIR);
-
-    writeFileSync(
-      join(extDir, "keyword-detector.ts"),
-      fakeScript({ additionalContext: "[FAKE KD]" }),
-    );
-    writeFileSync(
-      join(extDir, "skill-injector.ts"),
-      fakeScript({ additionalContext: "[FAKE SI]" }),
-    );
-    writeFileSync(
-      join(extDir, "test-filter.ts"),
-      fakeScript({ updatedInput: { command: "FILTERED" } }),
-    );
-    // Default: no active workflow (persistent-mode allows the stop).
-    writeFileSync(join(extDir, "persistent-mode.ts"), fakeScript({}));
 
     handlers = await freshHandlers();
   });
@@ -219,12 +210,12 @@ describe("pi bridge handlers", () => {
     return captured as unknown as PiHandlers;
   }
 
-  it("before_agent_start appends keyword + skill context to the system prompt", async () => {
+  it("before_agent_start appends the returned context to the system prompt", async () => {
     const out = await handlers.before_agent_start(
       { prompt: "anything", systemPrompt: "BASE" },
       ctx(),
     );
-    expect(out).toEqual({ systemPrompt: "BASE\n\n[FAKE KD]\n\n[FAKE SI]" });
+    expect(out).toEqual({ systemPrompt: "BASE\n\n[CONTEXT]" });
     rmSync(target, { recursive: true, force: true });
   });
 
@@ -252,29 +243,27 @@ describe("pi bridge handlers", () => {
     rmSync(target, { recursive: true, force: true });
   });
 
-  // The installed scm-guard wrapper execs $OMA_BIN, a `#!` launcher here,
-  // which Windows cannot exec without a shell.
-  it("tool_call blocks `git add .env` via the REAL scm-guard script", {
+  // $OMA_BIN is a `#!` launcher here, which Windows cannot exec.
+  it("tool_call blocks `git add .env` through the real CLI", {
     skip: process.platform === "win32",
   }, async () => {
-    // scm-guard.ts is intentionally NOT faked: this verifies the actual
-    // core-script dialect (hookSpecificOutput.permissionDecision) matches the
-    // bridge's extraction, returning pi's { block, reason } shape.
+    const launcher = join(target, "oma-source-cli");
+    writeFileSync(
+      launcher,
+      `#!/usr/bin/env bun\nimport ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
+      { mode: 0o700 },
+    );
+    vi.stubEnv("OMA_BIN", launcher);
+    vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
     const event = { toolName: "bash", input: { command: "git add .env" } };
     const out = await handlers.tool_call(event);
     expect(out?.block).toBe(true);
     expect(out?.reason).toContain(".env");
-    // The blocked command must not fall through to the test-filter rewrite.
     expect(event.input.command).toBe("git add .env");
     rmSync(target, { recursive: true, force: true });
   });
 
   it("tool_result forwards a SKILL.md read to skill-route and never alters the result", async () => {
-    const capture = join(target, "skill-route-stdin.json");
-    writeFileSync(
-      join(extDir, "skill-route.ts"),
-      `import { readFileSync, writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(capture)}, readFileSync(0, "utf8"));\n`,
-    );
     const out = await handlers.tool_result(
       {
         toolName: "read",
@@ -283,21 +272,18 @@ describe("pi bridge handlers", () => {
       ctx(),
     );
     expect(out).toBeUndefined();
-    expect(JSON.parse(readFileSync(capture, "utf-8"))).toMatchObject({
-      tool_name: "read",
-      tool_input: { path: ".agents/skills/oma-design/SKILL.md" },
-      hook_event_name: "PostToolUse",
-      sessionId: "sess-1",
-    });
+    expect(calls()).toEqual([
+      expect.objectContaining({
+        event: "PostToolUse",
+        tool_name: "read",
+        tool_input: { path: ".agents/skills/oma-design/SKILL.md" },
+        sessionId: "sess-1",
+      }),
+    ]);
     rmSync(target, { recursive: true, force: true });
   });
 
   it("tool_result skips tools and inputs that cannot load a skill", async () => {
-    const capture = join(target, "skill-route-stdin.json");
-    writeFileSync(
-      join(extDir, "skill-route.ts"),
-      `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(capture)}, "called");\n`,
-    );
     await handlers.tool_result(
       { toolName: "read", input: { path: "src/index.ts" } },
       ctx(),
@@ -306,7 +292,7 @@ describe("pi bridge handlers", () => {
       { toolName: "edit", input: { path: ".agents/skills/x/SKILL.md" } },
       ctx(),
     );
-    expect(existsSync(capture)).toBe(false);
+    expect(calls()).toEqual([]);
     rmSync(target, { recursive: true, force: true });
   });
 
@@ -317,10 +303,7 @@ describe("pi bridge handlers", () => {
 
   it("agent_settled re-enters via sendUserMessage on a block decision", async () => {
     const reason = "[OMA PERSISTENT MODE: WORK] continue";
-    writeFileSync(
-      join(extDir, "persistent-mode.ts"),
-      fakeScript({ decision: "block", reason }),
-    );
+    answer({ Stop: { type: "block", reason } });
     await handlers.agent_settled({}, ctx());
     expect(sent).toEqual([reason]);
     rmSync(target, { recursive: true, force: true });
@@ -333,17 +316,14 @@ describe("pi bridge handlers", () => {
   });
 
   it("agent_settled skips re-entry when messages are pending", async () => {
-    writeFileSync(
-      join(extDir, "persistent-mode.ts"),
-      fakeScript({ decision: "block", reason: "[OMA PERSISTENT MODE: WORK]" }),
-    );
+    answer({ Stop: { type: "block", reason: "[OMA PERSISTENT MODE: WORK]" } });
     await handlers.agent_settled({}, ctx({ hasPendingMessages: () => true }));
     expect(sent).toEqual([]);
     rmSync(target, { recursive: true, force: true });
   });
 
   it("agent_settled honors the consecutive re-entry backstop", async () => {
-    // Every re-entry is a real spawnSync of a core script, so this test's cost
+    // Every re-entry is a real spawnSync, so this test's cost
     // is (cap + overshoot) sequential subprocess spawns. At the production cap
     // of 50 that took ~6s idle and blew the 30s timeout on a loaded machine
     // (flaked in full-suite runs). The cap semantics are what's under test,
@@ -351,13 +331,9 @@ describe("pi bridge handlers", () => {
     process.env.OMA_PI_MAX_REENTRIES = "5";
     try {
       handlers = await freshHandlers();
-      writeFileSync(
-        join(extDir, "persistent-mode.ts"),
-        fakeScript({
-          decision: "block",
-          reason: "[OMA PERSISTENT MODE: WORK]",
-        }),
-      );
+      answer({
+        Stop: { type: "block", reason: "[OMA PERSISTENT MODE: WORK]" },
+      });
       for (let i = 0; i < 8; i++) await handlers.agent_settled({}, ctx());
       expect(sent).toHaveLength(5);
 

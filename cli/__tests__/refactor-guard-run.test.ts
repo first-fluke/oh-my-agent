@@ -1,21 +1,16 @@
 /**
- * Pure in-process tests for the refactor-guard handler's `run()` — no
- * subprocess spawn. Two-phase contract: post_tool events silently RECORD
- * touched code files (never block mid-turn); the stop event ENFORCES by
- * re-counting recorded files and blocking the stop (bounded by
- * MAX_STOP_BLOCKS) while any exceeds the line budget. Opt-in via
- * `refactor_guard.enabled` in oma-config.yaml; fail-open everywhere else.
- * Uses a real temp project dir because the handler reads the edited file,
- * the yaml config, and its own state marker from disk.
+ * The refactor guard on a real git project: a stop is blocked, at most
+ * MAX_STOP_BLOCKS times per file, while a changed code file is over the line
+ * budget. Opt-in via `refactor_guard.enabled`; fail-open everywhere else.
  */
 
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   countLines,
-  extractPatchPaths,
   isRefactorableFile,
   loadGuardConfig,
   MAX_STOP_BLOCKS,
@@ -39,204 +34,117 @@ function enableGuard(maxLines = 500): void {
   writeConfig(`refactor_guard:\n  enabled: true\n  max_lines: ${maxLines}\n`);
 }
 
-function writeSource(relPath: string, lines: number): string {
+function writeSource(relPath: string, lines: number): void {
   const abs = join(projectDir, relPath);
   mkdirSync(join(abs, ".."), { recursive: true });
   writeFileSync(abs, `${Array(lines).fill("const x = 1;").join("\n")}\n`);
-  return abs;
 }
 
-function record(
-  filePath: string,
-  toolName = "Edit",
-  sid = "sid-1",
-  toolInput?: Record<string, unknown>,
-): ReturnType<typeof run> {
-  return run(
-    {
-      kind: "post_tool",
-      toolName,
-      toolInput: toolInput ?? { file_path: filePath },
-      cwd: projectDir,
-    },
-    { vendor: "claude", cwd: projectDir, sid, config: config() },
-  );
+function git(...args: string[]): void {
+  execFileSync("git", args, { cwd: projectDir, stdio: "ignore" });
 }
 
-function stop(sid = "sid-1"): ReturnType<typeof run> {
-  return run(
-    { kind: "stop", cwd: projectDir },
-    { vendor: "claude", cwd: projectDir, sid, config: config() },
+function commitAll(): void {
+  git("add", "-A");
+  git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "init");
+}
+
+/** Block reason of a stop, or null when the stop is allowed. */
+async function stop(sid = "sid-1", cwd = projectDir): Promise<string | null> {
+  const result = await run(
+    { kind: "stop", cwd },
+    { vendor: "claude", cwd, sid, config: config() },
   );
+  return result?.type === "block" ? result.reason : null;
 }
 
 beforeEach(() => {
   projectDir = mkdtempSync(join(tmpdir(), "oma-refactor-guard-"));
+  git("init", "-q");
 });
 
 afterEach(() => {
   rmSync(projectDir, { recursive: true, force: true });
 });
 
-describe("refactor-guard — recorder (post_tool) never blocks", () => {
-  it("returns null even for an over-budget file (enforcement is at stop)", async () => {
+describe("refactor-guard — blocks a stop over budget", () => {
+  it("counts modified, staged and untracked files, not committed ones", async () => {
     enableGuard();
-    const abs = writeSource("src/big.ts", 800);
-    expect(await record(abs)).toBeNull();
-  });
+    for (const name of ["committed", "modified", "staged"]) {
+      writeSource(`src/${name}.ts`, 501);
+    }
+    commitAll();
+    writeSource("src/modified.ts", 502);
+    writeSource("src/staged.ts", 503);
+    git("add", "src/staged.ts");
+    writeSource("src/new.ts", 504);
 
-  it("matches tool names case-insensitively (Command Code display names)", async () => {
-    enableGuard();
-    const abs = writeSource("src/big.ts", 800);
-    expect(await record(abs, "WRITE")).toBeNull();
-    expect((await stop())?.type).toBe("block");
-  });
-
-  it("records codex apply_patch paths from the patch body", async () => {
-    enableGuard();
-    writeSource("src/big.ts", 800);
-    await record("", "apply_patch", "sid-1", {
-      input:
-        "*** Begin Patch\n*** Update File: src/big.ts\n@@\n+const y = 2;\n*** End Patch",
-    });
-    const result = await stop();
-    expect(result?.type).toBe("block");
-    expect((result as { reason: string }).reason).toContain("src/big.ts");
-  });
-
-  it("records antigravity write_file / edit_file paths from PascalCase Path", async () => {
-    enableGuard();
-    const abs = writeSource("src/agy-big.ts", 800);
-    await record("", "edit_file", "sid-agy", { Path: abs });
-    const result = await stop("sid-agy");
-    expect(result?.type).toBe("block");
-    expect((result as { reason: string }).reason).toContain("src/agy-big.ts");
-  });
-});
-
-describe("refactor-guard — enforcer (stop) blocks over-budget turns", () => {
-  it("blocks the stop when a touched file exceeds the budget", async () => {
-    enableGuard();
-    const abs = writeSource("src/big.ts", 501);
-    await record(abs);
-    const result = await stop();
-    expect(result?.type).toBe("block");
-    const reason = (result as { reason: string }).reason;
-    expect(reason).toContain("src/big.ts (501 lines)");
+    const reason = await stop();
+    expect(reason).toContain(
+      "src/modified.ts (502 lines), src/new.ts (504 lines), src/staged.ts (503 lines)",
+    );
+    expect(reason).not.toContain("committed.ts");
     expect(reason).toContain("refactor-engineer");
   });
 
-  it("lists every offender in one block", async () => {
+  it("works before the first commit and in a project below the git root", async () => {
     enableGuard();
-    await record(writeSource("src/a.ts", 600));
-    await record(writeSource("src/b.ts", 700));
-    const reason = ((await stop()) as { reason: string }).reason;
-    expect(reason).toContain("src/a.ts");
-    expect(reason).toContain("src/b.ts");
+    writeSource("apps/api/src/big.ts", 600);
+    expect(await stop("sid-1", join(projectDir, "apps", "api"))).toContain(
+      "src/big.ts (600 lines)",
+    );
   });
 
   it("honours a custom max_lines budget", async () => {
     enableGuard(100);
-    await record(writeSource("src/mid.ts", 150));
-    expect((await stop())?.type).toBe("block");
-  });
-
-  it("re-counts at stop time — a file split back under budget passes", async () => {
-    enableGuard();
-    const abs = writeSource("src/big.ts", 800);
-    await record(abs);
-    writeSource("src/big.ts", 200); // refactored during the turn
-    expect(await stop()).toBeNull();
+    writeSource("src/mid.ts", 150);
+    expect(await stop()).toContain("src/mid.ts");
   });
 
   it("allows the stop once files fit the budget", async () => {
     enableGuard();
-    await record(writeSource("src/ok.ts", 500));
+    writeSource("src/ok.ts", 501);
+    expect(await stop()).toContain("src/ok.ts");
+    writeSource("src/ok.ts", 500);
     expect(await stop()).toBeNull();
   });
 
-  it(`gives up after ${MAX_STOP_BLOCKS} blocks per file (termination)`, async () => {
+  it(`gives up after ${MAX_STOP_BLOCKS} blocks per file and session`, async () => {
     enableGuard();
-    await record(writeSource("src/big.ts", 800));
+    writeSource("src/big.ts", 800);
     for (let i = 0; i < MAX_STOP_BLOCKS; i++) {
-      expect((await stop())?.type).toBe("block");
+      expect(await stop()).toContain("src/big.ts");
     }
     expect(await stop()).toBeNull();
-  });
-
-  it("scopes state per session id", async () => {
-    enableGuard();
-    await record(writeSource("src/big.ts", 800), "Edit", "sid-1");
-    expect(await stop("sid-2")).toBeNull();
-    expect((await stop("sid-1"))?.type).toBe("block");
-  });
-
-  it("merges the unknown bucket for id-less recorders (cursor stop)", async () => {
-    enableGuard();
-    // Recorder had a session id; the stop payload arrives without one.
-    await record(writeSource("src/big.ts", 800), "Edit", "unknown");
-    expect((await stop("sid-9"))?.type).toBe("block");
-  });
-
-  it("does not leak stop-block counts across sessions via the unknown bucket", async () => {
-    enableGuard();
-    const abs = writeSource("src/big.ts", 800);
-    // Session A (id-less) exhausts its budget.
-    await record(abs, "Edit", "unknown");
-    for (let i = 0; i < MAX_STOP_BLOCKS; i++) {
-      expect((await stop("unknown"))?.type).toBe("block");
-    }
-    expect(await stop("unknown")).toBeNull();
-    // Session B recorded the file itself — its own (fresh) count must win.
-    await record(abs, "Edit", "sid-b");
-    expect((await stop("sid-b"))?.type).toBe("block");
+    expect(await stop("sid-2")).toContain("src/big.ts");
   });
 });
 
 describe("refactor-guard — opt-in gate and fail-open paths", () => {
-  it("stays silent by default (no config → disabled)", async () => {
-    const abs = writeSource("src/big.ts", 800);
-    await record(abs);
-    expect(await stop()).toBeNull();
-  });
-
-  it("stays silent when explicitly disabled", async () => {
-    writeConfig("refactor_guard:\n  enabled: false\n");
-    await record(writeSource("src/big.ts", 800));
-    expect(await stop()).toBeNull();
-  });
-
-  it("ignores non-code files and generated trees", async () => {
-    enableGuard();
-    await record(writeSource("docs/huge.md", 900));
-    await record(writeSource("node_modules/pkg/index.ts", 900));
-    await record(writeSource("src/types.d.ts", 900));
-    expect(await stop()).toBeNull();
-  });
-
-  it("ignores non-edit tools, missing paths, and outside-project paths", async () => {
-    enableGuard();
-    await record(writeSource("src/big.ts", 800), "Bash");
-    await record("", "Edit", "sid-1", {});
-    const outside = mkdtempSync(join(tmpdir(), "oma-refactor-outside-"));
-    try {
-      const abs = join(outside, "big.ts");
-      writeFileSync(abs, Array(700).fill("const x = 1;").join("\n"));
-      await record(abs);
+  it.each(["language: en\n", "refactor_guard:\n  enabled: false\n"])(
+    "stays silent with %j",
+    async (yaml) => {
+      writeConfig(yaml);
+      writeSource("src/big.ts", 800);
       expect(await stop()).toBeNull();
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
+    },
+  );
+
+  it("ignores non-code files, generated trees and deleted files", async () => {
+    enableGuard();
+    writeSource("src/gone.ts", 900);
+    commitAll();
+    rmSync(join(projectDir, "src/gone.ts"));
+    writeSource("docs/huge.md", 900);
+    writeSource("node_modules/pkg/index.ts", 900);
+    writeSource("src/types.d.ts", 900);
+    expect(await stop()).toBeNull();
   });
 
-  it("ignores prompt events and stops with nothing recorded", async () => {
+  it("does nothing outside a git repository", async () => {
     enableGuard();
-    expect(
-      await run(
-        { kind: "prompt", prompt: "hello", cwd: projectDir },
-        { vendor: "claude", cwd: projectDir, sid: "sid-1", config: config() },
-      ),
-    ).toBeNull();
+    writeSource("src/big.ts", 800);
+    rmSync(join(projectDir, ".git"), { recursive: true });
     expect(await stop()).toBeNull();
   });
 });
@@ -257,19 +165,6 @@ describe("refactor-guard helpers", () => {
     expect(isRefactorableFile("dist/app.js")).toBe(false);
     expect(isRefactorableFile("a/node_modules/x/y.ts")).toBe(false);
     expect(isRefactorableFile("../outside.ts")).toBe(false);
-  });
-
-  it("extractPatchPaths reads Add/Update markers and skips deletes", () => {
-    const patch = [
-      "*** Begin Patch",
-      "*** Add File: src/new.ts",
-      "+export const a = 1;",
-      "*** Update File: src/old.ts",
-      "@@",
-      "*** Delete File: src/gone.ts",
-      "*** End Patch",
-    ].join("\n");
-    expect(extractPatchPaths(patch)).toEqual(["src/new.ts", "src/old.ts"]);
   });
 
   it("loadGuardConfig parses the refactor_guard block with defaults", () => {
