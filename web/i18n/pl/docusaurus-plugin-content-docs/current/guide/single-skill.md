@@ -15,7 +15,7 @@ Wykonanie jednej umiejętności kieruje jedno skupione zadanie w jednej domenie 
 3. Oczekuj, że wybrana umiejętność przejrzy repozytorium, poda każde założenie wpływające na wynik i zgłosi, które kontrole faktycznie wykonała.
 4. Jeśli zadanie przekroczy granice API, UI, bazy danych lub mobile, zatrzymaj wykonanie jednej umiejętności i przełącz się na `/work`.
 
-W przypadku zatrzymanych uruchomień zarządzanych użyj `oma agent status <session-id> [agent-id]`, a przed ponowieniem sprawdź potwierdzenia w `.agents/state/agent-runs/` oraz wstrzykniętą ścieżkę twierdzenia. Zobacz [Ważne ustawienia domyślne](../getting-started/important-defaults.md), aby poznać zachowanie dostawców i odzyskiwanie.
+W przypadku zatrzymanych uruchomień zarządzanych użyj `oma agent status <session-id> [agent-id]`, a przed ponowieniem sprawdź potwierdzenia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` oraz wstrzykniętą ścieżkę twierdzenia. Zobacz [Ważne ustawienia domyślne](../getting-started/important-defaults.md), aby poznać zachowanie dostawców i odzyskiwanie.
 
 ---
 

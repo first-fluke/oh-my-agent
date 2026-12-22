@@ -18,18 +18,11 @@
  * Exit codes: 0 ok · 1 error (incl. timeouts) · 4 invalid-input
  */
 
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import color from "picocolors";
-import { findChromeExecutable } from "../../../io/chrome.js";
-import { isAllowedFontUrl, isLocalUrl } from "../font-hosts.js";
-import { awaitFontsReady } from "../validate/puppeteer.js";
+import { rasterizeSlides } from "../browser.js";
 import { resolveWorkspace } from "../workspace.js";
-
-// ─── Constants ────────────────────────────────────────────────────────────────
-
-const PAGE_LOAD_TIMEOUT_MS = 30_000;
-const FONTS_READY_TIMEOUT_MS = 10_000;
 
 // ─── Resolution presets ───────────────────────────────────────────────────────
 
@@ -54,141 +47,15 @@ export function parseResolution(res: string): Resolution | null {
   return RESOLUTION_MAP[lower] ?? null;
 }
 
-// ─── Puppeteer minimal interface ──────────────────────────────────────────────
-
-interface PuppeteerModule {
-  launch(options: {
-    executablePath: string;
-    headless: boolean | "new";
-    args?: string[];
-  }): Promise<PuppeteerBrowser>;
-}
-
-interface PuppeteerBrowser {
-  newPage(): Promise<PuppeteerPage>;
-  close(): Promise<void>;
-}
-
-type RequestInterception = {
-  url(): string;
-  abort(): Promise<void>;
-  continue(): Promise<void>;
-};
-
-interface PuppeteerPage {
-  setViewport(opts: {
-    width: number;
-    height: number;
-    deviceScaleFactor?: number;
-  }): Promise<void>;
-  setRequestInterception(enabled: boolean): Promise<void>;
-  on(event: "request", cb: (req: RequestInterception) => void): void;
-  goto(
-    url: string,
-    opts: { waitUntil: string; timeout: number },
-  ): Promise<unknown>;
-  evaluate<T>(fn: (() => T | Promise<T>) | string): Promise<T>;
-  screenshot(opts: {
-    type?: "png" | "jpeg";
-    fullPage?: boolean;
-    clip?: { x: number; y: number; width: number; height: number };
-  }): Promise<Buffer>;
-  close(): Promise<void>;
-}
-
-async function loadPuppeteer(): Promise<PuppeteerModule | null> {
-  try {
-    const mod = (await import("puppeteer-core")) as unknown as {
-      default?: PuppeteerModule;
-    } & PuppeteerModule;
-    return mod.default ?? mod;
-  } catch {
-    return null;
-  }
-}
-
-// ─── Helpers ─────────────────────────────────────────────────────────────────
-
-/**
- * Pause video elements on the page so we capture a stable poster frame.
- * Also calls load() to trigger the poster attribute if not already loaded.
- */
-const PAUSE_VIDEOS_FN = `(function() {
-  var videos = Array.from(document.querySelectorAll('video'));
-  for (var i = 0; i < videos.length; i++) {
-    try {
-      videos[i].pause();
-      if (videos[i].currentTime === 0) {
-        // Trigger load so poster frame is visible
-        videos[i].load();
-      }
-    } catch(e) {}
-  }
-})()`;
-
-/**
- * Navigate a single per-slide HTML file and screenshot the full viewport.
- * The viewport (set by the caller per resolution) determines output size:
- * the deck-stage scales the 1920×1080 stage to fit, and deviceScaleFactor
- * multiplies the captured pixels. Pauses videos first for a poster frame.
- */
-async function screenshotSlide(
-  page: PuppeteerPage,
-  slidePath: string,
-  res: Resolution,
-): Promise<Buffer> {
-  const fileUrl = `file://${slidePath.replace(/\\/g, "/")}`;
-
-  // Block non-local requests, except allowlisted font CDNs (fonts must load
-  // so the export renders with the chosen typeface, not a fallback).
-  await page.setRequestInterception(true);
-  page.on("request", (req) => {
-    const url = req.url();
-    if (isLocalUrl(url) || isAllowedFontUrl(url)) {
-      req.continue().catch(() => {});
-    } else {
-      req.abort().catch(() => {});
-    }
-  });
-
-  await page.goto(fileUrl, {
-    waitUntil: "networkidle0",
-    timeout: PAGE_LOAD_TIMEOUT_MS,
-  });
-
-  await awaitFontsReady(page, FONTS_READY_TIMEOUT_MS);
-
-  // Pause any video elements (poster frame capture)
-  await page.evaluate(PAUSE_VIDEOS_FN);
-
-  // Clip to the CSS viewport; output is auto-multiplied by deviceScaleFactor.
-  return page.screenshot({
-    type: "png",
-    clip: { x: 0, y: 0, width: res.width, height: res.height },
-  });
-}
-
 // ─── Main entry ───────────────────────────────────────────────────────────────
 
-export interface PngOptions {
+export async function runSlidePng(opts: {
   dir: string;
   outDir?: string;
   resolution?: string;
-}
+}): Promise<number> {
+  const ws = resolveWorkspace(opts.dir);
 
-export async function runSlidePng(opts: PngOptions): Promise<number> {
-  // Resolve workspace
-  let ws: ReturnType<typeof resolveWorkspace>;
-  try {
-    ws = resolveWorkspace(opts.dir);
-  } catch (err) {
-    console.error(color.red((err as Error).message));
-    return 4;
-  }
-
-  const { dir, meta } = ws;
-
-  // Resolve resolution
   const resStr = opts.resolution ?? "1080p";
   const resolution = parseResolution(resStr);
   if (!resolution) {
@@ -200,107 +67,34 @@ export async function runSlidePng(opts: PngOptions): Promise<number> {
     return 4;
   }
 
-  // Resolve output directory
-  const defaultOutDir = join(dir, "out", "png");
-  let outDir: string;
-  if (opts.outDir) {
-    outDir = opts.outDir.startsWith("/")
-      ? opts.outDir
-      : resolve(process.cwd(), opts.outDir);
-  } else {
-    outDir = defaultOutDir;
-  }
+  const outDir = opts.outDir
+    ? resolve(opts.outDir)
+    : join(ws.dir, "out", "png");
   mkdirSync(outDir, { recursive: true });
-
-  // Load puppeteer
-  const puppeteer = await loadPuppeteer();
-  if (!puppeteer) {
-    console.error(
-      color.red("puppeteer-core not installed. Run: bun add puppeteer-core"),
-    );
-    return 1;
-  }
-
-  // Resolve Chrome
-  const chromePath = findChromeExecutable();
-  if (!chromePath) {
-    console.error(
-      color.red(
-        "Chrome/Chromium not found. Install a Chromium-based browser or set OMA_CHROME_PATH.",
-      ),
-    );
-    return 1;
-  }
 
   const outW = Math.round(resolution.width * resolution.deviceScaleFactor);
   const outH = Math.round(resolution.height * resolution.deviceScaleFactor);
+  const total = ws.meta.order.length;
   console.log(
     color.bold(
-      `Exporting PNG (${resStr}, ${outW}×${outH}) — ${meta.order.length} slide(s) → ${outDir}`,
+      `Exporting PNG (${resStr}, ${outW}×${outH}) — ${total} slide(s) → ${outDir}`,
     ),
   );
 
-  const browser = await puppeteer.launch({
-    executablePath: chromePath,
-    headless: "new",
-    args: [
-      "--disable-dev-shm-usage",
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-    ],
-  });
-
-  const results: { file: string; ok: boolean }[] = [];
-
-  try {
-    for (let i = 0; i < meta.order.length; i++) {
-      const slideFile = meta.order[i];
-      if (slideFile === undefined) continue;
-      const slidePath = join(dir, slideFile);
-
-      if (!existsSync(slidePath)) {
-        console.error(color.red(`  Slide not found: ${slidePath}`));
-        results.push({ file: slideFile, ok: false });
-        continue;
-      }
-
-      // Determine output filename: slide-01.html → slide-01.png
+  const { written, failed } = await rasterizeSlides(
+    ws,
+    resolution,
+    (png, slideFile) => {
       const pngName = slideFile.replace(/\.html?$/i, ".png");
-      const outPath = join(outDir, pngName);
-
-      const page = await browser.newPage();
-      await page.setViewport({
-        width: resolution.width,
-        height: resolution.height,
-        deviceScaleFactor: resolution.deviceScaleFactor,
-      });
-
-      try {
-        const buf = await screenshotSlide(page, slidePath, resolution);
-        writeFileSync(outPath, buf);
-        console.log(color.green(`  ✓ ${slideFile} → ${pngName}`));
-        results.push({ file: slideFile, ok: true });
-      } catch (err) {
-        console.error(color.red(`  ✗ ${slideFile}: ${(err as Error).message}`));
-        results.push({ file: slideFile, ok: false });
-      } finally {
-        await page.close();
-      }
-    }
-  } finally {
-    await browser.close();
-  }
-
-  const failed = results.filter((r) => !r.ok).length;
-  const succeeded = results.filter((r) => r.ok).length;
+      writeFileSync(join(outDir, pngName), png);
+      return pngName;
+    },
+  );
 
   if (failed > 0) {
-    console.log(
-      color.red(`\n${failed}/${results.length} slide(s) failed to export.`),
-    );
+    console.log(color.red(`\n${failed}/${total} slide(s) failed to export.`));
     return 1;
   }
-
-  console.log(color.green(`\n${succeeded} PNG(s) written to: ${outDir}`));
+  console.log(color.green(`\n${written} PNG(s) written to: ${outDir}`));
   return 0;
 }

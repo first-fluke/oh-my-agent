@@ -7,56 +7,22 @@ export function printVerifyError(message: string): void {
   p.log.error(message);
 }
 
+const COLORS = {
+  pass: pc.green,
+  fail: pc.red,
+  warn: pc.yellow,
+  skip: pc.dim,
+};
+
 export function renderVerifyReport(result: VerifyResult): void {
-  console.clear();
-  p.intro(pc.bgCyan(pc.white(` 🔍 Verify: ${result.agent} agent `)));
-  p.note(pc.dim(result.workspace), "Workspace");
-
-  const rows = result.checks.map((check) => {
-    let statusIcon: string;
-    switch (check.status) {
-      case "pass":
-        statusIcon = pc.green("PASS");
-        break;
-      case "fail":
-        statusIcon = pc.red("FAIL");
-        break;
-      case "warn":
-        statusIcon = pc.yellow("WARN");
-        break;
-      default:
-        statusIcon = pc.dim("SKIP");
-    }
-    const name = check.name.padEnd(26);
-    const status = statusIcon.padEnd(6);
-    const message = (check.message || "-").slice(0, 27).padEnd(27);
-    return `│ ${name} │ ${status} │ ${message} │`;
-  });
-
-  const table = [
-    "┌────────────────────────────┬────────┬─────────────────────────────┐",
-    `│ ${pc.bold("Check")}                        │ ${pc.bold("Status")} │ ${pc.bold("Details")}                     │`,
-    "├────────────────────────────┼────────┼─────────────────────────────┤",
-    ...rows,
-    "└────────────────────────────┴────────┴─────────────────────────────┘",
-  ].join("\n");
-
-  console.log(table);
-  console.log();
-
-  // The table truncates messages; findings need their file and line.
-  for (const check of result.checks) {
-    if (!check.details?.length) continue;
-    p.note(check.details.join("\n"), check.name);
+  console.log(`Verify ${result.agent} in ${result.workspace}`);
+  for (const { status, name, message, details = [] } of result.checks) {
+    const label = COLORS[status](status.toUpperCase());
+    console.log(`${label}  ${name}${message ? `: ${message}` : ""}`);
+    for (const detail of details) console.log(`      ${detail}`);
   }
-
   const { passed, failed, warned } = result.summary;
-  const summaryText = `${pc.green(`${passed} passed`)}, ${pc.red(`${failed} failed`)}, ${pc.yellow(`${warned} warnings`)}`;
-  if (failed > 0) {
-    p.outro(pc.red(`❌ Verification failed: ${summaryText}`));
-  } else {
-    p.outro(pc.green(`✅ Verification passed: ${summaryText}`));
-  }
+  console.log(`${passed} passed, ${failed} failed, ${warned} warnings`);
 }
 
 /**

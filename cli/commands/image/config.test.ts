@@ -110,6 +110,19 @@ image:
       expect(cfg.costGuardrail.perImageUsd.pollinations?.flux).toBeDefined();
     });
 
+    it("keeps vendor options and empty keys as documented", async () => {
+      writeOmaConfig(
+        "image:\n  vendors:\n    codex:\n      extra_args: [--fast]\n  compare:\n    folder_pattern:\n",
+      );
+      const cfg = await loadConfig(tmp);
+      expect(cfg.vendors.codex).toEqual({
+        enabled: true,
+        model: "gpt-image-2",
+        extra_args: ["--fast"],
+      });
+      expect(cfg.compare.folderPattern).toBe("{timestamp}-{shortid}-compare");
+    });
+
     it("ignores the legacy skill config entirely", async () => {
       writeOmaConfig("image:\n  default_vendor: pollinations\n");
       writeLegacy("default_vendor: codex\ndefault_size: 512x512\n");

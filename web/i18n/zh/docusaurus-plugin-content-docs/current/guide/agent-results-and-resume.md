@@ -77,11 +77,11 @@ oma agent begin docs docs SESSION_ID --workspace .
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-尖括号中的值是占位符，请使用运行实际打印的值。成功的 begin 会在 `.agents/state/agent-runs/` 下创建运行记录，并保存任务契约的快照。声明路径始终是运行记录路径，将 `.json` 替换为 `.claim.json`。
+尖括号中的值是占位符，请使用运行实际打印的值。成功的 begin 会在 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下创建运行记录，并保存任务契约的快照。声明路径始终是运行记录路径，将 `.json` 替换为 `.claim.json`。
 
 ## 加载上下文并运行任务 {#load-context-and-run-the-task}
 
@@ -173,7 +173,7 @@ finish 命令会验证声明、当前契约、当前回执和产物哈希。声�
 
 `oma agent spawn` 会创建运行，向子进程提示注入运行身份和结果说明，并让父进程捕获子进程退出码。子进程应写入声明并报告产物；父进程会完成托管回执。只读子进程返回一行 `OMA_RESULT_JSON: {...}`；父进程会持久化它，`verificationSkipped` 的说明仍与可执行验证区分开。
 
-`.agents/results/` 中的人类可读结果文件和 `.agents/state/memories/` 中的记忆笔记有助于人们追踪进度。`.agents/state/agent-runs/` 中的机器可读回执才是复用和恢复所使用的证据。
+`.agents/results/` 中的人类可读结果文件和 `.agents/state/memories/` 中的记忆笔记有助于人们追踪进度。`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中的机器可读回执才是复用和恢复所使用的证据。
 
 ## 重试前检查恢复状态 {#inspect-recovery-before-retrying}
 

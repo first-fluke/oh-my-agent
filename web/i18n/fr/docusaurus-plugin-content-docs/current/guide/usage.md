@@ -350,12 +350,12 @@ Lorsque vous exécutez `oma agent spawn`, le CLI :
 2. injecte le protocole d’exécution du fournisseur depuis `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` ;
 3. compose le prompt avec les règles fondamentales du SKILL.md, le protocole d’exécution et les ressources pertinentes ;
 4. lance l’agent comme processus CLI indépendant ;
-5. enregistre un reçu structuré sous `.agents/state/agent-runs/` et injecte un chemin de claim ;
+5. enregistre un reçu structuré sous `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` et injecte un chemin de claim ;
 6. l’agent écrit une claim structurée ; les fichiers Markdown de progression et de résultat sont complémentaires et lisibles par l’humain.
 
 ### Magasin mémoire du projet
 
-Les agents se coordonnent avec des fichiers durables dans `.agents/state/memories/` (les projets anciens utilisent en fallback le chemin `.serena/memories/`). L’orchestrateur écrit les fichiers de session et de task board propres au run. Chaque run écrit `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` et `result-{agentId}-{taskId}-{runId}-{sessionId}.md` lorsque la sortie Markdown est activée ; les reçus et claims structurés sous `.agents/state/agent-runs/` font foi pour les lancements CLI. Les agents lisent et écrivent ces fichiers avec leurs outils natifs ; le mapping des outils reste configurable dans `.agents/mcp.json → memoryConfig.tools`.
+Les agents se coordonnent avec des fichiers durables dans `.agents/state/memories/` (les projets anciens utilisent en fallback le chemin `.serena/memories/`). L’orchestrateur écrit les fichiers de session et de task board propres au run. Chaque run écrit `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` et `result-{agentId}-{taskId}-{runId}-{sessionId}.md` lorsque la sortie Markdown est activée ; les reçus et claims structurés sous `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` font foi pour les lancements CLI. Les agents lisent et écrivent ces fichiers avec leurs outils natifs ; le mapping des outils reste configurable dans `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documents et rapports
 

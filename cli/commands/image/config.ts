@@ -1,5 +1,6 @@
 import { AGENTS_RESULTS_DIR } from "../../constants/paths.js";
 import {
+  camelizeKeys,
   deepMerge,
   readRootOmaConfig,
   skillSectionFrom,
@@ -104,7 +105,9 @@ export async function loadConfig(cwd = process.cwd()): Promise<ImageConfig> {
   let raw = structuredClone(DEFAULTS) as unknown as Record<string, unknown>;
 
   const section = skillSectionFrom(root, "image");
-  if (section) raw = deepMerge(raw, normalizeKeys(section));
+  if (section) {
+    raw = deepMerge(raw, camelizeKeys(section, ["vendors", "perImageUsd"]));
+  }
 
   const merged = raw as unknown as ImageConfig;
   applyEnvOverrides(merged);
@@ -112,56 +115,6 @@ export async function loadConfig(cwd = process.cwd()): Promise<ImageConfig> {
   const language = root?.language;
   if (typeof language === "string" && language) merged.language = language;
   return merged;
-}
-
-/** Map the section's snake_case keys onto the internal camelCase shape. */
-function normalizeKeys(raw: Record<string, unknown>): Partial<ImageConfig> {
-  const out: Partial<ImageConfig> & Record<string, unknown> = {};
-  const map: Record<string, string> = {
-    default_output_dir: "defaultOutputDir",
-    default_vendor: "defaultVendor",
-    default_size: "defaultSize",
-    default_quality: "defaultQuality",
-    default_count: "defaultCount",
-    default_timeout_sec: "defaultTimeoutSec",
-    cost_guardrail: "costGuardrail",
-  };
-  for (const [k, v] of Object.entries(raw)) {
-    const mapped = map[k] ?? k;
-    if (mapped === "costGuardrail" && v && typeof v === "object") {
-      const cg = v as Record<string, unknown>;
-      out.costGuardrail = {
-        estimateThresholdUsd:
-          (cg.estimate_threshold_usd as number) ??
-          (cg.estimateThresholdUsd as number) ??
-          DEFAULTS.costGuardrail.estimateThresholdUsd,
-        perImageUsd:
-          ((cg.per_image_usd ??
-            cg.perImageUsd) as ImageConfig["costGuardrail"]["perImageUsd"]) ??
-          DEFAULTS.costGuardrail.perImageUsd,
-      };
-    } else if (mapped === "compare" && v && typeof v === "object") {
-      const c = v as Record<string, unknown>;
-      out.compare = {
-        folderPattern:
-          (c.folder_pattern as string) ??
-          (c.folderPattern as string) ??
-          DEFAULTS.compare.folderPattern,
-        manifest: (c.manifest as boolean) ?? DEFAULTS.compare.manifest,
-      };
-    } else if (mapped === "naming" && v && typeof v === "object") {
-      const n = v as Record<string, unknown>;
-      out.naming = {
-        singleFolderPattern:
-          (n.single_folder_pattern as string) ??
-          (n.singleFolderPattern as string) ??
-          DEFAULTS.naming.singleFolderPattern,
-      };
-    } else {
-      (out as Record<string, unknown>)[mapped] = v;
-    }
-  }
-  return out;
 }
 
 function applyEnvOverrides(cfg: ImageConfig): void {

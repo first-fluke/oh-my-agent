@@ -350,12 +350,12 @@ Bei `oma agent spawn` führt die CLI aus:
 2. Vendor-spezifisches Ausführungsprotokoll aus `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` injizieren
 3. Agenten-Prompt aus SKILL.md-Kernregeln, Ausführungsprotokoll und aufgabenrelevanten Ressourcen zusammensetzen
 4. Agenten als unabhängigen CLI-Prozess starten
-5. Einen strukturierten Ausführungsbeleg (Receipt) unter `.agents/state/agent-runs/` aufzeichnen und einen Pfad zur Ergebnisdeklaration (Claim) injizieren
+5. Einen strukturierten Ausführungsbeleg (Receipt) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` aufzeichnen und einen Pfad zur Ergebnisdeklaration (Claim) injizieren
 6. Der Agent schreibt eine strukturierte Ergebnisdeklaration (Claim); lesbare Fortschritts- und Ergebnis-Markdown-Dateien sind ergänzend
 
 ### Projekt-Memory-Speicher
 
-Agenten koordinieren über dauerhafte Dateien in `.agents/state/memories/` (ältere Projekte fallen auf `.serena/memories/` zurück). Der Orchestrator schreibt sitzungs- und taskbezogene Dateien pro Lauf. Jeder Lauf schreibt `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` und `result-{agentId}-{taskId}-{runId}-{sessionId}.md`, wenn Markdown-Fortschritt oder -Ergebnis aktiviert ist; strukturierte Ausführungsbelege (Receipts) und Ergebnisdeklarationen (Claims) unter `.agents/state/agent-runs/` sind für CLI-Spawns maßgeblich. Agenten lesen und schreiben diese Dateien mit ihren nativen Dateitools; die Tool-Zuordnung bleibt in `.agents/mcp.json → memoryConfig.tools` konfigurierbar.
+Agenten koordinieren über dauerhafte Dateien in `.agents/state/memories/` (ältere Projekte fallen auf `.serena/memories/` zurück). Der Orchestrator schreibt sitzungs- und taskbezogene Dateien pro Lauf. Jeder Lauf schreibt `progress-{agentId}-{taskId}-{runId}-{sessionId}.md` und `result-{agentId}-{taskId}-{runId}-{sessionId}.md`, wenn Markdown-Fortschritt oder -Ergebnis aktiviert ist; strukturierte Ausführungsbelege (Receipts) und Ergebnisdeklarationen (Claims) unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` sind für CLI-Spawns maßgeblich. Agenten lesen und schreiben diese Dateien mit ihren nativen Dateitools; die Tool-Zuordnung bleibt in `.agents/mcp.json → memoryConfig.tools` konfigurierbar.
 
 ### Dokumente und Berichte
 

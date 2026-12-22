@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { awaitFontsReady } from "../browser.js";
 import type { InPageRemoteRef, InPageTextElement } from "./in-page-check.js";
-import { awaitFontsReady } from "./puppeteer.js";
 import {
   findOverlappingTextPairs,
   findPolicyRemoteRefs,

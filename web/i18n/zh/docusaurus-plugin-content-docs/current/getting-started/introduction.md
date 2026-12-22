@@ -120,7 +120,7 @@ OMA 把领域分配给技能，并把任务工作路由给智能体：
 
 | 智能体 | 角色 | 主要能力 |
 |-------|------|---------|
-| **oma-docs** | 文档漂移检测器 | `verify` 模式确定性检查 `docs/**/*.md` 中的损坏引用（文件路径、CLI 命令、配置键、环境变量、脚本），并以 0/1 退出；`sync` 模式把 Git 差异与候选文档关联，并起草由宿主 LLM 生成的补丁建议，逐文档确认，绝不自动应用。URL 检查委托给 `lychee`；CLI 输出结构化 JSON，宿主 LLM 完成全部综合，不调用供应商 SDK。绝不修改 `.agents/`。 |
+| **oma-docs** | 文档漂移检测器 | `verify` 模式确定性检查 `docs/**/*.md` 中的损坏引用（文件路径、脚本），并以 0/1 退出；`sync` 模式把 Git 差异与候选文档关联，并起草由宿主 LLM 生成的补丁建议，逐文档确认，绝不自动应用。URL 检查委托给 `lychee`；CLI 输出结构化 JSON，宿主 LLM 完成全部综合，不调用供应商 SDK。绝不修改 `.agents/`。 |
 | **oma-skill-creation** | SSL-lite 技能编写专家 | 按 SSL-lite 格式创建、更新和审计 OMA 技能，要求四个章节（Scheduling / Structural Flow / Logical Operations / References）。分类技能类型，恰好插入一个内联规范路径，强制执行 `When NOT to use` 跨路由，并运行 `oma skill audit` 检查描述冲突（TF-IDF 余弦相似度达到 60% 警告、75% 失败）。把较长的变体细节放入 `resources/`。 |
 | **oma-explanation** | 变更与主题讲解器 | 将差异、PR、分支或提交范围转为独立的离线 HTML 讲解，包含 Background、Intuition、Code 和 Quiz，或把某个主题讲解成一页可视化页面。模型先写草稿，`oma explain render` 把页面写入 `.agents/results/explain/`，`oma explain validate` 对其进行检查，`oma explain render --open` 将其打开。 |
 

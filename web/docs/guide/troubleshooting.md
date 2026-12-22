@@ -162,7 +162,7 @@ An OMA-owned skill changed by `--apply` can be overwritten by a later `oma updat
 Inspect the run and plan files:
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

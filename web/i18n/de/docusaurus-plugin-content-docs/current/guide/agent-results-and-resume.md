@@ -77,11 +77,11 @@ Ersetzen Sie `SESSION_ID` durch die im Plan verwendete Sitzungs-ID. Der Befehl g
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Die Werte in spitzen Klammern sind Platzhalter; verwenden Sie die tatsächlichen Werte aus Ihrem Lauf. Ein erfolgreicher Start legt den Laufdatensatz unter `.agents/state/agent-runs/` an und speichert den Aufgabenvertrag als Snapshot. Der Pfad der Ergebnisdeklaration (Claim) ist immer der Laufdatensatz-Pfad mit `.claim.json` anstelle von `.json`.
+Die Werte in spitzen Klammern sind Platzhalter; verwenden Sie die tatsächlichen Werte aus Ihrem Lauf. Ein erfolgreicher Start legt den Laufdatensatz unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` an und speichert den Aufgabenvertrag als Snapshot. Der Pfad der Ergebnisdeklaration (Claim) ist immer der Laufdatensatz-Pfad mit `.claim.json` anstelle von `.json`.
 
 ## Kontext laden und Aufgabe ausführen
 
@@ -171,7 +171,7 @@ Der Finish-Befehl prüft die Ergebnisdeklaration, den aktuellen Vertrag, die akt
 
 `oma agent spawn` erzeugt einen Lauf, injiziert Laufidentität und Ergebnisanweisungen in den Kinder-Prompt und lässt den übergeordneten Prozess den Exit-Code des Kindes erfassen. Ein Kind schreibt seine Ergebnisdeklaration und meldet seine Artefakte; der übergeordnete Prozess finalisiert den verwalteten Ausführungsbeleg. Ein schreibgeschütztes Kind gibt eine Zeile `OMA_RESULT_JSON: {...}` zurück; der übergeordnete Prozess speichert sie, und die Erklärung zu `verificationSkipped` bleibt von der ausführbaren Prüfung getrennt.
 
-Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `.agents/state/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg.
+Die menschenlesbaren Ergebnisdateien unter `.agents/results/` und Speichernotizen unter `.agents/state/memories/` helfen Menschen, den Fortschritt nachzuverfolgen. Der maschinenlesbare Ausführungsbeleg unter `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` ist der für Wiederverwendung und Fortsetzen verwendete Beleg.
 
 ## Wiederherstellung vor dem erneuten Versuch prüfen
 

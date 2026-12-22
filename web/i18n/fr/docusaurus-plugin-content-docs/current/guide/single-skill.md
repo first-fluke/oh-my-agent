@@ -15,7 +15,7 @@ Une compétence unique convient à un agent qui traite une tâche ciblée dans u
 3. La compétence sélectionnée doit inspecter le dépôt, indiquer toute hypothèse ayant une incidence sur le résultat, puis signaler les vérifications réellement exécutées.
 4. Si la tâche s'étend aux frontières de l'API, de l'UI, de la base de données ou du mobile, arrêtez l'exécution de la compétence unique et passez à `/work`.
 
-Pour une exécution gérée qui semble bloquée, utilisez `oma agent status <session-id> [agent-id]`, puis consultez les reçus dans `.agents/state/agent-runs/` et le chemin de claim injecté avant de réessayer. Consultez les [valeurs par défaut importantes](../getting-started/important-defaults.md) pour le routage des fournisseurs et la récupération.
+Pour une exécution gérée qui semble bloquée, utilisez `oma agent status <session-id> [agent-id]`, puis consultez les reçus dans `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` et le chemin de claim injecté avant de réessayer. Consultez les [valeurs par défaut importantes](../getting-started/important-defaults.md) pour le routage des fournisseurs et la récupération.
 
 ---
 

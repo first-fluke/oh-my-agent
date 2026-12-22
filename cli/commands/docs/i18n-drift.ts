@@ -12,11 +12,14 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative, sep } from "node:path";
-
-const toPosix = (p: string): string =>
-  sep === "/" ? p : p.split(sep).join("/");
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import {
+  DOCS_DIR,
+  findLocales,
+  findMarkdownFiles,
+  localeDocsDir,
+} from "./i18n-files.js";
 
 export interface I18nDriftPair {
   source: string;
@@ -83,39 +86,6 @@ function classifySeverity(
   return "LOW";
 }
 
-function findEnDocs(
-  docsRoot: string,
-  results: string[] = [],
-  base = docsRoot,
-): string[] {
-  if (!existsSync(docsRoot)) return results;
-  for (const entry of readdirSync(docsRoot, { withFileTypes: true })) {
-    const full = join(docsRoot, entry.name);
-    if (entry.isDirectory()) {
-      findEnDocs(full, results, base);
-    } else if (entry.isFile() && entry.name.endsWith(".md")) {
-      results.push(toPosix(relative(base, full)));
-    }
-  }
-  return results;
-}
-
-function findLocales(i18nRoot: string): string[] {
-  if (!existsSync(i18nRoot)) return [];
-  return readdirSync(i18nRoot, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
-}
-
-export interface DetectI18nDriftOptions {
-  repoRoot: string;
-  docsDir?: string; // default: web/docs
-  i18nDir?: string; // default: web/i18n
-  i18nDocsSubpath?: string; // default: docusaurus-plugin-content-docs/current
-  minSeverity?: I18nDriftPair["severity"]; // filter: only emit at-or-above this severity
-}
-
 const SEVERITY_RANK: Record<I18nDriftPair["severity"], number> = {
   CRITICAL: 4,
   HIGH: 3,
@@ -127,30 +97,24 @@ const SEVERITY_RANK: Record<I18nDriftPair["severity"], number> = {
  * Scan all (en-doc, translation) pairs and return drift signals.
  * Ordered by severity (CRITICAL → LOW), then by linesDiffPct descending.
  */
-export function detectI18nDrift(opts: DetectI18nDriftOptions): I18nDriftPair[] {
-  const docsDir = opts.docsDir ?? "web/docs";
-  const i18nDir = opts.i18nDir ?? "web/i18n";
-  const subpath =
-    opts.i18nDocsSubpath ?? "docusaurus-plugin-content-docs/current";
+export function detectI18nDrift(opts: {
+  repoRoot: string;
+  /** Only report pairs at or above this severity. */
+  minSeverity?: I18nDriftPair["severity"];
+}): I18nDriftPair[] {
   const minRank = SEVERITY_RANK[opts.minSeverity ?? "LOW"];
-
-  const docsAbs = join(opts.repoRoot, docsDir);
-  const i18nAbs = join(opts.repoRoot, i18nDir);
-  const enDocs = findEnDocs(docsAbs);
-  const locales = findLocales(i18nAbs);
+  const locales = findLocales(opts.repoRoot);
 
   const pairs: I18nDriftPair[] = [];
-  for (const rel of enDocs) {
-    const enAbs = join(docsAbs, rel);
-    if (!existsSync(enAbs)) continue;
-    const enText = readFileSync(enAbs, "utf-8");
+  for (const rel of findMarkdownFiles(join(opts.repoRoot, DOCS_DIR))) {
+    const sourceRel = `${DOCS_DIR}/${rel}`;
+    const enText = readFileSync(join(opts.repoRoot, sourceRel), "utf-8");
     const enLines = countLines(enText);
     const enHeadings = countHeadings(enText);
-    const sourceRel = `${docsDir}/${rel}`;
     const enMtime = gitLastCommitUnix(opts.repoRoot, sourceRel);
 
     for (const lang of locales) {
-      const tgtRel = `${i18nDir}/${lang}/${subpath}/${rel}`;
+      const tgtRel = `${localeDocsDir(lang)}/${rel}`;
       const tgtAbs = join(opts.repoRoot, tgtRel);
       if (!existsSync(tgtAbs)) {
         const missing: I18nDriftPair = {

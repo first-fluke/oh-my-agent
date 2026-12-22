@@ -77,11 +77,11 @@ oma agent begin docs docs SESSION_ID --workspace .
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-山括弧の値はプレースホルダーです。実行時に表示された実際の値を使ってください。begin が成功すると、`.agents/state/agent-runs/` に実行記録が作成され、タスクコントラクトのスナップショットが保存されます。申告パスは常に実行記録のパスで、`.json` を `.claim.json` に置き換えたものです。
+山括弧の値はプレースホルダーです。実行時に表示された実際の値を使ってください。begin が成功すると、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` に実行記録が作成され、タスクコントラクトのスナップショットが保存されます。申告パスは常に実行記録のパスで、`.json` を `.claim.json` に置き換えたものです。
 
 ## コンテキストを読み込み、タスクを実行する
 
@@ -173,7 +173,7 @@ finish コマンドは申告、現在のコントラクト、現在の受領記�
 
 `oma agent spawn` は実行を作成し、実行 ID と結果の指示を子プロセスへ注入し、子プロセスの終了コードを親が取得できるようにします。子は申告を書き、成果物を報告します。親は管理対象の受領記録を確定します。読み取り専用の子は `OMA_RESULT_JSON: {...}` を 1 行返します。親はこれを保存し、`verificationSkipped` の説明は実行可能な検証とは別に扱います。
 
-`.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`.agents/state/agent-runs/` の機械可読な受領記録です。
+`.agents/results/` の人間向け結果ファイルと `.agents/state/memories/` のメモは、作業を追うために役立ちます。再利用と再開の根拠になるのは、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の機械可読な受領記録です。
 
 ## 再試行前に復旧状態を確認する
 

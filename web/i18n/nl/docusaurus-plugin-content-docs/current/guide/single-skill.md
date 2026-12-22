@@ -15,7 +15,7 @@ Uitvoering met één skill wijst één gerichte taak in één domein toe aan é�
 3. Verwacht dat de geselecteerde skill de repository inspecteert, eventuele aannames vermeldt die van invloed zijn op het resultaat en rapporteert welke controles werkelijk zijn uitgevoerd.
 4. Als de taak zich uitbreidt over API-, UI-, database- of mobilegrenzen, stop je de run met één skill en schakel je over naar `/work`.
 
-Gebruik voor vastgelopen beheerde runs `oma agent status <session-id> [agent-id]`. Inspecteer daarna de receipts in `.agents/state/agent-runs/` en het geïnjecteerde claimpad voordat je opnieuw probeert. Zie [Belangrijke standaardinstellingen](../getting-started/important-defaults.md) voor provider- en herstelgedrag.
+Gebruik voor vastgelopen beheerde runs `oma agent status <session-id> [agent-id]`. Inspecteer daarna de receipts in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` en het geïnjecteerde claimpad voordat je opnieuw probeert. Zie [Belangrijke standaardinstellingen](../getting-started/important-defaults.md) voor provider- en herstelgedrag.
 
 ---
 

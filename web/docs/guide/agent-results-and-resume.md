@@ -77,11 +77,11 @@ Replace `SESSION_ID` with the session ID used in the plan. The command prints JS
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-The angle-bracket values are placeholders; use the actual values printed by your run. A successful begin creates the run record under `.agents/state/agent-runs/` and snapshots the task contract. The claim path is always the run record path with `.claim.json` in place of `.json`.
+The angle-bracket values are placeholders; use the actual values printed by your run. A successful begin creates the run record under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and snapshots the task contract. The claim path is always the run record path with `.claim.json` in place of `.json`.
 
 ## Load context and run the task
 
@@ -187,7 +187,7 @@ The finish command validates the claim, current contract, current receipts, and 
 
 `oma agent spawn` creates a run, injects the run identity and result instructions into the child prompt, and lets the parent capture the child exit code. A child should write its claim and report its artifacts; the parent finalizes the managed receipt. A read-only child returns one `OMA_RESULT_JSON: {...}` line; the parent persists it, and its `verificationSkipped` explanation remains distinct from executable verification.
 
-The human-readable result files in `.agents/results/` and memory notes in `.agents/state/memories/` help people follow progress. The machine-readable receipt in `.agents/state/agent-runs/` is the evidence used for reuse and resume.
+The human-readable result files in `.agents/results/` and memory notes in `.agents/state/memories/` help people follow progress. The machine-readable receipt in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is the evidence used for reuse and resume.
 
 ## Inspect recovery before retrying
 

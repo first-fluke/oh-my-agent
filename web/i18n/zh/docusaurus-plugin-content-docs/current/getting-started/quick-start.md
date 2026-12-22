@@ -94,7 +94,7 @@ Use oma-scm to inspect this repository's current branch and working tree. Do not
 
 OMA 默认使用 `model_preset: auto`、用于代码智能的 Serena、用于语义内存的 Agent Memory、原生网页搜索，并禁用遥测。Serena 使用共享的 `bridge` 传输，并会自动更新，除非另行配置。浏览器 DevTools MCP 需要选择启用；新的交互式设置会先提供 Aside。有关影响和覆盖键，请参阅[重要默认值](./important-defaults.md)。
 
-如果托管任务停滞，先运行 `oma agent status <session-id> [agent-id]`，然后检查 `.agents/state/agent-runs/` 下的回执和注入的结构化声明路径。这些记录会显示运行、任务、工作区、退出码和验证状态。如果存在，`.agents/state/memories/` 下的可读 `result-*.md` 和 `progress-*.md` 文件会补充上下文。确认运行不再处于活动状态后，只重新运行最小的失败命令。[持久化工作流](./glossary.md#persistent-workflow)会一直保持活动状态，直到完成或你说出 `workflow done`；有关状态文件恢复，请参阅[工作流](../core-concepts/workflows.md#persistent-mode-mechanics)。
+如果托管任务停滞，先运行 `oma agent status <session-id> [agent-id]`，然后检查 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下的回执和注入的结构化声明路径。这些记录会显示运行、任务、工作区、退出码和验证状态。如果存在，`.agents/state/memories/` 下的可读 `result-*.md` 和 `progress-*.md` 文件会补充上下文。确认运行不再处于活动状态后，只重新运行最小的失败命令。[持久化工作流](./glossary.md#persistent-workflow)会一直保持活动状态，直到完成或你说出 `workflow done`；有关状态文件恢复，请参阅[工作流](../core-concepts/workflows.md#persistent-mode-mechanics)。
 
 ## 后续步骤 {#next-steps}
 

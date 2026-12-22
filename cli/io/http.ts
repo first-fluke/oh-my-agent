@@ -10,14 +10,8 @@ import axios from "axios";
  * this causes all connections — including IPv4 — to time out. Forcing
  * `family: 4` on the agent bypasses the issue.
  *
- * `keepAlive: true` reuses TCP/TLS connections per host. For doc verification
- * scenarios (hundreds of URLs hitting a small set of hosts like github.com,
- * mdn.org, npmjs.com), this halves URL phase latency by skipping handshake
- * and TLS renegotiation on every request.
- *
- * `maxSockets` caps concurrent connections per host to stay polite under
- * burst load while still benefitting from p-map(concurrency: 24) at the
- * caller level.
+ * `keepAlive: true` reuses TCP/TLS connections per host, and `maxSockets` caps
+ * them to stay polite under burst load.
  */
 const agentOpts = {
   family: 4 as const,

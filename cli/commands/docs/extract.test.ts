@@ -37,10 +37,10 @@ describe("extractDocRefs - schema invariants", () => {
 });
 
 // ---------------------------------------------------------------------------
-// All 6 ref kinds - basic.md
+// Ref kinds - basic.md
 // ---------------------------------------------------------------------------
 
-describe("extractDocRefs - all 6 ref kinds (basic.md)", () => {
+describe("extractDocRefs - ref kinds (basic.md)", () => {
   it("extracts file ref from markdown link", async () => {
     const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
     const doc = index.docs[0];
@@ -69,15 +69,6 @@ describe("extractDocRefs - all 6 ref kinds (basic.md)", () => {
     expect(urlRefs[0]?.target).toContain("example.com");
   });
 
-  it("extracts cli ref from inline code with known binary", async () => {
-    const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const cliRefs = doc.refs.filter((r) => r.kind === "cli");
-    const targets = cliRefs.map((r) => r.target);
-    expect(targets.some((t) => t.startsWith("oma"))).toBe(true);
-  });
-
   it("extracts script refs (bun run test, npm run lint)", async () => {
     const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
     const doc = index.docs[0];
@@ -86,24 +77,6 @@ describe("extractDocRefs - all 6 ref kinds (basic.md)", () => {
     const targets = scriptRefs.map((r) => r.target);
     expect(targets).toContain("test");
     expect(targets).toContain("lint");
-  });
-
-  it("extracts env ref from process.env pattern", async () => {
-    const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const envRefs = doc.refs.filter((r) => r.kind === "env");
-    const targets = envRefs.map((r) => r.target);
-    expect(targets).toContain("OPENAI_API_KEY");
-  });
-
-  it("extracts config ref from dot-path", async () => {
-    const index = await extractDocRefs(FIXTURES_DIR, "basic.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const configRefs = doc.refs.filter((r) => r.kind === "config");
-    const targets = configRefs.map((r) => r.target);
-    expect(targets).toContain("docs.auto_verify");
   });
 
   it("each ref has a 1-based line number", async () => {
@@ -163,9 +136,7 @@ describe("extractDocRefs - escape block (escape-block.md)", () => {
     const index = await extractDocRefs(FIXTURES_DIR, "escape-block.md");
     const doc = index.docs[0];
     assert(doc, "expected at least one doc");
-    const cliRefs = doc.refs.filter((r) => r.kind === "cli");
-    const targets = cliRefs.map((r) => r.target);
-    expect(targets.some((t) => t.startsWith("oma docs verify"))).toBe(true);
+    expect(doc.refs.map((r) => r.target)).toContain("src/after-block.ts");
   });
 });
 
@@ -247,33 +218,12 @@ describe("extractDocRefs - UTF-8 BOM (bom.md)", () => {
 // ---------------------------------------------------------------------------
 
 describe("extractDocRefs - CLI disambiguation (cli-edge.md)", () => {
-  it("does NOT extract random prose backticks as cli refs", async () => {
+  it("reads no refs from fenced code blocks or plain commands", async () => {
     const index = await extractDocRefs(FIXTURES_DIR, "cli-edge.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const cliRefs = doc.refs.filter((r) => r.kind === "cli");
-    const targets = cliRefs.map((r) => r.target);
-    expect(targets.some((t) => t.startsWith("notarealcommand"))).toBe(false);
-    expect(targets.some((t) => t.startsWith("fakecmd"))).toBe(false);
-  });
-
-  it("extracts cli refs from known binaries inside fenced bash blocks", async () => {
-    const index = await extractDocRefs(FIXTURES_DIR, "cli-edge.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const cliRefs = doc.refs.filter((r) => r.kind === "cli");
-    const targets = cliRefs.map((r) => r.target);
-    expect(targets.some((t) => t.startsWith("oma"))).toBe(true);
-    expect(targets.some((t) => t.startsWith("git"))).toBe(true);
-  });
-
-  it("extracts inline CLI with known binary prefix", async () => {
-    const index = await extractDocRefs(FIXTURES_DIR, "cli-edge.md");
-    const doc = index.docs[0];
-    assert(doc, "expected at least one doc");
-    const cliRefs = doc.refs.filter((r) => r.kind === "cli");
-    const targets = cliRefs.map((r) => r.target);
-    expect(targets.some((t) => t.includes("oma docs verify"))).toBe(true);
+    expect(index.docs[0]?.refs.map((r) => [r.kind, r.target])).toEqual([
+      ["script", "lint"],
+      ["file", "src/some-file.ts"],
+    ]);
   });
 
   it("extracts file ref from file-like inline code token", async () => {
@@ -349,16 +299,6 @@ describe("extractDocRefs - false positives (false-positives.md)", () => {
     expect(targets).not.toContain("deepsec");
     expect(targets).not.toContain("install");
     expect(targets).toContain("test");
-  });
-
-  it("does NOT extract filename or domain dotted tokens as config refs", async () => {
-    const targets = (await getRefs())
-      .filter((r) => r.kind === "config")
-      .map((r) => r.target);
-    expect(targets).not.toContain("session.md");
-    expect(targets).not.toContain("telemetry.istio.io");
-    expect(targets).not.toContain("telemetry.github.io");
-    expect(targets).toContain("session.created");
   });
 
   it("strips anchor fragments from relative links and drops pure anchors", async () => {

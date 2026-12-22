@@ -15,7 +15,7 @@ Single-skill execution assigns one focused task in one domain to one agent. It a
 3. Expect the selected skill to inspect the repository, state any assumption that affects the result, and report which checks actually ran.
 4. If the task grows across API, UI, database, or mobile boundaries, stop the single-skill run and switch to `/work`.
 
-For stalled managed runs, use `oma agent status <session-id> [agent-id]`, then inspect receipts in `.agents/state/agent-runs/` and the injected claim path before retrying. See [Important Defaults](../getting-started/important-defaults.md) for provider and recovery behavior.
+For stalled managed runs, use `oma agent status <session-id> [agent-id]`, then inspect receipts in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and the injected claim path before retrying. See [Important Defaults](../getting-started/important-defaults.md) for provider and recovery behavior.
 
 ---
 

@@ -350,12 +350,12 @@ Khi chạy `oma agent spawn`, CLI:
 2. Inject execution protocol theo vendor từ `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
 3. Soạn prompt agent bằng quy tắc cốt lõi SKILL.md, execution protocol và resource liên quan task
 4. Spawn agent như process CLI độc lập
-5. Run ghi receipt có cấu trúc tại `.agents/state/agent-runs/` và inject đường dẫn claim
+5. Run ghi receipt có cấu trúc tại `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và inject đường dẫn claim
 6. Agent ghi structured claim; Markdown progress/result dễ đọc chỉ là bổ sung
 
 ### Project memory store
 
-Agent phối hợp qua file bền vững tại `.agents/state/memories/` (project cũ fallback về đường dẫn legacy `.serena/memories/`). Thư mục này lưu tóm tắt session, task board, tiến độ, bài học và bản ghi thử nghiệm. Báo cáo `result-{agentId}-{taskId}-{runId}-{sessionId}.md` dễ đọc được lưu trong `.agents/results/`. Receipt và claim cấu trúc tại `.agents/state/agent-runs/` vẫn là nguồn có thẩm quyền cho CLI spawn, còn kế hoạch thực thi đóng băng nằm trong `.agents/state/agent-plans/`. Agent đọc/ghi các file này bằng tool file native; mapping tool vẫn cấu hình được trong `.agents/mcp.json → memoryConfig.tools`.
+Agent phối hợp qua file bền vững tại `.agents/state/memories/` (project cũ fallback về đường dẫn legacy `.serena/memories/`). Thư mục này lưu tóm tắt session, task board, tiến độ, bài học và bản ghi thử nghiệm. Báo cáo `result-{agentId}-{taskId}-{runId}-{sessionId}.md` dễ đọc được lưu trong `.agents/results/`. Receipt và claim cấu trúc tại `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` vẫn là nguồn có thẩm quyền cho CLI spawn, còn kế hoạch thực thi đóng băng nằm trong `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Agent đọc/ghi các file này bằng tool file native; mapping tool vẫn cấu hình được trong `.agents/mcp.json → memoryConfig.tools`.
 
 ### Tài liệu và báo cáo
 

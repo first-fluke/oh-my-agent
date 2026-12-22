@@ -350,12 +350,12 @@ oma stats get
 2. `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` からベンダー固有の実行プロトコルを注入
 3. SKILL.md のコアルール、実行プロトコル、タスクに関係するリソースを使ってエージェントのプロンプトを構成
 4. エージェントを独立した CLI プロセスとしてスポーン
-5. `.agents/state/agent-runs/` に構造化された受領記録を保存し、申告パスを注入
+5. `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` に構造化された受領記録を保存し、申告パスを注入
 6. エージェントが構造化された結果の申告を書き、人間向けの進捗と結果の Markdown は補足として保存
 
 ### プロジェクトメモリストア
 
-エージェントは `.agents/state/memories/` の永続ファイル（古いプロジェクトでは `.serena/memories/` にフォールバック）で調整します。このディレクトリにはセッション概要、タスクボード、進捗、教訓、実験記録が保存されます。人間向けの `result-{agentId}-{taskId}-{runId}-{sessionId}.md` レポートは `.agents/results/` に置かれます。CLI スポーンでは `.agents/state/agent-runs/` の構造化された受領記録と申告が引き続き正本であり、凍結された実行プランは `.agents/state/agent-plans/` に残ります。エージェントはネイティブのファイルツールでこれらのファイルを読み書きし、ツールの対応付けは `.agents/mcp.json → memoryConfig.tools` で設定できます。
+エージェントは `.agents/state/memories/` の永続ファイル（古いプロジェクトでは `.serena/memories/` にフォールバック）で調整します。このディレクトリにはセッション概要、タスクボード、進捗、教訓、実験記録が保存されます。人間向けの `result-{agentId}-{taskId}-{runId}-{sessionId}.md` レポートは `.agents/results/` に置かれます。CLI スポーンでは `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` の構造化された受領記録と申告が引き続き正本であり、凍結された実行プランは `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/` に残ります。エージェントはネイティブのファイルツールでこれらのファイルを読み書きし、ツールの対応付けは `.agents/mcp.json → memoryConfig.tools` で設定できます。
 
 ### ドキュメントとレポート
 

@@ -20,9 +20,10 @@
  * runtime) consumes the issue list and applies restructuring or translation.
  */
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { eld } from "eld/medium";
+import { findLocales, findMarkdownFiles, localeDocsDir } from "./i18n-files.js";
 
 export type I18nStyleRule = "cjk-em-dash" | "wrong-language";
 
@@ -34,47 +35,10 @@ export interface I18nStyleIssue {
   match: string;
 }
 
-export interface LintI18nOptions {
-  repoRoot: string;
-  i18nDir?: string;
-  i18nDocsSubpath?: string;
-  cjkLocales?: string[];
-  /**
-   * Locales to check for wrong-language. Defaults to ALL locales found under
-   * the i18n dir (not just CJK), since untranslated EN-as-placeholder is
-   * common across both CJK and Latin-script targets.
-   */
-  allLocales?: string[];
-  rules?: I18nStyleRule[];
-  /**
-   * Minimum body characters required before running language detection.
-   * Files shorter than this are skipped (detection is unreliable on tiny
-   * samples). Default: 200.
-   */
-  minDetectionChars?: number;
-}
-
 const DEFAULT_CJK_LOCALES = ["ko", "ja", "zh"];
-const DEFAULT_RULES: I18nStyleRule[] = ["cjk-em-dash", "wrong-language"];
-const DEFAULT_MIN_DETECTION_CHARS = 200;
+/** Language detection is unreliable on shorter bodies. */
+const MIN_DETECTION_CHARS = 200;
 const EM_DASH = "—";
-
-function findMarkdownFiles(
-  root: string,
-  results: string[] = [],
-  base = root,
-): string[] {
-  if (!existsSync(root)) return results;
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    const full = join(root, entry.name);
-    if (entry.isDirectory()) {
-      findMarkdownFiles(full, results, base);
-    } else if (entry.isFile() && entry.name.endsWith(".md")) {
-      results.push(relative(base, full));
-    }
-  }
-  return results;
-}
 
 /**
  * Strip fenced code blocks from text so em-dash inside code (e.g., flag
@@ -245,10 +209,9 @@ function checkWrongLanguage(
   fileRel: string,
   expectedLang: string,
   text: string,
-  minChars: number,
 ): I18nStyleIssue[] {
   const body = extractProseBody(text).replace(/\s+/g, " ").trim();
-  if (body.length < minChars) return [];
+  if (body.length < MIN_DETECTION_CHARS) return [];
   const r = eld.detect(body);
   if (!r.isReliable()) return [];
   if (isExpectedLangMatch(r.language, expectedLang)) return [];
@@ -265,54 +228,26 @@ function checkWrongLanguage(
   ];
 }
 
-function findLocales(i18nRoot: string): string[] {
-  if (!existsSync(i18nRoot)) return [];
-  return readdirSync(i18nRoot, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
-}
-
-export function lintI18nStyle(opts: LintI18nOptions): I18nStyleIssue[] {
-  const i18nDir = opts.i18nDir ?? "web/i18n";
-  const subpath =
-    opts.i18nDocsSubpath ?? "docusaurus-plugin-content-docs/current";
-  const cjk = opts.cjkLocales ?? DEFAULT_CJK_LOCALES;
-  const rules = opts.rules ?? DEFAULT_RULES;
-  const minChars = opts.minDetectionChars ?? DEFAULT_MIN_DETECTION_CHARS;
-  const allLocales =
-    opts.allLocales ?? findLocales(join(opts.repoRoot, i18nDir));
-
-  const issues: I18nStyleIssue[] = [];
-  // CJK em-dash check (CJK locales only)
-  if (rules.includes("cjk-em-dash")) {
-    for (const lang of cjk) {
-      const langRoot = join(opts.repoRoot, i18nDir, lang, subpath);
-      if (!existsSync(langRoot)) continue;
-      const files = findMarkdownFiles(langRoot);
-      for (const rel of files) {
-        const abs = join(langRoot, rel);
-        const text = readFileSync(abs, "utf-8");
-        const fileRel = join(i18nDir, lang, subpath, rel);
-        issues.push(...checkCjkEmDash(fileRel, lang, text));
-      }
-    }
-  }
-  // Wrong-language check (all locales)
-  if (rules.includes("wrong-language")) {
-    for (const lang of allLocales) {
-      const langRoot = join(opts.repoRoot, i18nDir, lang, subpath);
-      if (!existsSync(langRoot)) continue;
-      const files = findMarkdownFiles(langRoot);
-      for (const rel of files) {
-        const abs = join(langRoot, rel);
-        const text = readFileSync(abs, "utf-8");
-        const fileRel = join(i18nDir, lang, subpath, rel);
-        issues.push(...checkWrongLanguage(fileRel, lang, text, minChars));
-      }
-    }
-  }
-  return issues;
+export function lintI18nStyle(opts: {
+  repoRoot: string;
+  cjkLocales?: string[];
+}): I18nStyleIssue[] {
+  const scan = (
+    langs: string[],
+    check: (file: string, lang: string, text: string) => I18nStyleIssue[],
+  ) =>
+    langs.flatMap((lang) => {
+      const dir = localeDocsDir(lang);
+      return findMarkdownFiles(join(opts.repoRoot, dir)).flatMap((rel) => {
+        const file = join(dir, rel);
+        const text = readFileSync(join(opts.repoRoot, file), "utf-8");
+        return check(file, lang, text);
+      });
+    });
+  return [
+    ...scan(opts.cjkLocales ?? DEFAULT_CJK_LOCALES, checkCjkEmDash),
+    ...scan(findLocales(opts.repoRoot), checkWrongLanguage),
+  ];
 }
 
 export function summarizeStyleIssues(issues: I18nStyleIssue[]): {

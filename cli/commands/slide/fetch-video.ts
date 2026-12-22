@@ -121,14 +121,7 @@ export async function runSlideFetchVideo(
   // Resolve workspace — dir is optional; default to cwd/assets if not set
   let assetsDir: string;
   if (opts.dir) {
-    let ws: ReturnType<typeof resolveWorkspace>;
-    try {
-      ws = resolveWorkspace(opts.dir);
-    } catch (err) {
-      console.error(color.red((err as Error).message));
-      return 4;
-    }
-    assetsDir = join(ws.dir, "assets");
+    assetsDir = join(resolveWorkspace(opts.dir).dir, "assets");
   } else {
     // No --dir provided: place into a local assets/ folder in cwd
     assetsDir = resolve(process.cwd(), "assets");

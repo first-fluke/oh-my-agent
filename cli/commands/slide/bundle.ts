@@ -14,22 +14,11 @@
  * DOM contract mirrors viewer.ts (deck-stage.js canonical structure).
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { writeFileSync } from "node:fs";
 import color from "picocolors";
 import { isAllowedFontUrl } from "./font-hosts.js";
-import {
-  buildPrintPaginationReset,
-  firstSlideId,
-  scopeStyleBlocks,
-} from "./scope-css.js";
-import {
-  escapeInlineScript,
-  extractLinkStylesheets,
-  extractSlides,
-  extractStyles,
-} from "./viewer.js";
-import { resolveWorkspace } from "./workspace.js";
+import { buildDeckHtml, mergeDeck } from "./viewer.js";
+import { outputPath } from "./workspace.js";
 
 // ─── Video detection ──────────────────────────────────────────────────────────
 
@@ -110,241 +99,69 @@ export function extractRemoteLinkStylesheets(html: string): string[] {
 
 // ─── Main entry ───────────────────────────────────────────────────────────────
 
-export interface BundleOptions {
+export async function runSlideBundle(opts: {
   dir: string;
   out?: string;
   inlineFonts?: boolean;
-}
+}): Promise<number> {
+  const deck = mergeDeck(opts.dir);
+  const outPath = outputPath(deck.dir, opts.out, "deck.html");
 
-export async function runSlideBundle(opts: BundleOptions): Promise<number> {
-  // Resolve workspace
-  let ws: ReturnType<typeof resolveWorkspace>;
-  try {
-    ws = resolveWorkspace(opts.dir);
-  } catch (err) {
-    console.error(color.red((err as Error).message));
-    return 4; // invalid-input
-  }
-
-  const { dir, meta } = ws;
-
-  // Resolve output path
-  const defaultOutPath = join(dir, "out", "deck.html");
-  let outPath: string;
-  if (opts.out) {
-    outPath = opts.out.startsWith("/")
-      ? opts.out
-      : resolve(process.cwd(), opts.out);
-  } else {
-    outPath = defaultOutPath;
-  }
-
-  // Ensure output directory exists
-  mkdirSync(dirname(outPath), { recursive: true });
-
-  // Read shared assets
-  const cssPath = join(dir, "viewport-base.css");
-  const jsPath = join(dir, "deck-stage.js");
-
-  if (!existsSync(cssPath)) {
-    console.error(
-      color.red(
-        `viewport-base.css not found in "${dir}". Run "oma slide create --dir ${opts.dir}" first.`,
-      ),
-    );
-    return 4;
-  }
-  if (!existsSync(jsPath)) {
-    console.error(
-      color.red(
-        `deck-stage.js not found in "${dir}". Run "oma slide create --dir ${opts.dir}" first.`,
-      ),
-    );
-    return 4;
-  }
-
-  const viewportCss = readFileSync(cssPath, "utf8");
-  const deckStageJs = readFileSync(jsPath, "utf8");
-
-  // Process each slide
-  const allSlides: string[] = [];
-  const allStyles: string[] = [];
-  const allLocalLinks: string[] = [];
-  const allRemoteLinks: string[] = [];
-  const slideIds: string[] = [];
-  let hasVideo = false;
-  const videoSlides: string[] = [];
-
-  for (const slideFile of meta.order) {
-    const slidePath = join(dir, slideFile);
-    if (!existsSync(slidePath)) {
-      console.error(color.red(`Slide file not found: "${slidePath}"`));
-      return 4;
-    }
-
-    const slideHtml = readFileSync(slidePath, "utf8");
-
-    // Check for video references
-    if (hasLocalVideoRef(slideHtml)) {
-      hasVideo = true;
-      videoSlides.push(slideFile);
-    }
-
-    // Extract <section class="slide"> elements
-    const sections = extractSlides(slideHtml);
-    if (sections.length === 0) {
-      console.warn(
-        color.yellow(
-          `  Warning: no <section class="slide"> found in "${slideFile}" — skipping.`,
-        ),
-      );
-      continue;
-    }
-    allSlides.push(...sections);
-
-    // Extract per-slide <style> blocks, scoped to this slide's id so generic
-    // selectors don't collide once every file is merged into one document.
-    const slideStyles = extractStyles(slideHtml);
-    const slideId = firstSlideId(slideHtml);
-    if (slideId) slideIds.push(slideId);
-    allStyles.push(
-      ...(slideId ? scopeStyleBlocks(slideStyles, slideId) : slideStyles),
-    );
-
-    // Gather local (non-stage) link stylesheets
-    const localLinks = extractLinkStylesheets(slideHtml);
-    for (const link of localLinks) {
-      if (!allLocalLinks.includes(link)) {
-        allLocalLinks.push(link);
-      }
-    }
-
-    // Gather remote links (CDN fonts, preconnect, etc.)
-    const remoteLinks = extractRemoteLinkStylesheets(slideHtml);
-    for (const link of remoteLinks) {
-      if (!allRemoteLinks.includes(link)) {
-        allRemoteLinks.push(link);
-      }
-    }
-  }
-
-  if (allSlides.length === 0) {
-    console.error(
-      color.red(
-        'No <section class="slide"> elements found. Check that slides follow the canonical DOM contract.',
-      ),
-    );
-    return 1;
-  }
-
-  // Warn about video references
-  if (hasVideo) {
+  const videoSlides = deck.sources
+    .filter(({ html }) => hasLocalVideoRef(html))
+    .map(({ file }) => file);
+  if (videoSlides.length > 0) {
     console.warn(
       color.yellow(
-        `  Warning: ${videoSlides.length} slide(s) reference local video file(s) (${videoSlides.join(", ")}).`,
-      ),
-    );
-    console.warn(
-      color.yellow(
-        "  The bundle is no longer fully self-contained — video assets cannot be inlined.",
-      ),
-    );
-    console.warn(
-      color.yellow(
-        "  Keep the ./assets/ directory alongside out/deck.html to preserve video playback.",
+        `  Warning: ${videoSlides.length} slide(s) reference local video file(s) (${videoSlides.join(", ")}).\n` +
+          "  The bundle is no longer fully self-contained — video assets cannot be inlined.\n" +
+          "  Keep the ./assets/ directory alongside out/deck.html to preserve video playback.",
       ),
     );
   }
 
-  // Font link handling
-  let fontLinksHtml = "";
+  let fontLinks = extractRemoteLinkStylesheets(
+    deck.sources.map(({ html }) => html).join("\n"),
+  );
   if (opts.inlineFonts) {
-    // Best-effort: try to fetch and inline remote @font-face CSS
-    const inlinedResult = await tryInlineFonts(allRemoteLinks);
-    if (inlinedResult.succeeded.length > 0) {
-      // Inline as <style> blocks (they contain @import or @font-face)
-      allStyles.unshift(
-        ...inlinedResult.succeeded.map((r) => `<style>\n${r}\n</style>`),
-      );
-    }
-    // Keep any that failed as regular <link> tags
-    fontLinksHtml = inlinedResult.failed.join("\n  ");
-    if (inlinedResult.failed.length > 0) {
+    const { succeeded, failed } = await tryInlineFonts(fontLinks);
+    deck.styles.unshift(...succeeded.map((css) => `<style>\n${css}\n</style>`));
+    fontLinks = failed;
+    if (failed.length > 0) {
       console.warn(
         color.yellow(
-          `  Warning: ${inlinedResult.failed.length} CDN font link(s) could not be inlined — kept as <link> tags.`,
+          `  Warning: ${failed.length} CDN font link(s) could not be inlined — kept as <link> tags.`,
         ),
       );
     }
-  } else {
-    // Default: keep CDN links as-is
-    fontLinksHtml = allRemoteLinks.join("\n  ");
   }
 
-  // Build speaker notes JSON
-  const notesJson = JSON.stringify(meta.speakerNotes ?? {});
+  const html = buildDeckHtml({ ...deck, links: [...fontLinks, ...deck.links] });
+  writeFileSync(outPath, html, "utf8");
 
-  // Build bundle HTML
-  const bundleHtml = buildBundleHtml({
-    title: meta.title,
-    viewportCss,
-    deckStageJs,
-    slides: allSlides,
-    styles: allStyles,
-    localLinkStylesheets: allLocalLinks,
-    fontLinksHtml,
-    speakerNotesJson: notesJson,
-    slideCount: allSlides.length,
-    printPaginationReset: buildPrintPaginationReset(slideIds),
-  });
-
-  writeFileSync(outPath, bundleHtml, "utf8");
-
-  const sizeKb = Math.round(Buffer.byteLength(bundleHtml, "utf8") / 1024);
+  const sizeKb = Math.round(Buffer.byteLength(html, "utf8") / 1024);
   console.log(color.green(`Bundle written: ${outPath}`));
   console.log(
     color.dim(
-      `  Slides: ${allSlides.length} | Size: ${sizeKb} KB${opts.inlineFonts ? " | --inline-fonts: on" : ""}`,
+      `  Slides: ${deck.slides.length} | Size: ${sizeKb} KB${opts.inlineFonts ? " | --inline-fonts: on" : ""}`,
     ),
   );
-  if (hasVideo) {
-    console.log(
-      color.yellow(
-        `  Note: bundle references video files in ./assets/ — keep assets/ alongside deck.html.`,
-      ),
-    );
-  }
-
   return 0;
 }
 
 // ─── Font inlining (best-effort) ──────────────────────────────────────────────
 
-interface FontInlineResult {
-  succeeded: string[];
-  failed: string[];
-}
-
 async function tryInlineFonts(
   remoteLinks: string[],
-): Promise<FontInlineResult> {
+): Promise<{ succeeded: string[]; failed: string[] }> {
   const succeeded: string[] = [];
   const failed: string[] = [];
 
   for (const linkTag of remoteLinks) {
-    const hrefMatch = /href=["']([^"']+)["']/i.exec(linkTag);
-    if (!hrefMatch) {
-      failed.push(linkTag);
-      continue;
-    }
-    const href = hrefMatch[1];
-    if (href === undefined) {
-      failed.push(linkTag);
-      continue;
-    }
+    const href = /href=["']([^"']+)["']/i.exec(linkTag)?.[1];
     // SSRF guard: only fetch https URLs on an allowlisted public font CDN, and
     // fail closed on any redirect (which could re-target an internal host).
-    if (!isAllowedFontUrl(href)) {
+    if (!href || !isAllowedFontUrl(href)) {
       failed.push(linkTag);
       continue;
     }
@@ -370,107 +187,4 @@ async function tryInlineFonts(
   }
 
   return { succeeded, failed };
-}
-
-// ─── HTML builder ─────────────────────────────────────────────────────────────
-
-interface BuildBundleHtmlOpts {
-  title: string;
-  viewportCss: string;
-  deckStageJs: string;
-  slides: string[];
-  styles: string[];
-  localLinkStylesheets: string[];
-  fontLinksHtml: string;
-  speakerNotesJson: string;
-  slideCount: number;
-  printPaginationReset: string;
-}
-
-function buildBundleHtml(opts: BuildBundleHtmlOpts): string {
-  const {
-    title,
-    viewportCss,
-    deckStageJs,
-    slides,
-    styles,
-    localLinkStylesheets,
-    fontLinksHtml,
-    speakerNotesJson,
-    slideCount,
-    printPaginationReset,
-  } = opts;
-
-  const slidesHtml = slides.join("\n    ");
-  const stylesHtml = styles.join("\n  ");
-  const localLinksHtml = localLinkStylesheets.join("\n  ");
-
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(title)}</title>
-  ${fontLinksHtml}
-  ${localLinksHtml}
-  <style>
-${viewportCss}
-  </style>
-  ${stylesHtml}
-  <style>
-    /* ── Bundle base ── */
-    body {
-      margin: 0;
-      padding: 0;
-      background: #000;
-      overflow: hidden;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-
-    @media print {
-      body {
-        background: transparent;
-        overflow: visible;
-      }
-    }
-  </style>
-  ${printPaginationReset}
-</head>
-<body>
-  <deck-stage>
-    <div class="deck-viewport">
-      <div class="deck-stage">
-    ${slidesHtml}
-      </div>
-    </div>
-  </deck-stage>
-
-  <!-- Nav controls -->
-  <nav class="deck-nav" aria-label="Slide navigation">
-    <button id="btn-prev" aria-label="Previous slide" onclick="document.querySelector('deck-stage')?.prev()">&#8592;</button>
-    <span class="deck-counter" role="status" aria-live="polite">1 / ${slideCount}</span>
-    <button id="btn-next" aria-label="Next slide" onclick="document.querySelector('deck-stage')?.next()">&#8594;</button>
-  </nav>
-
-  <!-- Speaker notes (read by deck-stage.js) -->
-  <script type="application/json" id="speaker-notes">
-${escapeInlineScript(speakerNotesJson)}
-  </script>
-
-  <script>
-${escapeInlineScript(deckStageJs)}
-  </script>
-</body>
-</html>`;
-}
-
-// ─── HTML escape utility ──────────────────────────────────────────────────────
-
-function escapeHtml(str: string): string {
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }

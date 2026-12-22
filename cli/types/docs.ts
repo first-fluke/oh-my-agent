@@ -9,7 +9,7 @@
 // RefKind — L2 reference categories extracted from markdown
 // ---------------------------------------------------------------------------
 
-export type RefKind = "file" | "url" | "cli" | "script" | "env" | "config";
+export type RefKind = "file" | "url" | "script";
 
 // ---------------------------------------------------------------------------
 // DocRef — a single reference extracted from a doc at a given line
@@ -22,10 +22,7 @@ export interface DocRef {
    * Normalized target string.
    * - file: relative path as written in the doc
    * - url: full URL string
-   * - cli: raw command string (e.g. "oma docs verify")
    * - script: npm/bun script name (e.g. "test")
-   * - env: environment variable name (e.g. "OPENAI_API_KEY")
-   * - config: dot-path config key (e.g. "docs.auto_verify")
    */
   target: string;
   /** 1-based source line number in the doc where the reference was found. */

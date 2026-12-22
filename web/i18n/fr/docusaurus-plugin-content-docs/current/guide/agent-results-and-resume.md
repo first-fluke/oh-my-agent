@@ -77,11 +77,11 @@ Remplacez `SESSION_ID` par l’identifiant de session utilisé dans le plan. La 
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Les valeurs entre chevrons sont des placeholders ; utilisez les valeurs réelles affichées par votre exécution. Un démarrage réussi crée l’enregistrement d’exécution sous `.agents/state/agent-runs/` et capture un instantané du contrat de tâche. Le chemin du claim est toujours le chemin de l’enregistrement d’exécution avec `.claim.json` à la place de `.json`.
+Les valeurs entre chevrons sont des placeholders ; utilisez les valeurs réelles affichées par votre exécution. Un démarrage réussi crée l’enregistrement d’exécution sous `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` et capture un instantané du contrat de tâche. Le chemin du claim est toujours le chemin de l’enregistrement d’exécution avec `.claim.json` à la place de `.json`.
 
 ## Charger le contexte et exécuter la tâche
 
@@ -171,7 +171,7 @@ La commande de fin valide le claim, le contrat courant, les reçus courants et l
 
 `oma agent spawn` crée une exécution, injecte l’identité d’exécution et les instructions de résultat dans l’invite enfant, puis laisse le parent capturer le code de sortie de l’enfant. Un enfant doit écrire son claim et signaler ses artefacts ; le parent finalise le reçu géré. Un enfant en lecture seule renvoie une ligne `OMA_RESULT_JSON: {...}` ; le parent la conserve, et son explication `verificationSkipped` reste distincte d’une vérification exécutable.
 
-Les fichiers de résultat lisibles dans `.agents/results/` et les notes mémoire dans `.agents/state/memories/` aident les personnes à suivre l’avancement. Le reçu lisible par machine dans `.agents/state/agent-runs/` est la preuve utilisée pour la réutilisation et la reprise.
+Les fichiers de résultat lisibles dans `.agents/results/` et les notes mémoire dans `.agents/state/memories/` aident les personnes à suivre l’avancement. Le reçu lisible par machine dans `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` est la preuve utilisée pour la réutilisation et la reprise.
 
 ## Inspecter la récupération avant de réessayer
 

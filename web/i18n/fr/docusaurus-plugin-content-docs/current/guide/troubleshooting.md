@@ -162,7 +162,7 @@ Une compétence appartenant à OMA modifiée par `--apply` peut être écrasée 
 Examinez les fichiers d’exécution et de plan :
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

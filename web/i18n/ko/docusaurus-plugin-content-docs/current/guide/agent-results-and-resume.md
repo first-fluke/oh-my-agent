@@ -77,11 +77,11 @@ oma agent begin docs docs SESSION_ID --workspace .
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-꺾쇠괄호 값은 자리표시자이므로 실제 실행에서 출력된 값을 사용하세요. 성공한 `begin`은 `.agents/state/agent-runs/` 아래에 실행 기록을 만들고 작업 계약의 스냅샷을 저장합니다. `claimPath`는 실행 기록 경로의 `.json`을 `.claim.json`으로 바꾼 경로입니다.
+꺾쇠괄호 값은 자리표시자이므로 실제 실행에서 출력된 값을 사용하세요. 성공한 `begin`은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 아래에 실행 기록을 만들고 작업 계약의 스냅샷을 저장합니다. `claimPath`는 실행 기록 경로의 `.json`을 `.claim.json`으로 바꾼 경로입니다.
 
 ## 컨텍스트 불러오기 및 작업 실행
 
@@ -182,7 +182,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 `oma agent spawn`은 실행을 만들고, 실행 식별자와 결과 지시를 자식 프롬프트에 주입한 뒤, 상위 프로세스가 자식 종료 코드를 수집하게 합니다. 자식은 `claim`과 산출물을 작성하고 상위 프로세스가 관리되는 실행 기록(`receipt`)을 마무리합니다. 읽기 전용 자식은 `OMA_RESULT_JSON: {...}` 한 줄을 반환하며, 상위 프로세스가 이를 저장합니다. `verificationSkipped` 설명은 실행 가능한 검증과 별도로 유지됩니다.
 
-사람이 읽는 `.agents/results/` 결과 파일과 `.agents/state/memories/` 메모는 진행 상황을 파악하는 데 도움이 됩니다. 재사용과 재개에 사용되는 증거는 `.agents/state/agent-runs/`의 기계 판독용 실행 기록(`receipt`)입니다.
+사람이 읽는 `.agents/results/` 결과 파일과 `.agents/state/memories/` 메모는 진행 상황을 파악하는 데 도움이 됩니다. 재사용과 재개에 사용되는 증거는 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`의 기계 판독용 실행 기록(`receipt`)입니다.
 
 ## 재시도 전 복구 상태 확인
 

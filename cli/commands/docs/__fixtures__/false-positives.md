@@ -27,13 +27,6 @@ Commands that must NOT become script refs:
 
 Command that MUST stay a script ref: `bun run test`.
 
-Dotted tokens that must NOT become config refs:
-
-- Event names handled elsewhere, filenames: `session.md`.
-- Domains: `telemetry.istio.io` and `telemetry.github.io`.
-
-Dotted token kept as a config ref (resolver decides): `session.created`.
-
 Links:
 
 - Anchored relative link: [doctor command](sub/commands.md#doctor)

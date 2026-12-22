@@ -316,7 +316,7 @@ export async function runSlideImportPptx(
   if (!copyStageAssets(outDir)) {
     console.warn(
       color.yellow(
-        "  Stage assets not found — run `oma slide create --dir <dir> --force` to add viewport-base.css / deck-stage.js.",
+        "  Stage assets not found — run `oma slide create --output-dir <dir> --force` to add viewport-base.css / deck-stage.js.",
       ),
     );
   }

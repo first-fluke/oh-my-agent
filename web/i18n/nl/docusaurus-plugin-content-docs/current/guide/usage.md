@@ -350,12 +350,12 @@ Wanneer je `oma agent spawn` draait, doet de CLI het volgende:
 2. Het vendor-specifieke uitvoeringsprotocol uit `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` injecteren
 3. De agentprompt samenstellen met de kernregels van SKILL.md, het uitvoeringsprotocol en taakrelevante resources
 4. De agent als onafhankelijk CLI-proces spawnen
-5. Een gestructureerde receipt onder `.agents/state/agent-runs/` schrijven en een claimpad injecteren
+5. Een gestructureerde receipt onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` schrijven en een claimpad injecteren
 6. De agent een gestructureerde claim laten schrijven; mensleesbare voortgangs- en resultaat-Markdown is aanvullend
 
 ### Projectgeheugenopslag
 
-Agenten coördineren via duurzame bestanden in `.agents/state/memories/` (oudere projecten vallen terug op het legacy-pad `.serena/memories/`). Deze map bevat sessiesamenvattingen, task boards, voortgang, lessen en experimentrecords. Mensleesbare rapporten `result-{agentId}-{taskId}-{runId}-{sessionId}.md` komen in `.agents/results/`. Gestructureerde receipts en claims onder `.agents/state/agent-runs/` blijven leidend voor CLI-spawns, en bevroren uitvoeringsplannen blijven in `.agents/state/agent-plans/`. Agenten lezen en schrijven deze bestanden met hun native bestandstools; de toolmapping blijft configureerbaar in `.agents/mcp.json → memoryConfig.tools`.
+Agenten coördineren via duurzame bestanden in `.agents/state/memories/` (oudere projecten vallen terug op het legacy-pad `.serena/memories/`). Deze map bevat sessiesamenvattingen, task boards, voortgang, lessen en experimentrecords. Mensleesbare rapporten `result-{agentId}-{taskId}-{runId}-{sessionId}.md` komen in `.agents/results/`. Gestructureerde receipts en claims onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` blijven leidend voor CLI-spawns, en bevroren uitvoeringsplannen blijven in `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Agenten lezen en schrijven deze bestanden met hun native bestandstools; de toolmapping blijft configureerbaar in `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documenten en rapporten
 

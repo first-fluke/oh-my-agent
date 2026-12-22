@@ -77,11 +77,11 @@ Sustituye `SESSION_ID` por el identificador de sesión usado en el plan. El coma
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Los valores entre ángulos son marcadores de posición; usa los valores reales que muestre tu ejecución. Un begin correcto crea el registro de ejecución bajo `.agents/state/agent-runs/` y toma una instantánea del contrato de la tarea. La ruta de esa declaración de resultados siempre es la ruta del registro con `.claim.json` en lugar de `.json`.
+Los valores entre ángulos son marcadores de posición; usa los valores reales que muestre tu ejecución. Un begin correcto crea el registro de ejecución bajo `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` y toma una instantánea del contrato de la tarea. La ruta de esa declaración de resultados siempre es la ruta del registro con `.claim.json` en lugar de `.json`.
 
 ## Carga el contexto y ejecuta la tarea
 
@@ -185,7 +185,7 @@ El comando finish valida la declaración de resultados, el contrato actual, los 
 
 `oma agent spawn` crea una ejecución, inyecta la identidad de ejecución y las instrucciones de resultados en el prompt hijo y permite que el padre capture el código de salida del hijo. El hijo debe escribir su declaración de resultados e informar de sus artefactos; el padre finaliza el registro de verificación gestionado. Un hijo de solo lectura devuelve una línea `OMA_RESULT_JSON: {...}`; el padre la persiste y la explicación de `verificationSkipped` sigue diferenciada de la verificación ejecutable.
 
-Los archivos de resultados legibles por personas en `.agents/results/` y las notas de memoria en `.agents/state/memories/` ayudan a seguir el progreso. El registro de verificación (receipt) legible por máquinas en `.agents/state/agent-runs/` es la evidencia que se usa para reutilizar y reanudar.
+Los archivos de resultados legibles por personas en `.agents/results/` y las notas de memoria en `.agents/state/memories/` ayudan a seguir el progreso. El registro de verificación (receipt) legible por máquinas en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` es la evidencia que se usa para reutilizar y reanudar.
 
 ## Inspecciona la recuperación antes de reintentar
 

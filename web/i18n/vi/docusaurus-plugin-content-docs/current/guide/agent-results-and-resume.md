@@ -77,11 +77,11 @@ Thay `SESSION_ID` bằng session ID dùng trong plan. Lệnh in JSON gồm UUID 
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Các giá trị trong dấu nhọn là placeholder; hãy dùng giá trị thật được run in ra. Begin thành công tạo run record trong `.agents/state/agent-runs/` và snapshot task contract. Claim path luôn là run record path với `.claim.json` thay cho `.json`.
+Các giá trị trong dấu nhọn là placeholder; hãy dùng giá trị thật được run in ra. Begin thành công tạo run record trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và snapshot task contract. Claim path luôn là run record path với `.claim.json` thay cho `.json`.
 
 ## Nạp context và chạy task {#load-context-and-run-the-task}
 
@@ -172,7 +172,7 @@ Lệnh finish xác thực claim, contract hiện tại, receipt hiện tại và
 
 `oma agent spawn` tạo run, inject run identity và result instruction vào child prompt, sau đó để parent capture child exit code. Child nên ghi claim và báo artifact; parent finalize managed receipt. Read-only child trả về một dòng `OMA_RESULT_JSON: {...}`; parent lưu dòng này, còn giải thích `verificationSkipped` được giữ riêng với executable verification.
 
-Human-readable result file trong `.agents/results/` và memory note trong `.agents/state/memories/` giúp mọi người theo dõi tiến độ. Machine-readable receipt trong `.agents/state/agent-runs/` là bằng chứng dùng cho việc reuse và resume.
+Human-readable result file trong `.agents/results/` và memory note trong `.agents/state/memories/` giúp mọi người theo dõi tiến độ. Machine-readable receipt trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` là bằng chứng dùng cho việc reuse và resume.
 
 ## Kiểm tra recovery trước khi retry {#inspect-recovery-before-retrying}
 

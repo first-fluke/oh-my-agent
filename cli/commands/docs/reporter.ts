@@ -108,14 +108,9 @@ function renderDeterministicMarkdown(report: DriftReport): string {
 function humanReason(reason: string): string {
   const MAP: Record<string, string> = {
     file_missing: "file does not exist",
-    url_404: "URL returns 404",
-    url_410: "URL returns 410 (gone)",
-    "cli-unavailable": "binary not on PATH",
     script_not_in_package_json: "script not found in package.json",
     package_json_not_found: "no package.json found",
     package_json_parse_error: "could not parse package.json",
-    config_key_not_found: "key not found in oma-config.yaml schema",
-    "env-not-found-locally": "env var not found in codebase or .env.example",
   };
 
   // Handle reason strings that start with a known key

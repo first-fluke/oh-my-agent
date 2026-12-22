@@ -350,12 +350,12 @@ Cuando ejecutas `oma agent spawn`, la CLI:
 2. Inyecta el protocolo de ejecución específico del proveedor desde `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`.
 3. Compone el prompt del agente con las reglas principales de SKILL.md, el protocolo de ejecución y los recursos relevantes para la tarea.
 4. Genera el agente como un proceso CLI independiente.
-5. La ejecución registra un registro de verificación estructurado en `.agents/state/agent-runs/` e inyecta una ruta de declaración de resultados.
+5. La ejecución registra un registro de verificación estructurado en `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e inyecta una ruta de declaración de resultados.
 6. El agente escribe una declaración de resultados estructurada; los archivos Markdown legibles de progreso y resultados son complementarios.
 
 ### Almacén de memoria del proyecto
 
-Los agentes se coordinan mediante archivos persistentes en `.agents/state/memories/` (los proyectos antiguos recurren a `.serena/memories/`). Este directorio contiene resúmenes de sesión, task boards, progreso, lecciones y registros de experimentos. Los informes legibles `result-{agentId}-{taskId}-{runId}-{sessionId}.md` van en `.agents/results/`. Los registros de verificación y las declaraciones de resultados estructuradas de `.agents/state/agent-runs/` siguen siendo la autoridad para las generaciones CLI, y los planes de ejecución congelados permanecen en `.agents/state/agent-plans/`. Los agentes leen y escriben estos archivos con sus herramientas nativas; la asignación de herramientas sigue siendo configurable en `.agents/mcp.json → memoryConfig.tools`.
+Los agentes se coordinan mediante archivos persistentes en `.agents/state/memories/` (los proyectos antiguos recurren a `.serena/memories/`). Este directorio contiene resúmenes de sesión, task boards, progreso, lecciones y registros de experimentos. Los informes legibles `result-{agentId}-{taskId}-{runId}-{sessionId}.md` van en `.agents/results/`. Los registros de verificación y las declaraciones de resultados estructuradas de `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` siguen siendo la autoridad para las generaciones CLI, y los planes de ejecución congelados permanecen en `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Los agentes leen y escriben estos archivos con sus herramientas nativas; la asignación de herramientas sigue siendo configurable en `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documentos e informes
 
