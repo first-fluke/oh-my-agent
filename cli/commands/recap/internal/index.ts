@@ -1,5 +1,8 @@
+import {
+  filterParsers,
+  getAvailableParsers,
+} from "../../../io/conversation-parsers/registry.js";
 import { resolveWindowBounds } from "../../../utils/time-window.js";
-import { filterParsers, getAvailableParsers } from "./registry.js";
 import type { RecapOutput, ToolName } from "./schema.js";
 
 // Side-effect import: register all vendor conversation history parsers

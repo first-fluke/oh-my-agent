@@ -22,14 +22,6 @@ export function shortHash(value: unknown): string {
     .slice(0, 16);
 }
 
-/**
- * Cursor stores chat DBs under `~/.cursor/chats/{md5(workspacePath)}/`.
- * Must match Cursor's on-disk layout (MD5, not SHA-256).
- */
-export function cursorWorkspaceChatHash(workspacePath: string): string {
-  return createHash("md5").update(workspacePath).digest("hex");
-}
-
 /** Convert CRLF and lone CR line endings to LF. */
 export function normalizeLineEndings(text: string): string {
   return text.replace(/\r\n?/g, "\n");
