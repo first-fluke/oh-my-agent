@@ -1,5 +1,17 @@
 # Changelog
 
+## [18.9.2](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.1...web-v18.9.2) (2026-12-22)
+
+
+### Bug Fixes
+
+* **cli:** correct what stats, retro and cleanup report ([#1250](https://github.com/first-fluke/oh-my-agent/issues/1250)) ([70ac3fd](https://github.com/first-fluke/oh-my-agent/commit/70ac3fd0e9d605ebfb4853ba9fdd1d017bd3545f))
+* **hooks:** close the gaps in the secret guard, merge gate, workflows and test filter ([#1244](https://github.com/first-fluke/oh-my-agent/issues/1244)) ([ff636f8](https://github.com/first-fluke/oh-my-agent/commit/ff636f82f291b0127e7c71c7a0bbae8f6cc327df))
+* **memory:** back up the folder AgentMemory really stores its data in ([#1231](https://github.com/first-fluke/oh-my-agent/issues/1231)) ([8990de0](https://github.com/first-fluke/oh-my-agent/commit/8990de04d516a07dfd5db43e8c7a0973e3f9795e))
+* **serena:** start serena and language servers on use and stop them when idle ([#1228](https://github.com/first-fluke/oh-my-agent/issues/1228)) ([fd17b30](https://github.com/first-fluke/oh-my-agent/commit/fd17b30cc9405e0aff08fb2e2ff4d1402d2b6879))
+* **skills:** let Codex run skill evaluations again ([#1248](https://github.com/first-fluke/oh-my-agent/issues/1248)) ([c159bd6](https://github.com/first-fluke/oh-my-agent/commit/c159bd6f41a94222cd234c7eefef208b72eb5998))
+* **uninstall:** remove the hooks, agents and services oma installed ([#1253](https://github.com/first-fluke/oh-my-agent/issues/1253)) ([a25c41b](https://github.com/first-fluke/oh-my-agent/commit/a25c41b97769632dcba0077668a9473eb1ea4f13))
+
 ## [18.9.1](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.0...web-v18.9.1) (2026-12-22)
 
 
