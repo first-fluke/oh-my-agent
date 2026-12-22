@@ -1,34 +1,17 @@
 import { spawn } from "node:child_process";
-import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import * as p from "@clack/prompts";
+import { findExecutable } from "../utils/find-executable.js";
 import type { DevToolsBrowser } from "./serena.js";
 
 export const ASIDE_INSTALL_COMMAND =
   "curl -fsSL https://releases.aside.com/install.sh | bash";
 
-function executable(path: string): boolean {
-  try {
-    accessSync(path, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 export function resolveAsideCommand(): string | undefined {
-  if (
-    (process.env.PATH ?? "")
-      .split(delimiter)
-      .some((dir) => executable(join(dir, "aside")))
-  )
-    return "aside";
-  const installed = resolve(
-    process.env.ASIDE_CLI_BIN_DIR ?? join(homedir(), ".local", "bin"),
-    "aside",
-  );
-  return executable(installed) ? installed : undefined;
+  if (findExecutable("aside")) return "aside";
+  const dir = process.env.ASIDE_CLI_BIN_DIR ?? join(homedir(), ".local", "bin");
+  return findExecutable("aside", { env: {}, extraDirs: [resolve(dir)] });
 }
 
 export async function ensureAsideInstalled(

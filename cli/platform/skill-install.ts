@@ -46,16 +46,6 @@ const VENDOR_DIRS = [
   "copilot",
 ];
 
-function versionSortDesc(a: string, b: string): number {
-  const pa = a.split(".").map((n) => Number.parseInt(n, 10) || 0);
-  const pb = b.split(".").map((n) => Number.parseInt(n, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pb[i] ?? 0) - (pa[i] ?? 0);
-    if (d !== 0) return d;
-  }
-  return 0;
-}
-
 /** Well-known install locations, project-local first, then per-user. */
 export function skillCandidateDirs(
   skill: Pick<UpstreamSkill, "name" | "pluginCache">,
@@ -93,7 +83,7 @@ export function skillCandidateDirs(
         .readdirSync(cache, { withFileTypes: true })
         .filter((e) => e.isDirectory())
         .map((e) => e.name)
-        .sort(versionSortDesc);
+        .sort((a, b) => b.localeCompare(a, undefined, { numeric: true }));
     } catch {
       /* no plugin cache */
     }

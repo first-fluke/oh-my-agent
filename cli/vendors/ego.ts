@@ -1,25 +1,10 @@
-import { accessSync, constants } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 import * as p from "@clack/prompts";
+import { findExecutable } from "../utils/find-executable.js";
 import type { DevToolsBrowser } from "./serena.js";
 
 export const EGO_LITE_URL = "https://lite.ego.app/";
-
-function executable(path: string): boolean {
-  try {
-    accessSync(path, constants.X_OK);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function commandNames(platform: NodeJS.Platform): string[] {
-  return platform === "win32"
-    ? ["ego-browser.exe", "ego-browser.cmd", "ego-browser"]
-    : ["ego-browser"];
-}
 
 /**
  * Locate the `ego-browser` CLI that ego lite registers during onboarding:
@@ -30,18 +15,12 @@ export function resolveEgoCommand(
   home: string = homedir(),
   platform: NodeJS.Platform = process.platform,
 ): string | undefined {
-  const names = commandNames(platform);
-  const dirs = (env.PATH ?? "").split(delimiter).filter(Boolean);
-  for (const dir of dirs) {
-    for (const name of names) {
-      if (executable(join(dir, name))) return "ego-browser";
-    }
-  }
-  for (const name of names) {
-    const installed = join(home, ".local", "bin", name);
-    if (executable(installed)) return installed;
-  }
-  return undefined;
+  if (findExecutable("ego-browser", { env, platform })) return "ego-browser";
+  return findExecutable("ego-browser", {
+    env: {},
+    platform,
+    extraDirs: [join(home, ".local", "bin")],
+  });
 }
 
 /**
