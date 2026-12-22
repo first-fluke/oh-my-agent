@@ -264,18 +264,16 @@ Không hỗ trợ đơn vị tháng: `oma retro 1m` thất bại với `Invalid 
 ### cleanup
 
 ```text
-oma cleanup [--dry-run] [-y | --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 | Flag | Viết tắt | Mô tả | Mặc định |
 |:-----|:------|:-----------|:--------|
 | `--dry-run` | | Chế độ xem trước. Liệt kê mọi item sẽ được dọn nhưng không thay đổi gì. Exit code là 0 bất kể kết quả tìm thấy. | `false` |
-| `--yes` | `-y` | Bỏ qua mọi prompt xác nhận. Dọn mọi thứ mà không hỏi. Hữu ích trong script và CI. | `false` |
 
 **Những gì được dọn:**
 1. File PID mồ côi: `/tmp/subagent-*.pid` khi tiến trình được tham chiếu không còn chạy.
 2. File log mồ côi: `/tmp/subagent-*.log` khớp với các PID đã chết.
-3. Thư mục Gemini Antigravity: `.gemini/antigravity/brain/`, `.gemini/antigravity/implicit/`, `.gemini/antigravity/knowledge/`. Các thư mục này tích lũy trạng thái theo thời gian và có thể phình to.
 
 ### agent spawn
 
@@ -521,7 +519,7 @@ watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
 
 ```bash
 # Clean up all orphaned processes without prompts
-oma cleanup --yes --json
+oma cleanup --json
 ```
 
 ### Xác minh nhận biết workspace
@@ -598,7 +596,7 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
-| `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
+| `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |

@@ -1257,7 +1257,7 @@ oma vault delete anthropic
 孤立したサブエージェントプロセスと一時ファイルをクリーンアップします。
 
 ```text
-oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 **オプション:**
@@ -1265,7 +1265,6 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 | フラグ | 説明 |
 |:-----|:-----------|
 | `--dry-run` | 変更せず、削除対象を表示します。 |
-| `-y, --yes` | 確認プロンプトを省略して全件を削除します。 |
 | `--json` | JSON として出力します。 |
 | `--output <format>` | 出力形式（`text` または `json`）です。 |
 
@@ -1273,18 +1272,14 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - OS の一時ディレクトリ（`os.tmpdir()`。通常は Linux で `/tmp`、macOS で `$TMPDIR`、Windows で `%TEMP%`）にある孤立した `subagent-*.pid` ファイル。
 - 同じディレクトリにある孤立した `subagent-*.log` ファイル。
 - **孤立した Serena 言語サーバー:** MCP クライアント（例: Claude）が終了すると、`serena start-mcp-server` は init の子プロセスになり、LSP 子プロセス（`tsserver`、`pyright`、…、数百 MB）がクライアントなしで残ります。ここで回収します。*アイドルだが接続中* のケースは [`serena reap`](#serena) で別に処理します。
-- `.gemini/antigravity/` 配下の Gemini Antigravity ディレクトリ（brain、implicit、knowledge）。`--json` は `--yes` を併用したときだけ中身を削除し、`~/.gemini/antigravity/` には触れません。
 
 **例:**
 ```bash
 # Preview what would be cleaned
 oma cleanup --dry-run
 
-# Clean with confirmation prompts
+# Clean up
 oma cleanup
-
-# Clean everything without prompts
-oma cleanup --yes
 
 # JSON output for automation
 oma cleanup --json

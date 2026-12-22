@@ -1262,7 +1262,7 @@ oma vault delete anthropic
 Ruim verweesde subagentprocessen en tijdelijke bestanden op.
 
 ```text
-oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 **Opties:**
@@ -1270,7 +1270,6 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 | Vlag | Beschrijving |
 |:-----|:-----------|
 | `--dry-run` | Toon wat zou worden opgeschoond zonder wijzigingen aan te brengen |
-| `-y, --yes` | Sla bevestigingsvragen over en ruim alles op |
 | `--json` | Geef uitvoer als JSON |
 | `--output <format>` | Uitvoerformaat (`text` of `json`) |
 
@@ -1278,18 +1277,14 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Verweesde `subagent-*.pid`-bestanden in de tijdelijke map van het OS (`os.tmpdir()`: meestal `/tmp` op Linux, `$TMPDIR` op macOS, `%TEMP%` op Windows).
 - Verweesde `subagent-*.log`-bestanden in dezelfde map.
 - **Verweesde Serena-language-servers** — wanneer een MCP-client (bijvoorbeeld Claude) afsluit, wordt `serena start-mcp-server` aan init gekoppeld en blijven de LSP-kindprocessen (`tsserver`, `pyright`, …, honderden MB) zonder client draaien. Deze worden hier opgeruimd. Het geval *inactief maar nog gekoppeld* wordt apart afgehandeld door [`serena reap`](#serena).
-- Gemini Antigravity-mappen (brain, implicit, knowledge) onder `.gemini/antigravity/`. `--json` verwijdert de inhoud alleen samen met `--yes`; `~/.gemini/antigravity/` blijft altijd ongemoeid.
 
 **Voorbeelden:**
 ```bash
 # Preview what would be cleaned
 oma cleanup --dry-run
 
-# Clean with confirmation prompts
+# Clean up
 oma cleanup
-
-# Clean everything without prompts
-oma cleanup --yes
 
 # JSON output for automation
 oma cleanup --json

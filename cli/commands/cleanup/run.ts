@@ -1,18 +1,8 @@
-import {
-  existsSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-} from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import {
-  AGENTS_RESULTS_DIR,
-  agentsPathFromRoot,
-} from "../../constants/paths.js";
 import {
   ownedProcessHasLiveMembers,
   stopOwnedProcess,
@@ -33,34 +23,8 @@ import {
 import type { CleanupResult } from "../../types/index.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 
-/** Antigravity leftovers in this project that the user agreed to remove. */
-async function selectGeminiDirs(
-  cwd: string,
-  skipConfirm: boolean,
-): Promise<string[]> {
-  // ~/.gemini/antigravity is the app's live store, not a project leftover.
-  if (cwd === homedir()) return [];
-  const root = join(cwd, ".gemini", "antigravity");
-  const dirs = ["brain", "implicit", "knowledge"]
-    .map((name) => join(root, name))
-    .filter((dir) => statSync(dir, { throwIfNoEntry: false })?.isDirectory());
-  if (dirs.length === 0 || skipConfirm) return dirs;
-
-  const confirmed = await p.confirm({
-    message: `Clean up IDE garbage?\n${dirs.map((dir) => `  - ${dir}`).join("\n")}`,
-    initialValue: true,
-  });
-  return confirmed === true ? dirs : [];
-}
-
-export async function cleanup(
-  dryRun = false,
-  jsonMode = false,
-  skipConfirm = false,
-): Promise<void> {
-  const cwd = process.cwd();
-  const projectRoot = resolveProjectRoot(cwd);
-  const resultsDir = agentsPathFromRoot(projectRoot, AGENTS_RESULTS_DIR);
+export async function cleanup(dryRun = false, jsonMode = false): Promise<void> {
+  const projectRoot = resolveProjectRoot(process.cwd());
   const tmpDir = tmpdir();
 
   const result: CleanupResult = {
@@ -68,12 +32,6 @@ export async function cleanup(
     skipped: 0,
     details: [],
   };
-
-  // JSON mode cannot ask, so without --yes these directories are only reported.
-  const geminiDirs = await selectGeminiDirs(
-    cwd,
-    dryRun || jsonMode || skipConfirm,
-  );
 
   const logAction = (msg: string) => {
     result.details.push(dryRun ? `[DRY-RUN] ${msg}` : `[CLEAN] ${msg}`);
@@ -198,46 +156,6 @@ export async function cleanup(
     }
   } catch {}
 
-  if (existsSync(resultsDir)) {
-    try {
-      const parallelDirs = readdirSync(resultsDir).filter((d) =>
-        d.startsWith("parallel-"),
-      );
-
-      for (const parallelDir of parallelDirs) {
-        const pidsPath = join(resultsDir, parallelDir, "pids.txt");
-        if (!existsSync(pidsPath)) continue;
-
-        const pidsContent = readFileSync(pidsPath, "utf-8");
-        const lines = pidsContent.split("\n").filter((l) => l.trim());
-
-        let hasRunning = false;
-        for (const line of lines) {
-          const [pidStr, agent] = line.split(":");
-          const value = pidStr?.trim() ?? "";
-          const pid = /^\d+$/.test(value) ? Number(value) : NaN;
-          if (!Number.isSafeInteger(pid) || pid <= 1) continue;
-
-          if (isProcessRunning(pid)) {
-            hasRunning = true;
-            // Legacy parallel lists carry no process identity or supervisor
-            // ownership. A live PID alone is never evidence of an orphan.
-            logSkip(
-              `Preserving live parallel process PID=${pid} (${agent?.trim() || "unknown"})`,
-            );
-          }
-        }
-
-        if (!hasRunning) {
-          logAction(`Removing stale PID list: ${pidsPath}`);
-          safeRemove(pidsPath);
-        }
-      }
-    } catch {}
-  } else {
-    logSkip(`No results directory found: ${resultsDir}`);
-  }
-
   // Orphaned Serena language servers: when an MCP client (e.g. claude) exits,
   // its `serena start-mcp-server` reparents to init (ppid === 1) and its LSP
   // children (tsserver/pyright/…, hundreds of MB) keep running with no client.
@@ -274,22 +192,6 @@ export async function cleanup(
       await killProcess(orphan.pid);
     }
   } catch {}
-
-  for (const dir of geminiDirs) {
-    if (jsonMode && !skipConfirm && !dryRun) {
-      logSkip(`Preserving ${dir}: pass --yes to remove it`);
-      continue;
-    }
-    for (const entry of readdirSync(dir)) {
-      const target = join(dir, entry);
-      try {
-        if (!dryRun) rmSync(target, { recursive: true, force: true });
-        logAction(`Removing Antigravity leftover: ${target}`);
-      } catch (error) {
-        logSkip(`Could not remove ${target}: ${String(error)}`);
-      }
-    }
-  }
 
   if (jsonMode) {
     console.log(JSON.stringify(result, null, 2));

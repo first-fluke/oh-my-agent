@@ -265,18 +265,16 @@ oma retro [window] [--json] [--output <format>] [--compare]
 ### cleanup（清理） {#cleanup}
 
 ```text
-oma cleanup [--dry-run] [-y | --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 | 标志 | 短标志 | 说明 | 默认值 |
 |:-----|:------|:-----------|:--------|
 | `--dry-run` | | 预览模式。列出所有将被清理的项，但不做任何更改。无论发现什么，退出码都是 0。 | `false` |
-| `--yes` | `-y` | 跳过所有确认提示，不经询问直接清理全部内容。适用于脚本和 CI。 | `false` |
 
 **清理内容：**
 1. 孤立的 PID 文件：所引用的进程已不再运行的 `/tmp/subagent-*.pid`。
 2. 孤立的日志文件：与已终止 PID 对应的 `/tmp/subagent-*.log`。
-3. Gemini Antigravity 目录：`.gemini/antigravity/brain/`、`.gemini/antigravity/implicit/`、`.gemini/antigravity/knowledge/`。这些目录会随时间累积状态，可能变得很大。
 
 ### agent spawn（启动智能体） {#agent-spawn}
 
@@ -522,7 +520,7 @@ watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
 
 ```bash
 # Clean up all orphaned processes without prompts
-oma cleanup --yes --json
+oma cleanup --json
 ```
 
 ### 工作区感知验证 {#workspace-aware-verification}
@@ -599,7 +597,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
-| `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
+| `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |

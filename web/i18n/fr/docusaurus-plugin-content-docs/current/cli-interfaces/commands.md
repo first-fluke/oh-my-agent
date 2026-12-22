@@ -1222,7 +1222,7 @@ oma vault delete anthropic
 Nettoie les processus de sous-agents orphelins et les fichiers temporaires.
 
 ```text
-oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 **Options :**
@@ -1230,7 +1230,6 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 | Option | Description |
 |:-----|:-----------|
 | `--dry-run` | Affiche ce qui serait nettoyé sans modifier les fichiers |
-| `-y, --yes` | Ignore les invites de confirmation et nettoie tout |
 | `--json` | Affiche au format JSON |
 | `--output <format>` | Format de sortie (`text` ou `json`) |
 
@@ -1238,18 +1237,14 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Fichiers `subagent-*.pid` orphelins dans le répertoire temporaire du système (`os.tmpdir()` : généralement `/tmp` sur Linux, `$TMPDIR` sur macOS, `%TEMP%` sur Windows).
 - Fichiers `subagent-*.log` orphelins dans le même répertoire.
 - **Serveurs de langage Serena orphelins** — lorsqu’un client MCP (par exemple Claude) se termine, son `serena start-mcp-server` est réadopté par init et ses enfants LSP (`tsserver`, `pyright`, …, des centaines de Mo) continuent de tourner sans client. Ils sont récupérés ici. Le cas *inactif mais encore attaché* est traité séparément par [`serena reap`](#serena).
-- Répertoires Gemini Antigravity (brain, implicit, knowledge) sous `.gemini/antigravity/`. `--json` ne supprime leur contenu qu'avec `--yes` ; `~/.gemini/antigravity/` n'est jamais touché.
 
 **Exemples :**
 ```bash
 # Preview what would be cleaned
 oma cleanup --dry-run
 
-# Clean with confirmation prompts
+# Clean up
 oma cleanup
-
-# Clean everything without prompts
-oma cleanup --yes
 
 # JSON output for automation
 oma cleanup --json

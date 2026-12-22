@@ -1265,7 +1265,7 @@ oma vault delete anthropic
 Czyści osierocone procesy subagentów i pliki tymczasowe.
 
 ```text
-oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 **Opcje:**
@@ -1273,7 +1273,6 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 | Flaga | Opis |
 |:-----|:-----------|
 | `--dry-run` | Pokazuje, co zostałoby wyczyszczone, bez wprowadzania zmian |
-| `-y, --yes` | Pomija pytania o potwierdzenie i czyści wszystko |
 | `--json` | Wyjście w formacie JSON |
 | `--output <format>` | Format wyjścia (`text` lub `json`) |
 
@@ -1281,18 +1280,14 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Osierocone pliki `subagent-*.pid` w systemowym katalogu tymczasowym (`os.tmpdir()`: zwykle `/tmp` w Linuksie, `$TMPDIR` w macOS, `%TEMP%` w Windows).
 - Osierocone pliki `subagent-*.log` w tym samym katalogu.
 - **Osierocone serwery językowe Serena** — gdy klient MCP (np. Claude) kończy pracę, jego `serena start-mcp-server` zostaje przypięty do init, a procesy potomne LSP (`tsserver`, `pyright`, …, setki MB) nadal działają bez klienta. Są tutaj usuwane. Przypadek *bezczynnego, ale nadal podłączonego* procesu obsługuje osobno [`serena reap`](#serena).
-- Katalogi Gemini Antigravity (brain, implicit, knowledge) pod `.gemini/antigravity/`. `--json` usuwa ich zawartość tylko razem z `--yes`, a `~/.gemini/antigravity/` nigdy nie jest ruszany.
 
 **Przykłady:**
 ```bash
 # Preview what would be cleaned
 oma cleanup --dry-run
 
-# Clean with confirmation prompts
+# Clean up
 oma cleanup
-
-# Clean everything without prompts
-oma cleanup --yes
 
 # JSON output for automation
 oma cleanup --json
