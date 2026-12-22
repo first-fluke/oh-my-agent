@@ -1807,7 +1807,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` nhận `all` (mặc định), `sessions` hoặc `serena`. `--max-age <duration>` cần có đơn vị, ví dụ `50d`; `0` tắt việc dọn dẹp theo tuổi.
 
-`memory keys` cấu hình kết nối Honcho hoặc credential cho embedding; `--dry-run` xem trước các đích đến mà không đọc hay ghi key. `memory setup` chuẩn bị một AgentMemory endpoint và có thể tùy chọn `--install` hoặc `--start` nó. `memory daemon` và `memory service` quản lý tiến trình cục bộ hoặc việc tích hợp OS service. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` và `memory gc` là các thao tác bảo trì; hãy kiểm tra đầu ra JSON hoặc dry-run của chúng trước khi áp dụng.
+`memory keys` cấu hình kết nối Honcho hoặc credential cho embedding; `--dry-run` xem trước các đích đến mà không đọc hay ghi key. `memory setup` chuẩn bị một AgentMemory endpoint và có thể tùy chọn `--install` hoặc `--start` nó. `memory daemon` và `memory service` quản lý tiến trình cục bộ hoặc việc tích hợp OS service. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` và `memory gc` là các thao tác bảo trì; hãy kiểm tra đầu ra JSON hoặc dry-run của chúng trước khi áp dụng. Bản sao lưu chép `~/.agentmemory` và, nếu AgentMemory giữ kho dữ liệu ở thư mục khác, cả thư mục đó dưới tên `data-dir/`.
 
 ## Quản lý skill
 

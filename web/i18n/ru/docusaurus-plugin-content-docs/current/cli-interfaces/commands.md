@@ -1807,7 +1807,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` принимает `all` (по умолчанию), `sessions` или `serena`. `--max-age <duration>` требует единицы измерения, например `50d`; `0` отключает очистку по возрасту.
 
-`memory keys` настраивает учётные данные для подключения к Honcho или для embeddings; `--dry-run` показывает места назначения, не читая и не записывая ключи. `memory setup` подготавливает endpoint AgentMemory и при необходимости может выполнить `--install` или `--start`. `memory daemon` и `memory service` управляют локальным процессом или интеграцией со службой ОС. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` и `memory gc` — действия по обслуживанию; изучите их JSON-вывод или результат dry-run, прежде чем применять их.
+`memory keys` настраивает учётные данные для подключения к Honcho или для embeddings; `--dry-run` показывает места назначения, не читая и не записывая ключи. `memory setup` подготавливает endpoint AgentMemory и при необходимости может выполнить `--install` или `--start`. `memory daemon` и `memory service` управляют локальным процессом или интеграцией со службой ОС. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` и `memory gc` — действия по обслуживанию; изучите их JSON-вывод или результат dry-run, прежде чем применять их. Резервная копия включает `~/.agentmemory`, а если AgentMemory хранит данные в другой папке, то и эту папку как `data-dir/`.
 
 ## Управление навыками
 

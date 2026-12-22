@@ -1750,7 +1750,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` accepte `all` (par défaut), `sessions` ou `serena`. `--max-age <duration>` nécessite une unité, par exemple `50d` ; `0` désactive l’élagage fondé sur l’âge.
 
-`memory keys` configure les identifiants de connexion Honcho ou d’embedding ; `--dry-run` prévisualise les destinations sans lire ni écrire de clés. `memory setup` prépare un endpoint AgentMemory et peut éventuellement l’installer ou le démarrer avec `--install` ou `--start`. `memory daemon` et `memory service` gèrent l’intégration avec un processus local ou un service système. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` et `memory gc` sont des actions de maintenance ; inspectez leur sortie JSON ou dry-run avant de les appliquer.
+`memory keys` configure les identifiants de connexion Honcho ou d’embedding ; `--dry-run` prévisualise les destinations sans lire ni écrire de clés. `memory setup` prépare un endpoint AgentMemory et peut éventuellement l’installer ou le démarrer avec `--install` ou `--start`. `memory daemon` et `memory service` gèrent l’intégration avec un processus local ou un service système. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` et `memory gc` sont des actions de maintenance ; inspectez leur sortie JSON ou dry-run avant de les appliquer. Une sauvegarde copie `~/.agentmemory` et, si AgentMemory conserve ses données dans un autre dossier, ce dossier sous `data-dir/`.
 
 ## Gestion des compétences {#skill-management}
 

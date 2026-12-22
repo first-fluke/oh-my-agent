@@ -1,4 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { isMap, parseDocument, stringify } from "yaml";
 import { agentMemoryConfigDir } from "./endpoint-config.js";
@@ -55,12 +61,22 @@ function isWithin(parent: string, child: string): boolean {
   return path === "" || (!path.startsWith("..") && !isAbsolute(path));
 }
 
+function hasPopulatedStore(dataDir: string): boolean {
+  return ["mem%3Asessions.bin", "mem%3Amemories.bin"].some(
+    (name) =>
+      (statSync(join(dataDir, "state_store.db", name), {
+        throwIfNoEntry: false,
+      })?.size ?? 0) > 0,
+  );
+}
+
 /**
  * AgentMemory's data directory for the OMA-managed instance, mirroring
- * AgentMemory's own resolution (AGENTMEMORY_DATA_DIR, a legacy `./data` store,
- * then the platform default, moved off XDG when it would land inside a git
- * work tree). OMA starts the service and the daemon in ~/.agentmemory, which is
- * the cwd that resolution sees.
+ * AgentMemory's own resolution (AGENTMEMORY_DATA_DIR, a legacy `./data` store
+ * unless the platform default already holds memories, then the platform
+ * default, moved off XDG when it would land inside a git work tree). OMA starts
+ * the service and the daemon in ~/.agentmemory, which is the cwd that
+ * resolution sees.
  */
 export function agentMemoryDataDir(context: EngineConfigContext): string {
   const cwd = agentMemoryConfigDir(context.homeDir);
@@ -72,17 +88,15 @@ export function agentMemoryDataDir(context: EngineConfigContext): string {
         ? join(context.homeDir, fromEnv.slice(1))
         : fromEnv,
     );
-  const legacy = resolve(cwd, "data");
-  if (
-    existsSync(join(legacy, "state_store.db")) ||
-    existsSync(join(legacy, "iii-config.yaml"))
-  )
-    return legacy;
-  const fallback = platformDefaultDataDir(context);
+  let fallback = platformDefaultDataDir(context);
   const gitParent = nearestGitParent(cwd);
   if (gitParent && isWithin(gitParent, fallback))
-    return platformDefaultDataDir(context, false);
-  return fallback;
+    fallback = platformDefaultDataDir(context, false);
+  const legacy = resolve(cwd, "data");
+  const hasLegacyStore =
+    existsSync(join(legacy, "state_store.db")) ||
+    existsSync(join(legacy, "iii-config.yaml"));
+  return hasLegacyStore && !hasPopulatedStore(fallback) ? legacy : fallback;
 }
 
 export function agentMemoryObservabilityConfigPath(

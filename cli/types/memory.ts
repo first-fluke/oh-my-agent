@@ -175,6 +175,8 @@ export type MemoryMaintainAction = "backup" | "prune" | "vacuum";
 export interface MemoryMaintainOptions {
   action: MemoryMaintainAction;
   homeDir?: string;
+  env?: NodeJS.ProcessEnv;
+  platform?: NodeJS.Platform;
   dryRun?: boolean;
   keep?: number | string;
   runner?: MemoryServiceCommandRunner;
@@ -190,6 +192,7 @@ export interface MemoryMaintainResult {
   action: MemoryMaintainAction;
   homeDir: string;
   configDir: string;
+  dataDir: string;
   backupDir: string;
   backupPath?: string;
   copiedFiles: number;

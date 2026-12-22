@@ -1,5 +1,6 @@
 import {
   cpSync,
+  type Dirent,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -8,6 +9,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import { agentMemoryDataDir } from "../../io/agentmemory/engine-config.js";
 import { defaultServiceCommandRunner } from "../../platform/agentmemory-service.js";
 import type {
   MemoryMaintainCommandResult,
@@ -24,6 +26,7 @@ import {
 
 const DEFAULT_BACKUP_KEEP = 5;
 const OMA_AGENTMEMORY_BACKUP_PREFIX = "oma-agentmemory-";
+const BACKUP_DATA_DIR = "data-dir";
 
 function parseNonNegativeInteger(
   value: number | string | undefined,
@@ -46,35 +49,35 @@ function isInsidePath(path: string, parent: string): boolean {
   return child === "" || (!child.startsWith("..") && !isAbsolute(child));
 }
 
-function isBackupSourcePath(path: string, configDir: string): boolean {
-  const backupDir = join(configDir, OMA_AGENTMEMORY_BACKUPS_DIR);
-  if (isInsidePath(path, backupDir)) return false;
-  if (path === join(configDir, OMA_AGENTMEMORY_PID_FILE)) return false;
-  return true;
+/**
+ * Folders that hold AgentMemory state: the config folder, and the data folder
+ * when AgentMemory keeps its store elsewhere. `to` is the place in the backup.
+ */
+function storageFolders(
+  configDir: string,
+  dataDir: string,
+): Array<{ from: string; to: string }> {
+  const folders = [{ from: configDir, to: "." }];
+  if (!isInsidePath(dataDir, configDir))
+    folders.push({ from: dataDir, to: BACKUP_DATA_DIR });
+  return folders.filter(({ from }) => existsSync(from));
 }
 
-function countBackupFiles(configDir: string): number {
-  if (!existsSync(configDir)) return 0;
-  let count = 0;
-  for (const entry of readdirSync(configDir, { withFileTypes: true })) {
-    const path = join(configDir, entry.name);
-    if (!isBackupSourcePath(path, configDir)) continue;
-    if (entry.isDirectory()) {
-      count += countBackupFiles(path);
-    } else if (entry.isFile()) {
-      count += 1;
-    }
-  }
-  return count;
+function backupEntries(dir: string, configDir: string): Dirent[] {
+  const skipped = [OMA_AGENTMEMORY_BACKUPS_DIR, OMA_AGENTMEMORY_PID_FILE].map(
+    (name) => join(configDir, name),
+  );
+  return readdirSync(dir, { withFileTypes: true }).filter(
+    (entry) => !skipped.includes(join(dir, entry.name)),
+  );
 }
 
-function copyBackupSource(configDir: string, backupPath: string): void {
-  mkdirSync(backupPath, { recursive: true, mode: 0o700 });
-  for (const entry of readdirSync(configDir, { withFileTypes: true })) {
-    const source = join(configDir, entry.name);
-    if (!isBackupSourcePath(source, configDir)) continue;
-    cpSync(source, join(backupPath, entry.name), { recursive: true });
-  }
+function listFiles(dir: string, configDir: string): string[] {
+  return backupEntries(dir, configDir).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return listFiles(path, configDir);
+    return entry.isFile() ? [path] : [];
+  });
 }
 
 function listBackups(
@@ -88,28 +91,6 @@ function listBackups(
       return { path, mtimeMs: statSync(path).mtimeMs };
     })
     .sort((a, b) => b.mtimeMs - a.mtimeMs || b.path.localeCompare(a.path));
-}
-
-function findSqliteTargets(configDir: string): string[] {
-  if (!existsSync(configDir)) return [];
-  const backupDir = join(configDir, OMA_AGENTMEMORY_BACKUPS_DIR);
-  const targets: string[] = [];
-  const visit = (dir: string) => {
-    if (isInsidePath(dir, backupDir)) return;
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      const path = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        visit(path);
-        continue;
-      }
-      if (!entry.isFile()) continue;
-      if (/\.(db|sqlite|sqlite3)$/i.test(entry.name)) {
-        targets.push(path);
-      }
-    }
-  };
-  visit(configDir);
-  return targets.sort();
 }
 
 function runCommand(
@@ -130,10 +111,17 @@ export function maintainAgentMemory(
 ): MemoryMaintainResult {
   const homeDir = args.homeDir ?? homedir();
   const configDir = agentMemoryConfigDir(homeDir);
+  const dataDir = agentMemoryDataDir({
+    homeDir,
+    env: args.env ?? process.env,
+    platform: args.platform ?? process.platform,
+  });
+  const folders = storageFolders(configDir, dataDir);
   const backupDir = agentMemoryBackupDir(homeDir);
   const keep = parseNonNegativeInteger(args.keep, DEFAULT_BACKUP_KEEP);
   const dryRun = args.dryRun === true;
-  const runner = args.runner ?? defaultServiceCommandRunner;
+  const runner =
+    args.runner ?? ((command) => defaultServiceCommandRunner(command, 0));
   let backupPath: string | undefined;
   let copiedFiles = 0;
   let prunedBackups: string[] = [];
@@ -142,19 +130,24 @@ export function maintainAgentMemory(
   let message: string;
 
   if (args.action === "backup") {
-    copiedFiles = countBackupFiles(configDir);
+    copiedFiles = folders.flatMap(({ from }) =>
+      listFiles(from, configDir),
+    ).length;
     backupPath = join(
       backupDir,
       `${OMA_AGENTMEMORY_BACKUP_PREFIX}${timestampSlug()}`,
     );
-    if (!existsSync(configDir)) {
-      message =
-        "AgentMemory config directory does not exist; nothing to backup";
+    if (folders.length === 0) {
+      message = "AgentMemory storage does not exist; nothing to backup";
     } else if (dryRun) {
       message = "AgentMemory backup would be created";
     } else {
-      mkdirSync(backupDir, { recursive: true, mode: 0o700 });
-      copyBackupSource(configDir, backupPath);
+      for (const { from, to } of folders) {
+        const target = join(backupPath, to);
+        mkdirSync(target, { recursive: true, mode: 0o700 });
+        for (const { name } of backupEntries(from, configDir))
+          cpSync(join(from, name), join(target, name), { recursive: true });
+      }
       message = "AgentMemory backup created";
     }
   } else if (args.action === "prune") {
@@ -171,7 +164,10 @@ export function maintainAgentMemory(
           ? "AgentMemory backups would be pruned"
           : "AgentMemory backups pruned";
   } else if (args.action === "vacuum") {
-    vacuumTargets = findSqliteTargets(configDir);
+    vacuumTargets = folders
+      .flatMap(({ from }) => listFiles(from, configDir))
+      .filter((path) => /\.(db|sqlite|sqlite3)$/i.test(path))
+      .sort();
     if (!dryRun) {
       vacuumResults = vacuumTargets.map((target) =>
         runCommand(runner, "sqlite3", [target, "VACUUM;"]),
@@ -179,7 +175,7 @@ export function maintainAgentMemory(
     }
     message =
       vacuumTargets.length === 0
-        ? "No AgentMemory SQLite files found"
+        ? "No SQLite files found; the current AgentMemory store needs no vacuum"
         : dryRun
           ? "AgentMemory SQLite files would be vacuumed"
           : "AgentMemory SQLite vacuum completed";
@@ -191,6 +187,7 @@ export function maintainAgentMemory(
     action: args.action,
     homeDir,
     configDir,
+    dataDir,
     backupDir,
     backupPath,
     copiedFiles,

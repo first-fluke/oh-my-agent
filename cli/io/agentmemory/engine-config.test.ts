@@ -75,6 +75,15 @@ describe("AgentMemory engine log level seed", () => {
     mkdirSync(legacy, { recursive: true });
     writeFileSync(join(legacy, "state_store.db"), "");
     expect(agentMemoryDataDir(context())).toBe(legacy);
+
+    // AgentMemory ignores the legacy store once the default one has memories.
+    const current = join(homeDir, ".local", "share", "agentmemory");
+    mkdirSync(join(current, "state_store.db"), { recursive: true });
+    const memories = join(current, "state_store.db", "mem%3Amemories.bin");
+    writeFileSync(memories, "");
+    expect(agentMemoryDataDir(context())).toBe(legacy);
+    writeFileSync(memories, "x");
+    expect(agentMemoryDataDir(context())).toBe(current);
   });
 
   it("creates a valid iii-observability entry when none exists", () => {

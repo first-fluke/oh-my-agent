@@ -396,6 +396,37 @@ describe("memory commands", () => {
     ).toBe(false);
   });
 
+  it("backs up and vacuums the data folder AgentMemory keeps elsewhere", () => {
+    const memoryDir = join(projectDir, ".agentmemory");
+    const dataDir = join(projectDir, ".local", "share", "agentmemory");
+    mkdirSync(memoryDir, { recursive: true });
+    mkdirSync(join(dataDir, "state_store.db"), { recursive: true });
+    writeFileSync(join(memoryDir, "endpoint.json"), "{}", "utf-8");
+    writeFileSync(join(dataDir, "state_store.db", "a.bin"), "a", "utf-8");
+    writeFileSync(join(dataDir, "old.sqlite"), "", "utf-8");
+    const context = {
+      homeDir: projectDir,
+      env: {},
+      platform: "linux" as const,
+    };
+
+    const result = maintainAgentMemory({ action: "backup", ...context });
+
+    expect(result).toMatchObject({ dataDir, copiedFiles: 3 });
+    const backupPath = result.backupPath ?? "";
+    expect(existsSync(join(backupPath, "endpoint.json"))).toBe(true);
+    expect(
+      readFileSync(
+        join(backupPath, "data-dir", "state_store.db", "a.bin"),
+        "utf-8",
+      ),
+    ).toBe("a");
+    expect(
+      maintainAgentMemory({ action: "vacuum", dryRun: true, ...context })
+        .vacuumTargets,
+    ).toEqual([join(dataDir, "old.sqlite")]);
+  });
+
   it("prunes old OMA-created AgentMemory backups", () => {
     const backupDir = join(projectDir, ".agentmemory", "backups");
     const oldBackup = join(backupDir, "oma-agentmemory-old");
@@ -506,5 +537,25 @@ sleep 0.5
       },
     });
     expect(result.start?.startedPid).toBeGreaterThan(0);
+  });
+
+  it("does not update the package when the backup fails", async () => {
+    // A file in place of the backups folder makes the copy fail.
+    mkdirSync(join(projectDir, ".agentmemory"), { recursive: true });
+    writeFileSync(join(projectDir, ".agentmemory", "backups"), "", "utf-8");
+    let upgradeCount = 0;
+
+    await expect(
+      upgradeAgentMemory({
+        homeDir: projectDir,
+        env: { OMA_NO_AGENTMEMORY: "1" },
+        bin: "true",
+        runner() {
+          upgradeCount += 1;
+          return { status: 0 };
+        },
+      }),
+    ).rejects.toThrow(/ENOTDIR|EEXIST/);
+    expect(upgradeCount).toBe(0);
   });
 });
