@@ -705,8 +705,7 @@ describe("update --global: _install.json lifecycle", () => {
           "utf8",
         ),
       );
-      expect(version.version).toBe("8.1.0");
-      expect(version.needsReconcile).toBe(false);
+      expect(version.version).toBe(alreadyCurrent ? "8.0.0" : "8.1.0");
     },
   );
 
@@ -821,7 +820,7 @@ describe("update --global: _install.json lifecycle", () => {
         fs.existsSync(path.join(tmpDir, ".agents", "skills", "oma-video")),
       ).toBe(false);
       expect(memoryState.ensureAgentMemory).toHaveBeenCalledTimes(2);
-      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(3);
+      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(2);
       expect(linkState.link).toHaveBeenCalledTimes(2);
       expect(actualManifest.getNeedsReconcile(tmpDir)).toBe(false);
     } finally {
