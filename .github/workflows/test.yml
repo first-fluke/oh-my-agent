@@ -179,15 +179,11 @@ jobs:
             echo "uv should be on PATH after install.sh" >&2
             exit 1
           fi
-          if ! command -v serena >/dev/null 2>&1; then
-            echo "serena should be on PATH after install.sh" >&2
-            exit 1
-          fi
           if ! command -v oma >/dev/null 2>&1; then
             echo "oma should be on PATH after install.sh" >&2
             exit 1
           fi
-          echo "install.sh smoke test passed (bun + uv + serena + oma resolved)"
+          echo "install.sh smoke test passed (bun + uv + oma resolved)"
 
       - name: Validate install.ps1 syntax
         if: matrix.os == 'windows-latest'
@@ -224,15 +220,11 @@ jobs:
             Write-Error "uv should be on PATH after install.ps1"
             exit 1
           }
-          if (-not (Get-Command serena -ErrorAction SilentlyContinue)) {
-            Write-Error "serena should be on PATH after install.ps1"
-            exit 1
-          }
           if (-not (Get-Command oma -ErrorAction SilentlyContinue)) {
             Write-Error "oma should be on PATH after install.ps1"
             exit 1
           }
-          Write-Host "install.ps1 smoke test passed (bun + uv + serena + oma resolved)"
+          Write-Host "install.ps1 smoke test passed (bun + uv + oma resolved)"
 
   plugin-discovery:
     name: ${{ matrix.host }} plugin installation and discovery

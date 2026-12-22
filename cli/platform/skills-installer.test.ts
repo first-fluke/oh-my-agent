@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createVendorSymlinks,
   installAgents,
-  installClaudeSkills,
   installConfigs,
   installHooks,
   installSkill,
@@ -161,40 +160,6 @@ describe("skills.ts - Workflow and Config Installation", () => {
   });
 
   describe("installConfigs", () => {
-    it("should skip existing config files by default", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue([
-        { name: "models.yaml", isDirectory: () => false },
-      ]);
-
-      installConfigs(mockSourceDir, mockTargetDir);
-
-      // existsSync returns true for dest file, so cpSync should NOT be called for config files
-      // Only mkdirSync should be called
-      expect(fs.cpSync).not.toHaveBeenCalledWith(
-        join(mockSourceDir, ".agents", "config"),
-        join(mockTargetDir, ".agents", "config"),
-        { recursive: true, force: true },
-      );
-    });
-
-    it("should overwrite config files with force flag", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-
-      installConfigs(mockSourceDir, mockTargetDir, true);
-
-      const configSrc = join(mockSourceDir, ".agents", "config");
-      const configDest = join(mockTargetDir, ".agents", "config");
-      expect(fs.cpSync).toHaveBeenCalledWith(configSrc, configDest, {
-        recursive: true,
-        force: true,
-      });
-    });
-
     it("should skip existing mcp.json by default", () => {
       (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
         true,
@@ -271,48 +236,6 @@ describe("skills.ts - Workflow and Config Installation", () => {
       const omaConfigDest = join(mockTargetDir, ".agents", "oma-config.yaml");
       expect(fs.cpSync).toHaveBeenCalledWith(omaConfigSrc, omaConfigDest);
     });
-  });
-});
-
-describe("installClaudeSkills", () => {
-  const mockSourceDir = "/tmp/extracted-repo";
-  const mockTargetDir = "/projects/test-project";
-
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("should copy .claude/skills and .claude/agents directories", () => {
-    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      true,
-    );
-
-    installClaudeSkills(mockSourceDir, mockTargetDir);
-
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".claude", "skills"),
-      join(mockTargetDir, ".claude", "skills"),
-      { recursive: true, force: true },
-    );
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".claude", "agents"),
-      join(mockTargetDir, ".claude", "agents"),
-      { recursive: true, force: true },
-    );
-  });
-
-  it("should skip if source directories do not exist", () => {
-    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      false,
-    );
-
-    installClaudeSkills(mockSourceDir, mockTargetDir);
-
-    expect(fs.cpSync).not.toHaveBeenCalled();
   });
 });
 

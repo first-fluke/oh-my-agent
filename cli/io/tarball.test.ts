@@ -23,8 +23,6 @@ import {
 const state = vi.hoisted(() => ({
   routes: new Map<string, () => unknown>(),
   requested: [] as string[],
-  gitCalls: [] as string[][],
-  gitImpl: null as null | ((args: string[]) => void),
 }));
 
 function httpError(status: number): Error {
@@ -51,24 +49,6 @@ vi.mock("./http.js", () => ({
 
 vi.mock("../package.json", () => ({ default: { version: "9.9.9" } }));
 
-vi.mock("node:child_process", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("node:child_process")>();
-  return {
-    ...actual,
-    execFileSync: vi.fn(
-      (command: string, args: string[], options?: Record<string, unknown>) => {
-        if (command === "git") {
-          state.gitCalls.push(args);
-          if (!state.gitImpl) throw new Error("git clone disabled in tests");
-          state.gitImpl(args);
-          return Buffer.alloc(0);
-        }
-        return actual.execFileSync(command, args, options as never);
-      },
-    ),
-  };
-});
-
 const {
   DownloadIntegrityError,
   downloadAndExtract,
@@ -80,11 +60,8 @@ const {
 } = await import("./tarball.js");
 
 const VERSION = "9.9.9";
-const MAIN_URLS = [
-  "https://api.github.com/repos/first-fluke/oh-my-agent/tarball/main",
-  "https://codeload.github.com/first-fluke/oh-my-agent/tar.gz/main",
-  "https://github.com/first-fluke/oh-my-agent/archive/main.tar.gz",
-];
+const MAIN_URL =
+  "https://codeload.github.com/first-fluke/oh-my-agent/tar.gz/main";
 
 const fixtureRoot = mkdtempSync(join(tmpdir(), "oma-tarball-fixtures-"));
 let fixtureSeq = 0;
@@ -124,8 +101,6 @@ const cleanups: Array<() => void> = [];
 beforeEach(() => {
   state.routes.clear();
   state.requested.length = 0;
-  state.gitCalls.length = 0;
-  state.gitImpl = null;
   vi.stubEnv("OMA_UPDATE_CHANNEL", "");
 });
 
@@ -145,8 +120,6 @@ describe("downloadAndExtract — release channel", () => {
     const result = await downloadAndExtract({ version: VERSION });
     cleanups.push(result.cleanup);
 
-    expect(result.source).toBe("release-asset");
-    expect(result.version).toBe(VERSION);
     expect(result.warnings).toEqual([]);
     expect(readExtractedVersion(result.dir)).toBe(VERSION);
     expect(
@@ -188,7 +161,6 @@ describe("downloadAndExtract — release channel", () => {
     for (const url of unverified) {
       state.routes.set(url, () => makeArchive(VERSION, `oh-my-agent-${tag}`));
     }
-    state.gitImpl = () => {};
 
     const error = await downloadAndExtract({ version: VERSION }).catch(
       (e: unknown) => e as Error,
@@ -201,8 +173,7 @@ describe("downloadAndExtract — release channel", () => {
     );
     expect((error as Error).message).toMatch(/never from an unverified/);
     expect(state.requested.some((url) => unverified.includes(url))).toBe(false);
-    expect(state.requested.some((url) => MAIN_URLS.includes(url))).toBe(false);
-    expect(state.gitCalls).toEqual([]);
+    expect(state.requested).not.toContain(MAIN_URL);
   });
 
   it("refuses a release whose archive has no checksum file", async () => {
@@ -249,7 +220,6 @@ describe("downloadAndExtract — release channel", () => {
     cleanups.push(result.cleanup);
 
     expect(resolveReleaseVersion()).toBe(VERSION);
-    expect(result.version).toBe(VERSION);
     expect(state.requested).toEqual([
       releaseAssetUrls(VERSION).checksum,
       releaseAssetUrls(VERSION).archive,
@@ -267,22 +237,20 @@ describe("downloadAndExtract — release channel", () => {
 describe("downloadAndExtract — main channel", () => {
   it("downloads main only when OMA_UPDATE_CHANNEL=main, with a warning", async () => {
     vi.stubEnv("OMA_UPDATE_CHANNEL", "main");
-    state.routes.set(MAIN_URLS[0] as string, () =>
+    state.routes.set(MAIN_URL, () =>
       makeArchive("1.0.0", "first-fluke-oh-my-agent-abc123"),
     );
 
     const result = await downloadAndExtract({ version: VERSION });
     cleanups.push(result.cleanup);
 
-    expect(result.source).toBe("main-archive");
-    expect(result.version).toBeNull();
     expect(result.warnings[0]).toMatch(
       /unreleased content from the main branch/,
     );
     expect(
       existsSync(join(result.dir, ".agents", "workflows", "work.md")),
     ).toBe(true);
-    expect(state.requested).toEqual([MAIN_URLS[0]]);
+    expect(state.requested).toEqual([MAIN_URL]);
   });
 });
 

@@ -403,11 +403,7 @@ Codex protège ses hooks derrière une étape de confiance unique : `.codex/hook
 
 Les fichiers d'agents natifs sont générés à partir de `.agents/agents/` par `oma link`, `oma install` ou `oma update`, plutôt que d'être directement liés.
 
-### 10. Workflows globaux
-
-`installGlobalWorkflows()` installe les fichiers de workflow susceptibles d'être nécessaires globalement, en dehors du répertoire du projet.
-
-### 11. Configuration git recommandée et MCP
+### 10. Configuration git recommandée et MCP
 
 Comme indiqué dans la voie CLI, install/update peuvent configurer les réglages **globaux** recommandés de git (`rerere.enabled`, `init.defaultBranch`) après consentement interactif, et peuvent configurer les réglages MCP lorsque cela s'applique.
 

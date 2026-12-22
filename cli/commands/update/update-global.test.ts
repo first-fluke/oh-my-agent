@@ -59,16 +59,6 @@ const manifestState = vi.hoisted(() => ({
   hasInstalledProject: vi.fn(() => true),
   getNeedsReconcile: vi.fn(() => false),
   setNeedsReconcile: vi.fn(),
-  snapshotArtifacts: vi.fn(() => ({})),
-  diffArtifacts: vi.fn(() => ({
-    addedSkills: [],
-    removedSkills: [],
-    addedWorkflows: [],
-    removedWorkflows: [],
-  })),
-  hasArtifactChanges: vi.fn(() => false),
-  readSkillDescription: vi.fn(() => null),
-  readWorkflowDescription: vi.fn(() => null),
 }));
 
 const tarballState = vi.hoisted(() => ({
@@ -372,14 +362,6 @@ describe("update --global: _install.json lifecycle", () => {
     manifestState.hasInstalledProject.mockReturnValue(true);
     manifestState.getNeedsReconcile.mockReturnValue(false);
     manifestState.setNeedsReconcile.mockReset();
-    manifestState.snapshotArtifacts.mockReturnValue({});
-    manifestState.diffArtifacts.mockReturnValue({
-      addedSkills: [],
-      removedSkills: [],
-      addedWorkflows: [],
-      removedWorkflows: [],
-    });
-    manifestState.hasArtifactChanges.mockReturnValue(false);
     skillsState.getInstalledSkillNames.mockReset().mockReturnValue([]);
 
     lockState.acquireLock.mockReturnValue({ ok: true, release: vi.fn() });
@@ -759,9 +741,6 @@ describe("update --global: _install.json lifecycle", () => {
     );
     manifestState.setNeedsReconcile.mockImplementation(
       actualManifest.setNeedsReconcile,
-    );
-    manifestState.snapshotArtifacts.mockImplementation(() =>
-      actualManifest.snapshotArtifacts(tmpDir),
     );
     skillsState.getInstalledSkillNames.mockImplementation(
       actualSkills.getInstalledSkillNames,

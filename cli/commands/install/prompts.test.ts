@@ -1,80 +1,102 @@
-import { describe, expect, it } from "vitest";
-import {
-  PRESET_BACKED_VENDORS,
-  resolveDefaultPreset,
-  selectedPresetVendors,
-} from "./prompts.js";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CliVendor } from "../../types/index.js";
 
-describe("selectedPresetVendors", () => {
-  it("returns only vendors that have a matching single-vendor preset", () => {
-    expect(selectedPresetVendors(["claude", "codex"])).toEqual([
-      "claude",
-      "codex",
-    ]);
-  });
+const prompts = vi.hoisted(() => ({
+  confirm: vi.fn(),
+  select: vi.fn(),
+  isCancel: vi.fn(() => false),
+  cancel: vi.fn(),
+  log: { info: vi.fn() },
+}));
+vi.mock("@clack/prompts", () => prompts);
 
-  it("is empty for native-dispatch-only selections (OpenCode, grok, kiro)", () => {
-    expect(selectedPresetVendors(["opencode"])).toEqual([]);
-    expect(selectedPresetVendors(["opencode", "grok", "kiro"])).toEqual([]);
-  });
+import { promptDevToolsBrowsers, promptModelPreset } from "./prompts.js";
 
-  it("treats Kilo like OpenCode (native dispatch, no single-vendor preset)", () => {
-    expect(selectedPresetVendors(["kilo"])).toEqual([]);
-    expect(selectedPresetVendors(["kilo", "claude"])).toEqual(["claude"]);
-  });
-
-  it("returns the preset-backed subset of a mixed selection", () => {
-    expect(selectedPresetVendors(["opencode", "codex"])).toEqual(["codex"]);
-  });
+let root: string;
+beforeEach(() => {
+  vi.clearAllMocks();
+  prompts.isCancel.mockReturnValue(false);
+  root = mkdtempSync(join(tmpdir(), "oma-prompts-"));
+  mkdirSync(join(root, ".agents"));
 });
+afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-describe("resolveDefaultPreset", () => {
-  // Fresh installs follow their invoking runtime without model pins.
-  it("defaults OpenCode-only fresh installs to auto", () => {
-    expect(resolveDefaultPreset(null, ["opencode"])).toBe("auto");
-  });
+function savePreset(preset: string): void {
+  writeFileSync(
+    join(root, ".agents", "oma-config.yaml"),
+    `model_preset: ${preset}\n`,
+  );
+}
 
-  it("defaults other native-dispatch-only selections to auto", () => {
-    expect(resolveDefaultPreset(null, ["grok", "kiro", "copilot"])).toBe(
-      "auto",
-    );
-  });
+describe("promptModelPreset", () => {
+  it.each<CliVendor[][]>([[["opencode"]], [["claude", "codex"]]])(
+    "defaults an unattended fresh install to auto (%s)",
+    async (vendors) => {
+      expect(await promptModelPreset(root, vendors, true, vi.fn())).toBe(
+        "auto",
+      );
+    },
+  );
 
-  it("follows the runtime even when preset-backed vendors are selected", () => {
-    expect(resolveDefaultPreset(null, ["claude"])).toBe("auto");
-    expect(resolveDefaultPreset(null, ["opencode", "codex"])).toBe("auto");
-  });
+  it.each(["antigravity", "opencode-local"])(
+    "keeps the saved preset %s on re-install",
+    async (preset) => {
+      savePreset(preset);
+      expect(await promptModelPreset(root, ["opencode"], true, vi.fn())).toBe(
+        preset,
+      );
+    },
+  );
 
-  it("preserves an existing built-in preset verbatim on re-install", () => {
-    expect(resolveDefaultPreset("antigravity", ["opencode"])).toBe(
-      "antigravity",
-    );
-  });
+  it("makes the step optional when no selected host has its own preset", async () => {
+    prompts.confirm.mockResolvedValue(false);
 
-  it("preserves an existing custom preset, never clobbering it with 'mixed'", () => {
-    expect(resolveDefaultPreset("opencode-local", ["opencode"])).toBe(
-      "opencode-local",
-    );
-  });
-
-  it("uses auto for full-vendor installs", () => {
     expect(
-      resolveDefaultPreset(null, ["claude", "codex", "cursor", "qwen"]),
+      await promptModelPreset(root, ["opencode", "kilo"], false, vi.fn()),
     ).toBe("auto");
+    expect(prompts.select).not.toHaveBeenCalled();
   });
-});
 
-describe("PRESET_BACKED_VENDORS", () => {
-  it("excludes the cross-vendor 'mixed' meta-preset", () => {
-    expect(PRESET_BACKED_VENDORS as readonly string[]).not.toContain("mixed");
+  it("asks for the preset directly when a selected host has one", async () => {
+    savePreset("opencode-local");
+    prompts.select.mockResolvedValue("claude");
+
+    expect(
+      await promptModelPreset(root, ["kilo", "claude"], false, vi.fn()),
+    ).toBe("claude");
+    expect(prompts.confirm).not.toHaveBeenCalled();
+    // A custom preset stays selectable.
+    expect(prompts.select).toHaveBeenCalledWith(
+      expect.objectContaining({
+        initialValue: "opencode-local",
+        options: expect.arrayContaining([
+          expect.objectContaining({ value: "opencode-local" }),
+        ]),
+      }),
+    );
+  });
+
+  it("cleans up and exits when the prompt is cancelled", async () => {
+    const exit = vi.spyOn(process, "exit").mockImplementation(() => {
+      throw new Error("exit");
+    });
+    prompts.isCancel.mockReturnValue(true);
+    const cleanup = vi.fn();
+
+    await expect(
+      promptModelPreset(root, ["claude"], false, cleanup),
+    ).rejects.toThrow("exit");
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(exit).toHaveBeenCalledWith(0);
+    exit.mockRestore();
   });
 });
 
 describe("promptDevToolsBrowsers", () => {
   it("defaults to no browser MCP in non-interactive mode", async () => {
-    const { promptDevToolsBrowsers } = await import("./prompts.js");
-    const cleanup = () => {};
-    const result = await promptDevToolsBrowsers(true, cleanup);
-    expect(result).toEqual([]);
+    expect(await promptDevToolsBrowsers(true, () => {})).toEqual([]);
   });
 });

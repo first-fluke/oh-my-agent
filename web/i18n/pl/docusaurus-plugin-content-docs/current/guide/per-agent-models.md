@@ -219,10 +219,6 @@ models:
     auth_hint: "Requires Antigravity CLI sign-in (Google AI Pro tier)"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: true
-      computer_use: false
       native_dispatch_from: [antigravity]
       api_only: false
 ```
@@ -369,10 +365,6 @@ models:
     auth_hint: "Requires Antigravity CLI sign-in (Google AI Pro tier)"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: true
-      computer_use: false
       native_dispatch_from: [antigravity]
       api_only: false
 
@@ -470,10 +462,6 @@ models:
     auth_hint: "OpenCode Go subscription — run: opencode auth login"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: false
-      computer_use: false
       native_dispatch_from: [opencode]
       api_only: false
 
@@ -536,10 +524,6 @@ models:
     auth_hint: "Kimi subscription — run: kimi login"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: false
-      computer_use: false
       native_dispatch_from: []
       api_only: false
 

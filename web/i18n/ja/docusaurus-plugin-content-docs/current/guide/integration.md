@@ -405,11 +405,7 @@ Qwen は `.agents/skills/` を直接読み取るため、OMA は `.qwen/skills/o
 
 ベンダー固有のネイティブエージェントファイルは直接シンボリックリンクするのではなく、`oma link`、`oma install`、`oma update` が `.agents/agents/` から生成します。
 
-### 10. グローバルワークフロー
-
-`installGlobalWorkflows()` はプロジェクトディレクトリの外でグローバルに必要になるワークフローファイルをインストールします。
-
-### 11. 推奨 Git 設定と MCP
+### 10. 推奨 Git 設定と MCP
 
 CLI パスで説明したとおり、install と update は対話的な同意を得て推奨する**グローバル** Git 設定（`rerere.enabled`、`init.defaultBranch`）を任意で構成し、該当する場合は MCP 設定も構成します。
 

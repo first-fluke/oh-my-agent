@@ -404,11 +404,7 @@ Qwen 会直接读取 `.agents/skills/`，因此 OMA 不会创建 `.qwen/skills/o
 
 供应商原生智能体文件由 `.agents/agents/` 经 `oma link`、`oma install` 或 `oma update` 生成，不会直接创建符号链接。
 
-### 10. 全局工作流 {#10-global-workflows}
-
-`installGlobalWorkflows()` 安装可能需要全局使用的工作流文件（项目目录之外）。
-
-### 11. 推荐的 git 配置 + MCP {#11-recommended-git-config--mcp}
+### 10. 推荐的 git 配置 + MCP {#11-recommended-git-config--mcp}
 
 如上文 CLI 路径所述，安装或更新会根据交互式同意可选配置推荐的**全局** git 设置（`rerere.enabled`、`init.defaultBranch`），并在适用时配置 MCP 设置。
 

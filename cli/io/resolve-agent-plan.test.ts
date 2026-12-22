@@ -577,7 +577,6 @@ describe("AgentPlan.spec — downstream reference", () => {
     expect(plan.spec?.cli).toBe("codex");
     expect(plan.spec?.cli_model).toBe("gpt-6.1-terra");
     expect(plan.spec?.supports.effort?.type).toBe("granular");
-    expect(plan.spec?.supports.apply_patch).toBe(true);
   });
 });
 

@@ -1,80 +1,93 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import pc from "picocolors";
-import {
-  diffArtifacts,
-  hasArtifactChanges,
-  readSkillDescription,
-  readWorkflowDescription,
-  snapshotArtifacts,
-} from "../../platform/manifest.js";
 import type { DanglingWrapper } from "../../platform/skills-installer/dangling-wrappers.js";
+import { parseFrontmatter } from "../../utils/frontmatter.js";
 import type { UpdateUI } from "./ui.js";
 
-export type NewSkillNote = {
-  name: string;
-  desc: ReturnType<typeof readSkillDescription>;
-};
+const listDir = (dir: string) =>
+  existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [];
+
+/** Skill and workflow names installed under `root`, sorted. */
+export function readArtifacts(root: string): {
+  skills: string[];
+  workflows: string[];
+} {
+  return {
+    skills: listDir(join(root, ".agents", "skills"))
+      .filter((entry) => entry.isDirectory() && entry.name.startsWith("oma-"))
+      .map((entry) => entry.name)
+      .sort(),
+    workflows: listDir(join(root, ".agents", "workflows"))
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".md"))
+      .map((entry) => entry.name.replace(/\.md$/, ""))
+      .sort(),
+  };
+}
+
+/** `name: first sentence of its description`, for one line of a note. */
+export function describeArtifact(
+  root: string,
+  kind: "skills" | "workflows",
+  name: string,
+): string {
+  const file = join(
+    root,
+    ".agents",
+    kind,
+    kind === "skills" ? join(name, "SKILL.md") : `${name}.md`,
+  );
+  const description = existsSync(file)
+    ? parseFrontmatter(readFileSync(file, "utf-8")).frontmatter.description
+    : undefined;
+  if (typeof description !== "string" || !description.trim())
+    return `  ${pc.cyan(name)}`;
+  const sentence = description.trim().split(/(?<=[.!?])\s+/)[0] ?? "";
+  return `  ${pc.cyan(name)}: ${pc.dim(sentence.length > 100 ? `${sentence.slice(0, 97)}...` : sentence)}`;
+}
 
 /** Render the "What's new" note comparing artifacts before/after the update. */
 export function noteArtifactDiff(
   ui: UpdateUI,
   cwd: string,
-  beforeArtifacts: ReturnType<typeof snapshotArtifacts>,
+  before: ReturnType<typeof readArtifacts>,
 ): void {
-  const artifactDiff = diffArtifacts(beforeArtifacts, snapshotArtifacts(cwd));
-  if (hasArtifactChanges(artifactDiff)) {
-    const lines: string[] = [];
-    if (artifactDiff.addedSkills.length > 0) {
-      lines.push(pc.green("+ Skills"));
-      for (const name of artifactDiff.addedSkills) {
-        const desc = readSkillDescription(cwd, name);
-        lines.push(
-          desc ? `  ${pc.cyan(name)}: ${pc.dim(desc)}` : `  ${pc.cyan(name)}`,
-        );
-      }
-    }
-    if (artifactDiff.addedWorkflows.length > 0) {
-      lines.push(pc.green("+ Workflows"));
-      for (const name of artifactDiff.addedWorkflows) {
-        const desc = readWorkflowDescription(cwd, name);
-        lines.push(
-          desc ? `  ${pc.cyan(name)}: ${pc.dim(desc)}` : `  ${pc.cyan(name)}`,
-        );
-      }
-    }
-    if (artifactDiff.removedSkills.length > 0) {
-      lines.push(
-        `${pc.red("- Skills")}    ${artifactDiff.removedSkills.join(", ")}`,
-      );
-    }
-    if (artifactDiff.removedWorkflows.length > 0) {
-      lines.push(
-        `${pc.red("- Workflows")} ${artifactDiff.removedWorkflows.join(", ")}`,
-      );
-    }
-    ui.note(lines.join("\n"), "What's new");
-  }
+  const after = readArtifacts(cwd);
+  const lines = (["skills", "workflows"] as const).flatMap((kind) => {
+    const label = kind === "skills" ? "Skills" : "Workflows";
+    const added = after[kind].filter((name) => !before[kind].includes(name));
+    const removed = before[kind].filter((name) => !after[kind].includes(name));
+    return [
+      ...(added.length > 0
+        ? [
+            pc.green(`+ ${label}`),
+            ...added.map((name) => describeArtifact(cwd, kind, name)),
+          ]
+        : []),
+      ...(removed.length > 0
+        ? [`${pc.red(`- ${label}`)} ${removed.join(", ")}`]
+        : []),
+    ];
+  });
+  if (lines.length > 0) ui.note(lines.join("\n"), "What's new");
 }
 
-/** Render the "New skills available" note for skills pruned during the update. */
-export function noteNewSkills(
-  ui: UpdateUI,
-  newSkillNotes: NewSkillNote[],
-): void {
-  if (newSkillNotes.length > 0) {
-    const plural = newSkillNotes.length === 1 ? "" : "s";
-    const lines = [
+/** Render the "New skills available" note for skills this update left out. */
+export function noteNewSkills(ui: UpdateUI, newSkills: string[]): void {
+  if (newSkills.length === 0) return;
+  const one = newSkills.length === 1;
+  ui.note(
+    [
       pc.dim(
-        `${newSkillNotes.length} new skill${plural} shipped in this release but ${newSkillNotes.length === 1 ? "was" : "were"} not installed:`,
+        `${newSkills.length} new skill${one ? "" : "s"} shipped in this release but ${one ? "was" : "were"} not installed:`,
       ),
-      ...newSkillNotes.map(({ name, desc }) =>
-        desc ? `  ${pc.cyan(name)}: ${pc.dim(desc)}` : `  ${pc.cyan(name)}`,
-      ),
+      ...newSkills,
       pc.dim(
-        `Run ${pc.cyan("oma update --with-new-skills")} to add ${newSkillNotes.length === 1 ? "it" : "them"}.`,
+        `Run ${pc.cyan("oma update --with-new-skills")} to add ${one ? "it" : "them"}.`,
       ),
-    ];
-    ui.note(lines.join("\n"), "New skills available");
-  }
+    ].join("\n"),
+    "New skills available",
+  );
 }
 
 /** Render the note for vendor wrappers removed because their target is gone. */

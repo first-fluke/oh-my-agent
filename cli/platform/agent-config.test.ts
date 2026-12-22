@@ -3,27 +3,28 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
+import { parse as parseYaml } from "yaml";
 import { EXTENSION_VENDORS, VENDORS } from "../constants/vendors.js";
+import { OmaConfigSchema } from "./agent-config/schemas.js";
 import {
   type AgentSpec,
   loadAgentPersona,
   loadExecutionProtocol,
   type OmaConfig,
   type OmaDocsConfig,
-  parseOmaConfig,
 } from "./agent-config.js";
 
 // ---------------------------------------------------------------------------
 // agent-config.test.ts
 // Tests for OmaConfig schema (model-preset unified config).
-//
-// Note: parseOmaConfig validates the full schema. The 'agents' override map
-// uses z.record(AgentIdEnum, AgentSpec) which requires all 11 keys when
-// present as a full record — partial overrides are passed as OmaConfig
-// objects directly to resolveAgentPlanFromConfig in runtime-dispatch.test.ts.
 // ---------------------------------------------------------------------------
 
-describe("parseOmaConfig — minimal valid config", () => {
+function parseOmaConfig(content: string): OmaConfig | null {
+  const result = OmaConfigSchema.safeParse(parseYaml(content));
+  return result.success ? (result.data as OmaConfig) : null;
+}
+
+describe("OmaConfigSchema — minimal valid config", () => {
   it("parses language + model_preset", () => {
     const yaml = "language: en\nmodel_preset: claude\n";
     const result = parseOmaConfig(yaml);
@@ -64,7 +65,7 @@ describe("parseOmaConfig — minimal valid config", () => {
   );
 });
 
-describe("parseOmaConfig — missing or invalid required fields", () => {
+describe("OmaConfigSchema — missing or invalid required fields", () => {
   it("returns null when model_preset is absent", () => {
     expect(parseOmaConfig("language: en\n")).toBeNull();
   });
@@ -83,7 +84,7 @@ describe("parseOmaConfig — missing or invalid required fields", () => {
   });
 });
 
-describe("parseOmaConfig — removed keys", () => {
+describe("OmaConfigSchema — removed keys", () => {
   // `oma update` keeps oma-config.yaml byte for byte, so a file can hold keys
   // oma stopped reading. They must not make the whole file unparseable.
   it("still parses a file that kept custom_presets and agents.orchestrator", () => {
@@ -106,7 +107,7 @@ describe("parseOmaConfig — removed keys", () => {
   });
 });
 
-describe("parseOmaConfig — vendors", () => {
+describe("OmaConfigSchema — vendors", () => {
   it("accepts the installer's vendor list", () => {
     const result = parseOmaConfig(
       "language: en\nmodel_preset: claude\nvendors:\n  - codex\n  - claude\n",
@@ -122,7 +123,7 @@ describe("parseOmaConfig — vendors", () => {
   });
 });
 
-describe("parseOmaConfig — models passthrough", () => {
+describe("OmaConfigSchema — models passthrough", () => {
   it("passes through inline models definition", () => {
     const yaml = [
       "language: en",
@@ -186,7 +187,7 @@ describe("OmaConfig TypeScript interface", () => {
   });
 });
 
-describe("parseOmaConfig — docs.auto_verify field", () => {
+describe("OmaConfigSchema — docs.auto_verify field", () => {
   it("parses docs.auto_verify: true", () => {
     const yaml = [
       "language: en",

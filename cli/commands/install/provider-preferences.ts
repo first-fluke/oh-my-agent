@@ -1,9 +1,8 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import * as p from "@clack/prompts";
-import { isMap, parseDocument } from "yaml";
-import type { InstallPreset } from "../../platform/install-presets.js";
+import { isMap } from "yaml";
 import { createSearchProviderRegistry } from "../../platform/search-providers.js";
+import { editConfig, openConfig } from "../../utils/config-edit.js";
+import { answered } from "../../utils/prompt-answer.js";
 import {
   type HonchoConfig,
   HonchoConfigSchema,
@@ -40,25 +39,14 @@ function readMapping(value: unknown): unknown {
   return value.toJSON();
 }
 
-function readPreferences(
-  root: string,
-  path = join(root, ".agents", "oma-config.yaml"),
-) {
-  const doc = parseDocument(existsSync(path) ? readFileSync(path, "utf8") : "");
-  if (doc.errors.length || (doc.contents != null && !isMap(doc.contents)))
-    throw new Error(`Invalid configuration in ${path}`);
-  return { path, doc };
-}
-
 /** Resolve explicit choices before prompting; reinstall retains saved providers. */
 export async function promptProviders(
   root: string,
   nonInteractive: boolean,
   cleanup: () => void,
   options: ProviderInstallOptions = {},
-  preset?: Pick<InstallPreset, "codeIntelligence">,
 ): Promise<ProviderSelection> {
-  const { doc } = readPreferences(root);
+  const { doc } = openConfig(root);
   const existing = ProvidersSchema.parse(
     readMapping(doc.get("providers", true)),
   );
@@ -73,7 +61,6 @@ export async function promptProviders(
       code_intelligence:
         explicit.code_intelligence ??
         existing.code_intelligence ??
-        preset?.codeIntelligence ??
         PROVIDER_DEFAULTS.code_intelligence,
       semantic_memory:
         explicit.semantic_memory ??
@@ -83,14 +70,7 @@ export async function promptProviders(
   };
   const searchRegistry = createSearchProviderRegistry();
   if (explicit.web) searchRegistry.resolve(explicit.web, "web");
-  const uncancel = <T>(value: T): Exclude<T, symbol> => {
-    if (p.isCancel(value)) {
-      cleanup();
-      p.cancel("Cancelled.");
-      process.exit(0);
-    }
-    return value as Exclude<T, symbol>;
-  };
+  const uncancel = <T>(value: T) => answered(value, cleanup);
   if (!nonInteractive && !explicit.code_intelligence) {
     chosen.providers.code_intelligence = uncancel(
       await p.select({
@@ -215,18 +195,26 @@ export function saveProviders(
   root: string,
   selection: ProviderSelection,
 ): void {
-  const { path, doc } = readPreferences(root);
-  ProvidersSchema.parse(readMapping(doc.get("providers", true)));
-  for (const [key, value] of Object.entries(selection.providers)) {
-    doc.setIn(["providers", key], value);
-  }
+  ProvidersSchema.parse(
+    readMapping(openConfig(root).doc.get("providers", true)),
+  );
+  const { providers, honcho } = selection;
+  const under = (prefix: string[], values: object) =>
+    Object.entries(values).map(([key, value]): [string[], unknown] => [
+      [...prefix, key],
+      value,
+    ]);
   // `providers.honcho` is what loadHonchoConfig reads first. A top-level
   // `honcho:` is the legacy spelling; its values are in the selection already.
-  for (const [key, value] of Object.entries(selection.honcho ?? {})) {
-    doc.setIn(["providers", "honcho", key], value);
-  }
-  if (selection.honcho) doc.delete("honcho");
-  writeFileSync(path, doc.toString());
+  editConfig(root, [
+    ...under(["providers"], providers),
+    ...(honcho
+      ? [
+          ...under(["providers", "honcho"], honcho),
+          [["honcho"], undefined] as [string[], undefined],
+        ]
+      : []),
+  ]);
 }
 
 export function reportProviderSetup(selection: ProviderSelection): void {

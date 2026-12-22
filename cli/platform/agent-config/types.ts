@@ -1,24 +1,7 @@
+import type { AgentId } from "./agent-ids.js";
 import type { AgentDefaults, AgentSpec } from "./schemas.js";
 
-// ---------------------------------------------------------------------------
-// AgentId — canonical set of agent role identifiers
-// ---------------------------------------------------------------------------
-
-export type AgentId =
-  | "design"
-  | "architecture"
-  | "qa"
-  | "pm"
-  | "backend"
-  | "frontend"
-  | "mobile"
-  | "db"
-  | "debug"
-  | "refactor"
-  | "docs"
-  | "tf-infra"
-  | "explore"
-  | "eval";
+export type { AgentId } from "./agent-ids.js";
 
 // ---------------------------------------------------------------------------
 // BuiltInPresetKey — the shipped presets
@@ -36,28 +19,6 @@ export interface ModelPreset {
   /** One entry per canonical agent role. */
   agent_defaults: Partial<Record<AgentId, AgentSpec>>;
 }
-
-// ---------------------------------------------------------------------------
-// UserModelSpec — inline user-defined model (formerly models.yaml)
-// ---------------------------------------------------------------------------
-
-export type UserModelSpec = {
-  cli: string;
-  cli_model: string;
-  supports?: {
-    native_dispatch_from?: string[];
-    thinking?: boolean;
-    effort?: unknown;
-    apply_patch?: boolean;
-    task_budget?: boolean;
-    prompt_cache?: boolean;
-    computer_use?: boolean;
-    api_only?: boolean;
-  };
-  pricing_note?: string;
-  auth_hint?: string;
-  subscription_tier?: string;
-};
 
 // ---------------------------------------------------------------------------
 // VendorConfig
@@ -160,7 +121,7 @@ export interface OmaConfig {
    */
   agents?: Partial<Record<AgentId, AgentSpec>> & { default?: AgentDefaults };
   /** Inline user-defined model slugs (formerly models.yaml) */
-  models?: Record<string, UserModelSpec>;
+  models?: Record<string, unknown>;
   /** Installer vendor selection; legacy templates may still hold a map. */
   vendors?: string[] | Record<string, unknown>;
   session?: {

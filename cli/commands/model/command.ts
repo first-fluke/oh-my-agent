@@ -2,7 +2,8 @@ import type { Command } from "commander";
 import pc from "picocolors";
 import type { ModelSpec } from "../../platform/model-registry.js";
 import {
-  CORE_REGISTRY,
+  BUILT_IN_MODELS,
+  getModelSpec,
   loadInlineUserModels,
 } from "../../platform/model-registry.js";
 import { runAction } from "../../utils/cli-framework.js";
@@ -22,11 +23,13 @@ function groupRegistryByOwner(
   for (const owner of owners) {
     result.set(owner, new Map());
   }
-  for (const [slug, spec] of CORE_REGISTRY) {
-    const owner = slug.split("/")[0] ?? "";
-    if (result.has(owner)) {
-      result.get(owner)?.set(slug, spec);
-    }
+  const userModels = loadInlineUserModels() ?? {};
+  for (const slug of new Set([
+    ...BUILT_IN_MODELS.keys(),
+    ...Object.keys(userModels),
+  ])) {
+    const spec = getModelSpec(slug, userModels);
+    if (spec) result.get(slug.split("/")[0] ?? "")?.set(slug, spec);
   }
   return result;
 }

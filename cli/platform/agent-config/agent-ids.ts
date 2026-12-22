@@ -1,6 +1,5 @@
-import type { AgentId } from "./types.js";
-
-export const AGENT_IDS: ReadonlySet<AgentId> = new Set([
+/** The canonical agent roles, in display order. */
+export const AGENT_ROLES = [
   "architecture",
   "design",
   "qa",
@@ -14,7 +13,13 @@ export const AGENT_IDS: ReadonlySet<AgentId> = new Set([
   "docs",
   "tf-infra",
   "explore",
-]);
+] as const;
+
+export type AgentRole = (typeof AGENT_ROLES)[number];
+/** A role, or `eval`, which has no entry in the built-in presets. */
+export type AgentId = AgentRole | "eval";
+
+export const AGENT_IDS: ReadonlySet<AgentId> = new Set(AGENT_ROLES);
 
 /**
  * Normalize a free-form agent identifier (e.g. "backend-engineer", "qa-agent",

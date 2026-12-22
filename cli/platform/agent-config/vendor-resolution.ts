@@ -44,16 +44,9 @@ function resolveVendorFromModelSlug(
 }
 
 export function splitArgs(value: string): string[] {
-  const args: string[] = [];
-  const regex = /[^\s"']+|"([^"]*)"|'([^']*)'/g;
-  let match: RegExpExecArray | null = regex.exec(value);
-  while (match !== null) {
-    if (match[1] !== undefined) args.push(match[1]);
-    else if (match[2] !== undefined) args.push(match[2]);
-    else if (match[0]) args.push(match[0]);
-    match = regex.exec(value);
-  }
-  return args;
+  return [...value.matchAll(/"([^"]*)"|'([^']*)'|[^\s"']+/g)].map(
+    (match) => match[1] ?? match[2] ?? match[0],
+  );
 }
 
 function resolvePresetAgentSpec(
@@ -142,27 +135,16 @@ export function resolveVendor(
   return { vendor: vendor.toLowerCase(), config: cliConfig };
 }
 
+/**
+ * Hosts that take the prompt as a positional argument. For opencode and its
+ * fork kilo, `-p` even means --password.
+ */
+const POSITIONAL_PROMPT = ["codex", "cursor", "opencode", "kilo"];
+
 export function resolvePromptFlag(
   vendor: string,
   promptFlag?: string | null,
 ): string | null {
-  if (promptFlag !== undefined) {
-    return promptFlag;
-  }
-
-  const defaults: Record<string, string | null> = {
-    claude: "-p",
-    qwen: "-p",
-    codex: null,
-    cursor: null,
-    // opencode's prompt is a trailing positional arg; `-p` means --password.
-    // The opencode branch in buildExternalInvocation ignores promptFlag, but
-    // null keeps the generic path from ever pairing a prompt with -p.
-    opencode: null,
-    // kilo is an opencode fork with the same `run [message..]` / `-p` contract.
-    kilo: null,
-  };
-
-  if (Object.hasOwn(defaults, vendor)) return defaults[vendor] as string | null;
-  return "-p";
+  if (promptFlag !== undefined) return promptFlag;
+  return POSITIONAL_PROMPT.includes(vendor) ? null : "-p";
 }

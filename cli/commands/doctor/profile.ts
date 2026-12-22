@@ -8,6 +8,7 @@
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import { resolveAutoVendor } from "../../io/runtime-dispatch/detect.js";
 import { detectRuntimeVendor } from "../../io/runtime-dispatch.js";
+import { AGENT_ROLES } from "../../platform/agent-config/agent-ids.js";
 import { resolveDefaultCli } from "../../platform/agent-config/default-cli.js";
 import type {
   AgentId,
@@ -41,25 +42,6 @@ import {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-/** Canonical display order for roles — deterministic matrix output. */
-export const ROLE_ORDER = [
-  "architecture",
-  "design",
-  "qa",
-  "pm",
-  "backend",
-  "frontend",
-  "mobile",
-  "db",
-  "debug",
-  "refactor",
-  "docs",
-  "tf-infra",
-  "explore",
-] as const;
-
-export type Role = (typeof ROLE_ORDER)[number];
 
 /**
  * Impl roles that fall back to external subprocess under Antigravity when the
@@ -268,7 +250,7 @@ export async function collectProfileReport(
   }
 
   // Build rows in canonical order
-  const rows: ProfileRow[] = ROLE_ORDER.map((role) => {
+  const rows: ProfileRow[] = AGENT_ROLES.map((role) => {
     if (missingPreset) {
       // No valid preset — emit placeholder row
       return {

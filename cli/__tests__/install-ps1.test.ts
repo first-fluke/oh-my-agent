@@ -71,7 +71,7 @@ function runCliSetup(
 }
 
 describe("install.ps1", () => {
-  it("keeps optional Serena setup failures non-fatal", () => {
+  it("keeps optional uv setup failures non-fatal", () => {
     const script = readFileSync(installScript, "utf-8");
     const optionalSetup = script.match(
       /# ── uv \(optional;[\s\S]+?Write-Ok "Core dependencies ready"/,
@@ -79,7 +79,7 @@ describe("install.ps1", () => {
 
     expect(optionalSetup).toBeDefined();
     expect(optionalSetup).not.toContain("Write-Fail");
-    expect(optionalSetup).toContain("Continuing without Serena");
+    expect(optionalSetup).toContain("Continuing without uv");
   });
 
   it("installs oma globally unless it exists, and launches it with a bunx fallback", () => {

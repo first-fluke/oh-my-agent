@@ -9,14 +9,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { ensureAgentMemory } from "../../io/agentmemory/ensure.js";
 import { pruneBackupRoot } from "../../io/backup.js";
 import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
-import {
-  hasBlockingGlobalHomeMigration,
-  migrateGlobalHome,
-} from "../../io/global-home-migration.js";
-import { ensureGortexProject } from "../../io/gortex.js";
 import {
   getInstallationInfo,
   isOutdated,
@@ -40,33 +34,36 @@ import { downloadAndExtract, resolveReleaseVersion } from "../../io/tarball.js";
 import pkg from "../../package.json";
 import { appendMissingConfigKeys } from "../../platform/agent-config/config-merge.js";
 import { collectConfigProblems } from "../../platform/agent-config/config-problems.js";
+import { maybePromptGitHubStar } from "../../platform/github-star.js";
 import {
   getInstallMode,
   getInstallRoot,
   isProjectModeInHome,
 } from "../../platform/install-context.js";
 import {
+  lockInstall,
+  migrateInstallHome,
+  prepareSharedMemory,
+  setUpGortex,
+} from "../../platform/install-lifecycle.js";
+import {
   getExistingInstallPreset,
   saveInstallPreset,
 } from "../../platform/install-preset-store.js";
-import {
-  INSTALL_PRESETS,
-  isInstallPresetName,
-} from "../../platform/install-presets.js";
+import { isInstallPresetName } from "../../platform/install-presets.js";
 import { recordUpdatedSkills } from "../../platform/managed-skill-ownership.js";
 import {
   getLocalVersion,
   getNeedsReconcile,
   hasInstalledProject,
-  readSkillDescription,
   readVersionSchemaVersion,
   saveLocalVersion,
   setNeedsReconcile,
-  snapshotArtifacts,
   VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
+import { installConfigs } from "../../platform/skills-installer/ssot-install.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -86,57 +83,34 @@ import {
   loadSerenaConfig,
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
-import {
-  acquireLock,
-  bindInstallLockRelease,
-  DEAD_PID_GRACE_MS,
-  lockPath,
-} from "../../utils/install-lock.js";
 import { loadProviders } from "../../utils/providers.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
 import { link } from "../link/run.js";
 import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import { resolveAutoUpdateCli } from "./auto-update-config.js";
-import {
-  captureBackendStackBeforeCopy,
-  restoreBackendStackAfterCopy,
-} from "./backend-stack.js";
-import { maybePromptGitHubStar } from "./github-star.js";
+import { hasLegacyPythonStack, migrateBackendStack } from "./backend-stack.js";
 import {
   classifyUpdateTarget,
   collectAgentRequiredSkills,
   selectSkillsToPrune,
 } from "./install-state.js";
 import {
+  describeArtifact,
   noteArtifactDiff,
   noteNewSkills,
   noteRemovedWrappers,
+  readArtifacts,
 } from "./notes.js";
 import type { UpdateOptions } from "./types.js";
 import { createUI, type UpdateUI } from "./ui.js";
 import { resolveUpdateVendors, toCliTools } from "./vendors.js";
-
-export { resolveAutoUpdateCli } from "./auto-update-config.js";
-export {
-  classifyUpdateTarget,
-  collectAgentRequiredSkills,
-  selectSkillsToPrune,
-} from "./install-state.js";
-export type { UpdateOptions } from "./types.js";
-export { resolveUpdateVendors } from "./vendors.js";
 
 const UPDATE_COPY_EXCLUSIONS = [
   "/.agents/skills/_version.json",
   "/.agents/skills/oma-video/config/video-config.yaml",
   "/.agents/skills/oma-image/config/image-config.yaml",
 ] as const;
-
-/**
- * Shared config source. The release ships it as a template; see
- * {@link syncSharedConfig}.
- */
-const SHARED_CONFIG_NAME = "oma-config.yaml";
 
 async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
   const configProblems = collectConfigProblems(cwd);
@@ -198,39 +172,10 @@ function refreshSerenaBinary(
   return false;
 }
 
-function refreshGortexProject(cwd: string, ui: UpdateUI) {
-  const gortex = ensureGortexProject(cwd);
-  const lines: string[] = [];
-  if (gortex.excludes.added.length > 0) {
-    lines.push(
-      `Excludes configured for this project: ${gortex.excludes.added.join(", ")}`,
-    );
-  }
-  if (!gortex.binaryAvailable) {
-    lines.push(
-      "gortex not found on PATH — install Gortex, then rerun `oma update` to track this project.",
-    );
-  } else if (gortex.tracked === "tracked") {
-    lines.push(
-      "Project registered in Gortex (initial indexing continues in the background).",
-    );
-  } else if (gortex.tracked === "started") {
-    lines.push(
-      "Gortex tracking requested; confirm with `gortex repos` once the daemon settles.",
-    );
-  } else if (gortex.tracked === "failed") {
-    lines.push(
-      `Could not register the project in Gortex — run \`gortex track ${cwd}\` manually.`,
-    );
-  } else if (gortex.tracked === "unknown") {
-    lines.push(
-      "Could not read Gortex's tracked repositories (daemon unresponsive?); rerun `oma update` later.",
-    );
-  }
-  if (lines.length > 0) ui.note(lines.join("\n"), "Gortex");
-  return (
-    gortex.binaryAvailable && !["failed", "unknown"].includes(gortex.tracked)
-  );
+function refreshGortexProject(cwd: string, ui: UpdateUI): boolean {
+  const { ready, notes } = setUpGortex(cwd);
+  if (notes.length > 0) ui.note(notes.join("\n"), "Gortex");
+  return ready;
 }
 
 export function shouldCopyProjectAsset(src: string): boolean {
@@ -240,9 +185,11 @@ export function shouldCopyProjectAsset(src: string): boolean {
     // shipped, reset or removed.
     !normalized.includes(".agents/eval") &&
     !normalized.includes(".agents/evolution") &&
+    // Placed by installConfigs, or never shipped.
     ![
       LOCAL_CONFIG_NAME,
-      SHARED_CONFIG_NAME,
+      "oma-config.yaml",
+      "mcp.json",
       "oma-config.cue",
       "oma-config.local.cue",
     ].some((name) => normalized.endsWith(`/.agents/${name}`)) &&
@@ -250,33 +197,11 @@ export function shouldCopyProjectAsset(src: string): boolean {
   );
 }
 
-/**
- * Place the shared config without overwriting the user's own. Same rule as a
- * fresh install (`installConfigs`): when the user has no file, copy the
- * shipped template. Otherwise keep the user's own file — `force` resets only
- * the file the user already has to the template.
- */
-export function syncSharedConfig(
-  repoDir: string,
-  cwd: string,
-  force: boolean,
-): void {
-  const src = join(repoDir, ".agents", SHARED_CONFIG_NAME);
-  const target = join(cwd, ".agents", SHARED_CONFIG_NAME);
-  if (existsSync(src) && (force || !existsSync(target))) cpSync(src, target);
-}
-
-async function prepareSharedMemory(root: string, ui: UpdateUI): Promise<void> {
-  if (loadProviders(root).semantic_memory !== "agentmemory") return;
-  const memory = await ensureAgentMemory({
-    onProgress: (message) => ui.note(message, "Memory"),
-  });
-  ui.note(
-    memory.state === "disabled"
-      ? "Shared memory disabled by OMA_NO_AGENTMEMORY."
-      : "Shared memory ready.",
-    "Memory",
+async function refreshSharedMemory(root: string, ui: UpdateUI): Promise<void> {
+  const outcome = await prepareSharedMemory(root, (message) =>
+    ui.note(message, "Memory"),
   );
+  if (outcome) ui.note(outcome, "Memory");
 }
 
 type OlderCliOutcome = "proceed" | "stop";
@@ -411,35 +336,12 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
   }
 
   if (mode === "global") {
-    const migration = await migrateGlobalHome({
-      env: { ...process.env, OMA_HOME: installRoot },
-    });
-    if (hasBlockingGlobalHomeMigration(migration)) {
-      throw new Error(
-        `Global home migration needs attention before update: ${[
-          ...migration.conflicts,
-          ...migration.deferred,
-        ].join("; ")}`,
-      );
-    }
-    if (migration.deferred.length)
-      ui.note(migration.deferred.join("\n"), "Global home migration deferred");
+    const deferred = await migrateInstallHome(installRoot);
+    if (deferred.length > 0)
+      ui.note(deferred.join("\n"), "Global home migration deferred");
   }
 
-  // Acquire install lock — prevents concurrent install/update runs
-  const lock = acquireLock(installRoot);
-  if (!lock.ok) {
-    const msg =
-      `Another oma install/update is running (pid=${lock.held.pid}). ` +
-      `If none is running it crashed — remove ${lockPath(installRoot)}, ` +
-      `or wait ~${DEAD_PID_GRACE_MS / 1000}s for it to auto-clear.`;
-    if (ci) {
-      throw new Error(msg);
-    }
-    p.cancel(msg);
-    process.exit(1);
-  }
-  const releaseLock = bindInstallLockRelease(lock.release);
+  const releaseLock = lockInstall(installRoot);
 
   // In global mode, target the global SSOT and show a banner.
   if (mode === "global") {
@@ -489,11 +391,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
     // their membership is updated. An explicit --with-new-skills always wins.
     if (requestedPreset) saveInstallPreset(cwd, requestedPreset);
     const installPresetName = requestedPreset ?? getExistingInstallPreset(cwd);
-    const withNewSkills =
-      options.withNewSkills ??
-      (installPresetName
-        ? INSTALL_PRESETS[installPresetName].withNewSkills
-        : false);
+    const withNewSkills = options.withNewSkills ?? installPresetName === "all";
     // A saved bundle never needs the current release again: its skills arrived
     // with it. Only a request made on this run re-applies the same version.
     const reapply =
@@ -611,7 +509,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           refreshGortexProject(cwd, ui);
         const serenaReady =
           provider !== "serena" || refreshSerenaBinary(cwd, ui, false);
-        await prepareSharedMemory(cwd, ui);
+        await refreshSharedMemory(cwd, ui);
         if (mode === "global") link({ root: cwd, quiet: true });
         spinner.stop(
           migrationsDeferred || !serenaReady || !gortexReady
@@ -658,15 +556,13 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         // Run migrations (e.g. legacy config path rename)
         runMigrations(cwd, { vendors: migrationVendors });
 
-        // Preserve user-customized config files before bulk copy. The shared
-        // oma-config sources are excluded from the copy and placed by
-        // syncSharedConfig below.
+        // The bulk copy leaves the user's settings files out; installConfigs
+        // below places them.
         const userPrefsPath = join(cwd, ".agents", "oma-config.yaml");
-        const mcpPath = join(cwd, ".agents", "mcp.json");
         const hadUserPrefs = !force && existsSync(userPrefsPath);
-        const backendStackState = captureBackendStackBeforeCopy(cwd, force);
+        const legacyPythonStack = !force && hasLegacyPythonStack(cwd);
 
-        const beforeArtifacts = snapshotArtifacts(cwd);
+        const beforeArtifacts = readArtifacts(cwd);
 
         // Never put user-owned config or unselected skills in the write set:
         // a crash at any point during cpSync must leave the selection intact.
@@ -679,8 +575,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
         const skipped = new Set(
           prunedSkills.map((name) => join(repoDir, ".agents", "skills", name)),
         );
-        if (!force && existsSync(mcpPath))
-          skipped.add(join(repoDir, ".agents", "mcp.json"));
         setNeedsReconcile(cwd, true);
         cpSync(join(repoDir, ".agents"), join(cwd, ".agents"), {
           recursive: true,
@@ -688,9 +582,9 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           filter: (src) => !skipped.has(src) && shouldCopyProjectAsset(src),
         });
 
-        syncSharedConfig(repoDir, cwd, force);
+        installConfigs(repoDir, cwd, force);
 
-        restoreBackendStackAfterCopy(cwd, repoDir, backendStackState);
+        migrateBackendStack(cwd, repoDir, legacyPythonStack);
 
         // Post-copy migrations
         const postCopyMigrations = runMigrations(cwd, {
@@ -727,15 +621,15 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           }
         }
 
-        const newSkillNotes = prunedSkills.map((name) => ({
-          name,
-          desc: readSkillDescription(repoDir, name),
-        }));
+        // Described now: the download is gone when the notes are shown.
+        const newSkills = prunedSkills.map((name) =>
+          describeArtifact(repoDir, "skills", name),
+        );
         const installedSkillNames = getInstalledSkillNames(cwd);
         recordUpdatedSkills(repoDir, cwd);
 
         // Use the final configuration, including force resets and local overrides.
-        await prepareSharedMemory(cwd, ui);
+        await refreshSharedMemory(cwd, ui);
 
         // Reconcile all vendor adaptations via the link kernel. agy HUD,
         // Claude .mcp.json seeding, vendor settings (Claude / Gemini / Qwen /
@@ -907,7 +801,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
 
         noteArtifactDiff(ui, cwd, beforeArtifacts);
 
-        noteNewSkills(ui, newSkillNotes);
+        noteNewSkills(ui, newSkills);
 
         if (cliSymlinks.created.length > 0 || cliSymlinks.removed.length > 0) {
           ui.note(

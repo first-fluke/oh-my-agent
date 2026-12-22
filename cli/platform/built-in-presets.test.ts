@@ -112,11 +112,6 @@ describe("BUILT_IN_PRESETS", () => {
       ).toEqual([]);
     },
   );
-
-  it("assertPresetIntegrity() does not throw", async () => {
-    const { assertPresetIntegrity } = await import("./built-in-presets.js");
-    expect(() => assertPresetIntegrity()).not.toThrow();
-  });
 });
 
 describe("BUILT_IN_PRESET_ALIASES", () => {

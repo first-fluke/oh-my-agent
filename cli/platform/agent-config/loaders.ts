@@ -13,38 +13,23 @@ export function resolvePromptContent(prompt: string): string {
 }
 
 export function loadExecutionProtocol(vendor: string, cwd: string): string {
-  const shared = [
+  return [
     "core/execution-policy.md",
     "runtime/result-contract.md",
-  ].flatMap((file) => {
-    const found = findConfigFileUp(
-      cwd,
-      path.join(".agents/skills/_shared", file),
-    );
-    if (!found) return [];
-    try {
-      return [fs.readFileSync(found, "utf8")];
-    } catch {
-      return [];
-    }
-  });
-  const protocolPath = findConfigFileUp(
-    cwd,
-    path.join(
-      ".agents",
-      "skills",
-      "_shared",
-      "runtime",
-      "execution-protocols",
-      `${vendor}.md`,
-    ),
-  );
-  if (!protocolPath) return shared.join("\n\n");
-  try {
-    return [...shared, fs.readFileSync(protocolPath, "utf-8")].join("\n\n");
-  } catch {
-    return shared.join("\n\n");
-  }
+    `runtime/execution-protocols/${vendor}.md`,
+  ]
+    .flatMap((file) => {
+      const found = findConfigFileUp(
+        cwd,
+        path.join(".agents/skills/_shared", file),
+      );
+      try {
+        return found ? [fs.readFileSync(found, "utf-8")] : [];
+      } catch {
+        return [];
+      }
+    })
+    .join("\n\n");
 }
 
 /**

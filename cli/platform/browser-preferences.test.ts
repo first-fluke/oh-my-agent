@@ -8,7 +8,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { loadDevToolsBrowsers } from "../../utils/config.js";
+import { loadDevToolsBrowsers } from "../utils/config.js";
 import { saveDevToolsBrowsers } from "./browser-preferences.js";
 
 let root: string;
@@ -43,7 +43,13 @@ it("distinguishes an unset preference from an explicit empty selection", () => {
 it("does not overwrite invalid YAML", () => {
   writeFileSync(path, "mcp: [broken");
   expect(() => saveDevToolsBrowsers(root, ["aside"])).toThrow(
-    /Invalid YAML in/,
+    /Invalid configuration in/,
   );
   expect(readFileSync(path, "utf-8")).toBe("mcp: [broken");
+});
+
+it("fills an mcp key that has nothing under it", () => {
+  writeFileSync(path, "language: ko\nmcp:\n");
+  saveDevToolsBrowsers(root, ["chrome"]);
+  expect(loadDevToolsBrowsers(root)).toEqual(["chrome"]);
 });

@@ -1,4 +1,5 @@
 import * as p from "@clack/prompts";
+import { answered } from "../utils/prompt-answer.js";
 import type { DevToolsBrowser } from "../vendors/serena.js";
 
 // Aside is only a suggestion for a person at the prompt. Unattended
@@ -52,11 +53,5 @@ export async function promptDevToolsBrowsers(
     required: false,
   });
 
-  if (p.isCancel(selected)) {
-    cleanup();
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-
-  return (selected as DevToolsBrowser[]) ?? defaultBrowsers;
+  return answered(selected, cleanup) as DevToolsBrowser[];
 }

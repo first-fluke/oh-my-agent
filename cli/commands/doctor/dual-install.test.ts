@@ -387,7 +387,6 @@ describe("checkCliOlderThanInstalls", () => {
   ): InstallProbe => ({ installed: true, version, mode, schemaVersion });
   const npm = () => ({
     packageManager: "npm" as const,
-    isGlobal: true,
     updateCommand: "npm install -g oh-my-agent@latest",
   });
 
@@ -473,7 +472,6 @@ describe("checkCliOlderThanInstalls", () => {
       "8.0.0",
       () => ({
         packageManager: "unknown",
-        isGlobal: false,
         updateMessage:
           "Cannot tell how this copy was installed; update it with the command you used to install it.",
       }),

@@ -68,10 +68,9 @@ describe("search provider registry", () => {
     expect(registry.inspect("you", "web").status).toBe("unregistered");
   });
 
-  it("registers an adapter and dispatches only supported requests with their context and provenance", async () => {
-    const registry = createSearchProviderRegistry();
+  it("dispatches only supported requests with their context and provenance", async () => {
     const provider = fixture();
-    registry.register(provider);
+    const registry = new SearchProviderRegistry([provider]);
     const ctx = context();
     const request = {
       capability: "web" as const,
@@ -90,9 +89,11 @@ describe("search provider registry", () => {
   });
 
   it("fails explicitly for missing providers, capabilities and adapters without fallback", async () => {
-    const registry = createSearchProviderRegistry();
     const provider = fixture();
-    registry.register(provider);
+    const registry = new SearchProviderRegistry([
+      provider,
+      { ...fixture(), id: "pending", adapter: undefined },
+    ]);
     await expect(
       registry.execute("you", { capability: "web", query: "test" }, context()),
     ).rejects.toThrow("unregistered");
@@ -104,38 +105,14 @@ describe("search provider registry", () => {
       ),
     ).rejects.toThrow("unsupported");
     await expect(
-      registry.execute(
+      createSearchProviderRegistry().execute(
         "native",
         { capability: "web", query: "test" },
         context(),
       ),
     ).rejects.toThrow("no CLI adapter");
     expect(provider.adapter?.execute).not.toHaveBeenCalled();
-    registry.register({ ...fixture(), id: "pending", adapter: undefined });
     expect(registry.inspect("pending", "web").status).toBe("adapter-missing");
-  });
-
-  it("rejects duplicate IDs and invalid registrations without replacing an adapter", () => {
-    const registry = new SearchProviderRegistry([fixture()]);
-    expect(() => registry.register(fixture())).toThrow("already registered");
-    expect(() => registry.register({ ...fixture(), id: "../plugin" })).toThrow(
-      "Invalid search provider ID",
-    );
-    expect(() =>
-      registry.register({ ...fixture(), id: "empty", capabilities: [] }),
-    ).toThrow("Invalid search capabilities");
-    expect(registry.list()).toHaveLength(1);
-  });
-
-  it("snapshots metadata and keeps registrations isolated between instances", () => {
-    const provider = fixture();
-    const registry = new SearchProviderRegistry([provider]);
-    provider.capabilities = ["research"];
-    provider.authentication.env = "CHANGED";
-    expect(registry.resolve("fixture", "web").authentication.env).toBe(
-      "FIXTURE_API_KEY",
-    );
-    expect(new SearchProviderRegistry().list()).toEqual([]);
   });
 
   it("does not call an adapter when already cancelled", async () => {

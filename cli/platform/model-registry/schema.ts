@@ -1,51 +1,74 @@
 // cli/platform/model-registry/schema.ts
-// Zod schema for user-provided ModelSpec validation.
+// The model spec: what a `models:` entry of oma-config.yaml may hold, and the
+// types derived from it.
 
 import { z } from "zod";
 import { VENDORS } from "../../constants/vendors.js";
-import { MODEL_OWNER_CLIS } from "./types.js";
 
-const RuntimeIdSchema = z.enum(MODEL_OWNER_CLIS);
+/** CLIs that can own a registry model or start it themselves. */
+const MODEL_OWNER_CLIS = [
+  "claude",
+  "codex",
+  "cursor",
+  "antigravity",
+  "qoder",
+  "qwen",
+  "kiro",
+  "kimi",
+  "opencode",
+  "kilo",
+] as const;
 
 /**
- * Valid CLI values for model specs. Extends the canonical VENDORS set with
- * "opencode", which is an extension-class vendor (not a hook vendor) and
- * therefore excluded from VENDORS, but is a valid host CLI for user-defined
- * model entries. OpenCode models are environment/subscription-dependent and
- * validated dynamically via `opencode models` — no hardcoded specs are
- * shipped in raw-registry.ts. "kilo" (Kilo Code, an opencode fork) is accepted
- * on the same terms: its `provider/model` slugs come from `kilo models`.
+ * `pi` never owns a model. It is a RuntimeId only as a resolved plan target:
+ * pi is a proxy that can run any real-provider model, so resolve-plan may set
+ * `plan.cli = "pi"` when the pi vendor override is active.
+ */
+export type RuntimeId = (typeof MODEL_OWNER_CLIS)[number] | "pi";
+
+/**
+ * Valid `cli` values. "opencode" and "kilo" (an opencode fork) are extension
+ * vendors and so not in VENDORS, but they host user-defined models; their
+ * `provider/model` slugs come from `opencode models` / `kilo models`, so none
+ * is shipped in raw-registry.ts.
  */
 const CliSchema = z.enum([...VENDORS, "opencode", "kilo"] as const);
 
 const EffortLevelSchema = z.enum(["none", "low", "medium", "high", "xhigh"]);
-
-const ThinkingModeSchema = z.enum(["none", "dynamic", "fixed"]);
+export type EffortLevel = z.infer<typeof EffortLevelSchema>;
 
 const EffortSpecSchema = z.union([
   z.object({ type: z.literal("granular"), levels: z.array(EffortLevelSchema) }),
   z.object({ type: z.literal("cli-session"), auto_default: EffortLevelSchema }),
   z.object({
     type: z.literal("thinking-budget"),
-    modes: z.array(ThinkingModeSchema),
+    modes: z.array(z.enum(["none", "dynamic", "fixed"])),
   }),
   z.object({ type: z.literal("binary-thinking") }),
   z.null(),
 ]);
+export type EffortSpec = z.infer<typeof EffortSpecSchema>;
 
 export const ModelSpecSchema = z.object({
   cli: CliSchema,
   cli_model: z.string().min(1),
   supports: z.object({
     effort: EffortSpecSchema.default(null),
-    apply_patch: z.boolean().default(false),
-    task_budget: z.boolean().default(false),
-    prompt_cache: z.boolean().default(false),
-    computer_use: z.boolean().default(false),
-    native_dispatch_from: z.array(RuntimeIdSchema),
-    api_only: z.boolean().default(false),
+    native_dispatch_from: z.array(z.enum(MODEL_OWNER_CLIS)),
+    api_only: z.boolean().optional(),
   }),
-  pricing_note: z.string().optional(),
   auth_hint: z.string().min(1).optional(),
-  subscription_tier: z.string().optional(),
 });
+
+/** A validated spec. `cli` is narrowed to the runtimes that dispatch models. */
+export type ModelSpec = Omit<
+  z.infer<typeof ModelSpecSchema>,
+  "cli" | "supports"
+> & {
+  cli: RuntimeId;
+  supports: {
+    effort: EffortSpec;
+    native_dispatch_from: RuntimeId[];
+    api_only?: boolean;
+  };
+};

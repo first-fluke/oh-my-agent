@@ -10,6 +10,7 @@
 //   6. auth_hint presence for not-logged-in rows
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AGENT_ROLES } from "../../platform/agent-config/agent-ids.js";
 
 // ---------------------------------------------------------------------------
 // Module-level mocks (hoisted — apply to all imports in this file)
@@ -125,15 +126,15 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe("collectProfileReport — role ordering", () => {
-  it("returns rows in canonical ROLE_ORDER", async () => {
+  it("returns rows in canonical order", async () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
     const roles = report.rows.map((r) => r.role);
-    expect(roles).toEqual([...profileModule.ROLE_ORDER]);
+    expect(roles).toEqual([...AGENT_ROLES]);
   });
 
   it("returns one row per canonical role", async () => {
     const report = await profileModule.collectProfileReport("/fake/cwd");
-    expect(report.rows).toHaveLength(profileModule.ROLE_ORDER.length);
+    expect(report.rows).toHaveLength(AGENT_ROLES.length);
   });
 });
 

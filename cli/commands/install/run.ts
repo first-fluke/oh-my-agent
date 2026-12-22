@@ -2,13 +2,8 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { ensureAgentMemory } from "../../io/agentmemory/ensure.js";
+import { PRESETS } from "../../constants/index.js";
 import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
-import {
-  hasBlockingGlobalHomeMigration,
-  migrateGlobalHome,
-} from "../../io/global-home-migration.js";
-import { ensureGortexProject } from "../../io/gortex.js";
 import { serenaReplUpgradeMessage } from "../../io/serena/binary.js";
 import {
   deriveSerenaLanguages,
@@ -19,10 +14,17 @@ import {
   SERENA_INSTALL_HINT,
 } from "../../io/serena.js";
 import { downloadAndExtract } from "../../io/tarball.js";
+import { maybePromptGitHubStar } from "../../platform/github-star.js";
 import {
   getInstallMode,
   getInstallRoot,
 } from "../../platform/install-context.js";
+import {
+  lockInstall,
+  migrateInstallHome,
+  prepareSharedMemory,
+  setUpGortex,
+} from "../../platform/install-lifecycle.js";
 import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 import {
   INSTALL_PRESETS,
@@ -55,12 +57,7 @@ import {
   loadDevToolsBrowsers,
   loadSerenaConfig,
 } from "../../utils/config.js";
-import {
-  acquireLock,
-  bindInstallLockRelease,
-  DEAD_PID_GRACE_MS,
-  lockPath,
-} from "../../utils/install-lock.js";
+import { lockPath } from "../../utils/install-lock.js";
 import { loadProviders } from "../../utils/providers.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
@@ -72,7 +69,6 @@ import {
   isExplicitYes,
   isNonInteractive,
 } from "./environment.js";
-import { maybePromptGithubStar } from "./github-star.js";
 import {
   inspectInstallManifests,
   renderInstallManifestSummary,
@@ -85,7 +81,6 @@ import {
   promptInstallPreset,
   promptModelPreset,
   promptPresetSkills,
-  promptProjectSkills,
   promptVendors,
   selectClisWithConsent,
 } from "./prompts.js";
@@ -94,21 +89,6 @@ import {
   reportProviderSetup,
 } from "./provider-preferences.js";
 import { resolvePresetSkills } from "./skill-selection.js";
-import { cleanDanglingSymlinks } from "./symlinks.js";
-
-export { getExistingInstallPreset } from "../../platform/install-preset-store.js";
-export {
-  detectWsl,
-  type InstallOptions,
-  isExplicitYes,
-  isNonInteractive,
-} from "./environment.js";
-export {
-  getExistingLanguage,
-  getExistingPreset,
-  scanLanguages,
-} from "./preferences.js";
-export { cleanDanglingSymlinks } from "./symlinks.js";
 
 export async function install(options: InstallOptions = {}): Promise<void> {
   const presetSkills = resolvePresetSkills(options.preset);
@@ -157,29 +137,10 @@ export async function install(options: InstallOptions = {}): Promise<void> {
   const pendingMigration: string[] = [];
 
   if (getInstallMode() === "global") {
-    const migration = await migrateGlobalHome({
-      env: { ...process.env, OMA_HOME: installRoot },
-    });
-    if (hasBlockingGlobalHomeMigration(migration)) {
-      throw new Error(
-        `Global home migration needs attention before installation: ${[
-          ...migration.conflicts,
-          ...migration.deferred,
-        ].join("; ")}`,
-      );
-    }
-    pendingMigration.push(...migration.deferred);
+    pendingMigration.push(...(await migrateInstallHome(installRoot)));
   }
 
-  // Task 38 — install/update lock (aborts on concurrent run; auto-clears stale)
-  const lockResult = acquireLock(installRoot);
-  if (!lockResult.ok) {
-    p.cancel(
-      `Another oma install/update is running (pid=${lockResult.held.pid}). If none is running it crashed — remove ${lockPath(installRoot)}, or wait ~${DEAD_PID_GRACE_MS / 1000}s for it to auto-clear.`,
-    );
-    process.exit(1);
-  }
-  const releaseLock = bindInstallLockRelease(lockResult.release);
+  const releaseLock = lockInstall(installRoot);
 
   try {
     if (getInstallMode() === "global")
@@ -339,7 +300,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       nonInteractive,
       cleanup,
       options,
-      installPreset,
     );
 
     const devToolsBrowsers = await promptDevToolsBrowsers(
@@ -363,7 +323,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
     // skill-only `--preset` is an explicit answer and keeps its old behavior.
     const selectedSkills = installPreset
       ? await promptPresetSkills(installPreset, nonInteractive)
-      : (presetSkills ?? (await promptProjectSkills(nonInteractive)));
+      : (presetSkills ?? PRESETS.all ?? []);
 
     const variantSelections = await promptBackendVariant(
       selectedSkills,
@@ -387,19 +347,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
     try {
       try {
-        // Clean up dangling symlinks in vendor skill directories before
-        // re-creating the skill set (R15: broken symlink pollutes .claude/skills/)
-        const vendorSkillDirs = [
-          ".claude/skills",
-          ".codex/skills",
-          ".gemini/skills",
-          ".github/skills",
-          ".qwen/skills",
-        ];
-        for (const relDir of vendorSkillDirs) {
-          cleanDanglingSymlinks(join(installRoot, relDir));
-        }
-
         installShared(repoDir, installRoot);
         installHooks(repoDir, installRoot);
         installAgents(repoDir, installRoot);
@@ -431,13 +378,10 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
         if (loadProviders(installRoot).semantic_memory === "agentmemory") {
           spinner.start("Preparing shared memory...");
-          const memory = await ensureAgentMemory({
-            onProgress: (message) => spinner.message(message),
-          });
           spinner.stop(
-            memory.state === "disabled"
-              ? "Shared memory disabled by OMA_NO_AGENTMEMORY."
-              : "Shared memory ready!",
+            await prepareSharedMemory(installRoot, (message) =>
+              spinner.message(message),
+            ),
           );
         }
 
@@ -460,7 +404,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
         const bundledVersion = await getLocalVersion(repoDir);
         if (bundledVersion) {
-          await saveLocalVersion(installRoot, bundledVersion);
+          // The mode lets `oma doctor` tell project from global installs.
+          await saveLocalVersion(installRoot, bundledVersion, getInstallMode());
         }
 
         const postInstallMigrations = runMigrations(installRoot, { vendors });
@@ -653,57 +598,16 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             ),
           );
         } else {
-          const gortex = ensureGortexProject(installRoot);
-          if (gortex.excludes.added.length > 0) {
-            p.log.success(
-              pc.green(
-                `Gortex excludes configured for this project (${gortex.excludes.added.join(", ")})`,
-              ),
-            );
-          }
-          if (!gortex.binaryAvailable) {
-            p.log.warn(
-              "gortex not found on PATH — install Gortex, then run `oma update` to track this project.",
-            );
-          } else if (gortex.tracked === "tracked") {
-            p.log.success(
-              pc.green(
-                "Project registered in Gortex (initial indexing continues in the background)",
-              ),
-            );
-          } else if (gortex.tracked === "started") {
-            p.log.info(
-              "Gortex tracking requested; confirm with `gortex repos` once the daemon settles.",
-            );
-          } else if (gortex.tracked === "failed") {
-            p.log.warn(
-              `Could not register the project in Gortex — run \`gortex track ${installRoot}\` manually.`,
-            );
-          } else if (gortex.tracked === "unknown") {
-            p.log.warn(
-              "Could not read Gortex's tracked repositories (daemon unresponsive?) — run `oma update` later to retry.",
-            );
-          }
+          const gortex = setUpGortex(installRoot);
+          for (const note of gortex.notes)
+            if (gortex.ready) p.log.info(note);
+            else p.log.warn(note);
         }
       }
 
       // Recommended global git settings (opt-in; skipped in CI / --yes).
       reportProviderSetup(providerSelection);
       await maybeApplyRecommendedGitConfig({ nonInteractive });
-
-      // Task 26 — stamp install mode into _version.json (schemaVersion=2).
-      // The mode field lets `oma doctor` distinguish project vs global installs
-      // and lets backwards-compatible callers fall back to "project" when absent.
-      const bundledVersionFinal = await getLocalVersion(installRoot).catch(
-        () => null,
-      );
-      if (bundledVersionFinal) {
-        await saveLocalVersion(
-          installRoot,
-          bundledVersionFinal,
-          getInstallMode(),
-        );
-      }
 
       // Task 32 — Outro next-steps guidance (T2.7)
       p.note(
@@ -716,8 +620,9 @@ export async function install(options: InstallOptions = {}): Promise<void> {
       );
       p.outro(pc.green("Done!"));
 
-      // Task 33 — Skip GitHub star prompt when --global + --yes (T2.3)
-      await maybePromptGithubStar(explicitYes, nonInteractive);
+      if (getInstallMode() === "global" && explicitYes)
+        p.log.info(pc.dim("Skipped GitHub star prompt (--global + --yes)."));
+      else await maybePromptGitHubStar(nonInteractive, explicitYes);
     } catch (error) {
       spinner.stop("Installation failed");
       p.log.error(error instanceof Error ? error.message : String(error));

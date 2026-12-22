@@ -126,7 +126,7 @@ describe("proposeMissingSlugs", () => {
     );
     expect(output).toContain("cli: codex");
     expect(output).toContain("cli_model: gpt-6");
-    expect(output).toContain("apply_patch: true");
+    expect(output).toContain("type: granular");
   });
 
   it("generates correct defaults for google/gemini owner", () => {

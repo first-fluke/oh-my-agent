@@ -1,4 +1,4 @@
-import type { EffortLevel } from "../../platform/model-registry/types.js";
+import type { EffortLevel } from "../../platform/model-registry/schema.js";
 import { toPiThinking } from "./pi-model-map.js";
 import type { AgentPlan } from "./types.js";
 

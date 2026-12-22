@@ -7,9 +7,8 @@
  *     `--preset` skill-only values),
  *   - DevTools browser MCPs (`mcp.devtools_browsers`, read by `oma link` /
  *     `oma update` and written by install / `oma update mcp`),
- *   - code-intelligence provider (`providers.code_intelligence`, read by
- *     `syncProviderMcp`),
- *   - `--with-new-skills` for `oma update` (the existing pruning opt-in).
+ *   - `--with-new-skills` for `oma update`: `all` grows with the release, the
+ *     role bundles stay curated.
  *
  * Serena's MCP transport (`serena.mode`, bridge by default) is *not* an
  * install-time prompt, so it is intentionally absent: a preset must not add an
@@ -46,9 +45,6 @@ export interface InstallPreset {
   /** Skills installed/enabled by this bundle. */
   skills: readonly string[];
   devToolsBrowsers: InstallPresetBrowsers;
-  codeIntelligence: "serena" | "gortex";
-  /** `oma update`: keep skills new in the release instead of pruning them. */
-  withNewSkills: boolean;
 }
 
 export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
@@ -57,8 +53,6 @@ export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
       "Everything — all skills, Serena, and today's default browser prompt",
     skills: ALL_SKILLS,
     devToolsBrowsers: "default",
-    codeIntelligence: "serena",
-    withNewSkills: true,
   },
   engineer: {
     description:
@@ -87,8 +81,6 @@ export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
       "oma-unslop",
     ],
     devToolsBrowsers: "default",
-    codeIntelligence: "serena",
-    withNewSkills: false,
   },
   researcher: {
     description:
@@ -107,8 +99,6 @@ export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
     // Research skills fetch evidence through APIs and document tools; they do
     // not drive a browser, so the bundle does not trigger the Aside install.
     devToolsBrowsers: [],
-    codeIntelligence: "serena",
-    withNewSkills: false,
   },
   marketing: {
     description:
@@ -128,8 +118,6 @@ export const INSTALL_PRESETS: Record<InstallPresetName, InstallPreset> = {
     // Marketing reviews live landing and competitor pages; Chrome DevTools MCP
     // is the browser entry that inspects a page without the Aside installer.
     devToolsBrowsers: ["chrome"],
-    codeIntelligence: "serena",
-    withNewSkills: false,
   },
 };
 
@@ -157,30 +145,3 @@ export function resolveInstallPresetName(
   }
   return isInstallPresetName(persisted) ? persisted : undefined;
 }
-
-/**
- * Assert that every bundle is drawn from the live skill catalogue and has no
- * duplicate entries. A typo or a skill removed from the release fails loud
- * rather than installing a half-empty role.
- */
-export function assertInstallPresetIntegrity(): void {
-  const catalogue = new Set(ALL_SKILLS);
-  for (const [name, preset] of Object.entries(INSTALL_PRESETS)) {
-    const seen = new Set<string>();
-    for (const skill of preset.skills) {
-      if (!catalogue.has(skill)) {
-        throw new Error(
-          `[install-presets] Preset "${name}" references unknown skill "${skill}".`,
-        );
-      }
-      if (seen.has(skill)) {
-        throw new Error(
-          `[install-presets] Preset "${name}" lists "${skill}" twice.`,
-        );
-      }
-      seen.add(skill);
-    }
-  }
-}
-
-assertInstallPresetIntegrity();

@@ -332,21 +332,9 @@ describe("install --global: _install.json schema and meta", () => {
   it("stamps mode='global' into _version.json via saveLocalVersion", async () => {
     await install({ yes: true });
 
-    // saveLocalVersion is called twice: once to record the bundled version
-    // (legacy 2-arg call without mode), and once with the mode at the end of
-    // the install flow. The mode-aware call is what we assert here.
-    const modeStampCalls = (
-      miscState.saveLocalVersion.mock.calls as unknown[][]
-    ).filter((args) => args.length === 3);
-    expect(modeStampCalls.length).toBeGreaterThan(0);
-    const lastCall = modeStampCalls[modeStampCalls.length - 1] as [
-      string,
-      string,
-      string,
-    ];
-    expect(lastCall[0]).toBe(tmpDir);
-    expect(typeof lastCall[1]).toBe("string");
-    expect(lastCall[2]).toBe("global");
+    expect(miscState.saveLocalVersion.mock.calls).toEqual([
+      [tmpDir, expect.any(String), "global"],
+    ]);
   });
 
   it.each([undefined, "frontend"])(

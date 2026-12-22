@@ -1,5 +1,4 @@
 import {
-  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -150,19 +149,6 @@ export function generateClaudeRules(
       );
     },
   );
-}
-
-// =============================================================================
-// Raw copy (SSOT → SSOT in target)
-// =============================================================================
-
-export function installRulesRaw(sourceDir: string, targetDir: string): void {
-  const src = join(sourceDir, RULES_DIR);
-  if (!existsSync(src)) return;
-
-  const dest = join(targetDir, RULES_DIR);
-  mkdirSync(dest, { recursive: true });
-  cpSync(src, dest, { recursive: true, force: true });
 }
 
 // =============================================================================

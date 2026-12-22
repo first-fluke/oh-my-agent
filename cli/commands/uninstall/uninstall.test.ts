@@ -689,7 +689,7 @@ describe("home-consent vendor symlinks", () => {
     const found = omaOwned.find((e) => e.path === linkPath);
     expect(found).toBeDefined();
     expect(found?.kind).toBe("symlink");
-    expect(found?.reason).toContain("hermes");
+    expect(found?.reason).toContain(".agents/skills/oma-frontend");
   });
 
   it("preserves symlinks that point at another install", () => {
@@ -713,7 +713,7 @@ describe("home-consent vendor symlinks", () => {
     expect(
       userOwned.some(
         (e) =>
-          e.path === foreignLink && e.reason === "symlink to another install",
+          e.path === foreignLink && e.reason === "not created by this install",
       ),
     ).toBe(true);
   });

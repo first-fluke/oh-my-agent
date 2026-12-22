@@ -33,7 +33,7 @@ export interface DanglingWrapper {
   display: string;
   /** How ownership was proven. */
   kind: "link" | "generated";
-  /** The missing target, relative to the install root, with forward slashes. */
+  /** The target, relative to the install root, with forward slashes. */
   target: string;
   /** Directory oma created for the entry; removed afterwards when empty. */
   container?: string;
@@ -49,7 +49,11 @@ const FILE_FOLDERS: readonly [dir: string, suffix: string][] = [
 
 const posix = (path: string): string => path.split(sep).join("/");
 
-function skillFolders(installRoot: string, nativeRoot: string): string[] {
+function skillFolders(
+  installRoot: string,
+  nativeRoot: string,
+  danglingOnly: boolean,
+): string[] {
   const clis = Object.keys(CLI_SKILLS_DIR) as CliTool[];
   const folders = [
     ...clis.map((cli) => vendorSkillsDir(cli, installRoot)),
@@ -57,6 +61,10 @@ function skillFolders(installRoot: string, nativeRoot: string): string[] {
     ...clis.map((cli) => join(nativeRoot, CLI_SKILLS_DIR[cli].projectPath)),
     // Retired vendor: nothing else prunes what earlier releases wrote.
     join(nativeRoot, ".gemini", "skills"),
+    // The shared discovery folder of a global install.
+    ...(danglingOnly || resolve(nativeRoot) === resolve(installRoot)
+      ? []
+      : [join(nativeRoot, ".agents", "skills")]),
   ];
   return [...new Set(folders.map((folder) => resolve(folder)))];
 }
@@ -71,27 +79,41 @@ export function findDanglingVendorWrappers(
     ? homedir()
     : installRoot,
 ): DanglingWrapper[] {
+  return scanWrappers(installRoot, nativeRoot, true);
+}
+
+/** Every wrapper this install owns, HOME-scoped folders included. */
+export function findVendorWrappers(
+  installRoot: string,
+  nativeRoot: string,
+): DanglingWrapper[] {
+  return scanWrappers(installRoot, nativeRoot, false);
+}
+
+function scanWrappers(
+  installRoot: string,
+  nativeRoot: string,
+  danglingOnly: boolean,
+): DanglingWrapper[] {
   const links = new VendorLinks(installRoot);
   const native = resolve(nativeRoot);
   // A global projection is only pruned from a persistent install source (not
   // a temp directory or linked worktree).
-  const persistent = canProjectSource(
-    installRoot,
-    nativeRoot,
-    installRoot,
-    true,
-  );
+  const persistent =
+    danglingOnly &&
+    canProjectSource(installRoot, nativeRoot, installRoot, true);
   const scanned = (dir: string): boolean =>
-    inside(native, dir) && (persistent || inside(resolve(installRoot), dir));
+    !danglingOnly ||
+    (inside(native, dir) && (persistent || inside(resolve(installRoot), dir)));
 
   const found: DanglingWrapper[] = [];
   const check = (path: string, container?: string): void => {
     const entry = links.entry(path);
-    if (!entry || entry.live) return;
+    if (!entry || (danglingOnly && entry.live)) return;
     const target = relative(resolve(installRoot), entry.source);
     const [agents = "", holder = "", ...rest] = target.split(sep);
-    if (rest.length === 0 || !existsSync(join(installRoot, agents, holder)))
-      return;
+    if (rest.length === 0) return;
+    if (danglingOnly && !existsSync(join(installRoot, agents, holder))) return;
     found.push({
       path,
       display: posix(relative(nativeRoot, path)),
@@ -102,7 +124,11 @@ export function findDanglingVendorWrappers(
   };
 
   try {
-    for (const dir of skillFolders(installRoot, nativeRoot).filter(scanned)) {
+    for (const dir of skillFolders(
+      installRoot,
+      nativeRoot,
+      danglingOnly,
+    ).filter(scanned)) {
       for (const entry of readDir(dir)) {
         const path = join(dir, entry.name);
         if (entry.isSymbolicLink()) check(path);

@@ -5,6 +5,7 @@ import {
   getInstallMode,
   getInstallRoot,
 } from "../../platform/install-context.js";
+import { lockInstall } from "../../platform/install-lifecycle.js";
 import {
   getExistingInstallPreset,
   saveInstallPreset,
@@ -15,10 +16,6 @@ import {
 } from "../../platform/install-presets.js";
 import { hasInstalledProject } from "../../platform/manifest.js";
 import { loadDevToolsBrowsers } from "../../utils/config.js";
-import {
-  acquireLock,
-  bindInstallLockRelease,
-} from "../../utils/install-lock.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
@@ -30,12 +27,7 @@ export async function updateMcp(options: UpdateOptions = {}): Promise<void> {
   if (!hasInstalledProject(root)) {
     throw new Error("oh-my-agent is not installed. Run `oma install` first.");
   }
-  const lock = acquireLock(root);
-  if (!lock.ok)
-    throw new Error(
-      `Another oma install/update is running (pid=${lock.held.pid}).`,
-    );
-  const release = bindInstallLockRelease(lock.release);
+  const release = lockInstall(root);
   try {
     const nonInteractive = Boolean(
       options.yes ||

@@ -2,7 +2,6 @@
 // ./agent-config/ — this file re-exports the public API.
 
 export { normalizeAgentId } from "./agent-config/agent-ids.js";
-export { parseOmaConfig } from "./agent-config/config-io.js";
 export {
   loadAgentPersona,
   loadExecutionProtocol,
@@ -17,7 +16,6 @@ export type {
   ModelPreset,
   OmaConfig,
   OmaDocsConfig,
-  UserModelSpec,
   VendorConfig,
 } from "./agent-config/types.js";
 export {

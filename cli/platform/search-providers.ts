@@ -9,14 +9,6 @@ import type {
   SearchRequest,
   SearchResponse,
 } from "../types/search-provider.js";
-import { SearchProviderIdSchema } from "../utils/providers.js";
-
-const CAPABILITIES: readonly SearchCapability[] = [
-  "web",
-  "docs",
-  "contents",
-  "research",
-];
 
 async function withinDeadline<T>(
   signal: AbortSignal,
@@ -37,41 +29,11 @@ async function withinDeadline<T>(
   }
 }
 
-/** Explicit, instance-scoped registration: configuration never imports arbitrary code. */
 export class SearchProviderRegistry {
-  private readonly providers = new Map<string, SearchProviderDefinition>();
+  private readonly providers: ReadonlyMap<string, SearchProviderDefinition>;
 
   constructor(definitions: readonly SearchProviderDefinition[] = []) {
-    for (const definition of definitions) this.register(definition);
-  }
-
-  register(definition: SearchProviderDefinition): void {
-    if (!SearchProviderIdSchema.safeParse(definition.id).success)
-      throw new Error(`Invalid search provider ID: ${definition.id}`);
-    if (this.providers.has(definition.id))
-      throw new Error(`Search provider already registered: ${definition.id}`);
-    if (
-      !definition.capabilities.length ||
-      definition.capabilities.some((value) => !CAPABILITIES.includes(value))
-    )
-      throw new Error(`Invalid search capabilities for ${definition.id}`);
-    // Snapshot metadata so a caller cannot silently change registered capabilities.
-    this.providers.set(
-      definition.id,
-      Object.freeze({
-        ...definition,
-        capabilities: Object.freeze([...new Set(definition.capabilities)]),
-        authentication: Object.freeze({ ...definition.authentication }),
-        ...(definition.mcp
-          ? {
-              mcp: Object.freeze({
-                ...definition.mcp,
-                tools: Object.freeze([...definition.mcp.tools]),
-              }),
-            }
-          : {}),
-      }),
-    );
+    this.providers = new Map(definitions.map((entry) => [entry.id, entry]));
   }
 
   list(capability?: SearchCapability): readonly SearchProviderDefinition[] {

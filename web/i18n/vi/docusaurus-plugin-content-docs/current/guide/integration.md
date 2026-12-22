@@ -405,11 +405,7 @@ Qwen đọc `.agents/skills/` trực tiếp, nên OMA không tạo link `.qwen/s
 
 File agent native được sinh từ `.agents/agents/` bởi `oma link`, `oma install` hoặc `oma update`, không symlink trực tiếp.
 
-### 10. Workflow global
-
-`installGlobalWorkflows()` cài workflow có thể cần ở cấp global, ngoài thư mục project.
-
-### 11. Git config và MCP khuyến nghị
+### 10. Git config và MCP khuyến nghị
 
 Như mô tả ở đường CLI, install/update tùy chọn cấu hình global git setting khuyến nghị (`rerere.enabled`, `init.defaultBranch`) sau consent interactive, đồng thời có thể cấu hình MCP khi phù hợp.
 

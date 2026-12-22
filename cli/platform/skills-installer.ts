@@ -13,9 +13,7 @@ export {
 } from "./skills-installer/skill-symlinks.js";
 export {
   installAgents,
-  installClaudeSkills,
   installConfigs,
-  installGlobalWorkflows,
   installHooks,
   installRules,
   installShared,
