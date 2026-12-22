@@ -1,5 +1,6 @@
 import { type ChildProcess, execFile, execFileSync } from "node:child_process";
 import {
+  PROCESS_QUERY_TIMEOUT_MS,
   type ProcessIdentity,
   processIsAlive,
   readProcessIdentity,
@@ -34,6 +35,14 @@ function sameIdentity(a: ProcessIdentity, b: ProcessIdentity): boolean {
   return a.pid === b.pid && a.started === b.started && a.command === b.command;
 }
 
+/** A live PID counts as ours until its identity proves otherwise. */
+function mayStillRun(owned: ProcessIdentity): boolean {
+  const current = readProcessIdentity(owned.pid);
+  return (
+    processIsAlive(owned.pid) && (!current || sameIdentity(owned, current))
+  );
+}
+
 function sameGroupMember(a: GroupMember, b: GroupMember): boolean {
   return (
     a.pid === b.pid &&
@@ -58,7 +67,7 @@ function readGroup(
       ],
       {
         encoding: "utf8",
-        timeout: 1000,
+        timeout: PROCESS_QUERY_TIMEOUT_MS,
         maxBuffer: 4 * 1024 * 1024,
         stdio: ["ignore", "pipe", "ignore"],
       },
@@ -106,12 +115,37 @@ function readGroup(
   }
 }
 
+/** Windows keeps the parent PID of a process whose parent has exited. */
+function hasWindowsChildren(pid: number): boolean | undefined {
+  try {
+    const count = execFileSync(
+      "powershell.exe",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        `@(Get-CimInstance Win32_Process -Filter 'ParentProcessId = ${pid}' -ErrorAction Stop).Count`,
+      ],
+      {
+        encoding: "utf8",
+        timeout: PROCESS_QUERY_TIMEOUT_MS,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
+    return /^\d+$/.test(count) ? Number(count) > 0 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Undefined means inspection failed, so persisted ownership must be retained. */
 export function ownedProcessHasLiveMembers(
   record: SubagentProcessRecord,
 ): boolean | undefined {
   if (process.platform === "win32") {
-    return processIsAlive(record.process.pid) ? true : undefined;
+    return processIsAlive(record.process.pid)
+      ? true
+      : hasWindowsChildren(record.process.pid);
   }
   if (record.processGroupId === record.process.pid) {
     const members = readGroup(record.processGroupId);
@@ -148,7 +182,7 @@ function taskkill(pid: number, force: boolean): Promise<string | undefined> {
     execFile(
       "taskkill.exe",
       ["/PID", String(pid), "/T", ...(force ? ["/F"] : [])],
-      { timeout: 1000, windowsHide: true },
+      { timeout: PROCESS_QUERY_TIMEOUT_MS, windowsHide: true },
       (error) => resolve(error ? String(error) : undefined),
     );
   });
@@ -421,13 +455,7 @@ export async function stopOwnedProcess(
     limitations.push(
       "Windows taskkill tree termination cannot verify detached descendants.",
     );
-    const survivor = readProcessIdentity(pid);
-    return result(
-      processIsAlive(pid) && survivor && sameIdentity(record.process, survivor)
-        ? [pid]
-        : [],
-      false,
-    );
+    return result(mayStillRun(record.process) ? [pid] : [], false);
   }
 
   limitations.push(
@@ -446,10 +474,5 @@ export async function stopOwnedProcess(
     if (killError) limitations.push(killError);
     await delay(killWaitMs);
   }
-  const survivor = readProcessIdentity(pid);
-  return result(
-    processIsAlive(pid) && survivor && sameIdentity(record.process, survivor)
-      ? [pid]
-      : [],
-  );
+  return result(mayStillRun(record.process) ? [pid] : []);
 }

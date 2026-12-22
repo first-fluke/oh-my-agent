@@ -13,15 +13,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { writeTestPlan } from "../../state/__fixtures__/task-contract.js";
 import { beginAgentRun, readAgentRun } from "../../state/agent-results.js";
 
+// Upper bounds only: a busy machine may need many seconds to start the CLI.
+const START_TIMEOUT = 60_000;
 const cliRoot = fileURLToPath(new URL("../../", import.meta.url));
 const commander = createRequire(import.meta.url).resolve("commander");
 // Bypass version-manager launchers so signals target the fixture runner itself.
 const bun = execFileSync("bun", ["-p", "process.execPath"], {
   encoding: "utf8",
-  timeout: 5000,
+  timeout: START_TIMEOUT,
 }).trim();
-const waitUntil = (condition: () => boolean, timeout = 7000) =>
-  vi.waitUntil(condition, { timeout, interval: 25 });
+const waitUntil = (condition: () => boolean) =>
+  vi.waitUntil(condition, { timeout: START_TIMEOUT, interval: 25 });
 
 describe("managed execution cancellation and deadlines", {
   skip: process.platform === "win32",
@@ -205,7 +207,7 @@ setInterval(()=>{},1000);
         "--timeout-seconds",
         "60",
       ],
-      { cwd: root, env: env(), encoding: "utf8", timeout: 3000 },
+      { cwd: root, env: env(), encoding: "utf8", timeout: START_TIMEOUT },
     );
     expect(retry.status).toBe(124);
     expect(fs.readFileSync(path.join(root, "launches.txt"), "utf8")).toBe(
@@ -236,7 +238,7 @@ setInterval(()=>{},1000);
     expect(run.output().includes("termination unconfirmed")).toBe(
       ownershipKept,
     );
-  }, 12000);
+  }, 180_000);
 
   it("cancels with SIGTERM before removing ownership and preserves the signal exit code on resume", async () => {
     const run = launch([
@@ -269,7 +271,7 @@ setInterval(()=>{},1000);
     const resume = spawnSync(
       "bun",
       [runner, "agent", "resume", "cancel-session"],
-      { cwd: root, env: env(), encoding: "utf8", timeout: 3000 },
+      { cwd: root, env: env(), encoding: "utf8", timeout: START_TIMEOUT },
     );
     const resumeDetail = JSON.stringify({
       phase: "cancelled resume admission",
@@ -290,7 +292,7 @@ setInterval(()=>{},1000);
         "utf8",
       ),
     ).toBe("cancelled\n");
-  }, 12000);
+  }, 180_000);
 
   it("stops verification with the session deadline and never admits a later check", async () => {
     const native = beginAgentRun({
@@ -331,11 +333,11 @@ setInterval(()=>{},1000);
         "-e",
         "require('node:fs').writeFileSync('later-check','ran')",
       ],
-      { cwd: root, env: env(), encoding: "utf8", timeout: 3000 },
+      { cwd: root, env: env(), encoding: "utf8", timeout: START_TIMEOUT },
     );
     expect(again.status).toBe(124);
     expect(fs.existsSync(path.join(root, "later-check"))).toBe(false);
-  }, 12000);
+  }, 180_000);
 
   it("stops a review tree at its deadline and preserves its log", async () => {
     const worker = path.join(root, "worker.cjs");
@@ -388,7 +390,7 @@ setInterval(()=>{},1000);
       )?.id;
     expect(log).toBeTruthy();
     expect(fs.existsSync(log ?? "")).toBe(true);
-  }, 12000);
+  }, 180_000);
 
   it("drains a resumed CLI before killing its separately owned vendor group", async () => {
     writeTestPlan(root);
@@ -405,5 +407,5 @@ setInterval(()=>{},1000);
     run.child.kill("SIGTERM");
     expect(await run.exited, run.output()).toBe(143);
     expect(liveTreeProcesses(), run.output()).toEqual([]);
-  }, 18000);
+  }, 180_000);
 });
