@@ -112,7 +112,7 @@ through. Any live failure degrades to estimated timing with a warning.
 |-------|-------|
 | Surface | MCP `http://localhost:9004/pixelle/mcp`; RunningHub cloud or local ComfyUI |
 | Setup | `uvx pixelle@latest` + wizard; one-time **explicit consent + source review** |
-| Auth | `RUNNINGHUB_API_KEY` env var; cost gates on RunningHub credits via `--max-usd` |
+| Auth | `RUNNINGHUB_API_KEY` env var; estimated at `$0` while the live call is not wired |
 | Enabled | the key is present and Pixelle leads the chain (`--visual aigc`); never auto-connects |
 | Fallback | absent/declined -> oma-image stills |
 | Status | The live MCP call is not wired, so a selected Pixelle scene gets a placeholder |
