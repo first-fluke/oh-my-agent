@@ -36,6 +36,9 @@ const {
   GATE_TIMEOUT_MS,
 } = await import("../../.agents/hooks/core/persistent-mode.ts");
 const { resolveGitRoot } = await import("../../.agents/hooks/core/fs-utils.ts");
+const keywordDetector = await import(
+  "../../.agents/hooks/core/keyword-detector.ts"
+);
 
 const FAKE_GATE_PID = 987_654;
 
@@ -721,6 +724,22 @@ describe("run() deactivation source (H4)", () => {
       { vendor: "claude", cwd: projectDir, sid },
     );
     expect(result?.type).toBe("block");
+    expect(fs.unlinkSync).not.toHaveBeenCalled();
+  });
+
+  it("keeps the workflow when the host posts the block reason as a prompt", async () => {
+    // OpenCode and Kilo cannot block a stop; their bridge re-enters this way.
+    mockActiveState();
+    const result = await run(
+      { kind: "stop", cwd: projectDir },
+      { vendor: "claude", cwd: projectDir, sid },
+    );
+    const prompt = result?.type === "block" ? result.reason : "";
+    expect(prompt).toContain("workflow done");
+    await keywordDetector.run(
+      { kind: "prompt", prompt, cwd: projectDir },
+      { vendor: "claude", cwd: projectDir, sid },
+    );
     expect(fs.unlinkSync).not.toHaveBeenCalled();
   });
 

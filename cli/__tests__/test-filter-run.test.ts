@@ -10,7 +10,8 @@
  *  - arguments and quoted values are preserved verbatim inside the wrapper
  */
 
-import { join } from "node:path";
+import { existsSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 
 vi.mock("node:fs", () => ({
@@ -124,8 +125,24 @@ describe("test-filter run() — platform and idempotency guards (#618)", () => {
       expect(result?.type).toBe("mutate");
       assert(result?.type === "mutate");
       expect(result.updatedInput.command as string).toContain(
-        `bash "${join("/tmp/project", ".claude", "hooks", "oma", "filter-test-output.sh")}"`,
+        `bash "${join("/tmp/project", ".agents", "hooks", "core", "filter-test-output.sh")}"`,
       );
+    });
+
+    it("uses the global install when the project has none", async () => {
+      setPlatform("linux");
+      const home = resolve("/home/u", ".oma");
+      const installed = join(home, ".agents/hooks/core/filter-test-output.sh");
+      vi.stubEnv("OMA_HOME", home);
+      vi.mocked(existsSync).mockImplementation((path) => path === installed);
+      try {
+        const result = await runWith("npm test");
+        assert(result?.type === "mutate");
+        expect(result.updatedInput.command).toContain(`bash "${installed}"`);
+      } finally {
+        vi.mocked(existsSync).mockImplementation(() => true);
+        vi.unstubAllEnvs();
+      }
     });
 
     it("prefers the packaged bridge dir a host plugin exports via OMA_HOOK_BRIDGE_DIR", async () => {

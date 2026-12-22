@@ -12,11 +12,8 @@
  *   2. `VARIANT_ROUTES` (the table `oma hook` dispatches from) has an
  *      embedded route for the vendor — and vice versa, every route has a
  *      variant JSON (no phantom vendors).
- *   3. test-filter's `getHookDir(vendor)` agrees with the variant's
- *      `hookDir` (it cannot import variant JSONs — pi runs it as a
- *      standalone subprocess — so the duplicate is locked here instead).
- *   4. `PROBE_VENDORS` covers the vendor so `oma hook:probe` exercises it.
- *   5. Every handler (non-hud) event maps to a HookInput kind
+ *   3. `PROBE_VENDORS` covers the vendor so `oma hook:probe` exercises it.
+ *   4. Every handler (non-hud) event maps to a HookInput kind
  *      (complements adapters.test.ts, which also walks the variant JSONs).
  *
  * Adding a new vendor variant JSON makes this file fail until every layer
@@ -27,7 +24,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { VENDORS } from "../../../.agents/hooks/core/constants.js";
-import { getHookDir } from "../../../.agents/hooks/core/vendor-detect.js";
 import { nativeEventToKind } from "./adapters.js";
 import { coreHookVendor } from "./copilot.js";
 import { VARIANT_ROUTES } from "./dispatch.js";
@@ -105,25 +101,11 @@ describe("vendor wiring contract (variant JSON ↔ dispatch)", () => {
     ).toEqual([]);
   });
 
-  // Copilot uses CLI-normalized handlers and rewrites test-filter's
-  // Claude wrapper path in renderCopilotHookResult (copilot.test.ts).
   it("copilot keeps its own hookDir and runs the claude core handlers", () => {
     const copilot = variants.find((v) => v.vendor === "copilot");
     expect(coreHookVendor("copilot")).toBe("claude");
     expect(copilot?.hookDir).toBe(".github/hooks");
   });
-
-  it.each(variants.filter((v) => v.vendor !== "copilot"))(
-    "test-filter getHookDir($vendor) matches the variant's hookDir",
-    (v) => {
-      expect(
-        getHookDir(coreHookVendor(v.vendor as Vendor)),
-        `${v.vendor}: getHookDir in .agents/hooks/core/test-filter.ts must ` +
-          `return "${v.hookDir}" (mirrors the variant JSON; it cannot import ` +
-          `the JSON because pi runs it as a standalone subprocess)`,
-      ).toBe(v.hookDir);
-    },
-  );
 
   it("PROBE_VENDORS covers every variant vendor that registers a prompt-submit event", () => {
     // The probe simulates the prompt-SUBMIT injection flow (UserPromptSubmit /

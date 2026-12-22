@@ -68,9 +68,7 @@ function findMatchedKeyword(
  *    language are always merged and boundaries depend only on the keyword),
  *    which is exactly what corpus entries authored under `language: ko` with
  *    ASCII text guard against.
- *  - the 60s/2-trigger reinforcement-suppression state (keyword-detector-state.json)
- *    and session index never leak between entries, which would otherwise
- *    make later positives for the same workflow look like false "misses".
+ *  - the workflow state and session index never leak between entries.
  */
 export async function detectOne(
   entry: TriggerCorpusEntry,

@@ -137,7 +137,7 @@ describe("buildCopilotHooksConfig", () => {
     expect(first("UserPromptSubmit").matcher).toBeUndefined();
     // Fixture repo has no Copilot hook variant: the Claude marketplace floors apply.
     expect(first("UserPromptSubmit").timeoutSec).toBe(15);
-    expect(first("PreToolUse").timeoutSec).toBe(15);
+    expect(first("PreToolUse").timeoutSec).toBe(26);
     expect(first("Stop").timeoutSec).toBe(40);
   });
 

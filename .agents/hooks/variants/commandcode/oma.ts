@@ -55,8 +55,12 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-/** persistent-mode may run a goal stop gate (25s cap); the rest keep 5s. */
+/**
+ * persistent-mode may run a goal stop gate (25s cap) and scm-guard declared
+ * merge invariants (20s budget); the rest keep 5s.
+ */
 const PERSISTENT_MODE_TIMEOUT_MS = 30_000;
+const SCM_GUARD_TIMEOUT_MS = 30_000;
 const DEFAULT_TIMEOUT_MS = 5_000;
 
 /** Command Code's shell tool (`cmd mods inspect` and the bundled examples). */
@@ -330,7 +334,7 @@ export default function omaMod(cmd: OmaModApi): void {
       };
 
       const denyReason = extractDenyReason(
-        runCore("scm-guard.ts", payload, cwd),
+        runCore("scm-guard.ts", payload, cwd, SCM_GUARD_TIMEOUT_MS),
       );
       if (denyReason) return { block: true, additionalContext: denyReason };
 

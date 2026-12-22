@@ -49,12 +49,6 @@ const {
   isGenuineUserPrompt,
   // Guard: relayed inter-agent messages
   isRelayedAgentMessage,
-  // Guard 3
-  isReinforcementSuppressed,
-  recordKwTrigger,
-  loadKwState,
-  saveKwState,
-  updateKwState,
   // Task 3 — CLI invocation guard
   CLI_INVOCATION_AT_START,
   KEYWORD_SKIP_PREDICATES,
@@ -1374,190 +1368,6 @@ describe("keyword-detector", () => {
     });
   });
 
-  // ── Guard 3: Reinforcement suppression ───────────────────────
-
-  describe("isReinforcementSuppressed", () => {
-    const BASE_NOW = 1_700_000_000_000; // fixed epoch ms for deterministic tests
-
-    it("should not suppress on first trigger (no entry)", () => {
-      const state = { triggers: {} };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-    });
-
-    it("should not suppress when count is below threshold", () => {
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 5_000).toISOString(),
-            count: 1,
-          },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-    });
-
-    it("should not suppress when count equals threshold (exactly 2)", () => {
-      // count=2 means 2 triggers have already happened; the THIRD is the first suppressed
-      // But isReinforcementSuppressed checks count >= MAX_COUNT (2) — so count=2 IS suppressed
-      // The third call is when count already reached 2, so it is suppressed.
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 5_000).toISOString(),
-            count: 2,
-          },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        true,
-      );
-    });
-
-    it("should suppress when count exceeds threshold within window", () => {
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 10_000).toISOString(),
-            count: 5,
-          },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        true,
-      );
-    });
-
-    it("should not suppress when window has expired (> 60 seconds ago)", () => {
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 61_000).toISOString(),
-            count: 99,
-          },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-    });
-
-    it("should handle corrupt timestamp gracefully", () => {
-      const state = {
-        triggers: {
-          ultrawork: { lastTriggeredAt: "not-a-date", count: 99 },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-    });
-  });
-
-  describe("recordKwTrigger", () => {
-    const BASE_NOW = 1_700_000_000_000;
-
-    it("should create a new entry on first trigger", () => {
-      const state = { triggers: {} };
-      const next = recordKwTrigger(state, "ultrawork", BASE_NOW);
-      expect(next.triggers.ultrawork?.count).toBe(1);
-      expect(next.triggers.ultrawork?.lastTriggeredAt).toBe(
-        new Date(BASE_NOW).toISOString(),
-      );
-    });
-
-    it("should increment count within window", () => {
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 5_000).toISOString(),
-            count: 1,
-          },
-        },
-      };
-      const next = recordKwTrigger(state, "ultrawork", BASE_NOW);
-      expect(next.triggers.ultrawork?.count).toBe(2);
-    });
-
-    it("should reset count when outside window", () => {
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 65_000).toISOString(),
-            count: 10,
-          },
-        },
-      };
-      const next = recordKwTrigger(state, "ultrawork", BASE_NOW);
-      expect(next.triggers.ultrawork?.count).toBe(1);
-    });
-
-    it("should not mutate the original state", () => {
-      const state = { triggers: {} };
-      recordKwTrigger(state, "ultrawork", BASE_NOW);
-      expect(state.triggers).toEqual({});
-    });
-
-    it("should track multiple keywords independently", () => {
-      const empty = { triggers: {} };
-      const after1 = recordKwTrigger(empty, "ultrawork", BASE_NOW);
-      const after2 = recordKwTrigger(after1, "orchestrate", BASE_NOW);
-      expect(after2.triggers.ultrawork?.count).toBe(1);
-      expect(after2.triggers.orchestrate?.count).toBe(1);
-    });
-  });
-
-  describe("loadKwState", () => {
-    it("should return empty state when file does not exist", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>)
-        .mockReturnValueOnce(true) // dir check for mkdirSync path
-        .mockReturnValueOnce(false); // file does not exist
-      const state = loadKwState("/tmp/project");
-      expect(state).toEqual({ triggers: {} });
-    });
-
-    it("should parse valid state file", () => {
-      const validState = {
-        triggers: {
-          ultrawork: { lastTriggeredAt: "2024-01-01T00:00:00.000Z", count: 1 },
-        },
-      };
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        JSON.stringify(validState),
-      );
-      const state = loadKwState("/tmp/project");
-      expect(state.triggers.ultrawork?.count).toBe(1);
-    });
-
-    it("should reset on corrupt JSON", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        "not json{{{",
-      );
-      const state = loadKwState("/tmp/project");
-      expect(state).toEqual({ triggers: {} });
-    });
-
-    it("should reset when JSON is valid but wrong shape", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        JSON.stringify({ wrong: "shape" }),
-      );
-      const state = loadKwState("/tmp/project");
-      expect(state).toEqual({ triggers: {} });
-    });
-  });
-
   // ── Regression: ultrawork loop scenario ──────────────────────
 
   describe("ultrawork loop regression (R17)", () => {
@@ -1585,44 +1395,17 @@ describe("keyword-detector", () => {
       const stripped = stripCodeBlocks(agentCodeOutput);
       expect(stripped).not.toMatch(/\bultrawork\b/);
     });
+  });
 
-    it("third trigger within 60s is suppressed by reinforcement guard", () => {
-      const BASE_NOW = Date.now();
-      // Simulate 2 prior triggers within the window
-      const state = {
-        triggers: {
-          ultrawork: {
-            lastTriggeredAt: new Date(BASE_NOW - 10_000).toISOString(),
-            count: 2,
-          },
-        },
-      };
-      expect(isReinforcementSuppressed(state, "ultrawork", BASE_NOW)).toBe(
-        true,
+  it("starts a workflow every time it is named, also for other sessions", async () => {
+    (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
+    for (const sid of ["s1", "s2", "s3"]) {
+      const result = await run(
+        { kind: "prompt", prompt: "ultrawork fix it", cwd: "/tmp/project" },
+        { vendor: "claude", cwd: "/tmp/project", sid },
       );
-    });
-
-    it("first two ultrawork triggers in window are allowed", () => {
-      const BASE_NOW = Date.now();
-      const empty = { triggers: {} };
-
-      // First trigger — no suppression, count becomes 1
-      expect(isReinforcementSuppressed(empty, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-      const state1 = recordKwTrigger(empty, "ultrawork", BASE_NOW);
-
-      // Second trigger — count is 1, still below threshold
-      expect(isReinforcementSuppressed(state1, "ultrawork", BASE_NOW)).toBe(
-        false,
-      );
-      const state2 = recordKwTrigger(state1, "ultrawork", BASE_NOW);
-
-      // Third trigger — count is 2, suppressed
-      expect(isReinforcementSuppressed(state2, "ultrawork", BASE_NOW)).toBe(
-        true,
-      );
-    });
+      expect(result?.type, sid).toBe("context");
+    }
   });
 
   describe("unknown-session persistence guard (activateMode)", () => {
@@ -2479,49 +2262,6 @@ memory was written by Serena into its internal store.
       ]) {
         expect(everyBank).not.toContain(phrase);
       }
-    });
-  });
-
-  describe("kw-state locking (M12)", () => {
-    it("saveKwState acquires the exclusive lock and writes atomically", () => {
-      (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
-      // Lock-token readback gets no parseable content → release unlinks.
-      (fs.readFileSync as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
-      saveKwState("/tmp/project", { triggers: {} });
-      const openCalls = (fs.openSync as ReturnType<typeof vi.fn>).mock.calls;
-      expect(
-        openCalls.some(
-          ([path, flag]) =>
-            String(path).endsWith("keyword-detector-state.json.lock") &&
-            flag === "wx",
-        ),
-      ).toBe(true);
-      // Atomic write goes through tmp+rename, never a bare overwrite.
-      expect(fs.renameSync).toHaveBeenCalled();
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
-        join(
-          "/tmp/project",
-          ".agents",
-          "state",
-          "keyword-detector-state.json.lock",
-        ),
-      );
-    });
-
-    it("updateKwState re-reads fresh state inside the lock and merges", () => {
-      (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(true);
-      (fs.readFileSync as ReturnType<typeof vi.fn>).mockReturnValue(
-        JSON.stringify({
-          triggers: {
-            work: { lastTriggeredAt: new Date().toISOString(), count: 1 },
-          },
-        }),
-      );
-      const next = updateKwState("/tmp/project", (s) =>
-        recordKwTrigger(s, "ralph"),
-      );
-      expect(next.triggers.work?.count).toBe(1);
-      expect(next.triggers.ralph?.count).toBe(1);
     });
   });
 

@@ -41,7 +41,7 @@
  *       every chat.message, so re-injection across model calls in a turn is
  *       harmless and a chat.message→transform ordering assumption cannot
  *       permanently drop context.
- *   tool.execute.before                 ← PreToolUse (bash only)
+ *   tool.execute.before                 ← PreToolUse (shell tool only)
  *       Runs scm-guard first (throws to block `git add` of likely-secret
  *       files — throwing is opencode's documented block mechanism, see
  *       opencode.ai/docs/plugins), then test-filter on output.args.command,
@@ -72,11 +72,22 @@ import { fileURLToPath } from "node:url";
  */
 const PERSISTENT_MODE_TIMEOUT_MS = 30_000;
 
+/** scm-guard may run declared merge invariants (20s budget in scm-guard.ts). */
+const SCM_GUARD_TIMEOUT_MS = 30_000;
+
+/** The shell tool: `bash` on opencode 1.x / Kilo, `shell` on opencode 2.x. */
+const SHELL_TOOLS = new Set(["bash", "shell"]);
+
 /**
- * Tools that can load a skill: the native `skill` tool, `read`, and the shell
- * (`bash` on opencode 1.x / Kilo, `shell` on opencode 2.x).
+ * Prefix of every persistent-mode reinforcement. The bridge posts it as a
+ * prompt, so it comes back through chat.message; it is not a user turn.
  */
-const SKILL_LOAD_TOOLS = new Set(["skill", "read", "bash", "shell"]);
+const REENTRY_SENTINEL = "[OMA PERSISTENT MODE:";
+
+/**
+ * Tools that can load a skill: the native `skill` tool, `read`, and the shell.
+ */
+const SKILL_LOAD_TOOLS = new Set(["skill", "read", ...SHELL_TOOLS]);
 
 /** Absolute path to a core script copied next to this bridge at install time. */
 function corePath(script: string): string {
@@ -316,10 +327,13 @@ export default (async ({
       },
     ): Promise<void> => {
       const sessionID = input.sessionID ?? "";
+      const prompt = extractPromptText(output);
+      // The reinforcement names the phrase that ends the workflow, so running
+      // the prompt handlers on it would end the workflow it continues.
+      if (prompt.startsWith(REENTRY_SENTINEL)) return;
       // A genuine user turn resets the runaway idle backstop.
       if (sessionID) idleReentryCount.delete(sessionID);
 
-      const prompt = extractPromptText(output);
       const payload = {
         prompt,
         cwd,
@@ -364,21 +378,21 @@ export default (async ({
     },
 
     /**
-     * tool.execute.before ← PreToolUse (bash)
+     * tool.execute.before ← PreToolUse (shell tool)
      *
      * `input.tool` is a plain string and the command lives on
      * `output.args.command`. First runs scm-guard — throwing is opencode's
      * documented mechanism for blocking a tool call, so a deny becomes a
      * `throw` (this is the ONE deliberate non-fail-open path in this bridge).
-     * Then runs the OMA test-filter for bash commands to rewrite test-runner
-     * invocations so only failures reach the model, and writes the rewritten
-     * command back. Non-bash tools pass through unchanged.
+     * Then runs the OMA test-filter to rewrite test-runner invocations so only
+     * failures reach the model, and writes the rewritten command back. Other
+     * tools pass through unchanged.
      */
     "tool.execute.before": async (
       input: { tool?: string },
       output: { args?: { command?: string } },
     ): Promise<void> => {
-      if (input.tool !== "bash") return;
+      if (!input.tool || !SHELL_TOOLS.has(input.tool)) return;
       const command = output.args?.command;
       if (typeof command !== "string" || !command) return;
 
@@ -392,6 +406,7 @@ export default (async ({
             hook_event_name: "PreToolUse",
           },
           cwd,
+          SCM_GUARD_TIMEOUT_MS,
         ),
       );
       if (denyReason) throw new Error(denyReason);
