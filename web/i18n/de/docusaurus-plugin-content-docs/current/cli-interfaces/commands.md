@@ -2170,7 +2170,7 @@ Für Probleme mit Installation, Vendors, Hooks und Zeitplänen siehe den Leitfad
 | Variable | Beschreibung | Verwendet von |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Auf `json` setzen, um JSON zur Standardausgabe zu machen; ein explizites `--output text` hat Vorrang | Befehle, die die gemeinsamen Optionen `--json` / `--output` verwenden |
-| `MEMORIES_DIR` | Pfad zum Memory-Verzeichnis überschreiben | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Pfad zum Memory-Verzeichnis überschreiben | `agent status` |
 | `OMA_BRIDGE_URL` | `oma bridge` wie mit dem Argument `url` mit einem vom Aufrufer verwalteten Serena-Endpunkt verbinden | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Das von `oma goal set --gate` gesetzte Stop-Gate-Budget von 25 Sekunden verringern | Stop-Hook des persistenten Modus |
 | `OMA_HOOK_DEDUP` | Auf `0` setzen, um die Unterdrückung doppelter Zustellungen in `oma hook run` zu deaktivieren. | `hook run` |

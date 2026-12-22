@@ -62,15 +62,10 @@ available to Claude and Codex parents in Orca 1.4.201. The spawned vendor is
 unrestricted. This integration does not require the sidebar plugin or create
 an orchestration Run or worker.
 
-Other parent vendors require receiver support in Orca itself. An experimental
-sender for `/hook/subagent` is gated by the endpoint capability
-`ORCA_AGENT_HOOK_SUBAGENTS=1`. That receiver is a separate, unmerged Orca source
-proposal, not a released Orca feature or part of the OMA distribution. Installing
-OMA does not enable all-parent support. Do not set the capability manually.
-
-Upstream tracks the related plugin/subagent API request in
-[Orca #6168](https://github.com/stablyai/orca/issues/6168). It is still an API
-proposal; it does not establish support for OMA's experimental endpoint.
+Other parent vendors need receiver support in Orca itself. Upstream tracks the
+related plugin/subagent API request in
+[Orca #6168](https://github.com/stablyai/orca/issues/6168), which is still a
+proposal.
 
 Each run gets a distinct ID and a `vendor:agent` label. The runner refreshes
 its child every two seconds and re-reads the endpoint to follow Orca restarts.

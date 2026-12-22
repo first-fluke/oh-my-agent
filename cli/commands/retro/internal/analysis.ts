@@ -1,112 +1,150 @@
 import type { TimeWindow } from "../../../utils/time-window.js";
 import {
-  countAIAssistedCommits,
-  getCommitsWithStats,
+  getCommits,
   getDefaultBranch,
-  getFileChanges,
-  getFileHotspots,
   getShippingStreak,
+  type RetroCommit,
 } from "./git.js";
-import {
-  computeAuthorStats,
-  computeCommitTypes,
-  computeFocusScore,
-  computeHourlyDistribution,
-  detectSessions,
-  isTestFile,
-} from "./metrics.js";
-import type { RetroSnapshot, RetroSnapshotAuthor } from "./types.js";
 
-export function analyze(cwd: string, window: TimeWindow): RetroSnapshot {
-  const branch = `origin/${getDefaultBranch(cwd)}`;
-  const commits = getCommitsWithStats(cwd, window, branch);
-  const fileChanges = getFileChanges(cwd, window, branch);
-  const hotspots = getFileHotspots(cwd, window, branch);
-  const authorStats = computeAuthorStats(commits, fileChanges);
-  const sessions = detectSessions(commits);
-  const hourly = computeHourlyDistribution(commits);
-  const commitTypes = computeCommitTypes(commits);
-  const focus = computeFocusScore(fileChanges);
-  const streak = getShippingStreak(cwd, branch);
-  const aiCommits = countAIAssistedCommits(cwd, window, branch);
+const COMMIT_TYPE =
+  /^(feat|fix|docs|style|refactor|test|chore|build|ci|perf)(\(.+\))?!?:/;
 
-  let testLoc = 0;
-  for (const fileChange of fileChanges) {
-    if (isTestFile(fileChange.file)) {
-      testLoc += fileChange.insertions;
-    }
+export const isTestFile = (path: string) =>
+  /(?:test|spec|__tests__|\.test\.|\.spec\.)/i.test(path);
+
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const percent = (part: number, total: number) =>
+  total > 0 ? Math.round((part / total) * 100) : 0;
+
+/** How often each key occurs, most frequent first. */
+function tally(keys: string[]): Array<[string, number]> {
+  const counts = new Map<string, number>();
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1);
+  return [...counts].sort(([, a], [, b]) => b - a);
+}
+
+export interface RetroSession {
+  commits: number;
+  durationMinutes: number;
+  type: "deep" | "medium" | "micro";
+}
+
+/** Commits at most `gapMinutes` apart belong to one work session. */
+export function detectSessions(
+  commits: RetroCommit[],
+  gapMinutes = 45,
+): RetroSession[] {
+  const times = commits.map((commit) => commit.timestamp).sort((a, b) => a - b);
+  const groups: number[][] = [];
+  for (const time of times) {
+    const group = groups.at(-1);
+    if (group && time - (group.at(-1) ?? 0) <= gapMinutes * 60)
+      group.push(time);
+    else groups.push([time]);
   }
-
-  const totalIns = commits.reduce((sum, commit) => sum + commit.insertions, 0);
-  const totalDel = commits.reduce((sum, commit) => sum + commit.deletions, 0);
-  const activeDays = new Set(
-    commits.map(
-      (commit) => new Date(commit.timestamp * 1000).toISOString().split("T")[0],
-    ),
-  ).size;
-
-  const totalSessionMin = sessions.reduce(
-    (sum, session) => sum + session.durationMinutes,
-    0,
-  );
-  const totalSessionHours = totalSessionMin / 60;
-  const locPerHour =
-    totalSessionHours > 0
-      ? Math.round((totalIns + totalDel) / totalSessionHours / 50) * 50
-      : 0;
-
-  const peakHour = hourly.indexOf(Math.max(...hourly));
-  const snapshotAuthors: Record<string, RetroSnapshotAuthor> = {};
-
-  for (const [name, stat] of Object.entries(authorStats)) {
-    const testRatio =
-      stat.insertions > 0
-        ? Math.round((stat.testInsertions / stat.insertions) * 100)
-        : 0;
-    snapshotAuthors[name] = {
-      commits: stat.commits,
-      insertions: stat.insertions,
-      deletions: stat.deletions,
-      testRatio,
-      topArea: stat.topAreas[0] || "-",
+  return groups.map((group) => {
+    const seconds = (group.at(-1) ?? 0) - (group[0] ?? 0);
+    const durationMinutes = Math.max(Math.round(seconds / 60), 1);
+    return {
+      commits: group.length,
+      durationMinutes,
+      type:
+        durationMinutes >= 50
+          ? "deep"
+          : durationMinutes >= 20
+            ? "medium"
+            : "micro",
     };
-  }
+  });
+}
 
+/** Line and test totals of some commits, and where most of their changes are. */
+function measure(commits: RetroCommit[]) {
+  const files = commits
+    .flatMap((commit) => commit.files)
+    .filter((file) => !file.binary);
+  const insertions = sum(files.map((file) => file.insertions));
+  const testLoc = sum(
+    files.filter(({ file }) => isTestFile(file)).map((file) => file.insertions),
+  );
+  const [area = "-", touched = 0] =
+    tally(files.map(({ file }) => file.split("/")[0] ?? file))[0] ?? [];
   return {
+    commits: commits.length,
+    insertions,
+    deletions: sum(files.map((file) => file.deletions)),
+    testLoc,
+    testRatio: percent(testLoc, insertions),
+    area,
+    focus: percent(touched, files.length),
+  };
+}
+
+/** Everything the report shows, from one pass over the window's commits. */
+export function analyze(cwd: string, window: TimeWindow) {
+  const branch = getDefaultBranch(cwd);
+  const commits = getCommits(cwd, window, branch);
+  const authors = Object.groupBy(commits, (commit) => commit.author);
+  const total = measure(commits);
+  const sessions = detectSessions(commits);
+  const minutes = sum(sessions.map((session) => session.durationMinutes));
+  const hours = commits.map(({ timestamp }) =>
+    new Date(timestamp * 1000).getHours(),
+  );
+  const hourly = Array.from(
+    { length: 24 },
+    (_, hour) => hours.filter((value) => value === hour).length,
+  );
+  const snapshot = {
     date: new Date().toISOString(),
     window: window.label,
     metrics: {
       commits: commits.length,
-      contributors: Object.keys(authorStats).length,
-      insertions: totalIns,
-      deletions: totalDel,
-      netLoc: totalIns - totalDel,
-      testLoc,
-      testRatio: totalIns > 0 ? Math.round((testLoc / totalIns) * 100) : 0,
-      activeDays,
+      contributors: Object.keys(authors).length,
+      insertions: total.insertions,
+      deletions: total.deletions,
+      netLoc: total.insertions - total.deletions,
+      testLoc: total.testLoc,
+      testRatio: total.testRatio,
+      activeDays: new Set(
+        commits.map(({ timestamp }) =>
+          new Date(timestamp * 1000).toISOString().slice(0, 10),
+        ),
+      ).size,
       sessions: sessions.length,
-      deepSessions: sessions.filter((session) => session.type === "deep")
-        .length,
-      avgSessionMinutes:
-        sessions.length > 0 ? Math.round(totalSessionMin / sessions.length) : 0,
-      locPerSessionHour: locPerHour,
-      peakHour,
-      focusScore: focus.score,
-      focusArea: focus.area,
-      streakDays: streak,
-      aiAssistedCommits: aiCommits,
+      deepSessions: sessions.filter(({ type }) => type === "deep").length,
+      avgSessionMinutes: Math.round(minutes / (sessions.length || 1)),
+      locPerSessionHour:
+        Math.round(
+          (total.insertions + total.deletions) / ((minutes || 1) / 60) / 50,
+        ) * 50,
+      peakHour: hourly.indexOf(Math.max(...hourly)),
+      focusScore: total.focus,
+      focusArea: total.area,
+      streakDays: getShippingStreak(cwd, branch),
+      aiAssistedCommits: commits.filter((commit) => commit.aiAssisted).length,
     },
-    authors: snapshotAuthors,
-    commitTypes,
-    hotspots,
+    authors: Object.fromEntries(
+      Object.entries(authors).map(([name, own = []]) => {
+        const { commits, insertions, deletions, testRatio, area } =
+          measure(own);
+        return [
+          name,
+          { commits, insertions, deletions, testRatio, topArea: area },
+        ];
+      }),
+    ),
+    commitTypes: Object.fromEntries(
+      tally(
+        commits.map(({ subject }) => COMMIT_TYPE.exec(subject)?.[1] ?? "other"),
+      ),
+    ),
+    hotspots: tally(
+      commits.flatMap((commit) => commit.files.map(({ file }) => file)),
+    )
+      .slice(0, 10)
+      .map(([file, count]) => ({ file, count })),
   };
+  return { snapshot, sessions, hourly };
 }
-
-export function getDisplayData(cwd: string, window: TimeWindow) {
-  const branch = `origin/${getDefaultBranch(cwd)}`;
-  const commits = getCommitsWithStats(cwd, window, branch);
-  return {
-    sessions: detectSessions(commits),
-    hourly: computeHourlyDistribution(commits),
-  };
-}
+export type RetroSnapshot = ReturnType<typeof analyze>["snapshot"];

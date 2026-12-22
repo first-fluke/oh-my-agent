@@ -2173,7 +2173,7 @@ Với các sự cố về cài đặt, vendor, hook và schedule, xem [hướng 
 | Biến | Mô tả | Dùng bởi |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Đặt thành `json` để JSON trở thành đầu ra mặc định; một `--output text` tường minh được ưu tiên | Các lệnh dùng chung tùy chọn `--json` / `--output` |
-| `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `agent status` |
 | `OMA_BRIDGE_URL` | Kết nối `oma bridge` tới một Serena endpoint do bên gọi quản lý, giống đối số `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Giảm ngân sách 25 giây của stop gate do `oma goal set --gate` đặt | Stop hook của persistent-mode |
 | `OMA_HOOK_DEDUP` | Đặt thành `0` để tắt việc chặn giao trùng lặp trong `oma hook run`. | `hook run` |

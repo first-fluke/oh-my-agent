@@ -18,6 +18,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { isGitRepo } from "./gitignore.js";
 
 export interface WorktreeHandle {
   path: string;
@@ -37,15 +38,6 @@ function runGit(args: string[], cwd: string): string {
     cwd,
     encoding: "utf-8",
   }).trim();
-}
-
-function isGitRepo(cwd: string): boolean {
-  try {
-    runGit(["rev-parse", "--is-inside-work-tree"], cwd);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /**

@@ -6,7 +6,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import type { RetroSnapshot } from "./types.js";
+import type { RetroSnapshot } from "./analysis.js";
 
 function getRetroDir(cwd: string): string {
   return join(cwd, ".serena", "retrospectives");

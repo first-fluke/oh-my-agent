@@ -2200,7 +2200,7 @@ For installation, vendor, hook, and schedule problems, see the [Troubleshooting 
 | Variable | Description | Used By |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Set to `json` to make JSON the default output; an explicit `--output text` wins | Commands that use the shared `--json` / `--output` options |
-| `MEMORIES_DIR` | Override the memories directory path | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Override the memories directory path | `agent status` |
 | `OMA_BRIDGE_URL` | Connect `oma bridge` to a caller-managed Serena endpoint, like the `url` argument | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Lower the 25-second stop-gate budget set by `oma goal set --gate` | persistent-mode Stop hook |
 | `OMA_HOOK_DEDUP` | Set to `0` to disable duplicate-delivery suppression in `oma hook run`. | `hook run` |

@@ -1,22 +1,17 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync } from "node:fs";
-import { createServer, type IncomingMessage } from "node:http";
-import { basename } from "node:path";
-import { watch } from "chokidar";
+import {
+  createServer,
+  type IncomingMessage,
+  type ServerResponse,
+} from "node:http";
 import * as pc from "picocolors";
-import { WebSocket, WebSocketServer } from "ws";
 import { buildGraphData } from "./commands/recap/internal/graph.js";
 import { collectRecap } from "./commands/recap/internal/index.js";
-import { collectState, isValidSid } from "./commands/state/sessions.js";
+import { collectState } from "./commands/state/sessions.js";
 import { buildTrajectory } from "./commands/state/trajectory/build.js";
-import {
-  buildFullState,
-  resolveMemoriesDir,
-  resolveResultsDir,
-  shouldIgnoreDashboardPath,
-} from "./dashboard/state.js";
-import { DASHBOARD_HTML, RECAP_HTML } from "./dashboard/templates.js";
+import { RECAP_HTML } from "./dashboard/templates.js";
 import { TRAJECTORY_HTML } from "./dashboard/trajectory-template.js";
+import { isValidSid } from "./state/events.js";
 import { resolveProjectRoot } from "./utils/fs-utils.js";
 import {
   injectWindowToken,
@@ -34,8 +29,6 @@ export interface DashboardHandle {
   port: number;
   token: string;
   url: string;
-  memoriesDir: string;
-  resultsDir?: string;
   /**
    * Settles once the server is accepting connections. Rejects if binding
    * fails with anything but EADDRINUSE (which prints and exits); callers must
@@ -47,8 +40,9 @@ export interface DashboardHandle {
 }
 
 export interface DashboardOptions {
+  /** Page to open: `/recap` or `/trajectory?sid=…`. */
   route?: string;
-  /** Project whose coordination store and result reports are watched. */
+  /** Project whose sessions the trajectory viewer lists. */
   projectDir?: string;
   /**
    * Port to bind instead of DASHBOARD_PORT. 0 asks the OS for a free port, so
@@ -86,6 +80,22 @@ function withDashboardToken(html: string, token: string): string {
   return injectWindowToken(html, "__OMA_DASHBOARD_TOKEN__", token);
 }
 
+function sendJson(res: ServerResponse, status: number, body: unknown): void {
+  const text = JSON.stringify(body);
+  res.writeHead(status, { "Content-Type": "application/json" });
+  res.end(text);
+}
+
+function sendPage(res: ServerResponse, html: string, csp: string): void {
+  res.writeHead(200, {
+    "Content-Type": "text/html",
+    "Content-Security-Policy": csp,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+  });
+  res.end(html);
+}
+
 /**
  * Refuse requests that are not addressed to this loopback server (DNS
  * rebinding) or that come from a foreign page. Runs before any route so the
@@ -109,16 +119,10 @@ export function startDashboard(
 ): DashboardHandle {
   // Reassigned to the bound port on "listening", before any request arrives.
   let port = options.port ?? resolveDashboardPort();
-  const route = options.route ?? "/";
+  const route = options.route ?? "/recap";
   const token = randomBytes(32).toString("base64url");
   let url = `http://${DASHBOARD_HOST}:${port}${route}`;
-  const memoriesDir = resolveMemoriesDir(options.projectDir);
-  const resultsDir = resolveResultsDir(options.projectDir);
   const projectDir = resolveProjectRoot(options.projectDir);
-  if (!existsSync(memoriesDir)) mkdirSync(memoriesDir, { recursive: true });
-  if (resultsDir && !existsSync(resultsDir)) {
-    mkdirSync(resultsDir, { recursive: true });
-  }
 
   const server = createServer(async (req, res) => {
     const rejection = rejectForeignRequest(req, port);
@@ -134,44 +138,35 @@ export function startDashboard(
       `http://${DASHBOARD_HOST}:${port}`,
     );
 
-    if (requestUrl.pathname.startsWith("/api/")) {
-      if (!isApiAuthorized(token, req, requestUrl)) {
-        res.writeHead(401, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "unauthorized" }));
-        return;
-      }
+    const { pathname, searchParams } = requestUrl;
+    if (
+      pathname.startsWith("/api/") &&
+      !isApiAuthorized(token, req, requestUrl)
+    ) {
+      sendJson(res, 401, { error: "unauthorized" });
+      return;
     }
 
-    if (requestUrl.pathname === "/api/state") {
-      res.writeHead(200, { "Content-Type": "application/json" });
-      res.end(JSON.stringify(buildFullState(memoriesDir, resultsDir)));
-    } else if (requestUrl.pathname === "/api/recap") {
-      try {
-        const window = requestUrl.searchParams.get("window") || "7d";
-        const tool = requestUrl.searchParams.get("tool") || undefined;
-        const topRaw = requestUrl.searchParams.get("top");
-        let top: number | undefined;
-        if (topRaw !== null) {
-          const parsed = Number.parseInt(topRaw, 10);
-          if (!Number.isFinite(parsed)) {
-            res.writeHead(400, { "Content-Type": "application/json" });
-            res.end(JSON.stringify({ error: "top must be a finite integer" }));
-            return;
-          }
-          top = Math.min(200, Math.max(1, parsed));
+    try {
+      if (pathname === "/api/recap") {
+        const topRaw = searchParams.get("top");
+        const parsed = Number.parseInt(topRaw ?? "", 10);
+        if (topRaw !== null && !Number.isFinite(parsed)) {
+          sendJson(res, 400, { error: "top must be a finite integer" });
+          return;
         }
-        const output = await collectRecap({ window, tool, top });
+        const top =
+          topRaw === null ? undefined : Math.min(200, Math.max(1, parsed));
+        const output = await collectRecap({
+          window: searchParams.get("window") || "7d",
+          tool: searchParams.get("tool") || undefined,
+          top,
+        });
         const graph = buildGraphData(output.entries, top);
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ ...output, graph }));
-      } catch (err) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: String(err) }));
-      }
-    } else if (requestUrl.pathname === "/api/trajectory/sessions") {
-      try {
+        sendJson(res, 200, { ...output, graph });
+      } else if (pathname === "/api/trajectory/sessions") {
         const state = collectState(projectDir);
-        const body = JSON.stringify({
+        sendJson(res, 200, {
           active: state.index.active.main ?? null,
           sessions: state.sessions.map((session) => ({
             sid: session.sid,
@@ -180,114 +175,27 @@ export function startDashboard(
             createdAt: session.createdAt,
           })),
         });
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(body);
-      } catch (err) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: String(err) }));
-      }
-    } else if (requestUrl.pathname === "/api/trajectory") {
-      const sid = requestUrl.searchParams.get("sid") ?? "";
-      if (!isValidSid(sid)) {
-        res.writeHead(400, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: "sid must be a valid session id" }));
-        return;
-      }
-      try {
-        const body = JSON.stringify(buildTrajectory(sid, { projectDir }));
-        res.writeHead(200, { "Content-Type": "application/json" });
-        res.end(body);
-      } catch (err) {
-        res.writeHead(500, { "Content-Type": "application/json" });
-        res.end(JSON.stringify({ error: String(err) }));
-      }
-    } else if (requestUrl.pathname === "/trajectory") {
-      res.writeHead(200, {
-        "Content-Type": "text/html",
-        "Content-Security-Policy":
+      } else if (pathname === "/api/trajectory") {
+        const sid = searchParams.get("sid") ?? "";
+        if (isValidSid(sid))
+          sendJson(res, 200, buildTrajectory(sid, { projectDir }));
+        else sendJson(res, 400, { error: "sid must be a valid session id" });
+      } else if (pathname === "/trajectory") {
+        sendPage(
+          res,
+          withDashboardToken(TRAJECTORY_HTML, token),
           "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-      });
-      res.end(withDashboardToken(TRAJECTORY_HTML, token));
-    } else if (requestUrl.pathname === "/recap") {
-      res.writeHead(200, {
-        "Content-Type": "text/html",
-        "Content-Security-Policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline';",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-      });
-      res.end(withDashboardToken(RECAP_HTML, token));
-    } else {
-      res.writeHead(200, {
-        "Content-Type": "text/html",
-        "Content-Security-Policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; style-src 'self' 'unsafe-inline';",
-        "X-Content-Type-Options": "nosniff",
-        "Referrer-Policy": "no-referrer",
-      });
-      res.end(withDashboardToken(DASHBOARD_HTML, token));
+        );
+      } else if (pathname === "/recap") {
+        sendPage(
+          res,
+          withDashboardToken(RECAP_HTML, token),
+          "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://cdn.jsdelivr.net; connect-src 'self'; style-src 'self' 'unsafe-inline';",
+        );
+      } else sendJson(res, 404, { error: "not found" });
+    } catch (err) {
+      sendJson(res, 500, { error: String(err) });
     }
-  });
-
-  const wss = new WebSocketServer({ noServer: true });
-  let debounceTimer: ReturnType<typeof setTimeout> | null = null;
-
-  function broadcast(event?: string, file?: string) {
-    if (debounceTimer) clearTimeout(debounceTimer);
-    debounceTimer = setTimeout(() => {
-      const msg = JSON.stringify({
-        type: "update",
-        event,
-        file,
-        data: buildFullState(memoriesDir, resultsDir),
-      });
-      wss.clients.forEach((c) => {
-        if (c.readyState === WebSocket.OPEN) c.send(msg);
-      });
-    }, 100);
-  }
-
-  const watchedDirs = resultsDir ? [memoriesDir, resultsDir] : [memoriesDir];
-  const watcher = watch(watchedDirs, {
-    persistent: true,
-    ignoreInitial: true,
-    ignored: (filePath) => shouldIgnoreDashboardPath(filePath, resultsDir),
-    awaitWriteFinish: { stabilityThreshold: 200, pollInterval: 50 },
-  });
-  watcher.on("all", (event, filePath) => broadcast(event, basename(filePath)));
-
-  server.on("upgrade", (req, socket, head) => {
-    const rejection = rejectForeignRequest(req, port);
-    if (rejection) {
-      socket.write(`HTTP/1.1 ${rejection.status} ${rejection.message}\r\n\r\n`);
-      socket.destroy();
-      return;
-    }
-    const requestUrl = new URL(
-      req.url || "/",
-      `http://${DASHBOARD_HOST}:${port}`,
-    );
-    if (!tokensMatch(token, requestUrl.searchParams.get("token"))) {
-      socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-
-    wss.handleUpgrade(req, socket, head, (ws) => {
-      wss.emit("connection", ws, req);
-    });
-  });
-
-  wss.on("connection", (ws) => {
-    ws.send(
-      JSON.stringify({
-        type: "full",
-        data: buildFullState(memoriesDir, resultsDir),
-      }),
-    );
-    ws.on("error", () => ws.terminate());
   });
 
   const onSigint = () => {
@@ -297,41 +205,25 @@ export function startDashboard(
   };
   const onSigterm = () => process.emit("SIGINT");
 
-  // Drops everything besides the server that keeps the process alive.
   const release = (): void => {
     process.off("SIGINT", onSigint);
     process.off("SIGTERM", onSigterm);
-    if (debounceTimer) clearTimeout(debounceTimer);
-    watcher.close().catch(() => undefined);
   };
 
   const close = (): Promise<void> =>
     new Promise((resolve, reject) => {
       release();
-      wss.clients.forEach((c) => {
-        c.terminate();
-      });
-      wss.close((wssErr) => {
-        if (wssErr) {
-          reject(wssErr);
-          return;
-        }
-        server.close((serverErr) => {
-          if (serverErr) reject(serverErr);
-          else resolve();
-        });
-      });
+      server.close((err) => (err ? reject(err) : resolve()));
     });
 
   process.once("SIGINT", onSigint);
   process.once("SIGTERM", onSigterm);
 
-  let markReady: () => void = () => undefined;
-  let failReady: (err: Error) => void = () => undefined;
-  const ready = new Promise<void>((resolve, reject) => {
-    markReady = resolve;
-    failReady = reject;
-  });
+  const {
+    promise: ready,
+    resolve: markReady,
+    reject: failReady,
+  } = Promise.withResolvers<void>();
   let listening = false;
 
   server.on("error", (err: NodeJS.ErrnoException) => {
@@ -358,8 +250,6 @@ export function startDashboard(
     port,
     token,
     url,
-    memoriesDir,
-    ...(resultsDir ? { resultsDir } : {}),
     ready,
     close,
   };
@@ -372,9 +262,8 @@ export function startDashboard(
     handle.url = url;
     listening = true;
     markReady();
-    console.log(pc.magenta(`\n  🛸 OMA Memory Dashboard`));
-    console.log(pc.white(`     ${url}`));
-    console.log(pc.dim(`     Watching: ${watchedDirs.join(", ")}\n`));
+    console.log(pc.magenta(`\n  🛸 OMA Dashboard`));
+    console.log(pc.white(`     ${url}\n`));
   });
 
   return handle;

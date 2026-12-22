@@ -23,6 +23,8 @@ vi.mock("node:child_process", async (importOriginal) => {
   return {
     ...original,
     execSync: mockExecSync,
+    execFileSync: (file: string, args: string[]) =>
+      mockExecSync([file, ...args].join(" ")),
   };
 });
 

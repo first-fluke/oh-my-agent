@@ -6,6 +6,7 @@ import {
   resolveDecisionVerifierSid,
   verifyRequiredDecisions,
 } from "../../state/decision-verifier.js";
+import { setActiveSession } from "../../state/events.js";
 import {
   migrateRuntimeState,
   renderRuntimeMigration,
@@ -24,11 +25,11 @@ import {
 } from "../../state/session-summary.js";
 import {
   addOutputOptions,
-  resolveJsonMode,
+  printResult,
   runAction,
 } from "../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
-import { listInjectLogs, viewInjectLog } from "./inject-log.js";
+import { viewInjectLog } from "./inject-log.js";
 import {
   archiveStateSessions,
   purgeStateSessions,
@@ -36,135 +37,20 @@ import {
 } from "./maintenance.js";
 import {
   renderArchivedStateList,
-  renderArchiveResult,
   renderGlobalStateList,
   renderInjectLogView,
-  renderPurgeResult,
   renderRepairResult,
   renderSessionView,
   renderStateList,
+  renderSweepResult,
 } from "./render.js";
 import {
-  activateStateSession,
   collectArchivedState,
   collectGlobalState,
   collectState,
-  isValidSid,
-  parseOlderThan,
   viewSession,
 } from "./sessions.js";
 import { registerTrajectory } from "./trajectory/command.js";
-import type {
-  ArchivedSession,
-  ArchivedStateView,
-  ArchiveResult,
-  InjectLogEntryRef,
-  InjectLogView,
-  PurgeResult,
-  RepairResult,
-  SessionView,
-  StateView,
-} from "./types.js";
-
-export type {
-  ArchivedSession,
-  ArchivedStateView,
-  ArchiveResult,
-  InjectLogEntryRef,
-  InjectLogView,
-  PurgeResult,
-  RepairResult,
-  SessionView,
-  StateView,
-};
-export {
-  activateStateSession,
-  archiveStateSessions,
-  collectArchivedState,
-  collectState,
-  isValidSid,
-  listInjectLogs,
-  parseOlderThan,
-  purgeStateSessions,
-  renderArchivedStateList,
-  renderArchiveResult,
-  renderInjectLogView,
-  renderPurgeResult,
-  renderRepairResult,
-  renderSessionView,
-  renderStateList,
-  repairStateSessions,
-  viewInjectLog,
-  viewSession,
-};
-
-function registerDecisionVerifyCommand(
-  program: Command,
-  commandName: string,
-  description: string,
-): void {
-  addOutputOptions(
-    program
-      .command(commandName)
-      .description(description)
-      .requiredOption("--workflow <workflow>", "Workflow name")
-      .requiredOption(
-        "--checkpoint <checkpoint>",
-        "Required decision checkpoint",
-      )
-      .requiredOption(
-        "--instance <id>",
-        "Current finding, revision, or attempt identifier",
-      )
-      .option("--sid <sid>", "Target session id")
-      .option("--category <category>", "Active category lookup", "main")
-      .option(
-        "--no-emit-missing",
-        "Do not append a decision.missing event when verification fails",
-      ),
-  ).action(
-    runAction(
-      async (options) => {
-        const jsonMode = resolveJsonMode(options);
-        const workflow = options.workflow as string;
-        const checkpoint = options.checkpoint as string;
-        const sid = resolveDecisionVerifierSid({
-          projectDir: resolveProjectRoot(),
-          sid: options.sid as string | undefined,
-          category: options.category as string | undefined,
-        });
-        const result = await verifyRequiredDecisions({
-          projectDir: resolveProjectRoot(),
-          sid,
-          workflow,
-          checkpoint,
-          instanceId: options.instance as string,
-          emitMissing: options.emitMissing !== false,
-        });
-
-        if (jsonMode) {
-          console.log(JSON.stringify(result, null, 2));
-        } else if (result.ok) {
-          console.log(
-            `Required decisions present for ${workflow}/${checkpoint} (${result.instanceId}) -> ${sid}`,
-          );
-        } else {
-          console.error(
-            `Missing required decisions for ${workflow}/${checkpoint} (${result.instanceId}) -> ${sid}:`,
-          );
-          for (const decision of result.missing) {
-            console.error(`  - ${decision.subject}: ${decision.description}`);
-          }
-        }
-
-        if (!result.ok) {
-          process.exitCode = 1;
-        }
-      },
-      { supportsJsonOutput: true },
-    ),
-  );
-}
 
 export function registerState(program: Command): void {
   addOutputOptions(
@@ -189,9 +75,7 @@ export function registerState(program: Command): void {
             projectDir: resolveProjectRoot(),
             dryRun: options.dryRun === true,
           });
-          if (resolveJsonMode(options))
-            console.log(JSON.stringify(result, null, 2));
-          else console.log(renderRuntimeMigration(result));
+          printResult(options, result, renderRuntimeMigration);
           if (!result.ok) process.exitCode = 1;
           return;
         }
@@ -200,13 +84,13 @@ export function registerState(program: Command): void {
           dryRun: options.dryRun === true,
           includeActive: options.includeActive === true,
         });
-        if (resolveJsonMode(options))
-          console.log(JSON.stringify(result, null, 2));
-        else
-          console.log(
+        printResult(
+          options,
+          result,
+          () =>
             sessionMigrationActions(result).join("\n") ||
-              "No legacy sessions to migrate",
-          );
+            "No legacy sessions to migrate",
+        );
         if (result.failed.length > 0) process.exitCode = 1;
       },
       { supportsJsonOutput: true },
@@ -220,16 +104,7 @@ export function registerState(program: Command): void {
   ).action(
     runAction(
       async (sid: string, options) => {
-        const result = viewSession(sid);
-        if (resolveJsonMode(options))
-          console.log(JSON.stringify(result, null, 2));
-        else
-          console.log(
-            renderSessionView(sid, result.meta, result.events, {
-              archived: result.archived,
-              archivePath: result.archivePath,
-            }),
-          );
+        printResult(options, viewSession(sid), renderSessionView);
       },
       { supportsJsonOutput: true },
     ),
@@ -257,111 +132,44 @@ export function registerState(program: Command): void {
   ).action(
     runAction(
       async (sid: string | undefined, options) => {
-        const jsonMode = resolveJsonMode(options);
-        const activate = options.activate as string | undefined;
-        const category = (options.category as string | undefined) ?? "main";
-        const archive = options.archive === true;
-        const archived = options.archived === true;
-        const purge = options.purge === true;
-        const allProjects = options.allProjects === true;
-
-        if ((options.project || options.search) && !allProjects) {
+        const { activate, category, archive, archived, purge } = options;
+        if ((options.project || options.search) && !options.allProjects)
           throw new Error("--project and --search require --all-projects");
-        }
-        if (allProjects) {
-          if (sid || activate || archive || archived || purge) {
+        if (options.allProjects) {
+          if (sid || activate || archive || archived || purge)
             throw new Error(
               "--all-projects is read-only and only supports --project and --search",
             );
-          }
-          const state = collectGlobalState({
-            project: options.project as string | undefined,
-            search: options.search as string | undefined,
-          });
-          if (jsonMode) console.log(JSON.stringify(state, null, 2));
-          else console.log(renderGlobalStateList(state));
-          return;
-        }
-
-        if (sid === "repair") {
-          const result = repairStateSessions({
-            dryRun: options.dryRun === true,
-          });
-          if (jsonMode) {
-            console.log(JSON.stringify(result, null, 2));
-          } else {
-            console.log(renderRepairResult(result));
-          }
-          return;
-        }
-
-        if (activate) {
-          activateStateSession(activate, category);
-          if (jsonMode) {
-            console.log(JSON.stringify({ activated: activate, category }));
-          } else {
-            console.log(`Activated ${category}: ${activate}`);
-          }
-          return;
-        }
-
-        if (purge) {
-          const result = purgeStateSessions({
-            olderThan: options.olderThan as string,
-            dryRun: options.dryRun === true,
-          });
-          if (jsonMode) {
-            console.log(JSON.stringify(result, null, 2));
-          } else {
-            console.log(renderPurgeResult(result));
-          }
-          return;
-        }
-
-        if (archive) {
-          const result = archiveStateSessions({
-            olderThan: options.olderThan as string,
-            dryRun: options.dryRun === true,
-          });
-          if (jsonMode) {
-            console.log(JSON.stringify(result, null, 2));
-          } else {
-            console.log(renderArchiveResult(result));
-          }
-          return;
-        }
-
-        if (sid) {
-          const result = viewSession(sid);
-          if (jsonMode) {
-            console.log(JSON.stringify(result, null, 2));
-          } else {
-            console.log(
-              renderSessionView(sid, result.meta, result.events, {
-                archived: result.archived,
-                archivePath: result.archivePath,
-              }),
-            );
-          }
-          return;
-        }
-
-        if (archived) {
-          const state = collectArchivedState();
-          if (jsonMode) {
-            console.log(JSON.stringify(state, null, 2));
-          } else {
-            console.log(renderArchivedStateList(state));
-          }
-          return;
-        }
-
-        const state = collectState();
-        if (jsonMode) {
-          console.log(JSON.stringify(state, null, 2));
-        } else {
-          console.log(renderStateList(state));
-        }
+          printResult(
+            options,
+            collectGlobalState(options),
+            renderGlobalStateList,
+          );
+        } else if (sid === "repair")
+          printResult(
+            options,
+            repairStateSessions(options),
+            renderRepairResult,
+          );
+        else if (activate) {
+          setActiveSession(resolveProjectRoot(), category, activate);
+          printResult(
+            options,
+            { activated: activate, category },
+            () => `Activated ${category}: ${activate}`,
+          );
+        } else if (purge)
+          printResult(options, purgeStateSessions(options), renderSweepResult);
+        else if (archive)
+          printResult(
+            options,
+            archiveStateSessions(options),
+            renderSweepResult,
+          );
+        else if (sid) printResult(options, viewSession(sid), renderSessionView);
+        else if (archived)
+          printResult(options, collectArchivedState(), renderArchivedStateList);
+        else printResult(options, collectState(), renderStateList);
       },
       { supportsJsonOutput: true },
     ),
@@ -375,23 +183,61 @@ export function registerState(program: Command): void {
   ).action(
     runAction(
       async (options) => {
-        const result = repairStateSessions({
-          dryRun: options.dryRun === true,
-        });
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(result, null, 2));
-        } else {
-          console.log(renderRepairResult(result));
-        }
+        printResult(options, repairStateSessions(options), renderRepairResult);
       },
       { supportsJsonOutput: true },
     ),
   );
 
-  registerDecisionVerifyCommand(
-    program,
-    "state:verify",
-    "Verify required L1 events for a workflow checkpoint",
+  addOutputOptions(
+    program
+      .command("state:verify")
+      .description("Verify required L1 events for a workflow checkpoint")
+      .requiredOption("--workflow <workflow>", "Workflow name")
+      .requiredOption(
+        "--checkpoint <checkpoint>",
+        "Required decision checkpoint",
+      )
+      .requiredOption(
+        "--instance <id>",
+        "Current finding, revision, or attempt identifier",
+      )
+      .option("--sid <sid>", "Target session id")
+      .option("--category <category>", "Active category lookup", "main")
+      .option(
+        "--no-emit-missing",
+        "Do not append a decision.missing event when verification fails",
+      ),
+  ).action(
+    runAction(
+      async (options) => {
+        const { workflow, checkpoint } = options;
+        const projectDir = resolveProjectRoot();
+        const sid = resolveDecisionVerifierSid({
+          projectDir,
+          sid: options.sid,
+          category: options.category,
+        });
+        const result = await verifyRequiredDecisions({
+          projectDir,
+          sid,
+          workflow,
+          checkpoint,
+          instanceId: options.instance,
+          emitMissing: options.emitMissing !== false,
+        });
+        printResult(options, result, ({ ok, instanceId, missing }) =>
+          [
+            `${ok ? "Required decisions present" : "Missing required decisions"} for ${workflow}/${checkpoint} (${instanceId}) -> ${sid}${ok ? "" : ":"}`,
+            ...missing.map(
+              (decision) => `  - ${decision.subject}: ${decision.description}`,
+            ),
+          ].join("\n"),
+        );
+        if (!result.ok) process.exitCode = 1;
+      },
+      { supportsJsonOutput: true },
+    ),
   );
 
   addOutputOptions(
@@ -404,35 +250,37 @@ export function registerState(program: Command): void {
   ).action(
     runAction(
       async (workflow: string | undefined, options) => {
-        if (options.agent) {
-          if (workflow)
-            throw new Error("Choose either a workflow or --agent, not both");
-          const agents = listAgentDecisionSubjects(options.agent as string);
-          if (resolveJsonMode(options)) {
-            console.log(JSON.stringify(agents, null, 2));
-            return;
-          }
-          for (const [agentId, decisions] of Object.entries(agents)) {
-            console.log(agentId);
-            for (const decision of decisions)
-              console.log(`  - ${decision.subject}: ${decision.description}`);
-          }
-          return;
-        }
-        const table = listRequiredDecisionCheckpoints(workflow);
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(table, null, 2));
-          return;
-        }
-        for (const [workflowName, checkpoints] of Object.entries(table)) {
-          console.log(workflowName);
-          for (const [checkpoint, decisions] of Object.entries(checkpoints)) {
-            console.log(`  ${checkpoint}`);
-            for (const decision of decisions) {
-              console.log(`    - ${decision.subject}`);
-            }
-          }
-        }
+        if (options.agent && workflow)
+          throw new Error("Choose either a workflow or --agent, not both");
+        if (options.agent)
+          printResult(
+            options,
+            listAgentDecisionSubjects(options.agent as string),
+            (agents) =>
+              Object.entries(agents)
+                .flatMap(([agentId, decisions]) => [
+                  agentId,
+                  ...decisions.map((d) => `  - ${d.subject}: ${d.description}`),
+                ])
+                .join("\n"),
+          );
+        else
+          printResult(
+            options,
+            listRequiredDecisionCheckpoints(workflow),
+            (table) =>
+              Object.entries(table)
+                .flatMap(([name, checkpoints]) => [
+                  name,
+                  ...Object.entries(checkpoints).flatMap(
+                    ([checkpoint, decisions]) => [
+                      `  ${checkpoint}`,
+                      ...decisions.map((d) => `    - ${d.subject}`),
+                    ],
+                  ),
+                ])
+                .join("\n"),
+          );
       },
       { supportsJsonOutput: true },
     ),
@@ -449,11 +297,7 @@ export function registerState(program: Command): void {
         const view = viewInjectLog(sid, {
           entry: options.entry as string | undefined,
         });
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(view, null, 2));
-        } else {
-          console.log(renderInjectLogView(view));
-        }
+        printResult(options, view, renderInjectLogView);
       },
       { supportsJsonOutput: true },
     ),
@@ -477,11 +321,7 @@ export function registerState(program: Command): void {
           projectDir: resolveProjectRoot(),
           sid: resolvedSid,
         });
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(result, null, 2));
-        } else {
-          console.log(renderSessionSummaryResult(result));
-        }
+        printResult(options, result, renderSessionSummaryResult);
         if (!result.written) {
           process.exitCode = 1;
         }
@@ -504,17 +344,11 @@ export function registerState(program: Command): void {
           resolveProjectRoot(),
           options.sid as string | undefined,
         );
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(result, null, 2));
-          return;
-        }
-        if (!result) {
-          console.log("No active session or agent runs found to project.");
-          return;
-        }
-        console.log(`Projected session ${result.sessionId}:`);
-        console.log(`  session: ${result.sessionPath}`);
-        console.log(`  task-board: ${result.taskBoardPath}`);
+        printResult(options, result, () =>
+          result
+            ? `Projected session ${result.sessionId}:\n  session: ${result.sessionPath}\n  task-board: ${result.taskBoardPath}`
+            : "No active session or agent runs found to project.",
+        );
       },
       { supportsJsonOutput: true },
     ),
@@ -534,13 +368,7 @@ export function registerState(program: Command): void {
           workspace: resolveProjectRoot(),
           agentType: options.agent as string,
         });
-
-        if (resolveJsonMode(options)) {
-          console.log(JSON.stringify(result, null, 2));
-        } else {
-          console.log(renderSelfHealingGateResult(result));
-        }
-
+        printResult(options, result, renderSelfHealingGateResult);
         if (!result.ok) {
           process.exitCode = 1;
         }

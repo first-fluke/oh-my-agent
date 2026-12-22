@@ -2173,7 +2173,7 @@ Para problemas de instalación, proveedores, hooks y programaciones, consulta la
 | Variable | Descripción | Usada por |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | Establece `json` para que JSON sea la salida predeterminada; un `--output text` explícito tiene prioridad | Comandos que usan las opciones compartidas `--json` / `--output` |
-| `MEMORIES_DIR` | Sobrescribe la ruta del directorio de memorias | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | Sobrescribe la ruta del directorio de memorias | `agent status` |
 | `OMA_BRIDGE_URL` | Conecta `oma bridge` a un endpoint de Serena gestionado por quien llama, igual que el argumento `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Reduce el presupuesto de 25 segundos de la puerta de parada establecido por `oma goal set --gate` | hook Stop del modo persistente |
 | `OMA_HOOK_DEDUP` | Establece `0` para desactivar la supresión de entregas duplicadas en `oma hook run`. | `hook run` |

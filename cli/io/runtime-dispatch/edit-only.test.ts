@@ -1,17 +1,16 @@
 import { describe, expect, it } from "vitest";
+import type { VendorConfig } from "../../platform/agent-config.js";
 import { planDispatch } from "../runtime-dispatch.js";
-import { resolveEditOnlyArgs, resolveRestrictionArgs } from "./edit-only.js";
-import { buildExternalInvocation } from "./invocations/external.js";
 import {
-  buildAntigravityNativeInvocation,
-  buildClaudeNativeInvocation,
-  buildCodexNativeInvocation,
-  buildCursorAgentPrintInvocation,
-  buildKiroNativeInvocation,
-} from "./invocations/native.js";
+  buildExternalInvocation,
+  buildNativeInvocation,
+} from "./invocations.js";
+import { resolveRestrictionArgs } from "./restrictions.js";
 
 const prompt = "Translate the file in place.";
 const editOnly = { editOnly: true };
+const resolveEditOnlyArgs = (vendor: string, config: VendorConfig) =>
+  resolveRestrictionArgs(vendor, config, editOnly) ?? [];
 
 /** Flags that approve every tool call; none may appear on an edit-only launch. */
 const BLANKET = [
@@ -115,15 +114,11 @@ describe("edit-only restriction", () => {
 });
 
 describe("edit-only invocations", () => {
-  it.each([
-    ["claude", buildClaudeNativeInvocation],
-    ["codex", buildCodexNativeInvocation],
-    ["antigravity", buildAntigravityNativeInvocation],
-    ["kiro", buildKiroNativeInvocation],
-  ] as const)(
+  it.each(["claude", "codex", "antigravity", "kiro"])(
     "native %s carries the restriction and no blanket approval",
-    (vendor, build) => {
-      const { args } = build(
+    (vendor) => {
+      const { args } = buildNativeInvocation(
+        vendor,
         "backend-engineer",
         prompt,
         // A configured auto-approve flag must not survive the restriction.
@@ -139,7 +134,7 @@ describe("edit-only invocations", () => {
 
   it("refuses native cursor instead of dropping --yolo silently", () => {
     expect(() =>
-      buildCursorAgentPrintInvocation("backend-engineer", prompt, {}, editOnly),
+      buildNativeInvocation("cursor", "backend-engineer", prompt, {}, editOnly),
     ).toThrow(/edit-only/i);
   });
 
@@ -175,7 +170,8 @@ describe("edit-only invocations", () => {
   });
 
   it("does not widen the codex sandbox with network or extra roots", () => {
-    const { args } = buildCodexNativeInvocation(
+    const { args } = buildNativeInvocation(
+      "codex",
       "backend-engineer",
       prompt,
       {},

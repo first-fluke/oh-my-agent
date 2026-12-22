@@ -11,9 +11,9 @@
  * The CLI never edits translations itself — it only reports candidate pairs.
  */
 
-import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { tryGit } from "../../io/git.js";
 import {
   DOCS_DIR,
   findLocales,
@@ -54,21 +54,8 @@ function countHeadings(text: string): number {
 }
 
 function gitLastCommitUnix(repoRoot: string, file: string): number | null {
-  try {
-    // Use execFileSync with an argument array so the file path is never
-    // interpreted by a shell. A crafted filename containing $(...), backticks,
-    // or quotes would be executed as a shell command by the old execSync form.
-    // The leading `--` separator ensures git treats the value as a path even
-    // when it starts with a dash.
-    const out = execFileSync("git", ["log", "-1", "--format=%ct", "--", file], {
-      cwd: repoRoot,
-      encoding: "utf-8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    return out ? Number.parseInt(out, 10) : null;
-  } catch {
-    return null;
-  }
+  const out = tryGit(repoRoot, ["log", "-1", "--format=%ct", "--", file]);
+  return out ? Number.parseInt(out, 10) : null;
 }
 
 function classifySeverity(

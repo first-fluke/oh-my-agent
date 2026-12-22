@@ -1,8 +1,8 @@
-import * as p from "@clack/prompts";
 import { TZDate } from "@date-fns/tz";
-import { format, intervalToDuration } from "date-fns";
+import { format } from "date-fns";
 import pc from "picocolors";
-import type { RecapOutput, ToolName } from "../schema.js";
+import type { ToolName } from "../../../../io/conversation-parsers/index.js";
+import type { RecapOutput } from "../index.js";
 
 const TOOL_COLORS: Record<ToolName, (s: string) => string> = {
   grok: pc.cyan,
@@ -14,103 +14,59 @@ const TOOL_COLORS: Record<ToolName, (s: string) => string> = {
   antigravity: pc.cyan,
 };
 
-function toolBadge(tool: ToolName): string {
-  const color = TOOL_COLORS[tool];
-  return color(`[${tool}]`);
+const badge = (tool: string) => TOOL_COLORS[tool as ToolName](`[${tool}]`);
+
+function bar(value: number, max: number, width: number): string {
+  const filled = Math.round((value / max) * width);
+  return "█".repeat(filled) + "░".repeat(width - filled);
 }
 
-let _tz: string;
-
-function fmtTime(ts: number): string {
-  return format(new TZDate(ts, _tz), "HH:mm");
+function formatDuration(ms: number): string {
+  const minutes = Math.floor(ms / 60_000);
+  if (minutes < 1) return "<1min";
+  return minutes < 60
+    ? `${minutes}min`
+    : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 }
 
-function fmtDate(ts: number): string {
-  return format(new TZDate(ts, _tz), "yyyy-MM-dd");
-}
+export function formatTerminal(output: RecapOutput): string {
+  const { stats, entries, window, timezone } = output;
+  const at = (timestamp: number, pattern: string) =>
+    format(new TZDate(timestamp, timezone), pattern);
+  const days = new Set(
+    [window.start, window.end].map((timestamp) => at(timestamp, "yyyy-MM-dd")),
+  );
+  const title = pc.bgMagenta(pc.white(` Recap for ${[...days].join(" ~ ")} `));
+  if (entries.length === 0)
+    return `${title}\n\nNo prompts found in the given window. Try a wider window with --window`;
 
-function fmtDuration(ms: number): string {
-  if (ms < 60_000) return "<1min";
-  const { hours = 0, minutes = 0 } = intervalToDuration({ start: 0, end: ms });
-  if (hours > 0) return `${hours}h ${minutes}m`;
-  return `${minutes}min`;
-}
-
-function bar(value: number, max: number, width = 20): string {
-  const filled = max > 0 ? Math.round((value / max) * width) : 0;
-  return `${"█".repeat(filled)}${"░".repeat(width - filled)}`;
-}
-
-export function formatTerminal(output: RecapOutput): void {
-  _tz = output.timezone;
-  const { stats, entries, window: win } = output;
-  const startDate = fmtDate(win.start);
-  const endDate = fmtDate(win.end);
-  const title =
-    startDate === endDate
-      ? `Recap for ${startDate}`
-      : `Recap for ${startDate} ~ ${endDate}`;
-
-  p.intro(pc.bgMagenta(pc.white(` ${title} `)));
-
-  // Tool breakdown
-  if (stats.totalPrompts === 0) {
-    p.note("No prompts found in the given window.", "Empty");
-    p.outro(pc.dim("Try a wider window with --window"));
-    return;
-  }
-
-  const maxToolCount = Math.max(...Object.values(stats.byTool));
-  const toolLines = Object.entries(stats.byTool)
-    .sort(([, a], [, b]) => b - a)
-    .map(
+  const tools = Object.entries(stats.byTool).sort(([, a], [, b]) => b - a);
+  const mostUsed = Math.max(...tools.map(([, count]) => count));
+  const busiest = Math.max(...stats.topProjects.map(({ count }) => count));
+  const hours = Map.groupBy(entries, (entry) =>
+    at(entry.timestamp, "yyyy-MM-dd HH:00"),
+  );
+  return [
+    title,
+    "",
+    `Total prompts: ${pc.bold(String(stats.totalPrompts))}`,
+    ...tools.map(
       ([tool, count]) =>
-        `${toolBadge(tool as ToolName)} ${bar(count, maxToolCount)} ${count}`,
-    )
-    .join("\n");
-
-  p.note(
-    `Total prompts: ${pc.bold(String(stats.totalPrompts))}\n\n${toolLines}`,
-    "By Tool",
-  );
-
-  // Top projects
-  if (stats.topProjects.length > 0) {
-    const maxCount = Math.max(...stats.topProjects.map((p) => p.count));
-    const projLines = stats.topProjects
-      .map((proj) => {
-        const dur = proj.duration
-          ? pc.dim(` (${fmtDuration(proj.duration)})`)
-          : "";
-        return `${pc.bold(proj.name)} ${bar(proj.count, maxCount, 15)} ${proj.count}${dur}`;
-      })
-      .join("\n");
-
-    p.note(projLines, "Top Projects");
-  }
-
-  // Timeline (group by hour)
-  const hourGroups = new Map<string, typeof entries>();
-  for (const entry of entries) {
-    const hour = `${fmtTime(entry.timestamp).slice(0, 2)}:00`;
-    const key = `${fmtDate(entry.timestamp)} ${hour}`;
-    const group = hourGroups.get(key) || [];
-    group.push(entry);
-    hourGroups.set(key, group);
-  }
-
-  const timelineLines = [...hourGroups.entries()]
-    .map(([hour, group]) => {
-      const tools = [...new Set(group.map((e) => e.tool))]
-        .map((t) => toolBadge(t as ToolName))
-        .join(" ");
-      return `${pc.dim(hour)} ${tools} ${pc.dim(`${group.length} prompts`)}`;
-    })
-    .join("\n");
-
-  p.note(timelineLines, "Timeline");
-
-  p.outro(
+        `  ${badge(tool)} ${bar(count, mostUsed, 20)} ${count}`,
+    ),
+    "",
+    pc.bold("Top Projects"),
+    ...stats.topProjects.map(
+      ({ name, count, duration }) =>
+        `  ${pc.bold(name)} ${bar(count, busiest, 15)} ${count}${duration ? pc.dim(` (${formatDuration(duration)})`) : ""}`,
+    ),
+    "",
+    pc.bold("Timeline"),
+    ...[...hours].map(
+      ([hour, group]) =>
+        `  ${pc.dim(hour)} ${[...new Set(group.map(({ tool }) => tool))].map(badge).join(" ")} ${pc.dim(`${group.length} prompts`)}`,
+    ),
+    "",
     pc.dim("Use --json for raw data or --mermaid for Mermaid gantt chart"),
-  );
+  ].join("\n");
 }

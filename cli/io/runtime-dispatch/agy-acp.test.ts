@@ -3,7 +3,6 @@ import { EventEmitter } from "node:events";
 import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
-  AGY_ACP_SUBCOMMAND,
   AGY_SETTLE_PROMPT,
   AGY_SETTLED_MARKER,
   choosePermissionOutcome,
@@ -11,7 +10,6 @@ import {
   parseAgyAcpArgs,
   resolveAgyModelId,
   runAgyAcp,
-  stopReasonExitCode,
   wrapAgyInvocationForAcp,
 } from "./agy-acp.js";
 
@@ -44,7 +42,6 @@ describe("parseAgyAcpArgs", () => {
       prompt: "@pm hello",
       model: "Gemini 4 Argon (High)",
       mode: "accept-edits",
-      autoApprove: true,
       ignored: [],
     });
   });
@@ -56,11 +53,9 @@ describe("parseAgyAcpArgs", () => {
     expect(parsed.model).toBe("x");
   });
 
-  it("is not auto-approving without the skip-permissions flag", () => {
-    expect(
-      parseAgyAcpArgs(["agy", "--mode", "accept-edits", "-p", "hi"])
-        .autoApprove,
-    ).toBe(false);
+  it("takes a prompt that starts like a flag", () => {
+    const prompt = "--max-turns=5 is wrong here, fix it";
+    expect(parseAgyAcpArgs(["agy", "-p", prompt]).prompt).toBe(prompt);
   });
 
   it("drops print-mode-only flags, which `agy acp` would reject", () => {
@@ -104,7 +99,7 @@ describe("resolveAgyModelId", () => {
     expect(resolveAgyModelId("gemini-4-argon-high", MODELS)).toBe(
       "gemini-4-argon-high",
     );
-    expect(resolveAgyModelId("gemini-4-argon", MODELS)).toBeNull();
+    expect(resolveAgyModelId("gemini-4-argon", MODELS)).toBeUndefined();
   });
 });
 
@@ -147,15 +142,6 @@ describe("isSupportedAgyVersion", () => {
   });
 });
 
-describe("stopReasonExitCode", () => {
-  it("succeeds only on end_turn", () => {
-    expect(stopReasonExitCode("end_turn")).toBe(0);
-    expect(stopReasonExitCode("cancelled")).toBe(130);
-    expect(stopReasonExitCode("max_tokens")).toBe(1);
-    expect(stopReasonExitCode("refusal")).toBe(1);
-  });
-});
-
 describe("wrapAgyInvocationForAcp", () => {
   it("runs the agy argv through `oma agent:acp` and keeps the vendor binary", () => {
     const wrapped = wrapAgyInvocationForAcp(
@@ -164,7 +150,7 @@ describe("wrapAgyInvocationForAcp", () => {
     );
     expect(wrapped).toEqual({
       command: "/usr/bin/bun",
-      args: ["/repo/cli/cli.ts", AGY_ACP_SUBCOMMAND, "agy", "-p", "hi"],
+      args: ["/repo/cli/cli.ts", "agent:acp", "agy", "-p", "hi"],
       env: { A: "1" },
       vendorCommand: "agy",
     });
@@ -446,11 +432,22 @@ describe("runAgyAcp", () => {
     ).toBe(false);
   });
 
-  it("exits non-zero when the turn does not end normally", async () => {
-    const agent = fakeAgent({ stopReason: "max_tokens" });
+  it.each([
+    ["max_tokens", 1],
+    ["refusal", 1],
+    ["cancelled", 130],
+  ])("exits non-zero when the turn ends with %s", async (stopReason, code) => {
+    const agent = fakeAgent({ stopReason });
     const result = await run(["agy", "-p", "hi"], agent);
-    expect(result.code).toBe(1);
-    expect(result.stderr).toMatch(/max_tokens/);
+    expect(result.code).toBe(code);
+    expect(result.stderr.includes(stopReason)).toBe(code === 1);
+  });
+
+  it("keeps an answer with a Unicode line separator in one piece", async () => {
+    const answer = "first\u2028second";
+    const agent = fakeAgent({ launchSubagent: true, settleReplies: [answer] });
+    const result = await run(["agy", "-p", "hi"], agent);
+    expect(result.stdout).toBe(`PONG\n${answer}\n`);
   });
 
   // agy can end a turn while a subagent it launched is still running; closing

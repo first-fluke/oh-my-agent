@@ -2,55 +2,40 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import pMap from "p-map";
 import {
   AGENTS_RESULTS_DIR,
   agentsPathFromRoot,
 } from "../../constants/paths.js";
-import { ALL_CLI_VENDORS } from "../../constants/vendors.js";
 import type { ExecutionOptions } from "../../io/session-execution.js";
 import { resolveVendor, splitArgs } from "../../platform/agent-config.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { beginSessionExecution } from "./common.js";
+import { parseFallbackVendors } from "./failover.js";
 import { dispatchResume } from "./resume.js";
 
 /** Placeholder replaced by the item in the prompt template and the check. */
 export const ITEM_PLACEHOLDER = "{item}";
-
 /** Vendor runs that fail in a row before the batch stops using that vendor. */
 const VENDOR_FAILURE_LIMIT = 2;
-
 /** Bytes of check output kept as feedback for the next attempt. */
 const CHECK_OUTPUT_LIMIT = 4000;
 
-export type BatchItemStatus =
-  "already-passing" | "fixed" | "failed" | "not-run";
-
 export interface BatchItemResult {
   item: string;
-  status: BatchItemStatus;
+  status: "already-passing" | "fixed" | "failed" | "not-run";
   /** Agent runs that reached the check; vendor failures are not counted. */
   attempts: number;
   /** Vendor of the last agent run, when one ran. */
   vendor?: string;
   detail?: string;
 }
-
-export interface BatchReport {
-  ok: boolean;
-  total: number;
-  counts: Record<BatchItemStatus, number>;
-  /** Why dispatch stopped before every item was handled. */
-  stopped?: string;
-  items: BatchItemResult[];
-}
-
 export interface CheckResult {
   ok: boolean;
   output: string;
   /** The check command itself could not run; nothing is known about the item. */
   unavailable?: boolean;
 }
-
 export interface BatchDispatch {
   item: string;
   index: number;
@@ -60,14 +45,12 @@ export interface BatchDispatch {
   /** Output of the failing check that this run must make pass. */
   feedback: string;
 }
-
 export interface BatchDeps {
   check(item: string): Promise<CheckResult>;
   /** Runs one agent session and resolves with the exit code of `agent spawn`. */
   dispatch(request: BatchDispatch): Promise<number | null>;
   log?(line: string): void;
 }
-
 export interface BatchRunOptions {
   concurrency: number;
   maxAttempts: number;
@@ -75,38 +58,9 @@ export interface BatchRunOptions {
   vendors: Array<string | undefined>;
 }
 
-/**
- * `agent spawn` exits 0 for a completed run and 3 when the vendor CLI exited
- * cleanly but the result is incomplete. Any other code is the vendor CLI's own
- * failure (quota, authentication, crash): the item was not attempted.
- */
-function isVendorFailure(code: number | null): boolean {
-  return code !== null && code !== 0 && code !== 3 && !isStopCode(code);
-}
-
 /** Cancellation and deadline exits; the batch must stop, not retry. */
-function isStopCode(code: number | null): boolean {
-  return code === null || code === 124 || code === 130 || code === 143;
-}
-
-async function mapLimit<T>(
-  count: number,
-  limit: number,
-  worker: (index: number) => Promise<T>,
-): Promise<T[]> {
-  const results = new Array<T>(count);
-  let next = 0;
-  const run = async () => {
-    while (next < count) {
-      const index = next++;
-      results[index] = await worker(index);
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(limit, count) }, () => run()),
-  );
-  return results;
-}
+const isStopCode = (code: number | null) =>
+  code === null || code === 124 || code === 130 || code === 143;
 
 /**
  * Run a worklist: each item is done when its check passes. Items that already
@@ -116,82 +70,74 @@ async function mapLimit<T>(
  */
 export async function runBatch(
   items: string[],
-  options: BatchRunOptions,
-  deps: BatchDeps,
-): Promise<BatchReport> {
-  const log = deps.log ?? (() => {});
-  const vendors = options.vendors.length > 0 ? options.vendors : [undefined];
-  const vendorName = (index: number) => vendors[index] ?? "configured vendor";
-
-  const initial = await mapLimit(items.length, options.concurrency, (index) =>
-    deps.check(items[index] as string),
-  );
+  { concurrency, maxAttempts, vendors }: BatchRunOptions,
+  { check, dispatch, log = () => {} }: BatchDeps,
+) {
+  const name = (index: number) => vendors[index] ?? "configured vendor";
+  const initial = await pMap(items, check, { concurrency });
   const unavailable = initial.find((result) => result.unavailable);
-  if (unavailable) {
+  if (unavailable)
     throw new Error(`The check command could not run: ${unavailable.output}`);
-  }
 
-  const results: BatchItemResult[] = items.map((item, index) => ({
-    item,
-    status: initial[index]?.ok ? "already-passing" : "not-run",
-    attempts: 0,
-  }));
-  const queue = results.flatMap((result, index) =>
-    result.status === "not-run" ? [index] : [],
+  const results = items.map(
+    (item, index): BatchItemResult => ({
+      item,
+      status: initial[index]?.ok ? "already-passing" : "not-run",
+      attempts: 0,
+    }),
   );
+  const pending = results.filter((result) => result.status === "not-run");
   log(
-    `${items.length} items: ${items.length - queue.length} already pass, ${queue.length} to run`,
+    `${items.length} items: ${items.length - pending.length} already pass, ${pending.length} to run`,
   );
 
-  let vendorIndex = 0;
-  let consecutiveVendorFailures = 0;
+  let current = 0;
+  let failuresInARow = 0;
   let stopped: string | undefined;
 
-  const runItem = async (index: number): Promise<void> => {
-    const result = results[index] as BatchItemResult;
+  const runItem = async (result: BatchItemResult): Promise<void> => {
+    const index = results.indexOf(result);
     let feedback = initial[index]?.output ?? "";
-    while (result.attempts < options.maxAttempts && !stopped) {
-      const usedVendorIndex = vendorIndex;
-      result.vendor = vendors[usedVendorIndex];
-      const code = await deps.dispatch({
+    while (result.attempts < maxAttempts && !stopped) {
+      const used = current;
+      result.vendor = vendors[used];
+      const code = await dispatch({
         item: result.item,
         index,
         attempt: result.attempts + 1,
-        vendor: vendors[usedVendorIndex],
+        vendor: vendors[used],
         feedback,
       });
       if (isStopCode(code)) {
         stopped ??= "the run was cancelled or reached its deadline";
         break;
       }
-      if (isVendorFailure(code)) {
-        result.detail = `${vendorName(usedVendorIndex)} exited with code ${code}`;
+      // `agent spawn` exits 3 when the CLI ended cleanly with an incomplete
+      // result. Any other code is the vendor's own failure: nothing was tried.
+      if (code !== 0 && code !== 3) {
+        result.detail = `${name(used)} exited with code ${code}`;
         // A failure on a vendor the batch already left is only retried.
-        if (usedVendorIndex !== vendorIndex) continue;
-        consecutiveVendorFailures++;
-        if (consecutiveVendorFailures < VENDOR_FAILURE_LIMIT) continue;
-        if (vendorIndex + 1 < vendors.length) {
-          log(
-            `${vendorName(vendorIndex)} failed ${consecutiveVendorFailures} runs in a row; switching to ${vendorName(vendorIndex + 1)}`,
-          );
-          vendorIndex++;
-          consecutiveVendorFailures = 0;
+        if (used !== current || ++failuresInARow < VENDOR_FAILURE_LIMIT)
           continue;
+        const failed = `${name(current)} failed ${failuresInARow} runs in a row`;
+        if (current + 1 === vendors.length) {
+          stopped ??= `${failed} and no fallback vendor remains`;
+          break;
         }
-        stopped ??= `${vendorName(vendorIndex)} failed ${consecutiveVendorFailures} runs in a row and no fallback vendor remains`;
-        break;
+        log(`${failed}; switching to ${name(++current)}`);
+        failuresInARow = 0;
+        continue;
       }
-      if (usedVendorIndex === vendorIndex) consecutiveVendorFailures = 0;
+      if (used === current) failuresInARow = 0;
       result.attempts++;
-      const checked = await deps.check(result.item);
+      const checked = await check(result.item);
       if (checked.ok) {
         result.status = "fixed";
         result.detail = undefined;
         log(`fixed: ${result.item}`);
         return;
       }
-      feedback = checked.output;
-      result.detail = checked.output;
+      result.detail = feedback = checked.output;
     }
     // Zero attempts means no agent run reached the check: the item is untried.
     if (result.attempts > 0) {
@@ -199,23 +145,21 @@ export async function runBatch(
       log(`failed: ${result.item}`);
     }
   };
+  await pMap(pending, runItem, { concurrency });
 
-  await mapLimit(queue.length, options.concurrency, (position) =>
-    runItem(queue[position] as number),
-  );
-
-  const counts: Record<BatchItemStatus, number> = {
-    "already-passing": 0,
-    fixed: 0,
-    failed: 0,
-    "not-run": 0,
+  const count = (status: BatchItemResult["status"]) =>
+    results.filter((result) => result.status === status).length;
+  const counts = {
+    "already-passing": count("already-passing"),
+    fixed: count("fixed"),
+    failed: count("failed"),
+    "not-run": count("not-run"),
   };
-  for (const result of results) counts[result.status]++;
   return {
-    ok: counts.failed === 0 && counts["not-run"] === 0,
+    ok: counts.failed + counts["not-run"] === 0,
     total: items.length,
     counts,
-    ...(stopped ? { stopped } : {}),
+    stopped,
     items: results,
   };
 }
@@ -288,31 +232,6 @@ function runCheck(
   });
 }
 
-/**
- * The vendors a batch moves to when the current one keeps failing. Unlike
- * spawn failover, which continues one half-done run from a checkpoint, a batch
- * re-runs an item from its check, so every vendor named here is acceptable.
- */
-export function parseFallbackVendors(
-  value: string | undefined,
-  primaryVendor: string,
-): { vendors: string[]; rejected: string[] } {
-  const vendors: string[] = [];
-  const rejected: string[] = [];
-  for (const raw of value?.split(",") ?? []) {
-    const vendor = raw.trim().toLowerCase();
-    if (!vendor) continue;
-    if (vendor === primaryVendor || vendors.includes(vendor)) {
-      rejected.push(`${vendor}: duplicate or primary vendor`);
-    } else if (!(ALL_CLI_VENDORS as readonly string[]).includes(vendor)) {
-      rejected.push(`${vendor}: unknown vendor`);
-    } else {
-      vendors.push(vendor);
-    }
-  }
-  return { vendors, rejected };
-}
-
 export interface BatchCommandOptions extends ExecutionOptions {
   items: string;
   check: string;
@@ -364,6 +283,8 @@ export async function batchRun(
   for (const rejected of fallback.rejected) {
     console.warn(`[batch] Fallback vendor ignored: ${rejected}`);
   }
+  // Unlike spawn failover, which continues one half-done run from a checkpoint,
+  // a batch re-runs an item from its check, so any known vendor is acceptable.
   // An unset --vendor keeps the configured vendor for the first leg.
   const vendors = [options.vendor, ...fallback.vendors];
 

@@ -4,9 +4,9 @@
  * Design: docs/plans/designs/008-oma-docs.md § Resolver
  */
 
-import { execSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { tryGit } from "../../../io/git.js";
 import { isPathGitIgnored } from "../../../io/gitignore.js";
 import { toPosixPath } from "../../../utils/fs-utils.js";
 
@@ -85,17 +85,8 @@ const trackedFilesCache = new Map<string, string[] | null>();
 function getTrackedFiles(repoRoot: string): string[] | null {
   let cached = trackedFilesCache.get(repoRoot);
   if (cached === undefined) {
-    try {
-      const out = execSync("git ls-files", {
-        cwd: repoRoot,
-        encoding: "utf-8",
-        stdio: ["ignore", "pipe", "ignore"],
-        maxBuffer: 64 * 1024 * 1024,
-      });
-      cached = out.split("\n").filter(Boolean);
-    } catch {
-      cached = null;
-    }
+    cached =
+      tryGit(repoRoot, ["ls-files"])?.split("\n").filter(Boolean) ?? null;
     trackedFilesCache.set(repoRoot, cached);
   }
   return cached;

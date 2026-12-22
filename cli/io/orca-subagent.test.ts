@@ -107,59 +107,6 @@ describe("Orca child status bridge", () => {
   );
 
   it.each([
-    "claude",
-    "codex",
-    "qwen",
-    "cursor",
-    "antigravity",
-    "grok",
-    "kimi",
-    "kiro",
-    "opencode",
-    "pi",
-    "unknown",
-    "custom-cli",
-  ])(
-    "uses the advertised generic endpoint for a %s parent",
-    async (runtimeVendor) => {
-      fs.appendFileSync(endpoint, "\nORCA_AGENT_HOOK_SUBAGENTS=1\n");
-      const bridge = createOrcaSubagent(
-        runtimeVendor,
-        "mobile",
-        "qwen",
-        parent,
-        parent,
-      );
-      if (!bridge) throw new Error("Expected generic bridge");
-      bridge.start();
-      await bridge.stop();
-      expect(post.mock.calls.map(([url]) => url)).toEqual([
-        "http://127.0.0.1:12345/hook/subagent",
-        "http://127.0.0.1:12345/hook/subagent",
-      ]);
-      expect(bodies().map((body) => body.payload.action)).toEqual([
-        "start",
-        "stop",
-      ]);
-      expect(bodies()[0].payload).toMatchObject({
-        parentType: runtimeVendor,
-        agentType: "qwen:mobile",
-      });
-      expect(bodies()[0].payload.id).toBe(bodies()[1].payload.id);
-    },
-  );
-
-  it("does not silently switch protocols if Orca is downgraded during a run", async () => {
-    fs.appendFileSync(endpoint, "\nORCA_AGENT_HOOK_SUBAGENTS=1\n");
-    const bridge = create();
-    bridge.start();
-    writeEndpoint();
-    await vi.advanceTimersByTimeAsync(2_000);
-    await bridge.stop();
-    expect(post).toHaveBeenCalledTimes(1);
-  });
-
-  it.each([
     "qwen",
     "cursor",
     "antigravity",

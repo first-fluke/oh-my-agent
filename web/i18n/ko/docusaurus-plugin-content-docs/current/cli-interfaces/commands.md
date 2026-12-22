@@ -2119,7 +2119,7 @@ oma version
 | 변수 | 설명 | 사용처 |
 |:-----|:-----|:-------|
 | `OH_MY_AG_OUTPUT_FORMAT` | `json`으로 설정하면 JSON이 기본 출력이 됩니다. 명시적인 `--output text`가 우선합니다 | 공통 `--json` / `--output` 옵션을 사용하는 명령 |
-| `MEMORIES_DIR` | 메모리 디렉토리 경로 오버라이드 | `agent status`, `recap --graph`, `state trajectory --open` |
+| `MEMORIES_DIR` | 메모리 디렉토리 경로 오버라이드 | `agent status` |
 | `OMA_BRIDGE_URL` | `url` 인자처럼 `oma bridge`를 호출자가 관리하는 Serena 엔드포인트에 연결 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | `oma goal set --gate`가 설정한 25초 정지 게이트 예산을 줄임 | 지속 모드 Stop 훅 |
 | `OMA_HOOK_DEDUP` | `0`으로 설정하면 `oma hook run`의 중복 전달 억제를 비활성화 | `hook run` |

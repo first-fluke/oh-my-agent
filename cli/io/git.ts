@@ -3,27 +3,24 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Run git with an explicit argument array via execFileSync so no shell ever
- * interprets the arguments (model: cli/commands/retro/internal/git.ts).
- * The old shell strings used `2>/dev/null`, which cmd.exe does not understand
- * on Windows — every call silently failed and returned empty stats.
- * Returns trimmed stdout, or null when git fails (non-zero exit / missing).
+ * Output of a git command, or null when it fails or git is missing. Arguments
+ * never pass through a shell, so paths and branch names are safe on any host.
  */
-function execGit(cwd: string, args: string[]): string | null {
+export function tryGit(cwd: string, args: string[]): string | null {
   try {
     return execFileSync("git", args, {
       cwd,
       encoding: "utf-8",
-      stdio: ["pipe", "pipe", "ignore"],
-      maxBuffer: 10 * 1024 * 1024,
-    }).trim();
+      stdio: ["ignore", "pipe", "ignore"],
+      maxBuffer: 64 * 1024 * 1024,
+    }).trimEnd();
   } catch {
     return null;
   }
 }
 
 export function getHeadCommit(cwd: string): string | null {
-  return execGit(cwd, ["rev-parse", "HEAD"]);
+  return tryGit(cwd, ["rev-parse", "HEAD"]);
 }
 
 /** Changes committed after `since`, or the last ten commits and the worktree. */
@@ -38,9 +35,9 @@ export function getGitStats(
   // Old shell: `git diff --stat HEAD~10 2>/dev/null || git diff --stat`.
   // The fallback covers shallow history (<10 commits) and detached states.
   const diffStat = since
-    ? execGit(cwd, ["diff", "--stat", "--end-of-options", since, "HEAD"])
-    : (execGit(cwd, ["diff", "--stat", "HEAD~10"]) ??
-      execGit(cwd, ["diff", "--stat"]));
+    ? tryGit(cwd, ["diff", "--stat", "--end-of-options", since, "HEAD"])
+    : (tryGit(cwd, ["diff", "--stat", "HEAD~10"]) ??
+      tryGit(cwd, ["diff", "--stat"]));
 
   if (diffStat) {
     const lines = diffStat.split("\n");
@@ -60,29 +57,29 @@ export function getGitStats(
 }
 
 export function getRecentGitCommits(cwd: string, limit = 5): string[] {
-  const logs = execGit(cwd, ["log", "--oneline", `-${limit}`]);
+  const logs = tryGit(cwd, ["log", "--oneline", `-${limit}`]);
   if (logs === null) return [];
   return logs.split("\n").filter(Boolean);
 }
 
 export function getRecentChangedFiles(cwd: string): string[] {
   const files =
-    execGit(cwd, ["diff", "--name-only", "HEAD~5"]) ??
-    execGit(cwd, ["diff", "--name-only"]);
+    tryGit(cwd, ["diff", "--name-only", "HEAD~5"]) ??
+    tryGit(cwd, ["diff", "--name-only"]);
   if (files === null) return [];
   return files.split("\n").filter(Boolean).slice(0, 10);
 }
 
 export function getGitDiffSummary(cwd: string): string {
   return (
-    execGit(cwd, ["diff", "--stat", "HEAD~5"]) ??
-    execGit(cwd, ["diff", "--stat"]) ??
+    tryGit(cwd, ["diff", "--stat", "HEAD~5"]) ??
+    tryGit(cwd, ["diff", "--stat"]) ??
     ""
   );
 }
 
 export function getCommitMessages(cwd: string, limit = 10): string[] {
-  const logs = execGit(cwd, ["log", "--format=%s", `-${limit}`]);
+  const logs = tryGit(cwd, ["log", "--format=%s", `-${limit}`]);
   if (logs === null) return [];
   return logs.split("\n").filter(Boolean);
 }
@@ -144,7 +141,7 @@ export function getCommitsSince(
     const date = new Date(sinceDate);
     const isoDate = date.toISOString().split("T")[0];
 
-    const logs = execGit(cwd, ["log", "--format=%s", `--since=${isoDate}`]);
+    const logs = tryGit(cwd, ["log", "--format=%s", `--since=${isoDate}`]);
     if (logs === null) return getCommitMessages(cwd, 10);
     return logs.split("\n").filter(Boolean);
   } catch {

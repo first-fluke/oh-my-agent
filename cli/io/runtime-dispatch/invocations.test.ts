@@ -10,12 +10,12 @@
  * (f) table-driven: kiro/grok/codex/claude/gemini external with readOnly:true each suppress auto-approve
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { VendorConfig } from "../../../platform/agent-config.js";
+import type { VendorConfig } from "../../platform/agent-config.js";
 import {
   buildExternalInvocation,
-  type ExternalInvocationOptions,
+  type InvocationOptions,
   isSafeIsolationEnvKey,
-} from "./external.js";
+} from "./invocations.js";
 
 // Base cursor vendorConfig used across tests
 const cursorConfig = (): VendorConfig => ({
@@ -209,7 +209,7 @@ describe("buildExternalInvocation — table-driven: all external vendors suppres
         prompt_flag: undefined,
         ...extraConfig,
       };
-      const opts: ExternalInvocationOptions = { readOnly: true };
+      const opts: InvocationOptions = { readOnly: true };
       const inv = buildExternalInvocation(
         vendor,
         cfg,

@@ -3,7 +3,18 @@ import { join } from "node:path";
 import { sessionDir } from "../../state/events.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { collectArchivedState } from "./sessions.js";
-import type { InjectLogEntryRef, InjectLogView } from "./types.js";
+
+export interface InjectLogEntryRef {
+  file: string;
+  path: string;
+}
+
+export interface InjectLogView {
+  sid: string;
+  dir: string | null;
+  entries: InjectLogEntryRef[];
+  content?: string;
+}
 
 /** Locate the inject-log dir for a sid, live first then archived (D52). */
 function resolveInjectLogDir(projectDir: string, sid: string): string | null {

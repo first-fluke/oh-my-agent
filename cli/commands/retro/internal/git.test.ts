@@ -1,132 +1,103 @@
-import * as child_process from "node:child_process";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { execFileSync } from "node:child_process";
 import {
-  countAIAssistedCommits,
-  getCommitsWithStats,
-  getDefaultBranch,
-  getFileChanges,
-  getShippingStreak,
-} from "./git.js";
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { subDays } from "date-fns";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { getCommits, getDefaultBranch, getShippingStreak } from "./git.js";
 
-// Repo-sourced git calls now run through execFileSync (argv, no shell) after
-// the command-injection hardening; the test mocks both entry points.
-vi.mock("node:child_process", () => ({
-  execSync: vi.fn(),
-  execFileSync: vi.fn(),
-}));
+const WINDOW = { since: "7 days ago", label: "7d", days: 7 };
 
 describe("retro/git.ts", () => {
+  let repo: string;
+  const git = (args: string[], date = new Date()) =>
+    execFileSync("git", args, {
+      cwd: repo,
+      stdio: "ignore",
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: "Grace | Hopper",
+        GIT_AUTHOR_EMAIL: "g@example.com",
+        GIT_COMMITTER_NAME: "Grace",
+        GIT_COMMITTER_EMAIL: "g@example.com",
+        GIT_AUTHOR_DATE: date.toISOString(),
+        GIT_COMMITTER_DATE: date.toISOString(),
+      },
+    });
+  const commit = (message: string, date?: Date) => {
+    git(["add", "."]);
+    git(
+      ["-c", "commit.gpgsign=false", "commit", "--allow-empty", "-m", message],
+      date,
+    );
+  };
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    repo = mkdtempSync(join(tmpdir(), "oma-retro-git-"));
+    git(["init", "--quiet", "-b", "main"]);
   });
-
   afterEach(() => {
-    vi.restoreAllMocks();
+    rmSync(repo, { recursive: true, force: true });
   });
 
-  it("counts a commit with several AI co-authors once", () => {
-    vi.mocked(child_process.execFileSync).mockReturnValue(
-      [
-        "\0Co-authored-by: Claude <noreply@anthropic.com>",
-        "Co-authored-by: Copilot <copilot@github.com>",
-        "",
-        "\0Plain body",
-        "\0Co-Authored-By: Claude <noreply@anthropic.com>",
-      ].join("\n"),
-    );
-    const window = { since: "7 days ago", label: "7d", days: 7 };
-    expect(countAIAssistedCommits("/repo", window, "origin/main")).toBe(2);
-  });
+  it("reads commits with their files, binaries and new names", () => {
+    mkdirSync(join(repo, "src"));
+    writeFileSync(join(repo, "src", "a.ts"), "one\ntwo\nthree\nfour\n");
+    writeFileSync(join(repo, "logo.png"), Buffer.from([0, 1, 2, 0]));
+    commit("feat: add | pipe");
+    mkdirSync(join(repo, "src", "lib"));
+    renameSync(join(repo, "src", "a.ts"), join(repo, "src", "lib", "a.ts"));
+    commit("refactor: move");
 
-  it("parses default branch from origin HEAD", () => {
-    vi.mocked(child_process.execFileSync).mockReturnValue(
-      "refs/remotes/origin/main",
-    );
+    const [move, add] = getCommits(repo, WINDOW, "main");
 
-    expect(getDefaultBranch("/repo")).toBe("main");
-  });
-
-  it("parses commits with shortstat output", () => {
-    vi.mocked(child_process.execFileSync).mockReturnValue(
-      [
-        "COMMIT:abc|Grace|g@example.com|1710000000|feat: add auth",
-        " 1 file changed, 12 insertions(+), 3 deletions(-)",
-      ].join("\n"),
-    );
-
-    expect(
-      getCommitsWithStats(
-        "/repo",
-        { since: "7 days ago", label: "7d", days: 7 },
-        "origin/main",
-      ),
-    ).toEqual([
-      {
-        hash: "abc",
-        author: "Grace",
-        email: "g@example.com",
-        timestamp: 1710000000,
-        subject: "feat: add auth",
-        insertions: 12,
-        deletions: 3,
-      },
+    expect(move?.files).toEqual([
+      { file: "src/lib/a.ts", binary: false, insertions: 0, deletions: 0 },
     ]);
+    expect(add).toMatchObject({
+      author: "Grace | Hopper",
+      subject: "feat: add | pipe",
+      aiAssisted: false,
+      files: [
+        { file: "logo.png", binary: true, insertions: 0, deletions: 0 },
+        { file: "src/a.ts", binary: false, insertions: 4, deletions: 0 },
+      ],
+    });
   });
 
-  it("parses file changes from numstat output", () => {
-    vi.mocked(child_process.execFileSync).mockReturnValue(
-      ["COMMIT:abc|Grace", "12\t3\tsrc/auth.ts"].join("\n"),
+  it("marks a commit with AI co-authors once, however many it has", () => {
+    commit(
+      "feat: x\n\nCo-authored-by: Claude <noreply@anthropic.com>\nCo-authored-by: Copilot <copilot@github.com>",
     );
-
+    commit("feat: y\n\nMentions copilot, but no trailer.");
     expect(
-      getFileChanges(
-        "/repo",
-        { since: "7 days ago", label: "7d", days: 7 },
-        "origin/main",
-      ),
-    ).toEqual([
-      {
-        file: "src/auth.ts",
-        insertions: 12,
-        deletions: 3,
-        author: "Grace",
-      },
+      getCommits(repo, WINDOW, "main").map(({ aiAssisted }) => aiAssisted),
+    ).toEqual([false, true]);
+  });
+
+  it("counts consecutive days up to today or yesterday", () => {
+    const now = new Date();
+    expect(getShippingStreak(repo, "main")).toBe(0);
+    for (const ago of [4, 2, 1]) commit(`feat: ${ago}`, subDays(now, ago));
+    expect(getShippingStreak(repo, "main")).toBe(2);
+    commit("feat: today", now);
+    expect(getShippingStreak(repo, "main")).toBe(3);
+  });
+
+  it("falls back to origin/main without an origin HEAD", () => {
+    commit("feat: x");
+    expect(getDefaultBranch(repo)).toBe("origin/main");
+    git([
+      "symbolic-ref",
+      "refs/remotes/origin/HEAD",
+      "refs/remotes/origin/develop",
     ]);
-  });
-
-  it("getShippingStreak: passes --date=format-local flag so git emits local-timezone dates", () => {
-    // Return two consecutive local-date strings. We don't know today's exact
-    // local date in the test runner, so we compute it the same way the
-    // implementation does: via new Date() with hours zeroed to local midnight.
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const yesterday = new Date(today);
-    yesterday.setDate(yesterday.getDate() - 1);
-
-    const fmt = (d: Date): string => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    };
-
-    vi.mocked(child_process.execFileSync).mockReturnValue(
-      [fmt(today), fmt(yesterday)].join("\n"),
-    );
-
-    const streak = getShippingStreak("/repo", "main");
-
-    // Verify the git args included the local-format flag
-    const callArgs = vi.mocked(child_process.execFileSync).mock.calls[0];
-    const gitArgs = callArgs?.[1] as string[];
-    expect(gitArgs).toContain("--date=format-local:%Y-%m-%d");
-
-    // Two consecutive days (today + yesterday) → streak of 2
-    expect(streak).toBe(2);
-  });
-
-  it("getShippingStreak: returns 0 when git output is empty", () => {
-    vi.mocked(child_process.execFileSync).mockReturnValue("");
-    expect(getShippingStreak("/repo", "main")).toBe(0);
+    expect(getDefaultBranch(repo)).toBe("origin/develop");
   });
 });

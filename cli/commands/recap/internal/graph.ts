@@ -1,4 +1,7 @@
-import type { NormalizedEntry, ToolName } from "./schema.js";
+import type {
+  NormalizedEntry,
+  ToolName,
+} from "../../../io/conversation-parsers/index.js";
 
 export interface GraphNode {
   id: string;

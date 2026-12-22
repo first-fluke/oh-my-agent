@@ -1,13 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { Server as HttpServer, request } from "node:http";
 import { type AddressInfo, createServer as createNetServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DASHBOARD_HTML, RECAP_HTML } from "./dashboard/templates.js";
+import { RECAP_HTML } from "./dashboard/templates.js";
 import { TRAJECTORY_HTML } from "./dashboard/trajectory-template.js";
 import {
   DEFAULT_DASHBOARD_PORT,
@@ -41,16 +40,8 @@ describe("resolveDashboardPort", () => {
 
 describe("dashboard templates", () => {
   it("configures Tailwind via tailwind.config", () => {
-    expect(DASHBOARD_HTML).toContain("tailwind.config=");
     expect(RECAP_HTML).toContain("tailwind.config=");
-    expect(DASHBOARD_HTML).not.toContain("tailwindcss.config");
     expect(RECAP_HTML).not.toContain("tailwindcss.config");
-  });
-
-  it("checks API responses before rendering dashboard state", () => {
-    expect(DASHBOARD_HTML).toContain(
-      "if(!r.ok)throw new Error('unauthorized')",
-    );
   });
 
   it("validates recap payloads before rendering", () => {
@@ -68,13 +59,7 @@ async function httpGetFull(
 }
 
 describe("dashboard /api/recap top parameter", () => {
-  let memoriesDir = "";
   let dashboard: Awaited<ReturnType<typeof startDashboard>> | undefined;
-
-  beforeEach(() => {
-    memoriesDir = mkdtempSync(join(tmpdir(), "oma-dashboard-test-"));
-    vi.stubEnv("MEMORIES_DIR", memoriesDir);
-  });
 
   afterEach(async () => {
     if (dashboard) {
@@ -98,13 +83,7 @@ describe("dashboard /api/recap top parameter", () => {
 });
 
 describe("dashboard HTML security headers", () => {
-  let memoriesDir = "";
   let dashboard: Awaited<ReturnType<typeof startDashboard>> | undefined;
-
-  beforeEach(() => {
-    memoriesDir = mkdtempSync(join(tmpdir(), "oma-dashboard-test-"));
-    vi.stubEnv("MEMORIES_DIR", memoriesDir);
-  });
 
   afterEach(async () => {
     if (dashboard) {
@@ -112,21 +91,6 @@ describe("dashboard HTML security headers", () => {
       dashboard = undefined;
     }
     vi.unstubAllEnvs();
-  });
-
-  it("sets security headers on the root HTML page", async () => {
-    dashboard = startDashboard({ port: 0 });
-    await dashboard.ready;
-
-    const res = await httpGetFull(
-      `http://${dashboard.host}:${dashboard.port}/`,
-    );
-    expect(res.status).toBe(200);
-    expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("referrer-policy")).toBe("no-referrer");
-    expect(res.headers.get("content-security-policy")).toContain(
-      "script-src 'self' 'unsafe-inline'",
-    );
   });
 
   it("sets security headers on the /recap HTML page", async () => {
@@ -151,13 +115,7 @@ describe("dashboard HTML security headers", () => {
 });
 
 describe("startDashboard", () => {
-  let memoriesDir = "";
   let dashboard: Awaited<ReturnType<typeof startDashboard>> | undefined;
-
-  beforeEach(() => {
-    memoriesDir = mkdtempSync(join(tmpdir(), "oma-dashboard-test-"));
-    vi.stubEnv("MEMORIES_DIR", memoriesDir);
-  });
 
   afterEach(async () => {
     if (dashboard) {
@@ -190,43 +148,32 @@ describe("startDashboard", () => {
 
     expect(dashboard.port).toBeGreaterThan(0);
     expect(dashboard.port).not.toBe(taken);
-    expect(dashboard.url).toBe(`http://127.0.0.1:${dashboard.port}/`);
-    const page = await rawGet(dashboard.port, "/", {
+    expect(dashboard.url).toBe(`http://127.0.0.1:${dashboard.port}/recap`);
+    const page = await rawGet(dashboard.port, "/recap", {
       Host: `127.0.0.1:${dashboard.port}`,
     });
     expect(page.status).toBe(200);
     expect(page.body).toContain(dashboard.token);
   });
 
-  it("serves HTML with an injected auth token", async () => {
+  it("answers paths without a page with 404", async () => {
     dashboard = startDashboard({ port: 0 });
     await dashboard.ready;
 
     const page = await httpGet(`http://${dashboard.host}:${dashboard.port}/`);
-    expect(page.status).toBe(200);
-    expect(page.body).toContain("OMA Memory Dashboard");
-    expect(page.body).toContain(
-      `window.__OMA_DASHBOARD_TOKEN__=${JSON.stringify(dashboard.token)}`,
-    );
+    expect(page.status).toBe(404);
+    expect(page.body).not.toContain(dashboard.token);
   });
 
-  it("requires auth for /api/state", async () => {
+  it("serves HTML with an injected auth token", async () => {
     dashboard = startDashboard({ port: 0 });
     await dashboard.ready;
 
-    const unauthorized = await httpGet(
-      `http://${dashboard.host}:${dashboard.port}/api/state`,
+    const page = await httpGet(dashboard.url);
+    expect(page.status).toBe(200);
+    expect(page.body).toContain(
+      `window.__OMA_DASHBOARD_TOKEN__=${JSON.stringify(dashboard.token)}`,
     );
-    expect(unauthorized.status).toBe(401);
-
-    const authorized = await httpGet(
-      `http://${dashboard.host}:${dashboard.port}/api/state`,
-      { "X-OMA-Dashboard-Token": dashboard.token },
-    );
-    expect(authorized.status).toBe(200);
-    expect(JSON.parse(authorized.body)).toMatchObject({
-      session: { id: "N/A", status: "UNKNOWN" },
-    });
   });
 });
 
@@ -255,47 +202,8 @@ function rawGet(
   });
 }
 
-/** Attempt a WebSocket upgrade; resolves 101 on success, else the HTTP status. */
-function tryUpgrade(
-  port: number,
-  path: string,
-  headers: Record<string, string>,
-): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const req = request({
-      host: "127.0.0.1",
-      port,
-      path,
-      agent: false,
-      headers: {
-        Connection: "Upgrade",
-        Upgrade: "websocket",
-        "Sec-WebSocket-Version": "13",
-        "Sec-WebSocket-Key": randomBytes(16).toString("base64"),
-        ...headers,
-      },
-    });
-    req.on("upgrade", (_res, socket) => {
-      socket.destroy();
-      resolve(101);
-    });
-    req.on("response", (res) => {
-      res.resume();
-      resolve(res.statusCode ?? 0);
-    });
-    req.on("error", reject);
-    req.end();
-  });
-}
-
 describe("dashboard loopback request gate", () => {
-  let memoriesDir = "";
   let dashboard: Awaited<ReturnType<typeof startDashboard>> | undefined;
-
-  beforeEach(() => {
-    memoriesDir = mkdtempSync(join(tmpdir(), "oma-dashboard-test-"));
-    vi.stubEnv("MEMORIES_DIR", memoriesDir);
-  });
 
   afterEach(async () => {
     if (dashboard) {
@@ -310,12 +218,15 @@ describe("dashboard loopback request gate", () => {
     await dashboard.ready;
     const rebound = `rebind.evil.example:${dashboard.port}`;
 
-    const page = await rawGet(dashboard.port, "/", { Host: rebound });
+    const page = await rawGet(dashboard.port, "/recap", { Host: rebound });
     expect(page.status).toBe(421);
     expect(page.body).not.toContain(dashboard.token);
 
     // Even with a leaked token the API refuses a foreign Host.
-    for (const path of ["/api/state", "/api/recap?window=1d&top=1"]) {
+    for (const path of [
+      "/api/trajectory/sessions",
+      "/api/recap?window=1d&top=1",
+    ]) {
       const api = await rawGet(dashboard.port, path, {
         Host: rebound,
         "X-OMA-Dashboard-Token": dashboard.token,
@@ -328,72 +239,12 @@ describe("dashboard loopback request gate", () => {
     dashboard = startDashboard({ port: 0 });
     await dashboard.ready;
 
-    const res = await rawGet(dashboard.port, "/api/state", {
+    const res = await rawGet(dashboard.port, "/api/trajectory/sessions", {
       Host: `127.0.0.1:${dashboard.port}`,
       Origin: "https://evil.example",
       "X-OMA-Dashboard-Token": dashboard.token,
     });
     expect(res.status).toBe(403);
-  });
-
-  it("gates the WebSocket upgrade on Host, Origin, and token", async () => {
-    dashboard = startDashboard({ port: 0 });
-    await dashboard.ready;
-    const port = dashboard.port;
-    const path = `/?token=${encodeURIComponent(dashboard.token)}`;
-    const host = `127.0.0.1:${port}`;
-
-    expect(
-      await tryUpgrade(port, path, { Host: `rebind.evil.example:${port}` }),
-    ).toBe(421);
-    expect(
-      await tryUpgrade(port, path, {
-        Host: host,
-        Origin: "https://evil.example",
-      }),
-    ).toBe(403);
-    expect(await tryUpgrade(port, "/?token=wrong", { Host: host })).toBe(401);
-    expect(
-      await tryUpgrade(port, path, { Host: host, Origin: `http://${host}` }),
-    ).toBe(101);
-  });
-});
-
-describe("dashboard project directory", () => {
-  let projectDir = "";
-  let dashboard: Awaited<ReturnType<typeof startDashboard>> | undefined;
-
-  beforeEach(() => {
-    projectDir = mkdtempSync(join(tmpdir(), "oma-dashboard-project-"));
-    vi.stubEnv("MEMORIES_DIR", "");
-  });
-
-  afterEach(async () => {
-    if (dashboard) {
-      await dashboard.close();
-      dashboard = undefined;
-    }
-    vi.unstubAllEnvs();
-    rmSync(projectDir, { recursive: true, force: true });
-  });
-
-  it("watches the given project, not a path taken from argv", async () => {
-    // `oma state trajectory --open` leaves the subcommand name at argv[3].
-    const argv = process.argv;
-    process.argv = [argv[0] ?? "node", "cli.js", "state", "trajectory"];
-    try {
-      dashboard = startDashboard({ projectDir, port: 0 });
-    } finally {
-      process.argv = argv;
-    }
-    expect(dashboard.memoriesDir).toBe(
-      join(projectDir, ".agents", "state", "memories"),
-    );
-    expect(existsSync(dashboard.memoriesDir)).toBe(true);
-    expect(existsSync(join(process.cwd(), "trajectory", ".agents"))).toBe(
-      false,
-    );
-    await dashboard.ready;
   });
 });
 
@@ -403,7 +254,6 @@ describe("dashboard trajectory routes", () => {
 
   beforeEach(() => {
     projectDir = mkdtempSync(join(tmpdir(), "oma-dashboard-trajectory-"));
-    vi.stubEnv("MEMORIES_DIR", join(projectDir, "memories"));
   });
 
   afterEach(async () => {
@@ -467,20 +317,19 @@ describe("dashboard trajectory routes", () => {
 // privileged port) used to be rethrown from the server's "error" handler. That
 // surfaced as an uncaught exception with a stack trace before the callers'
 // `ready` rejection handler could print "Dashboard failed to start: ...", and
-// the dashboard kept its SIGINT/SIGTERM handlers and file watcher. The failure
-// must now reject `ready` and release those.
+// the dashboard kept its SIGINT/SIGTERM handlers. The failure must now reject
+// `ready` and release those.
 describe("dashboard bind failure", () => {
-  let memoriesDir = "";
+  let directory = "";
 
   beforeEach(() => {
-    memoriesDir = mkdtempSync(join(tmpdir(), "oma-dashboard-bind-"));
-    vi.stubEnv("MEMORIES_DIR", memoriesDir);
+    directory = mkdtempSync(join(tmpdir(), "oma-dashboard-bind-"));
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
-    rmSync(memoriesDir, { recursive: true, force: true });
+    rmSync(directory, { recursive: true, force: true });
   });
 
   it("rejects ready on EACCES without throwing and drops its signal handlers", async () => {
@@ -505,9 +354,9 @@ describe("dashboard bind failure", () => {
     const recapModule = fileURLToPath(
       new URL("./commands/recap/run.ts", import.meta.url),
     );
-    const result = runWithEaccesBind(memoriesDir, [
+    const result = runWithEaccesBind(directory, [
       `const { recap } = await import(${JSON.stringify(recapModule)});`,
-      "await recap(false, { graph: true });",
+      "await recap({ graph: true });",
     ]);
 
     expect(result.signal).toBeNull();
@@ -524,7 +373,7 @@ describe("dashboard bind failure", () => {
     const dashboardModule = fileURLToPath(
       new URL("./dashboard.ts", import.meta.url),
     );
-    const result = runWithEaccesBind(memoriesDir, [
+    const result = runWithEaccesBind(directory, [
       `const { startDashboard } = await import(${JSON.stringify(dashboardModule)});`,
       "startDashboard();",
     ]);
@@ -554,7 +403,6 @@ function runWithEaccesBind(dir: string, body: string[]) {
   return spawnSync("bun", [fixture], {
     cwd: dir,
     encoding: "utf8",
-    env: { ...process.env, MEMORIES_DIR: dir },
     timeout: 15_000,
   });
 }

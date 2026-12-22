@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { VendorConfig } from "../../platform/agent-config.js";
 import { planDispatch } from "../runtime-dispatch.js";
-import { buildExternalInvocation } from "./invocations/external.js";
 import {
-  buildAntigravityNativeInvocation,
-  buildClaudeNativeInvocation,
-  buildCodexNativeInvocation,
-  buildCursorAgentPrintInvocation,
-  buildKiroNativeInvocation,
-} from "./invocations/native.js";
+  buildExternalInvocation,
+  buildNativeInvocation,
+} from "./invocations.js";
 
 const prompt = "Inspect the source without changing it.";
 const readonlyOptions = { readOnly: true };
@@ -38,31 +34,29 @@ describe("required read-only dispatch", () => {
     ).toThrow(/read-only/i);
   });
 
-  it.each([
-    ["antigravity", buildAntigravityNativeInvocation],
-    ["cursor", buildCursorAgentPrintInvocation],
-    ["kiro", buildKiroNativeInvocation],
-  ] as const)("refuses unsupported native vendor %s", (_vendor, build) => {
-    expect(() => build("reviewer", prompt, {}, readonlyOptions)).toThrow(
-      /read-only/i,
-    );
-  });
+  it.each(["antigravity", "cursor", "kiro"])(
+    "refuses unsupported native vendor %s",
+    (vendor) => {
+      expect(() =>
+        buildNativeInvocation(vendor, "reviewer", prompt, {}, readonlyOptions),
+      ).toThrow(/read-only/i);
+    },
+  );
 
   it.each(["", "   ", "''", '""'])(
     "refuses an explicitly empty restriction instead of using a default: %j",
     (read_only_flag) => {
       const config = { read_only_flag };
-      expect(() =>
-        buildCodexNativeInvocation("reviewer", prompt, config, readonlyOptions),
-      ).toThrow(/read-only/i);
-      expect(() =>
-        buildClaudeNativeInvocation(
-          "reviewer",
-          prompt,
-          config,
-          readonlyOptions,
-        ),
-      ).toThrow(/read-only/i);
+      for (const vendor of ["codex", "claude"])
+        expect(() =>
+          buildNativeInvocation(
+            vendor,
+            "reviewer",
+            prompt,
+            config,
+            readonlyOptions,
+          ),
+        ).toThrow(/read-only/i);
       expect(() =>
         buildExternalInvocation(
           "codex",
@@ -198,6 +192,18 @@ describe("required read-only dispatch", () => {
     },
   );
 
+  it("accepts a Codex sandbox_mode override that is read-only itself", () => {
+    const { args } = buildExternalInvocation(
+      "codex",
+      { read_only_flag: '-c sandbox_mode="read-only"' },
+      null,
+      prompt,
+      undefined,
+      readonlyOptions,
+    );
+    expect(args.slice(0, 3)).toEqual(["-c", "sandbox_mode=", "read-only"]);
+  });
+
   it("retains explicit user-configured restrictive modes for custom CLIs", () => {
     const config: VendorConfig = {
       command: "custom-cli",
@@ -216,7 +222,7 @@ describe("required read-only dispatch", () => {
   });
 
   it("does not restrict a normal mutable dispatch", () => {
-    const invocation = buildKiroNativeInvocation("reviewer", prompt, {});
+    const invocation = buildNativeInvocation("kiro", "reviewer", prompt, {});
     expect(invocation.args).toContain("--trust-all-tools");
   });
 });

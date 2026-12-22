@@ -2121,7 +2121,7 @@ oma version
 | 变量 | 说明 | 使用方 |
 |:---------|:-----------|:--------|
 | `OH_MY_AG_OUTPUT_FORMAT` | 设为 `json` 时，默认输出 JSON；显式传入 `--output text` 时以它为准 | 使用共享 `--json` / `--output` 选项的命令 |
-| `MEMORIES_DIR` | 覆盖记忆目录路径 | `agent status`、`recap --graph`、`state trajectory --open` |
+| `MEMORIES_DIR` | 覆盖记忆目录路径 | `agent status` |
 | `OMA_BRIDGE_URL` | 让 `oma bridge` 连接到调用方自行管理的 Serena 端点，作用与 `url` 参数相同 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | 调低由 `oma goal set --gate` 设置的 25 秒停止关卡预算 | 持久化模式的 Stop 钩子 |
 | `OMA_HOOK_DEDUP` | 设置为 `0` 可禁用 `oma hook run` 中的重复投递抑制。 | `hook run` |

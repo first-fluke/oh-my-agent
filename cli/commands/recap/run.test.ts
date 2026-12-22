@@ -50,7 +50,7 @@ describe("recap --graph", () => {
     const dashboard = deferredDashboard();
     mockStartDashboard.mockReturnValue(dashboard.handle);
 
-    await recap(false, { graph: true });
+    await recap({ graph: true });
     expect(mockStartDashboard).toHaveBeenCalledWith({ route: "/recap" });
 
     // A slow bind: well past the old 500 ms guess, the server is not up yet.
@@ -68,7 +68,7 @@ describe("recap --graph", () => {
     mockStartDashboard.mockReturnValue(dashboard.handle);
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await recap(false, { graph: true });
+    await recap({ graph: true });
     dashboard.fail(new Error("listen EACCES: permission denied"));
     await vi.advanceTimersByTimeAsync(2000);
 

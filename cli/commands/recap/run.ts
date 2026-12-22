@@ -1,14 +1,17 @@
 import * as pc from "picocolors";
 import { startDashboard } from "../../dashboard.js";
+import {
+  type JsonCapableOptions,
+  printResult,
+} from "../../utils/cli-framework.js";
 import { openUrl } from "../../utils/open-url.js";
-import { formatJson } from "./internal/formatters/json.js";
 import { formatMermaid } from "./internal/formatters/mermaid.js";
 import { formatTerminal } from "./internal/formatters/terminal.js";
 import { collectRecap, type RecapOptions } from "./internal/index.js";
 
 export async function recap(
-  jsonMode = false,
-  options: RecapOptions & { mermaid?: boolean; graph?: boolean } = {},
+  options: JsonCapableOptions &
+    RecapOptions & { mermaid?: boolean; graph?: boolean },
 ): Promise<void> {
   if (options.graph) {
     const dashboard = startDashboard({ route: "/recap" });
@@ -28,17 +31,9 @@ export async function recap(
     return;
   }
 
-  const output = await collectRecap(options);
-
-  if (jsonMode) {
-    console.log(formatJson(output));
-    return;
-  }
-
-  if (options.mermaid) {
-    console.log(formatMermaid(output));
-    return;
-  }
-
-  formatTerminal(output);
+  printResult(
+    options,
+    await collectRecap(options),
+    options.mermaid ? formatMermaid : formatTerminal,
+  );
 }
