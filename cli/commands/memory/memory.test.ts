@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { controlAgentMemoryDaemon } from "../../io/agentmemory/daemon.js";
 import { setupAgentMemory } from "../../io/agentmemory/setup.js";
 import {

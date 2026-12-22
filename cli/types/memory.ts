@@ -140,7 +140,14 @@ export interface MemorySetupOptions {
   installer?: AgentMemoryInstaller;
   serviceRunner?: MemoryServiceCommandRunner;
   healthTimeoutMs?: number;
-  daemonController?: typeof import("../io/agentmemory/daemon.js").controlAgentMemoryDaemon;
+  daemonController?: (args: {
+    action: "status" | "start" | "stop" | "restart";
+    homeDir?: string;
+    env?: NodeJS.ProcessEnv;
+    bin?: string;
+    port?: number | string;
+    dryRun?: boolean;
+  }) => Promise<MemoryDaemonResult>;
 }
 
 export interface MemoryServiceOptions {

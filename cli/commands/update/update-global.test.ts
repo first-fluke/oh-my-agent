@@ -706,9 +706,7 @@ describe("update --global: _install.json lifecycle", () => {
         ),
       );
       expect(version.version).toBe("8.1.0");
-      if (!alreadyCurrent) {
-        expect(version.needsReconcile).toBe(false);
-      }
+      expect(version.needsReconcile).toBe(false);
     },
   );
 
