@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.10.2",
-  "releaseDate": "2026-12-22T08:04:17.892Z",
+  "releaseDate": "2026-12-22T08:39:01.444Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -416,8 +416,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "2d0dbb20c0df12f9237941580ae55d523681bf982f29a815bbba42823d8a6e0e",
-      "size": 32918
+      "sha256": "c9fa5fb698b1947b536c88bd48bcfa7f8ceb29056a78c8bcaac578c75e8efb48",
+      "size": 33262
     },
     {
       "path": ".agents/plugins/marketplace.json",
