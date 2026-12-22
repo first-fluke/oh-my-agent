@@ -4,6 +4,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -14,6 +15,7 @@ const execFileSync = vi.hoisted(() => vi.fn());
 const promptState = vi.hoisted(() => ({
   confirm: vi.fn(),
   isCancel: vi.fn((value: unknown) => typeof value === "symbol"),
+  note: vi.fn(),
   spinner: vi.fn(() => ({ start: vi.fn(), stop: vi.fn() })),
 }));
 
@@ -27,6 +29,14 @@ function writeFixture(root: string, path: string, content = "keep"): string {
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, content);
   return target;
+}
+
+/** The documented superpowers setup: a skill link into its clone. */
+function linkSuperpowers(home: string): string {
+  const link = join(home, ".agents/skills/superpowers");
+  mkdirSync(dirname(link), { recursive: true });
+  symlinkSync(join(home, ".codex/superpowers/skills"), link, "junction");
+  return link;
 }
 
 describe("promptUninstallCompetitors", () => {
@@ -60,75 +70,61 @@ describe("promptUninstallCompetitors", () => {
     expect(promptState.spinner).not.toHaveBeenCalled();
   });
 
-  it.each([false, Symbol("cancel")])(
-    "preserves project files when confirmation returns %s",
-    async (answer) => {
-      const omc = writeFixture(project, ".omc/config.json");
-      const omx = writeFixture(project, ".omx/state.json");
-      promptState.confirm.mockImplementation(async () => {
-        // Detection must not delete files while waiting for an answer.
-        expect(readFileSync(omc, "utf-8")).toBe("keep");
-        expect(readFileSync(omx, "utf-8")).toBe("keep");
-        return answer;
-      });
+  it("lists the project folders of other tools without offering to delete them", async () => {
+    const omc = writeFixture(project, ".omc/plans/mine.md");
+    const omx = writeFixture(project, ".omx/state.json");
 
-      expect(await promptUninstallCompetitors(project)).toEqual([]);
+    expect(await promptUninstallCompetitors(project)).toEqual([]);
 
-      expect(promptState.confirm).toHaveBeenCalledWith({
-        message: expect.stringMatching(
-          /oh-my-claudecode \(project files\).*oh-my-codex \(project files\).*Uninstall/,
-        ),
-        initialValue: false,
-      });
-      expect(existsSync(omc)).toBe(true);
-      expect(existsSync(omx)).toBe(true);
-      expect(promptState.spinner).not.toHaveBeenCalled();
-      expect(execFileSync).not.toHaveBeenCalledWith(
-        "npx",
-        expect.anything(),
-        expect.anything(),
-      );
-    },
-  );
+    expect(promptState.confirm).not.toHaveBeenCalled();
+    const listed = String(promptState.note.mock.calls[0]?.[0]);
+    expect(listed).toContain(join(project, ".omc"));
+    expect(listed).toContain(join(project, ".omx"));
+    expect(readFileSync(omc, "utf-8")).toBe("keep");
+    expect(readFileSync(omx, "utf-8")).toBe("keep");
+  });
 
-  it.each([".omc", ".omx"])(
-    "prompts for %s when it is the only detected tool",
-    async (directory) => {
-      const file = writeFixture(project, `${directory}/state.json`);
-
-      await promptUninstallCompetitors(project);
-
-      expect(promptState.confirm).toHaveBeenCalledTimes(1);
-      expect(existsSync(file)).toBe(true);
-    },
-  );
-
-  it("removes approved project files without touching unrelated global or OMA files", async () => {
-    writeFixture(project, ".omc/config.json");
-    writeFixture(project, ".omx/state.json");
-    const oma = writeFixture(project, ".agents/oma-config.yaml");
-    const agent = writeFixture(home, ".claude/agents/architect.md");
-    const command = writeFixture(home, ".claude/commands/plan.md");
-    const claude = writeFixture(home, ".claude/CLAUDE.md", "User instructions");
+  it("never deletes files that only share a name with another tool", async () => {
+    writeFixture(
+      home,
+      ".claude/CLAUDE.md",
+      "<!-- OMC:START -->\nOMC\n<!-- OMC:END -->\n",
+    );
+    const own = [
+      ".claude/agents/planner.md",
+      ".claude/commands/plan.md",
+      ".claude/skills/git-master/SKILL.md",
+      ".claude/hooks/stop-continuation.sh",
+      ".agents/skills/superpowers/SKILL.md",
+      ".codex/superpowers/notes.md",
+    ].map((path) => writeFixture(home, path));
+    const settings = writeFixture(
+      home,
+      ".claude/settings.json",
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            { hooks: [{ command: "~/.claude/hooks/stop-continuation.sh" }] },
+          ],
+        },
+      }),
+    );
+    const settingsBefore = readFileSync(settings, "utf-8");
     promptState.confirm.mockResolvedValue(true);
 
-    const actions = await promptUninstallCompetitors(project);
+    await promptUninstallCompetitors(project);
 
-    expect(actions).toEqual([
-      "oh-my-claudecode (project files) removed",
-      "oh-my-codex (project files) removed",
-    ]);
-    expect(existsSync(join(project, ".omc"))).toBe(false);
-    expect(existsSync(join(project, ".omx"))).toBe(false);
-    for (const path of [oma, agent, command]) {
-      expect(readFileSync(path, "utf-8")).toBe("keep");
-    }
-    expect(readFileSync(claude, "utf-8")).toBe("User instructions");
-    expect(execFileSync).not.toHaveBeenCalledWith(
-      "npx",
-      expect.anything(),
-      expect.anything(),
-    );
+    for (const path of own) expect(readFileSync(path, "utf-8")).toBe("keep");
+    expect(readFileSync(settings, "utf-8")).toBe(settingsBefore);
+    const listed = String(promptState.note.mock.calls[0]?.[0]);
+    for (const path of [
+      ".claude/agents/planner.md",
+      ".claude/commands/plan.md",
+      ".claude/skills/git-master",
+      ".agents/skills/superpowers",
+      ".codex/superpowers",
+    ])
+      expect(listed).toContain(join(home, path));
   });
 
   it.each([false, Symbol("cancel")])(
@@ -146,9 +142,9 @@ describe("promptUninstallCompetitors", () => {
           ".config/opencode/opencode.json",
           '{"plugin":["oh-my-opencode","other"]}',
         ),
-        writeFixture(home, ".agents/skills/superpowers/SKILL.md"),
-        writeFixture(home, ".codex/superpowers/README.md"),
+        writeFixture(home, ".codex/superpowers/skills/brainstorm/SKILL.md"),
       ];
+      linkSuperpowers(home);
       const originals = fixtures.map((path) => readFileSync(path, "utf-8"));
       execFileSync.mockReturnValue(Buffer.from("oh-my-codex"));
       promptState.confirm.mockResolvedValue(answer);
@@ -178,69 +174,34 @@ describe("promptUninstallCompetitors", () => {
       ".claude/CLAUDE.md",
       "User instructions\n<!-- OMC:START -->\nOMC\n<!-- OMC:END -->\n",
     );
-    const agent = writeFixture(home, ".claude/agents/architect.md");
-    const otherAgent = writeFixture(home, ".claude/agents/custom.md");
-    const router = writeFixture(
-      home,
-      ".claude/skills/ultrawork/SKILL.md",
-      "See .agents/workflows/ultrawork.md",
-    );
-    const settings = writeFixture(
-      home,
-      ".claude/settings.json",
-      JSON.stringify({
-        hooks: {
-          PreToolUse: [
-            {
-              hooks: [
-                { command: "keyword-detector.sh" },
-                { command: "custom.sh" },
-              ],
-            },
-          ],
-        },
-        custom: true,
-      }),
-    );
     const opencode = writeFixture(
       home,
       ".config/opencode/opencode.json",
       '{"plugin":["oh-my-opencode","other"],"model":"keep"}',
     );
-    writeFixture(home, ".agents/skills/superpowers/SKILL.md");
-    writeFixture(home, ".codex/superpowers/README.md");
-    writeFixture(project, ".omc/state.json");
-    writeFixture(project, ".omx/state.json");
+    const clone = writeFixture(home, ".codex/superpowers/skills/a/SKILL.md");
+    const link = linkSuperpowers(home);
     execFileSync.mockReturnValue(Buffer.from("oh-my-codex"));
     promptState.confirm.mockImplementation(async () => {
-      expect(existsSync(agent)).toBe(true);
+      expect(existsSync(link)).toBe(true);
       expect(execFileSync).toHaveBeenCalledTimes(1);
       return true;
     });
 
     expect(await promptUninstallCompetitors(project)).toEqual([
-      "oh-my-claudecode removed",
-      "oh-my-opencode removed",
-      "superpowers removed",
-      "oh-my-codex removed",
+      `oh-my-claudecode block removed from ${claude}`,
+      `oh-my-opencode removed from ${opencode}`,
+      `superpowers link removed: ${link}`,
+      "oh-my-codex removed by its own uninstaller",
     ]);
 
-    expect(existsSync(agent)).toBe(false);
     expect(readFileSync(claude, "utf-8")).toBe("User instructions\n");
-    expect(readFileSync(otherAgent, "utf-8")).toBe("keep");
-    expect(readFileSync(router, "utf-8")).toContain(".agents/workflows/");
-    expect(JSON.parse(readFileSync(settings, "utf-8"))).toEqual({
-      hooks: { PreToolUse: [{ hooks: [{ command: "custom.sh" }] }] },
-      custom: true,
-    });
     expect(JSON.parse(readFileSync(opencode, "utf-8"))).toEqual({
       plugin: ["other"],
       model: "keep",
     });
-    expect(existsSync(join(home, ".agents/skills/superpowers"))).toBe(false);
-    expect(existsSync(join(home, ".codex/superpowers"))).toBe(false);
-    expect(existsSync(join(project, ".omc"))).toBe(false);
-    expect(existsSync(join(project, ".omx"))).toBe(false);
+    expect(existsSync(link)).toBe(false);
+    expect(readFileSync(clone, "utf-8")).toBe("keep");
     expect(execFileSync).toHaveBeenCalledWith(
       "npx",
       ["oh-my-codex@latest", "uninstall", "--yes"],
