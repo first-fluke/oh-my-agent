@@ -1,7 +1,6 @@
 import { existsSync, readdirSync, rmdirSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { getVendorCapabilities } from "../constants/vendor-capabilities.js";
 import type { VendorType } from "../types/index.js";
 import { installVendorAgents } from "./agent-composer.js";
 import { type HookVariant, installHooksFromVariant } from "./hooks-composer.js";
@@ -83,10 +82,9 @@ export function installVendorAdaptations(
 
     // 2. Install hooks from variant config (parsed + path-validated; a bad
     //    variant is skipped with a warning rather than aborting the install).
-    const variantRelativePath = getVendorCapabilities(vendor)?.hooks.variant;
     const variantPath = join(
       sourceDir,
-      variantRelativePath ?? `.agents/hooks/variants/${vendor}.json`,
+      `.agents/hooks/variants/${vendor}.json`,
     );
     if (existsSync(variantPath)) {
       const variant = safeLoadHookVariant(variantPath, installRoot);

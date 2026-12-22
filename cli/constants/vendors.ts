@@ -117,61 +117,41 @@ export interface SkillTargetSpec {
    * by default. Users must explicitly opt in.
    */
   optIn?: boolean;
+  /**
+   * The host reads `.agents/skills` (project) and `~/.agents/skills` (user)
+   * itself, so oma links nothing here and only retires links it once wrote.
+   */
+  native?: boolean;
 }
+
+/** A vendor whose skill folder has the same path in the project and in HOME. */
+const skillsAt = (
+  path: string,
+  options: Omit<SkillTargetSpec, "projectPath" | "homePath"> = {},
+): SkillTargetSpec => ({ projectPath: path, homePath: path, ...options });
 
 export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
   opencode: SkillTargetSpec;
 } = {
-  antigravity: {
-    projectPath: ".gemini/antigravity-cli/skills",
-    homePath: ".gemini/antigravity-cli/skills",
+  antigravity: skillsAt(".gemini/antigravity-cli/skills", {
     requiresHomeConsent: true,
-  },
-  claude: { projectPath: ".claude/skills", homePath: ".claude/skills" },
-  codex: { projectPath: ".codex/skills", homePath: ".codex/skills" },
-  commandcode: {
-    projectPath: ".commandcode/skills",
-    homePath: ".commandcode/skills",
-    optIn: true,
-  },
+  }),
+  claude: skillsAt(".claude/skills"),
+  codex: skillsAt(".codex/skills"),
+  commandcode: skillsAt(".commandcode/skills", { optIn: true }),
   copilot: { projectPath: ".github/skills", homePath: ".copilot/skills" },
-  cursor: { projectPath: ".cursor/skills", homePath: ".cursor/skills" },
-  hermes: {
-    projectPath: ".hermes/skills/oma",
-    homePath: ".hermes/skills/oma",
-    requiresHomeConsent: true,
-  },
-  kimi: {
-    // Kimi's hooks are global-only (~/.kimi-code/config.toml), so selecting Kimi
-    // always entails a HOME write. Kimi Code natively scans both project
-    // `.agents/skills/` and user `~/.agents/skills/`, so `vendor-capabilities`
-    // marks Kimi `skills.native: true` (retiring legacy OMA symlinks under
-    // `~/.kimi-code/skills/` without creating new ones). (MCP stays
-    // project-scoped — see cli/vendors/kimi/mcp.ts.)
-    projectPath: ".kimi-code/skills",
-    homePath: ".kimi-code/skills",
+  cursor: skillsAt(".cursor/skills"),
+  hermes: skillsAt(".hermes/skills/oma", { requiresHomeConsent: true }),
+  // Kimi's hooks are global-only (~/.kimi-code/config.toml), so selecting it
+  // always entails a HOME write. (MCP stays project-scoped: vendors/kimi/mcp.ts.)
+  kimi: skillsAt(".kimi-code/skills", {
     requiresHomeConsent: true,
     optIn: true,
-  },
-  kiro: { projectPath: ".kiro/skills", homePath: ".kiro/skills", optIn: true },
-  minimax: {
-    // MiniMax Code natively discovers `.agents/skills` (project) and
-    // `~/.agents/skills` (user) alongside `.minimax/skills`, so
-    // `vendor-capabilities` marks it `skills.native: true`: no skill
-    // projection is created (no duplicate trees) and a legacy OMA symlink
-    // under this dir is retired.
-    projectPath: ".minimax/skills",
-    homePath: ".minimax/skills",
-    optIn: true,
-  },
-  opencode: {
-    projectPath: ".opencode/skills",
-    homePath: ".opencode/skills",
-  },
-  qoder: {
-    projectPath: ".qoder/skills",
-    homePath: ".qoder/skills",
-    optIn: true,
-  },
-  qwen: { projectPath: ".qwen/skills", homePath: ".qwen/skills" },
+    native: true,
+  }),
+  kiro: skillsAt(".kiro/skills", { optIn: true }),
+  minimax: skillsAt(".minimax/skills", { optIn: true, native: true }),
+  opencode: skillsAt(".opencode/skills"),
+  qoder: skillsAt(".qoder/skills", { optIn: true, native: true }),
+  qwen: skillsAt(".qwen/skills", { native: true }),
 };

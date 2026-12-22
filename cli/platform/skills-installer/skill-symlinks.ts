@@ -2,7 +2,6 @@ import * as fs from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
-import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
 import type { CliTool } from "../../types/index.js";
 import { createLink } from "../fs-link.js";
 import { readManagedSkills } from "../managed-skill-ownership.js";
@@ -34,7 +33,7 @@ export function createVendorSymlinks(
   for (const cli of cliTools) {
     const label = getVendorDisplayPath(cli);
     const dir = vendorSkillsDir(cli, installRoot);
-    const native = getVendorCapabilities(cli)?.skills.native === true;
+    const native = CLI_SKILLS_DIR[cli].native === true;
     if (
       !canLinkSkills(installRoot, cli, [
         ssotSkillsDir,

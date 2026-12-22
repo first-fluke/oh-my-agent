@@ -6,7 +6,7 @@ import {
   OPENCODE_FAMILY_HOSTS,
   OPENCODE_FAMILY_VENDORS,
 } from "../../constants/opencode-family.js";
-import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
+import { CLI_SKILLS_DIR } from "../../constants/vendors.js";
 import { ensureCoAuthorGuardHook, OMA_HOOKS_DIR } from "../../io/git-hooks.js";
 import { ensureOmaProjectGitignore } from "../../io/gitignore.js";
 import { installVendorAgents } from "../../platform/agent-composer.js";
@@ -402,7 +402,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
         vendorSkillsDir(cli, root),
         "link",
         `${
-          getVendorCapabilities(cli)?.skills.native
+          CLI_SKILLS_DIR[cli].native
             ? "native .agents/skills discovery; remove legacy skill links"
             : `${skills.length} skills`
         }, ${workflows.length} workflows`,
