@@ -27,7 +27,8 @@ sys.path.insert(0, str(HERE.parent))
 from studylib.common import read_json, write_json  # noqa: E402
 from studylib.tasks import TASKS, load_task  # noqa: E402
 
-SAMPLE_PATCH = ("diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n"
+# Names the file S10's induction A is limited to (Amendment 10); the lines themselves do not matter here.
+SAMPLE_PATCH = ("diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n"
                 "@@ -1,1 +1,1 @@\n-a\n+b\n@@ -40,1 +40,1 @@\n-c\n+d\n")
 
 

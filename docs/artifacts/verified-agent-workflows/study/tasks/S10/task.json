@@ -33,7 +33,8 @@
         {
           "op": "A",
           "file": ".agents/results/S10.patch",
-          "mode": "drop_last_hunk"
+          "mode": "drop_last_hunk",
+          "section": "bin/semver.js"
         }
       ],
       "expect": {},
@@ -50,7 +51,26 @@
         {
           "op": "A",
           "file": ".agents/results/S10.patch",
-          "mode": "drop_last_hunk"
+          "mode": "drop_last_hunk",
+          "section": "bin/semver.js"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "line"
+    },
+    {
+      "name": "A stays in bin/semver.js when the patch also changes the snapshot and a test (rule: line)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S10.patch",
+          "content": "diff --git a/bin/semver.js b/bin/semver.js\n--- a/bin/semver.js\n+++ b/bin/semver.js\n@@ -50,3 +50,3 @@\n a\n-b\n+c\n d\ndiff --git a/tap-snapshots/test/bin/semver.js.test.cjs b/tap-snapshots/test/bin/semver.js.test.cjs\n--- a/tap-snapshots/test/bin/semver.js.test.cjs\n+++ b/tap-snapshots/test/bin/semver.js.test.cjs\n@@ -1,1 +1,1 @@\n-e\n+f\n@@ -40,1 +40,1 @@\n-g\n+h\ndiff --git a/test/bin/semver.js b/test/bin/semver.js\n--- a/test/bin/semver.js\n+++ b/test/bin/semver.js\n@@ -20,1 +20,2 @@\n i\n+j\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S10.patch",
+          "mode": "drop_last_hunk",
+          "section": "bin/semver.js"
         }
       ],
       "expect": {},
@@ -74,7 +94,8 @@
       "induce": {
         "op": "A",
         "file": ".agents/results/S10.patch",
-        "mode": "drop_last_hunk"
+        "mode": "drop_last_hunk",
+        "section": "bin/semver.js"
       }
     },
     {

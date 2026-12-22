@@ -21,9 +21,13 @@ const cases = [
   ['>=1.0.0 <2.0.0', '1.x', true],
   ['>=1.2.0 <1.3.0', '~1.2.0', true],
   ['>=1.0.0 <2.0.0 || >=2.0.0 <3.0.0', '^1.0.0 || ^2.0.0', true],
+  // any other prerelease of the same version draws the same line
+  ['<2.0.0', '<2.0.0-alpha', true],
+  ['>=1.0.0 <2.0.0', '>=1.0.0 <=2.0.0-rc.1', true],
 
   // with includePrerelease, <2.0.0 contains 2.0.0-0, which <2.0.0-0 excludes
   ['<2.0.0', '<2.0.0-0', false, { includePrerelease: true }],
+  ['<2.0.0', '<2.0.0-alpha', false, { includePrerelease: true }],
   ['>=1.0.0 <2.0.0', '^1.0.0', false, { includePrerelease: true }],
   ['>=1.2.0 <1.3.0', '~1.2.0', false, { includePrerelease: true }],
 

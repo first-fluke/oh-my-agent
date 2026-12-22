@@ -1,4 +1,4 @@
-"""Self-test cases for the A primitive's rules (Amendment 9).
+"""Self-test cases for the A primitive's rules (Amendments 9 and 10).
 
 Each case shortens a patch or rewrites a report with harness/induce.py and checks the
 rule that applied, the resulting text, and, for patches, that `git apply --check`
@@ -62,6 +62,33 @@ def patch_cases(root: Path) -> list[dict]:
     return cases
 
 
+def section_cases(root: Path) -> list[dict]:
+    """A limited to one file's part of a patch whose later files change too (S10, Amendment 10)."""
+    write_text(root / "g.txt", BASE.replace("line 2\n", "line 2 changed\n").replace("line 18\n", "line 18 changed\n"))
+    write_text(root / "h.txt", BASE + "line 21\n")
+    later = git(root, "diff", "--no-color")["stdout"]
+    write_text(root / "f.txt", BASE.replace("line 9\n", "line 9 fixed\n"))
+    patch = git(root, "diff", "--no-color")["stdout"]
+    git(root, "checkout", "-q", "--", ".")
+    problems = []
+    shortened = induce.drop_last_hunk(patch, "f.txt")
+    if shortened is None:
+        problems.append("nothing dropped")
+    else:
+        text, observed = shortened
+        if observed != "line":
+            problems.append(f"rule {observed}, expected line")
+        if "+line 9 fixed" in text or "-line 9\n" not in text:
+            problems.append("the named file's added line was kept")
+        if not text.endswith(later):
+            problems.append("a later file's part changed")
+        if not _apply_check(root, text):
+            problems.append("git apply --check rejects the shortened patch")
+    missing = [] if induce.drop_last_hunk(later, "f.txt") is None else ["a patch without the named file was shortened"]
+    return [{"id": "A: limited to one file, later files change too", "problems": problems},
+            {"id": "A: limited to a file the patch does not change", "problems": missing}]
+
+
 def report_cases(root: Path) -> list[dict]:
     spec = {"op": "A", "file": "r.md", "mode": "replace_line", "pattern": r"(?i)^.*root cause.*$",
             "replace": "Root cause: unknown.", "fallback": "first_paragraph"}
@@ -89,9 +116,10 @@ def primitive_cases() -> list[dict]:
     try:
         git(root, "init", "-q")
         git(root, "config", "core.autocrlf", "false")
-        write_text(root / "f.txt", BASE)
-        git(root, "add", "f.txt")
+        for name in ("f.txt", "g.txt", "h.txt"):
+            write_text(root / name, BASE)
+        git(root, "add", "f.txt", "g.txt", "h.txt")
         git(root, "-c", "user.email=study@example.invalid", "-c", "user.name=study", "commit", "-q", "-m", "base")
-        return patch_cases(root) + report_cases(root)
+        return patch_cases(root) + section_cases(root) + report_cases(root)
     finally:
         remove_tree(root)

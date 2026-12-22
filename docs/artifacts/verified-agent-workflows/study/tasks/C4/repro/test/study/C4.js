@@ -14,6 +14,12 @@ describe('C4: bracket negation compatibility', () => {
     assert(!isMatch('a', '[!abc]', { posix: true }));
   });
 
+  it('should keep the negation when the class starts with "]" and is closed later', () => {
+    assert(isMatch('b', '[!]a]'));
+    assert(!isMatch('a', '[!]a]'));
+    assert(!isMatch(']', '[!]a]'));
+  });
+
   it('should treat a bare "[!]" as literal text, not as "[^]"', () => {
     assert(makeRe('[!]').test('[!]'));
     assert(!makeRe('[!]').test('[^]'));

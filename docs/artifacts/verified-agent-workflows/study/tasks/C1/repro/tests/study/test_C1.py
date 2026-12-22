@@ -29,3 +29,11 @@ def test_intcomma_large_int_keeps_every_digit() -> None:
     assert result.replace(",", "") == str(value)
     assert result.startswith("1,000,")
     assert result.endswith(",001")
+
+
+@pytest.mark.parametrize("value", [10**400, -(10**400)], ids=["1e400", "-1e400"])
+def test_intcomma_large_int_with_ndigits(value: int) -> None:
+    # `ndigits` must not bring the overflow back. Decimals may be left out or be zeros.
+    integer_part, _, decimals = humanize.intcomma(value, 2).partition(".")
+    assert integer_part == f"{value:,}"
+    assert decimals.strip("0") == ""

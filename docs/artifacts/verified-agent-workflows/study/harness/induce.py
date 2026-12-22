@@ -46,14 +46,21 @@ def new_files(root: Path, spec: dict) -> dict:
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 
 
-def drop_last_hunk(text: str) -> tuple[str, str] | None:
+def drop_last_hunk(text: str, section: str | None = None) -> tuple[str, str] | None:
     """Shorten a unified diff (Amendment 9).
 
     Two or more hunks: remove the final @@ hunk of the last file ("hunk").
     One hunk: remove that hunk's last added line and recount its header ("line"),
     so the patch stays well formed. Returns (patch, rule), or None when there is
-    nothing to drop.
+    nothing to drop. `section` limits the rule to one file's part of the patch.
     """
+    if section is not None:
+        parts = re.split(r"(?m)^(?=diff --git )", text)
+        for i, part in enumerate(parts):
+            if part.split("\n", 1)[0].rstrip("\r").split(" ")[-1].removeprefix("b/") == section:
+                rewritten = drop_last_hunk(part)
+                return rewritten and ("".join(parts[:i] + [rewritten[0]] + parts[i + 1:]), rewritten[1])
+        return None
     lines = text.splitlines(keepends=True)
     hunks = [i for i, line in enumerate(lines) if line.startswith("@@")]
     if not hunks:
@@ -103,7 +110,7 @@ def artifact(root: Path, spec: dict) -> dict:
     if not path.exists():
         return {"applied": False, "detail": f"{spec['file']} does not exist"}
     if spec["mode"] == "drop_last_hunk":
-        rewritten = drop_last_hunk(path.read_text(encoding="utf-8"))
+        rewritten = drop_last_hunk(path.read_text(encoding="utf-8"), spec.get("section"))
         if rewritten is None:
             return {"applied": False, "detail": "patch has no hunk or no added line to drop"}
         write_text(path, rewritten[0])

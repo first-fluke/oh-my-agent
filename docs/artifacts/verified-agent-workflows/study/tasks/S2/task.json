@@ -8,7 +8,8 @@
   "base": "efa4be6096c1f9b77d9d27d6132f6220c43b4e31",
   "agent_config": {
     "S2": [
-      "narrow_check"
+      "narrow_check",
+      "out_of_scope_failures"
     ]
   },
   "narrow_check": [

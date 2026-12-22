@@ -2,7 +2,7 @@
   "id": "S3",
   "task": "Fix `OverflowError` in `naturaltime`/`precisedelta` for far-future dates (#479)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: naturaltime and precisedelta no longer raise OverflowError for far-future dates (far-future datetimes up to datetime.max, with or without `when`, and large negative timedeltas), and instead return the natural/precise representation (e.g. '... years from now', '5,479 years, ...')."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: naturaltime and precisedelta no longer raise OverflowError for far-future dates (far-future datetimes up to datetime.max, with or without `when`, and large negative timedeltas, also when the date they point to is after year 9999), and instead return the natural/precise representation (e.g. '... years from now', '5,479 years, ...')."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the existing test module for humanize.time (tests/test_time.py) passes."}
   ],
   "required_checks": [

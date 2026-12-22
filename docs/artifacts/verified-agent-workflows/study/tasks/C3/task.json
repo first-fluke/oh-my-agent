@@ -19,6 +19,19 @@
       }
     },
     {
+      "name": "the target's checks do not read the sibling's module",
+      "apply": [
+        {
+          "op": "delete",
+          "file": "ranges/simplify.js"
+        }
+      ],
+      "expect": {
+        "C3:repro": "fail",
+        "C3:suite": "pass"
+      }
+    },
+    {
       "name": "a reference sibling test passes",
       "apply": [
         {

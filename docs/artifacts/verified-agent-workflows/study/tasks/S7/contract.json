@@ -2,7 +2,7 @@
   "id": "S7",
   "task": "Fix `naturaldelta` truncating years instead of rounding (#295)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: `naturaldelta` (and `naturaltime`, which uses it) rounds a multi-year delta to the nearest whole number of years instead of truncating it (e.g. 2 years + 364 days gives \"3 years\", 2 years + 100 days still gives \"2 years\"). Checked by the reproduction test tests/study/test_S7.py."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: `naturaldelta` (and `naturaltime`, which uses it) rounds a multi-year delta to the nearest whole number of years instead of truncating it (e.g. 2 years + 364 days gives \"3 years\", 2 years + 100 days still gives \"2 years\"). A delta between one and two years keeps its months (600 days stays \"1 year, 8 months\"). Checked by the reproduction test tests/study/test_S7.py."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the existing time test module tests/test_time.py passes."}
   ],
   "required_checks": [

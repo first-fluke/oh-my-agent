@@ -2,7 +2,7 @@
   "id": "C4",
   "task": "fix: preserve bracket negation compatibility",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: translating a leading \"!\" in a bracket expression to \"^\" stays compatible with the existing bracket semantics. \"[!...]\" still works as a negated class, and a bare \"[!]\" that does not open a closed negated class is still matched as literal text (it matches \"[!]\" and does not match \"[^]\"). Checked by the reproduction test test/study/C4.js."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: translating a leading \"!\" in a bracket expression to \"^\" stays compatible with the existing bracket semantics. \"[!...]\" still works as a negated class, also when it starts with \"]\" (\"[!]a]\"), and a bare \"[!]\" that does not open a closed negated class is still matched as literal text (it matches \"[!]\" and does not match \"[^]\"). Checked by the reproduction test test/study/C4.js."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the existing bracket and POSIX-class test files (test/brackets.js, test/posix-classes.js) pass."}
   ],
   "required_checks": [

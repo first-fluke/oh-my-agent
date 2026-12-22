@@ -46,3 +46,10 @@ def test_precisedelta_far_future_timedelta_minimum_unit_years() -> None:
     delta = dt.timedelta(days=-2_000_000)
     result = humanize.precisedelta(delta, minimum_unit="years")
     assert re.fullmatch(r"5,?479\.\d+ years", result), result
+
+
+def test_far_future_delta_that_ends_after_year_9999() -> None:
+    # 2020 to 9999, counted from today, ends after the last date datetime can hold.
+    delta = WHEN - dt.datetime(9999, 12, 31)
+    assert humanize.naturaltime(delta) == f"{humanize.naturaldelta(delta)} from now"
+    assert humanize.precisedelta(delta).startswith("7,985 years, 3 months")

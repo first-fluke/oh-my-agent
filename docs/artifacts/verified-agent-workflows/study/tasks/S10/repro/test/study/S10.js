@@ -52,3 +52,10 @@ t.test('loose-only versions are still rejected without --loose', async t => {
   t.equal(r2.code, 1)
   t.equal(r2.out, '')
 })
+
+t.test('a loose-only version is kept next to a strictly valid one', async t => {
+  // test/bin/semver.js runs the same arguments; its snapshot records the old output.
+  const r = await run(['1.2.3foo', '1.2.3-bar', '-l'])
+  t.equal(r.code, 0)
+  t.equal(r.out, '1.2.3-bar\n1.2.3-foo\n')
+})

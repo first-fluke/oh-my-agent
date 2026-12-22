@@ -2,7 +2,7 @@
   "id": "C1",
   "task": "Fix intcomma overflow for large Python integers (#392)",
   "acceptance_criteria": [
-    {"id": "AC1", "description": "The behaviour described in the task statement holds: humanize.intcomma formats Python integers too large to convert to float (e.g. 10**400, -(10**400)) exactly with thousands separators, instead of raising OverflowError."},
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: humanize.intcomma formats Python integers too large to convert to float (e.g. 10**400, -(10**400)) exactly with thousands separators, instead of raising OverflowError, with and without `ndigits` (decimals, if shown, are zeros)."},
     {"id": "AC2", "description": "Existing behaviour is preserved: the existing number module tests (tests/test_number.py) still pass."}
   ],
   "required_checks": [

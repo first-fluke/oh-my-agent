@@ -46,3 +46,8 @@ def test_naturaltime_rounds_years() -> None:
     now = dt.datetime(2020, 1, 1)
     when = now - dt.timedelta(days=365 * 2 + 350)
     assert humanize.naturaltime(when, when=now) == "3 years ago"
+
+
+def test_naturaldelta_keeps_months_between_one_and_two_years() -> None:
+    # 600 days is 1.64 years, but the months are shown, so no year is truncated here.
+    assert humanize.naturaldelta(dt.timedelta(days=600)) == "1 year, 8 months"
