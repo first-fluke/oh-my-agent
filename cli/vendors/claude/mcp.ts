@@ -1,11 +1,11 @@
 import { serenaTransportMode } from "../../utils/config.js";
 import { isRecord } from "../../utils/type-guards.js";
 import {
-  hasPinnedLocalSerenaBridge,
   hasSerenaDashboardOpenDisabled,
   hasStaleSerenaTransport,
   isBridgeSerenaEntry,
   isLegacyUvxSerena,
+  isSerenaLauncherEntry,
   omaSerenaContext,
   type SerenaMcpEntry,
   serenaMcpEntry,
@@ -104,8 +104,8 @@ export function needsClaudeMcpUpdate(
  * Merge the managed serena entry and any missing SSOT servers into `.mcp.json`.
  * Existing user customizations are preserved: a server already present in
  * `.mcp.json` is never overwritten (only genuinely missing SSOT servers are
- * added). Serena is reset to the recommended transport; repairing a pinned
- * local bridge keeps the existing server options.
+ * added). Serena is reset to the recommended transport; an oma launcher keeps
+ * its other options.
  */
 export function applyClaudeMcp(
   raw: unknown,
@@ -120,7 +120,7 @@ export function applyClaudeMcp(
   }
   const currentSerena = currentMcp.serena as ClaudeMcpServer | undefined;
   const recommended = RECOMMENDED_CLAUDE_MCP.serena;
-  merged.serena = hasPinnedLocalSerenaBridge(currentSerena)
+  merged.serena = isSerenaLauncherEntry(currentSerena)
     ? {
         ...recommended,
         ...currentSerena,

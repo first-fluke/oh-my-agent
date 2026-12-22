@@ -5,14 +5,13 @@ import {
   setInstallContext,
 } from "../platform/install-context.js";
 import {
-  hasSerenaNoMemories,
   hasStaleSerenaTransport,
   omaSerenaContext,
+  refreshSerenaEntry,
   serenaDaemonMcpArgs,
   serenaMcpEntry,
   serenaStartMcpArgs,
   withSerenaContext,
-  withSerenaNoMemories,
   withSerenaProjectFromCwd,
   withSerenaRepl,
 } from "./serena.js";
@@ -137,39 +136,41 @@ describe("omaSerenaContext", () => {
   });
 });
 
-describe("withSerenaNoMemories", () => {
-  it("adds the built-in mode once to direct Serena entries", () => {
-    const entry = {
-      command: "serena",
-      args: ["start-mcp-server", "--context", "ide"],
-    };
-    const migrated = withSerenaNoMemories(entry);
+describe("refreshSerenaEntry", () => {
+  const bridge = { command: "oma", args: ["bridge", "--context", "oma"] };
+  const old = ["start-mcp-server", "--context", "ide", "--project", "."];
 
-    expect(migrated.args.slice(-2)).toEqual(["--add-mode", "no-memories"]);
-    expect(hasSerenaNoMemories(migrated)).toBe(true);
-    expect(withSerenaNoMemories(migrated)).toBe(migrated);
-  });
-
-  it("marks direct entries without the mode as stale", () => {
-    const stale = {
-      command: "serena",
-      args: ["start-mcp-server", "--context", "ide"],
-    };
-    expect(hasStaleSerenaTransport(stale, "stdio")).toBe(true);
+  it("replaces an old launcher and keeps every other key", () => {
+    const rest = { env: { MINE: "1" }, timeout: 5 };
     expect(
-      hasStaleSerenaTransport(
-        withSerenaRepl(withSerenaContext(withSerenaNoMemories(stale), "ide")),
-        "stdio",
+      refreshSerenaEntry(
+        { command: "serena", args: old, ...rest },
+        bridge,
+        "bridge",
       ),
-    ).toBe(false);
+    ).toEqual({ ...bridge, ...rest });
   });
 
-  it("does not append Serena-only flags to bridge entries", () => {
-    const entry = {
-      command: "oma",
-      args: ["bridge", "--context", "ide"],
-    };
-    expect(withSerenaNoMemories(entry)).toBe(entry);
+  it("replaces an argv kept in `command`", () => {
+    expect(
+      refreshSerenaEntry(
+        { type: "local", command: ["serena", ...old], enabled: false },
+        { type: "local", command: ["oma", ...bridge.args], enabled: true },
+        "bridge",
+      ),
+    ).toEqual({
+      type: "local",
+      command: ["oma", ...bridge.args],
+      enabled: false,
+    });
+  });
+
+  it.each([
+    { command: "/opt/custom/serena-wrapper", args: ["--listen", "9000"] },
+    { url: "https://serena.example.com/mcp" },
+    bridge,
+  ])("returns %o itself", (entry) => {
+    expect(refreshSerenaEntry(entry, bridge, "bridge")).toBe(entry);
   });
 });
 

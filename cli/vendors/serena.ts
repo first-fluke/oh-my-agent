@@ -355,6 +355,7 @@ export function hasStaleSerenaTransport(
 ): boolean {
   if (!isSerenaLauncherEntry(server)) return false;
   if ((mode === "bridge") !== isBridgeSerenaEntry(server)) return true;
+  if (isLegacyUvxSerena(server)) return true;
   if (hasPinnedLocalSerenaBridge(server)) return true;
   if (!hasOmaSerenaContext(server)) return true;
   if (mode === "stdio") {
@@ -385,6 +386,29 @@ export function hasStaleSerenaTransport(
   // Those are machine-specific (and committed, for Claude's .mcp.json), so any
   // bridge entry not invoking the bare `oma` binary is due for a rewrite.
   return isBridgeSerenaEntry(server) && server?.command !== "oma";
+}
+
+/**
+ * Replace a launcher oma wrote in an earlier release with `current`, the one
+ * it writes now. Every other key (env, timeouts, `enabled`) stays. Returns
+ * `entry` itself when there is nothing to change or the launcher is not oma's.
+ */
+export function refreshSerenaEntry(
+  entry: Record<string, unknown>,
+  current: Record<string, unknown>,
+  mode: "bridge" | "stdio",
+): Record<string, unknown> {
+  // The opencode family keeps the whole argv in `command`.
+  const argv: unknown = entry.command;
+  const launcher = Array.isArray(argv)
+    ? { command: argv[0], args: argv.slice(1) }
+    : entry;
+  if (!hasStaleSerenaTransport(launcher, mode)) return withSerenaRepl(entry);
+  return {
+    ...entry,
+    command: current.command,
+    ...(current.args === undefined ? {} : { args: current.args }),
+  };
 }
 
 function serenaContext(
@@ -433,18 +457,6 @@ export function hasSerenaNoMemories(
       (arg === "--add-mode" || arg === "--mode") &&
       args[index + 1] === "no-memories",
   );
-}
-
-/** Restrict direct Serena launches to code intelligence only. */
-export function withSerenaNoMemories<T extends SerenaMcpServerLike>(
-  server: T,
-): T {
-  if (server.command !== "serena" || !Array.isArray(server.args)) return server;
-  if (hasSerenaNoMemories(server)) return server;
-  return {
-    ...server,
-    args: [...server.args, ...SERENA_NO_MEMORY_MODE_ARGS],
-  } as T;
 }
 
 export function withSerenaDashboardOpenDisabled<T extends SerenaMcpServerLike>(

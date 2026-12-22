@@ -12,15 +12,16 @@ import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import { browserMcpTargets } from "../vendors/browser-mcp-targets.js";
+import { serenaStartMcpArgs } from "../vendors/serena.js";
 import { syncProviderMcp } from "./provider-mcp.js";
 import { mergeRulesIndexForVendor } from "./rules.js";
 
 let root: string;
 let home: string;
-function select(value: string) {
+function select(value: string, serenaMode = "bridge") {
   writeFileSync(
     join(root, ".agents/oma-config.yaml"),
-    `language: en\nmodel_preset: codex\nproviders:\n  code_intelligence: ${value}\n`,
+    `language: en\nmodel_preset: codex\nproviders:\n  code_intelligence: ${value}\nserena:\n  mode: ${serenaMode}\n`,
   );
 }
 function write(path: string, value: unknown) {
@@ -159,7 +160,7 @@ describe("native provider MCP projection", () => {
         : { command: "serena", args: launch, type: "local", env };
     const other = { command: "custom" };
     const original = { [group]: { serena: entry(args), other } };
-    select("serena");
+    select("serena", "stdio");
     write(path, original);
 
     expect(syncProviderMcp(root, [vendor], { home, prepare: true })).toEqual(
@@ -171,7 +172,7 @@ describe("native provider MCP projection", () => {
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(original);
     expect(syncProviderMcp(root, [vendor], { home })).toEqual([path]);
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      [group]: { serena: entry([...args, "--agent-interface", "repl"]), other },
+      [group]: { serena: entry(serenaStartMcpArgs("ide")), other },
     });
     expect(syncProviderMcp(root, [vendor], { home })).toEqual([]);
   });
@@ -188,14 +189,14 @@ describe("native provider MCP projection", () => {
     write(path, { mcp: { serena } });
     select("gortex");
     syncProviderMcp(root, ["opencode"], { home });
-    select("serena");
+    select("serena", "stdio");
     syncProviderMcp(root, ["opencode"], { home });
 
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
       mcp: {
         serena: {
           ...serena,
-          command: [...command.slice(0, -1), "--agent-interface", "repl"],
+          command: ["serena", ...serenaStartMcpArgs("ide")],
         },
       },
     });

@@ -15,10 +15,27 @@ import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
+  type BrowserMcpTarget,
   piAgentDir,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
-import { serenaMcpEntry, withSerenaRepl } from "../vendors/serena.js";
+import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
+
+/** A stdio server in the form this host's config file uses. */
+function nativeEntry(
+  target: BrowserMcpTarget,
+  server: { command: string; args: string[] },
+): Record<string, unknown> {
+  if (target.entry === "opencode")
+    return {
+      type: "local",
+      command: [server.command, ...server.args],
+      enabled: true,
+    };
+  if (target.entry === "copilot")
+    return { type: "local", ...server, tools: ["*"] };
+  return target.entry === "stdio" ? { type: "stdio", ...server } : server;
+}
 
 /** Only native projections are changed. The shipped .agents/mcp.json stays the default template. */
 export function syncProviderMcp(
@@ -37,6 +54,7 @@ export function syncProviderMcp(
   const state: unknown = JSON.parse(original);
   if (!isRecord(state))
     throw new Error(`Invalid provider MCP state: ${statePath}`);
+  const mode = serenaTransportMode(root);
   const changes: { path: string; content: string }[] = [];
   for (const target of reconciliationMcpTargets(root, vendors, options)) {
     if (target.path === join(root, ".agents", "mcp.json") || target.removeOnly)
@@ -49,6 +67,7 @@ export function syncProviderMcp(
       throw new Error(`Invalid provider MCP backup for ${target.path}`);
     const serenaKey = [...target.keys, "serena"];
     const gortexKey = [...target.keys, "gortex"];
+    const serena = nativeEntry(target, serenaMcpEntry("ide", mode));
     let doc: ReturnType<typeof browserMcpDocument>;
     let current: unknown;
     try {
@@ -60,10 +79,10 @@ export function syncProviderMcp(
     }
     if (refreshExisting) {
       if (!isRecord(current)) continue;
-      const updated = withSerenaRepl(current);
+      const updated = refreshSerenaEntry(current, serena, mode);
       if (updated === current) continue;
-      const key = Array.isArray(current.command) ? "command" : "args";
-      doc.set([...serenaKey, key], updated[key]);
+      for (const key of Object.keys(updated))
+        doc.set([...serenaKey, key], updated[key]);
     } else if (selected === "gortex") {
       if (target.cleanupOnly && saved === undefined && current === undefined)
         continue;
@@ -72,50 +91,20 @@ export function syncProviderMcp(
           serena: current,
           gortex: doc.get(gortexKey),
         };
-      const server = { command: "gortex", args: ["mcp", "--tools", "compact"] };
-      const entry =
-        target.entry === "opencode"
-          ? {
-              type: "local",
-              command: [server.command, ...server.args],
-              enabled: true,
-            }
-          : target.entry === "copilot"
-            ? { type: "local", ...server, tools: ["*"] }
-            : target.entry === "stdio"
-              ? { type: "stdio", ...server }
-              : server;
+      const entry = nativeEntry(target, {
+        command: "gortex",
+        args: ["mcp", "--tools", "compact"],
+      });
       doc.set(serenaKey, undefined);
       if (!target.cleanupOnly) doc.set(gortexKey, doc.get(gortexKey) ?? entry);
     } else {
-      const context =
-        target.format === "toml" && target.path.includes(".codex")
-          ? "codex"
-          : target.path.includes("antigravity") ||
-              target.path.endsWith("mcp_config.json")
-            ? "antigravity"
-            : target.path.endsWith(".mcp.json") ||
-                target.path.endsWith(".claude.json")
-              ? "claude-code"
-              : "ide";
-      const server = serenaMcpEntry(context, serenaTransportMode(root));
-      const fallback =
-        target.entry === "opencode"
-          ? {
-              type: "local",
-              command: [server.command, ...server.args],
-              enabled: true,
-            }
-          : target.entry === "copilot"
-            ? { type: "local", ...server, tools: ["*"] }
-            : target.entry === "stdio"
-              ? { type: "stdio", ...server }
-              : server;
       const restored =
-        (isRecord(saved) ? saved.serena : undefined) ?? current ?? fallback;
+        (isRecord(saved) ? saved.serena : undefined) ?? current ?? serena;
       doc.set(
         serenaKey,
-        isRecord(restored) ? withSerenaRepl(restored) : restored,
+        isRecord(restored)
+          ? refreshSerenaEntry(restored, serena, mode)
+          : restored,
       );
       doc.set(gortexKey, isRecord(saved) ? saved.gortex : undefined);
       delete state[target.path];

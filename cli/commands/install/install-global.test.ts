@@ -255,14 +255,9 @@ import {
   setInstallContext,
 } from "../../platform/install-context.js";
 import { INSTALL_PRESETS } from "../../platform/install-presets.js";
-import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import { install } from "../install/run.js";
 import { link } from "../link/run.js";
 import { registerDefaultInstallAction, registerInstall } from "./command.js";
-
-vi.mock("../../platform/provider-mcp.js", () => ({
-  syncProviderMcp: vi.fn(() => []),
-}));
 
 describe("install --global: _install.json schema and meta", () => {
   let tmpDir: string;
@@ -654,14 +649,6 @@ describe("install --global: _install.json schema and meta", () => {
     expect(memoryState.ensureAgentMemory).not.toHaveBeenCalled();
     // Global root is $HOME, not a codebase: never tracked in Gortex either.
     expect(gortexState.ensureGortexProject).not.toHaveBeenCalled();
-    expect(syncProviderMcp).toHaveBeenCalledWith(tmpDir, expect.any(Array), {
-      global: true,
-    });
-    expect(
-      vi.mocked(syncProviderMcp).mock.invocationCallOrder[0],
-    ).toBeGreaterThan(
-      miscState.runMigrations.mock.invocationCallOrder.at(-1) ?? 0,
-    );
   });
 
   it("stamps mode='project', never 'global', when the install context is project mode", async () => {

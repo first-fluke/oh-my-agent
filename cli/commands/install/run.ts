@@ -35,7 +35,6 @@ import {
   readVersionInstallMode,
   saveLocalVersion,
 } from "../../platform/manifest.js";
-import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -465,12 +464,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
         }
 
         const postInstallMigrations = runMigrations(installRoot, { vendors });
-        // Legacy migrations may refresh Serena after link(); retain the chosen provider.
-        if (providerSelection.providers.code_intelligence === "gortex") {
-          syncProviderMcp(installRoot, configuredVendors, {
-            global: getInstallMode() === "global",
-          });
-        }
         if (postInstallMigrations.length > 0) {
           p.note(
             postInstallMigrations
