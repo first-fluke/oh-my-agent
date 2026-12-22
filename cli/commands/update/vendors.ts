@@ -18,7 +18,9 @@ const VENDOR_ROOTS: Record<CliVendor, string[]> = {
   claude: [".claude"],
   codex: [".codex"],
   commandcode: [".commandcode"],
-  copilot: [".github"],
+  // GitHub keeps workflows and templates in `.github` too, so only oma's own
+  // hook file counts.
+  copilot: [".github/hooks/oma.json"],
   cursor: [".cursor"],
   grok: [".grok"],
   hermes: [".hermes"],
