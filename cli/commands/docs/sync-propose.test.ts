@@ -1,7 +1,7 @@
 /**
  * sync-propose.test.ts
  *
- * Tests for proposeSyncPatches and getExcludedFiles in sync-propose.ts.
+ * Tests for proposeSyncPatches in sync-propose.ts.
  * All external I/O is mocked: no real git, no real fs, no LLM (the CLI
  * does not call any LLM — patch synthesis is the host LLM's job per the
  * SKILL.md contract).
@@ -36,7 +36,7 @@ vi.mock("../../io/gitignore.js", () => ({
 }));
 
 import type { DocRefsIndex } from "../../types/docs.js";
-import { getExcludedFiles, proposeSyncPatches } from "./sync-propose.js";
+import { proposeSyncPatches } from "./sync-propose.js";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -303,129 +303,28 @@ describe("proposeSyncPatches - secret redaction (file exclusion by pattern)", ()
         },
       ]);
 
-      await proposeSyncPatches({
+      const [proposal] = await proposeSyncPatches({
         repoRoot: REPO_ROOT,
         diffRange: "HEAD~1..HEAD",
         index,
       });
 
-      // git diff should never be called for the secret file
-      const diffCallsForSecret = mockExecFileSync.mock.calls.filter(
-        (call: unknown[]) =>
-          typeof call[0] === "string" &&
-          call[0].includes("git diff") &&
-          call[0].includes(secretFile) &&
-          call[0].includes(" -- "),
-      );
-      expect(diffCallsForSecret).toHaveLength(0);
+      expect(proposal?.changedFiles).toEqual(["cli/commands/docs/extract.ts"]);
     });
   }
-});
 
-// ---------------------------------------------------------------------------
-// getExcludedFiles - pattern-based exclusion
-// ---------------------------------------------------------------------------
-
-describe("getExcludedFiles - pattern-based exclusion", () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("returns .env file as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles([".env", "src/auth.ts"], REPO_ROOT);
-    expect(excluded).toContain(".env");
-    expect(excluded).not.toContain("src/auth.ts");
-  });
-
-  it("returns .env.production as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(
-      [".env.production", "cli/io/llm.ts"],
-      REPO_ROOT,
-    );
-    expect(excluded).toContain(".env.production");
-    expect(excluded).not.toContain("cli/io/llm.ts");
-  });
-
-  it("returns *.pem files as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(["private.pem", "cert.pem"], REPO_ROOT);
-    expect(excluded).toContain("private.pem");
-    expect(excluded).toContain("cert.pem");
-  });
-
-  it("returns *.key files as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(["secret.key", "api.key"], REPO_ROOT);
-    expect(excluded).toContain("secret.key");
-    expect(excluded).toContain("api.key");
-  });
-
-  it("returns id_rsa as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(["id_rsa"], REPO_ROOT);
-    expect(excluded).toContain("id_rsa");
-  });
-
-  it("returns id_rsa* variants as excluded", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(
-      ["id_rsa.pub", "id_rsa_backup"],
-      REPO_ROOT,
-    );
-    expect(excluded).toContain("id_rsa.pub");
-    expect(excluded).toContain("id_rsa_backup");
-  });
-
-  it("returns empty array for normal files", () => {
-    mockExecFileSync.mockImplementation(() => {
-      throw new Error("not ignored");
-    });
-    const excluded = getExcludedFiles(
-      ["cli/commands/docs/extract.ts", "README.md"],
-      REPO_ROOT,
-    );
-    expect(excluded).toHaveLength(0);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Secret redaction - gitignored exclusion
-// ---------------------------------------------------------------------------
-
-describe("getExcludedFiles - gitignored exclusion", () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("excludes files reported as gitignored", () => {
+  it("excludes gitignored files", async () => {
+    setupDefaultGitMocks(["ignored-file.ts", "normal-file.ts"]);
     mockIsPathGitIgnored.mockImplementation(
-      (filePath: string) => filePath === "ignored-file.ts",
+      (file: string) => file === "ignored-file.ts",
     );
-    const excluded = getExcludedFiles(
-      ["ignored-file.ts", "normal-file.ts"],
-      REPO_ROOT,
-    );
-    expect(excluded).toContain("ignored-file.ts");
-    expect(excluded).not.toContain("normal-file.ts");
-  });
 
-  it("does not exclude files reported as not gitignored", () => {
-    mockIsPathGitIgnored.mockReturnValue(false);
-    const excluded = getExcludedFiles(["normal-file.ts"], REPO_ROOT);
-    expect(excluded).toHaveLength(0);
+    const [proposal] = await proposeSyncPatches({
+      repoRoot: REPO_ROOT,
+      diffRange: "HEAD~1..HEAD",
+      index: makeIndex("README.md", ["ignored-file.ts", "normal-file.ts"]),
+    });
+
+    expect(proposal?.changedFiles).toEqual(["normal-file.ts"]);
   });
 });

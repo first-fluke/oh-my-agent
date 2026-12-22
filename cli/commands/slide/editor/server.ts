@@ -46,15 +46,13 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import color from "picocolors";
 import { injectWindowToken } from "../../../utils/loopback-http.js";
-import { isLocalUrl } from "../font-hosts.js";
-import { awaitFontsReady } from "../validate/puppeteer.js";
+import { openLocalPage, withBrowser } from "../browser.js";
 import { resolveWorkspace, type SlideMeta } from "../workspace.js";
 import type { BBox } from "./dispatch.js";
 import { assertSafeSlideFile, dispatchEdit } from "./dispatch.js";
 import { readJsonBody, sendJson, sendText } from "./server/http-helpers.js";
 import { withSlideLock } from "./server/locks.js";
 import { BIND_HOST, DEFAULT_PORT, probeFreePort } from "./server/ports.js";
-import { findChrome, loadPuppeteer } from "./server/puppeteer.js";
 import {
   checkEditorRequest,
   createEditorToken,
@@ -127,50 +125,12 @@ export async function captureAnnotatedScreenshot(
   slidePath: string,
   bbox: BBox,
 ): Promise<string> {
-  const puppeteer = await loadPuppeteer();
-  if (!puppeteer) {
-    throw new Error(
-      "puppeteer-core not available. Run: bun add puppeteer-core",
-    );
-  }
-  const chromePath = await findChrome();
-  if (!chromePath) {
-    throw new Error("Chrome not found. Install Chrome or set OMA_CHROME_PATH.");
-  }
-
-  const browser = await puppeteer.launch({
-    executablePath: chromePath,
-    headless: "new",
-    args: [
-      "--disable-dev-shm-usage",
-      "--no-sandbox",
-      "--disable-setuid-sandbox",
-    ],
-  });
-
-  const page = await browser.newPage();
-  try {
-    await page.setViewport({
+  return withBrowser(async (browser) => {
+    const { page } = await openLocalPage(browser, slidePath, {
       width: FRAME_W,
       height: FRAME_H,
       deviceScaleFactor: 1,
     });
-
-    await page.setRequestInterception(true);
-    page.on("request", (req) => {
-      const url = req.url();
-      if (isLocalUrl(url)) {
-        req.continue().catch(() => {});
-      } else {
-        req.abort().catch(() => {});
-      }
-    });
-
-    const fileUrl = `file://${slidePath.replace(/\\/g, "/")}`;
-    await page.goto(fileUrl, { waitUntil: "networkidle0", timeout: 30_000 });
-
-    // Wait for fonts
-    await awaitFontsReady(page, 10_000);
 
     // Annotate bbox by injecting a red overlay rectangle via DOM.
     // Built as an interpolated string so the cli tsconfig (no "dom" lib)
@@ -210,10 +170,7 @@ export async function captureAnnotatedScreenshot(
     });
 
     return `data:image/png;base64,${base64}`;
-  } finally {
-    await page.close().catch(() => {});
-    await browser.close().catch(() => {});
-  }
+  });
 }
 
 // ─── Server ───────────────────────────────────────────────────────────────────
@@ -517,14 +474,7 @@ export function startSlideEditServer(
 // ─── Main entry ───────────────────────────────────────────────────────────────
 
 export async function runSlideEdit(opts: RunSlideEditOptions): Promise<number> {
-  // Resolve workspace
-  let ws: ReturnType<typeof resolveWorkspace>;
-  try {
-    ws = resolveWorkspace(opts.dir);
-  } catch (err) {
-    console.error(color.red((err as Error).message));
-    return 4;
-  }
+  const ws = resolveWorkspace(opts.dir);
 
   // Resolve port
   const requestedPort = opts.port ?? 0;

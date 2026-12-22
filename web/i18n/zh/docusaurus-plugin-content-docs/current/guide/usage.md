@@ -350,12 +350,12 @@ oma stats get
 2. 从 `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md` 注入供应商专用执行协议
 3. 使用 SKILL.md 核心规则、执行协议和任务相关资源组合智能体提示
 4. 将智能体作为独立 CLI 进程启动
-5. 在 `.agents/state/agent-runs/` 下记录结构化回执，并注入声明路径
+5. 在 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下记录结构化回执，并注入声明路径
 6. 智能体写入结构化声明，人类可读的进度和结果 Markdown 文件作为补充
 
 ### 项目记忆存储 {#project-memory-store}
 
-智能体通过 `.agents/state/memories/` 中的持久化文件协调（旧项目回退到旧版 `.serena/memories/` 路径）。该目录保存会话摘要、任务板、进度、经验教训与实验记录。人类可读的 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 报告存放在 `.agents/results/` 中。`.agents/state/agent-runs/` 下的结构化回执和声明仍是 CLI 启动的权威记录，冻结的执行计划则保存在 `.agents/state/agent-plans/`。智能体使用原生文件工具读写这些文件，工具映射可在 `.agents/mcp.json → memoryConfig.tools` 中配置。
+智能体通过 `.agents/state/memories/` 中的持久化文件协调（旧项目回退到旧版 `.serena/memories/` 路径）。该目录保存会话摘要、任务板、进度、经验教训与实验记录。人类可读的 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 报告存放在 `.agents/results/` 中。`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 下的结构化回执和声明仍是 CLI 启动的权威记录，冻结的执行计划则保存在 `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`。智能体使用原生文件工具读写这些文件，工具映射可在 `.agents/mcp.json → memoryConfig.tools` 中配置。
 
 ### 文档与报告 {#documents-and-reports}
 

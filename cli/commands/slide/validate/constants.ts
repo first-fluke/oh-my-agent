@@ -19,7 +19,3 @@ export const PX_TO_PT = 0.75;
  * generated body text to ≥28px.
  */
 export const MIN_FONT_SIZE_PX = 18;
-/** Timeout for document.fonts.ready await inside page.evaluate (ms). */
-export const FONTS_READY_TIMEOUT_MS = 10_000;
-/** Timeout for page navigation (ms). */
-export const PAGE_LOAD_TIMEOUT_MS = 30_000;

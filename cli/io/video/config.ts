@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { AGENTS_RESULTS_DIR } from "../../constants/paths.js";
 import {
+  camelizeKeys,
   deepMerge,
   readRootOmaConfig,
   skillSectionFrom,
@@ -124,9 +125,13 @@ export async function loadVideoConfig(
   >;
 
   const section = skillSectionFrom(root, "video");
-  if (section) raw = deepMerge(raw, normalizeKeys(section));
+  if (section) raw = deepMerge(raw, camelizeKeys(section));
 
   const merged = raw as unknown as VideoConfig;
+  const interval: unknown = merged.hyperframes.checkIntervalMin;
+  if (typeof interval !== "number" || interval < 0) {
+    merged.hyperframes = { ...DEFAULT_VIDEO_CONFIG.hyperframes };
+  }
   // One speech backend setting serves oma-voice and video narration alike.
   const backend = VoiceBackendSchema.safeParse(
     skillSectionFrom(root, "voice")?.backend,
@@ -134,88 +139,6 @@ export async function loadVideoConfig(
   if (backend.success) merged.voiceBackend = backend.data;
   applyEnvOverrides(merged);
   return merged;
-}
-
-/** Map the section's snake_case keys onto the internal camelCase shape. */
-function normalizeKeys(raw: Record<string, unknown>): Partial<VideoConfig> {
-  const out: Partial<VideoConfig> & Record<string, unknown> = {};
-  const map: Record<string, string> = {
-    default_output_dir: "defaultOutputDir",
-    default_mode: "defaultMode",
-    default_aspect: "defaultAspect",
-    default_locale: "defaultLocale",
-    default_captions: "defaultCaptions",
-    default_visual: "defaultVisual",
-    default_voice: "defaultVoice",
-    default_music: "defaultMusic",
-    default_compositor: "defaultCompositor",
-    default_timeout_sec: "defaultTimeoutSec",
-  };
-  for (const [key, value] of Object.entries(raw)) {
-    const mapped = map[key] ?? key;
-    if (mapped === "cost" && value && typeof value === "object") {
-      const cost = value as Record<string, unknown>;
-      out.cost = {
-        guardrailUsd:
-          (cost.guardrail_usd as number) ??
-          (cost.guardrailUsd as number) ??
-          DEFAULT_VIDEO_CONFIG.cost.guardrailUsd,
-      };
-    } else if (mapped === "limits" && value && typeof value === "object") {
-      const limits = value as Record<string, unknown>;
-      out.limits = {
-        maxDurationSec:
-          (limits.max_duration_sec as number) ??
-          (limits.maxDurationSec as number) ??
-          DEFAULT_VIDEO_CONFIG.limits.maxDurationSec,
-        maxScenes:
-          (limits.max_scenes as number) ??
-          (limits.maxScenes as number) ??
-          DEFAULT_VIDEO_CONFIG.limits.maxScenes,
-      };
-    } else if (mapped === "naming" && value && typeof value === "object") {
-      const naming = value as Record<string, unknown>;
-      out.naming = {
-        singleFolderPattern:
-          (naming.single_folder_pattern as string) ??
-          (naming.singleFolderPattern as string) ??
-          DEFAULT_VIDEO_CONFIG.naming.singleFolderPattern,
-      };
-    } else if (mapped === "hyperframes" && value && typeof value === "object") {
-      const r = value as Record<string, unknown>;
-      const interval = r.check_interval_min ?? r.checkIntervalMin;
-      out.hyperframes = {
-        checkIntervalMin:
-          typeof interval === "number" && interval >= 0
-            ? interval
-            : DEFAULT_VIDEO_CONFIG.hyperframes.checkIntervalMin,
-      };
-    } else if (mapped === "providers" && value && typeof value === "object") {
-      out.providers = normalizeProviders(value as Record<string, unknown>);
-    } else {
-      (out as Record<string, unknown>)[mapped] = value;
-    }
-  }
-  return out;
-}
-
-/**
- * Pass provider entries through untouched except for `env_var`, which oma-config
- * spells snake_case like every other key it holds while the type uses `envVar`.
- */
-function normalizeProviders(
-  raw: Record<string, unknown>,
-): VideoConfig["providers"] {
-  const out: Record<string, unknown> = {};
-  for (const [name, entry] of Object.entries(raw)) {
-    if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
-      out[name] = entry;
-      continue;
-    }
-    const { env_var: envVar, ...rest } = entry as Record<string, unknown>;
-    out[name] = envVar === undefined ? rest : { ...rest, envVar };
-  }
-  return out as VideoConfig["providers"];
 }
 
 function applyEnvOverrides(cfg: VideoConfig): void {

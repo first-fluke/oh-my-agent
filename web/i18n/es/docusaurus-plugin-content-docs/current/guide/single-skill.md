@@ -15,7 +15,7 @@ La ejecución de una habilidad individual asigna una tarea enfocada, de un solo 
 3. La habilidad seleccionada inspeccionará el repositorio, declarará cualquier suposición que afecte al resultado e informará qué comprobaciones ejecutó realmente.
 4. Si la tarea crece y cruza los límites de API, UI, base de datos o mobile, detén la ejecución individual y cambia a `/work`.
 
-Para ejecuciones administradas atascadas, usa `oma agent status <session-id> [agent-id]`; después inspecciona los registros de verificación de `.agents/state/agent-runs/` y la ruta de declaración de resultados inyectada antes de reintentar. Consulta [Valores predeterminados importantes](../getting-started/important-defaults.md) para conocer el comportamiento de los proveedores y la recuperación.
+Para ejecuciones administradas atascadas, usa `oma agent status <session-id> [agent-id]`; después inspecciona los registros de verificación de `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` y la ruta de declaración de resultados inyectada antes de reintentar. Consulta [Valores predeterminados importantes](../getting-started/important-defaults.md) para conocer el comportamiento de los proveedores y la recuperación.
 
 ---
 

@@ -80,7 +80,7 @@ describe("gitignored generated targets are skipped, not broken", () => {
 
     _clearDirListingCache();
     const index = await extractDocRefs(repo);
-    const report = await resolveRefs(index, repo, { kinds: ["file"] });
+    const report = await resolveRefs(index, repo);
 
     const brokenTargets = report.broken.map((r) => r.target);
     const skippedTargets = report.skipped.map((r) => r.target);

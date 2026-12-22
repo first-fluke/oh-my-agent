@@ -350,12 +350,12 @@ oma stats get
 2. `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`에서 벤더별 실행 프로토콜을 주입합니다
 3. SKILL.md 핵심 규칙, 실행 프로토콜, 태스크 관련 리소스를 사용하여 에이전트 프롬프트를 구성합니다
 4. 독립 CLI 프로세스로 에이전트를 스폰합니다
-5. 실행은 `.agents/state/agent-runs/`에 구조화된 실행 기록을 남기고 클레임 경로를 주입합니다
+5. 실행은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`에 구조화된 실행 기록을 남기고 클레임 경로를 주입합니다
 6. 에이전트가 구조화된 클레임을 작성하며, 사람이 읽는 진행·결과 Markdown 파일은 보조 기록입니다
 
 ### 프로젝트 메모리 저장소
 
-에이전트는 `.agents/state/memories/`의 영속 파일로 조율합니다(오래된 프로젝트는 레거시 `.serena/memories/` 경로로 폴백합니다). 이 디렉토리에는 세션 요약, 태스크 보드, 진행 상황, 교훈, 실험 기록이 있습니다. 사람이 읽는 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 보고서는 `.agents/results/`에 둡니다. CLI 스폰의 기준은 `.agents/state/agent-runs/` 아래의 구조화된 실행 기록과 클레임이며, 고정된 실행 계획은 `.agents/state/agent-plans/`에 남습니다. 에이전트는 네이티브 파일 도구로 이 파일을 읽고 쓰며, 도구 매핑은 `.agents/mcp.json → memoryConfig.tools`에서 설정할 수 있습니다.
+에이전트는 `.agents/state/memories/`의 영속 파일로 조율합니다(오래된 프로젝트는 레거시 `.serena/memories/` 경로로 폴백합니다). 이 디렉토리에는 세션 요약, 태스크 보드, 진행 상황, 교훈, 실험 기록이 있습니다. 사람이 읽는 `result-{agentId}-{taskId}-{runId}-{sessionId}.md` 보고서는 `.agents/results/`에 둡니다. CLI 스폰의 기준은 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 아래의 구조화된 실행 기록과 클레임이며, 고정된 실행 계획은 `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`에 남습니다. 에이전트는 네이티브 파일 도구로 이 파일을 읽고 쓰며, 도구 매핑은 `.agents/mcp.json → memoryConfig.tools`에서 설정할 수 있습니다.
 
 ### 문서와 보고서
 

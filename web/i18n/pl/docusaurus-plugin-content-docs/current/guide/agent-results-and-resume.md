@@ -77,11 +77,11 @@ Zastąp `SESSION_ID` ID sesji użytym w planie. Polecenie wypisuje JSON zawieraj
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Wartości w nawiasach ostrych są placeholderami; użyj rzeczywistych wartości wypisanych przez uruchomienie. Udane rozpoczęcie tworzy rekord uruchomienia w `.agents/state/agent-runs/` i zapisuje migawkę kontraktu zadania. Ścieżka zgłoszenia jest zawsze ścieżką rekordu uruchomienia z `.claim.json` zamiast `.json`.
+Wartości w nawiasach ostrych są placeholderami; użyj rzeczywistych wartości wypisanych przez uruchomienie. Udane rozpoczęcie tworzy rekord uruchomienia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` i zapisuje migawkę kontraktu zadania. Ścieżka zgłoszenia jest zawsze ścieżką rekordu uruchomienia z `.claim.json` zamiast `.json`.
 
 ## Załaduj kontekst i uruchom zadanie
 
@@ -185,7 +185,7 @@ Polecenie finish sprawdza zgłoszenie, bieżący kontrakt, aktualne pokwitowania
 
 `oma agent spawn` tworzy uruchomienie, wstrzykuje do promptu dziecka jego tożsamość oraz instrukcje dotyczące wyniku i pozwala rodzicowi przechwycić kod wyjścia dziecka. Dziecko powinno zapisać zgłoszenie i zaraportować artefakty; rodzic finalizuje zarządzane pokwitowanie. Dziecko tylko do odczytu zwraca jedną linię `OMA_RESULT_JSON: {...}`; rodzic ją utrwala, a wyjaśnienie `verificationSkipped` pozostaje odrębne od wykonywalnej weryfikacji.
 
-Czytelne dla człowieka pliki wyników w `.agents/results/` i notatki pamięci w `.agents/state/memories/` pomagają śledzić postęp. Pokwitowanie czytelne maszynowo w `.agents/state/agent-runs/` jest dowodem używanym do ponownego wykorzystania i wznawiania.
+Czytelne dla człowieka pliki wyników w `.agents/results/` i notatki pamięci w `.agents/state/memories/` pomagają śledzić postęp. Pokwitowanie czytelne maszynowo w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` jest dowodem używanym do ponownego wykorzystania i wznawiania.
 
 ## Sprawdź odzyskiwanie przed ponowieniem próby
 

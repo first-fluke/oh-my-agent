@@ -77,11 +77,11 @@ oma agent begin docs docs SESSION_ID --workspace .
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-Значения в угловых скобках — placeholder; используйте фактические значения из своего run. Успешный begin создаёт запись run в `.agents/state/agent-runs/` и сохраняет snapshot task contract. Путь claim всегда указывает на запись run с `.claim.json` вместо `.json`.
+Значения в угловых скобках — placeholder; используйте фактические значения из своего run. Успешный begin создаёт запись run в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и сохраняет snapshot task contract. Путь claim всегда указывает на запись run с `.claim.json` вместо `.json`.
 
 ## Загрузите context и выполните task
 
@@ -185,7 +185,7 @@ oma agent finish RUN_ID CLAIM_PATH
 
 `oma agent spawn` создаёт run, внедряет в prompt child его identity и инструкции результата, а parent может получить exit code child. Child должен записать claim и сообщить artifact; parent завершает managed receipt. Read-only child возвращает одну строку `OMA_RESULT_JSON: {...}`; parent сохраняет её, а объяснение `verificationSkipped` остаётся отдельным от исполняемой проверки.
 
-Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `.agents/state/agent-runs/` — evidence, используемый для повторного применения и возобновления.
+Читаемые человеком файлы результата в `.agents/results/` и заметки memory в `.agents/state/memories/` помогают отслеживать прогресс. Машинно-читаемый receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` — evidence, используемый для повторного применения и возобновления.
 
 ## Проверьте восстановление перед повтором
 

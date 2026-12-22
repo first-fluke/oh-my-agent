@@ -162,7 +162,7 @@ oma schedule run SCHEDULE_ID      # executes the job now (normally invoked by th
 実行とプランのファイルを確認します。
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

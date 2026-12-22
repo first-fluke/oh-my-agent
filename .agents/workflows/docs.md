@@ -128,10 +128,10 @@ Read the JSON drift report and:
 
 1. Group findings by severity / kind:
    - **CRITICAL**: broken `file` refs in critical paths (CLAUDE.md, top-level READMEs, install docs).
-   - **HIGH**: broken `cli`, `script`, `env`, `config` refs anywhere in `docs/`.
+   - **HIGH**: broken `script` refs anywhere in `docs/`.
    - **MEDIUM**: broken `file` refs in deeper documentation sections.
    - **LOW**: URL drift surfaced in `docs/generated/url-drift.json` (when present).
-2. For each finding, suggest a concrete fix (renamed path, missing CLI install, removed env var, etc.).
+2. For each finding, suggest a concrete fix (renamed path, removed script, etc.).
 3. Prioritize fixes for files most central to the project.
 4. If the user asks for a natural-language summary, generate it from the JSON, never from cached prose.
 
@@ -180,7 +180,7 @@ Tell the user:
 ```markdown
 ## Docs Verify Report
 - Scope: **/*.md repo-wide, or the requested glob (N docs scanned)
-- Broken: file=A cli=B script=C env=D config=E
+- Broken: file=A script=B
 - Top fixes:
   1. <file:line> — <description> → <fix>
   2. ...
@@ -206,7 +206,6 @@ Tell the user:
 |-----------|----------|
 | `oma` not on PATH | Print install hint; exit. Do not fall back to manual grep. |
 | `lychee` missing | Print install hint (`brew install lychee`); continue with core check only. |
-| `doc-refs.json` stale in sync | Run `oma docs verify --json` first, then re-run sync. |
 | LLM unavailable for verify summary | Emit raw JSON drift report and let the user review. |
 | LLM unavailable for sync proposals | Emit candidate-list-only output; user reviews matched refs manually. |
 | Extractor parse error on a single doc | Skip + warn; continue with remaining docs. |

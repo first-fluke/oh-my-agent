@@ -8,7 +8,13 @@
  */
 
 import type { PlatformHandler } from "../../types.js";
-import { apiFetch, invalidInputResult } from "./helpers.js";
+import {
+  apiFetch,
+  decodeEntities,
+  invalidInputResult,
+  parseCount,
+  parseKstDate,
+} from "./helpers.js";
 
 const CLIEN_HOST = new Set(["www.clien.net", "clien.net"]);
 const SEARCH_URL = "https://www.clien.net/service/search";
@@ -39,42 +45,6 @@ interface ClienItem {
   comment_count: number;
 }
 
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
-
-function parseCount(raw: string | undefined): number {
-  if (!raw) return 0;
-  const s = raw.trim().replace(/,/g, "");
-  if (s.endsWith("k")) {
-    return Math.round(Number.parseFloat(s) * 1000);
-  }
-  const n = Number.parseInt(s, 10);
-  return Number.isFinite(n) ? n : 0;
-}
-
-function parseDate(raw: string | undefined): string | null {
-  if (!raw) return null;
-  const trimmed = raw.trim();
-  // Clien uses YYYY-MM-DD HH:mm or relative ("3시간 전")
-  const ymd = /(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/.exec(trimmed);
-  if (ymd) {
-    // Treat as KST (UTC+9) since Clien serves KR users
-    return `${ymd[1]}-${ymd[2]}-${ymd[3]}T${ymd[4]}:${ymd[5]}:00+09:00`;
-  }
-  const dateOnly = /(\d{4})-(\d{2})-(\d{2})/.exec(trimmed);
-  if (dateOnly) {
-    return `${dateOnly[1]}-${dateOnly[2]}-${dateOnly[3]}T00:00:00+09:00`;
-  }
-  return null;
-}
-
 function extractItems(html: string): ClienItem[] {
   const items: ClienItem[] = [];
   const matches = html.match(ROW_RE) ?? [];
@@ -99,7 +69,7 @@ function extractItems(html: string): ClienItem[] {
     const itemId = idMatch?.[1] ?? url;
 
     const author = AUTHOR_RE.exec(row)?.[1]?.trim() ?? null;
-    const postedAt = parseDate(DATE_RE.exec(row)?.[1]);
+    const postedAt = parseKstDate(DATE_RE.exec(row)?.[1]);
     const viewCount = parseCount(HIT_RE.exec(row)?.[1]);
     const commentCount = parseCount(COMMENT_RE.exec(row)?.[1]);
     const previewRaw = PREVIEW_RE.exec(row)?.[1] ?? null;

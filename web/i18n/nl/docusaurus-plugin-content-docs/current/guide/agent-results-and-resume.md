@@ -77,11 +77,11 @@ Vervang `SESSION_ID` door de sessie-ID uit het plan. Het commando print JSON met
   "taskId": "docs",
   "sessionId": "<your-session-id>",
   "status": "running",
-  "claimPath": ".agents/state/agent-runs/<generated-run-id>.claim.json"
+  "claimPath": "~/.oma/u/<profile>/projects/<project-hash>/agent-runs/<generated-run-id>.claim.json"
 }
 ```
 
-De waarden tussen punthaken zijn placeholders; gebruik de echte waarden die je run print. Een geslaagde begin maakt het runrecord aan onder `.agents/state/agent-runs/` en legt het taakcontract vast. Het claimpad is altijd het pad van het runrecord, met `.claim.json` in plaats van `.json`.
+De waarden tussen punthaken zijn placeholders; gebruik de echte waarden die je run print. Een geslaagde begin maakt het runrecord aan onder `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` en legt het taakcontract vast. Het claimpad is altijd het pad van het runrecord, met `.claim.json` in plaats van `.json`.
 
 ## Laad context en voer de taak uit {#load-context-and-run-the-task}
 
@@ -184,7 +184,7 @@ Het finishcommando valideert de claim, het huidige contract, de huidige receipts
 
 `oma agent spawn` maakt een run aan, voegt de runidentiteit en resultinstructies toe aan de childprompt en laat de parent de exitcode van de child vastleggen. Een child hoort zijn claim te schrijven en zijn artefacten te melden; de parent finaliseert de beheerde receipt. Een read-only child retourneert één regel in de vorm `OMA_RESULT_JSON: {...}`; de parent bewaart die als inspectie en de status `verificationSkipped` ervan blijft onderscheiden van uitvoerbare verificatie.
 
-De mensleesbare resultbestanden in `.agents/results/` en memorynotities in `.agents/state/memories/` helpen mensen het verloop te volgen. De machineleesbare receipt in `.agents/state/agent-runs/` is het bewijs dat voor hergebruik en hervatten wordt gebruikt.
+De mensleesbare resultbestanden in `.agents/results/` en memorynotities in `.agents/state/memories/` helpen mensen het verloop te volgen. De machineleesbare receipt in `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` is het bewijs dat voor hergebruik en hervatten wordt gebruikt.
 
 ## Inspecteer herstel voordat je opnieuw probeert {#inspect-recovery-before-retrying}
 

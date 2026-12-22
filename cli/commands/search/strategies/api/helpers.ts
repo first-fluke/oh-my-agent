@@ -138,3 +138,26 @@ export function firstSegment(url: URL): string | null {
   const segments = url.pathname.split("/").filter(Boolean);
   return segments[0] ?? null;
 }
+
+export function decodeEntities(text: string): string {
+  return text
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&nbsp;/g, " ");
+}
+
+/** "1,234" or "1.2k" as a number; 0 when there is none. */
+export function parseCount(raw = ""): number {
+  const text = raw.trim().replace(/,/g, "");
+  if (text.endsWith("k")) return Math.round(Number.parseFloat(text) * 1000);
+  return Number.parseInt(text, 10) || 0;
+}
+
+/** "YYYY-MM-DD[ HH:mm]" from a Korean site as an ISO date in KST. */
+export function parseKstDate(raw = ""): string | null {
+  const match = /(\d{4}-\d{2}-\d{2})(?:[T\s]+(\d{2}:\d{2}))?/.exec(raw);
+  return match ? `${match[1]}T${match[2] ?? "00:00"}:00+09:00` : null;
+}

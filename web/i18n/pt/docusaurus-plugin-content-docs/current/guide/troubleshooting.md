@@ -162,7 +162,7 @@ Uma skill pertencente ao OMA alterada por `--apply` pode ser sobrescrita por um 
 Inspecione os arquivos de execução e do plano:
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

@@ -17,7 +17,7 @@ import { unified } from "unified";
 import { ensureGitignored, listGitIgnoredPaths } from "../../io/gitignore.js";
 import type { DocEntry, DocRef, DocRefsIndex } from "../../types/docs.js";
 import { toPosixPath } from "../../utils/fs-utils.js";
-import { extractProseRefs, extractRefsFromAst } from "./extract/ast-refs.js";
+import { extractRefsFromAst } from "./extract/ast-refs.js";
 import { globToMdFiles } from "./extract/file-walker.js";
 import {
   extractFrontmatterSkip,
@@ -91,17 +91,10 @@ async function extractFromFile(
     return { path: relPath, refs: [] };
   }
 
-  // Extract refs from AST
-  const astRefs = extractRefsFromAst(tree, ignoreRanges);
-
-  // Extract prose-level env refs
-  const proseRefs = extractProseRefs(content, ignoreRanges);
-
-  // Merge and deduplicate
-  const allRefs = [...astRefs, ...proseRefs];
+  // Extract refs and deduplicate
   const seen = new Set<string>();
   const dedupedRefs: DocRef[] = [];
-  for (const ref of allRefs) {
+  for (const ref of extractRefsFromAst(tree, ignoreRanges)) {
     const key = `${ref.kind}:${ref.target}:${ref.line}`;
     if (!seen.has(key)) {
       seen.add(key);

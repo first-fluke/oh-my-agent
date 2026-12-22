@@ -52,10 +52,6 @@ export function countUrlRefs(index: DocRefsIndex): number {
 }
 
 /**
- * Detect which files in changedFiles would be excluded by secret-redaction rules.
- * Mirrors the logic in sync-propose.ts for user notification.
- */
-/**
  * Build lychee command-line args. Limits scope to the same path glob the
  * verify command was invoked with (or `**​/*.md` when no path was given).
  *
@@ -63,10 +59,7 @@ export function countUrlRefs(index: DocRefsIndex): number {
  * docs/generated/url-drift.json. Users can also point a CI step at this
  * file to surface URL drift without re-running the check.
  */
-export function lycheeArgs(
-  pathArg: string | undefined,
-  outPath: string,
-): string[] {
+function lycheeArgs(pathArg: string | undefined, outPath: string): string[] {
   const target = pathArg && pathArg.trim() !== "" ? pathArg : "**/*.md";
   return [
     "--format",

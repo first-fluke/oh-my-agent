@@ -350,12 +350,12 @@ Gdy uruchamiasz `oma agent spawn`, CLI:
 2. Wstrzykuje protokół wykonania właściwy dla dostawcy z `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
 3. Składa prompt agenta z podstawowych reguł SKILL.md, protokołu wykonania i zasobów właściwych dla zadania
 4. Uruchamia agenta jako niezależny proces CLI
-5. Zapisuje ustrukturyzowane potwierdzenie uruchomienia w `.agents/state/agent-runs/` i wstrzykuje ścieżkę twierdzenia
+5. Zapisuje ustrukturyzowane potwierdzenie uruchomienia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` i wstrzykuje ścieżkę twierdzenia
 6. Agent zapisuje twierdzenie strukturalne; czytelne dla człowieka pliki Markdown postępu i wyniku są dodatkiem
 
 ### Magazyn pamięci projektu
 
-Agenci koordynują się przez trwałe pliki w `.agents/state/memories/` (starsze projekty przechodzą do starszej ścieżki `.serena/memories/`). Katalog ten przechowuje podsumowania sesji, task boardy, postęp, wnioski i rekordy eksperymentów. Czytelne dla człowieka raporty `result-{agentId}-{taskId}-{runId}-{sessionId}.md` trafiają do `.agents/results/`. Ustrukturyzowane potwierdzenia i twierdzenia w `.agents/state/agent-runs/` pozostają źródłem prawdy dla uruchomień CLI, a zamrożone plany wykonania znajdują się w `.agents/state/agent-plans/`. Agenci odczytują i zapisują te pliki własnymi narzędziami plikowymi; mapowanie narzędzi pozostaje konfigurowalne w `.agents/mcp.json → memoryConfig.tools`.
+Agenci koordynują się przez trwałe pliki w `.agents/state/memories/` (starsze projekty przechodzą do starszej ścieżki `.serena/memories/`). Katalog ten przechowuje podsumowania sesji, task boardy, postęp, wnioski i rekordy eksperymentów. Czytelne dla człowieka raporty `result-{agentId}-{taskId}-{runId}-{sessionId}.md` trafiają do `.agents/results/`. Ustrukturyzowane potwierdzenia i twierdzenia w `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` pozostają źródłem prawdy dla uruchomień CLI, a zamrożone plany wykonania znajdują się w `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Agenci odczytują i zapisują te pliki własnymi narzędziami plikowymi; mapowanie narzędzi pozostaje konfigurowalne w `.agents/mcp.json → memoryConfig.tools`.
 
 ### Dokumenty i raporty
 

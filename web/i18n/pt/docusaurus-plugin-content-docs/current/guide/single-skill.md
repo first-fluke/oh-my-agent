@@ -15,7 +15,7 @@ A execução com uma skill única atribui uma tarefa focada, em um domínio, a u
 3. Espere que a skill selecionada inspecione o repositório, declare qualquer suposição que afete o resultado e informe quais verificações realmente foram executadas.
 4. Se a tarefa crescer entre limites de API, UI, banco de dados ou mobile, pare a execução com uma skill única e mude para `/work`.
 
-Para execuções gerenciadas paradas, use `oma agent status <session-id> [agent-id]`; depois inspecione os recibos em `.agents/state/agent-runs/` e o caminho de claim injetado antes de tentar novamente. Consulte [Padrões importantes](../getting-started/important-defaults.md) para o comportamento de providers e recuperação.
+Para execuções gerenciadas paradas, use `oma agent status <session-id> [agent-id]`; depois inspecione os recibos em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e o caminho de claim injetado antes de tentar novamente. Consulte [Padrões importantes](../getting-started/important-defaults.md) para o comportamento de providers e recuperação.
 
 ---
 

@@ -46,7 +46,7 @@ oma docs sync main..feature-branch
 
 # The CLI emits the candidate-doc list and applies nothing; the host LLM drafts
 # patches and applies them within existing authorization.
-# `sync` refreshes a missing or stale reference index before listing candidates.
+# `sync` rebuilds the reference index before listing candidates.
 # After a patch batch, run `oma docs verify` once to regenerate
 # docs/generated/doc-refs.json.
 ```

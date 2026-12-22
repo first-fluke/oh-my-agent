@@ -11,7 +11,19 @@ import { runSlideImportPptx } from "./import-pptx.js";
 import { runStylesGet, runStylesList, runStylesPreview } from "./styles.js";
 import { runSlideValidate } from "./validate.js";
 import { runSlideViewer } from "./viewer.js";
-import { runSlideNew } from "./workspace.js";
+import { InvalidInputError, runSlideNew } from "./workspace.js";
+
+/** Run a subcommand and turn its result, or its error, into the exit code. */
+function action<A extends unknown[]>(run: (...args: A) => Promise<number>) {
+  return async (...args: A): Promise<void> => {
+    try {
+      process.exitCode = await run(...args);
+    } catch (err) {
+      console.error(color.red((err as Error).message));
+      process.exitCode = err instanceof InvalidInputError ? err.exitCode : 1;
+    }
+  };
+}
 
 export function registerSlideCommand(program: Command): void {
   const slide = program
@@ -33,15 +45,9 @@ export function registerSlideCommand(program: Command): void {
       "my-deck",
     )
     .option("--force", "Overwrite existing directory without confirmation")
-    .action(async (opts: { dir?: string; force?: boolean }) => {
-      try {
-        const code = await runSlideNew({ dir: opts.dir, force: opts.force });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(
+      action((opts: { dir?: string; force?: boolean }) => runSlideNew(opts)),
+    );
 
   // ── validate ───────────────────────────────────────────────────────────────
   slide
@@ -64,29 +70,20 @@ export function registerSlideCommand(program: Command): void {
       "Write JSON report to file (only with --format json)",
     )
     .action(
-      async (opts: {
-        dir: string;
-        format?: string;
-        slide?: string;
-        out?: string;
-      }) => {
-        const format =
-          opts.format === "json" || opts.format === "concise"
-            ? opts.format
-            : "concise";
-        try {
-          const code = await runSlideValidate({
+      action(
+        (opts: {
+          dir: string;
+          format?: string;
+          slide?: string;
+          out?: string;
+        }) =>
+          runSlideValidate({
             dir: opts.dir,
-            format,
+            format: opts.format === "json" ? "json" : "concise",
             slide: opts.slide,
             outFile: opts.out,
-          });
-          process.exitCode = code;
-        } catch (err) {
-          console.error(color.red((err as Error).message));
-          process.exitCode = 1;
-        }
-      },
+          }),
+      ),
     );
 
   // ── viewer ─────────────────────────────────────────────────────────────────
@@ -96,15 +93,7 @@ export function registerSlideCommand(program: Command): void {
       "Build viewer.html (deck-stage web component + speaker-notes panel, toggle with `n`)",
     )
     .requiredOption("--dir <path>", "Slide working directory")
-    .action(async (opts: { dir: string }) => {
-      try {
-        const code = await runSlideViewer({ dir: opts.dir });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(action((opts: { dir: string }) => runSlideViewer(opts)));
 
   // ── bundle ─────────────────────────────────────────────────────────────────
   slide
@@ -116,19 +105,9 @@ export function registerSlideCommand(program: Command): void {
     .option("--out <file>", "Output file (default: out/deck.html)")
     .option("--inline-fonts", "Inline font face declarations into the bundle")
     .action(
-      async (opts: { dir: string; out?: string; inlineFonts?: boolean }) => {
-        try {
-          const code = await runSlideBundle({
-            dir: opts.dir,
-            out: opts.out,
-            inlineFonts: opts.inlineFonts,
-          });
-          process.exitCode = code;
-        } catch (err) {
-          console.error(color.red((err as Error).message));
-          process.exitCode = 1;
-        }
-      },
+      action((opts: { dir: string; out?: string; inlineFonts?: boolean }) =>
+        runSlideBundle(opts),
+      ),
     );
 
   // ── pdf ────────────────────────────────────────────────────────────────────
@@ -142,19 +121,7 @@ export function registerSlideCommand(program: Command): void {
       "Export mode: capture | print (currently identical pipelines; default: capture)",
       "capture",
     )
-    .action(async (opts: { dir: string; out?: string; mode?: string }) => {
-      const mode =
-        opts.mode === "capture" || opts.mode === "print"
-          ? opts.mode
-          : "capture";
-      try {
-        const code = await runSlidePdf({ dir: opts.dir, out: opts.out, mode });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(action((opts: { dir: string; out?: string }) => runSlidePdf(opts)));
 
   // ── png ────────────────────────────────────────────────────────────────────
   slide
@@ -168,19 +135,9 @@ export function registerSlideCommand(program: Command): void {
       "1080p",
     )
     .action(
-      async (opts: { dir: string; outDir?: string; resolution?: string }) => {
-        try {
-          const code = await runSlidePng({
-            dir: opts.dir,
-            outDir: opts.outDir,
-            resolution: opts.resolution,
-          });
-          process.exitCode = code;
-        } catch (err) {
-          console.error(color.red((err as Error).message));
-          process.exitCode = 1;
-        }
-      },
+      action((opts: { dir: string; outDir?: string; resolution?: string }) =>
+        runSlidePng(opts),
+      ),
     );
 
   // ── pptx ───────────────────────────────────────────────────────────────────
@@ -191,15 +148,9 @@ export function registerSlideCommand(program: Command): void {
     )
     .requiredOption("--dir <path>", "Slide working directory")
     .option("--out <file>", "Output PPTX file (default: out/deck.pptx)")
-    .action(async (opts: { dir: string; out?: string }) => {
-      try {
-        const code = await runSlidePptx({ dir: opts.dir, out: opts.out });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(
+      action((opts: { dir: string; out?: string }) => runSlidePptx(opts)),
+    );
 
   // ── import-pptx ────────────────────────────────────────────────────────────
   slide
@@ -208,15 +159,11 @@ export function registerSlideCommand(program: Command): void {
       "Import a .pptx file into slide fragments via officeparser (bunx, best-effort)",
     )
     .option("--dir <path>", "Output working directory (default: ./<pptx-name>)")
-    .action(async (file: string, opts: { dir?: string }) => {
-      try {
-        const code = await runSlideImportPptx({ file, dir: opts.dir });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(
+      action((file: string, opts: { dir?: string }) =>
+        runSlideImportPptx({ file, dir: opts.dir }),
+      ),
+    );
 
   // ── fetch-video ────────────────────────────────────────────────────────────
   slide
@@ -225,19 +172,9 @@ export function registerSlideCommand(program: Command): void {
     .option("--dir <path>", "Slide working directory")
     .option("--output-name <name>", "Override the output filename")
     .action(
-      async (url: string, opts: { dir?: string; outputName?: string }) => {
-        try {
-          const code = await runSlideFetchVideo({
-            url,
-            dir: opts.dir,
-            outputName: opts.outputName,
-          });
-          process.exitCode = code;
-        } catch (err) {
-          console.error(color.red((err as Error).message));
-          process.exitCode = 1;
-        }
-      },
+      action((url: string, opts: { dir?: string; outputName?: string }) =>
+        runSlideFetchVideo({ url, ...opts }),
+      ),
     );
 
   // ── edit ───────────────────────────────────────────────────────────────────
@@ -248,16 +185,14 @@ export function registerSlideCommand(program: Command): void {
     )
     .requiredOption("--dir <path>", "Slide working directory")
     .option("--port <n>", "Port to bind (default: auto-probe from 3737)", "0")
-    .action(async (opts: { dir: string; port?: string }) => {
-      try {
-        const portNum = opts.port ? Number.parseInt(opts.port, 10) : 0;
-        const code = await runSlideEdit({ dir: opts.dir, port: portNum });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(
+      action((opts: { dir: string; port?: string }) =>
+        runSlideEdit({
+          dir: opts.dir,
+          port: Number.parseInt(opts.port ?? "0", 10),
+        }),
+      ),
+    );
 
   // ── styles ─────────────────────────────────────────────────────────────────
   const styles = slide
@@ -269,28 +204,12 @@ export function registerSlideCommand(program: Command): void {
     .description(
       "List available style presets (vendored + bold-template index)",
     )
-    .action(async () => {
-      try {
-        const code = await runStylesList();
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(action(() => runStylesList()));
 
   styles
     .command("preview <slug>")
     .description("Preview a style preset in the terminal")
-    .action(async (slug: string) => {
-      try {
-        const code = await runStylesPreview(slug);
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(action((slug: string) => runStylesPreview(slug)));
 
   styles
     .command("get <slug>")
@@ -298,15 +217,11 @@ export function registerSlideCommand(program: Command): void {
       "Fetch a bold template design.md (always-latest main; cached for offline fallback)",
     )
     .option("--refresh", "Force re-fetch ignoring local cache")
-    .action(async (slug: string, opts: { refresh?: boolean }) => {
-      try {
-        const code = await runStylesGet({ slug, refresh: opts.refresh });
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(
+      action((slug: string, opts: { refresh?: boolean }) =>
+        runStylesGet({ slug, refresh: opts.refresh }),
+      ),
+    );
 
   // ── doctor ─────────────────────────────────────────────────────────────────
   slide
@@ -314,13 +229,5 @@ export function registerSlideCommand(program: Command): void {
     .description(
       "Probe required deps (chrome, puppeteer-core) and optional deps (yt-dlp, pptxgenjs)",
     )
-    .action(async () => {
-      try {
-        const code = await runSlideDoctor();
-        process.exitCode = code;
-      } catch (err) {
-        console.error(color.red((err as Error).message));
-        process.exitCode = 1;
-      }
-    });
+    .action(action(() => runSlideDoctor()));
 }

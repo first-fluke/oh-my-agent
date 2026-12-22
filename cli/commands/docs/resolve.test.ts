@@ -2,7 +2,7 @@
  * T10 - resolve.test.ts
  *
  * Tests for the resolveRefs function in resolve.ts.
- * All external I/O is mocked: http, child_process (which), fs (partial).
+ * External I/O is mocked: child_process.
  *
  * Design: docs/plans/designs/008-oma-docs.md section Resolver
  */
@@ -13,20 +13,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // ---------------------------------------------------------------------------
-// Mock http module (axios wrapper) before importing resolve
-// ---------------------------------------------------------------------------
-
-const mockHttpHead = vi.hoisted(() => vi.fn());
-
-vi.mock("../../io/http.js", () => ({
-  http: {
-    head: mockHttpHead,
-  },
-  isAxiosError: (err: unknown) => err instanceof Error && "isAxiosError" in err,
-}));
-
-// ---------------------------------------------------------------------------
-// Mock child_process (for which / where + grep)
+// Mock child_process (git ls-files)
 // ---------------------------------------------------------------------------
 
 const mockExecSync = vi.hoisted(() => vi.fn());
@@ -326,218 +313,6 @@ describe("resolveRefs - file: case-sensitive matching", () => {
 });
 
 // ---------------------------------------------------------------------------
-// URL resolution - internal host skip
-// ---------------------------------------------------------------------------
-
-describe("resolveRefs - url: internal hosts are skipped (never HEAD-requested)", () => {
-  beforeEach(() => {
-    mockExecSync.mockImplementation(() => Buffer.from(""));
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  const internalUrls = [
-    "http://localhost:3000",
-    "http://127.0.0.1",
-    "https://app.local",
-    "http://10.0.0.1",
-    "http://192.168.1.1",
-    "https://service.internal",
-  ];
-
-  for (const url of internalUrls) {
-    it(`skips ${url} as internal-host without making HTTP request`, async () => {
-      const index = makeIndex("README.md", [
-        { kind: "url", target: url, line: 1 },
-      ]);
-
-      const report = await resolveRefs(index, "/tmp");
-
-      // Must not have made any HTTP request
-      expect(mockHttpHead).not.toHaveBeenCalled();
-
-      expect(report.broken).toHaveLength(0);
-      expect(report.skipped).toHaveLength(1);
-      expect(report.skipped[0]?.reason).toBe("internal-host");
-    });
-  }
-});
-
-// ---------------------------------------------------------------------------
-// URL resolution - HTTP status codes
-// ---------------------------------------------------------------------------
-
-describe("resolveRefs - url: HTTP status code handling", () => {
-  beforeEach(() => {
-    mockExecSync.mockImplementation(() => Buffer.from(""));
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("404 response is broken", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 404 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/gone", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(1);
-    expect(report.broken[0]?.reason).toMatch(/404/);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("410 response is broken", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 410 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/gone", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(1);
-    expect(report.broken[0]?.reason).toMatch(/410/);
-  });
-
-  it("200 response is ok", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 200 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("301 redirect is ok", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 301 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/old", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("401 response is skipped (auth-required), NOT broken", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 401 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/private", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toMatch(/auth-required/);
-  });
-
-  it("403 response is skipped (auth-required), NOT broken", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 403 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/forbidden", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toMatch(/auth-required/);
-  });
-
-  it("500 server error is skipped (unreachable), NOT broken", async () => {
-    mockHttpHead.mockResolvedValueOnce({ status: 500 });
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/server-error", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toMatch(/unreachable/);
-  });
-
-  it("timeout error is skipped (unreachable), NOT broken", async () => {
-    const timeoutErr = new Error("timeout of 10000ms exceeded");
-    mockHttpHead.mockRejectedValueOnce(timeoutErr);
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/slow", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toMatch(/unreachable/);
-  });
-
-  it("ECONNREFUSED error is skipped (unreachable), NOT broken", async () => {
-    const connErr = new Error("connect ECONNREFUSED 1.2.3.4:443");
-    mockHttpHead.mockRejectedValueOnce(connErr);
-
-    const index = makeIndex("README.md", [
-      { kind: "url", target: "https://example.com/refused", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// CLI resolution
-// ---------------------------------------------------------------------------
-
-describe("resolveRefs - cli: which-based lookup", () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("cli binary present on PATH is ok", async () => {
-    mockExecSync.mockImplementation((cmd: string) => {
-      if (cmd.includes("git ls-files")) return Buffer.from("");
-      // which/where succeeds
-      return Buffer.from("/usr/bin/oma");
-    });
-
-    const index = makeIndex("README.md", [
-      { kind: "cli", target: "oma docs verify", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("cli binary absent from PATH is skipped as cli-unavailable, NOT broken", async () => {
-    mockExecSync.mockImplementation((cmd: string) => {
-      if (cmd.includes("git ls-files")) return Buffer.from("");
-      // which fails = binary not found
-      throw new Error("not found");
-    });
-
-    const index = makeIndex("README.md", [
-      { kind: "cli", target: "nonexistent-binary foo", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toBe("cli-unavailable");
-  });
-});
-
-// ---------------------------------------------------------------------------
 // Script resolution
 // ---------------------------------------------------------------------------
 
@@ -644,156 +419,6 @@ describe("resolveRefs - script: package.json lookup", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Env var resolution
-// ---------------------------------------------------------------------------
-
-describe("resolveRefs - env: code grep and .env.example lookup", () => {
-  let tmp: string;
-
-  beforeEach(() => {
-    tmp = makeTmpDir();
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-    cleanupDir(tmp);
-  });
-
-  it("env var found in source code via grep is ok", async () => {
-    mockExecSync.mockImplementation((cmd: string) => {
-      if (cmd.includes("git ls-files")) return Buffer.from("");
-      if (cmd.includes("grep") && cmd.includes("MY_VAR")) {
-        return Buffer.from("src/app.ts");
-      }
-      throw new Error("no match");
-    });
-
-    const index = makeIndex("README.md", [
-      { kind: "env", target: "MY_VAR", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, tmp);
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("env var found in .env.example is ok", async () => {
-    mockExecSync.mockImplementation((cmd: string) => {
-      if (cmd.includes("git ls-files")) return Buffer.from("");
-      // grep finds nothing in code
-      throw new Error("no match");
-    });
-
-    fs.writeFileSync(
-      path.join(tmp, ".env.example"),
-      "MY_SECRET_KEY=changeme\n",
-    );
-
-    const index = makeIndex("README.md", [
-      { kind: "env", target: "MY_SECRET_KEY", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, tmp);
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("env var missing entirely is skipped with warn reason, NOT broken", async () => {
-    mockExecSync.mockImplementation((cmd: string) => {
-      if (cmd.includes("git ls-files")) return Buffer.from("");
-      throw new Error("no match");
-    });
-
-    // No .env.example in tmp
-
-    const index = makeIndex("README.md", [
-      { kind: "env", target: "COMPLETELY_MISSING_VAR", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, tmp);
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(1);
-    expect(report.skipped[0]?.reason).toMatch(/env-not-found-locally/);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Config key resolution
-// ---------------------------------------------------------------------------
-
-describe("resolveRefs - config: dot-path matching", () => {
-  beforeEach(() => {
-    mockExecSync.mockImplementation(() => Buffer.from(""));
-  });
-
-  afterEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("known exact config path is ok", async () => {
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "docs.auto_verify", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-  });
-
-  it("top-level known config key is ok", async () => {
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "language", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-  });
-
-  it("session.quota_cap deep path is ok", async () => {
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "session.quota_cap", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-  });
-
-  it("unlisted subpath under a known namespace is skipped, NOT broken", async () => {
-    // The deep-path whitelist is hand-maintained and dotted prose tokens
-    // (event names, subcommands) share valid namespaces with config keys.
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "docs.auto_verify.deeper", line: 1 },
-      { kind: "config", target: "session.created", line: 2 },
-      { kind: "config", target: "docs.sync", line: 3 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(3);
-    expect(report.skipped[0]?.reason).toBe("config-key-unverified");
-  });
-
-  it("map-typed namespace accepts any user-defined subpath", async () => {
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "custom_presets.user", line: 1 },
-      { kind: "config", target: "vendors.gemini", line: 2 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(0);
-    expect(report.skipped).toHaveLength(0);
-  });
-
-  it("completely unknown config key is broken", async () => {
-    const index = makeIndex("README.md", [
-      { kind: "config", target: "nonexistent.key.path", line: 1 },
-    ]);
-
-    const report = await resolveRefs(index, "/tmp");
-    expect(report.broken).toHaveLength(1);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // DriftReport totals
 // ---------------------------------------------------------------------------
 
@@ -821,9 +446,7 @@ describe("resolveRefs - DriftReport totals", () => {
     expect(report.scannedDocs).toBe(3);
   });
 
-  it("totalRefs equals the sum of all refs across all docs", async () => {
-    mockHttpHead.mockResolvedValue({ status: 200 });
-
+  it("totalRefs counts every ref except URLs, which lychee checks", async () => {
     const index: DocRefsIndex = {
       schemaVersion: 1,
       generator: "oma-docs/0.1.0",
@@ -831,19 +454,19 @@ describe("resolveRefs - DriftReport totals", () => {
         {
           path: "doc1.md",
           refs: [
-            { kind: "config", target: "language", line: 1 },
-            { kind: "config", target: "docs.auto_verify", line: 2 },
+            { kind: "script", target: "test", line: 1 },
+            { kind: "url", target: "https://example.com", line: 2 },
           ],
         },
         {
           path: "doc2.md",
-          refs: [{ kind: "config", target: "session.quota_cap", line: 5 }],
+          refs: [{ kind: "file", target: "missing.ts", line: 5 }],
         },
       ],
     };
 
     const report = await resolveRefs(index, "/tmp");
-    expect(report.totalRefs).toBe(3);
+    expect(report.totalRefs).toBe(2);
   });
 
   it("empty index produces zeroed totals", async () => {

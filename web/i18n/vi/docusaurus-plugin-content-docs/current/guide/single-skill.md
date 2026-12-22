@@ -15,7 +15,7 @@ Thực thi một skill phù hợp với tác vụ có mục tiêu rõ ràng tron
 3. Skill được chọn sẽ kiểm tra repository, nêu rõ mọi giả định ảnh hưởng đến kết quả và báo cáo đúng những kiểm tra đã chạy.
 4. Nếu tác vụ lan sang ranh giới API, UI, database hoặc mobile, hãy dừng lần chạy skill đơn và chuyển sang `/work`.
 
-Với lần chạy managed bị đình trệ, dùng `oma agent status <session-id> [agent-id]`, sau đó kiểm tra receipt trong `.agents/state/agent-runs/` và đường dẫn claim đã inject trước khi retry. Xem [Important Defaults](../getting-started/important-defaults.md) để biết hành vi provider và recovery.
+Với lần chạy managed bị đình trệ, dùng `oma agent status <session-id> [agent-id]`, sau đó kiểm tra receipt trong `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` và đường dẫn claim đã inject trước khi retry. Xem [Important Defaults](../getting-started/important-defaults.md) để biết hành vi provider và recovery.
 
 ---
 

@@ -162,7 +162,7 @@ Een door OMA beheerde skill die door `--apply` is gewijzigd, kan door een latere
 Inspecteer de run- en planbestanden:
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

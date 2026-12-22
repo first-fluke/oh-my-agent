@@ -38,7 +38,7 @@ import {
   firstSlideId,
   scopeStyleBlocks,
 } from "./scope-css.js";
-import { resolveWorkspace } from "./workspace.js";
+import { InvalidInputError, resolveWorkspace } from "./workspace.js";
 
 // ─── HTML extraction helpers ──────────────────────────────────────────────────
 
@@ -127,126 +127,96 @@ export function extractLinkStylesheets(html: string): string[] {
   return results;
 }
 
-// ─── Build viewer ─────────────────────────────────────────────────────────────
+// ─── Merge ────────────────────────────────────────────────────────────────────
 
-export interface ViewerOptions {
+export interface MergedDeck {
   dir: string;
+  title: string;
+  viewportCss: string;
+  deckStageJs: string;
+  slides: string[];
+  styles: string[];
+  links: string[];
+  slideIds: string[];
+  /** Raw HTML of each slide file. */
+  sources: { file: string; html: string }[];
+  speakerNotes: Record<string, string>;
 }
 
-export async function runSlideViewer(opts: ViewerOptions): Promise<number> {
-  // Resolve workspace
-  let ws: ReturnType<typeof resolveWorkspace>;
-  try {
-    ws = resolveWorkspace(opts.dir);
-  } catch (err) {
-    console.error(color.red((err as Error).message));
-    return 4; // invalid-input
-  }
-
-  const { dir, meta } = ws;
-
-  // Read shared assets (inline into viewer)
-  const cssPath = join(dir, "viewport-base.css");
-  const jsPath = join(dir, "deck-stage.js");
-
-  if (!existsSync(cssPath)) {
-    console.error(
-      color.red(
-        `viewport-base.css not found in "${dir}". Run "oma slide create --dir ${opts.dir}" first.`,
-      ),
+function readStageAsset(dir: string, name: string): string {
+  const path = join(dir, name);
+  if (!existsSync(path)) {
+    throw new InvalidInputError(
+      `${name} not found in "${dir}". Run "oma slide create --output-dir ${dir}" first.`,
     );
-    return 4;
   }
-  if (!existsSync(jsPath)) {
-    console.error(
-      color.red(
-        `deck-stage.js not found in "${dir}". Run "oma slide create --dir ${opts.dir}" first.`,
-      ),
-    );
-    return 4;
-  }
+  return readFileSync(path, "utf8");
+}
 
-  const viewportCss = readFileSync(cssPath, "utf8");
-  const deckStageJs = readFileSync(jsPath, "utf8");
+/** Read every slide file and collect what one merged document needs. */
+export function mergeDeck(workspaceDir: string): MergedDeck {
+  const { dir, meta } = resolveWorkspace(workspaceDir);
+  const deck: MergedDeck = {
+    dir,
+    title: meta.title,
+    viewportCss: readStageAsset(dir, "viewport-base.css"),
+    deckStageJs: readStageAsset(dir, "deck-stage.js"),
+    slides: [],
+    styles: [],
+    links: [],
+    slideIds: [],
+    sources: [],
+    speakerNotes: meta.speakerNotes ?? {},
+  };
 
-  // Process each slide
-  const allSlides: string[] = [];
-  const allStyles: string[] = [];
-  const allLinkStylesheets: string[] = [];
-  const slideIds: string[] = [];
-
-  for (const slideFile of meta.order) {
-    const slidePath = join(dir, slideFile);
-    if (!existsSync(slidePath)) {
-      console.error(color.red(`Slide file not found: "${slidePath}"`));
-      return 4;
-    }
-
-    const slideHtml = readFileSync(slidePath, "utf8");
-
-    // Extract <section class="slide"> elements
-    const sections = extractSlides(slideHtml);
+  for (const file of meta.order) {
+    const html = readFileSync(join(dir, file), "utf8");
+    deck.sources.push({ file, html });
+    const sections = extractSlides(html);
     if (sections.length === 0) {
       console.warn(
         color.yellow(
-          `  Warning: no <section class="slide"> found in "${slideFile}" — skipping.`,
+          `  Warning: no <section class="slide"> found in "${file}" — skipping.`,
         ),
       );
       continue;
     }
-    allSlides.push(...sections);
+    deck.slides.push(...sections);
 
-    // Extract per-slide <style> blocks and scope them to this slide's id so
-    // generic selectors (.slide, .title, h1 …) don't bleed across slides once
-    // every file is merged into one document. Falls back to unscoped styles
-    // only when the section has no id to anchor on.
-    const styles = extractStyles(slideHtml);
-    const slideId = firstSlideId(slideHtml);
-    if (slideId) slideIds.push(slideId);
-    allStyles.push(...(slideId ? scopeStyleBlocks(styles, slideId) : styles));
+    // Scope each file's styles to its slide id, so generic selectors (.slide,
+    // h1 …) don't bleed across slides in the merged document. Without an id
+    // there is nothing to anchor on and the styles stay as they are.
+    const styles = extractStyles(html);
+    const slideId = firstSlideId(html);
+    if (slideId) deck.slideIds.push(slideId);
+    deck.styles.push(...(slideId ? scopeStyleBlocks(styles, slideId) : styles));
 
-    // Extract local link stylesheets
-    const links = extractLinkStylesheets(slideHtml);
-    for (const link of links) {
-      if (!allLinkStylesheets.includes(link)) {
-        allLinkStylesheets.push(link);
-      }
+    for (const link of extractLinkStylesheets(html)) {
+      if (!deck.links.includes(link)) deck.links.push(link);
     }
   }
 
-  if (allSlides.length === 0) {
-    console.error(
-      color.red(
-        'No <section class="slide"> elements found in any slide file. Check that slides follow the canonical DOM contract.',
-      ),
+  if (deck.slides.length === 0) {
+    throw new Error(
+      'No <section class="slide"> elements found in any slide file. Check that slides follow the canonical DOM contract.',
     );
-    return 1;
   }
+  return deck;
+}
 
-  // Build speaker notes JSON (0-based index keyed)
-  const notesJson = JSON.stringify(meta.speakerNotes ?? {});
-
-  // Build the viewer HTML
-  const viewerHtml = buildViewerHtml({
-    title: meta.title,
-    viewportCss,
-    deckStageJs,
-    slides: allSlides,
-    styles: allStyles,
-    linkStylesheets: allLinkStylesheets,
-    speakerNotesJson: notesJson,
-    slideCount: allSlides.length,
-    printPaginationReset: buildPrintPaginationReset(slideIds),
-  });
-
-  // Write viewer.html
-  const outPath = join(dir, "viewer.html");
-  writeFileSync(outPath, viewerHtml, "utf8");
+export async function runSlideViewer(opts: { dir: string }): Promise<number> {
+  const deck = mergeDeck(opts.dir);
+  const outPath = join(deck.dir, "viewer.html");
+  writeFileSync(
+    outPath,
+    buildDeckHtml({ ...deck, title: `${deck.title} — oma-slide viewer` }),
+    "utf8",
+  );
 
   console.log(color.green(`Viewer built: ${outPath}`));
   console.log(
     color.dim(
-      `  Slides merged: ${allSlides.length} (from ${meta.order.length} file(s))`,
+      `  Slides merged: ${deck.slides.length} (from ${deck.sources.length} file(s))`,
     ),
   );
   console.log(color.dim(`  Open in browser: file://${outPath}`));
@@ -256,48 +226,21 @@ export async function runSlideViewer(opts: ViewerOptions): Promise<number> {
 
 // ─── HTML builder ─────────────────────────────────────────────────────────────
 
-interface BuildViewerHtmlOpts {
-  title: string;
-  viewportCss: string;
-  deckStageJs: string;
-  slides: string[];
-  styles: string[];
-  linkStylesheets: string[];
-  speakerNotesJson: string;
-  slideCount: number;
-  printPaginationReset: string;
-}
-
-function buildViewerHtml(opts: BuildViewerHtmlOpts): string {
-  const {
-    title,
-    viewportCss,
-    deckStageJs,
-    slides,
-    styles,
-    linkStylesheets,
-    speakerNotesJson,
-    slideCount,
-    printPaginationReset,
-  } = opts;
-
-  const slidesHtml = slides.join("\n    ");
-  const stylesHtml = styles.join("\n  ");
-  const linkStylesheetsHtml = linkStylesheets.join("\n  ");
-
+/** Render the merged deck as one HTML document. */
+export function buildDeckHtml(deck: MergedDeck): string {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(title)} — oma-slide viewer</title>
-  ${linkStylesheetsHtml}
+  <title>${escapeHtml(deck.title)}</title>
+  ${deck.links.join("\n  ")}
   <style>
-${viewportCss}
+${deck.viewportCss}
   </style>
-  ${stylesHtml}
+  ${deck.styles.join("\n  ")}
   <style>
-    /* ── Viewer chrome ── */
+    /* ── Deck chrome ── */
     body {
       margin: 0;
       padding: 0;
@@ -313,13 +256,13 @@ ${viewportCss}
       }
     }
   </style>
-  ${printPaginationReset}
+  ${buildPrintPaginationReset(deck.slideIds)}
 </head>
 <body>
   <deck-stage>
     <div class="deck-viewport">
       <div class="deck-stage">
-    ${slidesHtml}
+    ${deck.slides.join("\n    ")}
       </div>
     </div>
   </deck-stage>
@@ -327,17 +270,17 @@ ${viewportCss}
   <!-- Nav controls (deck-stage.js wires these up via .deck-nav / .deck-counter) -->
   <nav class="deck-nav" aria-label="Slide navigation">
     <button id="btn-prev" aria-label="Previous slide" onclick="document.querySelector('deck-stage')?.prev()">&#8592;</button>
-    <span class="deck-counter" role="status" aria-live="polite">1 / ${slideCount}</span>
+    <span class="deck-counter" role="status" aria-live="polite">1 / ${deck.slides.length}</span>
     <button id="btn-next" aria-label="Next slide" onclick="document.querySelector('deck-stage')?.next()">&#8594;</button>
   </nav>
 
   <!-- Speaker notes (read by deck-stage.js parseSpeakerNotes()) -->
   <script type="application/json" id="speaker-notes">
-${escapeInlineScript(speakerNotesJson)}
+${escapeInlineScript(JSON.stringify(deck.speakerNotes))}
   </script>
 
   <script>
-${escapeInlineScript(deckStageJs)}
+${escapeInlineScript(deck.deckStageJs)}
   </script>
 </body>
 </html>`;

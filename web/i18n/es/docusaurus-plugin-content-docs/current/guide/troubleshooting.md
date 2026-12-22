@@ -162,7 +162,7 @@ Una habilidad propiedad de OMA modificada por `--apply` puede sobrescribirse con
 Inspecciona los archivos de ejecución y del plan:
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

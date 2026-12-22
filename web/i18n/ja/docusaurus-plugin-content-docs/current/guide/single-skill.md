@@ -15,7 +15,7 @@ description: oh-my-agentで単一ドメインのタスクを実行するため�
 3. 選択したスキルがリポジトリを調査し、結果に影響する前提があれば明示し、実際に実行したチェックを報告することを確認します。
 4. タスクがAPI、UI、データベース、モバイルの境界をまたぐようになったら、単一スキルの実行を止めて`/work`に切り替えます。
 
-管理対象の実行が停止した場合は、`oma agent status <session-id> [agent-id]`を使ってから、`.agents/state/agent-runs/`の受領記録と注入された申告パスを確認して再試行します。プロバイダーと復旧の動作については、[重要なデフォルト](../getting-started/important-defaults.md)を参照してください。
+管理対象の実行が停止した場合は、`oma agent status <session-id> [agent-id]`を使ってから、`~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`の受領記録と注入された申告パスを確認して再試行します。プロバイダーと復旧の動作については、[重要なデフォルト](../getting-started/important-defaults.md)を参照してください。
 
 ---
 

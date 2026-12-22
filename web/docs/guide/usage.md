@@ -349,12 +349,12 @@ When you run `oma agent spawn`, the CLI:
 2. Injects the vendor-specific execution protocol from `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
 3. Composes the agent prompt using the SKILL.md core rules, execution protocol, and task-relevant resources
 4. Spawns the agent as an independent CLI process
-5. The run records a structured receipt under `.agents/state/agent-runs/` and injects a claim path
+5. The run records a structured receipt under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` and injects a claim path
 6. The agent writes a structured claim; human-readable progress and result Markdown files are supplemental
 
 ### Project memory store
 
-Agents coordinate through durable files at `.agents/state/memories/` (older projects fall back to the legacy `.serena/memories/` path). This directory holds session summaries, task boards, progress, lessons, and experiment records. Human-readable `result-{agentId}-{taskId}-{runId}-{sessionId}.md` reports go in `.agents/results/`. Structured receipts and claims under `.agents/state/agent-runs/` remain authoritative for CLI spawns, and frozen execution plans stay in `.agents/state/agent-plans/`. Agents read and write these files with their native file tools; the tool mapping stays configurable in `.agents/mcp.json → memoryConfig.tools`.
+Agents coordinate through durable files at `.agents/state/memories/` (older projects fall back to the legacy `.serena/memories/` path). This directory holds session summaries, task boards, progress, lessons, and experiment records. Human-readable `result-{agentId}-{taskId}-{runId}-{sessionId}.md` reports go in `.agents/results/`. Structured receipts and claims under `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` remain authoritative for CLI spawns, and frozen execution plans stay in `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Agents read and write these files with their native file tools; the tool mapping stays configurable in `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documents and reports
 

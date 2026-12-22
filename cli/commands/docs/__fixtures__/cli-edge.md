@@ -4,17 +4,17 @@ title: CLI edge case fixture
 
 # CLI Disambiguation
 
-Random prose backtick that is NOT a known binary: `notarealcommand foo bar`
+Unknown first token, so not a script claim: `fakecmd && bun run other`
 
-Another unknown token: `fakecmd --flag`
-
-Valid CLI inside a fenced bash block:
+Commands in a fenced block are examples:
 
 ```bash
 oma docs verify --json
-git status
+npm run example
 ```
 
-Valid inline CLI with known binary: `oma docs verify`
+Not a script: `oma docs verify`
 
-Not a CLI — just a file-like token: `src/some-file.ts`
+A script after a known binary: `git status && bun run lint`
+
+Not a command, just a file-like token: `src/some-file.ts`

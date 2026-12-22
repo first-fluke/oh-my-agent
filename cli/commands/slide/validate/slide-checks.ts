@@ -1,11 +1,8 @@
 import { resolve, sep } from "node:path";
 import color from "picocolors";
+import type { Page } from "puppeteer-core";
 import { isAllowedFontUrl } from "../font-hosts.js";
-import {
-  FONTS_READY_TIMEOUT_MS,
-  MIN_FONT_SIZE_PX,
-  PAGE_LOAD_TIMEOUT_MS,
-} from "./constants.js";
+import { MIN_FONT_SIZE_PX } from "./constants.js";
 import { isOverflowing, isOverlapping } from "./geometry.js";
 import {
   IN_PAGE_CHECK_FN,
@@ -14,26 +11,17 @@ import {
   type InPageTextElement,
   type RemoteRefKind,
 } from "./in-page-check.js";
-import { awaitFontsReady, type PuppeteerPage } from "./puppeteer.js";
 import type { IssueCode, SlideResult, ValidateIssue } from "./types.js";
 
 // ─── Core validation logic ─────────────────────────────────────────────────────
 
 export async function validateSlide(
-  page: PuppeteerPage,
+  page: Page,
   slideFile: string,
-  slideUrl: string,
+  fontsLoaded: boolean,
 ): Promise<SlideResult> {
   const issues: ValidateIssue[] = [];
 
-  await page.goto(slideUrl, {
-    waitUntil: "networkidle0",
-    timeout: PAGE_LOAD_TIMEOUT_MS,
-  });
-
-  // H1 fix: await document.fonts.ready with a cleared-timer race — see
-  // awaitFontsReady in puppeteer.ts for the waitForFunction NO-OP rationale.
-  const fontsLoaded = await awaitFontsReady(page, FONTS_READY_TIMEOUT_MS);
   if (!fontsLoaded) {
     // Fonts didn't resolve in time — proceed with available metrics.
     // This may produce false-negatives on slow CDN fonts.
@@ -44,9 +32,9 @@ export async function validateSlide(
     );
   }
 
-  const result = await page.evaluate<InPageCheckResult>(IN_PAGE_CHECK_FN);
-
-  const { textElements, remoteRefs } = result;
+  const { textElements, remoteRefs } = (await page.evaluate(
+    IN_PAGE_CHECK_FN,
+  )) as InPageCheckResult;
 
   // (a) no_overflowing_text — text element extends past the 1920×1080 frame
   for (const el of textElements) {
@@ -168,10 +156,6 @@ export function findPolicyRemoteRefs(
     (ref) => !(FONT_CARRYING_KINDS.has(ref.kind) && isAllowedFontUrl(ref.url)),
   );
 }
-
-// ─── Request interception — offline context ───────────────────────────────────
-
-export { isLocalUrl } from "../font-hosts.js";
 
 // ─── Path traversal guard (M1) ────────────────────────────────────────────────
 

@@ -388,6 +388,11 @@ function parseMeta(raw: unknown): SlideMeta {
   };
 }
 
+/** Bad input from the user: the command ends with exit code 4. */
+export class InvalidInputError extends Error {
+  readonly exitCode = 4;
+}
+
 /**
  * Resolve and validate an existing slide working directory.
  * Used by validate, viewer, bundle, export, edit subcommands.
@@ -395,13 +400,13 @@ function parseMeta(raw: unknown): SlideMeta {
 export function resolveWorkspace(dir: string): SlideWorkspace {
   const workDir = resolve(process.cwd(), dir);
   if (!existsSync(workDir)) {
-    throw new Error(
-      `Slide workspace not found: "${workDir}". Run "oma slide create --dir ${dir}" first.`,
+    throw new InvalidInputError(
+      `Slide workspace not found: "${workDir}". Run "oma slide create --output-dir ${dir}" first.`,
     );
   }
   const metaPath = join(workDir, "meta.json");
   if (!existsSync(metaPath)) {
-    throw new Error(
+    throw new InvalidInputError(
       `meta.json not found in "${workDir}". Is this an oma slide workspace?`,
     );
   }
@@ -410,18 +415,33 @@ export function resolveWorkspace(dir: string): SlideWorkspace {
     const raw = JSON.parse(readFileSync(metaPath, "utf8")) as unknown;
     meta = parseMeta(raw);
   } catch (err) {
-    throw new Error(`Failed to parse meta.json: ${(err as Error).message}`);
+    throw new InvalidInputError(
+      `Failed to parse meta.json: ${(err as Error).message}`,
+    );
   }
   if (meta.order.length === 0) {
-    throw new Error('meta.json "order" is empty — add at least one slide.');
+    throw new InvalidInputError(
+      'meta.json "order" is empty — add at least one slide.',
+    );
   }
   for (const slideFile of meta.order) {
     const slidePath = join(workDir, slideFile);
     if (!existsSync(slidePath)) {
-      throw new Error(
+      throw new InvalidInputError(
         `Slide file listed in meta.json order[] not found: "${slidePath}"`,
       );
     }
   }
   return { dir: workDir, meta, metaPath };
+}
+
+/** Path of an export file: `--out`, or a default name in the deck's `out/`. */
+export function outputPath(
+  dir: string,
+  out: string | undefined,
+  defaultName: string,
+): string {
+  const path = out ? resolve(out) : join(dir, "out", defaultName);
+  mkdirSync(dirname(path), { recursive: true });
+  return path;
 }

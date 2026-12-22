@@ -348,12 +348,12 @@ oh-my-agent обнаруживает workflow keywords на нескольких
 2. Внедряет vendor-specific execution protocol из `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
 3. Собирает prompt агента из core rules SKILL.md, execution protocol и task-relevant resources
 4. Запускает агента как независимый CLI process
-5. Запуск записывает structured receipt в `.agents/state/agent-runs/` и внедряет claim path
+5. Запуск записывает structured receipt в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` и внедряет claim path
 6. Агент пишет structured claim; человекочитаемые progress и result Markdown-файлы являются дополнительными
 
 ### Хранилище памяти проекта
 
-Агенты координируются через durable files в `.agents/state/memories/` (старые проекты используют legacy `.serena/memories/`). В этом каталоге хранятся сводки сессий, доски задач, прогресс, уроки и записи экспериментов. Человекочитаемые отчёты `result-{agentId}-{taskId}-{runId}-{sessionId}.md` помещаются в `.agents/results/`. Structured receipts и claims в `.agents/state/agent-runs/` остаются authoritative для CLI spawns, а замороженные планы выполнения хранятся в `.agents/state/agent-plans/`. Агенты читают и записывают эти файлы нативными file tools; mapping инструментов остаётся configurable в `.agents/mcp.json → memoryConfig.tools`.
+Агенты координируются через durable files в `.agents/state/memories/` (старые проекты используют legacy `.serena/memories/`). В этом каталоге хранятся сводки сессий, доски задач, прогресс, уроки и записи экспериментов. Человекочитаемые отчёты `result-{agentId}-{taskId}-{runId}-{sessionId}.md` помещаются в `.agents/results/`. Structured receipts и claims в `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` остаются authoritative для CLI spawns, а замороженные планы выполнения хранятся в `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Агенты читают и записывают эти файлы нативными file tools; mapping инструментов остаётся configurable в `.agents/mcp.json → memoryConfig.tools`.
 
 ### Документы и отчёты
 

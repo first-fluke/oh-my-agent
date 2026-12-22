@@ -162,7 +162,7 @@ Skill do OMA sở hữu đã bị `--apply` thay đổi có thể bị `oma upda
 Kiểm tra run và plan file:
 
 ```bash
-ls .agents/state/agent-runs/
+ls ~/.oma/u/*/projects/*/agent-runs/
 oma agent resume SESSION_ID --dry-run
 ```
 

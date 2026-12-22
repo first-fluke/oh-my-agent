@@ -132,6 +132,27 @@ export function deepMerge(
   return out;
 }
 
+/**
+ * Rename the snake_case keys of a section to the camelCase keys of its type.
+ * An empty value (`key:`) is dropped, so the default stays. Below a key named
+ * in `verbatim` the keys are names, such as model IDs, and stay as they are.
+ */
+export function camelizeKeys(
+  section: Record<string, unknown>,
+  verbatim: readonly string[] = [],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(section)) {
+    if (value === null || value === undefined) continue;
+    const name = key.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+    out[name] =
+      isPlainObject(value) && !verbatim.includes(name)
+        ? camelizeKeys(value, verbatim)
+        : value;
+  }
+  return out;
+}
+
 /** Drop `paths` (dot-separated) from a sparse object, pruning empty parents. */
 export function omitPaths(
   source: Record<string, unknown>,

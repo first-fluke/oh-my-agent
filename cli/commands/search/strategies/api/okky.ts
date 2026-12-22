@@ -8,7 +8,13 @@
 
 import type { FetchResult, PlatformHandler } from "../../types.js";
 import { impersonateStrategy } from "../impersonate.js";
-import { apiFetch, invalidInputResult } from "./helpers.js";
+import {
+  apiFetch,
+  decodeEntities,
+  invalidInputResult,
+  parseCount,
+  parseKstDate,
+} from "./helpers.js";
 
 const OKKY_HOST = new Set(["okky.kr", "www.okky.kr"]);
 const SEARCH_URL = "https://okky.kr/articles";
@@ -36,24 +42,8 @@ interface OkkyItem {
   comment_count: number;
 }
 
-function decodeEntities(text: string): string {
-  return text
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
-
 function stripTags(html: string): string {
   return decodeEntities(html.replace(/<[^>]+>/g, "")).trim();
-}
-
-function parseCount(raw: string | undefined): number {
-  if (!raw) return 0;
-  const n = Number.parseInt(raw.replace(/,/g, ""), 10);
-  return Number.isFinite(n) ? n : 0;
 }
 
 function extractItems(html: string): OkkyItem[] {
@@ -85,17 +75,7 @@ function extractItems(html: string): OkkyItem[] {
     const author = AUTHOR_RE.exec(row)?.[1]?.trim() ?? null;
     const dateMatch = DATE_RE.exec(row);
     const dateRaw = dateMatch?.[1] ?? dateMatch?.[2];
-    let postedAt: string | null = null;
-    if (dateRaw) {
-      const iso = /(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(
-        dateRaw,
-      );
-      if (iso) {
-        const hh = iso[4] ?? "00";
-        const mm = iso[5] ?? "00";
-        postedAt = `${iso[1]}-${iso[2]}-${iso[3]}T${hh}:${mm}:00+09:00`;
-      }
-    }
+    const postedAt = parseKstDate(dateRaw);
     const viewCount = parseCount(VIEW_RE.exec(row)?.[1]);
     const commentCount = parseCount(COMMENT_RE.exec(row)?.[1]);
 

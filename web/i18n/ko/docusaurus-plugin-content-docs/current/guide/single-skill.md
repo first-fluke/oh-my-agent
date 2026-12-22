@@ -15,7 +15,7 @@ description: oh-my-agent의 단일 도메인 태스크에 대한 상세 가이�
 3. 선택한 스킬이 저장소를 검사하고, 결과에 영향을 주는 가정을 밝히며, 실제로 실행한 검사를 보고할 것으로 예상합니다.
 4. 태스크가 API, UI, 데이터베이스 또는 모바일 경계를 넘으면 단일 스킬 실행을 멈추고 `/work`로 전환합니다.
 
-관리되는 실행이 멈추면 `oma agent status <session-id> [agent-id]`를 실행한 뒤 `.agents/state/agent-runs/`의 실행 기록과 주입된 클레임 경로를 확인하고 재시도합니다. 프로바이더와 복구 동작은 [중요한 기본값](../getting-started/important-defaults.md)을 참고하세요.
+관리되는 실행이 멈추면 `oma agent status <session-id> [agent-id]`를 실행한 뒤 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/`의 실행 기록과 주입된 클레임 경로를 확인하고 재시도합니다. 프로바이더와 복구 동작은 [중요한 기본값](../getting-started/important-defaults.md)을 참고하세요.
 
 ---
 

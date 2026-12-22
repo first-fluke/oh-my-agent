@@ -7,7 +7,6 @@ import { runAction } from "../../utils/cli-framework.js";
 import {
   countUrlRefs,
   hasLychee,
-  lycheeArgs,
   readCheckUrlsConfig,
   readDocsExcludeConfig,
   runLycheeSync,
@@ -116,13 +115,11 @@ export function registerDocsCommands(program: Command): void {
         // even when we delegate the actual checking to lychee).
         writeDocRefsIndex(index, repoRoot);
 
-        // Foreground: core kinds only — file/cli/script/env/config.
-        // URL kind is always handled separately (delegated to lychee or skipped).
+        // Foreground: file and script refs. URL refs are always handled
+        // separately (delegated to lychee or skipped).
         // The resolver classifies missing-but-gitignored targets (generated
         // outputs) as skipped rather than broken via `git check-ignore`.
-        const report = await resolveRefs(index, repoRoot, {
-          kinds: ["file", "cli", "script", "env", "config"],
-        });
+        const report = await resolveRefs(index, repoRoot);
 
         // Render core results to stdout (JSON or markdown). The markdown
         // report file, when requested, is written regardless of stdout format.
@@ -394,19 +391,3 @@ export function registerDocsCommands(program: Command): void {
       }),
     );
 }
-
-// ---------------------------------------------------------------------------
-// @internal — exposed for testing only (prefixed with _ per project convention)
-// ---------------------------------------------------------------------------
-
-/** @internal — exposed for testing */
-export const _readCheckUrlsConfig = readCheckUrlsConfig;
-
-/** @internal — exposed for testing */
-export const _countUrlRefs = countUrlRefs;
-
-/** @internal — exposed for testing */
-export const _lycheeArgs = lycheeArgs;
-
-/** @internal — exposed for testing */
-export const _hasLychee = hasLychee;

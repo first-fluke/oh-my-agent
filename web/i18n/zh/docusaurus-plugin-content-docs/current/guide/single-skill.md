@@ -15,7 +15,7 @@ description: oh-my-agent 单领域任务的详细指南，涵盖适用时机、�
 3. 选定技能会检查仓库，说明影响结果的假设，并报告实际运行的检查。
 4. 如果任务扩展到 API、UI、数据库或移动端边界，停止单技能运行并切换到 `/work`。
 
-对于停滞的受管运行，使用 `oma agent status <session-id> [agent-id]`，然后检查 `.agents/state/agent-runs/` 中的回执和注入的声明路径，再重试。供应商和恢复行为请参见[重要默认值](../getting-started/important-defaults.md)。
+对于停滞的受管运行，使用 `oma agent status <session-id> [agent-id]`，然后检查 `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` 中的回执和注入的声明路径，再重试。供应商和恢复行为请参见[重要默认值](../getting-started/important-defaults.md)。
 
 ---
 

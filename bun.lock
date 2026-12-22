@@ -17,7 +17,7 @@
     },
     "cli": {
       "name": "oh-my-agent",
-      "version": "27.8.0",
+      "version": "27.10.2",
       "bin": {
         "oh-my-agent": "./bin/cli.js",
         "oma": "./bin/cli.js",
@@ -67,7 +67,7 @@
     },
     "web": {
       "name": "web",
-      "version": "18.7.0",
+      "version": "18.9.1",
       "dependencies": {
         "@docusaurus/core": "3.10.2",
         "@docusaurus/faster": "3.10.2",

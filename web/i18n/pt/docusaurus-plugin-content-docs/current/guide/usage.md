@@ -350,12 +350,12 @@ Quando você executa `oma agent spawn`, a CLI:
 2. Injeta o protocolo de execução específico do vendor de `.agents/skills/_shared/runtime/execution-protocols/{vendor}.md`
 3. Compõe o prompt do agente usando as regras centrais do SKILL.md, o protocolo de execução e os recursos relevantes à tarefa
 4. Inicia o agente como um processo CLI independente
-5. A execução registra um recibo estruturado em `.agents/state/agent-runs/` e injeta um caminho de claim
+5. A execução registra um recibo estruturado em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` e injeta um caminho de claim
 6. O agente escreve um claim estruturado; arquivos Markdown de progresso e resultado legíveis por humanos são complementares
 
 ### Armazenamento de memória do projeto
 
-Os agentes coordenam por meio de arquivos duráveis em `.agents/state/memories/` (projetos antigos recorrem ao caminho legado `.serena/memories/`). Esse diretório guarda resumos de sessão, quadros de tarefas, progresso, lições e registros de experimentos. Relatórios legíveis por humanos `result-{agentId}-{taskId}-{runId}-{sessionId}.md` ficam em `.agents/results/`. Recibos e claims estruturados em `.agents/state/agent-runs/` continuam autoritativos para spawns da CLI, e planos de execução congelados ficam em `.agents/state/agent-plans/`. Os agentes leem e escrevem esses arquivos com suas ferramentas nativas; o mapeamento de ferramentas permanece configurável em `.agents/mcp.json → memoryConfig.tools`.
+Os agentes coordenam por meio de arquivos duráveis em `.agents/state/memories/` (projetos antigos recorrem ao caminho legado `.serena/memories/`). Esse diretório guarda resumos de sessão, quadros de tarefas, progresso, lições e registros de experimentos. Relatórios legíveis por humanos `result-{agentId}-{taskId}-{runId}-{sessionId}.md` ficam em `.agents/results/`. Recibos e claims estruturados em `~/.oma/u/<profile>/projects/<project-hash>/agent-runs/` continuam autoritativos para spawns da CLI, e planos de execução congelados ficam em `~/.oma/u/<profile>/projects/<project-hash>/agent-plans/`. Os agentes leem e escrevem esses arquivos com suas ferramentas nativas; o mapeamento de ferramentas permanece configurável em `.agents/mcp.json → memoryConfig.tools`.
 
 ### Documentos e relatórios
 

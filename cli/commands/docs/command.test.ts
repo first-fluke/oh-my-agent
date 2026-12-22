@@ -47,7 +47,6 @@ const reporterMock = vi.hoisted(() => ({
 const urlCheckMock = vi.hoisted(() => ({
   countUrlRefs: vi.fn(() => 0),
   hasLychee: vi.fn(() => false),
-  lycheeArgs: vi.fn(() => [] as string[]),
   readCheckUrlsConfig: vi.fn(() => false),
   readDocsExcludeConfig: vi.fn(() => [] as string[]),
   runLycheeSync: vi.fn(),
