@@ -16,7 +16,7 @@ import {
   streamJsonl,
 } from "../utils/history-parser.js";
 
-const CODEX_DIR = join(homedir(), ".codex");
+const CODEX_DIR = process.env.CODEX_HOME?.trim() || join(homedir(), ".codex");
 const HISTORY_PATH = join(CODEX_DIR, "history.jsonl");
 const SESSION_DIRS = ["sessions", "archived_sessions"] as const;
 
