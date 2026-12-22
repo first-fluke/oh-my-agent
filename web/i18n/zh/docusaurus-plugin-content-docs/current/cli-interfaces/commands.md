@@ -1749,7 +1749,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` 接受 `all`（默认）、`sessions` 或 `serena`。`--max-age <duration>` 需要带单位，例如 `50d`；`0` 表示禁用按时间清理。
 
-`memory keys` 配置 Honcho 连接或嵌入凭据；`--dry-run` 只预览写入位置，不读取也不写入密钥。`memory setup` 准备 AgentMemory 端点，并可选择用 `--install` 安装或用 `--start` 启动它。`memory daemon` 和 `memory service` 管理本地进程或操作系统服务集成。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade` 和 `memory gc` 属于维护操作；执行前请先检查它们的 JSON 或试运行输出。
+`memory keys` 配置 Honcho 连接或嵌入凭据；`--dry-run` 只预览写入位置，不读取也不写入密钥。`memory setup` 准备 AgentMemory 端点，并可选择用 `--install` 安装或用 `--start` 启动它。`memory daemon` 和 `memory service` 管理本地进程或操作系统服务集成。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade` 和 `memory gc` 属于维护操作；执行前请先检查它们的 JSON 或试运行输出。备份会复制 `~/.agentmemory`；如果 AgentMemory 把存储放在其他文件夹，也会把该文件夹复制为 `data-dir/`。
 
 ## 技能管理 {#skill-management}
 

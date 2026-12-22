@@ -1801,7 +1801,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` przyjmuje `all` (domyślnie), `sessions` lub `serena`. `--max-age <duration>` wymaga jednostki, na przykład `50d`; `0` wyłącza przycinanie według wieku.
 
-`memory keys` konfiguruje połączenie Honcho lub dane uwierzytelniające embeddingów; `--dry-run` pokazuje miejsca docelowe bez odczytu ani zapisu kluczy. `memory setup` przygotowuje punkt końcowy AgentMemory i może opcjonalnie wykonać `--install` lub `--start`. `memory daemon` i `memory service` zarządzają lokalnym procesem lub integracją usługi systemowej. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` i `memory gc` są działaniami konserwacyjnymi; przed ich zastosowaniem sprawdź ich JSON lub wynik dry-run.
+`memory keys` konfiguruje połączenie Honcho lub dane uwierzytelniające embeddingów; `--dry-run` pokazuje miejsca docelowe bez odczytu ani zapisu kluczy. `memory setup` przygotowuje punkt końcowy AgentMemory i może opcjonalnie wykonać `--install` lub `--start`. `memory daemon` i `memory service` zarządzają lokalnym procesem lub integracją usługi systemowej. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` i `memory gc` są działaniami konserwacyjnymi; przed ich zastosowaniem sprawdź ich JSON lub wynik dry-run. Kopia zapasowa obejmuje `~/.agentmemory`, a jeśli AgentMemory trzyma swój magazyn w innym folderze, także ten folder jako `data-dir/`.
 
 ## Zarządzanie umiejętnościami {#skill-management}
 

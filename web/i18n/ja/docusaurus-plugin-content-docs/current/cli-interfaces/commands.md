@@ -1791,7 +1791,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` は `all`（デフォルト）、`sessions`、`serena` を受け付けます。`--max-age <duration>` には `50d` のような単位が必要で、`0` は期間による削除を無効にします。
 
-`memory keys` は Honcho 接続または埋め込み認証情報を設定し、`--dry-run` はキーを読み書きせず宛先を表示します。`memory setup` は AgentMemory エンドポイントを準備し、`--install` または `--start` を任意で指定できます。`memory daemon` と `memory service` はローカルプロセスまたは OS サービス連携を管理します。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade`、`memory gc` は保守操作です。適用前に JSON または dry-run の出力を確認してください。
+`memory keys` は Honcho 接続または埋め込み認証情報を設定し、`--dry-run` はキーを読み書きせず宛先を表示します。`memory setup` は AgentMemory エンドポイントを準備し、`--install` または `--start` を任意で指定できます。`memory daemon` と `memory service` はローカルプロセスまたは OS サービス連携を管理します。`memory maintain backup|prune|vacuum`、`memory retry drain`、`memory upgrade`、`memory gc` は保守操作です。適用前に JSON または dry-run の出力を確認してください。バックアップは `~/.agentmemory` をコピーし、AgentMemory が別のフォルダーにストアを置いている場合は、そのフォルダーも `data-dir/` としてコピーします。
 
 ## スキル管理 {#skill-management}
 
