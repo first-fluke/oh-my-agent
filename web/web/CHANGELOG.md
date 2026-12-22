@@ -1,5 +1,21 @@
 # Changelog
 
+## [18.9.4](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.3...web-v18.9.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **config:** report settings that oma does not know ([bd5445c](https://github.com/first-fluke/oh-my-agent/commit/bd5445c474c6566e605c4842cc3387cbe8cb7eee))
+* **model:** accept the suggested model block and roles without a model ([9d4558e](https://github.com/first-fluke/oh-my-agent/commit/9d4558e74d922152759a22bc75137694ab064c50))
+
+
+### Refactoring
+
+* **cli:** simplify agent, state, recap, retro and git code ([a2dc287](https://github.com/first-fluke/oh-my-agent/commit/a2dc2872b06e5dd2aa97d31a67dba9c6dfd596c8))
+* **cli:** simplify docs, search, slide, video and verify ([9938d52](https://github.com/first-fluke/oh-my-agent/commit/9938d520c27da02259ffdb453d7316334d5a5ec1))
+* **cli:** simplify skill evaluation, lint and doctor ([c48a40c](https://github.com/first-fluke/oh-my-agent/commit/c48a40ca7f0b281b3e709c1318b7db103ea4f36b))
+* **install:** share steps and drop unused code in install and update ([cb7b67f](https://github.com/first-fluke/oh-my-agent/commit/cb7b67f3a0930952ab530d44f0f46d7f9f67b557))
+
 ## [18.9.3](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.2...web-v18.9.3) (2026-12-22)
 
 
