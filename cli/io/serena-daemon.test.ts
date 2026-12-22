@@ -616,7 +616,8 @@ describe("ensureSerenaDaemon", () => {
       runtimeRevision: "v2",
       probe: vi.fn(async () => ++polls > 3),
       stopDaemon: vi.fn(),
-      busyWaitMs: 50,
+      busyWaitMs: 5_000,
+      timeoutMs: 5_000,
     };
     expect(await ensureSerenaDaemon(changed)).toEqual({
       ...first,
