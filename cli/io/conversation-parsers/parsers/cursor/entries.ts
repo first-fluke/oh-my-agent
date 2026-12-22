@@ -61,14 +61,18 @@ export function dedupeCursorEntries(
   return [...seen.values()].sort((a, b) => a.timestamp - b.timestamp);
 }
 
+function sessionStart(file: AgentTranscriptFile): number {
+  const stat = statSync(file.filePath);
+  return stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.ctimeMs;
+}
+
 export function entriesFromAgentTranscript(
   file: AgentTranscriptFile,
   start: number,
   end: number,
 ): NormalizedEntry[] {
-  const stat = statSync(file.filePath);
-  const birthMs = stat.birthtimeMs > 0 ? stat.birthtimeMs : stat.ctimeMs;
-  const endMs = stat.mtimeMs;
+  const birthMs = sessionStart(file);
+  const endMs = statSync(file.filePath).mtimeMs;
   const project = projectSlugToName(file.projectSlug);
 
   const messages: CursorMessage[] = [];
@@ -128,21 +132,22 @@ export function rawTurnsFromAgentTranscript(
   file: AgentTranscriptFile,
   start: number,
   end: number,
-): { turns: MemoryRawTurn[]; skippedMissingTimestamp: number } {
+): MemoryRawTurn[] {
   const turns: MemoryRawTurn[] = [];
   const project = projectSlugToName(file.projectSlug);
-  let skippedMissingTimestamp = 0;
+  // Cursor writes no time per message. Undated rows follow the row before
+  // them, the first one the start of the session: rows added later leave the
+  // times, and so the idempotency keys, of earlier ones unchanged.
+  let clock = Math.round(sessionStart(file));
 
   for (const row of readJsonlSync<CursorRawTranscriptRow>(file.filePath)) {
     const role =
       row.role === "user" || row.role === "assistant" ? row.role : null;
     if (!role) continue;
 
-    const timestamp = parseTimestampMs(row.timestamp ?? row.createdAt);
-    if (!timestamp) {
-      skippedMissingTimestamp += 1;
-      continue;
-    }
+    const timestamp =
+      parseTimestampMs(row.timestamp ?? row.createdAt) || clock + 1;
+    clock = timestamp;
     if (!inWindow(timestamp, start, end)) continue;
 
     const content = extractMessageContent(row.message?.content);
@@ -159,11 +164,12 @@ export function rawTurnsFromAgentTranscript(
         sourcePath: file.filePath,
         vendorSessionId: file.sessionId,
         project,
+        projectDir: file.projectDir,
       }),
     );
   }
 
-  return { turns, skippedMissingTimestamp };
+  return turns;
 }
 
 export function entriesFromStore(

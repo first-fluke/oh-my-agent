@@ -16,17 +16,28 @@ import {
 
 const GEMINI_BASE = join(homedir(), ".gemini", "tmp");
 
-function findSessionFiles(): Array<{ path: string; project: string }> {
+interface GeminiSessionFile {
+  path: string;
+  project: string;
+  /** Absolute project path, which Gemini CLI keeps in `.project_root`. */
+  projectDir?: string;
+}
+
+function findSessionFiles(): GeminiSessionFile[] {
   if (!existsSync(GEMINI_BASE)) return [];
 
-  const files: Array<{ path: string; project: string }> = [];
+  const files: GeminiSessionFile[] = [];
   try {
-    for (const projectDir of readdirSync(GEMINI_BASE)) {
-      const chatsDir = join(GEMINI_BASE, projectDir, "chats");
+    for (const project of readdirSync(GEMINI_BASE)) {
+      const chatsDir = join(GEMINI_BASE, project, "chats");
       if (!existsSync(chatsDir)) continue;
+      const root = join(GEMINI_BASE, project, ".project_root");
+      const projectDir = existsSync(root)
+        ? readFileSync(root, "utf-8").trim()
+        : undefined;
       for (const file of readdirSync(chatsDir)) {
         if (file.startsWith("session-") && file.endsWith(".json")) {
-          files.push({ path: join(chatsDir, file), project: projectDir });
+          files.push({ path: join(chatsDir, file), project, projectDir });
         }
       }
     }
@@ -73,7 +84,7 @@ registerParser({
 
   async parseRaw(start, end) {
     const turns: MemoryRawTurn[] = [];
-    for (const { path: file, project } of findSessionFiles()) {
+    for (const { path: file, project, projectDir } of findSessionFiles()) {
       try {
         const data = JSON.parse(readFileSync(file, "utf-8"));
         const sessionId = data.sessionId || file;
@@ -97,6 +108,7 @@ registerParser({
               sourcePath: file,
               vendorSessionId: sessionId,
               project,
+              projectDir,
             }),
           );
         }

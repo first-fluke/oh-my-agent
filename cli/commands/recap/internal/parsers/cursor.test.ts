@@ -188,7 +188,7 @@ describe("cursor raw parser", async () => {
   await import("./cursor.js");
   const parser = getParsers().find((p) => p.name === "cursor");
 
-  it("imports only transcript rows with exact timestamps", async () => {
+  it("imports transcript rows with their workspace, undated ones too", async () => {
     rmSync(join(tempHome, ".cursor"), { recursive: true, force: true });
     const ts = new Date("2026-05-29T00:00:00.000Z").getTime();
     const transcriptDir = join(
@@ -232,13 +232,18 @@ describe("cursor raw parser", async () => {
       ].join("\n"),
       "utf-8",
     );
+    writeFileSync(
+      join(transcriptDir, "..", "..", ".workspace-trusted"),
+      JSON.stringify({ workspacePath: "/Users/alice/Documents/oh-my-agent" }),
+      "utf-8",
+    );
 
     const result = await parser?.parseRaw?.(ts - 10_000, ts + 10_000);
     const raw = Array.isArray(result)
       ? { turns: result, warnings: [] }
       : result;
 
-    expect(raw?.turns).toHaveLength(2);
+    expect(raw?.turns).toHaveLength(3);
     expect(raw?.turns[0]).toMatchObject({
       vendor: "cursor",
       role: "user",
@@ -246,13 +251,29 @@ describe("cursor raw parser", async () => {
       sourcePath: transcriptPath,
       vendorSessionId: "cursor-session-1",
       project: "oh-my-agent",
+      projectDir: "/Users/alice/Documents/oh-my-agent",
     });
     expect(raw?.turns[1]).toMatchObject({
       role: "assistant",
       text: "fixed",
       sourcePath: transcriptPath,
     });
-    expect(raw?.warnings[0]).toContain("without exact timestamps");
+    expect(raw?.turns[2]).toMatchObject({
+      text: "missing ts",
+      timestamp: ts + 1001,
+    });
+
+    // A transcript without any time starts at the birth of its file.
+    writeFileSync(
+      transcriptPath,
+      JSON.stringify({ role: "user", message: { content: "undated" } }),
+      "utf-8",
+    );
+    const undated = await parser?.parseRaw?.(0, Date.now() + 10_000);
+    const [turn] = Array.isArray(undated) ? undated : (undated?.turns ?? []);
+    expect(turn?.timestamp).toBe(
+      Math.round(statSync(transcriptPath).birthtimeMs) + 1,
+    );
     rmSync(join(tempHome, ".cursor"), { recursive: true, force: true });
   });
 });

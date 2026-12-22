@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { cursorWorkspaceChatHash } from "../../../../utils/hash.js";
@@ -11,7 +11,19 @@ export type AgentTranscriptFile = {
   filePath: string;
   projectSlug: string;
   sessionId: string;
+  /** Absolute workspace path as Cursor recorded it. */
+  projectDir?: string;
 };
+
+/** Slugs are lossy, so only the path Cursor wrote down itself counts. */
+function trustedWorkspacePath(projectSlug: string): string | undefined {
+  try {
+    const file = join(CURSOR_PROJECTS, projectSlug, ".workspace-trusted");
+    return JSON.parse(readFileSync(file, "utf-8")).workspacePath;
+  } catch {
+    return undefined;
+  }
+}
 
 export function findAgentTranscriptFiles(): AgentTranscriptFile[] {
   if (!existsSync(CURSOR_PROJECTS)) return [];
@@ -25,6 +37,7 @@ export function findAgentTranscriptFiles(): AgentTranscriptFile[] {
         "agent-transcripts",
       );
       if (!existsSync(transcriptsDir)) continue;
+      const projectDir = trustedWorkspacePath(projectSlug);
 
       try {
         for (const sessionId of readdirSync(transcriptsDir)) {
@@ -34,7 +47,7 @@ export function findAgentTranscriptFiles(): AgentTranscriptFile[] {
             `${sessionId}.jsonl`,
           );
           if (existsSync(filePath)) {
-            files.push({ filePath, projectSlug, sessionId });
+            files.push({ filePath, projectSlug, sessionId, projectDir });
           }
         }
       } catch {

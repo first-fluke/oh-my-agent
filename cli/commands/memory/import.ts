@@ -164,7 +164,7 @@ export async function importAgentMemory(
   const warnings: string[] = [];
   if (vendorSources.includes("cursor") && !args.forcePartial) {
     warnings.push(
-      "cursor import only includes raw rows with exact timestamps; close Cursor and rerun with --force-partial if coverage is partial",
+      "cursor import reads agent transcripts only; undated turns get the start time of their session. Pass --force-partial to accept this",
     );
   }
 
