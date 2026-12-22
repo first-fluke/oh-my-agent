@@ -132,8 +132,7 @@ describe("installed standalone semantic delivery", () => {
         sessionId: vendorSid,
         omaSid: sid,
         activatedAt: new Date().toISOString(),
-        reinforcementCount: 0,
-        pendingEnding: { status: "completed", reason: "fixture_complete" },
+        reinforcementCount: 5,
       }),
     );
   }
@@ -209,9 +208,11 @@ describe("installed standalone semantic delivery", () => {
         .split("\n")
         .filter(Boolean)
         .map((line) => JSON.parse(line));
-      expect(queue).toHaveLength(1);
-      expect(queue[0].eventId).toBe(ended[0]?.eventId);
-      expect(queue[0].memoryTarget).toMatchObject({
+      const retries = queue.filter(
+        (item) => item.eventId === ended[0]?.eventId,
+      );
+      expect(retries).toHaveLength(1);
+      expect(retries[0].memoryTarget).toMatchObject({
         provider: "agentmemory",
         profile: "7",
         projectId,
@@ -275,8 +276,10 @@ describe("installed standalone semantic delivery", () => {
     expect(
       readEvents(root, sid).filter((event) => event.kind === "session.ended"),
     ).toHaveLength(1);
-    const queue = readFileSync(retryObservePath(root), "utf8").trim();
-    expect(JSON.parse(queue).memoryTarget.projectDir).toBe(
+    const [retry = ""] = readFileSync(retryObservePath(root), "utf8")
+      .trim()
+      .split("\n");
+    expect(JSON.parse(retry).memoryTarget.projectDir).toBe(
       projectIdentity(root).projectDir,
     );
   });

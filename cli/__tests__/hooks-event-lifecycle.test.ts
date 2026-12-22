@@ -171,7 +171,7 @@ describe("persistent stop event lifecycle", () => {
     expect(readFileSync(summary, "utf-8")).toContain("workflow_done");
   });
 
-  it("keeps terminal completion recoverable when the terminal append fails", async () => {
+  it("lets the stop through when the end of the session cannot be recorded", async () => {
     const stateFile = mode({ goal: undefined });
     const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     vi.mocked(appendFileSync).mockImplementationOnce(() => {
@@ -183,15 +183,10 @@ describe("persistent stop event lifecycle", () => {
         context(),
       ),
     ).toBeNull();
-    expect(existsSync(stateFile)).toBe(true);
-    expect(readIndex(projectDir).active.main).toBe(omaSid);
-    expect(await run({ kind: "stop", cwd: projectDir }, context())).toBeNull();
     expect(existsSync(stateFile)).toBe(false);
-    expect(
-      readEvents(projectDir, omaSid).find(
-        (event) => event.kind === "session.ended",
-      )?.payload,
-    ).toMatchObject({ status: "completed", reason: "workflow_done" });
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining("terminal append unavailable"),
+    );
     expect(spawn).not.toHaveBeenCalled();
     stderr.mockRestore();
   });

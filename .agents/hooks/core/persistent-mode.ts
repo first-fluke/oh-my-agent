@@ -24,6 +24,7 @@ import {
 import { UNKNOWN_SESSION_ID } from "./constants.ts";
 import {
   DEACTIVATION_PHRASES,
+  deactivateAllPersistentModes,
   normalizeForMatching,
   stripSystemEchoes,
 } from "./keyword-detector.ts";
@@ -328,16 +329,11 @@ async function emitGateEvent(
   }
 }
 
-interface PendingEnding {
+interface SessionEnding {
+  state: ModeState;
   status: "completed" | "failed";
   reason: string;
 }
-
-interface SessionEnding extends PendingEnding {
-  state: ModeState;
-}
-
-type RecoverableModeState = ModeState & { pendingEnding?: PendingEnding };
 
 async function finishPersistentSessions(
   projectDir: string,
@@ -361,10 +357,6 @@ async function finishPersistentSessions(
       )
     )
       continue;
-    const pending: PendingEnding = {
-      status: ending.status,
-      reason: ending.reason,
-    };
     try {
       const { readEvents } = await import("./state-core.ts");
       const { emitEvent } = await import("./state-emit.ts");
@@ -380,40 +372,20 @@ async function finishPersistentSessions(
                   "reinforcement_exhausted",
                 ].includes(String(event.payload?.reason ?? "")),
             );
-      if (previousStopFailure) {
-        pending.status = "failed";
-        pending.reason = String(previousStopFailure.payload?.reason);
-      }
       await emitEvent(projectDir, sid, {
         kind: "session.ended",
         payload: {
           workflow: ending.state.workflow,
-          status: pending.status,
-          reason: pending.reason,
+          status: previousStopFailure ? "failed" : ending.status,
+          reason: previousStopFailure
+            ? String(previousStopFailure.payload?.reason)
+            : ending.reason,
         },
       });
-    } catch {
-      // Preserve a terminal retry without overwriting a newly activated mode.
-      const path = join(
-        getStateDir(projectDir),
-        `${ending.state.workflow}-state-${sessionId}.json`,
+    } catch (error) {
+      process.stderr.write(
+        `[oma] Could not record the end of ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
       );
-      try {
-        if (!existsSync(path))
-          writeFileSync(
-            path,
-            JSON.stringify(
-              { ...ending.state, pendingEnding: pending },
-              null,
-              2,
-            ),
-            { flag: "wx" },
-          );
-      } catch (error) {
-        process.stderr.write(
-          `[oma] Could not retain session end retry for ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
-        );
-      }
       continue;
     }
     // Summary export is optional and follows successful terminal persistence.
@@ -460,14 +432,14 @@ function readModeState(
   projectDir: string,
   workflow: string,
   sessionId: string,
-): RecoverableModeState | null {
+): ModeState | null {
   const path = join(
     getStateDir(projectDir),
     `${workflow}-state-${sessionId}.json`,
   );
   if (!existsSync(path)) return null;
   try {
-    return JSON.parse(readFileSync(path, "utf-8")) as RecoverableModeState;
+    return JSON.parse(readFileSync(path, "utf-8")) as ModeState;
   } catch {
     return null;
   }
@@ -488,23 +460,6 @@ export function deactivate(
     `${workflow}-state-${sessionId}.json`,
   );
   if (existsSync(path)) unlinkSync(path);
-}
-
-/** Delete all persistent-workflow state files for a session (full deactivation). */
-export function deactivateAllForSession(
-  projectDir: string,
-  sessionId: string,
-): void {
-  const stateDir = getStateDir(projectDir);
-  if (!existsSync(stateDir)) return;
-  const suffix = `-state-${sessionId}.json`;
-  try {
-    for (const file of readdirSync(stateDir)) {
-      if (file.endsWith(suffix)) unlinkSync(join(stateDir, file));
-    }
-  } catch {
-    /* ignore */
-  }
 }
 
 /**
@@ -653,7 +608,7 @@ export async function run(
   // also lack a resolvable id. Sweep any such orphan files (they should no
   // longer be created — see activateMode) and never block under this id.
   if (sessionId === UNKNOWN_SESSION_ID) {
-    deactivateAllForSession(projectDir, UNKNOWN_SESSION_ID);
+    deactivateAllPersistentModes(projectDir, UNKNOWN_SESSION_ID);
     return null;
   }
 
@@ -675,7 +630,7 @@ export async function run(
           reason: "workflow_done",
         }),
       );
-    deactivateAllForSession(projectDir, sessionId);
+    deactivateAllPersistentModes(projectDir, sessionId);
     await finishPersistentSessions(projectDir, sessionId, endings);
     return null;
   }
@@ -686,18 +641,6 @@ export async function run(
   for (const workflow of persistentWorkflows) {
     const state = readModeState(projectDir, workflow, sessionId);
     if (!state) continue;
-
-    if (
-      state.pendingEnding &&
-      (state.pendingEnding.status === "completed" ||
-        state.pendingEnding.status === "failed") &&
-      typeof state.pendingEnding.reason === "string" &&
-      state.pendingEnding.reason.trim()
-    ) {
-      deactivate(projectDir, workflow, sessionId);
-      endings.push({ state, ...state.pendingEnding });
-      continue;
-    }
 
     // (1) Wall-clock budget: exhausted → failed terminal stop. A machine
     // verdict, not model discretion — the stop is allowed and the exhaustion
