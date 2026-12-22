@@ -5,7 +5,10 @@ import {
   resolveJsonMode,
   runAction,
 } from "../../utils/cli-framework.js";
-import { collectProfileReport } from "./profile.js";
+import {
+  collectProfileReport,
+  serializeProfileReportAsJson,
+} from "./profile.js";
 import { collectDoctorReport, serializeReportAsJson } from "./report.js";
 import { renderDoctorReport, renderProfileReport } from "./ui.js";
 
@@ -19,7 +22,8 @@ export async function doctor(
     // In project mode this resolves to process.cwd(), preserving the walk-up
     // that lets `oma doctor --profile` work from a subdirectory.
     const report = await collectProfileReport(safeGetInstallRoot());
-    await renderProfileReport(report);
+    if (jsonMode) console.log(serializeProfileReportAsJson(report));
+    else await renderProfileReport(report);
     return;
   }
 

@@ -157,9 +157,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | 在报告中包含该智能体的自愈关卡检查。 |
 
 **检查内容**：
-- CLI 安装情况：`claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi` 和 `pi`（版本和路径）。
+- CLI 安装情况：`claude`、`codex`、`qwen`、`agy`、`grok`、`kiro-cli`、`kimi` 和 `pi`（版本和路径）。只有 `oma-config.yaml` 的 `vendors:` 中列出的 CLI 缺失时才计为问题。
 - 每个 CLI 的身份验证状态。
-- Claude Code（`~/.claude.json`）和 Codex（`~/.codex/config.toml`）的 MCP 配置。
+- 每个已安装 CLI 的 MCP 配置：宿主读取的、声明了服务器的第一个文件，先项目后用户。
 - 已安装的技能：有哪些技能及其状态。
 - 记忆存储目录：`.agents/state/memories/` 是否存在以及文件数量（较旧的项目会回退到旧版 `.serena/memories/` 路径）。
 - 双重安装标记（项目与全局）及相关警告。

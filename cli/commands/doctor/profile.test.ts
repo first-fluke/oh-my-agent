@@ -612,7 +612,6 @@ describe("serializeProfileReportAsJson", () => {
 
     expect(parsed).toHaveProperty("profileName");
     expect(parsed).toHaveProperty("rows");
-    expect(parsed).toHaveProperty("qwenOAuth");
     expect(parsed).toHaveProperty("isAntigravity");
     expect(parsed).toHaveProperty("missingPreset");
   });

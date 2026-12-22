@@ -14,7 +14,7 @@ import {
 } from "../../platform/skills-installer.js";
 import { evaluateSelfHealingGate } from "../../state/self-healing.js";
 import type { SkillCheck } from "../../types/index.js";
-import { loadSerenaConfig } from "../../utils/config.js";
+import { loadOmaConfig, loadSerenaConfig } from "../../utils/config.js";
 import { collectFeedbackBacklog } from "../harness/feedback.js";
 import { auditSkills } from "../skills/audit.js";
 import { MIN_TASKS } from "../skills/eval.js";
@@ -138,7 +138,7 @@ export async function collectDoctorReport(
 
   const mcpChecks: McpCheck[] = clis
     .filter((c) => c.installed)
-    .map((cli) => ({ ...cli, mcp: checkMCPConfig(cli.name) }));
+    .map((cli) => ({ ...cli, mcp: checkMCPConfig(root, cli.name) }));
 
   const skillChecks = checkSkills(root);
 
@@ -164,7 +164,14 @@ export async function collectDoctorReport(
     } catch {}
   }
 
-  const missingCLIs = clis.filter((c) => !c.installed);
+  // Only a CLI this install selected is a problem when it is missing.
+  const selectedVendors: unknown = loadOmaConfig(root)?.vendors;
+  const missingCLIs = clis.filter(
+    (c) =>
+      !c.installed &&
+      Array.isArray(selectedVendors) &&
+      selectedVendors.includes(c.name),
+  );
   const missingSkills: SkillCheck[] =
     skillChecks.length > 0
       ? skillChecks.filter((s) => !s.installed || !s.hasSkillMd)

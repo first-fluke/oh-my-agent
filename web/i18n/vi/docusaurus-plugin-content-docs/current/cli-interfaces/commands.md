@@ -156,9 +156,9 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--heal-check <agent-type>` | Đưa kiểm tra cổng self-healing của agent đó vào báo cáo. |
 
 **Kiểm tra:**
-- Cài đặt CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` và `pi` (phiên bản và đường dẫn).
+- Cài đặt CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` và `pi` (phiên bản và đường dẫn). CLI bị thiếu chỉ tính là vấn đề khi `vendors:` trong `oma-config.yaml` có liệt kê nó.
 - Trạng thái xác thực của từng CLI.
-- Cấu hình MCP cho Claude Code (`~/.claude.json`) và Codex (`~/.codex/config.toml`).
+- Cấu hình MCP của từng CLI đã cài: file đầu tiên mà host đọc và có khai báo server, project trước rồi đến user.
 - Skill đã cài: những skill nào đang có và trạng thái của chúng.
 - Thư mục memory store: sự tồn tại và số lượng file của `.agents/state/memories/` (project cũ hơn fallback về đường dẫn legacy `.serena/memories/`).
 - Marker cài đặt kép (project so với global) và các cảnh báo liên quan.

@@ -369,7 +369,7 @@ export async function collectProfileReport(
 }
 
 // ---------------------------------------------------------------------------
-// Serialization helpers (for --json integration, future use)
+// Serialization (--profile --json)
 // ---------------------------------------------------------------------------
 
 export function serializeProfileReportAsJson(report: ProfileReport): string {
@@ -383,11 +383,6 @@ export function serializeProfileReportAsJson(report: ProfileReport): string {
       allFromPreset: report.allFromPreset,
       isAntigravity: report.isAntigravity,
       rows: report.rows,
-      qwenOAuth: {
-        hasLegacySession: report.qwenOAuth.hasLegacySession,
-        migrationNeeded: report.qwenOAuth.migrationNeeded,
-        tokenPath: report.qwenOAuth.tokenPath ?? null,
-      },
     },
     null,
     2,

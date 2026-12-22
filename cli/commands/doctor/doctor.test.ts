@@ -329,6 +329,40 @@ async function settleInstalledClis(
   await vi.advanceTimersByTimeAsync(0);
 }
 
+describe("missing CLI issues", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    spawnState.lastProcs.length = 0;
+    vi.clearAllMocks();
+    spawnState.execFileSyncFn.mockReturnValue("");
+  });
+
+  afterEach(() => {
+    vi.mocked(existsSync).mockReturnValue(false);
+    vi.mocked(readFileSync).mockReturnValue("");
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["vendors: [claude, codex]\n", ["codex"]],
+    ["language: en\n", []],
+  ])("counts only the CLIs that %j selects", async (config, missing) => {
+    const isConfig = (p: unknown) =>
+      slash(p).endsWith(".agents/oma-config.yaml");
+    vi.mocked(existsSync).mockImplementation(isConfig);
+    vi.mocked(readFileSync).mockImplementation((p) =>
+      isConfig(p) ? config : "",
+    );
+
+    const reportPromise = collectDoctorReport();
+    await vi.advanceTimersByTimeAsync(0);
+    await settleInstalledClis(["claude"]);
+
+    const report = await reportPromise;
+    expect(report.missingCLIs.map((cli) => cli.name)).toEqual(missing);
+  });
+});
+
 describe("vendor doc OMA block checks", () => {
   beforeEach(() => {
     vi.useFakeTimers();
