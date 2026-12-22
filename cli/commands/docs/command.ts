@@ -203,38 +203,14 @@ export function registerDocsCommands(program: Command): void {
         const opts = command.opts() as { json?: boolean };
         const repoRoot = process.cwd();
 
-        // T12-1: Load or rebuild DocRefsIndex
-        const indexPath = path.join(
-          repoRoot,
-          "docs",
-          "generated",
-          "doc-refs.json",
-        );
-        let index = await extractDocRefs(
+        // Always extract again: `docs verify <path>` writes an index of only
+        // that path, so an index on disk may miss docs.
+        const index = await extractDocRefs(
           repoRoot,
           undefined,
           readDocsExcludeConfig(repoRoot),
         );
-
-        // Use cached index if it exists and is recent (within 5 minutes)
-        if (fs.existsSync(indexPath)) {
-          try {
-            const stat = fs.statSync(indexPath);
-            const ageMs = Date.now() - stat.mtimeMs;
-            if (ageMs < 5 * 60 * 1000) {
-              const raw = fs.readFileSync(indexPath, "utf-8");
-              index = JSON.parse(raw);
-            } else {
-              // Stale — regenerate
-              writeDocRefsIndex(index, repoRoot);
-            }
-          } catch {
-            // Fallback: use freshly extracted index
-            writeDocRefsIndex(index, repoRoot);
-          }
-        } else {
-          writeDocRefsIndex(index, repoRoot);
-        }
+        writeDocRefsIndex(index, repoRoot);
 
         // Find candidate docs that reference the changed files.
         const proposals = await proposeSyncPatches({

@@ -55,14 +55,16 @@ const urlCheckMock = vi.hoisted(() => ({
   urlReportPath: vi.fn(() => "/fake/url-drift.json"),
 }));
 
+const syncMock = vi.hoisted(() => ({
+  proposeSyncPatches: vi.fn(async () => []),
+}));
+
 vi.mock("node:fs", () => ({ default: fsMock, ...fsMock }));
 vi.mock("./extract.js", () => extractMock);
 vi.mock("./resolve.js", () => resolveMock);
 vi.mock("./reporter.js", () => reporterMock);
 vi.mock("./command/url-check.js", () => urlCheckMock);
-vi.mock("./sync-propose.js", () => ({
-  proposeSyncPatches: vi.fn(async () => []),
-}));
+vi.mock("./sync-propose.js", () => syncMock);
 vi.mock("./i18n-drift.js", () => ({
   detectI18nDrift: vi.fn(() => []),
   summarizeDrift: vi.fn(),
@@ -124,5 +126,45 @@ describe("oma docs verify --report-file", () => {
     await runVerify("--json", "--no-urls");
 
     expect(fsMock.writeFileSync).not.toHaveBeenCalled();
+  });
+});
+
+describe("oma docs sync", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  // Regression: `docs verify <file>` writes an index of only that file, and
+  // sync reused any index younger than five minutes.
+  it("ignores a fresh index on disk that covers only one doc", async () => {
+    fsMock.existsSync.mockReturnValue(true);
+    fsMock.statSync.mockReturnValue({ mtimeMs: Date.now() });
+    fsMock.readFileSync.mockReturnValue(
+      JSON.stringify({ docs: [{ path: "only.md", refs: [] }] }),
+    );
+    const fullIndex = {
+      schemaVersion: 1,
+      generator: "test",
+      docs: [
+        { path: "only.md", refs: [] },
+        { path: "other.md", refs: [] },
+      ],
+    };
+    extractMock.extractDocRefs.mockResolvedValueOnce(fullIndex as never);
+
+    await buildProgram().parseAsync(["node", "oma", "docs", "sync", "--json"]);
+
+    expect(syncMock.proposeSyncPatches).toHaveBeenCalledWith(
+      expect.objectContaining({ index: fullIndex }),
+    );
+    expect(extractMock.writeDocRefsIndex).toHaveBeenCalledWith(
+      fullIndex,
+      expect.any(String),
+    );
   });
 });
