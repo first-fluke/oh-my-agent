@@ -182,7 +182,10 @@ class GuardedAdapterTests(unittest.TestCase):
         self.import_tools()
         result = installer.reconcile(self.root / "serena", "2.1.0", SOURCE, True)
         self.assertEqual(result["status"], "ready")
-        self.assertEqual([entry["part"] for entry in result["disabled"]], ["dart"])
+        # The stub package has no ls_manager, so the lifecycle part is off too.
+        self.assertEqual(
+            [entry["part"] for entry in result["disabled"]], ["dart", "lifecycle"]
+        )
         self.assertIn("OMA dart adapter disabled:", result["degraded"])
         self.assertIn("ToolMarkerSymbolicRead", result["degraded"])
 

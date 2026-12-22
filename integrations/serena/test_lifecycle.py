@@ -59,6 +59,9 @@ class FakeServer(SolidLanguageServer):
         self.server_started = False
         self.starts = 0
 
+    def _create_base_initialize_params(self):
+        return {}
+
     def _start_server(self):
         self.starts += 1
         self.server.start()

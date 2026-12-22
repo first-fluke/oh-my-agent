@@ -116,7 +116,7 @@ def atomic_write(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".oma-")
     try:
-        with os.fdopen(fd, "w") as output:
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
             output.write(content)
         if path.exists():
             os.chmod(temporary, path.stat().st_mode & 0o777)
@@ -172,15 +172,15 @@ def reconcile(package, version, source, check_only=False):
                      f"<{MAX_MAJOR + 1}.0.0)",
         }
     payloads = {
-        package / "tools" / name: (source / name).read_text() for name in MODULES
+        package / "tools" / name: (source / name).read_text("utf-8") for name in MODULES
     }
     init = package / "tools/__init__.py"
-    text = init.read_text()
+    text = init.read_text("utf-8")
     updated = patched(text)
     outdated = [
         target
         for target, payload in payloads.items()
-        if not target.is_file() or target.read_text() != payload
+        if not target.is_file() or target.read_text("utf-8") != payload
     ]
     changed = updated != text or bool(outdated)
     if not check_only:

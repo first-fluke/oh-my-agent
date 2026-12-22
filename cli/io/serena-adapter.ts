@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const DART_PROJECT_TOOL = "get_dart_project_diagnostics";
@@ -33,16 +33,42 @@ export interface SerenaAdapterStatus {
   disabled?: SerenaAdapterDisabledPart[];
 }
 
+/**
+ * The interpreter behind a `serena.exe` on PATH. In a venv it sits next to it.
+ * `uv tool install` copies only the launcher to its bin directory; the launcher
+ * in the tool environment it was copied from is identical, and proves that the
+ * environment is the one PATH starts.
+ */
+function windowsSerenaPython(launcher: string): string | undefined {
+  const { APPDATA, UV_TOOL_DIR } = process.env;
+  const adjacent = join(dirname(launcher), "python.exe");
+  if (existsSync(adjacent)) return adjacent;
+  for (const tools of [
+    UV_TOOL_DIR,
+    APPDATA && join(APPDATA, "uv", "tools"),
+    APPDATA && join(APPDATA, "uv", "data", "tools"),
+  ]) {
+    if (!tools) continue;
+    const scripts = join(tools, "serena-agent", "Scripts");
+    const [python, original] = ["python.exe", "serena.exe"].map((name) =>
+      join(scripts, name),
+    ) as [string, string];
+    if (
+      existsSync(python) &&
+      existsSync(original) &&
+      readFileSync(original).equals(readFileSync(launcher))
+    )
+      return python;
+  }
+  return undefined;
+}
+
 /** Follow the actual Serena entrypoint, not the system Python's packages. */
 export function serenaPython(): string | undefined {
   for (const directory of (process.env.PATH ?? "").split(delimiter)) {
-    if (
-      process.platform === "win32" &&
-      existsSync(join(directory, "serena.exe"))
-    ) {
-      const python = join(directory, "python.exe");
-      return existsSync(python) ? python : undefined;
-    }
+    const launcher = join(directory, "serena.exe");
+    if (process.platform === "win32" && existsSync(launcher))
+      return windowsSerenaPython(launcher);
     const executable = join(directory, "serena");
     if (!existsSync(executable)) continue;
     const firstLine = readFileSync(executable, "utf8").split("\n")[0] ?? "";
