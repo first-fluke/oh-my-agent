@@ -136,6 +136,26 @@ trust_level = "trusted"
     expect(result.text).toContain('  ["--flag"],');
   });
 
+  // Regression: such a header was not seen as the end of the table before it,
+  // so its fields were taken for that table's own.
+  it("ends a table at a header whose key has brackets", () => {
+    const original =
+      '[projects."/a"]\n\n[projects."/app/[id]"]\ntrust_level = "trusted"\n';
+    const result = editTomlTables(original, [
+      {
+        prefix: "projects",
+        key: "/a",
+        fields: [{ name: "trust_level", value: "trusted" }],
+      },
+    ]);
+
+    expect(result).toEqual({
+      ok: true,
+      outcomes: ["changed"],
+      text: original.replace("]\n\n", ']\ntrust_level = "trusted"\n\n'),
+    });
+  });
+
   it("preserves CRLF line endings when editing Windows TOML files", () => {
     const original = [
       '[projects."/work/a"]',
