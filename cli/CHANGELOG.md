@@ -1,5 +1,34 @@
 # Changelog
 
+## [27.10.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.4...cli-v27.10.5) (2026-12-22)
+
+
+### Bug Fixes
+
+* **codex:** record hook trust next to a folder with brackets ([41c2400](https://github.com/first-fluke/oh-my-agent/commit/41c24006e07307827c4acbf235b4621e9e71048c))
+* **config:** report settings that oma does not know ([bd5445c](https://github.com/first-fluke/oh-my-agent/commit/bd5445c474c6566e605c4842cc3387cbe8cb7eee))
+* **deps:** drop the unused remark dependency ([7f3c8c3](https://github.com/first-fluke/oh-my-agent/commit/7f3c8c39082bcf4bebaa2db2ed95c0b3e0f1ea31))
+* **docs:** list every doc in sync after a single-file verify ([7b3ac75](https://github.com/first-fluke/oh-my-agent/commit/7b3ac75895c233cb8e0782d44e025c968a73a0a0))
+* **dsh:** follow the installed oh-my-agent release instead of 20.4.1 ([5e8a42a](https://github.com/first-fluke/oh-my-agent/commit/5e8a42a7aede9abc6b17adc81c4a06e44f0c2c33))
+* **install:** find oh-my-opencode in a normal config ([3943826](https://github.com/first-fluke/oh-my-agent/commit/394382654a533b929360a563d598eff292ef7e4c))
+* **install:** save Honcho settings where oma reads them ([9d61d39](https://github.com/first-fluke/oh-my-agent/commit/9d61d3956ee020ab719b50b132299757b0ec423c))
+* **link:** keep the mode of a settings file ([bcf288b](https://github.com/first-fluke/oh-my-agent/commit/bcf288bb181e8ce9e31118d6b7af5f9c5e4c970e))
+* **model:** accept the suggested model block and roles without a model ([9d4558e](https://github.com/first-fluke/oh-my-agent/commit/9d4558e74d922152759a22bc75137694ab064c50))
+* **recap:** read Cursor chats above 1 MB ([569d7b4](https://github.com/first-fluke/oh-my-agent/commit/569d7b43176840b894738bebc9b5fa6f5ad19866))
+* **skills:** measure context without a script that is not shipped ([40a3596](https://github.com/first-fluke/oh-my-agent/commit/40a35961a2d6383f25715553c77cfb6e75b8e741))
+* **video:** stop charging for aigc scenes that are only placeholders ([4e78c86](https://github.com/first-fluke/oh-my-agent/commit/4e78c8654796a55ecc5173dc24c5e87bb846cbcf))
+
+
+### Refactoring
+
+* **cli:** simplify agent, state, recap, retro and git code ([a2dc287](https://github.com/first-fluke/oh-my-agent/commit/a2dc2872b06e5dd2aa97d31a67dba9c6dfd596c8))
+* **cli:** simplify docs, search, slide, video and verify ([9938d52](https://github.com/first-fluke/oh-my-agent/commit/9938d520c27da02259ffdb453d7316334d5a5ec1))
+* **cli:** simplify schedules, memory commands and Serena setup ([bd3f170](https://github.com/first-fluke/oh-my-agent/commit/bd3f17032f19ac437275d950a0b6d34226a75f18))
+* **cli:** simplify skill evaluation, lint and doctor ([c48a40c](https://github.com/first-fluke/oh-my-agent/commit/c48a40ca7f0b281b3e709c1318b7db103ea4f36b))
+* **install:** share steps and drop unused code in install and update ([cb7b67f](https://github.com/first-fluke/oh-my-agent/commit/cb7b67f3a0930952ab530d44f0f46d7f9f67b557))
+* **link:** simplify migrations, link and host settings ([9501408](https://github.com/first-fluke/oh-my-agent/commit/9501408e8806803a1d3d1c4fa07429caa1ff5573))
+* **scripts:** share the plugin export, release and benchmark steps ([c1f07aa](https://github.com/first-fluke/oh-my-agent/commit/c1f07aa9f2814cac6a7d2a1ceebe4c2490ebd543))
+
 ## [27.10.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.3...cli-v27.10.4) (2026-12-22)
 
 
