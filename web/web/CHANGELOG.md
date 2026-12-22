@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.0.1](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.0...web-v19.0.1) (2026-12-22)
+
+
+### Bug Fixes
+
+* **update:** finish the update when AgentMemory is not ready ([#1279](https://github.com/first-fluke/oh-my-agent/issues/1279)) ([d1a3f19](https://github.com/first-fluke/oh-my-agent/commit/d1a3f19b42d784708dd460d9baa7497f9b255252))
+
 ## [19.0.0](https://github.com/first-fluke/oh-my-agent/compare/web-v18.9.4...web-v19.0.0) (2026-12-22)
 
 
