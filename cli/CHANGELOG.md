@@ -1,5 +1,12 @@
 # Changelog
 
+## [27.10.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.3...cli-v27.10.4) (2026-12-22)
+
+
+### Refactoring
+
+* **hooks:** run handlers only inside the CLI and drop the duplicated hook code ([#1259](https://github.com/first-fluke/oh-my-agent/issues/1259)) ([86c3da8](https://github.com/first-fluke/oh-my-agent/commit/86c3da8fed8250eaafeb43ade81fb41e2c0a3ee9))
+
 ## [27.10.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v27.10.2...cli-v27.10.3) (2026-12-22)
 
 
