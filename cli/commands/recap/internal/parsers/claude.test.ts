@@ -14,6 +14,8 @@ vi.mock("node:os", async () => {
   return { ...actual, homedir: () => tempHome };
 });
 
+// Read once on import; a developer may have it set.
+vi.stubEnv("CLAUDE_CONFIG_DIR", "");
 const { getParsers } = await import("../registry.js");
 await import("./claude.js");
 const parser = getParsers().find((p) => p.name === "claude");
@@ -191,5 +193,25 @@ describe("claude parser", () => {
     // Cross-assignment must not happen
     expect(entryA?.response).not.toContain("Beta");
     expect(entryB?.response).not.toContain("Alpha");
+  });
+
+  it("reads the folder CLAUDE_CONFIG_DIR names", async () => {
+    const dir = join(tempHome, "profile");
+    const ts = Date.parse("2026-05-29T00:00:00.000Z");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "history.jsonl"),
+      JSON.stringify({ timestamp: ts, display: "hi", project: "/work/app" }),
+      "utf-8",
+    );
+    vi.stubEnv("CLAUDE_CONFIG_DIR", dir);
+    vi.resetModules();
+    const registry = await import("../registry.js");
+    await import("./claude.js");
+    const moved = registry.getParsers().find((p) => p.name === "claude");
+
+    expect(await moved?.parse(ts - 1000, ts + 1000)).toMatchObject([
+      { prompt: "hi" },
+    ]);
   });
 });
