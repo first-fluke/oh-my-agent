@@ -37,55 +37,79 @@ export function agyConversationId(
   return typeof input.conversationId === "string" ? input.conversationId : null;
 }
 
-function resolveFullStepContent(
-  transcriptPath: string,
-  stepIndex: number | undefined,
-  lineIndex: number,
-  expectedType: string,
-): string | null {
-  const fullPath = transcriptPath.replace(
-    /transcript\.jsonl$/,
-    "transcript_full.jsonl",
-  );
-  if (fullPath === transcriptPath || !existsSync(fullPath)) return null;
-  try {
-    const lines = readFileSync(fullPath, "utf-8").split("\n");
-    if (stepIndex !== undefined) {
-      for (const rawLine of lines) {
-        const trimmed = rawLine.trim();
-        if (!trimmed) continue;
-        try {
-          const step = JSON.parse(trimmed) as Record<string, unknown>;
-          if (
-            step.step_index === stepIndex &&
-            step.type === expectedType &&
-            typeof step.content === "string"
-          ) {
-            return step.content;
-          }
-        } catch {
-          // skip malformed line
-        }
+type Step = Record<string, unknown>;
+
+function parseSteps(path: string): Array<Step | null> {
+  return readFileSync(path, "utf-8")
+    .split("\n")
+    .map((line) => {
+      try {
+        return JSON.parse(line) as Step;
+      } catch {
+        return null; // blank or malformed line
       }
-    }
-    const byLine = lines[lineIndex]?.trim();
-    if (byLine) {
-      const step = JSON.parse(byLine) as Record<string, unknown>;
-      if (step.type === expectedType && typeof step.content === "string") {
-        return step.content;
-      }
-    }
-  } catch {
-    // ignore unreadable full transcript
-  }
-  return null;
+    });
 }
 
-function isContentTruncated(step: Record<string, unknown>): boolean {
-  return (
-    Array.isArray(step.truncated_fields) &&
-    step.truncated_fields.includes("content")
-  );
+function stepContent(
+  step: Step | null | undefined,
+  type: string,
+): string | undefined {
+  return step?.type === type && typeof step.content === "string"
+    ? step.content
+    : undefined;
+}
+
+/**
+ * Content of the last step of `type` in an agy transcript.jsonl (one JSON step
+ * per line), or "" when there is none. With `resetOn`, blank steps are skipped
+ * and a later step of that type discards what was found. Content marked
+ * truncated is read from transcript_full.jsonl, by step index, else by line.
+ */
+function lastStepContent(
+  transcriptPath: unknown,
+  type: string,
+  resetOn?: string,
+): string {
+  if (typeof transcriptPath !== "string" || !existsSync(transcriptPath)) {
+    return "";
+  }
+  try {
+    const steps = parseSteps(transcriptPath);
+    const line = steps.findLastIndex((step) => {
+      const content = stepContent(step, type);
+      return resetOn === undefined
+        ? content !== undefined
+        : step?.type === resetOn || Boolean(content?.trim());
+    });
+    const step = steps[line];
+    const content = stepContent(step, type) ?? "";
+    const truncated = step?.truncated_fields;
+    const fullPath = transcriptPath.replace(
+      /transcript\.jsonl$/,
+      "transcript_full.jsonl",
+    );
+    if (
+      !Array.isArray(truncated) ||
+      !truncated.includes("content") ||
+      fullPath === transcriptPath ||
+      !existsSync(fullPath)
+    ) {
+      return content;
+    }
+    const full = parseSteps(fullPath);
+    const index = step?.step_index;
+    const byIndex =
+      typeof index === "number"
+        ? full.find(
+            (s) =>
+              s?.step_index === index && stepContent(s, type) !== undefined,
+          )
+        : undefined;
+    return stepContent(byIndex ?? full[line], type) ?? content;
+  } catch {
+    return "";
+  }
 }
 
 function stripUserRequestEnvelope(raw: string): string {
@@ -98,121 +122,30 @@ function stripUserRequestEnvelope(raw: string): string {
 }
 
 /**
- * Recover the latest user prompt from an agy transcript.jsonl (falling back to
- * transcript_full.jsonl when `truncated_fields` marks `content` as truncated).
- *
- * Each transcript line is a JSON step; user turns have `type === "USER_INPUT"`
- * with the request wrapped as `<USER_REQUEST>…</USER_REQUEST>` inside `content`
- * (alongside metadata blocks we strip). Returns the most recent request text,
- * or "" when the transcript is missing/unreadable.
+ * The latest user prompt of an agy transcript, without the metadata blocks agy
+ * wraps around it, else `fallbackLastUserInput`, else "".
  */
 export function readAgyPrompt(
   transcriptPath: unknown,
   fallbackLastUserInput?: unknown,
 ): string {
-  if (typeof transcriptPath === "string" && existsSync(transcriptPath)) {
-    let content = "";
-    let stepIndex: number | undefined;
-    let lineIndex = -1;
-    let truncated = false;
-    try {
-      const lines = readFileSync(transcriptPath, "utf-8").split("\n");
-      for (let i = 0; i < lines.length; i++) {
-        const trimmed = lines[i]?.trim();
-        if (!trimmed) continue;
-        try {
-          const step = JSON.parse(trimmed) as Record<string, unknown>;
-          if (step.type === "USER_INPUT" && typeof step.content === "string") {
-            content = step.content; // keep the last USER_INPUT
-            stepIndex =
-              typeof step.step_index === "number" ? step.step_index : undefined;
-            lineIndex = i;
-            truncated = isContentTruncated(step);
-          }
-        } catch {
-          // skip malformed transcript line
-        }
-      }
-    } catch {
-      content = "";
-    }
-    if (truncated && lineIndex >= 0) {
-      const full = resolveFullStepContent(
-        transcriptPath,
-        stepIndex,
-        lineIndex,
-        "USER_INPUT",
-      );
-      if (full !== null) content = full;
-    }
-    const stripped = stripUserRequestEnvelope(content);
-    if (stripped) return stripped;
-  }
-  if (
-    typeof fallbackLastUserInput === "string" &&
-    fallbackLastUserInput.trim()
-  ) {
-    return stripUserRequestEnvelope(fallbackLastUserInput);
-  }
-  return "";
+  const prompt = stripUserRequestEnvelope(
+    lastStepContent(transcriptPath, "USER_INPUT"),
+  );
+  if (prompt || typeof fallbackLastUserInput !== "string") return prompt;
+  return stripUserRequestEnvelope(fallbackLastUserInput);
 }
 
 /**
- * Recover the latest assistant response text from an agy transcript.jsonl
- * (after the last USER_INPUT turn), falling back to transcript_full.jsonl when
- * `truncated_fields` includes `"content"`.
- *
- * Used by the Stop hook so `"workflow done"` deactivation works on agy (whose
- * Stop stdin payload does not carry the model response directly).
+ * The assistant response after the last user turn of an agy transcript, so
+ * "workflow done" also works on agy, whose Stop payload has no response.
  */
 export function readAgyResponse(transcriptPath: unknown): string {
-  if (typeof transcriptPath !== "string" || !existsSync(transcriptPath)) {
-    return "";
-  }
-  let content = "";
-  let stepIndex: number | undefined;
-  let lineIndex = -1;
-  let truncated = false;
-  try {
-    const lines = readFileSync(transcriptPath, "utf-8").split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const trimmed = lines[i]?.trim();
-      if (!trimmed) continue;
-      try {
-        const step = JSON.parse(trimmed) as Record<string, unknown>;
-        if (step.type === "USER_INPUT") {
-          content = "";
-          stepIndex = undefined;
-          lineIndex = -1;
-          truncated = false;
-        } else if (
-          step.type === "PLANNER_RESPONSE" &&
-          typeof step.content === "string" &&
-          step.content.trim()
-        ) {
-          content = step.content;
-          stepIndex =
-            typeof step.step_index === "number" ? step.step_index : undefined;
-          lineIndex = i;
-          truncated = isContentTruncated(step);
-        }
-      } catch {
-        // skip malformed transcript line
-      }
-    }
-  } catch {
-    return "";
-  }
-  if (truncated && lineIndex >= 0) {
-    const full = resolveFullStepContent(
-      transcriptPath,
-      stepIndex,
-      lineIndex,
-      "PLANNER_RESPONSE",
-    );
-    if (full !== null) content = full;
-  }
-  return content.trim();
+  return lastStepContent(
+    transcriptPath,
+    "PLANNER_RESPONSE",
+    "USER_INPUT",
+  ).trim();
 }
 
 const NON_BLOCKING_STOP_REASONS = new Set([

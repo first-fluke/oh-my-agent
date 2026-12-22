@@ -482,16 +482,16 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 
 1. L’utilisateur saisit un prompt.
 2. Le hook vérifie si le prompt commence par une `/command` (si c’est le cas, il ignore l’injection par mots-clés ; la commande charge le workflow). Une commande slash persistante écrit tout de même le fichier d’état de ce mode.
-3. Le hook assainit l’entrée (retire les blocs de code, chaînes entre guillemets et blocs d’écho système collés), puis parcourt les listes de mots-clés `workflows` de `.agents/hooks/core/triggers.json`. Ces listes ne contiennent que les noms explicites d’`oma-mode`, `ultrawork` et `work`. Un garde-fou de renforcement supprime les nouveaux déclenchements si le même workflow s’est déclenché au moins 2 fois dans les 60 dernières secondes.
+3. Le hook assainit l’entrée (retire les blocs de code, chaînes entre guillemets et blocs d’écho système collés), puis parcourt les listes de mots-clés `workflows` de `.agents/hooks/core/triggers.json`. Ces listes ne contiennent que les noms explicites d’`oma-mode`, `ultrawork` et `work`.
 4. Lorsqu’il y a correspondance, vérifier si l’entrée correspond à un motif informatif.
 5. Si l’entrée est informative (par exemple « what is ultrawork? »), la filtrer : aucun workflow ne se déclenche.
-6. Si le nom explicite correspond, injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Lorsque plusieurs noms explicites correspondent, le mot-clé le plus long l’emporte, puis l’ordre de déclaration.
+6. Si le nom explicite correspond, injecter `[OMA WORKFLOW: {workflow-name}]` et demander à l’agent de démarrer immédiatement ce workflow. Lorsque plusieurs noms explicites correspondent, le mot-clé le plus long l’emporte, puis celui qui apparaît en premier.
 7. Cette même correspondance explicite écrit le fichier d’état du mode persistant. Nommer le mode dans une courte question le démarre tout de même (`ultrawork로 해줄래?`). Une question sur le mode (`What is ultrawork?`) ne le démarre pas.
 8. L’agent lit la balise injectée et charge le fichier correspondant dans `.agents/workflows/`.
 
 ### Convention des sections de langue
 
-`.agents/hooks/core/triggers.json` utilise une structure par langue pour `keywords`, `patterns` et `informationalPatterns` :
+`.agents/hooks/core/triggers.json` utilise une structure par langue pour `keywords` et `informationalPatterns` :
 
 | Section | Comportement |
 |---------|--------------|
@@ -502,29 +502,6 @@ oh-my-agent utilise un hook `UserPromptSubmit` exécuté avant le traitement de 
 Toutes les sections sont toujours chargées : les utilisateurs écrivent leurs prompts dans la langue dans laquelle ils pensent, et le réglage `language` de `.agents/oma-config.yaml` ne contrôle que la langue des réponses. Un mot-clé écrit dans une langue ne peut correspondre qu’à un prompt contenant ce système d’écriture, si bien que la fusion de toutes les sections ne peut pas se déclencher sur des prompts sans rapport.
 
 Les limites de mots dépendent uniquement du mot-clé lui-même, jamais de `language` : les mots-clés ASCII ne correspondent qu’à des mots entiers (« work » ne correspond donc pas à « network », ni « ulw » à un identifiant plus long), tandis que les mots-clés contenant du texte non ASCII correspondent comme sous-chaînes, parce que les particules CJK se collent directement au mot (« 디버그해줘 »).
-
-### Champ Pattern (regex brute) {#pattern-field-raw-regex}
-
-Le détecteur peut toujours compiler un champ `patterns` de workflow : des chaînes regex brutes avec les flags `iu`, pour une intention à plusieurs tokens qu’une liste de mots-clés ne peut pas exprimer. La table `workflows` livrée ne déclare pas de `patterns`. Chaque nom explicite figure aussi dans `keywords`, car une correspondance ne compte comme explicite que si le texte du mot-clé reconnu se trouve dans la liste `explicit` de ce workflow.
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-Règles de rédaction :
-- Les chaînes sont compilées directement ; échapper les antislashs une fois pour JSON et une fois pour la regex (`\\b`, `\\s+`).
-- Aucune frontière de mot n’est ajoutée automatiquement ; les auteurs des motifs gèrent eux-mêmes `\b`.
-- Une regex invalide est ignorée silencieusement à l’exécution (elle reste visible à l’édition via les échecs de tests).
 
 ### Filtrage des motifs informatifs
 
@@ -543,7 +520,7 @@ Si l’entrée correspond à la fois à un nom de mode explicite et à un motif 
 
 ### Workflows que le hook de mots-clés n’ouvre pas
 
-Tous les workflows autres que `oma-mode`, `ultrawork` et `work` se lancent par leur commande slash. Le fichier de procédure reste dans `.agents/workflows/`. `excludedWorkflows` nomme `stack-set`, `schedule` et `convert` : une banque de mots-clés ne peut donc pas router ces trois workflows, même si l’on en ajoute une plus tard. `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
+Tous les workflows autres que `oma-mode`, `ultrawork` et `work` se lancent par leur commande slash. Le fichier de procédure reste dans `.agents/workflows/`. `/explain` reste uniquement slash parce que « explain » est un mot courant. Les indications de compétences par mots-clés du même fichier sont distinctes et injectent toujours le contexte des compétences.
 
 ---
 

@@ -1,7 +1,6 @@
 // PreToolUse hook — Block staging of likely-secret files (oma-scm enforcement),
 // and `git commit` while a subagent of the session is still running.
-// Enforces `scm.forbidden_patterns` from oma-config (legacy oma-scm
-// commit-config.yaml is still read as a fallback) mechanically:
+// Enforces `scm.forbidden_patterns` from oma-config mechanically:
 // before this hook the pattern list was advisory-only (model compliance).
 // Works with: Claude Code, Codex CLI, Cursor, Grok, Kimi, Kiro, Qwen Code.
 //
@@ -33,22 +32,15 @@ import {
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join, resolve, win32 } from "node:path";
-import {
-  makePreToolContextOutput,
-  makePreToolDenyOutput,
-} from "./hook-output.ts";
 import type {
   HandlerCtx,
   HandlerResult,
   HookConfig,
   HookInput,
-  Vendor,
 } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
-// --- Defaults (mirror .agents/skills/oma-scm/config/commit-config.yaml) ---
-// Used when the config file is absent (global installs without project config,
-// or repos that removed the skill). Keep in sync with the yaml SSOT.
+// --- Defaults (mirror the `scm` block of .agents/oma-config.yaml) ---
+// Used when the config is absent or sets no patterns.
 
 const DEFAULT_FORBIDDEN_PATTERNS = [
   "*.env",
@@ -84,34 +76,6 @@ const SCHEMA_EXCEPTION = "*.env.schema";
 const BYPASS_TOKEN = "OMA_SCM_ALLOW_SECRETS=1";
 
 const MAIN_CONFIG_RELPATH = join(".agents", "oma-config.yaml");
-const SKILL_CONFIG_RELPATH = join(
-  ".agents",
-  "skills",
-  "oma-scm",
-  "config",
-  "commit-config.yaml",
-);
-
-// --- Config loading (regex-based, consistent with core's yaml handling) ---
-
-/**
- * Extract a top-level or indented yaml string-list section (`key:` followed by `- "item"`
- * lines) without a yaml dependency — core handlers must stay standalone.
- */
-export function extractYamlList(content: string, key: string): string[] | null {
-  const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((l) => new RegExp(`^\\s*${key}:\\s*$`).test(l));
-  if (start === -1) return null;
-  const items: string[] = [];
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    if (/^\s*(#|$)/.test(line)) continue; // comments / blanks inside the list
-    const item = line.match(/^\s+-\s+["']?([^"']+)["']?\s*$/)?.[1];
-    if (!item) break; // end of the list block
-    items.push(item);
-  }
-  return items;
-}
 
 interface GuardConfig {
   forbidden: string[];
@@ -126,51 +90,13 @@ function stringList(value: unknown): string[] | null {
   return items.length > 0 ? items : null;
 }
 
-/** `scm.forbidden_patterns` from the config `oma hook run` loaded, if set. */
-function guardConfigFromConfig(config: HookConfig): GuardConfig | null {
-  const scm = config.scm;
-  if (!scm || typeof scm !== "object" || Array.isArray(scm)) return null;
-  const block = scm as Record<string, unknown>;
-  const forbidden = stringList(block.forbidden_patterns);
-  if (!forbidden) return null;
+/** `scm.forbidden_patterns` from the config `oma hook run` loaded. */
+function loadGuardConfig(config?: HookConfig): GuardConfig {
+  const scm = (config?.scm ?? {}) as Record<string, unknown>;
   return {
-    forbidden,
+    forbidden: stringList(scm.forbidden_patterns) ?? DEFAULT_FORBIDDEN_PATTERNS,
     exceptions:
-      stringList(block.allowed_exceptions) ?? DEFAULT_ALLOWED_EXCEPTIONS,
-  };
-}
-
-function loadGuardConfig(projectDir: string, config?: HookConfig): GuardConfig {
-  // The dispatcher's config (CUE / local overlay aware) replaces the
-  // oma-config.yaml read; the skill config and built-in defaults still back it.
-  const fromConfig = config ? guardConfigFromConfig(config) : null;
-  if (fromConfig) return fromConfig;
-  const pathsToTry = [
-    ...(config ? [] : [join(projectDir, MAIN_CONFIG_RELPATH)]),
-    join(projectDir, SKILL_CONFIG_RELPATH),
-  ];
-
-  for (const configPath of pathsToTry) {
-    if (!existsSync(configPath)) continue;
-    try {
-      const content = readFileSync(configPath, "utf-8");
-      const forbidden = extractYamlList(content, "forbidden_patterns");
-      if (forbidden && forbidden.length > 0) {
-        return {
-          forbidden,
-          exceptions:
-            extractYamlList(content, "allowed_exceptions") ??
-            DEFAULT_ALLOWED_EXCEPTIONS,
-        };
-      }
-    } catch {
-      // Continue to next path or default
-    }
-  }
-
-  return {
-    forbidden: DEFAULT_FORBIDDEN_PATTERNS,
-    exceptions: DEFAULT_ALLOWED_EXCEPTIONS,
+      stringList(scm.allowed_exceptions) ?? DEFAULT_ALLOWED_EXCEPTIONS,
   };
 }
 
@@ -2287,7 +2213,7 @@ export async function run(
   ).filter((segment) => !segment.bypassed);
   if (segments.length === 0) return passed;
 
-  const config = loadGuardConfig(projectDir, ctx.config);
+  const config = loadGuardConfig(ctx.config);
   const flagged = new Set(
     segments
       .flatMap((segment) => [
@@ -2311,66 +2237,4 @@ export async function run(
       `(the bypass applies only to that segment). ` +
       `To leave a file out of a broad add, exclude it: git add <paths> ':!<file>'.`,
   };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-interface PreToolUseInput {
-  tool_name: string;
-  tool_input: {
-    command?: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-function main() {
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: PreToolUseInput = JSON.parse(raw);
-  const vendor: Vendor = detectVendorFromInput(
-    parsed,
-    "tool",
-    import.meta.filename,
-  );
-  const projectDir = getProjectDir(vendor, parsed);
-  const toolCall = parsed.toolCall as
-    | { name?: string; args?: Record<string, unknown> }
-    | undefined;
-  const toolName =
-    parsed.tool_name ||
-    (typeof toolCall?.name === "string" ? toolCall.name : "");
-  const rawInput =
-    parsed.tool_input ??
-    (toolCall?.args && typeof toolCall.args === "object" ? toolCall.args : {});
-
-  const hookInput: HookInput = {
-    kind: "pre_tool",
-    toolName,
-    toolInput: { ...rawInput },
-    cwd: projectDir,
-  };
-
-  run(hookInput, { vendor, cwd: projectDir })
-    .then((result) => {
-      if (result && result.type === "block") {
-        console.log(makePreToolDenyOutput(vendor, result.reason));
-      } else if (result?.type === "context") {
-        const output = makePreToolContextOutput(
-          vendor,
-          result.additionalContext,
-        );
-        if (output) console.log(output);
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

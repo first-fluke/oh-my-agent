@@ -25,8 +25,6 @@ export const HOOK_FILES_MANIFEST = ".oma-hook-files.json";
  *
  * A script is required only when something executes or reads it from the
  * hookDir/oma at runtime:
- *  - Hud-only events use `bun <hookDir>/oma/<script>` (T1-c), so
- *    those scripts are materialized (gemini registers hud via events).
  *  - The statusLine entry runs `bun <hookDir>/oma/<hook>` directly.
  *  - The in-process test-filter handler rewrites Bash commands to pipe through
  *    `<hookDir>/oma/filter-test-output.sh` (see test-filter.ts vendorHooksDir),
@@ -39,12 +37,6 @@ export function requiredVariantScripts(variant: HookVariant): Set<string> {
   const required = new Set<string>();
   for (const rawConfig of Object.values(variant.events)) {
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
-    if (configs.length === 0) continue;
-    // Hud-only events keep the direct bun command; mixed events route through
-    // oma-hook.sh and drop hud (mirrors installHooksFromVariant step 3).
-    if (configs.every((c) => c.hook === "hud.ts")) {
-      for (const c of configs) required.add(c.hook);
-    }
     if (configs.some((c) => c.hook === "test-filter.ts")) {
       required.add("filter-test-output.sh");
     }

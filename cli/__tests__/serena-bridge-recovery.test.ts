@@ -24,7 +24,7 @@ import {
 import {
   isCodeIntelligenceUnavailable,
   recordCodeIntelligenceUnavailable,
-} from "../../.agents/hooks/core/code-intelligence-primer.ts";
+} from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import { clearBridgeRuntimeListeners } from "../io/mcp-bridge.js";
 import { _setOmaStateDirForTests } from "../io/serena-daemon/registry.js";
 

@@ -2,9 +2,9 @@
 // Section 2: Interfaces & contracts.
 //
 // The canonical handler contracts (HookInput, HandlerResult, HandlerCtx,
-// HookHandler) live in `.agents/hooks/core/types.ts` so that both this cli
-// module AND the standalone pi subprocess scripts can import them without
-// a `core → cli` circular dependency. This file re-exports them plus the
+// HookConfig) live in `.agents/hooks/core/types.ts` so that both this cli
+// module and the core handlers can import them without a `core → cli` circular
+// dependency. This file re-exports them plus the
 // cli-only dispatch envelope types (HookRequest, HookResponse).
 
 // Re-export canonical handler contracts from core (single source of truth).
@@ -16,7 +16,6 @@ export type {
   HandlerCtx,
   HandlerResult,
   HookConfig,
-  HookHandler,
   HookInput,
 } from "../../../.agents/hooks/core/types.js";
 
@@ -34,8 +33,6 @@ export interface HookRequest {
   vendor: Vendor;
   /** Raw native event name from the vendor's hook registration (e.g. "UserPromptSubmit") */
   nativeEvent: string;
-  /** Optional matcher / tool name forwarded from --matcher flag */
-  matcher?: string;
   /** Raw stdin payload (unparsed JSON string from the vendor hook invocation) */
   rawStdin: string;
   /** Working directory of the hook invocation */

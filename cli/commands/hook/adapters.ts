@@ -11,134 +11,168 @@ import {
   readAgyResponse,
 } from "../../../.agents/hooks/core/agy-input.js";
 import { normalizePromptInput } from "../../../.agents/hooks/core/prompt-input.js";
-import { copilotToolName } from "./copilot.js";
+import type { Vendor as CoreVendor } from "../../../.agents/hooks/core/types.js";
 import type { HookInput, Vendor } from "./types.js";
 
-// ---------------------------------------------------------------------------
-// nativeEventToKind — maps (vendor, nativeEvent) → HookInput["kind"] | null.
-//
-// This table is the single source of truth for which native hook event names
-// map to which canonical HookInput kind.  A null return means the event is
-// not handled by the oma hook dispatch path (e.g. statusLine events).
-//
-// Vendor → event kind mapping (sourced from variant JSONs and vendor docs):
-//
-// prompt  : UserPromptSubmit (claude, codex, grok, qwen, antigravity)
-//           BeforeAgent      (gemini)
-//           beforeSubmitPrompt (cursor)
-//           PreInvocation    (antigravity)
-//           userPromptSubmit  (kiro)
-//           (commandcode has NO prompt event — only PreToolUse/PostToolUse/
-//            Stop per commandcode.ai/docs/hooks/reference)
-//
-// pre_tool: PreToolUse  (claude, codex, qwen)
-//           BeforeTool  (gemini)
-//           preToolUse  (kiro)
-//           (antigravity has no pre_tool registration — agy's hook output is
-//            allow/deny/ask only, so the test-filter rewrite cannot apply)
-//
-// stop    : Stop        (claude, codex, commandcode, grok, qwen, antigravity)
-//           stop        (kiro — lowercase, per kiro.json)
-//           AfterAgent  (gemini)
-//
-// session-start (routed through the prompt pipeline so serena-primer /
-// state-boundary — both guarded on kind==="prompt", both no-op on an empty
-// prompt — inject once-per-session context):
-//           SessionStart (claude, commandcode, qwen)
-//           sessionStart (cursor)
-//   claude's SessionStart fires on startup|resume|clear|compact and supports
-//   hookSpecificOutput.additionalContext + reloadSkills (code.claude.com/docs/
-//   en/hooks), so it re-primes serena + re-injects the OMA state snapshot when
-//   a session begins. (PostCompact is NOT adopted: the docs list it as "no
-//   decision control", with no additionalContext support — the documented
-//   post-compaction context path is SessionStart's `compact` matcher.)
-//   Other vendors register SessionStart for HUD/status-line only (e.g. gemini),
-//   so the mapping is vendor-scoped and stays null for them.
-// ---------------------------------------------------------------------------
+type Payload = Record<string, unknown>;
+
+/** Copilot runs the core handlers as Claude; its input and output differ. */
+export function coreHookVendor(vendor: Vendor): CoreVendor {
+  return vendor === "copilot" ? "claude" : vendor;
+}
+
+/** Native event name → canonical kind. An event that is absent runs no chain. */
+const EVENT_KINDS: Readonly<Record<string, HookInput["kind"]>> = {
+  UserPromptSubmit: "prompt",
+  userPromptSubmit: "prompt", // kiro
+  userPromptSubmitted: "prompt", // copilot
+  beforeSubmitPrompt: "prompt", // cursor
+  PreInvocation: "prompt", // antigravity
+  PreToolUse: "pre_tool",
+  preToolUse: "pre_tool", // kiro, cursor
+  PostToolUse: "post_tool",
+  postToolUse: "post_tool", // kiro, cursor
+  Stop: "stop",
+  stop: "stop", // kiro, cursor
+  agentStop: "stop", // copilot
+};
+
+/**
+ * Hosts whose session start injects context. It runs the prompt handlers with
+ * an empty prompt, so they inject their once-per-session context.
+ */
+const SESSION_START_HOSTS: ReadonlySet<Vendor> = new Set<Vendor>([
+  "claude",
+  "commandcode",
+  "copilot",
+  "cursor",
+  "minimax",
+  "qoder",
+  "qwen",
+]);
 
 export function nativeEventToKind(
   vendor: Vendor,
   nativeEvent: string,
 ): HookInput["kind"] | null {
-  switch (nativeEvent) {
-    // prompt events
-    case "UserPromptSubmit":
-    case "BeforeAgent":
-    case "beforeSubmitPrompt":
-    case "PreInvocation":
-    case "userPromptSubmit":
-    case "userPromptSubmitted":
-      return "prompt";
-
-    // session-start context injection — only for vendors that wire it as a
-    // handler event (claude / commandcode / cursor / qwen). HUD-only SessionStart
-    // (gemini) → null.
-    case "SessionStart":
-    case "sessionStart":
-      return vendor === "claude" ||
-        vendor === "commandcode" ||
-        vendor === "cursor" ||
-        vendor === "minimax" ||
-        vendor === "qoder" ||
-        vendor === "qwen" ||
-        vendor === "copilot"
-        ? "prompt"
-        : null;
-
-    // pre_tool events
-    case "PreToolUse":
-    case "BeforeTool":
-    case "preToolUse":
-      return "pre_tool";
-
-    // post_tool events — refactor-guard (claude PostToolUse; other vendors
-    // opt in by registering the event in their variant JSON). gemini's
-    // AfterTool stays null: it is HUD-only (see adapters.test NULL_ALLOWLIST).
-    // "postToolUse" is kiro's lowercase-camel spelling (mirrors preToolUse).
-    case "PostToolUse":
-    case "postToolUse":
-      return "post_tool";
-
-    // cursor's file-edit event — preferred over its generic postToolUse for
-    // the refactor-guard recorder because the payload carries a documented
-    // top-level `file_path` (postToolUse tool_input shape is tool-specific).
-    case "afterFileEdit":
-      return vendor === "cursor" ? "post_tool" : null;
-
-    // stop events — "stop" (lowercase) is kiro's native event name (kiro.json)
-    case "Stop":
-    case "stop":
-    case "AfterAgent":
-    case "agentStop":
-      return "stop";
-
-    default:
-      return null;
+  if (nativeEvent === "SessionStart" || nativeEvent === "sessionStart") {
+    return SESSION_START_HOSTS.has(vendor) ? "prompt" : null;
   }
+  // Cursor's file-edit event carries a documented top-level `file_path`; the
+  // tool_input of its generic postToolUse is tool-specific.
+  if (nativeEvent === "afterFileEdit") {
+    return vendor === "cursor" ? "post_tool" : null;
+  }
+  return Object.hasOwn(EVENT_KINDS, nativeEvent)
+    ? (EVENT_KINDS[nativeEvent] ?? null)
+    : null;
 }
 
-// ---------------------------------------------------------------------------
-// normalizeInput — parse raw stdin JSON from the vendor hook invocation and
-// produce a canonical HookInput, or null if the event is unrecognised /
-// the payload is malformed.
-//
-// Per-vendor field mapping:
-//
-//   claude  : prompt → .prompt; cwd → .cwd; tool → .tool_name/.tool_input;
-//             session → .sessionId
-//   codex   : prompt → .prompt; cwd → .cwd; tool → .tool_name/.tool_input;
-//             session → .session_id (snake_case, no camelCase sessionId)
-//   cursor  : prompt → .prompt; cwd → .cwd; tool → .tool_name/.tool_input
-//   gemini  : prompt → .prompt; cwd → env GEMINI_PROJECT_DIR / .workspace_roots[0];
-//             tool → .tool_name/.tool_input
-//   grok    : prompt → .prompt; cwd → env GROK_WORKSPACE_ROOT / .cwd
-//   kiro    : prompt → .prompt; cwd → env KIRO_PROJECT_DIR / .cwd;
-//             hook event in .hook_event_name or .hookEventName
-//   qwen    : prompt → .prompt; cwd → env QWEN_PROJECT_DIR / .cwd
-//   antigravity: prompt recovered via readAgyPrompt(.transcriptPath);
-//             cwd → agyProjectDir (first of .workspacePaths) or env
-// ---------------------------------------------------------------------------
+/** Variables that name the project directory; the first set one counts. */
+const PROJECT_ENV: Partial<Record<Vendor, readonly string[]>> = {
+  antigravity: [
+    "ANTIGRAVITY_PROJECT_DIR",
+    "AGY_PROJECT_DIR",
+    "GEMINI_PROJECT_DIR",
+  ],
+  cursor: ["CURSOR_PROJECT_DIR"],
+  grok: ["GROK_WORKSPACE_ROOT"],
+  kiro: ["KIRO_PROJECT_DIR"],
+  qoder: ["QODER_PROJECT_DIR", "QODER_WORKING_DIR"],
+  qwen: ["QWEN_PROJECT_DIR"],
+};
 
+/** Hosts whose variable wins over the payload's cwd. */
+const ENV_FIRST: ReadonlySet<Vendor> = new Set<Vendor>([
+  "grok",
+  "kiro",
+  "qwen",
+]);
+
+function resolveCwd(vendor: Vendor, payload: Payload): string {
+  const env = PROJECT_ENV[vendor]?.map((name) => process.env[name]) ?? [];
+  // Cursor's base payload carries workspace_roots; a top-level cwd is present
+  // only on server-requested tool calls.
+  const roots = vendor === "cursor" ? payload.workspace_roots : undefined;
+  const candidates = [
+    vendor === "antigravity" && isAgyInput(payload) && agyProjectDir(payload),
+    payload.cwd,
+    Array.isArray(roots) && roots[0],
+  ];
+  const ordered = ENV_FIRST.has(vendor)
+    ? [...env, ...candidates]
+    : [...candidates, ...env];
+  return (
+    ordered.find(
+      (dir): dir is string => typeof dir === "string" && dir !== "",
+    ) ?? ""
+  );
+}
+
+/**
+ * Handlers filter on the Claude tool names. MiniMax names its tools in
+ * lowercase, Copilot has names of its own; an unknown tool keeps its name.
+ */
+const TOOL_NAMES: Partial<Record<Vendor, Readonly<Record<string, string>>>> = {
+  copilot: {
+    bash: "Bash",
+    powershell: "Bash",
+    view: "Read",
+    create: "Write",
+    edit: "Edit",
+    str_replace_editor: "Edit",
+    apply_patch: "Edit",
+    grep: "Grep",
+    rg: "Grep",
+    glob: "Glob",
+  },
+  minimax: {
+    bash: "Bash",
+    read: "Read",
+    write: "Write",
+    edit: "Edit",
+    grep: "Grep",
+    glob: "Glob",
+    task: "Task",
+  },
+};
+
+/** Tool name and input: flat keys, or antigravity's nested `toolCall`. */
+function resolveTool(
+  vendor: Vendor,
+  payload: Payload,
+): { toolName: string; toolInput: Payload } {
+  const toolCall = payload.toolCall as
+    | { name?: unknown; args?: unknown }
+    | undefined;
+  const name = String(
+    payload.tool_name ??
+      payload.toolName ??
+      (typeof toolCall?.name === "string" ? toolCall.name : ""),
+  );
+  let input =
+    payload.tool_input ??
+    (vendor === "copilot" ? payload.toolArgs : undefined) ??
+    payload.toolInput ??
+    toolCall?.args;
+  if (vendor === "copilot" && typeof input === "string") {
+    try {
+      input = JSON.parse(input);
+    } catch {
+      input = {};
+    }
+  }
+  const toolInput =
+    input && typeof input === "object" && !Array.isArray(input)
+      ? { ...(input as Payload) }
+      : {};
+  if (vendor === "copilot" && typeof toolInput.path === "string") {
+    toolInput.file_path ??= toolInput.path;
+  }
+  return { toolName: TOOL_NAMES[vendor]?.[name] ?? name, toolInput };
+}
+
+/** Parse the raw stdin of a vendor hook; null when no handler should run. */
 export function normalizeInput(
   vendor: Vendor,
   nativeEvent: string,
@@ -147,20 +181,21 @@ export function normalizeInput(
   const kind = nativeEventToKind(vendor, nativeEvent);
   if (!kind) return null;
 
-  let payload: Record<string, unknown> = {};
+  let payload: Payload = {};
   if (raw.trim()) {
     try {
-      payload = JSON.parse(raw) as Record<string, unknown>;
+      payload = JSON.parse(raw) as Payload;
     } catch {
       return null;
     }
   }
-
-  // ── cwd resolution — vendor-specific field precedence ──────────────────
   const cwd = resolveCwd(vendor, payload);
+  const agy = vendor === "antigravity" && isAgyInput(payload);
 
   switch (kind) {
     case "prompt": {
+      // agy fires PreInvocation before every model call; only the first one of
+      // a user turn counts.
       if (
         vendor === "antigravity" &&
         typeof payload.invocationNum === "number" &&
@@ -168,64 +203,49 @@ export function normalizeInput(
       ) {
         return null;
       }
-      const prompt = resolvePrompt(vendor, payload);
-      // SessionStart carries `source` (startup|resume|clear|compact); thread
-      // it through so session-once handlers can force re-injection on compact
-      // (compaction keeps the session id, defeating their normal dedup).
-      const source =
-        typeof payload.source === "string" ? payload.source : undefined;
-      return source
-        ? { kind: "prompt", prompt, cwd, source }
-        : { kind: "prompt", prompt, cwd };
+      const prompt = agy
+        ? readAgyPrompt(payload.transcriptPath, payload.lastUserInput) || ""
+        : normalizePromptInput(payload.prompt);
+      // `source` (startup|resume|clear|compact) lets session-once handlers
+      // inject again after a compaction, which keeps the session id.
+      return {
+        kind,
+        prompt,
+        cwd,
+        ...(typeof payload.source === "string" && payload.source
+          ? { source: payload.source }
+          : {}),
+      };
     }
-    case "pre_tool": {
-      const toolName = resolveToolName(vendor, payload);
-      const toolInput = resolveToolInput(vendor, payload);
-      return { kind: "pre_tool", toolName, toolInput, cwd };
-    }
+    case "pre_tool":
+      return { kind, ...resolveTool(vendor, payload), cwd };
     case "post_tool": {
-      // cursor afterFileEdit carries no tool_name and a TOP-LEVEL file_path
-      // (cursor.com/docs/hooks); synthesize the canonical edit-tool shape so
-      // handlers stay payload-agnostic.
       if (nativeEvent === "afterFileEdit") {
-        const filePath =
-          typeof payload.file_path === "string" ? payload.file_path : "";
+        const { file_path } = payload;
         return {
-          kind: "post_tool",
+          kind,
           toolName: "Edit",
-          toolInput: filePath ? { file_path: filePath } : {},
-          cwd,
-        };
-      }
-      // antigravity nests the tool call: {toolCall: {name, args}} (camelCase,
-      // verified against the agy 1.1.13 binary's embedded hook docs).
-      const toolCall = payload.toolCall as
-        | { name?: unknown; args?: unknown }
-        | undefined;
-      if (toolCall && typeof toolCall.name === "string") {
-        return {
-          kind: "post_tool",
-          toolName: toolCall.name,
           toolInput:
-            (toolCall.args as Record<string, unknown> | undefined) ?? {},
+            typeof file_path === "string" && file_path ? { file_path } : {},
           cwd,
         };
       }
-      const toolName = resolveToolName(vendor, payload);
-      const toolInput = resolveToolInput(vendor, payload);
-      const toolResponse =
-        (payload.tool_response as Record<string, unknown> | undefined) ??
-        (payload.toolResponse as Record<string, unknown> | undefined);
-      return toolResponse
-        ? { kind: "post_tool", toolName, toolInput, toolResponse, cwd }
-        : { kind: "post_tool", toolName, toolInput, cwd };
+      const toolResponse = (payload.tool_response ?? payload.toolResponse) as
+        | Payload
+        | undefined;
+      return {
+        kind,
+        ...resolveTool(vendor, payload),
+        ...(toolResponse ? { toolResponse } : {}),
+        cwd,
+      };
     }
     case "stop": {
       if (vendor === "antigravity" && isAgyNonBlockingStopReason(payload)) {
         return null;
       }
-      // Gather assistant/response/transcript text so persistent-mode can honor
-      // "workflow done" deactivation through the central dispatch path.
+      // Assistant text, so persistent-mode can honor "workflow done" on a host
+      // without a prompt event.
       const responseText = [
         payload.prompt_response,
         vendor === "qoder" ? payload.last_assistant_message : undefined,
@@ -233,28 +253,18 @@ export function normalizeInput(
         payload.content,
         payload.message,
         payload.transcript,
-        vendor === "antigravity" && isAgyInput(payload)
-          ? readAgyResponse(payload.transcriptPath)
-          : undefined,
+        agy ? readAgyResponse(payload.transcriptPath) : undefined,
       ]
         .filter((v): v is string => typeof v === "string")
         .join(" ");
-      return {
-        kind: "stop",
-        cwd,
-        responseText: responseText || undefined,
-      };
+      return { kind, cwd, responseText: responseText || undefined };
     }
   }
 }
 
 /**
- * Extract a stable session id from the vendor payload so handlers can isolate
- * per-session state (persistent-mode, skill injection, state-boundary). Without
- * this every invocation defaults to "unknown" and shares state across sessions.
- *
- * Field precedence: agy conversationId → `sessionId` → `session_id` →
- * `conversationId` / `conversation_id`.
+ * A stable session id from the vendor payload, so handlers can isolate
+ * per-session state. Without it every call would share the state of "unknown".
  */
 export function extractSessionId(
   vendor: Vendor,
@@ -263,231 +273,20 @@ export function extractSessionId(
   const fallback =
     vendor === "qoder" ? process.env.QODER_SESSION_ID || undefined : undefined;
   if (!raw.trim()) return fallback;
-  let payload: Record<string, unknown>;
+  let payload: Payload;
   try {
-    payload = JSON.parse(raw) as Record<string, unknown>;
+    payload = JSON.parse(raw) as Payload;
   } catch {
     return fallback;
   }
   if (!payload || typeof payload !== "object") return fallback;
-  if (vendor === "antigravity" && isAgyInput(payload)) {
-    const conv = agyConversationId(payload);
-    if (conv) return conv;
-  }
-  const cand =
-    payload.sessionId ??
-    payload.session_id ??
-    payload.conversationId ??
-    payload.conversation_id;
-  return typeof cand === "string" && cand.length > 0 ? cand : fallback;
+  const id =
+    (vendor === "antigravity" &&
+      isAgyInput(payload) &&
+      agyConversationId(payload)) ||
+    (payload.sessionId ??
+      payload.session_id ??
+      payload.conversationId ??
+      payload.conversation_id);
+  return typeof id === "string" && id.length > 0 ? id : fallback;
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Resolve the project working directory from the vendor payload.
- *
- * Priority per vendor:
- *   antigravity : agyProjectDir (workspacePaths[0]) → env → ""
- *   gemini      : workspace_roots[0] → env GEMINI_PROJECT_DIR → ""
- *   grok        : env GROK_WORKSPACE_ROOT → payload.cwd → ""
- *   kiro        : env KIRO_PROJECT_DIR → payload.cwd → ""
- *   qwen        : env QWEN_PROJECT_DIR → payload.cwd → ""
- *   cursor      : payload.cwd → workspace_roots[0] → env CURSOR_PROJECT_DIR → ""
- *   others      : payload.cwd → ""
- */
-function resolveCwd(vendor: Vendor, payload: Record<string, unknown>): string {
-  switch (vendor) {
-    case "antigravity": {
-      // isAgyInput guard: if the raw payload looks like an agy envelope, use it.
-      if (isAgyInput(payload)) {
-        return (
-          agyProjectDir(payload) ||
-          (payload.cwd as string | undefined) ||
-          process.env.ANTIGRAVITY_PROJECT_DIR ||
-          process.env.AGY_PROJECT_DIR ||
-          process.env.GEMINI_PROJECT_DIR ||
-          ""
-        );
-      }
-      return (
-        (payload.cwd as string | undefined) ||
-        process.env.ANTIGRAVITY_PROJECT_DIR ||
-        process.env.AGY_PROJECT_DIR ||
-        process.env.GEMINI_PROJECT_DIR ||
-        ""
-      );
-    }
-    case "grok": {
-      return (
-        process.env.GROK_WORKSPACE_ROOT ||
-        (payload.cwd as string | undefined) ||
-        ""
-      );
-    }
-    case "kiro": {
-      return (
-        process.env.KIRO_PROJECT_DIR ||
-        (payload.cwd as string | undefined) ||
-        ""
-      );
-    }
-    case "qoder":
-      return (
-        (typeof payload.cwd === "string" ? payload.cwd : "") ||
-        process.env.QODER_PROJECT_DIR ||
-        process.env.QODER_WORKING_DIR ||
-        ""
-      );
-    case "qwen": {
-      return (
-        process.env.QWEN_PROJECT_DIR ||
-        (payload.cwd as string | undefined) ||
-        ""
-      );
-    }
-    case "cursor": {
-      // Cursor's base payload carries workspace_roots[]; top-level cwd is
-      // present only on server-requested tool calls (postToolUse for local
-      // Read/Shell may omit it).
-      const roots = payload.workspace_roots;
-      const root =
-        Array.isArray(roots) && typeof roots[0] === "string"
-          ? roots[0]
-          : undefined;
-      return (
-        (payload.cwd as string | undefined) ||
-        root ||
-        process.env.CURSOR_PROJECT_DIR ||
-        ""
-      );
-    }
-    default: {
-      // claude, codex, pi
-      return (payload.cwd as string | undefined) || "";
-    }
-  }
-}
-
-/**
- * Resolve the user prompt text from the vendor payload.
- *
- * antigravity: recover from transcript via readAgyPrompt(.transcriptPath).
- *              Skip if invocationNum > 1 (mid-turn re-invocation).
- * all others : payload.prompt — a string, or a ContentPart[] array (Kimi
- *              delivers [{type:"text",text}] parts), normalized to text.
- */
-function resolvePrompt(
-  vendor: Vendor,
-  payload: Record<string, unknown>,
-): string {
-  if (vendor === "antigravity") {
-    // agy's PreInvocation fires before every model call; only act on the first
-    // invocation of a user turn to avoid re-running keyword detection mid-turn.
-    const invocationNum = payload.invocationNum;
-    if (typeof invocationNum === "number" && invocationNum > 1) {
-      return "";
-    }
-    // agy carries no `prompt` field — recover from transcript (or lastUserInput)
-    if (isAgyInput(payload)) {
-      return readAgyPrompt(payload.transcriptPath, payload.lastUserInput) || "";
-    }
-    // Fallback: some agy PreInvocation payloads may include prompt directly
-    return normalizePromptInput(payload.prompt);
-  }
-
-  return normalizePromptInput(payload.prompt);
-}
-
-/**
- * Resolve the tool name from the vendor payload.
- *
- * claude/codex/qwen/antigravity/grok/kiro : .tool_name (snake_case)
- * gemini                                  : .tool_name
- * cursor                                  : .tool_name or .toolName
- * kiro                                    : .tool_name or .toolName (kiro uses camelCase variants)
- */
-/**
- * MiniMax Code names its native tools in lowercase (`bash`, `read`, `write`,
- * `edit`, `task`) and its hook matchers are case-sensitive. OMA handlers
- * filter on the canonical Claude-style names, so a payload name is mapped back
- * to that spelling here; an unknown tool keeps its own name.
- */
-const MINIMAX_TOOL_NAMES: Readonly<Record<string, string>> = {
-  bash: "Bash",
-  read: "Read",
-  write: "Write",
-  edit: "Edit",
-  grep: "Grep",
-  glob: "Glob",
-  task: "Task",
-};
-
-export function minimaxToolName(name: string): string {
-  return MINIMAX_TOOL_NAMES[name.toLowerCase()] ?? name;
-}
-
-function resolveToolName(
-  vendor: Vendor,
-  payload: Record<string, unknown>,
-): string {
-  const toolCall = payload.toolCall as { name?: unknown } | undefined;
-  const name =
-    (payload.tool_name as string | undefined) ??
-    (payload.toolName as string | undefined) ??
-    (typeof toolCall?.name === "string" ? toolCall.name : undefined) ??
-    "";
-  if (vendor === "copilot") return copilotToolName(name);
-  if (vendor === "minimax") return minimaxToolName(name);
-  return name;
-}
-
-/**
- * Resolve the tool input object from the vendor payload.
- *
- * Most vendors: .tool_input (snake_case object)
- * kiro/cursor: may use .toolInput (camelCase)
- * antigravity: nests .toolCall.args
- */
-function resolveToolInput(
-  vendor: Vendor,
-  payload: Record<string, unknown>,
-): Record<string, unknown> {
-  const toolCall = payload.toolCall as { args?: unknown } | undefined;
-  if (vendor === "copilot") {
-    let value = payload.tool_input ?? payload.toolArgs ?? payload.toolInput;
-    if (typeof value === "string") {
-      try {
-        value = JSON.parse(value);
-      } catch {
-        return {};
-      }
-    }
-    if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-    const input = { ...(value as Record<string, unknown>) };
-    if (typeof input.path === "string" && input.file_path === undefined) {
-      input.file_path = input.path;
-    }
-    return input;
-  }
-  return (
-    (payload.tool_input as Record<string, unknown> | undefined) ??
-    (payload.toolInput as Record<string, unknown> | undefined) ??
-    (toolCall?.args && typeof toolCall.args === "object"
-      ? (toolCall.args as Record<string, unknown>)
-      : undefined) ??
-    {}
-  );
-}
-
-// Re-export agy helpers so callers that need them can import from one place.
-export {
-  agyConversationId,
-  agyProjectDir,
-  isAgyInput,
-  isAgyNonBlockingStopReason,
-  readAgyPrompt,
-  readAgyResponse,
-};

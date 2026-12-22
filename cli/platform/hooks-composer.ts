@@ -5,12 +5,10 @@ import { getVendorDescriptor } from "../vendors/descriptors.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
 import { withQwenHookEvents } from "../vendors/qwen/hooks.js";
 import { withDiagnosticFeedbackHookEvents } from "./hooks-composer/diagnostic-feedback.js";
-import { ensureFeatureFlags } from "./hooks-composer/feature-flags.js";
 import {
   buildCodexWindowsHookCmd,
   buildHookCmd,
   buildOmaHookCmd,
-  deriveHookName,
   mergeMatchers,
   OMA_HOOK_WRAPPER_FILENAME,
   shellQuote,
@@ -25,7 +23,6 @@ import { mergeIntoSettings } from "./hooks-composer/settings-merge.js";
 import type { HookVariant } from "./hooks-composer/variant-types.js";
 import { safeGetInstallMode } from "./install-context.js";
 
-export { ensureFeatureFlags } from "./hooks-composer/feature-flags.js";
 export {
   buildOmaHookCmd,
   mergeMatchers,
@@ -65,24 +62,18 @@ export function chainTimeoutSeconds(
 
 /**
  * Install hooks for any vendor using its variant config from .agents/hooks/variants/.
- * Reads the variant JSON, copies core hooks, generates settings entries.
+ * Copies core hooks and generates settings entries.
  *
  * ### Event hook strategy (design 019 §T6)
  *
  * For each event in `variant.events`:
- *   - If ALL configs in that event reference `hud.ts` only:
- *       Keep the current `bun <hookDir>/hud.ts` command (hot-path display,
- *       excluded from oma hook per T1-c).
- *   - Otherwise (at least one non-hud handler):
- *       Emit ONE settings entry whose command is `<oma-hook.sh> --vendor <v>
- *       --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain
- *       in-process — no longer one entry per handler script.
- *       Hud-only configs within mixed events are intentionally dropped from
- *       the settings entry (display is a statusLine concern, not a handler).
+ *   Emit ONE settings entry whose command is `<oma-hook.sh> --vendor <v>
+ *   --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain in-process
+ *   — no longer one entry per handler script.
  *
  * ### copyHookScripts copies ONLY the variant's runtime-required scripts
  * `copyHookScripts` materializes just what the hookDir executes or reads at
- * runtime (hud.ts for statusLine/hud-only events, filter-test-output.sh for
+ * runtime (hud.ts for statusLine, filter-test-output.sh for
  * test-filter — see requiredVariantScripts). Handler .ts files run in-process
  * inside `oma hook run` and are NOT copied; the pi bridge, which spawns them as
  * subprocesses, gets the full set via its own composer (pi-extension-composer).
@@ -183,10 +174,6 @@ export function installHooksFromVariant(
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
     if (configs.length === 0) continue;
 
-    // Determine whether ALL hooks in this event are hud-only (display, not handlers).
-    const nonHudConfigs = configs.filter((c) => c.hook !== "hud.ts");
-    const allHud = nonHudConfigs.length === 0;
-
     // biome-ignore lint/suspicious/noExplicitAny: hook entry shape varies
     let entry: any;
     // One settings entry serves the whole chain, so its matcher must admit
@@ -195,52 +182,39 @@ export function installHooksFromVariant(
     // handler still filters on toolName itself, so widening is safe.
     const matcher = mergeMatchers(configs.map((c) => c.matcher));
 
-    if (allHud) {
-      // Hud-only event — keep the current bun path (T1-c: statusLine/hud stays
-      // on its current mechanism).
-      const hooks = configs.map((c) => ({
-        name: deriveHookName(c.hook),
-        type: "command",
-        command: bindHome(buildHookCmd(commandVariant, c.hook)),
-        timeout: c.timeout,
-      }));
-      entry = { hooks };
+    // Handler event — route through oma hook (one entry for the whole chain).
+    const handlerTimeout = chainTimeoutSeconds(configs);
+    const omaHookCmd = buildOmaHookCmd(commandVariant, eventName, matcher);
+    if (flatHookEntries) {
+      // Flat-entry vendors (Cursor): the event array holds the hook object
+      // directly — nested {matcher, hooks: [...]} groups do not fire there.
+      entry = { command: omaHookCmd, timeout: handlerTimeout };
       if (matcher) entry.matcher = matcher;
+      // Cursor `stop` caps auto-resubmits via `loop_limit` (null = uncapped).
+      // A config with `loopLimit` explicitly set (incl. null) forwards it.
+      const loopLimitConfig = configs.find((c) => c.loopLimit !== undefined);
+      if (loopLimitConfig) entry.loop_limit = loopLimitConfig.loopLimit;
     } else {
-      // Handler event — route through oma hook (one entry for the whole chain).
-      const handlerTimeout = chainTimeoutSeconds(nonHudConfigs);
-      const omaHookCmd = buildOmaHookCmd(commandVariant, eventName, matcher);
-      if (flatHookEntries) {
-        // Flat-entry vendors (Cursor): the event array holds the hook object
-        // directly — nested {matcher, hooks: [...]} groups do not fire there.
-        entry = { command: omaHookCmd, timeout: handlerTimeout };
-        if (matcher) entry.matcher = matcher;
-        // Cursor `stop` caps auto-resubmits via `loop_limit` (null = uncapped).
-        // A config with `loopLimit` explicitly set (incl. null) forwards it.
-        const loopLimitConfig = configs.find((c) => c.loopLimit !== undefined);
-        if (loopLimitConfig) entry.loop_limit = loopLimitConfig.loopLimit;
-      } else {
-        entry = {
-          hooks: [
-            {
-              ...(variant.vendor !== "qoder" && {
-                name: `oma-hook-${eventName}`,
-              }),
-              type: "command",
-              command: omaHookCmd,
-              ...(variant.vendor === "codex" && {
-                commandWindows: buildCodexWindowsHookCmd(
-                  commandVariant.hookDir,
-                  eventName,
-                  matcher,
-                ),
-              }),
-              timeout: handlerTimeout,
-            },
-          ],
-        };
-        if (matcher) entry.matcher = matcher;
-      }
+      entry = {
+        hooks: [
+          {
+            ...(variant.vendor !== "qoder" && {
+              name: `oma-hook-${eventName}`,
+            }),
+            type: "command",
+            command: omaHookCmd,
+            ...(variant.vendor === "codex" && {
+              commandWindows: buildCodexWindowsHookCmd(
+                commandVariant.hookDir,
+                eventName,
+                matcher,
+              ),
+            }),
+            timeout: handlerTimeout,
+          },
+        ],
+      };
+      if (matcher) entry.matcher = matcher;
     }
 
     hookEntries[eventName] = [entry];
@@ -328,15 +302,6 @@ export function installHooksFromVariant(
       join(targetDir, variant.settingsFile),
       hookEntries,
       Object.keys(extra).length > 0 ? extra : undefined,
-    );
-  }
-
-  // 6. Vendor-specific feature flags (e.g., Codex config.toml).
-  if (variant.featureFlags) {
-    ensureFeatureFlags(
-      join(targetDir, variant.featureFlags.file),
-      variant.featureFlags.section,
-      variant.featureFlags.flags,
     );
   }
 }

@@ -15,36 +15,28 @@
 //    a name predicate pass through — they are not discovery.
 //  - Gating: only fires when `providers.code_intelligence` resolves (yaml or
 //    `.serena/project.yml`) and `providers.code_intelligence_guard` is not
-//    `off`. Fails open when `.agents/state/code-intelligence-unavailable.json`
+//    `off`. Fails open when `$OMA_HOME/state/code-intelligence-unavailable.json`
 //    or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` marks the provider unavailable.
-//    The deny reason does not name a bypass: confirmed exclusions and
-//    external paths already pass, and project source stays on the provider.
-//  - Escape hatch: a shell command containing `OMA_CI_ALLOW_NATIVE=1` passes
-//    only when every search path resolves outside the project or is ignored
-//    by git — ignored paths the provider listing did not recognize. Project
-//    source, or a path the guard cannot resolve, stays blocked with the token.
-//    Do not advertise it in the deny reason or shipped config. Grep/Glob have
-//    no argument to carry a token, so the hatch stays shell-only.
+//  - Searches pass when every path lies outside the project, is a plain entry of
+//    Serena's `ignored_paths`, or holds nothing but files git ignores. A path the
+//    guard cannot resolve counts as project source.
 
-import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { isAbsolute, relative, resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import {
-  type CodeIntelligenceProvider,
   detectCodeIntelligenceGuardMode,
   detectCodeIntelligenceProvider,
-  isCodeIntelligenceUnavailable,
 } from "./code-intelligence-primer.ts";
 import {
   isExcludedSearchScope,
   searchPathRoot,
 } from "./code-intelligence-scope.ts";
-import { makePreToolDenyOutput } from "./hook-output.ts";
-import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
-
-export const BYPASS_TOKEN = "OMA_CI_ALLOW_NATIVE=1";
+import {
+  type CodeIntelligenceProvider,
+  isCodeIntelligenceUnavailable,
+} from "./code-intelligence-unavailable.ts";
+import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
 
 // --- Tool classification ---
 
@@ -161,138 +153,30 @@ export function detectNativeSearchCommand(command: string): string | null {
   return null;
 }
 
-// Options with values must not be mistaken for patterns or search roots.
-const VALUE_OPTIONS = new Set([
-  "-e",
-  "-f",
-  "-g",
-  "-t",
-  "-T",
-  "-A",
-  "-B",
-  "-C",
-  "-m",
-  "-j",
-  "-E",
-  "--regexp",
-  "--file",
-  "--glob",
-  "--iglob",
-  "--type",
-  "--type-not",
-  "--after-context",
-  "--before-context",
-  "--context",
-  "--max-count",
-  "--max-depth",
-  "--maxdepth",
-  "--max-filesize",
-  "--encoding",
-  "--threads",
-  "--color",
-  "--colors",
-  "--sort",
-  "--sortr",
-  "--ignore-file",
-  "--include",
-  "--exclude",
-  "--exclude-dir",
-  "--extension",
-  "-d",
-  "--search-path",
-  "--base-directory",
-]);
-const FD_VALUE_OPTIONS = new Set([
-  "-e",
-  "--extension",
-  "-t",
-  "--type",
-  "-E",
-  "--exclude",
-  "-d",
-  "--max-depth",
-  "--color",
-  "-j",
-  "--threads",
-]);
-const FLAG_OPTIONS = new Set([
-  "--hidden",
-  "--no-ignore",
-  "--no-ignore-vcs",
-  "--no-ignore-parent",
-  "--no-ignore-global",
-  "--files",
-  "--files-with-matches",
-  "--files-without-match",
-  "--line-number",
-  "--ignore-case",
-  "--smart-case",
-  "--fixed-strings",
-  "--recursive",
-  "--dereference-recursive",
-  "--heading",
-  "--no-heading",
-  "--count",
-  "--only-matching",
-  "--follow",
-  "--null",
-]);
-
-function searchRoots(bin: string, args: string[]): string[] | null {
-  if (bin === "git") return null; // revisions/pathspec magic need the explicit fallback
+/** Words of a search command that can name a path; null when unknown. */
+function searchWords(bin: string, args: string[]): string[] | null {
+  if (bin === "git") return null; // revisions and pathspec magic
   if (bin === "find") {
-    if (
-      args.some((arg) => ["-exec", "-execdir", "-ok", "-okdir"].includes(arg))
-    )
-      return null;
-    const roots: string[] = [];
-    for (const arg of args) {
-      if (arg.startsWith("-") || arg === "(") break;
-      roots.push(arg);
-    }
-    return roots;
+    if (args.some((arg) => /^-(?:exec|ok)(?:dir)?$/.test(arg))) return null;
+    const end = args.findIndex((arg) => arg.startsWith("-") || arg === "(");
+    return end < 0 ? args : args.slice(0, end);
   }
-  const positional: string[] = [];
+  // Common options whose value is a separate word. The caller drops the value
+  // of any other one, unless a path of that name exists.
+  const isFd = bin.startsWith("fd");
+  const takesValue = isFd
+    ? /^-[deEt]$/
+    : /^(?:-[ABCefgmtT]|--(?:regexp|file|i?glob|include|exclude(?:-dir)?))$/;
+  const words: string[] = [];
   let hasPattern = false;
-  let filesOnly = false;
-  let options = true;
-  const fd = bin === "fd" || bin === "fdfind";
-  const grep = GREP_BINARIES.has(bin);
-  const valueOptions = fd ? FD_VALUE_OPTIONS : VALUE_OPTIONS;
   for (let i = 0; i < args.length; i++) {
     const arg = args[i] ?? "";
-    if (options && arg === "--") {
-      options = false;
-      continue;
-    }
-    if (options && arg.startsWith("-")) {
-      if (bin === "ag" || bin === "ack") return null;
-      const option = arg.split("=", 1)[0] ?? arg;
-      if (option === "--search-path" || option === "--base-directory")
-        return null;
-      if (option === "--files" && bin === "rg") filesOnly = true;
-      if (grep && /^-[EF]+$/.test(arg)) continue;
-      if (fd && /^-[fFHILlis0]+$/.test(arg)) continue;
-      if (valueOptions.has(option)) {
-        if (["-e", "-f", "--regexp", "--file"].includes(option) && !fd)
-          hasPattern = true;
-        if (!arg.includes("=")) i++;
-      } else if (
-        FLAG_OPTIONS.has(option) ||
-        (!fd && /^-[nivwoxlLcrRshuUqFa0]+$/.test(arg))
-      ) {
-        // Flags with no following value.
-      } else if (!fd && /^-[efgABCmjtT].+/.test(arg)) {
-        if (/^-[ef]/.test(arg)) hasPattern = true;
-      } else {
-        return null; // Unknown options may consume the apparent path.
-      }
-    } else {
-      positional.push(arg);
-    }
+    if (!arg.startsWith("-")) words.push(arg);
+    else if (!isFd && /^(?:-[ef]|--(?:regexp|files?)(?:=|$))/.test(arg))
+      hasPattern = true;
+    if (takesValue.test(arg)) i++;
   }
-  if (!hasPattern && !filesOnly) positional.shift();
-  return positional;
+  return hasPattern ? words : words.slice(1);
 }
 
 /**
@@ -337,33 +221,19 @@ function shellSearchRoots(
     }
     if (["pushd", "popd"].includes(bin)) return null;
     if (!detectNativeSearchCommand(segment)) continue;
-    const paths = searchRoots(bin, tokens.slice(1));
-    if (!paths?.length) return null;
-    for (const path of paths) {
-      const literal = searchPathRoot(path);
+    const words = searchWords(bin, tokens.slice(1));
+    if (!words) return null;
+    const before = roots.length;
+    for (const word of words) {
+      const literal = searchPathRoot(word);
       if (!literal) return null;
-      roots.push(resolve(base, expandHome(literal)));
+      const root = resolve(base, expandHome(literal));
+      // An option value looks like a path too; only an existing one is a root.
+      if (bin === "find" || existsSync(root)) roots.push(root);
     }
+    if (roots.length === before) return null;
   }
   return roots;
-}
-
-/** True when `root` is outside the project, or git ignores it. */
-function bypassCovers(projectDir: string, root: string): boolean {
-  const path = relative(projectDir, root);
-  if (path === ".." || path.startsWith("../") || isAbsolute(path)) return true;
-  if (!path) return false;
-  try {
-    // Exit 0 means ignored. Tracked files report as not ignored, so committed
-    // source never qualifies even under an ignore pattern.
-    execFileSync("git", ["-C", projectDir, "check-ignore", "-q", "--", path], {
-      stdio: "ignore",
-      timeout: 5_000,
-    });
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // --- Deny reasons ---
@@ -413,7 +283,7 @@ function denyReason(
 /**
  * Pure decision function — denies native code search when a code-intelligence
  * provider is configured. Returns a `block` HandlerResult, else `null`
- * (fail-open: no provider, guard off, non-search tool/command, bypass token).
+ * (fail-open: no provider, guard off, non-search tool/command).
  */
 export async function run(
   input: HookInput,
@@ -441,13 +311,12 @@ export async function run(
     searchBin = detectNativeSearchCommand(shellCommand);
     if (!searchBin) return null;
   }
-  const bypass = isShell && (shellCommand ?? "").includes(BYPASS_TOKEN);
 
   // Config reads happen after the cheap tool/command checks so the common
   // (non-search) path never touches the filesystem.
   const provider = detectCodeIntelligenceProvider(projectDir, ctx.config);
   if (!provider) return null;
-  if (detectCodeIntelligenceGuardMode(projectDir, ctx.config) === "off") {
+  if (detectCodeIntelligenceGuardMode(ctx.config) === "off") {
     return null;
   }
   if (isCodeIntelligenceUnavailable(projectDir, provider)) {
@@ -468,14 +337,7 @@ export async function run(
   } else if (typeof toolInput.path === "string") {
     roots = [resolve(sessionCwd, toolInput.path)];
   }
-  if (roots && isExcludedSearchScope(provider, projectDir, roots)) return null;
-  if (
-    bypass &&
-    roots?.length &&
-    roots.every((root) => bypassCovers(projectDir, root))
-  ) {
-    return null;
-  }
+  if (roots && isExcludedSearchScope(projectDir, roots)) return null;
 
   if (isGrep) {
     return {
@@ -489,67 +351,8 @@ export async function run(
       reason: denyReason(provider, "glob", `native \`${toolName}\``),
     };
   }
-  const reason = denyReason(provider, "shell", `shell search \`${searchBin}\``);
   return {
     type: "block",
-    reason: bypass
-      ? `${reason} The bypass covers only paths outside this project or ignored by git; this search reaches project source or a path the guard cannot resolve.`
-      : reason,
+    reason: denyReason(provider, "shell", `shell search \`${searchBin}\``),
   };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-interface PreToolUseInput {
-  tool_name: string;
-  tool_input: {
-    command?: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-function main() {
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: PreToolUseInput = JSON.parse(raw);
-  const vendor: Vendor = detectVendorFromInput(
-    parsed,
-    "tool",
-    import.meta.filename,
-  );
-  const projectDir = getProjectDir(vendor, parsed);
-  const toolCall = parsed.toolCall as
-    | { name?: string; args?: Record<string, unknown> }
-    | undefined;
-  const toolName =
-    parsed.tool_name ||
-    (typeof toolCall?.name === "string" ? toolCall.name : "");
-  const rawInput =
-    parsed.tool_input ??
-    (toolCall?.args && typeof toolCall.args === "object" ? toolCall.args : {});
-
-  const hookInput: HookInput = {
-    kind: "pre_tool",
-    toolName,
-    toolInput: { ...rawInput },
-    cwd: projectDir,
-  };
-
-  run(hookInput, { vendor, cwd: projectDir })
-    .then((result) => {
-      if (result && result.type === "block") {
-        console.log(makePreToolDenyOutput(vendor, result.reason));
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

@@ -2,16 +2,10 @@
  * Regression — antigravity is a homeOnly vendor: agy never reads a
  * project-scoped `.gemini/antigravity-cli/` (settings live in HOME, workspace
  * hooks in `.agents/hooks.json`), so installVendorAdaptations must NOT
- * materialize one, and must sweep the dead directory left by earlier installs.
+ * materialize one.
  */
 
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -27,17 +21,7 @@ vi.mock("node:os", async (importOriginal) => {
 import { installVendorAdaptations } from "./vendor-adapter.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const STALE_REL = join(".gemini", "antigravity-cli");
-
-function makeStaleInstall(root: string): void {
-  const hooksDir = join(root, STALE_REL, "hooks");
-  mkdirSync(hooksDir, { recursive: true });
-  writeFileSync(join(hooksDir, "oma-hook.sh"), "#!/bin/sh\nexit 0\n");
-  writeFileSync(
-    join(root, STALE_REL, "settings.json"),
-    JSON.stringify({ hooks: {}, homeOnly: true }),
-  );
-}
+const AGY_PROJECT_REL = join(".gemini", "antigravity-cli");
 
 describe("installVendorAdaptations — antigravity homeOnly", () => {
   let installRoot: string;
@@ -55,39 +39,7 @@ describe("installVendorAdaptations — antigravity homeOnly", () => {
 
   it("does not create a project .gemini/antigravity-cli/ install", () => {
     installVendorAdaptations(repoRoot, installRoot, ["antigravity"]);
-    expect(existsSync(join(installRoot, STALE_REL))).toBe(false);
-  });
-
-  it("sweeps a stale project .gemini/antigravity-cli/ left by earlier installs", () => {
-    makeStaleInstall(installRoot);
-
-    installVendorAdaptations(repoRoot, installRoot, ["antigravity"]);
-
-    expect(existsSync(join(installRoot, STALE_REL))).toBe(false);
-    // The parent `.gemini/` held nothing else — swept too.
-    expect(existsSync(join(installRoot, ".gemini"))).toBe(false);
-  });
-
-  it("keeps .gemini/ when the gemini vendor owns files in it", () => {
-    makeStaleInstall(installRoot);
-    writeFileSync(join(installRoot, ".gemini", "settings.json"), "{}");
-
-    installVendorAdaptations(repoRoot, installRoot, ["antigravity"]);
-
-    expect(existsSync(join(installRoot, STALE_REL))).toBe(false);
-    expect(existsSync(join(installRoot, ".gemini", "settings.json"))).toBe(
-      true,
-    );
-  });
-
-  it("never sweeps when installRoot is HOME — that path IS agy's real config", () => {
-    makeStaleInstall(fakeHome.dir);
-
-    installVendorAdaptations(repoRoot, fakeHome.dir, ["antigravity"]);
-
-    expect(existsSync(join(fakeHome.dir, STALE_REL, "settings.json"))).toBe(
-      true,
-    );
+    expect(existsSync(join(installRoot, AGY_PROJECT_REL))).toBe(false);
   });
 });
 

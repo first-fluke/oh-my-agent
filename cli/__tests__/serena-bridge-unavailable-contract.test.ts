@@ -12,7 +12,6 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -23,7 +22,8 @@ import { run as runGuard } from "../../.agents/hooks/core/code-intelligence-guar
 import {
   isCodeIntelligenceUnavailable,
   recordCodeIntelligenceUnavailable,
-} from "../../.agents/hooks/core/code-intelligence-primer.ts";
+} from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
+import { resolveHookConfig } from "../commands/hook/hook-config.js";
 import { recordDaemonFailure } from "../io/serena-daemon/failure.js";
 import {
   _setOmaStateDirForTests,
@@ -90,21 +90,12 @@ function runGrep() {
       toolInput: { pattern: "foo" },
       cwd: projectDir,
     },
-    { vendor: "claude", cwd: projectDir },
+    {
+      vendor: "claude",
+      cwd: projectDir,
+      config: resolveHookConfig(projectDir).config,
+    },
   );
-}
-
-function markerPath(): string {
-  return join(
-    projectDir,
-    ".agents",
-    "state",
-    "code-intelligence-unavailable.json",
-  );
-}
-
-function readProjectMarker(): unknown {
-  return JSON.parse(readFileSync(markerPath(), "utf-8"));
 }
 
 interface TransportOptions {
@@ -151,12 +142,6 @@ describe("bridge to hook unavailability marker", () => {
       bridge(undefined, { cwd: projectDir, context: "oma" }),
     ).rejects.toThrow("Shared Serena is unavailable");
 
-    // Exactly the schema the hook reads: providers.<name>.{at,reason}.
-    expect(readProjectMarker()).toEqual({
-      providers: {
-        serena: { at: expect.any(Number), reason: expect.any(String) },
-      },
-    });
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
     expect(await runGrep()).toBeNull();
   });
@@ -187,7 +172,7 @@ describe("bridge to hook unavailability marker", () => {
     expect(isCodeIntelligenceUnavailable(projectDir, "gortex")).toBe(true);
   });
 
-  it("never creates .agents/state inside a repository that is not an OMA project", async () => {
+  it("writes nothing into a repository that is not an OMA project", async () => {
     // No .agents install: a global install driving a repo oma does not own.
     mkdirSync(join(projectDir, ".serena"), { recursive: true });
     writeFileSync(
@@ -205,18 +190,11 @@ describe("bridge to hook unavailability marker", () => {
     expect(isCodeIntelligenceUnavailable(projectDir, "serena")).toBe(true);
     expect(await runGrep()).toBeNull();
 
-    const global = JSON.parse(
-      readFileSync(
+    expect(
+      existsSync(
         join(omaHomeDir, "state", "code-intelligence-unavailable.json"),
-        "utf-8",
       ),
-    ) as { projects: Record<string, { providers: Record<string, unknown> }> };
-    const keys = Object.keys(global.projects);
-    expect(keys).toHaveLength(1);
-    expect(global.projects[keys[0] as string]?.providers.serena).toEqual({
-      at: expect.any(Number),
-      reason: expect.any(String),
-    });
+    ).toBe(true);
   });
 });
 

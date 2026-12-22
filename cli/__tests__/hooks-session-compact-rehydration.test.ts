@@ -2,7 +2,7 @@
  * Post-compaction rehydration — SessionStart(source: "compact") forcing.
  *
  * Compaction keeps the vendor session id, so the session-once dedup in
- * serena-primer and the boundary check in state-boundary would both skip the
+ * code-intelligence-primer and the boundary check in state-boundary would both skip the
  * very turn that just lost their context. `HookInput.source === "compact"`
  * (threaded from the SessionStart payload by adapters.normalizeInput) forces
  * re-injection. These tests drive the real handlers against a temp project.
@@ -12,11 +12,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { run as runPrimer } from "../../.agents/hooks/core/code-intelligence-primer.ts";
 import { run as runKeywordDetector } from "../../.agents/hooks/core/keyword-detector.ts";
-import { run as runSerenaPrimer } from "../../.agents/hooks/core/serena-primer.ts";
 import { run as runStateBoundary } from "../../.agents/hooks/core/state-boundary.ts";
-import { readEvents } from "../../.agents/hooks/core/state-emit.ts";
-import { readIndex } from "../../.agents/hooks/core/state-marker.ts";
+import { readEvents, readIndex } from "../../.agents/hooks/core/state-core.ts";
 import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
 
 describe("SessionStart(source: compact) rehydration", () => {
@@ -24,7 +23,7 @@ describe("SessionStart(source: compact) rehydration", () => {
 
   beforeEach(() => {
     projectDir = mkdtempSync(join(tmpdir(), "oma-compact-rehydration-"));
-    // git root marker so getProjectDir-independent handlers resolve cleanly.
+    // git root marker so the handlers resolve cleanly.
     mkdirSync(join(projectDir, ".git"), { recursive: true });
   });
 
@@ -36,25 +35,25 @@ describe("SessionStart(source: compact) rehydration", () => {
     return { vendor: "claude", cwd: projectDir, sid };
   }
 
-  it("serena-primer re-injects on compact despite the session-once claim", async () => {
+  it("code-intelligence-primer re-injects on compact despite the session-once claim", async () => {
     mkdirSync(join(projectDir, ".serena"), { recursive: true });
     writeFileSync(join(projectDir, ".serena", "project.yml"), "name: t\n");
 
-    const first = await runSerenaPrimer(
+    const first = await runPrimer(
       { kind: "prompt", prompt: "hello", cwd: projectDir },
       ctx("sess-1"),
     );
     expect(first?.type).toBe("context");
 
     // Same session, ordinary prompt — session-once dedup skips.
-    const repeat = await runSerenaPrimer(
+    const repeat = await runPrimer(
       { kind: "prompt", prompt: "hello again", cwd: projectDir },
       ctx("sess-1"),
     );
     expect(repeat).toBeNull();
 
     // Same session, post-compaction SessionStart — forced re-injection.
-    const compacted = await runSerenaPrimer(
+    const compacted = await runPrimer(
       { kind: "prompt", prompt: "", cwd: projectDir, source: "compact" },
       ctx("sess-1"),
     );

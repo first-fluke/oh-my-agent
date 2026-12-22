@@ -27,7 +27,6 @@ const stateEmit = await import("../../.agents/hooks/core/state-emit.ts");
 const {
   isStale,
   deactivate,
-  writeBlockAndExit,
   run,
   sweepOrphanedModeStates,
   runGateCommand,
@@ -35,7 +34,6 @@ const {
   isStandaloneDeactivation,
   GATE_TIMEOUT_MS,
 } = await import("../../.agents/hooks/core/persistent-mode.ts");
-const { resolveGitRoot } = await import("../../.agents/hooks/core/fs-utils.ts");
 const keywordDetector = await import(
   "../../.agents/hooks/core/keyword-detector.ts"
 );
@@ -129,61 +127,6 @@ describe("persistent-mode", () => {
         reinforcementCount: 0,
       };
       expect(isStale(state)).toBe(true);
-    });
-  });
-
-  describe("resolveGitRoot", () => {
-    it("should return startDir when .git is found immediately", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (p: string) => p === join("/project", ".git"),
-      );
-      expect(resolveGitRoot("/project")).toBe("/project");
-    });
-
-    it("should walk up to find .git in parent directory", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-        (p: string) => p === join("/project", ".git"),
-      );
-      expect(resolveGitRoot("/project/packages/i18n")).toBe("/project");
-    });
-
-    it("should return startDir when no .git found (filesystem root)", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        false,
-      );
-      expect(resolveGitRoot("/project/packages/i18n")).toBe(
-        "/project/packages/i18n",
-      );
-    });
-
-    it("should respect max depth and not loop infinitely", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        false,
-      );
-      const deepPath = Array.from({ length: 30 }, (_, i) => `d${i}`).join("/");
-      const startDir = `/${deepPath}`;
-      expect(resolveGitRoot(startDir)).toBe(startDir);
-    });
-  });
-
-  describe("writeBlockAndExit", () => {
-    it("writes reason to stderr so Stop hook exit-2 reports a continuation prompt", () => {
-      const stderrSpy = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-      const stdoutSpy = vi.spyOn(process.stdout, "write").mockReturnValue(true);
-      const exitSpy = vi
-        .spyOn(process, "exit")
-        .mockImplementation((code?: number | string | null) => {
-          throw new Error(`exit:${code}`);
-        });
-
-      const reason = "[OMA PERSISTENT MODE: WORK]\nreinforcement 1/5";
-
-      expect(() => writeBlockAndExit("claude", reason)).toThrow("exit:2");
-      expect(stderrSpy).toHaveBeenCalledWith(reason);
-      expect(stdoutSpy).toHaveBeenCalledWith(
-        JSON.stringify({ decision: "block", reason }),
-      );
-      expect(exitSpy).toHaveBeenCalledWith(2);
     });
   });
 

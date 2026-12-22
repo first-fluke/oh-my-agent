@@ -123,9 +123,7 @@ agents:
 
 `free` é o provider integrado de um gateway FreeLLMAPI local: todos os campos têm padrão, `FREELLM_BASE_URL` e `FREELLM_MODEL` substituem o arquivo, e o bloco legado de nível superior `free:` ainda é lido (o `model` dele é `default_model` aqui); consulte [Providers de LLM personalizados](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` controla o guard de busca do PreToolUse. Buscas nativas restritas a exclusões confirmadas do provider ou a caminhos fora do projeto são permitidas sem precisar contornar o guard. O guard lê as exclusões do Serena e as regras de gitignore habilitadas, ou a listagem de exclusões do Gortex; ele não infere dependências a partir de nomes de diretórios.
-
-O hook não cita `OMA_CI_ALLOW_NATIVE`. Uma busca no shell prefixada com `OMA_CI_ALLOW_NATIVE=1` contorna o guard apenas para recursos fora do projeto ou caminhos ignorados que o guard não reconheceu, não para o código-fonte do projeto.
+`code_intelligence_guard` controla o guard de busca do PreToolUse. Buscas nativas restritas a exclusões confirmadas do provider ou a caminhos fora do projeto são permitidas sem precisar contornar o guard. O guard trata como exclusões os caminhos que o git ignora e as entradas sem curinga em `ignored_paths` do Serena; ele não infere dependências a partir de nomes de diretórios.
 
 ### Memória semântica Honcho {#honcho-semantic-memory}
 

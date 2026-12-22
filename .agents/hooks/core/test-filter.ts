@@ -1,12 +1,10 @@
 // PreToolUse hook — Filter test output to show only failures
 // Works with: Claude Code, Codex CLI, Qwen Code
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { makePreToolOutput } from "./hook-output.ts";
 import { omaHome } from "./oma-home.ts";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 // --- Test runner patterns ---
 
@@ -44,23 +42,6 @@ const EXCLUDE_PATTERNS = [
   /\b(install|add|remove|uninstall|init)\b/,
   /\b(cat|head|tail|less|more|wc)\b.*\.(test|spec)\./,
 ];
-
-// --- Hook input ---
-
-interface PreToolUseInput {
-  tool_name: string;
-  tool_input: {
-    command?: string;
-    [key: string]: unknown;
-  };
-  hook_event_name?: string;
-  session_id?: string;
-  sessionId?: string;
-  cwd?: string;
-  // Index signature so the typed payload is accepted by the vendor-agnostic
-  // helpers detectVendor()/getProjectDir() which take Record<string, unknown>.
-  [key: string]: unknown;
-}
 
 // ── Pure handler (canonical ABI) ─────────────────────────────
 
@@ -139,58 +120,4 @@ export async function run(
     : { ...toolInput, command: filteredCmd };
 
   return { type: "mutate", updatedInput };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-function main() {
-  // Use fd 0 (sync) instead of Bun.stdin.text() — works under both Bun and
-  // Node, and avoids stdin-buffering timing differences between hosts.
-  // Fallback: when OMA_HOOK_INPUT_FILE is set, read from that file. This
-  // makes the hook testable from environments (vitest worker pools under
-  // bun) where piping stdin to a child process is unreliable.
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: PreToolUseInput = JSON.parse(raw);
-
-  const vendor = detectVendorFromInput(parsed, "tool", import.meta.filename);
-  const projectDir = getProjectDir(vendor, parsed);
-
-  const toolCall = parsed.toolCall as
-    | { name?: string; args?: Record<string, unknown> }
-    | undefined;
-  const toolName =
-    parsed.tool_name ||
-    (typeof toolCall?.name === "string" ? toolCall.name : "");
-  // Build canonical HookInput and delegate to run() — single logic source.
-  const toolInput: Record<string, unknown> = {
-    ...(parsed.tool_input ??
-      (toolCall?.args && typeof toolCall.args === "object"
-        ? toolCall.args
-        : {})),
-  };
-  const hookInput: HookInput = {
-    kind: "pre_tool",
-    toolName,
-    toolInput,
-    cwd: projectDir,
-  };
-  const ctx: HandlerCtx = { vendor, cwd: projectDir };
-
-  run(hookInput, ctx)
-    .then((result) => {
-      if (result && result.type === "mutate") {
-        console.log(makePreToolOutput(vendor, result.updatedInput));
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

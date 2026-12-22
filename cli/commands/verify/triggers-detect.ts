@@ -33,8 +33,7 @@ function extractWorkflow(
 
 /**
  * Re-derive which keyword/pattern text caused a fire, by rebuilding the exact
- * same pattern set run() used (buildPatterns/buildRawPatterns are the SSOT for
- * pattern construction) and re-testing them against the cleaned prompt. This
+ * same patterns run() used and re-testing them against the cleaned prompt. This
  * is best-effort attribution for the "worst offenders" report — run()'s
  * public HandlerResult contract does not expose the matched span itself.
  */
@@ -49,10 +48,7 @@ function findMatchedKeyword(
       keywordDetector.stripCodeBlocks(entry.prompt),
     ),
   );
-  const patterns = [
-    ...keywordDetector.buildPatterns(def.keywords),
-    ...keywordDetector.buildRawPatterns(def.patterns),
-  ];
+  const patterns = keywordDetector.buildPatterns(def.keywords);
   for (const pattern of patterns) {
     const match = pattern.exec(cleaned);
     if (match) return match[0].trim();

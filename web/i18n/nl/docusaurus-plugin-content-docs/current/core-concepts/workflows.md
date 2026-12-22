@@ -482,16 +482,16 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 
 1. De gebruiker typt een prompt.
 2. De hook controleert of de prompt met een `/command` begint (zo ja, keywordinjectie overslaan; het commando laadt de workflow). Een persistent slashcommando schrijft nog steeds het statusbestand van die modus.
-3. De hook saneert de invoer (codeblokken, geciteerde strings en geplakte system-echo-blokken strippen) en scant daarna de keywordlijsten onder `workflows` in `.agents/hooks/core/triggers.json`. Die lijsten bevatten alleen de expliciete namen van `oma-mode`, `ultrawork` en `work`. Een reinforcement guard onderdrukt retriggers wanneer dezelfde workflow in de afgelopen 60 seconden 2+ keer is geactiveerd.
+3. De hook saneert de invoer (codeblokken, geciteerde strings en geplakte system-echo-blokken strippen) en scant daarna de keywordlijsten onder `workflows` in `.agents/hooks/core/triggers.json`. Die lijsten bevatten alleen de expliciete namen van `oma-mode`, `ultrawork` en `work`.
 4. Als er een match is, controleer je of de invoer bij informatieve patronen past.
 5. Is de vraag informatief (bijvoorbeeld "what is ultrawork?"), filter die dan weg (geen workflowtrigger).
-6. Matcht de expliciete naam, injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Als meerdere expliciete namen matchen, wint het langste keyword en daarna de declaratievolgorde.
+6. Matcht de expliciete naam, injecteer dan `[OMA WORKFLOW: {workflow-name}]` en draag de agent op die workflow direct te starten. Als meerdere expliciete namen matchen, wint het langste keyword en daarna het eerst genoemde.
 7. Dezelfde expliciete match schrijft het statusbestand van de persistente modus. De modus noemen binnen een korte vraag start hem nog steeds (`ultrawork로 해줄래?`). Een vraag over de modus (`What is ultrawork?`) doet dat niet.
 8. De agent leest de geïnjecteerde tag en laadt het bijbehorende workflowbestand uit `.agents/workflows/`.
 
 ### Taalsectieconventie
 
-`.agents/hooks/core/triggers.json` gebruikt voor `keywords`, `patterns` en `informationalPatterns` een structuur per taal:
+`.agents/hooks/core/triggers.json` gebruikt voor `keywords` en `informationalPatterns` een structuur per taal:
 
 | Sectie | Gedrag |
 |---------|---------|
@@ -502,29 +502,6 @@ oh-my-agent gebruikt een `UserPromptSubmit`-hook die draait voordat elk gebruike
 Elke sectie wordt altijd geladen: gebruikers typen hun prompt in de taal waarin ze denken, en de instelling `language` in `.agents/oma-config.yaml` bepaalt alleen de antwoordtaal. Een keyword in één taal kan alleen matchen met een prompt die dat schrift bevat, dus het samenvoegen van alle secties kan niet afgaan op niet-gerelateerde prompts.
 
 Woordgrenzen hangen alleen af van het keyword zelf, nooit van `language`: ASCII-keywords matchen alleen hele woorden (dus "work" matcht niet met "network" en "ulw" niet met een langere identifier), terwijl keywords met niet-ASCII-tekst als substrings matchen, omdat CJK-partikels direct aan het woord vastzitten ("디버그해줘").
-
-### Pattern-veld (raw regex) {#pattern-field-raw-regex}
-
-De detector kan nog steeds een `patterns`-veld van een workflow compileren: ruwe regexstrings met de vlaggen `iu`, voor intent met meerdere tokens die een keywordlijst niet kan uitdrukken. De meegeleverde tabel `workflows` declareert geen `patterns`. Elke expliciete naam staat ook in `keywords`, omdat een match alleen als expliciet telt wanneer de gematchte keywordtekst in de lijst `explicit` van die workflow staat.
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-Auteursregels:
-- Strings worden direct gecompileerd; escape backslashes eenmaal voor JSON en eenmaal voor regex (`\\b`, `\\s+`)
-- Er wordt geen automatische word-boundary toegevoegd; auteurs van patronen moeten zelf `\b` gebruiken
-- Ongeldige regex wordt runtime stil overgeslagen (zichtbaar bij configuratiebewerking via test failures)
 
 ### Filtering van informatieve patronen
 
@@ -543,7 +520,7 @@ Als de invoer zowel een expliciete modusnaam als een informatief patroon matcht,
 
 ### Workflows die de keyword-hook niet opent {#workflows-the-keyword-hook-does-not-open}
 
-Elke workflow behalve `oma-mode`, `ultrawork` en `work` start vanuit zijn slashcommando. Het procedurebestand blijft in `.agents/workflows/` staan. `excludedWorkflows` noemt `stack-set`, `schedule` en `convert`, zodat een keywordbank die drie niet kan routeren, ook niet als er later een wordt toegevoegd. `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
+Elke workflow behalve `oma-mode`, `ultrawork` en `work` start vanuit zijn slashcommando. Het procedurebestand blijft in `.agents/workflows/` staan. `/explain` blijft slash-only omdat "explain" alledaagse taal is. Keywordhints voor skills in hetzelfde bestand staan daar los van en injecteren nog steeds skillcontext.
 
 ---
 

@@ -17,7 +17,7 @@ vi.mock("node:fs", () => ({
   writeFileSync: vi.fn(),
   unlinkSync: vi.fn(),
   readdirSync: vi.fn(),
-  // state-marker.ts (reached via keyword-detector L1 activation) performs an
+  // state-core.ts (reached via keyword-detector L1 activation) performs an
   // atomic write that fsyncs the file and parent dir. Without these the
   // activation throws and fail-opens, logging "L1 session activation failed".
   openSync: vi.fn(() => 0),
@@ -31,7 +31,6 @@ vi.mock("node:fs", () => ({
 const {
   escapeRegex,
   buildPatterns,
-  buildRawPatterns,
   buildInformationalPatterns,
   isInformationalContext,
   isAnalyticalQuestion,
@@ -43,26 +42,14 @@ const {
   isDeactivationRequest,
   deactivateAllPersistentModes,
   DEACTIVATION_PHRASES,
-  detectExtensions,
-  resolveAgentFromExtensions,
-  // Guard 1
-  isGenuineUserPrompt,
   // Guard: relayed inter-agent messages
   isRelayedAgentMessage,
   // Task 3 — CLI invocation guard
   CLI_INVOCATION_AT_START,
-  KEYWORD_SKIP_PREDICATES,
   shouldSkipAllWorkflows,
   normalizeForMatching,
   run,
-  // Specificity ranking (trigger demotion round 1)
   collectLangEntries,
-  buildPatternEntries,
-  buildRawPatternEntries,
-  pickWinningCandidate,
-  // Persistent-workflow precision
-  hasQuestionLine,
-  buildWorkflowContext,
 } = await import("../../.agents/hooks/core/keyword-detector.ts");
 
 const { normalizePromptInput } = await import(
@@ -341,15 +328,6 @@ describe("keyword-detector", () => {
     it("returns false for plain workflow keyword", () => {
       expect(shouldSkipAllWorkflows("ultrawork this task")).toBe(false);
     });
-
-    it("limits the design workflow to visual work", () => {
-      expect(
-        KEYWORD_SKIP_PREDICATES.design?.("네 그럼 어떻게 스킬을 디자인할거임"),
-      ).toBe(true);
-      expect(
-        KEYWORD_SKIP_PREDICATES.design?.("스킬 관리 화면을 디자인해줘"),
-      ).toBe(false);
-    });
   });
 
   describe("CLI invocation guard — integration (matching loop)", () => {
@@ -504,96 +482,6 @@ describe("keyword-detector", () => {
     it("preserves text without echo blocks", () => {
       const text = "plain user prompt about something";
       expect(stripSystemEchoes(text)).toBe(text);
-    });
-  });
-
-  describe("buildRawPatterns (intent regex)", () => {
-    // Reflects the convention: English is universal (`*`), other languages
-    // are opt-in via the `language` setting in oma-config.yaml.
-    const orchestratePatterns = {
-      "*": [
-        "\\b(build|create|make|develop|implement|scaffold)\\s+(?:me\\s+)?(?:an?|the)\\s+(?:[\\w-]+\\s+){0,3}(app|api|service|server|cli|tool|website|dashboard|system|feature|backend|frontend|prototype|mvp|bot)\\b",
-      ],
-      ko: [
-        "(앱|API|서비스|서버|CLI|도구|웹사이트|대시보드|시스템|기능|백엔드|프론트엔드|프로토타입|MVP|봇)\\s*(?:을|를|이|가)?\\s*(?:만들어\\s*(?:주세요|줘|줄래)?|구현해\\s*(?:주세요|줘|줄래)?|개발해\\s*(?:주세요|줘|줄래)?|만들자|구현하자|개발하자)",
-      ],
-    };
-
-    it("returns empty array for undefined patterns", () => {
-      expect(buildRawPatterns(undefined)).toHaveLength(0);
-    });
-
-    it("compiles English intent patterns", () => {
-      const compiled = buildRawPatterns(orchestratePatterns);
-      expect(compiled.length).toBeGreaterThan(0);
-    });
-
-    it("matches Build a TODO app with user authentication (the README example)", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Build a TODO app with user authentication")).toBe(
-        true,
-      );
-    });
-
-    it("matches Build me an app (omc parity)", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Build me an app")).toBe(true);
-    });
-
-    it("matches Create an awesome web service", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Create an awesome web service")).toBe(true);
-    });
-
-    it("matches Develop a backend with PostgreSQL", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Develop a backend with PostgreSQL")).toBe(true);
-    });
-
-    it("does NOT match Build TODO app (no article)", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Build TODO app")).toBe(false);
-    });
-
-    it("does NOT match Build a relationship (noun not in whitelist)", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("Build a relationship")).toBe(false);
-    });
-
-    it("does NOT match I built a TODO app yesterday (past tense)", () => {
-      const [pattern] = buildRawPatterns(orchestratePatterns);
-      expect(pattern?.test("I built a TODO app yesterday")).toBe(false);
-    });
-
-    it("matches Korean: TODO 앱 만들어줘", () => {
-      const koPatterns = buildRawPatterns(orchestratePatterns);
-      const koPattern = koPatterns[koPatterns.length - 1];
-      expect(koPattern?.test("TODO 앱 만들어줘")).toBe(true);
-    });
-
-    it("matches Korean: REST API 구현해", () => {
-      const koPatterns = buildRawPatterns(orchestratePatterns);
-      const koPattern = koPatterns[koPatterns.length - 1];
-      expect(koPattern?.test("REST API 구현해")).toBe(true);
-    });
-
-    it("matches Korean: 백엔드를 개발해주세요", () => {
-      const koPatterns = buildRawPatterns(orchestratePatterns);
-      const koPattern = koPatterns[koPatterns.length - 1];
-      expect(koPattern?.test("백엔드를 개발해주세요")).toBe(true);
-    });
-
-    it("does NOT match Korean: 앱 만드는 법 알려줘", () => {
-      const koPatterns = buildRawPatterns(orchestratePatterns);
-      const koPattern = koPatterns[koPatterns.length - 1];
-      expect(koPattern?.test("앱 만드는 법 알려줘")).toBe(false);
-    });
-
-    it("skips invalid regex without throwing", () => {
-      const compiled = buildRawPatterns({
-        en: ["valid pattern", "[invalid("],
-      });
-      expect(compiled).toHaveLength(1);
     });
   });
 
@@ -836,10 +724,9 @@ describe("keyword-detector", () => {
       expect(cleanedIdx).toBeLessThan(200); // would have leaked pre-fix
 
       // Post-fix run() evaluates the ORIGINAL position → suppressed.
-      const orig = normalizeForMatching(longDiscussion);
-      expect(isPastedContent(origIdx, true, orig.length)).toBe(true);
+      expect(isPastedContent(origIdx)).toBe(true);
       // Pre-fix behaviour (cleaned index) would NOT have suppressed it.
-      expect(isPastedContent(cleanedIdx, true, cleanedIdx + 50)).toBe(false);
+      expect(isPastedContent(cleanedIdx)).toBe(false);
     });
 
     // Real run requests put the workflow keyword near the START (command
@@ -862,7 +749,7 @@ describe("keyword-detector", () => {
         .filter(({ idx }) => idx >= 0);
       expect(hits.length, prompt).toBeGreaterThan(0);
       const suppressed = hits
-        .filter(({ idx }) => isPastedContent(idx, true, orig.length))
+        .filter(({ idx }) => isPastedContent(idx))
         .map(({ kw }) => kw);
       expect(suppressed, prompt).toEqual([]);
     });
@@ -1098,32 +985,6 @@ describe("keyword-detector", () => {
       );
     });
 
-    it("should delete all state files when no sessionId provided", () => {
-      (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-        true,
-      );
-      (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue([
-        "orchestrate-state-sess1.json",
-        "ralph-state-sess2.json",
-        "other-file.txt",
-      ]);
-
-      deactivateAllPersistentModes("/tmp/project");
-
-      expect(fs.unlinkSync).toHaveBeenCalledTimes(2);
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
-        join(
-          "/tmp/project",
-          ".agents",
-          "state",
-          "orchestrate-state-sess1.json",
-        ),
-      );
-      expect(fs.unlinkSync).toHaveBeenCalledWith(
-        join("/tmp/project", ".agents", "state", "ralph-state-sess2.json"),
-      );
-    });
-
     it("should skip non-state files", () => {
       (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
         true,
@@ -1168,103 +1029,9 @@ describe("keyword-detector", () => {
         throw new Error("permission denied");
       });
 
-      expect(() => deactivateAllPersistentModes("/tmp/project")).not.toThrow();
-    });
-  });
-
-  describe("detectExtensions", () => {
-    it("should detect standalone extensions", () => {
-      expect(detectExtensions("fix the .tsx file")).toEqual(["tsx"]);
-    });
-
-    it("should detect extensions in filenames", () => {
-      expect(detectExtensions("fix Button.tsx")).toEqual(["tsx"]);
-    });
-
-    it("should detect extensions in full paths", () => {
-      expect(detectExtensions("fix src/components/Button.tsx")).toEqual([
-        "tsx",
-      ]);
-    });
-
-    it("should detect multiple extensions", () => {
-      const result = detectExtensions("fix Button.tsx and styles.css");
-      expect(result).toContain("tsx");
-      expect(result).toContain("css");
-    });
-
-    it("should deduplicate extensions", () => {
-      expect(detectExtensions("fix A.tsx and B.tsx")).toEqual(["tsx"]);
-    });
-
-    it("should exclude common non-code extensions", () => {
-      expect(detectExtensions("see README.md and config.json")).toEqual([]);
-    });
-
-    it("should be case-insensitive", () => {
-      expect(detectExtensions("fix Component.TSX")).toEqual(["tsx"]);
-    });
-
-    it("should return empty for no extensions", () => {
-      expect(detectExtensions("fix the bug in the login page")).toEqual([]);
-    });
-
-    it("should detect compound extensions like .controller.ts", () => {
-      const result = detectExtensions("fix user.controller.ts");
-      expect(result).toContain("controller");
-      expect(result).toContain("ts");
-    });
-  });
-
-  describe("resolveAgentFromExtensions", () => {
-    const routing = {
-      "frontend-engineer": ["tsx", "jsx", "css", "scss"],
-      "backend-engineer": ["go", "py", "java", "rs", "controller", "service"],
-      "db-engineer": ["sql", "prisma", "graphql"],
-      "mobile-engineer": ["dart", "swift", "kt"],
-      designer: ["figma", "sketch", "svg"],
-    };
-
-    it("should resolve single frontend extension", () => {
-      expect(resolveAgentFromExtensions(["tsx"], routing)).toBe(
-        "frontend-engineer",
-      );
-    });
-
-    it("should resolve single backend extension", () => {
-      expect(resolveAgentFromExtensions(["go"], routing)).toBe(
-        "backend-engineer",
-      );
-    });
-
-    it("should resolve by highest score when mixed", () => {
-      expect(resolveAgentFromExtensions(["tsx", "css", "go"], routing)).toBe(
-        "frontend-engineer",
-      );
-    });
-
-    it("should return null for empty extensions", () => {
-      expect(resolveAgentFromExtensions([], routing)).toBeNull();
-    });
-
-    it("should return null for unrecognized extensions", () => {
-      expect(resolveAgentFromExtensions(["xyz", "abc"], routing)).toBeNull();
-    });
-
-    it("should resolve db extensions correctly", () => {
-      expect(resolveAgentFromExtensions(["sql"], routing)).toBe("db-engineer");
-    });
-
-    it("should resolve mobile extensions correctly", () => {
-      expect(resolveAgentFromExtensions(["dart", "swift"], routing)).toBe(
-        "mobile-engineer",
-      );
-    });
-
-    it("should resolve compound extension to backend", () => {
-      expect(resolveAgentFromExtensions(["controller", "ts"], routing)).toBe(
-        "backend-engineer",
-      );
+      expect(() =>
+        deactivateAllPersistentModes("/tmp/project", "sess1"),
+      ).not.toThrow();
     });
   });
 
@@ -1286,56 +1053,6 @@ describe("keyword-detector", () => {
         expect(DEACTIVATION_PHRASES[lang]?.length).toBeGreaterThan(0);
       },
     );
-  });
-
-  // ── Guard 1: UserPromptSubmit-only trigger ────────────────────
-
-  describe("isGenuineUserPrompt", () => {
-    it("should allow UserPromptSubmit events", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "UserPromptSubmit" })).toBe(
-        true,
-      );
-    });
-
-    it("should allow Cursor beforeSubmitPrompt events", () => {
-      expect(
-        isGenuineUserPrompt({ hook_event_name: "beforeSubmitPrompt" }),
-      ).toBe(true);
-    });
-
-    it("should allow Antigravity PreInvocation events", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "PreInvocation" })).toBe(
-        true,
-      );
-    });
-
-    it("should reject unknown event types (agent-generated responses)", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "AfterAgent" })).toBe(
-        false,
-      );
-      expect(isGenuineUserPrompt({ hook_event_name: "PostToolUse" })).toBe(
-        false,
-      );
-      expect(isGenuineUserPrompt({ hook_event_name: "AgentResponse" })).toBe(
-        false,
-      );
-    });
-
-    it("should allow prompts with no event field (backward compat)", () => {
-      // Vendors that don't send hook_event_name should still be processed
-      expect(isGenuineUserPrompt({ prompt: "ultrawork this task" })).toBe(true);
-    });
-
-    it("ultrawork loop regression: agent response with AfterAgent event must not trigger", () => {
-      // Simulates the live ultrawork loop: agent response replayed as a new prompt
-      // with an event type that is NOT UserPromptSubmit
-      const agentResponsePayload = {
-        hook_event_name: "AfterAgent",
-        prompt:
-          "I will now start ultrawork. Phase 1: reading the ultrawork workflow...",
-      };
-      expect(isGenuineUserPrompt(agentResponsePayload)).toBe(false);
-    });
   });
 
   // ── Guard 2: Code-block keyword skip ─────────────────────────
@@ -1371,23 +1088,6 @@ describe("keyword-detector", () => {
   // ── Regression: ultrawork loop scenario ──────────────────────
 
   describe("ultrawork loop regression (R17)", () => {
-    it("agent response containing 'ultrawork' with AfterAgent event must not retrigger", () => {
-      // This simulates the exact scenario observed in production:
-      // The agent's response text includes the word "ultrawork" (e.g. while executing
-      // the ultrawork workflow steps), and the harness replays it as a new hook input.
-      // Guard 1 (isGenuineUserPrompt) must reject this.
-      const agentReplayInput = {
-        hook_event_name: "AfterAgent",
-        prompt: [
-          "Starting ultrawork Phase 1.",
-          "Reading .agents/workflows/ultrawork.md...",
-          "ultrawork workflow requires 5 phases.",
-        ].join("\n"),
-        sessionId: "sess-regression-001",
-      };
-      expect(isGenuineUserPrompt(agentReplayInput)).toBe(false);
-    });
-
     it("ultrawork keyword inside triple-backtick does not survive stripping", () => {
       // Guard 2: agent writes ultrawork in a code block while narrating steps
       const agentCodeOutput =
@@ -1597,12 +1297,6 @@ describe("keyword-detector", () => {
     });
   });
 
-  // ── Specificity ranking (trigger demotion round 1) ────────────
-  // Replaces declaration-order first-match-wins with: collect every
-  // surviving candidate across ALL workflows, then rank by specificity.
-  // See pickWinningCandidate's doc comment in keyword-detector.ts for the
-  // full rule set and the suppressed-specific-vs-generic design decision.
-
   describe("collectLangEntries", () => {
     it("merges universal + en + every other language bank", () => {
       const bank = { "*": ["a"], en: ["b"], ko: ["c"], ja: ["d"] };
@@ -1631,203 +1325,28 @@ describe("keyword-detector", () => {
     });
   });
 
-  describe("buildPatternEntries / buildRawPatternEntries — keyword linkage", () => {
-    // Specificity ranking needs the LITERAL keyword string a pattern was
-    // built from, not a re-derivation from match[0] (which would require
-    // re-implementing buildPatterns' word-boundary peeling and gets CJK
-    // wrong, since CJK keywords compile without boundary wrapping at all).
-
-    it("pairs each compiled regex with its literal keyword string, in order", () => {
-      const entries = buildPatternEntries({
-        "*": ["review"],
-        en: ["deepsec pr review"],
-      });
-      expect(entries.map((e) => e.keyword)).toEqual([
-        "review",
-        "deepsec pr review",
-      ]);
-      expect(entries[1]?.regex.test("kick off a deepsec pr review")).toBe(true);
-    });
-
-    it("does not add word-boundary wrapping for CJK keywords", () => {
-      const entries = buildPatternEntries({ ko: ["디버그"] });
-      expect(entries[0]?.regex.source).not.toContain("[^\\w-]");
-    });
-
-    it("buildPatterns(...) still returns exactly the regexes from buildPatternEntries", () => {
-      const keywords = { "*": ["orchestrate"], en: ["parallel"] };
-      const entries = buildPatternEntries(keywords);
-      const patterns = buildPatterns(keywords);
-      expect(patterns).toEqual(entries.map((e) => e.regex));
-    });
-
-    it("pairs each raw pattern's regex with its source string", () => {
-      const entries = buildRawPatternEntries({ "*": ["\\bfoo\\b"] });
-      expect(entries[0]?.source).toBe("\\bfoo\\b");
-      expect(entries[0]?.regex.test("a foo b")).toBe(true);
-    });
-
-    it("skips invalid raw patterns without throwing, keeping source pairing intact", () => {
-      const entries = buildRawPatternEntries({ en: ["valid", "[invalid("] });
-      expect(entries).toHaveLength(1);
-      expect(entries[0]?.source).toBe("valid");
-    });
-
-    it("buildRawPatterns(...) still returns exactly the regexes from buildRawPatternEntries", () => {
-      const patterns = { en: ["\\bfoo\\b", "\\bbar\\b"] };
-      const entries = buildRawPatternEntries(patterns);
-      expect(buildRawPatterns(patterns)).toEqual(entries.map((e) => e.regex));
-    });
-  });
-
-  describe("pickWinningCandidate — specificity ranking rules", () => {
-    type Candidate = Parameters<typeof pickWinningCandidate>[0][number];
-
-    function candidate(overrides: Partial<Candidate>): Candidate {
-      return {
-        workflow: "review",
-        persistent: false,
-        matchIndex: 0,
-        matchText: "review",
-        origIndex: 0,
-        keywordLength: 6,
-        isMultiWord: false,
-        declarationIndex: 0,
-        suppressed: false,
-        ...overrides,
-      };
-    }
-
-    it("returns null for an empty candidate list", () => {
-      expect(pickWinningCandidate([])).toBeNull();
-    });
-
-    it("returns null when every candidate is suppressed", () => {
-      const result = pickWinningCandidate([
-        candidate({ workflow: "review", suppressed: true }),
-        candidate({ workflow: "debug", suppressed: true }),
-      ]);
-      expect(result).toBeNull();
-    });
-
-    it("rule 1: longest keyword wins regardless of declaration order", () => {
-      // Mirrors the live fix: 'deepsec pr review' (18) beats 'review' (6)
-      // even though review is declared before security in triggers.json.
-      const review = candidate({
-        workflow: "review",
-        keywordLength: 6,
-        declarationIndex: 0,
-      });
-      const security = candidate({
-        workflow: "security",
-        keywordLength: 18,
-        isMultiWord: true,
-        declarationIndex: 4,
-      });
-      expect(pickWinningCandidate([review, security])?.workflow).toBe(
-        "security",
-      );
-      // Order in the input array must not matter.
-      expect(pickWinningCandidate([security, review])?.workflow).toBe(
-        "security",
-      );
-    });
-
-    it("rule 2: on equal length, a multi-word candidate beats a single word", () => {
-      const single = candidate({
-        workflow: "a",
-        keywordLength: 8,
-        isMultiWord: false,
-        declarationIndex: 0,
-      });
-      const multi = candidate({
-        workflow: "b",
-        keywordLength: 8,
-        isMultiWord: true,
-        declarationIndex: 1,
-      });
-      expect(pickWinningCandidate([single, multi])?.workflow).toBe("b");
-    });
-
-    it("rule 3: on a length + multi-word tie, the earliest match position wins", () => {
-      const later = candidate({
-        workflow: "a",
-        keywordLength: 8,
-        isMultiWord: true,
-        origIndex: 40,
-        declarationIndex: 0,
-      });
-      const earlier = candidate({
-        workflow: "b",
-        keywordLength: 8,
-        isMultiWord: true,
-        origIndex: 5,
-        declarationIndex: 1,
-      });
-      expect(pickWinningCandidate([later, earlier])?.workflow).toBe("b");
-    });
-
-    it("rule 4: final tiebreak falls back to triggers.json declaration order", () => {
-      const declaredSecond = candidate({
-        workflow: "b",
-        keywordLength: 8,
-        isMultiWord: true,
-        origIndex: 5,
-        declarationIndex: 3,
-      });
-      const declaredFirst = candidate({
-        workflow: "a",
-        keywordLength: 8,
-        isMultiWord: true,
-        origIndex: 5,
-        declarationIndex: 1,
-      });
-      expect(
-        pickWinningCandidate([declaredSecond, declaredFirst])?.workflow,
-      ).toBe("a");
-    });
-
-    it("suppressed-specific behavior: a suppressed candidate does not block a different, unsuppressed candidate", () => {
-      // Design decision (see pickWinningCandidate doc comment): suppression
-      // is per-candidate, not a prompt-wide veto. The longer/more specific
-      // 'deepsec pr review' is suppressed (e.g. informational window), but
-      // the shorter, unsuppressed 'review' candidate still wins — it is not
-      // blocked just because a more specific sibling match was suppressed.
-      const suppressedSpecific = candidate({
-        workflow: "security",
-        keywordLength: 18,
-        isMultiWord: true,
-        suppressed: true,
-      });
-      const genericUnsuppressed = candidate({
-        workflow: "review",
-        keywordLength: 6,
-        isMultiWord: false,
-        suppressed: false,
-      });
-      const winner = pickWinningCandidate([
-        suppressedSpecific,
-        genericUnsuppressed,
-      ]);
-      expect(winner?.workflow).toBe("review");
-    });
-
-    it("a suppressed candidate with no unsuppressed alternative yields no winner", () => {
-      const onlySuppressed = candidate({
-        workflow: "security",
-        keywordLength: 18,
-        suppressed: true,
-      });
-      expect(pickWinningCandidate([onlySuppressed])).toBeNull();
-    });
-  });
-
   describe("specificity ranking — run() integration", () => {
     const ctx = { vendor: "claude" as const, cwd: "/tmp", sid: "unknown" };
 
     beforeEach(() => {
       (fs.existsSync as ReturnType<typeof vi.fn>).mockReturnValue(false);
     });
+
+    it.each([
+      ["ulw the build in work mode", "WORK"],
+      ["ultrawork, not work mode", "ULTRAWORK"],
+      ["work mode, not ultrawork", "WORK"],
+    ])(
+      "picks the longest name, then the earliest: %s",
+      async (prompt, name) => {
+        const result = await run({ kind: "prompt", prompt, cwd: "/tmp" }, ctx);
+        assert(result?.type === "context");
+        expect(result.additionalContext).toContain(`[OMA WORKFLOW: ${name}]`);
+        expect(result.additionalContext).toContain(
+          "Do not ask for confirmation",
+        );
+      },
+    );
 
     it("does not force a workflow for 'deepsec pr review'", async () => {
       const result = await run(
@@ -1958,10 +1477,8 @@ memory was written by Serena into its internal store.
   });
 
   // ── Persistent-workflow precision ─────────────────────────────
-  // Only an explicit invocation (the workflow's own name, `explicit` in
-  // triggers.json) writes the persistent-mode state file the Stop hook
-  // enforces. Natural-language matches are suggestions, and yes/no questions
-  // never fire them.
+  // Only a workflow's own name writes the persistent-mode state file the Stop
+  // hook enforces.
 
   describe("persistent-workflow precision", () => {
     const stateWrites = () =>
@@ -2139,70 +1656,6 @@ memory was written by Serena into its internal store.
     });
   });
 
-  describe("hasQuestionLine", () => {
-    it("detects yes/no questions without an interrogative word", () => {
-      expect(hasQuestionLine("Does this work on Windows?")).toBe(true);
-      expect(hasQuestionLine("계속해줄래?")).toBe(true);
-    });
-
-    it("checks the first and the last non-empty line", () => {
-      expect(hasQuestionLine("why?\nplease keep going")).toBe(true);
-      expect(hasQuestionLine("context line\n\ncan you do it all?\n")).toBe(
-        true,
-      );
-      expect(hasQuestionLine("first\nmiddle?\nlast")).toBe(false);
-    });
-
-    it("ignores a '?' that does not end the line", () => {
-      expect(hasQuestionLine("왜 안 고쳐져? ultrawork로 끝까지 고쳐줘")).toBe(
-        false,
-      );
-    });
-  });
-
-  describe("pickWinningCandidate — explicit invocation (rule 0)", () => {
-    it("prefers an explicit candidate over a longer natural-language one", () => {
-      const base = {
-        persistent: true,
-        matchIndex: 0,
-        matchText: "",
-        origIndex: 0,
-        isMultiWord: false,
-        declarationIndex: 0,
-        suppressed: false,
-      };
-      const natural = {
-        ...base,
-        workflow: "work",
-        keywordLength: 12,
-        isMultiWord: true,
-      };
-      const explicit = {
-        ...base,
-        workflow: "orchestrate",
-        keywordLength: 11,
-        explicit: true,
-        declarationIndex: 1,
-      };
-      expect(pickWinningCandidate([natural, explicit])?.workflow).toBe(
-        "orchestrate",
-      );
-    });
-  });
-
-  describe("buildWorkflowContext", () => {
-    it("keeps the start-immediately wording for explicit and non-persistent workflows", () => {
-      for (const options of [
-        { persistent: true, explicit: true },
-        { persistent: false, explicit: false },
-      ]) {
-        const lines = buildWorkflowContext("review", options);
-        expect(lines[0]).toBe("[OMA WORKFLOW: REVIEW]");
-        expect(lines.join("\n")).toContain("Do not ask for confirmation");
-      }
-    });
-  });
-
   describe("triggers.json explicit-invocation integrity", () => {
     let liveConfig: {
       workflows: Record<
@@ -2210,8 +1663,6 @@ memory was written by Serena into its internal store.
         {
           persistent: boolean;
           keywords: Record<string, string[]>;
-          explicit?: string[];
-          patterns?: Record<string, string[]>;
         }
       >;
     };
@@ -2223,28 +1674,19 @@ memory was written by Serena into its internal store.
       liveConfig = mod.default as unknown as typeof liveConfig;
     });
 
-    it("routes only the three persistent modes, each by an explicit name", () => {
-      expect(Object.keys(liveConfig.workflows).sort()).toEqual([
-        "oma-mode",
-        "ultrawork",
-        "work",
-      ]);
-      for (const [name, def] of Object.entries(liveConfig.workflows)) {
-        expect(def.persistent, name).toBe(true);
-        expect(def.explicit?.length, name).toBeGreaterThan(0);
-        expect(def.patterns, name).toBeUndefined();
-      }
-    });
-
-    it("lists every explicit invocation in the workflow's keyword banks, and nothing else", () => {
-      expect(Object.keys(liveConfig.workflows).length).toBeGreaterThan(0);
-      for (const [name, def] of Object.entries(liveConfig.workflows)) {
-        const keywords = collectLangEntries(def.keywords).map((k) =>
-          k.toLowerCase(),
-        );
-        const explicit = (def.explicit ?? []).map((k) => k.toLowerCase());
-        expect(keywords.sort(), name).toEqual([...explicit].sort());
-      }
+    it("routes only the three persistent modes, each by its own names", () => {
+      expect(
+        Object.fromEntries(
+          Object.entries(liveConfig.workflows).map(([name, def]) => [
+            name,
+            [def.persistent, ...collectLangEntries(def.keywords)],
+          ]),
+        ),
+      ).toEqual({
+        ultrawork: [true, "ultrawork", "ulw"],
+        work: [true, "work mode", "work workflow"],
+        "oma-mode": [true, "oma-mode"],
+      });
     });
 
     it("no longer carries the over-generic triggers", () => {

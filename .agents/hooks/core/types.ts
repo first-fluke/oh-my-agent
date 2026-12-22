@@ -5,35 +5,15 @@
 // in sync.
 //
 // This file is the SSOT for canonical handler contracts (HookInput,
-// HandlerResult, HandlerCtx, HookHandler). It is self-contained — no imports
-// from `cli/` — so that both `cli/` and the `.agents/hooks/core/` standalone
-// scripts can import from here without creating a circular dependency.
+// HandlerResult, HandlerCtx). It is self-contained — no imports
+// from `cli/` — so that both `cli/` and the `.agents/hooks/core/` handlers
+// can import from here without creating a circular dependency.
 // `cli/commands/hook/types.ts` re-exports these symbols plus the dispatch
 // envelope types (HookRequest, HookResponse).
 
 import type { VENDORS } from "./constants.ts";
 
 export type Vendor = (typeof VENDORS)[number];
-
-/**
- * Raw stdin shape delivered by the vendor hook registration.
- * Handlers receive this as `Record<string, unknown>` from stdin; this
- * interface documents the common fields. Not to be confused with the
- * canonical normalized `HookInput` below.
- */
-export interface RawHookInput {
-  prompt?: string;
-  sessionId?: string;
-  session_id?: string;
-  hook_event_name?: string;
-  cwd?: string;
-  workspace_roots?: string[];
-  // Stop/AfterAgent response text fields (used for re-trigger suppression).
-  prompt_response?: string;
-  stop_hook_active?: boolean;
-  // Claude/Qwen: Stop fields
-  stopReason?: string;
-}
 
 /**
  * Optional goal contract for a persistent workflow (design-prime-agent-adoption
@@ -165,14 +145,8 @@ export interface HandlerCtx {
   sid?: string;
   /**
    * Project config loaded once by `oma hook run` from `<cwd>/.agents/`. Absent
-   * in standalone runs, when the project has no config, or when loading
-   * failed; handlers then fall back to their own YAML readers.
+   * when the project has no config or loading failed; handlers then use their
+   * built-in defaults.
    */
   config?: HookConfig;
-}
-
-/** Interface every centralized handler must implement. */
-export interface HookHandler {
-  id: string;
-  run(input: HookInput, ctx: HandlerCtx): Promise<HandlerResult | null>;
 }

@@ -35,23 +35,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import {
-  agyConversationId,
-  agyProjectDir,
-  isAgyInput,
-  isAgyNonBlockingStopReason,
-} from "./agy-input.ts";
 import { toPosixPath } from "./fs-utils.ts";
-import { makeBlockOutput } from "./hook-output.ts";
-import { atomicWriteJson } from "./state-marker.ts";
+import { atomicWriteJson } from "./state-core.ts";
 import type {
   HandlerCtx,
   HandlerResult,
   HookConfig,
   HookInput,
-  Vendor,
 } from "./types.ts";
-import { getProjectDir } from "./vendor-detect.ts";
 
 // --- Defaults ---
 
@@ -69,7 +60,6 @@ export const MAX_STOP_BLOCKS = 2;
  */
 const DIRECT_DISPATCH_VENDORS = new Set<string>(["kiro"]);
 
-const MAIN_CONFIG_RELPATH = join(".agents", "oma-config.yaml");
 const STATE_RELDIR = join(".agents", "state", "refactor-guard");
 
 /**
@@ -145,7 +135,7 @@ const EXCLUDED_SEGMENTS = [
   ".agents/state",
 ];
 
-// --- Config loading (regex-based, consistent with scm-guard's yaml handling) ---
+// --- Config ---
 
 export interface GuardConfig {
   enabled: boolean;
@@ -153,26 +143,13 @@ export interface GuardConfig {
 }
 
 /**
- * Strip a trailing `# comment` and surrounding whitespace/quotes from a scalar.
- * The config template documents every key with an inline comment, so a value
- * copied straight out of it (`enabled: true      # opt-in`) must still parse —
- * a mismatch here fails silently back to "off", which reads as a broken flag.
+ * Read `refactor_guard` from the config `oma hook run` loaded. Forced
+ * refactoring is opt-in: enabled stays false until the project sets it. Accepts
+ * the YAML 1.1 boolean spellings.
  */
-function scalarValue(raw: string): string {
-  return raw
-    .replace(/\s+#.*$/, "")
-    .trim()
-    .replace(/^["']|["']$/g, "");
-}
-
-/**
- * Read `refactor_guard` from the config `oma hook run` loaded (CUE and local
- * overlays included). Accepts the same YAML 1.1 boolean spellings as the
- * standalone reader so a value never flips meaning between the two paths.
- */
-export function guardConfigFromConfig(config: HookConfig): GuardConfig {
+export function loadGuardConfig(config?: HookConfig): GuardConfig {
   const result: GuardConfig = { enabled: false, maxLines: DEFAULT_MAX_LINES };
-  const block = config.refactor_guard;
+  const block = config?.refactor_guard;
   if (!block || typeof block !== "object" || Array.isArray(block)) {
     return result;
   }
@@ -186,50 +163,6 @@ export function guardConfigFromConfig(config: HookConfig): GuardConfig {
     result.maxLines = Number.parseInt(maxLines, 10);
   }
   return result;
-}
-
-/**
- * Extract `enabled` / `max_lines` from the `refactor_guard:` block of
- * oma-config.yaml without a yaml dependency — core handlers stay standalone.
- * `config` (from `oma hook run`) replaces the file read when present.
- */
-export function loadGuardConfig(
-  projectDir: string,
-  config?: HookConfig,
-): GuardConfig {
-  if (config) return guardConfigFromConfig(config);
-  // Forced refactoring is opt-in: enabled stays false until the project sets
-  // `refactor_guard.enabled: true` in oma-config.yaml.
-  const defaults: GuardConfig = { enabled: false, maxLines: DEFAULT_MAX_LINES };
-  const configPath = join(projectDir, MAIN_CONFIG_RELPATH);
-  if (!existsSync(configPath)) return defaults;
-  try {
-    const content = readFileSync(configPath, "utf-8");
-    const lines = content.split(/\r?\n/);
-    const start = lines.findIndex((l) => /^refactor_guard:\s*(#.*)?$/.test(l));
-    if (start === -1) return defaults;
-    const config = { ...defaults };
-    for (let i = start + 1; i < lines.length; i++) {
-      const line = lines[i] ?? "";
-      if (/^\s*(#|$)/.test(line)) continue; // comments / blanks inside block
-      if (!/^\s/.test(line)) break; // end of the indented block
-      const enabled = line.match(/^\s+enabled:\s*(\S.*)$/)?.[1];
-      if (enabled) {
-        // YAML 1.1 booleans, since that is what the surrounding config uses.
-        const value = scalarValue(enabled).toLowerCase();
-        if (/^(true|yes|on)$/.test(value)) config.enabled = true;
-        else if (/^(false|no|off)$/.test(value)) config.enabled = false;
-      }
-      const maxLines = line.match(/^\s+max_lines:\s*(\S.*)$/)?.[1];
-      if (maxLines) {
-        const value = scalarValue(maxLines);
-        if (/^\d+$/.test(value)) config.maxLines = Number.parseInt(value, 10);
-      }
-    }
-    return config;
-  } catch {
-    return defaults;
-  }
 }
 
 // --- File classification ---
@@ -354,7 +287,7 @@ function recordTouched(
   if (!EDIT_TOOLS.has(toolName.toLowerCase())) return null;
 
   // Opt-in gate — with the default (disabled) config nothing below runs.
-  const config = loadGuardConfig(projectDir, ctx.config);
+  const config = loadGuardConfig(ctx.config);
   if (!config.enabled) return null;
 
   const sid = ctx.sid ?? "unknown";
@@ -393,7 +326,7 @@ function enforceOnStop(
   const projectDir = ctx.cwd || input.cwd;
   if (!projectDir) return null;
 
-  const config = loadGuardConfig(projectDir, ctx.config);
+  const config = loadGuardConfig(ctx.config);
   if (!config.enabled) return null;
 
   const sid = ctx.sid ?? "unknown";
@@ -525,94 +458,4 @@ function spawnRefactorAgent(
   } catch {
     // Synchronous spawn failure — fail-open.
   }
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-interface StandaloneInput {
-  hook_event_name?: string;
-  tool_name?: string;
-  tool_input?: Record<string, unknown>;
-  tool_response?: Record<string, unknown>;
-  session_id?: string;
-  sessionId?: string;
-  [key: string]: unknown;
-}
-
-function main() {
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: StandaloneInput = JSON.parse(raw);
-
-  // agy runs core hooks standalone (no `oma hook run` router): its envelope is
-  // camelCase with a nested toolCall (verified against the agy 1.1.13 binary).
-  const toolCall = parsed.toolCall as
-    | { name?: unknown; args?: unknown }
-    | undefined;
-  if (isAgyInput(parsed) || (toolCall && typeof toolCall.name === "string")) {
-    const vendor: Vendor = "antigravity";
-    const projectDir =
-      agyProjectDir(parsed) || ((parsed.cwd as string | undefined) ?? "");
-    const sid = agyConversationId(parsed) ?? undefined;
-    const isPostTool = typeof toolCall?.name === "string";
-    if (!isPostTool && isAgyNonBlockingStopReason(parsed)) {
-      process.exit(0);
-    }
-    const hookInput: HookInput = isPostTool
-      ? {
-          kind: "post_tool",
-          toolName: toolCall?.name as string,
-          toolInput: (toolCall?.args as Record<string, unknown>) ?? {},
-          cwd: projectDir,
-        }
-      : { kind: "stop", cwd: projectDir };
-
-    run(hookInput, { vendor, cwd: projectDir, sid })
-      .then((result) => {
-        // agy PostToolUse contract: print a literal `{}` (recorder is silent).
-        if (isPostTool) console.log("{}");
-        else if (result && result.type === "block") {
-          console.log(makeBlockOutput(vendor, result.reason));
-        }
-        process.exit(0);
-      })
-      .catch(() => {
-        if (isPostTool) console.log("{}");
-        process.exit(0);
-      });
-    return;
-  }
-
-  // Standalone path is vendor-agnostic here; claude covers the common dialect.
-  const vendor: Vendor = "claude";
-  const projectDir = getProjectDir(vendor, parsed);
-  const sid = parsed.session_id ?? parsed.sessionId;
-
-  // Stop payloads carry no tool_name; anything with one is the recorder path.
-  const hookInput: HookInput = parsed.tool_name
-    ? {
-        kind: "post_tool",
-        toolName: parsed.tool_name,
-        toolInput: { ...(parsed.tool_input ?? {}) },
-        toolResponse: parsed.tool_response,
-        cwd: projectDir,
-      }
-    : { kind: "stop", cwd: projectDir };
-
-  run(hookInput, { vendor, cwd: projectDir, sid })
-    .then((result) => {
-      if (result && result.type === "block") {
-        console.log(makeBlockOutput(vendor, result.reason));
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

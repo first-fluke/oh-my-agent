@@ -484,16 +484,16 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 
 1. Người dùng nhập prompt
 2. Hook kiểm tra xem prompt có bắt đầu bằng một `/command` hay không (nếu có, bỏ qua việc đưa từ khóa vào; chính lệnh đó tải workflow). Slash command của workflow liên tục vẫn ghi file trạng thái của chế độ đó
-3. Hook làm sạch đầu vào (loại bỏ code block, chuỗi trích dẫn, các khối system-echo đã dán) rồi quét các danh sách keyword của `workflows` trong `.agents/hooks/core/triggers.json`. Các danh sách đó chỉ chứa tên tường minh của `oma-mode`, `ultrawork` và `work`. Một lớp bảo vệ tăng cường ngăn việc kích hoạt lại nếu cùng một workflow đã trigger từ 2 lần trở lên trong 60 giây gần nhất.
+3. Hook làm sạch đầu vào (loại bỏ code block, chuỗi trích dẫn, các khối system-echo đã dán) rồi quét các danh sách keyword của `workflows` trong `.agents/hooks/core/triggers.json`. Các danh sách đó chỉ chứa tên tường minh của `oma-mode`, `ultrawork` và `work`.
 4. Nếu tìm thấy khớp, kiểm tra xem đầu vào có khớp các mẫu thông tin hay không
 5. Nếu mang tính thông tin (ví dụ: "what is ultrawork?"), lọc ra (không workflow nào được kích hoạt)
-6. Nếu tên tường minh khớp, đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Khi nhiều tên tường minh cùng khớp, từ khóa dài nhất thắng, sau đó đến thứ tự khai báo
+6. Nếu tên tường minh khớp, đưa `[OMA WORKFLOW: {workflow-name}]` vào và yêu cầu agent khởi động workflow đó ngay. Khi nhiều tên tường minh cùng khớp, từ khóa dài nhất thắng, sau đó đến tên xuất hiện trước
 7. Chính lần khớp tường minh đó ghi file trạng thái chế độ liên tục. Gọi tên chế độ trong một câu hỏi ngắn vẫn khởi động nó (`ultrawork로 해줄래?`). Một câu hỏi về chế độ đó (`What is ultrawork?`) thì không
 8. Agent đọc tag được đưa vào và tải file workflow tương ứng từ `.agents/workflows/`
 
 ### Quy ước section ngôn ngữ {#language-section-convention}
 
-`.agents/hooks/core/triggers.json` dùng cấu trúc section theo ngôn ngữ cho `keywords`, `patterns` và `informationalPatterns`:
+`.agents/hooks/core/triggers.json` dùng cấu trúc section theo ngôn ngữ cho `keywords` và `informationalPatterns`:
 
 | Phần | Hành vi |
 |---------|----------|
@@ -504,29 +504,6 @@ oh-my-agent dùng hook `UserPromptSubmit` chạy trước khi mỗi tin nhắn n
 Mọi section đều luôn được tải: người dùng viết prompt bằng ngôn ngữ họ nghĩ, và cài đặt `language` trong `.agents/oma-config.yaml` chỉ điều khiển ngôn ngữ phản hồi. Một keyword viết bằng một ngôn ngữ chỉ có thể khớp với prompt chứa đúng chữ viết đó, nên việc gộp mọi section không thể kích hoạt nhầm trên các prompt không liên quan.
 
 Ranh giới từ chỉ phụ thuộc vào chính keyword, không bao giờ phụ thuộc vào `language`: keyword ASCII chỉ khớp nguyên từ (nên "work" không khớp "network", và "ulw" không khớp một định danh dài hơn), còn keyword chứa văn bản không phải ASCII khớp như chuỗi con vì trợ từ CJK gắn trực tiếp vào từ ("디버그해줘").
-
-### Trường pattern (regex thô) {#pattern-field-raw-regex}
-
-Detector vẫn có thể biên dịch trường `patterns` của workflow: các chuỗi regex thô với cờ `iu`, dành cho intent đa token mà danh sách keyword không diễn đạt được. Bảng `workflows` đi kèm không khai báo `patterns`. Mọi tên tường minh cũng có mặt trong `keywords`, vì một lần khớp chỉ được tính là tường minh khi văn bản keyword đã khớp nằm trong danh sách `explicit` của workflow đó.
-
-```jsonc
-{
-  "workflows": {
-    "ultrawork": {
-      "persistent": true,
-      "explicit": ["ultrawork", "ulw"],
-      "keywords": {
-        "*": ["ultrawork", "ulw"]
-      }
-    }
-  }
-}
-```
-
-Quy tắc soạn thảo:
-- Chuỗi được biên dịch trực tiếp; escape backslash một lần cho JSON, một lần cho regex (`\\b`, `\\s+`)
-- Không tự động bọc word-boundary; tác giả pattern tự xử lý `\b`
-- Regex không hợp lệ bị bỏ qua âm thầm khi runtime (lộ ra lúc chỉnh sửa config qua test thất bại)
 
 ### Lọc mẫu thông tin {#informational-pattern-filtering}
 
@@ -545,7 +522,7 @@ Nếu đầu vào khớp cả một tên chế độ tường minh và mẫu th�
 
 ### Workflow mà hook từ khóa không mở {#workflows-the-keyword-hook-does-not-open}
 
-Mọi workflow ngoài `oma-mode`, `ultrawork` và `work` đều khởi động từ slash command của nó. File quy trình vẫn nằm trong `.agents/workflows/`. `excludedWorkflows` nêu tên `stack-set`, `schedule` và `convert`, nên một bộ từ khóa không thể định tuyến ba workflow đó ngay cả khi được thêm vào sau này. `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
+Mọi workflow ngoài `oma-mode`, `ultrawork` và `work` đều khởi động từ slash command của nó. File quy trình vẫn nằm trong `.agents/workflows/`. `/explain` vẫn chỉ gọi bằng slash vì "explain" là từ vựng thường ngày. Gợi ý từ khóa của skill trong cùng file là phần riêng biệt và vẫn đưa ngữ cảnh skill vào.
 
 ---
 

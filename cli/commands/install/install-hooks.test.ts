@@ -2,7 +2,7 @@ import * as childProcess from "node:child_process";
 import * as fs from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { installVendorAdaptations } from "../../platform/vendor-adapter.js";
+import { installHooksFromVariant } from "../../platform/hooks-composer.js";
 
 // Cross-platform path comparison: normalize backslashes so includes() works on Windows.
 const n = (s: string) => s.replace(/\\/g, "/");
@@ -53,6 +53,16 @@ const coreEntries = () =>
     isFile: () => true,
     isDirectory: () => false,
   }));
+
+/** Install the variant that the mocked readFileSync serves for `vendor`. */
+function install(vendor: string): void {
+  const file = join(mockSourceDir, `.agents/hooks/variants/${vendor}.json`);
+  installHooksFromVariant(
+    mockSourceDir,
+    mockTargetDir,
+    JSON.parse(String(fs.readFileSync(file, "utf-8"))),
+  );
+}
 
 describe("installHooksFromVariant", () => {
   beforeEach(() => {
@@ -118,7 +128,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     expect(fs.cpSync).toHaveBeenCalledWith(
       join(mockSourceDir, ".agents", "hooks", "core", "hud.ts"),
@@ -159,7 +169,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -201,7 +211,7 @@ describe("installHooksFromVariant", () => {
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["qwen"]);
+    install("qwen");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -233,7 +243,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
+    install("codex");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -243,36 +253,6 @@ describe("installHooksFromVariant", () => {
     );
     const settings = JSON.parse(writeCall?.[1] as string);
     expect(settings.statusLine).toBeUndefined();
-  });
-
-  it("should handle featureFlags for Codex variant", () => {
-    (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      JSON.stringify({
-        vendor: "codex",
-        hookDir: ".codex/hooks",
-        settingsFile: ".codex/hooks.json",
-        projectDirEnv: null,
-        runtime: "bun",
-        events: {},
-        featureFlags: {
-          file: ".codex/config.toml",
-          section: "features",
-          flags: { hooks: true },
-        },
-      }),
-    );
-
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
-
-    // Should attempt to write config.toml
-    const tomlWrite = (
-      fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls.find(
-      (call: string[]) =>
-        typeof call[0] === "string" && call[0].includes("config.toml"),
-    );
-    expect(tomlWrite).toBeTruthy();
-    expect(tomlWrite?.[1]).toContain("hooks = true");
   });
 
   it("should create settings parent directory before writing hooks.json", () => {
@@ -301,7 +281,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
+    install("codex");
 
     expect(fs.mkdirSync).toHaveBeenCalledWith(join(mockTargetDir, ".codex"), {
       recursive: true,
@@ -339,7 +319,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
+    install("codex");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -378,7 +358,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -416,7 +396,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
+    install("codex");
 
     // The wrapper must be written to hookDir.
     const wrapperWrite = (
@@ -476,7 +456,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["codex"]);
+    install("codex");
 
     // test-filter.ts and persistent-mode.ts must NOT be patched.
     const patchedTestFilter = (
@@ -539,7 +519,7 @@ describe("installHooksFromVariant", () => {
       }),
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["cursor"]);
+    install("cursor");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -620,7 +600,7 @@ describe("installHooksFromVariant", () => {
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     // Shared files are retained; new registrations use the OMA namespace.
     const unlinkCalls = (
@@ -640,16 +620,6 @@ describe("installHooksFromVariant", () => {
       join(mockTargetDir, ".claude", "hooks", "oma", "hud.ts"),
       { force: true, dereference: true },
     );
-  });
-
-  it("should skip vendor when variant file does not exist", () => {
-    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      false,
-    );
-
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
-
-    expect(fs.cpSync).not.toHaveBeenCalled();
   });
 
   it("preserves unknown broken links outside the OMA namespace", () => {
@@ -705,7 +675,7 @@ describe("installHooksFromVariant", () => {
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     // Broken links in the shared directory have no ownership evidence.
     const unlinkCalls = (
@@ -860,7 +830,7 @@ describe("migration: legacy bun-script entries replaced, user hooks preserved", 
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -972,7 +942,7 @@ describe("migration: legacy bun-script entries replaced, user hooks preserved", 
       claudeVariant,
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     // Capture first write result.
     const firstWrite = (
@@ -1012,7 +982,7 @@ describe("migration: legacy bun-script entries replaced, user hooks preserved", 
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     const secondWrite = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>
@@ -1090,7 +1060,7 @@ describe("migration: legacy bun-script entries replaced, user hooks preserved", 
       },
     );
 
-    installVendorAdaptations(mockSourceDir, mockTargetDir, ["claude"]);
+    install("claude");
 
     const writeCall = (
       fs.writeFileSync as unknown as ReturnType<typeof vi.fn>

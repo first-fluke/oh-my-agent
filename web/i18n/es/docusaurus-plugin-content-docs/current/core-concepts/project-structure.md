@@ -373,7 +373,7 @@ Las fuentes de los handlers son la SSOT en `.agents/hooks/core/` y se ejecutan e
 
 **`keyword-detector.ts`**: handler puro (`run(input, ctx): HandlerResult | null`) para la detección de palabras clave. Lógica:
 1. Sanitiza la entrada (elimina bloques de código, cadenas entrecomilladas y bloques de eco del sistema pegados).
-2. Analiza la entrada limpia contra `keywords` de activación (literales) y `patterns` (regex).
+2. Analiza la entrada limpia contra `keywords` de activación.
 3. Comprueba patrones informativos en una ventana de 60 caracteres alrededor de cada coincidencia.
 4. Aplica el guard de refuerzo (suprime el evento si el mismo flujo de trabajo se activó 2 o más veces en 60 s).
 5. Devuelve un resultado `context` que inyecta `[OMA WORKFLOW: ...]` o `[OMA PERSISTENT MODE: ...]`.
@@ -382,14 +382,13 @@ Las fuentes de los handlers son la SSOT en `.agents/hooks/core/` y se ejecutan e
 
 **`scm-guard.ts`**: handler puro (`run()`) en `PreToolUse` (herramientas Bash/shell) que deniega `git add` de archivos probablemente secretos. Aplica `forbidden_patterns` menos `allowed_exceptions` de `.agents/skills/oma-scm/config/commit-config.yaml` (valores integrados cuando falta la configuración). Se ejecuta antes de `test-filter` en la cadena de claude, codex, cursor, grok, kimi, kiro y qwen, y en el puente de opencode (`tool.execute.before` lanza un error para bloquear) y el puente de pi (`tool_call` devuelve `{ block: true, reason }`); un comando precedido por `OMA_SCM_ALLOW_SECRETS=1` omite el guard después de la aprobación explícita del usuario. El staging amplio (`git add -A` / `git add .`) no se bloquea intencionadamente: esa regla depende del consentimiento del usuario, que el hook no puede observar.
 
-**`code-intelligence-guard.ts`**: handler puro (`run()`) en `PreToolUse` que aplica de forma mecánica la regla "Code Search". Mientras `providers.code_intelligence` se resuelva a `serena` (o `gortex`) y `providers.code_intelligence_guard` no sea `off`, deniega las herramientas de búsqueda nativas (`Grep` y `Glob` en Claude Code) y los comandos de shell cuyo binario inicial sea una búsqueda recursiva de código (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), y el motivo de la denegación nombra la herramienta del proveedor que debe usarse en su lugar (`serena_repl` en el caso de Serena). El `grep` no recursivo (filtros con pipe, archivos individuales), `find` sin predicado de nombre y las lecturas nunca se ven afectados. Se registra justo después de `scm-guard` para claude, codex, cursor, grok, kimi, kiro y qwen; el instalador toma la unión de los matchers de la cadena, de modo que la entrada `PreToolUse` de Claude pasa a ser `Bash|Grep|Glob`. Un comando de shell que contenga `OMA_CI_ALLOW_NATIVE=1` sigue omitiendo el guard, pero solo como vía de escape para operadores en búsquedas de recursos fuera del proyecto o de rutas ignoradas que el guard no reconoció. El motivo de la denegación no nombra ese prefijo, y no es un recurso alternativo para el código fuente del proyecto.
+**`code-intelligence-guard.ts`**: handler puro (`run()`) en `PreToolUse` que aplica de forma mecánica la regla "Code Search". Mientras `providers.code_intelligence` se resuelva a `serena` (o `gortex`) y `providers.code_intelligence_guard` no sea `off`, deniega las herramientas de búsqueda nativas (`Grep` y `Glob` en Claude Code) y los comandos de shell cuyo binario inicial sea una búsqueda recursiva de código (`rg`, `ag`, `ack`, `fd`, `grep -r`, `find -name`/`-path`, `git grep`), y el motivo de la denegación nombra la herramienta del proveedor que debe usarse en su lugar (`serena_repl` en el caso de Serena). El `grep` no recursivo (filtros con pipe, archivos individuales), `find` sin predicado de nombre y las lecturas nunca se ven afectados. Se registra justo después de `scm-guard` para claude, codex, cursor, grok, kimi, kiro y qwen; el instalador toma la unión de los matchers de la cadena, de modo que la entrada `PreToolUse` de Claude pasa a ser `Bash|Grep|Glob`.
 
 **`triggers.json`**: mapa de palabra clave a flujo de trabajo, integrado estáticamente en el binario `oma` durante el build (fuente: `.agents/hooks/core/triggers.json`). Define:
-- `workflows`: mapa del nombre de flujo de trabajo a `{ persistent: boolean, keywords: { language: [...] }, patterns?: { language: [...] }, explicit?: [...] }`. `keywords` son frases literales; `patterns` son cadenas regex sin procesar (compiladas con flags `iu`). `explicit` (solo en flujos de trabajo persistentes) enumera las palabras clave que cuentan como invocación explícita (solo esas activan el modo persistente; cualquier otra coincidencia se inyecta como sugerencia).
+- `workflows`: mapa del nombre de flujo de trabajo a `{ persistent: boolean, keywords: { language: [...] } }`. `keywords` enumera los nombres que inician el flujo de trabajo.
 - `informationalPatterns`: frases que indican preguntas (se filtran de la autodetección).
-- `excludedWorkflows`: flujos de trabajo que requieren invocación explícita con `/command`.
 
-Las secciones de idioma de `keywords`, `patterns` e `informationalPatterns` siguen esta convención:
+Las secciones de idioma de `keywords` e `informationalPatterns` siguen esta convención:
 - `*`: universal/inglés.
 - `en`: funcionalmente equivale a `*`.
 - `ko`/`ja`/`zh`/etc.: formulación específica del idioma.

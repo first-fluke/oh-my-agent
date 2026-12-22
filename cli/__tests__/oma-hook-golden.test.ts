@@ -19,11 +19,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import {
-  makeBlockOutput,
-  makePreToolOutput,
-  makePromptOutput,
-} from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -37,14 +33,14 @@ const NODE = "bun";
 // Part 1 — Per-vendor dialect golden (unit-level)
 // ---------------------------------------------------------------------------
 
-describe("hook-output golden — makePromptOutput (context/prompt)", () => {
+describe("hook-output golden — context (context/prompt)", () => {
   const ctx = "workflow context text";
 
   it("claude -> {additionalContext, hookSpecificOutput.additionalContext}", () => {
     // Official Claude Code contract is hookSpecificOutput.additionalContext
     // (code.claude.com/docs/en/hooks); the top-level field is kept for
     // back-compat with older builds.
-    const out = JSON.parse(makePromptOutput("claude", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.claude.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -55,7 +51,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("codex -> {hookSpecificOutput:{hookEventName,additionalContext}}", () => {
-    const out = JSON.parse(makePromptOutput("codex", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.codex.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -67,7 +63,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("qwen -> {hookSpecificOutput:{hookEventName:'UserPromptSubmit',additionalContext}}", () => {
-    const out = JSON.parse(makePromptOutput("qwen", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.qwen.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -77,7 +73,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("cursor -> {additionalContext, additional_context, hookSpecificOutput}", () => {
-    const out = JSON.parse(makePromptOutput("cursor", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.cursor.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -89,7 +85,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("grok -> {additionalContext}", () => {
-    const out = JSON.parse(makePromptOutput("grok", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.grok.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -97,13 +93,13 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("kiro -> plain string (not a JSON object envelope)", () => {
-    const out = makePromptOutput("kiro", ctx);
+    const out = HOST_OUTPUT.kiro.context(ctx);
     // kiro receives raw plain-text stdout — must equal the context string exactly
     expect(out).toBe(ctx);
   });
 
   it("antigravity -> {injectSteps:[{ephemeralMessage}]}", () => {
-    const out = JSON.parse(makePromptOutput("antigravity", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.antigravity.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -116,7 +112,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   it("commandcode SessionStart -> hookSpecificOutput.hookEventName='SessionStart'", () => {
     // commandcode injects context on SessionStart; dispatch passes the event.
     const out = JSON.parse(
-      makePromptOutput("commandcode", ctx, "SessionStart"),
+      HOST_OUTPUT.commandcode.context(ctx, "SessionStart"),
     ) as Record<string, unknown>;
     expect(out.additionalContext).toBe(ctx);
     const hso = out.hookSpecificOutput as Record<string, unknown>;
@@ -126,7 +122,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
 
   it("cursor sessionStart -> additional_context + hookEventName='SessionStart'", () => {
     const out = JSON.parse(
-      makePromptOutput("cursor", ctx, "SessionStart"),
+      HOST_OUTPUT.cursor.context(ctx, "SessionStart"),
     ) as Record<string, unknown>;
     // Cursor reads top-level additional_context on sessionStart.
     expect(out.additional_context).toBe(ctx);
@@ -137,10 +133,10 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   it("claude SessionStart -> hookEventName='SessionStart' + reloadSkills:true", () => {
     // Claude Code re-scans skill/command dirs after SessionStart hooks when the
     // output sets reloadSkills (docs: code.claude.com/docs/en/hooks). Emitted
-    // only for claude's SessionStart, and only because makePromptOutput runs
+    // only for claude's SessionStart, and only because context runs
     // solely when context was injected.
     const out = JSON.parse(
-      makePromptOutput("claude", ctx, "SessionStart"),
+      HOST_OUTPUT.claude.context(ctx, "SessionStart"),
     ) as Record<string, unknown>;
     expect(out.additionalContext).toBe(ctx);
     const hso = out.hookSpecificOutput as Record<string, unknown>;
@@ -150,7 +146,7 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
   });
 
   it("claude UserPromptSubmit -> no reloadSkills (SessionStart-only)", () => {
-    const out = JSON.parse(makePromptOutput("claude", ctx)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.claude.context(ctx)) as Record<
       string,
       unknown
     >;
@@ -161,18 +157,18 @@ describe("hook-output golden — makePromptOutput (context/prompt)", () => {
 
   it("commandcode SessionStart -> no reloadSkills (claude-only feature)", () => {
     const out = JSON.parse(
-      makePromptOutput("commandcode", ctx, "SessionStart"),
+      HOST_OUTPUT.commandcode.context(ctx, "SessionStart"),
     ) as Record<string, unknown>;
     const hso = out.hookSpecificOutput as Record<string, unknown>;
     expect(hso.reloadSkills).toBeUndefined();
   });
 });
 
-describe("hook-output golden — makeBlockOutput (stop/block)", () => {
+describe("hook-output golden — stop (stop/block)", () => {
   const reason = "persistent mode active";
 
   it("claude -> {decision:'block',reason}", () => {
-    const out = JSON.parse(makeBlockOutput("claude", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.claude.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -180,7 +176,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("codex -> {decision:'block',reason}", () => {
-    const out = JSON.parse(makeBlockOutput("codex", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.codex.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -188,7 +184,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("qwen -> {decision:'block',reason}", () => {
-    const out = JSON.parse(makeBlockOutput("qwen", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.qwen.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -196,7 +192,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("cursor -> {followup_message} (stop ignores Claude {decision:'block'})", () => {
-    const out = JSON.parse(makeBlockOutput("cursor", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.cursor.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -206,7 +202,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("grok -> {decision:'block',reason}", () => {
-    const out = JSON.parse(makeBlockOutput("grok", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.grok.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -215,7 +211,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("kiro -> {decision:'block',reason}", () => {
-    const out = JSON.parse(makeBlockOutput("kiro", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.kiro.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -223,7 +219,7 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 
   it("antigravity -> {decision:'continue',reason} (re-enter loop = block the stop)", () => {
-    const out = JSON.parse(makeBlockOutput("antigravity", reason)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.antigravity.stop(reason)) as Record<
       string,
       unknown
     >;
@@ -232,11 +228,11 @@ describe("hook-output golden — makeBlockOutput (stop/block)", () => {
   });
 });
 
-describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
+describe("hook-output golden — mutate (pre_tool/mutate)", () => {
   const updatedInput = { command: "echo safe", timeout: 30 };
 
   it("claude -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
-    const out = JSON.parse(makePreToolOutput("claude", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.claude.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -246,7 +242,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
   });
 
   it("codex -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
-    const out = JSON.parse(makePreToolOutput("codex", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.codex.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -256,7 +252,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
   });
 
   it("qwen -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
-    const out = JSON.parse(makePreToolOutput("qwen", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.qwen.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -266,7 +262,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
   });
 
   it("cursor -> {updated_input, hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
-    const out = JSON.parse(makePreToolOutput("cursor", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.cursor.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -277,7 +273,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
   });
 
   it("grok -> {decision:'allow',toolInput}", () => {
-    const out = JSON.parse(makePreToolOutput("grok", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.grok.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -286,7 +282,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
   });
 
   it("kiro -> {hookSpecificOutput:{hookEventName:'PreToolUse',updatedInput}}", () => {
-    const out = JSON.parse(makePreToolOutput("kiro", updatedInput)) as Record<
+    const out = JSON.parse(HOST_OUTPUT.kiro.mutate(updatedInput)) as Record<
       string,
       unknown
     >;
@@ -297,7 +293,7 @@ describe("hook-output golden — makePreToolOutput (pre_tool/mutate)", () => {
 
   it("antigravity -> {decision:'allow',overwrite:updatedInput}", () => {
     const out = JSON.parse(
-      makePreToolOutput("antigravity", updatedInput),
+      HOST_OUTPUT.antigravity.mutate(updatedInput),
     ) as Record<string, unknown>;
     expect(out.decision).toBe("allow");
     expect(out.overwrite).toStrictEqual(updatedInput);
@@ -322,7 +318,7 @@ describe("Task-3b regression — bundled triggers.json resolves via projectDir (
     // 1. Create an isolated temp project root
     tmpRoot = mkdtempSync(join(tmpdir(), "oma-hook-golden-3b-"));
 
-    // 2. Git marker so resolveGitRoot pins here (not the real repo root)
+    // 2. Git marker so resolveProjectRoot pins here (not the real repo root)
     mkdirSync(join(tmpRoot, ".git"), { recursive: true });
 
     // 3. Copy .agents/hooks (variant JSONs + core with triggers.json) into tmpRoot

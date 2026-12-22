@@ -129,7 +129,6 @@ export function registerHook(program: Command): void {
       runAction(async (options) => {
         const vendorRaw = (options.vendor as string).trim().toLowerCase();
         const nativeEvent = (options.event as string).trim();
-        const matcher = options.matcher as string | undefined;
 
         // Validate --vendor against the VENDORS whitelist.
         if (!VENDORS.includes(vendorRaw as (typeof VENDORS)[number])) {
@@ -190,7 +189,6 @@ export function registerHook(program: Command): void {
         const req: HookRequest = {
           vendor,
           nativeEvent,
-          matcher,
           rawStdin,
           cwd,
           sid,
@@ -237,7 +235,7 @@ export function registerHook(program: Command): void {
     .action(
       runAction(async (options) => {
         const format = parseFormat(options.format as string | undefined);
-        const matrix = runHookProbe({
+        const matrix = await runHookProbe({
           vendors: parseVendors(options.vendor as string | undefined),
           hooksDir: options.hooksDir as string | undefined,
         });

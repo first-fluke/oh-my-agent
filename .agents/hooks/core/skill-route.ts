@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Skill Route Recorder
  *
@@ -29,28 +28,22 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { agyConversationId, agyProjectDir } from "./agy-input.ts";
 import { omaHome } from "./oma-home.ts";
-import { emitEvent as appendStateEvent } from "./state-core.ts";
 import {
-  createSessionId,
-  emitEvent,
-  type OmaEvent,
-  readEvents,
-  vendorHomePayload,
-} from "./state-emit.ts";
-import {
+  emitEvent as appendStateEvent,
   atomicWriteJson,
   claimActiveSession,
+  createSessionId,
+  type OmaEvent,
+  readEvents,
   readIndex,
-} from "./state-marker.ts";
+  vendorHomePayload,
+} from "./state-core.ts";
+import { emitEvent } from "./state-emit.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 export type SkillRouteSource =
-  | "user-explicit"
-  | "hook-trigger"
-  | "model-description";
+  "user-explicit" | "hook-trigger" | "model-description";
 
 export type SkillRouteStage = "suggested" | "loaded";
 
@@ -635,57 +628,4 @@ export async function run(
     ],
   );
   return null;
-}
-
-// ── Standalone entry (direct bun invocation / vendor hook subprocess) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let parsed: Record<string, unknown>;
-  try {
-    parsed = JSON.parse(raw) as Record<string, unknown>;
-  } catch {
-    process.exit(0);
-  }
-
-  const toolCall = parsed.toolCall as
-    | { name?: unknown; args?: unknown }
-    | undefined;
-  // Bridges spawn this script directly (pi from `.pi/extensions/oma/`); the
-  // shared detector maps script path, payload shape, and env to the vendor.
-  const vendor: Vendor = detectVendorFromInput(
-    parsed,
-    "tool",
-    import.meta.filename,
-  );
-  const isAgy = vendor === "antigravity";
-  const projectDir = isAgy
-    ? agyProjectDir(parsed) || ((parsed.cwd as string | undefined) ?? "")
-    : getProjectDir(vendor, parsed);
-  const sid = isAgy
-    ? (agyConversationId(parsed) ?? undefined)
-    : ((parsed.session_id as string | undefined) ??
-      (parsed.sessionId as string | undefined));
-  const toolName = isAgy
-    ? String(toolCall?.name ?? "")
-    : String(parsed.tool_name ?? parsed.toolName ?? "");
-  const toolInput = (
-    isAgy ? toolCall?.args : (parsed.tool_input ?? parsed.toolInput)
-  ) as Record<string, unknown> | undefined;
-
-  await run(
-    {
-      kind: "post_tool",
-      toolName,
-      toolInput: toolInput ?? {},
-      cwd: projectDir,
-    },
-    { vendor, cwd: projectDir, sid },
-  );
-  if (isAgy) console.log("{}");
-  process.exit(0);
-}
-
-if (import.meta.main) {
-  main().catch(() => process.exit(0));
 }

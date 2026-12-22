@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Stop Hook (Persistent Mode)
  *
@@ -6,11 +5,6 @@
  *
  * Prevents the agent from stopping while a long-running workflow
  * (ultrawork, work, oma-mode) is active.
- *
- * stdin : JSON  — { sessionId|session_id, hook_event_name?, ... }
- * stdout: JSON  — { decision: "block", reason } | {}
- * exit 0 = allow stop
- * exit 2 = block stop
  */
 
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
@@ -24,32 +18,23 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
-  agyConversationId,
-  isAgyNonBlockingStopReason,
-  readAgyResponse,
-} from "./agy-input.ts";
-import {
   captureCodeFingerprint,
   sameCodeFingerprint,
 } from "./code-fingerprint.ts";
 import { UNKNOWN_SESSION_ID } from "./constants.ts";
-import { makeBlockOutput } from "./hook-output.ts";
 import {
   DEACTIVATION_PHRASES,
+  deactivateAllPersistentModes,
   normalizeForMatching,
   stripSystemEchoes,
 } from "./keyword-detector.ts";
-// triggers.json is imported statically: bundler inlines it into the oma binary;
-// standalone bun runs resolve the sibling file (pi / direct run).
 import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type {
   HandlerCtx,
   HandlerResult,
   HookInput,
   ModeState,
-  Vendor,
 } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const MAX_REINFORCEMENTS = 5;
 const STALE_HOURS = 2;
@@ -344,16 +329,11 @@ async function emitGateEvent(
   }
 }
 
-interface PendingEnding {
+interface SessionEnding {
+  state: ModeState;
   status: "completed" | "failed";
   reason: string;
 }
-
-interface SessionEnding extends PendingEnding {
-  state: ModeState;
-}
-
-type RecoverableModeState = ModeState & { pendingEnding?: PendingEnding };
 
 async function finishPersistentSessions(
   projectDir: string,
@@ -377,12 +357,9 @@ async function finishPersistentSessions(
       )
     )
       continue;
-    const pending: PendingEnding = {
-      status: ending.status,
-      reason: ending.reason,
-    };
     try {
-      const { emitEvent, readEvents } = await import("./state-emit.ts");
+      const { readEvents } = await import("./state-core.ts");
+      const { emitEvent } = await import("./state-emit.ts");
       const previousStopFailure =
         ending.reason === "workflow_done"
           ? undefined
@@ -395,40 +372,20 @@ async function finishPersistentSessions(
                   "reinforcement_exhausted",
                 ].includes(String(event.payload?.reason ?? "")),
             );
-      if (previousStopFailure) {
-        pending.status = "failed";
-        pending.reason = String(previousStopFailure.payload?.reason);
-      }
       await emitEvent(projectDir, sid, {
         kind: "session.ended",
         payload: {
           workflow: ending.state.workflow,
-          status: pending.status,
-          reason: pending.reason,
+          status: previousStopFailure ? "failed" : ending.status,
+          reason: previousStopFailure
+            ? String(previousStopFailure.payload?.reason)
+            : ending.reason,
         },
       });
-    } catch {
-      // Preserve a terminal retry without overwriting a newly activated mode.
-      const path = join(
-        getStateDir(projectDir),
-        `${ending.state.workflow}-state-${sessionId}.json`,
+    } catch (error) {
+      process.stderr.write(
+        `[oma] Could not record the end of ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
       );
-      try {
-        if (!existsSync(path))
-          writeFileSync(
-            path,
-            JSON.stringify(
-              { ...ending.state, pendingEnding: pending },
-              null,
-              2,
-            ),
-            { flag: "wx" },
-          );
-      } catch (error) {
-        process.stderr.write(
-          `[oma] Could not retain session end retry for ${sid}: ${error instanceof Error ? error.message : String(error)}\n`,
-        );
-      }
       continue;
     }
     // Summary export is optional and follows successful terminal persistence.
@@ -465,17 +422,6 @@ function loadPersistentWorkflows(): string[] {
   }
 }
 
-// ── Vendor Detection ──────────────────────────────────────────
-
-function getSessionId(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    UNKNOWN_SESSION_ID
-  );
-}
-
 // ── State ─────────────────────────────────────────────────────
 
 function getStateDir(projectDir: string): string {
@@ -486,14 +432,14 @@ function readModeState(
   projectDir: string,
   workflow: string,
   sessionId: string,
-): RecoverableModeState | null {
+): ModeState | null {
   const path = join(
     getStateDir(projectDir),
     `${workflow}-state-${sessionId}.json`,
   );
   if (!existsSync(path)) return null;
   try {
-    return JSON.parse(readFileSync(path, "utf-8")) as RecoverableModeState;
+    return JSON.parse(readFileSync(path, "utf-8")) as ModeState;
   } catch {
     return null;
   }
@@ -514,23 +460,6 @@ export function deactivate(
     `${workflow}-state-${sessionId}.json`,
   );
   if (existsSync(path)) unlinkSync(path);
-}
-
-/** Delete all persistent-workflow state files for a session (full deactivation). */
-export function deactivateAllForSession(
-  projectDir: string,
-  sessionId: string,
-): void {
-  const stateDir = getStateDir(projectDir);
-  if (!existsSync(stateDir)) return;
-  const suffix = `-state-${sessionId}.json`;
-  try {
-    for (const file of readdirSync(stateDir)) {
-      if (file.endsWith(suffix)) unlinkSync(join(stateDir, file));
-    }
-  } catch {
-    /* ignore */
-  }
 }
 
 /**
@@ -679,7 +608,7 @@ export async function run(
   // also lack a resolvable id. Sweep any such orphan files (they should no
   // longer be created — see activateMode) and never block under this id.
   if (sessionId === UNKNOWN_SESSION_ID) {
-    deactivateAllForSession(projectDir, UNKNOWN_SESSION_ID);
+    deactivateAllPersistentModes(projectDir, UNKNOWN_SESSION_ID);
     return null;
   }
 
@@ -701,7 +630,7 @@ export async function run(
           reason: "workflow_done",
         }),
       );
-    deactivateAllForSession(projectDir, sessionId);
+    deactivateAllPersistentModes(projectDir, sessionId);
     await finishPersistentSessions(projectDir, sessionId, endings);
     return null;
   }
@@ -712,18 +641,6 @@ export async function run(
   for (const workflow of persistentWorkflows) {
     const state = readModeState(projectDir, workflow, sessionId);
     if (!state) continue;
-
-    if (
-      state.pendingEnding &&
-      (state.pendingEnding.status === "completed" ||
-        state.pendingEnding.status === "failed") &&
-      typeof state.pendingEnding.reason === "string" &&
-      state.pendingEnding.reason.trim()
-    ) {
-      deactivate(projectDir, workflow, sessionId);
-      endings.push({ state, ...state.pendingEnding });
-      continue;
-    }
 
     // (1) Wall-clock budget: exhausted → failed terminal stop. A machine
     // verdict, not model discretion — the stop is allowed and the exhaustion
@@ -874,69 +791,4 @@ export async function run(
 
   await finishPersistentSessions(projectDir, sessionId, endings);
   return null;
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  const vendor = detectVendorFromInput(input, "stop", import.meta.filename);
-  if (vendor === "antigravity" && isAgyNonBlockingStopReason(input)) {
-    process.exit(0);
-  }
-  const projectDir = getProjectDir(vendor, input);
-  const sessionId = getSessionId(input);
-
-  // Collect response/transcript text for the canonical handler. run() applies
-  // the H4 guard: only commandcode (no prompt-submit event) may deactivate from
-  // a STANDALONE phrase; for pi/antigravity (this standalone path) the text is
-  // assistant narration and is ignored — the genuine user prompt path already
-  // deleted the state on a real "workflow done".
-  const textToCheck = [
-    input.prompt_response,
-    input.response,
-    input.content,
-    input.message,
-    input.transcript,
-    vendor === "antigravity"
-      ? readAgyResponse(input.transcriptPath)
-      : undefined,
-  ]
-    .filter((v): v is string => typeof v === "string")
-    .join(" ");
-
-  // Delegate to run() for the block decision — single logic source.
-  const hookInput: HookInput = {
-    kind: "stop",
-    cwd: projectDir,
-    responseText: textToCheck || undefined,
-  };
-  const ctxVal: HandlerCtx = { vendor, cwd: projectDir, sid: sessionId };
-
-  const result = await run(hookInput, ctxVal);
-  if (result && result.type === "block") {
-    writeBlockAndExit(vendor, result.reason);
-  }
-
-  process.exit(0);
-}
-
-export function writeBlockAndExit(vendor: Vendor, reason: string): never {
-  process.stderr.write(reason);
-  process.stdout.write(makeBlockOutput(vendor, reason));
-  // agy gates the stop via the JSON `decision:"continue"` on stdout and treats
-  // a non-zero exit as a failed (fail-open) hook; exit 0 so the decision sticks.
-  // Other vendors block via exit code 2.
-  process.exit(vendor === "antigravity" ? 0 : 2);
-}
-
-if (import.meta.main) {
-  main().catch(() => process.exit(0));
 }

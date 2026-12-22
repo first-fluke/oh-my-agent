@@ -1,6 +1,5 @@
 /**
- * Lockstep guard (T1-a) — each handler module exports `run` and the standalone
- * main delegates to it (no duplicated logic).
+ * Lockstep guard (T1-a) — each handler module exports `run`.
  *
  * Checks:
  *  1. Each handler exports `run` as a function.
@@ -20,7 +19,7 @@ vi.mock("node:fs", () => ({
   writeFileSync: vi.fn(),
   unlinkSync: vi.fn(),
   readdirSync: vi.fn(() => []),
-  // state-marker.ts (reached via keyword-detector L1 activation) performs an
+  // state-core.ts (reached via keyword-detector L1 activation) performs an
   // atomic write that fsyncs the file and parent dir. Without these the
   // activation throws and fail-opens, logging "L1 session activation failed".
   openSync: vi.fn(() => 0),
@@ -32,10 +31,9 @@ vi.mock("node:fs", () => ({
 }));
 
 // Import all handlers — each must export `run`.
-const [kd, si, sp, cip, sb, tf, pm] = await Promise.all([
+const [kd, si, cip, sb, tf, pm] = await Promise.all([
   import("../../.agents/hooks/core/keyword-detector.ts"),
   import("../../.agents/hooks/core/skill-injector.ts"),
-  import("../../.agents/hooks/core/serena-primer.ts"),
   import("../../.agents/hooks/core/code-intelligence-primer.ts"),
   import("../../.agents/hooks/core/state-boundary.ts"),
   import("../../.agents/hooks/core/test-filter.ts"),
@@ -45,7 +43,6 @@ const [kd, si, sp, cip, sb, tf, pm] = await Promise.all([
 const handlers = [
   { name: "keyword-detector", mod: kd },
   { name: "skill-injector", mod: si },
-  { name: "serena-primer", mod: sp },
   { name: "code-intelligence-primer", mod: cip },
   { name: "state-boundary", mod: sb },
   { name: "test-filter", mod: tf },

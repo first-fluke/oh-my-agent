@@ -130,9 +130,7 @@ agents:
 
 `free` is the built-in provider for a local FreeLLMAPI gateway: every field has a default, `FREELLM_BASE_URL` and `FREELLM_MODEL` override the file, and the legacy top-level `free:` block is still read (its `model` is `default_model` here); see [Custom LLM providers](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` controls the PreToolUse search guard. Native searches confined to confirmed provider exclusions or paths outside the project are allowed without a bypass. The guard reads Serena exclusions and enabled gitignore rules, or Gortex's exclusion listing; it does not infer dependencies from directory names.
-
-The hook does not name `OMA_CI_ALLOW_NATIVE`. A shell search prefixed with `OMA_CI_ALLOW_NATIVE=1` bypasses the guard only for resources outside the project or ignored paths the guard did not recognize, not for project source.
+`code_intelligence_guard` controls the PreToolUse search guard. Native searches confined to confirmed provider exclusions or paths outside the project are allowed without a bypass. The guard treats paths that git ignores and plain (wildcard-free) entries of Serena's `ignored_paths` as exclusions; it does not infer dependencies from directory names.
 
 ### Honcho semantic memory
 
