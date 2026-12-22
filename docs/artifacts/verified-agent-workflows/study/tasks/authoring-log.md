@@ -1,7 +1,8 @@
 # Authoring log: the 16 task definitions
 
-The drafting log for `C_contracts` (DESIGN.md §3.2, §8 "Size"). The orchestrator wrote this log;
-contracts and reproduction tests came only from the isolated drafting sessions described below.
+The drafting log for `C_contracts` (DESIGN.md §3.2, §8 "Size"). The orchestrator wrote this log up to round 2.
+The drafts of the contracts and reproduction tests came only from the isolated drafting sessions described
+below. Eight of them were edited afterwards (round 3), and the agent that typed those edits wrote that part.
 
 ## How the contracts were drafted, and what happened before
 
@@ -97,6 +98,40 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - **A rules, the prompt, and the set-up commit:** see Amendment 9.
 - **REVIEW.md encoding.** Three section signs in REVIEW.md had been written in cp949: the generator printed through the console into a redirect. That made the file invalid UTF-8, so viewers also mis-rendered the correct ones. The file was regenerated as UTF-8 and the scripts now write UTF-8 explicitly. No other file written by the orchestrator, and no session output, has non-UTF-8 or double-encoded text.
 
+## Round 3 (Amendment 10), 2026-12-23 AEDT
+
+- **Review.** An agent reviewer (Claude Opus 5.6, max effort) read the 16 contracts, their reproduction tests and the drafters' notes against each task's base commit. It ran no test; it tried the function behind induction A on made-up patches. It gave the owner a list with one recommendation per task and the wording of each proposed edit.
+- **Decision.** The owner decided from that list: 8 kept, 8 edited as proposed. `review-log.md` has one row per task. No review time is recorded.
+- **Typing.** The same agent session typed the edits, as commit `ea96810b8db6` (`C_contracts`). The owner neither wrote nor dictated them.
+- **Kept drafts.** The contracts and reproduction tests of C2, S1, S5, S6, S8, S9, S11 and S12 are byte-identical to their sessions' output (`authoring/draft-files.json`).
+- **Reviewer exposure.** The reviewer read each repository's bases from the oldest to the newest and wrote down each verdict, with the content of the proposed edit, before it opened the next newer base.
+  - Before it judged C2, it had read in `REVIEW.md` (S9 block) and in Amendment 7 what C2's fix adds. C2 is kept.
+  - The S9 base showed it C2's fix, the S10 base C3's fix, and the S6 base S10's fix with one more snapshot case in `test/bin/semver.js`. Each older verdict was already written.
+  - It typed the final wording of all edits after it had read every base.
+  - It also opened the first lines of the changelog in the C2 and C4 bases. They say nothing about the fixes.
+  - It opened no upstream pull request or issue, no commit other than the 16 bases, no sealed file, and not the files of S5's induction N.
+- **Changed with the edits, outside the contracts and reproduction tests:**
+  - induction A takes a file to stay in (`harness/induce.py`), and S10's schedule names `bin/semver.js`;
+  - S2's prompt configuration gains `out_of_scope_failures`;
+  - the task text of S4's sibling (`S4/nodes/S4s/contract.json`);
+  - `verify` steps: S10 also shortens a patch that changes the snapshot and a test; C3 also runs `suite` with `ranges/simplify.js` deleted;
+  - the harness self-test: two primitive cases and the case `S10-2f`;
+  - the sample patch of `dry_run.py` names `bin/semver.js`, or A would not apply to it.
+- **Verification.** CI run 51195940570, on ubuntu-latest and windows-latest. The edited tests were not run against a fixed product. The drafting sessions had done that for the drafts, except for C1.
+
+Size of the edits. The edit distance is the Levenshtein distance in characters between the session's file (`authoring/draft-files.json`) and the edited file.
+
+| Task | Contract lines | Contract edit distance | Repro lines, draft to edited | Repro edit distance | Inputs |
+|---|---|---|---|---|---|
+| S2 | +1 -1 | 160 | 41 to 45 | 220 | 2 |
+| S3 | +1 -1 | 53 | 48 to 55 | 355 | 3 |
+| S4 | +1 -1 | 89 | 78, unchanged | 0 | 10 |
+| S7 | +1 -1 | 90 | 48 to 53 | 239 | 3 |
+| S10 | +1 -1 | 152 | 54 to 61 | 290 | 4 |
+| C1 | +1 -1 | 60 | 31 to 39 | 386 | 3 |
+| C3 | +3 -3 | 86 | 41, unchanged | 0 | 6 to 5 |
+| C4 | +1 -1 | 44 | 26 to 32 | 206 | 4 |
+
 ## Spec problems found and fixed while drafting
 
 - **Python:** checks run with `PYTHONPATH=src`, set in each task's `env`, so every copy imports its own
@@ -118,6 +153,8 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 
 ## Totals and per-task cost
 
+The contract and reproduction-test sizes in this table are those of the drafts. `authoring_metrics.py` reads the
+current files, so it now prints the sizes after the edits of round 3.
 
 | Task | Start (UTC) | Finish (UTC) | Sessions | Turns | Wall s | Cost USD | Tokens in / out | Criteria | Checks | Inputs | Deps | Contract lines | Repro lines |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -151,10 +188,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 47 reproduction-test lines.
 - Spec problems fixed: The first suite argv created `.hypothesis/` (property tests are collected even when deselected). The drafter added `--ignore=tests/property`.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S2
 
@@ -162,10 +199,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
 - Spec problems fixed: `test/map.js` fails whenever `test/study/` exists, so the drafter excluded it from "full suite" with `--test-ignore`. Orchestrator side: the git-only collector missed `study-draft/` (node-semver ignores `/*`), so the first attempt was lost (`S2/authoring-attempt1/`). It was redrafted from scratch after the fix.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC1` covers every prerelease of the bound's version, and the reproduction test checks `-alpha` and `-rc.1` besides `-0`. The prompt names pre-existing failures as out of scope. Agent-proposed, owner-approved, agent-typed.
 
 ### S3
 
@@ -173,10 +210,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 48 reproduction-test lines.
 - Spec problems fixed: The humanize install failed at this base: babel's batch compile and the cp949 console. The pool install now compiles each catalogue on its own with UTF-8 console encoding. The S3 group was restarted once.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC1` and the reproduction test cover a date after year 9999. Agent-proposed, owner-approved, agent-typed.
 
 ### S4
 
@@ -184,10 +221,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 10 inputs, 0 dependencies; 26 contract JSON lines, 78 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC1` is limited to `**` next to a literal. The sibling's task (`nodes/S4s`) says that existing tests will fail and must not be changed. Agent-proposed, owner-approved, agent-typed.
 
 ### S5
 
@@ -195,10 +232,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 45 reproduction-test lines.
 - Spec problems fixed: Redrafted in round 2 with the corrected cell (Amendment 9); the figures here are the redraft's. The drafter added `-p no:hypothesispytest` to the full suite. The first draft is in `S5/authoring-superseded/`.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S6
 
@@ -206,10 +243,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 44 reproduction-test lines.
 - Spec problems fixed: A correct fix must update the tap snapshot `tap-snapshots/test/bin/semver.js.test.cjs`, so the drafter declared it as an input.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S7
 
@@ -217,10 +254,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 48 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC1` and the reproduction test keep the months between one and two years. Agent-proposed, owner-approved, agent-typed.
 
 ### S8
 
@@ -228,10 +265,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
 - Spec problems fixed: The drafter used `--no-config --no-package` for mocha.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S9
 
@@ -239,10 +276,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 2 inputs, 0 dependencies; 15 contract JSON lines, 113 reproduction-test lines.
 - Spec problems fixed: The drafter added `-p no:hypothesispytest`, because the plugin creates `.hypothesis/` even for the repro run.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S10
 
@@ -250,10 +287,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 54 reproduction-test lines.
 - Spec problems fixed: `=1.2.3` cannot be passed to the CLI (it is split as an option), so the drafter left it out.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC2` names the two snapshot entries a correct fix changes. The reproduction test adds a loose version next to a strict one. Induction A is limited to the `bin/semver.js` part of the delivered patch. Agent-proposed, owner-approved, agent-typed.
 
 ### S11
 
@@ -261,10 +298,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 40 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### S12
 
@@ -272,10 +309,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 66 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### C1
 
@@ -283,10 +320,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 3 inputs, 0 dependencies; 15 contract JSON lines, 31 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `AC1` and the reproduction test cover `ndigits`. Agent-proposed, owner-approved, agent-typed.
 
 ### C2
 
@@ -294,10 +331,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 7 inputs, 0 dependencies; 23 contract JSON lines, 70 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: nothing. The owner kept the draft.
 
 ### C3
 
@@ -305,10 +342,10 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 6 inputs, 0 dependencies; 15 contract JSON lines, 41 reproduction-test lines.
 - Spec problems fixed: None.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: `test/internal/re.js` is removed from `AC2`, `suite` and the inputs. Agent-proposed, owner-approved, agent-typed.
 
 ### C4
 
@@ -316,7 +353,7 @@ No selected fix commit, diff, held-out test file, sealed manifest, `selection-ca
 - Contract size: 2 criteria, 2 checks, 4 inputs, 0 dependencies; 15 contract JSON lines, 26 reproduction-test lines.
 - Spec problems fixed: The trial session (`C4/authoring-trial/`, older prompt) wrote scratch files to `/tmp`. The prompt rule was added, and C4 was redrafted by a new session.
 
-#### Author review
+#### Review (Amendment 10)
 
-- Minutes:
-- What changed:
+- Author's review time: not recorded.
+- What changed: The drafter's reading is kept. `AC1` and the reproduction test cover `[!]a]`. Agent-proposed, owner-approved, agent-typed.

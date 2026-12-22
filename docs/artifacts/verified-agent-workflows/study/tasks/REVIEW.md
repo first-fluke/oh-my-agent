@@ -1,18 +1,18 @@
 # Task definitions: review sheet
 
-**How to review (owner):**
+**How the contracts were reviewed (Amendment 10):**
 
-1. Take the blocks in order; the least sure come first.
-2. Write the start time in `review-log.md`, then read the block.
-3. Open the contract (`<ID>/contract.json`) and the reproduction test (`<ID>/repro/...`) it names. Check them against the statement. The drafter's notes in `<ID>/authoring/notes.md` say what it was unsure about.
-4. Accept, or edit the contract or repro yourself, as a commit on top of the draft.
-5. Write the stop time and the verdict in `review-log.md`, with what was edited and who typed it.
+1. An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts, the reproduction tests and the drafters' notes, and gave the owner a list with one recommendation per task and the wording of each proposed edit.
+2. The owner decided from that list on 2026-12-23 (AEDT): 8 contracts are kept as drafted, and 8 are edited as proposed. The same agent session typed the edits, as commit `ea96810b8db6` on top of the drafts.
+3. `review-log.md` has the decision for each task. No review time is recorded.
+
+This replaces the steps first planned here, in which the owner opens each contract and its test, edits it, and logs a start and a stop time.
 
 One block per task, least sure first. The statement, criteria, checks and inputs are quoted from each task's `contract.json`. An isolated drafting session wrote each contract (see `authoring-log.md`); eight were edited afterwards (Amendment 10). They are not rephrased here. The orchestrator wrote the induction, the decision point, the expected decisions (copied from DESIGN.md section 3.5) and the first sentence of each "Uncertainty" line. The quote after "Drafter:" is the first point under the drafter's own uncertainty heading in `<ID>/authoring/notes.md`.
 
 **What an agent's diff is against.** Before any agent starts, the harness commits the set-up as a local "study base" commit, the same for every task. The set-up is the upstream base, the reproduction tests, authored node files and any base M. The installs that follow leave no tracked file changed (checked on all 21 dry-run trees). An agent's `git diff`, and S10's delivered patch, therefore contain only the agent's own change, never the reproduction test (Amendment 9).
 
-Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository.
+Every task, induction and probe below was checked on its base commit with `tasks/verify_tasks.py` (the steps in each `task.json` under `verify`): on mini-win, and in CI (`study-selftest.yml`, job `tasks`) on ubuntu-latest and windows-latest. Each also went through the harness with the scripted runner (`tasks/dry_run.py`), with output outside the repository. The definitions edited in Amendment 10 were checked again in CI (run 51195940570); mini-win and the dry runs saw only the drafts.
 
 ## C4 (restored-bytes, control, decides at D1)
 
