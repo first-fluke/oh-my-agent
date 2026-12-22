@@ -63,26 +63,13 @@ registerParser({
   async parseRaw(start, end) {
     const turns: MemoryRawTurn[] = [];
     const warnings: string[] = [];
-    let skippedTranscriptCount = 0;
-    let skippedTurnCount = 0;
 
     for (const file of findAgentTranscriptFiles()) {
       try {
-        const result = rawTurnsFromAgentTranscript(file, start, end);
-        turns.push(...result.turns);
-        if (result.skippedMissingTimestamp > 0) {
-          skippedTranscriptCount += 1;
-          skippedTurnCount += result.skippedMissingTimestamp;
-        }
+        turns.push(...rawTurnsFromAgentTranscript(file, start, end));
       } catch {
         warnings.push(`cursor transcript ${file.sessionId} is unreadable`);
       }
-    }
-
-    if (skippedTurnCount > 0) {
-      warnings.push(
-        `cursor skipped ${skippedTurnCount} transcript raw turns across ${skippedTranscriptCount} transcripts without exact timestamps`,
-      );
     }
 
     const { total, locked } = probeCursorStoreLocks();
