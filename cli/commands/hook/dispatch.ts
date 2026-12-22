@@ -20,49 +20,10 @@ import * as skillInjector from "../../../.agents/hooks/core/skill-injector.js";
 import * as skillRoute from "../../../.agents/hooks/core/skill-route.js";
 import * as stateBoundary from "../../../.agents/hooks/core/state-boundary.js";
 import * as testFilter from "../../../.agents/hooks/core/test-filter.js";
-// Embedded variant route-tables. These JSON imports are INLINED into the bundle
-// by `bun build`, so the route config travels with the oma binary — it does NOT
-// depend on `<project>/.agents/hooks/variants/` existing (it never does in a
-// normal install; the installer only uses variants to generate vendor settings).
-import antigravityVariant from "../../../.agents/hooks/variants/antigravity.json" with {
-  type: "json",
-};
-import claudeVariant from "../../../.agents/hooks/variants/claude.json" with {
-  type: "json",
-};
-import codexVariant from "../../../.agents/hooks/variants/codex.json" with {
-  type: "json",
-};
-import commandcodeVariant from "../../../.agents/hooks/variants/commandcode.json" with {
-  type: "json",
-};
-import copilotVariant from "../../../.agents/hooks/variants/copilot.json" with {
-  type: "json",
-};
-import cursorVariant from "../../../.agents/hooks/variants/cursor.json" with {
-  type: "json",
-};
-import grokVariant from "../../../.agents/hooks/variants/grok.json" with {
-  type: "json",
-};
-import kimiVariant from "../../../.agents/hooks/variants/kimi.json" with {
-  type: "json",
-};
-import kiroVariant from "../../../.agents/hooks/variants/kiro.json" with {
-  type: "json",
-};
-import minimaxVariant from "../../../.agents/hooks/variants/minimax.json" with {
-  type: "json",
-};
-import qoderVariant from "../../../.agents/hooks/variants/qoder.json" with {
-  type: "json",
-};
-import qwenVariant from "../../../.agents/hooks/variants/qwen.json" with {
-  type: "json",
-};
 import { withDiagnosticFeedbackHookEvents } from "../../platform/hooks-composer/diagnostic-feedback.js";
 import { withLifecycleHookEvents } from "../../platform/hooks-composer/lifecycle.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
+import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import { withSelectedHookMemory } from "../../state/hook-memory.js";
 import type { VendorType } from "../../types/vendors.js";
 import { withQwenHookEvents } from "../../vendors/qwen/hooks.js";
@@ -113,18 +74,6 @@ const DEFAULT_HANDLER_TIMEOUT_MS = 5_000;
 // Embedded variant route-tables — bundled at build time (see imports above).
 // ---------------------------------------------------------------------------
 
-interface HookEntry {
-  hook: string;
-  matcher?: string;
-  timeout?: number;
-}
-
-interface VariantJson {
-  vendor: string;
-  hookDir: string;
-  events: Record<string, HookEntry | HookEntry[]>;
-}
-
 /**
  * Vendor → embedded variant config. Self-contained; no filesystem read.
  *
@@ -140,21 +89,13 @@ interface VariantJson {
 // Exhaustive over hook vendors (VendorType): adding a vendor to VENDORS without
 // a variant route here is a compile error. `pi`/`opencode` use extension
 // composers, not settings-file variants, so they are intentionally absent.
-export const VARIANT_ROUTES: Readonly<Record<VendorType, VariantJson>> = {
-  antigravity: antigravityVariant as VariantJson,
-  claude: withLifecycleHookEvents(claudeVariant) as VariantJson,
-  codex: withLifecycleHookEvents(codexVariant) as VariantJson,
-  commandcode: commandcodeVariant as VariantJson,
-  copilot: withLifecycleHookEvents(
-    copilotVariant as HookVariant,
-  ) as VariantJson,
-  cursor: cursorVariant as VariantJson,
-  grok: grokVariant as VariantJson,
-  kimi: kimiVariant as VariantJson,
-  kiro: kiroVariant as VariantJson,
-  minimax: minimaxVariant as VariantJson,
-  qoder: withLifecycleHookEvents(qoderVariant) as VariantJson,
-  qwen: withQwenHookEvents(qwenVariant) as VariantJson,
+export const VARIANT_ROUTES: Readonly<Record<VendorType, HookVariant>> = {
+  ...HOOK_VARIANTS,
+  claude: withLifecycleHookEvents(HOOK_VARIANTS.claude),
+  codex: withLifecycleHookEvents(HOOK_VARIANTS.codex),
+  copilot: withLifecycleHookEvents(HOOK_VARIANTS.copilot),
+  qoder: withLifecycleHookEvents(HOOK_VARIANTS.qoder),
+  qwen: withQwenHookEvents(HOOK_VARIANTS.qwen),
 };
 
 /**
@@ -170,14 +111,10 @@ function promptHookEventName(nativeEvent: string): string {
 }
 
 /** Look up the embedded variant config for a vendor (null if unknown). */
-function loadVariant(vendor: Vendor): VariantJson | null {
+function loadVariant(vendor: Vendor): HookVariant | null {
   // Vendor includes pi (extension-based, no settings variant) → undefined → null.
   const variant = VARIANT_ROUTES[vendor as VendorType];
-  return variant
-    ? (withDiagnosticFeedbackHookEvents(
-        variant as import("../../platform/hooks-composer/variant-types.js").HookVariant,
-      ) as VariantJson)
-    : null;
+  return variant ? withDiagnosticFeedbackHookEvents(variant) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -234,7 +171,7 @@ function resolveChain(vendor: Vendor, nativeEvent: string): ResolvedHandler[] {
   const entry = variant.events[nativeEvent];
   if (!entry) return [];
 
-  const entries: HookEntry[] = Array.isArray(entry) ? entry : [entry];
+  const entries = Array.isArray(entry) ? entry : [entry];
   const chain: ResolvedHandler[] = [];
 
   for (const e of entries) {

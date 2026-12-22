@@ -55,6 +55,8 @@ import { join } from "node:path";
 import { isStandaloneHookScript } from "../../constants/standalone-hooks.js";
 import { shellQuote } from "../../platform/hooks-composer/hook-command.js";
 import { standaloneHookSources } from "../../platform/hooks-composer/standalone-wrapper.js";
+import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
+import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
 import { clearNonDirectory } from "../../utils/fs-utils.js";
 import { readJsonMergeBaseOrWarn } from "../../utils/merge-read.js";
@@ -86,7 +88,6 @@ import { safeWriteFile, safeWriteJson } from "../../utils/safe-write.js";
  * `showFeedbackSurvey`. All other keys are user/agy-owned and preserved as-is.
  */
 const AGY_HOME_DIR = ".gemini/antigravity-cli";
-const ANTIGRAVITY_VARIANT = ".agents/hooks/variants/antigravity.json";
 // agy's customization directory in the workspace is `.agents/`; hooks.json
 // sits at its root and is auto-loaded.
 const PROJECT_HOOKS_JSON = join(".agents", "hooks.json");
@@ -94,12 +95,6 @@ const PROJECT_CORE_HOOKS = join(".agents", "hooks", "core");
 // Lifecycle events take handler arrays directly; tool events wrap handlers in
 // `{ matcher, hooks: [...] }`.
 const TOOL_EVENTS = new Set(["PreToolUse", "PostToolUse"]);
-
-interface HookRef {
-  hook: string;
-  matcher?: string;
-  timeout: number;
-}
 
 /** Characters that need quoting on a cmd.exe command line. */
 const WINDOWS_UNSAFE = /[\s"&|<>^()]/;
@@ -165,11 +160,6 @@ process.exit(result.status ?? 1);
 `;
 }
 
-interface AntigravityVariant {
-  events: Record<string, HookRef | HookRef[]>;
-  statusLine?: { hook: string };
-}
-
 interface AgySettings {
   // biome-ignore lint/suspicious/noExplicitAny: settings.json schema is dynamic
   [key: string]: any;
@@ -203,34 +193,6 @@ function copyCoreHooks(
     if (existsSync(join(src, script))) {
       safeWriteFile(join(hooksDir, script), content);
     }
-  }
-}
-
-function readAntigravityVariant(sourceDir: string): AntigravityVariant {
-  const path = join(sourceDir, ANTIGRAVITY_VARIANT);
-  try {
-    return JSON.parse(readFileSync(path, "utf-8")) as AntigravityVariant;
-  } catch {
-    return {
-      events: {
-        PreInvocation: [
-          { hook: "keyword-detector.ts", timeout: 5 },
-          { hook: "state-boundary.ts", timeout: 5 },
-          { hook: "skill-injector.ts", timeout: 3 },
-        ],
-        PreToolUse: [
-          { hook: "scm-guard.ts", matcher: "run_command", timeout: 26 },
-          {
-            hook: "code-intelligence-guard.ts",
-            matcher: "run_command",
-            timeout: 5,
-          },
-          { hook: "test-filter.ts", matcher: "run_command", timeout: 5 },
-        ],
-        Stop: { hook: "persistent-mode.ts", timeout: 5 },
-      },
-      statusLine: { hook: "hud.ts" },
-    };
   }
 }
 
@@ -305,7 +267,7 @@ function agyHookCommand(script: string, wrapperDir: string | null): string {
  */
 function buildAgyHooksDoc(
   wrapperDir: string | null,
-  variant: AntigravityVariant,
+  variant: HookVariant,
 ): AgyHooksDoc {
   const doc: AgyHooksDoc = {};
   for (const [eventName, rawConfig] of Object.entries(variant.events)) {
@@ -357,7 +319,7 @@ export function refreshProjectAgyHooks(
 
   const next = mergeAgyHooksDoc(
     existing,
-    buildAgyHooksDoc(null, readAntigravityVariant(projectRoot)),
+    buildAgyHooksDoc(null, HOOK_VARIANTS.antigravity),
   );
   if (JSON.stringify(next) === JSON.stringify(existing)) return undefined;
   if (!dryRun) safeWriteJson(hooksJsonPath, next);
@@ -418,7 +380,7 @@ export function installAntigravityHud(
   // through the CLI without editing the source core definitions.
   copyCoreHooks(sourceDir, hooksDir, globalHome);
 
-  const variant = readAntigravityVariant(sourceDir);
+  const variant = HOOK_VARIANTS.antigravity;
   const statusLineHook = variant.statusLine?.hook ?? "hud.ts";
 
   // Project hooks.json — agy auto-loads it from the workspace `.agents/` root.

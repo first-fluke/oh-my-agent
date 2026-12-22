@@ -81,9 +81,4 @@ export interface HookVariant {
   statusLineKey?: string;
   // biome-ignore lint/suspicious/noExplicitAny: extra settings vary by vendor
   extra?: Record<string, any>;
-  featureFlags?: {
-    file: string;
-    section: string;
-    flags: Record<string, boolean>;
-  };
 }

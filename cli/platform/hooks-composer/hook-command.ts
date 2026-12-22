@@ -132,10 +132,6 @@ export function buildCodexWindowsHookCmd(
   return matcher ? `${command} --matcher ${quote(matcher)}` : command;
 }
 
-export function deriveHookName(script: string): string {
-  return script.replace(/\.[^.]+$/, "");
-}
-
 /**
  * Union the per-handler matchers of one event into the single matcher the
  * settings entry carries. Handlers are chained behind one `oma hook run`
