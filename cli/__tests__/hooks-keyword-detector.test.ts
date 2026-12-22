@@ -17,7 +17,7 @@ vi.mock("node:fs", () => ({
   writeFileSync: vi.fn(),
   unlinkSync: vi.fn(),
   readdirSync: vi.fn(),
-  // state-marker.ts (reached via keyword-detector L1 activation) performs an
+  // state-core.ts (reached via keyword-detector L1 activation) performs an
   // atomic write that fsyncs the file and parent dir. Without these the
   // activation throws and fail-opens, logging "L1 session activation failed".
   openSync: vi.fn(() => 0),
@@ -45,8 +45,6 @@ const {
   DEACTIVATION_PHRASES,
   detectExtensions,
   resolveAgentFromExtensions,
-  // Guard 1
-  isGenuineUserPrompt,
   // Guard: relayed inter-agent messages
   isRelayedAgentMessage,
   // Task 3 — CLI invocation guard
@@ -1288,56 +1286,6 @@ describe("keyword-detector", () => {
     );
   });
 
-  // ── Guard 1: UserPromptSubmit-only trigger ────────────────────
-
-  describe("isGenuineUserPrompt", () => {
-    it("should allow UserPromptSubmit events", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "UserPromptSubmit" })).toBe(
-        true,
-      );
-    });
-
-    it("should allow Cursor beforeSubmitPrompt events", () => {
-      expect(
-        isGenuineUserPrompt({ hook_event_name: "beforeSubmitPrompt" }),
-      ).toBe(true);
-    });
-
-    it("should allow Antigravity PreInvocation events", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "PreInvocation" })).toBe(
-        true,
-      );
-    });
-
-    it("should reject unknown event types (agent-generated responses)", () => {
-      expect(isGenuineUserPrompt({ hook_event_name: "AfterAgent" })).toBe(
-        false,
-      );
-      expect(isGenuineUserPrompt({ hook_event_name: "PostToolUse" })).toBe(
-        false,
-      );
-      expect(isGenuineUserPrompt({ hook_event_name: "AgentResponse" })).toBe(
-        false,
-      );
-    });
-
-    it("should allow prompts with no event field (backward compat)", () => {
-      // Vendors that don't send hook_event_name should still be processed
-      expect(isGenuineUserPrompt({ prompt: "ultrawork this task" })).toBe(true);
-    });
-
-    it("ultrawork loop regression: agent response with AfterAgent event must not trigger", () => {
-      // Simulates the live ultrawork loop: agent response replayed as a new prompt
-      // with an event type that is NOT UserPromptSubmit
-      const agentResponsePayload = {
-        hook_event_name: "AfterAgent",
-        prompt:
-          "I will now start ultrawork. Phase 1: reading the ultrawork workflow...",
-      };
-      expect(isGenuineUserPrompt(agentResponsePayload)).toBe(false);
-    });
-  });
-
   // ── Guard 2: Code-block keyword skip ─────────────────────────
   // stripCodeBlocks is already tested above. These tests verify the composite
   // behavior — keywords inside code blocks must NOT survive stripping.
@@ -1371,23 +1319,6 @@ describe("keyword-detector", () => {
   // ── Regression: ultrawork loop scenario ──────────────────────
 
   describe("ultrawork loop regression (R17)", () => {
-    it("agent response containing 'ultrawork' with AfterAgent event must not retrigger", () => {
-      // This simulates the exact scenario observed in production:
-      // The agent's response text includes the word "ultrawork" (e.g. while executing
-      // the ultrawork workflow steps), and the harness replays it as a new hook input.
-      // Guard 1 (isGenuineUserPrompt) must reject this.
-      const agentReplayInput = {
-        hook_event_name: "AfterAgent",
-        prompt: [
-          "Starting ultrawork Phase 1.",
-          "Reading .agents/workflows/ultrawork.md...",
-          "ultrawork workflow requires 5 phases.",
-        ].join("\n"),
-        sessionId: "sess-regression-001",
-      };
-      expect(isGenuineUserPrompt(agentReplayInput)).toBe(false);
-    });
-
     it("ultrawork keyword inside triple-backtick does not survive stripping", () => {
       // Guard 2: agent writes ultrawork in a code block while narrating steps
       const agentCodeOutput =

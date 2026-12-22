@@ -9,7 +9,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { run } from "../../.agents/hooks/core/persistent-mode.ts";
 import {
@@ -22,7 +22,6 @@ import {
   setActiveSession,
 } from "../../.agents/hooks/core/state-core.ts";
 import type { ModeState } from "../../.agents/hooks/core/types.ts";
-import { installHooks } from "../platform/skills-installer/ssot-install.js";
 
 vi.mock("node:child_process", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:child_process")>();
@@ -32,7 +31,7 @@ vi.mock("node:fs", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs")>();
   return { ...actual, appendFileSync: vi.fn(actual.appendFileSync) };
 });
-const { execFileSync, spawn } = await import("node:child_process");
+const { spawn } = await import("node:child_process");
 
 /** A stop-gate child that prints `stdout` and exits with `code`. */
 function gateChild(code: number, stdout = "") {
@@ -149,21 +148,11 @@ describe("persistent stop event lifecycle", () => {
     expect(spawn).not.toHaveBeenCalled();
   });
 
-  it("uses the same lifecycle when workflow done arrives through standalone stdin", () => {
+  it("writes the session summary when the workflow is done", async () => {
     mode();
-    installHooks(resolve(import.meta.dirname, "../.."), projectDir);
-    execFileSync(
-      "bun",
-      [join(projectDir, ".agents", "hooks", "core", "persistent-mode.ts")],
-      {
-        input: JSON.stringify({
-          sessionId: vendorSid,
-          prompt_response: "workflow done",
-        }),
-        env: { ...process.env, CLAUDE_PROJECT_DIR: projectDir },
-        cwd: projectDir,
-        timeout: 10_000,
-      },
+    await run(
+      { kind: "stop", cwd: projectDir, responseText: "workflow done" },
+      context(),
     );
     expect(
       readEvents(projectDir, omaSid).find(
@@ -171,7 +160,6 @@ describe("persistent stop event lifecycle", () => {
       )?.payload,
     ).toMatchObject({ status: "completed", reason: "workflow_done" });
     expect(readIndex(projectDir).active).toEqual({ other: "oma-other" });
-    expect(existsSync(join(projectDir, "cli"))).toBe(false);
     const summary = join(
       projectDir,
       ".agents",

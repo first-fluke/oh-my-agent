@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Stop Hook (Persistent Mode)
  *
@@ -6,11 +5,6 @@
  *
  * Prevents the agent from stopping while a long-running workflow
  * (ultrawork, work, oma-mode) is active.
- *
- * stdin : JSON  — { sessionId|session_id, hook_event_name?, ... }
- * stdout: JSON  — { decision: "block", reason } | {}
- * exit 0 = allow stop
- * exit 2 = block stop
  */
 
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
@@ -24,32 +18,22 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import {
-  agyConversationId,
-  isAgyNonBlockingStopReason,
-  readAgyResponse,
-} from "./agy-input.ts";
-import {
   captureCodeFingerprint,
   sameCodeFingerprint,
 } from "./code-fingerprint.ts";
 import { UNKNOWN_SESSION_ID } from "./constants.ts";
-import { makeBlockOutput } from "./hook-output.ts";
 import {
   DEACTIVATION_PHRASES,
   normalizeForMatching,
   stripSystemEchoes,
 } from "./keyword-detector.ts";
-// triggers.json is imported statically: bundler inlines it into the oma binary;
-// standalone bun runs resolve the sibling file (pi / direct run).
 import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type {
   HandlerCtx,
   HandlerResult,
   HookInput,
   ModeState,
-  Vendor,
 } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const MAX_REINFORCEMENTS = 5;
 const STALE_HOURS = 2;
@@ -465,17 +449,6 @@ function loadPersistentWorkflows(): string[] {
   }
 }
 
-// ── Vendor Detection ──────────────────────────────────────────
-
-function getSessionId(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    UNKNOWN_SESSION_ID
-  );
-}
-
 // ── State ─────────────────────────────────────────────────────
 
 function getStateDir(projectDir: string): string {
@@ -874,69 +847,4 @@ export async function run(
 
   await finishPersistentSessions(projectDir, sessionId, endings);
   return null;
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  const vendor = detectVendorFromInput(input, "stop", import.meta.filename);
-  if (vendor === "antigravity" && isAgyNonBlockingStopReason(input)) {
-    process.exit(0);
-  }
-  const projectDir = getProjectDir(vendor, input);
-  const sessionId = getSessionId(input);
-
-  // Collect response/transcript text for the canonical handler. run() applies
-  // the H4 guard: only commandcode (no prompt-submit event) may deactivate from
-  // a STANDALONE phrase; for pi/antigravity (this standalone path) the text is
-  // assistant narration and is ignored — the genuine user prompt path already
-  // deleted the state on a real "workflow done".
-  const textToCheck = [
-    input.prompt_response,
-    input.response,
-    input.content,
-    input.message,
-    input.transcript,
-    vendor === "antigravity"
-      ? readAgyResponse(input.transcriptPath)
-      : undefined,
-  ]
-    .filter((v): v is string => typeof v === "string")
-    .join(" ");
-
-  // Delegate to run() for the block decision — single logic source.
-  const hookInput: HookInput = {
-    kind: "stop",
-    cwd: projectDir,
-    responseText: textToCheck || undefined,
-  };
-  const ctxVal: HandlerCtx = { vendor, cwd: projectDir, sid: sessionId };
-
-  const result = await run(hookInput, ctxVal);
-  if (result && result.type === "block") {
-    writeBlockAndExit(vendor, result.reason);
-  }
-
-  process.exit(0);
-}
-
-export function writeBlockAndExit(vendor: Vendor, reason: string): never {
-  process.stderr.write(reason);
-  process.stdout.write(makeBlockOutput(vendor, reason));
-  // agy gates the stop via the JSON `decision:"continue"` on stdout and treats
-  // a non-zero exit as a failed (fail-open) hook; exit 0 so the decision sticks.
-  // Other vendors block via exit code 2.
-  process.exit(vendor === "antigravity" ? 0 : 2);
-}
-
-if (import.meta.main) {
-  main().catch(() => process.exit(0));
 }

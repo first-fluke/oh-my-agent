@@ -8,10 +8,13 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-
-const repoRoot = join(__dirname, "../..");
-const hooksRoot = join(repoRoot, ".agents", "hooks", "core");
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { extractSessionId, normalizeInput } from "../commands/hook/adapters.js";
+import {
+  HANDLER_REGISTRY,
+  renderHookResult,
+  runConfiguredHookChain,
+} from "../commands/hook/dispatch.js";
 
 type Vendor = "antigravity" | "claude" | "codex" | "cursor" | "grok" | "qwen";
 type CloseReopenVendor = Extract<
@@ -19,26 +22,31 @@ type CloseReopenVendor = Extract<
   "claude" | "codex" | "cursor" | "qwen"
 >;
 
-function runHook(
-  hook: string,
-  input: Record<string, unknown>,
+async function runHook(
+  vendor: Vendor,
+  id: string,
+  payload: Record<string, unknown>,
   env: Record<string, string>,
-): string {
-  return execFileSync("bun", [join(hooksRoot, hook)], {
-    cwd: repoRoot,
-    input: JSON.stringify(input),
-    encoding: "utf-8",
-    // OMA_NO_AGENTMEMORY=1 keeps these L1 hook probes hermetic: state-boundary's
-    // snapshot render calls recallFacts(), which otherwise makes a live HTTP
-    // request to a developer's running AgentMemory daemon (~/.agentmemory/
-    // endpoint.json). Under vitest worker-pool load that async recall
-    // intermittently drops the hook's stdout after the L1 boundary event is
-    // already emitted — the hook exits 0 with no output, surfacing as
-    // `expected '' not to be ''`. These tests verify L1 event recording and
-    // injection shape, not L2/L3 recall, so disabling it is both the correct
-    // isolation boundary and the flake fix.
-    env: { ...process.env, OMA_NO_AGENTMEMORY: "1", ...env },
-  });
+): Promise<string> {
+  // These tests verify L1 events and injection shape, not semantic recall;
+  // a developer's running AgentMemory must not be asked.
+  vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
+  for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
+  const raw = JSON.stringify(payload);
+  const event = String(payload.hook_event_name);
+  const input = normalizeInput(vendor, event, raw);
+  const handler = HANDLER_REGISTRY[id];
+  if (!input || !handler) throw new Error(`no ${id} input for ${vendor}`);
+  const result = await runConfiguredHookChain(
+    [{ id, run: handler, timeoutMs: 5_000 }],
+    input,
+    {
+      vendor,
+      cwd: String(payload.cwd ?? Object.values(env)[0]),
+      sid: extractSessionId(vendor, raw),
+    },
+  );
+  return renderHookResult(result, vendor, "prompt", "UserPromptSubmit").output;
 }
 
 /**
@@ -145,6 +153,7 @@ describe("L1 hook vendor probe", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(projectDir, { recursive: true, force: true });
   });
 
@@ -216,19 +225,29 @@ describe("L1 hook vendor probe", () => {
 
   it.each<Vendor>(["antigravity", "claude", "codex", "cursor", "grok", "qwen"])(
     "%s runs keyword-detector -> state-boundary and records L1 events",
-    (vendor) => {
+    async (vendor) => {
       const { input, env } = makeCase(vendor);
-      const keywordOutput = runHook("keyword-detector.ts", input, env);
+      const keywordOutput = await runHook(
+        vendor,
+        "keyword-detector",
+        input,
+        env,
+      );
       expect(promptEnvelopeShape(vendor, keywordOutput)).toEqual(
         EXPECTED_PROMPT_ENVELOPE[vendor],
       );
 
-      const boundaryOutput = runHook("state-boundary.ts", input, env);
+      const boundaryOutput = await runHook(
+        vendor,
+        "state-boundary",
+        input,
+        env,
+      );
       expect(promptEnvelopeShape(vendor, boundaryOutput)).toEqual(
         EXPECTED_PROMPT_ENVELOPE[vendor],
       );
 
-      const skillOutput = runHook("skill-injector.ts", input, env);
+      const skillOutput = await runHook(vendor, "skill-injector", input, env);
       // skill-injector may print nothing; when it prints, it is a valid envelope.
       expect([null, EXPECTED_PROMPT_ENVELOPE[vendor]]).toContainEqual(
         promptEnvelopeShape(vendor, skillOutput),
@@ -260,7 +279,7 @@ describe("L1 hook vendor probe", () => {
 
   it.each<CloseReopenVendor>(["claude", "codex", "cursor", "qwen"])(
     "%s close-reopen keeps the OMA sid and flushes an L1-only snapshot",
-    (vendor) => {
+    async (vendor) => {
       const caseByVendor = {
         claude: {
           env: { CLAUDE_PROJECT_DIR: projectDir },
@@ -347,13 +366,13 @@ describe("L1 hook vendor probe", () => {
       expect(
         promptEnvelopeShape(
           vendor,
-          runHook("keyword-detector.ts", firstInput, env),
+          await runHook(vendor, "keyword-detector", firstInput, env),
         ),
       ).toEqual(EXPECTED_PROMPT_ENVELOPE[vendor]);
       expect(
         promptEnvelopeShape(
           vendor,
-          runHook("state-boundary.ts", firstInput, env),
+          await runHook(vendor, "state-boundary", firstInput, env),
         ),
       ).toEqual(EXPECTED_PROMPT_ENVELOPE[vendor]);
 
@@ -362,7 +381,12 @@ describe("L1 hook vendor probe", () => {
       expect(sid).toMatch(/^\d{4}-\d{2}-\d{2}_[A-Za-z0-9_-]{16}$/);
       if (!sid) throw new Error("expected active main sid");
 
-      const reopenedOutput = runHook("state-boundary.ts", reopenedInput, env);
+      const reopenedOutput = await runHook(
+        vendor,
+        "state-boundary",
+        reopenedInput,
+        env,
+      );
       expect(promptEnvelopeShape(vendor, reopenedOutput)).toEqual(
         EXPECTED_PROMPT_ENVELOPE[vendor],
       );

@@ -35,23 +35,14 @@
 import { spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { isAbsolute, join, relative, resolve } from "node:path";
-import {
-  agyConversationId,
-  agyProjectDir,
-  isAgyInput,
-  isAgyNonBlockingStopReason,
-} from "./agy-input.ts";
 import { toPosixPath } from "./fs-utils.ts";
-import { makeBlockOutput } from "./hook-output.ts";
-import { atomicWriteJson } from "./state-marker.ts";
+import { atomicWriteJson } from "./state-core.ts";
 import type {
   HandlerCtx,
   HandlerResult,
   HookConfig,
   HookInput,
-  Vendor,
 } from "./types.ts";
-import { getProjectDir } from "./vendor-detect.ts";
 
 // --- Defaults ---
 
@@ -525,94 +516,4 @@ function spawnRefactorAgent(
   } catch {
     // Synchronous spawn failure — fail-open.
   }
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-interface StandaloneInput {
-  hook_event_name?: string;
-  tool_name?: string;
-  tool_input?: Record<string, unknown>;
-  tool_response?: Record<string, unknown>;
-  session_id?: string;
-  sessionId?: string;
-  [key: string]: unknown;
-}
-
-function main() {
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: StandaloneInput = JSON.parse(raw);
-
-  // agy runs core hooks standalone (no `oma hook run` router): its envelope is
-  // camelCase with a nested toolCall (verified against the agy 1.1.13 binary).
-  const toolCall = parsed.toolCall as
-    | { name?: unknown; args?: unknown }
-    | undefined;
-  if (isAgyInput(parsed) || (toolCall && typeof toolCall.name === "string")) {
-    const vendor: Vendor = "antigravity";
-    const projectDir =
-      agyProjectDir(parsed) || ((parsed.cwd as string | undefined) ?? "");
-    const sid = agyConversationId(parsed) ?? undefined;
-    const isPostTool = typeof toolCall?.name === "string";
-    if (!isPostTool && isAgyNonBlockingStopReason(parsed)) {
-      process.exit(0);
-    }
-    const hookInput: HookInput = isPostTool
-      ? {
-          kind: "post_tool",
-          toolName: toolCall?.name as string,
-          toolInput: (toolCall?.args as Record<string, unknown>) ?? {},
-          cwd: projectDir,
-        }
-      : { kind: "stop", cwd: projectDir };
-
-    run(hookInput, { vendor, cwd: projectDir, sid })
-      .then((result) => {
-        // agy PostToolUse contract: print a literal `{}` (recorder is silent).
-        if (isPostTool) console.log("{}");
-        else if (result && result.type === "block") {
-          console.log(makeBlockOutput(vendor, result.reason));
-        }
-        process.exit(0);
-      })
-      .catch(() => {
-        if (isPostTool) console.log("{}");
-        process.exit(0);
-      });
-    return;
-  }
-
-  // Standalone path is vendor-agnostic here; claude covers the common dialect.
-  const vendor: Vendor = "claude";
-  const projectDir = getProjectDir(vendor, parsed);
-  const sid = parsed.session_id ?? parsed.sessionId;
-
-  // Stop payloads carry no tool_name; anything with one is the recorder path.
-  const hookInput: HookInput = parsed.tool_name
-    ? {
-        kind: "post_tool",
-        toolName: parsed.tool_name,
-        toolInput: { ...(parsed.tool_input ?? {}) },
-        toolResponse: parsed.tool_response,
-        cwd: projectDir,
-      }
-    : { kind: "stop", cwd: projectDir };
-
-  run(hookInput, { vendor, cwd: projectDir, sid })
-    .then((result) => {
-      if (result && result.type === "block") {
-        console.log(makeBlockOutput(vendor, result.reason));
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

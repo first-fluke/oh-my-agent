@@ -1,31 +1,16 @@
-#!/usr/bin/env bun
-import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { recallFacts } from "./agentmemory-client.ts";
-import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
 import { evolutionNoticeLines } from "./evolution-notice.ts";
-import { makePromptOutput } from "./hook-output.ts";
 import { writeInjectLog } from "./inject-log.ts";
-import { normalizePromptInput } from "./prompt-input.ts";
+import { getActiveSid, readIndex, setLastSession } from "./state-core.ts";
 import {
   emitEvent,
   type OmaEvent,
   readEvents,
   vendorHomePayload,
 } from "./state-emit.ts";
-import { getActiveSid, readIndex, setLastSession } from "./state-marker.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 import { type MemoryFact, renderStateSnapshot } from "./vendor-renderer.ts";
-
-function getVendorSid(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    "unknown"
-  );
-}
 
 /**
  * Build a recall query for boundary rehydration. The current user prompt is the
@@ -187,48 +172,4 @@ export async function run(
   );
   if (!rendered) return null;
   return { type: "context", additionalContext: rendered };
-}
-
-// ── Standalone entry (direct bun invocation / vendor hook subprocess) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  const vendor = detectVendorFromInput(input, "prompt", import.meta.filename);
-  const projectDir = getProjectDir(vendor, input);
-  const vendorSid = getVendorSid(input);
-  let prompt = normalizePromptInput(input.prompt);
-
-  if (vendor === "antigravity" && !prompt) {
-    const invocationNum = input.invocationNum;
-    if (typeof invocationNum === "number" && invocationNum > 1) process.exit(0);
-    prompt = readAgyPrompt(input.transcriptPath, input.lastUserInput);
-  }
-
-  // Delegate to run() — single logic source.
-  const hookInput: HookInput = {
-    kind: "prompt",
-    prompt,
-    cwd: projectDir,
-  };
-  const ctxVal: HandlerCtx = { vendor, cwd: projectDir, sid: vendorSid };
-
-  const result = await run(hookInput, ctxVal);
-  if (result && result.type === "context") {
-    process.stdout.write(makePromptOutput(vendor, result.additionalContext));
-  }
-}
-
-if (import.meta.main) {
-  main().catch((e) => {
-    const msg = e instanceof Error ? e.message : String(e);
-    process.stderr.write(`[oma] state-boundary failed: ${msg}\n`);
-    process.exit(0);
-  });
 }

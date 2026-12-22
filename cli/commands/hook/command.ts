@@ -237,7 +237,7 @@ export function registerHook(program: Command): void {
     .action(
       runAction(async (options) => {
         const format = parseFormat(options.format as string | undefined);
-        const matrix = runHookProbe({
+        const matrix = await runHookProbe({
           vendors: parseVendors(options.vendor as string | undefined),
           hooksDir: options.hooksDir as string | undefined,
         });

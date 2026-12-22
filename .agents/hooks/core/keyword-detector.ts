@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Prompt Hook (keyword detection)
  *
@@ -6,28 +5,20 @@
  *
  * Detects natural-language keywords in user prompts and injects
  * workflow instructions into the agent's context.
- *
- * stdin : JSON  — { prompt, sessionId|session_id, hook_event_name? }
- * stdout: JSON  — vendor-specific output with additionalContext
- * exit 0 = always (allow)
  */
 
 import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
 import { UNKNOWN_SESSION_ID, VENDORS } from "./constants.ts";
-import { makePromptOutput } from "./hook-output.ts";
-import { isRelayedAgentMessage, normalizePromptInput } from "./prompt-input.ts";
+import { isRelayedAgentMessage } from "./prompt-input.ts";
 // triggers.json is imported statically: the bundler inlines it into the oma
-// binary (bundled `oma hook run` path needs no file on disk), while a standalone
-// bun run resolves the sibling file next to this module (pi / direct run).
+// binary, so `oma hook run` needs no file on disk.
 import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type {
   HandlerCtx,
@@ -35,7 +26,6 @@ import type {
   HookInput,
   ModeState,
 } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 // ── Unicode normalization ─────────────────────────────────────
 
@@ -136,45 +126,10 @@ export function shouldSkipAllWorkflows(text: string): boolean {
   return CLI_INVOCATION_AT_START.test(text);
 }
 
-// ── Guard 1: UserPromptSubmit-only trigger ────────────────────
-// Hook event names that represent genuine user input (not agent responses)
-const VALID_USER_EVENTS = new Set([
-  "UserPromptSubmit",
-  "user_prompt_submit", // Grok
-  "userPromptSubmit", // Kiro
-  "beforeSubmitPrompt", // Cursor
-  "PreInvocation", // Antigravity CLI (agy)
-]);
-
-/**
- * Returns true if the hook input indicates this is a genuine user prompt,
- * not an agent-generated response. Prevents re-trigger loops.
- */
-export function isGenuineUserPrompt(input: Record<string, unknown>): boolean {
-  const event = input.hook_event_name as string | undefined;
-  // If event is explicitly provided, validate it
-  if (event !== undefined) {
-    return VALID_USER_EVENTS.has(event);
-  }
-  // No event field — assume genuine (backward compat with vendors that omit it)
-  return true;
-}
-
 // ── Guard: relayed inter-agent messages ──────────────────────
 // Shared with skill-injector — see prompt-input.ts. Re-exported here so
 // existing imports/tests keep resolving from this module.
 export { isRelayedAgentMessage };
-
-// ── Vendor Detection ──────────────────────────────────────────
-
-function getSessionId(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    UNKNOWN_SESSION_ID
-  );
-}
 
 // ── Config Loading ────────────────────────────────────────────
 
@@ -854,7 +809,7 @@ async function activateL1WorkflowSession(
       { claimActiveSession },
       { createSessionId, emitEvent, readEvents, vendorHomePayload },
     ] = await Promise.all([
-      import("./state-marker.ts"),
+      import("./state-core.ts"),
       import("./state-emit.ts"),
     ]);
     // Session IDs use the canonical YYYY-MM-DD_<16> format from
@@ -1122,15 +1077,10 @@ export function buildWorkflowContext(
 /**
  * Pure decision function — the single logic source for keyword detection.
  *
- * Called in-process by `oma hook run` dispatch (Task 3+) and by the standalone
- * `main()` entry below (pi subprocess path). Both paths share exactly this
- * code; no business logic is duplicated.
- *
  * Returns a `context` HandlerResult when a workflow keyword matches, or
  * `null` when no match / early-exit condition (no stdout side-effect here).
  *
- * NOTE: `ctx.cwd` is expected to be the resolved git-root project directory,
- * as computed by `getProjectDir()` in the standalone path.
+ * NOTE: `ctx.cwd` is expected to be the resolved git-root project directory.
  */
 export async function run(
   input: HookInput,
@@ -1325,48 +1275,4 @@ export async function run(
   }
 
   return { type: "context", additionalContext: contextLines.join("\n") };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  // Guard 1: Only process genuine user prompts — skip agent-generated content
-  if (!isGenuineUserPrompt(input)) process.exit(0);
-
-  const vendor = detectVendorFromInput(input, "prompt", import.meta.filename);
-  const projectDir = getProjectDir(vendor, input);
-  const sessionId = getSessionId(input);
-  let prompt = normalizePromptInput(input.prompt);
-
-  // agy's PreInvocation stdin carries no `prompt` — recover the user request
-  // from the transcript. PreInvocation fires before every model call, so only
-  // act on the first invocation of a turn (invocationNum) to avoid re-running
-  // keyword detection mid-turn.
-  if (vendor === "antigravity" && !prompt) {
-    const invocationNum = input.invocationNum;
-    if (typeof invocationNum === "number" && invocationNum > 1) process.exit(0);
-    prompt = readAgyPrompt(input.transcriptPath, input.lastUserInput);
-  }
-
-  // Build canonical inputs and delegate to run() — single logic source.
-  const hookInput: HookInput = { kind: "prompt", prompt, cwd: projectDir };
-  const ctx: HandlerCtx = { vendor, cwd: projectDir, sid: sessionId };
-
-  const result = await run(hookInput, ctx);
-  if (result && result.type === "context") {
-    process.stdout.write(makePromptOutput(vendor, result.additionalContext));
-  }
-  process.exit(0);
-}
-
-if (import.meta.main) {
-  main().catch(() => process.exit(0));
 }

@@ -27,7 +27,6 @@
 //    no argument to carry a token, so the hatch stays shell-only.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, relative, resolve } from "node:path";
 import {
@@ -40,9 +39,7 @@ import {
   isExcludedSearchScope,
   searchPathRoot,
 } from "./code-intelligence-scope.ts";
-import { makePreToolDenyOutput } from "./hook-output.ts";
-import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
+import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
 
 export const BYPASS_TOKEN = "OMA_CI_ALLOW_NATIVE=1";
 
@@ -496,60 +493,4 @@ export async function run(
       ? `${reason} The bypass covers only paths outside this project or ignored by git; this search reaches project source or a path the guard cannot resolve.`
       : reason,
   };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-interface PreToolUseInput {
-  tool_name: string;
-  tool_input: {
-    command?: string;
-    [key: string]: unknown;
-  };
-  [key: string]: unknown;
-}
-
-function main() {
-  const inputFile = process.env.OMA_HOOK_INPUT_FILE;
-  const raw = inputFile
-    ? readFileSync(inputFile, "utf-8")
-    : readFileSync(0, "utf-8");
-  if (!raw.trim()) process.exit(0);
-
-  const parsed: PreToolUseInput = JSON.parse(raw);
-  const vendor: Vendor = detectVendorFromInput(
-    parsed,
-    "tool",
-    import.meta.filename,
-  );
-  const projectDir = getProjectDir(vendor, parsed);
-  const toolCall = parsed.toolCall as
-    | { name?: string; args?: Record<string, unknown> }
-    | undefined;
-  const toolName =
-    parsed.tool_name ||
-    (typeof toolCall?.name === "string" ? toolCall.name : "");
-  const rawInput =
-    parsed.tool_input ??
-    (toolCall?.args && typeof toolCall.args === "object" ? toolCall.args : {});
-
-  const hookInput: HookInput = {
-    kind: "pre_tool",
-    toolName,
-    toolInput: { ...rawInput },
-    cwd: projectDir,
-  };
-
-  run(hookInput, { vendor, cwd: projectDir })
-    .then((result) => {
-      if (result && result.type === "block") {
-        console.log(makePreToolDenyOutput(vendor, result.reason));
-      }
-      process.exit(0);
-    })
-    .catch(() => process.exit(0));
-}
-
-if (import.meta.main) {
-  main();
 }

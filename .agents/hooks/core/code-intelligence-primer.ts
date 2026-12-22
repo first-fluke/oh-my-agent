@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Code Intelligence Primer Hook (prompt kind)
  *
@@ -20,18 +19,14 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
 import type { CodeIntelligenceProvider } from "./code-intelligence-unavailable.ts";
 import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
-import { makePromptOutput } from "./hook-output.ts";
-import { normalizePromptInput } from "./prompt-input.ts";
 import type {
   HandlerCtx,
   HandlerResult,
   HookConfig,
   HookInput,
 } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const SESSION_TTL_MS = 60 * 60 * 1000;
 
@@ -312,51 +307,4 @@ export async function run(
   if (!claimSession(projectDir, sessionId) && !forced) return null;
 
   return { type: "context", additionalContext: primerContext(provider) };
-}
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-function getSessionId(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    "unknown"
-  );
-}
-
-export async function runStandAlone() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  const vendor = detectVendorFromInput(input, "prompt", import.meta.filename);
-  const projectDir = getProjectDir(vendor, input);
-  const sessionId = getSessionId(input);
-  let prompt = normalizePromptInput(input.prompt);
-
-  // agy's PreInvocation stdin carries no `prompt`; recover it and only act on
-  // the first invocation of a turn.
-  if (vendor === "antigravity" && !prompt) {
-    const invocationNum = input.invocationNum;
-    if (typeof invocationNum === "number" && invocationNum > 1) process.exit(0);
-    prompt = readAgyPrompt(input.transcriptPath, input.lastUserInput);
-  }
-
-  const hookInput: HookInput = { kind: "prompt", prompt, cwd: projectDir };
-  const ctx: HandlerCtx = { vendor, cwd: projectDir, sid: sessionId };
-
-  const result = await run(hookInput, ctx);
-  if (result && result.type === "context") {
-    process.stdout.write(makePromptOutput(vendor, result.additionalContext));
-  }
-  process.exit(0);
-}
-
-if (import.meta.main) {
-  runStandAlone().catch(() => process.exit(0));
 }

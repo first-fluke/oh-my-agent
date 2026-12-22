@@ -16,9 +16,11 @@ import {
 } from "../../.agents/hooks/core/agentmemory-client.js";
 import { currentMemoryAdapter } from "../../.agents/hooks/core/memory-adapter.js";
 import { onBoundary } from "../../.agents/hooks/core/state-boundary.js";
-import { retryObservePath as legacyRetryPath } from "../../.agents/hooks/core/state-core.js";
+import {
+  retryObservePath as legacyRetryPath,
+  setActiveSession,
+} from "../../.agents/hooks/core/state-core.js";
 import { emitEvent as emitHookEvent } from "../../.agents/hooks/core/state-emit.js";
-import { setActiveSession } from "../../.agents/hooks/core/state-marker.js";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
 import { http } from "../io/http.js";
 import { syncProviderMcp } from "../platform/provider-mcp.js";

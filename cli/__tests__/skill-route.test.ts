@@ -26,15 +26,15 @@ import {
   run,
 } from "../../.agents/hooks/core/skill-route.ts";
 import {
+  readIndex,
+  setActiveSession,
+} from "../../.agents/hooks/core/state-core.ts";
+import {
   createSessionId,
   emitEvent,
   type OmaEvent,
   readEvents,
 } from "../../.agents/hooks/core/state-emit.ts";
-import {
-  readIndex,
-  setActiveSession,
-} from "../../.agents/hooks/core/state-marker.ts";
 
 const KNOWN = new Set(["oma-design", "oma-image", "oma-translation"]);
 

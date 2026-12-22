@@ -18,7 +18,6 @@ export const STANDALONE_HOOK_SCRIPTS = {
   "keyword-detector.ts": ["prompt"],
   "skill-injector.ts": ["prompt"],
   "code-intelligence-primer.ts": ["prompt"],
-  "serena-primer.ts": ["prompt"],
   "state-boundary.ts": ["prompt"],
   "scm-guard.ts": ["pre_tool"],
   "code-intelligence-guard.ts": ["pre_tool"],

@@ -1,49 +1,64 @@
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HookVariant } from "../../../platform/hooks-composer/variant-types.js";
 import { eventsPath, readableIndexPath } from "../../../state/events.js";
 import { withQwenHookEvents } from "../../../vendors/qwen/hooks.js";
+import { runHookDispatch } from "../dispatch.js";
 import type { ProbeStatus, VendorProbeResult } from "./types.js";
 import { type ProbeVendor, VENDOR_CASES } from "./vendor-cases.js";
 
-function hookPath(hooksDir: string, hook: string): string {
-  return join(hooksDir, hook);
-}
-
-export function runHook(
-  hooksDir: string,
-  hook: string,
-  input: Record<string, unknown>,
-  env: Record<string, string>,
-  cwd: string,
-): { ok: boolean; stdout: string } {
-  const result = spawnSync("bun", [hookPath(hooksDir, hook)], {
-    cwd,
-    input: JSON.stringify(input),
-    encoding: "utf-8",
-    env: { ...process.env, ...env },
-    timeout: 15000,
-  });
-  return { ok: result.status === 0, stdout: result.stdout ?? "" };
+/** One prompt turn through the same dispatch the installed hooks use. */
+export async function runTurn(
+  vendor: ProbeVendor,
+  events: readonly string[],
+  projectDir: string,
+  vendorSid: string,
+  prompt: string,
+): Promise<string[]> {
+  const { input, env } = VENDOR_CASES[vendor].build(
+    projectDir,
+    vendorSid,
+    prompt,
+  );
+  const outer = Object.keys(env).map((key) => [key, process.env[key]] as const);
+  Object.assign(process.env, env);
+  try {
+    const outputs: string[] = [];
+    for (const nativeEvent of events) {
+      const response = await runHookDispatch({
+        vendor,
+        nativeEvent,
+        rawStdin: JSON.stringify(input),
+        cwd: projectDir,
+        sid: vendorSid,
+      });
+      outputs.push(response.output);
+    }
+    return outputs;
+  } finally {
+    for (const [key, value] of outer) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
 }
 
 export function classifyInjection(
   vendor: ProbeVendor,
   raw: string,
-): { ok: boolean; field: string; context: string | null } {
+): { ok: boolean; field: string } {
   const trimmed = raw.trim();
-  if (!trimmed) return { ok: false, field: "(no output)", context: null };
+  if (!trimmed) return { ok: false, field: "(no output)" };
   if (vendor === "kiro" || vendor === "kimi") {
     // Kiro and Kimi inject context as plain stdout (exit 0 → appended to
     // context), not a JSON envelope — so don't attempt to JSON.parse them.
-    return { ok: true, field: "stdout", context: trimmed };
+    return { ok: true, field: "stdout" };
   }
   let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(trimmed) as Record<string, unknown>;
   } catch {
-    return { ok: false, field: "(invalid json)", context: null };
+    return { ok: false, field: "(invalid json)" };
   }
 
   if (vendor === "antigravity") {
@@ -52,11 +67,9 @@ export function classifyInjection(
     const first = Array.isArray(steps)
       ? (steps[0] as Record<string, unknown> | undefined)
       : undefined;
-    const ctx = first?.ephemeralMessage ?? first?.userMessage;
     return {
-      ok: typeof ctx === "string",
+      ok: typeof (first?.ephemeralMessage ?? first?.userMessage) === "string",
       field: "injectSteps[].ephemeralMessage",
-      context: typeof ctx === "string" ? ctx : null,
     };
   }
 
@@ -65,24 +78,20 @@ export function classifyInjection(
     const hso = parsed.hookSpecificOutput as
       | Record<string, unknown>
       | undefined;
-    const context = hso?.additionalContext;
     const ok =
-      typeof context === "string" &&
+      typeof hso?.additionalContext === "string" &&
       hso?.hookEventName === vendorCase.expectedHookEvent;
     return {
       ok,
       field: "hookSpecificOutput.additionalContext",
-      context: typeof context === "string" ? context : null,
     };
   }
 
   const fields = vendorCase.injectionFields;
   const ok = fields.every((field) => typeof parsed[field] === "string");
-  const context = parsed[fields[0] as string];
   return {
     ok,
     field: fields.join(" + "),
-    context: typeof context === "string" ? context : null,
   };
 }
 

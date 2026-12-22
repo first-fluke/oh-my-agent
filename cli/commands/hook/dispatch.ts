@@ -95,7 +95,6 @@ export const HANDLER_REGISTRY: Readonly<Record<string, RunFn>> = {
   "skill-injector": skillInjector.run,
   "skill-route": skillRoute.run,
   "code-intelligence-primer": codeIntelligencePrimer.run,
-  "serena-primer": codeIntelligencePrimer.run,
   "state-boundary": stateBoundary.run,
   "scm-guard": scmGuard.run,
   "code-intelligence-guard": codeIntelligenceGuard.run,
