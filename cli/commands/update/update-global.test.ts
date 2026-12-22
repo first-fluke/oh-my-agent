@@ -1305,6 +1305,29 @@ describe("update --global: _install.json lifecycle", () => {
     });
   });
 
+  it("skips the download at the current version when the saved bundle is all", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    fs.appendFileSync(
+      path.join(tmpDir, ".agents", "oma-config.yaml"),
+      "preset: all\n",
+    );
+
+    await update({ global: true, ci: true });
+
+    expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
+  });
+
+  it.each([{ force: true }, { preset: "all" }])(
+    "re-applies the current version for %o",
+    async (options) => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+
+      await update({ global: true, ci: true, ...options });
+
+      expect(tarballState.downloadAndExtract).toHaveBeenCalledOnce();
+    },
+  );
+
   it("does not redownload for a state-only migration warning", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
     migrationsState.runMigrations.mockReturnValue([
