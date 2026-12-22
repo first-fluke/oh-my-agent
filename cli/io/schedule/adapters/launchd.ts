@@ -19,6 +19,7 @@ import * as fs from "node:fs";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import { stablePathEntries } from "../../../utils/stable-node.js";
+import { parseCron } from "../cron.js";
 import { persistentScheduleCommand } from "../invocation.js";
 import { getRunsDir } from "../manifest.js";
 import type { ScheduledJobSpec, SchedulerPort } from "../port.js";
@@ -35,111 +36,29 @@ function plistPath(label: string): string {
   return path.join(getLaunchAgentsDir(), `${label}.plist`);
 }
 
-/** Convert a 5-field cron expression to StartCalendarInterval dict(s).
- *
- * StartCalendarInterval keys: Minute Hour Day Month Weekday
- * We expand list-fields and ranges so launchd gets explicit dicts.
- * '*' means "omit the key" (launchd fires on every value).
- *
- * Returns an array of dicts (multiple entries for list/range fields).
+const INTERVAL_KEYS = ["Minute", "Hour", "Day", "Month", "Weekday"] as const;
+const INTERVAL_CAP = 1000;
+
+/**
+ * Convert a 5-field cron expression to StartCalendarInterval dicts: one per
+ * combination of values. A field that matches every value omits its key.
  */
 function cronToStartCalendarInterval(
   cron: string,
 ): Array<Record<string, number>> {
-  const [minuteStr, hourStr, domStr, monthStr, dowStr] = cron
-    .trim()
-    .split(/\s+/) as [string, string, string, string, string];
-
-  function expandField(
-    field: string,
-    min: number,
-    max: number,
-  ): number[] | null {
-    if (field === "*") return null; // omit key
-
-    // Step: */n
-    const stepStar = /^\*\/(\d+)$/.exec(field);
-    if (stepStar) {
-      const step = Number(stepStar[1]);
-      const vals: number[] = [];
-      for (let i = min; i <= max; i += step) vals.push(i);
-      return vals;
-    }
-    // Range: m-n
-    const range = /^(\d+)-(\d+)$/.exec(field);
-    if (range) {
-      const lo = Number(range[1]);
-      const hi = Number(range[2]);
-      const vals: number[] = [];
-      for (let i = lo; i <= hi; i++) vals.push(i);
-      return vals;
-    }
-    // Step on range: m-n/s
-    const rangeStep = /^(\d+)-(\d+)\/(\d+)$/.exec(field);
-    if (rangeStep) {
-      const lo = Number(rangeStep[1]);
-      const hi = Number(rangeStep[2]);
-      const step = Number(rangeStep[3]);
-      const vals: number[] = [];
-      for (let i = lo; i <= hi; i += step) vals.push(i);
-      return vals;
-    }
-    // List: a,b,c
-    if (field.includes(",")) {
-      const vals: number[] = [];
-      for (const part of field.split(",")) {
-        const expanded = expandField(part, min, max);
-        if (expanded) vals.push(...expanded);
-        else {
-          // '*' inside a list is unusual but map to all values
-          for (let i = min; i <= max; i++) vals.push(i);
-        }
-      }
-      return [...new Set(vals)].sort((a, b) => a - b);
-    }
-    // Single number
-    return [Number(field)];
-  }
-
-  const minutes = expandField(minuteStr, 0, 59);
-  const hours = expandField(hourStr, 0, 23);
-  const doms = expandField(domStr, 1, 31);
-  const months = expandField(monthStr, 1, 12);
-  const dows = expandField(dowStr, 0, 7);
-
-  // Build the cross-product of all non-null fields
-  type Combo = Record<string, number>;
-  let combos: Combo[] = [{}];
-
-  function merge(
-    existing: Combo[],
-    key: string,
-    values: number[] | null,
-  ): Combo[] {
-    if (values === null) return existing; // omit this key
-    const result: Combo[] = [];
-    for (const combo of existing) {
-      for (const v of values) {
-        result.push({ ...combo, [key]: v });
-      }
-    }
-    return result;
-  }
-
-  combos = merge(combos, "Minute", minutes);
-  combos = merge(combos, "Hour", hours);
-  combos = merge(combos, "Day", doms);
-  combos = merge(combos, "Month", months);
-  combos = merge(combos, "Weekday", dows);
-
-  const CAP = 1000;
-  if (combos.length > CAP) {
-    throw new Error(
-      `LaunchdAdapter: cron expression "${cron}" expands to ${combos.length} ` +
-        `StartCalendarInterval dicts (limit: ${CAP}). Simplify the expression.`,
+  let combos: Array<Record<string, number>> = [{}];
+  for (const [i, values] of parseCron(cron).entries()) {
+    if (!values) continue;
+    const key = INTERVAL_KEYS[i] as string;
+    if (combos.length * values.length > INTERVAL_CAP)
+      throw new Error(
+        `LaunchdAdapter: cron expression "${cron}" expands to more than ` +
+          `${INTERVAL_CAP} StartCalendarInterval dicts. Simplify the expression.`,
+      );
+    combos = combos.flatMap((combo) =>
+      values.map((value) => ({ ...combo, [key]: value })),
     );
   }
-
   return combos;
 }
 
@@ -250,6 +169,8 @@ function getCurrentUid(): string {
 // ---------------------------------------------------------------------------
 
 export class LaunchdAdapter implements SchedulerPort {
+  readonly name = "launchd";
+
   async isAvailable(): Promise<boolean> {
     return process.platform === "darwin";
   }

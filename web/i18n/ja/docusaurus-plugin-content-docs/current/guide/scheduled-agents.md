@@ -372,7 +372,7 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 
 Windows では `schtasks` を使ってジョブを登録します。Task Scheduler の登録内容は読み戻せないため、`schedule list` は登録済みのすべてのジョブを `stale` と報告し、`schedule sync`（`oma update` でも実行されます）はそれらをすべて再登録します。Windows では `stale` は想定どおりの状態です。`missing-in-os` と `orphan-in-os` は引き続きドリフトを示します。
 
-`schtasks` はすべての cron 形式を表現できるわけではありません。対応する形式は `*/N * * * *`（N 分ごと）、`M * * * *`（:M 分に毎時）、`M H * * *`（毎日）、`M H * * D`（毎週。`D` は単一の日、`1-5` のような範囲、`1,3,5` のようなカンマ区切りのリスト）、`M H D * *`（毎月）です。その他の式（たとえば分フィールドのカンマ区切りリスト）は、Windows の `schedule create` 実行時に拒否されます。
+`schtasks` はすべての cron 形式を表現できるわけではありません。対応する形式は `*/N * * * *`（N 分ごと）、`M * * * *`（:M 分に毎時）、`M */N * * *`（N 時間ごと。N は 24 の約数）、`M H * * *`（毎日）、`M H */N * *`（N 日ごと）、`M H * * D`（毎週。`D` は単一の日、`1-5` のような範囲、`1,3,5` のようなカンマ区切りのリスト）、`M H D * *`（毎月）です。その他の式（たとえば分フィールドのカンマ区切りリスト）は、Windows の `schedule create` 実行時に拒否されます。
 
 `--every` が対応する形式を生成するのは、60 を割り切る分単位の間隔（例：`--every 5m` や `--every 30m`）だけです。時間単位や日単位の間隔（`--every 2h`、`--every "every 6 hours"`、`--every 1d`）や、`--cron "0 */4 * * *"` のような時間のステップは `0 */N * * *` または `0 0 */N * *` を生成し、Task Scheduler は `schedule create` の時点でこれを拒否します。Windows では、`--cron "0 9 * * 1-5"` のように固定の時刻を使ってください。
 

@@ -372,7 +372,7 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 
 在 Windows 上，oma 使用 `schtasks` 注册任务。Task Scheduler 的注册项无法回读，因此 `schedule list` 会把每个已注册任务报告为 `stale`，`schedule sync`（`oma update` 也会运行它）会重新注册所有任务。在 Windows 上，`stale` 属于预期状态；`missing-in-os` 和 `orphan-in-os` 仍表示存在漂移。
 
-请注意，`schtasks` 无法表达每一种 cron 形状。支持的形状是：`*/N * * * *`（每 N 分钟）、`M * * * *`（每小时的第 M 分钟）、`M H * * *`（每天）、`M H * * D`（每周；`D` 可以是单日、`1-5` 这样的范围，或 `1,3,5` 这样的逗号列表），以及 `M H D * *`（每月）。其他表达式（例如分钟字段中的逗号列表）会在 Windows 上运行 `schedule create` 时被拒绝。
+请注意，`schtasks` 无法表达每一种 cron 形状。支持的形状是：`*/N * * * *`（每 N 分钟）、`M * * * *`（每小时的第 M 分钟）、`M */N * * *`（每 N 小时；N 能整除 24）、`M H * * *`（每天）、`M H */N * *`（每 N 天）、`M H * * D`（每周；`D` 可以是单日、`1-5` 这样的范围，或 `1,3,5` 这样的逗号列表），以及 `M H D * *`（每月）。其他表达式（例如分钟字段中的逗号列表）会在 Windows 上运行 `schedule create` 时被拒绝。
 
 只有能整除 60 的分钟间隔（例如 `--every 5m` 或 `--every 30m`），`--every` 才会生成受支持的形状。小时和天的间隔（`--every 2h`、`--every "every 6 hours"`、`--every 1d`）以及 `--cron "0 */4 * * *"` 这样的小时步长会生成 `0 */N * * *` 或 `0 0 */N * *`，Task Scheduler 会在 `schedule create` 时拒绝它们。在 Windows 上，请改用固定时间，例如 `--cron "0 9 * * 1-5"`。
 

@@ -13,6 +13,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { type Command, Option } from "commander";
 import { isOrcaSession } from "../../io/runtime-dispatch/detect.js";
+import { parseCron } from "../../io/schedule/cron.js";
 import { resolveScheduleInvocation } from "../../io/schedule/invocation.js";
 import {
   findStaleLabels,
@@ -37,7 +38,6 @@ import {
   readManifest,
   removeJob,
   updateJob,
-  validateCronExpression,
 } from "./manifest.js";
 import {
   expectedScheduleCommand,
@@ -159,7 +159,7 @@ async function scheduleAdd(
   } else {
     // options.cron is defined here (narrowed above)
     cronExpr = options.cron as string;
-    validateCronExpression(cronExpr);
+    parseCron(cronExpr);
   }
 
   const maxAgeDays = options.maxAgeDays ? Number(options.maxAgeDays) : 0;
@@ -217,7 +217,7 @@ async function scheduleAdd(
     capturedEnvRef,
     createdAt: new Date().toISOString(),
     lastFiredAt: null,
-    osBackend: await getAdapterName(port),
+    osBackend: port.name,
     osJobLabel,
   };
 
@@ -244,7 +244,7 @@ async function scheduleBuiltinEvolutionAdd(
   workspaceArg: string,
   options: { cron: string },
 ): Promise<void> {
-  validateCronExpression(options.cron);
+  parseCron(options.cron);
   const workspace = path.resolve(workspaceArg);
   const existing = readManifest().jobs.find(
     (job) => job.builtin === "harness-evolution" && job.workspace === workspace,
@@ -263,7 +263,7 @@ async function scheduleBuiltinEvolutionAdd(
     });
     updateJob(existing.id, {
       cron: options.cron,
-      osBackend: await getAdapterName(port),
+      osBackend: port.name,
     });
     console.log(
       JSON.stringify({ id: existing.id, existing: true, repaired: true }),
@@ -287,7 +287,7 @@ async function scheduleBuiltinEvolutionAdd(
     capturedEnvRef: null,
     createdAt: new Date().toISOString(),
     lastFiredAt: null,
-    osBackend: await getAdapterName(port),
+    osBackend: port.name,
     osJobLabel: `dev.oma.${id}`,
     builtin: "harness-evolution" as const,
   };
@@ -300,18 +300,6 @@ async function scheduleBuiltinEvolutionAdd(
   });
   addJob(job);
   console.log(JSON.stringify({ id, existing: false }));
-}
-
-/** Derive a human-readable adapter name for the manifest osBackend field. */
-async function getAdapterName(
-  port: Awaited<ReturnType<typeof selectAdapter>>,
-): Promise<string> {
-  const name = port.constructor.name;
-  if (name.includes("Launchd")) return "launchd";
-  if (name.includes("Systemd")) return "systemd";
-  if (name.includes("Crontab")) return "crontab";
-  if (name.includes("Schtasks")) return "schtasks";
-  return "unknown";
 }
 
 // ---------------------------------------------------------------------------
@@ -374,7 +362,8 @@ async function scheduleList(options: {
     workspace: job.workspace,
     recurring: job.recurring,
     lastFiredAt: job.lastFiredAt,
-    osBackend: job.osBackend,
+    // Published versions up to 27.10.0 stored "unknown".
+    osBackend: job.osBackend === "unknown" && port ? port.name : job.osBackend,
     drift: !osLabelSet.has(job.osJobLabel)
       ? ("missing-in-os" as DriftState)
       : staleLabels.has(job.osJobLabel)

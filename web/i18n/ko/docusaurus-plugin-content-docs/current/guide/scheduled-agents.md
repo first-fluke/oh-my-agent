@@ -372,7 +372,7 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 
 Windows에서는 oma가 `schtasks`로 작업을 등록합니다. 작업 스케줄러 등록은 다시 읽어 올 수 없으므로 `schedule list`는 등록된 모든 작업을 `stale`로 보고하고, `schedule sync`(`oma update`도 실행함)가 이를 전부 다시 등록합니다. Windows에서는 `stale`이 예상된 상태이며, `missing-in-os`와 `orphan-in-os`는 여전히 드리프트를 뜻합니다.
 
-다만 `schtasks`는 모든 cron 형태를 표현하지 못합니다. 지원하는 형태는 `*/N * * * *`(N분마다), `M * * * *`(매시 M분), `M H * * *`(매일), `M H * * D`(매주. `D`는 요일 하나, `1-5` 같은 범위, `1,3,5` 같은 쉼표 목록 가능), `M H D * *`(매월)입니다. 그 밖의 표현식(예: 분 필드의 쉼표 목록)은 Windows에서 `schedule create` 시점에 거부합니다.
+다만 `schtasks`는 모든 cron 형태를 표현하지 못합니다. 지원하는 형태는 `*/N * * * *`(N분마다), `M * * * *`(매시 M분), `M */N * * *`(N시간마다. N은 24의 약수), `M H * * *`(매일), `M H */N * *`(N일마다), `M H * * D`(매주. `D`는 요일 하나, `1-5` 같은 범위, `1,3,5` 같은 쉼표 목록 가능), `M H D * *`(매월)입니다. 그 밖의 표현식(예: 분 필드의 쉼표 목록)은 Windows에서 `schedule create` 시점에 거부합니다.
 
 `--every`는 60을 나누는 분 간격(예: `--every 5m`, `--every 30m`)일 때만 지원되는 형태를 만듭니다. 시간·일 간격(`--every 2h`, `--every "every 6 hours"`, `--every 1d`)과 `--cron "0 */4 * * *"` 같은 시간 단계는 `0 */N * * *` 또는 `0 0 */N * *`를 만들며, 작업 스케줄러는 `schedule create` 시점에 이를 거부합니다. Windows에서는 `--cron "0 9 * * 1-5"`처럼 고정 시각을 쓰세요.
 

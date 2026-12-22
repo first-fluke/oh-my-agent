@@ -113,7 +113,8 @@ jobs:
       # Windows:
       #   - AgentMemory service generator (Task Scheduler XML + schtasks)
       #   - oma schedule SchtasksAdapter (cron -> schtasks /Create flags,
-      #     `where oma` resolution, win32 path handling)
+      #     `where oma` resolution, win32 path handling; native.test registers
+      #     and deletes a real task per schedule shape)
       #   - schedule selectAdapter win32 -> Schtasks routing
       #   - test-filter hook win32 guard (never wrap commands in the Bash-only
       #     pipefail pipeline on Windows hosts, #618)
@@ -148,7 +149,8 @@ jobs:
           platform/workflow-dependencies.test io/serena-daemon.test
           io/serena-daemon/registry-write.test io/self-update.test
           io/backup.test utils/safe-write.test
-          schedule/persistence.test utils/persistent-path.test
+          schedule/persistence.test schedule/adapters/native.test
+          utils/persistent-path.test
           link/__tests__/link-persistence.test
           __tests__/scm-guard-candidate.test.ts
 

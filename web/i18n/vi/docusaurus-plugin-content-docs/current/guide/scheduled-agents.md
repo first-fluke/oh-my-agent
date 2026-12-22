@@ -370,7 +370,7 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 
 Trên Windows, oma dùng `schtasks` để đăng ký job. Không thể đọc ngược registration của Task Scheduler, nên `schedule list` báo mọi job đã đăng ký là `stale`, và `schedule sync` (cũng được `oma update` chạy) đăng ký lại tất cả. Trên Windows, hãy coi `stale` là bình thường; `missing-in-os` và `orphan-in-os` vẫn cho biết có drift.
 
-Lưu ý rằng `schtasks` không biểu diễn được mọi cron shape. Các shape được hỗ trợ là: `*/N * * * *` (mỗi N phút), `M * * * *` (mỗi giờ tại :M), `M H * * *` (hằng ngày), `M H * * D` (hằng tuần; `D` có thể là một ngày, range như `1-5` hoặc comma list như `1,3,5`) và `M H D * *` (hằng tháng). Expression khác (ví dụ comma list ở minute field) bị từ chối lúc `schedule create` trên Windows.
+Lưu ý rằng `schtasks` không biểu diễn được mọi cron shape. Các shape được hỗ trợ là: `*/N * * * *` (mỗi N phút), `M * * * *` (mỗi giờ tại :M), `M */N * * *` (mỗi N giờ; N là ước của 24), `M H * * *` (hằng ngày), `M H */N * *` (mỗi N ngày), `M H * * D` (hằng tuần; `D` có thể là một ngày, range như `1-5` hoặc comma list như `1,3,5`) và `M H D * *` (hằng tháng). Expression khác (ví dụ comma list ở minute field) bị từ chối lúc `schedule create` trên Windows.
 
 `--every` chỉ tạo ra shape được hỗ trợ với interval phút chia hết 60 (ví dụ `--every 5m` hoặc `--every 30m`). Interval giờ và ngày (`--every 2h`, `--every "every 6 hours"`, `--every 1d`) cùng bước giờ như `--cron "0 */4 * * *"` tạo ra `0 */N * * *` hoặc `0 0 */N * *`, bị Task Scheduler từ chối lúc `schedule create`. Trên Windows, hãy dùng thời điểm cố định, ví dụ `--cron "0 9 * * 1-5"`.
 

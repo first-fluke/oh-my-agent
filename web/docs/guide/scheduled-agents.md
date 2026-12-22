@@ -372,7 +372,7 @@ oma schedule list --json | jq -r '.jobs[] | select(.projectLabel == "my-project"
 
 On Windows, oma uses `schtasks` to register jobs. Task Scheduler registrations cannot be read back, so `schedule list` reports every registered job as `stale`, and `schedule sync` (also run by `oma update`) re-registers all of them. On Windows, treat `stale` as expected; `missing-in-os` and `orphan-in-os` still indicate drift.
 
-Note that `schtasks` cannot express every cron shape. Supported shapes are: `*/N * * * *` (every N minutes), `M * * * *` (hourly at :M), `M H * * *` (daily), `M H * * D` (weekly; `D` may be a single day, a range like `1-5`, or a comma list like `1,3,5`), and `M H D * *` (monthly). Other expressions (e.g. a comma list in the minute field) are rejected at `schedule create` time on Windows.
+Note that `schtasks` cannot express every cron shape. Supported shapes are: `*/N * * * *` (every N minutes), `M * * * *` (hourly at :M), `M */N * * *` (every N hours; N divides 24), `M H * * *` (daily), `M H */N * *` (every N days), `M H * * D` (weekly; `D` may be a single day, a range like `1-5`, or a comma list like `1,3,5`), and `M H D * *` (monthly). Other expressions (e.g. a comma list in the minute field) are rejected at `schedule create` time on Windows.
 
 `--every` produces a supported shape only for minute intervals that divide 60 (for example `--every 5m` or `--every 30m`). Hour and day intervals (`--every 2h`, `--every "every 6 hours"`, `--every 1d`) and hour steps such as `--cron "0 */4 * * *"` produce `0 */N * * *` or `0 0 */N * *`, which Task Scheduler rejects at `schedule create`. On Windows, use a fixed time instead, for example `--cron "0 9 * * 1-5"`.
 
