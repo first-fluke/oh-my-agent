@@ -75,7 +75,6 @@ function job(
     cron: "0 9 * * *",
     agentId: "fixture",
     prompt: "fixture",
-    promptPath: null,
     vendor: null,
     projectLabel: "fixture",
     recurring: true,

@@ -117,7 +117,6 @@ const lockState = vi.hoisted(() => ({
 const serenaState = vi.hoisted(() => ({
   ensureSerenaProject: vi.fn(() => ({
     configured: "unchanged",
-    registered: false,
     maxAnswerChars: false,
     trustedProjects: { changed: false, status: "trusted-by-oma" },
   })),

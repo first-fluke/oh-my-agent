@@ -6,7 +6,6 @@
  * - recurring:false (--once) self-remove after successful run
  * - LOUD-FAIL on auth-expiry: exit!=0 + stderr "re-auth required: <vendor>"
  * - Missing job: exit!=0 + stderr message
- * - promptPath usage: spawns with @<path>
  */
 
 import * as path from "node:path";
@@ -64,7 +63,7 @@ const mockGetEnvFilePath = vi.hoisted(() =>
   vi.fn((id: string) => `/fake/home/.oma/schedule/env/${id}`),
 );
 
-vi.mock("./manifest.js", () => ({
+vi.mock("../../io/schedule/manifest.js", () => ({
   getJobById: mockGetJobById,
   updateJob: mockUpdateJob,
   removeJob: mockRemoveJob,
@@ -75,7 +74,7 @@ vi.mock("./manifest.js", () => ({
 
 // Mock port / selectAdapter — we control OS adapter
 const mockPortRemove = vi.hoisted(() => vi.fn());
-vi.mock("./port.js", () => ({
+vi.mock("../../io/schedule/port.js", () => ({
   selectAdapter: vi.fn(async () => ({
     remove: mockPortRemove,
     upsert: vi.fn(),
@@ -96,7 +95,6 @@ function makeSampleJob(overrides?: Record<string, unknown>) {
     cron: "0 9 * * *",
     agentId: "qa-reviewer",
     prompt: "Run a review",
-    promptPath: null,
     vendor: "codex",
     workspace: "/projects/my-app",
     projectLabel: "my-app",
@@ -291,23 +289,6 @@ describe("schedule/runner.ts — runScheduledJob", () => {
 
       expect(mockRemoveJob).not.toHaveBeenCalled();
       expect(mockPortRemove).not.toHaveBeenCalled();
-    });
-
-    it("uses @promptPath when job has a promptPath", async () => {
-      const promptPath = "/abs/path/my-prompt.md";
-      mockGetJobById.mockReturnValue(
-        makeSampleJob({ prompt: null, promptPath }),
-      );
-
-      await runScheduledJob(JOB_ID);
-
-      const callArgs = mockSpawnSync.mock.calls[0] as [
-        string,
-        string[],
-        object,
-      ];
-      const spawnArgv = callArgs[1];
-      expect(spawnArgv[3]).toBe(`@${promptPath}`);
     });
 
     it("does not pass -m flag when vendor is null", async () => {

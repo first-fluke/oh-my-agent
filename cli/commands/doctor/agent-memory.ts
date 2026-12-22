@@ -1,5 +1,7 @@
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { controlAgentMemoryDaemon } from "../../io/agentmemory/daemon.js";
+import { getAgentMemoryServicePresence } from "../../platform/agentmemory-service.js";
 import { retryObservePath } from "../../state/events.js";
 import {
   parseMemoryRetryLine,
@@ -11,10 +13,6 @@ import type {
   MemoryServicePresence,
 } from "../../types/memory.js";
 import { findExecutable } from "../../utils/find-executable.js";
-import {
-  controlAgentMemoryDaemon,
-  getAgentMemoryServicePresence,
-} from "../memory/command.js";
 import type {
   AgentMemoryBinaryCheck,
   AgentMemoryDaemonCheck,

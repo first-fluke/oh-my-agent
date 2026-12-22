@@ -43,9 +43,9 @@ const FLOW_DISALLOWED_UI = new Set(["@clack/prompts", "picocolors"]);
 // intentional command-to-command dependency; do NOT add edges to silence a
 // failure — move the shared code to utils/, io/, or platform/ instead.
 //
-//   doctor -> skills|memory|hook : doctor is the cross-cutting diagnostic
+//   doctor -> skills|hook : doctor is the cross-cutting diagnostic
 //     surface and reads other slices' check/report APIs (auditSkills,
-//     MIN_TASKS, memory status, VARIANT_ROUTES).
+//     MIN_TASKS, VARIANT_ROUTES).
 //   install -> link, update -> link : install/update finish by running the
 //     link flow; link.ts is the single owner of symlink reconciliation.
 //   harness -> skills : the harness runner reuses the skill evaluator's
@@ -56,7 +56,6 @@ const FLOW_DISALLOWED_UI = new Set(["@clack/prompts", "picocolors"]);
 //     (captured incidents without a fixture, uncaptured failed runs).
 const ALLOWED_EDGES = new Set([
   "doctor->skills",
-  "doctor->memory",
   "doctor->hook",
   "doctor->harness",
   "harness->skills",

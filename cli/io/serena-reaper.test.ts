@@ -17,8 +17,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   type ActivitySignal,
-  activityFromCpuSamples,
-  activityFromMtime,
   buildAncestryMap,
   computeReapTargets,
   DEFAULT_SERENA_REAPER_CONFIG,
@@ -31,10 +29,8 @@ import {
   killLspProcess,
   type LspProc,
   loadSerenaReaperConfigFromContent,
-  parseLastCallToolRequest,
   parsePsOutput,
   parseSerenaReaperConfig,
-  resolveActivitySignal,
   type SerenaReaperConfig,
   type SerenaRoot,
   selectOrphanedSerenaRoots,
@@ -72,18 +68,8 @@ const FIXTURE_PS_OUTPUT = `  PID  PPID    RSS COMMAND
   500   100  14336 python /usr/local/bin/serena start-mcp-server
 `;
 
-const FIXTURE_LOG_WITH_CALLS = `2026-06-15T10:00:00.000Z CallToolRequest find_symbol foo
-2026-06-15T10:05:00.000Z CallToolRequest get_symbols_overview bar
-2026-06-15T10:10:00.000Z CallToolRequest search_for_pattern baz`;
-
-const FIXTURE_LOG_EMPTY = `2026-06-15T09:00:00.000Z ServerStarted
-2026-06-15T09:01:00.000Z SessionOpen`;
-
 // Fixed reference time for deterministic tests: 2026-06-15T11:00:00.000Z
-// (LAST_CALL + 50min, matching the fixture log's last CallToolRequest at 10:10Z)
 const NOW_MS = Date.parse("2026-06-15T11:00:00.000Z");
-// Corresponds to the last CallToolRequest in FIXTURE_LOG_WITH_CALLS
-const LAST_CALL_MS = Date.parse("2026-06-15T10:10:00.000Z");
 // 50 minutes ago from NOW_MS
 const FIFTY_MIN_AGO = NOW_MS - 50 * 60 * 1000;
 // 5 minutes ago from NOW_MS (within default 10-min idle and 90s grace)
@@ -246,16 +232,7 @@ describe("extractProjectFromCommand", () => {
     ).toBe("/home/user/myproject");
   });
 
-  it("falls back to logProjectHint when --project is absent", () => {
-    expect(
-      extractProjectFromCommand(
-        "python serena start-mcp-server",
-        "/hint/project",
-      ),
-    ).toBe("/hint/project");
-  });
-
-  it("returns <unknown> when no project arg and no hint", () => {
+  it("returns <unknown> when no project arg", () => {
     expect(extractProjectFromCommand("python serena start-mcp-server")).toBe(
       "<unknown>",
     );
@@ -265,7 +242,7 @@ describe("extractProjectFromCommand", () => {
 describe("discoverSerenaRoots", () => {
   const fixedActivity: ActivitySignal = {
     lastActivityMs: FIFTY_MIN_AGO,
-    signalSource: "log",
+    signalSource: "mtime",
   };
   const activityResolver = (_pid: number) => fixedActivity;
 
@@ -306,17 +283,6 @@ describe("discoverSerenaRoots", () => {
     expect(allLspPids).not.toContain(400);
   });
 
-  it("uses logProjectHints for project resolution", () => {
-    const hints = new Map([[500, "/hint/project"]]);
-    const roots = discoverSerenaRoots(
-      FIXTURE_PS_OUTPUT,
-      activityResolver,
-      hints,
-    );
-    const noProject = roots.find((r) => r.pid === 500);
-    expect(noProject?.project).toBe("/hint/project");
-  });
-
   it("converts rssKb to rssMb", () => {
     const roots = discoverSerenaRoots(FIXTURE_PS_OUTPUT, activityResolver);
     const oma = roots.find((r) => r.pid === 200);
@@ -325,153 +291,6 @@ describe("discoverSerenaRoots", () => {
     // Check LSP rssMb too: 94208 / 1024 = 92
     const tsserver = oma?.lspChildren.find((c) => c.pid === 201);
     expect(tsserver?.rssMb).toBeCloseTo(92, 1);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Task 2: Last-activity signal (3-tier fallback)
-// ---------------------------------------------------------------------------
-
-describe("parseLastCallToolRequest", () => {
-  it("returns the timestamp of the last CallToolRequest line", () => {
-    const ts = parseLastCallToolRequest(FIXTURE_LOG_WITH_CALLS);
-    // Last call: 2026-06-15T10:10:00.000Z
-    expect(ts).toBe(LAST_CALL_MS);
-  });
-
-  it("returns undefined when no CallToolRequest lines exist", () => {
-    expect(parseLastCallToolRequest(FIXTURE_LOG_EMPTY)).toBeUndefined();
-  });
-
-  it("returns undefined for empty string", () => {
-    expect(parseLastCallToolRequest("")).toBeUndefined();
-  });
-
-  it("handles fractional seconds in timestamps", () => {
-    const log = "2026-06-15T10:10:00.123Z CallToolRequest find_symbol test\n";
-    const ts = parseLastCallToolRequest(log);
-    expect(ts).toBe(Date.parse("2026-06-15T10:10:00.123Z"));
-  });
-
-  it("picks the last of multiple CallToolRequest lines", () => {
-    const log = [
-      "2026-06-15T10:00:00.000Z CallToolRequest first",
-      "2026-06-15T10:05:00.000Z CallToolRequest second",
-      "2026-06-15T10:10:00.000Z CallToolRequest last",
-    ].join("\n");
-    const ts = parseLastCallToolRequest(log);
-    expect(ts).toBe(Date.parse("2026-06-15T10:10:00.000Z"));
-  });
-});
-
-describe("activityFromMtime", () => {
-  it("returns mtime as lastActivityMs with source mtime", () => {
-    const signal = activityFromMtime(1_000_000);
-    expect(signal.lastActivityMs).toBe(1_000_000);
-    expect(signal.signalSource).toBe("mtime");
-  });
-});
-
-describe("activityFromCpuSamples", () => {
-  it("returns sample2WallMs when CPU delta exceeds threshold", () => {
-    const signal = activityFromCpuSamples(100, 200, 1_000, 2_000);
-    expect(signal.lastActivityMs).toBe(2_000);
-    expect(signal.signalSource).toBe("cpu");
-  });
-
-  it("returns sample1WallMs when CPU delta is below threshold (idle)", () => {
-    // delta = 5ms, threshold default = 10ms → idle
-    const signal = activityFromCpuSamples(100, 105, 1_000, 2_000);
-    expect(signal.lastActivityMs).toBe(1_000);
-    expect(signal.signalSource).toBe("cpu");
-  });
-
-  it("handles custom idle threshold", () => {
-    // delta = 15ms, threshold = 20ms → idle
-    const signal = activityFromCpuSamples(100, 115, 1_000, 2_000, 20);
-    expect(signal.lastActivityMs).toBe(1_000);
-    expect(signal.signalSource).toBe("cpu");
-  });
-});
-
-describe("resolveActivitySignal — 3-tier fallback", () => {
-  it("Tier 1: uses log content when CallToolRequest lines are present", () => {
-    const signal = resolveActivitySignal(
-      FIXTURE_LOG_WITH_CALLS,
-      NOW_MS - 5000,
-      undefined,
-      NOW_MS,
-    );
-    expect(signal.signalSource).toBe("log");
-    expect(signal.lastActivityMs).toBe(LAST_CALL_MS);
-  });
-
-  it("Tier 2: falls back to mtime when log has no CallToolRequest lines", () => {
-    const mtimeMs = NOW_MS - 3000;
-    const signal = resolveActivitySignal(
-      FIXTURE_LOG_EMPTY,
-      mtimeMs,
-      undefined,
-      NOW_MS,
-    );
-    expect(signal.signalSource).toBe("mtime");
-    expect(signal.lastActivityMs).toBe(mtimeMs);
-  });
-
-  it("Tier 2: falls back to mtime when logContent is undefined", () => {
-    const mtimeMs = NOW_MS - 3000;
-    const signal = resolveActivitySignal(undefined, mtimeMs, undefined, NOW_MS);
-    expect(signal.signalSource).toBe("mtime");
-    expect(signal.lastActivityMs).toBe(mtimeMs);
-  });
-
-  it("Tier 3: falls back to CPU samples when no log and no mtime", () => {
-    const signal = resolveActivitySignal(undefined, undefined, {
-      sample1CpuMs: 100,
-      sample2CpuMs: 200,
-      sample1WallMs: 1_000,
-      sample2WallMs: 2_000,
-    });
-    expect(signal.signalSource).toBe("cpu");
-    expect(signal.lastActivityMs).toBe(2_000);
-  });
-
-  it("uses nowMs as last resort when no signal is available", () => {
-    const signal = resolveActivitySignal(
-      undefined,
-      undefined,
-      undefined,
-      NOW_MS,
-    );
-    expect(signal.signalSource).toBe("cpu");
-    expect(signal.lastActivityMs).toBe(NOW_MS);
-  });
-
-  it("Tier 1 takes priority over Tier 2 (mtime)", () => {
-    const signal = resolveActivitySignal(
-      FIXTURE_LOG_WITH_CALLS,
-      NOW_MS,
-      undefined,
-      NOW_MS,
-    );
-    expect(signal.signalSource).toBe("log");
-  });
-
-  it("Tier 2 takes priority over Tier 3 (cpu)", () => {
-    const mtimeMs = 999;
-    const signal = resolveActivitySignal(
-      FIXTURE_LOG_EMPTY,
-      mtimeMs,
-      {
-        sample1CpuMs: 100,
-        sample2CpuMs: 200,
-        sample1WallMs: 1_000,
-        sample2WallMs: 2_000,
-      },
-      NOW_MS,
-    );
-    expect(signal.signalSource).toBe("mtime");
-    expect(signal.lastActivityMs).toBe(mtimeMs);
   });
 });
 
@@ -494,7 +313,7 @@ function makeRoot(
     ppid: 1,
     project: `/project/${pid}`,
     lastActivityMs,
-    signalSource: "log",
+    signalSource: "mtime",
     lspChildren,
     rssMb: 14,
   };
@@ -506,9 +325,7 @@ const DEFAULT_CONFIG: SerenaReaperConfig = {
 
 describe("computeReapTargets — LRU policy", () => {
   it("returns empty array when no roots", () => {
-    expect(computeReapTargets([], DEFAULT_CONFIG, undefined, NOW_MS)).toEqual(
-      [],
-    );
+    expect(computeReapTargets([], DEFAULT_CONFIG, NOW_MS)).toEqual([]);
   });
 
   it("keeps top-2 warm and targets the rest", () => {
@@ -517,12 +334,7 @@ describe("computeReapTargets — LRU policy", () => {
       makeRoot(2, NOW_MS - 30 * 60 * 1000), // 30min ago
       makeRoot(3, NOW_MS - 5 * 60 * 1000), // 5min ago — most recent
     ];
-    const targets = computeReapTargets(
-      roots,
-      DEFAULT_CONFIG,
-      undefined,
-      NOW_MS,
-    );
+    const targets = computeReapTargets(roots, DEFAULT_CONFIG, NOW_MS);
     // keepWarm=2: roots 3 and 2 are kept; root 1 is the target
     expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(1);
@@ -530,12 +342,7 @@ describe("computeReapTargets — LRU policy", () => {
 
   it("returns empty when roots <= keepWarm", () => {
     const roots = [makeRoot(1, FIFTY_MIN_AGO), makeRoot(2, FIFTY_MIN_AGO)];
-    const targets = computeReapTargets(
-      roots,
-      DEFAULT_CONFIG,
-      undefined,
-      NOW_MS,
-    );
+    const targets = computeReapTargets(roots, DEFAULT_CONFIG, NOW_MS);
     expect(targets).toHaveLength(0);
   });
 
@@ -549,7 +356,7 @@ describe("computeReapTargets — LRU policy", () => {
       makeRoot(3, NOW_MS - 30 * 1000),
     ];
     const config: SerenaReaperConfig = { ...DEFAULT_CONFIG, keepWarm: 1 };
-    const targets = computeReapTargets(roots, config, undefined, NOW_MS);
+    const targets = computeReapTargets(roots, config, NOW_MS);
     // Root 3 is most recent → kept warm
     // Root 2 is second → within keepWarm=1? No, only 1 kept. Root 2 would be targeted
     //   but 80s > 90s grace → not protected
@@ -559,41 +366,13 @@ describe("computeReapTargets — LRU policy", () => {
     expect(targetPids).not.toContain(3);
   });
 
-  it("T1-1: parent claude activity extends the LRU key", () => {
-    // Root 1: tool calls 60min ago, but parent claude active recently
-    // Root 2: tool calls 5min ago
-    // Root 3: tool calls 30min ago
-    const roots = [
-      makeRoot(1, NOW_MS - 60 * 60 * 1000),
-      makeRoot(2, NOW_MS - 5 * 60 * 1000),
-      makeRoot(3, NOW_MS - 30 * 60 * 1000),
-    ];
-    // Parent of root 1 (pid=1) was active 2 minutes ago → effective activity = 2min ago
-    const parentActivity = new Map([[1, NOW_MS - 2 * 60 * 1000]]);
-    const targets = computeReapTargets(
-      roots,
-      DEFAULT_CONFIG,
-      parentActivity,
-      NOW_MS,
-    );
-    // Effective: root1=2min ago, root2=5min ago, root3=30min ago
-    // keepWarm=2: top 2 are root1 (most recent) and root2; root3 is targeted
-    expect(targets).toHaveLength(1);
-    expect(targets[0]?.root.pid).toBe(3);
-  });
-
   it("includes projected freed RSS in the target", () => {
     const roots = [
       makeRoot(1, FIFTY_MIN_AGO, 3), // 3 LSPs × 50 MB = 150 MB
       makeRoot(2, FIVE_MIN_AGO, 2),
       makeRoot(3, TWO_MIN_AGO, 2),
     ];
-    const targets = computeReapTargets(
-      roots,
-      DEFAULT_CONFIG,
-      undefined,
-      NOW_MS,
-    );
+    const targets = computeReapTargets(roots, DEFAULT_CONFIG, NOW_MS);
     expect(targets[0]?.projectedFreedRssMb).toBe(150);
   });
 });
@@ -611,14 +390,14 @@ describe("computeReapTargets — idle policy", () => {
       makeRoot(1, FIFTY_MIN_AGO), // 50min idle → target
       makeRoot(2, FIVE_MIN_AGO), // 5min idle → not target
     ];
-    const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
+    const targets = computeReapTargets(roots, idleConfig, NOW_MS);
     expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(1);
   });
 
   it("includes idle duration in reason string", () => {
     const roots = [makeRoot(1, FIFTY_MIN_AGO)];
-    const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
+    const targets = computeReapTargets(roots, idleConfig, NOW_MS);
     expect(targets[0]?.reason).toContain("idle:");
     expect(targets[0]?.reason).toContain("50m");
   });
@@ -628,14 +407,14 @@ describe("computeReapTargets — idle policy", () => {
       makeRoot(1, EIGHTY_SEC_AGO), // 80s idle → within grace (90s) → protected
       makeRoot(2, FIFTY_MIN_AGO), // 50min idle → target
     ];
-    const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
+    const targets = computeReapTargets(roots, idleConfig, NOW_MS);
     expect(targets).toHaveLength(1);
     expect(targets[0]?.root.pid).toBe(2);
   });
 
   it("returns empty when all roots are within idle threshold", () => {
     const roots = [makeRoot(1, FIVE_MIN_AGO), makeRoot(2, FIVE_MIN_AGO)];
-    const targets = computeReapTargets(roots, idleConfig, undefined, NOW_MS);
+    const targets = computeReapTargets(roots, idleConfig, NOW_MS);
     expect(targets).toHaveLength(0);
   });
 });
@@ -942,7 +721,7 @@ describe("executeReapPlan", () => {
   it("kills all LSP children of all reap targets", async () => {
     const roots = discoverSerenaRoots(FIXTURE_PS_OUTPUT, () => ({
       lastActivityMs: FIFTY_MIN_AGO,
-      signalSource: "log",
+      signalSource: "mtime",
     }));
     const targets = roots
       .filter((r) => r.pid === 200)

@@ -11,6 +11,12 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { controlAgentMemoryDaemon } from "../../io/agentmemory/daemon.js";
+import { setupAgentMemory } from "../../io/agentmemory/setup.js";
+import {
+  installAgentMemoryService,
+  uninstallAgentMemoryService,
+} from "../../platform/agentmemory-service.js";
 import { retryObservePath } from "../../state/events.js";
 import { createMemoryDeliveryTarget } from "../../state/memory-delivery-target.js";
 import { readMemoryRetryQueue } from "../../state/memory-retry-queue.js";
@@ -19,16 +25,9 @@ import type {
   MemoryProvider,
   MemoryProviderStatus,
 } from "../../types/memory.js";
-import {
-  controlAgentMemoryDaemon,
-  drainMemoryRetryQueue,
-  getAgentMemoryStatus,
-  installAgentMemoryService,
-  maintainAgentMemory,
-  setupAgentMemory,
-  uninstallAgentMemoryService,
-  upgradeAgentMemory,
-} from "./command.js";
+import { maintainAgentMemory } from "./maintain.js";
+import { drainMemoryRetryQueue } from "./retry-drain.js";
+import { upgradeAgentMemory } from "./upgrade.js";
 
 function providerStub(args: {
   status?: MemoryProviderStatus;
@@ -76,24 +75,6 @@ describe("memory commands", () => {
 
   afterEach(() => {
     rmSync(projectDir, { recursive: true, force: true });
-  });
-
-  it("returns injected AgentMemory provider status", async () => {
-    await expect(
-      getAgentMemoryStatus(
-        providerStub({
-          status: {
-            provider: "agentmemory",
-            reachable: false,
-            reason: "disabled",
-          },
-        }),
-      ),
-    ).resolves.toEqual({
-      provider: "agentmemory",
-      reachable: false,
-      reason: "disabled",
-    });
   });
 
   it("reports an empty retry queue when no retry file exists", async () => {

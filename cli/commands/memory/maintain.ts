@@ -9,20 +9,20 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
+import {
+  agentMemoryBackupDir,
+  agentMemoryConfigDir,
+  OMA_AGENTMEMORY_BACKUPS_DIR,
+  OMA_AGENTMEMORY_PID_FILE,
+} from "../../io/agentmemory/endpoint-config.js";
 import { agentMemoryDataDir } from "../../io/agentmemory/engine-config.js";
-import { defaultServiceCommandRunner } from "../../platform/agentmemory-service.js";
+import { defaultServiceCommandRunner } from "../../platform/os-service.js";
 import type {
   MemoryMaintainCommandResult,
   MemoryMaintainOptions,
   MemoryMaintainResult,
   MemoryServiceCommandRunner,
 } from "../../types/memory.js";
-import {
-  agentMemoryBackupDir,
-  agentMemoryConfigDir,
-  OMA_AGENTMEMORY_BACKUPS_DIR,
-  OMA_AGENTMEMORY_PID_FILE,
-} from "./endpoint-config.js";
 
 const DEFAULT_BACKUP_KEEP = 5;
 const OMA_AGENTMEMORY_BACKUP_PREFIX = "oma-agentmemory-";

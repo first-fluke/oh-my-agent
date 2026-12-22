@@ -1,14 +1,15 @@
 import { join } from "node:path";
 import { stablePathList } from "../../utils/stable-node.js";
+import { type OsService, osServicePath } from "../os-service.js";
 
-/**
- * AgentMemory service-file rendering: per-platform service path resolution
- * and the launchd plist / systemd user unit / Windows scheduled-task XML
- * templates. Split out of `platform/agentmemory-service.ts` (D43) so the
- * orchestration layer stays template-free.
- */
-
-export const LAUNCHD_AGENTMEMORY_LABEL = "dev.oma.agentmemory";
+/** The launchd plist, systemd user unit and Windows task of AgentMemory. */
+export const AGENTMEMORY_SERVICE: OsService = {
+  title: "AgentMemory service",
+  label: "dev.oma.agentmemory",
+  unit: "oma-agentmemory.service",
+  task: "OMA AgentMemory",
+  taskFile: [".agentmemory", "oma-agentmemory.task.xml"],
+};
 
 export function servicePathEnvironment(
   homeDir: string,
@@ -40,29 +41,7 @@ export function agentMemoryServicePath(
   homeDir: string,
   platform: NodeJS.Platform,
 ): string | undefined {
-  if (platform === "darwin") {
-    return join(
-      homeDir,
-      "Library",
-      "LaunchAgents",
-      "dev.oma.agentmemory.plist",
-    );
-  }
-  if (platform === "linux") {
-    return join(
-      homeDir,
-      ".config",
-      "systemd",
-      "user",
-      "oma-agentmemory.service",
-    );
-  }
-  if (platform === "win32") {
-    // The scheduled-task XML registered with schtasks; the task itself is named
-    // by WINDOWS_TASK_NAME.
-    return join(homeDir, ".agentmemory", "oma-agentmemory.task.xml");
-  }
-  return undefined;
+  return osServicePath(AGENTMEMORY_SERVICE, homeDir, platform);
 }
 
 function agentMemoryDataHome(homeDir: string): string {
@@ -99,7 +78,7 @@ export function renderLaunchdService(args: {
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>${LAUNCHD_AGENTMEMORY_LABEL}</string>
+  <string>${AGENTMEMORY_SERVICE.label}</string>
   <key>ProgramArguments</key>
   <array>
 ${args.executable ? `    <string>${escapeXml(args.executable)}</string>` : "    <string>/usr/bin/env</string>\n    <string>agentmemory</string>"}

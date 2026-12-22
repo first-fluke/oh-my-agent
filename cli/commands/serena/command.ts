@@ -173,7 +173,7 @@ export function registerSerenaCommands(program: Command): void {
         }
 
         // 5. Compute reap targets. Shared daemons with attached MCP clients
-        // are protected: the reaper's log/mtime/cpu signals can't see a client
+        // are protected: the reaper's log signal can't see a client
         // that is merely between tool calls, and stripping a warm LSP stack
         // out from under live sessions defeats the point of sharing.
         // Dead daemon registrations are pruned on the same pass.
@@ -182,7 +182,6 @@ export function registerSerenaCommands(program: Command): void {
         const targets = computeReapTargets(
           roots,
           config,
-          undefined,
           nowMs,
           daemonPidsWithLiveClients(),
         );

@@ -29,16 +29,25 @@ describe("schedule execution lease", () => {
   });
   it("reclaims a dead local runner but not a remote owner", () => {
     acquireRunLease(dir, "a");
-    const running = join(dir, "running");
-    const [name] = readdirSync(running);
-    if (!name) throw new Error("Lease missing");
-    const file = join(running, name);
-    writeFileSync(file, JSON.stringify({ hostname: "other-host", pid: 123 }));
-    expect(() => acquireRunLease(dir, "a")).toThrow(/Cannot verify/);
-    writeFileSync(file, JSON.stringify({ hostname: hostname(), pid: 123 }));
+    const lease = join(
+      dir,
+      "running",
+      readdirSync(join(dir, "running"))[0] ?? "",
+    );
+    const owner = join(lease, readdirSync(lease)[0] ?? "");
+    const startedAt = new Date(0).toISOString();
+    writeFileSync(
+      owner,
+      JSON.stringify({ hostname: "other-host", pid: 123, startedAt }),
+    );
     vi.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("not running"), { code: "ESRCH" });
     });
+    expect(acquireRunLease(dir, "a")).toBeUndefined();
+    writeFileSync(
+      owner,
+      JSON.stringify({ hostname: hostname(), pid: 123, startedAt }),
+    );
     expect(acquireRunLease(dir, "a")).toBeTypeOf("function");
   });
 });

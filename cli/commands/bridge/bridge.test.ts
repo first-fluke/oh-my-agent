@@ -26,10 +26,6 @@ vi.mock("../../io/serena-daemon.js", async (importOriginal) => ({
   detachClient: vi.fn(),
 }));
 
-// Normalize Windows backslashes (and the drive `resolve` adds to rooted
-// paths) for cross-platform path string checks.
-const n = (s: string) => s.replace(/\\/g, "/").replace(/^[A-Za-z]:\//, "/");
-
 // Mock fs module
 const mockFs = vi.hoisted(() => ({
   existsSync: vi.fn(),
@@ -1556,144 +1552,13 @@ describe("validateSerenaConfigs", () => {
     vi.restoreAllMocks();
   });
 
-  it("should do nothing if global config does not exist", () => {
-    mockFs.existsSync.mockReturnValue(false);
-
-    validateSerenaConfigs();
-
-    expect(mockFs.readFileSync).not.toHaveBeenCalled();
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should do nothing if no projects are registered", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue("some_key: value\n");
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should skip projects without project.yml", () => {
-    mockFs.existsSync.mockImplementation((path: string) => {
-      if (path === "/mock/home/.serena/serena_config.yml") return true;
-      if (path === "/project1/.serena/project.yml") return false;
-      return false;
-    });
-    mockFs.readFileSync.mockReturnValue("projects:\n  - /project1\n");
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should skip a project directory that no longer exists, silently", () => {
-    // serena_config.yml accumulates stale registrations (deleted checkouts,
-    // test temp dirs). Warning about each one buries real output in noise the
-    // user cannot act on.
-    mockFs.existsSync.mockImplementation((path: string) => {
-      if (n(path) === "/mock/home/.serena/serena_config.yml") return true;
-      return false;
-    });
-    mockFs.readFileSync.mockReturnValue(
-      "projects:\n  - /nonexistent-project\n",
-    );
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-    expect(consoleErrorSpy).not.toHaveBeenCalled();
-  });
-
-  it("should not modify project.yml if languages key already exists", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockImplementation((path: string) => {
-      if (path === "/mock/home/.serena/serena_config.yml") {
-        return "projects:\n  - /project1\n";
-      }
-      if (path === "/project1/.serena/project.yml") {
-        return "project:\n  name: test\n\nlanguages:\n  - python\n";
-      }
-      return "";
-    });
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should mirror language_servers under the legacy key", () => {
-    // serena >=1.6.2 writes `language_servers`; 1.6.1 requires `languages` and
-    // dies with KeyError without it. Both keys side by side satisfy either one.
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockImplementation((path: string) => {
-      if (n(path) === "/mock/home/.serena/serena_config.yml") {
-        return "projects:\n  - /project1\n";
-      }
-      if (n(path) === "/project1/.serena/project.yml") {
-        return "language_servers:\n- typescript\n";
-      }
-      return "";
-    });
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-      expect.stringMatching(/[\\/]project1[\\/]\.serena[\\/]project\.yml$/),
-      expect.stringContaining("languages:\n- typescript\n"),
-    );
-  });
-
-  it("should not install a default language set into a config that has none", () => {
-    // An earlier version injected python + typescript + dart + terraform here,
-    // which starts four language servers per session in a single-language repo.
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockImplementation((path: string) => {
-      if (n(path) === "/mock/home/.serena/serena_config.yml") {
-        return "projects:\n  - /project1\n";
-      }
-      if (n(path) === "/project1/.serena/project.yml") {
-        return "project:\n  name: test\n\nstructure:\n  monorepo: true\n";
-      }
-      return "";
-    });
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should repair only the projects that need it", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockImplementation((path: string) => {
-      if (n(path) === "/mock/home/.serena/serena_config.yml") {
-        return "projects:\n  - /project1\n  - /project2\n";
-      }
-      if (n(path) === "/project1/.serena/project.yml") {
-        return "languages:\n- python\n";
-      }
-      if (n(path) === "/project2/.serena/project.yml") {
-        return "language_servers:\n- python\n";
-      }
-      return "";
-    });
-
-    validateSerenaConfigs();
-
-    expect(mockFs.writeFileSync).toHaveBeenCalledTimes(1);
-    expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-      expect.stringMatching(/[\\/]project2[\\/]\.serena[\\/]project\.yml$/),
-      expect.stringContaining("languages:"),
-    );
-  });
-
   it("should handle errors gracefully", () => {
     mockFs.existsSync.mockReturnValue(true);
     mockFs.readFileSync.mockImplementation(() => {
       throw new Error("Read error");
     });
 
-    validateSerenaConfigs();
+    validateSerenaConfigs("/project1");
 
     expect(consoleErrorSpy).toHaveBeenCalledWith(
       expect.stringContaining("Failed to validate Serena configs"),

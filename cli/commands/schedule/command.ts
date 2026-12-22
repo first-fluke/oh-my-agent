@@ -16,18 +16,6 @@ import { isOrcaSession } from "../../io/runtime-dispatch/detect.js";
 import { parseCron } from "../../io/schedule/cron.js";
 import { resolveScheduleInvocation } from "../../io/schedule/invocation.js";
 import {
-  findStaleLabels,
-  type SyncSchedulesResult,
-  syncSchedules,
-} from "../../io/schedule/sync.js";
-import {
-  addOutputOptions,
-  resolveJsonMode,
-  runAction,
-} from "../../utils/cli-framework.js";
-
-import { parseIntervalToCron } from "./cron-nl.js";
-import {
   addJob,
   deriveProjectLabel,
   describeManifestEntry,
@@ -38,13 +26,24 @@ import {
   readManifest,
   removeJob,
   updateJob,
-} from "./manifest.js";
+} from "../../io/schedule/manifest.js";
 import {
   expectedScheduleCommand,
   isScheduleJobLabel,
   type SchedulerPort,
   selectAdapter,
-} from "./port.js";
+} from "../../io/schedule/port.js";
+import {
+  findStaleLabels,
+  type SyncSchedulesResult,
+  syncSchedules,
+} from "../../io/schedule/sync.js";
+import {
+  addOutputOptions,
+  resolveJsonMode,
+  runAction,
+} from "../../utils/cli-framework.js";
+import { parseIntervalToCron } from "./cron-nl.js";
 import { runScheduledJob } from "./runner.js";
 
 export { type SyncSchedulesResult, syncSchedules };
@@ -208,7 +207,6 @@ async function scheduleAdd(
     cron: cronExpr,
     agentId,
     prompt,
-    promptPath: null,
     vendor: options.model ?? null,
     workspace,
     projectLabel,
@@ -278,7 +276,6 @@ async function scheduleBuiltinEvolutionAdd(
     // Legacy fields stay populated so old manifest readers keep working.
     agentId: "__builtin__",
     prompt: null,
-    promptPath: null,
     vendor: null,
     workspace,
     projectLabel: deriveProjectLabel(workspace),

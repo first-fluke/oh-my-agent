@@ -13,6 +13,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDaemonGcWatcherRunning } from "../io/serena-daemon.js";
 import { omaHome } from "../utils/oma-home.js";
+import { servicePathEnvironment } from "./agentmemory/service-files.js";
 import {
   currentOmaInvocation,
   launchdProgramArguments,
@@ -20,7 +21,6 @@ import {
   systemdExecStart,
   windowsTaskExec,
 } from "./oma-invocation.js";
-import { servicePathEnvironment } from "./serena-reaper/service-files.js";
 
 const LABEL = "dev.oma.serena-daemon-gc";
 const TASK_NAME = "OMA Serena Daemon GC";

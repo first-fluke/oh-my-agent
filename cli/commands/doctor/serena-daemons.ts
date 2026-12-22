@@ -12,6 +12,7 @@ import {
   readRegistry,
 } from "../../io/serena-daemon.js";
 import { isSerenaLockActive } from "../../io/serena-lock.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
 import { isRecord } from "../../utils/type-guards.js";
 
 /**
@@ -69,21 +70,12 @@ function isPid(value: unknown): value is number {
   );
 }
 
-function isAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
-}
-
 function summarize(
   record: DaemonRecord,
   nowMs: number,
   registry?: SerenaRegistrySummary["location"],
 ): SerenaDaemonSummary {
-  const liveClientPids = (record.clients ?? []).filter(isAlive);
+  const liveClientPids = (record.clients ?? []).filter(isProcessAlive);
   const liveClients = liveClientPids.length;
 
   let idleMinutes: number | undefined;
@@ -105,7 +97,7 @@ function summarize(
     idleMinutes,
     pendingReclaim: registry === undefined && pendingReclaim,
     ...(registry
-      ? { registry, pidAlive: isAlive(record.pid), liveClientPids }
+      ? { registry, pidAlive: isProcessAlive(record.pid), liveClientPids }
       : {}),
   };
 }

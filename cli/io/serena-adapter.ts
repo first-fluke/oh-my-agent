@@ -4,7 +4,6 @@ import { homedir } from "node:os";
 import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const DART_PROJECT_TOOL = "get_dart_project_diagnostics";
 // Source: cli/io -> cli/assets. Bundle: cli/bin -> cli/assets.
 export const SERENA_ASSETS = fileURLToPath(
   new URL("../assets/serena/", import.meta.url),

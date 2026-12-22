@@ -26,10 +26,8 @@ export interface ScheduleJob {
   cron: string;
   /** agent:spawn <agent-id> */
   agentId: string;
-  /** Inline prompt text. XOR with promptPath. */
+  /** Prompt text; null for builtin jobs. */
   prompt: string | null;
-  /** File path to prompt. XOR with prompt. */
-  promptPath: string | null;
   /** agent:spawn -m <vendor>. null = auto-detect. */
   vendor: string | null;
   /** Absolute path used as -w for agent:spawn. Captured at registration time. */

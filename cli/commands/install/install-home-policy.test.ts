@@ -132,12 +132,11 @@ const miscState = vi.hoisted(() => ({
   mergeRulesIndexForVendor: vi.fn(() => false),
   ensureSerenaProject: vi.fn(() => ({
     configured: "unchanged",
-    registered: false,
     maxAnswerChars: false,
     trustedProjects: { changed: false, status: "trusted-by-oma" },
   })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
-  resolveSerenaLanguages: vi.fn(() => ["typescript"]),
+  inferSerenaLanguages: vi.fn(() => ["typescript"]),
   ensureSerenaBinary: vi.fn(() => ({ status: "present" })),
 }));
 
@@ -211,7 +210,7 @@ vi.mock("../../io/git-recommended.js", () => ({
 vi.mock("../../io/serena.js", () => ({
   ensureSerenaProject: miscState.ensureSerenaProject,
   ensureOmaSerenaContexts: miscState.ensureOmaSerenaContexts,
-  resolveSerenaLanguages: miscState.resolveSerenaLanguages,
+  inferSerenaLanguages: miscState.inferSerenaLanguages,
   // Detection is exercised in io/serena.test.ts; here it passes the
   // skill-derived set straight through.
   deriveSerenaLanguages: (_cwd: string, languages: string[]) => ({ languages }),

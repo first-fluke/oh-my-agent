@@ -58,13 +58,14 @@ export interface ReapTarget {
   projectedFreedRssMb: number;
 }
 
-/** Result of the 3-tier activity signal resolution. */
+/** When a root was last active, and how that is known. */
 export interface ActivitySignal {
   lastActivityMs: number;
   signalSource: ActivitySignalSource;
 }
 
-export type ActivitySignalSource = "log" | "mtime" | "cpu";
+/** `none`: no log for this root, so it counts as active now. */
+export type ActivitySignalSource = "mtime" | "none";
 
 /** Reaper configuration (from `serena_reaper` block in oma-config.yaml). */
 export interface SerenaReaperConfig {
@@ -149,16 +150,6 @@ const LSP_EXEC_PATH_PATTERNS: RegExp[] = [
   /serena-agent[/\\]/,
 ];
 
-/**
- * Regex that matches a `CallToolRequest` line in a Serena log file.
- * Captures an ISO-8601 timestamp at the start of the line.
- *
- * Example line:
- *   2026-06-15T12:34:56.789Z CallToolRequest tool_name ...
- */
-const CALL_TOOL_REQUEST_LINE_PATTERN =
-  /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\s+CallToolRequest/;
-
 // ---------------------------------------------------------------------------
 // Task 1: Process discovery (pure)
 // ---------------------------------------------------------------------------
@@ -240,17 +231,10 @@ export function extractLspName(command: string): string | undefined {
 
 /**
  * Extract the project path from a Serena root command, using --project arg.
- * Falls back to the log-filename PID mapping hint (provide as `logProjectHint`).
  * Returns "<unknown>" if no project can be determined.
  */
-export function extractProjectFromCommand(
-  command: string,
-  logProjectHint?: string,
-): string {
-  const match = SERENA_PROJECT_ARG_PATTERN.exec(command);
-  if (match?.[2]) return match[2];
-  if (logProjectHint) return logProjectHint;
-  return "<unknown>";
+export function extractProjectFromCommand(command: string): string {
+  return SERENA_PROJECT_ARG_PATTERN.exec(command)?.[2] ?? "<unknown>";
 }
 
 /**
@@ -259,13 +243,10 @@ export function extractProjectFromCommand(
  * @param psOutput - Raw output of `ps -axo pid,ppid,rss,command`
  * @param activityResolver - Function that resolves lastActivityMs for a root pid.
  *   Receives the root pid; returns an ActivitySignal.
- * @param logProjectHints - Optional map from root PID to project path
- *   (derived from parsing Serena log filenames).
  */
 export function discoverSerenaRoots(
   psOutput: string,
   activityResolver: (rootPid: number) => ActivitySignal,
-  logProjectHints?: Map<number, string>,
 ): SerenaRoot[] {
   const rows = parsePsOutput(psOutput);
   const ancestryMap = buildAncestryMap(rows);
@@ -275,10 +256,7 @@ export function discoverSerenaRoots(
   );
 
   return rootRows.map((rootRow): SerenaRoot => {
-    const project = extractProjectFromCommand(
-      rootRow.command,
-      logProjectHints?.get(rootRow.pid),
-    );
+    const project = extractProjectFromCommand(rootRow.command);
 
     const activitySignal = activityResolver(rootRow.pid);
 
@@ -309,154 +287,28 @@ export function discoverSerenaRoots(
 }
 
 // ---------------------------------------------------------------------------
-// Task 2: Last-activity signal (3-tier fallback, pure)
-// ---------------------------------------------------------------------------
-
-/**
- * Tier 1: Parse the last `CallToolRequest` timestamp from a log file's content.
- * Returns undefined if no matching line is found.
- */
-export function parseLastCallToolRequest(
-  logContent: string,
-): number | undefined {
-  const lines = logContent.split("\n");
-  let lastTimestamp: number | undefined;
-  for (const line of lines) {
-    const match = CALL_TOOL_REQUEST_LINE_PATTERN.exec(line);
-    if (match?.[1]) {
-      const ms = Date.parse(match[1]);
-      if (!Number.isNaN(ms)) {
-        lastTimestamp = ms;
-      }
-    }
-  }
-  return lastTimestamp;
-}
-
-/**
- * Tier 2: Use a file's mtime as the activity signal.
- *
- * @param mtimeMs - The file's mtime in epoch milliseconds.
- */
-export function activityFromMtime(mtimeMs: number): ActivitySignal {
-  return { lastActivityMs: mtimeMs, signalSource: "mtime" };
-}
-
-/**
- * Tier 3 (CPU-idle proxy): Given two CPU-time samples for a process, determine
- * if it has been idle.
- *
- * If the CPU delta exceeds the threshold the process was active at sample2
- * (return sample2WallMs). Otherwise treat it as idle since sample1 (return
- * sample1WallMs).
- *
- * @param sample1CpuMs - CPU time (ms) at first sample
- * @param sample2CpuMs - CPU time (ms) at second sample (taken later)
- * @param sample1WallMs - Wall-clock epoch ms of first sample
- * @param sample2WallMs - Wall-clock epoch ms of second sample
- * @param idleThresholdCpuMs - CPU delta below which the process is considered idle (default 10ms)
- */
-export function activityFromCpuSamples(
-  sample1CpuMs: number,
-  sample2CpuMs: number,
-  sample1WallMs: number,
-  sample2WallMs: number,
-  idleThresholdCpuMs = 10,
-): ActivitySignal {
-  const cpuDelta = sample2CpuMs - sample1CpuMs;
-  const lastActivityMs =
-    cpuDelta > idleThresholdCpuMs ? sample2WallMs : sample1WallMs;
-  return { lastActivityMs, signalSource: "cpu" };
-}
-
-/**
- * Resolve the activity signal for a Serena root using the 3-tier fallback:
- *   1. Log file last CallToolRequest timestamp (most precise)
- *   2. Log file mtime
- *   3. CPU-idle proxy (caller-supplied samples)
- *
- * @param logContent - Content of the mcp_*_<PID>.txt log file; undefined if not found
- * @param logMtimeMs - mtime of the log file in epoch ms; undefined if not found
- * @param cpuSamples - Optional CPU samples for tier-3 fallback
- * @param nowMs - Current time in epoch ms (default Date.now()); used as last-resort fallback
- */
-export function resolveActivitySignal(
-  logContent: string | undefined,
-  logMtimeMs: number | undefined,
-  cpuSamples?: {
-    sample1CpuMs: number;
-    sample2CpuMs: number;
-    sample1WallMs: number;
-    sample2WallMs: number;
-  },
-  nowMs: number = Date.now(),
-): ActivitySignal {
-  // Tier 1: parse log content
-  if (logContent !== undefined) {
-    const ts = parseLastCallToolRequest(logContent);
-    if (ts !== undefined) {
-      return { lastActivityMs: ts, signalSource: "log" };
-    }
-  }
-
-  // Tier 2: log file mtime
-  if (logMtimeMs !== undefined) {
-    return activityFromMtime(logMtimeMs);
-  }
-
-  // Tier 3: CPU-idle proxy
-  if (cpuSamples) {
-    return activityFromCpuSamples(
-      cpuSamples.sample1CpuMs,
-      cpuSamples.sample2CpuMs,
-      cpuSamples.sample1WallMs,
-      cpuSamples.sample2WallMs,
-    );
-  }
-
-  // No signal available — assume active now (safe default: avoid surprise kills)
-  return { lastActivityMs: nowMs, signalSource: "cpu" };
-}
-
-// ---------------------------------------------------------------------------
 // Task 3: Policy engine (pure)
 // ---------------------------------------------------------------------------
 
 /**
- * Effective activity timestamp for a root: max(lastActivityMs, parent claude
- * cpu activity). This keeps LSPs warm while the user is active in a project
- * even without recent Serena tool calls (T1-1).
- */
-function effectiveActivityMs(
-  root: SerenaRoot,
-  parentClaudeActivityMs?: Map<number, number>,
-): number {
-  const claudeActivity = parentClaudeActivityMs?.get(root.pid) ?? 0;
-  return Math.max(root.lastActivityMs, claudeActivity);
-}
-
-/**
  * Determine which Serena roots are reap targets given a policy config.
  *
- * LRU-N: Sort roots by effective activity descending. Keep top `keepWarm`;
+ * LRU-N: Sort roots by activity descending. Keep top `keepWarm`;
  *   the rest are candidates. Grace window protects any root with recent activity.
  *
- * Idle-timeout: Any root whose effective lastActivity is older than
+ * Idle-timeout: Any root whose last activity is older than
  *   `idleMinutes` ago (and outside the grace window) is a target.
  *
- * Grace window: Never mark a root as a reap target if its effective activity
+ * Grace window: Never mark a root as a reap target if its activity
  *   is within `graceSeconds` of `nowMs` (in-flight protection).
  *
  * @param roots - Discovered Serena roots
  * @param config - Reaper configuration
- * @param parentClaudeActivityMs - Optional map from root PID to the most
- *   recent CPU activity timestamp of its parent Claude process (T1-1).
  * @param nowMs - Current time in epoch ms (injectable for determinism)
  */
 export function computeReapTargets(
   roots: SerenaRoot[],
   config: SerenaReaperConfig,
-  parentClaudeActivityMs?: Map<number, number>,
   nowMs: number = Date.now(),
   protectedPids?: Set<number>,
 ): ReapTarget[] {
@@ -465,15 +317,13 @@ export function computeReapTargets(
   const graceWindowMs = config.graceSeconds * 1000;
 
   // A protected root (a shared daemon with attached MCP clients) counts as
-  // active RIGHT NOW, whatever the log/mtime/cpu signals say — those signals
+  // active RIGHT NOW, whatever the log signal says — it
   // cannot see a client that is simply between tool calls. Folding it into the
   // activity value (rather than filtering the root out) keeps LRU semantics
   // honest: protected daemons rank at the top and consume keep-warm slots, so
   // "keep at most N stacks warm" still means N.
   const activityMs = (root: SerenaRoot): number =>
-    protectedPids?.has(root.pid)
-      ? nowMs
-      : effectiveActivityMs(root, parentClaudeActivityMs);
+    protectedPids?.has(root.pid) ? nowMs : root.lastActivityMs;
 
   function withinGrace(root: SerenaRoot): boolean {
     return nowMs - activityMs(root) < graceWindowMs;

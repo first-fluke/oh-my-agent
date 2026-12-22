@@ -15,7 +15,7 @@ import {
   ensureOmaSerenaContexts,
   ensureSerenaBinary,
   ensureSerenaProject,
-  resolveSerenaLanguages,
+  inferSerenaLanguages,
   SERENA_INSTALL_HINT,
 } from "../../io/serena.js";
 import { downloadAndExtract } from "../../io/tarball.js";
@@ -576,12 +576,9 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           // detect yet and pruning would be guesswork.
           const { languages: serenaLangs, prunable } = deriveSerenaLanguages(
             installRoot,
-            resolveSerenaLanguages(
-              selectedSkills,
-              variantSelections["oma-backend"],
-            ),
+            inferSerenaLanguages(installRoot),
           );
-          const { configured, registered, maxAnswerChars, trustedProjects } =
+          const { configured, maxAnswerChars, trustedProjects } =
             ensureSerenaProject(installRoot, serenaLangs, {
               prunable,
               trustAllProjects: loadSerenaConfig(installRoot).trustAllProjects,
@@ -594,9 +591,6 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             p.log.success(
               pc.green(`Serena languages updated (${serenaLangs.join(", ")})`),
             );
-          }
-          if (registered) {
-            p.log.success(pc.green("Project registered in Serena"));
           }
           if (maxAnswerChars) {
             p.log.success(

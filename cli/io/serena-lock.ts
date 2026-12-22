@@ -1,4 +1,5 @@
 import { lstatSync, readFileSync, unlinkSync } from "node:fs";
+import { isProcessAlive } from "../utils/process-alive.js";
 
 export const SERENA_LOCK_STALE_MS = 60_000;
 
@@ -31,12 +32,7 @@ export function isSerenaLockActive(
     const pid = Number(content);
     if (!Number.isSafeInteger(pid) || pid <= 0)
       throw new Error("Invalid process ID");
-    try {
-      process.kill(pid, 0);
-      return true;
-    } catch (error) {
-      return (error as NodeJS.ErrnoException).code !== "ESRCH";
-    }
+    return isProcessAlive(pid);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") return false;
     throw error;

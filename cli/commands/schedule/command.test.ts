@@ -48,28 +48,13 @@ const runScheduledJobSpy = vi.hoisted(() => vi.fn());
 vi.mock("node:fs", () => ({ default: fsMock, ...fsMock }));
 // Keep the pure helpers (isWellFormedScheduleJob / describeManifestEntry);
 // only the manifest I/O is faked.
-vi.mock("./manifest.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("./manifest.js")>()),
-  ...manifestMock,
-}));
 vi.mock("../../io/schedule/manifest.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../io/schedule/manifest.js")>()),
   ...manifestMock,
 }));
-vi.mock("./port.js", async (importOriginal) => ({
+vi.mock("../../io/schedule/port.js", async (importOriginal) => ({
   // Keep the pure helpers (expectedScheduleCommand / isStaleScheduleCommand);
   // only the adapter selection is faked.
-  ...(await importOriginal<typeof import("./port.js")>()),
-  selectAdapter: vi.fn(async () => ({
-    name: "launchd",
-    upsert: upsertSpy,
-    remove: removeSpy,
-    listLabels: listLabelsSpy,
-    readCommand: readCommandSpy,
-    isAvailable: async () => true,
-  })),
-}));
-vi.mock("../../io/schedule/port.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../io/schedule/port.js")>()),
   selectAdapter: vi.fn(async () => ({
     name: "launchd",
@@ -83,12 +68,12 @@ vi.mock("../../io/schedule/port.js", async (importOriginal) => ({
 vi.mock("./runner.js", () => ({ runScheduledJob: runScheduledJobSpy }));
 
 import { Command } from "commander";
+import { expectedScheduleCommand } from "../../io/schedule/port.js";
 import {
   ORCA_SCHEDULE_HINT,
   printOrcaScheduleHint,
   registerSchedule,
 } from "./command.js";
-import { expectedScheduleCommand } from "./port.js";
 
 function buildProgram(): Command {
   const program = new Command();
@@ -145,7 +130,6 @@ describe("schedule:add", () => {
       osBackend: "launchd",
       agentId: "qa-reviewer",
       prompt: "review the diff",
-      promptPath: null,
       projectLabel: "proj",
       recurring: true,
     });

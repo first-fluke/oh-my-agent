@@ -62,13 +62,7 @@ export function collectSerenaReapCheck(
   const nowMs = Date.now();
   const targets = registryBlocked
     ? []
-    : computeReapTargets(
-        roots,
-        config,
-        undefined,
-        nowMs,
-        daemonPidsWithLiveClients(),
-      );
+    : computeReapTargets(roots, config, nowMs, daemonPidsWithLiveClients());
 
   // 5. Aggregate RSS
   const totalLspRssMb = roots.reduce(

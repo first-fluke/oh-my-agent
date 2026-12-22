@@ -8,7 +8,6 @@ vi.mock("node:child_process", async (importOriginal) => {
 import { execFileSync } from "node:child_process";
 import {
   ensureSerenaBinary,
-  isSerenaBinaryAvailable,
   isUvAvailable,
   SERENA_INSTALL_HINT,
 } from "./serena.js";
@@ -26,14 +25,6 @@ function fail(): never {
 describe("serena binary helpers", () => {
   beforeEach(() => {
     mockExec.mockReset();
-  });
-
-  it("isSerenaBinaryAvailable reflects the probe result", () => {
-    mockExec.mockReturnValueOnce(ok());
-    expect(isSerenaBinaryAvailable()).toBe(true);
-
-    mockExec.mockImplementationOnce(fail);
-    expect(isSerenaBinaryAvailable()).toBe(false);
   });
 
   it("isUvAvailable reflects the probe result", () => {
