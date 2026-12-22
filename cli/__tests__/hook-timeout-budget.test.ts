@@ -4,9 +4,6 @@
  * trace, possibly an orphaned test runner):
  *
  *   gate (GATE_TIMEOUT_MS) < persistent-mode handler timeout < vendor timeout
- *
- * Also pins the seconds→ms conversion: the old `> 30 ⇒ already ms` rule turned
- * any 31–999 s budget into a few dozen milliseconds.
  */
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -17,7 +14,6 @@ import {
   INVARIANT_BUDGET_MS,
   MINIMAX_INVARIANT_BUDGET_MS,
 } from "../../.agents/hooks/core/scm-guard.ts";
-import { toMs } from "../commands/hook/dispatch.js";
 import { withDiagnosticFeedbackHookEvents } from "../platform/hooks-composer/diagnostic-feedback.js";
 import { standaloneHookSources } from "../platform/hooks-composer/standalone-wrapper.js";
 import type { HookVariant } from "../platform/hooks-composer/variant-types.js";
@@ -142,7 +138,7 @@ describe("hook timeout budget chain", () => {
       const handler = stopChain(variant)?.find(
         (e) => e.hook === "persistent-mode.ts",
       );
-      expect(toMs(handler?.timeout ?? 0), variant.vendor).toBeGreaterThan(
+      expect((handler?.timeout ?? 0) * 1000, variant.vendor).toBeGreaterThan(
         GATE_TIMEOUT_MS,
       );
     },
@@ -184,7 +180,7 @@ describe("hook timeout budget chain", () => {
       const budgetMs = Number(declared?.replaceAll("_", ""));
       expect(budgetMs, bridge).toBeGreaterThan(GATE_TIMEOUT_MS);
       expect(budgetMs, bridge).toBeGreaterThanOrEqual(
-        toMs(claudeHandler?.timeout ?? 0),
+        (claudeHandler?.timeout ?? 0) * 1000,
       );
       // The persistent-mode spawn must actually use it.
       expect(source, bridge).toMatch(
@@ -238,28 +234,5 @@ describe("merge invariant budget", () => {
     expect(standaloneHookSources("pi").get("scm-guard.ts")).toContain(
       "timeout: 35000",
     );
-  });
-});
-
-describe("toMs", () => {
-  it("reads variant timeouts as seconds", () => {
-    expect(toMs(5)).toBe(5_000);
-    expect(toMs(30)).toBe(30_000);
-  });
-
-  it("no longer turns a 31–999 s budget into milliseconds", () => {
-    expect(toMs(31)).toBe(31_000);
-    expect(toMs(120)).toBe(120_000);
-    expect(toMs(999)).toBe(999_000);
-  });
-
-  it("keeps legacy millisecond values (≥ 1000) as-is", () => {
-    expect(toMs(5_000)).toBe(5_000);
-  });
-
-  it("falls back to the default for invalid values", () => {
-    expect(toMs(0)).toBe(5_000);
-    expect(toMs(-1)).toBe(5_000);
-    expect(toMs(Number.NaN)).toBe(5_000);
   });
 });

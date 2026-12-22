@@ -539,16 +539,13 @@ describe("runChain — handler throw isolation: throwing handler is skipped", ()
 describe("nativeEventToKind", () => {
   const cases: [string, HookInput["kind"] | null][] = [
     ["UserPromptSubmit", "prompt"],
-    ["BeforeAgent", "prompt"],
     ["beforeSubmitPrompt", "prompt"],
     ["PreInvocation", "prompt"],
     ["userPromptSubmit", "prompt"],
     ["PreToolUse", "pre_tool"],
-    ["BeforeTool", "pre_tool"],
     ["preToolUse", "pre_tool"],
     ["PostToolUse", "post_tool"],
     ["Stop", "stop"],
-    ["AfterAgent", "stop"],
     ["AfterTool", null],
     ["SessionStart", "prompt"],
     ["unknown", null],

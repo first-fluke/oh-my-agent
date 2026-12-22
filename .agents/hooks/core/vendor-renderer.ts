@@ -123,7 +123,7 @@ function renderMemoryFacts(facts: MemoryFact[]): string[] {
   });
 }
 
-function renderClaudeSnapshot(input: StateSnapshotRenderInput): string {
+export function renderStateSnapshot(input: StateSnapshotRenderInput): string {
   const facts = input.facts ?? [];
   const events = renderRecentEvents(input.recentEvents);
   return [
@@ -141,23 +141,4 @@ function renderClaudeSnapshot(input: StateSnapshotRenderInput): string {
   ]
     .join("\n")
     .slice(0, MAX_SNAPSHOT_CHARS);
-}
-
-export function renderStateSnapshot(input: StateSnapshotRenderInput): string {
-  switch (input.vendor) {
-    case "claude":
-      return renderClaudeSnapshot(input);
-    case "antigravity":
-    case "codex":
-    case "commandcode":
-    case "cursor":
-    case "grok":
-    case "kimi":
-    case "kiro":
-    case "minimax":
-    case "qoder":
-    case "pi":
-    case "qwen":
-      return renderClaudeSnapshot(input);
-  }
 }

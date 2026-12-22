@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { makePromptOutput } from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
 import { renderStateSnapshot } from "../../.agents/hooks/core/vendor-renderer.ts";
 
 describe("hook vendor renderer", () => {
@@ -228,7 +228,7 @@ describe("hook vendor renderer", () => {
         ],
         facts: [],
       });
-      const parsed = JSON.parse(makePromptOutput(vendor, rendered)) as {
+      const parsed = JSON.parse(HOST_OUTPUT[vendor].context(rendered)) as {
         hookSpecificOutput?: {
           hookEventName?: string;
           additionalContext?: string;
@@ -253,7 +253,7 @@ describe("hook vendor renderer", () => {
       recentEvents: [],
       facts: [],
     });
-    const parsed = JSON.parse(makePromptOutput("codex", rendered)) as {
+    const parsed = JSON.parse(HOST_OUTPUT.codex.context(rendered)) as {
       additionalContext?: string;
       additional_context?: string;
       hookSpecificOutput?: {
@@ -286,7 +286,7 @@ describe("hook vendor renderer", () => {
       ],
       facts: [],
     });
-    const parsed = JSON.parse(makePromptOutput("cursor", rendered)) as {
+    const parsed = JSON.parse(HOST_OUTPUT.cursor.context(rendered)) as {
       additionalContext?: string;
       additional_context?: string;
       hookSpecificOutput?: {

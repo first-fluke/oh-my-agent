@@ -14,23 +14,6 @@ export function toPosixPath(p: string): string {
 const MAX_DEPTH = 20;
 
 /**
- * Walk up from startDir to find the git repository root.
- * This prevents CLAUDE_PROJECT_DIR pointing to a subdirectory
- * (e.g. packages/i18n during a build) from creating state files
- * in the wrong location.
- */
-export function resolveGitRoot(startDir: string): string {
-  let dir = startDir;
-  for (let i = 0; i < MAX_DEPTH; i++) {
-    if (existsSync(join(dir, ".git"))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) return startDir;
-    dir = parent;
-  }
-  return startDir;
-}
-
-/**
  * Files under `<dir>/.agents/` that mark an OMA install. A bare `.agents/`
  * holding only runtime output (a stray `state/` or `backup/` tree written from
  * a sub-directory) is not an install and never becomes the project root.

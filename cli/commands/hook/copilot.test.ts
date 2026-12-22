@@ -3,8 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeInput } from "./adapters.js";
-import { renderCopilotHookResult } from "./copilot.js";
-import { runHookDispatch } from "./dispatch.js";
+import { renderHookResult, runHookDispatch } from "./dispatch.js";
+import type { HandlerResult, HookInput } from "./types.js";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -117,10 +117,16 @@ describe("Copilot hook compatibility", () => {
     ).toMatchObject({ toolInput: {} });
   });
 
+  const render = (
+    result: HandlerResult,
+    kind: HookInput["kind"],
+    event: string,
+  ) => renderHookResult(result, "copilot", kind, event).output;
+
   it("emits top-level permission and mutation fields without Claude envelopes", () => {
     expect(
       JSON.parse(
-        renderCopilotHookResult(
+        render(
           { type: "block", reason: "protected command" },
           "pre_tool",
           "PreToolUse",
@@ -132,22 +138,13 @@ describe("Copilot hook compatibility", () => {
     });
     expect(
       JSON.parse(
-        renderCopilotHookResult(
-          {
-            type: "mutate",
-            updatedInput: {
-              command: "bash filter.sh",
-            },
-          },
+        render(
+          { type: "mutate", updatedInput: { command: "bash filter.sh" } },
           "pre_tool",
           "PreToolUse",
         ),
       ),
-    ).toEqual({
-      modifiedArgs: {
-        command: "bash filter.sh",
-      },
-    });
+    ).toEqual({ modifiedArgs: { command: "bash filter.sh" } });
   });
 
   it("injects session and post-tool context and keeps prompt-submit output empty", () => {
@@ -155,22 +152,17 @@ describe("Copilot hook compatibility", () => {
       type: "context",
       additionalContext: "project context",
     } as const;
-    expect(
-      JSON.parse(renderCopilotHookResult(context, "prompt", "SessionStart")),
-    ).toEqual({ additionalContext: "project context" });
-    expect(
-      JSON.parse(renderCopilotHookResult(context, "post_tool", "PostToolUse")),
-    ).toEqual({ additionalContext: "project context" });
-    expect(renderCopilotHookResult(context, "prompt", "UserPromptSubmit")).toBe(
-      "",
+    const injected = { additionalContext: "project context" };
+    expect(JSON.parse(render(context, "prompt", "SessionStart"))).toEqual(
+      injected,
     );
+    expect(JSON.parse(render(context, "post_tool", "PostToolUse"))).toEqual(
+      injected,
+    );
+    expect(render(context, "prompt", "UserPromptSubmit")).toBe("");
     expect(
       JSON.parse(
-        renderCopilotHookResult(
-          { type: "block", reason: "work remains" },
-          "stop",
-          "Stop",
-        ),
+        render({ type: "block", reason: "work remains" }, "stop", "Stop"),
       ),
     ).toEqual({ decision: "block", reason: "work remains" });
   });

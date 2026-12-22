@@ -9,11 +9,11 @@ import {
   STANDALONE_HOOK_VENDORS,
 } from "../../constants/standalone-hooks.js";
 import {
+  coreHookVendor,
   extractSessionId,
   nativeEventToKind,
   normalizeInput,
 } from "./adapters.js";
-import { coreHookVendor } from "./copilot.js";
 import {
   HANDLER_REGISTRY,
   renderHookResult,
@@ -116,7 +116,5 @@ export async function runStandaloneHookScript(
     handlerVendor,
     kind,
     kind === "post_tool" ? nativeEvent : DEFAULT_EVENTS.prompt,
-    // pi's checked-in tool_call bridge reads hookSpecificOutput.
-    handlerVendor === "pi" ? "claude" : handlerVendor,
   );
 }

@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
-import { makePreToolOutput } from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
 import { run } from "../../.agents/hooks/core/test-filter.ts";
 
 // The filter script of this repository's own `.agents/hooks/core` is used.
@@ -86,7 +86,7 @@ describe("test-filter hook", () => {
       description: "tests",
     });
     expect(updated).toMatchObject({ timeout: 60000, description: "tests" });
-    const output = JSON.parse(makePreToolOutput("claude", updated ?? {}));
+    const output = JSON.parse(HOST_OUTPUT.claude.mutate(updated ?? {}));
     expect(output.hookSpecificOutput.hookEventName).toBe("PreToolUse");
     expect(output.hookSpecificOutput.updatedInput.command).toContain("vitest");
   });

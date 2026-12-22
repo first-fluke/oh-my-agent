@@ -162,8 +162,8 @@ export function detectCliVersionGap(opts: {
 
 /**
  * Whether this vendor event shows prompt-kind context to the agent. Copilot
- * renders context only on SessionStart (see renderCopilotHookResult); every
- * other prompt-kind event goes through makePromptOutput.
+ * renders context only on SessionStart (see HOST_OUTPUT); every
+ * other prompt-kind event renders context.
  */
 export function deliversPromptContext(
   vendor: Vendor,
