@@ -1,7 +1,7 @@
 {
   "name": "oh-my-agent",
   "version": "27.10.2",
-  "releaseDate": "2026-12-22T07:34:09.356Z",
+  "releaseDate": "2026-12-22T08:04:17.892Z",
   "repository": "https://github.com/first-fluke/oh-my-agent",
   "files": [
     {
@@ -201,8 +201,8 @@
     },
     {
       "path": ".agents/hooks/core/keyword-detector.ts",
-      "sha256": "99ad9e814481ca27bf57e240af6d2bd4480d7ea8606e77caf23e3b8a7a53d746",
-      "size": 57367
+      "sha256": "68284669a878be015e88842cef33c69bb62be7b2a586cd0bafeb56ce9c95fd03",
+      "size": 52839
     },
     {
       "path": ".agents/hooks/core/memory-adapter.ts",
@@ -236,8 +236,8 @@
     },
     {
       "path": ".agents/hooks/core/scm-guard.ts",
-      "sha256": "dc58b833f5cbec03b0765df74f86c8e252bc66757c8688677a1f1beeefca1028",
-      "size": 77524
+      "sha256": "c785ac77145120449448eb3b9e890b3ab7740b8d297591c6b47c0397bdd03243",
+      "size": 81320
     },
     {
       "path": ".agents/hooks/core/serena-primer.ts",
@@ -285,19 +285,14 @@
       "size": 4163
     },
     {
-      "path": ".agents/hooks/core/state-lock.ts",
-      "sha256": "88b0270001e0135e695fa0838b6e841bbd050d5ee2a5c21ab71cd546b47c0530",
-      "size": 5569
-    },
-    {
       "path": ".agents/hooks/core/state-marker.ts",
       "sha256": "a8a055d17dcb35c4092c5475f308e9f20a26fd0616c840af0b4753f26b591949",
       "size": 330
     },
     {
       "path": ".agents/hooks/core/test-filter.ts",
-      "sha256": "2393e47368cb9ec240fcf5d6aae56f21233a8c3541517865042f034fcc8332af",
-      "size": 7161
+      "sha256": "d3f8952c7f2e62620957d74707a39dac9ac87fbe7dc1151f79bdc083374f39fb",
+      "size": 6588
     },
     {
       "path": ".agents/hooks/core/triggers.json",
@@ -311,8 +306,8 @@
     },
     {
       "path": ".agents/hooks/core/vendor-detect.ts",
-      "sha256": "fd84d41fc0e66317ec598b0706a34954732bdb53adae46442c4d483ce4e7219b",
-      "size": 8208
+      "sha256": "d8cbeeb939914fa1c89367654f6b7e2974a6f47b0721f6788dc455d038454a33",
+      "size": 6733
     },
     {
       "path": ".agents/hooks/core/vendor-renderer.ts",
@@ -321,8 +316,8 @@
     },
     {
       "path": ".agents/hooks/variants/antigravity.json",
-      "sha256": "3bd5882d82b9175d713789f1d05949ff75c08d8317e80243d2ef1ff3b3b20f65",
-      "size": 1452
+      "sha256": "bca131cce94a52527fd549a6c97609b5f48e55ec4a25e7a465231311ca5abb7a",
+      "size": 1453
     },
     {
       "path": ".agents/hooks/variants/claude.json",
@@ -336,8 +331,8 @@
     },
     {
       "path": ".agents/hooks/variants/commandcode/oma.ts",
-      "sha256": "4f76df683476b4c32012d5cda6a2b96c5e966e7793a7e962965cbd3792239572",
-      "size": 13963
+      "sha256": "d57826ec8fe7600062b83b25118de5f97de1fbe7b54bbdd41b16375ea1245ba3",
+      "size": 14082
     },
     {
       "path": ".agents/hooks/variants/commandcode.json",
@@ -346,13 +341,13 @@
     },
     {
       "path": ".agents/hooks/variants/copilot.json",
-      "sha256": "c708e805d107340a05cbb1eea9d28d6446e92e670a05147d11f2d00d64aac16f",
-      "size": 1515
+      "sha256": "1263ff24abe534e6c8a8e7a511219679d2610062443aa2aeac26050297f382b4",
+      "size": 1516
     },
     {
       "path": ".agents/hooks/variants/cursor.json",
-      "sha256": "2c72536d97e19ff43630cf391e797ab54408223b264e6ec5a00a3d4c15d41827",
-      "size": 1568
+      "sha256": "d7cfe4b946480c7dba15c8d22815aa191ad29f41d0ff57e5d99852f7b8444105",
+      "size": 1569
     },
     {
       "path": ".agents/hooks/variants/grok.json",
@@ -386,8 +381,8 @@
     },
     {
       "path": ".agents/hooks/variants/opencode/oma.ts",
-      "sha256": "2822b65b9f30933aa030ce1cce2cc02a52642aacfb6b5e39ba3c46bec84fc3db",
-      "size": 20053
+      "sha256": "ae638199185099ae9a4ffb22a967dc2089e07f43a9f906f8fa07d16aba8fdd80",
+      "size": 20697
     },
     {
       "path": ".agents/hooks/variants/pi/README.md",
@@ -396,13 +391,13 @@
     },
     {
       "path": ".agents/hooks/variants/pi/index.ts",
-      "sha256": "1985090754d9c82ab4e7d83090fb7b32a70b5819fd24cc44301a6a47bd54a019",
-      "size": 11862
+      "sha256": "038c19276da5549d302b54243c5570e64fc2886364ebd474ab76d166c4c45428",
+      "size": 12038
     },
     {
       "path": ".agents/hooks/variants/qoder.json",
-      "sha256": "58256228de3d65381ed5fa470dacb06d041992a97b0abcc5999a21dddbdbdc88",
-      "size": 1286
+      "sha256": "ebb7cccea3c3ef1d129f6a9bb6c82a81f92b758e5639b8f560e9cee58e0f8d40",
+      "size": 1287
     },
     {
       "path": ".agents/hooks/variants/qwen.json",
@@ -421,8 +416,8 @@
     },
     {
       "path": ".agents/oma-config.yaml",
-      "sha256": "5895038f8ea94f1e39f8162d5b44513587239cc8de97caa437da41faf41d085c",
-      "size": 32842
+      "sha256": "2d0dbb20c0df12f9237941580ae55d523681bf982f29a815bbba42823d8a6e0e",
+      "size": 32918
     },
     {
       "path": ".agents/plugins/marketplace.json",
@@ -1716,8 +1711,8 @@
     },
     {
       "path": ".agents/skills/oma-scm/resources/cm-operations.md",
-      "sha256": "c424202e6df4f7fd72ddb8b39e0ae3adaa49cca44e89fe655a0ea1ee3ebe1b84",
-      "size": 2378
+      "sha256": "6505be74a5e0a1f07e9896b2e9afb0bb6dbc04339ca9d7a00c19d31b20ec42ee",
+      "size": 2504
     },
     {
       "path": ".agents/skills/oma-scm/resources/codeowners-playbook.md",
@@ -1731,8 +1726,8 @@
     },
     {
       "path": ".agents/skills/oma-scm/resources/merge-risk.md",
-      "sha256": "cb2545b6d3a20ff1f35b6927f7a302216d50df7034cf587a9e8e70680546825e",
-      "size": 11775
+      "sha256": "d40e06a9cc5ae41be0741c8a9f77e3d8d7600bb5849861f8f0a6694d25d6ed59",
+      "size": 11855
     },
     {
       "path": ".agents/skills/oma-scm/resources/onboarding-risk-signals.md",
@@ -2256,6 +2251,6 @@
   "metadata": {
     "skillCount": 33,
     "workflowCount": 24,
-    "totalFiles": 449
+    "totalFiles": 448
   }
 }
