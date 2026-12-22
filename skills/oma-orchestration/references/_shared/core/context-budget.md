@@ -4,7 +4,7 @@ Keep the context relevant to the current task. Prefer scoped search and reads fo
 
 ## Measure actual loading
 
-`bun scripts/measure-skill-context.ts` reports file-size estimates using UTF-8 bytes / 4. It is not an Astra tokenizer or a live usage measurement. The routed tier is the entry skill; resource tiers are comparison scenarios, not instructions to preload those files. Generated vendor aliases are not independent prompt copies.
+Estimate the tokens of a file as its UTF-8 bytes / 4, for example from `wc -c`. This is neither a tokenizer nor a live usage measurement. Count the entry skill first, and a resource only when the task loads it. Generated vendor aliases are not independent prompt copies.
 
 Measure the assembled prompt separately when changing injection. Include the owning entry, runtime contracts, task instructions, and any references actually supplied. The runtime retains a required entry even if it exceeds its soft budget and reports the overrun. Reduce that entry or select a narrower skill; do not silently drop its contract.
 
