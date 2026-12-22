@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { AGENTS_STATE_DIR, agentsPathFromRoot } from "../../constants/paths.js";
-import { getGitStats } from "../../io/git.js";
+import { getGitStats, getHeadCommit } from "../../io/git.js";
 import {
   getCompletedTasksCount,
   getCoordinationStoreDirs,
@@ -100,6 +100,7 @@ function createEmptyMetrics(): Metrics {
     linesRemoved: 0,
     lastUpdated: new Date().toISOString(),
     startDate: new Date().toISOString(),
+    lastCommit: "HEAD~10",
   };
 }
 
@@ -197,7 +198,7 @@ export async function stats(
       : 0;
 
   for (const [skill, count] of Object.entries(detectedSkills)) {
-    metrics.skillsUsed[skill] = (metrics.skillsUsed[skill] || 0) + count;
+    metrics.skillsUsed[skill] = Math.max(metrics.skillsUsed[skill] || 0, count);
   }
 
   if (completedTasks > metrics.tasksCompleted) {
@@ -205,6 +206,7 @@ export async function stats(
   }
 
   if (sessionMeta.id) {
+    if (metrics.lastSessionId !== sessionMeta.id) metrics.sessions += 1;
     const isTerminalStatus = ["completed", "failed", "aborted"].includes(
       sessionMeta.status || "",
     );
@@ -223,10 +225,14 @@ export async function stats(
     metrics.lastSessionDuration = sessionDurationSeconds;
   }
 
-  metrics.filesChanged += gitStats.filesChanged;
-  metrics.linesAdded += gitStats.linesAdded;
-  metrics.linesRemoved += gitStats.linesRemoved;
-  metrics.sessions += 1;
+  // Metrics saved before lastCommit existed already hold the recent commits.
+  if (metrics.lastCommit) {
+    const added = getGitStats(cwd, metrics.lastCommit);
+    metrics.filesChanged += added.filesChanged;
+    metrics.linesAdded += added.linesAdded;
+    metrics.linesRemoved += added.linesRemoved;
+  }
+  metrics.lastCommit = getHeadCommit(cwd) ?? metrics.lastCommit;
 
   saveMetrics(cwd, metrics);
 

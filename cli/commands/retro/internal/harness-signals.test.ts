@@ -67,19 +67,19 @@ describe("collectHarnessSignals", () => {
     expect(signals[0]?.suggestedTarget).toContain("lessons-learned.md");
   });
 
-  it("maps spawn.no-workspace-artifact blockers to a dispatch-config proposal", () => {
+  it("maps spawn.incomplete-result blockers to a dispatch-config proposal", () => {
     const ws = makeWorkspace();
     writeEvents(ws, "oma-sig2", [
       event("blocker.raised", {
-        code: "spawn.no-workspace-artifact",
-        summary: "agent backend exited 0 but wrote no artifact",
+        code: "spawn.incomplete-result",
+        summary: "backend run r1 ended with partial: no artifact",
         vendor: "antigravity",
       }),
     ]);
 
     const signals = collectHarnessSignals(ws, 7);
     expect(signals).toHaveLength(1);
-    expect(signals[0]?.key).toBe("spawn.no-workspace-artifact");
+    expect(signals[0]?.key).toBe("spawn.incomplete-result");
     expect(signals[0]?.suggestedTarget).toContain("oma-config.yaml");
     expect(signals[0]?.latestSummary).toContain("no artifact");
   });

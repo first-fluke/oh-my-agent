@@ -1293,7 +1293,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Осиротевшие файлы `subagent-*.pid` во временном каталоге ОС (`os.tmpdir()`: обычно `/tmp` в Linux, `$TMPDIR` в macOS, `%TEMP%` в Windows).
 - Осиротевшие файлы `subagent-*.log` в том же каталоге.
 - **Осиротевшие языковые серверы Serena** — когда MCP-клиент (например, Claude) завершается, его `serena start-mcp-server` переходит под init, а дочерние процессы LSP (`tsserver`, `pyright`, …, сотни МБ) продолжают работать без клиента. Здесь они завершаются. Случай *простаивающих, но ещё подключённых* серверов отдельно обрабатывает [`serena reap`](#serena).
-- Каталоги Gemini Antigravity (brain, implicit, knowledge) в `.gemini/antigravity/`.
+- Каталоги Gemini Antigravity (brain, implicit, knowledge) в `.gemini/antigravity/`. `--json` удаляет их содержимое только вместе с `--yes`; `~/.gemini/antigravity/` никогда не затрагивается.
 
 **Примеры:**
 ```bash

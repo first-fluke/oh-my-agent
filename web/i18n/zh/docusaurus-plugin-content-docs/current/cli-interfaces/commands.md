@@ -1243,7 +1243,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - 系统临时目录（`os.tmpdir()`：Linux 上通常为 `/tmp`，macOS 上为 `$TMPDIR`，Windows 上为 `%TEMP%`）中孤立的 `subagent-*.pid` 文件。
 - 同一目录中孤立的 `subagent-*.log` 文件。
 - **孤立的 Serena 语言服务器**：MCP 客户端（例如 Claude）退出后，它的 `serena start-mcp-server` 进程会被重新挂到 init 下，其 LSP 子进程（`tsserver`、`pyright` 等，占用数百 MB）在没有客户端的情况下继续运行。这些进程由此命令回收。*空闲但仍处于连接状态*的情况由 [`serena reap`](#serena) 单独处理。
-- `.gemini/antigravity/` 下的 Gemini Antigravity 目录（brain、implicit、knowledge）。
+- `.gemini/antigravity/` 下的 Gemini Antigravity 目录（brain、implicit、knowledge）。`--json` 仅在同时使用 `--yes` 时才删除其内容；`~/.gemini/antigravity/` 永远不会被改动。
 
 **示例**：
 ```bash

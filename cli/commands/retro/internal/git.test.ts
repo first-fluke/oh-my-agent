@@ -1,6 +1,7 @@
 import * as child_process from "node:child_process";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  countAIAssistedCommits,
   getCommitsWithStats,
   getDefaultBranch,
   getFileChanges,
@@ -21,6 +22,20 @@ describe("retro/git.ts", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("counts a commit with several AI co-authors once", () => {
+    vi.mocked(child_process.execFileSync).mockReturnValue(
+      [
+        "\0Co-authored-by: Claude <noreply@anthropic.com>",
+        "Co-authored-by: Copilot <copilot@github.com>",
+        "",
+        "\0Plain body",
+        "\0Co-Authored-By: Claude <noreply@anthropic.com>",
+      ].join("\n"),
+    );
+    const window = { since: "7 days ago", label: "7d", days: 7 };
+    expect(countAIAssistedCommits("/repo", window, "origin/main")).toBe(2);
   });
 
   it("parses default branch from origin HEAD", () => {

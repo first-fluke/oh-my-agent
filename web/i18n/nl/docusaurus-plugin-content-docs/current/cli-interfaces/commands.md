@@ -1290,7 +1290,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Verweesde `subagent-*.pid`-bestanden in de tijdelijke map van het OS (`os.tmpdir()`: meestal `/tmp` op Linux, `$TMPDIR` op macOS, `%TEMP%` op Windows).
 - Verweesde `subagent-*.log`-bestanden in dezelfde map.
 - **Verweesde Serena-language-servers** — wanneer een MCP-client (bijvoorbeeld Claude) afsluit, wordt `serena start-mcp-server` aan init gekoppeld en blijven de LSP-kindprocessen (`tsserver`, `pyright`, …, honderden MB) zonder client draaien. Deze worden hier opgeruimd. Het geval *inactief maar nog gekoppeld* wordt apart afgehandeld door [`serena reap`](#serena).
-- Gemini Antigravity-mappen (brain, implicit, knowledge) onder `.gemini/antigravity/`.
+- Gemini Antigravity-mappen (brain, implicit, knowledge) onder `.gemini/antigravity/`. `--json` verwijdert de inhoud alleen samen met `--yes`; `~/.gemini/antigravity/` blijft altijd ongemoeid.
 
 **Voorbeelden:**
 ```bash

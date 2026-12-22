@@ -1293,7 +1293,7 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - Archivos `subagent-*.pid` huérfanos en el directorio temporal del sistema operativo (`os.tmpdir()`: normalmente `/tmp` en Linux, `$TMPDIR` en macOS y `%TEMP%` en Windows).
 - Archivos `subagent-*.log` huérfanos en el mismo directorio.
 - **Servidores de lenguaje Serena huérfanos**: cuando sale un cliente MCP (por ejemplo, Claude), su `serena start-mcp-server` se reasigna a init y sus procesos LSP hijos (`tsserver`, `pyright`, …, cientos de MB) siguen ejecutándose sin cliente. Aquí se recuperan. El caso *inactivo pero todavía conectado* lo gestiona por separado [`serena reap`](#serena).
-- Directorios de Gemini Antigravity (brain, implicit, knowledge) bajo `.gemini/antigravity/`.
+- Directorios de Gemini Antigravity (brain, implicit, knowledge) bajo `.gemini/antigravity/`. `--json` solo elimina su contenido junto con `--yes`; `~/.gemini/antigravity/` nunca se toca.
 
 **Ejemplos:**
 ```bash
