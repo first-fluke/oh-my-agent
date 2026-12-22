@@ -15,27 +15,11 @@ import { isRecord } from "../utils/type-guards.js";
 import { browserMcpDocument } from "../vendors/browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
-  type BrowserMcpTarget,
+  nativeEntry,
   piAgentDir,
   reconciliationMcpTargets,
 } from "../vendors/browser-mcp-targets.js";
 import { refreshSerenaEntry, serenaMcpEntry } from "../vendors/serena.js";
-
-/** A stdio server in the form this host's config file uses. */
-function nativeEntry(
-  target: BrowserMcpTarget,
-  server: { command: string; args: string[] },
-): Record<string, unknown> {
-  if (target.entry === "opencode")
-    return {
-      type: "local",
-      command: [server.command, ...server.args],
-      enabled: true,
-    };
-  if (target.entry === "copilot")
-    return { type: "local", ...server, tools: ["*"] };
-  return target.entry === "stdio" ? { type: "stdio", ...server } : server;
-}
 
 /** Only native projections are changed. The shipped .agents/mcp.json stays the default template. */
 export function syncProviderMcp(
@@ -79,7 +63,7 @@ export function syncProviderMcp(
     }
     if (refreshExisting) {
       if (!isRecord(current)) continue;
-      const updated = refreshSerenaEntry(current, serena, mode);
+      const updated = refreshSerenaEntry(current, serena);
       if (updated === current) continue;
       for (const key of Object.keys(updated))
         doc.set([...serenaKey, key], updated[key]);
@@ -102,9 +86,7 @@ export function syncProviderMcp(
         (isRecord(saved) ? saved.serena : undefined) ?? current ?? serena;
       doc.set(
         serenaKey,
-        isRecord(restored)
-          ? refreshSerenaEntry(restored, serena, mode)
-          : restored,
+        isRecord(restored) ? refreshSerenaEntry(restored, serena) : restored,
       );
       doc.set(gortexKey, isRecord(saved) ? saved.gortex : undefined);
       delete state[target.path];

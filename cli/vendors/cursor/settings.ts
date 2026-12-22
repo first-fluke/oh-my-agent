@@ -1,17 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { serenaTransportMode } from "../../utils/config.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
-import { isRecord } from "../../utils/type-guards.js";
-import {
-  hasSerenaDashboardOpenDisabled,
-  isLegacyUvxSerena,
-  omaSerenaContext,
-  RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  type SerenaMcpEntry,
-  serenaMcpEntry,
-} from "../serena.js";
 
 /** Global cursor-agent CLI config (`~/.cursor/cli-config.json`). */
 function cursorCliConfigPath(): string {
@@ -63,90 +53,4 @@ export function disableCursorAgentAttribution(
   };
   safeWriteJson(configPath, config);
   return true;
-}
-
-/**
- * Recommended Cursor settings managed by oh-my-agent.
- * Applies to project-local `.cursor/mcp.json`.
- *
- * Cursor reads `.cursor/mcp.json` (top-level `mcpServers`). Until 2026-05
- * oh-my-agent symlinked this to `.agents/mcp.json`, but the serena upstream
- * docs now recommend `--context=ide` for Cursor and `--context=claude-code`
- * for Claude Code — those values can't share the same file. So Cursor gets
- * its own generated MCP config that mirrors `.agents/mcp.json` but overrides
- * the serena entry with the Cursor-appropriate context.
- */
-
-export const RECOMMENDED_CURSOR_MCP = {
-  "chrome-devtools": RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  get serena(): SerenaMcpEntry {
-    return serenaMcpEntry("ide", serenaTransportMode());
-  },
-};
-
-interface CursorMcpServer {
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
-  url?: string;
-  [key: string]: unknown;
-}
-
-export interface CursorSettings {
-  mcpServers?: Record<string, CursorMcpServer>;
-  [key: string]: unknown;
-}
-
-function hasCursorMcpTransport(
-  server: CursorMcpServer | undefined,
-): server is CursorMcpServer {
-  if (!server) return false;
-  return typeof server.command === "string" || typeof server.url === "string";
-}
-
-function isWrongContextSerena(server: CursorMcpServer | undefined): boolean {
-  if (server?.command !== "serena") return false;
-  if (!Array.isArray(server.args)) return false;
-  const contextIdx = server.args.indexOf("--context");
-  if (contextIdx === -1) return false;
-  const value = server.args[contextIdx + 1];
-  return value !== omaSerenaContext("ide");
-}
-
-export function needsCursorSettingsUpdate(rawSettings: unknown): boolean {
-  if (!isRecord(rawSettings)) return true;
-  const mcp = rawSettings.mcpServers;
-  if (!isRecord(mcp)) return true;
-  const chromeDevtools = mcp["chrome-devtools"] as CursorMcpServer | undefined;
-  if (!hasCursorMcpTransport(chromeDevtools)) return true;
-  const serena = mcp.serena as CursorMcpServer | undefined;
-  if (!hasCursorMcpTransport(serena)) return true;
-  if (isLegacyUvxSerena(serena)) return true;
-  if (isWrongContextSerena(serena)) return true;
-  if (!hasSerenaDashboardOpenDisabled(serena)) return true;
-  return false;
-}
-
-/**
- * Build the recommended Cursor MCP config. Other MCP servers (chrome-devtools,
- * context7, etc.) are preserved from existing settings; serena is rewritten
- * to use `--context=ide`.
- */
-export function applyRecommendedCursorSettings(
-  rawSettings: unknown,
-): CursorSettings {
-  const base: CursorSettings = isRecord(rawSettings)
-    ? (rawSettings as CursorSettings)
-    : {};
-  const currentMcp = isRecord(base.mcpServers) ? base.mcpServers : {};
-
-  base.mcpServers = {
-    ...currentMcp,
-    "chrome-devtools":
-      currentMcp["chrome-devtools"] ??
-      RECOMMENDED_CURSOR_MCP["chrome-devtools"],
-    serena: { ...RECOMMENDED_CURSOR_MCP.serena },
-  };
-
-  return base;
 }

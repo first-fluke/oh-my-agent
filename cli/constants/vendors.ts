@@ -143,7 +143,7 @@ export const CLI_SKILLS_DIR: Record<CliTool, SkillTargetSpec> & {
   cursor: skillsAt(".cursor/skills"),
   hermes: skillsAt(".hermes/skills/oma", { requiresHomeConsent: true }),
   // Kimi's hooks are global-only (~/.kimi-code/config.toml), so selecting it
-  // always entails a HOME write. (MCP stays project-scoped: vendors/kimi/mcp.ts.)
+  // always entails a HOME write. (MCP stays project-scoped: platform/host-mcp.ts.)
   kimi: skillsAt(".kimi-code/skills", {
     requiresHomeConsent: true,
     optIn: true,

@@ -1,38 +1,10 @@
-import { isRecord } from "../../utils/type-guards.js";
 /**
  * Recommended Codex CLI settings managed by oh-my-agent.
  * Applies to project-local `.codex/config.toml`.
- *
- * Codex CLI reads `mcp_servers.<name>` TOML tables to register MCP servers
- * via stdio. Serena is registered with `--context codex`.
  */
 
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
-import { serenaTransportMode } from "../../utils/config.js";
-import {
-  hasPinnedLocalSerenaBridge,
-  hasSerenaDashboardOpenDisabled,
-  hasStaleSerenaTransport,
-  isLegacyUvxSerena,
-  RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  type SerenaMcpEntry,
-  serenaMcpEntry,
-  withSerenaDashboardOpenDisabled,
-} from "../serena.js";
-
-export const RECOMMENDED_SERENA_STARTUP_TIMEOUT_SEC = 90;
-
-export const RECOMMENDED_CODEX_MCP = {
-  "chrome-devtools": RECOMMENDED_CHROME_DEVTOOLS_MCP,
-  get serena(): SerenaMcpEntry {
-    return {
-      ...serenaMcpEntry("codex", serenaTransportMode()),
-      // Cold start still pays for language-server init, whichever transport is
-      // in play — the shared daemon just amortizes it across later sessions.
-      startup_timeout_sec: RECOMMENDED_SERENA_STARTUP_TIMEOUT_SEC,
-    };
-  },
-};
+import { isRecord } from "../../utils/type-guards.js";
 
 // Codex CLI experimental feature flags that default to false but oh-my-agent
 // enables when the user has not set them (Codex 0.124.0, 2026-05). An explicit
@@ -63,24 +35,9 @@ export interface CodexSettingsOptions {
   telemetry?: boolean;
 }
 
-interface CodexMcpServer {
-  command?: string;
-  args?: string[];
-  env?: Record<string, string>;
-  startup_timeout_sec?: number;
-  [key: string]: unknown;
-}
-
 export interface CodexSettings {
-  mcp_servers?: Record<string, CodexMcpServer>;
   features?: Record<string, unknown>;
   [key: string]: unknown;
-}
-
-function hasCodexMcpTransport(
-  server: CodexMcpServer | undefined,
-): server is CodexMcpServer {
-  return Boolean(server && typeof server.command === "string");
 }
 
 export function parseCodexConfig(rawText: string): CodexSettings {
@@ -114,18 +71,6 @@ export function needsCodexSettingsUpdate(
 ): boolean {
   if (!isRecord(settings)) return true;
   const typed = settings as CodexSettings;
-  const mcp = typed.mcp_servers;
-  const serena = isRecord(mcp) ? (mcp.serena as CodexMcpServer) : undefined;
-  if (!hasCodexMcpTransport(serena)) return true;
-  if (isLegacyUvxSerena(serena)) return true;
-  if (hasStaleSerenaTransport(serena, serenaTransportMode())) return true;
-  if (!hasSerenaDashboardOpenDisabled(serena)) return true;
-  if (typeof serena.startup_timeout_sec !== "number") return true;
-  const chromeDevtools = isRecord(mcp)
-    ? (mcp["chrome-devtools"] as CodexMcpServer)
-    : undefined;
-  if (!hasCodexMcpTransport(chromeDevtools)) return true;
-
   const features = isRecord(typed.features) ? typed.features : undefined;
   for (const key of Object.keys(RECOMMENDED_CODEX_FEATURES)) {
     // An explicit user value (including `false`) is kept; only absent flags
@@ -165,46 +110,6 @@ function applyPrivacyTable(
   }
 }
 
-function withSerenaStartupTimeout<T extends CodexMcpServer>(server: T): T {
-  if (typeof server.startup_timeout_sec === "number") return server;
-  return {
-    ...server,
-    startup_timeout_sec: RECOMMENDED_SERENA_STARTUP_TIMEOUT_SEC,
-  };
-}
-
-/**
- * Upgrade only OMA's former `uvx --from git+…/serena` launcher.
- *
- * This is deliberately narrower than {@link applyCodexSettings}: a project
- * update may encounter the user-global Codex config, where changing telemetry,
- * feature flags, or unrelated MCP servers would be an unexpected side effect.
- * The legacy launcher is an OMA-owned shape, however, and must move to the
- * shared bridge so it cannot start a separate Serena stack outside projects
- * that have their own `.codex/config.toml`.
- */
-export function migrateLegacyCodexSerena(
-  settings: unknown,
-  mode: "bridge" | "stdio" = serenaTransportMode(),
-): CodexSettings | null {
-  if (!isRecord(settings)) return null;
-  const base = settings as CodexSettings;
-  const currentMcp = isRecord(base.mcp_servers) ? base.mcp_servers : undefined;
-  const currentSerena = currentMcp?.serena as CodexMcpServer | undefined;
-  if (!isLegacyUvxSerena(currentSerena)) return null;
-
-  return {
-    ...base,
-    mcp_servers: {
-      ...currentMcp,
-      serena: withSerenaStartupTimeout({
-        ...currentSerena,
-        ...serenaMcpEntry("codex", mode),
-      }),
-    },
-  };
-}
-
 export function applyCodexSettings(
   settings: unknown,
   options: CodexSettingsOptions = {},
@@ -212,40 +117,6 @@ export function applyCodexSettings(
   const base: CodexSettings = isRecord(settings)
     ? (settings as CodexSettings)
     : {};
-  const currentMcp = isRecord(base.mcp_servers) ? base.mcp_servers : {};
-  const currentSerena = currentMcp.serena as CodexMcpServer | undefined;
-
-  // A usable entry is preserved as-is UNLESS its transport no longer matches
-  // the configured mode — otherwise an install that already had serena working
-  // would never move onto (or off) the shared daemon.
-  const keepCurrent =
-    hasCodexMcpTransport(currentSerena) &&
-    !hasStaleSerenaTransport(currentSerena, serenaTransportMode());
-
-  const nextSerena = withSerenaDashboardOpenDisabled(
-    withSerenaStartupTimeout(
-      keepCurrent
-        ? currentSerena
-        : { ...(currentSerena || {}), ...RECOMMENDED_CODEX_MCP.serena },
-    ),
-  );
-  // A stale local pin must not keep Codex from starting when Serena is down.
-  if (hasPinnedLocalSerenaBridge(currentSerena)) {
-    delete nextSerena.required;
-    if (currentSerena?.env !== undefined) nextSerena.env = currentSerena.env;
-    if (typeof currentSerena?.startup_timeout_sec === "number") {
-      nextSerena.startup_timeout_sec = currentSerena.startup_timeout_sec;
-    }
-  }
-
-  base.mcp_servers = {
-    ...currentMcp,
-    "chrome-devtools":
-      (currentMcp["chrome-devtools"] as CodexMcpServer | undefined) ??
-      RECOMMENDED_CODEX_MCP["chrome-devtools"],
-    serena: nextSerena,
-  };
-
   const currentFeatures = isRecord(base.features) ? base.features : {};
   const nextFeatures: Record<string, unknown> = { ...currentFeatures };
   for (const [key, value] of Object.entries(RECOMMENDED_CODEX_FEATURES)) {

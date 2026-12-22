@@ -105,8 +105,6 @@ const skillsState = vi.hoisted(() => ({
       skillNames: string[],
     ) => { created: string[]; skipped: string[]; removed: string[] }
   >(() => ({ created: [], skipped: [], removed: [] })),
-  applyCursorMcpSymlink: vi.fn(),
-  applyCursorMcpConfig: vi.fn(),
   readVendorsFromConfig: vi.fn(() => []),
   vendorRequiresHomeConsent: vi.fn((cli: string) => cli === "hermes"),
   getVendorDisplayPath: vi.fn((cli: string) =>

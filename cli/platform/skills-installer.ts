@@ -6,10 +6,6 @@ export type { CliTool, CliVendor, SkillInfo } from "../types/index.js";
 export * from "../utils/fs-utils.js";
 export * from "./fs-link.js";
 export {
-  applyCursorMcpConfig,
-  applyCursorMcpSymlink,
-} from "./skills-installer/cursor-mcp.js";
-export {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   detectExistingCliSymlinkDirs,

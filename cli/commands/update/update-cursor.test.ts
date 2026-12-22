@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -213,7 +214,6 @@ vi.mock("../../platform/skills-installer.js", () => ({
     skipped: [],
     removed: [],
   })),
-  applyCursorMcpConfig: vi.fn(),
   readVendorsFromConfig: vi.fn(() => configuredVendorsForTest),
   isHookVendor: vi.fn((v: string) =>
     ["claude", "codex", "cursor", "qwen"].includes(v),
@@ -444,10 +444,7 @@ describe("update cursor vendor adaptations", () => {
     ).mock.calls[0];
     expect(cursorRulesCall?.[0]).toContain(projectDir);
 
-    const mcpLinkCall = (
-      skills.applyCursorMcpConfig as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls[0];
-    expect(mcpLinkCall?.[0]).toContain(projectDir);
+    expect(existsSync(join(projectDir, ".cursor", "mcp.json"))).toBe(true);
 
     const firstMergeCall = (
       rules.mergeRulesIndexForVendor as unknown as ReturnType<typeof vi.fn>
@@ -481,10 +478,7 @@ describe("update cursor vendor adaptations", () => {
     ).mock.calls[0];
     expect(secondCursorRulesCall?.[0]).toContain(projectDir);
 
-    expect(
-      (skills.applyCursorMcpConfig as unknown as ReturnType<typeof vi.fn>).mock
-        .calls.length,
-    ).toBeGreaterThan(0);
+    expect(existsSync(join(projectDir, ".cursor", "mcp.json"))).toBe(true);
 
     const codexMergeCall = (
       rules.mergeRulesIndexForVendor as unknown as ReturnType<typeof vi.fn>

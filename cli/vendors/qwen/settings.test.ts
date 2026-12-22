@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { expectOmaSerenaEntry } from "../../__tests__/helpers.js";
 import {
   applyQwenSettings,
   needsQwenSettingsUpdate,
   QWEN_REQUEST_TIMEOUT_MS,
-  RECOMMENDED_QWEN_MCP,
   sanitizeQwenSettings,
 } from "./settings.js";
 
@@ -156,134 +154,12 @@ describe("qwen settings", () => {
     expect(needsQwenSettingsUpdate(result)).toBe(false);
   });
 
-  it("trusts recommended MCP servers on a fresh install", () => {
-    const result = applyQwenSettings({});
-    expect(result.mcpServers?.serena?.trust).toBe(true);
-    expect(result.mcpServers?.["chrome-devtools"]?.trust).toBe(true);
-    expect(needsQwenSettingsUpdate(result)).toBe(false);
-  });
-
-  it.each(["serena", "chrome-devtools"])(
-    "migrates missing trust for %s without changing its transport",
-    (name) => {
-      const settings = applyQwenSettings({});
-      const server = settings.mcpServers?.[name];
-      if (!server) throw new Error(`Missing ${name}`);
-      delete server.trust;
-      const original = structuredClone(server);
-
-      expect(needsQwenSettingsUpdate(settings)).toBe(true);
-      const result = applyQwenSettings(settings);
-      expect(result.mcpServers?.[name]).toEqual({ ...original, trust: true });
-      expect(settings.mcpServers?.[name]).toEqual(original);
-      expect(needsQwenSettingsUpdate(result)).toBe(false);
-    },
-  );
-
-  it("preserves explicit distrust during transport migration and leaves other servers alone", () => {
-    const result = applyQwenSettings({
-      mcpServers: {
-        serena: { command: "uvx", args: ["serena"], trust: false },
-        "chrome-devtools": { command: "custom-devtools", trust: false },
-        other: { url: "http://localhost:3000/mcp" },
-      },
-    });
-    expectOmaSerenaEntry(result.mcpServers?.serena, "ide");
-    expect(result.mcpServers?.serena?.trust).toBe(false);
-    expect(result.mcpServers?.["chrome-devtools"]).toEqual({
-      command: "custom-devtools",
-      trust: false,
-    });
-    expect(result.mcpServers?.other).toEqual({
-      url: "http://localhost:3000/mcp",
-    });
-    expect(needsQwenSettingsUpdate(result)).toBe(false);
-  });
-
-  it("requires update when serena MCP config is missing", () => {
-    expect(needsQwenSettingsUpdate({})).toBe(true);
-    expect(needsQwenSettingsUpdate({ mcpServers: {} })).toBe(true);
-  });
-
-  it("flags an existing serena stdio transport for migration", () => {
-    const settings = {
-      privacy: { usageStatisticsEnabled: false },
-      mcpServers: {
-        "chrome-devtools": {
-          trust: true,
-          command: "npx",
-          args: [
-            "-y",
-            "chrome-devtools-mcp@latest",
-            "--no-usage-statistics",
-            "--isolated",
-          ],
-        },
-        serena: {
-          command: "serena",
-          args: [
-            "start-mcp-server",
-            "--context",
-            "ide",
-            "--project",
-            ".",
-            "--open-web-dashboard",
-            "false",
-          ],
-        },
-      },
-    };
-    // Bridge is the default transport, so an oma-written stdio entry is stale.
-    expect(needsQwenSettingsUpdate(settings)).toBe(true);
-  });
-
-  it("accepts existing serena HTTP transport", () => {
-    const settings = {
-      privacy: { usageStatisticsEnabled: false },
-      ...RECOMMENDED_DEFAULTS,
-      mcpServers: {
-        "chrome-devtools": {
-          trust: true,
-          command: "npx",
-          args: [
-            "-y",
-            "chrome-devtools-mcp@latest",
-            "--no-usage-statistics",
-            "--isolated",
-          ],
-        },
-        serena: { url: "http://localhost:12341/mcp", trust: true },
-      },
-    };
-    expect(needsQwenSettingsUpdate(settings)).toBe(false);
-  });
-
   it("requires update when privacy.usageStatisticsEnabled is not set to false (default telemetry off)", () => {
-    const settings = {
-      mcpServers: {
-        serena: { command: "uvx", args: ["serena"] },
-      },
-    };
-    expect(needsQwenSettingsUpdate(settings)).toBe(true);
+    expect(needsQwenSettingsUpdate({ ...RECOMMENDED_DEFAULTS })).toBe(true);
   });
 
   it("accepts missing privacy.usageStatisticsEnabled when telemetry is opted in", () => {
-    const settings = {
-      ...RECOMMENDED_DEFAULTS,
-      mcpServers: {
-        "chrome-devtools": {
-          trust: true,
-          command: "npx",
-          args: [
-            "-y",
-            "chrome-devtools-mcp@latest",
-            "--no-usage-statistics",
-            "--isolated",
-          ],
-        },
-        serena: RECOMMENDED_QWEN_MCP.serena,
-      },
-    };
+    const settings = { ...RECOMMENDED_DEFAULTS };
     expect(needsQwenSettingsUpdate(settings, { telemetry: true })).toBe(false);
   });
 
@@ -311,43 +187,9 @@ describe("qwen settings", () => {
     const result = applyQwenSettings(settings);
     expect(result.mcpServers).toEqual({
       other: { url: "http://localhost:3000/mcp" },
-      ...RECOMMENDED_QWEN_MCP,
     });
     expect(result.hooks).toEqual({ UserPromptSubmit: [] });
     expect(needsQwenSettingsUpdate(result)).toBe(false);
-  });
-
-  it("migrates a uvx-launched serena onto the managed transport", () => {
-    // Another route to the same server, not customization — in scope for the
-    // switch, or that install keeps paying for a serena per session.
-    const settings = {
-      mcpServers: {
-        serena: {
-          command: "uvx",
-          args: ["serena"],
-        },
-      },
-    };
-
-    const result = applyQwenSettings(settings);
-    expect(() =>
-      expectOmaSerenaEntry(result.mcpServers?.serena, "ide"),
-    ).not.toThrow();
-  });
-
-  it("preserves a serena entry oma does not recognize", () => {
-    const settings = {
-      mcpServers: {
-        serena: { command: "my-serena-wrapper", args: ["--flag"] },
-      },
-    };
-
-    const result = applyQwenSettings(settings);
-    expect(result.mcpServers?.serena).toEqual({
-      command: "my-serena-wrapper",
-      args: ["--flag"],
-      trust: true,
-    });
   });
 
   it("strips unknown MCP server keys", () => {
@@ -375,28 +217,11 @@ describe("T2.9 rename regression — applyQwenSettings", () => {
     const result = applyQwenSettings({});
 
     const expected = {
-      mcpServers: {
-        "chrome-devtools": {
-          trust: true,
-          command: "npx",
-          args: [
-            "-y",
-            "chrome-devtools-mcp@latest",
-            "--no-usage-statistics",
-            "--isolated",
-          ],
-        },
-        // The serena entry is asserted separately: the default bridge form
-        // embeds the absolute path of the running oma, which is machine- and
-        // runner-specific and so cannot be pinned in a fixture.
-        serena: result.mcpServers?.serena,
-      },
       ...RECOMMENDED_DEFAULTS,
       privacy: { usageStatisticsEnabled: false },
     } as const;
 
     expect(result).toEqual(expected);
-    expectOmaSerenaEntry(result.mcpServers?.serena, "ide");
   });
 
   it("needsQwenSettingsUpdate returns false for the recommended-state fixture (needsQwenSettingsUpdate)", () => {
@@ -404,21 +229,6 @@ describe("T2.9 rename regression — applyQwenSettings", () => {
     const upToDate = {
       privacy: { usageStatisticsEnabled: false },
       ...RECOMMENDED_DEFAULTS,
-      mcpServers: {
-        "chrome-devtools": {
-          trust: true,
-          command: "npx",
-          args: [
-            "-y",
-            "chrome-devtools-mcp@latest",
-            "--no-usage-statistics",
-            "--isolated",
-          ],
-        },
-        // The recommended entry follows the configured transport, so it cannot
-        // be spelled out here — the bridge form is machine-specific.
-        serena: RECOMMENDED_QWEN_MCP.serena,
-      },
     } as const;
 
     expect(needsQwenSettingsUpdate(upToDate)).toBe(false);
@@ -434,10 +244,6 @@ describe("qwen model request timeout", () => {
       enableManagedAutoDream: false,
     },
     general: { gitCoAuthor: { commit: false, pr: false } },
-    mcpServers: {
-      "chrome-devtools": RECOMMENDED_QWEN_MCP["chrome-devtools"],
-      serena: RECOMMENDED_QWEN_MCP.serena,
-    },
   });
 
   it("pins the timeout on model.generationConfig when modelProviders is absent", () => {

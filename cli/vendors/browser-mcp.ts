@@ -6,6 +6,7 @@ import { resolveAsideCommand } from "./aside.js";
 import { browserMcpDocument } from "./browser-mcp-document.js";
 import {
   type BrowserMcpOptions,
+  nativeEntry,
   piAgentDir,
   reconciliationMcpTargets,
 } from "./browser-mcp-targets.js";
@@ -52,18 +53,7 @@ export function syncBrowserMcp(
         browser === "aside"
           ? { ...server.config, command: resolveAsideCommand() ?? "aside" }
           : server.config;
-      const config =
-        target.entry === "opencode"
-          ? {
-              type: "local",
-              command: [serverConfig.command, ...serverConfig.args],
-              enabled: true,
-            }
-          : target.entry === "copilot"
-            ? { type: "local", ...serverConfig, tools: ["*"] }
-            : target.entry === "stdio"
-              ? { type: "stdio", ...serverConfig }
-              : { ...serverConfig };
+      const config = nativeEntry(target, serverConfig);
       const existing = doc.get(keys);
       // Repair the default launcher after installation outside PATH, while
       // retaining custom commands, arguments, environment and vendor flags.

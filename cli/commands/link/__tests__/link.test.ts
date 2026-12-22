@@ -42,6 +42,11 @@ vi.mock("../../../platform/rules.js", () => ({
   ),
 }));
 
+// Covered by platform/host-mcp.test.ts.
+vi.mock("../../../platform/host-mcp.js", () => ({
+  seedHostMcp: vi.fn(() => []),
+}));
+
 vi.mock("../../../platform/pi-extension-composer.js", () => ({
   installPiExtension: vi.fn(),
 }));
@@ -55,7 +60,6 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   createGlobalSkillDiscoveryLinks: vi.fn(() => []),
   detectExistingCliSymlinkDirs: vi.fn(() => []),
-  applyCursorMcpConfig: vi.fn(),
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   installCopilotWorkflowPrompts: vi.fn(),
@@ -91,11 +95,6 @@ vi.mock("../../../utils/config.js", () => ({
 vi.mock("../../../vendors/antigravity/hud.js", () => ({
   installAntigravityHud: vi.fn(() => agyInstalledResult),
   refreshProjectAgyHooks: vi.fn(() => undefined),
-}));
-
-vi.mock("../../../vendors/claude/mcp.js", () => ({
-  applyClaudeMcp: vi.fn((mcp: unknown) => mcp),
-  needsClaudeMcpUpdate: vi.fn(() => false),
 }));
 
 vi.mock("../../../vendors/claude/settings.js", () => ({
@@ -173,7 +172,6 @@ import * as skills from "../../../platform/skills-installer.js";
 import * as vendorAdapter from "../../../platform/vendor-adapter.js";
 import * as safeWrite from "../../../utils/safe-write.js";
 import * as antigravity from "../../../vendors/antigravity/hud.js";
-import * as claudeMcp from "../../../vendors/claude/mcp.js";
 import * as claudeUserSettings from "../../../vendors/claude/user-settings.js";
 import * as grok from "../../../vendors/grok/settings.js";
 import * as hostTrust from "../../../vendors/host-trust.js";
@@ -524,25 +522,6 @@ describe("link kernel", () => {
   });
 
   describe("safeWriteJson routing", () => {
-    it("calls safeWriteJson for Claude .mcp.json (NOT .claude.json) when update is needed", () => {
-      (
-        claudeMcp.needsClaudeMcpUpdate as ReturnType<typeof vi.fn>
-      ).mockReturnValueOnce(true);
-
-      const projectDir = makeProject(["claude"]);
-      process.chdir(projectDir);
-
-      link({ quiet: true });
-
-      const calls = (
-        safeWrite.safeWriteJson as ReturnType<typeof vi.fn>
-      ).mock.calls.map((args: unknown[]) => args[0] as string);
-      const mcpCall = calls.find((p: string) => p.endsWith(".mcp.json"));
-      expect(mcpCall).toBeDefined();
-      const forbidden = calls.find((p: string) => p.endsWith(".claude.json"));
-      expect(forbidden).toBeUndefined();
-    });
-
     it("writes Qwen settings with automatic memory disabled when missing", async () => {
       const actual = await vi.importActual<
         typeof import("../../../vendors/qwen/settings.js")
@@ -1030,7 +1009,6 @@ describe("link kernel", () => {
       expect(vendorAdapter.installVendorAdaptations).not.toHaveBeenCalled();
       expect(skills.createVendorSymlinks).not.toHaveBeenCalled();
       expect(skills.createVendorWorkflowSymlinks).not.toHaveBeenCalled();
-      expect(skills.applyCursorMcpConfig).not.toHaveBeenCalled();
       expect(rules.applyCursorRules).not.toHaveBeenCalled();
       expect(rules.mergeRulesIndexForVendor).not.toHaveBeenCalled();
       expect(piExtension.installPiExtension).not.toHaveBeenCalled();

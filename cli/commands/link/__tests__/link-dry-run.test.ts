@@ -36,11 +36,8 @@ const homeWriters = {
     path: "/tmp/hookApprovals.json",
   })),
   agyHud: vi.fn(() => ({ installed: false, reason: "stubbed" })),
-  agyMcp: vi.fn(() => undefined),
   kimiHooks: vi.fn(() => ({ installed: false, reason: "stubbed" })),
-  kimiMcp: vi.fn(() => ({ installed: false })),
   grokTelemetry: vi.fn(),
-  grokProjectMcp: vi.fn(),
   cursorAttribution: vi.fn(),
 };
 
@@ -72,21 +69,9 @@ vi.mock("../../../vendors/antigravity/hud.js", () => ({
     homeWriters.agyHud(...(args as [])),
 }));
 
-vi.mock("../../../vendors/antigravity/mcp.js", () => ({
-  applyAntigravityMcpConfig: (...args: unknown[]) =>
-    homeWriters.agyMcp(...(args as [])),
-}));
-
 vi.mock("../../../vendors/kimi/hooks.js", () => ({
   installKimiHooks: (...args: unknown[]) =>
     homeWriters.kimiHooks(...(args as [])),
-}));
-
-// Spread the real module so the path resolver run.ts records with stays real:
-// the plan must name the file the writer would actually touch.
-vi.mock("../../../vendors/kimi/mcp.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../vendors/kimi/mcp.js")>()),
-  installKimiMcp: (...args: unknown[]) => homeWriters.kimiMcp(...(args as [])),
 }));
 
 // Lets a test point `homedir()` at a temp dir, so global-mode plans resolve
@@ -105,10 +90,7 @@ vi.mock("node:os", async (importOriginal) => {
 vi.mock("../../../vendors/grok/settings.js", () => ({
   applyGrokTelemetryConfig: (...args: unknown[]) =>
     homeWriters.grokTelemetry(...(args as [])),
-  applyGrokProjectMcp: (...args: unknown[]) =>
-    homeWriters.grokProjectMcp(...(args as [])),
   needsGrokTelemetryUpdate: () => true,
-  needsGrokProjectMcpUpdate: () => true,
 }));
 
 vi.mock("../../../vendors/cursor/settings.js", () => ({
@@ -228,11 +210,8 @@ describe("link --dry-run (real project writers)", () => {
     );
     expect(homeWriters.qwenApproval).not.toHaveBeenCalled();
     expect(homeWriters.agyHud).not.toHaveBeenCalled();
-    expect(homeWriters.agyMcp).not.toHaveBeenCalled();
     expect(homeWriters.kimiHooks).not.toHaveBeenCalled();
-    expect(homeWriters.kimiMcp).not.toHaveBeenCalled();
     expect(homeWriters.grokTelemetry).not.toHaveBeenCalled();
-    expect(homeWriters.grokProjectMcp).not.toHaveBeenCalled();
     expect(homeWriters.cursorAttribution).not.toHaveBeenCalled();
   });
 
@@ -433,6 +412,7 @@ describe("link --dry-run (real project writers)", () => {
       const root = makeProject("vendors:\n  - kimi\n");
       const home = makeHome();
       const kimiHome = join(home, "custom-kimi");
+      mkdirSync(kimiHome);
       vi.stubEnv("KIMI_CODE_HOME", kimiHome);
       _resetInstallContext();
       setInstallContext({ installRoot: root, mode: "global" });
@@ -443,7 +423,7 @@ describe("link --dry-run (real project writers)", () => {
       expect(planPath(plan, "installKimiHooks (merge)")).toBe(
         join(kimiHome, "config.toml"),
       );
-      expect(planPath(plan, "installKimiMcp")).toBe(join(kimiHome, "mcp.json"));
+      expect(planPath(plan, "MCP servers")).toBe(join(kimiHome, "mcp.json"));
     });
 
     it("records the project-local kimi mcp.json in project mode", () => {
@@ -452,7 +432,7 @@ describe("link --dry-run (real project writers)", () => {
 
       const { plan } = link({ quiet: true, dryRun: true });
 
-      expect(planPath(plan, "installKimiMcp")).toBe(
+      expect(planPath(plan, "MCP servers")).toBe(
         join(root, ".kimi-code", "mcp.json"),
       );
     });

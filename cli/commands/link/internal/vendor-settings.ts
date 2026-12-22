@@ -1,16 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import pc from "picocolors";
-import {
-  getInstallMode,
-  safeGetInstallMode,
-} from "../../../platform/install-context.js";
+import { seedHostMcp } from "../../../platform/host-mcp.js";
+import { safeGetInstallMode } from "../../../platform/install-context.js";
 import { applyCursorRules } from "../../../platform/rules.js";
-import {
-  applyCursorMcpConfig,
-  installCopilotWorkflowPrompts,
-} from "../../../platform/skills-installer.js";
+import { installCopilotWorkflowPrompts } from "../../../platform/skills-installer.js";
 import type { CliVendor } from "../../../types/index.js";
 import {
   readJsonForMerge,
@@ -24,12 +19,6 @@ import {
   installAntigravityHud,
   refreshProjectAgyHooks,
 } from "../../../vendors/antigravity/hud.js";
-import { applyAntigravityMcpConfig } from "../../../vendors/antigravity/mcp.js";
-import type { ClaudeMcpServer } from "../../../vendors/claude/mcp.js";
-import {
-  applyClaudeMcp,
-  needsClaudeMcpUpdate,
-} from "../../../vendors/claude/mcp.js";
 import {
   approveClaudeMcpServer,
   claudeLocalSettingsPath,
@@ -62,9 +51,7 @@ import {
 } from "../../../vendors/commandcode/statusline.js";
 import { disableCursorAgentAttribution } from "../../../vendors/cursor/settings.js";
 import {
-  applyGrokProjectMcp,
   applyGrokTelemetryConfig,
-  needsGrokProjectMcpUpdate,
   needsGrokTelemetryUpdate,
 } from "../../../vendors/grok/settings.js";
 import {
@@ -73,16 +60,7 @@ import {
 } from "../../../vendors/host-trust.js";
 import { kimiHome } from "../../../vendors/kimi/auth.js";
 import { installKimiHooks } from "../../../vendors/kimi/hooks.js";
-import {
-  installKimiMcp,
-  kimiMcpConfigPath,
-} from "../../../vendors/kimi/mcp.js";
-import {
-  applyKiroOmaHooksAgent,
-  applyKiroProjectMcp,
-  KIRO_PROJECT_MCP_PATH,
-  needsKiroMcpUpdate,
-} from "../../../vendors/kiro/settings.js";
+import { applyKiroOmaHooksAgent } from "../../../vendors/kiro/settings.js";
 import { minimaxHome } from "../../../vendors/minimax/auth.js";
 import {
   installMiniMaxHooks,
@@ -405,22 +383,6 @@ export function syncVendorSettings(
     }
   }
 
-  // Grok project-level MCP servers in `.grok/config.toml` (only [mcp_servers] supported).
-  // Registers Serena (and potentially others) so Grok can use the same MCPs as other vendors.
-  if (
-    configuredVendors.includes("grok") &&
-    needsGrokProjectMcpUpdate(nativeRoot)
-  ) {
-    record(
-      join(nativeRoot, ".grok", "config.toml"),
-      "write",
-      "grok project [mcp_servers]",
-    );
-    if (!dryRun) {
-      applyGrokProjectMcp(nativeRoot);
-    }
-  }
-
   // 4f-kiro. Kiro uses agent configuration for hooks and mcp.json for MCP.
   if (configuredVendors.includes("kiro")) {
     record(
@@ -430,72 +392,6 @@ export function syncVendorSettings(
     );
     if (!dryRun) {
       applyKiroOmaHooksAgent(nativeRoot);
-    }
-    if (needsKiroMcpUpdate(nativeRoot)) {
-      record(
-        join(nativeRoot, KIRO_PROJECT_MCP_PATH),
-        "write",
-        "kiro mcpServers",
-      );
-      if (!dryRun) {
-        applyKiroProjectMcp(nativeRoot);
-      }
-    }
-  }
-
-  // 4f. Claude Code project-level MCP (`.mcp.json` at project root, serena
-  //     with --context=claude-code, shared via version control). When the
-  //     file is missing, seed mcpServers from the SSOT `.agents/mcp.json` so
-  //     other servers (chrome-devtools, context7, etc.) are also exposed to
-  //     Claude. Existing user customizations in `.mcp.json` are preserved.
-  if (
-    safeGetInstallMode() !== "global" &&
-    configuredVendors.includes("claude")
-  ) {
-    const claudeMcpPath = join(root, ".mcp.json");
-    const claudeMcpExists = existsSync(claudeMcpPath);
-
-    // Read the SSOT server set so both first-seed and subsequent updates can
-    // propagate newly-added servers (chrome-devtools, context7, …) into
-    // `.mcp.json`. On first create the file is empty and every SSOT server is
-    // added; on later runs only servers still missing from `.mcp.json` are
-    // back-filled (existing user customizations are preserved). serena is
-    // excluded here — it's managed via RECOMMENDED_CLAUDE_MCP.
-    let ssotServers: Record<string, ClaudeMcpServer> | undefined;
-    const agentsMcpPath = join(root, ".agents", "mcp.json");
-    if (existsSync(agentsMcpPath)) {
-      try {
-        const ssot = JSON.parse(readFileSync(agentsMcpPath, "utf-8"));
-        if (ssot && typeof ssot === "object" && ssot.mcpServers) {
-          ssotServers = ssot.mcpServers as Record<string, ClaudeMcpServer>;
-        }
-      } catch {
-        ssotServers = undefined;
-      }
-    }
-
-    const claudeMcpRead = readJsonForMerge(claudeMcpPath);
-    if (claudeMcpRead.status === "invalid") {
-      // User MCP servers live here; a parse failure must not reseed it.
-      warnUnmergeable(claudeMcpPath, claudeMcpRead.reason);
-    }
-    const claudeMcp =
-      claudeMcpRead.status === "ok" ? claudeMcpRead.value : undefined;
-    if (
-      claudeMcpRead.status !== "invalid" &&
-      (!claudeMcpExists || needsClaudeMcpUpdate(claudeMcp, ssotServers))
-    ) {
-      record(
-        claudeMcpPath,
-        "write",
-        claudeMcpExists
-          ? "claude mcp (back-fill SSOT)"
-          : "claude mcp (seed from SSOT)",
-      );
-      if (!dryRun) {
-        const next = applyClaudeMcp(claudeMcp ?? {}, ssotServers);
-        safeWriteJson(claudeMcpPath, next);
-      }
     }
   }
 
@@ -563,31 +459,6 @@ export function syncVendorSettings(
         console.log(`${pc.yellow("⚠")} agy: ${agyResult.reason}`);
       }
     }
-
-    // 4e. Antigravity MCP — agy reads from a dedicated `mcp_config.json`
-    //     (separate from legacy ~/.gemini/settings.json mcpServers key).
-    //     Project: <root>/.agents/mcp_config.json
-    //     Global:  ~/.gemini/antigravity-cli/mcp_config.json
-    //     Mirrors oma's SSOT mcp.json so users get the same servers without
-    //     manual setup. See docs/oma-config-semantics.md.
-    try {
-      const mode = getInstallMode();
-      record(
-        mode === "global"
-          ? join(homedir(), ".gemini", "antigravity-cli", "mcp_config.json")
-          : join(root, ".agents", "mcp_config.json"),
-        "write",
-        "applyAntigravityMcpConfig",
-      );
-      if (!dryRun) {
-        const written = applyAntigravityMcpConfig(root, mode);
-        if (written && !quiet) {
-          console.log(`${pc.green("✓")} agy mcp_config.json: ${written}`);
-        }
-      }
-    } catch {
-      // getInstallMode may not be set in some test contexts — skip silently.
-    }
   } else if (safeGetInstallMode() === "project") {
     // Not selected, but a committed .agents/hooks.json may still carry oma-*
     // entries from an earlier install with machine-specific paths. Normalize
@@ -649,20 +520,6 @@ export function syncVendorSettings(
         console.log(`${pc.yellow("⚠")} kimi: ${kimiResult.reason}`);
       }
     }
-    // Kimi MCP: serena + chrome-devtools into mcp.json (Claude-style JSON).
-    // Mode-aware — project installs write <root>/.kimi-code/mcp.json, global
-    // installs write ~/.kimi-code/mcp.json (skipped silently when absent).
-    record(
-      kimiMcpConfigPath(root, safeGetInstallMode()),
-      "write",
-      "installKimiMcp",
-    );
-    if (!dryRun) {
-      const kimiMcp = installKimiMcp(root);
-      if (kimiMcp.installed && kimiMcp.path && !quiet) {
-        console.log(`${pc.green("✓")} kimi mcp.json: ${kimiMcp.path}`);
-      }
-    }
   }
 
   // 4i. MiniMax Code (mcode) — dedicated installer. A project install writes
@@ -714,15 +571,9 @@ export function syncVendorSettings(
     }
   }
 
-  // 5. Cursor-specific: MCP config (regular file, serena with --context=ide) +
-  //    rules + disable cursor-agent commit/PR attribution (no "Co-authored-by:
+  // 5. Cursor-specific: rules + disable cursor-agent commit/PR attribution (no "Co-authored-by:
   //    Cursor" stamping).
   if (configuredVendors.includes("cursor")) {
-    record(
-      join(nativeRoot, ".cursor", "mcp.json"),
-      "write",
-      "applyCursorMcpConfig",
-    );
     record(join(nativeRoot, ".cursor", "rules"), "write", "applyCursorRules");
     record(
       join(homedir(), ".cursor", "cli-config.json"),
@@ -730,11 +581,17 @@ export function syncVendorSettings(
       "disableCursorAgentAttribution",
     );
     if (!dryRun) {
-      applyCursorMcpConfig(root, nativeRoot);
       applyCursorRules(nativeRoot, root);
       disableCursorAgentAttribution();
     }
   }
+
+  // 5b. MCP servers, for every host oma registers them with.
+  for (const path of seedHostMcp(root, configuredVendors, {
+    global: safeGetInstallMode() === "global",
+    dryRun,
+  }))
+    record(path, "write", "MCP servers");
 
   // 6. Host trust for oma's hooks. Most hosts hold a project's hooks (and
   //    often the whole session) back until the user trusts the folder, and
