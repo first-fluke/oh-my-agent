@@ -4,12 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   getProtectedTextCapability,
-  type ProtectedTextInvocation,
-  prepareProtectedTextWorkspace,
   protectTextInvocation,
-  resolveProtectedTextEffort,
 } from "../../../io/protected-text.js";
-import { type Invocation, planDispatch } from "../../../io/runtime-dispatch.js";
+import { planDispatch } from "../../../io/runtime-dispatch.js";
 import {
   resolvePromptFlag,
   resolveVendor,
@@ -31,22 +28,6 @@ export function evolutionErrorMessage(error: unknown): string {
   return redactEvolutionText(
     error instanceof Error ? error.message : String(error),
   ).slice(0, 500);
-}
-
-/** Compile supplied evidence through the vendor's protected text capability. */
-export function protectEvolutionInvocation(
-  invocation: Invocation,
-  vendor: string,
-  prompt: string,
-  effort?: string,
-): ProtectedTextInvocation {
-  return protectTextInvocation(
-    invocation,
-    vendor,
-    prompt,
-    evalDispatchTimeoutMs(),
-    effort,
-  );
 }
 
 export function readEvolutionOutput(output: string): string {
@@ -77,34 +58,20 @@ export function runEvolutionPrompt(prompt: string): string {
     process.env,
     { readOnly: true },
   );
-  const invocation = protectEvolutionInvocation(
-    plan.invocation,
-    vendor,
-    prompt,
-    resolveProtectedTextEffort("opt-agent"),
-  );
+  const invocation = protectTextInvocation(plan.invocation, vendor, prompt);
   const cwd = mkdtempSync(join(tmpdir(), "oma-evolution-"));
-  let cleanup = () => {};
   try {
-    const prepared = prepareProtectedTextWorkspace(invocation);
-    cleanup = prepared.cleanup;
-    const output = execFileSync(
-      prepared.invocation.command,
-      prepared.invocation.args,
-      {
-        cwd,
-        env: prepared.invocation.env,
-        encoding: "utf-8",
-        input: invocation.input,
-        stdio: ["pipe", "pipe", "pipe"],
-        timeout: evalDispatchTimeoutMs() + 1_000,
-        maxBuffer: 16 * 1024 * 1024,
-      },
-    );
-    const text = typeof output === "string" ? output : "";
-    return invocation.outputKind === "text" ? text : readEvolutionOutput(text);
+    const output = execFileSync(invocation.command, invocation.args, {
+      cwd,
+      env: invocation.env,
+      encoding: "utf-8",
+      input: invocation.input,
+      stdio: ["pipe", "pipe", "pipe"],
+      timeout: evalDispatchTimeoutMs() + 1_000,
+      maxBuffer: 16 * 1024 * 1024,
+    });
+    return readEvolutionOutput(typeof output === "string" ? output : "");
   } finally {
-    cleanup();
     rmSync(cwd, { recursive: true, force: true });
   }
 }

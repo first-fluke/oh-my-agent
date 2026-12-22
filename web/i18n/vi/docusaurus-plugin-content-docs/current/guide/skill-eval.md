@@ -269,7 +269,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer và Proposer của `oma skill optimize` resolve role `opt-agent`. Map `agents:` không có key `opt` (config schema từ chối key không xác định), nên role này luôn theo `model_preset` đang hoạt động, hoặc `agents.default.cli` khi dùng `model_preset: auto`. Khi không có `agents.eval`, role `eval` dùng cùng fallback đó. Việc thăng cấp cần `isolation: enforced`, điều mà chỉ protected profile của Claude và Codex native cung cấp (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
+Maintainer và Proposer của `oma skill optimize` resolve role `opt-agent`. Map `agents:` không có key `opt` (config schema từ chối key không xác định), nên role này luôn theo `model_preset` đang hoạt động, hoặc `agents.default.cli` khi dùng `model_preset: auto`. Khi không có `agents.eval`, role `eval` dùng cùng fallback đó. Việc thăng cấp cần `isolation: enforced`, điều mà chỉ protected profile của Claude cung cấp (xem [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Đo negative transfer {#negative-transfer-measurement}
 
@@ -283,20 +283,20 @@ Mỗi entry `negativeTransfer` mang `trials` (số so sánh ghép cặp đằng 
 
 `utilityLift` chỉ có ý nghĩa nếu **baseline arm chạy không có target skill**. Vấn đề là agent được dispatch tự động load mọi skill đã cài trong runtime, nên baseline ngây thơ vẫn lấy skill mà nó đáng ra phải không có — làm nhiễm so sánh (baseline ≈ treatment, lift ≈ 0).
 
-Để ngăn điều này, `--live` chạy **cả hai arm trong các workspace tạm riêng biệt**. Protected profile của Claude và Codex tắt việc tự động tìm skill/instruction và các agent tool. Treatment nhận target **chỉ** qua `SKILL.md` được inject. Exploratory profile dùng một skills directory đã lọc bỏ target, nhưng riêng điều đó không chứng minh được isolation.
+Để ngăn điều này, `--live` chạy **cả hai arm trong các workspace tạm riêng biệt**. Protected profile của Claude tắt việc tự động tìm skill/instruction và các agent tool. Treatment nhận target **chỉ** qua `SKILL.md` được inject. Exploratory profile dùng một skills directory đã lọc bỏ target, nhưng riêng điều đó không chứng minh được isolation.
 
 Working directory sạch che việc tìm skill cục bộ của project, nhưng runtime isolation còn phụ thuộc vào vendor profile. Report cho biết mức đã xác minh qua `isolation`:
 
 | Status | Ý nghĩa |
 |---|---|
-| `enforced` | Protected Claude với target ID hợp lệ và không có bản copy ở HOME, hoặc Codex native với việc chặn discovery/tool và các runtime thread check. Runtime contract thất bại sẽ hủy dispatch. |
+| `enforced` | Protected Claude với target ID hợp lệ và không có bản copy ở HOME. |
 | `best-effort` | Một runtime không có protected text profile, target ID không hợp lệ, hoặc có bản copy HOME của Claude; isolation không được xác minh. |
 | `unavailable` | Vendor dựa trên HOME (ví dụ **antigravity**, đọc từ `~/.gemini/antigravity-cli/skills`); cwd sạch không thể che nó. In cảnh báo và đánh dấu kết quả độ tin cậy thấp. |
 | n/a | Mock mode — không dispatch live. |
 
-Các runtime profile khác vẫn dùng được cho exploratory evaluation, nhưng kết quả `best-effort` và `unavailable` chặn việc thăng cấp trong live optimization. Eval vendor theo agent role `eval`. Codex dùng CLI login native và model/provider đã cấu hình của nó qua `app-server`; nó không âm thầm chuyển sang Claude hay một API-key client. Protected Codex contract nhắm tới CLI 0.154.x trên macOS/Linux với native file credential storage và một `auth.json` đã có sẵn. Một config home tạm riêng tư tham chiếu tới các config/auth file gốc đồng thời loại trừ shared bootstrap state; credential không được copy, và việc native refresh dùng auth file gốc. Các credential store keyring, auto và ephemeral hiện chưa được hỗ trợ. Phiên bản không được hỗ trợ, storage mode và lỗi contract trở thành dispatch error.
+Các runtime profile khác vẫn dùng được cho exploratory evaluation, nhưng kết quả `best-effort` và `unavailable` chặn việc thăng cấp trong live optimization. Eval vendor theo agent role `eval`. Codex chạy dưới dạng `codex exec` trong sandbox chỉ đọc với login, model và provider của bạn. Nó vẫn nạp instruction và skill từ HOME, nên trạng thái là `best-effort`.
 
-Judge chạy trong các thư mục tạm mới với optimization memory bị tắt. Judge Claude và Codex dùng cùng protected text transport như các evaluation arm. Cấu hình judge vendor được cố định trong suốt run.
+Judge chạy trong các thư mục tạm mới với optimization memory bị tắt. Chúng dùng cùng transport với các evaluation arm. Cấu hình judge vendor được cố định trong suốt run.
 
 ### `--live --record` {#live-record}
 
@@ -406,7 +406,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` cộng những gì vendor báo cáo cho các scored arm và, tách riêng, cho các judge call của chúng: số dispatch, input và output token (kể cả cache read và write), và chi phí USD. `status` là `actual` khi mọi dispatch đều báo usage, `partial` khi một số không báo, và `unknown` khi không dispatch nào báo (một text-only transport như Codex bridge không báo gì). Rollout đã ghi mang `usage` và `judgeUsage` cho mỗi entry, nên một mock replay báo chi phí của recording mà nó tái sử dụng thay vì bằng không.
+`usage` cộng những gì vendor báo cáo cho các scored arm và, tách riêng, cho các judge call của chúng: số dispatch, input và output token (kể cả cache read và write), và chi phí USD. `status` là `actual` khi mọi dispatch đều báo usage, `partial` khi một số không báo, và `unknown` khi không dispatch nào báo (một text-only transport như Codex không báo gì). Rollout đã ghi mang `usage` và `judgeUsage` cho mỗi entry, nên một mock replay báo chi phí của recording mà nó tái sử dụng thay vì bằng không.
 
 `repeatability` tách biến thiên ở mức task khỏi biến thiên giữa các lần chạy lại. `liftCi95` là t-interval 95% ghép cặp trên các lift theo task (null khi dưới hai task được chấm). Với `--trials` từ hai trở lên, `withinTaskStdDev` là độ lệch chuẩn trung bình theo task của lift theo trial, và `status` là `stable` chỉ khi khoảng loại trừ số 0 ở phía của lift; nếu không thì nó là `unstable` và một `pass` bị hạ xuống `warn`. Một run một trial báo `single-trial`: nó có thể cho thấy lift, nhưng không thể cho thấy lift đó lặp lại.
 
@@ -435,7 +435,7 @@ Mock determinism được giữ bằng cách ghi binary verdict (PASS/FAIL) củ
 
 **Data egress:** Trong `--live`, judge dispatch output của candidate arm đến vendor đã cấu hình để chấm. Cảnh báo một lần được in khi bắt đầu mỗi live run.
 
-Nếu mock run báo coverage không đủ, kiểm tra cảnh báo về `_rollouts` entry bị loại hoặc thiếu, sau đó chạy live recording pass sau khi sửa fixture hoặc skill. Việc thăng cấp bằng live yêu cầu một protected profile Claude hoặc Codex hoạt động được với `isolation: "enforced"`; các profile khác vẫn là exploratory.
+Nếu mock run báo coverage không đủ, kiểm tra cảnh báo về `_rollouts` entry bị loại hoặc thiếu, sau đó chạy live recording pass sau khi sửa fixture hoặc skill. Việc thăng cấp bằng live yêu cầu một protected profile Claude hoạt động được với `isolation: "enforced"`; các profile khác vẫn là exploratory.
 
 ---
 
@@ -455,7 +455,7 @@ Các thông báo này đến từ `oma skill eval` và `oma skill optimize`.
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Fixture thiếu `id`, `skill`, `domain`, `prompt` hoặc `weight` dạng số. Hoặc `checker.type` không phải `judge`, `assert` hay `regex`, hoặc thiếu `expect_contains` hay `pattern`. | Thêm hoặc sửa trường, ví dụ `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | Skill body, prompt, checker hoặc evaluator protocol đã thay đổi kể từ lúc ghi. | Chạy lại `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Có ít hơn năm task được chấm sau khi bỏ qua và loại trừ. | Sửa các cảnh báo được in phía trên thông báo này, rồi ghi lại. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude hoặc Codex (xem [Chọn model cho evaluation và optimizer](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Role `eval` resolve tới một vendor không có protected profile. | Đặt `agents.eval` thành một model Claude (xem [Chọn model cho evaluation và optimizer](#choose-the-evaluation-and-optimizer-models)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Một arm hoặc judge call vượt quá `OMA_SKILL_EVAL_TIMEOUT_MS`. | Nâng `OMA_SKILL_EVAL_TIMEOUT_MS` cho các fixture cần câu trả lời dài. |
 | `Choose either --live or --mock` | Đã truyền cả hai flag. | Chỉ truyền một trong hai. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` chạy mà không có `--live`. | Thêm `--live`, hoặc dùng `oma skill eval --mock` cho các check offline. |

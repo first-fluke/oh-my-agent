@@ -271,7 +271,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer и Proposer команды `oma skill optimize` разрешают роль `opt-agent`. В карте `agents:` нет ключа `opt` (схема config отклоняет неизвестные ключи), поэтому эта роль всегда следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Без `agents.eval` роль `eval` использует тот же fallback. Для продвижения нужен `isolation: enforced`, который обеспечивают только защищённые профили Claude и нативного Codex (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).
+Maintainer и Proposer команды `oma skill optimize` разрешают роль `opt-agent`. В карте `agents:` нет ключа `opt` (схема config отклоняет неизвестные ключи), поэтому эта роль всегда следует активному `model_preset` или `agents.default.cli` при `model_preset: auto`. Без `agents.eval` роль `eval` использует тот же fallback. Для продвижения нужен `isolation: enforced`, который обеспечивает только защищённый профиль Claude (см. [Изоляцию skill](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Измерение negative transfer
 
@@ -285,20 +285,20 @@ Maintainer и Proposer команды `oma skill optimize` разрешают р
 
 `utilityLift` имеет смысл только если **baseline arm запускается без target skill**. Проблема в том, что dispatchированный agent автоматически загружает все skill, установленные в его runtime, поэтому наивный baseline всё равно подхватил бы skill, который должен измеряться без него — сравнение загрязняется (baseline ≈ treatment, lift ≈ 0).
 
-Чтобы этого не произошло, `--live` запускает **обе стороны в отдельных временных workspace**. Защищённые профили Claude и Codex отключают автоматическое обнаружение skill/инструкций и инструменты агента. Treatment получает target **только** через внедрённый `SKILL.md`. Exploratory-профили используют отфильтрованный каталог skill без target, но одно это не доказывает изоляцию.
+Чтобы этого не произошло, `--live` запускает **обе стороны в отдельных временных workspace**. Защищённый профиль Claude отключает автоматическое обнаружение skill/инструкций и инструменты агента. Treatment получает target **только** через внедрённый `SKILL.md`. Exploratory-профили используют отфильтрованный каталог skill без target, но одно это не доказывает изоляцию.
 
 Чистый рабочий каталог скрывает локальное для проекта обнаружение skill, но изоляция runtime зависит и от профиля vendor. Report показывает проверенный уровень в поле `isolation`:
 
 | Статус | Значение |
 |---|---|
-| `enforced` | Защищённый Claude с допустимым ID target и без копии в HOME либо нативный Codex с подавлением discovery/инструментов и проверками thread в runtime. Сбой runtime-контракта прерывает dispatch. |
+| `enforced` | Защищённый Claude с допустимым ID target и без копии в HOME. |
 | `best-effort` | Runtime без защищённого текстового профиля, недопустимый ID target либо копия Claude в HOME; изоляция не проверена. |
 | `unavailable` | Vendor использует HOME (например, **antigravity**, который читает `~/.gemini/antigravity-cli/skills`); чистый cwd не может скрыть skill. Печатается warning, результат имеет низкую уверенность. |
 | n/a | Mock mode — live dispatch отсутствует. |
 
-Другие runtime-профили остаются доступными для exploratory-оценки, но результаты `best-effort` и `unavailable` блокируют продвижение live-оптимизации. Вендор eval определяется ролью агента `eval`. Codex использует собственный вход в CLI и настроенные модель/провайдер через `app-server`; он не переключается молча на Claude или клиент с API-ключом. Защищённый контракт Codex рассчитан на CLI 0.154.x на macOS/Linux с нативным файловым хранилищем credential и существующим `auth.json`. Приватный временный config home ссылается на исходные файлы config/auth и исключает общее bootstrap-состояние; credential не копируются, а нативное обновление использует исходный файл auth. Хранилища credential keyring, auto и ephemeral сейчас не поддерживаются. Неподдерживаемые версии, режимы хранилища и сбои контракта становятся ошибками dispatch.
+Другие runtime-профили остаются доступными для exploratory-оценки, но результаты `best-effort` и `unavailable` блокируют продвижение live-оптимизации. Вендор eval определяется ролью агента `eval`. Codex запускается как `codex exec` в своей sandbox только для чтения с вашим входом, моделью и провайдером. Он по-прежнему загружает инструкции и skill из HOME, поэтому его статус — `best-effort`.
 
-Judge запускаются в свежих временных каталогах с отключённой памятью оптимизации. Judge Claude и Codex используют тот же защищённый текстовый transport, что и arm оценки. Конфигурация vendor judge фиксируется на время запуска.
+Judge запускаются в свежих временных каталогах с отключённой памятью оптимизации. Они используют тот же transport, что и arm оценки. Конфигурация vendor judge фиксируется на время запуска.
 
 ### --live --record
 
@@ -408,7 +408,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` суммирует то, что vendor сообщил для оцениваемых arm и, отдельно, для их вызовов judge: число dispatch, входные и выходные token (включая чтение и запись кэша) и стоимость в USD. `status` равен `actual`, когда usage сообщил каждый dispatch, `partial` — когда не все, и `unknown` — когда ни один (текстовый transport вроде моста Codex ничего не сообщает). Записанные rollout содержат `usage` и `judgeUsage` для каждой entry, поэтому mock replay сообщает стоимость записи, которую использует повторно, а не ноль.
+`usage` суммирует то, что vendor сообщил для оцениваемых arm и, отдельно, для их вызовов judge: число dispatch, входные и выходные token (включая чтение и запись кэша) и стоимость в USD. `status` равен `actual`, когда usage сообщил каждый dispatch, `partial` — когда не все, и `unknown` — когда ни один (текстовый transport вроде Codex ничего не сообщает). Записанные rollout содержат `usage` и `judgeUsage` для каждой entry, поэтому mock replay сообщает стоимость записи, которую использует повторно, а не ноль.
 
 `repeatability` отделяет вариативность между task от вариативности между повторными запусками. `liftCi95` — парный 95%-й t-интервал по lift отдельных task (null при менее чем двух оценённых task). При `--trials` не менее двух `withinTaskStdDev` — это среднее по task стандартное отклонение lift по trial, а `status` равен `stable` только когда интервал исключает ноль со стороны lift; иначе он равен `unstable`, и `pass` понижается до `warn`. Запуск с одним trial сообщает `single-trial`: он может показать lift, но не может показать, что lift воспроизводится.
 
@@ -437,7 +437,7 @@ Mock determinism сохраняется так: во время `--live --record
 
 **Data egress:** во время `--live` judge dispatch передаёт output candidate arm настроенному vendor для оценки. В начале каждого live run печатается однократное предупреждение.
 
-Если mock run сообщает недостаточное coverage, изучите warning об отброшенных или отсутствующих entry `_rollouts`, затем после исправления fixture или skill выполните live recording. Live-продвижение требует работающего защищённого профиля Claude или Codex с `isolation: "enforced"`; остальные профили остаются exploratory.
+Если mock run сообщает недостаточное coverage, изучите warning об отброшенных или отсутствующих entry `_rollouts`, затем после исправления fixture или skill выполните live recording. Live-продвижение требует работающего защищённого профиля Claude с `isolation: "enforced"`; остальные профили остаются exploratory.
 
 ---
 
@@ -457,7 +457,7 @@ Skill может содержать набор eval task, если fixture ра�
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | В fixture отсутствует `id`, `skill`, `domain`, `prompt` или числовой `weight`. Либо `checker.type` не равен `judge`, `assert` или `regex`, либо нет `expect_contains` или `pattern`. | Добавьте или исправьте поле, например `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | После записи изменились body skill, prompt, checker или протокол evaluator. | Снова выполните `--live --record`. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | После пропусков и исключений оценено меньше пяти task. | Исправьте warning, напечатанные выше этого сообщения, затем снова сделайте запись. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude или Codex (см. [Выбор моделей для оценки и optimizer](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Роль `eval` разрешается в vendor без защищённого профиля. | Задайте в `agents.eval` модель Claude (см. [Выбор моделей для оценки и optimizer](#choose-the-evaluation-and-optimizer-models)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Вызов arm или judge превысил `OMA_SKILL_EVAL_TIMEOUT_MS`. | Увеличьте `OMA_SKILL_EVAL_TIMEOUT_MS` для fixture, которым нужны длинные ответы. |
 | `Choose either --live or --mock` | Переданы оба флага. | Передайте только один из них. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` запущен без `--live`. | Добавьте `--live` или используйте `oma skill eval --mock` для offline-проверок. |
