@@ -54,14 +54,6 @@ vi.mock("../../vendors/index.js", () => {
   };
 });
 
-vi.mock("../../vendors/qwen/auth.js", () => ({
-  detectDeprecatedOAuthSession: vi.fn(() => ({
-    hasLegacySession: false,
-    migrationNeeded: false,
-  })),
-  printMigrationGuide: vi.fn(),
-}));
-
 vi.mock("../../io/runtime-dispatch.js", () => ({
   detectRuntimeVendor: vi.fn(() => "claude"),
 }));
