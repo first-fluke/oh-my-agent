@@ -71,6 +71,7 @@ describe("gemini parser", () => {
     };
     const sessionPath = join(chatsDir, "session-1.json");
     writeFileSync(sessionPath, JSON.stringify(session));
+    writeFileSync(join(chatsDir, "..", ".project_root"), "/work/my-proj\n");
 
     const start = new Date("2026-03-01T00:00:00Z").getTime();
     const end = new Date("2026-05-01T00:00:00Z").getTime();
@@ -95,6 +96,7 @@ describe("gemini parser", () => {
       sourcePath: sessionPath,
       vendorSessionId: "sess-1",
       project: "my-proj",
+      projectDir: "/work/my-proj",
     });
     expect(turns[1]).toMatchObject({
       role: "assistant",
