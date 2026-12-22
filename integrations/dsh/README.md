@@ -12,9 +12,10 @@ It ships executable JavaScript and needs no build or install-time scripts.
 - Network access to GitHub when first opening an uninitialized project.
 - Write access to that project's directory for automatic setup.
 
-The plugin depends on exactly `oh-my-agent@20.4.1` and invokes that package's
-CLI through Node.js. A global OMA installation or an `oma` executable on PATH
-is unnecessary. Existing OMA projects can run without the setup download.
+The plugin installs the newest published `oh-my-agent` (`27.10.1` or later) and
+invokes that package's CLI through Node.js. A global OMA installation or an
+`oma` executable on PATH is unnecessary. Existing OMA projects can run without
+the setup download.
 
 ## Install
 
@@ -59,7 +60,8 @@ When DSH creates the first agent in an uninitialized workspace, the plugin:
 1. Finds the nearest Git root, or uses the workspace directory when it has no
    Git root.
 2. Downloads the approximately 1 MB `agent-skills.tar.gz` release asset for
-   `cli-v20.4.1`, checks its SHA-256 checksum, and verifies its version.
+   the installed CLI version, checks its SHA-256 checksum, and verifies its
+   version.
 3. Copies missing project templates into `.agents/` and creates a minimal
    `.agents/oma-config.yaml`. Existing files are preserved.
 4. Refreshes DSH's skill discovery before the first model turn.
@@ -146,8 +148,9 @@ automatic setup separately from the per-hook `timeoutMs`.
 To use another CLI, add `command: /absolute/path/to/oma` and `commandArgs: []`.
 `command` names one executable; `commandArgs` is a literal argument array.
 These explicit overrides take precedence over the installed dependency. If
-you override the CLI, keep it compatible with the `20.4.1` project templates
-or initialize the project yourself and disable automatic setup.
+you override the CLI, keep it compatible with the project templates of the
+installed `oh-my-agent` dependency, or initialize the project yourself and
+disable automatic setup.
 
 The host environment is inherited so OMA can use the project's configured
 tools. Hook processes run in the agent's actual working
@@ -177,7 +180,11 @@ verification also uses published DSH packages for skill discovery, tool
 execution, and agent continuation. Its model responses are deterministic test
 fixtures; it makes no paid model calls.
 
-Plugin `0.2.0` verification on macOS: 52 Node tests passed. With global `oma`
+Checked with the published `oh-my-agent@27.10.1` on macOS, without DSH: first-use
+setup downloaded and verified that release's project assets, and its CLI
+allowed `pwd` and denied `git add .env`.
+
+Plugin `0.2.0` verification on macOS with `oh-my-agent@20.4.1`: 52 Node tests passed. With global `oma`
 excluded from PATH, first-use setup downloaded and verified the `20.4.1`
 project assets, refreshed a previously empty DSH skill catalog, discovered all
 33 OMA skills, and loaded `oma-qa`. The dependency's real CLI allowed `pwd`

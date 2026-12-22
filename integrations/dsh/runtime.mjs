@@ -1,8 +1,24 @@
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
 
-export const OMA_VERSION = "20.4.1";
+function resolveDependency(file, resolve) {
+  try {
+    return resolve(`oh-my-agent/${file}`);
+  } catch (cause) {
+    throw new Error(
+      "OMA CLI dependency is missing. Reinstall dsh-plugin-oma to install oh-my-agent.",
+      { cause },
+    );
+  }
+}
+
+/** Release of the installed CLI; project setup downloads the same release. */
+export function installedOmaVersion(resolve = require.resolve) {
+  const manifest = resolveDependency("package.json", resolve);
+  return JSON.parse(readFileSync(manifest, "utf8")).version;
+}
 
 export function resolveOmaRuntime(config = {}, resolve = require.resolve) {
   const commandArgs = config.commandArgs ?? [];
@@ -18,18 +34,8 @@ export function resolveOmaRuntime(config = {}, resolve = require.resolve) {
     }
     return { command: config.command, commandArgs };
   }
-  let cli;
-  try {
-    cli = resolve("oh-my-agent/bin/cli.js");
-  } catch (cause) {
-    throw new Error(
-      "OMA CLI dependency is missing. Reinstall dsh-plugin-oma to install oh-my-agent.",
-      { cause },
-    );
-  }
   return {
     command: process.execPath,
-    commandArgs: [cli, ...commandArgs],
-    version: OMA_VERSION,
+    commandArgs: [resolveDependency("bin/cli.js", resolve), ...commandArgs],
   };
 }

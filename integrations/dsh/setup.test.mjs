@@ -13,7 +13,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { OMA_VERSION } from "./runtime.mjs";
 import {
   createWorkspaceSetup,
   downloadProjectAssets,
@@ -21,6 +20,8 @@ import {
   projectArchiveFilter,
 } from "./setup.mjs";
 import { fakeAgent } from "./test-support.mjs";
+
+const RELEASE = "99.1.2";
 
 async function project(t) {
   const root = await mkdtemp(join(tmpdir(), "oma-dsh-project-"));
@@ -36,7 +37,7 @@ async function seed(directory) {
   );
   await writeFile(
     join(directory, "skills", "_version.json"),
-    JSON.stringify({ version: OMA_VERSION }),
+    JSON.stringify({ version: RELEASE }),
   );
 }
 
@@ -333,6 +334,7 @@ test("release checksum is checked before extraction and mismatched versions are 
   };
   let extracted = 0;
   await downloadProjectAssets(assets, new AbortController().signal, {
+    version: RELEASE,
     fetch,
     extract: async () => {
       extracted += 1;
@@ -341,10 +343,11 @@ test("release checksum is checked before extraction and mismatched versions are 
   });
   assert.equal(extracted, 1);
   assert.equal(requests.length, 2);
-  assert.match(requests[0], /cli-v20\.4\.1\/agent-skills\.tar\.gz\.sha256$/);
+  assert.match(requests[0], /cli-v99\.1\.2\/agent-skills\.tar\.gz\.sha256$/);
   await rm(join(root, "agent-skills.tar.gz"));
   await assert.rejects(
     downloadProjectAssets(assets, new AbortController().signal, {
+      version: RELEASE,
       fetch: async (url) =>
         new Response(url.endsWith(".sha256") ? "0".repeat(64) : bytes),
       extract: () => assert.fail("untrusted archive must not extract"),
@@ -353,6 +356,7 @@ test("release checksum is checked before extraction and mismatched versions are 
   );
   await assert.rejects(
     downloadProjectAssets(assets, new AbortController().signal, {
+      version: RELEASE,
       fetch,
       extract: async () => {
         await writeFile(

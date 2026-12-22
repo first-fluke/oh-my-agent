@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { OMA_VERSION, resolveOmaRuntime } from "./runtime.mjs";
+import { installedOmaVersion, resolveOmaRuntime } from "./runtime.mjs";
 
 test("default runtime executes the installed CLI with the current Node executable", () => {
   const cli = "/plugin/node_modules/oh-my-agent/bin/cli.js";
@@ -12,7 +14,6 @@ test("default runtime executes the installed CLI with the current Node executabl
   assert.deepEqual(runtime, {
     command: process.execPath,
     commandArgs: [cli, "--verbose"],
-    version: OMA_VERSION,
   });
 });
 
@@ -42,9 +43,22 @@ test("missing dependencies report a reinstall action and preserve the resolver e
   );
 });
 
-test("runtime asset version matches the exact installed CLI dependency", async () => {
-  const manifest = JSON.parse(
+test("project assets follow whichever CLI release is installed", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "oma-dsh-version-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const manifest = join(root, "package.json");
+  await writeFile(manifest, JSON.stringify({ version: "99.1.2" }));
+  const version = installedOmaVersion((id) => {
+    assert.equal(id, "oh-my-agent/package.json");
+    return manifest;
+  });
+  assert.equal(version, "99.1.2");
+});
+
+// Regression: an exact pin left the plugin on 20.4.1 for seven major versions.
+test("the CLI dependency accepts newer releases", async () => {
+  const { dependencies } = JSON.parse(
     await readFile(new URL("./package.json", import.meta.url), "utf8"),
   );
-  assert.equal(manifest.dependencies["oh-my-agent"], OMA_VERSION);
+  assert.match(dependencies["oh-my-agent"], /^>=\d+\.\d+\.\d+$/);
 });
