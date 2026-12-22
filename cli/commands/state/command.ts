@@ -12,10 +12,6 @@ import {
   renderRuntimeMigration,
 } from "../../state/runtime-migration.js";
 import {
-  evaluateSelfHealingGate,
-  renderSelfHealingGateResult,
-} from "../../state/self-healing.js";
-import {
   migrateLegacySessions,
   sessionMigrationActions,
 } from "../../state/session-migration.js";
@@ -355,25 +351,4 @@ export function registerState(program: Command): void {
   );
 
   registerTrajectory(program);
-
-  addOutputOptions(
-    program
-      .command("state:heal-check")
-      .description("Check whether self-healing is allowed for an agent")
-      .requiredOption("--agent <agentType>", "Agent or skill type, e.g. debug"),
-  ).action(
-    runAction(
-      async (options) => {
-        const result = evaluateSelfHealingGate({
-          workspace: resolveProjectRoot(),
-          agentType: options.agent as string,
-        });
-        printResult(options, result, renderSelfHealingGateResult);
-        if (!result.ok) {
-          process.exitCode = 1;
-        }
-      },
-      { supportsJsonOutput: true },
-    ),
-  );
 }

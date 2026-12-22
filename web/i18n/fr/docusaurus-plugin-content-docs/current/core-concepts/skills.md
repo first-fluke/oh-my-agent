@@ -386,5 +386,5 @@ Une expérience réelle consigne son hypothèse, les preuves du baseline et du c
 - [Workflows](./workflows.md) : workflows slash qui lisent les compétences
 - [Structure du projet](./project-structure.md) : emplacement de `.agents/skills/` après l’installation
 - [Résultats d’agents et reprise](../guide/agent-results-and-resume.md) : le cycle de vie natif `oma agent begin` → `oma agent finish`
-- [Évaluation des compétences](../guide/skill-eval.md) et [Optimisation des compétences](../guide/skill-opt.md)
+- [Évaluation des compétences](../guide/skill-eval.md)
 - Création : utilisez la compétence `oma-skill-creation`, puis exécutez `oma skill lint` et `oma skill audit`

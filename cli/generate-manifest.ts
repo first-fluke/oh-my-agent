@@ -48,7 +48,7 @@ const EXCLUDED_PATTERNS = [
   ".agents/oma-config.local.cue",
   ".agents/oma-config.local.yaml",
   ".agents/eval/",
-  // User-owned skill-evolution procedure files (see skills/opt/procedure.ts).
+  // User-owned files of the skill evolution that 28.0.0 removed.
   ".agents/evolution/",
 ];
 

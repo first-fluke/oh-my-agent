@@ -44,7 +44,6 @@ export function serializeReportAsJson(report: DoctorReport): string {
     },
     agentMemory: report.agentMemory,
     state: report.state,
-    selfHealing: report.selfHealing ?? null,
     timezoneAdvisory: report.timezoneAdvisory ?? null,
     removedConfigKeys: report.removedConfigKeys ?? [],
     configProblems: report.configProblems ?? [],

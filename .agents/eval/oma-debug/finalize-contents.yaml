@@ -2,7 +2,6 @@
 id: oma-debug-finalize-contents
 skill: oma-debug
 domain: debugging
-group: scenes
 prompt: |
   You are the OMA debugging agent in the last scene of a bug task: the
   fix is verified and you are writing the closing documentation. The

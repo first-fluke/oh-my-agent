@@ -1,7 +1,6 @@
 id: oma-qa-severity-labels
 skill: oma-qa
 domain: quality-review
-group: finding-format
 prompt: |
   You are reviewing a release candidate in an oma-managed repository and
   have confirmed four defects: (a) the login handler builds its SQL by

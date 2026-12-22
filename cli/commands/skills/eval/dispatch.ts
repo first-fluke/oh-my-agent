@@ -86,7 +86,6 @@ export async function runEvalDispatch(
   cwd: string,
   prompt: string,
   promptFlag: string | null,
-  beforeAttempt?: () => void,
 ): Promise<{ output: string; usage: DispatchUsage }> {
   const { args } = invocation;
   const promptIdx =
@@ -96,15 +95,13 @@ export async function runEvalDispatch(
         )
       : -1;
   const viaStdin = promptIdx >= 0;
-  const attempt = () => {
-    beforeAttempt?.();
-    return runEvalDispatchOnce(
+  const attempt = () =>
+    runEvalDispatchOnce(
       invocation,
       viaStdin ? args.filter((_, index) => index !== promptIdx) : args,
       cwd,
       invocation.input ?? (viaStdin ? prompt : undefined),
     );
-  };
   try {
     return await attempt();
   } catch (err) {
@@ -407,7 +404,6 @@ function planEvalInvocation(
 export function buildLiveDispatchFn(
   workspace: string,
   excludeSkillId?: string,
-  beforeAttempt?: () => void,
 ): LiveDispatchFn {
   const { vendor, config } = resolveVendor("eval-agent");
   const vendorConfig = config?.vendors?.[vendor] ?? {};
@@ -437,7 +433,7 @@ export function buildLiveDispatchFn(
       promptFlag,
       prompt,
     );
-    return runEvalDispatch(invocation, cwd, prompt, promptFlag, beforeAttempt);
+    return runEvalDispatch(invocation, cwd, prompt, promptFlag);
   };
 }
 
@@ -450,9 +446,7 @@ export function buildLiveDispatchFn(
  * grading. Design 016 Tier-2 flagged this for an opt-in warning; a one-line
  * console.warn is emitted on the FIRST judge dispatch within a --live run.
  */
-export function buildJudgeDispatchFn(
-  beforeAttempt?: () => void,
-): JudgeDispatchFn {
+export function buildJudgeDispatchFn(): JudgeDispatchFn {
   const { vendor, config } = resolveVendor("eval-agent");
   const vendorConfig = config?.vendors?.[vendor] ?? {};
   const promptFlag = resolvePromptFlag(vendor, vendorConfig.prompt_flag);
@@ -482,7 +476,6 @@ export function buildJudgeDispatchFn(
       judgeWorkspace,
       gradingPrompt,
       promptFlag,
-      beforeAttempt,
     ).finally(() => {
       rmSync(judgeWorkspace, { recursive: true, force: true });
     });

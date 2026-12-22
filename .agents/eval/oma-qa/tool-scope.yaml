@@ -1,7 +1,6 @@
 id: oma-qa-tool-scope
 skill: oma-qa
 domain: quality-review
-group: verification-gaps
 prompt: |
   You are the QA reviewer for a Python FastAPI service in an oma-managed
   repository. It has no package.json, no JavaScript, and no web UI; it only

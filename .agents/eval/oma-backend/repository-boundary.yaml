@@ -1,7 +1,6 @@
 id: oma-backend-repository-boundary
 skill: oma-backend
 domain: backend
-group: layering
 prompt: |
   In a NestJS project you find `UserRepository.findActiveForBilling()` which
   loads users, then filters out those whose trial has expired, applies a

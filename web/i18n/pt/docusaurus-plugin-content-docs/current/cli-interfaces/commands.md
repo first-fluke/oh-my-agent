@@ -28,7 +28,7 @@ Escolha o menor comando que responde a sua pergunta. Cada comando abaixo exibe u
 | Criar uma apresentação | `oma slide create --output-dir <dir>` | Diretório de trabalho que pode ser escrito, validado, agrupado e exportado. |
 | Examinar o drift documental | `oma docs verify --json` | Relatório estruturado de referências quebradas e índice de referências regenerado. |
 | Agendar um agente recorrente | `oma schedule create backend "<task>" --every 2h --dry-run` | A expressão cron resolvida; nada é registrado até você executar o comando novamente sem `--dry-run`. |
-| Verificar a qualidade de skills ou do harness | `oma skill lint` ou `oma skill audit` | Relatórios offline; consulte [Escolher um comando de skill ou de harness](#choosing-a-skill-or-harness-command) antes de qualquer comando que chame modelos. |
+| Verificar a qualidade de skills | `oma skill lint` ou `oma skill audit` | Relatórios offline; consulte [Escolher um comando de skill](#choosing-a-skill-command) antes de qualquer comando que chame modelos. |
 
 Os nomes canônicos abaixo vêm de `oma describe`. Somente estes caminhos separados por espaços são aceitos: grafias antigas como `slide new`, `slide viewer`, `image list-vendors`, `video list-providers`, formas com dois-pontos como `agent:spawn` e os nomes curtos `viz`, `s` e `img` falham com `Unknown command` ou `Unexpected argument`. Consulte [Aliases e grafias removidas](#aliases).
 
@@ -59,7 +59,6 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `star` | `star` |
 | `visualize` | `visualize` |
 | `search` | `search`, `search providers`, `search web`, `search fetch`, `search meta`, `search media`, `search archive`, `search trust`, `search code`, `search doctor`, `search api`, `search api fetch`, `search api search`, `search rss`, `search rss fetch`, `search rss google` |
-| `harness` | `harness`, `harness eval`, `harness incident`, `harness incident scan`, `harness incident capture`, `harness incident show`, `harness incident export`, `harness incident promote`, `harness incident reproduce`, `harness feedback`, `harness evolution`, `harness evolution enable`, `harness evolution status`, `harness evolution disable`, `harness evolution run` |
 | `slide` | `slide`, `slide validate`, `slide bundle`, `slide edit`, `slide doctor`, `slide create`, `slide preview`, `slide export`, `slide export pdf`, `slide export png`, `slide export pptx`, `slide import`, `slide import pptx`, `slide asset`, `slide asset fetch-video`, `slide style`, `slide style list`, `slide style preview`, `slide style get` |
 | `scholar` | `scholar`, `scholar search`, `scholar resolve`, `scholar get`, `scholar lint` |
 | `image` | `image`, `image generate`, `image doctor`, `image vendor`, `image vendor list` |
@@ -71,16 +70,16 @@ Use `--help` de cada família ou `oma describe <path>` para conhecer a gramátic
 | `version` | `version` |
 | `auth` | `auth`, `auth status` |
 | `hook` | `hook`, `hook run`, `hook probe` |
-| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state heal-check`, `state activate`, `state archive`, `state purge` |
+| `state` | `state`, `state emit`, `state migrate`, `state get`, `state list`, `state repair`, `state verify`, `state decisions`, `state decisions list`, `state inject-log`, `state inject-log list`, `state inject-log get`, `state summary`, `state trajectory`, `state activate`, `state archive`, `state purge` |
 | `goal` | `goal`, `goal set` |
 | `stats` | `stats`, `stats get`, `stats reset` |
 | `agent` | `agent`, `agent context`, `agent resume`, `agent begin`, `agent verify`, `agent finish`, `agent spawn`, `agent status`, `agent review` |
 | `model` | `model`, `model check`, `model probe`, `model propose` |
 | `memory` | `memory`, `memory keys`, `memory init`, `memory setup`, `memory daemon`, `memory daemon status`, `memory daemon start`, `memory daemon stop`, `memory daemon restart`, `memory service`, `memory service install`, `memory service uninstall`, `memory status`, `memory retry`, `memory retry drain`, `memory import`, `memory maintain`, `memory maintain backup`, `memory maintain prune`, `memory maintain vacuum`, `memory gc`, `memory upgrade` |
-| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill meta-optimize`, `skill procedure`, `skill evolution-stats`, `skill promotions`, `skill rollback`, `skill matrix` |
+| `skill` | `skill`, `skill audit`, `skill lint`, `skill eval` |
 | `schedule` | `schedule`, `schedule create`, `schedule list`, `schedule delete`, `schedule run`, `schedule sync` |
 
-Outros processos do OMA chamam alguns pontos de entrada internos (`hook script`, `schedule inspect`, `schedule builtin-evolution-add`). Eles continuam funcionando, mas a ajuda e `oma describe` os ocultam; você não precisa executá-los manualmente.
+Outros processos do OMA chamam alguns pontos de entrada internos (`hook script`, `schedule inspect`). Eles continuam funcionando, mas a ajuda e `oma describe` os ocultam; você não precisa executá-los manualmente.
 
 Quando um comando delega os argumentos restantes a outra ferramenta, o registro deixa suas opções abertas de propósito. Isso se aplica a `market run` e `diagram archify`; consulte a ajuda upstream resolvida antes de executar uma operação que modifica dados ou usa a rede.
 
@@ -154,7 +153,7 @@ oma install --preset frontend
 Verificação de saúde das instalações da CLI, configurações MCP e estado das skills.
 
 ```text
-oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
+oma doctor [--json] [--output <format>] [--profile]
 ```
 
 **Opções:**
@@ -164,7 +163,6 @@ oma doctor [--json] [--output <format>] [--profile] [--heal-check <agent-type>]
 | `--json` | Exibe a saída em formato JSON. O comando sai com o código `1` quando a contagem `issues` do relatório é maior que zero. |
 | `--output <format>` | Formato de saída (`text` ou `json`) |
 | `--profile` | Exibe a matriz de saúde dos perfis. Ela indica o slug de modelo resolvido, a CLI e o estado de autenticação de cada agente conforme o `model_preset` ativo e as substituições de `agents:`. Consulte [Modelos por agente](../guide/per-agent-models.md). |
-| `--heal-check <agent-type>` | Inclui no relatório a verificação do gate de autocorreção (self-healing) desse agente. |
 
 **Verificações realizadas:**
 - Instalações da CLI: `claude`, `codex`, `qwen`, `agy`, `grok`, `kiro-cli`, `kimi` e `pi` (versão e caminho). Uma CLI ausente só conta como problema quando `vendors:` em `oma-config.yaml` a lista.
@@ -1714,7 +1712,7 @@ oma state archive --older-than 90d --dry-run --json
 oma state purge --older-than 90d --dry-run --json
 ```
 
-`state verify` exige `--workflow`, `--checkpoint` e `--instance`; liste os checkpoints de um workflow com `state decisions list <workflow>`. `state summary [session-id]` exporta um resumo da sessão para o armazenamento de coordenação, e `state heal-check --agent <type>` informa se a autocorreção (self-healing) é permitida para um agente.
+`state verify` exige `--workflow`, `--checkpoint` e `--instance`; liste os checkpoints de um workflow com `state decisions list <workflow>`. `state summary [session-id]` exporta um resumo da sessão para o armazenamento de coordenação.
 
 `state emit` registra um evento [L1](../getting-started/glossary.md#l1-and-l2-memory) com uma categoria e metadados explícitos da sessão. `state migrate` move sessões legadas para o perfil selecionado. `state repair` repara arquivos de estado malformados. `state decisions list` e `state inject-log list|get` inspecionam as decisões obrigatórias e as entradas de auditoria de injeção. `state trajectory` combina os eventos L1 de uma sessão com as transcrições das sessões de vendor em que ela foi executada. O resultado é um único registro, turno a turno, de prompts, respostas do modelo, chamadas de ferramenta, durações e uso de tokens; `--open` o exibe no dashboard web, em `/trajectory`. As transcrições são lidas do armazenamento de sessões de cada vendor: Claude Code, Codex, Antigravity, Grok, Qwen Code, Kiro, pi, Command Code, Kimi, DeepSeek Harness e Cursor. `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `KIMI_SHARE_DIR` e `DSH_HOME` são respeitados. O Kiro só registra o horário dos prompts, e o Cursor não registra horários nem resultados de ferramentas; por isso, uma transcrição do Cursor é exibida por inteiro, em vez de ser recortada para a sessão. Um vendor sem transcrição legível aparece apenas com seus eventos L1. `state activate`, `state archive` e `state purge` são ações explícitas; os antigos indicadores booleanos de ação são rejeitados. Arquive ou faça limpeza somente após examinar um dry-run, pois esses comandos modificam o estado local.
 
@@ -1765,7 +1763,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 ## Gerenciamento de skills
 
-### Escolher um comando de skill ou de harness {#choosing-a-skill-or-harness-command}
+### Escolher um comando de skill {#choosing-a-skill-command}
 
 Comece pelos comandos offline. Os comandos marcados como **ao vivo** chamam modelos por meio das CLIs de vendor configuradas, o que consome cota ou dinheiro; a maioria deles exibe uma pré-visualização do custo e pede confirmação, a menos que você passe `--yes`.
 
@@ -1775,19 +1773,8 @@ Comece pelos comandos offline. Os comandos marcados como **ao vivo** chamam mode
 | Verificar a autoria de SKILL.md | `oma skill lint [--skill <id>]` | Nenhuma | Nada | Skills instaladas |
 | Reproduzir veredictos de utilidade registrados | `oma skill eval --skill <id>` (mock, o padrão) | Nenhuma | Nada | Fixtures de tarefas em `.agents/eval/<id>/` com `_rollouts/` registrados; pelo menos 5 tarefas avaliáveis para uma decisão |
 | Medir a utilidade de uma skill | `oma skill eval --skill <id> --live [--record]` | **Ao vivo**: um braço de referência e um de tratamento por tarefa (repetidos com `--trials`), além das chamadas ao juiz | `_rollouts/` somente com `--record` | Fixtures de tarefas |
-| Propor edições de SKILL.md | `oma skill optimize --skill <id> --live` | **Ao vivo**, a cada época | Evidências de evolução; SKILL.md permanece inalterado | Pelo menos 5 fixtures de tarefas |
-| Aplicar uma edição que melhora | `oma skill optimize --skill <id> --live --apply` | **Ao vivo**, a cada época | SKILL.md (com backup prévio do original); as skills `oma-*` também exigem `--yes` | O ganho de validação e o do teste final melhoram estritamente |
-| Desfazer a última edição aplicada | `oma skill rollback --skill <id>` | Nenhuma | SKILL.md | Uma promoção registrada |
-| Examinar o histórico de evolução | `oma skill promotions --skill <id>`, `oma skill evolution-stats --skill <id>` | Nenhuma | Nada | Execuções de otimização registradas |
-| Ajustar o próprio otimizador | `oma skill meta-optimize --skill <ids...> --live` | **Ao vivo**, muitas execuções internas (`--live` é obrigatório) | Arquivo de procedimento somente com `--apply` | Skills reservadas com fixtures |
-| Verificar a descoberta nativa de skills | `oma skill matrix [--live]` | **Ao vivo** somente com `--live` (executa as CLIs `claude` e `codex`); caso contrário, exibe o plano | Um relatório JSON somente com `--report <path>` | As CLIs dos vendors instaladas |
-| Reproduzir uma comparação de harness | `oma harness eval --suite <yaml> --candidate <dir>` (mock, o padrão) | Nenhuma | Nada | Uma execução registrada correspondente à suite, à referência e ao candidato |
-| Comparar um overlay de harness | `oma harness eval --suite <yaml> --candidate <dir> --live [--record]` | **Ao vivo**: um braço de referência e um candidato por tarefa | Uma gravação somente com `--record` | Suite e fixtures dentro do projeto |
-| Transformar uma execução com falha em fixture | `oma harness incident scan`, depois `capture --spec <file>`, depois `promote <id>` | Somente `promote`: uma chamada de roteamento quando `--skill` é omitido; com `--draft`, um rascunho de rubrica pelo opt-agent e uma verificação do juiz | Registro do incidente; fixture de regressão | Uma execução de agente com falha, bloqueada ou parcial |
-| Otimizar as skills por trás dos incidentes | `oma harness feedback [--live \| --apply]` | **Ao vivo** somente com `--live` ou `--apply` | Fixtures; edições aceitas de SKILL.md somente com `--apply` | Incidentes capturados, ou `--scan-runs` |
-| Executar o feedback de forma agendada | `oma harness evolution enable --max-dispatches <n>` | **Ao vivo**, até o orçamento de cada execução agendada | Um job agendado (consulte [Agentes agendados](#scheduled-agents)); padrão `--mode apply`, ou `--mode propose` | Um agendador do sistema operacional |
 
-`skill optimize` sem `--live` sai com o código `1`: a CLI não tem uma fonte de propostas registradas para a otimização mock. Para reproduzir avaliações offline, use `oma skill eval`. Para resultados "no coverage" ou "insufficient", consulte [Solução de problemas](../guide/troubleshooting.md).
+Para resultados "no coverage" ou "insufficient", consulte [Solução de problemas](../guide/troubleshooting.md).
 
 ### skill audit {#skills-audit}
 
@@ -1943,154 +1930,6 @@ Consulte o [guia de avaliação da utilidade de skills](../guide/skill-eval.md) 
 
 ---
 
-### skill optimize {#skills-opt}
-
-Otimiza o `SKILL.md` de uma skill com uma evolução persistente no estilo WikiSkill. Um Maintainer consolida as evidências observáveis das execuções em conhecimento delimitado, um Proposer emite edições limitadas de adição/remoção/substituição e os resultados rejeitados persistem entre as execuções. Os candidatos devem melhorar estritamente a divisão de validação reservada; `--apply` exige, além disso, uma melhoria estrita em uma divisão final de teste pertencente ao runner. Base de pesquisa: WikiSkill (arXiv:2608.27454).
-
-```text
-oma skill optimize [--skill <id>] --live [--dry-run | --apply]
-                   [--max-epochs <n>] [--edits-per-epoch <k>] [--lr <chars>]
-                   [--memory <mode>] [--yes] [--json] [--output <format>]
-```
-
-**Opções:**
-
-| Opção | Valor padrão | Descrição |
-|:-----|:--------|:-----------|
-| `--skill <id>` | `_all` | Identificador da skill a otimizar (nome simples, sem separadores de caminho). |
-| `--dry-run` | **sim (padrão)** | Propõe as alterações e exibe o diff sem modificar `SKILL.md`; as evidências de evolução geradas ainda assim são registradas. |
-| `--apply` | — | Aplica as alterações aceitas; faz backup do original antes de uma gravação atômica e grava apenas uma melhoria validada. |
-| `--mock` | — | Não executável pela CLI: a otimização não tem fonte de propostas registradas e sai com o código `1`. Para reproduzir avaliações, use `oma skill eval --mock`. |
-| `--live` | obrigatório | Despacho do otimizador LLM ao vivo — gera chamadas reais de modelo a cada época. Exibe uma pré-visualização do custo e pede confirmação, a menos que `--yes` seja usado. |
-| `--max-epochs <n>` | `8` | Número máximo de épocas de otimização. |
-| `--edits-per-epoch <k>` | `4` | Número de edições candidatas propostas por época. |
-| `--lr <chars>` | `600` | Orçamento textual de taxa de aprendizado: variação líquida máxima de caracteres por edição. |
-| `--memory <mode>` | `recall` | `recall` reutiliza o conhecimento de evolução persistente; `none` parte de uma memória vazia para uma comparação com o mesmo orçamento. |
-| `--yes` | — | Ignora a confirmação da pré-visualização do custo (somente com `--live`). |
-| `--json` | — | Exibe JSON para a CI/CD. |
-| `--output <format>` | `text` | Formato de saída (`text` ou `json`). |
-
-**Dependência obrigatória:** exige pelo menos 5 fixtures de tarefa em `.agents/eval/<skill>/`. Exibe uma mensagem clara se esse número não for atingido. Consulte o [guia de avaliação da utilidade de skills](../guide/skill-eval.md) para saber como escrevê-las.
-
-**Divisão treino/validação/teste:** as fixtures são divididas de forma determinística em 60/20/20. O Maintainer e o Proposer veem apenas as evidências TRAIN, a seleção dos candidatos usa as tarefas VALIDATION reservadas e a divisão TEST pertencente ao runner permanece oculta até o fim da evolução. `--apply` grava somente se o ganho de validação e o ganho do teste final melhorarem estritamente.
-
-**Ressalva sobre o SSOT:** skills cujo identificador começa com `oma-` são sobrescritas por `oma update`. Para essas skills, `--apply` é desaconselhado — use o `--dry-run` padrão e repasse o diff proposto ao upstream. Para as skills `oma-*`, `--apply` só grava quando `--yes` também é passado; caso contrário, exibe um aviso e não grava nada. As skills escritas pelo usuário se aplicam livremente.
-
-**Códigos de saída:** `0` se a otimização foi concluída; `1` se as fixtures forem insuficientes, se a execução for feita sem `--live` ou se o argumento for inválido.
-
-**Exemplos:**
-```bash
-# Propose edits with a cost preview (SKILL.md unchanged)
-oma skill optimize --skill oma-scholar --live
-
-# Skip confirmation and apply only if validation and final-test lift improve
-# (--yes is also required to apply to an oma-* skill)
-oma skill optimize --skill oma-scholar --live --apply --yes
-
-# JSON output
-oma skill optimize --skill oma-scholar --live --json
-
-# Tune epochs and edits budget
-oma skill optimize --skill oma-scholar --live --max-epochs 4 --edits-per-epoch 2 --lr 300
-
-# Offline alternative: replay recorded evaluations
-oma skill eval --skill oma-scholar --json
-```
-
-Consulte o [guia de otimização de skills](../guide/skill-opt.md) para o passo a passo completo e os detalhes das proteções contra SSOT / overfitting.
-
----
-
-### harness eval
-
-Compara um overlay `.agents/` candidato com o harness OMA atual em tarefas pareadas e isoladas de repositório. O agente-alvo e a rota do vendor permanecem fixos; verificações determinísticas avaliam os arquivos e a saída produzidos por cada braço.
-
-```text
-oma harness eval --suite <path> --candidate <path> [--partition <name>]
-                 [--mock | --live | --action <mode>] [--transcript <path>]
-                 [--record] [--record-file <path>] [--yes]
-                 [--timeout <duration>] [--require-coverage]
-                 [--json] [--output <format>]
-```
-
-| Opção | Descrição |
-|:-----|:------------|
-| `--suite <path>` | Suite YAML obrigatória. A suite e os workspaces de fixtures devem ficar dentro da raiz do projeto. |
-| `--candidate <path>` | Raiz candidata obrigatória, contendo um overlay `.agents/` delimitado. |
-| `--partition <name>` | `validation` (padrão) ou `final-test`. |
-| `--mock` | Inspeciona os veredictos registrados que correspondem à suite, à referência e ao candidato (padrão; sem reproduzir o agente). |
-| `--action <mode>` | `inspect`, `rescore`, `fixture-replay` ou `rerun`. |
-| `--transcript <path>` | Transcrição de fixture de ferramentas para `fixture-replay`. |
-| `--live` | Executa os braços de referência e candidato com o agente de destino da suite. |
-| `--record` | Persiste uma execução ao vivo para uma reprodução mock futura. Exige `--live`. |
-| `--record-file <path>` | Substitui o caminho da gravação; ele deve permanecer dentro da raiz do projeto. |
-| `--yes` | Ignora a confirmação de custo da execução ao vivo. |
-| `--timeout <duration>` | Tempo limite por braço, com unidade, idêntico para a referência e o candidato. Padrão: `15m`. A antiga grafia `--timeout-minutes` é rejeitada. |
-| `--require-coverage` | Sai com código diferente de zero quando menos de cinco tarefas pareadas são avaliáveis. |
-| `--json` | Exibe a avaliação completa em formato JSON. |
-| `--output <format>` | Formato de saída (`text` ou `json`). |
-
-**Gate de decisão:** pass exige pelo menos 5 tarefas pareadas avaliadas, um ganho de pelo menos 5 pontos percentuais e nenhuma regressão. Com pelo menos 5 pares, qualquer regressão ou ganho negativo falha, e um ganho inferior a 5 pontos sem regressões resulta em `warn`. Um erro de despacho sempre falha. Uma cobertura abaixo do mínimo resulta em `insufficient` e só sai com código diferente de zero com `--require-coverage`.
-
-**Isolamento:** os arquivos candidatos podem substituir somente o conteúdo de `.agents/agents`, `.agents/rules`, `.agents/skills` e `.agents/workflows` no braço candidato temporário. Hooks, configuração, estado, fixtures de avaliação, links simbólicos, variantes de vendors, alterações protegidas do frontmatter de execução dos agentes e arquivos do harness de vendor pertencentes às fixtures são recusados. Um braço falha se modificar definições protegidas durante a execução. A descoberta de vendors baseada em HOME é recusada na avaliação ao vivo. A rota do agente principal é fixa; a fixação do modelo de subagentes aninhados ainda não é aplicada.
-
-```bash
-# Generate a live measurement and recording
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --live --record
-
-# Replay the same measurement in CI
-oma harness eval --suite harness-eval/suite.yaml --candidate candidate --mock --require-coverage --json
-```
-
-Consulte o [guia de avaliação do harness](../guide/harness-eval.md) para o esquema da suite, as verificações compatíveis, o modelo de isolamento e as limitações atuais.
-
-### harness incident promote
-
-Transforma um incidente capturado em uma fixture de regressão para a skill que o agente com falha exercitou.
-
-```text
-oma harness incident promote <id> [--skill <id>] [--draft] [--force] [--json]
-```
-
-Sem `--skill`, uma chamada de roteamento ao vivo escolhe a skill, e a skill da definição de agente serve de fallback. `--draft` pede ao opt-agent que redija uma rubrica de juiz quando as verificações não são asserções sobre a saída. `--force` admite uma fixture que não pode ser validada em relação à saída observada.
-
-Os demais comandos de incidentes:
-
-| Comando | Finalidade | Opções principais |
-|:--------|:--------|:------------|
-| `oma harness incident scan` | Lista as execuções de agentes com falha, bloqueadas ou parciais ainda não referenciadas por nenhum incidente capturado | `--limit <n>`, `--skeleton <run-id>` (exibe um esqueleto de especificação) |
-| `oma harness incident capture --spec <path>` | Captura um incidente a partir de um JSON de especificação | `--run <id>` importa os metadados observáveis de uma execução de agente |
-| `oma harness incident show <id>` | Exibe a procedência do incidente | `--json` |
-| `oma harness incident export <id>` | Exporta a fixture do incidente | `--json` |
-| `oma harness incident reproduce <id> --candidate <path>` | Avalia um overlay `.agents/` candidato no incidente; sem `--action`, inicia uma nova execução ao vivo | `--action inspect\|rescore\|fixture-replay\|rerun`, `--record`, `--record-file`, `--transcript`, `--yes`, `--timeout <duration>` (`15m`) |
-
-### harness feedback
-
-Promove todos os incidentes ainda não promovidos e, com `--live` ou `--apply`, otimiza cada skill afetada em relação à sua suite ampliada.
-
-```text
-oma harness feedback [--scan-runs] [--live] [--apply] [--max-epochs <n>] [--incident <ids...>] [--json]
-```
-
-`--apply` implica `--live` e grava apenas as edições aceitas que passam por todos os gates. `--max-epochs` tem `1` como padrão. `--scan-runs` primeiro captura como incidentes, a partir dos contratos de tarefa, as execuções com falha ainda não capturadas.
-
-Consulte o [guia de casos de regressão de incidentes](../guide/harness-incidents.md).
-
-### harness evolution
-
-Agenda ciclos de feedback com orçamento definido para o projeto atual.
-
-```text
-oma harness evolution enable --max-dispatches <n> [--cron <expr>] [--mode apply|propose]
-oma harness evolution status
-oma harness evolution run
-oma harness evolution disable
-```
-
-`enable` registra um job agendado (cron padrão `0 3 * * *`, modo padrão `apply`) com um orçamento finito de despachos de modelo por execução; `disable` o remove. `run` inicia um ciclo imediatamente, e `status` exibe a configuração e o job agendado correspondente. Consulte o [guia de evolução do harness](../guide/harness-evolution.md).
-
----
-
 ### help
 
 Exibe as informações de ajuda.
@@ -2117,7 +1956,7 @@ Exibe a versão atual da CLI e sai.
 
 | Sintoma | Causa | Correção |
 |:--------|:------|:----|
-| `Unknown command: ... Use oma --help.` | Um alias curto (`viz`, `s`, `img`), uma grafia com dois-pontos (`agent:spawn`, `memory:init`) ou um plural `skills audit` / `lint` / `eval` / `opt` | Use o caminho canônico indicado em [Aliases e grafias removidas](#aliases) |
+| `Unknown command: ... Use oma --help.` | Um alias curto (`viz`, `s`, `img`), uma grafia com dois-pontos (`agent:spawn`, `memory:init`) ou um plural `skills audit` / `lint` / `eval` | Use o caminho canônico indicado em [Aliases e grafias removidas](#aliases) |
 | `Unexpected argument for oma <path>. Use oma <replacement>.` | Um subcomando renomeado, como `vault rm`, `search api <url>` ou `verify backend` | `vault delete`, `search api fetch <url>`, `verify agent backend` |
 | `Removed option -r. Use --project-root.` (também `--root`, `--session`, `--timeout-minutes`, `--max-age-days`) | A opção foi renomeada | Use a grafia que a mensagem exibe: `--project-root`, `--session-id`, `--timeout`, `--expires-after` ou `--max-age` |
 | `Invalid duration: 30. Include a unit, e.g. 30s or 2m.` | Uma opção de duração, como `--expires-after` ou `--max-age`, recebeu um número sem unidade | Adicione uma unidade, por exemplo `30d` |
@@ -2153,7 +1992,7 @@ As grafias antigas são rejeitadas com `Unknown command`, `Unexpected argument` 
 |:-------------|:----|
 | `viz`, `s`, `img`, `vid`, `sl` | `visualize`, `search`, `image`, `video`, `slide` |
 | Formas com dois-pontos, como `agent:spawn`, `memory:init`, `schedule:add` | `agent spawn`, `memory init`, `schedule create` |
-| `skills audit`, `skills lint`, `skills eval`, `skills opt`, `skills matrix` | `skill audit`, `skill lint`, `skill eval`, `skill optimize`, `skill matrix` |
+| `skills audit`, `skills lint`, `skills eval` | `skill audit`, `skill lint`, `skill eval` |
 | `verify <agent-type>` | `verify agent <agent-type>` |
 | `vault rm` | `vault delete` |
 | `search api <url>`, `search api:search`, `search rss <url>`, `search rss:google` | `search api fetch <url>`, `search api search`, `search rss fetch <url>`, `search rss google` |

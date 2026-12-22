@@ -386,5 +386,5 @@ context コマンドは、実際に注入されるタスクコンテキストを
 - [ワークフロー](./workflows.md)：スキルを読むスラッシュワークフロー
 - [プロジェクト構造](./project-structure.md)：インストール後に `.agents/skills/` が置かれる場所
 - [エージェントの結果と再開](../guide/agent-results-and-resume.md)：ネイティブの `oma agent begin` → `oma agent finish` のライフサイクル
-- [スキル評価](../guide/skill-eval.md)と[スキル最適化](../guide/skill-opt.md)
+- [スキル評価](../guide/skill-eval.md)
 - 作成：`oma-skill-creation` スキルを使い、その後 `oma skill lint` と `oma skill audit` を実行します

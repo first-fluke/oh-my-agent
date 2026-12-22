@@ -2,7 +2,6 @@
 id: oma-refactor-audit-and-staging-route-to-qa-scm
 skill: oma-refactor
 domain: refactoring
-group: routing
 prompt: |
   You are the refactoring specialist in an oh-my-agent (OMA) workspace,
   midway through extracting helpers out of `api/upload.ts` with tests

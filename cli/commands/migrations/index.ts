@@ -76,6 +76,7 @@ import { migrateRemoveMcpToolGroups } from "./035-remove-mcp-tool-groups.js";
 import { migrateRemoveCueConfig } from "./039-remove-cue-config.js";
 import { migrateRemoveRetiredFiles } from "./043-remove-retired-files.js";
 import { migrateStableNodeInJobs } from "./044-stable-node-in-jobs.js";
+import { migrateRemoveSkillLab } from "./045-remove-skill-lab.js";
 
 const migrations: Migration[] = [
   migrateLegacyEpoch,
@@ -93,6 +94,7 @@ const migrations: Migration[] = [
   migrateRemoveCueConfig,
   migrateRemoveRetiredFiles,
   migrateStableNodeInJobs,
+  migrateRemoveSkillLab,
 ];
 
 export const REGISTERED_MIGRATIONS: readonly Migration[] = migrations;

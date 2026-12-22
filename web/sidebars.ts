@@ -74,14 +74,7 @@ const sidebars: SidebarsConfig = {
       type: "category",
       label: "Automation and Evaluation",
       collapsed: true,
-      items: [
-        "guide/scheduled-agents",
-        "guide/harness-eval",
-        "guide/harness-incidents",
-        "guide/harness-evolution",
-        "guide/skill-eval",
-        "guide/skill-opt",
-      ],
+      items: ["guide/scheduled-agents", "guide/skill-eval"],
     },
     {
       type: "category",

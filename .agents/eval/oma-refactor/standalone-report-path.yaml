@@ -2,7 +2,6 @@
 id: oma-refactor-standalone-report-path
 skill: oma-refactor
 domain: refactoring
-group: report-path
 prompt: |
   You are working directly with a user in an oh-my-agent (OMA) workspace, not
   under any orchestrator. They ask: "Give me a ranked list of where we should

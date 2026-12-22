@@ -1,7 +1,6 @@
 id: design-review
 skill: oma-unslop
 domain: product-copy
-group: design
 prompt: |
   Give a read-only design review of this fictional notes demo for clinic staff, whose next action is to open the sample. Name changes to the reading order and hierarchy before discussing strings. Return findings only, with the inspected location. These are the complete page elements:
   Header navigation: Notes | Reports

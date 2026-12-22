@@ -386,5 +386,5 @@ Een daadwerkelijk experiment legt zijn hypothese, het bewijs voor baseline en ka
 - [Workflows](./workflows.md): slash-workflows die skills lezen
 - [Projectstructuur](./project-structure.md): waar `.agents/skills/` na de installatie staat
 - [Agentresultaten en hervatten](../guide/agent-results-and-resume.md): de native levenscyclus `oma agent begin` → `oma agent finish`
-- [Skillevaluatie](../guide/skill-eval.md) en [Skilloptimalisatie](../guide/skill-opt.md)
+- [Skillevaluatie](../guide/skill-eval.md)
 - Auteurschap: gebruik de skill `oma-skill-creation` en voer daarna `oma skill lint` en `oma skill audit` uit

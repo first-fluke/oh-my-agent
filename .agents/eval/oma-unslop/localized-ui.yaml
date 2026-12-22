@@ -1,7 +1,6 @@
 id: localized-ui
 skill: oma-unslop
 domain: product-copy
-group: translation
 prompt: |
   Localize this English demo UI into Korean. The product glossary uses 데모, 초안 and 전자의무기록. Keep the keys, placeholder, link, emphasis, line order, consent condition, and manual transfer. The product team owns page structure. Return only the localized key-value lines.
 

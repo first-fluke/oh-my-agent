@@ -1,21 +1,17 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { SCHEDULE_COMMANDS } from "../commands/harness/evolution.js";
 import { GC_ARGS } from "../platform/serena-daemon-gc-service.js";
 
 const CLI = resolve(import.meta.dirname, "..", "cli.ts");
 
-// Commands oma runs on itself (spawned supervisors, OS timers, harness jobs).
+// Commands oma runs on itself (spawned supervisors, OS timers).
 // The colon spellings stopped routing when command paths were standardized,
 // and nothing failed until the timer or the spawned process ran. An unknown
 // option proves the command resolved without executing its action.
 const PROBE = "--oma-route-probe";
 const internal: Array<[string, string[]]> = [
   ["serena idle-daemon timer", GC_ARGS.filter((arg) => arg !== "--quiet")],
-  ["harness evolution schedule", [...SCHEDULE_COMMANDS.add, "workspace"]],
-  ["harness evolution unschedule", [...SCHEDULE_COMMANDS.remove, "id"]],
-  ["harness evolution inspect", [...SCHEDULE_COMMANDS.inspect, "id"]],
   // Timers registered by 15.x before the canonical spelling.
   ["legacy serena timer", ["serena", "daemon:gc"]],
 ];

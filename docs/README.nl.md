@@ -378,8 +378,7 @@ Agents coördineren via gewone bestanden in `.agents/state/`, zonder externe die
 <details>
 <summary><strong>Steeds beter worden</strong></summary>
 
-- `oma skill eval` meet de lift van een skill ten opzichte van een baseline op achtergehouden taken. `oma skill optimize` stelt wijzigingen voor die die lift verhogen, en `--apply` behoudt ze ([skill-eval-gids](../web/docs/guide/skill-eval.md)).
-- `oma harness evolution enable --max-dispatches <n>` plant een nachtelijke cyclus die mislukte runs omzet in regressie-fixtures en skillverbeteringen die de evaluatie doorstaan als project-overlays toepast. Voeg `--mode propose` toe om ze alleen vast te leggen.
+- `oma skill eval` meet de lift van een skill ten opzichte van een baseline op achtergehouden taken ([skill-eval-gids](../web/docs/guide/skill-eval.md)).
 - `oma emit` exporteert de `.agents/`-bron als een Agent Skills-pakket, een Agent Plugins-pakket, een Claude Code-pluginmarketplace of `AGENTS.md`.
 
 </details>
@@ -612,7 +611,6 @@ Plannen en het kiezen van de volgende stap blijven bij het model van je agent; o
 - **[Ondersteunde agents](./SUPPORTED_AGENTS.md)**: ondersteuningsmatrix over runtimes heen
 - **[Uitgebreide documentatie](./AGENTS_SPEC.md)**: technische spec en architectuur
 - **[Capability-providers](./capability-providers.md)**: experimentele configuratie, routing en beperkingen van Gortex en Honcho
-- **[Skill-compatibiliteitsmatrix](./skills-matrix.md)**: native skill-inhoud, referenties en responscontracten in Claude en Codex
 
 > Geef het project een ster op GitHub.
 >

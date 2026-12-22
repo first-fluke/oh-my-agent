@@ -175,7 +175,6 @@ describe("hook vendor renderer", () => {
         },
       })),
       facts: Array.from({ length: 100 }, () => ({ text: "y".repeat(20_000) })),
-      evolution: Array.from({ length: 100 }, () => "z".repeat(20_000)),
     });
     expect(rendered).toContain("blocking");
     expect(rendered).not.toContain("\n[FORGED SNAPSHOT]");

@@ -137,7 +137,6 @@ describe("state command registration", () => {
         "state:repair",
         "state:verify",
         "state:required-decisions",
-        "state:heal-check",
       ]),
     );
   });

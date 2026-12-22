@@ -386,5 +386,5 @@ Rzeczywisty eksperyment zapisuje swoją hipotezę, dowody dla baseline'u i kandy
 - [Workflowy](./workflows.md): workflowy slash, które odczytują umiejętności
 - [Struktura projektu](./project-structure.md): gdzie po instalacji znajduje się `.agents/skills/`
 - [Wyniki agentów i wznawianie](../guide/agent-results-and-resume.md): natywny cykl życia `oma agent begin` → `oma agent finish`
-- [Ewaluacja umiejętności](../guide/skill-eval.md) i [Optymalizacja umiejętności](../guide/skill-opt.md)
+- [Ewaluacja umiejętności](../guide/skill-eval.md)
 - Tworzenie umiejętności: użyj umiejętności `oma-skill-creation`, a następnie uruchom `oma skill lint` i `oma skill audit`

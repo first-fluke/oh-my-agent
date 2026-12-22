@@ -213,8 +213,6 @@ sch_mnopqrst4567   */30 * * * *   backend            claude   launchd  true   mi
   dev.oma.sch_old (in OS scheduler but not in manifest)
 ```
 
-Los trabajos creados por `oma harness evolution enable` aparecen con el agente `__builtin__`; ejecutan `oma harness evolution run --scheduled` en ese proyecto. Gestiónalos con `oma harness evolution enable` y `disable` (consulta [Evolución del harness del proyecto](./harness-evolution.md)) en lugar de `oma schedule delete`. `oma schedule builtin-evolution-add` y `oma schedule inspect`, que aparecen en `oma schedule --help`, son helpers internos de ese comando.
-
 **Ejemplos:**
 
 ```bash
@@ -375,10 +373,3 @@ En Windows, oma usa `schtasks` para registrar trabajos. Los registros de Task Sc
 Ten en cuenta que `schtasks` no puede expresar todas las formas de cron. Las formas compatibles son: `*/N * * * *` (cada N minutos), `M * * * *` (cada hora en :M), `M */N * * *` (cada N horas; N divide a 24), `M H * * *` (diario), `M H */N * *` (cada N días), `M H * * D` (semanal; `D` puede ser un solo día, un rango como `1-5` o una lista separada por comas como `1,3,5`) y `M H D * *` (mensual). Las demás expresiones (por ejemplo, una lista separada por comas en el campo de minutos) se rechazan al ejecutar `schedule create` en Windows.
 
 `--every` solo produce una forma compatible para intervalos de minutos que dividen 60 (por ejemplo `--every 5m` o `--every 30m`). Los intervalos de horas y días (`--every 2h`, `--every "every 6 hours"`, `--every 1d`) y los pasos de horas como `--cron "0 */4 * * *"` producen `0 */N * * *` o `0 0 */N * *`, que Task Scheduler rechaza en `schedule create`. En Windows, usa una hora fija, por ejemplo `--cron "0 9 * * 1-5"`.
-
----
-
-## Consulta también
-
-- [Evolución del harness del proyecto](./harness-evolution.md): el trabajo integrado `__builtin__` que ejecuta la mejora de skills con presupuesto.
-- [Evaluación del harness](./harness-eval.md): cómo encajan entre sí los comandos de evaluación.

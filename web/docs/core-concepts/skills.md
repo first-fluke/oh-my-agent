@@ -386,5 +386,5 @@ An actual experiment records its hypothesis, baseline and candidate evidence, re
 - [Workflows](./workflows.md): slash workflows that read skills
 - [Project structure](./project-structure.md): where `.agents/skills/` lives after install
 - [Agent results and resume](../guide/agent-results-and-resume.md): the native `oma agent begin` → `oma agent finish` lifecycle
-- [Skill evaluation](../guide/skill-eval.md) and [Skill optimization](../guide/skill-opt.md)
+- [Skill evaluation](../guide/skill-eval.md)
 - Authoring: use the `oma-skill-creation` skill, then run `oma skill lint` and `oma skill audit`

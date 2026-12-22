@@ -13,13 +13,10 @@ import {
   installShared,
   installSkill,
 } from "../../platform/skills-installer.js";
-import { evaluateSelfHealingGate } from "../../state/self-healing.js";
 import type { SkillCheck } from "../../types/index.js";
 import { loadOmaConfig, loadSerenaConfig } from "../../utils/config.js";
-import { collectFeedbackBacklog } from "../harness/feedback.js";
 import { auditSkills } from "../skills/audit.js";
-import { MIN_TASKS } from "../skills/eval.js";
-import { collectEvolutionSummary } from "../skills/opt/evolution-summary.js";
+import { MIN_TASKS } from "../skills/eval/types.js";
 import { collectAgentMemoryCheck } from "./agent-memory.js";
 import {
   checkCliOlderThanInstalls,
@@ -45,7 +42,6 @@ import { collectSerenaReapCheck } from "./serena-reap.js";
 import { collectStateDoctorCheck } from "./state-health.js";
 import { collectTimezoneAdvisory } from "./timezone-advisory.js";
 import type {
-  DoctorOptions,
   DoctorReport,
   GitRecommendedDoctorCheck,
   McpCheck,
@@ -107,9 +103,7 @@ export function computeEvalCoverage(
   return { skillsWithEval, totalSkills };
 }
 
-export async function collectDoctorReport(
-  options: DoctorOptions = {},
-): Promise<DoctorReport> {
+export async function collectDoctorReport(): Promise<DoctorReport> {
   // Install-scoped checks (.agents/, vendor dirs, hook wrappers) follow the
   // resolved install root so `oma doctor --global` inspects ~/.agents/ from any
   // directory. Project mode resolves to process.cwd(), so nothing changes there.
@@ -198,13 +192,6 @@ export async function collectDoctorReport(
     ? readSerenaTrustedProjectPatterns()
     : { status: "opted-out" as const };
   const state = collectStateDoctorCheck(root);
-  // The full lineage stays in `oma skill promotions --all`; doctor keeps the
-  // figures and the latest line per skill.
-  const {
-    records: _records,
-    procedureRecords: _procedureRecords,
-    ...evolution
-  } = collectEvolutionSummary(root, collectFeedbackBacklog(root));
   const hookWrappers = collectHookWrapperChecks(root);
   const timezoneAdvisory = collectTimezoneAdvisory(root);
   const removedConfigKeys = collectRemovedConfigKeys(root);
@@ -212,17 +199,10 @@ export async function collectDoctorReport(
   // Vendor commands that read a missing file; `oma link` removes them.
   const danglingWrappers = findDanglingVendorWrappers(root);
   const retiredSkills = collectRetiredSkills(root);
-  const selfHealing = options.healCheckAgent
-    ? evaluateSelfHealingGate({
-        workspace: root,
-        agentType: options.healCheckAgent,
-      })
-    : undefined;
 
   const vendorDocIssues = vendorDocs.filter(
     (d) => d.required && (!d.hasOmaBlock || d.shadowedByClaudeMd === true),
   ).length;
-  const selfHealingIssues = selfHealing && !selfHealing.ok ? 1 : 0;
   // Only an issue when Serena's project config exists; OMA coordination state
   // alone must not create a Serena dependency.
   const serenaBinaryIssues =
@@ -258,7 +238,6 @@ export async function collectDoctorReport(
     serenaDaemons.issues.length +
     serenaAdapter.issues.length +
     state.issues.length +
-    selfHealingIssues +
     serenaBinaryIssues +
     gitRecommended.issueCount +
     danglingWrappers.length;
@@ -289,8 +268,6 @@ export async function collectDoctorReport(
     skillEval,
     dualInstall,
     state,
-    evolution,
-    selfHealing,
     hookWrappers,
     timezoneAdvisory,
     removedConfigKeys,

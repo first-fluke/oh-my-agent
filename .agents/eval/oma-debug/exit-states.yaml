@@ -2,7 +2,6 @@
 id: oma-debug-exit-states
 skill: oma-debug
 domain: debugging
-group: output-contract
 prompt: |
   You are the OMA debugging agent. You traced a crash to its root cause
   and applied a minimal fix, but the only way to run the verifying test

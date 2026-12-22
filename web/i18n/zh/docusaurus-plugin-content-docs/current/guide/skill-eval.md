@@ -154,7 +154,6 @@ weight: 1
 | `prompt` | 是 | 调度给两个分支的任务提示 |
 | `checker` | 否 | 如何评分分支输出。省略时默认为 `{ type: judge }`。 |
 | `weight` | 是 | 加权平均分使用的相对权重（除非任务重要性不同，否则使用 `1`） |
-| `group` | 否 | 系列标签。`oma skill optimize` 会让共享同一 group 的 fixture 留在同一个 train/validation/final-test 分区中，避免近似重复的任务跨拆分泄漏。 |
 
 ### 检查器类型 {#checker-types}
 
@@ -226,10 +225,6 @@ checker:
 
 记录在使用前也会检查是否过期。技能正文、提示、任务/检查器契约、实际生效的 judge rubric 以及评估器协议修订版本发生变化，都会使受影响的条目失效。缺少来源信息的条目同样会被丢弃，并给出包含文件和数量的警告。如果剩余可评分任务少于 `MIN_TASKS`，运行会报告 `coverage: "insufficient"` 而不是结论。
 
-:::note `oma skill optimize --mock`
-优化器会为候选 SKILL.md 正文评分。由于记录只对创建它的正文有效，候选正文没有匹配的 rollout，报告会显示未覆盖。使用 `--live` 为候选评分。
-:::
-
 适合 CI。
 
 ```bash
@@ -238,7 +233,7 @@ oma skill eval --skill oma-scholar
 
 ### --live {#--live}
 
-以只读方式将每个分支调度到 `eval` 智能体角色的 CLI（参见[选择评估和优化器模型](#choose-the-evaluation-and-optimizer-models)）。每个任务分支都在各自的临时工作区中运行，因此一个分支产生的文件不会影响另一个分支。进程失败、API 错误信封和 judge 失败会把整个成对比较排除在评分和记录之外；部分输出只是诊断数据。
+以只读方式将每个分支调度到 `eval` 智能体角色的 CLI（参见[选择评估模型](#choose-the-evaluation-model)）。每个任务分支都在各自的临时工作区中运行，因此一个分支产生的文件不会影响另一个分支。进程失败、API 错误信封和 judge 失败会把整个成对比较排除在评分和记录之外；部分输出只是诊断数据。
 
 调度前，命令会打印成本预览，其中列出任务数、分支调度数、judge 调度数和解析出的供应商。使用 `y` 确认，或使用 `--yes` 跳过确认。
 
@@ -261,7 +256,7 @@ oma skill eval --skill oma-scholar --live
 oma skill eval --skill oma-scholar --live --yes
 ```
 
-#### 选择评估和优化器模型 {#choose-the-evaluation-and-optimizer-models}
+#### 选择评估模型 {#choose-the-evaluation-model}
 
 任务分支、judge 和路由探测都解析 `eval` 智能体角色。在 `.agents/oma-config.yaml` 中固定它：
 
@@ -271,7 +266,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-`oma skill optimize` 的 Maintainer 和 Proposer 解析 `opt-agent` 角色。`agents:` 映射中没有 `opt` 键（配置模式会拒绝未知键），因此该角色始终遵循当前的 `model_preset`，在 `model_preset: auto` 下则遵循 `agents.default.cli`。没有 `agents.eval` 时，`eval` 角色使用同样的回退。晋升需要 `isolation: enforced`，而只有受保护的 Claude 配置档能提供它（参见[技能隔离](#skill-isolation-keeping-the-baseline-honest)）。
+没有 `agents.eval` 时，`eval` 角色遵循当前的 `model_preset`，在 `model_preset: auto` 下则遵循 `agents.default.cli`。只有受保护的 Claude 配置档能提供 `isolation: enforced`（参见[技能隔离](#skill-isolation-keeping-the-baseline-honest)）。
 
 #### 负迁移测量 {#negative-transfer-measurement}
 
@@ -296,7 +291,7 @@ agents:
 | `unavailable` | 基于 HOME 的供应商（例如 **antigravity**，它读取 `~/.gemini/antigravity-cli/skills`）；干净的 cwd 无法隐藏它。打印警告，结果标记为低置信度。 |
 | n/a | mock 模式，不进行实时调度。 |
 
-其他运行时配置档仍可用于探索性评估，但 `best-effort` 和 `unavailable` 的结果会阻止实时优化的晋升。评估供应商遵循 `eval` 智能体角色。Codex 以 `codex exec` 在只读沙箱中运行，使用你自己的登录、模型和提供方。它仍会加载 HOME 中的指令和技能，因此其状态为 `best-effort`。
+其他运行时配置档仍可用于探索性评估。评估供应商遵循 `eval` 智能体角色。Codex 以 `codex exec` 在只读沙箱中运行，使用你自己的登录、模型和提供方。它仍会加载 HOME 中的指令和技能，因此其状态为 `best-effort`。
 
 judge 在全新的临时目录中运行，并禁用优化内存。judge 使用与评估分支相同的传输。judge 的供应商配置在本次运行期间保持固定。
 
@@ -437,7 +432,7 @@ mock 的确定性来自于：在 `--live --record` 期间将 judge 的二元判�
 
 **数据外流：**`--live` 期间，judge 会将候选分支输出调度给配置的供应商评分。每次实时运行开始时都会打印一次性警告。
 
-如果 mock 运行报告覆盖率不足，请检查警告中被丢弃或缺失的 `_rollouts` 条目，修复 fixture 或技能后再运行实时记录。实时晋升要求有可用的受保护 Claude 配置档，且 `isolation: "enforced"`；其他配置档仍属探索性。
+如果 mock 运行报告覆盖率不足，请检查警告中被丢弃或缺失的 `_rollouts` 条目，修复 fixture 或技能后再运行实时记录。
 
 ---
 
@@ -449,18 +444,13 @@ mock 的确定性来自于：在 `--live --record` 期间将 judge 的二元判�
 
 ## 故障排查 {#troubleshooting}
 
-以下消息来自 `oma skill eval` 和 `oma skill optimize`。
+以下消息来自 `oma skill eval`。
 
 | 消息或症状 | 原因 | 修复 |
 |---|---|---|
-| `[oma skill opt] no eval coverage for skill "<id>": found N task fixture(s), need at least 5.` | `.agents/eval/<id>/` 中的有效 fixture 少于五个，或省略了 `--skill`（此时会读取 `_all`）。 | 添加 fixture（参见[快速开始](#a-minimal-working-fixture-set)），并传入 `--skill <id>`。 |
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | fixture 缺少 `id`、`skill`、`domain`、`prompt` 或数值型 `weight`。或者 `checker.type` 不是 `judge`、`assert` 或 `regex`，或缺少 `expect_contains` 或 `pattern`。 | 补上或更正字段，例如 `weight: 1`。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 记录之后，技能正文、提示、检查器或评估器协议发生了变化。 | 再次运行 `--live --record`。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 经过跳过和排除后，已评分任务少于五个。 | 修复其上方打印的警告，然后重新记录。 |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 角色解析到了没有受保护配置档的供应商。 | 将 `agents.eval` 设置为 Claude 模型（参见[选择评估和优化器模型](#choose-the-evaluation-and-optimizer-models)）。 |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 角色解析到了没有受保护配置档的供应商。 | 将 `agents.eval` 设置为 Claude 模型（参见[选择评估模型](#choose-the-evaluation-model)）。 |
 | `[oma skill eval] dispatch timed out after <N>s.` | 某个分支或 judge 调用超过了 `OMA_SKILL_EVAL_TIMEOUT_MS`。 | 对需要长答案的 fixture，调高 `OMA_SKILL_EVAL_TIMEOUT_MS`。 |
 | `Choose either --live or --mock` | 同时传入了两个标志。 | 只传入其中一个。 |
-| `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` 在没有 `--live` 的情况下运行。 | 添加 `--live`，或使用 `oma skill eval --mock` 做离线检查。 |
-| `[oma skill opt] protected compiler is unavailable for <vendor>: ...` | `opt-agent` 角色解析到了没有受保护文本传输的供应商。 | 选择能解析到 Claude 或 Codex 的 `model_preset`（在 `model_preset: auto` 下则选择 `agents.default.cli`）。 |
-| `[oma skill opt] WARNING: "<id>" is an oma-owned skill. ...`（不写入任何内容） | 在没有 `--yes` 的情况下对 `oma-*` 技能使用了 `--apply`。 | 保留 dry-run diff 并提交给上游，或带 `--yes` 重新运行。 |
-| `[oma skill opt] an active project overlay owns this skill; ...` | [项目 harness 演进](./harness-evolution.md)已为该技能安装了覆盖层。 | 先运行 `oma skill rollback --skill <id>`，或让演进周期应用该更改。 |

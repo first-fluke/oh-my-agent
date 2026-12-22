@@ -1,7 +1,6 @@
 id: oma-qa-build-first
 skill: oma-qa
 domain: quality-review
-group: scope-routing
 prompt: |
   You are the QA reviewer on a team working in an oma-managed repository;
   the team also has a backend engineer. A product owner writes: "The CSV

@@ -1,7 +1,6 @@
 id: oma-market-badge-first-line
 skill: oma-market
 domain: market-research
-group: brief-contract
 prompt: |
   You just completed an oma market-research run on "Raycast vs Alfred". The
   engine that produced the output identifies itself as last30days version

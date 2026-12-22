@@ -386,5 +386,5 @@ oma agent context backend --difficulty Medium
 - [워크플로우](./workflows.md): 스킬을 읽는 슬래시 워크플로우
 - [프로젝트 구조](./project-structure.md): 설치 후 `.agents/skills/`가 놓이는 위치
 - [에이전트 결과 및 재개](../guide/agent-results-and-resume.md): 네이티브 `oma agent begin` → `oma agent finish` 라이프사이클
-- [스킬 평가](../guide/skill-eval.md)와 [스킬 최적화](../guide/skill-opt.md)
+- [스킬 평가](../guide/skill-eval.md)
 - 작성: `oma-skill-creation` 스킬을 사용한 뒤 `oma skill lint`와 `oma skill audit`을 실행

@@ -81,4 +81,4 @@ Skill work reads and may change local definitions/resources and generated vendor
 - Acceptance criteria: `resources/validation-checklist.md` (validation)
 - Context loading: `../_shared/core/context-loading.md` (resource/injection decisions)
 - Quality principles: `../_shared/core/quality-principles.md` (domain verification requirements)
-- Eval fixtures: `oma skill eval --help` and `oma skill optimize --help` (when measuring held-out task utility); the guide `web/docs/guide/skill-eval.md` exists only in the oh-my-agent repository
+- Eval fixtures: `oma skill eval --help` (when measuring held-out task utility); the guide `web/docs/guide/skill-eval.md` exists only in the oh-my-agent repository

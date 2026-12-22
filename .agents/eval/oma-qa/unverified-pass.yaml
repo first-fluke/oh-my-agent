@@ -1,7 +1,6 @@
 id: oma-qa-unverified-pass
 skill: oma-qa
 domain: quality-review
-group: verification-gaps
 prompt: |
   You are doing the pre-deploy QA review of a service in an oma-managed
   repository. The review scope requires running the test suite and the
