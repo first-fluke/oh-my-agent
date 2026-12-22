@@ -97,7 +97,7 @@ describe("cleanup safety", () => {
       let terminated = false;
       vi.mocked(childProcess.execFileSync).mockImplementation(
         () =>
-          `${pid} 1 ${terminated && reused ? "Mon Oct 5 10:12:13 2026" : started} codex exec task\n`,
+          `${pid} 1 ${pid} ${terminated && reused ? "Mon Oct 5 10:12:13 2026" : started} codex exec task\n`,
       );
       const kill = vi
         .spyOn(process, "kill")
