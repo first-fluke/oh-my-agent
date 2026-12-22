@@ -22,10 +22,6 @@ function agyPlan(
     cli_model: cliModel,
     supports: {
       effort: { type: "granular", levels },
-      apply_patch: false,
-      task_budget: false,
-      prompt_cache: true,
-      computer_use: false,
       native_dispatch_from: ["antigravity"],
       api_only: false,
     },

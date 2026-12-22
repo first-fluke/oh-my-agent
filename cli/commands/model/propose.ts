@@ -39,140 +39,53 @@ export type ProposalWriteResult = {
   error?: string;
 };
 
-type ProposedModelEntry = {
-  cli: string;
-  cli_model: string;
-  supports: {
-    effort: unknown;
-    apply_patch: boolean;
-    task_budget: boolean;
-    prompt_cache: boolean;
-    computer_use: boolean;
-    native_dispatch_from: string[];
-    api_only: boolean;
-  };
-  auth_hint: string;
-};
-
 // ---------------------------------------------------------------------------
-// Per-owner default templates
+// Per-owner defaults
 // ---------------------------------------------------------------------------
 
 /**
- * Returns a conservative default ModelSpec template for a given owner/CLI.
- * Matches the patterns observed in RAW_REGISTRY in model-registry.ts.
- *
- * NOTE: Capability flags (effort, apply_patch, task_budget, prompt_cache,
- * computer_use) and auth_hint strings are conservative defaults inferred from
- * vendor norms — they have not been individually verified per model. The
- * proposed YAML's banner instructs users to verify before committing.
+ * Conservative values per owner, inferred from vendor norms and not verified
+ * per model. The banner of the proposed YAML asks users to check them.
  */
-function buildDefaultTemplate(
-  owner: string,
-  cli: string,
-  cliModel: string,
-): ProposedModelEntry {
-  switch (owner) {
-    case "anthropic":
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: { type: "cli-session", auto_default: "xhigh" },
-          apply_patch: false,
-          task_budget: true,
-          prompt_cache: true,
-          computer_use: false,
-          native_dispatch_from: [cli],
-          api_only: false,
-        },
-        auth_hint: "Requires Claude Pro or Max subscription",
-      };
+const OWNER_DEFAULTS: Record<string, { effort: unknown; auth_hint: string }> = {
+  anthropic: {
+    effort: { type: "cli-session", auto_default: "xhigh" },
+    auth_hint: "Requires Claude Pro or Max subscription",
+  },
+  openai: {
+    effort: {
+      type: "granular",
+      levels: ["none", "low", "medium", "high", "xhigh"],
+    },
+    auth_hint: "Requires ChatGPT Plus or Pro subscription",
+  },
+  google: {
+    effort: { type: "thinking-budget", modes: ["none", "dynamic"] },
+    auth_hint: "Requires Google AI Pro subscription ($20/mo)",
+  },
+  qwen: {
+    effort: { type: "binary-thinking" },
+    auth_hint: "Requires Qwen Code subscription or Bailian Coding Plan API key",
+  },
+  cursor: {
+    effort: null,
+    auth_hint: "Requires Cursor Pro or Pro Student subscription",
+  },
+};
 
-    case "openai":
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: {
-            type: "granular",
-            levels: ["none", "low", "medium", "high", "xhigh"],
-          },
-          apply_patch: true,
-          task_budget: false,
-          prompt_cache: false,
-          computer_use: false,
-          native_dispatch_from: [cli],
-          api_only: false,
-        },
-        auth_hint: "Requires ChatGPT Plus or Pro subscription",
-      };
-
-    case "google":
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: { type: "thinking-budget", modes: ["none", "dynamic"] },
-          apply_patch: false,
-          task_budget: false,
-          prompt_cache: true,
-          computer_use: false,
-          native_dispatch_from: [cli],
-          api_only: false,
-        },
-        auth_hint: "Requires Google AI Pro subscription ($20/mo)",
-      };
-
-    case "qwen":
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: { type: "binary-thinking" },
-          apply_patch: false,
-          task_budget: false,
-          prompt_cache: false,
-          computer_use: false,
-          native_dispatch_from: [],
-          api_only: false,
-        },
-        auth_hint:
-          "Requires Qwen Code subscription or Bailian Coding Plan API key",
-      };
-
-    case "cursor":
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: null,
-          apply_patch: false,
-          task_budget: false,
-          prompt_cache: false,
-          computer_use: false,
-          native_dispatch_from: [cli],
-          api_only: false,
-        },
-        auth_hint: "Requires Cursor Pro or Pro Student subscription",
-      };
-
-    default:
-      return {
-        cli,
-        cli_model: cliModel,
-        supports: {
-          effort: null,
-          apply_patch: false,
-          task_budget: false,
-          prompt_cache: false,
-          computer_use: false,
-          native_dispatch_from: [cli],
-          api_only: false,
-        },
-        auth_hint: "Requires subscription or API key",
-      };
-  }
+function proposedEntry(slug: string, cli: string) {
+  const slash = slug.indexOf("/");
+  const owner = slug.slice(0, Math.max(slash, 0));
+  const { effort, auth_hint } = OWNER_DEFAULTS[owner] ?? {
+    effort: null,
+    auth_hint: "Requires subscription or API key",
+  };
+  return {
+    cli,
+    cli_model: slug.slice(slash + 1),
+    supports: { effort, native_dispatch_from: owner === "qwen" ? [] : [cli] },
+    auth_hint,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -200,13 +113,7 @@ export function proposeMissingSlugs(
 
   const entries: Record<string, unknown> = {};
   for (const { slug, probeResult } of accepted) {
-    const slashIndex = slug.indexOf("/");
-    const owner = slashIndex >= 0 ? slug.slice(0, slashIndex) : "";
-    const cliModel = slashIndex >= 0 ? slug.slice(slashIndex + 1) : slug;
-    const cli = probeResult.cli;
-
-    const template = buildDefaultTemplate(owner, cli, cliModel);
-    entries[slug] = template;
+    entries[slug] = proposedEntry(slug, probeResult.cli);
   }
 
   const yamlBody = yamlStringify(
@@ -217,7 +124,7 @@ export function proposeMissingSlugs(
   const target =
     "# Add to .agents/oma-config.yaml — merge under its `models:` block if you already have one.\n";
 
-  const header = `# auto-proposed by model:propose on ${dateStr}\n${target}# Capability flags (effort, apply_patch, task_budget, prompt_cache, computer_use)\n# and auth_hint are conservative defaults — verify against vendor docs before committing.\n`;
+  const header = `# auto-proposed by model:propose on ${dateStr}\n${target}# effort, native_dispatch_from and auth_hint are\n# conservative defaults — verify against vendor docs before committing.\n`;
   return `${header}${yamlBody}`;
 }
 
@@ -317,11 +224,7 @@ export function writeProposalToFile(
       skipped.push(slug);
       continue;
     }
-    const slashIndex = slug.indexOf("/");
-    const owner = slashIndex >= 0 ? slug.slice(0, slashIndex) : "";
-    const cliModel = slashIndex >= 0 ? slug.slice(slashIndex + 1) : slug;
-
-    entries[slug] = buildDefaultTemplate(owner, probeResult.cli, cliModel);
+    entries[slug] = proposedEntry(slug, probeResult.cli);
     written.push(slug);
   }
 

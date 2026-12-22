@@ -1,17 +1,13 @@
 // cli/platform/model-registry/schema.test.ts
 // Tests for ModelSpecSchema — T2: opencode cli acceptance + regression for
-// all existing RAW_REGISTRY entries.
+// all existing BUILT_IN_MODELS entries.
 
 import { describe, expect, it } from "vitest";
-import { RAW_REGISTRY } from "./raw-registry.js";
+import { BUILT_IN_MODELS } from "./raw-registry.js";
 import { ModelSpecSchema } from "./schema.js";
 
 const BASE_SUPPORTS = {
   effort: null,
-  apply_patch: false,
-  task_budget: false,
-  prompt_cache: false,
-  computer_use: false,
   native_dispatch_from: [],
   api_only: false,
 } as const;
@@ -79,9 +75,9 @@ describe("ModelSpecSchema — cli field", () => {
   });
 });
 
-describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
-  it("all RAW_REGISTRY entries parse without error", () => {
-    const entries = [...RAW_REGISTRY];
+describe("ModelSpecSchema — BUILT_IN_MODELS regression", () => {
+  it("all BUILT_IN_MODELS entries parse without error", () => {
+    const entries = [...BUILT_IN_MODELS];
     expect(entries.length).toBeGreaterThan(0);
     const invalid = entries.flatMap(([slug, spec]) => {
       const result = ModelSpecSchema.safeParse(spec);
@@ -89,26 +85,26 @@ describe("ModelSpecSchema — RAW_REGISTRY regression", () => {
         ? []
         : [`${slug}: ${JSON.stringify((result as { error: unknown }).error)}`];
     });
-    expect(invalid, "RAW_REGISTRY entries that do not parse").toEqual([]);
+    expect(invalid, "BUILT_IN_MODELS entries that do not parse").toEqual([]);
   });
 
-  it("no RAW_REGISTRY entry uses cli:'opencode' (guardrail: no hardcoded opencode specs)", () => {
-    const entries = [...RAW_REGISTRY];
+  it("no BUILT_IN_MODELS entry uses cli:'opencode' (guardrail: no hardcoded opencode specs)", () => {
+    const entries = [...BUILT_IN_MODELS];
     expect(entries.length).toBeGreaterThan(0);
     expect(
       entries
         .filter(([, spec]) => spec.cli === "opencode")
         .map(([slug]) => slug),
-      'RAW_REGISTRY entries that hardcode cli:"opencode"',
+      'BUILT_IN_MODELS entries that hardcode cli:"opencode"',
     ).toEqual([]);
   });
 
-  it("no RAW_REGISTRY entry uses cli:'kilo' (kilo slugs come from `kilo models`)", () => {
-    const entries = [...RAW_REGISTRY];
+  it("no BUILT_IN_MODELS entry uses cli:'kilo' (kilo slugs come from `kilo models`)", () => {
+    const entries = [...BUILT_IN_MODELS];
     expect(entries.length).toBeGreaterThan(0);
     expect(
       entries.filter(([, spec]) => spec.cli === "kilo").map(([slug]) => slug),
-      'RAW_REGISTRY entries that hardcode cli:"kilo"',
+      'BUILT_IN_MODELS entries that hardcode cli:"kilo"',
     ).toEqual([]);
   });
 });

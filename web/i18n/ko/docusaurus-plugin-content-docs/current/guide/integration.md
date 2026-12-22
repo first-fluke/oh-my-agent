@@ -404,11 +404,7 @@ Qwen은 `.agents/skills/`를 직접 읽으므로 OMA는 `.qwen/skills/oma-*` 링
 
 벤더 네이티브 에이전트 파일은 심볼릭 링크가 아니라 `oma link`, `oma install`, `oma update`가 `.agents/agents/`에서 생성합니다.
 
-### 10. 전역 워크플로우
-
-`installGlobalWorkflows()`가 전역으로 필요할 수 있는 워크플로우 파일(프로젝트 디렉토리 외부)을 설치합니다.
-
-### 11. 권장 git 설정 + MCP
+### 10. 권장 git 설정 + MCP
 
 위의 CLI 경로에서 설명한 대로, install/update는 대화형 동의 하에 권장 **전역** git 설정(`rerere.enabled`, `init.defaultBranch`)을 선택적으로 구성하며, 해당되는 경우 MCP 설정도 구성할 수 있습니다.
 

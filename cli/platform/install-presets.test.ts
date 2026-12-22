@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PRESETS } from "../constants/index.js";
 import {
-  assertInstallPresetIntegrity,
   INSTALL_PRESET_NAMES,
   INSTALL_PRESETS,
   isInstallPresetName,
@@ -13,10 +12,6 @@ const LEGACY_SKILL_PRESETS = Object.keys(PRESETS).filter(
 );
 
 describe("INSTALL_PRESETS", () => {
-  it("only references skills from the live catalogue", () => {
-    expect(() => assertInstallPresetIntegrity()).not.toThrow();
-  });
-
   it("defines every bundle as a non-empty subset of the registry", () => {
     const catalogue = new Set(PRESETS.all);
     expect(INSTALL_PRESET_NAMES.length).toBeGreaterThan(0);
@@ -48,12 +43,10 @@ describe("INSTALL_PRESETS", () => {
     expect(INSTALL_PRESET_NAMES.length).toBeGreaterThan(0);
     for (const name of INSTALL_PRESET_NAMES) {
       const preset = INSTALL_PRESETS[name];
-      expect(["serena", "gortex"]).toContain(preset.codeIntelligence);
       expect(
         preset.devToolsBrowsers === "default" ||
           Array.isArray(preset.devToolsBrowsers),
       ).toBe(true);
-      expect(typeof preset.withNewSkills).toBe("boolean");
     }
   });
 });

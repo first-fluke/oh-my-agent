@@ -9,7 +9,6 @@ const state = vi.hoisted(() => ({
   isGhInstalled: vi.fn(() => true),
   isGhAuthenticated: vi.fn(() => true),
   isAlreadyStarred: vi.fn(() => false),
-  getInstallMode: vi.fn(() => "project"),
 }));
 
 vi.mock("node:child_process", () => ({ execFileSync: state.execFileSync }));
@@ -18,81 +17,87 @@ vi.mock("@clack/prompts", () => ({
   isCancel: () => false,
   log: { info: state.info, success: state.success, warn: state.warn },
 }));
-vi.mock("../../io/github.js", () => ({
+vi.mock("../io/github.js", () => ({
   isGhInstalled: state.isGhInstalled,
   isGhAuthenticated: state.isGhAuthenticated,
   isAlreadyStarred: state.isAlreadyStarred,
 }));
-vi.mock("../../platform/install-context.js", () => ({
-  getInstallMode: state.getInstallMode,
-}));
-vi.mock("../../platform/skills-installer.js", () => ({
-  REPO: "first-fluke/oh-my-agent",
-}));
 
-import { maybePromptGithubStar } from "./github-star.js";
+import { maybePromptGitHubStar } from "./github-star.js";
 
 const REPO_URL = "https://github.com/first-fluke/oh-my-agent";
 
-describe("install maybePromptGithubStar", () => {
+describe("maybePromptGitHubStar", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     state.isGhInstalled.mockReturnValue(true);
     state.isGhAuthenticated.mockReturnValue(true);
     state.isAlreadyStarred.mockReturnValue(false);
-    state.getInstallMode.mockReturnValue("project");
   });
 
   it("shows the repository link when gh is missing", async () => {
     state.isGhInstalled.mockReturnValue(false);
 
-    await maybePromptGithubStar(false, false);
+    await maybePromptGitHubStar(false);
 
     expect(state.info).toHaveBeenCalledWith(expect.stringContaining(REPO_URL));
     expect(state.confirm).not.toHaveBeenCalled();
-    expect(state.execFileSync).not.toHaveBeenCalled();
   });
 
-  it("shows the repository link on --yes when gh is not authenticated", async () => {
+  it("shows the repository link when gh is not authenticated", async () => {
     state.isGhAuthenticated.mockReturnValue(false);
 
-    await maybePromptGithubStar(true, true);
+    await maybePromptGitHubStar(false);
 
     expect(state.info).toHaveBeenCalledWith(expect.stringContaining(REPO_URL));
-    expect(state.execFileSync).not.toHaveBeenCalled();
+    expect(state.confirm).not.toHaveBeenCalled();
   });
 
-  it("stays silent on auto-detected CI without gh", async () => {
+  it("does nothing in non-interactive runs", async () => {
     state.isGhInstalled.mockReturnValue(false);
 
-    await maybePromptGithubStar(false, true);
+    await maybePromptGitHubStar(true);
 
     expect(state.info).not.toHaveBeenCalled();
+    expect(state.isGhInstalled).not.toHaveBeenCalled();
   });
 
   it("asks before starring when gh is authenticated", async () => {
-    state.confirm.mockResolvedValue(true);
+    state.confirm.mockResolvedValue(false);
 
-    await maybePromptGithubStar(false, false);
+    await maybePromptGitHubStar(false);
 
     expect(state.confirm).toHaveBeenCalledOnce();
+    expect(state.execFileSync).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
+  });
+
+  it("does nothing when already starred", async () => {
+    state.isAlreadyStarred.mockReturnValue(true);
+
+    await maybePromptGitHubStar(false);
+
+    expect(state.confirm).not.toHaveBeenCalled();
+    expect(state.info).not.toHaveBeenCalled();
+  });
+
+  it("stars without asking on an explicit --yes", async () => {
+    await maybePromptGitHubStar(true, true);
+
+    expect(state.confirm).not.toHaveBeenCalled();
     expect(state.execFileSync).toHaveBeenCalledWith(
       "gh",
       ["api", "-X", "PUT", "/user/starred/first-fluke/oh-my-agent"],
       { stdio: "ignore" },
     );
-    expect(state.info).not.toHaveBeenCalled();
   });
 
-  it("skips the prompt and link on --global --yes", async () => {
-    state.getInstallMode.mockReturnValue("global");
+  it("shows the repository link on --yes when gh is missing", async () => {
     state.isGhInstalled.mockReturnValue(false);
 
-    await maybePromptGithubStar(true, true);
+    await maybePromptGitHubStar(true, true);
 
-    expect(state.info).toHaveBeenCalledOnce();
-    expect(state.info).not.toHaveBeenCalledWith(
-      expect.stringContaining(REPO_URL),
-    );
+    expect(state.info).toHaveBeenCalledWith(expect.stringContaining(REPO_URL));
+    expect(state.execFileSync).not.toHaveBeenCalled();
   });
 });

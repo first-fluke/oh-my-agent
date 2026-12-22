@@ -228,202 +228,56 @@ export async function probeSlug(
     options?.userModels ?? loadInlineUserModels(),
   );
 
-  // ---------------------------------------------------------------------------
-  // opencode family: list-membership probe — runs `opencode models <provider>`
-  // (`kilo models <provider>` for Kilo; same output format)
-  // ---------------------------------------------------------------------------
-  if (isOpencodeFamily(cli)) {
-    const startMs = Date.now();
-    let result: ReturnType<typeof spawnSync>;
-
-    try {
-      result = spawnSync(
-        OPENCODE_FAMILY_HOSTS[cli].binary,
-        ["models", provider],
-        {
-          encoding: "utf-8",
-          timeout: timeoutMs,
-        },
-      );
-    } catch (err) {
-      const durationMs = Date.now() - startMs;
-      const errCode = (err as NodeJS.ErrnoException).code;
-      if (errCode === "ENOENT") {
-        return {
-          slug,
-          cli,
-          cliModel,
-          status: "unknown",
-          durationMs,
-          stderr: `${cli} CLI not found (ENOENT)`,
-        };
-      }
-      return {
-        slug,
-        cli,
-        cliModel,
-        status: "unknown",
-        durationMs,
-        stderr: err instanceof Error ? err.message : String(err),
-      };
-    }
-
-    const durationMs = Date.now() - startMs;
-
-    if (result.error) {
-      const errCode = (result.error as NodeJS.ErrnoException).code;
-      const errMsg =
-        result.error instanceof Error
-          ? result.error.message
-          : String(result.error);
-      if (errCode === "ENOENT") {
-        return {
-          slug,
-          cli,
-          cliModel,
-          status: "unknown",
-          durationMs,
-          stderr: `${cli} CLI not found (ENOENT)`,
-        };
-      }
-      if (errCode === "ETIMEDOUT") {
-        return {
-          slug,
-          cli,
-          cliModel,
-          status: "unknown",
-          durationMs,
-          stderr: `Probe timed out after ${timeoutMs}ms`,
-        };
-      }
-      return {
-        slug,
-        cli,
-        cliModel,
-        status: "unknown",
-        durationMs,
-        stderr: errMsg,
-      };
-    }
-
-    const stderrStr = result.stderr ? String(result.stderr).trim() : "";
-    const stdoutStr = result.stdout ? String(result.stdout).trim() : "";
-    const status = classifyOpenCodeList(
-      stdoutStr,
-      stderrStr,
-      result.status,
-      slug,
-      cliModel,
-    );
-
-    return {
-      slug,
-      cli,
-      cliModel,
-      status,
-      durationMs,
-      ...(stderrStr ? { stderr: stderrStr } : {}),
-    };
-  }
-
-  // ---------------------------------------------------------------------------
-  // All other vendors: ping-command probe
-  // ---------------------------------------------------------------------------
-  const cmd = buildPingCommand(cli, cliModel);
-  if (!cmd) {
-    return {
-      slug,
-      cli,
-      cliModel,
-      status: "unknown",
-      durationMs: 0,
-      stderr: `No ping command defined for CLI: ${cli}`,
-    };
-  }
-
   const startMs = Date.now();
-  let result: ReturnType<typeof spawnSync>;
+  const finish = (status: ProbeStatus, stderr?: string): ProbeResult => ({
+    slug,
+    cli,
+    cliModel,
+    status,
+    durationMs: Date.now() - startMs,
+    ...(stderr ? { stderr } : {}),
+  });
 
+  // The opencode family lists a provider's models (`opencode models <provider>`,
+  // same output for `kilo`); every other CLI answers a one-word prompt.
+  const listsModels = isOpencodeFamily(cli);
+  const cmd = listsModels
+    ? { bin: OPENCODE_FAMILY_HOSTS[cli].binary, args: ["models", provider] }
+    : buildPingCommand(cli, cliModel);
+  if (!cmd) return finish("unknown", `No ping command defined for CLI: ${cli}`);
+
+  let result: { error?: Error } & Partial<ReturnType<typeof spawnSync>>;
   try {
     result = spawnSync(cmd.bin, cmd.args, {
       encoding: "utf-8",
       timeout: timeoutMs,
     });
-  } catch (err) {
-    const durationMs = Date.now() - startMs;
-    const errCode = (err as NodeJS.ErrnoException).code;
-    if (errCode === "ENOENT") {
-      return {
-        slug,
-        cli,
-        cliModel,
-        status: "unknown",
-        durationMs,
-        stderr: `${cli} CLI not found (ENOENT)`,
-      };
-    }
-    return {
-      slug,
-      cli,
-      cliModel,
-      status: "unknown",
-      durationMs,
-      stderr: err instanceof Error ? err.message : String(err),
+  } catch (error) {
+    result = {
+      error: error instanceof Error ? error : new Error(String(error)),
     };
   }
-
-  const durationMs = Date.now() - startMs;
-
   if (result.error) {
-    const errCode = (result.error as NodeJS.ErrnoException).code;
-    const errMsg =
-      result.error instanceof Error
-        ? result.error.message
-        : String(result.error);
-    if (errCode === "ENOENT") {
-      return {
-        slug,
-        cli,
-        cliModel,
-        status: "unknown",
-        durationMs,
-        stderr: `${cli} CLI not found (ENOENT)`,
-      };
-    }
-    if (errCode === "ETIMEDOUT") {
-      return {
-        slug,
-        cli,
-        cliModel,
-        status: "unknown",
-        durationMs,
-        stderr: `Probe timed out after ${timeoutMs}ms`,
-      };
-    }
-    return {
-      slug,
-      cli,
-      cliModel,
-      status: "unknown",
-      durationMs,
-      stderr: errMsg,
-    };
+    const { code } = result.error as NodeJS.ErrnoException;
+    if (code === "ENOENT")
+      return finish("unknown", `${cli} CLI not found (ENOENT)`);
+    if (code === "ETIMEDOUT")
+      return finish("unknown", `Probe timed out after ${timeoutMs}ms`);
+    return finish("unknown", result.error.message);
   }
 
-  const stderrStr = result.stderr ? String(result.stderr).trim() : "";
-  const stdoutStr = result.stdout ? String(result.stdout).trim() : "";
-  const combinedOutput = [stdoutStr, stderrStr].filter(Boolean).join("\n");
-
-  const status = classifyProbeError(combinedOutput, result.status);
-
-  return {
-    slug,
-    cli,
-    cliModel,
-    status,
-    durationMs,
-    ...(stderrStr ? { stderr: stderrStr } : {}),
-  };
+  const stderr = String(result.stderr ?? "").trim();
+  const stdout = String(result.stdout ?? "").trim();
+  const exitCode = result.status ?? null;
+  return finish(
+    listsModels
+      ? classifyOpenCodeList(stdout, stderr, exitCode, slug, cliModel)
+      : classifyProbeError(
+          [stdout, stderr].filter(Boolean).join("\n"),
+          exitCode,
+        ),
+    stderr,
+  );
 }
 
 // ---------------------------------------------------------------------------

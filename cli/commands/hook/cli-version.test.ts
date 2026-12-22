@@ -374,7 +374,6 @@ describe("runBackgroundCliUpdate", () => {
     });
     mocks.getInstallationInfo.mockReturnValue({
       packageManager: "npm",
-      isGlobal: true,
       updateCommand: "npm install -g oh-my-agent@latest",
     });
     const outcome = await runBackgroundCliUpdate(root, "1.0.0");

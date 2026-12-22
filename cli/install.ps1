@@ -72,51 +72,20 @@ if (Test-Command bun) {
   Write-Ok "bun installed"
 }
 
-# ── uv (optional; required only for Serena MCP) ─────────────────────
-$serenaSetupReady = $true
+# ── uv (optional; `oma install` installs Serena with it) ───────────
 if (Test-Command uv) {
   Write-Ok "uv found"
 } else {
   Write-Info "Installing uv..."
   try {
     Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
-  } catch {
-    Write-Warn "uv installation failed. See https://docs.astral.sh/uv"
-    $serenaSetupReady = $false
-  }
-  if ($serenaSetupReady) {
     Add-ToPath "$env:USERPROFILE\.local\bin"
-    if (-not (Test-Command uv)) {
-      Write-Warn "uv installation failed. Restart your shell and retry, or install manually: https://docs.astral.sh/uv"
-      $serenaSetupReady = $false
-    } else {
-      Write-Ok "uv installed"
-    }
-  }
-}
-
-# ── serena (Serena MCP binary, installed via uv tool) ───────────────
-if (Test-Command serena) {
-  Write-Ok "serena found"
-  $serenaSetupReady = $true
-} elseif ($serenaSetupReady) {
-  Write-Info "Installing serena-agent via uv tool..."
-  & uv tool install -p 3.13 serena-agent@latest
-  if ($LASTEXITCODE -ne 0) {
-    Write-Warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest"
-    $serenaSetupReady = $false
+  } catch {}
+  if (Test-Command uv) {
+    Write-Ok "uv installed"
   } else {
-    Add-ToPath "$env:USERPROFILE\.local\bin"
-    if (-not (Test-Command serena)) {
-      Write-Warn "serena binary not on PATH after install. Run: uv tool update-shell"
-      $serenaSetupReady = $false
-    } else {
-      Write-Ok "serena installed"
-    }
+    Write-Warn "Continuing without uv; Serena code intelligence needs it. See https://docs.astral.sh/uv"
   }
-}
-if (-not $serenaSetupReady) {
-  Write-Warn "Continuing without Serena; install it later to enable code intelligence."
 }
 
 # ── oma CLI (global; hooks and workflows call it) ───────────────────

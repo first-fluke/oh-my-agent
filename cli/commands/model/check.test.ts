@@ -12,10 +12,6 @@ function makeSpec(
     cli_model: cliModel,
     supports: {
       effort: null,
-      apply_patch: false,
-      task_budget: false,
-      prompt_cache: false,
-      computer_use: false,
       native_dispatch_from: [],
       api_only: false,
     },

@@ -20,10 +20,10 @@ import { runMigrations, runMigrationsWithStatus } from "../migrations/index.js";
 import {
   classifyUpdateTarget,
   collectAgentRequiredSkills,
-  resolveUpdateVendors,
   selectSkillsToPrune,
-  shouldCopyProjectAsset,
-} from "../update/run.js";
+} from "./install-state.js";
+import { shouldCopyProjectAsset } from "./run.js";
+import { resolveUpdateVendors } from "./vendors.js";
 
 describe("project asset copy filter", () => {
   it.each([
@@ -277,57 +277,6 @@ describe("selectSkillsToPrune (preserve skill selection on update)", () => {
       "oma-video",
       "oma-voice",
     ]);
-  });
-});
-
-describe("update stack/ preservation logic", () => {
-  it("should detect legacy files for migration", () => {
-    const mockExistsSync = vi.fn((p: string) => {
-      if (p.includes("resources/snippets.md")) return true;
-      if (p.includes("/stack")) return false;
-      return false;
-    });
-
-    const legacyFiles = ["snippets.md", "tech-stack.md", "api-template.py"];
-    const hasLegacyFiles = legacyFiles.some((f) =>
-      mockExistsSync(`/project/.agents/skills/oma-backend/resources/${f}`),
-    );
-    const hasBackendStack = mockExistsSync(
-      "/project/.agents/skills/oma-backend/stack",
-    );
-
-    expect(hasLegacyFiles).toBe(true);
-    expect(hasBackendStack).toBe(false);
-  });
-
-  it("should not migrate when stack/ already exists", () => {
-    const mockExistsSync = vi.fn((p: string) => {
-      if (p.includes("resources/snippets.md")) return true;
-      if (p.includes("/stack")) return true;
-      return false;
-    });
-
-    const legacyFiles = ["snippets.md", "tech-stack.md", "api-template.py"];
-    const hasLegacyFiles = legacyFiles.some((f) =>
-      mockExistsSync(`/project/.agents/skills/oma-backend/resources/${f}`),
-    );
-    const hasBackendStack = mockExistsSync(
-      "/project/.agents/skills/oma-backend/stack",
-    );
-
-    expect(hasLegacyFiles).toBe(true);
-    expect(hasBackendStack).toBe(true);
-    expect(hasLegacyFiles && !hasBackendStack).toBe(false);
-  });
-
-  it("stack.yaml should contain migrated source marker", () => {
-    const expectedStackYaml =
-      "language: python\nframework: fastapi\norm: sqlalchemy\nsource: migrated\n";
-
-    expect(expectedStackYaml).toContain("language: python");
-    expect(expectedStackYaml).toContain("framework: fastapi");
-    expect(expectedStackYaml).toContain("orm: sqlalchemy");
-    expect(expectedStackYaml).toContain("source: migrated");
   });
 });
 

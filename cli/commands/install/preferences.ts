@@ -1,5 +1,3 @@
-import { existsSync, readdirSync } from "node:fs";
-import { join } from "node:path";
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import {
   hasSharedConfig,
@@ -10,22 +8,6 @@ import type { InstallPresetName } from "../../platform/install-presets.js";
 import { writeVendorsToConfig } from "../../platform/skills-installer.js";
 import type { CliVendor } from "../../types/index.js";
 import { loadConfigLayers } from "../../utils/config-layers.js";
-
-const LANGUAGE_NAMES: Record<string, string> = {
-  en: "English",
-  ko: "한국어",
-  ja: "日本語",
-  zh: "中文",
-  vi: "Tiếng Việt",
-  de: "Deutsch",
-  es: "Español",
-  fr: "Français",
-  nl: "Nederlands",
-  pl: "Polski",
-  pt: "Português",
-  ru: "Русский",
-  th: "ไทย",
-};
 
 /**
  * Languages with a translated README under the repository's `docs/`. The
@@ -68,28 +50,6 @@ export function detectSystemLanguage(
 /** Re-install keeps the saved choice; a fresh install follows the host. */
 export function resolveInstallLanguage(installRoot: string): string {
   return getExistingLanguage(installRoot) ?? detectSystemLanguage();
-}
-
-export function scanLanguages(
-  repoDir: string,
-): { value: string; label: string }[] {
-  const docsDir = join(repoDir, "docs");
-  let codes: string[];
-
-  if (existsSync(docsDir)) {
-    codes = ["en"];
-    for (const file of readdirSync(docsDir)) {
-      const match = file.match(/^README\.(.+)\.md$/);
-      if (match?.[1]) codes.push(match[1]);
-    }
-  } else {
-    codes = [...README_LANGUAGES];
-  }
-
-  return codes.map((code) => ({
-    value: code,
-    label: LANGUAGE_NAMES[code] ?? code,
-  }));
 }
 
 /** Saved `language`, from oma-config.yaml. */

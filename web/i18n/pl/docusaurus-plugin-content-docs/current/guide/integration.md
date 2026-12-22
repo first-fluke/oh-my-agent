@@ -404,11 +404,7 @@ Qwen czyta `.agents/skills/` bezpośrednio, więc OMA nie tworzy linków `.qwen/
 
 Natywne pliki agentów vendorów są generowane z `.agents/agents/` przez `oma link`, `oma install` albo `oma update`, a nie bezpośrednio linkowane.
 
-### 10. Workflowy globalne
-
-`installGlobalWorkflows()` instaluje pliki workflowów, które mogą być potrzebne globalnie (poza katalogiem projektu).
-
-### 11. Zalecana konfiguracja git + MCP
+### 10. Zalecana konfiguracja git + MCP
 
 Jak opisano wyżej w ścieżce CLI, install/update opcjonalnie konfiguruje zalecane **globalne** ustawienia git (`rerere.enabled`, `init.defaultBranch`) za interaktywną zgodą i może konfigurować ustawienia MCP, gdy ma to zastosowanie.
 

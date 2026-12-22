@@ -25,8 +25,10 @@ import {
 } from "../../platform/serena-daemon-gc-service.js";
 import { serenaReaperServicePath } from "../../platform/serena-reaper/service-files.js";
 import { uninstallSerenaReaperService } from "../../platform/serena-reaper-service.js";
+import { findVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import { vendorSkillsDir } from "../../platform/skills-installer/vendor-dirs.js";
 import type { CliTool } from "../../types/index.js";
+import { displayPath } from "../../utils/display-path.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { removeInstalledCommandCodeStatusline } from "../../vendors/commandcode/statusline.js";
 import { minimaxHome } from "../../vendors/minimax/auth.js";
@@ -39,7 +41,6 @@ export type UninstallOptions = {
   workflowsDir?: string;
   yes?: boolean;
   dryRun?: boolean;
-  global?: boolean;
 };
 
 export type RemovalEntry = {
@@ -53,147 +54,36 @@ export type RemovalEntry = {
   unload?: () => unknown;
 };
 
-/**
- * Files that are user-owned and must never be deleted.
- * Returned in the "preserved" section of the preview.
- */
-const OMA_CONFIG_CUE = "oma-config.cue";
-const OMA_CONFIG_YAML = "oma-config.yaml";
-const MCP_JSON = "mcp.json";
-const OMA_GENERATED_MARKER = "<!-- oma:generated -->";
-
-/**
- * Detect the kind of a filesystem entry.
- * Returns null when the path does not exist.
- */
-function detectKind(entryPath: string): "dir" | "file" | "symlink" | null {
+/** The kind of a filesystem entry, or null when nothing is there. */
+function detectKind(entryPath: string): RemovalEntry["kind"] | null {
   try {
     const stat = fs.lstatSync(entryPath);
     if (stat.isSymbolicLink()) return "symlink";
-    if (stat.isDirectory()) return "dir";
-    return "file";
+    return stat.isDirectory() ? "dir" : "file";
   } catch {
     return null;
   }
 }
 
-/**
- * Returns true when the file at `filePath` contains the oma:generated marker.
- */
-function hasOmaMarker(filePath: string): boolean {
+function hasOmaMarker(file: string): boolean {
   try {
-    const content = fs.readFileSync(filePath, "utf-8");
-    return content.includes(OMA_GENERATED_MARKER);
+    return fs.readFileSync(file, "utf-8").includes("<!-- oma:generated -->");
   } catch {
     return false;
   }
 }
 
-/**
- * Returns true when `entryPath` is a vendor workflow entry: a real directory
- * whose `SKILL.md` is a symlink resolving into `.agents/workflows/` (created by
- * `createVendorWorkflowSymlinks`). Only the link is owned; the directory can
- * contain user-authored files.
- */
-function isWorkflowSymlinkDir(entryPath: string, installRoot: string): boolean {
-  const skillFile = path.join(entryPath, "SKILL.md");
+function listDir(dir: string): string[] {
   try {
-    if (!fs.lstatSync(skillFile).isSymbolicLink()) return false;
-    const target = fs.realpathSync(skillFile);
-    const workflowsDir = fs.realpathSync(
-      path.join(installRoot, ".agents", "workflows"),
-    );
-    return (
-      target === workflowsDir || target.startsWith(workflowsDir + path.sep)
-    );
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Returns true when `entryPath` is itself a symlink resolving directly into
- * `.agents/workflows/` (created by `installZcodeWorkflowCommands`). These are
- * the flat `.zcode/commands/<name>.md` workflow links — oma-owned, not
- * user-authored.
- */
-function isWorkflowSymlinkFile(
-  entryPath: string,
-  installRoot: string,
-): boolean {
-  try {
-    if (!fs.lstatSync(entryPath).isSymbolicLink()) return false;
-    const target = fs.realpathSync(entryPath);
-    const workflowsDir = fs.realpathSync(
-      path.join(installRoot, ".agents", "workflows"),
-    );
-    return path.dirname(target) === workflowsDir;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Returns true when the symlink at `entryPath` resolves into THIS install's
- * `.agents/` tree. Vendor skill dirs that live under HOME (requiresHomeConsent
- * vendors, or any dir shared between installs) can contain symlinks created by
- * a global install or by another project's install — those must be preserved.
- * Dangling symlinks fall back to lexical resolution of the raw link target so
- * a half-removed install can still be cleaned up.
- */
-function symlinkTargetsInstall(
-  entryPath: string,
-  installRoot: string,
-  managedSkills: ReadonlySet<string>,
-): boolean {
-  try {
-    const raw = fs.readlinkSync(entryPath);
-    const lexical = path.resolve(path.dirname(entryPath), raw);
-
-    let target = lexical;
-    try {
-      target = fs.realpathSync(lexical);
-    } catch {
-      // Dangling link — keep the lexical resolution.
-    }
-
-    let agentsDir = path.resolve(installRoot, ".agents");
-    try {
-      agentsDir = fs.realpathSync(agentsDir);
-    } catch {
-      // `.agents/` already gone — compare lexically.
-    }
-
-    const skillRoot = path.join(agentsDir, "skills");
-    if (target.startsWith(skillRoot + path.sep)) {
-      return managedSkills.has(
-        path.relative(skillRoot, target).split(path.sep)[0] ?? "",
-      );
-    }
-    return target === agentsDir || target.startsWith(agentsDir + path.sep);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Scan a directory for child entries. Returns an empty array when the directory
- * does not exist or cannot be read.
- */
-function listDir(dir: string): fs.Dirent[] {
-  try {
-    return fs.readdirSync(dir, { withFileTypes: true });
+    return fs.readdirSync(dir);
   } catch {
     return [];
   }
 }
 
 /**
- * Build the full removal plan for an oma installation rooted at `installRoot`.
- *
- * Returns:
- *   omaOwned  — entries that oma created and can safely be removed
- *   userOwned — entries the user may have authored; shown in preview but never deleted
+ * What `oma uninstall` removes from an installation at `installRoot`, and what
+ * it shows but never deletes because the user may have written it.
  */
 export function buildRemovalPlan(installRoot: string): {
   omaOwned: RemovalEntry[];
@@ -201,242 +91,80 @@ export function buildRemovalPlan(installRoot: string): {
 } {
   const omaOwned: RemovalEntry[] = [];
   const userOwned: RemovalEntry[] = [];
+  const global = safeGetInstallMode() === "global";
+  const nativeRoot = global ? homedir() : installRoot;
+  const agents = (...parts: string[]) =>
+    path.join(installRoot, ".agents", ...parts);
+  const add = (list: RemovalEntry[], file: string, reason: string): void => {
+    const kind = detectKind(file);
+    if (kind) list.push({ path: file, kind, reason });
+  };
+
+  // ── .agents/ ─────────────────────────────────────────────────────────────
+  // Skills carry an ownership record. For the other definitions, update
+  // replaces the shipped names every time, so those are oma's; any other file
+  // in the folder is the user's own.
   const managedSkills = readManagedSkills(installRoot);
-  const nativeRoot =
-    safeGetInstallMode() === "global" ? homedir() : installRoot;
-  const ownershipPath = path.join(installRoot, SKILL_OWNERSHIP_PATH);
-  if (detectKind(ownershipPath) === "file")
-    omaOwned.push({
-      path: ownershipPath,
-      kind: "file",
-      reason: "oma skill ownership metadata",
-    });
-
-  // ── SSOT directories ──────────────────────────────────────────────────────
-
-  // .agents/skills/*  — individual skill directories created by installSkill
-  // plus oma-managed files like _version.json (install metadata, written by
-  // saveLocalVersion) and _shared/ (vendor-agnostic shared assets).
+  add(omaOwned, path.join(installRoot, SKILL_OWNERSHIP_PATH), "skill record");
   const skillsDir = path.join(installRoot, INSTALLED_SKILLS_DIR);
-  for (const entry of listDir(skillsDir)) {
-    const entryPath = path.join(skillsDir, entry.name);
-    const kind = detectKind(entryPath);
-    if (kind === null) continue;
-    if (entry.name !== "_version.json" && !managedSkills.has(entry.name)) {
-      userOwned.push({
-        path: entryPath,
-        kind,
-        reason: "skill without oma ownership evidence",
-      });
-      continue;
-    }
-
-    let reason: string;
-    if (entry.name === "_version.json") {
-      reason = "oma install metadata (saveLocalVersion)";
-    } else if (entry.name === "_shared") {
-      reason = "shared assets (installShared)";
-    } else {
-      reason = "skill directory (installSkill)";
-    }
-
-    omaOwned.push({ path: entryPath, kind, reason });
+  for (const name of listDir(skillsDir)) {
+    const owned = name === "_version.json" || managedSkills.has(name);
+    add(owned ? omaOwned : userOwned, path.join(skillsDir, name), "skill");
   }
-
-  // Definitions oma ships. Update replaces these names every time, so they are
-  // oma's; any other file in the folder is the user's own.
   for (const [kind, shipped] of Object.entries(SHIPPED_DEFINITIONS)) {
-    const dir = path.join(installRoot, ".agents", kind);
-    if (detectKind(dir) !== "dir") continue;
-    let userEntries = 0;
-    for (const { name } of listDir(dir)) {
-      const entryPath = path.join(dir, name);
-      const entryKind = detectKind(entryPath);
-      if (entryKind === null) continue;
-      if (shipped.includes(name)) {
-        omaOwned.push({ path: entryPath, kind: entryKind, reason: kind });
-      } else {
-        userEntries++;
-        userOwned.push({
-          path: entryPath,
-          kind: entryKind,
-          reason: "not shipped by oma",
-        });
-      }
-    }
-    if (userEntries === 0)
-      omaOwned.push({ path: dir, kind: "dir", reason: kind });
+    if (detectKind(agents(kind)) !== "dir") continue;
+    const names = listDir(agents(kind));
+    for (const name of names)
+      add(
+        shipped.includes(name) ? omaOwned : userOwned,
+        agents(kind, name),
+        kind,
+      );
+    if (names.every((name) => shipped.includes(name)))
+      add(omaOwned, agents(kind), kind);
   }
+  add(omaOwned, agents("config"), "retired config folder");
+  for (const name of ["oma-config.cue", "oma-config.yaml", "mcp.json"])
+    add(userOwned, agents(name), "your settings");
 
-  // .agents/config/ — full directory
-  const configDir = path.join(installRoot, ".agents", "config");
-  if (detectKind(configDir) === "dir") {
-    omaOwned.push({
-      path: configDir,
-      kind: "dir",
-      reason: "created by installConfigs",
-    });
-  }
-
-  // Install metadata now lives inside `_version.json` (skills/_version.json),
-  // which is removed as part of the `.agents/skills/` directory deletion.
-  // No separate archive needed.
-
-  // ── User-owned SSOT files (preserved) ────────────────────────────────────
-
-  const omaConfigCuePath = path.join(installRoot, ".agents", OMA_CONFIG_CUE);
-  if (detectKind(omaConfigCuePath) !== null) {
-    userOwned.push({
-      path: omaConfigCuePath,
-      kind: "file",
-      reason: "user preferences",
-    });
-  }
-
-  const omaConfigPath = path.join(installRoot, ".agents", OMA_CONFIG_YAML);
-  if (detectKind(omaConfigPath) !== null) {
-    userOwned.push({
-      path: omaConfigPath,
-      kind: "file",
-      reason: "user preferences",
-    });
-  }
-
-  const mcpJsonPath = path.join(installRoot, ".agents", MCP_JSON);
-  if (detectKind(mcpJsonPath) !== null) {
-    userOwned.push({
-      path: mcpJsonPath,
-      kind: "file",
-      reason: "may contain user MCP servers",
-    });
-  }
-
-  // ── Vendor skill directories ──────────────────────────────────────────────
-
-  if (safeGetInstallMode() === "global") {
-    const discoveryDir = path.join(nativeRoot, ".agents", "skills");
-    for (const entry of listDir(discoveryDir)) {
-      const entryPath = path.join(discoveryDir, entry.name);
-      if (
-        detectKind(entryPath) === "symlink" &&
-        symlinkTargetsInstall(entryPath, installRoot, managedSkills)
-      ) {
-        omaOwned.push({
-          path: entryPath,
-          kind: "symlink",
-          reason: "global common skill discovery link",
-        });
-      }
-    }
-  }
-
-  for (const vendor of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
-    // Canonical mode-aware resolver: requiresHomeConsent vendors (hermes,
-    // antigravity, kimi) always live under HOME, matching where
-    // createVendorSymlinks actually wrote them (previously this loop
-    // re-derived the path by hand and missed those in project mode).
-    const scanDir = vendorSkillsDir(vendor, installRoot);
-
-    for (const entry of listDir(scanDir)) {
-      const entryPath = path.join(scanDir, entry.name);
-      const kind = detectKind(entryPath);
-      if (kind === null) continue;
-
-      if (kind === "symlink") {
-        if (symlinkTargetsInstall(entryPath, installRoot, managedSkills)) {
-          omaOwned.push({
-            path: entryPath,
-            kind: "symlink",
-            reason: `created by createVendorSymlinks (${vendor})`,
-          });
-        } else {
-          userOwned.push({
-            path: entryPath,
-            kind: "symlink",
-            reason: "symlink to another install",
-          });
-        }
-      } else if (
-        kind === "dir" &&
-        isWorkflowSymlinkDir(entryPath, installRoot)
-      ) {
-        omaOwned.push({
-          path: path.join(entryPath, "SKILL.md"),
-          kind: "symlink",
-          reason: `created by createVendorWorkflowSymlinks (${vendor})`,
-        });
-        const hasUserContent = listDir(entryPath).some(
-          (child) => child.name !== "SKILL.md",
-        );
-        if (hasUserContent) {
-          userOwned.push({
-            path: entryPath,
-            kind: "dir",
-            reason: "user-authored workflow content",
-          });
-        } else {
-          omaOwned.push({
-            path: entryPath,
-            kind: "dir",
-            reason: `workflow directory, if empty (${vendor})`,
-            removeIfEmpty: true,
-          });
-        }
-      } else {
-        // Real directory or file — user authored
-        userOwned.push({
-          path: entryPath,
-          kind,
-          reason: "user-authored skill",
-        });
-      }
-    }
-  }
-
-  // ── Workflow prompts — only oma-generated ones ───────────────────────────
-
-  for (const dir of [".github/prompts", ".pi/prompts", ".pi/agent/prompts"]) {
-    const promptsDir = path.join(nativeRoot, dir);
-    for (const entry of listDir(promptsDir)) {
-      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-      const entryPath = path.join(promptsDir, entry.name);
-      if (hasOmaMarker(entryPath)) {
-        omaOwned.push({
-          path: entryPath,
-          kind: "file",
-          reason: "generated workflow prompt (oma:generated)",
-        });
-      }
-    }
-  }
-
-  // ── .zcode/commands/*.md — only oma-owned workflow symlinks ──────────────
-
-  const zcodeCommandsDir = path.join(nativeRoot, ".zcode", "commands");
-  for (const entry of listDir(zcodeCommandsDir)) {
-    if (!entry.isSymbolicLink() || !entry.name.endsWith(".md")) continue;
-    const entryPath = path.join(zcodeCommandsDir, entry.name);
-    if (isWorkflowSymlinkFile(entryPath, installRoot)) {
+  // ── Links and wrappers in the hosts' skill and command folders ───────────
+  for (const wrapper of findVendorWrappers(installRoot, nativeRoot)) {
+    const skill = /^\.agents\/skills\/([^/]+)/.exec(wrapper.target)?.[1];
+    if (skill && !managedSkills.has(skill)) continue;
+    add(omaOwned, wrapper.path, `opens ${wrapper.target}`);
+    if (
+      wrapper.container &&
+      listDir(wrapper.container).every((name) => name === "SKILL.md")
+    )
       omaOwned.push({
-        path: entryPath,
-        kind: "symlink",
-        reason: "created by installZcodeWorkflowCommands",
+        path: wrapper.container,
+        kind: "dir",
+        reason: "folder, if empty",
+        removeIfEmpty: true,
       });
+  }
+  // Prompt files of older releases carry the marker around another body.
+  for (const dir of [".github/prompts", ".pi/prompts", ".pi/agent/prompts"])
+    for (const name of listDir(path.join(nativeRoot, dir))) {
+      const file = path.join(nativeRoot, dir, name);
+      if (name.endsWith(".md") && hasOmaMarker(file))
+        add(omaOwned, file, "generated prompt");
+    }
+  const planned = new Set(omaOwned.map((entry) => entry.path));
+  for (const vendor of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
+    const dir = vendorSkillsDir(vendor, installRoot);
+    for (const name of listDir(dir)) {
+      const file = path.join(dir, name);
+      if (!planned.has(file))
+        add(userOwned, file, "not created by this install");
     }
   }
 
   // ── Hooks, plugins, agents and MCP entries in the hosts ──────────────────
-
-  const global = safeGetInstallMode() === "global";
   const wiring = findHostWiring(installRoot, nativeRoot, global);
   omaOwned.push(...wiring.found);
-  for (const kept of wiring.kept) {
-    userOwned.push({
-      path: kept,
-      kind: "dir",
-      reason: "holds changed or unrecorded files",
-    });
-  }
+  for (const kept of wiring.kept)
+    add(userOwned, kept, "holds changed or unrecorded files");
   if (global) omaOwned.push(...sharedServices());
 
   return { omaOwned, userOwned };
@@ -469,113 +197,83 @@ function sharedServices(): RemovalEntry[] {
   );
 }
 
-/**
- * Format an absolute path for display, replacing the installRoot prefix with
- * a short alias so the output is readable on any machine.
- */
-function displayPath(entryPath: string, installRoot: string): string {
-  const rel = path.relative(installRoot, entryPath);
-  if (!rel.startsWith("..") && !path.isAbsolute(rel)) {
-    return path.join("<root>", rel);
-  }
-
-  // Outside the install root (home-consent vendor dirs in project mode).
-  const home = homedir();
-  if (entryPath === home || entryPath.startsWith(home + path.sep)) {
-    return path.join("~", path.relative(home, entryPath));
-  }
-  return entryPath;
-}
-
-/**
- * Render the dry-run preview in a two-section `p.note(...)` block.
- */
 function renderPreview(
   omaOwned: RemovalEntry[],
   userOwned: RemovalEntry[],
   installRoot: string,
 ): void {
-  const omaLines =
-    omaOwned.length === 0
-      ? [pc.dim("  (nothing to remove)")]
-      : omaOwned.map(
-          (e) =>
-            `  ${e.content === undefined ? pc.red("✗") : pc.yellow("~")} ${displayPath(e.path, installRoot).padEnd(55)} ${pc.dim(`(${e.kind}, ${e.reason})`)}`,
+  const list = (entries: RemovalEntry[], mark: string, empty: string) =>
+    entries.length === 0
+      ? [pc.dim(`  (${empty})`)]
+      : entries.map(
+          (entry) =>
+            `  ${entry.content === undefined ? mark : pc.yellow("~")} ${displayPath(entry.path, installRoot).padEnd(55)} ${pc.dim(`(${entry.reason})`)}`,
         );
-
-  const userLines =
-    userOwned.length === 0
-      ? [pc.dim("  (none)")]
-      : userOwned.map(
-          (e) =>
-            `  ${pc.green("✓")} ${displayPath(e.path, installRoot).padEnd(55)} ${pc.dim(`(${e.reason})`)}`,
-        );
-
-  const content = [
-    pc.bold(
-      "The following oma-owned entries will be removed (~ keeps the file and removes only oma's part):",
-    ),
-    ...omaLines,
-    "",
-    pc.bold("The following user-owned entries will be preserved:"),
-    ...userLines,
-  ].join("\n");
-
-  p.note(content, "Uninstall preview");
+  p.note(
+    [
+      pc.bold(
+        "The following oma-owned entries will be removed (~ keeps the file and removes only oma's part):",
+      ),
+      ...list(omaOwned, pc.red("✗"), "nothing to remove"),
+      "",
+      pc.bold("The following user-owned entries will be preserved:"),
+      ...list(userOwned, pc.green("✓"), "none"),
+    ].join("\n"),
+    "Uninstall preview",
+  );
 }
 
-/**
- * Perform the actual removal of oma-owned entries.
- *
- * Order: symlinks first (no directory-not-empty issues), then files, then
- * directories bottom-up (deepest path first so parents are removed last).
- */
-function applyRemoval(omaOwned: RemovalEntry[]): void {
-  // Symlinks first
-  for (const entry of omaOwned) {
-    if (entry.kind !== "symlink") continue;
-    try {
-      fs.unlinkSync(entry.path);
-    } catch {
-      // best-effort
-    }
-  }
-
-  // Plain files
-  for (const entry of omaOwned) {
-    if (entry.kind !== "file") continue;
+/** Links and files go first, then folders from the deepest up. Best-effort. */
+function applyRemoval(entries: RemovalEntry[]): void {
+  const depth = (entry: RemovalEntry) => entry.path.split(path.sep).length;
+  const folders = entries
+    .filter((entry) => entry.kind === "dir")
+    .sort((a, b) => depth(b) - depth(a));
+  for (const entry of [
+    ...entries.filter((entry) => entry.kind !== "dir"),
+    ...folders,
+  ]) {
     try {
       entry.unload?.();
-      if (entry.content === undefined) fs.unlinkSync(entry.path);
-      else atomicWriteFileSync(entry.path, entry.content);
-    } catch {
-      // best-effort
-    }
-  }
-
-  // Directories: sort by depth descending so children are removed before parents
-  const dirs = omaOwned
-    .filter((e) => e.kind === "dir")
-    .sort(
-      (a, b) => b.path.split(path.sep).length - a.path.split(path.sep).length,
-    );
-
-  for (const entry of dirs) {
-    try {
-      if (entry.removeIfEmpty) {
-        fs.rmdirSync(entry.path);
-      } else {
+      if (entry.content !== undefined)
+        atomicWriteFileSync(entry.path, entry.content);
+      else if (entry.removeIfEmpty) fs.rmdirSync(entry.path);
+      else if (entry.kind === "dir")
         fs.rmSync(entry.path, { recursive: true, force: true });
-      }
+      else fs.unlinkSync(entry.path);
     } catch {
-      // best-effort
+      // Another process, or a folder that is not empty: leave it.
     }
   }
 }
 
 /**
- * Main entry point for `oma uninstall`.
+ * Host settings with their own ownership check: each keeps a value the user
+ * changed. A file that does not parse must not fail the uninstall.
  */
+function revertHostSettings(installRoot: string): void {
+  const reverts: [string, () => { changed: boolean }][] = [
+    ["Command Code status line", () => removeInstalledCommandCodeStatusline()],
+    ["MiniMax Code project hooks", () => removeMiniMaxHooks(installRoot)],
+    // A project install can be followed by a global one, so both scopes.
+    [
+      "MiniMax Code user hooks",
+      () => removeMiniMaxHooks(minimaxHome(), { userScope: true }),
+    ],
+    [
+      "MiniMax Code status line",
+      () => removeInstalledMiniMaxStatusline(minimaxHome()),
+    ],
+  ];
+  for (const [label, revert] of reverts) {
+    try {
+      if (revert().changed) console.log(pc.green(`Removed the oma ${label}.`));
+    } catch {
+      // Left as it is.
+    }
+  }
+}
+
 export async function uninstall(options: UninstallOptions = {}): Promise<void> {
   if (options.target === "grok-bot") {
     const { uninstallGrokBot } = await import("./grok-bot.js");
@@ -586,6 +284,7 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
     throw new Error("--workflows-dir requires --target grok-bot");
   }
   const installRoot = getInstallRoot();
+  const global = safeGetInstallMode() === "global";
   const explicitYes = options.yes === true || process.env.OMA_YES === "1";
   const isCi = process.env.CI === "true" || process.env.CI === "1";
 
@@ -599,100 +298,48 @@ export async function uninstall(options: UninstallOptions = {}): Promise<void> {
     return;
   }
 
-  const isNonInteractive = explicitYes || isCi;
-
   const { omaOwned, userOwned } = buildRemovalPlan(installRoot);
-  const qoderUserScope = safeGetInstallMode() === "global";
-  const qoderInstalled = hasQoderHooks(installRoot, qoderUserScope);
+  const qoderInstalled = hasQoderHooks(installRoot, global);
   if (qoderInstalled)
     p.log.info(
       "Remove OMA Qoder hooks and HUD in the active scope; custom hooks, settings and global approval/trust choices are preserved.",
     );
-
-  // Always show preview (dry-run exits here; real run shows then confirms)
   renderPreview(omaOwned, userOwned, installRoot);
 
   if (options.dryRun) {
     p.outro(pc.yellow("Dry-run — no files were changed."));
     return;
   }
-
   if (omaOwned.length === 0 && !qoderInstalled) {
     p.outro(pc.dim("Nothing to remove."));
     return;
   }
-
-  // Confirm unless --yes / non-interactive
-  if (!isNonInteractive) {
+  if (!explicitYes) {
     const confirmed = await p.confirm({
       message: `Remove ${omaOwned.length} oma-owned entries from ${installRoot}?`,
       initialValue: false,
     });
-
     if (p.isCancel(confirmed) || !confirmed) {
       p.cancel("Uninstall cancelled.");
       return;
     }
   }
 
-  // Remove oma-owned entries (install metadata lives inside
-  // skills/_version.json which gets removed with the rest of the SSOT)
   applyRemoval(omaOwned);
   try {
-    removeQoderHooks(installRoot, qoderUserScope);
+    removeQoderHooks(installRoot, global);
   } catch {
     p.log.warn(
       "Could not remove OMA Qoder wiring; its settings and files were preserved where removal was unsafe.",
     );
   }
+  revertHostSettings(installRoot);
 
-  // Revert the Command Code status line only when oma seeded it and the user
-  // never customized it (the on-disk key is deep-equal to the oma seed). A
-  // user-owned or modified statusline is preserved. Best-effort: a parse or IO
-  // issue must not fail the uninstall.
-  try {
-    const ccStatusline = removeInstalledCommandCodeStatusline();
-    if (ccStatusline.changed) {
-      console.log(
-        pc.green("Reverted the oma-seeded Command Code status line."),
-      );
-    }
-  } catch {
-    // statusline revert is best-effort; the file/parse guards already no-op.
-  }
-
-  // Revert MiniMax Code wiring in both scopes. Only oma-owned hook groups and
-  // the generated wrapper are removed from `.minimax/hooks.json` (project) and
-  // `<dataDir>/hooks.json` (user); the profile status line is reverted only
-  // when it still runs the oma HUD. A custom HUD, user hooks, a wrapper oma did
-  // not write and every other key are preserved. Both scopes are attempted
-  // because a project install can be followed by a global one. Best-effort: a
-  // parse or IO issue must not fail the uninstall.
-  try {
-    const projectHooks = removeMiniMaxHooks(installRoot);
-    if (projectHooks.changed) {
-      console.log(
-        pc.green("Removed the oma MiniMax Code hooks (project scope)."),
-      );
-    }
-    const userHooks = removeMiniMaxHooks(minimaxHome(), { userScope: true });
-    if (userHooks.changed) {
-      console.log(pc.green("Removed the oma MiniMax Code hooks (user scope)."));
-    }
-    const minimaxHud = removeInstalledMiniMaxStatusline(minimaxHome());
-    if (minimaxHud.changed) {
-      console.log(pc.green("Reverted the oma MiniMax Code status line."));
-    }
-  } catch {
-    // MiniMax revert is best-effort; the file/parse guards already no-op.
-  }
-
-  const shared = safeGetInstallMode() === "global" ? [] : sharedServices();
+  const shared = global ? [] : sharedServices();
   if (shared.length > 0) {
     p.log.info(
       `Kept for your other projects: ${shared.map((service) => service.reason).join(", ")}. Remove them with \`oma uninstall --global\`.`,
     );
   }
-
   p.outro(pc.green("Uninstall complete. User-owned files were preserved."));
 }

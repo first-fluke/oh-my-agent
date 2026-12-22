@@ -118,31 +118,6 @@ install_uv() {
   fi
 }
 
-check_serena() {
-  if command_exists serena; then
-    ok "serena found"
-    return 0
-  fi
-  return 1
-}
-
-install_serena() {
-  info "Installing serena-agent via uv tool..."
-  if uv tool install -p 3.13 serena-agent@latest; then
-    # Ensure ~/.local/bin (where uv tool installs binaries) is on PATH for this session
-    export PATH="${HOME}/.local/bin:${PATH}"
-    if command_exists serena; then
-      ok "serena installed"
-    else
-      warn "serena binary not on PATH after install. Run: uv tool update-shell"
-      return 1
-    fi
-  else
-    warn "serena-agent install failed. Please install manually: uv tool install -p 3.13 serena-agent@latest"
-    return 1
-  fi
-}
-
 # ── Main ────────────────────────────────────────────────────────────
 # The `oma` command must be on PATH: installed hooks, several workflows, and
 # the self-updater call it. Keep an existing install (npm, brew, or bun) so a
@@ -181,22 +156,9 @@ main() {
     install_bun
   fi
 
-  # ── uv (optional; required only for Serena MCP) ──
-  local serena_setup_ready=true
-  if ! check_uv; then
-    if ! install_uv; then
-      serena_setup_ready=false
-    fi
-  fi
-
-  # ── serena (Serena MCP binary, installed via uv tool) ──
-  if check_serena; then
-    serena_setup_ready=true
-  elif [[ "${serena_setup_ready}" == "true" ]] && ! install_serena; then
-    serena_setup_ready=false
-  fi
-  if [[ "${serena_setup_ready}" != "true" ]]; then
-    warn "Continuing without Serena; install it later to enable code intelligence."
+  # ── uv (optional; `oma install` installs Serena with it) ──
+  if ! check_uv && ! install_uv; then
+    warn "Continuing without uv; Serena code intelligence needs it."
   fi
 
   # ── oma CLI (global; hooks and workflows call it) ──

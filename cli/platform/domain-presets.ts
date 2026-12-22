@@ -57,5 +57,3 @@ export const DOMAIN_PRESETS = {
     agents: ["research-explorer"],
   },
 } as const;
-
-export type DomainPreset = keyof typeof DOMAIN_PRESETS;

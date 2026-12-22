@@ -1,6 +1,5 @@
-// installConfigs places the shared oma-config by the same rule as
-// `oma update` (syncSharedConfig): never touch the file the user already has
-// unless `force` resets it, and seed a missing one from the shipped template.
+// `oma install` and `oma update` place the shared oma-config by one rule:
+// never touch the file the user already has unless `force` resets it, and seed a missing one from the shipped template.
 
 import {
   mkdirSync,

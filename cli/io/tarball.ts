@@ -6,7 +6,6 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
-import https from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { REPO } from "../constants/vendors.js";
@@ -21,17 +20,10 @@ import { fetchLatestVersion, PACKAGE_NAME } from "./self-update.js";
  */
 export type UpdateChannel = "release" | "main";
 
-/** Where the extracted `.agents/` payload came from. */
-export type ExtractedRepoSource =
-  "release-asset" | "main-archive" | "main-clone";
-
 export interface ExtractedRepo {
   /** Directory whose `.agents/` subtree is the downloaded payload. */
   dir: string;
   cleanup: () => void;
-  source: ExtractedRepoSource;
-  /** Release the payload is pinned to; null for the explicit main channel. */
-  version: string | null;
   /** Notices for the caller to surface (unreleased main-branch content). */
   warnings: string[];
 }
@@ -59,20 +51,12 @@ export const UPDATE_CHANNEL_ENV = "OMA_UPDATE_CHANNEL";
 /** Published by `.github/workflows/release-please.yml` (publish-artifacts). */
 export const RELEASE_ASSET_NAME = "agent-skills.tar.gz";
 
-/** Connection timeout — abort if TCP handshake takes longer than this */
-const CONNECT_TIMEOUT_MS = 5_000;
-/** Total response timeout — abort if entire download takes longer than this */
-const RESPONSE_TIMEOUT_MS = 60_000;
-const EXTRACT_TIMEOUT_MS = 60_000;
-const CLONE_TIMEOUT_MS = 60_000;
+/** Abort a download or an extraction that takes longer than this. */
+const TIMEOUT_MS = 60_000;
 
 const RELEASE_VERSION_RE = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 
-const MAIN_ARCHIVE_URLS = [
-  `https://api.github.com/repos/${REPO}/tarball/main`,
-  `https://codeload.github.com/${REPO}/tar.gz/main`,
-  `https://github.com/${REPO}/archive/main.tar.gz`,
-];
+const MAIN_ARCHIVE_URL = `https://codeload.github.com/${REPO}/tar.gz/main`;
 
 export function resolveUpdateChannel(
   env: NodeJS.ProcessEnv = process.env,
@@ -135,102 +119,50 @@ function describeError(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function downloadAgent(): https.Agent {
-  return new https.Agent({ family: 4, timeout: CONNECT_TIMEOUT_MS });
-}
-
-async function fetchBinary(
-  url: string,
-  headers?: Record<string, string>,
-): Promise<Buffer> {
+async function fetchBinary(url: string): Promise<Buffer> {
   const res = await http.get<ArrayBuffer>(url, {
-    headers,
     responseType: "arraybuffer",
-    maxRedirects: 5,
-    timeout: RESPONSE_TIMEOUT_MS,
-    httpsAgent: downloadAgent(),
+    timeout: TIMEOUT_MS,
   });
   return Buffer.from(res.data);
 }
 
-async function fetchText(url: string): Promise<string> {
-  const res = await http.get<string>(url, {
-    responseType: "text",
-    maxRedirects: 5,
-    timeout: RESPONSE_TIMEOUT_MS,
-    httpsAgent: downloadAgent(),
-  });
-  return String(res.data);
-}
-
-/** Extract a gzipped tarball into `destDir` without a shell. */
-function extractTarGz(
+/**
+ * Extract a gzipped tarball into a fresh temp dir and check that it holds the
+ * payload. The dir is removed when anything fails.
+ */
+function extractPayload(
   archive: Buffer,
-  destDir: string,
-  stripComponents: number,
-): void {
-  const archiveName = ".oma-download.tar.gz";
-  const archivePath = join(destDir, archiveName);
-  writeFileSync(archivePath, archive);
+  label: string,
+  options: { stripComponents?: number; version?: string } = {},
+): Pick<ExtractedRepo, "dir" | "cleanup"> {
+  const dir = mkdtempSync(join(tmpdir(), "oh-my-agent-"));
+  const cleanup = () => rmSync(dir, { recursive: true, force: true });
   try {
+    const archiveName = ".oma-download.tar.gz";
+    writeFileSync(join(dir, archiveName), archive);
     // Relative to cwd: GNU tar (e.g. Git for Windows) reads `C:\...` as a
     // remote `host:path` archive.
-    const args = ["-xzf", archiveName];
-    if (stripComponents > 0) {
-      args.push(`--strip-components=${stripComponents}`);
-    }
-    execFileSync("tar", args, {
-      cwd: destDir,
-      stdio: "pipe",
-      timeout: EXTRACT_TIMEOUT_MS,
-    });
-  } finally {
-    rmSync(archivePath, { force: true });
-  }
-}
-
-function assertPayload(dir: string, label: string): void {
-  if (!existsSync(join(dir, ".agents"))) {
-    throw new Error(`${label} did not contain an .agents/ directory`);
-  }
-}
-
-function assertReleaseVersion(
-  dir: string,
-  version: string,
-  label: string,
-): void {
-  const actual = readExtractedVersion(dir);
-  if (actual !== version) {
-    throw new DownloadIntegrityError(
-      `${label} for ${releaseTag(version)} contains .agents/skills/_version.json version ${actual ?? "(missing)"}; refusing to install mismatched content.`,
+    execFileSync(
+      "tar",
+      [
+        "-xzf",
+        archiveName,
+        `--strip-components=${options.stripComponents ?? 0}`,
+      ],
+      { cwd: dir, stdio: "pipe", timeout: TIMEOUT_MS },
     );
-  }
-}
-
-function makeResult(
-  root: string,
-  dir: string,
-  source: ExtractedRepoSource,
-  version: string | null,
-  warnings: string[],
-): ExtractedRepo {
-  return {
-    dir,
-    cleanup: () => rmSync(root, { recursive: true, force: true }),
-    source,
-    version,
-    warnings,
-  };
-}
-
-/** Run `load` against a fresh temp dir, removing it when `load` throws. */
-async function withTempRoot<T>(load: (root: string) => Promise<T>): Promise<T> {
-  const root = mkdtempSync(join(tmpdir(), "oh-my-agent-"));
-  try {
-    return await load(root);
+    rmSync(join(dir, archiveName), { force: true });
+    if (!existsSync(join(dir, ".agents")))
+      throw new Error(`${label} did not contain an .agents/ directory`);
+    const actual = readExtractedVersion(dir);
+    if (options.version && actual !== options.version)
+      throw new DownloadIntegrityError(
+        `${label} contains .agents/skills/_version.json version ${actual ?? "(missing)"}; refusing to install mismatched content.`,
+      );
+    return { dir, cleanup };
   } catch (error) {
-    rmSync(root, { recursive: true, force: true });
+    cleanup();
     throw error;
   }
 }
@@ -245,32 +177,23 @@ async function downloadRelease(version: string): Promise<ExtractedRepo> {
   if (!RELEASE_VERSION_RE.test(version)) {
     throw new Error(`Invalid release version: ${JSON.stringify(version)}`);
   }
-  const tag = releaseTag(version);
+  const asset = `${releaseTag(version)}/${RELEASE_ASSET_NAME}`;
   const { archive, checksum } = releaseAssetUrls(version);
   try {
-    return await withTempRoot(async (root) => {
-      const expected = parseSha256File(await fetchText(checksum));
-      if (!expected) {
-        throw new DownloadIntegrityError(
-          `${tag}/${RELEASE_ASSET_NAME}.sha256 is not a sha256 digest. Refusing to install.`,
-        );
-      }
-      const bytes = await fetchBinary(archive);
-      const actual = sha256Hex(bytes);
-      if (actual !== expected) {
-        throw new DownloadIntegrityError(
-          `Checksum mismatch for ${tag}/${RELEASE_ASSET_NAME}: expected ${expected}, got ${actual}. Refusing to install.`,
-        );
-      }
-      extractTarGz(bytes, root, 0);
-      assertPayload(root, `${tag}/${RELEASE_ASSET_NAME}`);
-      assertReleaseVersion(
-        root,
-        version,
-        `Release asset ${RELEASE_ASSET_NAME}`,
+    const expected = parseSha256File((await fetchBinary(checksum)).toString());
+    if (!expected) {
+      throw new DownloadIntegrityError(
+        `${asset}.sha256 is not a sha256 digest. Refusing to install.`,
       );
-      return makeResult(root, root, "release-asset", version, []);
-    });
+    }
+    const bytes = await fetchBinary(archive);
+    const actual = sha256Hex(bytes);
+    if (actual !== expected) {
+      throw new DownloadIntegrityError(
+        `Checksum mismatch for ${asset}: expected ${expected}, got ${actual}. Refusing to install.`,
+      );
+    }
+    return { ...extractPayload(bytes, asset, { version }), warnings: [] };
   } catch (error) {
     if (error instanceof DownloadIntegrityError) throw error;
     const latest = await fetchLatestVersion();
@@ -279,7 +202,7 @@ async function downloadRelease(version: string): Promise<ExtractedRepo> {
         ? ` The latest published version is ${latest}: run \`npx ${PACKAGE_NAME}@${latest} update\`.`
         : "";
     throw new Error(
-      `Could not download the checksum-verified release asset ${tag}/${RELEASE_ASSET_NAME} (${describeError(error)}). ` +
+      `Could not download the checksum-verified release asset ${asset} (${describeError(error)}). ` +
         `oh-my-agent ${version} was not installed: a release is installed only from its verified asset, never from an unverified source archive. ` +
         `The release may still be publishing, or it was tagged without being published.${published} ` +
         `Set ${UPDATE_CHANNEL_ENV}=main to install unreleased main-branch content instead.`,
@@ -288,51 +211,19 @@ async function downloadRelease(version: string): Promise<ExtractedRepo> {
 }
 
 async function downloadMain(): Promise<ExtractedRepo> {
-  const warning = `${UPDATE_CHANNEL_ENV}=main: installing unreleased content from the main branch — not a tagged release and not checksum-verified.`;
-  const failures: string[] = [];
-
-  for (const url of MAIN_ARCHIVE_URLS) {
-    try {
-      return await withTempRoot(async (root) => {
-        extractTarGz(
-          await fetchBinary(url, { Accept: "application/vnd.github+json" }),
-          root,
-          1,
-        );
-        assertPayload(root, "main archive");
-        return makeResult(root, root, "main-archive", null, [warning]);
-      });
-    } catch (error) {
-      failures.push(`${url}: ${describeError(error)}`);
-    }
-  }
-
   try {
-    return await withTempRoot(async (root) => {
-      const cloneDir = join(root, "repo");
-      execFileSync(
-        "git",
-        [
-          "clone",
-          "--depth",
-          "1",
-          "--branch",
-          "main",
-          `https://github.com/${REPO}.git`,
-          cloneDir,
-        ],
-        { stdio: "pipe", timeout: CLONE_TIMEOUT_MS },
-      );
-      assertPayload(cloneDir, "main clone");
-      return makeResult(root, cloneDir, "main-clone", null, [warning]);
-    });
+    const archive = await fetchBinary(MAIN_ARCHIVE_URL);
+    return {
+      ...extractPayload(archive, "main archive", { stripComponents: 1 }),
+      warnings: [
+        `${UPDATE_CHANNEL_ENV}=main: installing unreleased content from the main branch — not a tagged release and not checksum-verified.`,
+      ],
+    };
   } catch (error) {
-    failures.push(`git clone main: ${describeError(error)}`);
+    throw new Error(
+      `Failed to download the oh-my-agent main branch from ${MAIN_ARCHIVE_URL} (${describeError(error)})`,
+    );
   }
-
-  throw new Error(
-    `Failed to download the oh-my-agent main branch: ${failures.join("; ")}`,
-  );
 }
 
 /**

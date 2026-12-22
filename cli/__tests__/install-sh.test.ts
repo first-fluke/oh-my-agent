@@ -92,8 +92,6 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     const testScript = script
       .replace(stubBody("install_bun"), "install_bun() { :; }")
       .replace(stubBody("install_uv"), "install_uv() { :; }")
-      .replace(stubBody("install_serena"), "install_serena() { :; }")
-      .replace(stubBody("check_cue"), "check_cue() { return 0; }")
       .replace(stubBody("install_oma_cli"), "install_oma_cli() { return 1; }")
       .replace(/exec bunx.*$/m, 'printf "main-executed"; exit 0');
 
@@ -106,7 +104,7 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
     expect(result.stdout).toContain("main-executed");
   });
 
-  it("continues the bootstrap when optional Serena setup fails", () => {
+  it("continues the bootstrap when optional uv setup fails", () => {
     const script = readFileSync(installScript, "utf-8");
     const stubBody = (name: string) =>
       new RegExp(`^${name}\\(\\)\\s*\\{[\\s\\S]*?^\\}`, "m");
@@ -114,9 +112,6 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
       .replace(stubBody("check_bun"), "check_bun() { return 0; }")
       .replace(stubBody("check_uv"), "check_uv() { return 1; }")
       .replace(stubBody("install_uv"), "install_uv() { return 1; }")
-      .replace(stubBody("check_serena"), "check_serena() { return 1; }")
-      .replace(stubBody("install_serena"), "install_serena() { return 1; }")
-      .replace(stubBody("check_cue"), "check_cue() { return 0; }")
       .replace(stubBody("install_oma_cli"), "install_oma_cli() { return 1; }")
       .replace(/exec bunx.*$/m, 'printf "main-executed"; exit 0');
 
@@ -127,7 +122,7 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("main-executed");
-    expect(result.stdout).toContain("Continuing without Serena");
+    expect(result.stdout).toContain("Continuing without uv");
   });
 
   it("keeps an existing oma instead of installing a second global copy", () => {
@@ -207,8 +202,6 @@ describe.skipIf(process.platform === "win32")("install.sh", () => {
         input: script
           .replace(stubBody("check_bun"), "check_bun() { return 0; }")
           .replace(stubBody("check_uv"), "check_uv() { return 0; }")
-          .replace(stubBody("check_serena"), "check_serena() { return 0; }")
-          .replace(stubBody("check_cue"), "check_cue() { return 0; }")
           .replace(
             stubBody("install_oma_cli"),
             `install_oma_cli() { return ${installResult}; }`,

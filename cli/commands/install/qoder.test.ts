@@ -27,7 +27,6 @@ vi.mock("./prompts.js", () => ({
   promptInstallPreset: async () => undefined,
   promptDevToolsBrowsers: async () => [],
   promptModelPreset: async () => "auto",
-  promptProjectSkills: async () => [],
   promptPresetSkills: async () => [],
   promptBackendVariant: async () => ({}),
   selectClisWithConsent: async () => state.vendors,
@@ -93,7 +92,9 @@ vi.mock("../../utils/install-lock.js", () => ({
   lockPath: (root: string) => join(root, ".agents/_install.lock"),
   DEAD_PID_GRACE_MS: 0,
 }));
-vi.mock("./github-star.js", () => ({ maybePromptGithubStar: vi.fn() }));
+vi.mock("../../platform/github-star.js", () => ({
+  maybePromptGitHubStar: vi.fn(),
+}));
 vi.mock("../../platform/skills-installer.js", async (importOriginal) => ({
   ...(await importOriginal<
     typeof import("../../platform/skills-installer.js")

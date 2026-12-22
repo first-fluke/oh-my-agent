@@ -20,16 +20,5 @@ export function registerUninstall(program: Command): void {
     )
     .option("--dry-run", "Preview what would be removed without deleting")
     .option("-y, --yes", "Skip confirmation prompt")
-    .action(
-      runAction(async (opts: UninstallOptions) => {
-        const globalOpts = program.opts<{ global?: boolean }>();
-        await uninstall({
-          yes: opts.yes,
-          dryRun: opts.dryRun,
-          global: globalOpts.global,
-          target: opts.target,
-          workflowsDir: opts.workflowsDir,
-        });
-      }),
-    );
+    .action(runAction((opts: UninstallOptions) => uninstall(opts)));
 }

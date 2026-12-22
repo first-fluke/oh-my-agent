@@ -3,6 +3,7 @@ import { join } from "node:path";
 import * as p from "@clack/prompts";
 import { isMap, parseDocument } from "yaml";
 import { loadUserConfig } from "../io/runtime-dispatch/config-loader.js";
+import { editConfig } from "../utils/config-edit.js";
 import { LOCAL_CONFIG_NAME } from "../utils/config-layers.js";
 import {
   type InstallPresetName,
@@ -73,20 +74,13 @@ export function reconcileLocalOverlay(
   );
 }
 
-/** Write top-level scalar preferences to oma-config.yaml, and say where. */
+/** Write preferences to oma-config.yaml, and say where. */
 export function savePreferences(
   root: string,
   entries: readonly (readonly [string[], string])[],
 ): void {
   if (!entries.length) return;
-  const path = join(root, ".agents", "oma-config.yaml");
-  const doc = parseDocument(
-    existsSync(path) ? readFileSync(path, "utf-8") : "",
-  );
-  if (doc.errors.length || (doc.contents != null && !isMap(doc.contents)))
-    throw new Error(`Invalid configuration in ${path}`);
-  for (const [keys, value] of entries) doc.setIn(keys, value);
-  writeFileSync(path, doc.toString());
+  const path = editConfig(root, entries);
   p.log.info(
     `Saved ${entries.map(([keys]) => keys.join(".")).join(", ")} to ${path}.`,
   );

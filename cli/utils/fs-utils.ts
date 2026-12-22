@@ -26,29 +26,6 @@ export function clearNonDirectory(path: string): void {
 }
 
 /**
- * For each entry in sourceDir that is a directory, remove the corresponding
- * entry in destDir if it exists as a non-directory (symlink or file).
- * Prevents cpSync from failing when overwriting symlinks with directories.
- */
-export function clearConflictingEntries(
-  sourceDir: string,
-  destDir: string,
-): void {
-  if (!fs.existsSync(destDir)) return;
-
-  try {
-    const entries = fs.readdirSync(sourceDir, { withFileTypes: true });
-    for (const entry of entries) {
-      if (entry.isDirectory()) {
-        clearNonDirectory(join(destDir, entry.name));
-      }
-    }
-  } catch {
-    // Best-effort cleanup
-  }
-}
-
-/**
  * Resolve the OMA project root for ambient (cwd-based) filesystem I/O.
  *
  * CLI commands that write `.agents/` state historically anchored on a bare

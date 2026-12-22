@@ -14,50 +14,25 @@ import {
   getAllSkills,
   getVendorDisplayPath,
   isExtensionVendor,
-  PRESETS,
   type SkillTargetSpec,
   vendorRequiresHomeConsent,
 } from "../../platform/skills-installer.js";
 import type { CliTool, CliVendor } from "../../types/index.js";
+import { answered } from "../../utils/prompt-answer.js";
 import { getExistingPreset } from "./preferences.js";
 
 /**
- * Built-in single-vendor model presets, keyed by the CLI vendor they target.
- * `mixed` is intentionally excluded — it is a cross-vendor meta-preset, not a
- * single vendor. A vendor in this set has a matching preset; a vendor outside
- * it (OpenCode, grok, kiro, copilot, pi, …) relies on native subagent dispatch
- * and only needs `model_preset` for the cross-vendor `oma agent spawn` fallback.
+ * Hosts with a model preset of their own. The others (OpenCode, grok, kiro,
+ * copilot, pi, …) dispatch subagents natively and need `model_preset` only for
+ * the cross-vendor `oma agent spawn` fallback.
  */
-export const PRESET_BACKED_VENDORS = [
+const PRESET_VENDORS: readonly string[] = [
   "claude",
   "codex",
   "cursor",
   "qwen",
   "antigravity",
-] as const satisfies readonly CliVendor[];
-
-/** Selected vendors that have a matching single-vendor preset. */
-export function selectedPresetVendors(vendors: CliVendor[]): CliVendor[] {
-  return vendors.filter((v) =>
-    (PRESET_BACKED_VENDORS as readonly CliVendor[]).includes(v),
-  );
-}
-
-/**
- * Resolve the model_preset default given the user's already-chosen vendors and
- * any preset already in config. Used to seed the interactive prompt and as the
- * value written when the preset step is skipped.
- *
- *   1. an existing preset (re-install) is preserved verbatim — built-in *or*
- *      custom (e.g. a generated OpenCode preset) — so install never clobbers it;
- *   2. otherwise auto follows the invoking vendor's own agent configuration.
- */
-export function resolveDefaultPreset(
-  existingPreset: string | null,
-  _vendors: CliVendor[],
-): string {
-  return existingPreset ?? "auto";
-}
+];
 
 export async function promptModelPreset(
   installRoot: string,
@@ -112,36 +87,28 @@ export async function promptModelPreset(
     },
   ];
 
-  const existingPreset = getExistingPreset(installRoot);
-  const defaultPreset = resolveDefaultPreset(existingPreset, vendors);
+  // A saved preset is kept as it is, also a custom one. Otherwise auto follows
+  // the invoking host's own agent configuration.
+  const defaultPreset = getExistingPreset(installRoot) ?? "auto";
+  if (nonInteractive) return defaultPreset;
 
-  if (nonInteractive) {
-    return defaultPreset;
-  }
-
-  // When the user selected only native-dispatch vendors (e.g. OpenCode) that
-  // have no matching single-vendor preset, model_preset only affects the
-  // cross-vendor `oma agent spawn` fallback. Make the step optional so these
-  // users aren't forced into a misleading single-vendor preset (#580).
-  if (selectedPresetVendors(vendors).length === 0) {
+  // With only hosts that have no preset of their own, the step is optional, so
+  // nobody is forced into a misleading single-vendor preset (#580).
+  if (!vendors.some((vendor) => PRESET_VENDORS.includes(vendor))) {
     p.log.info(
       pc.dim(
         "Auto follows the current CLI's agent configuration. Choose a fixed " +
           "preset only to pin models or route agents across vendors.",
       ),
     );
-    const configure = await p.confirm({
-      message: `Pick a cross-vendor model preset? (otherwise defaults to '${defaultPreset}')`,
-      initialValue: false,
-    });
-    if (p.isCancel(configure)) {
-      cleanup();
-      p.cancel("Cancelled.");
-      process.exit(0);
-    }
-    if (!configure) {
-      return defaultPreset;
-    }
+    const configure = answered(
+      await p.confirm({
+        message: `Pick a cross-vendor model preset? (otherwise defaults to '${defaultPreset}')`,
+        initialValue: false,
+      }),
+      cleanup,
+    );
+    if (!configure) return defaultPreset;
   }
 
   // Keep custom presets selectable so a re-install preserves the user's choice.
@@ -153,19 +120,14 @@ export async function promptModelPreset(
     });
   }
 
-  const modelPreset = await p.select({
-    message: "Model preset?",
-    options: BUILT_IN_PRESET_OPTIONS,
-    initialValue: defaultPreset,
-  });
-
-  if (p.isCancel(modelPreset)) {
-    cleanup();
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-
-  return modelPreset as string;
+  return answered(
+    await p.select({
+      message: "Model preset?",
+      options: BUILT_IN_PRESET_OPTIONS,
+      initialValue: defaultPreset,
+    }),
+    cleanup,
+  );
 }
 
 /**
@@ -273,13 +235,6 @@ export async function promptVendors(
   // (re-install UX): a single-vendor preset pre-selects only that vendor. A
   // fresh install (no preset yet) or a cross-vendor preset falls back to the
   // full default list (all non-opt-in, non-home-consent, non-extension vendors).
-  const PRESET_TO_VENDOR: Partial<Record<string, CliVendor>> = {
-    claude: "claude",
-    codex: "codex",
-    cursor: "cursor",
-    qwen: "qwen",
-    antigravity: "antigravity",
-  };
   const fullDefaultVendors = vendorOptions
     .filter((opt) => {
       if (isExtensionVendor(opt.value)) return false;
@@ -292,29 +247,22 @@ export async function promptVendors(
     })
     .map((v) => v.value);
   const existingPreset = getExistingPreset(installRoot);
-  const presetVendor = existingPreset
-    ? PRESET_TO_VENDOR[existingPreset]
-    : undefined;
-  const defaultVendorValues =
-    presetVendor && vendorOptions.some((o) => o.value === presetVendor)
-      ? [presetVendor]
-      : fullDefaultVendors;
+  const presetVendor = vendorOptions.find(
+    ({ value }) => value === existingPreset && PRESET_VENDORS.includes(value),
+  );
+  const defaultVendors = presetVendor
+    ? [presetVendor.value]
+    : fullDefaultVendors;
+  if (nonInteractive) return defaultVendors as CliVendor[];
 
-  const selectedVendors = nonInteractive
-    ? defaultVendorValues
-    : await p.multiselect({
-        message: "CLI tools to configure (deselect all to skip):",
-        options: vendorOptions,
-        initialValues: defaultVendorValues,
-        required: false,
-      });
-
-  if (p.isCancel(selectedVendors)) {
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-
-  return selectedVendors as CliVendor[];
+  return answered(
+    await p.multiselect({
+      message: "CLI tools to configure (deselect all to skip):",
+      options: vendorOptions,
+      initialValues: defaultVendors,
+      required: false,
+    }),
+  ) as CliVendor[];
 }
 
 /**
@@ -328,26 +276,21 @@ export async function promptInstallPreset(
   cleanup: () => void,
 ): Promise<InstallPresetName> {
   const saved = getExistingInstallPreset(installRoot);
-  const selected = await p.select({
-    message: "Install preset?",
-    options: INSTALL_PRESET_NAMES.map((name) => ({
-      value: name,
-      label:
-        name === "all"
-          ? "All (recommended)"
-          : name.charAt(0).toUpperCase() + name.slice(1),
-      hint: INSTALL_PRESETS[name].description,
-    })),
-    initialValue: saved ?? "all",
-  });
-
-  if (p.isCancel(selected)) {
-    cleanup();
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-
-  return selected as InstallPresetName;
+  return answered(
+    await p.select({
+      message: "Install preset?",
+      options: INSTALL_PRESET_NAMES.map((name) => ({
+        value: name,
+        label:
+          name === "all"
+            ? "All (recommended)"
+            : name.charAt(0).toUpperCase() + name.slice(1),
+        hint: INSTALL_PRESETS[name].description,
+      })),
+      initialValue: saved ?? "all",
+    }),
+    cleanup,
+  );
 }
 
 /**
@@ -361,114 +304,26 @@ export async function promptPresetSkills(
 ): Promise<string[]> {
   if (nonInteractive) return [...preset.skills];
 
-  const customize = await p.confirm({
-    message: `Customize these ${preset.skills.length} skills?`,
-    initialValue: false,
-  });
-  if (p.isCancel(customize)) {
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
+  const customize = answered(
+    await p.confirm({
+      message: `Customize these ${preset.skills.length} skills?`,
+      initialValue: false,
+    }),
+  );
   if (!customize) return [...preset.skills];
 
-  const allSkills = getAllSkills();
-  const selected = await p.multiselect({
-    message: "Select skills:",
-    options: allSkills.map((s) => ({
-      value: s.name,
-      label: s.name,
-      hint: s.desc,
-    })),
-    initialValues: [...preset.skills],
-    required: false,
-  });
-
-  if (p.isCancel(selected)) {
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-  return (selected as string[]) ?? [...preset.skills];
-}
-
-export async function promptProjectSkills(
-  nonInteractive: boolean,
-): Promise<string[]> {
-  const projectType = nonInteractive
-    ? "all"
-    : await p.select({
-        message: "What type of project?",
-        options: [
-          { value: "all", label: "All", hint: "Install everything" },
-          {
-            value: "fullstack",
-            label: "Fullstack",
-            hint: "Web + Mobile + Infra (kitchen sink)",
-          },
-          {
-            value: "fullstack-web",
-            label: "Fullstack Web",
-            hint: "Frontend + Backend + DB (no mobile/infra)",
-          },
-          {
-            value: "fullstack-mobile",
-            label: "Fullstack Mobile",
-            hint: "Mobile + Backend + DB",
-          },
-          { value: "frontend", label: "Frontend", hint: "React/Next.js" },
-          {
-            value: "backend",
-            label: "Backend",
-            hint: "Python, Node.js, Rust, ...",
-          },
-          { value: "mobile", label: "Mobile", hint: "Flutter/Dart" },
-          {
-            value: "devops",
-            label: "DevOps",
-            hint: "Terraform + CI/CD + Observability",
-          },
-          {
-            value: "research",
-            label: "Research",
-            hint: "Scholar + Market + PDF/HWP + Writer",
-          },
-          {
-            value: "content",
-            label: "Content",
-            hint: "Image + Voice + Design + Writer",
-          },
-          { value: "custom", label: "Custom", hint: "Choose skills" },
-        ],
-      });
-
-  if (p.isCancel(projectType)) {
-    p.cancel("Cancelled.");
-    process.exit(0);
-  }
-
-  let selectedSkills: string[];
-
-  if (projectType === "custom") {
-    const allSkills = getAllSkills();
-    const selected = await p.multiselect({
+  return answered(
+    await p.multiselect({
       message: "Select skills:",
-      options: allSkills.map((s) => ({
+      options: getAllSkills().map((s) => ({
         value: s.name,
         label: s.name,
         hint: s.desc,
       })),
-      required: true,
-    });
-
-    if (p.isCancel(selected)) {
-      p.cancel("Cancelled.");
-      process.exit(0);
-    }
-    selectedSkills = selected as string[];
-  } else {
-    selectedSkills = PRESETS[projectType as string] ?? [];
-  }
-
-  return selectedSkills;
+      initialValues: [...preset.skills],
+      required: false,
+    }),
+  );
 }
 
 /**
@@ -478,11 +333,11 @@ export async function promptBackendVariant(
   selectedSkills: string[],
   nonInteractive: boolean,
 ): Promise<Record<string, string>> {
-  const variantSelections: Record<string, string> = {};
-  if (selectedSkills?.includes("oma-backend")) {
-    const backendLang = nonInteractive
-      ? "python"
-      : await p.select({
+  if (!selectedSkills.includes("oma-backend")) return {};
+  const language = nonInteractive
+    ? "python"
+    : answered(
+        await p.select({
           message: "Backend language?",
           options: [
             {
@@ -490,11 +345,7 @@ export async function promptBackendVariant(
               label: "🐍 Python",
               hint: "Litestar/SQLAlchemy (default)",
             },
-            {
-              value: "node",
-              label: "🟢 Node.js",
-              hint: "NestJS + Prisma",
-            },
+            { value: "node", label: "🟢 Node.js", hint: "NestJS + Prisma" },
             { value: "rust", label: "🦀 Rust", hint: "Axum/Actix-web" },
             {
               value: "other",
@@ -503,18 +354,9 @@ export async function promptBackendVariant(
             },
           ],
           initialValue: "python",
-        });
-
-    if (p.isCancel(backendLang)) {
-      p.cancel("Cancelled.");
-      process.exit(0);
-    }
-    const chosenLang = (backendLang as string) || "python";
-    if (chosenLang !== "other") {
-      variantSelections["oma-backend"] = chosenLang;
-    }
-  }
-  return variantSelections;
+        }),
+      );
+  return language === "other" ? {} : { "oma-backend": language };
 }
 
 /**
@@ -546,15 +388,13 @@ export async function selectClisWithConsent(
       const homeTarget = nativeSkills
         ? `~/${dirname(CLI_SKILLS_DIR[cli].homePath)}`
         : getVendorDisplayPath(cli);
-      const consent = await p.confirm({
-        message: `${cli} ${nativeSkills ? "hooks write" : "export writes"} to HOME (${pc.cyan(homeTarget)}). Proceed?`,
-        initialValue: false,
-      });
-      if (p.isCancel(consent)) {
-        cleanup();
-        p.cancel("Cancelled.");
-        process.exit(0);
-      }
+      const consent = answered(
+        await p.confirm({
+          message: `${cli} ${nativeSkills ? "hooks write" : "export writes"} to HOME (${pc.cyan(homeTarget)}). Proceed?`,
+          initialValue: false,
+        }),
+        cleanup,
+      );
       if (!consent) {
         p.log.info(pc.dim(`Skipped ${cli} export.`));
         continue;

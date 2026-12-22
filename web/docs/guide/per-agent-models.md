@@ -220,15 +220,11 @@ models:
     auth_hint: "Requires Antigravity CLI sign-in (Google AI Pro tier)"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: true
-      computer_use: false
       native_dispatch_from: [antigravity]
       api_only: false
 ```
 
-Only `cli`, `cli_model`, and `supports.native_dispatch_from` are required. A missing `effort` counts as `null`, and the other `supports` flags as `false`.
+Only `cli`, `cli_model`, and `supports.native_dispatch_from` are required. A missing `effort` counts as `null`. The capability flags of earlier examples (`apply_patch`, `task_budget`, `prompt_cache`, `computer_use`) were never read and can be removed.
 
 Two rules apply to a registered slug you reference from `agents:`:
 
@@ -236,8 +232,7 @@ Two rules apply to a registered slug you reference from `agents:`:
    an `owner/model` pattern, so a bare key like `my-fast-model` is rejected — use
    a slashed key such as `antigravity/gemini-4-argon-low` (or the vendor's own
    `provider/model` slug).
-2. **The spec must be complete and valid.** `cli`, `cli_model`, `auth_hint`, and every
-   `supports` field are required at resolution time. `cli` must be one of
+2. **The spec must be valid.** `cli` must be one of
    `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`,
    `kiro`, `qwen`, or `opencode`; `native_dispatch_from` entries must be
    `antigravity`, `claude`, `codex`, `cursor`, `kimi`, `kiro`, `opencode`, or `qwen`.
@@ -371,10 +366,6 @@ models:
     auth_hint: "Requires Antigravity CLI sign-in (Google AI Pro tier)"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: true
-      computer_use: false
       native_dispatch_from: [antigravity]
       api_only: false
 
@@ -512,10 +503,6 @@ models:
     auth_hint: "OpenCode Go subscription — run: opencode auth login"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: false
-      computer_use: false
       native_dispatch_from: [opencode]
       api_only: false
 
@@ -614,10 +601,6 @@ models:
     auth_hint: "Kimi subscription — run: kimi login"
     supports:
       effort: null
-      apply_patch: false
-      task_budget: false
-      prompt_cache: false
-      computer_use: false
       native_dispatch_from: []
       api_only: false
 

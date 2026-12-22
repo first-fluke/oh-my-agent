@@ -11,10 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import {
-  type BackendStackState,
-  restoreBackendStackAfterCopy,
-} from "./backend-stack.js";
+import { hasLegacyPythonStack, migrateBackendStack } from "./backend-stack.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const tempRoots: string[] = [];
@@ -28,7 +25,6 @@ afterEach(() => {
 function projectWithManifest(manifest: string): {
   cwd: string;
   manifestPath: string;
-  state: BackendStackState;
 } {
   const cwd = mkdtempSync(join(tmpdir(), "oma-update-stack-"));
   tempRoots.push(cwd);
@@ -42,28 +38,19 @@ function projectWithManifest(manifest: string): {
   mkdirSync(backendStackDir, { recursive: true });
   const manifestPath = join(backendStackDir, "stack.yaml");
   writeFileSync(manifestPath, manifest);
-  return {
-    cwd,
-    manifestPath,
-    state: {
-      stackBackupDir: join(cwd, "unused-backup"),
-      backendStackDir,
-      hasBackendStack: false,
-      hasLegacyFiles: false,
-    },
-  };
+  return { cwd, manifestPath };
 }
 
 // Regression: installs made before the installer kept the variant manifest
 // hold a two-line stub with no `verify:` block. `oma update` preserves stack/,
 // so without a repair those projects never get the verify contract back.
-describe("restoreBackendStackAfterCopy — preset stub repair", () => {
+describe("migrateBackendStack — preset stub repair", () => {
   it("restores the variant manifest for an unedited preset stub", () => {
-    const { cwd, manifestPath, state } = projectWithManifest(
+    const { cwd, manifestPath } = projectWithManifest(
       "language: node\nsource: preset\n",
     );
 
-    restoreBackendStackAfterCopy(cwd, repoRoot, state);
+    migrateBackendStack(cwd, repoRoot, hasLegacyPythonStack(cwd));
 
     const manifest = parseYaml(readFileSync(manifestPath, "utf-8")) as {
       language?: string;
@@ -85,9 +72,9 @@ describe("restoreBackendStackAfterCopy — preset stub repair", () => {
       "language: cobol\nsource: preset\n",
     ],
   ])("leaves %s untouched", (_label, original) => {
-    const { cwd, manifestPath, state } = projectWithManifest(original);
+    const { cwd, manifestPath } = projectWithManifest(original);
 
-    restoreBackendStackAfterCopy(cwd, repoRoot, state);
+    migrateBackendStack(cwd, repoRoot, hasLegacyPythonStack(cwd));
 
     expect(readFileSync(manifestPath, "utf-8")).toBe(original);
   });
@@ -95,13 +82,13 @@ describe("restoreBackendStackAfterCopy — preset stub repair", () => {
 
 // A project from before the Python preset changed framework keeps the one it
 // was built on: its code and its stack/ reference files are from that era.
-describe("restoreBackendStackAfterCopy — installs from an earlier preset", () => {
+describe("migrateBackendStack — installs from an earlier preset", () => {
   it("repairs a python preset stub without adopting the new framework", () => {
-    const { cwd, manifestPath, state } = projectWithManifest(
+    const { cwd, manifestPath } = projectWithManifest(
       "language: python\nsource: preset\n",
     );
 
-    restoreBackendStackAfterCopy(cwd, repoRoot, state);
+    migrateBackendStack(cwd, repoRoot, hasLegacyPythonStack(cwd));
 
     const manifest = parseYaml(readFileSync(manifestPath, "utf-8")) as {
       framework?: string;
@@ -116,20 +103,13 @@ describe("restoreBackendStackAfterCopy — installs from an earlier preset", () 
   it("migrates legacy python resources to a manifest only", () => {
     const cwd = mkdtempSync(join(tmpdir(), "oma-update-legacy-"));
     tempRoots.push(cwd);
-    const backendStackDir = join(
-      cwd,
-      ".agents",
-      "skills",
-      "oma-backend",
-      "stack",
-    );
+    const skill = join(cwd, ".agents", "skills", "oma-backend");
+    const backendStackDir = join(skill, "stack");
+    mkdirSync(join(skill, "resources"), { recursive: true });
+    writeFileSync(join(skill, "resources", "snippets.md"), "# FastAPI\n");
+    expect(hasLegacyPythonStack(cwd)).toBe(true);
 
-    restoreBackendStackAfterCopy(cwd, repoRoot, {
-      stackBackupDir: join(cwd, "unused-backup"),
-      backendStackDir,
-      hasBackendStack: false,
-      hasLegacyFiles: true,
-    });
+    migrateBackendStack(cwd, repoRoot, true);
 
     const manifest = parseYaml(
       readFileSync(join(backendStackDir, "stack.yaml"), "utf-8"),

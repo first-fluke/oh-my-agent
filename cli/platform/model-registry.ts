@@ -1,153 +1,52 @@
 // cli/platform/model-registry.ts
-// Layer-1 Model Registry
-// CLI-only: api_only:true entries are rejected at initialization.
+// Built-in models plus the `models:` block of oma-config.yaml.
 
-import { RAW_REGISTRY } from "./model-registry/raw-registry.js";
-import { ModelSpecSchema } from "./model-registry/schema.js";
-import type { ModelSpec, RuntimeId } from "./model-registry/types.js";
-import { loadInlineUserModelSpecs } from "./model-registry/user-models.js";
+import { BUILT_IN_MODELS } from "./model-registry/raw-registry.js";
+import {
+  type ModelSpec,
+  ModelSpecSchema,
+  type RuntimeId,
+} from "./model-registry/schema.js";
 
+export { BUILT_IN_MODELS } from "./model-registry/raw-registry.js";
 export type {
   EffortLevel,
   EffortSpec,
   ModelSpec,
   RuntimeId,
-  ThinkingMode,
-} from "./model-registry/types.js";
-
-export {
-  loadInlineUserModelSpecs,
-  loadInlineUserModels,
-} from "./model-registry/user-models.js";
-
-// ---------------------------------------------------------------------------
-// Initialization guard: defensive filter for api_only:true entries
-// ---------------------------------------------------------------------------
-
-function buildCoreRegistry(): ReadonlyMap<string, ModelSpec> {
-  const filtered = new Map<string, ModelSpec>();
-  for (const [slug, spec] of RAW_REGISTRY) {
-    if (spec.supports.api_only) continue;
-    filtered.set(slug, spec);
-  }
-  return filtered as ReadonlyMap<string, ModelSpec>;
-}
-
-// ---------------------------------------------------------------------------
-// Merged registry — lazy initialization with reload escape hatch
-// ---------------------------------------------------------------------------
-
-let _mergedRegistry: ReadonlyMap<string, ModelSpec> | null = null;
-const _coreRegistry: ReadonlyMap<string, ModelSpec> = buildCoreRegistry();
-
-function getMergedRegistry(): ReadonlyMap<string, ModelSpec> {
-  if (_mergedRegistry !== null) return _mergedRegistry;
-  return reloadRegistry();
-}
+} from "./model-registry/schema.js";
+export { loadInlineUserModels } from "./model-registry/user-models.js";
 
 /**
- * (Re)initialize the merged registry by merging CORE_REGISTRY with the user
- * entries in oma-config's `models:` block. Call with a cwd to target a specific
- * directory (useful in tests). Without cwd, uses process.cwd().
- *
- * User entries with the same slug as a core entry win (full override).
- * Call this before each test case that needs a fresh registry.
- */
-export function reloadRegistry(cwd?: string): ReadonlyMap<string, ModelSpec> {
-  const merged = new Map<string, ModelSpec>(_coreRegistry);
-
-  const userModels = loadInlineUserModelSpecs(cwd);
-  for (const [slug, spec] of userModels) {
-    if (_coreRegistry.has(slug)) {
-      console.warn(`[model-registry] User override for slug "${slug}"`);
-    }
-    merged.set(slug, spec);
-  }
-
-  _mergedRegistry = merged as ReadonlyMap<string, ModelSpec>;
-  return _mergedRegistry;
-}
-
-/**
- * Core model registry. Contains exactly 14 CLI-compatible slugs from the
- * built-in RAW_REGISTRY, merged with any user entries from oma-config's
- * `models:` block. Entries with api_only:true are excluded at initialization.
- *
- * NOTE: This is a lazy-initialized merged registry. Access triggers a one-time
- * load from .agents/oma-config.yaml. Use reloadRegistry(cwd) in tests for
- * isolation.
- */
-export const CORE_REGISTRY: ReadonlyMap<string, ModelSpec> = new Proxy(
-  {} as ReadonlyMap<string, ModelSpec>,
-  {
-    get(_target, prop, _receiver) {
-      const registry = getMergedRegistry();
-      const value = Reflect.get(registry, prop, registry);
-      if (typeof value === "function") {
-        return value.bind(registry);
-      }
-      return value;
-    },
-    has(_target, prop) {
-      return Reflect.has(getMergedRegistry(), prop);
-    },
-  },
-) as ReadonlyMap<string, ModelSpec>;
-
-// ---------------------------------------------------------------------------
-// Helper exports
-// ---------------------------------------------------------------------------
-
-/**
- * Returns the ModelSpec for a slug, or undefined if unknown.
- *
- * @param slug - The model slug to look up (e.g. "anthropic/claude-sonnet-4-6").
- * @param userModels - Optional map of inline user-defined model specs from
- *   oma-config.yaml's `models` key. When provided, user slugs are checked
- *   first. A user slug that collides with a core registry slug wins (user
- *   override) and emits a console.warn.
- *
- * Searches: userModels → merged registry (core + oma-config `models:` on disk).
- * Never throws — callers are responsible for handling undefined.
- *
- * NOTE: T18 (debug agent, Phase 3) will audit all call sites to pass
- * userModels from the in-scope OmaConfig.
+ * Returns the ModelSpec for a slug, or undefined if unknown. A valid entry in
+ * `userModels` (the `models:` block of the caller's config) wins over a
+ * built-in one; an entry that is invalid or `api_only` is reported and skipped.
  */
 export function getModelSpec(
   slug: string,
   userModels?: Record<string, unknown>,
 ): ModelSpec | undefined {
-  if (userModels && Object.hasOwn(userModels, slug)) {
-    const raw = userModels[slug];
-    const parsed = ModelSpecSchema.safeParse(raw);
-    if (parsed.success) {
-      const spec = parsed.data as ModelSpec;
-      if (spec.supports.api_only) {
-        console.warn(
-          `[model-registry] User inline model "${slug}": api_only=true is not supported in CLI-only mode — falling back to core registry.`,
-        );
-      } else {
-        if (getMergedRegistry().has(slug)) {
-          console.warn(
-            `[model-registry] User inline model "${slug}" overrides a core registry entry.`,
-          );
-        }
-        return spec;
-      }
-    } else {
-      console.warn(
-        `[model-registry] User inline model "${slug}" failed validation — falling back to core registry. Errors: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
-      );
-    }
-  }
-  return getMergedRegistry().get(slug);
-}
+  const builtIn = BUILT_IN_MODELS.get(slug);
+  if (!userModels || !Object.hasOwn(userModels, slug)) return builtIn;
 
-/**
- * Returns true if the slug is present in the merged registry (core + user).
- */
-export function hasModelSpec(slug: string): boolean {
-  return getMergedRegistry().has(slug);
+  const parsed = ModelSpecSchema.safeParse(userModels[slug]);
+  if (!parsed.success) {
+    console.warn(
+      `[model-registry] User inline model "${slug}" failed validation — falling back to core registry. Errors: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
+    );
+    return builtIn;
+  }
+  if (parsed.data.supports.api_only) {
+    console.warn(
+      `[model-registry] User inline model "${slug}": api_only=true is not supported in CLI-only mode — falling back to core registry.`,
+    );
+    return builtIn;
+  }
+  if (builtIn)
+    console.warn(
+      `[model-registry] User inline model "${slug}" overrides a core registry entry.`,
+    );
+  return parsed.data as ModelSpec;
 }
 
 /**
@@ -188,7 +87,7 @@ export function ownerToVendor(owner: string): RuntimeId | undefined {
  */
 export function listBuiltInSlugsByOwner(owner: string): string[] {
   const prefix = `${owner}/`;
-  return Array.from(RAW_REGISTRY.keys())
+  return Array.from(BUILT_IN_MODELS.keys())
     .filter((slug) => slug.startsWith(prefix))
     .sort();
 }

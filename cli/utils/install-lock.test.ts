@@ -9,7 +9,6 @@ import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, assert, describe, expect, it, vi } from "vitest";
 import {
-  _forceReleaseLock,
   acquireLock,
   bindInstallLockRelease,
   DEAD_PID_GRACE_MS,
@@ -158,25 +157,6 @@ describe("acquireLock", () => {
     assert(result.ok);
     result.release();
     expect(() => result.release()).not.toThrow();
-  });
-
-  it("_forceReleaseLock removes the lock file", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-lock-"));
-    tempRoots.push(root);
-
-    const result = acquireLock(root);
-    expect(result.ok).toBe(true);
-    expect(existsSync(lockPath(root))).toBe(true);
-
-    _forceReleaseLock(root);
-    expect(existsSync(lockPath(root))).toBe(false);
-  });
-
-  it("_forceReleaseLock is a no-op when no lock exists", () => {
-    const root = mkdtempSync(join(tmpdir(), "oma-lock-"));
-    tempRoots.push(root);
-
-    expect(() => _forceReleaseLock(root)).not.toThrow();
   });
 });
 

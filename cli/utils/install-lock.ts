@@ -1,7 +1,6 @@
 import {
   closeSync,
   constants,
-  existsSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -93,81 +92,44 @@ function readLockFile(path: string): LockMeta | null {
  */
 export function acquireLock(installRoot: string): AcquireResult {
   const path = lockPath(installRoot);
+  const remove = (): boolean => {
+    try {
+      unlinkSync(path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
-  const attemptAcquire = (): AcquireResult => {
+  for (let retried = false; ; retried = true) {
     try {
       writeLockFile(path);
-      return {
-        ok: true,
-        release: () => {
-          try {
-            unlinkSync(path);
-          } catch {
-            // best-effort
-          }
-        },
-      };
+      return { ok: true, release: () => void remove() };
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "EEXIST") {
-        throw err;
-      }
-
-      // Lock file already exists — inspect it
-      const existing = readLockFile(path);
-      if (!existing) {
-        // Can't read/parse — treat as active (safety-first)
-        const fallbackMeta: LockMeta = {
+      if ((err as NodeJS.ErrnoException).code !== "EEXIST") throw err;
+    }
+    const held = readLockFile(path);
+    // Unreadable: treat it as active.
+    if (!held)
+      return {
+        ok: false,
+        held: {
           pid: -1,
           hostname: "unknown",
           startedAt: new Date().toISOString(),
           uid: 0,
-        };
-        return { ok: false, held: fallbackMeta, reason: "active" };
-      }
-
-      // Different hostname → could be a real concurrent run on shared FS.
-      // Never auto-clear.
-      if (existing.hostname !== hostname()) {
-        return { ok: false, held: existing, reason: "active" };
-      }
-
-      const pidAlive = isProcessAlive(existing.pid);
-      const ageMs = Date.now() - new Date(existing.startedAt).getTime();
-      const isStale = !pidAlive && ageMs > DEAD_PID_GRACE_MS;
-
-      if (isStale) {
-        // Auto-clear stale lock and retry once
-        try {
-          unlinkSync(path);
-        } catch {
-          // If we can't unlink, give up
-          return { ok: false, held: existing, reason: "stale-but-uncleared" };
-        }
-
-        // Retry acquisition once after clearing
-        try {
-          writeLockFile(path);
-          return {
-            ok: true,
-            release: () => {
-              try {
-                unlinkSync(path);
-              } catch {
-                // best-effort
-              }
-            },
-          };
-        } catch {
-          return { ok: false, held: existing, reason: "stale-but-uncleared" };
-        }
-      }
-
-      // Pid is alive (or recently started but not stale) — lock is active
-      return { ok: false, held: existing, reason: "active" };
-    }
-  };
-
-  return attemptAcquire();
+        },
+        reason: "active",
+      };
+    // Another host can be a real concurrent run on a shared filesystem.
+    const stale =
+      held.hostname === hostname() &&
+      !isProcessAlive(held.pid) &&
+      Date.now() - new Date(held.startedAt).getTime() > DEAD_PID_GRACE_MS;
+    if (!stale) return { ok: false, held, reason: "active" };
+    if (retried || !remove())
+      return { ok: false, held, reason: "stale-but-uncleared" };
+  }
 }
 
 const INSTALL_LOCK_SIGNALS = ["SIGINT", "SIGTERM"] as const;
@@ -207,12 +169,4 @@ export function bindInstallLockRelease(release: () => void): () => void {
   }
 
   return releaseOnce;
-}
-
-/** Test-only: forcibly remove the lock file (used in fixtures). */
-export function _forceReleaseLock(installRoot: string): void {
-  const path = lockPath(installRoot);
-  if (existsSync(path)) {
-    unlinkSync(path);
-  }
 }

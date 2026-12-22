@@ -28,10 +28,60 @@ export type PackageManager =
 
 export interface InstallationInfo {
   packageManager: PackageManager;
-  isGlobal: boolean;
   updateCommand?: string;
   updateMessage?: string;
   npmPrefix?: string;
+}
+
+/** Path parts of a package manager's one-off run, which nothing upgrades. */
+const ONE_OFF_RUNS: readonly [PackageManager, ...string[]][] = [
+  ["npx", "/.npm/_npx", "/npm/_npx"],
+  ["pnpx", "/.pnpm/_pnpx", "/.cache/pnpm/dlx"],
+  ["bunx", "/.bun/install/cache"],
+];
+
+/** Package manager, its global install command, and the paths it installs to. */
+const GLOBAL_INSTALLS: readonly [PackageManager, string, ...string[]][] = [
+  ["pnpm", "pnpm add -g", "/.pnpm/global", "/.local/share/pnpm"],
+  ["yarn", "yarn global add", "/.yarn/global"],
+  ["bun", "bun add -g", "/.bun/install/global"],
+];
+
+function isHomebrewInstall(realPath: string): boolean {
+  if (process.platform !== "darwin") return false;
+  try {
+    const prefix = execSync(`brew --prefix ${PACKAGE_NAME}`, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    return (
+      prefix !== "" && realPath.startsWith(toPosixPath(realpathSync(prefix)))
+    );
+  } catch {
+    // brew not installed, or oh-my-agent not installed via brew
+    return false;
+  }
+}
+
+/** Prefix of the npm installation that owns `realPath`, when it is global. */
+function npmGlobalPrefix(realPath: string): string | undefined {
+  const onWindows = process.platform === "win32";
+  const index = realPath.lastIndexOf(
+    `${onWindows ? "" : "/lib"}/node_modules/${PACKAGE_NAME}/`,
+  );
+  // mise owns its versioned npm packages. A global install under a mise-managed
+  // Node runtime still belongs to npm and uses that Node installation's prefix.
+  if (index === -1 || realPath.includes(`/installs/npm-${PACKAGE_NAME}/`))
+    return undefined;
+  const prefix = resolve(realPath.slice(0, index + 1));
+  // Windows puts global and project packages in node_modules; only the global
+  // install has its npm command shim beside that directory.
+  return !onWindows ||
+    ["oma.cmd", `${PACKAGE_NAME}.cmd`].some((name) =>
+      existsSync(join(prefix, name)),
+    )
+    ? prefix
+    : undefined;
 }
 
 /**
@@ -42,124 +92,46 @@ export function getInstallationInfo(
   argvPath = process.argv[1],
   targetVersion = "latest",
 ): InstallationInfo {
-  if (!argvPath) return { packageManager: "unknown", isGlobal: false };
-
-  const packageTarget = VERSION_RE.test(targetVersion)
-    ? `${PACKAGE_NAME}@${targetVersion}`
-    : `${PACKAGE_NAME}@latest`;
-
+  if (!argvPath) return { packageManager: "unknown" };
   if (process.env.IS_BINARY === "true") {
     return {
       packageManager: "binary",
-      isGlobal: true,
       updateMessage:
         "Running as a standalone binary. Download the latest release from GitHub.",
     };
   }
-
   let realPath: string;
   try {
     realPath = toPosixPath(realpathSync(argvPath));
   } catch {
-    return { packageManager: "unknown", isGlobal: false };
+    return { packageManager: "unknown" };
   }
+  const under = (paths: string[]) =>
+    paths.some((path) => realPath.includes(path));
 
-  if (realPath.includes("/.npm/_npx") || realPath.includes("/npm/_npx")) {
-    return {
-      packageManager: "npx",
-      isGlobal: false,
-      updateMessage: "Running via npx, auto-update not applicable.",
-    };
-  }
-  if (
-    realPath.includes("/.pnpm/_pnpx") ||
-    realPath.includes("/.cache/pnpm/dlx")
-  ) {
-    return {
-      packageManager: "pnpx",
-      isGlobal: false,
-      updateMessage: "Running via pnpx, auto-update not applicable.",
-    };
-  }
-  if (realPath.includes("/.bun/install/cache")) {
-    return {
-      packageManager: "bunx",
-      isGlobal: false,
-      updateMessage: "Running via bunx, auto-update not applicable.",
-    };
-  }
-
-  if (process.platform === "darwin") {
-    try {
-      const brewPrefix = execSync(`brew --prefix ${PACKAGE_NAME}`, {
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "ignore"],
-      }).trim();
-      if (brewPrefix) {
-        const brewRealPath = toPosixPath(realpathSync(brewPrefix));
-        if (realPath.startsWith(brewRealPath)) {
-          return {
-            packageManager: "homebrew",
-            isGlobal: true,
-            updateCommand: `brew upgrade ${PACKAGE_NAME}`,
-          };
-        }
-      }
-    } catch {
-      // brew not installed, or oh-my-agent not installed via brew
-    }
-  }
-
-  if (
-    realPath.includes("/.pnpm/global") ||
-    realPath.includes("/.local/share/pnpm")
-  ) {
-    return {
-      packageManager: "pnpm",
-      isGlobal: true,
-      updateCommand: `pnpm add -g ${packageTarget}`,
-    };
-  }
-  if (realPath.includes("/.yarn/global")) {
-    return {
-      packageManager: "yarn",
-      isGlobal: true,
-      updateCommand: `yarn global add ${packageTarget}`,
-    };
-  }
-  if (realPath.includes("/.bun/install/global")) {
-    return {
-      packageManager: "bun",
-      isGlobal: true,
-      updateCommand: `bun add -g ${packageTarget}`,
-    };
-  }
-  const onWindows = process.platform === "win32";
-  const npmGlobalDirectory = `${onWindows ? "" : "/lib"}/node_modules/${PACKAGE_NAME}/`;
-  const npmGlobalIndex = realPath.lastIndexOf(npmGlobalDirectory);
-  // mise owns its versioned npm packages. A global install under a mise-managed
-  // Node runtime still belongs to npm and uses that Node installation's prefix.
-  if (
-    npmGlobalIndex !== -1 &&
-    !realPath.includes(`/installs/npm-${PACKAGE_NAME}/`)
-  ) {
-    const npmPrefix = resolve(realPath.slice(0, npmGlobalIndex + 1));
-    // Windows puts global and project packages in node_modules; only the
-    // global install has its npm command shim beside that directory.
-    if (
-      !onWindows ||
-      ["oma.cmd", `${PACKAGE_NAME}.cmd`].some((name) =>
-        existsSync(join(npmPrefix, name)),
-      )
-    ) {
+  for (const [packageManager, ...paths] of ONE_OFF_RUNS)
+    if (under(paths))
       return {
-        packageManager: "npm",
-        isGlobal: true,
-        updateCommand: `npm install -g ${packageTarget}`,
-        npmPrefix,
+        packageManager,
+        updateMessage: `Running via ${packageManager}, auto-update not applicable.`,
       };
-    }
-  }
+  if (isHomebrewInstall(realPath))
+    return {
+      packageManager: "homebrew",
+      updateCommand: `brew upgrade ${PACKAGE_NAME}`,
+    };
+
+  const target = `${PACKAGE_NAME}@${VERSION_RE.test(targetVersion) ? targetVersion : "latest"}`;
+  for (const [packageManager, command, ...paths] of GLOBAL_INSTALLS)
+    if (under(paths))
+      return { packageManager, updateCommand: `${command} ${target}` };
+  const npmPrefix = npmGlobalPrefix(realPath);
+  if (npmPrefix)
+    return {
+      packageManager: "npm",
+      updateCommand: `npm install -g ${target}`,
+      npmPrefix,
+    };
 
   // Nothing matched: a source checkout, an `npm link` target, or a
   // version-manager shim. Guessing a package manager here is how a second
@@ -167,7 +139,6 @@ export function getInstallationInfo(
   // an upgrade must not install anything the user did not ask for.
   return {
     packageManager: "unknown",
-    isGlobal: false,
     updateMessage:
       "Cannot tell how this copy was installed; update it with the command you used to install it.",
   };
@@ -276,38 +247,52 @@ function checkPathVersion(
   return false;
 }
 
+/** The environment that makes npm write to the prefix the CLI runs from. */
+function npmEnvironment(prefix: string): NodeJS.ProcessEnv {
+  return {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) => key.toLowerCase() !== "npm_config_prefix",
+      ),
+    ),
+    npm_config_prefix: prefix,
+  };
+}
+
 /** Upgrade the invoking installation, then check what the next run will use. */
 export async function maybeSelfUpdate(
   opts: SelfUpdateOptions,
 ): Promise<SelfUpdateResult> {
   if (!opts.enabled) return { triggered: false, reason: "disabled" };
-  if (process.env.OMA_SKIP_VERSION_CHECK === "1") {
+  if (
+    process.env.OMA_SKIP_VERSION_CHECK === "1" ||
+    process.env.NODE_ENV === "development"
+  )
     return { triggered: false, reason: "skipped-env" };
-  }
-  if (process.env.NODE_ENV === "development") {
-    return { triggered: false, reason: "skipped-env" };
-  }
 
   const latest = await fetchLatestVersion();
-  if (!latest) {
-    opts.onNotice?.(
-      pc.yellow(
-        "Could not check the published CLI version in the npm registry.",
-      ),
+  let triggered = false;
+  const stop = (
+    reason: SelfUpdateResult["reason"],
+    notice?: string,
+  ): SelfUpdateResult => {
+    if (notice) opts.onNotice?.(pc.yellow(notice));
+    return { triggered, reason, ...(latest ? { latest } : {}) };
+  };
+  if (!latest)
+    return stop(
+      "fetch-failed",
+      "Could not check the published CLI version in the npm registry.",
     );
-    return { triggered: false, reason: "fetch-failed" };
-  }
   if (!isOutdated(opts.currentVersion, latest)) {
     const expected = isOutdated(latest, opts.currentVersion)
       ? opts.currentVersion
       : latest;
-    return {
-      triggered: false,
-      reason: checkPathVersion(expected, opts.onNotice)
+    return stop(
+      checkPathVersion(expected, opts.onNotice)
         ? "up-to-date"
         : "path-conflict",
-      latest,
-    };
+    );
   }
 
   // Pin the version that passed the registry check. Resolving `@latest` again
@@ -315,82 +300,58 @@ export async function maybeSelfUpdate(
   // release and silently reinstall the old version.
   const cliPath = process.argv[1];
   const info = getInstallationInfo(cliPath, latest);
-  if (!cliPath || !info.updateCommand) {
+  const command = info.updateCommand;
+  if (!cliPath || !command) {
     opts.onNotice?.(
       pc.yellow(
         `global oh-my-agent ${opts.currentVersion} → ${latest} available. ${info.updateMessage ?? "Update manually."}`,
       ),
     );
-    return {
-      triggered: false,
-      reason: checkPathVersion(latest, opts.onNotice)
+    return stop(
+      checkPathVersion(latest, opts.onNotice)
         ? "non-upgradable"
         : "path-conflict",
-      latest,
-    };
+    );
   }
 
-  let triggered = false;
+  opts.onSpawnStart?.(
+    pc.cyan(
+      `Updating oh-my-agent ${opts.currentVersion} to ${latest} via ${info.packageManager}.`,
+    ),
+  );
   let exitCode: number | null;
   try {
-    const env = info.npmPrefix
-      ? {
-          ...Object.fromEntries(
-            Object.entries(process.env).filter(
-              ([key]) => key.toLowerCase() !== "npm_config_prefix",
-            ),
-          ),
-          npm_config_prefix: info.npmPrefix,
-        }
-      : undefined;
-    const command = info.updateCommand;
-    opts.onSpawnStart?.(
-      pc.cyan(
-        `Updating oh-my-agent ${opts.currentVersion} to ${latest} via ${info.packageManager}.`,
-      ),
-    );
     exitCode = await new Promise<number | null>((resolve, reject) => {
       const child = spawn(command, {
         stdio: ["ignore", "inherit", "inherit"],
         shell: true,
-        env,
+        env: info.npmPrefix ? npmEnvironment(info.npmPrefix) : undefined,
       });
       triggered = true;
       child.once("error", reject);
       child.once("close", resolve);
     });
   } catch {
-    opts.onNotice?.(
-      pc.yellow(
-        `Could not start the oh-my-agent ${latest} update via ${info.packageManager}. Installation: ${cliPath}.`,
-      ),
+    return stop(
+      "spawn-failed",
+      `Could not start the oh-my-agent ${latest} update via ${info.packageManager}. Installation: ${cliPath}.`,
     );
-    return { triggered, reason: "spawn-failed", latest };
   }
-
-  if (exitCode !== 0) {
-    opts.onNotice?.(
-      pc.yellow(
-        `oh-my-agent ${latest} update via ${info.packageManager} ${exitCode === null ? "was interrupted" : `exited with code ${exitCode}`}. Installation: ${cliPath}.`,
-      ),
+  if (exitCode !== 0)
+    return stop(
+      "update-failed",
+      `oh-my-agent ${latest} update via ${info.packageManager} ${exitCode === null ? "was interrupted" : `exited with code ${exitCode}`}. Installation: ${cliPath}.`,
     );
-    return { triggered, reason: "update-failed", latest };
-  }
 
   const installed = readVersion(() =>
     execFileSync(process.execPath, [cliPath, "--version"], PROBE_OPTIONS),
   );
-  if (!installed || isOutdated(installed, latest)) {
-    opts.onNotice?.(
-      pc.yellow(
-        `The package manager finished, but ${cliPath} ${installed ? `still reports ${installed}` : "did not report a version"}. Expected oh-my-agent ${latest} or newer.`,
-      ),
+  if (!installed || isOutdated(installed, latest))
+    return stop(
+      "verification-failed",
+      `The package manager finished, but ${cliPath} ${installed ? `still reports ${installed}` : "did not report a version"}. Expected oh-my-agent ${latest} or newer.`,
     );
-    return { triggered, reason: "verification-failed", latest };
-  }
-  if (!checkPathVersion(latest, opts.onNotice)) {
-    return { triggered, reason: "path-conflict", latest };
-  }
+  if (!checkPathVersion(latest, opts.onNotice)) return stop("path-conflict");
 
   opts.onNotice?.(pc.green(`Verified oh-my-agent ${installed} at ${cliPath}.`));
   return { triggered, latest };
