@@ -11,7 +11,6 @@ build/
 bin/*.js
 /cli/bin/
 !scripts/dashboard-web/**/*.js
-!scripts/generate-manifest.js
 
 # Environment
 .env
@@ -78,7 +77,7 @@ web/.serena/
 # .agents/eval/*.yaml task fixtures are tracked SSOT — hand-authored eval inputs
 # for `oma skill eval` / `opt` (design-prime-agent-adoption-202608). Do not add
 # an ignore rule for the directory itself. They are not shipped to users:
-# excluded in cli/generate-manifest.ts, removed from user projects by migration
+# removed from user projects by migration
 # 000-legacy-epoch.
 #
 # _rollouts/ is NOT tracked, for two reasons that outlive any one run:

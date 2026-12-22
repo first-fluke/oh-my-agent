@@ -3,8 +3,6 @@ name: Release Please
 on:
   push:
     branches: [main]
-    paths-ignore:
-      - "prompt-manifest.json"
   schedule:
     - cron: "0 */6 * * *"
   workflow_dispatch:
@@ -63,15 +61,15 @@ jobs:
   # Squash-merge every open release PR, including one this run left
   # untouched because the new commit was not itself releasable. main has no
   # required reviews. A merge made with GITHUB_TOKEN does not start push
-  # workflows, so a real merge also commits the manifest sync those workflows
-  # would have done and dispatches this workflow to create the tag and publish.
+  # workflows, so a real merge also dispatches this workflow to create the tag
+  # and publish.
   merge-release-prs:
     needs: release-please
     if: ${{ needs.release-please.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      # This step runs before checkout. gh treats a missing git repo as a
-      # hard failure unless every command names the repository. --repo also
+      # There is no checkout. gh treats a missing git repo as a hard failure
+      # unless every command names the repository. --repo also
       # skips the local branch delete, which would call git.
       - name: Squash-merge release pull requests
         id: merge
@@ -100,50 +98,6 @@ jobs:
             fi
           done
           echo "merged=${merged}" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@v7
-        if: ${{ steps.merge.outputs.merged == 'true' }}
-        with:
-          ref: main
-          fetch-depth: 0
-
-      - uses: jdx/mise-action@v5
-        if: ${{ steps.merge.outputs.merged == 'true' }}
-
-      - name: Sync prompt-manifest.json
-        if: ${{ steps.merge.outputs.merged == 'true' }}
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-
-          for attempt in 1 2 3; do
-            git fetch origin main
-            git reset --hard origin/main
-
-            VERSION=$(jq -r '.["."]' .release-please-manifest.json)
-            bunx tsx cli/generate-manifest.ts "$VERSION"
-
-            if git diff --quiet prompt-manifest.json; then
-              echo "prompt-manifest.json already up to date"
-              break
-            fi
-
-            git add prompt-manifest.json
-            git commit -m "ci: sync prompt-manifest.json [skip ci]"
-
-            if git push origin HEAD:main; then
-              echo "Pushed on attempt $attempt"
-              break
-            fi
-
-            if [ "$attempt" -eq 3 ]; then
-              echo "Failed to sync prompt-manifest.json after 3 attempts"
-              exit 1
-            fi
-            echo "Push failed on attempt $attempt, retrying..."
-            sleep $((attempt * 5))
-          done
 
       - name: Dispatch release-please to tag and publish
         if: ${{ steps.merge.outputs.merged == 'true' }}
@@ -206,11 +160,6 @@ jobs:
 
       - uses: jdx/mise-action@v5
 
-      - name: Regenerate prompt-manifest.json
-        run: |
-          VERSION=$(jq -r '.["."]' .release-please-manifest.json)
-          bunx tsx cli/generate-manifest.ts "$VERSION"
-
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
@@ -239,7 +188,6 @@ jobs:
           tag_name: ${{ needs.resolve-cli-target.outputs.tag }}
           target_commitish: ${{ needs.resolve-cli-target.outputs.sha }}
           files: |
-            prompt-manifest.json
             agent-skills.tar.gz
             agent-skills.tar.gz.sha256
             oma-agent-plugin.tar.gz

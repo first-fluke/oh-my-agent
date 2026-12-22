@@ -55,7 +55,7 @@ release = metadata(f"{REPO}/releases/tags/{TAG}")
 if FIX_COMMIT:
     comparison = metadata(f"{REPO}/compare/{FIX_COMMIT}...{TAG}")
     assert comparison["status"] in ("ahead", "identical"), comparison["status"]
-expected = {"prompt-manifest.json"}
+expected = set()
 archives = ("agent-skills.tar.gz", "oma-agent-plugin.tar.gz", "oma-antigravity-plugin.tar.gz")
 for name in archives:
     expected.update((name, name + ".sha256"))
