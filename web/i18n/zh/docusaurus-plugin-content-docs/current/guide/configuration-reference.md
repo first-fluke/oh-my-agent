@@ -118,9 +118,7 @@ agents:
 
 `free` 是本地 FreeLLMAPI 网关的内置提供方：每个字段都有默认值，`FREELLM_BASE_URL` 和 `FREELLM_MODEL` 会覆盖文件中的值，旧的顶层 `free:` 块仍会被读取（其中的 `model` 在这里是 `default_model`）；见[自定义 LLM 提供方](/docs/guide/per-agent-models#custom-llm-providers)。
 
-`code_intelligence_guard` 控制 PreToolUse 搜索保护。限定在已确认的提供方排除项或项目之外路径的原生搜索，无需绕过即可放行。该保护会读取 Serena 的排除项和已启用的 gitignore 规则，或 Gortex 的排除列表；它不会根据目录名推断依赖项。
-
-该钩子不会提及 `OMA_CI_ALLOW_NATIVE`。以 `OMA_CI_ALLOW_NATIVE=1` 为前缀的 shell 搜索，仅对项目之外的资源或保护未能识别的被忽略路径绕过保护，对项目源代码无效。
+`code_intelligence_guard` 控制 PreToolUse 搜索保护。限定在已确认的提供方排除项或项目之外路径的原生搜索，无需绕过即可放行。该保护将 git 忽略的路径以及 Serena `ignored_paths` 中不含通配符的条目视为排除项；它不会根据目录名推断依赖项。
 
 ### Honcho 语义内存 {#honcho-semantic-memory}
 

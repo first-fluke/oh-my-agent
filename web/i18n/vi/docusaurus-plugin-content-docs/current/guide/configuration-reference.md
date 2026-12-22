@@ -123,9 +123,7 @@ agents:
 
 `free` là provider built-in cho gateway FreeLLMAPI cục bộ: mọi field đều có mặc định, `FREELLM_BASE_URL` và `FREELLM_MODEL` ghi đè file, và khối `free:` cấp cao nhất cũ vẫn được đọc (`model` của nó là `default_model` ở đây); xem [LLM provider tùy chỉnh](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` điều khiển guard tìm kiếm PreToolUse. Các lệnh tìm kiếm native chỉ nằm trong mục loại trừ provider đã xác nhận hoặc ở path ngoài project được cho phép mà không cần bypass. Guard đọc các mục loại trừ của Serena và các rule gitignore đang bật, hoặc danh sách loại trừ của Gortex; nó không suy ra dependency từ tên thư mục.
-
-Hook không nêu tên `OMA_CI_ALLOW_NATIVE`. Lệnh tìm kiếm shell có tiền tố `OMA_CI_ALLOW_NATIVE=1` chỉ bypass guard đối với tài nguyên ngoài project hoặc các path bị ignore mà guard không nhận ra, không áp dụng cho source của project.
+`code_intelligence_guard` điều khiển guard tìm kiếm PreToolUse. Các lệnh tìm kiếm native chỉ nằm trong mục loại trừ provider đã xác nhận hoặc ở path ngoài project được cho phép mà không cần bypass. Guard coi các path bị git ignore và các mục không có ký tự đại diện trong `ignored_paths` của Serena là mục loại trừ; nó không suy ra dependency từ tên thư mục.
 
 ### Semantic memory Honcho {#honcho-semantic-memory}
 

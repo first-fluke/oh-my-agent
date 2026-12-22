@@ -11,13 +11,15 @@ import {
   vi,
 } from "vitest";
 import {
-  clearCodeIntelligenceUnavailable,
   detectCodeIntelligenceProvider,
+  run as runCodeIntelligencePrimer,
+} from "../../.agents/hooks/core/code-intelligence-primer.ts";
+import {
+  clearCodeIntelligenceUnavailable,
   isCodeIntelligenceUnavailable,
   recordCodeIntelligenceUnavailable,
-  run as runCodeIntelligencePrimer,
   UNAVAILABLE_TTL_MS,
-} from "../../.agents/hooks/core/code-intelligence-primer.ts";
+} from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import type { HandlerCtx } from "../../.agents/hooks/core/types.ts";
 import { resolveHookConfig } from "../commands/hook/hook-config.js";
 
@@ -28,6 +30,7 @@ describe("code-intelligence-primer", () => {
     projectDir = mkdtempSync(join(tmpdir(), "oma-code-intel-primer-"));
     mkdirSync(join(projectDir, ".git"), { recursive: true });
     mkdirSync(join(projectDir, ".agents"), { recursive: true });
+    vi.stubEnv("OMA_HOME", join(projectDir, "oma-home"));
   });
 
   afterEach(() => {
@@ -146,7 +149,7 @@ describe("code-intelligence-primer", () => {
   });
 
   it("tracks unavailability markers with TTL expiry and clears cleanly", () => {
-    const t0 = 1_700_000_000_000;
+    const t0 = Date.now();
     expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
 
     recordCodeIntelligenceUnavailable(projectDir, "serena", "bridge down", t0);
@@ -172,7 +175,7 @@ describe("code-intelligence-primer", () => {
     expect(isCodeIntelligenceUnavailable(projectDir, "serena", t0)).toBe(false);
     expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(true);
 
-    clearCodeIntelligenceUnavailable(projectDir);
+    clearCodeIntelligenceUnavailable(projectDir, "gortex");
     expect(isCodeIntelligenceUnavailable(projectDir, "gortex", t0)).toBe(false);
   });
 

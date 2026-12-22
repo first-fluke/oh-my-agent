@@ -19,8 +19,10 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import type { CodeIntelligenceProvider } from "./code-intelligence-unavailable.ts";
-import { isCodeIntelligenceUnavailable } from "./code-intelligence-unavailable.ts";
+import {
+  type CodeIntelligenceProvider,
+  isCodeIntelligenceUnavailable,
+} from "./code-intelligence-unavailable.ts";
 import type {
   HandlerCtx,
   HandlerResult,
@@ -29,12 +31,6 @@ import type {
 } from "./types.ts";
 
 const SESSION_TTL_MS = 60 * 60 * 1000;
-
-export type {
-  CodeIntelligenceProvider,
-  UnavailableEntry,
-  UnavailableState,
-} from "./code-intelligence-unavailable.ts";
 
 // ── Provider Detection ────────────────────────────────────────
 
@@ -154,21 +150,6 @@ export function claimSession(
   writeState(projectDir, state);
   return true;
 }
-
-// ── Unavailability Marker ─────────────────────────────────────
-
-// The schema and its single writer live in `code-intelligence-unavailable.ts`,
-// which the Serena bridge (`oma bridge`) also uses: the marker the bridge
-// records when the shared daemon cannot be used is the marker these hooks
-// read. Re-exported here because the guard, the scope helper and the tests
-// import them from this module.
-export {
-  clearCodeIntelligenceUnavailable,
-  isCodeIntelligenceUnavailable,
-  projectMarkerPath,
-  recordCodeIntelligenceUnavailable,
-  UNAVAILABLE_TTL_MS,
-} from "./code-intelligence-unavailable.ts";
 
 // ── Primer Content ────────────────────────────────────────────
 

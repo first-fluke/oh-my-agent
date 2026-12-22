@@ -123,9 +123,7 @@ agents:
 
 `free` はローカルの FreeLLMAPI ゲートウェイ向けの組み込みプロバイダーです。すべてのフィールドにデフォルトがあり、`FREELLM_BASE_URL` と `FREELLM_MODEL` がファイルを上書きします。レガシーなトップレベルの `free:` ブロックも引き続き読み込まれます（その `model` はここでの `default_model`）。[カスタム LLM プロバイダー](/docs/guide/per-agent-models#custom-llm-providers)を参照してください。
 
-`code_intelligence_guard` は PreToolUse の検索ガードを制御します。確認済みのプロバイダー除外対象、またはプロジェクト外のパスだけを対象にしたネイティブ検索は、迂回策を使わずに許可されます。ガードは Serena の除外設定と有効な gitignore ルール、または Gortex の除外一覧を読み取ります。ディレクトリ名から依存関係を推測することはありません。
-
-フックは `OMA_CI_ALLOW_NATIVE` の名前を挙げません。`OMA_CI_ALLOW_NATIVE=1` を前置したシェル検索がガードを迂回できるのは、プロジェクト外のリソースや、ガードが認識しなかった無視対象のパスに限られ、プロジェクトのソースは対象外です。
+`code_intelligence_guard` は PreToolUse の検索ガードを制御します。確認済みのプロバイダー除外対象、またはプロジェクト外のパスだけを対象にしたネイティブ検索は、迂回策を使わずに許可されます。ガードは、git が無視するパスと、Serena の `ignored_paths` にあるワイルドカードを含まないエントリを除外対象として扱います。ディレクトリ名から依存関係を推測することはありません。
 
 ### Honcho の意味メモリ {#honcho-semantic-memory}
 

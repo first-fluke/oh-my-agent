@@ -123,9 +123,7 @@ agents:
 
 `free` to wbudowany dostawca lokalnej bramy FreeLLMAPI: każde pole ma wartość domyślną, `FREELLM_BASE_URL` i `FREELLM_MODEL` nadpisują plik, a starszy blok `free:` najwyższego poziomu nadal jest odczytywany (jego `model` to tutaj `default_model`); zobacz [Własni dostawcy LLM](/docs/guide/per-agent-models#custom-llm-providers).
 
-`code_intelligence_guard` steruje strażnikiem wyszukiwania PreToolUse. Natywne wyszukiwania ograniczone do potwierdzonych wykluczeń dostawcy lub ścieżek spoza projektu są dozwolone bez obejścia. Strażnik odczytuje wykluczenia Sereny i włączone reguły gitignore albo listę wykluczeń Gortex; nie wnioskuje zależności z nazw katalogów.
-
-Hook nie wymienia `OMA_CI_ALLOW_NATIVE`. Wyszukiwanie w powłoce z prefiksem `OMA_CI_ALLOW_NATIVE=1` omija strażnika wyłącznie dla zasobów spoza projektu lub ignorowanych ścieżek, których strażnik nie rozpoznał, a nie dla kodu źródłowego projektu.
+`code_intelligence_guard` steruje strażnikiem wyszukiwania PreToolUse. Natywne wyszukiwania ograniczone do potwierdzonych wykluczeń dostawcy lub ścieżek spoza projektu są dozwolone bez obejścia. Strażnik traktuje jako wykluczenia ścieżki ignorowane przez git oraz wpisy bez symboli wieloznacznych w `ignored_paths` Sereny; nie wnioskuje zależności z nazw katalogów.
 
 ### Pamięć semantyczna Honcho {#honcho-semantic-memory}
 

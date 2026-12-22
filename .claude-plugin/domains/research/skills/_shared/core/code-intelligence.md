@@ -17,7 +17,7 @@ requirement in a workflow or skill.
    list repository paths via `git ls-files` with scoped file reads (`Read` or
    non-recursive single-file `grep -n`). Do not retry timed-out MCP calls or
    search project source with recursive native tools as a substitute. When
-   `.agents/state/code-intelligence-unavailable.json` marks a daemon failure
+   `$OMA_HOME/state/code-intelligence-unavailable.json` marks a daemon failure
    (or `OMA_CODE_INTELLIGENCE_UNAVAILABLE=1` is set), the PreToolUse guard
    automatically fails open so the session is not deadlocked. Record the
    fallback and its limits in the result.
