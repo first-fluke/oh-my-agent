@@ -65,6 +65,7 @@ import {
   resultEvidenceValid,
 } from "../../state/agent-results.js";
 import { emitEventWithMemory, type OmaEvent } from "../../state/events.js";
+import { sessionPlanPath } from "../../state/task-contract.js";
 import {
   probeFreeProvider,
   resolveFreeProvider,
@@ -295,11 +296,6 @@ export async function spawnAgent(
     const rawPromptContent = resolvePromptContent(prompt);
     const initialTaskPrompt = originalTaskPrompt ?? rawPromptContent;
 
-    // T12: Classify difficulty from the task description + optional hints.
-    // The value selects the context bundle for this spawn.
-    const difficulty = classifySpawnDifficulty(rawPromptContent, taskHints);
-    console.log(color.dim(`  Difficulty: ${difficulty}`));
-
     // T15: Check quota cap BEFORE spawning the subprocess.
     // If loadQuotaCap() returns null (no cap configured), skip gating entirely.
     // If exceeded, print the message and throw so orchestrators can catch/halt.
@@ -349,6 +345,15 @@ export async function spawnAgent(
       console.warn(color.yellow(`[${agentId}] Failover ignored: ${rejected}`));
     }
     const runRoot = resolveProjectRoot(resolvedWorkspace);
+    if (worktreeHandle) {
+      // The plan is git-ignored, so a fresh worktree lacks the task contract.
+      const plan = sessionPlanPath(accountingRoot, sessionId);
+      if (fs.existsSync(plan)) {
+        const copy = sessionPlanPath(runRoot, sessionId);
+        fs.mkdirSync(path.dirname(copy), { recursive: true });
+        fs.copyFileSync(plan, copy);
+      }
+    }
     const attemptStartedAtMs = Date.now();
     const run = beginAgentRun({
       root: runRoot,
@@ -361,6 +366,17 @@ export async function spawnAgent(
       dispatch: { prompt: rawPromptContent, readOnly, editOnly, model },
       resumedFrom,
     });
+    // T12: The task contract, when there is one, sizes the task. The value
+    // selects the context bundle for this spawn.
+    const difficulty = classifySpawnDifficulty(
+      rawPromptContent,
+      taskHints ??
+        (run.contract && {
+          acCount: run.contract.acceptance_criteria.length,
+          filesInScope: run.contract.inputs?.length,
+        }),
+    );
+    console.log(color.dim(`  Difficulty: ${difficulty}`));
     // Separate launch evidence even when the same role runs concurrently in one
     // session. Shared logs could otherwise bind both runs to one native child.
     const logName = `subagent-${sessionId}-${agentId}-${run.runId}`;

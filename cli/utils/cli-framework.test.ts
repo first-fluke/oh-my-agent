@@ -174,3 +174,62 @@ describe("runAction — positional operands survive options merge", () => {
     expect(opts.category).toBe("main");
   });
 });
+
+describe("runAction input validation", () => {
+  async function run(definition: string, argv: string[]) {
+    const previous = process.exitCode;
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const handler = vi.fn();
+    const program = new Command().exitOverride();
+    program
+      .command(definition)
+      .option("--candidate <path>")
+      .option("--slide <file>")
+      .option("--session-id <id>")
+      .option("--workspace <path>")
+      .action(runAction(handler));
+    try {
+      await program.parseAsync(argv, { from: "user" });
+      return {
+        ran: handler.mock.calls.length > 0,
+        message: String(error.mock.calls[0]?.[0] ?? ""),
+      };
+    } finally {
+      process.exitCode = previous;
+      error.mockRestore();
+    }
+  }
+
+  it("accepts a prompt with line breaks and tabs", async () => {
+    const prompt = "First line\n\n\t- second line\r\n";
+    expect((await run("spawn <prompt>", ["spawn", prompt])).ran).toBe(true);
+  });
+
+  it.each([
+    ["other control characters in a prompt", ["spawn", "a\u001bb"]],
+    ["a line break in a path", ["spawn", "ok", "--workspace", "a\nb"]],
+    ["a line break in an identifier", ["spawn", "ok", "--session-id", "a\nb"]],
+  ])("refuses %s", async (_label, argv) => {
+    const result = await run("spawn <prompt>", argv);
+    expect(result.ran).toBe(false);
+    expect(result.message).toContain("control characters");
+  });
+
+  it.each(["--candidate", "--slide"])(
+    "treats %s as a path although its name contains 'id'",
+    async (flag) => {
+      const argv = ["edit", flag, "../decks/100%/one.html"];
+      expect((await run("edit", argv)).ran).toBe(true);
+    },
+  );
+
+  it.each([
+    ["edit", ["edit", "--session-id", "../other"]],
+    ["edit <agent-id>", ["edit", "../other"]],
+    ["edit <sid>", ["edit", "../other"]],
+  ])("still refuses a traversal in the identifier of %s", async (cmd, argv) => {
+    const result = await run(cmd, argv);
+    expect(result.ran).toBe(false);
+    expect(result.message).toContain("'..'");
+  });
+});
