@@ -6,9 +6,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import pMap from "p-map";
 import { INSTALLED_SKILLS_DIR } from "../../../constants/vendors.js";
 import { parseFrontmatter } from "../../../utils/frontmatter.js";
-import { evalConcurrency, mapWithLimit } from "./concurrency.js";
+import { evalConcurrency } from "./concurrency.js";
 import { awaitDispatchResult, unwrapVendorEnvelope } from "./envelope.js";
 import { contentHash, taskFixtureHash, taskSetHash } from "./rollouts.js";
 import type { LiveDispatchFn, TaskFixture } from "./types.js";
@@ -141,9 +142,8 @@ export async function measureRouting(args: {
   dispatchFn: LiveDispatchFn;
   workspace: string;
 }): Promise<RoutingEntry[]> {
-  const measured = await mapWithLimit(
+  const measured = await pMap(
     args.tasks,
-    evalConcurrency(),
     async (task, index): Promise<RoutingEntry | null> => {
       const prompt = buildRoutingPrompt(args.catalog, task.prompt);
       const dir = join(args.workspace, `routing-${index}`);
@@ -171,6 +171,7 @@ export async function measureRouting(args: {
         taskHash: taskFixtureHash(task),
       };
     },
+    { concurrency: evalConcurrency() },
   );
   return measured.filter((entry): entry is RoutingEntry => entry !== null);
 }

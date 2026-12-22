@@ -1,26 +1,18 @@
 import { randomUUID } from "node:crypto";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { evalConcurrency, mapWithLimit } from "./concurrency.js";
-import { awaitDispatchResult } from "./envelope.js";
+import pMap from "p-map";
+import { evalConcurrency } from "./concurrency.js";
 import { loadRolloutEntries, loadTaskFixtures } from "./fixtures.js";
 import {
   buildRolloutExpectation,
+  collectLiveRollouts,
   contentHash,
-  judgeVerdict,
   taskFixtureHash,
   writeRolloutRecord,
 } from "./rollouts.js";
 import { scoreChecker } from "./scoring.js";
 import {
-  JUDGE_DEFAULT_RUBRIC,
   type JudgeDispatchFn,
   type LiveDispatchFn,
   NEG_TRANSFER_FAIL,
@@ -105,11 +97,6 @@ export function discoverNeighborTasks(
 
 type NeighborScores = { scoreWithoutX: number; scoreWithX: number };
 
-/** Compatibility alias for the shared full task/evaluator contract hash. */
-export function negativeTransferTaskHash(task: TaskFixture): string {
-  return taskFixtureHash(task);
-}
-
 /** Candidate recordings are separate from the neighbor's own evaluation. */
 export function negativeTransferRecordDir(
   evalRoot: string,
@@ -168,7 +155,7 @@ export function scoreNeighborInMock(
     );
     return null;
   }
-  const taskHash = negativeTransferTaskHash(task);
+  const taskHash = taskFixtureHash(task);
   const rollouts = loadRolloutEntries(recordDir, expect).filter(
     (entry) =>
       entry.taskId === task.id &&
@@ -210,73 +197,23 @@ async function collectNeighborPair(
     );
     return null;
   }
-  const comparisonDir = mkdtempSync(join(tmpdir(), "oma-eval-neighbor-"));
-  const comparisonId = randomUUID();
-  const rollouts: RolloutEntry[] = [];
-  try {
-    for (const arm of ["baseline", "treatment"] as const) {
-      const armDir = join(comparisonDir, arm);
-      mkdirSync(armDir);
-      const prompt =
-        arm === "treatment" && body
-          ? `${body}\n\n---\n\n${task.prompt}`
-          : task.prompt;
-      const { output, usage } = await awaitDispatchResult(
-        dispatchFn(arm, prompt, armDir),
-      );
-      const entry: RolloutEntry = {
-        taskId: task.id,
-        arm,
-        output,
-        ...(usage.status === "actual" ? { usage } : {}),
-        candidateSkill,
-        comparisonId,
-        skillBodyHash: contentHash(body),
-        promptHash: contentHash(task.prompt),
-        taskHash: negativeTransferTaskHash(task),
-      };
-      if (task.checker.type === "judge" && judgeDispatchFn) {
-        const verdict = await judgeVerdict(
-          task.prompt,
-          output,
-          task.checker.rubric ?? JUDGE_DEFAULT_RUBRIC,
-          judgeDispatchFn,
-        );
-        entry.score = verdict.score;
-        entry.judgeResponse = verdict.response;
-        if (verdict.usage.status === "actual") entry.judgeUsage = verdict.usage;
-      }
-      rollouts.push(entry);
-    }
-    const scores = scorePair(task, rollouts);
-    return scores ? { scores, rollouts } : null;
-  } catch (error) {
-    console.warn(
-      `[oma skill eval] neg-transfer: neighbor task ${task.id} could not be measured: ${error instanceof Error ? error.message : String(error)}`,
-    );
-    return null;
-  } finally {
-    rmSync(comparisonDir, { recursive: true, force: true });
-  }
-}
-
-/** Compatibility facade: previous recordings are never used for a live baseline. */
-export function scoreNeighborInLive(
-  task: TaskFixture,
-  _neighborTaskDir: string,
-  skillXBody: string,
-  dispatchFn: LiveDispatchFn,
-  judgeDispatchFn: JudgeDispatchFn | undefined,
-  _tmpBase: string,
-  _expect?: RolloutExpectation,
-): Promise<NeighborScores | null> {
-  return collectNeighborPair(
-    task,
-    skillXBody,
+  const collected = await collectLiveRollouts(
+    [task],
+    body,
     dispatchFn,
-    judgeDispatchFn,
     "",
-  ).then((comparison) => comparison?.scores ?? null);
+    judgeDispatchFn,
+  );
+  collected.cleanupTmp();
+  const comparisonId = randomUUID();
+  const rollouts = collected.rollouts.map((entry) => ({
+    ...entry,
+    candidateSkill,
+    comparisonId,
+    skillBodyHash: contentHash(body),
+  }));
+  const scores = scorePair(task, rollouts);
+  return scores ? { scores, rollouts } : null;
 }
 
 export interface MeasureNegativeTransferOptions {
@@ -397,11 +334,9 @@ export async function measureNegativeTransfer(
       ...(confirmed === undefined ? {} : { confirmed }),
     };
   };
-  const measured = await mapWithLimit(
-    sampled,
-    evalConcurrency(),
-    measureNeighbor,
-  );
+  const measured = await pMap(sampled, measureNeighbor, {
+    concurrency: evalConcurrency(),
+  });
   const entries: NegativeTransfer[] = measured.filter(
     (entry): entry is NegativeTransfer => entry !== null,
   );
@@ -417,29 +352,4 @@ export async function measureNegativeTransfer(
       ...(sampled[0] ? { scope: sampled[0].scope } : {}),
     },
   };
-}
-
-/** Legacy array API; callers deciding adoption should use the coverage-aware API. */
-export function computeNegativeTransfer(
-  skillId: string,
-  skillDomains: Set<string>,
-  evalRoot: string,
-  mode: "mock" | "live",
-  maxTasks: number | undefined,
-  skillXBody: string,
-  dispatchFn: LiveDispatchFn | undefined,
-  judgeDispatchFn: JudgeDispatchFn | undefined,
-  _tmpBase: string,
-  _workspace?: string,
-): Promise<NegativeTransfer[]> {
-  return measureNegativeTransfer({
-    skill: skillId,
-    domains: skillDomains,
-    evalRoot,
-    mode,
-    maxTasks,
-    body: skillXBody,
-    dispatchFn,
-    judgeFn: judgeDispatchFn,
-  }).then((result) => result.entries);
 }

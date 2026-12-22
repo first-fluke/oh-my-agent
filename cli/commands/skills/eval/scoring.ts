@@ -124,15 +124,6 @@ export function pairedLiftInterval(
   return { lower: mean - halfWidth, upper: mean + halfWidth };
 }
 
-function unavailableRepeatability(): SkillRepeatability {
-  return {
-    trials: 0,
-    liftCi95: null,
-    withinTaskStdDev: null,
-    status: "unavailable",
-  };
-}
-
 // --- Core computation ---
 
 export interface ComputeUtilityOptions {
@@ -140,7 +131,7 @@ export interface ComputeUtilityOptions {
   rollouts: RolloutEntry[];
   skippedFiles?: string[];
   maxTasks?: number;
-  /** Pre-computed negative-transfer entries (populated by computeNegativeTransfer). */
+  /** Pre-computed negative-transfer entries (from measureNegativeTransfer). */
   negativeTransfer?: NegativeTransfer[];
   negativeTransferCoverage?: NegativeTransferCoverage;
   /** Isolation status from the live dispatch path. Defaults to `"n/a"` (mock mode). */
@@ -185,25 +176,33 @@ export function computeUtility(
 
   const taskCount = tasks.length;
   const minimumCoverage = Math.max(1, options.minimumCoverage ?? MIN_TASKS);
+  const insufficient = (
+    findings: SkillUtilityFinding[],
+  ): SkillUtilityReport => ({
+    skill,
+    taskCount,
+    skippedFiles,
+    baselineScore: 0,
+    treatmentScore: 0,
+    utilityLift: 0,
+    utilityStdDev: 0,
+    repeatability: {
+      trials: 0,
+      liftCi95: null,
+      withinTaskStdDev: null,
+      status: "unavailable",
+    },
+    findings,
+    negativeTransfer: negativeTransferInput,
+    negativeTransferCoverage: options.negativeTransferCoverage,
+    decision: "insufficient",
+    coverage: "insufficient",
+    isolation,
+    isolationVendor,
+  });
 
   if (taskCount < minimumCoverage) {
-    return {
-      skill,
-      taskCount,
-      skippedFiles,
-      baselineScore: 0,
-      treatmentScore: 0,
-      utilityLift: 0,
-      utilityStdDev: 0,
-      repeatability: unavailableRepeatability(),
-      findings: [],
-      negativeTransfer: negativeTransferInput,
-      negativeTransferCoverage: options.negativeTransferCoverage,
-      decision: "insufficient",
-      coverage: "insufficient",
-      isolation,
-      isolationVendor,
-    };
+    return insufficient([]);
   }
 
   // Build rollout lookup: taskId → per-arm trial entries (trial index → entry).
@@ -348,23 +347,7 @@ export function computeUtility(
   // If all judge tasks were excluded (no recorded verdicts) the scored count
   // may drop below MIN_TASKS — treat as insufficient coverage.
   if (findings.length < minimumCoverage) {
-    return {
-      skill,
-      taskCount,
-      skippedFiles,
-      baselineScore: 0,
-      treatmentScore: 0,
-      utilityLift: 0,
-      utilityStdDev: 0,
-      repeatability: unavailableRepeatability(),
-      findings,
-      negativeTransfer: negativeTransferInput,
-      negativeTransferCoverage: options.negativeTransferCoverage,
-      decision: "insufficient",
-      coverage: "insufficient",
-      isolation,
-      isolationVendor,
-    };
+    return insufficient(findings);
   }
 
   const baselineScore = weightedMean(baselineScores, taskWeights);

@@ -230,7 +230,7 @@ Przed użyciem sprawdzana jest też nieaktualność nagrań. Zmienione ciała um
 Optymalizator ocenia kandydackie ciała SKILL.md. Ponieważ nagranie jest ważne tylko dla ciała, z którego powstało, ciała kandydatów nie mają pasujących rolloutów i są zgłaszane jako niepokryte. Użyj `--live`, aby ocenić kandydatów.
 :::
 
-Bezpieczne dla CI. Ustaw `OMA_SKILLEVAL_MOCK=1`, aby wymusić ten tryb.
+Bezpieczne dla CI.
 
 ```bash
 oma skill eval --skill oma-scholar

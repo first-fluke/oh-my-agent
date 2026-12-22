@@ -1,4 +1,4 @@
-import { execFile, execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import {
   cpSync,
   existsSync,
@@ -20,8 +20,6 @@ import {
   protectTextInvocation,
   selectedArgs,
 } from "../../../io/protected-text.js";
-import { ConfigError } from "../../../io/runtime-dispatch/config-error.js";
-import { resolveAgentPlan } from "../../../io/runtime-dispatch/resolve-plan.js";
 import { type Invocation, planDispatch } from "../../../io/runtime-dispatch.js";
 import {
   resolvePromptFlag,
@@ -65,132 +63,69 @@ export function evalDispatchTimeoutMs(): number {
     : EVAL_DISPATCH_TIMEOUT_MS;
 }
 
+export interface EvalInvocation extends Invocation {
+  input?: string;
+  outputKind?: "text" | "vendor-envelope";
+}
+
 /**
- * Run a built dispatch invocation and capture stdout.
+ * Run a built dispatch invocation and return the answer with its usage. It is
+ * asynchronous so that several arms and judges can be in flight at once.
  *
- * Dash-leading prompts (plan 013): the claude/gemini/qwen CLIs receive the prompt as
- * a trailing `<promptFlag> <prompt>` arg (e.g. `-p <prompt>`). When the prompt STARTS
- * with `-` — as an injected `SKILL.md` does (`---` YAML frontmatter) — the vendor's
- * arg parser misreads it as an unknown CLI option and exits non-zero with empty
- * stdout (silently scoring the arm 0). For that case we pass the prompt via STDIN
- * (keeping the bare flag) so it is never parsed as an option. Non-dash prompts keep
- * the existing arg path unchanged.
+ * Dash-leading prompts: the claude/qwen CLIs receive the prompt as the value of
+ * `promptFlag` (e.g. `-p <prompt>`). A prompt that starts with `-`, as an
+ * injected `SKILL.md` does (`---` frontmatter), would be parsed as an unknown
+ * option, so its value is dropped from argv and sent over stdin instead. The
+ * value is searched for, because plan flags (`--model sonnet`) can follow it.
  *
  * Failed processes and API error envelopes throw. Captured stdout is diagnostic
- * data on the error and must never be scored or recorded as a completed answer.
+ * data on the error and must never be scored or recorded as an answer.
  */
-export function runEvalDispatch(
-  invocation: Parameters<typeof runEvalDispatchDetailed>[0],
-  cwd: string,
-  prompt: string,
-  promptFlag: string | null,
-): string {
-  return runEvalDispatchDetailed(invocation, cwd, prompt, promptFlag).output;
-}
-
-/** Like runEvalDispatch, also returning the usage the vendor reported. */
-export function runEvalDispatchDetailed(
-  invocation: {
-    command: string;
-    args: string[];
-    env: NodeJS.ProcessEnv;
-    input?: string;
-    outputKind?: "text" | "vendor-envelope";
-  },
-  cwd: string,
-  prompt: string,
-  promptFlag: string | null,
-  beforeAttempt?: () => void,
-): { output: string; usage: DispatchUsage } {
-  const { args } = invocation;
-  // Locate the prompt VALUE: the arg immediately after `promptFlag` (e.g. `-p`).
-  // It is NOT always the trailing arg — plan-derived flags (e.g. `--model sonnet`)
-  // can be appended after it, so search by the flag→value pair, not by position.
-  let promptIdx = -1;
-  if (promptFlag !== null) {
-    for (let i = 0; i < args.length - 1; i++) {
-      if (args[i] === promptFlag && args[i + 1] === prompt) {
-        promptIdx = i + 1;
-        break;
-      }
-    }
-  }
-  const viaStdin = promptIdx >= 0 && prompt.startsWith("-");
-  // Drop only the prompt VALUE, keeping the bare flag (claude `-p` then reads stdin).
-  const execArgs = viaStdin ? args.filter((_, idx) => idx !== promptIdx) : args;
-  // A timed-out dispatch is a transport failure, not an answer; one retry
-  // keeps a single slow response from voiding a whole task (and, in
-  // optimization, a whole run's coverage).
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      beforeAttempt?.();
-      return runEvalDispatchOnce(invocation, cwd, prompt, viaStdin, execArgs);
-    } catch (err) {
-      if (attempt === 0 && err instanceof EvalDispatchError && err.timedOut) {
-        console.warn("[oma skill eval] retrying the timed-out dispatch once.");
-        continue;
-      }
-      throw err;
-    }
-  }
-}
-
-/**
- * Asynchronous form of runEvalDispatchDetailed with the same prompt routing,
- * envelope handling, error mapping, and single retry on timeout. Live arms
- * and judges use it so several subprocesses can be in flight at once.
- */
-export async function runEvalDispatchDetailedAsync(
-  invocation: Parameters<typeof runEvalDispatchDetailed>[0],
+export async function runEvalDispatch(
+  invocation: EvalInvocation,
   cwd: string,
   prompt: string,
   promptFlag: string | null,
   beforeAttempt?: () => void,
 ): Promise<{ output: string; usage: DispatchUsage }> {
   const { args } = invocation;
-  let promptIdx = -1;
-  if (promptFlag !== null) {
-    for (let i = 0; i < args.length - 1; i++) {
-      if (args[i] === promptFlag && args[i + 1] === prompt) {
-        promptIdx = i + 1;
-        break;
-      }
-    }
-  }
-  const viaStdin = promptIdx >= 0 && prompt.startsWith("-");
-  const execArgs = viaStdin ? args.filter((_, idx) => idx !== promptIdx) : args;
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      beforeAttempt?.();
-      return await runEvalDispatchOnceAsync(
-        invocation,
-        cwd,
-        prompt,
-        viaStdin,
-        execArgs,
-      );
-    } catch (err) {
-      if (attempt === 0 && err instanceof EvalDispatchError && err.timedOut) {
-        console.warn("[oma skill eval] retrying the timed-out dispatch once.");
-        continue;
-      }
-      throw err;
-    }
+  const promptIdx =
+    promptFlag !== null && prompt.startsWith("-")
+      ? args.findIndex(
+          (arg, index) => arg === prompt && args[index - 1] === promptFlag,
+        )
+      : -1;
+  const viaStdin = promptIdx >= 0;
+  const attempt = () => {
+    beforeAttempt?.();
+    return runEvalDispatchOnce(
+      invocation,
+      viaStdin ? args.filter((_, index) => index !== promptIdx) : args,
+      cwd,
+      invocation.input ?? (viaStdin ? prompt : undefined),
+    );
+  };
+  try {
+    return await attempt();
+  } catch (err) {
+    // A timed-out dispatch is a transport failure, not an answer; one retry
+    // keeps a single slow response from voiding a whole task.
+    if (!(err instanceof EvalDispatchError && err.timedOut)) throw err;
+    console.warn("[oma skill eval] retrying the timed-out dispatch once.");
+    return attempt();
   }
 }
 
-function runEvalDispatchOnceAsync(
-  invocation: Parameters<typeof runEvalDispatchDetailed>[0],
+function runEvalDispatchOnce(
+  invocation: EvalInvocation,
+  args: string[],
   cwd: string,
-  prompt: string,
-  viaStdin: boolean,
-  execArgs: string[],
+  input: string | undefined,
 ): Promise<{ output: string; usage: DispatchUsage }> {
-  const input = invocation.input ?? (viaStdin ? prompt : undefined);
   return new Promise((resolve, reject) => {
     const child = execFile(
       invocation.command,
-      execArgs,
+      args,
       {
         cwd,
         env: invocation.env,
@@ -218,13 +153,12 @@ function runEvalDispatchOnceAsync(
         }
       },
     );
-    if (input !== undefined) child.stdin?.end(input);
-    else child.stdin?.end();
+    child.stdin?.end(input);
   });
 }
 
 function interpretDispatchOutput(
-  invocation: Parameters<typeof runEvalDispatchDetailed>[0],
+  invocation: EvalInvocation,
   text: string,
 ): { output: string; usage: DispatchUsage } {
   if (invocation.outputKind !== "text" && warnOnErrorEnvelope(text)) {
@@ -241,7 +175,11 @@ function interpretDispatchOutput(
 /** Map a child-process failure to the typed dispatch error and warn once. */
 function mapDispatchFailure(err: unknown): EvalDispatchError {
   if (err instanceof EvalDispatchError) return err;
-  const e = err as { status?: number; stderr?: unknown; stdout?: unknown };
+  const e = err as {
+    code?: number | string;
+    stderr?: unknown;
+    stdout?: unknown;
+  };
   const stdout = typeof e.stdout === "string" ? e.stdout : "";
   if (isDispatchTimeout(err)) {
     const seconds = Math.round(evalDispatchTimeoutMs() / 1000);
@@ -257,12 +195,12 @@ function mapDispatchFailure(err: unknown): EvalDispatchError {
       ? e.stderr.replace(/\s+/g, " ").trim().slice(0, 200)
       : "";
   console.warn(
-    `[oma skill eval] dispatch failed (exit ${e.status ?? "?"})${
+    `[oma skill eval] dispatch failed (exit ${e.code ?? "?"})${
       stderrSnippet ? `: ${stderrSnippet}` : ""
     }`,
   );
   return new EvalDispatchError(
-    `Evaluation dispatch failed (exit ${e.status ?? "?"})`,
+    `Evaluation dispatch failed (exit ${e.code ?? "?"})`,
     stdout,
   );
 }
@@ -274,64 +212,6 @@ function isDispatchTimeout(err: unknown): boolean {
     code?: string;
   };
   return e.signal === "SIGTERM" || e.killed === true || e.code === "ETIMEDOUT";
-}
-
-function runEvalDispatchOnce(
-  invocation: Parameters<typeof runEvalDispatchDetailed>[0],
-  cwd: string,
-  prompt: string,
-  viaStdin: boolean,
-  execArgs: string[],
-): { output: string; usage: DispatchUsage } {
-  const { command } = invocation;
-  try {
-    const output = execFileSync(command, execArgs, {
-      cwd,
-      env: invocation.env,
-      encoding: "utf-8",
-      input: invocation.input ?? (viaStdin ? prompt : undefined),
-      // stdin: pipe the prompt when via-stdin; otherwise ignore. stdout captured;
-      // stderr inherited to the parent.
-      stdio:
-        invocation.input !== undefined || viaStdin
-          ? ["pipe", "pipe", "pipe"]
-          : ["ignore", "pipe", "pipe"],
-      // Generous buffer: agent JSON transcripts can be large; default 1 MB can
-      // overflow (ENOBUFS) and look like an empty answer.
-      maxBuffer: 64 * 1024 * 1024,
-      timeout: evalDispatchTimeoutMs() + 1_000,
-    });
-    return interpretDispatchOutput(
-      invocation,
-      typeof output === "string" ? output : "",
-    );
-  } catch (err) {
-    throw mapDispatchFailure(err);
-  }
-}
-
-/**
- * Legacy exploratory invocation shaping. Protected live arms and judges use
- * protectTextInvocation instead; this helper alone is not a capability proof.
- */
-export function isolateEvalRuntime(
-  invocation: { command: string; args: string[]; env: NodeJS.ProcessEnv },
-  vendor: string,
-): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
-  const memoryIsolated = isolateEvalMemory(invocation);
-  if (vendor !== "claude") return memoryIsolated;
-
-  const requiredArgs = [
-    "--restricted",
-    "--strict-mcp-config",
-    "--disable-slash-commands",
-    "--tools",
-    "",
-  ];
-  return {
-    ...memoryIsolated,
-    args: [...memoryIsolated.args, ...requiredArgs],
-  };
 }
 
 /**
@@ -451,41 +331,11 @@ export function setupIsolatedSkillsDir(
 }
 
 /**
- * Drop a `--agent eval-agent` pair from a claude invocation when the project
- * defines no such agent. "eval-agent" is a vendor-resolution role id, not a
- * real agent definition — claude's native invocation always appends
- * `--agent <agentId>`, and the claude CLI hard-fails on unknown agents
- * (`--agent 'eval-agent' not found`), silently scoring the arm 0. A plain
- * (agent-less) run is the correct eval arm anyway: the skill under test is the
- * single controlled variable, not an agent persona.
- */
-export function stripUndefinedEvalAgentFlag(
-  invocation: { command: string; args: string[]; env: NodeJS.ProcessEnv },
-  vendor: string,
-  workspace: string,
-): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
-  if (vendor !== "claude") return invocation;
-  const i = invocation.args.indexOf("--agent");
-  if (i === -1 || invocation.args[i + 1] !== "eval-agent") return invocation;
-  if (existsSync(join(workspace, ".claude", "agents", "eval-agent.md"))) {
-    return invocation;
-  }
-  return {
-    ...invocation,
-    args: invocation.args.filter((_, idx) => idx !== i && idx !== i + 1),
-  };
-}
-
-/**
  * Evaluation arms must not receive persistent optimization knowledge. The OMA
  * boundary hook honors this environment variable and degrades to local L1-only
  * context, preserving WikiSkill's compiler/runtime separation.
  */
-export function isolateEvalMemory(invocation: {
-  command: string;
-  args: string[];
-  env: NodeJS.ProcessEnv;
-}): { command: string; args: string[]; env: NodeJS.ProcessEnv } {
+export function isolateEvalMemory(invocation: Invocation): Invocation {
   return {
     ...invocation,
     env: { ...invocation.env, OMA_NO_AGENTMEMORY: "1" },
@@ -497,13 +347,10 @@ export function isolateEvalMemory(invocation: {
  * parse a prompt that starts with the `---` of a SKILL.md as an option, so the
  * prompt goes over stdin. Without `--json`, stdout holds only the final answer.
  */
-function codexEvalInvocation(invocation: Invocation, prompt: string) {
-  let effort: string | undefined;
-  try {
-    effort = resolveAgentPlan("eval-agent").effort;
-  } catch (error) {
-    if (!(error instanceof ConfigError)) throw error;
-  }
+function codexEvalInvocation(
+  invocation: Invocation,
+  prompt: string,
+): EvalInvocation {
   return {
     ...isolateEvalMemory(invocation),
     args: [
@@ -513,11 +360,10 @@ function codexEvalInvocation(invocation: Invocation, prompt: string) {
       "--ephemeral",
       "--skip-git-repo-check",
       ...selectedArgs(invocation.args, ["-m", "--model", "-c"]),
-      ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
       "-",
     ],
     input: prompt,
-    outputKind: "text" as const,
+    outputKind: "text",
   };
 }
 
@@ -526,8 +372,7 @@ function planEvalInvocation(
   vendorConfig: VendorConfig,
   promptFlag: string | null,
   prompt: string,
-  workspace: string,
-) {
+): EvalInvocation {
   const { invocation } = planDispatch(
     "eval-agent",
     vendor,
@@ -540,16 +385,12 @@ function planEvalInvocation(
   if (getProtectedTextCapability(vendor).supported)
     return protectTextInvocation(invocation, vendor, prompt);
   if (vendor === "codex") return codexEvalInvocation(invocation, prompt);
-  return isolateEvalRuntime(
-    stripUndefinedEvalAgentFlag(invocation, vendor, workspace),
-    vendor,
-  );
+  return isolateEvalMemory(invocation);
 }
 
 /**
  * Build the real live-dispatch function that spawns a subprocess via planDispatch
- * and captures its stdout. Uses execFileSync so the call blocks until the agent
- * exits and stdout is fully captured.
+ * and captures its stdout.
  *
  * Skill isolation (plan 013): when `excludeSkillId` is set and the caller passes a
  * per-call workspace (the throwaway tmpBase from collectLiveRollouts), BOTH arms run
@@ -595,15 +436,8 @@ export function buildLiveDispatchFn(
       vendorConfig,
       promptFlag,
       prompt,
-      workspace,
     );
-    return runEvalDispatchDetailedAsync(
-      invocation,
-      cwd,
-      prompt,
-      promptFlag,
-      beforeAttempt,
-    );
+    return runEvalDispatch(invocation, cwd, prompt, promptFlag, beforeAttempt);
   };
 }
 
@@ -639,12 +473,11 @@ export function buildJudgeDispatchFn(
       vendorConfig,
       promptFlag,
       gradingPrompt,
-      process.cwd(),
     );
     const judgeWorkspace = mkdtempSync(join(tmpdir(), "oma-eval-judge-"));
     // The workspace must outlive the subprocess; removing it in a synchronous
     // finally would delete the judge's cwd while it is still running.
-    return runEvalDispatchDetailedAsync(
+    return runEvalDispatch(
       invocation,
       judgeWorkspace,
       gradingPrompt,
