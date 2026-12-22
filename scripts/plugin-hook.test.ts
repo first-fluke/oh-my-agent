@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process";
 import {
-  chmodSync,
   cpSync,
   existsSync,
   mkdirSync,
@@ -40,11 +39,9 @@ function fixture() {
   writeFileSync(join(project, ".agents/oma-config.yaml"), "language: en\n");
   const args = join(root, "args");
   const payload = join(root, "payload");
-  const wrapper = join(root, "wrapper");
   writeFileSync(
     join(bin, "oma"),
     '#!/bin/sh\nprintf "%s\\n" "$@" > "$OMA_FIXTURE_ARGS"\n' +
-      'printf "%s" "$OMA_HOOK_WRAPPER" > "$OMA_FIXTURE_WRAPPER"\n' +
       'cat > "$OMA_FIXTURE_PAYLOAD"\n' +
       'printf "%s" \'{"decision":"block","reason":"fixture"}\'\n' +
       'exit "$OMA_FIXTURE_EXIT"\n',
@@ -56,7 +53,6 @@ function fixture() {
     project,
     args,
     payload,
-    wrapper,
     env: {
       ...process.env,
       CLAUDE_PLUGIN_ROOT: plugin,
@@ -64,7 +60,6 @@ function fixture() {
       PATH: `${bin}:${process.env.PATH ?? "/usr/bin:/bin"}`,
       OMA_FIXTURE_ARGS: args,
       OMA_FIXTURE_PAYLOAD: payload,
-      OMA_FIXTURE_WRAPPER: wrapper,
       OMA_FIXTURE_EXIT: "0",
     },
   };
@@ -211,10 +206,9 @@ describe.skipIf(process.platform === "win32")(
       expect(existsSync(f.args)).toBe(false);
     });
 
-    it("ignores a Claude-only project registration and keeps a mismatched Copilot one as fallback", () => {
+    it("ignores a Claude-only project registration", () => {
       const f = fixture();
       registerProjectHook(f.project, "PreToolUse", "Bash");
-      registerCopilotProjectHook(f.project, "PreToolUse", "Grep|Glob");
       const result = spawnSync(
         "sh",
         [join(f.plugin, "scripts/plugin-hook.sh"), "PreToolUse", "Bash"],
@@ -304,9 +298,6 @@ describe.skipIf(process.platform === "win32")(
           event,
           ...(event === "PreToolUse" ? ["--matcher", "Bash"] : []),
         ]);
-        expect(readFileSync(f.wrapper, "utf8")).toBe(
-          join(f.plugin, "scripts/plugin-hook.sh"),
-        );
         expect(existsSync(join(f.plugin, ".claude"))).toBe(false);
       });
     }
@@ -376,25 +367,13 @@ describe.skipIf(process.platform === "win32")(
       });
     }
 
-    for (const broken of [
-      "unrelated registration",
-      "different matcher",
-      "nonexecutable wrapper",
-      "invalid settings",
-    ] as const) {
-      it(`keeps plugin fallback for ${broken}`, () => {
+    it.each(["{}", undefined])(
+      "keeps the plugin hooks without an oma registration: %s",
+      (settings) => {
         const f = fixture();
-        const wrapper = registerProjectHook(
-          f.project,
-          "PreToolUse",
-          broken === "different matcher" ? "Grep|Glob" : "Bash",
-          broken === "unrelated registration"
-            ? "user-hook"
-            : "oma-hook-PreToolUse",
-        );
-        if (broken === "nonexecutable wrapper") chmodSync(wrapper, 0o644);
-        if (broken === "invalid settings")
-          writeFileSync(join(f.project, ".claude/settings.json"), "{");
+        mkdirSync(join(f.project, ".claude"));
+        if (settings)
+          writeFileSync(join(f.project, ".claude/settings.json"), settings);
         const result = spawnSync(
           "sh",
           [join(f.plugin, "scripts/plugin-hook.sh"), "PreToolUse", "Bash"],
@@ -409,7 +388,7 @@ describe.skipIf(process.platform === "win32")(
         expect(result.status).toBe(0);
         expect(result.stdout).toBe('{"decision":"block","reason":"fixture"}');
         expect(existsSync(f.args)).toBe(true);
-      });
-    }
+      },
+    );
   },
 );

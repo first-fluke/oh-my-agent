@@ -18,18 +18,23 @@
 // When oma registered hooks for both the host and the foreign vendor, one
 // prompt or tool call then runs the oma chain twice — once as the host and
 // once as `--vendor claude` / `--vendor cursor`, mis-attributing state,
-// telemetry and skill routes to the foreign vendor. The dedup claim store
-// cannot catch it: the two deliveries differ in vendor and payload dialect.
+// telemetry and skill routes to the foreign vendor.
 //
 // So a delivery yields when the process was launched by a different host AND
 // that host has its own oma registration, which handles the same event. When
 // the host has no oma hooks of its own, the foreign registration is the only
 // oma coverage there and still dispatches.
+//
+// A project and a global install of the same vendor also both register an
+// event; there the global one yields (shouldYieldToProject).
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { resolveProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
+import { OMA_HOOK_WRAPPER_FILENAME } from "../../platform/hooks-composer/hook-command.js";
+import { HOOK_VARIANTS } from "../../platform/hooks-composer/variants.js";
+import type { VendorType } from "../../types/vendors.js";
 import type { Vendor } from "./types.js";
 
 /** Hosts known to load another vendor's hook settings files. */
@@ -129,6 +134,32 @@ export function shouldYieldToHostRegistration(
       host,
       resolveProjectRoot(payloadCwd),
       input.home ?? homedir(),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Whether the vendor's own project registration handles this event. Only a
+ * global install's wrapper sets `OMA_HOOK_GLOBAL`. In the home directory both
+ * would be the same registration, so that one always dispatches.
+ */
+export function shouldYieldToProject(
+  vendor: Vendor,
+  cwd: string,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): boolean {
+  if (env.OMA_HOOK_GLOBAL !== "1") return false;
+  try {
+    const root = resolveProjectRoot(cwd);
+    return (
+      relative(home, root) !== "" &&
+      readFileSync(
+        join(root, HOOK_VARIANTS[vendor as VendorType].settingsFile),
+        "utf-8",
+      ).includes(OMA_HOOK_WRAPPER_FILENAME)
     );
   } catch {
     return false;

@@ -18,19 +18,6 @@ import { join } from "node:path";
 import { HOOK_FILES_MANIFEST } from "../../platform/hooks-composer/script-copy.js";
 import { contentMatchesHash } from "../../utils/hash.js";
 
-/** Markers every wrapper `generateOmaHookWrapper` emits. */
-const WRAPPER_MARKERS = ["OMA_HOOK_WRAPPER", "hook run"];
-
-/** True when `path` holds a wrapper oma generated. */
-export function isOmaWrapperScript(path: string): boolean {
-  try {
-    const text = readFileSync(path, "utf-8");
-    return WRAPPER_MARKERS.every((marker) => text.includes(marker));
-  } catch {
-    return false;
-  }
-}
-
 /**
  * True when every file in `dir` is one `copyHookScripts` recorded and still
  * matches its recorded hash. An untracked file, a user-modified copy, a

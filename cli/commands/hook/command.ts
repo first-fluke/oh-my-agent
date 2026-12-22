@@ -9,9 +9,11 @@ import {
   maybeStartBackgroundCliUpdate,
   runBackgroundCliUpdate,
 } from "./cli-version.js";
-import { shouldDispatchHookDelivery } from "./dedup.js";
 import { runHookDispatch } from "./dispatch.js";
-import { shouldYieldToHostRegistration } from "./foreign-host.js";
+import {
+  shouldYieldToHostRegistration,
+  shouldYieldToProject,
+} from "./foreign-host.js";
 import {
   PROBE_VENDORS,
   type ProbeVendor,
@@ -148,20 +150,6 @@ export function registerHook(program: Command): void {
           // fail-open: proceed with empty stdin
         }
 
-        // A project and a global install may both register this event; the
-        // wrapper exports its own path so the second registration's identical
-        // delivery is dropped while every distinct event still dispatches.
-        if (
-          !shouldDispatchHookDelivery({
-            vendor,
-            nativeEvent,
-            rawStdin,
-            wrapper: process.env.OMA_HOOK_WRAPPER,
-          })
-        ) {
-          return;
-        }
-
         const cwd = process.cwd();
 
         // Grok and Cursor also load other vendors' hook files; when the host
@@ -172,14 +160,20 @@ export function registerHook(program: Command): void {
 
         const sid = extractSessionId(vendor, rawStdin);
 
+        // Resolve the root from the payload cwd first, as runHookDispatch
+        // does, so every check reads the same project when a vendor reports
+        // its project directory only in the payload or its env.
+        const payloadCwd =
+          normalizeInput(vendor, nativeEvent, rawStdin)?.cwd || cwd;
+
+        // The project install of this vendor handles the event.
+        if (shouldYieldToProject(vendor, payloadCwd)) return;
+
         // The routing tables are embedded in this CLI, so a CLI older than
         // the project skips what the project expects. One file read; the
         // updater loads only when the CLI is older, and is never awaited.
-        // Resolve the root from the payload cwd first, as runHookDispatch
-        // does, so both read the same project when a vendor reports its
-        // project directory only in the payload or its env.
         const cliVersionGap = detectCliVersionGap({
-          cwd: normalizeInput(vendor, nativeEvent, rawStdin)?.cwd || cwd,
+          cwd: payloadCwd,
           cliVersion: pkg.version,
         });
         const cliUpdateStarted =

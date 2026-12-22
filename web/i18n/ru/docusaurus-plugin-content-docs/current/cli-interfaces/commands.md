@@ -1166,7 +1166,7 @@ echo '{"prompt":"brainstorm","cwd":"/path/to/project"}' \
 **Примечания об области:**
 - Записи `statusLine`/hud не маршрутизируются через `oma hook run` (отображение на горячем пути по-прежнему идёт напрямую через `bun`).
 - Вендор pi использует свой внутрипроцессный мост `installPiExtension`, а не `oma hook run`.
-- Дублирующиеся доставки из-за двойной установки (проект + глобально) отбрасываются внутри `oma hook run` (идентичный payload, запущенный другим wrapper `oma-hook.sh`); различные события, включая параллельные вызовы инструментов, выполняются всегда.
+- Если событие зарегистрировано и проектной, и глобальной установкой, глобальная в `oma hook run` ничего не делает; его обрабатывают хуки проекта.
 
 Реализация маршрутизатора находится в `cli/commands/hook/command.ts`, а матрица совместимости по вендорам — в `cli/commands/hook/probe/`.
 
@@ -2176,8 +2176,6 @@ oma version
 | `MEMORIES_DIR` | Переопределяет путь к каталогу memories | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Подключает `oma bridge` к endpoint Serena, управляемому вызывающей стороной, так же как аргумент `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Уменьшает 25-секундный бюджет stop gate, заданного через `oma goal set --gate` | хук Stop режима persistent-mode |
-| `OMA_HOOK_DEDUP` | Установите `0`, чтобы отключить подавление дублирующихся доставок в `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Переопределяет приватный каталог claim, используемый для подавления дублирующихся доставок хуков (по умолчанию: `$XDG_RUNTIME_DIR/oma-hook-dedup`, иначе `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 У `oma skill eval` нет переменной окружения для выбора режима; запуск становится live только с `--live`.
 

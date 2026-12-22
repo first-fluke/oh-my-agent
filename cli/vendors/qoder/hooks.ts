@@ -7,7 +7,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { join } from "node:path";
-import { generateOmaHookWrapper } from "@cli/platform/hooks-composer/oma-hook-wrapper.js";
+import { isOmaWrapperScript } from "@cli/platform/hooks-composer/oma-hook-wrapper.js";
 import { HOOK_FILES_MANIFEST } from "@cli/platform/hooks-composer/script-copy.js";
 import { installHooksFromVariant } from "@cli/platform/hooks-composer.js";
 import { contentMatchesHash } from "@cli/utils/hash.js";
@@ -46,17 +46,7 @@ export function hasQoderHooks(nativeRoot: string, userScope: boolean): boolean {
     (!userScope && hasQoderSettings(join(dir, "settings.local.json")))
   )
     return true;
-  const wrapper = join(dir, "hooks/oma-hook.sh");
-  try {
-    if (!lstatSync(wrapper).isFile()) return false;
-    const content = readFileSync(wrapper, "utf8");
-    return (
-      content === generateOmaHookWrapper() ||
-      content === generateOmaHookWrapper(nativeRoot)
-    );
-  } catch {
-    return false;
-  }
+  return isOmaWrapperScript(join(dir, "hooks/oma-hook.sh"));
 }
 
 export function removeQoderHooks(nativeRoot: string, userScope: boolean): void {
@@ -65,14 +55,7 @@ export function removeQoderHooks(nativeRoot: string, userScope: boolean): void {
   if (!userScope) removeQoderSettings(join(dir, "settings.local.json"));
   const hooksDir = join(dir, "hooks");
   const wrapper = join(hooksDir, "oma-hook.sh");
-  if (existsSync(wrapper) && lstatSync(wrapper).isFile()) {
-    const content = readFileSync(wrapper, "utf8");
-    if (
-      content === generateOmaHookWrapper() ||
-      content === generateOmaHookWrapper(nativeRoot)
-    )
-      unlinkSync(wrapper);
-  }
+  if (isOmaWrapperScript(wrapper)) unlinkSync(wrapper);
   const scriptsDir = join(hooksDir, "oma");
   const manifestPath = join(scriptsDir, HOOK_FILES_MANIFEST);
   if (!existsSync(manifestPath) || !lstatSync(manifestPath).isFile()) return;

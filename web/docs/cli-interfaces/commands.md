@@ -1207,7 +1207,7 @@ Empty stdout means the chain produced a no-op for that event. An event name that
 **Scope notes:**
 - `statusLine`/hud entries are not routed through `oma hook run` (hot-path display stays on a direct `bun` path).
 - The pi vendor uses its in-process `installPiExtension` bridge, not `oma hook run`.
-- Duplicate deliveries from a project + global double install are dropped inside `oma hook run` (identical payload launched by a different `oma-hook.sh` wrapper); distinct events, including parallel tool calls, always run.
+- When both a project and a global install register an event, the global one does nothing in `oma hook run`; the project hooks handle it.
 
 See `cli/commands/hook/command.ts` for the router implementation and `cli/commands/hook/probe/` for the per-vendor compatibility matrix.
 
@@ -2203,8 +2203,6 @@ For installation, vendor, hook, and schedule problems, see the [Troubleshooting 
 | `MEMORIES_DIR` | Override the memories directory path | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Connect `oma bridge` to a caller-managed Serena endpoint, like the `url` argument | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Lower the 25-second stop-gate budget set by `oma goal set --gate` | persistent-mode Stop hook |
-| `OMA_HOOK_DEDUP` | Set to `0` to disable duplicate-delivery suppression in `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Override the private claim directory used to suppress duplicate hook deliveries (default: `$XDG_RUNTIME_DIR/oma-hook-dedup`, else `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` has no environment override for its mode; only `--live` makes a run live.
 

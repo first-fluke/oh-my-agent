@@ -37,9 +37,10 @@ describe("oma-hook wrapper duplicate handling", () => {
     expect(wrapper.match(/\bexit 0\b/g)).toHaveLength(1);
   });
 
-  it("passes its own path so oma can tell a double registration from a repeat", () => {
-    expect(generateOmaHookWrapper()).toContain(
-      'OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true',
+  it("marks only a global install, so its hooks can yield to the project's", () => {
+    expect(generateOmaHookWrapper()).not.toContain("OMA_HOOK_GLOBAL");
+    expect(generateOmaHookWrapper("/home/u/.oma")).toContain(
+      "export OMA_HOOK_GLOBAL=1",
     );
   });
 
@@ -119,15 +120,13 @@ describe("Codex hook variant contract", () => {
       // carries featureFlags — the hooks install must not write config.toml.
       expect(existsSync(join(targetDir, ".codex", "config.toml"))).toBe(false);
 
-      // oma-hook.sh wrapper must be present with its identity export and oma resolution.
+      // oma-hook.sh wrapper must be present with its oma resolution.
       const wrapperPath = join(targetDir, ".codex", "hooks", "oma-hook.sh");
       expect(existsSync(wrapperPath)).toBe(true);
       const wrapperContent = readFileSync(wrapperPath, "utf-8");
       expect(wrapperContent).not.toContain("__oma_dedup_lock");
       expect(wrapperContent).toContain("command -v oma");
-      expect(wrapperContent).toContain(
-        'OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true',
-      );
+      expect(wrapperContent).toContain('"$__oma_bin" hook run "$@" || true');
       // Always fail-open: the wrapper must force exit 0 even if oma errors.
       expect(wrapperContent).toContain("exit 0");
     } finally {
@@ -412,11 +411,9 @@ describe("generateOmaHookWrapper machine independence", () => {
     const dir = mkdtempSync(join(tmpdir(), "oma-wrapper-run-"));
     try {
       const fakeOma = join(dir, "oma");
-      writeFileSync(
-        fakeOma,
-        '#!/usr/bin/env bash\necho "ran: $* via $OMA_HOOK_WRAPPER"\n',
-        { mode: 0o755 },
-      );
+      writeFileSync(fakeOma, '#!/usr/bin/env bash\necho "ran: $*"\n', {
+        mode: 0o755,
+      });
       const wrapperPath = join(dir, "oma-hook.sh");
       writeFileSync(wrapperPath, generateOmaHookWrapper(), { mode: 0o755 });
 
@@ -426,12 +423,10 @@ describe("generateOmaHookWrapper machine independence", () => {
           env: { ...process.env, PATH: "/usr/bin:/bin", ...env },
         });
 
-      // $OMA_BIN wins, and oma learns which wrapper launched it.
+      // $OMA_BIN wins.
       const found = run({ OMA_BIN: fakeOma });
       expect(found.status).toBe(0);
-      expect(found.stdout).toContain(
-        `ran: hook run --vendor claude via ${wrapperPath}`,
-      );
+      expect(found.stdout).toContain("ran: hook run --vendor claude");
 
       // Back-to-back runs both reach oma (no time-window suppression).
       expect(run({ OMA_BIN: fakeOma }).stdout).toContain("ran: hook run");

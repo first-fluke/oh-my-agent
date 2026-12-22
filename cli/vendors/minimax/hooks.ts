@@ -51,7 +51,10 @@ import {
   mergeMatchers,
   OMA_HOOK_WRAPPER_FILENAME,
 } from "../../platform/hooks-composer/hook-command.js";
-import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import {
+  generateOmaHookWrapper,
+  isOmaWrapperScript,
+} from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import {
   copyHookScripts,
   requiredVariantScripts,
@@ -62,7 +65,7 @@ import { safeGetInstallMode } from "../../platform/install-context.js";
 import { readJsonForMerge, warnUnmergeable } from "../../utils/merge-read.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { isOmaWrapperScript, removeOwnedScriptDir } from "./owned-files.js";
+import { removeOwnedScriptDir } from "./owned-files.js";
 
 const VARIANT = minimaxVariant as HookVariant;
 
@@ -450,7 +453,7 @@ export function removeMiniMaxHooks(
     }
   }
 
-  if (existsSync(wrapperPath) && isOmaWrapperScript(wrapperPath)) {
+  if (isOmaWrapperScript(wrapperPath)) {
     rmSync(wrapperPath, { force: true });
     changed = true;
   }

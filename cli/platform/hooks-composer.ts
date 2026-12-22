@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { getVendorDescriptor } from "../vendors/descriptors.js";
@@ -14,7 +14,10 @@ import {
   shellQuote,
 } from "./hooks-composer/hook-command.js";
 import { withLifecycleHookEvents } from "./hooks-composer/lifecycle.js";
-import { generateOmaHookWrapper } from "./hooks-composer/oma-hook-wrapper.js";
+import {
+  generateOmaHookWrapper,
+  isOmaWrapperScript,
+} from "./hooks-composer/oma-hook-wrapper.js";
 import {
   copyHookScripts,
   requiredVariantScripts,
@@ -124,22 +127,15 @@ export function installHooksFromVariant(
   const hooksDest = join(targetDir, variant.hookDir);
   const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
   const wrapper = generateOmaHookWrapper(globalHome);
-  if (variant.vendor === "qoder") {
-    try {
-      const owned =
-        lstatSync(wrapperPath).isFile() &&
-        [generateOmaHookWrapper(), wrapper].includes(
-          readFileSync(wrapperPath, "utf8"),
-        );
-      if (!owned) {
-        console.warn(
-          `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
-        );
-        return;
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
+  if (
+    variant.vendor === "qoder" &&
+    existsSync(wrapperPath) &&
+    !isOmaWrapperScript(wrapperPath)
+  ) {
+    console.warn(
+      `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
+    );
+    return;
   }
   // Standalone scripts have a dedicated namespace, so a legacy HUD can be
   // upgraded without overwriting an ambiguous file in the shared hook dir.

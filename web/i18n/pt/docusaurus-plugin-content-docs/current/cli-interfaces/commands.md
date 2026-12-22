@@ -1134,7 +1134,7 @@ Uma saída stdout vazia significa que a cadeia não fez nada para esse evento. U
 **Notas de escopo:**
 - As entradas `statusLine`/hud não passam por `oma hook run` (a exibição no caminho crítico continua em um caminho `bun` direto).
 - O vendor pi usa seu bridge em processo `installPiExtension`, e não `oma hook run`.
-- Entregas duplicadas de uma instalação dupla em projeto e global são descartadas dentro de `oma hook run` (payload idêntico iniciado por outro wrapper `oma-hook.sh`); eventos distintos, inclusive chamadas de ferramenta em paralelo, sempre são executados.
+- Quando uma instalação de projeto e uma global registram o mesmo evento, a global não faz nada em `oma hook run`; os hooks do projeto cuidam dele.
 
 Consulte `cli/commands/hook/command.ts` para a implementação do roteador e `cli/commands/hook/probe/` para a matriz de compatibilidade por vendor.
 
@@ -2136,8 +2136,6 @@ Para problemas de instalação, de vendors, de hooks e de agendamentos, consulte
 | `MEMORIES_DIR` | Substitui o caminho do diretório de memórias | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Conecta `oma bridge` a um endpoint Serena gerenciado pelo chamador, como o argumento `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Reduz o orçamento de 25 segundos do portão de parada definido por `oma goal set --gate` | hook Stop do modo persistente |
-| `OMA_HOOK_DEDUP` | Defina como `0` para desativar a supressão de entregas duplicadas em `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Substitui o diretório privado de claims usado para suprimir entregas duplicadas de hooks (padrão: `$XDG_RUNTIME_DIR/oma-hook-dedup`; se ausente, `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` não tem substituição por variável de ambiente para o modo; somente `--live` torna uma execução ao vivo.
 

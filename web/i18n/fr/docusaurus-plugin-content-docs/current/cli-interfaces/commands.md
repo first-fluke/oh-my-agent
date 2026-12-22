@@ -1123,7 +1123,7 @@ Une sortie stdout vide signifie que la chaîne n’a rien fait pour cet événem
 **Notes de portée :**
 - Les entrées `statusLine`/hud ne passent pas par `oma hook run` (l’affichage du chemin critique reste sur un chemin `bun` direct).
 - Le fournisseur pi utilise son bridge en processus `installPiExtension`, et non `oma hook run`.
-- Les livraisons en double issues d’une double installation projet + globale sont écartées dans `oma hook run` (charge utile identique lancée par un wrapper `oma-hook.sh` différent) ; les événements distincts, y compris les appels d’outils parallèles, s’exécutent toujours.
+- Quand une installation de projet et une installation globale enregistrent le même événement, la globale ne fait rien dans `oma hook run` ; les hooks du projet s’en chargent.
 
 Voir `cli/commands/hook/command.ts` pour l’implémentation du routeur et `cli/commands/hook/probe/` pour la matrice de compatibilité par fournisseur.
 
@@ -2125,8 +2125,6 @@ Pour les problèmes d’installation, de fournisseurs, de hooks et de planificat
 | `MEMORIES_DIR` | Remplace le chemin du répertoire de mémoires | `agent status`, `recap --graph`, `state trajectory --open` |
 | `OMA_BRIDGE_URL` | Connecte `oma bridge` à un endpoint Serena géré par l’appelant, comme l’argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Réduit le budget de 25 secondes de la porte d’arrêt définie par `oma goal set --gate` | Hook Stop du mode persistant |
-| `OMA_HOOK_DEDUP` | Définie à `0` pour désactiver la suppression des livraisons en double dans `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Remplace le répertoire privé de revendications utilisé pour supprimer les livraisons de hooks en double (par défaut : `$XDG_RUNTIME_DIR/oma-hook-dedup`, sinon `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` n’a aucune surcharge d’environnement pour son mode ; seul `--live` rend une exécution directe.
 

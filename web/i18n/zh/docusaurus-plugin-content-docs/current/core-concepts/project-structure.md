@@ -361,7 +361,7 @@ MCP 服务器配置，包括：
 
 供应商的 `hooks/` 目录**只包含运行时会从该目录执行或读取的文件**。处理器链本身（关键词检测、持久化模式、技能注入等）在 `oma` 二进制内部通过 `oma hook run` 进程内运行；处理器 `.ts` 文件在构建 CLI 时打包，不会写入供应商目录。
 
-**`oma-hook.sh`**：由 `oma link`、`oma install` 或 `oma update` 写入的生成包装脚本。每个供应商钩子事件都会通过此文件。运行时解析顺序为：`$OMA_BIN`（显式覆盖）→ `command -v oma`（PATH）→ `$HOME/.bun/bin` 和 `$HOME/.local/share/mise/shims` 等已知安装目录（GUI 启动的智能体会继承精简 PATH）→ `exit 0`（故障开放，绝不阻塞智能体）。脚本不会写入机器特定信息，因此所有开发者得到的文件都逐字节相同，可安全提交。它会原样传递 `"$@"`，因此 `--vendor`、`--event` 和 `--matcher` 参数会不变地传到 `oma hook run`。其中包含自去重前导代码，用于在项目安装和全局安装同时注册相同事件时抑制重复触发。
+**`oma-hook.sh`**：由 `oma link`、`oma install` 或 `oma update` 写入的生成包装脚本。每个供应商钩子事件都会通过此文件。运行时解析顺序为：`$OMA_BIN`（显式覆盖）→ `command -v oma`（PATH）→ `$HOME/.bun/bin` 和 `$HOME/.local/share/mise/shims` 等已知安装目录（GUI 启动的智能体会继承精简 PATH）→ `exit 0`（故障开放，绝不阻塞智能体）。脚本不会写入机器特定信息，因此所有开发者得到的文件都逐字节相同，可安全提交。它会原样传递 `"$@"`，因此 `--vendor`、`--event` 和 `--matcher` 参数会不变地传到 `oma hook run`。
 
 **`hud.ts`**：在状态栏中渲染 `[OMA]` 指示器，显示模型名称、上下文使用量（按绿/黄/红标色）和活动工作流状态。它直接注册在 `statusLine` 下（不经 `oma hook run`），以保留热路径的渲染延迟。仅当供应商变体注册 `statusLine` 或仅 HUD 事件时才会生成（例如 claude、antigravity 和 qwen）。它从自身安装路径推断供应商方言，因此每个供应商的副本都承担实际作用。
 

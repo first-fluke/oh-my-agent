@@ -18,11 +18,9 @@ import {
   KIRO_PROJECT_SETTINGS_PATH,
   OMA_KIRO_HOOKS_AGENT_NAME,
 } from "../vendors/kiro/settings.js";
-import {
-  isOmaWrapperScript,
-  isOwnedScriptDir,
-} from "../vendors/minimax/owned-files.js";
+import { isOwnedScriptDir } from "../vendors/minimax/owned-files.js";
 import { OMA_HOOK_WRAPPER_FILENAME } from "./hooks-composer/hook-command.js";
+import { isOmaWrapperScript } from "./hooks-composer/oma-hook-wrapper.js";
 import { isOmaManagedHookGroup } from "./hooks-composer/settings-merge.js";
 import {
   OPENCODE_PLUGIN_ENTRY,
