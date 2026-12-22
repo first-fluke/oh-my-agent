@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` は、任意の統合の問題を警告として報告することがあります。デフォルトの AgentMemory の準備は `oma install` と `oma update` の実行中に確認されます。インストール、起動、ヘルスチェックのいずれかに失敗すると、これらのコマンドは停止します。`providers.semantic_memory: none` または `honcho` を選ぶか、`OMA_NO_AGENTMEMORY=1` を設定すると、この準備を省略します。
+`oma doctor` は、任意の統合の問題を警告として報告することがあります。デフォルトの AgentMemory の準備は `oma install` と `oma update` の実行中に確認されます。AgentMemory のインストール、起動、またはヘルスチェックに失敗した場合、`oma install` と `oma update` は警告を表示して処理を完了します。修復するには `oma memory status` と `oma memory setup --start` を実行してください。`providers.semantic_memory: none` または `honcho` を選ぶか、`OMA_NO_AGENTMEMORY=1` を設定すると、この準備を省略します。
 
 機械可読な形式で確認する場合は `oma doctor --json` を使います。レポートに問題が含まれていると、ゼロ以外の終了ステータスを返します。各標準エージェントロールで解決されたモデルと CLI を確認するには `oma doctor --profile` を使います。
 

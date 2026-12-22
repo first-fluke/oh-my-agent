@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor`는 선택 사항인 통합의 문제를 경고로 보고할 수 있습니다. 기본 AgentMemory 준비 상태는 `oma install`과 `oma update` 중에 확인하며, 설치, 시작, 상태 점검 중 하나라도 실패하면 해당 명령이 중단됩니다. `providers.semantic_memory: none` 또는 `honcho`를 선택하거나 `OMA_NO_AGENTMEMORY=1`을 설정하면 이 준비 단계를 건너뜁니다.
+`oma doctor`는 선택 사항인 통합의 문제를 경고로 보고할 수 있습니다. 기본 AgentMemory 준비 상태는 `oma install`과 `oma update` 중에 확인합니다. AgentMemory 설치, 시작 또는 헬스 체크가 실패하면 `oma install`과 `oma update`는 경고를 표시하고 계속 완료됩니다. 복구하려면 `oma memory status`와 `oma memory setup --start`를 실행하세요. `providers.semantic_memory: none` 또는 `honcho`를 선택하거나 `OMA_NO_AGENTMEMORY=1`을 설정하면 이 준비 단계를 건너뜁니다.
 
 기계 판독이 가능한 상태가 필요하면 `oma doctor --json`을 사용하세요. 이 명령은 보고서에 문제가 있을 때 0이 아닌 종료 코드를 반환합니다. 각 표준 에이전트 역할에 해석된 모델과 CLI를 확인하려면 `oma doctor --profile`을 사용하세요.
 

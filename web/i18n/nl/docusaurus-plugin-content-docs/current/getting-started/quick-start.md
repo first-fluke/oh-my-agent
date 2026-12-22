@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` kan problemen met optionele integraties als waarschuwing melden. De standaardvoorbereiding van AgentMemory wordt gecontroleerd tijdens `oma install` en `oma update`; installatie-, opstart- of statusfouten stoppen die commando's. Als je `providers.semantic_memory: none` of `honcho` kiest, of `OMA_NO_AGENTMEMORY=1` instelt, wordt die voorbereiding overgeslagen.
+`oma doctor` kan problemen met optionele integraties als waarschuwing melden. De standaardvoorbereiding van AgentMemory wordt gecontroleerd tijdens `oma install` en `oma update`. Als de installatie, het opstarten of de health check van AgentMemory mislukt, geven `oma install` en `oma update` een waarschuwing en worden ze toch voltooid; voer `oma memory status` en `oma memory setup --start` uit om dit te herstellen. Als je `providers.semantic_memory: none` of `honcho` kiest, of `OMA_NO_AGENTMEMORY=1` instelt, wordt die voorbereiding overgeslagen.
 
 Voor een machineleesbare status geeft `oma doctor --json` een niet-nul status terug wanneer het rapport problemen bevat. Gebruik `oma doctor --profile` om het opgeloste model en de CLI voor elke canonieke agentrol te bekijken.
 

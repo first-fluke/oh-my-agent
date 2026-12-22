@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` có thể báo các vấn đề của tích hợp tùy chọn dưới dạng cảnh báo. Việc chuẩn bị AgentMemory mặc định được kiểm tra trong `oma install` và `oma update`; lỗi cài đặt, khởi động hoặc health check sẽ dừng các lệnh đó. Chọn `providers.semantic_memory: none` hoặc `honcho`, hoặc đặt `OMA_NO_AGENTMEMORY=1`, sẽ bỏ qua bước chuẩn bị này.
+`oma doctor` có thể báo các vấn đề của tích hợp tùy chọn dưới dạng cảnh báo. Việc chuẩn bị AgentMemory mặc định được kiểm tra trong `oma install` và `oma update`. Nếu cài đặt, khởi động hoặc health check của AgentMemory thất bại, `oma install` và `oma update` sẽ cảnh báo và vẫn hoàn tất; hãy chạy `oma memory status` và `oma memory setup --start` để sửa. Chọn `providers.semantic_memory: none` hoặc `honcho`, hoặc đặt `OMA_NO_AGENTMEMORY=1`, sẽ bỏ qua bước chuẩn bị này.
 
 Để có trạng thái đọc được bằng máy, `oma doctor --json` trả về exit status khác 0 khi báo cáo có vấn đề. Dùng `oma doctor --profile` để xem model và CLI đã resolve cho từng vai trò agent chuẩn.
 

@@ -61,7 +61,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` może zgłaszać problemy z opcjonalnymi integracjami jako ostrzeżenia. Domyślne przygotowanie AgentMemory jest sprawdzane podczas `oma install` i `oma update`; błędy instalacji, uruchomienia lub kontroli stanu zatrzymują te polecenia. Wybranie `providers.semantic_memory: none` albo `honcho` lub ustawienie `OMA_NO_AGENTMEMORY=1` pomija to przygotowanie.
+`oma doctor` może zgłaszać problemy z opcjonalnymi integracjami jako ostrzeżenia. Domyślne przygotowanie AgentMemory jest sprawdzane podczas `oma install` i `oma update`. Jeśli instalacja, uruchomienie lub health check AgentMemory się nie powiedzie, `oma install` i `oma update` wyświetlą ostrzeżenie i mimo to zakończą działanie; uruchom `oma memory status` i `oma memory setup --start`, aby to naprawić. Wybranie `providers.semantic_memory: none` albo `honcho` lub ustawienie `OMA_NO_AGENTMEMORY=1` pomija to przygotowanie.
 
 Dla statusu czytelnego maszynowo `oma doctor --json` kończy się niezerowym kodem wyjścia, gdy raport zawiera problemy. Użyj `oma doctor --profile`, aby sprawdzić rozstrzygnięty model i CLI dla każdej kanonicznej roli agenta.
 

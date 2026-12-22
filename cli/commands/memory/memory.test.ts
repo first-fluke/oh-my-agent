@@ -10,7 +10,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { controlAgentMemoryDaemon } from "../../io/agentmemory/daemon.js";
 import { setupAgentMemory } from "../../io/agentmemory/setup.js";
 import {
@@ -114,6 +114,39 @@ describe("memory commands", () => {
       port: 3222,
       source: "oma",
     });
+  });
+
+  it("fails loudly when setup --start cannot reach AgentMemory", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValue(new Error("connect ECONNREFUSED"));
+    vi.stubGlobal("fetch", fetchMock);
+    try {
+      await expect(
+        setupAgentMemory({
+          homeDir: projectDir,
+          env: { AGENTMEMORY_URL: "http://127.0.0.1:9" },
+          start: true,
+          healthTimeoutMs: 0,
+          platform: "linux",
+          daemonController: async () => ({
+            action: "start",
+            homeDir: projectDir,
+            pidPath: join(projectDir, ".agentmemory", "daemon.pid"),
+            ownedProcessRunning: false,
+            endpoint: "http://127.0.0.1:9",
+            status: {
+              provider: "agentmemory",
+              reachable: false,
+              reason: "not running",
+            },
+            dryRun: false,
+          }),
+        }),
+      ).rejects.toThrow(/AgentMemory did not become ready/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("installs AgentMemory only when setup install is requested", async () => {

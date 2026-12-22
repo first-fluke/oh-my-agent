@@ -63,7 +63,7 @@ $ echo $?
 0
 ```
 
-`oma doctor` may report optional integration issues as warnings. Default AgentMemory preparation is checked during `oma install` and `oma update`; installation, startup, or health failures stop those commands. Selecting `providers.semantic_memory: none` or `honcho`, or setting `OMA_NO_AGENTMEMORY=1`, skips that preparation.
+`oma doctor` may report optional integration issues as warnings. Default AgentMemory preparation is checked during `oma install` and `oma update`. If AgentMemory installation, startup, or the health check fails, `oma install` and `oma update` warn and still finish; run `oma memory status` and `oma memory setup --start` to repair it. Selecting `providers.semantic_memory: none` or `honcho`, or setting `OMA_NO_AGENTMEMORY=1`, skips that preparation.
 
 For a machine-readable status, `oma doctor --json` returns a non-zero status when the report contains issues. Use `oma doctor --profile` to inspect the resolved model and CLI for each canonical agent role.
 

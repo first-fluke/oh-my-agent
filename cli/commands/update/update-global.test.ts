@@ -676,7 +676,7 @@ describe("update --global: _install.json lifecycle", () => {
   });
 
   it.each([false, true])(
-    "rejects and releases the lock when shared memory is unavailable (already-current=%s)",
+    "warns but completes when shared memory setup fails (already-current=%s)",
     async (alreadyCurrent) => {
       if (alreadyCurrent)
         manifestState.getLocalVersion.mockResolvedValue("8.1.0");
@@ -686,45 +686,43 @@ describe("update --global: _install.json lifecycle", () => {
         new Error("memory health check failed"),
       );
       const output = vi.spyOn(console, "log").mockImplementation(() => {});
-      vi.spyOn(console, "error").mockImplementation(() => {});
+      const err = vi.spyOn(console, "error").mockImplementation(() => {});
 
-      await expect(update({ global: true, ci: true })).rejects.toThrow(
-        "memory health check failed",
-      );
+      await update({ global: true, ci: true });
 
-      expect(linkState.link).not.toHaveBeenCalled();
-      expect(selfUpdateState.maybeSelfUpdate).not.toHaveBeenCalled();
       expect(release).toHaveBeenCalledOnce();
-      expect(output.mock.calls.flat().join("\n")).not.toMatch(
-        /assets are already up to date|Updated OMA assets to version/,
+      expect(linkState.link).toHaveBeenCalled();
+      expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalled();
+      expect(err).not.toHaveBeenCalled();
+      const messages = output.mock.calls.flat().join("\n");
+      expect(messages).toContain(
+        "Shared memory setup failed: memory health check failed",
       );
+      expect(messages).toContain("oma memory setup --start");
       const version = JSON.parse(
         fs.readFileSync(
           path.join(tmpDir, ".agents", "skills", "_version.json"),
           "utf8",
         ),
       );
-      expect(version.version).toBe("8.0.0");
-      expect(version.installedAt).toBe("2026-01-01T00:00:00.000Z");
+      expect(version.version).toBe(alreadyCurrent ? "8.0.0" : "8.1.0");
     },
   );
 
-  it("keeps an upgrade marked for reconcile when shared memory is unavailable", async () => {
+  it("completes and clears reconcile when shared memory setup fails", async () => {
     lockState.acquireLock.mockReturnValue({ ok: true, release: vi.fn() });
     memoryState.ensureAgentMemory.mockRejectedValueOnce(
       new Error("memory health check failed"),
     );
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await expect(update({ global: true, ci: true })).rejects.toThrow(
-      "memory health check failed",
-    );
+    await update({ global: true, ci: true });
 
-    expect(manifestState.setNeedsReconcile).toHaveBeenCalledWith(tmpDir, true);
-    expect(manifestState.setNeedsReconcile).not.toHaveBeenCalledWith(
-      tmpDir,
-      false,
+    expect(linkState.link).toHaveBeenCalled();
+    expect(manifestState.setNeedsReconcile).toHaveBeenCalledWith(tmpDir, false);
+    expect(output.mock.calls.flat().join("\n")).toContain(
+      "Shared memory setup failed: memory health check failed",
     );
   });
 
@@ -789,7 +787,7 @@ describe("update --global: _install.json lifecycle", () => {
     memoryState.ensureAgentMemory.mockRejectedValueOnce(
       new Error("memory health check failed"),
     );
-    vi.spyOn(console, "log").mockImplementation(() => {});
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
 
     try {
@@ -801,14 +799,17 @@ describe("update --global: _install.json lifecycle", () => {
       ]);
       expect(fs.readFileSync(mcp, "utf8")).toBe('{"user":true}');
       expect(fs.statSync(mcp).mtimeMs).toBe(oldTime.getTime());
-      await expect(update({ global: true, ci: true })).rejects.toThrow(
-        "memory health check failed",
-      );
+
+      await update({ global: true, ci: true });
+
       expect(fs.readFileSync(selectedSkill, "utf8")).toBe(
         "updated oma-backend skill",
       );
-      expect(actualManifest.getNeedsReconcile(tmpDir)).toBe(true);
-      expect(linkState.link).not.toHaveBeenCalled();
+      expect(actualManifest.getNeedsReconcile(tmpDir)).toBe(false);
+      expect(linkState.link).toHaveBeenCalledOnce();
+      expect(output.mock.calls.flat().join("\n")).toContain(
+        "Shared memory setup failed: memory health check failed",
+      );
 
       await update({ global: true, ci: true });
 
@@ -819,8 +820,8 @@ describe("update --global: _install.json lifecycle", () => {
         fs.existsSync(path.join(tmpDir, ".agents", "skills", "oma-video")),
       ).toBe(false);
       expect(memoryState.ensureAgentMemory).toHaveBeenCalledTimes(2);
-      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(3);
-      expect(linkState.link).toHaveBeenCalledOnce();
+      expect(tarballState.downloadAndExtract).toHaveBeenCalledTimes(2);
+      expect(linkState.link).toHaveBeenCalledTimes(2);
       expect(actualManifest.getNeedsReconcile(tmpDir)).toBe(false);
     } finally {
       cleanup();

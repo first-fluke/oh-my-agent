@@ -18,7 +18,7 @@ description: 라우팅, 모델 선택, 프로바이더, 업데이트, 텔레메�
 | 스킬 내용([스킬 프리셋](./glossary.md#skill-preset)) | 대화형으로 선택합니다. `--preset`을 주지 않은 무인 설정은 `all` | 프리셋은 스킬을 고릅니다. 공유 파일, 워크플로우와 에이전트 정의 전체, 훅, 프로바이더 설정은 런타임 설치에 그대로 포함되고, 이미 있는 다른 스킬은 유지됩니다. | `oma install --preset <name>`. [프리셋 한계](./installation.md#presets)를 참고하세요. |
 | 코드 인텔리전스([기능 프로바이더](./glossary.md#capability-provider)) | `serena` | 새로 설치하면 Serena 설치를 시도하고 MCP 설정을 연결합니다. | `providers.code_intelligence: gortex` 또는 `serena` |
 | 코드 검색 가드 | `block` | 코드 인텔리전스 프로바이더가 설정된 동안에는 PreToolUse 훅이 네이티브 `Grep`/`Glob`과 재귀 셸 검색(`rg`, `grep -r`, `find -name`)을 거부하고, 에이전트가 프로바이더의 도구를 쓰도록 안내합니다. 확인된 제외 대상 안에서만 이루어지는 검색과 프로젝트 밖 경로의 검색은 허용됩니다. 훅은 프로젝트 소스용 우회 방법을 안내하지 않습니다. | `providers.code_intelligence_guard: off` |
-| 시맨틱 메모리 | `agentmemory` | 설치와 업데이트 시 정상 동작하는 AgentMemory 엔드포인트를 재사용하거나 관리형 로컬 서비스를 설치하고 시작한 다음, 준비 상태를 확인한 뒤에 성공으로 처리합니다. 명시적으로 지정한 사용자 정의 엔드포인트는 교체하지 않고 확인만 합니다. | `providers.semantic_memory: honcho` 또는 `none`. `OMA_NO_AGENTMEMORY=1`이면 AgentMemory 설정을 건너뜁니다. |
+| 시맨틱 메모리 | `agentmemory` | 설치와 업데이트 시 정상 동작하는 AgentMemory 엔드포인트를 재사용하거나 관리형 로컬 서비스를 설치하고 시작합니다. AgentMemory 설치, 시작 또는 헬스 체크가 실패하면 `oma install`과 `oma update`는 경고를 표시하고 계속 완료됩니다. 복구하려면 `oma memory status`와 `oma memory setup --start`를 실행하세요. 명시적으로 지정한 사용자 정의 엔드포인트는 교체하지 않고 확인만 합니다. | `providers.semantic_memory: honcho` 또는 `none`. `OMA_NO_AGENTMEMORY=1`이면 AgentMemory 설정을 건너뜁니다. |
 | 웹 검색 | `native` | 별도 프로바이더를 선택하지 않으면 런타임의 네이티브 웹 채널을 사용합니다. | `providers.web` |
 | 문서 프로바이더 | `context7` | 스킬이 요청하면 Context7 프로바이더로 문서를 조회합니다. | `providers.docs` |
 | 텔레메트리 | 비활성화 | 링크할 때 OMA가 벤더 옵트아웃 설정을 작성합니다. | `telemetry: true` |

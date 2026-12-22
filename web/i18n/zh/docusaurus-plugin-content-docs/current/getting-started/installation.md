@@ -52,7 +52,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 6. 设置运行时集成层（针对检测到的供应商配置钩子、符号链接和设置）
 7. 配置代码智能和内存 MCP 服务器
 
-引导脚本会在可选依赖失败后继续，并报告后续命令。AgentMemory 是默认的语义记忆提供商：如果它的安装、启动或健康检查失败，`oma install` 和 `oma update` 会失败。选择 `providers.semantic_memory: none` 或 `honcho`，或设置 `OMA_NO_AGENTMEMORY=1`，会跳过 AgentMemory 的自动准备。安装器结束后运行 `oma doctor`。
+引导脚本会在可选依赖失败后继续，并报告后续命令。AgentMemory 是默认的语义记忆提供商。如果 AgentMemory 的安装、启动或健康检查失败，`oma install` 和 `oma update` 会发出警告但仍会完成；请运行 `oma memory status` 和 `oma memory setup --start` 进行修复。选择 `providers.semantic_memory: none` 或 `honcho`，或设置 `OMA_NO_AGENTMEMORY=1`，会跳过 AgentMemory 的自动准备。安装器结束后运行 `oma doctor`。
 
 ### 安装器默认还会做的事 {#what-the-installer-also-does-by-default}
 

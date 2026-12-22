@@ -198,10 +198,18 @@ export function shouldCopyProjectAsset(src: string): boolean {
 }
 
 async function refreshSharedMemory(root: string, ui: UpdateUI): Promise<void> {
-  const outcome = await prepareSharedMemory(root, (message) =>
-    ui.note(message, "Memory"),
-  );
-  if (outcome) ui.note(outcome, "Memory");
+  try {
+    const outcome = await prepareSharedMemory(root, (message) =>
+      ui.note(message, "Memory"),
+    );
+    if (outcome) ui.note(outcome, "Memory");
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    ui.note(
+      `Shared memory setup failed: ${reason}\nOMA continues without it; run \`oma memory status\` and \`oma memory setup --start\` to retry.`,
+      "Memory",
+    );
+  }
 }
 
 type OlderCliOutcome = "proceed" | "stop";

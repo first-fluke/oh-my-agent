@@ -52,7 +52,7 @@ Hai bootstrap script hoạt động giống nhau:
 6. Thiết lập lớp tích hợp runtime (hook, symlink, setting cho vendor được phát hiện)
 7. Cấu hình code-intelligence và memory MCP server
 
-Bootstrap vẫn tiếp tục sau lỗi dependency tùy chọn và báo các lệnh cần chạy tiếp. AgentMemory là semantic-memory provider mặc định: `oma install` và `oma update` sẽ thất bại nếu bước cài đặt, khởi động hoặc health check của nó thất bại. Chọn `providers.semantic_memory: none` hoặc `honcho`, hoặc đặt `OMA_NO_AGENTMEMORY=1`, sẽ bỏ qua bước chuẩn bị AgentMemory tự động. Sau khi installer hoàn tất, hãy chạy `oma doctor`.
+Bootstrap vẫn tiếp tục sau lỗi dependency tùy chọn và báo các lệnh cần chạy tiếp. AgentMemory là semantic-memory provider mặc định. Nếu cài đặt, khởi động hoặc health check của AgentMemory thất bại, `oma install` và `oma update` sẽ cảnh báo và vẫn hoàn tất; hãy chạy `oma memory status` và `oma memory setup --start` để sửa. Chọn `providers.semantic_memory: none` hoặc `honcho`, hoặc đặt `OMA_NO_AGENTMEMORY=1`, sẽ bỏ qua bước chuẩn bị AgentMemory tự động. Sau khi installer hoàn tất, hãy chạy `oma doctor`.
 
 ### Những việc installer cũng làm theo mặc định {#what-the-installer-also-does-by-default}
 

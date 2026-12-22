@@ -52,7 +52,7 @@ irm https://raw.githubusercontent.com/first-fluke/oh-my-agent/main/cli/install.p
 6. 런타임 통합 레이어를 설정합니다 (감지된 벤더용 훅, 심볼릭 링크, 설정)
 7. 코드 인텔리전스와 메모리 MCP 서버를 설정합니다
 
-선택적 의존성 설치가 실패해도 부트스트랩은 계속 진행하고 후속 명령을 보고합니다. AgentMemory는 기본 시맨틱 메모리 프로바이더이며, 설치, 시작 또는 헬스 체크가 실패하면 `oma install`과 `oma update`도 실패합니다. `providers.semantic_memory: none` 또는 `honcho`를 선택하거나 `OMA_NO_AGENTMEMORY=1`을 설정하면 AgentMemory 자동 준비를 건너뜁니다. 설치 프로그램이 끝나면 `oma doctor`를 실행하세요.
+선택적 의존성 설치가 실패해도 부트스트랩은 계속 진행하고 후속 명령을 보고합니다. AgentMemory는 기본 시맨틱 메모리 프로바이더입니다. AgentMemory 설치, 시작 또는 헬스 체크가 실패하면 `oma install`과 `oma update`는 경고를 표시하고 계속 완료됩니다. 복구하려면 `oma memory status`와 `oma memory setup --start`를 실행하세요. `providers.semantic_memory: none` 또는 `honcho`를 선택하거나 `OMA_NO_AGENTMEMORY=1`을 설정하면 AgentMemory 자동 준비를 건너뜁니다. 설치 프로그램이 끝나면 `oma doctor`를 실행하세요.
 
 ### 설치 프로그램이 기본으로 함께 하는 일 {#what-the-installer-also-does-by-default}
 
