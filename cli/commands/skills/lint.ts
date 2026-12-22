@@ -96,6 +96,16 @@ function topLevelHeadings(strippedBody: string): string[] {
   return headings;
 }
 
+function smellCollector(skill: string, smells: SkillLintSmell[]) {
+  return (
+    smell: string,
+    severity: SkillLintSmell["severity"],
+    detail: string,
+  ): void => {
+    smells.push({ skill, smell, severity, detail });
+  };
+}
+
 function lintGeneric(
   skill: string,
   skillDir: string,
@@ -104,63 +114,53 @@ function lintGeneric(
   stripped: string,
 ): SkillLintSmell[] {
   const smells: SkillLintSmell[] = [];
+  const add = smellCollector(skill, smells);
   const name = typeof frontmatter.name === "string" ? frontmatter.name : "";
   const description =
     typeof frontmatter.description === "string" ? frontmatter.description : "";
 
   if (name.trim().length === 0) {
-    smells.push({
-      skill,
-      smell: "missing-name",
-      severity: "fail",
-      detail: "frontmatter `name` is missing or empty",
-    });
+    add("missing-name", "fail", "frontmatter `name` is missing or empty");
   }
   if (description.trim().length === 0) {
-    smells.push({
-      skill,
-      smell: "missing-description",
-      severity: "fail",
-      detail:
-        "frontmatter `description` is missing or empty — routing depends on it",
-    });
+    add(
+      "missing-description",
+      "fail",
+      "frontmatter `description` is missing or empty — routing depends on it",
+    );
   } else if (description.trim().length < LINT_MIN_DESCRIPTION_CHARS) {
-    smells.push({
-      skill,
-      smell: "weak-description",
-      severity: "warn",
-      detail: `frontmatter \`description\` is ${description.trim().length} chars (< ${LINT_MIN_DESCRIPTION_CHARS}) — too thin to route on`,
-    });
+    add(
+      "weak-description",
+      "warn",
+      `frontmatter \`description\` is ${description.trim().length} chars (< ${LINT_MIN_DESCRIPTION_CHARS}) — too thin to route on`,
+    );
   }
 
   if (description.trim().length > LINT_DESCRIPTION_WARN_CHARS) {
-    smells.push({
-      skill,
-      smell: "verbose-description",
-      severity: "warn",
-      detail: `description is ${description.trim().length} chars; keep routing triggers and exclusions here, and move operation details to references`,
-    });
+    add(
+      "verbose-description",
+      "warn",
+      `description is ${description.trim().length} chars; keep routing triggers and exclusions here, and move operation details to references`,
+    );
   }
 
   const bodyLines = body.replace(/\n$/, "").split("\n").length;
   if (bodyLines > LINT_MAX_BODY_LINES) {
-    smells.push({
-      skill,
-      smell: "body-too-long",
-      severity: "warn",
-      detail: `SKILL.md body is ${bodyLines} lines (> ${LINT_MAX_BODY_LINES}) — move detail into \`resources/\` and keep navigation here`,
-    });
+    add(
+      "body-too-long",
+      "warn",
+      `SKILL.md body is ${bodyLines} lines (> ${LINT_MAX_BODY_LINES}) — move detail into \`resources/\` and keep navigation here`,
+    );
   }
 
   const placeholderSource = stripInlineCode(stripped);
   const placeholders = placeholderSource.match(/\{[A-Z][^{}\n]{2,60}\}/g);
   if (placeholders && placeholders.length > 0) {
-    smells.push({
-      skill,
-      smell: "template-placeholder",
-      severity: "warn",
-      detail: `leftover template placeholder(s): ${[...new Set(placeholders)].slice(0, 3).join(", ")}`,
-    });
+    add(
+      "template-placeholder",
+      "warn",
+      `leftover template placeholder(s): ${[...new Set(placeholders)].slice(0, 3).join(", ")}`,
+    );
   }
 
   const seen = new Set<string>();
@@ -170,12 +170,11 @@ function lintGeneric(
     seen.add(ref);
     if (ref.includes("*") || ref.includes("{")) continue;
     if (!existsSync(join(skillDir, ref))) {
-      smells.push({
-        skill,
-        smell: "broken-reference",
-        severity: "fail",
-        detail: `references \`${ref}\` but the file does not exist`,
-      });
+      add(
+        "broken-reference",
+        "fail",
+        `references \`${ref}\` but the file does not exist`,
+      );
     }
   }
   return smells;
@@ -183,37 +182,34 @@ function lintGeneric(
 
 function lintSslLite(skill: string, stripped: string): SkillLintSmell[] {
   const smells: SkillLintSmell[] = [];
+  const add = smellCollector(skill, smells);
   const headings = topLevelHeadings(stripped);
   const expected = SSL_LITE_SECTIONS.join(" → ");
   if (headings.join(" → ") !== expected) {
-    smells.push({
-      skill,
-      smell: "ssl-structure",
-      severity: "fail",
-      detail: `top-level sections are [${headings.join(", ")}]; SSL-lite requires exactly [${SSL_LITE_SECTIONS.join(", ")}]`,
-    });
+    add(
+      "ssl-structure",
+      "fail",
+      `top-level sections are [${headings.join(", ")}]; SSL-lite requires exactly [${SSL_LITE_SECTIONS.join(", ")}]`,
+    );
   }
 
   const canonicalCount = (
     stripped.match(/^### Canonical (command|workflow) path$/gm) ?? []
   ).length;
   if (canonicalCount !== 1) {
-    smells.push({
-      skill,
-      smell: "canonical-path",
-      severity: "fail",
-      detail: `found ${canonicalCount} canonical path sections; exactly one \`### Canonical command path\` or \`### Canonical workflow path\` is required`,
-    });
+    add(
+      "canonical-path",
+      "fail",
+      `found ${canonicalCount} canonical path sections; exactly one \`### Canonical command path\` or \`### Canonical workflow path\` is required`,
+    );
   }
 
   if (!/^### When NOT to use$/m.test(stripped)) {
-    smells.push({
-      skill,
-      smell: "missing-boundaries",
-      severity: "warn",
-      detail:
-        "no `### When NOT to use` section — boundary-less skills hijack routing",
-    });
+    add(
+      "missing-boundaries",
+      "warn",
+      "no `### When NOT to use` section — boundary-less skills hijack routing",
+    );
   }
 
   // SkillLens failure-mechanism encoding: the section must exist and carry
@@ -226,36 +222,29 @@ function lintSslLite(skill: string, stripped: string): SkillLintSmell[] {
     (line) => /^\|/.test(line) && !/^\|[\s\-|]+\|$/.test(line),
   );
   if (!failureSection || (bulletRows.length < 1 && tableRows.length < 2)) {
-    smells.push({
-      skill,
-      smell: "empty-failure-recovery",
-      severity: "warn",
-      detail:
-        "`### Failure and recovery` is missing or has no failure rows — encode why the agent fails here, with an executable remedy",
-    });
+    add(
+      "empty-failure-recovery",
+      "warn",
+      "`### Failure and recovery` is missing or has no failure rows — encode why the agent fails here, with an executable remedy",
+    );
   }
   return smells;
 }
 
-function reportForPathFailure(
+/** Report for a path that holds no skill to lint. */
+function reportWithoutSkill(
   skillsDir: string,
-  smell: string,
-  detail: string,
+  smells: SkillLintSmell[] = [],
 ): SkillLintReport {
-  return {
-    skillsDir,
-    skillCount: 0,
-    sslLiteCount: 0,
-    smells: [
-      {
-        skill: basename(skillsDir) || "unknown",
-        smell,
-        severity: "fail",
-        detail,
-      },
-    ],
-    cleanCount: 0,
-  };
+  return { skillsDir, skillCount: 0, sslLiteCount: 0, smells, cleanCount: 0 };
+}
+
+function isKind(path: string, kind: "isFile" | "isDirectory"): boolean {
+  try {
+    return statSync(path)[kind]();
+  } catch {
+    return false;
+  }
 }
 
 function hasMalformedFrontmatter(raw: string): boolean {
@@ -295,68 +284,36 @@ function lintSkillPathInternal(
   skillDir: string,
   options: InternalLintSkillPathOptions,
 ): SkillLintReport {
-  let directoryIsValid = false;
-  try {
-    directoryIsValid = statSync(skillDir).isDirectory();
-  } catch {
-    // A selected path must fail closed; workspace enumeration skips bad entries.
-  }
-  if (!directoryIsValid) {
-    return options.failClosed
-      ? reportForPathFailure(
-          skillDir,
-          "invalid-directory",
-          `skill directory does not exist or is not a directory: ${skillDir}`,
-        )
-      : {
-          skillsDir: skillDir,
-          skillCount: 0,
-          sslLiteCount: 0,
-          smells: [],
-          cleanCount: 0,
-        };
-  }
-
+  // A selected path must fail closed; workspace enumeration skips bad entries.
+  const unusable = (smell: string, detail: string): SkillLintReport => {
+    const smells: SkillLintSmell[] = [];
+    if (options.failClosed)
+      smellCollector(basename(skillDir) || "unknown", smells)(
+        smell,
+        "fail",
+        detail,
+      );
+    return reportWithoutSkill(skillDir, smells);
+  };
+  if (!isKind(skillDir, "isDirectory"))
+    return unusable(
+      "invalid-directory",
+      `skill directory does not exist or is not a directory: ${skillDir}`,
+    );
   const skillMdPath = join(skillDir, "SKILL.md");
-  let skillFileIsValid = false;
-  try {
-    skillFileIsValid = statSync(skillMdPath).isFile();
-  } catch {
-    // Handled below so explicitly selected paths produce a finding.
-  }
-  if (!skillFileIsValid) {
-    return options.failClosed
-      ? reportForPathFailure(
-          skillDir,
-          "missing-skill-file",
-          `SKILL.md is missing or is not a file in ${skillDir}`,
-        )
-      : {
-          skillsDir: skillDir,
-          skillCount: 0,
-          sslLiteCount: 0,
-          smells: [],
-          cleanCount: 0,
-        };
-  }
-
+  if (!isKind(skillMdPath, "isFile"))
+    return unusable(
+      "missing-skill-file",
+      `SKILL.md is missing or is not a file in ${skillDir}`,
+    );
   let raw: string;
   try {
     raw = readFileSync(skillMdPath, "utf-8");
   } catch {
-    return options.failClosed
-      ? reportForPathFailure(
-          skillDir,
-          "unreadable-skill-file",
-          `unable to read SKILL.md at ${skillMdPath}`,
-        )
-      : {
-          skillsDir: skillDir,
-          skillCount: 0,
-          sslLiteCount: 0,
-          smells: [],
-          cleanCount: 0,
-        };
+    return unusable(
+      "unreadable-skill-file",
+      `unable to read SKILL.md at ${skillMdPath}`,
+    );
   }
 
   const pathName = basename(resolve(skillDir)) || "unknown";
@@ -369,13 +326,7 @@ function lintSkillPathInternal(
     raw.includes("<!-- oma:generated -->") &&
     !requiresSslLite({ declaredName, exposedNames })
   ) {
-    return {
-      skillsDir: skillDir,
-      skillCount: 0,
-      sslLiteCount: 0,
-      smells: [],
-      cleanCount: 0,
-    };
+    return reportWithoutSkill(skillDir);
   }
 
   const skill = options.exposedNames?.[0] ?? pathName;
@@ -387,12 +338,11 @@ function lintSkillPathInternal(
   const smells = lintGeneric(skill, skillDir, frontmatter, body, stripped);
 
   if (hasMalformedFrontmatter(raw)) {
-    smells.push({
-      skill,
-      smell: "malformed-frontmatter",
-      severity: "fail",
-      detail: "SKILL.md must start with a valid YAML frontmatter mapping",
-    });
+    smellCollector(skill, smells)(
+      "malformed-frontmatter",
+      "fail",
+      "SKILL.md must start with a valid YAML frontmatter mapping",
+    );
   }
   if (requiresStructure) smells.push(...lintSslLite(skill, stripped));
 
@@ -434,17 +384,12 @@ export function lintSkills(
     });
   }
 
-  let entries: string[] = [];
-  if (existsSync(skillsDir)) {
-    entries = readdirSync(skillsDir).filter((name) => {
-      if (name.startsWith("_")) return false;
-      try {
-        return statSync(join(skillsDir, name)).isDirectory();
-      } catch {
-        return false;
-      }
-    });
-  }
+  const entries = existsSync(skillsDir)
+    ? readdirSync(skillsDir).filter(
+        (name) =>
+          !name.startsWith("_") && isKind(join(skillsDir, name), "isDirectory"),
+      )
+    : [];
 
   for (const name of entries) {
     const skillDir = join(skillsDir, name);
