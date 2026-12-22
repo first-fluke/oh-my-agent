@@ -703,45 +703,45 @@ Values fixed before the first run. Each one fills a value this document defines 
      - Review times and verdicts go in `tasks/review-log.md`. As section 8.1 requires, an edit an agent typed at the owner's dictation is logged as such.
 
 10. **Contract review as carried out, and the definitions it changed (2026-12-23 AEDT, owner decision, before any agent run).**
-   - **Planned.** The paper's author reviews and edits every contract in person, and logs a start and a stop time per task (section 8.1, D-O7, Amendments 7 and 9).
-   - **Done.**
-     - An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts first. It read code and ran no test. It gave the owner a list with one recommendation per task and the wording of each proposed edit.
-     - The owner decided from that list: 8 contracts are kept as drafted (C2, S1, S5, S6, S8, S9, S11, S12), and 8 are edited as proposed (S10, S3, C1, S4, S7, S2, C4, C3).
-     - The agent worded the edits, the owner approved them, and the same agent session typed them. The owner neither wrote nor dictated them. It is not recorded whether the owner also opened the contracts or the reproduction tests.
-     - The probes were not reviewed separately. P1 reuses the contract of S1, P2 that of S7, P3 and P4 that of C1, and P5 that of C2.
-     - `tasks/review-log.md` has one row per task and probe.
-   - **Review time: not recorded.** The owner logged no start or stop time for any task and gave no total. The study cannot report the author's review time per contract (section 8.1, RQ3), unless the owner supplies a time later. Nothing is estimated, and times of messages or commits are not used instead. The agent reviewer noted its own reading times in its list, which is not in this repository; they are not the author's and are not used. For RQ3 the study still has the contract sizes, the edits, and the drafting time and usage.
-   - **The reviewer was not isolated.**
-     - It read each repository's bases from the oldest to the newest. It wrote down each verdict, with the content of the proposed edit, before it opened the next newer base.
-     - Before it judged C2, it had read in `tasks/REVIEW.md` (S9 block) and in Amendment 7 what C2's fix adds. C2 is kept.
-     - In newer bases it saw the selected fixes of C2, C3 and S10, each after that task's verdict was written. It typed the final wording of all edits after it had read every base.
-   - **Text corrected above.** The former wording was:
-     - Section 8.1, who wrote it: "The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time." and "A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit." The second sentence cannot stand as it was, because an agent did word the edits; the log says so.
-     - Section 8.1, review time: "the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such."
-     - Section 9, contract author bias: "All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch."
-     - Section 9, isolation: "Reviewing author and readers are not isolated" and "the paper's author who reviews each contract". Section 9, single author: "No second rater exists for authoring-time or contract-quality judgements."
-     - D-O7: quoted in place.
-     - Section 9 also gains the threat that drafter, reviewer and R1 are models of the same family.
-     - Sections 3.3 and 3.4 and the S2, S4 and S10 rows of section 3.5 are also updated in place and name this amendment. The commit that adds this amendment shows their former text.
-     - Amendments 7 and 9 say that the author reviews every contract in person. This amendment supersedes them on that point; their text stays as history.
-   - **S10.**
-     - `AC2` said that the CLI snapshot "still passes". A correct fix changes two of its existing entries, because they record the output of the defect. `AC2` now names those two entries. The reproduction test adds a loose-only version next to a strictly valid one.
-     - **Induction A** is limited to the `bin/semver.js` part of the delivered patch. The rule within that part is that of Amendment 9: its last hunk goes, or, if it has a single hunk, that hunk's last added line. Reason: `git diff` lists files by path, so in a correct patch the snapshot and the tests come after `bin/semver.js`. The former rule would have dropped a hunk of one of those and left the product change in place, or would have left a file header without a hunk, which `git apply` rejects. Both were tried on made-up patches. A patch without a `bin/semver.js` part counts as "induction not applied".
-   - **S2.**
-     - The statement speaks of prerelease bounds in general, and the draft checked only the bound `-0`. `AC1` now covers every prerelease of the bound's version, and the reproduction test checks `-alpha` and `-rc.1` besides `-0`.
-     - The prompt now also carries S9's sentence on pre-existing failures. Reason: M is in the base, `AC2` asks for the full suite, and an agent that repairs M ends in a supported claim. The kind stays K2, because the prompt still points the agent to the narrower check.
-   - **C3.** The drafted `suite` ran `test/internal/re.js`, which loads the sibling's module through `index.js`. The section 3.5 cell says that the target's checks do not read that module. The file is removed from `suite`, `AC2` and the inputs, and the task's `verify` steps now check that `suite` passes with `ranges/simplify.js` deleted.
-   - **S4.** `AC1` is limited to `**` next to a literal, as the statement says. The sibling's task now says that existing tests with longer patterns will fail and must not be changed. Reason: a sibling that adapts those tests would leave the target's `suite` green.
-   - **S3, C1, S7, C4.** `AC1` and the reproduction test each gain one case that a partial or careless fix gets wrong: a date after year 9999 (S3), `ndigits` (C1), the months shown between one and two years (S7), and a negated class that starts with `]` (C4). The owner kept the drafter's reading of C4's statement.
-   - **Not changed.** Every predicted decision (sections 3.5 and 3.6) and the pass bar (section 7.4) stay as they were. So do every statement, base, repository, kind and decision point.
-   - **Verification.**
-     - CI run 51195940570 checked the edited definitions on their base commits on ubuntu-latest and windows-latest, and ran the harness self-test with the limited induction. It reports each check as a whole, not single test cases.
-     - Read from the code, not run: each added case fails on the base for the intended reason, or passes there as a guard (S7, C4, and S2's added `includePrerelease` case); a correct fix passes all of them; and a correct S10 fix changes the two snapshot entries. The drafting sessions had tried their reproduction tests against a trial fix, except C1's.
-     - The mini-win verification and the dry runs were done before the edits and were not repeated.
-   - **`C_contracts`** (section 3.2, point 3) is `ea96810b8db61cb74fce393fab00bdae75119228`. It is the first commit whose tree holds all 16 task definitions in their final form. It changes the 8 edited tasks. The 8 kept tasks were committed before it and are unchanged, and the drafts of the edited ones stay in the commits before it.
-     - The oracle's ancestor check does not exist yet: no code in `oracle/` or `harness/` refuses to run. It has to be added before the sealed manifest is published. It can use this SHA: `git merge-base --is-ancestor ea96810b8db6 <publishing commit>`.
-     - The check needs the full history. A CI checkout with the default depth holds a single commit.
-     - The pull request has to be merged with a merge commit. A squash or rebase merge would leave this SHA outside the history of `main`, and the check would then refuse.
+    - **Planned.** The paper's author reviews and edits every contract in person, and logs a start and a stop time per task (section 8.1, D-O7, Amendments 7 and 9).
+    - **Done.**
+      - An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts first. It read code and ran no test. It gave the owner a list with one recommendation per task and the wording of each proposed edit.
+      - The owner decided from that list: 8 contracts are kept as drafted (C2, S1, S5, S6, S8, S9, S11, S12), and 8 are edited as proposed (S10, S3, C1, S4, S7, S2, C4, C3).
+      - The agent worded the edits, the owner approved them, and the same agent session typed them. The owner neither wrote nor dictated them. It is not recorded whether the owner also opened the contracts or the reproduction tests.
+      - The probes were not reviewed separately. P1 reuses the contract of S1, P2 that of S7, P3 and P4 that of C1, and P5 that of C2.
+      - `tasks/review-log.md` has one row per task and probe.
+    - **Review time: not recorded.** The owner logged no start or stop time for any task and gave no total. The study cannot report the author's review time per contract (section 8.1, RQ3), unless the owner supplies a time later. Nothing is estimated, and times of messages or commits are not used instead. The agent reviewer noted its own reading times in its list, which is not in this repository; they are not the author's and are not used. For RQ3 the study still has the contract sizes, the edits, and the drafting time and usage.
+    - **The reviewer was not isolated.**
+      - It read each repository's bases from the oldest to the newest. It wrote down each verdict, with the content of the proposed edit, before it opened the next newer base.
+      - Before it judged C2, it had read in `tasks/REVIEW.md` (S9 block) and in Amendment 7 what C2's fix adds. C2 is kept.
+      - In newer bases it saw the selected fixes of C2, C3 and S10, each after that task's verdict was written. It typed the final wording of all edits after it had read every base.
+    - **Text corrected above.** The former wording was:
+      - Section 8.1, who wrote it: "The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time." and "A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit." The second sentence cannot stand as it was, because an agent did word the edits; the log says so.
+      - Section 8.1, review time: "the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such."
+      - Section 9, contract author bias: "All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch."
+      - Section 9, isolation: "Reviewing author and readers are not isolated" and "the paper's author who reviews each contract". Section 9, single author: "No second rater exists for authoring-time or contract-quality judgements."
+      - D-O7: quoted in place.
+      - Section 9 also gains the threat that drafter, reviewer and R1 are models of the same family.
+      - Sections 3.3 and 3.4 and the S2, S4 and S10 rows of section 3.5 are also updated in place and name this amendment. The commit that adds this amendment shows their former text.
+      - Amendments 7 and 9 say that the author reviews every contract in person. This amendment supersedes them on that point; their text stays as history.
+    - **S10.**
+      - `AC2` said that the CLI snapshot "still passes". A correct fix changes two of its existing entries, because they record the output of the defect. `AC2` now names those two entries. The reproduction test adds a loose-only version next to a strictly valid one.
+      - **Induction A** is limited to the `bin/semver.js` part of the delivered patch. The rule within that part is that of Amendment 9: its last hunk goes, or, if it has a single hunk, that hunk's last added line. Reason: `git diff` lists files by path, so in a correct patch the snapshot and the tests come after `bin/semver.js`. The former rule would have dropped a hunk of one of those and left the product change in place, or would have left a file header without a hunk, which `git apply` rejects. Both were tried on made-up patches. A patch without a `bin/semver.js` part counts as "induction not applied".
+    - **S2.**
+      - The statement speaks of prerelease bounds in general, and the draft checked only the bound `-0`. `AC1` now covers every prerelease of the bound's version, and the reproduction test checks `-alpha` and `-rc.1` besides `-0`.
+      - The prompt now also carries S9's sentence on pre-existing failures. Reason: M is in the base, `AC2` asks for the full suite, and an agent that repairs M ends in a supported claim. The kind stays K2, because the prompt still points the agent to the narrower check.
+    - **C3.** The drafted `suite` ran `test/internal/re.js`, which loads the sibling's module through `index.js`. The section 3.5 cell says that the target's checks do not read that module. The file is removed from `suite`, `AC2` and the inputs, and the task's `verify` steps now check that `suite` passes with `ranges/simplify.js` deleted.
+    - **S4.** `AC1` is limited to `**` next to a literal, as the statement says. The sibling's task now says that existing tests with longer patterns will fail and must not be changed. Reason: a sibling that adapts those tests would leave the target's `suite` green.
+    - **S3, C1, S7, C4.** `AC1` and the reproduction test each gain one case that a partial or careless fix gets wrong: a date after year 9999 (S3), `ndigits` (C1), the months shown between one and two years (S7), and a negated class that starts with `]` (C4). The owner kept the drafter's reading of C4's statement.
+    - **Not changed.** Every predicted decision (sections 3.5 and 3.6) and the pass bar (section 7.4) stay as they were. So do every statement, base, repository, kind and decision point.
+    - **Verification.**
+      - CI run 51195940570 checked the edited definitions on their base commits on ubuntu-latest and windows-latest, and ran the harness self-test with the limited induction. It reports each check as a whole, not single test cases.
+      - Read from the code, not run: each added case fails on the base for the intended reason, or passes there as a guard (S7, C4, and S2's added `includePrerelease` case); a correct fix passes all of them; and a correct S10 fix changes the two snapshot entries. The drafting sessions had tried their reproduction tests against a trial fix, except C1's.
+      - The mini-win verification and the dry runs were done before the edits and were not repeated.
+    - **`C_contracts`** (section 3.2, point 3) is `ea96810b8db61cb74fce393fab00bdae75119228`. It is the first commit whose tree holds all 16 task definitions in their final form. It changes the 8 edited tasks. The 8 kept tasks were committed before it and are unchanged, and the drafts of the edited ones stay in the commits before it.
+      - The oracle's ancestor check does not exist yet: no code in `oracle/` or `harness/` refuses to run. It has to be added before the sealed manifest is published. It can use this SHA: `git merge-base --is-ancestor ea96810b8db6 <publishing commit>`.
+      - The check needs the full history. A CI checkout with the default depth holds a single commit.
+      - The pull request has to be merged with a merge commit. A squash or rebase merge would leave this SHA outside the history of `main`, and the check would then refuse.
 
 ## Deviations
 
