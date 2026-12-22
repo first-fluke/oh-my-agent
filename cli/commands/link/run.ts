@@ -329,11 +329,10 @@ export function link(opts: LinkOptions = {}): LinkResult {
   // alongside the extension vendors and ahead of the hook-vendor pipeline.
   const zcodeConfigured = configuredVendors.includes("zcode");
 
-  if (
-    hookVendors.length === 0 &&
-    extensionVendors.length === 0 &&
-    !zcodeConfigured
-  ) {
+  // Return only for an empty selection, which means "write nothing here". A
+  // selection without a hook vendor still needs AGENTS.md, `.gitignore` and the
+  // commit hook below.
+  if (configuredVendors.length === 0) {
     if (!quiet) {
       console.log(`${pc.yellow("⚠")} No vendors to link.`);
     }
@@ -353,7 +352,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
   const docExtensionVendor = EXTENSION_VENDORS.find(
     (v) => extensionVendors.includes(v) && vendorDocFile(v) === "AGENTS.md",
   );
-  let extensionMergedDocs = false;
   if (piConfigured) {
     record(
       join(
@@ -379,16 +377,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
     if (!dryRun) {
       installPiExtension(root, nativeRoot);
       installPiPromptTemplates(root, nativeRoot);
-    }
-    if (hookVendors.length === 0) {
-      record(
-        join(nativeRoot, "AGENTS.md"),
-        "write",
-        "mergeRulesIndexForVendor (pi)",
-      );
-      extensionMergedDocs = dryRun
-        ? false
-        : mergeRulesIndexForVendor(nativeRoot, "pi", docVendors, root);
     }
     if (!quiet && !dryRun) {
       console.log(`${pc.green("✓")} pi (.pi/extensions/oma/, .pi/prompts/)`);
@@ -447,28 +435,6 @@ export function link(opts: LinkOptions = {}): LinkResult {
     }
   }
 
-  // Kilo reads AGENTS.md but has no hook vendor to merge it on a kilo-only
-  // link; pi already merged it above when configured.
-  if (
-    docExtensionVendor !== undefined &&
-    docExtensionVendor !== "pi" &&
-    hookVendors.length === 0
-  ) {
-    record(
-      join(nativeRoot, "AGENTS.md"),
-      "write",
-      `mergeRulesIndexForVendor (${docExtensionVendor})`,
-    );
-    extensionMergedDocs = dryRun
-      ? false
-      : mergeRulesIndexForVendor(
-          nativeRoot,
-          docExtensionVendor,
-          docVendors,
-          root,
-        );
-  }
-
   // Install workflow-only vendor: zcode. Runs regardless of whether any
   // hook/extension vendors are configured, since zcode has no hook bridge.
   if (zcodeConfigured) {
@@ -485,20 +451,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
     }
   }
 
-  if (hookVendors.length === 0) {
-    // Only extension / workflow-only vendors were configured; their
-    // bridge / prompts / commands are installed above.
-    syncBrowsers();
-    syncProviders();
-    syncVendorUpdates();
-    syncLimits();
-    if (dryRun && !quiet) {
-      renderLinkPlan(plan, root);
-    }
-    return { ...empty, mergedDocs: extensionMergedDocs ? ["AGENTS.md"] : [] };
-  }
-
-  if (!quiet && !dryRun) {
+  if (hookVendors.length > 0 && !quiet && !dryRun) {
     console.log(
       `${pc.blue("●")} Linking vendors: ${hookVendors.map((v) => pc.cyan(v)).join(", ")}`,
     );
@@ -522,13 +475,15 @@ export function link(opts: LinkOptions = {}): LinkResult {
   // Each vendor's output dirs are declared in its variant JSON (hookDir,
   // settingsFile), not derivable from the vendor name — record the scope rather
   // than fabricate per-vendor paths the preview cannot verify.
-  record(
-    nativeRoot,
-    "write",
-    `installVendorAdaptations ×${hookVendors.length}`,
-  );
-  if (!dryRun) {
-    installVendorAdaptations(root, nativeRoot, hookVendors);
+  if (hookVendors.length > 0) {
+    record(
+      nativeRoot,
+      "write",
+      `installVendorAdaptations ×${hookVendors.length}`,
+    );
+    if (!dryRun) {
+      installVendorAdaptations(root, nativeRoot, hookVendors);
+    }
   }
 
   // Codex runs a hook only once its declaration hash is trusted. Link records
@@ -625,10 +580,13 @@ export function link(opts: LinkOptions = {}): LinkResult {
   //    already in oma-config (consent recorded by `oma install`).
   if (refreshSymlinks) {
     // An explicit vendor filter scopes refreshes, not the separate dangling
-    // wrapper cleanup above. Unfiltered runs retain legacy folder discovery.
+    // wrapper cleanup above. Unfiltered runs retain legacy folder discovery,
+    // except without a hook vendor: a `.claude/skills` in an OpenCode-only
+    // project is the user's, not a folder an earlier link filled.
+    const discoverFolders =
+      opts.vendorFilter === undefined && hookVendors.length > 0;
     const cliTools = detectExistingCliSymlinkDirs(root).filter(
-      (cli) =>
-        opts.vendorFilter === undefined || configuredVendors.includes(cli),
+      (cli) => discoverFolders || configuredVendors.includes(cli),
     );
     if (cliTools.length > 0) {
       const skillNames = getInstalledSkillNames(root);
@@ -737,10 +695,11 @@ export function link(opts: LinkOptions = {}): LinkResult {
     if (mergedDocs.length > 0) {
       parts.push(`${pc.green("✓")} docs: ${mergedDocs.join(", ")}`);
     }
+    // Extension and workflow-only vendors printed their own line above.
+    parts.push(
+      `\n${pc.green("✓")} Linked ${configuredVendors.length} vendor(s).`,
+    );
     console.log(parts.join("\n"));
-
-    const total = hookVendors.length + (agyInstalled ? 1 : 0);
-    console.log(`\n${pc.green("✓")} Linked ${total} vendor(s).`);
   }
 
   return {
