@@ -11,7 +11,7 @@ summaries to spot which persona is churning.
 <!-- unstars-end -->
 
 <!-- current-start -->
-## Current (1527)
+## Current (1535)
 
 - @05hhh35 — 2026-03-07
 - @0617Allience — 2026-05-23
@@ -163,6 +163,7 @@ summaries to spot which persona is churning.
 - @becomemasterg — 2026-05-17
 - @behanw — 2026-05-11
 - @belaytzev — 2026-05-13
+- @benjaminkitt — 2026-12-21
 - @benkmoore — 2026-04-12
 - @bermanboris — 2026-04-11
 - @beyondnk — 2026-02-26
@@ -363,6 +364,7 @@ summaries to spot which persona is churning.
 - @eb19-art — 2026-11-06
 - @Echogithu — 2026-07-30
 - @edcet — 2026-04-05
+- @edgar-accredify — 2026-12-21
 - @edgebyte-ai — 2026-04-26
 - @edward-rxc — 2026-07-02
 - @edwardssg69-max — 2026-09-29
@@ -512,6 +514,7 @@ summaries to spot which persona is churning.
 - @gugahoi — 2026-03-20
 - @GuiMedeirox — 2026-05-02
 - @guimerlin — 2026-07-13
+- @GullCoast — 2026-12-21
 - @gurps — 2026-11-06
 - @gushuaialan1 — 2026-05-19
 - @gusinistro — 2026-12-06
@@ -896,6 +899,7 @@ summaries to spot which persona is churning.
 - @lululabs-dev — 2026-11-12
 - @luluthehungrycat — 2026-06-03
 - @LunaticChanel — 2026-05-21
+- @luoarchi — 2026-12-21
 - @Luxthelee — 2026-03-17
 - @lvt-yousiang — 2026-05-15
 - @lvwvm — 2026-08-10
@@ -1299,8 +1303,10 @@ summaries to spot which persona is churning.
 - @stigsb — 2026-03-18
 - @stochastic-sisyphus — 2026-07-04
 - @stomx — 2026-03-26
+- @StormiFrog — 2026-12-22
 - @strauss-vasconcelos — 2026-03-22
 - @stribus — 2026-02-12
+- @styayur — 2026-12-21
 - @suetin — 2026-05-24
 - @suhyoung89pro — 2026-05-21
 - @sumhwang-onepredict — 2026-04-22
@@ -1424,6 +1430,7 @@ summaries to spot which persona is churning.
 - @waterhumanB — 2026-03-20
 - @wayzha — 2026-11-30
 - @WBmaker2 — 2026-11-06
+- @weblove-be — 2026-12-21
 - @website0207 — 2026-07-13
 - @weirongf — 2026-09-15
 - @WeiYiAcc — 2026-04-20
@@ -1470,6 +1477,7 @@ summaries to spot which persona is churning.
 - @xiaobin — 2026-04-17
 - @Xiaobin0860 — 2026-05-14
 - @xiaomabenteng2015 — 2026-03-12
+- @Xieansecn — 2026-12-21
 - @xieyicn — 2026-04-13
 - @Xing2000-1 — 2026-03-31
 - @xinghunzi — 2026-06-14
