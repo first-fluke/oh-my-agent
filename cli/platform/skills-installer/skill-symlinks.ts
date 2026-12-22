@@ -5,102 +5,21 @@ import { CLI_SKILLS_DIR, INSTALLED_SKILLS_DIR } from "../../constants/index.js";
 import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
 import type { CliTool } from "../../types/index.js";
 import { createLink } from "../fs-link.js";
-import { safeGetInstallMode } from "../install-context.js";
 import { readManagedSkills } from "../managed-skill-ownership.js";
+import { resolveEffectiveSkill } from "../skill-overlays.js";
+import { canProjectSource } from "./persistent-source.js";
 import {
-  resolveEffectiveSkill,
-  SKILL_OVERLAYS_DIR,
-} from "../skill-overlays.js";
-import { canProjectSource, inside } from "./persistent-source.js";
-import {
+  canLinkSkills,
   getVendorDisplayPath,
-  resolveCliSkillsDir,
-  vendorRequiresHomeConsent,
+  vendorSkillsDir,
 } from "./vendor-dirs.js";
+import { readDir, VendorLinks } from "./vendor-links.js";
 
 /**
- * Remove OMA's symlinks in `linkRootDir` whose target no longer exists (e.g.
- * legacy skill names left behind after a rename, or skills removed from SSOT).
- * OMA links point into this install's `.agents/`, or into `~/.agents/` when
- * they predate OMA_HOME; a broken link to anywhere else is the user's (an
- * unmounted disk, a checkout they moved) and stays. Best-effort: fs errors
- * abort silently.
+ * Link `skillNames` into each vendor's skill folder and remove oma's links
+ * that are no longer wanted: dead ones, or all of them for a vendor that reads
+ * `.agents/skills` itself. Everything else in the folder is the user's.
  */
-function pruneDanglingSymlinks(
-  installRoot: string,
-  linkRootDir: string,
-): string[] {
-  const agentsRoots = [installRoot, homedir()].map((root) =>
-    resolve(root, ".agents"),
-  );
-  const removed: string[] = [];
-  try {
-    for (const entry of fs.readdirSync(linkRootDir, { withFileTypes: true })) {
-      if (!entry.isSymbolicLink()) continue;
-      const link = join(linkRootDir, entry.name);
-      const target = resolve(linkRootDir, fs.readlinkSync(link));
-      if (fs.existsSync(link) || !agentsRoots.some((r) => inside(r, target)))
-        continue;
-      fs.unlinkSync(link);
-      removed.push(entry.name);
-    }
-  } catch {
-    // Missing dir or unreadable entry — nothing to prune
-  }
-  return removed;
-}
-
-/** Vendors with native `.agents/skills` discovery retire only OMA's old projections. */
-function pruneNativeVendorSkillSymlinks(
-  installRoot: string,
-  linkRootDir: string,
-): string[] {
-  if (!fs.existsSync(linkRootDir)) return [];
-  // Do not traverse a user-owned symlink for the entire skills directory.
-  try {
-    if (!fs.lstatSync(linkRootDir).isDirectory()) return [];
-  } catch {
-    return [];
-  }
-  const managedNames = readManagedSkills(installRoot);
-  const removed: string[] = [];
-  for (const entry of fs.readdirSync(linkRootDir, { withFileTypes: true })) {
-    if (!entry.isSymbolicLink()) continue;
-    if (!entry.name.startsWith("oma-") && !managedNames.has(entry.name))
-      continue;
-    const link = join(linkRootDir, entry.name);
-    const target = resolve(linkRootDir, fs.readlinkSync(link));
-    const base = resolve(installRoot, INSTALLED_SKILLS_DIR, entry.name);
-    const versions = resolve(
-      installRoot,
-      SKILL_OVERLAYS_DIR,
-      entry.name,
-      "versions",
-    );
-    const overlayVersion = relative(versions, target);
-    let sharedDiscoveryLink = false;
-    if (
-      safeGetInstallMode() === "global" &&
-      target === resolve(homedir(), INSTALLED_SKILLS_DIR, entry.name)
-    ) {
-      try {
-        sharedDiscoveryLink = fs.realpathSync(target) === fs.realpathSync(base);
-      } catch {
-        // Missing shared discovery does not establish ownership.
-      }
-    }
-    if (
-      target !== base &&
-      !sharedDiscoveryLink &&
-      !/^[a-f0-9]{16}$/.test(overlayVersion)
-    )
-      continue;
-    fs.unlinkSync(link);
-    removed.push(entry.name);
-  }
-  return removed;
-}
-
 export function createVendorSymlinks(
   installRoot: string,
   cliTools: CliTool[],
@@ -109,134 +28,60 @@ export function createVendorSymlinks(
   const created: string[] = [];
   const skipped: string[] = [];
   const removed: string[] = [];
+  const links = new VendorLinks(installRoot);
   const ssotSkillsDir = resolve(installRoot, INSTALLED_SKILLS_DIR);
 
-  let ssotExists = true;
-  try {
-    fs.realpathSync(ssotSkillsDir);
-  } catch {
-    ssotExists = false;
-  }
-
   for (const cli of cliTools) {
-    const skillsDir = getVendorDisplayPath(cli);
-    const linkRootDir = resolveCliSkillsDir(installRoot, cli);
-
+    const label = getVendorDisplayPath(cli);
+    const dir = vendorSkillsDir(cli, installRoot);
+    const native = getVendorCapabilities(cli)?.skills.native === true;
     if (
-      !canProjectSource(
-        installRoot,
-        linkRootDir,
+      !canLinkSkills(installRoot, cli, [
         ssotSkillsDir,
-        vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
-      ) ||
-      skillNames.some(
-        (name) =>
-          !canProjectSource(
-            installRoot,
-            linkRootDir,
-            join(ssotSkillsDir, name),
-            vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
-          ),
-      )
+        ...skillNames.map((name) => join(ssotSkillsDir, name)),
+      ])
     ) {
-      skipped.push(`${skillsDir} (transient source; global links preserved)`);
+      skipped.push(`${label} (transient source; global links preserved)`);
       continue;
     }
 
-    if (getVendorCapabilities(cli)?.skills.native) {
-      removed.push(
-        ...pruneNativeVendorSkillSymlinks(installRoot, linkRootDir).map(
-          (name) => `${skillsDir}/${name}`,
-        ),
-      );
+    const managed = native ? readManagedSkills(installRoot) : new Set<string>();
+    for (const { name } of readDir(dir).filter((e) => e.isSymbolicLink())) {
+      const entry = links.entry(join(dir, name));
+      const retired = native && (name.startsWith("oma-") || managed.has(name));
+      if (!entry || (entry.live && !retired)) continue;
+      links.remove(join(dir, name));
+      removed.push(`${label}/${name}`);
+    }
+    if (native) {
       skipped.push(
         ...skillNames.map(
-          (name) => `${skillsDir}/${name} (native .agents/skills discovery)`,
+          (name) => `${label}/${name} (native .agents/skills discovery)`,
         ),
       );
       continue;
     }
+    if (!fs.existsSync(ssotSkillsDir)) continue;
 
-    if (!ssotExists) continue;
-
-    if (!fs.existsSync(linkRootDir)) {
-      fs.mkdirSync(linkRootDir, { recursive: true });
-    }
-
-    removed.push(
-      ...pruneDanglingSymlinks(installRoot, linkRootDir).map(
-        (name) => `${skillsDir}/${name}`,
-      ),
-    );
-
-    for (const skillName of skillNames) {
-      const managedSource = join(ssotSkillsDir, skillName);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of skillNames) {
+      const managedSource = join(ssotSkillsDir, name);
       // A project-owned overlay must never be projected into a HOME-scoped
       // vendor directory, where it could change another project's runtime.
-      const source = isProjectLocalSkillPath(linkRootDir, installRoot)
-        ? resolveEffectiveSkill(installRoot, skillName).directory
+      const source = isProjectLocalSkillPath(dir, installRoot)
+        ? resolveEffectiveSkill(installRoot, name).directory
         : managedSource;
-      const link = join(linkRootDir, skillName);
-      if (
-        !canProjectSource(
-          installRoot,
-          linkRootDir,
-          source,
-          vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global",
-        )
-      ) {
-        skipped.push(`${skillsDir}/${skillName} (transient source)`);
-        continue;
-      }
-
-      if (!fs.existsSync(managedSource)) {
-        skipped.push(`${skillsDir}/${skillName} (source missing)`);
-        continue;
-      }
-
-      try {
-        const stat = fs.lstatSync(link);
-        if (stat.isSymbolicLink()) {
-          const existing = resolve(dirname(link), fs.readlinkSync(link));
-          if (existing === resolve(source)) {
-            skipped.push(`${skillsDir}/${skillName} (already linked)`);
-            continue;
-          }
-          fs.unlinkSync(link);
-        } else {
-          skipped.push(`${skillsDir}/${skillName} (real dir exists)`);
-          continue;
-        }
-      } catch {
-        // link missing
-      }
-
-      const relativePath = relative(linkRootDir, source);
-      try {
-        // Effective overlays are project-owned siblings of the immutable
-        // managed source. Keep the containment guard while accepting both.
-        createLink(relativePath, link, "dir", join(installRoot, ".agents"));
-      } catch (err) {
-        if (
-          err instanceof Error &&
-          err.message.startsWith("createLink: target")
-        ) {
-          skipped.push(`${skillsDir}/${skillName} (source escapes SSOT base)`);
-          continue;
-        }
-        throw err;
-      }
-      created.push(`${skillsDir}/${skillName}`);
+      const reason = !canLinkSkills(installRoot, cli, [source])
+        ? "transient source"
+        : !fs.existsSync(managedSource)
+          ? "source missing"
+          : links.place(join(dir, name), source, "dir");
+      if (reason) skipped.push(`${label}/${name} (${reason})`);
+      else created.push(`${label}/${name}`);
     }
   }
-
   return { created, skipped, removed };
 }
-
-/**
- * @deprecated Use createVendorSymlinks. Removed in a future release.
- */
-export const createCliSymlinks = createVendorSymlinks;
 
 function sameSkillTree(left: string, right: string): boolean {
   const leftStat = fs.lstatSync(left);
@@ -348,7 +193,7 @@ export function getInstalledSkillNames(installRoot: string): string[] {
 export function detectExistingCliSymlinkDirs(installRoot: string): CliTool[] {
   const tools: CliTool[] = [];
   for (const cli of Object.keys(CLI_SKILLS_DIR) as CliTool[]) {
-    if (fs.existsSync(resolveCliSkillsDir(installRoot, cli))) {
+    if (fs.existsSync(vendorSkillsDir(cli, installRoot))) {
       tools.push(cli);
     }
   }
@@ -361,10 +206,7 @@ export function refreshSkillOverlayVendorLinks(
   skillName: string,
 ): { created: string[]; skipped: string[]; removed: string[] } {
   const tools = detectExistingCliSymlinkDirs(installRoot).filter((tool) =>
-    isProjectLocalSkillPath(
-      resolveCliSkillsDir(installRoot, tool),
-      installRoot,
-    ),
+    isProjectLocalSkillPath(vendorSkillsDir(tool, installRoot), installRoot),
   );
   if (tools.length === 0) return { created: [], skipped: [], removed: [] };
   return createVendorSymlinks(installRoot, tools, [skillName]);
@@ -385,7 +227,7 @@ export function assertSkillOverlayVendorLinks(
       "[oma skill opt] cannot apply overlay: Qwen reads .agents/skills directly and does not consume skill overlays",
     );
   for (const tool of detectExistingCliSymlinkDirs(installRoot)) {
-    const root = resolveCliSkillsDir(installRoot, tool);
+    const root = vendorSkillsDir(tool, installRoot);
     if (!isProjectLocalSkillPath(root, installRoot)) continue;
     const link = join(root, skillName);
     if (fs.existsSync(link) && !fs.lstatSync(link).isSymbolicLink())

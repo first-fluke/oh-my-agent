@@ -10,7 +10,6 @@ export {
   applyCursorMcpSymlink,
 } from "./skills-installer/cursor-mcp.js";
 export {
-  createCliSymlinks,
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
   detectExistingCliSymlinkDirs,
@@ -42,6 +41,7 @@ export {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
   installCopilotWorkflowPrompts,
+  installPiPromptTemplates,
   installZcodeWorkflowCommands,
 } from "./skills-installer/workflow-links.js";
 

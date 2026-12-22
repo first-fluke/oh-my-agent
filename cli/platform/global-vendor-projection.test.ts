@@ -26,13 +26,15 @@ import {
   registerOpencodePlugin,
 } from "./opencode-plugin-composer.js";
 import { installPiExtension } from "./pi-extension-composer.js";
-import { installPiPromptTemplates } from "./pi-prompts.js";
 import {
   applyCursorRules,
   generateClaudeRules,
   mergeRulesIndexForVendor,
 } from "./rules.js";
-import { installZcodeWorkflowCommands } from "./skills-installer/workflow-links.js";
+import {
+  installPiPromptTemplates,
+  installZcodeWorkflowCommands,
+} from "./skills-installer/workflow-links.js";
 
 // Generated commands/text join with "/"; compare separator-agnostically.
 const slash = (path: string): string => path.replace(/\\/g, "/");

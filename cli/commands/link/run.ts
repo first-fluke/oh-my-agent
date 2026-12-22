@@ -28,7 +28,6 @@ import {
   registerOpencodePlugin,
 } from "../../platform/opencode-plugin-composer.js";
 import { installPiExtension } from "../../platform/pi-extension-composer.js";
-import { installPiPromptTemplates } from "../../platform/pi-prompts.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
 import {
   mergeRulesIndexForVendor,
@@ -45,6 +44,7 @@ import {
   detectExistingCliSymlinkDirs,
   getInstalledSkillNames,
   getInstalledWorkflowNames,
+  installPiPromptTemplates,
   installZcodeWorkflowCommands,
   isExtensionVendor,
   isHookVendor,

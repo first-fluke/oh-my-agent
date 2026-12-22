@@ -7,6 +7,7 @@ import {
 } from "../../constants/index.js";
 import type { CliTool, CliVendor, VendorType } from "../../types/index.js";
 import { safeGetInstallMode } from "../install-context.js";
+import { canProjectSource } from "./persistent-source.js";
 
 /**
  * Vendors with a hook bridge (settings, prompt hooks, agent variants) — exactly
@@ -42,9 +43,6 @@ export function isExtensionVendor(v: string): boolean {
  * under the actual `homedir()`. Otherwise uses
  * `spec.projectPath`. Vendors with `requiresHomeConsent` always resolve under
  * the user's HOME regardless of mode (matches hermes legacy semantics).
- *
- * This is the canonical mode-aware resolver. `resolveCliSkillsDir` is a
- * compat shim retained for callers that pass `targetDir` explicitly.
  */
 export function vendorSkillsDir(cli: CliTool, installRoot: string): string {
   const spec = CLI_SKILLS_DIR[cli];
@@ -58,22 +56,6 @@ export function vendorSkillsDir(cli: CliTool, installRoot: string): string {
   }
 
   return join(installRoot, spec.projectPath);
-}
-
-/**
- * Resolve the absolute directory where vendor skill symlinks should live.
- *
- * Project-base vendors live under `targetDir`; vendors that require home
- * consent (e.g. hermes) live under the user's HOME directory. This is the
- * only path that produces HOME paths and is the trust boundary for HOME
- * writes.
- *
- * @deprecated Use `vendorSkillsDir(cli, installRoot)` directly. This shim is
- * retained for callers that pass `installRoot` explicitly and will be removed
- * once all call sites are migrated.
- */
-export function resolveCliSkillsDir(installRoot: string, cli: CliTool): string {
-  return vendorSkillsDir(cli, installRoot);
 }
 
 /**
@@ -93,4 +75,21 @@ export function vendorRequiresHomeConsent(cli: CliTool): boolean {
 export function getVendorDisplayPath(cli: CliTool): string {
   const spec = CLI_SKILLS_DIR[cli];
   return spec.requiresHomeConsent ? `~/${spec.homePath}` : spec.projectPath;
+}
+
+/**
+ * Whether links to `sources` may be written into a vendor's skill folder: a
+ * folder in HOME must not point at a temp directory or a linked worktree.
+ */
+export function canLinkSkills(
+  installRoot: string,
+  cli: CliTool,
+  sources: readonly string[],
+): boolean {
+  const dir = vendorSkillsDir(cli, installRoot);
+  const global =
+    vendorRequiresHomeConsent(cli) || safeGetInstallMode() === "global";
+  return sources.every((source) =>
+    canProjectSource(installRoot, dir, source, global),
+  );
 }

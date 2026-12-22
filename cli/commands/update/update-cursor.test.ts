@@ -213,7 +213,6 @@ vi.mock("../../platform/skills-installer.js", () => ({
     skipped: [],
     removed: [],
   })),
-  createCliSymlinks: vi.fn(() => ({ created: [], skipped: [], removed: [] })),
   applyCursorMcpConfig: vi.fn(),
   readVendorsFromConfig: vi.fn(() => configuredVendorsForTest),
   isHookVendor: vi.fn((v: string) =>

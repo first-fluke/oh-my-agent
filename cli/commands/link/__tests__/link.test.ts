@@ -46,10 +46,6 @@ vi.mock("../../../platform/pi-extension-composer.js", () => ({
   installPiExtension: vi.fn(),
 }));
 
-vi.mock("../../../platform/pi-prompts.js", () => ({
-  installPiPromptTemplates: vi.fn(() => []),
-}));
-
 vi.mock("../../../platform/skills-installer.js", () => ({
   createVendorSymlinks: vi.fn(() => ({
     created: [],
@@ -58,12 +54,12 @@ vi.mock("../../../platform/skills-installer.js", () => ({
   })),
   createVendorWorkflowSymlinks: vi.fn(() => ({ created: [], skipped: [] })),
   createGlobalSkillDiscoveryLinks: vi.fn(() => []),
-  createCliSymlinks: vi.fn(() => ({ created: [], skipped: [], removed: [] })),
   detectExistingCliSymlinkDirs: vi.fn(() => []),
   applyCursorMcpConfig: vi.fn(),
   getInstalledSkillNames: vi.fn(() => []),
   getInstalledWorkflowNames: vi.fn(() => []),
   installCopilotWorkflowPrompts: vi.fn(),
+  installPiPromptTemplates: vi.fn(() => []),
   isHookVendor: vi.fn((v: string) =>
     ["claude", "codex", "cursor", "qwen"].includes(v),
   ),
@@ -172,7 +168,6 @@ import {
   setInstallContext,
 } from "../../../platform/install-context.js";
 import * as piExtension from "../../../platform/pi-extension-composer.js";
-import * as piPrompts from "../../../platform/pi-prompts.js";
 import * as rules from "../../../platform/rules.js";
 import * as skills from "../../../platform/skills-installer.js";
 import * as vendorAdapter from "../../../platform/vendor-adapter.js";
@@ -311,7 +306,7 @@ describe("link kernel", () => {
         expect.stringContaining("oma-link-test-"),
         expect.stringContaining("oma-link-test-"),
       );
-      expect(piPrompts.installPiPromptTemplates).toHaveBeenCalledWith(
+      expect(skills.installPiPromptTemplates).toHaveBeenCalledWith(
         expect.stringContaining("oma-link-test-"),
         expect.stringContaining("oma-link-test-"),
       );
@@ -1040,7 +1035,7 @@ describe("link kernel", () => {
       expect(rules.applyCursorRules).not.toHaveBeenCalled();
       expect(rules.mergeRulesIndexForVendor).not.toHaveBeenCalled();
       expect(piExtension.installPiExtension).not.toHaveBeenCalled();
-      expect(piPrompts.installPiPromptTemplates).not.toHaveBeenCalled();
+      expect(skills.installPiPromptTemplates).not.toHaveBeenCalled();
       expect(antigravity.installAntigravityHud).not.toHaveBeenCalled();
       expect(safeWrite.safeWriteJson).not.toHaveBeenCalled();
     });

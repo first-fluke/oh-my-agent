@@ -27,7 +27,7 @@ import {
   installPiExtension,
   PI_EXTENSION_DIR,
 } from "../platform/pi-extension-composer.js";
-import { installPiPromptTemplates } from "../platform/pi-prompts.js";
+import { installPiPromptTemplates } from "../platform/skills-installer/workflow-links.js";
 
 const REPO_ROOT = join(__dirname, "../..");
 

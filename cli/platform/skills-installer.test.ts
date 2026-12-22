@@ -2,7 +2,6 @@ import * as fs from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  createCliSymlinks,
   createVendorSymlinks,
   installAgents,
   installClaudeSkills,
@@ -476,7 +475,7 @@ describe("skills.ts - repository metadata", () => {
   });
 });
 
-describe("createCliSymlinks", () => {
+describe("createVendorSymlinks", () => {
   const mockTargetDir = "/projects/test-project";
   const ssotSkillsDir = resolve(mockTargetDir, ".agents/skills");
 
@@ -504,7 +503,7 @@ describe("createCliSymlinks", () => {
       true,
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-frontend"],
@@ -530,7 +529,7 @@ describe("createCliSymlinks", () => {
       },
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-missing"],
@@ -560,7 +559,7 @@ describe("createCliSymlinks", () => {
       relTarget,
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-frontend"],
@@ -586,7 +585,7 @@ describe("createCliSymlinks", () => {
       "/some/old/path",
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-frontend"],
@@ -605,7 +604,7 @@ describe("createCliSymlinks", () => {
       isSymbolicLink: () => false,
     });
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-frontend"],
@@ -623,7 +622,7 @@ describe("createCliSymlinks", () => {
       true,
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude", "copilot"],
       ["oma-frontend"],
@@ -641,7 +640,7 @@ describe("createCliSymlinks", () => {
       true,
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["hermes"],
       ["oma-frontend"],
@@ -668,7 +667,7 @@ describe("createCliSymlinks", () => {
       },
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude"],
       ["oma-frontend"],
@@ -685,7 +684,7 @@ describe("createCliSymlinks", () => {
       true,
     );
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["claude", "hermes"],
       ["oma-frontend"],
@@ -716,7 +715,7 @@ describe("createCliSymlinks", () => {
       isSymbolicLink: () => false,
     });
 
-    const result = createCliSymlinks(
+    const result = createVendorSymlinks(
       mockTargetDir,
       ["hermes"],
       ["oma-frontend"],
@@ -729,7 +728,7 @@ describe("createCliSymlinks", () => {
   });
 });
 
-describe("createVendorSymlinks", () => {
+describe("createVendorSymlinks for a host with native discovery", () => {
   const mockTargetDir = "/projects/test-project";
 
   beforeEach(() => {
@@ -755,20 +754,6 @@ describe("createVendorSymlinks", () => {
     );
 
     const result = createVendorSymlinks(mockTargetDir, ["qwen"], ["oma-test"]);
-
-    expect(fs.symlinkSync).not.toHaveBeenCalled();
-    expect(result.created).toHaveLength(0);
-    expect(result.skipped).toContain(
-      ".qwen/skills/oma-test (native .agents/skills discovery)",
-    );
-  });
-
-  it("createCliSymlinks alias still works", () => {
-    (fs.existsSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      true,
-    );
-
-    const result = createCliSymlinks(mockTargetDir, ["qwen"], ["oma-test"]);
 
     expect(fs.symlinkSync).not.toHaveBeenCalled();
     expect(result.created).toHaveLength(0);
