@@ -10,12 +10,6 @@ import { resolveProjectRoot } from "../../utils/fs-utils.js";
 import { collectVerifyReport, isValidAgent, VALID_AGENTS } from "./report.js";
 import type { VerifySelection } from "./run-selection.js";
 import {
-  DEFAULT_MAX_FALSE_FIRE_PCT,
-  DEFAULT_MAX_MISSED_FIRE_PCT,
-  runVerifyTriggers,
-} from "./triggers-command.js";
-import { renderTriggersReport } from "./triggers-ui.js";
-import {
   printVerifyError,
   renderJudgeVerification,
   renderVerifyReport,
@@ -54,39 +48,6 @@ export async function verify(
   process.exit(report.summary.failed > 0 ? 1 : 0);
 }
 
-export interface VerifyTriggersOptions {
-  json?: boolean;
-  output?: string;
-  corpus?: string;
-  maxFalseFire?: string;
-  maxMissedFire?: string;
-}
-
-export async function verifyTriggers(
-  options: VerifyTriggersOptions,
-): Promise<void> {
-  const jsonMode = resolveJsonMode(options);
-  const maxFalseFire = options.maxFalseFire
-    ? Number(options.maxFalseFire)
-    : DEFAULT_MAX_FALSE_FIRE_PCT;
-  const maxMissedFire = options.maxMissedFire
-    ? Number(options.maxMissedFire)
-    : DEFAULT_MAX_MISSED_FIRE_PCT;
-
-  const { report, thresholds, passed } = await runVerifyTriggers({
-    corpusPath: options.corpus,
-    maxFalseFire,
-    maxMissedFire,
-  });
-
-  if (jsonMode) {
-    console.log(JSON.stringify({ ok: passed, thresholds, report }, null, 2));
-  } else {
-    renderTriggersReport(report, thresholds, passed);
-  }
-  process.exit(passed ? 0 : 1);
-}
-
 export interface VerifyJudgeOptions {
   json?: boolean;
   output?: string;
@@ -114,13 +75,11 @@ export async function verifyJudge(options: VerifyJudgeOptions): Promise<void> {
 }
 
 /**
- * `verify` is a parent command with three faces:
+ * `verify` is a parent command with two faces:
  *   - `oma verify agent <agent-type>` verifies a subagent's output against
  *     acceptance checks.
  *   - `oma verify judge` checks that the `/oma-mode` judge report is bound to
  *     an independent qa-reviewer run.
- *   - `oma verify triggers` measures the keyword detector's trigger accuracy
- *     against a labeled prompt corpus.
  * The old short form `oma verify <agent-type>` was removed when command paths
  * were standardized: the canonical surface (utils/command-surface.ts) rejects
  * it before Commander parses, and the error names `oma verify agent
@@ -130,7 +89,7 @@ export function registerVerify(program: Command): void {
   const verifyCmd = program
     .command("verify")
     .description(
-      "Verify subagent output (backend/frontend/mobile/qa/debug/pm), the /oma-mode judge run, or keyword-detector trigger accuracy",
+      "Verify subagent output (backend/frontend/mobile/qa/debug/pm) or the /oma-mode judge run",
     );
 
   addOutputOptions(
@@ -187,30 +146,6 @@ export function registerVerify(program: Command): void {
     runAction(
       async (options) => {
         await verifyJudge(options);
-      },
-      { supportsJsonOutput: true },
-    ),
-  );
-
-  addOutputOptions(
-    verifyCmd
-      .command("triggers")
-      .description(
-        "Measure keyword-detector trigger accuracy against a labeled prompt corpus",
-      )
-      .option("--corpus <path>", "Override the trigger corpus JSON path")
-      .option(
-        "--max-false-fire <pct>",
-        `Fail if false-fire rate exceeds this percent (default ${DEFAULT_MAX_FALSE_FIRE_PCT})`,
-      )
-      .option(
-        "--max-missed-fire <pct>",
-        `Fail if missed-fire rate exceeds this percent (default ${DEFAULT_MAX_MISSED_FIRE_PCT})`,
-      ),
-  ).action(
-    runAction(
-      async (options) => {
-        await verifyTriggers(options);
       },
       { supportsJsonOutput: true },
     ),

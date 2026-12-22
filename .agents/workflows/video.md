@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 
 - Follow `.agents/skills/_shared/core/execution-policy.md` for authorization, clarification, verification, and completion. Execute required steps on the selected path in dependency order; apply documented branch and skip conditions.
-- **Key-optional by default (oma-backend core rule 11).** The baseline path uses **zero external API keys**: the agent writes the script, oma-voice does TTS, oma-image does visuals, captions are key-free, HyperFrames composites. Every paid upgrade (Pexels stock, Pixelle AIGC) sits behind a key-free fallback and is **off by default**. Never disable the fallback to force a real call, and never silently drop a requested real path.
+- **Key-optional by default (oma-backend core rule 11).** The baseline path uses **zero external API keys**: the agent writes the script, oma-voice does TTS, oma-image does visuals, captions are key-free, HyperFrames composites. Every paid upgrade (Pexels stock) sits behind a key-free fallback and is **off by default**. Never disable the fallback to force a real call, and never silently drop a requested real path.
 - **Determinism boundary = `render-spec.json` + asset files (+ seed + embedded Pretendard).** "Reproducible from script/assets, not from brief." Never edit assets or render-spec by hand after generation; re-run the stage that produced them.
 - **Demo capture is human-supplied.** `--source web --url` gives URL context only; it neither opens nor records a browser. The human records the flow with Cap or another recorder, then supplies `--capture <path>`. Never automate login or capture credentials. Mask URL query tokens in logs and manifests.
 - **The `oma video` CLI owns the pipeline. This workflow owns the brief, the agent-authored script, the QA loop, and decision checkpoints.** Do NOT reimplement orchestration, provider selection, or rendering in the workflow.
@@ -32,7 +32,7 @@ Resolve the mode first — it determines aspect, source, visual track, and compo
 
 | mode | aspect | source | visual track (default → opt) | compositor | output |
 |------|:---:|------|------|------|------|
-| `shorts` | 9:16 | synthetic (topic → clip) | oma-image stills · Pexels (opt) · Pixelle AIGC (opt) | HyperFrames · MPT alt | `shorts-<slug>.mp4` |
+| `shorts` | 9:16 | synthetic (topic → clip) | oma-image stills · Pexels (opt) | HyperFrames · MPT alt | `shorts-<slug>.mp4` |
 | `explainer` | 16:9 / 9:16 | README · code · data | oma-slide frames + oma-image diagrams + code | HyperFrames (deterministic) | `explainer-<slug>.mp4` |
 | `demo` | 16:9 | Human recording via `--capture`; `--source web --url` adds URL context | raw footage (default) · HyperFrames intro · zoom · callouts (`--polish`) | HyperFrames polish | `demo-<slug>.mp4` |
 
@@ -50,12 +50,10 @@ For `demo`, resolve the recording path first. Use `--source file --capture <path
   | capability | real (key/resource) | key-free fallback | real path |
   |------|------|------|------|
   | stock video | Pexels (`PEXELS_API_KEY`) | static oma-image stills | wired |
-  | AIGC video | Pixelle-MCP + RunningHub (`RUNNINGHUB_API_KEY`) | oma-image stills | not wired: a selected scene gets a placeholder |
   | caption timing | voicebox-stt (MCP `voicebox_transcribe` → REST) or voicestudio-stt (`/v1/audio/transcriptions`) | estimate | wired; no local whisper.cpp hop |
   | music mixing | Strudel offline render (`oma video doctor --install-strudel`) | render without music | — |
   | premium TTS | (not needed — oma-voice is local) | — | — |
 
-- **Pixelle AIGC is a community MCP**: off by default, requires one-time explicit user consent plus a source review before connecting, and is always cost-gated on RunningHub credits.
 - **Asset-provider fallbacks are not failures.** A run may use key-free timing, visual, caption, or music paths and record `pathTaken: fallback` with a warning. An unavailable, failed, or invalid compositor remains an error.
 
 ---
@@ -70,8 +68,8 @@ For `demo`, resolve the recording path first. Use `--source file --capture <path
    ```bash
    oma video doctor --output json
    ```
-   This reports Node / Chromium / FFmpeg, the HyperFrames project, the embedded Pretendard font, Voicebox MCP (oma-voice), oma-image vendors, optional Pixelle-MCP, Cap, and MPT readiness. **Doctor does NOT auto-bootstrap** — plain `oma video doctor` only reports. If HyperFrames is not yet installed, run `oma video doctor --install` (one-time: deps + Chrome Headless Shell + Pretendard font fetch) — do not install during a run. MPT needs a one-time `oma video doctor --install-mpt` (clone + venv + deps).
-3. If doctor reports a hard blocker for the chosen mode (e.g. no compositor for `shorts`/`explainer`), report the remediation and stop. If only an optional provider is missing (Pexels, Pixelle, Cap), note it and continue on the fallback.
+   This reports Node / Chromium / FFmpeg, the HyperFrames project, the embedded Pretendard font, Voicebox MCP (oma-voice), oma-image vendors, optional Cap, and MPT readiness. **Doctor does NOT auto-bootstrap** — plain `oma video doctor` only reports. If HyperFrames is not yet installed, run `oma video doctor --install` (one-time: deps + Chrome Headless Shell + Pretendard font fetch) — do not install during a run. MPT needs a one-time `oma video doctor --install-mpt` (clone + venv + deps).
+3. If doctor reports a hard blocker for the chosen mode (e.g. no compositor for `shorts`/`explainer`), report the remediation and stop. If only an optional provider is missing (Pexels, Cap), note it and continue on the fallback.
 4. Record run start in the configured file-memory path: brief summary, requested mode, and doctor result.
 
 ---
@@ -105,7 +103,7 @@ The agent writes the script — this is the start of the determinism boundary. D
 5. Write the agent-authored script to a file and hand it to the CLI via `--script <path>` so it validates against the schema. **`--script` is mandatory for the agent-as-key path: without it the CLI builds its own skeleton script from the brief and your authored script is never used.** Use `--dry-run` for the first pass so the pipeline emits `script.json` + `render-spec.json` + `manifest.json` **without rendering**:
    ```bash
    oma video generate "<brief>" --mode <mode> --aspect <aspect> --locale <lang> \
-     --captions <tiktok|lower-third|none> --visual <auto|generate|stock|aigc|slide> \
+     --captions <tiktok|lower-third|none> --visual <auto|generate|stock|slide> \
      --voice <profile|none> --music <upbeat|calm|cinematic|lofi|piano|none> --duration <sec|auto> \
      --compositor <hyperframes|mpt> --seed <n> \
      --script <path-to-agent-authored-script.json> --dry-run --output json
@@ -134,7 +132,7 @@ oma video generate "<brief>" --mode <mode> [same flags as Step 3, incl. --script
 The three tracks (per `.agents/skills/oma-video/SKILL.md` and its execution protocol):
 
 - **Voice** (oma-voice / Voicebox MCP, or VoiceStudio per `voice.backend`) → a **single** `audio/narration-01.wav` (all scene lines joined into one track — not per-scene files) + `timing.json`. Timing source: `voicebox-stt` (MCP `voicebox_transcribe`, REST `/transcribe` fallback, on the generated wav) or `voicestudio-stt` (VoiceStudio `/v1/audio/transcriptions`) → `estimated` (the `tts-native` / `whisper-cpp` source values are reserved but deferred). **The default voice is `none` → a silent video with estimated timing; pass `--voice <profile>` for narration.** If oma-voice is down, the run falls back to silent + estimated timing and warns — it does not hard-fail.
-- **Visual** (per-scene, fallback chain `oma-image → pexels → pixelle`) → `visuals/scene-NN.*`. Default is key-free oma-image stills (aspect snapped to the nearest 16-multiple; HyperFrames crops to exact frame). `--visual stock` engages Pexels only when `PEXELS_API_KEY` is set; `--visual aigc` engages Pixelle only after consent + cost gate. Each scene that falls back is recorded with `pathTaken: fallback`.
+- **Visual** (per-scene, fallback chain `oma-image → pexels`) → `visuals/scene-NN.*`. Default is key-free oma-image stills (aspect snapped to the nearest 16-multiple; HyperFrames crops to exact frame). `--visual stock` engages Pexels only when `PEXELS_API_KEY` is set. Each scene that falls back is recorded with `pathTaken: fallback`.
 - **Caption** (key-free) → `captions.srt` / `.vtt`, aligned to `timing.json`, styled `tiktok` or `lower-third`, with platform safe-area presets. Non-source locales translate via oma-translation; if absent, captions keep the source locale and warn.
 
 Report which path each track took (real vs fallback) and surface any warnings.

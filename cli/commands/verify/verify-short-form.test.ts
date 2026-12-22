@@ -33,6 +33,5 @@ describe("oma verify short form", () => {
       "backend",
       "--json",
     ]);
-    expect(s.normalize(["verify", "triggers"])).toEqual(["verify", "triggers"]);
   });
 });

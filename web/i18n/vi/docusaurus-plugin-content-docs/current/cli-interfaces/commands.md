@@ -54,7 +54,7 @@ Dùng `--help` của từng nhóm hoặc `oma describe <path>` để xem cú ph�
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1029,7 +1029,6 @@ Xác minh đầu ra của subagent theo các tiêu chí mong đợi.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **Đối số của `verify agent`:**
@@ -1055,7 +1054,7 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 
 `verify judge` là cổng judge của `/oma-mode`. Lệnh chỉ đọc artifact và thoát với `0` khi báo cáo của judge được gắn với một biên nhận run `qa-reviewer` đã hoàn tất trong session `{sessionId}-judge` có fingerprint workspace vẫn khớp, hoặc khi file session ghi `judge-inline-fallback at iteration {N}`; ngược lại lệnh thoát với `1` kèm lý do. Các dòng `warning:` không chặn: một dòng báo judge dùng chung vendor và model với bên triển khai.
 
-`verify triggers` đo độ chính xác của keyword-detector trên một corpus prompt đã gán nhãn. Các ngưỡng phần trăm đóng vai trò gate. Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
+Đường dẫn đã đăng ký là `verify agent`; cách viết top-level cũ `oma verify <agent-type>` bị từ chối với `Unexpected argument`.
 
 **Kiểm tra chung (mọi loại agent):**
 - **Kiểm tra phạm vi**: Đọc phạm vi task trong `.agents/results/plan-{sessionId}.json`. So sánh các file thay đổi theo `git diff` với các mẫu phạm vi đã định nghĩa. Thất bại nếu có file bị sửa ngoài phạm vi được giao cho agent.
@@ -1558,7 +1557,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` nhận `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` và `--capture-stop duration:<seconds>|selector:<css>`. Demo dùng bản ghi do bạn cung cấp qua `--capture`; `--source file` là mặc định, còn `--source web --url <url>` chỉ thêm URL làm ngữ cảnh (CLI không mở hay ghi hình browser). `--polish` đưa capture qua composition `Demo`, nơi thông tin cá nhân được che; không có nó thì MP4 output là capture thô, chưa che. `--visual stock` và `--visual aigc` chọn provider Pexels và Pixelle khi key của chúng đã được đặt, còn visual dạng slide cần `visual.ref` trong script trỏ tới một thư mục deck có sẵn. `--output-dir` chọn run root, `--allow-external-output` cho phép path nằm ngoài `$PWD`, `--max-usd` đặt trần chi phí, `-y, --yes` bỏ qua bước xác nhận chi phí, `--seed` cố định input planning, `--timeout` giới hạn thời gian của mỗi lần gọi provider visual và music, `--script` inject một `script.json` do agent viết và `--no-brief-in-manifest` lưu hash của brief thay vì nội dung brief. `--dry-run` dừng sau bước planning. `--output text|json` điều khiển CLI envelope.
+`generate` nhận `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout` và `--capture-stop duration:<seconds>|selector:<css>`. Demo dùng bản ghi do bạn cung cấp qua `--capture`; `--source file` là mặc định, còn `--source web --url <url>` chỉ thêm URL làm ngữ cảnh (CLI không mở hay ghi hình browser). `--polish` đưa capture qua composition `Demo`, nơi thông tin cá nhân được che; không có nó thì MP4 output là capture thô, chưa che. `--visual stock` chọn provider Pexels khi key của nó đã được đặt, còn visual dạng slide cần `visual.ref` trong script trỏ tới một thư mục deck có sẵn. `--output-dir` chọn run root, `--allow-external-output` cho phép path nằm ngoài `$PWD`, `--max-usd` đặt trần chi phí, `-y, --yes` bỏ qua bước xác nhận chi phí, `--seed` cố định input planning, `--timeout` giới hạn thời gian của mỗi lần gọi provider visual và music, `--script` inject một `script.json` do agent viết và `--no-brief-in-manifest` lưu hash của brief thay vì nội dung brief. `--dry-run` dừng sau bước planning. `--output text|json` điều khiển CLI envelope.
 
 `doctor` kiểm tra toolchain HyperFrames/MPT đã cache và nhận `--install`, `--upgrade`, `--install-mpt` và `--install-strudel`. `provider list` báo availability và trạng thái key của provider. `compose` scaffold hoặc làm mới composition của run và báo authoring contract; `render` chạy lint, render và probe output. Thiếu compositor, composition hoặc dependency của toolchain đều là lỗi. Đường `OMA_VIDEO_MOCK=1` chỉ dành cho test là chế độ placeholder duy nhất; một lần chạy bình thường không bao giờ thay thế bằng MP4 là file text hay file rất nhỏ.
 

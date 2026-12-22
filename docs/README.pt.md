@@ -240,7 +240,7 @@ Um slash command inicia um workflow. Um pedido em linguagem natural não inicia,
 | `/video` | Transforma um briefing em um MP4 finalizado por um pipeline que funciona mesmo sem chaves |
 | `/work` | Workflow canônico de time multiagente: carrega ou cria um plano, roda especialistas em paralelo, verifica as tarefas e executa a revisão de QA (persistente) |
 
-`oma verify triggers` avalia a precisão da detecção com um corpus rotulado de 212 prompts em inglês e coreano. O CI falha se false-fire passar de 10% ou missed-fire passar de 20%. Na última medição, os valores foram **0% de missed-fire e 0% de false-fire**. Referência completa: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+Um teste avalia a precisão da detecção com um corpus rotulado de 212 prompts em inglês e coreano. O CI falha se false-fire passar de 10% ou missed-fire passar de 20%. Na última medição, os valores foram **0% de missed-fire e 0% de false-fire**. Referência completa: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

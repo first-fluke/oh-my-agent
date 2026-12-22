@@ -59,7 +59,7 @@ Scene/backdrop → Subject → Details → Constraints
 ## Don'ts
 
 - Don't write a brief with no mode and no topic — the agent will have to clarify.
-- Don't request stock/AIGC visuals (`--visual stock|aigc`) without the key — the chain silently falls back to oma-image stills (annotated in `warnings`), which may surprise you.
+- Don't request stock visuals (`--visual stock`) without the key — the chain silently falls back to oma-image stills (annotated in `warnings`), which may surprise you.
 - Don't exceed `max_duration_sec` (180) or `max_scenes` (40).
 - Don't put secrets in the brief unless `--no-brief-in-manifest` is set.
 

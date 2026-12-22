@@ -131,7 +131,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | Taal-tag voor vertelling/captions. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (key-vrije uitlijning). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. Selecteert de providervolgorde voor visuals; zie [Visualketen](#visual-chain). |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Selecteert de providervolgorde voor visuals; zie [Visualketen](#visual-chain). |
 | `--voice <profile>` | Stem voor vertelling, of `none` (de standaard; laat je deze weg, dan rendert de video zonder geluid met geschatte captiontiming). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` of `none`. |
 | `--compositor <c>` | `hyperframes` (standaard) \| `mpt`. |
@@ -163,7 +163,6 @@ Providerfasen lossen op naar een **echte branch** en, waar de fase dat ondersteu
 | script | door de agent geschreven `script.json`, doorgegeven met `--script <path>` (de `/video`-workflow schrijft die) | deterministisch skelet van drie scènes uit de tekst van de briefing |
 | voice | `oma-voice` (Voicebox of VoiceStudio, lokaal; gekozen via `voice.backend`) met `--voice <profile>` | stille video met geschatte timing (`--voice none`, de standaard) |
 | visual | standaard `oma-image`-stills; een `oma-slide`-frame voor een scène waarvan `visual.ref` een bestaande deckmap is; Pexels-stockclips met `--visual stock` wanneer `PEXELS_API_KEY` is ingesteld | placeholder-asset |
-| visual: `aigc` | gekozen met `--visual aigc` wanneer `RUNNINGHUB_API_KEY` is ingesteld; de live call is nog niet aangesloten, dus de provider schrijft nog steeds placeholders | placeholder-asset |
 | caption | `.srt` en `.vtt`, uitgelijnd op `timing.json`, in de taal van het script | hetzelfde; vertaling naar `--locale` is nog niet aangesloten |
 | music | Strudel-achtergrondmuziek na `oma video doctor --install-strudel` | geen muziektrack |
 | capture | een opname die je aanlevert met `--capture <file>` | geen: zonder `--capture` print de demomodus opname-instructies en sluit af met exitcode 3 |
@@ -175,14 +174,13 @@ Providerfasen lossen op naar een **echte branch** en, waar de fase dat ondersteu
 
 | `--visual` | Modus | Volgorde |
 |------------|-------|----------|
-| `auto` (standaard) | `shorts`, `demo` | `providers.visual.order` (standaard `oma-image`, `pexels`, `pixelle`) |
+| `auto` (standaard) | `shorts`, `demo` | `providers.visual.order` (standaard `oma-image`, `pexels`) |
 | `auto` (standaard) | `explainer` | `oma-slide`, `oma-image`, daarna `providers.visual.order` |
 | `generate` | elke | `oma-image` |
 | `slide` | elke | `oma-slide`, `oma-image` |
 | `stock` | elke | `pexels`, `oma-image` |
-| `aigc` | elke | `pixelle`, `oma-image` |
 
-- De keten gaat alleen verder voorbij een provider die niet beschikbaar is of een fout gooit. `oma-image` en `oma-slide` zijn altijd beschikbaar en schrijven een placeholder in plaats van een fout te gooien, waardoor niets na hen wordt bereikt. Met de standaardvolgorde neemt `oma-image` daarom elke scène voor zijn rekening: Pexels vereist `--visual stock` plus `PEXELS_API_KEY`, en Pixelle vereist `--visual aigc` plus `RUNNINGHUB_API_KEY`.
+- De keten gaat alleen verder voorbij een provider die niet beschikbaar is of een fout gooit. `oma-image` en `oma-slide` zijn altijd beschikbaar en schrijven een placeholder in plaats van een fout te gooien, waardoor niets na hen wordt bereikt. Met de standaardvolgorde neemt `oma-image` daarom elke scène voor zijn rekening: Pexels vereist `--visual stock` plus `PEXELS_API_KEY`.
 - `oma-slide` exporteert alleen een frame voor een scène waarvan `visual.ref` in `script.json` het pad van een bestaande deckmap is; het genereert geen deck. Het eerste geëxporteerde frame wordt de scène-visual, dus geef elke slidescène zijn eigen deck van één slide. Elke andere scène die het verwerkt krijgt een placeholder, waaronder elke explainerscène zonder deck onder `--visual auto`. Bouw eerst de decks met `oma-slide`, of geef `--visual generate` mee voor `oma-image`-stills.
 - Een placeholder wordt in `warnings` vastgelegd als fallbackpad voor die scène.
 
@@ -202,7 +200,7 @@ De zware toolchain (de `node_modules` van het beheerde HyperFrames-project, het 
 oma video doctor
 ```
 
-Hij rapporteert `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle` en `cap`, en geeft voor ontbrekende onderdelen de installatietip. Voer `oma video doctor --output json` uit voor de gezaghebbende lijst. De basis vereist Node.js 22+, de HyperFrames-toolchain met bijbehorende Chrome-browser, FFmpeg/FFprobe en `oma-image`. Voor een echte MP4 is ook geschreven HTML nodig.
+Hij rapporteert `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image` en `cap`, en geeft voor ontbrekende onderdelen de installatietip. Voer `oma video doctor --output json` uit voor de gezaghebbende lijst. De basis vereist Node.js 22+, de HyperFrames-toolchain met bijbehorende Chrome-browser, FFmpeg/FFprobe en `oma-image`. Voor een echte MP4 is ook geschreven HTML nodig.
 
 Gebruik de installvlaggen om de toolchain in te richten:
 

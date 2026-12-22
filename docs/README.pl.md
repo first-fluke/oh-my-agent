@@ -240,7 +240,7 @@ Workflow uruchamia slash command. Zwykła prośba go nie uruchamia, ale w środo
 | `/video` | Zamienia brief w gotowy plik MP4 przez pipeline działający także bez kluczy |
 | `/work` | Kanoniczny zespołowy workflow wieloagentowy: ładuje albo tworzy plan, uruchamia specjalistów równolegle, weryfikuje zadania i prowadzi przegląd QA (persystentny) |
 
-`oma verify triggers` ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promptów. CI kończy się niepowodzeniem powyżej 10% false fire lub 20% missed fire. Ostatni pomiar: **0% missed-fire, 0% false-fire**. Pełna dokumentacja: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+Test ocenia detektor na oznaczonym korpusie 212 angielskich i koreańskich promptów. CI kończy się niepowodzeniem powyżej 10% false fire lub 20% missed fire. Ostatni pomiar: **0% missed-fire, 0% false-fire**. Pełna dokumentacja: [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

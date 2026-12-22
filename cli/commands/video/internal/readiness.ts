@@ -155,17 +155,6 @@ export async function checkOmaImage(): Promise<ReadinessCheck> {
   }
 }
 
-/** Pixelle-MCP / RunningHub credentials (community MCP, off by default). */
-export function checkPixelle(): ReadinessCheck {
-  const enabled = Boolean(process.env.RUNNINGHUB_API_KEY);
-  return check(
-    "pixelle",
-    enabled,
-    enabled ? "RUNNINGHUB_API_KEY present" : "off by default",
-    "Optional: run `uvx pixelle@latest`, review the community MCP, then set RUNNINGHUB_API_KEY.",
-  );
-}
-
 /**
  * Always-latest Hyperframes toolchain cache (`~/.cache/oma-video/hyperframes/<ver>/`):
  * deps + Chrome Headless Shell. `oma video compose` refreshes it per run;
@@ -302,7 +291,6 @@ export async function runReadinessChecks(): Promise<ReadinessCheck[]> {
     voicebox,
     voicestudio,
     omaImage,
-    checkPixelle(),
     cap,
   ];
 }

@@ -17,7 +17,6 @@ describe("OMA_VIDEO_MOCK determinism", () => {
   beforeEach(() => {
     process.env.OMA_VIDEO_MOCK = "1";
     delete process.env.PEXELS_API_KEY;
-    delete process.env.RUNNINGHUB_API_KEY;
   });
 
   afterEach(() => {

@@ -131,7 +131,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | Sprach-Tag für Sprechertext und Captions. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (Ausrichtung ohne Schlüssel). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. Legt die Reihenfolge der Visual-Provider fest; siehe [Visual-Kette](#visual-chain). |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Legt die Reihenfolge der Visual-Provider fest; siehe [Visual-Kette](#visual-chain). |
 | `--voice <profile>` | Sprecherstimme oder `none` (Standard; ohne Angabe wird das Video still gerendert und die Caption-Zeit geschätzt). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` oder `none`. |
 | `--compositor <c>` | `hyperframes` (Standard) \| `mpt`. |
@@ -163,7 +163,6 @@ Provider-Stufen werden zu einem **echten Pfad** aufgelöst und, sofern die Stufe
 | script | vom Agenten erstelltes `script.json`, übergeben mit `--script <path>` (der Workflow `/video` schreibt es) | deterministisches Gerüst mit drei Szenen aus dem Briefing-Text |
 | voice | `oma-voice` (Voicebox oder VoiceStudio, lokal; Auswahl über `voice.backend`) mit `--voice <profile>` | stilles Video mit geschätztem Timing (`--voice none`, der Standard) |
 | visual | standardmäßig `oma-image`-Standbilder; ein `oma-slide`-Frame für eine Szene, deren `visual.ref` ein vorhandenes Deck-Verzeichnis ist; Pexels-Stockclips mit `--visual stock`, wenn `PEXELS_API_KEY` gesetzt ist | Platzhalter-Asset |
-| visual: `aigc` | mit `--visual aigc` ausgewählt, wenn `RUNNINGHUB_API_KEY` gesetzt ist; der Live-Aufruf ist noch nicht angebunden, daher schreibt der Provider weiterhin Platzhalter | Platzhalter-Asset |
 | caption | `.srt` und `.vtt`, ausgerichtet an `timing.json`, in der Sprache des Skripts | identisch; die Übersetzung nach `--locale` ist noch nicht angebunden |
 | music | Strudel-Musikbett nach `oma video doctor --install-strudel` | keine Musikspur |
 | capture | eine Aufnahme, die Sie mit `--capture <file>` bereitstellen | keiner: Ohne `--capture` gibt der Demo-Modus Aufnahmeanweisungen aus und beendet sich mit Exit-Code 3 |
@@ -175,14 +174,13 @@ Provider-Stufen werden zu einem **echten Pfad** aufgelöst und, sofern die Stufe
 
 | `--visual` | Modus | Reihenfolge |
 |------------|------|-------|
-| `auto` (Standard) | `shorts`, `demo` | `providers.visual.order` (Standard `oma-image`, `pexels`, `pixelle`) |
+| `auto` (Standard) | `shorts`, `demo` | `providers.visual.order` (Standard `oma-image`, `pexels`) |
 | `auto` (Standard) | `explainer` | `oma-slide`, `oma-image`, dann `providers.visual.order` |
 | `generate` | beliebig | `oma-image` |
 | `slide` | beliebig | `oma-slide`, `oma-image` |
 | `stock` | beliebig | `pexels`, `oma-image` |
-| `aigc` | beliebig | `pixelle`, `oma-image` |
 
-- Die Kette rückt nur über einen Provider hinaus weiter, der nicht verfügbar ist oder einen Fehler wirft. `oma-image` und `oma-slide` sind immer verfügbar und schreiben einen Platzhalter, statt einen Fehler zu werfen; was nach ihnen aufgeführt ist, wird also nie erreicht. Mit der Standardreihenfolge übernimmt `oma-image` daher jede Szene: Pexels braucht `--visual stock` plus `PEXELS_API_KEY`, und Pixelle braucht `--visual aigc` plus `RUNNINGHUB_API_KEY`.
+- Die Kette rückt nur über einen Provider hinaus weiter, der nicht verfügbar ist oder einen Fehler wirft. `oma-image` und `oma-slide` sind immer verfügbar und schreiben einen Platzhalter, statt einen Fehler zu werfen; was nach ihnen aufgeführt ist, wird also nie erreicht. Mit der Standardreihenfolge übernimmt `oma-image` daher jede Szene: Pexels braucht `--visual stock` plus `PEXELS_API_KEY`.
 - `oma-slide` exportiert nur für eine Szene einen Frame, deren `visual.ref` in `script.json` der Pfad eines vorhandenen Deck-Verzeichnisses ist; ein Deck erzeugt es nicht. Der erste exportierte Frame wird zum Visual der Szene; geben Sie daher jeder Slide-Szene ein eigenes Deck mit einer einzelnen Folie. Jede andere Szene, die es übernimmt, bekommt einen Platzhalter, also auch jede Explainer-Szene ohne Deck unter `--visual auto`. Erstellen Sie die Decks zuerst mit `oma-slide`, oder übergeben Sie `--visual generate` für `oma-image`-Standbilder.
 - Ein Platzhalter wird in `warnings` als Fallback-Pfad für diese Szene vermerkt.
 
@@ -202,7 +200,7 @@ Die umfangreiche Toolchain (das `node_modules`-Verzeichnis des verwalteten Hyper
 oma video doctor
 ```
 
-Er meldet `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle` und `cap` und gibt für Fehlendes einen Installationshinweis aus. Die maßgebliche Liste liefert `oma video doctor --output json`. Die Grundausstattung erfordert Node.js 22+, die HyperFrames-Toolchain mit ihrem Chrome-Browser, FFmpeg/FFprobe und `oma-image`. Für ein echtes MP4 ist außerdem verfasstes HTML erforderlich.
+Er meldet `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image` und `cap` und gibt für Fehlendes einen Installationshinweis aus. Die maßgebliche Liste liefert `oma video doctor --output json`. Die Grundausstattung erfordert Node.js 22+, die HyperFrames-Toolchain mit ihrem Chrome-Browser, FFmpeg/FFprobe und `oma-image`. Für ein echtes MP4 ist außerdem verfasstes HTML erforderlich.
 
 Verwenden Sie die Installationsflags, um die Toolchain bereitzustellen:
 

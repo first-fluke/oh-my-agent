@@ -66,10 +66,6 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: bun run --cwd cli check:repo-archive
 
-      - name: Trigger accuracy (cli)
-        if: matrix.os == 'ubuntu-latest'
-        run: bun run --cwd cli cli.ts verify triggers
-
       - name: Typecheck
         if: matrix.os == 'ubuntu-latest'
         run: bun run typecheck

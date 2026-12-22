@@ -131,7 +131,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | Tag de idioma da narração/legenda. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (alinhamento sem chave). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. Seleciona a ordem dos providers visuais; consulte [Cadeia de visuais](#visual-chain). |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Seleciona a ordem dos providers visuais; consulte [Cadeia de visuais](#visual-chain). |
 | `--voice <profile>` | Voz de narração ou `none` (o padrão; omita e o vídeo renderiza em silêncio com tempo estimado de legendas). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` ou `none`. |
 | `--compositor <c>` | `hyperframes` (padrão) \| `mpt`. |
@@ -163,7 +163,6 @@ As etapas de providers resolvem para um **ramo real** e, quando a etapa oferece 
 | script | `script.json` criado pelo agente e passado com `--script <path>` (o workflow `/video` o escreve) | esqueleto determinístico de três cenas a partir do texto do briefing |
 | voice | `oma-voice` (Voicebox ou VoiceStudio, local; escolhido por `voice.backend`) com `--voice <profile>` | vídeo silencioso com tempo estimado (`--voice none`, o padrão) |
 | visual | imagens estáticas do `oma-image` por padrão; um frame do `oma-slide` para uma cena cujo `visual.ref` é um diretório de deck existente; clipes de stock do Pexels com `--visual stock` quando `PEXELS_API_KEY` está definida | ativo placeholder |
-| visual: `aigc` | selecionado com `--visual aigc` quando `RUNNINGHUB_API_KEY` está definida; a chamada live ainda não está conectada, então o provider ainda grava placeholders | ativo placeholder |
 | caption | `.srt` e `.vtt` alinhados a `timing.json`, no idioma do roteiro | o mesmo; a tradução para `--locale` ainda não está conectada |
 | music | trilha Strudel depois de `oma video doctor --install-strudel` | sem faixa de música |
 | capture | uma gravação que você fornece com `--capture <file>` | nenhum: sem `--capture`, o modo demo imprime instruções de gravação e sai com código 3 |
@@ -175,14 +174,13 @@ As etapas de providers resolvem para um **ramo real** e, quando a etapa oferece 
 
 | `--visual` | Modo | Ordem |
 |------------|------|-------|
-| `auto` (padrão) | `shorts`, `demo` | `providers.visual.order` (padrão `oma-image`, `pexels`, `pixelle`) |
+| `auto` (padrão) | `shorts`, `demo` | `providers.visual.order` (padrão `oma-image`, `pexels`) |
 | `auto` (padrão) | `explainer` | `oma-slide`, `oma-image`, depois `providers.visual.order` |
 | `generate` | qualquer | `oma-image` |
 | `slide` | qualquer | `oma-slide`, `oma-image` |
 | `stock` | qualquer | `pexels`, `oma-image` |
-| `aigc` | qualquer | `pixelle`, `oma-image` |
 
-- A cadeia só avança além de um provider que está indisponível ou que lança um erro. `oma-image` e `oma-slide` estão sempre disponíveis e gravam um placeholder em vez de lançar um erro, então nada listado depois deles é alcançado. Com a ordem padrão, portanto, o `oma-image` fica com todas as cenas: o Pexels precisa de `--visual stock` mais `PEXELS_API_KEY`, e o Pixelle precisa de `--visual aigc` mais `RUNNINGHUB_API_KEY`.
+- A cadeia só avança além de um provider que está indisponível ou que lança um erro. `oma-image` e `oma-slide` estão sempre disponíveis e gravam um placeholder em vez de lançar um erro, então nada listado depois deles é alcançado. Com a ordem padrão, portanto, o `oma-image` fica com todas as cenas: o Pexels precisa de `--visual stock` mais `PEXELS_API_KEY`.
 - O `oma-slide` exporta um frame somente para uma cena cujo `visual.ref` em `script.json` é o caminho de um diretório de deck existente; ele não gera um deck. O primeiro frame exportado se torna o visual da cena, então dê a cada cena de slide o seu próprio deck de um único slide. Todas as outras cenas que ele trata recebem um placeholder, o que inclui cada cena de explainer sem deck em `--visual auto`. Crie os decks com o `oma-slide` primeiro ou passe `--visual generate` para obter imagens estáticas do `oma-image`.
 - Um placeholder é registrado em `warnings` como um caminho de fallback daquela cena.
 
@@ -202,7 +200,7 @@ A toolchain pesada (o `node_modules` do projeto HyperFrames gerenciado, a fonte 
 oma video doctor
 ```
 
-Ele informa `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle` e `cap` e imprime a dica de instalação para tudo que estiver faltando. Execute `oma video doctor --output json` para obter a lista oficial. A base exige Node.js 22+, a toolchain do HyperFrames e seu navegador Chrome, FFmpeg/FFprobe e `oma-image`. Um MP4 real também exige HTML escrito.
+Ele informa `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image` e `cap` e imprime a dica de instalação para tudo que estiver faltando. Execute `oma video doctor --output json` para obter a lista oficial. A base exige Node.js 22+, a toolchain do HyperFrames e seu navegador Chrome, FFmpeg/FFprobe e `oma-image`. Um MP4 real também exige HTML escrito.
 
 Use as flags de instalação para provisionar a toolchain:
 

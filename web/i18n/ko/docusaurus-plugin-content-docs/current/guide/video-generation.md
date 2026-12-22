@@ -132,7 +132,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | 내레이션과 자막의 언어 태그. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (키가 필요 없는 정렬). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. 비주얼 프로바이더 순서를 선택합니다. [비주얼 체인](#visual-chain)을 참고하세요. |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. 비주얼 프로바이더 순서를 선택합니다. [비주얼 체인](#visual-chain)을 참고하세요. |
 | `--voice <profile>` | 내레이션 음성, 또는 `none`(기본값입니다. 생략하면 자막 타이밍을 추정해 무음으로 렌더링합니다). |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano`, 또는 `none`. |
 | `--compositor <c>` | `hyperframes`(기본값) \| `mpt`. |
@@ -164,7 +164,6 @@ oma video provider list         # provider availability + key/fallback status
 | 스크립트 | `--script <path>`로 전달한 에이전트 작성 `script.json`(`/video` 워크플로우가 작성) | 브리프 텍스트로 만드는 결정론적 3장면 스켈레톤 |
 | 음성 | `--voice <profile>`과 함께 `oma-voice`(Voicebox 또는 VoiceStudio, 로컬; `voice.backend`로 선택) | 추정 타이밍의 무음 영상(`--voice none`, 기본값) |
 | 비주얼 | 기본은 `oma-image` 스틸. `visual.ref`가 기존 덱 디렉토리인 장면에는 `oma-slide` 프레임. `PEXELS_API_KEY`가 설정된 상태에서 `--visual stock`을 쓰면 Pexels 스톡 클립 | 플레이스홀더 에셋 |
-| 비주얼: `aigc` | `RUNNINGHUB_API_KEY`가 설정된 상태에서 `--visual aigc`로 선택. 실제 호출은 아직 연결되지 않아 프로바이더가 여전히 플레이스홀더를 씀 | 플레이스홀더 에셋 |
 | 자막 | 스크립트 언어로 `timing.json`에 맞춰 정렬한 `.srt`와 `.vtt` | 동일. `--locale`로의 번역은 아직 연결되지 않음 |
 | 음악 | `oma video doctor --install-strudel` 이후 Strudel 배경 음악 | 음악 트랙 없음 |
 | 캡처 | `--capture <file>`로 전달한 사용자 녹화 | 없음. `--capture`가 없으면 데모 모드는 녹화 안내를 출력하고 종료 코드 3으로 끝남 |
@@ -176,14 +175,13 @@ oma video provider list         # provider availability + key/fallback status
 
 | `--visual` | 모드 | 순서 |
 |------------|------|-------|
-| `auto`(기본값) | `shorts`, `demo` | `providers.visual.order`(기본값 `oma-image`, `pexels`, `pixelle`) |
+| `auto`(기본값) | `shorts`, `demo` | `providers.visual.order`(기본값 `oma-image`, `pexels`) |
 | `auto`(기본값) | `explainer` | `oma-slide`, `oma-image`, 그다음 `providers.visual.order` |
 | `generate` | 모든 모드 | `oma-image` |
 | `slide` | 모든 모드 | `oma-slide`, `oma-image` |
 | `stock` | 모든 모드 | `pexels`, `oma-image` |
-| `aigc` | 모든 모드 | `pixelle`, `oma-image` |
 
-- 체인은 사용할 수 없거나 예외를 던지는 프로바이더만 건너뛰고 다음으로 넘어갑니다. `oma-image`와 `oma-slide`는 항상 사용할 수 있고 예외를 던지는 대신 플레이스홀더를 쓰므로, 그 뒤에 나열된 프로바이더에는 도달하지 않습니다. 따라서 기본 순서에서는 `oma-image`가 모든 장면을 맡습니다. Pexels에는 `--visual stock`과 `PEXELS_API_KEY`가, Pixelle에는 `--visual aigc`와 `RUNNINGHUB_API_KEY`가 필요합니다.
+- 체인은 사용할 수 없거나 예외를 던지는 프로바이더만 건너뛰고 다음으로 넘어갑니다. `oma-image`와 `oma-slide`는 항상 사용할 수 있고 예외를 던지는 대신 플레이스홀더를 쓰므로, 그 뒤에 나열된 프로바이더에는 도달하지 않습니다. 따라서 기본 순서에서는 `oma-image`가 모든 장면을 맡습니다. Pexels에는 `--visual stock`과 `PEXELS_API_KEY`가 필요합니다.
 - `oma-slide`는 `script.json`의 `visual.ref`가 기존 덱 디렉토리의 경로인 장면에 대해서만 프레임을 내보내며, 덱을 생성하지는 않습니다. 내보낸 첫 프레임이 장면 비주얼이 되므로 슬라이드 장면마다 슬라이드가 하나뿐인 전용 덱을 지정하세요. `oma-slide`가 처리하는 나머지 장면은 모두 플레이스홀더를 받으며, `--visual auto`에서 덱이 없는 explainer 장면도 여기에 해당합니다. 먼저 `oma-slide`로 덱을 만들거나, `oma-image` 스틸을 쓰려면 `--visual generate`를 전달하세요.
 - 플레이스홀더는 해당 장면의 폴백 경로로 `warnings`에 기록됩니다.
 
@@ -203,7 +201,7 @@ oma video provider list         # provider availability + key/fallback status
 oma video doctor
 ```
 
-`node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle`, `cap` 상태를 보고하고, 빠진 항목의 설치 힌트를 출력합니다. 정확한 목록은 `oma video doctor --output json`으로 확인하세요. 기본 요건은 Node.js 22+, HyperFrames 툴체인과 그 Chrome 브라우저, FFmpeg/FFprobe, `oma-image`입니다. 실제 MP4에는 작성된 HTML도 필요합니다.
+`node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `cap` 상태를 보고하고, 빠진 항목의 설치 힌트를 출력합니다. 정확한 목록은 `oma video doctor --output json`으로 확인하세요. 기본 요건은 Node.js 22+, HyperFrames 툴체인과 그 Chrome 브라우저, FFmpeg/FFprobe, `oma-image`입니다. 실제 MP4에는 작성된 HTML도 필요합니다.
 
 툴체인을 준비하려면 설치 플래그를 쓰세요.
 

@@ -242,7 +242,7 @@ Une slash command lance un workflow. Une simple demande ne le fait pas, mais sur
 | `/video` | Transforme un brief en MP4 fini via un pipeline utilisable sans clés |
 | `/work` | Workflow d'équipe multi-agents canonique : charge ou crée un plan, fait tourner les spécialistes en parallèle, vérifie les tâches et lance la revue QA (persistant) |
 
-`oma verify triggers` évalue la précision du déclenchement sur un corpus annoté de 212 prompts en anglais et en coréen. La CI échoue si le taux de false-fire dépasse 10 % ou si celui de missed-fire dépasse 20 %. Lors de la dernière mesure, ces taux étaient de **0 % de missed-fire et 0 % de false-fire**. Référence complète : [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
+Un test évalue la précision du déclenchement sur un corpus annoté de 212 prompts en anglais et en coréen. La CI échoue si le taux de false-fire dépasse 10 % ou si celui de missed-fire dépasse 20 %. Lors de la dernière mesure, ces taux étaient de **0 % de missed-fire et 0 % de false-fire**. Référence complète : [Workflows](https://first-fluke.github.io/oh-my-agent/docs/core-concepts/workflows/).
 
 </details>
 

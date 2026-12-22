@@ -13,7 +13,6 @@ import {
   AgentScriptProvider,
   buildSkeletonScript,
 } from "./providers/script.js";
-import { PixelleVisualProvider } from "./providers/visual-aigc.js";
 import {
   extractFirstFile,
   OmaImageVisualProvider,
@@ -335,16 +334,6 @@ describe("visual providers (mock fallback)", () => {
     const avail = await new PexelsVisualProvider().available();
     expect(avail.ok).toBe(false);
     expect(avail.reason).toContain("PEXELS_API_KEY");
-  });
-
-  it("pixelle is off by default and emits a placeholder", async () => {
-    delete process.env.RUNNINGHUB_API_KEY;
-    const provider = new PixelleVisualProvider();
-    expect((await provider.available()).ok).toBe(false);
-    // It only writes placeholders, so it must not count against --max-usd.
-    expect(provider.estimateCost().usd).toBe(0);
-    const asset = await provider.produce(scene, { ...opts, runDir: tmp });
-    expect(asset.pathTaken).toBe("fallback");
   });
 });
 

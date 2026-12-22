@@ -130,7 +130,7 @@ oma video provider list         # provider availability + key/fallback status
 | `--aspect <a>` | `9:16` \| `16:9` \| `1:1` \| `auto`. |
 | `--locale <lang>` | Языковой tag narration/caption. |
 | `--captions <s>` | `tiktok` \| `lower-third` \| `none` (alignment без key). |
-| `--visual <m>` | `auto` \| `generate` \| `stock` \| `aigc` \| `slide`. Выбирает порядок visual-провайдеров; см. [Визуальная цепочка](#visual-chain). |
+| `--visual <m>` | `auto` \| `generate` \| `stock` \| `slide`. Выбирает порядок visual-провайдеров; см. [Визуальная цепочка](#visual-chain). |
 | `--voice <profile>` | Голос narration или `none` (default); если не задавать, видео будет без звука с оценочным timing captions. |
 | `--music <mode>` | `upbeat`, `calm`, `cinematic`, `lofi`, `piano` или `none`. |
 | `--compositor <c>` | `hyperframes` (default) \| `mpt`. |
@@ -162,7 +162,6 @@ oma video provider list         # provider availability + key/fallback status
 | script | созданный agent `script.json`, переданный через `--script <path>` (его пишет workflow `/video`) | детерминированный skeleton из трёх сцен по тексту brief |
 | voice | `oma-voice` (Voicebox или VoiceStudio, local; выбирается через `voice.backend`) с `--voice <profile>` | видео без звука с estimated timing (`--voice none`, default) |
 | visual | Кадры `oma-image` по умолчанию; кадр `oma-slide` для сцены, у которой `visual.ref` — существующий каталог колоды; stock clips Pexels с `--visual stock` при заданном `PEXELS_API_KEY` | placeholder asset |
-| visual: `aigc` | Выбирается с `--visual aigc` при заданном `RUNNINGHUB_API_KEY`; живой вызов ещё не подключён, поэтому провайдер всё равно пишет placeholder | placeholder asset |
 | caption | `.srt` и `.vtt`, выровненные по `timing.json`, на языке script | то же; перевод на `--locale` ещё не подключён |
 | music | фоновая музыка Strudel после `oma video doctor --install-strudel` | без музыкальной дорожки |
 | capture | запись, которую вы передаёте через `--capture <file>` | нет: без `--capture` demo mode печатает инструкции по записи и завершается с exit 3 |
@@ -174,14 +173,13 @@ oma video provider list         # provider availability + key/fallback status
 
 | `--visual` | Режим | Порядок |
 |------------|------|---------|
-| `auto` (по умолчанию) | `shorts`, `demo` | `providers.visual.order` (по умолчанию `oma-image`, `pexels`, `pixelle`) |
+| `auto` (по умолчанию) | `shorts`, `demo` | `providers.visual.order` (по умолчанию `oma-image`, `pexels`) |
 | `auto` (по умолчанию) | `explainer` | `oma-slide`, `oma-image`, затем `providers.visual.order` |
 | `generate` | любой | `oma-image` |
 | `slide` | любой | `oma-slide`, `oma-image` |
 | `stock` | любой | `pexels`, `oma-image` |
-| `aigc` | любой | `pixelle`, `oma-image` |
 
-- Цепочка продвигается дальше, только если провайдер недоступен или выбрасывает ошибку. `oma-image` и `oma-slide` доступны всегда и записывают placeholder вместо исключения, поэтому до провайдеров после них дело не доходит. При порядке по умолчанию `oma-image` забирает каждую сцену: для Pexels нужны `--visual stock` и `PEXELS_API_KEY`, а для Pixelle — `--visual aigc` и `RUNNINGHUB_API_KEY`.
+- Цепочка продвигается дальше, только если провайдер недоступен или выбрасывает ошибку. `oma-image` и `oma-slide` доступны всегда и записывают placeholder вместо исключения, поэтому до провайдеров после них дело не доходит. При порядке по умолчанию `oma-image` забирает каждую сцену: для Pexels нужны `--visual stock` и `PEXELS_API_KEY`.
 - `oma-slide` экспортирует кадр только для сцены, у которой `visual.ref` в `script.json` указывает на существующий каталог колоды; он не генерирует колоду. Визуалом сцены становится первый экспортированный кадр, поэтому выделяйте каждой слайд-сцене отдельную однослайдовую колоду. Каждая другая обрабатываемая им сцена получает placeholder, включая каждую сцену explainer без колоды при `--visual auto`. Сначала соберите колоды через `oma-slide` либо передайте `--visual generate` для кадров `oma-image`.
 - Placeholder фиксируется в `warnings` как запасной путь для этой сцены.
 
@@ -201,7 +199,7 @@ Captions рендерятся как **static windowed cues** — единств
 oma video doctor
 ```
 
-Он сообщает о `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image`, `pixelle` и `cap`, а для отсутствующих печатает подсказку установки. Авторитетный список выводит `oma video doctor --output json`. Базовый вариант требует Node.js 22+, toolchain HyperFrames и её браузер Chrome, FFmpeg/FFprobe и `oma-image`. Для настоящего MP4 также нужен authored HTML.
+Он сообщает о `node`, `chromium`, `ffmpeg`, `ffprobe`, `hyperframes-toolchain`, `hyperframes-skills`, `pretendard-font`, `mpt-project`, `strudel`, `voicebox`, `voicestudio`, `oma-image` и `cap`, а для отсутствующих печатает подсказку установки. Авторитетный список выводит `oma video doctor --output json`. Базовый вариант требует Node.js 22+, toolchain HyperFrames и её браузер Chrome, FFmpeg/FFprobe и `oma-image`. Для настоящего MP4 также нужен authored HTML.
 
 Для provision toolchain используйте install flags:
 

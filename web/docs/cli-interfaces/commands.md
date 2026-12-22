@@ -54,7 +54,7 @@ Use each family’s `--help` or `oma describe <path>` for the exact argument gra
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1067,7 +1067,6 @@ Verify subagent output against expected criteria.
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **`verify agent` arguments:**
@@ -1093,7 +1092,7 @@ When several session plans or run receipts match, verification fails and asks fo
 
 `verify judge` is the `/oma-mode` judge gate. It reads artifacts only and exits `0` when `.agents/results/result-judge-{sessionId}-iter{N}.md` is bound, by content hash, to a finished `qa-reviewer` run receipt in the session `{sessionId}-judge` whose workspace fingerprint still matches, or when the session file records `judge-inline-fallback at iteration {N}`. It checks the latest iteration unless `--iteration` names one, and exits `1` with the reason and a remediation otherwise, appending a `gate.failed` event to the active session unless `--no-emit` is set. Each `warning:` line is non-blocking: one reports an inline judge, another a judge that shares its vendor and model with the implementer.
 
-`verify triggers` measures keyword-detector accuracy against a labeled prompt corpus. The percentage thresholds are gates. The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
+The registered path is `verify agent`; the old top-level spelling `oma verify <agent-type>` is rejected with `Unexpected argument`.
 
 **Common checks (all agent types):**
 - **Scope Check**: Reads `.agents/results/plan-{sessionId}.json` task scopes. Compares `git diff` changed files against defined scope patterns. Fails if files are modified outside the agent's assigned scope.
@@ -1599,7 +1598,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` accepts `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout`, and `--capture-stop duration:<seconds>|selector:<css>`. A demo takes a recording you supply with `--capture`; `--source file` is the default, and `--source web --url <url>` only adds the URL as context (the CLI does not open or record a browser). `--polish` routes the capture through the `Demo` composition, where personal information is masked; without it the output MP4 is the raw, unmasked capture. `--visual stock` and `--visual aigc` select the Pexels and Pixelle providers when their keys are set, and a slide visual needs `visual.ref` in the script to point at an existing deck directory. `--output-dir` selects the run root, `--allow-external-output` permits a path outside `$PWD`, `--max-usd` sets a cost ceiling, `-y, --yes` skips the cost confirmation, `--seed` stabilizes planning inputs, `--timeout` limits each visual and music provider call, `--script` injects an agent-authored `script.json`, and `--no-brief-in-manifest` stores a brief hash instead of its text. `--dry-run` stops after planning. `--output text|json` controls the CLI envelope.
+`generate` accepts `--mode shorts|explainer|demo`, `--aspect`, `--locale`, `--captions`, `--visual`, `--voice`, `--music`, `--duration`, `--compositor hyperframes|mpt`, `--capture`, `--source file|web`, `--url`, `--device`, `--ready-selector`, `--show-cursor`, `--polish`, `--capture-timeout`, and `--capture-stop duration:<seconds>|selector:<css>`. A demo takes a recording you supply with `--capture`; `--source file` is the default, and `--source web --url <url>` only adds the URL as context (the CLI does not open or record a browser). `--polish` routes the capture through the `Demo` composition, where personal information is masked; without it the output MP4 is the raw, unmasked capture. `--visual stock` selects the Pexels provider when its key is set, and a slide visual needs `visual.ref` in the script to point at an existing deck directory. `--output-dir` selects the run root, `--allow-external-output` permits a path outside `$PWD`, `--max-usd` sets a cost ceiling, `-y, --yes` skips the cost confirmation, `--seed` stabilizes planning inputs, `--timeout` limits each visual and music provider call, `--script` injects an agent-authored `script.json`, and `--no-brief-in-manifest` stores a brief hash instead of its text. `--dry-run` stops after planning. `--output text|json` controls the CLI envelope.
 
 `doctor` checks the cached HyperFrames/MPT toolchain and accepts `--install`, `--upgrade`, `--install-mpt`, and `--install-strudel`. `provider list` reports provider availability and key status. `compose` scaffolds or refreshes the run composition and reports the authoring contract; `render` lints, renders, and probes the output. Missing compositor, composition, or toolchain dependencies are errors. The test-only `OMA_VIDEO_MOCK=1` path is the sole placeholder mode; a normal run never substitutes a text or tiny-file MP4.
 

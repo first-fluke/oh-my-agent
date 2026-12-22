@@ -7,13 +7,7 @@ export const VideoModeSchema = z.enum(["shorts", "explainer", "demo"]);
 export const VideoAspectSchema = z.enum(["9:16", "16:9", "1:1"]);
 export const VideoAspectInputSchema = z.enum(["9:16", "16:9", "1:1", "auto"]);
 export const CaptionStyleSchema = z.enum(["tiktok", "lower-third", "none"]);
-export const VisualModeSchema = z.enum([
-  "auto",
-  "generate",
-  "stock",
-  "aigc",
-  "slide",
-]);
+export const VisualModeSchema = z.enum(["auto", "generate", "stock", "slide"]);
 /**
  * Local speech backend behind the oma-voice provider (`voice.backend` in
  * oma-config). `auto` tries Voicebox first, then VoiceStudio.

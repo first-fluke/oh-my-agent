@@ -424,7 +424,7 @@ Cloudflare 审计方法用于指导独立验证和本地沙箱复现。这并非
 **步骤：**
 1. **解析简介和模式**：选择 `shorts`（9:16）、`explainer`（16:9）或 `demo`（通过 `--capture` 提供的真人屏幕录制），应用模式默认值，可用标志覆盖。
 2. **组合脚本**：生成场景和旁白（有密钥时使用 LLM，否则从简介生成确定性大纲）。
-3. **合成素材**：使用 `oma-voice` 生成旁白，默认使用 `oma-image` 生成视觉内容，使用免密钥字幕对齐；`demo` 则使用导入的真人录制内容。只有当场景的 `visual.ref` 指向已有的演示文稿目录时，才使用 `oma-slide` 帧；素材库（Pexels）和 AIGC（Pixelle）视觉内容需要设置相应密钥，并通过 `--visual stock` 或 `--visual aigc` 启用。`--source web --url` 只添加 URL 上下文；CLI 不会打开浏览器，也不会录制。每个供应商都会降级为确定性回退。
+3. **合成素材**：使用 `oma-voice` 生成旁白，默认使用 `oma-image` 生成视觉内容，使用免密钥字幕对齐；`demo` 则使用导入的真人录制内容。只有当场景的 `visual.ref` 指向已有的演示文稿目录时，才使用 `oma-slide` 帧；素材库（Pexels）视觉内容需要设置相应密钥，并通过 `--visual stock` 启用。`--source web --url` 只添加 URL 上下文；CLI 不会打开浏览器，也不会录制。每个供应商都会降级为确定性回退。
 4. **构建 render-spec**：在运行目录中写入 `render-spec.json`（确定性边界）和素材。
 5. **渲染**：以子进程启动受管的 HyperFrames 项目（或 MoneyPrinterTurbo）。普通合成器或工具链失败会使运行失败；确定性占位符仅可通过显式 mock/test 路径（`OMA_VIDEO_MOCK=1`）使用。`demo` 运行需要 `--polish` 才能让捕获内容经过 `Demo` 组合，个人信息在其中被遮蔽；不加该选项时，输出的 MP4 是未经遮蔽的原始捕获内容。
 

@@ -27,7 +27,7 @@ required** — omitting it is the most common authoring failure.
 | `narration` | string | ✅ | may be `""` for a silent scene; keep ≤ ~8 words/segment for clean caption cues |
 | `onScreenText` | string[] | — | overlay lines; defaults to `[]` |
 | `visual` | object | ✅ | see below |
-| `visual.kind` | `still` \| `clip` \| `mixed` \| `slide` \| `capture` | ✅ | `still` (oma-image), `slide` (oma-slide, explainer), `capture` (demo footage), `clip`/`mixed` (stock/AIGC). Descriptive only: the provider is chosen by `--visual` and the mode, not by this field |
+| `visual.kind` | `still` \| `clip` \| `mixed` \| `slide` \| `capture` | ✅ | `still` (oma-image), `slide` (oma-slide, explainer), `capture` (demo footage), `clip`/`mixed` (stock). Descriptive only: the provider is chosen by `--visual` and the mode, not by this field |
 | `visual.prompt` | string | — | English image prompt forwarded to oma-image (see `prompt-tips.md`) |
 | `visual.ref` | string | — | reference to an existing asset. For a `slide` visual it is required: the path of an existing oma-slide deck directory (absolute, or relative to the directory `oma video generate` runs in), whose first exported frame becomes the scene visual. Without it the oma-slide provider writes a placeholder |
 | `visual.source` | string | — | provenance marker (e.g. `agent-authored`) |

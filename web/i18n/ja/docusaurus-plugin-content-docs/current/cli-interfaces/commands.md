@@ -54,7 +54,7 @@ description: oh-my-agent CLIの全コマンドを対象に、構文、オプシ�
 | `emit` | `emit` |
 | `cleanup` | `cleanup` |
 | `bridge` | `bridge` |
-| `verify` | `verify`, `verify agent`, `verify judge`, `verify triggers` |
+| `verify` | `verify`, `verify agent`, `verify judge` |
 | `vault` | `vault`, `vault store`, `vault get`, `vault list`, `vault delete` |
 | `star` | `star` |
 | `visualize` | `visualize` |
@@ -1021,7 +1021,6 @@ oma bridge http://localhost:12341/mcp
 ```text
 oma verify agent <agent-type> [-w <workspace>] [--session-id <id>] [--task-id <id>] [--run-id <id>] [--json] [--output <format>]
 oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--output <format>]
-oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fire <pct>] [--json] [--output <format>]
 ```
 
 **`verify agent` の引数:**
@@ -1047,7 +1046,7 @@ oma verify triggers [--corpus <path>] [--max-false-fire <pct>] [--max-missed-fir
 
 `verify judge` は `/oma-mode` の judge ゲートです。アーティファクトだけを読み取り、judge レポートがセッション `{sessionId}-judge` の完了済み `qa-reviewer` 実行レシートに紐づいていて、そのワークスペースのフィンガープリントが現在も一致する場合、またはセッションファイルに `judge-inline-fallback at iteration {N}` が記録されている場合に `0` で終了します。それ以外は理由を示して `1` で終了します。`warning:` 行は実行を止めません。judge が実装者と同じベンダー・モデルで動いた場合もこの行で知らせます。
 
-`verify triggers` はラベル付きプロンプトコーパスに対するキーワード検出の精度を測定します。割合のしきい値がゲートになります。登録パスは `verify agent` で、旧トップレベル表記 `oma verify <agent-type>` は `Unexpected argument` で拒否されます。
+登録パスは `verify agent` で、旧トップレベル表記 `oma verify <agent-type>` は `Unexpected argument` で拒否されます。
 
 **共通チェック（全エージェント種別）:**
 - **Scope Check:** `.agents/results/plan-{sessionId}.json` のタスク範囲を読みます。`git diff` の変更ファイルを定義済みの範囲パターンと比較し、担当範囲外のファイルが変更されていれば失敗します。
@@ -1548,7 +1547,7 @@ oma video compose <runDir> --output json
 oma video render <runDir> --output json
 ```
 
-`generate` は `--mode shorts|explainer|demo`、`--aspect`、`--locale`、`--captions`、`--visual`、`--voice`、`--music`、`--duration`、`--compositor hyperframes|mpt`、`--capture`、`--source file|web`、`--url`、`--device`、`--ready-selector`、`--show-cursor`、`--polish`、`--capture-timeout`、`--capture-stop duration:<seconds>|selector:<css>` を受け付けます。デモは `--capture` で渡した録画を使います。デフォルトは `--source file` で、`--source web --url <url>` は URL をコンテキストとして追加するだけです（CLI がブラウザーを開いたり録画したりすることはありません）。`--polish` はキャプチャを `Demo` composition に通し、そこで個人情報をマスクします。指定しない場合、出力される MP4 はマスクされていない生のキャプチャです。`--visual stock` と `--visual aigc` は、キーが設定されていれば Pexels と Pixelle のプロバイダーを選択します。スライドのビジュアルには、スクリプトの `visual.ref` が既存のデッキディレクトリを指している必要があります。`--output-dir` は実行ルート、`--allow-external-output` は `$PWD` 外のパス、`--max-usd` はコスト上限、`-y, --yes` はコスト確認の省略、`--seed` は計画入力の安定化、`--timeout` はビジュアル・音楽プロバイダー呼び出しごとの制限時間、`--script` はエージェントが書いた `script.json` の注入、`--no-brief-in-manifest` は本文の代わりに brief ハッシュの保存を指定します。`--dry-run` は計画後に停止し、`--output text|json` は CLI エンベロープを制御します。
+`generate` は `--mode shorts|explainer|demo`、`--aspect`、`--locale`、`--captions`、`--visual`、`--voice`、`--music`、`--duration`、`--compositor hyperframes|mpt`、`--capture`、`--source file|web`、`--url`、`--device`、`--ready-selector`、`--show-cursor`、`--polish`、`--capture-timeout`、`--capture-stop duration:<seconds>|selector:<css>` を受け付けます。デモは `--capture` で渡した録画を使います。デフォルトは `--source file` で、`--source web --url <url>` は URL をコンテキストとして追加するだけです（CLI がブラウザーを開いたり録画したりすることはありません）。`--polish` はキャプチャを `Demo` composition に通し、そこで個人情報をマスクします。指定しない場合、出力される MP4 はマスクされていない生のキャプチャです。`--visual stock` は、キーが設定されていれば Pexels プロバイダーを選択します。スライドのビジュアルには、スクリプトの `visual.ref` が既存のデッキディレクトリを指している必要があります。`--output-dir` は実行ルート、`--allow-external-output` は `$PWD` 外のパス、`--max-usd` はコスト上限、`-y, --yes` はコスト確認の省略、`--seed` は計画入力の安定化、`--timeout` はビジュアル・音楽プロバイダー呼び出しごとの制限時間、`--script` はエージェントが書いた `script.json` の注入、`--no-brief-in-manifest` は本文の代わりに brief ハッシュの保存を指定します。`--dry-run` は計画後に停止し、`--output text|json` は CLI エンベロープを制御します。
 
 `doctor` はキャッシュ済み HyperFrames/MPT ツールチェーンを確認し、`--install`、`--upgrade`、`--install-mpt`、`--install-strudel` を受け付けます。`provider list` はプロバイダーの利用可能性とキー状態を報告します。`compose` は実行用 composition を作成または更新して作成規約を示し、`render` は lint、レンダー、出力検査を行います。compositor、composition、ツールチェーンの不足はエラーです。テスト専用の `OMA_VIDEO_MOCK=1` だけがプレースホルダーモードで、通常の実行はテキストや小さなファイルを MP4 の代わりにしません。
 
