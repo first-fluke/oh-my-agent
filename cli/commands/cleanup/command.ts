@@ -11,12 +11,11 @@ export function registerCleanup(program: Command): void {
     program
       .command("cleanup")
       .description("Clean up orphaned subagent processes and temp files")
-      .option("--dry-run", "Show what would be cleaned without making changes")
-      .option("-y, --yes", "Skip confirmation prompts and clean everything"),
+      .option("--dry-run", "Show what would be cleaned without making changes"),
   ).action(
     runAction(
       async (options) => {
-        await cleanup(options.dryRun, resolveJsonMode(options), options.yes);
+        await cleanup(options.dryRun, resolveJsonMode(options));
       },
       { supportsJsonOutput: true },
     ),

@@ -264,18 +264,16 @@ Monate werden nicht unterstützt: `oma retro 1m` schlägt mit `Invalid window: 1
 ### cleanup
 
 ```text
-oma cleanup [--dry-run] [-y | --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 | Flag | Kurz | Beschreibung | Standard |
 |:-----|:------|:-----------|:--------|
 | `--dry-run` | | Vorschaumodus. Listet alle zu bereinigenden Elemente auf, nimmt aber keine Änderungen vor. Der Exit-Code ist unabhängig von den Funden 0. | `false` |
-| `--yes` | `-y` | Überspringt alle Bestätigungsdialoge. Bereinigt alles ohne Nachfrage. Nützlich in Skripten und CI. | `false` |
 
 **Bereinigt werden:**
 1. Verwaiste PID-Dateien: `/tmp/subagent-*.pid`, wenn der referenzierte Prozess nicht mehr läuft.
 2. Verwaiste Logdateien: `/tmp/subagent-*.log`, die zu beendeten PIDs gehören.
-3. Gemini-Antigravity-Verzeichnisse: `.gemini/antigravity/brain/`, `.gemini/antigravity/implicit/`, `.gemini/antigravity/knowledge/`. Dort sammelt sich mit der Zeit Zustand an, der viel Speicher belegen kann.
 
 ### agent spawn
 
@@ -521,7 +519,7 @@ watch -n 5 "oma agent status $SESSION_ID backend frontend mobile"
 
 ```bash
 # Clean up all orphaned processes without prompts
-oma cleanup --yes --json
+oma cleanup --json
 ```
 
 ### Workspacebezogene Verifikation {#workspace-aware-verification}
@@ -598,7 +596,7 @@ Diese Tabelle wird aus `oma describe` erzeugt. Bearbeite sie nicht von Hand: Fü
 | `agent verify` | `<run-id> [command...]` | `--timeout-seconds <seconds>`, `--deadline <timestamp>`, `--project-root <path>`, `--required`, `--affected <paths...>` | Execute verification argv after -- and record its real exit code |
 | `auth status` | — | `--json`, `--output <format>` | Check authentication status of all supported CLIs |
 | `bridge` | `[url]` | `--context <name>` (default: `ide`), `--oma-home <path>`, `--oma-state-home <path>` | Proxy MCP stdio to a shared per-project Serena server (started on demand) |
-| `cleanup` | — | `--dry-run`, `-y, --yes`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
+| `cleanup` | — | `--dry-run`, `--json`, `--output <format>` | Clean up orphaned subagent processes and temp files |
 | `describe` | `[command-path]` | — | Describe CLI commands as JSON for runtime introspection |
 | `docs i18n` | — | `--json`, `--min-severity <level>` (default: `MEDIUM`) | Detect drift between English source docs (web/docs) and i18n translations (web/i18n/{lang}/...). Emits structural signals (line count, heading count, last-commit timestamp) per pair so the host LLM can decide which translations need a diff-sync patch. The CLI never edits translations. |
 | `docs lint` | — | `--json`, `--locales <list>` | Lint translated docs for content-level anti-patterns (em-dashes in CJK targets, etc.). Complements `oma docs i18n` (structural drift) with style/anti-pattern checks per the oma-translation language profiles. The CLI never auto-fixes — it only reports issues for the host LLM to restructure. |

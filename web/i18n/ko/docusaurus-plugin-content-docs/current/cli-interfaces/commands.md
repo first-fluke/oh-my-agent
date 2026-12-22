@@ -1219,7 +1219,7 @@ oma vault delete anthropic
 고아 서브에이전트 프로세스 및 임시 파일을 정리합니다.
 
 ```text
-oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
+oma cleanup [--dry-run] [--json] [--output <format>]
 ```
 
 **옵션:**
@@ -1227,7 +1227,6 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 | 플래그 | 설명 |
 |:-------|:-----|
 | `--dry-run` | 변경하지 않고 정리할 항목을 표시 |
-| `-y, --yes` | 확인 프롬프트를 건너뛰고 모든 것을 정리 |
 | `--json` | JSON으로 출력 |
 | `--output <format>` | 출력 형식 (`text` 또는 `json`) |
 
@@ -1235,18 +1234,14 @@ oma cleanup [--dry-run] [-y, --yes] [--json] [--output <format>]
 - OS 임시 디렉토리(`os.tmpdir()`: Linux에서는 보통 `/tmp`, macOS에서는 `$TMPDIR`, Windows에서는 `%TEMP%`)의 고아 `subagent-*.pid` 파일.
 - 같은 디렉토리의 고아 `subagent-*.log` 파일.
 - **고아 Serena 언어 서버**: MCP 클라이언트(예: Claude)가 종료하면 그 `serena start-mcp-server`가 init으로 재부모화되고, LSP 자식 프로세스(`tsserver`, `pyright` 등, 수백 MB)가 클라이언트 없이 계속 돕니다. 여기서 이런 프로세스를 회수합니다. *놀고 있지만 아직 붙어 있는* 경우는 [`serena reap`](#serena)이 따로 처리합니다.
-- `.gemini/antigravity/` 아래의 Gemini Antigravity 디렉토리 (brain, implicit, knowledge). `--json`은 `--yes`를 함께 쓸 때만 그 안의 내용을 지우며, `~/.gemini/antigravity/`는 건드리지 않습니다.
 
 **예시:**
 ```bash
 # Preview what would be cleaned
 oma cleanup --dry-run
 
-# Clean with confirmation prompts
+# Clean up
 oma cleanup
-
-# Clean everything without prompts
-oma cleanup --yes
 
 # JSON output for automation
 oma cleanup --json

@@ -41,31 +41,6 @@ afterEach(() => {
   state.root = "";
 });
 
-describe("Antigravity leftovers", () => {
-  function seed() {
-    const brain = join(state.root, ".gemini/antigravity/brain");
-    fs.mkdirSync(join(brain, "session-1"), { recursive: true });
-    fs.writeFileSync(join(brain, "session-1", "task.md"), "notes");
-    vi.spyOn(process, "cwd").mockReturnValue(state.root);
-    return brain;
-  }
-
-  it("removes session directories with --yes", async () => {
-    const brain = seed();
-    await cleanup(false, true, true);
-    expect(fs.readdirSync(brain)).toEqual([]);
-  });
-
-  it.each([
-    ["dry run", true, true],
-    ["JSON mode without --yes", false, false],
-  ])("keeps them in %s", async (_label, dryRun, yes) => {
-    const brain = seed();
-    await cleanup(dryRun, true, yes);
-    expect(fs.existsSync(join(brain, "session-1", "task.md"))).toBe(true);
-  });
-});
-
 describe("cleanup safety", () => {
   it("does not reclaim daemons or modify files in dry-run mode", async () => {
     const file = join(os.tmpdir(), "subagent-stale.pid");
@@ -73,13 +48,13 @@ describe("cleanup safety", () => {
     const kill = vi.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("gone"), { code: "ESRCH" });
     });
-    await cleanup(true, true, true);
+    await cleanup(true, true);
     expect(state.reclaim).not.toHaveBeenCalled();
     expect(kill.mock.calls.every(([, signal]) => signal === 0)).toBe(true);
     expect(fs.existsSync(file)).toBe(true);
   });
 
-  it("preserves live legacy PIDs and parallel PID lists", async () => {
+  it("preserves live legacy PIDs", async () => {
     const file = join(os.tmpdir(), "subagent-another-project.pid");
     fs.writeFileSync(file, "12345\n");
     const log = join(
@@ -87,15 +62,10 @@ describe("cleanup safety", () => {
       "subagent-another-project-failover-1.stderr.log",
     );
     fs.writeFileSync(log, "still writing\n");
-    const parallel = join(state.root, ".agents/results/parallel-active");
-    fs.mkdirSync(parallel, { recursive: true });
-    const list = join(parallel, "pids.txt");
-    fs.writeFileSync(list, "12345:backend\n");
     const kill = vi.spyOn(process, "kill").mockReturnValue(true);
-    await cleanup(false, true, true);
+    await cleanup(false, true);
     expect(kill.mock.calls.every(([, signal]) => signal === 0)).toBe(true);
     expect(fs.existsSync(file)).toBe(true);
-    expect(fs.existsSync(list)).toBe(true);
     expect(fs.existsSync(log)).toBe(true);
   });
 
@@ -133,7 +103,7 @@ describe("cleanup safety", () => {
           if (signal === "SIGTERM") terminated = true;
           return true;
         });
-      await cleanup(false, true, true);
+      await cleanup(false, true);
       expect(kill).toHaveBeenCalledWith(pid, "SIGTERM");
       expect(kill).not.toHaveBeenCalledWith(pid, "SIGKILL");
       expect(fs.existsSync(file)).toBe(reused);
@@ -169,7 +139,7 @@ describe("cleanup safety", () => {
     const kill = vi.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("leader gone"), { code: "ESRCH" });
     });
-    await cleanup(false, true, true);
+    await cleanup(false, true);
     expect(fs.existsSync(file)).toBe(true);
     expect(fs.existsSync(`${file}.json`)).toBe(true);
     expect(fs.readFileSync(artifact, "utf8")).toBe("preserve evidence");
