@@ -21,12 +21,18 @@ import {
   MAX_STOP_BLOCKS,
   run,
 } from "../../.agents/hooks/core/refactor-guard.ts";
+import { resolveHookConfig } from "../commands/hook/hook-config.js";
 
 let projectDir: string;
 
 function writeConfig(body: string): void {
   mkdirSync(join(projectDir, ".agents"), { recursive: true });
   writeFileSync(join(projectDir, ".agents", "oma-config.yaml"), body);
+}
+
+/** The config as the dispatcher hands it to the handler. */
+function config() {
+  return resolveHookConfig(projectDir).config;
 }
 
 function enableGuard(maxLines = 500): void {
@@ -53,14 +59,14 @@ function record(
       toolInput: toolInput ?? { file_path: filePath },
       cwd: projectDir,
     },
-    { vendor: "claude", cwd: projectDir, sid },
+    { vendor: "claude", cwd: projectDir, sid, config: config() },
   );
 }
 
 function stop(sid = "sid-1"): ReturnType<typeof run> {
   return run(
     { kind: "stop", cwd: projectDir },
-    { vendor: "claude", cwd: projectDir, sid },
+    { vendor: "claude", cwd: projectDir, sid, config: config() },
   );
 }
 
@@ -228,7 +234,7 @@ describe("refactor-guard — opt-in gate and fail-open paths", () => {
     expect(
       await run(
         { kind: "prompt", prompt: "hello", cwd: projectDir },
-        { vendor: "claude", cwd: projectDir, sid: "sid-1" },
+        { vendor: "claude", cwd: projectDir, sid: "sid-1", config: config() },
       ),
     ).toBeNull();
     expect(await stop()).toBeNull();
@@ -270,12 +276,12 @@ describe("refactor-guard helpers", () => {
     writeConfig(
       "language: en\nrefactor_guard:\n  # opt in\n  enabled: true\n  max_lines: 250\nscm:\n  conventional_commits: true\n",
     );
-    expect(loadGuardConfig(projectDir)).toEqual({
+    expect(loadGuardConfig(config())).toEqual({
       enabled: true,
       maxLines: 250,
     });
     writeConfig("language: en\n");
-    expect(loadGuardConfig(projectDir)).toEqual({
+    expect(loadGuardConfig(config())).toEqual({
       enabled: false,
       maxLines: 500,
     });
@@ -287,7 +293,7 @@ describe("refactor-guard helpers", () => {
     writeConfig(
       "refactor_guard:  # forced refactor\n  enabled: true      # opt-in — off by default\n  max_lines: 300      # line budget per file\n",
     );
-    expect(loadGuardConfig(projectDir)).toEqual({
+    expect(loadGuardConfig(config())).toEqual({
       enabled: true,
       maxLines: 300,
     });
@@ -295,11 +301,11 @@ describe("refactor-guard helpers", () => {
     // YAML 1.1 booleans and quoted scalars, matching the rest of oma-config.
     for (const truthy of ["True", "yes", "on", '"true"']) {
       writeConfig(`refactor_guard:\n  enabled: ${truthy}\n`);
-      expect(loadGuardConfig(projectDir).enabled).toBe(true);
+      expect(loadGuardConfig(config()).enabled).toBe(true);
     }
     for (const falsy of ["False", "no", "off", "'false'"]) {
       writeConfig(`refactor_guard:\n  enabled: ${falsy}\n`);
-      expect(loadGuardConfig(projectDir).enabled).toBe(false);
+      expect(loadGuardConfig(config()).enabled).toBe(false);
     }
   });
 
@@ -307,12 +313,12 @@ describe("refactor-guard helpers", () => {
     // Fail closed: a typo'd key or junk value must not silently enable forced
     // refactoring, nor blow up the hook.
     writeConfig("refactor_guard:\n  enable: true\n");
-    expect(loadGuardConfig(projectDir)).toEqual({
+    expect(loadGuardConfig(config())).toEqual({
       enabled: false,
       maxLines: 500,
     });
     writeConfig("refactor_guard:\n  enabled: maybe\n  max_lines: lots\n");
-    expect(loadGuardConfig(projectDir)).toEqual({
+    expect(loadGuardConfig(config())).toEqual({
       enabled: false,
       maxLines: 500,
     });

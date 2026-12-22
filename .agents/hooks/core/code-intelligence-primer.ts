@@ -39,51 +39,14 @@ export type {
 // ── Provider Detection ────────────────────────────────────────
 
 /**
- * Read a scalar `providers.<key>` value from oma-config yaml content without a
- * yaml dependency (core handlers must stay standalone). Returns the lowercased
- * value with trailing comments stripped, or null when absent.
+ * `providers.<key>` from the config `oma hook run` loaded, lowercased
+ * (booleans as "true" / "false").
  */
-export function readProvidersValueFromYaml(
-  content: string,
+function readProvidersValue(
+  config: HookConfig | undefined,
   key: string,
 ): string | null {
-  const lines = content.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^providers:\s*(#.*)?$/.test(l));
-  if (start === -1) return null;
-  const keyRe = new RegExp(`^\\s+${key}:\\s*(\\S.*)$`);
-  for (let i = start + 1; i < lines.length; i++) {
-    const line = lines[i] ?? "";
-    if (/^\s*(#|$)/.test(line)) continue;
-    if (!/^\s/.test(line)) break;
-    const match = line.match(keyRe)?.[1];
-    if (match) {
-      return match
-        .replace(/#.*$/, "")
-        .trim()
-        .replace(/^["']|["']$/g, "")
-        .toLowerCase();
-    }
-  }
-  return null;
-}
-
-function readCodeIntelligenceFromYaml(
-  content: string,
-): CodeIntelligenceProvider | null {
-  const val = readProvidersValueFromYaml(content, "code_intelligence");
-  if (val === "gortex" || val === "serena") return val;
-  return null;
-}
-
-/**
- * `providers.<key>` from the config `oma hook run` loaded, normalized like
- * the YAML reader (lowercased; booleans as "true" / "false").
- */
-function readProvidersValueFromConfig(
-  config: HookConfig,
-  key: string,
-): string | null {
-  const providers = config.providers;
+  const providers = config?.providers;
   if (!providers || typeof providers !== "object" || Array.isArray(providers)) {
     return null;
   }
@@ -93,81 +56,34 @@ function readProvidersValueFromConfig(
 }
 
 /**
- * Resolves the selected code-intelligence provider.
- * Uses `config` (CUE / local overlay aware, from `oma hook run`) when given,
- * otherwise oma-config.local.yaml and oma-config.yaml; falls back to
- * detecting .serena/project.yml.
+ * The selected code-intelligence provider: the config's, else Serena when the
+ * project has a .serena/project.yml.
  */
 export function detectCodeIntelligenceProvider(
   projectDir: string,
   config?: HookConfig,
 ): CodeIntelligenceProvider | null {
-  if (config) {
-    const val = readProvidersValueFromConfig(config, "code_intelligence");
-    if (val === "gortex" || val === "serena") return val;
-  } else {
-    for (const rel of [
-      join(".agents", "oma-config.local.yaml"),
-      join(".agents", "oma-config.yaml"),
-    ]) {
-      const p = join(projectDir, rel);
-      if (existsSync(p)) {
-        try {
-          const val = readCodeIntelligenceFromYaml(readFileSync(p, "utf-8"));
-          if (val) return val;
-        } catch {
-          // fall open
-        }
-      }
-    }
-  }
-  if (existsSync(join(projectDir, ".serena", "project.yml"))) {
-    return "serena";
-  }
-  return null;
-}
-
-/**
- * Backward-compatible helper: true when Serena is the active provider.
- */
-export function isSerenaProject(projectDir: string): boolean {
-  return detectCodeIntelligenceProvider(projectDir) === "serena";
+  const selected = readProvidersValue(config, "code_intelligence");
+  if (selected === "gortex" || selected === "serena") return selected;
+  return existsSync(join(projectDir, ".serena", "project.yml"))
+    ? "serena"
+    : null;
 }
 
 export type CodeIntelligenceGuardMode = "block" | "off";
 
 /**
- * Resolves `providers.code_intelligence_guard` (oma-config.local.yaml wins
- * over oma-config.yaml). `block` (default) makes code-intelligence-guard deny
- * native search tool calls while a provider is configured; `off` disables the
- * guard and leaves the primer advisory-only.
+ * `providers.code_intelligence_guard`: `block` (default) makes
+ * code-intelligence-guard deny native search tool calls while a provider is
+ * configured; `off` disables the guard and leaves the primer advisory-only.
  */
 export function detectCodeIntelligenceGuardMode(
-  projectDir: string,
   config?: HookConfig,
 ): CodeIntelligenceGuardMode {
-  if (config) {
-    const val = readProvidersValueFromConfig(config, "code_intelligence_guard");
-    return val === "off" || val === "false" || val === "warn" ? "off" : "block";
-  }
-  for (const rel of [
-    join(".agents", "oma-config.local.yaml"),
-    join(".agents", "oma-config.yaml"),
-  ]) {
-    const p = join(projectDir, rel);
-    if (!existsSync(p)) continue;
-    try {
-      const val = readProvidersValueFromYaml(
-        readFileSync(p, "utf-8"),
-        "code_intelligence_guard",
-      );
-      if (val === "off" || val === "false" || val === "warn") return "off";
-      if (val === "block" || val === "true") return "block";
-    } catch {
-      // fall open to the default
-    }
-  }
-  return "block";
+  const mode = readProvidersValue(config, "code_intelligence_guard");
+  return mode === "off" || mode === "false" || mode === "warn"
+    ? "off"
+    : "block";
 }
 
 // ── Session-once State ────────────────────────────────────────

@@ -11,8 +11,6 @@ import { join } from "node:path";
 //      (AGENTMEMORY_ENV_FILE or ~/.agentmemory/.env), then the stored secret
 //      (~/.agentmemory/secret, then $AGENTMEMORY_DATA_DIR/secret).
 // File-discovered secrets are never sent to non-loopback hosts.
-// Keep in sync with `.agents/hooks/core/agentmemory-client.ts` (hooks cannot
-// import cli/).
 
 const SECRET_KEY = "AGENTMEMORY_SECRET";
 

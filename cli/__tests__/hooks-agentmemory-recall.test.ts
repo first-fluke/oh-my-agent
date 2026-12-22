@@ -1,7 +1,6 @@
 import { createServer, type Server } from "node:http";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-  _resetReachableCache,
   parseSearchResults,
   recallFacts,
 } from "../../.agents/hooks/core/agentmemory-client.ts";
@@ -64,7 +63,6 @@ describe("CLI-backed hooks recallFacts", () => {
   afterEach(() => {
     for (const fn of cleanup.splice(0)) fn();
     delete process.env.AGENTMEMORY_URL;
-    _resetReachableCache();
   });
 
   it("short-circuits an empty query without touching the network", async () => {

@@ -2,13 +2,15 @@ import { basename } from "node:path";
 import { recallFacts } from "./agentmemory-client.ts";
 import { evolutionNoticeLines } from "./evolution-notice.ts";
 import { writeInjectLog } from "./inject-log.ts";
-import { getActiveSid, readIndex, setLastSession } from "./state-core.ts";
 import {
-  emitEvent,
+  getActiveSid,
   type OmaEvent,
   readEvents,
+  readIndex,
+  setLastSession,
   vendorHomePayload,
-} from "./state-emit.ts";
+} from "./state-core.ts";
+import { emitEvent } from "./state-emit.ts";
 import type { HandlerCtx, HandlerResult, HookInput, Vendor } from "./types.ts";
 import { type MemoryFact, renderStateSnapshot } from "./vendor-renderer.ts";
 

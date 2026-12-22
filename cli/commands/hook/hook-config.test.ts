@@ -43,9 +43,7 @@ describe("hook config inheritance", () => {
     expect(detectCodeIntelligenceProvider(project, resolved.config)).toBe(
       "gortex",
     );
-    expect(detectCodeIntelligenceGuardMode(project, resolved.config)).toBe(
-      "off",
-    );
+    expect(detectCodeIntelligenceGuardMode(resolved.config)).toBe("off");
     expect(resolved.config?.refactor_guard).toBeUndefined();
     expect(resolved.config?.language).toBeUndefined();
   });
@@ -70,9 +68,7 @@ describe("hook config inheritance", () => {
     expect(detectCodeIntelligenceProvider(project, resolved.config)).toBe(
       "serena",
     );
-    expect(detectCodeIntelligenceGuardMode(project, resolved.config)).toBe(
-      "block",
-    );
+    expect(detectCodeIntelligenceGuardMode(resolved.config)).toBe("block");
     expect(resolved.config?.refactor_guard).toEqual({ enabled: false });
   });
 

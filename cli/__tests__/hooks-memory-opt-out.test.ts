@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import {
   closeSync,
   existsSync,
@@ -10,24 +9,19 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  _resetReachableCache,
-  observeWithTimeout,
-} from "../../.agents/hooks/core/agentmemory-client.ts";
 import { validateEventEnvelope } from "../../.agents/hooks/core/event-contract.ts";
 import {
   type HookMemoryAdapter,
   withMemoryAdapter,
 } from "../../.agents/hooks/core/memory-adapter.ts";
 import {
-  retryObservePath as legacyRetryPath,
   type OmaEvent,
+  readEvents,
 } from "../../.agents/hooks/core/state-core.ts";
-import { emitEvent, readEvents } from "../../.agents/hooks/core/state-emit.ts";
+import { emitEvent } from "../../.agents/hooks/core/state-emit.ts";
 import { drainMemoryRetryQueue } from "../commands/memory/retry-drain.js";
-import { installHooks } from "../platform/skills-installer/ssot-install.js";
 import { retryObservePath } from "../state/events.js";
 import { withSelectedHookMemory } from "../state/hook-memory.js";
 import { createMemoryDeliveryTarget } from "../state/memory-delivery-target.js";
@@ -40,7 +34,7 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, homedir: vi.fn(actual.homedir) };
 });
 
-describe("standalone hook observation delivery", () => {
+describe("hook observation delivery", () => {
   let projectDir: string;
   const sid = "oma-hook-memory";
   const decision = {
@@ -62,13 +56,11 @@ describe("standalone hook observation delivery", () => {
     vi.mocked(homedir).mockReturnValue(projectDir);
     vi.stubEnv("OMA_NO_AGENTMEMORY", undefined);
     vi.stubEnv("AGENTMEMORY_URL", undefined);
-    _resetReachableCache();
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
-    _resetReachableCache();
     rmSync(projectDir, { recursive: true, force: true });
   });
 
@@ -95,55 +87,16 @@ describe("standalone hook observation delivery", () => {
     };
   }
 
-  it("acknowledges the explicit opt-out without an injected adapter", async () => {
-    vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
-    await expect(
-      observeWithTimeout({
-        sessionId: sid,
-        content: "disabled observation",
-        source: "oma-workflow",
-        projectDir,
-      }),
-    ).resolves.toBe(true);
-  });
-
   it("keeps valid L1 evidence without retries when AgentMemory is explicitly disabled", async () => {
     vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
     const event = await emitEvent(projectDir, sid, decision);
     expect(storedEvents()).toEqual(onlyValidEvent(event));
-    expect(existsSync(legacyRetryPath(projectDir))).toBe(false);
-  });
-
-  it("honors the opt-out in an installed standalone Bun hook runtime", () => {
-    installHooks(resolve(import.meta.dirname, "../.."), projectDir);
-    const output = execFileSync(
-      "bun",
-      [
-        "--eval",
-        `import { emitEvent } from "./.agents/hooks/core/state-emit.ts";
-const event = await emitEvent(process.cwd(), ${JSON.stringify(sid)}, ${JSON.stringify(decision)});
-process.stdout.write(JSON.stringify(event));`,
-      ],
-      {
-        cwd: projectDir,
-        env: {
-          ...process.env,
-          OMA_NO_AGENTMEMORY: "1",
-          AGENTMEMORY_URL: "http://127.0.0.1:1",
-        },
-        encoding: "utf-8",
-        timeout: 10_000,
-      },
-    );
-    expect(storedEvents()).toEqual(onlyValidEvent(JSON.parse(output)));
-    expect(existsSync(legacyRetryPath(projectDir))).toBe(false);
-    expect(existsSync(join(projectDir, "cli"))).toBe(false);
+    expect(existsSync(join(projectDir, ".agents/state/retry"))).toBe(false);
   });
 
   it.each([true, false])(
-    "preserves injected adapter delivery under opt-out when observe returns %s",
+    "hands a semantic event to the injected adapter once when observe returns %s",
     async (observed) => {
-      vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
       const observe = vi.fn(async () => observed);
       const adapter: HookMemoryAdapter = {
         recall: async () => [],
@@ -159,7 +112,8 @@ process.stdout.write(JSON.stringify(event));`,
         source: "oma-workflow",
         projectDir,
       });
-      expect(existsSync(legacyRetryPath(projectDir))).toBe(!observed);
+      // The adapter owns retries; the hook writes no queue of its own.
+      expect(existsSync(join(projectDir, ".agents/state/retry"))).toBe(false);
     },
   );
 
@@ -167,14 +121,6 @@ process.stdout.write(JSON.stringify(event));`,
     "keeps a missing or unreachable endpoint retryable: %s",
     async (url) => {
       vi.stubEnv("AGENTMEMORY_URL", url);
-      await expect(
-        observeWithTimeout({
-          sessionId: sid,
-          content: "pending observation",
-          source: "oma-workflow",
-          projectDir,
-        }),
-      ).resolves.toBe(false);
       const event = await withSelectedHookMemory(projectDir, () =>
         emitEvent(projectDir, sid, decision),
       );
@@ -189,22 +135,6 @@ process.stdout.write(JSON.stringify(event));`,
       });
     },
   );
-
-  it("returns the L1 event once when the retry append path is blocked", async () => {
-    const retryPath = legacyRetryPath(projectDir);
-    mkdirSync(retryPath, { recursive: true });
-    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
-    const emitted = withMemoryAdapter(
-      { recall: async () => [], observe: async () => false },
-      () => emitEvent(projectDir, sid, decision),
-    );
-    await expect(emitted).resolves.toMatchObject(decision);
-    expect(storedEvents()).toEqual(onlyValidEvent(await emitted));
-    expect(stderr).toHaveBeenCalledWith(
-      expect.stringContaining("observation retry write failed"),
-    );
-    expect(stderr).toHaveBeenCalledWith(expect.stringContaining(retryPath));
-  });
 
   it("drains later observations after an interrupted retry tail and keeps open append writers", async () => {
     const retryPath = retryObservePath(projectDir);

@@ -1,208 +1,4 @@
-#!/usr/bin/env bun
-import { existsSync, readFileSync } from "node:fs";
-import type { IncomingHttpHeaders } from "node:http";
-import http from "node:http";
-import https from "node:https";
-import { homedir } from "node:os";
-import { basename, join } from "node:path";
 import { currentMemoryAdapter } from "./memory-adapter.ts";
-
-function endpointUrl(): string | null {
-  if (process.env.OMA_NO_AGENTMEMORY === "1") return null;
-  if (process.env.AGENTMEMORY_URL) return process.env.AGENTMEMORY_URL;
-
-  const endpointPath = join(homedir(), ".agentmemory", "endpoint.json");
-  if (!existsSync(endpointPath)) return null;
-
-  try {
-    const cfg = JSON.parse(readFileSync(endpointPath, "utf-8")) as {
-      port?: number;
-      url?: string;
-    };
-    if (typeof cfg.port === "number") return `http://127.0.0.1:${cfg.port}`;
-    if (typeof cfg.url === "string" && cfg.url.trim()) return cfg.url;
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-// AgentMemory >= 0.9.x always provisions an API secret and answers 401 to
-// unauthenticated REST calls (health included). Mirror of
-// cli/state/agentmemory-auth.ts → resolveAgentMemorySecret (hooks cannot
-// import cli/), which in turn mirrors AgentMemory's `resolveClientSecret`:
-// env secret first; file-discovered secrets only for loopback endpoints.
-function usableSecret(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (trimmed.startsWith("${") && trimmed.endsWith("}")) return "";
-  return trimmed;
-}
-
-function readSecretFile(path: string): string {
-  try {
-    return usableSecret(readFileSync(path, "utf-8"));
-  } catch {
-    return "";
-  }
-}
-
-function readEnvFileSecret(path: string): string {
-  let content: string;
-  try {
-    content = readFileSync(path, "utf-8");
-  } catch {
-    return "";
-  }
-  let found = "";
-  for (const line of content.split("\n")) {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq === -1) continue;
-    const key = trimmed
-      .slice(0, eq)
-      .replace(/^export\s+/, "")
-      .trim();
-    if (key !== "AGENTMEMORY_SECRET") continue;
-    let value = trimmed.slice(eq + 1).trim();
-    const quote = value[0];
-    if ((quote === '"' || quote === "'") && value.length > 1) {
-      const close = value.indexOf(quote, 1);
-      if (close !== -1) value = value.slice(1, close);
-    } else {
-      const hash = value.indexOf(" #");
-      if (hash !== -1) value = value.slice(0, hash).trim();
-    }
-    found = usableSecret(value);
-  }
-  return found;
-}
-
-function isLoopbackUrl(url: string): boolean {
-  let hostname: string;
-  try {
-    hostname = new URL(url).hostname.toLowerCase();
-  } catch {
-    return false;
-  }
-  const bare = hostname.replace(/^\[|\]$/g, "");
-  return (
-    bare === "localhost" || bare === "::1" || /^127(?:\.\d{1,3}){3}$/.test(bare)
-  );
-}
-
-export function resolveAgentMemorySecret(
-  baseUrl: string,
-  env: NodeJS.ProcessEnv = process.env,
-): string {
-  const fromEnv = usableSecret(env.AGENTMEMORY_SECRET);
-  if (fromEnv) return fromEnv;
-  if (env.AGENTMEMORY_CREDENTIAL_MODE === "explicit") return "";
-  if (!isLoopbackUrl(baseUrl)) return "";
-  const home = join(homedir(), ".agentmemory");
-  return (
-    readEnvFileSecret(env.AGENTMEMORY_ENV_FILE || join(home, ".env")) ||
-    readSecretFile(join(home, "secret")) ||
-    (env.AGENTMEMORY_DATA_DIR
-      ? readSecretFile(join(env.AGENTMEMORY_DATA_DIR, "secret"))
-      : "")
-  );
-}
-
-let reachable: boolean | null = null;
-
-/**
- * Test-only: clear the memoized reachability probe so cases that point
- * `AGENTMEMORY_URL` at different endpoints don't leak a cached verdict into each
- * other (the probe is intentionally memoized once per process at runtime).
- */
-export function _resetReachableCache(): void {
-  reachable = null;
-}
-
-function requestAgentMemory(
-  baseUrl: string,
-  path: string,
-  options: {
-    method?: string;
-    headers?: Record<string, string>;
-    body?: string;
-    timeoutMs?: number;
-  } = {},
-): Promise<{ statusCode: number; headers: IncomingHttpHeaders; body: string }> {
-  return new Promise((resolve, reject) => {
-    const target = new URL(path, baseUrl);
-    const client = target.protocol === "https:" ? https : http;
-    if (target.protocol !== "http:" && target.protocol !== "https:") {
-      reject(new Error(`unsupported protocol ${target.protocol}`));
-      return;
-    }
-
-    const body = options.body;
-    const secret = resolveAgentMemorySecret(baseUrl);
-    const headers: Record<string, string> = {
-      ...(secret ? { authorization: `Bearer ${secret}` } : {}),
-      ...(options.headers ?? {}),
-    };
-    if (body !== undefined && headers["content-length"] === undefined) {
-      headers["content-length"] = String(Buffer.byteLength(body));
-    }
-
-    const req = client.request(
-      target,
-      {
-        method: options.method ?? "GET",
-        headers,
-      },
-      (res) => {
-        let responseBody = "";
-        res.setEncoding("utf-8");
-        res.on("data", (chunk) => {
-          responseBody += chunk;
-        });
-        res.on("end", () => {
-          resolve({
-            statusCode: res.statusCode ?? 0,
-            headers: res.headers,
-            body: responseBody,
-          });
-        });
-        res.on("error", reject);
-      },
-    );
-    req.setTimeout(options.timeoutMs ?? 500, () => {
-      req.destroy(new Error("request timed out"));
-    });
-    req.on("error", reject);
-    if (body !== undefined) req.write(body);
-    req.end();
-  });
-}
-
-export async function isAgentMemoryReachable(): Promise<boolean> {
-  if (reachable !== null) return reachable;
-  const url = endpointUrl();
-  if (!url) {
-    reachable = false;
-    return reachable;
-  }
-
-  try {
-    const response = await requestAgentMemory(url, "/agentmemory/health");
-    // Capability-based acceptance: any 2xx health response from the
-    // explicitly configured endpoint counts as reachable. Version pinning
-    // proved brittle (the published line already jumped from 0.11/0.12
-    // design targets to 0.9.x service builds), so payload shape and version
-    // are no longer gating.
-    reachable = response.statusCode >= 200 && response.statusCode < 300;
-    return reachable;
-  } catch {
-    reachable = false;
-    return reachable;
-  }
-}
 
 export interface RecalledFact {
   text: string;
@@ -315,9 +111,8 @@ export function parseSearchResults(
 }
 
 /**
- * Recall enriched facts from AgentMemory for boundary rehydration. Best-effort:
- * returns [] when the daemon is unreachable, on timeout (recall budget 2s per
- * design D34), or on any parse/transport error — never throws, never blocks L1.
+ * Recall enriched facts for boundary rehydration through the memory provider
+ * the CLI injected. Best-effort: [] on any error, never throws, never blocks L1.
  */
 export async function recallFacts(
   query: string,
@@ -325,70 +120,22 @@ export async function recallFacts(
   projectDir: string = process.cwd(),
 ): Promise<RecalledFact[]> {
   if (!query.trim()) return [];
-  // The whole body is guarded so this honors its "never throws" contract: the
-  // reachability probe and endpoint resolution can throw under load (e.g. a
-  // socket error from the shared daemon), and an unguarded throw here blanks the
-  // boundary snapshot the hook would otherwise emit. Degrade to local-only.
   try {
-    const adapter = currentMemoryAdapter(projectDir);
-    if (adapter) return await adapter.recall(query, k, projectDir);
-    if (!(await isAgentMemoryReachable())) return [];
-    const url = endpointUrl();
-    if (!url) return [];
-    const response = await requestAgentMemory(url, "/agentmemory/search", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      // Match the project identity used by observeWithTimeout. The query's
-      // project-name term is a relevance hint, not a scope restriction.
-      body: JSON.stringify({
-        query,
-        limit: k,
-        project: basename(projectDir),
-        cwd: projectDir,
-      }),
-      timeoutMs: 2000,
-    });
-    if (response.statusCode < 200 || response.statusCode >= 300) return [];
-    return parseSearchResults(response.body, k);
+    return (await currentMemoryAdapter()?.recall(query, k, projectDir)) ?? [];
   } catch {
     return [];
   }
 }
 
+/** Hand an observation to the injected provider, which owns retries. */
 export async function observeWithTimeout(payload: {
   sessionId: string;
   content: string;
   source: string;
   projectDir?: string;
 }): Promise<boolean> {
-  // Fully guarded (best-effort, never throws): the reachability probe and
-  // endpoint resolution can throw under load, and a throw here must not abort
-  // the hook that fired the observe.
   try {
-    const adapter = currentMemoryAdapter(payload.projectDir);
-    if (adapter) return await adapter.observe(payload);
-    // An explicit opt-out leaves no observation to retry. Injected adapters
-    // still own their delivery policy, including non-AgentMemory providers.
-    if (process.env.OMA_NO_AGENTMEMORY === "1") return true;
-    if (!(await isAgentMemoryReachable())) return false;
-    const url = endpointUrl();
-    if (!url) return false;
-    // AgentMemory's /observe expects a hook-event envelope
-    // (hookType, sessionId, project, cwd, timestamp) carrying the content.
-    const cwd = payload.projectDir ?? process.cwd();
-    const response = await requestAgentMemory(url, "/agentmemory/observe", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        hookType: payload.source,
-        sessionId: payload.sessionId,
-        project: basename(cwd),
-        cwd,
-        timestamp: new Date().toISOString(),
-        content: payload.content,
-      }),
-    });
-    return response.statusCode >= 200 && response.statusCode < 300;
+    return (await currentMemoryAdapter()?.observe(payload)) ?? false;
   } catch {
     return false;
   }
