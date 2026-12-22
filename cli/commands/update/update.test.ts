@@ -401,6 +401,18 @@ describe("resolveUpdateVendors", () => {
     expect(resolveUpdateVendors(root)).toEqual(["claude", "pi", "qwen"]);
   });
 
+  it("counts Copilot only when oma's hook file is there, not for any .github", () => {
+    const root = mkdtempSync(join(tmpdir(), "oma-update-vendors-"));
+    tempRoots.push(root);
+    mkdirSync(join(root, ".github", "workflows"), { recursive: true });
+
+    expect(resolveUpdateVendors(root)).toEqual([]);
+
+    mkdirSync(join(root, ".github", "hooks"));
+    writeFileSync(join(root, ".github", "hooks", "oma.json"), "{}\n");
+    expect(resolveUpdateVendors(root)).toEqual(["copilot"]);
+  });
+
   it.each([
     ["vendors:\n  - cursor\n", ["cursor"]],
     ["vendors: []\n", []],

@@ -496,6 +496,12 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       (installPresetName
         ? INSTALL_PRESETS[installPresetName].withNewSkills
         : false);
+    // A saved bundle never needs the current release again: its skills arrived
+    // with it. Only a request made on this run re-applies the same version.
+    const reapply =
+      force ||
+      options.withNewSkills === true ||
+      (requestedPreset !== undefined && withNewSkills);
 
     // Vendors this update is allowed to touch. Migrations share the set the
     // reconcile step below uses (`link` at the end of this function), so a
@@ -599,7 +605,7 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
       // The release this CLI was published with; see resolveReleaseVersion.
       const targetVersion = resolveReleaseVersion();
 
-      if (localVersion === targetVersion && !needsReconcile && !withNewSkills) {
+      if (localVersion === targetVersion && !needsReconcile && !reapply) {
         const provider = loadProviders(cwd).code_intelligence;
         const gortexReady =
           mode === "global" ||
