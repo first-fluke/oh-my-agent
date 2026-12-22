@@ -9,7 +9,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
-import { migrateUnifiedSerenaContext } from "./025-unify-serena-context.js";
 import { migrateRemoveMcpToolGroups } from "./035-remove-mcp-tool-groups.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
@@ -69,19 +68,6 @@ describe("migrateRemoveMcpToolGroups (035)", () => {
     tempRoots.push(root);
 
     expect(migrateRemoveMcpToolGroups.up(root)).toEqual([]);
-  });
-
-  // Migration 025 refreshes toolGroups only when the key exists, so it must
-  // not bring the key back on the next update.
-  it("stays removed when the Serena catalog migration runs again", () => {
-    const { root, path } = projectWithMcpConfig(
-      readFileSync(join(repoRoot, ".agents", "mcp.json"), "utf-8"),
-    );
-    migrateRemoveMcpToolGroups.up(root);
-
-    migrateUnifiedSerenaContext.up(root, { vendors: [] });
-
-    expect(JSON.parse(readFileSync(path, "utf-8")).toolGroups).toBeUndefined();
   });
 
   it("is not shipped in the config template", () => {

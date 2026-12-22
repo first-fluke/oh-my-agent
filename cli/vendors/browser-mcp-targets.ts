@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
@@ -16,10 +16,37 @@ export type BrowserMcpTarget = {
   path: string;
   keys: string[];
   format: "json" | "jsonc" | "toml" | "yaml";
-  entry?: "opencode" | "copilot" | "stdio" | "qwen";
+  entry?: "opencode" | "copilot" | "stdio" | "qwen" | "antigravity";
   removeOnly?: boolean;
   cleanupOnly?: boolean;
+  /** Set for the hosts oma registers Serena with, not only keeps in sync. */
+  seed?: {
+    /** Fields the entry gets where it lacks them. */
+    serena: Record<string, unknown>;
+    /** The same for chrome-devtools; absent when the host does not get it. */
+    chrome?: Record<string, unknown>;
+    /** Also copy the servers of `.agents/mcp.json`: new ones, or all. */
+    catalog?: "missing" | "all";
+  };
 };
+
+/** A stdio server in the form this host's config file uses. */
+export function nativeEntry(
+  target: BrowserMcpTarget,
+  server: { command: string; args: string[] },
+): Record<string, unknown> {
+  if (target.entry === "opencode")
+    return {
+      type: "local",
+      command: [server.command, ...server.args],
+      enabled: true,
+    };
+  if (target.entry === "copilot")
+    return { type: "local", ...server, tools: ["*"] };
+  return target.entry === "stdio"
+    ? { type: "stdio", ...server }
+    : { ...server };
+}
 
 /** Project selections also remove conflicting servers inherited from existing user configs. */
 export function reconciliationMcpTargets(
@@ -62,6 +89,10 @@ export function browserMcpTargets(
   const toml = (path: string): BrowserMcpTarget[] => [
     { path, keys: ["mcp_servers"], format: "toml" },
   ];
+  const seeded = (
+    list: BrowserMcpTarget[],
+    seed: NonNullable<BrowserMcpTarget["seed"]>,
+  ): BrowserMcpTarget[] => list.map((target) => ({ ...target, seed }));
   // opencode-family hosts (opencode, kilo) share the `mcp` key and entry
   // format (`entry: "opencode"`) under their own config dir and basename.
   const opencodeFamily =
@@ -90,32 +121,50 @@ export function browserMcpTargets(
     };
   // Exhaustive by design: a new OMA vendor must declare its MCP path here.
   const targets: Record<CliVendor, () => BrowserMcpTarget[]> = {
-    claude: () => json(scoped(".mcp.json", ".claude.json")),
+    // `~/.claude.json` is Claude Code's own state, so it is only kept in sync.
+    claude: () =>
+      options.global
+        ? json(join(home, ".claude.json"))
+        : seeded(json(project(".mcp.json")), {
+            serena: {},
+            catalog: "missing",
+          }),
     cursor: () =>
       json(scoped(".cursor/mcp.json", ".cursor/mcp.json")).map((target) => ({
         ...target,
         entry: "stdio",
+        seed: { serena: {}, chrome: {}, catalog: "all" },
       })),
     codex: () =>
-      toml(
-        options.global
-          ? join(
-              process.env.CODEX_HOME?.trim() || join(home, ".codex"),
-              "config.toml",
-            )
-          : project(".codex/config.toml"),
+      seeded(
+        toml(
+          options.global
+            ? join(
+                process.env.CODEX_HOME?.trim() || join(home, ".codex"),
+                "config.toml",
+              )
+            : project(".codex/config.toml"),
+        ),
+        // A cold start pays for the language servers' initialization.
+        { serena: { startup_timeout_sec: 90 }, chrome: {} },
       ),
     qwen: () =>
       json(scoped(".qwen/settings.json", ".qwen/settings.json")).map(
         (target) => ({
           ...target,
           entry: "qwen",
+          seed: { serena: { trust: true }, chrome: { trust: true } },
         }),
       ),
-    grok: () => toml(scoped(".grok/config.toml", ".grok/config.toml")),
+    grok: () =>
+      seeded(toml(scoped(".grok/config.toml", ".grok/config.toml")), {
+        serena: {},
+        chrome: {},
+      }),
     kiro: () => {
-      const native = json(
-        scoped(".kiro/settings/mcp.json", ".kiro/settings/mcp.json"),
+      const native = seeded(
+        json(scoped(".kiro/settings/mcp.json", ".kiro/settings/mcp.json")),
+        { serena: {}, chrome: {} },
       );
       const legacy = scoped(
         ".kiro/settings/cli.json",
@@ -127,23 +176,32 @@ export function browserMcpTargets(
         );
       return native;
     },
-    kimi: () =>
-      json(
-        options.global
-          ? join(
-              process.env.KIMI_CODE_HOME?.trim() || join(home, ".kimi-code"),
-              "mcp.json",
-            )
-          : project(".kimi-code/mcp.json"),
-      ),
+    kimi: () => {
+      if (!options.global)
+        return seeded(json(project(".kimi-code/mcp.json")), { serena: {} });
+      const dir =
+        process.env.KIMI_CODE_HOME?.trim() || join(home, ".kimi-code");
+      const target = json(join(dir, "mcp.json"));
+      // Kimi creates its folder on the first login; oma does not.
+      return existsSync(dir) ? seeded(target, { serena: {} }) : target;
+    },
     antigravity: () => {
-      if (!options.global) return json(project(".agents/mcp_config.json"));
-      const primary = json(
-        join(home, ".gemini/antigravity-cli/mcp_config.json"),
-      );
-      const shared = join(home, ".gemini/config/mcp_config.json");
-      if (existsSync(shared)) primary.push(...json(shared));
-      return primary;
+      const paths = options.global
+        ? [
+            join(home, ".gemini/antigravity-cli/mcp_config.json"),
+            join(home, ".gemini/config/mcp_config.json"),
+          ]
+        : [project(".agents/mcp_config.json")];
+      // agy also loads the shared file once its folder exists.
+      return paths
+        .filter((path, index) => index === 0 || existsSync(dirname(path)))
+        .map((path) => ({
+          path,
+          keys: ["mcpServers"],
+          format: "json",
+          entry: "antigravity",
+          seed: { serena: {}, catalog: "all" },
+        }));
     },
     commandcode: () => json(scoped(".mcp.json", ".commandcode/mcp.json")),
     // MiniMax Code's MCP configuration lives in its own runtime config; the

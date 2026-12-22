@@ -67,7 +67,10 @@ export function browserMcpDocument(target: BrowserMcpTarget) {
       content = applyEdits(
         content,
         modify(content, keys, value, {
-          formattingOptions: { insertSpaces: true, tabSize: 2 },
+          formattingOptions: {
+            insertSpaces: !/^\t/m.test(content),
+            tabSize: 2,
+          },
         }),
       );
     }

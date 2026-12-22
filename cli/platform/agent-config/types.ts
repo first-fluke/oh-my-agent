@@ -150,7 +150,7 @@ export interface OmaConfig {
    * One switch for every selected vendor CLI's own self-updater. `false`
    * writes each vendor's update opt-out, `true` removes the opt-outs oma
    * wrote, and an absent key leaves vendor settings untouched. See
-   * `vendors/auto-update.ts`.
+   * `vendors/host-settings.ts`.
    */
   vendor_auto_update?: boolean;
   /**

@@ -1,49 +1,37 @@
+import type { AgentVariant } from "../platform/agent-composer.js";
 import type { CliVendor } from "../types/vendors.js";
 import { OMA_SERENA_TOOLS } from "./serena.js";
 
+/** Tools and frontmatter that give a role the code-intelligence server. */
 export interface CodeIntelligenceGrant {
   /** Entries appended to the role's tool allowlist. */
   tools: string[];
   /** Frontmatter the host needs to expose the server or deny its tools. */
-  frontmatter: Record<string, unknown>;
+  frontmatter?: Record<string, unknown>;
 }
 
-export type CodeIntelligenceGrantFn = (server: string) => CodeIntelligenceGrant;
-
-export interface NativeAgentVariantFallback {
-  vendor: CliVendor;
-  destDir: string;
-  modelDefault: string;
-  effortDefault?: string;
-  maxTurnsDefault?: number;
-  toolsDefault: string[] | string;
-  protocolPath: string;
-  agents: Record<string, Record<string, unknown>>;
+/** What oma has to know about a host beyond its variant files. */
+export interface VendorDescriptor {
+  /** Frontmatter the host accepts in an agent file. Absent: anything. */
+  frontmatter?: readonly string[];
+  /** Host names of the abstract tools in a hand-written agent file. */
+  toolMapping?: Readonly<Record<string, string>>;
+  /**
+   * The host's variant inherits the session model, but a pinned preset still
+   * routes each role to its own model.
+   */
+  presetPinnedInherit?: boolean;
+  /** Used when the project has no variant file for the host. */
+  builtInVariant?: AgentVariant;
+  codeIntelligenceGrant?: (server: string) => CodeIntelligenceGrant;
+  /**
+   * How the host starts subagents, for the OMA block in AGENTS.md. Set for
+   * every host that reads that file.
+   */
+  subagents?: string;
 }
 
-export type HookSettingsStyle =
-  "standard" | "copilot" | "grok" | "qoder" | "skip-settings-merge";
-
-export interface VendorAdapterDescriptor {
-  agent: {
-    toolMapping: Record<string, string>;
-    allowedFrontmatter: readonly string[] | null;
-    supportsSkillsFrontmatter: boolean;
-    presetPinnedInherit: boolean;
-    nativeVariantFallback: NativeAgentVariantFallback | null;
-    codeIntelligenceGrant: CodeIntelligenceGrantFn | null;
-  };
-  hooks: {
-    settingsStyle: HookSettingsStyle;
-    flatHookEntries?: boolean;
-  };
-  docs: {
-    targetFile?: "AGENTS.md";
-    subagentSpawnInstruction?: string;
-  };
-}
-
-const OPENCODE_ALLOWED_FRONTMATTER = [
+const OPENCODE_FRONTMATTER = [
   "name",
   "description",
   "mode",
@@ -52,50 +40,16 @@ const OPENCODE_ALLOWED_FRONTMATTER = [
   "temperature",
   "tools",
   "permission",
-] as const;
-
-const QWEN_NATIVE_VARIANT: NativeAgentVariantFallback = {
-  vendor: "qwen",
-  destDir: ".qwen/agents",
-  modelDefault: "inherit",
-  toolsDefault: [],
-  protocolPath: ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
-  agents: {},
-};
-
-const COPILOT_NATIVE_VARIANT: NativeAgentVariantFallback = {
-  vendor: "copilot",
-  destDir: ".github/agents",
-  modelDefault: "inherit",
-  toolsDefault: [],
-  protocolPath: ".agents/skills/_shared/runtime/execution-protocols/copilot.md",
-  agents: {},
-};
+];
 
 /**
- * Unified per-vendor adapter registry consumed by agent-composer,
- * hooks-composer, and rules generation. Every `CliVendor` in
- * `ALL_CLI_VENDORS` must have an entry here.
- *
- * Key order for `AGENTS.md`-sharing vendors (`claude`, `codex`, `cursor`,
- * `qwen`, `pi`, `kilo`, `antigravity`) is preserved as the canonical rendering
- * order in merged documentation blocks.
+ * Hosts that differ from the defaults. The key order of the hosts with
+ * `subagents` is the order in which AGENTS.md lists them.
  */
-export const VENDOR_ADAPTER_DESCRIPTORS: Record<
-  CliVendor,
-  VendorAdapterDescriptor
-> = {
-  claude: {
-    agent: {
-      toolMapping: {
-        read: "Read",
-        write: "Write",
-        edit: "Edit",
-        bash: "Bash",
-        grep: "Grep",
-        glob: "Glob",
-      },
-      allowedFrontmatter: [
+export const VENDOR_DESCRIPTORS: Partial<Record<CliVendor, VendorDescriptor>> =
+  {
+    claude: {
+      frontmatter: [
         "name",
         "description",
         "tools",
@@ -106,74 +60,6 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
         "memory",
         "permissionMode",
       ],
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: (server) => ({
-        tools: [`mcp__${server}__*`],
-        frontmatter: {},
-      }),
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
-        "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
-    },
-  },
-  codex: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: [
-        "name",
-        "description",
-        "model",
-        "model_reasoning_effort",
-      ],
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: true,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
-        "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name. " +
-        "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
-    },
-  },
-  cursor: {
-    agent: {
-      toolMapping: {
-        read: "read_file",
-        write: "write_file",
-        edit: "replace",
-        bash: "run_shell_command",
-        grep: "grep_search",
-        glob: "glob",
-      },
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-      flatHookEntries: true,
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction: "`@agent-name` (defined in `.cursor/agents/`)",
-    },
-  },
-  qoder: {
-    agent: {
       toolMapping: {
         read: "Read",
         write: "Write",
@@ -182,21 +68,40 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
         grep: "Grep",
         glob: "Glob",
       },
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
+      codeIntelligenceGrant: (server) => ({ tools: [`mcp__${server}__*`] }),
+      subagents:
+        "Same-vendor native dispatch via Claude Code Agent tool with `.claude/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
     },
-    hooks: { settingsStyle: "qoder" },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
+    codex: {
+      presetPinnedInherit: true,
+      subagents:
+        "Same-vendor native dispatch via Codex custom agents in `.codex/agents/{name}.toml`; cross-vendor fallback via `oma agent spawn`. A role file without `model` runs on your model: spawn `docs-curator` and `research-explorer` with the fastest model the spawn tool lists as available, and leave `model` unset otherwise. Never invent a model name. " +
+        "When available, call `close_agent` after collecting the completed agent's result and finishing any follow-up with it.",
+    },
+    cursor: {
+      toolMapping: {
+        read: "read_file",
+        write: "write_file",
+        edit: "replace",
+        bash: "run_shell_command",
+        grep: "grep_search",
+        glob: "glob",
+      },
+      subagents: "`@agent-name` (defined in `.cursor/agents/`)",
+    },
+    qoder: {
+      subagents:
         "Use Qoder's native Agent tool for same-vendor subagents; cross-vendor fallback via `oma agent spawn`",
     },
-  },
-  qwen: {
-    agent: {
+    qwen: {
+      frontmatter: [
+        "name",
+        "description",
+        "model",
+        "tools",
+        "approvalMode",
+        "maxTurns",
+      ],
       toolMapping: {
         read: "read_file",
         write: "write_file",
@@ -205,84 +110,40 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
         grep: "grep_search",
         glob: "glob",
       },
-      allowedFrontmatter: [
-        "name",
-        "description",
-        "model",
-        "tools",
-        "approvalMode",
-        "maxTurns",
-      ],
-      supportsSkillsFrontmatter: false,
       presetPinnedInherit: true,
-      nativeVariantFallback: QWEN_NATIVE_VARIANT,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
+      builtInVariant: {
+        vendor: "qwen",
+        destDir: ".qwen/agents",
+        modelDefault: "inherit",
+        toolsDefault: [],
+        protocolPath:
+          ".agents/skills/_shared/runtime/execution-protocols/qwen.md",
+        agents: {},
+      },
+      subagents:
         "Same-vendor native dispatch via Qwen Code subagents in `.qwen/agents/{name}.md`; cross-vendor fallback via `oma agent spawn`",
     },
-  },
-  pi: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
+    pi: {
+      subagents:
         "pi has no native subagent API; use `oma agent spawn {agent} {prompt} {sessionId} --vendor pi` for CLI subprocess dispatch",
     },
-  },
-  kilo: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: OPENCODE_ALLOWED_FRONTMATTER,
-      supportsSkillsFrontmatter: false,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
+    kilo: {
+      frontmatter: OPENCODE_FRONTMATTER,
+      subagents:
         "Same-vendor native dispatch via the Kilo `task` tool with `subagent_type: {agent-id}` (subagents in `.kilo/agents/{name}.md`); cross-vendor fallback via `oma agent spawn`",
     },
-  },
-  antigravity: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: ["name", "description", "model"],
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
+    antigravity: {
+      subagents:
         "Same-vendor native dispatch via `invoke_subagent` tool (with `define_subagent` when needed) when using the session's model; `oma agent spawn ... --vendor antigravity --model-id <model>` (over `agy acp`) when pinning a model or dispatching cross-vendor",
     },
-  },
-  grok: {
-    agent: {
+    minimax: {
+      subagents:
+        "Same-vendor native dispatch via MiniMax Code's `task` tool (native subagents); oma has no `oma agent spawn` runtime for MiniMax yet, so cross-vendor roles run in the main session",
+    },
+    opencode: {
+      frontmatter: OPENCODE_FRONTMATTER,
+    },
+    grok: {
       toolMapping: {
         read: "read_file",
         write: "write_file",
@@ -292,102 +153,23 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
         glob: "list_dir",
         ask: "ask_user",
       },
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
     },
-    hooks: {
-      settingsStyle: "grok",
-    },
-    docs: {},
-  },
-  kimi: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {},
-  },
-  kiro: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
+    kiro: {
       codeIntelligenceGrant: (server) => ({
         tools: [`@${server}`],
         frontmatter: { includeMcpJson: true },
       }),
     },
-    hooks: {
-      settingsStyle: "skip-settings-merge",
-    },
-    docs: {},
-  },
-  commandcode: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
+    commandcode: {
       codeIntelligenceGrant: (server) => ({
         tools:
           server === "serena"
             ? OMA_SERENA_TOOLS.map((tool) => `mcp__serena__${tool}`)
             : [],
-        frontmatter: {},
       }),
     },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {},
-  },
-  minimax: {
-    agent: {
-      // No generated agent files: MiniMax Code has no documented
-      // project-level agent directory, so `agents.dir` is null.
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      // `.minimax/hooks.json` uses the Claude-style nested group shape; the
-      // dedicated installer (vendors/minimax/hooks.ts) owns the write because
-      // of MiniMax's 10s handler timeout cap and its scope semantics.
-      settingsStyle: "standard",
-    },
-    docs: {
-      targetFile: "AGENTS.md",
-      subagentSpawnInstruction:
-        "Same-vendor native dispatch via MiniMax Code's `task` tool (native subagents); oma has no `oma agent spawn` runtime for MiniMax yet, so cross-vendor roles run in the main session",
-    },
-  },
-  copilot: {
-    agent: {
-      toolMapping: {
-        read: "read",
-        write: "edit",
-        edit: "edit",
-        bash: "execute",
-        grep: "search",
-        glob: "search",
-      },
-      allowedFrontmatter: [
+    copilot: {
+      frontmatter: [
         "name",
         "description",
         "tools",
@@ -399,71 +181,28 @@ export const VENDOR_ADAPTER_DESCRIPTORS: Record<
         "metadata",
         "target",
       ],
-      supportsSkillsFrontmatter: false,
-      presetPinnedInherit: false,
-      nativeVariantFallback: COPILOT_NATIVE_VARIANT,
-      codeIntelligenceGrant: null,
+      toolMapping: {
+        read: "read",
+        write: "edit",
+        edit: "edit",
+        bash: "execute",
+        grep: "search",
+        glob: "search",
+      },
+      builtInVariant: {
+        vendor: "copilot",
+        destDir: ".github/agents",
+        modelDefault: "inherit",
+        toolsDefault: [],
+        protocolPath:
+          ".agents/skills/_shared/runtime/execution-protocols/copilot.md",
+        agents: {},
+      },
     },
-    hooks: {
-      settingsStyle: "copilot",
-    },
-    docs: {},
-  },
-  opencode: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: OPENCODE_ALLOWED_FRONTMATTER,
-      supportsSkillsFrontmatter: false,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {},
-  },
-  hermes: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {},
-  },
-  zcode: {
-    agent: {
-      toolMapping: {},
-      allowedFrontmatter: null,
-      supportsSkillsFrontmatter: true,
-      presetPinnedInherit: false,
-      nativeVariantFallback: null,
-      codeIntelligenceGrant: null,
-    },
-    hooks: {
-      settingsStyle: "standard",
-    },
-    docs: {},
-  },
-};
+  };
 
-export function getVendorDescriptor(
-  vendor: string,
-): VendorAdapterDescriptor | undefined {
-  return Object.hasOwn(VENDOR_ADAPTER_DESCRIPTORS, vendor)
-    ? VENDOR_ADAPTER_DESCRIPTORS[vendor as CliVendor]
-    : undefined;
+export function vendorDescriptor(vendor: string): VendorDescriptor {
+  return Object.hasOwn(VENDOR_DESCRIPTORS, vendor)
+    ? (VENDOR_DESCRIPTORS[vendor as CliVendor] ?? {})
+    : {};
 }
-
-/** Ordered list of vendors that declare a managed doc target file (e.g. AGENTS.md). */
-export const DOC_VENDOR_ORDER: readonly CliVendor[] = (
-  Object.keys(VENDOR_ADAPTER_DESCRIPTORS) as CliVendor[]
-).filter((vendor) =>
-  Boolean(VENDOR_ADAPTER_DESCRIPTORS[vendor].docs.targetFile),
-);

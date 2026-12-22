@@ -14,14 +14,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createPersistentFixture } from "../../test/persistent-fixture.js";
 import {
   findDanglingVendorWrappers,
-  generatedWrapperWorkflow,
   removeDanglingVendorWrappers,
 } from "./dangling-wrappers.js";
 import {
   WORKFLOW_LINK_LEDGER_PATH,
   WorkflowLinkLedger,
 } from "./workflow-link-ledger.js";
-import { stampWorkflowWrapper } from "./wrapper-ownership.js";
+import {
+  generatedWrapperWorkflow,
+  stampWorkflowWrapper,
+} from "./wrapper-ownership.js";
 
 const testHome = vi.hoisted(() => ({ path: undefined as string | undefined }));
 vi.mock("node:os", async (importOriginal) => {

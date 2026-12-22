@@ -8,14 +8,17 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { parse as parseJsonc } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Keep the project writers real and prevent unrelated HOME settings writes.
+// Copilot's own settings live in HOME; no pass here may touch the real one.
+const fixture = vi.hoisted(() => ({ home: "/unused-fixture-home" }));
+vi.mock("node:os", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:os")>()),
+  homedir: () => fixture.home,
+}));
 vi.mock("../../../vendors/host-trust.js", () => ({
   hostTrustSteps: () => [],
-}));
-vi.mock("../../../vendors/limits.js", () => ({
-  syncVendorLimits: () => [],
 }));
 
 import {
@@ -32,6 +35,7 @@ describe("link Copilot project settings", () => {
   beforeEach(() => {
     _resetInstallContext();
     root = mkdtempSync(join(tmpdir(), "oma-link-copilot-settings-"));
+    fixture.home = join(root, "home");
     settingsPath = join(root, ".github", "copilot", "settings.json");
     mkdirSync(join(root, ".agents", "rules"), { recursive: true });
     configure("vendors: [copilot]\n");
@@ -62,7 +66,7 @@ describe("link Copilot project settings", () => {
     expect(plan).toContainEqual({
       path: settingsPath,
       kind: "write",
-      reason: "copilot settings (native co-author)",
+      reason: "host settings",
     });
   });
 
@@ -129,7 +133,7 @@ describe("link Copilot project settings", () => {
 
       link({ root, quiet: true });
 
-      expect(JSON.parse(readFileSync(settingsPath, "utf-8"))).toEqual({
+      expect(parseJsonc(readFileSync(settingsPath, "utf-8"))).toEqual({
         includeCoAuthoredBy: false,
         theme: "dark",
         permissions: { allow: ["shell(git status)"] },
@@ -176,7 +180,7 @@ describe("link Copilot project settings", () => {
     expect(plan).toContainEqual({
       path: settingsPath,
       kind: "write",
-      reason: "copilot settings (native co-author)",
+      reason: "host settings",
     });
     expect(existsSync(dirname(settingsPath))).toBe(false);
     expect(listBackups(settingsPath)).toEqual([]);
@@ -191,7 +195,7 @@ describe("link Copilot project settings", () => {
     expect(plan).toContainEqual({
       path: settingsPath,
       kind: "write",
-      reason: "copilot settings (native co-author)",
+      reason: "host settings",
     });
     expect(readFileSync(settingsPath, "utf-8")).toBe(original);
     expect(listBackups(settingsPath)).toEqual([]);
@@ -218,10 +222,6 @@ describe("link Copilot project settings", () => {
     const { plan } = link({ root, quiet: true, dryRun: true });
 
     expect(existsSync(settingsPath)).toBe(false);
-    expect(
-      plan.some(
-        (entry) => entry.reason === "copilot settings (native co-author)",
-      ),
-    ).toBe(false);
+    expect(plan.some((entry) => entry.reason === "host settings")).toBe(false);
   });
 });

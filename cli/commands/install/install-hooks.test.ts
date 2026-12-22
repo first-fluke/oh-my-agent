@@ -503,6 +503,7 @@ describe("installHooksFromVariant", () => {
         settingsFile: ".cursor/hooks.json",
         projectDirEnv: null,
         runtime: "bun",
+        flatHookEntries: true,
         events: {
           UserPromptSubmit: {
             hook: "keyword-detector.ts",

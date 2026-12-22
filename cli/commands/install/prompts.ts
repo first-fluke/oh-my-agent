@@ -1,7 +1,6 @@
 import { dirname } from "node:path";
 import * as p from "@clack/prompts";
 import pc from "picocolors";
-import { getVendorCapabilities } from "../../constants/vendor-capabilities.js";
 import { getExistingInstallPreset } from "../../platform/install-preset-store.js";
 import {
   INSTALL_PRESET_NAMES,
@@ -543,7 +542,7 @@ export async function selectClisWithConsent(
         );
         continue;
       }
-      const nativeSkills = getVendorCapabilities(cli)?.skills.native === true;
+      const nativeSkills = CLI_SKILLS_DIR[cli].native === true;
       const homeTarget = nativeSkills
         ? `~/${dirname(CLI_SKILLS_DIR[cli].homePath)}`
         : getVendorDisplayPath(cli);

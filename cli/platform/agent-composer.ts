@@ -12,7 +12,7 @@ import {
 } from "../utils/frontmatter.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import { getVendorDescriptor } from "../vendors/descriptors.js";
+import { vendorDescriptor } from "../vendors/descriptors.js";
 import { normalizeAgentId, type OmaConfig } from "./agent-config.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { safeGetInstallMode } from "./install-context.js";
@@ -106,7 +106,7 @@ function renderMarkdownAgent(
   config: AgentConfig,
   { vendor, variant, definitionsRoot, server }: RenderTarget,
 ): RenderedAgentFile {
-  const rules = getVendorDescriptor(vendor)?.agent;
+  const host = vendorDescriptor(vendor);
   const opencode = isOpencodeFamily(vendor);
   const copilot = vendor === "copilot";
 
@@ -115,10 +115,10 @@ function renderMarkdownAgent(
       // Copilot inherits every tool unless its own variant lists some.
       (!copilot && frontmatter.tools) ||
       variant.toolsDefault,
-  ).map((tool) => rules?.toolMapping[tool.toLowerCase()] ?? tool);
+  ).map((tool) => host.toolMapping?.[tool.toLowerCase()] ?? tool);
   const grant =
     server && tools.length > 0
-      ? rules?.codeIntelligenceGrant?.(server)
+      ? host.codeIntelligenceGrant?.(server)
       : undefined;
   tools.push(...(grant?.tools ?? []).filter((tool) => !tools.includes(tool)));
 
@@ -156,7 +156,10 @@ function renderMarkdownAgent(
     // The opencode family expresses reasoning depth as a model `variant` (#583-2).
     fm[opencode ? "variant" : "effort"] = config.effort;
   }
-  if (frontmatter.skills && (rules?.supportsSkillsFrontmatter ?? !opencode))
+  if (
+    frontmatter.skills &&
+    (!host.frontmatter || host.frontmatter.includes("skills"))
+  )
     fm.skills = frontmatter.skills;
   Object.assign(fm, variant.extraDefault, config.extra);
   if (copilot) fm["include-custom-instructions"] ??= true;
@@ -256,7 +259,7 @@ export function sanitizeFrontmatterForVendor(
   frontmatter: Record<string, unknown>,
   vendor: string,
 ): Record<string, unknown> {
-  const allowedKeys = getVendorDescriptor(vendor)?.agent.allowedFrontmatter;
+  const allowedKeys = vendorDescriptor(vendor).frontmatter;
 
   // Unknown vendor or vendor without allow-list: pass through unchanged.
   if (!allowedKeys) return { ...frontmatter };
@@ -299,8 +302,7 @@ function loadAgentVariant(
     "variants",
     `${vendor}.json`,
   );
-  const builtIn =
-    getVendorDescriptor(vendor)?.agent.nativeVariantFallback ?? undefined;
+  const builtIn = vendorDescriptor(vendor).builtInVariant;
   if (!existsSync(variantPath)) return { variant: builtIn, rejected: false };
   const variant = safeLoadVariant<AgentVariant>({
     variantPath,
@@ -353,7 +355,7 @@ function modelRouter(
     !!preset &&
     preset !== "free" &&
     preset !== "auto" &&
-    (getVendorDescriptor(vendor)?.agent.presetPinnedInherit === true ||
+    (vendorDescriptor(vendor).presetPinnedInherit ||
       variant.modelDefault !== "inherit");
 
   return (agentKey, config) => {

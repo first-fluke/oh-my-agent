@@ -10,7 +10,6 @@ import { dirname, join } from "node:path";
 import { parse } from "smol-toml";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { syncBrowserMcp } from "./browser-mcp.js";
-import { applyQwenSettings } from "./qwen/settings.js";
 import type { DevToolsBrowser } from "./serena.js";
 
 const aside = vi.hoisted(() => vi.fn(() => "aside"));
@@ -50,7 +49,15 @@ describe("browser MCP reconciliation", () => {
     { browsers: ["aside", "firefox"], names: ["aside", "firefox-devtools"] },
     { browsers: [], names: [] },
   ])("trusts only selected Qwen browsers: $browsers", ({ browsers, names }) => {
-    write(".qwen/settings.json", JSON.stringify(applyQwenSettings({})));
+    write(
+      ".qwen/settings.json",
+      JSON.stringify({
+        mcpServers: {
+          serena: { command: "oma" },
+          "chrome-devtools": { command: "npx" },
+        },
+      }),
+    );
     syncBrowserMcp(root, browsers, ["qwen", "cursor"]);
     const servers = read(".qwen/settings.json").mcpServers;
     expect(Object.keys(servers).sort()).toEqual(["serena", ...names].sort());

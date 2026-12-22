@@ -26,14 +26,11 @@ import { _resetInstallContext, setInstallContext } from "./install-context.js";
 // Covers:
 //   1. claude allow-list: only permitted fields pass through
 //   2. claude + effort: field dropped, R14 WARN emitted (regression for R14)
-//   3. codex allow-list: only permitted fields pass through
-//   4. gemini allow-list: only permitted fields pass through
-//   5. antigravity allow-list: only permitted fields pass through
-//   6. qwen allow-list: only permitted fields pass through
-//   7. Unknown vendor: all fields pass through (no allow-list defined)
-//   8. Pure function: input object is never mutated
-//   9. Non-effort unknown field on claude: generic WARN emitted
-//  10. Fields not in the frontmatter are simply absent from the result
+//   3. qwen allow-list: only permitted fields pass through
+//   4. Unknown vendor: all fields pass through (no allow-list defined)
+//   5. Pure function: input object is never mutated
+//   6. Non-effort unknown field on claude: generic WARN emitted
+//   7. Fields not in the frontmatter are simply absent from the result
 // ---------------------------------------------------------------------------
 
 describe("sanitizeFrontmatterForVendor — claude", () => {
@@ -130,108 +127,6 @@ describe("sanitizeFrontmatterForVendor — claude", () => {
 
     expect(result).toEqual(input);
     expect(warnSpy).not.toHaveBeenCalled();
-  });
-});
-
-describe("sanitizeFrontmatterForVendor — codex", () => {
-  let warnSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("keeps all allowed codex fields and drops unsupported ones", () => {
-    const input = {
-      name: "backend-engineer",
-      description: "Backend specialist",
-      model: "openai/o3",
-      model_reasoning_effort: "high",
-      sandbox_mode: "workspace-write",
-      // unsupported:
-      tools: "Read, Write",
-      maxTurns: 20,
-      effort: "high",
-    };
-
-    const result = sanitizeFrontmatterForVendor(input, "codex");
-
-    expect(result).toEqual({
-      name: "backend-engineer",
-      description: "Backend specialist",
-      model: "openai/o3",
-      model_reasoning_effort: "high",
-    });
-    // Codex ignores sandbox_mode in a custom agent file.
-    expect(result).not.toHaveProperty("sandbox_mode");
-    expect(result).not.toHaveProperty("tools");
-    expect(result).not.toHaveProperty("maxTurns");
-    expect(result).not.toHaveProperty("effort");
-  });
-
-  it("warns for each dropped codex field", () => {
-    const input = {
-      name: "db-engineer",
-      description: "DB specialist",
-      model: "openai/o3",
-      model_reasoning_effort: "medium",
-      sandbox_mode: "workspace-write",
-      tools: "Read, Bash",
-      maxTurns: 15,
-    };
-
-    sanitizeFrontmatterForVendor(input, "codex");
-
-    expect(warnSpy).toHaveBeenCalledTimes(3);
-    const warnMessages: string[] = warnSpy.mock.calls.map(
-      (c: unknown[]) => c[0] as string,
-    );
-    expect(warnMessages.some((m) => m.includes("'sandbox_mode'"))).toBe(true);
-    expect(warnMessages.some((m) => m.includes("'tools'"))).toBe(true);
-    expect(warnMessages.some((m) => m.includes("'maxTurns'"))).toBe(true);
-    expect(warnMessages.every((m) => m.includes("codex variant"))).toBe(true);
-  });
-});
-
-describe("sanitizeFrontmatterForVendor — antigravity", () => {
-  let warnSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it("keeps only name, description, model and drops everything else", () => {
-    const input = {
-      name: "backend-engineer",
-      description: "Backend specialist",
-      model: "antigravity/flux-1",
-      tools: "read_file, write_file",
-      maxTurns: 20,
-      effort: "high",
-      thinking: true,
-    };
-
-    const result = sanitizeFrontmatterForVendor(input, "antigravity");
-
-    expect(result).toEqual({
-      name: "backend-engineer",
-      description: "Backend specialist",
-      model: "antigravity/flux-1",
-    });
-    expect(warnSpy).toHaveBeenCalledTimes(4);
-    const warnMessages: string[] = warnSpy.mock.calls.map(
-      (c: unknown[]) => c[0] as string,
-    );
-    expect(warnMessages.every((m) => m.includes("antigravity variant"))).toBe(
-      true,
-    );
   });
 });
 

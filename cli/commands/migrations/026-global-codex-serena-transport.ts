@@ -7,15 +7,13 @@
  * Repair the exact OMA-owned `uvx --from git+…/serena` shape during a project
  * update, while preserving every unrelated user-global setting.
  */
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { serenaTransportMode } from "../../utils/config.js";
-import {
-  migrateLegacyCodexSerena,
-  parseCodexConfig,
-  serializeCodexConfig,
-} from "../../vendors/codex/settings.js";
+import { isRecord } from "../../utils/type-guards.js";
+import { browserMcpDocument } from "../../vendors/browser-mcp-document.js";
+import { refreshSerenaEntry, serenaMcpEntry } from "../../vendors/serena.js";
 import type { Migration } from "./index.js";
 import { allowsVendor, type MigrationContext } from "./vendor-scope.js";
 
@@ -27,20 +25,24 @@ export const migrateGlobalCodexSerenaTransport: Migration = {
     const configPath = join(homedir(), ".codex", "config.toml");
     if (!existsSync(configPath)) return [];
 
-    let settings: unknown;
+    const key = ["mcp_servers", "serena"];
+    let doc: ReturnType<typeof browserMcpDocument>;
+    let entry: unknown;
     try {
-      settings = parseCodexConfig(readFileSync(configPath, "utf-8"));
+      doc = browserMcpDocument({ path: configPath, keys: [], format: "toml" });
+      entry = doc.get(key);
     } catch {
       return [];
     }
+    if (!isRecord(entry) || entry.command !== "uvx") return [];
+    const launcher = serenaMcpEntry("ide", serenaTransportMode(cwd));
+    const updated = refreshSerenaEntry(entry, { ...launcher });
+    if (updated === entry) return [];
 
-    const migrated = migrateLegacyCodexSerena(
-      settings,
-      serenaTransportMode(cwd),
-    );
-    if (!migrated) return [];
-
-    writeFileSync(configPath, `${serializeCodexConfig(migrated)}\n`, "utf-8");
+    doc.set(key, { startup_timeout_sec: 90, ...updated });
+    const change = doc.result();
+    if (!change) return [];
+    writeFileSync(configPath, change.content, "utf-8");
     return ["~/.codex/config.toml (legacy Serena launcher → OMA bridge)"];
   },
 };

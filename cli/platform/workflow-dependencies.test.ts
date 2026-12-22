@@ -15,7 +15,6 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { PRESETS } from "../constants/index.js";
 import { canCreateFileSymlink } from "../test/link-assertions.js";
-import { installPiPromptTemplates } from "./pi-prompts.js";
 import {
   inspectWorkflowAvailability,
   WORKFLOW_DEPENDENCIES,
@@ -24,6 +23,7 @@ import {
   createVendorWorkflowSymlinks,
   getInstalledWorkflowNames,
   installCopilotWorkflowPrompts,
+  installPiPromptTemplates,
   installZcodeWorkflowCommands,
 } from "./skills-installer/workflow-links.js";
 
