@@ -1,4 +1,3 @@
-#!/usr/bin/env bun
 /**
  * oh-my-agent — Skill Injector Hook (UserPromptSubmit)
  *
@@ -20,36 +19,20 @@ import {
   readFileSync,
   writeFileSync,
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
-import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
+import { dirname, join, resolve } from "node:path";
 import { toPosixPath } from "./fs-utils.ts";
-import { makePromptOutput } from "./hook-output.ts";
 import { omaHome } from "./oma-home.ts";
-import { isRelayedAgentMessage, normalizePromptInput } from "./prompt-input.ts";
+import { isRelayedAgentMessage } from "./prompt-input.ts";
 import {
   explicitSkillMentions,
   knownSkillNames,
   recordSkillRoutes,
 } from "./skill-route.ts";
-// triggers.json is imported statically: bundler inlines it into the oma binary;
-// standalone bun runs resolve the sibling file (pi / direct run).
 import embeddedTriggers from "./triggers.json" with { type: "json" };
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
-import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 const MAX_SKILLS = 3;
 const SESSION_TTL_MS = 60 * 60 * 1000;
-
-// ── Vendor Detection ──────────────────────────────────────────
-
-function getSessionId(input: Record<string, unknown>): string {
-  return (
-    (input.sessionId as string) ||
-    (input.session_id as string) ||
-    agyConversationId(input) ||
-    "unknown"
-  );
-}
 
 // ── Config Loading ────────────────────────────────────────────
 
@@ -557,45 +540,3 @@ export async function run(
   );
   return { type: "context", additionalContext: formatContext(fresh) };
 }
-
-// ── Standalone entry (pi subprocess / direct bun invocation) ──
-
-async function main() {
-  const raw = readFileSync(0, "utf-8");
-  let input: Record<string, unknown>;
-  try {
-    input = JSON.parse(raw);
-  } catch {
-    process.exit(0);
-  }
-
-  const vendor = detectVendorFromInput(input, "prompt", import.meta.filename);
-  const projectDir = getProjectDir(vendor, input);
-  const sessionId = getSessionId(input);
-  let prompt = normalizePromptInput(input.prompt);
-
-  // agy's PreInvocation stdin carries no `prompt`; recover it from the
-  // transcript, and only act on the first invocation of a turn.
-  if (vendor === "antigravity" && !prompt) {
-    const invocationNum = input.invocationNum;
-    if (typeof invocationNum === "number" && invocationNum > 1) process.exit(0);
-    prompt = readAgyPrompt(input.transcriptPath, input.lastUserInput);
-  }
-
-  // Build canonical inputs and delegate to run() — single logic source.
-  const hookInput: HookInput = { kind: "prompt", prompt, cwd: projectDir };
-  const ctx: HandlerCtx = { vendor, cwd: projectDir, sid: sessionId };
-
-  const result = await run(hookInput, ctx);
-  if (result && result.type === "context") {
-    process.stdout.write(makePromptOutput(vendor, result.additionalContext));
-  }
-  process.exit(0);
-}
-
-if (import.meta.main) {
-  main().catch(() => process.exit(0));
-}
-
-// Avoid unused-import lint for basename when testing subsets of this module.
-void basename;

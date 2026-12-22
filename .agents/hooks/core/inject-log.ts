@@ -2,8 +2,8 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ensureSessionStorage } from "./session-storage.ts";
+import { sessionDir } from "./state-core.ts";
 import { withSessionWriteLock } from "./state-index-lock.ts";
-import { sessionDir } from "./state-marker.ts";
 import type { MemoryFact } from "./vendor-renderer.ts";
 
 /**

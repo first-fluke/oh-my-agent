@@ -21,10 +21,10 @@ import {
   setActiveSession,
   setLastSession,
   updateIndex,
-} from "../../.agents/hooks/core/state-marker.ts";
+} from "../../.agents/hooks/core/state-core.ts";
 
 const STATE_MARKER_PATH = fileURLToPath(
-  new URL("../../.agents/hooks/core/state-marker.ts", import.meta.url),
+  new URL("../../.agents/hooks/core/state-core.ts", import.meta.url),
 );
 
 /** Run a writer module in a real bun subprocess; resolve with its exit code. */

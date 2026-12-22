@@ -16,7 +16,7 @@ import { projectStateDir, readIndex, updateIndex } from "./events.js";
 const cliModule = resolve(import.meta.dirname, "events.ts");
 const hookModule = resolve(
   import.meta.dirname,
-  "../../.agents/hooks/core/state-marker.ts",
+  "../../.agents/hooks/core/state-core.ts",
 );
 
 describe("state index concurrent writers", () => {
