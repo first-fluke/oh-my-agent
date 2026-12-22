@@ -1024,13 +1024,7 @@ flowchart LR
   bridgeB -->|HTTP| server
 ```
 
-**Ciclo de vida:** la primera sesión inicia el servidor, las siguientes lo reutilizan y
-cada proxy se registra como cliente. Cuando se desconecta la última sesión, el servidor
-se mantiene caliente durante 10 minutos —un reinicio vuelve a conectarlo— y, de lo contrario,
-el siguiente bridge que se inicia lo apaga. No hay fallback automático a stdio: si
-el servidor compartido no puede iniciarse, la conexión MCP falla con
-`Shared Serena is unavailable for <root>`. Ejecuta `oma doctor` y después reintenta la
-conexión MCP.
+**Ciclo de vida:** la memoria depende del uso, no del número de sesiones abiertas. El proxy completa la conexión MCP con respuestas guardadas e inicia el servidor con la primera llamada a una herramienta; solo la primera sesión después de actualizar Serena u OMA lo inicia de inmediato. Un servidor de lenguaje se inicia con la primera solicitud de un archivo de su lenguaje y se detiene tras `serena.language_server_idle_minutes` (5) sin uso. El servidor se detiene tras `serena.idle_minutes` (15) sin llamadas a herramientas, aunque haya sesiones abiertas, y la siguiente llamada lo vuelve a iniciar. Cuando la última sesión termina o se mata, el servidor y sus servidores de lenguaje terminan en unos 30 segundos. Un servidor atiende una sola carpeta, por lo que los resultados y las ediciones nunca se mezclan entre worktrees de Git. No hay fallback automático a stdio: si el servidor compartido no puede iniciarse, falla la conexión MCP o la llamada a la herramienta. Ejecute `oma doctor` y vuelva a intentarlo.
 
 Puedes desactivarlo con `serena.mode: stdio` en `.agents/oma-config.yaml`.
 

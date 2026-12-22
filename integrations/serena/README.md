@@ -64,7 +64,7 @@ bun /path/to/oh-my-agent/cli/cli.ts serena setup
 ```
 
 That compatibility launcher remains tied to this source checkout until setup is
-run through an installed release. Packaging includes the four Python assets.
+run through an installed release. Packaging includes the five Python assets.
 
 ## Python symbol cache memory
 
@@ -88,6 +88,26 @@ sessions reuse it. Broad queries can still require large temporary object
 graphs. These settings bound cache retention, not the process's entire heap.
 Running servers pick up the change after restart. OMA leaves active sessions
 running and reports a pending restart instead of interrupting them.
+
+## Language server lifecycle
+
+Upstream starts every server in `language_servers` with the project and keeps it
+until Serena ends. `oma_lifecycle.py` changes that without a second process:
+
+- `get_language_server(path)` starts only the server of that file's language.
+  A project-wide symbol search starts a server with its first LSP message, so
+  symbols from the cache above need none.
+- A server without messages for `serena.language_server_idle_minutes` is stopped
+  on Serena's own task queue, where it cannot overlap with a tool call. The
+  manager creates a new one on the next access, as it does after a crash.
+- `oma bridge` starts the shared daemon with `OMA_SERENA_DAEMON`, which names
+  the registry record of its clients. Such a daemon ends 30 seconds after its
+  last client process is gone, however that process ended, and after
+  `serena.idle_minutes` without a tool call. A Serena started another way never
+  ends itself.
+
+The scheduled `oma serena daemon gc` stays as the fallback for a daemon that
+hangs or runs without this part.
 
 ## Project SDK
 
@@ -139,6 +159,8 @@ expected to remain stable during a check. CI remains the full analysis authority
 ```sh
 ~/.local/share/uv/tools/serena-agent/bin/python3 -m unittest discover \
   -s integrations/serena -p 'test_*.py'
+OMA_BRIDGE_TESTS=1 ~/.local/share/uv/tools/serena-agent/bin/python3 -m unittest \
+  integrations/serena/test_bridge_lifecycle.py
 cd cli
 bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
   io/serena-daemon.test.ts commands/serena/check.test.ts \
@@ -147,5 +169,6 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
-changes, active stale-runtime checks, busy-server reuse, and safe stale-server
+changes, lazy start, idle stop and killed sessions on Linux, macOS and Windows,
+separate folders, active stale-runtime checks, busy-server reuse, and safe stale-server
 replacement.

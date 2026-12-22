@@ -5,6 +5,7 @@ import {
 import { resolveProjectRoot as resolveHookProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   clearBridgeRuntimeListeners,
+  type HandshakeCache,
   runMcpHttpStdioBridge,
 } from "../../io/mcp-bridge.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
@@ -12,6 +13,7 @@ import {
   formatDaemonFailure,
   readLastDaemonFailure,
 } from "../../io/serena-daemon/failure.js";
+import { serenaHandshakeCache } from "../../io/serena-daemon/handshake-cache.js";
 import {
   daemonKey,
   detachClient,
@@ -88,12 +90,11 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
   // An explicit URL (argument or env) means the caller manages the server;
   // otherwise oma resolves the project's shared daemon and starts it on demand.
   const explicitUrl = mcpUrlArg || process.env.OMA_BRIDGE_URL;
-  let mcpUrl: string;
-  let recoverTarget: ((error: Error) => Promise<string | null>) | undefined;
+  let mcpUrl = explicitUrl;
+  let handshake: HandshakeCache | undefined;
+  let recoverTarget: (() => Promise<string | null>) | undefined;
 
-  if (explicitUrl) {
-    mcpUrl = explicitUrl;
-  } else {
+  if (!explicitUrl) {
     if (isUnservableProjectRoot(root)) {
       markSerenaUnavailable(markerRoot, "unservable_project_root");
       throw new Error(
@@ -102,68 +103,73 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
       );
     }
     const agentInterface = context === OMA_SERENA_CONTEXT ? "repl" : undefined;
-    let runtime: ReturnType<typeof prepareSerenaRuntime> | undefined;
-    if (agentInterface) {
-      try {
-        runtime = prepareSerenaRuntime(root);
-      } catch (error) {
-        // An unusable runtime (e.g. Serena older than v2) never reaches the
-        // daemon step, so this path has to record the marker itself.
-        markSerenaUnavailable(markerRoot, "runtime_prepare_failed");
-        throw error;
-      }
-    }
     const key = daemonKey(root, context, agentInterface);
-    /** Same project key and runtime revision for the first start and recovery. */
-    const acquire = () =>
-      ensureSerenaDaemon({
+    const prepare = () =>
+      agentInterface ? prepareSerenaRuntime(root) : undefined;
+
+    let runtime: ReturnType<typeof prepare>;
+    try {
+      runtime = prepare();
+    } catch (error) {
+      // An unusable runtime (e.g. Serena older than v2) never reaches the
+      // daemon step, so this path has to record the marker itself.
+      markSerenaUnavailable(markerRoot, "runtime_prepare_failed");
+      throw error;
+    }
+
+    /** Attach to the project's daemon, starting one when none is running. */
+    const acquire = async (): Promise<string | null> => {
+      const daemon = await ensureSerenaDaemon({
         root,
         context,
         agentInterface,
         runtimeRevision: runtime?.runtimeRevision,
       });
-    const daemon = await acquire();
-    if (!daemon) {
-      detachClient(key);
-      markSerenaUnavailable(markerRoot, "daemon_unavailable");
-      throw new Error(
-        `Shared Serena is unavailable for ${root}. Check 'oma doctor' and retry the MCP connection. ` +
-          "Automatic stdio fallback is disabled because it duplicates the language-server stack under memory pressure. " +
-          "Use serena.mode: stdio only when a dedicated server is intended." +
-          daemonFailureDetail(root),
-      );
-    }
-    clearSerenaUnavailable(markerRoot);
-    console.error(
-      daemon.recoveredFromPid !== undefined
-        ? `[Bridge] Restarted unresponsive shared serena for ${root} (replaced pid ${daemon.recoveredFromPid}) on port ${daemon.port}`
-        : daemon.started
-          ? `[Bridge] Started shared serena for ${root} on port ${daemon.port}`
-          : `[Bridge] Reusing shared serena for ${root} on port ${daemon.port}`,
-    );
-    mcpUrl = daemon.url;
-    attachedKey = key;
-
-    // A shared daemon can die mid-session (crash, memory-pressure kill, a
-    // manual kill). Re-run the same ensure step instead of leaving every later
-    // call failing until the user reconnects the MCP server by hand.
-    recoverTarget = async () => {
-      const recovered = await acquire();
-      if (!recovered) {
+      if (!daemon) {
         detachClient(key);
-        console.error(
-          `[Bridge] Shared serena could not be restarted for ${root}.${daemonFailureDetail(root)}`,
-        );
         return null;
       }
+      attachedKey = key;
       console.error(
-        `[Bridge] Recovered shared serena for ${root} on port ${recovered.port}`,
+        daemon.recoveredFromPid !== undefined
+          ? `[Bridge] Restarted unresponsive shared serena for ${root} (replaced pid ${daemon.recoveredFromPid}) on port ${daemon.port}`
+          : `[Bridge] ${daemon.started ? "Started" : "Reusing"} shared serena for ${root} on port ${daemon.port}`,
       );
-      return recovered.url;
+      return daemon.url;
     };
 
-    // The shared server survives this bridge. Keep its idle cleanup scheduled
-    // even when every bridge process has exited.
+    const adapterRevision = runtime?.adapter?.revision;
+    if (adapterRevision)
+      handshake = serenaHandshakeCache(root, adapterRevision);
+    if (!handshake?.complete) {
+      mcpUrl = (await acquire()) ?? undefined;
+      if (!mcpUrl) {
+        markSerenaUnavailable(markerRoot, "daemon_unavailable");
+        throw new Error(
+          `Shared Serena is unavailable for ${root}. Check 'oma doctor' and retry the MCP connection. ` +
+            "Automatic stdio fallback is disabled because it duplicates the language-server stack under memory pressure. " +
+            "Use serena.mode: stdio only when a dedicated server is intended." +
+            daemonFailureDetail(root),
+        );
+      }
+    }
+    clearSerenaUnavailable(markerRoot);
+
+    // Serena starts here on the first call that needs it, and again after it
+    // stopped: idle, crashed, or killed under memory pressure.
+    recoverTarget = async () => {
+      // Hours may have passed: an upgrade or a project setting can have changed.
+      runtime = prepare();
+      const url = await acquire();
+      if (!url)
+        console.error(
+          `[Bridge] Shared serena could not be started for ${root}.${daemonFailureDetail(root)}`,
+        );
+      return url;
+    };
+
+    // Serena ends itself when it is no longer used. The timer covers a daemon
+    // that cannot: one that hangs, or whose adapter an upgrade disabled.
     try {
       const { scheduleSerenaDaemonCleanup } = await import(
         "../../platform/serena-daemon-gc-service.js"
@@ -180,6 +186,7 @@ export async function bridge(mcpUrlArg?: string, opts: BridgeOptions = {}) {
 
   await runMcpHttpStdioBridge({
     mcpUrl,
+    handshake,
     probeReachability: Boolean(explicitUrl),
     probeTimeoutMs: STARTUP_PROBE_TIMEOUT_MS,
     initializeTimeoutMs: opts.initializeTimeoutMs,

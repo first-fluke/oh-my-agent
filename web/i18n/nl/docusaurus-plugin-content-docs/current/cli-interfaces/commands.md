@@ -1021,13 +1021,7 @@ flowchart LR
   bridgeB -->|HTTP| server
 ```
 
-**Levenscyclus:** de eerste sessie start de server, latere sessies hergebruiken hem en
-elke proxy registreert zichzelf als client. Wanneer de laatste sessie loskoppelt, blijft de
-server 10 minuten warm — een restart koppelt opnieuw — en anders wordt hij door de
-volgende bridge die start afgesloten. Er is geen automatische terugval op stdio: als
-de gedeelde server niet kan starten, mislukt de MCP-verbinding met
-`Shared Serena is unavailable for <root>`. Voer `oma doctor` uit en probeer daarna de
-MCP-verbinding opnieuw.
+**Levenscyclus:** het geheugengebruik volgt het gebruik, niet het aantal open sessies. De proxy voltooit de MCP-verbinding met opgeslagen antwoorden en start de server bij de eerste toolaanroep; alleen de eerste sessie na een upgrade van Serena of OMA start hem direct. Een taalserver start bij het eerste verzoek voor een bestand in zijn taal en stopt na `serena.language_server_idle_minutes` (5) zonder gebruik. De server stopt na `serena.idle_minutes` (15) zonder toolaanroep, ook als er sessies open zijn, en start opnieuw bij de volgende aanroep. Als de laatste sessie eindigt of wordt afgebroken, eindigen de server en zijn taalservers binnen ongeveer 30 seconden. Eén server bedient één map, dus resultaten en bewerkingen lopen nooit door elkaar tussen Git-worktrees. Er is geen automatische stdio-fallback: als de gedeelde server niet kan starten, mislukt de MCP-verbinding of de toolaanroep. Voer `oma doctor` uit en probeer het opnieuw.
 
 Schakel dit uit met `serena.mode: stdio` in `.agents/oma-config.yaml`.
 

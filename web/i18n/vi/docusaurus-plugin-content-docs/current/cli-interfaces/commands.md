@@ -1024,13 +1024,7 @@ flowchart LR
   bridgeB -->|HTTP| server
 ```
 
-**Vòng đời:** session đầu tiên khởi động server, các session sau dùng lại nó, và
-mỗi proxy tự đăng ký như một client. Khi session cuối cùng tách ra, server
-được giữ ấm trong 10 phút — khởi động lại trong khoảng này sẽ gắn lại vào server — nếu không thì
-bridge khởi động tiếp theo sẽ tắt nó. Không có fallback stdio tự động: nếu
-server dùng chung không thể khởi động, kết nối MCP thất bại với
-`Shared Serena is unavailable for <root>`. Chạy `oma doctor`, rồi thử lại kết nối
-MCP.
+**Vòng đời:** bộ nhớ phụ thuộc vào mức sử dụng, không phụ thuộc vào số phiên đang mở. Proxy hoàn tất kết nối MCP bằng các phản hồi đã lưu và khởi động server ở lần gọi công cụ đầu tiên; chỉ phiên đầu tiên sau khi nâng cấp Serena hoặc OMA mới khởi động server ngay. Language server khởi động khi có yêu cầu đầu tiên với tệp thuộc ngôn ngữ của nó và dừng sau `serena.language_server_idle_minutes` (5) không được dùng. Server dừng sau `serena.idle_minutes` (15) không có lần gọi công cụ nào, kể cả khi phiên còn mở, và lần gọi tiếp theo sẽ khởi động lại. Khi phiên cuối cùng kết thúc hoặc bị buộc dừng, server và các language server của nó kết thúc trong khoảng 30 giây. Mỗi server chỉ phục vụ một thư mục, nên kết quả và chỉnh sửa không bao giờ lẫn giữa các Git worktree. Không có cơ chế tự động chuyển sang stdio: nếu server dùng chung không thể khởi động, kết nối MCP hoặc lần gọi công cụ sẽ thất bại. Hãy chạy `oma doctor` rồi thử lại.
 
 Để không dùng cơ chế này (opt out), đặt `serena.mode: stdio` trong `.agents/oma-config.yaml`.
 
