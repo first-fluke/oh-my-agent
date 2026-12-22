@@ -81,6 +81,18 @@ describe("auto model selection", () => {
     ]);
   });
 
+  it("keeps the runtime's model for a role that sets only its tuning", () => {
+    const config = {
+      model_preset: "auto",
+      agents: { backend: { effort: "high", memory: "project" } },
+    } as never;
+    expect(
+      resolveAgentPlanFromConfig("backend-engineer", config, undefined, {
+        OMA_RUNTIME_VENDOR: "codex",
+      }),
+    ).toEqual({ cli: "codex", effort: "high", memory: "project" });
+  });
+
   it("validates explicit models instead of silently inheriting", () => {
     expect(() =>
       resolveAgentPlanFromConfig(
@@ -135,6 +147,20 @@ describe("auto dispatch integration", () => {
     expect(resolveVendor("backend-engineer").vendor).toBe("claude");
     expect(resolveVendor("backend-engineer", "cursor").vendor).toBe("cursor");
   });
+
+  it.each([
+    ["auto", "codex"],
+    ["claude", "claude"],
+  ])(
+    "resolves the vendor of a role without a model under %s",
+    (preset, vendor) => {
+      writeFileSync(
+        join(root, ".agents", "oma-config.yaml"),
+        `language: en\nmodel_preset: ${preset}\nagents:\n  backend:\n    effort: high\n`,
+      );
+      expect(resolveVendor("backend-engineer").vendor).toBe(vendor);
+    },
+  );
 
   it.each([
     ["codex", "native"],

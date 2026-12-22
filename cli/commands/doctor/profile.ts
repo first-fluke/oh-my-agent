@@ -298,8 +298,9 @@ export async function collectProfileReport(
     const presetSpec = resolved.preset.agent_defaults[typedRole] as
       | AgentSpec
       | undefined;
-    // `auto`, or a role the preset does not list: the runtime decides.
-    if (!presetSpec && !override) {
+    // No pinned model (`auto`, or a role the preset does not list): the
+    // runtime decides.
+    if (!presetSpec && !override?.model) {
       const cli = resolveAutoVendor(resolveDefaultCli(config));
       return {
         role,

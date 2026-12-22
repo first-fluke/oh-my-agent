@@ -111,15 +111,15 @@ export function resolveVendor(
     ? agentsOverride?.[matchedKey]
     : undefined;
 
-  // Fallback: resolve via model_preset when no per-agent override is set.
-  if (!agentSpec && parsedConfig) {
+  // Fallback: resolve via model_preset when no per-agent override names a model.
+  if (!agentSpec?.model && parsedConfig) {
     const presetAgentId = (configKeys.find((k) =>
       AGENT_IDS.has(k as AgentId),
     ) ?? normalizedAgentId) as AgentId;
     agentSpec = resolvePresetAgentSpec(parsedConfig, presetAgentId);
   }
 
-  const mappedVendor = agentSpec
+  const mappedVendor = agentSpec?.model
     ? resolveVendorFromModelSlug(
         agentSpec.model,
         parsedConfig?.models as Record<string, unknown> | undefined,

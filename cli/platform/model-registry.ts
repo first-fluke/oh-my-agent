@@ -240,13 +240,13 @@ export function buildUnknownSlugError(slug: string, agentId?: string): string {
       `Owner "${owner ?? "<missing>"}" is not bundled with a forkable CLI.`,
       `Supported owners: ${supportedOwners}.`,
       "",
-      `If "${owner ?? "<missing>"}" has a CLI you can shell out to, register it manually:`,
+      `If one of the CLIs above accepts this model, register it in .agents/oma-config.yaml (replace <cli> with its name, for example codex):`,
       "models:",
       `  ${slug}:`,
-      "    cli: <your-cli-binary>",
+      "    cli: <cli>",
       `    cli_model: ${cliModel || "<model-name>"}`,
       "    supports:",
-      "      native_dispatch_from: [<your-cli-binary>]",
+      "      native_dispatch_from: [<cli>]",
     );
   }
 
