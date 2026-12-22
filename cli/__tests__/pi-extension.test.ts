@@ -18,11 +18,7 @@ import {
   it,
   vi,
 } from "vitest";
-import {
-  makeBlockOutput,
-  makePreToolOutput,
-  makePromptOutput,
-} from "../../.agents/hooks/core/hook-output.ts";
+import { HOST_OUTPUT } from "../../.agents/hooks/core/hook-output.ts";
 import {
   installPiExtension,
   PI_EXTENSION_DIR,
@@ -32,20 +28,20 @@ import { installPiPromptTemplates } from "../platform/pi-prompts.js";
 const REPO_ROOT = join(__dirname, "../..");
 
 describe("pi hook-output dialect", () => {
-  it("makePromptOutput lifts context into additionalContext", () => {
-    expect(makePromptOutput("pi", "CTX")).toBe(
+  it("context lifts context into additionalContext", () => {
+    expect(HOST_OUTPUT.pi.context("CTX")).toBe(
       JSON.stringify({ additionalContext: "CTX" }),
     );
   });
 
-  it("makePreToolOutput returns a bare updatedInput for in-place rewrite", () => {
-    expect(makePreToolOutput("pi", { command: "x" })).toBe(
+  it("mutate returns a bare updatedInput for in-place rewrite", () => {
+    expect(HOST_OUTPUT.pi.mutate({ command: "x" })).toBe(
       JSON.stringify({ updatedInput: { command: "x" } }),
     );
   });
 
-  it("makeBlockOutput mirrors pi's native tool_call block shape", () => {
-    expect(makeBlockOutput("pi", "R")).toBe(
+  it("stop mirrors pi's native tool_call block shape", () => {
+    expect(HOST_OUTPUT.pi.stop("R")).toBe(
       JSON.stringify({ block: true, reason: "R" }),
     );
   });

@@ -27,11 +27,7 @@ import {
   createVendorWorkflowSymlinks,
 } from "@cli/platform/skills-installer.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  makePostToolBlockOutput,
-  makePreToolOutput,
-  makePromptOutput,
-} from "../../../.agents/hooks/core/hook-output.js";
+import { HOST_OUTPUT } from "../../../.agents/hooks/core/hook-output.js";
 import {
   buildClaudeStatusline,
   shortModel,
@@ -147,7 +143,7 @@ describe("Qoder hook contract", () => {
   it.each(["SessionStart", "UserPromptSubmit", "PostToolUse"])(
     "names context output for the actual %s event",
     (event) => {
-      expect(JSON.parse(makePromptOutput("qoder", "context", event))).toEqual({
+      expect(JSON.parse(HOST_OUTPUT.qoder.context("context", event))).toEqual({
         hookSpecificOutput: {
           hookEventName: event,
           additionalContext: "context",
@@ -155,15 +151,6 @@ describe("Qoder hook contract", () => {
       });
     },
   );
-
-  it("uses only the documented post-tool context dialect", () => {
-    expect(JSON.parse(makePostToolBlockOutput("qoder", "feedback"))).toEqual({
-      hookSpecificOutput: {
-        hookEventName: "PostToolUse",
-        additionalContext: "feedback",
-      },
-    });
-  });
 
   it("preserves custom and modified hook scripts during install and uninstall", () => {
     mkdirSync(join(root, ".qoder/hooks/oma"), { recursive: true });
@@ -181,7 +168,7 @@ describe("Qoder hook contract", () => {
 
   it("rewrites without silently approving a tool", () => {
     const output = JSON.parse(
-      makePreToolOutput("qoder", { command: "git status" }),
+      HOST_OUTPUT.qoder.mutate({ command: "git status" }),
     );
     expect(output.hookSpecificOutput.hookEventName).toBe("PreToolUse");
     expect(output.hookSpecificOutput.permissionDecision).toBeUndefined();

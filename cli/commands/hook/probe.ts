@@ -50,7 +50,7 @@ export async function probeVendor(
 ): Promise<VendorProbeResult> {
   const notes: string[] = [];
   const probeDir = mkdtempSync(join(tmpdir(), `oma-hook-probe-${vendor}-`));
-  // resolveGitRoot pins to the dir containing `.git`; a marker isolates state.
+  // resolveProjectRoot pins to the dir containing `.git`; a marker isolates state.
   mkdirSync(join(probeDir, ".git"), { recursive: true });
 
   const { chain, fromVariants } = readChainOrder(sourceProjectDir, vendor);

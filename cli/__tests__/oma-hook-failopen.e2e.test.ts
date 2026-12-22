@@ -102,7 +102,7 @@ describe("oma hook fail-open guarantees", () => {
    * Case 1: Empty stdin.
    *
    * command.ts reads stdin → empty string → normalizeInput receives empty raw →
-   * payload stays {}; cwd resolves to "" → resolveGitRoot("") returns process
+   * payload stays {}; cwd resolves to "" → resolveProjectRoot("") returns process
    * cwd (the invocation cwd which has no variant for the test runner's cwd or
    * the stdio pipe picks up empty). Either way: no chain runs, output is empty.
    *
