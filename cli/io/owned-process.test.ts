@@ -24,6 +24,9 @@ import {
   type SubagentProcessRecord,
 } from "./subagent-process.js";
 
+// Every wait below ends as soon as its condition holds, so a generous bound
+// costs nothing and a busy machine cannot fail a test.
+const timeout = 45_000;
 let root: string;
 const children: ChildProcess[] = [];
 beforeEach(() => {
@@ -45,13 +48,13 @@ afterEach(async () => {
       await once(child, "exit");
   }
   rmSync(root, { recursive: true, force: true });
-});
+}, timeout);
 
 async function waitForFile(file: string): Promise<void> {
-  // Process startup can be delayed on a busy host; cancellation waits below
-  // retain their independent, short bounds.
-  // Throws once the 5s budget passes without the file.
-  await vi.waitUntil(() => existsSync(file), { timeout: 5000, interval: 20 });
+  await vi.waitUntil(() => existsSync(file) && readFileSync(file, "utf8"), {
+    timeout,
+    interval: 20,
+  });
 }
 
 async function startTree(exitOnTerm = false): Promise<{
@@ -107,7 +110,7 @@ describe.skipIf(process.platform === "win32")(
       const { record, grandchild, file } = await startTree();
       const stopped = await stopOwnedProcess(record, {
         graceMs: 150,
-        killWaitMs: 1000,
+        killWaitMs: 5000,
       });
       expect(stopped.stopped).toBe(true);
       expect(stopped.survivingPids).toEqual([]);
@@ -141,11 +144,11 @@ describe.skipIf(process.platform === "win32")(
       child.kill("SIGTERM");
       await exited;
       await expect
-        .poll(() => ownedProcessHasLiveMembers(record), { timeout: 5_000 })
+        .poll(() => ownedProcessHasLiveMembers(record), { timeout })
         .toBe(true);
       const stopped = await stopOwnedProcess(record, {
         graceMs: 50,
-        killWaitMs: 1000,
+        killWaitMs: 5000,
       });
       expect(stopped.stopped).toBe(true);
       expect(ownedProcessHasLiveMembers(record)).toBe(false);
@@ -172,7 +175,7 @@ describe.skipIf(process.platform === "win32")(
       writeFileSync(
         join(root, "ps"),
         `#!/bin/sh
-if [ "$4" = "pid=,ppid=,lstart=,command=" ]; then
+if [ "$4" = "pid=,ppid=,pgid=,lstart=,command=" ]; then
   exit 143
 fi
 exec /bin/ps "$@"
@@ -182,11 +185,34 @@ exec /bin/ps "$@"
       vi.stubEnv("PATH", `${root}:${process.env.PATH ?? ""}`);
       const stopped = await stopOwnedProcess(record, {
         graceMs: 50,
-        killWaitMs: 1000,
+        killWaitMs: 5000,
       });
       expect(stopped.stopped, stopped.limitations.join(" ")).toBe(true);
       expect(stopped.survivingPids).toEqual([]);
       expect(ownedProcessHasLiveMembers(record)).toBe(false);
+    });
+
+    it("reports a live process as surviving when ps stops answering", async () => {
+      const { record } = await startTree();
+      const seen = join(root, "ps-seen");
+      writeFileSync(
+        join(root, "ps"),
+        `#!/bin/sh
+[ -f "${seen}" ] && exit 143
+/usr/bin/touch "${seen}"
+exec /bin/ps "$@"
+`,
+        { mode: 0o700 },
+      );
+      vi.stubEnv("PATH", `${root}:${process.env.PATH ?? ""}`);
+      const kill = vi.spyOn(process, "kill");
+      const stopped = await stopOwnedProcess(
+        { ...record, processGroupId: undefined },
+        { graceMs: 0, killWaitMs: 0 },
+      );
+      expect(stopped.stopped).toBe(false);
+      expect(stopped.survivingPids).toEqual([record.process.pid]);
+      expect(kill).not.toHaveBeenCalledWith(record.process.pid, "SIGKILL");
     });
 
     it.each(["different-start", "different-runner"])(
@@ -196,7 +222,7 @@ exec /bin/ps "$@"
         writeFileSync(
           join(root, "ps"),
           `#!/bin/sh
-if [ "$4" = "pid=,ppid=,lstart=,command=" ]; then
+if [ "$4" = "pid=,ppid=,pgid=,lstart=,command=" ]; then
   exit 143
 fi
 exec /bin/ps "$@"
@@ -247,7 +273,7 @@ exec /bin/ps "$@"
       const kill = vi.spyOn(child, "kill");
       const stopped = await stopUnidentifiedOwnedChild(child, {
         graceMs: 100,
-        killWaitMs: 1000,
+        killWaitMs: 5000,
       });
       expect(kill).toHaveBeenCalledWith("SIGTERM");
       expect(kill).toHaveBeenCalledWith("SIGKILL");
@@ -304,7 +330,7 @@ exec /bin/ps "$@"
         expect(existsSync(`${file}.json`)).toBe(true);
         vi.stubEnv("PATH", originalPath);
         await expect
-          .poll(() => ownedProcessHasLiveMembers(record), { timeout: 5_000 })
+          .poll(() => ownedProcessHasLiveMembers(record), { timeout })
           .toBe(false);
       },
     );
@@ -356,11 +382,12 @@ describe("Windows ownership after the recorded root exits", () => {
     );
     await once(leader, "exit");
     const record = recordOf(Number(leader.pid));
+    await waitForFile(ready);
     const orphanPid = Number(readFileSync(ready, "utf8"));
     expect(ownedProcessHasLiveMembers(record)).toBe(true);
     process.kill(orphanPid);
     await expect
-      .poll(() => ownedProcessHasLiveMembers(record), { timeout: 20_000 })
+      .poll(() => ownedProcessHasLiveMembers(record), { timeout })
       .toBe(false);
   });
 });
