@@ -211,7 +211,6 @@ your-project/
 │   ├── state/                         ← Active workflow state files
 │   │   ├── work-state-{sessionId}.json    ← (exists only while the workflow is active)
 │   │   ├── ultrawork-state-{sessionId}.json
-│   │   ├── keyword-detector-state.json    ← Keyword re-trigger guard
 │   │   └── memories/                  ← Coordination memory store (canonical path)
 │   │       ├── orchestrator-session-{sessionId}.md ← Session ID, status, phase tracking
 │   │       ├── task-board-{sessionId}.md          ← Task assignments and status
@@ -365,7 +364,7 @@ A vendor's `hooks/` directory contains **only the files that something executes 
 
 **`hud.ts`**: Renders the `[OMA]` indicator in the status bar showing model name, context usage (color-coded: green/yellow/red), and active workflow state. Registered directly under `statusLine` (not routed through `oma hook run`) to preserve hot-path render latency. Materialized only for vendors whose variant registers a `statusLine` or hud-only event (for example, claude, antigravity, and qwen). It infers its vendor dialect from its own installed path, so the per-vendor copy is load-bearing.
 
-**`filter-test-output.sh`**: Shell filter that trims noisy test-runner output. The in-process test-filter handler rewrites detected Bash test commands to pipe through `<hookDir>/oma/filter-test-output.sh`, so this file is materialized for every vendor whose variant registers `test-filter.ts` (all except cursor).
+**`filter-test-output.sh`**: Shell filter that trims noisy test-runner output. The in-process test-filter handler rewrites detected Bash test commands to pipe through the copy in `.agents/hooks/core/` of the project, or of the global install (`~/.oma`) when the project has none. The opencode npm package and the Command Code mod use the copy they ship.
 
 #### Where the handler logic actually lives
 
@@ -375,8 +374,7 @@ The handler sources are the SSOT at `.agents/hooks/core/` and run in-process via
 1. Sanitizes input (strips code blocks, quoted strings, pasted system-echo blocks)
 2. Scans cleaned input against trigger `keywords` (literal) and `patterns` (regex)
 3. Checks for informational patterns in a 60-character window around each match
-4. Applies reinforcement guard (suppresses if same workflow triggered 2+ times in 60s)
-5. Returns a `context` result injecting `[OMA WORKFLOW: ...]` or `[OMA PERSISTENT MODE: ...]`
+4. Returns a `context` result injecting `[OMA WORKFLOW: ...]` or `[OMA PERSISTENT MODE: ...]`
 
 **`persistent-mode.ts`**: Pure handler (`run()`) that checks for active state files in `.agents/state/` and reinforces persistent workflow execution. Called in-process via `oma hook run` on `Stop` events.
 

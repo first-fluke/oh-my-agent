@@ -4,12 +4,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { makePreToolOutput } from "./hook-output.ts";
+import { omaHome } from "./oma-home.ts";
 import type { HandlerCtx, HandlerResult, HookInput } from "./types.ts";
-import {
-  detectVendorFromInput,
-  getHookDir,
-  getProjectDir,
-} from "./vendor-detect.ts";
+import { detectVendorFromInput, getProjectDir } from "./vendor-detect.ts";
 
 // --- Test runner patterns ---
 
@@ -82,10 +79,6 @@ export async function run(
   if (input.kind !== "pre_tool") return null;
 
   const { toolName, toolInput } = input;
-  const { vendor } = ctx;
-  // Filter scripts live under the project root. ctx.cwd is the resolved root
-  // even after the session cd's into a subdirectory; input.cwd is not.
-  const projectDir = ctx.cwd || input.cwd;
 
   // Claude-family uses Bash; some CLIs use run_shell_command; Cursor names its
   // terminal tool "Shell" (matches cursor.json's preToolUse matcher); Kiro's
@@ -120,23 +113,18 @@ export async function run(
   const isExcluded = EXCLUDE_PATTERNS.some((p) => p.test(command));
   if (isExcluded) return null;
 
-  // Resolve the filter script: the bridge dir a packaged host plugin exports
-  // (OMA_HOOK_BRIDGE_DIR — the opencode npm package and the Command Code mod
-  // live outside the project), then the owned vendor namespace, legacy hook
-  // dir, the opencode-family bridge dirs (opencode / kilo have no core Vendor
-  // identity — their subprocess payload detects as claude, whose hook dir is
-  // absent in opencode- or kilo-only installs), then the SSOT core dir.
-  const bridgeDir = process.env.OMA_HOOK_BRIDGE_DIR;
+  // The bridge dir a packaged host plugin exports (the opencode npm package and
+  // the Command Code mod live outside the project), then the installed hook
+  // core of the project, then the one of a global install.
   const filterScript = [
-    ...(bridgeDir ? [join(bridgeDir, "filter-test-output.sh")] : []),
-    ...[
-      join(getHookDir(vendor), "oma"),
-      getHookDir(vendor),
-      join(".opencode", "plugins", "oma"),
-      join(".kilo", "plugins", "oma"),
-      join(".agents", "hooks", "core"),
-    ].map((dir) => join(projectDir, dir, "filter-test-output.sh")),
-  ].find((p) => existsSync(p));
+    process.env.OMA_HOOK_BRIDGE_DIR,
+    ...[ctx.cwd || input.cwd, omaHome()].map((root) =>
+      join(root, ".agents", "hooks", "core"),
+    ),
+  ]
+    .filter((dir): dir is string => Boolean(dir))
+    .map((dir) => join(dir, "filter-test-output.sh"))
+    .find((path) => existsSync(path));
   if (!filterScript) return null;
 
   // The original command sits on its own lines inside the subshell: a
