@@ -59,7 +59,7 @@ test("default runner resolves the plugin dependency lazily without a host oma co
     JSON.stringify({
       name: "oh-my-agent",
       type: "module",
-      version: "20.4.1",
+      version: "99.1.2",
     }),
   );
   const cli = join(dependency, "bin", "cli.js");

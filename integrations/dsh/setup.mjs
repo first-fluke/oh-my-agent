@@ -16,7 +16,7 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, isAbsolute, join, parse } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { OMA_VERSION } from "./runtime.mjs";
+import { installedOmaVersion } from "./runtime.mjs";
 
 const MARKERS = ["oma-config.yaml", "oma-config.cue"];
 const DIRECTORIES = new Set([
@@ -140,7 +140,8 @@ export async function downloadProjectAssets(
   dependencies = {},
 ) {
   const request = dependencies.fetch ?? globalThis.fetch;
-  const base = `https://github.com/first-fluke/oh-my-agent/releases/download/cli-v${OMA_VERSION}/agent-skills.tar.gz`;
+  const release = dependencies.version ?? installedOmaVersion();
+  const base = `https://github.com/first-fluke/oh-my-agent/releases/download/cli-v${release}/agent-skills.tar.gz`;
   const checksum = (
     await responseBytes(
       await request(`${base}.sha256`, { signal }),
@@ -180,7 +181,7 @@ export async function downloadProjectAssets(
   const version = JSON.parse(
     await readFile(join(directory, "skills", "_version.json"), "utf8"),
   );
-  if (version.version !== OMA_VERSION)
+  if (version.version !== release)
     throw new Error(
       "OMA project asset version does not match the installed CLI",
     );

@@ -27,7 +27,7 @@
     "node": ">=22"
   },
   "dependencies": {
-    "oh-my-agent": "20.4.1",
+    "oh-my-agent": ">=27.10.1",
     "tar": "7.5.22"
   },
   "peerDependencies": {
