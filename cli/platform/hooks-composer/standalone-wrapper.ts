@@ -3,6 +3,9 @@ import {
   type StandaloneHookVendor,
 } from "../../constants/standalone-hooks.js";
 
+/** Handlers that run a project's own checks: the goal gate, merge invariants. */
+const LONG_RUNNING = new Set(["persistent-mode.ts", "scm-guard.ts"]);
+
 /** Generated Bun entry; all handler logic stays in the installed CLI. */
 export function standaloneHookSources(
   vendor: StandaloneHookVendor,
@@ -25,7 +28,7 @@ if (import.meta.main) {
       cwd: process.cwd(),
       env: ${omaHome ? `{ ...process.env, OMA_HOME: ${JSON.stringify(omaHome)} }` : "process.env"},
       encoding: "utf-8",
-      timeout: ${script === "persistent-mode.ts" ? 35_000 : 7_000},
+      timeout: ${LONG_RUNNING.has(script) ? 35_000 : 7_000},
       maxBuffer: 4 * 1024 * 1024,
     });
     if (result.error) throw result.error;

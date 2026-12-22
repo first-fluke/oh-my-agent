@@ -13,8 +13,19 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { GATE_TIMEOUT_MS } from "../../.agents/hooks/core/persistent-mode.ts";
+import {
+  INVARIANT_BUDGET_MS,
+  MINIMAX_INVARIANT_BUDGET_MS,
+} from "../../.agents/hooks/core/scm-guard.ts";
 import { toMs } from "../commands/hook/dispatch.js";
-import { chainTimeoutSeconds } from "../platform/hooks-composer.js";
+import { withDiagnosticFeedbackHookEvents } from "../platform/hooks-composer/diagnostic-feedback.js";
+import { standaloneHookSources } from "../platform/hooks-composer/standalone-wrapper.js";
+import type { HookVariant } from "../platform/hooks-composer/variant-types.js";
+import {
+  chainTimeoutSeconds,
+  OMA_HOOK_STARTUP_MARGIN_S,
+} from "../platform/hooks-composer.js";
+import { MINIMAX_MAX_TIMEOUT_S } from "../vendors/minimax/hooks.js";
 
 const VARIANTS_DIR = join(__dirname, "../../.agents/hooks/variants");
 
@@ -180,6 +191,53 @@ describe("hook timeout budget chain", () => {
         /"persistent-mode\.ts",[\s\S]{0,200}?PERSISTENT_MODE_TIMEOUT_MS/,
       );
     }
+  });
+});
+
+describe("merge invariant budget", () => {
+  // A hook the host kills is a non-blocking error: the merge would run
+  // unchecked, so every host has to outwait the whole evaluation.
+  const guarded = variants.flatMap((variant) => {
+    const { events } = withDiagnosticFeedbackHookEvents(
+      variant as unknown as HookVariant,
+    );
+    return Object.values(events)
+      .map((raw) => entriesOf(raw as Entry | Entry[]))
+      .filter((chain) => chain.some((e) => e.hook === "scm-guard.ts"))
+      .map((chain) => ({ vendor: variant.vendor, chain }));
+  });
+
+  it.each(guarded)("fits the hook timeout of $vendor", ({ vendor, chain }) => {
+    const granted =
+      vendor === "antigravity"
+        ? (chain.find((e) => e.hook === "scm-guard.ts")?.timeout ?? 0)
+        : vendor === "minimax"
+          ? MINIMAX_MAX_TIMEOUT_S
+          : chainTimeoutSeconds(chain);
+    const budget =
+      vendor === "minimax" ? MINIMAX_INVARIANT_BUDGET_MS : INVARIANT_BUDGET_MS;
+    const margin = vendor === "minimax" ? 3 : OMA_HOOK_STARTUP_MARGIN_S;
+    expect(granted).toBeGreaterThanOrEqual(budget / 1000 + margin);
+  });
+
+  it("fits the bridges that start the guard themselves", () => {
+    for (const bridge of [
+      "pi/index.ts",
+      "opencode/oma.ts",
+      "commandcode/oma.ts",
+    ]) {
+      const source = readFileSync(join(VARIANTS_DIR, bridge), "utf-8");
+      const declared = source.match(/SCM_GUARD_TIMEOUT_MS = ([\d_]+);/)?.[1];
+      expect(Number(declared?.replaceAll("_", "")), bridge).toBeGreaterThan(
+        INVARIANT_BUDGET_MS,
+      );
+      expect(source, bridge).toMatch(
+        /"scm-guard\.ts",[\s\S]{0,250}?SCM_GUARD_TIMEOUT_MS/,
+      );
+    }
+    expect(standaloneHookSources("pi").get("scm-guard.ts")).toContain(
+      "timeout: 35000",
+    );
   });
 });
 

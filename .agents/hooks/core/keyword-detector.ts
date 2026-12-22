@@ -1304,6 +1304,9 @@ export async function run(
   // Relayed inter-agent messages carry another agent's text, not a user
   // request — their content must not drive workflow keyword detection.
   if (isRelayedAgentMessage(prompt)) return null;
+  // Hosts without a blocking Stop hook post the persistent-mode reinforcement
+  // back as a prompt. It names the phrase that ends the workflow.
+  if (prompt.trimStart().startsWith("[OMA PERSISTENT MODE:")) return null;
 
   const config = TRIGGERS;
 

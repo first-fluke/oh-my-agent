@@ -56,7 +56,7 @@
           {
             "type": "command",
             "command": "sh \"${CLAUDE_PLUGIN_ROOT}/scripts/plugin-hook.sh\" PreToolUse Bash",
-            "timeout": 15
+            "timeout": 26
           }
         ]
       }

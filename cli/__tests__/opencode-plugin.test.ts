@@ -329,6 +329,86 @@ describe("opencode bridge source — locked event names", () => {
   });
 });
 
+describe("opencode bridge behaviour", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "oma-opencode-bridge-"));
+    copyFileSync(
+      join(REPO_ROOT, ".agents/hooks/variants/opencode/oma.ts"),
+      join(dir, "oma.ts"),
+    );
+  });
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  function script(name: string, body: string): void {
+    writeFileSync(join(dir, name), body);
+  }
+
+  async function bridge(prompts: string[] = []) {
+    const mod = await import(pathToFileURL(join(dir, "oma.ts")).href);
+    return mod.default({
+      directory: dir,
+      client: {
+        session: {
+          prompt: async (options: {
+            body: { parts: Array<{ text: string }> };
+          }) => {
+            prompts.push(options.body.parts[0]?.text ?? "");
+          },
+        },
+      },
+    });
+  }
+
+  it.each(["bash", "shell"])("guards the %s tool", async (tool) => {
+    script(
+      "scm-guard.ts",
+      `console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "no secrets" } }));`,
+    );
+    const hooks = await bridge();
+    await expect(
+      hooks["tool.execute.before"](
+        { tool },
+        { args: { command: "git add .env" } },
+      ),
+    ).rejects.toThrow("no secrets");
+  });
+
+  it("does not treat its own re-entry as a user turn", async () => {
+    const reason = '[OMA PERSISTENT MODE: WORK]\nsay "workflow done"';
+    const seen = join(dir, "seen");
+    script(
+      "persistent-mode.ts",
+      `console.log(${JSON.stringify(JSON.stringify({ decision: "block", reason }))});`,
+    );
+    script(
+      "keyword-detector.ts",
+      `require("node:fs").writeFileSync(${JSON.stringify(seen)}, "");`,
+    );
+    script("skill-injector.ts", "");
+    const prompts: string[] = [];
+    const hooks = await bridge(prompts);
+    await hooks.event({
+      event: { type: "session.idle", properties: { sessionID: "s1" } },
+    });
+    expect(prompts).toEqual([reason]);
+
+    const turn = (text: string) =>
+      hooks["chat.message"](
+        { sessionID: "s1" },
+        { parts: [{ type: "text", text }] },
+      );
+    await turn(reason);
+    expect(existsSync(seen)).toBe(false);
+    await turn("a real prompt");
+    expect(existsSync(seen)).toBe(true);
+  });
+});
+
 // Regression (issue #571): the nested bridge is invisible to opencode's flat
 // plugin auto-discovery, so link must register it explicitly in opencode.jsonc.
 describe("registerOpencodePlugin", () => {

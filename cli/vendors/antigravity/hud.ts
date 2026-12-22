@@ -219,7 +219,7 @@ function readAntigravityVariant(sourceDir: string): AntigravityVariant {
           { hook: "skill-injector.ts", timeout: 3 },
         ],
         PreToolUse: [
-          { hook: "scm-guard.ts", matcher: "run_command", timeout: 5 },
+          { hook: "scm-guard.ts", matcher: "run_command", timeout: 26 },
           {
             hook: "code-intelligence-guard.ts",
             matcher: "run_command",
