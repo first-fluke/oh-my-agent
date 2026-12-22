@@ -21,6 +21,7 @@ import {
 } from "../../.agents/hooks/core/session-storage.ts";
 import { withStateIndexLock } from "../../.agents/hooks/core/state-index-lock.ts";
 import { profileStateHome } from "../utils/oma-home.js";
+import { isProcessAlive } from "../utils/process-alive.js";
 import { AgentClaimSchema, type AgentRun, RunSchema } from "./agent-results.js";
 import { atomicWriteJson } from "./events.js";
 import { runtimeStateDir } from "./project-runtime.js";
@@ -123,14 +124,6 @@ function safeChain(base: string, target: string): void {
       if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
       break;
     }
-  }
-}
-function alive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
   }
 }
 function stamp(path: string): string {
@@ -348,7 +341,11 @@ function migrate(root: string, dryRun: boolean): RuntimeMigrationEntry[] {
             "Run identity or project ownership does not match the source",
           );
         runs.set(run.runId, run);
-        if (run.status === "running" && run.runnerPid && alive(run.runnerPid)) {
+        if (
+          run.status === "running" &&
+          run.runnerPid &&
+          isProcessAlive(run.runnerPid)
+        ) {
           deferredRuns.add(run.runId);
           deferredSessions.add(run.sessionId);
           deferredLineages.add(run.lineageId ?? run.sessionId);
@@ -370,7 +367,7 @@ function migrate(root: string, dryRun: boolean): RuntimeMigrationEntry[] {
             typeof raw.pid === "number" &&
             Number.isSafeInteger(raw.pid) &&
             raw.pid > 0 &&
-            !alive(raw.pid);
+            !isProcessAlive(raw.pid);
           if (!localDead) {
             leasedSessions.add(sid);
             deferredSessions.add(sid);

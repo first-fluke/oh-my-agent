@@ -11,10 +11,15 @@ import {
 } from "../../state/memory-retry-queue.js";
 import { collectAgentMemoryCheck } from "./agent-memory.js";
 
-vi.mock("../memory/command.js", () => ({
+vi.mock("../../io/agentmemory/daemon.js", () => ({
   controlAgentMemoryDaemon: async () => ({
     status: { provider: "agentmemory", reachable: false },
   }),
+}));
+vi.mock("../../platform/agentmemory-service.js", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../platform/agentmemory-service.js")
+  >()),
   getAgentMemoryServicePresence: () => ({ supported: false, installed: false }),
 }));
 

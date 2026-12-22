@@ -3,11 +3,9 @@
  *
  * Covers:
  * - manifest roundtrip (write->read)
- * - prompt XOR promptPath invariant
  * - 0600 file permissions
  * - projectLabel derivation
  * - ID generation format
- * - cron validation
  */
 
 import * as path from "node:path";
@@ -83,7 +81,6 @@ function makeSampleJob(overrides?: Partial<ScheduleJob>): ScheduleJob {
     cron: "0 9 * * *",
     agentId: "qa-reviewer",
     prompt: "Run a review",
-    promptPath: null,
     vendor: "codex",
     workspace: "/projects/my-app",
     projectLabel: "my-app",
@@ -282,31 +279,6 @@ describe("schedule/manifest.ts", () => {
 
       const result = updateJob("sch_missing", { lastFiredAt: "now" });
       expect(result).toBeNull();
-    });
-  });
-
-  // ---------------------------------------------------------------------------
-  // prompt XOR promptPath invariant (enforced at schema level)
-  // ---------------------------------------------------------------------------
-
-  describe("prompt XOR promptPath invariant", () => {
-    it("allows prompt with null promptPath", () => {
-      mockFsFunctions.existsSync.mockReturnValue(true);
-      mockFsFunctions.readFileSync.mockReturnValue(makeEmptyManifest());
-
-      const job = makeSampleJob({ prompt: "do stuff", promptPath: null });
-      expect(() => addJob(job)).not.toThrow();
-    });
-
-    it("allows promptPath with null prompt", () => {
-      mockFsFunctions.existsSync.mockReturnValue(true);
-      mockFsFunctions.readFileSync.mockReturnValue(makeEmptyManifest());
-
-      const job = makeSampleJob({
-        prompt: null,
-        promptPath: "/path/to/prompt.md",
-      });
-      expect(() => addJob(job)).not.toThrow();
     });
   });
 

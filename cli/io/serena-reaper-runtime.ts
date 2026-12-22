@@ -19,7 +19,6 @@ import {
   existsSync,
   mkdirSync,
   readdirSync,
-  readFileSync,
   statSync,
 } from "node:fs";
 import { homedir } from "node:os";
@@ -31,7 +30,6 @@ import type {
   ReapTarget,
   SerenaRoot,
 } from "./serena-reaper.js";
-import { resolveActivitySignal } from "./serena-reaper.js";
 
 // ---------------------------------------------------------------------------
 // ps invocation
@@ -69,86 +67,41 @@ function todayLogDir(): string {
 }
 
 /**
- * Scan Serena log files in today's log directory and return a map from
- * root PID to the log file content + mtime.
- *
- * Log files are named: mcp_*_<PID>.txt
- * The PID in the filename is the Serena root process PID.
+ * Last write to each Serena log of today, by the root PID in its name
+ * (`mcp_*_<PID>.txt`).
  */
-export interface SerenaLogEntry {
-  content: string;
-  mtimeMs: number;
-}
-
-export function scanSerenaLogs(): Map<number, SerenaLogEntry> {
-  const result = new Map<number, SerenaLogEntry>();
+export function scanSerenaLogs(): Map<number, number> {
+  const result = new Map<number, number>();
   const logDir = todayLogDir();
   if (!existsSync(logDir)) return result;
-
-  let files: string[];
   try {
-    files = readdirSync(logDir);
-  } catch {
-    return result;
-  }
-
-  for (const file of files) {
-    // Pattern: mcp_*_<PID>.txt
-    const match = file.match(/^mcp_.*_(\d+)\.txt$/);
-    if (!match?.[1]) continue;
-    const pid = Number(match[1]);
-    if (!Number.isFinite(pid)) continue;
-
-    const filePath = join(logDir, file);
-    try {
-      const stat = statSync(filePath);
-      const content = readFileSync(filePath, "utf-8");
-      result.set(pid, { content, mtimeMs: stat.mtimeMs });
-    } catch {
-      // best-effort: skip unreadable log files
+    for (const file of readdirSync(logDir)) {
+      const pid = file.match(/^mcp_.*_(\d+)\.txt$/)?.[1];
+      const stat =
+        pid && statSync(join(logDir, file), { throwIfNoEntry: false });
+      if (stat) result.set(Number(pid), stat.mtimeMs);
     }
+  } catch {
+    // best-effort: a root without a log counts as active
   }
-
   return result;
 }
 
-/**
- * Build an activity resolver function using the Serena log scan results.
- * Falls back through the 3-tier chain (log → mtime → cpu → now).
- */
+/** A root was last active when its log was last written; without one, now. */
 export function buildActivityResolver(
-  logEntries: Map<number, SerenaLogEntry>,
+  logTimes: Map<number, number>,
 ): (rootPid: number) => ActivitySignal {
-  return (rootPid: number): ActivitySignal => {
-    const entry = logEntries.get(rootPid);
-    return resolveActivitySignal(
-      entry?.content,
-      entry?.mtimeMs,
-      undefined,
-      Date.now(),
-    );
+  return (rootPid) => {
+    const logTime = logTimes.get(rootPid);
+    return logTime === undefined
+      ? { lastActivityMs: Date.now(), signalSource: "none" }
+      : { lastActivityMs: logTime, signalSource: "mtime" };
   };
 }
 
 // ---------------------------------------------------------------------------
 // Config loading
 // ---------------------------------------------------------------------------
-
-/**
- * Resolve the oma-config.yaml path for the current install context.
- * Checks project-local first (.agents/oma-config.yaml in cwd), then global
- * (~/.agents/oma-config.yaml).
- */
-export function resolveOmaConfigPath(): string | undefined {
-  try {
-    const { sources } = loadConfigLayers();
-    return (
-      sources.local ?? sources.shared ?? sources.globalLocal ?? sources.global
-    );
-  } catch {
-    return undefined;
-  }
-}
 
 /**
  * Serialize the effective configuration as JSON for the reaper.

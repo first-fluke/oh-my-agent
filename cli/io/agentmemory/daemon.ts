@@ -11,6 +11,7 @@ import {
   resolveAgentMemoryEndpoint,
 } from "../../state/memory-provider.js";
 import type { MemoryDaemonResult } from "../../types/memory.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
 import {
   agentMemoryConfigDir,
   agentMemoryPidPath,
@@ -23,16 +24,6 @@ function readOwnedPid(homeDir: string): number | undefined {
   const pid = Number(readFileSync(pidPath, "utf-8").trim());
   if (!Number.isInteger(pid) || pid <= 0) return undefined;
   return pid;
-}
-
-function isProcessRunning(pid: number | undefined): boolean {
-  if (!pid) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function writeOwnedPid(homeDir: string, pid: number): void {
@@ -59,7 +50,7 @@ async function daemonStatus(args: {
     homeDir: args.homeDir,
     pidPath: agentMemoryPidPath(args.homeDir),
     ownedPid,
-    ownedProcessRunning: isProcessRunning(ownedPid),
+    ownedProcessRunning: isProcessAlive(ownedPid),
     endpoint: resolveAgentMemoryEndpoint({
       env: args.env,
       homeDir: args.homeDir,
@@ -112,7 +103,7 @@ export async function controlAgentMemoryDaemon(args: {
       });
       fallbackStopCode = result.status;
 
-      if (ownedPid && isProcessRunning(ownedPid)) {
+      if (ownedPid && isProcessAlive(ownedPid)) {
         try {
           process.kill(ownedPid, "SIGTERM");
         } catch {

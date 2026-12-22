@@ -2,27 +2,34 @@ import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OMA_SERENA_CONTEXT, OMA_SERENA_TOOLS } from "../vendors/serena.js";
 import {
+  editYaml,
+  excludeStateTools,
+  mergeLanguages,
+  type ReconcileLanguagesOptions,
+  SERENA_STATE_TOOLS,
+} from "./serena/project-yml.js";
+import {
   advisoryHeavyLanguages,
   ensureOmaSerenaContexts,
   ensureSerenaDefaultMaxAnswerChars,
   ensureSerenaProject,
   ensureSerenaProjectConfig,
-  ensureSerenaRegistered,
   ensureSerenaTrustedProjectPatterns,
   inferSerenaLanguages,
   isForbiddenSerenaProjectRoot,
   OMA_SERENA_CONTEXT_YML,
   parseProjectYmlLanguages,
   readSerenaTrustedProjectPatterns,
-  reconcileSerenaLanguages,
-  reconcileSerenaProjectConfig,
-  reconcileSerenaToolExclusions,
-  resolveSerenaLanguages,
+  reconcileSerenaProjectFiles,
   SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS,
-  SERENA_STATE_TOOLS,
-  unregisterSerenaProject,
 } from "./serena.js";
 import { ensureSerenaAdapter } from "./serena-adapter.js";
+
+const mergeInto = (
+  yml: string,
+  languages: string[],
+  options?: ReconcileLanguagesOptions,
+) => editYaml(yml, mergeLanguages(languages, options));
 
 // Use platform-resolved paths so assertions match what production resolve() returns.
 const MY_PROJECT = resolve("/my/project");
@@ -56,7 +63,6 @@ const mockFs = vi.hoisted(() => ({
 
 const mockExecFileSync = vi.hoisted(() => vi.fn());
 vi.mock("./serena-adapter.js", () => ({
-  DART_PROJECT_TOOL: "get_dart_project_diagnostics",
   ensureSerenaAdapter: vi.fn(() => ({ status: "unavailable" })),
 }));
 
@@ -85,7 +91,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("reconcileSerenaToolExclusions", () => {
+describe("excludeStateTools", () => {
   it("hard-excludes Serena memory and onboarding tools", () => {
     const yml = [
       "languages:",
@@ -95,7 +101,7 @@ describe("reconcileSerenaToolExclusions", () => {
       "",
     ].join("\n");
 
-    const result = reconcileSerenaToolExclusions(yml) ?? "";
+    const result = editYaml(yml, excludeStateTools) ?? "";
 
     expect(result).toContain("- write_memory");
     expect(result).toContain("- read_memory");
@@ -113,14 +119,14 @@ describe("reconcileSerenaToolExclusions", () => {
       "",
     ].join("\n");
 
-    const once = reconcileSerenaToolExclusions(yml) ?? yml;
+    const once = editYaml(yml, excludeStateTools) ?? yml;
     expect(once).toContain("- execute_shell_command");
-    expect(reconcileSerenaToolExclusions(once)).toBeNull();
+    expect(editYaml(once, excludeStateTools)).toBeNull();
   });
 
   it("leaves malformed YAML untouched", () => {
     expect(
-      reconcileSerenaToolExclusions("excluded_tools:\n- [unclosed\n"),
+      editYaml("excluded_tools:\n- [unclosed\n", excludeStateTools),
     ).toBeNull();
   });
 });
@@ -180,87 +186,6 @@ describe("ensureOmaSerenaContexts", () => {
 
     expect(result.failed).toEqual([OMA_SERENA_CONTEXT]);
     expect(mockFs.rmSync).not.toHaveBeenCalled();
-  });
-});
-
-describe("resolveSerenaLanguages", () => {
-  it("should return typescript for frontend skill", () => {
-    const result = resolveSerenaLanguages(["oma-frontend"]);
-    expect(result).toEqual(["typescript"]);
-  });
-
-  it("should return dart for mobile skill", () => {
-    const result = resolveSerenaLanguages(["oma-mobile"]);
-    expect(result).toEqual(["dart"]);
-  });
-
-  it("should return terraform for tf-infra skill", () => {
-    const result = resolveSerenaLanguages(["oma-tf-infra"]);
-    expect(result).toEqual(["terraform"]);
-  });
-
-  it("should return python for oma-db skill (Task 9)", () => {
-    const result = resolveSerenaLanguages(["oma-db"]);
-    expect(result).toEqual(["python"]);
-  });
-
-  it("should map backend python variant", () => {
-    const result = resolveSerenaLanguages(["oma-backend"], "python");
-    expect(result).toEqual(["python"]);
-  });
-
-  it("should map backend node variant to typescript", () => {
-    const result = resolveSerenaLanguages(["oma-backend"], "node");
-    expect(result).toEqual(["typescript"]);
-  });
-
-  it("should map backend rust variant", () => {
-    const result = resolveSerenaLanguages(["oma-backend"], "rust");
-    expect(result).toEqual(["rust"]);
-  });
-
-  it("should combine multiple skills", () => {
-    const result = resolveSerenaLanguages(
-      ["oma-frontend", "oma-backend", "oma-mobile"],
-      "python",
-    );
-    expect(result).toContain("typescript");
-    expect(result).toContain("python");
-    expect(result).toContain("dart");
-  });
-
-  it("should deduplicate typescript from frontend + node backend", () => {
-    const result = resolveSerenaLanguages(
-      ["oma-frontend", "oma-backend"],
-      "node",
-    );
-    expect(result).toEqual(["typescript"]);
-  });
-
-  it("should fallback to typescript when no language-mapped skills", () => {
-    const result = resolveSerenaLanguages(["oma-scm", "oma-qa"]);
-    expect(result).toEqual(["typescript"]);
-  });
-
-  it("should ignore unknown backend variant", () => {
-    const result = resolveSerenaLanguages(["oma-backend"], "other");
-    expect(result).toEqual(["typescript"]);
-  });
-
-  it("should never include bash in any combination of skills (Task 9)", () => {
-    const allSkills = [
-      "oma-frontend",
-      "oma-backend",
-      "oma-mobile",
-      "oma-db",
-      "oma-tf-infra",
-      "oma-scm",
-      "oma-qa",
-    ];
-    for (const variant of ["python", "node", "rust", undefined]) {
-      const result = resolveSerenaLanguages(allSkills, variant);
-      expect(result).not.toContain("bash");
-    }
   });
 });
 
@@ -420,55 +345,6 @@ describe("ensureSerenaDefaultMaxAnswerChars", () => {
   });
 });
 
-describe("ensureSerenaRegistered", () => {
-  const configPath = join("/mock/home", ".serena", "serena_config.yml");
-
-  it("should return false when config file does not exist", () => {
-    mockFs.existsSync.mockReturnValue(false);
-    expect(ensureSerenaRegistered(MY_PROJECT)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should return false when project is already registered", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(
-      `projects:\n- ${MY_PROJECT}\n- ${OTHER_PROJECT}\n`,
-    );
-    expect(ensureSerenaRegistered(MY_PROJECT)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should add project to config when not registered", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(
-      `projects:\n- ${OTHER_PROJECT}\nlanguage_backend: LSP\n`,
-    );
-    expect(ensureSerenaRegistered(MY_PROJECT)).toBe(true);
-    expect(mockFs.writeFileSync).toHaveBeenCalledWith(
-      configPath,
-      expect.stringContaining(`- ${MY_PROJECT}`),
-    );
-  });
-
-  it("should preserve existing entries when adding", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(
-      `projects:\n- ${OTHER_PROJECT}\nlanguage_backend: LSP\n`,
-    );
-    ensureSerenaRegistered(MY_PROJECT);
-    const written = mockFs.writeFileSync.mock.calls.at(0)?.[1] as string;
-    expect(written).toContain(`- ${OTHER_PROJECT}`);
-    expect(written).toContain(`- ${MY_PROJECT}`);
-    expect(written).toContain("language_backend: LSP");
-  });
-
-  it("should return false when projects section is missing", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue("gui_log_window: false\n");
-    expect(ensureSerenaRegistered(MY_PROJECT)).toBe(false);
-  });
-});
-
 // ---------------------------------------------------------------------------
 // $HOME is never a project (issue #657)
 //
@@ -506,11 +382,6 @@ describe("serena setup declines $HOME", () => {
     mockFs.readFileSync.mockReturnValue(`projects:\n- ${OTHER_PROJECT}\n`);
   });
 
-  it("ensureSerenaRegistered should not add $HOME to the projects list", () => {
-    expect(ensureSerenaRegistered(HOME_DIR)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
   it("ensureSerenaProjectConfig should not write ~/.serena/project.yml", () => {
     expect(ensureSerenaProjectConfig(HOME_DIR, ["typescript"])).toBe("skipped");
     expect(mockFs.writeFileSync).not.toHaveBeenCalled();
@@ -522,7 +393,6 @@ describe("serena setup declines $HOME", () => {
     // Trust key is also missing in this mocked config, so trust-all is written.
     expect(ensureSerenaProject(HOME_DIR, ["typescript", "python"])).toEqual({
       configured: "skipped",
-      registered: false,
       maxAnswerChars: true,
       trustedProjects: { changed: true, status: "trusted-by-oma" },
     });
@@ -540,7 +410,6 @@ describe("serena setup declines $HOME", () => {
     const project = join(HOME_DIR, "GitHub", "app");
     const result = ensureSerenaProject(project, ["typescript"]);
     expect(result.configured).toBe("created");
-    expect(result.registered).toBe(true);
   });
 });
 
@@ -621,8 +490,11 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
       status: "ready",
       package: SERENA_PACKAGE,
     });
+    // The config exists once the template has been copied.
     mockFs.existsSync.mockImplementation(
-      (p: string) => String(p) === SERENA_TEMPLATE_PATH,
+      (p: string) =>
+        String(p) === SERENA_TEMPLATE_PATH ||
+        mockFs.writeFileSync.mock.calls.some(([path]) => path === p),
     );
     mockFs.readFileSync.mockReturnValue(SERENA_TEMPLATE_YML);
 
@@ -744,54 +616,11 @@ describe("ensureSerenaTrustedProjectPatterns", () => {
   });
 });
 
-describe("unregisterSerenaProject", () => {
-  const configPath = join("/mock/home", ".serena", "serena_config.yml");
-
-  it("should remove the entry and preserve the rest of the file", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(
-      `gui_mode: false\nprojects:\n- ${OTHER_PROJECT}\n- ${HOME_DIR}\n- ${MY_PROJECT}\nlanguage_backend: LSP\n`,
-    );
-
-    expect(unregisterSerenaProject(HOME_DIR)).toBe(true);
-
-    const written = mockFs.writeFileSync.mock.calls.at(0)?.[1] as string;
-    expect(mockFs.writeFileSync.mock.calls.at(0)?.[0]).toBe(configPath);
-    expect(written).not.toContain(`- ${HOME_DIR}\n`);
-    expect(written).toContain(`- ${OTHER_PROJECT}`);
-    expect(written).toContain(`- ${MY_PROJECT}`);
-    expect(written).toContain("gui_mode: false");
-    expect(written).toContain("language_backend: LSP");
-  });
-
-  it("should not remove a project nested under the target path", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(
-      `projects:\n- ${join(HOME_DIR, "GitHub")}\n`,
-    );
-    expect(unregisterSerenaProject(HOME_DIR)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should be idempotent when the entry is absent", () => {
-    mockFs.existsSync.mockReturnValue(true);
-    mockFs.readFileSync.mockReturnValue(`projects:\n- ${OTHER_PROJECT}\n`);
-    expect(unregisterSerenaProject(HOME_DIR)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-
-  it("should return false when the config file does not exist", () => {
-    mockFs.existsSync.mockReturnValue(false);
-    expect(unregisterSerenaProject(HOME_DIR)).toBe(false);
-    expect(mockFs.writeFileSync).not.toHaveBeenCalled();
-  });
-});
-
 // ---------------------------------------------------------------------------
 // reconcileSerenaLanguages (Task 10 — pure function)
 // ---------------------------------------------------------------------------
 
-describe("reconcileSerenaLanguages", () => {
+describe("mergeLanguages", () => {
   const existingYml = `languages:
 - typescript
 - python
@@ -801,19 +630,12 @@ project_name: "my-project"
 `;
 
   it("should return null when all derived languages already present (idempotent)", () => {
-    const result = reconcileSerenaLanguages(existingYml, [
-      "typescript",
-      "python",
-    ]);
+    const result = mergeInto(existingYml, ["typescript", "python"]);
     expect(result).toBeNull();
   });
 
   it("should add a missing derived language (additive merge)", () => {
-    const result = reconcileSerenaLanguages(existingYml, [
-      "typescript",
-      "python",
-      "dart",
-    ]);
+    const result = mergeInto(existingYml, ["typescript", "python", "dart"]);
     expect(result).not.toBeNull();
     expect(result).toContain("- dart");
     expect(result).toContain("- typescript");
@@ -822,17 +644,14 @@ project_name: "my-project"
 
   it("should never remove an existing language (additive only)", () => {
     // derivedLanguages does not include python — it must be preserved
-    const result = reconcileSerenaLanguages(existingYml, ["typescript"]);
+    const result = mergeInto(existingYml, ["typescript"]);
     expect(result).toBeNull(); // typescript already present, python preserved → no change
   });
 
   it("should preserve languages not in derived set when adding new ones", () => {
     // existing has typescript + python; derived wants typescript + dart
     // python must be preserved; dart must be added
-    const result = reconcileSerenaLanguages(existingYml, [
-      "typescript",
-      "dart",
-    ]);
+    const result = mergeInto(existingYml, ["typescript", "dart"]);
     expect(result).not.toBeNull();
     expect(result).toContain("- typescript");
     expect(result).toContain("- python"); // preserved
@@ -840,10 +659,7 @@ project_name: "my-project"
   });
 
   it("should preserve non-language file content and formatting", () => {
-    const result = reconcileSerenaLanguages(existingYml, [
-      "typescript",
-      "dart",
-    ]);
+    const result = mergeInto(existingYml, ["typescript", "dart"]);
     expect(result).not.toBeNull();
     expect(result).toContain('project_name: "my-project"');
     expect(result).toContain('encoding: "utf-8"');
@@ -852,27 +668,21 @@ project_name: "my-project"
   it("should be case-insensitive when checking existing languages", () => {
     const ymlWithCaps = `languages:\n- TypeScript\n- Python\n\nproject_name: "test"\n`;
     // "typescript" (lower) matches "TypeScript" — no change needed
-    const result = reconcileSerenaLanguages(ymlWithCaps, [
-      "typescript",
-      "python",
-    ]);
+    const result = mergeInto(ymlWithCaps, ["typescript", "python"]);
     expect(result).toBeNull();
   });
 
   // Regression: QA F3 — inline YAML comments must not defeat dedup.
   it("should not duplicate a language that carries an inline comment", () => {
     const ymlWithComment = `languages:\n- typescript # primary stack\n\nproject_name: "test"\n`;
-    const result = reconcileSerenaLanguages(ymlWithComment, ["typescript"]);
+    const result = mergeInto(ymlWithComment, ["typescript"]);
     // Already present (comment-stripped match) → no change.
     expect(result).toBeNull();
   });
 
   it("preserves the inline comment while still adding a genuinely new language", () => {
     const ymlWithComment = `languages:\n- typescript # primary stack\n\nproject_name: "test"\n`;
-    const result = reconcileSerenaLanguages(ymlWithComment, [
-      "typescript",
-      "python",
-    ]);
+    const result = mergeInto(ymlWithComment, ["typescript", "python"]);
     expect(result).not.toBeNull();
     // typescript appears exactly once, comment intact; python added.
     expect(result?.match(/- typescript/g)).toHaveLength(1);
@@ -881,15 +691,13 @@ project_name: "my-project"
   });
 
   it("should return null for empty derived set", () => {
-    const result = reconcileSerenaLanguages(existingYml, []);
+    const result = mergeInto(existingYml, []);
     expect(result).toBeNull();
   });
 
   it("should prepend a languages block when none exists (autogenerate protection)", () => {
     const ymlWithoutLanguages = `encoding: "utf-8"\nproject_name: "test"\n`;
-    const result = reconcileSerenaLanguages(ymlWithoutLanguages, [
-      "typescript",
-    ]);
+    const result = mergeInto(ymlWithoutLanguages, ["typescript"]);
     expect(result).not.toBeNull();
     expect(result).toContain("languages:");
     expect(result).toContain("- typescript");
@@ -899,10 +707,7 @@ project_name: "my-project"
     // This should not happen via normal code paths, but reconcile is pure so we test it directly.
     // If caller somehow passes bash, it would be added. The protection is in SKILL_LANGUAGE_MAP.
     // This test documents the behavior: reconcile itself does not filter — callers must not pass bash.
-    const result = reconcileSerenaLanguages(existingYml, [
-      "typescript",
-      "bash",
-    ]);
+    const result = mergeInto(existingYml, ["typescript", "bash"]);
     // bash is not in existing — it would be added. This test confirms the guard is in the map, not here.
     // We just assert the pure function behavior is deterministic.
     expect(result).not.toBeNull();
@@ -915,13 +720,15 @@ project_name: "my-project"
 // reconcileSerenaProjectConfig (Task 10 — IO wrapper)
 // ---------------------------------------------------------------------------
 
-describe("reconcileSerenaProjectConfig", () => {
+describe("reconcileSerenaProjectFiles", () => {
   const projectPath = "/my/project";
   const projectYml = join(projectPath, ".serena", "project.yml");
 
   it("should return false when project.yml does not exist", () => {
     mockFs.existsSync.mockReturnValue(false);
-    const result = reconcileSerenaProjectConfig(projectPath, ["typescript"]);
+    const result = reconcileSerenaProjectFiles(projectPath, {
+      languages: ["typescript"],
+    });
     expect(result).toBe(false);
     expect(mockFs.writeFileSync).not.toHaveBeenCalled();
   });
@@ -931,7 +738,9 @@ describe("reconcileSerenaProjectConfig", () => {
     mockFs.readFileSync.mockReturnValue(
       `languages:\n- typescript\n\n${HARD_EXCLUSIONS}project_name: "p"\n`,
     );
-    const result = reconcileSerenaProjectConfig(projectPath, ["typescript"]);
+    const result = reconcileSerenaProjectFiles(projectPath, {
+      languages: ["typescript"],
+    });
     expect(result).toBe(false);
     expect(mockFs.writeFileSync).not.toHaveBeenCalled();
   });
@@ -941,15 +750,29 @@ describe("reconcileSerenaProjectConfig", () => {
     mockFs.readFileSync.mockReturnValue(
       `languages:\n- typescript\n\n${HARD_EXCLUSIONS}project_name: "p"\n`,
     );
-    const result = reconcileSerenaProjectConfig(projectPath, [
-      "typescript",
-      "python",
-    ]);
+    const result = reconcileSerenaProjectFiles(projectPath, {
+      languages: ["typescript", "python"],
+    });
     expect(result).toBe(true);
     expect(mockFs.writeFileSync).toHaveBeenCalledWith(
       projectYml,
       expect.stringContaining("- python"),
     );
+  });
+
+  it("touches only what a server start needs without setup", () => {
+    mockFs.existsSync.mockReturnValue(true);
+    mockFs.readFileSync.mockReturnValue("language_servers:\n- typescript\n");
+    expect(reconcileSerenaProjectFiles(projectPath)).toBe(false);
+
+    mockFs.readFileSync.mockReturnValue(
+      "language_servers:\r\n- dart\r\nagent_interface: tools\r\n",
+    );
+    expect(reconcileSerenaProjectFiles(projectPath)).toBe(true);
+    const written = mockFs.writeFileSync.mock.calls[0]?.[1] as string;
+    expect(written).toContain("agent_interface: REPL\r\n");
+    expect(written).toContain("onlyAnalyzeProjectsWithOpenFiles: true");
+    expect(written).not.toContain("excluded_tools");
   });
 });
 
@@ -1061,7 +884,6 @@ describe("ensureSerenaProject", () => {
 
     const result = ensureSerenaProject("/my/project", ["typescript"]);
     expect(result.configured).toBe("created");
-    expect(result.registered).toBe(true);
     // Missing global key → ensure appends default_max_tool_answer_chars.
     expect(result.maxAnswerChars).toBe(true);
     expect(result.trustedProjects).toEqual({
@@ -1085,7 +907,6 @@ describe("ensureSerenaProject", () => {
 
     const result = ensureSerenaProject("/my/project", ["typescript"]);
     expect(result.configured).toBe("unchanged");
-    expect(result.registered).toBe(false); // already registered
     expect(result.maxAnswerChars).toBe(false);
     expect(result.trustedProjects).toEqual({
       changed: true,
@@ -1212,54 +1033,27 @@ describe("parseProjectYmlLanguages", () => {
 // Schema drift, pruning, and byte fidelity
 // ---------------------------------------------------------------------------
 
-describe("reconcileSerenaLanguages — cross-version language keys", () => {
+describe("mergeLanguages — both language keys", () => {
   it("should edit language_servers in place", () => {
     const yml = `language_servers:\n- typescript\n\nproject_name: "t"\n`;
-    const result = reconcileSerenaLanguages(yml, ["typescript", "python"]);
+    const result = mergeInto(yml, ["typescript", "python"]);
     expect(result).toContain("language_servers:\n- typescript\n- python\n");
   });
 
-  it("should mirror language_servers under the legacy key for serena 1.6.1", () => {
-    // 1.6.1 treats `languages` as required and dies with KeyError otherwise,
-    // so a file written by a newer serena must gain the legacy key back.
-    const yml = `language_servers:\n- typescript\n\nproject_name: "t"\n`;
-    const result = reconcileSerenaLanguages(yml, ["typescript"]) ?? "";
-    expect(result).toContain("languages:\n- typescript\n");
-    expect(result).toContain("language_servers:\n- typescript\n");
-  });
-
-  it("should keep both keys in sync rather than letting one rot", () => {
+  it("should edit only the list serena reads when both keys exist", () => {
     const yml = `languages:\n- dart\n\nlanguage_servers:\n- typescript\n`;
-    const result = reconcileSerenaLanguages(yml, ["typescript", "python"]);
-    expect(result).toContain("languages:\n- typescript\n- python\n");
-    expect(result).toContain("language_servers:\n- typescript\n- python\n");
-  });
-
-  it("should treat language_servers as authoritative when the two disagree", () => {
-    // A modern serena reads language_servers, so the stale legacy list must not
-    // resurrect languages the project dropped.
-    const yml = `languages:\n- dart\n- typescript\n\nlanguage_servers:\n- typescript\n`;
-    const result = reconcileSerenaLanguages(yml, ["typescript"]) ?? "";
-    expect(result).not.toContain("- dart");
-  });
-
-  it("should be idempotent once both keys agree", () => {
-    const yml = `languages:\n- typescript\n\nlanguage_servers:\n- typescript\n`;
-    expect(reconcileSerenaLanguages(yml, ["typescript"])).toBeNull();
-  });
-
-  it("should not add a mirror when only the legacy key exists", () => {
-    // `languages` alone is readable by every serena version — nothing to fix.
-    const yml = `languages:\n- typescript\n`;
-    expect(reconcileSerenaLanguages(yml, ["typescript"])).toBeNull();
+    expect(mergeInto(yml, ["typescript"])).toBeNull();
+    expect(mergeInto(yml, ["typescript", "python"])).toBe(
+      `languages:\n- dart\n\nlanguage_servers:\n- typescript\n- python\n`,
+    );
   });
 });
 
-describe("reconcileSerenaLanguages — pruning", () => {
+describe("mergeLanguages — pruning", () => {
   const yml = `languages:\n- typescript\n- dart\n- bash\n\nproject_name: "t"\n`;
 
   it("should drop a language the project no longer contains", () => {
-    const result = reconcileSerenaLanguages(yml, ["typescript"], {
+    const result = mergeInto(yml, ["typescript"], {
       prunable: new Set(["dart"]),
     });
     expect(parseProjectYmlLanguages(result ?? "")).toEqual([
@@ -1270,36 +1064,36 @@ describe("reconcileSerenaLanguages — pruning", () => {
 
   it("should keep entries oma cannot detect", () => {
     // bash is never in the prunable set, so a hand-added entry survives.
-    const result = reconcileSerenaLanguages(yml, ["typescript"], {
+    const result = mergeInto(yml, ["typescript"], {
       prunable: new Set(["dart", "python"]),
     });
     expect(parseProjectYmlLanguages(result ?? "")).toContain("bash");
   });
 
   it("should remain additive when no prunable set is given", () => {
-    expect(reconcileSerenaLanguages(yml, ["typescript"])).toBeNull();
+    expect(mergeInto(yml, ["typescript"])).toBeNull();
   });
 
   it("should never empty the list", () => {
     const only = `languages:\n- dart\n`;
-    const result = reconcileSerenaLanguages(only, ["dart"], {
+    const result = mergeInto(only, ["dart"], {
       prunable: new Set(["dart"]),
     });
     expect(result).toBeNull();
   });
 
   it("should be idempotent once pruned", () => {
-    const once = reconcileSerenaLanguages(yml, ["typescript"], {
+    const once = mergeInto(yml, ["typescript"], {
       prunable: new Set(["dart"]),
     });
-    const twice = reconcileSerenaLanguages(once ?? "", ["typescript"], {
+    const twice = mergeInto(once ?? "", ["typescript"], {
       prunable: new Set(["dart"]),
     });
     expect(twice).toBeNull();
   });
 });
 
-describe("reconcileSerenaLanguages — source fidelity", () => {
+describe("mergeLanguages — source fidelity", () => {
   it("should leave every byte outside the list untouched", () => {
     // Long lines and blank-line placement must survive: re-serializing the
     // whole document would re-fold and re-space unrelated content.
@@ -1316,7 +1110,7 @@ describe("reconcileSerenaLanguages — source fidelity", () => {
       "",
     ].join("\n");
 
-    const result = reconcileSerenaLanguages(yml, ["typescript"], {
+    const result = mergeInto(yml, ["typescript"], {
       prunable: new Set(["dart"]),
     });
 
@@ -1325,7 +1119,7 @@ describe("reconcileSerenaLanguages — source fidelity", () => {
 
   it("should carry an inline comment along with its entry", () => {
     const yml = `languages:\n- typescript # pinned\n- dart\n`;
-    const result = reconcileSerenaLanguages(yml, ["typescript"], {
+    const result = mergeInto(yml, ["typescript"], {
       prunable: new Set(["dart"]),
     });
     expect(result).toContain("- typescript # pinned");
@@ -1333,19 +1127,19 @@ describe("reconcileSerenaLanguages — source fidelity", () => {
 
   it("should not duplicate an entry that carries a comment", () => {
     const yml = `languages:\n- typescript # pinned\n`;
-    expect(reconcileSerenaLanguages(yml, ["typescript"])).toBeNull();
+    expect(mergeInto(yml, ["typescript"])).toBeNull();
   });
 
   it("should preserve flow style", () => {
-    const result = reconcileSerenaLanguages('languages: ["python"]\n', [
+    const result = mergeInto('languages: ["python"]\n', [
       "python",
       "typescript",
     ]);
-    expect(result).toBe('languages: ["python", "typescript"]\n');
+    expect(result).toBe('languages: [ "python", typescript ]\n');
   });
 
   it("should leave malformed yaml alone", () => {
     const broken = "languages:\n  - [unclosed\n";
-    expect(reconcileSerenaLanguages(broken, ["typescript"])).toBeNull();
+    expect(mergeInto(broken, ["typescript"])).toBeNull();
   });
 });

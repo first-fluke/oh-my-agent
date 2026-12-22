@@ -1,7 +1,7 @@
 import type { IncomingMessage } from "node:http";
 import { PassThrough } from "node:stream";
 import { describe, expect, it } from "vitest";
-import { parseSSEStream } from "./sse.js";
+import { parseSSEStream } from "./mcp-bridge.js";
 
 describe("SSE UTF-8 decoding", () => {
   it.each(["한글", "🙂한글"])(

@@ -47,7 +47,7 @@ describe("parseIntervalToCron — rounding cases", () => {
     expect(result.cron).toBe("*/1 * * * *");
     expect(result.rounded).toBeDefined();
     expect(result.rounded).toContain("30s");
-    expect(result.rounded).toContain("1 minute");
+    expect(result.rounded).toContain("every 1m");
   });
 
   it("1s → */1 * * * * with rounded note", () => {

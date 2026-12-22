@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse as parseToml, stringify as stringifyToml } from "smol-toml";
-import { reconcileSerenaToolExclusions } from "../../io/serena.js";
+import { editYaml, excludeStateTools } from "../../io/serena/project-yml.js";
 import type { CliVendor } from "../../types/index.js";
 import { isRecord } from "../../utils/type-guards.js";
 import {
@@ -119,7 +119,7 @@ function migrateProjectYml(path: string): boolean {
   } catch {
     return false;
   }
-  const updated = reconcileSerenaToolExclusions(current);
+  const updated = editYaml(current, excludeStateTools);
   if (updated === null) return false;
   writeFileSync(path, updated, "utf-8");
   return true;

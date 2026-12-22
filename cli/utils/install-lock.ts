@@ -10,6 +10,7 @@ import {
 } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { isProcessAlive } from "./process-alive.js";
 
 export type LockMeta = {
   pid: number;
@@ -36,19 +37,6 @@ export const DEAD_PID_GRACE_MS = 60_000; // 60 seconds
 /** Lock path: <installRoot>/.agents/_install.lock (transient runtime lock) */
 export function lockPath(installRoot: string): string {
   return join(installRoot, ".agents", "_install.lock");
-}
-
-function isPidAlive(pid: number): boolean {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code;
-    // ESRCH: no process found — pid is dead
-    // EPERM: process exists but we can't signal it — treat as alive
-    if (code === "ESRCH") return false;
-    return true;
-  }
 }
 
 function writeLockFile(path: string): void {
@@ -143,7 +131,7 @@ export function acquireLock(installRoot: string): AcquireResult {
         return { ok: false, held: existing, reason: "active" };
       }
 
-      const pidAlive = isPidAlive(existing.pid);
+      const pidAlive = isProcessAlive(existing.pid);
       const ageMs = Date.now() - new Date(existing.startedAt).getTime();
       const isStale = !pidAlive && ageMs > DEAD_PID_GRACE_MS;
 

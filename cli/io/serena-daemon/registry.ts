@@ -11,6 +11,7 @@ import {
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { omaPaths } from "../../utils/oma-home.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
 import type { SerenaAgentInterface } from "../../vendors/serena.js";
@@ -72,12 +73,7 @@ function selectSerenaStateDir(heldLock?: string): string {
     const active = (pid: unknown): boolean => {
       if (!Number.isSafeInteger(pid) || (pid as number) <= 0)
         throw new Error("Invalid process ID");
-      try {
-        process.kill(pid as number, 0);
-        return true;
-      } catch (error) {
-        return (error as NodeJS.ErrnoException).code !== "ESRCH";
-      }
+      return isProcessAlive(pid);
     };
     try {
       const lock = join(directory, "serena-daemons.lock");
@@ -305,12 +301,7 @@ function acquireLock(): (() => void) | null {
           return acquireLock();
         return null;
       }
-      try {
-        process.kill(owner, 0);
-        return null;
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "ESRCH") return null;
-      }
+      if (isProcessAlive(owner)) return null;
       if (age > LOCK_STALE_MS) {
         rmSync(path, { force: true });
         return acquireLock();

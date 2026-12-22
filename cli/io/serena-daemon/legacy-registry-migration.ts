@@ -8,6 +8,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { omaPaths } from "../../utils/oma-home.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
 import { migrateGlobalServices } from "../global-home-service-migration.js";
 import { SERENA_LOCK_STALE_MS } from "../serena-lock.js";
 import { omaStateDir, serenaRegistryDirectories } from "./registry.js";
@@ -26,16 +27,6 @@ export function _setLegacySerenaMigrationDirsForTests(
   dirs: { legacy: string; canonical: string } | null,
 ): void {
   dirsOverride = dirs;
-}
-
-function isAlive(pid: unknown): boolean {
-  if (!Number.isSafeInteger(pid) || (pid as number) <= 0) return false;
-  try {
-    process.kill(pid as number, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
 }
 
 /**
@@ -76,10 +67,10 @@ export function legacySerenaRegistryIsIdle(): boolean {
     if (!record || typeof record !== "object" || Array.isArray(record))
       return false;
     const owner = record as { pid?: unknown; clients?: unknown };
-    if (isAlive(owner.pid)) return false;
+    if (isProcessAlive(owner.pid)) return false;
     if (owner.clients === undefined) continue;
     if (!Array.isArray(owner.clients)) return false;
-    if (owner.clients.some(isAlive)) return false;
+    if (owner.clients.some(isProcessAlive)) return false;
   }
   return true;
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { parse } from "yaml";
+import { editYaml } from "./serena/project-yml.js";
 import {
+  dartDefaults,
   detectDartSdkVersion,
-  reconcileSerenaRuntimeSettings,
 } from "./serena-runtime-settings.js";
 
 const exec = vi.hoisted(() => vi.fn());
@@ -11,19 +12,16 @@ vi.mock("node:child_process", () => ({ execFileSync: exec }));
 describe("Serena runtime defaults", () => {
   it("avoids indexing an entire monorepo before a Dart file is opened", () => {
     const detect = vi.fn(() => "3.13.4");
-    const result = reconcileSerenaRuntimeSettings(
+    const result = editYaml(
       "language_servers: [dart, python]\nls_specific_settings: {}\n",
-      "/project",
-      detect,
+      dartDefaults("/project", detect),
     );
     expect(parse(result ?? "").ls_specific_settings.dart).toEqual({
       dart_sdk_version: "3.13.4",
       initializationOptions: { onlyAnalyzeProjectsWithOpenFiles: true },
     });
     expect(detect).toHaveBeenCalledWith("/project");
-    expect(
-      reconcileSerenaRuntimeSettings(result ?? "", "/project", detect),
-    ).toBeNull();
+    expect(editYaml(result ?? "", dartDefaults("/project", detect))).toBeNull();
     expect(detect).toHaveBeenCalledTimes(1);
   });
 
@@ -39,17 +37,14 @@ ls_specific_settings:
       outline: true
 `;
     const detect = vi.fn();
-    expect(
-      reconcileSerenaRuntimeSettings(content, "/project", detect),
-    ).toBeNull();
+    expect(editYaml(content, dartDefaults("/project", detect))).toBeNull();
     expect(detect).not.toHaveBeenCalled();
   });
 
   it("sets lazy analysis even if no local Dart is available", () => {
-    const result = reconcileSerenaRuntimeSettings(
+    const result = editYaml(
       "languages: [dart]\n# Keep this comment\nls_specific_settings:\n  dart:\n    initializationOptions: { outline: true }\n",
-      "/project",
-      () => undefined,
+      dartDefaults("/project", () => undefined),
     );
     const settings = parse(result ?? "").ls_specific_settings.dart;
     expect(settings.dart_sdk_version).toBeUndefined();
@@ -69,9 +64,7 @@ ls_specific_settings:
     "languages: [dart]\nls_specific_settings: { dart: { initializationOptions: [] } }\n",
   ])("leaves unrelated or malformed configuration untouched: %s", (content) => {
     const detect = vi.fn();
-    expect(
-      reconcileSerenaRuntimeSettings(content, "/project", detect),
-    ).toBeNull();
+    expect(editYaml(content, dartDefaults("/project", detect))).toBeNull();
     expect(detect).not.toHaveBeenCalled();
   });
 });

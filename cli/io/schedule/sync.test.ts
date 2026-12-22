@@ -58,7 +58,6 @@ const healthy: ScheduleJob = {
   cron: "0 12 * * 4",
   agentId: "claude",
   prompt: "hello",
-  promptPath: null,
   vendor: null,
   workspace: "/tmp/project",
   projectLabel: "project",

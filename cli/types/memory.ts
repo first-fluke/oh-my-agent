@@ -128,23 +128,6 @@ export type MemoryServiceCommandRunner = (
 
 export type MemoryServiceAction = "install" | "uninstall";
 
-export interface MemoryServiceCommandPlanOptions {
-  action: MemoryServiceAction;
-  platform: NodeJS.Platform;
-  servicePath: string;
-}
-
-export interface MemoryServiceCommandRunOptions {
-  commands: MemoryServiceCommand[];
-  runner: MemoryServiceCommandRunner;
-}
-
-export interface MemoryServiceCommandResult {
-  activated: boolean;
-  commandExitCode?: number | null;
-  commandError?: string;
-}
-
 export interface MemorySetupOptions {
   homeDir?: string;
   env?: NodeJS.ProcessEnv;

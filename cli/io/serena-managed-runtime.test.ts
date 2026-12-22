@@ -28,7 +28,6 @@ vi.mock("./serena.js", async (importOriginal) => ({
   ensureSerenaDefaultMaxAnswerChars: vi.fn(),
 }));
 vi.mock("./serena-adapter.js", () => ({
-  DART_PROJECT_TOOL: "get_dart_project_diagnostics",
   ensureSerenaAdapter: vi.fn(),
 }));
 vi.mock("../utils/config.js", () => ({

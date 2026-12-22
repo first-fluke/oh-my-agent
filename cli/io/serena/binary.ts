@@ -34,11 +34,6 @@ function probeCommand(command: string, args: string[]): boolean {
   }
 }
 
-/** True when the `serena` binary is invokable on PATH. */
-export function isSerenaBinaryAvailable(): boolean {
-  return readSerenaBinaryVersion() !== undefined;
-}
-
 export function readSerenaBinaryVersion(): string | undefined {
   try {
     return execFileSync("serena", ["--version"], {

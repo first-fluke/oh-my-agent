@@ -52,6 +52,8 @@ export {
   readRegistry,
 } from "./serena-daemon/registry.js";
 
+import { isProcessAlive } from "../utils/process-alive.js";
+
 /** Poll interval while waiting for a starting daemon to answer. */
 export const STARTUP_CHECK_INTERVAL_MS = 1000;
 
@@ -165,16 +167,6 @@ export function probePort(port: number): Promise<boolean> {
   });
 }
 
-function isAlive(pid: number): boolean {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "EPERM";
-  }
-}
-
 export interface EnsureDaemonOptions {
   root: string;
   context: string;
@@ -248,7 +240,7 @@ async function waitForRegisteredDaemon(
 ): Promise<WaitOutcome> {
   for (;;) {
     if (await probe(record.port)) return "up";
-    if (!isAlive(record.pid)) return "died";
+    if (!isProcessAlive(record.pid)) return "died";
     if (Date.now() >= untilMs) return "unresponsive";
     await new Promise((r) => setTimeout(r, pollIntervalMs));
   }
@@ -357,7 +349,7 @@ export function terminateDaemonTree(
     timeout: 10_000,
     windowsHide: true,
   });
-  if (result.status !== 0 && isAlive(pid))
+  if (result.status !== 0 && isProcessAlive(pid))
     throw new Error(
       `taskkill failed for Serena daemon ${pid}: ${(result.stderr || result.stdout || "").trim()}`,
     );
@@ -366,21 +358,21 @@ export function terminateDaemonTree(
 async function stopStaleDaemon(pid: number): Promise<void> {
   terminateDaemonTree(pid, process.platform, "SIGTERM");
   const deadline = Date.now() + 5000;
-  while (isAlive(pid) && Date.now() < deadline) {
+  while (isProcessAlive(pid) && Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
-  if (isAlive(pid) && process.platform !== "win32") {
+  if (isProcessAlive(pid) && process.platform !== "win32") {
     try {
       terminateDaemonTree(pid, process.platform, "SIGKILL");
     } catch {
       // already gone
     }
     const killDeadline = Date.now() + 2000;
-    while (isAlive(pid) && Date.now() < killDeadline) {
+    while (isProcessAlive(pid) && Date.now() < killDeadline) {
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
   }
-  if (isAlive(pid))
+  if (isProcessAlive(pid))
     throw new Error("Stale Serena daemon did not stop; retry after it exits");
 }
 
@@ -410,7 +402,7 @@ function isEligibleForUnresponsiveRecovery(
   record: DaemonRecord,
   nowMs: number,
 ): boolean {
-  if (!(record.clients ?? []).some(isAlive)) return true;
+  if (!(record.clients ?? []).some(isProcessAlive)) return true;
   const startedMs = Date.parse(record.startedAt);
   if (Number.isNaN(startedMs)) return false;
   return nowMs - startedMs >= UNRESPONSIVE_DAEMON_MIN_AGE_MS;
@@ -449,14 +441,14 @@ export async function ensureSerenaDaemon(
         !record ||
         record.stoppingAt ||
         !isSameDaemon(record, probed) ||
-        !isAlive(record.pid)
+        !isProcessAlive(record.pid)
       )
         return null;
       attachClientTo(record);
       return { url: urlFor(record.port), port: record.port, started: false };
     });
   const canReuseActiveRuntime = (record: DaemonRecord): boolean =>
-    isAlive(record.pid) && (record.clients ?? []).some(isAlive);
+    isProcessAlive(record.pid) && (record.clients ?? []).some(isProcessAlive);
 
   // Also sweep on bridge start, so cleanup catches up immediately after sleep
   // or when the periodic task was unavailable.
@@ -470,7 +462,7 @@ export async function ensureSerenaDaemon(
   while (Date.now() < deadline) {
     // Fast path: a live registration that still answers.
     const known = readRegistry()[key];
-    if (known && waitingForDaemonExit(known) && isAlive(known.pid)) {
+    if (known && waitingForDaemonExit(known) && isProcessAlive(known.pid)) {
       await new Promise((resolve) => setTimeout(resolve, pollIntervalMs));
       continue;
     }
@@ -478,7 +470,7 @@ export async function ensureSerenaDaemon(
       !opts.runtimeRevision &&
       known &&
       !known.stoppingAt &&
-      isAlive(known.pid) &&
+      isProcessAlive(known.pid) &&
       (await probe(known.port))
     ) {
       const handle = reuse(known);
@@ -496,7 +488,7 @@ export async function ensureSerenaDaemon(
     if (
       known &&
       !known.stoppingAt &&
-      isAlive(known.pid) &&
+      isProcessAlive(known.pid) &&
       (!opts.runtimeRevision ||
         known.runtimeRevision === opts.runtimeRevision ||
         canReuseActiveRuntime(known))
@@ -534,7 +526,11 @@ export async function ensureSerenaDaemon(
       // Re-check under the lock: another session may have just started it.
       const registry = readRegistry();
       let current: DaemonRecord | undefined = registry[key];
-      if (current && waitingForDaemonExit(current) && isAlive(current.pid))
+      if (
+        current &&
+        waitingForDaemonExit(current) &&
+        isProcessAlive(current.pid)
+      )
         continue;
       if (
         current &&
@@ -543,7 +539,7 @@ export async function ensureSerenaDaemon(
             current.runtimeRevision !== opts.runtimeRevision &&
             !canReuseActiveRuntime(current)))
       ) {
-        if (isAlive(current.pid)) {
+        if (isProcessAlive(current.pid)) {
           const matches = (opts.listDaemons ?? listRunningDaemons)().some(
             (proc) =>
               current !== undefined && matchesRunningDaemon(current, proc),
@@ -558,7 +554,11 @@ export async function ensureSerenaDaemon(
         writeRegistry(registry);
         current = undefined;
       }
-      if (current && isAlive(current.pid) && (await probe(current.port))) {
+      if (
+        current &&
+        isProcessAlive(current.pid) &&
+        (await probe(current.port))
+      ) {
         attachClientTo(current);
         writeRegistry(registry);
         return {
@@ -569,7 +569,7 @@ export async function ensureSerenaDaemon(
       }
       // Someone else registered a live daemon while we waited for the lock;
       // go around and wait on it instead of racing it for the port.
-      if (current && isAlive(current.pid)) {
+      if (current && isProcessAlive(current.pid)) {
         if (
           unresponsivePid !== undefined &&
           current.pid === unresponsivePid &&
@@ -601,7 +601,8 @@ export async function ensureSerenaDaemon(
       const taken = new Set(
         Object.entries(registry)
           .filter(
-            ([otherKey, record]) => otherKey !== key && isAlive(record.pid),
+            ([otherKey, record]) =>
+              otherKey !== key && isProcessAlive(record.pid),
           )
           .map(([, record]) => record.port),
       );
@@ -667,7 +668,7 @@ export async function ensureSerenaDaemon(
           ...(recoveredFromPid !== undefined ? { recoveredFromPid } : {}),
         };
       }
-      if (!isAlive(spawned.pid)) {
+      if (!isProcessAlive(spawned.pid)) {
         // Died during startup (bad project.yml, missing binary, port race).
         // Forget it only while the registration is still ours: if the record
         // now points at another live process, that one is the daemon.
@@ -712,8 +713,8 @@ export async function ensureSerenaDaemon(
 export function daemonPidsWithLiveClients(): Set<number> {
   const pids = new Set<number>();
   for (const record of Object.values(readRegistry())) {
-    if (!isAlive(record.pid)) continue;
-    if ((record.clients ?? []).some(isAlive)) pids.add(record.pid);
+    if (!isProcessAlive(record.pid)) continue;
+    if ((record.clients ?? []).some(isProcessAlive)) pids.add(record.pid);
   }
   return pids;
 }
@@ -723,7 +724,7 @@ export function pruneRegistry(): DaemonRecord[] {
   return withRegistryLock((registry) => {
     const removed: DaemonRecord[] = [];
     for (const [key, record] of Object.entries(registry)) {
-      if (!isAlive(record.pid)) {
+      if (!isProcessAlive(record.pid)) {
         removed.push(record);
         delete registry[key];
       }
@@ -888,7 +889,7 @@ function adoptUnregisteredDaemons(
   const now = new Date(nowMs).toISOString();
 
   for (const proc of running) {
-    if (registered.has(proc.pid) || !isAlive(proc.pid)) continue;
+    if (registered.has(proc.pid) || !isProcessAlive(proc.pid)) continue;
     const key = daemonKey(proc.root, proc.context, proc.agentInterface);
     const record: DaemonRecord = {
       root: proc.root,
@@ -902,7 +903,9 @@ function adoptUnregisteredDaemons(
     };
     const current = registry[key];
     const slot =
-      current && isAlive(current.pid) ? duplicateKey(key, proc.pid) : key;
+      current && isProcessAlive(current.pid)
+        ? duplicateKey(key, proc.pid)
+        : key;
     registry[slot] = record;
     registered.add(proc.pid);
     adopted.push(record);
@@ -931,7 +934,7 @@ export function attachClient(key: string, pid = process.pid): void {
 
 /** In-place attach for callers already holding the lock. */
 function attachClientTo(record: DaemonRecord, pid = process.pid): void {
-  const clients = new Set((record.clients ?? []).filter(isAlive));
+  const clients = new Set((record.clients ?? []).filter(isProcessAlive));
   clients.add(pid);
   record.clients = [...clients];
   record.idleSince = undefined;
@@ -959,7 +962,7 @@ export function detachClient(
         return;
 
       const clients = (record.clients ?? []).filter(
-        (client) => client !== pid && isAlive(client),
+        (client) => client !== pid && isProcessAlive(client),
       );
       record.clients = clients;
       record.idleSince =
@@ -1009,14 +1012,14 @@ export function reclaimIdleDaemons(
     adoptUnregisteredDaemons(registry, running, nowMs);
 
     for (const [key, record] of Object.entries(registry)) {
-      if (!isAlive(record.pid)) {
+      if (!isProcessAlive(record.pid)) {
         if (record.stoppingAt) reclaimed.push(record);
         delete registry[key];
         continue;
       }
       if (key === protectedKey || waitingForDaemonExit(record, nowMs)) continue;
 
-      const clients = (record.clients ?? []).filter(isAlive);
+      const clients = (record.clients ?? []).filter(isProcessAlive);
       if (clients.length > 0) {
         // Re-attached, or a client died without detaching: either way it is busy.
         if (clients.length !== (record.clients ?? []).length) {
@@ -1049,7 +1052,7 @@ export function reclaimIdleDaemons(
       } catch {
         // A signal can race with exit, or fail while the daemon stays alive.
       }
-      if (!isAlive(record.pid)) {
+      if (!isProcessAlive(record.pid)) {
         reclaimed.push(record);
         delete registry[key];
       }
@@ -1074,7 +1077,7 @@ export function isDaemonGcWatcherRunning(): boolean {
   try {
     const raw = readFileSync(daemonGcWatcherPidPath(), "utf8").trim();
     const pid = Number.parseInt(raw, 10);
-    return Number.isSafeInteger(pid) && pid > 0 && isAlive(pid);
+    return isProcessAlive(pid);
   } catch {
     return false;
   }
@@ -1082,7 +1085,9 @@ export function isDaemonGcWatcherRunning(): boolean {
 
 /** True when the registry still tracks at least one live Serena daemon. */
 export function hasLiveRegisteredDaemons(): boolean {
-  return Object.values(readRegistry()).some((record) => isAlive(record.pid));
+  return Object.values(readRegistry()).some((record) =>
+    isProcessAlive(record.pid),
+  );
 }
 
 export interface WatchDaemonGcOptions {

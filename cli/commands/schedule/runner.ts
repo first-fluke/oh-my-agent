@@ -7,7 +7,7 @@
  * 1. Manifest lookup (missing → exit≠0 + stderr)
  * 1b. maxAgeDays expiry: a recurring job past its window self-removes instead of firing
  * 2. Load capturedEnvRef env if present
- * 3. Run: oma agent spawn <agentId> <prompt|@promptPath> <sessionId> -m <vendor> -w <workspace>
+ * 3. Run: oma agent spawn <agentId> <prompt> <sessionId> -m <vendor> -w <workspace>
  * 4. Write result to <OMA_HOME>/schedule/runs/<id>/<ISO-ts>.md
  * 5. Update lastFiredAt; if recurring=false self-remove (port.remove + manifest delete)
  * 6. On spawn auth-expiry failure: LOUD-FAIL (exit≠0, stderr "re-auth required: <vendor>")
@@ -17,9 +17,6 @@
 import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { acquireRunLease } from "../../io/schedule/run-lease.js";
-import { omaHome } from "../../utils/oma-home.js";
-import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 import {
   getEnvFilePath,
   getJobById,
@@ -28,8 +25,11 @@ import {
   removeJob,
   type ScheduleJob,
   updateJob,
-} from "./manifest.js";
-import { selectAdapter } from "./port.js";
+} from "../../io/schedule/manifest.js";
+import { selectAdapter } from "../../io/schedule/port.js";
+import { acquireRunLease } from "../../io/schedule/run-lease.js";
+import { omaHome } from "../../utils/oma-home.js";
+import { resolveOmaInvocation } from "../../utils/oma-invocation.js";
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -235,15 +235,13 @@ async function runBoundScheduledJob(id: string): Promise<void> {
   // 3. Build oma agent spawn invocation
   const sessionId = `schedule-${id}-${Date.now()}`;
 
-  // prompt or @promptPath
-  let promptArg: string;
-  if (job.promptPath) {
-    promptArg = `@${job.promptPath}`;
-  } else {
-    promptArg = job.prompt ?? "";
-  }
-
-  const spawnArgs = ["agent", "spawn", job.agentId, promptArg, sessionId];
+  const spawnArgs = [
+    "agent",
+    "spawn",
+    job.agentId,
+    job.prompt ?? "",
+    sessionId,
+  ];
   if (job.vendor) {
     spawnArgs.push("--vendor", job.vendor);
   }

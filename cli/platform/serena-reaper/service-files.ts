@@ -1,4 +1,3 @@
-import { join } from "node:path";
 import { servicePathEnvironment } from "../agentmemory/service-files.js";
 import {
   currentOmaInvocation,
@@ -7,6 +6,7 @@ import {
   systemdExecStart,
   windowsTaskExec,
 } from "../oma-invocation.js";
+import { type OsService, osServicePath } from "../os-service.js";
 
 const REAP_ARGS = ["serena", "reap", "--quiet"];
 
@@ -21,8 +21,13 @@ const REAP_ARGS = ["serena", "reap", "--quiet"];
  * Design: docs/plans/designs/021-serena-memory-reaper.md §2.4
  */
 
-export const LAUNCHD_SERENA_REAPER_LABEL = "dev.oma.serena-reaper";
-export const SERENA_REAPER_TASK_NAME = "OMA Serena Reaper";
+export const SERENA_REAPER_SERVICE: OsService = {
+  title: "Serena Reaper periodic task",
+  label: "dev.oma.serena-reaper",
+  unit: "oma-serena-reaper.timer",
+  task: "OMA Serena Reaper",
+  taskFile: [".serena", "oma-serena-reaper.task.xml"],
+};
 
 /** Default run interval: every 5 minutes. */
 const REAPER_INTERVAL_SECONDS = 300;
@@ -34,34 +39,7 @@ export function serenaReaperServicePath(
   homeDir: string,
   platform: NodeJS.Platform,
 ): string | undefined {
-  if (platform === "darwin") {
-    return join(
-      homeDir,
-      "Library",
-      "LaunchAgents",
-      `${LAUNCHD_SERENA_REAPER_LABEL}.plist`,
-    );
-  }
-  if (platform === "linux") {
-    // systemd needs two unit files; we return the .timer path as the primary
-    // (service-commands uses the derived .service path internally).
-    return join(
-      homeDir,
-      ".config",
-      "systemd",
-      "user",
-      "oma-serena-reaper.timer",
-    );
-  }
-  if (platform === "win32") {
-    return join(homeDir, ".serena", "oma-serena-reaper.task.xml");
-  }
-  return undefined;
-}
-
-/** Derive the companion .service unit path from the .timer path. */
-export function serenaReaperSystemdServicePath(timerPath: string): string {
-  return timerPath.replace(/\.timer$/, ".service");
+  return osServicePath(SERENA_REAPER_SERVICE, homeDir, platform);
 }
 
 /**
@@ -78,7 +56,7 @@ export function renderSerenaReaperLaunchdPlist(args: {
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>${LAUNCHD_SERENA_REAPER_LABEL}</string>
+  <string>${SERENA_REAPER_SERVICE.label}</string>
   <key>ProgramArguments</key>
   <array>${launchdProgramArguments(invocation, REAP_ARGS)}</array>
   <key>EnvironmentVariables</key>
@@ -182,5 +160,3 @@ export function renderSerenaReaperWindowsTaskXml(
 </Task>
 `;
 }
-
-export { servicePathEnvironment };

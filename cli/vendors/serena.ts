@@ -1,6 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
-import { join } from "node:path";
 import { safeGetInstallMode } from "../platform/install-context.js";
 import { omaHome } from "../utils/oma-home.js";
 
@@ -30,53 +28,6 @@ export const RECOMMENDED_ASIDE_MCP = {
 
 /** `ego` (ego lite) is CLI + skill based: it writes no MCP entry. */
 export type DevToolsBrowser = "aside" | "chrome" | "ego" | "firefox";
-
-export function syncDevToolsMcp(
-  installRoot: string,
-  browsers: DevToolsBrowser[],
-): void {
-  const mcpFiles = [
-    join(installRoot, ".agents", "mcp.json"),
-    join(installRoot, ".agents", "mcp_config.json"),
-    join(installRoot, ".mcp.json"),
-  ];
-
-  const browserList = Array.isArray(browsers) ? browsers : [];
-
-  for (const file of mcpFiles) {
-    if (!existsSync(file)) continue;
-    try {
-      const data = JSON.parse(readFileSync(file, "utf-8"));
-      if (!data || typeof data !== "object" || !data.mcpServers) continue;
-
-      const mcpServers = data.mcpServers as Record<string, unknown>;
-
-      if (browserList.includes("aside")) {
-        mcpServers.aside = { ...RECOMMENDED_ASIDE_MCP };
-      } else {
-        delete mcpServers.aside;
-      }
-
-      if (browserList.includes("chrome")) {
-        mcpServers["chrome-devtools"] = { ...RECOMMENDED_CHROME_DEVTOOLS_MCP };
-      } else {
-        delete mcpServers["chrome-devtools"];
-      }
-
-      if (browserList.includes("firefox")) {
-        mcpServers["firefox-devtools"] = {
-          ...RECOMMENDED_FIREFOX_DEVTOOLS_MCP,
-        };
-      } else {
-        delete mcpServers["firefox-devtools"];
-      }
-
-      writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`);
-    } catch {
-      // ignore parse errors
-    }
-  }
-}
 
 export type SerenaMcpServerLike = {
   command?: unknown;

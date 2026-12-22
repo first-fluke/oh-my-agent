@@ -7,26 +7,26 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve, win32 } from "node:path";
-import { isMap, isScalar, parseDocument } from "yaml";
-import { safeWriteFile } from "../utils/safe-write.js";
+import { type Document, isMap, parseDocument } from "yaml";
 import {
   OMA_SERENA_BASE_CONTEXTS,
   OMA_SERENA_CONTEXT,
   OMA_SERENA_TOOLS,
 } from "../vendors/serena.js";
 import {
-  type LanguageEntry,
+  editYaml,
+  excludeStateTools,
+  mergeLanguages,
   type ReconcileLanguagesOptions,
-  readLanguageList,
-  reconcileSerenaLanguages,
-  renderLanguageList,
-} from "./serena/languages.js";
+  SERENA_STATE_TOOLS,
+  useRepl,
+  type YamlEdit,
+} from "./serena/project-yml.js";
 import { ensureSerenaAdapter } from "./serena-adapter.js";
-import { reconcileSerenaRuntimeSettings } from "./serena-runtime-settings.js";
+import { dartDefaults } from "./serena-runtime-settings.js";
 
 export {
   ensureSerenaBinary,
-  isSerenaBinaryAvailable,
   isUvAvailable,
   SERENA_INSTALL_HINT,
   type SerenaBinaryOutcome,
@@ -36,13 +36,8 @@ export {
   deriveSerenaLanguages,
   inferSerenaLanguages,
   parseProjectYmlLanguages,
-  resolveSerenaLanguages,
   type SerenaLanguageAdvisory,
 } from "./serena/languages.js";
-export type { ReconcileLanguagesOptions };
-export { reconcileSerenaLanguages };
-
-const SERENA_CONFIG_PATH = join(homedir(), ".serena", "serena_config.yml");
 
 const SERENA_MAX_ANSWER_KEY = "default_max_tool_answer_chars";
 const SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS = 150_000;
@@ -84,18 +79,6 @@ function seedSerenaConfigFromTemplate(path: string): boolean {
     return false;
   }
 }
-
-/** Serena tools that belong to its memory/onboarding state plane. */
-export const SERENA_STATE_TOOLS = [
-  "write_memory",
-  "read_memory",
-  "list_memories",
-  "delete_memory",
-  "rename_memory",
-  "edit_memory",
-  "onboarding",
-  "check_onboarding_performed",
-] as const;
 
 export type SerenaContextsOutcome = {
   changed: string[];
@@ -171,94 +154,46 @@ export function ensureOmaSerenaContexts(
   return { changed, failed };
 }
 
-/**
- * Hard-exclude Serena's state tools in a Serena YAML configuration.
- *
- * Serena 1.7.0's `no-memories` mode updates its internal active-tool list but
- * still advertises the memory tools through MCP `tools/list`. OMA applies this
- * reconciler to its client contexts (the authoritative registration layer)
- * and to project.yml as defense in depth.
- */
-export function reconcileSerenaToolExclusions(
-  existingYml: string,
-): string | null {
-  const yml = existingYml.replace(
-    /^excluded_tools:[ \t]+$/m,
-    "excluded_tools:",
-  );
-  const doc = parseDocument(yml);
-  if (doc.errors.length > 0) return null;
-
-  if (!doc.has("excluded_tools")) {
-    const block = `excluded_tools:\n${SERENA_STATE_TOOLS.map((tool) => `- ${tool}`).join("\n")}\n`;
-    return `${block}\n${yml}`;
-  }
-
-  const list = readLanguageList(yml, doc, "excluded_tools", true);
-  if (!list) return null;
-  const names = new Set(list.entries.map((entry) => entry.name));
-  const missing: LanguageEntry[] = SERENA_STATE_TOOLS.filter(
-    (tool) => !names.has(tool),
-  ).map((tool) => ({ name: tool, raw: tool }));
-  if (missing.length === 0) return yml === existingYml ? null : yml;
-
-  const next = [...list.entries, ...missing];
-  const replacement =
-    list.flow && list.entries.length === 0
-      ? `\n${next.map((entry) => `- ${entry.raw}`).join("\n")}`
-      : renderLanguageList(list, next);
-  const updated = yml.slice(0, list.start) + replacement + yml.slice(list.end);
-  return updated === existingYml ? null : updated;
+/** Edit a YAML file in place; false when it is missing or needs no change. */
+function editYamlFile(path: string, ...edits: YamlEdit[]): boolean {
+  if (!existsSync(path)) return false;
+  const updated = editYaml(readFileSync(path, "utf-8"), ...edits);
+  if (updated === null) return false;
+  writeFileSync(path, updated);
+  return true;
 }
 
 /**
- * IO wrapper — reads the existing project.yml, calls reconcileSerenaLanguages,
- * and writes back only if there is a change.
- * Returns true when the file was updated, false when already up-to-date.
+ * Bring `.serena/project.yml` and its local override up to date: always the
+ * settings a server start needs, with `setup` also languages and exclusions.
  */
-export function reconcileSerenaProjectConfig(
+export function reconcileSerenaProjectFiles(
   cwd: string,
-  derivedLanguages: string[],
-  opts: ReconcileLanguagesOptions = {},
+  setup?: ReconcileLanguagesOptions & { languages: string[] },
 ): boolean {
   const projectYml = join(cwd, ".serena", "project.yml");
-
-  if (!existsSync(projectYml)) return false;
-
-  const existing = readFileSync(projectYml, "utf-8");
+  const existing = existsSync(projectYml)
+    ? readFileSync(projectYml, "utf-8")
+    : "";
   // Up to 27.10.0 Windows projects got their whole path as the name, which is
   // not valid YAML.
   const repaired = existing.replace(
     /^(project_name: )"[A-Za-z]:\\(?:.*\\)?([^\\"]+)"$/m,
     '$1"$2"',
   );
-  const languageUpdated =
-    reconcileSerenaLanguages(repaired, derivedLanguages, opts) ?? repaired;
-  const exclusionsUpdated =
-    reconcileSerenaToolExclusions(languageUpdated) ?? languageUpdated;
-  const updated =
-    reconcileSerenaRuntimeSettings(exclusionsUpdated, cwd) ?? exclusionsUpdated;
-
+  const setupEdits = setup
+    ? [mergeLanguages(setup.languages, setup), excludeStateTools]
+    : [];
+  const updated = existing
+    ? (editYaml(repaired, ...setupEdits, dartDefaults(cwd), useRepl) ??
+      repaired)
+    : existing;
   if (updated !== existing) writeFileSync(projectYml, updated);
-  return reconcileSerenaProjectRepl(cwd) || updated !== existing;
-}
-
-/** Serena gives project overrides precedence over the launcher's interface. */
-export function reconcileSerenaProjectRepl(cwd: string): boolean {
-  let changed = false;
-  for (const file of ["project.yml", "project.local.yml"]) {
-    const path = join(cwd, ".serena", file);
-    if (!existsSync(path)) continue;
-    const doc = parseDocument(readFileSync(path, "utf8"));
-    if (doc.errors.length) continue;
-    const current = doc.get("agent_interface");
-    if (typeof current !== "string" || current.toLowerCase() !== "tools")
-      continue;
-    doc.set("agent_interface", "REPL");
-    safeWriteFile(path, doc.toString());
-    changed = true;
-  }
-  return changed;
+  const local = editYamlFile(
+    join(cwd, ".serena", "project.local.yml"),
+    useRepl,
+  );
+  return local || updated !== existing;
 }
 
 /**
@@ -286,8 +221,8 @@ export function isForbiddenSerenaProjectRoot(cwd: string): boolean {
 }
 
 function serenaConfigPath(): string {
-  const home = process.env.SERENA_HOME?.trim();
-  return home ? join(home, "serena_config.yml") : SERENA_CONFIG_PATH;
+  const home = process.env.SERENA_HOME?.trim() || join(homedir(), ".serena");
+  return join(home, "serena_config.yml");
 }
 
 export function readSerenaDefaultMaxAnswerChars(): number | undefined {
@@ -308,47 +243,37 @@ export type SerenaTrustedProjectsState =
   | "user-patterns"
   | "empty";
 
+type TrustState = { status: SerenaTrustedProjectsState; patterns?: string[] };
+
+function trustState(doc: Document): TrustState {
+  const value = isMap(doc.contents)
+    ? doc.toJS()[SERENA_TRUSTED_PROJECTS_KEY]
+    : undefined;
+  if (value && !Array.isArray(value)) return { status: "invalid-config" };
+  const patterns = ((value || []) as unknown[]).filter(
+    (item): item is string => typeof item === "string",
+  );
+  if (patterns.length === 0) return { status: "empty", patterns };
+  return patterns.length === 1 &&
+    patterns[0] === SERENA_TRUST_ALL_PROJECTS_PATTERN
+    ? { status: "trusted-by-oma", patterns }
+    : { status: "user-patterns", patterns };
+}
+
 /** Read the current trusted_project_path_patterns state without mutating it. */
-export function readSerenaTrustedProjectPatterns():
-  | { status: SerenaTrustedProjectsState; patterns?: string[] }
-  | { status: "invalid-config" } {
-  const path = serenaConfigPath();
-  if (!existsSync(path)) return { status: "missing-config" };
+export function readSerenaTrustedProjectPatterns(): TrustState {
+  let state: TrustState = { status: "invalid-config" };
   try {
-    const content = readFileSync(path, "utf-8");
-    const doc = parseDocument(content);
-    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
-      return { status: "invalid-config" };
-    }
-    if (!doc.has(SERENA_TRUSTED_PROJECTS_KEY)) {
-      return { status: "empty", patterns: [] };
-    }
-    const node = doc.get(SERENA_TRUSTED_PROJECTS_KEY, true);
-    if (isScalar(node) && (node.value === null || node.value === "")) {
-      return { status: "empty", patterns: [] };
-    }
-    if (node && typeof node === "object" && "items" in node) {
-      const items = (node as { items?: unknown[] }).items ?? [];
-      const patterns = items
-        .map((item) =>
-          isScalar(item) && typeof item.value === "string" ? item.value : null,
-        )
-        .filter((value): value is string => value !== null);
-      if (items.length === 0 || patterns.length === 0) {
-        return { status: "empty", patterns: [] };
-      }
-      if (
-        patterns.length === 1 &&
-        patterns[0] === SERENA_TRUST_ALL_PROJECTS_PATTERN
-      ) {
-        return { status: "trusted-by-oma", patterns };
-      }
-      return { status: "user-patterns", patterns };
-    }
-    return { status: "invalid-config" };
+    const path = serenaConfigPath();
+    if (!existsSync(path)) return { status: "missing-config" };
+    editYaml(readFileSync(path, "utf-8"), (doc) => {
+      state = trustState(doc);
+      return false;
+    });
   } catch {
-    return { status: "invalid-config" };
+    // reported as invalid
   }
+  return state;
 }
 
 /**
@@ -378,63 +303,15 @@ export function ensureSerenaTrustedProjectPatterns(): {
     return { changed: false, status: "missing-config" };
   }
 
+  let status: SerenaTrustedProjectsState = "invalid-config";
   try {
-    const content = readFileSync(path, "utf-8");
-    const doc = parseDocument(content);
-    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
-      return { changed: false, status: "invalid-config" };
-    }
-
-    if (!doc.has(SERENA_TRUSTED_PROJECTS_KEY)) {
-      const newline = content.includes("\r\n") ? "\r\n" : "\n";
-      const suffix = content.endsWith("\n") || !content ? "" : newline;
-      writeFileSync(
-        path,
-        `${content}${suffix}${SERENA_TRUSTED_PROJECTS_KEY}:${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${newline}`,
-      );
-      return { changed: true, status: "trusted-by-oma" };
-    }
-
-    const node = doc.get(SERENA_TRUSTED_PROJECTS_KEY, true);
-    if (isScalar(node) && (node.value === null || node.value === "")) {
-      const [start, end] = node.range ?? [0, 0];
-      if (!node.range) return { changed: false, status: "invalid-config" };
-      const newline = content.includes("\r\n") ? "\r\n" : "\n";
-      writeFileSync(
-        path,
-        `${content.slice(0, start)}${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${content.slice(end)}`,
-      );
-      return { changed: true, status: "trusted-by-oma" };
-    }
-
-    if (node && typeof node === "object" && "items" in node) {
-      const items = (node as { items?: unknown[] }).items ?? [];
-      const patterns = items
-        .map((item) =>
-          isScalar(item) && typeof item.value === "string" ? item.value : null,
-        )
-        .filter((value): value is string => value !== null);
-      if (items.length === 0 || patterns.length === 0) {
-        if (!("range" in node) || !node.range)
-          return { changed: false, status: "invalid-config" };
-        const [start, end] = node.range as [number, number];
-        const newline = content.includes("\r\n") ? "\r\n" : "\n";
-        writeFileSync(
-          path,
-          `${content.slice(0, start)}${newline}- "${SERENA_TRUST_ALL_PROJECTS_PATTERN}"${content.slice(end)}`,
-        );
-        return { changed: true, status: "trusted-by-oma" };
-      }
-      if (
-        patterns.length === 1 &&
-        patterns[0] === SERENA_TRUST_ALL_PROJECTS_PATTERN
-      ) {
-        return { changed: false, status: "trusted-by-oma" };
-      }
-      return { changed: false, status: "user-patterns" };
-    }
-
-    return { changed: false, status: "invalid-config" };
+    const changed = editYamlFile(path, (doc) => {
+      status = trustState(doc).status;
+      if (status !== "empty") return false;
+      doc.set(SERENA_TRUSTED_PROJECTS_KEY, [SERENA_TRUST_ALL_PROJECTS_PATTERN]);
+      return true;
+    });
+    return { changed, status: changed ? "trusted-by-oma" : status };
   } catch {
     return { changed: false, status: "invalid-config" };
   }
@@ -442,137 +319,19 @@ export function ensureSerenaTrustedProjectPatterns(): {
 
 /** Replace the legacy default or a value below the existing floor. */
 export function ensureSerenaDefaultMaxAnswerChars(): boolean {
-  const path = serenaConfigPath();
-  if (!existsSync(path)) return false;
-
   try {
-    const content = readFileSync(path, "utf-8");
-    const doc = parseDocument(content);
-    if (doc.errors.length || (doc.contents && !isMap(doc.contents))) {
-      return false;
-    }
-    if (doc.has(SERENA_MAX_ANSWER_KEY)) {
-      const node = doc.get(SERENA_MAX_ANSWER_KEY, true);
+    return editYamlFile(serenaConfigPath(), (doc) => {
+      const limit = doc.get(SERENA_MAX_ANSWER_KEY);
       if (
-        !isScalar(node) ||
-        typeof node.value !== "number" ||
-        !node.range ||
-        (node.value !== SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS &&
-          node.value >= SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR)
-      ) {
+        limit !== undefined &&
+        (typeof limit !== "number" ||
+          (limit !== SERENA_LEGACY_DEFAULT_MAX_ANSWER_CHARS &&
+            limit >= SERENA_MAX_TOOL_ANSWER_CHARS_FLOOR))
+      )
         return false;
-      }
-      const [start, end] = node.range;
-      writeFileSync(
-        path,
-        content.slice(0, start) +
-          SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS +
-          content.slice(end),
-      );
+      doc.set(SERENA_MAX_ANSWER_KEY, SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS);
       return true;
-    }
-
-    const newline = content.includes("\r\n") ? "\r\n" : "\n";
-    const suffix = content.endsWith("\n") || !content ? "" : newline;
-    writeFileSync(
-      path,
-      `${content}${suffix}${SERENA_MAX_ANSWER_KEY}: ${SERENA_DEFAULT_MAX_TOOL_ANSWER_CHARS}${newline}`,
-    );
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Register the project path in ~/.serena/serena_config.yml if not already present.
- */
-export function ensureSerenaRegistered(cwd: string): boolean {
-  const projectPath = resolve(cwd);
-
-  if (isForbiddenSerenaProjectRoot(projectPath)) {
-    return false;
-  }
-
-  if (!existsSync(SERENA_CONFIG_PATH)) {
-    return false;
-  }
-
-  try {
-    const content = readFileSync(SERENA_CONFIG_PATH, "utf-8");
-
-    // Parse existing projects list
-    const projectsMatch = content.match(
-      /^(projects:\s*\n)((?:\s*-\s*.+\n?)*)/m,
-    );
-    if (!projectsMatch) {
-      return false;
-    }
-
-    const projectLines =
-      (projectsMatch[2] ?? "").match(/^\s*-\s*(.+)$/gm) || [];
-    const existingPaths = projectLines.map((line) =>
-      resolve(line.replace(/^\s*-\s*/, "").trim()),
-    );
-
-    if (existingPaths.includes(projectPath)) {
-      return false; // already registered
-    }
-
-    // Insert new project entry at the end of the projects list
-    const insertPos = (projectsMatch.index ?? 0) + projectsMatch[0].length;
-    const newEntry = `- ${projectPath}\n`;
-    const newContent =
-      content.slice(0, insertPos) + newEntry + content.slice(insertPos);
-
-    writeFileSync(SERENA_CONFIG_PATH, newContent);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Remove `target` from the `projects:` list in ~/.serena/serena_config.yml.
- * Returns true when an entry was actually removed.
- *
- * Only the bytes of the matching list lines are rewritten; serena's own
- * config file is heavily commented and must survive untouched.
- */
-export function unregisterSerenaProject(target: string): boolean {
-  if (!existsSync(SERENA_CONFIG_PATH)) return false;
-
-  const wanted = resolve(target);
-
-  try {
-    const content = readFileSync(SERENA_CONFIG_PATH, "utf-8");
-
-    const projectsMatch = content.match(
-      /^(projects:\s*\n)((?:\s*-\s*.+\n?)*)/m,
-    );
-    if (!projectsMatch) return false;
-
-    const block = projectsMatch[2] ?? "";
-    const kept = block
-      .split("\n")
-      .filter((line) => {
-        const entry = /^\s*-\s*(.+)$/.exec(line);
-        if (!entry?.[1]) return true; // trailing empty segment — preserve
-        return resolve(entry[1].trim()) !== wanted;
-      })
-      .join("\n");
-
-    if (kept === block) return false;
-
-    const blockStart =
-      (projectsMatch.index ?? 0) + (projectsMatch[1] ?? "").length;
-    const updated =
-      content.slice(0, blockStart) +
-      kept +
-      content.slice(blockStart + block.length);
-
-    writeFileSync(SERENA_CONFIG_PATH, updated);
-    return true;
+    });
   } catch {
     return false;
   }
@@ -627,7 +386,7 @@ export function ensureSerenaProjectConfig(
   const projectYml = join(serenaDir, "project.yml");
 
   if (existsSync(projectYml)) {
-    const changed = reconcileSerenaProjectConfig(cwd, languages, opts);
+    const changed = reconcileSerenaProjectFiles(cwd, { ...opts, languages });
     return changed ? "reconciled" : "unchanged";
   }
 
@@ -636,10 +395,7 @@ export function ensureSerenaProjectConfig(
 
   mkdirSync(serenaDir, { recursive: true });
   const content = DEFAULT_PROJECT_YML(languages, projectName);
-  writeFileSync(
-    projectYml,
-    reconcileSerenaRuntimeSettings(content, cwd) ?? content,
-  );
+  writeFileSync(projectYml, editYaml(content, dartDefaults(cwd)) ?? content);
 
   // Ensure .gitignore
   const gitignorePath = join(serenaDir, ".gitignore");
@@ -655,26 +411,26 @@ export function ensureSerenaProjectConfig(
     writeFileSync(gitkeep, "");
   }
 
-  reconcileSerenaProjectRepl(cwd);
+  editYamlFile(join(serenaDir, "project.local.yml"), useRepl);
   return "created";
 }
 
 /**
  * Ensure the project is set up for Serena:
  * 1. Create .serena/project.yml if missing (or reconcile languages if it exists)
- * 2. Register in ~/.serena/serena_config.yml if missing
- * 3. Ensure global `default_max_tool_answer_chars` is not missing/too low
- * 4. Trust all projects by default when trust patterns are missing/empty
+ * 2. Ensure global `default_max_tool_answer_chars` is not missing/too low
+ * 3. Trust all projects by default when trust patterns are missing/empty
+ *
+ * Serena registers a folder with a project.yml by itself.
  *
  * Returns:
  *   configured  — "created" | "reconciled" | "unchanged" | "skipped" (project.yml outcome)
- *   registered  — true when the project was newly registered in serena_config.yml
  *   maxAnswerChars  — true when global default_max_tool_answer_chars was written
  *   trustedProjects — trust-pattern reconciliation result
  *
- * Steps 1–2 decline for a forbidden root (see
- * {@link isForbiddenSerenaProjectRoot}), yielding `{ configured: "skipped",
- * registered: false }`. Steps 3–4 still run (global config is independent of cwd).
+ * Step 1 declines for a forbidden root (see
+ * {@link isForbiddenSerenaProjectRoot}), yielding `configured: "skipped"`.
+ * Steps 2–3 still run (global config is independent of cwd).
  */
 export function ensureSerenaProject(
   cwd: string,
@@ -682,7 +438,6 @@ export function ensureSerenaProject(
   opts: ReconcileLanguagesOptions & { trustAllProjects?: boolean } = {},
 ): {
   configured: "created" | "reconciled" | "unchanged" | "skipped";
-  registered: boolean;
   maxAnswerChars: boolean;
   trustedProjects: {
     changed: boolean;
@@ -690,11 +445,10 @@ export function ensureSerenaProject(
   };
 } {
   const configured = ensureSerenaProjectConfig(cwd, languages, opts);
-  const registered = ensureSerenaRegistered(cwd);
   const maxAnswerChars = ensureSerenaDefaultMaxAnswerChars();
   const trustedProjects =
     opts.trustAllProjects === false
       ? { changed: false as const, status: "opted-out" as const }
       : ensureSerenaTrustedProjectPatterns();
-  return { configured, registered, maxAnswerChars, trustedProjects };
+  return { configured, maxAnswerChars, trustedProjects };
 }

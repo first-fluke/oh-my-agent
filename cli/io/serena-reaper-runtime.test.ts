@@ -23,7 +23,6 @@ import {
   buildReaperLogEntries,
   formatReapSummary,
   loadOmaConfigContent,
-  resolveOmaConfigPath,
 } from "./serena-reaper-runtime.js";
 
 const NOW_MS = Date.parse("2026-06-15T12:00:00.000Z");
@@ -47,7 +46,6 @@ describe("reaper config layers", () => {
   it("uses custom OMA_HOME defaults without project config", () => {
     const file = join(root, "global", ".agents", "oma-config.yaml");
     writeFileSync(file, "serena_reaper:\n  enabled: true\n  keep_warm: 3\n");
-    expect(resolveOmaConfigPath()).toBe(file);
     expect(JSON.parse(loadOmaConfigContent()).serena_reaper).toEqual({
       enabled: true,
       keep_warm: 3,
@@ -67,7 +65,6 @@ describe("reaper config layers", () => {
     writeFileSync(local, "serena_reaper:\n  enabled: false\n");
     mkdirSync(join(root, "project", "src"));
     process.chdir(join(root, "project", "src"));
-    expect(resolveOmaConfigPath()).toBe(local);
     expect(JSON.parse(loadOmaConfigContent()).serena_reaper).toEqual({
       enabled: false,
       keep_warm: 3,
@@ -85,7 +82,6 @@ describe("reaper config layers", () => {
       "serena_reaper: {",
     );
     expect(loadOmaConfigContent()).toBe("");
-    expect(resolveOmaConfigPath()).toBeUndefined();
   });
 });
 
@@ -95,7 +91,7 @@ function makeRoot(overrides: Partial<SerenaRoot> = {}): SerenaRoot {
     ppid: 100,
     project: "/home/user/proj",
     lastActivityMs: NOW_MS - 5 * 60_000,
-    signalSource: "log",
+    signalSource: "mtime",
     lspChildren: [
       { pid: 201, name: "tsserver", rssMb: 92 },
       { pid: 202, name: "pyright", rssMb: 40 },
@@ -106,41 +102,18 @@ function makeRoot(overrides: Partial<SerenaRoot> = {}): SerenaRoot {
 }
 
 describe("buildActivityResolver", () => {
-  it("resolves from log content (tier 1) when a CallToolRequest line is present", () => {
-    const logEntries = new Map([
-      [
-        200,
-        {
-          content: "2026-06-15T11:50:00.000Z CallToolRequest find_symbol foo\n",
-          mtimeMs: NOW_MS - 60_000,
-        },
-      ],
-    ]);
-    const resolve = buildActivityResolver(logEntries);
-    const signal = resolve(200);
-    expect(signal.signalSource).toBe("log");
-    expect(signal.lastActivityMs).toBe(Date.parse("2026-06-15T11:50:00.000Z"));
-  });
-
-  it("falls back to mtime (tier 2) when log has no CallToolRequest lines", () => {
+  it("uses the last write to the root's log", () => {
     const mtime = NOW_MS - 120_000;
-    const logEntries = new Map([
-      [
-        200,
-        { content: "2026-06-15T11:00:00.000Z ServerStarted\n", mtimeMs: mtime },
-      ],
-    ]);
-    const resolve = buildActivityResolver(logEntries);
-    const signal = resolve(200);
-    expect(signal.signalSource).toBe("mtime");
-    expect(signal.lastActivityMs).toBe(mtime);
+    expect(buildActivityResolver(new Map([[200, mtime]]))(200)).toEqual({
+      lastActivityMs: mtime,
+      signalSource: "mtime",
+    });
   });
 
   it("returns a now-based signal for an unknown root (no log entry)", () => {
     const resolve = buildActivityResolver(new Map());
     const signal = resolve(999);
-    // No log/mtime → cpu/now fallback; must not throw and must be recent.
-    expect(typeof signal.lastActivityMs).toBe("number");
+    expect(signal.signalSource).toBe("none");
   });
 });
 
@@ -184,7 +157,7 @@ describe("formatReapSummary", () => {
     const out = formatReapSummary([keep, reap], targets, NOW_MS).join("\n");
     expect(out).toContain("[KEEP] keep-proj (PID 200)");
     expect(out).toContain("[REAP] reap-proj (PID 300)");
-    expect(out).toContain("Signal source: log");
+    expect(out).toContain("Signal source: mtime");
     expect(out).toContain("Projected freed: 132.0 MB");
   });
 

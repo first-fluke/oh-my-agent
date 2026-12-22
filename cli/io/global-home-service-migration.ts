@@ -20,6 +20,7 @@ import { hostname } from "node:os";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { acquireOwnedDirectoryLock } from "../utils/owned-directory-lock.js";
+import { isProcessAlive } from "../utils/process-alive.js";
 import { isSerenaLockActive } from "./serena-lock.js";
 import { writeVaultIndex } from "./vault.js";
 
@@ -48,16 +49,6 @@ export interface GlobalServiceMigrationOptions {
   /** Test seams: inspection never signals or mutates a running process. */
   isProcessAlive?: (pid: number) => boolean;
   listProcesses?: () => string;
-}
-
-function alive(pid: number): boolean {
-  if (!Number.isSafeInteger(pid) || pid <= 0) return false;
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code !== "ESRCH";
-  }
 }
 
 function processes(): string {
@@ -112,7 +103,7 @@ export async function migrateGlobalServices(
   const schedule = join(home, ".agents", "schedule");
   const backup = join(home, ".agents", "backup");
   const receipts = join(destination, "state", "migrations");
-  const isAlive = options.isProcessAlive ?? alive;
+  const isAlive = options.isProcessAlive ?? isProcessAlive;
   const areas = new Set<GlobalServiceMigrationArea>(
     options.areas ?? ["serena", "vault", "schedule", "backup"],
   );

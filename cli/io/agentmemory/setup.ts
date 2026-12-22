@@ -14,8 +14,6 @@ import type {
   AgentMemoryEndpointConfig,
   MemoryCommandStatus,
   MemoryDaemonResult,
-  MemoryProvider,
-  MemoryProviderStatus,
   MemoryServiceResult,
   MemorySetupOptions,
   MemorySetupResult,
@@ -30,9 +28,8 @@ import {
 } from "./endpoint-config.js";
 import { seedAgentMemoryEngineLogLevel } from "./engine-config.js";
 
-export const AGENTMEMORY_INSTALL_COMMAND =
-  "bun install -g @agentmemory/agentmemory";
-export const AGENTMEMORY_START_COMMAND = "agentmemory";
+const AGENTMEMORY_INSTALL_COMMAND = "bun install -g @agentmemory/agentmemory";
+const AGENTMEMORY_START_COMMAND = "agentmemory";
 
 export function defaultAgentMemoryInstaller(): Promise<MemoryCommandStatus> {
   const result = spawnSync(
@@ -47,12 +44,6 @@ export function defaultAgentMemoryInstaller(): Promise<MemoryCommandStatus> {
     status: result.status,
     error: result.error?.message,
   });
-}
-
-export async function getAgentMemoryStatus(
-  provider: MemoryProvider = createAgentMemoryProvider(),
-): Promise<MemoryProviderStatus> {
-  return provider.status();
 }
 
 export async function setupAgentMemory(

@@ -1,20 +1,20 @@
 import { homedir } from "node:os";
+import { controlAgentMemoryDaemon } from "../../io/agentmemory/daemon.js";
+import {
+  portFromEndpointConfig,
+  readEndpointConfig,
+} from "../../io/agentmemory/endpoint-config.js";
 import {
   DEFAULT_AGENTMEMORY_PORT,
-  defaultServiceCommandRunner,
   parsePositivePort,
 } from "../../platform/agentmemory-service.js";
+import { defaultServiceCommandRunner } from "../../platform/os-service.js";
 import type {
   MemoryDaemonResult,
   MemoryMaintainResult,
   MemoryUpgradeOptions,
   MemoryUpgradeResult,
 } from "../../types/memory.js";
-import { controlAgentMemoryDaemon } from "./daemon.js";
-import {
-  portFromEndpointConfig,
-  readEndpointConfig,
-} from "./endpoint-config.js";
 import { maintainAgentMemory } from "./maintain.js";
 
 export const AGENTMEMORY_UPGRADE_COMMAND =

@@ -2,14 +2,13 @@ import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { reaperServiceCommands } from "./serena-reaper/service-commands.js";
+import { osServiceCommands } from "./os-service.js";
 import {
-  LAUNCHD_SERENA_REAPER_LABEL,
   renderSerenaReaperLaunchdPlist,
   renderSerenaReaperSystemdService,
   renderSerenaReaperSystemdTimer,
   renderSerenaReaperWindowsTaskXml,
-  SERENA_REAPER_TASK_NAME,
+  SERENA_REAPER_SERVICE,
   serenaReaperServicePath,
 } from "./serena-reaper/service-files.js";
 import {
@@ -39,7 +38,7 @@ describe("serena-reaper service-files", () => {
 
     it("includes the label dev.oma.serena-reaper", () => {
       const content = renderSerenaReaperLaunchdPlist({ homeDir });
-      expect(content).toContain(LAUNCHD_SERENA_REAPER_LABEL);
+      expect(content).toContain(SERENA_REAPER_SERVICE.label);
     });
 
     it("runs serena reap --quiet through the oma that installed it", () => {
@@ -123,81 +122,88 @@ describe("serena-reaper service-files", () => {
 
 describe("serena-reaper service-commands", () => {
   it("darwin install plan: bootout (optional) + bootstrap + enable", () => {
-    const commands = reaperServiceCommands({
-      action: "install",
-      platform: "darwin",
-      servicePath: "/tmp/dev.oma.serena-reaper.plist",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "install",
+      "darwin",
+      "/tmp/dev.oma.serena-reaper.plist",
+    );
     expect(commands.some((c) => c.args.includes("bootout") && c.optional)).toBe(
       true,
     );
     expect(commands.some((c) => c.args.includes("bootstrap"))).toBe(true);
     expect(commands.some((c) => c.args.includes("enable"))).toBe(true);
-    // Must NOT include kickstart (reaper does not need it; the timer handles scheduling)
+    expect(commands.some((c) => c.args.includes("kickstart"))).toBe(false);
   });
 
   it("darwin uninstall plan: disable (optional) + bootout (optional)", () => {
-    const commands = reaperServiceCommands({
-      action: "uninstall",
-      platform: "darwin",
-      servicePath: "/tmp/dev.oma.serena-reaper.plist",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "uninstall",
+      "darwin",
+      "/tmp/dev.oma.serena-reaper.plist",
+    );
     expect(commands.some((c) => c.args.includes("disable"))).toBe(true);
     expect(commands.some((c) => c.args.includes("bootout"))).toBe(true);
     expect(commands.every((c) => c.optional)).toBe(true);
   });
 
   it("linux install plan: daemon-reload + enable --now (timer unit)", () => {
-    const commands = reaperServiceCommands({
-      action: "install",
-      platform: "linux",
-      servicePath: "/home/u/.config/systemd/user/oma-serena-reaper.timer",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "install",
+      "linux",
+      "/home/u/.config/systemd/user/oma-serena-reaper.timer",
+    );
     expect(commands.some((c) => c.args.includes("daemon-reload"))).toBe(true);
     const enableCmd = commands.find((c) => c.args.includes("enable"));
     expect(enableCmd?.args).toContain("oma-serena-reaper.timer");
   });
 
   it("linux uninstall plan: disable + stop + daemon-reload", () => {
-    const commands = reaperServiceCommands({
-      action: "uninstall",
-      platform: "linux",
-      servicePath: "/home/u/.config/systemd/user/oma-serena-reaper.timer",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "uninstall",
+      "linux",
+      "/home/u/.config/systemd/user/oma-serena-reaper.timer",
+    );
     expect(commands.some((c) => c.args.includes("disable"))).toBe(true);
     expect(commands.some((c) => c.args.includes("stop"))).toBe(true);
     expect(commands.some((c) => c.args.includes("daemon-reload"))).toBe(true);
   });
 
   it("win32 install plan: schtasks /create", () => {
-    const commands = reaperServiceCommands({
-      action: "install",
-      platform: "win32",
-      servicePath: "C:\\Users\\u\\.serena\\oma-serena-reaper.task.xml",
-    });
-    expect(commands.some((c) => c.args.includes("/create"))).toBe(true);
-    expect(commands.some((c) => c.args.includes(SERENA_REAPER_TASK_NAME))).toBe(
-      true,
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "install",
+      "win32",
+      "C:\\Users\\u\\.serena\\oma-serena-reaper.task.xml",
     );
+    expect(commands.some((c) => c.args.includes("/create"))).toBe(true);
+    expect(
+      commands.some((c) => c.args.includes(SERENA_REAPER_SERVICE.task)),
+    ).toBe(true);
   });
 
   it("win32 uninstall plan: schtasks /end + /delete (both optional)", () => {
-    const commands = reaperServiceCommands({
-      action: "uninstall",
-      platform: "win32",
-      servicePath: "C:\\Users\\u\\.serena\\oma-serena-reaper.task.xml",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "uninstall",
+      "win32",
+      "C:\\Users\\u\\.serena\\oma-serena-reaper.task.xml",
+    );
     expect(commands.some((c) => c.args.includes("/end"))).toBe(true);
     expect(commands.some((c) => c.args.includes("/delete"))).toBe(true);
     expect(commands.every((c) => c.optional)).toBe(true);
   });
 
   it("returns empty array for unsupported platforms", () => {
-    const commands = reaperServiceCommands({
-      action: "install",
-      platform: "aix",
-      servicePath: "/tmp/stub",
-    });
+    const commands = osServiceCommands(
+      SERENA_REAPER_SERVICE,
+      "install",
+      "aix",
+      "/tmp/stub",
+    );
     expect(commands).toEqual([]);
   });
 });
@@ -305,7 +311,7 @@ describe("installSerenaReaperService", () => {
       activated: false,
     });
     expect(result.content).toContain("StartInterval");
-    expect(result.content).toContain(LAUNCHD_SERENA_REAPER_LABEL);
+    expect(result.content).toContain(SERENA_REAPER_SERVICE.label);
     expect(result.commands).toEqual(
       expect.arrayContaining([expect.stringContaining("launchctl bootstrap")]),
     );

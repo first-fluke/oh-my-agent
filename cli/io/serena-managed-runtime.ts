@@ -14,7 +14,7 @@ import {
   ensureSerenaDefaultMaxAnswerChars,
   ensureSerenaTrustedProjectPatterns,
   readSerenaDefaultMaxAnswerChars,
-  reconcileSerenaProjectRepl,
+  reconcileSerenaProjectFiles,
 } from "./serena.js";
 import {
   ensureSerenaAdapter,
@@ -140,7 +140,7 @@ export function prepareSerenaRuntime(root: string, requireDart = false) {
   const adapter = ensureSerenaAdapter();
   if (adapter.version !== undefined && !supportsSerenaRepl(adapter.version))
     throw new Error(serenaReplUpgradeMessage(adapter.version));
-  reconcileSerenaProjectRepl(root);
+  reconcileSerenaProjectFiles(root);
   const contexts = ensureOmaSerenaContexts(adapter);
   const dart = projectUsesDart(root);
   if (requireDart && !dart)

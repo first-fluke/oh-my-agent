@@ -1,8 +1,6 @@
 import { isAbsolute } from "node:path";
-import * as p from "@clack/prompts";
 import { TZDate } from "@date-fns/tz";
 import { parse, startOfDay } from "date-fns";
-import pc from "picocolors";
 import "../../io/conversation-parsers/index.js";
 import { filterParsers } from "../../io/conversation-parsers/registry.js";
 import { createAgentMemoryScope } from "../../state/agentmemory-scope.js";
@@ -219,32 +217,4 @@ export async function importAgentMemory(
     partial: warnings.length > 0,
     warnings,
   };
-}
-
-export async function printAgentMemoryImport(
-  jsonMode = false,
-  args: MemoryImportOptions = {},
-): Promise<void> {
-  const result = await importAgentMemory(args);
-  if (jsonMode) {
-    console.log(JSON.stringify(result, null, 2));
-    return;
-  }
-
-  p.note(
-    [
-      `Source: ${pc.cyan(result.source)}`,
-      `Window: ${pc.cyan(new Date(result.start).toISOString())} - ${pc.cyan(new Date(result.end).toISOString())}`,
-      `Total turns: ${result.total}`,
-      `Imported: ${pc.green(String(result.imported))}`,
-      `Other or unknown project: ${result.skipped}`,
-      `Failed/retained: ${result.failed > 0 ? pc.yellow(String(result.failed)) : "0"}`,
-      result.partial ? pc.yellow("Partial coverage warning") : null,
-      ...result.warnings.map((warning) => `Warning: ${warning}`),
-      result.dryRun ? pc.dim("Dry run: AgentMemory unchanged") : null,
-    ]
-      .filter((line): line is string => line !== null)
-      .join("\n"),
-    "AgentMemory import",
-  );
 }
