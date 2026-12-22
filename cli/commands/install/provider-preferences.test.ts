@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { parse } from "yaml";
 import { ZodError } from "zod";
+import { loadHonchoConfig } from "../../utils/providers.js";
 import {
   promptProviders,
   reportProviderSetup,
@@ -79,7 +80,9 @@ it("offers both alternatives interactively with the existing defaults preselecte
     },
   });
   saveProviders(root, selection);
-  expect(parse(readFileSync(config, "utf8"))).toEqual(selection);
+  expect(parse(readFileSync(config, "utf8"))).toEqual({
+    providers: { ...selection.providers, honcho: selection.honcho },
+  });
 });
 
 it("retains saved selections, Honcho credentials and hybrid recall on reinstall", async () => {
@@ -105,6 +108,24 @@ it("retains saved selections, Honcho credentials and hybrid recall on reinstall"
     providers: { docs: "context7" },
     custom_field: "keep",
   });
+});
+
+it("changes Honcho settings that an update already moved under providers", async () => {
+  writeFileSync(
+    config,
+    "providers:\n  semantic_memory: honcho\n  honcho:\n    base_url: https://old.example.com\n    workspace_id: old\n    api_key_vault: existing-key\n",
+  );
+  const selection = await promptProviders(root, true, vi.fn(), {
+    honchoUrl: "https://new.example.com",
+  });
+  saveProviders(root, selection);
+
+  expect(loadHonchoConfig(root)).toMatchObject({
+    base_url: "https://new.example.com",
+    workspace_id: "old",
+    api_key_vault: "existing-key",
+  });
+  expect(parse(readFileSync(config, "utf8")).honcho).toBeUndefined();
 });
 
 it("explicit flags override saved choices and preserve inactive Honcho settings", async () => {
