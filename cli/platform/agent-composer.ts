@@ -4,7 +4,6 @@ import {
   isOpencodeFamily,
   OPENCODE_FAMILY_HOSTS,
 } from "../constants/opencode-family.js";
-import { getVendorCapabilities } from "../constants/vendor-capabilities.js";
 import { loadUserConfig } from "../io/runtime-dispatch/config-loader.js";
 import { resolveAgentPlanFromConfig } from "../io/runtime-dispatch/resolve-plan.js";
 import {
@@ -13,44 +12,20 @@ import {
 } from "../utils/frontmatter.js";
 import { loadProviders } from "../utils/providers.js";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
-import {
-  type CodeIntelligenceGrant,
-  getVendorDescriptor,
-  VENDOR_ADAPTER_DESCRIPTORS,
-} from "../vendors/descriptors.js";
+import { getVendorDescriptor } from "../vendors/descriptors.js";
 import { normalizeAgentId, type OmaConfig } from "./agent-config.js";
 import { bindDefinitionPaths } from "./definition-paths.js";
 import { safeGetInstallMode } from "./install-context.js";
 import { assertContainedRelPath } from "./path-containment.js";
 import { safeLoadVariant } from "./variant-loader.js";
 
-// =============================================================================
-// Agent Tool Mapping (Abstract -> Vendor-specific)
-// =============================================================================
-
-export const TOOL_MAPPING: Record<
-  string,
-  Record<string, string>
-> = Object.fromEntries(
-  Object.entries(VENDOR_ADAPTER_DESCRIPTORS)
-    .filter(
-      ([, descriptor]) => Object.keys(descriptor.agent.toolMapping).length > 0,
-    )
-    .map(([vendor, descriptor]) => [vendor, descriptor.agent.toolMapping]),
-);
-
 export interface AgentConfig {
-  description?: string;
   tools?: string[] | string;
   model?: string;
   maxTurns?: number;
   effort?: string;
-  kind?: string;
-  temperature?: number;
-  timeoutMins?: number;
-  mcpServers?: Record<string, unknown>;
-  // biome-ignore lint/suspicious/noExplicitAny: Custom vendor-specific fields
-  extra?: Record<string, any>;
+  /** Vendor-specific frontmatter. */
+  extra?: Record<string, unknown>;
 }
 
 export interface AgentVariant {
@@ -60,18 +35,23 @@ export interface AgentVariant {
   effortDefault?: string;
   maxTurnsDefault?: number;
   /** Frontmatter written to every agent; an agent's `extra` overrides it. */
-  // biome-ignore lint/suspicious/noExplicitAny: Custom vendor-specific fields
-  extraDefault?: Record<string, any>;
+  extraDefault?: Record<string, unknown>;
   toolsDefault: string[] | string;
   protocolPath: string;
   agents: Record<string, AgentConfig>;
 }
 
-interface AbstractAgentDefinition {
+interface AgentDefinition {
   agentKey: string;
   entry: string;
   frontmatter: Record<string, unknown>;
   body: string;
+}
+
+export interface RenderedAgentFile {
+  agentKey: string;
+  fileName: string;
+  content: string;
 }
 
 const COMMANDCODE_REASONING_LEVELS = ["low", "medium", "high", "xhigh", "max"];
@@ -91,143 +71,80 @@ export function commandCodeReasoningEffort(
   return COMMANDCODE_REASONING_LEVELS.includes(level) ? level : undefined;
 }
 
-function getMaxTurnsField(_vendor: string): string {
-  return "maxTurns";
+function readAgentDefinitions(sourceDir: string): AgentDefinition[] {
+  const dir = join(sourceDir, ".agents", "agents");
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((file) => file.isFile() && file.name.endsWith(".md"))
+    .map(({ name: entry }) => ({
+      agentKey: entry.replace(".md", ""),
+      entry,
+      ...parseFrontmatter(readFileSync(join(dir, entry), "utf-8")),
+    }));
 }
 
-function getTimeoutField(_vendor: string): string {
-  return "timeoutMins";
+function toolList(tools: unknown): string[] {
+  if (Array.isArray(tools)) return tools;
+  return String(tools || "")
+    .split(",")
+    .map((tool) => tool.trim())
+    .filter(Boolean);
 }
 
-function supportsSkillsFrontmatter(vendor: string): boolean {
-  const descriptor = getVendorDescriptor(vendor);
-  return descriptor
-    ? descriptor.agent.supportsSkillsFrontmatter
-    : !isOpencodeFamily(vendor);
+/** What the renderer needs to know about one vendor's output. */
+interface RenderTarget {
+  vendor: string;
+  variant: AgentVariant;
+  /** `.agents`, or its absolute path in a global install. */
+  definitionsRoot: string;
+  /** Code-intelligence server the roles are granted, when one is selected. */
+  server?: string;
 }
 
-function serializeTomlString(value: string): string {
-  return JSON.stringify(value);
-}
-
-function serializeTomlMultiline(value: string): string {
-  const escaped = value.replaceAll('"""', '\\"\\"\\"');
-  return `"""\n${escaped.trim()}\n"""`;
-}
-
-function _serializeTomlArray(values: string[]): string {
-  return `[${values.map((value) => serializeTomlString(value)).join(", ")}]`;
-}
-
-function formatAgentBody(body: string, protocolPath: string): string {
-  return body.replace(
-    "Follow the vendor-specific execution protocol:",
-    `Follow \`${protocolPath}\`:`,
-  );
-}
-
-function readAbstractAgentDefinitions(
-  sourceDir: string,
-): AbstractAgentDefinition[] {
-  const agentsSrcDir = join(sourceDir, ".agents", "agents");
-  if (!existsSync(agentsSrcDir)) return [];
-
-  return readdirSync(agentsSrcDir, { withFileTypes: true })
-    .filter((dirEntry) => dirEntry.isFile() && dirEntry.name.endsWith(".md"))
-    .map((dirEntry) => {
-      const entry = dirEntry.name;
-      const agentKey = entry.replace(".md", "");
-      const content = readFileSync(join(agentsSrcDir, entry), "utf-8");
-      const { frontmatter, body } = parseFrontmatter(content);
-      return { agentKey, entry, frontmatter, body };
-    });
-}
-
-function codeIntelligenceGrant(
-  vendor: string,
-  tools: readonly string[],
-  server: string | undefined,
-): CodeIntelligenceGrant {
-  const host = getVendorDescriptor(vendor)?.agent.codeIntelligenceGrant;
-  if (!host || !server || tools.length === 0)
-    return { tools: [], frontmatter: {} };
-  const grant = host(server);
-  return {
-    tools: grant.tools.filter((tool) => !tools.includes(tool)),
-    frontmatter: grant.frontmatter,
-  };
-}
-
-function buildMarkdownAgentFile(
-  definition: AbstractAgentDefinition,
-  variant: AgentVariant,
+function renderMarkdownAgent(
+  { agentKey, entry, frontmatter, body }: AgentDefinition,
   config: AgentConfig,
-  vendor: string,
-  definitionsRoot = ".agents",
-  codeIntelligenceServer?: string,
-): { fileName: string; content: string } {
-  const { agentKey, entry, frontmatter, body } = definition;
-  const mapping = TOOL_MAPPING[vendor] || {};
-  const rawTools: string | string[] =
-    (config.tools as string | string[]) ||
-    (vendor === "copilot" ? variant.toolsDefault : undefined) ||
-    (frontmatter.tools as string | string[]) ||
-    variant.toolsDefault;
-  const toolsList = Array.isArray(rawTools)
-    ? rawTools
-    : String(rawTools || "")
-        .split(",")
-        .map((tool) => tool.trim())
-        .filter(Boolean);
+  { vendor, variant, definitionsRoot, server }: RenderTarget,
+): RenderedAgentFile {
+  const rules = getVendorDescriptor(vendor)?.agent;
+  const opencode = isOpencodeFamily(vendor);
+  const copilot = vendor === "copilot";
 
-  const nativeTools = toolsList.map(
-    (tool: string) => mapping[tool.toLowerCase()] || tool,
-  );
-  const providerGrant = codeIntelligenceGrant(
-    vendor,
-    nativeTools,
-    codeIntelligenceServer,
-  );
-  const resolvedTools = [...nativeTools, ...providerGrant.tools];
-  const finalTools = Array.isArray(variant.toolsDefault)
-    ? resolvedTools
-    : resolvedTools.join(", ");
+  const tools = toolList(
+    config.tools ||
+      // Copilot inherits every tool unless its own variant lists some.
+      (!copilot && frontmatter.tools) ||
+      variant.toolsDefault,
+  ).map((tool) => rules?.toolMapping[tool.toLowerCase()] ?? tool);
+  const grant =
+    server && tools.length > 0
+      ? rules?.codeIntelligenceGrant?.(server)
+      : undefined;
+  tools.push(...(grant?.tools ?? []).filter((tool) => !tools.includes(tool)));
 
-  // Only emit `tools` when at least one tool resolved. opencode's agent schema
-  // types `tools` as an object map (`{name: boolean}`), so an empty array
-  // (`tools: []`) is the wrong shape and triggers ConfigInvalidError at
-  // bootstrap. Omitting it when empty keeps the frontmatter schema-valid for
-  // every vendor (an empty tool list carries no meaning anyway).
-  const hasTools =
-    (vendor === "copilot" && config.tools !== undefined) ||
-    (Array.isArray(finalTools)
-      ? finalTools.length > 0
-      : finalTools.trim().length > 0);
-  // opencode's model catalog is login/subscription-gated and varies per install,
-  // so oma must not pin a hardcoded opencode slug (see
-  // web/docs/guide/per-agent-models.md — "oma does not hardcode opencode model
-  // slugs"). The "inherit" sentinel (also used by cursor/kiro/commandcode) means
-  // "don't pin a model": for opencode we omit the `model` field so it falls back
-  // to the user's configured default. An explicit per-agent override (config.model
-  // or a frontmatter model) still wins.
-  const resolvedModel =
-    config.model || frontmatter.model || variant.modelDefault;
+  // "inherit" means "don't pin a model". These hosts have no such value, so
+  // the field is left out: an opencode slug in particular depends on the
+  // user's login (web/docs/guide/per-agent-models.md).
+  const model = config.model || frontmatter.model || variant.modelDefault;
+  const omitsInherit = opencode || copilot || vendor === "qwen";
   const fm: Record<string, unknown> = {
-    name: (frontmatter.name as string) || agentKey,
-    description: config.description || frontmatter.description,
-    tools: hasTools ? finalTools : undefined,
-    model:
-      (isOpencodeFamily(vendor) || ["qwen", "copilot"].includes(vendor)) &&
-      resolvedModel === "inherit"
-        ? undefined
-        : resolvedModel,
+    name: frontmatter.name || agentKey,
+    description: frontmatter.description,
+    // An empty list is left out: opencode rejects `tools: []` at startup. Only
+    // a Copilot variant may state it, to take every tool away.
+    tools:
+      tools.length > 0 || (copilot && config.tools !== undefined)
+        ? Array.isArray(variant.toolsDefault)
+          ? tools
+          : tools.join(", ")
+        : undefined,
+    model: omitsInherit && model === "inherit" ? undefined : model,
+    ...grant?.frontmatter,
   };
 
-  Object.assign(fm, providerGrant.frontmatter);
-  if (variant.maxTurnsDefault || config.maxTurns || frontmatter.maxTurns) {
-    fm[getMaxTurnsField(vendor)] =
-      config.maxTurns || frontmatter.maxTurns || variant.maxTurnsDefault;
-  }
+  const maxTurns =
+    config.maxTurns || frontmatter.maxTurns || variant.maxTurnsDefault;
+  if (maxTurns) fm.maxTurns = maxTurns;
   if (vendor === "commandcode") {
     // Command Code reads `reasoningEffort`, not `effort`, and falls back to
     // the model default for a level the session model does not support.
@@ -236,72 +153,55 @@ function buildMarkdownAgentFile(
     );
     if (level) fm.reasoningEffort = level;
   } else if (config.effort) {
-    // The opencode family expresses reasoning depth as a model `variant`, not
-    // `effort` (#583-2); other markdown vendors keep the abstract `effort` key.
-    if (isOpencodeFamily(vendor)) fm.variant = config.effort;
-    else fm.effort = config.effort;
+    // The opencode family expresses reasoning depth as a model `variant` (#583-2).
+    fm[opencode ? "variant" : "effort"] = config.effort;
   }
-  if (config.kind) fm.kind = config.kind;
-  if (config.temperature !== undefined) fm.temperature = config.temperature;
-  if (config.timeoutMins !== undefined) {
-    fm[getTimeoutField(vendor)] = config.timeoutMins;
-  }
-  if (config.mcpServers) {
-    fm[vendor === "copilot" ? "mcp-servers" : "mcpServers"] = config.mcpServers;
-  }
-  if (frontmatter.skills && supportsSkillsFrontmatter(vendor)) {
+  if (frontmatter.skills && (rules?.supportsSkillsFrontmatter ?? !opencode))
     fm.skills = frontmatter.skills;
-  }
-  if (variant.extraDefault) {
-    Object.assign(fm, variant.extraDefault);
-  }
-  if (config.extra) {
-    Object.assign(fm, config.extra);
-  }
-  if (vendor === "copilot") {
-    fm["include-custom-instructions"] ??= true;
-  }
-  if (isOpencodeFamily(vendor)) {
-    fm.mode = "subagent";
-  }
+  Object.assign(fm, variant.extraDefault, config.extra);
+  if (copilot) fm["include-custom-instructions"] ??= true;
+  if (opencode) fm.mode = "subagent";
 
-  const effectiveBody = bindDefinitionPaths(body, definitionsRoot);
+  return {
+    agentKey,
+    fileName: entry,
+    content: serializeFrontmatter(
+      sanitizeFrontmatterForVendor(fm, vendor),
+      `<!-- Generated by oh-my-agent CLI. Source: ${definitionsRoot}/agents/${entry} -->\n${renderBody(body, variant, definitionsRoot)}`,
+    ),
+  };
+}
+
+function renderBody(
+  body: string,
+  variant: AgentVariant,
+  definitionsRoot: string,
+): string {
   const protocolPath = variant.protocolPath?.replace(
     /^\.agents\//,
     `${definitionsRoot}/`,
   );
-  const finalBody = `<!-- Generated by oh-my-agent CLI. Source: ${definitionsRoot}/agents/${entry} -->\n${formatAgentBody(effectiveBody, protocolPath)}`;
-  const vendorFrontmatter = sanitizeFrontmatterForVendor(fm, vendor);
-
-  return {
-    fileName: entry,
-    content: serializeFrontmatter(vendorFrontmatter, finalBody),
-  };
+  return bindDefinitionPaths(body, definitionsRoot).replace(
+    "Follow the vendor-specific execution protocol:",
+    `Follow \`${protocolPath}\`:`,
+  );
 }
 
-function buildCodexAgentFile(
-  definition: AbstractAgentDefinition,
-  variant: AgentVariant,
+function renderCodexAgent(
+  { agentKey, entry, frontmatter, body }: AgentDefinition,
   config: AgentConfig,
-  definitionsRoot = ".agents",
-): { fileName: string; content: string } {
-  const { agentKey, entry, frontmatter, body } = definition;
-  const name = (frontmatter.name as string) || agentKey;
-  const description = String(
-    config.description || frontmatter.description || name,
-  );
+  { variant, definitionsRoot }: RenderTarget,
+): RenderedAgentFile {
+  const toml = (value: unknown) => JSON.stringify(String(value));
+  const name = frontmatter.name || agentKey;
   // "inherit" omits `model`: Codex then runs the agent on the parent
   // session's model, so no release has to bump a pinned slug.
-  const model = String(
-    config.model || frontmatter.model || variant.modelDefault,
-  );
-  const reasoningEffort = config.effort || variant.effortDefault || "medium";
-  const finalBody = formatAgentBody(
-    bindDefinitionPaths(body, definitionsRoot),
-    variant.protocolPath?.replace(/^\.agents\//, `${definitionsRoot}/`),
-  );
+  const model = config.model || frontmatter.model || variant.modelDefault;
+  const instructions = renderBody(body, variant, definitionsRoot)
+    .replaceAll('"""', '\\"\\"\\"')
+    .trim();
   const skills = Array.isArray(frontmatter.skills)
-    ? frontmatter.skills.map((skill) => String(skill)).filter(Boolean)
+    ? frontmatter.skills.filter(Boolean)
     : [];
 
   // A Codex custom agent inherits the parent session's sandbox, approvals,
@@ -309,26 +209,38 @@ function buildCodexAgentFile(
   // written.
   const lines = [
     `# Generated by oh-my-agent CLI. Source: ${definitionsRoot}/agents/${entry}`,
-    `name = ${serializeTomlString(name)}`,
-    `description = ${serializeTomlString(description)}`,
-    ...(model === "inherit" ? [] : [`model = ${serializeTomlString(model)}`]),
-    `model_reasoning_effort = ${serializeTomlString(reasoningEffort)}`,
-    `developer_instructions = ${serializeTomlMultiline(finalBody)}`,
+    `name = ${toml(name)}`,
+    `description = ${toml(frontmatter.description || name)}`,
+    ...(model === "inherit" ? [] : [`model = ${toml(model)}`]),
+    `model_reasoning_effort = ${toml(config.effort || variant.effortDefault || "medium")}`,
+    `developer_instructions = """\n${instructions}\n"""`,
+    ...skills.flatMap((skill) => [
+      "",
+      "[[skills.config]]",
+      `path = ${toml(`${definitionsRoot}/skills/${skill}/SKILL.md`)}`,
+      "enabled = true",
+    ]),
   ];
-
-  for (const skill of skills) {
-    lines.push("");
-    lines.push("[[skills.config]]");
-    lines.push(
-      `path = ${serializeTomlString(`${definitionsRoot}/skills/${skill}/SKILL.md`)}`,
-    );
-    lines.push("enabled = true");
-  }
-
   return {
+    agentKey,
     fileName: `${agentKey}.toml`,
     content: `${lines.join("\n")}\n`,
   };
+}
+
+/** Render every definition; `route` may pin a model per agent. */
+function renderAgents(
+  sourceDir: string,
+  target: RenderTarget,
+  route: (agentKey: string, config: AgentConfig) => void = () => {},
+): RenderedAgentFile[] {
+  const render =
+    target.vendor === "codex" ? renderCodexAgent : renderMarkdownAgent;
+  return readAgentDefinitions(sourceDir).map((definition) => {
+    const config = { ...target.variant.agents?.[definition.agentKey] };
+    route(definition.agentKey, config);
+    return render(definition, config, target);
+  });
 }
 
 /**
@@ -372,65 +284,14 @@ export function sanitizeFrontmatterForVendor(
 }
 
 /**
- * Resolve the OpenCode model slug + variant (effort) for an agent from
- * oma-config (#583-2).
- *
- * OpenCode subagents inherit the invoking primary agent's model when their own
- * frontmatter pins none. That silently discards OMA's per-agent routing during
- * native `task` dispatch. So when oma-config routes this agent to OpenCode, we
- * pin the resolved catalog slug (`cli_model`) and map `effort` → `variant`.
- *
- * This is NOT a hardcoded default: it only pins a model the user explicitly
- * routed to OpenCode. Agents routed elsewhere (or an unreadable/missing config)
- * return `{}`, leaving the generator's "inherit" sentinel intact (#580).
+ * The variant JSON of `vendor`, or the built-in one of hosts that have none on
+ * disk (Qwen, and Copilot in projects older than its variant file).
  */
-function resolveOpencodeAgentModel(
-  sourceDir: string,
-  agentKey: string,
-  host: string = "opencode",
-): { model?: string; effort?: string } {
-  try {
-    const config = loadUserConfig(sourceDir);
-    const plan = resolveAgentPlanFromConfig(agentKey, config);
-    if (plan.cli !== host) return {};
-    return { model: plan.cliModel, effort: plan.effort };
-  } catch {
-    // Missing/invalid config or unknown slug → fall back to inherit.
-    return {};
-  }
-}
-
-export interface RenderedAgentFile {
-  agentKey: string;
-  fileName: string;
-  content: string;
-}
-
-function getNativeAgentVariantFallback(
-  vendor: string,
-): AgentVariant | undefined {
-  const fallback = getVendorDescriptor(vendor)?.agent.nativeVariantFallback;
-  if (!fallback) return undefined;
-  return {
-    ...fallback,
-    agents: { ...fallback.agents },
-  };
-}
-
-/**
- * Render every `.agents/agents/*.md` definition as `vendor`'s native agent
- * file without touching an install root. Unlike `installVendorAgents`, this
- * ignores the installed project's model preset and overrides: it is the pure
- * SSOT projection that `oma emit` ships inside distributable packages, so the
- * output is identical on every machine. The variant JSON (when present) still
- * supplies per-agent overrides; vendors with a built-in native variant (Qwen,
- * Copilot) render without one.
- */
-export function renderVendorAgentFiles(
+function loadAgentVariant(
   sourceDir: string,
   vendor: string,
-  definitionsRoot = ".agents",
-): RenderedAgentFile[] {
+  validate: (variant: AgentVariant) => void = () => {},
+): { variant?: AgentVariant; rejected: boolean } {
   const variantPath = join(
     sourceDir,
     ".agents",
@@ -438,33 +299,99 @@ export function renderVendorAgentFiles(
     "variants",
     `${vendor}.json`,
   );
-  const nativeVariant = getNativeAgentVariantFallback(vendor);
-  let variant: AgentVariant | undefined = nativeVariant;
-  if (existsSync(variantPath)) {
-    try {
-      variant = JSON.parse(readFileSync(variantPath, "utf-8")) as AgentVariant;
-    } catch {
-      variant = nativeVariant;
-    }
-  }
-  if (!variant) return [];
-  const resolved: AgentVariant = { ...variant, agents: variant.agents ?? {} };
-  return readAbstractAgentDefinitions(sourceDir).map((definition) => {
-    const config: AgentConfig = {
-      ...(resolved.agents[definition.agentKey] || {}),
-    };
-    const output =
-      vendor === "codex"
-        ? buildCodexAgentFile(definition, resolved, config, definitionsRoot)
-        : buildMarkdownAgentFile(
-            definition,
-            resolved,
-            config,
-            vendor,
-            definitionsRoot,
-          );
-    return { agentKey: definition.agentKey, ...output };
+  const builtIn =
+    getVendorDescriptor(vendor)?.agent.nativeVariantFallback ?? undefined;
+  if (!existsSync(variantPath)) return { variant: builtIn, rejected: false };
+  const variant = safeLoadVariant<AgentVariant>({
+    variantPath,
+    kind: "agent",
+    validate,
   });
+  return { variant: variant ?? builtIn, rejected: variant === null };
+}
+
+/**
+ * Render every `.agents/agents/*.md` definition as `vendor`'s native agent
+ * file without touching an install root. Unlike `installVendorAgents`, this
+ * ignores the installed project's model preset and overrides: it is the pure
+ * SSOT projection that `oma emit` ships inside distributable packages, so the
+ * output is identical on every machine.
+ */
+export function renderVendorAgentFiles(
+  sourceDir: string,
+  vendor: string,
+  definitionsRoot = ".agents",
+): RenderedAgentFile[] {
+  const { variant } = loadAgentVariant(sourceDir, vendor);
+  return variant
+    ? renderAgents(sourceDir, { vendor, variant, definitionsRoot })
+    : [];
+}
+
+/**
+ * Pin the model the project's config routes each role to. A native file that
+ * pins none runs on the parent session's model, so without this subagents
+ * would ignore the preset and the `agents:` overrides.
+ */
+function modelRouter(
+  sourceDir: string,
+  configRoot: string,
+  vendor: string,
+  variant: AgentVariant,
+): (agentKey: string, config: AgentConfig) => void {
+  let userConfig: Partial<OmaConfig> = {};
+  try {
+    userConfig = loadUserConfig(configRoot);
+    if (!userConfig.model_preset) userConfig = loadUserConfig(sourceDir);
+  } catch {
+    // Invalid config is reported by dispatch/doctor; retain native defaults here.
+  }
+  const preset = userConfig.model_preset;
+  // Codex and Qwen inherit by default but still honor a pinned preset; other
+  // inherit-only variants keep inheriting.
+  const honorsPreset =
+    !!preset &&
+    preset !== "free" &&
+    preset !== "auto" &&
+    (getVendorDescriptor(vendor)?.agent.presetPinnedInherit === true ||
+      variant.modelDefault !== "inherit");
+
+  return (agentKey, config) => {
+    const agentId = normalizeAgentId(agentKey);
+    const overridden =
+      preset === "auto" && !!agentId && !!userConfig.agents?.[agentId];
+    try {
+      if (agentId && (overridden || honorsPreset)) {
+        const plan = resolveAgentPlanFromConfig(
+          agentId,
+          userConfig,
+          undefined,
+          {},
+        );
+        if (plan.cli === vendor && plan.cliModel) {
+          config.model = plan.cliModel;
+          if (plan.effort) config.effort = plan.effort;
+        }
+      }
+    } catch {
+      // Invalid config is reported by dispatch/doctor; keep the variant.
+    }
+    if (!isOpencodeFamily(vendor) || preset === "auto") return;
+    // #583-2: an opencode-family subagent inherits the primary agent's model
+    // unless its file pins one. Pin only what the user routed to this host; a
+    // model or effort in the variant wins.
+    try {
+      const plan = resolveAgentPlanFromConfig(
+        agentKey,
+        loadUserConfig(sourceDir),
+      );
+      if (plan.cli !== vendor) return;
+      config.model ||= plan.cliModel;
+      config.effort ||= plan.effort;
+    } catch {
+      // Missing or invalid config, or an unknown slug: keep inheriting.
+    }
+  };
 }
 
 /**
@@ -480,159 +407,54 @@ export function installVendorAgents(
   targetDir: string,
   vendor: string,
 ): number {
-  const agentsSrcDir = join(sourceDir, ".agents", "agents");
-  const variantPath = join(agentsSrcDir, "variants", `${vendor}.json`);
-  const rawNativeVariant = getNativeAgentVariantFallback(vendor);
-  const nativeVariant = rawNativeVariant
-    ? {
-        ...rawNativeVariant,
-        destDir:
-          vendor === "copilot"
-            ? (getVendorCapabilities(vendor)?.agents.dir ??
-              rawNativeVariant.destDir)
-            : rawNativeVariant.destDir,
-      }
-    : undefined;
-
-  if (!existsSync(agentsSrcDir) || (!existsSync(variantPath) && !nativeVariant))
-    return 0;
-
-  // Variant JSON comes from the (untrusted) working project. safeLoadVariant
-  // guards the parse so a malformed file doesn't abort install mid-loop, and
-  // destDir is validated so a traversing value (e.g. "../../../tmp/evil")
-  // can't escape the install root.
-  const variant = existsSync(variantPath)
-    ? safeLoadVariant<AgentVariant>({
-        variantPath,
-        kind: "agent",
-        validate: (v) => {
-          if (!v?.destDir) return; // missing destDir is a silent skip below
-          assertContainedRelPath(targetDir, v.destDir, "agent dest dir");
-          // protocolPath is embedded verbatim into every generated agent file the
-          // AI runtime loads. Require a contained relative path with no markdown/
-          // newline breakout characters so a hostile variant can't smuggle
-          // instructions.
-          if (v.protocolPath) {
-            if (/[`\r\n]/.test(v.protocolPath)) {
-              throw new Error(
-                `protocol path "${v.protocolPath}" contains forbidden characters.`,
-              );
-            }
-            assertContainedRelPath(targetDir, v.protocolPath, "protocol path");
-          }
-        },
-      })
-    : nativeVariant;
-  if (!variant?.destDir) return 0;
-
-  const vendorDestDir =
-    safeGetInstallMode() === "global" &&
-    vendor === "copilot" &&
-    variant.destDir === ".github/agents"
-      ? ".copilot/agents"
-      : variant.destDir;
-  const destDir =
-    safeGetInstallMode() === "global" && isOpencodeFamily(vendor)
-      ? join(
-          targetDir,
-          ".config",
-          OPENCODE_FAMILY_HOSTS[vendor].configDirName,
-          "agents",
-        )
-      : join(targetDir, vendorDestDir);
-  mkdirSync(destDir, { recursive: true });
-
-  // Installed project preferences take precedence over the distribution's
-  // template. Keep variant defaults unless auto has an explicit agent override.
-  let userConfig: Partial<OmaConfig> = {};
-  try {
-    userConfig = loadUserConfig(
-      safeGetInstallMode() === "global" ? sourceDir : targetDir,
-    );
-    if (!userConfig.model_preset) userConfig = loadUserConfig(sourceDir);
-  } catch {
-    // Invalid config is reported by dispatch/doctor; retain native defaults here.
-  }
-
-  // The provider choice lives in the same config root as the model preset.
-  // An invalid choice is reported by provider sync and doctor; without one the
-  // roles keep their native tool list.
-  let codeIntelligenceServer: string | undefined;
-  if (getVendorDescriptor(vendor)?.agent.codeIntelligenceGrant) {
-    try {
-      codeIntelligenceServer = loadProviders(
-        safeGetInstallMode() === "global" ? sourceDir : targetDir,
-      ).code_intelligence;
-    } catch {
-      codeIntelligenceServer = undefined;
-    }
-  }
-
-  let written = 0;
-  for (const definition of readAbstractAgentDefinitions(sourceDir)) {
-    const config: AgentConfig = {
-      ...(variant.agents[definition.agentKey] || {}),
-    };
-
-    const agentId = normalizeAgentId(definition.agentKey);
-    if (agentId) {
-      const hasAutoAgentOverride =
-        userConfig.model_preset === "auto" && !!userConfig.agents?.[agentId];
-      // A pinned preset routes each role to a model; native files must pin
-      // the routed one, or subagents ignore the preset and `agents:`
-      // overrides. Codex and Qwen inherit by default but still honor a pinned
-      // preset; other inherit-only variants keep inheriting.
-      const hasPinnedPreset =
-        !!userConfig.model_preset &&
-        userConfig.model_preset !== "free" &&
-        userConfig.model_preset !== "auto" &&
-        (Boolean(getVendorDescriptor(vendor)?.agent.presetPinnedInherit) ||
-          variant.modelDefault !== "inherit");
-      if (hasAutoAgentOverride || hasPinnedPreset) {
-        let plan: ReturnType<typeof resolveAgentPlanFromConfig> | undefined;
-        try {
-          plan = resolveAgentPlanFromConfig(agentId, userConfig, undefined, {});
-        } catch {
-          // Invalid config is reported by dispatch/doctor; keep the variant.
-        }
-        if (plan?.cli === vendor && plan.cliModel) {
-          config.model = plan.cliModel;
-          if (plan.effort) config.effort = plan.effort;
-        }
-      }
-    }
-
-    // #583-2: pin the OpenCode-routed model/variant so native task-dispatched
-    // subagents stop inheriting the primary agent's model. An explicit variant
-    // override (config.model / config.effort) still wins.
-    if (isOpencodeFamily(vendor) && userConfig.model_preset !== "auto") {
-      const resolved = resolveOpencodeAgentModel(
-        sourceDir,
-        definition.agentKey,
-        vendor,
+  if (!existsSync(join(sourceDir, ".agents", "agents"))) return 0;
+  // Variant JSON comes from the (untrusted) working project: a malformed file
+  // must not abort the install, `destDir` must stay inside the install root,
+  // and `protocolPath` is embedded verbatim into every agent file, so it may
+  // not carry markdown or newlines that smuggle instructions.
+  const { variant, rejected } = loadAgentVariant(sourceDir, vendor, (v) => {
+    if (!v?.destDir) return; // missing destDir is a silent skip below
+    assertContainedRelPath(targetDir, v.destDir, "agent dest dir");
+    if (!v.protocolPath) return;
+    if (/[`\r\n]/.test(v.protocolPath))
+      throw new Error(
+        `protocol path "${v.protocolPath}" contains forbidden characters.`,
       );
-      if (resolved.model && !config.model) config.model = resolved.model;
-      if (resolved.effort && !config.effort) config.effort = resolved.effort;
-    }
+    assertContainedRelPath(targetDir, v.protocolPath, "protocol path");
+  });
+  if (rejected || !variant?.destDir) return 0;
 
-    const definitionsRoot =
-      safeGetInstallMode() === "global"
-        ? join(sourceDir, ".agents")
-        : ".agents";
-    const output =
-      vendor === "codex"
-        ? buildCodexAgentFile(definition, variant, config, definitionsRoot)
-        : buildMarkdownAgentFile(
-            definition,
-            variant,
-            config,
-            vendor,
-            definitionsRoot,
-            codeIntelligenceServer,
-          );
+  const global = safeGetInstallMode() === "global";
+  let destDir = variant.destDir;
+  if (global && vendor === "copilot" && destDir === ".github/agents")
+    destDir = ".copilot/agents";
+  if (global && isOpencodeFamily(vendor))
+    destDir = join(
+      ".config",
+      OPENCODE_FAMILY_HOSTS[vendor].configDirName,
+      "agents",
+    );
+  mkdirSync(join(targetDir, destDir), { recursive: true });
 
-    atomicWriteFileSync(join(destDir, output.fileName), output.content);
-    written += 1;
+  const configRoot = global ? sourceDir : targetDir;
+  let server: string | undefined;
+  try {
+    server = loadProviders(configRoot).code_intelligence;
+  } catch {
+    // Provider sync and doctor report an invalid choice; without one the roles
+    // keep their native tool list.
   }
-  return written;
+  const files = renderAgents(
+    sourceDir,
+    {
+      vendor,
+      variant,
+      definitionsRoot: global ? join(sourceDir, ".agents") : ".agents",
+      server,
+    },
+    modelRouter(sourceDir, configRoot, vendor, variant),
+  );
+  for (const { fileName, content } of files)
+    atomicWriteFileSync(join(targetDir, destDir, fileName), content);
+  return files.length;
 }

@@ -51,11 +51,7 @@ export function getInstallMode(): InstallMode {
  * than fail when the context is absent.
  */
 export function safeGetInstallMode(): InstallMode {
-  try {
-    return getInstallMode();
-  } catch {
-    return "project";
-  }
+  return _ctx?.mode ?? "project";
 }
 
 /**
@@ -66,11 +62,7 @@ export function safeGetInstallMode(): InstallMode {
  * default of {@link resolveInstallContext}.
  */
 export function safeGetInstallRoot(): string {
-  try {
-    return getInstallRoot();
-  } catch {
-    return process.cwd();
-  }
+  return _ctx?.installRoot ?? process.cwd();
 }
 
 /**

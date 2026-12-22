@@ -10,6 +10,14 @@ const state = vi.hoisted(() => ({
 vi.mock("node:fs", () => ({
   accessSync: state.access,
   constants: { X_OK: 1 },
+  existsSync: (path: string) => {
+    try {
+      state.access(path);
+      return true;
+    } catch {
+      return false;
+    }
+  },
 }));
 vi.mock("@clack/prompts", () => ({
   log: { info: state.info, warn: state.warn },
