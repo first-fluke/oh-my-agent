@@ -1797,7 +1797,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope` accepteert `all` (standaard), `sessions` of `serena`. `--max-age <duration>` heeft een eenheid nodig, bijvoorbeeld `50d`; `0` schakelt opschonen op basis van leeftijd uit.
 
-`memory keys` configureert Honcho-verbinding of embeddingcredentials; `--dry-run` toont bestemmingen zonder sleutels te lezen of schrijven. `memory setup` bereidt een AgentMemory-endpoint voor en kan dit optioneel `--install`eren of `--start`en. `memory daemon` en `memory service` beheren lokale processen of OS-service-integratie. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` en `memory gc` zijn onderhoudsacties; inspecteer hun JSON- of dry-run-uitvoer voordat je ze toepast.
+`memory keys` configureert Honcho-verbinding of embeddingcredentials; `--dry-run` toont bestemmingen zonder sleutels te lezen of schrijven. `memory setup` bereidt een AgentMemory-endpoint voor en kan dit optioneel `--install`eren of `--start`en. `memory daemon` en `memory service` beheren lokale processen of OS-service-integratie. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade` en `memory gc` zijn onderhoudsacties; inspecteer hun JSON- of dry-run-uitvoer voordat je ze toepast. Een back-up kopieert `~/.agentmemory` en, als AgentMemory zijn opslag in een andere map bewaart, ook die map als `data-dir/`.
 
 ## Skillbeheer
 

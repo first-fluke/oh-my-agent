@@ -236,6 +236,7 @@ export function printAgentMemoryMaintain(
 
   const lines = [
     `Config dir: ${pc.cyan(result.configDir)}`,
+    `Data dir: ${pc.cyan(result.dataDir)}`,
     `Backup dir: ${pc.cyan(result.backupDir)}`,
     result.backupPath ? `Backup path: ${pc.cyan(result.backupPath)}` : null,
     result.copiedFiles > 0 ? `Copied files: ${result.copiedFiles}` : null,

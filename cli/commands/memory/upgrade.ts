@@ -6,6 +6,7 @@ import {
 } from "../../platform/agentmemory-service.js";
 import type {
   MemoryDaemonResult,
+  MemoryMaintainResult,
   MemoryUpgradeOptions,
   MemoryUpgradeResult,
 } from "../../types/memory.js";
@@ -24,7 +25,9 @@ export async function upgradeAgentMemory(
 ): Promise<MemoryUpgradeResult> {
   const homeDir = args.homeDir ?? homedir();
   const env = args.env ?? process.env;
-  const runner = args.runner ?? defaultServiceCommandRunner;
+  // A package install can take minutes: no time limit.
+  const runner =
+    args.runner ?? ((command) => defaultServiceCommandRunner(command, 0));
   const configuredPort =
     parsePositivePort(args.port) ??
     portFromEndpointConfig(readEndpointConfig(homeDir)) ??
@@ -38,11 +41,22 @@ export async function upgradeAgentMemory(
     bin: args.bin,
     dryRun,
   });
-  const backup = maintainAgentMemory({
-    action: "backup",
-    homeDir,
-    dryRun,
-  });
+  const startDaemon = () =>
+    controlAgentMemoryDaemon({
+      action: "start",
+      homeDir,
+      env,
+      bin: args.bin,
+      port: configuredPort,
+    });
+  let backup: MemoryMaintainResult;
+  try {
+    backup = maintainAgentMemory({ action: "backup", homeDir, env, dryRun });
+  } catch (error) {
+    // No backup, no upgrade: bring the stopped daemon back and report.
+    if (!dryRun) await startDaemon().catch(() => undefined);
+    throw error;
+  }
 
   let upgradeExitCode: number | null | undefined;
   let upgradeError: string | undefined;
@@ -60,13 +74,7 @@ export async function upgradeAgentMemory(
     upgradeExitCode = upgrade.status;
     upgradeError = upgrade.error;
 
-    start = await controlAgentMemoryDaemon({
-      action: "start",
-      homeDir,
-      env,
-      bin: args.bin,
-      port: configuredPort,
-    });
+    start = await startDaemon();
     status = start.status;
 
     if (upgrade.status === 0) {

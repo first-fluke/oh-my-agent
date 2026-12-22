@@ -18,11 +18,12 @@ export const WINDOWS_TASK_NAME = "OMA AgentMemory";
 
 export function defaultServiceCommandRunner(
   command: MemoryServiceCommand,
+  timeout = 10000,
 ): MemoryCommandStatus {
   const result = spawnSync(command.bin, command.args, {
     encoding: "utf-8",
     stdio: "pipe",
-    timeout: 10000,
+    timeout,
   });
   return {
     status: result.status,

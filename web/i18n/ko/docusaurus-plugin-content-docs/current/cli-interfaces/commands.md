@@ -1747,7 +1747,7 @@ oma memory gc --scope sessions --keep 20 --dry-run --json
 
 `memory gc --scope`는 `all`(기본값), `sessions`, `serena`를 받습니다. `--max-age <duration>`에는 `50d`처럼 단위가 필요하며, `0`이면 기간 기반 정리를 끕니다.
 
-`memory keys`는 Honcho 연결 또는 임베딩 자격 증명을 설정합니다. `--dry-run`은 키를 읽거나 쓰지 않고 대상을 미리 보여줍니다. `memory setup`은 AgentMemory 엔드포인트를 준비하며 필요하면 `--install` 또는 `--start`를 사용할 수 있습니다. `memory daemon`과 `memory service`는 로컬 프로세스 또는 OS 서비스 통합을 관리합니다. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade`, `memory gc`는 유지보수 작업이므로 적용 전에 JSON 또는 dry-run 결과를 검사합니다.
+`memory keys`는 Honcho 연결 또는 임베딩 자격 증명을 설정합니다. `--dry-run`은 키를 읽거나 쓰지 않고 대상을 미리 보여줍니다. `memory setup`은 AgentMemory 엔드포인트를 준비하며 필요하면 `--install` 또는 `--start`를 사용할 수 있습니다. `memory daemon`과 `memory service`는 로컬 프로세스 또는 OS 서비스 통합을 관리합니다. `memory maintain backup|prune|vacuum`, `memory retry drain`, `memory upgrade`, `memory gc`는 유지보수 작업이므로 적용 전에 JSON 또는 dry-run 결과를 검사합니다. 백업은 `~/.agentmemory`를 복사하고, AgentMemory가 저장소를 다른 폴더에 두면 그 폴더도 `data-dir/`로 함께 복사합니다.
 
 ## 스킬 관리 {#skill-management}
 
