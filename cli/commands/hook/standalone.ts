@@ -72,14 +72,7 @@ export async function runStandaloneHookScript(
   }
 
   const kinds: readonly HookInput["kind"][] = STANDALONE_HOOK_SCRIPTS[script];
-  const toolCall = payload.toolCall as { name?: unknown } | undefined;
-  const defaultKind =
-    kinds.includes("post_tool") && kinds.includes("stop")
-      ? typeof payload.tool_name === "string" ||
-        typeof toolCall?.name === "string"
-        ? "post_tool"
-        : "stop"
-      : kinds[0];
+  const defaultKind = kinds[0];
   if (!defaultKind) return { output: "" };
   const suppliedEvent =
     req.nativeEvent ?? payload.hook_event_name ?? payload.hookEventName;

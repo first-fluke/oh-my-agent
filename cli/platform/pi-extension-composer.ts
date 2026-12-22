@@ -1,7 +1,8 @@
-import { cpSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { standaloneHookSources } from "./hooks-composer/standalone-wrapper.js";
-import { copyHookScripts } from "./hooks-composer.js";
+import {
+  installBridge,
+  removeHookCopies,
+} from "./hooks-composer/script-copy.js";
 import { safeGetInstallMode } from "./install-context.js";
 
 /**
@@ -20,44 +21,17 @@ import { safeGetInstallMode } from "./install-context.js";
 /** Directory (relative to the install root) of the pi directory-extension. */
 export const PI_EXTENSION_DIR = join(".pi", "extensions", "oma");
 
-/**
- * Materialize the pi bridge into `<targetDir>/.pi/extensions/oma/`:
- *  1. Install generated Bun handler entries that dispatch through the CLI,
- *     with supporting files such as `filter-test-output.sh`.
- *  2. Copy the bridge `index.ts` as the directory-extension entry point.
- *
- * Idempotent: tracked handler entries are reconciled by their fingerprints;
- * modified entries are preserved. The managed bridge is re-written.
- */
+/** Install the pi bridge as `<targetDir>/.pi/extensions/oma/index.ts`. */
 export function installPiExtension(sourceDir: string, targetDir: string): void {
   const global = safeGetInstallMode() === "global";
   const extDir = global
     ? join(targetDir, ".pi", "agent", "extensions", "oma")
     : join(targetDir, PI_EXTENSION_DIR);
 
-  // The bridge keeps its Bun/script ABI; generated handlers delegate to the
-  // CLI so semantic delivery uses its profile-scoped queue and provider config.
-  copyHookScripts(sourceDir, extDir, undefined, {
-    ownedNamespace: true,
-    generatedSources: standaloneHookSources(
-      "pi",
-      global ? sourceDir : undefined,
-    ),
-  });
-
-  // 2. The bridge entry point.
-  const shimSrc = join(
-    sourceDir,
-    ".agents",
-    "hooks",
-    "variants",
-    "pi",
-    "index.ts",
+  removeHookCopies(extDir);
+  installBridge(
+    join(sourceDir, ".agents", "hooks", "variants", "pi", "index.ts"),
+    join(extDir, "index.ts"),
+    global ? sourceDir : undefined,
   );
-  if (existsSync(shimSrc)) {
-    cpSync(shimSrc, join(extDir, "index.ts"), {
-      force: true,
-      dereference: true,
-    });
-  }
 }

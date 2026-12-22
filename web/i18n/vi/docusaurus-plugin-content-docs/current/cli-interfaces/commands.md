@@ -1118,9 +1118,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flag | Bắt buộc | Mô tả |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Có | Định danh vendor. Một trong: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` hoặc `qwen`. (Vendor `pi` **không** hợp lệ ở đây — nó dùng bridge `installPiExtension` trong process thay vì `oma hook run`.) |
+| `--vendor <v>` | Có | Định danh vendor. Một trong: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` hoặc `qwen`. |
 | `--event <e>` | Có | Tên native hook event như đã đăng ký trong setting của vendor (ví dụ `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Không | Tên tool / matcher tùy chọn được chuyển tiếp từ hook registration (ví dụ `Bash`) |
+| `--raw` | Không | In kết quả handler dưới dạng JSON. Các bridge trong process dùng tùy chọn này; khi đó `--vendor` cũng nhận `pi`, `opencode` và `kilo` |
 
 **Contract của stdin / stdout:**
 - **stdin**: JSON payload dạng vendor-native (cùng object mà vendor truyền cho các hook process).
@@ -1163,8 +1164,7 @@ Stdout rỗng nghĩa là chain không làm gì (no-op) với event đó. Một t
 
 **Ghi chú phạm vi:**
 - Các entry `statusLine`/hud không được định tuyến qua `oma hook run` (phần hiển thị hot-path vẫn đi theo đường `bun` trực tiếp).
-- Vendor pi dùng bridge `installPiExtension` trong process của nó, không dùng `oma hook run`.
-- Các lần giao hook trùng lặp từ việc cài đặt kép project + global bị loại bỏ ngay trong `oma hook run` (payload giống hệt do một wrapper `oma-hook.sh` khác khởi chạy); các event khác nhau, kể cả các tool call song song, luôn chạy.
+- Khi cả cài đặt project và global cùng đăng ký một event, bản global không làm gì trong `oma hook run`; hook của project xử lý event đó.
 
 Xem `cli/commands/hook/command.ts` để biết cách triển khai router và `cli/commands/hook/probe/` để xem ma trận tương thích theo từng vendor.
 
@@ -2015,8 +2015,6 @@ Với các sự cố về cài đặt, vendor, hook và schedule, xem [hướng 
 | `MEMORIES_DIR` | Ghi đè đường dẫn thư mục memories | `agent status` |
 | `OMA_BRIDGE_URL` | Kết nối `oma bridge` tới một Serena endpoint do bên gọi quản lý, giống đối số `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Giảm ngân sách 25 giây của stop gate do `oma goal set --gate` đặt | Stop hook của persistent-mode |
-| `OMA_HOOK_DEDUP` | Đặt thành `0` để tắt việc chặn giao trùng lặp trong `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Ghi đè thư mục claim riêng dùng để chặn các lần giao hook trùng lặp (mặc định: `$XDG_RUNTIME_DIR/oma-hook-dedup`, nếu không thì `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` không có biến môi trường nào ghi đè chế độ của nó; chỉ `--live` mới khiến một lần chạy là live.
 

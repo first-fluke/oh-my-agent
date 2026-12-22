@@ -1,3 +1,5 @@
+import { lstatSync, readFileSync } from "node:fs";
+
 /**
  * Well-known install locations, searched (in order) only when `oma` is not on
  * the hook environment's PATH.
@@ -73,11 +75,8 @@ export const MISSING_OMA_MERGE_INVARIANT_REASON =
  *      missing oma must not silently waive it; the wrapper denies the command
  *      (exit 2 + stderr, plus the Claude-dialect deny JSON) with the fix.
  *
- * The wrapper does no deduplication itself: it exports its own path as
- * `OMA_HOOK_WRAPPER`, and `oma hook run` drops only an identical payload that
- * a different wrapper (the other registration of a project + global double
- * install) already claimed. Distinct events — parallel tool calls, concurrent
- * sessions — always run.
+ * When a project and a global install both register an event, the global one
+ * yields: its wrapper sets `OMA_HOOK_GLOBAL`, see `shouldYieldToProject`.
  *
  * Passes `"$@"` verbatim so `--vendor`, `--event`, `--matcher` args that
  * the settings entry emits reach `oma hook run` unchanged (no shell injection).
@@ -94,10 +93,7 @@ export function generateOmaHookWrapper(omaHome?: string): string {
     },
   });
   return `#!/usr/bin/env bash
-${omaHome ? `export OMA_HOME='${omaHome.replaceAll("'", "'\"'\"'")}'\n` : ""}\
-# Duplicate deliveries from a project + global double install are dropped
-# inside \`oma hook run\` (payload hash + this wrapper's path); distinct events
-# always run.
+${omaHome ? `export OMA_HOME='${omaHome.replaceAll("'", "'\"'\"'")}'\nexport OMA_HOOK_GLOBAL=1\n` : ""}\
 __oma_bin=""
 if [ -n "\${OMA_BIN:-}" ] && [ -x "\${OMA_BIN}" ]; then
   __oma_bin="\${OMA_BIN}"
@@ -114,7 +110,7 @@ else
 fi
 if [ -n "$__oma_bin" ]; then
   # Run oma hook; swallow a non-zero exit so the wrapper is always fail-open.
-  OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true
+  "$__oma_bin" hook run "$@" || true
 else
   # No oma: every handler is skipped (fail-open), except that a declared
   # scm.merge_invariants gate must not vanish with it. Deny a merge/push shell
@@ -146,4 +142,15 @@ else
 fi
 exit 0
 `;
+}
+
+/** True when `path` is a file `generateOmaHookWrapper` wrote, in any version. */
+export function isOmaWrapperScript(path: string): boolean {
+  try {
+    if (!lstatSync(path).isFile()) return false;
+    const text = readFileSync(path, "utf-8");
+    return ["__oma_bin", "hook run"].every((marker) => text.includes(marker));
+  } catch {
+    return false;
+  }
 }

@@ -1,4 +1,5 @@
 import type { Command } from "commander";
+import { STANDALONE_HOOK_VENDORS } from "../../constants/standalone-hooks.js";
 import { VENDORS } from "../../constants/vendors.js";
 import pkg from "../../package.json";
 import { runAction } from "../../utils/cli-framework.js";
@@ -9,9 +10,11 @@ import {
   maybeStartBackgroundCliUpdate,
   runBackgroundCliUpdate,
 } from "./cli-version.js";
-import { shouldDispatchHookDelivery } from "./dedup.js";
-import { runHookDispatch } from "./dispatch.js";
-import { shouldYieldToHostRegistration } from "./foreign-host.js";
+import { runBridgeHook, runHookDispatch } from "./dispatch.js";
+import {
+  shouldYieldToHostRegistration,
+  shouldYieldToProject,
+} from "./foreign-host.js";
 import {
   PROBE_VENDORS,
   type ProbeVendor,
@@ -125,10 +128,28 @@ export function registerHook(program: Command): void {
       "--matcher <m>",
       "Optional tool name / matcher forwarded from the hook registration",
     )
+    .option(
+      "--raw",
+      "Print the handler result as JSON, for the pi, opencode, kilo and commandcode bridges",
+    )
     .action(
       runAction(async (options) => {
         const vendorRaw = (options.vendor as string).trim().toLowerCase();
         const nativeEvent = (options.event as string).trim();
+
+        const bridge = STANDALONE_HOOK_VENDORS.find((v) => v === vendorRaw);
+        if (options.raw && bridge) {
+          const rawStdin = await readAllStdin();
+          const { output } = await runBridgeHook({
+            vendor: bridge,
+            nativeEvent,
+            rawStdin,
+            cwd: process.cwd(),
+            sid: extractSessionId(vendorRaw as Vendor, rawStdin),
+          });
+          process.stdout.write(output);
+          return;
+        }
 
         // Validate --vendor against the VENDORS whitelist.
         if (!VENDORS.includes(vendorRaw as (typeof VENDORS)[number])) {
@@ -148,20 +169,6 @@ export function registerHook(program: Command): void {
           // fail-open: proceed with empty stdin
         }
 
-        // A project and a global install may both register this event; the
-        // wrapper exports its own path so the second registration's identical
-        // delivery is dropped while every distinct event still dispatches.
-        if (
-          !shouldDispatchHookDelivery({
-            vendor,
-            nativeEvent,
-            rawStdin,
-            wrapper: process.env.OMA_HOOK_WRAPPER,
-          })
-        ) {
-          return;
-        }
-
         const cwd = process.cwd();
 
         // Grok and Cursor also load other vendors' hook files; when the host
@@ -172,14 +179,20 @@ export function registerHook(program: Command): void {
 
         const sid = extractSessionId(vendor, rawStdin);
 
+        // Resolve the root from the payload cwd first, as runHookDispatch
+        // does, so every check reads the same project when a vendor reports
+        // its project directory only in the payload or its env.
+        const payloadCwd =
+          normalizeInput(vendor, nativeEvent, rawStdin)?.cwd || cwd;
+
+        // The project install of this vendor handles the event.
+        if (shouldYieldToProject(vendor, payloadCwd)) return;
+
         // The routing tables are embedded in this CLI, so a CLI older than
         // the project skips what the project expects. One file read; the
         // updater loads only when the CLI is older, and is never awaited.
-        // Resolve the root from the payload cwd first, as runHookDispatch
-        // does, so both read the same project when a vendor reports its
-        // project directory only in the payload or its env.
         const cliVersionGap = detectCliVersionGap({
-          cwd: normalizeInput(vendor, nativeEvent, rawStdin)?.cwd || cwd,
+          cwd: payloadCwd,
           cliVersion: pkg.version,
         });
         const cliUpdateStarted =

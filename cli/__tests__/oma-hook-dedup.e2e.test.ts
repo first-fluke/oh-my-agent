@@ -1,26 +1,16 @@
 /**
- * E2E regression for hook duplicate suppression.
- *
- * The old oma-hook.sh preamble skipped ANY run of the same event within 2s,
- * keyed only by event args and a never-set OMA_SESSION_ID. Two parallel tool
- * calls therefore reached `oma hook run` once: `git add .env` fired next to
- * `git add README.md` was allowed because scm-guard never ran for it.
+ * A tool call reaches `oma hook run` once per registration: the global
+ * install's hook yields to the project's own, and nothing else is dropped, so
+ * scm-guard sees every parallel call.
  *
  * These cases drive the generated wrapper → source CLI → real handler chain.
  */
 
 import { spawn } from "node:child_process";
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { generateOmaHookWrapper } from "../platform/hooks-composer.js";
 
 const REPO_ROOT = join(__dirname, "..", "..");
@@ -40,10 +30,10 @@ let projectWrapper: string;
 let globalWrapper: string;
 let fakeOma: string;
 
-function writeWrapper(dir: string): string {
+function writeWrapper(dir: string, omaHome?: string): string {
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "oma-hook.sh");
-  writeFileSync(path, generateOmaHookWrapper(), { mode: 0o755 });
+  writeFileSync(path, generateOmaHookWrapper(omaHome), { mode: 0o755 });
   return path;
 }
 
@@ -61,7 +51,6 @@ function payload(command: string, toolUseId: string): string {
 function runWrapper(
   wrapper: string,
   input: string,
-  env: NodeJS.ProcessEnv = {},
 ): Promise<{ status: number | null; stdout: string }> {
   return new Promise((resolve, reject) => {
     const child = spawn("bash", [wrapper, ...HOOK_ARGS], {
@@ -69,10 +58,9 @@ function runWrapper(
       env: {
         ...process.env,
         OMA_BIN: fakeOma,
-        OMA_DEDUP_SOURCE_CLI: SOURCE_CLI,
+        OMA_SOURCE_CLI: SOURCE_CLI,
         OMA_NO_AGENTMEMORY: "1",
         OMA_SKIP_VERSION_CHECK: "1",
-        ...env,
       },
     });
     let stdout = "";
@@ -93,9 +81,12 @@ beforeEach(() => {
   project = join(root, "project");
   mkdirSync(project);
   projectWrapper = writeWrapper(join(project, ".claude", "hooks"));
-  globalWrapper = writeWrapper(join(root, "home", ".claude", "hooks"));
+  globalWrapper = writeWrapper(
+    join(root, "home", ".claude", "hooks"),
+    join(root, "home", ".oma"),
+  );
   fakeOma = join(root, "oma");
-  writeFileSync(fakeOma, '#!/bin/sh\nexec bun "$OMA_DEDUP_SOURCE_CLI" "$@"\n', {
+  writeFileSync(fakeOma, '#!/bin/sh\nexec bun "$OMA_SOURCE_CLI" "$@"\n', {
     mode: 0o755,
   });
 });
@@ -105,64 +96,32 @@ afterEach(() => {
 });
 
 describe.skipIf(process.platform === "win32")("oma hook dedup (e2e)", () => {
-  it("guards every parallel tool call — the second one is not dropped", async () => {
-    // Start the benign call first and wait until it holds its claim, so the
-    // old time-window lock would always have swallowed the secret-staging
-    // call that follows it.
-    const claims = join(root, "claims");
-    const env = { OMA_HOOK_DEDUP_DIR: claims };
-    const readmeRun = runWrapper(
-      projectWrapper,
-      payload("git add README.md", "toolu_A"),
-      env,
-    );
-    await vi.waitUntil(
-      () =>
-        existsSync(claims) &&
-        readdirSync(claims).some((name) => !name.endsWith(".tmp")),
-      { timeout: 10_000, interval: 20 },
-    );
-    const secretRun = runWrapper(
-      projectWrapper,
-      payload("git add .env", "toolu_B"),
-      env,
-    );
-    const [readme, secret] = await Promise.all([readmeRun, secretRun]);
-    expect(readme.status).toBe(0);
-    expect(secret.status).toBe(0);
+  it("guards every parallel tool call, the same one included", async () => {
+    const [readme, secret, repeat] = await Promise.all([
+      runWrapper(projectWrapper, payload("git add README.md", "toolu_A")),
+      runWrapper(projectWrapper, payload("git add .env", "toolu_B")),
+      runWrapper(projectWrapper, payload("git add .env", "toolu_B")),
+    ]);
+    expect([readme, secret, repeat].map((r) => r.status)).toEqual([0, 0, 0]);
     expect(readme.stdout).toBe("");
     expect(denied(secret.stdout)).toBe(true);
+    expect(denied(repeat.stdout)).toBe(true);
   });
 
-  it("dispatches a project + global double registration once", async () => {
+  it("runs the global hook only where the project has none", async () => {
     const input = payload("git add .env", "toolu_dup");
-    const results = await Promise.all([
+    const alone = await runWrapper(globalWrapper, input);
+    expect(denied(alone.stdout)).toBe(true);
+
+    writeFileSync(
+      join(project, ".claude", "settings.json"),
+      JSON.stringify({ hooks: { PreToolUse: [{ command: projectWrapper }] } }),
+    );
+    const [own, global] = await Promise.all([
       runWrapper(projectWrapper, input),
       runWrapper(globalWrapper, input),
     ]);
-    expect(results.map((r) => r.status)).toEqual([0, 0]);
-    expect(results.filter((r) => denied(r.stdout))).toHaveLength(1);
-    expect(results.filter((r) => r.stdout === "")).toHaveLength(1);
-  });
-
-  it("runs a same-wrapper repeat of an identical payload every time", async () => {
-    const input = payload("git add .env", "toolu_repeat");
-    const first = await runWrapper(projectWrapper, input);
-    const second = await runWrapper(projectWrapper, input);
-    expect(denied(first.stdout)).toBe(true);
-    expect(denied(second.stdout)).toBe(true);
-  });
-
-  it("dispatches both deliveries when the claim store is unusable", async () => {
-    const blocker = join(root, "blocker");
-    writeFileSync(blocker, "not a directory");
-    const env = { OMA_HOOK_DEDUP_DIR: join(blocker, "claims") };
-    const input = payload("git add .env", "toolu_io");
-    const results = await Promise.all([
-      runWrapper(projectWrapper, input, env),
-      runWrapper(globalWrapper, input, env),
-    ]);
-    expect(results.map((r) => r.status)).toEqual([0, 0]);
-    expect(results.every((r) => denied(r.stdout))).toBe(true);
+    expect(denied(own.stdout)).toBe(true);
+    expect(global).toEqual({ status: 0, stdout: "" });
   });
 });

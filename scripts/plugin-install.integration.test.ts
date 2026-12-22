@@ -31,7 +31,6 @@ type Invocation = {
   global: string;
   yes?: string;
   input?: string;
-  wrapper?: string;
 };
 
 function executable(path: string, body: string): void {
@@ -104,7 +103,7 @@ if (args[0] === "--version") {
   appendFileSync(process.env.FIXTURE_LOG, JSON.stringify({
     kind: "hook", cwd: process.cwd(), args,
     global: process.env.OMA_INSTALL_GLOBAL,
-    input: readFileSync(0, "utf8"), wrapper: process.env.OMA_HOOK_WRAPPER,
+    input: readFileSync(0, "utf8"),
   }) + "\\n");
   process.stdout.write(${JSON.stringify(response)});
 } else {
@@ -144,7 +143,9 @@ if (args[0] === "--version") {
         ...extra,
       },
     });
-    if (result.error) throw result.error;
+    // A hook that has nothing to do exits before it reads its input.
+    const { code } = (result.error ?? {}) as NodeJS.ErrnoException;
+    if (result.error && code !== "EPIPE") throw result.error;
     if (result.status !== 0)
       throw new Error(
         `${command} exited ${result.status}\nstdout: ${result.stdout}\nstderr: ${result.stderr}`,
@@ -245,7 +246,6 @@ describe.skipIf(process.platform === "win32")(
       expect(calls[0]).toMatchObject({
         cwd: first,
         input,
-        wrapper: join(first, ".claude/hooks/oma-hook.sh"),
         args: [
           "hook",
           "run",
@@ -272,7 +272,6 @@ describe.skipIf(process.platform === "win32")(
         expect.objectContaining({
           cwd: project,
           input,
-          wrapper: join(project, ".claude/hooks/oma-hook.sh"),
           args: ["hook", "run", "--vendor", "claude", "--event", "Stop"],
         }),
       ]);

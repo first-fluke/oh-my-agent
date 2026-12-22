@@ -95,13 +95,13 @@ Pi 也支持 Git 和 npm 来源。仓库已经在根目录 `package.json` 中声
 
 ## OpenCode 与 Kilo Code 插件包 {#opencode-and-kilo-code-plugin-package}
 
-`oma link` 会按项目安装 opencode 系列的钩子桥接：`.opencode/plugins/oma/oma.ts`（Kilo 为 `.kilo/plugins/oma/`），外加它启动的处理器条目，并在 `opencode.json` / `kilo.json` 的 `plugin` 下注册。同一座桥接也会生成为 npm 插件包，这样项目（或全局配置）不必按项目安装就能加载它：
+`oma link` 会按项目安装 opencode 系列的钩子桥接：`.opencode/plugins/oma/oma.ts`（Kilo 为 `.kilo/plugins/oma/`），并在 `opencode.json` / `kilo.json` 的 `plugin` 下注册。同一座桥接也会生成为 npm 插件包，这样项目（或全局配置）不必按项目安装就能加载它：
 
 ```bash
 oma emit --target opencode-package
 ```
 
-默认输出是 `opencode-package/`（唯一仍会提交的生成包，因此克隆后可以把它当作目录插件加载）；`--output-dir <base>` 会把它写到 `<base>/opencode-package/` 下。这个包（`oh-my-agent-opencode`）包含未改动的 SSOT 桥接（`oma.ts`）、包入口（`index.ts`，即 `main` / `exports`）、每个独立钩子脚本对应的一条生成处理器入口（每条运行 `oma hook script --vendor opencode --script <name>`）、`filter-test-output.sh` 和一份 README。它没有依赖；`oma` CLI 必须在 PATH 上，并且必须安装 `bun`。两者缺一时，每个钩子都会失败时放行。
+默认输出是 `opencode-package/`（唯一仍会提交的生成包，因此克隆后可以把它当作目录插件加载）；`--output-dir <base>` 会把它写到 `<base>/opencode-package/` 下。这个包（`oh-my-agent-opencode`）包含未改动的 SSOT 桥接（`oma.ts`）、包入口（`index.ts`，即 `main` / `exports`）、`filter-test-output.sh` 和一份 README。它没有依赖；`oma` CLI 必须在 PATH 上。缺少它时，每个钩子都会失败时放行。
 
 两个宿主通过不同契约加载包插件，而入口用同一个默认导出来同时满足两者：OpenCode 2.x 读取 `{ id, setup(ctx) }`，`setup` 注册 `ctx.session.hook("prompt" | "context" | "experimental.idle")` 和 `ctx.tool.hook("execute.before")`，并分别适配到桥接的 `chat.message`、`experimental.chat.system.transform`、`session.idle` 和 `tool.execute.before` 处理器；Kilo Code 和 OpenCode 1.18.29+ 需要带 `server()` 的对象，这个对象就是桥接本身。处理器逻辑没有复制一份。
 

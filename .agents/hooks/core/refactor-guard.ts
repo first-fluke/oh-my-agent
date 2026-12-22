@@ -1,40 +1,24 @@
-// Refactor guard — force a refactor pass when a turn leaves an edited code
-// file over the line budget (default 500). Two-phase design:
+// Refactor guard — force a refactor pass when a turn ends while a changed code
+// file is over the line budget (default 500).
 //
-//   post_tool (PostToolUse) — SILENT RECORDER. After Edit/Write/etc. lands,
-//     the touched file path is appended to the session's state marker. Never
-//     blocks: mid-turn the agent may legitimately grow a file it is about to
-//     split, and interrupting every edit would also fight the very
-//     refactor-engineer subagent this guard dispatches (subagent tool calls
-//     fire the same hooks under the same session id).
-//   stop (Stop) — ENFORCER. When the turn tries to end, recorded files are
-//     re-counted; any still over budget blocks the stop with an instruction
-//     to dispatch the `refactor-engineer` subagent. The block reason re-enters
-//     the loop, so the turn cannot end until the file is split (bounded by
-//     MAX_STOP_BLOCKS per file to guarantee termination).
+// On stop, the code files git reports as changed (staged, unstaged, or
+// untracked) are counted. A file over budget blocks the stop with an
+// instruction to dispatch the `refactor-engineer` subagent, at most
+// MAX_STOP_BLOCKS times per file and session, so a turn can always end. Files
+// already committed, and projects without git, are not checked.
 //
-// Works with every hook vendor: Claude Code, Codex CLI, Qwen Code,
-// Command Code, Kimi Code, Cursor (afterFileEdit), Grok CLI, Antigravity,
-// Kiro. The recorder needs only the post-tool event to FIRE with tool info
-// on stdin — its output may be ignored (kimi: fire-and-forget per source;
-// agy: audit-only `{}` contract). Enforcement needs a Stop block channel:
-// claude/codex/qwen/commandcode/kimi block via decision keys, cursor via
-// followup_message, grok via {decision:"block"} (verified from the grok
-// binary's embedded docs — Stop/SubagentStop CAN block), agy via
-// {decision:"continue"}. kiro's Stop output is not processed by the host,
-// so there the enforcer direct-dispatches `oma agent spawn
-// refactor-engineer` (detached) instead of relying on the block reason.
+// Enforcement needs a host whose Stop hook can block. kiro ignores Stop output,
+// so there the guard starts `oma agent spawn refactor-engineer` itself.
 //
-// OFF by default (opt-in). The guard only fires when the project enables it:
+// OFF by default (opt-in):
 //     # .agents/oma-config.yaml
 //     refactor_guard:
 //       enabled: true      # default false — forced refactor is opt-in
 //       max_lines: 500     # line budget (default 500)
-// Defaults apply when the file or keys are absent.
 
-import { spawn } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { isAbsolute, join, relative, resolve } from "node:path";
+import { execFileSync, spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { toPosixPath } from "./fs-utils.ts";
 import { atomicWriteJson } from "./state-core.ts";
 import type {
@@ -61,34 +45,6 @@ export const MAX_STOP_BLOCKS = 2;
 const DIRECT_DISPATCH_VENDORS = new Set<string>(["kiro"]);
 
 const STATE_RELDIR = join(".agents", "state", "refactor-guard");
-
-/**
- * File-editing tool names across vendor dialects, lowercase (matched
- * case-insensitively — Command Code reports canonical display names like
- * WRITE/EDIT). codex reports `apply_patch`, whose paths come from the patch
- * body instead of a file_path input (see extractPatchPaths).
- */
-const EDIT_TOOLS = new Set([
-  "edit", // claude, codex alias, commandcode
-  "write", // claude, codex alias, commandcode
-  "notebookedit", // claude
-  "multiedit", // claude (legacy builds)
-  "write_file", // qwen, grok
-  "replace", // qwen
-  "edit_file", // generic, grok
-  "apply_patch", // codex, grok (codex patch format)
-  "writefile", // kimi (WriteFile)
-  "strreplacefile", // kimi (StrReplaceFile)
-  "write_to_file", // antigravity (args.TargetFile)
-  "replace_file_content", // antigravity (args.TargetFile)
-  "notebook_edit", // antigravity
-  "hashline_edit", // grok (args.path)
-  "create_file", // grok
-  "str_replace", // grok
-  "search_replace", // grok standard toolset (Edit/Write alias target)
-  "fs_write", // kiro
-  "fs_append", // kiro V3
-]);
 
 /** Extensions the guard treats as refactorable source code. */
 const CODE_EXTENSIONS = new Set([
@@ -188,14 +144,27 @@ export function countLines(content: string): number {
   return parts[parts.length - 1] === "" ? parts.length - 1 : parts.length;
 }
 
-// --- Session state (touched files + per-file stop-block counts) ---
+// --- Changed files ---
 
-interface GuardState {
-  /** Project-relative POSIX paths of code files edited this session. */
-  touched: Record<string, { lines: number; ts: string }>;
-  /** Stop blocks already emitted per file (capped at MAX_STOP_BLOCKS). */
-  stopBlocks: Record<string, number>;
+/** Project-relative POSIX paths git reports as staged, modified or untracked. */
+function changedFiles(projectDir: string): string[] {
+  const paths = [
+    ["diff", "--cached", "--name-only", "--relative", "-z"],
+    ["ls-files", "-m", "-o", "--exclude-standard", "-z"],
+  ].flatMap((args) =>
+    execFileSync("git", args, {
+      cwd: projectDir,
+      encoding: "utf8",
+      timeout: 5_000,
+      maxBuffer: 16 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+      windowsHide: true,
+    }).split("\0"),
+  );
+  return [...new Set(paths)].filter(isRefactorableFile).sort();
 }
+
+// --- Stop blocks emitted per file, by session ---
 
 function statePath(projectDir: string, sid: string): string {
   // sid comes from the vendor payload; sanitize for filesystem use.
@@ -203,203 +172,59 @@ function statePath(projectDir: string, sid: string): string {
   return join(projectDir, STATE_RELDIR, `${safeSid}.json`);
 }
 
-function readState(projectDir: string, sid: string): GuardState {
-  const path = statePath(projectDir, sid);
-  if (!existsSync(path)) return { touched: {}, stopBlocks: {} };
+function readStopBlocks(path: string): Record<string, number> {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf-8")) as GuardState;
-    return {
-      touched: parsed.touched ?? {},
-      stopBlocks: parsed.stopBlocks ?? {},
-    };
+    return JSON.parse(readFileSync(path, "utf-8")).stopBlocks ?? {};
   } catch {
-    return { touched: {}, stopBlocks: {} };
+    return {};
   }
-}
-
-// --- Tool input parsing ---
-
-/**
- * Resolve edited file paths from the tool input across vendor dialects.
- * Most tools carry a single path field; codex's `apply_patch` embeds paths
- * in the patch body (`*** Add File:` / `*** Update File:` markers).
- */
-export function resolveEditedPaths(
-  toolName: string,
-  toolInput: Record<string, unknown>,
-): string[] {
-  if (toolName.toLowerCase() === "apply_patch") {
-    for (const value of Object.values(toolInput)) {
-      if (typeof value !== "string" || !value.includes("*** ")) continue;
-      const paths = extractPatchPaths(value);
-      if (paths.length > 0) return paths;
-    }
-    return [];
-  }
-  const cand =
-    toolInput.file_path ??
-    toolInput.filePath ??
-    toolInput.notebook_path ??
-    toolInput.path ??
-    // antigravity tool args use PascalCase (`write_file` / `edit_file` carry
-    // `Path`; Cortex `write_to_file` / `replace_file_content` carry `TargetFile`).
-    toolInput.Path ??
-    toolInput.TargetFile;
-  return typeof cand === "string" && cand.length > 0 ? [cand] : [];
-}
-
-/** Extract Add/Update file paths from an apply_patch body (deletes ignored). */
-export function extractPatchPaths(patch: string): string[] {
-  const paths: string[] = [];
-  for (const line of patch.split(/\r?\n/)) {
-    const m = line.match(/^\*{3} (?:Add|Update) File: (.+)$/);
-    if (m?.[1]) paths.push(m[1].trim());
-  }
-  return paths;
 }
 
 // ── Pure handler (canonical ABI) ─────────────────────────────
 
-/**
- * post_tool → record touched code files (always returns null).
- * stop      → block the stop while a recorded file is over budget
- *             (null once everything fits or MAX_STOP_BLOCKS is exhausted).
- */
+/** Blocks the stop while a changed file is over budget. */
 export async function run(
   input: HookInput,
   ctx: HandlerCtx,
 ): Promise<HandlerResult | null> {
-  if (input.kind === "post_tool") return recordTouched(input, ctx);
-  if (input.kind === "stop") return enforceOnStop(input, ctx);
-  return null;
-}
-
-function recordTouched(
-  input: HookInput & { kind: "post_tool" },
-  ctx: HandlerCtx,
-): null {
-  const { toolName, toolInput } = input;
-  // Config and state live at the resolved project root; a relative tool path
-  // is relative to the session's working directory (the payload cwd).
+  if (input.kind !== "stop") return null;
   const projectDir = ctx.cwd || input.cwd;
-  if (!projectDir) return null;
-  const sessionCwd = input.cwd || projectDir;
-  if (!EDIT_TOOLS.has(toolName.toLowerCase())) return null;
-
-  // Opt-in gate — with the default (disabled) config nothing below runs.
   const config = loadGuardConfig(ctx.config);
-  if (!config.enabled) return null;
+  if (!projectDir || !config.enabled) return null;
 
   const sid = ctx.sid ?? "unknown";
-  let state: GuardState | null = null;
-  for (const rawPath of resolveEditedPaths(toolName, toolInput)) {
-    const absPath = isAbsolute(rawPath)
-      ? rawPath
-      : resolve(sessionCwd, rawPath);
-    const relPath = toPosixPath(relative(projectDir, absPath));
-    if (!isRefactorableFile(relPath)) continue;
-    if (!existsSync(absPath)) continue;
-
-    let lineCount: number;
-    try {
-      lineCount = countLines(readFileSync(absPath, "utf-8"));
-    } catch {
-      continue;
-    }
-    state ??= readState(projectDir, sid);
-    state.touched[relPath] = { lines: lineCount, ts: new Date().toISOString() };
-  }
-  if (state) {
-    try {
-      atomicWriteJson(statePath(projectDir, sid), state);
-    } catch {
-      // Recorder is best-effort; never fail the tool result.
-    }
-  }
-  return null;
-}
-
-function enforceOnStop(
-  input: HookInput & { kind: "stop" },
-  ctx: HandlerCtx,
-): HandlerResult | null {
-  const projectDir = ctx.cwd || input.cwd;
-  if (!projectDir) return null;
-
-  const config = loadGuardConfig(ctx.config);
-  if (!config.enabled) return null;
-
-  const sid = ctx.sid ?? "unknown";
-  const state = readState(projectDir, sid);
-  // Cursor's documented stop payload carries no session id while its
-  // afterFileEdit payload may — merge the "unknown" bucket so a recorder/
-  // enforcer sid mismatch cannot silently skip enforcement. The merge is
-  // PER FILE and only for files the sid bucket does not know: pulling
-  // unknown's stop-block counts wholesale would let one session's exhausted
-  // budget suppress enforcement for every later session in the project.
-  const overflow = sid !== "unknown" ? readState(projectDir, "unknown") : null;
-  const overflowFiles = new Set<string>();
-  if (overflow) {
-    for (const [k, v] of Object.entries(overflow.touched)) {
-      if (k in state.touched) continue;
-      state.touched[k] = v;
-      state.stopBlocks[k] = overflow.stopBlocks[k] ?? 0;
-      overflowFiles.add(k);
-    }
-  }
-  const touched = Object.keys(state.touched);
-  if (touched.length === 0) return null;
-
+  const path = statePath(projectDir, sid);
+  const stopBlocks = readStopBlocks(path);
   const offenders: Array<{ relPath: string; lines: number }> = [];
-  for (const relPath of touched) {
-    const absPath = join(projectDir, relPath);
-    if (!existsSync(absPath)) continue;
-    let lineCount: number;
-    try {
-      lineCount = countLines(readFileSync(absPath, "utf-8"));
-    } catch {
-      continue;
-    }
-    // Re-count at stop time — the recorder's snapshot may be stale (the file
-    // may have been split back under budget later in the turn).
-    state.touched[relPath] = { lines: lineCount, ts: new Date().toISOString() };
-    if (lineCount <= config.maxLines) continue;
-    if ((state.stopBlocks[relPath] ?? 0) >= MAX_STOP_BLOCKS) continue;
-    offenders.push({ relPath, lines: lineCount });
-  }
-
-  if (offenders.length > 0) {
-    for (const { relPath } of offenders) {
-      state.stopBlocks[relPath] = (state.stopBlocks[relPath] ?? 0) + 1;
-    }
-    // Non-blocking-stop vendors: the returned block below is ignored by the
-    // host, so force the refactor out-of-band. Only on each file's FIRST
-    // block (count just became 1) to avoid duplicate spawns.
-    if (DIRECT_DISPATCH_VENDORS.has(ctx.vendor)) {
-      const firstTimers = offenders.filter(
-        (o) => state.stopBlocks[o.relPath] === 1,
-      );
-      if (firstTimers.length > 0) {
-        spawnRefactorAgent(projectDir, sid, firstTimers, config.maxLines);
-      }
-    }
-  }
   try {
-    atomicWriteJson(statePath(projectDir, sid), state);
-    // Reflect updated counts for unknown-origin files back into the unknown
-    // bucket so a later id-less stop keeps a consistent (bounded) count.
-    if (overflow && overflowFiles.size > 0) {
-      for (const k of overflowFiles) {
-        const touchedEntry = state.touched[k];
-        if (touchedEntry) overflow.touched[k] = touchedEntry;
-        overflow.stopBlocks[k] = state.stopBlocks[k] ?? 0;
+    for (const relPath of changedFiles(projectDir)) {
+      if ((stopBlocks[relPath] ?? 0) >= MAX_STOP_BLOCKS) continue;
+      let lines: number;
+      try {
+        lines = countLines(readFileSync(join(projectDir, relPath), "utf-8"));
+      } catch {
+        continue; // deleted
       }
-      atomicWriteJson(statePath(projectDir, "unknown"), overflow);
+      if (lines > config.maxLines) offenders.push({ relPath, lines });
     }
   } catch {
-    // State write failure must not swallow the block itself.
+    return null; // not a git repository
   }
   if (offenders.length === 0) return null;
+
+  const firstTimers = offenders.filter((o) => !stopBlocks[o.relPath]);
+  for (const { relPath } of offenders) {
+    stopBlocks[relPath] = (stopBlocks[relPath] ?? 0) + 1;
+  }
+  try {
+    atomicWriteJson(path, { stopBlocks });
+  } catch {
+    // Without the count the guard could block forever.
+    return null;
+  }
+  if (DIRECT_DISPATCH_VENDORS.has(ctx.vendor) && firstTimers.length > 0) {
+    spawnRefactorAgent(projectDir, sid, firstTimers, config.maxLines);
+  }
 
   const fileList = offenders
     .map((o) => `${o.relPath} (${o.lines} lines)`)
@@ -407,7 +232,7 @@ function enforceOnStop(
   return {
     type: "block",
     reason:
-      `[oma refactor-guard] Edited file(s) exceed the ${config.maxLines}-line ` +
+      `[oma refactor-guard] Changed file(s) exceed the ${config.maxLines}-line ` +
       `budget: ${fileList}. Before ending this turn, dispatch the ` +
       `\`refactor-engineer\` subagent to split each file into smaller, ` +
       `cohesive modules (native Agent tool when the runtime supports it, ` +

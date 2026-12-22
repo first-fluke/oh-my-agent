@@ -6,6 +6,7 @@ import {
   detectCompatHost,
   hostHasOmaHooks,
   shouldYieldToHostRegistration,
+  shouldYieldToProject,
 } from "./foreign-host.js";
 
 let project: string;
@@ -181,5 +182,25 @@ describe("shouldYieldToHostRegistration", () => {
         home,
       }),
     ).toBe(false);
+  });
+});
+
+describe("shouldYieldToProject", () => {
+  const GLOBAL = { OMA_HOOK_GLOBAL: "1" };
+  const claudeHooks = `{"hooks":{"Stop":[{"hooks":[{"command":".claude/hooks/oma-hook.sh --vendor 'claude'"}]}]}}`;
+
+  it("lets a global hook yield to the project's own registration", () => {
+    expect(shouldYieldToProject("claude", project, GLOBAL, home)).toBe(false);
+    write(project, ".claude/settings.json", claudeHooks);
+    expect(shouldYieldToProject("claude", project, GLOBAL, home)).toBe(true);
+    expect(shouldYieldToProject("codex", project, GLOBAL, home)).toBe(false);
+  });
+
+  it("never drops a project hook, or the global one in the home directory", () => {
+    write(project, ".claude/settings.json", claudeHooks);
+    expect(shouldYieldToProject("claude", project, {}, home)).toBe(false);
+    expect(shouldYieldToProject("claude", project, GLOBAL, project)).toBe(
+      false,
+    );
   });
 });

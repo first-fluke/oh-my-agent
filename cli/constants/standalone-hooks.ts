@@ -22,7 +22,7 @@ export const STANDALONE_HOOK_SCRIPTS = {
   "scm-guard.ts": ["pre_tool"],
   "code-intelligence-guard.ts": ["pre_tool"],
   "test-filter.ts": ["pre_tool"],
-  "refactor-guard.ts": ["post_tool", "stop"],
+  "refactor-guard.ts": ["stop"],
   "skill-route.ts": ["post_tool"],
   "persistent-mode.ts": ["stop"],
 } as const;

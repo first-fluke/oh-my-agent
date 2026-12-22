@@ -1,6 +1,4 @@
 import { join } from "node:path";
-import { STANDALONE_HOOK_SCRIPTS } from "../../constants/standalone-hooks.js";
-import { standaloneHookSources } from "../hooks-composer/standalone-wrapper.js";
 import {
   OPENCODE_BRIDGE_SOURCE,
   OPENCODE_PACKAGE_ENTRY_SOURCE,
@@ -36,15 +34,11 @@ const FILTER_SCRIPT = "filter-test-output.sh";
  *  - `oma.ts`: the unchanged SSOT bridge (`.agents/hooks/variants/opencode/`),
  *    so `plugin: ["oh-my-agent-opencode"]` resolves without a per-project
  *    `.opencode/plugins/oma/` copy.
- *  - one generated handler entry per `STANDALONE_HOOK_SCRIPTS` script, the
- *    same `standaloneHookSources` output the per-project install writes; each
- *    dispatches `oma hook script --vendor opencode --script <name>` and
- *    fails open when the oma CLI is not on PATH.
  *  - `filter-test-output.sh`, which `test-filter.ts` references by the
  *    `OMA_HOOK_BRIDGE_DIR` the bridge exports when spawning.
  *
- * opencode and Kilo dispatch with the shared `opencode` identity: both resolve
- * to the Claude output dialect in `runStandaloneHookScript`, so one package
+ * Both hosts run events as `opencode`, which `runBridgeHook` maps to the Claude
+ * payload shape, so one package
  * serves both hosts. This emits only; publishing is a release step.
  */
 export function emitOpencodePackage(repoRoot: string, outDir: string) {
@@ -61,8 +55,6 @@ export function emitOpencodePackage(repoRoot: string, outDir: string) {
 
   copy(OPENCODE_PACKAGE_ENTRY_SOURCE, PACKAGE_ENTRY);
   copy(OPENCODE_BRIDGE_SOURCE, BRIDGE);
-  for (const [script, source] of standaloneHookSources("opencode"))
-    write(script, source);
   copy(join(".agents", "hooks", "core", FILTER_SCRIPT), FILTER_SCRIPT);
   write("README.md", readme());
 
@@ -82,13 +74,7 @@ export function emitOpencodePackage(repoRoot: string, outDir: string) {
     ],
     main: `./${PACKAGE_ENTRY}`,
     exports: { ".": `./${PACKAGE_ENTRY}` },
-    files: [
-      PACKAGE_ENTRY,
-      BRIDGE,
-      ...Object.keys(STANDALONE_HOOK_SCRIPTS),
-      FILTER_SCRIPT,
-      "README.md",
-    ],
+    files: [PACKAGE_ENTRY, BRIDGE, FILTER_SCRIPT, "README.md"],
   });
 
   return { outDir, manifestPath, files };

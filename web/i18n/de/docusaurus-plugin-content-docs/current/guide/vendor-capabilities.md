@@ -95,13 +95,13 @@ Dieses Format wurde am 2026-11-05 gegen die Dokumentation und den Paket-Resolver
 
 ## Plugin-Paket für OpenCode und Kilo Code {#opencode-and-kilo-code-plugin-package}
 
-`oma link` installiert die Hook-Bridge der opencode-Familie pro Projekt: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` für Kilo) plus die Handler-Einträge, die sie startet, registriert unter `plugin` in `opencode.json` / `kilo.json`. Dieselbe Bridge wird auch als npm-Plugin-Paket erzeugt, damit ein Projekt (oder eine globale Konfiguration) sie ohne Installation pro Projekt laden kann:
+`oma link` installiert die Hook-Bridge der opencode-Familie pro Projekt: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` für Kilo), registriert unter `plugin` in `opencode.json` / `kilo.json`. Dieselbe Bridge wird auch als npm-Plugin-Paket erzeugt, damit ein Projekt (oder eine globale Konfiguration) sie ohne Installation pro Projekt laden kann:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-Die Standardausgabe ist `opencode-package/` (das einzige erzeugte Paket, das committet bleibt, damit ein Klon es als Verzeichnis-Plugin laden kann); `--output-dir <base>` schreibt es unter `<base>/opencode-package/`. Das Paket (`oh-my-agent-opencode`) enthält die unveränderte SSOT-Bridge (`oma.ts`), einen Paketeinstieg (`index.ts`, die `main`/`exports`), einen erzeugten Handler-Einstieg pro eigenständigem Hook-Skript (jedes führt `oma hook script --vendor opencode --script <name>` aus), `filter-test-output.sh` und eine README. Es hat keine Abhängigkeiten; die `oma`-CLI muss im PATH liegen und `bun` muss installiert sein, und jeder Hook fällt offen aus, wenn eines von beiden fehlt.
+Die Standardausgabe ist `opencode-package/` (das einzige erzeugte Paket, das committet bleibt, damit ein Klon es als Verzeichnis-Plugin laden kann); `--output-dir <base>` schreibt es unter `<base>/opencode-package/`. Das Paket (`oh-my-agent-opencode`) enthält die unveränderte SSOT-Bridge (`oma.ts`), einen Paketeinstieg (`index.ts`, die `main`/`exports`), `filter-test-output.sh` und eine README. Es hat keine Abhängigkeiten; die `oma`-CLI muss im PATH liegen, und jeder Hook fällt offen aus, wenn sie fehlt.
 
 Die beiden Hosts laden Paket-Plugins über verschiedene Verträge, und der Einstieg bedient beide aus einem Default-Export: OpenCode 2.x liest `{ id, setup(ctx) }`, und `setup` registriert `ctx.session.hook("prompt" | "context" | "experimental.idle")` sowie `ctx.tool.hook("execute.before")`, jeweils auf die Handler `chat.message`, `experimental.chat.system.transform`, `session.idle` und `tool.execute.before` der Bridge abgebildet; Kilo Code und OpenCode 1.18.29+ verlangen ein Objekt mit `server()`, und das ist die Bridge selbst. Die Handler-Logik wird nicht dupliziert.
 

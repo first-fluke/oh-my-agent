@@ -47,12 +47,6 @@ vi.mock("../../utils/safe-write.js", async () => {
 
 const mockSourceDir = "/tmp/source";
 const mockTargetDir = "/tmp/target";
-const coreEntries = () =>
-  ["hud.ts", "filter-test-output.sh"].map((name) => ({
-    name,
-    isFile: () => true,
-    isDirectory: () => false,
-  }));
 
 /** Install the variant that the mocked readFileSync serves for `vendor`. */
 function install(vendor: string): void {
@@ -86,7 +80,7 @@ describe("installHooksFromVariant", () => {
       childProcess.execFileSync as unknown as ReturnType<typeof vi.fn>
     ).mockReturnValue("/opt/homebrew/bin/bun\n");
     (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string) => (n(p).endsWith("hooks/core") ? coreEntries() : []),
+      () => [],
     );
     (fs.lstatSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
       (p: string) => {
@@ -99,61 +93,6 @@ describe("installHooksFromVariant", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
-  });
-
-  it("should copy only the variant's runtime-required scripts to vendor hookDir", () => {
-    // Use a minimal inline variant to avoid real file reads.
-    // test-filter.ts requires filter-test-output.sh at runtime; statusLine
-    // requires hud.ts. The handler .ts itself runs in-process via `oma hook`
-    // and must NOT be materialized.
-    (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      JSON.stringify({
-        vendor: "claude",
-        hookDir: ".claude/hooks",
-        settingsFile: ".claude/settings.json",
-        projectDirEnv: "CLAUDE_PROJECT_DIR",
-        runtime: "bun",
-        events: {
-          UserPromptSubmit: {
-            hook: "keyword-detector.ts",
-            timeout: 5,
-          },
-          PreToolUse: {
-            hook: "test-filter.ts",
-            matcher: "Bash",
-            timeout: 5,
-          },
-        },
-        statusLine: { hook: "hud.ts" },
-      }),
-    );
-
-    install("claude");
-
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".agents", "hooks", "core", "hud.ts"),
-      join(mockTargetDir, ".claude", "hooks", "oma", "hud.ts"),
-      { force: true, dereference: true },
-    );
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".agents", "hooks", "core", "filter-test-output.sh"),
-      join(mockTargetDir, ".claude", "hooks", "oma", "filter-test-output.sh"),
-      { force: true, dereference: true },
-    );
-
-    // No full-directory dump and no in-process handler copies.
-    const copiedSources = (
-      fs.cpSync as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls.map((c: string[]) => n(c[0] ?? ""));
-    expect(copiedSources).not.toContainEqual(
-      n(join(mockSourceDir, ".agents", "hooks", "core")),
-    );
-    expect(copiedSources).not.toContainEqual(
-      n(join(mockSourceDir, ".agents", "hooks", "core", "keyword-detector.ts")),
-    );
-    expect(copiedSources).not.toContainEqual(
-      n(join(mockSourceDir, ".agents", "hooks", "core", "test-filter.ts")),
-    );
   });
 
   it("should include statusLine for Claude variant", () => {
@@ -409,17 +348,12 @@ describe("installHooksFromVariant", () => {
     expect(wrapperWrite).toBeTruthy();
 
     const wrapperContent = wrapperWrite?.[1] as string;
-    // No shell time-window lock: dedup happens in `oma hook run`.
-    expect(wrapperContent).not.toContain("__oma_dedup_lock");
     // oma binary resolution: recorded install path first, then PATH lookup.
     expect(wrapperContent).toContain("command -v oma");
     // Always fail-open: force exit 0 even if oma errors / lacks the hook command.
     expect(wrapperContent).toContain("exit 0");
-    // Delegates to oma hook with verbatim args and its own path, swallowing a
-    // non-zero exit.
-    expect(wrapperContent).toContain(
-      'OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true',
-    );
+    // Delegates to oma hook with verbatim args, swallowing a non-zero exit.
+    expect(wrapperContent).toContain('"$__oma_bin" hook run "$@" || true');
 
     // hook-output.ts patching is intentionally NOT performed (vendor is --vendor arg now).
     const hookOutputWrite = (
@@ -543,156 +477,6 @@ describe("installHooksFromVariant", () => {
     expect(beforeSubmitCmd).toContain(".cursor/hooks/oma-hook.sh");
     expect(beforeSubmitCmd).toContain("--vendor 'cursor'");
     expect(beforeSubmitCmd).toContain("--event 'beforeSubmitPrompt'");
-  });
-
-  it("preserves shared hook files while copying managed scripts into the namespace", () => {
-    (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      JSON.stringify({
-        vendor: "claude",
-        hookDir: ".claude/hooks",
-        settingsFile: ".claude/settings.json",
-        projectDirEnv: "CLAUDE_PROJECT_DIR",
-        runtime: "bun",
-        events: {
-          UserPromptSubmit: {
-            hook: "keyword-detector.ts",
-            timeout: 5,
-          },
-        },
-        statusLine: { hook: "hud.ts" },
-      }),
-    );
-
-    // Simulate existing files/symlinks in destination hooks directory
-    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string, opts?: { withFileTypes?: boolean }) => {
-        if (n(p).endsWith("hooks/core")) return coreEntries();
-        if (
-          typeof p === "string" &&
-          n(p).includes(".claude/hooks") &&
-          opts?.withFileTypes
-        ) {
-          return [
-            {
-              name: "keyword-detector.ts",
-              isFile: () => true,
-              isDirectory: () => false,
-            },
-            { name: "hud.ts", isFile: () => true, isDirectory: () => false },
-          ];
-        }
-        return [];
-      },
-    );
-
-    // Simulate existing file/symlink at destination (triggers ENOENT without fix)
-    (fs.lstatSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string) => {
-        if (n(p).includes("hooks/core/"))
-          return { isFile: () => true, isDirectory: () => false };
-        if (
-          typeof p === "string" &&
-          (n(p).endsWith("keyword-detector.ts") || n(p).endsWith("hud.ts")) &&
-          n(p).includes(".claude/hooks")
-        ) {
-          return { isDirectory: () => false };
-        }
-        throw new Error("ENOENT");
-      },
-    );
-
-    install("claude");
-
-    // Shared files are retained; new registrations use the OMA namespace.
-    const unlinkCalls = (
-      fs.unlinkSync as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls.map((c: string[]) => c[0]);
-
-    expect(unlinkCalls).not.toContainEqual(
-      join(mockTargetDir, ".claude", "hooks", "keyword-detector.ts"),
-    );
-    expect(unlinkCalls).not.toContainEqual(
-      join(mockTargetDir, ".claude", "hooks", "hud.ts"),
-    );
-
-    // The required script (statusLine hud.ts) is recopied after cleanup.
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".agents", "hooks", "core", "hud.ts"),
-      join(mockTargetDir, ".claude", "hooks", "oma", "hud.ts"),
-      { force: true, dereference: true },
-    );
-  });
-
-  it("preserves unknown broken links outside the OMA namespace", () => {
-    (fs.readFileSync as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
-      JSON.stringify({
-        vendor: "claude",
-        hookDir: ".claude/hooks",
-        settingsFile: ".claude/settings.json",
-        projectDirEnv: "CLAUDE_PROJECT_DIR",
-        runtime: "bun",
-        events: {
-          Stop: { hook: "persistent-mode.ts", timeout: 5 },
-        },
-        statusLine: { hook: "hud.ts" },
-      }),
-    );
-
-    // Simulate broken symlinks in destination (from deleted temp dir)
-    (fs.readdirSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string, opts?: { withFileTypes?: boolean }) => {
-        if (n(p).endsWith("hooks/core")) return coreEntries();
-        if (
-          typeof p === "string" &&
-          n(p).includes(".claude/hooks") &&
-          opts?.withFileTypes
-        ) {
-          return [
-            {
-              name: "persistent-mode.ts",
-              isFile: () => false,
-              isDirectory: () => false,
-              isSymbolicLink: () => true,
-            },
-          ];
-        }
-        return [];
-      },
-    );
-
-    // lstatSync sees broken symlink as non-directory
-    (fs.lstatSync as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      (p: string) => {
-        if (n(p).includes("hooks/core/"))
-          return { isFile: () => true, isDirectory: () => false };
-        if (
-          typeof p === "string" &&
-          n(p).endsWith("persistent-mode.ts") &&
-          n(p).includes(".claude/hooks")
-        ) {
-          return { isDirectory: () => false, isSymbolicLink: () => true };
-        }
-        throw new Error("ENOENT");
-      },
-    );
-
-    install("claude");
-
-    // Broken links in the shared directory have no ownership evidence.
-    const unlinkCalls = (
-      fs.unlinkSync as unknown as ReturnType<typeof vi.fn>
-    ).mock.calls.map((c: string[]) => c[0]);
-    expect(unlinkCalls).not.toContainEqual(
-      join(mockTargetDir, ".claude", "hooks", "persistent-mode.ts"),
-    );
-
-    // cpSync should use dereference: true to always copy real files —
-    // per-file for the variant's required scripts (statusLine hud.ts here).
-    expect(fs.cpSync).toHaveBeenCalledWith(
-      join(mockSourceDir, ".agents", "hooks", "core", "hud.ts"),
-      join(mockTargetDir, ".claude", "hooks", "oma", "hud.ts"),
-      { force: true, dereference: true },
-    );
   });
 });
 

@@ -11,7 +11,7 @@ function variant(vendor: string): HookVariant {
     runtime: "bun",
     events: {
       PreToolUse: [{ hook: "scm-guard.ts", matcher: "Bash", timeout: 3 }],
-      PostToolUse: [{ hook: "refactor-guard.ts", matcher: "Edit", timeout: 5 }],
+      PostToolUse: [{ hook: "skill-route.ts", matcher: "Edit", timeout: 5 }],
     },
   };
 }

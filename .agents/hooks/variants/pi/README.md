@@ -3,13 +3,12 @@
 `pi` (Earendil's [pi-coding-agent](https://github.com/earendil-works/pi)) does
 **not** use the JSON hook-variant mechanism the other vendors share. Those
 vendors register hook commands in a settings file (`installHooksFromVariant`),
-and each hook runs as a `bun <script>` subprocess that reads stdin JSON and
-writes stdout JSON.
+which run `oma hook run`.
 
 pi instead **auto-loads in-process TypeScript extensions** and dispatches
 `pi.on(event, handler)`. So pi gets a bespoke install path,
-`installPiExtension`, which copies the core hook scripts plus `index.ts` (the
-bridge in this directory) into `.pi/extensions/oma/`.
+`installPiExtension`, which copies `index.ts` (the bridge in this directory)
+into `.pi/extensions/oma/`.
 
 ## Discovery
 
@@ -19,25 +18,24 @@ pi auto-discovers extensions from (official docs):
 - `.pi/extensions/*.ts` / `*/index.ts` (project-local)
 
 `oma` installs the bridge as a **directory extension**:
-`.pi/extensions/oma/index.ts`. The sibling `*.ts` files in that directory
-(`keyword-detector.ts`, `skill-injector.ts`, `test-filter.ts`, deps) are NOT
-auto-loaded — pi only treats `index.ts` as the entry point — they are spawned
-as subprocesses by the bridge.
+`.pi/extensions/oma/index.ts`. It passes each event to
+`oma hook run --vendor pi --event <event> --raw`, which runs the handlers and
+prints their merged result as JSON.
 
 ## Event mapping
 
 | oma concern | other vendors | pi event | bridge action |
 |---|---|---|---|
-| keyword-detector + skill-injector | `UserPromptSubmit` | `before_agent_start` | spawn both, append their `additionalContext` to `event.systemPrompt` |
-| test-filter | `PreToolUse` (Bash) | `tool_call` (bash) | spawn test-filter, rewrite `event.input.command` in place |
-| persistent-mode | `Stop` (block) | `agent_settled` | spawn persistent-mode; on a `block` decision, re-enter via `pi.sendUserMessage(reason)` |
+| keyword-detector + skill-injector | `UserPromptSubmit` | `before_agent_start` | append `additionalContext` to `event.systemPrompt` |
+| scm-guard + test-filter | `PreToolUse` (Bash) | `tool_call` (bash) | block the call, or rewrite `event.input.command` in place |
+| persistent-mode | `Stop` (block) | `agent_settled` | on a `block` result, re-enter via `pi.sendUserMessage(reason)` |
 | hud / status line | `statusLine` | `ctx.ui.setStatus` (RPC only) | not wired |
 
 ## Persistent workflows
 
 `agent_settled` fires once a run has **fully settled** — no automatic retry,
 compaction, or queued continuation remains. That is pi's analog of a Stop hook,
-so the bridge spawns `persistent-mode.ts` there and, if a persistent workflow
+so the bridge asks oma there and, if a persistent workflow
 (`ultrawork`, `work`, `oma-mode`) is still active, re-enters the loop by
 re-injecting the reinforcement text through `pi.sendUserMessage(reason)` (which
 **always triggers a fresh turn**).

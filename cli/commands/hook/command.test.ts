@@ -39,9 +39,9 @@ vi.mock("./dispatch.js", () => ({
   }),
 }));
 
-vi.mock("./dedup.js", () => ({ shouldDispatchHookDelivery: () => true }));
 vi.mock("./foreign-host.js", () => ({
   shouldYieldToHostRegistration: () => false,
+  shouldYieldToProject: () => false,
 }));
 
 let root: string;

@@ -254,7 +254,7 @@ flowchart TD
 - использование контекста с цветовой маркировкой (зелёный < 70%, жёлтый 70–85%, красный > 85%)
 - состояние активного рабочего процесса (если запущен постоянный рабочий процесс)
 
-HUD работает через `.claude/hooks/hud.ts`, используя возможность хуков `statusLine` в Claude Code.
+HUD работает через `.agents/hooks/core/hud.ts`, используя возможность хуков `statusLine` в Claude Code.
 
 ---
 
@@ -279,7 +279,7 @@ oh-my-agent не ограничен Claude Code. Вендоры с поддер�
 
 | Вендор | Доставка хуков | StatusLine |
 |--------|--------------|------------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts` (напрямую, без изменений) |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (напрямую, без изменений) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | путь `bun` через `ui.statusLine` |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
@@ -288,8 +288,8 @@ oh-my-agent не ограничен Claude Code. Вендоры с поддер�
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (TOML `[[hooks]]` только глобально в `~/.kimi-code/config.toml`) | — |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | — |
-| **OpenCode** | In-process bridge (`installOpencodePlugin`) — через `oma hook run` не маршрутизируется | — |
-| **pi** | In-process bridge (`installPiExtension`) — через `oma hook run` не маршрутизируется | — |
+| **OpenCode** | In-process bridge (`installOpencodePlugin`) → `oma hook run --raw` | — |
+| **pi** | In-process bridge (`installPiExtension`) → `oma hook run --raw` | — |
 
 Каталог `.agents/` остаётся источником истины. Установка связывает или проецирует его навыки, рабочие процессы, хуки и определения агентов с выбранными вендорами; возможности зависят от вендора. Нативные субагенты того же вендора и агенты между вендорами, запущенные через CLI, читают этот источник.
 

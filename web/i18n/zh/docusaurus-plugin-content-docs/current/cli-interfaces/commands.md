@@ -1074,9 +1074,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | 标志 | 必填 | 说明 |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | 是 | 供应商标识，取值为以下之一：`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro` 或 `qwen`。（`pi` 供应商在这里**无效**：它使用进程内的 `installPiExtension` 桥接，而不是 `oma hook run`。） |
+| `--vendor <v>` | 是 | 供应商标识，取值为以下之一：`antigravity`、`claude`、`codex`、`commandcode`、`cursor`、`grok`、`kimi`、`kiro` 或 `qwen`。 |
 | `--event <e>` | 是 | 在供应商设置中注册的原生钩子事件名称（例如 `UserPromptSubmit`、`PreToolUse`、`Stop`） |
 | `--matcher <m>` | 否 | 从钩子注册中转发的可选工具名称或匹配器（例如 `Bash`） |
+| `--raw` | 否 | 以 JSON 输出处理器结果，供进程内桥接使用；此时 `--vendor` 还接受 `pi`、`opencode` 和 `kilo` |
 
 **stdin / stdout 契约**：
 - **stdin**：供应商原生的 JSON 负载（与供应商传给钩子进程的对象相同）。
@@ -1119,8 +1120,7 @@ stdout 为空表示处理器链对此事件没有执行任何操作。供应商�
 
 **范围说明**：
 - `statusLine`/hud 条目不经过 `oma hook run` 路由（热路径显示仍直接走 `bun` 路径）。
-- pi 供应商使用进程内的 `installPiExtension` 桥接，而不是 `oma hook run`。
-- 项目安装与全局安装并存造成的重复投递，会在 `oma hook run` 内部被丢弃（由不同的 `oma-hook.sh` 包装脚本启动的相同负载）；不同的事件，包括并行的工具调用，始终会运行。
+- 当项目安装与全局安装注册了同一事件时，全局安装在 `oma hook run` 中不做任何事，由项目钩子处理。
 
 路由器实现参见 `cli/commands/hook/command.ts`，按供应商的兼容性矩阵参见 `cli/commands/hook/probe/`。
 
@@ -1963,8 +1963,6 @@ oma version
 | `MEMORIES_DIR` | 覆盖记忆目录路径 | `agent status` |
 | `OMA_BRIDGE_URL` | 让 `oma bridge` 连接到调用方自行管理的 Serena 端点，作用与 `url` 参数相同 | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | 调低由 `oma goal set --gate` 设置的 25 秒停止关卡预算 | 持久化模式的 Stop 钩子 |
-| `OMA_HOOK_DEDUP` | 设置为 `0` 可禁用 `oma hook run` 中的重复投递抑制。 | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | 覆盖用于抑制重复钩子投递的私有 claim 目录（默认：`$XDG_RUNTIME_DIR/oma-hook-dedup`，否则为 `<tmpdir>/oma-hook-dedup-<uid>`）。 | `hook run` |
 
 `oma skill eval` 没有用于覆盖其模式的环境变量；只有 `--live` 会让运行成为实时运行。
 

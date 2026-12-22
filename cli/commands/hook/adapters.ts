@@ -58,11 +58,6 @@ export function nativeEventToKind(
   if (nativeEvent === "SessionStart" || nativeEvent === "sessionStart") {
     return SESSION_START_HOSTS.has(vendor) ? "prompt" : null;
   }
-  // Cursor's file-edit event carries a documented top-level `file_path`; the
-  // tool_input of its generic postToolUse is tool-specific.
-  if (nativeEvent === "afterFileEdit") {
-    return vendor === "cursor" ? "post_tool" : null;
-  }
   return Object.hasOwn(EVENT_KINDS, nativeEvent)
     ? (EVENT_KINDS[nativeEvent] ?? null)
     : null;
@@ -220,16 +215,6 @@ export function normalizeInput(
     case "pre_tool":
       return { kind, ...resolveTool(vendor, payload), cwd };
     case "post_tool": {
-      if (nativeEvent === "afterFileEdit") {
-        const { file_path } = payload;
-        return {
-          kind,
-          toolName: "Edit",
-          toolInput:
-            typeof file_path === "string" && file_path ? { file_path } : {},
-          cwd,
-        };
-      }
       const toolResponse = (payload.tool_response ?? payload.toolResponse) as
         | Payload
         | undefined;

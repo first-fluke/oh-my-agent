@@ -1118,9 +1118,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flaga | Wymagane | Opis |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Tak | Tożsamość dostawcy. Jedna z wartości: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` lub `qwen`. (Dostawca `pi` jest tutaj **nieprawidłowy** — używa mostu `installPiExtension` w procesie zamiast `oma hook run`.) |
+| `--vendor <v>` | Tak | Tożsamość dostawcy. Jedna z wartości: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro` lub `qwen`. |
 | `--event <e>` | Tak | Natywna nazwa zdarzenia hooka zarejestrowana w ustawieniach dostawcy (np. `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | Nie | Opcjonalna nazwa narzędzia / matcher przekazany z rejestracji hooka (np. `Bash`) |
+| `--raw` | Nie | Wypisuje wynik handlerów jako JSON. Używają tego mostki w procesie; `--vendor` przyjmuje wtedy także `pi`, `opencode` i `kilo` |
 
 **Kontrakt stdin / stdout:**
 - **stdin**: natywny dla dostawcy ładunek JSON (ten sam obiekt, który dostawca przekazuje procesom hooka).
@@ -1163,8 +1164,7 @@ Pusty stdout oznacza, że łańcuch nie wykonał działania dla tego zdarzenia. 
 
 **Uwagi dotyczące zakresu:**
 - Wpisy `statusLine`/hud nie przechodzą przez `oma hook run` (wyświetlanie na szybkiej ścieżce pozostaje na bezpośredniej ścieżce `bun`).
-- Dostawca pi używa mostu `installPiExtension` w procesie, a nie `oma hook run`.
-- Zduplikowane dostarczenia z podwójnej instalacji (projektowej i globalnej) są odrzucane wewnątrz `oma hook run` (identyczny payload uruchomiony przez inny skrypt opakowujący `oma-hook.sh`); odrębne zdarzenia, w tym równoległe wywołania narzędzi, zawsze są wykonywane.
+- Gdy to samo zdarzenie rejestruje instalacja projektowa i globalna, globalna nic nie robi w `oma hook run`; obsługują je hooki projektu.
 
 Implementację routera znajdziesz w `cli/commands/hook/command.ts`, a macierz zgodności dostawców w `cli/commands/hook/probe/`.
 
@@ -2015,8 +2015,6 @@ Problemy z instalacją, dostawcami, hookami i harmonogramami opisuje przewodnik 
 | `MEMORIES_DIR` | Nadpisuje ścieżkę katalogu pamięci | `agent status` |
 | `OMA_BRIDGE_URL` | Łączy `oma bridge` z punktem końcowym Serena zarządzanym przez wywołującego, tak jak argument `url` | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Obniża 25-sekundowy budżet bramki zatrzymania ustawiany przez `oma goal set --gate` | hook Stop trybu trwałego |
-| `OMA_HOOK_DEDUP` | Ustaw `0`, aby wyłączyć tłumienie zduplikowanych dostarczeń w `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Nadpisuje prywatny katalog claim używany do tłumienia zduplikowanych dostarczeń hooków (domyślnie: `$XDG_RUNTIME_DIR/oma-hook-dedup`, w przeciwnym razie `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` nie ma zmiennej środowiskowej nadpisującej tryb; uruchomienie na żywo włącza wyłącznie `--live`.
 

@@ -11,7 +11,9 @@ import {
 import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { normalizedContentSha256 } from "../utils/hash.js";
+import { HOOK_VARIANTS } from "./hooks-composer/variants.js";
 import {
   generateOmaHookWrapper,
   type HookVariant,
@@ -19,7 +21,6 @@ import {
   isOmaManagedHookGroup,
   mergeHookGroups,
   mergeMatchers,
-  requiredVariantScripts,
 } from "./hooks-composer.js";
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -37,9 +38,10 @@ describe("oma-hook wrapper duplicate handling", () => {
     expect(wrapper.match(/\bexit 0\b/g)).toHaveLength(1);
   });
 
-  it("passes its own path so oma can tell a double registration from a repeat", () => {
-    expect(generateOmaHookWrapper()).toContain(
-      'OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true',
+  it("marks only a global install, so its hooks can yield to the project's", () => {
+    expect(generateOmaHookWrapper()).not.toContain("OMA_HOOK_GLOBAL");
+    expect(generateOmaHookWrapper("/home/u/.oma")).toContain(
+      "export OMA_HOOK_GLOBAL=1",
     );
   });
 
@@ -119,15 +121,13 @@ describe("Codex hook variant contract", () => {
       // carries featureFlags — the hooks install must not write config.toml.
       expect(existsSync(join(targetDir, ".codex", "config.toml"))).toBe(false);
 
-      // oma-hook.sh wrapper must be present with its identity export and oma resolution.
+      // oma-hook.sh wrapper must be present with its oma resolution.
       const wrapperPath = join(targetDir, ".codex", "hooks", "oma-hook.sh");
       expect(existsSync(wrapperPath)).toBe(true);
       const wrapperContent = readFileSync(wrapperPath, "utf-8");
       expect(wrapperContent).not.toContain("__oma_dedup_lock");
       expect(wrapperContent).toContain("command -v oma");
-      expect(wrapperContent).toContain(
-        'OMA_HOOK_WRAPPER="$0" "$__oma_bin" hook run "$@" || true',
-      );
+      expect(wrapperContent).toContain('"$__oma_bin" hook run "$@" || true');
       // Always fail-open: the wrapper must force exit 0 even if oma errors.
       expect(wrapperContent).toContain("exit 0");
     } finally {
@@ -412,11 +412,9 @@ describe("generateOmaHookWrapper machine independence", () => {
     const dir = mkdtempSync(join(tmpdir(), "oma-wrapper-run-"));
     try {
       const fakeOma = join(dir, "oma");
-      writeFileSync(
-        fakeOma,
-        '#!/usr/bin/env bash\necho "ran: $* via $OMA_HOOK_WRAPPER"\n',
-        { mode: 0o755 },
-      );
+      writeFileSync(fakeOma, '#!/usr/bin/env bash\necho "ran: $*"\n', {
+        mode: 0o755,
+      });
       const wrapperPath = join(dir, "oma-hook.sh");
       writeFileSync(wrapperPath, generateOmaHookWrapper(), { mode: 0o755 });
 
@@ -426,12 +424,10 @@ describe("generateOmaHookWrapper machine independence", () => {
           env: { ...process.env, PATH: "/usr/bin:/bin", ...env },
         });
 
-      // $OMA_BIN wins, and oma learns which wrapper launched it.
+      // $OMA_BIN wins.
       const found = run({ OMA_BIN: fakeOma });
       expect(found.status).toBe(0);
-      expect(found.stdout).toContain(
-        `ran: hook run --vendor claude via ${wrapperPath}`,
-      );
+      expect(found.stdout).toContain("ran: hook run --vendor claude");
 
       // Back-to-back runs both reach oma (no time-window suppression).
       expect(run({ OMA_BIN: fakeOma }).stdout).toContain("ran: hook run");
@@ -449,155 +445,52 @@ describe("generateOmaHookWrapper machine independence", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// requiredVariantScripts — per-variant hook materialization whitelist
-// ---------------------------------------------------------------------------
+describe("installHooksFromVariant — no script copies", () => {
+  let targetDir: string;
+  let hooksDir: string;
 
-describe("requiredVariantScripts", () => {
-  const variantsDir = join(repoRoot, ".agents", "hooks", "variants");
-  const coreDir = join(repoRoot, ".agents", "hooks", "core");
-
-  const loadVariant = (name: string): HookVariant =>
-    JSON.parse(
-      readFileSync(join(variantsDir, `${name}.json`), "utf-8"),
-    ) as HookVariant;
-
-  const allVendorVariants = (): HookVariant[] =>
-    readdirSync(variantsDir, { withFileTypes: true })
-      .filter(
-        (e) =>
-          e.isFile() &&
-          e.name.endsWith(".json") &&
-          e.name !== "hook-variant.schema.json",
-      )
-      .map((e) => loadVariant(e.name.replace(/\.json$/, "")));
-
-  it("claude requires only hud.ts (statusLine) and filter-test-output.sh (test-filter)", () => {
-    expect(requiredVariantScripts(loadVariant("claude"))).toEqual(
-      new Set(["hud.ts", "filter-test-output.sh"]),
-    );
+  beforeEach(() => {
+    targetDir = mkdtempSync(join(tmpdir(), "oma-hooks-copies-"));
+    hooksDir = join(targetDir, ".claude", "hooks");
+    mkdirSync(join(hooksDir, "oma"), { recursive: true });
+  });
+  afterEach(() => {
+    rmSync(targetDir, { recursive: true, force: true });
   });
 
-  it("cursor requires filter-test-output.sh (preToolUse test-filter; no statusLine)", () => {
-    expect(requiredVariantScripts(loadVariant("cursor"))).toEqual(
-      new Set(["filter-test-output.sh"]),
+  it("runs the status line from .agents and installs only the wrapper", () => {
+    writeFileSync(join(hooksDir, "user-lint.sh"), "echo user\n");
+    installHooksFromVariant(repoRoot, targetDir, HOOK_VARIANTS.claude);
+    const settings = JSON.parse(
+      readFileSync(join(targetDir, ".claude/settings.json"), "utf8"),
     );
+    expect(settings.statusLine.command).toBe(
+      `'bun' "$CLAUDE_PROJECT_DIR/.agents/hooks/core/hud.ts"`,
+    );
+    expect(existsSync(join(repoRoot, ".agents/hooks/core/hud.ts"))).toBe(true);
+    expect(readdirSync(hooksDir).sort()).toEqual([
+      "oma",
+      "oma-hook.sh",
+      "user-lint.sh",
+    ]);
   });
 
-  it("codex requires only filter-test-output.sh (test-filter, no statusLine)", () => {
-    expect(requiredVariantScripts(loadVariant("codex"))).toEqual(
-      new Set(["filter-test-output.sh"]),
-    );
-  });
-
-  it("every required script exists in .agents/hooks/core for every variant", () => {
-    const required = allVendorVariants().flatMap((variant) =>
-      [...requiredVariantScripts(variant)].map((script) => ({
-        vendor: variant.vendor,
-        script,
-      })),
-    );
-    expect(required.length).toBeGreaterThan(0);
-    const missing = required
-      .filter(({ script }) => !existsSync(join(coreDir, script)))
-      .map(({ vendor, script }) => `${vendor}: ${script}`);
-    expect(missing, "required variant scripts missing from core").toEqual([]);
-  });
-
-  it("required .ts scripts have no runtime sibling imports outside the required set", () => {
-    // The whitelist copies only the required scripts, so any RUNTIME (non
-    // type-only) relative import of a sibling that is not also required would
-    // break at `bun <hookDir>/<script>` execution. `import type` is erased by
-    // bun at transpile time and is therefore safe.
-    const runtimeSiblingImport = /^import\s+(?!type\b)[^;]*?from\s+["']\.\//m;
-    const tsScripts = [
-      ...new Set(
-        allVendorVariants().flatMap((variant) => [
-          ...requiredVariantScripts(variant),
-        ]),
-      ),
-    ].filter((script) => script.endsWith(".ts"));
-    expect(tsScripts.length).toBeGreaterThan(0);
-    const offenders = tsScripts.filter((script) =>
-      runtimeSiblingImport.test(readFileSync(join(coreDir, script), "utf-8")),
-    );
-    expect(
-      offenders,
-      "scripts with a runtime sibling import — add it to requiredVariantScripts or the copy whitelist",
-    ).toEqual([]);
-  });
-
-  it("installHooksFromVariant preserves legacy scripts without ownership evidence", () => {
-    const targetDir = mkdtempSync(join(tmpdir(), "oma-hooks-whitelist-"));
-    try {
-      // Simulate an older full-copy install: stale handler scripts on disk.
-      const hooksDir = join(targetDir, ".claude", "hooks");
-      mkdirSync(hooksDir, { recursive: true });
-      writeFileSync(join(hooksDir, "keyword-detector.ts"), "// stale\n");
-      writeFileSync(join(hooksDir, "persistent-mode.ts"), "// stale\n");
-      writeFileSync(join(hooksDir, "triggers.json"), "{}\n");
-
-      installHooksFromVariant(repoRoot, targetDir, loadVariant("claude"));
-
-      const materialized = readdirSync(hooksDir).sort();
-      expect(materialized).toEqual([
-        "keyword-detector.ts",
-        "oma",
-        "oma-hook.sh",
-        "persistent-mode.ts",
-        "triggers.json",
-      ]);
-      expect(readdirSync(join(hooksDir, "oma")).sort()).toEqual([
-        ".oma-hook-files.json",
-        "filter-test-output.sh",
-        "hud.ts",
-      ]);
-    } finally {
-      rmSync(targetDir, { recursive: true, force: true });
+  it("removes the copies an earlier version recorded, keeping changed ones", () => {
+    const files: Record<string, string> = {};
+    for (const name of ["filter-test-output.sh", "hud.ts"]) {
+      writeFileSync(join(hooksDir, "oma", name), `${name}\n`);
+      files[name] = normalizedContentSha256(Buffer.from(`${name}\n`));
     }
-  });
-
-  it("upgrades a legacy HUD through the OMA namespace while preserving shared hook files", () => {
-    const targetDir = mkdtempSync(join(tmpdir(), "oma-hooks-upgrade-"));
-    try {
-      const hooksDir = join(targetDir, ".claude/hooks");
-      const coreDir = join(targetDir, "release/.agents/hooks/core");
-      mkdirSync(hooksDir, { recursive: true });
-      mkdirSync(coreDir, { recursive: true });
-      writeFileSync(join(hooksDir, "hud.ts"), "// old release HUD\n");
-      writeFileSync(join(hooksDir, "user-lint.sh"), "echo user\n");
-      writeFileSync(join(coreDir, "hud.ts"), "// new release HUD\n");
-      installHooksFromVariant(
-        join(targetDir, "release"),
-        targetDir,
-        loadVariant("claude"),
-      );
-      const settings = JSON.parse(
-        readFileSync(join(targetDir, ".claude/settings.json"), "utf8"),
-      );
-      expect(settings.statusLine.command).toContain(".claude/hooks/oma/hud.ts");
-      expect(readFileSync(join(hooksDir, "oma/hud.ts"), "utf8")).toBe(
-        "// new release HUD\n",
-      );
-      expect(readFileSync(join(hooksDir, "hud.ts"), "utf8")).toBe(
-        "// old release HUD\n",
-      );
-      expect(readFileSync(join(hooksDir, "user-lint.sh"), "utf8")).toBe(
-        "echo user\n",
-      );
-      rmSync(join(hooksDir, "oma/.oma-hook-files.json"));
-      writeFileSync(join(coreDir, "hud.ts"), "// next release HUD\n");
-      installHooksFromVariant(
-        join(targetDir, "release"),
-        targetDir,
-        loadVariant("claude"),
-      );
-      expect(readFileSync(join(hooksDir, "oma/hud.ts"), "utf8")).toBe(
-        "// next release HUD\n",
-      );
-    } finally {
-      rmSync(targetDir, { recursive: true, force: true });
-    }
+    files["../user-lint.sh"] = normalizedContentSha256(Buffer.from("x"));
+    writeFileSync(join(hooksDir, "user-lint.sh"), "x");
+    writeFileSync(
+      join(hooksDir, "oma", ".oma-hook-files.json"),
+      JSON.stringify({ schemaVersion: 1, files }),
+    );
+    writeFileSync(join(hooksDir, "oma", "hud.ts"), "// mine\n");
+    installHooksFromVariant(repoRoot, targetDir, HOOK_VARIANTS.claude);
+    expect(readdirSync(join(hooksDir, "oma"))).toEqual(["hud.ts"]);
+    expect(existsSync(join(hooksDir, "user-lint.sh"))).toBe(true);
   });
 });
 
@@ -674,13 +567,6 @@ describe("Cursor hook variant contract (flat entries)", () => {
       expect(sessionEntry.command).toContain(
         "--vendor 'cursor' --event 'sessionStart'",
       );
-
-      // filter-test-output.sh must be materialized for the preToolUse rewrite.
-      expect(
-        existsSync(
-          join(targetDir, ".cursor", "hooks", "oma", "filter-test-output.sh"),
-        ),
-      ).toBe(true);
     } finally {
       rmSync(targetDir, { recursive: true, force: true });
     }

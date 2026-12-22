@@ -1159,9 +1159,10 @@ oma hook run --vendor <v> --event <nativeEvent> [--matcher <tool>]
 
 | Flag | Required | Description |
 |:-----|:---------|:-----------|
-| `--vendor <v>` | Yes | Vendor identity. One of: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, or `qwen`. (The `pi` vendor is **not** valid here — it uses the in-process `installPiExtension` bridge instead of `oma hook run`.) |
+| `--vendor <v>` | Yes | Vendor identity. One of: `antigravity`, `claude`, `codex`, `commandcode`, `cursor`, `grok`, `kimi`, `kiro`, or `qwen`. |
 | `--event <e>` | Yes | Native hook event name as registered in the vendor settings (e.g. `UserPromptSubmit`, `PreToolUse`, `Stop`) |
 | `--matcher <m>` | No | Optional tool name / matcher forwarded from the hook registration (e.g. `Bash`) |
+| `--raw` | No | Print the handler result as JSON. The in-process bridges use it; it also accepts `pi`, `opencode` and `kilo` as `--vendor` |
 
 **Stdin / stdout contract:**
 - **stdin**: vendor-native JSON payload (the same object the vendor passes to hook processes).
@@ -1204,8 +1205,7 @@ Empty stdout means the chain produced a no-op for that event. An event name that
 
 **Scope notes:**
 - `statusLine`/hud entries are not routed through `oma hook run` (hot-path display stays on a direct `bun` path).
-- The pi vendor uses its in-process `installPiExtension` bridge, not `oma hook run`.
-- Duplicate deliveries from a project + global double install are dropped inside `oma hook run` (identical payload launched by a different `oma-hook.sh` wrapper); distinct events, including parallel tool calls, always run.
+- When both a project and a global install register an event, the global one does nothing in `oma hook run`; the project hooks handle it.
 
 See `cli/commands/hook/command.ts` for the router implementation and `cli/commands/hook/probe/` for the per-vendor compatibility matrix.
 
@@ -2042,8 +2042,6 @@ For installation, vendor, hook, and schedule problems, see the [Troubleshooting 
 | `MEMORIES_DIR` | Override the memories directory path | `agent status` |
 | `OMA_BRIDGE_URL` | Connect `oma bridge` to a caller-managed Serena endpoint, like the `url` argument | `bridge` |
 | `OMA_GATE_TIMEOUT_MS` | Lower the 25-second stop-gate budget set by `oma goal set --gate` | persistent-mode Stop hook |
-| `OMA_HOOK_DEDUP` | Set to `0` to disable duplicate-delivery suppression in `oma hook run`. | `hook run` |
-| `OMA_HOOK_DEDUP_DIR` | Override the private claim directory used to suppress duplicate hook deliveries (default: `$XDG_RUNTIME_DIR/oma-hook-dedup`, else `<tmpdir>/oma-hook-dedup-<uid>`). | `hook run` |
 
 `oma skill eval` has no environment override for its mode; only `--live` makes a run live.
 

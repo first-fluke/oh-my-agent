@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { atomicWriteFileSync } from "../utils/safe-write.js";
 import { mergeQoderSettings } from "../vendors/qoder/settings.js";
@@ -13,11 +13,11 @@ import {
   shellQuote,
 } from "./hooks-composer/hook-command.js";
 import { withLifecycleHookEvents } from "./hooks-composer/lifecycle.js";
-import { generateOmaHookWrapper } from "./hooks-composer/oma-hook-wrapper.js";
 import {
-  copyHookScripts,
-  requiredVariantScripts,
-} from "./hooks-composer/script-copy.js";
+  generateOmaHookWrapper,
+  isOmaWrapperScript,
+} from "./hooks-composer/oma-hook-wrapper.js";
+import { removeHookCopies } from "./hooks-composer/script-copy.js";
 import { mergeIntoSettings } from "./hooks-composer/settings-merge.js";
 import type { HookVariant } from "./hooks-composer/variant-types.js";
 import { safeGetInstallMode } from "./install-context.js";
@@ -27,10 +27,6 @@ export {
   mergeMatchers,
 } from "./hooks-composer/hook-command.js";
 export { generateOmaHookWrapper } from "./hooks-composer/oma-hook-wrapper.js";
-export {
-  copyHookScripts,
-  requiredVariantScripts,
-} from "./hooks-composer/script-copy.js";
 export {
   isOmaManagedHookGroup,
   mergeHookGroups,
@@ -61,7 +57,7 @@ export function chainTimeoutSeconds(
 
 /**
  * Install hooks for any vendor using its variant config from .agents/hooks/variants/.
- * Copies core hooks and generates settings entries.
+ * Writes the wrapper and the settings entries; no hook script is copied.
  *
  * ### Event hook strategy (design 019 §T6)
  *
@@ -69,15 +65,6 @@ export function chainTimeoutSeconds(
  *   Emit ONE settings entry whose command is `<oma-hook.sh> --vendor <v>
  *   --event <e> [--matcher <m>]`.  oma runs the WHOLE handler chain in-process
  *   — no longer one entry per handler script.
- *
- * ### copyHookScripts copies ONLY the variant's runtime-required scripts
- * `copyHookScripts` materializes just what the hookDir executes or reads at
- * runtime (hud.ts for statusLine, filter-test-output.sh for
- * test-filter — see requiredVariantScripts). Handler .ts files run in-process
- * inside `oma hook run` and are NOT copied; the pi bridge, which spawns them as
- * subprocesses, gets the full set via its own composer (pi-extension-composer).
- * We no longer call `patchVendorHookTypes` or `patchVendorDetection` because
- * vendor identity is now a `--vendor` CLI argument, not a runtime detection.
  *
  * ### ONE wrapper per vendor
  * A single `oma-hook.sh` is written to `hookDir`. It resolves the oma binary
@@ -116,40 +103,22 @@ export function installHooksFromVariant(
     : variant;
   const bindHome = (command: string) =>
     globalHome ? `OMA_HOME=${shellQuote(globalHome)} ${command}` : command;
-  // 1. Materialize ONLY the scripts this variant executes/reads from hookDir
-  //    (hud.ts, filter-test-output.sh — see requiredVariantScripts). The
-  //    unchanged copies recorded by OMA may be replaced or pruned; user files
-  //    and legacy files without ownership evidence are preserved.
   const hooksDest = join(targetDir, variant.hookDir);
   const wrapperPath = join(hooksDest, OMA_HOOK_WRAPPER_FILENAME);
   const wrapper = generateOmaHookWrapper(globalHome);
-  if (variant.vendor === "qoder") {
-    try {
-      const owned =
-        lstatSync(wrapperPath).isFile() &&
-        [generateOmaHookWrapper(), wrapper].includes(
-          readFileSync(wrapperPath, "utf8"),
-        );
-      if (!owned) {
-        console.warn(
-          `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
-        );
-        return;
-      }
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-    }
+  if (
+    variant.vendor === "qoder" &&
+    existsSync(wrapperPath) &&
+    !isOmaWrapperScript(wrapperPath)
+  ) {
+    console.warn(
+      `Preserved custom Qoder wrapper: ${wrapperPath}; OMA hooks were not installed.`,
+    );
+    return;
   }
-  // Standalone scripts have a dedicated namespace, so a legacy HUD can be
-  // upgraded without overwriting an ambiguous file in the shared hook dir.
-  copyHookScripts(
-    sourceDir,
-    join(hooksDest, "oma"),
-    requiredVariantScripts(variant),
-    { ownedNamespace: variant.vendor !== "qoder" },
-  );
+  removeHookCopies(join(hooksDest, "oma"));
 
-  // 2. Write the single oma-hook wrapper (one per vendor hookDir).
+  // 1. Write the single oma-hook wrapper (one per vendor hookDir).
   if (
     variant.vendor !== "qoder" ||
     !existsSync(wrapperPath) ||
@@ -158,7 +127,7 @@ export function installHooksFromVariant(
     atomicWriteFileSync(wrapperPath, wrapper, { mode: 0o755 });
   }
 
-  // 3. Build hook entries from events.
+  // 2. Build hook entries from events.
   // biome-ignore lint/suspicious/noExplicitAny: hook config varies by vendor
   const hookEntries: Record<string, any> = {};
   if (variant.vendor === "qwen") {
@@ -166,6 +135,8 @@ export function installHooksFromVariant(
     hookEntries.SubagentStart = [];
     hookEntries.PostToolUseFailure = [];
   }
+  // Only the refactor guard's edit recorder used it.
+  if (variant.vendor === "cursor") hookEntries.afterFileEdit = [];
   for (const [eventName, rawConfig] of Object.entries(variant.events)) {
     const configs = Array.isArray(rawConfig) ? rawConfig : [rawConfig];
     if (configs.length === 0) continue;
@@ -216,15 +187,17 @@ export function installHooksFromVariant(
     hookEntries[eventName] = [entry];
   }
 
-  // 4. Build extra settings (statusLine, permissions, etc.).
-  //    statusLine keeps the current bun/hud path (T1-c: not routed via oma hook).
+  // 3. Build extra settings (statusLine, permissions, etc.).
+  //    statusLine runs the HUD script directly, not through `oma hook`.
   // biome-ignore lint/suspicious/noExplicitAny: extra settings are dynamic
   const extra: Record<string, any> = {};
   if (variant.statusLine) {
     const statusLineEntry = {
       ...(variant.statusLine.options ?? {}),
       type: "command",
-      command: bindHome(buildHookCmd(commandVariant, variant.statusLine.hook)),
+      command: bindHome(
+        buildHookCmd(commandVariant, variant.statusLine.hook, globalHome),
+      ),
     };
     if (variant.vendor === "qoder")
       statusLineEntry.command = `OMA_HUD_VENDOR=qoder ${statusLineEntry.command}`;
@@ -237,7 +210,7 @@ export function installHooksFromVariant(
   }
   if (variant.extra) Object.assign(extra, variant.extra);
 
-  // 5. Merge into settings file (or write Grok-native hook file).
+  // 4. Merge into settings file (or write Grok-native hook file).
   if (variant.vendor === "qoder") {
     mergeQoderSettings(
       join(targetDir, variant.settingsFile),
@@ -280,7 +253,7 @@ export function installHooksFromVariant(
     // Kiro: the CLI reads hooks from .kiro/agents/oma-hooks.json (written by
     // applyKiroOmaHooksAgent), not from settingsFile — merging hookEntries into
     // .kiro/settings/cli.json would be dead config it never loads. The wrapper
-    // (step 2) and copied scripts still back the agent JSON's commands. Only
+    // (step 1) still backs the agent JSON's commands. Only
     // `extra` (statusLine/permissions) is still merged, when the variant has any
     // (Kiro has none today).
     if (Object.keys(extra).length > 0) {

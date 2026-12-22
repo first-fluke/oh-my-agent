@@ -252,7 +252,7 @@ Podczas pracy w Claude Code oh-my-agent wyświetla na pasku stanu trwały wskaź
 - użycie kontekstu z kodami kolorów (zielony < 70%, żółty 70–85%, czerwony > 85%)
 - stan aktywnego workflowu (gdy działa workflow trwały)
 
-HUD korzysta z `.claude/hooks/hud.ts` i funkcji hooka `statusLine` Claude Code.
+HUD korzysta z `.agents/hooks/core/hud.ts` i funkcji hooka `statusLine` Claude Code.
 
 ---
 
@@ -277,7 +277,7 @@ oh-my-agent nie ogranicza się do Claude Code. Dostawcy obsługujący hooki wsp�
 
 | Dostawca | Dostarczanie hooków | StatusLine |
 |--------|--------------|------------|
-| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .claude/hooks/hud.ts` (bezpośrednio, bez zmian) |
+| **Claude Code** | `oma-hook.sh --vendor claude --event UserPromptSubmit` / `PreToolUse` / `Stop` | `bun .agents/hooks/core/hud.ts` (bezpośrednio, bez zmian) |
 | **Codex CLI** | `oma-hook.sh --vendor codex --event UserPromptSubmit` / `PreToolUse` / `Stop` | — |
 | **Qwen Code** | `oma-hook.sh --vendor qwen --event UserPromptSubmit` / `PreToolUse` / `Stop` | Ścieżka `bun` przez `ui.statusLine` |
 | **Cursor** | `oma-hook.sh --vendor cursor --event beforeSubmitPrompt` / `preToolUse` / `stop` | — |
@@ -286,8 +286,8 @@ oh-my-agent nie ogranicza się do Claude Code. Dostawcy obsługujący hooki wsp�
 | **Kimi Code** | `oma-hook.sh --vendor kimi --event UserPromptSubmit` / `PreToolUse` / `Stop` (globalny TOML zawierający tylko `[[hooks]]` w `~/.kimi-code/config.toml`) | — |
 | **Antigravity** | `.agents/hooks.json` → `bun .agents/hooks/core/*.ts` (`PreInvocation` / `PostToolUse` / `Stop`) | `statusLine` → `~/.gemini/antigravity-cli/settings.json` |
 | **CommandCode** | `oma-hook.sh --vendor commandcode --event SessionStart` / `PostToolUse` / `Stop` | — |
-| **OpenCode** | Mostek w procesie (`installOpencodePlugin`) — nie jest kierowany przez `oma hook run` | — |
-| **pi** | Mostek w procesie (`installPiExtension`) — nie jest kierowany przez `oma hook run` | — |
+| **OpenCode** | Mostek w procesie (`installOpencodePlugin`) → `oma hook run --raw` | — |
+| **pi** | Mostek w procesie (`installPiExtension`) → `oma hook run --raw` | — |
 
 Katalog `.agents/` pozostaje źródłem prawdy. Instalacja tworzy dowiązania lub projektuje jego umiejętności, workflowy, hooki i definicje agentów do wybranych dostawców; możliwości różnią się zależnie od dostawcy. Zarówno natywni subagenci tego samego dostawcy, jak i agenci między dostawcami uruchamiani przez CLI odczytują to źródło.
 

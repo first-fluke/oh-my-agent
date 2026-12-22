@@ -1,12 +1,14 @@
-import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   OPENCODE_FAMILY_HOSTS,
   type OpencodeFamilyVendor,
 } from "../constants/opencode-family.js";
 import { readJsonForMerge, warnUnmergeable } from "../utils/merge-read.js";
-import { standaloneHookSources } from "./hooks-composer/standalone-wrapper.js";
-import { copyHookScripts } from "./hooks-composer.js";
+import {
+  installBridge,
+  removeHookCopies,
+} from "./hooks-composer/script-copy.js";
 import { safeGetInstallMode } from "./install-context.js";
 
 /**
@@ -20,8 +22,8 @@ import { safeGetInstallMode } from "./install-context.js";
  * Kilo keeps the same plugin model under `.kilo/plugins/` and `kilo.json`.
  *
  * NOTE: opencode's auto-discovery is flat — it only loads `.opencode/plugins/*`
- * files, not subdirectories. The bridge lives in a nested `oma/` subdir (it
- * spawns handler entries installed alongside it), so it is invisible to
+ * files, not subdirectories. The bridge lives in a nested `oma/` subdir, so it
+ * is invisible to
  * auto-discovery and must be registered explicitly via `registerOpencodePlugin`.
  *
  * See `.agents/hooks/variants/opencode/oma.ts` for the bridge source (shared
@@ -89,10 +91,8 @@ export function opencodeFamilyConfigPath(
 /**
  * Materialize the opencode bridge into `<targetDir>/.opencode/plugins/oma/`
  * (`<targetDir>/.kilo/plugins/oma/` for Kilo):
- *  1. Install generated Bun handler entries that dispatch through the CLI,
- *     with supporting files such as `filter-test-output.sh`.
- *  2. Copy the bridge `oma.ts` as the plugin entry point.
- *  3. opencode only: copy the package entry as `index.ts`. OpenCode 2.x
+ *  1. The bridge `oma.ts` as the plugin entry point.
+ *  2. opencode only: copy the package entry as `index.ts`. OpenCode 2.x
  *     ignores the configured `./plugins/oma/oma.ts` ("configured plugin path
  *     must be a directory") and the V1 function export; it auto-discovers
  *     `plugins/<dir>/` and loads its `server` / `index` module, which this
@@ -102,8 +102,7 @@ export function opencodeFamilyConfigPath(
  *     entry: its loader was not verified to skip nested directories, and a
  *     second load would run every hook twice.
  *
- * Idempotent: tracked handler entries are reconciled by their fingerprints;
- * modified entries are preserved. The managed bridge is re-written.
+ * Idempotent. Handler entries of earlier versions are removed.
  */
 export function installOpencodePlugin(
   sourceDir: string,
@@ -117,30 +116,17 @@ export function installOpencodePlugin(
     "oma",
   );
 
-  copyHookScripts(sourceDir, pluginDir, undefined, {
-    ownedNamespace: true,
-    generatedSources: standaloneHookSources(
-      host,
-      global ? sourceDir : undefined,
-    ),
-  });
-
-  // 2. The bridge entry point.
-  const shimSrc = join(sourceDir, OPENCODE_BRIDGE_SOURCE);
-  if (existsSync(shimSrc)) {
-    cpSync(shimSrc, join(pluginDir, "oma.ts"), {
-      force: true,
-      dereference: true,
-    });
-  }
-
-  // 3. The OpenCode 2.x directory-plugin entry (opencode only).
-  const entrySrc = join(sourceDir, OPENCODE_PACKAGE_ENTRY_SOURCE);
-  if (host === "opencode" && existsSync(entrySrc)) {
-    cpSync(entrySrc, join(pluginDir, "index.ts"), {
-      force: true,
-      dereference: true,
-    });
+  removeHookCopies(pluginDir);
+  installBridge(
+    join(sourceDir, OPENCODE_BRIDGE_SOURCE),
+    join(pluginDir, "oma.ts"),
+    global ? sourceDir : undefined,
+  );
+  if (host === "opencode") {
+    installBridge(
+      join(sourceDir, OPENCODE_PACKAGE_ENTRY_SOURCE),
+      join(pluginDir, "index.ts"),
+    );
   }
 }
 
@@ -148,8 +134,7 @@ export function installOpencodePlugin(
  * Config-relative path to the bridge entry point, as registered under the
  * `plugin` key of `.opencode/opencode.jsonc` (`.kilo/kilo.jsonc` for Kilo).
  *
- * The bridge lives in a nested `oma/` subdirectory (alongside the core hook
- * scripts it spawns), but opencode only auto-discovers plugin files placed
+ * The bridge lives in a nested `oma/` subdirectory, but opencode only auto-discovers plugin files placed
  * directly in `.opencode/plugins/`. It does NOT recurse into subdirectories, so
  * the nested bridge is invisible to auto-discovery and must be registered by an
  * explicit relative path instead.

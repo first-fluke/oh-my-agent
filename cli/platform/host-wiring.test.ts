@@ -3,6 +3,7 @@ import * as os from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { normalizedContentSha256 } from "../utils/hash.js";
 import { installVendorAgents } from "./agent-composer.js";
 import { type HookVariant, installHooksFromVariant } from "./hooks-composer.js";
 import { findHostWiring } from "./host-wiring.js";
@@ -73,7 +74,6 @@ describe("findHostWiring", () => {
       Stop: [{ hooks: [{ type: "command", command: "say done" }] }],
     });
     expect(find(".claude/hooks/oma-hook.sh")).toBeDefined();
-    expect(find(".claude/hooks/oma")).toMatchObject({ kind: "dir" });
   });
 
   it("keeps a user hook that was added to oma's own group", () => {
@@ -115,6 +115,19 @@ describe("findHostWiring", () => {
     const scripts = join(root, ".claude/hooks/oma");
     expect(kept).toEqual([scripts]);
     expect(found.map((entry) => entry.path)).not.toContain(scripts);
+  });
+
+  it("finds the status line, and unchanged copies of an earlier version", () => {
+    installHooks("claude");
+    const copy = "// copied\n";
+    write(".claude/hooks/oma/hud.ts", copy);
+    write(".claude/hooks/oma/.oma-hook-files.json", {
+      schemaVersion: 1,
+      files: { "hud.ts": normalizedContentSha256(Buffer.from(copy)) },
+    });
+
+    expect(find(".claude/settings.json")?.content ?? "").not.toContain("hud");
+    expect(find(".claude/hooks/oma")).toMatchObject({ kind: "dir" });
   });
 
   it("removes only MCP entries that start oma", () => {

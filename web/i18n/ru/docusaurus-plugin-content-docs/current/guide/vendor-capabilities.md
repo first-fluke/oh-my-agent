@@ -95,13 +95,13 @@ Pi также поддерживает источники Git и npm. Репоз
 
 ## Пакет плагина OpenCode и Kilo Code
 
-`oma link` устанавливает мост хуков семейства opencode для каждого проекта: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` для Kilo) плюс записи обработчиков, которые он запускает, зарегистрированные в `plugin` файлов `opencode.json` / `kilo.json`. Тот же мост также создаётся как npm-пакет плагина, чтобы проект (или глобальная конфигурация) мог загрузить его без установки на каждый проект:
+`oma link` устанавливает мост хуков семейства opencode для каждого проекта: `.opencode/plugins/oma/oma.ts` (`.kilo/plugins/oma/` для Kilo), зарегистрированный в `plugin` файлов `opencode.json` / `kilo.json`. Тот же мост также создаётся как npm-пакет плагина, чтобы проект (или глобальная конфигурация) мог загрузить его без установки на каждый проект:
 
 ```bash
 oma emit --target opencode-package
 ```
 
-Вывод по умолчанию — `opencode-package/` (единственный создаваемый пакет, который остаётся закоммиченным, чтобы клон мог загрузить его как плагин-каталог); `--output-dir <base>` записывает его в `<base>/opencode-package/`. Пакет (`oh-my-agent-opencode`) содержит неизменный мост SSOT (`oma.ts`), точку входа пакета (`index.ts`, `main`/`exports`), по одной сгенерированной записи обработчика на каждый отдельный скрипт хука (каждый выполняет `oma hook script --vendor opencode --script <name>`), `filter-test-output.sh` и README. Зависимостей нет; CLI `oma` должен быть в PATH, а `bun` должен быть установлен, и каждый хук работает в режиме fail-open, если чего-то из этого нет.
+Вывод по умолчанию — `opencode-package/` (единственный создаваемый пакет, который остаётся закоммиченным, чтобы клон мог загрузить его как плагин-каталог); `--output-dir <base>` записывает его в `<base>/opencode-package/`. Пакет (`oh-my-agent-opencode`) содержит неизменный мост SSOT (`oma.ts`), точку входа пакета (`index.ts`, `main`/`exports`), `filter-test-output.sh` и README. Зависимостей нет; CLI `oma` должен быть в PATH, и каждый хук работает в режиме fail-open, если его нет.
 
 Два хоста загружают плагины пакета по разным контрактам, и точка входа обслуживает оба из одного экспорта по умолчанию: OpenCode 2.x читает `{ id, setup(ctx) }`, и `setup` регистрирует `ctx.session.hook("prompt" | "context" | "experimental.idle")` и `ctx.tool.hook("execute.before")`, каждый адаптирован на обработчики моста `chat.message`, `experimental.chat.system.transform`, `session.idle` и `tool.execute.before`; Kilo Code и OpenCode 1.18.29+ требуют объект с `server()`, и это сам мост. Логика обработчиков не дублируется.
 

@@ -51,18 +51,17 @@ import {
   mergeMatchers,
   OMA_HOOK_WRAPPER_FILENAME,
 } from "../../platform/hooks-composer/hook-command.js";
-import { generateOmaHookWrapper } from "../../platform/hooks-composer/oma-hook-wrapper.js";
 import {
-  copyHookScripts,
-  requiredVariantScripts,
-} from "../../platform/hooks-composer/script-copy.js";
+  generateOmaHookWrapper,
+  isOmaWrapperScript,
+} from "../../platform/hooks-composer/oma-hook-wrapper.js";
+import { removeHookCopies } from "../../platform/hooks-composer/script-copy.js";
 import type { HookVariant } from "../../platform/hooks-composer/variant-types.js";
 import { chainTimeoutSeconds } from "../../platform/hooks-composer.js";
 import { safeGetInstallMode } from "../../platform/install-context.js";
 import { readJsonForMerge, warnUnmergeable } from "../../utils/merge-read.js";
 import { atomicWriteFileSync } from "../../utils/safe-write.js";
 import { isRecord } from "../../utils/type-guards.js";
-import { isOmaWrapperScript, removeOwnedScriptDir } from "./owned-files.js";
 
 const VARIANT = minimaxVariant as HookVariant;
 
@@ -387,12 +386,7 @@ export function installMiniMaxHooks(
     ),
     { mode: 0o755 },
   );
-  const required = requiredVariantScripts(VARIANT);
-  if (required.size > 0) {
-    copyHookScripts(sourceDir, scriptsDir(configDir, userScope), required, {
-      ownedNamespace: true,
-    });
-  }
+  removeHookCopies(scriptsDir(configDir, userScope));
 
   const { groups, clampedEvents } = buildMiniMaxHookGroups();
   const plan = planMiniMaxHookMerge(existing, groups, { userScope });
@@ -450,11 +444,11 @@ export function removeMiniMaxHooks(
     }
   }
 
-  if (existsSync(wrapperPath) && isOmaWrapperScript(wrapperPath)) {
+  if (isOmaWrapperScript(wrapperPath)) {
     rmSync(wrapperPath, { force: true });
     changed = true;
   }
-  if (removeOwnedScriptDir(scriptsDir(configDir, userScope))) changed = true;
+  if (removeHookCopies(scriptsDir(configDir, userScope))) changed = true;
 
   // A project `.minimax/` that only held oma wiring is pruned; the data
   // directory in user scope is mcode's own and never touched.

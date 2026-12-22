@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -49,10 +49,10 @@ describe("global definitions and native vendor projections", () => {
     home = join(root, "native-home");
     oma = join(root, "custom '$& oma");
     mkdirSync(home);
-    mkdirSync(join(oma, ".agents", "hooks", "core"), { recursive: true });
-    writeFileSync(
-      join(oma, ".agents", "hooks", "core", "keyword-detector.ts"),
-      "// fixture handler",
+    cpSync(
+      join(repository, ".agents", "hooks", "variants"),
+      join(oma, ".agents", "hooks", "variants"),
+      { recursive: true },
     );
     vi.stubEnv("OMA_HOME", oma);
     _resetInstallContext();
@@ -126,15 +126,13 @@ describe("global definitions and native vendor projections", () => {
     installOpencodePlugin(oma, home);
     registerOpencodePlugin(home);
     installZcodeWorkflowCommands(oma, home);
-    for (const dir of [
-      join(home, ".pi", "agent", "extensions", "oma"),
-      join(home, ".config", "opencode", "plugins", "oma"),
+    for (const bridge of [
+      join(home, ".pi", "agent", "extensions", "oma", "index.ts"),
+      join(home, ".config", "opencode", "plugins", "oma", "oma.ts"),
     ]) {
-      const generated = readdirSync(dir)
-        .filter((name) => name.endsWith(".ts"))
-        .map((name) => readFileSync(join(dir, name), "utf8"))
-        .join("\n");
-      expect(generated).toContain(`OMA_HOME: ${JSON.stringify(oma)}`);
+      expect(readFileSync(bridge, "utf8")).toContain(
+        `const OMA_HOME = ${JSON.stringify(oma)};`,
+      );
     }
     expect(
       readFileSync(join(home, ".pi", "agent", "prompts", "debug.md"), "utf8"),

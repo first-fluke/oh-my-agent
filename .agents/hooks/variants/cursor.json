@@ -42,12 +42,6 @@
         "timeout": 5
       }
     ],
-    "afterFileEdit": [
-      {
-        "hook": "refactor-guard.ts",
-        "timeout": 5
-      }
-    ],
     "postToolUse": [
       {
         "hook": "skill-route.ts",

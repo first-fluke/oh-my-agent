@@ -96,13 +96,13 @@ Pi는 Git과 npm 소스도 지원합니다. 저장소는 이미 루트 `package.
 
 ## OpenCode와 Kilo Code 플러그인 패키지 {#opencode-and-kilo-code-plugin-package}
 
-`oma link`는 프로젝트마다 opencode 계열 훅 브리지를 설치합니다. `.opencode/plugins/oma/oma.ts`(Kilo는 `.kilo/plugins/oma/`)와 그것이 스폰하는 핸들러 항목을 `opencode.json` / `kilo.json`의 `plugin` 아래에 등록합니다. 같은 브리지는 npm 플러그인 패키지로도 생성되므로, 프로젝트나 글로벌 설정이 프로젝트별 설치 없이 로드할 수 있습니다.
+`oma link`는 프로젝트마다 opencode 계열 훅 브리지를 설치합니다. `.opencode/plugins/oma/oma.ts`(Kilo는 `.kilo/plugins/oma/`)를 `opencode.json` / `kilo.json`의 `plugin` 아래에 등록합니다. 같은 브리지는 npm 플러그인 패키지로도 생성되므로, 프로젝트나 글로벌 설정이 프로젝트별 설치 없이 로드할 수 있습니다.
 
 ```bash
 oma emit --target opencode-package
 ```
 
-기본 출력은 `opencode-package/`입니다(커밋된 채로 남는 유일한 생성 패키지이며, 클론이 디렉토리 플러그인으로 로드할 수 있음). `--output-dir <base>`는 `<base>/opencode-package/` 아래에 씁니다. 패키지(`oh-my-agent-opencode`)에는 변경되지 않은 SSOT 브리지(`oma.ts`), 패키지 엔트리(`index.ts`, `main`/`exports`), 독립 훅 스크립트마다 생성된 핸들러 엔트리 하나(각각 `oma hook script --vendor opencode --script <name>`을 실행), `filter-test-output.sh`, README가 있습니다. 의존성은 없습니다. `oma` CLI가 PATH에 있어야 하고 `bun`이 설치되어 있어야 하며, 둘 중 하나가 없으면 모든 훅은 fail-open입니다.
+기본 출력은 `opencode-package/`입니다(커밋된 채로 남는 유일한 생성 패키지이며, 클론이 디렉토리 플러그인으로 로드할 수 있음). `--output-dir <base>`는 `<base>/opencode-package/` 아래에 씁니다. 패키지(`oh-my-agent-opencode`)에는 변경되지 않은 SSOT 브리지(`oma.ts`), 패키지 엔트리(`index.ts`, `main`/`exports`), `filter-test-output.sh`, README가 있습니다. 의존성은 없습니다. `oma` CLI가 PATH에 있어야 하며, 없으면 모든 훅은 fail-open입니다.
 
 두 호스트는 서로 다른 계약으로 패키지 플러그인을 로드하며, 엔트리는 기본 export 하나로 둘 다 처리합니다. OpenCode 2.x는 `{ id, setup(ctx) }`를 읽고, `setup`이 `ctx.session.hook("prompt" | "context" | "experimental.idle")`와 `ctx.tool.hook("execute.before")`를 등록합니다. 각각은 브리지의 `chat.message`, `experimental.chat.system.transform`, `session.idle`, `tool.execute.before` 핸들러에 맞춰집니다. Kilo Code와 OpenCode 1.18.29 이상은 `server()`가 있는 객체를 요구하며, 그것이 브리지 자체입니다. 핸들러 로직은 중복되지 않습니다.
 

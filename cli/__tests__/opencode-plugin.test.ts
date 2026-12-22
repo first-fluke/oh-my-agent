@@ -3,6 +3,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -39,20 +40,12 @@ describe("installOpencodePlugin", () => {
     // Individual test bodies clean up their own temp dirs.
   });
 
-  it("materializes the bridge entry point and core scripts", () => {
+  it("installs only the bridge and its 2.x entry", () => {
     installOpencodePlugin(REPO_ROOT, target);
-    const pluginDir = join(target, OPENCODE_PLUGIN_DIR);
-
-    for (const f of [
+    expect(readdirSync(join(target, OPENCODE_PLUGIN_DIR)).sort()).toEqual([
+      "index.ts",
       "oma.ts",
-      "keyword-detector.ts",
-      "skill-injector.ts",
-      "test-filter.ts",
-      "filter-test-output.sh",
-      "triggers.json",
-    ]) {
-      expect(existsSync(join(pluginDir, f)), `missing ${f}`).toBe(true);
-    }
+    ]);
     rmSync(target, { recursive: true, force: true });
   });
 
@@ -292,7 +285,7 @@ describe("opencode bridge source — locked event names", () => {
       start,
       bridgeSrc.indexOf("event: async", start),
     );
-    expect(body).toContain('"skill-route.ts"');
+    expect(body).toContain('"PostToolUse"');
     // Observation only: the handler takes no output argument.
     expect(body).not.toContain("output");
   });
@@ -303,20 +296,6 @@ describe("opencode bridge source — locked event names", () => {
       "utf-8",
     );
     expect(bridgeSrc).toContain('"session.idle"');
-  });
-
-  it("bridge source runs scm-guard before test-filter and throws on deny", () => {
-    const bridgeSrc = readFileSync(
-      join(REPO_ROOT, ".agents", "hooks", "variants", "opencode", "oma.ts"),
-      "utf-8",
-    );
-    // Throwing is opencode's documented block mechanism for
-    // tool.execute.before; the guard must run before the test-filter rewrite.
-    expect(bridgeSrc).toContain('"scm-guard.ts"');
-    expect(bridgeSrc).toContain("throw new Error(denyReason)");
-    expect(bridgeSrc.indexOf('"scm-guard.ts"')).toBeLessThan(
-      bridgeSrc.indexOf('"test-filter.ts"'),
-    );
   });
 
   it("bridge source documents non-blocking / best-effort Stop semantics", () => {
@@ -341,12 +320,28 @@ describe("opencode bridge behaviour", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     rmSync(dir, { recursive: true, force: true });
   });
 
-  function script(name: string, body: string): void {
-    writeFileSync(join(dir, name), body);
+  /** Let the bridge call an `oma` that answers `hook run --event <event>`. */
+  function fakeOma(results: Record<string, object>): void {
+    const bin = join(dir, "oma");
+    writeFileSync(
+      bin,
+      `#!/usr/bin/env node
+const { appendFileSync } = require("node:fs");
+const event = process.argv[process.argv.indexOf("--event") + 1];
+appendFileSync(${JSON.stringify(join(dir, "calls"))}, event + "\\n");
+const result = ${JSON.stringify(results)}[event];
+if (result) console.log(JSON.stringify(result));
+`,
+      { mode: 0o755 },
+    );
+    vi.stubEnv("OMA_BIN", bin);
   }
+
+  const calls = () => readFileSync(join(dir, "calls"), "utf8").trim();
 
   async function bridge(prompts: string[] = []) {
     const mod = await import(pathToFileURL(join(dir, "oma.ts")).href);
@@ -365,10 +360,7 @@ describe("opencode bridge behaviour", () => {
   }
 
   it.each(["bash", "shell"])("guards the %s tool", async (tool) => {
-    script(
-      "scm-guard.ts",
-      `console.log(JSON.stringify({ hookSpecificOutput: { permissionDecision: "deny", permissionDecisionReason: "no secrets" } }));`,
-    );
+    fakeOma({ PreToolUse: { type: "block", reason: "no secrets" } });
     const hooks = await bridge();
     await expect(
       hooks["tool.execute.before"](
@@ -378,18 +370,36 @@ describe("opencode bridge behaviour", () => {
     ).rejects.toThrow("no secrets");
   });
 
+  it("rewrites a command, injects context and stays silent without oma", async () => {
+    fakeOma({
+      PreToolUse: { type: "mutate", updatedInput: { command: "filtered" } },
+      UserPromptSubmit: { type: "context", additionalContext: "ctx" },
+    });
+    const hooks = await bridge();
+    const run = async () => {
+      const args = { command: "npm test" };
+      await hooks["tool.execute.before"]({ tool: "bash" }, { args });
+      await hooks["chat.message"](
+        { sessionID: "s1" },
+        { parts: [{ type: "text", text: "hello" }] },
+      );
+      const system: string[] = [];
+      await hooks["experimental.chat.system.transform"](
+        { sessionID: "s1" },
+        { system },
+      );
+      return [args.command, ...system];
+    };
+    expect(await run()).toEqual(["filtered", "ctx"]);
+    // One call per event.
+    expect(calls()).toBe("PreToolUse\nUserPromptSubmit");
+    vi.stubEnv("OMA_BIN", join(dir, "missing"));
+    expect(await run()).toEqual(["npm test"]);
+  });
+
   it("does not treat its own re-entry as a user turn", async () => {
     const reason = '[OMA PERSISTENT MODE: WORK]\nsay "workflow done"';
-    const seen = join(dir, "seen");
-    script(
-      "persistent-mode.ts",
-      `console.log(${JSON.stringify(JSON.stringify({ decision: "block", reason }))});`,
-    );
-    script(
-      "keyword-detector.ts",
-      `require("node:fs").writeFileSync(${JSON.stringify(seen)}, "");`,
-    );
-    script("skill-injector.ts", "");
+    fakeOma({ Stop: { type: "block", reason } });
     const prompts: string[] = [];
     const hooks = await bridge(prompts);
     await hooks.event({
@@ -403,9 +413,9 @@ describe("opencode bridge behaviour", () => {
         { parts: [{ type: "text", text }] },
       );
     await turn(reason);
-    expect(existsSync(seen)).toBe(false);
+    expect(calls()).toBe("Stop");
     await turn("a real prompt");
-    expect(existsSync(seen)).toBe(true);
+    expect(calls()).toBe("Stop\nUserPromptSubmit");
   });
 });
 

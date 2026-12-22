@@ -232,10 +232,7 @@ your-project/
 ├── .claude/                           ← IDE Integration Layer
 │   ├── settings.json                  ← Hooks registration and permissions
 │   ├── hooks/                         ← Only the variant's runtime-required files (see below)
-│   │   ├── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
-│   │   └── oma/                       ← OMA-owned scripts this vendor needs at runtime
-│   │       ├── hud.ts                 ← [OMA] statusline indicator (bun path, not routed via oma hook)
-│   │       └── filter-test-output.sh  ← Test-output filter; in-process test-filter pipes Bash test commands through it
+│   │   └── oma-hook.sh                ← Generated wrapper: resolves oma binary, exec oma hook "$@"
 │   ├── skills/                        ← Symlinks → .agents/skills/
 │   │   ├── oma-frontend -> ../../.agents/skills/oma-frontend
 │   │   ├── oma-backend -> ../../.agents/skills/oma-backend
@@ -361,9 +358,9 @@ Claude Code のフックと権限を登録します。各イベントフック�
 
 ベンダーの `hooks/` ディレクトリには、ランタイムで実行または読み取りされるファイルだけが入ります。キーワード検出、永続モード、スキル注入などのハンドラーチェーンは、`oma` バイナリ内で `oma hook run` を介してインプロセスで実行されます。ハンドラーの `.ts` ファイルは CLI にバンドルされ、ベンダーのディレクトリには配置されません。
 
-**`oma-hook.sh`** は `oma link`、`oma install`、`oma update` が生成するラッパースクリプトです。すべてのベンダーフックイベントはこのファイルを通ります。ランタイムでの解決順は `$OMA_BIN`（明示的な上書き）、`command -v oma`（PATH）、`$HOME/.bun/bin` や `$HOME/.local/share/mise/shims` などの既知のインストール先（GUI から起動したエージェントは PATH が限定されるため）、`exit 0`（失敗してもエージェントを止めない）です。マシン固有の内容は書き込まれないため、ファイルは開発者ごとに同じで安全にコミットできます。`"$@"` をそのまま渡すので、`--vendor`、`--event`、`--matcher` は `oma hook run` に届きます。プロジェクトとグローバルのインストールが同じイベントを登録した場合に二重実行を抑える自己重複排除の前置きも含みます。
+**`oma-hook.sh`** は `oma link`、`oma install`、`oma update` が生成するラッパースクリプトです。すべてのベンダーフックイベントはこのファイルを通ります。ランタイムでの解決順は `$OMA_BIN`（明示的な上書き）、`command -v oma`（PATH）、`$HOME/.bun/bin` や `$HOME/.local/share/mise/shims` などの既知のインストール先（GUI から起動したエージェントは PATH が限定されるため）、`exit 0`（失敗してもエージェントを止めない）です。マシン固有の内容は書き込まれないため、ファイルは開発者ごとに同じで安全にコミットできます。`"$@"` をそのまま渡すので、`--vendor`、`--event`、`--matcher` は `oma hook run` に届きます。
 
-**`hud.ts`** はステータスバーの `[OMA]` インジケーターを描画し、モデル名、コンテキスト使用率（緑／黄／赤）、アクティブなワークフロー状態を表示します。ホットパスの表示遅延を保つため、`oma hook run` ではなく `statusLine` に直接登録します。`statusLine` または HUD 専用イベントを登録する variant（例: claude、antigravity、qwen）だけに配置されます。自身のインストール先からベンダーの形式を推定するため、ベンダーごとのコピーにも意味があります。
+**`hud.ts`** はステータスバーの `[OMA]` インジケーターを描画し、モデル名、コンテキスト使用率（緑／黄／赤）、アクティブなワークフロー状態を表示します。ホットパスの表示遅延を保つため、`oma hook run` ではなく `statusLine` に直接登録します。
 
 **`filter-test-output.sh`** はテストランナーのノイズを削るシェルフィルターです。インプロセスの test-filter ハンドラーが、検出した Bash のテストコマンドを `<hookDir>/oma/filter-test-output.sh` にパイプするよう書き換えます。そのため、`test-filter.ts` を登録する variant（cursor 以外）に配置されます。
 
@@ -394,47 +391,6 @@ Claude Code のフックと権限を登録します。各イベントフック�
 - `ko`、`ja`、`zh` など: 言語固有の言い回しです。
 
 すべてのセクションは常に読み込まれます。`.agents/oma-config.yaml` の `language` 設定が制御するのは応答言語だけです。単語境界はキーワード自体で決まります。ASCII のキーワードは単語全体に一致し、非 ASCII のテキストを含むキーワードは部分文字列として一致します。
-
-#### ベンダーごとの materialization: before → after
-
-以前のインストールでは、インプロセスのディスパッチにより大半が不要なコピーになっていたにもかかわらず、`.agents/hooks/core/` 全体（約20ファイル）を各ベンダーのフックディレクトリにコピーしていました。
-
-```text
-# BEFORE — every vendor hookDir (.claude/hooks, .codex/hooks, .cursor/hooks, …)
-hooks/
-├── oma-hook.sh            ← executed (event dispatch)
-├── hud.ts                 ← executed (statusLine)
-├── filter-test-output.sh  ← read (test-filter pipe target)
-├── keyword-detector.ts    ← dead copy (runs in-process via oma hook)
-├── persistent-mode.ts     ← dead copy
-├── skill-injector.ts      ← dead copy
-├── state-boundary.ts      ← dead copy
-├── test-filter.ts         ← dead copy
-├── code-intelligence-primer.ts ← dead copy
-├── triggers.json          ← dead copy (inlined into the oma binary)
-├── types.ts, constants.ts, fs-utils.ts, hook-output.ts,
-│   agentmemory-client.ts, agy-input.ts,
-│   inject-log.ts, state-emit.ts, state-marker.ts,
-│   vendor-renderer.ts     ← dead copies (handler-chain internals)
-└── …
-```
-
-現在は、インストーラーがベンダー variant の JSON（`cli/platform/hooks-composer.ts` の `requiredVariantScripts`）から許可リストを作り、そのベンダーが実行または読み取るファイルだけを配置します。`oma-hook.sh` はフックディレクトリの直下に置き、その他のスクリプトは `oma/` サブディレクトリに置きます。
-
-<!-- oma-docs:ignore-start -->
-
-| ベンダー | 配置されるファイル | 理由 |
-|---|---|---|
-| claude, qwen | `oma-hook.sh`、`oma/hud.ts`、`oma/filter-test-output.sh` | statusLine + test-filter |
-| codex, grok, kiro | `oma-hook.sh`、`oma/filter-test-output.sh` | test-filter、statusLine なし |
-| cursor | `oma-hook.sh` | statusLine なし、test-filter なし |
-| commandcode | `oma-hook.sh` | Stop のみ。Command Code にはプロンプトイベントがなく、PreToolUse で入力を書き換えられません（[hooks リファレンス](https://commandcode.ai/docs/hooks/reference)）。 |
-| antigravity | なし（プロジェクト）。`hud.ts` とコアフックは `~/.gemini/antigravity-cli/hooks/` にコピー | agy は HOME の設定と `.agents/hooks.json` のワークスペースフックだけを読みます。ワークスペースフックは `.agents/hooks/core/` からハンドラーを直接実行します。プロジェクトの `.gemini/antigravity-cli/` は読み込まれません（`homeOnly` variant フラグ）。 |
-| pi | `.agents/hooks/core/` 一式を `.pi/extensions/oma/` に配置 | pi ブリッジが設定フックではなくハンドラーをサブプロセスとして起動するため |
-
-<!-- oma-docs:ignore-end -->
-
-移行先のディレクトリはコピー前に消去されます。そのため、古いインストールで `oma install`、`oma update`、`oma link` を再実行すると、以前の全コピーに含まれていた不要なファイルも自動的に削除されます。
 
 #### 隔離したハンドラーチェーンのデバッグ
 
