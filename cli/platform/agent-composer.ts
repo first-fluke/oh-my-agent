@@ -110,12 +110,15 @@ function renderMarkdownAgent(
   const opencode = isOpencodeFamily(vendor);
   const copilot = vendor === "copilot";
 
-  const tools = toolList(
-    config.tools ||
-      // Copilot inherits every tool unless its own variant lists some.
-      (!copilot && frontmatter.tools) ||
-      variant.toolsDefault,
-  ).map((tool) => host.toolMapping?.[tool.toLowerCase()] ?? tool);
+  // A copy: the grant below must not end up in the variant's own list.
+  const tools = [
+    ...toolList(
+      config.tools ||
+        // Copilot inherits every tool unless its own variant lists some.
+        (!copilot && frontmatter.tools) ||
+        variant.toolsDefault,
+    ),
+  ];
   const grant =
     server && tools.length > 0
       ? host.codeIntelligenceGrant?.(server)

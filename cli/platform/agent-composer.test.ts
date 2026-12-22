@@ -760,7 +760,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
     }
   });
 
-  it("maps explicit abstract tools to Qwen Code tool names", () => {
+  it("writes the tools of an agent file as they are", () => {
     const sourceDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-src-"));
     const targetDir = mkdtempSync(join(tmpdir(), "oma-qwen-agent-tools-"));
     tempRoots.push(sourceDir, targetDir);
@@ -773,12 +773,8 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
         "name: tester",
         "description: Test agent",
         "tools:",
-        "  - read",
-        "  - write",
-        "  - edit",
-        "  - bash",
-        "  - grep",
-        "  - glob",
+        "  - read_file",
+        "  - Bash",
         "---",
         "Follow the vendor-specific execution protocol:",
         "",
@@ -791,9 +787,7 @@ describe("installVendorAgents — built-in Qwen native fallback", () => {
       join(targetDir, ".qwen", "agents", "tester.md"),
       "utf-8",
     );
-    expect(tester).toContain(
-      "tools:\n  - read_file\n  - write_file\n  - edit\n  - run_shell_command\n  - grep_search\n  - glob",
-    );
+    expect(tester).toContain("tools:\n  - read_file\n  - Bash\n");
   });
 
   it("pins a Qwen model when the configured role resolves to Qwen", () => {
