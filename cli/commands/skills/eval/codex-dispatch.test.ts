@@ -8,10 +8,6 @@ import {
 } from "./dispatch.js";
 import { awaitDispatchResult } from "./envelope.js";
 
-const { cleanupProtectedWorkspace } = vi.hoisted(() => ({
-  cleanupProtectedWorkspace: vi.fn(),
-}));
-
 vi.mock("node:child_process", () => {
   const execFileSync = vi.fn();
   // The async runner streams the prompt over stdin; replay it through the
@@ -43,13 +39,6 @@ vi.mock("node:child_process", () => {
   );
   return { execFileSync, execFile };
 });
-vi.mock("../../../io/protected-text.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../io/protected-text.js")>()),
-  prepareProtectedTextWorkspace: vi.fn((invocation) => ({
-    invocation,
-    cleanup: cleanupProtectedWorkspace,
-  })),
-}));
 vi.mock("../../../platform/agent-config.js", () => ({
   resolveVendor: vi.fn(() => ({ vendor: "codex", config: {} })),
   resolvePromptFlag: vi.fn(() => null),
@@ -65,16 +54,16 @@ vi.mock("../../../io/runtime-dispatch.js", () => ({
   planDispatch: vi.fn(() => ({
     invocation: {
       command: "codex",
-      args: ["exec", "-m", "configured-model", "@eval-agent"],
+      args: ["exec", "--json", "-m", "configured-model", "@eval-agent"],
       env: { CODEX_HOME: "/existing-login" },
     },
   })),
 }));
 
-describe("Codex protected evaluation dispatch", () => {
+describe("Codex evaluation dispatch", () => {
   afterEach(() => vi.clearAllMocks());
 
-  it("routes both live arms and judges through native protected text with the same model", async () => {
+  it("runs both live arms and judges outside Git with the prompt on stdin", async () => {
     vi.mocked(execFileSync).mockReturnValue("completed answer");
     const live = buildLiveDispatchFn("/project");
     expect(
@@ -99,25 +88,35 @@ describe("Codex protected evaluation dispatch", () => {
     const requests = vi
       .mocked(execFileSync)
       .mock.calls.map(([command, args, options]) => {
-        expect(command).toBe(process.execPath);
-        expect(args?.[0]).toBe("--eval");
-        expect(options?.env?.CODEX_HOME).toBe("/existing-login");
-        return JSON.parse(String(options?.input));
+        expect(command).toBe("codex");
+        // A temporary arm directory is not a Git repository, and --json would
+        // put protocol events where the answer is scored.
+        expect(args).toEqual([
+          "exec",
+          "--sandbox",
+          "read-only",
+          "--ephemeral",
+          "--skip-git-repo-check",
+          "-m",
+          "configured-model",
+          "-c",
+          "model_reasoning_effort=high",
+          "-",
+        ]);
+        expect(options?.env).toMatchObject({
+          CODEX_HOME: "/existing-login",
+          OMA_NO_AGENTMEMORY: "1",
+        });
+        return options?.input;
       });
-    expect(requests.map((r) => r.prompt)).toEqual([
+    expect(requests).toEqual([
       "baseline prompt",
       "treatment prompt",
       "grading prompt",
     ]);
-    for (const request of requests)
-      expect(request).toMatchObject({
-        command: "codex",
-        model: "configured-model",
-        effort: "high",
-      });
   });
 
-  it("preserves domain JSON after the transport has validated successful completion", async () => {
+  it("scores a JSON answer as the answer, not as a vendor envelope", async () => {
     const output = '{"is_error":true,"result":"domain data"}';
     vi.mocked(execFileSync).mockReturnValue(output);
     expect(
@@ -129,7 +128,7 @@ describe("Codex protected evaluation dispatch", () => {
     ).toBe(output);
   });
 
-  it("rejects failed protected calls even when stdout claims success", async () => {
+  it("rejects a failed call even when stdout claims success", async () => {
     vi.mocked(execFileSync).mockImplementation(() => {
       throw Object.assign(new Error("failed"), {
         status: 1,
@@ -142,6 +141,5 @@ describe("Codex protected evaluation dispatch", () => {
     await expect(buildJudgeDispatchFn()("prompt")).rejects.toThrow(
       EvalDispatchError,
     );
-    expect(cleanupProtectedWorkspace).toHaveBeenCalledTimes(2);
   });
 });

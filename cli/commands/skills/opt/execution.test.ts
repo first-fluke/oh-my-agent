@@ -1,33 +1,19 @@
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { protectTextInvocation } from "../../../io/protected-text.js";
 import { planDispatch } from "../../../io/runtime-dispatch.js";
 import { resolveVendor } from "../../../platform/agent-config.js";
 import {
   evolutionErrorMessage,
-  protectEvolutionInvocation,
   readEvolutionOutput,
   runEvolutionPrompt,
 } from "./execution.js";
 
-const { cleanupProtectedWorkspace } = vi.hoisted(() => ({
-  cleanupProtectedWorkspace: vi.fn(),
-}));
-
 vi.mock("node:child_process", () => ({ execFileSync: vi.fn() }));
-vi.mock("../../../io/protected-text.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../../../io/protected-text.js")>()),
-  prepareProtectedTextWorkspace: vi.fn((invocation) => ({
-    invocation,
-    cleanup: cleanupProtectedWorkspace,
-  })),
-}));
 vi.mock("../../../platform/agent-config.js", () => ({
   resolveVendor: vi.fn(() => ({ vendor: "claude", config: {} })),
   resolvePromptFlag: vi.fn(() => null),
-}));
-vi.mock("../../../io/runtime-dispatch/resolve-plan.js", () => ({
-  resolveAgentPlan: vi.fn(() => ({ cli: "codex", effort: "high" })),
 }));
 vi.mock("../../../io/runtime-dispatch.js", () => ({
   planDispatch: vi.fn(() => ({
@@ -45,7 +31,7 @@ describe("protected evolution execution", () => {
   });
 
   it("preserves model settings but removes project and tool discovery arguments", () => {
-    const invocation = protectEvolutionInvocation(
+    const invocation = protectTextInvocation(
       {
         command: "claude",
         args: [
@@ -92,43 +78,14 @@ describe("protected evolution execution", () => {
 
   it("fails closed for unsupported compiler vendors before planning or dispatching", () => {
     vi.mocked(resolveVendor).mockReturnValueOnce({
-      vendor: "gemini",
-      config: {},
-    } as ReturnType<typeof resolveVendor>);
-    expect(() => runEvolutionPrompt("training evidence")).toThrow(
-      "unavailable for gemini",
-    );
-    expect(planDispatch).not.toHaveBeenCalled();
-    expect(execFileSync).not.toHaveBeenCalled();
-  });
-
-  it("uses native protected Codex transport without changing the selected model", () => {
-    vi.mocked(resolveVendor).mockReturnValueOnce({
       vendor: "codex",
       config: {},
     } as ReturnType<typeof resolveVendor>);
-    vi.mocked(planDispatch).mockReturnValueOnce({
-      mode: "native",
-      runtimeVendor: "codex",
-      targetVendor: "codex",
-      reason: "configured Codex",
-      invocation: {
-        command: "codex",
-        args: ["exec", "-m", "chosen-model"],
-        env: { CODEX_HOME: "/existing-login" },
-      },
-    });
-    vi.mocked(execFileSync).mockReturnValueOnce("NO_ACTION");
-    expect(runEvolutionPrompt("training evidence")).toBe("NO_ACTION");
-    const [command, , options] = vi.mocked(execFileSync).mock.calls[0] ?? [];
-    expect(command).toBe(process.execPath);
-    expect(options?.env?.CODEX_HOME).toBe("/existing-login");
-    expect(JSON.parse(String(options?.input))).toMatchObject({
-      command: "codex",
-      model: "chosen-model",
-      effort: "high",
-      prompt: "training evidence",
-    });
+    expect(() => runEvolutionPrompt("training evidence")).toThrow(
+      "unavailable for codex",
+    );
+    expect(planDispatch).not.toHaveBeenCalled();
+    expect(execFileSync).not.toHaveBeenCalled();
   });
 
   it("uses fresh compiler workspaces and cleans up after each successful call", () => {
@@ -161,7 +118,6 @@ describe("protected evolution execution", () => {
     expect(existsSync(directory)).toBe(false);
     expect(evolutionErrorMessage(failure)).not.toContain("training-secret");
     expect(evolutionErrorMessage(failure)).toContain("exit 1");
-    expect(cleanupProtectedWorkspace).toHaveBeenCalledOnce();
   });
 
   it("rejects API error envelopes even when the process succeeded", () => {

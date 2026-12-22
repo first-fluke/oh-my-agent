@@ -201,7 +201,7 @@ Every `--apply` write appends a record to `.agents/results/skill-evolution/<skil
 
 `--apply` requires at least one accepted edit with no validation loss, `finalTest.passed: true`, and `promotion.eligible: true`. These gates require complete internal task coverage, a nonempty and fully measured candidate-specific negative-transfer sample, and enforced live isolation. A missing final test, incomplete measurements, or degraded compiler diagnostics prevent the write. A backup of the original `SKILL.md` is created before the atomic write, and the diff is printed for review.
 
-Live evaluation can satisfy the isolation gate through the protected Claude or native Codex profile. Claude retains the HOME/target checks. Codex verifies that the ephemeral app-server thread has no instruction sources or tool environments before submitting the prompt. Other runtime profiles remain exploratory.
+Live evaluation can satisfy the isolation gate through the protected Claude profile, which checks HOME for a copy of the target. Other runtime profiles remain exploratory.
 
 ### Seeing what evolved
 
@@ -224,7 +224,7 @@ Automatic cycles apply passing changes as project overlays, retain incomplete wo
 
 ## Live mode
 
-Live mode calls the real Maintainer and Proposer and re-runs live eval arms per epoch. It is expensive: every scored task has baseline and treatment calls, judge fixtures add grading calls, and the final test scores the original and candidate bodies. The preview reports an upper bound from the actual split, including the initial validation baseline, training and compiler calls, candidate validation calls, two final-test scores, and paired neighbor checks for every candidate plus the final candidate. Each call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` milliseconds (default 180000, the same limit as `oma skill eval`). Protected Claude and Codex arms disable tools, automatic instruction discovery, MCP, and optimization memory.
+Live mode calls the real Maintainer and Proposer and re-runs live eval arms per epoch. It is expensive: every scored task has baseline and treatment calls, judge fixtures add grading calls, and the final test scores the original and candidate bodies. The preview reports an upper bound from the actual split, including the initial validation baseline, training and compiler calls, candidate validation calls, two final-test scores, and paired neighbor checks for every candidate plus the final candidate. Each call is killed after `OMA_SKILL_EVAL_TIMEOUT_MS` milliseconds (default 180000, the same limit as `oma skill eval`). Protected Claude arms disable tools, automatic instruction discovery, MCP, and optimization memory.
 
 ```bash
 # Cost preview + confirm
@@ -239,7 +239,7 @@ oma skill optimize --skill my-skill --live --apply --yes
 
 The cost preview lists the upper bound of underlying model calls before any LLM call is made.
 
-The Maintainer, Proposer, evaluation arms, and judges share the protected text transport described in [Skill isolation](./skill-eval.md#skill-isolation-keeping-the-baseline-honest): Claude's restricted CLI profile or the native Codex `app-server` profile, each in a fresh temporary directory with tools, startup instruction discovery, MCP access, and session persistence disabled, so compiler processes cannot read withheld fixtures through agent tools. Other compiler vendors stop with `[oma skill opt] protected compiler is unavailable for <vendor>` until they have a verified transport. The Maintainer and Proposer use the `opt-agent` role, which follows `model_preset` or `default_cli`; arms and judges use the `eval` role (see [Choose the evaluation and optimizer models](./skill-eval.md#choose-the-evaluation-and-optimizer-models)).
+The Maintainer, Proposer, evaluation arms, and judges share the protected text transport described in [Skill isolation](./skill-eval.md#skill-isolation-keeping-the-baseline-honest): Claude's restricted CLI profile in a fresh temporary directory with tools, startup instruction discovery, MCP access, and session persistence disabled, so compiler processes cannot read withheld fixtures through agent tools. Other compiler vendors stop with `[oma skill opt] protected compiler is unavailable for <vendor>` until they have a verified transport. The Maintainer and Proposer use the `opt-agent` role, which follows `model_preset` or `default_cli`; arms and judges use the `eval` role (see [Choose the evaluation and optimizer models](./skill-eval.md#choose-the-evaluation-and-optimizer-models)).
 
 The optimizer reports `proposed` for valid edits and `no-action` only for an explicit `NO_ACTION` response. Process/API failures become `dispatch-error`; malformed responses without valid edits become `parse-error`. These errors cannot become empty edit lists. If the Maintainer cannot provide validated patterns, it reports `degraded` with a dispatch or parsing reason; fallback patterns are excluded from persistent knowledge, and the run cannot promote a candidate. Evaluation failures appear in `diagnostics` and proposal gate records rather than learned rejection history.
 

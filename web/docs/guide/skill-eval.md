@@ -271,7 +271,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-The Maintainer and Proposer of `oma skill optimize` resolve the `opt-agent` role. The `agents:` map has no `opt` key (the config schema rejects unknown keys), so this role always follows the active `model_preset`, or `agents.default.cli` under `model_preset: auto`. Without `agents.eval`, the `eval` role uses the same fallback. Promotion needs `isolation: enforced`, which only the protected Claude and native Codex profiles provide (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
+The Maintainer and Proposer of `oma skill optimize` resolve the `opt-agent` role. The `agents:` map has no `opt` key (the config schema rejects unknown keys), so this role always follows the active `model_preset`, or `agents.default.cli` under `model_preset: auto`. Without `agents.eval`, the `eval` role uses the same fallback. Promotion needs `isolation: enforced`, which only the protected Claude profile provides (see [Skill isolation](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Negative-transfer measurement
 
@@ -287,20 +287,20 @@ Each `negativeTransfer` entry carries `trials` (paired comparisons behind `delta
 agent auto-loads every skill installed in its runtime, so a naive baseline would still pick up the skill it is
 supposed to be measured *without* — contaminating the comparison (baseline ≈ treatment, lift ≈ 0).
 
-To prevent this, `--live` runs **both arms in separate temporary workspaces**. Protected Claude and Codex profiles disable automatic skill/instruction discovery and agent tools. The treatment receives the target **only** through the injected `SKILL.md`. Exploratory profiles use a filtered skills directory without the target, but that alone does not prove isolation.
+To prevent this, `--live` runs **both arms in separate temporary workspaces**. The protected Claude profile disables automatic skill/instruction discovery and agent tools. The treatment receives the target **only** through the injected `SKILL.md`. Exploratory profiles use a filtered skills directory without the target, but that alone does not prove isolation.
 
 A clean working directory hides project-local skill discovery, but runtime isolation also depends on the vendor profile. The report declares the verified level through `isolation`:
 
 | Status | Meaning |
 |---|---|
-| `enforced` | Protected Claude with a valid target ID and no HOME copy, or native Codex with discovery/tool suppression and runtime thread checks. A failed runtime contract aborts dispatch. |
+| `enforced` | Protected Claude with a valid target ID and no HOME copy. |
 | `best-effort` | A runtime without a protected text profile, invalid target ID, or a Claude HOME copy; isolation is not verified. |
 | `unavailable` | HOME-based vendor (e.g. **antigravity**, which reads `~/.gemini/antigravity-cli/skills`); a clean cwd cannot hide it. A warning is printed and the result is flagged low-confidence. |
 | n/a | mock mode — no live dispatch. |
 
-Other runtime profiles remain available for exploratory evaluation, but `best-effort` and `unavailable` results block live optimization promotion. The eval vendor follows the `eval` agent role. Codex uses its native CLI login and configured model/provider through `app-server`; it does not silently switch to Claude or an API-key client. The protected Codex contract targets CLI 0.154.x on macOS/Linux with native file credential storage and an existing `auth.json`. A private temporary config home references the original config/auth files while excluding shared bootstrap state; credentials are not copied, and native refresh uses the original auth file. Keyring, auto, and ephemeral credential stores are currently unsupported. Unsupported versions, storage modes, and contract failures become dispatch errors.
+Other runtime profiles remain available for exploratory evaluation, but `best-effort` and `unavailable` results block live optimization promotion. The eval vendor follows the `eval` agent role. Codex runs as `codex exec` in its read-only sandbox with your login, model, and provider. It still loads HOME instructions and skills, so its status is `best-effort`.
 
-Judges run in fresh temporary directories with optimization memory disabled. Claude and Codex judges use the same protected text transport as the evaluation arms. The judge vendor configuration is fixed for the run.
+Judges run in fresh temporary directories with optimization memory disabled. They use the same transport as the evaluation arms. The judge vendor configuration is fixed for the run.
 
 ### --live --record
 
@@ -414,7 +414,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` sums what the vendor reported for the scored arms and, separately, for their judge calls: dispatch count, input and output tokens (including cache reads and writes), and cost in USD. `status` is `actual` when every dispatch reported usage, `partial` when some did not, and `unknown` when none did (a text-only transport such as the Codex bridge reports nothing). Recorded rollouts carry `usage` and `judgeUsage` per entry, so a mock replay reports the cost of the recording it reuses rather than zero.
+`usage` sums what the vendor reported for the scored arms and, separately, for their judge calls: dispatch count, input and output tokens (including cache reads and writes), and cost in USD. `status` is `actual` when every dispatch reported usage, `partial` when some did not, and `unknown` when none did (a text-only transport such as Codex reports nothing). Recorded rollouts carry `usage` and `judgeUsage` per entry, so a mock replay reports the cost of the recording it reuses rather than zero.
 
 `repeatability` separates task-level variation from rerun variation. `liftCi95` is a paired 95% t-interval over the per-task lifts (null below two scored tasks). With `--trials` of two or more, `withinTaskStdDev` is the mean per-task standard deviation of the per-trial lift, and `status` is `stable` only when the interval excludes zero on the lift's side; otherwise it is `unstable` and a `pass` is downgraded to `warn`. A single-trial run reports `single-trial`: it can show lift, but it cannot show that the lift repeats.
 
@@ -445,7 +445,7 @@ Mock determinism is preserved by recording the judge's binary verdict (PASS/FAIL
 
 **Data egress:** During `--live`, the judge dispatches candidate arm output to the configured vendor for grading. A one-time warning is printed at the start of each live run.
 
-If a mock run reports insufficient coverage, inspect the warning for discarded or missing `_rollouts` entries, then run a live recording pass after fixing the fixture or skill. Live promotion requires a working protected Claude or Codex profile with `isolation: "enforced"`; other profiles remain exploratory.
+If a mock run reports insufficient coverage, inspect the warning for discarded or missing `_rollouts` entries, then run a live recording pass after fixing the fixture or skill. Live promotion requires a working protected Claude profile with `isolation: "enforced"`; other profiles remain exploratory.
 
 ---
 
@@ -465,7 +465,7 @@ These messages come from `oma skill eval` and `oma skill optimize`.
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | A fixture lacks `id`, `skill`, `domain`, `prompt`, or a numeric `weight`. Or `checker.type` is not `judge`, `assert`, or `regex`, or its `expect_contains` or `pattern` is missing. | Add or correct the field, for example `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | The skill body, prompt, checker, or evaluator protocol changed since recording. | Run `--live --record` again. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Fewer than five tasks were scored after skips and exclusions. | Fix the warnings printed above it, then record again. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude or Codex model (see [Choose the evaluation and optimizer models](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | The `eval` role resolves to a vendor without a protected profile. | Set `agents.eval` to a Claude model (see [Choose the evaluation and optimizer models](#choose-the-evaluation-and-optimizer-models)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | An arm or judge call exceeded `OMA_SKILL_EVAL_TIMEOUT_MS`. | Raise `OMA_SKILL_EVAL_TIMEOUT_MS` for fixtures that need long answers. |
 | `Choose either --live or --mock` | Both flags were passed. | Pass one of them. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` ran without `--live`. | Add `--live`, or use `oma skill eval --mock` for offline checks. |

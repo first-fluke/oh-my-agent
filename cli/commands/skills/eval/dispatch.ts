@@ -17,14 +17,16 @@ import {
 } from "../../../constants/vendors.js";
 import {
   getProtectedTextCapability,
-  prepareProtectedTextWorkspace,
   protectTextInvocation,
-  resolveProtectedTextEffort,
+  selectedArgs,
 } from "../../../io/protected-text.js";
-import { planDispatch } from "../../../io/runtime-dispatch.js";
+import { ConfigError } from "../../../io/runtime-dispatch/config-error.js";
+import { resolveAgentPlan } from "../../../io/runtime-dispatch/resolve-plan.js";
+import { type Invocation, planDispatch } from "../../../io/runtime-dispatch.js";
 import {
   resolvePromptFlag,
   resolveVendor,
+  type VendorConfig,
 } from "../../../platform/agent-config.js";
 import {
   type DispatchUsage,
@@ -94,7 +96,6 @@ export function runEvalDispatchDetailed(
     env: NodeJS.ProcessEnv;
     input?: string;
     outputKind?: "text" | "vendor-envelope";
-    protectedProfile?: string;
   },
   cwd: string,
   prompt: string,
@@ -185,7 +186,6 @@ function runEvalDispatchOnceAsync(
   viaStdin: boolean,
   execArgs: string[],
 ): Promise<{ output: string; usage: DispatchUsage }> {
-  const prepared = prepareProtectedTextWorkspace(invocation);
   const input = invocation.input ?? (viaStdin ? prompt : undefined);
   return new Promise((resolve, reject) => {
     const child = execFile(
@@ -193,14 +193,13 @@ function runEvalDispatchOnceAsync(
       execArgs,
       {
         cwd,
-        env: prepared.invocation.env,
+        env: invocation.env,
         encoding: "utf-8",
         maxBuffer: 64 * 1024 * 1024,
         timeout: evalDispatchTimeoutMs() + 1_000,
         killSignal: "SIGTERM",
       },
       (error, stdout, stderr) => {
-        prepared.cleanup();
         if (error) {
           reject(
             mapDispatchFailure(
@@ -270,19 +269,11 @@ function mapDispatchFailure(err: unknown): EvalDispatchError {
 
 function isDispatchTimeout(err: unknown): boolean {
   const e = err as {
-    status?: number | null;
     signal?: string | null;
     killed?: boolean;
     code?: string;
   };
-  // execFileSync's own timeout kills with SIGTERM (status null); the
-  // protected text wrapper reports its internal timeout as exit 143.
-  return (
-    e.signal === "SIGTERM" ||
-    e.killed === true ||
-    e.status === 143 ||
-    e.code === "ETIMEDOUT"
-  );
+  return e.signal === "SIGTERM" || e.killed === true || e.code === "ETIMEDOUT";
 }
 
 function runEvalDispatchOnce(
@@ -293,13 +284,10 @@ function runEvalDispatchOnce(
   execArgs: string[],
 ): { output: string; usage: DispatchUsage } {
   const { command } = invocation;
-  let cleanup = () => {};
   try {
-    const prepared = prepareProtectedTextWorkspace(invocation);
-    cleanup = prepared.cleanup;
     const output = execFileSync(command, execArgs, {
       cwd,
-      env: prepared.invocation.env,
+      env: invocation.env,
       encoding: "utf-8",
       input: invocation.input ?? (viaStdin ? prompt : undefined),
       // stdin: pipe the prompt when via-stdin; otherwise ignore. stdout captured;
@@ -319,8 +307,6 @@ function runEvalDispatchOnce(
     );
   } catch (err) {
     throw mapDispatchFailure(err);
-  } finally {
-    cleanup();
   }
 }
 
@@ -388,8 +374,7 @@ export function warnOnErrorEnvelope(output: string): boolean {
  * does not prevent tools from reading the original project outside that cwd.
  * Protected text capabilities disable discovery and tools before model input.
  *
- * - `enforced`    — an implemented text-only profile; runtime profile or protocol
- *                   failures abort evaluation before evidence can be accepted.
+ * - `enforced`    — an implemented text-only profile and no HOME copy.
  * - `best-effort` — a HOME copy remains visible, the skill id is unsafe, or the
  *                   vendor lacks an implemented evaluation confinement profile.
  * - `unavailable` — HOME-based vendor (`requiresHomeConsent`, e.g. antigravity)
@@ -415,9 +400,6 @@ export function resolveSkillIsolation(
     return "best-effort";
   }
   if (!getProtectedTextCapability(vendor).supported) return "best-effort";
-  // Codex's app-server profile suppresses all instruction discovery and verifies
-  // instructionSources before the turn. Claude retains its existing HOME check.
-  if (vendor === "codex") return "enforced";
   const homeSkill = join(homedir(), spec.homePath, skillId);
   return existsSync(homeSkill) ? "best-effort" : "enforced";
 }
@@ -511,6 +493,60 @@ export function isolateEvalMemory(invocation: {
 }
 
 /**
+ * `codex exec` refuses a directory outside Git unless told otherwise, and would
+ * parse a prompt that starts with the `---` of a SKILL.md as an option, so the
+ * prompt goes over stdin. Without `--json`, stdout holds only the final answer.
+ */
+function codexEvalInvocation(invocation: Invocation, prompt: string) {
+  let effort: string | undefined;
+  try {
+    effort = resolveAgentPlan("eval-agent").effort;
+  } catch (error) {
+    if (!(error instanceof ConfigError)) throw error;
+  }
+  return {
+    ...isolateEvalMemory(invocation),
+    args: [
+      "exec",
+      "--sandbox",
+      "read-only",
+      "--ephemeral",
+      "--skip-git-repo-check",
+      ...selectedArgs(invocation.args, ["-m", "--model", "-c"]),
+      ...(effort ? ["-c", `model_reasoning_effort=${effort}`] : []),
+      "-",
+    ],
+    input: prompt,
+    outputKind: "text" as const,
+  };
+}
+
+function planEvalInvocation(
+  vendor: string,
+  vendorConfig: VendorConfig,
+  promptFlag: string | null,
+  prompt: string,
+  workspace: string,
+) {
+  const { invocation } = planDispatch(
+    "eval-agent",
+    vendor,
+    vendorConfig,
+    promptFlag,
+    prompt,
+    process.env,
+    { readOnly: true },
+  );
+  if (getProtectedTextCapability(vendor).supported)
+    return protectTextInvocation(invocation, vendor, prompt);
+  if (vendor === "codex") return codexEvalInvocation(invocation, prompt);
+  return isolateEvalRuntime(
+    stripUndefinedEvalAgentFlag(invocation, vendor, workspace),
+    vendor,
+  );
+}
+
+/**
  * Build the real live-dispatch function that spawns a subprocess via planDispatch
  * and captures its stdout. Uses execFileSync so the call blocks until the agent
  * exits and stdout is fully captured.
@@ -554,28 +590,13 @@ export function buildLiveDispatchFn(
       }
     }
 
-    const dispatch = planDispatch(
-      "eval-agent",
+    const invocation = planEvalInvocation(
       vendor,
       vendorConfig,
       promptFlag,
       prompt,
-      process.env,
-      { readOnly: true },
+      workspace,
     );
-    const invocation = getProtectedTextCapability(vendor).supported
-      ? protectTextInvocation(
-          dispatch.invocation,
-          vendor,
-          prompt,
-          evalDispatchTimeoutMs(),
-          resolveProtectedTextEffort("eval-agent"),
-        )
-      : isolateEvalRuntime(
-          stripUndefinedEvalAgentFlag(dispatch.invocation, vendor, workspace),
-          vendor,
-        );
-
     return runEvalDispatchDetailedAsync(
       invocation,
       cwd,
@@ -613,31 +634,13 @@ export function buildJudgeDispatchFn(
       judgeEgressWarned = true;
     }
 
-    const dispatch = planDispatch(
-      "eval-agent",
+    const invocation = planEvalInvocation(
       vendor,
       vendorConfig,
       promptFlag,
       gradingPrompt,
-      process.env,
-      { readOnly: true },
+      process.cwd(),
     );
-    const invocation = getProtectedTextCapability(vendor).supported
-      ? protectTextInvocation(
-          dispatch.invocation,
-          vendor,
-          gradingPrompt,
-          evalDispatchTimeoutMs(),
-          resolveProtectedTextEffort("eval-agent"),
-        )
-      : isolateEvalRuntime(
-          stripUndefinedEvalAgentFlag(
-            dispatch.invocation,
-            vendor,
-            process.cwd(),
-          ),
-          vendor,
-        );
     const judgeWorkspace = mkdtempSync(join(tmpdir(), "oma-eval-judge-"));
     // The workspace must outlive the subprocess; removing it in a synchronous
     // finally would delete the judge's cwd while it is still running.

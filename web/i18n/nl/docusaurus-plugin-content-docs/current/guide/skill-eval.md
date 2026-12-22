@@ -269,7 +269,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-De Maintainer en Proposer van `oma skill optimize` lossen de rol `opt-agent` op. De map `agents:` heeft geen sleutel `opt` (het configuratieschema weigert onbekende sleutels), dus deze rol volgt altijd de actieve `model_preset`, of `agents.default.cli` bij `model_preset: auto`. Zonder `agents.eval` gebruikt de rol `eval` dezelfde fallback. Promotie vereist `isolation: enforced`, wat alleen de beschermde Claude- en native Codex-profielen bieden (zie [Skillisolatie](#skill-isolation-keeping-the-baseline-honest)).
+De Maintainer en Proposer van `oma skill optimize` lossen de rol `opt-agent` op. De map `agents:` heeft geen sleutel `opt` (het configuratieschema weigert onbekende sleutels), dus deze rol volgt altijd de actieve `model_preset`, of `agents.default.cli` bij `model_preset: auto`. Zonder `agents.eval` gebruikt de rol `eval` dezelfde fallback. Promotie vereist `isolation: enforced`, wat alleen het beschermde Claude-profiel biedt (zie [Skillisolatie](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Meting van negative transfer {#negative-transfer-measurement}
 
@@ -283,20 +283,20 @@ Elke `negativeTransfer`-invoer bevat `trials` (de gepaarde vergelijkingen achter
 
 `utilityLift` is alleen betekenisvol als de **baseline-arm zonder de doel-skill draait**. Het probleem: een gedispatchte agent laadt automatisch elke skill die in zijn runtime is geïnstalleerd. Een naïeve baseline zou daardoor toch de skill oppikken die juist zonder skill moet worden gemeten — de vergelijking wordt vervuild (baseline ≈ behandeling, lift ≈ 0).
 
-Daarom draait `--live` **beide armen in aparte tijdelijke workspaces**. Beschermde Claude- en Codex-profielen schakelen automatische ontdekking van skills/instructies en agenttools uit. De behandeling ontvangt de doel-skill **alleen** via de geïnjecteerde `SKILL.md`. Exploratieve profielen gebruiken een gefilterde skillmap zonder de doel-skill, maar dat alleen bewijst de isolatie niet.
+Daarom draait `--live` **beide armen in aparte tijdelijke workspaces**. Het beschermde Claude-profiel schakelt automatische ontdekking van skills/instructies en agenttools uit. De behandeling ontvangt de doel-skill **alleen** via de geïnjecteerde `SKILL.md`. Exploratieve profielen gebruiken een gefilterde skillmap zonder de doel-skill, maar dat alleen bewijst de isolatie niet.
 
 Een schone werkmap verbergt de ontdekking van projectlokale skills, maar de runtime-isolatie hangt ook af van het vendorprofiel. Het rapport verklaart het geverifieerde niveau via `isolation`:
 
 | Status | Betekenis |
 |---|---|
-| `enforced` | Beschermde Claude met een geldige doel-ID en zonder HOME-kopie, of native Codex met onderdrukking van discovery en tools en runtime-threadcontroles. Een mislukt runtimecontract breekt de dispatch af. |
+| `enforced` | Beschermde Claude met een geldige doel-ID en zonder HOME-kopie. |
 | `best-effort` | Een runtime zonder beschermd tekstprofiel, een ongeldige doel-ID of een HOME-kopie van Claude; de isolatie is niet geverifieerd. |
 | `unavailable` | HOME-gebaseerde vendor (bijvoorbeeld **antigravity**, die `~/.gemini/antigravity-cli/skills` leest); een schone CWD kan die niet verbergen. Er wordt een waarschuwing geprint en het resultaat krijgt lage betrouwbaarheid. |
 | n/a | mock-modus — geen live dispatch. |
 
-Andere runtimeprofielen blijven beschikbaar voor exploratieve evaluatie, maar resultaten met `best-effort` en `unavailable` blokkeren promotie bij live optimalisatie. De eval-vendor volgt de agentrol `eval`. Codex gebruikt zijn native CLI-login en het geconfigureerde model en de geconfigureerde provider via `app-server`; het schakelt niet stilzwijgend over op Claude of een API-key-client. Het beschermde Codex-contract richt zich op CLI 0.154.x op macOS/Linux met native bestandsopslag voor credentials en een bestaande `auth.json`. Een privé tijdelijke config-home verwijst naar de originele config- en auth-bestanden en sluit gedeelde bootstrapstatus uit; credentials worden niet gekopieerd en native verversing gebruikt het originele auth-bestand. Credentialopslag via keyring, auto en ephemeral wordt momenteel niet ondersteund. Niet-ondersteunde versies, opslagmodi en contractfouten worden dispatchfouten.
+Andere runtimeprofielen blijven beschikbaar voor exploratieve evaluatie, maar resultaten met `best-effort` en `unavailable` blokkeren promotie bij live optimalisatie. De eval-vendor volgt de agentrol `eval`. Codex draait als `codex exec` in zijn alleen-lezen sandbox met je eigen login, model en provider. Het laadt nog steeds instructies en skills uit HOME, dus de status is `best-effort`.
 
-Judges draaien in verse tijdelijke mappen met uitgeschakeld optimalisatiegeheugen. Claude- en Codex-judges gebruiken hetzelfde beschermde teksttransport als de evaluatiearmen. De vendorconfiguratie van de judge ligt vast voor de duur van de run.
+Judges draaien in verse tijdelijke mappen met uitgeschakeld optimalisatiegeheugen. Ze gebruiken hetzelfde transport als de evaluatiearmen. De vendorconfiguratie van de judge ligt vast voor de duur van de run.
 
 ### --live --record {#live-record}
 
@@ -406,7 +406,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` telt op wat de vendor heeft gerapporteerd voor de gescoorde armen en, afzonderlijk, voor hun judge-aanroepen: aantal dispatches, invoer- en uitvoertokens (inclusief cachelezingen en cacheschrijfacties) en kosten in USD. `status` is `actual` wanneer elke dispatch verbruik heeft gerapporteerd, `partial` wanneer sommige dat niet deden en `unknown` wanneer geen enkele dat deed (een transport met alleen tekst, zoals de Codex-bridge, rapporteert niets). Vastgelegde rollouts bevatten per invoer `usage` en `judgeUsage`, zodat een mock-replay de kosten rapporteert van de opname die hij hergebruikt in plaats van nul.
+`usage` telt op wat de vendor heeft gerapporteerd voor de gescoorde armen en, afzonderlijk, voor hun judge-aanroepen: aantal dispatches, invoer- en uitvoertokens (inclusief cachelezingen en cacheschrijfacties) en kosten in USD. `status` is `actual` wanneer elke dispatch verbruik heeft gerapporteerd, `partial` wanneer sommige dat niet deden en `unknown` wanneer geen enkele dat deed (een transport met alleen tekst, zoals Codex, rapporteert niets). Vastgelegde rollouts bevatten per invoer `usage` en `judgeUsage`, zodat een mock-replay de kosten rapporteert van de opname die hij hergebruikt in plaats van nul.
 
 `repeatability` scheidt variatie tussen taken van variatie tussen herhaalde runs. `liftCi95` is een gepaard 95%-t-interval over de lifts per taak (`null` bij minder dan twee gescoorde taken). Met `--trials` van twee of meer is `withinTaskStdDev` de gemiddelde standaarddeviatie per taak van de lift per proef en is `status` alleen `stable` wanneer het interval nul uitsluit aan de kant van de lift; anders is het `unstable` en wordt een `pass` verlaagd naar `warn`. Een run met één proef rapporteert `single-trial`: die kan lift tonen, maar niet aantonen dat de lift zich herhaalt.
 
@@ -435,7 +435,7 @@ Mock-determinisme blijft behouden doordat het binaire oordeel van de judge (PASS
 
 **Data-uitstroom:** tijdens `--live` stuurt de judge uitvoer van de kandidaatarm naar de geconfigureerde vendor voor beoordeling. Aan het begin van elke live run wordt één keer een waarschuwing geprint.
 
-Als een mock-run onvoldoende dekking meldt, inspecteer je de waarschuwing op weggegooide of ontbrekende `_rollouts`-invoeren en voer je een live recording-pass uit nadat je de fixture of skill hebt hersteld. Live promotie vereist een werkend beschermd Claude- of Codex-profiel met `isolation: "enforced"`; andere profielen blijven exploratief.
+Als een mock-run onvoldoende dekking meldt, inspecteer je de waarschuwing op weggegooide of ontbrekende `_rollouts`-invoeren en voer je een live recording-pass uit nadat je de fixture of skill hebt hersteld. Live promotie vereist een werkend beschermd Claude-profiel met `isolation: "enforced"`; andere profielen blijven exploratief.
 
 ---
 
@@ -455,7 +455,7 @@ Deze meldingen komen van `oma skill eval` en `oma skill optimize`.
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Een fixture mist `id`, `skill`, `domain`, `prompt` of een numeriek `weight`. Of `checker.type` is geen `judge`, `assert` of `regex`, of `expect_contains` of `pattern` ontbreekt. | Voeg het veld toe of corrigeer het, bijvoorbeeld `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | De skillbody, prompt, checker of het evaluatorprotocol is sinds de opname gewijzigd. | Voer `--live --record` opnieuw uit. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Na overslaan en uitsluitingen zijn minder dan vijf taken gescoord. | Los de waarschuwingen op die erboven worden geprint en neem daarna opnieuw op. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | De rol `eval` wordt opgelost naar een vendor zonder beschermd profiel. | Stel `agents.eval` in op een Claude- of Codex-model (zie [De evaluatie- en optimizermodellen kiezen](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | De rol `eval` wordt opgelost naar een vendor zonder beschermd profiel. | Stel `agents.eval` in op een Claude-model (zie [De evaluatie- en optimizermodellen kiezen](#choose-the-evaluation-and-optimizer-models)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Een arm- of judge-aanroep overschreed `OMA_SKILL_EVAL_TIMEOUT_MS`. | Verhoog `OMA_SKILL_EVAL_TIMEOUT_MS` voor fixtures die lange antwoorden nodig hebben. |
 | `Choose either --live or --mock` | Beide vlaggen zijn meegegeven. | Geef er één mee. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` draaide zonder `--live`. | Voeg `--live` toe, of gebruik `oma skill eval --mock` voor offline controles. |

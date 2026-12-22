@@ -2907,13 +2907,7 @@ describe("resolveSkillIsolation", () => {
     ).toBe("enforced");
   });
 
-  it("returns enforced for the verified Codex text profile", async () => {
-    expect(
-      resolveSkillIsolation("codex", "__oma_test_nonexistent_skill__"),
-    ).toBe("enforced");
-  });
-
-  it.each(["qwen", "gemini", "cursor", "opencode"])(
+  it.each(["codex", "qwen", "gemini", "cursor", "opencode"])(
     "does not claim enforced isolation for %s without a confinement profile",
     async (vendor) => {
       expect(

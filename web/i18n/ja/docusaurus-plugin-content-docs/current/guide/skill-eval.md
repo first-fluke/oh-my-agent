@@ -271,7 +271,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-`oma skill optimize` の Maintainer と Proposer は `opt-agent` ロールを解決します。`agents:` マップには `opt` キーがありません（設定スキーマは未知のキーを拒否します）。そのため、このロールは常にアクティブな `model_preset` に従い、`model_preset: auto` では `agents.default.cli` に従います。`agents.eval` がない場合、`eval` ロールも同じフォールバックを使います。昇格には `isolation: enforced` が必要で、これを提供するのは保護された Claude とネイティブ Codex のプロファイルだけです（[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照）。
+`oma skill optimize` の Maintainer と Proposer は `opt-agent` ロールを解決します。`agents:` マップには `opt` キーがありません（設定スキーマは未知のキーを拒否します）。そのため、このロールは常にアクティブな `model_preset` に従い、`model_preset: auto` では `agents.default.cli` に従います。`agents.eval` がない場合、`eval` ロールも同じフォールバックを使います。昇格には `isolation: enforced` が必要で、これを提供するのは保護された Claude のプロファイルだけです（[スキルの隔離](#skill-isolation-keeping-the-baseline-honest)を参照）。
 
 #### 負の転移の測定
 
@@ -285,20 +285,20 @@ agents:
 
 `utilityLift` は、**ベースライン実験群が対象スキルなしで実行される場合だけ**意味があります。ディスパッチされたエージェントはランタイムにインストールされた全スキルを自動ロードするため、単純なベースラインでも測定対象のスキルを読み込むことがあります。これでは比較が汚染され、ベースラインと処置群がほぼ同じになり、改善幅がほぼ 0 になります。
 
-これを防ぐため、`--live` は**両方の実験群を別々の一時ワークスペース**で実行します。保護された Claude と Codex のプロファイルは、スキルと指示の自動検出、およびエージェントツールを無効にします。処置群は、注入された `SKILL.md` **だけ**を通じて対象スキルを受け取ります。探索用のプロファイルは、対象を除いたフィルター済みの skills ディレクトリを使いますが、それだけでは隔離が保たれた証明にはなりません。
+これを防ぐため、`--live` は**両方の実験群を別々の一時ワークスペース**で実行します。保護された Claude のプロファイルは、スキルと指示の自動検出、およびエージェントツールを無効にします。処置群は、注入された `SKILL.md` **だけ**を通じて対象スキルを受け取ります。探索用のプロファイルは、対象を除いたフィルター済みの skills ディレクトリを使いますが、それだけでは隔離が保たれた証明にはなりません。
 
 クリーンな作業ディレクトリは、プロジェクトローカルのスキル検出を隠せます。ただし、ランタイムの隔離はベンダーのプロファイルにも左右されます。レポートの `isolation` フィールドには、検証された隔離の水準が示されます。
 
 | 状態 | 意味 |
 |---|---|
-| `enforced` | 対象 ID が有効で HOME にコピーがない、保護された Claude。または、検出とツールの抑止およびランタイムのスレッド検査を備えたネイティブ Codex。ランタイム契約に失敗するとディスパッチを中止する。 |
+| `enforced` | 対象 ID が有効で HOME にコピーがない、保護された Claude。 |
 | `best-effort` | 保護されたテキストプロファイルを持たないランタイム、無効な対象 ID、Claude の HOME のコピーのいずれか。隔離は検証されない。 |
 | `unavailable` | HOME ベースのベンダー（例: `~/.gemini/antigravity-cli/skills` を読む **antigravity**）。クリーンな cwd では隠せない。警告を表示し、結果を低信頼度として扱う。 |
 | `n/a` | モックモード。ライブのディスパッチはありません。 |
 
-他のランタイムプロファイルも探索的な評価には使えますが、`best-effort` と `unavailable` の結果は、ライブ最適化の昇格をブロックします。評価ベンダーは `eval` エージェントロールに従います。Codex は、ネイティブの CLI ログインと設定済みのモデル／プロバイダーを `app-server` 経由で使い、黙って Claude や API キーのクライアントへ切り替えることはありません。保護された Codex の契約は、macOS/Linux 上の CLI 0.154.x で、ネイティブのファイル認証情報ストレージと既存の `auth.json` を使う構成を対象とします。専用の一時的な設定ホームが、元の設定ファイルと認証ファイルを参照しつつ、共有のブートストラップ状態は除外します。認証情報はコピーされず、ネイティブのリフレッシュは元の認証ファイルを使います。keyring、auto、ephemeral の認証情報ストアは、現時点では未対応です。未対応のバージョン、ストレージモード、契約の失敗は、ディスパッチエラーになります。
+他のランタイムプロファイルも探索的な評価には使えますが、`best-effort` と `unavailable` の結果は、ライブ最適化の昇格をブロックします。評価ベンダーは `eval` エージェントロールに従います。Codex は `codex exec` として読み取り専用サンドボックスで実行され、既存のログイン、モデル、プロバイダーを使います。HOME の指示とスキルは引き続き読み込まれるため、ステータスは `best-effort` です。
 
-judge は、最適化メモリを無効にした新しい一時ディレクトリで実行されます。Claude と Codex の judge は、評価の実験群と同じ保護されたテキストトランスポートを使います。judge のベンダー設定は、その実行中は固定されます。
+judge は、最適化メモリを無効にした新しい一時ディレクトリで実行されます。judge は評価の実験群と同じトランスポートを使います。judge のベンダー設定は、その実行中は固定されます。
 
 ### `--live --record`
 
@@ -408,7 +408,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` は、採点した実験群についてベンダーが報告した内容と、それとは別に judge 呼び出しについて報告した内容を合計します。ディスパッチ数、入力トークンと出力トークン（キャッシュの読み取りと書き込みを含む）、USD のコストです。`status` は、すべてのディスパッチが使用量を報告した場合は `actual`、一部が報告しなかった場合は `partial`、どれも報告しなかった場合は `unknown` になります（Codex ブリッジのようなテキストのみのトランスポートは、何も報告しません）。記録済みのロールアウトはエントリごとに `usage` と `judgeUsage` を持つため、モック再生では、ゼロではなく、再利用する記録のコストが報告されます。
+`usage` は、採点した実験群についてベンダーが報告した内容と、それとは別に judge 呼び出しについて報告した内容を合計します。ディスパッチ数、入力トークンと出力トークン（キャッシュの読み取りと書き込みを含む）、USD のコストです。`status` は、すべてのディスパッチが使用量を報告した場合は `actual`、一部が報告しなかった場合は `partial`、どれも報告しなかった場合は `unknown` になります（Codex のようなテキストのみのトランスポートは、何も報告しません）。記録済みのロールアウトはエントリごとに `usage` と `judgeUsage` を持つため、モック再生では、ゼロではなく、再利用する記録のコストが報告されます。
 
 `repeatability` は、タスク間のばらつきと、再実行によるばらつきを分けます。`liftCi95` は、タスクごとの改善幅に対する、対応のある 95% t 区間です（採点されたタスクが 2 つ未満の場合は null）。`--trials` が 2 以上のとき、`withinTaskStdDev` は、試行ごとの改善幅について、タスクごとの標準偏差を平均した値です。`status` が `stable` になるのは、区間が改善幅と同じ符号の側でゼロを含まない場合だけで、そうでなければ `unstable` になり、`pass` は `warn` に格下げされます。単一試行の実行は `single-trial` を報告します。改善幅は示せても、その改善幅が繰り返し得られることは示せません。
 
@@ -437,7 +437,7 @@ oma skill eval --skill oma-scholar --json --require-coverage
 
 **データ送信：** `--live` では、judge が候補実験群の出力を設定されたベンダーへ送って採点します。各ライブ実行の開始時に 1 回限りの警告を表示します。
 
-モック実行でカバレッジ不足が出た場合は、破棄または欠落した `_rollouts` エントリの警告を確認し、フィクスチャまたはスキルを修正してからライブ記録を行います。ライブでの昇格には、動作する保護された Claude または Codex のプロファイルと `isolation: "enforced"` が必要です。他のプロファイルは探索用のままです。
+モック実行でカバレッジ不足が出た場合は、破棄または欠落した `_rollouts` エントリの警告を確認し、フィクスチャまたはスキルを修正してからライブ記録を行います。ライブでの昇格には、動作する保護された Claude のプロファイルと `isolation: "enforced"` が必要です。他のプロファイルは探索用のままです。
 
 ---
 
@@ -457,7 +457,7 @@ oma skill eval --skill oma-scholar --json --require-coverage
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | フィクスチャに `id`、`skill`、`domain`、`prompt`、または数値の `weight` がない。または `checker.type` が `judge`、`assert`、`regex` のいずれでもないか、`expect_contains` や `pattern` がない。 | フィールドを追加または修正する（例: `weight: 1`）。 |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 記録後にスキル本文、プロンプト、チェッカー、評価器プロトコルのいずれかが変わった。 | `--live --record` を再実行する。 |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | スキップと除外の後に採点されたタスクが 5 つ未満。 | その上に表示された警告を修正してから、再度記録する。 |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude または Codex のモデルを設定する（[評価と最適化のモデルを選ぶ](#choose-the-evaluation-and-optimizer-models)を参照）。 |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` ロールが、保護されたプロファイルを持たないベンダーに解決される。 | `agents.eval` に Claude のモデルを設定する（[評価と最適化のモデルを選ぶ](#choose-the-evaluation-and-optimizer-models)を参照）。 |
 | `[oma skill eval] dispatch timed out after <N>s.` | 実験群または judge の呼び出しが `OMA_SKILL_EVAL_TIMEOUT_MS` を超えた。 | 長い回答が必要なフィクスチャでは `OMA_SKILL_EVAL_TIMEOUT_MS` を引き上げる。 |
 | `Choose either --live or --mock` | 両方のフラグを渡した。 | どちらか一方を渡す。 |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` を `--live` なしで実行した。 | `--live` を追加するか、オフラインでの確認には `oma skill eval --mock` を使う。 |

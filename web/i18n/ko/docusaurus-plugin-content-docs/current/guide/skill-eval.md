@@ -271,7 +271,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-`oma skill optimize`의 Maintainer와 Proposer는 `opt-agent` 역할을 해석합니다. `agents:` 맵에는 `opt` 키가 없으므로(설정 스키마가 알 수 없는 키를 거부합니다) 이 역할은 항상 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `agents.eval`이 없으면 `eval` 역할도 같은 폴백을 사용합니다. 승격에는 `isolation: enforced`가 필요하며, 이는 보호된 Claude 프로필과 네이티브 Codex 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).
+`oma skill optimize`의 Maintainer와 Proposer는 `opt-agent` 역할을 해석합니다. `agents:` 맵에는 `opt` 키가 없으므로(설정 스키마가 알 수 없는 키를 거부합니다) 이 역할은 항상 활성 `model_preset`을 따르며, `model_preset: auto`에서는 `agents.default.cli`를 따릅니다. `agents.eval`이 없으면 `eval` 역할도 같은 폴백을 사용합니다. 승격에는 `isolation: enforced`가 필요하며, 이는 보호된 Claude 프로필만 제공합니다([스킬 격리](#skill-isolation-keeping-the-baseline-honest) 참고).
 
 #### 음의 전이 측정 {#negative-transfer-measurement}
 
@@ -285,20 +285,20 @@ agents:
 
 `utilityLift`는 **baseline 갈래가 대상 스킬 없이 돌아갈 때만** 의미가 있습니다. 문제는 디스패치된 에이전트가 자기 런타임에 설치된 모든 스킬을 자동으로 로딩한다는 점입니다. 순진하게 만든 baseline은 *없어야 할* 그 스킬을 그대로 물고 들어가 비교를 오염시킵니다(baseline ≈ treatment, 향상 ≈ 0).
 
-이를 막기 위해 `--live`는 **두 갈래를 각각 별도의 임시 워크스페이스**에서 돌립니다. 보호된 Claude와 Codex 프로필은 스킬/지시 파일의 자동 탐색과 에이전트 도구를 끕니다. treatment는 주입된 `SKILL.md`로**만** 대상 스킬을 받습니다. 탐색용(exploratory) 프로필은 대상 스킬을 뺀 필터링된 스킬 디렉토리를 쓰지만, 그것만으로는 격리가 입증되지 않습니다.
+이를 막기 위해 `--live`는 **두 갈래를 각각 별도의 임시 워크스페이스**에서 돌립니다. 보호된 Claude 프로필은 스킬/지시 파일의 자동 탐색과 에이전트 도구를 끕니다. treatment는 주입된 `SKILL.md`로**만** 대상 스킬을 받습니다. 탐색용(exploratory) 프로필은 대상 스킬을 뺀 필터링된 스킬 디렉토리를 쓰지만, 그것만으로는 격리가 입증되지 않습니다.
 
 깨끗한 작업 디렉토리는 프로젝트 로컬의 스킬 탐색을 감추지만, 런타임 격리는 벤더 프로필에도 좌우됩니다. 보고서는 `isolation` 필드로 검증된 수준을 밝힙니다.
 
 | 상태 | 의미 |
 |---|---|
-| `enforced` | 유효한 대상 ID가 있고 HOME 사본이 없는 보호된 Claude, 또는 탐색/도구 차단과 런타임 스레드 검사를 갖춘 네이티브 Codex입니다. 런타임 계약이 실패하면 디스패치를 중단합니다. |
+| `enforced` | 유효한 대상 ID가 있고 HOME 사본이 없는 보호된 Claude입니다. |
 | `best-effort` | 보호된 텍스트 프로필이 없는 런타임, 유효하지 않은 대상 ID, 또는 Claude의 HOME 사본이 있는 경우입니다. 격리가 검증되지 않았습니다. |
 | `unavailable` | HOME 기반 벤더입니다(예: `~/.gemini/antigravity-cli/skills`를 읽는 **antigravity**). 깨끗한 cwd로는 감출 수 없습니다. 경고를 출력하고 결과를 신뢰도 낮음으로 표시합니다. |
 | n/a | mock 모드입니다. 라이브 디스패치가 없습니다. |
 
-다른 런타임 프로필은 탐색용 평가에 계속 쓸 수 있지만, `best-effort`와 `unavailable` 결과는 라이브 최적화의 승격을 막습니다. 평가 벤더는 `eval` 에이전트 역할을 따릅니다. Codex는 `app-server` 위에서 네이티브 CLI 로그인과 설정된 모델/프로바이더를 사용하며, 조용히 Claude나 API 키 클라이언트로 바꾸지 않습니다. 보호된 Codex 계약은 macOS/Linux에서 네이티브 파일 자격 증명 저장소와 기존 `auth.json`이 있는 CLI 0.154.x를 대상으로 합니다. 비공개 임시 설정 홈은 원본 설정/인증 파일을 참조하되 공유 부트스트랩 상태는 제외하며, 자격 증명은 복사하지 않고 네이티브 갱신은 원본 인증 파일을 사용합니다. 키링, 자동(auto), 임시(ephemeral) 자격 증명 저장소는 현재 지원하지 않습니다. 지원하지 않는 버전, 저장 방식, 계약 실패는 디스패치 오류가 됩니다.
+다른 런타임 프로필은 탐색용 평가에 계속 쓸 수 있지만, `best-effort`와 `unavailable` 결과는 라이브 최적화의 승격을 막습니다. 평가 벤더는 `eval` 에이전트 역할을 따릅니다. Codex는 읽기 전용 샌드박스에서 `codex exec`로 실행되며, 기존 로그인, 모델, 프로바이더를 사용합니다. HOME의 지시와 스킬은 그대로 불러오므로 상태는 `best-effort`입니다.
 
-judge는 새 임시 디렉토리에서 최적화 메모리를 끈 채 실행됩니다. Claude와 Codex judge는 평가 갈래와 같은 보호된 텍스트 전송 경로를 씁니다. judge 벤더 설정은 그 실행 동안 고정됩니다.
+judge는 새 임시 디렉토리에서 최적화 메모리를 끈 채 실행됩니다. judge는 평가 갈래와 같은 전송 경로를 씁니다. judge 벤더 설정은 그 실행 동안 고정됩니다.
 
 ### --live --record
 
@@ -408,7 +408,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage`는 채점된 갈래에서 벤더가 보고한 값과 그 갈래의 judge 호출에서 보고한 값을 따로 합산합니다. 디스패치 횟수, 입력 토큰과 출력 토큰(캐시 읽기·쓰기 포함), USD 비용이 들어갑니다. `status`는 모든 디스패치가 사용량을 보고하면 `actual`, 일부만 보고하면 `partial`, 하나도 보고하지 않으면 `unknown`입니다(Codex 브리지 같은 텍스트 전용 전송 경로는 아무것도 보고하지 않습니다). 기록된 롤아웃은 항목마다 `usage`와 `judgeUsage`를 담고 있으므로, mock 재생은 0이 아니라 재사용하는 기록의 비용을 보고합니다.
+`usage`는 채점된 갈래에서 벤더가 보고한 값과 그 갈래의 judge 호출에서 보고한 값을 따로 합산합니다. 디스패치 횟수, 입력 토큰과 출력 토큰(캐시 읽기·쓰기 포함), USD 비용이 들어갑니다. `status`는 모든 디스패치가 사용량을 보고하면 `actual`, 일부만 보고하면 `partial`, 하나도 보고하지 않으면 `unknown`입니다(Codex 같은 텍스트 전용 전송 경로는 아무것도 보고하지 않습니다). 기록된 롤아웃은 항목마다 `usage`와 `judgeUsage`를 담고 있으므로, mock 재생은 0이 아니라 재사용하는 기록의 비용을 보고합니다.
 
 `repeatability`는 태스크 수준의 변동과 재실행 변동을 구분합니다. `liftCi95`는 태스크별 lift를 짝지어 계산한 95% t 신뢰구간입니다(채점된 태스크가 2개 미만이면 null). `--trials`가 2 이상이면 `withinTaskStdDev`는 시행별 lift의 태스크별 표준편차를 평균한 값이며, `status`는 구간이 lift가 있는 쪽에서 0을 포함하지 않을 때만 `stable`입니다. 그렇지 않으면 `unstable`이고 `pass`는 `warn`으로 강등됩니다. 시행이 한 번인 실행은 `single-trial`을 보고합니다. lift를 보일 수는 있어도 그 lift가 반복된다는 것은 보일 수 없습니다.
 
@@ -437,7 +437,7 @@ mock의 결정성은 `--live --record` 도중 judge의 이진 판정(PASS/FAIL)�
 
 **데이터 유출 관련:** `--live` 중에는 judge가 후보 갈래의 출력을 채점을 위해 설정된 벤더로 보냅니다. 라이브 실행을 시작할 때마다 한 번씩 경고를 출력합니다.
 
-mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 `_rollouts` 항목에 관한 경고를 확인한 뒤 픽스처 또는 스킬을 수정하고 live 기록을 다시 실행하세요. 라이브 승격에는 `isolation: "enforced"`로 동작하는 보호된 Claude 또는 Codex 프로필이 필요하며, 다른 프로필은 탐색용으로 남습니다.
+mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 `_rollouts` 항목에 관한 경고를 확인한 뒤 픽스처 또는 스킬을 수정하고 live 기록을 다시 실행하세요. 라이브 승격에는 `isolation: "enforced"`로 동작하는 보호된 Claude 프로필이 필요하며, 다른 프로필은 탐색용으로 남습니다.
 
 ---
 
@@ -457,7 +457,7 @@ mock 실행이 커버리지 부족을 보고하면 폐기되었거나 누락된 
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | 픽스처에 `id`, `skill`, `domain`, `prompt`, 또는 숫자 `weight`가 없음. 또는 `checker.type`이 `judge`, `assert`, `regex`가 아니거나 `expect_contains`나 `pattern`이 없음. | 필드를 추가하거나 고치세요(예: `weight: 1`). |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | 기록 이후 스킬 본문, 프롬프트, 체커, 평가자 프로토콜이 바뀜. | `--live --record`를 다시 실행하세요. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | 건너뛰기와 제외 후 채점된 태스크가 5개 미만임. | 그 위에 출력된 경고를 해결한 뒤 다시 기록하세요. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 또는 Codex 모델로 설정하세요([평가 및 최적화기 모델 선택](#choose-the-evaluation-and-optimizer-models) 참고). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | `eval` 역할이 보호된 프로필이 없는 벤더로 해석됨. | `agents.eval`을 Claude 모델로 설정하세요([평가 및 최적화기 모델 선택](#choose-the-evaluation-and-optimizer-models) 참고). |
 | `[oma skill eval] dispatch timed out after <N>s.` | 갈래 또는 judge 호출이 `OMA_SKILL_EVAL_TIMEOUT_MS`를 초과함. | 긴 답이 필요한 픽스처라면 `OMA_SKILL_EVAL_TIMEOUT_MS`를 높이세요. |
 | `Choose either --live or --mock` | 두 플래그를 모두 전달함. | 둘 중 하나만 전달하세요. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize`를 `--live` 없이 실행함. | `--live`를 추가하거나, 오프라인 검사에는 `oma skill eval --mock`을 쓰세요. |

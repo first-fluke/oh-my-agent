@@ -271,7 +271,7 @@ agents:
     model: anthropic/claude-sonnet-5-5   # task arms, judges, routing probes
 ```
 
-Maintainer und Proposer von `oma skill optimize` lösen die Rolle `opt-agent` auf. Die `agents:`-Map hat keinen Schlüssel `opt` (das Konfigurationsschema lehnt unbekannte Schlüssel ab), daher folgt diese Rolle immer dem aktiven `model_preset` oder unter `model_preset: auto` dem `agents.default.cli`. Ohne `agents.eval` verwendet die Rolle `eval` denselben Fallback. Die Hochstufung erfordert `isolation: enforced`, was nur die geschützten Claude- und nativen Codex-Profile bieten (siehe [Skill-Isolierung](#skill-isolation-keeping-the-baseline-honest)).
+Maintainer und Proposer von `oma skill optimize` lösen die Rolle `opt-agent` auf. Die `agents:`-Map hat keinen Schlüssel `opt` (das Konfigurationsschema lehnt unbekannte Schlüssel ab), daher folgt diese Rolle immer dem aktiven `model_preset` oder unter `model_preset: auto` dem `agents.default.cli`. Ohne `agents.eval` verwendet die Rolle `eval` denselben Fallback. Die Hochstufung erfordert `isolation: enforced`, was nur das geschützte Claude-Profil bietet (siehe [Skill-Isolierung](#skill-isolation-keeping-the-baseline-honest)).
 
 #### Messung der negativen Übertragung
 
@@ -285,20 +285,20 @@ Jeder Eintrag in `negativeTransfer` enthält `trials` (die gepaarten Vergleiche 
 
 `utilityLift` ist nur aussagekräftig, wenn der **Baseline-Arm ohne Zielskill läuft**. Die Schwierigkeit: Ein verteilter Agent lädt automatisch jeden in seiner Laufzeit installierten Skill. Eine naive Baseline würde also weiterhin den Skill aufnehmen, der eigentlich gemessen werden soll — Baseline ≈ Treatment, Lift ≈ 0.
 
-Um dies zu verhindern, führt `--live` **beide Arme in getrennten temporären Workspaces** aus. Geschützte Claude- und Codex-Profile deaktivieren die automatische Erkennung von Skills und Anweisungen sowie Agentenwerkzeuge. Das Treatment erhält den Zielskill **nur** über die injizierte `SKILL.md`. Explorative Profile verwenden ein gefiltertes Skill-Verzeichnis ohne den Zielskill, was für sich allein aber keine Isolation beweist.
+Um dies zu verhindern, führt `--live` **beide Arme in getrennten temporären Workspaces** aus. Das geschützte Claude-Profil deaktiviert die automatische Erkennung von Skills und Anweisungen sowie Agentenwerkzeuge. Das Treatment erhält den Zielskill **nur** über die injizierte `SKILL.md`. Explorative Profile verwenden ein gefiltertes Skill-Verzeichnis ohne den Zielskill, was für sich allein aber keine Isolation beweist.
 
 Ein sauberes Arbeitsverzeichnis verbirgt die projektlokale Skill-Erkennung, doch die Isolation zur Laufzeit hängt auch vom Vendor-Profil ab. Der Bericht gibt über `isolation` die verifizierte Stufe an:
 
 | Status | Bedeutung |
 |---|---|
-| `enforced` | Geschütztes Claude mit gültiger Ziel-ID und ohne HOME-Kopie oder natives Codex mit Unterdrückung von Erkennung und Werkzeugen sowie Thread-Prüfungen zur Laufzeit. Ein fehlgeschlagener Laufzeitvertrag bricht den Dispatch ab. |
+| `enforced` | Geschütztes Claude mit gültiger Ziel-ID und ohne HOME-Kopie. |
 | `best-effort` | Eine Laufzeit ohne geschütztes Textprofil, eine ungültige Ziel-ID oder eine HOME-Kopie bei Claude; die Isolation ist nicht verifiziert. |
 | `unavailable` | HOME-basierter Vendor (z. B. **antigravity**, der `~/.gemini/antigravity-cli/skills` liest); ein sauberes CWD kann ihn nicht verbergen. Es wird eine Warnung ausgegeben, und das Ergebnis wird als wenig verlässlich gekennzeichnet. |
 | n/a | Mock-Modus — kein Live-Dispatch. |
 
-Andere Laufzeitprofile bleiben für die explorative Evaluierung verfügbar, aber Ergebnisse mit `best-effort` und `unavailable` blockieren die Hochstufung bei der Live-Optimierung. Der Evaluations-Vendor folgt der Agentenrolle `eval`. Codex verwendet seinen nativen CLI-Login und das konfigurierte Modell bzw. den konfigurierten Provider über `app-server`; es wechselt nicht stillschweigend zu Claude oder zu einem API-Key-Client. Der geschützte Codex-Vertrag zielt auf CLI 0.154.x unter macOS/Linux mit nativer dateibasierter Credential-Speicherung und einer vorhandenen `auth.json`. Ein privates temporäres Konfigurationsverzeichnis verweist auf die ursprünglichen Konfigurations- und Auth-Dateien und schließt dabei den gemeinsamen Bootstrap-Zustand aus; Credentials werden nicht kopiert, und die native Erneuerung verwendet die ursprüngliche Auth-Datei. Keyring-, Auto- und flüchtige Credential-Speicher werden derzeit nicht unterstützt. Nicht unterstützte Versionen, Speichermodi und Vertragsfehler werden zu Dispatch-Fehlern.
+Andere Laufzeitprofile bleiben für die explorative Evaluierung verfügbar, aber Ergebnisse mit `best-effort` und `unavailable` blockieren die Hochstufung bei der Live-Optimierung. Der Evaluations-Vendor folgt der Agentenrolle `eval`. Codex läuft als `codex exec` in seiner schreibgeschützten Sandbox mit Ihrem Login, Modell und Provider. Es lädt weiterhin Anweisungen und Skills aus HOME, daher ist sein Status `best-effort`.
 
-Judges laufen in frischen temporären Verzeichnissen mit deaktiviertem Optimierungsspeicher. Claude- und Codex-Judges verwenden denselben geschützten Text-Transport wie die Evaluierungsarme. Die Vendor-Konfiguration des Judges ist für den Lauf fest.
+Judges laufen in frischen temporären Verzeichnissen mit deaktiviertem Optimierungsspeicher. Sie verwenden denselben Transport wie die Evaluierungsarme. Die Vendor-Konfiguration des Judges ist für den Lauf fest.
 
 ### --live --record
 
@@ -408,7 +408,7 @@ Skill utility eval  (skill: oma-scholar)
 }
 ```
 
-`usage` summiert, was der Vendor für die bewerteten Arme und getrennt davon für deren Judge-Aufrufe gemeldet hat: Zahl der Dispatches, Eingabe- und Ausgabe-Tokens (einschließlich Cache-Lese- und -Schreibzugriffen) und Kosten in USD. `status` ist `actual`, wenn jeder Dispatch Nutzungsdaten gemeldet hat, `partial`, wenn einige keine gemeldet haben, und `unknown`, wenn keiner welche gemeldet hat (ein reiner Text-Transport wie die Codex-Bridge meldet nichts). Aufgezeichnete Rollouts tragen `usage` und `judgeUsage` pro Eintrag, sodass eine Mock-Wiedergabe die Kosten der wiederverwendeten Aufzeichnung meldet und nicht null.
+`usage` summiert, was der Vendor für die bewerteten Arme und getrennt davon für deren Judge-Aufrufe gemeldet hat: Zahl der Dispatches, Eingabe- und Ausgabe-Tokens (einschließlich Cache-Lese- und -Schreibzugriffen) und Kosten in USD. `status` ist `actual`, wenn jeder Dispatch Nutzungsdaten gemeldet hat, `partial`, wenn einige keine gemeldet haben, und `unknown`, wenn keiner welche gemeldet hat (ein reiner Text-Transport wie Codex meldet nichts). Aufgezeichnete Rollouts tragen `usage` und `judgeUsage` pro Eintrag, sodass eine Mock-Wiedergabe die Kosten der wiederverwendeten Aufzeichnung meldet und nicht null.
 
 `repeatability` trennt die Variation auf Aufgabenebene von der Variation zwischen Wiederholungen. `liftCi95` ist ein gepaartes 95-%-t-Intervall über die Lifts pro Aufgabe (null bei weniger als zwei bewerteten Aufgaben). Bei `--trials` von zwei oder mehr ist `withinTaskStdDev` die mittlere aufgabenweise Standardabweichung des Lifts pro Durchlauf, und `status` ist nur dann `stable`, wenn das Intervall die Null auf der Seite des Lifts ausschließt; andernfalls ist er `unstable`, und ein `pass` wird zu `warn` herabgestuft. Ein Lauf mit einem einzelnen Durchlauf meldet `single-trial`: Er kann einen Lift zeigen, aber nicht, dass sich der Lift wiederholt.
 
@@ -437,7 +437,7 @@ Die Mock-Deterministik bleibt erhalten, indem das binäre Urteil des Judges (PAS
 
 **Datenabfluss:** Während `--live` verteilt der Judge die Ausgabe des Kandidatenarms zur Bewertung an den konfigurierten Vendor. Zu Beginn jedes Live-Laufs wird einmalig gewarnt.
 
-Wenn ein Mock-Lauf unzureichende Coverage meldet, prüfen Sie die Warnung auf verworfene oder fehlende `_rollouts`-Einträge und führen Sie nach der Korrektur von Fixture oder Skill einen Live-Aufzeichnungslauf aus. Die Live-Hochstufung erfordert ein funktionierendes geschütztes Claude- oder Codex-Profil mit `isolation: "enforced"`; andere Profile bleiben explorativ.
+Wenn ein Mock-Lauf unzureichende Coverage meldet, prüfen Sie die Warnung auf verworfene oder fehlende `_rollouts`-Einträge und führen Sie nach der Korrektur von Fixture oder Skill einen Live-Aufzeichnungslauf aus. Die Live-Hochstufung erfordert ein funktionierendes geschütztes Claude-Profil mit `isolation: "enforced"`; andere Profile bleiben explorativ.
 
 ---
 
@@ -457,7 +457,7 @@ Diese Meldungen stammen von `oma skill eval` und `oma skill optimize`.
 | `[oma skill eval] skipped <file>: does not match TaskFixture schema` | Einer Fixture fehlt `id`, `skill`, `domain`, `prompt` oder ein numerisches `weight`. Oder `checker.type` ist nicht `judge`, `assert` oder `regex`, oder `expect_contains` bzw. `pattern` fehlt. | Ergänzen oder korrigieren Sie das Feld, zum Beispiel `weight: 1`. |
 | `[oma skill eval] discarded N stale rollout entries from _rollouts/<file>: <reason>. Re-run --live --record to refresh.` | Skill-Text, Prompt, Prüfer oder Evaluator-Protokoll haben sich seit der Aufzeichnung geändert. | Führen Sie `--live --record` erneut aus. |
 | `INSUFFICIENT COVERAGE — fewer than 5 tasks found.` | Nach Überspringungen und Ausschlüssen wurden weniger als fünf Aufgaben bewertet. | Beheben Sie die darüber ausgegebenen Warnungen und zeichnen Sie danach erneut auf. |
-| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Die Rolle `eval` wird zu einem Vendor ohne geschütztes Profil aufgelöst. | Setzen Sie `agents.eval` auf ein Claude- oder Codex-Modell (siehe [Modelle für Evaluierung und Optimierer wählen](#choose-the-evaluation-and-optimizer-models)). |
+| `[oma skill eval] isolation: <status> for vendor <vendor> — baseline may be contaminated; result is low-confidence.` | Die Rolle `eval` wird zu einem Vendor ohne geschütztes Profil aufgelöst. | Setzen Sie `agents.eval` auf ein Claude-Modell (siehe [Modelle für Evaluierung und Optimierer wählen](#choose-the-evaluation-and-optimizer-models)). |
 | `[oma skill eval] dispatch timed out after <N>s.` | Ein Arm- oder Judge-Aufruf hat `OMA_SKILL_EVAL_TIMEOUT_MS` überschritten. | Erhöhen Sie `OMA_SKILL_EVAL_TIMEOUT_MS` für Fixtures, die lange Antworten benötigen. |
 | `Choose either --live or --mock` | Beide Flags wurden übergeben. | Übergeben Sie eines davon. |
 | `[oma skill opt] mock optimization has no recorded proposal source. ...` | `oma skill optimize` lief ohne `--live`. | Fügen Sie `--live` hinzu, oder verwenden Sie `oma skill eval --mock` für Offline-Prüfungen. |
