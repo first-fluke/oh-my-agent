@@ -23,7 +23,7 @@ let projectDir: string;
 
 beforeAll(() => {
   projectDir = mkdtempSync(join(tmpdir(), "oma-test-filter-exec-"));
-  const hooksDir = join(projectDir, ".claude", "hooks");
+  const hooksDir = join(projectDir, ".agents", "hooks", "core");
   mkdirSync(hooksDir, { recursive: true });
   copyFileSync(FILTER_SOURCE, join(hooksDir, "filter-test-output.sh"));
 });

@@ -26,9 +26,6 @@ import {
 const STATE_MARKER_PATH = fileURLToPath(
   new URL("../../.agents/hooks/core/state-marker.ts", import.meta.url),
 );
-const KEYWORD_DETECTOR_PATH = fileURLToPath(
-  new URL("../../.agents/hooks/core/keyword-detector.ts", import.meta.url),
-);
 
 /** Run a writer module in a real bun subprocess; resolve with its exit code. */
 function runWriter(scriptPath: string, args: string[]): Promise<number> {
@@ -212,61 +209,5 @@ describe("claimActiveSession — active-pointer no-stomp (M12c)", () => {
     const index = readIndex(projectDir);
     expect(index.active.main).toBe("oma-main");
     expect(index.active["tool.recap"]).toBe("oma-recap");
-  });
-});
-
-describe("keyword-detector kw-state locking (M12)", () => {
-  let projectDir: string;
-
-  beforeEach(() => {
-    projectDir = mkdtempSync(join(tmpdir(), "oma-kw-lock-"));
-  });
-
-  afterEach(() => {
-    rmSync(projectDir, { recursive: true, force: true });
-    vi.restoreAllMocks();
-  });
-
-  it("updateKwState merges sequential records under the lock", async () => {
-    const { loadKwState, recordKwTrigger, updateKwState } = await import(
-      "../../.agents/hooks/core/keyword-detector.ts"
-    );
-    updateKwState(projectDir, (s) => recordKwTrigger(s, "work"));
-    updateKwState(projectDir, (s) => recordKwTrigger(s, "ralph"));
-    const state = loadKwState(projectDir);
-    expect(state.triggers.work?.count).toBe(1);
-    expect(state.triggers.ralph?.count).toBe(1);
-    const kwPath = join(
-      projectDir,
-      ".agents",
-      "state",
-      "keyword-detector-state.json",
-    );
-    expect(existsSync(`${kwPath}.lock`)).toBe(false);
-  });
-
-  it("concurrent processes do not lose trigger records", async () => {
-    const writerPath = join(projectDir, "kw-writer.mjs");
-    writeFileSync(
-      writerPath,
-      `import { updateKwState, recordKwTrigger } from ${JSON.stringify(KEYWORD_DETECTOR_PATH)};\n` +
-        `const [dir, prefix] = process.argv.slice(2);\n` +
-        `for (let i = 0; i < 6; i++) updateKwState(dir, (s) => recordKwTrigger(s, prefix + "-" + i));\n`,
-    );
-    const prefixes = ["k1", "k2", "k3", "k4"];
-    const codes = await Promise.all(
-      prefixes.map((prefix) => runWriter(writerPath, [projectDir, prefix])),
-    );
-    expect(codes).toEqual([0, 0, 0, 0]);
-
-    const { loadKwState } = await import(
-      "../../.agents/hooks/core/keyword-detector.ts"
-    );
-    const state = loadKwState(projectDir);
-    for (const prefix of prefixes) {
-      for (let i = 0; i < 6; i++) {
-        expect(state.triggers[`${prefix}-${i}`]?.count).toBe(1);
-      }
-    }
   });
 });

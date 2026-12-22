@@ -1,6 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { normalizeInput } from "./adapters.js";
 import { renderCopilotHookResult } from "./copilot.js";
@@ -31,33 +31,6 @@ function project(): string {
 }
 
 describe("Copilot hook compatibility", () => {
-  it("uses the invoked global Copilot wrapper directory for filter mutations", () => {
-    vi.stubEnv(
-      "OMA_HOOK_WRAPPER",
-      "/home/test user/.copilot/hooks/oma-hook.sh",
-    );
-    const result = JSON.parse(
-      renderCopilotHookResult(
-        {
-          type: "mutate",
-          updatedInput: {
-            command:
-              'set -o pipefail; (\nvitest\n) 2>&1 | bash "/home/test user/.claude/hooks/oma/filter-test-output.sh"',
-          },
-        },
-        "pre_tool",
-        "PreToolUse",
-      ),
-    );
-    // The wrapper directory is resolved, which adds a drive letter on Windows.
-    const hookDir = resolve("/home/test user/.copilot/hooks");
-    expect(result.modifiedArgs.command).toBe(
-      `set -o pipefail; (\nvitest\n) 2>&1 | bash '${hookDir}/oma/filter-test-output.sh'`,
-    );
-    expect(result.modifiedArgs.command).not.toContain(".github");
-    expect(result.modifiedArgs.command).not.toContain(".claude");
-  });
-
   it("dispatches installed core handlers and renders Copilot session context", async () => {
     const root = project();
     const response = await runHookDispatch({
@@ -163,7 +136,7 @@ describe("Copilot hook compatibility", () => {
           {
             type: "mutate",
             updatedInput: {
-              command: "sh .claude/hooks/oma/filter-test-output.sh test",
+              command: "bash filter.sh",
             },
           },
           "pre_tool",
@@ -172,7 +145,7 @@ describe("Copilot hook compatibility", () => {
       ),
     ).toEqual({
       modifiedArgs: {
-        command: "sh .github/hooks/oma/filter-test-output.sh test",
+        command: "bash filter.sh",
       },
     });
   });

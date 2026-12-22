@@ -25,8 +25,6 @@ import { agyConversationId, readAgyPrompt } from "./agy-input.ts";
 import { UNKNOWN_SESSION_ID, VENDORS } from "./constants.ts";
 import { makePromptOutput } from "./hook-output.ts";
 import { isRelayedAgentMessage, normalizePromptInput } from "./prompt-input.ts";
-import { withStateLock } from "./state-lock.ts";
-import { atomicWriteJson } from "./state-marker.ts";
 // triggers.json is imported statically: the bundler inlines it into the oma
 // binary (bundled `oma hook run` path needs no file on disk), while a standalone
 // bun run resolves the sibling file next to this module (pi / direct run).
@@ -166,145 +164,6 @@ export function isGenuineUserPrompt(input: Record<string, unknown>): boolean {
 // Shared with skill-injector — see prompt-input.ts. Re-exported here so
 // existing imports/tests keep resolving from this module.
 export { isRelayedAgentMessage };
-
-// ── Guard 3: Reinforcement suppression ───────────────────────
-
-const REINFORCEMENT_WINDOW_MS = 60_000; // 60 seconds
-const REINFORCEMENT_MAX_COUNT = 2; // allow up to 2, suppress 3rd+
-
-export interface KeywordDetectorState {
-  triggers: Record<
-    string,
-    {
-      lastTriggeredAt: string; // ISO timestamp
-      count: number;
-    }
-  >;
-}
-
-function getKwStateFilePath(projectDir: string): string {
-  const dir = join(projectDir, ".agents", "state");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  return join(dir, "keyword-detector-state.json");
-}
-
-/**
- * Load the keyword-detector reinforcement state from disk.
- * Resets gracefully if the file is missing or corrupt.
- */
-export function loadKwState(projectDir: string): KeywordDetectorState {
-  const filePath = getKwStateFilePath(projectDir);
-  if (!existsSync(filePath)) return { triggers: {} };
-  try {
-    const raw = readFileSync(filePath, "utf-8");
-    const parsed = JSON.parse(raw) as unknown;
-    if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      "triggers" in parsed &&
-      typeof (parsed as Record<string, unknown>).triggers === "object"
-    ) {
-      return parsed as KeywordDetectorState;
-    }
-    return { triggers: {} };
-  } catch {
-    // Corrupt file — reset
-    return { triggers: {} };
-  }
-}
-
-/**
- * Save reinforcement state to disk under the cross-process state lock (M12),
- * with an atomic tmp+rename write so readers never observe a torn file.
- */
-export function saveKwState(
-  projectDir: string,
-  state: KeywordDetectorState,
-): void {
-  try {
-    const filePath = getKwStateFilePath(projectDir);
-    withStateLock(`${filePath}.lock`, () => {
-      atomicWriteJson(filePath, state);
-    });
-  } catch {
-    // Non-fatal — reinforcement suppression is best-effort
-  }
-}
-
-/**
- * Locked read-modify-write of the reinforcement state (M12). Two concurrent
- * sessions doing load→record→save would otherwise lose one session's trigger
- * record. The fresh read happens INSIDE the lock so concurrent records merge.
- * Best-effort: on lock-budget exhaustion, degrade to the on-disk state rather
- * than throwing into the vendor prompt pipeline.
- */
-export function updateKwState(
-  projectDir: string,
-  mutate: (state: KeywordDetectorState) => KeywordDetectorState,
-): KeywordDetectorState {
-  const filePath = getKwStateFilePath(projectDir);
-  try {
-    return withStateLock(`${filePath}.lock`, () => {
-      const next = mutate(loadKwState(projectDir));
-      atomicWriteJson(filePath, next);
-      return next;
-    });
-  } catch {
-    process.stderr.write(
-      "[oma] keyword-detector state lock busy; skipping reinforcement record\n",
-    );
-    return loadKwState(projectDir);
-  }
-}
-
-/**
- * Returns true if the keyword should be suppressed due to reinforcement loop.
- * A keyword is suppressed if it was triggered >= REINFORCEMENT_MAX_COUNT times
- * within the last REINFORCEMENT_WINDOW_MS milliseconds.
- */
-export function isReinforcementSuppressed(
-  state: KeywordDetectorState,
-  keyword: string,
-  nowMs?: number,
-): boolean {
-  const now = nowMs ?? Date.now();
-  const entry = state.triggers[keyword];
-  if (!entry) return false;
-  const lastMs = new Date(entry.lastTriggeredAt).getTime();
-  if (Number.isNaN(lastMs)) return false;
-  const withinWindow = now - lastMs < REINFORCEMENT_WINDOW_MS;
-  return withinWindow && entry.count >= REINFORCEMENT_MAX_COUNT;
-}
-
-/**
- * Record a keyword trigger in the reinforcement state.
- * Resets count if the previous trigger was outside the window.
- */
-export function recordKwTrigger(
-  state: KeywordDetectorState,
-  keyword: string,
-  nowMs?: number,
-): KeywordDetectorState {
-  const now = nowMs ?? Date.now();
-  const entry = state.triggers[keyword];
-  let count = 1;
-  if (entry) {
-    const lastMs = new Date(entry.lastTriggeredAt).getTime();
-    const withinWindow =
-      !Number.isNaN(lastMs) && now - lastMs < REINFORCEMENT_WINDOW_MS;
-    count = withinWindow ? entry.count + 1 : 1;
-  }
-  return {
-    ...state,
-    triggers: {
-      ...state.triggers,
-      [keyword]: {
-        lastTriggeredAt: new Date(now).toISOString(),
-        count,
-      },
-    },
-  };
-}
 
 // ── Vendor Detection ──────────────────────────────────────────
 
@@ -1110,7 +969,7 @@ export interface WorkflowCandidate {
   declarationIndex: number;
   /** True if any suppression filter (RC3 technical-reference is a hard drop
    * and never reaches this point; informational-context / pasted-content /
-   * reinforcement / question-gated natural language) applies to this match. */
+   * question-gated natural language) applies to this match. */
   suppressed: boolean;
   /** True when the matched keyword is one of the workflow's `explicit`
    * invocations — rule #0, and the only way to activate persistent mode. */
@@ -1141,7 +1000,7 @@ export interface WorkflowCandidate {
  * DESIGN DECISION (round-1 trigger demotion, part A): suppression is
  * evaluated PER CANDIDATE, not globally. A candidate flagged `suppressed`
  * (by the informational-context window, the persistent-mode pasted-content
- * limit, or reinforcement) is simply removed from the ranking pool — it
+ * limit, or question) is simply removed from the ranking pool — it
  * does NOT veto a *different*, unsuppressed candidate from a more generic
  * workflow. Reasoning: every existing suppression filter in this file
  * already operates locally, on one match at a time (a suppressed hit in one
@@ -1324,9 +1183,6 @@ export async function run(
     stripSystemEchoes(stripCodeBlocks(prompt)),
   );
 
-  // Guard 3: Load reinforcement suppression state
-  const kwState = loadKwState(projectDir);
-
   // Skip persistent workflows entirely if the prompt is an analytical question
   const analytical = isAnalyticalQuestion(cleaned);
   // Yes/no questions ("Does this work on Windows?") keep natural-language
@@ -1364,8 +1220,6 @@ export async function run(
     if (workflowPredicate?.(cleaned)) continue;
 
     if (analytical && def.persistent) continue;
-
-    const reinforced = isReinforcementSuppressed(kwState, workflow);
 
     const considerMatch = (
       regex: RegExp,
@@ -1411,8 +1265,7 @@ export async function run(
         keywordLength: text.length,
         isMultiWord: /\s/.test(text),
         declarationIndex,
-        suppressed:
-          informational || pasted || reinforced || questionGated || askedAbout,
+        suppressed: informational || pasted || questionGated || askedAbout,
         explicit,
       });
     };
@@ -1453,9 +1306,6 @@ export async function run(
   if (winner.persistent && explicit) {
     activateMode(projectDir, workflow, sessionId, omaSid);
   }
-  // Locked read-modify-write: re-reads fresh state inside the lock so two
-  // concurrent sessions' trigger records merge instead of clobbering (M12).
-  updateKwState(projectDir, (current) => recordKwTrigger(current, workflow));
 
   const contextLines = buildWorkflowContext(workflow, {
     persistent: winner.persistent,
