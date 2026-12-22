@@ -1,8 +1,8 @@
 export interface RuntimeMigrationEntry {
-  area: "agent-runs" | "agent-plans" | "agent-resume" | "retry";
+  area: "agent-runs" | "agent-plans" | "agent-resume";
   source: string;
   destination?: string;
-  status: "copied" | "unchanged" | "conflict" | "deferred" | "quarantined";
+  status: "copied" | "unchanged" | "conflict" | "deferred";
   reason?: string;
 }
 

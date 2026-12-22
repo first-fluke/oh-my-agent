@@ -171,10 +171,7 @@ export function registerState(program: Command): void {
     program
       .command("state:migrate")
       .description("Migrate project state to the home profile")
-      .option(
-        "--runtime",
-        "Copy runtime files to HOME, preserve originals, and quarantine unbound retries",
-      )
+      .option("--runtime", "Copy runtime files to HOME and preserve originals")
       .option(
         "--include-active",
         "Also migrate active sessions under session write locks",

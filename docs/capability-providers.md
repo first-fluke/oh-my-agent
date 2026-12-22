@@ -438,12 +438,8 @@ sequence. Unsafe paths and destination conflicts are reported without
 overwriting data. It leaves L1 sessions and project artifacts untouched. A dry
 run writes nothing, and rerunning the command skips identical copies.
 
-Retry migration performs no network calls. Raw queue and ACK snapshots, including
-original inode identity, are preserved under
-`P/retry/migration-unbound/<snapshot-hash>/`. Rows with no recorded destination
-remain there and are excluded from automatic delivery. Rows that already pin a
-valid destination retain that destination and their completed operation ACKs.
-The migration verifies source stability and uses queue leases when publishing.
+The old retry queue is not copied: its rows never recorded a destination, so
+none of them could be delivered.
 Old project files remain as originals; there is no permanent fallback reader.
 
 

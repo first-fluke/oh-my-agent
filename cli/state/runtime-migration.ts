@@ -1,5 +1,4 @@
 import { projectIdentity } from "../../.agents/hooks/core/session-storage.js";
-import { migrateMemoryRetry } from "./memory-retry-migration.js";
 import { migrateProjectRuntime } from "./project-runtime-migration.js";
 import type {
   RuntimeMigrationEntry,
@@ -20,10 +19,7 @@ export async function migrateRuntimeState(
 ): Promise<RuntimeMigrationResult> {
   const identity = projectIdentity(options.projectDir);
   const resolved = { ...options, projectDir: identity.projectDir };
-  const entries = [
-    ...(await migrateProjectRuntime(resolved)),
-    ...(await migrateMemoryRetry(resolved)),
-  ];
+  const entries = await migrateProjectRuntime(resolved);
   return {
     ok: !entries.some(
       (entry) => entry.status === "conflict" || entry.status === "deferred",
