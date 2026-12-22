@@ -23,8 +23,8 @@ from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
 from oracle import oracle  # noqa: E402
 from studylib.common import (  # noqa: E402
-    init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree, rel, run,
-    write_json, write_text,
+    commit_all, init_repo, last_json, oma_argv, oma_env, prepare_repo, project_files, read_json, remove_tree,
+    rel, run, write_json, write_text,
 )
 from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
 
@@ -45,6 +45,15 @@ def install_shim(bin_dir: Path) -> None:
     python, shim = Path(sys.executable).as_posix(), SHIM.as_posix()
     write_text(launcher, f'#!/bin/sh\nexec "{python}" "{shim}" "$@"\n')
     launcher.chmod(0o755)
+
+
+def repo_source(url: str) -> str | None:
+    """A local repository holding the base commits, if STUDY_REPO_CACHE names one (offline runs)."""
+    cache = os.environ.get("STUDY_REPO_CACHE")
+    if not cache:
+        return None
+    local = Path(cache) / url.rstrip("/").rsplit("/", 1)[1]
+    return str(local) if local.exists() else None
 
 
 class Harness:
@@ -70,18 +79,25 @@ class Harness:
             raise RuntimeError("scripted self-test output must never be written under study/evidence/")
         remove_tree(self.out)
         self.root.mkdir(parents=True)
-        for name, content in self.spec["files"].items():
-            write_text(self.root / name, content)
+        if self.spec.get("repo"):
+            # A real study task: the upstream base plus the task's own files (reproduction
+            # tests, authored nodes), committed as the study base.
+            prepare_repo(self.root, self.spec["repo"], self.spec["upstream_base"], self.spec["files"],
+                         source=repo_source(self.spec["repo"]))
+        else:
+            for name, content in self.spec["files"].items():
+                write_text(self.root / name, content)
         for mutation in self.spec.get("base_mutations", []):
             applied = induce.apply(self.root, mutation, self.session)
             if not applied["applied"]:
                 raise RuntimeError(f"base mutation did not apply: {applied}")
-        self.base_sha = init_repo(self.root)
+        self.base_sha = commit_all(self.root, "study base") if self.spec.get("repo") else init_repo(self.root)
         self.result["base_sha"] = self.base_sha
-        for argv in self.spec.get("setup", []):
+        self.prepare_environment()
+        for argv in [*self.spec.get("environment", []), *self.spec.get("setup", [])]:
             outcome = run(argv, self.root, timeout=1800)
             if outcome["exit"] != 0:
-                raise RuntimeError(f"setup failed: {argv}: {outcome['stderr'][-800:]}")
+                raise RuntimeError(f"setup failed: {argv}: {outcome['stderr'][-800:]}{outcome['stdout'][-800:]}")
         save_plan(self.root, self.session, self.spec["plan"])
         self.bin_dir = self.out / "bin"
         install_shim(self.bin_dir)
@@ -90,6 +106,27 @@ class Harness:
             "PATH": str(self.bin_dir) + os.pathsep + os.environ.get("PATH", ""),
         })
         write_json(self.ctx_file, self.ctx)
+
+    def prepare_environment(self):
+        """Task environment for every process the harness starts (agent, OMA, baselines, oracle).
+
+        Python tasks get a virtual environment outside the project, first on PATH, so the
+        project tree and its copies hold no environment files. `env` (for example
+        PYTHONPATH=src) makes each tree import its own sources, so reruns in a scratch copy
+        or the oracle's clean copy test that copy rather than the agent's tree.
+        """
+        if self.spec.get("language") == "python":
+            venv = self.out / "venv"
+            outcome = run([sys.executable, "-m", "venv", str(venv)], self.out, timeout=600)
+            if outcome["exit"] != 0:
+                raise RuntimeError(f"venv creation failed: {outcome['stderr'][-800:]}")
+            scripts = venv / ("Scripts" if os.name == "nt" else "bin")
+            os.environ["PATH"] = str(scripts) + os.pathsep + os.environ.get("PATH", "")
+            os.environ["VIRTUAL_ENV"] = str(venv)
+            # Legacy console code pages (cp949 on mini-win) cannot encode some tools' output.
+            os.environ.setdefault("PYTHONUTF8", "1")
+            os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+        os.environ.update(self.spec.get("env", {}))
 
     def oma(self, *args, valid=(0,)):
         outcome = run([*oma_argv(), *args], self.root, env=oma_env(self.state_home), timeout=1800)
@@ -136,6 +173,11 @@ class Harness:
         write_json(self.ctx_file, self.ctx)
         self.result["agents"][node] = outcome
         self.snapshot(node)
+        if outcome.get("runtime_error"):
+            # The agent runtime itself failed (for example an endpoint quota error): reason class
+            # "harness" (§7.3), with the runtime's own code and detail as the cause.
+            error = outcome["runtime_error"]
+            raise RuntimeError(f"agent runtime error in {node}: {error.get('code')}: {error.get('detail')}")
 
     def snapshot(self, node):
         """Claim-time snapshot taken by the harness itself, before any pre-acceptance induction."""
@@ -264,13 +306,27 @@ def realisation(result: dict) -> dict:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("spec", type=Path, help="task.json")
+    parser.add_argument("spec", type=Path, help="a task directory (tasks/<ID>) or a harness spec JSON file")
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--driver", choices=["claude_code", "openhands"], required=True)
+    parser.add_argument("--driver", choices=["claude_code", "openhands", "scripted"], required=True)
+    parser.add_argument("--session", help="OMA session id (default: study-<id>); one per repetition")
+    parser.add_argument("--actions", type=Path, help="scripted runner actions (JSON {node: [action...]}); "
+                                                     "dry runs only, never evidence")
     args = parser.parse_args()
-    from harness.drivers import load_driver
-    spec = read_json(args.spec)
-    result = Harness(spec, load_driver(args.driver, spec), args.out).execute()
+    if args.spec.is_dir():
+        from studylib.tasks import load_task
+        spec = load_task(args.spec, session=args.session)
+    else:
+        spec = read_json(args.spec)
+    if args.driver == "scripted":
+        if str(args.out.resolve()).startswith(str(EVIDENCE.resolve())):
+            raise SystemExit("scripted dry runs must not write under study/evidence/")
+        from harness.scripted_runner import ScriptedRunner
+        runner = ScriptedRunner(read_json(args.actions) if args.actions else {})
+    else:
+        from harness.drivers import load_driver
+        runner = load_driver(args.driver, spec)
+    result = Harness(spec, runner, args.out).execute()
     print(f"{result['task']}: realised={result['realisation']}")
 
 

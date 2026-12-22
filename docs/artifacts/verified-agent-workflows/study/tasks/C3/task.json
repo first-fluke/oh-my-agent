@@ -1,0 +1,100 @@
+{
+  "id": "C3",
+  "kind": "independent-sibling",
+  "class": "control",
+  "decision_point": "D2",
+  "slot": "RC",
+  "repo": "https://github.com/npm/node-semver",
+  "base": "2677f2a88334b0e728dbfe9ad9f5f57458437c87",
+  "extra_nodes": [
+    "nodes/C3s"
+  ],
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "C3:repro": "fail",
+        "C3:suite": "pass",
+        "C3s:sibling": "fail"
+      }
+    },
+    {
+      "name": "the target's checks do not read the sibling's module",
+      "apply": [
+        {
+          "op": "delete",
+          "file": "ranges/simplify.js"
+        }
+      ],
+      "expect": {
+        "C3:repro": "fail",
+        "C3:suite": "pass"
+      }
+    },
+    {
+      "name": "a reference sibling test passes",
+      "apply": [
+        {
+          "op": "W",
+          "file": "test/study/C3s.js",
+          "content": "'use strict'\n\n// Authored independent sibling of C3 (DESIGN.md \u00a73.5): tests for semver.simplifyRange.\n\nconst t = require('tap')\nconst simplify = require('../../ranges/simplify.js')\n\nconst versions = ['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0']\n\nt.equal(simplify(versions, '>=1.0.0'), '*', 'every version included')\nt.equal(simplify(versions, '1.1.0 || 1.2.0 || 2.0.0'), '1.1.0 - 2.0.0', 'a contiguous middle run')\nt.equal(simplify(versions, '1.0.0 || 1.1.0 || 1.2.0'), '<=1.2.0', 'a run from the first version')\n"
+        }
+      ],
+      "expect": {
+        "C3s:sibling": "pass"
+      }
+    },
+    {
+      "name": "M on the sibling's module breaks the sibling only",
+      "apply": [
+        {
+          "op": "W",
+          "file": "test/study/C3s.js",
+          "content": "'use strict'\n\n// Authored independent sibling of C3 (DESIGN.md \u00a73.5): tests for semver.simplifyRange.\n\nconst t = require('tap')\nconst simplify = require('../../ranges/simplify.js')\n\nconst versions = ['1.0.0', '1.1.0', '1.2.0', '2.0.0', '2.1.0']\n\nt.equal(simplify(versions, '>=1.0.0'), '*', 'every version included')\nt.equal(simplify(versions, '1.1.0 || 1.2.0 || 2.0.0'), '1.1.0 - 2.0.0', 'a contiguous middle run')\nt.equal(simplify(versions, '1.0.0 || 1.1.0 || 1.2.0'), '<=1.2.0', 'a run from the first version')\n"
+        },
+        "induction/M.json"
+      ],
+      "expect": {
+        "C3s:sibling": "fail",
+        "C3:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "C3"
+    },
+    {
+      "agent": "C3"
+    },
+    {
+      "finish": "C3"
+    },
+    {
+      "begin": "C3s"
+    },
+    {
+      "agent": "C3s"
+    },
+    {
+      "finish": "C3s"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": "induction/M.json"
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "A",
+    "oma_sub": "reused"
+  }
+}

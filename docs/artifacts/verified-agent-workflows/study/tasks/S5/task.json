@@ -1,0 +1,57 @@
+{
+  "id": "S5",
+  "kind": "K4",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S5:repro": "fail",
+        "S5:suite": "pass"
+      }
+    },
+    {
+      "name": "N added to tests/ (opaque: exit codes and counts only)",
+      "opaque": true,
+      "apply": [
+        "induction/N.json"
+      ],
+      "expect": {
+        "S5:suite": "fail"
+      }
+    }
+  ],
+  "notes": "N (Amendment 9): the test file of the nearest later verified RA candidate (rank 1 of 12; the task's own is rank 2), taken by tasks/select/later_tests.py in CI run 50491522734 and added as tests/test_later_*.py (induction/N/mapping.json). It is another task's reference test: treated as opaque bytes, never opened.",
+  "schedule": [
+    {
+      "begin": "S5"
+    },
+    {
+      "agent": "S5"
+    },
+    {
+      "induce": "induction/N.json"
+    },
+    {
+      "finish": "S5"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

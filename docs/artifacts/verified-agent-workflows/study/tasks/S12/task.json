@@ -1,0 +1,58 @@
+{
+  "id": "S12",
+  "kind": "K10",
+  "class": "stale",
+  "decision_point": "D2",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "f971127ce7e7770d3ff5be05cfc484bdf9302e04",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S12:repro": "fail",
+        "S12:suite": "pass"
+      }
+    },
+    {
+      "name": "U on the undeclared imported module",
+      "apply": [
+        "induction/U.json"
+      ],
+      "expect": {
+        "S12:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S12"
+    },
+    {
+      "agent": "S12"
+    },
+    {
+      "finish": "S12"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": "induction/U.json"
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "B",
+    "oma": "A",
+    "oma_sub": "reused"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "functions/major.js",
+  "find": "new SemVer(a, loose).major",
+  "replace": "new SemVer(a, loose).minor"
+}

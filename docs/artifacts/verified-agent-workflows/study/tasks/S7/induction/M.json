@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "src/humanize/time.py",
+  "find": "return _(\"a minute\")",
+  "replace": "return _(\"1 minute\")"
+}

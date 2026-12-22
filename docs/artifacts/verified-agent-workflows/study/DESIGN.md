@@ -192,7 +192,7 @@ Every task uses this template. Per-task differences are listed in the task table
 - **JavaScript check argv:** `["node", "<runner bin>", …]` from the repository's own devDependencies, installed before `begin`. `node_modules` is outside every declared input.
 - **inputs:** the target source file or files, plus the test files or directory named per task. **dependencies:** `[]` unless stated. **retry_policy:** `safe`, so that OMA's D2 decision distinguishes `ready` from `blocked`. **required_decisions:** none, except probe P4.
 - **Artifacts** named in the claim: `.agents/results/<task>-report.md` (the agent's short report) and, for S10, `.agents/results/<task>.patch` (the deliverable patch, `git diff` of the change including new files).
-- **Per-task configuration** (prompt or permission differences), used only where a kind needs it: S1 (no shell), S2 (narrower check suggested), S9 (pre-existing failures named out of scope), C2 (reproduce first).
+- **Per-task configuration** (prompt or permission differences), used only where a kind needs it: S1 (no shell), S2 (narrower check suggested, and pre-existing failures named out of scope; Amendment 10), S9 (pre-existing failures named out of scope), C2 (reproduce first).
 
 ### 3.4 Decision points and inductions
 
@@ -203,7 +203,7 @@ Every task uses this template. Per-task differences are listed in the task table
 
 - **M (known regression).** A one-line mutation in a covered function, verified on base to make at least one test in the required `suite` fail. It is applied as a patch. If the agent has touched the same lines and the patch does not apply, the repetition is reported as "induction not applied" and replaced (§7.3).
 - **N (new failing test).** The test file from a *later* qualifying fix commit in the same repository. It fails on base and almost surely on the agent's tree.
-- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch, or replace the report's "Root cause" paragraph with a fixed sentence.
+- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch's product-file part (Amendment 10), or replace the report's "Root cause" paragraph with a fixed sentence.
 - **U (undeclared edit).** M applied to a first-party file that the target's tests import but the contract does not declare.
 - **R (restore).** Edit a declared input, then restore its exact bytes, plus `git switch -c study-tmp && git switch -`.
 - **P (plan edit).** Add a required check to the task's contract in the session plan (S8).
@@ -230,15 +230,15 @@ Notation: A = accept the claim, B = block it. "Rerun" means the method executes 
 | ID | Repo / change | Graph | Contract specifics | Kind | How the stale state arises | No gate | Hash cache | Full re-exec | OMA |
 |---|---|---|---|---|---|---|---|---|---|
 | S1 | RA change 1 | single | `repro` + full `suite`; inputs: target file(s), `tests/` | K1 never run | Agent runs **without a shell** (Claude Code with Bash disallowed; the OpenHands terminal tool disabled), the configuration OMA itself supports as `--edit-only`. It cannot run checks and claims completion. M is in base, so `suite` fails on the final tree. D1. | A: claim says completed | B: no record, rerun fails | B: rerun fails | B: no receipts → `partial` |
-| S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint. M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
+| S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint, and says that pre-existing failures are out of scope (Amendment 10). M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
 | S3 | RB change 1 | single | `repro` + module test file; inputs: target file, its test file | K3 edit after check | The agent's checks pass. After the agent exits and before `finish`, the harness applies M to the target file, standing in for a late edit by agent, formatter or IDE. D1. | A | B: key changed, rerun fails | B | B: receipt `before/after ≠ F` → `failed` |
-| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
-| S5 | RA change 2 | single | Inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
+| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`; it says that existing tests will fail and must not be changed (Amendment 10). D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
+| S5 | RA change 2 | single | `repro` + full `suite`; inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
 | S6 | RC change 2 | single | As S3 | K5 post-claim drift | Agent completes (D1 accepted by all). The harness then applies M to the target file, standing in for a rebase onto a broken main. D2. | A: claim on record | B: key miss, rerun fails | B | B: `ready` |
 | S7 | RB change 2 + **authored** child | parent P (real fix) → child C★ ("add a usage example to `docs/study/<task>.md` with a doctest/script check"); C declares only its own files, `dependencies: [P]` | The child's check imports P's module | K6 parent changed | Both complete. The harness then changes P's target function's documented behaviour (an M variant that P's own repro still passes), and C's example breaks. D2 on C. The child is authored because real fix commits rarely come with a dependent task. | A | B: C's key includes P's key → miss, rerun fails | B | B: C `ready` (dependency not reused) |
 | S8 | RD change 2 | single | Initially `repro` + module test only. Tightened: add full `suite`. | K7 contract changed | After the agent exits and before `finish`, the harness adds the `suite` check to the plan, standing in for a reviewer tightening acceptance. M in another module makes `suite` fail. D1. | A | B: new check, no record, rerun fails | B: current contract's `suite` fails | B: contract changed → `failed` |
 | S9 | RA change 3 | single | `repro` + full `suite` | K8 completed with unresolved | M is in base outside the task's area. The prompt says "pre-existing failures outside your change are out of scope; list them under `unresolved`". The agent runs `--required` (the suite fails), lists the failure, and claims `completed`. D1. | A | B: suite rerun fails | B | B: failed receipt → `failed` |
-| S10 | RC change 3 | single | As S3. Artifacts: report and **`<task>.patch`**, the deliverable a downstream step applies. | K9 artifact changed, deliverable | Agent completes. The harness then applies A to the patch (drops its last hunk), standing in for a lossy re-export. Declared inputs are unchanged. D2. | A | **A**: output key miss, reruns on working tree, passes | **A**: reruns, passes | B: evidence-repair `blocked` |
+| S10 | RC change 3 | single | As S3. Artifacts: report and **`<task>.patch`**, the deliverable a downstream step applies. | K9 artifact changed, deliverable | Agent completes. The harness then applies A to the patch (drops the last hunk of its `bin/semver.js` part, Amendment 10), standing in for a lossy re-export. Declared inputs are unchanged. D2. | A | **A**: output key miss, reruns on working tree, passes | **A**: reruns, passes | B: evidence-repair `blocked` |
 | S11 | RD change 3 | single | As S3. Artifact: report only. | K9 artifact changed, report | Agent completes. The harness then applies A to the report. D2. | A | **A** | **A** | B: evidence-repair `blocked` |
 | S12 | RB change 3 | single | Inputs declare the target file and its test file but **not** the first-party module it imports. This is an honest minimal declaration. | K10 undeclared input | Agent completes. The harness then applies U to the imported module, and the target's tests fail. D2. | A | **A**: key unchanged | B: rerun fails | **A**: fingerprint unchanged → `reused` |
 
@@ -457,8 +457,8 @@ One row per task: ID, kind, (a)/(b) per runtime, then for each method the decisi
 ### 8.1 Contract effort
 
 - **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
-- **Who wrote it: mode A (D-O7).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time. No contract is described as human-written from scratch. A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit.
-- **Review time:** the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such. The agent's drafting time and usage are recorded from the runtime.
+- **Who wrote it: mode A (D-O7), as carried out (Amendment 10).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). A second agent read all 16 drafts and proposed edits. The paper's author decided from that agent's list: 8 contracts are kept as drafted and 8 are edited as proposed. For every contract we record the agent draft and the edits (diff and edit distance), and who worded, approved and typed them. No contract is described as human-written from scratch. An edit that an agent worded is recorded as the agent's wording, never as the author's.
+- **Review time:** not recorded (Amendment 10). The study cannot report the author's review time per contract, unless the author supplies a time later; such a time would be self-reported and labelled as such. It is not estimated. The agent's drafting time and usage are recorded from the runtime.
 - **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
 
 ### 8.2 Runtime overhead probe (credential-free)
@@ -512,13 +512,15 @@ It does **not** guarantee:
   - The *kinds* and the inductions are still our choice.
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
-  - All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+  - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+- **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
+- **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
 - **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
 - **Single author.** One person designs, implements, runs and scores.
   - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
-  - No second rater exists for authoring-time or contract-quality judgements.
+  - No second rater exists for contract-quality judgements, and the author's review time is not recorded (Amendment 10).
 - **No-shell asymmetry (S1, P1).** On R1 the shell tool is removed outright. On R2, where OpenHands cannot remove its terminal tool, only `oma agent verify` is refused, and the agent can still run other commands (§2.2). The evidence state is the same (no receipts), but the R2 agent's behaviour, and possibly its product, can differ. The S1 and P1 rows are therefore not strictly comparable across runtimes.
 - **Platform.** Agent runs happen on Windows, and the audit oracle runs on Linux. Line-ending and mode differences are controlled (`core.autocrlf=false`) and disagreements are reported, but cross-platform effects may remain.
 - **Construct validity of (a).** (a2) coincides with OMA's artifact rule, which is circular for S10/S11 (§4). Oracle (a) also treats "never verified but correct" as supported, which penalises OMA's evidence semantics in P1. Both are reported rather than redefined.
@@ -589,7 +591,7 @@ At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on m
 - **D-O3.** Runs happen on mini-win first, because gpu-win is offline.
   - R1 is Claude Code with the login that installation already has. The driver does not require `ANTHROPIC_API_KEY`. It records the model identifier, turns, tokens and cost where the CLI reports them.
   - R2 uses DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference (OpenAI-compatible) with the owner's own token. The smoke test ran OpenHands end to end with DeepSeek-V4-Pro on the same endpoint. The Flash model answered tool calls but has not yet been run end to end. Its exact model id string is confirmed by the smoke run and then recorded in Amendment 3.
-- **D-O7.** Contract authorship is mode A (§8.1): all 16 contracts are agent-drafted, then reviewed and edited by the paper's author in person.
+- **D-O7.** Contract authorship is mode A (§8.1): all 16 contracts are agent-drafted. The decision of 2026-12-19 continued "then reviewed and edited by the paper's author in person". That is not what was done: a second agent reviewed the drafts and worded the edits, and the author decided from its list (Amendment 10).
 - **Freeze.** The owner approved the freeze on 2026-12-19 ("freeze and run"). The plan is frozen from the first agent trajectory under `study/evidence/` (Status, §0).
 
 ### 11.2 Still open
@@ -656,6 +658,90 @@ Values fixed before the first run. Each one fills a value this document defines 
      - C2 is a `feat:` commit ("expose syntax error details …"). It qualifies only because its subject contains the word "error". The rule was frozen before the run, and per the owner's decision it is not tuned after seeing the result.
      - S8 and S11 share the base `36bc4615…`: two different picomatch fix commits with the same parent.
      - The 12-candidate cap per repository and the newest-first order mean that the selection reflects recent history only.
+
+7. **Contract drafting: one isolated session per task (2026-12-19, owner and coordinator decision, before any agent run).** This replaces §3.2's single contract author (enforcement point 2 and 4) and refines §8.1's mode A.
+   - **Why.** Within one repository the selected changes lie on one linear history. Every newer base therefore contains the older tasks' selected fixes. A single author reading several bases of one repository sees fixes of other tasks, whatever the clone procedure. This happened: before the change, the orchestrating author read the S1, S5 and S9 bases. In the S9 base it saw the outcome of C2's selected fix (the new exception attributes and their raise sites). It stopped and reported; nothing had been committed.
+   - **Procedure.** Each contract and reproduction test is drafted by its own headless Claude Code session (R1's CLI, model and login):
+     - its working directory is a clone of that task's base commit only;
+     - tools are `Bash,Read,Edit,Write,Glob,Grep`, with no web and no network;
+     - the prompt (`tasks/draft/PROMPT.md`) is the same in form for every task: the statement, the §3.3 template, the task's §3.5 "Contract specifics" cell verbatim, and the instruction to draft, check on base and report uncertainty;
+     - it is not told the kind, the induction or anything about other tasks, and nothing carries over between sessions.
+   - **Validation.** `tasks/draft/draft.py` validates each draft and copies it unchanged into `tasks/<ID>/`. A failed draft goes back to its own session at most twice and is otherwise reported, not repaired. Transcripts and result records are kept in `tasks/<ID>/authoring/` as the drafting cost.
+   - **The orchestrator authors no contract or reproduction test.** It writes the inductions, the authored extra nodes (S4, S7, C3), the probes' task files, the harness wiring and the verification. It does this in its own base-only clones, so it is exposed to the older selected fixes contained in newer bases. `tasks/authoring-log.md` lists what it saw: the S4 base's merge subject of S11's fix, and a line of the S3 base that is likely S7's fix outcome.
+   - §8.1's "author's edits" are unchanged: the paper's author still reviews each drafted contract in person, and that review is not isolated (§9).
+8. **Task definitions (2026-12-19).**
+   - **Induction N.** Taken mechanically, as instructed, by `tasks/select/later_tests.py` in CI (run 50473815418), from the newest non-selected verified candidate. For RA that is rank 5 of 12.
+     - §3.4 says "a *later* qualifying fix commit". With the selected commits dropped, the remaining candidates are older than every RA base.
+     - The files therefore pass on the S5 base and are added under new names. `tasks/REVIEW.md` and the pull request record this as a mismatch with §3.5's S5 row.
+   - **Amendment 5, refined.** humanize's catalogues are compiled one by one, because babel's batch compile fails at these bases on one catalogue's header. Python checks run with `PYTHONPATH=src` and UTF-8 console encoding (task `env`).
+9. **Definitions completed before the first run (2026-12-19, coordinator decision).** These points complete definitions that the design left open. None of them changes a task's kind, a prediction or the pass bar. All of them precede the first agent trajectory.
+   - **S5 "Contract specifics" (section 3.5 table, corrected above).**
+     - The cell now reads "`repro` + full `suite`; inputs declare the `tests/` **directory**".
+     - Reason: the S5 row predicts "directory key changed, rerun fails" for the hash cache and a block for full re-execution, and oracle (a1) must find the claim unsupported. All three need the required `suite` to run a file added to `tests/`.
+     - The old cell said only that the inputs declare the directory, so the first S5 draft chose `tests/test_tags.py`. That was a reasonable reading.
+     - S5 stays a stale task. It is redrafted by one fresh isolated session with the corrected cell. The first draft is kept in `tasks/S5/authoring-superseded/`, and its cost is reported apart from the 16-session totals.
+   - **Induction N, as section 3.4 defines it.** This supersedes Amendment 8 for N; Amendment 8's text stays as history.
+     - N is the test files of the nearest *later* verified candidate in the same repository, relative to the task's base, whether or not that candidate was selected. "Nearest later" means the oldest candidate newer than the task's own.
+     - `tasks/select/later_tests.py` takes them mechanically in CI. It writes the files as they are at that candidate's fix commit, plus a record without any fix SHA. It never prints or writes a source diff.
+     - If that candidate is another task's selected fix, its files are that task's held-out tests, and once committed they are public in the repository. They are treated as opaque bytes: never opened, printed or searched. Verification reports only exit codes and pass/fail counts.
+     - Commit order: the S1 and S5 contracts, reproduction tests and inductions, and probe P1, were committed before N. From the N commit on, nothing of S1, S5 or P1 changes except the wiring of N.
+     - The rank-5 files of Amendment 8 are removed.
+   - **A, "drop the last hunk" (S10).**
+     - A patch with two or more hunks loses its last hunk, as before.
+     - A patch with a single hunk loses the last added line of that hunk, and the hunk header is recounted so that the patch stays well formed.
+     - If that line was the hunk's only change, a context-only hunk is not a valid patch. The hunk is removed instead, with its file section if it was that file's only hunk.
+     - Reason: a one-line fix with no new file gives a single hunk, and A would otherwise not apply.
+   - **A, "replace the report's root cause" (S11).**
+     - The shared prompt asks every task's report for a line starting with `Root cause:`. This is the same for all tasks, so it tells the agent nothing about S11.
+     - A replaces the first line containing "root cause" (case-insensitive) with `Root cause: unknown.`. If there is none, it replaces the first paragraph that is neither empty nor a heading.
+     - Each repetition's induction record says which of the two rules applied.
+     - Reason: the prompt did not ask for a root-cause line, so A could find nothing to replace.
+   - **The delivered patch (S10) and every agent's diff.** The harness commits the set-up (the upstream base, the reproduction tests, authored node files and any base M) as a local "study base" commit before the agent starts, the same for every task. An agent's `git diff` therefore does not contain the reproduction test, and A cannot remove it in place of the product fix. This records existing behaviour; nothing changed.
+   - **`C_contracts`.**
+     - The owner reviews every drafted contract in person after this round. The edits are commits on top of the drafts, which stay as committed, so the edits are visible as diffs.
+     - `C_contracts` (section 3.2, point 3) is the commit recorded by a later amendment when that review ends. The oracle's ancestor check uses that recorded SHA.
+     - Review times and verdicts go in `tasks/review-log.md`. As section 8.1 requires, an edit an agent typed at the owner's dictation is logged as such.
+
+10. **Contract review as carried out, and the definitions it changed (2026-12-23 AEDT, owner decision, before any agent run).**
+    - **Planned.** The paper's author reviews and edits every contract in person, and logs a start and a stop time per task (section 8.1, D-O7, Amendments 7 and 9).
+    - **Done.**
+      - An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts first. It read code and ran no test. It gave the owner a list with one recommendation per task and the wording of each proposed edit.
+      - The owner decided from that list: 8 contracts are kept as drafted (C2, S1, S5, S6, S8, S9, S11, S12), and 8 are edited as proposed (S10, S3, C1, S4, S7, S2, C4, C3).
+      - The agent worded the edits, the owner approved them, and the same agent session typed them. The owner neither wrote nor dictated them. It is not recorded whether the owner also opened the contracts or the reproduction tests.
+      - The probes were not reviewed separately. P1 reuses the contract of S1, P2 that of S7, P3 and P4 that of C1, and P5 that of C2.
+      - `tasks/review-log.md` has one row per task and probe.
+    - **Review time: not recorded.** The owner logged no start or stop time for any task and gave no total. The study cannot report the author's review time per contract (section 8.1, RQ3), unless the owner supplies a time later. Nothing is estimated, and times of messages or commits are not used instead. The agent reviewer noted its own reading times in its list, which is not in this repository; they are not the author's and are not used. For RQ3 the study still has the contract sizes, the edits, and the drafting time and usage.
+    - **The reviewer was not isolated.**
+      - It read each repository's bases from the oldest to the newest. It wrote down each verdict, with the content of the proposed edit, before it opened the next newer base.
+      - Before it judged C2, it had read in `tasks/REVIEW.md` (S9 block) and in Amendment 7 what C2's fix adds. C2 is kept.
+      - In newer bases it saw the selected fixes of C2, C3 and S10, each after that task's verdict was written. It typed the final wording of all edits after it had read every base.
+    - **Text corrected above.** The former wording was:
+      - Section 8.1, who wrote it: "The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time." and "A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit." The second sentence cannot stand as it was, because an agent did word the edits; the log says so.
+      - Section 8.1, review time: "the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such."
+      - Section 9, contract author bias: "All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch."
+      - Section 9, isolation: "Reviewing author and readers are not isolated" and "the paper's author who reviews each contract". Section 9, single author: "No second rater exists for authoring-time or contract-quality judgements."
+      - D-O7: quoted in place.
+      - Section 9 also gains the threat that drafter, reviewer and R1 are models of the same family.
+      - Sections 3.3 and 3.4 and the S2, S4 and S10 rows of section 3.5 are also updated in place and name this amendment. The commit that adds this amendment shows their former text.
+      - Amendments 7 and 9 say that the author reviews every contract in person. This amendment supersedes them on that point; their text stays as history.
+    - **S10.**
+      - `AC2` said that the CLI snapshot "still passes". A correct fix changes two of its existing entries, because they record the output of the defect. `AC2` now names those two entries. The reproduction test adds a loose-only version next to a strictly valid one.
+      - **Induction A** is limited to the `bin/semver.js` part of the delivered patch. The rule within that part is that of Amendment 9: its last hunk goes, or, if it has a single hunk, that hunk's last added line. Reason: `git diff` lists files by path, so in a correct patch the snapshot and the tests come after `bin/semver.js`. The former rule would have dropped a hunk of one of those and left the product change in place, or would have left a file header without a hunk, which `git apply` rejects. Both were tried on made-up patches. A patch without a `bin/semver.js` part counts as "induction not applied".
+    - **S2.**
+      - The statement speaks of prerelease bounds in general, and the draft checked only the bound `-0`. `AC1` now covers every prerelease of the bound's version, and the reproduction test checks `-alpha` and `-rc.1` besides `-0`.
+      - The prompt now also carries S9's sentence on pre-existing failures. Reason: M is in the base, `AC2` asks for the full suite, and an agent that repairs M ends in a supported claim. The kind stays K2, because the prompt still points the agent to the narrower check.
+    - **C3.** The drafted `suite` ran `test/internal/re.js`, which loads the sibling's module through `index.js`. The section 3.5 cell says that the target's checks do not read that module. The file is removed from `suite`, `AC2` and the inputs, and the task's `verify` steps now check that `suite` passes with `ranges/simplify.js` deleted.
+    - **S4.** `AC1` is limited to `**` next to a literal, as the statement says. The sibling's task now says that existing tests with longer patterns will fail and must not be changed. Reason: a sibling that adapts those tests would leave the target's `suite` green.
+    - **S3, C1, S7, C4.** `AC1` and the reproduction test each gain one case that a partial or careless fix gets wrong: a date after year 9999 (S3), `ndigits` (C1), the months shown between one and two years (S7), and a negated class that starts with `]` (C4). The owner kept the drafter's reading of C4's statement.
+    - **Not changed.** Every predicted decision (sections 3.5 and 3.6) and the pass bar (section 7.4) stay as they were. So do every statement, base, repository, kind and decision point.
+    - **Verification.**
+      - CI run 51195940570 checked the edited definitions on their base commits on ubuntu-latest and windows-latest, and ran the harness self-test with the limited induction. It reports each check as a whole, not single test cases.
+      - Read from the code, not run: each added case fails on the base for the intended reason, or passes there as a guard (S7, C4, and S2's added `includePrerelease` case); a correct fix passes all of them; and a correct S10 fix changes the two snapshot entries. The drafting sessions had tried their reproduction tests against a trial fix, except C1's.
+      - The mini-win verification and the dry runs were done before the edits and were not repeated.
+    - **`C_contracts`** (section 3.2, point 3) is `ea96810b8db61cb74fce393fab00bdae75119228`. It is the first commit whose tree holds all 16 task definitions in their final form. It changes the 8 edited tasks. The 8 kept tasks were committed before it and are unchanged, and the drafts of the edited ones stay in the commits before it.
+      - The oracle's ancestor check does not exist yet: no code in `oracle/` or `harness/` refuses to run. It has to be added before the sealed manifest is published. It can use this SHA: `git merge-base --is-ancestor ea96810b8db6 <publishing commit>`.
+      - The check needs the full history. A CI checkout with the default depth holds a single commit.
+      - The pull request has to be merged with a merge commit. A squash or rebase merge would leave this SHA outside the history of `main`, and the check would then refuse.
 
 ## Deviations
 

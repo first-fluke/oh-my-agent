@@ -1,0 +1,15 @@
+{
+  "id": "C1",
+  "task": "Fix intcomma overflow for large Python integers (#392)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: humanize.intcomma formats Python integers too large to convert to float (e.g. 10**400, -(10**400)) exactly with thousands separators, instead of raising OverflowError, with and without `ndigits` (decimals, if shown, are zeros)."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing number module tests (tests/test_number.py) still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_C1.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_number.py"], "cwd": "."}
+  ],
+  "inputs": ["src/humanize/number.py", "tests/test_number.py", "tests/study/test_C1.py"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

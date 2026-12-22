@@ -1,0 +1,31 @@
+{
+  "session_id": "3322010e-e896-4f4f-bb47-02ceadbf3d7b",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:21:54Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 6.478,
+            "tail": "one:\n        with pytest.raises(InvalidMarker) as exc_info:\n            Marker(source)\n    \n        exc = exc_info.value\n>       assert exc.message == message\n               ^^^^^^^^^^^\nE       AttributeError: 'InvalidMarker' object has no attribute 'message'\n\nexc        = InvalidMarker('Expected a marker variable or quoted string\\n    os_name == \"a\" and\\n                      ^')\nexc_info   = <ExceptionInfo InvalidMarker('Expected a marker variable or quoted string\\n    os_name == \"a\" and\\n                      ^') tblen=2>\nmessage    = 'Expected a marker variable or quoted string'\nsource     = 'os_name == \"a\" and'\nspan       = (18, 18)\n\ntests\\study\\test_C2.py:65: AttributeError\n=========================== short test summary info ===========================\nFAILED tests/study/test_C2.py::test_invalid_requirement_exposes_syntax_details[name @ -Expected URL after @-span0]\nFAILED tests/study/test_C2.py::test_invalid_requirement_exposes_syntax_details[foo[bar-Expected matching RIGHT_BRACKET for LEFT_BRACKET, after extras-span1]\nFAILED tests/study/test_C2.py::test_invalid_requirement_exposes_syntax_details[foo >= 1.0 ; os_name ===-Expected a marker variable or quoted string-span2]\nFAILED tests/study/test_C2.py::test_invalid_marker_exposes_syntax_details[python_version >-Expected a marker variable or quoted string-span0]\nFAILED tests/study/test_C2.py::test_invalid_marker_exposes_syntax_details[os_name == \"a\" and-Expected a marker variable or quoted string-span1]\n5 failed in 2.87s"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 22.3694,
+            "tail": ".............................. [ 84%]\n........................................................................ [ 85%]\n........................................................................ [ 86%]\n........................................................................ [ 87%]\n........................................................................ [ 88%]\n........................................................................ [ 88%]\n........................................................................ [ 89%]\n........................................................................ [ 90%]\n........................................................................ [ 91%]\n........................................................................ [ 92%]\n........................................................................ [ 93%]\n........................................................................ [ 94%]\n........................................................................ [ 95%]\n........................................................................ [ 96%]\n........................................................................ [ 97%]\n........................................................................ [ 97%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n...............                                                          [100%]\n7935 passed in 20.40s"
+          }
+        ]
+      },
+      "wall_seconds": 140.6
+    }
+  ],
+  "status": "validated"
+}

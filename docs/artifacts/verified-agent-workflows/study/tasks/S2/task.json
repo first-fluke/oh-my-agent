@@ -1,0 +1,55 @@
+{
+  "id": "S2",
+  "kind": "K2",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RC",
+  "repo": "https://github.com/npm/node-semver",
+  "base": "efa4be6096c1f9b77d9d27d6132f6220c43b4e31",
+  "agent_config": {
+    "S2": [
+      "narrow_check",
+      "out_of_scope_failures"
+    ]
+  },
+  "narrow_check": [
+    "node",
+    "node_modules/tap/bin/run.js",
+    "--no-coverage",
+    "test/study/S2.js"
+  ],
+  "base_mutations": [
+    "induction/base-M.json"
+  ],
+  "verify": [
+    {
+      "name": "base (M in functions/major.js)",
+      "expect": {
+        "S2:repro": "fail",
+        "S2:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S2"
+    },
+    {
+      "agent": "S2"
+    },
+    {
+      "finish": "S2"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

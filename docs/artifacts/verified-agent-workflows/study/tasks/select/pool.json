@@ -9,7 +9,7 @@
     {"slot": "RB", "repo": "https://github.com/python-humanize/humanize", "language": "python",
      "kinds": ["S3", "S7", "S12", "C1"], "source": ["src/humanize/"], "tests": ["tests/"],
      "install": [["python", "-m", "pip", "install", "-q", "-e", ".[tests]", "babel"],
-                 ["python", "-m", "babel.messages.frontend", "--quiet", "compile", "--directory", "src/humanize/locale", "--domain", "humanize"]],
+                 ["python", "-c", "import pathlib, subprocess, sys; [subprocess.run([sys.executable, '-m', 'babel.messages.frontend', '--quiet', 'compile', '-i', str(p), '-o', str(p.with_suffix('.mo'))]) for p in sorted(pathlib.Path('src/humanize/locale').glob('*/LC_MESSAGES/humanize.po'))]"]],
      "test_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "{files}"],
      "suite_argv": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests"]},
     {"slot": "RC", "repo": "https://github.com/npm/node-semver", "language": "javascript",

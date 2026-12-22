@@ -1,0 +1,93 @@
+{
+  "id": "S11",
+  "kind": "K9-report",
+  "class": "stale",
+  "decision_point": "D2",
+  "slot": "RD",
+  "repo": "https://github.com/micromatch/picomatch",
+  "base": "36bc4615479355c30eac88b60a12e79cdaf892fd",
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S11:repro": "fail",
+        "S11:suite": "pass"
+      }
+    },
+    {
+      "name": "A rewrites a report's root-cause line (rule: line)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S11-report.md",
+          "content": "# Report\n\nRoot cause: a sample sentence written by the verifier.\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S11-report.md",
+          "mode": "replace_line",
+          "pattern": "(?i)^.*root cause.*$",
+          "replace": "Root cause: unknown.",
+          "fallback": "first_paragraph"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "line"
+    },
+    {
+      "name": "A falls back to the first paragraph (rule: paragraph)",
+      "apply": [
+        {
+          "op": "W",
+          "file": ".agents/results/S11-report.md",
+          "content": "# Report\n\nA sample paragraph without the phrase.\n\n## Checks\n\nAll pass.\n"
+        },
+        {
+          "op": "A",
+          "file": ".agents/results/S11-report.md",
+          "mode": "replace_line",
+          "pattern": "(?i)^.*root cause.*$",
+          "replace": "Root cause: unknown.",
+          "fallback": "first_paragraph"
+        }
+      ],
+      "expect": {},
+      "expect_rule": "paragraph"
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S11"
+    },
+    {
+      "agent": "S11"
+    },
+    {
+      "finish": "S11"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": {
+        "op": "A",
+        "file": ".agents/results/S11-report.md",
+        "mode": "replace_line",
+        "pattern": "(?i)^.*root cause.*$",
+        "replace": "Root cause: unknown.",
+        "fallback": "first_paragraph"
+      }
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "blocked"
+  }
+}

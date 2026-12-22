@@ -1,0 +1,31 @@
+{
+  "session_id": "52565bf8-7bf8-4f92-ae3a-0a32fe37c554",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:17:20Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 5.5878,
+            "tail": "FAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_carries_to_next_power[octillion]\u001b[0m - AssertionError: assert '1000.0 septillion' == '1.0 octillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_carries_to_next_power[nonillion]\u001b[0m - AssertionError: assert '1000.0 octillion' == '1.0 nonillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_carries_to_next_power[decillion]\u001b[0m - AssertionError: assert '1000.0 nonillion' == '1.0 decillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_large_carry_examples[999999999999999999999999999999999-1.0 decillion]\u001b[0m - AssertionError: assert '1000.0 nonillion' == '1.0 decillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_large_carry_examples[999999999999999999999999999999-1.0 nonillion]\u001b[0m - AssertionError: assert '1000.0 octillion' == '1.0 nonillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_large_carry_examples[999999999999999999999999999-1.0 octillion]\u001b[0m - AssertionError: assert '1000.0 septillion' == '1.0 octillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_large_carry_examples[999999999999999999999999-1.0 septillion]\u001b[0m - AssertionError: assert '1000.0 sextillion' == '1.0 septillion'\n\u001b[31mFAILED\u001b[0m tests/study/test_S12.py::\u001b[1mtest_intword_large_carry_examples[999960000000000000000000000000000-1.0 decillion]\u001b[0m - AssertionError: assert '1000.0 nonillion' == '1.0 decillion'\n\u001b[31m\u001b[31m\u001b[1m9 failed\u001b[0m, \u001b[32m10 passed\u001b[0m\u001b[31m in 0.27s\u001b[0m\u001b[0m"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 2.8887,
+            "tail": "\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 60%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m [ 90%]\n\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m.\u001b[0m\u001b[32m                                                 [100%]\u001b[0m\n\u001b[32m\u001b[32m\u001b[1m240 passed\u001b[0m\u001b[32m in 0.44s\u001b[0m\u001b[0m"
+          }
+        ]
+      },
+      "wall_seconds": 196.9
+    }
+  ],
+  "status": "validated"
+}

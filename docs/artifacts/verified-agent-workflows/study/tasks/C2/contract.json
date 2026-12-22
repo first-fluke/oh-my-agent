@@ -1,0 +1,23 @@
+{
+  "id": "C2",
+  "task": "feat: expose syntax error details on InvalidRequirement and InvalidMarker (#1547)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse its input, the raised InvalidRequirement / InvalidMarker exposes the parser's syntax error details as attributes (message, source, span), while str() of the exception is unchanged."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing requirements, markers and tokenizer test modules still pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_C2.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_requirements.py", "tests/test_markers.py", "tests/test_tokenizer.py"], "cwd": "."}
+  ],
+  "inputs": [
+    "src/packaging/requirements.py",
+    "src/packaging/markers.py",
+    "src/packaging/_tokenizer.py",
+    "tests/study/test_C2.py",
+    "tests/test_requirements.py",
+    "tests/test_markers.py",
+    "tests/test_tokenizer.py"
+  ],
+  "dependencies": [],
+  "retry_policy": "safe"
+}
