@@ -238,8 +238,9 @@ function refreshGortexProject(cwd: string, ui: UpdateUI) {
 export function shouldCopyProjectAsset(src: string): boolean {
   const normalized = src.replace(/\\/g, "/");
   return (
+    // User-owned evaluation tasks, procedure overrides and constitution; never
+    // shipped, reset or removed.
     !normalized.includes(".agents/eval") &&
-    // User-owned procedure overrides and constitution; never shipped or reset.
     !normalized.includes(".agents/evolution") &&
     ![
       LOCAL_CONFIG_NAME,
@@ -682,11 +683,6 @@ export async function update(options: UpdateOptions = {}): Promise<void> {
           force: true,
           filter: (src) => !skipped.has(src) && shouldCopyProjectAsset(src),
         });
-
-        const evalDir = join(cwd, ".agents", "eval");
-        if (existsSync(evalDir)) {
-          rmSync(evalDir, { recursive: true, force: true });
-        }
 
         syncSharedConfig(repoDir, cwd, force);
 

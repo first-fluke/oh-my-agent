@@ -1282,6 +1282,17 @@ describe("update --global: _install.json lifecycle", () => {
     expect(linkState.link).toHaveBeenCalled();
   });
 
+  it("keeps the user's own .agents/eval/ files", async () => {
+    const fixture = path.join(tmpDir, ".agents/eval/my-skill/task.yaml");
+    fs.mkdirSync(path.dirname(fixture), { recursive: true });
+    fs.writeFileSync(fixture, "id: task\n");
+
+    await update({ global: true, ci: true });
+
+    expect(tarballState.downloadAndExtract).toHaveBeenCalledOnce();
+    expect(fs.readFileSync(fixture, "utf8")).toBe("id: task\n");
+  });
+
   it("skips the download at the current version without an explicit skill request", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
 

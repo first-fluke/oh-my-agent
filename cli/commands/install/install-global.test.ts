@@ -708,6 +708,20 @@ describe("install --global: _install.json schema and meta", () => {
     expect(postInstall?.vendors.length).toBeGreaterThan(0);
   });
 
+  it("keeps the user's own .agents/eval/ files", async () => {
+    const realFs = await vi.importActual<typeof import("node:fs")>("node:fs");
+    const fixture = path.join(tmpDir, ".agents/eval/my-skill/task.yaml");
+    realFs.mkdirSync(path.dirname(fixture), { recursive: true });
+    realFs.writeFileSync(fixture, "id: task\n");
+    fsState.existsSync.mockImplementation((p: string) =>
+      /\/\.agents\/(oma-config\.yaml|eval)$/.test(p.replace(/\\/g, "/")),
+    );
+
+    await install({ yes: true });
+
+    expect(realFs.readFileSync(fixture, "utf8")).toBe("id: task\n");
+  });
+
   it("deep-merges existing oma-config.yaml preserving custom_user_field", async () => {
     const customYaml =
       "language: ko\ncustom_user_field: my_value\nmodel_preset: codex\n";

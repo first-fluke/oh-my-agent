@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { migrateLegacyEpoch } from "./000-legacy-epoch.js";
 
@@ -151,53 +151,15 @@ describe("migrateLegacyEpoch (000)", () => {
     expect(migrateLegacyEpoch.up(root)).toEqual([]);
   });
 
-  it("removes unintended .agents/eval/ in user projects", () => {
+  it("keeps the user's own .agents/eval/ files", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
-    mkdirSync(join(root, ".agents", "eval", "oma-docs"), { recursive: true });
-    writeFileSync(
-      join(root, ".agents", "eval", "oma-docs", "fixture.yaml"),
-      "id: fixture\n",
-    );
-
-    const actions = migrateLegacyEpoch.up(root);
-
-    expect(actions).toEqual(["removed unintended .agents/eval artifacts"]);
-    expect(existsSync(join(root, ".agents", "eval"))).toBe(false);
-    expect(migrateLegacyEpoch.up(root)).toEqual([]);
-  });
-
-  it("NEVER deletes .agents/eval/ inside the oh-my-agent source repository", () => {
-    const root = makeRoot();
-    vi.stubEnv("HOME", root);
-    writeFileSync(
-      join(root, "package.json"),
-      JSON.stringify({ name: "oh-my-agent-workspace" }),
-    );
-    const fixture = join(root, ".agents", "eval", "oma-docs", "fixture.yaml");
-    mkdirSync(join(root, ".agents", "eval", "oma-docs"), { recursive: true });
-    writeFileSync(fixture, "id: fixture\n");
-
-    const actions = migrateLegacyEpoch.up(root);
-
-    expect(actions).toEqual([]);
-    expect(existsSync(fixture)).toBe(true);
-  });
-
-  it("also protects .agents/eval/ when cli/package.json identifies oh-my-agent", () => {
-    const root = makeRoot();
-    vi.stubEnv("HOME", root);
-    mkdirSync(join(root, "cli"), { recursive: true });
-    writeFileSync(
-      join(root, "cli", "package.json"),
-      JSON.stringify({ name: "oh-my-agent" }),
-    );
-    const fixture = join(root, ".agents", "eval", "task.yaml");
-    mkdirSync(join(root, ".agents", "eval"), { recursive: true });
+    const fixture = join(root, ".agents", "eval", "my-skill", "task.yaml");
+    mkdirSync(dirname(fixture), { recursive: true });
     writeFileSync(fixture, "id: task\n");
 
     expect(migrateLegacyEpoch.up(root)).toEqual([]);
-    expect(existsSync(fixture)).toBe(true);
+    expect(readFileSync(fixture, "utf-8")).toBe("id: task\n");
   });
 
   it("strips legacy OMA block from global ~/.claude/CLAUDE.md when claude is allowed", () => {
