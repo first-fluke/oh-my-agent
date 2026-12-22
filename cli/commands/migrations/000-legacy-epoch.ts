@@ -13,8 +13,6 @@
  * 4. Global `~/.claude/CLAUDE.md` legacy OMA block strip (Claude-gated).
  * 5. Legacy `model_preset` key normalization (`*-only` → canonical preset).
  * 6. `.agents/memories/` → `.agents/state/memories/` move.
- * 7. Unintended `.agents/eval/` removal in user projects (never inside the
- *    `oh-my-agent` source repository itself).
  */
 import {
   cpSync,
@@ -44,28 +42,6 @@ const LEGACY_PRESET_KEYS: Record<string, string> = {
 
 const MODEL_PRESET_RE =
   /^(model_preset:\s*)([A-Za-z0-9_-]+)([ \t]*(?:#[^\n]*)?)$/m;
-
-/** True when `cwd` is the oh-my-agent source repo, whose `.agents/eval/` is SSOT. */
-function isOhMyAgentSourceRepo(cwd: string): boolean {
-  for (const rel of ["package.json", join("cli", "package.json")]) {
-    const pkgPath = join(cwd, rel);
-    if (!existsSync(pkgPath)) continue;
-    try {
-      const parsed = JSON.parse(readFileSync(pkgPath, "utf-8")) as {
-        name?: unknown;
-      };
-      if (
-        parsed?.name === "oh-my-agent-workspace" ||
-        parsed?.name === "oh-my-agent"
-      ) {
-        return true;
-      }
-    } catch {
-      // Ignore unreadable package.json
-    }
-  }
-  return false;
-}
 
 function migrateLegacySharedLayout(cwd: string, actions: string[]): void {
   const relFrom = ".agents/skills/_shared/context-loading.md";
@@ -227,17 +203,6 @@ export const migrateLegacyEpoch: Migration = {
             actions.push(".agents/memories → .agents/state/memories");
           }
         }
-      } catch {
-        // Best-effort
-      }
-    }
-
-    // 7. Unintended .agents/eval/ artifacts in user projects (never self-repo)
-    const evalDir = join(cwd, ".agents", "eval");
-    if (existsSync(evalDir) && !isOhMyAgentSourceRepo(cwd)) {
-      try {
-        rmSync(evalDir, { recursive: true, force: true });
-        actions.push("removed unintended .agents/eval artifacts");
       } catch {
         // Best-effort
       }
