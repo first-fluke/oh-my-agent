@@ -154,11 +154,6 @@ const configState = vi.hoisted(() => ({
   })),
 }));
 
-const geminiState = vi.hoisted(() => ({
-  usesGeminiCli: vi.fn(() => false),
-  formatGeminiDeprecationWarning: vi.fn(() => ""),
-}));
-
 const migrationsState = vi.hoisted(() => ({
   runMigrations: vi.fn((): string[] => []),
   runMigrationsWithStatus: vi.fn(() => ({
@@ -286,7 +281,6 @@ vi.mock("../../platform/skills-installer.js", () => skillsState);
 vi.mock("../../utils/competitors.js", () => competitorsState);
 vi.mock("../../utils/install-lock.js", () => lockState);
 vi.mock("../../utils/config.js", () => configState);
-vi.mock("../../utils/gemini-deprecation.js", () => geminiState);
 vi.mock("../../utils/i18n.js", () => ({
   t: vi.fn((key: string) => key),
 }));
@@ -419,7 +413,6 @@ describe("update --global: _install.json lifecycle", () => {
       language: "en",
       model_preset: "claude",
     });
-    geminiState.usesGeminiCli.mockReturnValue(false);
 
     // tarball mock — returns a distinct fake repo dir (sibling of tmpDir) with
     // a minimal seeded .agents tree so update.ts's cpSync(repoDir/.agents, cwd/.agents)

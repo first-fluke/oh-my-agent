@@ -2,8 +2,8 @@
 // oma doctor --profile — Profile Health check
 //
 // Loads .agents/oma-config.yaml, resolves the built-in model_preset,
-// builds an auth-status matrix for every role-model pairing, calls
-// detectDeprecatedOAuthSession() for Qwen, and emits Antigravity warning.
+// builds an auth-status matrix for every role-model pairing, and emits the
+// Antigravity warning.
 
 import { loadUserConfig } from "../../io/runtime-dispatch/config-loader.js";
 import { resolveAutoVendor } from "../../io/runtime-dispatch/detect.js";
@@ -37,10 +37,6 @@ import {
   isKiloAuthenticated,
   isOpencodeAuthenticated,
 } from "../../vendors/index.js";
-import {
-  type DeprecatedOAuthSessionResult,
-  detectDeprecatedOAuthSession,
-} from "../../vendors/qwen/auth.js";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -208,7 +204,6 @@ export interface ProfileReport {
   /** Resolved preset key (e.g. "claude") or the raw model_preset value. */
   profileName: string;
   rows: ProfileRow[];
-  qwenOAuth: DeprecatedOAuthSessionResult;
   isAntigravity: boolean;
   antigravityFallbackRoles: readonly string[];
   /** True when model_preset is absent or unknown — no valid preset could be resolved. */
@@ -340,9 +335,6 @@ export async function collectProfileReport(
     return { role, model, cli, authStatus, authHint, source };
   });
 
-  // T9: Qwen OAuth detection
-  const qwenOAuth = detectDeprecatedOAuthSession();
-
   // Under the Antigravity runtime, only impl roles whose resolved CLI is NOT
   // antigravity (e.g. inherited from a non-antigravity preset) actually fall
   // back to an external subprocess.
@@ -360,7 +352,6 @@ export async function collectProfileReport(
     configError,
     freeProvider,
     rows,
-    qwenOAuth,
     isAntigravity,
     antigravityFallbackRoles,
     missingPreset,

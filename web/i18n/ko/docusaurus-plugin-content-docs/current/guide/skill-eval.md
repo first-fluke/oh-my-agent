@@ -230,7 +230,7 @@ judge 태스크에 `_rollouts/`의 기록 점수가 없으면 콘솔 경고와 �
 최적화기는 후보 SKILL.md 본문을 채점합니다. 기록은 그것이 만들어진 본문에만 유효하므로, 후보 본문에는 맞는 롤아웃이 없어 커버리지 없음으로 보고됩니다. 후보를 채점하려면 `--live`를 쓰세요.
 :::
 
-CI에서 안전합니다. `OMA_SKILLEVAL_MOCK=1`을 설정하면 이 모드를 강제합니다.
+CI에서 안전합니다.
 
 ```bash
 oma skill eval --skill oma-scholar

@@ -8,7 +8,6 @@ vi.mock("./profile.js", async (importOriginal) => ({
     async (): Promise<Partial<ProfileReport>> => ({
       profileName: "auto",
       rows: [],
-      qwenOAuth: { hasLegacySession: false, migrationNeeded: false },
     }),
   ),
 }));

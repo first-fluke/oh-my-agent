@@ -230,7 +230,7 @@ Las grabaciones también se comprueban para detectar obsolescencia antes de usar
 El optimizador puntúa cuerpos candidatos de SKILL.md. Como una grabación solo es válida para el cuerpo con el que se creó, los cuerpos candidatos no tienen rollouts coincidentes y aparecen como no cubiertos. Usa `--live` para puntuar candidatos.
 :::
 
-Seguro para CI. Define `OMA_SKILLEVAL_MOCK=1` para forzar este modo.
+Seguro para CI.
 
 ```bash
 oma skill eval --skill oma-scholar

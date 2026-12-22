@@ -230,7 +230,7 @@ Recordings are also checked for staleness before use. Changed skill bodies, prom
 The optimizer scores candidate SKILL.md bodies. Because a recording is only valid for the body it was made from, candidate bodies have no matching rollouts and report as uncovered. Use `--live` to score candidates.
 :::
 
-Safe for CI. Set `OMA_SKILLEVAL_MOCK=1` to force this mode.
+Safe for CI.
 
 ```bash
 oma skill eval --skill oma-scholar

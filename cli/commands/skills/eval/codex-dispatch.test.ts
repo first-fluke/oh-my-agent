@@ -43,18 +43,19 @@ vi.mock("../../../platform/agent-config.js", () => ({
   resolveVendor: vi.fn(() => ({ vendor: "codex", config: {} })),
   resolvePromptFlag: vi.fn(() => null),
 }));
-vi.mock("../../../io/runtime-dispatch/resolve-plan.js", () => ({
-  resolveAgentPlan: vi.fn(() => ({
-    cli: "codex",
-    cliModel: "configured-model",
-    effort: "high",
-  })),
-}));
 vi.mock("../../../io/runtime-dispatch.js", () => ({
   planDispatch: vi.fn(() => ({
     invocation: {
       command: "codex",
-      args: ["exec", "--json", "-m", "configured-model", "@eval-agent"],
+      args: [
+        "exec",
+        "--json",
+        "-c",
+        'model_reasoning_effort="high"',
+        "-m",
+        "configured-model",
+        "@eval-agent",
+      ],
       env: { CODEX_HOME: "/existing-login" },
     },
   })),
@@ -97,10 +98,10 @@ describe("Codex evaluation dispatch", () => {
           "read-only",
           "--ephemeral",
           "--skip-git-repo-check",
+          "-c",
+          'model_reasoning_effort="high"',
           "-m",
           "configured-model",
-          "-c",
-          "model_reasoning_effort=high",
           "-",
         ]);
         expect(options?.env).toMatchObject({

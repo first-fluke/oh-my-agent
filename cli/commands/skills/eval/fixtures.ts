@@ -1,12 +1,15 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parse as parseYaml } from "yaml";
-import type {
-  LoadTaskFixturesResult,
-  RolloutEntry,
-  RolloutExpectation,
-  RolloutStaleReason,
-  TaskFixture,
+import { isRecord } from "../../../utils/type-guards.js";
+import {
+  type LoadTaskFixturesResult,
+  type RolloutEntry,
+  type RolloutExpectation,
+  type RolloutStaleReason,
+  rolloutEntrySchema,
+  type TaskFixture,
+  taskFixtureSchema,
 } from "./types.js";
 
 // --- Task loading ---
@@ -23,90 +26,18 @@ import type {
  * into the injected judge checker so fixtures can be written as:
  *   rubric: "Does the output …?"   (no checker block at all)
  */
-function applyCheckerDefaults(obj: Record<string, unknown>): void {
-  if (typeof obj.checker !== "object" || obj.checker === null) {
-    const rubric = typeof obj.rubric === "string" ? obj.rubric : undefined;
-    obj.checker = rubric ? { type: "judge", rubric } : { type: "judge" };
-    return;
+function applyCheckerDefaults(fixture: unknown): unknown {
+  if (!isRecord(fixture)) return fixture;
+  if (!isRecord(fixture.checker)) {
+    const { rubric } = fixture;
+    fixture.checker = {
+      type: "judge",
+      ...(typeof rubric === "string" && rubric ? { rubric } : {}),
+    };
+  } else if (typeof fixture.checker.type !== "string") {
+    fixture.checker.type = "judge";
   }
-  const checker = obj.checker as Record<string, unknown>;
-  if (typeof checker.type !== "string") {
-    // Checker block exists but omits type — default to judge
-    checker.type = "judge";
-  }
-}
-
-function isTaskFixture(value: unknown): value is TaskFixture {
-  if (typeof value !== "object" || value === null) return false;
-  const obj = value as Record<string, unknown>;
-  if (
-    typeof obj.id !== "string" ||
-    typeof obj.skill !== "string" ||
-    typeof obj.domain !== "string" ||
-    typeof obj.prompt !== "string" ||
-    typeof obj.weight !== "number"
-  ) {
-    return false;
-  }
-  if (obj.group !== undefined && typeof obj.group !== "string") return false;
-  // Apply judge default before type-checking the checker shape
-  applyCheckerDefaults(obj);
-  return isTaskChecker(obj.checker as Record<string, unknown>);
-}
-
-/** A mistyped checker has no score; accepting it would read as a pass. */
-function isTaskChecker(checker: Record<string, unknown>): boolean {
-  switch (checker.type) {
-    case "judge":
-      return checker.rubric === undefined || typeof checker.rubric === "string";
-    case "regex":
-      return typeof checker.pattern === "string";
-    case "assert":
-      return (
-        Array.isArray(checker.expect_contains) &&
-        checker.expect_contains.every((text) => typeof text === "string")
-      );
-    default:
-      return false;
-  }
-}
-
-function isRolloutEntry(value: unknown): value is RolloutEntry {
-  if (typeof value !== "object" || value === null) return false;
-  const obj = value as Record<string, unknown>;
-  if (
-    typeof obj.taskId !== "string" ||
-    (obj.arm !== "baseline" && obj.arm !== "treatment") ||
-    typeof obj.output !== "string"
-  ) {
-    return false;
-  }
-  // score is optional; when present it must be exactly 0 or 1
-  if (obj.score !== undefined && obj.score !== 0 && obj.score !== 1) {
-    return false;
-  }
-  if (
-    obj.trial !== undefined &&
-    (typeof obj.trial !== "number" ||
-      !Number.isInteger(obj.trial) ||
-      obj.trial < 0)
-  ) {
-    return false;
-  }
-  // Provenance fields are optional (absent in pre-provenance recordings) but
-  // must be strings when present — a non-string cannot be compared safely.
-  for (const field of [
-    "skillBodyHash",
-    "promptHash",
-    "candidateSkill",
-    "comparisonId",
-    "taskHash",
-  ] as const) {
-    if (obj[field] !== undefined && typeof obj[field] !== "string") {
-      return false;
-    }
-  }
-  return true;
+  return fixture;
 }
 
 /**
@@ -186,9 +117,10 @@ export function loadTaskFixtures(taskDir: string): LoadTaskFixturesResult {
     const filePath = join(taskDir, entry);
     try {
       const raw = readFileSync(filePath, "utf-8");
-      const parsed = parseYaml(raw);
-      if (isTaskFixture(parsed)) {
-        fixtures.push(parsed);
+      const parsed = applyCheckerDefaults(parseYaml(raw));
+      if (taskFixtureSchema.safeParse(parsed).success) {
+        // The file's own object: its hash depends on the order of its keys.
+        fixtures.push(parsed as TaskFixture);
       } else {
         console.warn(
           `[oma skill eval] skipped ${entry}: does not match TaskFixture schema`,
@@ -242,12 +174,9 @@ export function loadRolloutEntries(
       const raw = readFileSync(filePath, "utf-8");
       const parsed: unknown = JSON.parse(raw);
       // Each file may contain a single entry or an array of entries
-      if (Array.isArray(parsed)) {
-        for (const item of parsed) {
-          if (isRolloutEntry(item)) parsedEntries.push(item);
-        }
-      } else if (isRolloutEntry(parsed)) {
-        parsedEntries.push(parsed);
+      for (const item of Array.isArray(parsed) ? parsed : [parsed]) {
+        const result = rolloutEntrySchema.safeParse(item);
+        if (result.success) parsedEntries.push(result.data);
       }
     } catch {
       // Skip malformed rollout files

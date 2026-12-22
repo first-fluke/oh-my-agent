@@ -230,7 +230,7 @@ Pattern длиннее 200 символов получает score 0 (защит
 Optimizer оценивает candidate body SKILL.md. Поскольку запись действительна только для body, с которым она создана, для candidate body подходящих rollout нет и они считаются uncovered. Для оценки candidate используйте `--live`.
 :::
 
-Безопасно для CI. Задайте `OMA_SKILLEVAL_MOCK=1`, чтобы принудительно включить этот mode.
+Безопасно для CI.
 
 ```bash
 oma skill eval --skill oma-scholar

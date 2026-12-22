@@ -230,7 +230,7 @@ checker:
 优化器会为候选 SKILL.md 正文评分。由于记录只对创建它的正文有效，候选正文没有匹配的 rollout，报告会显示未覆盖。使用 `--live` 为候选评分。
 :::
 
-适合 CI。设置 `OMA_SKILLEVAL_MOCK=1` 强制使用此模式。
+适合 CI。
 
 ```bash
 oma skill eval --skill oma-scholar

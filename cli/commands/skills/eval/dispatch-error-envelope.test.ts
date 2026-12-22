@@ -1,10 +1,6 @@
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  runEvalDispatch,
-  runEvalDispatchDetailed,
-  warnOnErrorEnvelope,
-} from "./dispatch.js";
+import { runEvalDispatch, warnOnErrorEnvelope } from "./dispatch.js";
 import { collectLiveRollouts } from "./rollouts.js";
 import { scoreSkillBody } from "./score-skill-body.js";
 import type { LiveDispatchFn, TaskFixture } from "./types.js";
@@ -50,27 +46,12 @@ describe("warnOnErrorEnvelope", () => {
   });
 
   it("returns the answer text from a successful vendor envelope", async () => {
-    const output = runEvalDispatch(
+    const detailed = await runEvalDispatch(
       {
         command: process.execPath,
         args: [
           "-e",
-          "process.stdout.write(JSON.stringify({type:'result',is_error:false,subagent_stats:{failed:0},result:'the answer'}))",
-        ],
-        env: process.env,
-        outputKind: "vendor-envelope",
-      },
-      tmpdir(),
-      "prompt",
-      null,
-    );
-    expect(output).toBe("the answer");
-    const detailed = runEvalDispatchDetailed(
-      {
-        command: process.execPath,
-        args: [
-          "-e",
-          "process.stdout.write(JSON.stringify({type:'result',is_error:false,result:'the answer',total_cost_usd:0.02,usage:{input_tokens:5,output_tokens:6}}))",
+          "process.stdout.write(JSON.stringify({type:'result',is_error:false,subagent_stats:{failed:0},result:'the answer',total_cost_usd:0.02,usage:{input_tokens:5,output_tokens:6}}))",
         ],
         env: process.env,
         outputKind: "vendor-envelope",
@@ -94,7 +75,7 @@ describe("warnOnErrorEnvelope", () => {
 
   it("rejects an API error envelope even when the process exits successfully", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    expect(() =>
+    await expect(
       runEvalDispatch(
         {
           command: process.execPath,
@@ -108,7 +89,7 @@ describe("warnOnErrorEnvelope", () => {
         "prompt",
         null,
       ),
-    ).toThrow("API error envelope");
+    ).rejects.toThrow("API error envelope");
   });
 
   it("excludes both arms when an answer or judge dispatch fails", async () => {

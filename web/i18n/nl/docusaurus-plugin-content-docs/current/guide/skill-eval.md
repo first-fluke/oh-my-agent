@@ -228,7 +228,7 @@ Opnames worden ook op veroudering gecontroleerd voordat ze worden gebruikt. Gewi
 De optimizer scoort kandidaat-SKILL.md-bodies. Omdat een opname alleen geldig is voor de body waarvoor die is gemaakt, hebben kandidaat-bodies geen overeenkomende rollouts en worden ze als niet gedekt gemeld. Gebruik `--live` om kandidaten te scoren.
 :::
 
-Veilig voor CI. Stel `OMA_SKILLEVAL_MOCK=1` in om deze modus af te dwingen.
+Veilig voor CI.
 
 ```bash
 oma skill eval --skill oma-scholar

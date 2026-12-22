@@ -6,7 +6,7 @@ import {
 } from "../../utils/cli-framework.js";
 import { integerOption } from "../../utils/option-parsers.js";
 import { runSkillsAudit } from "./audit.js";
-import { runSkillsEval } from "./eval.js";
+import { runSkillsEval, type SkillsEvalOptions } from "./eval.js";
 import { runSkillsLint } from "./lint.js";
 import { registerSkillsMatrixCommand } from "./matrix/command.js";
 import { estimateLiveDispatchCalls } from "./opt/cost-preview.js";
@@ -64,12 +64,7 @@ export function registerSkillsCommand(program: Command): void {
   ).action(
     runAction(
       (options) => {
-        const opts = options as {
-          json?: boolean;
-          output?: string;
-          skill?: string;
-        };
-        runSkillsLint(resolveJsonMode(opts), { skill: opts.skill });
+        runSkillsLint(resolveJsonMode(options), options as { skill?: string });
       },
       { supportsJsonOutput: true },
     ),
@@ -118,34 +113,10 @@ export function registerSkillsCommand(program: Command): void {
   ).action(
     runAction(
       async (options) => {
-        const opts = options as {
-          json?: boolean;
-          output?: string;
-          skill?: string;
-          mock?: boolean;
-          live?: boolean;
-          record?: boolean;
-          yes?: boolean;
-          taskDir?: string;
-          maxTasks?: number;
-          requireCoverage?: boolean;
-          negTransfer?: boolean;
-          trials?: number;
-          routing?: boolean;
-        };
-        await runSkillsEval(resolveJsonMode(opts), {
-          skill: opts.skill,
-          mock: opts.mock,
-          live: opts.live,
-          record: opts.record,
-          yes: opts.yes,
-          taskDir: opts.taskDir,
-          maxTasks: opts.maxTasks,
-          requireCoverage: opts.requireCoverage,
-          negTransfer: opts.negTransfer,
-          trials: opts.trials,
-          routing: opts.routing,
-        });
+        await runSkillsEval(
+          resolveJsonMode(options),
+          options as SkillsEvalOptions,
+        );
       },
       { supportsJsonOutput: true },
     ),

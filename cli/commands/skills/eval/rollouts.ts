@@ -1,10 +1,11 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import pMap from "p-map";
 import { resolveEffectiveSkill } from "../../../platform/skill-overlays.js";
-import { evalConcurrency, mapWithLimit } from "./concurrency.js";
+import { sha256Hex } from "../../../utils/hash.js";
+import { evalConcurrency } from "./concurrency.js";
 import {
   awaitDispatchResult,
   type DispatchUsage,
@@ -17,7 +18,6 @@ import {
   type RolloutEntry,
   type RolloutExpectation,
   SKILL_EVAL_PROTOCOL_REVISION,
-  type TaskCheckerJudge,
   type TaskFixture,
 } from "./types.js";
 
@@ -41,7 +41,7 @@ export function loadSkillMdBody(skillId: string, workspace: string): string {
  * a recording apart from one made against different inputs.
  */
 export function contentHash(text: string): string {
-  return createHash("sha256").update(text).digest("hex").slice(0, 16);
+  return sha256Hex(text).slice(0, 16);
 }
 
 /** Pin the effective checker and protocol so cached judge scores cannot survive evaluator changes. */
@@ -88,11 +88,7 @@ export function buildRolloutExpectation(
  * Used to name rollout files so replay is hash-addressed and not date/random-based.
  */
 export function taskSetHash(taskIds: string[]): string {
-  const sorted = [...taskIds].sort();
-  return createHash("sha256")
-    .update(sorted.join("\n"))
-    .digest("hex")
-    .slice(0, 16);
+  return contentHash([...taskIds].sort().join("\n"));
 }
 
 /** Judge responses are kept for audit; a verdict alone cannot be reviewed. */
@@ -160,16 +156,6 @@ export async function judgeVerdict(
   };
 }
 
-/** Verdict only; see judgeVerdict for the recorded response. */
-export async function judgeScore(
-  taskPrompt: string,
-  output: string,
-  rubric: string,
-  dispatchFn: JudgeDispatchFn,
-): Promise<0 | 1> {
-  return (await judgeVerdict(taskPrompt, output, rubric, dispatchFn)).score;
-}
-
 /**
  * Run TWO arms (baseline + treatment) for each task fixture using the provided
  * dispatch function. Returns a flat array of RolloutEntry[].
@@ -216,10 +202,7 @@ export async function collectLiveRollouts(
     try {
       const promptHash = contentHash(task.prompt);
       const taskHash = taskFixtureHash(task);
-      const isJudgeTask = task.checker.type === "judge";
-      const rubric = isJudgeTask
-        ? ((task.checker as TaskCheckerJudge).rubric ?? JUDGE_DEFAULT_RUBRIC)
-        : JUDGE_DEFAULT_RUBRIC;
+      const { checker } = task;
       // Trust boundary: both skillMdBody (SKILL.md) and task.prompt are user-authored
       // content from the local workspace. The --live flag is an explicit opt-in; this
       // concat does not introduce external/untrusted input beyond what the user controls.
@@ -251,11 +234,11 @@ export async function collectLiveRollouts(
           taskHash,
           ...(trials > 1 ? { trial } : {}),
         };
-        if (isJudgeTask && judgeDispatchFn) {
+        if (checker.type === "judge" && judgeDispatchFn) {
           const verdict = await judgeVerdict(
             task.prompt,
             output,
-            rubric,
+            checker.rubric ?? JUDGE_DEFAULT_RUBRIC,
             judgeDispatchFn,
           );
           entry.score = verdict.score;
@@ -285,7 +268,9 @@ export async function collectLiveRollouts(
     }
   };
 
-  const perTask = await mapWithLimit(tasks, evalConcurrency(), collectTask);
+  const perTask = await pMap(tasks, collectTask, {
+    concurrency: evalConcurrency(),
+  });
   const rollouts: RolloutEntry[] = perTask.flat();
 
   // Pass tmpBase back as workspace context (unused after collection)
