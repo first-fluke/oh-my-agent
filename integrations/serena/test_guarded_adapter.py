@@ -95,6 +95,31 @@ class LanguageServerId:
     DART = "dart"
 """
 
+# How upstream sends a request and reports that it failed.
+REQUESTS = {
+    "ls_exceptions.py": """
+class SolidLSPException(Exception):
+    pass
+""",
+    "ls_process.py": """
+class LanguageServerInterface:
+    def _cancel_pending_requests(self, exception):
+        pass
+
+    def send_request(self, method, params=None):
+        return None
+""",
+    "lsp_protocol_handler/__init__.py": "",
+    "lsp_protocol_handler/lsp_types.py": """
+class LSPErrorCodes:
+    ContentModified = -32801
+""",
+    "lsp_protocol_handler/server.py": """
+class LSPError(Exception):
+    pass
+""",
+}
+
 SOLID_LS = """
 class SolidLanguageServer:
     def _load_raw_document_symbols_cache(self):
@@ -161,6 +186,9 @@ class GuardedAdapterTests(unittest.TestCase):
             DART_SERVER
         )
         (self.root / "solidlsp/ls_config.py").write_text(LS_CONFIG)
+        (self.root / "solidlsp/lsp_protocol_handler").mkdir()
+        for name, source in REQUESTS.items():
+            (self.root / "solidlsp" / name).write_text(source)
         (self.root / "solidlsp/ls.py").write_text(SOLID_LS)
         (package / "tools/tools_base.py").write_text(TOOLS_BASE)
         result = installer.reconcile(package, "2.1.0", SOURCE)
@@ -194,6 +222,13 @@ class GuardedAdapterTests(unittest.TestCase):
         self.assertEqual(dart["status"], "disabled")
         self.assertIn("ToolMarkerSymbolicRead", dart["reason"])
         self.assertEqual(report["parts"]["symbol-cache"]["status"], "enabled")
+
+    def test_renamed_request_method_still_imports_and_reports_dart_disabled(self):
+        path = self.root / "solidlsp/ls_process.py"
+        path.write_text(path.read_text().replace("_cancel_pending", "_end_pending"))
+        dart = self.import_tools()["parts"]["dart"]
+        self.assertEqual(dart["status"], "disabled")
+        self.assertIn("_cancel_pending_requests", dart["reason"])
 
     def test_renamed_cache_method_still_imports_and_reports_cache_disabled(self):
         (self.root / "solidlsp/ls.py").write_text(SOLID_LS_RENAMED)

@@ -53,7 +53,7 @@ REQUIRED_MEMBERS = (
     "request_rename_symbol_edit",
     "request_signature_help",
 )
-REQUIRED_SERVER_MEMBERS = ("_cancel_pending_requests", "send_request")
+REQUIRED_REQUEST_MEMBERS = ("_cancel_pending_requests", "send_request")
 
 log = logging.getLogger(__name__)
 
@@ -557,17 +557,16 @@ def install_dart_adapter():
     if _installed:
         return
     missing = [
-        name for name in REQUIRED_MEMBERS if not hasattr(DartLanguageServer, name)
-    ]
-    missing += [
-        name
-        for name in REQUIRED_SERVER_MEMBERS
-        if not hasattr(LanguageServerInterface, name)
+        f"{owner.__name__}.{name}"
+        for owner, names in (
+            (DartLanguageServer, REQUIRED_MEMBERS),
+            (LanguageServerInterface, REQUIRED_REQUEST_MEMBERS),
+        )
+        for name in names
+        if not hasattr(owner, name)
     ]
     if missing:
-        raise RuntimeError(
-            "upstream DartLanguageServer no longer defines: " + ", ".join(missing)
-        )
+        raise RuntimeError("upstream no longer defines: " + ", ".join(missing))
     original_setup = DartLanguageServer._setup_runtime_dependencies
     original_init = DartLanguageServer.__init__
     original_observe = DartLanguageServer._observe_server_notification
