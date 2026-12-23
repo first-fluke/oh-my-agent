@@ -9,6 +9,7 @@ OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
 import json
 import os
 import queue
+import re
 import shutil
 import socket
 import subprocess
@@ -22,6 +23,8 @@ from pathlib import Path
 import psutil
 
 CLI = Path(__file__).resolve().parents[2] / "cli/cli.ts"
+PYTHON_PART = (CLI.parent / "assets/serena/oma_python.py").read_text("utf-8")
+TY = "ty==" + re.search(r'^TY_VERSION = "(.+)"', PYTHON_PART, re.MULTILINE)[1]
 CONFIG = """\
 providers:
   code_intelligence: serena
@@ -29,6 +32,57 @@ serena:
   language_server_idle_minutes: {language_server}
   idle_minutes: {serena}
 """
+
+# Uses that an older ty does not find, or that a newer one does not name by itself.
+PYTHON = {
+    "src/core/__init__.py": "from .names import spare\n",
+    "src/core/names.py": """\
+from dataclasses import dataclass
+
+
+def greet(name):
+    return name
+
+
+def spare():
+    return 1
+
+
+@dataclass
+class Account:
+    owner: str
+    open: bool = True
+
+
+class Base:
+    def run(self):
+        return 1
+""",
+    "main.py": """\
+from core.names import Account, Base, greet
+
+
+def start():
+    return greet("a")
+
+
+def keyword():
+    return Account(owner="a")
+
+
+def quoted(account: "Account"):
+    return account
+
+
+def assigned(account: "Account"):
+    account.open = False
+
+
+class Child(Base):
+    def run(self):
+        return 2
+""",
+}
 
 DART_USES = "s.lsp.find_referencing_symbols('greet', relative_path='lib/names.dart')"
 
@@ -430,13 +484,27 @@ class BridgeLifecycleTests(unittest.TestCase):
 
     @unittest.skipIf(os.name == "nt", "stands in for uvx with a shell script")
     def test_pyright_answers_when_ty_cannot_be_had(self):
-        uvx = self.root / "bin/uvx-without-ty"
+        self.allow_uvx("*pyright*")
+        self.assertIn("pyright", self.answers_python("fallback"))
+
+    @unittest.skipIf(os.name == "nt", "stands in for uvx with a shell script")
+    def test_ty_starts_from_the_cache_without_a_network(self):
+        self.assertIn(TY, self.answers_python("first"))
+        self.allow_uvx("*--offline*")
+        self.assertIn(TY, self.answers_python("later"))
+
+    def allow_uvx(self, commands):
+        """Let `uvx` fail for each command that does not match this shell pattern."""
+        uvx = self.root / "bin/uvx-in-part"
         uvx.write_text(
-            '#!/bin/sh\ncase "$*" in *ty==*) exit 1 ;; esac\nexec uvx "$@"\n'
+            f'#!/bin/sh\ncase "$*" in {commands}) exec uvx "$@" ;; esac\nexit 1\n'
         )
         uvx.chmod(0o755)
         self.env["UVX"] = str(uvx)
-        folder = self.folder("fallback", servers=["python_ty"])
+
+    def answers_python(self, name):
+        """The commands of a new Serena that has answered a question about Python."""
+        folder = self.folder(name, servers=["python_ty"])
         self.write(
             folder,
             {
@@ -446,7 +514,44 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         session = self.session(folder)
         self.assertIn("caller", session.references("unused_language", "tool.py"))
-        self.assertIn("pyright", names(tree_of(folder)))
+        return names(tree_of(folder))
+
+    def test_python_finds_every_kind_of_use(self):
+        folder = self.folder("kinds", servers=["python_ty"])
+        self.write(folder, PYTHON)
+        session = self.session(folder)
+        path = "src/core/names.py"
+        for name, expected in {
+            "greet": ["start"],
+            "Account": ["assigned", "keyword", "quoted"],
+            "Account/owner": ["keyword"],
+            "Account/open": ["assigned"],
+            "spare": [],  # An import alone is no use.
+        }.items():
+            with self.subTest(name):
+                answer = session.references(name, path)
+                self.assertTrue(answer.startswith("{"), answer)
+                found = {
+                    symbol["name_path"]
+                    for kinds in json.loads(answer).values()
+                    for symbols in kinds.values()
+                    for symbol in symbols
+                }
+                self.assertEqual(sorted(found), expected)
+
+        def lsp(call):
+            return session.repl(f"s.lsp.{call}")
+
+        found = lsp(f"find_implementations('Base/run', relative_path={path!r})")
+        self.assertIn("Child/run", found)
+        problems = lsp("get_diagnostics_for_file('main.py', min_severity=2)")
+        self.assertEqual(json.loads(problems), {})
+        # Nothing uses it, but the package does not load without it.
+        refused = lsp(f"safe_delete_symbol('spare', {path!r})")
+        self.assertIn("__init__.py", refused)
+        lsp(f"rename_symbol('greet', {path!r}, 'welcome')")
+        renamed = {file: (folder / file).read_text().count("welcome") for file in PYTHON}
+        self.assertEqual(renamed, {"src/core/__init__.py": 0, path: 1, "main.py": 2})
 
     def git(self, folder, *arguments):
         identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
