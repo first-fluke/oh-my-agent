@@ -451,6 +451,36 @@ class BridgeLifecycleTests(unittest.TestCase):
             )
         return seconds
 
+    def ask_dart_twice(self, session, expected):
+        """At the start, when nothing changes: Dart gets each question once, at once."""
+        for moment in ("first question", "second question"):
+            self.ask_dart(session, moment, DART_USES, expected)
+        log = "\n".join(self.dart_log())
+        self.assertNotIn("Dart: asked textDocument", log)
+        self.assertNotIn("Dart: a file is gone", log)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_finds_every_use_after_a_file_is_gone(self):
+        folder = self.dart_folder("gone")
+        # Dart has to read all of these again.
+        others = {f"lib/others/other_{n}.dart": "int other = 1;\n" for n in range(400)}
+        users = {
+            f"lib/users/user_{n}.dart": "import '../names.dart';\n"
+            f"int user_{n}() => greet();\n"
+            for n in range(20)
+        }
+        self.write(folder, {**others, **users})
+        session = self.session(folder)
+        uses = ["start", "again", *(f"user_{n}()" for n in range(20))]
+        self.ask_dart_twice(session, uses)
+        for number in range(8):
+            (folder / f"lib/others/other_{number}.dart").unlink()
+            # Dart notices it during one of these questions.
+            for question in range(4):
+                moment = f"question {question} after deletion {number}"
+                self.ask_dart(session, moment, DART_USES, uses)
+        self.assertIn("Dart: a file is gone", "\n".join(self.dart_log()))
+
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_during_a_checkout_and_right_after_it(self):
         folder = self.dart_folder("checkout")
@@ -481,10 +511,7 @@ class BridgeLifecycleTests(unittest.TestCase):
 
         session = self.session(folder)
         uses = ["start", "again"]
-        for moment in ("first question", "second question"):
-            self.ask_dart(session, moment, DART_USES, uses)
-        # Nothing changed meanwhile, so Dart got each of them once.
-        self.assertNotIn("Dart: asked textDocument", "\n".join(self.dart_log()))
+        self.ask_dart_twice(session, uses)
         times = []
         for tenths in range(12):
             branch = ["old", "new"][tenths % 2]

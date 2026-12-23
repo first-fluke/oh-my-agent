@@ -145,6 +145,9 @@ answers with too little. So:
 - A question loads its packages again when one of those files has changed.
 - A question that Dart could not answer from one lasting analysis is asked again.
   Without an answer after 60 seconds the tool fails and says so.
+- When a Dart file is deleted or replaced, Dart before 3.14 forgets which files it
+  knows and finds only the uses in those that it has read again, at first none. A
+  question about uses then waits until Dart has read all of them.
 - Dart 3.7.0 to 3.7.2 answer nothing any more after a question that they forgot;
   3.7.1 is the one that Serena downloads. A server that has nothing to do and yet
   does not answer about a file of OMA's own is stopped. The tool fails after about

@@ -63,7 +63,11 @@ LOAD_TIMEOUT = 60
 ANSWER_TIMEOUT = 60
 # For a request about our own file, which is no work when Dart is idle.
 CONTROL_TIMEOUT = 5
-RETRY_SECONDS = 0.2
+# How long to wait for Dart before asking whether it is still there.
+CHECK_SECONDS = 1
+# From this version on a search reads all files that Dart has forgotten.
+SEARCHES_ALL_FILES = (3, 14)
+DIAGNOSTICS = "textDocument/publishDiagnostics"
 LABELS = "dart/textDocument/publishClosingLabels"
 # Dart answers these from many files, one after the other.
 SEARCHES = {
@@ -331,15 +335,23 @@ class Workspace:
     depend on theirs, and starts over whenever a file is opened or closed.
 
     Dart does not say when it has loaded a folder, and requests may overtake
-    that. So each change also brings a new folder with a file of our own. Dart
+    that. So each change also brings a new folder with files of our own. Dart
     builds all folders in one step and publishes labels for an open file only
-    when it is in one of them: labels for that file mean the change is done.
+    when it is in one of them: labels for the marker mean the change is done.
 
-    That file stays open, because Dart also builds everything anew by itself: when
-    it sees that a file with settings changed, and once more for each source that
-    changes meanwhile, as in a checkout. It refuses requests then, and of the
-    searches it was at it forgets some and cuts others short. Labels for our file
-    come again when it is done.
+    The marker stays open, and no request is about it. So when labels for it come
+    again, Dart has started over by itself, for one of two reasons:
+    - It built a new analysis, because a file with settings changed, and once
+      more for each source that changed meanwhile, as in a checkout. It refuses
+      requests then, and of the searches it was at it forgets some and cuts
+      others short. The marker has a mistake in it, because Dart takes back its
+      diagnostics when it throws the old analysis away.
+    - Without that, a source is gone. Dart then forgets all files and reads them
+      again one by one. Before 3.14 a search finds only what it has read by then,
+      maybe nothing.
+
+    A change in the probe shows that no labels for the marker are on their way:
+    Dart analyzes the open files after all requests, the first opened one first.
     """
 
     def __init__(self):
@@ -347,43 +359,99 @@ class Workspace:
         self._temp = tempfile.TemporaryDirectory(
             prefix="oma-dart-", ignore_cleanup_errors=True
         )
-        self._count = 0
+        self._numbers = itertools.count(1)
         self._loaded = {}
         self._change = threading.Lock()
-        self._built = threading.Condition()
-        self._open = None
-        self.builds = 0
-        self.marker = self._new_marker()
+        self._sending = threading.Lock()
+        self._news = threading.Condition()
+        self._open = ()
+        self.starts = 0
+        self._turns = 0
+        self._searches_all_files = False
+        self._forgot_in = 0
+        self._new_files()
 
-    def _new_marker(self):
-        self._count += 1
-        folder = Path(self._temp.name).resolve() / str(self._count)
+    def _new_files(self):
+        folder = Path(self._temp.name).resolve() / str(next(self._numbers))
         folder.mkdir()
-        marker = folder / "loaded.dart"
-        marker.write_text("const loaded = true;\n", encoding="utf-8")
-        return marker
+        self.marker, self.probe, self.asked = (
+            folder / name for name in ("marker.dart", "probe.dart", "asked.dart")
+        )
+        self.marker.write_text("int mistake = '';\n", encoding="utf-8")
+        self.probe.write_text("", encoding="utf-8")
+        self.asked.write_text("", encoding="utf-8")
+        self._is_new = True
 
-    def notify(self, uri, server):
-        """Labels for our file: Dart has built a new analysis."""
-        with self._built:
-            if uri_to_path(uri) != self.marker:
-                return
-            self.builds += 1
-            # It may have forgotten what still waits. `load` sends no new request
-            # before this is done.
-            server._cancel_pending_requests(
-                LSPError(LSPErrorCodes.ContentModified, "Dart built a new analysis")
-            )
-            self._built.notify_all()
+    def _open_files(self, notify):
+        for file in self._open:
+            document = {"uri": file.as_uri()}
+            notify.did_close_text_document({"textDocument": document})
+        self._open = (self.marker, self.probe)
+        for file in self._open:
+            document = {"uri": file.as_uri(), "text": file.read_text(encoding="utf-8")}
+            document |= {"languageId": "dart", "version": 0}
+            notify.did_open_text_document({"textDocument": document})
+
+    def set_version(self, server_info):
+        version = map(int, re.findall(r"\d+", server_info.get("version") or ""))
+        self._searches_all_files = tuple(version)[:2] >= SEARCHES_ALL_FILES
+
+    def observe(self, method, params, analysis, server):
+        """What Dart publishes about a file."""
+        if method == DIAGNOSTICS and params["diagnostics"]:
+            return
+        path = uri_to_path(params["uri"])
+        with self._news:
+            if path == self.probe and method == LABELS:
+                self._turns += 1
+            elif path == self.marker and method == DIAGNOSTICS:
+                self._is_new = True
+            elif path == self.marker:
+                self.starts += 1
+                # A new analysis looks for all files before its first search.
+                complete = self._is_new or self._searches_all_files
+                self._forgot_in = 0 if complete else analysis.started
+                self._is_new = False
+                # It may have forgotten what still waits. `load` sends no new request
+                # before this is done.
+                server._cancel_pending_requests(
+                    LSPError(LSPErrorCodes.ContentModified, "Dart has started over")
+                )
+            self._news.notify_all()
 
     def forget(self):
         """Have the next question load everything again."""
         with self._change:
             self._loaded = dict.fromkeys(self._loaded)
 
-    def wait_for_build(self, after, timeout):
-        with self._built:
-            return self._built.wait_for(lambda: self.builds > after, timeout)
+    def wait_for_start(self, after, timeout):
+        with self._news:
+            return self._news.wait_for(lambda: self.starts > after, timeout)
+
+    def touch_probe(self, notify, timeout):
+        """Whether Dart comes to it in time."""
+        with self._sending:
+            if not self._open:
+                self._open_files(notify)
+            turns, number = self._turns, next(self._numbers)
+            document = {"uri": self.probe.as_uri(), "version": number}
+            change = {"text": f"// {number}\n"}
+            notify.did_change_text_document(
+                {"textDocument": document, "contentChanges": [change]}
+            )
+        with self._news:
+            return self._news.wait_for(lambda: self._turns > turns, timeout)
+
+    def wait_for_files(self, analysis, deadline):
+        """Until a search finds everything: how often Dart had started over then."""
+        while True:
+            with self._news:
+                starts, forgot_in = self.starts, self._forgot_in
+            if analysis.completed < forgot_in:
+                log.info("Dart: a file is gone, so it reads all of them again")
+                analysis.wait_completed(forgot_in, deadline - time.monotonic())
+            if starts == self.starts:
+                return starts
 
     def load(self, ls, folders, timeout):
         with self._change:
@@ -393,26 +461,20 @@ class Workspace:
             if wanted == self._loaded:
                 return
             gone = [folder for folder in self._loaded if not folder.exists()]
-            with self._built:
-                previous, self.marker = self.marker, self._new_marker()
-                builds = self.builds
-            event = {
-                "added": [folder_entry(f) for f in (*folders, self.marker.parent)],
-                "removed": [folder_entry(f) for f in (*gone, previous.parent)],
-            }
-            notify = ls.server.notify
-            notify.did_change_workspace_folders({"event": event})
             started_at = time.monotonic()
-            if self._open:
-                document = {"uri": self._open.as_uri()}
-                notify.did_close_text_document({"textDocument": document})
-            self._open = self.marker
-            text = self.marker.read_text(encoding="utf-8")
-            document = {"uri": self.marker.as_uri(), "text": text}
-            document |= {"languageId": "dart", "version": 1}
-            notify.did_open_text_document({"textDocument": document})
+            with self._sending:
+                previous = self.marker.parent
+                with self._news:
+                    self._new_files()
+                    starts = self.starts
+                event = {
+                    "added": [folder_entry(f) for f in (*folders, self.marker.parent)],
+                    "removed": [folder_entry(f) for f in (*gone, previous)],
+                }
+                ls.server.notify.did_change_workspace_folders({"event": event})
+                self._open_files(ls.server.notify)
             names = ", ".join(map(str, folders))
-            loaded = self.wait_for_build(builds, timeout)
+            loaded = self.wait_for_start(starts, timeout)
             log.info(
                 "Dart: asked to load %s, waited %.1f s, it %s",
                 names,
@@ -445,25 +507,28 @@ def ask_once(server, send_request, deadline, method, params):
 
 
 def ask(ls, send_request, method, params=None):
-    """Dart's answer to a request, asked again if it built a new analysis meanwhile.
+    """Dart's answer to a request, asked again if Dart started over meanwhile.
 
     It may have refused the request then, forgotten it, or answered with no more
     than it had found so far.
     """
     workspace = ls._oma_workspace
     if workspace is None or method in ("initialize", "shutdown"):
-        return send_request(method, params)
+        answer = send_request(method, params)
+        if workspace and method == "initialize":
+            workspace.set_version((answer or {}).get("serverInfo") or {})
+        return answer
     started_at = time.monotonic()
+    deadline = started_at + ANSWER_TIMEOUT
     once = partial(ask_once, ls.server, send_request)
 
     def refusal():
         """What keeps Dart from answering even a request about our own file.
 
-        It needs its analysis for that, too. While it builds a new one it refuses,
-        and after that the labels arrive before the answer.
+        It needs its analysis for that, too, and refuses while it builds one.
         """
-        document = {"uri": workspace.marker.as_uri()}
-        place = {"textDocument": document, "position": {"line": 0, "character": 6}}
+        document = {"uri": workspace.asked.as_uri()}
+        place = {"textDocument": document, "position": {"line": 0, "character": 0}}
         limit = time.monotonic() + CONTROL_TIMEOUT
         try:
             return once(limit, "textDocument/hover", place)[1]
@@ -472,20 +537,27 @@ def ask(ls, send_request, method, params=None):
                 return timeout
             raise
 
+    def settle():
+        """Until it is known whether Dart has started over by now."""
+        while not workspace.touch_probe(ls.server.notify, CHECK_SECONDS):
+            refusal()
+            if time.monotonic() > deadline:
+                raise TimeoutError
+
     try:
         for tries in itertools.count(1):
+            starts = workspace.starts
             if method in SEARCHES:
-                # Labels also come when another file has changed since the last
-                # time. Now they have, so that later ones mean a new analysis.
-                refusal()
-            builds = workspace.builds
-            answer, error = once(started_at + ANSWER_TIMEOUT, method, params)
+                if refusal():
+                    settle()
+                starts = workspace.wait_for_files(ls._oma_analysis, deadline)
+            answer, error = once(deadline, method, params)
             if error is None and method not in SEARCHES:
                 break
+            settle()
             modified = error and error.cause.code == LSPErrorCodes.ContentModified
-            if not refusal() and not modified and workspace.builds == builds:
+            if not modified and workspace.starts == starts:
                 break
-            workspace.wait_for_build(builds, RETRY_SECONDS)
     except TimeoutError as timeout:
         seconds = time.monotonic() - started_at
         # The next question must not end like this one.
@@ -557,6 +629,12 @@ class AnalysisBarrier:
     def __str__(self):
         state = "is analyzing" if self.busy else "is idle"
         return f"{state}, {self.started} analyses begun, {self.completed} finished"
+
+    def wait_completed(self, number, timeout):
+        """Until Dart has finished the analysis that was running with this number."""
+        with self.condition:
+            if not self.condition.wait_for(lambda: self.completed >= number, timeout):
+                raise TimeoutError(f"Dart did not finish its analysis ({self})")
 
     def wait_idle(self, timeout):
         """A start is only reported from idle, so wait for that before a request."""
@@ -665,8 +743,8 @@ def install_dart_adapter():
             busy = params.get("isAnalyzing")
             if isinstance(busy, bool):
                 self._oma_analysis.notify(busy)
-        elif method == LABELS and self._oma_workspace is not None:
-            self._oma_workspace.notify(params["uri"], self.server)
+        elif method in (DIAGNOSTICS, LABELS) and self._oma_workspace is not None:
+            self._oma_workspace.observe(method, params, self._oma_analysis, self.server)
 
     def _setup(cls, settings):
         executable = settings.get_ls_specific_settings(LanguageServerId.DART).get(
