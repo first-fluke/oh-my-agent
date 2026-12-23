@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
 from .base import executable, lines, run_cli, version_problem, write_prompt
@@ -56,8 +57,9 @@ def limit_signal(event: dict) -> dict | None:
     """What this event says about a limit that was hit. Only these three signals count (Amendment 12)."""
     kind, info = event.get("type"), event.get("rate_limit_info") or {}
     if kind == "rate_limit_event" and info.get("status") == "rejected":
+        resets = info.get("resetsAt")
         return {"signal": "rate_limit_event with status rejected", "window": info.get("rateLimitType"),
-                "resets_at": info.get("resetsAt")}
+                "resets_at": resets and datetime.fromtimestamp(resets, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
     if kind == "assistant" and event.get("error") in ("rate_limit", "billing_error"):
         return {"signal": f"assistant message with error {event['error']}"}
     if kind == "result" and event.get("api_error_status") == 429:

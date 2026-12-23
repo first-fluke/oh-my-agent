@@ -16,7 +16,9 @@ from analysis import tables
 from harness import resolution
 from harness.drivers import claude_code, load_driver, openhands
 from harness.drivers.base import run_cli
-from harness.run_study import DONE, LIMIT, PROBLEM, REPETITIONS, TASK_IDS, Study, attempts, only_runner, open_repetitions, plan
+from harness.run_study import (
+    DONE, LIMIT, PROBLEM, REPETITIONS, TASK_IDS, Locked, Study, attempts, only_runner, open_repetitions, plan,
+)
 from harness.selftest_cases import report
 from harness.selftest_heldout import FIX, POOL, upstream
 from harness.selftest_oracle import repository
@@ -224,7 +226,7 @@ def plan_case(work: Path) -> list[str]:
         try:
             with only_runner(work / "evidence"):
                 problems.append("a second runner got the lock")
-        except RuntimeError:
+        except Locked:
             pass
     with only_runner(work / "evidence"):
         pass
@@ -278,6 +280,7 @@ def signals_case(_work: Path) -> list[str]:
         init, data, _, limit = claude_code.parse_stream(json.dumps(e) + "\n" for e in [INIT, *events])
         error = claude_code.runtime_error(status, init, data, limit, PINS)
         _expect(problems, f"R1, {name}", error and bool(error["limit"]), expected)
+    _expect(problems, "R1, when the limit is lifted", claude_code.limit_signal(_window("rejected"))["resets_at"], "2026-12-19T11:20:00Z")
     for name, status, codes, metrics, expected in (
         ("a finished run", 0, [], {"execution_status": "finished", "model": "m"}, None),
         ("the step cap", 1, ["MaxIterationsReached"], {"execution_status": "error", "model": "m"}, None),

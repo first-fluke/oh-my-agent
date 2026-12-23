@@ -130,6 +130,10 @@ def store(harness: Harness, directory: Path, result: dict) -> None:
     (harness.out / harness.result_name).unlink(missing_ok=True)
 
 
+class Locked(RuntimeError):
+    """Another runner is at work."""
+
+
 @contextlib.contextmanager
 def only_runner(evidence: Path):
     """One runner per evidence directory. The operating system releases the lock when the process ends in any way."""
@@ -144,7 +148,7 @@ def only_runner(evidence: Path):
                 import fcntl
                 fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError:
-            raise RuntimeError(f"another runner works on {evidence}") from None
+            raise Locked(f"Nothing was started: another runner works on {evidence}") from None
         yield
 
 
@@ -416,12 +420,16 @@ def main() -> int:
         print("\n".join(["Nothing was started:", *(f"- {problem}" for problem in found)]))
         return PROBLEM
     about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine()}
-    with only_runner(EVIDENCE):
-        for runtime in runtimes:
-            study = Study(EVIDENCE, args.work, about={**about, "pins": RUNTIMES[runtime]})
-            status = study.run(runtime, tasks, repetitions)
-            if status != DONE:
-                return status
+    try:
+        with only_runner(EVIDENCE):
+            for runtime in runtimes:
+                study = Study(EVIDENCE, args.work, about={**about, "pins": RUNTIMES[runtime]})
+                status = study.run(runtime, tasks, repetitions)
+                if status != DONE:
+                    return status
+    except Locked as error:
+        print(error)
+        return PROBLEM
     return DONE
 
 
