@@ -8,7 +8,9 @@ For each task or probe directory:
    base plus the task files, with the task's base mutations applied), applies the
    listed inductions, and runs the listed checks; each must pass or fail as stated;
 3. the first step's checks run again in the oracle's clean copy of the study base
-   (oracle/oracle.py) and must end as they did in the project, with the same counts.
+   (oracle/oracle.py) and must end as they did in the project, with the same counts;
+4. no installed copy of the task's own package may be newer than the base commit
+   (tasks/installed_versions.py): it could contain the fix.
 
 A step names checks as `<node>:<check id>`. `"plan": [...]` inductions (P) are applied
 to the plan in memory and their added check is then available by id. Inductions are
@@ -32,6 +34,7 @@ from harness import induce  # noqa: E402
 from oracle import oracle  # noqa: E402
 from studylib.common import commit_all, git, prepare_repo, read_json, remove_tree, run, write_json  # noqa: E402
 from studylib.tasks import TASKS, load_task, run_checks, task_environment, validate_task  # noqa: E402
+from tasks.installed_versions import own_copies, summary  # noqa: E402
 
 
 def task_dirs(ids: list[str] | None) -> list[Path]:
@@ -95,6 +98,9 @@ def verify(task_dir: Path, work: Path) -> dict:
             if outcome["exit"] != 0:
                 report["problems"].append(f"setup failed: {argv}: {outcome['stderr'][-500:]}")
                 return report
+        report["own_package"] = own_copies(spec, root, env)
+        if report["own_package"]["newer"]:
+            report["problems"].append("an installed copy of the task's own package is newer than the base")
         for step in meta.get("verify", []):
             git(root, "reset", "-q", "--hard", "HEAD")
             git(root, "clean", "-q", "-fd")
@@ -192,6 +198,8 @@ def main() -> int:
         reports.append(report)
         status = "ok" if not report["problems"] else "FAIL: " + " | ".join(report["problems"])[:600]
         print(f"{task_dir.name:>4} {status} ({report.get('seconds', '-')}s)", flush=True)
+        if "own_package" in report:
+            print(f"     {task_dir.name} installed {summary(report['own_package'])}", flush=True)
         remove_tree(work / "project")
     write_json(args.out / f"verify-{os.name}{'-' + args.slot if args.slot else ''}.json", reports)
     print(f"{failed} task(s) with problems")
