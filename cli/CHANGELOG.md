@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.16](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.15...cli-v28.0.16) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** let exactly one session ask for the handshake ([#1318](https://github.com/first-fluke/oh-my-agent/issues/1318)) ([ce23f70](https://github.com/first-fluke/oh-my-agent/commit/ce23f70e70514b2b57a0908751b8dc5351b2595e))
+
 ## [28.0.15](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.14...cli-v28.0.15) (2026-12-23)
 
 
