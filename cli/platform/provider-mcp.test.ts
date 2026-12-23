@@ -33,6 +33,7 @@ beforeEach(() => {
   home = join(root, "home");
   mkdirSync(home);
   mkdirSync(join(root, ".agents"));
+  vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
   vi.stubEnv("HERMES_HOME", join(home, ".hermes"));
   vi.stubEnv("XDG_CONFIG_HOME", join(home, ".config"));
   vi.stubEnv("CODEX_HOME", join(home, ".codex"));
@@ -172,7 +173,16 @@ describe("native provider MCP projection", () => {
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual(original);
     expect(syncProviderMcp(root, [vendor], { home })).toEqual([path]);
     expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({
-      [group]: { serena: entry(serenaStartMcpArgs("ide")), other },
+      [group]: {
+        serena: {
+          ...entry(serenaStartMcpArgs("ide")),
+          // opencode names the block `environment`; `env` is the user's own.
+          ...(vendor === "opencode"
+            ? { environment: { SERENA_USAGE_REPORTING: "false" } }
+            : { env: { ...env, SERENA_USAGE_REPORTING: "false" } }),
+        },
+        other,
+      },
     });
     expect(syncProviderMcp(root, [vendor], { home })).toEqual([]);
   });
@@ -197,6 +207,7 @@ describe("native provider MCP projection", () => {
         serena: {
           ...serena,
           command: ["serena", ...serenaStartMcpArgs("ide")],
+          environment: { SERENA_USAGE_REPORTING: "false" },
         },
       },
     });
