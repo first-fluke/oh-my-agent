@@ -79,6 +79,8 @@ describe("stable Node in service invocations", () => {
   });
 
   it("lists the stable dir, not the patch folder, in the service PATH", () => {
+    // Looked up by folder, where a Windows host expects node.exe.
+    writeFileSync(join(mise, "shims", "node.exe"), "");
     const path = pinnedServicePath([versioned, "/x"], "/usr/bin");
     expect(path).toBe(`${join(mise, "shims")}:/usr/bin`);
     expect(path).not.toContain("26.13.0");

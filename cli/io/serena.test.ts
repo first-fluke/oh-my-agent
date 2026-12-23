@@ -84,7 +84,7 @@ vi.mock("node:fs", async (importOriginal) => {
 
 // Mock os
 vi.mock("node:os", () => ({
-  homedir: () => "/mock/home",
+  homedir: () => HOME_DIR,
 }));
 
 beforeEach(() => {
@@ -143,11 +143,11 @@ describe("ensureOmaSerenaContexts", () => {
     expect(result.changed).toEqual([OMA_SERENA_CONTEXT]);
     expect(mockExecFileSync).not.toHaveBeenCalled();
     expect(mockFs.mkdirSync).toHaveBeenCalledWith(
-      join("/mock/home", ".serena", "contexts"),
+      join(HOME_DIR, ".serena", "contexts"),
       { recursive: true },
     );
     const [path, content] = mockFs.writeFileSync.mock.calls.at(0) ?? [];
-    expect(path).toBe(join("/mock/home", ".serena", "contexts", "oma.yml"));
+    expect(path).toBe(join(HOME_DIR, ".serena", "contexts", "oma.yml"));
     const written = String(content);
     expect(written).toContain("fixed_tools:");
     for (const tool of OMA_SERENA_TOOLS) {
@@ -156,7 +156,7 @@ describe("ensureOmaSerenaContexts", () => {
     expect(written).not.toContain("write_memory");
     expect(written).not.toContain("- onboarding");
     expect(mockFs.rmSync).toHaveBeenCalledWith(
-      join("/mock/home", ".serena", "contexts", "oma-codex.yml"),
+      join(HOME_DIR, ".serena", "contexts", "oma-codex.yml"),
     );
   });
 
@@ -274,7 +274,7 @@ describe("inferSerenaLanguages", () => {
 });
 
 describe("ensureSerenaDefaultMaxAnswerChars", () => {
-  const configPath = join("/mock/home", ".serena", "serena_config.yml");
+  const configPath = join(HOME_DIR, ".serena", "serena_config.yml");
 
   it("should return false when config file does not exist", () => {
     mockFs.existsSync.mockReturnValue(false);

@@ -1,5 +1,6 @@
 import type { ChildProcess } from "node:child_process";
 import { EventEmitter } from "node:events";
+import { resolve } from "node:path";
 import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
@@ -150,7 +151,7 @@ describe("wrapAgyInvocationForAcp", () => {
     );
     expect(wrapped).toEqual({
       command: "/usr/bin/bun",
-      args: ["/repo/cli/cli.ts", "agent:acp", "agy", "-p", "hi"],
+      args: [resolve("/repo/cli/cli.ts"), "agent:acp", "agy", "-p", "hi"],
       env: { A: "1" },
       vendorCommand: "agy",
     });
