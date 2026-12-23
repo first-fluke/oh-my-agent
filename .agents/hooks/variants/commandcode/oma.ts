@@ -153,8 +153,13 @@ function omaHook(
 ): HookResult | null {
   try {
     const bin = process.env.OMA_BIN || "oma";
+    // Windows starts `oma.cmd`, which npm installs, only through the shell: as
+    // a bare name or as a path. The arguments are fixed literals.
+    const shell =
+      process.platform === "win32" &&
+      (!/[\\/]/.test(bin) || /\.(?:cmd|bat)$/i.test(bin));
     const { stdout } = spawnSync(
-      bin,
+      shell ? `"${bin}"` : bin,
       ["hook", "run", "--vendor", "commandcode", "--event", event, "--raw"],
       {
         input: JSON.stringify({ ...payload, cwd }),
@@ -163,9 +168,7 @@ function omaHook(
         timeout: ["PreToolUse", "Stop"].includes(event) ? 40_000 : 15_000,
         maxBuffer: 4 * 1024 * 1024,
         env: { ...process.env, ...bridgeEnv() },
-        // A bare name on Windows resolves to `oma.cmd` only through the shell;
-        // the arguments are fixed literals.
-        shell: process.platform === "win32" && !/[\\/]/.test(bin),
+        shell,
       },
     );
     return stdout ? (JSON.parse(stdout) as HookResult) : null;

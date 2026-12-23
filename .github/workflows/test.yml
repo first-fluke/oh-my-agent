@@ -134,6 +134,7 @@ jobs:
       #     that lets oma cleanup drop stale PID files)
       #   - the test guard: USERPROFILE and schtasks.exe stand-ins, and the
       #     global uninstall and migrations that once ran against a real home
+      #   - OpenCode and Pi bridges starting oma through a .cmd launcher
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -156,6 +157,7 @@ jobs:
           test/real-machine-guard.test.ts vendors/qoder/hooks.test
           uninstall/qoder.test migrations/index.test
           migrations/044-stable-node-in-jobs.test
+          opencode-plugin.test pi-extension.test antigravity/trust.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

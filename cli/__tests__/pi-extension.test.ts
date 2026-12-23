@@ -25,6 +25,7 @@ import {
   PI_EXTENSION_DIR,
 } from "../platform/pi-extension-composer.js";
 import { installPiPromptTemplates } from "../platform/skills-installer/workflow-links.js";
+import { writeLauncher } from "../test/launcher.js";
 
 const REPO_ROOT = join(__dirname, "../..");
 
@@ -155,18 +156,16 @@ describe("pi bridge handlers", () => {
 
   beforeEach(async () => {
     target = mkdtempSync(join(tmpdir(), "oma-pi-bridge-"));
-    const bin = join(target, "oma");
-    writeFileSync(
-      bin,
-      `#!/usr/bin/env node
-const { appendFileSync, readFileSync } = require("node:fs");
+    const bin = writeLauncher(
+      join(target, "oma"),
+      "node",
+      `const { appendFileSync, readFileSync } = require("node:fs");
 const event = process.argv[process.argv.indexOf("--event") + 1];
 const payload = JSON.parse(readFileSync(0, "utf8"));
 appendFileSync(${JSON.stringify(join(target, "calls"))}, JSON.stringify({ event, ...payload }) + "\\n");
 const result = JSON.parse(readFileSync(${JSON.stringify(join(target, "results.json"))}, "utf8"))[event];
 if (result) console.log(JSON.stringify(result));
 `,
-      { mode: 0o755 },
     );
     vi.stubEnv("OMA_BIN", bin);
     results = {};
@@ -243,15 +242,11 @@ if (result) console.log(JSON.stringify(result));
     rmSync(target, { recursive: true, force: true });
   });
 
-  // $OMA_BIN is a `#!` launcher here, which Windows cannot exec.
-  it("tool_call blocks `git add .env` through the real CLI", {
-    skip: process.platform === "win32",
-  }, async () => {
-    const launcher = join(target, "oma-source-cli");
-    writeFileSync(
-      launcher,
-      `#!/usr/bin/env bun\nimport ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
-      { mode: 0o700 },
+  it("tool_call blocks `git add .env` through the real CLI", async () => {
+    const launcher = writeLauncher(
+      join(target, "oma-source-cli"),
+      "bun",
+      `import ${JSON.stringify(join(REPO_ROOT, "cli/cli.ts"))};\n`,
     );
     vi.stubEnv("OMA_BIN", launcher);
     vi.stubEnv("OMA_NO_AGENTMEMORY", "1");
