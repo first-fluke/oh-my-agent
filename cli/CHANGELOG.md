@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.14](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.13...cli-v28.0.14) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** turn usage reporting off by default ([#1312](https://github.com/first-fluke/oh-my-agent/issues/1312)) ([0788012](https://github.com/first-fluke/oh-my-agent/commit/0788012ec8064560743fa35fac0d8f889d29f96e))
+
 ## [28.0.13](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.12...cli-v28.0.13) (2026-12-23)
 
 
