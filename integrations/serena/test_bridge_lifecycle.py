@@ -1,6 +1,6 @@
 """`oma bridge` with a real Serena: two folders, idle stop, killed sessions.
 
-Also the language servers OMA sets up: ty for Python, nested worktrees.
+Also the language servers OMA sets up: ty for Python, Dart, nested worktrees.
 
 Runs the CLI from source with `bun` and needs `serena` on PATH. Skipped unless
 OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
@@ -391,6 +391,33 @@ class BridgeLifecycleTests(unittest.TestCase):
         early = main / "trees/early"
         self.assertIn("shared", self.session(early).references("only_main"))
         self.assertTrue(serena_of(early))
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_completely_without_the_startup_wait(self):
+        folder = self.folder("dart", language_server=0.1, servers=["dart"])
+        self.write(
+            folder,
+            {
+                "pubspec.yaml": "name: app\nenvironment:\n  sdk: ^3.0.0\n",
+                "lib/names.dart": "int greet() => 1;\n",
+                "lib/main.dart": "import 'names.dart';\nint start() => greet();\n",
+                "lib/more.dart": "import 'names.dart';\nint again() => greet();\n",
+            },
+        )
+        session = self.session(folder)
+        for first in (True, False):
+            asked = time.monotonic()
+            uses = session.references("greet", "lib/names.dart")
+            self.assertIn("start", uses)
+            self.assertIn("again", uses)
+            if not first:  # the first time includes the download
+                self.assertLess(time.monotonic() - asked, 45)
+            servers = [
+                process
+                for process in tree_of(folder)
+                if "language-server" in names([process]) and not is_serena(process)
+            ]
+            self.assert_ends(servers, 40)
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")
