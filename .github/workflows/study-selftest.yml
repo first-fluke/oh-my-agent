@@ -68,6 +68,8 @@ jobs:
           python --version
           git --version
           python -c "import json, os, subprocess; print(subprocess.run(json.loads(os.environ['STUDY_OMA']) + ['--version'], capture_output=True, text=True).stdout)"
+      - name: Task definitions are those of C_contracts (DESIGN.md §3.2, Amendment 11)
+        run: python "$STUDY/oracle/seal.py" --fetch
       - name: Harness self-test (scripted runner; oracle and baselines over its states)
         run: python "$STUDY/harness/selftest.py" --out "$RUNNER_TEMP/study-selftest"
       - name: Results tables over the self-test states

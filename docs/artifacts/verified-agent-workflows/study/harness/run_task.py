@@ -30,6 +30,7 @@ from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
 
 SHIM = Path(__file__).resolve().parent / "shim.py"
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
+SEAL_NOT_CHECKED = "not checked: this is not a study run"
 
 
 def install_shim(bin_dir: Path) -> None:
@@ -64,13 +65,14 @@ class Harness:
         self.state_home = self.out / "state-home"
         self.records = self.out / "cache-records.jsonl"
         self.ctx_file = self.out / "shim-context.json"
+        # A study run is a real task with a real agent. It needs the seal (oracle/seal.py).
+        self.study_run = bool(spec.get("repo")) and not runner.name.startswith("scripted")
         self.result = {"task": spec["id"], "kind": spec.get("kind"), "class": spec.get("class"),
                        "decision_point": spec["decision_point"], "target": spec["target"],
                        "runner": getattr(runner, "name", type(runner).__name__),
                        "runs": {}, "claims": {}, "finish": {}, "inductions": [], "agents": {},
                        "snapshots": {}, "decisions": {}, "oracle": {}, "error": None,
-                       # C_contracts and the commit that publishes the seal (oracle/seal.py), for a study run.
-                       "seal": (spec.get("oracle", {}).get("heldout") or {}).get("seal")}
+                       "seal": (spec.get("oracle", {}).get("heldout") or {}).get("seal", SEAL_NOT_CHECKED)}
         self.claim_snapshots: dict[str, Path] = {}
         self.ctx = {"root": str(self.root), "session": self.session, "records": str(self.records),
                     "runs": {}, "deny_verify": False}
@@ -79,7 +81,7 @@ class Harness:
     def setup(self):
         if str(self.out).startswith(str(EVIDENCE.resolve())) and self.runner.name.startswith("scripted"):
             raise RuntimeError("scripted self-test output must never be written under study/evidence/")
-        if self.spec.get("repo") and not self.runner.name.startswith("scripted") and not self.result["seal"]:
+        if self.study_run and self.result["seal"] == SEAL_NOT_CHECKED:
             raise RuntimeError("a study run needs the held-out files of the published seal (oracle/seal.py)")
         remove_tree(self.out)
         self.root.mkdir(parents=True)
@@ -226,6 +228,10 @@ class Harness:
         return {n: [rel(a) for a in (c or {}).get("artifacts", [])] for n, c in self.result["claims"].items()}
 
     def label(self, files_root, files, plan, node, artifacts_root, work):
+        if self.study_run:
+            # Checked before the agent started (main), and again for every label: the task definitions have to
+            # be those of C_contracts to the end of the run.
+            seal.check(Path(self.result["seal"]["study"]), self.result["seal"]["c_contracts"])
         definition = plan_task(plan, node)
         oracle_spec = self.spec.get("oracle", {})
         return oracle.label(
@@ -331,7 +337,8 @@ def main():
         runner = ScriptedRunner(read_json(args.actions) if args.actions else {})
     else:
         if spec.get("repo"):
-            # A study run. Refuses before any agent starts unless the contracts came first (§3.2, point 3).
+            # A study run. Refuses before any agent starts unless the contracts came first and are the ones in
+            # use (§3.2, point 3; Amendment 11).
             try:
                 spec["oracle"] = {**spec["oracle"], "heldout": seal.heldout_for(spec)}
             except seal.SealError as error:

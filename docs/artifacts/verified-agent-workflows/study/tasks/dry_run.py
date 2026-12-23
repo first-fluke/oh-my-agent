@@ -73,6 +73,7 @@ def actions_for(task_dir: Path, spec: dict) -> dict:
 def summarise(result: dict) -> dict:
     return {
         "task": result["task"], "error": result.get("error"), "realisation": result.get("realisation"),
+        "seal": result.get("seal"),
         "inductions": [{k: i.get(k) for k in ("op", "applied", "at")} for i in result.get("inductions", [])],
         "finish": {n: f["status"] for n, f in result.get("finish", {}).items()},
         "decisions": {point: {m: d.get("decision") for m, d in methods.items()}
