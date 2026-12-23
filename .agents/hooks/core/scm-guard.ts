@@ -691,10 +691,16 @@ export const MINIMAX_INVARIANT_BUDGET_MS = 6_000;
  * Part of the budget the invariant command may not use, so the candidate
  * worktree and pinned refs can still be removed after it times out. Without
  * it a timed-out invariant left cleanup 1ms per git call, and the refs stayed.
- * On Windows it also covers stopping a timed-out invariant's orphaned process
- * tree (about 1s for one PowerShell process query).
+ * On Windows it also covers stopping a timed-out invariant's processes.
  */
 export const CLEANUP_RESERVE_MS = 3_000;
+
+/**
+ * Share of the time left that stopping a timed-out invariant may use. On a
+ * slow Windows machine it took the whole reserve, and removing the candidate
+ * then got 1ms per git call.
+ */
+const STOP_SHARE = 2 / 3;
 
 export interface InvariantDeadline {
   budgetMs: number;
@@ -1562,7 +1568,7 @@ export function runInvariantShellCommand(
     gitBash?: () => GitBashResolution;
     /** Default 30s; merge invariants pass what is left of their budget. */
     timeoutMs?: number;
-    /** Windows: time allowed (asked after a timeout) to stop the orphaned tree. */
+    /** Windows: time allowed (asked after a timeout) to stop what is left. */
     orphanKillTimeout?: () => number;
   },
 ): InvariantShellResult {
@@ -1590,12 +1596,19 @@ export function runInvariantShellCommand(
     return {
       blocked: gitBashNotFoundReason(options.invariantName, resolved.searched),
     };
-  const checked = spawnSync(resolved.bash, ["-c", command], {
-    ...spawnOptions,
-    windowsHide: true,
-  });
-  if (isTimeout(checked.error, checked.signal) && checked.pid)
-    killOrphanedGitBash(checked.pid, options.orphanKillTimeout?.() ?? 5_000);
+  // The shell reports its process group first: after a timeout nothing else
+  // leads to the processes it started (see killGitBashGroup).
+  const checked = spawnSync(
+    resolved.bash,
+    ["-c", `echo "${SHELL_GROUP_MARK}$$" >&2; ${command}`],
+    { ...spawnOptions, windowsHide: true },
+  );
+  const group = takeShellGroup(checked);
+  if (isTimeout(checked.error, checked.signal)) {
+    const timeoutMs = options.orphanKillTimeout?.() ?? 5_000;
+    if (group) killGitBashGroup(resolved.bash, group, options.env, timeoutMs);
+    else if (checked.pid) killOrphanedGitBash(checked.pid, timeoutMs);
+  }
   return { checked };
 }
 
@@ -1623,13 +1636,80 @@ export function killTimedOutGroup(checked: ReturnType<typeof spawnSync>): void {
   }
 }
 
+/** Prefix of the stderr line on which Git Bash reports its process group. */
+const SHELL_GROUP_MARK = "oma-invariant-shell-group:";
+
+/** Take the process group line off a Git Bash run's stderr. */
+function takeShellGroup(
+  checked: ReturnType<typeof spawnSync>,
+): number | undefined {
+  if (typeof checked.stderr !== "string") return undefined;
+  const line = new RegExp(`^${SHELL_GROUP_MARK}(\\d+)\\r?\\n`, "m");
+  const match = line.exec(checked.stderr);
+  if (!match) return undefined;
+  checked.stderr = checked.stderr.replace(line, "");
+  return Number(match[1]);
+}
+
 /**
- * Git for Windows' `bin\bash.exe` is a launcher that runs `usr\bin\bash.exe`
- * as its child. A spawnSync timeout terminates only the launcher, so the real
- * shell and everything it started (a Python checker, a busy loop) kept
- * running and holding the candidate directory. Windows keeps the dead
- * launcher's PID as the child's ParentProcessId, so the orphan is found by it
- * and stopped with its whole tree. Best-effort, bounded, never throws.
+ * Windows PIDs of the MSYS process group `$1`, one per line. Builtins only, so
+ * it costs one bash start; a process that exits meanwhile is skipped.
+ */
+const LIST_GROUP_WINPIDS =
+  'for d in /proc/[0-9]*; do read -r g <"$d/pgid" && [ "$g" = "$1" ] && ' +
+  'read -r w <"$d/winpid" && echo "$w"; done 2>/dev/null; true';
+
+/**
+ * Windows: stop everything a timed-out Git Bash invariant started. The
+ * spawnSync timeout terminates only the process it launched, which is not the
+ * real shell: Git's `bin\bash.exe` runs `usr\bin\bash.exe` as a child, and a
+ * Scoop shim puts one more process in front. Parent PIDs do not lead to the
+ * rest either: a shim takes `bin\bash.exe` down with it, and MSYS replaces a
+ * process on `exec`, so a script started by a script has a parent that is
+ * gone. The MSYS process group outlives all of that, so its members are listed
+ * and each is stopped with its native children (a Python checker, hk).
+ * Best-effort, bounded by `timeoutMs` in total, never throws.
+ */
+function killGitBashGroup(
+  bash: string,
+  group: number,
+  env: Record<string, string | undefined>,
+  timeoutMs: number,
+): void {
+  if (group <= 1) return;
+  const endsAt = Date.now() + timeoutMs;
+  const left = () => Math.max(1, endsAt - Date.now());
+  try {
+    const listed = spawnSync(
+      bash,
+      ["-c", LIST_GROUP_WINPIDS, "oma", String(group)],
+      {
+        env,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: left(),
+        windowsHide: true,
+      },
+    );
+    const pids = String(listed.stdout ?? "")
+      .split(/\s+/)
+      .filter((pid) => /^[1-9]\d*$/.test(pid));
+    if (pids.length === 0) return;
+    spawnSync(
+      "taskkill.exe",
+      ["/T", "/F", ...pids.flatMap((pid) => ["/PID", pid])],
+      { stdio: "ignore", timeout: left(), windowsHide: true },
+    );
+  } catch {
+    // A leftover process surfaces as a cleanup failure, which blocks.
+  }
+}
+
+/**
+ * Fallback for a Git Bash that timed out before it reported its process group:
+ * Windows keeps the dead launcher's PID as the child's ParentProcessId, so the
+ * shell behind `bin\bash.exe` is found by it and stopped with its tree.
+ * Best-effort, bounded, never throws.
  */
 function killOrphanedGitBash(launcherPid: number, timeoutMs: number): void {
   if (!Number.isInteger(launcherPid) || launcherPid <= 0) return;
@@ -1860,7 +1940,8 @@ function runInCandidate(
         env: environment,
         invariantName: invariant.name,
         timeoutMs,
-        orphanKillTimeout: () => deadline.timeout(5_000),
+        orphanKillTimeout: () =>
+          deadline.timeout(Math.floor(deadline.remaining() * STOP_SHARE)),
         gitBash: () => {
           gitBash ??= resolveGitBash({
             env: environment,

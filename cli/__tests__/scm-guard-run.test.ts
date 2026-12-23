@@ -1152,14 +1152,69 @@ describe("scm-guard merge invariants — invariant command shell", () => {
       Record<string, unknown>,
     ];
     expect(file).toBe(GIT_BIN);
-    expect(args).toEqual(["-c", "bash scripts/pre-merge-check.sh feature"]);
+    // The shell names its process group first, so a timeout can stop it.
+    expect(args).toEqual([
+      "-c",
+      'echo "oma-invariant-shell-group:$$" >&2; bash scripts/pre-merge-check.sh feature',
+    ]);
     expect(options.shell).toBeUndefined();
     expect(options.cwd).toBe("/tmp/oma-scm-invariant-test");
     // A run that did not time out stops nothing.
     expect(calls.some(([file]) => file === "powershell.exe")).toBe(false);
   });
 
-  it("stops the orphaned usr\\bin\\bash.exe tree when the Git Bash launcher times out", async () => {
+  it("stops the shell's process group and leaves time for cleanup when Git Bash times out", async () => {
+    setPlatform("win32");
+    mockGit(`${GIT_BIN}\r\n`);
+    vi.mocked(fs.existsSync).mockImplementation(
+      (path) => String(path) === GIT_BIN,
+    );
+    const done = {
+      pid: 1,
+      output: [],
+      status: 0,
+      stdout: "",
+      stderr: "",
+      signal: null,
+    };
+    let runs = 0;
+    mockSpawn((file) => {
+      if (file !== GIT_BIN) return done;
+      runs += 1;
+      if (runs > 1) return { ...done, stdout: "501\n502\n" };
+      return {
+        ...done,
+        pid: 4242,
+        status: null,
+        stderr: "oma-invariant-shell-group:77\npartial output\n",
+        signal: "SIGTERM",
+        error: Object.assign(new Error("spawnSync ETIMEDOUT"), {
+          code: "ETIMEDOUT",
+        }),
+      };
+    });
+
+    const result = await guard.blockMergeInvariant(
+      "git merge feature",
+      "/tmp/project",
+      config,
+      { budgetMs: 1_200 },
+    );
+    expect((result as { reason: string }).reason).toContain("timed out");
+    const [, list, kill, ...rest] = invariantSpawns() as unknown as Array<
+      [string, string[], { timeout: number }]
+    >;
+    expect(rest).toEqual([]);
+    expect(list?.[0]).toBe(GIT_BIN);
+    expect(list?.[1].at(-1)).toBe("77");
+    expect(kill?.[0]).toBe("taskkill.exe");
+    expect(kill?.[1]).toEqual(["/T", "/F", "/PID", "501", "/PID", "502"]);
+    // Stopping may use two thirds of what is left; the rest is for cleanup.
+    expect(list?.[2].timeout).toBeLessThanOrEqual(800);
+    expect(kill?.[2].timeout).toBeLessThanOrEqual(800);
+  });
+
+  it("finds the shell by its launcher when it timed out before naming its group", async () => {
     setPlatform("win32");
     mockGit(`${GIT_USR}\r\n`);
     vi.mocked(fs.existsSync).mockImplementation((path) =>
