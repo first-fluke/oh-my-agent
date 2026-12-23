@@ -180,7 +180,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Wrappers de vendor órfãos (`danglingWrappers` em JSON): links e arquivos wrapper gerados que o oma escreveu em uma pasta de vendor, selecionado ou não, cujo workflow ou skill não existe mais em `.agents/`. O host exibe cada um como um comando que lê um arquivo ausente. Cada um conta no total de incidentes, e o relatório indica o comando que os remove (`oma link`).
 - Skills descontinuadas (`retiredSkills` em JSON): skills que o oma instalou e que esta versão não distribui mais. Elas são mantidas, porque nada no disco indica se você as alterou, e o relatório mostra o comando que remove cada uma. É um aviso e não conta como incidente.
 
-**Reparo automático:** se skills ausentes forem detectadas, `doctor` propõe instalá-las de forma interativa. Se a configuração git recomendada estiver ausente ou incorreta, ele propõe as mesmas correções globais opcionais de install/update.
+**Reparo automático:** se skills ausentes forem detectadas, `doctor` propõe instalá-las de forma interativa. Se a configuração git recomendada estiver ausente ou incorreta, ele propõe as mesmas correções globais opcionais de install/update. Sem um terminal, ou com `CI=true` ou `OMA_YES=1`, ele não pergunta nada e informa esses problemas com o comando que corrige cada um.
 
 **Exemplos:**
 ```bash
@@ -226,7 +226,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Copia os arquivos novos para `.agents/`.
 7. Restaura os arquivos preservados.
 8. Atualiza as adaptações dos vendors e os links simbólicos. Por padrão, apenas os diretórios de vendors já presentes no projeto são afetados. A mesma etapa remove os wrappers do oma cujo workflow ou skill não existe mais em `.agents/`, em todas as pastas de vendors, incluindo vendors não selecionados e a pasta descontinuada `.gemini/`. Essa limpeza também é executada quando a instalação já está atualizada.
-9. Propõe a configuração git **global** recomendada (com a mesma confirmação opcional da instalação: `rerere.enabled`, `init.defaultBranch`). Ela é ignorada com `--yes` / `--ci`.
+9. Propõe a configuração git **global** recomendada (com a mesma confirmação opcional da instalação: `rerere.enabled`, `init.defaultBranch`). Ela é ignorada com `--yes` / `--ci` e quando não há um terminal.
 
 **Exemplos:**
 ```bash

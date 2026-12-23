@@ -209,6 +209,13 @@ const skillsState = vi.hoisted(() => ({
 // Module mocks
 // ---------------------------------------------------------------------------
 
+/** The file descriptors that are a terminal. */
+const terminals = vi.hoisted(() => new Set<number>());
+vi.mock("node:tty", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:tty")>()),
+  isatty: (fd: number) => terminals.has(fd),
+}));
+
 vi.mock("@clack/prompts", () => ({
   intro: vi.fn(),
   outro: vi.fn(),
@@ -290,6 +297,7 @@ vi.mock("../../state/runtime-migration.js", () => runtimeMigrationState);
 // ---------------------------------------------------------------------------
 
 import * as clack from "@clack/prompts";
+import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -332,6 +340,13 @@ function seedInstallDir(
   );
 }
 
+/** Run as a person or an agent does: no CI, and these terminals. */
+function leaveCi(terminalFds: number[]): void {
+  vi.stubEnv("CI", "");
+  vi.stubEnv("OMA_YES", "");
+  for (const fd of terminalFds) terminals.add(fd);
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -346,6 +361,7 @@ describe("update --global: _install.json lifecycle", () => {
     process.env.OMA_HOME = tmpDir;
     // Use CI=true so update() skips TTY-specific paths (console.clear etc.)
     process.env.CI = "true";
+    terminals.clear();
 
     vi.clearAllMocks();
     migrationState.migrateGlobalHome
@@ -425,6 +441,7 @@ describe("update --global: _install.json lifecycle", () => {
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
 
+    vi.unstubAllEnvs();
     if (originalOmaHome === undefined) delete process.env.OMA_HOME;
     else process.env.OMA_HOME = originalOmaHome;
 
@@ -477,6 +494,32 @@ describe("update --global: _install.json lifecycle", () => {
       }
     },
   );
+
+  it.each([
+    ["asks a person at a terminal", [0, 1], false],
+    ["asks nothing without a terminal", [], true],
+  ])("%s at the end of an update", async (_name, fds, nonInteractive) => {
+    leaveCi(fds);
+    vi.spyOn(console, "clear").mockImplementation(() => {});
+    githubState.isGhInstalled.mockReturnValue(true);
+    githubState.isGhAuthenticated.mockReturnValue(true);
+    githubState.isAlreadyStarred.mockReturnValue(false);
+
+    try {
+      await update({ global: true, force: true });
+
+      expect(maybeApplyRecommendedGitConfig).toHaveBeenCalledExactlyOnceWith({
+        nonInteractive,
+      });
+      // The offer to star the repository.
+      expect(clackConfirm).toHaveBeenCalledTimes(nonInteractive ? 0 : 1);
+      expect(linkState.link).toHaveBeenCalled();
+    } finally {
+      githubState.isGhInstalled.mockReset();
+      githubState.isGhAuthenticated.mockReset();
+      githubState.isAlreadyStarred.mockReset();
+    }
+  });
 
   it("migrates before acquiring the update lock and projects common skills before copying", async () => {
     await update({ global: true, force: true, ci: true });
@@ -1199,8 +1242,11 @@ describe("update --global: _install.json lifecycle", () => {
       expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
-    it("asks an interactive run before replacing the assets and stops on no", async () => {
-      delete process.env.CI;
+    it.each([
+      ["asks a person at a terminal before replacing the assets", [0, 1], 1],
+      ["asks nothing without a terminal", [], 0],
+    ])("%s and stops without a yes", async (_name, fds, questions) => {
+      leaveCi(fds);
       selfUpdateState.maybeSelfUpdate.mockResolvedValue({
         triggered: false,
         reason: "disabled",
@@ -1211,10 +1257,14 @@ describe("update --global: _install.json lifecycle", () => {
       try {
         await update({ global: true });
 
-        expect(clackConfirm).toHaveBeenCalledTimes(1);
+        expect(clackConfirm).toHaveBeenCalledTimes(questions);
+        expect(vi.mocked(clack.log.error)).toHaveBeenCalledWith(
+          expect.stringContaining("oma update --allow-downgrade"),
+        );
         expect(process.exitCode).toBe(1);
         expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
       } finally {
+        clackConfirm.mockReset();
         process.exitCode = exitCode;
       }
     });

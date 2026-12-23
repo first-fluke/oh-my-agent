@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**Niet-interactieve paden** (`--yes`, `--ci`, `CI=true`) schrijven nooit naar de globale Git-configuratie. Ze tonen alleen een overslaanmelding met de commando’s voor de handmatige oplossing.
+**Niet-interactieve paden** (`--yes`, `--ci`, `CI=true` en `oma update` zonder terminal) schrijven nooit naar de globale Git-configuratie. Ze tonen alleen een overslaanmelding met de commando’s voor de handmatige oplossing.
 
-`oma doctor` rapporteert dezelfde controles onder **Git Config**, telt afwijkingen als problemen, toont ze als `gitRecommended` in de JSON-uitvoer van `--json` en kan fixes interactief toepassen.
+`oma doctor` rapporteert dezelfde controles onder **Git Config**, telt afwijkingen als problemen, toont ze als `gitRecommended` in de JSON-uitvoer van `--json` en kan fixes interactief toepassen. Zonder terminal vraagt het niets en meldt het ze alleen.
 
 ### 8. MCP-configuratie
 

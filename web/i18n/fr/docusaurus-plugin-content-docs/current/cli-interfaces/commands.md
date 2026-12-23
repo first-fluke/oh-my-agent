@@ -169,7 +169,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Wrappers de fournisseur orphelins (`danglingWrappers` en JSON) : liens et fichiers wrapper générés qu’oma a écrits dans un dossier de fournisseur, sélectionné ou non, dont le workflow ou la compétence n’existe plus dans `.agents/`. L’hôte affiche chacun comme une commande qui lit un fichier manquant. Chacun compte dans le total des incidents, et le rapport indique la commande qui les supprime (`oma link`).
 - Compétences retirées (`retiredSkills` en JSON) : compétences installées par oma que cette version ne distribue plus. Elles sont conservées, car rien sur le disque n’indique si vous les avez modifiées, et le rapport affiche la commande qui supprime chacune. C’est un avis, non compté comme incident.
 
-**Réparation automatique :** si des compétences manquantes sont détectées, `doctor` propose de les installer de manière interactive. Si la configuration git recommandée est absente ou incorrecte, il propose les mêmes corrections globales facultatives que install/update.
+**Réparation automatique :** si des compétences manquantes sont détectées, `doctor` propose de les installer de manière interactive. Si la configuration git recommandée est absente ou incorrecte, il propose les mêmes corrections globales facultatives que install/update. Sans terminal, ou avec `CI=true` ou `OMA_YES=1`, il ne pose aucune question et signale ces points avec la commande qui corrige chacun d’eux.
 
 **Exemples :**
 ```bash
@@ -215,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Copie les nouveaux fichiers dans `.agents/`.
 7. Restaure les fichiers préservés.
 8. Met à jour les adaptations de fournisseurs et actualise les liens symboliques. Par défaut, seuls les répertoires de fournisseurs déjà présents dans le projet sont touchés. La même étape supprime les wrappers d’oma dont le workflow ou la compétence n’existe plus dans `.agents/`, dans tous les dossiers de fournisseurs, y compris les fournisseurs non sélectionnés et le dossier retiré `.gemini/`. Ce nettoyage s’exécute aussi lorsque l’installation est déjà à jour.
-9. Propose la configuration git **globale** recommandée (comme lors de l’installation : `rerere.enabled`, `init.defaultBranch`). Elle est ignorée avec `--yes` / `--ci`.
+9. Propose la configuration git **globale** recommandée (comme lors de l’installation : `rerere.enabled`, `init.defaultBranch`). Elle est ignorée avec `--yes` / `--ci` et en l’absence de terminal.
 
 **Exemples :**
 ```bash

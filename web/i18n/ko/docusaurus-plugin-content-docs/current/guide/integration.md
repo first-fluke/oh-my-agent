@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**비대화형 경로**(`--yes`, `--ci`, `CI=true`)에서는 전역 git 설정을 쓰지 않습니다. 수동 수정 명령이 담긴 건너뜀 안내만 출력합니다.
+**비대화형 경로**(`--yes`, `--ci`, `CI=true`, 터미널 없는 `oma update`)에서는 전역 git 설정을 쓰지 않습니다. 수동 수정 명령이 담긴 건너뜀 안내만 출력합니다.
 
-`oma doctor`는 같은 항목을 **Git Config**로 보고하고, 불일치를 이슈로 집계하며, `--json`의 `gitRecommended`로 노출하고, 대화형으로 수정을 적용할 수 있습니다.
+`oma doctor`는 같은 항목을 **Git Config**로 보고하고, 불일치를 이슈로 집계하며, `--json`의 `gitRecommended`로 노출하고, 대화형으로 수정을 적용할 수 있습니다. 터미널이 없으면 묻지 않고 보고만 합니다.
 
 ### 8. MCP 설정
 

@@ -169,7 +169,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Wrapper vendor mất đích (`danglingWrappers` trong JSON): các liên kết và file wrapper được tạo mà oma đã ghi vào thư mục vendor, dù vendor đó có được chọn hay không, nhưng workflow hoặc skill tương ứng không còn tồn tại trong `.agents/`. Host hiển thị mỗi mục như một lệnh đọc một file không tồn tại. Mỗi mục được tính vào tổng số issue, và báo cáo nêu lệnh để xóa chúng (`oma link`).
 - Skill đã ngừng phát hành (`retiredSkills` trong JSON): các skill oma đã cài mà bản phát hành này không còn cung cấp. Chúng được giữ lại vì không có gì trên đĩa cho biết bạn đã sửa chúng hay chưa, và báo cáo in lệnh để xóa từng skill. Đây là thông báo, không được tính là issue.
 
-**Tự sửa chữa:** Nếu phát hiện thiếu skill, `doctor` đề xuất cài đặt chúng theo cách tương tác. Nếu git config được khuyến nghị bị thiếu hoặc sai, lệnh đề xuất cùng các bản sửa toàn cục dạng opt-in mà install/update sử dụng.
+**Tự sửa chữa:** Nếu phát hiện thiếu skill, `doctor` đề xuất cài đặt chúng theo cách tương tác. Nếu git config được khuyến nghị bị thiếu hoặc sai, lệnh đề xuất cùng các bản sửa toàn cục dạng opt-in mà install/update sử dụng. Khi không có terminal, hoặc với `CI=true` hay `OMA_YES=1`, lệnh không hỏi gì và báo các mục này kèm command sửa từng mục.
 
 **Ví dụ:**
 ```bash
@@ -215,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Sao chép các file mới đè lên `.agents/`.
 7. Khôi phục các file đã giữ lại.
 8. Cập nhật vendor adaptation và làm mới symlink. Theo mặc định, bước này chỉ động đến các thư mục vendor đã tồn tại trong project. Cũng ở bước này, các wrapper của oma có workflow hoặc skill không còn tồn tại trong `.agents/` sẽ bị xóa khỏi mọi thư mục vendor, kể cả vendor không được chọn và thư mục `.gemini/` đã ngừng hỗ trợ. Việc dọn dẹp này cũng chạy khi bản cài đặt đã là mới nhất.
-9. Đề xuất git config **toàn cục** được khuyến nghị (cùng cơ chế opt-in như install: `rerere.enabled`, `init.defaultBranch`). Bỏ qua khi dùng `--yes` / `--ci`.
+9. Đề xuất git config **toàn cục** được khuyến nghị (cùng cơ chế opt-in như install: `rerere.enabled`, `init.defaultBranch`). Bỏ qua khi dùng `--yes` / `--ci` hoặc khi không có terminal.
 
 **Ví dụ:**
 ```bash

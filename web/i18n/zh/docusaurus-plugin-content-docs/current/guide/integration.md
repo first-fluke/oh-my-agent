@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**非交互路径**（`--yes`、`--ci`、`CI=true`）不会写入全局 git 配置，只会打印跳过提示和手动修复命令。
+**非交互路径**（`--yes`、`--ci`、`CI=true`，以及没有终端时的 `oma update`）不会写入全局 git 配置，只会打印跳过提示和手动修复命令。
 
-`oma doctor` 会在 **Git Config** 下报告相同检查，将不匹配计为问题，在 `--json` 输出中以 `gitRecommended` 暴露，并可交互式应用修复。
+`oma doctor` 会在 **Git Config** 下报告相同检查，将不匹配计为问题，在 `--json` 输出中以 `gitRecommended` 暴露，并可交互式应用修复。没有终端时，它不会提问，只报告结果。
 
 ### 8. MCP 配置 {#8-mcp-configuration}
 

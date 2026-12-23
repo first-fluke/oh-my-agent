@@ -86,6 +86,7 @@ import {
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
 import { loadProviders } from "../../utils/providers.js";
+import { isUnattended } from "../../utils/unattended.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
 import { link } from "../link/run.js";
@@ -313,13 +314,7 @@ async function resolveOlderCli(
 
 export async function update(options: UpdateOptions = {}): Promise<void> {
   const { force = false, ci = false, yes = false } = options;
-  const nonInteractive =
-    ci ||
-    yes ||
-    process.env.OMA_YES === "1" ||
-    process.env.OMA_YES === "true" ||
-    process.env.CI === "true" ||
-    process.env.CI === "1";
+  const nonInteractive = ci || yes || isUnattended();
 
   if (!ci && process.stdout.isTTY) console.clear();
 

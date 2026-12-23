@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**Non-interactive paths** (`--yes`, `--ci`, `CI=true`) never write global git config. They only print a skip note with the manual fix commands.
+**Non-interactive paths** (`--yes`, `--ci`, `CI=true`, and `oma update` without a terminal) never write global git config. They only print a skip note with the manual fix commands.
 
-`oma doctor` reports the same checks under **Git Config**, counts mismatches as issues, exposes them as `gitRecommended` in `--json` output, and can apply fixes interactively.
+`oma doctor` reports the same checks under **Git Config**, counts mismatches as issues, exposes them as `gitRecommended` in `--json` output, and can apply fixes interactively. Without a terminal it asks nothing and only reports them.
 
 ### 8. MCP configuration
 

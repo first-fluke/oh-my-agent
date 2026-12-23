@@ -15,6 +15,12 @@ vi.mock("node:os", async (original) => ({
   ...(await original<typeof import("node:os")>()),
   homedir: () => join(root, "test-home"),
 }));
+/** The file descriptors that are a terminal. */
+const terminals = vi.hoisted(() => new Set<number>());
+vi.mock("node:tty", async (original) => ({
+  ...(await original<typeof import("node:tty")>()),
+  isatty: (fd: number) => terminals.has(fd),
+}));
 
 import { setInstallContext } from "../../platform/install-context.js";
 import { loadDevToolsBrowsers } from "../../utils/config.js";
@@ -40,6 +46,7 @@ beforeEach(() => {
   setInstallContext({ installRoot: root, mode: "project" });
   prompt.mockReset();
   vi.mocked(ensureAsideInstalled).mockReset();
+  terminals.clear();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -158,9 +165,24 @@ vi.mock("../../vendors/aside.js", () => ({
   resolveAsideCommand: () => "aside",
 }));
 
+it("asks a person at a terminal", async () => {
+  vi.stubEnv("CI", "");
+  vi.stubEnv("OMA_YES", "");
+  terminals.add(0).add(1);
+  prompt.mockResolvedValue([]);
+  await updateMcp();
+  expect(prompt).toHaveBeenCalledWith(
+    false,
+    expect.any(Function),
+    undefined,
+    undefined,
+  );
+});
+
 it.each([
   ["--yes", { yes: true }, {}],
   ["CI=true", {}, { CI: "true" }],
+  ["no terminal", {}, { CI: "", OMA_YES: "" }],
 ])(
   "non-interactive (%s) update without a saved selection does not opt into Aside",
   async (_label, options, env) => {

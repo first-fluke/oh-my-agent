@@ -116,8 +116,8 @@ export function inspectRecommendedGitConfig(): RecommendedGitConfigStatus {
 
 export type ApplyRecommendedGitConfigOptions = {
   /**
-   * When true (CI / --yes), never write global git config; only report.
-   * HOME-level mutations stay interactive opt-in.
+   * When true (CI / --yes / no terminal), never write global git config; only
+   * report. HOME-level mutations stay interactive opt-in.
    */
   nonInteractive?: boolean;
 };

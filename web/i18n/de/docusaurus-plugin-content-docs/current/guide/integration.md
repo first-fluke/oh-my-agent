@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**Nicht-interaktive Wege** (`--yes`, `--ci`, `CI=true`) schreiben niemals eine globale Git-Konfiguration. Sie geben nur einen Hinweis mit den manuellen Korrekturbefehlen aus.
+**Nicht-interaktive Wege** (`--yes`, `--ci`, `CI=true` und `oma update` ohne Terminal) schreiben niemals eine globale Git-Konfiguration. Sie geben nur einen Hinweis mit den manuellen Korrekturbefehlen aus.
 
-`oma doctor` meldet dieselben Prüfungen unter **Git Config**, zählt Abweichungen als Probleme, stellt sie in der `--json`-Ausgabe als `gitRecommended` bereit und kann die Korrekturen interaktiv anwenden.
+`oma doctor` meldet dieselben Prüfungen unter **Git Config**, zählt Abweichungen als Probleme, stellt sie in der `--json`-Ausgabe als `gitRecommended` bereit und kann die Korrekturen interaktiv anwenden. Ohne Terminal fragt es nichts und meldet sie nur.
 
 ### 8. MCP-Konfiguration
 
