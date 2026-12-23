@@ -30,6 +30,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("is a fast no-op on a clean or modern project directory", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
 
     expect(migrateLegacyEpoch.up(root)).toEqual([]);
 
@@ -46,6 +47,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("renames .agent/ to .agents/ when .agents/ does not exist", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".agent", "skills"), { recursive: true });
     writeFileSync(join(root, ".agent", "oma-config.yaml"), "language: en\n");
 
@@ -61,6 +63,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("migrates .agents/config/user-preferences.yaml with the exact action string", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".agents", "config"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
@@ -88,6 +91,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("normalizes legacy *-only preset keys while preserving comments", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".agents"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
@@ -113,6 +117,7 @@ describe("migrateLegacyEpoch (000)", () => {
   ])("normalizes %s to %s", (legacyKey, canonical) => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".agents"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "oma-config.yaml"),
@@ -132,6 +137,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("moves .agents/memories/ to .agents/state/memories/", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".agents", "memories"), { recursive: true });
     writeFileSync(
       join(root, ".agents", "memories", "session-note.md"),
@@ -154,6 +160,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("keeps the user's own .agents/eval/ files", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     const fixture = join(root, ".agents", "eval", "my-skill", "task.yaml");
     mkdirSync(dirname(fixture), { recursive: true });
     writeFileSync(fixture, "id: task\n");
@@ -165,6 +172,7 @@ describe("migrateLegacyEpoch (000)", () => {
   it("strips legacy OMA block from global ~/.claude/CLAUDE.md when claude is allowed", () => {
     const root = makeRoot();
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
     mkdirSync(join(root, ".claude"), { recursive: true });
     writeFileSync(
       join(root, ".claude", "CLAUDE.md"),

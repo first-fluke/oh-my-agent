@@ -50,6 +50,7 @@ beforeEach(() => {
   userDir = join(root, "home/.qoder");
   mkdirSync(userDir, { recursive: true });
   vi.stubEnv("HOME", join(root, "home"));
+  vi.stubEnv("USERPROFILE", join(root, "home"));
   vi.stubEnv("QODER_CONFIG_DIR", userDir);
   _resetInstallContext();
   setInstallContext({ installRoot: root, mode: "project" });

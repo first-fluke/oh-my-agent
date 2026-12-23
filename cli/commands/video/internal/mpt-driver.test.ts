@@ -26,7 +26,7 @@ test("MPT driver isolates overlapping runs and cleans only their storage", {
 import pathlib, sys, tempfile, types
 
 driver = types.ModuleType("mpt_driver_test")
-exec(compile(pathlib.Path(sys.argv[1]).read_text(), sys.argv[1], "exec"), driver.__dict__)
+exec(compile(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"), sys.argv[1], "exec"), driver.__dict__)
 
 with tempfile.TemporaryDirectory(prefix="oma-mpt-regression-") as temp:
     root = pathlib.Path(temp)

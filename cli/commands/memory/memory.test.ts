@@ -530,7 +530,12 @@ sleep 0.5
     let upgradeCount = 0;
     const result = await upgradeAgentMemory({
       homeDir: projectDir,
-      env: { OMA_NO_AGENTMEMORY: "1", AGENTMEMORY_BIN: fakeAgentMemory },
+      env: {
+        HOME: projectDir,
+        USERPROFILE: projectDir,
+        OMA_NO_AGENTMEMORY: "1",
+        AGENTMEMORY_BIN: fakeAgentMemory,
+      },
       bin: fakeAgentMemory,
       runner(command) {
         if (command.bin === "bun") {
@@ -562,7 +567,11 @@ sleep 0.5
     await expect(
       upgradeAgentMemory({
         homeDir: projectDir,
-        env: { OMA_NO_AGENTMEMORY: "1" },
+        env: {
+          HOME: projectDir,
+          USERPROFILE: projectDir,
+          OMA_NO_AGENTMEMORY: "1",
+        },
         bin: "true",
         runner() {
           upgradeCount += 1;

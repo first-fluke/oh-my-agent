@@ -7,7 +7,9 @@ OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
 import json
 import os
 import queue
+import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -24,6 +26,46 @@ serena:
   language_server_idle_minutes: {language_server}
   idle_minutes: {serena}
 """
+
+
+def isolated_environment(root):
+    """The environment for `oma bridge` with a home and a scheduler of its own.
+
+    The bridge registers a cleanup job with the operating system. Without this
+    it would replace the developer's own job with one that runs this checkout.
+    """
+    home, commands = root / "home", root / "bin"
+    home.mkdir()
+    commands.mkdir()
+    for name in ("schtasks", "launchctl", "systemctl"):
+        if os.name == "nt":
+            # Programs find only an .exe by its bare name; `where` changes
+            # nothing and fails for the scheduler's arguments.
+            where = Path(os.environ["SystemRoot"], "System32/where.exe")
+            shutil.copyfile(where, commands / f"{name}.exe")
+        else:
+            (commands / name).write_text("#!/bin/sh\nexit 0\n")
+            (commands / name).chmod(0o755)
+    env = {
+        **os.environ,
+        "HOME": str(home),
+        "USERPROFILE": str(home),
+        "OMA_HOME": str(root / "oma-home"),
+        "OMA_SKIP_VERSION_CHECK": "1",
+        "PATH": f"{commands}{os.pathsep}{os.environ['PATH']}",
+    }
+    # `bun` can be a mise shim, which looks for its tools below the home.
+    share, config = Path.home() / ".local/share", Path.home() / ".config"
+    if os.name != "nt":
+        env.setdefault("MISE_DATA_DIR", f"{env.get('XDG_DATA_HOME', share)}/mise")
+    env.setdefault("MISE_CONFIG_DIR", f"{env.get('XDG_CONFIG_HOME', config)}/mise")
+    for name in ("SERENA_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
+        env.pop(name, None)
+    # As after any earlier start. The stored handshake answers depend on this
+    # file, so a first start that creates it stores them for no later one.
+    create = "from serena.config.serena_config import SerenaConfig as C; C.from_config_file()"
+    subprocess.run([sys.executable, "-c", create], env=env, check=True)
+    return env
 
 
 class Session:
@@ -94,6 +136,8 @@ class Session:
 def serena_of(folder):
     """The daemon's processes; on Windows a launcher chain and the interpreter."""
     found = []
+    # psutil keeps the entry of an ended process whose id Windows reuses.
+    psutil.process_iter.cache_clear()
     for process in psutil.process_iter(["cmdline"]):
         arguments = process.info["cmdline"] or []
         if "start-mcp-server" in arguments and str(folder) in arguments:
@@ -125,11 +169,7 @@ class BridgeLifecycleTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
-        self.env = {
-            **os.environ,
-            "OMA_HOME": str(self.root / "oma-home"),
-            "OMA_SKIP_VERSION_CHECK": "1",
-        }
+        self.env = isolated_environment(self.root)
 
     def folder(self, name, language_server=5, serena=15):
         folder = self.root / name

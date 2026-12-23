@@ -26,6 +26,7 @@ import {
   OPENCODE_PLUGIN_ENTRY,
   registerOpencodePlugin,
 } from "../platform/opencode-plugin-composer.js";
+import { writeLauncher } from "../test/launcher.js";
 
 const REPO_ROOT = join(__dirname, "../..");
 
@@ -326,17 +327,15 @@ describe("opencode bridge behaviour", () => {
 
   /** Let the bridge call an `oma` that answers `hook run --event <event>`. */
   function fakeOma(results: Record<string, object>): void {
-    const bin = join(dir, "oma");
-    writeFileSync(
-      bin,
-      `#!/usr/bin/env node
-const { appendFileSync } = require("node:fs");
+    const bin = writeLauncher(
+      join(dir, "oma"),
+      "node",
+      `const { appendFileSync } = require("node:fs");
 const event = process.argv[process.argv.indexOf("--event") + 1];
 appendFileSync(${JSON.stringify(join(dir, "calls"))}, event + "\\n");
 const result = ${JSON.stringify(results)}[event];
 if (result) console.log(JSON.stringify(result));
 `,
-      { mode: 0o755 },
     );
     vi.stubEnv("OMA_BIN", bin);
   }
