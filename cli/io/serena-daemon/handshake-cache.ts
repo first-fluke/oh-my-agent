@@ -9,7 +9,6 @@ import {
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { parse } from "yaml";
-import { isProcessAlive } from "../../utils/process-alive.js";
 import { isRecord } from "../../utils/type-guards.js";
 import { OMA_SERENA_CONTEXT } from "../../vendors/serena.js";
 import type { HandshakeCache } from "../mcp-bridge.js";
@@ -17,11 +16,6 @@ import { omaStateDir } from "./registry.js";
 
 const FILE_PATTERN = /^serena-handshake-[0-9a-f]{16}\.(?:json|failed)$/;
 const UNUSED_MS = 30 * 24 * 60 * 60_000;
-/** `<store>.ask-<start time>-<process id>-<random>`, see `askFolders`. */
-const ASK_PATTERN =
-  /^(serena-handshake-[0-9a-f]{16})\.ask-(\d+)-(\d+)-[0-9a-f]+$/;
-/** No process asks this long; an older folder names a reused process id. */
-const ASK_ABANDONED_MS = 60_000;
 /** How long a failure to ask Serena keeps sessions from waiting for it. */
 const RETRY_AFTER_MS = 60 * 60_000;
 
@@ -178,34 +172,6 @@ export function askFailedRecently(store: string): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * The folders in which a process asks Serena for `store` now, oldest first.
- * Folders of processes that were killed are removed on the way, for any store.
- */
-export function askFolders(store?: string): string[] {
-  const folders: string[] = [];
-  const directory = omaStateDir();
-  if (!existsSync(directory)) return folders;
-  for (const name of readdirSync(directory).sort()) {
-    const [, owner, startedAt, pid] = ASK_PATTERN.exec(name) ?? [];
-    if (!owner) continue;
-    const folder = join(directory, name);
-    if (
-      isProcessAlive(Number(pid)) &&
-      Date.now() - Number(startedAt) < ASK_ABANDONED_MS
-    ) {
-      if (join(directory, owner) === store) folders.push(folder);
-      continue;
-    }
-    try {
-      rmSync(folder, { recursive: true, force: true });
-    } catch {
-      // Its Serena may be about to end; the next call removes the rest.
-    }
-  }
-  return folders;
 }
 
 /** Remove stores that belong to settings or versions of long ago. */

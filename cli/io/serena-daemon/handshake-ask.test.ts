@@ -10,12 +10,29 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { basename, delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isProcessAlive } from "../../utils/process-alive.js";
 import { storeSerenaHandshake } from "./handshake-ask.js";
-import { serenaHandshakeCache } from "./handshake-cache.js";
+import {
+  answerInputs,
+  serenaHandshakeCache,
+  storePath,
+} from "./handshake-cache.js";
 import { _setOmaStateDirForTests } from "./registry.js";
+
+/** The random parts of the next names; without any they stay random. */
+const randomParts = vi.hoisted((): string[] => []);
+vi.mock("node:crypto", async (importOriginal) => {
+  const original = await importOriginal<typeof import("node:crypto")>();
+  return {
+    ...original,
+    randomBytes: (size: number) => {
+      const part = randomParts.shift();
+      return part ? Buffer.from(part, "hex") : original.randomBytes(size);
+    },
+  };
+});
 
 let folder: string;
 let home: string;
@@ -52,6 +69,8 @@ beforeEach(() => {
 
 afterEach(() => {
   _setOmaStateDirForTests(null);
+  randomParts.length = 0;
+  vi.restoreAllMocks();
   vi.unstubAllEnvs();
   rmSync(folder, { recursive: true, force: true });
 });
@@ -129,6 +148,17 @@ describe("which settings the stored answers belong to", () => {
 
 /** The folders of processes that ask Serena. */
 const left = () => readdirSync(state).filter((name) => name.includes(".ask-"));
+/** The claims of the processes that may ask. */
+const claims = () =>
+  readdirSync(state).filter((name) => name.endsWith(".asking"));
+
+/** Claim the store of the current settings like another process does. */
+function claimAs(pid: number | undefined, startedAt: number): void {
+  const store = storePath(answerInputs(root), "r1");
+  const owner = `${basename(store)}.ask-${startedAt}-${pid}-0a`;
+  mkdirSync(join(state, owner, "home"), { recursive: true });
+  mkdirSync(join(`${store}.asking`, owner), { recursive: true });
+}
 
 describe("asking once", () => {
   it("lets one of several processes ask and the others wait", async () => {
@@ -173,6 +203,72 @@ describe("asking once", () => {
     write(join(state, name, "home", "log.txt"), "");
     await storeSerenaHandshake(root, "r1", { ask: answer });
     expect(left()).toEqual([]);
+  });
+
+  it.each([
+    ["success", answer],
+    ["failure", () => Promise.reject(new Error("no answer"))],
+  ])(
+    "asks once when a later process gets a smaller name in the same millisecond (%s)",
+    async (outcome, result) => {
+      vi.spyOn(Date, "now").mockReturnValue(Date.now());
+      randomParts.push("ffffffff", "00000000");
+      const ask = vi.fn(async (_inputs: unknown, own: string) => {
+        await vi.waitFor(() => expect(left()).toHaveLength(2));
+        // The one that asks is the first to start and the last by name.
+        expect(left().sort().indexOf(basename(own))).toBe(1);
+        return result();
+      });
+      const results = await Promise.allSettled(
+        [1, 2].map(() => storeSerenaHandshake(root, "r1", { ask })),
+      );
+      expect(ask).toHaveBeenCalledTimes(1);
+      expect(results.map((r) => r.status)).toEqual([
+        outcome === "success" ? "fulfilled" : "rejected",
+        "fulfilled",
+      ]);
+      expect(serenaHandshakeCache(root, "r1")).toMatchObject({
+        complete: outcome === "success",
+        failed: outcome === "failure",
+      });
+      expect([...left(), ...claims()]).toEqual([]);
+    },
+  );
+
+  it("lets exactly one process take over from a killed one", async () => {
+    claimAs(spawnSync(process.execPath, ["-e", ""]).pid, Date.now());
+    const ask = vi.fn(async () => {
+      await vi.waitFor(() => expect(left()).toHaveLength(3));
+      return answer();
+    });
+    await Promise.all(
+      [1, 2, 3].map(() => storeSerenaHandshake(root, "r1", { ask })),
+    );
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(serenaHandshakeCache(root, "r1")?.complete).toBe(true);
+    expect([...left(), ...claims()]).toEqual([]);
+  });
+
+  it("takes over a claim whose process id was reused", async () => {
+    claimAs(process.pid, Date.now() - 60_000);
+    await storeSerenaHandshake(root, "r1", { ask: answer });
+    expect(serenaHandshakeCache(root, "r1")?.complete).toBe(true);
+    expect([...left(), ...claims()]).toEqual([]);
+  });
+
+  it("stops waiting before others would take its own claim", async () => {
+    const now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(now);
+    claimAs(process.pid, now);
+    const ask = vi.fn(answer);
+    const waiting = storeSerenaHandshake(root, "r1", { ask });
+    expect(left()).toHaveLength(2);
+    clock.mockReturnValue(now + 31_000);
+    await waiting;
+    expect(ask).not.toHaveBeenCalled();
+    // The process that asks keeps its folder and its claim.
+    expect(left()).toHaveLength(1);
+    expect(claims()).toHaveLength(1);
   });
 });
 

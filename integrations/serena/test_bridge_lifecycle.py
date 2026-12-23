@@ -555,14 +555,32 @@ class BridgeLifecycleTests(unittest.TestCase):
         return found
 
     def asked_folders(self):
-        return list((self.root / "oma-home").rglob("*.ask-*"))
+        """The folder of each process that asks for the handshake or waits."""
+        # Such a folder and a claim both contain entries with the same name.
+        return [
+            path
+            for path in (self.root / "oma-home").rglob("serena-handshake-*.ask-*")
+            if path.parent.name != "claim" and path.parent.suffix != ".asking"
+        ]
+
+    def claims(self):
+        """The owners in each claim to be the one that asks, by claim."""
+        return [
+            [owner.name for owner in claim.iterdir()]
+            for claim in (self.root / "oma-home").rglob("serena-handshake-*.asking")
+        ]
+
+    def assert_nothing_is_asked(self):
+        self.assertEqual(self.asked_folders(), [])
+        # A claim without an owner would be listed here too.
+        self.assertEqual(self.claims(), [])
 
     def assert_nothing_is_left(self, seconds):
         deadline = time.monotonic() + seconds
         while left := processes_below(self.root):
             if time.monotonic() > deadline:
                 self.fail(f"still running:\n{described(left)}")
-        self.assertEqual(self.asked_folders(), [])
+        self.assert_nothing_is_asked()
 
     def hold_the_asking_serena(self):
         """A listener that gets one connection from each Serena that is asked."""
@@ -632,11 +650,12 @@ class BridgeLifecycleTests(unittest.TestCase):
         connection.close()
         # Elsewhere its input closed, so it ends without anybody telling it to.
         self.assert_ends(serena, 20)
-        # Nobody was left to remove the folder; the next session does it.
-        self.assertEqual(len(self.asked_folders()), 1)
+        # Nobody was left to remove its folder and claim; the next session does.
+        [asked] = self.asked_folders()
+        self.assertEqual(self.claims(), [[asked.name]])
         del self.env["PYTHONPATH"]
         self.session(folder)
-        self.assertEqual(self.asked_folders(), [])
+        self.assert_nothing_is_asked()
 
     def test_sessions_that_start_together_ask_one_serena(self):
         listener = self.hold_the_asking_serena()
@@ -647,6 +666,8 @@ class BridgeLifecycleTests(unittest.TestCase):
         connection = self.held(listener)
         # Every session wants the answers before the first one has them.
         self.wait_for(lambda: len(self.asked_folders()) == len(sessions), 10)
+        [[owner]] = self.claims()
+        self.assertIn(owner, [folder.name for folder in self.asked_folders()])
         connection.close()
         for session in sessions:
             self.assertIn("result", session.replies.get(timeout=60))
@@ -654,6 +675,7 @@ class BridgeLifecycleTests(unittest.TestCase):
         listener.settimeout(0)
         with self.assertRaises(BlockingIOError):
             listener.accept()
+        self.assert_nothing_is_asked()
 
 
 if __name__ == "__main__":

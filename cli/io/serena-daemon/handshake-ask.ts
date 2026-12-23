@@ -16,17 +16,22 @@ import {
   type AnswerInputs,
   answerInputs,
   askFailedRecently,
-  askFolders,
   contextFile,
   OVERRIDE_FOLDERS,
   removeUnusedStores,
   type Settings,
   storePath,
 } from "./handshake-cache.js";
+import { claimAsk, releaseAsk } from "./handshake-claim.js";
 
 /** Serena answers after about 1.5 s; a cold start can take several times that. */
 const ASK_TIMEOUT_MS = 15_000;
 const WAIT_POLL_MS = 100;
+/**
+ * Long enough for two attempts. A process that then asks itself still ends
+ * before others take its claim for an abandoned one (`handshake-claim.ts`).
+ */
+const WAIT_LIMIT_MS = 2 * ASK_TIMEOUT_MS;
 
 /** Every protocol version that starts with `initialize`. Later ones do not. */
 const PROTOCOL_VERSIONS = [
@@ -144,7 +149,8 @@ async function askSerena(
 
 /**
  * Store the answers for `root`, unless they are there already. Of several
- * processes only the first asks Serena; the others wait for what it stores.
+ * processes only the one with the claim asks Serena; the others wait for what
+ * it stores.
  */
 export async function storeSerenaHandshake(
   root: string,
@@ -155,13 +161,15 @@ export async function storeSerenaHandshake(
   const store = storePath(inputs, adapterRevision);
   if (inputs.incomplete || existsSync(`${store}.json`)) return;
 
-  // The name puts the processes in order and tells others whose folder it is,
-  // so that they can remove it when this process is killed.
-  const folder = `${store}.ask-${Date.now()}-${process.pid}-${randomBytes(4).toString("hex")}`;
+  // The name tells others whose folder and claim it is, so that they can remove
+  // them when this process is killed.
+  const startedAt = Date.now();
+  const folder = `${store}.ask-${startedAt}-${process.pid}-${randomBytes(4).toString("hex")}`;
   mkdirSync(folder, { recursive: true });
   try {
     let waited = false;
-    while ((askFolders(store)[0] ?? folder) < folder) {
+    while (!claimAsk(store, folder)) {
+      if (Date.now() - startedAt > WAIT_LIMIT_MS) return;
       waited = true;
       await new Promise((resolve) => setTimeout(resolve, WAIT_POLL_MS));
     }
@@ -177,6 +185,7 @@ export async function storeSerenaHandshake(
     writeFileSync(`${store}.failed`, String(error));
     throw error;
   } finally {
+    releaseAsk(store, folder);
     rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
   }
 }
