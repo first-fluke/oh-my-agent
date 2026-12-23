@@ -12,8 +12,8 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
   Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
 - Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
 - On Windows the agent's shell is PowerShell 7 here, which OpenHands prefers. mini-win has only Windows PowerShell, and that
-  one wrote its cache into the project. OpenHands gives a shell five seconds to start and did not accept it in CI. So the
-  test asks Windows PowerShell itself where it puts its cache, and prints how long the answer took.
+  one wrote its cache into the project. So the test also asks Windows PowerShell where it puts its cache, and OpenHands
+  which shell it takes if there is no PowerShell 7.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -39,7 +39,7 @@ from harness.run_study import DONE, LIMIT, PROBLEM, Study, attempts  # noqa: E40
 from harness.selftest_cases import report  # noqa: E402
 from harness.selftest_seal import STUDY_FIX, study_claim  # noqa: E402
 from harness.selftest_study import Fixture  # noqa: E402
-from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, run, write_json, write_text  # noqa: E402
+from studylib.common import MACHINE_VARIABLES, REMOVED, agent_env, read_json, remove_tree, run, write_json, write_text  # noqa: E402
 
 KEY = "stand-in-key-of-the-self-test"
 MODEL = RUNTIMES["R2"]["model"].removeprefix("openai/")  # the name that the API gets
@@ -244,15 +244,22 @@ def changed(ours: dict, default: dict) -> dict:
 
 
 def windows_powershell(out: Path, users: dict, expect) -> None:
-    """Where Windows PowerShell puts its cache, asked without OpenHands. `users` is the environment of this machine's user."""
+    """Windows PowerShell in the environment of a run: where it puts its cache, and whether OpenHands takes it if there is no
+    PowerShell 7. `users` is the environment of this machine's user."""
+    path = os.pathsep.join(folder for folder in users["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
+    given = {**agent_env(users, {}), "PATH": path}
     (out / "bare").mkdir()
-    for home, variables, folder in (("the user's home", {}, users["LOCALAPPDATA"]),
-                                    ("a home as the driver makes it", own_home(out / "own"), str(out / "own/AppData/Local")),
+    for home, variables, folder in (("a home as the driver makes it", own_home(out / "own"), str(out / "own/AppData/Local")),
                                     ("an empty home, where it has none and takes the project", {"USERPROFILE": str(out / "bare")}, "")):
-        started = time.perf_counter()
-        answer = run(["powershell.exe", "-Command", f"Write-Host ('[' + {CACHE} + ']')"], out, env={**users, **variables})
-        print(f"Windows PowerShell answered after {time.perf_counter() - started:.1f} s")
-        expect(f"the folder for the cache of Windows PowerShell in {home}", answer["stdout"].strip(), f"[{folder}]")
+        answer = run(["powershell.exe", "-Command", f"Write-Host ('[' + {CACHE} + ']')"], out, env={**given, **variables})
+        print(f"Windows PowerShell answered after {answer['seconds']:.1f} s")
+        expect(f"the folder for the cache of Windows PowerShell in {home}",
+               (answer["exit"], answer["stdout"].strip(), answer["stderr"].strip()), (0, f"[{folder}]", ""))
+    python = Path(users["STUDY_OPENHANDS"]).parents[1] / "tools/openhands/Scripts/python.exe"
+    chosen = run([str(python), "-c", "from openhands.tools.terminal.terminal import factory; print(factory._get_powershell_command())"], out,
+                 env={**given, **own_home(out / "choice")})
+    print(f"OpenHands chose after {chosen['seconds']:.1f} s")
+    expect("the shell that OpenHands chooses without PowerShell 7", chosen["stdout"].split()[-1:] or chosen["stderr"][-300:], ["powershell.exe"])
 
 
 def main() -> int:
