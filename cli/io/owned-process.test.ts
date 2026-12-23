@@ -384,7 +384,17 @@ describe("Windows ownership after the recorded root exits", () => {
     const record = recordOf(Number(leader.pid));
     await waitForFile(ready);
     const orphanPid = Number(readFileSync(ready, "utf8"));
-    expect(ownedProcessHasLiveMembers(record)).toBe(true);
+    // Undefined is no answer yet: a busy machine can take longer than the
+    // process query's limit to start PowerShell. The first answer must be true.
+    let live: boolean | undefined;
+    await vi.waitUntil(
+      () => {
+        live = ownedProcessHasLiveMembers(record);
+        return live !== undefined;
+      },
+      { timeout },
+    );
+    expect(live).toBe(true);
     process.kill(orphanPid);
     await expect
       .poll(() => ownedProcessHasLiveMembers(record), { timeout })
