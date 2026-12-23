@@ -1,6 +1,6 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, parse } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { trustAgyWorkspace } from "./trust.js";
 
@@ -32,6 +32,17 @@ describe("trustAgyWorkspace", () => {
       trustedWorkspaces: ["/other", "/work/app"],
     });
     expect(trustAgyWorkspace(settings, "/work/app").alreadyTrusted).toBe(true);
+  });
+
+  it("keeps the separator of a file system root", () => {
+    writeFileSync(settings, "{}");
+    const { root } = parse(process.cwd());
+
+    trustAgyWorkspace(settings, root);
+
+    expect(JSON.parse(readFileSync(settings, "utf-8"))).toEqual({
+      trustedWorkspaces: [root],
+    });
   });
 
   it("skips when agy has never run", () => {

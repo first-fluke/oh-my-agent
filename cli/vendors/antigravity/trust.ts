@@ -18,7 +18,7 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join, sep } from "node:path";
+import { join, parse, sep } from "node:path";
 import { parseJsonForMerge } from "../../utils/merge-read.js";
 import { safeWriteJson } from "../../utils/safe-write.js";
 
@@ -33,8 +33,10 @@ export function agySettingsPath(home: string = homedir()): string {
   return join(home, ".gemini", "antigravity-cli", "settings.json");
 }
 
+/** Windows also separates with `/`, and a drive's root keeps its separator. */
 function withoutTrailingSep(path: string): string {
-  return path.length > 1 && path.endsWith(sep) ? path.slice(0, -1) : path;
+  const trailing = path.endsWith(sep) || path.endsWith("/");
+  return trailing && path !== parse(path).root ? path.slice(0, -1) : path;
 }
 
 /** Add `projectRoot` to agy's `trustedWorkspaces` in `settingsPath`. */
