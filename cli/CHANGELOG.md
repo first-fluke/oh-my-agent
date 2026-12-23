@@ -1,5 +1,14 @@
 # Changelog
 
+## [28.0.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.4...cli-v28.0.5) (2026-12-23)
+
+
+### Documentation
+
+* **study:** add the study runner and the install cutoff ([#1285](https://github.com/first-fluke/oh-my-agent/issues/1285)) ([eb42272](https://github.com/first-fluke/oh-my-agent/commit/eb4227234ba45229084a44c6f51d198635076739))
+* **study:** record the install cutoff, the study runner and the effort level ([ca98e7a](https://github.com/first-fluke/oh-my-agent/commit/ca98e7ac583b3c93179580c6748beb41b3513394))
+* **study:** record which checks ran without an agent ([271f75a](https://github.com/first-fluke/oh-my-agent/commit/271f75a5dd612e85f8e014e0a8f9841bd20b592d))
+
 ## [28.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.3...cli-v28.0.4) (2026-12-23)
 
 
