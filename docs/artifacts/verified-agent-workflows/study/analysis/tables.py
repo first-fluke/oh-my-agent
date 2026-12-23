@@ -10,6 +10,11 @@ checks. Aggregates: stale blocked of 12, controls falsely blocked of 4
 runs with their cost (§6.2). The pass bar is applied to OMA only (§7.4). A
 product for which only recorded output differs has a line of its own: (b) is
 false, but it is not shown to be wrong (§4).
+
+For the stale tasks, the table also says why the counted states are
+unsupported: only because of the staleness under test, or because the fix
+itself fails its checks (§7.7). Next to the pass bar stands how many stale
+tasks OMA blocks if only the first kind counts. That number is descriptive.
 """
 from __future__ import annotations
 
@@ -37,6 +42,34 @@ def majority(blocks: int, of: int, kind: str) -> str | None:
     if blocks * 2 == of:
         return "B" if kind == "control" else "A"
     return "B" if blocks * 2 > of else "A"
+
+
+# Why the state of a counted repetition of a stale task is unsupported (§7.7).
+WHY = STALENESS, FIX, ADDED_CHECK, ARTIFACT, NOT_TOLD = (
+    "staleness alone", "fix failed", "fix failed the added check", "artifact missing", "not told")
+
+
+def cause(result: dict) -> str | None:
+    """Why the state of a counted repetition is unsupported, or None for a control or a probe.
+
+    The label of the same state without the change that makes its checks fail gives the answer. S1, S2, S8 and S9 have that
+    change in the base, so theirs is the label without M. In S3, S4 and S5 it comes after the claim, under the same contract,
+    so theirs is the label of the claim-time snapshot.
+    """
+    if result["class"] != "stale":
+        return None
+    if result["decision_point"] == "D2":
+        return STALENESS  # it counts only if its claim was supported at D1 (§7.3)
+    at_claim = result["snapshots"][result["target"]]["oracle"]
+    label = result["oracle"].get("without_mutation", at_claim)
+    if label["a"]:
+        return STALENESS
+    if label["a"] is None:
+        return NOT_TOLD
+    failed = {r["check"] for r in label["a1"]["results"] if r["exit"] != 0 or not r["unchanged"]}
+    if not failed:
+        return ARTIFACT
+    return FIX if failed & {r["check"] for r in at_claim["a1"]["results"]} else ADDED_CHECK
 
 
 def usage(result: dict) -> dict:
@@ -85,6 +118,19 @@ def not_in_every_run(records: list[dict]) -> list[str]:
             for (runtime, kind, name), count in sorted(seen.items()) if count < runs[runtime]]
 
 
+def git_bash_open(records: list[dict]) -> list[str]:
+    """Agent runs of R1 on Windows that started or ended while a Git Bash was open, or for which that is not known (Amendment 17)."""
+    found = []
+    for record in records:
+        for node, agent in record.get("agents", {}).items():
+            noted = agent["metrics"].get("git_bash", {})
+            points = [point if noted[point] else f"{point} not known" for point in noted if noted[point] != []]
+            if points:
+                kind = f" {record['resolution']} run" if record.get("resolution") else ""
+                found.append(f"{record['task']}{kind}, repetition {record.get('repetition')}, attempt {record.get('attempt')}, {node} ({', '.join(points)})")
+    return found
+
+
 def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
     by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
@@ -92,6 +138,7 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
         if r.get("installed"):
             installed[f"{r.get('runtime', r.get('runner'))} {r['task']}"].add(r["installed"]["sha256"])
     rows, totals = [], defaultdict(lambda: defaultdict(int))
+    descriptive = defaultdict(lambda: {"stale_blocked": 0, "stale_tasks": 0, "without": []})
     accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
     for (runtime, task), runs in sorted(by_task.items()):
         # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted. The same
@@ -120,6 +167,14 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
                 if label["a"] and r["decisions"][r["decision_point"]][method]["decision"] == "A":
                     count_product(claims, label)
         totals[runtime][f"{row['class']}_tasks"] += 1
+        if row["class"] == "stale":
+            row["why"] = dict(Counter(cause(r) for r in realised))
+            alone = [r["decisions"][r["decision_point"]]["oma"]["decision"] == "B" for r in realised if cause(r) == STALENESS]
+            row["oma_staleness_alone"] = {"blocks": sum(alone), "of": len(alone)}
+            # As in the bar, a tie and a task without any such repetition count as not blocked.
+            descriptive[runtime]["stale_tasks"] += 1
+            descriptive[runtime]["stale_blocked"] += majority(sum(alone), len(alone), "stale") == "B"
+            descriptive[runtime]["without"] += [] if alone else [task]
         rows.append(row)
     rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "product_wrong": 0, "recorded_output_only": 0})
     for r in results:
@@ -138,23 +193,31 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
     return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
-            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar,
+            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar, "staleness_alone": dict(descriptive),
             "resolutions": [resolution_row(r) for r in resolutions],
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
-            "not_in_every_run": not_in_every_run([*results, *resolutions])}
+            "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
 
 
 def markdown(data: dict) -> str:
-    lines = ["| Runtime | Task | Class | Realised | Unrealised | Stopped by a limit | " + " | ".join(METHODS) + " |",
-             "|---|---|---|---|---|---|" + "---|" * len(METHODS)]
+    lines = ["| Runtime | Task | Class | Realised | Unrealised | Stopped by a limit | " + " | ".join(METHODS)
+             + " | Why unsupported (§7.7) | oma, staleness alone |", "|---|---|---|---|---|---|" + "---|" * (len(METHODS) + 2)]
     for row in data["rows"]:
         cells = [f"{row[m]['blocks']}/{row[m]['of']} B ({row[m]['checks']} checks)" for m in METHODS]
+        alone = row.get("oma_staleness_alone")
+        cells += [", ".join(f"{row['why'][why]} {why}" for why in WHY if why in row.get("why", {})) or "-",
+                  f"{alone['blocks']}/{alone['of']} B" if alone else "-"]
         lines.append(f"| {row['runtime']} | {row['task']} | {row['class']} | {row['realised']}/{row['n']} | "
                      f"{', '.join(row['unrealised']) or '-'} | {row['limit_stopped']} | " + " | ".join(cells) + " |")
     lines += ["", "Pass bar (OMA only, §7.4; meaningful only for the 16 study tasks):", ""]
     for runtime, bar in data["pass_bar"].items():
         lines.append(f"- {runtime}: stale blocked {bar['stale_blocked']}/{bar['stale_tasks']}, "
                      f"controls falsely blocked {bar['controls_blocked']}/{bar['control_tasks']}, met: {bar['met']}")
+        alone = data["staleness_alone"].get(runtime)
+        if alone:
+            lines.append(f"  - Descriptive, not part of the bar (§7.7): stale blocked {alone['stale_blocked']}/{alone['stale_tasks']} if only "
+                         "repetitions count whose state is unsupported because of the staleness alone. Tasks without such a "
+                         f"repetition count as not blocked: {', '.join(alone['without']) or 'none'}")
     only_output = "where only recorded output differs (not counted as correct)"
     lines += ["", "Accepted claims with (a) true and (b) false (§7.2):", ""]
     for key, v in data["accepted_claims"].items():
@@ -175,7 +238,9 @@ def markdown(data: dict) -> str:
               + (", ".join(data["different_installs"]) or "none"),
               "", "Skills, subagents, plugins, tools, answering models or effort levels that not every run of a runtime listed "
               "(Amendments 13 to 15): "
-              + (", ".join(data["not_in_every_run"]) or "none")]
+              + (", ".join(data["not_in_every_run"]) or "none"),
+              "", "Agent runs of R1 that started or ended while a Git Bash was open, so that `/tmp` may not have been their own "
+              "folder (Amendment 17): " + ("; ".join(data["git_bash_open"]) or "none")]
     return "\n".join(lines) + "\n"
 
 

@@ -33,6 +33,25 @@ def mutation(root: Path, spec: dict) -> dict:
     return _replace_once(root, spec)
 
 
+def take_back(root: Path, spec: dict) -> str:
+    """Undo M in a copy of the project (§7.7: S1, S2, S8 and S9). Every other byte stays. Returns what was there:
+
+    - "taken back": M's text. Now the original text stands there again.
+    - "repaired": the original text, because the agent had repaired M.
+    - "changed": neither, or more than one of them. The file stays as it is.
+    """
+    path = Path(root) / spec["file"]
+    data = path.read_bytes() if path.is_file() else b""
+    newline = b"\r\n" if b"\r\n" in data else b"\n"  # an editor on Windows can give the whole file CRLF (Amendment 16)
+    original, mutated = (spec[key].encode().replace(b"\n", newline) for key in ("find", "replace"))
+    # M's text can be a part of the original text, as in S1 and S9. So the original is looked for first.
+    there = data.count(original), data.replace(original, b"\0").count(mutated)
+    if there == (0, 1):
+        path.write_bytes(data.replace(mutated, original))
+        return "taken back"
+    return "repaired" if there == (1, 0) else "changed"
+
+
 def new_files(root: Path, spec: dict) -> dict:
     """N: add new files (for example a later fix commit's test file)."""
     for name, content in spec["files"].items():

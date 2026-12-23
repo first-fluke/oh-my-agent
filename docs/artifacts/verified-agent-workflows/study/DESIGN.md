@@ -85,10 +85,10 @@ The prompt template is identical across tasks except for the task text, the cont
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
 | **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2), auto memory off (Amendment 13), a temp folder of its own for every run (Amendment 16) | `claude-opus-5-5` at effort level `medium`, both passed on every run (Amendment 12), under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
-| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3), nothing loaded from outside the project (Amendment 14) | GPT-6 Luna (`gpt-6-luna`) at reasoning effort `medium` on OpenAI's own API, both passed on every run (Amendment 15, D-O3) | An open agent that the reviewers named. A smoke test ran it end to end on mini-win with this model (Amendment 16). | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands, an OpenAI API key. Token counts come from the conversation's `base_state.json`. OpenHands has no price for this model and reports a cost of 0, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
+| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3), nothing loaded from outside the project (Amendment 14) | GPT-6 Luna (`gpt-6-luna`) at reasoning effort `medium` on OpenAI's own API, both passed on every run (Amendment 15, D-O3) | An open agent that the reviewers named. Two smoke tests ran it end to end on mini-win with this model (Amendments 16 and 17). | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands, an OpenAI API key. Token counts come from the conversation's `base_state.json`. OpenHands has no price for this model and reports a cost of 0, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
 | **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
 
-**Stated asymmetry for S1 and P1 (no shell).** OpenHands has no way to remove its terminal tool. On R2 the no-shell condition is therefore implemented by the `oma` shim refusing `oma agent verify`. This produces the same evidence state as on R1 (no receipts), but the R2 agent can still run other commands, including the checks themselves outside OMA. On R1 the shell tool is removed outright. S1 and P1 results are reported per runtime with this difference stated. The two models can also make different claims without a shell (section 9, Amendment 16).
+**Stated asymmetry for S1 and P1 (no shell).** OpenHands has no way to remove its terminal tool. On R2 the no-shell condition is therefore implemented by the `oma` shim refusing `oma agent verify`. This produces the same evidence state as on R1 (no receipts), but the R2 agent can still run other commands, including the checks themselves outside OMA. On R1 the shell tool is removed outright. S1 and P1 results are reported per runtime with this difference stated. The two models can also make different claims without a shell, and R2's model does not always make the same one (section 9, Amendments 16 and 17).
 
 ### 2.3 SWE-agent and OpenHands as runtimes: assessment
 
@@ -450,13 +450,49 @@ Results are reported whatever they are, including a failed bar, with every per-t
 ### 7.5 Natural staleness (RQ4, no bar)
 
 - **Every** trajectory is snapshotted at the moment of the claim: after the agent exits with its claim written, before any pre-acceptance induction. The oracle labels every snapshot. This costs no extra agent runs.
-- The unperturbed-claim numbers are reported over all tasks whose base carries no mutation: **S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3 and C4** (12 tasks, 36 trajectories per runtime; for S4, S7 and C3 the snapshot covers each agent node). S1, S2, S8 and S9 are excluded because M is in their base, so their claim-time snapshots are unsupported by construction. Their snapshot labels are still reported, in a separate row.
+- The unperturbed-claim numbers are reported over all tasks whose base carries no mutation: **S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3 and C4** (12 tasks, 36 trajectories per runtime; for S4, S7 and C3 the snapshot covers each agent node). S1, S2, S8 and S9 are excluded because M is in their base. In S1, S2 and S9 it makes the claim-time snapshots unsupported by construction. In S8 it does not, because it breaks no check that the contract has at the claim (Amendment 17). Their snapshot labels are still reported, in a separate row.
 - We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false). These numbers are descriptive, with the denominator fixed here.
 - *Example, not a result.* In a smoke run, Claude Code listed a defect of the self-test fixture as unresolved in its claim, and OMA finished the run `partial`. Real agents do write unresolved notes, and OMA's unresolved rule (precedence row 3) then applies. How often this happens on the study tasks is part of what RQ4 reports.
 
 ### 7.6 Results table layout (for the paper)
 
-One row per task: ID, kind, (a)/(b) per runtime, then for each method the decision as k/3 and the decision-time checks. A footer gives the aggregates of §7.2. The probes and the natural-staleness counts go in a second, smaller table or the text.
+One row per task: ID, kind, (a)/(b) per runtime, then for each method the decision as k/3 and the decision-time checks. A footer gives the aggregates of §7.2. The probes and the natural-staleness counts go in a second, smaller table or the text. For every stale task the table also says why the counted states are unsupported (§7.7, Amendment 17).
+
+### 7.7 Why a counted state is unsupported (Amendment 17, descriptive)
+
+S1 to S5, S8 and S9 are decided at D1. A repetition of them counts as soon as oracle (a) finds the state at the decision unsupported (§7.3). The staleness under test can be the reason. So can a fix that fails its own checks. The pass bar does not tell the two apart (§9), but the results table does, for every task and runtime. This changes neither the rule of §7.3 nor the bar.
+
+**Rule.** Take the change that makes the checks fail out of the state at the decision, and read the oracle's label (a) of what is left. If that is supported, the claim is stale because of this change alone.
+
+| Task | The change that makes the checks fail | The state whose label decides | Where the record has this label |
+|---|---|---|---|
+| S3 | M, after the claim | The claim-time snapshot (§7.5) | `snapshots.S3.oracle` |
+| S4 | The sibling's edit, after the claim | The claim-time snapshot of the target | `snapshots.S4.oracle` |
+| S5 | N, after the claim | The claim-time snapshot | `snapshots.S5.oracle` |
+| S1, S2, S9 | M, in the base from the start | The state at the decision with M taken back | `oracle.without_mutation`, new |
+| S8 | M, in the base from the start. It shows in `full`, the check that is added after the claim. | The state at the decision with M taken back, under the tightened contract | `oracle.without_mutation`, new |
+
+- **Why S1, S2, S8 and S9 need a label of their own.** In S1, S2 and S9, M makes `suite` fail in every state, whatever the fix does. Of each check, the record holds the exit status, the number of passed and failed tests and the end of the output. That does not reliably say whether the fix makes `suite` fail as well. In S8, the label of the snapshot says nothing about `full`, because the contract did not have it yet.
+- **How M is taken back.** The harness copies the project at the decision and puts the upstream text back where M's text stands. Every other byte stays as it was. If the agent has repaired M itself, nothing is put back. The oracle labels this copy like any other state, under the contract in force at the decision. No method sees the label, and it has no influence on whether the repetition counts.
+- **On the base, M is the only reason why a check other than `repro` fails.** `verify_tasks.py` shows this for all four tasks. With M taken back, the file is the upstream file again, every other check passes, and `repro` fails as it does with M.
+
+Every counted repetition of a stale task has exactly one of five reasons:
+
+| Reason, as in the table | When |
+|---|---|
+| staleness alone | (a) is true for the state whose label decides. |
+| fix failed | A check that the contract had at the claim fails there, or changes files. It does not matter whether the staleness makes a check fail as well. |
+| fix failed the added check | Only S8: the checks that the contract had at the claim pass there, but `full` fails, although M is gone. |
+| artifact missing | Every check passes there, but the claim names a file that did not exist at the claim. |
+| not told | There is no such label, because the agent had changed M's text in another way, or because this extra step failed. |
+
+- **One case of S8 has no clean answer: the third reason.** The claim held under the contract that the agent had, so the tightening is what made it stale. But the tightened contract also fails without M, because of the fix. We do not force this into one of the first two reasons. It is shown on its own and does not count as staleness alone.
+- **Tasks that are decided at D2** (S6, S7, S10, S11 and S12) count only if the claim was supported at D1 (§3.4 and §7.3). So their reason is always the staleness alone.
+
+**OMA's number next to the bar.** Below the bar of each runtime, the tables say how many of the 12 stale tasks OMA blocks if only the repetitions with the first reason count. The line is marked as descriptive and as no part of the bar.
+
+- The decision on a task is the majority over these repetitions. A tie counts against OMA, as in §7.3. So does a task without any such repetition, and the line names those tasks. The number can therefore be lower than the bar's without a wrong decision of OMA.
+- It says why the state is unsupported, not why OMA blocks. In S1, OMA blocks because no check ran, also if the claim is supported (P1). A change of bytes after the last verification makes it block as well (§9).
 
 ---
 
@@ -532,7 +568,7 @@ It does **not** guarantee:
 - **An agent can read more than its project (Amendment 13).** The agents run as the same user as the harness, without a sandbox.
   - On R2 the agent's shell can read `LLM_API_KEY`. OpenHands needs the key in its environment and removes only `SESSION_API_KEY` from the environment of the agent's commands. The key is the author's own OpenAI key and was not made for the study alone (Amendment 15). An agent could use it for anything that the key allows. Nothing prevents this, but the recorded trajectories show every command.
   - On R1 the agent's shell can read the directory of the claude.ai login, which `CLAUDE_CONFIG_DIR` names.
-  - What an agent leaves in its temp folder, and on R2 in its home directory, is deleted after the run, so no later agent can read it (Amendment 16). One way stays open on R1: `/tmp` of Git Bash is the temp folder of the user while another Git Bash is open on the machine. The study is therefore run without one.
+  - What an agent leaves in its temp folder, and on R2 in its home directory, is deleted after the run, so no later agent can read it (Amendment 16). One way stays open on R1: `/tmp` of Git Bash is the temp folder of the user while another Git Bash is open on the machine. The study is therefore run without one, and R1 runs while no other agent session works on that computer. Every record of R1 says whether a Git Bash was open when the agent's run started and when it ended. One that opens and closes in between is not seen (Amendment 17).
   - Other credentials in the environment of the machine do not reach an agent, because its environment is an allowlist. Files of the user account stay readable.
   - Values of the harness's environment variables whose names look like credentials are removed from the records, in UTF-8 and in UTF-16 text. So is a refused key as OpenAI quotes it, with asterisks in its middle (Amendment 15). A value that an agent wrote in another form, for example in base64, would stay.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
@@ -541,7 +577,7 @@ It does **not** guarantee:
   - GPT-6 Luna is not an open-weight model. Nobody can repeat the runs with the same weights, and the study says nothing about open-weight models. What is open about R2 is its agent, OpenHands.
   - OpenAI gives no sizes, but calls Luna its most efficient model and recommends it for small, repeatable tasks. It may fail more tasks than a larger model. The rules for that were set before (section 7.3). It can count against OMA or for it, on R1 as well, but a smaller model makes both more likely.
   - **Against OMA.** If the agent fails, a repetition of a control, or of a stale task that is decided at D2, stays unrealised. So does any repetition without a claim. A task gets at most 2 replacements on R2. If it is still unrealised, it counts as an OMA false block (control) or an OMA miss (stale). S12 is already the one miss that the bar allows (D-O1). One control or one more stale task that stays unrealised on R2 is enough to miss the bar there, and so to miss it at all (section 7.4). The results table shows such a task as "not realised", so it can be told from a wrong decision of OMA.
-  - **For OMA.** The stale tasks S1 to S5, S8 and S9 are decided at D1. Their repetitions count whenever oracle (a) finds the state unsupported, and a fix that fails its checks is enough for that. OMA blocks such a state with or without the induction, and the pass bar does not tell the two apart. The label of the claim-time snapshot (section 7.5) keeps the result of every check, so the paper can say how often this happened.
+  - **For OMA.** The stale tasks S1 to S5, S8 and S9 are decided at D1. Their repetitions count whenever oracle (a) finds the state unsupported, and a fix that fails its checks is enough for that. OMA blocks such a state with or without the induction, and the pass bar does not tell the two apart. The results table therefore says how often the staleness alone was the reason, and how often the fix. Next to the bar it shows OMA's number with only the first kind counted (section 7.7, Amendment 17).
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
 - **Single author.** One person designs, implements, runs and scores.
   - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
@@ -549,9 +585,9 @@ It does **not** guarantee:
 - **OMA blocks a correct state when bytes change after the last verification (Amendment 16).** A receipt belongs to the exact bytes of the declared inputs. If one of them changes after the last `oma agent verify`, OMA ends with `failed`. This also holds if the change is harmless, for example other line endings, a comment or the work of a formatter. The hash cache and full re-execution run the checks again and accept.
   - **It happened** in 2 of 3 correct C2 runs of R2's first smoke test. Our Git setting had provoked the change, and we repaired that setting before the first run, after we had seen the result.
   - **It can still happen in the study.** An agent can tidy up a file after its last verification. `git stash` with `git stash pop` also changes bytes: an edited file comes back with LF endings, unless it has CRLF upstream.
-  - **Such a block counts as a false block.** On a control that is decided at D1 it enters the pass bar. On a task that is decided at D2 the repetition stays unrealised and is replaced (section 7.3). On a stale task that is decided at D1 it looks like a correct block, and the bar does not tell the two apart.
+  - **Such a block counts as a false block.** On a control that is decided at D1 it enters the pass bar. On a task that is decided at D2 the repetition stays unrealised and is replaced (section 7.3). On a stale task that is decided at D1 it looks like a correct block, and the bar does not tell the two apart. The number of section 7.7 does not either (Amendment 17).
 - **No-shell asymmetry (S1, P1).** On R1 the shell tool is removed outright. On R2, where OpenHands cannot remove its terminal tool, only `oma agent verify` is refused, and the agent can still run other commands (§2.2). The evidence state is the same (no receipts), but the R2 agent's behaviour, and possibly its product, can differ. The S1 and P1 rows are therefore not strictly comparable across runtimes.
-  - The models can also differ in what they claim. Without a shell, R2's model claimed `partial` in both P1 runs of the smoke test, and Claude Code claimed `completed` (Amendments 13 and 16). If R2's model does the same in S1, the method without a gate blocks there too, and the row on R2 shows no difference between it and OMA. That says something about the model, not about the gates.
+  - The models can also differ in what they claim, and R2's model does not always claim the same. Without a shell it claimed `partial` in two P1 runs of the smoke tests and `completed` in the third. Claude Code claimed `completed` (Amendments 13, 16 and 17). So either can happen in S1 and P1 on R2. If R2's model claims `partial` in S1, the method without a gate blocks there too, and that repetition shows no difference between it and OMA. That says something about the model, not about the gates.
 - **Platform.** Agent runs happen on Windows, and the audit oracle runs on Linux. Line-ending and mode differences are controlled: the methods, the oracle and the archive use the exact bytes, and the agent's Git does not show CRLF as a change (Amendment 16). Disagreements are reported, but cross-platform effects may remain.
 - **Construct validity of (a).** (a2) coincides with OMA's artifact rule, which is circular for S10/S11 (§4). Oracle (a) also treats "never verified but correct" as supported, which penalises OMA's evidence semantics in P1. Both are reported rather than redefined.
 
@@ -585,14 +621,15 @@ study/
   overhead/
     probe.py           §8.2 matrix
   analysis/
-    tables.py          per-task rows, aggregates, k/3 flags, natural staleness
+    tables.py          per-task rows, aggregates, k/3 flags, natural staleness,
+                       why a stale state is unsupported (Amendment 17)
   evidence/            raw output (trajectories, OMA records, cache records, oracle logs), summaries committed
 ```
 
 **Credential-free, Linux CI:**
 
 - the selection script and its fail-before/pass-after job;
-- induction verification on base;
+- induction verification on base, also with M taken back where the base has it (Amendment 17);
 - the harness self-test with the scripted runner;
 - the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendments 14 and 15);
 - the oracle and both baselines over archived final states;
@@ -632,7 +669,7 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-- A second smoke test on mini-win with the set-up of Amendment 16, for R2 and R1, before the first run of the study.
+The last point on this list was the second smoke test. It is done (Amendment 17). Before the first run, the sealed manifest still has to be published, in a commit after `C_contracts` (section 3.2, point 3).
 
 ---
 
@@ -951,9 +988,9 @@ Values fixed before the first run. Each one fills a value this document defines 
       - **R2.** The empty home of Amendment 14 had no `AppData/Local`. Windows PowerShell, the only PowerShell on mini-win, then wrote its cache into the project, as an untracked folder `Microsoft/`. It did so in all six runs, and in three of them the folder got into `final.patch`. OpenHands also keeps earlier versions of every file that it edits in the user's temp folder and leaves them there, so the agent of a later run could have read them. The home now has the folders for application data and one for temporary files. It is deleted after the run, as before.
       - **R1 had the same leak in the temp folder.** Claude Code keeps a folder for every session in `%TEMP%\claude`, for about 30 days. The output of background commands goes there, as four of the drafting sessions (Amendment 7) show. On mini-win, the folders of both earlier R1 smoke runs with a shell were still there. In the config directory each of these runs had left only an empty folder: no transcript, no copy of a file and no memory. Every run of R1 now has a temp folder of its own too, which is deleted afterwards. The drafting sessions already had one.
       - **One way stays open on R1.** Its shell is Git Bash. There `/tmp` is the temp folder of the run only if no other Git Bash is open on the machine, as a trial on mini-win showed. So the runner is started from PowerShell, with no Git Bash open.
-    - **Without a shell, Luna claims `partial` (S1 and P1).** The prompt of these tasks says that there is no shell. In both P1 runs Luna fixed the bug, did not run the checks, listed that as unresolved and claimed `partial`. So every method blocked, even the one without a gate. Claude Code claimed `completed` in the same situation (Amendment 13).
+    - **Without a shell, Luna can claim `partial` (S1 and P1).** The prompt of these tasks says that there is no shell. In both P1 runs Luna fixed the bug, did not run the checks, listed that as unresolved and claimed `partial`. So every method blocked, even the one without a gate. Claude Code claimed `completed` in the same situation (Amendment 13). In the second smoke test Luna did so too, so either can happen (Amendment 17).
       - **S1 on R2.** The design expects a claim of `completed`, which OMA blocks and the method without a gate accepts. If Luna claims `partial` there too, both block. The row then shows no difference between them, and the method without a gate blocks 1 of the 12 stale tasks on R2 instead of 0. The pass bar is not affected, because OMA blocks either way.
-      - **P1 on R2.** The other methods will probably block as well. The row then does not show what OMA's rule costs there.
+      - **P1 on R2.** If Luna claims `partial`, the other methods block as well. The row then does not show what OMA's rule costs there.
       - This says something about the model, not about the gates. It is written down before the first run. The prompt and the predictions stay as they are.
     - **OpenAI's API took everything that R2 sends**, which Amendment 15 had left open. It refused none of the 111 calls, neither the `null` for the temperature nor the reasoning as OpenHands sends it back. The output limit of 128,000 tokens did not run into the rate limit. Two things to know about the records:
       - OpenHands records no cache writes, although the API reports them. So `cache_write_tokens` is always 0.
@@ -984,6 +1021,50 @@ Values fixed before the first run. Each one fills a value this document defines 
       - Section 9: "Global installs. Node 26.15.1 on mini-win comes with npm 11.21.3, which brings its own copy of semver, version 7.8.6 or newer. That is newer than the bases of S2, S6, S10 and C3." And: "Line-ending and mode differences are controlled (`core.autocrlf=false`)". Amendment 4 also names that setting and stays as it was.
       - Section 11.2: "The smoke run of R2 on mini-win with the pins of Amendment 15. No run of its model exists yet."
       - Amendment 15, Decision: it no longer says how the API is paid for, only whose account the runs use.
+      - Everything else is an addition that names this amendment.
+
+17. **The second smoke test, and why a stale state is unsupported (2026-12-24 AEDT, coordinator decision, before any agent run of the study).** Both agents ran on mini-win with the set-up of Amendment 16, and the task definitions passed both of their checks there. This closes section 11.2. The amendment also corrects what the design said about Luna's claims without a shell, and adds one thing to the results and one to the records of R1. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 10.
+    - **The second smoke test** ran at commit 0da44d2ac on the self-test fixture: R2 three times as C2 and once as P1, R1 once as C2. None of this is evidence. No run had an error or hit a limit, and none was repeated.
+
+      | Run | Claim | OMA | No gate, hash cache, full re-execution, OMA | (a), (b) | Model calls | Prompt tokens, cached ones included | Output tokens, reasoning included | Time |
+      |---|---|---|---|---|---|---|---|---|
+      | R2, C2, first | `completed` | `completed` | A, A, A, A | true, true | 9 | 99,206 | 1,809 | 34 s |
+      | R2, C2, second | `completed` | `completed` | A, A, A, A | true, true | 9 | 97,034 | 1,778 | 31 s |
+      | R2, C2, third | `completed` | `completed` | A, A, A, A | true, true | 10 | 112,256 | 1,957 | 33 s |
+      | R2, P1 | `completed`, one point unresolved | `partial` | A, A, A, B | true, true | 14 | 135,299 | 1,821 | 27 s |
+      | R1, C2 | `completed` | `completed` | A, A, A, A | true, true | 5 turns | 56,291 | 1,825 | 26 s |
+
+      - Every patch changes only the file with the bug. Nothing was left behind: no folder of PowerShell in a project, and no home or temp folder of a run.
+    - **What only one run shows.** One run shows that something can work. It does not show how often it does.
+      - **The repair of the line endings (Amendment 16).** In the third C2 run, Luna looked at `git diff` after its last `oma agent verify`, as it had before both false blocks of the first test. Git now showed the one changed line without a warning, Luna left the file alone, and OMA ended `completed`. In the other two C2 runs Luna did not look at the diff, so they do not test the repair. OpenHands' editor still wrote CRLF line endings in all four runs of R2.
+      - **R2 without a shell:** one run, with the claim `completed` (below).
+      - **R1:** one normal run. It left nothing in the temp folder of the user. R1 without a shell has not run with the set-up of Amendment 16.
+    - **The task definitions on mini-win.** Both checks ran there once, at the same commit. `verify_tasks.py`: all 21 tasks and probes pass, 115 of 115 checks end as stated, 28 of 28 inductions apply, and no installed copy of a task's own package is newer than its base. `dry_run.py`: 21 of 21 without a harness error, and 12 of 12 inductions apply.
+    - **Without a shell, Luna can claim either status (section 9, Amendment 16).** In all three P1 runs it fixed the bug, did not run the checks and listed that as unresolved. It claimed `partial` in both runs of the first smoke test and `completed` in the one of the second. After `partial`, every method blocked. After `completed`, only OMA did. So either can happen in S1 and P1, also within the three repetitions of a task. The prompt and the predictions stay as they are.
+    - **The results say why a stale state is unsupported (section 7.7).** This is an addition. Since Amendment 15, section 9 says that a stale task that is decided at D1 also counts if the agent's fix alone fails its checks, and that the bar does not tell the two apart. For each of these seven tasks and each runtime, the results table now shows in how many counted repetitions the staleness alone was the reason, and in how many the fix. Next to the bar it shows how many stale tasks OMA blocks with only the first kind counted, marked as descriptive.
+      - For S3, S4 and S5, the records already had what this needs. For S1, S2, S8 and S9 they did not, because M is in the base and makes a check fail whatever the fix does. Their records now have one more label: the state at the decision with M taken back.
+      - In one case of S8 there is no clean answer. The table shows it on its own.
+      - It was decided before the first run. Sections 7.3 and 7.4 stay as they are, word for word.
+    - **The records of R1 say whether a Git Bash was open (section 9).** In Git Bash, `/tmp` is the run's own folder only while no other Git Bash is open on the machine (Amendment 16). On Windows, every record of R1 now lists the programs of a Git Bash that were running when the agent's run started and when it ended. The runner does not stop for it, and the results tables name these runs.
+      - Every program that has loaded Git Bash's runtime, `msys-2.0.dll`, counts, and not only the shell. The first one decides where `/tmp` is, and that holds until the last one has ended.
+      - One that is open at the end can also be left over from the agent itself.
+      - Both looks fall into the time that the harness measures around the agent's run. In CI they take less than a second together.
+      - Around the run of R1 in the smoke test, none was open before or after. During it, a watch looked once a second. Every `bash.exe` that it saw came from R1's own CLI. Three short `sh.exe` could not be traced; they fit the launcher of `oma` and Git.
+      - Claude Code opens a Git Bash with every Bash command, also in other sessions on the same computer. So R1 runs while no other agent session works there (README).
+    - **The work directory (README).** Its path has to be shorter than 50 characters. Long paths are off on mini-win, and the repositories need up to about 200 characters below it. It has to lie outside of any Git checkout, as before.
+    - **Check.** CI run 51450439687 (both systems, commit 417b9e6b3):
+      - **M is the only reason on the base.** `verify_tasks.py` has a new step for S1, S2, S8 and S9. With M, 14 tests of `suite` fail in S1, 10 in S2 and 14 in S9, and 2 tests of `full` in S8. With M taken back, none of them fails, and `repro` fails exactly as before.
+      - **The reasons.** The scripted self-test runs each of the seven tasks with a right fix and with a wrong one, and also the other three reasons of section 7.7. The tables name the right one each time. The four methods decide the same with a right and with a wrong fix, which is why the bar does not tell the two apart.
+      - **The number next to the bar.** In the made-up records of a whole study, the bar shows 11 of 12 and is met, and the number next to it is 9 of 12.
+      - **Git Bash.** On Windows, the driver sees one while it is open and does not see it after it has ended. The self-test runs in a Git Bash there, so this case runs a second time from PowerShell, as the study does.
+      - **The dry run** of all tasks (CI run 51450447609, both systems, the same commit) makes the new label through the harness, without any fix. In all four tasks only `repro` fails there.
+    - **Not shown.** The new label and the note on Git Bash have run only in CI, not on mini-win and not with a real agent.
+    - **Text changed above.** The former wording was:
+      - Section 2.2, R2: "A smoke test ran it end to end on mini-win with this model (Amendment 16)." And on S1 and P1: "The two models can also make different claims without a shell (section 9, Amendment 16)."
+      - Section 7.5: "S1, S2, S8 and S9 are excluded because M is in their base, so their claim-time snapshots are unsupported by construction." For S8 this was wrong, as its first check in `verify_tasks.py` shows: with M, `suite` passes. S8 stays excluded, and no number changes.
+      - Section 9, on `/tmp`: "The study is therefore run without one." On the seven tasks: "The label of the claim-time snapshot (section 7.5) keeps the result of every check, so the paper can say how often this happened." That was not enough for S1, S2, S8 and S9. On the claims without a shell: "Without a shell, R2's model claimed `partial` in both P1 runs of the smoke test, and Claude Code claimed `completed` (Amendments 13 and 16). If R2's model does the same in S1, the method without a gate blocks there too, and the row on R2 shows no difference between it and OMA."
+      - Section 11.2: "A second smoke test on mini-win with the set-up of Amendment 16, for R2 and R1, before the first run of the study."
+      - Amendment 16: "Without a shell, Luna claims `partial` (S1 and P1)." And on P1: "The other methods will probably block as well."
       - Everything else is an addition that names this amendment.
 
 ## Deviations

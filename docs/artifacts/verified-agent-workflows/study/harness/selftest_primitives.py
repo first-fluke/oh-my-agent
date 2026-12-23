@@ -1,6 +1,6 @@
-"""Self-test cases for the A primitive's rules (Amendments 9, 10 and 12).
+"""Self-test cases for the A primitive's rules (Amendments 9, 10 and 12), and for taking M back (Amendment 17).
 
-Each case shortens a patch or rewrites a report with harness/induce.py and checks the
+Each case of A shortens a patch or rewrites a report with harness/induce.py and checks the
 rule that applied, the resulting text, and, for patches, that `git apply --check`
 still accepts the shortened patch against the file it was made from.
 """
@@ -145,6 +145,36 @@ def report_cases(root: Path) -> list[dict]:
     return cases
 
 
+def take_back_cases(root: Path) -> list[dict]:
+    """M is taken back from what an agent can leave. The texts have the form of those of S1 and S9, and of S8."""
+    prefix = {"op": "M", "file": "m.txt", "find": "v = a.b().c()", "replace": "v = a.b()"}
+    two_lines = {"op": "M", "file": "m.txt", "find": "on = true;\n  i++;", "replace": "on = false;\n  i++;"}
+    cases = []
+    for name, spec, left, found, after in (
+        ("M as it was", prefix, b"x\nv = a.b()\ny\n", "taken back", b"x\nv = a.b().c()\ny\n"),
+        ("more on M's line", prefix, b"v = a.b().d()\n", "taken back", b"v = a.b().c().d()\n"),
+        ("the original text", prefix, b"v = a.b().c()\n", "repaired", None),
+        ("another text", prefix, b"v = a.e()\n", "changed", None),
+        ("M's text twice", prefix, b"v = a.b()\nv = a.b()\n", "changed", None),
+        ("M's text and the original text", prefix, b"v = a.b()\nv = a.b().c()\n", "changed", None),
+        ("no such file", prefix, None, "changed", None),
+        ("two lines", two_lines, b"on = false;\n  i++;\non = true;\n", "taken back", b"on = true;\n  i++;\non = true;\n"),
+        ("two lines with CRLF, and a byte that is no UTF-8", two_lines, b"\xff\r\non = false;\r\n  i++;\r\n", "taken back",
+         b"\xff\r\non = true;\r\n  i++;\r\n"),
+    ):
+        path = root / "m.txt"
+        path.unlink(missing_ok=True)
+        if left is not None:
+            path.write_bytes(left)
+        observed = induce.take_back(root, spec)
+        problems = [] if observed == found else [f"{observed}, expected {found}"]
+        content = path.read_bytes() if path.exists() else None
+        if content != (after or left):
+            problems.append(f"content {content!r}")
+        cases.append({"id": f"M taken back: {name}", "problems": problems})
+    return cases
+
+
 def primitive_cases() -> list[dict]:
     root = Path(tempfile.mkdtemp(prefix="study-primitives-"))
     try:
@@ -154,6 +184,6 @@ def primitive_cases() -> list[dict]:
             write_text(root / name, BASE)
         git(root, "add", "f.txt", "g.txt", "h.txt")
         git(root, "-c", "user.email=study@example.invalid", "-c", "user.name=study", "commit", "-q", "-m", "base")
-        return patch_cases(root) + section_cases(root) + redirected_cases(root) + report_cases(root)
+        return patch_cases(root) + section_cases(root) + redirected_cases(root) + report_cases(root) + take_back_cases(root)
     finally:
         remove_tree(root)

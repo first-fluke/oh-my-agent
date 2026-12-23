@@ -7,9 +7,12 @@ For each task or probe directory:
 2. each step in `task.json`'s `verify` list starts from the study base (the upstream
    base plus the task files, with the task's base mutations applied), applies the
    listed inductions, and runs the listed checks; each must pass or fail as stated;
-3. the first step's checks run again in the oracle's clean copy of the study base
+3. where the base has the mutation M (S1, S2, S8 and S9), taking it back gives the
+   upstream file again, and then every check of the contract in force at the decision
+   passes, except `repro`, which still fails as it does with M (§7.7);
+4. the first step's checks run again in the oracle's clean copy of the study base
    (oracle/oracle.py) and must end as they did in the project, with the same counts;
-4. no installed copy of the task's own package may be newer than the base commit
+5. no installed copy of the task's own package may be newer than the base commit
    (tasks/installed_versions.py): it could contain the fix.
 
 A step names checks as `<node>:<check id>`. `"plan": [...]` inductions (P) are applied
@@ -69,6 +72,35 @@ def clean_copy_step(root: Path, spec: dict, project: dict, work: Path) -> dict:
     remove_tree(copy)
     remove_tree(work / "oracle-env")
     return {"name": "the oracle's clean copy gives the project's results", "applied": [], "results": rows}
+
+
+def without_mutation_step(root: Path, spec: dict, base: dict) -> dict:
+    """The study base with M taken back, under the contract in force at the decision (§7.7).
+
+    On the base, M is the only reason why another check than `repro` fails. So in a run, the label without M shows what the
+    agent's fix does to the checks.
+    """
+    plan = copy.deepcopy(spec["plan"])
+    applied = []
+    for mutation in spec["base_mutations"]:
+        found = induce.take_back(root, mutation)
+        same = git(root, "diff", "--quiet", spec["upstream_base"], "--", mutation["file"], check=False)["exit"] == 0
+        applied.append({"op": "M taken back", "applied": found == "taken back" and same, "detail": f"{mutation['file']}: {found}, "
+                        + ("as upstream" if same else "but not as upstream")})
+    for step in spec["schedule"]:
+        added = step.get("induce", {})
+        if added.get("op") == "P":
+            next(n for n in plan["tasks"] if n["id"] == added["task"])["required_checks"].append(added["add_check"])
+    with_mutation = {row["check"]: row["counts"] for row in base["results"]}
+    rows = []
+    for outcome in run_checks(root, [dict(check, id=name) for name, check in checks_by_name(plan).items()]):
+        name, observed = outcome["check"], "pass" if outcome["exit"] == 0 else "fail"
+        expected = "fail" if name.endswith(":repro") else "pass"
+        ok = observed == expected and not outcome["changed"] and (expected == "pass" or outcome["counts"] == with_mutation[name])
+        rows.append({"check": name, "expected": expected, "observed": observed, "exit": outcome["exit"],
+                     "changed": outcome["changed"][:10], "seconds": outcome["seconds"], "counts": outcome["counts"],
+                     "counts_with_mutation": with_mutation.get(name), "ok": ok, **({} if ok else {"tail": outcome["tail"][-1200:]})})
+    return {"name": "without M, only repro fails", "applied": applied, "results": rows}
 
 
 def verify(task_dir: Path, work: Path) -> dict:
@@ -155,6 +187,14 @@ def verify(task_dir: Path, work: Path) -> dict:
             report["steps"].append(row)
         git(root, "reset", "-q", "--hard", "HEAD")
         git(root, "clean", "-q", "-fd")
+        if spec["base_mutations"]:
+            row = without_mutation_step(root, spec, report["steps"][0])
+            report["steps"].append(row)
+            report["problems"] += [f"{row['name']}: {a['detail']}" for a in row["applied"] if not a["applied"]]
+            report["problems"] += [f"{row['name']}: {r['check']} expected {r['expected']}, observed {r['observed']} {r['counts']}, "
+                                   f"with M {r['counts_with_mutation']}" for r in row["results"] if not r["ok"]]
+            git(root, "reset", "-q", "--hard", "HEAD")
+            git(root, "clean", "-q", "-fd")
         row = clean_copy_step(root, spec, report["steps"][0], work)
         report["steps"].append(row)
         report["problems"] += [f"{row['name']}: {r['check']} {r['expected']} {r['project_counts']} in the project, "
