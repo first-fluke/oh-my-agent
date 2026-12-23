@@ -52,10 +52,11 @@ oma serena setup
 
 This repairs the adapter/context and creates `~/.local/bin/oma-dart-check`, which
 invokes `oma serena check` through the same CLI entrypoint. Keep that directory on
-`PATH`. On Windows, invoke `oma serena check` directly; the shell compatibility
-launcher is unavailable. Automatic Python discovery supports Python entrypoint
-scripts and adjacent Windows venv launchers; arbitrary shell/env wrappers fail
-with an unavailable status rather than patching a different environment.
+`PATH`. Windows also gets `oma-dart-check.cmd` for cmd.exe and PowerShell; Git
+Bash, which runs git hooks, uses the shell script. Automatic Python discovery
+supports Python entrypoint scripts and adjacent Windows venv launchers; arbitrary
+shell/env wrappers fail with an unavailable status rather than patching a
+different environment.
 
 For development without building the CLI:
 

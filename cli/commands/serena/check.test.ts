@@ -1,7 +1,14 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { EventEmitter } from "node:events";
-import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -15,7 +22,7 @@ import {
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
 import { scheduleSerenaDaemonCleanup } from "../../platform/serena-daemon-gc-service.js";
-import { checkDart } from "./check.js";
+import { checkDart, installDartCheckLauncher } from "./check.js";
 
 vi.mock("node:child_process", async (importOriginal) => ({
   ...(await importOriginal<typeof import("node:child_process")>()),
@@ -189,4 +196,22 @@ it("schedules idle cleanup when a standalone Dart check starts the daemon", asyn
   const record = readRegistry()[daemonKey(root, "oma", "repl")];
   expect(record?.clients).toEqual([]);
   expect(record?.idleSince).toBeDefined();
+});
+
+it("installs a launcher for the shell, and on Windows also for cmd.exe", () => {
+  const entry = join(root, "100% cli.js");
+  writeFileSync(entry, "");
+  const path = join(root, "bin/oma-dart-check");
+  const node = `${homedir()}\\tools\\node.exe`;
+
+  expect(installDartCheckLauncher(path, node, entry, "linux")).toBe(path);
+  const script = `#!/bin/sh\nexec '${node}' '${entry}' serena check "$@"\n`;
+  expect(readFileSync(path, "utf8")).toBe(script);
+  expect(existsSync(`${path}.cmd`)).toBe(false);
+
+  installDartCheckLauncher(path, node, entry, "win32");
+  expect(readFileSync(path, "utf8")).toBe(script);
+  const command = readFileSync(`${path}.cmd`, "utf8");
+  expect(command).toMatch(/^@"%USERPROFILE%\\tools\\node\.exe" "/);
+  expect(command).toContain('100%% cli.js" serena check %*\r\n');
 });
