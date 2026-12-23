@@ -178,10 +178,12 @@ def validate_task(task_dir: Path) -> list[str]:
 
 
 def counts(output: str) -> dict:
-    """Pass/fail counts from a test runner's summary (pytest, tap, mocha), nothing else."""
-    found = {}
-    for number, word in re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output):
-        found[word] = int(number)
+    """Pass/fail counts from a test runner's output (pytest and mocha summaries, TAP lines), nothing else."""
+    output = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    found = {word: int(number) for number, word in
+             re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output)}
+    for word in re.findall(r"(?m)^\s*(ok|not ok) \d+\b", output):
+        found[word] = found.get(word, 0) + 1
     return found
 
 
