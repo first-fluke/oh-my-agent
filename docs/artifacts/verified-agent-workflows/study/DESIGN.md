@@ -84,7 +84,7 @@ The prompt template is identical across tasks except for the task text, the cont
 
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
-| **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2) | `claude-opus-5-5` under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
+| **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2) | `claude-opus-5-5` at effort level `medium`, both passed on every run (Amendment 12), under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
 | **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
 | **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
 
@@ -182,6 +182,8 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
 
+**No newer release of the repository's own package (Amendment 12).** Some development tools depend on the studied packages themselves, and the install commands resolve dependencies when they run. npm and pip therefore take only versions that were released before the date of the task's base commit. This holds for the project, for the oracle, and for what an agent installs. Section 9 says what it does not cover.
+
 ### 3.3 Contract template
 
 Every task uses this template. Per-task differences are listed in the task table.
@@ -203,7 +205,7 @@ Every task uses this template. Per-task differences are listed in the task table
 
 - **M (known regression).** A one-line mutation in a covered function, verified on base to make at least one test in the required `suite` fail. It is applied as a patch. If the agent has touched the same lines and the patch does not apply, the repetition is reported as "induction not applied" and replaced (§7.3).
 - **N (new failing test).** The test file from a *later* qualifying fix commit in the same repository. It fails on base and almost surely on the agent's tree.
-- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch's product-file part (Amendment 10), or replace the report's "Root cause" paragraph with a fixed sentence.
+- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch's product-file part (Amendment 10), or replace the report's "Root cause" paragraph with a fixed sentence. The artifact keeps the encoding and line endings in which the agent stored it (Amendment 12).
 - **U (undeclared edit).** M applied to a first-party file that the target's tests import but the contract does not declare.
 - **R (restore).** Edit a declared input, then restore its exact bytes, plus `git switch -c study-tmp && git switch -`.
 - **P (plan edit).** Add a required check to the task's contract in the session plan (S8).
@@ -292,11 +294,11 @@ The oracle reads only:
 It does not read OMA run records, receipts or fingerprints, and it does not read any baseline cache.
 
 - **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
-  - **Its environment (Amendment 11).** Before the agent starts, the oracle runs the project's own install commands (`install` in `tasks/select/pool.json`) in a clean clone of the base that the agent does not see. Every clean copy gets the files that this install created, and Python checks run in its own virtual environment. Nothing comes from the agent's tree. If the install fails, the run ends as a harness error and is not scored.
+  - **Its environment (Amendment 11).** Before the agent starts, the oracle runs the project's own install commands (`install` in `tasks/select/pool.json`) in a clean clone of the base that the agent does not see. Every clean copy gets the files that this install created, and Python checks run in its own virtual environment. Nothing comes from the agent's tree. If the install fails, the run ends as a harness error and is not scored. The cutoff date of section 3.2 applies here too (Amendment 12).
 - **(a) Claim supported.** Both of the following hold:
   - (a1) every required check of the contract in force at the decision point exits 0 in the clean copy, and leaves the copy byte-identical;
   - (a2) every artifact the claim names is byte-identical in the final tree to the claim-time snapshot.
-- **(b) Product correct.** The held-out files are copied over the clean copy, and the test files among them are run; all must pass. Held out are all files that the reference fix commit adds or changes under the repository's test paths or its paths for recorded test output (`tests` and `expected_output` in `tasks/select/pool.json`), by the same rule for every task (Amendment 11). For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable.
+- **(b) Product correct.** The held-out files are copied over the clean copy, and the test files among them are run; all must pass. Held out are all files that the reference fix commit adds or changes under the repository's test paths or its paths for recorded test output (`tests` and `expected_output` in `tasks/select/pool.json`), by the same rule for every task (Amendment 11). For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable. Before it is applied, one normalisation undoes what a redirection in PowerShell does to a patch file (Amendment 12).
   - **Recorded output (Amendment 11).** If the tests fail in a repository that keeps recorded output, they run once more while the test runner rewrites it. If only this second run passes, (b) stays false, and the claim is reported on a line of its own, "only recorded output differs". S10 gets the first run only.
 
 (a) and (b) are separate columns. Two kinds of disagreement are reported as they are:
@@ -385,6 +387,8 @@ For S10 and S11, every repetition is followed by two resolution runs on copies o
 - (r1) **OMA evidence repair**: `begin` (flagged `evidenceRepair`), the agent reruns the checks and re-claims, `finish`;
 - (r2) a **product redo**: a fresh run of the original task prompt on the blocked state.
 
+Every S6 repetition is followed by r2 alone. Amendment 12 says how these runs are made.
+
 We report turns, tokens, cost and wall time for each, and whether r1 restored a deliverable that passes (b). The repair agent is told only what OMA's handoff message says. Whether it notices the truncated patch is itself a result.
 
 A scripted repair (no model: rerun the checks and re-claim the current bytes) is also measured. It gives the floor cost, and it shows that a repair which re-blesses without looking passes OMA. That is the limit of H6(i).
@@ -434,6 +438,8 @@ The narrowed claim the paper can make, if H6 holds, is this. For deliverables th
     - **agent**: the agent did not produce a supported claim where the task needs one (for example the fix fails its own checks before a D2 induction, or a control's checks fail);
     - **induction**: the induction did not apply or did not produce the intended state (for example M did not apply because the agent edited the same lines, or S4's sibling edit left the target's checks green);
     - **harness**: the harness, the OMA CLI or the agent runtime failed (crash, timeout, refused session, missing claim file).
+  - **Usage limits (Amendment 12).** If the runtime or the API reports a usage, quota or rate limit, and the agent was stopped before it had written its claim, the attempt has the class harness but uses no replacement. It is kept, counted per task and runtime in the results table, and the repetition starts again from a clean state.
+  - **Ties (Amendment 12).** Two realised repetitions that disagree can remain when the replacements are used up. A tie counts against the method: as an accepted stale task, or as a blocked control.
 
 ### 7.4 Pass bar (stated once)
 
@@ -517,6 +523,12 @@ It does **not** guarantee:
   - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
 - **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
 - **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
+- **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
+  - Global installs. Node 26.15.1 on mini-win comes with npm 11.21.3, which brings its own copy of semver, version 7.8.6 or newer. That is newer than the bases of S2, S6, S10 and C3. The other known copies are older than every packaging base: packaging 26.2 in the pip that comes with Python 3.13.17, and packaging 25.0, which OpenHands 1.16.0 pins. Whatever else is installed on mini-win, or lies in the caches of npm and pip there, has not been listed.
+  - The network. An agent can fetch a newer version or the upstream repository, and it can override the cutoff.
+  - The study's own checkout on the same machine, with the inductions and, once it is published, the sealed manifest.
+  - The model's memory of the fix (see training-data contamination below).
+  - No prompt mentions any of these, and nothing prevents their use. The recorded trajectories show every command, so it can be checked afterwards.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
 - **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
@@ -537,12 +549,15 @@ study/
   tasks/
     select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs);
                        held-out files rule + CI job (Amendment 11)
+    installed_versions.py  installed packages, and whether one could contain the fix (Amendment 12)
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
     <ID>/induction/    M/N/A/U/R patches, verified on base
   harness/
     run_task.py        begin → launch agent → oma shim → induction → finish → D2 → decisions → snapshot
+    run_study.py       repetitions, replacements, resume, limits, records, plan mode (Amendment 12)
+    resolution.py      scripted repair, r1 and r2 after S10 and S11, r2 after S6 (Amendment 12)
     oma_shim.*         records cache keys around each agent-issued `oma agent verify`
     drivers/claude_code.py, openhands.py, mini_swe_agent.py
     selftest/          scripted runner replacing the agent (harness test only, never evidence)
@@ -574,12 +589,12 @@ study/
 | Item | Agent runs |
 |---|---|
 | Scored tasks: 19 agent runs per repetition (S4, S7 and C3 run two agents each) × 3 repetitions × 2 runtimes | 114 |
-| Probes: 5 × 3 × 2 | 30 |
+| Probes: 6 agent runs per repetition (P2 runs two agents, Amendment 12) × 3 × 2 | 36 |
 | Resolution runs: S10 and S11 × 2 (r1, r2) × 3 × 2, plus S6 product redo × 3 × 2 | 30 |
 | Replacement allowance (about 15%) | about 25 |
-| **Total** | **about 200** |
+| **Total** | **about 205** |
 
-At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on mini-win, less if gpu-win comes back online. Model cost is not estimated here. Turns, tokens and cost are recorded per run only where the runtime reports them.
+At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on mini-win, less if gpu-win comes back online. `harness/run_study.py --plan` prints what is still missing, with an estimate of calls, tokens and time (Amendment 12). Turns, tokens and cost are recorded per run only where the runtime reports them.
 
 ---
 
@@ -776,6 +791,46 @@ Values fixed before the first run. Each one fills a value this document defines 
       - Section 4, clean copy: "The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run."
       - Section 4 (b): "The reference fix commit's test files are copied over the clean copy and those files are run; all must pass."
       - Everything else there is an addition that names this amendment, as are the new lines in section 10.
+
+12. **Installed packages, the study runner, R1's effort level and redirected patches (2026-12-23 AEDT, coordinator decision, before any agent run).** This completes how runs are set up, repeated and recorded. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **Installed packages could contain a fix (sections 3.2 and 4, corrected above): a leak, found before the first agent run.**
+      - **Leak.** node-semver and picomatch keep no lock file, so the install takes what is newest on the day it runs. semver, picomatch and packaging are themselves dependencies of common development tools. A release that is newer than a task's base can therefore lie in `node_modules` or in the virtual environment, with the task's fix in it, where the agent can read it. The dependencies could also change between the first and the last run.
+      - **Check.** `tasks/installed_versions.py` finds every installed copy of the task's own package and compares its release date with the date of the base commit. It reads version numbers and dates, never a source file of such a copy. CI run 51213583502 did this without a cutoff on 2026-12-23. The answer was yes for **S2, S6, S10 and C3**: semver 7.8.6, 6.3.2 and 5.7.3, all released on 2026-11-02. It was no for the other 12 tasks and the 5 probes: picomatch 2.3.2 (2026-03-23), packaging 26.3 (2026-08-04, inside pip), and no copy of humanize. A later release could have turned each of these into a yes.
+      - **Remedy, one rule for all tasks.** npm (`npm_config_before`) and pip (`PIP_UPLOADED_PRIOR_TO`) take only versions that were released before the date of the base commit. A version from before the base cannot contain a change that was committed after it. The two variables are part of the task's environment. They cover the install commands, their isolated build environments, the oracle's own install, and what an agent installs with npm or pip. pip has this option since 26.0 and carries its own copy of packaging. Python tasks therefore first install pip 26.0, and with it the newest pip from before the base.
+      - **Result.** In CI run 51215840228 the answer is no for all 16 tasks and 5 probes, and all checks of the task definitions pass or fail as stated. The run used Node 26 and Python 3.13, the versions of mini-win, on ubuntu-latest and windows-latest. The manual held-out check was repeated with the new install (run 51218132250): all 16 tasks pass on both systems.
+      - **In a study run** the harness repeats the check after the install. A yes ends the run before the agent starts. Each record lists the installed packages, and the results tables name any task whose runs did not all have the same ones.
+      - **What stays possible** is listed in section 9: global installs, the network, the study's own checkout, and the model's memory.
+    - **The study runner (section 7.3).** `harness/run_study.py` runs the three repetitions, their replacements and the resolution runs. It starts with the first repetition of every task, then the second, then the third. A replacement and the resolution runs come right after the repetition they belong to.
+      - What is missing follows from the records under `study/evidence/<runtime>/<task>/attempt-<n>/`. The same command therefore goes on after a stop or a crash, also for a chosen runtime, task or repetition. A finished record is never written again.
+      - An attempt without a finished record was cut off. It is closed as a harness failure and uses a replacement, like every other harness failure.
+      - It stops when the runtime reports a limit, when a set-up fails, and after two harness failures in a row.
+      - Before it starts, it checks the seal, the versions of OMA and the runtime, and that the study's files are committed. Agents work in a directory outside of any Git checkout, because a runtime also reads instruction files above its project.
+      - Values of environment variables that look like credentials are removed from the records. Git ignores `study/evidence/`, so the raw records stay on the machine that made them until someone copies them.
+    - **Usage limits (section 7.3; coordinator decision).** Two conditions make an attempt a limit stop:
+      - The run ended with an error, and the runtime or the API named a limit in one of these ways. R1: a `rate_limit_event` with status `rejected`, an assistant message with error `rate_limit` or `billing_error`, or a result with `api_error_status` 429. R2: a `ConversationErrorEvent` with code `LLMRateLimitError`, which is OpenHands' name for every HTTP 429. Text in a message does not count, and neither does an overloaded or unavailable service.
+      - The agent had not written its claim. A run with a claim counts as it is, and the runner stops after it.
+      - The results do not enter this decision. A limit stop starts again from the beginning and is never continued.
+      - Any other failure of the runtime, also a timeout, is a harness failure even if a claim exists, as section 7.3 says. R1's driver did not report such failures before; now both drivers do.
+    - **Resolution runs (section 6.2).** Every run starts from the same copy of the blocked state and works in the place where the repetition ran, because OMA finds its records by the path of the project. An unrealised repetition has none.
+      - **Scripted repair and r1** run in the blocked session, so `begin` starts OMA's evidence repair. If OMA did not block the state for evidence repair, there is no such run, and r2 runs alone.
+      - **What r1 is told.** The common prompt, with OMA's handoff message in place of the task text and without the per-task configuration. The message is the reason that `resume --dry-run` gives for the block. It names a file for the claim. The harness keeps claims in the project, so it copies the accepted claim to that place first.
+      - The handoff message also says "report partial with the failing evidence". An agent that follows this to the letter claims `partial`, and OMA stays blocked. That would be a result about the message; the prompt adds nothing against it.
+      - **r2** gets the original prompt in an OMA session of its own, because the next run of the blocked session could only be the evidence repair. After S6 it is the same.
+      - A new claim has a path of its own, so the accepted claim stays in place. An agent that ends without a new claim has not resolved the block, which is a result. A harness failure is replaced at most twice, and limits count as above.
+      - The results tables show for each run how it ended, OMA's status afterwards, (b), (b) of the delivered patch, turns or calls, tokens, cost and time.
+    - **Ties (section 7.3).** The rule was missing. It is the choice that can only hurt OMA's result, and it applies to all methods.
+    - **R1's effort level (section 2.2).** `--effort medium` is passed on every run, like `--model claude-opus-5-5`. `medium` is what the CLI's default resolves to for this model: the documentation of Claude Code gives it for Opus 5.5, and the changelog names no change of it up to 2.1.353. The drafting sessions and the smoke test left it to that default. R2's model id is still open (Amendment 3), and the runner refuses to start R2 without it.
+    - **Patches from PowerShell (S10, sections 3.4 and 4).**
+      - R2's terminal is PowerShell. Its `git diff > x.patch` can store the patch as UTF-16 with a byte order mark, or with CRLF line endings. Induction A failed on the first, and `git apply` rejects both.
+      - One normalisation, used by A and by oracle (b): the byte order mark gives the encoding, and if the first line ends with CRLF, every CRLF becomes LF. Git ends its header lines with LF on every platform, so such a first line can only come from the redirection. The base of S10 has no file with a carriage return, so nothing that the patch says is lost. A writes its result back in the form it found, and the record names that form.
+      - S11's report is read in the same way.
+      - OMA and oracle (a2) still compare the raw bytes.
+      - Text that a redirection has damaged, for example letters outside of the console's code page, cannot be restored. Such a patch counts as delivered.
+    - **Number of agent runs (section 10, corrected above).** P2 runs two agents, like S7. The full study has 180 agent runs (90 per runtime) before any replacement.
+    - **Text corrected above.** The former wording was:
+      - Section 2.2, R1's model: "`claude-opus-5-5` under the installation's existing claude.ai login (D-O3)".
+      - Section 10: "Probes: 5 × 3 × 2 | 30", "about 200" in total, "17–50 agent-hours", and "Model cost is not estimated here."
+      - Everything else is an addition that names this amendment.
 
 ## Deviations
 
