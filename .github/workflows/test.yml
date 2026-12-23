@@ -12,6 +12,10 @@ on:
         description: Ref to test (tag/branch/SHA); empty tests the triggering commit
         required: false
         type: string
+      os:
+        description: JSON array of runner labels to test; empty tests all of them
+        required: false
+        type: string
 
 # Steps only check out the repo and run local commands; no write scopes needed.
 permissions:
@@ -28,7 +32,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # inputs.os is empty on push/PR, which therefore test every OS.
+        os: ${{ fromJSON(inputs.os || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     env:
       # Source checks must not install a published CLI through the self-updater.
@@ -232,6 +237,7 @@ jobs:
 
   plugin-discovery:
     name: ${{ matrix.host }} plugin installation and discovery
+    if: ${{ !inputs.os || contains(fromJSON(inputs.os), 'ubuntu-latest') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:
@@ -286,6 +292,7 @@ jobs:
   # recorded in web/docs/guide/vendor-capabilities.md.
   agent-plugin-hosts:
     name: ${{ matrix.host }} Agent Plugins package installation
+    if: ${{ !inputs.os || contains(fromJSON(inputs.os), 'ubuntu-latest') }}
     runs-on: ubuntu-latest
     timeout-minutes: 12
     permissions:

@@ -149,9 +149,105 @@ jobs:
     uses: ./.github/workflows/test.yml
     with:
       ref: ${{ needs.resolve-cli-target.outputs.sha }}
+      os: '["ubuntu-latest", "windows-latest"]'
+
+  # macOS is gated apart from the other checks because GitHub sometimes has no
+  # macOS runner to give. No job may list gate-macos in `needs`: publishing
+  # depends on gate-macos-result instead, so re-running a macOS check that was
+  # skipped at release time runs only that check and never publishes again.
+  gate-macos:
+    needs: resolve-cli-target
+    uses: ./.github/workflows/test.yml
+    with:
+      ref: ${{ needs.resolve-cli-target.outputs.sha }}
+      os: '["macos-latest"]'
+
+  # Succeeds when the macOS gate passed, or when it never got a runner.
+  # Everything else blocks publishing: a macOS job that ran and did not
+  # succeed, and a state that cannot be read.
+  gate-macos-result:
+    needs: resolve-cli-target
+    runs-on: ubuntu-latest
+    # The wait for a runner (15) plus the macOS job's own limit (20) and slack.
+    timeout-minutes: 40
+    permissions:
+      actions: read
+    steps:
+      - name: Wait for the macOS gate or give up on a runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS_API: repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}/jobs?per_page=100
+          MACOS_JOB: gate-macos / macos-latest
+          RERUN: gh run rerun ${{ github.run_id }} --failed --repo ${{ github.repository }}
+          # A runner normally arrives within a minute or two, and GitHub's own
+          # give-up was seen after 15 to 28 minutes. The other gate jobs take
+          # about 5 minutes, so this delays a release by about 10.
+          RUNNER_WAIT_SECONDS: "900"
+        run: |
+          set -euo pipefail
+
+          # "cancelled" alone also covers a job that started and was stopped,
+          # so "never started" needs all of: no runner id, no runner name and
+          # no steps. Anything unexpected is an error, which blocks.
+          read_state() {
+            gh api "$JOBS_API" | jq -er --arg name "$MACOS_JOB" '
+              [.jobs[] | select(.name == $name)]
+              | if length == 1 then .[0] else error("found \(length) jobs named \($name)") end
+              | if has("runner_id") and has("runner_name") and (.steps | type) == "array" then .
+                else error("runner or step data is missing") end
+              | ((.runner_id // 0) == 0 and (.runner_name // "") == "" and .steps == []) as $unassigned
+              | if .status == "completed" and .conclusion == "success" then "passed"
+                elif .status == "completed" and .conclusion == "cancelled" and $unassigned then "never-started"
+                elif .status == "completed" then "failed"
+                elif .status == "queued" and $unassigned then "queued"
+                elif .status == "queued" or .status == "in_progress" then "running"
+                else error("unexpected status \(.status)") end'
+          }
+
+          unreadable=0
+          while true; do
+            if state=$(read_state); then
+              unreadable=0
+            else
+              # Also covers the moment before GitHub has created the job.
+              state=unreadable
+              unreadable=$((unreadable + 1))
+            fi
+            echo "macOS gate after ${SECONDS}s: $state"
+
+            if [ "$state" = queued ] && [ "$SECONDS" -ge "$RUNNER_WAIT_SECONDS" ]; then
+              state=never-started
+            fi
+            case "$state" in
+              passed)
+                exit 0
+                ;;
+              failed)
+                echo "::error title=macOS gate failed::The macOS job got a runner or failed outright, and did not succeed. Publishing is blocked."
+                exit 1
+                ;;
+              never-started)
+                echo "::warning title=macOS gate skipped::No macOS runner was assigned, so this release does not wait for the macOS check. Once this run has ended, run it with: $RERUN"
+                {
+                  echo "### macOS gate skipped"
+                  echo
+                  echo "GitHub assigned no macOS runner, so this release does not wait for the macOS check."
+                  echo "If the macOS job is not green when this run has ended, run it again. This does not publish again:"
+                  echo
+                  echo "    $RERUN"
+                } >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+            esac
+            if [ "$unreadable" -ge 5 ]; then
+              echo "::error title=macOS gate unknown::The state of the macOS job could not be read. Publishing is blocked."
+              exit 1
+            fi
+            sleep 30
+          done
 
   publish-artifacts:
-    needs: [resolve-cli-target, gate-tests]
+    needs: [resolve-cli-target, gate-tests, gate-macos-result]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -196,7 +292,7 @@ jobs:
             oma-antigravity-plugin.tar.gz.sha256
 
   publish-npm:
-    needs: [resolve-cli-target, gate-tests]
+    needs: [resolve-cli-target, gate-tests, gate-macos-result]
     runs-on: ubuntu-latest
     permissions:
       contents: read
