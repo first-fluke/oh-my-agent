@@ -65,7 +65,8 @@ bun /path/to/oh-my-agent/cli/cli.ts serena setup
 ```
 
 That compatibility launcher remains tied to this source checkout until setup is
-run through an installed release. Packaging includes the five Python assets.
+run through an installed release. Packaging includes the six Python
+assets.
 
 ## Python symbol cache memory
 
@@ -120,6 +121,22 @@ The scheduled `oma serena daemon gc` stays as the fallback for a daemon that
 hangs or runs without this part. It also ends the recorded language servers of a
 daemon that is gone: one that hangs does not notice that its input was closed. A
 process is ended only when its id, start time and name all match the record.
+
+## Python
+
+`oma install` and `oma update` write `python_ty` for Python. Serena does not tell
+Pyright, its `python`, where the project's `.venv` is, so uses across packages
+were missing without a sign. An entry `python` becomes `python_ty`, unless the
+project also has another `python_*` server or `ls_specific_settings.python`. Like
+`python` before, it goes when the project has no Python files any more.
+
+Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
+
+- A ty in uv's cache starts without a network. Only a missing one is downloaded.
+- If that fails too, Pyright takes over until the next start of the server.
+  Serena's log says so.
+- An empty report from ty means that the file has no problems. Upstream waits
+  2.5 seconds for another one, longer than the diagnostic hook does.
 
 ## Project SDK
 
@@ -182,6 +199,7 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
-changes, lazy start, idle stop and killed sessions on Linux, macOS and Windows,
+changes, lazy start, idle stop, killed sessions, Python uses across packages on Linux, macOS and Windows, the fallback to Pyright on Linux and
+macOS,
 separate folders, active stale-runtime checks, busy-server reuse, and safe stale-server
 replacement.

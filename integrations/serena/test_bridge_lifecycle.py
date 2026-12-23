@@ -1,5 +1,7 @@
 """`oma bridge` with a real Serena: two folders, idle stop, killed sessions.
 
+Also the language servers OMA sets up: ty for Python.
+
 Runs the CLI from source with `bun` and needs `serena` on PATH. Skipped unless
 OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
 """
@@ -138,9 +140,9 @@ class Session:
         )
         return result["content"][0]["text"]
 
-    def references(self, name):
+    def references(self, name, path="src/main.ts"):
         return self.repl(
-            f"s.lsp.find_referencing_symbols({name!r}, relative_path='src/main.ts')"
+            f"s.lsp.find_referencing_symbols({name!r}, relative_path={path!r})"
         )
 
     def kill(self):
@@ -232,7 +234,9 @@ class BridgeLifecycleTests(unittest.TestCase):
         # Without them, what CI finds after the tests is something that stayed.
         self.addCleanup(lambda: kill_all(processes_below(self.root)))
 
-    def folder(self, name, language_server=5, serena=15):
+    def folder(
+        self, name, language_server=5, serena=15, servers=("typescript", "python_ty")
+    ):
         folder = self.root / name
         for directory in (".git", ".agents", ".serena", "src"):
             (folder / directory).mkdir(parents=True)
@@ -240,7 +244,7 @@ class BridgeLifecycleTests(unittest.TestCase):
             CONFIG.format(language_server=language_server, serena=serena)
         )
         (folder / ".serena/project.yml").write_text(
-            f"project_name: {name}\nlanguage_servers:\n- typescript\n- python\n"
+            "\n- ".join([f"project_name: {name}\nlanguage_servers:", *servers]) + "\n"
         )
         (folder / "tsconfig.json").write_text('{"include": ["src"]}')
         (folder / "src/main.ts").write_text(
@@ -268,7 +272,7 @@ class BridgeLifecycleTests(unittest.TestCase):
 
         self.assertIn("shared", first.references("only_one"))
         self.assertIn("typescript-language-server", names(tree_of(one)))
-        self.assertNotIn("pyright", names(tree_of(one)))
+        self.assertNotIn("ty==", names(tree_of(one)))
 
         self.assertIn("shared", second.references("only_two"))
         self.assertEqual(second.repl("s.lsp.find_symbol('only_one', relative_path='src')"), "[]")
@@ -313,6 +317,55 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assert_ends(serena, 60)
         self.assertIsNone(session.process.poll())
         self.assertIn("shared", session.references("only_idle"))
+
+    def write(self, folder, files):
+        for path, text in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_text(text)
+
+    def test_python_finds_uses_across_packages_through_the_venv(self):
+        folder = self.folder("python")
+        self.write(
+            folder,
+            {
+                "packages/core/src/core/__init__.py": "",
+                "packages/core/src/core/names.py": "def greet():\n    return 1\n",
+                "apps/api/main.py": "from core.names import greet\n\n\n"
+                "def start():\n    return greet()\n",
+            },
+        )
+        # As `uv sync` does it: the package is a path in the environment.
+        venv = [sys.executable, "-m", "venv", "--without-pip", str(folder / ".venv")]
+        subprocess.run(venv, check=True)
+        packages = next((folder / ".venv").rglob("site-packages"))
+        (packages / "core.pth").write_text(str(folder / "packages/core/src"))
+
+        session = self.session(folder)
+        uses = session.references("greet", "packages/core/src/core/names.py")
+        self.assertIn("start", uses)
+        self.assertIn("ty==", names(tree_of(folder)))
+        problems = "s.lsp.get_diagnostics_for_file('apps/api/main.py', min_severity=2)"
+        self.assertEqual(json.loads(session.repl(problems)), {})
+
+    @unittest.skipIf(os.name == "nt", "stands in for uvx with a shell script")
+    def test_pyright_answers_when_ty_cannot_be_had(self):
+        uvx = self.root / "bin/uvx-without-ty"
+        uvx.write_text(
+            '#!/bin/sh\ncase "$*" in *ty==*) exit 1 ;; esac\nexec uvx "$@"\n'
+        )
+        uvx.chmod(0o755)
+        self.env["UVX"] = str(uvx)
+        folder = self.folder("fallback", servers=["python_ty"])
+        self.write(
+            folder,
+            {
+                "use.py": "from tool import unused_language\n\n\n"
+                "def caller():\n    return unused_language()\n"
+            },
+        )
+        session = self.session(folder)
+        self.assertIn("caller", session.references("unused_language", "tool.py"))
+        self.assertIn("pyright", names(tree_of(folder)))
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")

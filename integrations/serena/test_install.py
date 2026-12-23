@@ -124,7 +124,7 @@ class InstallerTests(unittest.TestCase):
         self.assertIn(installer.BLOCK_START, self.init.read_text())
         source = self.package / "assets"
         source.mkdir()
-        for name in ("oma_dart.py", "oma_lifecycle.py"):
+        for name in installer.MODULES:
             (source / name).write_text((SOURCE / name).read_text())
         (source / "oma_symbol_cache.py").write_text(
             (SOURCE / "oma_symbol_cache.py").read_text() + "\n# changed\n"

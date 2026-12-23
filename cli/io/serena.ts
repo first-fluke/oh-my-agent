@@ -14,9 +14,11 @@ import {
   OMA_SERENA_TOOLS,
 } from "../vendors/serena.js";
 import {
+  alignLanguages,
   editYaml,
   excludeStateTools,
   mergeLanguages,
+  preferTy,
   type ReconcileLanguagesOptions,
   SERENA_STATE_TOOLS,
   useRepl,
@@ -182,7 +184,12 @@ export function reconcileSerenaProjectFiles(
     '$1"$2"',
   );
   const setupEdits = setup
-    ? [mergeLanguages(setup.languages, setup), excludeStateTools]
+    ? [
+        mergeLanguages(setup.languages, setup),
+        preferTy,
+        alignLanguages,
+        excludeStateTools,
+      ]
     : [];
   const updated = existing
     ? (editYaml(repaired, ...setupEdits, dartDefaults(cwd), useRepl) ??
@@ -395,7 +402,10 @@ export function ensureSerenaProjectConfig(
 
   mkdirSync(serenaDir, { recursive: true });
   const content = DEFAULT_PROJECT_YML(languages, projectName);
-  writeFileSync(projectYml, editYaml(content, dartDefaults(cwd)) ?? content);
+  writeFileSync(
+    projectYml,
+    editYaml(content, preferTy, dartDefaults(cwd)) ?? content,
+  );
 
   // Ensure .gitignore
   const gitignorePath = join(serenaDir, ".gitignore");

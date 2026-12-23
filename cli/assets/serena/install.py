@@ -27,7 +27,12 @@ LEGACY_LINES = frozenset(
         "_install_symbol_cache()",
     }
 )
-MODULES = ("oma_dart.py", "oma_symbol_cache.py", "oma_lifecycle.py")
+MODULES = (
+    "oma_dart.py",
+    "oma_symbol_cache.py",
+    "oma_lifecycle.py",
+    "oma_python.py",
+)
 # Written by the guarded block at import time; read back here for doctor/check.
 STATUS_FILE = "tools/oma_adapter_status.json"
 
@@ -90,6 +95,15 @@ except Exception as _oma_error:
     _oma_record_adapter("lifecycle", _oma_error)
 else:
     _oma_record_adapter("lifecycle", None)
+
+try:
+    from .oma_python import install_python as _oma_install_python
+
+    _oma_install_python()
+except Exception as _oma_error:
+    _oma_record_adapter("python", _oma_error)
+else:
+    _oma_record_adapter("python", None)
 '''
 
 BLOCK = f"{BLOCK_START}\n{BLOCK_BODY.strip()}\n{BLOCK_END}\n"
