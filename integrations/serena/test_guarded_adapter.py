@@ -33,6 +33,10 @@ class ToolMarkerSymbolicReadRenamed:
 """
 
 DART_SERVER = """
+INITIAL_DART_SDK_VERSION = DEFAULT_DART_SDK_VERSION = "3.7.1"
+DEFAULT_DART_SDK_SHA256_BY_PLATFORM = {}
+
+
 class DartLanguageServer:
     def __init__(self, config, repository_root_path, solidlsp_settings):
         pass
@@ -67,6 +71,10 @@ class DartLanguageServer:
 
     def is_ignored_path(self, relative_path):
         return False
+
+    @classmethod
+    def ls_resources_dir(cls, solidlsp_settings, mkdir=True):
+        raise NotImplementedError
 
     def request_completions(self, relative_file_path, line, column):
         return []

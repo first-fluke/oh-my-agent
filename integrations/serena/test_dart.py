@@ -13,9 +13,12 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 from unittest import mock
 
+from solidlsp.language_servers import dart_language_server
 from solidlsp.ls_exceptions import SolidLSPException
 from solidlsp.ls_process import LanguageServerInterface
+from solidlsp.ls_utils import FileUtils, PlatformId, PlatformUtils
 from solidlsp.lsp_protocol_handler.server import LSPError
+from solidlsp.settings import SolidLSPSettings
 
 
 def load(name):
@@ -703,6 +706,203 @@ class StartedOverTests(PackageCase):
         self.ls._oma_analysis.notify(True)
         waits = [*SEARCH, "hover", "didChange"]
         self.assertEqual(self.ask(*lost, None), [*waits, *SEARCH])
+
+
+class SdkTests(unittest.TestCase):
+    """Which SDK starts. Of Serena's own code only the download is replaced."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.downloads = []
+        self.online = True
+        self.replace(FileUtils, "download_and_extract_archive_verified", self.fetch)
+        self.install()
+
+    def replace(self, owner, name, value):
+        patch = mock.patch.object(owner, name, value)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def install(self, pinned="3.7.1", macos=""):
+        """The adapter on a class of its own; the real one stays as it is."""
+        upstream = dart_language_server.DartLanguageServer
+        self.server = type("DartLanguageServer", (upstream,), {})
+        self.replace(adapter, "DartLanguageServer", self.server)
+        self.replace(adapter, "_installed", False)
+        self.replace(adapter.platform, "mac_ver", lambda: (macos, ("", "", ""), ""))
+        hashes = dart_language_server.INITIAL_DART_SDK_SHA256_BY_PLATFORM
+        for name, value in [("VERSION", pinned), ("SHA256_BY_PLATFORM", hashes)]:
+            self.replace(dart_language_server, f"DEFAULT_DART_SDK_{name}", value)
+        adapter.install_dart_adapter()
+
+    def settings(self, home="home", **dart):
+        return SolidLSPSettings(str(self.root / home), "", {"dart": dart})
+
+    def home(self):
+        return Path(self.server.ls_resources_dir(self.settings()))
+
+    @property
+    def default(self):
+        return self.home() / f"dart-sdk-{adapter.DART_VERSION}"
+
+    def fetch(self, url, target, kind, expected_sha256, allowed_hosts):
+        self.downloads.append((url.split("/release/")[1], expected_sha256))
+        if not self.online:
+            raise SolidLSPException("Error extracting archive.")
+        self.unpack(Path(target), url.split("/release/")[1].split("/")[0])
+
+    def unpack(self, folder, version):
+        (folder / "dart-sdk/bin").mkdir(parents=True)
+        for name in ("dart", "dart.exe"):
+            (folder / "dart-sdk/bin" / name).touch()
+        (folder / "dart-sdk/version").write_text(f"{version}\n")
+
+    def start(self, **dart):
+        """The version that starts, once every download has ended."""
+        command = self.server._setup_runtime_dependencies(self.settings(**dart))
+        self.with_option = adapter.DART_OPTION in command
+        for thread in threading.enumerate():
+            if thread.name == "oma-dart-sdk":
+                thread.join(30)
+        program = Path(command[0] if isinstance(command, list) else command.split()[0])
+        return (program.parents[1] / "version").read_text().strip()
+
+    def test_the_default_has_a_hash_for_every_platform_of_serena(self):
+        archives = {
+            "linux-x64": "linux-x64",
+            "win-x64": "windows-x64",
+            "win-arm64": "windows-arm64",
+            "osx-x64": "macos-x64",
+            "osx-arm64": "macos-arm64",
+        }
+        serena = dart_language_server.INITIAL_DART_SDK_SHA256_BY_PLATFORM
+        self.assertEqual(serena.keys(), archives.keys())
+        for name, archive in archives.items():
+            with self.subTest(platform=name):
+                here = mock.Mock(return_value=PlatformId(name))
+                self.replace(PlatformUtils, "get_platform_id", here)
+                self.server._setup_runtime_dependencies(self.settings(name))
+                url, sha256 = self.downloads.pop()
+                version = adapter.DART_VERSION
+                self.assertEqual(url, f"{version}/sdk/dartsdk-{archive}-release.zip")
+                self.assertEqual(sha256, adapter.DART_SHA256[name])
+                self.assertRegex(sha256, "^[0-9a-f]{64}$")
+
+    def test_a_newer_pin_of_serena_and_an_old_macos_keep_their_version(self):
+        for pinned, macos, version in [
+            ("3.7.1", "14.0", adapter.DART_VERSION),
+            ("3.7.1", "13.7.8", "3.7.1"),
+            ("99.0.0", "27.3", "99.0.0"),
+        ]:
+            with self.subTest(pinned=pinned, macos=macos):
+                self.install(pinned, macos)
+                shutil.rmtree(self.home())
+                self.assertEqual(self.start(), version)
+
+    def test_what_the_user_has_set_comes_first(self):
+        self.unpack(self.home(), "3.7.1")
+        self.unpack(self.root, "3.9.0")
+        name = "dart.exe" if os.name == "nt" else "dart"
+        program = self.root / "dart-sdk/bin" / name
+        program.chmod(0o755)
+        self.assertEqual(self.start(dart_executable=str(program)), "3.9.0")
+        self.assertEqual(self.downloads, [])
+        self.assertEqual(self.start(dart_sdk_version="3.7.1"), "3.7.1")
+        self.assertEqual(self.downloads, [])
+        self.assertEqual(self.start(dart_sdk_version="3.13.4"), "3.13.4")
+        self.assertEqual(len(self.downloads), 1)
+        self.online = False
+        # No other version takes the place of this one.
+        with self.assertRaisesRegex(SolidLSPException, "Error extracting"):
+            self.start(dart_sdk_version="3.12.0")
+
+    def test_an_sdk_that_is_there_starts_until_the_default_is_downloaded(self):
+        self.unpack(self.home(), "3.7.1")
+        self.unpack(self.home() / "dart-sdk-3.10.0", "3.10.0")
+        self.online = False
+        for attempt in (1, 2):
+            with self.assertLogs(adapter.log, "WARNING") as logged:
+                self.assertEqual(self.start(), "3.10.0")
+            self.assertIn("is still missing", logged.output[0])
+            self.assertEqual(len(self.downloads), attempt)
+            self.assertFalse((self.default / "dart-sdk").exists())
+        self.online = True
+        self.assertEqual(self.start(), "3.10.0")
+        self.assertEqual(self.start(), adapter.DART_VERSION)
+        self.assertEqual(len(self.downloads), 3)
+        self.online = False
+        self.assertEqual(self.start(), adapter.DART_VERSION)
+        self.assertEqual(len(self.downloads), 3)
+
+    def test_our_version_in_another_folder_is_enough_without_a_network(self):
+        self.unpack(self.home() / "dart-sdk-latest", adapter.DART_VERSION)
+        self.online = False
+        with self.assertLogs(adapter.log, "WARNING"):
+            self.assertEqual(self.start(), adapter.DART_VERSION)
+
+    def test_only_our_version_gets_the_option(self):
+        self.unpack(self.home(), "3.7.1")
+        for version, with_option, dart in [
+            ("3.7.1", False, {}),  # until our version is there
+            (adapter.DART_VERSION, True, {}),
+            ("3.13.4", False, {"dart_sdk_version": "3.13.4"}),
+            (adapter.DART_VERSION, True, {"dart_sdk_version": adapter.DART_VERSION}),
+        ]:
+            with self.subTest(version=version, dart=dart):
+                self.assertEqual(self.start(**dart), version)
+                self.assertEqual(self.with_option, with_option)
+
+    def test_the_first_start_ever_needs_the_download(self):
+        unpack = self.unpack
+
+        def fill_the_disk(*args):
+            unpack(*args)
+            raise SolidLSPException("Error extracting archive.")
+
+        self.unpack = fill_the_disk
+        for self.online in (False, True):
+            with self.assertRaisesRegex(SolidLSPException, "Error extracting"):
+                self.start()
+            self.assertFalse((self.default / "dart-sdk").exists())
+        self.unpack = unpack
+        self.assertEqual(self.start(), adapter.DART_VERSION)
+
+    def test_an_sdk_that_was_cut_off_is_downloaded_again(self):
+        half = self.default / "dart-sdk/bin/half"
+        for settings in ({}, {"dart_sdk_version": adapter.DART_VERSION}):
+            with self.subTest(settings=settings):
+                shutil.rmtree(self.default, ignore_errors=True)
+                self.unpack(self.default, adapter.DART_VERSION)
+                (self.default / adapter.UNFINISHED).touch()
+                half.touch()
+                self.downloads.clear()
+                self.assertEqual(self.start(**settings), adapter.DART_VERSION)
+                self.assertEqual(len(self.downloads), 1)
+                self.assertFalse(half.exists())
+
+    def test_one_download_is_enough_for_all_that_start_at_once(self):
+        unpack, started = self.unpack, threading.Barrier(4)
+
+        def slowly(*args):
+            threading.Event().wait(0.2)
+            unpack(*args)
+
+        self.unpack = slowly
+        found = []
+
+        def start():
+            started.wait()
+            found.append(self.start())
+
+        starts = [threading.Thread(target=start) for _ in range(4)]
+        for thread in starts:
+            thread.start()
+        for thread in starts:
+            thread.join(30)
+        self.assertEqual(found, [adapter.DART_VERSION] * 4)
+        self.assertEqual(len(self.downloads), 1)
 
 
 if __name__ == "__main__":

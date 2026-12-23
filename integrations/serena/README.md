@@ -149,7 +149,7 @@ answers with too little. So:
   knows and finds only the uses in those that it has read again, at first none. A
   question about uses then waits until Dart has read all of them.
 - Dart 3.7.0 to 3.7.2 answer nothing any more after a question that they forgot;
-  3.7.1 is the one that Serena downloads. A server that has nothing to do and yet
+  3.7.1 is the default of Serena 2.1.0. A server that has nothing to do and yet
   does not answer about a file of OMA's own is stopped. The tool fails after about
   10 seconds, and the next question starts a new server.
 
@@ -229,6 +229,46 @@ ls_specific_settings:
       onlyAnalyzeProjectsWithOpenFiles: true
 ```
 
+The first of these says which Dart runs:
+
+1. `dart_executable`: an absolute path, or `mise` for the project's Flutter and,
+   without one, for its Dart.
+2. `dart_sdk_version`: Serena downloads this one. OMA writes the version of a
+   stable `dart` on `PATH` when the project names none.
+3. The default, Dart 3.13.7, or a newer one that a later Serena pins. It needs
+   macOS 14; an older macOS stays with 3.7.1, the default of Serena 2.1.0.
+
+An entry `dart` in `.serena/project.yml` replaces the one in Serena's own
+configuration as a whole.
+
+The default is downloaded once, about 220 MB, and checked against the hash that
+OMA brings for each platform. Nobody who has an SDK from Serena waits for that:
+the newest one starts at once, also without a network, and the default is there
+for the next start of the server.
+
+OMA starts this version with `--no-with-fine-dependencies`. Since 3.11 Dart notes
+what each file needs of the others, to analyze less after an edit. For the
+questions of Serena that takes more time and memory than it saves. Dart does not
+list the option in its help, so no other version gets it.
+
+The default is not Dart 3.14, because that one needs much more memory, also with
+this option. This is what Dart took after 200 questions about uses in a Flutter
+app, localsend 1.15.4:
+
+| | 3.7.1 | 3.13.7 | 3.14.5 |
+|---|---|---|---|
+| Linux | 1800 MB | 1800 MB | 3000 MB |
+| Windows | 1600 MB | 1600 MB | 2500 MB |
+
+Measure this again with a newer version before it becomes the default.
+
+Since 3.12 Dart no longer counts a plain argument as a use of an optional
+parameter; for a required one it never did. In the package image 4.5.4 that takes
+six places from the uses of `PvrColorRgba.a`: lines 139, 149, 175 and 185 of
+`pvr_packet.dart` and lines 262 and 326 of `pvr_encoder.dart`. All six call
+`PvrColorRgba([this.r = 0, this.g = 0, this.b = 0, this.a = 0])`, and a question
+about this constructor still finds them.
+
 Optional `--dart-sdk /absolute/path/to/dart` asserts that Serena uses that SDK.
 The response also validates the active repository and package scope.
 
@@ -277,5 +317,5 @@ changes, lazy start, idle stop, killed sessions, Python uses across packages and
 nested worktrees on Linux, macOS and Windows, places outside the project for
 TypeScript and Python on the same three and for Dart on Linux, the fallback to
 Pyright on Linux and macOS, Dart answers after a start and across packages on Linux,
-separate folders, active stale-runtime checks, busy-server reuse, and safe
-stale-server replacement.
+a start with an older Dart SDK on Linux and Windows, separate folders, active
+stale-runtime checks, busy-server reuse, and safe stale-server replacement.

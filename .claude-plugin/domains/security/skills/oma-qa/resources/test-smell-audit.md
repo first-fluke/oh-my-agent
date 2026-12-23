@@ -314,11 +314,12 @@ With Serena:
 - Serena 2.x with the REPL tool (`serena_repl`); verified against 2.1.0 with the
   TypeScript and Python language servers and the Dart analysis server.
 - Dart: Serena runs `dart language-server` from a Dart SDK it downloads itself
-  (3.7.1 unless `ls_specific_settings.dart.dart_sdk_version` in
-  `serena_config.yml` names another; verified with 3.7.1 and 3.13.4), so no system
-  Dart is needed for the server. The project must list `dart` under `languages` in
-  `.serena/project.yml`. A Serena session whose project does not have Dart active
-  cannot answer: report the Dart audit as not run.
+  (3.13.7 under OMA, 3.7.1 otherwise, unless
+  `ls_specific_settings.dart.dart_sdk_version` in `.serena/project.yml` or
+  `serena_config.yml` names another; verified with 3.7.1, 3.13.4 and 3.13.7), so no
+  system Dart is needed for the server. The project must list `dart` under
+  `languages` in `.serena/project.yml`. A Serena session whose project does not have
+  Dart active cannot answer: report the Dart audit as not run.
 - Facades used: `s.fs.read_file`, `s.fs.find_file`, `s.lsp.find_declaration`,
   `s.lsp.find_referencing_symbols`, `s.lsp.find_symbol`, and
   `s.shell.execute_shell_command` for `git` in changed-files mode only. When the
