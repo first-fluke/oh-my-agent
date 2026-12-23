@@ -65,7 +65,7 @@ bun /path/to/oh-my-agent/cli/cli.ts serena setup
 ```
 
 That compatibility launcher remains tied to this source checkout until setup is
-run through an installed release. Packaging includes the six Python
+run through an installed release. Packaging includes the seven Python
 assets.
 
 ## Python symbol cache memory
@@ -138,6 +138,14 @@ Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
 - An empty report from ty means that the file has no problems. Upstream waits
   2.5 seconds for another one, longer than the diagnostic hook does.
 
+## Worktrees inside the checkout
+
+`oma_worktrees.py` leaves a folder of `git worktree list` out of the project
+around it when it has its own `.serena/project.yml`. It reads Git's files, so
+nothing is written to `project.yml`, and new worktrees count at once. A worktree
+without that file stays in, because its sessions use the Serena of the checkout
+around it.
+
 ## Project SDK
 
 Enable `dart` in `.serena/project.yml`'s `language_servers`. Existing runtime
@@ -199,7 +207,8 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
-changes, lazy start, idle stop, killed sessions, Python uses across packages on Linux, macOS and Windows, the fallback to Pyright on Linux and
+changes, lazy start, idle stop, killed sessions, Python uses across packages and
+nested worktrees on Linux, macOS and Windows, the fallback to Pyright on Linux and
 macOS,
 separate folders, active stale-runtime checks, busy-server reuse, and safe stale-server
 replacement.

@@ -185,7 +185,7 @@ class GuardedAdapterTests(unittest.TestCase):
         # The stub package has nothing the other parts import, so they are off too.
         self.assertEqual(
             [entry["part"] for entry in result["disabled"]],
-            ["dart", "lifecycle", "python"],
+            ["dart", "lifecycle", "python", "worktrees"],
         )
         self.assertIn("OMA dart adapter disabled:", result["degraded"])
         self.assertIn("ToolMarkerSymbolicRead", result["degraded"])

@@ -1,4 +1,4 @@
-import { type Dirent, existsSync, readdirSync } from "node:fs";
+import { type Dirent, existsSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join } from "node:path";
 
 /**
@@ -136,6 +136,21 @@ export function detectableLanguages(): Set<string> {
 }
 
 /**
+ * True for a linked Git worktree: a second copy of a repository, which would
+ * use up the scan limit. A submodule has a `.git` file too, but is a part.
+ */
+function isLinkedWorktree(dir: string, entries: Dirent[]): boolean {
+  if (!entries.some((entry) => entry.name === ".git" && entry.isFile()))
+    return false;
+  try {
+    const link = readFileSync(join(dir, ".git"), "utf-8").trim();
+    return /[\\/]worktrees[\\/][^\\/]+$/.test(link);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Scan `cwd` and return the Serena language server ids the project's own files
  * justify, sorted for deterministic output.
  *
@@ -159,6 +174,7 @@ export function detectProjectLanguages(cwd: string): string[] {
     } catch {
       return; // unreadable directory (permissions, broken symlink) — skip
     }
+    if (depth > 0 && isLinkedWorktree(dir, entries)) return;
 
     for (const entry of entries) {
       if (scanned >= MAX_FILES_SCANNED) return;

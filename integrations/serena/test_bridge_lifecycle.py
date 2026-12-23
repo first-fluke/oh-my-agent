@@ -1,6 +1,6 @@
 """`oma bridge` with a real Serena: two folders, idle stop, killed sessions.
 
-Also the language servers OMA sets up: ty for Python.
+Also the language servers OMA sets up: ty for Python, nested worktrees.
 
 Runs the CLI from source with `bun` and needs `serena` on PATH. Skipped unless
 OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
@@ -366,6 +366,31 @@ class BridgeLifecycleTests(unittest.TestCase):
         session = self.session(folder)
         self.assertIn("caller", session.references("unused_language", "tool.py"))
         self.assertIn("pyright", names(tree_of(folder)))
+
+    def test_a_worktree_in_the_checkout_is_a_project_of_its_own(self):
+        main = self.folder("main")
+        (main / ".git").rmdir()
+
+        def git(*arguments):
+            identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+            command = ["git", *identity, *arguments]
+            subprocess.run(command, cwd=main, env=self.env, check=True)
+
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-q", "-m", "first")
+        git("worktree", "add", "-q", "--detach", "trees/early")
+        session = self.session(main)
+        for added in (None, "trees/later"):
+            if added:
+                git("worktree", "add", "-q", "--detach", added)
+            found = session.repl("s.lsp.find_symbol('only_main')")
+            self.assertIn("only_main", found)
+            self.assertNotIn("trees", found)
+
+        early = main / "trees/early"
+        self.assertIn("shared", self.session(early).references("only_main"))
+        self.assertTrue(serena_of(early))
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")

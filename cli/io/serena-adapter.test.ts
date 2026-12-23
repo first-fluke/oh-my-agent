@@ -77,6 +77,7 @@ it("ships the installer, checker and adapter with the npm CLI", () => {
     "oma_symbol_cache.py",
     "oma_lifecycle.py",
     "oma_python.py",
+    "oma_worktrees.py",
     "dart_check.py",
   ])
     expect(readFileSync(join(SERENA_ASSETS, file), "utf8")).not.toBe("");
