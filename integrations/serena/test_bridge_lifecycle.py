@@ -136,6 +136,8 @@ class Session:
 def serena_of(folder):
     """The daemon's processes; on Windows a launcher chain and the interpreter."""
     found = []
+    # psutil keeps the entry of an ended process whose id Windows reuses.
+    psutil.process_iter.cache_clear()
     for process in psutil.process_iter(["cmdline"]):
         arguments = process.info["cmdline"] or []
         if "start-mcp-server" in arguments and str(folder) in arguments:
