@@ -45,7 +45,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from harness.drivers.base import executable  # noqa: E402
-from harness.drivers.claude_code import clean_env, parse_stream  # noqa: E402
+from harness.drivers.claude_code import parse_stream  # noqa: E402
 from studylib.common import (  # noqa: E402
     STUDY_ROOT, git, read_json, rel, remove_tree, run, write_json, write_text,
 )
@@ -120,6 +120,15 @@ def build_prompt(task_id: str) -> str:
 def paths(task_id: str) -> dict:
     root = STAGE / task_id
     return {"root": root, "repo": root / "repo", "venv": root / "venv"}
+
+
+# Session markers of a parent Claude Code process; CLAUDE_CONFIG_DIR (the login) is kept.
+NESTED_ENV = ("CLAUDECODE", "CLAUDE_PID", "CLAUDE_EFFORT", "CLAUDE_AGENT_SDK_VERSION")
+
+
+def clean_env(env: dict) -> dict:
+    return {k: v for k, v in env.items()
+            if k not in NESTED_ENV and not k.startswith("CLAUDE_CODE_") and k != "ANTHROPIC_API_KEY"}
 
 
 def task_env(task_id: str) -> dict:

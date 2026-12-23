@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -73,6 +74,23 @@ def write_artifact(path: Path, text: str, form: dict) -> None:
     mark = next(m for m, encoding in BYTE_ORDER_MARKS if encoding == form["encoding"]) if form["byte_order_mark"] else b""
     text = text.replace("\n", "\r\n") if form["crlf"] else text
     Path(path).write_bytes(mark + text.encode(form["encoding"], "surrogateescape" if form["encoding"] == "utf-8" else "replace"))
+
+
+CREDENTIAL = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
+REMOVED = "[credential removed]"
+
+
+def redact(data: bytes) -> bytes:
+    """`data` without the values of environment variables that look like credentials.
+
+    An agent can print its environment, and on Windows a redirection stores the output as UTF-16, so both forms of
+    a value are replaced (DESIGN.md Amendments 12 and 13).
+    """
+    for name, value in os.environ.items():
+        if CREDENTIAL.search(name) and len(value) >= 8:
+            for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
+                data = data.replace(value.encode(encoding), REMOVED.encode(encoding))
+    return data
 
 
 def rel(path: str) -> str:
@@ -187,20 +205,40 @@ def project_files(root: Path) -> list[str]:
 def tree_patch(root: Path, base: str, dest: Path) -> str | None:
     """Write the working tree as a binary patch against `base`: tracked and untracked files, without ignored ones.
 
-    It uses an index of its own, so neither the index nor any file of the project changes. Returns what Git said
-    about files that it could not read, or None if the patch is complete.
+    It uses an index of its own, so neither the index nor any file of the project changes. Credentials are removed
+    from the files before the patch is made, because a binary patch would hide them from any later search. Returns
+    what Git said about files that it could not read, or None if the patch is complete.
     """
     dest.parent.mkdir(parents=True, exist_ok=True)
     index = Path(root) / ".git" / "study-index"
     env = dict(os.environ, GIT_INDEX_FILE=str(index))
     unread = None
-    for args in (["read-tree", base], ["add", "-A", "--ignore-errors"],
-                 ["diff", "--cached", "--binary", "--no-color", "--no-ext-diff", f"--output={dest}", base]):
+
+    def index_git(*args) -> str:
+        nonlocal unread
         outcome = run(["git", *args], root, env=env)
         if outcome["exit"] != 0 and args[0] == "add":
             unread = outcome["stderr"].strip()
         elif outcome["exit"] != 0:
             raise RuntimeError(f"git {args[0]} failed in {root}: {outcome['stderr']}")
+        return outcome["stdout"]
+
+    index_git("read-tree", base)
+    index_git("add", "-A", "--ignore-errors")
+    for name in index_git("diff", "--cached", "--name-only", "-z", "--diff-filter=d", base).split("\0"):
+        file = Path(root) / name
+        if not name or file.is_symlink() or not file.is_file():
+            continue
+        data = file.read_bytes()
+        cleaned = redact(data)
+        if cleaned != data:
+            copy = dest.with_name(f"{dest.name}.cleaned")
+            copy.write_bytes(cleaned)
+            blob = index_git("hash-object", "-w", "--no-filters", "--", str(copy)).strip()
+            copy.unlink()
+            mode = index_git("--literal-pathspecs", "ls-files", "--stage", "--", name).split()[0]
+            index_git("update-index", "--cacheinfo", f"{mode},{blob},{name}")
+    index_git("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", f"--output={dest}", base)
     index.unlink()
     return unread
 
@@ -221,13 +259,34 @@ def _onerror(func, path, _exc):
     if os.name == "nt" and os.path.isabs(path):
         # Without this prefix Windows takes a file named `nul` for the device. `2>nul` in Git Bash creates such a file.
         path = "\\\\?\\" + str(path)
-    os.chmod(path, stat.S_IWRITE)
+    os.chmod(path, stat.S_IRWXU)
     func(path)
 
 
 def remove_tree(path: Path) -> None:
     if Path(path).exists():
         shutil.rmtree(path, onerror=_onerror)
+
+
+def discard(path: Path) -> list[str]:
+    """Delete a file or directory as far as possible. Returns what is left, for example a file that a process still holds."""
+    left = []
+
+    def onerror(func, name, exc):
+        try:
+            _onerror(func, name, exc)
+        except OSError:
+            left.append(str(name))
+
+    path = Path(path)
+    if path.is_dir():
+        shutil.rmtree(path, onerror=onerror)
+    elif path.exists():
+        try:
+            path.unlink()
+        except OSError as error:
+            onerror(os.unlink, path, error)
+    return left
 
 
 def copy_tree(src: Path, dst: Path, include_git=False) -> None:
@@ -251,6 +310,24 @@ def oma_env(state_home: Path, extra=None) -> dict:
         del env[key]
     env.update(extra or {})
     return env
+
+
+# What an agent sees of the machine and of the harness, by name (DESIGN.md Amendment 13). It is an allowlist:
+# whatever else the machine has in its environment, for example other tokens, never reaches an agent.
+MACHINE_VARIABLES = frozenset("""
+    PATH PATHEXT HOME USER LOGNAME SHELL LANG LC_ALL LC_CTYPE TZ TERM TMPDIR TEMP TMP LD_LIBRARY_PATH
+    SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC OS USERPROFILE USERNAME HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA PROGRAMDATA
+    PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432
+    ALLUSERSPROFILE PUBLIC PSMODULEPATH NUMBER_OF_PROCESSORS PROCESSOR_ARCHITECTURE""".split())
+HARNESS_VARIABLES = frozenset("""
+    OMA_STATE_HOME OMA_PROFILE OMA_NO_AGENTMEMORY OMA_SKIP_VERSION_CHECK NO_COLOR STUDY_OMA STUDY_SHIM_CTX
+    VIRTUAL_ENV PYTHONUTF8 PYTHONIOENCODING""".split())
+
+
+def agent_env(env: dict, task: dict) -> dict:
+    """The part of `env` that an agent gets. `task` is the task's own environment, for example its cutoff date."""
+    allowed = MACHINE_VARIABLES | HARNESS_VARIABLES | {name.upper() for name in task}
+    return {name: value for name, value in env.items() if name.upper() in allowed}
 
 
 def last_json(text: str):
