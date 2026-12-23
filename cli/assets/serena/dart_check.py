@@ -179,6 +179,10 @@ def main():
     parser.add_argument("--timeout", type=int, default=60)
     parser.add_argument("--staged", action="store_true")
     args = parser.parse_args()
+    # A hook reads this output through a pipe, where Windows would use its ANSI
+    # code page and fail on a path that the page cannot express.
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
     if not 1 <= args.timeout <= 120:
         parser.error("--timeout must be between 1 and 120")
     try:
