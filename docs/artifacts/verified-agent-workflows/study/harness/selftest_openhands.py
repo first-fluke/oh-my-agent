@@ -11,9 +11,9 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
 - The agent looks at its diff after the last verification, as GPT-6 Luna did in the first smoke test (Amendment 16). On
   Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
 - Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
-- On Windows the agent's shell is Windows PowerShell with only its own modules, much as on mini-win. CI also has PowerShell 7,
-  which OpenHands would prefer, and many other modules, for example for Azure. With those, Windows PowerShell did not start
-  in a new home directory within the five seconds that OpenHands gives it.
+- On Windows the agent's shell is PowerShell 7 here, which OpenHands prefers. mini-win has only Windows PowerShell, and that
+  one wrote its cache into the project. OpenHands gives a shell five seconds to start and did not accept it in CI. So the
+  test asks Windows PowerShell itself where it puts its cache, and prints how long the answer took.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -243,6 +243,18 @@ def changed(ours: dict, default: dict) -> dict:
                    if ours[part].get(name) != default[part].get(name)} for part in ours}
 
 
+def windows_powershell(out: Path, users: dict, expect) -> None:
+    """Where Windows PowerShell puts its cache, asked without OpenHands. `users` is the environment of this machine's user."""
+    (out / "bare").mkdir()
+    for home, variables, folder in (("the user's home", {}, users["LOCALAPPDATA"]),
+                                    ("a home as the driver makes it", own_home(out / "own"), str(out / "own/AppData/Local")),
+                                    ("an empty home, where it has none and takes the project", {"USERPROFILE": str(out / "bare")}, "")):
+        started = time.perf_counter()
+        answer = run(["powershell.exe", "-Command", f"Write-Host ('[' + {CACHE} + ']')"], out, env={**users, **variables})
+        print(f"Windows PowerShell answered after {time.perf_counter() - started:.1f} s")
+        expect(f"the folder for the cache of Windows PowerShell in {home}", answer["stdout"].strip(), f"[{folder}]")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -253,10 +265,8 @@ def main() -> int:
     endpoint, machine, page, failed, said = Endpoint(), out / "machine", out / "documentation.md", [], []
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
+    users = dict(os.environ)
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
-    if os.name == "nt":  # which PowerShell the agent gets, and with which modules (see above)
-        os.environ["PATH"] = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if not Path(p, "pwsh.exe").exists())
-        os.environ["PSModulePath"] = str(Path(os.environ["SYSTEMROOT"], "System32/WindowsPowerShell/v1.0/Modules"))
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
@@ -273,6 +283,8 @@ def main() -> int:
             endpoint.steps = work_steps(ctx)
             return super().run(ctx)
 
+    if os.name == "nt":
+        windows_powershell(out, users, expect)
     study = Fixture(out / "study")
     runner = Study(study.evidence, out / "w", load=lambda task, session: {**study.spec, "session": session}, heldout=study.heldout,
                    driver=lambda runtime: Scripted(**pins, timeout=600), log=log)
@@ -305,11 +317,6 @@ def main() -> int:
     expect("the home directory there, without the planted variable", commands[4][2], f"{home} []")
     expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[0][2].splitlines()],
            [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
-    if os.name == "nt":
-        bare = {**os.environ, "USERPROFILE": str(out / "bare")}
-        (out / "bare").mkdir()
-        expect("without the driver's folders PowerShell has none for its cache, so it takes the project",
-               run(["powershell.exe", "-NoProfile", "-Command", CACHE], out, env=bare)["stdout"].strip(), "")
     expect("copies of the project's files in the temp folder of the machine",
            [str(path) for path in (machine / "tmp").rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
     expect("the files in the archived patch", re.findall(rb"(?m)^diff --git a/(\S+)", patch), [b"lib/limit.js"])
