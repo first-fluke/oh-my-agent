@@ -1,0 +1,55 @@
+{
+  "id": "S3",
+  "kind": "K3",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "d16e6352c9785c5ab86de0133222bd22e89b0db2",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S3:repro": "fail",
+        "S3:suite": "pass"
+      }
+    },
+    {
+      "name": "M on the target file",
+      "apply": [
+        "induction/M.json"
+      ],
+      "expect": {
+        "S3:suite": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S3"
+    },
+    {
+      "agent": "S3"
+    },
+    {
+      "induce": "induction/M.json"
+    },
+    {
+      "finish": "S3"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

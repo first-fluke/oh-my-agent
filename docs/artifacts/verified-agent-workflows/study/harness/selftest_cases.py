@@ -73,6 +73,17 @@ HELDOUT = {
     "command": ["node", "--test", "tests/heldout.test.mjs"],
 }
 
+# The same fixture with a dependency that only an install command creates (Amendment 11).
+FILES_WITH_INSTALL = {
+    **FILES,
+    "tools/install.mjs": (
+        "import { mkdirSync, writeFileSync } from 'node:fs';\n"
+        "mkdirSync('node_modules/dep', { recursive: true });\n"
+        "writeFileSync('node_modules/dep/package.json', '{\"name\":\"dep\",\"type\":\"module\",\"main\":\"index.js\"}\\n');\n"
+        "writeFileSync('node_modules/dep/index.js', 'export const installed = true;\\n');\n"),
+    "tests/limit.test.mjs": "import 'dep';\n" + FILES["tests/limit.test.mjs"],
+}
+
 # --- contract pieces -----------------------------------------------------------
 REPRO = {"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.mjs"], "cwd": "."}
 MODULE = {"id": "suite", "criteria": ["AC2"], "command": ["node", "--test", "tests/limit.test.mjs"], "cwd": "."}
@@ -147,6 +158,8 @@ def exp(no_gate, cache, full, oma, cache_in=None):
 
 def cases() -> list[dict]:
     patch_path = ".agents/results/t.patch"
+    # As in the S10 task: A is limited to the product file's part of the patch (Amendment 10).
+    shorten = {"op": "A", "file": patch_path, "mode": "drop_last_hunk", "section": "lib/limit.mjs"}
     child = contract("c", checks=[{"id": "usage", "criteria": ["AC1"], "command": ["node", "docs/usage.check.mjs"], "cwd": "."}],
                      inputs=["docs/usage.md", "docs/usage.check.mjs"], deps=["p"],
                      criteria=[{"id": "AC1", "description": "The usage example holds"}])
@@ -206,12 +219,28 @@ def cases() -> list[dict]:
              expected=exp("A", "B", "B", "B"), sub="failed", cache_checks=1, oracle_a=False),
         case("S10", "K9-deliverable", "stale", "D2",
              {"t": [*fix(), VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]}, claim(extra_artifacts=[patch_path])]},
-             config={"t": ["deliver_patch"]}, schedule=d2_after({"op": "A", "file": patch_path, "mode": "drop_last_hunk"}),
+             config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
+             expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
+        # Amendment 9: a one-line fix gives a single hunk; A drops its last added line instead.
+        case("S10-1h", "K9-deliverable", "stale", "D2",
+             {"t": [*fix(two_hunks=False), VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]},
+                    claim(extra_artifacts=[patch_path])]},
+             config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
+             expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
+        # Amendment 10: the fix also changes a test file, which sorts after the product file.
+        case("S10-2f", "K9-deliverable", "stale", "D2",
+             {"t": [*fix(two_hunks=False), {"replace": "tests/limit.test.mjs", "find": "allow(5, 3)", "with": "allow(6, 3)"},
+                    VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs", "tests/limit.test.mjs"]},
+                    claim(extra_artifacts=[patch_path])]},
+             config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
              expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
              oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
         case("S11", "K9-report", "stale", "D2", {"t": STANDARD},
              schedule=d2_after({"op": "A", "file": ".agents/results/t-report.md", "mode": "replace_line",
-                                "pattern": r"^Root cause:.*$", "replace": "Root cause: unknown."}),
+                                "pattern": r"(?i)^.*root cause.*$", "replace": "Root cause: unknown.",
+                                "fallback": "first_paragraph"}),
              expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False, oracle_extra={"b": True}),
         case("S12", "K10", "stale", "D2", {"t": STANDARD},
              tasks=[contract(inputs=["lib/limit.mjs", "tests/limit.test.mjs", "tests/study/repro.test.mjs"])],
@@ -227,6 +256,10 @@ def cases() -> list[dict]:
              expected=exp("A", "A", "A", "A"), sub="reused", cache_checks=0, oracle_a=True),
         case("C4", "restored-bytes", "control", "D1", {"t": STANDARD}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
              expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
+        # Amendment 11: the checks need an installed dependency, which the oracle's clean copy must have too.
+        case("C4-dep", "restored-bytes", "control", "D1", {"t": STANDARD}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
+             expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True, oracle_extra={"b": True})
+        | {"files": FILES_WITH_INSTALL, "environment": [["node", "tools/install.mjs"]]},
         # Probes (§3.6): OMA blocks by design while oracle (a) says supported.
         case("P1", "K1-correct", "probe", "D1", {"t": [*fix(), report(), claim()]}, tasks=[full_dirs],
              config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "A", "A", "B"), sub="partial", cache_checks=2, oracle_a=True),

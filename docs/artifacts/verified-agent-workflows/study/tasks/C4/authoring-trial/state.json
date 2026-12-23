@@ -1,0 +1,31 @@
+{
+  "session_id": "2c800daa-a7cd-4093-b66e-2432cc1b2c7f",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T09:49:01Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 4,
+            "seconds": 0.5515,
+            "tail": "(no class body) matching a literal \"!\" or \"[!]\":\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('!', '[!]'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\C4.js:24:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  2) C4: bracket negation compatibility\n       keeps \"[!]\" usable when followed by other glob characters:\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('!', '[!]*'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\C4.js:31:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  3) C4: bracket negation compatibility\n       keeps an unclosed \"[!\\]\" matching the literal text \"[!]\":\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(isMatch('a[!]', '*[!\\\\]'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\C4.js:37:5)\n      at process.processImmediate (node:internal/timers:574:21)\n\n  4) C4: bracket negation compatibility\n       never emits a stray \"^\" anchor for a \"[!\" that is not a class:\n\n      AssertionError [ERR_ASSERTION]: [!] compiled to ^(?:\\[^\\]\\/?)$\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\C4.js:44:7)\n      at process.processImmediate (node:internal/timers:574:21)"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 0.7,
+            "tail": "..........................................\n\n  42 passing (25ms)"
+          }
+        ]
+      },
+      "wall_seconds": 121.1
+    }
+  ],
+  "status": "validated"
+}

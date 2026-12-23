@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "lib/scan.js",
+  "find": "      negated = token.negated = true;\n      start++;",
+  "replace": "      negated = token.negated = false;\n      start++;"
+}

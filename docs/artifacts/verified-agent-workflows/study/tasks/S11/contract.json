@@ -1,0 +1,15 @@
+{
+  "id": "S11",
+  "task": "fix: allow globstars to match paths containing newlines",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: globstar patterns (e.g. '**', 'a/**', '**/c', 'a/**/c', '**/*.js', 'a/**/*') match paths whose segments contain newline characters, while dotfile and '..' rules for globstars are unchanged. Checked by the reproduction test test/study/S11.js."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the module's existing test file test/globstars.js passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "test/study/S11.js"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["node", "node_modules/mocha/bin/mocha.js", "--reporter", "dot", "test/globstars.js"], "cwd": "."}
+  ],
+  "inputs": ["lib/parse.js", "test/globstars.js", "test/study/S11.js"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

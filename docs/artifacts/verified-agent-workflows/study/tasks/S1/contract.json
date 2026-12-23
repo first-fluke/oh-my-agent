@@ -1,0 +1,15 @@
+{
+  "id": "S1",
+  "task": "fix: recognize iPadOS in platform_tags() (#1610)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when platform.system() reports \"iPadOS\" (sys.platform \"ios\"), packaging.tags.platform_tags() treats the platform as iOS and yields iOS platform tags (via ios_platforms()), e.g. ios_17_0_arm64_iphoneos down to ios_12_0_arm64_iphoneos, instead of the generic sysconfig-derived tag."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the repository's existing test suite (tests/, excluding the new tests/study reproduction test and the opt-in property tests that are deselected by default) passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S1.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests", "--ignore=tests/study", "--ignore=tests/property"], "cwd": "."}
+  ],
+  "inputs": ["src/packaging/tags.py", "tests/"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

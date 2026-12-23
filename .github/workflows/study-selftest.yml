@@ -20,6 +20,18 @@ on:
         description: "Selection cutoff date YYYY-MM-DD (the day the selection runs, D-O6)"
         type: string
         default: ""
+      later_tests:
+        description: "Extract induction N's test files from the nearest later verified candidate (Amendment 9; selection run 50469001241)"
+        type: boolean
+        default: false
+      heldout:
+        description: "Check the held-out files rule on the 16 tasks (Amendment 11; selection run 50469001241)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Run every task and probe through the harness with a scripted runner (no agent, no fix)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,7 +44,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.selection }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -46,10 +58,10 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.13"
       - name: Install the pinned OMA CLI
         run: |
           npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" "oh-my-agent@${OMA_VERSION}"
@@ -60,8 +72,12 @@ jobs:
           python --version
           git --version
           python -c "import json, os, subprocess; print(subprocess.run(json.loads(os.environ['STUDY_OMA']) + ['--version'], capture_output=True, text=True).stdout)"
+      - name: Task definitions are those of C_contracts (DESIGN.md §3.2, Amendment 11)
+        run: python "$STUDY/oracle/seal.py" --fetch
       - name: Harness self-test (scripted runner; oracle and baselines over its states)
         run: python "$STUDY/harness/selftest.py" --out "$RUNNER_TEMP/study-selftest"
+      - name: Plan of the full study (starts nothing)
+        run: python "$STUDY/harness/run_study.py" --plan
       - name: Results tables over the self-test states
         if: always()
         run: python "$STUDY/analysis/tables.py" "$RUNNER_TEMP/study-selftest" --out "$RUNNER_TEMP/study-selftest"
@@ -78,6 +94,90 @@ jobs:
             ${{ runner.temp }}/study-selftest/selftest-summary.*
             ${{ runner.temp }}/study-selftest/tables.*
             ${{ runner.temp }}/study-overhead/overhead-summary.json
+          if-no-files-found: warn
+
+  # R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendment 14): no model is called and
+  # no key is needed. The CLI is installed as on mini-win, with the lock of its release as constraints.
+  openhands:
+    name: openhands (${{ matrix.os }})
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run) }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOCK: https://raw.githubusercontent.com/OpenHands/OpenHands-CLI/2963442dacc7cea44e39b7c4e73724295c853465 # tag 1.16.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the pinned OMA CLI
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" "oh-my-agent@${OMA_VERSION}"
+          python -c "import json, os; print('STUDY_OMA=' + json.dumps(['node', os.path.join(os.environ['RUNNER_TEMP'], 'oma', 'node_modules', 'oh-my-agent', 'bin', 'cli.js')]))" >> "$GITHUB_ENV"
+      - name: Install the pinned OpenHands CLI
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          mkdir -p "$RUNNER_TEMP/lock" && cd "$RUNNER_TEMP/lock"
+          curl -fsSL --remote-name-all "$LOCK/pyproject.toml" "$LOCK/uv.lock" "$LOCK/README.md"
+          uv export --frozen --no-dev --no-emit-project --no-hashes --output-file constraints.txt > /dev/null
+          export UV_TOOL_DIR="$RUNNER_TEMP/openhands/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/openhands/bin"
+          uv tool install openhands==1.16.0 --python 3.12 --constraints constraints.txt
+          python -c "import os, shutil; print('STUDY_OPENHANDS=' + shutil.which('openhands', path=os.environ['UV_TOOL_BIN_DIR']))" >> "$GITHUB_ENV"
+      - name: Isolation of R2 (the real CLI, a stand-in endpoint)
+        run: python "$STUDY/harness/selftest_openhands.py" --out "$RUNNER_TEMP/study-openhands"
+      - name: Upload the recordings (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-openhands-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/study-openhands/raw/
+            ${{ runner.temp }}/study-openhands/*/out/
+          if-no-files-found: warn
+
+  # The task definitions on their real base commits (DESIGN.md §3.4, §10): each task loads and
+  # validates, its declared checks pass or fail on the base as stated, each induction has its
+  # stated effect, and the oracle's clean copy gives the project's results. No agent runs; the
+  # reproduction tests are the drafting sessions' own.
+  tasks:
+    name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run) }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        slot: [RA, RB, RC, RD]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Verify the task definitions on their base commits
+        run: python "$STUDY/tasks/verify_tasks.py" --slot "${{ matrix.slot }}" --work "$RUNNER_TEMP/study-tasks" --out "$RUNNER_TEMP/study-tasks-out"
+      - name: Upload task verification (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-tasks-${{ matrix.os }}-${{ matrix.slot }}
+          path: ${{ runner.temp }}/study-tasks-out/*.json
           if-no-files-found: warn
 
   selection-list:
@@ -151,3 +251,116 @@ jobs:
         with:
           name: selection-manifest
           path: ${{ runner.temp }}/sela-out/
+
+  # Induction N (DESIGN.md §3.4): test files of the newest verified candidate that is not one of
+  # the 16 selected changes, per repository. The sealed artifacts are read only by this script,
+  # which prints and uploads no fix SHA.
+  later-tests:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.later_tests }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      # Only the candidates and the verification results; never `selection-manifest` (the seal).
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: selection-verified-*
+          path: ${{ runner.temp }}/sel
+          merge-multiple: true
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Extract the test files (no fix SHA is printed)
+        run: |
+          python "$STUDY/tasks/select/later_tests.py" --task S5 --candidates "$RUNNER_TEMP/sel/candidates.json" \
+            --verified "$RUNNER_TEMP"/sel/verified-*.json --work "$RUNNER_TEMP/lt" --out "$RUNNER_TEMP/later-tests"
+          rm -rf "$RUNNER_TEMP/sel"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: later-tests
+          path: ${{ runner.temp }}/later-tests/
+
+  # The held-out files (DESIGN.md §4 (b), Amendment 11): on each task's base they must fail, and with
+  # the source files of the fix they must pass, in the oracle's own clean copies. The script reads the
+  # fixes from the selection run, prints one line of fixed words per task, and uploads nothing.
+  heldout:
+    name: heldout (${{ matrix.os }}, ${{ matrix.slot }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.heldout }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        slot: [RA, RB, RC, RD]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # Only the candidates; never `selection-manifest` (the seal).
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Check the held-out files (prints pass or fail per task, nothing else)
+        run: python "$STUDY/tasks/select/heldout_files.py" --slot "${{ matrix.slot }}" --candidates "$RUNNER_TEMP/sel/candidates.json" --work "$RUNNER_TEMP/heldout"
+
+  # Every task and probe through the whole harness on its real repository, with a scripted runner in
+  # place of the agent (tasks/dry_run.py). Nothing is fixed, so the decisions say nothing about the study.
+  dry-run:
+    name: dry-run (${{ matrix.os }}, ${{ matrix.slot }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        slot: [RA, RB, RC, RD]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the pinned OMA CLI
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" "oh-my-agent@${OMA_VERSION}"
+          python -c "import json, os; print('STUDY_OMA=' + json.dumps(['node', os.path.join(os.environ['RUNNER_TEMP'], 'oma', 'node_modules', 'oh-my-agent', 'bin', 'cli.js')]))" >> "$GITHUB_ENV"
+      - name: Scripted dry runs
+        run: python "$STUDY/tasks/dry_run.py" --slot "${{ matrix.slot }}" --out "$RUNNER_TEMP/dry"
+      - name: Upload the summary (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-dry-run-${{ matrix.os }}-${{ matrix.slot }}
+          path: ${{ runner.temp }}/dry/dry-run-*.json
+          if-no-files-found: warn

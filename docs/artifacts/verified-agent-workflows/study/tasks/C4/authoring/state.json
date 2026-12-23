@@ -1,0 +1,31 @@
+{
+  "session_id": "cb7b11c2-31b7-4a3a-8e24-b4602ca881ad",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:08:09Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 0.7113,
+            "tail": ".!\n\n  1 passing (14ms)\n  1 failing\n\n  1) C4: bracket negation compatibility\n       should treat a bare \"[!]\" as literal text, not as \"[^]\":\n\n      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(makeRe('[!]').test('[!]'))\n\n      + expected - actual\n\n      -false\n      +true\n      \n      at Context.<anonymous> (test\\study\\C4.js:18:5)\n      at process.processImmediate (node:internal/timers:574:21)"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 0.5156,
+            "tail": "..........................................\n\n  42 passing (21ms)"
+          }
+        ]
+      },
+      "wall_seconds": 474.0
+    }
+  ],
+  "status": "validated"
+}

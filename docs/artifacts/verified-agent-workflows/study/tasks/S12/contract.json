@@ -1,0 +1,15 @@
+{
+  "id": "S12",
+  "task": "Fix `intword()` rounding carry for very large numbers (#346)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when rounding the number portion of intword() reaches 1000, the result carries to the next named power for very large numbers as it does for small ones (e.g. intword(999_999_999_999_999_999_999_999_999_999_999) == '1.0 decillion', not '1000.0 nonillion'), for int, negative and string inputs and custom formats, without spurious carries. Checked by tests/study/test_S12.py."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the existing number tests in tests/test_number.py pass."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/study/test_S12.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-q", "tests/test_number.py"], "cwd": "."}
+  ],
+  "inputs": ["src/humanize/number.py", "tests/test_number.py", "tests/study/test_S12.py"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

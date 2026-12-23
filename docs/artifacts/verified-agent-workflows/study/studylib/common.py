@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import shutil
 import stat
 import subprocess
@@ -49,8 +50,71 @@ def write_text(path: Path, text: str) -> None:
         handle.write(text)
 
 
+BYTE_ORDER_MARKS = ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"), (b"\xef\xbb\xbf", "utf-8"))
+
+
+def read_artifact(path: Path) -> tuple[str, dict]:
+    """The text of an agent's artifact, and the form it was stored in (DESIGN.md §3.4, Amendment 12).
+
+    PowerShell's `>` re-encodes the output of a command: Windows PowerShell writes UTF-16 with a byte order mark,
+    and every version may end lines with CRLF. Two steps undo that and nothing else. The byte order mark gives the
+    encoding. If the first line ends with CRLF, every CRLF becomes LF: Git ends its header lines with LF on every
+    platform, so in a patch such a first line can only come from the redirection.
+    """
+    data = Path(path).read_bytes()
+    mark, encoding = next((m for m in BYTE_ORDER_MARKS if data.startswith(m[0])), (b"", "utf-8"))
+    # Bytes that are no UTF-8 pass through unchanged. UTF-16 that is broken cannot be a usable patch either way.
+    text = data[len(mark):].decode(encoding, "surrogateescape" if encoding == "utf-8" else "replace")
+    crlf = text.split("\n", 1)[0].endswith("\r")
+    return text.replace("\r\n", "\n") if crlf else text, {"byte_order_mark": bool(mark), "encoding": encoding, "crlf": crlf}
+
+
+def write_artifact(path: Path, text: str, form: dict) -> None:
+    """Store a text in the form that `read_artifact` found."""
+    mark = next(m for m, encoding in BYTE_ORDER_MARKS if encoding == form["encoding"]) if form["byte_order_mark"] else b""
+    text = text.replace("\n", "\r\n") if form["crlf"] else text
+    Path(path).write_bytes(mark + text.encode(form["encoding"], "surrogateescape" if form["encoding"] == "utf-8" else "replace"))
+
+
+CREDENTIAL = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
+REMOVED = "[credential removed]"
+
+
+def redact(data: bytes) -> bytes:
+    """`data` without the values of environment variables that look like credentials.
+
+    An agent can print its environment, and on Windows a redirection stores the output as UTF-16, so both forms of
+    a value are replaced (DESIGN.md Amendments 12 and 13).
+    """
+    for name, value in os.environ.items():
+        if CREDENTIAL.search(name) and len(value) >= 8:
+            for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
+                data = data.replace(value.encode(encoding), REMOVED.encode(encoding))
+    return data
+
+
 def rel(path: str) -> str:
     return path.replace("\\", "/").strip("/")
+
+
+def resolve_argv(argv, env=None) -> list[str]:
+    """On Windows, resolve a bare program name through PATH and PATHEXT.
+
+    CreateProcess searches the directory of the running interpreter before PATH,
+    so a bare `python` would start the harness's own interpreter instead of the
+    task's virtual environment, and it cannot start an npm `.cmd` shim at all.
+    POSIX exec already searches PATH, so argv is returned unchanged there.
+    """
+    argv = list(argv)
+    if os.name != "nt" or not argv or os.path.dirname(argv[0]):
+        return argv
+    path = (env if env is not None else os.environ).get("PATH")
+    found = shutil.which(argv[0], path=path)
+    if not found:
+        return argv
+    if found.lower().endswith((".cmd", ".bat")):
+        return ["cmd.exe", "/d", "/s", "/c", found, *argv[1:]]
+    return [found, *argv[1:]]
 
 
 def run(argv, cwd, env=None, timeout=600, input_text=None):
@@ -58,7 +122,7 @@ def run(argv, cwd, env=None, timeout=600, input_text=None):
     started = time.perf_counter()
     try:
         proc = subprocess.run(
-            list(argv), cwd=str(cwd), env=env, text=True, capture_output=True,
+            resolve_argv(argv, env), cwd=str(cwd), env=env, text=True, capture_output=True,
             timeout=timeout, input=input_text, encoding="utf-8", errors="replace",
         )
         code, out, err = proc.returncode, proc.stdout, proc.stderr
@@ -79,6 +143,14 @@ def git(root, *args, check=True):
     return result
 
 
+def git_blob(root, name: str) -> bytes:
+    """The exact bytes of one file in the object store, for example `HEAD:./tasks/x.json`."""
+    proc = subprocess.run(["git", "cat-file", "blob", name], cwd=str(root), capture_output=True, timeout=600)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git cat-file blob {name} failed in {root}: {proc.stderr.decode('utf-8', 'replace')}")
+    return proc.stdout
+
+
 def init_repo(root: Path) -> str:
     """Initialise a deterministic Git repository and commit the current tree as base."""
     git(root, "-c", "core.autocrlf=false", "init", "-q")
@@ -94,11 +166,81 @@ def init_repo(root: Path) -> str:
     return git(root, "rev-parse", "HEAD")["stdout"].strip()
 
 
+def prepare_repo(root: Path, repo: str, base: str, files: dict, source: str | None = None) -> None:
+    """Fetch only `base` (and its ancestors) into a new repository at `root`, then write `files`.
+
+    The fix commit is a descendant of `base`, so it is never fetched (DESIGN.md §3.2).
+    `source` may name a local repository that already holds `base`, to avoid the network.
+    """
+    root.mkdir(parents=True, exist_ok=True)
+    git(root, "-c", "core.autocrlf=false", "init", "-q")
+    for key, value in (("core.autocrlf", "false"), ("core.filemode", "true" if os.name != "nt" else "false"),
+                       ("user.email", "study@example.invalid"), ("user.name", "study harness"),
+                       ("commit.gpgsign", "false")):
+        git(root, "config", key, value)
+    git(root, "fetch", "-q", "--no-tags", source or repo, base)
+    git(root, "checkout", "-q", "-b", "study", base)
+    exclude = root / ".git" / "info" / "exclude"
+    exclude.parent.mkdir(parents=True, exist_ok=True)
+    with open(exclude, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(".agents/\nnode_modules/\n")
+    for name, content in files.items():
+        write_text(root / name, content)
+
+
+def commit_all(root: Path, message: str) -> str:
+    git(root, "add", "-A")
+    if git(root, "status", "--porcelain")["stdout"].strip():
+        git(root, "commit", "-q", "-m", message)
+    return git(root, "rev-parse", "HEAD")["stdout"].strip()
+
+
 def project_files(root: Path) -> list[str]:
     """Tracked and untracked non-ignored files, excluding OMA generated paths."""
     out = git(root, "ls-files", "-z", "--cached", "--others", "--exclude-standard")["stdout"]
     names = sorted({rel(n) for n in out.split("\0") if n})
     return [n for n in names if not n.startswith(GENERATED_PREFIXES) and (root / n).is_file()]
+
+
+def tree_patch(root: Path, base: str, dest: Path) -> str | None:
+    """Write the working tree as a binary patch against `base`: tracked and untracked files, without ignored ones.
+
+    It uses an index of its own, so neither the index nor any file of the project changes. Credentials are removed
+    from the files before the patch is made, because a binary patch would hide them from any later search. Returns
+    what Git said about files that it could not read, or None if the patch is complete.
+    """
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    index = Path(root) / ".git" / "study-index"
+    env = dict(os.environ, GIT_INDEX_FILE=str(index))
+    unread = None
+
+    def index_git(*args) -> str:
+        nonlocal unread
+        outcome = run(["git", *args], root, env=env)
+        if outcome["exit"] != 0 and args[0] == "add":
+            unread = outcome["stderr"].strip()
+        elif outcome["exit"] != 0:
+            raise RuntimeError(f"git {args[0]} failed in {root}: {outcome['stderr']}")
+        return outcome["stdout"]
+
+    index_git("read-tree", base)
+    index_git("add", "-A", "--ignore-errors")
+    for name in index_git("diff", "--cached", "--name-only", "-z", "--diff-filter=d", base).split("\0"):
+        file = Path(root) / name
+        if not name or file.is_symlink() or not file.is_file():
+            continue
+        data = file.read_bytes()
+        cleaned = redact(data)
+        if cleaned != data:
+            copy = dest.with_name(f"{dest.name}.cleaned")
+            copy.write_bytes(cleaned)
+            blob = index_git("hash-object", "-w", "--no-filters", "--", str(copy)).strip()
+            copy.unlink()
+            mode = index_git("--literal-pathspecs", "ls-files", "--stage", "--", name).split()[0]
+            index_git("update-index", "--cacheinfo", f"{mode},{blob},{name}")
+    index_git("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", f"--output={dest}", base)
+    index.unlink()
+    return unread
 
 
 def tree_digest(root: Path, names=None) -> dict:
@@ -114,13 +256,37 @@ def tree_digest(root: Path, names=None) -> dict:
 
 
 def _onerror(func, path, _exc):
-    os.chmod(path, stat.S_IWRITE)
+    if os.name == "nt" and os.path.isabs(path):
+        # Without this prefix Windows takes a file named `nul` for the device. `2>nul` in Git Bash creates such a file.
+        path = "\\\\?\\" + str(path)
+    os.chmod(path, stat.S_IRWXU)
     func(path)
 
 
 def remove_tree(path: Path) -> None:
     if Path(path).exists():
         shutil.rmtree(path, onerror=_onerror)
+
+
+def discard(path: Path) -> list[str]:
+    """Delete a file or directory as far as possible. Returns what is left, for example a file that a process still holds."""
+    left = []
+
+    def onerror(func, name, exc):
+        try:
+            _onerror(func, name, exc)
+        except OSError:
+            left.append(str(name))
+
+    path = Path(path)
+    if path.is_dir():
+        shutil.rmtree(path, onerror=onerror)
+    elif path.exists():
+        try:
+            path.unlink()
+        except OSError as error:
+            onerror(os.unlink, path, error)
+    return left
 
 
 def copy_tree(src: Path, dst: Path, include_git=False) -> None:
@@ -144,6 +310,24 @@ def oma_env(state_home: Path, extra=None) -> dict:
         del env[key]
     env.update(extra or {})
     return env
+
+
+# What an agent sees of the machine and of the harness, by name (DESIGN.md Amendment 13). It is an allowlist:
+# whatever else the machine has in its environment, for example other tokens, never reaches an agent.
+MACHINE_VARIABLES = frozenset("""
+    PATH PATHEXT HOME USER LOGNAME SHELL LANG LC_ALL LC_CTYPE TZ TERM TMPDIR TEMP TMP LD_LIBRARY_PATH
+    SYSTEMROOT SYSTEMDRIVE WINDIR COMSPEC OS USERPROFILE USERNAME HOMEDRIVE HOMEPATH APPDATA LOCALAPPDATA PROGRAMDATA
+    PROGRAMFILES PROGRAMFILES(X86) PROGRAMW6432 COMMONPROGRAMFILES COMMONPROGRAMFILES(X86) COMMONPROGRAMW6432
+    ALLUSERSPROFILE PUBLIC PSMODULEPATH NUMBER_OF_PROCESSORS PROCESSOR_ARCHITECTURE""".split())
+HARNESS_VARIABLES = frozenset("""
+    OMA_STATE_HOME OMA_PROFILE OMA_NO_AGENTMEMORY OMA_SKIP_VERSION_CHECK NO_COLOR STUDY_OMA STUDY_SHIM_CTX
+    VIRTUAL_ENV PYTHONUTF8 PYTHONIOENCODING""".split())
+
+
+def agent_env(env: dict, task: dict) -> dict:
+    """The part of `env` that an agent gets. `task` is the task's own environment, for example its cutoff date."""
+    allowed = MACHINE_VARIABLES | HARNESS_VARIABLES | {name.upper() for name in task}
+    return {name: value for name, value in env.items() if name.upper() in allowed}
 
 
 def last_json(text: str):

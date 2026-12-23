@@ -1,0 +1,31 @@
+{
+  "session_id": "f352e7a0-fa5d-4fea-bcad-710be385272c",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T10:01:45Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 5.9494,
+            "tail": "..]\n\ntests\\study\\test_S5.py:44: AssertionError\n_______________ test_no_gil_abi3_tags_for_free_threaded[abis1] ________________\n\nabis = ['none', 'cp315t']\n\n    @pytest.mark.parametrize(\"abis\", [[\"abi3t\", \"cp315t\"], [\"none\", \"cp315t\"]])\n    def test_no_gil_abi3_tags_for_free_threaded(abis):\n        result = list(tags.cpython_tags((3, 15), abis, [PLATFORM]))\n>       assert all(tag.abi != \"abi3\" for tag in result)\nE       assert False\nE        +  where False = all(<generator object test_no_gil_abi3_tags_for_free_threaded.<locals>.<genexpr> at 0x000001AB0B7FF370>)\n\nabis       = ['none', 'cp315t']\nresult     = [<cp315-cp315t-platform @ 1834133295744>, <cp315-abi3-platform @ 1834133296704>, <cp315-none-platform @ 1834144016640>...p314-abi3-platform @ 1834144015488>, <cp313-abi3-platform @ 1834144019456>, <cp312-abi3-platform @ 1834144019968>, ...]\n\ntests\\study\\test_S5.py:44: AssertionError\n=========================== short test summary info ===========================\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis0]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis1]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis2]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_when_generic_abi_first[abis3]\nFAILED tests/study/test_S5.py::test_no_gil_abi3_tags_for_free_threaded[abis0]\nFAILED tests/study/test_S5.py::test_no_gil_abi3_tags_for_free_threaded[abis1]\n6 failed, 1 passed in 3.45s"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 4.6517,
+            "tail": "........................................................................ [ 30%]\n........................................................................ [ 60%]\n........................................................................ [ 90%]\n......................                                                   [100%]\n238 passed in 2.57s"
+          }
+        ]
+      },
+      "wall_seconds": 104.9
+    }
+  ],
+  "status": "validated"
+}

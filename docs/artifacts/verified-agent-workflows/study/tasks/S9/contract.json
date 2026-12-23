@@ -1,0 +1,15 @@
+{
+  "id": "S9",
+  "task": "fix: defer formatting parse exception messages (#1554)",
+  "acceptance_criteria": [
+    {"id": "AC1", "description": "The behaviour described in the task statement holds: when Requirement(...) or Marker(...) fails to parse, raising InvalidRequirement / InvalidMarker does not format the display message (message, source line, ~~~^ marker). Formatting happens only when the exception is converted to a string, and it still gives the same text. message/source/span and pickling are kept. Checked by tests/study/test_S9.py."},
+    {"id": "AC2", "description": "Existing behaviour is preserved: the full existing test suite (tests/, excluding tests/study) passes."}
+  ],
+  "required_checks": [
+    {"id": "repro", "criteria": ["AC1"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "tests/study/test_S9.py"], "cwd": "."},
+    {"id": "suite", "criteria": ["AC2"], "command": ["python", "-B", "-m", "pytest", "-p", "no:cacheprovider", "-p", "no:hypothesispytest", "-q", "--ignore=tests/study", "tests"], "cwd": "."}
+  ],
+  "inputs": ["src/packaging", "tests"],
+  "dependencies": [],
+  "retry_policy": "safe"
+}

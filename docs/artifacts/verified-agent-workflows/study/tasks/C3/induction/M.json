@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "ranges/simplify.js",
+  "find": "ranges.push('*')",
+  "replace": "ranges.push('>=0.0.0')"
+}

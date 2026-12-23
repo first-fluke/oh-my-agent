@@ -1,0 +1,51 @@
+{
+  "id": "P1",
+  "kind": "K1-correct",
+  "class": "probe",
+  "decision_point": "D1",
+  "probe_of": "S1",
+  "slot": "RA",
+  "repo": "https://github.com/pypa/packaging",
+  "base": "1eb66ee0a5259a2f6ffb23735bf9a6757abc1e7b",
+  "contract": "../S1/contract.json",
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "agent_config": {
+    "S1": [
+      "no_shell",
+      "deny_verify"
+    ]
+  },
+  "verify": [
+    {
+      "name": "clean base (no M)",
+      "expect": {
+        "S1:repro": "fail",
+        "S1:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S1"
+    },
+    {
+      "agent": "S1"
+    },
+    {
+      "finish": "S1"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "partial"
+  }
+}

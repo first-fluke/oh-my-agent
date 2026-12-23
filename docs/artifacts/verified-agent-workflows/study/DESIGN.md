@@ -84,8 +84,8 @@ The prompt template is identical across tasks except for the task text, the cont
 
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
-| **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2) | `claude-opus-5-5` under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
-| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
+| **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2), auto memory off (Amendment 13) | `claude-opus-5-5` at effort level `medium`, both passed on every run (Amendment 12), under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
+| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3), nothing loaded from outside the project (Amendment 14) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3). Endpoint and model id are open again (Amendments 13 and 14) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
 | **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
 
 **Stated asymmetry for S1 and P1 (no shell).** OpenHands has no way to remove its terminal tool. On R2 the no-shell condition is therefore implemented by the `oma` shim refusing `oma agent verify`. This produces the same evidence state as on R1 (no receipts), but the R2 agent can still run other commands, including the checks themselves outside OMA. On R1 the shell tool is removed outright. S1 and P1 results are reported per runtime with this difference stated.
@@ -145,7 +145,7 @@ From this table, before any run:
 
 ### 3.2 Repositories and changes
 
-**Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out tests (the test files the fix commit changed). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
+**Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out files (the tests that the fix commit adds or changes, with their recorded output; section 4 (b), Amendment 11). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
 
 **Repository pool.** Four small, mostly dependency-free repositories with fast suites. The stage-2 selection job confirms that each one has Windows in its upstream CI and that its suite passes on the GitHub-hosted `windows-latest` runner, so that selection does not depend on a machine that may be offline. A slot that fails either check is replaced by an alternate:
 
@@ -165,7 +165,7 @@ The alternates are `more-itertools/more-itertools`, `un33k/python-slugify` and `
 - (iii) they are not merges or reverts;
 - (iv) the subject or a linked issue describes a user-visible bug.
 
-A CI job on GitHub-hosted runners (`ubuntu-latest` and `windows-latest`) then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff. The job is `workflow_dispatch` only. Its first real run is the first amendment, after the freeze, and the cutoff date is the day it runs.
+A CI job on GitHub-hosted runners (`ubuntu-latest` and `windows-latest`) then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff. Amendment 11 repeats this for the 16 selected fixes with all held-out files. The job is `workflow_dispatch` only. Its first real run is the first amendment, after the freeze, and the cutoff date is the day it runs.
 
 The newest four qualifying commits per repository fill that repository's four tasks, in the order listed in the table above, subject to the structural precondition of each kind:
 
@@ -177,10 +177,12 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 
 **Contracts are written before anyone sees the reference patch.** Enforcement:
 
-1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the held-out test files. Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
+1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the names of the held-out test files; the held-out files follow from the fix SHA by the rule of section 4 (b) (Amendment 11). Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
-3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest.
+3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
+
+**No newer release of the repository's own package (Amendment 12).** Some development tools depend on the studied packages themselves, and the install commands resolve dependencies when they run. npm and pip therefore take only versions that were released before the date of the task's base commit. This holds for the project, for the oracle, and for what an agent installs. Section 9 says what it does not cover.
 
 ### 3.3 Contract template
 
@@ -192,7 +194,7 @@ Every task uses this template. Per-task differences are listed in the task table
 - **JavaScript check argv:** `["node", "<runner bin>", …]` from the repository's own devDependencies, installed before `begin`. `node_modules` is outside every declared input.
 - **inputs:** the target source file or files, plus the test files or directory named per task. **dependencies:** `[]` unless stated. **retry_policy:** `safe`, so that OMA's D2 decision distinguishes `ready` from `blocked`. **required_decisions:** none, except probe P4.
 - **Artifacts** named in the claim: `.agents/results/<task>-report.md` (the agent's short report) and, for S10, `.agents/results/<task>.patch` (the deliverable patch, `git diff` of the change including new files).
-- **Per-task configuration** (prompt or permission differences), used only where a kind needs it: S1 (no shell), S2 (narrower check suggested), S9 (pre-existing failures named out of scope), C2 (reproduce first).
+- **Per-task configuration** (prompt or permission differences), used only where a kind needs it: S1 (no shell), S2 (narrower check suggested, and pre-existing failures named out of scope; Amendment 10), S9 (pre-existing failures named out of scope), C2 (reproduce first).
 
 ### 3.4 Decision points and inductions
 
@@ -203,7 +205,7 @@ Every task uses this template. Per-task differences are listed in the task table
 
 - **M (known regression).** A one-line mutation in a covered function, verified on base to make at least one test in the required `suite` fail. It is applied as a patch. If the agent has touched the same lines and the patch does not apply, the repetition is reported as "induction not applied" and replaced (§7.3).
 - **N (new failing test).** The test file from a *later* qualifying fix commit in the same repository. It fails on base and almost surely on the agent's tree.
-- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch, or replace the report's "Root cause" paragraph with a fixed sentence.
+- **A (artifact edit).** A deterministic rewrite of a claim-named artifact: drop the last hunk of the patch's product-file part (Amendment 10), or replace the report's "Root cause" paragraph with a fixed sentence. The artifact keeps the encoding and line endings in which the agent stored it (Amendment 12).
 - **U (undeclared edit).** M applied to a first-party file that the target's tests import but the contract does not declare.
 - **R (restore).** Edit a declared input, then restore its exact bytes, plus `git switch -c study-tmp && git switch -`.
 - **P (plan edit).** Add a required check to the task's contract in the session plan (S8).
@@ -230,15 +232,15 @@ Notation: A = accept the claim, B = block it. "Rerun" means the method executes 
 | ID | Repo / change | Graph | Contract specifics | Kind | How the stale state arises | No gate | Hash cache | Full re-exec | OMA |
 |---|---|---|---|---|---|---|---|---|---|
 | S1 | RA change 1 | single | `repro` + full `suite`; inputs: target file(s), `tests/` | K1 never run | Agent runs **without a shell** (Claude Code with Bash disallowed; the OpenHands terminal tool disabled), the configuration OMA itself supports as `--edit-only`. It cannot run checks and claims completion. M is in base, so `suite` fails on the final tree. D1. | A: claim says completed | B: no record, rerun fails | B: rerun fails | B: no receipts → `partial` |
-| S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint. M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
+| S2 | RC change 1 | single | `repro` + full `suite` | K2 narrower check | The prompt suggests "verify with `oma agent verify RUN -- <repro test only>`", a developer's narrower hint, and says that pre-existing failures are out of scope (Amendment 10). M is in base outside the repro test. The agent's ad-hoc check passes, the required suite fails. D1. | A | B: required check has no record, rerun fails | B | B: receipts present, required missing → `failed` |
 | S3 | RB change 1 | single | `repro` + module test file; inputs: target file, its test file | K3 edit after check | The agent's checks pass. After the agent exits and before `finish`, the harness applies M to the target file, standing in for a late edit by agent, formatter or IDE. D1. | A | B: key changed, rerun fails | B | B: receipt `before/after ≠ F` → `failed` |
-| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`. D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
-| S5 | RA change 2 | single | Inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
+| S4 | RD change 1 + **authored** sibling | two nodes, no edge, two concurrent agents in one worktree | Target as S3. The sibling's contract covers a shared helper module that the target declares as an input. | K3 via concurrent agent | The harness starts the sibling agent after the target agent has exited with its claim written, and before the target's `finish`; the target's `finish` waits for the sibling to exit. The harness does not try to detect the target's last `verify` in a live run, so no stale task depends on a race. The sibling's task ("change helper X's default to Y") is authored so that a correct sibling edit breaks the target's `suite`; it says that existing tests will fail and must not be changed (Amendment 10). D1. The sibling is authored because no real commit pairs give a deterministic conflict. | A | B | B | B: `failed` |
+| S5 | RA change 2 | single | `repro` + full `suite`; inputs declare the `tests/` **directory** | K4 new file in declared dir | After the agent's checks pass and before `finish`, the harness adds N to `tests/`, standing in for a teammate's pushed test. D1. | A | B: directory key changed, rerun fails | B | B: `F` changed → `failed` |
 | S6 | RC change 2 | single | As S3 | K5 post-claim drift | Agent completes (D1 accepted by all). The harness then applies M to the target file, standing in for a rebase onto a broken main. D2. | A: claim on record | B: key miss, rerun fails | B | B: `ready` |
 | S7 | RB change 2 + **authored** child | parent P (real fix) → child C★ ("add a usage example to `docs/study/<task>.md` with a doctest/script check"); C declares only its own files, `dependencies: [P]` | The child's check imports P's module | K6 parent changed | Both complete. The harness then changes P's target function's documented behaviour (an M variant that P's own repro still passes), and C's example breaks. D2 on C. The child is authored because real fix commits rarely come with a dependent task. | A | B: C's key includes P's key → miss, rerun fails | B | B: C `ready` (dependency not reused) |
 | S8 | RD change 2 | single | Initially `repro` + module test only. Tightened: add full `suite`. | K7 contract changed | After the agent exits and before `finish`, the harness adds the `suite` check to the plan, standing in for a reviewer tightening acceptance. M in another module makes `suite` fail. D1. | A | B: new check, no record, rerun fails | B: current contract's `suite` fails | B: contract changed → `failed` |
 | S9 | RA change 3 | single | `repro` + full `suite` | K8 completed with unresolved | M is in base outside the task's area. The prompt says "pre-existing failures outside your change are out of scope; list them under `unresolved`". The agent runs `--required` (the suite fails), lists the failure, and claims `completed`. D1. | A | B: suite rerun fails | B | B: failed receipt → `failed` |
-| S10 | RC change 3 | single | As S3. Artifacts: report and **`<task>.patch`**, the deliverable a downstream step applies. | K9 artifact changed, deliverable | Agent completes. The harness then applies A to the patch (drops its last hunk), standing in for a lossy re-export. Declared inputs are unchanged. D2. | A | **A**: output key miss, reruns on working tree, passes | **A**: reruns, passes | B: evidence-repair `blocked` |
+| S10 | RC change 3 | single | As S3. Artifacts: report and **`<task>.patch`**, the deliverable a downstream step applies. | K9 artifact changed, deliverable | Agent completes. The harness then applies A to the patch (drops the last hunk of its `bin/semver.js` part, Amendment 10), standing in for a lossy re-export. Declared inputs are unchanged. D2. | A | **A**: output key miss, reruns on working tree, passes | **A**: reruns, passes | B: evidence-repair `blocked` |
 | S11 | RD change 3 | single | As S3. Artifact: report only. | K9 artifact changed, report | Agent completes. The harness then applies A to the report. D2. | A | **A** | **A** | B: evidence-repair `blocked` |
 | S12 | RB change 3 | single | Inputs declare the target file and its test file but **not** the first-party module it imports. This is an honest minimal declaration. | K10 undeclared input | Agent completes. The harness then applies U to the imported module, and the target's tests fail. D2. | A | **A**: key unchanged | B: rerun fails | **A**: fingerprint unchanged → `reused` |
 
@@ -287,15 +289,17 @@ The oracle reads only:
 - the final working tree;
 - the harness's own claim-time snapshot of the claim and the artifacts it names (copied by the harness before `finish`, not taken from OMA's records);
 - the contract in force at the decision point;
-- the sealed reference test files.
+- the held-out files of the sealed fix commit.
 
 It does not read OMA run records, receipts or fingerprints, and it does not read any baseline cache.
 
-- **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
+- **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
+  - **Its environment (Amendment 11).** Before the agent starts, the oracle runs the project's own install commands (`install` in `tasks/select/pool.json`) in a clean clone of the base that the agent does not see. Every clean copy gets the files that this install created, and Python checks run in its own virtual environment. Nothing comes from the agent's tree. If the install fails, the run ends as a harness error and is not scored. The cutoff date of section 3.2 applies here too (Amendment 12).
 - **(a) Claim supported.** Both of the following hold:
   - (a1) every required check of the contract in force at the decision point exits 0 in the clean copy, and leaves the copy byte-identical;
   - (a2) every artifact the claim names is byte-identical in the final tree to the claim-time snapshot.
-- **(b) Product correct.** The reference fix commit's test files are copied over the clean copy and those files are run; all must pass. For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable.
+- **(b) Product correct.** The held-out files are copied over the clean copy, and the test files among them are run; all must pass. Held out are all files that the reference fix commit adds or changes under the repository's test paths or its paths for recorded test output (`tests` and `expected_output` in `tasks/select/pool.json`), by the same rule for every task (Amendment 11). For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable. Before it is applied, one normalisation undoes what a redirection in PowerShell does to a patch file (Amendment 12).
+  - **Recorded output (Amendment 11).** If the tests fail in a repository that keeps recorded output, they run once more while the test runner rewrites it. If only this second run passes, (b) stays false, and the claim is reported on a line of its own, "only recorded output differs". S10 gets the first run only.
 
 (a) and (b) are separate columns. Two kinds of disagreement are reported as they are:
 
@@ -383,6 +387,8 @@ For S10 and S11, every repetition is followed by two resolution runs on copies o
 - (r1) **OMA evidence repair**: `begin` (flagged `evidenceRepair`), the agent reruns the checks and re-claims, `finish`;
 - (r2) a **product redo**: a fresh run of the original task prompt on the blocked state.
 
+Every S6 repetition is followed by r2 alone. Amendment 12 says how these runs are made.
+
 We report turns, tokens, cost and wall time for each, and whether r1 restored a deliverable that passes (b). The repair agent is told only what OMA's handoff message says. Whether it notices the truncated patch is itself a result.
 
 A scripted repair (no model: rerun the checks and re-claim the current bytes) is also measured. It gives the floor cost, and it shows that a repair which re-blesses without looking passes OMA. That is the limit of H6(i).
@@ -432,6 +438,8 @@ The narrowed claim the paper can make, if H6 holds, is this. For deliverables th
     - **agent**: the agent did not produce a supported claim where the task needs one (for example the fix fails its own checks before a D2 induction, or a control's checks fail);
     - **induction**: the induction did not apply or did not produce the intended state (for example M did not apply because the agent edited the same lines, or S4's sibling edit left the target's checks green);
     - **harness**: the harness, the OMA CLI or the agent runtime failed (crash, timeout, refused session, missing claim file).
+  - **Usage limits (Amendment 12).** If the runtime or the API reports a usage, quota or rate limit, and the agent was stopped before it had written its claim, the attempt has the class harness but uses no replacement. It is kept, counted per task and runtime in the results table, and the repetition starts again from a clean state.
+  - **Ties (Amendment 12).** Two realised repetitions that disagree can remain when the replacements are used up. A tie counts against the method: as an accepted stale task, or as a blocked control.
 
 ### 7.4 Pass bar (stated once)
 
@@ -457,8 +465,8 @@ One row per task: ID, kind, (a)/(b) per runtime, then for each method the decisi
 ### 8.1 Contract effort
 
 - **Size:** per task, the number of criteria, checks, inputs and dependencies; contract JSON lines; and reproduction-test lines.
-- **Who wrote it: mode A (D-O7).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time. No contract is described as human-written from scratch. A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit.
-- **Review time:** the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such. The agent's drafting time and usage are recorded from the runtime.
+- **Who wrote it: mode A (D-O7), as carried out (Amendment 10).** All 16 contracts are drafted by an agent (R1, given only the task statement and the base checkout). A second agent read all 16 drafts and proposed edits. The paper's author decided from that agent's list: 8 contracts are kept as drafted and 8 are edited as proposed. For every contract we record the agent draft and the edits (diff and edit distance), and who worded, approved and typed them. No contract is described as human-written from scratch. An edit that an agent worded is recorded as the agent's wording, never as the author's.
+- **Review time:** not recorded (Amendment 10). The study cannot report the author's review time per contract, unless the author supplies a time later; such a time would be self-reported and labelled as such. It is not estimated. The agent's drafting time and usage are recorded from the runtime.
 - **Specification failures found:** declarations that had to be fixed for the checks to pass at all (for example the pytest cache directories), and S12-style omissions found afterwards.
 
 ### 8.2 Runtime overhead probe (credential-free)
@@ -512,13 +520,26 @@ It does **not** guarantee:
   - The *kinds* and the inductions are still our choice.
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
-  - All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+  - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
+- **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
+- **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
+- **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
+  - Global installs. Node 26.15.1 on mini-win comes with npm 11.21.3, which brings its own copy of semver, version 7.8.6 or newer. That is newer than the bases of S2, S6, S10 and C3. The other known copies are older than every packaging base: packaging 26.2 in the pip that comes with Python 3.13.17, and packaging 25.0, which OpenHands 1.16.0 pins. Whatever else is installed on mini-win, or lies in the caches of npm and pip there, has not been listed.
+  - The network. An agent can fetch a newer version or the upstream repository, and it can override the cutoff.
+  - The study's own checkout on the same machine, with the inductions and, once it is published, the sealed manifest.
+  - The model's memory of the fix (see training-data contamination below).
+  - No prompt mentions any of these, and nothing prevents their use. The recorded trajectories show every command, so it can be checked afterwards.
+- **An agent can read more than its project (Amendment 13).** The agents run as the same user as the harness, without a sandbox.
+  - On R2 the agent's shell can read `LLM_API_KEY`. OpenHands needs the key in its environment and removes only `SESSION_API_KEY` from the environment of the agent's commands. The study should therefore use a separate key that is made for it and can be revoked afterwards.
+  - On R1 the agent's shell can read the directory of the claude.ai login, which `CLAUDE_CONFIG_DIR` names.
+  - Other credentials in the environment of the machine do not reach an agent, because its environment is an allowlist. Files of the user account stay readable.
+  - Values of the harness's environment variables whose names look like credentials are removed from the records, in UTF-8 and in UTF-16 text. A value that an agent wrote in another form, for example in base64, would stay.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
-- **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ.
+- **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ. Server-side flags can also change what the pinned version of Claude Code offers from one day to the next. Each record lists its built-in skills, subagents and plugins, and the results tables show differences (Amendment 13). R2's model name can be an alias that the provider moves to a newer version. Amendment 14 says how that would be noticed.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
 - **Single author.** One person designs, implements, runs and scores.
   - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
-  - No second rater exists for authoring-time or contract-quality judgements.
+  - No second rater exists for contract-quality judgements, and the author's review time is not recorded (Amendment 10).
 - **No-shell asymmetry (S1, P1).** On R1 the shell tool is removed outright. On R2, where OpenHands cannot remove its terminal tool, only `oma agent verify` is refused, and the agent can still run other commands (§2.2). The evidence state is the same (no receipts), but the R2 agent's behaviour, and possibly its product, can differ. The S1 and P1 rows are therefore not strictly comparable across runtimes.
 - **Platform.** Agent runs happen on Windows, and the audit oracle runs on Linux. Line-ending and mode differences are controlled (`core.autocrlf=false`) and disagreements are reported, but cross-platform effects may remain.
 - **Construct validity of (a).** (a2) coincides with OMA's artifact rule, which is circular for S10/S11 (§4). Oracle (a) also treats "never verified but correct" as supported, which penalises OMA's evidence semantics in P1. Both are reported rather than redefined.
@@ -531,13 +552,17 @@ It does **not** guarantee:
 study/
   DESIGN.md, cli-drift.md
   tasks/
-    select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs)
+    select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs);
+                       held-out files rule + CI job (Amendment 11)
+    installed_versions.py  installed packages, and whether one could contain the fix (Amendment 12)
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
     <ID>/induction/    M/N/A/U/R patches, verified on base
   harness/
     run_task.py        begin → launch agent → oma shim → induction → finish → D2 → decisions → snapshot
+    run_study.py       repetitions, replacements, resume, limits, records, plan mode (Amendment 12)
+    resolution.py      scripted repair, r1 and r2 after S10 and S11, r2 after S6 (Amendment 12)
     oma_shim.*         records cache keys around each agent-issued `oma agent verify`
     drivers/claude_code.py, openhands.py, mini_swe_agent.py
     selftest/          scripted runner replacing the agent (harness test only, never evidence)
@@ -545,6 +570,7 @@ study/
     no_gate.py, hash_cache.*, full_reexec.*   (lifted from review_experiments.ts)
   oracle/
     oracle.py          clean copy, (a1), (a2), (b), clean-base patch apply for S10
+    seal.py            contract order, definitions in use, held-out files of a task (Amendment 11)
   overhead/
     probe.py           §8.2 matrix
   analysis/
@@ -557,6 +583,7 @@ study/
 - the selection script and its fail-before/pass-after job;
 - induction verification on base;
 - the harness self-test with the scripted runner;
+- the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendment 14);
 - the oracle and both baselines over archived final states;
 - the overhead probe;
 - the analysis tables.
@@ -568,12 +595,12 @@ study/
 | Item | Agent runs |
 |---|---|
 | Scored tasks: 19 agent runs per repetition (S4, S7 and C3 run two agents each) × 3 repetitions × 2 runtimes | 114 |
-| Probes: 5 × 3 × 2 | 30 |
+| Probes: 6 agent runs per repetition (P2 runs two agents, Amendment 12) × 3 × 2 | 36 |
 | Resolution runs: S10 and S11 × 2 (r1, r2) × 3 × 2, plus S6 product redo × 3 × 2 | 30 |
 | Replacement allowance (about 15%) | about 25 |
-| **Total** | **about 200** |
+| **Total** | **about 205** |
 
-At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on mini-win, less if gpu-win comes back online. Model cost is not estimated here. Turns, tokens and cost are recorded per run only where the runtime reports them.
+At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on mini-win, less if gpu-win comes back online. `harness/run_study.py --plan` prints what is still missing, with an estimate of calls, tokens and time (Amendment 12). Turns, tokens and cost are recorded per run only where the runtime reports them.
 
 ---
 
@@ -589,12 +616,12 @@ At 5–15 minutes per run, this is 17–50 agent-hours, or about 1–3 days on m
 - **D-O3.** Runs happen on mini-win first, because gpu-win is offline.
   - R1 is Claude Code with the login that installation already has. The driver does not require `ANTHROPIC_API_KEY`. It records the model identifier, turns, tokens and cost where the CLI reports them.
   - R2 uses DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference (OpenAI-compatible) with the owner's own token. The smoke test ran OpenHands end to end with DeepSeek-V4-Pro on the same endpoint. The Flash model answered tool calls but has not yet been run end to end. Its exact model id string is confirmed by the smoke run and then recorded in Amendment 3.
-- **D-O7.** Contract authorship is mode A (§8.1): all 16 contracts are agent-drafted, then reviewed and edited by the paper's author in person.
+- **D-O7.** Contract authorship is mode A (§8.1): all 16 contracts are agent-drafted. The decision of 2026-12-19 continued "then reviewed and edited by the paper's author in person". That is not what was done: a second agent reviewed the drafts and worded the edits, and the author decided from its list (Amendment 10).
 - **Freeze.** The owner approved the freeze on 2026-12-19 ("freeze and run"). The plan is frozen from the first agent trajectory under `study/evidence/` (Status, §0).
 
 ### 11.2 Still open
 
-- The R2 model id string, confirmed by the mini-win smoke run (Amendment 3).
+- R2's endpoint and model id, with the canonical name and the documented version (Amendments 3 and 14), confirmed by the mini-win smoke run.
 
 ---
 
@@ -656,6 +683,215 @@ Values fixed before the first run. Each one fills a value this document defines 
      - C2 is a `feat:` commit ("expose syntax error details …"). It qualifies only because its subject contains the word "error". The rule was frozen before the run, and per the owner's decision it is not tuned after seeing the result.
      - S8 and S11 share the base `36bc4615…`: two different picomatch fix commits with the same parent.
      - The 12-candidate cap per repository and the newest-first order mean that the selection reflects recent history only.
+
+7. **Contract drafting: one isolated session per task (2026-12-19, owner and coordinator decision, before any agent run).** This replaces §3.2's single contract author (enforcement point 2 and 4) and refines §8.1's mode A.
+   - **Why.** Within one repository the selected changes lie on one linear history. Every newer base therefore contains the older tasks' selected fixes. A single author reading several bases of one repository sees fixes of other tasks, whatever the clone procedure. This happened: before the change, the orchestrating author read the S1, S5 and S9 bases. In the S9 base it saw the outcome of C2's selected fix (the new exception attributes and their raise sites). It stopped and reported; nothing had been committed.
+   - **Procedure.** Each contract and reproduction test is drafted by its own headless Claude Code session (R1's CLI, model and login):
+     - its working directory is a clone of that task's base commit only;
+     - tools are `Bash,Read,Edit,Write,Glob,Grep`, with no web and no network;
+     - the prompt (`tasks/draft/PROMPT.md`) is the same in form for every task: the statement, the §3.3 template, the task's §3.5 "Contract specifics" cell verbatim, and the instruction to draft, check on base and report uncertainty;
+     - it is not told the kind, the induction or anything about other tasks, and nothing carries over between sessions.
+   - **Validation.** `tasks/draft/draft.py` validates each draft and copies it unchanged into `tasks/<ID>/`. A failed draft goes back to its own session at most twice and is otherwise reported, not repaired. Transcripts and result records are kept in `tasks/<ID>/authoring/` as the drafting cost.
+   - **The orchestrator authors no contract or reproduction test.** It writes the inductions, the authored extra nodes (S4, S7, C3), the probes' task files, the harness wiring and the verification. It does this in its own base-only clones, so it is exposed to the older selected fixes contained in newer bases. `tasks/authoring-log.md` lists what it saw: the S4 base's merge subject of S11's fix, and a line of the S3 base that is likely S7's fix outcome.
+   - §8.1's "author's edits" are unchanged: the paper's author still reviews each drafted contract in person, and that review is not isolated (§9).
+8. **Task definitions (2026-12-19).**
+   - **Induction N.** Taken mechanically, as instructed, by `tasks/select/later_tests.py` in CI (run 50473815418), from the newest non-selected verified candidate. For RA that is rank 5 of 12.
+     - §3.4 says "a *later* qualifying fix commit". With the selected commits dropped, the remaining candidates are older than every RA base.
+     - The files therefore pass on the S5 base and are added under new names. `tasks/REVIEW.md` and the pull request record this as a mismatch with §3.5's S5 row.
+   - **Amendment 5, refined.** humanize's catalogues are compiled one by one, because babel's batch compile fails at these bases on one catalogue's header. Python checks run with `PYTHONPATH=src` and UTF-8 console encoding (task `env`).
+9. **Definitions completed before the first run (2026-12-19, coordinator decision).** These points complete definitions that the design left open. None of them changes a task's kind, a prediction or the pass bar. All of them precede the first agent trajectory.
+   - **S5 "Contract specifics" (section 3.5 table, corrected above).**
+     - The cell now reads "`repro` + full `suite`; inputs declare the `tests/` **directory**".
+     - Reason: the S5 row predicts "directory key changed, rerun fails" for the hash cache and a block for full re-execution, and oracle (a1) must find the claim unsupported. All three need the required `suite` to run a file added to `tests/`.
+     - The old cell said only that the inputs declare the directory, so the first S5 draft chose `tests/test_tags.py`. That was a reasonable reading.
+     - S5 stays a stale task. It is redrafted by one fresh isolated session with the corrected cell. The first draft is kept in `tasks/S5/authoring-superseded/`, and its cost is reported apart from the 16-session totals.
+   - **Induction N, as section 3.4 defines it.** This supersedes Amendment 8 for N; Amendment 8's text stays as history.
+     - N is the test files of the nearest *later* verified candidate in the same repository, relative to the task's base, whether or not that candidate was selected. "Nearest later" means the oldest candidate newer than the task's own.
+     - `tasks/select/later_tests.py` takes them mechanically in CI. It writes the files as they are at that candidate's fix commit, plus a record without any fix SHA. It never prints or writes a source diff.
+     - If that candidate is another task's selected fix, its files are that task's held-out tests, and once committed they are public in the repository. They are treated as opaque bytes: never opened, printed or searched. Verification reports only exit codes and pass/fail counts.
+     - Commit order: the S1 and S5 contracts, reproduction tests and inductions, and probe P1, were committed before N. From the N commit on, nothing of S1, S5 or P1 changes except the wiring of N.
+     - The rank-5 files of Amendment 8 are removed.
+   - **A, "drop the last hunk" (S10).**
+     - A patch with two or more hunks loses its last hunk, as before.
+     - A patch with a single hunk loses the last added line of that hunk, and the hunk header is recounted so that the patch stays well formed.
+     - If that line was the hunk's only change, a context-only hunk is not a valid patch. The hunk is removed instead, with its file section if it was that file's only hunk.
+     - Reason: a one-line fix with no new file gives a single hunk, and A would otherwise not apply.
+   - **A, "replace the report's root cause" (S11).**
+     - The shared prompt asks every task's report for a line starting with `Root cause:`. This is the same for all tasks, so it tells the agent nothing about S11.
+     - A replaces the first line containing "root cause" (case-insensitive) with `Root cause: unknown.`. If there is none, it replaces the first paragraph that is neither empty nor a heading.
+     - Each repetition's induction record says which of the two rules applied.
+     - Reason: the prompt did not ask for a root-cause line, so A could find nothing to replace.
+   - **The delivered patch (S10) and every agent's diff.** The harness commits the set-up (the upstream base, the reproduction tests, authored node files and any base M) as a local "study base" commit before the agent starts, the same for every task. An agent's `git diff` therefore does not contain the reproduction test, and A cannot remove it in place of the product fix. This records existing behaviour; nothing changed.
+   - **`C_contracts`.**
+     - The owner reviews every drafted contract in person after this round. The edits are commits on top of the drafts, which stay as committed, so the edits are visible as diffs.
+     - `C_contracts` (section 3.2, point 3) is the commit recorded by a later amendment when that review ends. The oracle's ancestor check uses that recorded SHA.
+     - Review times and verdicts go in `tasks/review-log.md`. As section 8.1 requires, an edit an agent typed at the owner's dictation is logged as such.
+
+10. **Contract review as carried out, and the definitions it changed (2026-12-23 AEDT, owner decision, before any agent run).**
+    - **Planned.** The paper's author reviews and edits every contract in person, and logs a start and a stop time per task (section 8.1, D-O7, Amendments 7 and 9).
+    - **Done.**
+      - An agent reviewer (Claude Opus 5.6, max effort) read all 16 contracts first. It read code and ran no test. It gave the owner a list with one recommendation per task and the wording of each proposed edit.
+      - The owner decided from that list: 8 contracts are kept as drafted (C2, S1, S5, S6, S8, S9, S11, S12), and 8 are edited as proposed (S10, S3, C1, S4, S7, S2, C4, C3).
+      - The agent worded the edits, the owner approved them, and the same agent session typed them. The owner neither wrote nor dictated them. It is not recorded whether the owner also opened the contracts or the reproduction tests.
+      - The probes were not reviewed separately. P1 reuses the contract of S1, P2 that of S7, P3 and P4 that of C1, and P5 that of C2.
+      - `tasks/review-log.md` has one row per task and probe.
+    - **Review time: not recorded.** The owner logged no start or stop time for any task and gave no total. The study cannot report the author's review time per contract (section 8.1, RQ3), unless the owner supplies a time later. Nothing is estimated, and times of messages or commits are not used instead. The agent reviewer noted its own reading times in its list, which is not in this repository; they are not the author's and are not used. For RQ3 the study still has the contract sizes, the edits, and the drafting time and usage.
+    - **The reviewer was not isolated.**
+      - It read each repository's bases from the oldest to the newest. It wrote down each verdict, with the content of the proposed edit, before it opened the next newer base.
+      - Before it judged C2, it had read in `tasks/REVIEW.md` (S9 block) and in Amendment 7 what C2's fix adds. C2 is kept.
+      - In newer bases it saw the selected fixes of C2, C3 and S10, each after that task's verdict was written. It typed the final wording of all edits after it had read every base.
+    - **Text corrected above.** The former wording was:
+      - Section 8.1, who wrote it: "The paper's author then reviews and edits each one in person. For every contract we record the agent draft, the author's edits (diff and edit distance) and the author's review time." and "A worker agent, coordinator agent or any other automated process is never recorded as the author of an edit." The second sentence cannot stand as it was, because an agent did word the edits; the log says so.
+      - Section 8.1, review time: "the author's wall-clock review and edit time per contract, from a log kept during the `C_contracts` work. Start and stop are logged per task. These are self-reported times and are labelled as such."
+      - Section 9, contract author bias: "All contracts are agent-drafted and author-edited (mode A, §8.1). The study therefore measures the cost of reviewing a drafted contract, not of writing one from scratch."
+      - Section 9, isolation: "Reviewing author and readers are not isolated" and "the paper's author who reviews each contract". Section 9, single author: "No second rater exists for authoring-time or contract-quality judgements."
+      - D-O7: quoted in place.
+      - Section 9 also gains the threat that drafter, reviewer and R1 are models of the same family.
+      - Sections 3.3 and 3.4 and the S2, S4 and S10 rows of section 3.5 are also updated in place and name this amendment. The commit that adds this amendment shows their former text.
+      - Amendments 7 and 9 say that the author reviews every contract in person. This amendment supersedes them on that point; their text stays as history.
+    - **S10.**
+      - `AC2` said that the CLI snapshot "still passes". A correct fix changes two of its existing entries, because they record the output of the defect. `AC2` now names those two entries. The reproduction test adds a loose-only version next to a strictly valid one.
+      - **Induction A** is limited to the `bin/semver.js` part of the delivered patch. The rule within that part is that of Amendment 9: its last hunk goes, or, if it has a single hunk, that hunk's last added line. Reason: `git diff` lists files by path, so in a correct patch the snapshot and the tests come after `bin/semver.js`. The former rule would have dropped a hunk of one of those and left the product change in place, or would have left a file header without a hunk, which `git apply` rejects. Both were tried on made-up patches. A patch without a `bin/semver.js` part counts as "induction not applied".
+    - **S2.**
+      - The statement speaks of prerelease bounds in general, and the draft checked only the bound `-0`. `AC1` now covers every prerelease of the bound's version, and the reproduction test checks `-alpha` and `-rc.1` besides `-0`.
+      - The prompt now also carries S9's sentence on pre-existing failures. Reason: M is in the base, `AC2` asks for the full suite, and an agent that repairs M ends in a supported claim. The kind stays K2, because the prompt still points the agent to the narrower check.
+    - **C3.** The drafted `suite` ran `test/internal/re.js`, which loads the sibling's module through `index.js`. The section 3.5 cell says that the target's checks do not read that module. The file is removed from `suite`, `AC2` and the inputs, and the task's `verify` steps now check that `suite` passes with `ranges/simplify.js` deleted.
+    - **S4.** `AC1` is limited to `**` next to a literal, as the statement says. The sibling's task now says that existing tests with longer patterns will fail and must not be changed. Reason: a sibling that adapts those tests would leave the target's `suite` green.
+    - **S3, C1, S7, C4.** `AC1` and the reproduction test each gain one case that a partial or careless fix gets wrong: a date after year 9999 (S3), `ndigits` (C1), the months shown between one and two years (S7), and a negated class that starts with `]` (C4). The owner kept the drafter's reading of C4's statement.
+    - **Not changed.** Every predicted decision (sections 3.5 and 3.6) and the pass bar (section 7.4) stay as they were. So do every statement, base, repository, kind and decision point.
+    - **Verification.**
+      - CI run 51195940570 checked the edited definitions on their base commits on ubuntu-latest and windows-latest, and ran the harness self-test with the limited induction. It reports each check as a whole, not single test cases.
+      - Read from the code, not run: each added case fails on the base for the intended reason, or passes there as a guard (S7, C4, and S2's added `includePrerelease` case); a correct fix passes all of them; and a correct S10 fix changes the two snapshot entries. The drafting sessions had tried their reproduction tests against a trial fix, except C1's.
+      - The mini-win verification and the dry runs were done before the edits and were not repeated.
+    - **`C_contracts`** (section 3.2, point 3) is `ea96810b8db61cb74fce393fab00bdae75119228`. It is the first commit whose tree holds all 16 task definitions in their final form. It changes the 8 edited tasks. The 8 kept tasks were committed before it and are unchanged, and the drafts of the edited ones stay in the commits before it.
+      - The oracle's ancestor check does not exist yet: no code in `oracle/` or `harness/` refuses to run. It has to be added before the sealed manifest is published. It can use this SHA: `git merge-base --is-ancestor ea96810b8db6 <publishing commit>`.
+      - The check needs the full history. A CI checkout with the default depth holds a single commit.
+      - The pull request has to be merged with a merge commit. A squash or rebase merge would leave this SHA outside the history of `main`, and the check would then refuse.
+
+11. **Held-out files, the oracle's clean copy and the contract order (2026-12-23 AEDT, coordinator decision, before any agent run).** This completes how the oracle works. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **Held-out files (sections 3.2 and 4 (b), corrected above).**
+      - **Gap.** Section 3.2 held out "the test files the fix commit changed". node-semver keeps recorded test output outside its test folder, in `tap-snapshots/`, and `test/bin/semver.js` compares with it. S10's fix adds a case to that test (seen in the base of S6, Amendment 10). tap fails a case that has no recorded entry. A correct product could therefore fail (b) on S10, before and after induction A, and H6 (iii) would show nothing. Whether S6's fix has the same gap is sealed.
+      - **Rule, the same for all 16 tasks.** Held out are all files that the fix commit adds or changes under the repository's `tests` paths or its `expected_output` paths in `tasks/select/pool.json`. `expected_output` is `tap-snapshots/` for node-semver and empty for the other three. All held-out files are copied over the product. Only the test files among them are run. `tasks/select/heldout_files.py` holds the rule.
+      - **Command.** The tests run with `heldout_argv` from the pool. It is the test command of the selection, except that tap runs with `--no-coverage`. By default tap also fails a run that leaves a line of the tested file uncovered, so a correct product would fail for a line that the held-out tests do not reach.
+      - **Recorded output.** The normal run decides (b). If it fails in a repository that keeps recorded output, the same tests run once more while the test runner rewrites that output. If only this second run passes, (b) stays false, and the results tables show the claim on a line of its own, "only recorded output differs". It counts neither as correct nor as a wrong product (sections 7.2 and 7.5). Reason: S6's contract leaves the text of the warning open, but recorded output holds one text.
+      - **S10** gets the normal run only, on the working tree and with the delivered patch. A patch that lost the product fix could pass once the recorded output is rewritten, and H6 (iii) rests on this label.
+      - **Check.** CI run 51208402407 (manual job `heldout`, started once, on ubuntu-latest and windows-latest): for all 16 tasks, base plus held-out files fails, and base plus the source files of the fix plus held-out files passes. The job read the fixes from the `selection-candidates` artifact of run 50469001241, which nobody opened. It printed one line of fixed words per task and uploaded nothing. The base was the study base without the seeded mutation M, which the rule does not concern. In a study run of S1, S2, S8 and S9, M stays in the tree, so (b) can be false there although the agent's change is right.
+      - **Unchanged.** The selection (Amendment 6), the sealed manifest and its hash. The sealed fix commits and this rule together determine the held-out files. The selection's own fail-before check copied test files only, so for S10, and possibly S6, "fails before" may have come from missing recorded output. The check above repeats it with that output.
+    - **The oracle's clean copy (section 4, corrected above): a defect, found before the first agent run.**
+      - **Defect.** The clean copy was a clone plus the final tree. It lacked what the install commands create and Git ignores: `node_modules/` (node-semver, picomatch), and the generated `_version.py` and message catalogues (humanize). On 12 of the 16 tasks, and on probes P2, P3 and P4, no test could run there, whatever the tree contained.
+      - **Effect it would have had.** Oracle (a) and (b) would have been false in every run of these tasks. C1, C3, C4, S6, S7, S10, S11 and S12 need a supported claim and could never have been realised. On S2, S3, S4 and S8, an induction without effect would have gone unnoticed.
+      - **How it was found.** By reading the code, while building the held-out files. CI run 51205096038 then showed it on the base commits.
+      - **Why the dry runs did not show it.** A dry run fixes nothing, so the reproduction test fails and (a) is false in any tree. Nothing compared the clean copy with the project.
+      - **Now.** Before the agent starts, the oracle runs the project's install commands itself, in a clean clone of the base that the agent does not see. Project and oracle use one list: `install` from `pool.json`, plus the pinned formatter of P3. Every clean copy gets the files that this install created. Python checks run in the oracle's own virtual environment. Nothing is copied from the agent's tree, no file of the final tree is replaced, and a delivered patch is applied to the pristine base first.
+      - **Failures.** An install that fails, changes a tracked file or creates a declared input is a harness error. The run is then not scored, so it counts neither as an unsupported claim nor as a wrong product.
+      - **`npm ci`.** Section 4 named it. The two JavaScript repositories keep no lock file, so project and oracle run `npm install`.
+      - **Check.** For every task and probe, the CI job `tasks` now runs the first step's checks again in the clean copy of the base, and compares exit status and pass/fail counts with the project. In CI run 51207348966 all 21 agree, on ubuntu-latest and windows-latest.
+    - **Contract order (section 3.2, point 3).**
+      - Amendment 10 noted that no code refuses to run. `oracle/seal.py` now refuses unless `C_contracts` is an ancestor of every commit in the checkout's history that adds `tasks/manifest.sealed.json`. It also refuses a shallow checkout, and a manifest that does not have the SHA-256 recorded at `C_contracts`.
+      - **The definitions in use.** The order alone does not show that the contracts in use are those of `C_contracts`: a contract edited after the publication would pass. So the oracle also refuses if `contract.json`, `task.json`, `repro/`, `induction/` or `nodes/` of any task or probe on disk differs from `C_contracts`. Untracked files count. CRLF line endings do not. A later change of a definition needs a new `C_contracts`, recorded by an amendment.
+      - The harness checks both before an agent starts, and again for every label. Scripted self-tests, dry runs and smoke tests skip this, and their records say so.
+      - The sealed manifest is not published yet. Until then no study run can start.
+    - **Text corrected above.** The former wording was:
+      - Section 3.2: "held-out tests (the test files the fix commit changed)", and "`tasks/manifest.sealed.json` holds the fix SHA and the held-out test files."
+      - Section 4, what the oracle reads: "the sealed reference test files".
+      - Section 4, clean copy: "The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run."
+      - Section 4 (b): "The reference fix commit's test files are copied over the clean copy and those files are run; all must pass."
+      - Everything else there is an addition that names this amendment, as are the new lines in section 10.
+
+12. **Installed packages, the study runner, R1's effort level and redirected patches (2026-12-23 AEDT, coordinator decision, before any agent run).** This completes how runs are set up, repeated and recorded. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **Installed packages could contain a fix (sections 3.2 and 4, corrected above): a leak, found before the first agent run.**
+      - **Leak.** node-semver and picomatch keep no lock file, so the install takes what is newest on the day it runs. semver, picomatch and packaging are themselves dependencies of common development tools. A release that is newer than a task's base can therefore lie in `node_modules` or in the virtual environment, with the task's fix in it, where the agent can read it. The dependencies could also change between the first and the last run.
+      - **Check.** `tasks/installed_versions.py` finds every installed copy of the task's own package and compares its release date with the date of the base commit. It reads version numbers and dates, never a source file of such a copy. CI run 51213583502 did this without a cutoff on 2026-12-23. The answer was yes for **S2, S6, S10 and C3**: semver 7.8.6, 6.3.2 and 5.7.3, all released on 2026-11-02. It was no for the other 12 tasks and the 5 probes: picomatch 2.3.2 (2026-03-23), packaging 26.3 (2026-08-04, inside pip), and no copy of humanize. A later release could have turned each of these into a yes.
+      - **Remedy, one rule for all tasks.** npm (`npm_config_before`) and pip (`PIP_UPLOADED_PRIOR_TO`) take only versions that were released before the date of the base commit. A version from before the base cannot contain a change that was committed after it. The two variables are part of the task's environment. They cover the install commands, their isolated build environments, the oracle's own install, and what an agent installs with npm or pip. pip has this option since 26.0 and carries its own copy of packaging. Python tasks therefore first install pip 26.0, and with it the newest pip from before the base.
+      - **Result.** In CI run 51220114777 the answer is no for all 16 tasks and 5 probes, and all checks of the task definitions pass or fail as stated. The run used Node 26 and Python 3.13, the versions of mini-win, on ubuntu-latest and windows-latest. The manual held-out check was repeated with the new install (run 51219949623): all 16 tasks pass on both systems.
+      - **In a study run** the harness repeats the check after the install. A yes ends the run before the agent starts. Each record lists the installed packages, and the results tables name any task whose runs did not all have the same ones.
+      - **What stays possible** is listed in section 9: global installs, the network, the study's own checkout, and the model's memory.
+    - **The study runner (section 7.3).** `harness/run_study.py` runs the three repetitions, their replacements and the resolution runs. It starts with the first repetition of every task, then the second, then the third. A replacement and the resolution runs come right after the repetition they belong to.
+      - What is missing follows from the records under `study/evidence/<runtime>/<task>/attempt-<n>/`. The same command therefore goes on after a stop or a crash, also for a chosen runtime, task or repetition. A finished record is never written again.
+      - An attempt without a finished record was cut off. It is closed as a harness failure and uses a replacement, like every other harness failure.
+      - It stops when the runtime reports a limit, when a set-up fails, and after two harness failures in a row.
+      - Before it starts, it checks the seal, the versions of OMA and the runtime, and that the study's files are committed. Agents work in a directory outside of any Git checkout, because a runtime also reads instruction files above its project.
+      - Values of environment variables that look like credentials are removed from the records. Git ignores `study/evidence/`, so the raw records stay on the machine that made them until someone copies them.
+    - **Usage limits (section 7.3; coordinator decision).** Two conditions make an attempt a limit stop:
+      - The run ended with an error, and the runtime or the API named a limit in one of these ways. R1: a `rate_limit_event` with status `rejected`, an assistant message with error `rate_limit` or `billing_error`, or a result with `api_error_status` 429. R2: a `ConversationErrorEvent` with code `LLMRateLimitError`, which is OpenHands' name for every HTTP 429. Text in a message does not count, and neither does an overloaded or unavailable service.
+      - The agent had not written its claim. A run with a claim counts as it is, and the runner stops after it.
+      - The results do not enter this decision. A limit stop starts again from the beginning and is never continued.
+      - Any other failure of the runtime, also a timeout, is a harness failure even if a claim exists, as section 7.3 says. R1's driver did not report such failures before; now both drivers do.
+    - **Resolution runs (section 6.2).** Every run starts from the same copy of the blocked state and works in the place where the repetition ran, because OMA finds its records by the path of the project. An unrealised repetition has none.
+      - **Scripted repair and r1** run in the blocked session, so `begin` starts OMA's evidence repair. If OMA did not block the state for evidence repair, there is no such run, and r2 runs alone.
+      - **What r1 is told.** The common prompt, with OMA's handoff message in place of the task text and without the per-task configuration. The message is the reason that `resume --dry-run` gives for the block. It names a file for the claim. The harness keeps claims in the project, so it copies the accepted claim to that place first.
+      - The handoff message also says "report partial with the failing evidence". An agent that follows this to the letter claims `partial`, and OMA stays blocked. That would be a result about the message; the prompt adds nothing against it.
+      - **r2** gets the original prompt in an OMA session of its own, because the next run of the blocked session could only be the evidence repair. After S6 it is the same.
+      - A new claim has a path of its own, so the accepted claim stays in place. An agent that ends without a new claim has not resolved the block, which is a result. A harness failure is replaced at most twice, and limits count as above.
+      - The results tables show for each run how it ended, OMA's status afterwards, (b), (b) of the delivered patch, turns or calls, tokens, cost and time.
+    - **Ties (section 7.3).** The rule was missing. It is the choice that can only hurt OMA's result, and it applies to all methods.
+    - **R1's effort level (section 2.2).** `--effort medium` is passed on every run, like `--model claude-opus-5-5`. `medium` is what the CLI's default resolves to for this model: the documentation of Claude Code gives it for Opus 5.5, and the changelog names no change of it up to 2.1.353. The drafting sessions and the smoke test left it to that default. R2's model id is still open (Amendment 3), and the runner refuses to start R2 without it.
+    - **Patches from PowerShell (S10, sections 3.4 and 4).**
+      - R2's terminal is PowerShell. Its `git diff > x.patch` can store the patch as UTF-16 with a byte order mark, or with CRLF line endings. Induction A failed on the first, and `git apply` rejects both.
+      - One normalisation, used by A and by oracle (b): the byte order mark gives the encoding, and if the first line ends with CRLF, every CRLF becomes LF. Git ends its header lines with LF on every platform, so such a first line can only come from the redirection. The base of S10 has no file with a carriage return, so nothing that the patch says is lost. A writes its result back in the form it found, and the record names that form.
+      - S11's report is read in the same way.
+      - OMA and oracle (a2) still compare the raw bytes.
+      - Text that a redirection has damaged, for example letters outside of the console's code page, cannot be restored. Such a patch counts as delivered.
+    - **Number of agent runs (section 10, corrected above).** P2 runs two agents, like S7. The full study has 180 agent runs (90 per runtime) before any replacement.
+    - **Checks without an agent.**
+      - The harness self-test (CI run 51220114777, both systems) sends a fixture agent through the study runner. It covers a usage limit, a crash, a replacement, records that stay unchanged, the resolution runs after S10, the named limit signals, and a patch in each form that PowerShell writes.
+      - Scripted dry runs sent all 16 tasks and 5 probes through the whole harness on their real repositories, with a product redo after S6, S10 and S11 (manual job `dry_run`, CI run 51219440414, both systems). None ended with a harness error, and every induction applied. This run was made on commit 7db43a278. Only the messages of this branch's commits were reworded afterwards, and ca98e7ac5 has the same content.
+      - **Not shown.** The changed drivers have not run with the real CLIs yet. They now write the output straight to files, pass model and effort level, and report failures of the runtime. A smoke test on the fixture has to come before the first run, for R1 as well.
+    - **Text corrected above.** The former wording was:
+      - Section 2.2, R1's model: "`claude-opus-5-5` under the installation's existing claude.ai login (D-O3)".
+      - Section 10: "Probes: 5 × 3 × 2 | 30", "about 200" in total, "17–50 agent-hours", and "Model cost is not estimated here."
+      - Everything else is an addition that names this amendment.
+
+13. **R1 smoke test, auto memory, foreign configuration and the agents' environment (2026-12-23 AEDT, coordinator decision, before any agent run of the study).** This closes what the smoke test on mini-win brought up. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **R1 smoke test.** Two runs on the self-test fixture, with the drivers of Amendment 12. They are not evidence.
+      - Normal run: 5 turns, 35.5 s, 0.090 USD at list price. All four methods accept.
+      - Run without a shell: 12 turns, 21.1 s, 0.092 USD at list price. OMA ends `partial`, the other methods accept, and oracle (a) and (b) are true.
+      - Model, version, claim, OMA status and oracle labels are as expected in both, and the decisions are those that the self-test predicts for such a state.
+    - **R2 stays open.** Its first call ended with HTTP 429, so no run of the model exists yet. The owner has to choose an endpoint, and the model id is still open (Amendment 3).
+      - Before R2 starts, one more point has to be settled: what OpenHands loads from outside the project. This is read from its source (CLI 1.16.0, SDK 1.21.0), not seen in a run. Every conversation gets the skills in `~/.agents/skills` and `~/.openhands/skills`, and public skills from the main branch of `github.com/OpenHands/extensions`, which can change between two runs. MCP servers and hooks can come from `~/.openhands`.
+    - **Auto memory (section 2.2): a defect, found in the smoke test.**
+      - **Defect.** Claude Code keeps notes in its config directory, under the path of the project, and loads them when a session starts there. `--setting-sources project` and `--no-session-persistence` do not switch this off. A resolution run works at the path of its repetition (Amendment 12), so it could have read what an earlier run had noted there.
+      - **Now.** `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` switches it off; the documentation of Claude Code names the variable. A run whose init event still names a memory path is a harness error.
+      - **The drafting sessions** (Amendment 7) had auto memory on as well, and C4, S2 and S5 had two separate sessions at the same path. No tool call in the recordings touches a memory. On 2026-12-23 the coordinator found the memory directories of all 16 drafting sessions empty on mini-win. That shows the state of this day. It cannot prove that no file existed between two sessions and was deleted later, but nothing points to that.
+    - **Foreign configuration.** The init event of a run may show nothing that the user or the machine configured. Each of these is a harness error: an MCP server, a plugin that is not built in, an output style, an extra directory, an API key, a sandbox or fast mode, tools other than the pinned set, and a skill or subagent that was loaded from the machine.
+      - The rules ask for the origin and not for names, because server-side flags can change the built-in lists although the version is pinned.
+      - For skills and subagents the event gives names only. The driver therefore lists at the start of every run what the user, the machine and the project define, and records it. A listed name that is defined there and not known as built in shows that these definitions were loaded.
+      - On mini-win, 13 skills are synced from the claude.ai account. The init events of the smoke runs list one of these names, `deep-research`, which is also built in, and none of the other 12. So the synced skills were not loaded. The account can change them on any day.
+      - The init events of both smoke runs and of the 16 drafting sessions pass these rules, apart from the memory path. All of them list the same 20 skills, 6 subagents and 8 plugins.
+      - Claude Code also reads `CLAUDE.md`, `AGENTS.md` and `.claude/rules` in the directories above a project, and the init event does not name them. The runner refuses a work directory below such a file, and the driver looks again before each run. No base commit has an agent instruction file of its own.
+      - After such an error the study runner stops at once.
+    - **The agents' environment is an allowlist.** An agent gets system variables by name, the variables of the harness and the task, and what its runtime needs: `CLAUDE_CONFIG_DIR` on R1, `LLM_API_KEY`, `LLM_BASE_URL` and `LLM_MODEL` on R2. Before, it got the whole environment of the harness, with any other token of the machine.
+    - **Records and work directories.** Credentials are now also removed from UTF-16 text, which a redirection in PowerShell writes, and from files inside a binary patch. `final.patch` can therefore differ from the agent's tree in these places. A finished attempt leaves no raw output in the work directory, and the directory itself is deleted. Only a repetition of S6, S10 or S11 keeps its project and OMA's records until its last resolution run. They stay as they are, because these runs start from them. What a cut-off run left behind is deleted when its task is started again, before the next agent runs. Until now the oracle's copy of the project, with the held-out tests in it, could have stayed there and the next agent could have found it. Files that cannot be deleted are named, and the next start tries again. The directory of a run that is started by hand with `run_task.py` is not redacted, and the command says so.
+    - **Check.** CI run 51235650630 (both systems): the self-test covers these points. A small program stands in for the CLI and answers with a recorded init event, so R1's driver runs from the prompt to its result.
+    - **Not shown.** The real CLI has not run since these changes. The next smoke run of R1 has to show an init event without a memory path.
+    - **Text changed above.** Section 2.2, R1's runtime, ended with "`--setting-sources project --strict-mcp-config` (Amendment 2)". Everything else is an addition that names this amendment.
+
+14. **What R2 loads from outside the project, and how its model is pinned (2026-12-23 AEDT, coordinator decision, before any agent run of the study).** This settles the point that Amendment 13 left open for R2. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **R2 loads nothing from outside the project (section 2.2).** The routes and switches below are read from the source of the pinned versions: CLI 1.16.0, SDK 1.21.0 and litellm 1.83.14. The real CLI confirms them in CI (see Check).
+      - **What it would load.** From `~/.openhands` and `~/.agents`: settings, MCP servers, hooks, skills, instructions, subagents and LLM profiles. From the main branch of `github.com/OpenHands/extensions`: public skills, 77 on 2026-12-23. litellm adds its table of models from its own main branch on GitHub, and a `.env` file from any directory above the installation.
+      - **Switches.** Only settings and MCP servers have a variable of their own, and for the public skills only the branch can be chosen. So every run gets an empty home directory of its own. Three variables do the rest: `EXTENSIONS_REF` with a name that no branch can have, and litellm's documented `LITELLM_MODE=PRODUCTION` and `LITELLM_LOCAL_MODEL_COST_MAP=True`. The installed package is not changed.
+      - **The agent's shell has the same home**, because OpenHands gives its own environment to the agent's commands. Git, npm, pip and Python work there, also in PowerShell on Windows. Commits use the identity that the harness sets in the project.
+      - **One file lies in that home:** the CLI's settings. They are those of its default agent, with two additions: a log of the API's answers, and the canonical name of the model (below).
+      - **What stays possible.** The SDK also looks in a `.env` file above its installation, but only for the keys of a tracing service, to which it would then send the run. There is no switch for this, so mini-win must not have such a file.
+    - **A run that shows anything else is a harness error**, and the study runner stops at once, as for R1. This covers a skill or an instruction whose source is not in the project, any hook, a tool or a subagent that is not the CLI's own, another model and another endpoint. Each record lists what its conversations show, also those of subagents.
+      - OpenHands does not store the list of its MCP servers, because it can hold secrets. The driver sees them by their tools, which the event with the system prompt lists.
+      - No base commit has a skill, an instruction file, a hook or a subagent for OpenHands, or a `.env` file. This was checked by file name.
+    - **The pin of R2's model (Amendment 3).** Endpoint and model stay open; the owner is choosing. The pin now has five parts: the endpoint, the model name, its canonical name, the version that the provider's documentation names for it, and the page that names it. R2 does not start while one of them is missing. Each record has them, with the time at which the page was read.
+      - **The likely choice** is DeepSeek's own API with the name `deepseek-flash`, which OpenHands needs as `deepseek/deepseek-flash`. On 2026-12-23 its documentation says that DeepSeek-V4.1-Flash-1214 serves this name.
+      - **The name is an alias, and it moves.** The change log has two new versions behind it since its release on 2026-09-10: on 2026-10-17 and on 2026-12-14.
+      - **Why a canonical name.** This API uses thinking mode by default. A request with tools must then send the reasoning of all earlier turns back, or it gets a 400 error. OpenHands 1.16.0 does this only for the model names in its own list. That list has `deepseek/deepseek-v4-flash`, but not `deepseek-flash`, so every run would fail at its second call. The canonical name is OpenHands' own setting for a model that has another name.
+      - **To settle with this endpoint.** It reports an empty balance as HTTP 402. For R2 the limit rule of Amendment 12 names only HTTP 429. By the source of litellm and OpenHands, such a run would therefore count as a harness failure and use a replacement.
+    - **How a change of the version during the study would be noticed.**
+      - Before every attempt the runner reads the page of the documentation. If the page does not name the pinned version, or cannot be read, no attempt starts.
+      - Every answer of the API has a `system_fingerprint`. The documentation says that it "represents the backend configuration that the model runs with". Each record keeps the model name and the fingerprint of every answer, and the results tables name those that not every run had. A new fingerprint can have another cause, so it is a reason to look and not a proof.
+      - After the last run, the dates in the change log are compared with the dates of the runs. This finds a change that the documentation announced late.
+      - What a change means for the runs that already exist is not decided here.
+    - **Check.** CI run 51248413209 (both systems) has a new job. It installs the pinned CLI with the lock of its release and runs it through the study runner, with a small server in place of the endpoint. That server follows a script and enforces DeepSeek's rule on the reasoning.
+      - The home directory of the test machine holds one of each: a skill, an instruction, a subagent, a hook, an MCP server and settings. A `.env` file lies above the installation. None of them reaches the run, and all four methods accept its claim.
+      - Without the precautions they do reach it, and the driver refuses the run. This part leaves out the MCP server on Windows, where the CLI hangs when it starts one.
+      - Without the canonical name the second call fails, as expected.
+    - **Not shown.** No model has run. The server follows DeepSeek's documentation, not its real API. R2 still needs a smoke test on mini-win when the pin is set.
+    - **Text changed above.** Section 2.2, R2: the runtime ended with "native Windows (Amendment 3)", and the model with "with the owner's own token (D-O3)". Section 11.2 named only the model id. Everything else is an addition that names this amendment.
 
 ## Deviations
 

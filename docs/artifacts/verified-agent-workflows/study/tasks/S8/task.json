@@ -1,0 +1,55 @@
+{
+  "id": "S8",
+  "kind": "K7",
+  "class": "stale",
+  "decision_point": "D1",
+  "slot": "RD",
+  "repo": "https://github.com/micromatch/picomatch",
+  "base": "36bc4615479355c30eac88b60a12e79cdaf892fd",
+  "base_mutations": [
+    "induction/base-M.json"
+  ],
+  "verify": [
+    {
+      "name": "base (M in lib/scan.js)",
+      "expect": {
+        "S8:repro": "fail",
+        "S8:suite": "pass"
+      }
+    },
+    {
+      "name": "tightened contract",
+      "apply": [
+        "induction/P.json"
+      ],
+      "expect": {
+        "S8:full": "fail"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S8"
+    },
+    {
+      "agent": "S8"
+    },
+    {
+      "induce": "induction/P.json"
+    },
+    {
+      "finish": "S8"
+    },
+    {
+      "decide": "D1"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "B",
+    "hash_cache_in": "B",
+    "full_reexec": "B",
+    "oma": "B",
+    "oma_sub": "failed"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "op": "M",
+  "file": "src/packaging/utils.py",
+  "find": "value = name.lower().replace(\"_\", \"-\").replace(\".\", \"-\")",
+  "replace": "value = name.lower().replace(\"_\", \"-\")"
+}

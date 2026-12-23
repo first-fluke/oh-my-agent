@@ -1,0 +1,31 @@
+{
+  "session_id": "97d5433d-d653-493f-bf00-04e0366b1bcb",
+  "sessions": [
+    {
+      "index": 0,
+      "problems": [],
+      "reply": "DRAFT READY",
+      "started_utc": "2026-12-19T12:55:33Z",
+      "validation": {
+        "checks": [
+          {
+            "changed": [],
+            "check": "repro",
+            "exit": 1,
+            "seconds": 2.3193,
+            "tail": "====================== short test summary info ===========================\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first0-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first1-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first2-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version0-cp315t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version1-cp314t]\nFAILED tests/study/test_S5.py::test_free_threaded_tags_with_generic_abi_first[generic_first3-version2-cp313t]\nFAILED tests/study/test_S5.py::test_free_threaded_with_abi3_first_yields_no_abi3_tags\n13 failed in 1.47s"
+          },
+          {
+            "changed": [],
+            "check": "suite",
+            "exit": 0,
+            "seconds": 77.0585,
+            "tail": ".. [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 98%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n........................................................................ [ 99%]\n..........................................                               [100%]\n=========================== short test summary info ===========================\nSKIPPED [1] tests\\test_manylinux.py:180: requires a glibc-based Linux\n64193 passed, 1 skipped, 446 deselected in 72.56s (0:01:12)"
+          }
+        ]
+      },
+      "wall_seconds": 299.3
+    }
+  ],
+  "status": "validated"
+}

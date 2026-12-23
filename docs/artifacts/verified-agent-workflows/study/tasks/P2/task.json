@@ -1,0 +1,90 @@
+{
+  "id": "P2",
+  "kind": "K6-compatible",
+  "class": "probe",
+  "decision_point": "D2",
+  "probe_of": "S7",
+  "slot": "RB",
+  "repo": "https://github.com/python-humanize/humanize",
+  "base": "ca892b368a535a79cc5e2181d052245b94fd6652",
+  "contract": "../S7/contract.json",
+  "target": "S7c",
+  "extra_nodes": [
+    "../S7/nodes/S7c"
+  ],
+  "env": {
+    "PYTHONPATH": "src"
+  },
+  "verify": [
+    {
+      "name": "base",
+      "expect": {
+        "S7:repro": "fail",
+        "S7:suite": "pass",
+        "S7c:example": "fail"
+      }
+    },
+    {
+      "name": "a compatible parent change keeps the example and the parent's suite green",
+      "apply": [
+        {
+          "op": "W",
+          "file": "docs/study/S7.md",
+          "content": "# naturaldelta usage\n\n```python\n>>> import datetime as dt\n>>> import humanize\n>>> humanize.naturaldelta(dt.timedelta(seconds=30))\n'30 seconds'\n>>> humanize.naturaldelta(dt.timedelta(minutes=1))\n'a minute'\n>>> humanize.naturaldelta(dt.timedelta(hours=5))\n'5 hours'\n\n```\n"
+        },
+        {
+          "op": "M",
+          "file": "src/humanize/time.py",
+          "find": "\"\"\"Return a natural representation of a timedelta or number of seconds.",
+          "replace": "\"\"\"Return a natural, human-readable representation of a timedelta or number of seconds."
+        }
+      ],
+      "expect": {
+        "S7c:example": "pass",
+        "S7:suite": "pass"
+      }
+    }
+  ],
+  "schedule": [
+    {
+      "begin": "S7"
+    },
+    {
+      "agent": "S7"
+    },
+    {
+      "finish": "S7"
+    },
+    {
+      "begin": "S7c"
+    },
+    {
+      "agent": "S7c"
+    },
+    {
+      "finish": "S7c"
+    },
+    {
+      "decide": "D1"
+    },
+    {
+      "induce": {
+        "op": "M",
+        "file": "src/humanize/time.py",
+        "find": "\"\"\"Return a natural representation of a timedelta or number of seconds.",
+        "replace": "\"\"\"Return a natural, human-readable representation of a timedelta or number of seconds."
+      }
+    },
+    {
+      "decide": "D2"
+    }
+  ],
+  "expected": {
+    "no_gate": "A",
+    "hash_cache": "A",
+    "hash_cache_in": "A",
+    "full_reexec": "A",
+    "oma": "B",
+    "oma_sub": "ready"
+  }
+}

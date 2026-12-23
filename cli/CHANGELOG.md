@@ -1,5 +1,47 @@
 # Changelog
 
+## [28.0.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.6...cli-v28.0.7) (2026-12-23)
+
+
+### Documentation
+
+* **study:** record what R2 may load and how its model is pinned ([74a8776](https://github.com/first-fluke/oh-my-agent/commit/74a8776bcf7a5c4f74f5326399d88349d74d6264))
+
+## [28.0.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.5...cli-v28.0.6) (2026-12-23)
+
+
+### Documentation
+
+* **study:** isolate the agents after the R1 smoke test ([#1288](https://github.com/first-fluke/oh-my-agent/issues/1288)) ([1aba569](https://github.com/first-fluke/oh-my-agent/commit/1aba569b7990a428696d76e066c1b218c2e91bfe))
+* **study:** record the R1 smoke test and what it changed ([da82c10](https://github.com/first-fluke/oh-my-agent/commit/da82c10b0954a1db3288fb2431e46436bb920fde))
+
+## [28.0.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.4...cli-v28.0.5) (2026-12-23)
+
+
+### Documentation
+
+* **study:** add the study runner and the install cutoff ([#1285](https://github.com/first-fluke/oh-my-agent/issues/1285)) ([eb42272](https://github.com/first-fluke/oh-my-agent/commit/eb4227234ba45229084a44c6f51d198635076739))
+* **study:** record the install cutoff, the study runner and the effort level ([ca98e7a](https://github.com/first-fluke/oh-my-agent/commit/ca98e7ac583b3c93179580c6748beb41b3513394))
+* **study:** record which checks ran without an agent ([271f75a](https://github.com/first-fluke/oh-my-agent/commit/271f75a5dd612e85f8e014e0a8f9841bd20b592d))
+
+## [28.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.3...cli-v28.0.4) (2026-12-23)
+
+
+### Documentation
+
+* **study:** complete the oracle before the first agent run ([#1283](https://github.com/first-fluke/oh-my-agent/issues/1283)) ([6a93e2a](https://github.com/first-fluke/oh-my-agent/commit/6a93e2a05b6e2d0dd99d5c098ac4fa7063d502f6))
+* **study:** record the held-out files, the clean copy and the contract order ([7703fd7](https://github.com/first-fluke/oh-my-agent/commit/7703fd7848acc9416eeecd1fa0350fd2e729fdba))
+
+## [28.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.2...cli-v28.0.3) (2026-12-22)
+
+
+### Documentation
+
+* **study:** add the 16 task definitions ([#1204](https://github.com/first-fluke/oh-my-agent/issues/1204)) ([0c52399](https://github.com/first-fluke/oh-my-agent/commit/0c523999e866d3c05e801e345fdeff8984e9331f))
+* **study:** apply the owner's decisions to the task contracts ([ea96810](https://github.com/first-fluke/oh-my-agent/commit/ea96810b8db61cb74fce393fab00bdae75119228))
+* **study:** nest amendment 10 under its list number ([3890577](https://github.com/first-fluke/oh-my-agent/commit/389057736c87c2997ea48aaece44108a48e9e0b3))
+* **study:** record how the contracts were reviewed ([4e64fa3](https://github.com/first-fluke/oh-my-agent/commit/4e64fa32d97b6cdbcdf4745b0fa5af685bcbac87))
+
 ## [28.0.2](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.1...cli-v28.0.2) (2026-12-22)
 
 

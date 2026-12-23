@@ -1,0 +1,6 @@
+{
+  "op": "U",
+  "file": "src/humanize/i18n.py",
+  "find": "getattr(_CURRENT, \"locale\", None), \",\")",
+  "replace": "getattr(_CURRENT, \"locale\", None), \".\")"
+}
