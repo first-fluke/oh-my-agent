@@ -34,10 +34,10 @@ Confirmed in the mini-win smoke test (Claude Code 2.1.353, native
   directory lies in the config directory and is named after the project's path, so a
   resolution run could read what the repetition at the same path had noted.
 - Every run has a folder of its own for temporary files, which the driver deletes
-  (Amendment 16). The CLI keeps the output of commands in `claude/` there, for about
-  30 days, so in the machine's folder the agent of a later run could read it. In Git
-  Bash, `/tmp` is that own folder only if no other Git Bash is open. In the config
-  directory a run leaves nothing but an empty folder, `session-env/<session id>`.
+  (Amendment 16). The CLI keeps the output of background commands in `claude/` there,
+  for about 30 days, so in the machine's folder the agent of a later run could read it.
+  In Git Bash, `/tmp` is that own folder only if no other Git Bash is open. In the
+  config directory a run leaves only an empty folder, `session-env/<session id>`.
 - The init event has to show the pinned runtime and nothing of the user's or the
   machine's own configuration (`foreign`). The rules ask where an entry comes from and
   not for its name, because the lists of built-in skills, subagents and plugins can
