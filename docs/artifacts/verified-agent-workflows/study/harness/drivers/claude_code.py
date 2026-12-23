@@ -193,7 +193,7 @@ class ClaudeCodeDriver:
 
     def problem(self, work: Path | None = None) -> str | None:
         """Why no run can start with this installation, in projects below `work`, or None."""
-        return version_problem("claude", "STUDY_CLAUDE", self.pins["version"]) \
+        return version_problem("claude", "STUDY_CLAUDE", self.pins["version"], work) \
             or (instructions_from_outside(work / "project") if work else None)
 
     def tools(self, ctx: dict) -> str:

@@ -108,10 +108,11 @@ def lines(path: Path):
         yield from handle
 
 
-def version_problem(name: str, override_env: str, pinned: str) -> str | None:
-    """None if the CLI is there in the pinned version, else what is wrong."""
+def version_problem(name: str, override_env: str, pinned: str, work: Path | None) -> str | None:
+    """None if the CLI is there in the pinned version, else what is wrong. It is asked in `work`, where the agents work:
+    in the study's clone, a version manager can choose another version or refuse to start it (Amendment 16)."""
     try:
-        outcome = run([*executable(name, override_env), "--version"], Path.cwd())
+        outcome = run([*executable(name, override_env), "--version"], work or Path.cwd())
     except FileNotFoundError as error:
         return str(error)
     reported = (outcome["stdout"] + outcome["stderr"]).strip()

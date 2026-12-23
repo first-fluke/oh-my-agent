@@ -270,7 +270,7 @@ class OpenHandsDriver:
         if not re.fullmatch("[!-~]+", key):
             # For example the line break of a file. An HTTP library would quote the whole header in its error text.
             return "LLM_API_KEY has a space, a line break or another character in it that no key has"
-        problem, page = version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"]), documented(self.pins)
+        problem, page = version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"], work), documented(self.pins)
         if problem:
             return problem
         if not page["named"]:

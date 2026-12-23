@@ -267,6 +267,7 @@ class Study:
         if problem:
             self.log(f"stopped, no attempt was started: {problem}")
             return PROBLEM
+        self.work.mkdir(parents=True, exist_ok=True)  # where the driver asks its CLI for the version
         for task in tasks:
             self.close_cut_off(self.series(runtime, task), functools.partial(self.repetition, runtime, task))
             for attempt in attempts(self.series(runtime, task)):
@@ -387,28 +388,32 @@ def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETI
 
 
 # -- command line -----------------------------------------------------------------------------
-def machine() -> dict:
-    """What every record says about the machine (Amendment 4)."""
-    reported = {tool: run([tool, "--version"], STUDY_ROOT)["stdout"].strip() for tool in ("node", "npm", "git")}
+def machine(work: Path) -> dict:
+    """What every record says about the machine (Amendment 4). The tools are asked in `work`, where the agents work: in the
+    study's clone, a version manager can choose another version or refuse to start them (Amendment 16)."""
+    reported = {tool: run([tool, "--version"], work)["stdout"].strip() for tool in ("node", "npm", "git")}
     return {"os": platform.platform(), "python": platform.python_version(), **reported}
 
 
 def problems(runtimes: list[str], work: Path | None) -> list[str]:
     """Why the chosen part cannot run on this machine now."""
-    found = [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem(work))]
-    version = run([*oma_argv(), "--version"], STUDY_ROOT)
+    found = []
+    if work is None:
+        found.append("--work is missing")
+    else:
+        work.mkdir(parents=True, exist_ok=True)  # first, because every version is asked there
+        found += [f"{tool} does not say its version in {work}, so no record could name it"
+                  for tool, reported in machine(work).items() if not reported]
+        if run(["git", "rev-parse", "--show-toplevel"], work)["exit"] == 0:
+            # An agent runtime also reads instruction files from the directories above its project.
+            found.append(f"--work {work} lies in a Git checkout. Choose a directory outside of any")
+    found += [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem(work))]
+    version = run([*oma_argv(), "--version"], work or STUDY_ROOT)
     if version["stdout"].strip() != OMA_VERSION:
         reported = (version["stdout"] + version["stderr"]).strip()[:200]
         found.append(f"OMA reports {reported!r}, but the study pins {OMA_VERSION} (set STUDY_OMA)")
     if git(STUDY_ROOT, "status", "--porcelain", "--untracked-files=no", "--", ".")["stdout"].strip():
         found.append("the study's files differ from the last commit, so a record could not name the code that made it")
-    if work is None:
-        found.append("--work is missing")
-    else:
-        work.mkdir(parents=True, exist_ok=True)
-        if run(["git", "rev-parse", "--show-toplevel"], work)["exit"] == 0:
-            # An agent runtime also reads instruction files from the directories above its project.
-            found.append(f"--work {work} lies in a Git checkout. Choose a directory outside of any")
     try:
         seal.check()
     except seal.SealError as error:
@@ -434,7 +439,7 @@ def main() -> int:
     if found:
         print("\n".join(["Nothing was started:", *(f"- {problem}" for problem in found)]))
         return PROBLEM
-    about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine()}
+    about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine(args.work)}
     try:
         with only_runner(EVIDENCE):
             for runtime in runtimes:
