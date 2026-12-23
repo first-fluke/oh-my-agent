@@ -28,18 +28,18 @@ Confirmed in the mini-win smoke test (Claude Code 2.1.353, native
 - Variables that mark a nested Claude Code session (CLAUDECODE,
   CLAUDE_CODE_*, CLAUDE_EFFORT, ...) are removed so a harness started from inside
   Claude Code behaves like one started from a plain shell.
+- Model and effort level are passed on every run, so nothing rests on a default of
+  the CLI (Amendment 12). DISABLE_AUTOUPDATER keeps the pinned version in place.
 """
 from __future__ import annotations
 
 import json
-import os
 import time
 from collections import Counter
+from datetime import datetime, timezone
 from pathlib import Path
 
-from studylib.common import run, write_text
-
-from .base import executable, write_prompt
+from .base import executable, lines, run_cli, version_problem, write_prompt
 
 SHELL_TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
 NO_SHELL_TOOLS = "Read,Edit,Write,Glob,Grep"
@@ -53,15 +53,31 @@ def clean_env(env: dict) -> dict:
             if k not in NESTED_ENV and not k.startswith("CLAUDE_CODE_") and k != "ANTHROPIC_API_KEY"}
 
 
-def parse_stream(stdout: str) -> tuple[dict | None, dict | None, Counter]:
-    init, result, tools = None, None, Counter()
-    for line in stdout.splitlines():
+def limit_signal(event: dict) -> dict | None:
+    """What this event says about a limit that was hit. Only these three signals count (Amendment 12)."""
+    kind, info = event.get("type"), event.get("rate_limit_info") or {}
+    if kind == "rate_limit_event" and info.get("status") == "rejected":
+        resets = info.get("resetsAt")
+        return {"signal": "rate_limit_event with status rejected", "window": info.get("rateLimitType"),
+                "resets_at": resets and datetime.fromtimestamp(resets, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}
+    if kind == "assistant" and event.get("error") in ("rate_limit", "billing_error"):
+        return {"signal": f"assistant message with error {event['error']}"}
+    if kind == "result" and event.get("api_error_status") == 429:
+        return {"signal": "result with api_error_status 429"}
+    return None
+
+
+def parse_stream(stream) -> tuple[dict | None, dict | None, Counter, dict | None]:
+    """The init event, the result event, tool calls by name, and the reported limit, from the lines of a stream."""
+    init, result, tools, limit = None, None, Counter(), None
+    for line in stream:
         try:
             event = json.loads(line)
         except json.JSONDecodeError:
             continue
         if not isinstance(event, dict):
             continue
+        limit = limit or limit_signal(event)
         if event.get("type") == "system" and event.get("subtype") == "init":
             init = event
         elif event.get("type") == "result":
@@ -70,40 +86,54 @@ def parse_stream(stdout: str) -> tuple[dict | None, dict | None, Counter]:
             for block in (event.get("message") or {}).get("content") or []:
                 if isinstance(block, dict) and block.get("type") == "tool_use":
                     tools[block.get("name")] += 1
-    return init, result, tools
+    return init, result, tools, limit
+
+
+def runtime_error(status: int | None, init: dict | None, data: dict | None, limit: dict | None, pins: dict) -> dict | None:
+    """How the runtime itself failed, or None. A run that reached its turn cap ended by the agent's own work."""
+    if status is None:
+        code, detail = "timeout", "the run reached its time limit"
+    elif not data:
+        code, detail = "no result", f"the CLI exited with status {status} and without a result event"
+    elif data.get("is_error") and data.get("subtype") != "error_max_turns":
+        code, detail = str(data.get("api_error_status") or data.get("subtype")), str(data.get("result") or data.get("errors"))
+    else:
+        reported = {"model": (init or {}).get("model"), "version": (init or {}).get("claude_code_version")}
+        if reported == {key: pins[key] for key in reported}:
+            return None
+        code, detail, limit = "not the pinned runtime", f"the CLI reports {reported}", None
+    return {"code": code, "detail": detail[:500], "limit": limit}
 
 
 class ClaudeCodeDriver:
     name = "claude-code"
 
-    def __init__(self, max_turns: int = 80, timeout: int = 3600):
+    def __init__(self, version: str, model: str, effort: str, max_turns: int = 80, timeout: int = 3600):
+        self.pins = {"version": version, "model": model, "effort": effort}
         self.max_turns, self.timeout = max_turns, timeout
+
+    def problem(self) -> str | None:
+        """Why no run can start with this installation, or None."""
+        return version_problem("claude", "STUDY_CLAUDE", self.pins["version"])
 
     def argv(self, ctx: dict) -> list[str]:
         no_shell = "no_shell" in ctx["config"]
-        argv = [*executable("claude", "STUDY_CLAUDE"), "-p",
+        return [*executable("claude", "STUDY_CLAUDE"), "-p", "--model", self.pins["model"], "--effort", self.pins["effort"],
                 "--output-format", "stream-json", "--verbose", "--max-turns", str(self.max_turns),
                 "--setting-sources", "project", "--strict-mcp-config", "--no-session-persistence",
                 "--tools", NO_SHELL_TOOLS if no_shell else SHELL_TOOLS,
                 "--permission-mode", "acceptEdits" if no_shell else "bypassPermissions"]
-        if os.environ.get("STUDY_CLAUDE_MODEL"):
-            argv += ["--model", os.environ["STUDY_CLAUDE_MODEL"]]
-        if os.environ.get("STUDY_CLAUDE_EFFORT"):
-            argv += ["--effort", os.environ["STUDY_CLAUDE_EFFORT"]]
-        return argv
 
     def run(self, ctx: dict) -> dict:
         out = Path(ctx["out"])
         write_prompt(ctx)
-        env = clean_env(ctx["env"])
         argv = self.argv(ctx)
         started = time.perf_counter()
         # The prompt goes on stdin: a pointer to prompt.md outside the repository is
         # refused under acceptEdits (no-shell runs), and stdin avoids multi-line argv.
-        result = run(argv, ctx["root"], env=env, timeout=self.timeout, input_text=ctx["prompt"])
-        write_text(out / "events.jsonl", result["stdout"])
-        write_text(out / "stderr.txt", result["stderr"])
-        init, data, tools = parse_stream(result["stdout"])
+        status = run_cli(argv, ctx, dict(clean_env(ctx["env"]), DISABLE_AUTOUPDATER="1"), self.timeout,
+                         out / "events.jsonl", out / "stderr.txt", input_text=ctx["prompt"])
+        init, data, tools, limit = parse_stream(lines(out / "events.jsonl"))
         metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "argv": argv[1:],
                    "tool_calls": dict(tools),
                    "command_tool_calls": sum(n for t, n in tools.items() if t in COMMAND_TOOLS)}
@@ -121,6 +151,7 @@ class ClaudeCodeDriver:
         if "no_shell" in ctx["config"] and metrics["command_tool_calls"]:
             metrics["no_shell_violated"] = True
         # `is_error` must be checked: sign-in or rate-limit errors set it while `subtype` stays "success".
-        failed = result["exit"] != 0 or not data or data.get("is_error") or metrics.get("no_shell_violated")
-        return {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics,
-                "process_exit": result["exit"]}
+        failed = status != 0 or not data or data.get("is_error") or metrics.get("no_shell_violated")
+        outcome = {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics, "process_exit": status}
+        error = runtime_error(status, init, data, limit, self.pins)
+        return {**outcome, "runtime_error": error} if error else outcome

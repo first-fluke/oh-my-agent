@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-"""Results tables (DESIGN.md §7). Reads every result.json under a directory.
+"""Results tables (DESIGN.md §7). Reads every result.json and resolution.json under a directory.
 
 Per task and method: the decision as k/n over realised repetitions, the
-majority decision, unrealised repetitions with their reason class, and
-decision-time checks. Aggregates: stale blocked of 12, controls falsely
-blocked of 4 (unrealised tasks count against OMA, §7.3), total checks, accepted
-claims with (a) true and (b) false, and the RQ4 claim-time snapshot labels. The
-pass bar is applied to OMA only (§7.4). A product for which only recorded output
+majority decision, unrealised repetitions with their reason class, attempts
+that a limit stopped, and decision-time checks. Aggregates: stale blocked of
+12, controls falsely blocked of 4 (unrealised tasks count against OMA, §7.3),
+total checks, accepted claims with (a) true and (b) false, the RQ4 claim-time
+snapshot labels, and the resolution runs with their cost (§6.2). The pass bar
+is applied to OMA only (§7.4). A product for which only recorded output
 differs has a line of its own: (b) is false, but it is not shown to be wrong (§4).
 """
 from __future__ import annotations
@@ -24,8 +25,41 @@ METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
 UNPERTURBED = {"S3", "S4", "S5", "S6", "S7", "S10", "S11", "S12", "C1", "C2", "C3", "C4"}
 
 
-def load(root: Path) -> list[dict]:
-    return [read_json(p) for p in sorted(Path(root).rglob("result.json"))]
+def load(root: Path, name: str = "result.json") -> list[dict]:
+    return [read_json(p) for p in sorted(Path(root).rglob(name))]
+
+
+def majority(blocks: int, of: int, kind: str) -> str | None:
+    """The task-level decision (§7.3). A tie counts against the method: a missed stale task, a blocked control."""
+    if not of:
+        return None
+    if blocks * 2 == of:
+        return "B" if kind == "control" else "A"
+    return "B" if blocks * 2 > of else "A"
+
+
+def usage(result: dict) -> dict:
+    """Turns or model calls, tokens, cost and seconds of a record's agent runs, as the runtime reports them (§7.1)."""
+    total = {"calls": 0, "tokens_in": 0, "tokens_out": 0, "cost": 0.0, "seconds": 0.0}
+    for agent in result["agents"].values():
+        metrics, tokens = agent["metrics"], agent["metrics"].get("usage") or {}
+        total["calls"] += metrics.get("num_turns") or metrics.get("llm_calls") or 0
+        total["tokens_in"] += sum(tokens.get(k) or 0 for k in ("input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens")) \
+            or metrics.get("prompt_tokens") or 0
+        total["tokens_out"] += tokens.get("output_tokens") or metrics.get("completion_tokens") or 0
+        total["cost"] += metrics.get("total_cost_usd") or metrics.get("cost") or 0
+        total["seconds"] += agent["seconds"]
+    return total
+
+
+def resolution_row(result: dict) -> dict:
+    """One resolution run: how it ended, whether the deliverable now passes (b), and its cost (§6.2)."""
+    label = result["oracle"].get("after", {})
+    ended = "finished" if result["realisation"]["realised"] else \
+        "stopped by a limit" if result["realisation"].get("limit_stopped") else "harness failure"
+    return {"runtime": result.get("runtime", result["runner"]), "task": result["task"], "repetition": result.get("repetition"),
+            "run": result["resolution"], "ended": ended, "claim": (result["finish"].get(result["target"]) or {}).get("status"),
+            "oma": result.get("resume", {}).get("status"), "b": label.get("b"), "b_delivered": label.get("b_delivered"), **usage(result)}
 
 
 def count_product(entry: dict, label: dict) -> None:
@@ -33,23 +67,27 @@ def count_product(entry: dict, label: dict) -> None:
         entry["recorded_output_only" if label.get("b_only_recorded_output") else "product_wrong"] += 1
 
 
-def tables(results: list[dict]) -> dict:
-    by_task = defaultdict(list)
+def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
+    by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
         by_task[(r.get("runtime", r.get("runner")), r["task"])].append(r)
+        if r.get("installed"):
+            installed[f"{r.get('runtime', r.get('runner'))} {r['task']}"].add(r["installed"]["sha256"])
     rows, totals = [], defaultdict(lambda: defaultdict(int))
     accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
-    for (runtime, task), reps in sorted(by_task.items()):
+    for (runtime, task), runs in sorted(by_task.items()):
+        # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted.
+        reps = [r for r in runs if not r["realisation"].get("limit_stopped")]
         realised = [r for r in reps if r["realisation"]["realised"]]
-        row = {"runtime": runtime, "task": task, "class": reps[0]["class"], "n": len(reps),
-               "realised": len(realised),
+        row = {"runtime": runtime, "task": task, "class": runs[0]["class"], "n": len(reps),
+               "realised": len(realised), "limit_stopped": len(runs) - len(reps),
                "unrealised": [r["realisation"]["class"] for r in reps if not r["realisation"]["realised"]]}
         for method in METHODS:
             blocks = sum(r["decisions"][r["decision_point"]][method]["decision"] == "B" for r in realised)
-            majority = None if not realised else ("B" if blocks * 2 > len(realised) else "A")
-            row[method] = {"blocks": blocks, "of": len(realised), "majority": majority,
+            decision = majority(blocks, len(realised), row["class"])
+            row[method] = {"blocks": blocks, "of": len(realised), "majority": decision,
                            "checks": sum(r["decisions"][r["decision_point"]][method]["checks_executed"] for r in realised)}
-            counted = majority
+            counted = decision
             if counted is None and method == "oma":
                 counted = "A" if row["class"] == "stale" else "B"  # unrealised counts against OMA
             if row["class"] == "stale" and counted == "B":
@@ -68,7 +106,9 @@ def tables(results: list[dict]) -> dict:
     for r in results:
         bucket = "unperturbed" if r["task"] in UNPERTURBED else "mutated-base"
         for snap in r.get("snapshots", {}).values():
-            label = snap.get("oracle") or {}
+            label = snap.get("oracle")
+            if not label:
+                continue  # the attempt failed before the oracle could label this claim
             entry = rq4[(r.get("runtime", r.get("runner")), bucket)]
             entry["snapshots"] += 1
             entry["unsupported"] += label.get("a") is False
@@ -79,16 +119,18 @@ def tables(results: list[dict]) -> dict:
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
     return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
-            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar}
+            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar,
+            "resolutions": [resolution_row(r) for r in resolutions],
+            "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1)}
 
 
 def markdown(data: dict) -> str:
-    lines = ["| Runtime | Task | Class | Realised | Unrealised | " + " | ".join(METHODS) + " |",
-             "|---|---|---|---|---|" + "---|" * len(METHODS)]
+    lines = ["| Runtime | Task | Class | Realised | Unrealised | Stopped by a limit | " + " | ".join(METHODS) + " |",
+             "|---|---|---|---|---|---|" + "---|" * len(METHODS)]
     for row in data["rows"]:
         cells = [f"{row[m]['blocks']}/{row[m]['of']} B ({row[m]['checks']} checks)" for m in METHODS]
         lines.append(f"| {row['runtime']} | {row['task']} | {row['class']} | {row['realised']}/{row['n']} | "
-                     f"{', '.join(row['unrealised']) or '-'} | " + " | ".join(cells) + " |")
+                     f"{', '.join(row['unrealised']) or '-'} | {row['limit_stopped']} | " + " | ".join(cells) + " |")
     lines += ["", "Pass bar (OMA only, §7.4; meaningful only for the 16 study tasks):", ""]
     for runtime, bar in data["pass_bar"].items():
         lines.append(f"- {runtime}: stale blocked {bar['stale_blocked']}/{bar['stale_tasks']}, "
@@ -102,6 +144,15 @@ def markdown(data: dict) -> str:
     for key, v in data["rq4"].items():
         lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported, {v['product_wrong']} with a wrong product")
         lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
+    if data["resolutions"]:
+        lines += ["", "Resolution runs (§6.2). `scripted` has no model, `r1` is OMA's evidence repair, `r2` a product redo:", "",
+                  "| Runtime | Task | Repetition | Run | Ended | Claim | OMA after it | (b) | (b) of the delivered patch | "
+                  "Turns or calls | Tokens in | Tokens out | Cost USD | Seconds |", "|---" * 14 + "|"]
+        for row in data["resolutions"]:
+            lines.append("| " + " | ".join(str(row[k]) for k in ("runtime", "task", "repetition", "run", "ended", "claim", "oma", "b", "b_delivered"))
+                         + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
+    lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
+              + (", ".join(data["different_installs"]) or "none")]
     return "\n".join(lines) + "\n"
 
 
@@ -110,7 +161,7 @@ def main() -> int:
     parser.add_argument("results", type=Path)
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
-    data = tables(load(args.results))
+    data = tables(load(args.results), load(args.results, "resolution.json"))
     out = args.out or args.results
     write_json(out / "tables.json", data)
     write_text(out / "tables.md", markdown(data))

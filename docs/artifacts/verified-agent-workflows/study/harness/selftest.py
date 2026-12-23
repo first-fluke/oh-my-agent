@@ -23,6 +23,7 @@ from harness.selftest_heldout import CASES as HELDOUT_CASES  # noqa: E402
 from harness.selftest_oracle import CASES as ORACLE_CASES, run_cases  # noqa: E402
 from harness.selftest_primitives import primitive_cases  # noqa: E402
 from harness.selftest_seal import CASES as SEAL_CASES  # noqa: E402
+from harness.selftest_study import CASES as STUDY_CASES  # noqa: E402
 from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
@@ -93,7 +94,7 @@ def main() -> int:
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
     if not args.only:
-        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES})]:
+        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **STUDY_CASES})]:
             failed += bool(row["problems"])
             summary.setdefault("primitives", []).append(row)
             print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)

@@ -1,11 +1,15 @@
 """Helpers shared by the real agent drivers."""
 from __future__ import annotations
 
+import contextlib
 import os
+import re
 import shutil
+import signal
+import subprocess
 from pathlib import Path
 
-from studylib.common import write_text
+from studylib.common import resolve_argv, run, write_text
 
 
 def executable(name: str, override_env: str) -> list[str]:
@@ -26,6 +30,49 @@ def write_prompt(ctx: dict) -> Path:
     return path
 
 
-def pointer(prompt_file: Path) -> str:
-    return f"Read the task instructions in the file {prompt_file} and follow them exactly."
+def kill_tree(process: subprocess.Popen) -> None:
+    """End a CLI together with the commands it started."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], capture_output=True, check=False)
+    else:
+        with contextlib.suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
+
+
+def run_cli(argv: list[str], ctx: dict, env: dict, timeout: int, stdout: Path, stderr: Path, input_text: str = "") -> int | None:
+    """Run an agent CLI in the project. Returns its exit status, or None after a timeout.
+
+    The output goes straight to files, so a run that is cut off keeps the trajectory up to that point.
+    """
+    with open(stdout, "wb") as out, open(stderr, "wb") as err:
+        process = subprocess.Popen(resolve_argv(argv, env), cwd=ctx["root"], env=env, stdin=subprocess.PIPE,
+                                   stdout=out, stderr=err, start_new_session=os.name != "nt")
+        try:
+            process.communicate(input_text.encode("utf-8"), timeout=timeout)
+        except subprocess.TimeoutExpired:
+            kill_tree(process)
+            return None
+        except BaseException:
+            kill_tree(process)
+            raise
+        return process.returncode
+
+
+def lines(path: Path):
+    """The lines of a recorded output. Only LF ends a line: JSON strings may hold other line separators."""
+    with open(path, encoding="utf-8", errors="replace", newline="\n") as handle:
+        yield from handle
+
+
+def version_problem(name: str, override_env: str, pinned: str) -> str | None:
+    """None if the CLI is there in the pinned version, else what is wrong."""
+    try:
+        outcome = run([*executable(name, override_env), "--version"], Path.cwd())
+    except FileNotFoundError as error:
+        return str(error)
+    reported = (outcome["stdout"] + outcome["stderr"]).strip()
+    if outcome["exit"] == 0 and re.search(rf"(?<![\d.]){re.escape(pinned)}(?![\d.])", reported):
+        return None
+    return f"{name} --version reports {reported[:200]!r}, but the study pins {pinned}"
 

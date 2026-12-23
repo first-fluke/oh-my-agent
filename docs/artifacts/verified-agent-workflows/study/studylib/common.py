@@ -49,6 +49,32 @@ def write_text(path: Path, text: str) -> None:
         handle.write(text)
 
 
+BYTE_ORDER_MARKS = ((b"\xff\xfe", "utf-16-le"), (b"\xfe\xff", "utf-16-be"), (b"\xef\xbb\xbf", "utf-8"))
+
+
+def read_artifact(path: Path) -> tuple[str, dict]:
+    """The text of an agent's artifact, and the form it was stored in (DESIGN.md §3.4, Amendment 12).
+
+    PowerShell's `>` re-encodes the output of a command: Windows PowerShell writes UTF-16 with a byte order mark,
+    and every version may end lines with CRLF. Two steps undo that and nothing else. The byte order mark gives the
+    encoding. If the first line ends with CRLF, every CRLF becomes LF: Git ends its header lines with LF on every
+    platform, so in a patch such a first line can only come from the redirection.
+    """
+    data = Path(path).read_bytes()
+    mark, encoding = next((m for m in BYTE_ORDER_MARKS if data.startswith(m[0])), (b"", "utf-8"))
+    # Bytes that are no UTF-8 pass through unchanged. UTF-16 that is broken cannot be a usable patch either way.
+    text = data[len(mark):].decode(encoding, "surrogateescape" if encoding == "utf-8" else "replace")
+    crlf = text.split("\n", 1)[0].endswith("\r")
+    return text.replace("\r\n", "\n") if crlf else text, {"byte_order_mark": bool(mark), "encoding": encoding, "crlf": crlf}
+
+
+def write_artifact(path: Path, text: str, form: dict) -> None:
+    """Store a text in the form that `read_artifact` found."""
+    mark = next(m for m, encoding in BYTE_ORDER_MARKS if encoding == form["encoding"]) if form["byte_order_mark"] else b""
+    text = text.replace("\n", "\r\n") if form["crlf"] else text
+    Path(path).write_bytes(mark + text.encode(form["encoding"], "surrogateescape" if form["encoding"] == "utf-8" else "replace"))
+
+
 def rel(path: str) -> str:
     return path.replace("\\", "/").strip("/")
 
@@ -158,6 +184,27 @@ def project_files(root: Path) -> list[str]:
     return [n for n in names if not n.startswith(GENERATED_PREFIXES) and (root / n).is_file()]
 
 
+def tree_patch(root: Path, base: str, dest: Path) -> str | None:
+    """Write the working tree as a binary patch against `base`: tracked and untracked files, without ignored ones.
+
+    It uses an index of its own, so neither the index nor any file of the project changes. Returns what Git said
+    about files that it could not read, or None if the patch is complete.
+    """
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    index = Path(root) / ".git" / "study-index"
+    env = dict(os.environ, GIT_INDEX_FILE=str(index))
+    unread = None
+    for args in (["read-tree", base], ["add", "-A", "--ignore-errors"],
+                 ["diff", "--cached", "--binary", "--no-color", "--no-ext-diff", f"--output={dest}", base]):
+        outcome = run(["git", *args], root, env=env)
+        if outcome["exit"] != 0 and args[0] == "add":
+            unread = outcome["stderr"].strip()
+        elif outcome["exit"] != 0:
+            raise RuntimeError(f"git {args[0]} failed in {root}: {outcome['stderr']}")
+    index.unlink()
+    return unread
+
+
 def tree_digest(root: Path, names=None) -> dict:
     """Content hash per file; used to detect whether a check changed a copy."""
     root = Path(root)
@@ -171,6 +218,9 @@ def tree_digest(root: Path, names=None) -> dict:
 
 
 def _onerror(func, path, _exc):
+    if os.name == "nt" and os.path.isabs(path):
+        # Without this prefix Windows takes a file named `nul` for the device. `2>nul` in Git Bash creates such a file.
+        path = "\\\\?\\" + str(path)
     os.chmod(path, stat.S_IWRITE)
     func(path)
 

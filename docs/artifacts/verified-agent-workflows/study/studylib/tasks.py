@@ -20,14 +20,19 @@ import json
 import os
 import re
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
-from .common import STUDY_ROOT, read_json, rel, run, tree_digest
+from .common import STUDY_ROOT, git, prepare_repo, read_json, rel, run, tree_digest
 
 TASKS = STUDY_ROOT / "tasks"
 POOL = TASKS / "select" / "pool.json"
 CONTRACT_KEYS = {"id", "task", "acceptance_criteria", "required_checks", "inputs", "dependencies", "retry_policy"}
 KINDS = {"D1", "D2"}
+# pip takes a cutoff date since 26.0. First a pinned pip that knows it, then the newest pip as of the base,
+# because pip carries a copy of `packaging` (Amendment 12).
+PIP_AS_OF_BASE = [["python", "-m", "pip", "install", "-q", "pip==26.0"],
+                  ["python", "-m", "pip", "install", "-q", "--upgrade", "pip"]]
 
 
 def pool_entry(repo: str) -> dict:
@@ -91,6 +96,30 @@ def validate_contract(contract: dict, task_id: str | None = None) -> list[str]:
     return problems
 
 
+def base_date(root: Path, base: str) -> str:
+    """When the base commit was made, ISO 8601 in UTC."""
+    seconds = int(git(root, "show", "-s", "--format=%ct", base)["stdout"])
+    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def install_as_of_base(spec: dict, root: Path) -> None:
+    """From here on npm and pip take only what was released before the task's base commit.
+
+    A release of the task's own package that is newer than the base may contain the fix, and the tools that
+    the install brings in depend on some of these packages. The cutoff is part of the task's environment, so
+    one rule covers the install commands, their build dependencies, the oracle's own install and whatever the
+    agent installs. It also keeps the dependencies the same from the first run to the last (Amendment 12).
+    """
+    date = base_date(root, spec["upstream_base"])
+    spec["env"] = {**spec.get("env", {}), "npm_config_before": date, "PIP_UPLOADED_PRIOR_TO": date}
+
+
+def check_out(spec: dict, root: Path, source: str | None = None) -> None:
+    """The task's base with its own files at `root`, and the cutoff date for every install."""
+    prepare_repo(root, spec["repo"], spec["upstream_base"], spec["files"], source=source)
+    install_as_of_base(spec, root)
+
+
 def _node(contract: dict) -> dict:
     return {**copy.deepcopy(contract), "agent": "study-agent"}
 
@@ -134,11 +163,13 @@ def load_task(task_dir: Path, *, session: str | None = None) -> dict:
         # Whose fix the held-out files come from: the task itself, or the task a probe is based on.
         "sealed_task": meta.get("probe_of", meta["id"]),
         "session": session or f"study-{meta['id'].lower()}",
-        "repo": meta["repo"], "upstream_base": meta["base"], "language": pool["language"],
+        "repo": meta["repo"], "package": pool["package"], "upstream_base": meta["base"], "language": pool["language"],
         "files": files, "base_mutations": [resolve(m) for m in meta.get("base_mutations", [])],
         # The repository's install commands (pool.json), then the task's own (P3 installs its formatter).
         # The project and the oracle both run all of them.
-        "environment": [*pool["install"], *meta.get("setup", [])], "env": meta.get("env", {}),
+        "environment": [*(PIP_AS_OF_BASE if pool["language"] == "python" else []), *pool["install"],
+                        *meta.get("setup", [])],
+        "env": meta.get("env", {}),
         "plan": {"max_attempts": 3, "tasks": nodes}, "schedule": schedule,
         "agent_config": meta.get("agent_config", {}), "narrow_check": meta.get("narrow_check", []),
         "oracle": meta.get("oracle", {}), "expected": meta.get("expected", {}),

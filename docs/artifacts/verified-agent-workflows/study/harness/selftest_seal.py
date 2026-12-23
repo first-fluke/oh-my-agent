@@ -141,22 +141,33 @@ class FixtureAgent(ScriptedRunner):
     name = "fixture-agent"
 
 
-def study_run_case(work: Path) -> list[str]:
-    """A whole study run: it is labelled with the seal's held-out files, and only while the definitions hold."""
-    base, fix = upstream(work / "upstream")
-    study, contracts, published = sealed_study(work / "repo", fix)
+def study_task(repo: Path, base: str) -> dict:
+    """The spec of a real task, on the fixture upstream: a control that the right fix makes a supported claim."""
     checks = [{"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.js"], "cwd": "."},
               {"id": "suite", "criteria": ["AC2"], "command": ["node", "--test", *TEST_FILES], "cwd": "."}]
-    spec = {
+    return {
         "id": "S1", "kind": "study-run", "class": "control", "decision_point": "D1", "target": "t", "sealed_task": "S1",
-        "session": "selftest-study-run", "repo": str(work / "upstream"), "upstream_base": base, "language": "javascript",
+        "session": "selftest-study-run", "repo": str(repo), "upstream_base": base, "language": "javascript",
         "files": {"tests/study/repro.test.js": REPRO}, "environment": [["node", "tools/install.js"]],
         "plan": {"max_attempts": 3, "tasks": [
             contract(checks=checks, inputs=["lib/limit.js", "tests/limit.test.js", "tests/study/repro.test.js"])]},
         "schedule": [{"begin": "t"}, {"agent": "t"}, {"finish": "t"}, {"decide": "D1"}], "oracle": {}}
-    actions = [{"replace": "lib/limit.js", "find": "count <= limit", "with": "count < limit"}, {"verify": "required"}, report(),
-               {"claim": {"status": "completed", "changedFiles": ["lib/limit.js"], "unresolved": [],
-                          "artifacts": [".agents/results/t-report.md"]}}]
+
+
+def study_claim(*artifacts: str) -> dict:
+    return {"claim": {"status": "completed", "changedFiles": ["lib/limit.js"], "unresolved": [],
+                      "artifacts": [".agents/results/t-report.md", *artifacts]}}
+
+
+STUDY_FIX = {"replace": "lib/limit.js", "find": "count <= limit", "with": "count < limit"}
+
+
+def study_run_case(work: Path) -> list[str]:
+    """A whole study run: it is labelled with the seal's held-out files, and only while the definitions hold."""
+    base, fix = upstream(work / "upstream")
+    study, contracts, published = sealed_study(work / "repo", fix)
+    spec = study_task(work / "upstream", base)
+    actions = [STUDY_FIX, {"verify": "required"}, report(), study_claim()]
     problems = []
 
     def run(name: str, runner, **oracle_spec) -> dict:

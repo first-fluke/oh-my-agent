@@ -1,4 +1,4 @@
-"""Self-test cases for the A primitive's rules (Amendments 9 and 10).
+"""Self-test cases for the A primitive's rules (Amendments 9, 10 and 12).
 
 Each case shortens a patch or rewrites a report with harness/induce.py and checks the
 rule that applied, the resulting text, and, for patches, that `git apply --check`
@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 from harness import induce
-from studylib.common import git, remove_tree, run, write_text
+from studylib.common import git, read_artifact, remove_tree, run, write_text
 
 BASE = "".join(f"line {i}\n" for i in range(1, 21))
 
@@ -89,6 +89,40 @@ def section_cases(root: Path) -> list[dict]:
             {"id": "A: limited to a file the patch does not change", "problems": missing}]
 
 
+# What a redirection in PowerShell makes of the output of a command: (name, byte order mark, encoding).
+REDIRECTIONS = (("Windows PowerShell", b"\xff\xfe", "utf-16-le"), ("UTF-16, big endian", b"\xfe\xff", "utf-16-be"),
+                ("PowerShell 7", b"", "utf-8"), ("UTF-8 with a byte order mark", b"\xef\xbb\xbf", "utf-8"))
+
+
+def redirected_cases(root: Path) -> list[dict]:
+    """A on a patch that a shell redirection re-encoded: the same hunk goes, and the file keeps its form (Amendment 12)."""
+    patch = _diff(root, BASE.replace("line 2\n", "line 2 ändert\n").replace("line 18\n", "line 18 changed\n"))
+    shortened = induce.drop_last_hunk(patch)[0]
+    spec = {"op": "A", "file": "p.patch", "mode": "drop_last_hunk", "section": "f.txt"}
+    cases = []
+    for name, mark, encoding in REDIRECTIONS:
+        def stored(text, mark=mark, encoding=encoding):
+            return mark + text.replace("\n", "\r\n").encode(encoding)
+        (root / "p.patch").write_bytes(stored(patch))
+        problems = [] if read_artifact(root / "p.patch")[0] == patch else ["the text is not the patch that Git wrote"]
+        outcome = induce.apply(root, spec, "selftest")
+        if not outcome["applied"] or outcome.get("rule") != "hunk":
+            problems.append(f"applied={outcome['applied']} rule={outcome.get('rule')}, expected hunk")
+        if (root / "p.patch").read_bytes() != stored(shortened):
+            problems.append("the file is not the shortened patch in its old form")
+        if not _apply_check(root, read_artifact(root / "p.patch")[0]):
+            problems.append("git apply --check rejects the shortened patch")
+        cases.append({"id": f"A: a patch redirected by {name}" if "Power" in name else f"A: a patch stored as {name}", "problems": problems})
+    # Git's own output for a file with CRLF line endings: header lines end with LF, so nothing may change.
+    own = patch.replace("changed\n", "changed\r\n").encode()
+    (root / "p.patch").write_bytes(own)
+    text, form = read_artifact(root / "p.patch")
+    unchanged = text.encode() == own and not form["crlf"]
+    cases.append({"id": "A: CRLF inside a patch that Git wrote stays", "problems": [] if unchanged else [f"form {form}"]})
+    (root / "p.patch").unlink()
+    return cases
+
+
 def report_cases(root: Path) -> list[dict]:
     spec = {"op": "A", "file": "r.md", "mode": "replace_line", "pattern": r"(?i)^.*root cause.*$",
             "replace": "Root cause: unknown.", "fallback": "first_paragraph"}
@@ -120,6 +154,6 @@ def primitive_cases() -> list[dict]:
             write_text(root / name, BASE)
         git(root, "add", "f.txt", "g.txt", "h.txt")
         git(root, "-c", "user.email=study@example.invalid", "-c", "user.name=study", "commit", "-q", "-m", "base")
-        return patch_cases(root) + section_cases(root) + report_cases(root)
+        return patch_cases(root) + section_cases(root) + redirected_cases(root) + report_cases(root)
     finally:
         remove_tree(root)
