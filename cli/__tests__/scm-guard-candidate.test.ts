@@ -325,6 +325,35 @@ describe("scm-guard merge invariant candidate (real git)", () => {
       expect(processesWith(marker)).toEqual([]);
     }, 40_000);
 
+    it("stops what a script started by a script left running", async () => {
+      git(repo, "checkout", "-q", "feature");
+      write(repo, "scripts/outer.sh", 'bash scripts/inner.sh "$1"\ntrue\n');
+      write(
+        repo,
+        "scripts/inner.sh",
+        'node -e "setInterval(() => {}, 1000)" "$1"\ntrue\n',
+      );
+      git(repo, "add", "-A");
+      git(repo, "commit", "-q", "-m", "nested scripts");
+      git(repo, "checkout", "-q", "main");
+      gh.view = prView();
+      const marker = `oma-orphan-${process.pid}-${Date.now()}`;
+      const result = await blockMergeInvariant(
+        "gh pr merge 42",
+        repo,
+        scm({
+          command: `bash scripts/outer.sh ${marker}; true`,
+          candidate_paths: ["scripts"],
+        }),
+        { budgetMs: 12_000 },
+      );
+      const reason = (result as { reason: string }).reason;
+      expect(reason).toMatch(/timed out after/);
+      expect(reason).not.toContain("cleanup also failed");
+      expect(worktrees()).toHaveLength(1);
+      expect(processesWith(marker)).toEqual([]);
+    }, 40_000);
+
     it("blocks when the budget runs out before the candidate", async () => {
       gh.view = prView();
       const result = await blockMergeInvariant("gh pr merge 42", repo, scm(), {
