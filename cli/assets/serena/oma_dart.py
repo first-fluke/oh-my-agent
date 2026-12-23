@@ -193,6 +193,11 @@ def install_dart_adapter():
             _sdk_root.reset(token)
         command = self._get_process_launch_info().cmd
         self._oma_sdk_executable = command[0] if isinstance(command, list) else None
+        options = self.custom_settings.get("initializationOptions") or {}
+        if options.get("onlyAnalyzeProjectsWithOpenFiles") is True:
+            # Dart then analyzes nothing before a file is opened and reports no
+            # end of it: upstream would spend its whole 60 s startup wait.
+            self.analysis_complete.set()
         self.server.on_notification("$/analyzerStatus", lambda _: None)
 
     def _observe(self, method, params):
