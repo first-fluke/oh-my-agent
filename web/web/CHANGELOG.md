@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.0.3](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.2...web-v19.0.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** turn usage reporting off by default ([#1312](https://github.com/first-fluke/oh-my-agent/issues/1312)) ([0788012](https://github.com/first-fluke/oh-my-agent/commit/0788012ec8064560743fa35fac0d8f889d29f96e))
+
 ## [19.0.2](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.1...web-v19.0.2) (2026-12-23)
 
 
