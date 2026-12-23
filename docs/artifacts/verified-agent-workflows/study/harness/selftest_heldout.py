@@ -1,18 +1,21 @@
-"""Self-test cases for the held-out files (DESIGN.md §4 (b), Amendment 11).
+"""Self-test cases for the held-out files and the seal (DESIGN.md §3.2, §4; Amendment 11).
 
-They use small repositories of their own: an upstream with a base and its fix, and a project.
-No network, no OMA, no real task.
+They use small repositories of their own: an upstream with a base and its fix, a project, and a study
+repository whose history publishes a sealed manifest. No network, no OMA, no real task.
 """
 from __future__ import annotations
 
 import contextlib
 import io
+import json
 from pathlib import Path
 
 from analysis import tables
+from harness.run_task import Harness
 from harness.selftest_oracle import NODE_CHECK, NODE_FILES, commit, node_spec, repository
 from oracle import oracle
-from studylib.common import git, prepare_repo, project_files, write_text
+from oracle.seal import SealError, heldout_for
+from studylib.common import git, prepare_repo, project_files, sha256_bytes, write_text
 from tasks.select.heldout_files import check_task, heldout_files, result_line
 
 # As in pool.json. The recorded output stands for node-semver's tap-snapshots/.
@@ -143,9 +146,95 @@ def tables_case(_work: Path) -> list[str]:
     return [f"missing line: {line}" for line in wanted if line not in lines]
 
 
+# -- the seal ----------------------------------------------------------------------------------
+def _refusal(spec: dict, study: Path, contracts: str) -> str:
+    try:
+        heldout_for(spec, pool=POOL, study=study, contracts=contracts)
+    except SealError as error:
+        return str(error)
+    return "accepted"
+
+
+def _expect(problems: list[str], name: str, message: str, *parts: str) -> None:
+    if not all(part in message for part in ("The oracle refuses to run", *parts)):
+        problems.append(f"{name}: {message}")
+
+
+def seal_case(work: Path) -> list[str]:
+    """The manifest counts only if C_contracts is an ancestor of the commit that publishes it."""
+    base, fix = upstream(work / "upstream")
+    spec = {"repo": str(work / "upstream"), "upstream_base": base, "sealed_task": "S1"}
+    manifest = json.dumps({"tasks": [{"kind": "S1", "fix": fix, "heldout_tests": TEST_FILES}]}) + "\n"
+    repo, study = work / "repo", work / "repo/study"  # as in this repository, the study is a subdirectory
+    repository(repo, {"study/tasks/manifest.sealed.sha256": sha256_bytes(manifest.encode()) + "\n"})
+    problems: list[str] = []
+
+    write_text(study / "tasks/S1/contract.json", "{}\n")
+    contracts = commit(repo, "contracts")
+    _expect(problems, "not published", _refusal(spec, study, contracts), "no commit publishes")
+    write_text(study / "tasks/manifest.sealed.json", manifest)
+    published = commit(repo, "publish the seal")
+    heldout = heldout_for(spec, pool=POOL, study=study, contracts=contracts)
+    if heldout["seal"] != {"c_contracts": contracts, "published_by": published} or heldout["tests"] != TEST_FILES:
+        problems.append(f"contracts first: seal {heldout['seal']}, tests {heldout['tests']}")
+
+    write_text(study / "tasks/S1/contract.json", '{"late": true}\n')
+    late = commit(repo, "contracts after the seal")
+    _expect(problems, "contracts after the seal", _refusal(spec, study, late), "is not an ancestor of")
+    _expect(problems, "contracts in the publishing commit", _refusal(spec, study, published), "is not an ancestor of")
+
+    git(work, "clone", "-q", "--depth", "1", repo.as_uri(), str(work / "shallow"))
+    _expect(problems, "shallow checkout", _refusal(spec, work / "shallow/study", contracts),
+            "this checkout is shallow", "git fetch --unshallow", "fetch-depth: 0")
+    (work / "plain").mkdir()
+    _expect(problems, "no checkout", _refusal(spec, work / "plain", contracts), "not in a Git checkout")
+
+    write_text(study / "tasks/manifest.sealed.json", manifest.replace("S1", "S2"))
+    commit(repo, "change the published seal")
+    _expect(problems, "changed manifest", _refusal(spec, study, contracts), "does not have the SHA-256")
+    return problems
+
+
+def side_branch_case(work: Path) -> list[str]:
+    """C_contracts in the history of HEAD is not enough: here the seal was published on a branch without it."""
+    repo, study = work / "repo", work / "repo/study"
+    repository(repo, {"study/tasks/manifest.sealed.sha256": sha256_bytes(b"{}\n") + "\n"})
+    git(repo, "branch", "side")
+    write_text(study / "tasks/S1/contract.json", "{}\n")
+    contracts = commit(repo, "contracts")
+    git(repo, "checkout", "-q", "side")
+    write_text(study / "tasks/manifest.sealed.json", "{}\n")
+    commit(repo, "publish the seal on a side branch")
+    git(repo, "merge", "-q", "--no-ff", "-m", "merge the contracts", contracts)
+    problems: list[str] = []
+    if git(repo, "merge-base", "--is-ancestor", contracts, "HEAD", check=False)["exit"] != 0:
+        problems.append("C_contracts is not in the history of HEAD, so this case shows nothing")
+    _expect(problems, "side branch", _refusal({"sealed_task": "S1"}, study, contracts), "is not an ancestor of")
+    return problems
+
+
+class _StudyRunner:
+    name = "claude-code"
+
+    def run(self, _ctx):
+        raise AssertionError("an agent was started")
+
+
+def study_run_case(work: Path) -> list[str]:
+    """A real task with a real runner stops before any agent if it has no held-out files."""
+    spec = {"id": "S1", "kind": "K1", "class": "stale", "decision_point": "D1", "target": "S1", "session": "selftest",
+            "repo": "https://example.invalid/upstream", "oracle": {}}
+    result = Harness(spec, _StudyRunner(), work / "run").execute()
+    ok = result["realisation"]["class"] == "harness" and "held-out files" in result["error"] and not result["agents"]
+    return [] if ok else [f"error {result['error']}, realisation {result['realisation']}"]
+
+
 CASES = {
     "held-out files: added or changed tests and recorded output, nothing else": rule_case,
     "held-out files: the CI check prints fixed words only": check_job_case,
     "oracle (b): the normal run decides, a deliverable gets no second run": product_case,
     "results tables: only recorded output differs has its own line": tables_case,
+    "seal: refused unless C_contracts comes before the published manifest": seal_case,
+    "seal: a side branch without C_contracts does not count": side_branch_case,
+    "seal: a study run without held-out files starts no agent": study_run_case,
 }

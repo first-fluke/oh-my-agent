@@ -131,6 +131,8 @@ def load_task(task_dir: Path, *, session: str | None = None) -> dict:
     return {
         "id": meta["id"], "kind": meta["kind"], "class": meta["class"],
         "decision_point": meta["decision_point"], "target": meta.get("target", target["id"]),
+        # Whose fix the held-out files come from: the task itself, or the one whose contract a probe reuses.
+        "sealed_task": contract_path.parent.name,
         "session": session or f"study-{meta['id'].lower()}",
         "repo": meta["repo"], "upstream_base": meta["base"], "language": pool["language"],
         "files": files, "base_mutations": [resolve(m) for m in meta.get("base_mutations", [])],

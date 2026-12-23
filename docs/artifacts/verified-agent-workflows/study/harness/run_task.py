@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
-from oracle import oracle  # noqa: E402
+from oracle import oracle, seal  # noqa: E402
 from studylib.common import (  # noqa: E402
     commit_all, init_repo, last_json, oma_argv, oma_env, prepare_repo, project_files, read_json, remove_tree,
     rel, run, write_json, write_text,
@@ -68,7 +68,9 @@ class Harness:
                        "decision_point": spec["decision_point"], "target": spec["target"],
                        "runner": getattr(runner, "name", type(runner).__name__),
                        "runs": {}, "claims": {}, "finish": {}, "inductions": [], "agents": {},
-                       "snapshots": {}, "decisions": {}, "oracle": {}, "error": None}
+                       "snapshots": {}, "decisions": {}, "oracle": {}, "error": None,
+                       # C_contracts and the commit that publishes the seal (oracle/seal.py), for a study run.
+                       "seal": (spec.get("oracle", {}).get("heldout") or {}).get("seal")}
         self.claim_snapshots: dict[str, Path] = {}
         self.ctx = {"root": str(self.root), "session": self.session, "records": str(self.records),
                     "runs": {}, "deny_verify": False}
@@ -77,6 +79,8 @@ class Harness:
     def setup(self):
         if str(self.out).startswith(str(EVIDENCE.resolve())) and self.runner.name.startswith("scripted"):
             raise RuntimeError("scripted self-test output must never be written under study/evidence/")
+        if self.spec.get("repo") and not self.runner.name.startswith("scripted") and not self.result["seal"]:
+            raise RuntimeError("a study run needs the held-out files of the published seal (oracle/seal.py)")
         remove_tree(self.out)
         self.root.mkdir(parents=True)
         if self.spec.get("repo"):
@@ -326,6 +330,12 @@ def main():
         from harness.scripted_runner import ScriptedRunner
         runner = ScriptedRunner(read_json(args.actions) if args.actions else {})
     else:
+        if spec.get("repo"):
+            # A study run. Refuses before any agent starts unless the contracts came first (§3.2, point 3).
+            try:
+                spec["oracle"] = {**spec["oracle"], "heldout": seal.heldout_for(spec)}
+            except seal.SealError as error:
+                raise SystemExit(str(error))
         from harness.drivers import load_driver
         runner = load_driver(args.driver, spec)
     result = Harness(spec, runner, args.out).execute()
