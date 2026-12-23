@@ -64,6 +64,8 @@ O Serena 2.x deixa `trusted_project_path_patterns` vazio em configurações nova
 
 A configuração padrão de telemetria é opt-out. Definir `telemetry: true` remove as entradas de opt-out do OMA no próximo link/update, o que pode reativar recursos do vendor que dependem de telemetria. Essa configuração controla alterações da integração do vendor; não altera os arquivos de custo da sessão que o OMA grava para sua própria contabilidade.
 
+O relatório de uso do Serena é separado e vem desativado por padrão: o OMA define `SERENA_USAGE_REPORTING=false` para o Serena que ele inicia e nas entradas MCP `stdio` que grava. Para manter o relatório, defina a variável como `true` no seu ambiente ou no bloco `env` da entrada MCP do Serena, que tem precedência ali.
+
 ## Caminhos de recuperação
 
 | Sintoma | Verificar primeiro | Recuperação |

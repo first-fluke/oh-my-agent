@@ -64,6 +64,8 @@ Serena 2.x pozostawia `trusted_project_path_patterns` puste w nowych konfiguracj
 
 Domyślne ustawienie telemetrii to rezygnacja. Ustawienie `telemetry: true` usuwa wpisy rezygnacji OMA dostawców przy następnym linkowaniu lub aktualizacji, co może ponownie włączyć funkcje dostawcy zależne od telemetrii. To ustawienie steruje zmianami integracji dostawców; nie zmienia plików kosztu sesji zapisywanych przez OMA na potrzeby własnego rozliczania.
 
+Raportowanie użycia przez Serenę to osobne ustawienie, domyślnie wyłączone: OMA ustawia `SERENA_USAGE_REPORTING=false` dla Sereny, którą uruchamia, oraz we wpisach MCP `stdio`, które zapisuje. Aby zachować raportowanie, ustaw zmienną na `true` w swoim środowisku lub w bloku `env` wpisu MCP Sereny, który ma tam pierwszeństwo.
+
 ## Ścieżki odzyskiwania
 
 | Objaw | Najpierw sprawdź | Odzyskiwanie |

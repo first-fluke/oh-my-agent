@@ -63,6 +63,8 @@ Serena 2.x laat `trusted_project_path_patterns` leeg in verse configuraties, waa
 
 Telemetrie staat standaard op opt-out. Met `telemetry: true` verwijdert OMA bij de volgende link of update de opt-outvermeldingen van vendors. Daardoor kunnen vendorfeatures die telemetrie nodig hebben opnieuw worden ingeschakeld. Deze instelling regelt wijzigingen in vendorintegraties; ze verandert niet de sessiekostenbestanden die OMA voor zijn eigen administratie schrijft.
 
+De gebruiksrapportage van Serena staat hier los van en is standaard uit: OMA zet `SERENA_USAGE_REPORTING=false` voor de Serena die het start en in de `stdio`-MCP-vermeldingen die het schrijft. Wil je de rapportage behouden, zet de variabele dan op `true` in je omgeving of in het `env`-blok van de Serena-MCP-vermelding, dat daar voorrang heeft.
+
 ## Herstelpaden
 
 | Symptoom | Controleer eerst | Herstel |

@@ -15,7 +15,8 @@
         "false"
       ],
       "env": {
-        "SERENA_LOG_LEVEL": "info"
+        "SERENA_LOG_LEVEL": "info",
+        "SERENA_USAGE_REPORTING": "false"
       },
       "available_tools": [
         "initial_instructions",

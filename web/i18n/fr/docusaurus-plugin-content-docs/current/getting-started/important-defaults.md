@@ -61,6 +61,8 @@ Serena 2.x laisse `trusted_project_path_patterns` vide dans les configurations n
 
 Le réglage de télémétrie par défaut est une désinscription. Définir `telemetry: true` supprime les entrées de désinscription des fournisseurs OMA lors de la prochaine liaison ou mise à jour, ce qui peut réactiver des fonctions de fournisseur dépendant de la télémétrie. Ce réglage contrôle les changements d’intégration des fournisseurs ; il ne modifie pas les fichiers de coût de session qu’OMA écrit pour sa propre comptabilité.
 
+Le rapport d’utilisation de Serena est distinct et désactivé par défaut : OMA définit `SERENA_USAGE_REPORTING=false` pour le Serena qu’il démarre et dans les entrées MCP `stdio` qu’il écrit. Pour conserver ce rapport, définissez la variable sur `true` dans votre environnement, ou dans le bloc `env` de l’entrée MCP Serena, qui y est prioritaire.
+
 ## Chemins de récupération
 
 | Symptôme | Première vérification | Récupération |

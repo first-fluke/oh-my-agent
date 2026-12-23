@@ -61,6 +61,8 @@ Serena 2.x để `trusted_project_path_patterns` rỗng trong cấu hình mới,
 
 Thiết lập telemetry mặc định là opt-out. Đặt `telemetry: true` sẽ xóa các vendor opt-out entry của OMA ở lần link/update tiếp theo, có thể bật lại các vendor feature phụ thuộc telemetry. Thiết lập này điều khiển thay đổi tích hợp vendor; nó không thay đổi các session-cost file OMA ghi cho việc hạch toán riêng.
 
+Báo cáo sử dụng của Serena là thiết lập riêng và mặc định tắt: OMA đặt `SERENA_USAGE_REPORTING=false` cho Serena mà nó khởi động và trong các mục MCP `stdio` mà nó ghi. Để giữ báo cáo, hãy đặt biến này thành `true` trong môi trường của bạn, hoặc trong khối `env` của mục MCP Serena, khối này được ưu tiên tại đó.
+
 ## Đường dẫn khôi phục
 
 | Triệu chứng | Kiểm tra trước | Khôi phục |

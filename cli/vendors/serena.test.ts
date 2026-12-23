@@ -10,6 +10,7 @@ import {
   serenaDaemonMcpArgs,
   serenaMcpEntry,
   serenaStartMcpArgs,
+  serenaUsageEnv,
 } from "./serena.js";
 
 afterEach(() => {
@@ -192,5 +193,53 @@ describe("serenaMcpEntry — machine portability", () => {
   it("stdio entries keep the bare serena binary", () => {
     const entry = serenaMcpEntry("ide", "stdio");
     expect(entry.command).toBe("serena");
+  });
+});
+
+describe("Serena usage reporting", () => {
+  const bridge = { command: "oma", args: ["bridge", "--context", "oma"] };
+
+  it("is turned off in stdio entries", () => {
+    vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
+    expect(serenaUsageEnv()).toEqual({ SERENA_USAGE_REPORTING: "false" });
+    expect(serenaMcpEntry("ide", "stdio").env).toEqual({
+      SERENA_LOG_LEVEL: "info",
+      SERENA_USAGE_REPORTING: "false",
+    });
+  });
+
+  it("is left to a value the user has set in the environment", () => {
+    vi.stubEnv("SERENA_USAGE_REPORTING", "true");
+    expect(serenaUsageEnv()).toEqual({});
+    expect(serenaMcpEntry("ide", "stdio").env).toEqual({
+      SERENA_LOG_LEVEL: "info",
+    });
+  });
+
+  it("is added to an existing stdio entry without losing its env", () => {
+    vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
+    const current = { ...serenaMcpEntry("ide", "stdio") };
+    const entry = { ...current, env: { MINE: "1" } };
+    const updated = refreshSerenaEntry(entry, current);
+    expect(updated.env).toEqual({
+      MINE: "1",
+      SERENA_USAGE_REPORTING: "false",
+    });
+    expect(refreshSerenaEntry(updated, current)).toBe(updated);
+  });
+
+  it("keeps the value an entry already has", () => {
+    vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
+    const current = { ...serenaMcpEntry("ide", "stdio") };
+    const entry = { ...current, env: { SERENA_USAGE_REPORTING: "true" } };
+    expect(refreshSerenaEntry(entry, current)).toBe(entry);
+  });
+
+  it("is not written to bridge entries, which set it at daemon start", () => {
+    vi.stubEnv("SERENA_USAGE_REPORTING", undefined);
+    expect(serenaMcpEntry("ide", "bridge").env).toEqual({
+      SERENA_LOG_LEVEL: "info",
+    });
+    expect(refreshSerenaEntry(bridge, bridge)).toBe(bridge);
   });
 });

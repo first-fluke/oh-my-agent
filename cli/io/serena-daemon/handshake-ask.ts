@@ -9,6 +9,7 @@ import { isRecord } from "../../utils/type-guards.js";
 import {
   OMA_SERENA_CONTEXT,
   serenaStartMcpArgs,
+  serenaUsageEnv,
 } from "../../vendors/serena.js";
 import { terminateDaemonTree } from "../serena-daemon.js";
 import {
@@ -82,8 +83,8 @@ async function askSerena(
     cwd: project,
     env: {
       ...process.env,
+      ...serenaUsageEnv(),
       SERENA_HOME: home,
-      SERENA_USAGE_REPORTING: "false",
     },
     stdio: ["pipe", "pipe", "ignore"],
     windowsHide: true,
