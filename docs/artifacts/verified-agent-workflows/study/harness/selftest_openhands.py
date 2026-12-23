@@ -11,9 +11,8 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
 - The agent looks at its diff after the last verification, as GPT-6 Luna did in the first smoke test (Amendment 16). On
   Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
 - Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
-- On Windows the agent's shell is PowerShell 7 here, which OpenHands prefers. mini-win has only Windows PowerShell, and that
-  one wrote its cache into the project. So the test also asks Windows PowerShell where it puts its cache, and OpenHands
-  which shell it takes if there is no PowerShell 7.
+- On Windows the agent's shell is Windows PowerShell, the only PowerShell on mini-win, where it wrote its cache into the
+  project. CI also has PowerShell 7, which OpenHands would prefer, so the test hides it.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -34,12 +33,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness.drivers import RUNTIMES, openhands  # noqa: E402
-from harness.drivers.base import NOT_PINNED, own_home  # noqa: E402
+from harness.drivers.base import NOT_PINNED, own_home, own_variables  # noqa: E402
 from harness.run_study import DONE, LIMIT, PROBLEM, Study, attempts  # noqa: E402
 from harness.selftest_cases import report  # noqa: E402
 from harness.selftest_seal import STUDY_FIX, study_claim  # noqa: E402
 from harness.selftest_study import Fixture  # noqa: E402
-from studylib.common import MACHINE_VARIABLES, REMOVED, agent_env, read_json, remove_tree, run, write_json, write_text  # noqa: E402
+from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, run, write_json, write_text  # noqa: E402
 
 KEY = "stand-in-key-of-the-self-test"
 MODEL = RUNTIMES["R2"]["model"].removeprefix("openai/")  # the name that the API gets
@@ -51,10 +50,10 @@ COMMANDS = (
     "python -m pip install --disable-pip-version-check --target {scratch}/pip six==1.16.0",
     "python -c \"import os, pathlib; print(pathlib.Path.home(), [k for k in os.environ if 'PLANTED' in k])\"",
 )
-# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache. It is the agent's first command, so
-# that no other one can have created these folders.
+# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache and which PowerShell it is. This is the
+# agent's first command, so that no other one can have created these folders.
 CACHE = "[Environment]::GetFolderPath('LocalApplicationData')"
-FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + (f"; {CACHE}" if os.name == "nt" else "")
+FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + (f"; {CACHE}; $PSVersionTable.PSEdition" if os.name == "nt" else "")
 MCP_SERVER = """import json, sys
 for line in sys.stdin:
     request = json.loads(line)
@@ -243,25 +242,6 @@ def changed(ours: dict, default: dict) -> dict:
                    if ours[part].get(name) != default[part].get(name)} for part in ours}
 
 
-def windows_powershell(out: Path, users: dict, expect) -> None:
-    """Windows PowerShell in the environment of a run: where it puts its cache, and whether OpenHands takes it if there is no
-    PowerShell 7. `users` is the environment of this machine's user."""
-    path = os.pathsep.join(folder for folder in users["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
-    given = {**agent_env(users, {}), "PATH": path}
-    (out / "bare").mkdir()
-    for home, variables, folder in (("a home as the driver makes it", own_home(out / "own"), str(out / "own/AppData/Local")),
-                                    ("an empty home, where it has none and takes the project", {"USERPROFILE": str(out / "bare")}, "")):
-        answer = run(["powershell.exe", "-Command", f"Write-Host ('[' + {CACHE} + ']')"], out, env={**given, **variables})
-        print(f"Windows PowerShell answered after {answer['seconds']:.1f} s")
-        expect(f"the folder for the cache of Windows PowerShell in {home}",
-               (answer["exit"], answer["stdout"].strip(), answer["stderr"].strip()), (0, f"[{folder}]", ""))
-    python = Path(users["STUDY_OPENHANDS"]).parents[1] / "tools/openhands/Scripts/python.exe"
-    chosen = run([str(python), "-c", "from openhands.tools.terminal.terminal import factory; print(factory._get_powershell_command())"], out,
-                 env={**given, **own_home(out / "choice")})
-    print(f"OpenHands chose after {chosen['seconds']:.1f} s")
-    expect("the shell that OpenHands chooses without PowerShell 7", chosen["stdout"].split()[-1:] or chosen["stderr"][-300:], ["powershell.exe"])
-
-
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -272,8 +252,12 @@ def main() -> int:
     endpoint, machine, page, failed, said = Endpoint(), out / "machine", out / "documentation.md", [], []
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
-    users = dict(os.environ)
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
+    os.environ["PATH"] = os.pathsep.join(folder for folder in os.environ["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
+    # GitHub's image has a prepared cache for Windows PowerShell, which this variable names. A run does not get the variable.
+    # Without it this shell needs about 20 seconds to start there, and OpenHands gives it five (Amendment 16).
+    prepared = own_variables("PSModuleAnalysisCachePath")
+    openhands.NOTHING_FROM_OUTSIDE = {**openhands.NOTHING_FROM_OUTSIDE, **prepared}
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
@@ -290,8 +274,6 @@ def main() -> int:
             endpoint.steps = work_steps(ctx)
             return super().run(ctx)
 
-    if os.name == "nt":
-        windows_powershell(out, users, expect)
     study = Fixture(out / "study")
     runner = Study(study.evidence, out / "w", load=lambda task, session: {**study.spec, "session": session}, heldout=study.heldout,
                    driver=lambda runtime: Scripted(**pins, timeout=600), log=log)
@@ -322,8 +304,14 @@ def main() -> int:
            [("python", 0), ("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("oma", 0), ("git", 0)])
     home, patch = out / "w/R2-S1-1/agents/t/home", (out / "raw/final.patch").read_bytes()
     expect("the home directory there, without the planted variable", commands[4][2], f"{home} []")
-    expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[0][2].splitlines()],
-           [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
+    expect("the folders for temporary files and for PowerShell's cache there, and that it is Windows PowerShell",
+           [line.strip() for line in commands[0][2].splitlines()],
+           [str(home / "tmp"), *([str(home / "AppData/Local"), "Desktop"] if os.name == "nt" else [])])
+    if os.name == "nt":
+        (out / "bare").mkdir()
+        answer = run(["powershell.exe", "-NoProfile", "-Command", CACHE], out, env={**os.environ, "USERPROFILE": str(out / "bare")})
+        expect("in an empty home it finds no folder for its cache, so it takes the project",
+               (answer["exit"], answer["stdout"].strip(), answer["stderr"].strip()), (0, "", ""))
     expect("copies of the project's files in the temp folder of the machine",
            [str(path) for path in (machine / "tmp").rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
     expect("the files in the archived patch", re.findall(rb"(?m)^diff --git a/(\S+)", patch), [b"lib/limit.js"])
@@ -402,7 +390,7 @@ def main() -> int:
            {"llm": {**own, "litellm_extra_body": ours}, "condenser's llm": {**own, "litellm_extra_body": {"reasoning_effort": pins["effort"]}},
             "rest": {}})
 
-    openhands.own_home, openhands.NOTHING_FROM_OUTSIDE = lambda home: {}, {}
+    openhands.own_home, openhands.NOTHING_FROM_OUTSIDE = lambda home: {}, prepared
     if os.name == "nt":
         (machine / ".openhands/mcp.json").unlink()  # the pinned CLI hangs on Windows when it starts a local MCP server
     outcome = alone("no-precautions", shell(COMMANDS[-1]))
