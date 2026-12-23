@@ -30,6 +30,8 @@ serena:
   idle_minutes: {serena}
 """
 
+DART_USES = "s.lsp.find_referencing_symbols('greet', relative_path='lib/names.dart')"
+
 # Loaded by every Python of a test that holds the asking Serena. That Serena
 # says that it started and goes on when the test closes the connection.
 HOLD = """\
@@ -392,9 +394,17 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assertIn("shared", self.session(early).references("only_main"))
         self.assertTrue(serena_of(early))
 
-    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
-    def test_dart_answers_completely_without_the_startup_wait(self):
-        folder = self.folder("dart", language_server=0.1, servers=["dart"])
+    def pub_get(self, folder, packages):
+        """What `dart pub get` writes; there is no Dart on PATH to run it."""
+        entries = [
+            {"name": name, "rootUri": f"../{to}", "packageUri": "lib/"}
+            for name, to in packages.items()
+        ]
+        config = {"configVersion": 2, "packages": entries}
+        self.write(folder, {".dart_tool/package_config.json": json.dumps(config)})
+
+    def dart_folder(self, name, **options):
+        folder = self.folder(name, servers=["dart"], **options)
         self.write(
             folder,
             {
@@ -404,20 +414,68 @@ class BridgeLifecycleTests(unittest.TestCase):
                 "lib/more.dart": "import 'names.dart';\nint again() => greet();\n",
             },
         )
+        return folder
+
+    def ask_dart(self, session, moment, code, expected):
+        """Ask, and say on a failure what Dart had reported by then."""
+        asked = time.monotonic()
+        answer = session.repl(code)
+        seconds = time.monotonic() - asked
+        logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
+        reported = [
+            line
+            for log in logs
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+            if "dart" in line.lower()
+        ]
+        for text in expected:
+            self.assertIn(
+                text,
+                answer,
+                f"{moment}: {code} after {seconds:.1f} s; Serena's log about Dart:\n"
+                + "\n".join(reported[-40:]),
+            )
+        return seconds
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_completely_without_the_startup_wait(self):
+        folder = self.dart_folder("dart", language_server=0.1)
         session = self.session(folder)
-        for first in (True, False):
-            asked = time.monotonic()
-            uses = session.references("greet", "lib/names.dart")
-            self.assertIn("start", uses)
-            self.assertIn("again", uses)
-            if not first:  # the first time includes the download
-                self.assertLess(time.monotonic() - asked, 45)
+        declaration = "s.lsp.find_declaration('lib/main.dart', r'=> (greet)')"
+        # There is no `pub get` here, and no import that needs one.
+        for moment, question, expected in [
+            ("first question", DART_USES, ["start", "again"]),
+            ("after the idle stop", DART_USES, ["start", "again"]),
+            ("after another idle stop", declaration, ["names.dart"]),
+        ]:
+            seconds = self.ask_dart(session, moment, question, expected)
+            if moment != "first question":  # that one includes the download
+                self.assertLess(seconds, 45)
             servers = [
                 process
                 for process in tree_of(folder)
                 if "language-server" in names([process]) and not is_serena(process)
             ]
             self.assert_ends(servers, 40)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_finds_uses_in_other_packages_or_says_what_is_missing(self):
+        folder = self.dart_folder("packages")
+        self.write(
+            folder,
+            {
+                "tool/pubspec.yaml": "name: tool\n"
+                "dependencies:\n  app:\n    path: ..\n",
+                "tool/lib/tool.dart": "import 'package:app/names.dart';\n"
+                "int distant() => greet();\n",
+            },
+        )
+        session = self.session(folder)
+        self.ask_dart(session, "before pub get", DART_USES, ["pub get", "tool"])
+        self.pub_get(folder, {"app": ""})
+        self.pub_get(folder / "tool", {"app": "../", "tool": ""})
+        every = ["start", "again", "distant"]
+        self.ask_dart(session, "after pub get", DART_USES, every)
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")

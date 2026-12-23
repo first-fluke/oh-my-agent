@@ -121,6 +121,25 @@ hangs or runs without this part. It also ends the recorded language servers of a
 daemon that is gone: one that hangs does not notice that its input was closed. A
 process is ended only when its id, start time and name all match the record.
 
+## Dart answers
+
+With `onlyAnalyzeProjectsWithOpenFiles` alone, Dart gave empty or incomplete
+answers without a sign. Before `pub get` it analyzes only the file that is open,
+and it never looks at the packages that depend on the one asked about.
+
+With that setting, `oma_dart.py` now tells Dart itself which folders to analyze:
+
+- References, implementations and renames load the package of the file and every
+  local package that depends on it. Declarations and hovers load only the first.
+- The question is sent when Dart has loaded them. If that takes over 60 seconds,
+  the tool fails instead of answering.
+- If a `package:` import in them leads nowhere, the tool fails too and names the
+  folder that needs `dart pub get` or `flutter pub get`. A folder that does not
+  matter can go into `ignored_paths`.
+
+Loaded packages stay in memory until the idle stop of the server. A package that
+imports another one without naming it in `pubspec.yaml` is not looked at.
+
 ## Python
 
 `oma install` and `oma update` write `python_ty` for Python. Serena does not tell
@@ -185,8 +204,8 @@ diagnostic at a location that names no known file fails the check. Dart
 [reanalyze test](https://github.com/dart-lang/sdk/blob/3.13.4/pkg/analysis_server/test/lsp/reanalyze_test.dart)
 uses the start/end notification sequence.
 
-One file per checked package remains open to retain its warm context. That
-context still consumes memory. This removes duplicate analyzer processes; it is
+A checked package remains loaded to retain its warm context. That context still
+consumes memory. This removes duplicate analyzer processes; it is
 not a hard memory limit. Input snapshots exclude platform/build/cache directories
 but track `.dart_tool/package_config.json`. External dependency contents are
 expected to remain stable during a check. CI remains the full analysis authority.
@@ -208,5 +227,5 @@ Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
 changes, lazy start, idle stop, killed sessions, Python uses across packages and
 nested worktrees on Linux, macOS and Windows, the fallback to Pyright on Linux and
-macOS, the Dart start on Linux, separate folders, active stale-runtime checks,
+macOS, Dart answers after a start and across packages on Linux, separate folders, active stale-runtime checks,
 busy-server reuse, and safe stale-server replacement.

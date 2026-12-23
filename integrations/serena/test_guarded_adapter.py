@@ -61,6 +61,33 @@ class DartLanguageServer:
 
     def open_file(self, relative_file_path, open_in_ls=True):
         raise NotImplementedError
+
+    def _create_initialize_params(self):
+        return {}
+
+    def is_ignored_path(self, relative_path):
+        return False
+
+    def request_completions(self, relative_file_path, line, column):
+        return []
+
+    def request_definition(self, relative_file_path, line, column):
+        return []
+
+    def request_hover(self, relative_file_path, line, column):
+        return None
+
+    def request_implementation(self, relative_file_path, line, column):
+        return []
+
+    def request_references(self, relative_file_path, line, column):
+        return []
+
+    def request_rename_symbol_edit(self, relative_file_path, line, column, new_name):
+        return None
+
+    def request_signature_help(self, relative_file_path, line, column):
+        return None
 """
 
 LS_CONFIG = """
