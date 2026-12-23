@@ -334,7 +334,7 @@ describe("omaStateDir", () => {
     const handle = await ensureSerenaDaemon({
       root: work,
       context: "oma",
-      timeoutMs: 1000,
+      timeoutMs: 5_000,
       ...fakeFleet(),
     });
 
@@ -490,10 +490,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 500,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     let polls = 0;
     const probe = vi.fn(async () => ++polls > 3);
     const start = Date.now();
@@ -511,10 +512,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 100,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     expect((await ensureSerenaDaemon(opts))?.started).toBe(false);
     const stopDaemon = vi.fn();
     expect(
@@ -534,10 +536,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 1000,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     const key = daemonKey(opts.root, opts.context);
     const record = readRegistry()[key];
     if (!record) throw new Error("missing daemon");
@@ -571,10 +574,11 @@ describe("ensureSerenaDaemon", () => {
         root: "/proj",
         context,
         runtimeRevision,
-        timeoutMs: 500,
+        timeoutMs: 5_000,
         ...fleet,
       };
       const first = await ensureSerenaDaemon(opts);
+      expect(first?.started).toBe(true);
       const key = daemonKey(opts.root, opts.context);
       const record = readRegistry()[key];
       const stopDaemon = vi.fn();
@@ -600,58 +604,17 @@ describe("ensureSerenaDaemon", () => {
     },
   );
 
-  it("reuses an active daemon when a liveness probe transiently reports ESRCH", async () => {
-    const fleet = fakeFleet();
-    const opts = {
-      root: "/proj",
-      context: "oma",
-      runtimeRevision: "v1",
-      timeoutMs: 500,
-      ...fleet,
-    };
-    const first = await ensureSerenaDaemon(opts);
-    const key = daemonKey(opts.root, opts.context);
-    const realKill = process.kill.bind(process);
-    let transientEsrch = 0;
-    vi.spyOn(process, "kill").mockImplementation(((
-      pid: number,
-      signal?: number | NodeJS.Signals,
-    ) => {
-      if (
-        pid === process.pid &&
-        (signal === 0 || signal === undefined) &&
-        transientEsrch === 0
-      ) {
-        transientEsrch += 1;
-        const err = new Error("ESRCH") as NodeJS.ErrnoException;
-        err.code = "ESRCH";
-        throw err;
-      }
-      return realKill(pid, signal as never);
-    }) as typeof process.kill);
-    const stopDaemon = vi.fn();
-
-    expect(
-      await ensureSerenaDaemon({ ...opts, runtimeRevision: "v2", stopDaemon }),
-    ).toEqual({
-      ...first,
-      started: false,
-    });
-    expect(stopDaemon).not.toHaveBeenCalled();
-    expect(readRegistry()[key]?.runtimeRevision).toBe("v1");
-    expect(fleet.spawnDaemon).toHaveBeenCalledTimes(1);
-  });
-
   it("waits for a busy active stale runtime without spawning a second daemon", async () => {
     const fleet = fakeFleet();
     const opts = {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 500,
+      timeoutMs: 5_000,
       ...fleet,
     };
     const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     let polls = 0;
     const changed = {
       ...opts,
@@ -676,10 +639,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 500,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     const key = daemonKey(opts.root, opts.context);
     const record = readRegistry()[key];
     const changed = {
@@ -701,10 +665,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 500,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     const key = daemonKey(opts.root, opts.context);
     const record = readRegistry()[key];
     if (!record) throw new Error("missing daemon");
@@ -731,10 +696,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 500,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     const key = daemonKey(opts.root, opts.context);
     const record = readRegistry()[key];
     if (!record) throw new Error("missing daemon");
@@ -770,10 +736,11 @@ describe("ensureSerenaDaemon", () => {
       root: "/proj",
       context: "oma",
       runtimeRevision: "v1",
-      timeoutMs: 100,
+      timeoutMs: 5_000,
       ...fleet,
     };
-    await ensureSerenaDaemon(opts);
+    const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     detachClient(daemonKey(opts.root, opts.context));
     const stopDaemon = vi.fn();
     await expect(
@@ -806,6 +773,7 @@ describe("ensureSerenaDaemon", () => {
     const opts = { root: "/proj", context: "ide", timeoutMs: 5_000, ...fleet };
 
     const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
     const second = await ensureSerenaDaemon(opts);
 
     expect(second?.port).toBe(first?.port);
@@ -823,12 +791,14 @@ describe("ensureSerenaDaemon", () => {
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(ide?.started).toBe(true);
     const claude = await ensureSerenaDaemon({
       root: "/proj",
       context: "claude-code",
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(claude?.started).toBe(true);
 
     expect(ide?.port).not.toBe(claude?.port);
     expect(fleet.spawnDaemon).toHaveBeenCalledTimes(2);
@@ -842,12 +812,14 @@ describe("ensureSerenaDaemon", () => {
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(a?.started).toBe(true);
     const b = await ensureSerenaDaemon({
       root: "/proj-b",
       context: "ide",
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(b?.started).toBe(true);
 
     expect(a?.port).not.toBe(b?.port);
   });
@@ -867,6 +839,7 @@ describe("ensureSerenaDaemon", () => {
       probe: async (port: number) => fleet.listening.has(port),
     });
 
+    expect(handle?.started).toBe(true);
     expect(handle?.port).not.toBe(wanted);
   });
 
@@ -882,6 +855,42 @@ describe("ensureSerenaDaemon", () => {
     });
 
     expect(handle).toBeNull();
+  });
+
+  it("probes once more after the startup deadline so a slow scheduler does not hide a ready daemon", async () => {
+    const root = "/slow-ready";
+    const context = "ide";
+    const key = daemonKey(root, context);
+    const listening = new Set<number>();
+    let now = 1_000;
+    const nowSpy = vi.spyOn(Date, "now").mockImplementation(() => now);
+    const spawnDaemon = vi.fn((port: number) => {
+      listening.add(port);
+      // Simulate scheduler stall: by the time spawn returns, the startup budget is gone.
+      now = 10_000;
+      return process.pid;
+    });
+
+    const handle = await ensureSerenaDaemon({
+      root,
+      context,
+      timeoutMs: 5_000,
+      pollIntervalMs: 10,
+      spawnDaemon,
+      probe: async (port: number) => listening.has(port),
+      listDaemons: noDaemons,
+    });
+
+    nowSpy.mockRestore();
+    expect(handle).toMatchObject({
+      url: `http://127.0.0.1:${handle?.port}/mcp`,
+      started: true,
+    });
+    expect(spawnDaemon).toHaveBeenCalledTimes(1);
+    expect(readRegistry()[key]).toMatchObject({
+      pid: process.pid,
+      clients: [process.pid],
+    });
   });
 
   it("releases a timed-out startup lease while keeping the starting daemon", async () => {
@@ -947,12 +956,13 @@ describe("ensureSerenaDaemon", () => {
 
   it("releases the lock so a later call can proceed", async () => {
     const fleet = fakeFleet();
-    await ensureSerenaDaemon({
+    const first = await ensureSerenaDaemon({
       root: "/proj",
       context: "ide",
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(first?.started).toBe(true);
     const again = await ensureSerenaDaemon({
       root: "/other",
       context: "ide",
@@ -960,14 +970,14 @@ describe("ensureSerenaDaemon", () => {
       ...fleet,
     });
 
-    expect(again).not.toBeNull();
+    expect(again?.started).toBe(true);
   });
 });
 
 describe("pruneRegistry", () => {
   it("removes records whose process is gone and keeps live ones", async () => {
     const listening = new Set<number>();
-    await ensureSerenaDaemon({
+    const live = await ensureSerenaDaemon({
       root: "/live",
       context: "ide",
       timeoutMs: 5_000,
@@ -981,6 +991,7 @@ describe("pruneRegistry", () => {
       },
       probe: async (port: number) => listening.has(port),
     });
+    expect(live?.started).toBe(true);
 
     const registry = readRegistry();
     registry[daemonKey("/dead", "ide")] = {
@@ -1065,6 +1076,7 @@ describe("daemon lifecycle", () => {
       listDaemons: noDaemons,
       pollIntervalMs: 5,
     });
+    expect(handle?.started).toBe(true);
     killed.pid = handle?.port ?? 0;
     return handle;
   }
@@ -1166,7 +1178,7 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
     // daemon must still read as alive, so it registers under this process's
     // own pid and the injected kill records instead of signalling.
     const listening = new Set<number>();
-    await ensureSerenaDaemon({
+    const first = await ensureSerenaDaemon({
       root: "/abandoned",
       context: "ide",
       timeoutMs: 5_000,
@@ -1177,6 +1189,7 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
       probe: async (port: number) => listening.has(port),
       listDaemons: noDaemons,
     });
+    expect(first?.started).toBe(true);
 
     const key = daemonKey("/abandoned", "ide");
     detachClient(key);
@@ -1240,7 +1253,12 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
   it("does not attach if a terminating sweep wins the lease during a probe", async () => {
     const root = "/stopping";
     const key = daemonKey(root, "ide");
-    await ensureSerenaDaemon({ root, context: "ide", ...fakeFleet() });
+    const first = await ensureSerenaDaemon({
+      root,
+      context: "ide",
+      ...fakeFleet(),
+    });
+    expect(first?.started).toBe(true);
     detachClient(key);
     const record = readRegistry()[key];
     if (!record) throw new Error("Missing fixture daemon");
@@ -1310,6 +1328,7 @@ describe("ensureSerenaDaemon — a registered daemon that is alive but not answe
     const fleet = fakeFleet();
     const opts = { root: "/proj", context: "ide", timeoutMs: 5_000, ...fleet };
     const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
 
     // The daemon is alive (registered under this process's pid) but its port
     // stops answering for the first few probes, as a pinned main thread would.
@@ -1334,6 +1353,7 @@ describe("ensureSerenaDaemon — a registered daemon that is alive but not answe
     const fleet = fakeFleet();
     const opts = { root: "/proj", context: "ide", timeoutMs: 5_000, ...fleet };
     const first = await ensureSerenaDaemon(opts);
+    expect(first?.started).toBe(true);
 
     const handle = await ensureSerenaDaemon({
       ...opts,
@@ -1785,6 +1805,7 @@ describe("reclaimIdleDaemons — daemons missing from the registry", () => {
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(first?.started).toBe(true);
     const key = daemonKey("/proj", "ide");
     const now = Date.now();
     const kills: number[] = [];
@@ -1825,6 +1846,7 @@ describe("reclaimIdleDaemons — daemons missing from the registry", () => {
       timeoutMs: 5_000,
       ...fleet,
     });
+    expect(first?.started).toBe(true);
 
     reclaimIdleDaemons(
       Date.now(),

@@ -659,7 +659,7 @@ export async function ensureSerenaDaemon(
     }
     if (!spawned) return null;
 
-    while (Date.now() < deadline) {
+    for (;;) {
       if (await probe(spawned.port)) {
         return {
           url: urlFor(spawned.port),
@@ -685,6 +685,7 @@ export async function ensureSerenaDaemon(
         });
         return null;
       }
+      if (Date.now() >= deadline) break;
       await new Promise((r) => setTimeout(r, pollIntervalMs));
     }
 
