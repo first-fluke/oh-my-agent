@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.0.2](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.1...web-v19.0.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** keep serena off for every session that calls no tool ([#1307](https://github.com/first-fluke/oh-my-agent/issues/1307)) ([49feafe](https://github.com/first-fluke/oh-my-agent/commit/49feafe45ebbcf6f58e33cef80da7cc01ce191c5))
+
 ## [19.0.1](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.0...web-v19.0.1) (2026-12-22)
 
 
