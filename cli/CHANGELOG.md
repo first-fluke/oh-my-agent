@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.17](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.16...cli-v28.0.17) (2026-12-23)
+
+
+### Bug Fixes
+
+* **update:** report serena correctly and keep the repository's own hooks and settings ([#1321](https://github.com/first-fluke/oh-my-agent/issues/1321)) ([9c4e568](https://github.com/first-fluke/oh-my-agent/commit/9c4e568b93069bf0bd26d9a88c543ae98926a0ca))
+
 ## [28.0.16](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.15...cli-v28.0.16) (2026-12-23)
 
 
