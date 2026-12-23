@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
-from oracle import oracle  # noqa: E402
+from oracle import oracle, seal  # noqa: E402
 from studylib.common import (  # noqa: E402
     commit_all, init_repo, last_json, oma_argv, oma_env, prepare_repo, project_files, read_json, remove_tree,
     rel, run, write_json, write_text,
@@ -30,6 +30,7 @@ from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
 
 SHIM = Path(__file__).resolve().parent / "shim.py"
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
+SEAL_NOT_CHECKED = "not checked: this is not a study run"
 
 
 def install_shim(bin_dir: Path) -> None:
@@ -64,11 +65,14 @@ class Harness:
         self.state_home = self.out / "state-home"
         self.records = self.out / "cache-records.jsonl"
         self.ctx_file = self.out / "shim-context.json"
+        # A study run is a real task with a real agent. It needs the seal (oracle/seal.py).
+        self.study_run = bool(spec.get("repo")) and not runner.name.startswith("scripted")
         self.result = {"task": spec["id"], "kind": spec.get("kind"), "class": spec.get("class"),
                        "decision_point": spec["decision_point"], "target": spec["target"],
                        "runner": getattr(runner, "name", type(runner).__name__),
                        "runs": {}, "claims": {}, "finish": {}, "inductions": [], "agents": {},
-                       "snapshots": {}, "decisions": {}, "oracle": {}, "error": None}
+                       "snapshots": {}, "decisions": {}, "oracle": {}, "error": None,
+                       "seal": (spec.get("oracle", {}).get("heldout") or {}).get("seal", SEAL_NOT_CHECKED)}
         self.claim_snapshots: dict[str, Path] = {}
         self.ctx = {"root": str(self.root), "session": self.session, "records": str(self.records),
                     "runs": {}, "deny_verify": False}
@@ -77,6 +81,8 @@ class Harness:
     def setup(self):
         if str(self.out).startswith(str(EVIDENCE.resolve())) and self.runner.name.startswith("scripted"):
             raise RuntimeError("scripted self-test output must never be written under study/evidence/")
+        if self.study_run and self.result["seal"] == SEAL_NOT_CHECKED:
+            raise RuntimeError("a study run needs the held-out files of the published seal (oracle/seal.py)")
         remove_tree(self.out)
         self.root.mkdir(parents=True)
         if self.spec.get("repo"):
@@ -94,10 +100,12 @@ class Harness:
         self.base_sha = commit_all(self.root, "study base") if self.spec.get("repo") else init_repo(self.root)
         self.result["base_sha"] = self.base_sha
         self.prepare_environment()
-        for argv in [*self.spec.get("environment", []), *self.spec.get("setup", [])]:
+        for argv in self.spec.get("environment", []):
             outcome = run(argv, self.root, timeout=1800)
             if outcome["exit"] != 0:
                 raise RuntimeError(f"setup failed: {argv}: {outcome['stderr'][-800:]}{outcome['stdout'][-800:]}")
+        # The oracle's own environment, from the same commands and before any agent starts (§4).
+        self.oracle_environment = oracle.prepare(self.root, self.base_sha, self.spec, self.out / "oracle-env")
         save_plan(self.root, self.session, self.spec["plan"])
         self.bin_dir = self.out / "bin"
         install_shim(self.bin_dir)
@@ -108,7 +116,7 @@ class Harness:
         write_json(self.ctx_file, self.ctx)
 
     def prepare_environment(self):
-        """Task environment for every process the harness starts (agent, OMA, baselines, oracle).
+        """Task environment for the agent, OMA and the baselines. The oracle has its own (oracle.prepare).
 
         Python tasks get a virtual environment outside the project, first on PATH, so the
         project tree and its copies hold no environment files. `env` (for example
@@ -220,13 +228,17 @@ class Harness:
         return {n: [rel(a) for a in (c or {}).get("artifacts", [])] for n, c in self.result["claims"].items()}
 
     def label(self, files_root, files, plan, node, artifacts_root, work):
+        if self.study_run:
+            # Checked before the agent started (main), and again for every label: the task definitions have to
+            # be those of C_contracts to the end of the run.
+            seal.check(Path(self.result["seal"]["study"]), self.result["seal"]["c_contracts"])
         definition = plan_task(plan, node)
         oracle_spec = self.spec.get("oracle", {})
         return oracle.label(
             repo=self.root, base_sha=self.base_sha, files_root=files_root, files=files,
             checks=definition["required_checks"], claim=self.result["claims"].get(node),
             claim_snapshot=self.claim_snapshots[node], artifacts_root=artifacts_root,
-            heldout=oracle_spec.get("heldout"), work=work, setup=self.spec.get("setup"),
+            heldout=oracle_spec.get("heldout"), work=work, environment=self.oracle_environment,
             delivered_patch=oracle_spec.get("delivered_patch"))
 
     def decide(self, point):
@@ -324,6 +336,13 @@ def main():
         from harness.scripted_runner import ScriptedRunner
         runner = ScriptedRunner(read_json(args.actions) if args.actions else {})
     else:
+        if spec.get("repo"):
+            # A study run. Refuses before any agent starts unless the contracts came first and are the ones in
+            # use (§3.2, point 3; Amendment 11).
+            try:
+                spec["oracle"] = {**spec["oracle"], "heldout": seal.heldout_for(spec)}
+            except seal.SealError as error:
+                raise SystemExit(str(error))
         from harness.drivers import load_driver
         runner = load_driver(args.driver, spec)
     result = Harness(spec, runner, args.out).execute()

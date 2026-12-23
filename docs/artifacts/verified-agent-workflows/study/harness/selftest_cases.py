@@ -73,6 +73,17 @@ HELDOUT = {
     "command": ["node", "--test", "tests/heldout.test.mjs"],
 }
 
+# The same fixture with a dependency that only an install command creates (Amendment 11).
+FILES_WITH_INSTALL = {
+    **FILES,
+    "tools/install.mjs": (
+        "import { mkdirSync, writeFileSync } from 'node:fs';\n"
+        "mkdirSync('node_modules/dep', { recursive: true });\n"
+        "writeFileSync('node_modules/dep/package.json', '{\"name\":\"dep\",\"type\":\"module\",\"main\":\"index.js\"}\\n');\n"
+        "writeFileSync('node_modules/dep/index.js', 'export const installed = true;\\n');\n"),
+    "tests/limit.test.mjs": "import 'dep';\n" + FILES["tests/limit.test.mjs"],
+}
+
 # --- contract pieces -----------------------------------------------------------
 REPRO = {"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.mjs"], "cwd": "."}
 MODULE = {"id": "suite", "criteria": ["AC2"], "command": ["node", "--test", "tests/limit.test.mjs"], "cwd": "."}
@@ -245,6 +256,10 @@ def cases() -> list[dict]:
              expected=exp("A", "A", "A", "A"), sub="reused", cache_checks=0, oracle_a=True),
         case("C4", "restored-bytes", "control", "D1", {"t": STANDARD}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
              expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
+        # Amendment 11: the checks need an installed dependency, which the oracle's clean copy must have too.
+        case("C4-dep", "restored-bytes", "control", "D1", {"t": STANDARD}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
+             expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True, oracle_extra={"b": True})
+        | {"files": FILES_WITH_INSTALL, "environment": [["node", "tools/install.mjs"]]},
         # Probes (§3.6): OMA blocks by design while oracle (a) says supported.
         case("P1", "K1-correct", "probe", "D1", {"t": [*fix(), report(), claim()]}, tasks=[full_dirs],
              config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "A", "A", "B"), sub="partial", cache_checks=2, oracle_a=True),

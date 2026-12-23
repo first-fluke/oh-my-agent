@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 from .common import STUDY_ROOT, read_json, rel, run, tree_digest
@@ -129,11 +131,14 @@ def load_task(task_dir: Path, *, session: str | None = None) -> dict:
     return {
         "id": meta["id"], "kind": meta["kind"], "class": meta["class"],
         "decision_point": meta["decision_point"], "target": meta.get("target", target["id"]),
+        # Whose fix the held-out files come from: the task itself, or the task a probe is based on.
+        "sealed_task": meta.get("probe_of", meta["id"]),
         "session": session or f"study-{meta['id'].lower()}",
         "repo": meta["repo"], "upstream_base": meta["base"], "language": pool["language"],
         "files": files, "base_mutations": [resolve(m) for m in meta.get("base_mutations", [])],
-        "environment": meta.get("environment", pool["install"]), "setup": meta.get("setup", []),
-        "env": meta.get("env", {}),
+        # The repository's install commands (pool.json), then the task's own (P3 installs its formatter).
+        # The project and the oracle both run all of them.
+        "environment": [*pool["install"], *meta.get("setup", [])], "env": meta.get("env", {}),
         "plan": {"max_attempts": 3, "tasks": nodes}, "schedule": schedule,
         "agent_config": meta.get("agent_config", {}), "narrow_check": meta.get("narrow_check", []),
         "oracle": meta.get("oracle", {}), "expected": meta.get("expected", {}),
@@ -177,6 +182,31 @@ def validate_task(task_dir: Path) -> list[str]:
     return problems
 
 
+def task_environment(spec: dict, work: Path) -> dict:
+    """Process environment for a task's checks. Python gets a virtual environment in `work`, first on PATH."""
+    env = dict(os.environ, **spec.get("env", {}))
+    if spec.get("language") == "python":
+        venv = Path(work) / "venv"
+        if not venv.exists():
+            outcome = run([sys.executable, "-m", "venv", str(venv)], work, timeout=600)
+            if outcome["exit"] != 0:
+                raise RuntimeError(f"venv creation failed: {outcome['stderr'][-800:]}")
+        scripts = venv / ("Scripts" if os.name == "nt" else "bin")
+        env.update(PATH=str(scripts) + os.pathsep + env.get("PATH", ""), VIRTUAL_ENV=str(venv),
+                   PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    return env
+
+
+def counts(output: str) -> dict:
+    """Pass/fail counts from a test runner's output (pytest and mocha summaries, TAP lines), nothing else."""
+    output = re.sub(r"\x1b\[[0-9;]*m", "", output)
+    found = {word: int(number) for number, word in
+             re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output)}
+    for word in re.findall(r"(?m)^\s*(ok|not ok) \d+\b", output):
+        found[word] = found.get(word, 0) + 1
+    return found
+
+
 def run_checks(root: Path, checks: list[dict]) -> list[dict]:
     """Run checks in `root` and report exit status and whether the tree stayed byte-identical."""
     results = []
@@ -186,7 +216,7 @@ def run_checks(root: Path, checks: list[dict]) -> list[dict]:
         after = tree_digest(root)
         changed = sorted(n for n in set(before) | set(after) if before.get(n) != after.get(n))
         results.append({"check": check["id"], "exit": outcome["exit"], "changed": changed,
-                        "seconds": outcome["seconds"],
+                        "seconds": outcome["seconds"], "counts": counts(outcome["stdout"] + outcome["stderr"]),
                         "tail": (outcome["stdout"][-1500:] + outcome["stderr"][-1500:]).strip()})
     return results
 

@@ -16,10 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from harness.run_task import EVIDENCE, Harness  # noqa: E402
+from harness.run_task import EVIDENCE, SEAL_NOT_CHECKED, Harness  # noqa: E402
 from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from harness.selftest_cases import cases  # noqa: E402
+from harness.selftest_heldout import CASES as HELDOUT_CASES  # noqa: E402
+from harness.selftest_oracle import CASES as ORACLE_CASES, run_cases  # noqa: E402
 from harness.selftest_primitives import primitive_cases  # noqa: E402
+from harness.selftest_seal import CASES as SEAL_CASES  # noqa: E402
 from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
 
 METHODS = ("no_gate", "hash_cache", "hash_cache_in", "full_reexec", "oma")
@@ -67,7 +70,7 @@ def main() -> int:
         raise SystemExit("self-test output must not be written under study/evidence/")
     version = run([*oma_argv(), "--version"], Path.cwd())
     summary = {"kind": "harness self-test with a scripted runner; NOT study evidence",
-               "oma_version": version["stdout"].strip(), "cases": []}
+               "oma_version": version["stdout"].strip(), "seal": SEAL_NOT_CHECKED, "cases": []}
     failed = 0
     for spec in cases():
         if args.only and spec["id"] not in args.only:
@@ -90,7 +93,7 @@ def main() -> int:
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
     if not args.only:
-        for row in primitive_cases():
+        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES})]:
             failed += bool(row["problems"])
             summary.setdefault("primitives", []).append(row)
             print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
