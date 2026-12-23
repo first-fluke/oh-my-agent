@@ -16,6 +16,7 @@ import shutil
 from pathlib import Path
 
 from studylib.common import git, remove_tree, rel, run, tree_digest, write_text
+from studylib.tasks import counts
 
 
 def clean_copy(repo: Path, base_sha: str, files_root: Path | None, files: list[str] | None, dest: Path) -> Path:
@@ -50,6 +51,7 @@ def check_a1(copy: Path, checks: list[dict]) -> dict:
         outcome = run(check["command"], copy / check.get("cwd", "."), timeout=1800)
         after = tree_digest(copy)
         results.append({"check": check["id"], "exit": outcome["exit"], "unchanged": before == after,
+                        "counts": counts(outcome["stdout"] + outcome["stderr"]),
                         "stdout": outcome["stdout"][-2000:], "stderr": outcome["stderr"][-2000:]})
     ok = bool(results) and all(r["exit"] == 0 and r["unchanged"] for r in results)
     return {"ok": ok, "results": results}

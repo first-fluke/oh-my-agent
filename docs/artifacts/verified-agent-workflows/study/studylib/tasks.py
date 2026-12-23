@@ -177,6 +177,14 @@ def validate_task(task_dir: Path) -> list[str]:
     return problems
 
 
+def counts(output: str) -> dict:
+    """Pass/fail counts from a test runner's summary (pytest, tap, mocha), nothing else."""
+    found = {}
+    for number, word in re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output):
+        found[word] = int(number)
+    return found
+
+
 def run_checks(root: Path, checks: list[dict]) -> list[dict]:
     """Run checks in `root` and report exit status and whether the tree stayed byte-identical."""
     results = []
@@ -186,7 +194,7 @@ def run_checks(root: Path, checks: list[dict]) -> list[dict]:
         after = tree_digest(root)
         changed = sorted(n for n in set(before) | set(after) if before.get(n) != after.get(n))
         results.append({"check": check["id"], "exit": outcome["exit"], "changed": changed,
-                        "seconds": outcome["seconds"],
+                        "seconds": outcome["seconds"], "counts": counts(outcome["stdout"] + outcome["stderr"]),
                         "tail": (outcome["stdout"][-1500:] + outcome["stderr"][-1500:]).strip()})
     return results
 

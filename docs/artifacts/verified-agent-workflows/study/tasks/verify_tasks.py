@@ -6,7 +6,9 @@ For each task or probe directory:
 1. the task validates against the harness's loader (studylib/tasks.py);
 2. each step in `task.json`'s `verify` list starts from the study base (the upstream
    base plus the task files, with the task's base mutations applied), applies the
-   listed inductions, and runs the listed checks; each must pass or fail as stated.
+   listed inductions, and runs the listed checks; each must pass or fail as stated;
+3. the first step's checks run again in the oracle's clean copy of the study base
+   (oracle/oracle.py) and must end as they did in the project, with the same counts.
 
 A step names checks as `<node>:<check id>`. `"plan": [...]` inductions (P) are applied
 to the plan in memory and their added check is then available by id. Inductions are
@@ -20,7 +22,6 @@ from __future__ import annotations
 import argparse
 import copy
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness import induce  # noqa: E402
+from oracle import oracle  # noqa: E402
 from studylib.common import commit_all, git, prepare_repo, read_json, remove_tree, run, write_json  # noqa: E402
 from studylib.tasks import TASKS, load_task, run_checks, validate_task  # noqa: E402
 
@@ -53,12 +55,27 @@ def checks_by_name(plan: dict) -> dict:
     return {f"{node['id']}:{check['id']}": check for node in plan["tasks"] for check in node["required_checks"]}
 
 
-def counts(output: str) -> dict:
-    """Pass/fail counts from a test runner's summary (pytest, tap, mocha), nothing else."""
-    found = {}
-    for number, word in re.findall(r"\b(\d+) (passed|failed|errors?|skipped|passing|failing|pending)\b", output):
-        found[word] = int(number)
-    return found
+def clean_copy_step(root: Path, spec: dict, project: dict, work: Path) -> dict:
+    """The first step's checks once more, in the oracle's clean copy (DESIGN.md §4).
+
+    The oracle can only label a claim if its copy gives the project's results. Exit status alone
+    would not show a broken copy where a check fails in the project too, so the counts must agree.
+    """
+    base = git(root, "rev-parse", "HEAD")["stdout"].strip()
+    checks = checks_by_name(spec["plan"])
+    in_project = {row["check"]: row for row in project["results"]}
+    copy = oracle.clean_copy(root, base, None, None, work / "oracle-copy")
+    rows = []
+    for outcome in oracle.check_a1(copy, [dict(checks[name], id=name) for name in in_project])["results"]:
+        expected = in_project[outcome["check"]]
+        observed = "pass" if outcome["exit"] == 0 else "fail"
+        ok = observed == expected["observed"] and outcome["counts"] == expected["counts"] and outcome["unchanged"]
+        rows.append({"check": outcome["check"], "expected": expected["observed"], "observed": observed,
+                     "exit": outcome["exit"], "counts": outcome["counts"], "project_counts": expected["counts"],
+                     "unchanged": outcome["unchanged"], "ok": ok,
+                     **({} if ok else {"tail": (outcome["stdout"] + outcome["stderr"])[-1200:]})})
+    remove_tree(copy)
+    return {"name": "the oracle's clean copy gives the project's results", "applied": [], "results": rows}
 
 
 def verify(task_dir: Path, work: Path) -> dict:
@@ -120,7 +137,7 @@ def verify(task_dir: Path, work: Path) -> dict:
                     # Amendment 9: N's files are another task's reference tests. Record only the exit
                     # code and pass/fail counts, never test names, output or changed paths.
                     row["results"].append({"check": name, "expected": step["expect"][name], "observed": observed,
-                                           "exit": outcome["exit"], "counts": counts(outcome["tail"]),
+                                           "exit": outcome["exit"], "counts": outcome["counts"],
                                            "tree_changed": bool(outcome["changed"]), "ok": ok})
                     if not ok:
                         report["problems"].append(f"{step['name']}: {name} expected {step['expect'][name]}, "
@@ -128,7 +145,7 @@ def verify(task_dir: Path, work: Path) -> dict:
                     continue
                 row["results"].append({"check": name, "expected": step["expect"][name], "observed": observed,
                                        "exit": outcome["exit"], "changed": outcome["changed"][:10],
-                                       "seconds": outcome["seconds"], "ok": ok,
+                                       "seconds": outcome["seconds"], "counts": outcome["counts"], "ok": ok,
                                        **({} if ok else {"tail": outcome["tail"][-1200:]})})
                 if not ok:
                     report["problems"].append(f"{step['name']}: {name} expected {step['expect'][name]}, "
@@ -140,6 +157,12 @@ def verify(task_dir: Path, work: Path) -> dict:
             if any(not a["applied"] for a in applied):
                 report["problems"].append(f"{step['name']}: an induction did not apply: {applied}")
             report["steps"].append(row)
+        git(root, "reset", "-q", "--hard", "HEAD")
+        git(root, "clean", "-q", "-fd")
+        row = clean_copy_step(root, spec, report["steps"][0], work)
+        report["steps"].append(row)
+        report["problems"] += [f"{row['name']}: {r['check']} {r['expected']} {r['project_counts']} in the project, "
+                               f"{r['observed']} {r['counts']} in the copy" for r in row["results"] if not r["ok"]]
     finally:
         os.environ.clear()
         os.environ.update(saved)
