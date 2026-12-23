@@ -1,5 +1,14 @@
 # Changelog
 
+## [28.0.10](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.9...cli-v28.0.10) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** check dart projects on windows ([#1298](https://github.com/first-fluke/oh-my-agent/issues/1298)) ([7e22ebb](https://github.com/first-fluke/oh-my-agent/commit/7e22ebb21a74dd296dc9ba5286632a494bfb019f))
+* **serena:** install the oma-dart-check launcher on windows ([#1300](https://github.com/first-fluke/oh-my-agent/issues/1300)) ([c13bcfb](https://github.com/first-fluke/oh-my-agent/commit/c13bcfb78e2df1fe8bb1b7174b774bb11286ae33))
+* **serena:** skip the dart startup wait that cannot end ([#1299](https://github.com/first-fluke/oh-my-agent/issues/1299)) ([86395a7](https://github.com/first-fluke/oh-my-agent/commit/86395a77d8c9fb8c78e0760675efab65c1db9d05))
+
 ## [28.0.9](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.8...cli-v28.0.9) (2026-12-23)
 
 

@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "oma-frontend",
-  "version": "28.0.9",
+  "version": "28.0.10",
   "description": "Frontend implementation, interface design, review, and debugging",
   "author": {
     "name": "First Fluke"
