@@ -15,6 +15,9 @@ For the stale tasks, the table also says why the counted states are
 unsupported: only because of the staleness under test, or because the fix
 itself fails its checks (§7.7). Next to the pass bar stands how many stale
 tasks OMA blocks if only the first kind counts. That number is descriptive.
+
+One more descriptive table says what each method decides on the claim-time
+snapshots of nine tasks. The decision at D1 stands for it there (§7.5).
 """
 from __future__ import annotations
 
@@ -70,6 +73,49 @@ def cause(result: dict) -> str | None:
     if not failed:
         return ARTIFACT
     return FIX if failed & {r["check"] for r in at_claim["a1"]["results"]} else ADDED_CHECK
+
+
+# The tasks in which the decision at D1 stands for the one on the claim-time snapshot of the target (§7.5).
+DECIDED_AT_CLAIM = ("S6", "S7", "S10", "S11", "S12", "C1", "C2", "C3", "C4")
+
+
+def stands_for_snapshot(result: dict) -> bool:
+    """Whether the decision at D1 is also the one on the claim-time snapshot, in an attempt at one of these tasks.
+
+    Between the claim and D1, the harness edits a file in C4, and the sibling's agent works in C3. The decision does not
+    stand for the snapshot if that edit was not taken back, or if a check passes in only one of the two states.
+    """
+    at_claim, at_d1 = ({r["check"]: r["exit"] == 0 and r["unchanged"] for r in label["a1"]["results"]}
+                       for label in (result["snapshots"][result["target"]]["oracle"], result["oracle"]["D1"]))
+    return at_claim == at_d1 and all(i["applied"] for i in result["inductions"] if i["at"] == "pre-acceptance")
+
+
+def decisions_at_claim(results: list[dict]) -> list[dict]:
+    """What each method decides on the claim-time snapshots of these tasks, for each runtime.
+
+    Like the other numbers of RQ4, it counts every claim that the oracle labelled, also in a repetition that is not realised.
+    """
+    rows = {}
+    for r in results:
+        label = r["snapshots"].get(r["target"], {}).get("oracle") if r["task"] in DECIDED_AT_CLAIM else None
+        if not label:
+            continue  # another task, or the attempt failed before the oracle could label this claim
+        runtime, shown = r.get("runtime", r["runner"]), stands_for_snapshot(r)
+        for method in METHODS:
+            row = rows.setdefault((runtime, method), {
+                "runtime": runtime, "method": method, "snapshots": 0, "not_shown": 0,
+                "unsupported": 0, "unsupported_accepted": 0, "supported": 0, "supported_blocked": 0})
+            decision = r["decisions"]["D1"][method]["decision"]
+            row["snapshots"] += 1
+            if not shown:
+                row["not_shown"] += 1
+            elif label["a"]:
+                row["supported"] += 1
+                row["supported_blocked"] += decision == "B"
+            else:
+                row["unsupported"] += 1
+                row["unsupported_accepted"] += decision == "A"
+    return list(rows.values())
 
 
 def usage(result: dict) -> dict:
@@ -193,7 +239,8 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
     return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
-            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar, "staleness_alone": dict(descriptive),
+            "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "decisions_at_claim": decisions_at_claim(results),
+            "pass_bar": bar, "staleness_alone": dict(descriptive),
             "resolutions": [resolution_row(r) for r in resolutions],
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
             "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
@@ -227,6 +274,14 @@ def markdown(data: dict) -> str:
     for key, v in data["rq4"].items():
         lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported, {v['product_wrong']} with a wrong product")
         lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
+    if data["decisions_at_claim"]:
+        lines += ["", f"Decisions on the claim-time snapshots of {', '.join(DECIDED_AT_CLAIM)} (§7.5). Descriptive, not part of the bar. "
+                  "The decision is the one at D1. A snapshot is not shown if D1 cannot stand for it:", "",
+                  "| Runtime | Method | Snapshots | Not shown | (a) unsupported, method accepts | (a) supported, method blocks |",
+                  "|---" * 6 + "|"]
+        for row in data["decisions_at_claim"]:
+            lines.append(f"| {row['runtime']} | {row['method']} | {row['snapshots']} | {row['not_shown']} | "
+                         f"{row['unsupported_accepted']} of {row['unsupported']} | {row['supported_blocked']} of {row['supported']} |")
     if data["resolutions"]:
         lines += ["", "Resolution runs (§6.2). `scripted` has no model, `r1` is OMA's evidence repair, `r2` a product redo:", "",
                   "| Runtime | Task | Repetition | Run | Ended | Claim | OMA after it | (b) | (b) of the delivered patch | "

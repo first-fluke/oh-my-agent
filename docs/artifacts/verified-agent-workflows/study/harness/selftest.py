@@ -53,6 +53,8 @@ def compare(spec: dict, result: dict) -> list[str]:
             problems.append(f"oracle {key}: predicted {value}, observed {labels.get(key)}")
     if tables.cause(result) != spec["expected_cause"]:
         problems.append(f"why unsupported: expected {spec['expected_cause']}, observed {tables.cause(result)}")
+    if result["task"] in tables.DECIDED_AT_CLAIM and not tables.stands_for_snapshot(result):
+        problems.append("the decision at D1 does not stand for the claim-time snapshot")
     out_checks, in_checks = spec["expected_cache_checks"]
     observed = (decisions["hash_cache"]["checks_executed"], decisions["hash_cache_in"]["checks_executed"])
     if observed != (out_checks, in_checks):
