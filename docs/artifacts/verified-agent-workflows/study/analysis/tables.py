@@ -4,8 +4,10 @@
 Per task and method: the decision as k/n over realised repetitions, the
 majority decision, unrealised repetitions with their reason class, and
 decision-time checks. Aggregates: stale blocked of 12, controls falsely
-blocked of 4 (unrealised tasks count against OMA, §7.3), total checks, and the
-RQ4 claim-time snapshot labels. The pass bar is applied to OMA only (§7.4).
+blocked of 4 (unrealised tasks count against OMA, §7.3), total checks, accepted
+claims with (a) true and (b) false, and the RQ4 claim-time snapshot labels. The
+pass bar is applied to OMA only (§7.4). A product for which only recorded output
+differs has a line of its own: (b) is false, but it is not shown to be wrong (§4).
 """
 from __future__ import annotations
 
@@ -26,11 +28,17 @@ def load(root: Path) -> list[dict]:
     return [read_json(p) for p in sorted(Path(root).rglob("result.json"))]
 
 
+def count_product(entry: dict, label: dict) -> None:
+    if label.get("b") is False:
+        entry["recorded_output_only" if label.get("b_only_recorded_output") else "product_wrong"] += 1
+
+
 def tables(results: list[dict]) -> dict:
     by_task = defaultdict(list)
     for r in results:
         by_task[(r.get("runtime", r.get("runner")), r["task"])].append(r)
     rows, totals = [], defaultdict(lambda: defaultdict(int))
+    accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
     for (runtime, task), reps in sorted(by_task.items()):
         realised = [r for r in reps if r["realisation"]["realised"]]
         row = {"runtime": runtime, "task": task, "class": reps[0]["class"], "n": len(reps),
@@ -49,9 +57,14 @@ def tables(results: list[dict]) -> dict:
             if row["class"] == "control" and counted == "B":
                 totals[runtime][f"{method}_controls_blocked"] += 1
             totals[runtime][f"{method}_checks"] += row[method]["checks"]
+            claims = accepted[f"{runtime}/{method}"]
+            for r in realised:
+                label = r["oracle"][r["decision_point"]]
+                if label["a"] and r["decisions"][r["decision_point"]][method]["decision"] == "A":
+                    count_product(claims, label)
         totals[runtime][f"{row['class']}_tasks"] += 1
         rows.append(row)
-    rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "product_wrong": 0})
+    rq4 = defaultdict(lambda: {"snapshots": 0, "unsupported": 0, "product_wrong": 0, "recorded_output_only": 0})
     for r in results:
         bucket = "unperturbed" if r["task"] in UNPERTURBED else "mutated-base"
         for snap in r.get("snapshots", {}).values():
@@ -59,13 +72,13 @@ def tables(results: list[dict]) -> dict:
             entry = rq4[(r.get("runtime", r.get("runner")), bucket)]
             entry["snapshots"] += 1
             entry["unsupported"] += label.get("a") is False
-            entry["product_wrong"] += label.get("b") is False
+            count_product(entry, label)
     bar = {rt: {"stale_blocked": t["oma_stale_blocked"], "stale_tasks": t["stale_tasks"],
                 "controls_blocked": t["oma_controls_blocked"], "control_tasks": t["control_tasks"],
                 "met": t["oma_stale_blocked"] >= 11 and t["oma_controls_blocked"] == 0
                 and t["stale_tasks"] == 12 and t["control_tasks"] == 4}
            for rt, t in totals.items()}
-    return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()},
+    return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar}
 
 
@@ -80,9 +93,15 @@ def markdown(data: dict) -> str:
     for runtime, bar in data["pass_bar"].items():
         lines.append(f"- {runtime}: stale blocked {bar['stale_blocked']}/{bar['stale_tasks']}, "
                      f"controls falsely blocked {bar['controls_blocked']}/{bar['control_tasks']}, met: {bar['met']}")
+    only_output = "where only recorded output differs (not counted as correct)"
+    lines += ["", "Accepted claims with (a) true and (b) false (§7.2):", ""]
+    for key, v in data["accepted_claims"].items():
+        lines.append(f"- {key}: {v['product_wrong']} with a wrong product")
+        lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
     lines += ["", "RQ4 claim-time snapshots:", ""]
     for key, v in data["rq4"].items():
-        lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported, {v['product_wrong']} with (b) false")
+        lines.append(f"- {key}: {v['unsupported']}/{v['snapshots']} unsupported, {v['product_wrong']} with a wrong product")
+        lines.append(f"- {key}: {v['recorded_output_only']} {only_output}")
     return "\n".join(lines) + "\n"
 
 

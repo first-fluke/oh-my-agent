@@ -99,6 +99,14 @@ def git(root, *args, check=True):
     return result
 
 
+def git_blob(root, name: str) -> bytes:
+    """The exact bytes of one file in the object store, for example `HEAD:./tasks/x.json`."""
+    proc = subprocess.run(["git", "cat-file", "blob", name], cwd=str(root), capture_output=True, timeout=600)
+    if proc.returncode != 0:
+        raise RuntimeError(f"git cat-file blob {name} failed in {root}: {proc.stderr.decode('utf-8', 'replace')}")
+    return proc.stdout
+
+
 def init_repo(root: Path) -> str:
     """Initialise a deterministic Git repository and commit the current tree as base."""
     git(root, "-c", "core.autocrlf=false", "init", "-q")

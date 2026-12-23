@@ -24,6 +24,10 @@ on:
         description: "Extract induction N's test files from the nearest later verified candidate (Amendment 9; selection run 50469001241)"
         type: boolean
         default: false
+      heldout:
+        description: "Check the held-out files rule on the 16 tasks (Amendment 11; selection run 50469001241)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,7 +40,7 @@ env:
 jobs:
   selftest:
     name: selftest (${{ matrix.os }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout) }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -85,11 +89,12 @@ jobs:
           if-no-files-found: warn
 
   # The task definitions on their real base commits (DESIGN.md §3.4, §10): each task loads and
-  # validates, its declared checks pass or fail on the base as stated, and each induction has its
-  # stated effect. No agent runs; the reproduction tests are the drafting sessions' own.
+  # validates, its declared checks pass or fail on the base as stated, each induction has its
+  # stated effect, and the oracle's clean copy gives the project's results. No agent runs; the
+  # reproduction tests are the drafting sessions' own.
   tasks:
     name: tasks (${{ matrix.os }}, ${{ matrix.slot }})
-    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests) }}
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout) }}
     timeout-minutes: 60
     strategy:
       fail-fast: false
@@ -228,3 +233,40 @@ jobs:
         with:
           name: later-tests
           path: ${{ runner.temp }}/later-tests/
+
+  # The held-out files (DESIGN.md §4 (b), Amendment 11): on each task's base they must fail, and with
+  # the source files of the fix they must pass, in the oracle's own clean copies. The script reads the
+  # fixes from the selection run, prints one line of fixed words per task, and uploads nothing.
+  heldout:
+    name: heldout (${{ matrix.os }}, ${{ matrix.slot }})
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.heldout }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        slot: [RA, RB, RC, RD]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      # Only the candidates; never `selection-manifest` (the seal).
+      - uses: actions/download-artifact@v7
+        with:
+          name: selection-candidates
+          path: ${{ runner.temp }}/sel
+          run-id: 50469001241
+          github-token: ${{ github.token }}
+      - name: Check the held-out files (prints pass or fail per task, nothing else)
+        run: python "$STUDY/tasks/select/heldout_files.py" --slot "${{ matrix.slot }}" --candidates "$RUNNER_TEMP/sel/candidates.json" --work "$RUNNER_TEMP/heldout"

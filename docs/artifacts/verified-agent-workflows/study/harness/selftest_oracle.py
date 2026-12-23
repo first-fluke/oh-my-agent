@@ -181,9 +181,10 @@ CASES = {
 }
 
 
-def oracle_cases() -> list[dict]:
+def run_cases(cases: dict) -> list[dict]:
+    """Each case gets a directory of its own and returns its problems."""
     rows = []
-    for name, case in CASES.items():
+    for name, case in cases.items():
         work = Path(tempfile.mkdtemp(prefix="study-oracle-")).resolve()
         try:
             problems = case(work)

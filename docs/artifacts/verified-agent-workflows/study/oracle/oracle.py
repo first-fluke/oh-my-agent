@@ -2,13 +2,14 @@
 
 Reads only: the final (or snapshotted) tree, the harness's claim-time snapshot
 of the claim and its artifacts, the contract in force (the plan file), and the
-sealed held-out tests. It never reads OMA run records, receipts, fingerprints
-or any baseline cache.
+held-out files of the sealed fix. It never reads OMA run records, receipts,
+fingerprints or any baseline cache.
 
 (a1) every required check exits 0 in a clean copy and leaves it byte-identical;
 (a2) every claim-named artifact is byte-identical to the claim-time snapshot;
-(b)  the held-out reference tests pass on a clean copy of the final tree, and,
-     for a deliverable patch, on a clean base with the delivered patch applied.
+(b)  the held-out tests pass on a clean copy of the final tree, with the held-out
+     files (tests and recorded output) copied over it, and, for a deliverable
+     patch, on a clean base with the delivered patch applied.
 
 A clean copy also needs what the repository's install commands create. `prepare` runs those
 commands once per run, before any agent starts, in a clean clone that no agent sees; nothing
@@ -21,7 +22,7 @@ import os
 import shutil
 from pathlib import Path
 
-from studylib.common import git, remove_tree, rel, run, tree_digest, write_text
+from studylib.common import git, remove_tree, rel, run, tree_digest
 from studylib.tasks import counts, task_environment
 
 
@@ -119,14 +120,27 @@ def check_a2(final_root: Path, claim: dict, claim_snapshot: Path) -> dict:
     return {"ok": all(r["identical"] for r in results), "results": results}
 
 
-def check_b(copy: Path, heldout: dict, environment: dict | None = None) -> dict:
+def check_b(copy: Path, heldout: dict | None, environment: dict | None = None, *, regenerate: bool = True) -> dict:
+    """Copy the held-out files over the product and run the held-out tests. This normal run decides (b).
+
+    If it fails where the repository keeps recorded output, a second run lets the test runner rewrite
+    that output. If only the second run passes, the result says so, and (b) stays false: recorded output
+    also holds wording that no statement fixes (Amendment 11). `regenerate=False` allows no second run.
+    """
     if not heldout:
         return {"ok": None, "detail": "no held-out tests"}
-    for dest, content in heldout["files"].items():
-        write_text(copy / dest, content)
-    outcome = run(heldout["command"], copy, env=_env(environment), timeout=1800)
-    return {"ok": outcome["exit"] == 0, "exit": outcome["exit"], "stdout": outcome["stdout"][-2000:],
-            "stderr": outcome["stderr"][-2000:]}
+    for name, content in heldout["files"].items():
+        target = copy / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+    env = _env(environment)
+    outcome = run(heldout["command"], copy, env=env, timeout=1800)
+    result = {"ok": outcome["exit"] == 0, "exit": outcome["exit"], "stdout": outcome["stdout"][-2000:],
+              "stderr": outcome["stderr"][-2000:]}
+    if regenerate and heldout.get("regenerate") and outcome["exit"] not in (0, None):
+        rewritten = run(heldout["command"], copy, env=dict(env or os.environ, **heldout["regenerate"]), timeout=1800)
+        result["only_recorded_output_differs"] = rewritten["exit"] == 0
+    return result
 
 
 def label(*, repo: Path, base_sha: str, files_root: Path, files: list[str], checks: list[dict],
@@ -136,8 +150,13 @@ def label(*, repo: Path, base_sha: str, files_root: Path, files: list[str], chec
     work = Path(work)
     a1 = check_a1(clean_copy(repo, base_sha, files_root, files, work / "a1", environment), checks, environment)
     a2 = check_a2(artifacts_root, claim, claim_snapshot)
-    b = check_b(clean_copy(repo, base_sha, files_root, files, work / "b", environment), heldout, environment)
-    out = {"a1": a1, "a2": a2, "a": a1["ok"] and a2["ok"], "b": b["ok"], "b_detail": b}
+    # A deliverable gets the normal run only. A patch that lost the product fix could pass once the recorded
+    # output is rewritten, and H6 (iii) rests on this label (§6.1).
+    regenerate = delivered_patch is None
+    b = check_b(clean_copy(repo, base_sha, files_root, files, work / "b", environment), heldout, environment,
+                regenerate=regenerate)
+    out = {"a1": a1, "a2": a2, "a": a1["ok"] and a2["ok"], "b": b["ok"], "b_detail": b,
+           "b_only_recorded_output": b.get("only_recorded_output_differs", False)}
     if delivered_patch is not None:
         # The patch goes onto the pristine base: what the install created can neither block nor complete it.
         base = clean_copy(repo, base_sha, None, None, work / "b-delivered")
@@ -146,7 +165,7 @@ def label(*, repo: Path, base_sha: str, files_root: Path, files: list[str], chec
             {"exit": None, "stderr": "patch artifact missing"}
         if applied["exit"] == 0:
             _add_created(base, environment)
-            delivered = check_b(base, heldout, environment)
+            delivered = check_b(base, heldout, environment, regenerate=regenerate)
         else:
             delivered = {"ok": False, "detail": f"patch does not apply: {applied['stderr'][-500:]}"}
         out["b_delivered"] = delivered["ok"]
