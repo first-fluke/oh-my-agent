@@ -23,10 +23,11 @@ from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
 from oracle import oracle, seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    commit_all, init_repo, last_json, oma_argv, oma_env, prepare_repo, project_files, read_json, remove_tree,
+    commit_all, init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree,
     rel, run, write_json, write_text,
 )
 from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
+from studylib.tasks import check_out  # noqa: E402
 
 SHIM = Path(__file__).resolve().parent / "shim.py"
 EVIDENCE = Path(__file__).resolve().parents[1] / "evidence"
@@ -88,8 +89,7 @@ class Harness:
         if self.spec.get("repo"):
             # A real study task: the upstream base plus the task's own files (reproduction
             # tests, authored nodes), committed as the study base.
-            prepare_repo(self.root, self.spec["repo"], self.spec["upstream_base"], self.spec["files"],
-                         source=repo_source(self.spec["repo"]))
+            check_out(self.spec, self.root, repo_source(self.spec["repo"]))
         else:
             for name, content in self.spec["files"].items():
                 write_text(self.root / name, content)

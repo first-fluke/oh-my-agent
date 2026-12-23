@@ -15,11 +15,10 @@ import functools
 import json
 import re
 import urllib.request
-from datetime import datetime, timezone
 from pathlib import Path
 
-from studylib.common import git, read_json, rel, run
-from studylib.tasks import pool_entry
+from studylib.common import read_json, rel, run
+from studylib.tasks import base_date, pool_entry
 
 
 @functools.lru_cache(maxsize=None)
@@ -31,11 +30,6 @@ def release_dates(package: str, language: str) -> dict:
     if language != "python":
         return data["time"]
     return {version: min(f["upload_time_iso_8601"] for f in files) for version, files in data["releases"].items() if files}
-
-
-def base_date(root: Path, base: str) -> str:
-    seconds = int(git(root, "show", "-s", "--format=%ct", base)["stdout"])
-    return datetime.fromtimestamp(seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _node_copies(root: Path, package: str) -> list[dict]:

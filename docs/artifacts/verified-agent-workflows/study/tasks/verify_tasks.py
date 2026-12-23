@@ -32,8 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness import induce  # noqa: E402
 from oracle import oracle  # noqa: E402
-from studylib.common import commit_all, git, prepare_repo, read_json, remove_tree, run, write_json  # noqa: E402
-from studylib.tasks import TASKS, load_task, run_checks, task_environment, validate_task  # noqa: E402
+from studylib.common import commit_all, git, read_json, remove_tree, run, write_json  # noqa: E402
+from studylib.tasks import TASKS, check_out, load_task, run_checks, task_environment, validate_task  # noqa: E402
 from tasks.installed_versions import own_copies, summary  # noqa: E402
 
 
@@ -80,8 +80,8 @@ def verify(task_dir: Path, work: Path) -> dict:
         return report
     root = work / "project"
     remove_tree(root)
-    prepare_repo(root, spec["repo"], spec["upstream_base"], spec["files"], source=os.environ.get("STUDY_REPO_CACHE")
-                 and str(Path(os.environ["STUDY_REPO_CACHE"]) / spec["repo"].rstrip("/").rsplit("/", 1)[1]))
+    check_out(spec, root, os.environ.get("STUDY_REPO_CACHE")
+              and str(Path(os.environ["STUDY_REPO_CACHE"]) / spec["repo"].rstrip("/").rsplit("/", 1)[1]))
     for mutation in spec["base_mutations"]:
         outcome = induce.apply(root, mutation, spec["session"])
         if not outcome["applied"]:

@@ -29,8 +29,8 @@ sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]  # see 
 sys.path.insert(0, str(_HERE.parents[1]))
 
 from oracle import oracle  # noqa: E402
-from studylib.common import commit_all, git, git_blob, prepare_repo, read_json, remove_tree  # noqa: E402
-from studylib.tasks import TASKS, load_task, pool_entry  # noqa: E402
+from studylib.common import commit_all, git, git_blob, read_json, remove_tree  # noqa: E402
+from studylib.tasks import TASKS, check_out, load_task, pool_entry  # noqa: E402
 from tasks.select.select import classify  # noqa: E402
 from tasks.select.verify_candidates import expand  # noqa: E402
 
@@ -98,7 +98,7 @@ def check_task(spec: dict, pool: dict, candidate: dict, work: Path) -> tuple[boo
     changed = step("reading the source files", changed_files, work / "fix", base, fix)
     sources = {path: data for path, data in changed.items() if classify(path, pool) == "source"}
     project = work / "project"
-    step("preparing the base", prepare_repo, project, spec["repo"], base, spec["files"])
+    step("preparing the base", check_out, spec, project)
     study_base = step("preparing the base", commit_all, project, "study base")
     environment = step("installing", oracle.prepare, project, study_base, spec, work / "oracle-env")
     on_base = step("running on the base", heldout_pass, project, study_base, {}, heldout, environment, work / "copy")
