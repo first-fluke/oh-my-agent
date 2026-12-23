@@ -136,7 +136,9 @@ def load_task(task_dir: Path, *, session: str | None = None) -> dict:
         "session": session or f"study-{meta['id'].lower()}",
         "repo": meta["repo"], "upstream_base": meta["base"], "language": pool["language"],
         "files": files, "base_mutations": [resolve(m) for m in meta.get("base_mutations", [])],
-        "environment": meta.get("environment", pool["install"]), "env": meta.get("env", {}),
+        # The repository's install commands (pool.json), then the task's own (P3 installs its formatter).
+        # The project and the oracle both run all of them.
+        "environment": [*pool["install"], *meta.get("setup", [])], "env": meta.get("env", {}),
         "plan": {"max_attempts": 3, "tasks": nodes}, "schedule": schedule,
         "agent_config": meta.get("agent_config", {}), "narrow_check": meta.get("narrow_check", []),
         "oracle": meta.get("oracle", {}), "expected": meta.get("expected", {}),
