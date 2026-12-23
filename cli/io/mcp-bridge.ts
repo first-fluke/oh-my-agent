@@ -374,10 +374,12 @@ export async function runMcpHttpStdioBridge(
     const attempt = (async () => {
       let nextUrl: string | null = null;
       let failure = error;
+      let answer = "MCP server is unavailable; reconnect the MCP server";
       try {
         nextUrl = (await options.recoverTarget?.(error)) ?? null;
       } catch (err) {
         failure = err instanceof Error ? err : new Error(String(err));
+        answer = `MCP server is unavailable: ${failure.message}`;
       }
 
       let target: URL | null = null;
@@ -406,9 +408,7 @@ export async function runMcpHttpStdioBridge(
         resetSessionForRecovery();
         suspended = true;
         options.onRecoveryFailed?.(failure);
-        rejectPendingMessages(
-          "MCP server is unavailable; reconnect the MCP server",
-        );
+        rejectPendingMessages(answer);
         return;
       }
 

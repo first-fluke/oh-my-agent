@@ -9,7 +9,13 @@
  */
 
 import { EventEmitter } from "node:events";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -647,6 +653,32 @@ describe("bridge without a running daemon", () => {
     send(call(3));
     await acceptReplay(12352);
     expect(bodyOf(lastPost())).toBe(JSON.stringify(call(3)));
+  });
+
+  it("says that the project folder is gone, and goes on once it is back", async () => {
+    await openBridge();
+    send(INITIALIZE);
+    send(INITIALIZED);
+    rmSync(projectDir, { recursive: true });
+    send(call(4));
+    await vi.waitFor(() =>
+      expect(replies().at(-1)).toMatchObject({
+        id: 4,
+        error: {
+          message: expect.stringContaining(
+            `the project folder ${projectDir} was deleted or moved`,
+          ),
+        },
+      }),
+    );
+    expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+    expect(existsSync(projectDir)).toBe(false);
+
+    mkdirSync(join(projectDir, ".git"), { recursive: true });
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12354));
+    send(call(5));
+    await acceptReplay(12354);
+    expect(bodyOf(lastPost())).toBe(JSON.stringify(call(5)));
   });
 
   it("tries again with the next call after a failed start", async () => {

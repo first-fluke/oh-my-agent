@@ -1,6 +1,7 @@
 import { loadOmaConfig } from "../../utils/config.js";
 import { isRecord } from "../../utils/type-guards.js";
 import type { SerenaAgentInterface } from "../../vendors/serena.js";
+import { projectPaths } from "./project-paths.js";
 import { daemonKey, daemonRegistryPath } from "./registry.js";
 
 /** Stop a language server that is not used for this long. */
@@ -21,7 +22,8 @@ function idleSeconds(settings: unknown, name: string, fallback: number) {
 /**
  * What the lifecycle part of the Python adapter needs to end the daemon by
  * itself (cli/assets/serena/oma_lifecycle.py): which registry record lists its
- * clients, the client that counts until that record exists, and idle limits.
+ * clients, the client that counts until that record exists, the paths that
+ * vanish with the project, and idle limits.
  */
 export function daemonLifecycleEnv(
   port: number,
@@ -37,6 +39,7 @@ export function daemonLifecycleEnv(
       key: daemonKey(root, context, agentInterface),
       port,
       client: process.pid,
+      projectPaths: projectPaths(root),
       idleSeconds: idleSeconds(settings, "idle_minutes", SERENA_IDLE_MINUTES),
       languageServerIdleSeconds: idleSeconds(
         settings,

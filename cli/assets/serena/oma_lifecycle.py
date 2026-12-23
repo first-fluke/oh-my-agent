@@ -9,8 +9,10 @@ A server stopped this way comes back like a crashed one: the manager replaces
 it on the next access.
 
 A shared daemon started by `oma bridge` (OMA_SERENA_DAEMON is set) also ends
-itself: soon after its last client process is gone, and when no tool has been
-called for a while. The bridge starts a new one on the next call.
+itself: soon after its last client process or its project is gone, and when no
+tool has been called for a while. The bridge starts a new one on the next call.
+It also writes down the processes of its language servers, so that `oma serena
+daemon gc` finds one that hangs and therefore outlives a killed daemon.
 
 install_lifecycle() applies every patch or none.
 """
@@ -41,9 +43,14 @@ DAEMON_ENV = "OMA_SERENA_DAEMON"
 TICK_SECONDS = 5
 # Long enough for an agent restart to find its server again.
 CLIENT_GRACE_SECONDS = 30
+# Long enough for a drive to reconnect or a folder to be put back.
+PROJECT_GONE_SECONDS = 30
 # A tool call whose client died may still be writing files; do not wait forever.
-CLIENT_GONE_BUSY_SECONDS = 90
+GONE_BUSY_SECONDS = 90
 LANGUAGE_SERVER_IDLE_SECONDS = 5 * 60
+# Language servers start processes of their own later on. Finding them reads the
+# process table once per server: about 10 ms with 800 processes.
+SERVER_LIST_SECONDS = 30
 
 # Upstream members the patches replace or call.
 REQUIRED_MEMBERS = {
@@ -78,6 +85,34 @@ def process_alive(pid):
         return True
 
 
+def path_missing(path):
+    """True only for a path that does not exist, not for one out of reach."""
+    try:
+        os.stat(path)
+    except (FileNotFoundError, NotADirectoryError):
+        return True
+    except OSError:
+        pass
+    return False
+
+
+def process_marks(processes):
+    """What tells each process from a later one with the same id."""
+    marks = []
+    for process in processes:
+        try:
+            marks.append(
+                {
+                    "pid": process.pid,
+                    "started": process.create_time(),
+                    "name": process.name(),
+                }
+            )
+        except (psutil.Error, OSError):
+            pass  # ended since it was listed
+    return marks
+
+
 class Lifecycle:
     """Decides what is unused. tick() is one step, so tests need no real time."""
 
@@ -95,6 +130,11 @@ class Lifecycle:
         self._alive = alive
         self._terminate = terminate
         self._last_task = self._last_client = clock()
+        self._missing_looks = 0
+        self._server_roots = set()
+        self._servers = {}
+        self._servers_listed = clock()
+        self._servers_written = None
         self._ls_idle = (daemon or {}).get(
             "languageServerIdleSeconds", LANGUAGE_SERVER_IDLE_SECONDS
         )
@@ -126,16 +166,79 @@ class Lifecycle:
             pids = record.get("clients") or []
         return any(self._alive(pid) for pid in pids)
 
+    def _project_gone(self, seconds):
+        """True once every look for this long found the project missing.
+
+        Looks are counted, not time: after sleep the clock may have moved on
+        without anybody looking.
+        """
+        if any(map(path_missing, self.daemon.get("projectPaths", ()))):
+            self._missing_looks += 1
+        else:
+            self._missing_looks = 0
+        return self._missing_looks * TICK_SECONDS > seconds
+
+    def _server_processes(self):
+        """Process ids of the running language servers that Serena started."""
+        pids = set()
+        for manager in list(self.managers):
+            for ls in list(manager._language_servers.values()):
+                # A server reached over TCP is not ours and has no process here.
+                process = getattr(ls.server, "_process", None)
+                pid = getattr(getattr(process, "_popen", None), "pid", None)
+                if pid is not None and ls.is_running():
+                    pids.add(pid)
+        return pids
+
+    def record_servers(self):
+        """Write down the language servers' processes when they may have changed."""
+        now = self._clock()
+        roots = self._server_processes()
+        if roots == self._server_roots and (
+            not self._servers or now - self._servers_listed < SERVER_LIST_SECONDS
+        ):
+            return
+        # One that did not end when it was stopped stays on the list.
+        servers = {p.pid: p for p in self._servers.values() if p.is_running()}
+        for pid in roots:
+            try:
+                root = psutil.Process(pid)
+                tree = [root, *root.children(recursive=True)]
+            except (psutil.Error, OSError):
+                continue
+            servers.update((process.pid, process) for process in tree)
+        content = json.dumps(
+            {
+                "daemon": process_marks([psutil.Process()])[0],
+                "port": self.daemon["port"],
+                "servers": process_marks(servers.values()),
+            }
+        )
+        if content != self._servers_written:
+            # Replaced as a whole: the cleanup may read it at any moment.
+            path = Path(self.daemon["registry"]).with_name(
+                f"serena-daemon-{os.getpid()}.servers.json"
+            )
+            draft = path.with_suffix(".tmp")
+            draft.write_text(content, "utf-8")
+            draft.replace(path)
+        # Last, so that a failed write is tried again with the next tick.
+        self._server_roots, self._servers = roots, servers
+        self._servers_listed, self._servers_written = now, content
+
     def tick(self):
         now = self._clock()
         busy = self._busy()
         if busy:
             self._last_task = now
         if self.daemon:
+            if self._project_gone(GONE_BUSY_SECONDS if busy else PROJECT_GONE_SECONDS):
+                # Saving caches would create the deleted folder again.
+                return self.shutdown("its project is gone", save_cache=False)
             if self._has_client():
                 self._last_client = now
             alone = now - self._last_client
-            if alone >= (CLIENT_GONE_BUSY_SECONDS if busy else CLIENT_GRACE_SECONDS):
+            if alone >= (GONE_BUSY_SECONDS if busy else CLIENT_GRACE_SECONDS):
                 return self.shutdown("its last client is gone")
             idle = self.daemon.get("idleSeconds")
             if idle and now - self._last_task >= idle:
@@ -145,6 +248,8 @@ class Lifecycle:
             _original_issue_task(
                 self.executor, self.stop_idle_servers, name="oma_idle", logged=False
             )
+        if self.daemon:
+            self.record_servers()
 
     def _idle_servers(self):
         now = self._clock()
@@ -162,11 +267,11 @@ class Lifecycle:
             log.info("Stopping idle language server %s", ls.ls_id)
             manager._stop_language_server(ls, save_cache=True)
 
-    def shutdown(self, reason):
+    def shutdown(self, reason, save_cache=True):
         log.info("OMA stops this shared Serena: %s", reason)
         try:
             for manager in list(self.managers):
-                manager.stop_all(save_cache=True)
+                manager.stop_all(save_cache=save_cache)
         except Exception as error:
             log.warning("Language servers did not stop cleanly: %s", error)
         finally:

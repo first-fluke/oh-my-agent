@@ -21,6 +21,7 @@ import {
 } from "../vendors/serena.js";
 import { recordDaemonFailure } from "./serena-daemon/failure.js";
 import { askFolders } from "./serena-daemon/handshake-cache.js";
+import { endLeftoverServers } from "./serena-daemon/leftover-servers.js";
 import {
   legacySerenaRegistryIsIdle,
   migrateLegacySerenaRegistryIfIdle,
@@ -983,7 +984,8 @@ export function detachClient(
 
 /**
  * Stop daemons whose clients are all gone and whose grace period has expired,
- * and forget registrations whose process already died.
+ * forget registrations whose process already died, and end the language servers
+ * such a process left behind.
  *
  * Called by the periodic daemon cleanup task and opportunistically whenever
  * a bridge starts.
@@ -1068,6 +1070,7 @@ export function reclaimIdleDaemons(
     return reclaimed;
   });
 
+  endLeftoverServers(running, kill);
   // Outside the lock: the migration acquires that same legacy registry lock.
   if (legacyIdle) migrateLegacySerenaRegistryIfIdle();
   return reclaimedDaemons;
