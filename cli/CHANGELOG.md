@@ -1,5 +1,13 @@
 # Changelog
 
+## [28.0.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.5...cli-v28.0.6) (2026-12-23)
+
+
+### Documentation
+
+* **study:** isolate the agents after the R1 smoke test ([#1288](https://github.com/first-fluke/oh-my-agent/issues/1288)) ([1aba569](https://github.com/first-fluke/oh-my-agent/commit/1aba569b7990a428696d76e066c1b218c2e91bfe))
+* **study:** record the R1 smoke test and what it changed ([da82c10](https://github.com/first-fluke/oh-my-agent/commit/da82c10b0954a1db3288fb2431e46436bb920fde))
+
 ## [28.0.5](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.4...cli-v28.0.5) (2026-12-23)
 
 
