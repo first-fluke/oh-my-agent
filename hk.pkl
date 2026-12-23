@@ -5,11 +5,16 @@ import "package://github.com/jdx/hk/releases/download/v2.17.0/hk@2.17.0#/Builtin
 // `glob = "**/*"` mirrors the previous husky hook: Biome itself decides which
 // staged files it supports, and --no-errors-on-unmatched keeps non-code files
 // (markdown, python, shell) from turning the hook into a failure.
+//
+// Hook tools run from their installed files, not through `bunx`: without
+// node_modules, `bunx biome` downloads the unrelated npm package `biome`, and
+// `bunx --no-install` still runs a cached copy of it or any `biome` on PATH.
+// Node fails with "Cannot find module" instead; run `bun install` to fix it.
 steps {
   ["biome"] {
     glob = "**/*"
-    check = "bunx biome check --no-errors-on-unmatched {{files}}"
-    fix = "bunx biome check --write --no-errors-on-unmatched {{files}}"
+    check = "node node_modules/@biomejs/biome/bin/biome check --no-errors-on-unmatched {{files}}"
+    fix = "node node_modules/@biomejs/biome/bin/biome check --write --no-errors-on-unmatched {{files}}"
   }
 }
 
@@ -21,7 +26,7 @@ hooks {
         check = "sh .githooks/commit-msg {{commit_msg_file}}"
       }
       ["commitlint"] {
-        check = "bunx commitlint --edit {{commit_msg_file}}"
+        check = "node node_modules/@commitlint/cli/cli.js --edit {{commit_msg_file}}"
       }
     }
   }
