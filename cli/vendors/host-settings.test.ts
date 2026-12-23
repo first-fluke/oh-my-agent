@@ -432,6 +432,74 @@ describe("Qwen's request timeout", () => {
     sync(["qwen"]);
     expect(read(".qwen/settings.json")).not.toHaveProperty("model");
   });
+
+  it("goes into a file that only its user has written to", () => {
+    write(".qwen/settings.json", { ui: { theme: "mine" }, mcpServers: {} });
+    sync(["qwen"]);
+    expect(read(".qwen/settings.json")).toMatchObject({
+      ui: { theme: "mine" },
+      model: { generationConfig: { timeout } },
+    });
+  });
+
+  // Two repositories removed it on purpose and got it back from an update.
+  describe("in a file that oma has set up before", () => {
+    it.each([{ telemetry: false }, { telemetry: true }])(
+      "stays out once the repository removed it (%o)",
+      (options) => {
+        sync(["qwen"], options);
+        const { model, ...rest } = read(".qwen/settings.json");
+        expect(model).toEqual({ generationConfig: { timeout } });
+        write(".qwen/settings.json", rest);
+
+        expect(sync(["qwen"], options)).toEqual([]);
+        expect(read(".qwen/settings.json")).toEqual(rest);
+      },
+    );
+
+    it.each([
+      ["privacy", { privacy: { usageStatisticsEnabled: false } }],
+      ["memory", { memory: { enableManagedAutoMemory: false } }],
+      ["hooksConfig", { hooksConfig: { enabled: true } }],
+    ])("stays out of one from an older release (%s)", (_mark, settings) => {
+      write(".qwen/settings.json", settings);
+      sync(["qwen"]);
+      expect(read(".qwen/settings.json")).not.toHaveProperty("model");
+    });
+
+    it("stays out when only one of two updaters has providers", () => {
+      const providers = { openai: [{ model: "a" }] };
+      sync(["qwen"]);
+      write("home/.qwen/settings.json", { modelProviders: providers });
+      sync(["qwen"]);
+      expect(read(".qwen/settings.json")).not.toHaveProperty("model");
+
+      write("home/.qwen/settings.json", {});
+      sync(["qwen"]);
+      expect(read(".qwen/settings.json")).not.toHaveProperty("model");
+    });
+
+    it("stays as low as the repository set it", () => {
+      sync(["qwen"]);
+      const model = { generationConfig: { timeout: 60_000 } };
+      write(".qwen/settings.json", { ...read(".qwen/settings.json"), model });
+      expect(sync(["qwen"])).toEqual([]);
+      expect(read(".qwen/settings.json").model).toEqual(model);
+    });
+
+    it("stays out of its provider entries", () => {
+      sync(["qwen"]);
+      const { model: _model, ...rest } = read(".qwen/settings.json");
+      const modelProviders = {
+        openai: [{ model: "a" }, { generationConfig: { timeout: 60_000 } }],
+      };
+      write(".qwen/settings.json", { ...rest, modelProviders });
+      expect(sync(["qwen"])).toEqual([]);
+      expect(read(".qwen/settings.json").modelProviders).toEqual(
+        modelProviders,
+      );
+    });
+  });
 });
 
 describe("the user's files", () => {
