@@ -1211,7 +1211,7 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
 
     expect(reclaimIdleDaemons(now + 10_000, kill, scan)).toEqual([]);
     expect(kills.at(-1)).toEqual({ pid: process.pid, signal: "SIGKILL" });
-    vi.spyOn(process, "kill").mockImplementation(() => {
+    vi.spyOn(process, "kill").mockImplementationOnce(() => {
       throw Object.assign(new Error("daemon exited"), { code: "ESRCH" });
     });
     const reclaimed = reclaimIdleDaemons(now + 10_001, kill, noDaemons);
