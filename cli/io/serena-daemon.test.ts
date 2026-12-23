@@ -1076,7 +1076,7 @@ describe("daemon lifecycle", () => {
       listDaemons: noDaemons,
       pollIntervalMs: 5,
     });
-    expect(handle?.started).toBe(true);
+    if (!handle?.started) throw new Error("Fixture daemon did not start");
     killed.pid = handle?.port ?? 0;
     return handle;
   }
