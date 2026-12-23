@@ -76,6 +76,12 @@ jobs:
         run: python "$STUDY/oracle/seal.py" --fetch
       - name: Harness self-test (scripted runner; oracle and baselines over its states)
         run: python "$STUDY/harness/selftest.py" --out "$RUNNER_TEMP/study-selftest"
+      # On mini-win the study starts from PowerShell while no Git Bash is open. The step above runs in one.
+      - name: R1 notes an open Git Bash (from PowerShell)
+        if: always() && runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python "$env:STUDY/harness/selftest.py" --only "drivers: R1 notes an open Git Bash on Windows" --out "$env:RUNNER_TEMP/study-git-bash"
       - name: Plan of the full study (starts nothing)
         run: python "$STUDY/harness/run_study.py" --plan
       - name: Results tables over the self-test states

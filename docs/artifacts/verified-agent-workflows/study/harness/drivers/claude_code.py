@@ -36,8 +36,10 @@ Confirmed in the mini-win smoke test (Claude Code 2.1.353, native
 - Every run has a folder of its own for temporary files, which the driver deletes
   (Amendment 16). The CLI keeps the output of background commands in `claude/` there,
   for about 30 days, so in the machine's folder the agent of a later run could read it.
-  In Git Bash, `/tmp` is that own folder only if no other Git Bash is open. In the
-  config directory a run leaves only an empty folder, `session-env/<session id>`.
+  In the config directory a run leaves only an empty folder, `session-env/<session id>`.
+- In Git Bash, `/tmp` is that own folder only if no other Git Bash is open. On Windows,
+  the record therefore says which programs of a Git Bash were running when the CLI was
+  started and when it had ended (Amendment 17). The run goes on in either case.
 - The init event has to show the pinned runtime and nothing of the user's or the
   machine's own configuration (`foreign`). The rules ask where an entry comes from and
   not for its name, because the lists of built-in skills, subagents and plugins can
@@ -47,6 +49,7 @@ Confirmed in the mini-win smoke test (Claude Code 2.1.353, native
 """
 from __future__ import annotations
 
+import csv
 import json
 import os
 import re
@@ -56,7 +59,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from studylib.common import discard
+from studylib.common import discard, run
 
 from .base import (
     NOT_PINNED, executable, files_above, lines, own_temp, own_variables, refused, run_cli, version_problem, write_prompt,
@@ -126,6 +129,19 @@ def foreign(init: dict, tools: str, defined: dict) -> list[str]:
     if set(init.get("tools") or []) != set(tools.split(",")):
         found.append(f"tools {init.get('tools')}")
     return found
+
+
+def open_git_bash() -> list[str] | None:
+    """The programs of a Git Bash that are running on this Windows machine, or None if Windows does not say (Amendment 17).
+
+    They share one `/tmp`. Its place lies in the memory of their common runtime, msys-2.0.dll. The first program sets it, and it
+    stays until the last one has ended. So every program with this runtime counts, not only the shell.
+    """
+    outcome = run(["tasklist", "/M", "msys-2.0.dll", "/FO", "CSV", "/NH"], Path.cwd(), timeout=60)
+    if outcome["exit"] != 0:
+        return None
+    # Without such a program there is one line of text, in the language of the system.
+    return sorted(row[0] for row in csv.reader(line for line in outcome["stdout"].splitlines() if line.startswith('"')))
 
 
 def limit_signal(event: dict) -> dict | None:
@@ -217,13 +233,18 @@ class ClaudeCodeDriver:
         argv, temp = self.argv(ctx), out / "tmp"
         env = {**ctx["env"], **own_temp(temp), **own_variables("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER": "1",
                "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+        on_windows = os.name == "nt"
+        git_bash = {"start": open_git_bash()} if on_windows else {}
         started = time.perf_counter()
         # The prompt goes on stdin: a pointer to prompt.md outside the repository is
         # refused under acceptEdits (no-shell runs), and stdin avoids multi-line argv.
         status = run_cli(argv, ctx, env, self.timeout, out / "events.jsonl", out / "stderr.txt", input_text=ctx["prompt"])
+        seconds = round(time.perf_counter() - started, 3)
+        if on_windows:
+            git_bash["end"] = open_git_bash()
         discard(temp)
         init, data, tools, limit = parse_stream(lines(out / "events.jsonl"))
-        metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "argv": argv[1:],
+        metrics = {"wall_seconds": seconds, "argv": argv[1:], **({"git_bash": git_bash} if on_windows else {}),
                    "tool_calls": dict(tools),
                    "command_tool_calls": sum(n for t, n in tools.items() if t in COMMAND_TOOLS),
                    "defined_here": {kind: sorted(names) for kind, names in defined.items()}}

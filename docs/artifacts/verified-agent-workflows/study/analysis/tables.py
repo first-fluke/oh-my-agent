@@ -118,6 +118,19 @@ def not_in_every_run(records: list[dict]) -> list[str]:
             for (runtime, kind, name), count in sorted(seen.items()) if count < runs[runtime]]
 
 
+def git_bash_open(records: list[dict]) -> list[str]:
+    """Agent runs of R1 on Windows that started or ended while a Git Bash was open, or for which that is not known (Amendment 17)."""
+    found = []
+    for record in records:
+        for node, agent in record.get("agents", {}).items():
+            noted = agent["metrics"].get("git_bash", {})
+            points = [point if noted[point] else f"{point} not known" for point in noted if noted[point] != []]
+            if points:
+                kind = f" {record['resolution']} run" if record.get("resolution") else ""
+                found.append(f"{record['task']}{kind}, repetition {record.get('repetition')}, attempt {record.get('attempt')}, {node} ({', '.join(points)})")
+    return found
+
+
 def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
     by_task, installed = defaultdict(list), defaultdict(set)
     for r in results:
@@ -183,7 +196,7 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar, "staleness_alone": dict(descriptive),
             "resolutions": [resolution_row(r) for r in resolutions],
             "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
-            "not_in_every_run": not_in_every_run([*results, *resolutions])}
+            "not_in_every_run": not_in_every_run([*results, *resolutions]), "git_bash_open": git_bash_open([*results, *resolutions])}
 
 
 def markdown(data: dict) -> str:
@@ -225,7 +238,9 @@ def markdown(data: dict) -> str:
               + (", ".join(data["different_installs"]) or "none"),
               "", "Skills, subagents, plugins, tools, answering models or effort levels that not every run of a runtime listed "
               "(Amendments 13 to 15): "
-              + (", ".join(data["not_in_every_run"]) or "none")]
+              + (", ".join(data["not_in_every_run"]) or "none"),
+              "", "Agent runs of R1 that started or ended while a Git Bash was open, so that `/tmp` may not have been their own "
+              "folder (Amendment 17): " + ("; ".join(data["git_bash_open"]) or "none")]
     return "\n".join(lines) + "\n"
 
 

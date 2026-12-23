@@ -1,4 +1,4 @@
-"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 15).
+"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 17).
 
 A fixture agent stands in for the runtime and a small upstream repository for the task. The study runs go through
 harness/run_study.py as a real one does, from the start marker to the finished record. For R1's driver, a small
@@ -10,9 +10,11 @@ import contextlib
 import functools
 import json
 import os
+import subprocess
 import sys
 import zipfile
 from pathlib import Path
+from unittest import mock
 
 from analysis import tables
 from harness import resolution
@@ -475,6 +477,9 @@ def claude_driver_case(work: Path) -> list[str]:
         _expect(problems, "its folder for temporary files, and whether it is still there", (given["temp"], Path(given["temp"]).exists()),
                 (str(work / "out/tmp"), False))
         _expect(problems, "what a run leaves in the temp folder of the machine", [path.name for path in temp.iterdir()], [])
+        with mock.patch.object(claude_code, "open_git_bash", side_effect=[["bash.exe"], []]):
+            noted = start(clean)["metrics"].get("git_bash")
+        _expect(problems, "a Git Bash that was open at the start", noted, {"start": ["bash.exe"], "end": []} if os.name == "nt" else None)
         for name, init in (("memory path", {**clean, "memory_paths": {"auto": "C:\\config\\projects\\p\\memory\\"}}),
                            ("docx from the skills", {**clean, "skills": [*clean["skills"], "docx"]}),
                            ("version", {**clean, "claude_code_version": "2.1.354"})):
@@ -486,6 +491,44 @@ def claude_driver_case(work: Path) -> list[str]:
         _expect(problems, "instructions above the project", (error.get("code"), seen.exists()), (NOT_PINNED, False))
         if "AGENTS.md" not in (driver.problem(work / "w") or ""):
             problems.append("the runner would start below a directory with instructions")
+    return problems
+
+
+def git_bash_case(work: Path) -> list[str]:
+    """On Windows, the driver sees whether a Git Bash is open (Amendment 17). Elsewhere there is nothing to see.
+
+    CI runs this twice: in a Git Bash, like the whole self-test, and from PowerShell, as the runner starts on mini-win.
+    """
+    if os.name != "nt":
+        return []
+    problems: list[str] = []
+
+    def observe(name: str, expected: bool) -> None:
+        found = claude_code.open_git_bash()
+        if found is None or ("bash.exe" in found) != expected:
+            problems.append(f"{name}: expected {'an open one' if expected else 'none'}, observed {found}")
+
+    inside = "MSYSTEM" in os.environ
+    observe(f"at the start, self-test inside a Git Bash: {inside}", inside)
+    bash = Path(run(["git", "--exec-path"], work)["stdout"].strip()).parents[2] / "usr/bin/bash.exe"
+    with subprocess.Popen([str(bash), "-c", "echo open; read line"], stdin=subprocess.PIPE, stdout=subprocess.PIPE) as other:
+        other.stdout.readline()  # now it is open, and it stays so until its input ends
+        observe("while another one is open", True)
+    observe("after the other one has ended", inside)
+    return problems
+
+
+def git_bash_table_case(_work: Path) -> list[str]:
+    """The results tables name every agent run that started or ended while a Git Bash was open."""
+    none, shell = {"start": [], "end": []}, ["bash.exe"]
+    records = [{"task": task, "repetition": 1, "attempt": attempt, **more, "agents": {"t": {"metrics": {"git_bash": noted} if noted else {}}}}
+               for attempt, (task, noted, more) in enumerate((
+                   ("S1", none, {}), ("S2", {"start": shell, "end": shell}, {}), ("S3", {"start": [], "end": shell}, {}),
+                   ("S4", {"start": None, "end": []}, {}), ("S10", {"start": shell, "end": []}, {"resolution": "r1"}), ("C1", None, {})), 1)]
+    problems: list[str] = []
+    _expect(problems, "runs that the tables name", tables.git_bash_open(records), [
+        "S2, repetition 1, attempt 2, t (start, end)", "S3, repetition 1, attempt 3, t (end)", "S4, repetition 1, attempt 4, t (start not known)",
+        "S10 r1 run, repetition 1, attempt 5, t (start)"])
     return problems
 
 
@@ -585,6 +628,8 @@ CASES = {
     "drivers: only the named signals are a limit": signals_case,
     "drivers: R1 shows nothing of the user's or the machine's configuration": configuration_case,
     "drivers: R1 from the prompt to the result": claude_driver_case,
+    "drivers: R1 notes an open Git Bash on Windows": git_bash_case,
+    "results tables: runs with an open Git Bash": git_bash_table_case,
     "drivers: R2 refuses what is not pinned": openhands_case,
     "study: files that cannot be deleted are named": leftovers_case,
     "drivers: a hanging CLI is ended and keeps its trajectory": cut_off_cli_case,

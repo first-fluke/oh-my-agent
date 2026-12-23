@@ -73,8 +73,12 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path(tempfile.gettempdir()) / "study-selftest")
-    parser.add_argument("--only", nargs="*", help="case IDs to run")
+    parser.add_argument("--only", nargs="*", help="run only these cases: IDs of the scripted ones, names of the others")
     args = parser.parse_args()
+    others = {**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **FILE_CASES, **STUDY_CASES, **TABLES_CASES}
+    unknown = set(args.only or ()) - set(others) - {spec["id"] for spec in cases()}
+    if unknown:
+        parser.error(f"no such case: {', '.join(sorted(unknown))}")
     out = args.out.resolve()
     if str(out).startswith(str(EVIDENCE.resolve())):
         raise SystemExit("self-test output must not be written under study/evidence/")
@@ -103,11 +107,11 @@ def main() -> int:
             })
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
-    if not args.only:
-        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **FILE_CASES, **STUDY_CASES, **TABLES_CASES})]:
-            failed += bool(row["problems"])
-            summary.setdefault("primitives", []).append(row)
-            print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
+    chosen = {name: case for name, case in others.items() if not args.only or name in args.only}
+    for row in [*([] if args.only else primitive_cases()), *run_cases(chosen)]:
+        failed += bool(row["problems"])
+        summary.setdefault("primitives", []).append(row)
+        print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
     summary["failed"] = failed
     write_json(out / "selftest-summary.json", summary)
     lines = ["# Harness self-test (scripted runner, not evidence)", "",
