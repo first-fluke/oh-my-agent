@@ -159,6 +159,10 @@ Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
   declaration, and Serena asks for uses without declarations. OMA asks for both.
   The place that was asked about is no use of itself, and imports are left out
   as before, except where safe delete counts them.
+- ty 1.5.0 leaves out uses in code that it takes for unreachable, such as a
+  second test of `parser.current` after a call that moved the parser on. It also
+  leaves out those through a class whose decorator is declared to return `Any` or
+  `type`.
 - A ty in uv's cache starts without a network. Only a missing one is downloaded.
 - If that fails too, the ty that Serena pins starts from the cache. Without that
   one, Pyright takes over until the next start of the server. Serena's log says
