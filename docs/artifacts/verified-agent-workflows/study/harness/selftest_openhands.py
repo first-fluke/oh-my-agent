@@ -11,6 +11,7 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
 - The agent looks at its diff after the last verification, as GPT-6 Luna did in the first smoke test (Amendment 16). On
   Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
 - Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
+- On Windows the agent's shell is Windows PowerShell, as on mini-win. OpenHands would prefer PowerShell 7, which CI has.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -36,7 +37,7 @@ from harness.run_study import DONE, LIMIT, PROBLEM, Study, attempts  # noqa: E40
 from harness.selftest_cases import report  # noqa: E402
 from harness.selftest_seal import STUDY_FIX, study_claim  # noqa: E402
 from harness.selftest_study import Fixture  # noqa: E402
-from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, write_json, write_text  # noqa: E402
+from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, run, write_json, write_text  # noqa: E402
 
 KEY = "stand-in-key-of-the-self-test"
 MODEL = RUNTIMES["R2"]["model"].removeprefix("openai/")  # the name that the API gets
@@ -48,9 +49,10 @@ COMMANDS = (
     "python -m pip install --disable-pip-version-check --target {scratch}/pip six==1.16.0",
     "python -c \"import os, pathlib; print(pathlib.Path.home(), [k for k in os.environ if 'PLANTED' in k])\"",
 )
-# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache. This has to be the first command,
-# because pip creates the second folder if it is missing.
-FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + ("; [Environment]::GetFolderPath('LocalApplicationData')" if os.name == "nt" else "")
+# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache. It is the agent's first command, so
+# that no other one can have created these folders.
+CACHE = "[Environment]::GetFolderPath('LocalApplicationData')"
+FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + (f"; {CACHE}" if os.name == "nt" else "")
 MCP_SERVER = """import json, sys
 for line in sys.stdin:
     request = json.loads(line)
@@ -250,6 +252,7 @@ def main() -> int:
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
+    os.environ["PATH"] = os.pathsep.join(folder for folder in os.environ["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
@@ -298,6 +301,11 @@ def main() -> int:
     expect("the home directory there, without the planted variable", commands[4][2], f"{home} []")
     expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[0][2].splitlines()],
            [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
+    if os.name == "nt":
+        bare = {**os.environ, "USERPROFILE": str(out / "bare")}
+        (out / "bare").mkdir()
+        expect("without the driver's folders PowerShell has none for its cache, so it takes the project",
+               run(["powershell.exe", "-NoProfile", "-Command", CACHE], out, env=bare)["stdout"].strip(), "")
     expect("copies of the project's files in the temp folder of the machine",
            [str(path) for path in (machine / "tmp").rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
     expect("the files in the archived patch", re.findall(rb"(?m)^diff --git a/(\S+)", patch), [b"lib/limit.js"])

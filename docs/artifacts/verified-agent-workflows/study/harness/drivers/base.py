@@ -49,7 +49,7 @@ def own_home(home: Path) -> dict:
     """Variables that make a new directory the home of a process and of everything that it starts.
 
     It is empty but for the folders that programs expect there: one for temporary files, and on Windows those for
-    application data. Without AppData/Local, PowerShell writes its cache into the project (Amendment 16).
+    application data. Without AppData/Local, Windows PowerShell writes its cache into the project (Amendment 16).
     """
     own = {"HOME": str(home), **own_temp(home / "tmp")}  # a short name, because long paths are off on Windows by default
     if os.name != "nt":
