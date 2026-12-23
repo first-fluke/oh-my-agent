@@ -96,6 +96,55 @@ jobs:
             ${{ runner.temp }}/study-overhead/overhead-summary.json
           if-no-files-found: warn
 
+  # R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendment 14): no model is called and
+  # no key is needed. The CLI is installed as on mini-win, with the lock of its release as constraints.
+  openhands:
+    name: openhands (${{ matrix.os }})
+    if: ${{ github.event_name != 'workflow_dispatch' || (!inputs.selection && !inputs.later_tests && !inputs.heldout && !inputs.dry_run) }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      LOCK: https://raw.githubusercontent.com/OpenHands/OpenHands-CLI/2963442dacc7cea44e39b7c4e73724295c853465 # tag 1.16.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26" # as on mini-win, where the agents run (DESIGN.md, Amendment 4)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: Install the pinned OMA CLI
+        run: |
+          npm install --no-audit --no-fund --ignore-scripts --prefix "$RUNNER_TEMP/oma" "oh-my-agent@${OMA_VERSION}"
+          python -c "import json, os; print('STUDY_OMA=' + json.dumps(['node', os.path.join(os.environ['RUNNER_TEMP'], 'oma', 'node_modules', 'oh-my-agent', 'bin', 'cli.js')]))" >> "$GITHUB_ENV"
+      - name: Install the pinned OpenHands CLI
+        run: |
+          python -m pip install --disable-pip-version-check uv==0.14.0
+          mkdir -p "$RUNNER_TEMP/lock" && cd "$RUNNER_TEMP/lock"
+          curl -fsSL --remote-name-all "$LOCK/pyproject.toml" "$LOCK/uv.lock" "$LOCK/README.md"
+          uv export --frozen --no-dev --no-emit-project --no-hashes --output-file constraints.txt > /dev/null
+          export UV_TOOL_DIR="$RUNNER_TEMP/openhands/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/openhands/bin"
+          uv tool install openhands==1.16.0 --python 3.12 --constraints constraints.txt
+          python -c "import os, shutil; print('STUDY_OPENHANDS=' + shutil.which('openhands', path=os.environ['UV_TOOL_BIN_DIR']))" >> "$GITHUB_ENV"
+      - name: Isolation of R2 (the real CLI, a stand-in endpoint)
+        run: python "$STUDY/harness/selftest_openhands.py" --out "$RUNNER_TEMP/study-openhands"
+      - name: Upload the recordings (not evidence)
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: study-openhands-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/study-openhands/raw/
+            ${{ runner.temp }}/study-openhands/*/out/
+          if-no-files-found: warn
+
   # The task definitions on their real base commits (DESIGN.md §3.4, §10): each task loads and
   # validates, its declared checks pass or fail on the base as stated, each induction has its
   # stated effect, and the oracle's clean copy gives the project's results. No agent runs; the

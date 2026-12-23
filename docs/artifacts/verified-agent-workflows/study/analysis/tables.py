@@ -68,7 +68,10 @@ def count_product(entry: dict, label: dict) -> None:
 
 
 def not_in_every_run(records: list[dict]) -> list[str]:
-    """Built-in skills, subagents and plugins that only some agent runs of a runtime listed (Amendment 13)."""
+    """What only some agent runs of a runtime listed (Amendments 13 and 14).
+
+    For R2 this includes what the API says about the model behind its answers, so a new version of the model shows here.
+    """
     runs, seen = Counter(), Counter()
     for record in records:
         for agent in record.get("agents", {}).values():
@@ -168,7 +171,7 @@ def markdown(data: dict) -> str:
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
               + (", ".join(data["different_installs"]) or "none"),
-              "", "Built-in skills, subagents and plugins of a runtime that not every run listed (Amendment 13): "
+              "", "Skills, subagents, plugins, tools or answering models that not every run of a runtime listed (Amendments 13 and 14): "
               + (", ".join(data["not_in_every_run"]) or "none")]
     return "\n".join(lines) + "\n"
 

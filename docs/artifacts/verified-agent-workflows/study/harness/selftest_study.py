@@ -259,7 +259,7 @@ def plan_case(work: Path) -> list[str]:
     """The plan of the full study counts 180 agent runs. One runner at a time works on the evidence."""
     text = plan(Study(work / "evidence", None), ["R1", "R2"], TASK_IDS)
     problems = [f"missing in the plan: {part}" for part in (
-        "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium", "R2: driver openhands, version 1.16.0, model still open",
+        "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium", "R2: driver openhands, version 1.16.0, endpoint still open, model still open",
         "75 agent runs (57 on the 16 tasks, 18 on the probes), 15 resolution runs with an agent, and 6 scripted repairs",
         "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,620 to 3,240 LLM calls") if part not in text]
     _expect(problems, "totals", text.count("That is 90 agent runs."), 2)
@@ -279,12 +279,12 @@ def plan_case(work: Path) -> list[str]:
 def refusal_case(work: Path) -> list[str]:
     """The command itself starts nothing while something is missing, and it names everything that is.
 
-    Here that is R2's model id. The seal is missing too: either it is not published yet, or this checkout is shallow.
+    Here that is R2's endpoint and model. The seal is missing too: either it is not published yet, or this checkout is shallow.
     """
     command = [sys.executable, str(Path(__file__).with_name("run_study.py")), "--runtime", "R2", "--work", str(work / "w")]
     outcome = run(command, work)
     problems = [f"missing in the output: {part}" for part in
-                ("Nothing was started:", "- R2: no pinned model id yet", "- The oracle refuses to run:") if part not in outcome["stdout"]]
+                ("Nothing was started:", "- R2: not pinned yet: endpoint, model", "- The oracle refuses to run:") if part not in outcome["stdout"]]
     _expect(problems, "exit status", outcome["exit"], PROBLEM)
     inside = run([*command[:-1], str(Path(__file__).parent)], work)
     if "lies in a Git checkout" not in inside["stdout"]:
@@ -296,6 +296,7 @@ PINS = {"model": "claude-opus-5-5", "version": "2.1.353", "effort": "medium"}
 INIT = {"type": "system", "subtype": "init", "model": PINS["model"], "claude_code_version": PINS["version"]}
 RESULT = {"type": "result", "subtype": "success", "is_error": False, "api_error_status": None, "result": "done"}
 FAILED = {**RESULT, "is_error": True, "result": "API Error"}
+R2_TARGET = {"endpoint": "https://api.invalid", "model": "openai/m"}
 
 
 def _window(status: str) -> dict:
@@ -325,13 +326,14 @@ def signals_case(_work: Path) -> list[str]:
         _expect(problems, f"R1, {name}", error and bool(error["limit"]), expected)
     _expect(problems, "R1, when the limit is lifted", claude_code.limit_signal(_window("rejected"))["resets_at"], "2026-12-19T11:20:00Z")
     for name, status, codes, metrics, expected in (
-        ("a finished run", 0, [], {"execution_status": "finished", "model": "m"}, None),
-        ("the step cap", 1, ["MaxIterationsReached"], {"execution_status": "error", "model": "m"}, None),
+        ("a finished run", 0, [], {"execution_status": "finished", **R2_TARGET}, None),
+        ("the step cap", 1, ["MaxIterationsReached"], {"execution_status": "error", **R2_TARGET}, None),
         ("HTTP 429", 1, ["LLMRateLimitError"], {}, True), ("an unavailable service", 1, ["LLMServiceUnavailableError"], {}, False),
         ("a CLI that dies", 1, [], {}, False), ("a timeout", None, [], {}, False),
-        ("another model", 0, [], {"execution_status": "finished", "model": "x"}, False),
+        ("another model", 0, [], {"execution_status": "finished", **R2_TARGET, "model": "x"}, False),
+        ("another endpoint", 0, [], {"execution_status": "finished", **R2_TARGET, "endpoint": "https://other.invalid"}, False),
     ):
-        error = openhands.runtime_error(status, [{"code": c, "detail": "usage limit"} for c in codes], metrics, "m")
+        error = openhands.runtime_error(status, [{"code": c, "detail": "usage limit"} for c in codes], metrics, R2_TARGET, [])
         _expect(problems, f"R2, {name}", error and bool(error["limit"]), expected)
     os.environ["STUDY_CLAUDE"] = sys.executable
     try:
@@ -340,8 +342,6 @@ def signals_case(_work: Path) -> list[str]:
         del os.environ["STUDY_CLAUDE"]
     if "--model claude-opus-5-5 --effort medium " not in argv:
         problems.append(f"model and effort level are not passed: {argv}")
-    if "no pinned model id" not in (load_driver("R2").problem() or ""):
-        problems.append("R2 would start without a pinned model id")
     return problems
 
 
@@ -470,6 +470,39 @@ def claude_driver_case(work: Path) -> list[str]:
     return problems
 
 
+def openhands_case(work: Path) -> list[str]:
+    """What R2's driver refuses, without the CLI. selftest_openhands.py shows the same with the real one."""
+    problems: list[str] = []
+    write_text(work / "models.html", "<td>MODEL VERSION</td><td>M-1-0101</td>")
+    pins = {"version": "1.16.0", **R2_TARGET, "canonical_name": "openai/m", "documented_version": "M-1-0101",
+            "documentation": (work / "models.html").as_uri()}
+    for name, changes, expected in (("the pinned version", {}, True), ("a newer version", {"documented_version": "M-1-0202"}, False),
+                                    ("no such page", {"documentation": (work / "none.html").as_uri()}, None), ("open pins", {"documentation": None}, None)):
+        _expect(problems, f"documentation, {name}", openhands.documented({**pins, **changes})["named"], expected)
+    with _environment(STUDY_OPENHANDS=sys.executable, LLM_API_KEY=SECRET):
+        for name, changes, part in (("open pins", {"endpoint": None, "canonical_name": None}, "not pinned yet: endpoint, canonical_name"),
+                                    ("another CLI", {}, "the study pins 1.16.0")):
+            if part not in (openhands.OpenHandsDriver(**{**pins, **changes}).problem() or ""):
+                problems.append(f"R2 would start with {name}")
+        error = openhands.OpenHandsDriver(**{**pins, "documented_version": "M-1-0202"}).run(
+            {"root": str(work), "out": str(work / "out"), "prompt": "Fix it.\n", "env": {}})["runtime_error"]
+    _expect(problems, "a run after the model has moved on", (error["code"], "does not name M-1-0202" in error["detail"], (work / "out/stdout.txt").exists()),
+            (NOT_PINNED, True, False))
+    project = work / "project"
+    clean = {"skills": {"agents": str(project / "AGENTS.md")}, "hooks": [], "tools": sorted(openhands.TOOLS), "subagents": sorted(openhands.SUBAGENTS)}
+    for name, changes, refused in (
+        ("the project's own instructions", {}, 0), ("a skill of the user", {"skills": {"docx": str(work / "home/.agents/skills/docx/SKILL.md")}}, 1),
+        ("a skill without a source", {"skills": {"docx": None}}, 1), ("a hook", {"hooks": ["echo at stop"]}, 1),
+        ("a tool of an MCP server", {"tools": ["MCP think", "think"]}, 1), ("a subagent of the user", {"subagents": ["bash-runner", "critic"]}, 1),
+    ):
+        _expect(problems, f"R2 with {name}", len(openhands.foreign({**clean, **changes}, project)), refused)
+    runs = [{"runtime": "R2", "runner": "openhands-cli", "agents": {"t": {"metrics": {"listed": {**clean, "answers": [answer]}}}}}
+            for answer in ("m fp-1", "m fp-1", "m fp-2")]
+    _expect(problems, "a new model behind the endpoint in the results tables", tables.not_in_every_run(runs),
+            ["R2 answers m fp-1 (2 of 3 runs)", "R2 answers m fp-2 (1 of 3 runs)"])
+    return problems
+
+
 def leftovers_case(work: Path) -> list[str]:
     """What cannot be deleted is named, everything else goes, and the next call finishes."""
     write_text(work / "attempt/agents/t/events.jsonl", "{}\n")
@@ -525,6 +558,7 @@ CASES = {
     "drivers: only the named signals are a limit": signals_case,
     "drivers: R1 shows nothing of the user's or the machine's configuration": configuration_case,
     "drivers: R1 from the prompt to the result": claude_driver_case,
+    "drivers: R2 refuses what is not pinned": openhands_case,
     "study: files that cannot be deleted are named": leftovers_case,
     "drivers: a hanging CLI is ended and keeps its trajectory": cut_off_cli_case,
     "study: a file named nul": odd_files_case,

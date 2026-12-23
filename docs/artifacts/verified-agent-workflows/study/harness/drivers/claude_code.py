@@ -52,7 +52,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .base import (
-    NOT_PINNED, executable, files_above, lines, own_variables, run_cli, version_problem, write_prompt,
+    NOT_PINNED, executable, files_above, lines, own_variables, refused, run_cli, version_problem, write_prompt,
 )
 
 SHELL_TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
@@ -205,8 +205,7 @@ class ClaudeCodeDriver:
         write_prompt(ctx)
         outside = instructions_from_outside(ctx["root"])
         if outside:
-            return {"exit": 1, "runner": self.name, "metrics": {}, "process_exit": None,
-                    "runtime_error": {"code": NOT_PINNED, "detail": outside, "limit": None}}
+            return refused(self.name, outside)
         defined = defined_here(ctx["root"])
         argv = self.argv(ctx)
         env = {**ctx["env"], **own_variables("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER": "1",
