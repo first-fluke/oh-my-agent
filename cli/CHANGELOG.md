@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.6...cli-v28.0.7) (2026-12-23)
+
+
+### Documentation
+
+* **study:** record what R2 may load and how its model is pinned ([74a8776](https://github.com/first-fluke/oh-my-agent/commit/74a8776bcf7a5c4f74f5326399d88349d74d6264))
+
 ## [28.0.6](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.5...cli-v28.0.6) (2026-12-23)
 
 
