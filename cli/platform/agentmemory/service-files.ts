@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { stablePathList } from "../../utils/stable-node.js";
+import { WINDOWS_NO_CONSOLE } from "../oma-invocation.js";
 import { type OsService, osServicePath } from "../os-service.js";
 
 /** The launchd plist, systemd user unit and Windows task of AgentMemory. */
@@ -172,6 +173,10 @@ export function renderWindowsTaskXml(args: {
           ].join("; "),
           "utf16le",
         ).toString("base64");
+  const [conhost, ...options] = WINDOWS_NO_CONSOLE;
+  const command = encodedCommand
+    ? `powershell.exe -NoProfile -NonInteractive -EncodedCommand ${encodedCommand}`
+    : `cmd /c set "III_REST_PORT=${args.port}" &amp;&amp; ${args.executable ? escapeXml(`"${args.executable}"`) : "agentmemory"}`;
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
@@ -201,8 +206,8 @@ export function renderWindowsTaskXml(args: {
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>${encodedCommand ? "powershell.exe" : "cmd"}</Command>
-      <Arguments>${encodedCommand ? `-NoProfile -NonInteractive -EncodedCommand ${encodedCommand}` : `/c set "III_REST_PORT=${args.port}" &amp;&amp; ${args.executable ? escapeXml(`"${args.executable}"`) : "agentmemory"}`}</Arguments>
+      <Command>${conhost}</Command>
+      <Arguments>${[...options, command].join(" ")}</Arguments>
       <WorkingDirectory>${dataHome}</WorkingDirectory>
     </Exec>
   </Actions>

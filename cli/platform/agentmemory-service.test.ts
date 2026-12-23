@@ -159,9 +159,9 @@ describe("agentmemory-service", () => {
         executable,
         runtimePath: `${runtime};${runtime}`,
       });
-      expect(result.content).toContain("<Command>powershell.exe</Command>");
+      expect(result.content).toContain("<Command>conhost.exe</Command>");
       const encoded = result.content?.match(
-        /-NoProfile -NonInteractive -EncodedCommand ([A-Za-z0-9+/=]+)/,
+        /<Arguments>--headless powershell\.exe -NoProfile -NonInteractive -EncodedCommand ([A-Za-z0-9+/=]+)/,
       )?.[1];
       expect(encoded).toBeDefined();
       const script = Buffer.from(encoded ?? "", "base64").toString("utf16le");
