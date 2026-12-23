@@ -26,9 +26,22 @@ def executable(name: str, override_env: str) -> list[str]:
 NOT_PINNED = "not the pinned runtime"  # the machine has to be put right first, so the study runner stops at once
 
 
+def refused(runner: str, detail: str) -> dict:
+    """The result of a run that was not started, because the runtime is not as the study pins it."""
+    return {"exit": 1, "runner": runner, "metrics": {}, "process_exit": None,
+            "runtime_error": {"code": NOT_PINNED, "detail": detail, "limit": None}}
+
+
 def own_variables(*names: str) -> dict:
     """Variables of the machine that only this runtime needs, such as its login. ctx["env"] has none of them."""
     return {name: os.environ[name] for name in names if name in os.environ}
+
+
+def own_home(home: Path) -> dict:
+    """Variables that make a new, empty directory the home of a process and of everything that it starts."""
+    home.mkdir(parents=True)
+    drive, path = os.path.splitdrive(home)
+    return {"HOME": str(home), **({"USERPROFILE": str(home), "HOMEDRIVE": drive, "HOMEPATH": path} if os.name == "nt" else {})}
 
 
 def files_above(project: Path, names) -> list[str]:
