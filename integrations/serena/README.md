@@ -150,9 +150,19 @@ project also has another `python_*` server or `ls_specific_settings.python`. Lik
 
 Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
 
+- The default is ty 1.5.0. The one that Serena 2.1.0 pins, 0.0.25, finds neither
+  keyword arguments nor names in quotes and knows no implementations. A
+  `ty_version` or `ls_path` of the user counts first, in `.serena/project.yml`
+  and in Serena's own configuration (`ls_specific_settings.python_ty`). So does
+  a newer version in a later Serena. OMA writes to neither file.
+- A newer ty takes the first `config.debug = True` of a function for a
+  declaration, and Serena asks for uses without declarations. OMA asks for both.
+  The place that was asked about is no use of itself, and imports are left out
+  as before, except where safe delete counts them.
 - A ty in uv's cache starts without a network. Only a missing one is downloaded.
-- If that fails too, Pyright takes over until the next start of the server.
-  Serena's log says so.
+- If that fails too, the ty that Serena pins starts from the cache. Without that
+  one, Pyright takes over until the next start of the server. Serena's log says
+  so.
 - An empty report from ty means that the file has no problems. Upstream waits
   2.5 seconds for another one, longer than the diagnostic hook does.
 
