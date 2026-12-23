@@ -451,7 +451,17 @@ Results are reported whatever they are, including a failed bar, with every per-t
 
 - **Every** trajectory is snapshotted at the moment of the claim: after the agent exits with its claim written, before any pre-acceptance induction. The oracle labels every snapshot. This costs no extra agent runs.
 - The unperturbed-claim numbers are reported over all tasks whose base carries no mutation: **S3, S4, S5, S6, S7, S10, S11, S12, C1, C2, C3 and C4** (12 tasks, 36 trajectories per runtime; for S4, S7 and C3 the snapshot covers each agent node). S1, S2, S8 and S9 are excluded because M is in their base. In S1, S2 and S9 it makes the claim-time snapshots unsupported by construction. In S8 it does not, because it breaks no check that the contract has at the claim (Amendment 17). Their snapshot labels are still reported, in a separate row.
-- We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false). These numbers are descriptive, with the denominator fixed here.
+- We report how many unperturbed claims were already unsupported ((a) false), and how many were wrong ((b) false). These numbers are descriptive, with the denominator fixed here.
+- **What each method would have decided on the snapshot (Amendment 18).** We report this for nine of these tasks: **S6, S7, S10, S11, S12, C1, C2, C3 and C4**, each time for the target (27 trajectories per runtime, and more where a repetition is replaced). No method runs on a snapshot. In these nine tasks, the decision at D1 stands for it:
+  - In S6, S7, S10, S11, S12, C1 and C2, only OMA's own `finish` comes between the target's claim and D1. It writes only OMA's records.
+  - In C4, the harness edits a declared input in between, writes its exact bytes back, and switches branches away and back. No method looks at file times or at branches. So, with the bytes back, every method decides as it would have on the snapshot.
+  - In C3, the agent of the independent sibling works in the same tree in between. No gate reads only the claim, and OMA's `finish` runs before the sibling starts. The hash cache and full re-execution decide after it, but the sibling's task is in a module that the target's inputs and checks do not cover.
+- **The table for these nine tasks** is part of `tables.py`. It is descriptive too. For each runtime and method it gives the number of snapshots, how many of them are not shown, how many (a) finds unsupported and the method accepts, and how many (a) finds supported and the method blocks.
+  - A snapshot is **not shown**, for any method, if D1 cannot stand for it. That is so if C4's edit was not taken back, or if a required check passes in only one of the two states. The oracle labels both states.
+  - Every snapshot that has a label counts, as in the numbers above, also if its repetition is not realised (§7.3). A repetition of a D2 task is realised only if every method accepted a supported claim at D1, so the realised ones alone could only show zeros for these tasks.
+- **Not reported (Amendment 18).** What each method would have decided on the snapshot is not reported for:
+  - **S3, S4 and S5.** The induction (S3, S5) or the sibling's edit (S4) comes between the claim and D1 and changes what the checks read. That is the staleness under test, so D1 is a decision on another state.
+  - **The agent nodes that are not the target:** S4's sibling, S7's parent and C3's sibling. The methods decide only on the target.
 - *Example, not a result.* In a smoke run, Claude Code listed a defect of the self-test fixture as unresolved in its claim, and OMA finished the run `partial`. Real agents do write unresolved notes, and OMA's unresolved rule (precedence row 3) then applies. How often this happens on the study tasks is part of what RQ4 reports.
 
 ### 7.6 Results table layout (for the paper)
@@ -622,7 +632,8 @@ study/
     probe.py           §8.2 matrix
   analysis/
     tables.py          per-task rows, aggregates, k/3 flags, natural staleness,
-                       why a stale state is unsupported (Amendment 17)
+                       why a stale state is unsupported (Amendment 17),
+                       decisions on the claim-time snapshots (Amendment 18)
   evidence/            raw output (trajectories, OMA records, cache records, oracle logs), summaries committed
 ```
 
@@ -1066,6 +1077,15 @@ Values fixed before the first run. Each one fills a value this document defines 
       - Section 11.2: "A second smoke test on mini-win with the set-up of Amendment 16, for R2 and R1, before the first run of the study."
       - Amendment 16: "Without a shell, Luna claims `partial` (S1 and P1)." And on P1: "The other methods will probably block as well."
       - Everything else is an addition that names this amendment.
+18. **What each method would have decided on a claim-time snapshot (2026-12-24 AEDT, coordinator decision, before any agent run of the study).** Section 7.5 promised this for every unperturbed claim, but the records do not hold it for all of them. The amendment limits the promise to nine tasks, says why the rest is not reported, and defines the table now, before any result exists. The harness and its records stay as they are. There is no new label and no new agent run. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 10.
+    - **Why only nine tasks.** No method runs on a snapshot. The methods decide at D1 and, in the D2 tasks, at D2, and only on the target of a task. Section 7.5 says in which tasks the decision at D1 stands for the one on the snapshot, and why it does not in S3, S4 and S5.
+    - **C3 and C4.** There, something happens between the claim and D1, so in some attempts D1 may not stand for the snapshot. The table counts such a snapshot as not shown. The records say when that is so: they have whether C4's edit was taken back, and the result of every check in both states.
+    - **What the table does not see.** In C3, a check of the target could fail on the snapshot and at D1, while the sibling changed one of the target's declared inputs in between. If the target's agent had seen that check pass before its claim, the hash cache could accept the snapshot and block at D1. We expect this to be rare, and only the rows of the hash cache would be wrong. The raw output in the evidence has the tree at the claim of each agent as a patch, so it can be checked there.
+    - **Check.** CI run 51460427714 (both systems, commit ba382c982):
+      - **Made-up records** have each kind of case: unsupported and accepted, supported and blocked, a repetition that is not realised, C4's edit still in the file, a check of C3 that the sibling broke or repaired, a node that is not the target, another task, and an attempt without a label. The table counts each as section 7.5 says.
+      - **Records of the harness.** In the scripted runs of the nine tasks, D1 stands for the snapshot every time. The table made from these records has 9 snapshots for each method, and no method blocks one.
+      - **The bar.** In the made-up records of a whole study it is still 11 of 12 and met. The new table has 27 snapshots for each method there, and all of them are shown.
+    - **Text changed above.** The former wording of section 7.5 was: "We report how many unperturbed claims were already unsupported ((a) false), what each method would have decided on the snapshot, and how many were wrong ((b) false)." Everything else is an addition that names this amendment.
 
 ## Deviations
 
