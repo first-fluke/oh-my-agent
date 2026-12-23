@@ -14,12 +14,14 @@
  *
  * Idempotent: a stable path never matches a versioned layout. Windows Task
  * Scheduler jobs are re-registered here (Serena reaper and daemon GC) or by the
- * schedule sync `oma update` runs after migrations (agent schedules).
+ * schedule sync `oma update` runs after migrations (agent schedules). The
+ * AgentMemory task only gets a start without a window.
  */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
+import { hideAgentMemoryTaskWindow } from "../../platform/agentmemory-service.js";
 import {
   daemonGcServicePath,
   ensureSerenaDaemonGcService,
@@ -132,8 +134,8 @@ function defaultReload(uid: number) {
 
 /**
  * Task Scheduler registrations cannot be patched as text (the agentmemory task
- * embeds an encoded PowerShell script), so the services are re-registered from
- * the current invocation. Schedule jobs are renewed by the `oma update`
+ * embeds an encoded PowerShell script), so the Serena services are
+ * re-registered from the current invocation. Schedule jobs are renewed by the `oma update`
  * schedule sync that follows the migrations.
  */
 function repairWindowsTasks(homeDir: string): string[] {
@@ -154,6 +156,8 @@ function repairWindowsTasks(homeDir: string): string[] {
         `${gcFile} (verified or re-registered with a stable launcher)`,
       );
   }
+  const memoryFile = hideAgentMemoryTaskWindow({ homeDir });
+  if (memoryFile) actions.push(`${memoryFile} (starts without a window)`);
   return actions;
 }
 
