@@ -149,6 +149,7 @@ jobs:
           io/backup.test utils/safe-write.test io/owned-process.test
           schedule/persistence.test schedule/adapters/native.test
           utils/persistent-path.test
+          utils/process-alive.test
           link/__tests__/link-persistence.test
           __tests__/scm-guard-candidate.test.ts
 

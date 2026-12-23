@@ -600,6 +600,48 @@ describe("ensureSerenaDaemon", () => {
     },
   );
 
+  it("reuses an active daemon when a liveness probe transiently reports ESRCH", async () => {
+    const fleet = fakeFleet();
+    const opts = {
+      root: "/proj",
+      context: "oma",
+      runtimeRevision: "v1",
+      timeoutMs: 500,
+      ...fleet,
+    };
+    const first = await ensureSerenaDaemon(opts);
+    const key = daemonKey(opts.root, opts.context);
+    const realKill = process.kill.bind(process);
+    let transientEsrch = 0;
+    vi.spyOn(process, "kill").mockImplementation(((
+      pid: number,
+      signal?: number | NodeJS.Signals,
+    ) => {
+      if (
+        pid === process.pid &&
+        (signal === 0 || signal === undefined) &&
+        transientEsrch === 0
+      ) {
+        transientEsrch += 1;
+        const err = new Error("ESRCH") as NodeJS.ErrnoException;
+        err.code = "ESRCH";
+        throw err;
+      }
+      return realKill(pid, signal as never);
+    }) as typeof process.kill);
+    const stopDaemon = vi.fn();
+
+    expect(
+      await ensureSerenaDaemon({ ...opts, runtimeRevision: "v2", stopDaemon }),
+    ).toEqual({
+      ...first,
+      started: false,
+    });
+    expect(stopDaemon).not.toHaveBeenCalled();
+    expect(readRegistry()[key]?.runtimeRevision).toBe("v1");
+    expect(fleet.spawnDaemon).toHaveBeenCalledTimes(1);
+  });
+
   it("waits for a busy active stale runtime without spawning a second daemon", async () => {
     const fleet = fakeFleet();
     const opts = {
@@ -1156,7 +1198,7 @@ describe("reclaimIdleDaemons — actually stopping a daemon", () => {
 
     expect(reclaimIdleDaemons(now + 10_000, kill, scan)).toEqual([]);
     expect(kills.at(-1)).toEqual({ pid: process.pid, signal: "SIGKILL" });
-    vi.spyOn(process, "kill").mockImplementationOnce(() => {
+    vi.spyOn(process, "kill").mockImplementation(() => {
       throw Object.assign(new Error("daemon exited"), { code: "ESRCH" });
     });
     const reclaimed = reclaimIdleDaemons(now + 10_001, kill, noDaemons);
