@@ -114,6 +114,27 @@ export async function bridge(opts: BridgeOptions = {}) {
     throw error;
   }
 
+  /**
+   * Serena ends itself when it is no longer used. The timer covers a daemon
+   * that cannot: one that hangs, or whose adapter an upgrade disabled. Called
+   * when a daemon runs: without a scheduler a watcher process takes over, which
+   * ends at once when there is nothing to watch.
+   */
+  const scheduleCleanup = async (): Promise<void> => {
+    try {
+      const { scheduleSerenaDaemonCleanup } = await import(
+        "../../platform/serena-daemon-gc-service.js"
+      );
+      scheduleSerenaDaemonCleanup((message) =>
+        console.error(`[Bridge] ${message}`),
+      );
+    } catch (err) {
+      console.error(
+        `[Bridge] Serena daemon cleanup timer failed: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  };
+
   /** Attach to the project's daemon, starting one when none is running. */
   const acquire = async (): Promise<string | null> => {
     const daemon = await ensureSerenaDaemon({
@@ -132,6 +153,7 @@ export async function bridge(opts: BridgeOptions = {}) {
         ? `[Bridge] Restarted unresponsive shared serena for ${root} (replaced pid ${daemon.recoveredFromPid}) on port ${daemon.port}`
         : `[Bridge] ${daemon.started ? "Started" : "Reusing"} shared serena for ${root} on port ${daemon.port}`,
     );
+    await scheduleCleanup();
     return daemon.url;
   };
 
@@ -171,21 +193,6 @@ export async function bridge(opts: BridgeOptions = {}) {
       );
     return url;
   };
-
-  // Serena ends itself when it is no longer used. The timer covers a daemon
-  // that cannot: one that hangs, or whose adapter an upgrade disabled.
-  try {
-    const { scheduleSerenaDaemonCleanup } = await import(
-      "../../platform/serena-daemon-gc-service.js"
-    );
-    scheduleSerenaDaemonCleanup((message) =>
-      console.error(`[Bridge] ${message}`),
-    );
-  } catch (err) {
-    console.error(
-      `[Bridge] Serena daemon cleanup timer failed: ${err instanceof Error ? err.message : err}`,
-    );
-  }
 
   await runMcpHttpStdioBridge({
     mcpUrl,

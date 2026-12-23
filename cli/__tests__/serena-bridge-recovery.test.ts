@@ -535,6 +535,8 @@ describe("bridge without a running daemon", () => {
     expect(requests).toEqual([]);
     expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
     expect(mocks.storeSerenaHandshakeDetached).not.toHaveBeenCalled();
+    // Nothing runs, so there is nothing to clean up either.
+    expect(mocks.scheduleSerenaDaemonCleanup).not.toHaveBeenCalled();
 
     mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12350));
     send(call(2));
@@ -542,6 +544,7 @@ describe("bridge without a running daemon", () => {
     expect(mocks.ensureSerenaDaemon).toHaveBeenCalledWith(
       expect.objectContaining({ root: other }),
     );
+    expect(mocks.scheduleSerenaDaemonCleanup).toHaveBeenCalledTimes(1);
     expect(bodyOf(lastPost())).toBe(JSON.stringify(call(2)));
     reply(lastPost(), { jsonrpc: "2.0", id: 2, result: { ok: true } });
     expect(replies().at(-1)).toEqual({

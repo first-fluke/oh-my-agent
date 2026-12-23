@@ -158,6 +158,17 @@ def processes_below(root):
     return found
 
 
+def described(processes):
+    """What is running, for the message of a failed assertion."""
+    lines = []
+    for process in processes:
+        try:
+            lines.append(f"{process.pid}: {' '.join(process.cmdline())}")
+        except psutil.Error as error:
+            lines.append(str(error))
+    return "\n".join(lines)
+
+
 def asking(processes):
     """Folders of the separate Serenas that only answer the handshake."""
     folders = set()
@@ -299,12 +310,20 @@ class BridgeLifecycleTests(unittest.TestCase):
         return list((self.root / "oma-home").rglob("*.ask-*"))
 
     def assert_nothing_is_left(self, seconds):
-        self.wait_for(lambda: not processes_below(self.root), seconds)
+        deadline = time.monotonic() + seconds
+        while left := processes_below(self.root):
+            if time.monotonic() > deadline:
+                self.fail(f"still running:\n{described(left)}")
         self.assertEqual(self.asked_folders(), [])
 
     def test_a_session_killed_while_it_asks_for_the_handshake_leaves_nothing(self):
         # Asking may take 15 seconds; the rest is for starting the processes.
         limit = 20
+        if os.name != "nt":
+            # As on Windows here: without a scheduler a watcher process cleans
+            # up. It must not start for a session that runs no shared Serena.
+            for command in (self.root / "bin").iterdir():
+                command.write_text("#!/bin/sh\nexit 1\n")
         moments = {
             "the asking process starts": lambda: self.asked_folders(),
             "its Serena starts": lambda: asking(processes_below(self.root)),
@@ -320,7 +339,8 @@ class BridgeLifecycleTests(unittest.TestCase):
                 self.assert_nothing_is_left(limit)
                 # What it asked for is there: the next one starts no Serena.
                 self.session(folder).kill()
-                self.assertEqual(processes_below(self.root), [])
+                left = processes_below(self.root)
+                self.assertEqual(left, [], f"still running:\n{described(left)}")
 
     def test_a_host_that_kills_the_whole_tree_leaves_nothing(self):
         folder = self.folder("tree")
