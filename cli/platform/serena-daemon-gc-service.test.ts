@@ -71,9 +71,10 @@ describe("Serena daemon cleanup schedule", () => {
       "C:\\node.exe",
       "C:\\oma\\cli.js",
     ]);
-    expect(xml).toContain("<Command>C:\\node.exe</Command>");
+    // conhost.exe --headless: no terminal window on the desktop every 5 minutes.
+    expect(xml).toContain("<Command>conhost.exe</Command>");
     expect(xml).toContain(
-      `<Arguments>&quot;C:\\oma\\cli.js&quot; --oma-home ${home} serena daemon gc --quiet</Arguments>`,
+      `<Arguments>--headless &quot;C:\\node.exe&quot; &quot;C:\\oma\\cli.js&quot; --oma-home ${home} serena daemon gc --quiet</Arguments>`,
     );
   });
 
@@ -82,7 +83,7 @@ describe("Serena daemon cleanup schedule", () => {
       "C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd",
     ]);
     expect(xml).toContain(
-      "<Command>C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd</Command>",
+      "<Arguments>--headless &quot;C:\\Users\\u\\AppData\\Roaming\\npm\\oma.cmd&quot; ",
     );
     expect(xml).toContain("serena daemon gc --quiet</Arguments>");
     expect(xml).not.toContain("node.exe");
@@ -282,6 +283,10 @@ describe("Serena daemon cleanup schedule", () => {
     expect(runner).toHaveBeenCalledWith(
       "schtasks",
       expect.arrayContaining(["/create", "/sc", "minute", "/mo", "5", "/f"]),
+    );
+    const simple = runner.mock.calls.find(([, args]) => args.includes("/tr"));
+    expect(simple?.[1][simple[1].indexOf("/tr") + 1]).toMatch(
+      /^conhost\.exe --headless C:\\node\.exe C:\\oma\\cli\.js /,
     );
   });
 

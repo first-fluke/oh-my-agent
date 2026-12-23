@@ -32,7 +32,9 @@ describe("storage root argument escaping", () => {
     expect(
       windowsTaskExec(["C:\\oma.exe"], ["--oma-home", "C:\\OMA Data\\"])
         .arguments,
-    ).toBe("--oma-home &quot;C:\\OMA Data\\\\&quot;");
+    ).toBe(
+      "--headless &quot;C:\\oma.exe&quot; --oma-home &quot;C:\\OMA Data\\\\&quot;",
+    );
   });
 });
 

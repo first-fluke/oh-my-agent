@@ -109,7 +109,8 @@ describe("serena-reaper service-files", () => {
         "C:\\node.exe",
         "C:\\oma\\cli.js",
       ]);
-      expect(content).toContain("<Command>C:\\node.exe</Command>");
+      expect(content).toContain("<Command>conhost.exe</Command>");
+      expect(content).toContain("--headless &quot;C:\\node.exe&quot;");
       expect(content).toContain("serena reap --quiet");
     });
 

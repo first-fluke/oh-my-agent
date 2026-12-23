@@ -68,17 +68,26 @@ export function systemdExecStart(
     : words.join(" ");
 }
 
-/** Windows Task Scheduler `<Command>` / `<Arguments>` pair. */
+/**
+ * Run a console program without a window. Task Scheduler starts tasks on the
+ * user's desktop, where `oma.cmd` or `node.exe` opens a terminal every time.
+ * The task's last result is then always 0, whatever the program returned.
+ */
+export const WINDOWS_NO_CONSOLE = ["conhost.exe", "--headless"] as const;
+
+/** Windows Task Scheduler `<Command>` / `<Arguments>` pair, without a window. */
 export function windowsTaskExec(
   invocation: readonly string[],
   args: readonly string[],
 ): { command: string; arguments: string } {
+  const [conhost, ...options] = WINDOWS_NO_CONSOLE;
   const [command = "oma", ...rest] = invocation;
   return {
-    command: escapeXml(command),
+    command: conhost,
     arguments: escapeXml(
       [
-        ...rest.map((arg) => `"${arg}"`),
+        ...options,
+        ...[command, ...rest].map((arg) => `"${arg}"`),
         ...args.map((arg) =>
           /[\s"]/.test(arg)
             ? `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, "$1$1")}"`

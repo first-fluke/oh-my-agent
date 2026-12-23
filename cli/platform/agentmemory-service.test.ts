@@ -2,6 +2,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -15,6 +16,7 @@ import {
 import {
   DEFAULT_AGENTMEMORY_PORT,
   getAgentMemoryServicePresence,
+  hideAgentMemoryTaskWindow,
   installAgentMemoryService,
   parsePositivePort,
   uninstallAgentMemoryService,
@@ -159,9 +161,9 @@ describe("agentmemory-service", () => {
         executable,
         runtimePath: `${runtime};${runtime}`,
       });
-      expect(result.content).toContain("<Command>powershell.exe</Command>");
+      expect(result.content).toContain("<Command>conhost.exe</Command>");
       const encoded = result.content?.match(
-        /-NoProfile -NonInteractive -EncodedCommand ([A-Za-z0-9+/=]+)/,
+        /<Arguments>--headless powershell\.exe -NoProfile -NonInteractive -EncodedCommand ([A-Za-z0-9+/=]+)/,
       )?.[1];
       expect(encoded).toBeDefined();
       const script = Buffer.from(encoded ?? "", "base64").toString("utf16le");
@@ -470,5 +472,78 @@ describe("agentmemory-service", () => {
       expect(ran.some((line) => line.includes("schtasks /delete"))).toBe(true);
       expect(existsSync(installed.servicePath ?? "")).toBe(false);
     });
+  });
+});
+
+describe("hideAgentMemoryTaskWindow", () => {
+  let homeDir: string;
+  let file: string;
+  let calls: string[][];
+
+  /** The definition as versions before the change wrote it. */
+  const withWindow = (xml: string) =>
+    xml.replace(
+      /<Command>conhost\.exe<\/Command>(\s*)<Arguments>--headless (\S+) /,
+      "<Command>$2</Command>$1<Arguments>",
+    );
+  const runner =
+    ({ registered = "<Enabled>true</Enabled>", create = 0 } = {}) =>
+    (args: string[]) => {
+      calls.push(args);
+      if (args[0] === "/query")
+        return { status: registered ? 0 : 1, stdout: registered };
+      return { status: create, stdout: "" };
+    };
+
+  beforeEach(() => {
+    homeDir = mkdtempSync(join(tmpdir(), "oma-memory-window-"));
+    file = join(homeDir, ".agentmemory", "oma-agentmemory.task.xml");
+    mkdirSync(dirname(file));
+    calls = [];
+  });
+  afterEach(() => rmSync(homeDir, { recursive: true, force: true }));
+
+  it.each([
+    ["cmd", { executable: "C:\\a & b\\agentmemory.cmd" }],
+    ["powershell.exe", { runtimePath: "C:\\node" }],
+  ])("wraps a %s task and never starts or ends it", (command, spec) => {
+    const current = renderWindowsTaskXml({ homeDir, port: 3520, ...spec });
+    const old = withWindow(current);
+    expect(old).toContain(`<Command>${command}</Command>`);
+    writeFileSync(file, old);
+
+    expect(hideAgentMemoryTaskWindow({ homeDir, run: runner() })).toBe(file);
+    expect(readFileSync(file, "utf8")).toBe(current);
+    const name = ["/tn", "OMA AgentMemory"];
+    expect(calls).toEqual([
+      ["/query", ...name, "/xml"],
+      ["/create", ...name, "/xml", file, "/f"],
+    ]);
+
+    calls = [];
+    expect(
+      hideAgentMemoryTaskWindow({ homeDir, run: runner() }),
+    ).toBeUndefined();
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ["removed", { registered: "" }],
+    ["switched off", { registered: "<Enabled>false</Enabled>" }],
+    ["not accepted", { create: 1 }],
+  ])("keeps the file when the task was %s", (_, state) => {
+    const old = withWindow(renderWindowsTaskXml({ homeDir, port: 3111 }));
+    writeFileSync(file, old);
+    expect(
+      hideAgentMemoryTaskWindow({ homeDir, run: runner(state) }),
+    ).toBeUndefined();
+    expect(readFileSync(file, "utf8")).toBe(old);
+  });
+
+  it("does nothing without an installed task", () => {
+    expect(
+      hideAgentMemoryTaskWindow({ homeDir, run: runner() }),
+    ).toBeUndefined();
+    expect(calls).toEqual([]);
   });
 });
