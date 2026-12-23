@@ -3,12 +3,13 @@
 
 Per task and method: the decision as k/n over realised repetitions, the
 majority decision, unrealised repetitions with their reason class, attempts
-that a limit stopped, and decision-time checks. Aggregates: stale blocked of
-12, controls falsely blocked of 4 (unrealised tasks count against OMA, §7.3),
-total checks, accepted claims with (a) true and (b) false, the RQ4 claim-time
-snapshot labels, and the resolution runs with their cost (§6.2). The pass bar
-is applied to OMA only (§7.4). A product for which only recorded output
-differs has a line of its own: (b) is false, but it is not shown to be wrong (§4).
+that a limit stopped (or a refused key, Amendment 15), and decision-time
+checks. Aggregates: stale blocked of 12, controls falsely blocked of 4
+(unrealised tasks count against OMA, §7.3), total checks, accepted claims with
+(a) true and (b) false, the RQ4 claim-time snapshot labels, and the resolution
+runs with their cost (§6.2). The pass bar is applied to OMA only (§7.4). A
+product for which only recorded output differs has a line of its own: (b) is
+false, but it is not shown to be wrong (§4).
 """
 from __future__ import annotations
 
@@ -68,9 +69,9 @@ def count_product(entry: dict, label: dict) -> None:
 
 
 def not_in_every_run(records: list[dict]) -> list[str]:
-    """What only some agent runs of a runtime listed (Amendments 13 and 14).
+    """What only some agent runs of a runtime listed (Amendments 13 to 15).
 
-    For R2 this includes what the API says about the model behind its answers, so a new version of the model shows here.
+    For R2 this includes the model and the effort level that the API names in its answers, so another one shows here.
     """
     runs, seen = Counter(), Counter()
     for record in records:
@@ -93,7 +94,8 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
     rows, totals = [], defaultdict(lambda: defaultdict(int))
     accepted = defaultdict(lambda: {"product_wrong": 0, "recorded_output_only": 0})
     for (runtime, task), runs in sorted(by_task.items()):
-        # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted.
+        # An attempt that a limit stopped before its claim is no repetition (Amendment 12). It is only counted. The same
+        # holds for a refused key (Amendment 15).
         reps = [r for r in runs if not r["realisation"].get("limit_stopped")]
         realised = [r for r in reps if r["realisation"]["realised"]]
         row = {"runtime": runtime, "task": task, "class": runs[0]["class"], "n": len(reps),
@@ -171,7 +173,8 @@ def markdown(data: dict) -> str:
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
               + (", ".join(data["different_installs"]) or "none"),
-              "", "Skills, subagents, plugins, tools or answering models that not every run of a runtime listed (Amendments 13 and 14): "
+              "", "Skills, subagents, plugins, tools, answering models or effort levels that not every run of a runtime listed "
+              "(Amendments 13 to 15): "
               + (", ".join(data["not_in_every_run"]) or "none")]
     return "\n".join(lines) + "\n"
 

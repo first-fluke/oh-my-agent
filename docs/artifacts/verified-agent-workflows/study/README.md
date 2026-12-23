@@ -14,8 +14,8 @@
 | `tasks/installed_versions.py` | Whether an installed copy of a task's own package is newer than the task's base (Amendment 12). `tasks/verify_tasks.py` runs it in CI, the harness in every study run. |
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4). |
-| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendment 14). Output goes to a temp directory, never to `evidence/`. |
-| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. R1 passed a smoke test on mini-win (native Windows) with the code of Amendment 12 and needs a short one again after Amendment 13. R2 has no run of its model yet. What each CLI reports and the Windows specifics are in each driver's docstring. |
+| `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. `selftest_openhands.py` runs R2's real CLI with a stand-in for its endpoint (Amendments 14 and 15). Output goes to a temp directory, never to `evidence/`. |
+| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. R1 passed a smoke test on mini-win (native Windows) with the code of Amendment 12 and needs a short one again after Amendment 13. R2 has no run of its model, GPT-6 Luna, yet and needs a smoke test first (Amendment 15). What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. |
 | `overhead/`, `analysis/` | Overhead probe (§8.2–8.3) and results tables (§7). |
@@ -34,9 +34,9 @@ python harness/run_study.py --runtime R1 --work <directory outside of any Git ch
 ```
 
 - `--runtime`, `--task` and `--repetition` choose a part. The same command goes on after a stop.
-- Exit status 0: nothing is missing in the chosen part. 1: stopped by a problem. 3: stopped by a usage, quota or rate limit.
-- An agent gets an allowlist of the machine's variables (`studylib/common.py`), not the whole environment. For R2, use a key that is made for the study: the agent's shell can read it.
-- R2 needs only `LLM_API_KEY`. Its endpoint and model are pinned in `harness/drivers/__init__.py` and still open. For a smoke test before that, `run_task.py --driver R2` takes `LLM_BASE_URL` and `LLM_MODEL`.
+- Exit status 0: nothing is missing in the chosen part. 1: stopped by a problem. 3: stopped by a usage, quota or rate limit, or by a key that the API refused during a run.
+- An agent gets an allowlist of the machine's variables (`studylib/common.py`), not the whole environment. On R2 the agent's shell can read the API key (DESIGN.md §9).
+- R2 needs only `LLM_API_KEY`, an OpenAI API key. Its endpoint, model and effort level are pinned in `harness/drivers/__init__.py` (Amendment 15). Before every attempt the runner reads OpenAI's page of the model and asks the API whether this key may use it. That calls no model.
 - No `.env` file may lie in a directory above the installation of OpenHands, for example in the home directory (Amendment 14).
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.

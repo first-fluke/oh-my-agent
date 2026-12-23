@@ -18,7 +18,7 @@ Windows, no Docker, tools in the local shell):
   (`agent`, `condenser`): `accumulated_cost`, `accumulated_token_usage`
   {`prompt_tokens`, `completion_tokens`, `cache_read_tokens`,
   `cache_write_tokens`, `reasoning_tokens`} and one `token_usages` entry per
-  LLM call. `accumulated_cost` is 0.0 for endpoints litellm has no price for.
+  LLM call. `accumulated_cost` is 0.0 for models litellm has no price for, as here.
   The driver points OPENHANDS_CONVERSATIONS_DIR into the run's output folder to
   find that file. The API key is stored masked there.
 - The terminal tool runs PowerShell on Windows; `oma` resolves to the shim's
@@ -44,13 +44,25 @@ Windows, no Docker, tools in the local shell):
   `--json` leaves out. OpenHands does not store the list of MCP servers, because it can
   hold secrets, but their tools are in that event. The model is read from the agent's
   settings: the usage statistics can name another one, if there were settings before.
-- When the conversation ends in an error (seen in the smoke test: the endpoint's
-  429 "insufficient balance"), the stream carries a `ConversationErrorEvent`
-  with `code` and `detail`. They are copied into the run's metrics and returned
-  as `runtime_error`, so run_task classes the run as a harness failure with its
-  cause instead of an agent failure. `code` is the class name of the SDK's error;
-  every HTTP 429 becomes `LLMRateLimitError` (openhands/sdk/llm/exceptions/mapping.py,
-  v1.21.0), which is the one signal for a limit (Amendment 12).
+- GPT-6 Luna is newer than these versions (Amendment 15, read in the same source and
+  in OpenAI's documentation). What it needs is set through OpenHands' own settings:
+  - On Chat Completions the model takes tools only without reasoning. OpenHands uses the
+    Responses API for names with `gpt-5` in them, so the canonical name is such a one.
+  - The effort level is set, because the SDK's own default is `high`.
+  - Two fields of every request with tools are overridden (WITH_TOOLS).
+  - The condenser sums up a conversation that has more than 80 events. It always uses
+    Chat Completions, but without tools, and there the model reasons as well.
+- When the conversation ends in an error (seen in the smoke test: a 429 "insufficient
+  balance"), the stream carries a `ConversationErrorEvent` with `code` and `detail`. They
+  are copied into the run's metrics and returned as `runtime_error`, so run_task classes
+  the run as a harness failure with its cause instead of an agent failure. `code` is the
+  class name of the error (openhands/sdk/llm/exceptions/mapping.py, v1.21.0):
+  - Every HTTP 429 becomes `LLMRateLimitError`, also used-up credits. That is the signal
+    for a limit (Amendment 12). The SDK first asks five times in about two minutes.
+  - A refused key (HTTP 401) stays litellm's `AuthenticationError`, after one request. It
+    stops the study like a limit (Amendment 15). `problem` asks the API before each
+    attempt, so a key that is wrong from the start uses up none.
+  - Everything else is a harness failure, for example an unavailable service.
 - New conversations always get the default CLI tools (terminal, file_editor,
   task_tracker, task_tool_set); no flag or setting removes the terminal. The
   no-shell configuration (S1, P1) therefore uses the shim's `deny_verify` mode:
@@ -65,6 +77,7 @@ import json
 import os
 import re
 import time
+import urllib.error
 import urllib.request
 from collections import Counter
 from datetime import datetime, timezone
@@ -79,6 +92,14 @@ NOTHING_FROM_OUTSIDE = {
     "LITELLM_MODE": "PRODUCTION",
     "LITELLM_LOCAL_MODEL_COST_MAP": "True",
 }
+# What `litellm_extra_body`, OpenHands' setting for the body of a request, puts into every call with tools:
+# - The SDK always sends a temperature of 1 to the Responses API. OpenAI says to leave it out when the model reasons, and the
+#   API reference allows null, which is the only way to take it back.
+# - The SDK drops the reasoning of an answer that has more than one tool call (`_combine_action_events` in sdk/event/base.py),
+#   but OpenAI says that it must come back with the results of the tools. So an answer has one call at most.
+WITH_TOOLS = {"temperature": None, "parallel_tool_calls": False}
+# Errors by which the API ends a run without a fault of the agent or the harness: a limit, or a key that it refuses.
+STOPS = {"LLMRateLimitError", "AuthenticationError", "LLMAuthenticationError"}
 TOOLS = {"terminal", "file_editor", "task_tracker", "task", "finish", "think"}
 SUBAGENTS = {"bash-runner", "code-explorer", "general-purpose"}
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens")
@@ -105,7 +126,7 @@ def conversation_metrics(conversations: Path) -> dict:
     state = read_json(states[-1])
     usage, llm = (state.get("stats") or {}).get("usage_to_metrics") or {}, (state.get("agent") or {}).get("llm") or {}
     metrics = {"conversation_id": state.get("id"), "execution_status": state.get("execution_status"),
-               "endpoint": llm.get("base_url"), "model": llm.get("model"),
+               "endpoint": llm.get("base_url"), "model": llm.get("model"), "effort": llm.get("reasoning_effort"),
                "tools": [t.get("name") for t in (state.get("agent") or {}).get("tools", [])],
                "cost": 0.0, "llm_calls": 0, **{k: 0 for k in TOKEN_KEYS}, "by_usage": {}}
     for usage_id, entry in usage.items():
@@ -123,20 +144,27 @@ def conversation_metrics(conversations: Path) -> dict:
 def settings(target: dict, canonical_name: str | None, answers: Path) -> dict:
     """The CLI's default agent (openhands_cli/utils.py, v1.16.0) for this model, told to log the raw answers of the API.
 
-    OpenHands knows some models by name. For DeepSeek's thinking mode, for example, it sends the reasoning of earlier turns
-    back, which that API demands when tools are used, but only for the names in its list (sdk/llm/utils/model_features.py).
-    `canonical_name` is OpenHands' own setting for a model that has another name.
+    OpenHands knows some models by name and chooses the API and its fields by that (sdk/llm/utils/model_features.py).
+    `canonical_name` is its own setting for a model that has another name. The effort level does not follow it on Chat
+    Completions, so the condenser's calls get it through the body of the request.
     """
-    llm = {"model": target["model"], "base_url": target["endpoint"], "model_canonical_name": canonical_name,
-           "log_completions": True, "log_completions_folder": str(answers)}
-    return {"kind": "Agent", "llm": {**llm, "usage_id": "agent"}, "system_prompt_kwargs": {"cli_mode": True},
-            "condenser": {"kind": "LLMSummarizingCondenser", "llm": {**llm, "usage_id": "condenser"}, "max_size": 80, "keep_first": 4}}
+    llm = {"model": target["model"], "base_url": target["endpoint"], "reasoning_effort": target["effort"],
+           "model_canonical_name": canonical_name, "log_completions": True, "log_completions_folder": str(answers)}
+    return {"kind": "Agent", "llm": {**llm, "usage_id": "agent", "litellm_extra_body": WITH_TOOLS}, "system_prompt_kwargs": {"cli_mode": True},
+            "condenser": {"kind": "LLMSummarizingCondenser", "max_size": 80, "keep_first": 4,
+                          "llm": {**llm, "usage_id": "condenser", "litellm_extra_body": {"reasoning_effort": target["effort"]}}}}
 
 
 def served_by(answers: Path) -> list[dict]:
-    """What every answer of the API says about the model behind it. The logs themselves repeat the whole conversation."""
+    """What every answer of the API says about the model behind it. The logs themselves repeat the whole conversation.
+
+    The Responses API says `created_at` instead of `created`, repeats the effort level and has no `system_fingerprint`.
+    litellm puts the id of such an answer into a base64 wrapper.
+    """
     logs = (read_json(file).get("response") for file in sorted(answers.glob("*.json")))
-    return [{key: answer.get(key) for key in ("id", "created", "model", "system_fingerprint")} for answer in logs if answer]
+    return [{"id": answer.get("id"), "created": answer.get("created_at", answer.get("created")), "model": answer.get("model"),
+             "effort": (answer.get("reasoning") or {}).get("effort"), "system_fingerprint": answer.get("system_fingerprint")}
+            for answer in logs if answer]
 
 
 def loaded(conversations: Path) -> dict:
@@ -179,17 +207,36 @@ def documented(pins: dict) -> dict:
     return found
 
 
+def not_offered(pins: dict, key: str) -> str | None:
+    """Why the API does not offer the pinned model with this key, or None. No model is called."""
+    page = f"{pins['endpoint']}/models/{pins['model'].split('/', 1)[-1]}"
+    request = urllib.request.Request(page, headers={"User-Agent": "study-harness"})
+    request.add_unredirected_header("Authorization", f"Bearer {key}")
+    try:
+        with urllib.request.urlopen(request, timeout=60):
+            return None
+    except urllib.error.HTTPError as error:
+        body = error.read().decode("utf-8", "replace")
+        if error.code == 403 and "api.model.read" in body:
+            return None  # a key that may not list models can still be allowed to use them (OpenAI's guide to rate limits)
+        # The message stays out: OpenAI's names the first and the last characters of a refused key.
+        code = re.search(r'"code":\s*"(\w+)"', body)
+        return f"{page} refuses the key or the model: HTTP {error.code}{f', {code[1]}' if code else ''}"
+    except (OSError, http.client.HTTPException) as error:
+        return f"{page} cannot be read: {type(error).__name__}: {error}"
+
+
 def runtime_error(status: int | None, errors: list[dict], metrics: dict, target: dict, found: list[str]) -> dict | None:
     """How the runtime itself failed, or None. A run that reached its step cap ended by the agent's own work.
 
-    `target` is the endpoint and the model that the run should use, and `found` is what `foreign` says about it."""
+    `target` is the endpoint, model and effort level that the run should use, and `found` is what `foreign` says about it."""
     failures = [e for e in errors if e["code"] != "MaxIterationsReached"]
     limit = None
     if status is None:
         code, detail = "timeout", "the run reached its time limit"
     elif failures:
         code, detail = str(failures[-1]["code"]), str(failures[-1]["detail"])
-        limit = {"signal": f"ConversationErrorEvent with code {code}"} if code == "LLMRateLimitError" else None
+        limit = {"signal": f"ConversationErrorEvent with code {code}"} if code in STOPS else None
     elif status != 0 and not errors and metrics.get("execution_status") != "finished":
         code, detail = "exit status", f"the CLI exited with status {status} and without an error event"
     else:
@@ -203,9 +250,9 @@ def runtime_error(status: int | None, errors: list[dict], metrics: dict, target:
 class OpenHandsDriver:
     name = "openhands-cli"
 
-    def __init__(self, version: str, endpoint: str | None, model: str | None, canonical_name: str | None,
+    def __init__(self, version: str, endpoint: str | None, model: str | None, effort: str | None, canonical_name: str | None,
                  documented_version: str | None, documentation: str | None, timeout: int = 3600):
-        self.pins = {"version": version, "endpoint": endpoint, "model": model, "canonical_name": canonical_name,
+        self.pins = {"version": version, "endpoint": endpoint, "model": model, "effort": effort, "canonical_name": canonical_name,
                      "documented_version": documented_version, "documentation": documentation}
         self.timeout = timeout
 
@@ -213,13 +260,19 @@ class OpenHandsDriver:
         """Why no run can start with this installation, or None."""
         still_open = [name for name, value in self.pins.items() if not value]
         if still_open:
-            return f"not pinned yet: {', '.join(still_open)} (DESIGN.md, Amendments 3 and 14)"
-        if not os.environ.get("LLM_API_KEY"):
+            return f"not pinned yet: {', '.join(still_open)} (DESIGN.md, Amendment 15)"
+        key = os.environ.get("LLM_API_KEY")
+        if not key:
             return "LLM_API_KEY is not set"
+        if not re.fullmatch("[!-~]+", key):
+            # For example the line break of a file. An HTTP library would quote the whole header in its error text.
+            return "LLM_API_KEY has a space, a line break or another character in it that no key has"
         problem, page = version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"]), documented(self.pins)
-        if problem or page["named"]:
+        if problem:
             return problem
-        return f"{page['page']} " + (f"cannot be read: {page['problem']}" if page["named"] is None else f"does not name {page['version']}")
+        if not page["named"]:
+            return f"{page['page']} " + (f"cannot be read: {page['problem']}" if page["named"] is None else f"does not name {page['version']}")
+        return not_offered(self.pins, key)
 
     def argv(self, prompt_file: Path) -> list[str]:
         return [*executable("openhands", "STUDY_OPENHANDS"), "--headless", "--json", "--override-with-envs", "-f", str(prompt_file)]
@@ -227,15 +280,13 @@ class OpenHandsDriver:
     def run(self, ctx: dict) -> dict:
         out = Path(ctx["out"])
         prompt_file = write_prompt(ctx)
-        # A smoke test before the pins are set takes the endpoint and the model from the machine's variables.
-        target = {"endpoint": self.pins["endpoint"] or os.environ.get("LLM_BASE_URL"),
-                  "model": self.pins["model"] or os.environ.get("LLM_MODEL")}
+        target = {key: self.pins[key] for key in ("endpoint", "model", "effort")}
         page = documented(self.pins)
         if page["named"] is False:
             return refused(self.name, f"{page['page']} does not name {page['version']}")
         conversations, home, logs = out / "conversations", out / "home", out / "answers"
         env = {**ctx["env"], **own_home(home), **NOTHING_FROM_OUTSIDE, **own_variables("LLM_API_KEY"),
-               "LLM_BASE_URL": target["endpoint"] or "", "LLM_MODEL": target["model"] or "",
+               "LLM_BASE_URL": target["endpoint"], "LLM_MODEL": target["model"],
                "OPENHANDS_WORK_DIR": str(ctx["root"]), "OPENHANDS_CONVERSATIONS_DIR": str(conversations),
                "OPENHANDS_SUPPRESS_BANNER": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         write_json(home / ".openhands/agent_settings.json", settings(target, self.pins["canonical_name"], logs))
@@ -249,7 +300,8 @@ class OpenHandsDriver:
                    "command_tool_calls": tools.get("terminal", 0), "documented": page, **conversation_metrics(conversations)}
         answers, found = served_by(logs), loaded(conversations)
         write_text(out / "answers.jsonl", "".join(json.dumps(answer) + "\n" for answer in answers))
-        metrics["listed"] = {**found, "answers": sorted({f"{a['model']} {a['system_fingerprint']}" for a in answers})}
+        metrics["listed"] = {**found, "answers": sorted({" ".join(filter(None, (a["model"], a["system_fingerprint"]))) for a in answers}),
+                             "effort levels": sorted({a["effort"] for a in answers if a["effort"]})}
         for own in (home, logs):
             discard(own)
         errors = [{"code": e.get("code"), "detail": e.get("detail")} for e in events

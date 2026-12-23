@@ -84,12 +84,15 @@ def redact(data: bytes) -> bytes:
     """`data` without the values of environment variables that look like credentials.
 
     An agent can print its environment, and on Windows a redirection stores the output as UTF-16, so both forms of
-    a value are replaced (DESIGN.md Amendments 12 and 13).
+    a value are replaced (DESIGN.md Amendments 12 and 13). OpenAI quotes a key that it refuses with asterisks in place
+    of its middle, which a terminal can wrap. That form is replaced as well (Amendment 15).
     """
     for name, value in os.environ.items():
         if CREDENTIAL.search(name) and len(value) >= 8:
             for encoding in ("utf-8", "utf-16-le", "utf-16-be"):
                 data = data.replace(value.encode(encoding), REMOVED.encode(encoding))
+            start, end = re.escape(value[:4].encode()), re.escape(value[-4:].encode())
+            data = re.sub(start + rb"[^\s*]{0,12}\*[*\s]{2,}[^\s*]{0,12}?" + end, REMOVED.encode(), data)
     return data
 
 

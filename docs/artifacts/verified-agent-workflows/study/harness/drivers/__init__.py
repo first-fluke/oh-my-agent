@@ -4,7 +4,8 @@ A driver implements `run(ctx) -> {"exit", "runner", "metrics", ...}` with the
 same context the scripted self-test runner receives (see harness/run_task.py).
 If the runtime itself failed, the result also has `runtime_error`: `code`,
 `detail` and `limit`, the named signal by which the runtime or the API reported
-a usage, quota or rate limit, or None (DESIGN.md §7.3, Amendment 12).
+a usage, quota or rate limit (DESIGN.md §7.3, Amendment 12) or refused the key
+(Amendment 15), or None.
 """
 from __future__ import annotations
 
@@ -12,15 +13,17 @@ from .claude_code import ClaudeCodeDriver
 from .openhands import OpenHandsDriver
 
 DRIVERS = {"claude_code": ClaudeCodeDriver, "openhands": OpenHandsDriver}
-# The pinned runtimes (DESIGN.md §2.2, Amendments 2, 3 and 12). Everything passed to a CLI on purpose is here.
+# The pinned runtimes and their models (DESIGN.md §2.2, Amendments 2, 3, 12 and 15). How a CLI gets them is in its driver.
 RUNTIMES = {
     "R1": {"driver": "claude_code", "version": "2.1.353", "model": "claude-opus-5-5", "effort": "medium"},
-    # R2's endpoint and model are the owner's choice and still open (Amendments 3 and 14).
-    # - `canonical_name` is the model name whose rules OpenHands applies. It is `model` itself, unless OpenHands does not know it.
-    # - A model name can be an alias that the provider moves to a newer version. So the version that the provider's
-    #   documentation names for it is pinned too, with the page that has to name it.
-    "R2": {"driver": "openhands", "version": "1.16.0", "endpoint": None, "model": None, "canonical_name": None,
-           "documented_version": None, "documentation": None},
+    # R2's model is GPT-6 Luna on OpenAI's own API (Amendment 15).
+    # - `model` is OpenAI's model id with the name of the provider in front, as litellm needs it. The API gets the id alone.
+    # - `canonical_name` is the model whose rules OpenHands applies. This OpenHands is older than GPT-6, so it is the newest
+    #   model of OpenAI that it knows. The API never sees this name.
+    # - OpenAI has no dated version of this model. What is pinned instead is the line of its page that would name one.
+    "R2": {"driver": "openhands", "version": "1.16.0", "endpoint": "https://api.openai.com/v1", "model": "openai/gpt-6-luna",
+           "effort": "medium", "canonical_name": "openai/gpt-5.5", "documented_version": "Default snapshot: `gpt-6-luna`",
+           "documentation": "https://developers.openai.com/api/docs/models/gpt-6-luna.md"},
 }
 
 
