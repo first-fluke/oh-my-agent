@@ -49,7 +49,8 @@ def publishing_commit(study: Path = STUDY_ROOT, contracts: str = C_CONTRACTS) ->
     """The first commit that publishes the sealed manifest. Refuses unless C_contracts is its ancestor."""
     shallow = git(study, "rev-parse", "--is-shallow-repository", check=False)
     if shallow["exit"] != 0:
-        raise SealError("the study is not in a Git checkout, so the order of commits cannot be checked")
+        raise SealError("Git cannot read the study checkout, so the order of commits cannot be checked: "
+                        + shallow["stderr"].strip())
     if shallow["stdout"].strip() == "true":
         raise SealError("this checkout is shallow, so the order of commits cannot be checked. Fetch the full "
                         "history first: `git fetch --unshallow`, or `fetch-depth: 0` for actions/checkout")

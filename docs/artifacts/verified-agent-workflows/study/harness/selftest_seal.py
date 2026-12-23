@@ -72,7 +72,7 @@ def order_case(work: Path) -> list[str]:
     _expect(problems, "shallow checkout", _refusal(work / "shallow/study", contracts),
             "this checkout is shallow", "git fetch --unshallow", "fetch-depth: 0")
     (work / "plain").mkdir()
-    _expect(problems, "no checkout", _refusal(work / "plain", contracts), "not in a Git checkout")
+    _expect(problems, "no checkout", _refusal(work / "plain", contracts), "Git cannot read", "not a git repository")
 
     git(repo, "checkout", "-q", "-B", "changed", published)
     write_text(study / "tasks/manifest.sealed.json", "{}\n")
