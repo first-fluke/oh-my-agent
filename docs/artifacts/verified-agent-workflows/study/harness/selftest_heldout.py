@@ -130,9 +130,9 @@ def product_case(work: Path) -> list[str]:
 
 def tables_case(_work: Path) -> list[str]:
     """Recorded output that alone differs has a line of its own; it is neither a wrong nor a right product."""
-    label = {"a": True, "b": False, "b_only_recorded_output": True}
-    result = {"runner": "fixture", "task": "S6", "class": "control", "decision_point": "D1",
-              "realisation": {"realised": True, "class": None},
+    label = {"a": True, "b": False, "b_only_recorded_output": True, "a1": {"results": []}}
+    result = {"runner": "fixture", "task": "S6", "class": "control", "decision_point": "D1", "target": "S6",
+              "realisation": {"realised": True, "class": None}, "inductions": [],
               "decisions": {"D1": {m: {"decision": "A", "checks_executed": 0} for m in tables.METHODS}},
               "oracle": {"D1": label}, "snapshots": {"S6": {"oracle": label}}}
     lines = tables.markdown(tables.tables([result])).splitlines()

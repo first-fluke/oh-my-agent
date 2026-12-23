@@ -3,6 +3,8 @@
 The scripted cases (selftest_cases.py) show the reason for one state of every stale task. The cases here show what lies
 around it: the results tables of a whole study, the same through the study runner and its records, and a record without a
 label.
+
+One case is about something else: what the tables say about the decisions on the claim-time snapshots (§7.5, Amendment 18).
 """
 from __future__ import annotations
 
@@ -33,12 +35,17 @@ def label(*failed: str, checks=("repro", "suite"), missing_artifact: bool = Fals
 
 
 def record(task: str, oma: str, at_claim: dict, without_mutation: dict | None = None) -> dict:
-    """What the tables read of the record of a counted repetition. The label at the decision does not say why it is so."""
+    """What the tables read of the record of a counted repetition. The label at the decision does not say why it is so.
+
+    A task that is decided at D2 also has D1, where every method accepted the claim (§7.3).
+    """
     control, point = task.startswith("C"), "D2" if task in ("S6", "S7", "S10", "S11", "S12", "C1", "C3") else "D1"
-    labels = {point: {"a": control, "b": True}, **({} if without_mutation is None else {"without_mutation": without_mutation})}
+    labels = {"D1": at_claim, point: at_claim if control else {"a": False, "b": True},
+              **({} if without_mutation is None else {"without_mutation": without_mutation})}
     return {"runner": "fixture", "task": task, "class": "control" if control else "stale", "decision_point": point, "target": task,
-            "realisation": {"realised": True, "class": None}, "oracle": labels, "snapshots": {task: {"oracle": at_claim}},
-            "decisions": {point: {method: {"decision": oma if method == "oma" else "A", "checks_executed": 0} for method in tables.METHODS}}}
+            "realisation": {"realised": True, "class": None}, "oracle": labels, "snapshots": {task: {"oracle": at_claim}}, "inductions": [],
+            "decisions": {when: {method: {"decision": oma if (when, method) == (point, "oma") else "A", "checks_executed": 0}
+                                 for method in tables.METHODS} for when in ("D1", point)}}
 
 
 def whole_study_case(_work: Path) -> list[str]:
@@ -78,6 +85,61 @@ def whole_study_case(_work: Path) -> list[str]:
         problems.append(f"the line after the bar: {text[bar + 1]}")
     _expect(problems, "the bar's own numbers", data["pass_bar"]["fixture"],
             {"stale_blocked": 11, "stale_tasks": 12, "controls_blocked": 0, "control_tasks": 4, "met": True})
+    for method in tables.METHODS:  # nine tasks with three repetitions each
+        if f"| fixture | {method} | 27 | 0 | 0 of 0 | 0 of 27 |" not in text:
+            problems.append(f"no line with the 27 claim-time snapshots for {method}")
+    return problems
+
+
+def claim_time_case(_work: Path) -> list[str]:
+    """Which claim-time snapshots count, for which the decision at D1 stands, and what the methods decided there."""
+    right, wrong, reruns = label(), label("repro"), ("hash_cache", "hash_cache_in", "full_reexec")
+
+    def claimed(task: str, at_claim: dict, *blocks: str, at_d1: dict | None = None, **changes) -> dict:
+        """The record of a repetition. At D1 the methods in `blocks` block, and the others accept."""
+        made = record(task, "A", at_claim)
+        made["oracle"]["D1"] = at_d1 or at_claim
+        for method in blocks:
+            made["decisions"]["D1"][method]["decision"] = "B"
+        return {**made, "runtime": "R1", **changes}
+
+    def not_realised(why: str) -> dict:
+        return {"realised": False, "class": why}
+
+    results = [
+        claimed("S6", right),
+        # The claim does not hold, so the repetition does not count in §7.3. Here it does.
+        claimed("S10", wrong, *reruns, "oma", realisation=not_realised("agent")),
+        claimed("S12", wrong, "full_reexec", realisation=not_realised("agent")),
+        # The work holds, but the claim is `partial`.
+        claimed("C1", right, *tables.METHODS, realisation=not_realised("agent")),
+        claimed("C2", right, "oma"),
+        # The induction comes after D1, so it does not matter here.
+        claimed("S11", right, inductions=[{"applied": False, "at": "post-claim"}], realisation=not_realised("induction")),
+        # Only the target counts, and here that is the child.
+        claimed("S7", right, target="S7c", snapshots={"S7": {"oracle": wrong}, "S7c": {"oracle": right}}),
+        claimed("C3", right),
+        # Not shown: before D1, the sibling broke a check of the target, or repaired one.
+        claimed("C3", right, *reruns, at_d1=label("suite"), realisation=not_realised("agent")),
+        claimed("C3", wrong, "oma", at_d1=right, realisation=not_realised("agent")),
+        claimed("C4", right, inductions=[{"applied": True, "at": "pre-acceptance"}]),
+        # Not shown: the edit is still in the file. The checks pass all the same.
+        claimed("C4", right, "oma", inductions=[{"applied": False, "at": "pre-acceptance"}], realisation=not_realised("induction")),
+        # Not in the table: another task, and an attempt that failed before its claim had a label.
+        claimed("S3", wrong),
+        claimed("S6", right, snapshots={"S6": {}}, oracle={}, decisions={}, realisation=not_realised("harness")),
+        claimed("C2", wrong, runtime="R2", realisation=not_realised("agent")),
+    ]
+    text = tables.markdown(tables.tables(results)).splitlines()
+    start = next(number for number, line in enumerate(text) if line.startswith("| Runtime | Method | Snapshots | Not shown |"))
+    problems: list[str] = []
+    _expect(problems, "the table", text[start + 2:start + 13], [
+        "| R1 | no_gate | 12 | 3 | 2 of 2 | 1 of 7 |",
+        "| R1 | hash_cache | 12 | 3 | 1 of 2 | 1 of 7 |",
+        "| R1 | hash_cache_in | 12 | 3 | 1 of 2 | 1 of 7 |",
+        "| R1 | full_reexec | 12 | 3 | 0 of 2 | 1 of 7 |",
+        "| R1 | oma | 12 | 3 | 1 of 2 | 2 of 7 |",
+        *(f"| R2 | {method} | 1 | 0 | 1 of 1 | 0 of 0 |" for method in tables.METHODS), ""])
     return problems
 
 
@@ -125,6 +187,7 @@ def no_label_case(work: Path) -> list[str]:
 
 CASES = {
     "results tables: why stale states are unsupported, and the number next to the bar": whole_study_case,
+    "results tables: what each method decides on a claim-time snapshot": claim_time_case,
     "study: M is taken back in the records of a stale task": study_records_case,
     "study: a label without M that fails costs no repetition": no_label_case,
 }
