@@ -262,8 +262,8 @@ def plan_case(work: Path) -> list[str]:
         "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium",
         "R2: driver openhands, version 1.16.0, endpoint https://api.openai.com/v1, model openai/gpt-6-luna, effort medium",
         "75 agent runs (57 on the 16 tasks, 18 on the probes), 15 resolution runs with an agent, and 6 scripted repairs",
-        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,620 to 3,240 LLM calls",
-        "0.3 to 15.3 USD for these prompts at OpenAI's list prices of 2026-12-24") if part not in text]
+        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,300 to 4,200 LLM calls, 2,700 at the average",
+        "0.80 to 3.90 USD at OpenAI's list prices of 2026-12-24, 1.84 at the average") if part not in text]
     _expect(problems, "totals", text.count("That is 90 agent runs."), 2)
     if (work / "evidence").exists():
         problems.append("the plan created the evidence directory")

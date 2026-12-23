@@ -334,6 +334,10 @@ def missing_runs(study: Study, runtime: str, task: str, repetitions) -> dict:
 # (key in a drafting session's record, unit, scale, digits)
 MEASURES = (("turns", "turns", 1, 0), ("tokens_in", "million input tokens (cached ones included)", 1e6, 1),
             ("tokens_out", "million output tokens", 1e6, 2), ("wall", "hours", 3600, 1), ("cost", "USD at list prices", 1, 0))
+# GPT-6 Luna in all 90 agent runs of R2 (Amendment 16): the smallest, the average and the largest estimate, unit, digits.
+LUNA = ((1_300, 2_700, 4_200, "LLM calls", 0), (24, 62, 136, "million prompt tokens (cached ones included)", 0),
+        (0.6, 1.1, 2.1, "million output tokens (reasoning included)", 1), (2.4, 7.7, 24.6, "hours", 1),
+        (0.80, 1.84, 3.90, "USD at OpenAI's list prices of 2026-12-24", 2))
 
 
 def estimate(runtime: str, runs: int) -> list[str]:
@@ -348,21 +352,14 @@ def estimate(runtime: str, runs: int) -> list[str]:
         return [f"Based on the {len(rows)} drafting sessions: same CLI, model and effort level, on the real repositories. The ends of",
                 "each range take the smallest or the largest session for every run.", *lines,
                 "The smoke test of 2026-12-19 took 6 turns and 38 s for one small fix on the fixture (rough, tokens not noted)."]
-    # R1 needed 12 turns on average on the real repositories and 6 on the fixture, hence the factor 2.
-    # A million prompt tokens cost 0.01 USD if they are read from the cache, 0.125 if they are written to it, and 0.10
-    # without it. More than 272,000 tokens in one call would cost more. The trial had 19,000 per call on average.
-    low, high = runs * 0.34, runs * 1.36
-    return ["Rough: no run of GPT-6 Luna exists yet. Based on one smoke trial of 2026-12-19 with another model, DeepSeek-V4-Pro,",
-            "and one small fix on the fixture (18 LLM calls, 340,000 prompt tokens, 3 minutes). It is the lower end, since the",
-            "real repositories are larger. The upper end takes twice the calls and the time, which is what R1 needed there, and",
-            "four times the tokens, because every call sends the conversation again.",
-            f"- {runs * 18:,} to {runs * 36:,} LLM calls",
-            f"- {low:,.0f} to {high:,.0f} million prompt tokens (cached ones included)",
-            f"- {runs * 3 / 60:,.1f} to {runs * 6 / 60:,.1f} hours",
-            f"- {low * 0.01:,.1f} to {high * 0.125:,.1f} USD for these prompts at OpenAI's list prices of 2026-12-24: at the lower end all of",
-            "  them are read from the cache, at the upper end all are written to it",
-            "Output costs 0.50 USD per million tokens, reasoning included. The trial did not note how many there were. OpenHands",
-            "reports no cost for this model."]
+    share = runs / 90
+    return ["Rough. Based on three smoke runs of 2026-12-24, in which GPT-6 Luna fixed one small bug on the fixture. Their average",
+            "is multiplied by how much more R1 needed in its 16 drafting sessions on the real repositories than in its two runs on",
+            "the fixture: 2.4 times the calls, 4.8 times the prompt tokens, 4.9 times the output and 5.8 times the time. Those",
+            "sessions wrote contracts and tests, not fixes, and Luna can need other factors than R1. The ends of each range take",
+            "the smallest or the largest session for every run.",
+            *(f"- {low * share:,.{digits}f} to {high * share:,.{digits}f} {unit}, {average * share:,.{digits}f} at the average"
+              for low, average, high, unit, digits in LUNA)]
 
 
 def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETITIONS) -> str:
