@@ -473,13 +473,18 @@ class BridgeLifecycleTests(unittest.TestCase):
         session = self.session(folder)
         uses = ["start", "again", *(f"user_{n}()" for n in range(20))]
         self.ask_dart_twice(session, uses)
+        missing = {}
         for number in range(8):
             (folder / f"lib/others/other_{number}.dart").unlink()
-            # Dart notices it during one of these questions.
+            # Dart notices it before or during one of these. In a pause, as for a
+            # look at the log, it would have read the files again.
             for question in range(4):
-                moment = f"question {question} after deletion {number}"
-                self.ask_dart(session, moment, DART_USES, uses)
-        self.assertIn("Dart: a file is gone", "\n".join(self.dart_log()))
+                answer = session.repl(DART_USES)
+                if lost := [use for use in uses if use not in answer]:
+                    missing[number, question] = lost
+        log = "\n".join(self.dart_log())
+        self.assertEqual(missing, {}, log[-4000:])
+        self.assertRegex(log, "Dart: (a file is gone|asked textDocument/references)")
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_during_a_checkout_and_right_after_it(self):
