@@ -9,6 +9,7 @@ import os
 import queue
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -60,6 +61,10 @@ def isolated_environment(root):
     env.setdefault("MISE_CONFIG_DIR", f"{env.get('XDG_CONFIG_HOME', config)}/mise")
     for name in ("SERENA_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME"):
         env.pop(name, None)
+    # As after any earlier start. The stored handshake answers depend on this
+    # file, so a first start that creates it stores them for no later one.
+    create = "from serena.config.serena_config import SerenaConfig as C; C.from_config_file()"
+    subprocess.run([sys.executable, "-c", create], env=env, check=True)
     return env
 
 
