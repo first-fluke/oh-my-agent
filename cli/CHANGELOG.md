@@ -1,5 +1,13 @@
 # Changelog
 
+## [28.0.9](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.8...cli-v28.0.9) (2026-12-23)
+
+
+### Bug Fixes
+
+* **hooks:** stop all processes of a timed-out invariant on Windows ([#1294](https://github.com/first-fluke/oh-my-agent/issues/1294)) ([3336f9e](https://github.com/first-fluke/oh-my-agent/commit/3336f9ef1f5ff3f84649d20a6874b3bc7fe21b0b))
+* **serena:** share stored handshake answers across tool list settings ([#1292](https://github.com/first-fluke/oh-my-agent/issues/1292)) ([3736ca3](https://github.com/first-fluke/oh-my-agent/commit/3736ca38749c32016c7dd810f5f4c577101e519c))
+
 ## [28.0.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.7...cli-v28.0.8) (2026-12-23)
 
 
