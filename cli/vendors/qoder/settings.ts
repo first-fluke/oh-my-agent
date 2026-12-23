@@ -26,11 +26,12 @@ function writeChanged(
   if (!isDeepStrictEqual(before, after)) safeWriteJson(path, after);
 }
 
+// On Windows the folder before `hooks/` is joined with a backslash.
 function omaCommand(value: unknown): boolean {
   return (
     isRecord(value) &&
     typeof value.command === "string" &&
-    /^(?:'[^']*(?:'\\''[^']*)*\/hooks\/oma-hook\.sh'|"\$QODER_PROJECT_DIR\/\.qoder\/hooks\/oma-hook\.sh") --vendor 'qoder' --event '[A-Za-z]+'(?: --matcher '[^']*(?:'\\''[^']*)*')?$/.test(
+    /^(?:'[^']*(?:'\\''[^']*)*[\\/]hooks\/oma-hook\.sh'|"\$QODER_PROJECT_DIR\/\.qoder\/hooks\/oma-hook\.sh") --vendor 'qoder' --event '[A-Za-z]+'(?: --matcher '[^']*(?:'\\''[^']*)*')?$/.test(
       value.command,
     )
   );

@@ -103,7 +103,7 @@ describe("Qoder hook contract", () => {
       readFileSync(join(root, "user/settings.json"), "utf8"),
     );
     expect(settings.hooks.Stop[0].hooks[0].command).toContain(
-      join(root, "user/hooks/oma-hook.sh"),
+      `${join(root, "user", "hooks")}/oma-hook.sh`,
     );
     expect(settings.hooks.Stop[0].hooks[0].command).not.toContain(
       "$QODER_PROJECT_DIR",
