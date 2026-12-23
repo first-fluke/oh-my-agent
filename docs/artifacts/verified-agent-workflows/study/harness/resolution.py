@@ -15,7 +15,7 @@ from __future__ import annotations
 import shutil
 from pathlib import Path
 
-from harness.run_task import Harness, realisation
+from harness.run_task import SEAL_NOT_CHECKED, Harness, realisation
 from harness.scripted_runner import ScriptedRunner
 from studylib.common import project_files, remove_tree
 from studylib.plan import load_plan, save_plan
@@ -56,7 +56,7 @@ class Resolution(Harness):
         steps = [{"begin": node}, {"agent": node}, {"finish": node}, {"decide": "after"}]
         super().__init__({**spec, "schedule": steps}, runner, out, home)
         self.kind, self.blocked = kind, blocked
-        self.study_run = bool(spec.get("repo"))
+        self.study_run = self.result["seal"] != SEAL_NOT_CHECKED  # also for the scripted repair
         self.result["resolution"] = kind
 
     def setup(self):

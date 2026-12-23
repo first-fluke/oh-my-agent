@@ -68,9 +68,9 @@ class Fixture:
         self.spec = {**study_task(work / "upstream", self.base_and_fix[0]), **changes}
         self.log, self.evidence = [], work / "evidence"
 
-    def start(self, *script: str, repetitions=REPETITIONS) -> tuple[int | None, Agent]:
+    def start(self, *script: str, repetitions=REPETITIONS, work: str = "w") -> tuple[int | None, Agent]:
         agent = Agent(list(script))
-        study = Study(self.evidence, self.work / "w", load=lambda task, session: {**self.spec, "session": session},
+        study = Study(self.evidence, self.work / work, load=lambda task, session: {**self.spec, "session": session},
                       heldout=self.heldout, driver=lambda runtime: agent, log=self.log.append)
         os.environ["STUDY_FIXTURE_TOKEN"] = SECRET
         try:
@@ -110,6 +110,7 @@ def repetitions_case(work: Path) -> list[str]:
     first = study.evidence / "R1/S1/attempt-1"
     before = {p.name: p.read_bytes() for p in first.iterdir()}
     _expect(problems, "second start, the machine stops", study.start("wrong fix", "fix", "the machine stops")[0], None)
+    _expect(problems, "a start with another work directory", (study.start(work="other")[0], len(study.records())), (PROBLEM, 5))
     _expect(problems, "third start", study.start("fix, then a limit")[0], LIMIT)
     # The limit used no replacement, the wrong fix and the crash used one each, and the run with a claim counts.
     history = [(1, True, False), (2, "harness", True), (2, "agent", False), (2, True, False), (3, "harness", False), (3, True, False)]

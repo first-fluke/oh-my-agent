@@ -193,7 +193,8 @@ class Study:
         harness = make(number)  # what fails here, for example a missing seal, is no attempt
         starting, directory = series / "starting", series / f"attempt-{number}"
         remove_tree(starting)
-        write_json(starting / "attempt.json", {**self.about, **about, "attempt": number, "started": now()})
+        write_json(starting / "attempt.json",
+                   {**self.about, **about, "attempt": number, "work": str(harness.out), "started": now()})
         starting.rename(directory)
         return self.record(directory, harness, harness.execute())
 
@@ -226,7 +227,7 @@ class Study:
                     self.log(f"work directory not removed: {error}")
 
     def next(self, runtime: str, tasks: list[str], repetitions) -> tuple[str, functools.partial] | None:
-        """The next attempt and its task: open resolution runs first, then one repetition of every task after the other."""
+        """The next attempt and its task: open resolution runs first, then the lowest open repetition over all tasks."""
         waiting = []
         for index, task in enumerate(tasks):
             history = attempts(self.series(runtime, task))
@@ -244,7 +245,20 @@ class Study:
         about = {"runtime": runtime, "task": task, "repetition": repetition}
         return task, functools.partial(self.run_attempt, self.series(runtime, task), make, about)
 
+    def elsewhere(self, runtime: str, tasks: list[str]) -> str | None:
+        """An attempt that is not complete and worked under another --work. Its files, and OMA's records, are there."""
+        for task in tasks:
+            for attempt in attempts(self.series(runtime, task)):
+                if (attempt["result"] is None or self.pending(attempt)) \
+                        and attempt["work"] != str(self.home(runtime, task, attempt["attempt"])):
+                    return f"attempt {attempt['attempt']} of {task} is not complete and worked in {attempt['work']}. Use the same --work"
+        return None
+
     def run(self, runtime: str, tasks: list[str], repetitions=REPETITIONS) -> int:
+        problem = self.elsewhere(runtime, tasks)
+        if problem:
+            self.log(f"stopped, no attempt was started: {problem}")
+            return PROBLEM
         for task in tasks:
             self.close_cut_off(self.series(runtime, task), functools.partial(self.repetition, runtime, task))
             for attempt in attempts(self.series(runtime, task)):

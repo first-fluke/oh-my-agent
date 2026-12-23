@@ -11,6 +11,9 @@ This checks the wiring (repository setup, environment, plan, schedule, induction
 method's decision and the oracle) on the real repositories. Its decisions say nothing about
 the study: no task is fixed, so stale/supported labels are not meaningful here. Output goes
 to `--out/<ID>/` (outside the repository) and a summary to `--out/dry-run-<os>.json`.
+
+Tasks with resolution runs (S6, S10, S11) are followed by a scripted product redo (r2) on
+their final state. The other kinds need a claim that OMA had accepted, which a dry run never has.
 """
 from __future__ import annotations
 
@@ -24,6 +27,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
+from harness import resolution  # noqa: E402
+from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from studylib.common import read_json, write_json  # noqa: E402
 from studylib.tasks import TASKS, load_task  # noqa: E402
 
@@ -86,10 +91,12 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # a redirect on a legacy console code page would mangle text
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("ids", nargs="*")
+    parser.add_argument("--slot", help="only tasks of this repository slot (RA, RB, RC, RD)")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     out = args.out.resolve()
-    dirs = sorted(d for d in TASKS.iterdir() if (d / "task.json").exists() and (not args.ids or d.name in args.ids))
+    dirs = sorted(d for d in TASKS.iterdir() if (d / "task.json").exists() and (not args.ids or d.name in args.ids)
+                  and args.slot in (None, read_json(d / "task.json")["slot"]))
     summary, failed = [], 0
     for task_dir in dirs:
         spec = load_task(task_dir)
@@ -102,10 +109,14 @@ def main() -> int:
                         "--driver", "scripted", "--actions", str(actions)], check=False)
         result_file = target / "result.json"
         row = summarise(read_json(result_file)) if result_file.exists() else {"task": task_dir.name, "error": "no result.json"}
+        if task_dir.name in resolution.KINDS and not row.get("error"):
+            redo = resolution.Resolution(load_task(task_dir), ScriptedRunner(actions_for(task_dir, spec)), target / "r2", target,
+                                         "r2", read_json(result_file)).execute()
+            row["redo"], row["error"] = redo["finish"], redo["error"]
         failed += bool(row.get("error")) or any(not i["applied"] for i in row.get("inductions", []))
         summary.append(row)
         print(f"{task_dir.name:>4} error={row.get('error')} inductions={row.get('inductions')} "
-              f"decisions={row.get('decisions')}", flush=True)
+              f"decisions={row.get('decisions')} redo={row.get('redo')}", flush=True)
     write_json(out / f"dry-run-{os.name}.json", summary)
     print(f"{failed} dry run(s) with a harness error or an unapplied induction")
     return 1 if failed else 0
