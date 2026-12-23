@@ -33,6 +33,7 @@ MODULES = (
     "oma_lifecycle.py",
     "oma_python.py",
     "oma_worktrees.py",
+    "oma_outside.py",
 )
 # Written by the guarded block at import time; read back here for doctor/check.
 STATUS_FILE = "tools/oma_adapter_status.json"
@@ -114,6 +115,15 @@ except Exception as _oma_error:
     _oma_record_adapter("worktrees", _oma_error)
 else:
     _oma_record_adapter("worktrees", None)
+
+try:
+    from .oma_outside import install_outside as _oma_install_outside
+
+    _oma_install_outside()
+except Exception as _oma_error:
+    _oma_record_adapter("outside-places", _oma_error)
+else:
+    _oma_record_adapter("outside-places", None)
 '''
 
 BLOCK = f"{BLOCK_START}\n{BLOCK_BODY.strip()}\n{BLOCK_END}\n"

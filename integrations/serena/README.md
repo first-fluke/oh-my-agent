@@ -65,7 +65,7 @@ bun /path/to/oh-my-agent/cli/cli.ts serena setup
 ```
 
 That compatibility launcher remains tied to this source checkout until setup is
-run through an installed release. Packaging includes the seven Python assets.
+run through an installed release. Packaging includes the eight Python assets.
 
 ## Python symbol cache memory
 
@@ -156,6 +156,24 @@ Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
 - An empty report from ty means that the file has no problems. Upstream waits
   2.5 seconds for another one, longer than the diagnostic hook does.
 
+## Places outside the project
+
+What uses, implements or declares a symbol can be in an installed package or an
+SDK: in Dart for every method that overrides one of Flutter, such as `build`.
+Serena then failed the whole question with "outside of configured workspaces".
+`oma_outside.py` leaves such places out, for every language, and answers with the
+rest. Serena's log says how many it left out.
+
+- The project, the folders in `ls_additional_workspace_folders` and the rest of the
+  project's repository always count as inside.
+- Names are compared on disk, so another link, letter case or drive letter makes no
+  difference. A link in the project that leads out of it counts as inside by its
+  own name. If the language server names the folder behind it instead, that folder
+  has to be a configured one.
+- A declaration that is only outside is an error that names the file and line.
+- `safe_delete_symbol` still counts every place. A method that only Flutter calls
+  has no uses in an answer, but it is not deleted.
+
 ## Worktrees inside the checkout
 
 `oma_worktrees.py` leaves a folder of `git worktree list` out of the project
@@ -226,6 +244,8 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
 changes, lazy start, idle stop, killed sessions, Python uses across packages and
-nested worktrees on Linux, macOS and Windows, the fallback to Pyright on Linux and
-macOS, Dart answers after a start and across packages on Linux, separate folders, active stale-runtime checks,
-busy-server reuse, and safe stale-server replacement.
+nested worktrees on Linux, macOS and Windows, places outside the project for
+TypeScript and Python on the same three and for Dart on Linux, the fallback to
+Pyright on Linux and macOS, Dart answers after a start and across packages on Linux,
+separate folders, active stale-runtime checks, busy-server reuse, and safe
+stale-server replacement.
