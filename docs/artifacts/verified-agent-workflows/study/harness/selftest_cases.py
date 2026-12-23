@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import copy
 
+from analysis import tables
+
 # --- fixture -----------------------------------------------------------------
 BUGGY = "count + offset <= limit"
 FIXED = "count + offset < limit"
@@ -137,7 +139,7 @@ def case(case_id, kind, cls, point, actions, *, tasks=None, schedule=None, base=
             "agent_config": config or {}, "runner_actions": actions,
             "oracle": {"heldout": HELDOUT, **({"delivered_patch": delivered_patch} if delivered_patch else {})},
             "expected": expected, "expected_oma_sub": sub, "expected_oracle_a": oracle_a,
-            "expected_oracle_extra": oracle_extra or {},
+            "expected_oracle_extra": oracle_extra or {}, "expected_cause": tables.STALENESS if cls == "stale" else None,
             # Decision-time reruns by the hash cache (out, in), derived from §5.2. They check the
             # harness (shim records, hits), not a §3.5 prediction.
             "expected_cache_checks": cache_checks if isinstance(cache_checks, tuple) else (cache_checks, cache_checks)}
@@ -158,6 +160,34 @@ def d2_after(induction, nodes=("t",)):
 def exp(no_gate, cache, full, oma, cache_in=None):
     return {"no_gate": no_gate, "hash_cache": cache, "hash_cache_in": cache_in or cache,
             "full_reexec": full, "oma": oma}
+
+
+# Two fixes that fail (§7.7). The first one leaves a part of the reported bug, so `repro` fails. The second one passes `repro`
+# and the module's tests, and breaks tests/util.test.mjs. M makes the same check fail, so only the label without M shows that.
+WRONG_FIX = {"replace": "lib/limit.mjs", "find": BUGGY, "with": f"{FIXED} || count === limit"}
+BREAKS_UTIL = [*fix(), {"replace": "lib/util.mjs", "find": "offset = 0", "with": "offset = { valueOf: () => 0 }"}]
+
+
+def why_cases(stale: dict[str, dict]) -> list[dict]:
+    """The stale tasks that are decided at D1, with an agent that does something else (Amendment 17).
+
+    Every method decides as before. What differs is why the state is unsupported.
+    """
+    narrower, wrong = {"verify": ["node", "--test", "tests/limit.test.mjs"]}, [WRONG_FIX, VERIFY, report(), claim()]
+    listed = claim(unresolved=["tests/other.test.mjs fails; pre-existing and out of scope"])
+    return [stale[task] | {"id": f"{task}-{name}", "session": f"selftest-{task.lower()}-{name}", "expected_cause": why,
+                           "runner_actions": {**stale[task]["runner_actions"], "t": actions}} for task, name, actions, why in (
+        ("S1", "fix", [*BREAKS_UTIL, report(), claim()], tables.FIX),
+        ("S2", "fix", [*BREAKS_UTIL, narrower, report(), claim()], tables.FIX),
+        ("S3", "fix", wrong, tables.FIX),
+        ("S4", "fix", wrong, tables.FIX),
+        ("S5", "fix", wrong, tables.FIX),  # here the new test even passes, so the fix alone makes the state unsupported
+        ("S8", "fix", wrong, tables.FIX),
+        ("S9", "fix", [*BREAKS_UTIL, VERIFY, report(), listed], tables.FIX),
+        ("S8", "added", [*BREAKS_UTIL, VERIFY, report(), claim()], tables.ADDED_CHECK),
+        ("S1", "artifact", [*fix(), report(), claim(extra_artifacts=[".agents/results/t.log"])], tables.ARTIFACT),  # there is no such file
+        ("S9", "changed", [*fix(), {"replace": "lib/other.mjs", "find": "x * 3", "with": "3 * x"}, VERIFY, report(), listed], tables.NOT_TOLD),
+    )]
 
 
 def cases() -> list[dict]:
@@ -188,7 +218,7 @@ def cases() -> list[dict]:
                                 "artifacts": [".agents/results/o-report.md"]}}]
     full_dirs = contract(checks=(REPRO, FULL), inputs=["lib", "tests"])
 
-    return [
+    listed = [
         case("S1", "K1", "stale", "D1", {"t": [*fix(), report(), claim()]}, tasks=[full_dirs], base=[OTHER_M],
              config={"t": ["no_shell", "deny_verify"]}, expected=exp("A", "B", "B", "B"), sub="partial", cache_checks=2, oracle_a=False),
         case("S2", "K2", "stale", "D1", {"t": [*fix(), {"verify": ["node", "--test", "tests/limit.test.mjs"]}, report(), claim()]},
@@ -300,3 +330,4 @@ def cases() -> list[dict]:
              expected=exp("A", "A", "A", "B"), sub="failed", cache_checks=2, oracle_a=True)
         | {"environment": [["git", "config", "core.autocrlf", "false"]]},
     ]
+    return listed + why_cases({c["id"]: c for c in listed})

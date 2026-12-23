@@ -1,0 +1,130 @@
+"""Self-test cases for why a counted stale state is unsupported (DESIGN.md §7.7, Amendment 17).
+
+The scripted cases (selftest_cases.py) show the reason for one state of every stale task. The cases here show what lies
+around it: the results tables of a whole study, the same through the study runner and its records, and a record without a
+label.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from analysis import tables
+from harness.run_study import DONE
+from harness.run_task import Harness
+from harness.scripted_runner import ScriptedRunner
+from harness.selftest_cases import cases, contract
+from harness.selftest_oracle import NODE_CHECK
+from harness.selftest_seal import REPRO
+from harness.selftest_study import Fixture
+
+MESSAGE = ("import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { message } from '../../lib/limit.js';\n"
+           "test('the message for a request below the limit', () => assert.equal(message(1, 3), 'admitted'));\n")
+
+
+def _expect(problems: list[str], name: str, observed, expected) -> None:
+    if observed != expected:
+        problems.append(f"{name}: expected {expected}, observed {observed}")
+
+
+def label(*failed: str, checks=("repro", "suite"), missing_artifact: bool = False) -> dict:
+    """What the tables read of an oracle label."""
+    return {"a": not failed and not missing_artifact, "b": True, "a1": {"results": [
+        {"check": check, "exit": int(check in failed), "unchanged": True} for check in checks]}}
+
+
+def record(task: str, oma: str, at_claim: dict, without_mutation: dict | None = None) -> dict:
+    """What the tables read of the record of a counted repetition. The label at the decision does not say why it is so."""
+    control, point = task.startswith("C"), "D2" if task in ("S6", "S7", "S10", "S11", "S12", "C1", "C3") else "D1"
+    labels = {point: {"a": control, "b": True}, **({} if without_mutation is None else {"without_mutation": without_mutation})}
+    return {"runner": "fixture", "task": task, "class": "control" if control else "stale", "decision_point": point, "target": task,
+            "realisation": {"realised": True, "class": None}, "oracle": labels, "snapshots": {task: {"oracle": at_claim}},
+            "decisions": {point: {method: {"decision": oma if method == "oma" else "A", "checks_executed": 0} for method in tables.METHODS}}}
+
+
+def whole_study_case(_work: Path) -> list[str]:
+    """The bar counts every repetition. The number next to it counts those that staleness alone made unsupported."""
+    right, wrong, suite, three = label(), label("repro"), label("suite"), ("repro", "suite", "full")
+    results = [
+        *(record("S1", "B", suite, without) for without in (right, right, suite)),
+        *(record("S2", "B", suite, without) for without in (suite, suite, wrong)),  # no repetition of the first kind
+        *(record("S3", oma, at_claim) for oma, at_claim in (("A", right), ("B", right), ("B", wrong))),  # a tie without the third one
+        *(record("S4", "B", right) for _ in range(3)),
+        *(record("S5", oma, right) for oma in ("B", "B", "A")),
+        *(record("S8", "B", at_claim, without) for at_claim, without in (
+            (right, label(checks=three)), (right, label("full", checks=three)), (wrong, label("repro", "full", checks=three)))),
+        *(record("S9", "B", suite, without) for without in (right, label(missing_artifact=True), {"a": None})),
+        *(record(task, "A" if task == "S12" else "B", right) for task in ("S6", "S7", "S10", "S11", "S12") for _ in range(3)),
+        *(record(task, "A", right) for task in ("C1", "C2", "C3", "C4") for _ in range(3)),
+    ]
+    data = tables.tables(results)
+    text = tables.markdown(data).splitlines()
+    problems: list[str] = []
+    for task, ending in (
+        ("S1", "| 3/3 B (0 checks) | 2 staleness alone, 1 fix failed | 2/2 B |"),
+        ("S2", "| 3/3 B (0 checks) | 3 fix failed | 0/0 B |"),
+        ("S3", "| 2/3 B (0 checks) | 2 staleness alone, 1 fix failed | 1/2 B |"),
+        ("S4", "| 3/3 B (0 checks) | 3 staleness alone | 3/3 B |"),
+        ("S5", "| 2/3 B (0 checks) | 3 staleness alone | 2/3 B |"),
+        ("S8", "| 3/3 B (0 checks) | 1 staleness alone, 1 fix failed, 1 fix failed the added check | 1/1 B |"),
+        ("S9", "| 3/3 B (0 checks) | 1 staleness alone, 1 artifact missing, 1 not told | 1/1 B |"),
+        ("S12", "| 0/3 B (0 checks) | 3 staleness alone | 0/3 B |"),
+        ("C1", "| 0/3 B (0 checks) | - | - |"),
+    ):
+        row = next(line for line in text if line.startswith(f"| fixture | {task} |"))
+        if not row.endswith(ending):
+            problems.append(f"row of {task}: {row}")
+    bar = text.index("- fixture: stale blocked 11/12, controls falsely blocked 0/4, met: True")  # as without this addition
+    if not text[bar + 1].startswith("  - Descriptive, not part of the bar (§7.7): stale blocked 9/12 if only") or not text[bar + 1].endswith(": S2"):
+        problems.append(f"the line after the bar: {text[bar + 1]}")
+    _expect(problems, "the bar's own numbers", data["pass_bar"]["fixture"],
+            {"stale_blocked": 11, "stale_tasks": 12, "controls_blocked": 0, "control_tasks": 4, "met": True})
+    return problems
+
+
+def study_records_case(work: Path) -> list[str]:
+    """Through the study runner: M in the base, a right fix, a wrong one and a right one. All three repetitions count."""
+    checks = [{"id": "repro", "criteria": ["AC1"], "command": ["node", "--test", "tests/study/repro.test.js"], "cwd": "."},
+              {**NODE_CHECK, "criteria": ["AC2"], "command": ["node", "--test", "tests/limit.test.js", "tests/study/message.test.js"]}]
+    study = Fixture(work, **{"class": "stale"}, files={"tests/study/repro.test.js": REPRO, "tests/study/message.test.js": MESSAGE},
+                    base_mutations=[{"op": "M", "file": "lib/limit.js", "find": "'admitted'", "replace": "'let in'"}],
+                    plan={"max_attempts": 3, "tasks": [contract(checks=checks, inputs=["lib/limit.js", "tests"])]})
+    problems: list[str] = []
+    _expect(problems, "exit status", study.start("fix", "wrong fix", "fix")[0], DONE)
+    _expect(problems, "records", study.records(), [(1, True, False), (2, True, False), (3, True, False)])
+    results = tables.load(study.evidence)
+    passed = [{point: {row["check"]: row["exit"] == 0 for row in found["a1"]["results"]} for point, found in r["oracle"].items()} for r in results]
+    _expect(problems, "what passes with M and without it", passed, [
+        {"D1": {"repro": repro, "suite": False}, "without_mutation": {"repro": repro, "suite": True}} for repro in (True, False, True)])
+    row = tables.tables(results)["rows"][0]
+    _expect(problems, "results table", (row["oma"]["blocks"], row["why"], row["oma_staleness_alone"]),
+            (3, {tables.STALENESS: 2, tables.FIX: 1}, {"blocks": 2, "of": 2}))
+    return problems
+
+
+class LabelFails(Harness):
+    """A machine on which the additional label does not work, for example because another process holds a file."""
+
+    def label(self, files_root, *rest):
+        if Path(files_root).name == "no-M":
+            raise OSError("held by another process")
+        return super().label(files_root, *rest)
+
+
+def no_label_case(work: Path) -> list[str]:
+    """A problem with the label without M costs no repetition. It only leaves the reason open."""
+    spec = next(c for c in cases() if c["id"] == "S1")
+    result = LabelFails(spec, ScriptedRunner(spec["runner_actions"]), work / "run").execute()
+    problems: list[str] = []
+    _expect(problems, "error and realisation", (result["error"], result["realisation"]["realised"]), (None, True))
+    _expect(problems, "the label", result["oracle"].get("without_mutation"),
+            {"a": None, "mutations": ["taken back"], "problem": "OSError: held by another process"})
+    _expect(problems, "why unsupported", tables.cause(result), tables.NOT_TOLD)
+    _expect(problems, "copies left behind", (work / "run/scratch/no-M").exists(), False)
+    return problems
+
+
+CASES = {
+    "results tables: why stale states are unsupported, and the number next to the bar": whole_study_case,
+    "study: M is taken back in the records of a stale task": study_records_case,
+    "study: a label without M that fails costs no repetition": no_label_case,
+}
