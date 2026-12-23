@@ -257,6 +257,8 @@ MODIFIED = LSPError(-32801, "Document was modified before operation completed")
 # Dart forgets the request; forgets it and has built a new analysis; or finds
 # nothing any more and has built one right after that.
 FORGETS, BUILDS, BUILDS_LATER = object(), object(), object()
+# A search between two requests that show whether the analysis was the same.
+SEARCH = ["hover", "references", "hover"]
 
 
 class FakeDart(LanguageServerInterface):
@@ -445,7 +447,7 @@ class PackageTests(PackageCase):
         ls.events.clear()
         ls.request_references("core/lib/main.dart", 0, 0)
         self.assertEqual(ls.events[0]["added"][:2], [core, app])
-        self.assertEqual(ls.events[1:4], ["didClose", "didOpen", "references"])
+        self.assertEqual(ls.events[1:], ["didClose", "didOpen", *SEARCH])
 
     def test_packages_are_loaded_again_when_their_settings_change(self):
         self.package("app")
@@ -561,20 +563,26 @@ class NewAnalysisTests(PackageCase):
 
     def test_a_question_is_asked_again_until_its_analysis_lasts(self):
         for happens, replies in {
-            "refused": [REFUSED, REFUSED],
-            "forgotten": [BUILDS, None],
-            "cut short": [[], REFUSED],
-            "cut short, and then it builds": [[], BUILDS],
-            "cut short, and it has built": [BUILDS_LATER, None],
-            "the file was modified": [MODIFIED, None],
-            "once more meanwhile": [BUILDS, REFUSED, [], BUILDS],
+            "nothing": [],
+            "refused": [REFUSED, REFUSED, REFUSED],
+            "forgotten": [None, BUILDS, None],
+            "cut short": [None, [], REFUSED],
+            "cut short, and then it builds": [None, [], BUILDS],
+            "cut short, and it has built": [None, BUILDS_LATER, None],
+            "the file was modified": [None, MODIFIED, None],
+            "once more meanwhile": [None, BUILDS, REFUSED, REFUSED, [], BUILDS],
         }.items():
             with self.subTest(happens):
                 self.ls.events.clear()
-                self.ls.server.replies = iter([*replies, self.RIGHT, None])
+                self.ls.server.replies = iter([*replies, None, self.RIGHT, None])
                 self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
-                asked = 1 + len(replies) // 2
-                self.assertEqual(self.ls.events, ["references", "hover"] * asked)
+                self.assertEqual(self.ls.events, SEARCH * (1 + len(replies) // 3))
+
+    def test_labels_after_a_change_elsewhere_do_not_repeat_the_question(self):
+        # Dart had to look at our file again to answer the first request.
+        self.ls.server.replies = iter([BUILDS, self.RIGHT, None])
+        self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
+        self.assertEqual(self.ls.events, SEARCH)
 
     def test_an_answer_about_one_file_needs_no_second_request(self):
         self.assertEqual(self.ls.request_definition(*self.PLACE), [])
@@ -586,15 +594,15 @@ class NewAnalysisTests(PackageCase):
         self.assertEqual(self.ls.events, ["definition", "hover", "definition"])
 
     def test_an_error_that_has_to_do_with_the_question_is_handed_on(self):
-        self.ls.server.replies = iter([LSPError(-32602, "no such line")])
+        self.ls.server.replies = iter([None, LSPError(-32602, "no such line")])
         with self.assertRaisesRegex(SolidLSPException, "no such line"):
             self.ls.request_references(*self.PLACE)
-        self.assertEqual(self.ls.events, ["references", "hover"])
+        self.assertEqual(self.ls.events, SEARCH)
 
     def test_no_answer_in_time_is_an_error(self):
         self.set("ANSWER_TIMEOUT", 0.05)
         for replies, loads in [
-            ([FORGETS], []),
+            ([None, FORGETS], []),
             # Then Dart has no analysis, perhaps because it failed to build one.
             (itertools.repeat(REFUSED), ["didClose", "didOpen"]),
         ]:
@@ -607,9 +615,10 @@ class NewAnalysisTests(PackageCase):
                 self.assertEqual(self.ls.server._request_timeout, 235)
 
                 self.ls.events.clear()
-                self.ls.server.replies = iter([self.RIGHT])
+                self.ls.server.replies = iter([None, self.RIGHT, None])
                 self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
-                self.assertEqual(self.ls.events[-4:-2], loads)
+                names = [event for event in self.ls.events if isinstance(event, str)]
+                self.assertEqual(names, [*loads, *SEARCH])
 
 
 if __name__ == "__main__":

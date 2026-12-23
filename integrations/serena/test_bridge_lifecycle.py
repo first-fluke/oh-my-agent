@@ -420,18 +420,21 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         return folder
 
+    def dart_log(self):
+        """What Serena has logged about Dart."""
+        return [
+            line
+            for log in sorted((self.root / "home").rglob("logs/*/*.txt"))
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+            if "dart" in line.lower()
+        ]
+
     def ask_dart(self, session, moment, code, expected):
         """Ask, and say on a failure what Dart had reported by then."""
         asked = time.monotonic()
         answer = session.repl(code)
         seconds = time.monotonic() - asked
-        logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
-        reported = [
-            line
-            for log in logs
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
-            if "dart" in line.lower()
-        ]
+        reported = self.dart_log()
         for text in expected:
             self.assertIn(
                 text,
@@ -442,22 +445,30 @@ class BridgeLifecycleTests(unittest.TestCase):
         return seconds
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
-    def test_dart_answers_during_a_checkout_and_right_after_it(self):
+    def test_temporary_checkouts_with_the_dart_of_a_new_flutter(self):
+        self.test_dart_answers_during_a_checkout_and_right_after_it("3.14.3")
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_during_a_checkout_and_right_after_it(self, version=None):
         folder = self.dart_folder("checkout")
+        if version:
+            with (folder / ".serena/project.yml").open("a") as file:
+                file.write("ls_specific_settings:\n  dart:\n")
+                file.write(f"    dart_sdk_version: '{version}'\n")
         pubspec = (folder / "pubspec.yaml").read_text()
         (folder / ".git").rmdir()
         self.git(folder, "init", "-q", "-b", "empty")
-        for version, branch in enumerate(["old", "new"]):
+        for number, branch in enumerate(["old", "new"]):
             # Dart has to look at every one of these again to tell that it uses
             # another `greet`: enough time for a checkout in between.
             others = {
                 f"lib/others/other_{n}.dart": "import '../shape.dart';\n"
-                f"int other_{n}(Shape shape) => shape.greet() + {version};\n"
+                f"int other_{n}(Shape shape) => shape.greet() + {number};\n"
                 for n in range(400)
             }
             changed = {
                 "pubspec.yaml": f"{pubspec}# {branch}\n",
-                "lib/shape.dart": f"class Shape {{\n  int greet() => {version};\n}}\n",
+                "lib/shape.dart": f"class Shape {{\n  int greet() => {number};\n}}\n",
                 "lib/branch.dart": "import 'names.dart';\n"
                 f"int on_{branch}() => greet();\n",
             }
@@ -466,7 +477,10 @@ class BridgeLifecycleTests(unittest.TestCase):
 
         session = self.session(folder)
         uses = ["start", "again"]
-        self.ask_dart(session, "before the first checkout", DART_USES, uses)
+        for moment in ("first question", "second question"):
+            self.ask_dart(session, moment, DART_USES, uses)
+        # Nothing changed meanwhile, so Dart got each of them once.
+        self.assertNotIn("Dart: asked textDocument", "\n".join(self.dart_log()))
         times = []
         for tenths in range(12):
             branch = ["old", "new"][tenths % 2]
@@ -481,11 +495,13 @@ class BridgeLifecycleTests(unittest.TestCase):
             now = [*uses, f"on_{branch}"]
             times.append(self.ask_dart(session, moment, DART_USES, now))
         self.assertLess(max(times), 30)
-        print("TEMPORARY", [round(seconds, 2) for seconds in times])
-        for log in sorted((self.root / "home").rglob("logs/*/*.txt")):
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
-                if "oma_dart" in line or "Cancelling" in line:
-                    print("TEMPORARY", line)
+        print("TEMPORARY", version, [round(seconds, 2) for seconds in times])
+        normal = [self.ask_dart(session, "normal", DART_USES, uses) for _ in range(8)]
+        print("TEMPORARY", version, "normal", [round(each, 3) for each in normal])
+        print("TEMPORARY", names(tree_of(folder))[-300:])
+        for line in self.dart_log():
+            if "oma_dart" in line or "Cancelling Request" in line:
+                print("TEMPORARY", line)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):

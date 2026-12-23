@@ -362,12 +362,12 @@ class Workspace:
         with self._built:
             if uri_to_path(uri) != self.marker:
                 return
-            # Dart may have forgotten what it was asked before. Ended before a
-            # new question can be among the requests that wait.
+            self.builds += 1
+            # It may have forgotten what still waits. `load` sends no new request
+            # before this is done.
             server._cancel_pending_requests(
                 LSPError(LSPErrorCodes.ContentModified, "Dart built a new analysis")
             )
-            self.builds += 1
             self._built.notify_all()
 
     def forget(self):
@@ -449,20 +449,23 @@ def ask(ls, send_request, method, params=None):
         return send_request(method, params)
     started_at = time.monotonic()
     once = partial(ask_once, ls.server, send_request, started_at + ANSWER_TIMEOUT)
+    # Dart needs its analysis for our own file, too. While it builds a new one it
+    # refuses this request, and after that the labels arrive before the answer.
+    document = {"uri": workspace.marker.as_uri()}
+    place = {"line": 0, "character": 6}
+    control = ("textDocument/hover", {"textDocument": document, "position": place})
     refused = None
     try:
         for tries in itertools.count(1):
+            if method in SEARCHES:
+                # Labels also come when another file has changed since the last
+                # time. Now they have, so that later ones mean a new analysis.
+                once(*control)
             builds = workspace.builds
             answer, error = once(method, params)
             if error is None and method not in SEARCHES:
                 break
-            # Dart needs its analysis for our own file, too. While it builds a new
-            # one it refuses this request, and after that the labels arrive before
-            # the answer does.
-            document = {"uri": workspace.marker.as_uri()}
-            place = {"line": 0, "character": 6}
-            hover = {"textDocument": document, "position": place}
-            _, refused = once("textDocument/hover", hover)
+            _, refused = once(*control)
             modified = error and error.cause.code == LSPErrorCodes.ContentModified
             if not refused and not modified and workspace.builds == builds:
                 break
