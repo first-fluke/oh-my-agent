@@ -1,5 +1,6 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
+import { isolateHome } from "./test/isolated-home.js";
 
 // Forward slashes on every host: Vite's alias replacement is a plain string
 // splice, and a win32 `C:\...\cli\` target followed by `io/chrome` is never
@@ -8,6 +9,9 @@ const CLI_DIR = fileURLToPath(new URL("./", import.meta.url)).replace(
   /\\/g,
   "/",
 );
+
+const GUARD = `${CLI_DIR}test/setup-real-machine-guard.ts`;
+isolateHome(fileURLToPath(new URL("../", import.meta.url)));
 
 export default defineConfig({
   resolve: {
@@ -21,7 +25,7 @@ export default defineConfig({
   },
   test: {
     setupFiles: [
-      "./test/setup-windows-tmpdir.ts",
+      GUARD,
       "./test/setup-install-context.ts",
       "./test/setup-session-storage.ts",
       "./test/setup-orca-context.ts",
@@ -69,6 +73,7 @@ export default defineConfig({
           name: "scripts",
           root: fileURLToPath(new URL("../scripts/", import.meta.url)),
           include: ["**/*.test.ts"],
+          setupFiles: [GUARD],
           testTimeout: 60_000,
         },
       },

@@ -74,7 +74,12 @@ describe.skipIf(!bash || !existsSync(bash))(
         process.platform === "win32"
           ? { Path: `${root}\\System32`, SystemRoot: root }
           : { PATH: "/usr/bin:/bin" };
-      return { ...base, HOME: dir, OMA_BIN: join(dir, "missing-oma") };
+      return {
+        ...base,
+        HOME: dir,
+        USERPROFILE: dir,
+        OMA_BIN: join(dir, "missing-oma"),
+      };
     }
 
     function run(

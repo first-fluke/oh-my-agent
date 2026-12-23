@@ -516,6 +516,7 @@ describe("reconcile: migrations trigger full update even when version matches", 
     const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
     tempRoots.push(root);
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
 
     // Modern .agents/ setup (no legacy config)
     mkdirSync(join(root, ".agents"), { recursive: true });
@@ -544,6 +545,7 @@ describe("reconcile: migrations trigger full update even when version matches", 
     const root = mkdtempSync(join(tmpdir(), "oma-reconcile-"));
     tempRoots.push(root);
     vi.stubEnv("HOME", root);
+    vi.stubEnv("USERPROFILE", root);
 
     // Legacy config file
     mkdirSync(join(root, ".agents", "config"), { recursive: true });

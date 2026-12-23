@@ -562,7 +562,11 @@ sleep 0.5
     await expect(
       upgradeAgentMemory({
         homeDir: projectDir,
-        env: { OMA_NO_AGENTMEMORY: "1" },
+        env: {
+          HOME: projectDir,
+          USERPROFILE: projectDir,
+          OMA_NO_AGENTMEMORY: "1",
+        },
         bin: "true",
         runner() {
           upgradeCount += 1;

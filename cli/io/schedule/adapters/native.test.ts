@@ -1,5 +1,9 @@
 import { spawnSync } from "node:child_process";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  REAL_SCHEDULER_ALLOWED,
+  useRealScheduler,
+} from "../../../test/isolated-home.js";
 import { cronToSchtasksFlags } from "./schtasks.js";
 import { cronToOnCalendar } from "./systemd.js";
 
@@ -34,9 +38,11 @@ describe.skipIf(run("systemd-analyze", ["--version"]).status !== 0)(
 );
 
 // Registers a real task, so only on a throwaway CI machine.
-describe.skipIf(process.platform !== "win32" || !process.env.CI)(
+describe.skipIf(process.platform !== "win32" || !REAL_SCHEDULER_ALLOWED)(
   "Task Scheduler accepts",
   () => {
+    beforeAll(useRealScheduler);
+
     it.each(CRONS)("%s", (cron) => {
       const name = `oma-ci-${process.pid}`;
       const { scheduleArgs } = cronToSchtasksFlags(cron);

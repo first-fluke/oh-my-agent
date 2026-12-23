@@ -58,6 +58,7 @@ let tmpHome: string;
 beforeEach(() => {
   tmpHome = mkdtempSync(path.join(tmpdir(), "oma-vault-test-"));
   vi.stubEnv("HOME", tmpHome);
+  vi.stubEnv("USERPROFILE", tmpHome);
   vi.stubEnv("OMA_HOME", path.join(tmpHome, "custom-oma"));
   renameFailure.fail = false;
   secrets.clear();

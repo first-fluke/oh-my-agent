@@ -132,6 +132,8 @@ jobs:
       #     candidate worktree is still removed
       #   - child processes that outlive a recorded agent (Win32_Process scan
       #     that lets oma cleanup drop stale PID files)
+      #   - the test guard: USERPROFILE and schtasks.exe stand-ins, and the
+      #     global uninstall and migrations that once ran against a real home
       # Existing cases mock command runners / fs. The bootstrap harness runs
       # only its CLI install block in bounded pwsh processes with mocked bun.
       - name: Test win32-only code paths
@@ -151,6 +153,9 @@ jobs:
           utils/persistent-path.test
           link/__tests__/link-persistence.test
           __tests__/scm-guard-candidate.test.ts
+          test/real-machine-guard.test.ts vendors/qoder/hooks.test
+          uninstall/qoder.test migrations/index.test
+          migrations/044-stable-node-in-jobs.test
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'

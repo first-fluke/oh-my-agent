@@ -18,6 +18,7 @@ let previousExitCode: typeof process.exitCode;
 beforeEach(() => {
   homeDir = mkdtempSync(join(tmpdir(), "oma-home-command-"));
   vi.stubEnv("HOME", homeDir);
+  vi.stubEnv("USERPROFILE", homeDir);
   vi.stubEnv("OMA_HOME", join(homeDir, ".oma"));
   previousExitCode = process.exitCode;
   process.exitCode = 0;

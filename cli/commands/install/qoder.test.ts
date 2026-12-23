@@ -137,6 +137,7 @@ beforeEach(() => {
   mkdirSync(join(project, ".agents"), { recursive: true });
   mkdirSync(config, { recursive: true });
   vi.stubEnv("HOME", home);
+  vi.stubEnv("USERPROFILE", home);
   vi.stubEnv("QODER_CONFIG_DIR", config);
   vi.stubEnv("OMA_SKIP_VERSION_CHECK", "1");
   vi.stubEnv("SUDO_USER", "");
