@@ -35,6 +35,7 @@ import json
 import os
 import platform
 import sys
+import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,11 +44,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness import resolution  # noqa: E402
 from harness.drivers import RUNTIMES, load_driver  # noqa: E402
-from harness.drivers.base import NOT_PINNED  # noqa: E402
+from harness.drivers.base import NOT_PINNED, own_home  # noqa: E402
 from harness.run_task import EVIDENCE, Harness  # noqa: E402
 from oracle import seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    STUDY_ROOT, discard, git, oma_argv, read_json, redact, rel, remove_tree, run, write_json,
+    STUDY_ROOT, agent_env, discard, git, oma_argv, read_json, redact, rel, remove_tree, run, write_json,
 )
 from studylib.tasks import TASKS, load_task  # noqa: E402
 from tasks.authoring_metrics import IDS, sessions  # noqa: E402
@@ -387,8 +388,12 @@ def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETI
 # -- command line -----------------------------------------------------------------------------
 def machine(work: Path) -> dict:
     """What every record says about the machine (Amendment 4). The tools are asked in `work`, where the agents work: in the
-    study's clone, a version manager can choose another version or refuse to start them (Amendment 16)."""
-    reported = {tool: run([tool, "--version"], work)["stdout"].strip() for tool in ("node", "npm", "git")}
+    study's clone, a version manager can choose another version or refuse to start them. "(R2)" is what the agents of R2 get:
+    they have a new home, without the user's settings, and there another npm can answer (Amendment 16)."""
+    with tempfile.TemporaryDirectory(prefix="home-", dir=work, ignore_cleanup_errors=True) as home:
+        homes = {"": None, " (R2)": {**agent_env(dict(os.environ), {}), **own_home(Path(home))}}
+        reported = {f"{tool}{whose}": run([tool, "--version"], work, env=env)["stdout"].strip()
+                    for whose, env in homes.items() for tool in ("node", "npm", "git")}
     return {"os": platform.platform(), "python": platform.python_version(), **reported}
 
 

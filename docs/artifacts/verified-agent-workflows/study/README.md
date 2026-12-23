@@ -39,6 +39,6 @@ python harness/run_study.py --runtime R1 --work <directory outside of any Git ch
 - R2 needs only `LLM_API_KEY`, an OpenAI API key. Its endpoint, model and effort level are pinned in `harness/drivers/__init__.py` (Amendment 15). Before every attempt the runner reads OpenAI's page of the model and asks the API whether this key may use it. That calls no model.
 - No `.env` file may lie in a directory above the installation of OpenHands, for example in the home directory (Amendment 14).
 - On Windows, start the runner from PowerShell (`$env:STUDY_OMA = '["node", ...]'`) and close every Git Bash first. While one is open, `/tmp` in the shell of an R1 agent is the temp folder of the user, where a later agent could read what it left (Amendment 16).
-- If a version manager such as mise does not trust this clone, start Python by its full path. The runner asks every tool for its version in the `--work` directory, where the agents work, and starts nothing if one does not answer (Amendment 16).
+- If a version manager such as mise does not trust this clone, start Python by its full path. The runner asks every tool for its version in the `--work` directory, where the agents work, and starts nothing if one does not answer. In a record, `npm` is what the harness and R1 use, and `npm (R2)` is what the agents of R2 get in their own home (Amendment 16).
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.

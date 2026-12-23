@@ -83,6 +83,10 @@ if any((folder / "mise.toml").exists() for folder in (here, *here.parents)):
     sys.exit(f"mise ERROR error parsing config file in {here}: not trusted")
 sys.exit(subprocess.run(sys.argv[1:]).returncode)
 """
+# Stands in for npm on mini-win: a setting in the user's home chooses 11.9.0. In a new home the npm of Node answers.
+NPM = """import pathlib
+print("11.9.0" if (pathlib.Path.home() / "setting").exists() else "11.21.3")
+"""
 
 
 def launcher(directory: Path, tool: str, *command: str) -> None:
@@ -94,7 +98,8 @@ def launcher(directory: Path, tool: str, *command: str) -> None:
 
 
 def versions_case(work: Path) -> list[str]:
-    """The runner starts in a clone that a version manager does not trust, and not if a tool does not say its version."""
+    """The runner starts in a clone that a version manager does not trust, and not if a tool does not say its version. The
+    records name the npm of R2's agents too, who have a new home."""
     problems: list[str] = []
     if not any((folder / "mise.toml").exists() for folder in STUDY_ROOT.parents):
         problems.append("no mise.toml lies above the study, so this case shows nothing")
@@ -111,9 +116,21 @@ def versions_case(work: Path) -> list[str]:
         # Without a key and a seal nothing starts in either case. What counts is what else the runner complains about.
         _expect(problems, "complaints about OMA and R1's CLI", [line for line in said if "OMA reports" in line or "claude" in line], [])
         _expect(problems, f"complaints about npm, silent={silent}", [line for line in said if "npm" in line],
-                [f"- npm does not say its version in {work / 'w'}, so no record could name it"] if silent else [])
+                [f"- {npm} does not say its version in {work / 'w'}, so no record could name it"
+                 for npm in ("npm", "npm (R2)") if silent])
         if "Nothing was started:" not in said:
             problems.append(f"the runner did not get to its checks: {said[-3:]}")
+    write_text(work / "npm.py", NPM)
+    write_text(work / "user/setting", "")
+    launcher(work / "chosen", "npm", sys.executable, str(work / "npm.py"))
+    ask = ("import pathlib, sys; from harness.run_study import machine; "
+           "seen = machine(pathlib.Path(sys.argv[1])); print(seen['npm'], seen.get('npm (R2)'))")
+    environment = {**os.environ, **dict.fromkeys(("HOME", "USERPROFILE"), str(work / "user")),
+                   "PATH": os.pathsep.join([str(work / "chosen"), os.environ["PATH"]])}
+    asked = run([sys.executable, "-c", ask, str(work / "w")], STUDY_ROOT, env=environment)
+    _expect(problems, "npm of the harness and of R2's agents in a record", (asked["stdout"].split(), asked["stderr"]),
+            (["11.9.0", "11.21.3"], ""))
+    _expect(problems, "what is left in the work directory", [path.name for path in (work / "w").iterdir()], [])
     return problems
 
 
