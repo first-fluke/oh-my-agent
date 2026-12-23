@@ -62,6 +62,17 @@ describe("detectProjectLanguages", () => {
     expect(detectProjectLanguages(root)).toEqual(["typescript"]);
   });
 
+  it("skips linked worktrees but not submodules", () => {
+    write("package.json", "{}");
+    write("trees/copy/.git", "gitdir: /repo/.git/worktrees/copy\n");
+    write("trees/copy/pyproject.toml");
+    expect(detectProjectLanguages(root)).toEqual(["typescript"]);
+
+    write("libs/sub/.git", "gitdir: ../../.git/worktrees/x/modules/sub\n");
+    write("libs/sub/go.mod");
+    expect(detectProjectLanguages(root)).toEqual(["go", "typescript"]);
+  });
+
   it("finds languages nested inside a monorepo", () => {
     write("apps/api/pyproject.toml");
     write("apps/web/package.json", "{}");

@@ -1,6 +1,8 @@
 import contextlib
 import importlib.util
+import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -37,6 +39,8 @@ class DiagnosticsTests(unittest.TestCase):
             _published_diagnostics_condition=threading.Condition(),
             _published_diagnostics={},
             _oma_analysis=adapter.AnalysisBarrier(),
+            _oma_workspace=None,
+            repository_root_path=str(self.root),
         )
 
     def send(self, method):
@@ -234,15 +238,71 @@ class DiagnosticsTests(unittest.TestCase):
         barrier.notify(False)
         barrier.wait(previous, 0.001)
 
-    def test_start_does_not_wait_for_an_analysis_that_never_begins(self):
-        class Server:
-            def __init__(self, config, repository_root_path, settings):
-                self.custom_settings = settings
-                self.analysis_complete = threading.Event()
-                self.server = SimpleNamespace(on_notification=lambda *_: None)
+    def test_a_request_waits_for_the_analysis_that_is_running(self):
+        # Dart reports no new start while it is busy, so none could be awaited.
+        self.ls._oma_analysis.notify(True)
+        with self.assertRaisesRegex(TimeoutError, "is analyzing, 1 analyses begun"):
+            adapter.refresh(self.ls, 0.001)
+        self.assertEqual(self.calls, [])
 
-            def _get_process_launch_info(self):
-                return SimpleNamespace(cmd=["dart"])
+
+class FakeServer:
+    """Upstream's class as far as the adapter needs it, with Dart's behaviour."""
+
+    def __init__(self, config, repository_root_path, settings):
+        self.repository_root_path = repository_root_path
+        self.custom_settings = {"initializationOptions": settings}
+        self.analysis_complete = threading.Event()
+        self.events = []
+        self.answers = True
+        self.server = SimpleNamespace(
+            on_notification=lambda *_: None,
+            notify=SimpleNamespace(
+                did_change_workspace_folders=self._changed,
+                did_open_text_document=self._opened,
+                did_close_text_document=lambda _: self.events.append("close"),
+            ),
+        )
+
+    def _changed(self, params):
+        self.events.append(
+            {
+                kind: [adapter.uri_to_path(folder["uri"]) for folder in folders]
+                for kind, folders in params["event"].items()
+            }
+        )
+
+    def _opened(self, params):
+        self.events.append("open")
+        if self.answers:
+            uri = params["textDocument"]["uri"]
+            self._observe_server_notification(adapter.LABELS, {"uri": uri})
+
+    def _get_process_launch_info(self):
+        return SimpleNamespace(cmd=["dart"])
+
+    def _create_initialize_params(self):
+        options = self.custom_settings["initializationOptions"] or {}
+        return {"initializationOptions": options, "workspaceFolders": ["project"]}
+
+    def is_ignored_path(self, relative_path):
+        return Path(relative_path).name == "ignored"
+
+    def _asked(self, *_):
+        self.events.append("asked")
+        return []
+
+    request_definition = request_references = request_hover = _asked
+
+
+class PackageTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+
+        class Server(FakeServer):
+            pass
 
         for name in adapter.REQUIRED_MEMBERS:
             if not hasattr(Server, name):
@@ -251,15 +311,158 @@ class DiagnosticsTests(unittest.TestCase):
             self.addCleanup(setattr, adapter, name, getattr(adapter, name))
             setattr(adapter, name, value)
         adapter.install_dart_adapter()
+        self.server_class = Server
 
+    def server(self, options=None):
+        options = options or {"onlyAnalyzeProjectsWithOpenFiles": True}
+        ls = self.server_class(None, str(self.root), options)
+        self.params = ls._create_initialize_params()
+        return ls
+
+    def package(self, folder, depends=(), source="", known=None):
+        """`known`: what `pub get` found, by name the folder; None before it."""
+        path = self.root / folder
+        (path / "lib").mkdir(parents=True)
+        lines = [f"name: {path.name}", "dependencies:"]
+        lines += [f"  {other}: any" for other in depends]
+        (path / "pubspec.yaml").write_text("\n".join(lines) + "\n")
+        (path / "lib/main.dart").write_text(source)
+        if known is not None:
+            self.pub_get(folder, known)
+        return path
+
+    def pub_get(self, folder, known):
+        tool = self.root / folder / ".dart_tool"
+        tool.mkdir(exist_ok=True)
+        entries = [
+            {
+                "name": name,
+                "rootUri": Path(os.path.relpath(self.root / to, tool)).as_posix(),
+            }
+            for name, to in known.items()
+        ]
+        (tool / "package_config.json").write_text(json.dumps({"packages": entries}))
+
+    def using(self, path):
+        found = adapter.packages_using(self.server(), path)
+        return sorted(p.folder.relative_to(self.root).as_posix() for p in found)
+
+    def test_start_does_not_wait_for_an_analysis_that_never_begins(self):
         for options, waits in [
             ({"onlyAnalyzeProjectsWithOpenFiles": True}, False),
             ({"onlyAnalyzeProjectsWithOpenFiles": False}, True),
             (None, True),
         ]:
             with self.subTest(options=options):
-                server = Server(None, "/root", {"initializationOptions": options})
+                server = self.server_class(None, "/root", options)
                 self.assertEqual(server.analysis_complete.is_set(), not waits)
+
+    def test_the_server_starts_without_the_project(self):
+        options = {"onlyAnalyzeProjectsWithOpenFiles": True, "closingLabels": False}
+        ls = self.server(options)
+        # Open files must not decide what is analyzed.
+        self.assertEqual(
+            self.params["initializationOptions"],
+            {"onlyAnalyzeProjectsWithOpenFiles": False, "closingLabels": True},
+        )
+        marker = ls._oma_workspace.marker
+        [folder] = self.params["workspaceFolders"]
+        self.assertEqual(adapter.uri_to_path(folder["uri"]), marker.parent)
+        self.assertFalse(marker.is_relative_to(self.root))
+
+        # Who wants everything analyzed keeps what upstream does.
+        ls = self.server({"onlyAnalyzeProjectsWithOpenFiles": False})
+        self.assertEqual(self.params["workspaceFolders"], ["project"])
+        self.package("app")
+        ls.request_references("app/lib/main.dart", 0, 0)
+        self.assertEqual(ls.events, ["asked"])
+
+    def test_a_question_waits_until_its_packages_are_loaded(self):
+        core = self.package("core", known={"core": "core"})
+        app = self.package("app", ["core"], known={"app": "app", "core": "core"})
+        ls = self.server()
+        first = ls._oma_workspace.marker.parent
+        ls.request_hover("core/lib/main.dart", 0, 0)
+        second = ls._oma_workspace.marker.parent
+        loaded = {"added": [core, second], "removed": [first]}
+        self.assertEqual(ls.events, [loaded, "open", "close", "asked"])
+
+        ls.events.clear()
+        ls.request_definition("core/lib/main.dart", 0, 0)
+        self.assertEqual(ls.events, ["asked"])
+
+        ls.events.clear()
+        ls.request_references("core/lib/main.dart", 0, 0)
+        self.assertEqual(ls.events[0]["added"][:2], [core, app])
+        self.assertEqual(ls.events[1:], ["open", "close", "asked"])
+
+        # `pub get` changes where imports lead.
+        ls.events.clear()
+        self.pub_get("core", {"core": "core", "more": "more"})
+        ls.request_hover("core/lib/main.dart", 0, 0)
+        self.assertEqual(ls.events[1:], ["open", "close", "asked"])
+
+    def test_a_package_that_does_not_load_gives_an_error_and_no_answer(self):
+        self.package("app")
+        ls = self.server()
+        ls.answers = False
+        uri = (self.root / "app/lib/main.dart").as_uri()
+        with self.assertRaisesRegex(TimeoutError, "app.*could be incomplete.*idle"):
+            adapter.load(ls, [adapter.read_package(self.root / "app")], 0.001)
+        # Labels for another file say nothing about the folders.
+        ls._observe_server_notification(adapter.LABELS, {"uri": uri})
+        with self.assertRaises(TimeoutError):
+            adapter.load(ls, [adapter.read_package(self.root / "app")], 0.001)
+        self.assertNotIn("asked", ls.events)
+
+    def test_packages_that_can_use_a_file(self):
+        self.package("core")
+        self.package("ui", ["core"])
+        self.package("app", ["ui"])
+        self.package("other")
+        self.package("ignored", ["core"])
+        self.package("pinned", ["core"], known={"pinned": "pinned", "core": "cache"})
+        template = self.package("template") / "pubspec.yaml"
+        template.write_text("name: {{name}}\ndependencies:\n  core: any\n")
+        self.assertEqual(self.using("core/lib/main.dart"), ["app", "core", "ui"])
+        self.assertEqual(self.using("app/lib/main.dart"), ["app"])
+        # A script outside of every package.
+        (self.root / "script.dart").write_text("")
+        self.assertEqual(self.using("script.dart"), ["."])
+
+    def test_imports_that_lead_nowhere_are_an_error_and_not_an_empty_answer(self):
+        for source, known, complete in [
+            ("import 'names.dart';", None, True),
+            ("// import 'package:app/names.dart';", None, True),
+            ("import 'package:app/names.dart';", None, False),
+            ("export 'a' if\n  (dart.library.io) 'package:io/io.dart';", None, False),
+            ("import 'package:app/names.dart';", {"app": "app"}, True),
+            # Added to pubspec.yaml after the last `pub get`.
+            ("import 'package:core/core.dart';", {"app": "app"}, False),
+        ]:
+            with self.subTest(source=source, known=known):
+                self.package("app", ["core"], source, known)
+                ls = self.server()
+                place = ("app/lib/main.dart", 0, 0)
+                if complete:
+                    self.assertEqual(ls.request_references(*place), [])
+                    self.assertEqual(ls.request_definition(*place), [])
+                else:
+                    with self.assertRaisesRegex(RuntimeError, "in app .*pub get"):
+                        ls.request_references(*place)
+                    self.assertEqual(ls.events, [])
+                    with self.assertRaisesRegex(RuntimeError, "in app .*pub get"):
+                        ls.request_definition(*place)
+                shutil.rmtree(self.root / "app")
+
+    def test_a_dependent_package_without_pub_get_is_named(self):
+        self.package("core", known={"core": "core"})
+        self.package("app", ["core"], "import 'package:core/main.dart';")
+        place = ("core/lib/main.dart", 0, 0)
+        with self.assertRaisesRegex(RuntimeError, r"in app \(package:core/\)"):
+            self.server().request_references(*place)
+        # The definition is in the package that is set up.
+        self.assertEqual(self.server().request_definition(*place), [])
 
 
 if __name__ == "__main__":

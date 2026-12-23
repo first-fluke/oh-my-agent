@@ -1,5 +1,7 @@
 """`oma bridge` with a real Serena: two folders, idle stop, killed sessions.
 
+Also the language servers OMA sets up: ty for Python, Dart, nested worktrees.
+
 Runs the CLI from source with `bun` and needs `serena` on PATH. Skipped unless
 OMA_BRIDGE_TESTS=1, because it patches the Serena installation it runs against.
 """
@@ -27,6 +29,8 @@ serena:
   language_server_idle_minutes: {language_server}
   idle_minutes: {serena}
 """
+
+DART_USES = "s.lsp.find_referencing_symbols('greet', relative_path='lib/names.dart')"
 
 # Loaded by every Python of a test that holds the asking Serena. That Serena
 # says that it started and goes on when the test closes the connection.
@@ -138,9 +142,9 @@ class Session:
         )
         return result["content"][0]["text"]
 
-    def references(self, name):
+    def references(self, name, path="src/main.ts"):
         return self.repl(
-            f"s.lsp.find_referencing_symbols({name!r}, relative_path='src/main.ts')"
+            f"s.lsp.find_referencing_symbols({name!r}, relative_path={path!r})"
         )
 
     def kill(self):
@@ -232,7 +236,9 @@ class BridgeLifecycleTests(unittest.TestCase):
         # Without them, what CI finds after the tests is something that stayed.
         self.addCleanup(lambda: kill_all(processes_below(self.root)))
 
-    def folder(self, name, language_server=5, serena=15):
+    def folder(
+        self, name, language_server=5, serena=15, servers=("typescript", "python_ty")
+    ):
         folder = self.root / name
         for directory in (".git", ".agents", ".serena", "src"):
             (folder / directory).mkdir(parents=True)
@@ -240,7 +246,7 @@ class BridgeLifecycleTests(unittest.TestCase):
             CONFIG.format(language_server=language_server, serena=serena)
         )
         (folder / ".serena/project.yml").write_text(
-            f"project_name: {name}\nlanguage_servers:\n- typescript\n- python\n"
+            "\n- ".join([f"project_name: {name}\nlanguage_servers:", *servers]) + "\n"
         )
         (folder / "tsconfig.json").write_text('{"include": ["src"]}')
         (folder / "src/main.ts").write_text(
@@ -268,7 +274,7 @@ class BridgeLifecycleTests(unittest.TestCase):
 
         self.assertIn("shared", first.references("only_one"))
         self.assertIn("typescript-language-server", names(tree_of(one)))
-        self.assertNotIn("pyright", names(tree_of(one)))
+        self.assertNotIn("ty==", names(tree_of(one)))
 
         self.assertIn("shared", second.references("only_two"))
         self.assertEqual(second.repl("s.lsp.find_symbol('only_one', relative_path='src')"), "[]")
@@ -313,6 +319,163 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assert_ends(serena, 60)
         self.assertIsNone(session.process.poll())
         self.assertIn("shared", session.references("only_idle"))
+
+    def write(self, folder, files):
+        for path, text in files.items():
+            (folder / path).parent.mkdir(parents=True, exist_ok=True)
+            (folder / path).write_text(text)
+
+    def test_python_finds_uses_across_packages_through_the_venv(self):
+        folder = self.folder("python")
+        self.write(
+            folder,
+            {
+                "packages/core/src/core/__init__.py": "",
+                "packages/core/src/core/names.py": "def greet():\n    return 1\n",
+                "apps/api/main.py": "from core.names import greet\n\n\n"
+                "def start():\n    return greet()\n",
+            },
+        )
+        # As `uv sync` does it: the package is a path in the environment.
+        venv = [sys.executable, "-m", "venv", "--without-pip", str(folder / ".venv")]
+        subprocess.run(venv, check=True)
+        packages = next((folder / ".venv").rglob("site-packages"))
+        (packages / "core.pth").write_text(str(folder / "packages/core/src"))
+
+        session = self.session(folder)
+        uses = session.references("greet", "packages/core/src/core/names.py")
+        self.assertIn("start", uses)
+        self.assertIn("ty==", names(tree_of(folder)))
+        problems = "s.lsp.get_diagnostics_for_file('apps/api/main.py', min_severity=2)"
+        self.assertEqual(json.loads(session.repl(problems)), {})
+
+    @unittest.skipIf(os.name == "nt", "stands in for uvx with a shell script")
+    def test_pyright_answers_when_ty_cannot_be_had(self):
+        uvx = self.root / "bin/uvx-without-ty"
+        uvx.write_text(
+            '#!/bin/sh\ncase "$*" in *ty==*) exit 1 ;; esac\nexec uvx "$@"\n'
+        )
+        uvx.chmod(0o755)
+        self.env["UVX"] = str(uvx)
+        folder = self.folder("fallback", servers=["python_ty"])
+        self.write(
+            folder,
+            {
+                "use.py": "from tool import unused_language\n\n\n"
+                "def caller():\n    return unused_language()\n"
+            },
+        )
+        session = self.session(folder)
+        self.assertIn("caller", session.references("unused_language", "tool.py"))
+        self.assertIn("pyright", names(tree_of(folder)))
+
+    def test_a_worktree_in_the_checkout_is_a_project_of_its_own(self):
+        main = self.folder("main")
+        (main / ".git").rmdir()
+
+        def git(*arguments):
+            identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+            command = ["git", *identity, *arguments]
+            subprocess.run(command, cwd=main, env=self.env, check=True)
+
+        git("init", "-q")
+        git("add", ".")
+        git("commit", "-q", "-m", "first")
+        git("worktree", "add", "-q", "--detach", "trees/early")
+        session = self.session(main)
+        for added in (None, "trees/later"):
+            if added:
+                git("worktree", "add", "-q", "--detach", added)
+            found = session.repl("s.lsp.find_symbol('only_main')")
+            self.assertIn("only_main", found)
+            self.assertNotIn("trees", found)
+
+        early = main / "trees/early"
+        self.assertIn("shared", self.session(early).references("only_main"))
+        self.assertTrue(serena_of(early))
+
+    def pub_get(self, folder, packages):
+        """What `dart pub get` writes; there is no Dart on PATH to run it."""
+        entries = [
+            {"name": name, "rootUri": f"../{to}", "packageUri": "lib/"}
+            for name, to in packages.items()
+        ]
+        config = {"configVersion": 2, "packages": entries}
+        self.write(folder, {".dart_tool/package_config.json": json.dumps(config)})
+
+    def dart_folder(self, name, **options):
+        folder = self.folder(name, servers=["dart"], **options)
+        self.write(
+            folder,
+            {
+                "pubspec.yaml": "name: app\nenvironment:\n  sdk: ^3.0.0\n",
+                "lib/names.dart": "int greet() => 1;\n",
+                "lib/main.dart": "import 'names.dart';\nint start() => greet();\n",
+                "lib/more.dart": "import 'names.dart';\nint again() => greet();\n",
+            },
+        )
+        return folder
+
+    def ask_dart(self, session, moment, code, expected):
+        """Ask, and say on a failure what Dart had reported by then."""
+        asked = time.monotonic()
+        answer = session.repl(code)
+        seconds = time.monotonic() - asked
+        logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
+        reported = [
+            line
+            for log in logs
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+            if "dart" in line.lower()
+        ]
+        for text in expected:
+            self.assertIn(
+                text,
+                answer,
+                f"{moment}: {code} after {seconds:.1f} s; Serena's log about Dart:\n"
+                + "\n".join(reported[-40:]),
+            )
+        return seconds
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_completely_without_the_startup_wait(self):
+        folder = self.dart_folder("dart", language_server=0.1)
+        session = self.session(folder)
+        declaration = "s.lsp.find_declaration('lib/main.dart', r'=> (greet)')"
+        # There is no `pub get` here, and no import that needs one.
+        for moment, question, expected in [
+            ("first question", DART_USES, ["start", "again"]),
+            ("after the idle stop", DART_USES, ["start", "again"]),
+            ("after another idle stop", declaration, ["names.dart"]),
+        ]:
+            seconds = self.ask_dart(session, moment, question, expected)
+            if moment != "first question":  # that one includes the download
+                self.assertLess(seconds, 45)
+            servers = [
+                process
+                for process in tree_of(folder)
+                if "language-server" in names([process]) and not is_serena(process)
+            ]
+            self.assert_ends(servers, 40)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_finds_uses_in_other_packages_or_says_what_is_missing(self):
+        folder = self.dart_folder("packages")
+        self.write(
+            folder,
+            {
+                "tool/pubspec.yaml": "name: tool\n"
+                "dependencies:\n  app:\n    path: ..\n",
+                "tool/lib/tool.dart": "import 'package:app/names.dart';\n"
+                "int distant() => greet();\n",
+            },
+        )
+        session = self.session(folder)
+        self.ask_dart(session, "before pub get", DART_USES, ["pub get", "tool"])
+        self.pub_get(folder, {"app": ""})
+        self.pub_get(folder / "tool", {"app": "../", "tool": ""})
+        every = ["start", "again", "distant"]
+        self.ask_dart(session, "after pub get", DART_USES, every)
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")

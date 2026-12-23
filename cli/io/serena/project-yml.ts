@@ -29,6 +29,10 @@ export const SERENA_STATE_TOOLS = [
 const nameOf = (item: unknown) =>
   isScalar(item) ? String(item.value ?? "").toLowerCase() : undefined;
 
+/** The language of a list entry: Serena has several servers for Python. */
+const languageOf = (item: unknown) =>
+  nameOf(item)?.replace(/^python_.*/, "python");
+
 /** The key of the list Serena reads; it promotes `languages` when that is alone. */
 export const languageKey = (doc: Document) =>
   doc.has("language_servers") ? "language_servers" : "languages";
@@ -55,21 +59,50 @@ export function mergeLanguages(
     if (languages.length === 0) return false;
     const list = doc.get(languageKey(doc), true);
     if (!isSeq(list) || list.items.length === 0) {
-      doc.set(languageKey(doc), languages);
+      doc.set(languageKey(doc), doc.createNode(languages));
       return true;
     }
     const derived = new Set(languages.map((name) => name.toLowerCase()));
     const kept = list.items.filter((item) => {
       const name = nameOf(item) ?? "";
-      return derived.has(name) || !prunable?.has(name);
+      // OMA writes ty for Python; another server is the project's own choice.
+      const language = name === "python_ty" ? "python" : name;
+      return derived.has(language) || !prunable?.has(language);
     });
-    const names = new Set(kept.map(nameOf));
+    const names = new Set(kept.map(languageOf));
     const added = languages.filter((name) => !names.has(name.toLowerCase()));
     if (kept.length === list.items.length && added.length === 0) return false;
     list.items = [...kept, ...added.map((name) => doc.createNode(name))];
     return true;
   };
 }
+
+/**
+ * Use ty for Python. Serena does not tell Pyright, its `python`, where the
+ * project's `.venv` is: uses across packages are missing without a sign, and
+ * correct imports are reported as errors. A project that has another Python
+ * server, or settings for Pyright, keeps its choice.
+ */
+export const preferTy: YamlEdit = (doc) => {
+  const list = doc.get(languageKey(doc), true);
+  if (!isSeq(list) || doc.getIn(["ls_specific_settings", "python"]))
+    return false;
+  const servers = list.items.filter((item) => languageOf(item) === "python");
+  const [server] = servers;
+  if (servers.length !== 1 || !isScalar(server) || nameOf(server) !== "python")
+    return false;
+  server.value = "python_ty";
+  return true;
+};
+
+/** Serena ignores `languages` next to `language_servers`; do not let it differ. */
+export const alignLanguages: YamlEdit = (doc) => {
+  const { languages, language_servers: servers } = doc.toJS() ?? {};
+  if (languages === undefined || !Array.isArray(servers)) return false;
+  if (JSON.stringify(languages) === JSON.stringify(servers)) return false;
+  doc.set("languages", doc.createNode(servers));
+  return true;
+};
 
 /** Exclude Serena's state tools: OMA owns workflow and coordination state. */
 export const excludeStateTools: YamlEdit = (doc) => {

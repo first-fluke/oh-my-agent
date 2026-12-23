@@ -2,9 +2,11 @@ import { join, resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { OMA_SERENA_CONTEXT, OMA_SERENA_TOOLS } from "../vendors/serena.js";
 import {
+  alignLanguages,
   editYaml,
   excludeStateTools,
   mergeLanguages,
+  preferTy,
   type ReconcileLanguagesOptions,
   SERENA_STATE_TOOLS,
 } from "./serena/project-yml.js";
@@ -756,7 +758,7 @@ describe("reconcileSerenaProjectFiles", () => {
     expect(result).toBe(true);
     expect(mockFs.writeFileSync).toHaveBeenCalledWith(
       projectYml,
-      expect.stringContaining("- python"),
+      expect.stringContaining("- python_ty\n"),
     );
   });
 
@@ -821,8 +823,7 @@ describe("ensureSerenaProjectConfig", () => {
     );
     expect(projectYmlCall).toBeDefined();
     const content = projectYmlCall?.[1] as string;
-    expect(content).toContain("- typescript");
-    expect(content).toContain("- python");
+    expect(content).toContain("- typescript\n- python_ty\n");
     expect(content).toContain('project_name: "project"');
   });
 
@@ -1049,6 +1050,45 @@ describe("mergeLanguages — both language keys", () => {
   });
 });
 
+describe("Python server", () => {
+  const setUp = (yml: string) =>
+    editYaml(yml, mergeLanguages(["python"]), preferTy, alignLanguages);
+
+  it("replaces the plain python entry in place", () => {
+    const yml = "language_servers:\n- python # api\n- dart\n";
+    const result = setUp(yml);
+    expect(result).toBe("language_servers:\n- python_ty # api\n- dart\n");
+    expect(setUp(result ?? "")).toBeNull();
+  });
+
+  it("adds ty for a project without a Python entry", () => {
+    expect(setUp("languages:\n- dart\n")).toBe(
+      "languages:\n- dart\n- python_ty\n",
+    );
+    expect(setUp('project_name: "t"\n')).toContain("languages:\n- python_ty\n");
+  });
+
+  it("keeps a Python server the project chose", () => {
+    for (const yml of [
+      "language_servers:\n- python_jedi\n",
+      "language_servers:\n- python_ty\n",
+      "language_servers:\n- python\n- python_basedpyright\n",
+      "language_servers:\n- python\nls_specific_settings:\n  python:\n    pyright_version: 1.1.400\n",
+    ])
+      expect(setUp(yml)).toBeNull();
+  });
+
+  it("makes the list Serena ignores say the same", () => {
+    expect(
+      setUp(
+        "languages:\n- python\nlanguage_servers:\n- typescript\n- python\n",
+      ),
+    ).toBe(
+      "languages:\n- typescript\n- python_ty\nlanguage_servers:\n- typescript\n- python_ty\n",
+    );
+  });
+});
+
 describe("mergeLanguages — pruning", () => {
   const yml = `languages:\n- typescript\n- dart\n- bash\n\nproject_name: "t"\n`;
 
@@ -1060,6 +1100,21 @@ describe("mergeLanguages — pruning", () => {
       "typescript",
       "bash",
     ]);
+  });
+
+  it("should drop ty with the last Python file, but not a server the project chose", () => {
+    const prune = (server: string) =>
+      mergeInto(`languages:\n- typescript\n- ${server}\n`, ["typescript"], {
+        prunable: new Set(["python"]),
+      });
+    expect(prune("python_ty")).toBe("languages:\n- typescript\n");
+    expect(prune("python_jedi")).toBeNull();
+    // Python that no installed skill asks for is still Python.
+    expect(
+      mergeInto("languages:\n- python_ty\n- dart\n", ["dart"], {
+        prunable: new Set(["go"]),
+      }),
+    ).toBeNull();
   });
 
   it("should keep entries oma cannot detect", () => {

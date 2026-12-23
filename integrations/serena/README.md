@@ -65,7 +65,7 @@ bun /path/to/oh-my-agent/cli/cli.ts serena setup
 ```
 
 That compatibility launcher remains tied to this source checkout until setup is
-run through an installed release. Packaging includes the five Python assets.
+run through an installed release. Packaging includes the seven Python assets.
 
 ## Python symbol cache memory
 
@@ -121,6 +121,49 @@ hangs or runs without this part. It also ends the recorded language servers of a
 daemon that is gone: one that hangs does not notice that its input was closed. A
 process is ended only when its id, start time and name all match the record.
 
+## Dart answers
+
+With `onlyAnalyzeProjectsWithOpenFiles` alone, Dart gave empty or incomplete
+answers without a sign. Before `pub get` it analyzes only the file that is open,
+and it never looks at the packages that depend on the one asked about.
+
+With that setting, `oma_dart.py` now tells Dart itself which folders to analyze:
+
+- References, implementations and renames load the package of the file and every
+  local package that depends on it. Declarations and hovers load only the first.
+- The question is sent when Dart has loaded them. If that takes over 60 seconds,
+  the tool fails instead of answering.
+- If a `package:` import in them leads nowhere, the tool fails too and names the
+  folder that needs `dart pub get` or `flutter pub get`. A folder that does not
+  matter can go into `ignored_paths`.
+
+Loaded packages stay in memory until the idle stop of the server. A package that
+imports another one without naming it in `pubspec.yaml` is not looked at.
+
+## Python
+
+`oma install` and `oma update` write `python_ty` for Python. Serena does not tell
+Pyright, its `python`, where the project's `.venv` is, so uses across packages
+were missing without a sign. An entry `python` becomes `python_ty`, unless the
+project also has another `python_*` server or `ls_specific_settings.python`. Like
+`python` before, it goes when the project has no Python files any more.
+
+Serena pins the version of ty and runs it with `uvx`. `oma_python.py` changes:
+
+- A ty in uv's cache starts without a network. Only a missing one is downloaded.
+- If that fails too, Pyright takes over until the next start of the server.
+  Serena's log says so.
+- An empty report from ty means that the file has no problems. Upstream waits
+  2.5 seconds for another one, longer than the diagnostic hook does.
+
+## Worktrees inside the checkout
+
+`oma_worktrees.py` leaves a folder of `git worktree list` out of the project
+around it when it has its own `.serena/project.yml`. It reads Git's files, so
+nothing is written to `project.yml`, and new worktrees count at once. A worktree
+without that file stays in, because its sessions use the Serena of the checkout
+around it.
+
 ## Project SDK
 
 Enable `dart` in `.serena/project.yml`'s `language_servers`. Existing runtime
@@ -161,8 +204,8 @@ diagnostic at a location that names no known file fails the check. Dart
 [reanalyze test](https://github.com/dart-lang/sdk/blob/3.13.4/pkg/analysis_server/test/lsp/reanalyze_test.dart)
 uses the start/end notification sequence.
 
-One file per checked package remains open to retain its warm context. That
-context still consumes memory. This removes duplicate analyzer processes; it is
+A checked package remains loaded to retain its warm context. That context still
+consumes memory. This removes duplicate analyzer processes; it is
 not a hard memory limit. Input snapshots exclude platform/build/cache directories
 but track `.dart_tool/package_config.json`. External dependency contents are
 expected to remain stable during a check. CI remains the full analysis authority.
@@ -182,6 +225,7 @@ bun x vitest run io/serena-adapter.test.ts io/serena-managed-runtime.test.ts \
 
 Coverage includes incomplete-analysis rejection, cross-file errors, partially
 staged work, upgrade repair, idempotency, conditional tool registration, SDK
-changes, lazy start, idle stop and killed sessions on Linux, macOS and Windows,
-separate folders, active stale-runtime checks, busy-server reuse, and safe stale-server
-replacement.
+changes, lazy start, idle stop, killed sessions, Python uses across packages and
+nested worktrees on Linux, macOS and Windows, the fallback to Pyright on Linux and
+macOS, Dart answers after a start and across packages on Linux, separate folders, active stale-runtime checks,
+busy-server reuse, and safe stale-server replacement.
