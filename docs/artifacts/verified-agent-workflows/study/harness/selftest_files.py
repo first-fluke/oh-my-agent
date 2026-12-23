@@ -25,7 +25,10 @@ def _expect(problems: list[str], name: str, observed, expected) -> None:
 
 
 def agents_git_case(work: Path) -> list[str]:
-    """The agent's Git shows the lines that changed and no others. A file that is CRLF upstream stays one."""
+    """The agent's Git shows the lines that changed and no others. A file that is CRLF upstream stays one.
+
+    What Git stores from the project has LF endings. So a file comes back from `git stash` with other bytes (DESIGN.md §9).
+    """
     base = repository(work / "upstream", {"unix.txt": LF.decode(), "windows.txt": CRLF.decode()})
     project = work / "project"
     prepare_repo(project, str(work / "upstream"), base, {"tests/study/windows.txt": CRLF.decode()})
@@ -40,6 +43,10 @@ def agents_git_case(work: Path) -> list[str]:
     shown = git(project, "diff", "--numstat")
     _expect(problems, "lines added and removed after one edit in each file", shown["stdout"].split(), ["1", "1", "unix.txt", "1", "1", "windows.txt"])
     _expect(problems, "what Git says about line endings", shown["stderr"], "")
+    git(project, "stash", "-q")
+    git(project, "stash", "pop", "-q")
+    _expect(problems, "both files after git stash and git stash pop", [(project / name).read_bytes() for name in ("unix.txt", "windows.txt")],
+            [EDITED.replace(b"\r\n", b"\n"), EDITED])
     return problems
 
 
