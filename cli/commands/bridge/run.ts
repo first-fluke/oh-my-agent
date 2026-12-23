@@ -5,7 +5,6 @@ import {
 import { resolveProjectRoot as resolveHookProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   clearBridgeRuntimeListeners,
-  type HandshakeCache,
   runMcpHttpStdioBridge,
 } from "../../io/mcp-bridge.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
@@ -22,6 +21,7 @@ import {
   resolveProjectRoot,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
+import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 
 export { validateSerenaConfigs };
@@ -91,7 +91,6 @@ export async function bridge(opts: BridgeOptions = {}) {
   validateSerenaConfigs(root);
 
   let mcpUrl: string | undefined;
-  let handshake: HandshakeCache | undefined;
 
   if (isUnservableProjectRoot(root)) {
     markSerenaUnavailable(markerRoot, "unservable_project_root");
@@ -137,7 +136,15 @@ export async function bridge(opts: BridgeOptions = {}) {
   };
 
   const adapterRevision = runtime?.adapter?.revision;
-  if (adapterRevision) handshake = serenaHandshakeCache(root, adapterRevision);
+  const readHandshake = () =>
+    adapterRevision ? serenaHandshakeCache(root, adapterRevision) : undefined;
+  let handshake = readHandshake();
+  if (handshake && !handshake.complete) {
+    // Not part of this process: a session that ends before the answers are
+    // there still leaves them for the next one.
+    await storeSerenaHandshakeDetached(root);
+    handshake = readHandshake();
+  }
   if (!handshake?.complete) {
     mcpUrl = (await acquire()) ?? undefined;
     if (!mcpUrl) {

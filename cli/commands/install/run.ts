@@ -37,6 +37,7 @@ import {
   readVersionInstallMode,
   saveLocalVersion,
 } from "../../platform/manifest.js";
+import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import {
   createGlobalSkillDiscoveryLinks,
   createVendorSymlinks,
@@ -597,6 +598,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
             `Could not install Serena's OMA context: ${contexts.failed.join(", ")}`,
           );
         }
+        await storeSerenaHandshakeDetached(installRoot, { wait: false });
       } else if (providerSelection.providers.code_intelligence === "gortex") {
         // --- Gortex Project Setup ---
         // Same gating as Serena: a global install's root is $HOME, which is

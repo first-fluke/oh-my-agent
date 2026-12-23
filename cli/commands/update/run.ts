@@ -62,6 +62,7 @@ import {
   VERSION_FILE_SCHEMA_VERSION,
 } from "../../platform/manifest.js";
 import { syncProviderMcp } from "../../platform/provider-mcp.js";
+import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import { removeDanglingVendorWrappers } from "../../platform/skills-installer/dangling-wrappers.js";
 import { installConfigs } from "../../platform/skills-installer/ssot-install.js";
 import {
@@ -122,6 +123,9 @@ async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
     onSpawnStart: (msg) => ui.note(msg, "CLI update"),
     onNotice: (msg) => ui.note(msg, "CLI update"),
   });
+  // A new CLI or Serena needs new answers. Get them now, not in a session.
+  if (loadProviders(cwd).code_intelligence === "serena")
+    await storeSerenaHandshakeDetached(cwd, { wait: false });
   const needsAttention =
     cli.reason !== undefined &&
     !["disabled", "skipped-env", "up-to-date"].includes(cli.reason);

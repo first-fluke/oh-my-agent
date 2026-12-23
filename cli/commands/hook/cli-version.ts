@@ -421,6 +421,16 @@ export async function runBackgroundCliUpdate(
         // came from an unpublished build.
         return { at, cliVersion, reason: "up-to-date", latest: result.latest };
       }
+      const { loadProviders } = await import("../../utils/providers.js");
+      if (
+        !result.reason &&
+        loadProviders(projectRoot).code_intelligence === "serena"
+      ) {
+        const { storeSerenaHandshakeDetached } = await import(
+          "../../platform/serena-handshake.js"
+        );
+        await storeSerenaHandshakeDetached(projectRoot, { wait: false });
+      }
       const info = result.reason
         ? getInstallationInfo(process.argv[1], result.latest ?? "latest")
         : undefined;

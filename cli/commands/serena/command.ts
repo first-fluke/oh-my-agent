@@ -5,6 +5,7 @@ import {
   reclaimIdleDaemons,
   runSerenaDaemonGcWatch,
 } from "../../io/serena-daemon.js";
+import { HANDSHAKE_COMMAND } from "../../platform/serena-handshake.js";
 import { runAction } from "../../utils/cli-framework.js";
 
 /**
@@ -77,6 +78,28 @@ export function registerSerenaCommands(program: Command): void {
         console.log(
           `Serena ${adapter.version}: ${adapter.degraded ? "adapter degraded" : "adapter ready"}; ${installDartCheckLauncher()}; ${trustNote}`,
         );
+      }),
+    );
+
+  // Internal: the detached child of storeSerenaHandshakeDetached.
+  serena
+    .command(HANDSHAKE_COMMAND, { hidden: true })
+    .description("Internal: store what Serena answers when a host connects")
+    .action(
+      runAction(async () => {
+        const { prepareSerenaRuntime } = await import(
+          "../../io/serena-managed-runtime.js"
+        );
+        const { resolveProjectRoot } = await import(
+          "../../io/serena-daemon.js"
+        );
+        const { storeSerenaHandshake } = await import(
+          "../../io/serena-daemon/handshake-cache.js"
+        );
+        const root = resolveProjectRoot(process.cwd());
+        const { adapter } = prepareSerenaRuntime(root);
+        if (adapter.revision)
+          await storeSerenaHandshake(root, adapter.revision);
       }),
     );
 

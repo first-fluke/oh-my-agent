@@ -103,6 +103,11 @@ const lockState = vi.hoisted(() => ({
   bindInstallLockRelease: vi.fn((release: () => void) => release),
 }));
 
+const handshakeState = vi.hoisted(() => ({
+  storeSerenaHandshakeDetached: vi.fn(async () => {}),
+}));
+vi.mock("../../platform/serena-handshake.js", () => handshakeState);
+
 const serenaState = vi.hoisted(() => ({
   ensureSerenaProject: vi.fn(() => ({
     configured: "unchanged",
@@ -960,6 +965,16 @@ describe("update --global: _install.json lifecycle", () => {
       });
       // The override replaces the guard, not the post-update self-update.
       expect(selfUpdateState.maybeSelfUpdate).toHaveBeenCalledTimes(1);
+      // The new CLI stores Serena's answers, so it has to be installed first.
+      expect(handshakeState.storeSerenaHandshakeDetached).toHaveBeenCalledWith(
+        expect.any(String),
+        { wait: false },
+      );
+      expect(
+        handshakeState.storeSerenaHandshakeDetached.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(
+        selfUpdateState.maybeSelfUpdate.mock.invocationCallOrder[0] ?? 0,
+      );
     },
   );
 

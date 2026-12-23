@@ -162,7 +162,7 @@ def read_disabled(package):
     ]
 
 
-def reconcile(package, version, source, check_only=False):
+def reconcile(package, version, source, check_only=False, sdk_version=""):
     if not is_supported(version):
         return {
             "status": "unsupported",
@@ -189,7 +189,7 @@ def reconcile(package, version, source, check_only=False):
         if updated != text:
             atomic_write(init, updated)
     revision = hashlib.sha256(
-        "".join([version, *payloads.values(), BLOCK]).encode()
+        "".join([version, sdk_version, *payloads.values(), BLOCK]).encode()
     ).hexdigest()
     result = {
         "status": "missing" if check_only and changed else "ready",
@@ -215,7 +215,12 @@ def main():
     try:
         version = importlib.metadata.version("serena-agent")
         package = Path(importlib.util.find_spec("serena").origin).parent
-        result = reconcile(package, version, Path(__file__).parent, args.check)
+        # Serena's dependencies can be upgraded without a new Serena version, and
+        # the MCP SDK decides part of its answers.
+        sdk_version = importlib.metadata.version("mcp")
+        result = reconcile(
+            package, version, Path(__file__).parent, args.check, sdk_version
+        )
     except Exception as error:
         result = {"status": "error", "error": str(error)}
     print(json.dumps(result))

@@ -30,6 +30,11 @@ const mocks = vi.hoisted(() => ({
   maybeSelfUpdate: vi.fn(),
   getInstallationInfo: vi.fn(),
   resolveAutoUpdateCli: vi.fn((_root: string) => true),
+  storeSerenaHandshakeDetached: vi.fn(async () => {}),
+}));
+
+vi.mock("../../platform/serena-handshake.js", () => ({
+  storeSerenaHandshakeDetached: mocks.storeSerenaHandshakeDetached,
 }));
 
 vi.mock("../../io/self-update.js", async (importOriginal) => ({
@@ -71,6 +76,7 @@ beforeEach(() => {
   // A git root stops resolveProjectRoot from walking past the fixture.
   mkdirSync(join(root, ".git"));
   mocks.maybeSelfUpdate.mockReset();
+  mocks.storeSerenaHandshakeDetached.mockClear();
   mocks.getInstallationInfo.mockReset();
   mocks.resolveAutoUpdateCli.mockReset();
   mocks.resolveAutoUpdateCli.mockReturnValue(true);
@@ -385,6 +391,7 @@ describe("runBackgroundCliUpdate", () => {
       manualCommand: "npm install -g oh-my-agent@latest",
     });
     expect(readUpdateOutcome(root)?.reason).toBe("fetch-failed");
+    expect(mocks.storeSerenaHandshakeDetached).not.toHaveBeenCalled();
     // The install lock is released afterwards.
     expect(existsSync(join(root, ".agents", "_install.lock"))).toBe(false);
   });
@@ -414,6 +421,9 @@ describe("runBackgroundCliUpdate", () => {
     });
     const outcome = await runBackgroundCliUpdate(root, "1.0.0");
     expect(outcome.reason).toBeUndefined();
+    expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledWith(root, {
+      wait: false,
+    });
     const stamp = JSON.parse(readFileSync(stampPath, "utf-8"));
     expect(stamp.attemptedAt).toBe("2026-12-19T00:00:00.000Z");
     expect(stamp.outcome.latest).toBe("2.0.0");
