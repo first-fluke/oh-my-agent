@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.8](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.7...cli-v28.0.8) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** probe a started daemon once more after the deadline ([#1286](https://github.com/first-fluke/oh-my-agent/issues/1286)) ([93a1341](https://github.com/first-fluke/oh-my-agent/commit/93a134127b8928431d4ca0e1e1f20ff1c5b5c779))
+
 ## [28.0.7](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.6...cli-v28.0.7) (2026-12-23)
 
 
