@@ -475,6 +475,61 @@ describe("bridge without a running daemon", () => {
     });
   });
 
+  /** Open a bridge in a folder Serena set up itself, after one OMA set up. */
+  async function openAfterOmaProject(settings = ""): Promise<void> {
+    const setUp = (folder: string, yml: string) => {
+      mkdirSync(join(folder, ".serena"), { recursive: true });
+      writeFileSync(join(folder, ".serena", "project.yml"), yml);
+    };
+    setUp(
+      projectDir,
+      "project_name: repo\nagent_interface: REPL\nexcluded_tools:\n- write_memory\n- onboarding\n",
+    );
+    await recordHandshake();
+    mocks.ensureSerenaDaemon.mockClear();
+    stdoutWrite.mockClear();
+    requests = [];
+    stdinHandler = null;
+    clearBridgeRuntimeListeners();
+
+    projectDir = join(root, "brief");
+    setUp(
+      projectDir,
+      `project_name: brief\nagent_interface:\nexcluded_tools: []\nread_only: false\n${settings}`,
+    );
+  }
+
+  it("leaves Serena off for killed sessions in a folder that never stored answers", async () => {
+    await openAfterOmaProject();
+
+    for (const _session of ["first", "second"]) {
+      stdoutWrite.mockClear();
+      stdinHandler = null;
+      await openBridge();
+      send(INITIALIZE);
+      send(INITIALIZED);
+      send(LIST);
+      expect(replies()).toEqual([
+        { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
+        { jsonrpc: "2.0", id: 9, result: TOOLS },
+      ]);
+      // Killed hard: none of the bridge's exit handlers run.
+      clearBridgeRuntimeListeners();
+    }
+    expect(requests).toEqual([]);
+    expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+  });
+
+  it.each(["excluded_apis: [edit]\n", "included_apis: [ext]\n"])(
+    "does not use answers stored for other REPL operations (%j)",
+    async (settings) => {
+      await openAfterOmaProject(settings);
+      mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12354));
+      await openBridge();
+      expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(1);
+    },
+  );
+
   it("starts Serena at once for a host that asks for another protocol", async () => {
     await recordHandshake();
     stdinHandler = null;

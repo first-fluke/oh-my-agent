@@ -39,6 +39,15 @@ const UNRELATED_SETTINGS = new Set([
   // The global list grows with every folder a session is opened in.
   "projects",
   "symbol_info_budget",
+  // Only servers started with `--agent-interface repl` use this store. Their
+  // tool set is fixed: Serena ignores these lists and offers what the API
+  // lists (`excluded_apis`, `included_apis`) and `read_only` leave. OMA writes
+  // them into the projects it sets up, so with them in the key a folder it did
+  // not set up could not use the answers of one it did.
+  "agent_interface",
+  "excluded_tools",
+  "fixed_tools",
+  "included_optional_tools",
 ]);
 
 function relevantSettings(path: string): string {
