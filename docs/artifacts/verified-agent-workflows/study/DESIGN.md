@@ -85,7 +85,7 @@ The prompt template is identical across tasks except for the task text, the cont
 | ID | Runtime | Model | Why | How OMA is attached | Machine needs |
 |---|---|---|---|---|---|
 | **R1** (required) | Claude Code CLI 2.1.353 (native exe), headless: `claude -p` with the prompt on stdin, stream-json output, pinned tool set `Bash,Read,Edit,Write,Glob,Grep`, `--setting-sources project --strict-mcp-config` (Amendment 2), auto memory off (Amendment 13) | `claude-opus-5-5` at effort level `medium`, both passed on every run (Amendment 12), under the installation's existing claude.ai login (D-O3) | The strong hosted agent. OMA already detects it (`runtimeVendor: claude`). The result reports turns, token usage and a list-price cost estimate; all three are recorded. | Harness-driven `begin`/`finish`. The agent calls `oma agent verify` from its Bash tool. For the no-shell tasks (S1, P1) the tool set omits `Bash`, so the shell is removed outright. | mini-win (Amendment 4). `oma` from the study-local prefix. No API key. |
-| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
+| **R2** (required) | OpenHands CLI 1.16.0 (SDK 1.21.0), headless with JSON events, local shell, no Docker, native Windows (Amendment 3), nothing loaded from outside the project (Amendment 14) | DeepSeek-V4.1-Flash-1214 on ModelScope API-Inference, an OpenAI-compatible endpoint, with the owner's own token (D-O3). Endpoint and model id are open again (Amendments 13 and 14) | An open agent that the reviewers named. The smoke test ran it end to end on mini-win. | The same harness-driven `begin`/`finish`. The agent calls `oma agent verify` through its terminal tool. For the no-shell tasks (S1, P1), see the asymmetry below. | mini-win, Python 3.12 for OpenHands. Token counts come from the conversation's `base_state.json`. Cost is reported as 0 for this endpoint, so RQ2 reports tokens, model calls and wall time for R2, not cost. |
 | **R3** (optional, run only if time remains after R1 and R2 are complete) | mini-SWE-agent (`mini -y --exit-immediately -t …`, `LocalEnvironment`) | Same open-weight model as R2 | The SWE-agent team's minimal bash-only agent. It runs locally without Docker, and its trajectory records `api_calls` and `instance_cost`. This is the cheapest credible answer to "SWE-agent-style evidence". | The same harness. The agent's bash actions include `oma agent verify`. | Linux CI runner or WSL2. Its local environment runs bash commands, so native Windows is not assumed. |
 
 **Stated asymmetry for S1 and P1 (no shell).** OpenHands has no way to remove its terminal tool. On R2 the no-shell condition is therefore implemented by the `oma` shim refusing `oma agent verify`. This produces the same evidence state as on R1 (no receipts), but the R2 agent can still run other commands, including the checks themselves outside OMA. On R1 the shell tool is removed outright. S1 and P1 results are reported per runtime with this difference stated.
@@ -535,7 +535,7 @@ It does **not** guarantee:
   - Other credentials in the environment of the machine do not reach an agent, because its environment is an allowlist. Files of the user account stay readable.
   - Values of the harness's environment variables whose names look like credentials are removed from the records, in UTF-8 and in UTF-16 text. A value that an agent wrote in another form, for example in base64, would stay.
 - **Small n.** There are 16 tasks, 3 repetitions and 2 runtimes. No inferential statistics are claimed; counts are reported with every row. One flipped task changes the bar outcome.
-- **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ. Server-side flags can also change what the pinned version of Claude Code offers from one day to the next. Each record lists its built-in skills, subagents and plugins, and the results tables show differences (Amendment 13).
+- **Model nondeterminism and version drift.** Models are pinned by identifier at amendment time. Trajectories, prompts and runtime versions are archived. A rerun later may differ. Server-side flags can also change what the pinned version of Claude Code offers from one day to the next. Each record lists its built-in skills, subagents and plugins, and the results tables show differences (Amendment 13). R2's model name can be an alias that the provider moves to a newer version. Amendment 14 says how that would be noticed.
 - **Training-data contamination.** The repositories are public, and models may have seen the fixes. This affects (b) and agent cost, not the gates' decisions on a given state.
 - **Single author.** One person designs, implements, runs and scores.
   - Mitigation: a mechanical oracle, a sealed manifest, CI-executed scoring, and full raw evidence.
@@ -583,6 +583,7 @@ study/
 - the selection script and its fail-before/pass-after job;
 - induction verification on base;
 - the harness self-test with the scripted runner;
+- the pinned OpenHands CLI with a stand-in for its endpoint, also on Windows (Amendment 14);
 - the oracle and both baselines over archived final states;
 - the overhead probe;
 - the analysis tables.
@@ -620,7 +621,7 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 ### 11.2 Still open
 
-- The R2 model id string, confirmed by the mini-win smoke run (Amendment 3).
+- R2's endpoint and model id, with the canonical name and the documented version (Amendments 3 and 14), confirmed by the mini-win smoke run.
 
 ---
 
@@ -864,6 +865,33 @@ Values fixed before the first run. Each one fills a value this document defines 
     - **Check.** CI run 51235650630 (both systems): the self-test covers these points. A small program stands in for the CLI and answers with a recorded init event, so R1's driver runs from the prompt to its result.
     - **Not shown.** The real CLI has not run since these changes. The next smoke run of R1 has to show an init event without a memory path.
     - **Text changed above.** Section 2.2, R1's runtime, ended with "`--setting-sources project --strict-mcp-config` (Amendment 2)". Everything else is an addition that names this amendment.
+
+14. **What R2 loads from outside the project, and how its model is pinned (2026-12-23 AEDT, coordinator decision, before any agent run of the study).** This settles the point that Amendment 13 left open for R2. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **R2 loads nothing from outside the project (section 2.2).** The routes and switches below are read from the source of the pinned versions: CLI 1.16.0, SDK 1.21.0 and litellm 1.83.14. The real CLI confirms them in CI (see Check).
+      - **What it would load.** From `~/.openhands` and `~/.agents`: settings, MCP servers, hooks, skills, instructions, subagents and LLM profiles. From the main branch of `github.com/OpenHands/extensions`: public skills, 77 on 2026-12-23. litellm adds its table of models from its own main branch on GitHub, and a `.env` file from any directory above the installation.
+      - **Switches.** Only settings and MCP servers have a variable of their own, and for the public skills only the branch can be chosen. So every run gets an empty home directory of its own. Three variables do the rest: `EXTENSIONS_REF` with a name that no branch can have, and litellm's documented `LITELLM_MODE=PRODUCTION` and `LITELLM_LOCAL_MODEL_COST_MAP=True`. The installed package is not changed.
+      - **The agent's shell has the same home**, because OpenHands gives its own environment to the agent's commands. Git, npm, pip and Python work there, also in PowerShell on Windows. Commits use the identity that the harness sets in the project.
+      - **One file lies in that home:** the CLI's settings. They are those of its default agent, with two additions: a log of the API's answers, and the canonical name of the model (below).
+      - **What stays possible.** The SDK also looks in a `.env` file above its installation, but only for the keys of a tracing service, to which it would then send the run. There is no switch for this, so mini-win must not have such a file.
+    - **A run that shows anything else is a harness error**, and the study runner stops at once, as for R1. This covers a skill or an instruction whose source is not in the project, any hook, a tool or a subagent that is not the CLI's own, another model and another endpoint. Each record lists what its conversations show, also those of subagents.
+      - OpenHands does not store the list of its MCP servers, because it can hold secrets. The driver sees them by their tools, which the event with the system prompt lists.
+      - No base commit has a skill, an instruction file, a hook or a subagent for OpenHands, or a `.env` file. This was checked by file name.
+    - **The pin of R2's model (Amendment 3).** Endpoint and model stay open; the owner is choosing. The pin now has five parts: the endpoint, the model name, its canonical name, the version that the provider's documentation names for it, and the page that names it. R2 does not start while one of them is missing. Each record has them, with the time at which the page was read.
+      - **The likely choice** is DeepSeek's own API with the name `deepseek-flash`, which OpenHands needs as `deepseek/deepseek-flash`. On 2026-12-23 its documentation says that DeepSeek-V4.1-Flash-1214 serves this name.
+      - **The name is an alias, and it moves.** The change log has two new versions behind it since its release on 2026-09-10: on 2026-10-17 and on 2026-12-14.
+      - **Why a canonical name.** This API uses thinking mode by default. A request with tools must then send the reasoning of all earlier turns back, or it gets a 400 error. OpenHands 1.16.0 does this only for the model names in its own list. That list has `deepseek/deepseek-v4-flash`, but not `deepseek-flash`, so every run would fail at its second call. The canonical name is OpenHands' own setting for a model that has another name.
+      - **To settle with this endpoint.** It reports an empty balance as HTTP 402. For R2 the limit rule of Amendment 12 names only HTTP 429. By the source of litellm and OpenHands, such a run would therefore count as a harness failure and use a replacement.
+    - **How a change of the version during the study would be noticed.**
+      - Before every attempt the runner reads the page of the documentation. If the page does not name the pinned version, or cannot be read, no attempt starts.
+      - Every answer of the API has a `system_fingerprint`. The documentation says that it "represents the backend configuration that the model runs with". Each record keeps the model name and the fingerprint of every answer, and the results tables name those that not every run had. A new fingerprint can have another cause, so it is a reason to look and not a proof.
+      - After the last run, the dates in the change log are compared with the dates of the runs. This finds a change that the documentation announced late.
+      - What a change means for the runs that already exist is not decided here.
+    - **Check.** CI run 51248413209 (both systems) has a new job. It installs the pinned CLI with the lock of its release and runs it through the study runner, with a small server in place of the endpoint. That server follows a script and enforces DeepSeek's rule on the reasoning.
+      - The home directory of the test machine holds one of each: a skill, an instruction, a subagent, a hook, an MCP server and settings. A `.env` file lies above the installation. None of them reaches the run, and all four methods accept its claim.
+      - Without the precautions they do reach it, and the driver refuses the run. This part leaves out the MCP server on Windows, where the CLI hangs when it starts one.
+      - Without the canonical name the second call fails, as expected.
+    - **Not shown.** No model has run. The server follows DeepSeek's documentation, not its real API. R2 still needs a smoke test on mini-win when the pin is set.
+    - **Text changed above.** Section 2.2, R2: the runtime ended with "native Windows (Amendment 3)", and the model with "with the owner's own token (D-O3)". Section 11.2 named only the model id. Everything else is an addition that names this amendment.
 
 ## Deviations
 
