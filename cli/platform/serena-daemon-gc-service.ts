@@ -19,6 +19,7 @@ import {
   launchdProgramArguments,
   pinnedServicePath,
   systemdExecStart,
+  WINDOWS_NO_CONSOLE,
   windowsTaskExec,
 } from "./oma-invocation.js";
 
@@ -186,6 +187,7 @@ function windowsSimpleTaskRun(
 ): string {
   const [command = "oma", ...rest] = invocation;
   return [
+    ...WINDOWS_NO_CONSOLE,
     quoteWindowsArg(command),
     ...rest.map((arg) => quoteWindowsArg(arg)),
     ...boundGcArgs(homeDir).map((arg) => quoteWindowsArg(arg)),
