@@ -205,6 +205,11 @@ vi.mock("../../io/git-recommended.js", () => ({
   })),
 }));
 
+const handshakeState = vi.hoisted(() => ({
+  storeSerenaHandshakeDetached: vi.fn(async () => {}),
+}));
+vi.mock("../../platform/serena-handshake.js", () => handshakeState);
+
 vi.mock("../../io/serena.js", () => ({
   ensureSerenaProject: miscState.ensureSerenaProject,
   ensureOmaSerenaContexts: miscState.ensureOmaSerenaContexts,

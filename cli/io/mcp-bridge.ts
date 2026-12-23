@@ -105,12 +105,11 @@ function isTransportLoss(error: unknown): boolean {
   );
 }
 
-/** Answers to a host's connection calls, kept from an earlier session. */
+/** Answers to a host's connection calls, stored before the host connects. */
 export interface HandshakeCache {
   /** True when a host can connect without the server. */
   complete: boolean;
   get: (request: string) => unknown;
-  set: (request: string, result: unknown) => void;
 }
 
 const CACHED_LISTS = new Set([
@@ -468,7 +467,14 @@ export async function runMcpHttpStdioBridge(
     const key = handshakeKey(message);
     const result =
       message.method === "ping" ? {} : key && options.handshake?.get(key);
-    if (!isRecord(result)) return false;
+    if (!isRecord(result)) {
+      if (message.method === "initialize" || lastInitialize) return false;
+      // No server can take a request before `initialize`, so starting one does
+      // not help. Hosts that know a newer protocol probe with `server/discover`
+      // here, and go on with `initialize` after this answer.
+      sendRequestError(message, `Method not found: ${message.method}`, -32601);
+      return true;
+    }
     if (message.method === "initialize") {
       lastInitialize = message;
       lastInitialized = {
@@ -531,12 +537,16 @@ export async function runMcpHttpStdioBridge(
     }
   }
 
-  function sendRequestError(request: Record<string, unknown>, message: string) {
+  function sendRequestError(
+    request: Record<string, unknown>,
+    message: string,
+    code = -32000,
+  ) {
     if (typeof request.method !== "string" || request.id === undefined) return;
     writeRpcMessage({
       jsonrpc: "2.0",
       id: request.id,
-      error: { code: -32000, message },
+      error: { code, message },
     });
   }
 
@@ -619,11 +629,6 @@ export async function runMcpHttpStdioBridge(
         return;
       }
       if (phase === "host") writeRpcMessage(response);
-      if (phase === "host" && response.id === message.id) {
-        const key = handshakeKey(message);
-        if (key && isRecord(response.result))
-          options.handshake?.set(key, response.result);
-      }
       if (settled || !expectsReply || response.id !== message.id) return;
 
       if (isInitialize && "error" in response) {

@@ -4,7 +4,7 @@
  * Idle shared daemons are reclaimed by an OS timer (launchd / systemd /
  * schtasks), with a detached watcher as the fallback where the scheduler is
  * unavailable. When neither is in place, daemons past the idle grace stay
- * resident until the next bridge start — invisible without this check.
+ * resident until the next session that uses Serena — invisible without this check.
  *
  * Read-only: it probes the scheduler's status and the watcher PID file, and
  * installs nothing. Advisory only, so it is not counted in `totalIssues`.
@@ -91,7 +91,7 @@ export function collectSerenaDaemonCleanupCheck(
     advisories.push(
       watcherRunning
         ? `${timer} The detached cleanup watcher is covering for it.`
-        : `${timer} No cleanup watcher is running either, so idle Serena daemons stay resident past the grace period until the next bridge start. Start a bridge once to install the timer, or run 'oma serena daemon gc'.`,
+        : `${timer} No cleanup watcher is running either, so idle Serena daemons stay resident past the grace period until the next session that uses Serena. Call a Serena tool once to install the timer, or run 'oma serena daemon gc'.`,
     );
   }
 

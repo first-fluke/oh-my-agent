@@ -52,6 +52,11 @@ vi.mock(
   () => hyperframesState,
 );
 
+const handshakeState = vi.hoisted(() => ({
+  storeSerenaHandshakeDetached: vi.fn(async () => {}),
+}));
+vi.mock("../../platform/serena-handshake.js", () => handshakeState);
+
 const serenaState = vi.hoisted(() => ({
   ensureSerenaProject: vi.fn(() => ({
     configured: "unchanged",

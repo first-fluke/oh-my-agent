@@ -5,7 +5,6 @@ import {
 import { resolveProjectRoot as resolveHookProjectRoot } from "../../../.agents/hooks/core/fs-utils.js";
 import {
   clearBridgeRuntimeListeners,
-  type HandshakeCache,
   runMcpHttpStdioBridge,
 } from "../../io/mcp-bridge.js";
 import { validateSerenaConfigs } from "../../io/serena-config.js";
@@ -22,6 +21,7 @@ import {
   resolveProjectRoot,
 } from "../../io/serena-daemon.js";
 import { prepareSerenaRuntime } from "../../io/serena-managed-runtime.js";
+import { storeSerenaHandshakeDetached } from "../../platform/serena-handshake.js";
 import { OMA_SERENA_CONTEXT, omaSerenaContext } from "../../vendors/serena.js";
 
 export { validateSerenaConfigs };
@@ -91,7 +91,6 @@ export async function bridge(opts: BridgeOptions = {}) {
   validateSerenaConfigs(root);
 
   let mcpUrl: string | undefined;
-  let handshake: HandshakeCache | undefined;
 
   if (isUnservableProjectRoot(root)) {
     markSerenaUnavailable(markerRoot, "unservable_project_root");
@@ -115,6 +114,27 @@ export async function bridge(opts: BridgeOptions = {}) {
     throw error;
   }
 
+  /**
+   * Serena ends itself when it is no longer used. The timer covers a daemon
+   * that cannot: one that hangs, or whose adapter an upgrade disabled. Called
+   * when a daemon runs: without a scheduler a watcher process takes over, which
+   * ends at once when there is nothing to watch.
+   */
+  const scheduleCleanup = async (): Promise<void> => {
+    try {
+      const { scheduleSerenaDaemonCleanup } = await import(
+        "../../platform/serena-daemon-gc-service.js"
+      );
+      scheduleSerenaDaemonCleanup((message) =>
+        console.error(`[Bridge] ${message}`),
+      );
+    } catch (err) {
+      console.error(
+        `[Bridge] Serena daemon cleanup timer failed: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+  };
+
   /** Attach to the project's daemon, starting one when none is running. */
   const acquire = async (): Promise<string | null> => {
     const daemon = await ensureSerenaDaemon({
@@ -133,11 +153,20 @@ export async function bridge(opts: BridgeOptions = {}) {
         ? `[Bridge] Restarted unresponsive shared serena for ${root} (replaced pid ${daemon.recoveredFromPid}) on port ${daemon.port}`
         : `[Bridge] ${daemon.started ? "Started" : "Reusing"} shared serena for ${root} on port ${daemon.port}`,
     );
+    await scheduleCleanup();
     return daemon.url;
   };
 
   const adapterRevision = runtime?.adapter?.revision;
-  if (adapterRevision) handshake = serenaHandshakeCache(root, adapterRevision);
+  const readHandshake = () =>
+    adapterRevision ? serenaHandshakeCache(root, adapterRevision) : undefined;
+  let handshake = readHandshake();
+  if (handshake && !handshake.complete && !handshake.failed) {
+    // Not part of this process: a session that ends before the answers are
+    // there still leaves them for the next one.
+    await storeSerenaHandshakeDetached(root);
+    handshake = readHandshake();
+  }
   if (!handshake?.complete) {
     mcpUrl = (await acquire()) ?? undefined;
     if (!mcpUrl) {
@@ -164,21 +193,6 @@ export async function bridge(opts: BridgeOptions = {}) {
       );
     return url;
   };
-
-  // Serena ends itself when it is no longer used. The timer covers a daemon
-  // that cannot: one that hangs, or whose adapter an upgrade disabled.
-  try {
-    const { scheduleSerenaDaemonCleanup } = await import(
-      "../../platform/serena-daemon-gc-service.js"
-    );
-    scheduleSerenaDaemonCleanup((message) =>
-      console.error(`[Bridge] ${message}`),
-    );
-  } catch (err) {
-    console.error(
-      `[Bridge] Serena daemon cleanup timer failed: ${err instanceof Error ? err.message : err}`,
-    );
-  }
 
   await runMcpHttpStdioBridge({
     mcpUrl,

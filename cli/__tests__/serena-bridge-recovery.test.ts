@@ -26,6 +26,7 @@ import {
   recordCodeIntelligenceUnavailable,
 } from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import { clearBridgeRuntimeListeners } from "../io/mcp-bridge.js";
+import { storeSerenaHandshake } from "../io/serena-daemon/handshake-ask.js";
 import { _setOmaStateDirForTests } from "../io/serena-daemon/registry.js";
 
 const mocks = vi.hoisted(() => ({
@@ -36,6 +37,7 @@ const mocks = vi.hoisted(() => ({
   >(() => ({ runtimeRevision: undefined })),
   validateSerenaConfigs: vi.fn(),
   scheduleSerenaDaemonCleanup: vi.fn(),
+  storeSerenaHandshakeDetached: vi.fn<(root: string) => Promise<void>>(),
   http: { get: vi.fn(), request: vi.fn() },
 }));
 
@@ -55,6 +57,10 @@ vi.mock("../io/serena-config.js", () => ({
 
 vi.mock("../platform/serena-daemon-gc-service.js", () => ({
   scheduleSerenaDaemonCleanup: mocks.scheduleSerenaDaemonCleanup,
+}));
+
+vi.mock("../platform/serena-handshake.js", () => ({
+  storeSerenaHandshakeDetached: mocks.storeSerenaHandshakeDetached,
 }));
 
 vi.mock("node:http", async () => ({ default: mocks.http, ...mocks.http }));
@@ -391,6 +397,23 @@ describe("bridge without a running daemon", () => {
     started: true,
   });
 
+  const DISCOVER = {
+    jsonrpc: "2.0",
+    id: 0,
+    method: "server/discover",
+    params: {
+      _meta: { "io.modelcontextprotocol/protocolVersion": "2026-07-28" },
+    },
+  };
+  /** What the detached process does: ask Serena once and store the answers. */
+  const storeAnswers = (folder: string, tools: unknown = TOOLS) =>
+    storeSerenaHandshake(folder, "a1", {
+      ask: async () => ({
+        [`initialize@${PROTOCOL}`]: HANDSHAKE,
+        "tools/list": tools as Record<string, unknown>,
+      }),
+    });
+
   beforeEach(() => {
     _setOmaStateDirForTests(join(root, "serena-state"));
     vi.stubEnv("SERENA_HOME", join(root, "serena-home"));
@@ -398,25 +421,12 @@ describe("bridge without a running daemon", () => {
       runtimeRevision: "r1",
       adapter: { revision: "a1" },
     }));
+    mocks.storeSerenaHandshakeDetached.mockImplementation((folder) =>
+      storeAnswers(folder),
+    );
   });
 
   afterEach(() => _setOmaStateDirForTests(null));
-
-  /** A first session, from which the bridge keeps the connection answers. */
-  async function recordHandshake(): Promise<void> {
-    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12341));
-    await openBridge();
-    send(INITIALIZE);
-    reply(
-      lastPost(),
-      { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
-      "session-1",
-    );
-    send(INITIALIZED);
-    accept(lastPost());
-    send(LIST);
-    reply(lastPost(), { jsonrpc: "2.0", id: 9, result: TOOLS });
-  }
 
   /** Answer the handshake the bridge replays against a daemon it started. */
   async function acceptReplay(port: number): Promise<void> {
@@ -435,12 +445,77 @@ describe("bridge without a running daemon", () => {
     accept(lastPost());
   }
 
-  it("connects from the stored answers and starts Serena on the first call", async () => {
-    await recordHandshake();
-    mocks.ensureSerenaDaemon.mockClear();
-    stdoutWrite.mockClear();
-    requests = [];
+  it("answers a newer host's probe without starting Serena", async () => {
+    // What the Antigravity CLI sends in a session that only reads its limits.
+    await openBridge();
+    send(DISCOVER);
+    send(INITIALIZE);
+    send(INITIALIZED);
+    send(LIST);
+
+    expect(replies()).toEqual([
+      expect.objectContaining({
+        id: 0,
+        error: expect.objectContaining({ code: -32601 }),
+      }),
+      { jsonrpc: "2.0", id: 1, result: HANDSHAKE },
+      { jsonrpc: "2.0", id: 9, result: TOOLS },
+    ]);
+    expect(requests).toEqual([]);
+    expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+  });
+
+  it("keeps Serena off after a first session that ended before the answers were stored", async () => {
+    let finish = async (): Promise<void> => {};
+    mocks.storeSerenaHandshakeDetached.mockImplementationOnce(
+      (folder) =>
+        // The session is gone; only the detached process goes on.
+        new Promise(() => {
+          finish = () => storeAnswers(folder);
+        }),
+    );
+    void bridge({ cwd: projectDir, context: "oma" }).catch(() => {});
+    await vi.waitFor(() =>
+      expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledTimes(1),
+    );
+    await finish();
+
+    await openBridge();
+    send(INITIALIZE);
+    expect(replies()).toEqual([{ jsonrpc: "2.0", id: 1, result: HANDSHAKE }]);
+    expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledTimes(1);
+    expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+  });
+
+  it("does not wait again after asking Serena failed", async () => {
+    mocks.storeSerenaHandshakeDetached.mockImplementation((folder) =>
+      storeSerenaHandshake(folder, "a1", {
+        ask: () => Promise.reject(new Error("no answer")),
+      }).catch(() => {}),
+    );
+    mocks.ensureSerenaDaemon.mockResolvedValue(daemon(12341));
+    await openBridge();
     stdinHandler = null;
+    await openBridge();
+    expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledTimes(1);
+    expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not store what a running server answers", async () => {
+    // It can be one that was started before an update.
+    mocks.storeSerenaHandshakeDetached.mockResolvedValue();
+    mocks.ensureSerenaDaemon.mockResolvedValue(daemon(12341));
+    await startBridge();
+    send(LIST);
+    reply(lastPost(), { jsonrpc: "2.0", id: 9, result: TOOLS });
+
+    stdinHandler = null;
+    await openBridge();
+    expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(2);
+  });
+
+  it("connects from the stored answers and starts Serena on the first call", async () => {
+    await storeAnswers(projectDir);
 
     // Another folder with the same tools, which has never run Serena.
     const other = join(root, "other");
@@ -459,6 +534,9 @@ describe("bridge without a running daemon", () => {
     ]);
     expect(requests).toEqual([]);
     expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+    expect(mocks.storeSerenaHandshakeDetached).not.toHaveBeenCalled();
+    // Nothing runs, so there is nothing to clean up either.
+    expect(mocks.scheduleSerenaDaemonCleanup).not.toHaveBeenCalled();
 
     mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12350));
     send(call(2));
@@ -466,6 +544,7 @@ describe("bridge without a running daemon", () => {
     expect(mocks.ensureSerenaDaemon).toHaveBeenCalledWith(
       expect.objectContaining({ root: other }),
     );
+    expect(mocks.scheduleSerenaDaemonCleanup).toHaveBeenCalledTimes(1);
     expect(bodyOf(lastPost())).toBe(JSON.stringify(call(2)));
     reply(lastPost(), { jsonrpc: "2.0", id: 2, result: { ok: true } });
     expect(replies().at(-1)).toEqual({
@@ -485,12 +564,7 @@ describe("bridge without a running daemon", () => {
       projectDir,
       "project_name: repo\nagent_interface: REPL\nexcluded_tools:\n- write_memory\n- onboarding\n",
     );
-    await recordHandshake();
-    mocks.ensureSerenaDaemon.mockClear();
-    stdoutWrite.mockClear();
-    requests = [];
-    stdinHandler = null;
-    clearBridgeRuntimeListeners();
+    await storeAnswers(projectDir);
 
     projectDir = join(root, "brief");
     setUp(
@@ -518,21 +592,24 @@ describe("bridge without a running daemon", () => {
     }
     expect(requests).toEqual([]);
     expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+    expect(mocks.storeSerenaHandshakeDetached).not.toHaveBeenCalled();
   });
 
   it.each(["excluded_apis: [edit]\n", "included_apis: [ext]\n"])(
     "does not use answers stored for other REPL operations (%j)",
     async (settings) => {
       await openAfterOmaProject(settings);
-      mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12354));
+      const others = { tools: [{ name: "other operations" }] };
+      mocks.storeSerenaHandshakeDetached.mockImplementationOnce((folder) =>
+        storeAnswers(folder, others),
+      );
       await openBridge();
-      expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(1);
+      send(LIST);
+      expect(replies()).toEqual([{ jsonrpc: "2.0", id: 9, result: others }]);
     },
   );
 
   it("starts Serena at once for a host that asks for another protocol", async () => {
-    await recordHandshake();
-    stdinHandler = null;
     await openBridge();
     mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12351));
     const older = {
@@ -548,7 +625,13 @@ describe("bridge without a running daemon", () => {
   });
 
   it("stays off after Serena ended while idle, until the next call", async () => {
-    await recordHandshake();
+    mocks.ensureSerenaDaemon.mockResolvedValueOnce(daemon(12341));
+    await openBridge();
+    send(INITIALIZE);
+    send(INITIALIZED);
+    send(call(2));
+    await acceptReplay(12341);
+    reply(lastPost(), { jsonrpc: "2.0", id: 2, result: { ok: true } });
     const stream = requests
       .filter((req) => req.options.method === "GET")
       .at(-1);
@@ -567,8 +650,6 @@ describe("bridge without a running daemon", () => {
   });
 
   it("tries again with the next call after a failed start", async () => {
-    await recordHandshake();
-    stdinHandler = null;
     await openBridge();
     send(INITIALIZE);
     send(INITIALIZED);

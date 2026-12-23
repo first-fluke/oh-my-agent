@@ -8,6 +8,7 @@ import json
 import os
 import queue
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -25,6 +26,15 @@ providers:
 serena:
   language_server_idle_minutes: {language_server}
   idle_minutes: {serena}
+"""
+
+# Loaded by every Python of a test that holds the asking Serena. That Serena
+# says that it started and goes on when the test closes the connection.
+HOLD = """\
+import os, socket, sys
+if "start-mcp-server" in sys.orig_argv and ".ask-" in os.getcwd():
+    with socket.create_connection(("127.0.0.1", {port})) as held:
+        held.recv(1)
 """
 
 
@@ -145,10 +155,52 @@ def serena_of(folder):
     return found
 
 
+def processes_below(root):
+    """Every process that works in a folder below `root`."""
+    found = []
+    psutil.process_iter.cache_clear()
+    for process in psutil.process_iter():
+        try:
+            if Path(process.cwd()).is_relative_to(root):
+                found.append(process)
+        except (psutil.Error, OSError):
+            pass
+    return found
+
+
+def described(processes):
+    """What is running, for the message of a failed assertion."""
+    lines = []
+    for process in processes:
+        try:
+            lines.append(f"{process.pid}: {' '.join(process.cmdline())}")
+        except psutil.Error as error:
+            lines.append(str(error))
+    return "\n".join(lines)
+
+
+def is_serena(process):
+    return "start-mcp-server" in names([process])
+
+
+def kill_all(processes):
+    for process in processes:
+        try:
+            process.kill()
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            # Ended, or is ending, together with one killed before. The tests
+            # check what is left, so one that could not be killed shows there.
+            pass
+
+
 def tree_of(folder):
     processes = {}
     for root in serena_of(folder):
-        for process in [root, *root.children(recursive=True)]:
+        try:
+            tree = [root, *root.children(recursive=True)]
+        except psutil.NoSuchProcess:
+            continue
+        for process in tree:
             processes[process.pid] = process
     return list(processes.values())
 
@@ -170,6 +222,9 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name).resolve()
         self.env = isolated_environment(self.root)
+        # Shared servers and cleanup watchers end minutes later by themselves.
+        # Without them, what CI finds after the tests is something that stayed.
+        self.addCleanup(lambda: kill_all(processes_below(self.root)))
 
     def folder(self, name, language_server=5, serena=15):
         folder = self.root / name
@@ -224,10 +279,8 @@ class BridgeLifecycleTests(unittest.TestCase):
 
         # Serena itself is killed: its language servers must not outlive it,
         # and the open session gets a new one.
-        roots = serena_of(two)
         belongings = tree_of(two)
-        for process in roots:
-            process.kill()
+        kill_all(filter(is_serena, belongings))
         self.assert_ends(belongings, 30)
         deadline = time.monotonic() + 60
         while True:
@@ -241,10 +294,12 @@ class BridgeLifecycleTests(unittest.TestCase):
         folder = self.folder("idle", language_server=0.1, serena=0.4)
         session = self.session(folder)
         self.assertIn("shared", session.references("only_idle"))
-        serena = serena_of(folder)
+        # One look at the processes: the language server stops after 6 seconds.
+        tree = tree_of(folder)
+        serena = [process for process in tree if is_serena(process)]
         language_servers = [
             process
-            for process in tree_of(folder)
+            for process in tree
             if "typescript" in names([process]) and process not in serena
         ]
         self.assert_ends(language_servers, 40)
@@ -255,15 +310,121 @@ class BridgeLifecycleTests(unittest.TestCase):
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")
-        session = Session(folder, self.env)
-        self.addCleanup(session.kill)
-        session.send("initialize", {"protocolVersion": "2025-06-18"}, id=1)
-        deadline = time.monotonic() + 60
-        while not (starting := serena_of(folder)):
-            self.assertLess(time.monotonic(), deadline)
+        session = self.session(folder)
+        # Connecting needs no shared Serena, a tool call does.
+        self.assertEqual(serena_of(folder), [])
+        session.send("tools/call", {"name": "initial_instructions"}, id=100)
+        starting = self.wait_for(lambda: serena_of(folder))
         session.kill()
         self.assert_ends(starting, 60)
         self.assertEqual(serena_of(folder), [])
+
+    def wait_for(self, find, seconds=60):
+        deadline = time.monotonic() + seconds
+        while not (found := find()):
+            self.assertLess(time.monotonic(), deadline)
+        return found
+
+    def asked_folders(self):
+        return list((self.root / "oma-home").rglob("*.ask-*"))
+
+    def assert_nothing_is_left(self, seconds):
+        deadline = time.monotonic() + seconds
+        while left := processes_below(self.root):
+            if time.monotonic() > deadline:
+                self.fail(f"still running:\n{described(left)}")
+        self.assertEqual(self.asked_folders(), [])
+
+    def hold_the_asking_serena(self):
+        """A listener that gets one connection from each Serena that is asked."""
+        listener = socket.create_server(("127.0.0.1", 0))
+        self.addCleanup(listener.close)
+        listener.settimeout(60)
+        hold = self.root / "hold"
+        hold.mkdir()
+        (hold / "sitecustomize.py").write_text(
+            HOLD.format(port=listener.getsockname()[1])
+        )
+        self.env["PYTHONPATH"] = str(hold)
+        return listener
+
+    def held(self, listener):
+        connection, _ = listener.accept()
+        self.addCleanup(connection.close)
+        return connection
+
+    def test_a_session_killed_while_it_asks_for_the_handshake_leaves_nothing(self):
+        # Asking may take 15 seconds; the rest is for starting the processes.
+        limit = 20
+        listener = self.hold_the_asking_serena()
+        if os.name != "nt":
+            # As on Windows here: without a scheduler a watcher process cleans
+            # up. It must not start for a session that runs no shared Serena.
+            for command in (self.root / "bin").iterdir():
+                command.write_text("#!/bin/sh\nexit 1\n")
+        for moment in ("process", "serena"):
+            with self.subTest(f"the asking {moment} started"):
+                shutil.rmtree(self.root / "oma-home", ignore_errors=True)
+                folder = self.folder(moment)
+                session = Session(folder, self.env)
+                self.addCleanup(session.kill)
+                if moment == "process":
+                    self.wait_for(self.asked_folders)
+                    session.kill()
+                    connection = self.held(listener)
+                else:
+                    connection = self.held(listener)
+                    session.kill()
+                connection.close()
+                self.assert_nothing_is_left(limit)
+                # What it asked for is there: the next one starts no Serena.
+                self.session(folder).kill()
+                left = processes_below(self.root)
+                self.assertEqual(left, [], f"still running:\n{described(left)}")
+
+    def test_a_host_that_kills_the_whole_tree_leaves_nothing(self):
+        listener = self.hold_the_asking_serena()
+        folder = self.folder("tree")
+        session = Session(folder, self.env)
+        self.addCleanup(session.kill)
+        connection = self.held(listener)
+        tree = psutil.Process(session.process.pid).children(recursive=True)
+        # It is connected, so it runs and has not answered when the kill begins.
+        serena = [process for process in tree if is_serena(process)]
+        self.assertTrue(serena, described(tree))
+        # The bridge first: one that sees the asking process end goes on without
+        # the answers and removes the folder itself.
+        session.kill()
+        kill_all(process for process in tree if process not in serena)
+        if os.name != "nt":
+            # On Windows Serena is gone here: Bun and uv put such children in
+            # a job, which the system ends together with the process that owns it.
+            self.assertEqual([p for p in serena if not p.is_running()], [])
+        connection.close()
+        # Elsewhere its input closed, so it ends without anybody telling it to.
+        self.assert_ends(serena, 20)
+        # Nobody was left to remove the folder; the next session does it.
+        self.assertEqual(len(self.asked_folders()), 1)
+        del self.env["PYTHONPATH"]
+        self.session(folder)
+        self.assertEqual(self.asked_folders(), [])
+
+    def test_sessions_that_start_together_ask_one_serena(self):
+        listener = self.hold_the_asking_serena()
+        sessions = [Session(self.folder(f"same{i}"), self.env) for i in range(4)]
+        for session in sessions:
+            self.addCleanup(session.kill)
+            session.send("initialize", {"protocolVersion": "2025-06-18"}, id=1)
+        connection = self.held(listener)
+        # Every session wants the answers before the first one has them.
+        self.wait_for(lambda: len(self.asked_folders()) == len(sessions), 10)
+        connection.close()
+        for session in sessions:
+            self.assertIn("result", session.replies.get(timeout=60))
+        # A second Serena would have connected before its session got an answer.
+        listener.settimeout(0)
+        with self.assertRaises(BlockingIOError):
+            listener.accept()
 
 
 if __name__ == "__main__":
