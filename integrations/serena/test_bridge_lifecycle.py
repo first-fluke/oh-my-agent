@@ -448,23 +448,27 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assertIn("caller", session.references("unused_language", "tool.py"))
         self.assertIn("pyright", names(tree_of(folder)))
 
+    def git(self, folder, *arguments):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        command = ["git", *identity, *arguments]
+        subprocess.run(command, cwd=folder, env=self.env, check=True)
+
+    def commit_all(self, folder, branch):
+        """The files of the folder as the first commit of a new branch."""
+        self.git(folder, "checkout", "-q", "-b", branch)
+        self.git(folder, "add", ".")
+        self.git(folder, "commit", "-q", "-m", branch)
+
     def test_a_worktree_in_the_checkout_is_a_project_of_its_own(self):
         main = self.folder("main")
         (main / ".git").rmdir()
-
-        def git(*arguments):
-            identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
-            command = ["git", *identity, *arguments]
-            subprocess.run(command, cwd=main, env=self.env, check=True)
-
-        git("init", "-q")
-        git("add", ".")
-        git("commit", "-q", "-m", "first")
-        git("worktree", "add", "-q", "--detach", "trees/early")
+        self.git(main, "init", "-q", "-b", "empty")
+        self.commit_all(main, "main")
+        self.git(main, "worktree", "add", "-q", "--detach", "trees/early")
         session = self.session(main)
         for added in (None, "trees/later"):
             if added:
-                git("worktree", "add", "-q", "--detach", added)
+                self.git(main, "worktree", "add", "-q", "--detach", added)
             found = session.repl("s.lsp.find_symbol('only_main')")
             self.assertIn("only_main", found)
             self.assertNotIn("trees", found)
@@ -495,18 +499,28 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         return folder
 
+    def dart_servers(self, folder):
+        return [
+            process
+            for process in tree_of(folder)
+            if "language-server" in names([process]) and not is_serena(process)
+        ]
+
+    def dart_log(self):
+        """What Serena has logged about Dart."""
+        return [
+            line
+            for log in sorted((self.root / "home").rglob("logs/*/*.txt"))
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+            if "dart" in line.lower()
+        ]
+
     def ask_dart(self, session, moment, code, expected):
         """Ask, and say on a failure what Dart had reported by then."""
         asked = time.monotonic()
         answer = session.repl(code)
         seconds = time.monotonic() - asked
-        logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
-        reported = [
-            line
-            for log in logs
-            for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
-            if "dart" in line.lower()
-        ]
+        reported = self.dart_log()
         for text in expected:
             self.assertIn(
                 text,
@@ -515,6 +529,101 @@ class BridgeLifecycleTests(unittest.TestCase):
                 + "\n".join(reported[-40:]),
             )
         return seconds
+
+    def ask_dart_twice(self, session, expected):
+        """At the start, when nothing changes: Dart gets each question once, at once."""
+        for moment in ("first question", "second question"):
+            self.ask_dart(session, moment, DART_USES, expected)
+        log = "\n".join(self.dart_log())
+        self.assertNotIn("Dart: asked textDocument", log)
+        self.assertNotIn("Dart: a file is gone", log)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_finds_every_use_after_a_file_is_gone(self):
+        folder = self.dart_folder("gone")
+        # Dart has to read all of these again.
+        others = {f"lib/others/other_{n}.dart": "int other = 1;\n" for n in range(400)}
+        users = {
+            f"lib/users/user_{n}.dart": "import '../names.dart';\n"
+            f"int user_{n}() => greet();\n"
+            for n in range(20)
+        }
+        self.write(folder, {**others, **users})
+        session = self.session(folder)
+        uses = ["start", "again", *(f"user_{n}()" for n in range(20))]
+        self.ask_dart_twice(session, uses)
+        missing = {}
+        for number in range(8):
+            (folder / f"lib/others/other_{number}.dart").unlink()
+            # Dart notices it before or during one of these. In a pause, as for a
+            # look at the log, it would have read the files again.
+            for question in range(4):
+                answer = session.repl(DART_USES)
+                if lost := [use for use in uses if use not in answer]:
+                    missing[number, question] = lost
+        log = "\n".join(self.dart_log())
+        self.assertEqual(missing, {}, log[-4000:])
+        self.assertRegex(log, "Dart: (a file is gone|asked textDocument/references)")
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_during_a_checkout_and_right_after_it(self):
+        folder = self.dart_folder("checkout")
+        with (folder / ".serena/project.yml").open("a") as file:
+            # The one that Serena downloads, 3.7.1, can get stuck in a checkout, and
+            # new ones build an analysis so fast that a question seldom meets it.
+            file.write("ls_specific_settings:\n  dart:\n")
+            file.write("    dart_sdk_version: '3.7.3'\n")
+        pubspec = (folder / "pubspec.yaml").read_text()
+        (folder / ".git").rmdir()
+        self.git(folder, "init", "-q", "-b", "empty")
+        for number, branch in enumerate(["old", "new"]):
+            # Dart has to look at every one of these again to tell that it uses
+            # another `greet`: enough time for a checkout in between.
+            others = {
+                f"lib/others/other_{n}.dart": "import '../shape.dart';\n"
+                f"int other_{n}(Shape shape) => shape.greet() + {number};\n"
+                for n in range(400)
+            }
+            changed = {
+                "pubspec.yaml": f"{pubspec}# {branch}\n",
+                "lib/shape.dart": f"class Shape {{\n  int greet() => {number};\n}}\n",
+                "lib/branch.dart": "import 'names.dart';\n"
+                f"int on_{branch}() => greet();\n",
+            }
+            self.write(folder, {**others, **changed})
+            self.commit_all(folder, branch)
+
+        session = self.session(folder)
+        uses = ["start", "again"]
+        self.ask_dart_twice(session, uses)
+        times = []
+        for tenths in range(12):
+            branch = ["old", "new"][tenths % 2]
+            checkout = threading.Timer(
+                tenths / 10, self.git, [folder, "checkout", "-q", branch]
+            )
+            checkout.start()
+            moment = f"during checkout {tenths}"
+            times.append(self.ask_dart(session, moment, DART_USES, uses))
+            checkout.join()
+            moment = f"right after checkout {tenths}"
+            now = [*uses, f"on_{branch}"]
+            times.append(self.ask_dart(session, moment, DART_USES, now))
+        self.assertLess(max(times), 30)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_a_dart_that_answers_nothing_is_replaced(self):
+        folder = self.dart_folder("silent")
+        session = self.session(folder)
+        uses = ["start", "again"]
+        self.ask_dart(session, "first question", DART_USES, uses)
+        silent = self.dart_servers(folder)
+        for process in silent:
+            process.suspend()
+        error = ["TimeoutError", "says nothing about the code. Ask again."]
+        self.assertLess(self.ask_dart(session, "no answer", DART_USES, error), 30)
+        self.assert_ends(silent, 30)
+        self.ask_dart(session, "next question", DART_USES, uses)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):
@@ -530,12 +639,7 @@ class BridgeLifecycleTests(unittest.TestCase):
             seconds = self.ask_dart(session, moment, question, expected)
             if moment != "first question":  # that one includes the download
                 self.assertLess(seconds, 45)
-            servers = [
-                process
-                for process in tree_of(folder)
-                if "language-server" in names([process]) and not is_serena(process)
-            ]
-            self.assert_ends(servers, 40)
+            self.assert_ends(self.dart_servers(folder), 40)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_finds_uses_in_other_packages_or_says_what_is_missing(self):

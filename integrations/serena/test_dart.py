@@ -1,5 +1,6 @@
 import contextlib
 import importlib.util
+import itertools
 import json
 import os
 import shutil
@@ -10,6 +11,11 @@ import threading
 import unittest
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
+from unittest import mock
+
+from solidlsp.ls_exceptions import SolidLSPException
+from solidlsp.ls_process import LanguageServerInterface
+from solidlsp.lsp_protocol_handler.server import LSPError
 
 
 def load(name):
@@ -246,6 +252,93 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertEqual(self.calls, [])
 
 
+REFUSED = LSPError(-32007, "File is not being analyzed")
+MODIFIED = LSPError(-32801, "Document was modified before operation completed")
+# Dart says nothing; forgets the request, because it builds a new analysis; finds
+# nothing any more and builds one after that; or finds nothing, because a source
+# is gone and it has to read all files again.
+SILENT, BUILDS, BUILDS_LATER, GONE = (object() for _ in range(4))
+# The marker and the probe.
+OPEN = ["didOpen", "didOpen"]
+REOPEN = ["didClose", "didClose", *OPEN]
+# Is Dart there? The question. Has Dart started over?
+SEARCH = ["hover", "references", "didChange"]
+
+
+class FakeDart(LanguageServerInterface):
+    """Upstream's own code for requests, with Dart at the other end."""
+
+    def __init__(self, events):
+        super().__init__("dart", lambda _: 0, request_timeout=235)
+        self.events = events
+        self.labels = True
+        self.finishes = True
+        self.open = []
+        # What comes for the next requests and changes; after that Dart finds nothing.
+        self.replies = iter([])
+
+    def is_running(self):
+        return True
+
+    def _start(self):
+        pass
+
+    def _stop(self, timeout):
+        pass
+
+    def publish(self, method, **params):
+        self._receive_payload({"method": method, "params": params})
+
+    def work(self, busy):
+        self.publish("$/analyzerStatus", isAnalyzing=busy)
+        self.events.append("busy" if busy else "idle")
+
+    def start_over(self):
+        for uri in self.open:
+            self.publish(adapter.LABELS, uri=uri, labels=[])
+
+    def _send_payload(self, payload):
+        method = payload["method"].rsplit("/", 1)[-1]
+        params = payload.get("params")
+        if method == "didChangeWorkspaceFolders":
+            changes = params["event"].items()
+            self.events.append(
+                {
+                    kind: [adapter.uri_to_path(folder["uri"]) for folder in folders]
+                    for kind, folders in changes
+                }
+            )
+            return
+        self.events.append(method)
+        if method == "didClose":
+            self.open.remove(params["textDocument"]["uri"])
+            return
+        if method == "didOpen":
+            self.open.append(params["textDocument"]["uri"])
+            if self.labels:
+                self.publish(adapter.LABELS, uri=self.open[-1], labels=[])
+            return
+        reply = next(self.replies, [])
+        if isinstance(reply, LSPError):
+            if "id" in payload:
+                error = reply.to_lsp()
+                self._receive_payload({"id": payload["id"], "error": error})
+            return
+        if "id" in payload and reply not in (SILENT, BUILDS):
+            found = [] if reply in (BUILDS_LATER, GONE) else reply
+            self._receive_payload({"id": payload["id"], "result": found})
+        if reply in (BUILDS, BUILDS_LATER):
+            self.publish(adapter.DIAGNOSTICS, uri=self.open[0], diagnostics=[])
+            self.start_over()
+        elif reply is GONE:
+            self.work(True)
+            self.start_over()
+            if self.finishes:
+                threading.Timer(0.02, self.work, [False]).start()
+        elif "id" not in payload and reply is not SILENT:
+            self.publish(adapter.LABELS, uri=params["textDocument"]["uri"], labels=[])
+
+
 class FakeServer:
     """Upstream's class as far as the adapter needs it, with Dart's behaviour."""
 
@@ -254,29 +347,8 @@ class FakeServer:
         self.custom_settings = {"initializationOptions": settings}
         self.analysis_complete = threading.Event()
         self.events = []
-        self.answers = True
-        self.server = SimpleNamespace(
-            on_notification=lambda *_: None,
-            notify=SimpleNamespace(
-                did_change_workspace_folders=self._changed,
-                did_open_text_document=self._opened,
-                did_close_text_document=lambda _: self.events.append("close"),
-            ),
-        )
-
-    def _changed(self, params):
-        self.events.append(
-            {
-                kind: [adapter.uri_to_path(folder["uri"]) for folder in folders]
-                for kind, folders in params["event"].items()
-            }
-        )
-
-    def _opened(self, params):
-        self.events.append("open")
-        if self.answers:
-            uri = params["textDocument"]["uri"]
-            self._observe_server_notification(adapter.LABELS, {"uri": uri})
+        self.server = FakeDart(self.events)
+        self.server.on_any_notification(self._observe_server_notification)
 
     def _get_process_launch_info(self):
         return SimpleNamespace(cmd=["dart"])
@@ -288,14 +360,20 @@ class FakeServer:
     def is_ignored_path(self, relative_path):
         return Path(relative_path).name == "ignored"
 
-    def _asked(self, *_):
-        self.events.append("asked")
-        return []
+    def stop(self):
+        self.events.append("stop")
 
-    request_definition = request_references = request_hover = _asked
+    def request_definition(self, *_):
+        return self.server.send_request("textDocument/definition", {})
+
+    def request_hover(self, *_):
+        return self.server.send_request("textDocument/hover", {})
+
+    def request_references(self, *_):
+        return self.server.send_request("textDocument/references", {})
 
 
-class PackageTests(unittest.TestCase):
+class PackageCase(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -343,6 +421,8 @@ class PackageTests(unittest.TestCase):
         ]
         (tool / "package_config.json").write_text(json.dumps({"packages": entries}))
 
+
+class PackageTests(PackageCase):
     def using(self, path):
         found = adapter.packages_using(self.server(), path)
         return sorted(p.folder.relative_to(self.root).as_posix() for p in found)
@@ -374,8 +454,10 @@ class PackageTests(unittest.TestCase):
         ls = self.server({"onlyAnalyzeProjectsWithOpenFiles": False})
         self.assertEqual(self.params["workspaceFolders"], ["project"])
         self.package("app")
-        ls.request_references("app/lib/main.dart", 0, 0)
-        self.assertEqual(ls.events, ["asked"])
+        ls.server.replies = iter([REFUSED])
+        with self.assertRaisesRegex(SolidLSPException, "not being analyzed"):
+            ls.request_references("app/lib/main.dart", 0, 0)
+        self.assertEqual(ls.events, ["references"])
 
     def test_a_question_waits_until_its_packages_are_loaded(self):
         core = self.package("core", known={"core": "core"})
@@ -385,27 +467,51 @@ class PackageTests(unittest.TestCase):
         ls.request_hover("core/lib/main.dart", 0, 0)
         second = ls._oma_workspace.marker.parent
         loaded = {"added": [core, second], "removed": [first]}
-        self.assertEqual(ls.events, [loaded, "open", "close", "asked"])
+        self.assertEqual(ls.events, [loaded, *OPEN, "hover"])
 
         ls.events.clear()
         ls.request_definition("core/lib/main.dart", 0, 0)
-        self.assertEqual(ls.events, ["asked"])
+        self.assertEqual(ls.events, ["definition"])
 
         ls.events.clear()
         ls.request_references("core/lib/main.dart", 0, 0)
         self.assertEqual(ls.events[0]["added"][:2], [core, app])
-        self.assertEqual(ls.events[1:], ["open", "close", "asked"])
+        self.assertEqual(ls.events[1:], [*REOPEN, *SEARCH])
 
-        # `pub get` changes where imports lead.
-        ls.events.clear()
-        self.pub_get("core", {"core": "core", "more": "more"})
-        ls.request_hover("core/lib/main.dart", 0, 0)
-        self.assertEqual(ls.events[1:], ["open", "close", "asked"])
+    def test_packages_are_loaded_again_when_their_settings_change(self):
+        self.package("app")
+        self.package("core", known={"core": "core"})
+        ls = self.server()
+
+        def ask_both():
+            ls.events.clear()
+            for package in ("app", "core"):
+                ls.request_hover(f"{package}/lib/main.dart", 0, 0)
+            return ls.events
+
+        ask_both()
+        for path, again in [
+            ("app/pubspec.yaml", True),
+            ("app/analysis_options.yaml", True),
+            ("core/.dart_tool/package_config.json", True),
+            ("app/pubspec.lock", False),
+            ("app/lib/main.dart", False),
+        ]:
+            with self.subTest(path=path):
+                with (self.root / path).open("a") as file:
+                    file.write("\n")
+                # Once for both, because Dart builds them together.
+                events = ask_both()
+                if again:
+                    self.assertEqual(events.pop(0)["added"][0], self.root / "app")
+                    self.assertEqual(events[: len(REOPEN)], REOPEN)
+                    del events[: len(REOPEN)]
+                self.assertEqual(events, ["hover", "hover"])
 
     def test_a_package_that_does_not_load_gives_an_error_and_no_answer(self):
         self.package("app")
         ls = self.server()
-        ls.answers = False
+        ls.server.labels = False
         uri = (self.root / "app/lib/main.dart").as_uri()
         with self.assertRaisesRegex(TimeoutError, "app.*could be incomplete.*idle"):
             adapter.load(ls, [adapter.read_package(self.root / "app")], 0.001)
@@ -413,7 +519,7 @@ class PackageTests(unittest.TestCase):
         ls._observe_server_notification(adapter.LABELS, {"uri": uri})
         with self.assertRaises(TimeoutError):
             adapter.load(ls, [adapter.read_package(self.root / "app")], 0.001)
-        self.assertNotIn("asked", ls.events)
+        self.assertNotIn("references", ls.events)
 
     def test_packages_that_can_use_a_file(self):
         self.package("core")
@@ -455,6 +561,13 @@ class PackageTests(unittest.TestCase):
                         ls.request_definition(*place)
                 shutil.rmtree(self.root / "app")
 
+    def test_a_file_that_is_gone_before_it_is_read_is_no_error(self):
+        self.package("app", source="import 'names.dart';")
+        # Like a file that a checkout replaces: listed, and then not there.
+        (self.root / "app/lib/gone.dart").symlink_to("nowhere.dart")
+        place = ("app/lib/main.dart", 0, 0)
+        self.assertEqual(self.server().request_references(*place), [])
+
     def test_a_dependent_package_without_pub_get_is_named(self):
         self.package("core", known={"core": "core"})
         self.package("app", ["core"], "import 'package:core/main.dart';")
@@ -463,6 +576,133 @@ class PackageTests(unittest.TestCase):
             self.server().request_references(*place)
         # The definition is in the package that is set up.
         self.assertEqual(self.server().request_definition(*place), [])
+
+
+class StartedOverTests(PackageCase):
+    """Dart starts over while it is asked, as in a checkout."""
+
+    PLACE = ("app/lib/main.dart", 0, 0)
+    RIGHT = [{"uri": "file:///main.dart"}]
+
+    def setUp(self):
+        super().setUp()
+        self.set("CHECK_SECONDS", 0.01)
+        self.package("app")
+        self.ls = self.server()
+        self.ls.request_hover(*self.PLACE)
+        self.ls.events.clear()
+
+    def set(self, name, value):
+        patch = mock.patch.object(adapter, name, value)
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def start_dart(self, version):
+        self.ls.server.replies = iter([{"serverInfo": {"version": version}}])
+        self.ls.server.send_request("initialize", {})
+
+    def ask(self, *replies):
+        """What Dart was sent, when it answers like this and then right."""
+        self.ls.events.clear()
+        self.ls.server.replies = iter([*replies, None, self.RIGHT, None])
+        self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
+        return self.ls.events
+
+    def test_a_question_is_asked_again_until_its_analysis_lasts(self):
+        for happens, replies in {
+            "nothing": [],
+            "refused": [None, REFUSED, BUILDS],
+            "forgotten": [None, BUILDS, None],
+            "cut short": [None, [], BUILDS],
+            "cut short, and it has built": [None, BUILDS_LATER, None],
+            "the file was modified": [None, MODIFIED, None],
+            "once more meanwhile": [None, BUILDS, None, None, [], BUILDS],
+        }.items():
+            with self.subTest(happens):
+                self.assertEqual(self.ask(*replies), SEARCH * (1 + len(replies) // 3))
+
+    def test_no_question_goes_out_while_dart_builds(self):
+        self.ls.server.replies = iter([REFUSED, BUILDS, self.RIGHT, None])
+        self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
+        self.assertEqual(self.ls.events, ["hover", "didChange", *SEARCH[1:]])
+
+    def test_a_search_waits_until_dart_has_read_all_files_again(self):
+        for version in (None, "3.13.4 (stable)"):
+            self.start_dart(version)
+            for happens, replies in {
+                "before the question": [GONE, self.RIGHT, None],
+                "during the search": [None, GONE, None],
+            }.items():
+                with self.subTest(happens, version=version):
+                    events = self.ask(*replies)
+                    self.assertIn("references", events[events.index("idle") :])
+
+    def test_a_search_that_finds_everything_does_not_wait_for_the_analysis(self):
+        self.set("ANSWER_TIMEOUT", 5)
+        self.ls.server.finishes = False
+        # A new analysis looks for all files before its first search.
+        self.ls.server.work(True)
+        self.assertEqual(self.ask(None, BUILDS, None), SEARCH * 2)
+        # Since 3.14 every search does when Dart has forgotten them.
+        for version in ("3.14.0 (stable)", "4.0.0"):
+            with self.subTest(version=version):
+                self.start_dart(version)
+                events = self.ask(None, GONE, None)
+                events.remove("busy")
+                self.assertEqual(events, SEARCH * 2)
+
+    def test_an_answer_about_one_file_needs_no_second_request(self):
+        self.assertEqual(self.ls.request_definition(*self.PLACE), [])
+        self.assertEqual(self.ls.events, ["definition"])
+
+        self.ls.events.clear()
+        self.ls.server.replies = iter([REFUSED, BUILDS, self.RIGHT])
+        self.assertEqual(self.ls.request_definition(*self.PLACE), self.RIGHT)
+        self.assertEqual(self.ls.events, ["definition", "didChange", "definition"])
+
+    def test_a_question_can_come_before_any_folder_is_loaded(self):
+        ls = self.server()
+        ls.server.replies = iter([REFUSED, None, self.RIGHT])
+        method = "textDocument/documentSymbol"
+        self.assertEqual(ls.server.send_request(method, {}), self.RIGHT)
+        asked = "documentSymbol"
+        self.assertEqual(ls.events, [asked, *OPEN, "didChange", asked])
+
+    def test_an_error_that_has_to_do_with_the_question_is_handed_on(self):
+        self.ls.server.replies = iter([None, LSPError(-32602, "no such line")])
+        with self.assertRaisesRegex(SolidLSPException, "no such line"):
+            self.ls.request_references(*self.PLACE)
+        self.assertEqual(self.ls.events, SEARCH)
+
+    def test_no_answer_in_time_is_an_error(self):
+        self.set("ANSWER_TIMEOUT", 0.05)
+        for replies, loads in [
+            ([None, SILENT], []),
+            # Then Dart has no analysis, perhaps because it failed to build one.
+            (itertools.repeat(REFUSED), REOPEN),
+        ]:
+            with self.subTest(loads=loads):
+                self.ls.server.replies = iter(replies)
+                with self.assertRaisesRegex(
+                    TimeoutError, "/references .*is idle.* says nothing .*Ask again"
+                ):
+                    self.ls.request_references(*self.PLACE)
+                self.assertEqual(self.ls.server._request_timeout, 235)
+                sent = [event for event in self.ask() if isinstance(event, str)]
+                self.assertEqual(sent, [*loads, *SEARCH])
+
+    def test_a_stuck_server_is_stopped_but_not_one_at_work(self):
+        self.set("CONTROL_TIMEOUT", 0.01)
+        # Dart 3.7.1 waits for the search that it forgot, and so does all the rest.
+        lost = [None, BUILDS, SILENT, SILENT]
+        self.ls.server.replies = iter([*lost, SILENT])
+        with self.assertRaisesRegex(TimeoutError, "Ask again"):
+            self.ls.request_references(*self.PLACE)
+        self.assertEqual(self.ls.events, [*SEARCH, "hover", "hover", "stop"])
+
+        self.ls._oma_analysis.notify(True)
+        waits = [*SEARCH, "hover", "didChange"]
+        self.assertEqual(self.ask(*lost, None), [*waits, *SEARCH])
 
 
 if __name__ == "__main__":
