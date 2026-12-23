@@ -325,6 +325,13 @@ class BridgeLifecycleTests(unittest.TestCase):
             (folder / path).parent.mkdir(parents=True, exist_ok=True)
             (folder / path).write_text(text)
 
+    def venv_with(self, folder, package):
+        """An environment as `uv sync` leaves it: the package is a path there."""
+        venv = [sys.executable, "-m", "venv", "--without-pip", str(folder / ".venv")]
+        subprocess.run(venv, check=True)
+        packages = next((folder / ".venv").rglob("site-packages"))
+        (packages / "package.pth").write_text(str(package))
+
     def test_python_finds_uses_across_packages_through_the_venv(self):
         folder = self.folder("python")
         self.write(
@@ -336,18 +343,90 @@ class BridgeLifecycleTests(unittest.TestCase):
                 "def start():\n    return greet()\n",
             },
         )
-        # As `uv sync` does it: the package is a path in the environment.
-        venv = [sys.executable, "-m", "venv", "--without-pip", str(folder / ".venv")]
-        subprocess.run(venv, check=True)
-        packages = next((folder / ".venv").rglob("site-packages"))
-        (packages / "core.pth").write_text(str(folder / "packages/core/src"))
-
+        self.venv_with(folder, folder / "packages/core/src")
         session = self.session(folder)
         uses = session.references("greet", "packages/core/src/core/names.py")
         self.assertIn("start", uses)
         self.assertIn("ty==", names(tree_of(folder)))
         problems = "s.lsp.get_diagnostics_for_file('apps/api/main.py', min_severity=2)"
         self.assertEqual(json.loads(session.repl(problems)), {})
+
+    def in_a_repository(self, folder):
+        """The folder as one of several in a checkout, by its new path."""
+        repository = self.root / "repository"
+        repository.mkdir()
+        folder = folder.rename(repository / folder.name)
+        (folder / ".git").rename(repository / ".git")
+        return folder
+
+    def test_only_places_outside_the_project_are_left_out(self):
+        folder = self.in_a_repository(self.folder("app"))
+        with (folder / ".serena/project.yml").open("a") as settings:
+            settings.write("ls_additional_workspace_folders:\n- ../../configured\n")
+        use = (
+            'import {{ Page }} from "{0}/src/main"\n'
+            "export function from_{1}(page: Page) {{\n  return page.build()\n}}\n"
+        )
+        drawing = "implements Shape {\n  draw() {\n    return 1\n  }\n}\n"
+        self.write(
+            self.root,
+            {
+                "installed/index.ts": 'import { Shape } from "../repository/app/src/main"\n'
+                "export interface Widget {\n  build(): number\n  mount(): number\n}\n"
+                "export function show(widget: Widget) {\n"
+                "  return widget.build() + widget.mount()\n}\n"
+                f"export class Distant {drawing}",
+                "configured/tsconfig.json": '{"include": ["src"]}',
+                "configured/src/index.ts": use.format(
+                    "../../repository/app", "configured"
+                ),
+                "repository/sibling/index.ts": use.format("../app", "sibling"),
+                "repository/app/src/main.ts": 'import { show, Widget } from "../../../installed/index"\n'
+                'import { from_configured } from "../../../configured/src/index"\n'
+                'import { from_sibling } from "../../sibling/index"\n'
+                "export const others = [from_configured, from_sibling, show]\n"
+                "export interface Shape {\n  draw(): number\n}\n"
+                f"export class Near {drawing}"
+                "export class Page implements Widget {\n"
+                "  build() {\n    return 1\n  }\n"
+                "  mount() {\n    return 2\n  }\n}\n"
+                "export function from_app() {\n  return new Page().build()\n}\n",
+            },
+        )
+        session = self.session(folder)
+        uses = session.references("Page/build")
+        for caller in ("from_app", "from_sibling", "from_configured"):
+            self.assertIn(caller, uses)
+        self.assertNotIn("installed", uses)
+        shapes = session.repl("s.lsp.find_implementations('Shape', 'src/main.ts')")
+        self.assertIn("Near", shapes)
+        self.assertNotIn("Distant", shapes)
+        # Nothing is left to answer here, so the agent is told where to look.
+        widget = "s.lsp.find_declaration('src/main.ts', 'implements (Widget)')"
+        self.assertIn("installed", session.repl(widget))
+        # In use, although no file of the project calls it.
+        delete = "s.lsp.safe_delete_symbol('Page/mount', 'src/main.ts')"
+        self.assertIn("installed", session.repl(delete))
+        self.assertIn("mount()", (folder / "src/main.ts").read_text())
+
+    def test_python_declarations_can_be_outside_the_project(self):
+        folder = self.folder("declared")
+        self.write(self.root, {"elsewhere/distant.py": "def wave():\n    return 1\n"})
+        self.write(
+            folder,
+            {
+                "either.py": "try:\n    from distant import wave\n"
+                "except ImportError:\n    def wave():\n        return 2\n\n\n"
+                "def hello():\n    return wave()\n",
+                "only.py": "from distant import wave\n\n\n"
+                "def hello():\n    return wave()\n",
+            },
+        )
+        self.venv_with(folder, self.root / "elsewhere")
+        session = self.session(folder)
+        for path, expected in [("either.py", "return 2"), ("only.py", "distant.py")]:
+            place = f"{path!r}, 'return (wave)', include_body=True"
+            self.assertIn(expected, session.repl(f"s.lsp.find_declaration({place})"))
 
     @unittest.skipIf(os.name == "nt", "stands in for uvx with a shell script")
     def test_pyright_answers_when_ty_cannot_be_had(self):
@@ -476,6 +555,32 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.pub_get(folder / "tool", {"app": "../", "tool": ""})
         every = ["start", "again", "distant"]
         self.ask_dart(session, "after pub get", DART_USES, every)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_for_a_method_that_overrides_an_installed_one(self):
+        folder = self.in_a_repository(self.dart_folder("flutter"))
+        self.write(
+            self.root,
+            {
+                "cache/nested-1.0.0/lib/nested.dart": "abstract class Widget {\n"
+                "  int build();\n}\n"
+                "int run(Widget widget) {\n  return widget.build();\n}\n",
+                "repository/shared/lib/shared.dart": "import 'package:nested/nested.dart';\n"
+                "int share(Widget widget) {\n  return widget.build();\n}\n",
+                "repository/flutter/lib/page.dart": "import 'package:nested/nested.dart';\n"
+                "import 'package:shared/shared.dart';\n"
+                "final others = [run, share];\n"
+                "class Page extends Widget {\n"
+                "  @override\n  int build() {\n    return 1;\n  }\n}\n"
+                "int show() {\n  return Page().build();\n}\n",
+            },
+        )
+        packages = {"nested": "../../cache/nested-1.0.0", "shared": "../shared"}
+        self.pub_get(folder, {"app": "", **packages})
+        session = self.session(folder)
+        question = "s.lsp.find_referencing_symbols('Page/build', 'lib/page.dart')"
+        self.ask_dart(session, "with an installed package", question, ["show", "share"])
+        self.assertNotIn("nested", session.repl(question))
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")

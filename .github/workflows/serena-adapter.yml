@@ -80,9 +80,12 @@ jobs:
           uv tool install -p 3.13 serena-agent@latest
           uv tool dir --bin >> "$GITHUB_PATH"
 
+      # And the one part of the adapter that compares paths: each system does that
+      # in its own way.
       - name: Test the bridge against it
         run: |
           tool="$(uv tool dir)/serena-agent"
           python="$tool/bin/python3"
           [ -x "$python" ] || python="$tool/Scripts/python.exe"
-          OMA_BRIDGE_TESTS=1 "$python" -m unittest -v integrations/serena/test_bridge_lifecycle.py
+          OMA_BRIDGE_TESTS=1 "$python" -m unittest -v integrations/serena/test_outside.py \
+            integrations/serena/test_bridge_lifecycle.py
