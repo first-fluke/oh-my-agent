@@ -409,12 +409,16 @@ def configuration_case(work: Path) -> list[str]:
     return problems
 
 
-# Stands in for the `claude` CLI: notes what it was given and answers with the init event next to it.
-CLI = """import json, os, pathlib, sys
+# Stands in for the `claude` CLI: notes what it was given and answers with the init event next to it. Like the real one, it
+# leaves the output of a command in the folder for temporary files.
+CLI = """import json, os, pathlib, sys, tempfile
 here = pathlib.Path(__file__).parent
 if "--version" in sys.argv:
     sys.exit(print("2.1.353 (Claude Code)"))
-seen = {"environment": dict(os.environ), "argv": sys.argv[1:], "prompt": sys.stdin.read()}
+output = pathlib.Path(tempfile.gettempdir(), "claude", "project", "session", "tasks", "command.output")
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text("what the agent saw", encoding="utf-8")
+seen = {"environment": dict(os.environ), "argv": sys.argv[1:], "prompt": sys.stdin.read(), "temp": tempfile.gettempdir()}
 (here / "seen.json").write_text(json.dumps(seen), encoding="utf-8")
 print((here / "init.json").read_text(encoding="utf-8").replace("\\n", " "))
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1}))
@@ -442,10 +446,13 @@ def claude_driver_case(work: Path) -> list[str]:
     write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     root, seen = work / "w/run/project", work / "cli/seen.json"
     root.mkdir(parents=True)
+    temp = work / "temp"
+    temp.mkdir()
     clean = {**recorded_init("S1"), "memory_paths": {}}
     problems: list[str] = []
     with _environment(STUDY_CLAUDE=str(launcher), CLAUDE_CONFIG_DIR=str(work / "config"), ANTHROPIC_API_KEY="unrelated-key",
-                      STUDY_FIXTURE_TOKEN=SECRET, CLAUDECODE="1", CLAUDE_CODE_ENTRYPOINT="cli"):
+                      STUDY_FIXTURE_TOKEN=SECRET, CLAUDECODE="1", CLAUDE_CODE_ENTRYPOINT="cli",
+                      TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp)):
         driver = load_driver("R1")
 
         def start(init: dict) -> dict:
@@ -465,6 +472,9 @@ def claude_driver_case(work: Path) -> list[str]:
         own = {name: value for name, value in given["environment"].items() if name.upper().startswith(("CLAUDE", "DISABLE", "ANTHROPIC", "STUDY"))}
         _expect(problems, "what the CLI gets besides the allowlist", own, {
             "CLAUDE_CONFIG_DIR": str(work / "config"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DISABLE_AUTOUPDATER": "1"})
+        _expect(problems, "its folder for temporary files, and whether it is still there", (given["temp"], Path(given["temp"]).exists()),
+                (str(work / "out/tmp"), False))
+        _expect(problems, "what a run leaves in the temp folder of the machine", [path.name for path in temp.iterdir()], [])
         for name, init in (("memory path", {**clean, "memory_paths": {"auto": "C:\\config\\projects\\p\\memory\\"}}),
                            ("docx from the skills", {**clean, "skills": [*clean["skills"], "docx"]}),
                            ("version", {**clean, "claude_code_version": "2.1.354"})):

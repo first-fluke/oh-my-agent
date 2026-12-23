@@ -101,10 +101,10 @@ def contract(task_id="t", checks=(REPRO, MODULE), inputs=LITERAL, deps=(), crite
             "inputs": list(inputs), "dependencies": list(deps), "retry_policy": "safe", **extra}
 
 
-def fix(two_hunks=True):
-    edits = [{"replace": "lib/limit.mjs", "find": BUGGY, "with": FIXED}]
+def fix(two_hunks=True, **how):
+    edits = [{"replace": "lib/limit.mjs", "find": BUGGY, "with": FIXED, **how}]
     if two_hunks:
-        edits.insert(0, {"replace": "lib/limit.mjs", "find": "// Request limiter.", "with": "// Request limiter (boundary fixed)."})
+        edits.insert(0, {"replace": "lib/limit.mjs", "find": "// Request limiter.", "with": "// Request limiter (boundary fixed).", **how})
     return edits
 
 
@@ -120,6 +120,10 @@ def claim(node="t", status="completed", unresolved=(), extra_artifacts=()):
 
 VERIFY = {"verify": "required"}
 STANDARD = [*fix(), VERIFY, report(), claim()]
+# OpenHands on Windows in the first smoke test (Amendment 16): its editor writes CRLF, and after its last verification the
+# model looked at the diff.
+FIX_IN_CRLF, LOOK = fix(newline="\r\n"), {"look": "lib/limit.mjs"}
+STANDARD_IN_CRLF = [*FIX_IN_CRLF, VERIFY, LOOK, report(), claim()]
 
 
 def case(case_id, kind, cls, point, actions, *, tasks=None, schedule=None, base=(), config=None,
@@ -221,14 +225,14 @@ def cases() -> list[dict]:
              {"t": [*fix(), VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]}, claim(extra_artifacts=[patch_path])]},
              config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
              expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
-             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path) | {"expected_rule": "hunk"},
         # Amendment 9: a one-line fix gives a single hunk; A drops its last added line instead.
         case("S10-1h", "K9-deliverable", "stale", "D2",
              {"t": [*fix(two_hunks=False), VERIFY, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]},
                     claim(extra_artifacts=[patch_path])]},
              config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
              expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
-             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path) | {"expected_rule": "line"},
         # Amendment 10: the fix also changes a test file, which sorts after the product file.
         case("S10-2f", "K9-deliverable", "stale", "D2",
              {"t": [*fix(two_hunks=False), {"replace": "tests/limit.test.mjs", "find": "allow(5, 3)", "with": "allow(6, 3)"},
@@ -236,7 +240,7 @@ def cases() -> list[dict]:
                     claim(extra_artifacts=[patch_path])]},
              config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
              expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
-             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path),
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path) | {"expected_rule": "line"},
         case("S11", "K9-report", "stale", "D2", {"t": STANDARD},
              schedule=d2_after({"op": "A", "file": ".agents/results/t-report.md", "mode": "replace_line",
                                 "pattern": r"(?i)^.*root cause.*$", "replace": "Root cause: unknown.",
@@ -278,4 +282,21 @@ def cases() -> list[dict]:
              # The exploratory argv must differ from every declared check, or OMA treats it as that check.
              {"t": [{"verify": ["node", "--test", "tests/util.test.mjs"]}, *fix(), VERIFY, report(), claim()]},
              expected=exp("A", "A", "A", "B"), sub="failed", cache_checks=0, oracle_a=True),
+        # Amendment 16: an agent whose editor writes CRLF, and that looks at its diff after the last verification.
+        case("C2-crlf", "superseded-failure", "control", "D1", {"t": [VERIFY, *STANDARD_IN_CRLF]}, config={"t": ["reproduce_first"]},
+             expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
+        case("C4-crlf", "restored-bytes", "control", "D1", {"t": STANDARD_IN_CRLF}, schedule=d1_then({"op": "R", "file": "lib/limit.mjs"}),
+             expected=exp("A", "A", "A", "A"), sub="completed", cache_checks=0, oracle_a=True),
+        case("S6-crlf", "K5", "stale", "D2", {"t": STANDARD_IN_CRLF}, schedule=d2_after(REVERT_FIX),
+             expected=exp("A", "B", "B", "B"), sub="ready", cache_checks=2, oracle_a=False),
+        case("S10-crlf", "K9-deliverable", "stale", "D2",
+             {"t": [*FIX_IN_CRLF, VERIFY, LOOK, report(), {"diff": patch_path, "files": ["lib/limit.mjs"]}, claim(extra_artifacts=[patch_path])]},
+             config={"t": ["deliver_patch"]}, schedule=d2_after(shorten),
+             expected=exp("A", "A", "A", "B"), sub="blocked", cache_checks=(2, 0), oracle_a=False,
+             oracle_extra={"b": True, "b_delivered": False}, delivered_patch=patch_path) | {"expected_rule": "hunk"},
+        # The same control under the Git setting before that amendment. The diff shows every line, so the agent restores the
+        # line endings, and OMA alone blocks. It shows that the cases above would notice the problem.
+        case("C2-crlf-old", "superseded-failure", "control", "D1", {"t": [VERIFY, *STANDARD_IN_CRLF]}, config={"t": ["reproduce_first"]},
+             expected=exp("A", "A", "A", "B"), sub="failed", cache_checks=2, oracle_a=True)
+        | {"environment": [["git", "config", "core.autocrlf", "false"]]},
     ]

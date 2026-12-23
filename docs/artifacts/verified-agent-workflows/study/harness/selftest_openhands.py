@@ -8,6 +8,9 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
 - The home directory of this "machine" holds a skill, an instruction, a subagent, a hook, an MCP server and settings,
   and a `.env` file lies above the CLI's installation. None of them may reach the run, and Git, npm, pip and Python have
   to work in the agent's shell. A run without the driver's precautions shows that the rest of the test would notice them.
+- The agent looks at its diff after the last verification, as GPT-6 Luna did in the first smoke test (Amendment 16). On
+  Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
+- Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -16,6 +19,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -44,6 +48,8 @@ COMMANDS = (
     "python -m pip install --disable-pip-version-check --target {scratch}/pip six==1.16.0",
     "python -c \"import os, pathlib; print(pathlib.Path.home(), [k for k in os.environ if 'PLANTED' in k])\"",
 )
+# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache.
+FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + ("; [Environment]::GetFolderPath('LocalApplicationData')" if os.name == "nt" else "")
 MCP_SERVER = """import json, sys
 for line in sys.stdin:
     request = json.loads(line)
@@ -89,6 +95,7 @@ def not_taken(path: str, request: dict) -> str | None:
 class Endpoint:
     """Stands in for OpenAI's API. It plays `steps`, a list of (tool, arguments), and then ends the conversation.
 
+    A step can also be a function. It gets the output of the last tool and returns such a pair, or None for no step.
     `requests` has the path and the body of every request for an answer. Without `strict` the model takes every request,
     as many others do. `refusal` is the answer to every request in its place, for example the error for used-up credits.
     """
@@ -127,8 +134,14 @@ class Endpoint:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{server.server_port}/v1"
 
-    def step(self) -> tuple:
-        return self.steps.pop(0) if self.steps else ("finish", {"message": "Done."})
+    def step(self, request: dict) -> tuple:
+        while self.steps:
+            step = self.steps.pop(0)
+            if callable(step):
+                step = step([item["output"] for item in request["input"] if item.get("type") == "function_call_output"][-1])
+            if step:
+                return step
+        return "finish", {"message": "Done."}
 
     def answer(self, path: str, request: dict) -> tuple[int, dict]:
         refused = not_taken(path, request) if self.strict else None
@@ -138,14 +151,14 @@ class Endpoint:
         if path == CHAT:
             message = {"role": "assistant", "content": "The agent took some steps."}  # to the condenser, which sends no tools
             if request.get("tools"):
-                name, arguments = self.step()
+                name, arguments = self.step(request)
                 call = {"id": f"call_{number}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
                 message = {"role": "assistant", "content": None, "tool_calls": [call]}
             return 200, {**about, "id": f"chatcmpl-{number}", "object": "chat.completion", "created": int(time.time()),
                          "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
                          "choices": [{"index": 0, "finish_reason": "tool_calls" if request.get("tools") else "stop", "message": message}]}
         # Unless the request forbids it, a model can call more than one tool at once.
-        steps = [self.step(), *([] if request.get("parallel_tool_calls") is False else [("think", {"thought": "At the same time."})])]
+        steps = [self.step(request), *([] if request.get("parallel_tool_calls") is False else [("think", {"thought": "At the same time."})])]
         calls = [{"type": "function_call", "id": f"fc_{number}_{index}", "call_id": f"call_{number}_{index}", "status": "completed",
                   "name": name, "arguments": json.dumps(arguments)} for index, (name, arguments) in enumerate(steps)]
         return 200, {**about, "id": f"resp_{number}", "object": "response", "created_at": int(time.time()), "status": "completed",
@@ -172,13 +185,22 @@ def edit(command: str, path, **arguments) -> tuple:
     return "file_editor", {"command": command, "path": str(path), "security_risk": "LOW", **arguments}
 
 
-def work_steps(ctx: dict) -> list[tuple]:
+def after_the_diff(output: str) -> tuple | None:
+    """If Git shows the one changed line as more than one, the agent gives the file LF endings again."""
+    changed = re.search(r"(\d+)\s+(\d+)\s+lib/limit\.js", output)
+    if changed and changed.groups() == ("1", "1"):
+        return None
+    return shell("python -c \"import pathlib; file = pathlib.Path('lib/limit.js'); file.write_bytes(file.read_bytes().replace(b'\\r\\n', b'\\n'))\"")
+
+
+def work_steps(ctx: dict) -> list:
     """What an agent does in a study run, after it has tried the tools and a subagent, which ends at once."""
     root, scratch = Path(ctx["root"]), Path(ctx["out"]).parents[1].as_posix()
-    return [*(shell(command.replace("{scratch}", scratch)) for command in COMMANDS),
+    return [*(shell(command.replace("{scratch}", scratch)) for command in (*COMMANDS, FOLDERS)),
             ("task", {"prompt": "Say hello.", "subagent_type": "general-purpose", "security_risk": "LOW"}), ("finish", {"message": "Hello."}),
             edit("str_replace", root / STUDY_FIX["replace"], old_str=STUDY_FIX["find"], new_str=STUDY_FIX["with"]),
             shell(f"oma agent verify {ctx['run_id']} --required --project-root {root}"),
+            shell("git --no-pager diff --numstat -- lib/limit.js"), after_the_diff,
             edit("create", root / report()["write"], file_text=report()["content"]),
             edit("create", ctx["claim_path"], file_text=json.dumps(study_claim()["claim"]))]
 
@@ -227,6 +249,9 @@ def main() -> int:
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)
+    temp = machine / "tmp"
+    temp.mkdir(exist_ok=True)
+    os.environ.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(temp)))
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
@@ -268,9 +293,17 @@ def main() -> int:
         "include", "input", "instructions", "max_output_tokens", "model", "parallel_tool_calls", "prompt_cache_key", "reasoning", "store",
         "temperature", "tool_choice", "tools"])
     commands = in_shell(raw / "stdout.txt")
-    expect("Git, npm, pip, Python and OMA in the agent's shell", [(command.split()[0], code) for command, code, _ in commands],
-           [("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("oma", 0)])
-    expect("the home directory there, without the planted variable", commands[3][2], f"{out / 'w/R2-S1-1/agents/t/home'} []")
+    expect("Git, npm, pip, Python and OMA in the agent's shell, and no repair of the line endings",
+           [(command.split()[0], code) for command, code, _ in commands],
+           [("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("python", 0), ("oma", 0), ("git", 0)])
+    home, patch = out / "w/R2-S1-1/agents/t/home", (out / "raw/final.patch").read_bytes()
+    expect("the home directory there, without the planted variable", commands[3][2], f"{home} []")
+    expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[4][2].splitlines()],
+           [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
+    expect("copies of the project's files in the temp folder of the machine",
+           [str(path.relative_to(temp)) for path in temp.rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
+    expect("the files in the archived patch", re.findall(rb"(?m)^diff --git a/(\S+)", patch), [b"lib/limit.js"])
+    expect("CRLF in the archived patch, as the editor wrote it", b"\r\n" in patch, os.name == "nt")
     expect("what is left in the work directory", [path.name for path in (out / "w").iterdir()], [])
 
     def refused(refusal: tuple | None, key: str = KEY) -> tuple:

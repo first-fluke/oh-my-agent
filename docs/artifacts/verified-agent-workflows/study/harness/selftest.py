@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.run_task import EVIDENCE, SEAL_NOT_CHECKED, Harness  # noqa: E402
 from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from harness.selftest_cases import cases  # noqa: E402
+from harness.selftest_files import CASES as FILE_CASES  # noqa: E402
 from harness.selftest_heldout import CASES as HELDOUT_CASES  # noqa: E402
 from harness.selftest_oracle import CASES as ORACLE_CASES, run_cases  # noqa: E402
 from harness.selftest_primitives import primitive_cases  # noqa: E402
@@ -51,6 +52,9 @@ def compare(spec: dict, result: dict) -> list[str]:
     observed = (decisions["hash_cache"]["checks_executed"], decisions["hash_cache_in"]["checks_executed"])
     if observed != (out_checks, in_checks):
         problems.append(f"hash cache reruns (out, in): expected {(out_checks, in_checks)}, observed {observed}")
+    rules = [induction.get("rule") for induction in result["inductions"]]
+    if spec.get("expected_rule") and rules != [spec["expected_rule"]]:
+        problems.append(f"induction: expected the rule {spec['expected_rule']}, observed {rules}")
     for node, agent in result["agents"].items():
         for entry in agent.get("log", []):
             if "Traceback" in entry.get("stderr", ""):
@@ -94,7 +98,7 @@ def main() -> int:
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
     if not args.only:
-        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **STUDY_CASES})]:
+        for row in [*primitive_cases(), *run_cases({**ORACLE_CASES, **HELDOUT_CASES, **SEAL_CASES, **FILE_CASES, **STUDY_CASES})]:
             failed += bool(row["problems"])
             summary.setdefault("primitives", []).append(row)
             print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
