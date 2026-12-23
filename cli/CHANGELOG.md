@@ -1,5 +1,14 @@
 # Changelog
 
+## [28.0.18](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.17...cli-v28.0.18) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** answer when code is also used outside the project ([#1324](https://github.com/first-fluke/oh-my-agent/issues/1324)) ([de04a6d](https://github.com/first-fluke/oh-my-agent/commit/de04a6d795522e26c578e139804d0a9864511074))
+* **serena:** ask Dart again when a checkout makes it start over ([#1326](https://github.com/first-fluke/oh-my-agent/issues/1326)) ([2b85c82](https://github.com/first-fluke/oh-my-agent/commit/2b85c824e166d4a7bfd1b3f92ac72d91b1224143))
+* **serena:** find keyword arguments and quoted names in Python ([#1327](https://github.com/first-fluke/oh-my-agent/issues/1327)) ([62c55d6](https://github.com/first-fluke/oh-my-agent/commit/62c55d621273648be68a55335b4db5355863699d))
+
 ## [28.0.17](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.16...cli-v28.0.17) (2026-12-23)
 
 
