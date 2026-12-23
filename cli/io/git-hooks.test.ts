@@ -11,7 +11,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CO_AUTHORS_ALLOW_FILE,
@@ -51,6 +51,19 @@ function writeConfig(
     join(repo, ".agents", "oma-config.yaml"),
     `language: en\nscm:\n  conventional_commits: true\n${block}`,
   );
+}
+
+/** The pass of a project's first `oma install`; every other pass has no option. */
+const firstInstall = (repo: string) =>
+  ensureCoAuthorGuardHook(repo, { firstInstall: true });
+
+/** `core.hooksPath` as git reads it; undefined while it is unset. */
+function hooksPath(repo: string): string | undefined {
+  const res = spawnSync("git", ["config", "core.hooksPath"], {
+    cwd: repo,
+    encoding: "utf-8",
+  });
+  return res.status === 0 ? res.stdout.trimEnd() : undefined;
 }
 
 /** Commit `file` with `message`; returns git's exit status and stderr. */
@@ -130,7 +143,7 @@ describe("ensureCoAuthorGuardHook", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
 
-    const result = ensureCoAuthorGuardHook(repo);
+    const result = firstInstall(repo);
 
     expect(result.status).toBe("written");
     expect(result.warning).toBeUndefined();
@@ -143,18 +156,13 @@ describe("ensureCoAuthorGuardHook", () => {
       "utf-8",
     );
     expect(allow).toContain("Dev <dev@example.com>");
-
-    const configured = execFileSync("git", ["config", "core.hooksPath"], {
-      cwd: repo,
-      encoding: "utf-8",
-    }).trim();
-    expect(configured).toBe(OMA_HOOKS_DIR);
+    expect(hooksPath(repo)).toBe(OMA_HOOKS_DIR);
   });
 
   it("is idempotent and does not overwrite an edited allowlist", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
 
     const allowPath = join(repo, OMA_HOOKS_DIR, CO_AUTHORS_ALLOW_FILE);
     writeFileSync(allowPath, "Someone <someone@example.com>\n");
@@ -162,6 +170,7 @@ describe("ensureCoAuthorGuardHook", () => {
     const result = ensureCoAuthorGuardHook(repo);
 
     expect(result.status).toBe("unchanged");
+    expect(result.warning).toBeUndefined();
     expect(result.written).toEqual([]);
     expect(readFileSync(allowPath, "utf-8")).toBe(
       "Someone <someone@example.com>\n",
@@ -189,16 +198,24 @@ describe("ensureCoAuthorGuardHook", () => {
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
     execFileSync("git", ["config", "core.hooksPath", ".husky"], { cwd: repo });
 
-    const result = ensureCoAuthorGuardHook(repo);
+    const result = firstInstall(repo);
 
     expect(result.status).toBe("written");
     expect(result.warning).toContain(".husky");
     // The foreign setting is left exactly as the other tool wrote it.
-    const configured = execFileSync("git", ["config", "core.hooksPath"], {
-      cwd: repo,
-      encoding: "utf-8",
-    }).trim();
-    expect(configured).toBe(".husky");
+    expect(hooksPath(repo)).toBe(".husky");
+  });
+
+  // Set to nothing is a value too: git runs no hook files then.
+  it("keeps an empty core.hooksPath", () => {
+    const repo = makeRepo();
+    writeConfig(repo, { enabled: true, email: "bot@example.com" });
+    execFileSync("git", ["config", "core.hooksPath", ""], { cwd: repo });
+
+    const result = firstInstall(repo);
+
+    expect(result.warning).toContain("the guard is not active");
+    expect(hooksPath(repo)).toBe("");
   });
 
   it("points a husky user at the authored hook, not the generated shim", () => {
@@ -222,14 +239,10 @@ describe("ensureCoAuthorGuardHook", () => {
     const legacy = join(repo, ".git", "hooks", "commit-msg");
     writeFileSync(legacy, "#!/bin/sh\nexit 0\n");
 
-    const result = ensureCoAuthorGuardHook(repo);
+    const result = firstInstall(repo);
 
     expect(result.warning).toContain("already exists");
-    const configured = spawnSync("git", ["config", "core.hooksPath"], {
-      cwd: repo,
-      encoding: "utf-8",
-    });
-    expect(configured.status).not.toBe(0);
+    expect(hooksPath(repo)).toBeUndefined();
   });
 
   // core.hooksPath replaces .git/hooks wholesale, so claiming it silently
@@ -243,16 +256,12 @@ describe("ensureCoAuthorGuardHook", () => {
     writeFileSync(preCommit, `#!/bin/sh\ntouch "${marker}"\n`);
     chmodSync(preCommit, 0o755);
 
-    const result = ensureCoAuthorGuardHook(repo);
+    const result = firstInstall(repo);
 
     expect(result.status).toBe("written");
     expect(result.warning).toContain("pre-commit");
     expect(result.warning).toContain("|| exit 1");
-    const configured = spawnSync("git", ["config", "core.hooksPath"], {
-      cwd: repo,
-      encoding: "utf-8",
-    });
-    expect(configured.status).not.toBe(0);
+    expect(hooksPath(repo)).toBeUndefined();
 
     expect(tryCommit(repo, "m.txt", "chore: still hooked").status).toBe(0);
     expect(existsSync(marker)).toBe(true);
@@ -273,17 +282,106 @@ describe("ensureCoAuthorGuardHook", () => {
     chmodSync(script, 0o755);
     symlinkSync(script, join(repo, ".git", "hooks", "pre-commit"));
 
-    const result = ensureCoAuthorGuardHook(repo);
+    const result = firstInstall(repo);
 
     expect(result.warning).toContain("pre-commit");
-    const configured = spawnSync("git", ["config", "core.hooksPath"], {
-      cwd: repo,
-      encoding: "utf-8",
-    });
-    expect(configured.status).not.toBe(0);
+    expect(hooksPath(repo)).toBeUndefined();
 
     expect(tryCommit(repo, "m.txt", "chore: still hooked").status).toBe(0);
     expect(existsSync(marker)).toBe(true);
+  });
+
+  it("sees the hooks of the clone from a linked worktree", () => {
+    const repo = makeRepo();
+    tryCommit(repo, "m.txt", "chore: first");
+    const tree = join(repo, "tree");
+    execFileSync("git", ["worktree", "add", "--quiet", tree], {
+      cwd: repo,
+      stdio: "ignore",
+    });
+    writeConfig(tree, { enabled: true, email: "bot@example.com" });
+    writeFileSync(join(repo, ".git", "hooks", "pre-commit"), "#!/bin/sh\n");
+
+    expect(firstInstall(tree).warning).toContain("(pre-commit)");
+    expect(hooksPath(tree)).toBeUndefined();
+  });
+
+  // Regression: `oma update` set core.hooksPath in a clone whose hooks hk runs.
+  // The manager had installed nothing in .git/hooks yet, and git would have
+  // ignored what it installs there later.
+  it.each([
+    "hk.pkl",
+    ".config/hk.pkl",
+    ".husky/pre-commit",
+    "lefthook.yml",
+    ".lefthook-local.toml",
+    ".config/lefthook.yaml",
+    ".pre-commit-config.yaml",
+  ])("leaves core.hooksPath unset for the hook manager of %s", (config) => {
+    const repo = makeRepo();
+    writeConfig(repo, { enabled: true, email: "bot@example.com" });
+    mkdirSync(dirname(join(repo, config)), { recursive: true });
+    writeFileSync(join(repo, config), "");
+
+    const result = firstInstall(repo);
+
+    expect(result.warning).toContain("manages the hooks of this repository");
+    expect(result.warning).toContain(`sh ${OMA_HOOKS_DIR}/commit-msg`);
+    expect(hooksPath(repo)).toBeUndefined();
+  });
+
+  it("finds the hook manager above a project in a subfolder", () => {
+    const repo = makeRepo();
+    const project = join(repo, "apps", "web");
+    writeConfig(project, { enabled: true, email: "bot@example.com" });
+    writeFileSync(join(repo, "hk.pkl"), "");
+
+    expect(firstInstall(project).warning).toContain("hk.pkl manages");
+    expect(hooksPath(repo)).toBeUndefined();
+  });
+
+  it.each(["hk.pkl", ".husky/commit-msg"])(
+    "says nothing when %s already runs the guard",
+    (config) => {
+      const repo = makeRepo();
+      writeConfig(repo, { enabled: true, email: "bot@example.com" });
+      mkdirSync(dirname(join(repo, config)), { recursive: true });
+      writeFileSync(
+        join(repo, config),
+        `sh ${OMA_HOOKS_DIR}/commit-msg "$1" || exit 1\n`,
+      );
+
+      expect(firstInstall(repo).warning).toBeUndefined();
+      expect(hooksPath(repo)).toBeUndefined();
+    },
+  );
+
+  it("leaves core.hooksPath unset after the first install", () => {
+    const repo = makeRepo();
+    writeConfig(repo, { enabled: true, email: "bot@example.com" });
+    firstInstall(repo);
+    execFileSync("git", ["config", "--unset", "core.hooksPath"], { cwd: repo });
+
+    const result = ensureCoAuthorGuardHook(repo);
+
+    expect(result.warning).toContain(
+      `git config core.hooksPath ${OMA_HOOKS_DIR}`,
+    );
+    expect(hooksPath(repo)).toBeUndefined();
+  });
+
+  // Earlier releases set it in clones whose hooks were installed later.
+  it("names the hooks that core.hooksPath turns off, and changes nothing", () => {
+    const repo = makeRepo();
+    writeConfig(repo, { enabled: true, email: "bot@example.com" });
+    firstInstall(repo);
+    writeFileSync(join(repo, ".git", "hooks", "pre-commit"), "#!/bin/sh\n");
+
+    const result = ensureCoAuthorGuardHook(repo);
+
+    expect(result.warning).toContain("(pre-commit)");
+    expect(result.warning).toContain("git config --unset core.hooksPath");
+    expect(hooksPath(repo)).toBe(OMA_HOOKS_DIR);
   });
 });
 
@@ -291,7 +389,7 @@ describe("the installed hook, enforced by git", () => {
   it("rejects a Co-authored-by address that is not allowed", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
 
     const { status, stderr } = tryCommit(
       repo,
@@ -307,7 +405,7 @@ describe("the installed hook, enforced by git", () => {
   it("accepts the address configured in oma-config.yaml", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
 
     const { status } = tryCommit(
       repo,
@@ -321,7 +419,7 @@ describe("the installed hook, enforced by git", () => {
   it("accepts an address listed in the allowlist", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
     writeFileSync(
       join(repo, OMA_HOOKS_DIR, CO_AUTHORS_ALLOW_FILE),
       "Real Person <real@example.com>\n",
@@ -339,7 +437,7 @@ describe("the installed hook, enforced by git", () => {
   it("rejects only the bad address when several trailers are present", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
 
     const { status, stderr } = tryCommit(
       repo,
@@ -410,7 +508,7 @@ describe("the installed hook, enforced by git", () => {
   it("leaves a commit without any trailer alone", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
 
     const { status } = tryCommit(repo, "e.txt", "chore: no trailer");
 
@@ -434,7 +532,7 @@ describe("user hooks in commit-msg.d", () => {
   it("rejects the commit when a user hook fails, with its output", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
     writeUserHook(
       repo,
       "10-subject",
@@ -452,7 +550,7 @@ describe("user hooks in commit-msg.d", () => {
   it("survives a regenerated managed hook and ignores non-executable files", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
     writeUserHook(repo, "10-deny", "#!/bin/sh\nexit 1\n");
     const inert = join(
       repo,
@@ -481,7 +579,7 @@ describe("user hooks in commit-msg.d", () => {
   it("still runs the co-author guard after the user hooks pass", () => {
     const repo = makeRepo();
     writeConfig(repo, { enabled: true, email: "bot@example.com" });
-    ensureCoAuthorGuardHook(repo);
+    firstInstall(repo);
     writeUserHook(repo, "10-ok", "#!/bin/sh\nexit 0\n");
 
     const { status, stderr } = tryCommit(

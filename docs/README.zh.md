@@ -111,7 +111,7 @@ oma install --preset frontend --yes
 - 在设置缺失时写入 `memory.enableManagedAutoMemory: false`，从而关闭 **Qwen Code 的自动记忆保存**。已经显式设为 `true` 或 `false` 的偏好，以及其他记忆设置，都会保留。
 - 向 `.claude/settings.json` 添加尚未设置的 Claude Code 设置，包括 `skipDangerousModePermissionPrompt: true`、`effortLevel: high`、`cleanupPeriodDays: 180`，以及关闭 auto memory、adaptive thinking、错误报告和内置 git 指令的 env 标志。你已经设置的值会保留。
 - 添加**共同作者 trailer**：Claude Code 的提交署名变为 `Co-Authored-By: First Fluke <our.first.fluke@gmail.com>`，PR 会附上一行 "Generated with oh-my-agent"。设置 `scm.co_author.enabled: false` 可关闭。
-- 在 `.githooks/` 中安装 **commit-msg 守卫**，拒绝不在列表中的 `Co-authored-by` 地址，并在没有其他钩子生效时设置 `git config --local core.hooksPath .githooks`。设置 `scm.co_author.enforce_hook: false` 可退出。
+- 在 `.githooks/` 中安装 **commit-msg 守卫**，拒绝不在列表中的 `Co-authored-by` 地址。只有项目的首次安装才会设置 `git config --local core.hooksPath .githooks`，并且仅在没有其他方式管理钩子时设置。设置 `scm.co_author.enforce_hook: false` 可退出。
 - `oma update` 会在后台更新 `oma` CLI（用 `auto_update_cli: false` 或 `OMA_SKIP_VERSION_CHECK=1` 停止），并运行 `uv tool upgrade serena-agent`（`serena.auto_update: false`）。 如果 CLI 比项目的资源旧，`oma update` 会先更新 CLI 并停止，请再运行一次；若无法更新，则不做任何更改并退出（`--allow-downgrade` 可覆盖）。
 - 当项目资源比 `oma` CLI 更新时，`oma hook` 每个会话告知代理一次：在更新 CLI 之前钩子可能被跳过；除非设置 `auto_update_cli: false`，它会在后台只更新 CLI（最多每六小时一次，结果保存在 `.agents/state/cli-self-update.json`）。钩子从不运行 `oma update`。`OMA_SKIP_VERSION_CHECK=1` 可关闭此检查。
 - Serena 处于默认的 `bridge` 模式时，第一个启动共享 Serena 服务器的 agent 会话会注册一个**清理定时器**，每 5 分钟停止空闲的共享 Serena 服务器（launchd `dev.oma.serena-daemon-gc`、systemd 用户定时器 `oma-serena-daemon-gc.timer` 或 Windows 计划任务 `OMA Serena Daemon GC`）。设置 `serena.mode: stdio` 可跳过共享服务器及其定时器。所有项目共用该定时器，因此只有 `oma uninstall --global` 会移除它。

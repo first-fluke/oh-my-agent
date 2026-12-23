@@ -154,6 +154,7 @@ const miscState = vi.hoisted(() => ({
   getLocalVersion: vi.fn(async () => "8.5.2"),
   saveLocalVersion: vi.fn(async () => {}),
   readVersionInstallMode: vi.fn(() => null),
+  hasInstalledProject: vi.fn(() => false),
   applyCursorRules: vi.fn(() => []),
   mergeRulesIndexForVendor: vi.fn(() => false),
   ensureSerenaProject: vi.fn(() => ({
@@ -206,6 +207,7 @@ vi.mock("../../platform/manifest.js", () => ({
   getLocalVersion: miscState.getLocalVersion,
   saveLocalVersion: miscState.saveLocalVersion,
   readVersionInstallMode: miscState.readVersionInstallMode,
+  hasInstalledProject: miscState.hasInstalledProject,
 }));
 vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,
@@ -675,6 +677,26 @@ describe("install --global: _install.json schema and meta", () => {
     ).filter((args) => args.length === 3);
     expect(modeStampCalls).toEqual([[tmpDir, expect.any(String), "project"]]);
   });
+
+  // link() may set core.hooksPath only then. The files that make a project an
+  // installed one are written during the install, so the check has to run first.
+  it.each([
+    { installed: false, firstInstall: true },
+    { installed: true, firstInstall: false },
+  ])(
+    "links with firstInstall $firstInstall when installed is $installed",
+    async ({ installed, firstInstall }) => {
+      miscState.hasInstalledProject.mockImplementationOnce(
+        () => installed || fsState.writeFileSync.mock.calls.length > 0,
+      );
+
+      await install({ yes: true });
+
+      expect(link).toHaveBeenCalledWith(
+        expect.objectContaining({ firstInstall }),
+      );
+    },
+  );
 
   it.todo(
     "never writes .claude.json (FORBIDDEN_VENDOR_FILES) — link() is fully mocked so no real file writes occur",

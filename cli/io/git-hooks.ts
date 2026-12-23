@@ -167,9 +167,10 @@ export interface CoAuthorGuardResult {
   /** Why the pass did nothing — set for `skipped`. */
   reason?: string;
   /**
-   * Set when the hook was installed but cannot run, because another tool owns
-   * `core.hooksPath` or a legacy `.git/hooks/commit-msg` is in the way. The
-   * caller surfaces this; oma does not edit another tool's hooks.
+   * What the user has to do, because oma does not edit another tool's hooks or
+   * a `core.hooksPath` it finds: the guard is installed but git does not run it,
+   * or git runs it in place of the hooks in `.git/hooks`. The caller surfaces
+   * this.
    */
   warning?: string;
   /** Absolute paths written this pass. */
@@ -212,8 +213,8 @@ function gitConfig(repoRoot: string, key: string): string | undefined {
  * git so a linked worktree or submodule (where `.git` is a file) is handled.
  */
 function defaultHooksDir(repoRoot: string): string {
-  const dir = tryGit(repoRoot, ["rev-parse", "--git-path", "hooks"]);
-  return resolve(repoRoot, dir || join(".git", "hooks"));
+  const dir = tryGit(repoRoot, ["rev-parse", "--git-common-dir"]);
+  return resolve(repoRoot, dir || ".git", "hooks");
 }
 
 /**
@@ -230,6 +231,39 @@ function activeDefaultHooks(hooksDir: string): string[] {
     .sort();
 }
 
+/** What names a hook manager, even in a clone where it has not run yet. */
+const HOOK_MANAGER_CONFIGS = [
+  ".husky",
+  ".pre-commit-config.yaml",
+  "hk.pkl",
+  "hk.local.pkl",
+  ...["yml", "yaml", "toml", "json", "jsonc"].flatMap((format) => [
+    `lefthook.${format}`,
+    `.lefthook.${format}`,
+    `lefthook-local.${format}`,
+    `.lefthook-local.${format}`,
+  ]),
+].flatMap((name) => [name, `.config/${name}`]);
+
+/**
+ * The hook manager of the repository, and whether its commit-msg hook runs the
+ * guard. Its config is at the top of the repository, which can be above an oma
+ * project.
+ */
+function findHookManager(
+  repoRoot: string,
+): { config: string; runsGuard: boolean } | undefined {
+  const up = tryGit(repoRoot, ["rev-parse", "--show-cdup"]) || ".";
+  const top = resolve(repoRoot, up);
+  const config = HOOK_MANAGER_CONFIGS.find((name) =>
+    existsSync(join(top, name)),
+  );
+  if (!config) return undefined;
+  const file = join(top, config, config.endsWith(".husky") ? "commit-msg" : "");
+  const text = existsSync(file) ? readFileSync(file, "utf-8") : "";
+  return { config, runsGuard: text.includes(`${OMA_HOOKS_DIR}/commit-msg`) };
+}
+
 function setGitConfig(repoRoot: string, key: string, value: string): boolean {
   return tryGit(repoRoot, ["config", "--local", key, value]) !== null;
 }
@@ -241,7 +275,10 @@ function setGitConfig(repoRoot: string, key: string, value: string): boolean {
  * Called from `link()` in project mode. A global install has no repository to
  * attach hooks to, so the caller gates on install mode.
  */
-export function ensureCoAuthorGuardHook(repoRoot: string): CoAuthorGuardResult {
+export function ensureCoAuthorGuardHook(
+  repoRoot: string,
+  options: { firstInstall?: boolean } = {},
+): CoAuthorGuardResult {
   const written: string[] = [];
 
   if (!isGitRepo(repoRoot)) {
@@ -292,17 +329,25 @@ export function ensureCoAuthorGuardHook(repoRoot: string): CoAuthorGuardResult {
     changed = true;
   }
 
-  // core.hooksPath: claim it only when free. Another tool owning it (husky,
-  // lefthook) is a configuration oma must not silently take over, and setting
-  // it disables every hook in .git/hooks — a legacy commit-msg, but also
-  // pre-commit framework's pre-commit or git-lfs's pre-push.
+  // core.hooksPath belongs to the clone and all its worktrees, and setting it
+  // disables every hook in .git/hooks — a legacy commit-msg, but also
+  // pre-commit framework's pre-commit or git-lfs's pre-push. So only the first
+  // install of a project sets it, and only while it is unset and nothing else
+  // manages the hooks. Unset in a project that is already installed, it can be
+  // somebody's choice. A value always is, even an empty one.
   let warning: string | undefined;
-  const configured = gitConfig(repoRoot, "core.hooksPath");
-  if (configured === undefined) {
-    const legacyDir = defaultHooksDir(repoRoot);
-    const legacyHooks = activeDefaultHooks(legacyDir);
+  const legacyDir = defaultHooksDir(repoRoot);
+  const legacyHooks = activeDefaultHooks(legacyDir);
+  const configured = tryGit(repoRoot, ["config", "core.hooksPath"]);
+  if (configured === null) {
     const legacy = join(legacyDir, "commit-msg");
-    if (legacyHooks.includes("commit-msg")) {
+    const manager = findHookManager(repoRoot);
+    if (manager) {
+      if (!manager.runsGuard)
+        warning =
+          `${manager.config} manages the hooks of this repository; core.hooksPath left unset so they keep running. ` +
+          `Run \`sh ${OMA_HOOKS_DIR}/commit-msg <message file>\` in its commit-msg hook, and reject the commit when that fails, to enable the co-author guard.`;
+    } else if (legacyHooks.includes("commit-msg")) {
       warning =
         `${legacy} already exists; core.hooksPath left unset so it keeps running. ` +
         `Add \`sh ${OMA_HOOKS_DIR}/commit-msg "$1" || exit 1\` to it to enable the co-author guard.`;
@@ -310,10 +355,23 @@ export function ensureCoAuthorGuardHook(repoRoot: string): CoAuthorGuardResult {
       warning =
         `${legacyDir} has active hooks (${legacyHooks.join(", ")}); core.hooksPath left unset so they keep running. ` +
         `Create ${legacy} containing \`sh ${OMA_HOOKS_DIR}/commit-msg "$1" || exit 1\` to enable the co-author guard.`;
+    } else if (!options.firstInstall) {
+      warning =
+        "core.hooksPath is unset, and only the first install of a project sets it, so the guard is not active. " +
+        `Run \`git config core.hooksPath ${OMA_HOOKS_DIR}\` to enable it in this clone, or set scm.co_author.enforce_hook: false to do without it.`;
     } else if (!setGitConfig(repoRoot, "core.hooksPath", OMA_HOOKS_DIR)) {
       warning = `Could not set core.hooksPath to ${OMA_HOOKS_DIR}.`;
     }
-  } else if (resolve(repoRoot, configured) !== hooksDir) {
+  } else if (configured === "") {
+    warning =
+      "core.hooksPath is set to nothing, so git runs no hook files and the guard is not active.";
+  } else if (resolve(repoRoot, configured) === hooksDir) {
+    // Earlier releases also set it in clones whose hooks were installed later.
+    if (legacyHooks.length > 0)
+      warning =
+        `core.hooksPath is ${configured}, so git ignores the hooks in ${legacyDir} (${legacyHooks.join(", ")}). ` +
+        "Run `git config --unset core.hooksPath` to use them again.";
+  } else {
     // husky points core.hooksPath at `.husky/_`, a directory of generated shims
     // that it rewrites on install. The hook a user edits lives one level up, so
     // naming the shim here would send them to a file their next `husky` run

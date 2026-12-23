@@ -34,6 +34,7 @@ import {
 } from "../../platform/install-presets.js";
 import {
   getLocalVersion,
+  hasInstalledProject,
   readVersionInstallMode,
   saveLocalVersion,
 } from "../../platform/manifest.js";
@@ -135,6 +136,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
 
   // Task 26 — context-bound installRoot (replaces process.cwd())
   const installRoot = getInstallRoot();
+  // Asked before anything is written.
+  const firstInstall = !hasInstalledProject(installRoot);
   const pendingMigration: string[] = [];
 
   if (getInstallMode() === "global") {
@@ -410,6 +413,7 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           quiet: true,
           telemetry: isTelemetryEnabled(installRoot),
           refreshSymlinks: false,
+          firstInstall,
         });
         spinner.stop("Vendor adaptations installed!");
 

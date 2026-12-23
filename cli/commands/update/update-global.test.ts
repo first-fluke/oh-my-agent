@@ -1442,6 +1442,16 @@ describe("update --global: _install.json lifecycle", () => {
     },
   );
 
+  // core.hooksPath belongs to the clone, and only a first install may set it.
+  it("does not link as a first install", async () => {
+    await update({ global: true, ci: true });
+
+    expect(linkState.link).toHaveBeenCalled();
+    expect(linkState.link).not.toHaveBeenCalledWith(
+      expect.objectContaining({ firstInstall: true }),
+    );
+  });
+
   it("does not redownload for a state-only migration warning", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
     migrationsState.runMigrations.mockReturnValue([
