@@ -78,6 +78,10 @@ def isolated_environment(root):
     return env
 
 
+class CallFailed(Exception):
+    """The host got an error instead of a result."""
+
+
 class Session:
     """One MCP host connected through its own bridge process."""
 
@@ -110,6 +114,8 @@ class Session:
         while True:
             reply = self.replies.get(timeout=150)
             if reply.get("id") == self.last_id:
+                if "error" in reply:
+                    raise CallFailed(reply["error"]["message"])
                 return reply["result"]
 
     def connect(self):
@@ -287,7 +293,7 @@ class BridgeLifecycleTests(unittest.TestCase):
             try:
                 self.assertIn("shared", second.references("only_two"))
                 break
-            except KeyError:  # the call that noticed the loss gets an error
+            except CallFailed:  # the call that noticed the loss gets an error
                 self.assertLess(time.monotonic(), deadline)
 
     def test_idle_servers_stop_and_come_back_with_the_next_call(self):
@@ -318,6 +324,66 @@ class BridgeLifecycleTests(unittest.TestCase):
         session.kill()
         self.assert_ends(starting, 60)
         self.assertEqual(serena_of(folder), [])
+
+    def test_a_deleted_worktree_ends_its_serena_although_the_session_is_open(self):
+        folder = self.folder("deleted")
+        session = self.session(folder)
+        self.assertIn("shared", session.references("only_deleted"))
+        belongings = tree_of(folder)
+        # Windows keeps what a process uses, but not the project's .git.
+        shutil.rmtree(folder, ignore_errors=True)
+        self.assertFalse((folder / ".git").exists())
+        self.assert_ends(belongings, 90)
+        self.assertIsNone(session.process.poll())
+        # The session gets an answer that says why, and starts no other Serena.
+        # A call in the moment before the bridge notices the end only fails.
+        deadline = time.monotonic() + 60
+        while True:
+            with self.assertRaises(CallFailed) as failed:
+                session.repl("1")
+            if "was deleted or moved" in str(failed.exception):
+                break
+            self.assertLess(time.monotonic(), deadline, failed.exception)
+        self.assertEqual(serena_of(folder), [])
+
+    def test_the_cleanup_ends_a_language_server_that_hangs_after_its_serena(self):
+        folder = self.folder("hung")
+        session = self.session(folder)
+        self.assertIn("shared", session.references("only_hung"))
+        tree = tree_of(folder)
+        serena = [process for process in tree if is_serena(process)]
+        servers = [
+            process
+            for process in tree
+            if "typescript" in names([process]) and process not in serena
+        ]
+        self.assertTrue(servers)
+        wanted = {process.pid for process in servers}
+
+        def recorded():
+            for path in self.root.rglob("serena-daemon-*.servers.json"):
+                try:
+                    marks = json.loads(path.read_text("utf-8"))["servers"]
+                except OSError:  # being replaced
+                    continue
+                if wanted <= {mark["pid"] for mark in marks}:
+                    return True
+            return False
+
+        self.wait_for(recorded)
+        # A stopped process does not notice that its input closed.
+        for process in servers:
+            process.suspend()
+        kill_all(serena)
+        self.assert_ends(serena, 30)
+        subprocess.run(
+            ["bun", str(CLI), "serena", "daemon", "gc"],
+            cwd=self.root,
+            env=self.env,
+            check=True,
+            timeout=60,
+        )
+        self.assert_ends(servers, 30)
 
     def wait_for(self, find, seconds=60):
         deadline = time.monotonic() + seconds

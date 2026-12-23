@@ -13,6 +13,7 @@ let root: string;
 beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "oma-lifecycle-"));
   mkdirSync(join(root, ".agents"));
+  mkdirSync(join(root, ".git"));
   _setOmaStateDirForTests(join(root, "state"));
 });
 afterEach(() => {
@@ -26,12 +27,13 @@ function lifecycle(config: string): unknown {
   return JSON.parse(env.OMA_SERENA_DAEMON ?? "");
 }
 
-it("names the daemon's clients and the default idle limits", () => {
+it("names the daemon's clients, its project and the default idle limits", () => {
   expect(lifecycle("language: en\n")).toEqual({
     registry: daemonRegistryPath(),
     key: daemonKey(root, "oma", "repl"),
     port: 12345,
     client: process.pid,
+    projectPaths: [root, join(root, ".git")],
     idleSeconds: 900,
     languageServerIdleSeconds: 300,
   });

@@ -14,6 +14,10 @@ import {
 } from "../../io/serena-daemon/failure.js";
 import { serenaHandshakeCache } from "../../io/serena-daemon/handshake-cache.js";
 import {
+  missingProjectPath,
+  projectPaths,
+} from "../../io/serena-daemon/project-paths.js";
+import {
   daemonKey,
   detachClient,
   ensureSerenaDaemon,
@@ -101,6 +105,7 @@ export async function bridge(opts: BridgeOptions = {}) {
   }
   const agentInterface = context === OMA_SERENA_CONTEXT ? "repl" : undefined;
   const key = daemonKey(root, context, agentInterface);
+  const paths = projectPaths(root);
   const prepare = () =>
     agentInterface ? prepareSerenaRuntime(root) : undefined;
 
@@ -184,6 +189,12 @@ export async function bridge(opts: BridgeOptions = {}) {
   // Serena starts here on the first call that needs it, and again after it
   // stopped: idle, crashed, or killed under memory pressure.
   const recoverTarget = async () => {
+    const missing = missingProjectPath(paths);
+    if (missing)
+      throw new Error(
+        `the project folder ${root} was deleted or moved (${missing} no longer exists), so its Serena was stopped. ` +
+          "Start a session in an existing folder; if this one comes back, the next call starts Serena again",
+      );
     // Hours may have passed: an upgrade or a project setting can have changed.
     runtime = prepare();
     const url = await acquire();

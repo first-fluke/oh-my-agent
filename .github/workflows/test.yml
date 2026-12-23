@@ -129,8 +129,9 @@ jobs:
       #     hardlink/copy fallback ownership ledger (fixtures seed hardlinks,
       #     so they cover the fallback even on a symlink-capable runner)
       #   - Serena bridge daemon discovery (Win32_Process scan of the
-      #     serena.exe -> python chain), taskkill-based tree stop, and registry
-      #     replacement retry when another process holds the file open
+      #     serena.exe -> python chain), taskkill-based tree stop, registry
+      #     replacement retry when another process holds the file open, and the
+      #     Win32_Process lookup of language servers that outlived their daemon
       #   - npm self-update prefix detection (global Windows command shims)
       #   - scm-guard merge invariants through real git + Git Bash: a timed-out
       #     invariant's orphaned usr\bin\bash.exe tree is stopped, and the
@@ -153,7 +154,8 @@ jobs:
           doctor/profile.test agentmemory-isolation.test
           platform/workflow-symlinks.test platform/zcode-workflow-commands.test
           platform/workflow-dependencies.test io/serena-daemon.test
-          io/serena-daemon/registry-write.test io/self-update.test
+          io/serena-daemon/registry-write.test
+          io/serena-daemon/leftover-servers.test io/self-update.test
           io/backup.test utils/safe-write.test io/owned-process.test
           schedule/persistence.test schedule/adapters/native.test
           utils/persistent-path.test

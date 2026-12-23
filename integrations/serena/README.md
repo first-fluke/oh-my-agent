@@ -106,9 +106,20 @@ until Serena ends. `oma_lifecycle.py` changes that without a second process:
   last client process is gone, however that process ended, and after
   `serena.idle_minutes` without a tool call. A Serena started another way never
   ends itself.
+- The daemon also ends when its project folder or that folder's `.git` is gone,
+  with open sessions too. Every look within 30 seconds, one each 5 seconds, has
+  to miss it; a path that exists but cannot be read is not missing. The next
+  call of an open session gets an error that names the folder.
+- The daemon writes the process id, start time and executable name of its
+  language servers and the processes below them to
+  `serena-daemon-<pid>.servers.json` next to the registry. It reads the process
+  table when a server starts or stops and every 30 seconds while one runs, about
+  10 ms per server with 800 processes, and never while none runs.
 
 The scheduled `oma serena daemon gc` stays as the fallback for a daemon that
-hangs or runs without this part.
+hangs or runs without this part. It also ends the recorded language servers of a
+daemon that is gone: one that hangs does not notice that its input was closed. A
+process is ended only when its id, start time and name all match the record.
 
 ## Project SDK
 

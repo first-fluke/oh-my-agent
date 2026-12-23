@@ -2,10 +2,16 @@
 
 import importlib.util
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
+
+import psutil
 
 from serena.ls_manager import LanguageServerManager
 from solidlsp import SolidLanguageServer
@@ -58,6 +64,7 @@ class FakeServer(SolidLanguageServer):
         self.repository_root_path = "/project"
         self.server_started = False
         self.starts = 0
+        self.saved = 0
 
     def _create_base_initialize_params(self):
         return {}
@@ -71,7 +78,7 @@ class FakeServer(SolidLanguageServer):
         return not relative_path.endswith(self.SUFFIX[self.ls_id])
 
     def save_cache(self):
-        pass
+        self.saved += 1
 
 
 class ServerWithCompanion(FakeServer):
@@ -295,6 +302,141 @@ class DaemonTests(Case):
         self.daemon["idleSeconds"] = 0
         self.register([1])
         self.assertEqual(self.after(1_000_000), [])
+
+    def project(self):
+        """A worktree the daemon watches, and a session that stays open."""
+        root = Path(self.temp.name, "worktree")
+        git = root / ".git"
+        git.mkdir(parents=True)
+        self.daemon["projectPaths"] = [str(root), str(git)]
+        self.register([1])
+        return git
+
+    def looks(self, count):
+        for _ in range(count):
+            self.after(adapter.TICK_SECONDS)
+        return self.stopped
+
+    def test_it_ends_after_its_project_was_deleted_although_a_session_is_open(self):
+        git = self.project()
+        manager = self.manager()
+        server = manager.get_language_server("src/main.ts")
+        self.assertEqual(self.looks(3), [])
+        # The folder can stay: on Windows while a process works in it.
+        git.rmdir()
+        # One look finds it, and those of 30 more seconds confirm it.
+        self.assertEqual(self.looks(6), [])
+        self.assertEqual(self.looks(1), [0])
+        self.assertEqual(self.running(manager), [])
+        # A saved cache would create the folder again.
+        self.assertEqual(server.saved, 0)
+
+    def test_a_project_that_comes_back_keeps_it(self):
+        git = self.project()
+        moved = git.parent.with_name("moved")
+        for _ in range(3):
+            git.parent.rename(moved)
+            self.assertEqual(self.looks(6), [])
+            moved.rename(git.parent)
+            self.assertEqual(self.looks(1), [])
+
+    def test_a_long_sleep_does_not_confirm_that_the_project_is_gone(self):
+        self.project().rmdir()
+        self.daemon["idleSeconds"] = 0
+        self.looks(1)
+        self.assertEqual(self.after(10_000), [])
+
+    def test_a_project_out_of_reach_is_not_a_deleted_one(self):
+        self.project()
+        for error in (PermissionError(13, "denied"), OSError(5, "I/O error")):
+            with mock.patch.object(adapter.os, "stat", side_effect=error):
+                self.assertEqual(self.looks(20), [])
+
+    def test_a_running_call_in_a_deleted_project_gets_time_to_finish(self):
+        self.project().rmdir()
+        self.executor.running = [SimpleNamespace(logged=True)]
+        self.assertEqual(self.looks(18), [])
+        self.assertEqual(self.looks(1), [0])
+
+    def process(self):
+        """A process that ends when its input closes, as a language server does."""
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import sys; sys.stdin.read()"],
+            stdin=subprocess.PIPE,
+        )
+
+        def end():
+            process.kill()
+            process.stdin.close()
+            process.wait()
+
+        self.addCleanup(end)
+        return process, end
+
+    def recorded(self):
+        path = self.registry.with_name(f"serena-daemon-{os.getpid()}.servers.json")
+        return json.loads(path.read_text("utf-8")) if path.exists() else None
+
+    def recorded_pids(self):
+        return {server["pid"] for server in self.recorded()["servers"]}
+
+    def test_it_records_what_identifies_the_processes_of_its_language_servers(self):
+        self.register([1])
+        manager = self.manager()
+        self.looks(1)
+        self.assertIsNone(self.recorded())
+
+        server = manager.get_language_server("src/main.ts")
+        process, end = self.process()
+        server.server._process = SimpleNamespace(_popen=process)
+        self.looks(1)
+        record = self.recorded()
+        self.assertEqual(record["port"], 12345)
+        self.assertEqual(record["daemon"]["pid"], os.getpid())
+        self.assertIn(process.pid, self.recorded_pids())
+        started = psutil.Process(process.pid).create_time()
+        for mark in record["servers"]:
+            self.assertTrue(mark["name"])
+            self.assertGreaterEqual(mark["started"], started)
+
+        # Stopped, but it did not end: it stays on the list until it does.
+        server.server.running = False
+        self.looks(1)
+        self.assertIn(process.pid, self.recorded_pids())
+        end()
+        self.looks(6)
+        self.assertEqual(self.recorded_pids(), set())
+
+    def test_it_reads_the_process_table_only_when_that_can_change_something(self):
+        self.register([1])
+        manager = self.manager()
+        with mock.patch.object(
+            psutil.Process,
+            "children",
+            autospec=True,
+            side_effect=psutil.Process.children,
+        ) as process_table:
+            self.looks(20)
+            self.assertEqual(process_table.call_count, 0)
+            server = manager.get_language_server("src/main.ts")
+            server.server._process = SimpleNamespace(_popen=self.process()[0])
+            self.looks(6)
+            self.assertEqual(process_table.call_count, 1)
+            self.looks(1)
+            self.assertEqual(process_table.call_count, 2)
+
+    def test_a_record_that_cannot_be_written_is_written_later(self):
+        self.register([1])
+        server = self.manager().get_language_server("src/main.ts")
+        server.server._process = SimpleNamespace(_popen=self.process()[0])
+        with (
+            mock.patch.object(adapter.Path, "replace", side_effect=PermissionError),
+            self.assertRaises(PermissionError),
+        ):
+            self.looks(1)
+        self.assertIsNone(self.recorded())
+        self.looks(1)
+        self.assertTrue(self.recorded_pids())
 
 
 if __name__ == "__main__":
