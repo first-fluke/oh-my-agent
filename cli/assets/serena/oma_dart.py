@@ -13,8 +13,8 @@ import subprocess
 import threading
 import time
 from contextvars import ContextVar
-from pathlib import Path
-from urllib.parse import unquote, urlparse
+from pathlib import Path, PureWindowsPath
+from urllib.parse import unquote, urlsplit
 
 from serena.tools.tools_base import Tool, ToolMarkerSymbolicRead
 from solidlsp.language_servers.dart_language_server import DartLanguageServer
@@ -28,7 +28,6 @@ REQUIRED_MEMBERS = (
     "_observe_server_notification",
     "request_text_document_diagnostics",
     "_validate_text_document_diagnostics_request",
-    "_get_cached_published_diagnostics",
     "_filter_diagnostics",
     "_get_process_launch_info",
     "open_file",
@@ -74,6 +73,66 @@ def snapshot(root):
         result[".dart_tool/package_config.json"] = hashlib.sha256(
             package_config.read_bytes()
         ).hexdigest()
+    return result
+
+
+def mise_which(tool, root):
+    # mise writes UTF-8, which is not the default encoding on Windows.
+    return subprocess.check_output(
+        ["mise", "which", tool], cwd=root,
+        encoding="utf-8", stderr=subprocess.PIPE, timeout=5,
+    ).strip()
+
+
+def mise_dart(root, which=mise_which, windows=os.name == "nt"):
+    """The project's SDK binary; mirrors resolveDartExecutable in the CLI.
+
+    Flutter's own bin/dart is a script, which Windows cannot start.
+    """
+    name = "dart.exe" if windows else "dart"
+    try:
+        sdk = Path(which("flutter", root)).parent / "cache/dart-sdk/bin" / name
+        if sdk.is_file():
+            return str(sdk)
+    except (subprocess.SubprocessError, FileNotFoundError):
+        pass
+    dart = which("dart", root)
+    if windows and not dart.lower().endswith(".exe"):
+        raise ValueError(f"Not the Dart SDK's dart.exe: {dart}")
+    return dart
+
+
+def uri_to_path(uri, path_type=type(Path())):
+    """The absolute path of a file URI; raises rather than guess another one."""
+    parts = urlsplit(uri)
+    path = unquote(parts.path)
+    if issubclass(path_type, PureWindowsPath):
+        # file:///C:/x has the path /C:/x; file://server/share/x is a UNC path.
+        path = f"//{parts.netloc}{path}" if parts.netloc else path.removeprefix("/")
+    result = path_type(path)
+    if parts.scheme != "file" or not result.is_absolute():
+        raise ValueError(f"Dart reported diagnostics for an unknown location: {uri}")
+    return result
+
+
+def package_diagnostics(published, package, repository):
+    """Diagnostics inside the package, by path relative to the repository.
+
+    Other packages are out of scope, and Dart clears a deleted file only after
+    the analysis. Any other entry that names no file is an error: dropping it
+    would report a package with problems as clean.
+    """
+    result = {}
+    for uri, entries in published.items():
+        if not entries:
+            continue
+        path = uri_to_path(uri)
+        if not path.is_relative_to(repository):
+            path = path.resolve()  # the same file by another name, or outside
+            if not path.is_relative_to(repository) and not path.is_file():
+                raise ValueError(f"Dart reported diagnostics for no known file: {uri}")
+        if path.is_relative_to(package) and path.is_file():
+            result[str(path.relative_to(repository))] = entries.copy()
     return result
 
 
@@ -150,19 +209,7 @@ def install_dart_adapter():
         if not executable:
             return original_setup(settings)
         if executable == "mise":
-            try:
-                flutter = subprocess.check_output(
-                    ["mise", "which", "flutter"], cwd=_sdk_root.get(),
-                    text=True, stderr=subprocess.PIPE, timeout=5,
-                ).strip()
-                executable = str(Path(flutter).parent / "cache/dart-sdk/bin/dart")
-                if not Path(executable).is_file():
-                    raise FileNotFoundError(executable)
-            except (subprocess.SubprocessError, FileNotFoundError):
-                executable = subprocess.check_output(
-                    ["mise", "which", "dart"], cwd=_sdk_root.get(),
-                    text=True, timeout=5,
-                ).strip()
+            executable = mise_dart(_sdk_root.get())
         path = Path(executable).expanduser().resolve(strict=True)
         if not path.is_file() or not os.access(path, os.X_OK):
             raise ValueError(f"Not an executable Dart SDK: {path}")
@@ -195,7 +242,16 @@ def file_diagnostics(
     )
     with self.open_file(relative_file_path):
         refresh(self, 60)
-        diagnostics = self._get_cached_published_diagnostics(uri) or []
+        # Compared as paths: Dart leaves characters such as ( and + unescaped in
+        # a URI, Python escapes them.
+        path = uri_to_path(uri)
+        with self._published_diagnostics_condition:
+            diagnostics = [
+                entry
+                for published, entries in self._published_diagnostics.items()
+                if uri_to_path(published) == path
+                for entry in entries
+            ]
     return self._filter_diagnostics(diagnostics, start_line, end_line, min_severity)
 
 
@@ -233,12 +289,10 @@ def collect(ls, package, repository, timeout):
             # Dart 3.13.4 does not yet implement workspace/analysis/complete.
             # Do not mistake an old idle event for completion of this refresh.
             refresh(ls, timeout)
-            diagnostics = {}
             with ls._published_diagnostics_condition:
-                for uri, entries in ls._published_diagnostics.items():
-                    path = Path(unquote(urlparse(uri).path))
-                    if path.is_relative_to(package) and path.is_file() and entries:
-                        diagnostics[str(path.relative_to(repository))] = entries.copy()
+                diagnostics = package_diagnostics(
+                    ls._published_diagnostics, package, repository
+                )
     finally:
         ls.server._request_timeout = old_timeout
     if before != snapshot(package):

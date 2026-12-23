@@ -143,7 +143,8 @@ has an overall deadline, and OMA terminates it if it fails to exit after that
 budget. Missing tools, timeouts, and unsupported methods fail closed.
 
 The tool requests reanalysis, waits for a **new analysis start and completion
-pair**, and collects package diagnostics including unchanged consumers. Dart
+pair**, and collects package diagnostics including unchanged consumers. A
+diagnostic at a location that names no known file fails the check. Dart
 3.13.4 does not support `dart/workspace/analysis/complete`; its official
 [reanalyze test](https://github.com/dart-lang/sdk/blob/3.13.4/pkg/analysis_server/test/lsp/reanalyze_test.dart)
 uses the start/end notification sequence.

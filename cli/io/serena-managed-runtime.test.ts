@@ -19,6 +19,7 @@ import {
 import { ensureSerenaAdapter } from "./serena-adapter.js";
 import {
   prepareSerenaRuntime,
+  resolveDartExecutable,
   serenaRuntimeRevision,
 } from "./serena-managed-runtime.js";
 
@@ -51,7 +52,11 @@ const ready = {
 };
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "oma-runtime-")));
-  sdk = join(root, "flutter/bin/cache/dart-sdk/bin/dart");
+  sdk = join(
+    root,
+    "flutter/bin/cache/dart-sdk/bin",
+    process.platform === "win32" ? "dart.exe" : "dart",
+  );
   mkdirSync(join(root, ".serena"));
   mkdirSync(join(root, "flutter/bin/cache/dart-sdk/bin"), { recursive: true });
   writeFileSync(sdk, "installed SDK");
@@ -246,4 +251,39 @@ it("allows discovery without a project SDK but rejects package checks", () => {
   expect(readFileSync(join(root, ".serena/project.yml"), "utf8")).not.toContain(
     "dart_executable",
   );
+});
+
+it("resolves the SDK binary, which is dart.exe on Windows", () => {
+  const flutter = join(root, "other/bin");
+  const bin = join(flutter, "cache/dart-sdk/bin");
+  mkdirSync(bin, { recursive: true });
+  // Flutter's own launcher script, which Windows cannot start.
+  writeFileSync(join(flutter, "dart"), "#!/bin/sh\n");
+  vi.mocked(execFileSync).mockImplementation((_command, args) =>
+    join(flutter, String(args?.[1])),
+  );
+
+  // No SDK downloaded yet.
+  expect(() => resolveDartExecutable(root, "mise", "win32")).toThrow(
+    "not the Dart SDK's dart.exe",
+  );
+  expect(resolveDartExecutable(root, "mise", "linux")).toBe(
+    join(flutter, "dart"),
+  );
+
+  for (const name of ["dart", "dart.exe"]) writeFileSync(join(bin, name), "");
+  expect(resolveDartExecutable(root, "mise", "win32")).toBe(
+    join(bin, "dart.exe"),
+  );
+  expect(resolveDartExecutable(root, "mise", "darwin")).toBe(join(bin, "dart"));
+});
+
+it("uses a standalone Dart SDK from mise on Windows", () => {
+  const dart = join(root, "dart.exe");
+  writeFileSync(dart, "");
+  vi.mocked(execFileSync).mockImplementation((_command, args) => {
+    if (args?.[1] === "flutter") throw new Error("flutter is not active");
+    return dart;
+  });
+  expect(resolveDartExecutable(root, undefined, "win32")).toBe(dart);
 });

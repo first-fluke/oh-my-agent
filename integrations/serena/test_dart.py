@@ -1,10 +1,12 @@
 import contextlib
 import importlib.util
+import os
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from types import SimpleNamespace
 
 
@@ -66,17 +68,122 @@ class DiagnosticsTests(unittest.TestCase):
             adapter.collect(self.ls, self.root, self.root, 2)
 
     def test_collects_unchanged_consumers_but_not_other_packages(self):
-        consumer = self.root / "consumer.dart"
-        consumer.write_text("int getValue() => value;")
+        package, other = self.root / "app", self.root / "other/main.dart"
+        for file in [package / "main.dart", package / "consumer.dart", other]:
+            file.parent.mkdir(exist_ok=True)
+            file.write_text("int getValue() => value;")
+        consumer = package / "consumer.dart"
         error = {"message": "wrong type", "severity": 1}
         self.ls._published_diagnostics = {
             consumer.as_uri(): [error],
-            (self.root.parent / "other.dart").as_uri(): [error],
+            other.as_uri(): [error],
         }
         self.assertEqual(
-            adapter.collect(self.ls, self.root, self.root, 2),
-            {"consumer.dart": [error]},
+            adapter.collect(self.ls, package, self.root, 2),
+            {str(Path("app/consumer.dart")): [error]},
         )
+
+    def test_unmatched_diagnostics_fail_instead_of_vanishing(self):
+        error = {"message": "wrong type", "severity": 1}
+        for uri in [
+            "untitled:main.dart",
+            (self.root.parent / "oma-no-such-folder/main.dart").as_uri(),
+        ]:
+            self.ls._published_diagnostics = {uri: [error]}
+            with self.assertRaisesRegex(ValueError, "no known file|unknown location"):
+                adapter.collect(self.ls, self.root, self.root, 2)
+            # Nothing is reported there, so there is nothing to lose.
+            self.ls._published_diagnostics = {uri: []}
+            self.assertEqual(adapter.collect(self.ls, self.root, self.root, 2), {})
+
+    def test_deleted_file_does_not_fail_the_package(self):
+        # Dart publishes the empty list for it only after the analysis ended.
+        self.ls._published_diagnostics = {
+            (self.root / "deleted.dart").as_uri(): [{"message": "stale"}]
+        }
+        self.assertEqual(adapter.collect(self.ls, self.root, self.root, 2), {})
+
+    def test_file_uris_become_paths_on_every_platform(self):
+        for uri, flavour, path in [
+            ("file:///C:/x/main.dart", PureWindowsPath, "C:/x/main.dart"),
+            ("file:///c%3A/x/main.dart", PureWindowsPath, "C:/x/main.dart"),
+            (
+                "file:///C:/a%20b/%ED%95%9C/(x)+y.dart",
+                PureWindowsPath,
+                "C:/a b/\ud55c/(x)+y.dart",
+            ),
+            ("file://server/share/x.dart", PureWindowsPath, "//server/share/x.dart"),
+            ("file:///x/main.dart", PurePosixPath, "/x/main.dart"),
+            ("file:///a%20b/%ED%95%9C.dart", PurePosixPath, "/a b/\ud55c.dart"),
+        ]:
+            with self.subTest(uri=uri):
+                self.assertEqual(adapter.uri_to_path(uri, flavour), flavour(path))
+        for uri, flavour in [
+            ("file:///x/main.dart", PureWindowsPath),
+            ("untitled:main.dart", PurePosixPath),
+            ("https://example.com/main.dart", PurePosixPath),
+        ]:
+            with self.subTest(uri=uri), self.assertRaises(ValueError):
+                adapter.uri_to_path(uri, flavour)
+
+    def test_file_diagnostics_ignore_how_the_uri_is_escaped(self):
+        folder = self.root / "odd (x)+y@z"
+        folder.mkdir()
+        file = folder / "main.dart"
+        file.write_text("")
+        error = {"message": "wrong type", "severity": 1}
+        # Python escapes these characters in a URI and Dart does not.
+        self.assertIn("%28x%29", file.as_uri())
+        self.ls._published_diagnostics = {
+            self.root.as_uri() + "/odd%20(x)+y@z/main.dart": [error],
+            self.source.as_uri(): [{"message": "another file"}],
+        }
+        self.ls._validate_text_document_diagnostics_request = lambda *_: file.as_uri()
+        self.ls._filter_diagnostics = lambda diagnostics, *_: diagnostics
+        self.assertEqual(adapter.file_diagnostics(self.ls, "main.dart"), [error])
+
+    def test_mise_dart_is_the_sdk_binary_and_not_the_flutter_script(self):
+        flutter = self.root / "flutter/bin/flutter"
+        sdk = flutter.parent / "cache/dart-sdk/bin"
+        sdk.mkdir(parents=True)
+        script = flutter.parent / "dart"
+        script.write_text("#!/bin/sh")
+        found = {"flutter": str(flutter), "dart": str(script)}
+
+        def which(tool, root):
+            self.assertEqual(root, self.root)
+            if tool not in found:
+                raise subprocess.CalledProcessError(1, "mise")
+            return found[tool]
+
+        # No SDK downloaded yet: the script works as Dart, except on Windows.
+        self.assertEqual(adapter.mise_dart(self.root, which, False), str(script))
+        with self.assertRaisesRegex(ValueError, "dart.exe"):
+            adapter.mise_dart(self.root, which, True)
+
+        for windows, name in [(True, "dart.exe"), (False, "dart")]:
+            (sdk / name).write_text("SDK")
+            self.assertEqual(
+                Path(adapter.mise_dart(self.root, which, windows)), sdk / name
+            )
+
+        # Dart without Flutter.
+        del found["flutter"]
+        found["dart"] = str(sdk / "dart.exe")
+        self.assertEqual(
+            adapter.mise_dart(self.root, which, True), str(sdk / "dart.exe")
+        )
+
+    def test_check_output_survives_a_narrow_code_page(self):
+        result = subprocess.run(
+            [sys.executable, client.__file__, "--root", str(self.root)]
+            + ["--url", "http://127.0.0.1:1/mcp"]
+            + ["--dart-sdk", str(self.root / "caf\u00e9-\ud55c")],
+            env={**os.environ, "PYTHONIOENCODING": "ascii"},
+            capture_output=True,
+        )
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("caf\u00e9-\ud55c", result.stderr.decode("utf-8"))
 
     def test_sdk_and_completion_validation(self):
         # validate_result(result, root, package, expected_sdk) -> (diagnostics,

@@ -53,22 +53,33 @@ export function projectUsesDart(root: string): boolean {
   return Array.isArray(languages) && languages.includes("dart");
 }
 
-/** Resolve the installed SDK without running Flutter or downloading tools. */
+/**
+ * Resolve the installed SDK without running Flutter or downloading tools.
+ *
+ * Flutter's own `bin/dart` is a script. Windows cannot start it, and the SDK
+ * binary there is `dart.exe`. `mise_dart` in oma_dart.py must agree with this.
+ */
 export function resolveDartExecutable(
   root: string,
   configured?: string,
+  platform: NodeJS.Platform = process.platform,
 ): string {
   if (configured && configured !== "mise") {
     if (!isAbsolute(configured))
       throw new Error("dart_executable must be an absolute path or 'mise'");
     return realpathSync(configured);
   }
+  const binary = platform === "win32" ? "dart.exe" : "dart";
   try {
     const flutter = capture("mise", ["which", "flutter"], root);
-    return realpathSync(join(dirname(flutter), "cache/dart-sdk/bin/dart"));
+    return realpathSync(join(dirname(flutter), "cache/dart-sdk/bin", binary));
   } catch {}
-  const dart = capture("mise", ["which", "dart"], root);
-  return realpathSync(dart);
+  const dart = realpathSync(capture("mise", ["which", "dart"], root));
+  if (platform === "win32" && !dart.toLowerCase().endsWith(".exe"))
+    throw new Error(
+      `${dart} is a script, not the Dart SDK's dart.exe; run flutter once to download the SDK`,
+    );
+  return dart;
 }
 
 function configuredDart(root: string): string | undefined {
