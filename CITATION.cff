@@ -13,8 +13,8 @@ authors:
     given-names: Eunkwang
   - family-names: Kim
     given-names: Gahyun
-version: 28.0.3 # x-release-please-version
-date-released: "2026-12-22" # x-release-please-date
+version: 28.0.4 # x-release-please-version
+date-released: "2026-12-23" # x-release-please-date
 license: LicenseRef-MITNC-1.0
 repository-code: "https://github.com/first-fluke/oh-my-agent"
 url: "https://github.com/first-fluke/oh-my-agent"
@@ -37,9 +37,9 @@ preferred-citation:
       given-names: Eunkwang
     - family-names: Kim
       given-names: Gahyun
-  version: 28.0.3 # x-release-please-version
+  version: 28.0.4 # x-release-please-version
   year: 2026
-  date-released: "2026-12-22" # x-release-please-date
+  date-released: "2026-12-23" # x-release-please-date
   license: LicenseRef-MITNC-1.0
   url: "https://github.com/first-fluke/oh-my-agent"
   repository-code: "https://github.com/first-fluke/oh-my-agent"
