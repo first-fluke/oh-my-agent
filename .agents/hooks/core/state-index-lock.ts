@@ -14,7 +14,21 @@ import { projectStateDir } from "./session-storage.ts";
 
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
 
-function removeOwner(directory: string, owner: string): void {
+const RELEASED = ["ENOENT", "ENOTEMPTY", "EEXIST"];
+/** What Windows answers while another process still has the folder open. */
+const IN_USE_ON_WINDOWS = ["EPERM", "EACCES", "EBUSY"];
+
+/**
+ * Give up a lock folder that holds `owner`. On Windows the emptied folder can
+ * stay behind, because a waiting process is reading it. The next process
+ * removes it (`recoverDeadOwner`); if it cannot, it does not get the lock.
+ */
+export function removeLockOwner(
+  directory: string,
+  owner: string,
+  platform: NodeJS.Platform = process.platform,
+  rmdir: (path: string) => void = rmdirSync,
+): void {
   try {
     // Never recursively delete a published lock: another process may already
     // have acquired it. Its unique owner file keeps rmdir from removing it.
@@ -23,14 +37,12 @@ function removeOwner(directory: string, owner: string): void {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   try {
-    rmdirSync(directory);
+    rmdir(directory);
   } catch (error) {
-    if (
-      !["ENOENT", "ENOTEMPTY", "EEXIST"].includes(
-        (error as NodeJS.ErrnoException).code ?? "",
-      )
-    )
-      throw error;
+    const code = (error as NodeJS.ErrnoException).code ?? "";
+    if (RELEASED.includes(code)) return;
+    if (platform === "win32" && IN_USE_ON_WINDOWS.includes(code)) return;
+    throw error;
   }
 }
 
@@ -57,7 +69,7 @@ function recoverDeadOwner(directory: string): void {
       } catch (error) {
         // EPERM is a live process we cannot signal, not a stale lock.
         if ((error as NodeJS.ErrnoException).code === "ESRCH")
-          removeOwner(directory, owner);
+          removeLockOwner(directory, owner);
       }
     }
   } catch {
@@ -134,6 +146,6 @@ function withLock<T>(
     }
     return action();
   } finally {
-    removeOwner(acquired ? lock : candidate, owner);
+    removeLockOwner(acquired ? lock : candidate, owner);
   }
 }
