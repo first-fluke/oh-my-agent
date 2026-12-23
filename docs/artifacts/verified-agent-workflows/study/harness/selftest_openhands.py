@@ -11,7 +11,9 @@ of a script. It refuses what the pinned model does not take, by OpenAI's documen
 - The agent looks at its diff after the last verification, as GPT-6 Luna did in the first smoke test (Amendment 16). On
   Windows OpenHands' editor has written CRLF by then. The agent must see no reason to change the file again.
 - Temporary files and OpenHands' copies of the edited files go into the home directory of the run and disappear with it.
-- On Windows the agent's shell is Windows PowerShell, as on mini-win. OpenHands would prefer PowerShell 7, which CI has.
+- On Windows the agent's shell is Windows PowerShell with only its own modules, much as on mini-win. CI also has PowerShell 7,
+  which OpenHands would prefer, and many other modules, for example for Azure. With those, Windows PowerShell did not start
+  in a new home directory within the five seconds that OpenHands gives it.
 - A run without one of the driver's settings for the model fails, so each of them is needed.
 - Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
@@ -252,7 +254,9 @@ def main() -> int:
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
     os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
-    os.environ["PATH"] = os.pathsep.join(folder for folder in os.environ["PATH"].split(os.pathsep) if not Path(folder, "pwsh.exe").exists())
+    if os.name == "nt":  # which PowerShell the agent gets, and with which modules (see above)
+        os.environ["PATH"] = os.pathsep.join(p for p in os.environ["PATH"].split(os.pathsep) if not Path(p, "pwsh.exe").exists())
+        os.environ["PSModulePath"] = str(Path(os.environ["SYSTEMROOT"], "System32/WindowsPowerShell/v1.0/Modules"))
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
