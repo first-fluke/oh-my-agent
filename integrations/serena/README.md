@@ -137,6 +137,15 @@ With that setting, `oma_dart.py` now tells Dart itself which folders to analyze:
   folder that needs `dart pub get` or `flutter pub get`. A folder that does not
   matter can go into `ignored_paths`.
 
+Dart builds its whole analysis anew when a `pubspec.yaml`, `package_config.json`
+or `analysis_options.yaml` changes, and once more for every source that changes
+meanwhile, as in a checkout. It refuses questions then, never answers them, or
+answers with too little. So:
+
+- A question loads its packages again when one of those files has changed.
+- A question that Dart could not answer from one lasting analysis is asked again.
+  Without an answer after 60 seconds the tool fails and says so.
+
 Loaded packages stay in memory until the idle stop of the server. A package that
 imports another one without naming it in `pubspec.yaml` is not looked at.
 

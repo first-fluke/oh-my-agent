@@ -112,11 +112,11 @@ class Session:
         self.process.stdin.write(json.dumps(message) + "\n")
         self.process.stdin.flush()
 
-    def call(self, method, params=None, timeout=150):
+    def call(self, method, params=None):
         self.last_id += 1
         self.send(method, params, id=self.last_id)
         while True:
-            reply = self.replies.get(timeout=timeout)
+            reply = self.replies.get(timeout=150)
             if reply.get("id") == self.last_id:
                 if "error" in reply:
                     raise CallFailed(reply["error"]["message"])
@@ -135,11 +135,10 @@ class Session:
         self.call("tools/list")
         return self
 
-    def repl(self, code, timeout=150):
+    def repl(self, code):
         result = self.call(
             "tools/call",
             {"name": "serena_repl", "arguments": {"session": "test", "code": code}},
-            timeout,
         )
         return result["content"][0]["text"]
 
@@ -421,13 +420,10 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         return folder
 
-    def ask_dart(self, session, moment, code, expected, limit=150):
+    def ask_dart(self, session, moment, code, expected):
         """Ask, and say on a failure what Dart had reported by then."""
         asked = time.monotonic()
-        try:
-            answer = session.repl(code, limit)
-        except queue.Empty:
-            answer = "nothing"
+        answer = session.repl(code)
         seconds = time.monotonic() - asked
         logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
         reported = [
@@ -448,44 +444,48 @@ class BridgeLifecycleTests(unittest.TestCase):
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_during_a_checkout_and_right_after_it(self):
         folder = self.dart_folder("checkout")
+        pubspec = (folder / "pubspec.yaml").read_text()
         (folder / ".git").rmdir()
         self.git(folder, "init", "-q", "-b", "empty")
         for version, branch in enumerate(["old", "new"]):
-            # Dart has to look at every one of these again to tell that it
-            # uses another `greet`: enough time for a checkout in between.
+            # Dart has to look at every one of these again to tell that it uses
+            # another `greet`: enough time for a checkout in between.
             others = {
                 f"lib/others/other_{n}.dart": "import '../shape.dart';\n"
                 f"int other_{n}(Shape shape) => shape.greet() + {version};\n"
                 for n in range(400)
             }
-            shape = f"class Shape {{\n  int greet() => 1;\n  int {branch} = 1;\n}}\n"
-            pubspec = (folder / "pubspec.yaml").read_text()
-            files = {"lib/shape.dart": shape, "pubspec.yaml": f"{pubspec}# {branch}\n"}
-            self.write(folder, {**others, **files})
+            changed = {
+                "pubspec.yaml": f"{pubspec}# {branch}\n",
+                "lib/shape.dart": f"class Shape {{\n  int greet() => {version};\n}}\n",
+                "lib/branch.dart": "import 'names.dart';\n"
+                f"int on_{branch}() => greet();\n",
+            }
+            self.write(folder, {**others, **changed})
             self.commit_all(folder, branch)
+
         session = self.session(folder)
         uses = ["start", "again"]
         self.ask_dart(session, "before the first checkout", DART_USES, uses)
-        outcomes = []
+        times = []
         for tenths in range(12):
             branch = ["old", "new"][tenths % 2]
             checkout = threading.Timer(
                 tenths / 10, self.git, [folder, "checkout", "-q", branch]
             )
             checkout.start()
-            for moment in ("during", "right after"):
-                if moment == "right after":
-                    checkout.join()
-                question = f"{moment} checkout {tenths}"
-                try:
-                    seconds = self.ask_dart(session, question, DART_USES, uses, 60)
-                    outcomes.append(f"{question}: complete in {seconds:.1f} s")
-                except AssertionError as error:
-                    outcomes.append(f"{question}: {str(error)[:900]}")
-                    if "nothing" in str(error).splitlines()[0]:
-                        self.fail("\n".join(outcomes))
-        print("\n".join(outcomes))
-        self.assertTrue(all(": complete in" in line for line in outcomes), "see above")
+            moment = f"during checkout {tenths}"
+            times.append(self.ask_dart(session, moment, DART_USES, uses))
+            checkout.join()
+            moment = f"right after checkout {tenths}"
+            now = [*uses, f"on_{branch}"]
+            times.append(self.ask_dart(session, moment, DART_USES, now))
+        self.assertLess(max(times), 30)
+        print("TEMPORARY", [round(seconds, 2) for seconds in times])
+        for log in sorted((self.root / "home").rglob("logs/*/*.txt")):
+            for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+                if "oma_dart" in line or "Cancelling" in line:
+                    print("TEMPORARY", line)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):
