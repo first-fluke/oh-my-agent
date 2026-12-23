@@ -94,10 +94,12 @@ class Harness:
         self.base_sha = commit_all(self.root, "study base") if self.spec.get("repo") else init_repo(self.root)
         self.result["base_sha"] = self.base_sha
         self.prepare_environment()
-        for argv in [*self.spec.get("environment", []), *self.spec.get("setup", [])]:
+        for argv in self.spec.get("environment", []):
             outcome = run(argv, self.root, timeout=1800)
             if outcome["exit"] != 0:
                 raise RuntimeError(f"setup failed: {argv}: {outcome['stderr'][-800:]}{outcome['stdout'][-800:]}")
+        # The oracle's own environment, from the same commands and before any agent starts (§4).
+        self.oracle_environment = oracle.prepare(self.root, self.base_sha, self.spec, self.out / "oracle-env")
         save_plan(self.root, self.session, self.spec["plan"])
         self.bin_dir = self.out / "bin"
         install_shim(self.bin_dir)
@@ -108,7 +110,7 @@ class Harness:
         write_json(self.ctx_file, self.ctx)
 
     def prepare_environment(self):
-        """Task environment for every process the harness starts (agent, OMA, baselines, oracle).
+        """Task environment for the agent, OMA and the baselines. The oracle has its own (oracle.prepare).
 
         Python tasks get a virtual environment outside the project, first on PATH, so the
         project tree and its copies hold no environment files. `env` (for example
@@ -226,7 +228,7 @@ class Harness:
             repo=self.root, base_sha=self.base_sha, files_root=files_root, files=files,
             checks=definition["required_checks"], claim=self.result["claims"].get(node),
             claim_snapshot=self.claim_snapshots[node], artifacts_root=artifacts_root,
-            heldout=oracle_spec.get("heldout"), work=work, setup=self.spec.get("setup"),
+            heldout=oracle_spec.get("heldout"), work=work, environment=self.oracle_environment,
             delivered_patch=oracle_spec.get("delivered_patch"))
 
     def decide(self, point):

@@ -31,24 +31,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness import induce  # noqa: E402
 from oracle import oracle  # noqa: E402
 from studylib.common import commit_all, git, prepare_repo, read_json, remove_tree, run, write_json  # noqa: E402
-from studylib.tasks import TASKS, load_task, run_checks, validate_task  # noqa: E402
+from studylib.tasks import TASKS, load_task, run_checks, task_environment, validate_task  # noqa: E402
 
 
 def task_dirs(ids: list[str] | None) -> list[Path]:
     dirs = sorted(d for d in TASKS.iterdir() if (d / "task.json").exists())
     return [d for d in dirs if not ids or d.name in ids]
-
-
-def environment(spec: dict, work: Path) -> dict:
-    env = dict(os.environ, **spec.get("env", {}))
-    if spec["language"] == "python":
-        venv = work / "venv"
-        if not venv.exists():
-            run([sys.executable, "-m", "venv", str(venv)], work, timeout=600)
-        scripts = venv / ("Scripts" if os.name == "nt" else "bin")
-        env.update(PATH=str(scripts) + os.pathsep + env.get("PATH", ""), VIRTUAL_ENV=str(venv),
-                   PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-    return env
 
 
 def checks_by_name(plan: dict) -> dict:
@@ -62,11 +50,12 @@ def clean_copy_step(root: Path, spec: dict, project: dict, work: Path) -> dict:
     would not show a broken copy where a check fails in the project too, so the counts must agree.
     """
     base = git(root, "rev-parse", "HEAD")["stdout"].strip()
-    checks = checks_by_name(spec["plan"])
     in_project = {row["check"]: row for row in project["results"]}
-    copy = oracle.clean_copy(root, base, None, None, work / "oracle-copy")
+    checks = [dict(check, id=name) for name, check in checks_by_name(spec["plan"]).items() if name in in_project]
+    environment = oracle.prepare(root, base, spec, work / "oracle-env")
+    copy = oracle.clean_copy(root, base, None, None, work / "oracle-copy", environment)
     rows = []
-    for outcome in oracle.check_a1(copy, [dict(checks[name], id=name) for name in in_project])["results"]:
+    for outcome in oracle.check_a1(copy, checks, environment)["results"]:
         expected = in_project[outcome["check"]]
         observed = "pass" if outcome["exit"] == 0 else "fail"
         ok = observed == expected["observed"] and outcome["counts"] == expected["counts"] and outcome["unchanged"]
@@ -75,6 +64,7 @@ def clean_copy_step(root: Path, spec: dict, project: dict, work: Path) -> dict:
                      "unchanged": outcome["unchanged"], "ok": ok,
                      **({} if ok else {"tail": (outcome["stdout"] + outcome["stderr"])[-1200:]})})
     remove_tree(copy)
+    remove_tree(work / "oracle-env")
     return {"name": "the oracle's clean copy gives the project's results", "applied": [], "results": rows}
 
 
@@ -95,12 +85,12 @@ def verify(task_dir: Path, work: Path) -> dict:
             report["problems"].append(f"base mutation did not apply: {outcome['detail']}")
             return report
     commit_all(root, "study base")
-    env = environment(spec, work)
+    env = task_environment(spec, work)
     saved = dict(os.environ)
     os.environ.clear()
     os.environ.update(env)
     try:
-        for argv in [*spec["environment"], *spec["setup"]]:
+        for argv in spec["environment"]:
             outcome = run(argv, root, timeout=1800)
             if outcome["exit"] != 0:
                 report["problems"].append(f"setup failed: {argv}: {outcome['stderr'][-500:]}")

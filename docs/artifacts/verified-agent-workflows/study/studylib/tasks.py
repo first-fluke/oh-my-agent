@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import re
+import sys
 from pathlib import Path
 
 from .common import STUDY_ROOT, read_json, rel, run, tree_digest
@@ -132,8 +134,7 @@ def load_task(task_dir: Path, *, session: str | None = None) -> dict:
         "session": session or f"study-{meta['id'].lower()}",
         "repo": meta["repo"], "upstream_base": meta["base"], "language": pool["language"],
         "files": files, "base_mutations": [resolve(m) for m in meta.get("base_mutations", [])],
-        "environment": meta.get("environment", pool["install"]), "setup": meta.get("setup", []),
-        "env": meta.get("env", {}),
+        "environment": meta.get("environment", pool["install"]), "env": meta.get("env", {}),
         "plan": {"max_attempts": 3, "tasks": nodes}, "schedule": schedule,
         "agent_config": meta.get("agent_config", {}), "narrow_check": meta.get("narrow_check", []),
         "oracle": meta.get("oracle", {}), "expected": meta.get("expected", {}),
@@ -175,6 +176,21 @@ def validate_task(task_dir: Path) -> list[str]:
                         and f"`{arg}`" not in node.get("task", "")):
                     problems.append(f"{node['id']}: check {check['id']} names {arg}, which no task file provides")
     return problems
+
+
+def task_environment(spec: dict, work: Path) -> dict:
+    """Process environment for a task's checks. Python gets a virtual environment in `work`, first on PATH."""
+    env = dict(os.environ, **spec.get("env", {}))
+    if spec.get("language") == "python":
+        venv = Path(work) / "venv"
+        if not venv.exists():
+            outcome = run([sys.executable, "-m", "venv", str(venv)], work, timeout=600)
+            if outcome["exit"] != 0:
+                raise RuntimeError(f"venv creation failed: {outcome['stderr'][-800:]}")
+        scripts = venv / ("Scripts" if os.name == "nt" else "bin")
+        env.update(PATH=str(scripts) + os.pathsep + env.get("PATH", ""), VIRTUAL_ENV=str(venv),
+                   PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+    return env
 
 
 def counts(output: str) -> dict:

@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.run_task import EVIDENCE, Harness  # noqa: E402
 from harness.scripted_runner import ScriptedRunner  # noqa: E402
 from harness.selftest_cases import cases  # noqa: E402
+from harness.selftest_oracle import oracle_cases  # noqa: E402
 from harness.selftest_primitives import primitive_cases  # noqa: E402
 from studylib.common import oma_argv, run, write_json, write_text  # noqa: E402
 
@@ -90,7 +91,7 @@ def main() -> int:
         summary["cases"].append(row)
         print(f"{spec['id']:>4} {'ok' if not problems else 'MISMATCH'} {'; '.join(problems)}", flush=True)
     if not args.only:
-        for row in primitive_cases():
+        for row in [*primitive_cases(), *oracle_cases()]:
             failed += bool(row["problems"])
             summary.setdefault("primitives", []).append(row)
             print(f"{row['id']}: {'ok' if not row['problems'] else 'FAILED ' + '; '.join(row['problems'])}", flush=True)
