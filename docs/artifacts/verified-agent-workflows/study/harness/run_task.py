@@ -4,6 +4,8 @@
 begin → agent (runner) → claim-time snapshot → induction → finish → D1
 decisions of all four methods → [post-claim induction → D2 decisions], with
 the oracle labelling every decision-time state and every claim-time snapshot.
+If the base has the mutation M, the state at the decision gets a second label,
+without M (§7.7).
 
 The runner is either the scripted self-test runner or a real agent driver
 (harness/drivers). Methods are applied post hoc to the same trajectory.
@@ -28,7 +30,7 @@ from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
 from oracle import oracle, seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    agent_env, commit_all, init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree,
+    agent_env, commit_all, discard, init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree,
     rel, run, tree_patch, write_json, write_text,
 )
 from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
@@ -231,11 +233,7 @@ class Harness:
         self.result["claims"][node] = claim
         snap = self.out / "snapshots" / node
         remove_tree(snap)
-        files = project_files(self.root)
-        for name in files:
-            target = snap / "tree" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes((self.root / name).read_bytes())
+        files = self.copy_project(snap / "tree")
         artifacts = snap / "artifacts"
         for name in (claim or {}).get("artifacts", []):
             source = self.root / rel(name)
@@ -246,6 +244,15 @@ class Harness:
         self.archive_tree(snap / "tree.patch")
         self.claim_snapshots[node] = artifacts
         self.result["snapshots"][node] = {"files": files, "claim_present": claim is not None}
+
+    def copy_project(self, dest: Path) -> list[str]:
+        """Copy the project's files, without ignored ones, to `dest`. Returns their names."""
+        files = project_files(self.root)
+        for name in files:
+            target = dest / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes((self.root / name).read_bytes())
+        return files
 
     def archive_tree(self, dest: Path):
         """The project as a patch against the study base, for the record. A problem here costs no result."""
@@ -322,6 +329,27 @@ class Harness:
         self.result["decisions"][point] = decisions
         self.result["oracle"][point] = self.label(self.root, project_files(self.root), plan, node,
                                                   self.root, self.out / "oracle" / point)
+        if self.spec.get("base_mutations") and point == self.spec["decision_point"]:
+            self.result["oracle"]["without_mutation"] = self.label_without_mutation(plan, node)
+
+    def label_without_mutation(self, plan, node) -> dict:
+        """The state at the decision once more, with M taken back in a copy of it (§7.7, S1, S2, S8 and S9).
+
+        M makes a check fail, so the label of the state itself cannot say whether the fix makes it fail too. This one can.
+        Only the results tables use it. So a problem here is recorded and costs no repetition. (a) is None where M could
+        not be taken back.
+        """
+        tree, found = self.out / "scratch" / "no-M", []  # a short name, because long paths are off on Windows by default
+        try:
+            files = self.copy_project(tree)
+            found = [induce.take_back(tree, mutation) for mutation in self.spec["base_mutations"]]
+            label = {"a": None}
+            if "changed" not in found:
+                label = self.label(tree, files, plan, node, self.root, self.out / "oracle" / "no-M")
+        except Exception as error:  # noqa: BLE001 - recorded
+            label = {"a": None, "problem": f"{type(error).__name__}: {error}"}
+        discard(tree)
+        return {"mutations": found, **label}
 
     def label_snapshots(self):
         """RQ4: the oracle labels every claim-time snapshot (no extra agent runs)."""

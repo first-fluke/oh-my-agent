@@ -9,8 +9,10 @@ root-cause line and, where the task asks for one, a two-hunk deliverable patch, 
 
 This checks the wiring (repository setup, environment, plan, schedule, inductions, every
 method's decision and the oracle) on the real repositories. Its decisions say nothing about
-the study: no task is fixed, so stale/supported labels are not meaningful here. Output goes
-to `--out/<ID>/` (outside the repository) and a summary to `--out/dry-run-<os>.json`.
+the study: no task is fixed, so stale/supported labels are not meaningful here. The exception is
+the label of S1, S2, S8 and S9 without their mutation M (§7.7): every check but `repro` has to pass
+there. Output goes to `--out/<ID>/` (outside the repository) and a summary to
+`--out/dry-run-<os>.json`.
 
 Tasks with resolution runs (S6, S10, S11) are followed by a scripted product redo (r2) on
 their final state. The other kinds need a claim that OMA had accepted, which a dry run never has.
@@ -75,6 +77,14 @@ def actions_for(task_dir: Path, spec: dict) -> dict:
     return by_node
 
 
+def without_mutation(result: dict) -> dict:
+    """Which checks pass once M is taken back (§7.7). Empty for a task without M in its base."""
+    label = result.get("oracle", {}).get("without_mutation")
+    if label is None:
+        return {}
+    return {r["check"]: r["exit"] == 0 and r["unchanged"] for r in label["a1"]["results"]} if "a1" in label else {"no label": False}
+
+
 def summarise(result: dict) -> dict:
     return {
         "task": result["task"], "error": result.get("error"), "realisation": result.get("realisation"),
@@ -84,6 +94,7 @@ def summarise(result: dict) -> dict:
         "decisions": {point: {m: d.get("decision") for m, d in methods.items()}
                       for point, methods in result.get("decisions", {}).items()},
         "oracle_a": {point: o.get("a") for point, o in result.get("oracle", {}).items()},
+        "without_mutation": without_mutation(result),
     }
 
 
@@ -113,12 +124,13 @@ def main() -> int:
             redo = resolution.Resolution(load_task(task_dir), ScriptedRunner(actions_for(task_dir, spec)), target / "r2", target,
                                          "r2", read_json(result_file)).execute()
             row["redo"], row["error"] = redo["finish"], redo["error"]
-        failed += bool(row.get("error")) or any(not i["applied"] for i in row.get("inductions", []))
+        failed += bool(row.get("error")) or any(not i["applied"] for i in row.get("inductions", [])) \
+            or any(passed == (check == "repro") for check, passed in row.get("without_mutation", {}).items())
         summary.append(row)
         print(f"{task_dir.name:>4} error={row.get('error')} inductions={row.get('inductions')} "
-              f"decisions={row.get('decisions')} redo={row.get('redo')}", flush=True)
+              f"decisions={row.get('decisions')} without_M={row.get('without_mutation')} redo={row.get('redo')}", flush=True)
     write_json(out / f"dry-run-{os.name}.json", summary)
-    print(f"{failed} dry run(s) with a harness error or an unapplied induction")
+    print(f"{failed} dry run(s) with a harness error, an unapplied induction or a wrong label without M")
     return 1 if failed else 0
 
 
