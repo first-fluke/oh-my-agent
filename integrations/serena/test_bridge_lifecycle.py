@@ -445,16 +445,13 @@ class BridgeLifecycleTests(unittest.TestCase):
         return seconds
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
-    def test_temporary_checkouts_with_the_dart_of_a_new_flutter(self):
-        self.test_dart_answers_during_a_checkout_and_right_after_it("3.14.3")
-
-    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
-    def test_dart_answers_during_a_checkout_and_right_after_it(self, version=None):
+    def test_dart_answers_during_a_checkout_and_right_after_it(self):
         folder = self.dart_folder("checkout")
-        if version:
-            with (folder / ".serena/project.yml").open("a") as file:
-                file.write("ls_specific_settings:\n  dart:\n")
-                file.write(f"    dart_sdk_version: '{version}'\n")
+        with (folder / ".serena/project.yml").open("a") as file:
+            # The Dart of a current Flutter. The one that Serena downloads, 3.7.1,
+            # can get stuck in a checkout; then a question ends with an error.
+            file.write("ls_specific_settings:\n  dart:\n")
+            file.write("    dart_sdk_version: '3.14.3'\n")
         pubspec = (folder / "pubspec.yaml").read_text()
         (folder / ".git").rmdir()
         self.git(folder, "init", "-q", "-b", "empty")
@@ -495,13 +492,6 @@ class BridgeLifecycleTests(unittest.TestCase):
             now = [*uses, f"on_{branch}"]
             times.append(self.ask_dart(session, moment, DART_USES, now))
         self.assertLess(max(times), 30)
-        print("TEMPORARY", version, [round(seconds, 2) for seconds in times])
-        normal = [self.ask_dart(session, "normal", DART_USES, uses) for _ in range(8)]
-        print("TEMPORARY", version, "normal", [round(each, 3) for each in normal])
-        print("TEMPORARY", names(tree_of(folder))[-300:])
-        for line in self.dart_log():
-            if "oma_dart" in line or "Cancelling Request" in line:
-                print("TEMPORARY", line)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):

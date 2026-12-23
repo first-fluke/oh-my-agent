@@ -52,6 +52,7 @@ REQUIRED_MEMBERS = (
     "request_references",
     "request_rename_symbol_edit",
     "request_signature_help",
+    "stop",
 )
 REQUIRED_REQUEST_MEMBERS = ("_cancel_pending_requests", "send_request")
 
@@ -60,6 +61,8 @@ log = logging.getLogger(__name__)
 LOAD_TIMEOUT = 60
 # For one question, however often Dart has to be asked.
 ANSWER_TIMEOUT = 60
+# For a request about our own file, which is no work when Dart is idle.
+CONTROL_TIMEOUT = 5
 RETRY_SECONDS = 0.2
 LABELS = "dart/textDocument/publishClosingLabels"
 # Dart answers these from many files, one after the other.
@@ -448,35 +451,52 @@ def ask(ls, send_request, method, params=None):
     if workspace is None or method in ("initialize", "shutdown"):
         return send_request(method, params)
     started_at = time.monotonic()
-    once = partial(ask_once, ls.server, send_request, started_at + ANSWER_TIMEOUT)
-    # Dart needs its analysis for our own file, too. While it builds a new one it
-    # refuses this request, and after that the labels arrive before the answer.
-    document = {"uri": workspace.marker.as_uri()}
-    place = {"line": 0, "character": 6}
-    control = ("textDocument/hover", {"textDocument": document, "position": place})
-    refused = None
+    once = partial(ask_once, ls.server, send_request)
+
+    def refusal():
+        """What keeps Dart from answering even a request about our own file.
+
+        It needs its analysis for that, too. While it builds a new one it refuses,
+        and after that the labels arrive before the answer.
+        """
+        document = {"uri": workspace.marker.as_uri()}
+        place = {"textDocument": document, "position": {"line": 0, "character": 6}}
+        limit = time.monotonic() + CONTROL_TIMEOUT
+        try:
+            return once(limit, "textDocument/hover", place)[1]
+        except TimeoutError as timeout:
+            if ls._oma_analysis.busy:
+                return timeout
+            raise
+
     try:
         for tries in itertools.count(1):
             if method in SEARCHES:
                 # Labels also come when another file has changed since the last
                 # time. Now they have, so that later ones mean a new analysis.
-                once(*control)
+                refusal()
             builds = workspace.builds
-            answer, error = once(method, params)
+            answer, error = once(started_at + ANSWER_TIMEOUT, method, params)
             if error is None and method not in SEARCHES:
                 break
-            _, refused = once(*control)
             modified = error and error.cause.code == LSPErrorCodes.ContentModified
-            if not refused and not modified and workspace.builds == builds:
+            if not refusal() and not modified and workspace.builds == builds:
                 break
             workspace.wait_for_build(builds, RETRY_SECONDS)
     except TimeoutError as timeout:
-        if refused:
-            workspace.forget()  # in case that Dart failed to build its analysis
+        seconds = time.monotonic() - started_at
+        # The next question must not end like this one.
+        try:
+            if refusal():
+                workspace.forget()  # in case that Dart failed to build its analysis
+        except TimeoutError:
+            # Dart 3.7.0 to 3.7.2 handle one request after the other and never get
+            # past one that they forgot. Serena starts a new server when needed.
+            log.warning("Dart is stuck and gets stopped (%s)", ls._oma_analysis)
+            ls.stop()
         raise TimeoutError(
-            f"Dart did not answer {method} within {time.monotonic() - started_at:.0f} "
-            f"seconds ({ls._oma_analysis}). That says nothing about the code. Ask "
-            "again."
+            f"Dart did not answer {method} within {seconds:.0f} seconds "
+            f"({ls._oma_analysis}). That says nothing about the code. Ask again."
         ) from timeout
     if tries > 1:
         seconds = time.monotonic() - started_at

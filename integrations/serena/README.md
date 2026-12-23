@@ -145,6 +145,10 @@ answers with too little. So:
 - A question loads its packages again when one of those files has changed.
 - A question that Dart could not answer from one lasting analysis is asked again.
   Without an answer after 60 seconds the tool fails and says so.
+- Dart 3.7.0 to 3.7.2 answer nothing any more after a question that they forgot;
+  3.7.1 is the one that Serena downloads. A server that has nothing to do and yet
+  does not answer about a file of OMA's own is stopped. The tool fails after about
+  10 seconds, and the next question starts a new server.
 
 Loaded packages stay in memory until the idle stop of the server. A package that
 imports another one without naming it in `pubspec.yaml` is not looked at.

@@ -334,6 +334,9 @@ class FakeServer:
     def is_ignored_path(self, relative_path):
         return Path(relative_path).name == "ignored"
 
+    def stop(self):
+        self.events.append("stop")
+
     def request_definition(self, *_):
         return self.server.send_request("textDocument/definition", {})
 
@@ -619,6 +622,21 @@ class NewAnalysisTests(PackageCase):
                 self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
                 names = [event for event in self.ls.events if isinstance(event, str)]
                 self.assertEqual(names, [*loads, *SEARCH])
+
+    def test_a_stuck_server_is_stopped_but_not_one_at_work(self):
+        self.set("CONTROL_TIMEOUT", 0.01)
+        # Dart 3.7.1 waits for the search that it forgot, and so does all the rest.
+        lost = [None, BUILDS, FORGETS, FORGETS]
+        self.ls.server.replies = iter(lost)
+        with self.assertRaisesRegex(TimeoutError, "Ask again"):
+            self.ls.request_references(*self.PLACE)
+        self.assertEqual(self.ls.events, [*SEARCH, "hover", "stop"])
+
+        self.ls.events.clear()
+        self.ls._oma_analysis.notify(True)
+        self.ls.server.replies = iter([*lost, self.RIGHT, None])
+        self.assertEqual(self.ls.request_references(*self.PLACE), self.RIGHT)
+        self.assertEqual(self.ls.events, SEARCH * 2)
 
 
 if __name__ == "__main__":
