@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { findExecutable } from "../../utils/find-executable.js";
 
 /**
  * `uv` arguments that install the Serena binary the MCP transport invokes
@@ -22,6 +23,14 @@ export const SERENA_UPGRADE_HINT = `uv ${SERENA_UPGRADE_UV_ARGS.join(" ")}`;
 const SERENA_INSTALL_TIMEOUT_MS = 300_000;
 const PROBE_TIMEOUT_MS = 5_000;
 
+/**
+ * `serena --version` starts a Python interpreter and imports the package. A
+ * cold start (first run after a reboot or an upgrade) took 8.8 s on a machine
+ * where a warm one takes 1.4 s, and a busy machine needs longer still. Every
+ * command that asks for the version waits this long.
+ */
+export const SERENA_PROBE_TIMEOUT_MS = 20_000;
+
 function probeCommand(command: string, args: string[]): boolean {
   try {
     execFileSync(command, args, {
@@ -34,15 +43,42 @@ function probeCommand(command: string, args: string[]): boolean {
   }
 }
 
-export function readSerenaBinaryVersion(): string | undefined {
+/** Absolute path of the `serena` that the MCP transport starts, if any. */
+export function findSerenaBinary(): string | undefined {
+  return findExecutable("serena");
+}
+
+export type SerenaBinaryProbe =
+  | { status: "read"; version: string }
+  /** On PATH, but `serena --version` failed or ran out of time. */
+  | { status: "unchecked"; timedOut: boolean; message: string }
+  | { status: "missing" };
+
+/**
+ * Presence comes from PATH, not from the version check finishing: a check that
+ * fails or runs out of time says nothing about whether the MCP transport can
+ * start `serena`. `oma doctor` judges by the same rule, so the commands agree.
+ */
+export function probeSerenaBinary(): SerenaBinaryProbe {
   try {
-    return execFileSync("serena", ["--version"], {
+    const version = execFileSync("serena", ["--version"], {
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
-      timeout: PROBE_TIMEOUT_MS,
+      timeout: SERENA_PROBE_TIMEOUT_MS,
     }).trim();
-  } catch {
-    return undefined;
+    return { status: "read", version };
+  } catch (error) {
+    const path = findSerenaBinary();
+    if (path === undefined) return { status: "missing" };
+    const timedOut = (error as NodeJS.ErrnoException).code === "ETIMEDOUT";
+    const outcome = timedOut
+      ? `did not finish within ${SERENA_PROBE_TIMEOUT_MS / 1000} seconds`
+      : "failed";
+    return {
+      status: "unchecked",
+      timedOut,
+      message: `Serena is installed (${path}), but \`serena --version\` ${outcome}, so its version was not checked.`,
+    };
   }
 }
 
@@ -79,10 +115,21 @@ export type SerenaBinaryOutcome =
   | { status: "present" }
   | { status: "installed" }
   | { status: "upgraded" }
+  | Extract<SerenaBinaryProbe, { status: "unchecked" }>
   | { status: "incompatible"; version: string }
   | { status: "installed-not-on-path" }
   | { status: "install-failed"; error: string }
   | { status: "uv-missing" };
+
+/** Check the binary on PATH after a uv command that succeeded. */
+function outcomeAfter(done: "installed" | "upgraded"): SerenaBinaryOutcome {
+  const serena = probeSerenaBinary();
+  if (serena.status === "missing") return { status: "installed-not-on-path" };
+  if (serena.status === "unchecked") return serena;
+  return serenaReplCompatibility(serena.version) === false
+    ? { status: "incompatible", version: serena.version }
+    : { status: done };
+}
 
 /**
  * Install a missing Serena binary and optionally upgrade an incompatible one.
@@ -92,24 +139,25 @@ export function ensureSerenaBinary(opts?: {
   autoUpdate?: boolean;
   onInstallStart?: () => void;
 }): SerenaBinaryOutcome {
-  const current = readSerenaBinaryVersion();
-  if (current !== undefined) {
-    if (supportsSerenaRepl(current)) return { status: "present" };
+  const current = probeSerenaBinary();
+  // A check that ran out of time is no reason to install Serena again. One
+  // that failed may be a broken installation, which uv can repair.
+  if (current.status === "unchecked" && current.timedOut) return current;
+  if (current.status === "read") {
+    if (serenaReplCompatibility(current.version) !== false)
+      return { status: "present" };
     if (opts?.autoUpdate) {
       try {
         upgradeSerenaBinary();
-        const upgraded = readSerenaBinaryVersion();
-        if (upgraded === undefined) return { status: "installed-not-on-path" };
-        return supportsSerenaRepl(upgraded)
-          ? { status: "upgraded" }
-          : { status: "incompatible", version: upgraded };
+        return outcomeAfter("upgraded");
       } catch {
         // The caller can guide users whose installed binary is still old.
       }
     }
-    return { status: "incompatible", version: current };
+    return { status: "incompatible", version: current.version };
   }
-  if (!isUvAvailable()) return { status: "uv-missing" };
+  if (!isUvAvailable())
+    return current.status === "missing" ? { status: "uv-missing" } : current;
 
   opts?.onInstallStart?.();
   try {
@@ -117,11 +165,7 @@ export function ensureSerenaBinary(opts?: {
       stdio: "ignore",
       timeout: SERENA_INSTALL_TIMEOUT_MS,
     });
-    const installed = readSerenaBinaryVersion();
-    if (installed === undefined) return { status: "installed-not-on-path" };
-    return supportsSerenaRepl(installed)
-      ? { status: "installed" }
-      : { status: "incompatible", version: installed };
+    return outcomeAfter("installed");
   } catch (err) {
     return {
       status: "install-failed",

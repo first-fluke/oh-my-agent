@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**Las rutas no interactivas** (`--yes`, `--ci`, `CI=true`) nunca escriben la configuración global de git. Solo muestran una nota de omisión con los comandos para corregirlo manualmente.
+**Las rutas no interactivas** (`--yes`, `--ci`, `CI=true` y `oma update` sin una terminal) nunca escriben la configuración global de git. Solo muestran una nota de omisión con los comandos para corregirlo manualmente.
 
-`oma doctor` informa de las mismas comprobaciones en **Git Config**, cuenta las diferencias como incidencias, las expone como `gitRecommended` en la salida `--json` y puede aplicar las correcciones de forma interactiva.
+`oma doctor` informa de las mismas comprobaciones en **Git Config**, cuenta las diferencias como incidencias, las expone como `gitRecommended` en la salida `--json` y puede aplicar las correcciones de forma interactiva. Sin una terminal no pregunta nada y solo informa de ellas.
 
 ### 8. Configuración de MCP
 

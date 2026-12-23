@@ -191,6 +191,7 @@ vi.mock("../../platform/manifest.js", () => ({
   getLocalVersion: miscState.getLocalVersion,
   saveLocalVersion: miscState.saveLocalVersion,
   readVersionInstallMode: vi.fn(() => null),
+  hasInstalledProject: vi.fn(() => false),
 }));
 vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,

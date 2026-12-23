@@ -78,6 +78,11 @@ export interface LinkOptions {
    */
   refreshSymlinks?: boolean;
   /**
+   * The first install of this project, the only run that may point git's
+   * `core.hooksPath` at oma's hooks.
+   */
+  firstInstall?: boolean;
+  /**
    * Definition root to reconcile. Project mode writes vendor projections here;
    * global mode reads definitions here and writes native vendor paths under
    * HOME. Defaults to the install context resolved by the CLI bootstrap.
@@ -144,7 +149,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
   const root = opts.root ?? safeGetInstallRoot();
   const global = safeGetInstallMode() === "global";
   const nativeRoot = global ? homedir() : root;
-  const { quiet = false, dryRun = false } = opts;
+  const { quiet = false, dryRun = false, firstInstall } = opts;
   const plan: LinkPlanEntry[] = [];
   const result: LinkResult = {
     vendors: [],
@@ -414,7 +419,7 @@ export function link(opts: LinkOptions = {}): LinkResult {
       join(root, OMA_HOOKS_DIR, "commit-msg"),
       "write",
       "ensureCoAuthorGuardHook",
-      () => ensureCoAuthorGuardHook(root),
+      () => ensureCoAuthorGuardHook(root, { firstInstall }),
     );
     if (guard?.status === "written")
       done(`git: co-author guard (${OMA_HOOKS_DIR}/commit-msg)`);

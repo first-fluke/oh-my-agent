@@ -154,6 +154,7 @@ const miscState = vi.hoisted(() => ({
   getLocalVersion: vi.fn(async () => "8.5.2"),
   saveLocalVersion: vi.fn(async () => {}),
   readVersionInstallMode: vi.fn(() => null),
+  hasInstalledProject: vi.fn(() => false),
   applyCursorRules: vi.fn(() => []),
   mergeRulesIndexForVendor: vi.fn(() => false),
   ensureSerenaProject: vi.fn(() => ({
@@ -163,7 +164,9 @@ const miscState = vi.hoisted(() => ({
   })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
   inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  ensureSerenaBinary: vi.fn(() => ({ status: "present" })),
+  ensureSerenaBinary: vi.fn<
+    typeof import("../../io/serena.js").ensureSerenaBinary
+  >(() => ({ status: "present" })),
   acquireLock: vi.fn(() => ({ ok: true, release: vi.fn() })),
   bindInstallLockRelease: vi.fn((release: () => void) => release),
 }));
@@ -204,6 +207,7 @@ vi.mock("../../platform/manifest.js", () => ({
   getLocalVersion: miscState.getLocalVersion,
   saveLocalVersion: miscState.saveLocalVersion,
   readVersionInstallMode: miscState.readVersionInstallMode,
+  hasInstalledProject: miscState.hasInstalledProject,
 }));
 vi.mock("../../platform/rules.js", () => ({
   applyCursorRules: miscState.applyCursorRules,
@@ -616,6 +620,24 @@ describe("install --global: _install.json schema and meta", () => {
     expect(modeStampCalls).toHaveLength(1);
   });
 
+  it("says that the Serena check did not finish, not that Serena is missing", async () => {
+    const message =
+      "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.";
+    miscState.ensureSerenaBinary.mockReturnValueOnce({
+      status: "unchecked",
+      timedOut: true,
+      message,
+    });
+
+    await install({ yes: true });
+
+    expect(promptState.log.warn).toHaveBeenCalledWith(message);
+    expect(promptState.log.warn).not.toHaveBeenCalledWith(
+      expect.stringMatching(/not on PATH|not found/),
+    );
+    expect(promptState.outro).toHaveBeenCalledWith("Done!");
+  });
+
   it("saves alternative providers before linking and skips all Serena setup", async () => {
     await install({
       yes: true,
@@ -655,6 +677,26 @@ describe("install --global: _install.json schema and meta", () => {
     ).filter((args) => args.length === 3);
     expect(modeStampCalls).toEqual([[tmpDir, expect.any(String), "project"]]);
   });
+
+  // link() may set core.hooksPath only then. The files that make a project an
+  // installed one are written during the install, so the check has to run first.
+  it.each([
+    { installed: false, firstInstall: true },
+    { installed: true, firstInstall: false },
+  ])(
+    "links with firstInstall $firstInstall when installed is $installed",
+    async ({ installed, firstInstall }) => {
+      miscState.hasInstalledProject.mockImplementationOnce(
+        () => installed || fsState.writeFileSync.mock.calls.length > 0,
+      );
+
+      await install({ yes: true });
+
+      expect(link).toHaveBeenCalledWith(
+        expect.objectContaining({ firstInstall }),
+      );
+    },
+  );
 
   it.todo(
     "never writes .claude.json (FORBIDDEN_VENDOR_FILES) — link() is fully mocked so no real file writes occur",

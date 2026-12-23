@@ -169,7 +169,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Osierocone wrappery dostawców (`danglingWrappers` w JSON): dowiązania i wygenerowane pliki wrapperów, które oma zapisało w katalogu dostawcy (wybranego lub nie), a których workflow lub umiejętność nie istnieje już w `.agents/`. Host pokazuje każdy z nich jako polecenie czytające brakujący plik. Każdy wlicza się do łącznej liczby problemów, a raport podaje polecenie, które je usuwa (`oma link`).
 - Wycofane umiejętności (`retiredSkills` w JSON): umiejętności zainstalowane przez oma, których to wydanie już nie dostarcza. Są zachowywane, bo na dysku nie widać, czy zostały przez ciebie zmienione, a raport wypisuje polecenie usuwające każdą z nich. To informacja, nie jest liczona jako problem.
 
-**Automatyczna naprawa:** Jeśli wykryto brakujące umiejętności, `doctor` oferuje ich interaktywną instalację. Jeśli zalecana konfiguracja git jest nieobecna lub błędna, oferuje te same globalne poprawki wymagające zgody co install/update.
+**Automatyczna naprawa:** Jeśli wykryto brakujące umiejętności, `doctor` oferuje ich interaktywną instalację. Jeśli zalecana konfiguracja git jest nieobecna lub błędna, oferuje te same globalne poprawki wymagające zgody co install/update. Bez terminala albo przy `CI=true` lub `OMA_YES=1` o nic nie pyta i zgłasza te problemy wraz z poleceniem, które naprawia każdy z nich.
 
 **Przykłady:**
 ```bash
@@ -215,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Kopiuje nowe pliki do `.agents/`.
 7. Przywraca zachowane pliki.
 8. Aktualizuje adaptacje dostawców i odświeża dowiązania symboliczne. Domyślnie dotyka tylko katalogów dostawców, które już istnieją w projekcie. Ten sam krok usuwa wrappery oma, których workflow lub umiejętność nie istnieje już w `.agents/`, w każdym katalogu dostawcy, także u dostawców niewybranych i w wycofanym katalogu `.gemini/`. To czyszczenie działa również wtedy, gdy instalacja jest już aktualna.
-9. Oferuje zalecaną **globalną** konfigurację git (taką samą, jak przy install: `rerere.enabled`, `init.defaultBranch`). Pomijana przy `--yes` / `--ci`.
+9. Oferuje zalecaną **globalną** konfigurację git (taką samą, jak przy install: `rerere.enabled`, `init.defaultBranch`). Pomijana przy `--yes` / `--ci` oraz bez terminala.
 
 **Przykłady:**
 ```bash

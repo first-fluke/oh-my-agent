@@ -4,6 +4,7 @@ import { maybeApplyRecommendedGitConfig } from "../../../io/git-recommended.js";
 import { checkStarred } from "../../../io/github.js";
 import { serenaReplUpgradeMessage } from "../../../io/serena/binary.js";
 import { formatDaemonFailure } from "../../../io/serena-daemon/failure.js";
+import { isUnattended } from "../../../utils/unattended.js";
 import type { DoctorReport } from "../types.js";
 
 export async function renderFooter(report: DoctorReport): Promise<void> {
@@ -31,7 +32,7 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     );
   } else if (report.serenaBinary.installed) {
     p.note(
-      `${pc.green("✅")} serena binary on PATH\n${pc.dim(report.serenaBinary.version || "version not read: `serena --version` did not finish in time")}`,
+      `${pc.green("✅")} serena binary on PATH\n${pc.dim(report.serenaBinary.version || "version not read: `serena --version` failed or did not finish in time")}`,
       "Serena Binary",
     );
   } else {
@@ -100,9 +101,8 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
 }
 
 /**
- * Report recommended global git settings and offer interactive fixes when
- * something is missing or wrong. Does not mutate config in non-TTY / cancelled
- * paths beyond the shared maybeApply helper (which is always interactive here).
+ * Report recommended global git settings, and offer to fix them when somebody
+ * can answer. The report itself already holds the fix commands.
  */
 async function renderGitRecommended(report: DoctorReport): Promise<void> {
   const git = report.gitRecommended;
@@ -133,7 +133,8 @@ async function renderGitRecommended(report: DoctorReport): Promise<void> {
   p.note(lines.join("\n"), "Git Config");
 
   // Offer the same opt-in apply path used by install/update.
-  await maybeApplyRecommendedGitConfig({ nonInteractive: false });
+  if (!isUnattended())
+    await maybeApplyRecommendedGitConfig({ nonInteractive: false });
 }
 
 /**

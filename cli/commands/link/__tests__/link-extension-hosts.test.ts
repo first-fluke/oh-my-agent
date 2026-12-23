@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -83,4 +83,27 @@ describe("link in a project without a hook vendor", () => {
       );
     },
   );
+});
+
+// Regression: `oma update` set core.hooksPath in the config of the clone, which
+// all its worktrees share, and git then ignores the hooks in .git/hooks.
+describe("core.hooksPath of the clone", () => {
+  it.each([
+    { run: "an update", firstInstall: undefined, expected: "" },
+    { run: "the first install", firstInstall: true, expected: ".githooks" },
+  ])("is $expected after $run", ({ firstInstall, expected }) => {
+    writeFileSync(
+      join(root, ".agents", "oma-config.yaml"),
+      "language: en\nmodel_preset: auto\nvendors: [opencode]\nscm:\n  co_author:\n    enabled: true\n    email: agent@example.com\n",
+    );
+    setInstallContext({ mode: "project", installRoot: root });
+
+    link({ quiet: true, firstInstall });
+
+    const { stdout } = spawnSync("git", ["config", "core.hooksPath"], {
+      cwd: root,
+      encoding: "utf-8",
+    });
+    expect(stdout.trim()).toBe(expected);
+  });
 });

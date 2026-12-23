@@ -1,14 +1,28 @@
 import * as p from "@clack/prompts";
 import pc from "picocolors";
 import { getAllSkills } from "../../../platform/skills-installer.js";
+import { isUnattended } from "../../../utils/unattended.js";
 import { installSkillsFromRemote } from "../report.js";
 import type { DoctorReport } from "../types.js";
 
 export async function promptRepair(report: DoctorReport): Promise<void> {
   if (report.missingSkills.length === 0) return;
 
+  const found = `Found ${report.missingSkills.length} missing/incomplete skill(s)`;
+  if (isUnattended()) {
+    const fix =
+      report.skillChecks.length === 0
+        ? "oma install"
+        : "oma update --with-new-skills";
+    p.note(
+      `${pc.yellow("⚠️")} ${found}\n${pc.dim(`Fix: ${fix}`)}`,
+      "Missing Skills",
+    );
+    return;
+  }
+
   const shouldRepair = await p.confirm({
-    message: `Found ${report.missingSkills.length} missing/incomplete skill(s). Install them?`,
+    message: `${found}. Install them?`,
     initialValue: true,
   });
 

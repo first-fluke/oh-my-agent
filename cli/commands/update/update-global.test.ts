@@ -124,9 +124,9 @@ const serenaState = vi.hoisted(() => ({
 }));
 
 const serenaBinaryState = vi.hoisted(() => ({
-  readSerenaBinaryVersion: vi.fn<() => string | undefined>(
-    () => "Serena 2.1.0",
-  ),
+  probeSerenaBinary: vi.fn<
+    typeof import("../../io/serena/binary.js").probeSerenaBinary
+  >(() => ({ status: "read", version: "Serena 2.1.0" })),
   upgradeSerenaBinary: vi.fn(),
 }));
 
@@ -209,6 +209,13 @@ const skillsState = vi.hoisted(() => ({
 // Module mocks
 // ---------------------------------------------------------------------------
 
+/** The file descriptors that are a terminal. */
+const terminals = vi.hoisted(() => new Set<number>());
+vi.mock("node:tty", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("node:tty")>()),
+  isatty: (fd: number) => terminals.has(fd),
+}));
+
 vi.mock("@clack/prompts", () => ({
   intro: vi.fn(),
   outro: vi.fn(),
@@ -290,6 +297,7 @@ vi.mock("../../state/runtime-migration.js", () => runtimeMigrationState);
 // ---------------------------------------------------------------------------
 
 import * as clack from "@clack/prompts";
+import { maybeApplyRecommendedGitConfig } from "../../io/git-recommended.js";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -332,6 +340,13 @@ function seedInstallDir(
   );
 }
 
+/** Run as a person or an agent does: no CI, and these terminals. */
+function leaveCi(terminalFds: number[]): void {
+  vi.stubEnv("CI", "");
+  vi.stubEnv("OMA_YES", "");
+  for (const fd of terminalFds) terminals.add(fd);
+}
+
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -346,6 +361,7 @@ describe("update --global: _install.json lifecycle", () => {
     process.env.OMA_HOME = tmpDir;
     // Use CI=true so update() skips TTY-specific paths (console.clear etc.)
     process.env.CI = "true";
+    terminals.clear();
 
     vi.clearAllMocks();
     migrationState.migrateGlobalHome
@@ -394,9 +410,9 @@ describe("update --global: _install.json lifecycle", () => {
       autoUpdate: false,
       trustAllProjects: true,
     });
-    serenaBinaryState.readSerenaBinaryVersion
+    serenaBinaryState.probeSerenaBinary
       .mockReset()
-      .mockReturnValue("Serena 2.1.0");
+      .mockReturnValue({ status: "read", version: "Serena 2.1.0" });
     serenaBinaryState.upgradeSerenaBinary.mockReset();
     configState.loadOmaConfig.mockReturnValue({
       language: "en",
@@ -425,6 +441,7 @@ describe("update --global: _install.json lifecycle", () => {
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
 
+    vi.unstubAllEnvs();
     if (originalOmaHome === undefined) delete process.env.OMA_HOME;
     else process.env.OMA_HOME = originalOmaHome;
 
@@ -477,6 +494,32 @@ describe("update --global: _install.json lifecycle", () => {
       }
     },
   );
+
+  it.each([
+    ["asks a person at a terminal", [0, 1], false],
+    ["asks nothing without a terminal", [], true],
+  ])("%s at the end of an update", async (_name, fds, nonInteractive) => {
+    leaveCi(fds);
+    vi.spyOn(console, "clear").mockImplementation(() => {});
+    githubState.isGhInstalled.mockReturnValue(true);
+    githubState.isGhAuthenticated.mockReturnValue(true);
+    githubState.isAlreadyStarred.mockReturnValue(false);
+
+    try {
+      await update({ global: true, force: true });
+
+      expect(maybeApplyRecommendedGitConfig).toHaveBeenCalledExactlyOnceWith({
+        nonInteractive,
+      });
+      // The offer to star the repository.
+      expect(clackConfirm).toHaveBeenCalledTimes(nonInteractive ? 0 : 1);
+      expect(linkState.link).toHaveBeenCalled();
+    } finally {
+      githubState.isGhInstalled.mockReset();
+      githubState.isGhAuthenticated.mockReset();
+      githubState.isAlreadyStarred.mockReset();
+    }
+  });
 
   it("migrates before acquiring the update lock and projects common skills before copying", async () => {
     await update({ global: true, force: true, ci: true });
@@ -595,9 +638,10 @@ describe("update --global: _install.json lifecycle", () => {
       autoUpdate: true,
       trustAllProjects: true,
     });
-    serenaBinaryState.readSerenaBinaryVersion.mockReturnValueOnce(
-      "Serena 1.8.0",
-    );
+    serenaBinaryState.probeSerenaBinary.mockReturnValueOnce({
+      status: "read",
+      version: "Serena 1.8.0",
+    });
 
     await update({ global: true, ci: true });
 
@@ -605,9 +649,82 @@ describe("update --global: _install.json lifecycle", () => {
     expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
   });
 
+  describe("when the Serena check does not finish", () => {
+    const unchecked = {
+      status: "unchecked",
+      timedOut: true,
+      message:
+        "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.",
+    } as const;
+
+    it("says so on an install that is current, and leaves nothing to set up", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      serenaBinaryState.probeSerenaBinary.mockReturnValue(unchecked);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      const messages = output.mock.calls.flat().join("\n");
+      expect(messages).toContain(unchecked.message);
+      expect(messages).not.toContain("Serena is missing");
+      expect(messages).toContain("OMA assets are already up to date!");
+    });
+
+    it("says so after the upgrade that made the next start a cold one", async () => {
+      configState.loadSerenaConfig.mockReturnValue({
+        autoUpdate: true,
+        trustAllProjects: true,
+      });
+      serenaBinaryState.probeSerenaBinary
+        .mockReturnValueOnce({ status: "read", version: "Serena 2.1.0" })
+        .mockReturnValueOnce(unchecked);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, force: true, ci: true });
+
+      expect(serenaBinaryState.upgradeSerenaBinary).toHaveBeenCalledOnce();
+      const messages = output.mock.calls.flat().join("\n");
+      expect(messages).toContain("Serena upgrade check completed.");
+      expect(messages).toContain(unchecked.message);
+      expect(messages).not.toContain("Serena is missing");
+    });
+  });
+
+  it("tells how to install a Serena that is missing", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({ status: "missing" });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    const messages = output.mock.calls.flat().join("\n");
+    expect(messages).toContain(
+      "Serena is missing. Run `uv tool install -p 3.13 serena-agent@latest`.",
+    );
+    expect(messages).toContain("OMA assets are current.");
+  });
+
+  it("does not call a Serena version that it cannot parse outdated", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({
+      status: "read",
+      version: "unrecognized",
+    });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    const messages = output.mock.calls.flat().join("\n");
+    expect(messages).not.toContain("Serena v2 is required");
+    expect(messages).toContain("OMA assets are already up to date!");
+  });
+
   it("shows both deferred CUE migration and outdated Serena without redownloading assets", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    serenaBinaryState.readSerenaBinaryVersion.mockReturnValue("Serena 1.8.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({
+      status: "read",
+      version: "Serena 1.8.0",
+    });
     migrationsState.runMigrationsWithStatus.mockReturnValue({
       actions: [],
       requiresReconcile: false,
@@ -1125,8 +1242,11 @@ describe("update --global: _install.json lifecycle", () => {
       expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
     });
 
-    it("asks an interactive run before replacing the assets and stops on no", async () => {
-      delete process.env.CI;
+    it.each([
+      ["asks a person at a terminal before replacing the assets", [0, 1], 1],
+      ["asks nothing without a terminal", [], 0],
+    ])("%s and stops without a yes", async (_name, fds, questions) => {
+      leaveCi(fds);
       selfUpdateState.maybeSelfUpdate.mockResolvedValue({
         triggered: false,
         reason: "disabled",
@@ -1137,10 +1257,14 @@ describe("update --global: _install.json lifecycle", () => {
       try {
         await update({ global: true });
 
-        expect(clackConfirm).toHaveBeenCalledTimes(1);
+        expect(clackConfirm).toHaveBeenCalledTimes(questions);
+        expect(vi.mocked(clack.log.error)).toHaveBeenCalledWith(
+          expect.stringContaining("oma update --allow-downgrade"),
+        );
         expect(process.exitCode).toBe(1);
         expect(writeCallCounts()).toEqual(NOTHING_WRITTEN);
       } finally {
+        clackConfirm.mockReset();
         process.exitCode = exitCode;
       }
     });
@@ -1317,6 +1441,16 @@ describe("update --global: _install.json lifecycle", () => {
       expect(tarballState.downloadAndExtract).toHaveBeenCalledOnce();
     },
   );
+
+  // core.hooksPath belongs to the clone, and only a first install may set it.
+  it("does not link as a first install", async () => {
+    await update({ global: true, ci: true });
+
+    expect(linkState.link).toHaveBeenCalled();
+    expect(linkState.link).not.toHaveBeenCalledWith(
+      expect.objectContaining({ firstInstall: true }),
+    );
+  });
 
   it("does not redownload for a state-only migration warning", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");

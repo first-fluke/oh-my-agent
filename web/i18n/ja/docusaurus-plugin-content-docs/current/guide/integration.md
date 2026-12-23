@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**非対話型のパス**（`--yes`、`--ci`、`CI=true`）では、グローバル Git 設定を書き込みません。手動で適用するためのコマンドを含むスキップメッセージだけを表示します。
+**非対話型のパス**（`--yes`、`--ci`、`CI=true`、ターミナルのない `oma update`）では、グローバル Git 設定を書き込みません。手動で適用するためのコマンドを含むスキップメッセージだけを表示します。
 
-`oma doctor` は同じ確認を **Git Config** の下で報告し、不一致を問題として数え、`--json` 出力では `gitRecommended` として公開します。対話型で修正を適用することもできます。
+`oma doctor` は同じ確認を **Git Config** の下で報告し、不一致を問題として数え、`--json` 出力では `gitRecommended` として公開します。対話型で修正を適用することもできます。ターミナルがない場合は何も質問せず、報告だけを行います。
 
 ### 8. MCP を設定する
 

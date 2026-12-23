@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-**Ścieżki nieinteraktywne** (`--yes`, `--ci`, `CI=true`) nigdy nie zapisują globalnej konfiguracji git. Wyświetlają tylko informację o pominięciu wraz z poleceniami ręcznej naprawy.
+**Ścieżki nieinteraktywne** (`--yes`, `--ci`, `CI=true` oraz `oma update` bez terminala) nigdy nie zapisują globalnej konfiguracji git. Wyświetlają tylko informację o pominięciu wraz z poleceniami ręcznej naprawy.
 
-`oma doctor` zgłasza te same kontrole w sekcji **Git Config**, liczy rozbieżności jako problemy, udostępnia je jako `gitRecommended` w wyjściu `--json` i może zastosować poprawki interaktywnie.
+`oma doctor` zgłasza te same kontrole w sekcji **Git Config**, liczy rozbieżności jako problemy, udostępnia je jako `gitRecommended` w wyjściu `--json` i może zastosować poprawki interaktywnie. Bez terminala o nic nie pyta i tylko je zgłasza.
 
 ### 8. Konfiguracja MCP
 

@@ -169,7 +169,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Verwaiste Vendor-Wrapper (`danglingWrappers` in JSON): Links und generierte Wrapper-Dateien, die oma in ein Vendor-Verzeichnis geschrieben hat (egal ob der Vendor ausgewählt ist) und deren Workflow oder Skill in `.agents/` nicht mehr existiert. Der Host zeigt jeden davon als Befehl an, der eine fehlende Datei liest. Jeder zählt zur Gesamtzahl der Probleme, und der Bericht nennt den Befehl, der sie entfernt (`oma link`).
 - Eingestellte Skills (`retiredSkills` in JSON): Skills, die oma installiert hat und die dieses Release nicht mehr ausliefert. Sie bleiben erhalten, weil sich auf der Festplatte nicht erkennen lässt, ob du sie geändert hast; der Bericht gibt für jeden den Befehl zum Entfernen aus. Das ist ein Hinweis und zählt nicht als Problem.
 
-**Automatische Reparatur:** Werden fehlende Skills erkannt, bietet `doctor` deren interaktive Installation an. Fehlt die empfohlene Git-Konfiguration oder ist sie falsch, werden dieselben optionalen globalen Korrekturen wie bei install/update angeboten.
+**Automatische Reparatur:** Werden fehlende Skills erkannt, bietet `doctor` deren interaktive Installation an. Fehlt die empfohlene Git-Konfiguration oder ist sie falsch, werden dieselben optionalen globalen Korrekturen wie bei install/update angeboten. Ohne Terminal sowie mit `CI=true` oder `OMA_YES=1` fragt es nichts und meldet diese Befunde zusammen mit dem jeweiligen Korrekturbefehl.
 
 **Beispiele:**
 ```bash
@@ -215,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Kopiert neue Dateien über `.agents/`.
 7. Stellt aufbewahrte Dateien wieder her.
 8. Aktualisiert Vendor-Anpassungen und erneuert Symlinks. Standardmäßig werden nur Vendor-Verzeichnisse berührt, die bereits im Projekt vorhanden sind. Derselbe Schritt entfernt omas Wrapper, deren Workflow oder Skill in `.agents/` nicht mehr existiert, in jedem Vendor-Verzeichnis, auch bei nicht ausgewählten Vendors und im eingestellten Verzeichnis `.gemini/`. Diese Bereinigung läuft auch, wenn die Installation bereits aktuell ist.
-9. Bietet die empfohlene **globale** Git-Konfiguration an (dieselbe optionale Einstellung wie bei install: `rerere.enabled`, `init.defaultBranch`). Unter `--yes` / `--ci` wird sie übersprungen.
+9. Bietet die empfohlene **globale** Git-Konfiguration an (dieselbe optionale Einstellung wie bei install: `rerere.enabled`, `init.defaultBranch`). Unter `--yes` / `--ci` und ohne Terminal wird sie übersprungen.
 
 **Beispiele:**
 ```bash

@@ -1,19 +1,12 @@
 import {
+  findSerenaBinary,
   SERENA_INSTALL_HINT,
+  SERENA_PROBE_TIMEOUT_MS,
   SERENA_UPGRADE_HINT,
   serenaReplCompatibility,
 } from "../../io/serena/binary.js";
 import type { CLICheck } from "../../types/index.js";
-import { findExecutable } from "../../utils/find-executable.js";
 import { checkCLI } from "./environment-checks.js";
-
-/**
- * `serena --version` starts a Python interpreter and imports the package. A
- * cold start (first run after a reboot or an upgrade) took 8.8 s on a machine
- * where a warm one takes 1.4 s, so the 5 s vendor-CLI probe budget reported
- * an installed serena as missing.
- */
-export const SERENA_PROBE_TIMEOUT_MS = 20_000;
 
 export type SerenaBinaryCheck = CLICheck & { replCompatible: boolean | null };
 
@@ -24,10 +17,11 @@ export interface SerenaBinaryDeps {
 }
 
 /**
- * Presence comes from PATH, not from the version probe finishing: a probe
- * that fails or times out says nothing about whether the MCP transport can
- * start `serena`. When the binary is on PATH but its version is unknown, the
- * REPL requirement cannot be judged, so it is not reported as incompatible.
+ * Same rule as `probeSerenaBinary`, which `oma install` and `oma update` use,
+ * but asynchronous so that it runs beside the other probes: presence comes
+ * from PATH, not from the version probe finishing. When the binary is on PATH
+ * but its version is unknown, the REPL requirement cannot be judged, so it is
+ * not reported as incompatible.
  */
 export async function checkSerenaBinary(
   deps: SerenaBinaryDeps = {},
@@ -42,7 +36,7 @@ export async function checkSerenaBinary(
         ["--version"],
         SERENA_PROBE_TIMEOUT_MS,
       ));
-  const find = deps.find ?? (() => findExecutable("serena"));
+  const find = deps.find ?? findSerenaBinary;
 
   const probed = await probe();
   if (probed.installed) {

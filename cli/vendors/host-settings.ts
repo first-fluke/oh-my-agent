@@ -160,10 +160,21 @@ function claudeEdits(root: string, telemetry: boolean): Edit[] {
 // --- Qwen Code ---------------------------------------------------------------
 
 /**
- * Lowest request timeout (ms). Qwen's own is short enough to cut off a long
- * agent turn; a higher value of the user's is kept.
+ * Lowest request timeout (ms) that a new setup gets. Qwen's own is 120 s. It
+ * bounds the connection and the first response, not the whole turn, and Qwen
+ * retries after it: a longer one helps a slow model, but nothing breaks
+ * without it.
  */
 const QWEN_REQUEST_TIMEOUT_MS = 300_000;
+/**
+ * Every release that wrote the timeout wrote at least one of these with it,
+ * whatever the telemetry choice. `hooksConfig` predates Qwen Code 0.25.
+ */
+const QWEN_SETUP_MARKS = [
+  ["privacy", "usageStatisticsEnabled"],
+  ["memory", "enableManagedAutoMemory"],
+  ["hooksConfig"],
+];
 const QWEN_SERVER_KEYS = new Set([
   "command",
   "args",
@@ -197,12 +208,19 @@ const qwenServerKeys: Edit = (doc) => {
  * Qwen reads the timeout from each `modelProviders` entry once there are any,
  * and warns about a top-level one it then ignores. Entries in the user's own
  * settings count too, and cannot be changed from the project.
+ *
+ * Only the first setup of a file writes the timeout. After that it belongs to
+ * whoever keeps the file: a repository that removed or lowered it did so on
+ * purpose, and an update on another machine must not bring it back.
  */
 function qwenTimeout(home: string): Edit {
   const topLevel = ["model", "generationConfig", "timeout"];
   return (doc, warn) => {
+    const firstSetup = QWEN_SETUP_MARKS.every(
+      (keys) => doc.get(keys) === undefined,
+    );
     const providers = doc.get(["modelProviders"]);
-    if (isRecord(providers))
+    if (firstSetup && isRecord(providers))
       for (const [name, list] of Object.entries(providers))
         if (Array.isArray(list))
           doc.set(
@@ -225,11 +243,13 @@ function qwenTimeout(home: string): Edit {
           );
     const user = readJsonForMerge(join(home, ".qwen", "settings.json"));
     const own = user.status === "ok" ? user.value.modelProviders : undefined;
-    const edit =
-      isRecord(providers) || (isRecord(own) && Object.keys(own).length > 0)
-        ? drop(topLevel)
-        : fill(topLevel, QWEN_REQUEST_TIMEOUT_MS, { isSet: meetsTimeout });
-    edit(doc, warn);
+    if (isRecord(providers) || (isRecord(own) && Object.keys(own).length > 0))
+      drop(topLevel)(doc, warn);
+    else if (firstSetup)
+      fill(topLevel, QWEN_REQUEST_TIMEOUT_MS, { isSet: meetsTimeout })(
+        doc,
+        warn,
+      );
   };
 }
 
@@ -360,6 +380,8 @@ function hostSettings(
       vendor: "qwen",
       path: join(native, ".qwen", "settings.json"),
       edits: [
+        // First, because the edits below write and remove its marks.
+        qwenTimeout(home),
         qwenServerKeys,
         drop(["contentGenerator"]),
         drop(["hooksConfig"]),
@@ -370,7 +392,6 @@ function hostSettings(
           isSet: isBoolean,
         }),
         fill(["memory", "enableManagedAutoDream"], false, { isSet: isBoolean }),
-        qwenTimeout(home),
         telemetry
           ? drop(["privacy", "usageStatisticsEnabled"])
           : force(["privacy", "usageStatisticsEnabled"], false),

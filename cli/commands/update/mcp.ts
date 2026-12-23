@@ -16,6 +16,7 @@ import {
 } from "../../platform/install-presets.js";
 import { hasInstalledProject } from "../../platform/manifest.js";
 import { loadDevToolsBrowsers } from "../../utils/config.js";
+import { isUnattended } from "../../utils/unattended.js";
 import { ensureAsideInstalled } from "../../vendors/aside.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { reportEgoStatus } from "../../vendors/ego.js";
@@ -29,15 +30,10 @@ export async function updateMcp(options: UpdateOptions = {}): Promise<void> {
   }
   const release = lockInstall(root);
   try {
-    const nonInteractive = Boolean(
-      options.yes ||
-        options.ci ||
-        ["1", "true"].includes(process.env.OMA_YES ?? "") ||
-        ["1", "true"].includes(process.env.CI ?? ""),
-    );
+    const nonInteractive = options.yes || options.ci || isUnattended();
     const vendors = resolveUpdateVendors(root, options);
     // No saved selection: the prompt pre-selects Aside for a person, while
-    // --yes / CI resolve to none (same contract as `oma install`). A saved
+    // unattended runs resolve to none (same contract as `oma install`). A saved
     // install preset supplies its browser bundle when the key is absent.
     const requestedPreset = options.preset;
     if (

@@ -18,10 +18,11 @@ import {
   PACKAGE_NAME,
 } from "../../io/self-update.js";
 import {
-  readSerenaBinaryVersion,
+  probeSerenaBinary,
   SERENA_INSTALL_HINT,
+  type SerenaBinaryProbe,
+  serenaReplCompatibility,
   serenaReplUpgradeMessage,
-  supportsSerenaRepl,
   upgradeSerenaBinary,
 } from "../../io/serena/binary.js";
 import {
@@ -85,6 +86,7 @@ import {
 } from "../../utils/config.js";
 import { LOCAL_CONFIG_NAME } from "../../utils/config-layers.js";
 import { loadProviders } from "../../utils/providers.js";
+import { isUnattended } from "../../utils/unattended.js";
 import { syncBrowserMcp } from "../../vendors/browser-mcp.js";
 import { isClaudeMcpServerRejected } from "../../vendors/claude/mcp-approval.js";
 import { link } from "../link/run.js";
@@ -144,36 +146,43 @@ async function finishUpdate(cwd: string, ui: UpdateUI, assetStatus: string) {
   );
 }
 
+/**
+ * What the user must repair, if anything. `oma doctor` counts the same two
+ * states as problems, and no others.
+ */
+function serenaProblem(serena: SerenaBinaryProbe): string | undefined {
+  if (serena.status === "missing")
+    return `Serena is missing. Run \`${SERENA_INSTALL_HINT}\`.`;
+  if (
+    serena.status === "read" &&
+    serenaReplCompatibility(serena.version) === false
+  )
+    return serenaReplUpgradeMessage(serena.version);
+  return undefined;
+}
+
+/** Returns false when the user must repair Serena. */
 function refreshSerenaBinary(
   cwd: string,
   ui: UpdateUI,
   checkForUpdates: boolean,
 ): boolean {
-  let version = readSerenaBinaryVersion();
-  if (
-    loadSerenaConfig(cwd).autoUpdate &&
-    (checkForUpdates || (version !== undefined && !supportsSerenaRepl(version)))
-  ) {
+  let serena = probeSerenaBinary();
+  const outdated = serena.status === "read" && serenaProblem(serena);
+  if (loadSerenaConfig(cwd).autoUpdate && (checkForUpdates || outdated)) {
+    let outcome = "Serena upgrade check completed.";
     try {
       upgradeSerenaBinary();
-      version = readSerenaBinaryVersion();
-      if (supportsSerenaRepl(version)) {
-        ui.note("Serena upgrade check completed.", "Serena");
-      }
+      serena = probeSerenaBinary();
     } catch {
-      if (supportsSerenaRepl(version)) {
-        ui.note("Could not check for Serena upgrades.", "Serena");
-      }
+      outcome = "Could not check for Serena upgrades.";
     }
+    if (!serenaProblem(serena)) ui.note(outcome, "Serena");
   }
-  if (supportsSerenaRepl(version)) return true;
-  ui.note(
-    version === undefined
-      ? `Serena is missing. Run \`${SERENA_INSTALL_HINT}\`.`
-      : serenaReplUpgradeMessage(version),
-    "Serena",
-  );
-  return false;
+  const problem = serenaProblem(serena);
+  if (problem) ui.note(problem, "Serena");
+  else if (serena.status === "unchecked") ui.note(serena.message, "Serena");
+  return problem === undefined;
 }
 
 function refreshGortexProject(cwd: string, ui: UpdateUI): boolean {
@@ -305,13 +314,7 @@ async function resolveOlderCli(
 
 export async function update(options: UpdateOptions = {}): Promise<void> {
   const { force = false, ci = false, yes = false } = options;
-  const nonInteractive =
-    ci ||
-    yes ||
-    process.env.OMA_YES === "1" ||
-    process.env.OMA_YES === "true" ||
-    process.env.CI === "true" ||
-    process.env.CI === "1";
+  const nonInteractive = ci || yes || isUnattended();
 
   if (!ci && process.stdout.isTTY) console.clear();
 

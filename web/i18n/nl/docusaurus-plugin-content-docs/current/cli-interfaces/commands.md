@@ -169,7 +169,7 @@ oma doctor [--json] [--output <format>] [--profile]
 - Verweesde vendor-wrappers (`danglingWrappers` in JSON): links en gegenereerde wrapperbestanden die oma in een vendormap heeft geschreven, of de vendor nu geselecteerd is of niet, waarvan de workflow of skill niet meer bestaat in `.agents/`. De host toont elk ervan als een commando dat een ontbrekend bestand leest. Elk telt mee in het totale aantal problemen, en het rapport noemt het commando dat ze verwijdert (`oma link`).
 - Vervallen skills (`retiredSkills` in JSON): skills die oma heeft geïnstalleerd en die deze release niet meer levert. Ze blijven staan, omdat op schijf niet te zien is of je ze hebt gewijzigd, en het rapport toont voor elke skill het commando om die te verwijderen. Dit is een melding en telt niet als probleem.
 
-**Automatisch herstel:** als ontbrekende skills worden gevonden, biedt `doctor` aan ze interactief te installeren. Als aanbevolen git-configuratie ontbreekt of onjuist is, biedt het dezelfde globale opt-in-herstelacties als install/update.
+**Automatisch herstel:** als ontbrekende skills worden gevonden, biedt `doctor` aan ze interactief te installeren. Als aanbevolen git-configuratie ontbreekt of onjuist is, biedt het dezelfde globale opt-in-herstelacties als install/update. Zonder terminal, of met `CI=true` of `OMA_YES=1`, vraagt het niets en meldt het deze bevindingen met het commando dat elk ervan oplost.
 
 **Voorbeelden:**
 ```bash
@@ -215,7 +215,7 @@ oma update [-f, --force] [--with-new-skills] [--ci] [-y, --yes] [--all] [--vendo
 6. Kopieert nieuwe bestanden naar `.agents/`.
 7. Zet behouden bestanden terug.
 8. Werkt vendor-aanpassingen bij en vernieuwt symlinks. Standaard worden alleen vendormappen aangeraakt die al in het project bestaan. Dezelfde stap verwijdert oma's wrappers waarvan de workflow of skill niet meer bestaat in `.agents/`, in elke vendormap, ook van niet-geselecteerde vendors en in de vervallen map `.gemini/`. Deze opschoning draait ook wanneer de installatie al up-to-date is.
-9. Biedt aanbevolen **globale** git-configuratie aan (dezelfde opt-in als bij install: `rerere.enabled`, `init.defaultBranch`). Wordt overgeslagen onder `--yes` / `--ci`.
+9. Biedt aanbevolen **globale** git-configuratie aan (dezelfde opt-in als bij install: `rerere.enabled`, `init.defaultBranch`). Wordt overgeslagen onder `--yes` / `--ci` en zonder terminal.
 
 **Voorbeelden:**
 ```bash

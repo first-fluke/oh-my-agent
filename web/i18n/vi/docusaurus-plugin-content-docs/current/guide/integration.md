@@ -89,9 +89,9 @@ git config --global rerere.enabled true
 git config --global init.defaultBranch main
 ```
 
-Đường non-interactive (`--yes`, `--ci` hoặc `CI=true`) không bao giờ ghi global git config; chỉ in ghi chú skip kèm command sửa thủ công.
+Đường non-interactive (`--yes`, `--ci`, `CI=true` hoặc `oma update` không có terminal) không bao giờ ghi global git config; chỉ in ghi chú skip kèm command sửa thủ công.
 
-`oma doctor` báo cùng các check dưới **Git Config**, tính mismatch là issue, expose qua `gitRecommended` trong output `--json` và có thể apply fix interactive.
+`oma doctor` báo cùng các check dưới **Git Config**, tính mismatch là issue, expose qua `gitRecommended` trong output `--json` và có thể apply fix interactive. Khi không có terminal, lệnh không hỏi gì mà chỉ báo cáo.
 
 ### 8. Cấu hình MCP
 
