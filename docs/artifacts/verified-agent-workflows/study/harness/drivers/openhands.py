@@ -30,8 +30,11 @@ Windows, no Docker, tools in the local shell):
   CLI 1.16.0, SDK 1.21.0 and litellm 1.83.14, the versions of the release's lock):
   - Settings, MCP servers, hooks, skills, subagents, LLM profiles and caches of the user
     lie below the home directory (`~/.openhands`, `~/.agents`). Only the first two have
-    a variable of their own, so every run gets an empty home. It holds one file, the
-    settings (`settings`): the CLI's default agent, with a log of the API's answers.
+    a variable of their own, so every run gets a home of its own. It holds one file, the
+    settings (`settings`): the CLI's default agent, with a log of the API's answers. The
+    folder for temporary files is in it too, because OpenHands keeps earlier versions of
+    every edited file there and leaves them behind (Amendment 16;
+    openhands/tools/file_editor/utils/history.py).
   - The CLI always loads public skills from github.com/OpenHands/extensions. Only the
     branch can be chosen (EXTENSIONS_REF).
   - litellm loads a `.env` file from any directory above its installation and its table

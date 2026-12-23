@@ -37,11 +37,27 @@ def own_variables(*names: str) -> dict:
     return {name: os.environ[name] for name in names if name in os.environ}
 
 
+def own_temp(folder: Path) -> dict:
+    """Variables that make a new, empty directory the place for the temporary files of a process and of everything that it
+    starts. The driver deletes it after the run. In the folder of the machine, the agent of a later run could read them
+    (DESIGN.md Amendment 16)."""
+    folder.mkdir(parents=True)
+    return dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(folder))
+
+
 def own_home(home: Path) -> dict:
-    """Variables that make a new, empty directory the home of a process and of everything that it starts."""
-    home.mkdir(parents=True)
+    """Variables that make a new directory the home of a process and of everything that it starts.
+
+    It is empty but for the folders that programs expect there: one for temporary files, and on Windows those for
+    application data. Without AppData/Local, PowerShell writes its cache into the project (Amendment 16).
+    """
+    own = {"HOME": str(home), **own_temp(home / "tmp")}  # a short name, because long paths are off on Windows by default
+    if os.name != "nt":
+        return own
+    for name in ("Local", "Roaming"):
+        (home / "AppData" / name).mkdir(parents=True)
     drive, path = os.path.splitdrive(home)
-    return {"HOME": str(home), **({"USERPROFILE": str(home), "HOMEDRIVE": drive, "HOMEPATH": path} if os.name == "nt" else {})}
+    return {**own, "USERPROFILE": str(home), "HOMEDRIVE": drive, "HOMEPATH": path}
 
 
 def files_above(project: Path, names) -> list[str]:

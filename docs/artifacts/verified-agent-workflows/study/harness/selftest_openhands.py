@@ -249,10 +249,7 @@ def main() -> int:
     endpoint, machine, page, failed, said = Endpoint(), out / "machine", out / "documentation.md", [], []
     pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
     write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
-    os.environ.update(own_home(machine), LLM_API_KEY=KEY)
-    temp = machine / "tmp"
-    temp.mkdir(exist_ok=True)
-    os.environ.update(dict.fromkeys(("TMPDIR", "TEMP", "TMP"), str(temp)))
+    os.environ.update(own_home(machine), LLM_API_KEY=KEY)  # it also has the folder for temporary files, machine/tmp
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
@@ -302,7 +299,7 @@ def main() -> int:
     expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[0][2].splitlines()],
            [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
     expect("copies of the project's files in the temp folder of the machine",
-           [str(path.relative_to(temp)) for path in temp.rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
+           [str(path) for path in (machine / "tmp").rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
     expect("the files in the archived patch", re.findall(rb"(?m)^diff --git a/(\S+)", patch), [b"lib/limit.js"])
     expect("CRLF in the archived patch, as the editor wrote it", b"\r\n" in patch, os.name == "nt")
     expect("what is left in the work directory", [path.name for path in (out / "w").iterdir()], [])

@@ -33,6 +33,11 @@ Confirmed in the mini-win smoke test (Claude Code 2.1.353, native
 - CLAUDE_CODE_DISABLE_AUTO_MEMORY=1 switches auto memory off (Amendment 13). Its
   directory lies in the config directory and is named after the project's path, so a
   resolution run could read what the repetition at the same path had noted.
+- Every run has a folder of its own for temporary files, which the driver deletes
+  (Amendment 16). The CLI keeps the output of commands in `claude/` there, for about
+  30 days, so in the machine's folder the agent of a later run could read it. In Git
+  Bash, `/tmp` is that own folder only if no other Git Bash is open. In the config
+  directory a run leaves nothing but an empty folder, `session-env/<session id>`.
 - The init event has to show the pinned runtime and nothing of the user's or the
   machine's own configuration (`foreign`). The rules ask where an entry comes from and
   not for its name, because the lists of built-in skills, subagents and plugins can
@@ -51,8 +56,10 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
+from studylib.common import discard
+
 from .base import (
-    NOT_PINNED, executable, files_above, lines, own_variables, refused, run_cli, version_problem, write_prompt,
+    NOT_PINNED, executable, files_above, lines, own_temp, own_variables, refused, run_cli, version_problem, write_prompt,
 )
 
 SHELL_TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
@@ -207,13 +214,14 @@ class ClaudeCodeDriver:
         if outside:
             return refused(self.name, outside)
         defined = defined_here(ctx["root"])
-        argv = self.argv(ctx)
-        env = {**ctx["env"], **own_variables("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER": "1",
+        argv, temp = self.argv(ctx), out / "tmp"
+        env = {**ctx["env"], **own_temp(temp), **own_variables("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER": "1",
                "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
         started = time.perf_counter()
         # The prompt goes on stdin: a pointer to prompt.md outside the repository is
         # refused under acceptEdits (no-shell runs), and stdin avoids multi-line argv.
         status = run_cli(argv, ctx, env, self.timeout, out / "events.jsonl", out / "stderr.txt", input_text=ctx["prompt"])
+        discard(temp)
         init, data, tools, limit = parse_stream(lines(out / "events.jsonl"))
         metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "argv": argv[1:],
                    "tool_calls": dict(tools),
