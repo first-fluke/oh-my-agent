@@ -94,14 +94,15 @@ def versions_case(work: Path) -> list[str]:
     write_text(work / "mise.py", LAUNCHER)
     for tool in ("node", "npm", "python"):
         launcher(work / "tools", tool, sys.executable, str(work / "mise.py"), shutil.which(tool))
+    launcher(work / "tools", "claude", sys.executable, str(work / "mise.py"), sys.executable, "-c", "print('2.1.353 (Claude Code)')")
     launcher(work / "silent", "npm", sys.executable, "-c", "pass")
-    command = [sys.executable, str(STUDY_ROOT / "harness/run_study.py"), "--runtime", "R2", "--work", str(work / "w")]
+    command = [sys.executable, str(STUDY_ROOT / "harness/run_study.py"), "--runtime", "R1", "R2", "--work", str(work / "w")]
     for first, silent in (("tools", False), ("silent", True)):
         path = os.pathsep.join([str(work / first), str(work / "tools"), os.environ["PATH"]])
         environment = {**{name: value for name, value in os.environ.items() if name != "LLM_API_KEY"}, "PATH": path}
         said = run(command, STUDY_ROOT, env=environment)["stdout"].splitlines()
         # Without a key and a seal nothing starts in either case. What counts is what else the runner complains about.
-        _expect(problems, "complaints about OMA", [line for line in said if "OMA reports" in line], [])
+        _expect(problems, "complaints about OMA and R1's CLI", [line for line in said if "OMA reports" in line or "claude" in line], [])
         _expect(problems, f"complaints about npm, silent={silent}", [line for line in said if "npm" in line],
                 [f"- npm does not say its version in {work / 'w'}, so no record could name it"] if silent else [])
         if "Nothing was started:" not in said:

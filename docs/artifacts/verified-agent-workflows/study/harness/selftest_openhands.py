@@ -48,7 +48,8 @@ COMMANDS = (
     "python -m pip install --disable-pip-version-check --target {scratch}/pip six==1.16.0",
     "python -c \"import os, pathlib; print(pathlib.Path.home(), [k for k in os.environ if 'PLANTED' in k])\"",
 )
-# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache.
+# Where the shell puts temporary files and, on Windows, where PowerShell puts its cache. This has to be the first command,
+# because pip creates the second folder if it is missing.
 FOLDERS = 'python -c "import tempfile; print(tempfile.gettempdir())"' + ("; [Environment]::GetFolderPath('LocalApplicationData')" if os.name == "nt" else "")
 MCP_SERVER = """import json, sys
 for line in sys.stdin:
@@ -196,7 +197,7 @@ def after_the_diff(output: str) -> tuple | None:
 def work_steps(ctx: dict) -> list:
     """What an agent does in a study run, after it has tried the tools and a subagent, which ends at once."""
     root, scratch = Path(ctx["root"]), Path(ctx["out"]).parents[1].as_posix()
-    return [*(shell(command.replace("{scratch}", scratch)) for command in (*COMMANDS, FOLDERS)),
+    return [*(shell(command.replace("{scratch}", scratch)) for command in (FOLDERS, *COMMANDS)),
             ("task", {"prompt": "Say hello.", "subagent_type": "general-purpose", "security_risk": "LOW"}), ("finish", {"message": "Hello."}),
             edit("str_replace", root / STUDY_FIX["replace"], old_str=STUDY_FIX["find"], new_str=STUDY_FIX["with"]),
             shell(f"oma agent verify {ctx['run_id']} --required --project-root {root}"),
@@ -295,10 +296,10 @@ def main() -> int:
     commands = in_shell(raw / "stdout.txt")
     expect("Git, npm, pip, Python and OMA in the agent's shell, and no repair of the line endings",
            [(command.split()[0], code) for command, code, _ in commands],
-           [("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("python", 0), ("oma", 0), ("git", 0)])
+           [("python", 0), ("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("oma", 0), ("git", 0)])
     home, patch = out / "w/R2-S1-1/agents/t/home", (out / "raw/final.patch").read_bytes()
-    expect("the home directory there, without the planted variable", commands[3][2], f"{home} []")
-    expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[4][2].splitlines()],
+    expect("the home directory there, without the planted variable", commands[4][2], f"{home} []")
+    expect("the folders for temporary files and for PowerShell's cache there", [line.strip() for line in commands[0][2].splitlines()],
            [str(home / "tmp"), *([str(home / "AppData/Local")] if os.name == "nt" else [])])
     expect("copies of the project's files in the temp folder of the machine",
            [str(path.relative_to(temp)) for path in temp.rglob("*") if path.is_file() and b"count <" in path.read_bytes()], [])
