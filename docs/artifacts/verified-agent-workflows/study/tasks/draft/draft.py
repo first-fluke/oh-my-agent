@@ -188,7 +188,7 @@ def claude(task_id: str, prompt: str, resume: str | None) -> dict:
         argv += ["--resume", resume]
     started = time.perf_counter()
     outcome = run(argv, p["repo"], env=task_env(task_id), timeout=7200, input_text=prompt)
-    init, result, tools = parse_stream(outcome["stdout"])
+    init, result, tools, _ = parse_stream(outcome["stdout"].split("\n"))
     return {"argv": argv[1:], "exit": outcome["exit"], "stdout": outcome["stdout"], "stderr": outcome["stderr"],
             "wall_seconds": round(time.perf_counter() - started, 1), "init": init, "result": result,
             "tools": dict(tools)}

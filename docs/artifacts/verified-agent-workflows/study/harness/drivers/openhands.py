@@ -28,7 +28,9 @@ Windows, no Docker, tools in the local shell):
   429 "insufficient balance"), the stream carries a `ConversationErrorEvent`
   with `code` and `detail`. They are copied into the run's metrics and returned
   as `runtime_error`, so run_task classes the run as a harness failure with its
-  cause instead of an agent failure.
+  cause instead of an agent failure. `code` is the class name of the SDK's error;
+  every HTTP 429 becomes `LLMRateLimitError` (openhands/sdk/llm/exceptions/mapping.py,
+  v1.21.0), which is the one signal for a limit (Amendment 12).
 - New conversations always get the default CLI tools (terminal, file_editor,
   task_tracker, task_tool_set); no flag or setting removes the terminal. The
   no-shell configuration (S1, P1) therefore uses the shim's `deny_verify` mode:
@@ -44,16 +46,16 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from studylib.common import read_json, run, write_text
+from studylib.common import read_json
 
-from .base import executable, write_prompt
+from .base import executable, lines, run_cli, version_problem, write_prompt
 
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens")
 
 
-def parse_events(stdout: str) -> list[dict]:
+def parse_events(stream) -> list[dict]:
     events = []
-    for line in stdout.splitlines():
+    for line in stream:
         if not line.startswith("{"):
             continue
         try:
@@ -87,11 +89,36 @@ def conversation_metrics(conversations: Path) -> dict:
     return metrics
 
 
+def runtime_error(status: int | None, errors: list[dict], metrics: dict, model: str | None) -> dict | None:
+    """How the runtime itself failed, or None. A run that reached its step cap ended by the agent's own work."""
+    failures = [e for e in errors if e["code"] != "MaxIterationsReached"]
+    limit = None
+    if status is None:
+        code, detail = "timeout", "the run reached its time limit"
+    elif failures:
+        code, detail = str(failures[-1]["code"]), str(failures[-1]["detail"])
+        limit = {"signal": f"ConversationErrorEvent with code {code}"} if code == "LLMRateLimitError" else None
+    elif status != 0 and not errors and metrics.get("execution_status") != "finished":
+        code, detail = "exit status", f"the CLI exited with status {status} and without an error event"
+    elif model and metrics.get("model") != model:
+        code, detail = "not the pinned runtime", f"the conversation reports the model {metrics.get('model')}"
+    else:
+        return None
+    return {"code": code, "detail": detail[:500], "limit": limit}
+
+
 class OpenHandsDriver:
     name = "openhands-cli"
 
-    def __init__(self, timeout: int = 3600):
+    def __init__(self, version: str, model: str | None, timeout: int = 3600):
+        self.pins = {"version": version, "model": model}
         self.timeout = timeout
+
+    def problem(self) -> str | None:
+        """Why no run can start with this installation, or None."""
+        if not self.pins["model"]:
+            return "no pinned model id yet (DESIGN.md, Amendment 3)"
+        return version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"])
 
     def argv(self, prompt_file: Path) -> list[str]:
         argv = [*executable("openhands", "STUDY_OPENHANDS"), "--headless", "--json", "-f", str(prompt_file)]
@@ -105,11 +132,11 @@ class OpenHandsDriver:
         conversations = out / "conversations"
         env = dict(ctx["env"], OPENHANDS_WORK_DIR=str(ctx["root"]), OPENHANDS_CONVERSATIONS_DIR=str(conversations),
                    OPENHANDS_SUPPRESS_BANNER="1", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        if self.pins["model"]:
+            env["LLM_MODEL"] = self.pins["model"]  # read with --override-with-envs
         started = time.perf_counter()
-        result = run(self.argv(prompt_file), ctx["root"], env=env, timeout=self.timeout)
-        write_text(out / "stdout.txt", result["stdout"])
-        write_text(out / "stderr.txt", result["stderr"])
-        events = parse_events(result["stdout"])
+        status = run_cli(self.argv(prompt_file), ctx, env, self.timeout, out / "stdout.txt", out / "stderr.txt")
+        events = parse_events(lines(out / "stdout.txt"))
         actions = [e for e in events if e.get("source") == "agent" and "action" in e]
         tools = Counter(e.get("tool_name") for e in actions)
         metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "events": len(events),
@@ -121,9 +148,7 @@ class OpenHandsDriver:
             # For example {"code": "LLMRateLimitError", "detail": "... insufficient balance"}: the
             # endpoint failed, not the agent. run_task classes the run as a harness failure with it.
             metrics["runtime_errors"] = errors
-        failed = result["exit"] != 0 or metrics.get("execution_status") not in ("finished", None)
-        outcome = {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics,
-                   "process_exit": result["exit"]}
-        if errors:
-            outcome["runtime_error"] = errors[-1]
-        return outcome
+        failed = status != 0 or metrics.get("execution_status") not in ("finished", None)
+        outcome = {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics, "process_exit": status}
+        error = runtime_error(status, errors, metrics, self.pins["model"])
+        return {**outcome, "runtime_error": error} if error else outcome

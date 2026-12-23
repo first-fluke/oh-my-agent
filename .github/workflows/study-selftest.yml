@@ -72,6 +72,8 @@ jobs:
         run: python "$STUDY/oracle/seal.py" --fetch
       - name: Harness self-test (scripted runner; oracle and baselines over its states)
         run: python "$STUDY/harness/selftest.py" --out "$RUNNER_TEMP/study-selftest"
+      - name: Plan of the full study (starts nothing)
+        run: python "$STUDY/harness/run_study.py" --plan
       - name: Results tables over the self-test states
         if: always()
         run: python "$STUDY/analysis/tables.py" "$RUNNER_TEMP/study-selftest" --out "$RUNNER_TEMP/study-selftest"
