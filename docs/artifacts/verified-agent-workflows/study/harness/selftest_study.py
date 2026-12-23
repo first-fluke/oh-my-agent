@@ -22,7 +22,7 @@ from harness.selftest_heldout import FIX, POOL, upstream
 from harness.selftest_oracle import repository
 from harness.selftest_seal import STUDY_FIX, FixtureAgent, sealed_study, study_claim, study_task
 from oracle.seal import heldout_for
-from studylib.common import git, prepare_repo, read_artifact, remove_tree, tree_patch, write_text
+from studylib.common import git, prepare_repo, read_artifact, remove_tree, run, tree_patch, write_text
 from studylib.tasks import base_date
 
 SECRET = "fixture-credential-0123456789"
@@ -231,6 +231,22 @@ def plan_case(work: Path) -> list[str]:
     return problems
 
 
+def refusal_case(work: Path) -> list[str]:
+    """The command itself starts nothing while something is missing, and it names everything that is.
+
+    Here that is R2's model id. The seal is missing too: either it is not published yet, or this checkout is shallow.
+    """
+    command = [sys.executable, str(Path(__file__).with_name("run_study.py")), "--runtime", "R2", "--work", str(work / "w")]
+    outcome = run(command, work)
+    problems = [f"missing in the output: {part}" for part in
+                ("Nothing was started:", "- R2: no pinned model id yet", "- The oracle refuses to run:") if part not in outcome["stdout"]]
+    _expect(problems, "exit status", outcome["exit"], PROBLEM)
+    inside = run([*command[:-1], str(Path(__file__).parent)], work)
+    if "lies in a Git checkout" not in inside["stdout"]:
+        problems.append("a work directory inside a Git checkout is accepted")
+    return problems if not problems else [*problems, (outcome["stdout"] + outcome["stderr"])[-600:]]
+
+
 PINS = {"model": "claude-opus-5-5", "version": "2.1.353", "effort": "medium"}
 INIT = {"type": "system", "subtype": "init", "model": PINS["model"], "claude_code_version": PINS["version"]}
 RESULT = {"type": "result", "subtype": "success", "is_error": False, "api_error_status": None, "result": "done"}
@@ -318,6 +334,7 @@ CASES = {
     "study: a failed set-up stops the runner": broken_set_up_case,
     "study: which repetitions and resolution runs are missing": rules_case,
     "study: plan of the full study, one runner at a time": plan_case,
+    "study: the command refuses while something is missing": refusal_case,
     "drivers: only the named signals are a limit": signals_case,
     "drivers: a hanging CLI is ended and keeps its trajectory": cut_off_cli_case,
     "study: a file named nul": odd_files_case,
