@@ -28,7 +28,7 @@ from baselines import full_reexec, hash_cache, no_gate  # noqa: E402
 from harness import induce, prompt  # noqa: E402
 from oracle import oracle, seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    commit_all, init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree,
+    agent_env, commit_all, init_repo, last_json, oma_argv, oma_env, project_files, read_json, remove_tree,
     rel, run, tree_patch, write_json, write_text,
 )
 from studylib.plan import load_plan, save_plan, task as plan_task  # noqa: E402
@@ -136,10 +136,10 @@ class Harness:
         self.oracle_environment = oracle.prepare(self.root, self.base_sha, self.spec, self.home / "oracle-env")
         self.bin_dir = self.out / "bin"
         install_shim(self.bin_dir)
-        self.env = oma_env(self.state_home, {
+        self.env = agent_env(oma_env(self.state_home, {
             "STUDY_SHIM_CTX": str(self.ctx_file),
             "PATH": str(self.bin_dir) + os.pathsep + os.environ.get("PATH", ""),
-        })
+        }), self.spec.get("env", {}))
         write_json(self.ctx_file, self.ctx)
 
     def prepare_environment(self):
@@ -414,6 +414,8 @@ def main():
         runner = load_driver(args.driver)
     result = Harness(spec, runner, args.out).execute()
     print(f"{result['task']}: realised={result['realisation']}")
+    if args.driver != "scripted":
+        print(f"{args.out} is a work directory: nothing in it is redacted. Do not publish it, and delete it when you are done")
 
 
 if __name__ == "__main__":

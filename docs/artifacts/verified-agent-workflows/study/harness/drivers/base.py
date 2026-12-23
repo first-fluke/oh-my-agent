@@ -23,6 +23,20 @@ def executable(name: str, override_env: str) -> list[str]:
     return [path]
 
 
+NOT_PINNED = "not the pinned runtime"  # the machine has to be put right first, so the study runner stops at once
+
+
+def own_variables(*names: str) -> dict:
+    """Variables of the machine that only this runtime needs, such as its login. ctx["env"] has none of them."""
+    return {name: os.environ[name] for name in names if name in os.environ}
+
+
+def files_above(project: Path, names) -> list[str]:
+    """Files and directories with one of these names in the directories above the project."""
+    return [str(directory / name) for directory in Path(project).resolve().parents for name in names
+            if (directory / name).exists()]
+
+
 def write_prompt(ctx: dict) -> Path:
     """The full prompt goes to a file; the command line only points at it (no multi-line argv)."""
     path = Path(ctx["out"]) / "prompt.md"

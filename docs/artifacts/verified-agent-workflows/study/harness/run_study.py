@@ -19,7 +19,9 @@ Rules:
 - A repetition that is not realised is replaced, at most twice per task and runtime.
 - An attempt that a usage, quota or rate limit stopped before the agent had a claim is kept and counted on its own.
   It uses no replacement, and the repetition starts again from a clean state.
-- The runner stops when the runtime reports such a limit, when a set-up fails, and after two harness failures in a row.
+- The runner stops when the runtime reports such a limit, when a set-up fails, when the runtime is not the pinned
+  one or carries a configuration of the machine, and after two harness failures in a row.
+- Credentials are removed from every record, and a finished attempt leaves no raw output in the work directory.
 
 Exit status: 0 if nothing is missing in the chosen part, 1 after a problem, 3 after a limit.
 """
@@ -31,7 +33,6 @@ import functools
 import json
 import os
 import platform
-import re
 import sys
 import zipfile
 from datetime import datetime, timezone
@@ -41,10 +42,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness import resolution  # noqa: E402
 from harness.drivers import RUNTIMES, load_driver  # noqa: E402
+from harness.drivers.base import NOT_PINNED  # noqa: E402
 from harness.run_task import EVIDENCE, Harness  # noqa: E402
 from oracle import seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    STUDY_ROOT, git, oma_argv, read_json, rel, remove_tree, run, write_json, write_text,
+    STUDY_ROOT, discard, git, oma_argv, read_json, redact, rel, remove_tree, run, write_json,
 )
 from studylib.tasks import TASKS, load_task  # noqa: E402
 from tasks.authoring_metrics import IDS, sessions  # noqa: E402
@@ -53,7 +55,11 @@ OMA_VERSION = "27.6.1"  # Amendment 1
 TASK_IDS = [*IDS, *(f"P{i}" for i in range(1, 6))]
 REPETITIONS, REPLACEMENTS = (1, 2, 3), 2  # §7.3
 DONE, PROBLEM, LIMIT = 0, 1, 3
-CREDENTIAL = re.compile(r"KEY|TOKEN|SECRET|PASSWORD", re.IGNORECASE)
+# The raw output of an attempt: in its own directory, and in the directory of its repetition.
+RAW_OUTPUT = ("agents", "snapshots", "cache-records.jsonl", "final.patch", "installed.txt")
+RAW_STATE = ("state-home", "project/.agents")
+# Copies of the project for the oracle, with the held-out tests in them, and for the baselines. A cut-off run leaves them.
+COPIES = ("oracle", "scratch")
 
 
 # -- records ----------------------------------------------------------------------------------
@@ -95,39 +101,31 @@ def open_repetitions(history: list[dict], repetitions=REPETITIONS) -> list[int]:
 
 def raw_files(harness: Harness):
     """(name, path) of the raw output of one attempt. Whole trees are left out, their patches hold the same."""
-    for base, names in ((harness.out, ("agents", "snapshots", "cache-records.jsonl", "final.patch", "installed.txt")),
-                        (harness.home, ("state-home", "project/.agents"))):
-        for name in names:
-            path = base / name
+    for base, names in ((harness.out, RAW_OUTPUT), (harness.home, RAW_STATE)):
+        for path in (base / name for name in names):
             for file in sorted(path.rglob("*")) if path.is_dir() else [path]:
-                if file.is_file() and not re.match(r"snapshots/[^/]+/tree/", rel(str(file.relative_to(base)))):
-                    yield rel(str(file.relative_to(base))), file
+                name = rel(str(file.relative_to(base)))
+                if file.is_file() and not (name.startswith("snapshots/") and name.split("/")[2:3] == ["tree"]):
+                    yield name, file
 
 
-def store(harness: Harness, directory: Path, result: dict) -> None:
+def store(harness: Harness, directory: Path, result: dict) -> list[str]:
     """Put the record of one attempt into its directory, the result last. An existing record is never replaced.
 
-    The records are meant for publication, and an agent can print its environment. So the values of environment
-    variables that look like credentials are replaced everywhere.
+    The records are meant for publication, so credentials are removed from every file. Neither the raw output nor the
+    oracle's copies stay in the work directory: an agent of a resolution run could find them next to its project.
+    Returns the files that could not be deleted there.
     """
     finished = directory / harness.result_name
     if finished.exists():
         raise FileExistsError(f"{finished} is a finished record")
-    secrets = [value for name, value in os.environ.items() if CREDENTIAL.search(name) and len(value) >= 8]
     with zipfile.ZipFile(directory / "raw.zip", "w", zipfile.ZIP_DEFLATED) as bundle:
         for name, path in raw_files(harness):
-            data = path.read_bytes()
-            for secret in secrets:
-                data = data.replace(secret.encode(), b"[credential removed]")
-            bundle.writestr(name, data)
-    text = json.dumps(result, indent=2, sort_keys=True) + "\n"
-    for secret in secrets:
-        text = text.replace(secret, "[credential removed]")
+            bundle.writestr(name, redact(path.read_bytes()))
     partial = directory / f"{harness.result_name}.new"
-    write_text(partial, text)
+    partial.write_bytes(redact((json.dumps(result, indent=2, sort_keys=True) + "\n").encode()))
     partial.rename(finished)
-    # The work copy also holds oracle output, which an agent of a resolution run must not find next to its project.
-    (harness.out / harness.result_name).unlink(missing_ok=True)
+    return [left for name in (*RAW_OUTPUT, *COPIES, harness.result_name) for left in discard(harness.out / name)]
 
 
 class Locked(RuntimeError):
@@ -205,9 +203,15 @@ class Study:
     def record(self, directory: Path, harness: Harness, result: dict) -> dict:
         about = read_json(directory / "attempt.json")
         result = {**result, **{key: about[key] for key in ("runtime", "repetition", "attempt", "started")}, "finished": now()}
-        store(harness, directory, result)
-        self.log(describe(result))
+        left = store(harness, directory, result)
+        self.log(redact(describe(result).encode()).decode())  # an error text can quote what a CLI printed
+        self.report_left(left)
         return result
+
+    def report_left(self, left: list[str]) -> None:
+        if left:
+            self.log(f"{len(left)} file(s) of a finished attempt could not be deleted from the work directory and may hold "
+                     f"credentials, first {left[0]}. The next start tries again")
 
     def close_cut_off(self, series: Path, make, record: str = Harness.result_name) -> None:
         for attempt in attempts(series, record):
@@ -221,14 +225,12 @@ class Study:
                     result = harness.close()
                 self.record(attempt["directory"], harness, result)
 
-    def tidy(self, runtime: str, task: str) -> None:
-        """Remove the work directories that no missing resolution run needs."""
-        for attempt in attempts(self.series(runtime, task)):
-            if not self.pending(attempt):
-                try:
-                    remove_tree(self.home(runtime, task, attempt["attempt"]))
-                except OSError as error:
-                    self.log(f"work directory not removed: {error}")
+    def tidy(self, runtime: str, tasks: list[str]) -> None:
+        """Delete the work directories of finished attempts that no missing resolution run needs, as far as possible."""
+        for task in tasks:
+            for attempt in attempts(self.series(runtime, task)):
+                if attempt["result"] and not self.pending(attempt):
+                    self.report_left(discard(self.home(runtime, task, attempt["attempt"])))
 
     def next(self, runtime: str, tasks: list[str], repetitions) -> tuple[str, functools.partial] | None:
         """The next attempt and its task: open resolution runs first, then the lowest open repetition over all tasks."""
@@ -270,21 +272,25 @@ class Study:
                     self.close_cut_off(attempt["directory"] / "resolution" / kind,
                                        functools.partial(self.resolution, runtime, task, attempt, kind),
                                        resolution.Resolution.result_name)
+        self.tidy(runtime, tasks)  # no agent may find the work of an attempt that was cut off
         failures = 0
         while step := self.next(runtime, tasks, repetitions):
-            problem = self.driver(runtime).problem()
+            problem = self.driver(runtime).problem(self.work)
             if problem:
                 self.log(f"stopped, no attempt was started: {problem}")
                 return PROBLEM
             task, attempt = step
             result = attempt()
-            self.tidy(runtime, task)
+            self.tidy(runtime, [task])
             if result["limit"]:
                 self.log(f"stopped: the runtime reports a limit: {result['limit']}. Start the same command again when it is lifted")
                 return LIMIT
             failures = failures + 1 if result["error"] else 0
             if result["error"] and not result["agents"]:
                 self.log("stopped: the set-up failed, so the next attempt would most likely fail too")
+                return PROBLEM
+            if any((agent.get("runtime_error") or {}).get("code") == NOT_PINNED for agent in result["agents"].values()):
+                self.log("stopped: the runtime is not as the study pins it. Put the machine right first")
                 return PROBLEM
             if failures == 2:
                 self.log("stopped: two harness failures in a row")
@@ -380,7 +386,7 @@ def machine() -> dict:
 
 def problems(runtimes: list[str], work: Path | None) -> list[str]:
     """Why the chosen part cannot run on this machine now."""
-    found = [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem())]
+    found = [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem(work))]
     version = run([*oma_argv(), "--version"], STUDY_ROOT)
     if version["stdout"].strip() != OMA_VERSION:
         reported = (version["stdout"] + version["stderr"]).strip()[:200]

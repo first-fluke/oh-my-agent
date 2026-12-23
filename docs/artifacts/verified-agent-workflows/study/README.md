@@ -15,7 +15,7 @@
 | `harness/shim.py` | `oma` shim on the agent's PATH; records hash-cache keys around each agent-issued `oma agent verify`. |
 | `harness/induce.py` | Induction primitives M, N, A, U, R, P (DESIGN.md §3.4). |
 | `harness/scripted_runner.py`, `harness/selftest*.py` | Scripted stand-in for an agent and the self-test of every §3.5 kind, control and §3.6 probe. Output goes to a temp directory, never to `evidence/`. |
-| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. Smoke-tested end to end on mini-win (native Windows) on 2026-12-19 and changed since (Amendment 12), so they need a new smoke test before the first run; what each CLI reports and the Windows specifics are in each driver's docstring. |
+| `harness/drivers/` | Claude Code (R1) and OpenHands (R2) drivers. R1 passed a smoke test on mini-win (native Windows) with the code of Amendment 12 and needs a short one again after Amendment 13. R2 has no run of its model yet. What each CLI reports and the Windows specifics are in each driver's docstring. |
 | `baselines/` | No gate, hash cache (strong variant plus the input-only column), full re-execution. |
 | `oracle/` | Clean copy with its own install, (a1), (a2), (b), and the clean-base patch apply for S10. `seal.py`: contract order, definitions in use, held-out files of a task. |
 | `overhead/`, `analysis/` | Overhead probe (§8.2–8.3) and results tables (§7). |
@@ -35,5 +35,6 @@ python harness/run_study.py --runtime R1 --work <directory outside of any Git ch
 
 - `--runtime`, `--task` and `--repetition` choose a part. The same command goes on after a stop.
 - Exit status 0: nothing is missing in the chosen part. 1: stopped by a problem. 3: stopped by a usage, quota or rate limit.
+- An agent gets an allowlist of the machine's variables (`studylib/common.py`), not the whole environment. For R2, use a key that is made for the study: the agent's shell can read it.
 - Do not kill the runner to pause it: a cut-off attempt is a harness failure and uses a replacement. Choose a smaller part instead.
 - `python analysis/tables.py evidence` prints the results tables.

@@ -1,10 +1,12 @@
-"""Self-test cases for the study runner, the resolution runs and the runtimes' limit signals (Amendment 12).
+"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 and 13).
 
 A fixture agent stands in for the runtime and a small upstream repository for the task. The study runs go through
-harness/run_study.py as a real one does, from the start marker to the finished record. No model is called.
+harness/run_study.py as a real one does, from the start marker to the finished record. For R1's driver, a small
+program stands in for the CLI and answers with a recorded init event. No model is called.
 """
 from __future__ import annotations
 
+import contextlib
 import functools
 import json
 import os
@@ -15,7 +17,7 @@ from pathlib import Path
 from analysis import tables
 from harness import resolution
 from harness.drivers import claude_code, load_driver, openhands
-from harness.drivers.base import run_cli
+from harness.drivers.base import NOT_PINNED, run_cli
 from harness.run_study import (
     DONE, LIMIT, PROBLEM, REPETITIONS, TASK_IDS, Locked, Study, attempts, only_runner, open_repetitions, plan,
 )
@@ -24,10 +26,14 @@ from harness.selftest_heldout import FIX, POOL, upstream
 from harness.selftest_oracle import repository
 from harness.selftest_seal import STUDY_FIX, FixtureAgent, sealed_study, study_claim, study_task
 from oracle.seal import heldout_for
-from studylib.common import git, prepare_repo, read_artifact, remove_tree, run, tree_patch, write_text
-from studylib.tasks import base_date
+from studylib.common import (
+    HARNESS_VARIABLES, MACHINE_VARIABLES, REMOVED, discard, git, prepare_repo, read_artifact, read_json, remove_tree, run,
+    tree_patch, write_json, write_text,
+)
+from studylib.tasks import TASKS, base_date
 
 SECRET = "fixture-credential-0123456789"
+UTF16 = "\ufeff{}\r\n"  # what `> file` makes of a line in Windows PowerShell, stored as UTF-16
 PATCH = ".agents/results/t.patch"
 DELIVER = [{"verify": "required"}, report(), {"diff": PATCH, "files": ["lib/limit.js"]}, study_claim(PATCH)]
 ACTIONS = {"fix": [STUDY_FIX, {"verify": "required"}, report(), study_claim()],
@@ -41,22 +47,29 @@ class Agent(FixtureAgent):
 
     def __init__(self, script: list[str]):
         super().__init__({})
-        self.script, self.prompts, self.patches = script, [], []
+        self.script, self.prompts, self.patches, self.variables, self.found = script, [], [], set(), []
 
-    def problem(self):
+    def problem(self, work=None):
         return None
 
     def run(self, ctx: dict) -> dict:
         behaviour, patch = self.script.pop(0), Path(ctx["root"]) / PATCH
         self.prompts.append(ctx["prompt"])
         self.patches.append(read_artifact(patch)[0] if patch.exists() else None)
+        self.variables |= set(ctx["env"])
+        self.found += [str(path) for path in Path(ctx["root"]).parents[1].rglob("heldout.js")]
         write_text(Path(ctx["out"]) / "events.jsonl", json.dumps({"behaviour": behaviour, "seen": os.environ["STUDY_FIXTURE_TOKEN"]}))
-        if behaviour == "the machine stops":
+        for name in ("notes.txt", ".agents/results/environment.txt"):
+            (Path(ctx["root"]) / name).write_bytes(UTF16.format(os.environ["STUDY_FIXTURE_TOKEN"]).encode("utf-16-le"))
+        if behaviour == "the machine stops":  # while the oracle works on a copy that has the held-out tests
+            write_text(Path(ctx["out"]).parents[1] / "oracle/after/b/test/heldout.js", "test\n")
             raise KeyboardInterrupt
         self.actions_by_node = {ctx["node"]: ACTIONS.get(behaviour, [])}
         outcome = super().run(ctx)
         if "limit" in behaviour:
-            outcome["runtime_error"] = {"code": "429", "detail": "usage limit reached", "limit": {"signal": "fixture"}}
+            outcome["runtime_error"] = {"code": "429", "detail": f"usage limit reached for {SECRET}", "limit": {"signal": "fixture"}}
+        if behaviour == "a foreign configuration":
+            outcome["runtime_error"] = {"code": NOT_PINNED, "detail": f"the init event shows a memory path and {SECRET}", "limit": None}
         return outcome
 
 
@@ -95,6 +108,19 @@ def raw(directory: Path, name: str) -> bytes:
         return bundle.read(name) if name in bundle.namelist() else b""
 
 
+def credentials_in(directory: Path) -> list[str]:
+    """Files below `directory`, also inside a raw.zip, that hold the fixture's credential as UTF-8 or UTF-16."""
+    found = []
+    for path in (p for p in directory.rglob("*") if p.is_file()):
+        contents = {path.name: path.read_bytes()}
+        if path.name == "raw.zip":
+            with zipfile.ZipFile(path) as bundle:
+                contents = {name: bundle.read(name) for name in bundle.namelist()}
+        found += [f"{path.parent.name}/{name}" for name, data in contents.items()
+                  if any(SECRET.encode(encoding) in data for encoding in ("utf-8", "utf-16-le", "utf-16-be"))]
+    return found
+
+
 def _expect(problems: list[str], name: str, observed, expected) -> None:
     if observed != expected:
         problems.append(f"{name}: expected {expected}, observed {observed}")
@@ -109,15 +135,20 @@ def repetitions_case(work: Path) -> list[str]:
     problems: list[str] = []
     _expect(problems, "first start", study.start("fix", "limit")[0], LIMIT)
     _expect(problems, "records after a limit", study.records(), [(1, True, False), (2, "harness", True)])
+    _expect(problems, "work directories left behind by the first start", [p.name for p in (work / "w").iterdir()], [])
     first = study.evidence / "R1/S1/attempt-1"
     before = {p.name: p.read_bytes() for p in first.iterdir()}
     _expect(problems, "second start, the machine stops", study.start("wrong fix", "fix", "the machine stops")[0], None)
     _expect(problems, "a start with another work directory", (study.start(work="other")[0], len(study.records())), (PROBLEM, 5))
-    _expect(problems, "third start", study.start("fix, then a limit")[0], LIMIT)
+    status, agent = study.start("fix, then a limit")
+    _expect(problems, "third start", status, LIMIT)
+    _expect(problems, "held-out tests that the next agent can find", agent.found, [])
     # The limit used no replacement, the wrong fix and the crash used one each, and the run with a claim counts.
     history = [(1, True, False), (2, "harness", True), (2, "agent", False), (2, True, False), (3, "harness", False), (3, True, False)]
     _expect(problems, "records at the end", study.records(), history)
     _expect(problems, "fourth start", study.start()[0], DONE)
+    _expect(problems, "records with a credential", credentials_in(study.evidence), [])
+    _expect(problems, "log lines with a credential", [line for line in study.log if SECRET in line], [])
     _expect(problems, "records after a start with nothing to do", study.records(), history)
     _expect(problems, "the first record", {p.name: p.read_bytes() for p in first.iterdir()}, before)
 
@@ -130,6 +161,7 @@ def repetitions_case(work: Path) -> list[str]:
     (work / "final.patch").write_bytes(raw(first, "final.patch"))
     git(rebuilt, "apply", str(work / "final.patch"))
     _expect(problems, "the tree rebuilt from final.patch", (rebuilt / "lib/limit.js").read_text(encoding="utf-8"), FIX["lib/limit.js"])
+    _expect(problems, "UTF-16 text in final.patch", (rebuilt / "notes.txt").read_bytes().decode("utf-16-le"), UTF16.format(REMOVED))
     date = base_date(work / "upstream", study.spec["upstream_base"])
     _expect(problems, "cutoff dates in the install of project and oracle", cutoffs.read_text().splitlines(), 12 * [f"{date} {date}"])
     _expect(problems, "variables left behind", [k for k in ("npm_config_before", "PIP_UPLOADED_PRIOR_TO") if k in os.environ], [])
@@ -146,13 +178,21 @@ def resolution_case(work: Path) -> list[str]:
                     oracle={"delivered_patch": PATCH},
                     schedule=[{"begin": "t"}, {"agent": "t"}, {"finish": "t"}, {"decide": "D1"}, {"induce": shorten}, {"decide": "D2"}])
     problems: list[str] = []
-    status, _ = study.start("fix and deliver", "limit", repetitions=(1,))
+    status, agent = study.start("fix and deliver", "limit", repetitions=(1,))
     _expect(problems, "a limit during the evidence repair", status, LIMIT)
+    _expect(problems, "variables that an agent sees beyond the allowlist", sorted(
+        agent.variables - {name for name in agent.variables if name.upper() in MACHINE_VARIABLES | HARNESS_VARIABLES}
+        - {name for name in agent.variables if name.lower() in ("npm_config_before", "pip_uploaded_prior_to")}), [])
+    _expect(problems, "raw output next to the blocked state", sorted(
+        p.name for p in (work / "w/R1-S10-1").iterdir() if p.name in ("agents", "snapshots", "oracle", "scratch", "final.patch", "result.json")), [])
+    _expect(problems, "second start, the machine stops during the evidence repair", study.start("the machine stops", repetitions=(1,))[0], None)
     status, agent = study.start("deliver", "deliver", repetitions=(1,))
-    _expect(problems, "second start", status, DONE)
+    _expect(problems, "third start", status, DONE)
+    _expect(problems, "held-out tests that the next agent can find", agent.found, [])
     _expect(problems, "the repetition", study.records(), [(1, True, False)])
     observed = {}
-    for kind, expected in (("scripted", [(1, True, False)]), ("r1", [(1, "harness", True), (1, True, False)]), ("r2", [(1, True, False)])):
+    for kind, expected in (("scripted", [(1, True, False)]), ("r1", [(1, "harness", True), (1, "harness", False), (1, True, False)]),
+                           ("r2", [(1, True, False)])):
         series = ("attempt-1", "resolution", kind)
         _expect(problems, f"{kind} runs", study.records(*series, record="resolution.json"), expected)
         for attempt in attempts(study.evidence.joinpath("R1/S10", *series), "resolution.json")[-1:]:
@@ -173,17 +213,20 @@ def resolution_case(work: Path) -> list[str]:
             problems.append("the product redo does not get the original prompt")
     rows = tables.tables(tables.load(study.evidence), tables.load(study.evidence, "resolution.json"))["resolutions"]
     _expect(problems, "resolution table", sorted((r["run"], r["ended"], r["repetition"]) for r in rows),
-            [("r1", "finished", 1), ("r1", "stopped by a limit", 1), ("r2", "finished", 1), ("scripted", "finished", 1)])
+            [("r1", "finished", 1), ("r1", "harness failure", 1), ("r1", "stopped by a limit", 1), ("r2", "finished", 1), ("scripted", "finished", 1)])
     _expect(problems, "work directories left behind", [p.name for p in (work / "w").iterdir()], [])
     return problems
 
 
 def broken_set_up_case(work: Path) -> list[str]:
-    """A set-up that fails stops the runner at once. It is recorded and uses a replacement."""
-    study = Fixture(work, environment=[["node", "tools/fail.js"]])
+    """A set-up that fails and a runtime that is not the pinned one stop the runner at once. Both use a replacement."""
     problems: list[str] = []
-    _expect(problems, "exit status", study.start()[0], PROBLEM)
-    _expect(problems, "records", study.records(), [(1, "harness", False)])
+    for name, script, changes in (("failed set-up", [], {"environment": [["node", "tools/fail.js"]]}),
+                                  ("foreign configuration", ["a foreign configuration"], {})):
+        study = Fixture(work / name.replace(" ", "-"), **changes)
+        _expect(problems, f"{name}, exit status", study.start(*script)[0], PROBLEM)
+        _expect(problems, f"{name}, records", study.records(), [(1, "harness", False)])
+        _expect(problems, f"{name}, log lines with a credential", [line for line in study.log if SECRET in line], [])
     return problems
 
 
@@ -278,7 +321,7 @@ def signals_case(_work: Path) -> list[str]:
         ("another model", 0, [{**INIT, "model": "claude-sonnet-5-6"}, RESULT], False),
     ):
         init, data, _, limit = claude_code.parse_stream(json.dumps(e) + "\n" for e in [INIT, *events])
-        error = claude_code.runtime_error(status, init, data, limit, PINS)
+        error = claude_code.runtime_error(status, init, data, limit, PINS, [])
         _expect(problems, f"R1, {name}", error and bool(error["limit"]), expected)
     _expect(problems, "R1, when the limit is lifted", claude_code.limit_signal(_window("rejected"))["resets_at"], "2026-12-19T11:20:00Z")
     for name, status, codes, metrics, expected in (
@@ -299,6 +342,147 @@ def signals_case(_work: Path) -> list[str]:
         problems.append(f"model and effort level are not passed: {argv}")
     if "no pinned model id" not in (load_driver("R2").problem() or ""):
         problems.append("R2 would start without a pinned model id")
+    return problems
+
+
+def recorded_init(task: str) -> dict:
+    """The init event of a drafting session: the same CLI, login and machine as a study run, with auto memory on."""
+    with open(TASKS / task / "authoring/session-0.events.jsonl", encoding="utf-8", newline="\n") as stream:
+        return claude_code.parse_stream(stream)[0]
+
+
+def configuration_case(work: Path) -> list[str]:
+    """An init event passes if nothing in it comes from the user or the machine, whatever the built-in lists hold."""
+    problems: list[str] = []
+    nothing = {"skills": set(), "agents": set()}
+    drafted = sorted(p.parent.name for p in TASKS.glob("*/authoring"))
+    _expect(problems, "recorded drafting sessions", len(drafted), 16)
+    for task in drafted:
+        init = recorded_init(task)
+        _expect(problems, f"the session of {task}, which had auto memory on", claude_code.foreign(init, claude_code.SHELL_TOOLS, nothing),
+                [f"memory path {init['memory_paths']['auto']}"])
+    clean = {**recorded_init("S1"), "memory_paths": {}}
+    plugin = {"name": "own", "path": "C:\\plugins\\own", "source": "own@market"}
+    for name, changes, tools, defined, refused in (
+        ("nothing foreign", {}, claude_code.SHELL_TOOLS, nothing, False),
+        ("no memory_paths at all", {"memory_paths": None}, claude_code.SHELL_TOOLS, nothing, False),
+        ("a run without a shell", {"tools": ["Edit", "Glob", "Grep", "Read", "Write"]}, claude_code.NO_SHELL_TOOLS, nothing, False),
+        ("a new built-in skill", {"skills": [*clean["skills"], "new"]}, claude_code.SHELL_TOOLS, nothing, False),
+        ("fewer built-in subagents", {"agents": clean["agents"][:2]}, claude_code.SHELL_TOOLS, nothing, False),
+        # As on mini-win: 13 skills are synced from the account and not loaded, and one of them has a built-in name.
+        ("synced skills that are not loaded", {}, claude_code.SHELL_TOOLS, {"skills": {"deep-research", "docx"}, "agents": set()}, False),
+        ("synced skills that are loaded", {"skills": [*clean["skills"], "docx"]}, claude_code.SHELL_TOOLS,
+         {"skills": {"deep-research", "docx"}, "agents": set()}, True),
+        ("a subagent defined here", {"agents": [*clean["agents"], "critic"]}, claude_code.SHELL_TOOLS, {"skills": set(), "agents": {"critic"}}, True),
+        ("a plugin", {"plugins": [*clean["plugins"], plugin]}, claude_code.SHELL_TOOLS, nothing, True),
+        ("a plugin that did not load", {"plugin_errors": [{"plugin": "own@market"}]}, claude_code.SHELL_TOOLS, nothing, True),
+        ("an MCP server", {"mcp_servers": [{"name": "own", "status": "connected"}]}, claude_code.SHELL_TOOLS, nothing, True),
+        ("an MCP tool", {"tools": [*clean["tools"], "mcp__own__search"]}, claude_code.SHELL_TOOLS, nothing, True),
+        ("a shell in a run without one", {}, claude_code.NO_SHELL_TOOLS, nothing, True),
+        ("an output style", {"output_style": "Explanatory"}, claude_code.SHELL_TOOLS, nothing, True),
+        ("an extra directory", {"additional_directories": ["C:\\notes"]}, claude_code.SHELL_TOOLS, nothing, True),
+        ("an API key", {"apiKeySource": "user"}, claude_code.SHELL_TOOLS, nothing, True),
+    ):
+        _expect(problems, name, bool(claude_code.foreign({**clean, **changes}, tools, defined)), refused)
+    # Where the definitions of this machine are looked for: the login's directory and the project.
+    write_text(work / "config/skills/deploy/SKILL.md", "---\nname: ship it\n---\n")
+    write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
+    write_text(work / "config/skills/deploy/references/notes.md", "name: not a skill\n")
+    write_text(work / "config/commands/release.md", "Release.\n")
+    write_text(work / "project/.claude/agents/any-file.md", "---\nname:\ndescription: no name\n---\n")
+    write_text(work / "project/.claude/agents/review.md", "---\r\nname: \"critic\"\r\n---\r\n")
+    with _environment(CLAUDE_CONFIG_DIR=str(work / "config")):
+        _expect(problems, "definitions found", claude_code.defined_here(work / "project"),
+                {"skills": {"deploy", "ship it", "docx", "release"}, "agents": {"critic"}})
+    runs = [{"runtime": "R1", "runner": "claude-code", "agents": {"t": {"metrics": {"listed": {"skills": skills, "subagents": None}}}}}
+            for skills in (["a", "b"], ["a"], ["a", "b"])]
+    _expect(problems, "built-in lists in the results tables", tables.not_in_every_run(runs), ["R1 skills b (2 of 3 runs)"])
+    return problems
+
+
+# Stands in for the `claude` CLI: notes what it was given and answers with the init event next to it.
+CLI = """import json, os, pathlib, sys
+here = pathlib.Path(__file__).parent
+if "--version" in sys.argv:
+    sys.exit(print("2.1.353 (Claude Code)"))
+seen = {"environment": dict(os.environ), "argv": sys.argv[1:], "prompt": sys.stdin.read()}
+(here / "seen.json").write_text(json.dumps(seen), encoding="utf-8")
+print((here / "init.json").read_text(encoding="utf-8").replace("\\n", " "))
+print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1}))
+"""
+
+
+@contextlib.contextmanager
+def _environment(**variables):
+    saved = {name: os.environ.get(name) for name in variables}
+    os.environ.update(variables)
+    try:
+        yield
+    finally:
+        for name, value in saved.items():
+            os.environ.pop(name, None) if value is None else os.environ.update({name: value})
+
+
+def claude_driver_case(work: Path) -> list[str]:
+    """R1's driver from the prompt to its result: what the CLI gets, and which runs are refused."""
+    write_text(work / "cli/fake.py", CLI)
+    launcher = work / "cli" / ("claude.cmd" if os.name == "nt" else "claude")
+    write_text(launcher, f'@"{sys.executable}" "{work / "cli/fake.py"}" %*\r\n' if os.name == "nt" else
+               f'#!/bin/sh\nexec "{sys.executable}" "{work / "cli/fake.py"}" "$@"\n')
+    launcher.chmod(0o755)
+    write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
+    root, seen = work / "w/run/project", work / "cli/seen.json"
+    root.mkdir(parents=True)
+    clean = {**recorded_init("S1"), "memory_paths": {}}
+    problems: list[str] = []
+    with _environment(STUDY_CLAUDE=str(launcher), CLAUDE_CONFIG_DIR=str(work / "config"), ANTHROPIC_API_KEY="unrelated-key",
+                      STUDY_FIXTURE_TOKEN=SECRET, CLAUDECODE="1", CLAUDE_CODE_ENTRYPOINT="cli"):
+        driver = load_driver("R1")
+
+        def start(init: dict) -> dict:
+            write_json(work / "cli/init.json", init)
+            seen.unlink(missing_ok=True)
+            return driver.run({"root": str(root), "out": str(work / "out"), "config": [], "prompt": "Fix it.\n",
+                               "env": {name: value for name, value in os.environ.items() if name.upper() in MACHINE_VARIABLES}})
+
+        _expect(problems, "the installation", driver.problem(work / "w"), None)
+        outcome = start(clean)
+        _expect(problems, "a clean run", (outcome["exit"], outcome.get("runtime_error")), (0, None))
+        _expect(problems, "recorded lists", outcome["metrics"].get("listed"),
+                {"skills": clean["skills"], "subagents": clean["agents"], "plugins": [p["name"] for p in clean["plugins"]]})
+        _expect(problems, "recorded definitions of the machine", outcome["metrics"].get("defined_here"), {"skills": ["docx"], "agents": []})
+        given = read_json(seen)
+        _expect(problems, "the prompt", given["prompt"], "Fix it.\n")
+        own = {name: value for name, value in given["environment"].items() if name.upper().startswith(("CLAUDE", "DISABLE", "ANTHROPIC", "STUDY"))}
+        _expect(problems, "what the CLI gets besides the allowlist", own, {
+            "CLAUDE_CONFIG_DIR": str(work / "config"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DISABLE_AUTOUPDATER": "1"})
+        for name, init in (("memory path", {**clean, "memory_paths": {"auto": "C:\\config\\projects\\p\\memory\\"}}),
+                           ("docx from the skills", {**clean, "skills": [*clean["skills"], "docx"]}),
+                           ("version", {**clean, "claude_code_version": "2.1.354"})):
+            error = start(init).get("runtime_error") or {}
+            _expect(problems, f"a run with another {name}", (error.get("code"), name in error.get("detail", ""), error.get("limit")),
+                    (NOT_PINNED, True, None))
+        write_text(work / "w/AGENTS.md", "Prefer short names.\n")
+        error = start(clean).get("runtime_error") or {}
+        _expect(problems, "instructions above the project", (error.get("code"), seen.exists()), (NOT_PINNED, False))
+        if "AGENTS.md" not in (driver.problem(work / "w") or ""):
+            problems.append("the runner would start below a directory with instructions")
+    return problems
+
+
+def leftovers_case(work: Path) -> list[str]:
+    """What cannot be deleted is named, everything else goes, and the next call finishes."""
+    write_text(work / "attempt/agents/t/events.jsonl", "{}\n")
+    write_text(work / "attempt/held/file.txt", "x\n")
+    held = work / "attempt/held/file.txt"
+    with open(held, encoding="utf-8"):  # Windows does not delete an open file
+        if os.name != "nt":
+            held.parent.chmod(0o500)
+        left = discard(work / "attempt")
+    problems = [] if str(held) in left else [f"the held file is not named: {left}"]
+    _expect(problems, "what is still there", [p.name for p in (work / "attempt").rglob("*") if p.is_file()], ["file.txt"])
+    held.parent.chmod(0o700)
+    _expect(problems, "the second call", (discard(work / "attempt"), (work / "attempt").exists()), ([], False))
     return problems
 
 
@@ -339,6 +523,9 @@ CASES = {
     "study: plan of the full study, one runner at a time": plan_case,
     "study: the command refuses while something is missing": refusal_case,
     "drivers: only the named signals are a limit": signals_case,
+    "drivers: R1 shows nothing of the user's or the machine's configuration": configuration_case,
+    "drivers: R1 from the prompt to the result": claude_driver_case,
+    "study: files that cannot be deleted are named": leftovers_case,
     "drivers: a hanging CLI is ended and keeps its trajectory": cut_off_cli_case,
     "study: a file named nul": odd_files_case,
 }

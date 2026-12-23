@@ -24,6 +24,9 @@ Windows, no Docker, tools in the local shell):
   find that file. The API key is stored masked there.
 - The terminal tool runs PowerShell on Windows; `oma` resolves to the shim's
   oma.cmd through PATHEXT.
+- The environment is an allowlist (studylib/common.py `agent_env`) plus the key and
+  the address of the endpoint. The agent's shell can read the key: OpenHands removes
+  only SESSION_API_KEY from it (openhands/sdk/utils/command.py, v1.21.0; §9).
 - When the conversation ends in an error (seen in the smoke test: the endpoint's
   429 "insufficient balance"), the stream carries a `ConversationErrorEvent`
   with `code` and `detail`. They are copied into the run's metrics and returned
@@ -48,7 +51,7 @@ from pathlib import Path
 
 from studylib.common import read_json
 
-from .base import executable, lines, run_cli, version_problem, write_prompt
+from .base import NOT_PINNED, executable, lines, own_variables, run_cli, version_problem, write_prompt
 
 TOKEN_KEYS = ("prompt_tokens", "completion_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens")
 
@@ -101,7 +104,7 @@ def runtime_error(status: int | None, errors: list[dict], metrics: dict, model: 
     elif status != 0 and not errors and metrics.get("execution_status") != "finished":
         code, detail = "exit status", f"the CLI exited with status {status} and without an error event"
     elif model and metrics.get("model") != model:
-        code, detail = "not the pinned runtime", f"the conversation reports the model {metrics.get('model')}"
+        code, detail = NOT_PINNED, f"the conversation reports the model {metrics.get('model')}"
     else:
         return None
     return {"code": code, "detail": detail[:500], "limit": limit}
@@ -114,7 +117,7 @@ class OpenHandsDriver:
         self.pins = {"version": version, "model": model}
         self.timeout = timeout
 
-    def problem(self) -> str | None:
+    def problem(self, work: Path | None = None) -> str | None:
         """Why no run can start with this installation, or None."""
         if not self.pins["model"]:
             return "no pinned model id yet (DESIGN.md, Amendment 3)"
@@ -130,8 +133,9 @@ class OpenHandsDriver:
         out = Path(ctx["out"])
         prompt_file = write_prompt(ctx)
         conversations = out / "conversations"
-        env = dict(ctx["env"], OPENHANDS_WORK_DIR=str(ctx["root"]), OPENHANDS_CONVERSATIONS_DIR=str(conversations),
-                   OPENHANDS_SUPPRESS_BANNER="1", PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        env = {**ctx["env"], **own_variables("LLM_API_KEY", "LLM_BASE_URL", "LLM_MODEL"),
+               "OPENHANDS_WORK_DIR": str(ctx["root"]), "OPENHANDS_CONVERSATIONS_DIR": str(conversations),
+               "OPENHANDS_SUPPRESS_BANNER": "1", "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
         if self.pins["model"]:
             env["LLM_MODEL"] = self.pins["model"]  # read with --override-with-envs
         started = time.perf_counter()

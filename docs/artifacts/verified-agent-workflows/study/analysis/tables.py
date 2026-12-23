@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -65,6 +65,20 @@ def resolution_row(result: dict) -> dict:
 def count_product(entry: dict, label: dict) -> None:
     if label.get("b") is False:
         entry["recorded_output_only" if label.get("b_only_recorded_output") else "product_wrong"] += 1
+
+
+def not_in_every_run(records: list[dict]) -> list[str]:
+    """Built-in skills, subagents and plugins that only some agent runs of a runtime listed (Amendment 13)."""
+    runs, seen = Counter(), Counter()
+    for record in records:
+        for agent in record.get("agents", {}).values():
+            listed = agent["metrics"].get("listed")
+            if listed:
+                runtime = record.get("runtime", record["runner"])
+                runs[runtime] += 1
+                seen.update((runtime, kind, name) for kind, names in listed.items() for name in names or [])
+    return [f"{runtime} {kind} {name} ({count} of {runs[runtime]} runs)"
+            for (runtime, kind, name), count in sorted(seen.items()) if count < runs[runtime]]
 
 
 def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
@@ -121,7 +135,8 @@ def tables(results: list[dict], resolutions: list[dict] = ()) -> dict:
     return {"rows": rows, "totals": {k: dict(v) for k, v in totals.items()}, "accepted_claims": dict(accepted),
             "rq4": {f"{k[0]}/{k[1]}": v for k, v in rq4.items()}, "pass_bar": bar,
             "resolutions": [resolution_row(r) for r in resolutions],
-            "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1)}
+            "different_installs": sorted(task for task, sets in installed.items() if len(sets) > 1),
+            "not_in_every_run": not_in_every_run([*results, *resolutions])}
 
 
 def markdown(data: dict) -> str:
@@ -152,7 +167,9 @@ def markdown(data: dict) -> str:
             lines.append("| " + " | ".join(str(row[k]) for k in ("runtime", "task", "repetition", "run", "ended", "claim", "oma", "b", "b_delivered"))
                          + f" | {row['calls']} | {row['tokens_in']:,} | {row['tokens_out']:,} | {row['cost']:.2f} | {row['seconds']:.0f} |")
     lines += ["", "Tasks whose runs did not all have the same installed packages (Amendment 12): "
-              + (", ".join(data["different_installs"]) or "none")]
+              + (", ".join(data["different_installs"]) or "none"),
+              "", "Built-in skills, subagents and plugins of a runtime that not every run listed (Amendment 13): "
+              + (", ".join(data["not_in_every_run"]) or "none")]
     return "\n".join(lines) + "\n"
 
 
