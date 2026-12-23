@@ -5,31 +5,13 @@ import {
   readFileSync,
   renameSync,
   rmdirSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
+import { removeLockOwner } from "../../../.agents/hooks/core/state-index-lock.ts";
 
 const sleeper = new Int32Array(new SharedArrayBuffer(4));
-
-function release(directory: string, owner: string): void {
-  try {
-    unlinkSync(join(directory, owner));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  try {
-    rmdirSync(directory);
-  } catch (error) {
-    if (
-      !["ENOENT", "ENOTEMPTY", "EEXIST"].includes(
-        (error as NodeJS.ErrnoException).code ?? "",
-      )
-    )
-      throw error;
-  }
-}
 
 function recoverDeadOwner(directory: string): void {
   try {
@@ -51,7 +33,7 @@ function recoverDeadOwner(directory: string): void {
         process.kill(meta.pid, 0);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code === "ESRCH")
-          release(directory, owner);
+          removeLockOwner(directory, owner);
       }
     }
   } catch {
@@ -95,6 +77,6 @@ export function withScheduleLock<T>(directory: string, action: () => T): T {
     }
     return action();
   } finally {
-    release(acquired ? lock : candidate, owner);
+    removeLockOwner(acquired ? lock : candidate, owner);
   }
 }

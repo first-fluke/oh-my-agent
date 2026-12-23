@@ -5,11 +5,11 @@ import {
   readFileSync,
   renameSync,
   rmdirSync,
-  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
+import { removeLockOwner } from "../../.agents/hooks/core/state-index-lock.ts";
 import { DEAD_PID_GRACE_MS } from "./install-lock.js";
 
 export type OwnedDirectoryLockResult =
@@ -22,25 +22,6 @@ const CONTENTION_CODES = new Set([
   "EPERM",
   "EACCES",
 ]);
-
-function removeOwner(directory: string, owner: string): void {
-  try {
-    unlinkSync(join(directory, owner));
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-  }
-  try {
-    // A newly published owner's unique file prevents this directory removal.
-    rmdirSync(directory);
-  } catch (error) {
-    if (
-      !["ENOENT", "ENOTEMPTY", "EEXIST"].includes(
-        (error as NodeJS.ErrnoException).code ?? "",
-      )
-    )
-      throw error;
-  }
-}
 
 function recoverDeadOwner(directory: string): void {
   try {
@@ -81,7 +62,7 @@ function recoverDeadOwner(directory: string): void {
       } catch (error) {
         // EPERM and unknown failures do not establish that the owner is dead.
         if ((error as NodeJS.ErrnoException).code === "ESRCH")
-          removeOwner(directory, owner);
+          removeLockOwner(directory, owner);
       }
     }
   } catch {
@@ -122,7 +103,7 @@ export function acquireOwnedDirectoryLock(
           ok: true,
           release() {
             if (released) return;
-            removeOwner(path, owner);
+            removeLockOwner(path, owner);
             released = true;
           },
         };
@@ -134,6 +115,6 @@ export function acquireOwnedDirectoryLock(
     }
     return { ok: false };
   } finally {
-    if (!acquired) removeOwner(candidate, owner);
+    if (!acquired) removeLockOwner(candidate, owner);
   }
 }

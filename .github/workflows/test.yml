@@ -158,6 +158,7 @@ jobs:
           uninstall/qoder.test migrations/index.test
           migrations/044-stable-node-in-jobs.test
           opencode-plugin.test pi-extension.test antigravity/trust.test
+          __tests__/hooks-state-index-lock.test.ts
 
       - name: Smoke test install.sh (skip bunx)
         if: matrix.os != 'windows-latest'
