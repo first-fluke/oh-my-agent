@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.13](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.12...cli-v28.0.13) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** keep serena off for every session that calls no tool ([#1307](https://github.com/first-fluke/oh-my-agent/issues/1307)) ([49feafe](https://github.com/first-fluke/oh-my-agent/commit/49feafe45ebbcf6f58e33cef80da7cc01ce191c5))
+
 ## [28.0.12](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.11...cli-v28.0.12) (2026-12-23)
 
 
