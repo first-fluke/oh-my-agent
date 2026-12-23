@@ -145,6 +145,31 @@ def serena_of(folder):
     return found
 
 
+def processes_below(root):
+    """Every process that works in a folder below `root`."""
+    found = []
+    psutil.process_iter.cache_clear()
+    for process in psutil.process_iter():
+        try:
+            if Path(process.cwd()).is_relative_to(root):
+                found.append(process)
+        except (psutil.Error, OSError):
+            pass
+    return found
+
+
+def asking(processes):
+    """Folders of the separate Serenas that only answer the handshake."""
+    folders = set()
+    for process in processes:
+        try:
+            if "start-mcp-server" in process.cmdline() and ".ask-" in process.cwd():
+                folders.add(process.cwd())
+        except (psutil.Error, OSError):
+            pass
+    return folders
+
+
 def tree_of(folder):
     processes = {}
     for root in serena_of(folder):
@@ -255,15 +280,79 @@ class BridgeLifecycleTests(unittest.TestCase):
 
     def test_a_session_killed_while_serena_starts_leaves_nothing(self):
         folder = self.folder("brief")
-        session = Session(folder, self.env)
-        self.addCleanup(session.kill)
-        session.send("initialize", {"protocolVersion": "2025-06-18"}, id=1)
-        deadline = time.monotonic() + 60
-        while not (starting := serena_of(folder)):
-            self.assertLess(time.monotonic(), deadline)
+        session = self.session(folder)
+        # Connecting needs no shared Serena, a tool call does.
+        self.assertEqual(serena_of(folder), [])
+        session.send("tools/call", {"name": "initial_instructions"}, id=100)
+        starting = self.wait_for(lambda: serena_of(folder))
         session.kill()
         self.assert_ends(starting, 60)
         self.assertEqual(serena_of(folder), [])
+
+    def wait_for(self, find, seconds=60):
+        deadline = time.monotonic() + seconds
+        while not (found := find()):
+            self.assertLess(time.monotonic(), deadline)
+        return found
+
+    def asked_folders(self):
+        return list((self.root / "oma-home").rglob("*.ask-*"))
+
+    def assert_nothing_is_left(self, seconds):
+        self.wait_for(lambda: not processes_below(self.root), seconds)
+        self.assertEqual(self.asked_folders(), [])
+
+    def test_a_session_killed_while_it_asks_for_the_handshake_leaves_nothing(self):
+        # Asking may take 15 seconds; the rest is for starting the processes.
+        limit = 20
+        moments = {
+            "the asking process starts": lambda: self.asked_folders(),
+            "its Serena starts": lambda: asking(processes_below(self.root)),
+        }
+        for moment, reached in moments.items():
+            with self.subTest(moment):
+                shutil.rmtree(self.root / "oma-home", ignore_errors=True)
+                folder = self.folder(moment.split()[-2])
+                session = Session(folder, self.env)
+                self.addCleanup(session.kill)
+                self.wait_for(reached)
+                session.kill()
+                self.assert_nothing_is_left(limit)
+                # What it asked for is there: the next one starts no Serena.
+                self.session(folder).kill()
+                self.assertEqual(processes_below(self.root), [])
+
+    def test_a_host_that_kills_the_whole_tree_leaves_nothing(self):
+        folder = self.folder("tree")
+        session = Session(folder, self.env)
+        self.addCleanup(session.kill)
+        self.wait_for(lambda: asking(processes_below(self.root)))
+        serena = [p for p in processes_below(self.root) if ".ask-" in p.cwd()]
+        for process in psutil.Process(session.process.pid).children(recursive=True):
+            if process not in serena:
+                process.kill()
+        session.kill()
+        # Its input closed, so Serena ends without anybody telling it to.
+        self.assert_ends(serena, 20)
+        # Nobody was left to remove the folder; the next session does it.
+        self.session(folder)
+        self.assertEqual(self.asked_folders(), [])
+
+    def test_sessions_that_start_together_ask_one_serena(self):
+        sessions = [Session(self.folder(f"same{i}"), self.env) for i in range(4)]
+        for session in sessions:
+            self.addCleanup(session.kill)
+            session.send("initialize", {"protocolVersion": "2025-06-18"}, id=1)
+        seen = set()
+
+        def answered():
+            seen.update(asking(processes_below(self.root)))
+            return all(not session.replies.empty() for session in sessions)
+
+        self.wait_for(answered)
+        self.assertEqual(len(seen), 1)
+        for session in sessions:
+            self.assertIn("result", session.replies.get())
 
 
 if __name__ == "__main__":

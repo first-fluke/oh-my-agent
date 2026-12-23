@@ -94,7 +94,7 @@ export function registerSerenaCommands(program: Command): void {
           "../../io/serena-daemon.js"
         );
         const { storeSerenaHandshake } = await import(
-          "../../io/serena-daemon/handshake-cache.js"
+          "../../io/serena-daemon/handshake-ask.js"
         );
         const root = resolveProjectRoot(process.cwd());
         const { adapter } = prepareSerenaRuntime(root);

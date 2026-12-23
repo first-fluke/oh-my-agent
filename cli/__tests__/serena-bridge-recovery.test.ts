@@ -26,7 +26,7 @@ import {
   recordCodeIntelligenceUnavailable,
 } from "../../.agents/hooks/core/code-intelligence-unavailable.ts";
 import { clearBridgeRuntimeListeners } from "../io/mcp-bridge.js";
-import { storeSerenaHandshake } from "../io/serena-daemon/handshake-cache.js";
+import { storeSerenaHandshake } from "../io/serena-daemon/handshake-ask.js";
 import { _setOmaStateDirForTests } from "../io/serena-daemon/registry.js";
 
 const mocks = vi.hoisted(() => ({
@@ -407,10 +407,12 @@ describe("bridge without a running daemon", () => {
   };
   /** What the detached process does: ask Serena once and store the answers. */
   const storeAnswers = (folder: string, tools: unknown = TOOLS) =>
-    storeSerenaHandshake(folder, "a1", async () => ({
-      [`initialize@${PROTOCOL}`]: HANDSHAKE,
-      "tools/list": tools as Record<string, unknown>,
-    }));
+    storeSerenaHandshake(folder, "a1", {
+      ask: async () => ({
+        [`initialize@${PROTOCOL}`]: HANDSHAKE,
+        "tools/list": tools as Record<string, unknown>,
+      }),
+    });
 
   beforeEach(() => {
     _setOmaStateDirForTests(join(root, "serena-state"));
@@ -483,6 +485,20 @@ describe("bridge without a running daemon", () => {
     expect(replies()).toEqual([{ jsonrpc: "2.0", id: 1, result: HANDSHAKE }]);
     expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledTimes(1);
     expect(mocks.ensureSerenaDaemon).not.toHaveBeenCalled();
+  });
+
+  it("does not wait again after asking Serena failed", async () => {
+    mocks.storeSerenaHandshakeDetached.mockImplementation((folder) =>
+      storeSerenaHandshake(folder, "a1", {
+        ask: () => Promise.reject(new Error("no answer")),
+      }).catch(() => {}),
+    );
+    mocks.ensureSerenaDaemon.mockResolvedValue(daemon(12341));
+    await openBridge();
+    stdinHandler = null;
+    await openBridge();
+    expect(mocks.storeSerenaHandshakeDetached).toHaveBeenCalledTimes(1);
+    expect(mocks.ensureSerenaDaemon).toHaveBeenCalledTimes(2);
   });
 
   it("does not store what a running server answers", async () => {

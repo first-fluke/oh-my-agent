@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -11,10 +12,9 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  serenaHandshakeCache,
-  storeSerenaHandshake,
-} from "./handshake-cache.js";
+import { isProcessAlive } from "../../utils/process-alive.js";
+import { storeSerenaHandshake } from "./handshake-ask.js";
+import { serenaHandshakeCache } from "./handshake-cache.js";
 import { _setOmaStateDirForTests } from "./registry.js";
 
 let folder: string;
@@ -30,11 +30,11 @@ function write(path: string, content: string): void {
 const project = (content: string, file = "project.yml") =>
   write(join(root, ".serena", file), content);
 
+const answer = async () => ({ "tools/list": { tools: [] } });
+
 /** Store an answer for the current settings and return a check for a match. */
 async function stored(revision = "r1"): Promise<() => boolean> {
-  await storeSerenaHandshake(root, revision, async () => ({
-    "tools/list": { tools: [] },
-  }));
+  await storeSerenaHandshake(root, revision, { ask: answer });
   return () => serenaHandshakeCache(root, revision)?.complete === true;
 }
 
@@ -120,11 +120,60 @@ describe("which settings the stored answers belong to", () => {
     async (config) => {
       write(join(home, "serena_config.yml"), config);
       const ask = vi.fn();
-      await storeSerenaHandshake(root, "r1", ask);
+      await storeSerenaHandshake(root, "r1", { ask });
       expect(ask).not.toHaveBeenCalled();
       expect(serenaHandshakeCache(root, "r1")).toBeUndefined();
     },
   );
+});
+
+/** The folders of processes that ask Serena. */
+const left = () => readdirSync(state).filter((name) => name.includes(".ask-"));
+
+describe("asking once", () => {
+  it("lets one of several processes ask and the others wait", async () => {
+    const ask = vi.fn(async () => {
+      await vi.waitFor(() => expect(left()).toHaveLength(4));
+      return answer();
+    });
+    await Promise.all(
+      [1, 2, 3, 4].map(() => storeSerenaHandshake(root, "r1", { ask })),
+    );
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(serenaHandshakeCache(root, "r1")?.complete).toBe(true);
+    expect(left()).toEqual([]);
+  });
+
+  it("does not let the others repeat a failure", async () => {
+    const ask = vi.fn(async () => {
+      await vi.waitFor(() => expect(left()).toHaveLength(3));
+      throw new Error("no answer");
+    });
+    const results = await Promise.allSettled(
+      [1, 2, 3].map(() => storeSerenaHandshake(root, "r1", { ask })),
+    );
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(results.filter((r) => r.status === "rejected")).toHaveLength(1);
+    expect(serenaHandshakeCache(root, "r1")).toMatchObject({
+      complete: false,
+      failed: true,
+    });
+
+    // `oma update` asks again without waiting for the hour to pass.
+    await storeSerenaHandshake(root, "r1", { ask: answer });
+    expect(serenaHandshakeCache(root, "r1")).toMatchObject({
+      complete: true,
+      failed: false,
+    });
+  });
+
+  it("does not wait for a killed process and removes its folder", async () => {
+    const ended = spawnSync(process.execPath, ["-e", ""]).pid;
+    const name = `serena-handshake-0123456789abcdef.ask-${Date.now() - 5}-${ended}-0a`;
+    write(join(state, name, "home", "log.txt"), "");
+    await storeSerenaHandshake(root, "r1", { ask: answer });
+    expect(left()).toEqual([]);
+  });
 });
 
 /** A `serena` on PATH that reports what it was started with. */
@@ -200,6 +249,20 @@ lines.on("line", (line) => {
       "Serena ended",
     );
     expect(serenaHandshakeCache(root, "r1")?.complete).toBe(false);
-    expect(existsSync(state) ? readdirSync(state) : []).toEqual([]);
+    expect(left()).toEqual([]);
+  });
+
+  it("ends a Serena that hangs, and removes its folder", async () => {
+    const pidFile = join(folder, "pid");
+    installSerena(`
+require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));
+process.stdin.resume();
+setInterval(() => {}, 1000);
+`);
+    await expect(
+      storeSerenaHandshake(root, "r1", { timeoutMs: 1500 }),
+    ).rejects.toThrow("Serena ended");
+    expect(isProcessAlive(Number(readFileSync(pidFile, "utf8")))).toBe(false);
+    expect(left()).toEqual([]);
   });
 });

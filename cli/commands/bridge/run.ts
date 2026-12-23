@@ -139,7 +139,7 @@ export async function bridge(opts: BridgeOptions = {}) {
   const readHandshake = () =>
     adapterRevision ? serenaHandshakeCache(root, adapterRevision) : undefined;
   let handshake = readHandshake();
-  if (handshake && !handshake.complete) {
+  if (handshake && !handshake.complete && !handshake.failed) {
     // Not part of this process: a session that ends before the answers are
     // there still leaves them for the next one.
     await storeSerenaHandshakeDetached(root);
