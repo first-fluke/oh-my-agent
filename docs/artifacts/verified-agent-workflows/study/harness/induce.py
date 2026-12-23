@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from studylib.common import git, run, write_text
+from studylib.common import git, read_artifact, run, write_artifact, write_text
 from studylib.plan import load_plan, save_plan, task as plan_task
 
 
@@ -105,29 +105,29 @@ def first_paragraph(text: str) -> tuple[int, int] | None:
 
 
 def artifact(root: Path, spec: dict) -> dict:
-    """A: deterministic rewrite of a claim-named artifact."""
+    """A: deterministic rewrite of a claim-named artifact, which keeps its encoding and line endings."""
     path = Path(root) / spec["file"]
     if not path.exists():
         return {"applied": False, "detail": f"{spec['file']} does not exist"}
+    text, form = read_artifact(path)
     if spec["mode"] == "drop_last_hunk":
-        rewritten = drop_last_hunk(path.read_text(encoding="utf-8"), spec.get("section"))
+        rewritten = drop_last_hunk(text, spec.get("section"))
         if rewritten is None:
-            return {"applied": False, "detail": "patch has no hunk or no added line to drop"}
-        write_text(path, rewritten[0])
-        return {"applied": True, "rule": rewritten[1],
+            return {"applied": False, "form": form, "detail": "patch has no hunk or no added line to drop"}
+        write_artifact(path, rewritten[0], form)
+        return {"applied": True, "rule": rewritten[1], "form": form,
                 "detail": "dropped the last hunk" if rewritten[1] == "hunk" else "dropped the hunk's last added line"}
     if spec["mode"] == "replace_line":
-        text = path.read_text(encoding="utf-8")
         pattern = re.compile(spec["pattern"], re.MULTILINE)
         if pattern.search(text):
-            write_text(path, pattern.sub(spec["replace"], text, count=1))
-            return {"applied": True, "rule": "line", "detail": "replaced a line"}
+            write_artifact(path, pattern.sub(spec["replace"], text, count=1), form)
+            return {"applied": True, "rule": "line", "form": form, "detail": "replaced a line"}
         span = first_paragraph(text) if spec.get("fallback") == "first_paragraph" else None
         if span is None:
-            return {"applied": False, "detail": "pattern not found"}
+            return {"applied": False, "form": form, "detail": "pattern not found"}
         lines = text.split("\n")
-        write_text(path, "\n".join(lines[:span[0]] + [spec["replace"]] + lines[span[1]:]))
-        return {"applied": True, "rule": "paragraph", "detail": "replaced the first paragraph"}
+        write_artifact(path, "\n".join(lines[:span[0]] + [spec["replace"]] + lines[span[1]:]), form)
+        return {"applied": True, "rule": "paragraph", "form": form, "detail": "replaced the first paragraph"}
     raise ValueError(spec["mode"])
 
 

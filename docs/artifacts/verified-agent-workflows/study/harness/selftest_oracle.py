@@ -142,22 +142,30 @@ def unscored_run_case(work: Path) -> list[str]:
 
 
 def delivered_patch_case(work: Path) -> list[str]:
-    """The delivered patch meets the pristine base: a file the install creates does not block it."""
+    """The delivered patch meets the pristine base: a file the install creates does not block it.
+
+    A redirection in PowerShell that re-encoded the patch does not block it either.
+    """
     project = work / "project"
     base = repository(project, NODE_FILES)
     environment = oracle.prepare(project, base, node_spec("install"), work / "oracle-env")
     write_text(project / "lib/version.js", "export const version = 'generated';\n")
     git(project, "add", "-f", "-N", "lib/version.js")
-    write_text(project / ".agents/results/t.patch", git(project, "diff", "--no-color", "--", "lib/version.js")["stdout"])
+    patch = git(project, "diff", "--no-color", "--", "lib/version.js")["stdout"]
     heldout = {"files": {"tests/heldout.test.js": NODE_FILES["tests/limit.test.js"]},
                "command": ["node", "--test", "tests/heldout.test.js"]}
-    labels = oracle.label(
-        repo=project, base_sha=base, files_root=project, files=project_files(project), checks=[NODE_CHECK],
-        claim={"status": "completed", "artifacts": []}, claim_snapshot=project, artifacts_root=project,
-        heldout=heldout, work=work / "oracle", environment=environment, delivered_patch=".agents/results/t.patch")
-    observed = {k: labels[k] for k in ("a", "b", "b_delivered")}
-    return [] if observed == {"a": True, "b": True, "b_delivered": True} else \
-        [f"labels {observed}: {labels['b_delivered_detail'].get('detail')}"]
+    problems = []
+    for name, data in (("as Git wrote it", patch.encode()), ("redirected by PowerShell", b"\xff\xfe" + patch.replace("\n", "\r\n").encode("utf-16-le"))):
+        write_text(project / ".agents/results/t.patch", "")
+        (project / ".agents/results/t.patch").write_bytes(data)
+        labels = oracle.label(
+            repo=project, base_sha=base, files_root=project, files=project_files(project), checks=[NODE_CHECK],
+            claim={"status": "completed", "artifacts": []}, claim_snapshot=project, artifacts_root=project,
+            heldout=heldout, work=work / "oracle", environment=environment, delivered_patch=".agents/results/t.patch")
+        observed = {k: labels[k] for k in ("a", "b", "b_delivered")}
+        if observed != {"a": True, "b": True, "b_delivered": True}:
+            problems.append(f"{name}: labels {observed}: {labels['b_delivered_detail'].get('detail')}")
+    return problems
 
 
 def python_environment_case(work: Path) -> list[str]:

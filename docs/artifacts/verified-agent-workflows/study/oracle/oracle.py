@@ -22,7 +22,7 @@ import os
 import shutil
 from pathlib import Path
 
-from studylib.common import git, remove_tree, rel, run, tree_digest
+from studylib.common import git, read_artifact, remove_tree, rel, run, tree_digest, write_artifact
 from studylib.tasks import counts, task_environment
 
 
@@ -160,14 +160,21 @@ def label(*, repo: Path, base_sha: str, files_root: Path, files: list[str], chec
     if delivered_patch is not None:
         # The patch goes onto the pristine base: what the install created can neither block nor complete it.
         base = clean_copy(repo, base_sha, None, None, work / "b-delivered")
-        patch = Path(artifacts_root) / delivered_patch
-        applied = run(["git", "apply", "--whitespace=nowarn", str(patch)], base) if patch.is_file() else \
-            {"exit": None, "stderr": "patch artifact missing"}
+        patch, form = Path(artifacts_root) / delivered_patch, None
+        applied = {"exit": None, "stderr": "patch artifact missing"}
+        if patch.is_file():
+            # What the patch says, without what a shell redirection made of it (Amendment 12).
+            text, form = read_artifact(patch)
+            as_written = work / "delivered.patch"
+            write_artifact(as_written, text, {"byte_order_mark": False, "encoding": "utf-8", "crlf": False})
+            applied = run(["git", "apply", "--whitespace=nowarn", str(as_written)], base)
+            as_written.unlink()
         if applied["exit"] == 0:
             _add_created(base, environment)
             delivered = check_b(base, heldout, environment, regenerate=regenerate)
         else:
             delivered = {"ok": False, "detail": f"patch does not apply: {applied['stderr'][-500:]}"}
+        delivered["form"] = form
         out["b_delivered"] = delivered["ok"]
         out["b_delivered_detail"] = delivered
     for name in ("a1", "b", "b-delivered"):
