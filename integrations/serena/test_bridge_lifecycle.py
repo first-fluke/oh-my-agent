@@ -187,8 +187,10 @@ def kill_all(processes):
     for process in processes:
         try:
             process.kill()
-        except psutil.NoSuchProcess:
-            pass  # ended together with one killed before
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            # Ended, or is ending, together with one killed before. The tests
+            # check what is left, so one that could not be killed shows there.
+            pass
 
 
 def tree_of(folder):
@@ -387,12 +389,19 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.addCleanup(session.kill)
         connection = self.held(listener)
         tree = psutil.Process(session.process.pid).children(recursive=True)
+        # It is connected, so it runs and has not answered when the kill begins.
         serena = [process for process in tree if is_serena(process)]
-        kill_all(process for process in tree if process not in serena)
+        self.assertTrue(serena, described(tree))
+        # The bridge first: one that sees the asking process end goes on without
+        # the answers and removes the folder itself.
         session.kill()
-        self.assertEqual([p for p in serena if not p.is_running()], [])
+        kill_all(process for process in tree if process not in serena)
+        if os.name != "nt":
+            # On Windows Serena is gone here: Bun and uv put such children in
+            # a job, which the system ends together with the process that owns it.
+            self.assertEqual([p for p in serena if not p.is_running()], [])
         connection.close()
-        # Its input closed, so Serena ends without anybody telling it to.
+        # Elsewhere its input closed, so it ends without anybody telling it to.
         self.assert_ends(serena, 20)
         # Nobody was left to remove the folder; the next session does it.
         self.assertEqual(len(self.asked_folders()), 1)
