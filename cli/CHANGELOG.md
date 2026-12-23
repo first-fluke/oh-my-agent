@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.11](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.10...cli-v28.0.11) (2026-12-23)
+
+
+### Bug Fixes
+
+* **test:** keep tests away from the real home and scheduler ([#1302](https://github.com/first-fluke/oh-my-agent/issues/1302)) ([8e1b377](https://github.com/first-fluke/oh-my-agent/commit/8e1b37789602a27f596b01e3a5f973f01cdf5024))
+
 ## [28.0.10](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.9...cli-v28.0.10) (2026-12-23)
 
 
