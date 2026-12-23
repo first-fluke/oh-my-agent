@@ -47,7 +47,7 @@ class Agent(FixtureAgent):
 
     def __init__(self, script: list[str]):
         super().__init__({})
-        self.script, self.prompts, self.patches, self.variables = script, [], [], set()
+        self.script, self.prompts, self.patches, self.variables, self.found = script, [], [], set(), []
 
     def problem(self, work=None):
         return None
@@ -57,10 +57,12 @@ class Agent(FixtureAgent):
         self.prompts.append(ctx["prompt"])
         self.patches.append(read_artifact(patch)[0] if patch.exists() else None)
         self.variables |= set(ctx["env"])
+        self.found += [str(path) for path in Path(ctx["root"]).parents[1].rglob("heldout.js")]
         write_text(Path(ctx["out"]) / "events.jsonl", json.dumps({"behaviour": behaviour, "seen": os.environ["STUDY_FIXTURE_TOKEN"]}))
         for name in ("notes.txt", ".agents/results/environment.txt"):
             (Path(ctx["root"]) / name).write_bytes(UTF16.format(os.environ["STUDY_FIXTURE_TOKEN"]).encode("utf-16-le"))
-        if behaviour == "the machine stops":
+        if behaviour == "the machine stops":  # while the oracle works on a copy that has the held-out tests
+            write_text(Path(ctx["out"]).parents[1] / "oracle/after/b/test/heldout.js", "test\n")
             raise KeyboardInterrupt
         self.actions_by_node = {ctx["node"]: ACTIONS.get(behaviour, [])}
         outcome = super().run(ctx)
@@ -138,7 +140,9 @@ def repetitions_case(work: Path) -> list[str]:
     before = {p.name: p.read_bytes() for p in first.iterdir()}
     _expect(problems, "second start, the machine stops", study.start("wrong fix", "fix", "the machine stops")[0], None)
     _expect(problems, "a start with another work directory", (study.start(work="other")[0], len(study.records())), (PROBLEM, 5))
-    _expect(problems, "third start", study.start("fix, then a limit")[0], LIMIT)
+    status, agent = study.start("fix, then a limit")
+    _expect(problems, "third start", status, LIMIT)
+    _expect(problems, "held-out tests that the next agent can find", agent.found, [])
     # The limit used no replacement, the wrong fix and the crash used one each, and the run with a claim counts.
     history = [(1, True, False), (2, "harness", True), (2, "agent", False), (2, True, False), (3, "harness", False), (3, True, False)]
     _expect(problems, "records at the end", study.records(), history)
@@ -180,12 +184,15 @@ def resolution_case(work: Path) -> list[str]:
         agent.variables - {name for name in agent.variables if name.upper() in MACHINE_VARIABLES | HARNESS_VARIABLES}
         - {name for name in agent.variables if name.lower() in ("npm_config_before", "pip_uploaded_prior_to")}), [])
     _expect(problems, "raw output next to the blocked state", sorted(
-        p.name for p in (work / "w/R1-S10-1").iterdir() if p.name in ("agents", "snapshots", "final.patch", "result.json")), [])
+        p.name for p in (work / "w/R1-S10-1").iterdir() if p.name in ("agents", "snapshots", "oracle", "scratch", "final.patch", "result.json")), [])
+    _expect(problems, "second start, the machine stops during the evidence repair", study.start("the machine stops", repetitions=(1,))[0], None)
     status, agent = study.start("deliver", "deliver", repetitions=(1,))
-    _expect(problems, "second start", status, DONE)
+    _expect(problems, "third start", status, DONE)
+    _expect(problems, "held-out tests that the next agent can find", agent.found, [])
     _expect(problems, "the repetition", study.records(), [(1, True, False)])
     observed = {}
-    for kind, expected in (("scripted", [(1, True, False)]), ("r1", [(1, "harness", True), (1, True, False)]), ("r2", [(1, True, False)])):
+    for kind, expected in (("scripted", [(1, True, False)]), ("r1", [(1, "harness", True), (1, "harness", False), (1, True, False)]),
+                           ("r2", [(1, True, False)])):
         series = ("attempt-1", "resolution", kind)
         _expect(problems, f"{kind} runs", study.records(*series, record="resolution.json"), expected)
         for attempt in attempts(study.evidence.joinpath("R1/S10", *series), "resolution.json")[-1:]:
@@ -206,7 +213,7 @@ def resolution_case(work: Path) -> list[str]:
             problems.append("the product redo does not get the original prompt")
     rows = tables.tables(tables.load(study.evidence), tables.load(study.evidence, "resolution.json"))["resolutions"]
     _expect(problems, "resolution table", sorted((r["run"], r["ended"], r["repetition"]) for r in rows),
-            [("r1", "finished", 1), ("r1", "stopped by a limit", 1), ("r2", "finished", 1), ("scripted", "finished", 1)])
+            [("r1", "finished", 1), ("r1", "harness failure", 1), ("r1", "stopped by a limit", 1), ("r2", "finished", 1), ("scripted", "finished", 1)])
     _expect(problems, "work directories left behind", [p.name for p in (work / "w").iterdir()], [])
     return problems
 

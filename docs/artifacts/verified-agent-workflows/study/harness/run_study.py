@@ -58,6 +58,8 @@ DONE, PROBLEM, LIMIT = 0, 1, 3
 # The raw output of an attempt: in its own directory, and in the directory of its repetition.
 RAW_OUTPUT = ("agents", "snapshots", "cache-records.jsonl", "final.patch", "installed.txt")
 RAW_STATE = ("state-home", "project/.agents")
+# Copies of the project for the oracle, with the held-out tests in them, and for the baselines. A cut-off run leaves them.
+COPIES = ("oracle", "scratch")
 
 
 # -- records ----------------------------------------------------------------------------------
@@ -110,8 +112,8 @@ def raw_files(harness: Harness):
 def store(harness: Harness, directory: Path, result: dict) -> list[str]:
     """Put the record of one attempt into its directory, the result last. An existing record is never replaced.
 
-    The records are meant for publication, so credentials are removed from every file. The raw output does not stay
-    in the work directory: there it would keep them, and an agent of a resolution run could find it next to its project.
+    The records are meant for publication, so credentials are removed from every file. Neither the raw output nor the
+    oracle's copies stay in the work directory: an agent of a resolution run could find them next to its project.
     Returns the files that could not be deleted there.
     """
     finished = directory / harness.result_name
@@ -123,7 +125,7 @@ def store(harness: Harness, directory: Path, result: dict) -> list[str]:
     partial = directory / f"{harness.result_name}.new"
     partial.write_bytes(redact((json.dumps(result, indent=2, sort_keys=True) + "\n").encode()))
     partial.rename(finished)
-    return [left for name in (*RAW_OUTPUT, harness.result_name) for left in discard(harness.out / name)]
+    return [left for name in (*RAW_OUTPUT, *COPIES, harness.result_name) for left in discard(harness.out / name)]
 
 
 class Locked(RuntimeError):
@@ -259,12 +261,6 @@ class Study:
         return None
 
     def run(self, runtime: str, tasks: list[str], repetitions=REPETITIONS) -> int:
-        try:
-            return self.work_through(runtime, tasks, repetitions)
-        finally:
-            self.tidy(runtime, tasks)
-
-    def work_through(self, runtime: str, tasks: list[str], repetitions) -> int:
         problem = self.elsewhere(runtime, tasks)
         if problem:
             self.log(f"stopped, no attempt was started: {problem}")
@@ -276,6 +272,7 @@ class Study:
                     self.close_cut_off(attempt["directory"] / "resolution" / kind,
                                        functools.partial(self.resolution, runtime, task, attempt, kind),
                                        resolution.Resolution.result_name)
+        self.tidy(runtime, tasks)  # no agent may find the work of an attempt that was cut off
         failures = 0
         while step := self.next(runtime, tasks, repetitions):
             problem = self.driver(runtime).problem(self.work)
