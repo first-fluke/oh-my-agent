@@ -112,11 +112,11 @@ class Session:
         self.process.stdin.write(json.dumps(message) + "\n")
         self.process.stdin.flush()
 
-    def call(self, method, params=None):
+    def call(self, method, params=None, timeout=150):
         self.last_id += 1
         self.send(method, params, id=self.last_id)
         while True:
-            reply = self.replies.get(timeout=150)
+            reply = self.replies.get(timeout=timeout)
             if reply.get("id") == self.last_id:
                 if "error" in reply:
                     raise CallFailed(reply["error"]["message"])
@@ -135,10 +135,11 @@ class Session:
         self.call("tools/list")
         return self
 
-    def repl(self, code):
+    def repl(self, code, timeout=150):
         result = self.call(
             "tools/call",
             {"name": "serena_repl", "arguments": {"session": "test", "code": code}},
+            timeout,
         )
         return result["content"][0]["text"]
 
@@ -369,23 +370,27 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assertIn("caller", session.references("unused_language", "tool.py"))
         self.assertIn("pyright", names(tree_of(folder)))
 
+    def git(self, folder, *arguments):
+        identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
+        command = ["git", *identity, *arguments]
+        subprocess.run(command, cwd=folder, env=self.env, check=True)
+
+    def commit_all(self, folder, branch):
+        """The files of the folder as the first commit of a new branch."""
+        self.git(folder, "checkout", "-q", "-b", branch)
+        self.git(folder, "add", ".")
+        self.git(folder, "commit", "-q", "-m", branch)
+
     def test_a_worktree_in_the_checkout_is_a_project_of_its_own(self):
         main = self.folder("main")
         (main / ".git").rmdir()
-
-        def git(*arguments):
-            identity = ["-c", "user.name=test", "-c", "user.email=test@example.com"]
-            command = ["git", *identity, *arguments]
-            subprocess.run(command, cwd=main, env=self.env, check=True)
-
-        git("init", "-q")
-        git("add", ".")
-        git("commit", "-q", "-m", "first")
-        git("worktree", "add", "-q", "--detach", "trees/early")
+        self.git(main, "init", "-q", "-b", "empty")
+        self.commit_all(main, "main")
+        self.git(main, "worktree", "add", "-q", "--detach", "trees/early")
         session = self.session(main)
         for added in (None, "trees/later"):
             if added:
-                git("worktree", "add", "-q", "--detach", added)
+                self.git(main, "worktree", "add", "-q", "--detach", added)
             found = session.repl("s.lsp.find_symbol('only_main')")
             self.assertIn("only_main", found)
             self.assertNotIn("trees", found)
@@ -416,10 +421,13 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         return folder
 
-    def ask_dart(self, session, moment, code, expected):
+    def ask_dart(self, session, moment, code, expected, limit=150):
         """Ask, and say on a failure what Dart had reported by then."""
         asked = time.monotonic()
-        answer = session.repl(code)
+        try:
+            answer = session.repl(code, limit)
+        except queue.Empty:
+            answer = "nothing"
         seconds = time.monotonic() - asked
         logs = sorted((self.root / "home").rglob("logs/*/*.txt"))
         reported = [
@@ -436,6 +444,48 @@ class BridgeLifecycleTests(unittest.TestCase):
                 + "\n".join(reported[-40:]),
             )
         return seconds
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_dart_answers_during_a_checkout_and_right_after_it(self):
+        folder = self.dart_folder("checkout")
+        (folder / ".git").rmdir()
+        self.git(folder, "init", "-q", "-b", "empty")
+        for version, branch in enumerate(["old", "new"]):
+            # Dart has to look at every one of these again to tell that it
+            # uses another `greet`: enough time for a checkout in between.
+            others = {
+                f"lib/others/other_{n}.dart": "import '../shape.dart';\n"
+                f"int other_{n}(Shape shape) => shape.greet() + {version};\n"
+                for n in range(400)
+            }
+            shape = f"class Shape {{\n  int greet() => 1;\n  int {branch} = 1;\n}}\n"
+            pubspec = (folder / "pubspec.yaml").read_text()
+            files = {"lib/shape.dart": shape, "pubspec.yaml": f"{pubspec}# {branch}\n"}
+            self.write(folder, {**others, **files})
+            self.commit_all(folder, branch)
+        session = self.session(folder)
+        uses = ["start", "again"]
+        self.ask_dart(session, "before the first checkout", DART_USES, uses)
+        outcomes = []
+        for tenths in range(12):
+            branch = ["old", "new"][tenths % 2]
+            checkout = threading.Timer(
+                tenths / 10, self.git, [folder, "checkout", "-q", branch]
+            )
+            checkout.start()
+            for moment in ("during", "right after"):
+                if moment == "right after":
+                    checkout.join()
+                question = f"{moment} checkout {tenths}"
+                try:
+                    seconds = self.ask_dart(session, question, DART_USES, uses, 60)
+                    outcomes.append(f"{question}: complete in {seconds:.1f} s")
+                except AssertionError as error:
+                    outcomes.append(f"{question}: {str(error)[:900]}")
+                    if "nothing" in str(error).splitlines()[0]:
+                        self.fail("\n".join(outcomes))
+        print("\n".join(outcomes))
+        self.assertTrue(all(": complete in" in line for line in outcomes), "see above")
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):
