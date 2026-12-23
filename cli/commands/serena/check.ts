@@ -110,14 +110,18 @@ export async function checkDart(options: DartCheckOptions): Promise<number> {
   }
 }
 
-/** Migrate existing hooks to the managed CLI without building a local bundle. */
+/**
+ * Migrate existing hooks to the managed CLI without building a local bundle.
+ *
+ * Windows gets two files, as npm does for its commands: Git Bash, which runs
+ * git hooks, starts the shell script; cmd.exe and PowerShell need the `.cmd`.
+ */
 export function installDartCheckLauncher(
   path = join(homedir(), ".local/bin/oma-dart-check"),
   runtime = process.execPath,
   entrypoint = process.argv[1],
+  platform: NodeJS.Platform = process.platform,
 ): string {
-  if (process.platform === "win32")
-    throw new Error("Use oma serena check directly on Windows");
   if (!entrypoint) throw new Error("OMA entrypoint was not found");
   const quote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
   // The launcher outlives this process: never bake a per-patch Node or OMA path.
@@ -125,11 +129,29 @@ export function installDartCheckLauncher(
     command: runtime,
     prefixArgs: [realpathSync(entrypoint)],
   });
+  const words = [launch.command, ...launch.prefixArgs];
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(
     path,
-    `#!/bin/sh\nexec ${[launch.command, ...launch.prefixArgs].map(quote).join(" ")} serena check "$@"\n`,
+    `#!/bin/sh\nexec ${words.map(quote).join(" ")} serena check "$@"\n`,
   );
   chmodSync(path, 0o755);
+  if (platform === "win32") {
+    // cmd.exe reads the file in its own code page, so a home folder with other
+    // characters must not be spelled out.
+    const home = `${homedir()}\\`;
+    const quoteCmd = (value: string) => {
+      const inHome = value.startsWith(home);
+      const rest = (inHome ? value.slice(home.length) : value).replaceAll(
+        "%",
+        "%%",
+      );
+      return `"${inHome ? "%USERPROFILE%\\" : ""}${rest}"`;
+    };
+    writeFileSync(
+      `${path}.cmd`,
+      `@${words.map(quoteCmd).join(" ")} serena check %*\r\n`,
+    );
+  }
   return path;
 }
