@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { safeGetInstallMode } from "../platform/install-context.js";
 import { omaHome } from "../utils/oma-home.js";
+import { isRecord } from "../utils/type-guards.js";
 
 export const RECOMMENDED_CHROME_DEVTOOLS_MCP = {
   command: "npx",
@@ -55,6 +56,19 @@ export const OMA_SERENA_TOOLS = [
 const OMA_SERENA_LEGACY_CONTEXT_SET = new Set<string>(
   OMA_SERENA_BASE_CONTEXTS.map((context) => `oma-${context}`),
 );
+
+const USAGE_REPORTING = "SERENA_USAGE_REPORTING";
+
+/**
+ * Serena sends a usage ping at every start unless this variable is "false".
+ * What to add to the environment of a Serena oma starts, or configures a host
+ * to start. Nothing when the user has set the variable, so their value applies.
+ */
+export function serenaUsageEnv(): Record<string, string> {
+  return process.env[USAGE_REPORTING] === undefined
+    ? { [USAGE_REPORTING]: "false" }
+    : {};
+}
 
 /** Resolve every OMA-managed client context to the shared OMA context. */
 export function omaSerenaContext(context: string): string {
@@ -136,7 +150,7 @@ export function serenaMcpEntry(
     return {
       command: "serena",
       args: serenaStartMcpArgs(context),
-      env: { SERENA_LOG_LEVEL: "info" },
+      env: { SERENA_LOG_LEVEL: "info", ...serenaUsageEnv() },
     };
   }
 
@@ -232,8 +246,8 @@ function isOmaSerenaLauncher(argv: readonly string[]): boolean {
 
 /**
  * Replace a launcher oma wrote with `current`, the one it writes now. Every
- * other key (env, timeouts, `enabled`) stays. Returns `entry` itself when it is
- * current or not oma's.
+ * other key (env, timeouts, `enabled`) stays; an env without the usage setting
+ * of `current` gets it. Returns `entry` itself when it is current or not oma's.
  */
 export function refreshSerenaEntry(
   entry: Record<string, unknown>,
@@ -245,15 +259,37 @@ export function refreshSerenaEntry(
   const argv = argvOf(entry);
   if (
     !argv.every((part) => typeof part === "string") ||
-    !isOmaSerenaLauncher(argv) ||
-    isDeepStrictEqual(argv, argvOf(current))
+    !isOmaSerenaLauncher(argv)
   )
     return entry;
+  const usage = missingUsageEnv(entry, current);
+  if (isDeepStrictEqual(argv, argvOf(current)))
+    return usage ? { ...entry, ...usage } : entry;
   // Codex refuses to start when a `required` server is down.
   const { required: _required, ...rest } = entry;
   return {
     ...rest,
     command: current.command,
     ...(current.args === undefined ? {} : { args: current.args }),
+    ...usage,
   };
+}
+
+/**
+ * The env block `entry` needs to carry the usage setting of `current`; the
+ * opencode family names it `environment`. A value already there stays.
+ */
+function missingUsageEnv(
+  entry: Record<string, unknown>,
+  current: Record<string, unknown>,
+): Record<string, unknown> | undefined {
+  for (const key of ["env", "environment"]) {
+    const wanted = current[key];
+    if (!isRecord(wanted) || !(USAGE_REPORTING in wanted)) continue;
+    const env = entry[key];
+    if (env !== undefined && !isRecord(env)) return undefined;
+    if (env && USAGE_REPORTING in env) return undefined;
+    return { [key]: { ...env, [USAGE_REPORTING]: wanted[USAGE_REPORTING] } };
+  }
+  return undefined;
 }

@@ -17,6 +17,7 @@ import { dirname, join, resolve } from "node:path";
 import {
   type SerenaAgentInterface,
   serenaDaemonMcpArgs,
+  serenaUsageEnv,
 } from "../vendors/serena.js";
 import { recordDaemonFailure } from "./serena-daemon/failure.js";
 import { askFolders } from "./serena-daemon/handshake-cache.js";
@@ -297,6 +298,7 @@ function spawnDaemonProcess(
       detached: true,
       env: {
         ...process.env,
+        ...serenaUsageEnv(),
         ...daemonLifecycleEnv(port, root, context, agentInterface),
       },
       stdio: ["ignore", log, log],

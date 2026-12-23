@@ -64,6 +64,8 @@ Serena 2.x leaves `trusted_project_path_patterns` empty in fresh configs, which 
 
 The default telemetry setting is opt-out. Setting `telemetry: true` removes OMA's vendor opt-out entries on the next link/update, which can re-enable vendor features that depend on telemetry. This setting controls vendor integration changes; it does not change the session-cost files OMA writes for its own accounting.
 
+Serena's usage reporting is separate and off by default: OMA sets `SERENA_USAGE_REPORTING=false` for the Serena it starts and in the `stdio` MCP entries it writes. To keep reporting, set the variable to `true` in your environment, or in the `env` block of the Serena MCP entry, which takes precedence there.
+
 ## Recovery paths
 
 | Symptom | Check first | Recovery |

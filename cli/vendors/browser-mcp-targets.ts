@@ -33,12 +33,16 @@ export type BrowserMcpTarget = {
 /** A stdio server in the form this host's config file uses. */
 export function nativeEntry(
   target: BrowserMcpTarget,
-  server: { command: string; args: string[] },
+  server: { command: string; args: string[]; env?: Record<string, string> },
 ): Record<string, unknown> {
   if (target.entry === "opencode")
     return {
       type: "local",
       command: [server.command, ...server.args],
+      // The other variables were never written to these hosts.
+      ...(server.env?.SERENA_USAGE_REPORTING
+        ? { environment: server.env }
+        : {}),
       enabled: true,
     };
   if (target.entry === "copilot")

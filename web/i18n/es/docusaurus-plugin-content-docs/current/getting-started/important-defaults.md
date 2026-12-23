@@ -64,6 +64,8 @@ Serena 2.x deja `trusted_project_path_patterns` vacío en las configuraciones nu
 
 La telemetría está excluida por defecto. Definir `telemetry: true` elimina las entradas de exclusión del proveedor de OMA en el siguiente enlazado o actualización, lo que puede volver a activar funciones del proveedor que dependen de la telemetría. Este ajuste controla los cambios de integración del proveedor; no cambia los archivos de costo de sesión que OMA escribe para su propia contabilidad.
 
+El informe de uso de Serena es independiente y está desactivado por defecto: OMA define `SERENA_USAGE_REPORTING=false` para el Serena que inicia y en las entradas MCP `stdio` que escribe. Para mantener el informe, defina la variable como `true` en su entorno o en el bloque `env` de la entrada MCP de Serena, que allí tiene prioridad.
+
 ## Rutas de recuperación
 
 | Síntoma | Primera comprobación | Recuperación |

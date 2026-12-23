@@ -62,6 +62,8 @@ Serena 2.x 在新配置中会将 `trusted_project_path_patterns` 留空，这意
 
 默认遥测设置为退出。设置 `telemetry: true` 后，下一次链接或更新会移除 OMA 的供应商退出条目，这可能重新启用依赖遥测的供应商功能。此设置控制供应商集成变更，不会改变 OMA 为自身记账而写入的会话成本文件。
 
+Serena 的使用情况上报是单独的设置，默认关闭：OMA 会为它启动的 Serena 以及它写入的 `stdio` MCP 条目设置 `SERENA_USAGE_REPORTING=false`。如需保留上报，请在环境中或在 Serena MCP 条目的 `env` 块中将该变量设为 `true`（在该条目中 `env` 优先）。
+
 ## 恢复路径 {#recovery-paths}
 
 | 症状 | 先检查 | 恢复方式 |
