@@ -1,5 +1,13 @@
 # Changelog
 
+## [28.0.4](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.3...cli-v28.0.4) (2026-12-23)
+
+
+### Documentation
+
+* **study:** complete the oracle before the first agent run ([#1283](https://github.com/first-fluke/oh-my-agent/issues/1283)) ([6a93e2a](https://github.com/first-fluke/oh-my-agent/commit/6a93e2a05b6e2d0dd99d5c098ac4fa7063d502f6))
+* **study:** record the held-out files, the clean copy and the contract order ([7703fd7](https://github.com/first-fluke/oh-my-agent/commit/7703fd7848acc9416eeecd1fa0350fd2e729fdba))
+
 ## [28.0.3](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.2...cli-v28.0.3) (2026-12-22)
 
 
