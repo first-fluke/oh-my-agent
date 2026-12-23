@@ -420,6 +420,13 @@ class BridgeLifecycleTests(unittest.TestCase):
         )
         return folder
 
+    def dart_servers(self, folder):
+        return [
+            process
+            for process in tree_of(folder)
+            if "language-server" in names([process]) and not is_serena(process)
+        ]
+
     def dart_log(self):
         """What Serena has logged about Dart."""
         return [
@@ -448,10 +455,10 @@ class BridgeLifecycleTests(unittest.TestCase):
     def test_dart_answers_during_a_checkout_and_right_after_it(self):
         folder = self.dart_folder("checkout")
         with (folder / ".serena/project.yml").open("a") as file:
-            # The Dart of a current Flutter. The one that Serena downloads, 3.7.1,
-            # can get stuck in a checkout; then a question ends with an error.
+            # The one that Serena downloads, 3.7.1, can get stuck in a checkout, and
+            # new ones build an analysis so fast that a question seldom meets it.
             file.write("ls_specific_settings:\n  dart:\n")
-            file.write("    dart_sdk_version: '3.14.3'\n")
+            file.write("    dart_sdk_version: '3.7.3'\n")
         pubspec = (folder / "pubspec.yaml").read_text()
         (folder / ".git").rmdir()
         self.git(folder, "init", "-q", "-b", "empty")
@@ -494,6 +501,20 @@ class BridgeLifecycleTests(unittest.TestCase):
         self.assertLess(max(times), 30)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
+    def test_a_dart_that_answers_nothing_is_replaced(self):
+        folder = self.dart_folder("silent")
+        session = self.session(folder)
+        uses = ["start", "again"]
+        self.ask_dart(session, "first question", DART_USES, uses)
+        silent = self.dart_servers(folder)
+        for process in silent:
+            process.suspend()
+        error = ["TimeoutError", "says nothing about the code. Ask again."]
+        self.assertLess(self.ask_dart(session, "no answer", DART_USES, error), 30)
+        self.assert_ends(silent, 30)
+        self.ask_dart(session, "next question", DART_USES, uses)
+
+    @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_answers_completely_without_the_startup_wait(self):
         folder = self.dart_folder("dart", language_server=0.1)
         session = self.session(folder)
@@ -507,12 +528,7 @@ class BridgeLifecycleTests(unittest.TestCase):
             seconds = self.ask_dart(session, moment, question, expected)
             if moment != "first question":  # that one includes the download
                 self.assertLess(seconds, 45)
-            servers = [
-                process
-                for process in tree_of(folder)
-                if "language-server" in names([process]) and not is_serena(process)
-            ]
-            self.assert_ends(servers, 40)
+            self.assert_ends(self.dart_servers(folder), 40)
 
     @unittest.skipUnless(sys.platform == "linux", "downloads the Dart SDK")
     def test_dart_finds_uses_in_other_packages_or_says_what_is_missing(self):

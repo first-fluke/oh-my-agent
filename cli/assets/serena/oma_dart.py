@@ -293,7 +293,10 @@ def unresolved_imports(ls, package):
             sources += [folder / name for name in files if name.endswith(".dart")]
     names = set()
     for source in sources:
-        text = source.read_text(encoding="utf-8", errors="replace")
+        try:
+            text = source.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            continue  # gone since it was listed, as in a checkout
         for directive in IMPORT.findall(text):
             names.update(PACKAGE_URI.findall(directive))
     return names - known

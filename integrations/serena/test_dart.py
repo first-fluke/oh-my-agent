@@ -535,6 +535,13 @@ class PackageTests(PackageCase):
                         ls.request_definition(*place)
                 shutil.rmtree(self.root / "app")
 
+    def test_a_file_that_is_gone_before_it_is_read_is_no_error(self):
+        self.package("app", source="import 'names.dart';")
+        # Like a file that a checkout replaces: listed, and then not there.
+        (self.root / "app/lib/gone.dart").symlink_to("nowhere.dart")
+        place = ("app/lib/main.dart", 0, 0)
+        self.assertEqual(self.server().request_references(*place), [])
+
     def test_a_dependent_package_without_pub_get_is_named(self):
         self.package("core", known={"core": "core"})
         self.package("app", ["core"], "import 'package:core/main.dart';")
