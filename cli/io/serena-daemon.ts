@@ -20,7 +20,7 @@ import {
   serenaUsageEnv,
 } from "../vendors/serena.js";
 import { recordDaemonFailure } from "./serena-daemon/failure.js";
-import { askFolders } from "./serena-daemon/handshake-cache.js";
+import { removeAbandonedAsks } from "./serena-daemon/handshake-claim.js";
 import { endLeftoverServers } from "./serena-daemon/leftover-servers.js";
 import {
   legacySerenaRegistryIsIdle,
@@ -1066,7 +1066,7 @@ export function reclaimIdleDaemons(
 
     sweepDaemonLogs(registry, running, nowMs);
     sweepStaleRegistryTempFiles(nowMs);
-    askFolders();
+    removeAbandonedAsks();
     return reclaimed;
   });
 
