@@ -124,9 +124,9 @@ const serenaState = vi.hoisted(() => ({
 }));
 
 const serenaBinaryState = vi.hoisted(() => ({
-  readSerenaBinaryVersion: vi.fn<() => string | undefined>(
-    () => "Serena 2.1.0",
-  ),
+  probeSerenaBinary: vi.fn<
+    typeof import("../../io/serena/binary.js").probeSerenaBinary
+  >(() => ({ status: "read", version: "Serena 2.1.0" })),
   upgradeSerenaBinary: vi.fn(),
 }));
 
@@ -394,9 +394,9 @@ describe("update --global: _install.json lifecycle", () => {
       autoUpdate: false,
       trustAllProjects: true,
     });
-    serenaBinaryState.readSerenaBinaryVersion
+    serenaBinaryState.probeSerenaBinary
       .mockReset()
-      .mockReturnValue("Serena 2.1.0");
+      .mockReturnValue({ status: "read", version: "Serena 2.1.0" });
     serenaBinaryState.upgradeSerenaBinary.mockReset();
     configState.loadOmaConfig.mockReturnValue({
       language: "en",
@@ -595,9 +595,10 @@ describe("update --global: _install.json lifecycle", () => {
       autoUpdate: true,
       trustAllProjects: true,
     });
-    serenaBinaryState.readSerenaBinaryVersion.mockReturnValueOnce(
-      "Serena 1.8.0",
-    );
+    serenaBinaryState.probeSerenaBinary.mockReturnValueOnce({
+      status: "read",
+      version: "Serena 1.8.0",
+    });
 
     await update({ global: true, ci: true });
 
@@ -605,9 +606,82 @@ describe("update --global: _install.json lifecycle", () => {
     expect(tarballState.downloadAndExtract).not.toHaveBeenCalled();
   });
 
+  describe("when the Serena check does not finish", () => {
+    const unchecked = {
+      status: "unchecked",
+      timedOut: true,
+      message:
+        "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.",
+    } as const;
+
+    it("says so on an install that is current, and leaves nothing to set up", async () => {
+      manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+      serenaBinaryState.probeSerenaBinary.mockReturnValue(unchecked);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, ci: true });
+
+      const messages = output.mock.calls.flat().join("\n");
+      expect(messages).toContain(unchecked.message);
+      expect(messages).not.toContain("Serena is missing");
+      expect(messages).toContain("OMA assets are already up to date!");
+    });
+
+    it("says so after the upgrade that made the next start a cold one", async () => {
+      configState.loadSerenaConfig.mockReturnValue({
+        autoUpdate: true,
+        trustAllProjects: true,
+      });
+      serenaBinaryState.probeSerenaBinary
+        .mockReturnValueOnce({ status: "read", version: "Serena 2.1.0" })
+        .mockReturnValueOnce(unchecked);
+      const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      await update({ global: true, force: true, ci: true });
+
+      expect(serenaBinaryState.upgradeSerenaBinary).toHaveBeenCalledOnce();
+      const messages = output.mock.calls.flat().join("\n");
+      expect(messages).toContain("Serena upgrade check completed.");
+      expect(messages).toContain(unchecked.message);
+      expect(messages).not.toContain("Serena is missing");
+    });
+  });
+
+  it("tells how to install a Serena that is missing", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({ status: "missing" });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    const messages = output.mock.calls.flat().join("\n");
+    expect(messages).toContain(
+      "Serena is missing. Run `uv tool install -p 3.13 serena-agent@latest`.",
+    );
+    expect(messages).toContain("OMA assets are current.");
+  });
+
+  it("does not call a Serena version that it cannot parse outdated", async () => {
+    manifestState.getLocalVersion.mockResolvedValue("8.1.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({
+      status: "read",
+      version: "unrecognized",
+    });
+    const output = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await update({ global: true, ci: true });
+
+    const messages = output.mock.calls.flat().join("\n");
+    expect(messages).not.toContain("Serena v2 is required");
+    expect(messages).toContain("OMA assets are already up to date!");
+  });
+
   it("shows both deferred CUE migration and outdated Serena without redownloading assets", async () => {
     manifestState.getLocalVersion.mockResolvedValue("8.1.0");
-    serenaBinaryState.readSerenaBinaryVersion.mockReturnValue("Serena 1.8.0");
+    serenaBinaryState.probeSerenaBinary.mockReturnValue({
+      status: "read",
+      version: "Serena 1.8.0",
+    });
     migrationsState.runMigrationsWithStatus.mockReturnValue({
       actions: [],
       requiresReconcile: false,

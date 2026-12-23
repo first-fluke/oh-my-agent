@@ -183,6 +183,7 @@ vi.mock("../../io/git-recommended.js", () => ({
 
 // ---- import module under test AFTER mocks ----
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { SERENA_PROBE_TIMEOUT_MS } from "../../io/serena/binary.js";
 import {
   _resetInstallContext,
   setInstallContext,
@@ -195,7 +196,6 @@ import {
   computeEvalCoverage,
   serializeReportAsJson,
 } from "./report.js";
-import { SERENA_PROBE_TIMEOUT_MS } from "./serena-binary.js";
 
 /**
  * fs mocks below match on '/'-separated suffixes; `path.join` emits '\' on a

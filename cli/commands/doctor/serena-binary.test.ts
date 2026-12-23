@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  probeSerenaBinary,
   SERENA_INSTALL_HINT,
   SERENA_UPGRADE_HINT,
 } from "../../io/serena/binary.js";
@@ -77,3 +81,59 @@ describe("checkSerenaBinary", () => {
     expect(check.installCmd).toBe(SERENA_UPGRADE_HINT);
   });
 });
+
+// `oma update` called a Serena missing that `oma doctor` found.
+describe.skipIf(process.platform === "win32")(
+  "doctor and the check of install and update",
+  () => {
+    const dirs: string[] = [];
+
+    /** Make PATH hold a `serena` with this script, or none at all. */
+    function putOnPath(script?: string): string {
+      const dir = mkdtempSync(join(tmpdir(), "oma-serena-path-"));
+      dirs.push(dir);
+      const path = join(dir, "serena");
+      if (script !== undefined)
+        writeFileSync(path, `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+      vi.stubEnv("PATH", dir);
+      return path;
+    }
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+      for (const dir of dirs.splice(0))
+        rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("both read the version", async () => {
+      putOnPath("echo 'Serena 2.1.0'");
+      expect(probeSerenaBinary()).toEqual({
+        status: "read",
+        version: "Serena 2.1.0",
+      });
+      expect(await checkSerenaBinary()).toMatchObject({
+        installed: true,
+        version: "Serena 2.1.0",
+        replCompatible: true,
+      });
+    });
+
+    it("both find a Serena whose version check fails", async () => {
+      const path = putOnPath("exit 1");
+      expect(probeSerenaBinary()).toMatchObject({
+        status: "unchecked",
+        message: expect.stringContaining(`Serena is installed (${path})`),
+      });
+      expect(await checkSerenaBinary()).toMatchObject({
+        installed: true,
+        replCompatible: null,
+      });
+    });
+
+    it("both miss a Serena that is not on PATH", async () => {
+      putOnPath();
+      expect(probeSerenaBinary()).toEqual({ status: "missing" });
+      expect(await checkSerenaBinary()).toMatchObject({ installed: false });
+    });
+  },
+);

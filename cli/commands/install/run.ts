@@ -571,6 +571,8 @@ export async function install(options: InstallOptions = {}): Promise<void> {
           p.log.success(pc.green("Installed serena-agent"));
         } else if (serenaBinary.status === "upgraded") {
           p.log.success(pc.green("Upgraded serena-agent"));
+        } else if (serenaBinary.status === "unchecked") {
+          p.log.warn(serenaBinary.message);
         } else if (serenaBinary.status === "incompatible") {
           p.log.warn(serenaReplUpgradeMessage(serenaBinary.version));
         } else if (serenaBinary.status === "installed-not-on-path") {

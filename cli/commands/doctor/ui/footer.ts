@@ -31,7 +31,7 @@ export async function renderFooter(report: DoctorReport): Promise<void> {
     );
   } else if (report.serenaBinary.installed) {
     p.note(
-      `${pc.green("✅")} serena binary on PATH\n${pc.dim(report.serenaBinary.version || "version not read: `serena --version` did not finish in time")}`,
+      `${pc.green("✅")} serena binary on PATH\n${pc.dim(report.serenaBinary.version || "version not read: `serena --version` failed or did not finish in time")}`,
       "Serena Binary",
     );
   } else {

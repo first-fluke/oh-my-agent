@@ -163,7 +163,9 @@ const miscState = vi.hoisted(() => ({
   })),
   ensureOmaSerenaContexts: vi.fn(() => ({ changed: [], failed: [] })),
   inferSerenaLanguages: vi.fn(() => ["typescript"]),
-  ensureSerenaBinary: vi.fn(() => ({ status: "present" })),
+  ensureSerenaBinary: vi.fn<
+    typeof import("../../io/serena.js").ensureSerenaBinary
+  >(() => ({ status: "present" })),
   acquireLock: vi.fn(() => ({ ok: true, release: vi.fn() })),
   bindInstallLockRelease: vi.fn((release: () => void) => release),
 }));
@@ -614,6 +616,24 @@ describe("install --global: _install.json schema and meta", () => {
       miscState.saveLocalVersion.mock.calls as unknown[][]
     ).filter((args) => args.length === 3);
     expect(modeStampCalls).toHaveLength(1);
+  });
+
+  it("says that the Serena check did not finish, not that Serena is missing", async () => {
+    const message =
+      "Serena is installed (/bin/serena), but `serena --version` did not finish within 20 seconds, so its version was not checked.";
+    miscState.ensureSerenaBinary.mockReturnValueOnce({
+      status: "unchecked",
+      timedOut: true,
+      message,
+    });
+
+    await install({ yes: true });
+
+    expect(promptState.log.warn).toHaveBeenCalledWith(message);
+    expect(promptState.log.warn).not.toHaveBeenCalledWith(
+      expect.stringMatching(/not on PATH|not found/),
+    );
+    expect(promptState.outro).toHaveBeenCalledWith("Done!");
   });
 
   it("saves alternative providers before linking and skips all Serena setup", async () => {
