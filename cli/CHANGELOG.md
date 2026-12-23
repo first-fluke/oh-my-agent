@@ -1,5 +1,12 @@
 # Changelog
 
+## [28.0.15](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.14...cli-v28.0.15) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** end serena for a deleted worktree and hung language servers ([#1313](https://github.com/first-fluke/oh-my-agent/issues/1313)) ([033181e](https://github.com/first-fluke/oh-my-agent/commit/033181e18f775737a7bb7e513f5e11b03a6a3ab6))
+
 ## [28.0.14](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.13...cli-v28.0.14) (2026-12-23)
 
 
