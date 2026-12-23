@@ -88,6 +88,9 @@ class DartLanguageServer:
 
     def request_signature_help(self, relative_file_path, line, column):
         return None
+
+    def stop(self, shutdown_timeout=2.0):
+        pass
 """
 
 LS_CONFIG = """
