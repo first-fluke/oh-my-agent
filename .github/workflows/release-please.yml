@@ -150,8 +150,45 @@ jobs:
     with:
       ref: ${{ needs.resolve-cli-target.outputs.sha }}
 
-  publish-artifacts:
+  # Publishing needs every gate job to pass, except that the macOS job may have
+  # no result when GitHub never gave it a runner. The script decides that from
+  # the jobs of this run attempt; what it cannot read counts as a no.
+  #
+  # `!cancelled()` lets this job start although gate-tests did not succeed, and
+  # still stops it when a person cancels the run. Do not test
+  # needs.gate-tests.result here: for a job without a runner it is not one of
+  # the documented values.
+  release-gate:
     needs: [resolve-cli-target, gate-tests]
+    if: ${{ !cancelled() && needs.resolve-cli-target.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Jobs of this run attempt.
+      actions: read
+      # Annotations of the macOS job.
+      checks: read
+    outputs:
+      publish: ${{ steps.verdict.outputs.publish }}
+    steps:
+      # The commit of this workflow, not the release tag: a tag made before
+      # this script existed must still be publishable.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Decide whether this release may be published
+        id: verdict
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GATE_RESULT: ${{ needs.gate-tests.result }}
+          RELEASE_TAG: ${{ needs.resolve-cli-target.outputs.tag }}
+        run: node .github/scripts/release-gate.mjs
+
+  publish-artifacts:
+    needs: [resolve-cli-target, release-gate]
+    if: ${{ !cancelled() && needs.release-gate.result == 'success' && needs.release-gate.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -182,7 +219,43 @@ jobs:
             sha256sum "$archive" > "$archive.sha256"
           done
 
+      # Re-run guard, like the npm one below. The tarballs are not reproducible,
+      # so uploading them again would replace files and checksums that users may
+      # already have. An incomplete set is uploaded as a whole, so that every
+      # archive matches its checksum.
+      - name: Check whether the release already has its artifacts
+        id: release_assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.resolve-cli-target.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! release=$(gh api "repos/$GH_REPO/releases/tags/$RELEASE_TAG" 2> "$RUNNER_TEMP/release-error"); then
+            # Without a release the upload step creates one. Any other error
+            # leaves the state unknown.
+            if ! grep -q 'HTTP 404' "$RUNNER_TEMP/release-error"; then
+              cat "$RUNNER_TEMP/release-error" >&2
+              exit 1
+            fi
+            release='{"assets":[]}'
+          fi
+          missing=$(jq -r '
+            ["agent-skills.tar.gz", "oma-agent-plugin.tar.gz", "oma-antigravity-plugin.tar.gz"]
+            | map(., . + ".sha256")
+            | . - $uploaded
+            | join(" ")
+          ' --argjson uploaded "$(jq '[.assets[] | select(.state == "uploaded") | .name]' <<< "$release")" -n)
+          if [ -z "$missing" ]; then
+            echo "complete=true" >> "$GITHUB_OUTPUT"
+            echo "$RELEASE_TAG already has all of its artifacts; skipping upload"
+          else
+            echo "complete=false" >> "$GITHUB_OUTPUT"
+            echo "Uploading artifacts; missing: $missing"
+          fi
+
       - name: Upload release artifacts
+        if: ${{ steps.release_assets.outputs.complete != 'true' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.resolve-cli-target.outputs.tag }}
@@ -196,7 +269,8 @@ jobs:
             oma-antigravity-plugin.tar.gz.sha256
 
   publish-npm:
-    needs: [resolve-cli-target, gate-tests]
+    needs: [resolve-cli-target, release-gate]
+    if: ${{ !cancelled() && needs.release-gate.result == 'success' && needs.release-gate.outputs.publish == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
