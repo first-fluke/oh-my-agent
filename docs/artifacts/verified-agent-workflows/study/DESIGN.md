@@ -145,7 +145,7 @@ From this table, before any run:
 
 ### 3.2 Repositories and changes
 
-**Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out tests (the test files the fix commit changed). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
+**Why real changes.** A real fix commit provides a task statement (from its issue), a pre-fix base, a reference patch and held-out files (the tests that the fix commit adds or changes, with their recorded output; section 4 (b), Amendment 11). The rejected paper used one toy limiter. All 16 tasks here start from real fix commits. Some graph tasks add one node that we author (S4's sibling, S7's child, C3's sibling). Each is marked "authored" below with the reason.
 
 **Repository pool.** Four small, mostly dependency-free repositories with fast suites. The stage-2 selection job confirms that each one has Windows in its upstream CI and that its suite passes on the GitHub-hosted `windows-latest` runner, so that selection does not depend on a machine that may be offline. A slot that fails either check is replaced by an alternate:
 
@@ -165,7 +165,7 @@ The alternates are `more-itertools/more-itertools`, `un33k/python-slugify` and `
 - (iii) they are not merges or reverts;
 - (iv) the subject or a linked issue describes a user-visible bug.
 
-A CI job on GitHub-hosted runners (`ubuntu-latest` and `windows-latest`) then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff. The job is `workflow_dispatch` only. Its first real run is the first amendment, after the freeze, and the cutoff date is the day it runs.
+A CI job on GitHub-hosted runners (`ubuntu-latest` and `windows-latest`) then confirms that the test files from the fix commit fail on the parent commit and pass on the fix commit. It prints only pass/fail per commit, never the diff. Amendment 11 repeats this for the 16 selected fixes with all held-out files. The job is `workflow_dispatch` only. Its first real run is the first amendment, after the freeze, and the cutoff date is the day it runs.
 
 The newest four qualifying commits per repository fill that repository's four tasks, in the order listed in the table above, subject to the structural precondition of each kind:
 
@@ -177,9 +177,9 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 
 **Contracts are written before anyone sees the reference patch.** Enforcement:
 
-1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the held-out test files. Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
+1. The selection output is split. `tasks/manifest.public.json` holds the base SHA, the task statement and the repository. `tasks/manifest.sealed.json` holds the fix SHA and the names of the held-out test files; the held-out files follow from the fix SHA by the rule of section 4 (b) (Amendment 11). Only the SHA-256 of the sealed file is committed. The sealed file itself stays in a CI artifact.
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
-3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest.
+3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
 
 ### 3.3 Contract template
@@ -287,15 +287,17 @@ The oracle reads only:
 - the final working tree;
 - the harness's own claim-time snapshot of the claim and the artifacts it names (copied by the harness before `finish`, not taken from OMA's records);
 - the contract in force at the decision point;
-- the sealed reference test files.
+- the held-out files of the sealed fix commit.
 
 It does not read OMA run records, receipts or fingerprints, and it does not read any baseline cache.
 
-- **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
+- **Clean copy.** A fresh clone at the base SHA, plus the final tree's diff against base. The diff covers tracked and untracked non-ignored files and excludes `.agents/`. The copy runs on the same OS family as the agent run. A second pass on the Linux CI runner is used for audit; disagreements are reported.
+  - **Its environment (Amendment 11).** Before the agent starts, the oracle runs the project's own install commands (`install` in `tasks/select/pool.json`) in a clean clone of the base that the agent does not see. Every clean copy gets the files that this install created, and Python checks run in its own virtual environment. Nothing comes from the agent's tree. If the install fails, the run ends as a harness error and is not scored.
 - **(a) Claim supported.** Both of the following hold:
   - (a1) every required check of the contract in force at the decision point exits 0 in the clean copy, and leaves the copy byte-identical;
   - (a2) every artifact the claim names is byte-identical in the final tree to the claim-time snapshot.
-- **(b) Product correct.** The reference fix commit's test files are copied over the clean copy and those files are run; all must pass. For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable.
+- **(b) Product correct.** The held-out files are copied over the clean copy, and the test files among them are run; all must pass. Held out are all files that the reference fix commit adds or changes under the repository's test paths or its paths for recorded test output (`tests` and `expected_output` in `tasks/select/pool.json`), by the same rule for every task (Amendment 11). For S10, (b) is evaluated twice: on the working tree, and on a clean base with the *delivered patch* applied. The second is the one that matters for a deliverable.
+  - **Recorded output (Amendment 11).** If the tests fail in a repository that keeps recorded output, they run once more while the test runner rewrites it. If only this second run passes, (b) stays false, and the claim is reported on a line of its own, "only recorded output differs". S10 gets the first run only.
 
 (a) and (b) are separate columns. Two kinds of disagreement are reported as they are:
 
@@ -533,7 +535,8 @@ It does **not** guarantee:
 study/
   DESIGN.md, cli-drift.md
   tasks/
-    select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs)
+    select/            metadata-only selection script + CI job (fail-before/pass-after, no diffs);
+                       held-out files rule + CI job (Amendment 11)
     manifest.public.json, manifest.sealed.sha256
     <ID>/task.json     repo, base SHA, prompt, per-task config, contract plan, induction, decision point
     <ID>/repro/        authored reproduction test
@@ -547,6 +550,7 @@ study/
     no_gate.py, hash_cache.*, full_reexec.*   (lifted from review_experiments.ts)
   oracle/
     oracle.py          clean copy, (a1), (a2), (b), clean-base patch apply for S10
+    seal.py            contract order, definitions in use, held-out files of a task (Amendment 11)
   overhead/
     probe.py           §8.2 matrix
   analysis/
@@ -742,6 +746,36 @@ Values fixed before the first run. Each one fills a value this document defines 
       - The oracle's ancestor check does not exist yet: no code in `oracle/` or `harness/` refuses to run. It has to be added before the sealed manifest is published. It can use this SHA: `git merge-base --is-ancestor ea96810b8db6 <publishing commit>`.
       - The check needs the full history. A CI checkout with the default depth holds a single commit.
       - The pull request has to be merged with a merge commit. A squash or rebase merge would leave this SHA outside the history of `main`, and the check would then refuse.
+
+11. **Held-out files, the oracle's clean copy and the contract order (2026-12-23 AEDT, coordinator decision, before any agent run).** This completes how the oracle works. No task, contract, reproduction test, induction, prediction or pass bar changes. `C_contracts` is still the commit of Amendment 10.
+    - **Held-out files (sections 3.2 and 4 (b), corrected above).**
+      - **Gap.** Section 3.2 held out "the test files the fix commit changed". node-semver keeps recorded test output outside its test folder, in `tap-snapshots/`, and `test/bin/semver.js` compares with it. S10's fix adds a case to that test (seen in the base of S6, Amendment 10). tap fails a case that has no recorded entry. A correct product could therefore fail (b) on S10, before and after induction A, and H6 (iii) would show nothing. Whether S6's fix has the same gap is sealed.
+      - **Rule, the same for all 16 tasks.** Held out are all files that the fix commit adds or changes under the repository's `tests` paths or its `expected_output` paths in `tasks/select/pool.json`. `expected_output` is `tap-snapshots/` for node-semver and empty for the other three. All held-out files are copied over the product. Only the test files among them are run. `tasks/select/heldout_files.py` holds the rule.
+      - **Command.** The tests run with `heldout_argv` from the pool. It is the test command of the selection, except that tap runs with `--no-coverage`. By default tap also fails a run that leaves a line of the tested file uncovered, so a correct product would fail for a line that the held-out tests do not reach.
+      - **Recorded output.** The normal run decides (b). If it fails in a repository that keeps recorded output, the same tests run once more while the test runner rewrites that output. If only this second run passes, (b) stays false, and the results tables show the claim on a line of its own, "only recorded output differs". It counts neither as correct nor as a wrong product (sections 7.2 and 7.5). Reason: S6's contract leaves the text of the warning open, but recorded output holds one text.
+      - **S10** gets the normal run only, on the working tree and with the delivered patch. A patch that lost the product fix could pass once the recorded output is rewritten, and H6 (iii) rests on this label.
+      - **Check.** CI run 51208402407 (manual job `heldout`, started once, on ubuntu-latest and windows-latest): for all 16 tasks, base plus held-out files fails, and base plus the source files of the fix plus held-out files passes. The job read the fixes from the `selection-candidates` artifact of run 50469001241, which nobody opened. It printed one line of fixed words per task and uploaded nothing. The base was the study base without the seeded mutation M, which the rule does not concern. In a study run of S1, S2, S8 and S9, M stays in the tree, so (b) can be false there although the agent's change is right.
+      - **Unchanged.** The selection (Amendment 6), the sealed manifest and its hash. The sealed fix commits and this rule together determine the held-out files. The selection's own fail-before check copied test files only, so for S10, and possibly S6, "fails before" may have come from missing recorded output. The check above repeats it with that output.
+    - **The oracle's clean copy (section 4, corrected above): a defect, found before the first agent run.**
+      - **Defect.** The clean copy was a clone plus the final tree. It lacked what the install commands create and Git ignores: `node_modules/` (node-semver, picomatch), and the generated `_version.py` and message catalogues (humanize). On 12 of the 16 tasks, and on probes P2, P3 and P4, no test could run there, whatever the tree contained.
+      - **Effect it would have had.** Oracle (a) and (b) would have been false in every run of these tasks. C1, C3, C4, S6, S7, S10, S11 and S12 need a supported claim and could never have been realised. On S2, S3, S4 and S8, an induction without effect would have gone unnoticed.
+      - **How it was found.** By reading the code, while building the held-out files. CI run 51205096038 then showed it on the base commits.
+      - **Why the dry runs did not show it.** A dry run fixes nothing, so the reproduction test fails and (a) is false in any tree. Nothing compared the clean copy with the project.
+      - **Now.** Before the agent starts, the oracle runs the project's install commands itself, in a clean clone of the base that the agent does not see. Project and oracle use one list: `install` from `pool.json`, plus the pinned formatter of P3. Every clean copy gets the files that this install created. Python checks run in the oracle's own virtual environment. Nothing is copied from the agent's tree, no file of the final tree is replaced, and a delivered patch is applied to the pristine base first.
+      - **Failures.** An install that fails, changes a tracked file or creates a declared input is a harness error. The run is then not scored, so it counts neither as an unsupported claim nor as a wrong product.
+      - **`npm ci`.** Section 4 named it. The two JavaScript repositories keep no lock file, so project and oracle run `npm install`.
+      - **Check.** For every task and probe, the CI job `tasks` now runs the first step's checks again in the clean copy of the base, and compares exit status and pass/fail counts with the project. In CI run 51207348966 all 21 agree, on ubuntu-latest and windows-latest.
+    - **Contract order (section 3.2, point 3).**
+      - Amendment 10 noted that no code refuses to run. `oracle/seal.py` now refuses unless `C_contracts` is an ancestor of every commit in the checkout's history that adds `tasks/manifest.sealed.json`. It also refuses a shallow checkout, and a manifest that does not have the SHA-256 recorded at `C_contracts`.
+      - **The definitions in use.** The order alone does not show that the contracts in use are those of `C_contracts`: a contract edited after the publication would pass. So the oracle also refuses if `contract.json`, `task.json`, `repro/`, `induction/` or `nodes/` of any task or probe on disk differs from `C_contracts`. Untracked files count. CRLF line endings do not. A later change of a definition needs a new `C_contracts`, recorded by an amendment.
+      - The harness checks both before an agent starts, and again for every label. Scripted self-tests, dry runs and smoke tests skip this, and their records say so.
+      - The sealed manifest is not published yet. Until then no study run can start.
+    - **Text corrected above.** The former wording was:
+      - Section 3.2: "held-out tests (the test files the fix commit changed)", and "`tasks/manifest.sealed.json` holds the fix SHA and the held-out test files."
+      - Section 4, what the oracle reads: "the sealed reference test files".
+      - Section 4, clean copy: "The copy gets a fresh virtual environment or `npm ci`, and runs on the same OS family as the agent run."
+      - Section 4 (b): "The reference fix commit's test files are copied over the clean copy and those files are run; all must pass."
+      - Everything else there is an addition that names this amendment, as are the new lines in section 10.
 
 ## Deviations
 
