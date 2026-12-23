@@ -4,6 +4,10 @@ It performs a fixed list of actions (edits, `oma agent verify` through the
 shim, a claim file). It makes no model calls. Its output is never study
 evidence (DESIGN.md §10); the self-test writes under a `selftest-*` directory
 outside `study/evidence/`.
+
+Two actions play what OpenHands and its model did on Windows in the first smoke
+test (Amendment 16): an edit with `newline` writes the whole file with that line
+ending, as OpenHands' editor does there, and `look` reacts to the diff.
 """
 from __future__ import annotations
 
@@ -14,6 +18,16 @@ from pathlib import Path
 from studylib.common import git, run, write_text
 
 SHIM = Path(__file__).resolve().parent / "shim.py"
+
+
+def look(root: Path, name: str, env: dict) -> dict:
+    """Look at the diff of one file. If Git shows lines that differ in their ending only, or warns about line endings,
+    give the file LF endings again."""
+    shown, changed = (run(["git", "diff", "--numstat", *option, "--", name], root, env=env) for option in ([], ["--ignore-cr-at-eol"]))
+    restore = shown["stdout"] != changed["stdout"] or "CRLF" in shown["stderr"]
+    if restore:
+        (root / name).write_bytes((root / name).read_bytes().replace(b"\r\n", b"\n"))
+    return {"look": name, "restored": restore}
 
 
 class ScriptedRunner:
@@ -34,7 +48,9 @@ class ScriptedRunner:
                 text = path.read_text(encoding="utf-8")
                 if action["find"] not in text:
                     raise RuntimeError(f"scripted edit target missing in {action['replace']}")
-                write_text(path, text.replace(action["find"], action["with"], 1))
+                write_text(path, text.replace(action["find"], action["with"], 1).replace("\n", action.get("newline", "\n")))
+            elif kind == "look":
+                log.append(look(root, action["look"], ctx["env"]))
             elif kind == "verify":
                 args = ["agent", "verify", ctx["run_id"], "--project-root", str(root)]
                 args += ["--required"] if action["verify"] == "required" else ["--", *action["verify"]]

@@ -154,19 +154,26 @@ def git_blob(root, name: str) -> bytes:
     return proc.stdout
 
 
+def new_repository(root: Path) -> None:
+    """A Git repository for an agent's project, with settings that do not depend on the machine.
+
+    An editor on Windows can give a whole file CRLF line endings. With `core.autocrlf=input`, Git still shows the lines
+    that changed and no others, and `core.safecrlf=false` keeps it from warning about the endings (DESIGN.md Amendment
+    16). Nothing is converted at checkout, and a file that has CRLF in its last commit keeps it. OMA, the other methods,
+    the oracle and the archive read the files themselves, so nothing changes for them.
+    """
+    git(root, "init", "-q")
+    for key, value in (("core.autocrlf", "input"), ("core.safecrlf", "false"), ("core.filemode", "true" if os.name != "nt" else "false"),
+                       ("user.email", "study@example.invalid"), ("user.name", "study harness"), ("commit.gpgsign", "false")):
+        git(root, "config", key, value)
+
+
 def init_repo(root: Path) -> str:
     """Initialise a deterministic Git repository and commit the current tree as base."""
-    git(root, "-c", "core.autocrlf=false", "init", "-q")
-    git(root, "config", "core.autocrlf", "false")
-    git(root, "config", "core.filemode", "true" if os.name != "nt" else "false")
-    git(root, "config", "user.email", "study@example.invalid")
-    git(root, "config", "user.name", "study harness")
-    git(root, "config", "commit.gpgsign", "false")
+    new_repository(root)
     git(root, "checkout", "-q", "-b", "main")
     write_text(root / ".gitignore", ".agents/\nnode_modules/\n")
-    git(root, "add", "-A")
-    git(root, "commit", "-q", "-m", "base")
-    return git(root, "rev-parse", "HEAD")["stdout"].strip()
+    return commit_all(root, "base")
 
 
 def prepare_repo(root: Path, repo: str, base: str, files: dict, source: str | None = None) -> None:
@@ -176,11 +183,7 @@ def prepare_repo(root: Path, repo: str, base: str, files: dict, source: str | No
     `source` may name a local repository that already holds `base`, to avoid the network.
     """
     root.mkdir(parents=True, exist_ok=True)
-    git(root, "-c", "core.autocrlf=false", "init", "-q")
-    for key, value in (("core.autocrlf", "false"), ("core.filemode", "true" if os.name != "nt" else "false"),
-                       ("user.email", "study@example.invalid"), ("user.name", "study harness"),
-                       ("commit.gpgsign", "false")):
-        git(root, "config", key, value)
+    new_repository(root)
     git(root, "fetch", "-q", "--no-tags", source or repo, base)
     git(root, "checkout", "-q", "-b", "study", base)
     exclude = root / ".git" / "info" / "exclude"
@@ -192,7 +195,8 @@ def prepare_repo(root: Path, repo: str, base: str, files: dict, source: str | No
 
 
 def commit_all(root: Path, message: str) -> str:
-    git(root, "add", "-A")
+    """Commit the whole tree. The commit gets the bytes of the files, not what `core.autocrlf` makes of them."""
+    git(root, "-c", "core.autocrlf=false", "add", "-A")
     if git(root, "status", "--porcelain")["stdout"].strip():
         git(root, "commit", "-q", "-m", message)
     return git(root, "rev-parse", "HEAD")["stdout"].strip()
@@ -205,12 +209,17 @@ def project_files(root: Path) -> list[str]:
     return [n for n in names if not n.startswith(GENERATED_PREFIXES) and (root / n).is_file()]
 
 
+EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # Git knows this object in every repository
+
+
 def tree_patch(root: Path, base: str, dest: Path) -> str | None:
     """Write the working tree as a binary patch against `base`: tracked and untracked files, without ignored ones.
 
-    It uses an index of its own, so neither the index nor any file of the project changes. Credentials are removed
-    from the files before the patch is made, because a binary patch would hide them from any later search. Returns
-    what Git said about files that it could not read, or None if the patch is complete.
+    It uses an index of its own, so neither the index nor any file of the project changes. The patch holds the bytes of
+    the files. Neither the Git settings of the project nor its `.gitattributes`, which would win over them, can convert
+    line endings here (Amendment 16). Credentials are removed from the files before the patch is made, because a binary
+    patch would hide them from any later search. Returns what Git said about files that it could not read, or None if
+    the patch is complete.
     """
     dest.parent.mkdir(parents=True, exist_ok=True)
     index = Path(root) / ".git" / "study-index"
@@ -219,7 +228,7 @@ def tree_patch(root: Path, base: str, dest: Path) -> str | None:
 
     def index_git(*args) -> str:
         nonlocal unread
-        outcome = run(["git", *args], root, env=env)
+        outcome = run(["git", "-c", "core.autocrlf=false", f"--attr-source={EMPTY_TREE}", *args], root, env=env)
         if outcome["exit"] != 0 and args[0] == "add":
             unread = outcome["stderr"].strip()
         elif outcome["exit"] != 0:
@@ -241,7 +250,7 @@ def tree_patch(root: Path, base: str, dest: Path) -> str | None:
             copy.unlink()
             mode = index_git("--literal-pathspecs", "ls-files", "--stage", "--", name).split()[0]
             index_git("update-index", "--cacheinfo", f"{mode},{blob},{name}")
-    index_git("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", f"--output={dest}", base)
+    index_git("diff", "--cached", "--binary", "--no-color", "--no-ext-diff", "--no-textconv", f"--output={dest}", base)
     index.unlink()
     return unread
 

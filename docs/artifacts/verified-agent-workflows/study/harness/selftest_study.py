@@ -262,8 +262,8 @@ def plan_case(work: Path) -> list[str]:
         "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium",
         "R2: driver openhands, version 1.16.0, endpoint https://api.openai.com/v1, model openai/gpt-6-luna, effort medium",
         "75 agent runs (57 on the 16 tasks, 18 on the probes), 15 resolution runs with an agent, and 6 scripted repairs",
-        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,620 to 3,240 LLM calls",
-        "0.3 to 15.3 USD for these prompts at OpenAI's list prices of 2026-12-24") if part not in text]
+        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,300 to 4,200 LLM calls, 2,700 at the average",
+        "0.80 to 3.90 USD at OpenAI's list prices of 2026-12-24, 1.84 at the average") if part not in text]
     _expect(problems, "totals", text.count("That is 90 agent runs."), 2)
     if (work / "evidence").exists():
         problems.append("the plan created the evidence directory")
@@ -409,12 +409,16 @@ def configuration_case(work: Path) -> list[str]:
     return problems
 
 
-# Stands in for the `claude` CLI: notes what it was given and answers with the init event next to it.
-CLI = """import json, os, pathlib, sys
+# Stands in for the `claude` CLI: notes what it was given and answers with the init event next to it. Like the real one, it
+# leaves the output of a command in the folder for temporary files.
+CLI = """import json, os, pathlib, sys, tempfile
 here = pathlib.Path(__file__).parent
 if "--version" in sys.argv:
     sys.exit(print("2.1.353 (Claude Code)"))
-seen = {"environment": dict(os.environ), "argv": sys.argv[1:], "prompt": sys.stdin.read()}
+output = pathlib.Path(tempfile.gettempdir(), "claude", "project", "session", "tasks", "command.output")
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text("what the agent saw", encoding="utf-8")
+seen = {"environment": dict(os.environ), "argv": sys.argv[1:], "prompt": sys.stdin.read(), "temp": tempfile.gettempdir()}
 (here / "seen.json").write_text(json.dumps(seen), encoding="utf-8")
 print((here / "init.json").read_text(encoding="utf-8").replace("\\n", " "))
 print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "num_turns": 1}))
@@ -442,10 +446,13 @@ def claude_driver_case(work: Path) -> list[str]:
     write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     root, seen = work / "w/run/project", work / "cli/seen.json"
     root.mkdir(parents=True)
+    temp = work / "temp"
+    temp.mkdir()
     clean = {**recorded_init("S1"), "memory_paths": {}}
     problems: list[str] = []
     with _environment(STUDY_CLAUDE=str(launcher), CLAUDE_CONFIG_DIR=str(work / "config"), ANTHROPIC_API_KEY="unrelated-key",
-                      STUDY_FIXTURE_TOKEN=SECRET, CLAUDECODE="1", CLAUDE_CODE_ENTRYPOINT="cli"):
+                      STUDY_FIXTURE_TOKEN=SECRET, CLAUDECODE="1", CLAUDE_CODE_ENTRYPOINT="cli",
+                      TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp)):
         driver = load_driver("R1")
 
         def start(init: dict) -> dict:
@@ -465,6 +472,9 @@ def claude_driver_case(work: Path) -> list[str]:
         own = {name: value for name, value in given["environment"].items() if name.upper().startswith(("CLAUDE", "DISABLE", "ANTHROPIC", "STUDY"))}
         _expect(problems, "what the CLI gets besides the allowlist", own, {
             "CLAUDE_CONFIG_DIR": str(work / "config"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DISABLE_AUTOUPDATER": "1"})
+        _expect(problems, "its folder for temporary files, and whether it is still there", (given["temp"], Path(given["temp"]).exists()),
+                (str(work / "out/tmp"), False))
+        _expect(problems, "what a run leaves in the temp folder of the machine", [path.name for path in temp.iterdir()], [])
         for name, init in (("memory path", {**clean, "memory_paths": {"auto": "C:\\config\\projects\\p\\memory\\"}}),
                            ("docx from the skills", {**clean, "skills": [*clean["skills"], "docx"]}),
                            ("version", {**clean, "claude_code_version": "2.1.354"})):

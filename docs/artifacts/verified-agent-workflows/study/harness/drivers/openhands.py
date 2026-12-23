@@ -23,6 +23,10 @@ Windows, no Docker, tools in the local shell):
   find that file. The API key is stored masked there.
 - The terminal tool runs PowerShell on Windows; `oma` resolves to the shim's
   oma.cmd through PATHEXT.
+- On Windows the file editor ends every line of an edited file with CRLF, also where
+  the file had LF (openhands/tools/file_editor/editor.py, v1.21.0). The Git settings of
+  the project (studylib/common.py `new_repository`) keep that out of the agent's diff
+  (Amendment 16).
 - The environment is an allowlist (studylib/common.py `agent_env`) plus the key, the
   pinned endpoint and the pinned model. The agent's shell can read the key: OpenHands
   removes only SESSION_API_KEY from it (openhands/sdk/utils/command.py, v1.21.0; §9).
@@ -30,8 +34,11 @@ Windows, no Docker, tools in the local shell):
   CLI 1.16.0, SDK 1.21.0 and litellm 1.83.14, the versions of the release's lock):
   - Settings, MCP servers, hooks, skills, subagents, LLM profiles and caches of the user
     lie below the home directory (`~/.openhands`, `~/.agents`). Only the first two have
-    a variable of their own, so every run gets an empty home. It holds one file, the
-    settings (`settings`): the CLI's default agent, with a log of the API's answers.
+    a variable of their own, so every run gets a home of its own. It holds one file, the
+    settings (`settings`): the CLI's default agent, with a log of the API's answers. The
+    folder for temporary files is in it too, because OpenHands keeps earlier versions of
+    every edited file there and leaves them behind (Amendment 16;
+    openhands/tools/file_editor/utils/history.py).
   - The CLI always loads public skills from github.com/OpenHands/extensions. Only the
     branch can be chosen (EXTENSIONS_REF).
   - litellm loads a `.env` file from any directory above its installation and its table
@@ -45,13 +52,16 @@ Windows, no Docker, tools in the local shell):
   hold secrets, but their tools are in that event. The model is read from the agent's
   settings: the usage statistics can name another one, if there were settings before.
 - GPT-6 Luna is newer than these versions (Amendment 15, read in the same source and
-  in OpenAI's documentation). What it needs is set through OpenHands' own settings:
+  in OpenAI's documentation). What it needs is set through OpenHands' own settings. In
+  the smoke test of Amendment 16 the API refused none of it:
   - On Chat Completions the model takes tools only without reasoning. OpenHands uses the
     Responses API for names with `gpt-5` in them, so the canonical name is such a one.
   - The effort level is set, because the SDK's own default is `high`.
   - Two fields of every request with tools are overridden (WITH_TOOLS).
   - The condenser sums up a conversation that has more than 80 events. It always uses
     Chat Completions, but without tools, and there the model reasons as well.
+  - `cache_write_tokens` stays 0 although the API reports such tokens, because OpenHands
+    does not read that field (openhands/sdk/llm/utils/telemetry.py).
 - When the conversation ends in an error (seen in the smoke test: a 429 "insufficient
   balance"), the stream carries a `ConversationErrorEvent` with `code` and `detail`. They
   are copied into the run's metrics and returned as `runtime_error`, so run_task classes
@@ -267,7 +277,7 @@ class OpenHandsDriver:
         if not re.fullmatch("[!-~]+", key):
             # For example the line break of a file. An HTTP library would quote the whole header in its error text.
             return "LLM_API_KEY has a space, a line break or another character in it that no key has"
-        problem, page = version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"]), documented(self.pins)
+        problem, page = version_problem("openhands", "STUDY_OPENHANDS", self.pins["version"], work), documented(self.pins)
         if problem:
             return problem
         if not page["named"]:

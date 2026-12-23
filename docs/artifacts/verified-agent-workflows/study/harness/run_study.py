@@ -35,6 +35,7 @@ import json
 import os
 import platform
 import sys
+import tempfile
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -43,11 +44,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from harness import resolution  # noqa: E402
 from harness.drivers import RUNTIMES, load_driver  # noqa: E402
-from harness.drivers.base import NOT_PINNED  # noqa: E402
+from harness.drivers.base import NOT_PINNED, own_home  # noqa: E402
 from harness.run_task import EVIDENCE, Harness  # noqa: E402
 from oracle import seal  # noqa: E402
 from studylib.common import (  # noqa: E402
-    STUDY_ROOT, discard, git, oma_argv, read_json, redact, rel, remove_tree, run, write_json,
+    STUDY_ROOT, agent_env, discard, git, oma_argv, read_json, redact, rel, remove_tree, run, write_json,
 )
 from studylib.tasks import TASKS, load_task  # noqa: E402
 from tasks.authoring_metrics import IDS, sessions  # noqa: E402
@@ -267,6 +268,7 @@ class Study:
         if problem:
             self.log(f"stopped, no attempt was started: {problem}")
             return PROBLEM
+        self.work.mkdir(parents=True, exist_ok=True)  # where the driver asks its CLI for the version
         for task in tasks:
             self.close_cut_off(self.series(runtime, task), functools.partial(self.repetition, runtime, task))
             for attempt in attempts(self.series(runtime, task)):
@@ -333,6 +335,10 @@ def missing_runs(study: Study, runtime: str, task: str, repetitions) -> dict:
 # (key in a drafting session's record, unit, scale, digits)
 MEASURES = (("turns", "turns", 1, 0), ("tokens_in", "million input tokens (cached ones included)", 1e6, 1),
             ("tokens_out", "million output tokens", 1e6, 2), ("wall", "hours", 3600, 1), ("cost", "USD at list prices", 1, 0))
+# GPT-6 Luna in all 90 agent runs of R2 (Amendment 16): the smallest, the average and the largest estimate, unit, digits.
+LUNA = ((1_300, 2_700, 4_200, "LLM calls", 0), (24, 62, 136, "million prompt tokens (cached ones included)", 0),
+        (0.6, 1.1, 2.1, "million output tokens (reasoning included)", 1), (2.4, 7.7, 24.6, "hours", 1),
+        (0.80, 1.84, 3.90, "USD at OpenAI's list prices of 2026-12-24", 2))
 
 
 def estimate(runtime: str, runs: int) -> list[str]:
@@ -347,21 +353,14 @@ def estimate(runtime: str, runs: int) -> list[str]:
         return [f"Based on the {len(rows)} drafting sessions: same CLI, model and effort level, on the real repositories. The ends of",
                 "each range take the smallest or the largest session for every run.", *lines,
                 "The smoke test of 2026-12-19 took 6 turns and 38 s for one small fix on the fixture (rough, tokens not noted)."]
-    # R1 needed 12 turns on average on the real repositories and 6 on the fixture, hence the factor 2.
-    # A million prompt tokens cost 0.01 USD if they are read from the cache, 0.125 if they are written to it, and 0.10
-    # without it. More than 272,000 tokens in one call would cost more. The trial had 19,000 per call on average.
-    low, high = runs * 0.34, runs * 1.36
-    return ["Rough: no run of GPT-6 Luna exists yet. Based on one smoke trial of 2026-12-19 with another model, DeepSeek-V4-Pro,",
-            "and one small fix on the fixture (18 LLM calls, 340,000 prompt tokens, 3 minutes). It is the lower end, since the",
-            "real repositories are larger. The upper end takes twice the calls and the time, which is what R1 needed there, and",
-            "four times the tokens, because every call sends the conversation again.",
-            f"- {runs * 18:,} to {runs * 36:,} LLM calls",
-            f"- {low:,.0f} to {high:,.0f} million prompt tokens (cached ones included)",
-            f"- {runs * 3 / 60:,.1f} to {runs * 6 / 60:,.1f} hours",
-            f"- {low * 0.01:,.1f} to {high * 0.125:,.1f} USD for these prompts at OpenAI's list prices of 2026-12-24: at the lower end all of",
-            "  them are read from the cache, at the upper end all are written to it",
-            "Output costs 0.50 USD per million tokens, reasoning included. The trial did not note how many there were. OpenHands",
-            "reports no cost for this model."]
+    share = runs / 90
+    return ["Rough. Based on three smoke runs of 2026-12-24, in which GPT-6 Luna fixed one small bug on the fixture. Their average",
+            "is multiplied by how much more R1 needed in its 16 drafting sessions on the real repositories than in its two runs on",
+            "the fixture: 2.4 times the calls, 4.8 times the prompt tokens, 4.9 times the output and 5.8 times the time. Those",
+            "sessions wrote contracts and tests, not fixes, and Luna can need other factors than R1. The ends of each range take",
+            "the smallest or the largest session for every run.",
+            *(f"- {low * share:,.{digits}f} to {high * share:,.{digits}f} {unit}, {average * share:,.{digits}f} at the average"
+              for low, average, high, unit, digits in LUNA)]
 
 
 def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETITIONS) -> str:
@@ -387,28 +386,36 @@ def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETI
 
 
 # -- command line -----------------------------------------------------------------------------
-def machine() -> dict:
-    """What every record says about the machine (Amendment 4)."""
-    reported = {tool: run([tool, "--version"], STUDY_ROOT)["stdout"].strip() for tool in ("node", "npm", "git")}
+def machine(work: Path) -> dict:
+    """What every record says about the machine (Amendment 4). The tools are asked in `work`, where the agents work: in the
+    study's clone, a version manager can choose another version or refuse to start them. "(R2)" is what the agents of R2 get:
+    they have a new home, without the user's settings, and there another npm can answer (Amendment 16)."""
+    with tempfile.TemporaryDirectory(prefix="home-", dir=work, ignore_cleanup_errors=True) as home:
+        homes = {"": None, " (R2)": {**agent_env(dict(os.environ), {}), **own_home(Path(home))}}
+        reported = {f"{tool}{whose}": run([tool, "--version"], work, env=env)["stdout"].strip()
+                    for whose, env in homes.items() for tool in ("node", "npm", "git")}
     return {"os": platform.platform(), "python": platform.python_version(), **reported}
 
 
 def problems(runtimes: list[str], work: Path | None) -> list[str]:
     """Why the chosen part cannot run on this machine now."""
-    found = [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem(work))]
-    version = run([*oma_argv(), "--version"], STUDY_ROOT)
+    found = []
+    if work is None:
+        found.append("--work is missing")
+    else:
+        work.mkdir(parents=True, exist_ok=True)  # first, because every version is asked there
+        found += [f"{tool} does not say its version in {work}, so no record could name it"
+                  for tool, reported in machine(work).items() if not reported]
+        if run(["git", "rev-parse", "--show-toplevel"], work)["exit"] == 0:
+            # An agent runtime also reads instruction files from the directories above its project.
+            found.append(f"--work {work} lies in a Git checkout. Choose a directory outside of any")
+    found += [f"{runtime}: {problem}" for runtime in runtimes if (problem := load_driver(runtime).problem(work))]
+    version = run([*oma_argv(), "--version"], work or STUDY_ROOT)
     if version["stdout"].strip() != OMA_VERSION:
         reported = (version["stdout"] + version["stderr"]).strip()[:200]
         found.append(f"OMA reports {reported!r}, but the study pins {OMA_VERSION} (set STUDY_OMA)")
     if git(STUDY_ROOT, "status", "--porcelain", "--untracked-files=no", "--", ".")["stdout"].strip():
         found.append("the study's files differ from the last commit, so a record could not name the code that made it")
-    if work is None:
-        found.append("--work is missing")
-    else:
-        work.mkdir(parents=True, exist_ok=True)
-        if run(["git", "rev-parse", "--show-toplevel"], work)["exit"] == 0:
-            # An agent runtime also reads instruction files from the directories above its project.
-            found.append(f"--work {work} lies in a Git checkout. Choose a directory outside of any")
     try:
         seal.check()
     except seal.SealError as error:
@@ -434,7 +441,7 @@ def main() -> int:
     if found:
         print("\n".join(["Nothing was started:", *(f"- {problem}" for problem in found)]))
         return PROBLEM
-    about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine()}
+    about = {"study_commit": git(STUDY_ROOT, "rev-parse", "HEAD")["stdout"].strip(), "oma": OMA_VERSION, "machine": machine(args.work)}
     try:
         with only_runner(EVIDENCE):
             for runtime in runtimes:
