@@ -127,6 +127,33 @@ class DiagnosticsTests(unittest.TestCase):
         barrier.notify(False)
         barrier.wait(previous, 0.001)
 
+    def test_start_does_not_wait_for_an_analysis_that_never_begins(self):
+        class Server:
+            def __init__(self, config, repository_root_path, settings):
+                self.custom_settings = settings
+                self.analysis_complete = threading.Event()
+                self.server = SimpleNamespace(on_notification=lambda *_: None)
+
+            def _get_process_launch_info(self):
+                return SimpleNamespace(cmd=["dart"])
+
+        for name in adapter.REQUIRED_MEMBERS:
+            if not hasattr(Server, name):
+                setattr(Server, name, classmethod(lambda *_: None))
+        for name, value in [("DartLanguageServer", Server), ("_installed", False)]:
+            self.addCleanup(setattr, adapter, name, getattr(adapter, name))
+            setattr(adapter, name, value)
+        adapter.install_dart_adapter()
+
+        for options, waits in [
+            ({"onlyAnalyzeProjectsWithOpenFiles": True}, False),
+            ({"onlyAnalyzeProjectsWithOpenFiles": False}, True),
+            (None, True),
+        ]:
+            with self.subTest(options=options):
+                server = Server(None, "/root", {"initializationOptions": options})
+                self.assertEqual(server.analysis_complete.is_set(), not waits)
+
 
 if __name__ == "__main__":
     unittest.main()
