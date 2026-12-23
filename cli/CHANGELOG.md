@@ -1,5 +1,13 @@
 # Changelog
 
+## [28.0.12](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.11...cli-v28.0.12) (2026-12-23)
+
+
+### Bug Fixes
+
+* **serena:** run the windows background tasks without a window ([#1303](https://github.com/first-fluke/oh-my-agent/issues/1303)) ([90fbbe4](https://github.com/first-fluke/oh-my-agent/commit/90fbbe49005fff1349b55c2347a03d634fa9bf0d))
+* **state:** keep the result when windows holds the lock folder ([#1304](https://github.com/first-fluke/oh-my-agent/issues/1304)) ([2cf439a](https://github.com/first-fluke/oh-my-agent/commit/2cf439a71eac1e3fc2cef5fbc7af4b9881c9b11b))
+
 ## [28.0.11](https://github.com/first-fluke/oh-my-agent/compare/cli-v28.0.10...cli-v28.0.11) (2026-12-23)
 
 
