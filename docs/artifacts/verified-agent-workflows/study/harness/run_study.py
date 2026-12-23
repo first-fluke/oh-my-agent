@@ -202,7 +202,7 @@ class Study:
         about = read_json(directory / "attempt.json")
         result = {**result, **{key: about[key] for key in ("runtime", "repetition", "attempt", "started")}, "finished": now()}
         left = store(harness, directory, result)
-        self.log(describe(result))
+        self.log(redact(describe(result).encode()).decode())  # an error text can quote what a CLI printed
         self.report_left(left)
         return result
 

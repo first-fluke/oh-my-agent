@@ -58,6 +58,13 @@ from .base import (
 SHELL_TOOLS = "Bash,Read,Edit,Write,Glob,Grep"
 NO_SHELL_TOOLS = "Read,Edit,Write,Glob,Grep"
 COMMAND_TOOLS = {"Bash", "PowerShell", "Monitor"}
+# The names that the recorded init events of 2.1.353 list (16 drafting sessions and both smoke runs). A run may list
+# others, see above. They only settle whether a listed name that this machine defines too can be the built-in one.
+BUILT_IN = {"skills": frozenset("""
+    batch claude-api claude-approvals code-review dataviz debug deep-research design-sync doctor eval-builder
+    fewer-permission-prompts loop plugin-authoring run run-skill-generator schedule simplify update-config verify
+    workflow-authoring""".split()),
+            "agents": frozenset("claude Explore general-purpose Plan statusline-setup web-fetch".split())}
 # Fields of the init event that a configuration can change, with the only value that the design allows.
 UNCONFIGURED = {"mcp_servers": [], "output_style": "default", "additional_directories": [], "apiKeySource": "none",
                 "fast_mode_state": "off", "sandbox_enabled": False}
@@ -76,7 +83,10 @@ def instructions_from_outside(project: Path) -> str | None:
 
 
 def defined_here(project: Path) -> dict:
-    """The names of all skills and subagents that the user, the machine or the project defines, whether loaded or not."""
+    """The names of all skills and subagents that the user, the machine or the project defines, whether loaded or not.
+
+    The skills of a claude.ai account are synced to skills/synced/ and can change on any day, so every run looks again.
+    """
     skills, subagents = set(), set()
     user = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     for base in (user, MACHINE_WIDE / ".claude", Path(project) / ".claude"):
@@ -96,8 +106,8 @@ def _name_field(file: Path) -> list[str]:
 def foreign(init: dict, tools: str, defined: dict) -> list[str]:
     """What the init event shows beyond the pinned runtime: a configuration of the user or the machine, or a memory.
 
-    For plugins the event names the origin. For skills and subagents it gives names only. One that is also `defined`
-    on this machine counts as foreign, because an own definition replaces a built-in one of the same name.
+    For plugins the event names the origin. For skills and subagents it gives names only. A name that is `defined` on
+    this machine and is not known as built in shows that the definitions from here were loaded.
     """
     found = [f"{key} {init[key]}" for key, allowed in UNCONFIGURED.items() if init.get(key, allowed) != allowed]
     memory = init.get("memory_paths") or {}
@@ -105,7 +115,7 @@ def foreign(init: dict, tools: str, defined: dict) -> list[str]:
     found += [f"plugin {p.get('name')}" for p in init.get("plugins") or [] if p.get("path") != "builtin"]
     found += [f"plugin {e.get('plugin')}" for e in init.get("plugin_errors") or [] if not str(e.get("plugin")).endswith("@builtin")]
     found += [f"{name} from the {kind} defined on this machine" for kind in ("skills", "agents")
-              for name in init.get(kind) or [] if name in defined[kind]]
+              for name in init.get(kind) or [] if name in defined[kind] and name not in BUILT_IN[kind]]
     if set(init.get("tools") or []) != set(tools.split(",")):
         found.append(f"tools {init.get('tools')}")
     return found
@@ -197,6 +207,7 @@ class ClaudeCodeDriver:
         if outside:
             return {"exit": 1, "runner": self.name, "metrics": {}, "process_exit": None,
                     "runtime_error": {"code": NOT_PINNED, "detail": outside, "limit": None}}
+        defined = defined_here(ctx["root"])
         argv = self.argv(ctx)
         env = {**ctx["env"], **own_variables("CLAUDE_CONFIG_DIR"), "DISABLE_AUTOUPDATER": "1",
                "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
@@ -207,7 +218,8 @@ class ClaudeCodeDriver:
         init, data, tools, limit = parse_stream(lines(out / "events.jsonl"))
         metrics = {"wall_seconds": round(time.perf_counter() - started, 3), "argv": argv[1:],
                    "tool_calls": dict(tools),
-                   "command_tool_calls": sum(n for t, n in tools.items() if t in COMMAND_TOOLS)}
+                   "command_tool_calls": sum(n for t, n in tools.items() if t in COMMAND_TOOLS),
+                   "defined_here": {kind: sorted(names) for kind, names in defined.items()}}
         if init:
             metrics.update(model=init.get("model"), tools=init.get("tools"),
                            claude_code_version=init.get("claude_code_version"),
@@ -226,6 +238,5 @@ class ClaudeCodeDriver:
         # `is_error` must be checked: sign-in or rate-limit errors set it while `subtype` stays "success".
         failed = status != 0 or not data or data.get("is_error") or metrics.get("no_shell_violated")
         outcome = {"exit": 1 if failed else 0, "runner": self.name, "metrics": metrics, "process_exit": status}
-        found = foreign(init or {}, self.tools(ctx), defined_here(ctx["root"]))
-        error = runtime_error(status, init, data, limit, self.pins, found)
+        error = runtime_error(status, init, data, limit, self.pins, foreign(init or {}, self.tools(ctx), defined))
         return {**outcome, "runtime_error": error} if error else outcome

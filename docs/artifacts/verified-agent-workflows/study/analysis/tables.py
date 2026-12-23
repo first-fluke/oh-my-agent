@@ -71,7 +71,7 @@ def not_in_every_run(records: list[dict]) -> list[str]:
     """Built-in skills, subagents and plugins that only some agent runs of a runtime listed (Amendment 13)."""
     runs, seen = Counter(), Counter()
     for record in records:
-        for agent in record["agents"].values():
+        for agent in record.get("agents", {}).values():
             listed = agent["metrics"].get("listed")
             if listed:
                 runtime = record.get("runtime", record["runner"])

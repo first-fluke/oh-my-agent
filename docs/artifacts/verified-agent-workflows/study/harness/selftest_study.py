@@ -65,9 +65,9 @@ class Agent(FixtureAgent):
         self.actions_by_node = {ctx["node"]: ACTIONS.get(behaviour, [])}
         outcome = super().run(ctx)
         if "limit" in behaviour:
-            outcome["runtime_error"] = {"code": "429", "detail": "usage limit reached", "limit": {"signal": "fixture"}}
+            outcome["runtime_error"] = {"code": "429", "detail": f"usage limit reached for {SECRET}", "limit": {"signal": "fixture"}}
         if behaviour == "a foreign configuration":
-            outcome["runtime_error"] = {"code": NOT_PINNED, "detail": "the init event shows a memory path", "limit": None}
+            outcome["runtime_error"] = {"code": NOT_PINNED, "detail": f"the init event shows a memory path and {SECRET}", "limit": None}
         return outcome
 
 
@@ -144,6 +144,7 @@ def repetitions_case(work: Path) -> list[str]:
     _expect(problems, "records at the end", study.records(), history)
     _expect(problems, "fourth start", study.start()[0], DONE)
     _expect(problems, "records with a credential", credentials_in(study.evidence), [])
+    _expect(problems, "log lines with a credential", [line for line in study.log if SECRET in line], [])
     _expect(problems, "records after a start with nothing to do", study.records(), history)
     _expect(problems, "the first record", {p.name: p.read_bytes() for p in first.iterdir()}, before)
 
@@ -218,6 +219,7 @@ def broken_set_up_case(work: Path) -> list[str]:
         study = Fixture(work / name.replace(" ", "-"), **changes)
         _expect(problems, f"{name}, exit status", study.start(*script)[0], PROBLEM)
         _expect(problems, f"{name}, records", study.records(), [(1, "harness", False)])
+        _expect(problems, f"{name}, log lines with a credential", [line for line in study.log if SECRET in line], [])
     return problems
 
 
@@ -360,8 +362,10 @@ def configuration_case(work: Path) -> list[str]:
         ("a run without a shell", {"tools": ["Edit", "Glob", "Grep", "Read", "Write"]}, claude_code.NO_SHELL_TOOLS, nothing, False),
         ("a new built-in skill", {"skills": [*clean["skills"], "new"]}, claude_code.SHELL_TOOLS, nothing, False),
         ("fewer built-in subagents", {"agents": clean["agents"][:2]}, claude_code.SHELL_TOOLS, nothing, False),
-        ("an own skill that is not loaded", {}, claude_code.SHELL_TOOLS, {"skills": {"deploy"}, "agents": set()}, False),
-        ("a skill defined here", {"skills": [*clean["skills"], "deploy"]}, claude_code.SHELL_TOOLS, {"skills": {"deploy"}, "agents": set()}, True),
+        # As on mini-win: 13 skills are synced from the account and not loaded, and one of them has a built-in name.
+        ("synced skills that are not loaded", {}, claude_code.SHELL_TOOLS, {"skills": {"deep-research", "docx"}, "agents": set()}, False),
+        ("synced skills that are loaded", {"skills": [*clean["skills"], "docx"]}, claude_code.SHELL_TOOLS,
+         {"skills": {"deep-research", "docx"}, "agents": set()}, True),
         ("a subagent defined here", {"agents": [*clean["agents"], "critic"]}, claude_code.SHELL_TOOLS, {"skills": set(), "agents": {"critic"}}, True),
         ("a plugin", {"plugins": [*clean["plugins"], plugin]}, claude_code.SHELL_TOOLS, nothing, True),
         ("a plugin that did not load", {"plugin_errors": [{"plugin": "own@market"}]}, claude_code.SHELL_TOOLS, nothing, True),
@@ -375,13 +379,14 @@ def configuration_case(work: Path) -> list[str]:
         _expect(problems, name, bool(claude_code.foreign({**clean, **changes}, tools, defined)), refused)
     # Where the definitions of this machine are looked for: the login's directory and the project.
     write_text(work / "config/skills/deploy/SKILL.md", "---\nname: ship it\n---\n")
+    write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     write_text(work / "config/skills/deploy/references/notes.md", "name: not a skill\n")
     write_text(work / "config/commands/release.md", "Release.\n")
     write_text(work / "project/.claude/agents/any-file.md", "---\nname:\ndescription: no name\n---\n")
     write_text(work / "project/.claude/agents/review.md", "---\r\nname: \"critic\"\r\n---\r\n")
     with _environment(CLAUDE_CONFIG_DIR=str(work / "config")):
         _expect(problems, "definitions found", claude_code.defined_here(work / "project"),
-                {"skills": {"deploy", "ship it", "release"}, "agents": {"critic"}})
+                {"skills": {"deploy", "ship it", "docx", "release"}, "agents": {"critic"}})
     runs = [{"runtime": "R1", "runner": "claude-code", "agents": {"t": {"metrics": {"listed": {"skills": skills, "subagents": None}}}}}
             for skills in (["a", "b"], ["a"], ["a", "b"])]
     _expect(problems, "built-in lists in the results tables", tables.not_in_every_run(runs), ["R1 skills b (2 of 3 runs)"])
@@ -418,6 +423,7 @@ def claude_driver_case(work: Path) -> list[str]:
     write_text(launcher, f'@"{sys.executable}" "{work / "cli/fake.py"}" %*\r\n' if os.name == "nt" else
                f'#!/bin/sh\nexec "{sys.executable}" "{work / "cli/fake.py"}" "$@"\n')
     launcher.chmod(0o755)
+    write_text(work / "config/skills/synced/a1b2/docx/SKILL.md", "---\nname: docx\n---\n")
     root, seen = work / "w/run/project", work / "cli/seen.json"
     root.mkdir(parents=True)
     clean = {**recorded_init("S1"), "memory_paths": {}}
@@ -437,12 +443,14 @@ def claude_driver_case(work: Path) -> list[str]:
         _expect(problems, "a clean run", (outcome["exit"], outcome.get("runtime_error")), (0, None))
         _expect(problems, "recorded lists", outcome["metrics"].get("listed"),
                 {"skills": clean["skills"], "subagents": clean["agents"], "plugins": [p["name"] for p in clean["plugins"]]})
+        _expect(problems, "recorded definitions of the machine", outcome["metrics"].get("defined_here"), {"skills": ["docx"], "agents": []})
         given = read_json(seen)
         _expect(problems, "the prompt", given["prompt"], "Fix it.\n")
         own = {name: value for name, value in given["environment"].items() if name.upper().startswith(("CLAUDE", "DISABLE", "ANTHROPIC", "STUDY"))}
         _expect(problems, "what the CLI gets besides the allowlist", own, {
             "CLAUDE_CONFIG_DIR": str(work / "config"), "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", "DISABLE_AUTOUPDATER": "1"})
         for name, init in (("memory path", {**clean, "memory_paths": {"auto": "C:\\config\\projects\\p\\memory\\"}}),
+                           ("docx from the skills", {**clean, "skills": [*clean["skills"], "docx"]}),
                            ("version", {**clean, "claude_code_version": "2.1.354"})):
             error = start(init).get("runtime_error") or {}
             _expect(problems, f"a run with another {name}", (error.get("code"), name in error.get("detail", ""), error.get("limit")),
