@@ -96,7 +96,7 @@ jobs:
             ${{ runner.temp }}/study-overhead/overhead-summary.json
           if-no-files-found: warn
 
-  # R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendment 14): no model is called and
+  # R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendments 14 and 15): no model is called and
   # no key is needed. The CLI is installed as on mini-win, with the lock of its release as constraints.
   openhands:
     name: openhands (${{ matrix.os }})
@@ -133,7 +133,7 @@ jobs:
           export UV_TOOL_DIR="$RUNNER_TEMP/openhands/tools" UV_TOOL_BIN_DIR="$RUNNER_TEMP/openhands/bin"
           uv tool install openhands==1.16.0 --python 3.12 --constraints constraints.txt
           python -c "import os, shutil; print('STUDY_OPENHANDS=' + shutil.which('openhands', path=os.environ['UV_TOOL_BIN_DIR']))" >> "$GITHUB_ENV"
-      - name: Isolation of R2 (the real CLI, a stand-in endpoint)
+      - name: Isolation, model settings and API errors of R2 (the real CLI, a stand-in endpoint)
         run: python "$STUDY/harness/selftest_openhands.py" --out "$RUNNER_TEMP/study-openhands"
       - name: Upload the recordings (not evidence)
         if: always()
@@ -143,6 +143,7 @@ jobs:
           path: |
             ${{ runner.temp }}/study-openhands/raw/
             ${{ runner.temp }}/study-openhands/*/out/
+            ${{ runner.temp }}/study-openhands/study/evidence/
           if-no-files-found: warn
 
   # The task definitions on their real base commits (DESIGN.md §3.4, §10): each task loads and

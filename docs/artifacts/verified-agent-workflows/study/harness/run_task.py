@@ -217,8 +217,8 @@ class Harness:
         error = outcome.get("runtime_error")
         if error:
             # The agent runtime itself failed: reason class "harness" (§7.3), with its own code and detail as
-            # the cause. The one exception is a limit that was reported after the agent had written its claim:
-            # that run counts as it is, and run_study.py only stops after it.
+            # the cause. The one exception is a limit, or a refused key (Amendment 15), that was reported after the
+            # agent had written its claim: that run counts as it is, and run_study.py only stops after it.
             self.result["limit"] = error.get("limit")
             if not error.get("limit") or self.result["claims"][node] is None:
                 self.result["limit_stopped"] = bool(error.get("limit"))
@@ -367,7 +367,7 @@ def realisation(result: dict) -> dict:
     """§7.3: whether the repetition counts, and the reason class if not."""
     if result.get("error"):
         failure = {"realised": False, "class": "harness", "detail": result["error"]}
-        # A limit stopped the agent before it had a claim. That uses no replacement (Amendment 12).
+        # A limit or a refused key stopped the agent before it had a claim. That uses no replacement (Amendments 12, 15).
         return {**failure, "limit_stopped": True} if result.get("limit_stopped") else failure
     if any(not i["applied"] for i in result["inductions"]):
         return {"realised": False, "class": "induction", "detail": "an induction did not apply"}

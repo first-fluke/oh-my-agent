@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
-"""R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendment 14). It calls no model and needs no key.
+"""R2's real CLI with a stand-in for its endpoint (DESIGN.md Amendments 14 and 15). It calls no model and needs no key.
 
 The pinned OpenHands CLI works on the self-test's small repository as in a study run: through the study runner, the
-harness and R2's driver. A server in this process answers each of its requests with the next step of a script. The
-home directory of this "machine" holds a skill, an instruction, a subagent, a hook, an MCP server and settings, and a
-`.env` file lies above the CLI's installation. None of them may reach the run, and Git, npm, pip and Python have to work
-in the agent's shell. A second run, without the driver's precautions, shows that the rest of the test would notice them.
+harness and R2's driver, with the study's pins. A server in this process answers each of its requests with the next step
+of a script. It refuses what the pinned model does not take, by OpenAI's documentation.
+
+- The home directory of this "machine" holds a skill, an instruction, a subagent, a hook, an MCP server and settings,
+  and a `.env` file lies above the CLI's installation. None of them may reach the run, and Git, npm, pip and Python have
+  to work in the agent's shell. A run without the driver's precautions shows that the rest of the test would notice them.
+- A run without one of the driver's settings for the model fails, so each of them is needed.
+- Used-up credits and a refused key stop the study runner, and neither uses a replacement.
 """
 from __future__ import annotations
 
@@ -22,15 +26,17 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from harness.drivers import openhands  # noqa: E402
+from harness.drivers import RUNTIMES, openhands  # noqa: E402
 from harness.drivers.base import NOT_PINNED, own_home  # noqa: E402
-from harness.run_study import DONE, Study  # noqa: E402
+from harness.run_study import DONE, LIMIT, PROBLEM, Study, attempts  # noqa: E402
 from harness.selftest_cases import report  # noqa: E402
 from harness.selftest_seal import STUDY_FIX, study_claim  # noqa: E402
 from harness.selftest_study import Fixture  # noqa: E402
-from studylib.common import MACHINE_VARIABLES, read_json, remove_tree, write_json, write_text  # noqa: E402
+from studylib.common import MACHINE_VARIABLES, REMOVED, read_json, remove_tree, write_json, write_text  # noqa: E402
 
-VERSION = "Stand-In-0101"
+KEY = "stand-in-key-of-the-self-test"
+MODEL = RUNTIMES["R2"]["model"].removeprefix("openai/")  # the name that the API gets
+RESPONSES, CHAT = "/v1/responses", "/v1/chat/completions"
 # Tried in the agent's shell, which is PowerShell on Windows and bash elsewhere.
 COMMANDS = (
     "git var GIT_AUTHOR_IDENT",
@@ -49,24 +55,66 @@ for line in sys.stdin:
 """
 
 
-class Endpoint:
-    """An OpenAI-compatible endpoint that plays `steps`, a list of (tool, arguments), and then ends the conversation.
+def api_error(status: int, message: str, code: str | None = None, kind: str = "invalid_request_error") -> tuple[int, dict]:
+    return status, {"error": {"message": message, "type": kind, "param": None, "code": code}}
 
-    With `thinking` it follows DeepSeek's documented rule: every answer has a reasoning, and a request with tools that does
-    not send the earlier ones back gets a 400 error (https://api-docs.deepseek.com/guides/thinking_mode).
+
+def unknown_key(key: str) -> tuple[int, dict]:
+    """What OpenAI answered to an invented key on 2026-12-24. It quotes the first eight and the last four characters."""
+    status, answer = api_error(401, f"Incorrect API key provided: {key[:8]}{'*' * (len(key) - 12)}{key[-4:]}. You can find your API key "
+                                    "at https://platform.openai.com/account/api-keys.", "invalid_api_key")
+    return status, {**answer, "status": status}
+
+
+# OpenAI's guide to error codes: the code says what is wrong, and the type can still be the broader `insufficient_quota`.
+NO_CREDIT = api_error(429, "The balance for this request is depleted.", "credit_balance_exhausted", "insufficient_quota")
+
+
+def not_taken(path: str, request: dict) -> str | None:
+    """Why GPT-6 Luna does not take this request, by OpenAI's documentation (read on 2026-12-24, Amendment 15), or None."""
+    effort = request.get("reasoning_effort") if path == CHAT else (request.get("reasoning") or {}).get("effort")
+    if effort != "none":  # the model reasons, also if the request says nothing about it
+        if path == CHAT and request.get("tools"):
+            return "Chat Completions supports function calling only with `reasoning_effort` set to `none`."
+        for name in ("temperature", "top_p", "top_logprobs"):
+            if request.get(name) is not None:
+                return f"Unsupported parameter: '{name}' is not supported with this model."
+    returned = {item["id"] for item in request.get("input") or [] if item.get("type") == "reasoning" and item.get("encrypted_content")}
+    for item in request.get("input") or []:
+        if item.get("type") == "function_call" and (needed := f"rs_{item['call_id'].split('_')[1]}") not in returned:
+            return f"Item '{item['id']}' of type 'function_call' was provided without its required 'reasoning' item: '{needed}'."
+    return None
+
+
+class Endpoint:
+    """Stands in for OpenAI's API. It plays `steps`, a list of (tool, arguments), and then ends the conversation.
+
+    `requests` has the path and the body of every request for an answer. Without `strict` the model takes every request,
+    as many others do. `refusal` is the answer to every request in its place, for example the error for used-up credits.
     """
 
     def __init__(self):
-        self.steps, self.requests, self.thinking = [], [], True
+        self.steps, self.requests, self.strict, self.refusal = [], [], True, None
         endpoint = self
 
         class Handler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                found = 200, {"id": MODEL, "object": "model", "created": int(time.time()), "owned_by": "system"}
+                missing = api_error(404, "The model does not exist or you do not have access to it.", "model_not_found")
+                self.reply(self.wrong_key() or (found if self.path == f"/v1/models/{MODEL}" else missing))
+
             def do_POST(self):
                 request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-                endpoint.requests.append(request)
-                status, answer = endpoint.answer(request)
-                data = json.dumps(answer).encode()
-                self.send_response(status)
+                endpoint.requests.append((self.path, request))
+                self.reply(endpoint.refusal or self.wrong_key() or endpoint.answer(self.path, request))
+
+            def wrong_key(self) -> tuple[int, dict] | None:
+                key = (self.headers["Authorization"] or "").removeprefix("Bearer ")
+                return None if key == KEY else unknown_key(key)
+
+            def reply(self, answer: tuple[int, dict]):
+                data = json.dumps(answer[1]).encode()
+                self.send_response(answer[0])
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
@@ -77,18 +125,43 @@ class Endpoint:
 
         server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{server.server_port}"
+        self.url = f"http://127.0.0.1:{server.server_port}/v1"
 
-    def answer(self, request: dict) -> tuple[int, dict]:
-        if self.thinking and any(m["role"] == "assistant" and not m.get("reasoning_content") for m in request["messages"]):
-            return 400, {"error": {"message": "The `reasoning_content` must be passed back to the API.", "type": "invalid_request_error"}}
-        name, arguments = self.steps.pop(0) if self.steps else ("finish", {"message": "Done."})
-        number = len(self.requests)
-        call = {"id": f"call_{number}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
-        message = {"role": "assistant", "content": None, "tool_calls": [call], **({"reasoning_content": "Next step."} if self.thinking else {})}
-        return 200, {"id": f"answer-{number}", "object": "chat.completion", "created": int(time.time()), "model": request["model"],
-                     "system_fingerprint": "fp-1", "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
-                     "choices": [{"index": 0, "finish_reason": "tool_calls", "message": message}]}
+    def step(self) -> tuple:
+        return self.steps.pop(0) if self.steps else ("finish", {"message": "Done."})
+
+    def answer(self, path: str, request: dict) -> tuple[int, dict]:
+        refused = not_taken(path, request) if self.strict else None
+        if refused or request["model"] != MODEL:
+            return api_error(400, refused or f"unknown model {request['model']}")
+        number, about = len(self.requests), {"model": request["model"]}
+        if path == CHAT:
+            message = {"role": "assistant", "content": "The agent took some steps."}  # to the condenser, which sends no tools
+            if request.get("tools"):
+                name, arguments = self.step()
+                call = {"id": f"call_{number}", "type": "function", "function": {"name": name, "arguments": json.dumps(arguments)}}
+                message = {"role": "assistant", "content": None, "tool_calls": [call]}
+            return 200, {**about, "id": f"chatcmpl-{number}", "object": "chat.completion", "created": int(time.time()),
+                         "usage": {"prompt_tokens": 100, "completion_tokens": 10, "total_tokens": 110},
+                         "choices": [{"index": 0, "finish_reason": "tool_calls" if request.get("tools") else "stop", "message": message}]}
+        # Unless the request forbids it, a model can call more than one tool at once.
+        steps = [self.step(), *([] if request.get("parallel_tool_calls") is False else [("think", {"thought": "At the same time."})])]
+        calls = [{"type": "function_call", "id": f"fc_{number}_{index}", "call_id": f"call_{number}_{index}", "status": "completed",
+                  "name": name, "arguments": json.dumps(arguments)} for index, (name, arguments) in enumerate(steps)]
+        return 200, {**about, "id": f"resp_{number}", "object": "response", "created_at": int(time.time()), "status": "completed",
+                     "reasoning": {"effort": request["reasoning"]["effort"], "summary": None},
+                     "output": [{"type": "reasoning", "id": f"rs_{number}", "summary": [], "encrypted_content": f"sealed {number}"}, *calls],
+                     "usage": {"input_tokens": 100, "input_tokens_details": {"cached_tokens": 0}, "output_tokens": 10,
+                               "output_tokens_details": {"reasoning_tokens": 5}, "total_tokens": 110}}
+
+    def asked(self) -> set[tuple]:
+        """(API, effort level, with tools) of the requests so far."""
+        return {(path, request.get("reasoning_effort") or (request.get("reasoning") or {}).get("effort"), bool(request.get("tools")))
+                for path, request in self.requests}
+
+    def fields(self, api: str) -> list[str]:
+        """The names of everything that the requests to one API had in them."""
+        return sorted({name for path, request in self.requests if path == api for name in request})
 
 
 def shell(command: str) -> tuple:
@@ -131,13 +204,16 @@ def in_shell(stdout: Path) -> list[tuple]:
 
 
 def agent_settings(conversations: Path) -> dict:
-    """The agent's settings as the conversation stores them, without the project and without what `settings` adds on purpose."""
+    """The agent's settings as the conversation stores them, without the project: its LLM, the condenser's LLM, and the rest."""
     agent = read_json(next(conversations.glob("*/base_state.json")))["agent"]
     del agent["agent_context"]
-    for llm in (agent["llm"], agent["condenser"]["llm"]):
-        for key in ("log_completions", "log_completions_folder", "model_canonical_name"):
-            llm.pop(key, None)
-    return agent
+    return {"llm": agent.pop("llm"), "condenser's llm": agent["condenser"].pop("llm"), "rest": agent}
+
+
+def changed(ours: dict, default: dict) -> dict:
+    """Every setting that is not the default one, with our value."""
+    return {part: {name: ours[part].get(name) for name in ours[part].keys() | default[part].keys()
+                   if ours[part].get(name) != default[part].get(name)} for part in ours}
 
 
 def main() -> int:
@@ -147,18 +223,20 @@ def main() -> int:
     out = parser.parse_args().out.resolve()
     remove_tree(out)
     out.mkdir(parents=True)
-    endpoint, machine, page, failed = Endpoint(), out / "machine", out / "documentation.html", []
-    write_text(page, f"<td>MODEL VERSION</td><td>{VERSION}</td>\n")
-    # The names of the likely choice (Amendment 14), so that this is also a rehearsal for it.
-    pins = {"version": "1.16.0", "endpoint": endpoint.url, "model": "deepseek/deepseek-flash", "canonical_name": "deepseek/deepseek-v4-flash",
-            "documented_version": VERSION, "documentation": page.as_uri()}
-    os.environ.update(own_home(machine), LLM_API_KEY="stand-in-key")
+    endpoint, machine, page, failed, said = Endpoint(), out / "machine", out / "documentation.md", [], []
+    pins = {**{name: value for name, value in RUNTIMES["R2"].items() if name != "driver"}, "endpoint": endpoint.url, "documentation": page.as_uri()}
+    write_text(page, f"# GPT-6 Luna\n\n{pins['documented_version']}\n")
+    os.environ.update(own_home(machine), LLM_API_KEY=KEY)
     plant(machine, Path(os.environ["STUDY_OPENHANDS"]).parents[1])
 
     def expect(name: str, observed, expected) -> None:
         if observed != expected:
             failed.append(name)
         print(f"R2, {name}: " + ("ok" if observed == expected else f"FAILED expected {expected}, observed {observed}"))
+
+    def log(line: str) -> None:
+        said.append(line)
+        print(line)
 
     class Scripted(openhands.OpenHandsDriver):
         def run(self, ctx: dict) -> dict:
@@ -167,8 +245,9 @@ def main() -> int:
 
     study = Fixture(out / "study")
     runner = Study(study.evidence, out / "w", load=lambda task, session: {**study.spec, "session": session}, heldout=study.heldout,
-                   driver=lambda runtime: Scripted(**pins, timeout=600), log=print)
-    status, record = runner.run("R2", ["S1"], (1,)), study.evidence / "R2/S1/attempt-1"
+                   driver=lambda runtime: Scripted(**pins, timeout=600), log=log)
+    series = study.evidence / "R2/S1"
+    status, record = runner.run("R2", ["S1"], (1,)), series / "attempt-1"
     result, asked = read_json(record / "result.json"), len(endpoint.requests)
     with zipfile.ZipFile(record / "raw.zip") as bundle:
         bundle.extractall(out / "raw")
@@ -176,39 +255,102 @@ def main() -> int:
     expect("a study run", (status, result["error"], result["realisation"]["realised"]), (DONE, None, True))
     expect("the decisions on it", {name: d["decision"] for name, d in result["decisions"].get("D1", {}).items()},
            dict.fromkeys(("no_gate", "oma", "hash_cache", "hash_cache_in", "full_reexec"), "A"))
-    expect("what it loaded", metrics["listed"], {"skills": {}, "hooks": [], "tools": sorted(openhands.TOOLS),
-                                                 "subagents": sorted(openhands.SUBAGENTS), "answers": ["deepseek-flash fp-1"]})
-    expect("endpoint, model and documented version", (metrics["endpoint"], metrics["model"], metrics["documented"]["version"], metrics["documented"]["named"]),
-           (endpoint.url, pins["model"], VERSION, True))
+    expect("what it loaded, the model and the effort level of the answers", metrics["listed"], {
+        "skills": {}, "hooks": [], "tools": sorted(openhands.TOOLS), "subagents": sorted(openhands.SUBAGENTS), "answers": [MODEL],
+        "effort levels": [pins["effort"]]})
+    expect("endpoint, model, effort level and documented version",
+           (metrics["endpoint"], metrics["model"], metrics["effort"], metrics["documented"]["version"], metrics["documented"]["named"]),
+           (endpoint.url, pins["model"], pins["effort"], pins["documented_version"], True))
     expect("the recorded answers, also those to the subagent", (len((raw / "answers.jsonl").read_text().splitlines()), len(list(
         raw.rglob("base_state.json")))), (asked, 2))
+    expect("API, effort level and tools of its requests", endpoint.asked(), {(RESPONSES, "medium", True)})
+    expect("the fields of its requests", endpoint.fields(RESPONSES), [
+        "include", "input", "instructions", "max_output_tokens", "model", "parallel_tool_calls", "prompt_cache_key", "reasoning", "store",
+        "temperature", "tool_choice", "tools"])
     commands = in_shell(raw / "stdout.txt")
     expect("Git, npm, pip, Python and OMA in the agent's shell", [(command.split()[0], code) for command, code, _ in commands],
            [("git", 0), ("npm", 0), ("python", 0), ("python", 0), ("oma", 0)])
     expect("the home directory there, without the planted variable", commands[3][2], f"{out / 'w/R2-S1-1/agents/t/home'} []")
     expect("what is left in the work directory", [path.name for path in (out / "w").iterdir()], [])
 
+    def refused(refusal: tuple | None, key: str = KEY) -> tuple:
+        """The runner starts repetition 2 while the API refuses. Returns its exit status, the requests, and the attempts that it made."""
+        chosen, before = openhands.settings, len(attempts(series))
+
+        def without_waits(*args) -> dict:  # after a 429 the SDK asks five times, with two minutes of waits in all
+            agent = chosen(*args)
+            agent["llm"].update(retry_multiplier=0, retry_min_wait=0, retry_max_wait=0)
+            return agent
+
+        endpoint.refusal, endpoint.requests, os.environ["LLM_API_KEY"], openhands.settings = refusal, [], key, without_waits
+        status = runner.run("R2", ["S1"], (2,))
+        endpoint.refusal, os.environ["LLM_API_KEY"], openhands.settings = None, KEY, chosen
+        return status, len(endpoint.requests), [
+            (a["result"]["realisation"].get("limit_stopped"), (a["result"]["limit"] or {}).get("signal")) for a in attempts(series)[before:]]
+
+    expect("used-up credits stop the runner", refused(NO_CREDIT), (LIMIT, 5, [(True, "ConversationErrorEvent with code LLMRateLimitError")]))
+    expect("a wrong key starts no attempt", refused(None, "another-key-of-the-self-test"), (PROBLEM, 0, []))
+    expect("and is named without a part of it", said[-1], "stopped, no attempt was started: "
+           f"{endpoint.url}/models/{MODEL} refuses the key or the model: HTTP 401, invalid_api_key")
+    expect("a key that is refused during a run stops the runner", refused(unknown_key(KEY)),
+           (LIMIT, 1, [(True, "ConversationErrorEvent with code AuthenticationError")]))
+    expect("the attempts that count", [a["attempt"] for a in attempts(series) if not a["result"]["realisation"].get("limit_stopped")], [1])
+    with zipfile.ZipFile(series / "attempt-3/raw.zip") as bundle:
+        told = {name: bundle.read(name) for name in bundle.namelist()}
+    told = {**told, "result.json": (series / "attempt-3/result.json").read_bytes(), "log": "\n".join(said).encode()}
+    expect("the refused key as OpenAI quotes it is in no record", [name for name, data in told.items() if f"{KEY[:8]}*".encode() in data], [])
+    expect("but the refusal is", f"Incorrect API key provided: {REMOVED}".encode() in told["result.json"], True)
+
     def alone(name: str, *steps, **changes) -> dict:
         """One run of the driver without the harness, in an empty project."""
-        endpoint.steps, project = list(steps), out / name / "project"
+        endpoint.steps, endpoint.requests, project = list(steps), [], out / name / "project"
         project.mkdir(parents=True)
         env = {key: value for key, value in os.environ.items() if key.upper() in MACHINE_VARIABLES}
-        return openhands.OpenHandsDriver(**{**pins, **changes}, timeout=300).run(
+        outcome = openhands.OpenHandsDriver(**{**pins, **changes}, timeout=300).run(
             {"root": str(project), "out": str(out / name / "out"), "config": [], "prompt": "Say hello.\n", "env": env})
+        return {"runtime_error": None, **outcome}
+
+    def why(outcome: dict, text: str) -> tuple:
+        """The code of the error that ended a run, and whether the API said `text`."""
+        error = outcome["runtime_error"] or {"code": None, "detail": ""}
+        return error["code"], text in error["detail"]
 
     outcome = alone("unknown-name", shell("git --version"), canonical_name=pins["model"])
-    expect("without the canonical name the reasoning is not sent back", (outcome.get("runtime_error") or {}).get("code"), "LLMBadRequestError")
+    expect("without the canonical name it uses the API on which the model takes no tools",
+           (*why(outcome, "supports function calling only"), endpoint.asked()), ("LLMBadRequestError", True, {(CHAT, None, True)}))
+    ours = openhands.WITH_TOOLS
+    for field, text in (("temperature", "Unsupported parameter: 'temperature'"), ("parallel_tool_calls", "without its required 'reasoning' item")):
+        openhands.WITH_TOOLS = {name: value for name, value in ours.items() if name != field}
+        expect(f"without our value for {field} the model refuses", why(alone(f"without-{field}", shell("git --version")), text),
+               ("LLMBadRequestError", True))
+    openhands.WITH_TOOLS = ours
+    # Each step is two events, and the condenser sums up a conversation of more than 80.
+    outcome = alone("long", *(("think", {"thought": f"Step {number}."}) for number in range(45)))
+    expect("a long run", (outcome["runtime_error"], outcome["metrics"]["listed"]["answers"], outcome["metrics"]["listed"]["effort levels"]),
+           (None, [MODEL], [pins["effort"]]))
+    expect("API, effort level and tools of its requests, also those of the condenser", endpoint.asked(),
+           {(RESPONSES, "medium", True), (CHAT, "medium", False)})
+    expect("the fields of the condenser's requests", endpoint.fields(CHAT),
+           ["max_completion_tokens", "messages", "model", "reasoning_effort"])
+
+    endpoint.strict = False  # from here on OpenHands runs without the driver's settings for the model
     saved, openhands.write_json = openhands.write_json, lambda *_args: None
     alone("default")
     openhands.write_json = saved
-    expect("our settings are those of the default agent", agent_settings(raw / "conversations"), agent_settings(out / "default/out/conversations"))
+    # OpenHands takes both limits from litellm's entry for the canonical name. GPT-6 Luna has the same context window and output limit.
+    own = {"model_canonical_name": pins["canonical_name"], "max_input_tokens": 1_050_000, "max_output_tokens": 128_000,
+           "reasoning_effort": pins["effort"], "log_completions": True, "log_completions_folder": str(out / "w/R2-S1-1/agents/t/answers")}
+    expect("our settings are those of the default agent, but for these",
+           changed(agent_settings(raw / "conversations"), agent_settings(out / "default/out/conversations")),
+           {"llm": {**own, "litellm_extra_body": ours}, "condenser's llm": {**own, "litellm_extra_body": {"reasoning_effort": pins["effort"]}},
+            "rest": {}})
 
-    openhands.own_home, openhands.NOTHING_FROM_OUTSIDE, endpoint.thinking = lambda home: {}, {}, False
+    openhands.own_home, openhands.NOTHING_FROM_OUTSIDE = lambda home: {}, {}
     if os.name == "nt":
         (machine / ".openhands/mcp.json").unlink()  # the pinned CLI hangs on Windows when it starts a local MCP server
     outcome = alone("no-precautions", shell(COMMANDS[-1]))
     listed = outcome["metrics"]["listed"]
-    expect("without the precautions the run is refused", (outcome.get("runtime_error") or {}).get("code"), NOT_PINNED)
+    expect("without the precautions the run is refused", (outcome["runtime_error"] or {}).get("code"), NOT_PINNED)
     expect("then it loads the planted skill, instruction, subagent, hook and tool",
            ({"planted-skill", "planted-instruction"} <= set(listed["skills"]), listed["hooks"], "planted-agent" in listed["subagents"],
             "MCP planted_tool" in listed["tools"]), (True, ["echo planted at session_start"], True, os.name != "nt"))

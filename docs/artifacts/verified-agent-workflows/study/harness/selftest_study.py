@@ -1,4 +1,4 @@
-"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 and 13).
+"""Self-test cases for the study runner, the resolution runs and the drivers (Amendments 12 to 15).
 
 A fixture agent stands in for the runtime and a small upstream repository for the task. The study runs go through
 harness/run_study.py as a real one does, from the start marker to the finished record. For R1's driver, a small
@@ -27,7 +27,7 @@ from harness.selftest_oracle import repository
 from harness.selftest_seal import STUDY_FIX, FixtureAgent, sealed_study, study_claim, study_task
 from oracle.seal import heldout_for
 from studylib.common import (
-    HARNESS_VARIABLES, MACHINE_VARIABLES, REMOVED, discard, git, prepare_repo, read_artifact, read_json, remove_tree, run,
+    HARNESS_VARIABLES, MACHINE_VARIABLES, REMOVED, discard, git, prepare_repo, read_artifact, read_json, redact, remove_tree, run,
     tree_patch, write_json, write_text,
 )
 from studylib.tasks import TASKS, base_date
@@ -259,9 +259,11 @@ def plan_case(work: Path) -> list[str]:
     """The plan of the full study counts 180 agent runs. One runner at a time works on the evidence."""
     text = plan(Study(work / "evidence", None), ["R1", "R2"], TASK_IDS)
     problems = [f"missing in the plan: {part}" for part in (
-        "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium", "R2: driver openhands, version 1.16.0, endpoint still open, model still open",
+        "R1: driver claude_code, version 2.1.353, model claude-opus-5-5, effort medium",
+        "R2: driver openhands, version 1.16.0, endpoint https://api.openai.com/v1, model openai/gpt-6-luna, effort medium",
         "75 agent runs (57 on the 16 tasks, 18 on the probes), 15 resolution runs with an agent, and 6 scripted repairs",
-        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,620 to 3,240 LLM calls") if part not in text]
+        "| S10 | 0 | 0 | 0 | 1, 2, 3 | 3 | 6 |", "| P2 | 0 | 0 | 0 | 1, 2, 3 | 6 | 0 |", "1,620 to 3,240 LLM calls",
+        "0.3 to 15.3 USD for these prompts at OpenAI's list prices of 2026-12-24") if part not in text]
     _expect(problems, "totals", text.count("That is 90 agent runs."), 2)
     if (work / "evidence").exists():
         problems.append("the plan created the evidence directory")
@@ -279,14 +281,15 @@ def plan_case(work: Path) -> list[str]:
 def refusal_case(work: Path) -> list[str]:
     """The command itself starts nothing while something is missing, and it names everything that is.
 
-    Here that is R2's endpoint and model. The seal is missing too: either it is not published yet, or this checkout is shallow.
+    Here that is R2's key. The seal is missing too: either it is not published yet, or this checkout is shallow.
     """
     command = [sys.executable, str(Path(__file__).with_name("run_study.py")), "--runtime", "R2", "--work", str(work / "w")]
-    outcome = run(command, work)
+    without_key = {name: value for name, value in os.environ.items() if name != "LLM_API_KEY"}
+    outcome = run(command, work, env=without_key)
     problems = [f"missing in the output: {part}" for part in
-                ("Nothing was started:", "- R2: not pinned yet: endpoint, model", "- The oracle refuses to run:") if part not in outcome["stdout"]]
+                ("Nothing was started:", "- R2: LLM_API_KEY is not set", "- The oracle refuses to run:") if part not in outcome["stdout"]]
     _expect(problems, "exit status", outcome["exit"], PROBLEM)
-    inside = run([*command[:-1], str(Path(__file__).parent)], work)
+    inside = run([*command[:-1], str(Path(__file__).parent)], work, env=without_key)
     if "lies in a Git checkout" not in inside["stdout"]:
         problems.append("a work directory inside a Git checkout is accepted")
     return problems if not problems else [*problems, (outcome["stdout"] + outcome["stderr"])[-600:]]
@@ -296,7 +299,7 @@ PINS = {"model": "claude-opus-5-5", "version": "2.1.353", "effort": "medium"}
 INIT = {"type": "system", "subtype": "init", "model": PINS["model"], "claude_code_version": PINS["version"]}
 RESULT = {"type": "result", "subtype": "success", "is_error": False, "api_error_status": None, "result": "done"}
 FAILED = {**RESULT, "is_error": True, "result": "API Error"}
-R2_TARGET = {"endpoint": "https://api.invalid", "model": "openai/m"}
+R2_TARGET = {"endpoint": "https://api.invalid", "model": "openai/m", "effort": "medium"}
 
 
 def _window(status: str) -> dict:
@@ -304,7 +307,10 @@ def _window(status: str) -> dict:
 
 
 def signals_case(_work: Path) -> list[str]:
-    """Only the named signals are a limit, and only if the run ended with an error (Amendment 12)."""
+    """Only the named signals are a limit, and only if the run ended with an error (Amendment 12).
+
+    On R2 a refused key counts like one (Amendment 15).
+    """
     problems: list[str] = []
     for name, status, events, expected in (
         ("a finished run", 0, [_window("allowed"), RESULT], None),
@@ -329,9 +335,12 @@ def signals_case(_work: Path) -> list[str]:
         ("a finished run", 0, [], {"execution_status": "finished", **R2_TARGET}, None),
         ("the step cap", 1, ["MaxIterationsReached"], {"execution_status": "error", **R2_TARGET}, None),
         ("HTTP 429", 1, ["LLMRateLimitError"], {}, True), ("an unavailable service", 1, ["LLMServiceUnavailableError"], {}, False),
+        ("a refused key", 1, ["AuthenticationError"], {}, True), ("a refused key in other words", 1, ["LLMAuthenticationError"], {}, True),
+        ("a model that is not there", 1, ["NotFoundError"], {}, False), ("a refused request", 1, ["LLMBadRequestError"], {}, False),
         ("a CLI that dies", 1, [], {}, False), ("a timeout", None, [], {}, False),
         ("another model", 0, [], {"execution_status": "finished", **R2_TARGET, "model": "x"}, False),
         ("another endpoint", 0, [], {"execution_status": "finished", **R2_TARGET, "endpoint": "https://other.invalid"}, False),
+        ("another effort level", 0, [], {"execution_status": "finished", **R2_TARGET, "effort": "high"}, False),
     ):
         error = openhands.runtime_error(status, [{"code": c, "detail": "usage limit"} for c in codes], metrics, R2_TARGET, [])
         _expect(problems, f"R2, {name}", error and bool(error["limit"]), expected)
@@ -479,11 +488,19 @@ def openhands_case(work: Path) -> list[str]:
     for name, changes, expected in (("the pinned version", {}, True), ("a newer version", {"documented_version": "M-1-0202"}, False),
                                     ("no such page", {"documentation": (work / "none.html").as_uri()}, None), ("open pins", {"documentation": None}, None)):
         _expect(problems, f"documentation, {name}", openhands.documented({**pins, **changes})["named"], expected)
+    for name, key, changes, part in (
+        ("open pins", SECRET, {"endpoint": None, "canonical_name": None}, "not pinned yet: endpoint, canonical_name"),
+        ("no key", "", {}, "LLM_API_KEY is not set"), ("the line break of the key's file", f"{SECRET}\n", {}, "LLM_API_KEY has a space, a line break"),
+        ("another CLI", SECRET, {}, "the study pins 1.16.0"),
+    ):
+        with _environment(STUDY_OPENHANDS=sys.executable, LLM_API_KEY=key):
+            said = openhands.OpenHandsDriver(**{**pins, **changes}).problem() or ""
+        if part not in said or SECRET in said:
+            problems.append(f"R2 with {name}: {said}")
     with _environment(STUDY_OPENHANDS=sys.executable, LLM_API_KEY=SECRET):
-        for name, changes, part in (("open pins", {"endpoint": None, "canonical_name": None}, "not pinned yet: endpoint, canonical_name"),
-                                    ("another CLI", {}, "the study pins 1.16.0")):
-            if part not in (openhands.OpenHandsDriver(**{**pins, **changes}).problem() or ""):
-                problems.append(f"R2 would start with {name}")
+        for name, quoted in (("one line", b"fixture-" + 17 * b"*" + b"6789"), ("two lines", b"fixture-" + 9 * b"*" + b"\r\n" + 8 * b"*" + b"6789")):
+            _expect(problems, f"a refused key as OpenAI quotes it, in {name}", redact(b"provided: " + quoted + b". You"),
+                    f"provided: {REMOVED}. You".encode())
         error = openhands.OpenHandsDriver(**{**pins, "documented_version": "M-1-0202"}).run(
             {"root": str(work), "out": str(work / "out"), "prompt": "Fix it.\n", "env": {}})["runtime_error"]
     _expect(problems, "a run after the model has moved on", (error["code"], "does not name M-1-0202" in error["detail"], (work / "out/stdout.txt").exists()),

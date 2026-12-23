@@ -18,12 +18,13 @@ Rules:
 - An attempt without a finished record was cut off. It is closed as a harness failure.
 - A repetition that is not realised is replaced, at most twice per task and runtime.
 - An attempt that a usage, quota or rate limit stopped before the agent had a claim is kept and counted on its own.
-  It uses no replacement, and the repetition starts again from a clean state.
-- The runner stops when the runtime reports such a limit, when a set-up fails, when the runtime is not the pinned
-  one or carries a configuration of the machine, and after two harness failures in a row.
+  It uses no replacement, and the repetition starts again from a clean state. The same holds if the API refuses the
+  key during the attempt (Amendment 15).
+- The runner stops when the runtime reports such a limit or a refused key, when a set-up fails, when the runtime is
+  not the pinned one or carries a configuration of the machine, and after two harness failures in a row.
 - Credentials are removed from every record, and a finished attempt leaves no raw output in the work directory.
 
-Exit status: 0 if nothing is missing in the chosen part, 1 after a problem, 3 after a limit.
+Exit status: 0 if nothing is missing in the chosen part, 1 after a problem, 3 after a limit or a refused key.
 """
 from __future__ import annotations
 
@@ -84,7 +85,8 @@ def _realisation(attempt: dict) -> dict:
 def open_repetitions(history: list[dict], repetitions=REPETITIONS) -> list[int]:
     """The repetitions that still run (§7.3): those without an attempt, and those that can still be replaced.
 
-    Attempts that a limit stopped do not count, neither as an attempt nor as a replacement (Amendment 12).
+    Attempts that a limit or a refused key stopped do not count, neither as an attempt nor as a replacement
+    (Amendments 12 and 15).
     """
     counted = [a for a in history if not _realisation(a).get("limit_stopped")]
     left = REPLACEMENTS - (len(counted) - len({a["repetition"] for a in counted}))
@@ -283,7 +285,8 @@ class Study:
             result = attempt()
             self.tidy(runtime, [task])
             if result["limit"]:
-                self.log(f"stopped: the runtime reports a limit: {result['limit']}. Start the same command again when it is lifted")
+                self.log(f"stopped: the runtime reports a limit or a refused key: {result['limit']}. Start the same command again "
+                         "when that is settled")
                 return LIMIT
             failures = failures + 1 if result["error"] else 0
             if result["error"] and not result["agents"]:
@@ -303,7 +306,7 @@ def describe(result: dict) -> str:
     what = f", repetition {result['repetition']}" + (f", {result['resolution']} run" if result.get("resolution") else "")
     realisation = result["realisation"]
     if realisation.get("limit_stopped"):
-        outcome = f"stopped by a limit ({result['limit']['signal']})"
+        outcome = f"stopped by the runtime or the API, not counted ({result['limit']['signal']})"
     elif result.get("resolution") and realisation["realised"]:
         outcome = f"finished, OMA reports {result['resume']['status']}"
     else:
@@ -345,14 +348,20 @@ def estimate(runtime: str, runs: int) -> list[str]:
                 "each range take the smallest or the largest session for every run.", *lines,
                 "The smoke test of 2026-12-19 took 6 turns and 38 s for one small fix on the fixture (rough, tokens not noted)."]
     # R1 needed 12 turns on average on the real repositories and 6 on the fixture, hence the factor 2.
-    return ["Rough: based on one smoke trial of 2026-12-19 with DeepSeek-V4-Pro and one small fix on the fixture (18 LLM calls,",
-            "340,000 prompt tokens, 3 minutes). It is the lower end, since the real repositories are larger. The upper end takes",
-            "twice the calls and the time, which is what R1 needed there, and four times the tokens, because every call sends the",
-            "conversation again.",
+    # A million prompt tokens cost 0.01 USD if they are read from the cache, 0.125 if they are written to it, and 0.10
+    # without it. More than 272,000 tokens in one call would cost more. The trial had 19,000 per call on average.
+    low, high = runs * 0.34, runs * 1.36
+    return ["Rough: no run of GPT-6 Luna exists yet. Based on one smoke trial of 2026-12-19 with another model, DeepSeek-V4-Pro,",
+            "and one small fix on the fixture (18 LLM calls, 340,000 prompt tokens, 3 minutes). It is the lower end, since the",
+            "real repositories are larger. The upper end takes twice the calls and the time, which is what R1 needed there, and",
+            "four times the tokens, because every call sends the conversation again.",
             f"- {runs * 18:,} to {runs * 36:,} LLM calls",
-            f"- {runs * 0.34:,.0f} to {runs * 1.36:,.0f} million prompt tokens (cached ones included)",
+            f"- {low:,.0f} to {high:,.0f} million prompt tokens (cached ones included)",
             f"- {runs * 3 / 60:,.1f} to {runs * 6 / 60:,.1f} hours",
-            "Output tokens were not noted. This endpoint reports no cost."]
+            f"- {low * 0.01:,.1f} to {high * 0.125:,.1f} USD for these prompts at OpenAI's list prices of 2026-12-24: at the lower end all of",
+            "  them are read from the cache, at the upper end all are written to it",
+            "Output costs 0.50 USD per million tokens, reasoning included. The trial did not note how many there were. OpenHands",
+            "reports no cost for this model."]
 
 
 def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETITIONS) -> str:
@@ -371,7 +380,7 @@ def plan(study: Study, runtimes: list[str], tasks: list[str], repetitions=REPETI
                       f"({total['agent_runs'] - probes} on the 16 tasks, {probes} on the probes), {total['resolution_runs']} resolution runs "
                       f"with an agent, and {total['scripted']} scripted repairs without one. That is {runs} agent runs.",
                   f"On top: up to {REPLACEMENTS * total['agents']} agent runs for replacements (at most {REPLACEMENTS} per task), "
-                  "and every attempt that a limit stops."]
+                  "and every attempt that a limit or a refused key stops."]
         if runs:
             lines += ["", f"Estimate for these {runs} agent runs, agent time only.", *estimate(runtime, runs)]
     return "\n".join(lines[1:])
