@@ -68,6 +68,10 @@ impl Notice {
 /// What a server answers, or why it does not.
 type Said = Result<Option<Box<RawValue>>, String>;
 
+/// Our answer to a question of the server, as JSON, given its method and its parameters. Without one it gets
+/// the usual answer.
+type Reply<'a> = dyn FnMut(&str, Option<&RawValue>) -> Option<Vec<u8>> + 'a;
+
 /// Any message of a server. Dart calls the method of a notice `event`.
 #[derive(Debug, Deserialize)]
 struct Message {
@@ -165,10 +169,22 @@ impl Server {
         &mut self,
         asked: Asked,
     ) -> Result<Result<T, String>, Refusal> {
+        self.answer_after(asked, &mut |_, _| None)
+    }
+
+    /// The same when the server has questions of its own first, and `reply` knows the answers to them.
+    ///
+    /// # Errors
+    /// The conversation is over.
+    pub fn answer_after<T: DeserializeOwned>(
+        &mut self,
+        asked: Asked,
+        reply: &mut Reply,
+    ) -> Result<Result<T, String>, Refusal> {
         let said = loop {
             match self.early.remove(&asked.0) {
                 Some(said) => break said,
-                None => self.receive()?,
+                None => self.receive(reply)?,
             }
         };
         let name = self.process.name();
@@ -185,7 +201,7 @@ impl Server {
         loop {
             match self.notices.pop_front() {
                 Some(notice) => return Ok(notice),
-                None => self.receive()?,
+                None => self.receive(&mut |_, _| None)?,
             }
         }
     }
@@ -197,7 +213,7 @@ impl Server {
     }
 
     /// Takes one message and puts it where it belongs.
-    fn receive(&mut self) -> Result<(), Refusal> {
+    fn receive(&mut self, reply: &mut Reply) -> Result<(), Refusal> {
         if let Some(refusal) = &self.over {
             return Err(refusal.clone());
         }
@@ -209,7 +225,13 @@ impl Server {
             _ => return Err(self.gone()),
         };
         match (message.method, message.id) {
-            (Some(method), Some(id)) => return self.reply(&method, &id, message.params.as_deref()),
+            (Some(method), Some(id)) => {
+                let parameters = message.params.as_deref();
+                return match reply(&method, parameters) {
+                    Some(result) => self.write(answer(&id, &result)),
+                    None => self.reply(&method, &id, parameters),
+                };
+            }
             (Some(method), None) => self.notices.push_back(Notice {
                 method,
                 parameters: message.params,
@@ -258,7 +280,11 @@ impl Server {
         if let Some(refusal) = &self.over {
             return Err(refusal.clone());
         }
-        let mut body = serde_json::to_vec(message).expect("a message is plain data");
+        let body = serde_json::to_vec(message).expect("a message is plain data");
+        self.write(body)
+    }
+
+    fn write(&mut self, mut body: Vec<u8>) -> Result<(), Refusal> {
         let bytes = match self.protocol {
             Protocol::LanguageServer => {
                 let mut bytes = format!("Content-Length: {}\r\n\r\n", body.len()).into_bytes();
@@ -297,6 +323,12 @@ struct Question<'a, P> {
     id: Option<Value>,
     method: &'a str,
     params: P,
+}
+
+/// An answer of ours with a result that is JSON already.
+fn answer(id: &RawValue, result: &[u8]) -> Vec<u8> {
+    let begin = br#"{"jsonrpc":"2.0","id":"#;
+    [begin, id.get().as_bytes(), br#","result":"#, result, b"}"].concat()
 }
 
 /// Nothing at all means the same as `null`.

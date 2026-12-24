@@ -16,7 +16,7 @@ use serde::de::{DeserializeOwned, IgnoredAny};
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
-use crate::api::{Api, Each, Failure, Request};
+use crate::api::{Api, Each, Failure, Request, Talk};
 use crate::disk::{Disk, folder, is_below, join, name};
 use crate::pinned::{Flags, Kind, symbols, types};
 use crate::tree::{Node, Tree};
@@ -368,6 +368,7 @@ impl File {
 pub struct Compiler<'q> {
     context: &'q Context,
     disk: &'q Disk<'q>,
+    talk: Talk,
     api: RefCell<Api>,
     /// Does the disk tell `A.ts` from `a.ts`?
     exact: bool,
@@ -396,7 +397,7 @@ impl<'q> Compiler<'q> {
     ///
     /// # Errors
     /// The question is over, or there is no compiler.
-    pub fn start(context: &'q Context, disk: &'q Disk<'q>) -> Result<Self, Failure> {
+    pub fn start(context: &'q Context, disk: &'q Disk<'q>, talk: Talk) -> Result<Self, Failure> {
         #[derive(Deserialize)]
         #[serde(rename_all = "camelCase")]
         struct Host {
@@ -404,7 +405,7 @@ impl<'q> Compiler<'q> {
         }
         let library = context.tool(Tool::Tsc)?;
         let library = library.parent().map(Path::to_string_lossy);
-        let mut api = Api::start(context, Level::Files.usual_mb())?;
+        let mut api = Api::start(context, talk, Level::Files.usual_mb())?;
         let host = Request::<Host>::new("initialize", &json!({}));
         let host = api.ask(&host, |_| None::<&str>)?;
         let exact = host.use_case_sensitive_file_names;
@@ -412,6 +413,7 @@ impl<'q> Compiler<'q> {
         Ok(Self {
             context,
             disk,
+            talk,
             api: RefCell::new(api),
             exact,
             library: key_of(&library, exact),
@@ -550,7 +552,7 @@ impl<'q> Compiler<'q> {
     fn restart(&mut self, level: Level) -> Result<(), Failure> {
         let api = self.api.get_mut();
         api.end();
-        *api = Api::start(self.context, level.usual_mb())?;
+        *api = Api::start(self.context, self.talk, level.usual_mb())?;
         self.programs.clear();
         self.hidden.clear();
         self.snapshot = None;
@@ -1271,7 +1273,7 @@ mod tests {
         let folder = Folder::new(&[("a.ts", &probe)]);
         let context = folder.context();
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
         let mut forms = |level, options: Value| {
             let project = Project {
                 files: BTreeSet::from([path("a.ts")]),
@@ -1318,14 +1320,28 @@ mod tests {
     /// The compiler gets every text as the question has read it.
     #[test]
     fn a_file_that_changes_during_the_question() {
-        let folder = Folder::new(&[("a.ts", "export const total = 1;")]);
+        let text = "export const total: string = 1;";
+        let folder = Folder::new(&[("a.ts", text)]);
         let context = folder.context();
         context.read(&path("a.ts")).unwrap();
-        folder.write("a.ts", "\n\nexport const total = 1;");
+        folder.write("a.ts", &format!("\n\n{text}"));
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
-        let trees = compiler.trees(BTreeSet::from([path("a.ts")])).unwrap();
-        assert_eq!(trees[0].tree.root().text(), "export const total = 1;");
+        let files = BTreeSet::from([path("a.ts")]);
+        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
+        let trees = compiler.trees(files.clone()).unwrap();
+        assert_eq!(trees[0].tree.root().text(), text);
+        drop(compiler);
+
+        let mut compiler = Compiler::start(&context, &disk, Talk::Overlapping).unwrap();
+        let project = Project {
+            files,
+            ..Project::default()
+        };
+        compiler.load(Level::Errors, vec![project]).unwrap();
+        let checker = Checker::new(&compiler, &compiler.programs()[0]);
+        let said = checker.find(|| checker.findings(&path("a.ts"), false));
+        let said = said.unwrap().unwrap();
+        assert_eq!(said[0].pos as usize, text.find("total").unwrap());
     }
 
     /// Packages are empty files until everything is loaded, and nothing of that stays. In between another
@@ -1341,7 +1357,7 @@ mod tests {
         ]);
         let context = folder.context();
         let disk = Disk::new(&context);
-        let mut compiler = Compiler::start(&context, &disk).unwrap();
+        let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
         let mut total = |(level, restart)| {
             if restart {
                 compiler.restart(level).unwrap();

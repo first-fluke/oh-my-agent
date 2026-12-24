@@ -9,6 +9,7 @@ use oma_code_core::testing::Project as Folder;
 use oma_code_core::{Context, Limits, ProjectPath};
 
 use super::*;
+use crate::api::Talk;
 use crate::complete::Complete;
 use crate::config::Configs;
 use crate::disk::Disk;
@@ -108,7 +109,7 @@ fn partly<T>(context: Context, level: Level, run: impl FnOnce(&mut Partial) -> T
     });
     let disk = Disk::new(&context);
     let own = Own::new(&disk);
-    let mut compiler = Compiler::start(&context, &disk).unwrap();
+    let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
     compiler.know(disk.files());
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let texts = Texts::new(&context);

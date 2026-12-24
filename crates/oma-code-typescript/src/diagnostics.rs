@@ -20,7 +20,7 @@ use oma_code_core::{
 };
 use serde_json::{Map, Value, json};
 
-use crate::api::{Each, Failure};
+use crate::api::{Each, Failure, Talk};
 use crate::config::{Config, Configs, Paths};
 use crate::defaults;
 use crate::disk::{Disk, join, upward};
@@ -46,7 +46,7 @@ const EXPLAINED: [u32; 4] = [1149, 1261, NOT_UNDER_ROOT, NOT_LISTED];
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
     let disk = Disk::new(context);
     // It starts while the files are read.
-    let mut compiler = Compiler::start(context, &disk)?;
+    let mut compiler = Compiler::start(context, &disk, Talk::Overlapping)?;
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let statements = Texts::new(context);

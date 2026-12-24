@@ -79,7 +79,7 @@ fn compare(case: &str) -> String {
     let context = folder.context();
     context.set_limits(NO_LIMITS);
     let (disk, texts) = (Disk::new(&context), Texts::new(&context));
-    let mut compiler = Compiler::start(&context, &disk).unwrap();
+    let mut compiler = Compiler::start(&context, &disk, Talk::InTurn).unwrap();
     let own = Own::new(&disk);
     let configs = Configs::new(&disk, &own, compiler.is_exact());
     let ways = Ways::new(&disk, &own, &configs, &texts);
