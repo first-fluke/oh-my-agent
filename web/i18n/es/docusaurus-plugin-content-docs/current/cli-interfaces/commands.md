@@ -1168,6 +1168,7 @@ La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma ve
 | `backend` | Validación de sintaxis, búsqueda de posibles inyecciones SQL (en Python con la regla `S608` de ruff mediante `uvx`; en los demás casos, con patrones de texto) y pruebas, todo a partir de los comandos `verify` de `.agents/skills/oma-backend/stack/stack.yaml` (generado por `/stack-set`). Se omiten si ese archivo no existe |
 | `frontend` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-frontend/stack/stack.yaml` (o de `.agents/skills/angular-developer/stack/stack.yaml` si esa habilidad está instalada); sin ese archivo, compilación de TypeScript (`tsc --noEmit`) y pruebas de frontend (`vitest`). Siempre: detección de estilos inline (`style={{`, solo advierte), uso del tipo `any` (falla si supera 3) |
 | `mobile` | Validación de sintaxis y pruebas a partir de los comandos `verify` de `.agents/skills/oma-mobile/stack/stack.yaml`; sin ese archivo, análisis de Flutter/Dart (`flutter analyze` o `dart analyze`) y pruebas de Flutter (`flutter test`) |
+| `engineer` | Los chequeos de `backend`, `frontend` y `mobile` de cada dominio que toca el cambio: los dominios cuyas skills nombra la tarea del plan (`oma-backend`, `oma-frontend`, `oma-mobile`) o, sin plan o sin ese nombre, las partes de `oma stack detect` que contienen archivos cambiados. Cada chequeo indica su dominio, y un dominio sin archivos cambiados se omite |
 | `qa` | Falla si la sesión no tiene informe de QA (`.agents/results/result-qa-*.md`) o si este no indica un veredicto (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Ejecuta pruebas Python o de frontend según el tipo de proyecto detectado |
 | `pm` | Valida que exista `.agents/results/plan-{sessionId}.json` y que sea JSON válido |
@@ -1181,7 +1182,7 @@ La ruta registrada es `verify agent`; la forma antigua de nivel superior `oma ve
 
 `stack.yaml` se lee del workspace o, si no está, de la raíz del proyecto. Sus comandos se ejecutan en la carpeta que contiene ese `.agents/`, o en `verify.cwd` dentro de ella, por ejemplo una parte de un monorepo.
 
-Los chequeos de `refactor`, `db`, `docs`, `tf-infra` y `architecture` miran lo que ese rol cambió desde que se escribió el plan, commits incluidos; sin plan, lo que no está en un commit. Los archivos del alcance de otra tarea se dejan a esa tarea.
+Los chequeos de `engineer`, `refactor`, `db`, `docs`, `tf-infra` y `architecture` miran lo que ese rol cambió desde que se escribió el plan, commits incluidos; sin plan, lo que no está en un commit. Los archivos del alcance de otra tarea se dejan a esa tarea.
 
 **Formato de salida:**
 Cada comprobación informa `PASS`, `FAIL`, `WARN` o `SKIP` con un mensaje detallado. El resultado general es `ok: true` solo si no falla ninguna comprobación.

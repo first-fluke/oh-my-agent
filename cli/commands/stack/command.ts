@@ -1,13 +1,13 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Command } from "commander";
+import { detectStack, type StackDetection } from "../../io/stack-detect.js";
 import {
   addOutputOptions,
   printResult,
   runAction,
 } from "../../utils/cli-framework.js";
 import { resolveProjectRoot } from "../../utils/fs-utils.js";
-import { detectStack, type StackDetection } from "./detect.js";
 
 function render(detection: StackDetection): string {
   const out: string[] = [];

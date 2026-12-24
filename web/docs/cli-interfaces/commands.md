@@ -1206,6 +1206,7 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 | `backend` | Syntax check, search for possible SQL injection (for Python with ruff's rule `S608` through `uvx`, otherwise with text patterns), and tests, all from the `verify` commands in `.agents/skills/oma-backend/stack/stack.yaml` (written by `/stack-set`). Skipped when that file is missing |
 | `frontend` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-frontend/stack/stack.yaml` (or `.agents/skills/angular-developer/stack/stack.yaml` when that skill is installed); without it, TypeScript compilation (`tsc --noEmit`) and frontend tests (`vitest`). Always: inline style detection (`style={{`, warns only), `any` type usage (fails if > 3) |
 | `mobile` | Syntax check and tests from the `verify` commands in `.agents/skills/oma-mobile/stack/stack.yaml`; without it, Flutter/Dart analysis (`flutter analyze` or `dart analyze`) and Flutter tests (`flutter test`) |
+| `engineer` | The `backend`, `frontend` and `mobile` checks of each domain that the change touches: the domains whose skills the planned task names (`oma-backend`, `oma-frontend`, `oma-mobile`), or without a plan or such a name, the parts of `oma stack detect` that hold changed files. Each check names its domain, and a domain without a changed file is left out |
 | `qa` | Fails when there is no QA report (`.agents/results/result-qa-*.md`) for the session, or it names no verdict (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Runs Python tests or frontend tests based on detected project type |
 | `pm` | Validates `.agents/results/plan-{sessionId}.json` exists and is valid JSON |
@@ -1219,7 +1220,7 @@ The registered path is `verify agent`; the old top-level spelling `oma verify <a
 
 `stack.yaml` is read from the workspace, or else from the project root. Its commands run in the folder that holds that `.agents/`, or in `verify.cwd` below it, such as one part of a monorepo.
 
-The checks for `refactor`, `db`, `docs`, `tf-infra` and `architecture` look at what that role changed since the plan was written, commits included, or without a plan at what is not committed. Files in another task's scope are left to that task.
+The checks for `engineer`, `refactor`, `db`, `docs`, `tf-infra` and `architecture` look at what that role changed since the plan was written, commits included, or without a plan at what is not committed. Files in another task's scope are left to that task.
 
 **Output format:**
 Each check reports `PASS`, `FAIL`, `WARN`, or `SKIP` with a detail message. Overall result is `ok: true` only if zero checks fail.

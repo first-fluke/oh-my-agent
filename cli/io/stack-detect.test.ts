@@ -2,10 +2,8 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { Command } from "commander";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { registerStack } from "./command.js";
-import { detectStack } from "./detect.js";
+import { detectStack } from "./stack-detect.js";
 
 let root: string;
 
@@ -501,20 +499,5 @@ describe("what it does not read", () => {
     expect(detection.backend).toMatchObject([{ language: "go" }]);
     expect(detection.frontend).toEqual([]);
     expect(detection.unsure).toEqual([]);
-  });
-});
-
-describe("oma stack detect", () => {
-  it("prints the detection of a folder as JSON", async () => {
-    write({ "go.mod": "module example.com/api\n" });
-    const log = vi.spyOn(console, "log").mockImplementation(() => {});
-    const program = new Command();
-    registerStack(program);
-    await program.parseAsync(["stack", "detect", root, "--json"], {
-      from: "user",
-    });
-    expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
-      backend: [{ path: ".", language: "go", from: ["go.mod"] }],
-    });
   });
 });

@@ -258,29 +258,40 @@ function firstRawSqlFile(
   return walk(workspace);
 }
 
-export function checkBackendRawSql(
+const RAW_SQL = "SQL Injection";
+
+/**
+ * What the manifest answers without a read of the workspace: that it configures
+ * no check, or the verdict of its linter. Null leaves the text search.
+ */
+export function lintBackendRawSql(
   manifest: StackManifest,
-  workspace: string,
-  commandDir = workspace,
-): VerifyCheck {
-  const name = "SQL Injection";
+  commandDir: string,
+): VerifyCheck | null {
   const cfg = manifest.verify?.raw_sql;
   if (!cfg || cfg.patterns.length === 0) {
-    return createCheck(name, "skip", "No raw_sql check configured");
+    return createCheck(RAW_SQL, "skip", "No raw_sql check configured");
   }
-  const linted = cfg.linter ? lintRawSql(name, cfg.linter, commandDir) : null;
-  if (linted) return linted;
+  return cfg.linter ? lintRawSql(RAW_SQL, cfg.linter, commandDir) : null;
+}
+
+export function searchBackendRawSql(
+  manifest: StackManifest,
+  workspace: string,
+): VerifyCheck {
+  const name = RAW_SQL;
+  const cfg = manifest.verify?.raw_sql;
   let patterns: RegExp[];
   try {
-    patterns = cfg.patterns.map((pattern) => new RegExp(pattern, "m"));
+    patterns = (cfg?.patterns ?? []).map((pattern) => new RegExp(pattern, "m"));
   } catch {
     return createCheck(name, "warn", "Invalid raw_sql pattern in stack.yaml");
   }
   const file = firstRawSqlFile(
     workspace,
-    cfg.include_glob,
+    cfg?.include_glob,
     patterns,
-    cfg.exclude_dirs ?? [],
+    cfg?.exclude_dirs ?? [],
   );
   if (file) {
     return createCheck(name, "fail", `Raw SQL pattern in ${file}`);

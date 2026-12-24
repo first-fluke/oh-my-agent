@@ -10,7 +10,11 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse as parseYaml } from "yaml";
-import { checkBackendRawSql, type StackManifest } from "./stack-checks.js";
+import {
+  lintBackendRawSql,
+  type StackManifest,
+  searchBackendRawSql,
+} from "./stack-checks.js";
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url));
 const tempRoots: string[] = [];
@@ -30,10 +34,18 @@ function workspaceWith(files: Record<string, string>): string {
   return workspace;
 }
 
+/** The linter's verdict, or else the text search, as `verify` joins them. */
+function rawSqlCheck(manifest: StackManifest, workspace: string) {
+  return (
+    lintBackendRawSql(manifest, workspace) ??
+    searchBackendRawSql(manifest, workspace)
+  );
+}
+
 type RawSql = NonNullable<NonNullable<StackManifest["verify"]>["raw_sql"]>;
 
 function search(raw_sql: RawSql, files: Record<string, string>) {
-  return checkBackendRawSql(
+  return rawSqlCheck(
     { language: "python", verify: { raw_sql } },
     workspaceWith(files),
   );
@@ -55,7 +67,7 @@ function shippedManifest(language: string): StackManifest {
 
 const BAD = 'q = f"SELECT * FROM users WHERE id = {uid}"\n';
 
-describe("checkBackendRawSql — pattern search", () => {
+describe("raw SQL check — pattern search", () => {
   const patterns = ['f"SELECT\\b[^"]*\\{'];
 
   it("finds a statement that spans lines", () => {
@@ -106,7 +118,7 @@ describe("checkBackendRawSql — pattern search", () => {
   });
 });
 
-describe("checkBackendRawSql — linter", () => {
+describe("raw SQL check — linter", () => {
   /** A linter that prints `output` and ends with `code`. */
   function lintWith(output: string, code: number, app: string) {
     return search(
@@ -178,7 +190,7 @@ describe("shipped raw_sql patterns", () => {
   function searchShipped(language: string, file: string, code: string) {
     const manifest = shippedManifest(language);
     delete manifest.verify?.raw_sql?.linter;
-    return checkBackendRawSql(manifest, workspaceWith({ [file]: code })).status;
+    return rawSqlCheck(manifest, workspaceWith({ [file]: code })).status;
   }
 
   it.each([

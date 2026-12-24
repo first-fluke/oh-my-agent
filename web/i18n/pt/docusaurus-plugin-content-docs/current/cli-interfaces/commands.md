@@ -1136,6 +1136,7 @@ O caminho registrado é `verify agent`; a antiga forma no nível raiz, `oma veri
 | `backend` | Validação de sintaxe, busca por possíveis injeções de SQL (em Python com a regra `S608` do ruff via `uvx`; nos demais casos, com padrões de texto) e testes, tudo a partir dos comandos `verify` em `.agents/skills/oma-backend/stack/stack.yaml` (gerado por `/stack-set`). Ignorados quando esse arquivo não existe |
 | `frontend` | Validação de sintaxe e testes a partir dos comandos `verify` em `.agents/skills/oma-frontend/stack/stack.yaml` (ou em `.agents/skills/angular-developer/stack/stack.yaml` se essa skill estiver instalada); sem esse arquivo, compilação TypeScript (`tsc --noEmit`) e testes de frontend (`vitest`). Sempre: detecção de estilos inline (`style={{`, apenas aviso), uso do tipo `any` (falha acima de 3) |
 | `mobile` | Validação de sintaxe e testes a partir dos comandos `verify` em `.agents/skills/oma-mobile/stack/stack.yaml`; sem esse arquivo, análise Flutter/Dart (`flutter analyze` ou `dart analyze`) e testes Flutter (`flutter test`) |
+| `engineer` | As checagens de `backend`, `frontend` e `mobile` de cada domínio que a mudança toca: os domínios cujas skills a tarefa do plano nomeia (`oma-backend`, `oma-frontend`, `oma-mobile`) ou, sem plano ou sem esse nome, as partes do `oma stack detect` que contêm arquivos alterados. Cada checagem informa o seu domínio, e um domínio sem arquivo alterado fica de fora |
 | `qa` | Falha quando a sessão não tem relatório de QA (`.agents/results/result-qa-*.md`) ou ele não declara um veredito (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Executa os testes de Python ou de frontend conforme o tipo de projeto detectado |
 | `pm` | Verifica se `.agents/results/plan-{sessionId}.json` existe e contém um JSON válido |
@@ -1149,7 +1150,7 @@ O caminho registrado é `verify agent`; a antiga forma no nível raiz, `oma veri
 
 `stack.yaml` é lido do workspace ou, se não houver, da raiz do projeto. Seus comandos são executados na pasta que contém esse `.agents/`, ou em `verify.cwd` abaixo dela, por exemplo uma parte de um monorepo.
 
-As checagens de `refactor`, `db`, `docs`, `tf-infra` e `architecture` olham o que esse papel alterou desde que o plano foi escrito, commits incluídos, ou, sem plano, o que não foi commitado. Arquivos no escopo de outra tarefa ficam com essa tarefa.
+As checagens de `engineer`, `refactor`, `db`, `docs`, `tf-infra` e `architecture` olham o que esse papel alterou desde que o plano foi escrito, commits incluídos, ou, sem plano, o que não foi commitado. Arquivos no escopo de outra tarefa ficam com essa tarefa.
 
 **Formato de saída:**
 Cada verificação informa `PASS`, `FAIL`, `WARN` ou `SKIP` com uma mensagem detalhada. O resultado global é `ok: true` somente se nenhuma verificação falhar.

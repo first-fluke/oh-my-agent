@@ -1168,6 +1168,7 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 | `backend` | Kiểm tra cú pháp, tìm chỗ có thể bị SQL injection (với Python dùng quy tắc `S608` của ruff qua `uvx`, còn lại dùng mẫu văn bản) và test, tất cả lấy từ các lệnh `verify` trong `.agents/skills/oma-backend/stack/stack.yaml` (do `/stack-set` tạo). Bị bỏ qua khi không có file này |
 | `frontend` | Kiểm tra cú pháp và test theo các lệnh `verify` trong `.agents/skills/oma-frontend/stack/stack.yaml` (hoặc `.agents/skills/angular-developer/stack/stack.yaml` khi skill đó đã được cài); không có file này thì biên dịch TypeScript (`tsc --noEmit`) và test frontend (`vitest`). Luôn chạy: phát hiện inline style (`style={{`, chỉ cảnh báo), việc dùng kiểu `any` (thất bại nếu > 3) |
 | `mobile` | Kiểm tra cú pháp và test theo các lệnh `verify` trong `.agents/skills/oma-mobile/stack/stack.yaml`; không có file này thì phân tích Flutter/Dart (`flutter analyze` hoặc `dart analyze`) và test Flutter (`flutter test`) |
+| `engineer` | Các kiểm tra `backend`, `frontend` và `mobile` của từng miền mà thay đổi chạm tới: các miền có skill được task trong plan nêu tên (`oma-backend`, `oma-frontend`, `oma-mobile`), hoặc khi không có plan hay không nêu tên thì là các phần do `oma stack detect` chỉ ra có chứa file đã đổi. Mỗi kiểm tra ghi rõ miền của nó, miền không có file đổi thì bỏ qua |
 | `qa` | Thất bại khi session không có báo cáo QA (`.agents/results/result-qa-*.md`) hoặc báo cáo không nêu kết luận (`PASS`, `WARNING`, `FAIL`, `NOT_ASSESSED`) |
 | `debug` | Chạy test Python hoặc test frontend tùy theo loại project phát hiện được |
 | `pm` | Xác thực rằng `.agents/results/plan-{sessionId}.json` tồn tại và là JSON hợp lệ |
@@ -1181,7 +1182,7 @@ Khi có nhiều session plan hoặc run receipt khớp, việc xác minh thất 
 
 `stack.yaml` được đọc từ workspace, nếu không có thì từ thư mục gốc của dự án. Các lệnh trong đó chạy tại thư mục chứa `.agents/` đó, hoặc tại `verify.cwd` bên dưới, ví dụ một phần của monorepo.
 
-Các kiểm tra của `refactor`, `db`, `docs`, `tf-infra` và `architecture` xem những gì vai trò đó đã sửa kể từ khi plan được viết, gồm cả commit; nếu không có plan thì xem phần chưa commit. File thuộc phạm vi của task khác được để cho task đó.
+Các kiểm tra của `engineer`, `refactor`, `db`, `docs`, `tf-infra` và `architecture` xem những gì vai trò đó đã sửa kể từ khi plan được viết, gồm cả commit; nếu không có plan thì xem phần chưa commit. File thuộc phạm vi của task khác được để cho task đó.
 
 **Định dạng đầu ra:**
 Mỗi kiểm tra báo `PASS`, `FAIL`, `WARN` hoặc `SKIP` kèm thông báo chi tiết. Kết quả tổng thể là `ok: true` chỉ khi không có kiểm tra nào thất bại.

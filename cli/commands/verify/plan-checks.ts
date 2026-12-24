@@ -72,6 +72,28 @@ export function findLatestPlan(
   return existsSync(legacyPath) ? legacyPath : null;
 }
 
+/** The tasks of this role in the selected plan; none without a readable one. */
+export function agentTasks(
+  workspace: string,
+  agentType: AgentType,
+  selection: VerifySelection = {},
+): PlanTask[] {
+  try {
+    const path = findLatestPlan(workspace, selection);
+    const tasks: PlanTask[] = path
+      ? (JSON.parse(readFileSync(path, "utf-8")).tasks ?? [])
+      : [];
+    return tasks.filter(
+      (task) =>
+        isTaskOf(task, agentType) &&
+        (!selection.taskId || task.id === selection.taskId),
+    );
+  } catch {
+    // Several plans or a broken one: the scope check reports that.
+    return [];
+  }
+}
+
 /** NUL-separated paths from a Git command, or null when it fails. */
 function gitPaths(cwd: string, args: string[]): string[] | null {
   try {
