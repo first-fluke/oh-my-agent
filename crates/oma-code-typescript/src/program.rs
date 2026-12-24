@@ -76,7 +76,7 @@ pub struct Program {
     id: String,
     /// The path of the config that was written for it.
     path: String,
-    level: Level,
+    pub level: Level,
     project: Project,
 }
 

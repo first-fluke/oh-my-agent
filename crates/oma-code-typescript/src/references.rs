@@ -394,7 +394,7 @@ impl<'q> Search<'q> {
                 }
             }
             projects.push(Project {
-                options: self.options(around, level, config.as_deref()),
+                options: self.options(around, config.as_deref()),
                 config,
                 files,
                 others,
@@ -411,21 +411,12 @@ impl<'q> Search<'q> {
     }
 
     /// The options that count more than those that the compiler reads in the config.
-    fn options(
-        &self,
-        around: Around<'q>,
-        level: Level,
-        config: Option<&str>,
-    ) -> Map<String, Value> {
+    fn options(&self, around: Around<'q>, config: Option<&str>) -> Map<String, Value> {
         let mut options = Map::new();
-        // Where the packages of the repository are. Before the first step with imports nobody asks for it.
-        let mut paths = match level {
-            Level::Files => Paths::new(),
-            _ => {
-                let paths = || around.own.paths(&around.graph.own_paths());
-                self.known.paths.get_or_init(paths).clone()
-            }
-        };
+        // Where the packages of the repository are. Also the first step needs it: an import leads to a file
+        // that is loaded because it has the name.
+        let paths = || around.own.paths(&around.graph.own_paths());
+        let mut paths = self.known.paths.get_or_init(paths).clone();
         if let Some(config) = config {
             let config = around.configs.read(config);
             if config.is_pieced() {
@@ -612,29 +603,16 @@ mod tests {
 
     use super::*;
 
-    /// What stays in its file is answered without a word about the others: neither who imports whom nor any
-    /// config is read. As soon as one file gets past `private`, or the type of a value comes from elsewhere,
-    /// all of that is.
-    #[test]
-    fn a_question_about_one_file() {
-        let cart = "import { far } from \"./b\";\n\
-                    export class Cart {\n\
-                    #size = 1; get size() { return this.#size + far.#size; }\n\
-                    private total = 1; sum() { return this.total; }\n\
-                    private price = 1; cut() { return this.price; }\n\
-                    private name = 1; call() { return far.name; }\n\
-                    }\n\
-                    const own = 1; own;";
-        let far = "import { Cart } from \"./a\";\n\
-                   export const far = new Cart(); const own = 1; own;\n\
-                   far[\"price\"];";
-        let folder = Folder::new(&[("a.ts", cart), ("b.ts", far)]);
+    /// Follows what the first of these files declares by each of these names. How many uses are there, was
+    /// anything read about who imports whom, and how much was loaded at last?
+    fn follow(files: &[(&str, &str)], names: &[&str]) -> Vec<(usize, bool, Level)> {
+        let folder = Folder::new(files);
         let context = folder.context();
         let (disk, texts) = (Disk::new(&context), Texts::new(&context));
-        let path = ProjectPath::new("a.ts").unwrap();
+        let path = ProjectPath::new(files[0].0).unwrap();
         let (text, statements) = (texts.text(&path), texts.statements(&path));
         let mut compiler = Compiler::start(&context, &disk).unwrap();
-        let mut follow = |name: &str| {
+        let follow = |name: &&str| {
             compiler.know(std::slice::from_ref(&path));
             let trees = compiler.trees(BTreeSet::from([path.clone()])).unwrap();
             let source = Source {
@@ -657,12 +635,57 @@ mod tests {
             assert!(found.doubts.is_empty() && found.open.is_empty(), "{name}");
             let uses = found.uses.values().map(Vec::len).sum::<usize>();
             let is_read = known.files.get().is_some() || known.graph.get().is_some();
-            (uses, is_read)
+            (uses, is_read, compiler.programs()[0].level)
         };
-        assert_eq!(follow("own"), (1, false));
-        assert_eq!(follow("#size"), (2, false));
-        assert_eq!(follow("total"), (1, false));
-        assert_eq!(follow("price"), (2, true));
-        assert_eq!(follow("name"), (1, true));
+        names.iter().map(follow).collect()
+    }
+
+    /// What stays in its file is answered without a word about the others: neither who imports whom nor any
+    /// config is read. As soon as one file gets past `private`, or the type of a value comes from elsewhere,
+    /// all of that is.
+    #[test]
+    fn a_question_about_one_file() {
+        let cart = "import { far } from \"./b\";\n\
+                    export class Cart {\n\
+                    #size = 1; get size() { return this.#size + far.#size; }\n\
+                    private total = 1; sum() { return this.total; }\n\
+                    private price = 1; cut() { return this.price; }\n\
+                    private name = 1; call() { return far.name; }\n\
+                    }\n\
+                    const own = 1; own;";
+        let far = "import { Cart } from \"./a\";\n\
+                   export const far = new Cart(); const own = 1; own;\n\
+                   far[\"price\"];";
+        let files = [("a.ts", cart), ("b.ts", far)];
+        let found = follow(&files, &["own", "#size", "total", "price", "name"]);
+        let wanted = [
+            (1, false, Level::Files),
+            (2, false, Level::Files),
+            (1, false, Level::Files),
+            (2, true, Level::Imports),
+            (1, true, Level::Imports),
+        ];
+        assert_eq!(found, wanted);
+    }
+
+    /// For a name of another package of the repository the files with the name are enough, whether that is
+    /// installed or not: the compiler is told where it lies.
+    #[test]
+    fn a_name_from_an_own_package() {
+        let files = [
+            (
+                "packages/cart/src/index.ts",
+                "export interface Cart { total: number }",
+            ),
+            (
+                "packages/cart/package.json",
+                r#"{"name": "@acme/cart", "exports": "./dist/index.js"}"#,
+            ),
+            (
+                "apps/shop/src/a.ts",
+                "import type { Cart } from \"@acme/cart\"; export let cart: Cart;",
+            ),
+        ];
+        assert_eq!(follow(&files, &["Cart"]), [(2, true, Level::Files)]);
     }
 }
