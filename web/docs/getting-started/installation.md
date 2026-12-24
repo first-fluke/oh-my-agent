@@ -190,7 +190,7 @@ claude plugin install oma-frontend@oh-my-agent
 ```
 
 The domain entries contain the frontend, security, or research skills and a
-matching native agent selection. Their session bootstrap passes that preset to
+matching native agent selection. Each also has a command for every workflow those skills can run, such as `/oma-security:security`. Their session bootstrap passes that preset to
 the runtime installer. Shared runtime setup and existing installed skills follow
 the installer behavior described above. The `oma` entry retains the full plugin.
 The same domain roots are declared in the generated Codex marketplace catalog

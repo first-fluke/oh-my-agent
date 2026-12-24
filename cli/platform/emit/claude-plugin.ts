@@ -24,6 +24,10 @@ import {
   readPackageMetadata,
   readRootPackage,
 } from "./package-metadata.js";
+import {
+  buildWorkflowCommand,
+  writeWorkflowCommands,
+} from "./workflow-commands.js";
 
 /** Listing copy of the full `oma` entry. */
 const FULL_DESCRIPTION = "All OMA skills and specialist teams";
@@ -58,6 +62,28 @@ export function buildMarketplaceManifest(
       })),
     ],
   };
+}
+
+/**
+ * Write one command per workflow into `dir`, so `/oma:work` and its like exist
+ * from the first session, before the bootstrap has linked the project's own.
+ * The bootstrap runs in the background, hence the wait.
+ */
+function emitClaudeCommands(
+  repoRoot: string,
+  dir: string,
+  skills?: readonly string[],
+): string[] {
+  return writeWorkflowCommands(
+    repoRoot,
+    dir,
+    (command) =>
+      buildWorkflowCommand(
+        command,
+        "If that file is missing, the project is not set up yet. The plugin's session-start hook sets it up in the background, so ask the user to run this command again in a minute. When the file is still missing, or `.agents/state/plugin-bootstrap.last-error.log` exists, the user runs `oma install` in the project.",
+      ),
+    skills,
+  );
 }
 
 /** One Claude hook registration of a domain package. */
@@ -140,6 +166,11 @@ function emitDomainPlugin(
     preset: domain,
     skills: preset.skills,
   });
+  const commands = emitClaudeCommands(
+    repoRoot,
+    join(root, "commands"),
+    preset.skills,
+  );
   const portable = buildPluginManifest(repoRoot, []);
   writeJson(join(root, ".claude-plugin", "plugin.json"), {
     name,
@@ -148,6 +179,7 @@ function emitDomainPlugin(
     author: { name: "First Fluke" },
     skills: skills.map((skill) => `./skills/${skill.skill}`),
     agents: agents.map((name) => `./agents/${name}`),
+    commands: commands.map((name) => `./commands/${name}.md`),
     hooks: {
       ...domainHook(domain, "SessionStart"),
       ...domainHook(domain, "UserPromptSubmit"),
@@ -178,12 +210,17 @@ export function emitClaudePlugin(repoRoot: string, outDir: string) {
     join(outDir, "marketplace.json"),
     buildMarketplaceManifest(repoRoot),
   );
+  // Not in `commands/` at the root: that is a default folder of plugins, and the
+  // repository root is also the package of other hosts.
+  rmSync(join(outDir, "commands"), { recursive: true, force: true });
+  const commands = emitClaudeCommands(repoRoot, join(outDir, "commands"));
   writeJson(join(outDir, "plugin.json"), {
     ...pluginIdentity(readPackageMetadata(repoRoot, FULL_DESCRIPTION)),
     skills: discoverSkillDirs(repoRoot).map(
       (name) => `./${SKILLS_DIR}/${name}`,
     ),
     agents: listAgentFiles(repoRoot).map((name) => `./${AGENTS_DIR}/${name}`),
+    commands: commands.map((name) => `./.claude-plugin/commands/${name}.md`),
     hooks: "./hooks/hooks.json",
   });
   for (const domain of Object.keys(DOMAIN_PRESETS))

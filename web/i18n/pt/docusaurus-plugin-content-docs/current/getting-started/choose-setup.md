@@ -102,7 +102,7 @@ a CLI instalada. Os hooks do plugin exigem Bash, inclusive no Windows. O bootstr
 tem timeout de 600 segundos; as falhas reportam os passos de configuração manual e preservam o
 log do projeto em `.agents/state/plugin-bootstrap.last-error.log`. Um recibo só é
 reutilizado depois que as verificações de versão da CLI, de configuração do projeto e de hooks passam.
-Reinicie a sessão depois que o bootstrap reportar a conclusão.
+O plugin também traz um comando por workflow, então `/oma:work` e os demais existem desde a primeira sessão (`/oma-frontend:work` em um plugin de domínio). Eles leem o `.agents/workflows/` do projeto, que o bootstrap grava em segundo plano. Reinicie a sessão depois que o bootstrap reportar a conclusão para ter o `/work` do próprio projeto.
 
 Para as escolhas de configuração e de dependências durante a instalação, use
 `oma install` diretamente. O bootstrap sem supervisão do plugin completo usa o preset

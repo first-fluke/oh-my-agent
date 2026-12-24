@@ -18,6 +18,16 @@
   "agents": [
     "./agents/research-explorer.md"
   ],
+  "commands": [
+    "./commands/brainstorm.md",
+    "./commands/convert.md",
+    "./commands/debug.md",
+    "./commands/deepinit.md",
+    "./commands/oma-mode.md",
+    "./commands/schedule.md",
+    "./commands/scm.md",
+    "./commands/stack-set.md"
+  ],
   "hooks": {
     "SessionStart": [
       {

@@ -1,0 +1,9 @@
+---
+description: Ultrawork - high-quality 5-phase development workflow with up to
+  ten reviews, as many as the change needs
+disable-model-invocation: true
+---
+
+<!-- oma:generated -->
+
+Read and follow `.agents/workflows/ultrawork.md` step by step. If that file is missing, the project is not set up yet. The plugin's session-start hook sets it up in the background, so ask the user to run this command again in a minute. When the file is still missing, or `.agents/state/plugin-bootstrap.last-error.log` exists, the user runs `oma install` in the project.

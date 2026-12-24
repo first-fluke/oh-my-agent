@@ -102,7 +102,7 @@ the installed CLI. Plugin hooks require Bash, including on Windows. Bootstrap
 has a 600-second timeout; failures report manual setup steps and retain the
 project log at `.agents/state/plugin-bootstrap.last-error.log`. A receipt is
 reused only after CLI-version, project-configuration, and hook checks pass.
-Restart the session after bootstrap reports completion.
+The plugin also brings one command per workflow, so `/oma:work` and the others are there from the first session (`/oma-frontend:work` in a domain plugin). They read the project's `.agents/workflows/`, which the bootstrap writes in the background. Restart the session after bootstrap reports completion to get the project's own `/work`.
 
 For the configuration and dependency choices during setup, use
 `oma install` directly. The full plugin's unattended bootstrap uses the `all`

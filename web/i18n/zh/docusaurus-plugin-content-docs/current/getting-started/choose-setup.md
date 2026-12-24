@@ -66,7 +66,7 @@ frontend 预设选择一部分技能。预设选择的是技能内容；安装�
 
 领域插件请选择 `oma-frontend@oh-my-agent`、`oma-security@oh-my-agent` 或 `oma-research@oh-my-agent`。完整的 `oma` 条目保留全部技能选择。领域条目会按匹配的预设进行引导。
 
-插件的会话开始钩子会在需要时准备 CLI，并对当前项目运行 `oma install --yes`。这条路径会进行运行时设置。它的成功回执属于该项目，插件的事件钩子使用已安装的 CLI。插件钩子需要 Bash，在 Windows 上同样需要。引导的超时是 600 秒；失败时会报告手动设置步骤，并把项目日志保留在 `.agents/state/plugin-bootstrap.last-error.log`。只有 CLI 版本、项目配置和钩子检查都通过后，才会复用回执。引导报告完成后，重启会话。
+插件的会话开始钩子会在需要时准备 CLI，并对当前项目运行 `oma install --yes`。这条路径会进行运行时设置。它的成功回执属于该项目，插件的事件钩子使用已安装的 CLI。插件钩子需要 Bash，在 Windows 上同样需要。引导的超时是 600 秒；失败时会报告手动设置步骤，并把项目日志保留在 `.agents/state/plugin-bootstrap.last-error.log`。只有 CLI 版本、项目配置和钩子检查都通过后，才会复用回执。插件还为每个工作流提供一个命令，因此从第一个会话起就可以使用 `/oma:work` 等命令（领域插件中为 `/oma-frontend:work`）。这些命令读取项目的 `.agents/workflows/`，该目录由引导程序在后台写入。引导报告完成后重启会话，即可获得项目自身的 `/work`。
 
 设置过程中的配置和依赖选择，请直接使用 `oma install`。完整插件的无人值守引导使用 `all` 技能预设；每个领域插件会传入它选定的预设。更小的预设会保留项目中已经安装的其他技能。
 

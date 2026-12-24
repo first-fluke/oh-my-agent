@@ -7,14 +7,17 @@ import {
 import { safeReadJson } from "../../utils/safe-json.js";
 import { renderVendorAgentFiles } from "../agent-composer.js";
 import { chainTimeoutSeconds } from "../hooks-composer.js";
-import { inspectWorkflowAvailability } from "../skills-installer/workflow-dependencies.js";
 import {
   copyIfPresent,
   listMarkdownFiles,
   writeJson,
   writePackageFile,
 } from "./files.js";
-import { AGENTS_DIR, descriptionOf, RULES_DIR } from "./native-manifest.js";
+import { AGENTS_DIR, RULES_DIR } from "./native-manifest.js";
+import {
+  buildWorkflowCommand,
+  writeWorkflowCommands,
+} from "./workflow-commands.js";
 
 /**
  * GitHub Copilot CLI's reverse-domain client-extension namespace. In an Agent
@@ -23,11 +26,6 @@ import { AGENTS_DIR, descriptionOf, RULES_DIR } from "./native-manifest.js";
  * `agents/`, `commands/`, `rules/`, `hooks/hooks.json`. Other clients ignore it.
  */
 export const COPILOT_EXTENSION_NAMESPACE = "com.github.copilot";
-
-/** Marker shared with the project-level `.github/prompts` wrappers. */
-const GENERATED_MARKER = "<!-- oma:generated -->";
-
-const WORKFLOWS_DIR = ".agents/workflows";
 
 /**
  * Plugin lifecycle scripts, copied from `scripts/` beside the hooks file. Both
@@ -133,9 +131,9 @@ export function buildCopilotHooksConfig(
  * the project's `.agents/` tree, which the SessionStart bootstrap installs.
  */
 export function buildCopilotCommand(name: string, description: string): string {
-  return serializeFrontmatter(
-    { description },
-    `${GENERATED_MARKER}\n\nRead and follow \`.agents/workflows/${name}.md\` step by step. If that file is missing, run \`oma install\` in the project first (the oma plugin's session-start hook does this automatically when the oma CLI is installed).\n`,
+  return buildWorkflowCommand(
+    { name, description, manual: false },
+    "If that file is missing, run `oma install` in the project first (the oma plugin's session-start hook does this automatically when the oma CLI is installed).",
   );
 }
 
@@ -188,21 +186,11 @@ export function emitCopilotExtension(repoRoot: string, packageRoot: string) {
       )
     : [];
 
-  const workflowsDir = join(repoRoot, WORKFLOWS_DIR);
-  const commands = listMarkdownFiles(workflowsDir)
-    .map((file) => file.slice(0, -".md".length))
-    .filter((name) => inspectWorkflowAvailability(repoRoot, name).available)
-    .map((name) => {
-      const { frontmatter } = parseFrontmatter(
-        readFileSync(join(workflowsDir, `${name}.md`), "utf-8"),
-      );
-      const description = descriptionOf(frontmatter) || `Workflow: ${name}`;
-      return write(
-        "commands",
-        `${name}.md`,
-        buildCopilotCommand(name, description),
-      );
-    });
+  const commands = writeWorkflowCommands(
+    repoRoot,
+    join(dir, "commands"),
+    ({ name, description }) => buildCopilotCommand(name, description),
+  ).map((name) => `${name}.md`);
 
   // Copilot's rule files are `NAME.instructions.md`.
   const rulesDir = join(repoRoot, RULES_DIR);
