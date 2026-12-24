@@ -37,19 +37,28 @@ SLI PromQL for availability and latency is in §4.
 
 ## 4. SLO Math
 
+The queries here read the histogram that OTel HTTP instrumentation emits, `http.server.request.duration`. In
+Prometheus it is `http_server_request_duration_seconds_{count,sum,bucket}`, and `service.name` is the label `job`
+(`<service.namespace>/<service.name>` when a namespace is set). A service with a Prometheus client library has its
+own names; read them from its `/metrics` before you write a rule.
+
 Availability SLI (28-day rolling window):
 
 ```promql
-sum(rate(http_requests_total{status=~"2..|3.."}[28d]))
-  / sum(rate(http_requests_total[28d]))
+sum(rate(http_server_request_duration_seconds_count{http_response_status_code=~"2..|3.."}[28d]))
+  / sum(rate(http_server_request_duration_seconds_count[28d]))
 ```
 
-Latency SLI (fraction of requests under 300ms):
+Latency SLI (fraction of requests under 250ms; `le` must be an existing bucket, and the HTTP instrumentation has 0.25 and 0.5):
 
 ```promql
-sum(rate(http_request_duration_seconds_bucket{le="0.3"}[28d]))
-  / sum(rate(http_request_duration_seconds_count[28d]))
+sum(rate(http_server_request_duration_seconds_bucket{le="0.25"}[28d]))
+  / sum(rate(http_server_request_duration_seconds_count[28d]))
 ```
+
+The store must hold more than 28 days. Prometheus keeps 15 by default: set `--storage.tsdb.retention.time=30d`, or
+query the long-term store (Mimir, Thanos). With a shorter history the result covers only the days that are left, and
+nothing warns about it.
 
 ---
 
@@ -80,12 +89,12 @@ spec:
           metricSource:
             type: Prometheus
             spec:
-              query: sum(increase(http_requests_total{service="checkout",status=~"2..|3.."}[28d]))
+              query: sum(increase(http_server_request_duration_seconds_count{job="checkout",http_response_status_code=~"2..|3.."}[28d]))
         total:
           metricSource:
             type: Prometheus
             spec:
-              query: sum(increase(http_requests_total{service="checkout"}[28d]))
+              query: sum(increase(http_server_request_duration_seconds_count{job="checkout"}[28d]))
 ```
 
 The v1 structure follows <https://openslo.com/specification/>.
@@ -125,7 +134,11 @@ Source: <https://sre.google/workbook/alerting-on-slos/>
 | Tier | Budget consumed | Long window | Short window | Multiplier | Action |
 |------|----------------|------------|-------------|-----------|--------|
 | Fast burn | About 2.14% of 28d in 1h | 1h | 5m | 14.4× | Page immediately |
-| Slow burn | About 5.36% of 28d in 6h | 6h | 30m | 6× | Create ticket |
+| Medium burn | About 5.36% of 28d in 6h | 6h | 30m | 6× | Page |
+| Slow burn | About 10.7% of 28d in 3d | 3d | 6h | 1× | Create ticket |
+
+All three are needed. At 99.9%, a steady 0.5% of failed requests spends the budget in under six days and only the
+slow tier notices it.
 
 **Window arithmetic:** a 28-day window is 672h. The classic 30-day
 thresholds 14.4× and 6× consume about 2.14% in 1h and 5.36% in 6h
@@ -133,37 +146,26 @@ when used unchanged for 28d. For exactly 2% and 5%, use 13.44× and
 5.6× respectively. Full-budget exhaustion at constant burn is
 `window_hours / burn_rate`; remaining budget changes that horizon.
 
-### 7.3 Fast Burn PromQL
+### 7.3 PromQL
+
+Fast burn. The other tiers are the same expression with their windows and multiplier:
 
 ```promql
 (
-  (1 - sum(rate(http_requests_total{status=~"2..|3.."}[1h]))
-         / sum(rate(http_requests_total[1h])))
+  sum(rate(http_server_request_duration_seconds_count{http_response_status_code!~"2..|3.."}[1h]))
+    / sum(rate(http_server_request_duration_seconds_count[1h]))
   > (1 - 0.999) * 14.4
 )
 and
 (
-  (1 - sum(rate(http_requests_total{status=~"2..|3.."}[5m]))
-         / sum(rate(http_requests_total[5m])))
+  sum(rate(http_server_request_duration_seconds_count{http_response_status_code!~"2..|3.."}[5m]))
+    / sum(rate(http_server_request_duration_seconds_count[5m]))
   > (1 - 0.999) * 14.4
 )
 ```
 
-### 7.4 Slow Burn PromQL
-
-```promql
-(
-  (1 - sum(rate(http_requests_total{status=~"2..|3.."}[6h]))
-         / sum(rate(http_requests_total[6h])))
-  > (1 - 0.999) * 6
-)
-and
-(
-  (1 - sum(rate(http_requests_total{status=~"2..|3.."}[30m]))
-         / sum(rate(http_requests_total[30m])))
-  > (1 - 0.999) * 6
-)
-```
+Put the failures in the numerator. `1 - good / total` is empty, and the alert silent, when no request succeeds at
+all, for example after a release that fails every one.
 
 The short window gates the long window: long window detects sustained burns; short window
 suppresses false positives from transient spikes.
