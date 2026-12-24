@@ -1,0 +1,151 @@
+//! Which part of a union is a value?
+//!
+//! Behind `if (cart.kind === FULL)` and behind `cart = load()` the compiler leaves out each part that does not go
+//! with the other side. When it does not know a type there, it leaves out none, and when it does not know what a
+//! type extends, it can leave out one too many. It says neither.
+
+use super::{Look, is_single, plain};
+use crate::pinned::{Kind, Part};
+use crate::program::{Reply, Type};
+use crate::tree::Node;
+use crate::walk::compare::is_known;
+use crate::walk::guards::{ASSIGNING, asserting, root, way};
+use crate::walk::{Choice, Lack, Step};
+
+impl<'l> Look<'l, '_> {
+    /// Goes on at a value when something in front of it can say which part of a union it is.
+    pub fn pick(&mut self, value: Node<'l>) {
+        let is_picked = |way: String| {
+            let mut picking = self.file.guards().picking(&way, value.end() - 1);
+            picking.next().is_some()
+        };
+        if way(value).is_some_and(is_picked) {
+            self.go(Step::Picked, value);
+        }
+    }
+
+    pub fn picked(&mut self, value: Node<'l>) -> Reply<()> {
+        self.seen.is_typed = true;
+        let Some(way) = way(value) else {
+            return Ok(());
+        };
+        let whole = match self.symbol(plain(value))? {
+            Some(symbol) => self.checker.type_of(&symbol)?,
+            None => self.checker.type_at(self.file, value)?,
+        };
+        let parts = self.checker.with_members(whole.as_slice())?;
+        let (Some(whole), 2..) = (whole, parts.len()) else {
+            return Ok(());
+        };
+        let tests = self.file.guards().picking(&way, value.end() - 1);
+        let tests: Vec<_> = tests.collect();
+        let tests = self.same(tests.iter().collect(), self.variable(root(value))?.as_ref())?;
+        let union = Union { way, whole, parts };
+        // All of them are asked at once.
+        let looks = tests.into_iter().map(|by| self.picked_by(by, &union));
+        let looks: Vec<_> = looks.collect();
+        looks.into_iter().collect()
+    }
+
+    /// Goes on at what decides which parts go with a test, or with what is assigned.
+    fn picked_by(&mut self, by: Node<'l>, union: &Union) -> Reply<()> {
+        if let Some(call) = asserting(by) {
+            // `ok(cart.kind === FULL);`
+            self.go(Step::Test, call);
+        }
+        let (outer, left) = (by.parent(), by.child(Part::Left));
+        let is_whole = |side: Node| way(side).as_ref() == Some(&union.way);
+        let is_in =
+            |kinds: &[Kind]| kinds.contains(&outer.kind()) && outer.child(Part::Expression) == by;
+        let is_assigned = ASSIGNING.contains(&by.child(Part::OperatorToken).kind());
+        let sides = match by.kind() {
+            // `switch (cart.kind) { case FULL: … }`
+            _ if is_in(&[Kind::CASE_CLAUSE]) => {
+                vec![outer.parent().parent().child(Part::Expression), by]
+            }
+            // `for (cart of carts)`, `[cart] = carts`
+            _ if is_in(&[Kind::FOR_OF_STATEMENT, Kind::FOR_IN_STATEMENT])
+                || is_assigned && !is_whole(left) =>
+            {
+                self.seen.lacks.push(Lack::Unknown);
+                return Ok(());
+            }
+            // `if (cart.kind !== FULL) { fail(); }`: does it come back?
+            Kind::CALL_EXPRESSION => {
+                self.go(Step::Test, by);
+                return Ok(());
+            }
+            Kind::VARIABLE_DECLARATION => vec![by.child(Part::Initializer), by.child(Part::Name)],
+            Kind::BINARY_EXPRESSION => vec![by.child(Part::Right), left],
+            // `if (cart.error)`
+            _ => vec![by],
+        };
+        let sides: Vec<_> = sides.into_iter().map(plain).collect();
+        let member = |side: Node<'l>| {
+            // Also in `typeof cart.kind`.
+            let mut inner = [side, plain(side.child(Part::Expression))].into_iter();
+            inner.find(|side| is_whole(side.child(Part::Expression)))
+        };
+        if let Some(member) = sides.iter().copied().find_map(member) {
+            // `cart.id === other.id` says nothing about the cart when both parts have the same.
+            let name = member.child(Part::Name).text();
+            let found = self.checker.declared_in(Some(union.whole.clone()), &name)?;
+            // Two parts can also be the same type with something else in it.
+            let mut inner = Vec::new();
+            for part in &union.parts {
+                inner.extend(self.checker.arguments(part)?);
+            }
+            if is_single(&found) && inner.is_empty() {
+                return Ok(());
+            }
+        }
+        let types = sides.iter().map(|side| match is_whole(*side) {
+            true => Ok(Some(union.whole.clone())),
+            false => self.checker.type_at(self.file, *side),
+        });
+        let types: Vec<_> = types.collect();
+        let mut known = Vec::new();
+        for (side, type_) in sides.iter().zip(types) {
+            let type_ = type_?;
+            if !is_known(type_.as_ref()) {
+                self.choose(Choice::Here);
+            }
+            if !is_whole(*side) {
+                self.names(*side);
+            }
+            known.push(Vec::from_iter(type_));
+        }
+        self.based(&known.concat())?;
+        if let Ok(known) = <[_; 2]>::try_from(known) {
+            self.compare(vec![known], &sides);
+        }
+        Ok(())
+    }
+
+    /// Goes on at what these types extend.
+    fn based(&mut self, all: &[Type]) -> Reply<()> {
+        let all = self.checker.with_members(all)?;
+        let symbols = all.iter().map(|one| self.checker.symbol_of(one));
+        let symbols: Vec<_> = symbols.collect();
+        for symbol in symbols {
+            for one in symbol?.into_iter().flat_map(|symbol| symbol.declarations) {
+                let has_bases = [
+                    Kind::CLASS_DECLARATION,
+                    Kind::CLASS_EXPRESSION,
+                    Kind::INTERFACE_DECLARATION,
+                ];
+                if has_bases.contains(&one.kind()) && !self.checker.is_library(one.file()) {
+                    self.seen.next.push(Step::Based(one));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A value with a type that is a union.
+struct Union {
+    way: String,
+    whole: Type,
+    parts: Vec<Type>,
+}

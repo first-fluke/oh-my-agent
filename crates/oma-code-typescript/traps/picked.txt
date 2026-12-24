@@ -1,0 +1,304 @@
+=== .gitignore
+node_modules
+=== package.json
+{ "name": "picked", "private": true, "dependencies": { "kit": "1" } }
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "lib": ["es2022"], "types": [] }, "include": ["src"] }
+=== node_modules/kit/package.json
+{ "name": "kit", "types": "./index.d.ts" }
+=== node_modules/kit/index.d.ts
+export interface Screw { screw: string; }
+export interface Ring { ring: string; }
+export interface Deep { deep: number; }
+export declare const NEAR: "near";
+export declare const FAR: "far";
+=== src/kinds.ts
+export type LeftKind = "left";
+export type RightKind = "right";
+=== src/names.ts
+export const LEFT = "left";
+export const NAMES = { left: "left", right: "right" } as const;
+=== src/shapes.ts
+import type { LeftKind, RightKind } from "./kinds";
+export interface Left { kind: LeftKind; total: number; } // is:Left/total
+export interface Right { kind: RightKind; total: number; } // is:Right/total
+export type Shape = Left | Right;
+=== src/make.ts
+import type { Left, Right } from "./shapes";
+export declare function makeLeft(): Left;
+export const makeRight = (): Right => ({ kind: "right", total: 1 }); // use:Right/total
+export declare const left: Left;
+export declare const right: Right;
+export declare const lefts: Left[];
+export declare const rights: Right[];
+export function makeSome() { return makeLeft(); }
+export async function loadRight() { return right; }
+=== src/first.ts
+import { loadRight, makeLeft, makeRight, makeSome, right } from "./make";
+import type { Shape } from "./shapes";
+const first: Shape = makeLeft();
+export const one = first.total; // use:Left/total
+const second: Shape = makeRight();
+export const two = second.total; // use:Right/total
+const third: Shape = makeSome();
+export const three = third.total; // use:Left/total
+const fourth: Shape = right;
+export const four = fourth.total; // use:Right/total
+export async function five() { const shape: Shape = await loadRight(); return shape.total; } // use:Right/total
+=== src/assigned.ts
+import { makeLeft, makeRight } from "./make";
+import type { Shape } from "./shapes";
+let first: Shape = makeRight();
+export const one = first.total; // use:Right/total
+first = makeLeft();
+export const two = first.total; // use:Left/total
+export function three(shape: Shape) { shape = makeLeft(); return shape.total; } // use:Left/total
+export function four(shape?: Shape) { shape ??= makeRight(); return shape.total; } // use:Left/total use:Right/total
+export function five(shape: Shape) { return (shape = makeRight()).total; } // use:Right/total
+export function six(shape: Shape, ok: boolean) { if (ok) { shape = makeLeft(); } return shape.total; } // use:Left/total use:Right/total
+=== src/patterns.ts
+import { left, lefts, right, rights } from "./make";
+import type { Shape } from "./shapes";
+const first: Shape = left;
+const { total: one } = first; // use:Left/total
+export const two = one;
+export function three(shape: Shape) { [shape] = rights; return shape.total; } // use:Right/total
+export function four(shape: Shape) {
+  ({ shape } = { shape: left });
+  return shape.total; // use:Left/total
+}
+export function five(shape: Shape) { for (shape of lefts) { return shape.total; } return 0; } // use:Left/total
+const { shape }: { shape: Shape } = { shape: right };
+export const six = shape.total; // use:Right/total
+const [seventh]: [Shape] = [left];
+export const seven = seventh.total; // use:Left/total
+export function eight(sum: number) { const shape: Shape = right; ({ total: sum } = shape); return sum; } // use:Right/total
+export function nine(shape: Shape) { ({ kept: shape } = { kept: right }); return shape.total; } // use:Right/total
+=== src/held.ts
+import { left, makeLeft, makeRight, right } from "./make";
+import type { Shape } from "./shapes";
+interface Held { shape: Shape; }
+declare const held: Held;
+held.shape = makeRight();
+export const one = held.shape.total; // use:Right/total
+class Box {
+  shape: Shape = makeLeft();
+  constructor() { this.shape = right; this.shape.total; } // use:Right/total
+  show() { return this.shape.total; } // use:Left/total use:Right/total
+  hide() { this.shape = left; const { total: one } = this.shape; return one; } // use:Left/total
+}
+export const two = new Box().shape.total; // use:Left/total use:Right/total
+declare const list: Shape[];
+list[0] = left;
+export const three = list[0].total; // use:Left/total
+=== src/same.ts
+import { left, right } from "./make";
+import type { Shape } from "./shapes";
+export function one(shape: Shape) { if (shape === right) { return shape.total; } return 0; } // use:Right/total
+export function two(shape: Shape) { return shape === left ? shape.total : 0; } // use:Left/total
+export function three(shape: Shape) { if (shape !== right) { return 0; } return shape.total; } // use:Right/total
+export function four(shape: Shape) { switch (shape) { case left: return shape.total; default: return 0; } } // use:Left/total
+export function five(shape: Shape, second: Shape) { return shape === second ? shape.total : 0; } // use:Left/total use:Right/total
+export function six(shape: Shape) { return right == shape && shape.total; } // use:Right/total
+=== src/tested.ts
+import { LEFT, NAMES } from "./names";
+import type { Shape } from "./shapes";
+export function one(shape: Shape) { return shape.kind === LEFT ? shape.total : 0; } // use:Left/total
+export function two(shape: Shape) { if (shape.kind !== NAMES.right) { return 0; } return shape.total; } // use:Right/total
+export function three(shape: Shape) { switch (shape.kind) { case LEFT: return shape.total; default: return 0; } } // use:Left/total
+export function four(shape: Shape) { switch (shape.kind) { case LEFT: return 0; default: return shape.total; } } // use:Right/total
+export function five(shapes: Shape[]) { return shapes.map((shape) => (shape.kind === LEFT ? shape.total : 0)); } // use:Left/total
+export function six({ shape }: { shape: Shape }) { return shape.kind !== LEFT && shape.total; } // use:Right/total
+=== src/texts.ts
+import type { Shape } from "./shapes";
+export function one(shape: Shape) { switch (shape.kind) { case "left": return shape.total; default: return 0; } } // use:Left/total
+export function two(shape: Shape) { switch (shape.kind) { case "left": return 0; default: return shape.total; } } // use:Right/total
+export function three(shape: Shape) { return shape.kind === "left" ? shape.total : 0; } // use:Left/total
+=== src/fail.ts
+export function fail(): never { throw new Error("fail"); }
+=== src/later.ts
+import { fail } from "./fail";
+import type { Shape } from "./shapes";
+export function one(shape: Shape) { if (shape.kind !== "left") { fail(); } return shape.total; } // use:Left/total
+=== src/on.ts
+import { LEFT } from "./names";
+import type { Shape } from "./shapes";
+export function one(shape: Shape) { const held = shape.kind === LEFT ? shape : null; return held?.total; } // use:Left/total
+export function two(shape: Shape, ok: boolean) { const held = ok ? shape : null; return held?.total; } // use:Left/total use:Right/total
+export function three(shape: Shape) { if (shape.kind === LEFT) { return null; } return shape; }
+export const four = (shape: Shape) => three(shape)?.total; // use:Right/total
+export function five(shape: Shape) { if (shape.kind !== LEFT) { return []; } return [shape].map((one) => one.total); } // use:Left/total
+export function six(shape?: Shape) { const held = shape ?? null; return held?.total; } // use:Left/total use:Right/total
+export function seven(shape?: Shape) { return [shape, undefined][0]?.total; } // use:Left/total use:Right/total
+export function eight(shape: Shape, ok: boolean) { const give = () => { if (ok) { return shape; } return; }; return give()?.total; } // use:Left/total use:Right/total
+=== src/inner.ts
+import type { LeftKind, RightKind } from "./kinds";
+export interface InLeft { kind: LeftKind; inner: Outer; }
+export interface InRight { kind: RightKind; inner: Inner; }
+export interface Outer { width: number; } // is:Outer/width
+export interface Inner { width: number; } // is:Inner/width
+export type In = InLeft | InRight;
+export declare function makeIn(): InLeft;
+export declare const inRight: InRight;
+=== src/inner-uses.ts
+import { type In, inRight, makeIn } from "./inner";
+const first: In = makeIn();
+export const one = first.inner.width; // use:Outer/width
+const { inner } = first;
+export const two = inner.width; // use:Outer/width
+const held = first.inner;
+export const three = held.width; // use:Outer/width
+export function four(shape: In) { if (shape === inRight) { const { inner } = shape; return inner.width; } return 0; } // use:Inner/width
+export function five(shape: In) { shape = inRight; return [shape.inner].map((one) => one.width); } // use:Inner/width
+=== src/base.ts
+export interface Base { deep: number; }
+=== src/sizes.ts
+export interface High { deep: number; height: number; } // is:High/height
+export interface Low { height: number; } // is:Low/height
+export type Size = High | Low;
+=== src/made.ts
+import type { Base } from "./base";
+export interface Made extends Base { height: number; }
+export declare function make(): Made;
+=== src/made-uses.ts
+import { make } from "./made";
+import type { Size } from "./sizes";
+const first: Size = make();
+export const one = first.height; // use:High/height use:Low/height
+export function two(size: Size) { size = make(); return size.height; } // use:High/height use:Low/height
+export function three(size: Size) { return size === make() ? size.height : 0; } // use:High/height use:Low/height
+=== src/everywhere.d.ts
+interface Everywhere { deep: number; }
+=== src/made-elsewhere.ts
+import type { Deep } from "kit";
+export interface Ambient extends Everywhere { height: number; }
+export declare function ambient(): Ambient;
+export interface Packed extends Deep { height: number; }
+export declare function packed(): Packed;
+=== src/made-elsewhere-uses.ts
+import { ambient, packed } from "./made-elsewhere";
+import type { Size } from "./sizes";
+const first: Size = ambient();
+export const one = first.height; // use:High/height use:Low/height
+const second: Size = packed();
+export const two = second.height; // use:High/height use:Low/height
+=== src/far.ts
+import type { FAR, NEAR } from "kit";
+export interface Far { place: typeof FAR; way: number; } // is:Far/way
+export interface Near { place: typeof NEAR; way: number; } // is:Near/way
+=== src/far-uses.ts
+import { NEAR } from "kit";
+import type { Far, Near } from "./far";
+export function one(at: Far | Near) { return at.place === NEAR ? at.way : 0; } // use:Near/way
+export function two(at: Far | Near) { switch (at.place) { case NEAR: return 0; default: return at.way; } } // use:Far/way
+export function three(at: Far | Near, far: Far) { return at === far ? at.way : 0; } // use:Far/way
+=== src/kit.ts
+import type { Ring, Screw } from "kit";
+export interface Big { held: Screw; price: number; } // is:Big/price
+export interface Small { held: Ring; price: number; } // is:Small/price
+export declare const big: Big;
+export declare function small(): Small;
+=== src/kit-uses.ts
+import { type Big, big, type Small, small } from "./kit";
+const first: Big | Small = big;
+export const one = first.price; // use:Big/price
+let second: Big | Small = small();
+export const two = second.price; // use:Small/price
+second = big;
+export const three = second.price; // use:Big/price
+=== src/apart.ts
+import type { In, InLeft, InRight } from "./inner";
+import { LEFT } from "./names";
+export function one(shape: In) { const { kind, inner } = shape; return kind === LEFT ? inner.width : 0; } // use:Outer/width
+export const two = ({ kind, inner }: In) => (kind !== LEFT ? inner.width : 0); // use:Inner/width
+export function three(shape: In) { const { kind } = shape; return kind === LEFT ? shape.inner.width : 0; } // use:Outer/width
+export function four(shape: In) { const kind = shape.kind; if (kind === LEFT) { return 0; } return shape.inner.width; } // use:Inner/width
+export function five(shape: In) { const isLeft = shape.kind === LEFT; return isLeft ? shape.inner.width : 0; } // use:Outer/width
+type Pair = [InLeft["kind"], InLeft["inner"]] | [InRight["kind"], InRight["inner"]];
+export function six(pair: Pair) { const [kind, inner] = pair; return kind === LEFT ? inner.width : 0; } // use:Outer/width
+export const seven: (...pair: Pair) => number = (kind, inner) => (kind === LEFT ? 0 : inner.width); // use:Inner/width
+export function eight({ kind: name, inner: held }: In) { switch (name) { case LEFT: return held.width; default: return 0; } } // use:Outer/width
+export function nine(shape: In) { const { inner, ...rest } = shape; return rest.kind === LEFT ? inner.width : 0; } // use:Outer/width use:Inner/width
+export function ten(shape: In) { const { kind, inner } = shape; const isLeft = kind === LEFT; return isLeft ? inner.width : 0; } // use:Outer/width
+export const eleven = ({ held: { kind, inner } }: { held: In }) => (kind === LEFT ? inner.width : 0); // use:Outer/width
+export function twelve(shapes: In[]) { for (const { kind, inner } of shapes) { if (kind !== LEFT) { return inner.width; } } return 0; } // use:Inner/width
+export function thirteen(shape: In) { const { kind, inner } = shape; if (kind !== LEFT) { return 0; } const { width: one } = inner; return one; } // use:Outer/width
+=== src/results.ts
+import type { Deep } from "kit";
+import type { Broken } from "./broken";
+import type { Inner, Outer } from "./inner";
+export interface Failed { error: Broken; value: Outcome; } // is:Failed/value
+export interface Passed { error: null; value: Outcome; } // is:Passed/value
+export interface Outcome { text: string; }
+export type Result = Failed | Passed;
+export type Answer = { error: Broken; inner: Outer } | { error: null; inner: Inner };
+export interface Thick extends Deep { size: number; } // is:Thick/size
+export interface Thin { size: number; } // is:Thin/size
+=== src/broken.ts
+export class Broken extends Error { code = 1; }
+=== src/checks.ts
+import type { Broken } from "./broken";
+import type { LeftKind } from "./kinds";
+export declare function isBroken(error: unknown): error is Broken;
+export declare function isLeft(kind: unknown): kind is LeftKind;
+export declare function assert(ok: unknown): asserts ok;
+export declare function assertLeft(kind: unknown): asserts kind is LeftKind;
+=== src/checks-uses.ts
+import { assert, assertLeft, isLeft } from "./checks";
+import type { In } from "./inner";
+import { LEFT } from "./names";
+import type { Shape } from "./shapes";
+// As a condition a function says nothing about the whole.
+export const one = (shape: Shape) => (isLeft(shape.kind) ? shape.total : 0); // use:Left/total use:Right/total
+export function two(shape: Shape) { if (!isLeft(shape.kind)) { return shape.total; } return 0; } // use:Left/total use:Right/total
+export function three(shape: Shape) { assert(shape.kind === LEFT); return shape.total; } // use:Left/total
+export function four(shape: Shape) { assertLeft(shape.kind); return shape.total; } // use:Left/total
+export const five = ({ kind, inner }: In) => (isLeft(kind) ? inner.width : 0); // use:Outer/width use:Inner/width
+export function six(shape: Shape) { const isIt = isLeft(shape.kind); return isIt ? 0 : shape.total; } // use:Left/total use:Right/total
+export function seven(shape: Shape) { assert(shape.kind !== LEFT && shape.total); return shape.total; } // use:Right/total
+export function eight({ kind, inner }: In) { assertLeft(kind); return inner.width; } // use:Outer/width
+export const nine = (shape?: Shape) => (isLeft(shape?.kind) ? shape.total : 0); // use:Left/total
+=== src/items.ts
+export type Items = string[];
+export type Nothing = null;
+=== src/lists.ts
+import type { Items, Nothing } from "./items";
+export interface Filled { items: Items; size: number; } // is:Filled/size
+export interface Empty { items: Nothing; size: number; } // is:Empty/size
+export const one = (it: Filled | Empty) => (Array.isArray(it.items) ? it.size : 0); // use:Filled/size use:Empty/size
+export const two = (it: Filled | Empty) => (it.items instanceof Array ? 0 : it.size); // use:Filled/size use:Empty/size
+export const three = (it: Filled | Empty) => it.items ?? it.size; // use:Empty/size
+export const four = (it: Filled | Empty) => it.items?.indexOf(String(it.size)); // use:Filled/size
+export const five = (it: Filled | Empty) => it.items?.[it.size]; // use:Filled/size
+export const six = (it: Filled | Empty) => (it["items"] ? 0 : it.size); // use:Empty/size
+export const seven = ({ items, ...rest }: Filled | Empty) => (items ? rest.size : 0); // use:Filled/size use:Empty/size
+=== src/results-uses.ts
+import { Broken } from "./broken";
+import { isBroken } from "./checks";
+import type { Answer, Result, Thick, Thin } from "./results";
+export const one = (result: Result) => (isBroken(result.error) ? result.value : null); // use:Failed/value use:Passed/value
+export const two = (result: Result) => (result.error instanceof Broken ? null : result.value); // use:Failed/value use:Passed/value
+export const three = (result: Result) => (result.error ? result.value : null); // use:Failed/value
+export const four = (result: Result) => { if (result.error === null) { return result.value; } return null; }; // use:Passed/value
+export const five = (it: Thick | Thin) => ("deep" in it ? it.size : 0); // use:Thick/size
+export const six = (it: Thick | Thin) => { if ("deep" in it) { return 0; } return it.size; }; // use:Thin/size
+export function seven(answer: Answer) { const { error, inner } = answer; return error ? inner.width : 0; } // use:Outer/width
+export function eight(answer: Answer) { const { error, inner } = answer; return isBroken(error) ? 0 : inner.width; } // use:Outer/width use:Inner/width
+export function nine({ error, inner }: Answer) { return error instanceof Broken ? inner.width : 0; } // use:Outer/width use:Inner/width
+export function ten(answer: Answer) { const error = answer.error; if (!error) { return answer.inner.width; } return 0; } // use:Inner/width
+=== src/fields.ts
+import { LEFT } from "./names";
+import { makeLeft, right } from "./make";
+import type { Shape } from "./shapes";
+interface Holder { held: { shape: Shape }; next: Shape; }
+export class Field {
+  constructor(private shape: Shape, private holder: Holder) {}
+  one() { return this.shape.kind === LEFT ? this.shape.total : 0; } // use:Left/total
+  two() { if (this.holder.held.shape.kind !== LEFT) { return this.holder.held.shape.total; } return 0; } // use:Right/total
+  three() { while (this.shape.kind === LEFT) { this.shape = this.holder.next; } return this.shape.total; } // use:Right/total
+  four() { const { shape } = this.holder.held; if (shape.kind === LEFT) { return shape.total; } return 0; } // use:Left/total
+}
+export function five(shape: Shape, ok: boolean) { while (ok) { if (shape === right) { return shape.total; } shape = makeLeft(); } return 0; } // use:Right/total
+export function six(shape: Shape, ok: boolean) { shape = right; do { shape.total; shape = makeLeft(); } while (ok); } // use:Left/total use:Right/total
+export function seven(one: Shape, two: Shape) { return one.kind === LEFT && one.kind === two.kind ? two.total : 0; } // use:Left/total
+export function eight(shape: Shape | undefined) { return shape?.kind === LEFT ? shape.total : 0; } // use:Left/total

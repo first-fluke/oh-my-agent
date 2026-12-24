@@ -224,9 +224,6 @@ enum Outcome {
     Wrong,
     /// It is certain, but other files add something to it.
     Part,
-    /// It is certain, but it names a part of a union too many. A test like `cart.kind === Kinds.full` or an
-    /// assignment picks one, and what decides that is not always on the way.
-    Wide,
     /// Nothing is found, although nothing seems to be missing.
     Nothing,
     /// Nothing is found, and a file or a package is missing.
@@ -253,14 +250,9 @@ fn outcome(found: &Meaning, behind: &Behind, truth: &[Meaning]) -> Outcome {
         true if found.is_small => Outcome::Later,
         true if is_found => {
             let is_same = |truth: &Meaning| truth.declarations == found.declarations;
-            let is_wide = |truth: &Meaning| {
-                !truth.declarations.is_empty()
-                    && found.declarations.is_superset(&truth.declarations)
-            };
             match truth.iter().any(is_same) {
                 true => Outcome::Right,
                 false if truth.iter().any(|one| !one.is_mixed && has_all(one)) => Outcome::Part,
-                false if found.is_mixed && truth.iter().any(is_wide) => Outcome::Wide,
                 false => Outcome::Wrong,
             }
         }
@@ -342,7 +334,7 @@ fn check(text: &str, library: Level) {
     let asked = truth(folder.context(), &files, |names| names);
     let all = outcomes(|| folder.context(), &asked, library);
     let (counts, bad) = say(&all, |level, outcome, name| match (level, outcome) {
-        (_, Outcome::Wrong | Outcome::Wide) => true,
+        (_, Outcome::Wrong) => true,
         // With only the small library much is missing.
         (Level::Files, _) => false,
         (_, Outcome::Nothing | Outcome::Missing) => {
@@ -501,6 +493,12 @@ fn tags() {
 fn compared_types() {
     check(include_str!("../../traps/compared.txt"), Level::Library);
     check(include_str!("../../traps/joined.txt"), Level::Library);
+}
+
+/// The traps for values that are one part of a union.
+#[test]
+fn picked_parts() {
+    check(include_str!("../../traps/picked.txt"), Level::Library);
 }
 
 /// The traps for types that somebody expects of an object.

@@ -22,7 +22,7 @@ const WORDS: &str = " abstract accessor any as async asserts await boolean break
     switch symbol throw true try type typeof undefined unique unknown using var void while with yield ";
 
 /// Lines for which only the engine has an answer, or a better one.
-const BETTER: [&str; 10] = [
+const BETTER: [&str; 11] = [
     // A name in a type.
     r#"const picked: Cart["price" | "total"] = 1;"#,
     r#"type Either = Entity["parcel" | "made"] | Entity["parcel"]["weight"];"#,
@@ -31,6 +31,7 @@ const BETTER: [&str; 10] = [
     "({ title } = holding.badge);",
     "({ badge: { title } } = holding);",
     r#"({ title = "x" } = holding.badge);"#,
+    "({ shape } = { shape: left });",
     r#"for ({ title } of [] as Row["cell"][]) title.length;"#,
     // A config that extends another one by the name of a package.
     r#"import { washer } from "~based/a";"#,
@@ -74,8 +75,9 @@ pub fn answers(context: &Context, places: &[Place]) -> Vec<Said> {
     answers.collect()
 }
 
-/// Asks the engine and the language server, both at once.
-pub fn cases(folder: &Folder, root: &Root, places: Vec<Place>) -> Vec<Case> {
+/// Asks the engine and the language server, both at once. When the engine gets each place `alone`, no other one
+/// has loaded what it needs.
+pub fn cases(folder: &Folder, root: &Root, places: Vec<Place>, alone: bool) -> Vec<Case> {
     let [mine, theirs] = [(); 2].map(|()| folder.context_in(root.clone()));
     mine.set_limits(NO_LIMITS);
     theirs.set_limits(NO_LIMITS);
@@ -86,7 +88,9 @@ pub fn cases(folder: &Folder, root: &Root, places: Vec<Place>) -> Vec<Case> {
             files.into_iter().for_each(|file| editor.open(file));
             editor.definition(&places)
         });
-        (answers(&mine, &places), truth.join().unwrap())
+        let questions = places.chunks(if alone { 1 } else { places.len().max(1) });
+        let answers = questions.flat_map(|places| answers(&mine, places));
+        (answers.collect::<Vec<_>>(), truth.join().unwrap())
     });
     let all = places.into_iter().zip(answers).zip(truth);
     let cases = all.map(|((place, (found, open)), theirs)| {

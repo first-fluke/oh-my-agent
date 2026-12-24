@@ -102,6 +102,7 @@ const KINDS = [
   "NamedTupleMember",
   "ImportType",
   "ObjectBindingPattern",
+  "ArrayBindingPattern",
   "BindingElement",
   "ArrayLiteralExpression",
   "ObjectLiteralExpression",
@@ -206,6 +207,7 @@ const PARTS = [
   "typeArguments",
   "condition",
   "dotDotDotToken",
+  "questionDotToken",
   "label",
   "asteriskToken",
 ];
