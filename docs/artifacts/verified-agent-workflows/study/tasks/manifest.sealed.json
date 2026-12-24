@@ -1,0 +1,136 @@
+{
+  "tasks": [
+    {
+      "fix": "17517100c95af0ffb8ad304c1cca77258c35c29b",
+      "heldout_tests": [
+        "tests/test_tags.py"
+      ],
+      "kind": "S1",
+      "slot": "RA"
+    },
+    {
+      "fix": "cf2cdf099375f7e208168cd2d8880699aeef0583",
+      "heldout_tests": [
+        "tests/test_tags.py"
+      ],
+      "kind": "S5",
+      "slot": "RA"
+    },
+    {
+      "fix": "f91ea7931fa551eb498ca2cdf5644dbbf20bcbc6",
+      "heldout_tests": [
+        "tests/test_markers.py",
+        "tests/test_requirements.py"
+      ],
+      "kind": "S9",
+      "slot": "RA"
+    },
+    {
+      "fix": "0efe21aa398df645c259ee31e54a8a4400b1fc6b",
+      "heldout_tests": [
+        "tests/test_markers.py",
+        "tests/test_requirements.py"
+      ],
+      "kind": "C2",
+      "slot": "RA"
+    },
+    {
+      "fix": "318888db38ac12e5aaf3144546a11b8ebe60555d",
+      "heldout_tests": [
+        "tests/test_time.py"
+      ],
+      "kind": "S3",
+      "slot": "RB"
+    },
+    {
+      "fix": "392aef707c0e74341ab4a51420984e9ea6b566c5",
+      "heldout_tests": [
+        "tests/test_time.py"
+      ],
+      "kind": "S7",
+      "slot": "RB"
+    },
+    {
+      "fix": "ca892b368a535a79cc5e2181d052245b94fd6652",
+      "heldout_tests": [
+        "tests/test_number.py"
+      ],
+      "kind": "S12",
+      "slot": "RB"
+    },
+    {
+      "fix": "984526c02448110a8392dde3f5e26096dfd7c729",
+      "heldout_tests": [
+        "tests/test_number.py"
+      ],
+      "kind": "C1",
+      "slot": "RB"
+    },
+    {
+      "fix": "5f3ca133e040210b6ea80c350a1d61d9da02e722",
+      "heldout_tests": [
+        "test/ranges/subset.js"
+      ],
+      "kind": "S2",
+      "slot": "RC"
+    },
+    {
+      "fix": "3905343045dc293c3694d5e46170b1bb1fb5cf58",
+      "heldout_tests": [
+        "test/bin/semver.js"
+      ],
+      "kind": "S6",
+      "slot": "RC"
+    },
+    {
+      "fix": "a29faa5f3309a01c8e5aeb965fb5c02c4c4e80e2",
+      "heldout_tests": [
+        "test/bin/semver.js"
+      ],
+      "kind": "S10",
+      "slot": "RC"
+    },
+    {
+      "fix": "c99f336fa3bdff465652f9041eab2127d2f52eb2",
+      "heldout_tests": [
+        "test/classes/semver.js",
+        "test/fixtures/valid-versions.js",
+        "test/functions/coerce.js"
+      ],
+      "kind": "C3",
+      "slot": "RC"
+    },
+    {
+      "fix": "8f5ecc02e186bfea06cf50f35d0539c339e1a26e",
+      "heldout_tests": [
+        "test/issue-related.js"
+      ],
+      "kind": "S4",
+      "slot": "RD"
+    },
+    {
+      "fix": "15c324a9dae5d5b1e7281a6708d16371a0b14098",
+      "heldout_tests": [
+        "test/posix-classes.js"
+      ],
+      "kind": "S8",
+      "slot": "RD"
+    },
+    {
+      "fix": "75c313a9a5de0883afbbd9fa74ae03ef2919bd3e",
+      "heldout_tests": [
+        "test/globstars.js"
+      ],
+      "kind": "S11",
+      "slot": "RD"
+    },
+    {
+      "fix": "73de57b15b1f3880d5aaeea9327fecadd92a84a4",
+      "heldout_tests": [
+        "test/brackets.js"
+      ],
+      "kind": "C4",
+      "slot": "RD"
+    }
+  ]
+}
