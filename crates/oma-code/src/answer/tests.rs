@@ -1,0 +1,594 @@
+//! A toy language stands in for the engines. `def Cart/total` declares a method, `var x` a local name, and
+//! every other place with the name uses it. The compiler complains about lines with `wrong` and `careful`.
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use oma_code_core::testing::Project;
+use oma_code_core::{EngineStatus, UseKind};
+use serde_json::{Value, json};
+
+use super::*;
+
+struct Toy;
+struct Engines(Language);
+
+const ENGINES: [Engines; 3] = [
+    Engines(Language::TypeScript),
+    Engines(Language::Python),
+    Engines(Language::Dart),
+];
+
+impl Experts for Toy {
+    fn engine(&self, language: Language) -> &dyn Engine {
+        ENGINES.iter().find(|engine| engine.0 == language).unwrap()
+    }
+
+    fn outline(&self, context: &Context, path: &ProjectPath) -> Answer<Vec<Symbol>> {
+        let text = context.read(path)?;
+        let lines = text.as_str().lines().zip(1..);
+        let symbols = lines.filter_map(|(line, number)| {
+            let name = line.strip_prefix("def ")?;
+            let own = name.rsplit('/').next()?;
+            Some(Symbol {
+                name: name.to_owned(),
+                own_name: own.to_owned(),
+                kind: SymbolKind::Method,
+                place: Place {
+                    path: path.clone(),
+                    at: Position::from_zero(number - 1, (line.len() - own.len()) as u32),
+                },
+                // As if a decorator stood in the line above.
+                start_line: (number - 1).max(1),
+                end_line: number,
+                flags: [].into(),
+            })
+        });
+        Ok(Found::new(symbols.collect(), broken(&text, path)))
+    }
+
+    fn find(
+        &self,
+        context: &Context,
+        name: &str,
+        within: Option<&ProjectPath>,
+    ) -> Answer<Vec<Symbol>> {
+        let mut found = Found::new(vec![], vec![]);
+        for path in within.map_or_else(
+            || items(&context.files().unwrap()).clone(),
+            |path| vec![path.clone()],
+        ) {
+            let end = format!("/{name}");
+            let named = |symbol: &Symbol| symbol.name == name || symbol.name.ends_with(&end);
+            let here = self.outline(context, &path)?;
+            found = found.join(here.map(|mut symbols| {
+                symbols.retain(named);
+                symbols
+            }));
+        }
+        Ok(found)
+    }
+
+    fn body(
+        &self,
+        context: &Context,
+        path: &ProjectPath,
+        name: &str,
+        _: Option<u32>,
+    ) -> Answer<Vec<Body>> {
+        let found = self.find(context, name, Some(path))?;
+        Ok(found.map(|symbols| {
+            let text = |symbol: &Symbol| context.line(path, symbol.place.at).unwrap();
+            let body = |symbol: Symbol| Body {
+                text: text(&symbol),
+                symbol,
+            };
+            symbols.into_iter().map(body).collect()
+        }))
+    }
+}
+
+fn broken(text: &SourceText, path: &ProjectPath) -> Vec<Open> {
+    let at = text.as_str().find("???").map(|at| text.position(at));
+    at.map(|at| Open::at(path.clone(), at, Why::Syntax, "this is no code"))
+        .into_iter()
+        .collect()
+}
+
+impl Engine for Engines {
+    fn language(&self) -> Language {
+        self.0
+    }
+
+    fn status(&self, _: &Context) -> EngineStatus {
+        EngineStatus {
+            language: self.0,
+            engine: "toy".to_owned(),
+            version: None,
+            ready: true,
+            message: None,
+        }
+    }
+
+    fn limits(&self, operation: Operation) -> Limits {
+        match (self.0, operation) {
+            (Language::Dart, Operation::Diagnostics) => Limits {
+                memory_mb: 2500,
+                time: Duration::from_secs(180),
+            },
+            _ => Limits::default(),
+        }
+    }
+
+    fn references(&self, context: &Context, symbol: &Symbol) -> Answer<Vec<Use>> {
+        let word = Word::new(&symbol.own_name, self.0);
+        let files = context.files_with(self.0, &[&symbol.own_name])?;
+        files.and_then(|files| {
+            let mut uses = Vec::new();
+            for (path, _) in files {
+                let text = context.read(&path)?;
+                for at in word.places(text.as_str()) {
+                    let place = Place {
+                        path: path.clone(),
+                        at: text.position(at),
+                    };
+                    let line = text.line(place.at.line()).unwrap();
+                    if !line.starts_with("def ") && !line.starts_with("var ") {
+                        uses.push(Use {
+                            place,
+                            kind: UseKind::Use,
+                        });
+                    }
+                }
+            }
+            // An engine can find a place twice and in any order.
+            uses.extend(uses.clone());
+            uses.reverse();
+            Ok(Found::new(uses, vec![]))
+        })
+    }
+
+    fn definition(&self, context: &Context, places: &[Place]) -> Answer<Vec<Vec<Declaration>>> {
+        let (mut lists, mut open) = (Vec::new(), Vec::new());
+        for place in places {
+            let text = context.read(&place.path)?;
+            let name = &text.as_str()[name_at(&text, place.at).unwrap()];
+            assert_ne!(name, "panic", "somebody asked for it");
+            let mut list = Vec::new();
+            if name.starts_with("lib") {
+                let path = Location::Outside(PathBuf::from("/opt/lib/a.pyi"));
+                list.push(Declaration {
+                    path,
+                    at: Position::START,
+                });
+            }
+            if name.starts_with("unknown") {
+                let message = "the type of `x` is not known";
+                open.push(Open::at(
+                    place.path.clone(),
+                    place.at,
+                    Why::Untyped,
+                    message,
+                ));
+            }
+            let files = items(&context.files()?).clone().into_iter();
+            for path in files.filter(|path| Language::of(path) == Some(self.0)) {
+                let outline = Toy.outline(context, &path)?;
+                let named = items(&outline)
+                    .iter()
+                    .filter(|symbol| symbol.own_name == name);
+                list.extend(named.map(|symbol| Declaration {
+                    path: Location::Project(path.clone()),
+                    at: symbol.place.at,
+                }));
+            }
+            let local = text.as_str().find(&format!("var {name}\n"));
+            list.extend(local.map(|at| Declaration {
+                path: Location::Project(place.path.clone()),
+                at: text.position(at + "var ".len()),
+            }));
+            lists.push(list);
+        }
+        Ok(Found::new(lists, open))
+    }
+
+    fn diagnostics(&self, context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+        // A file called `slow.dart` gets less time than usual.
+        let slow = texts.iter().any(|text| text.path.as_str() == "slow.dart");
+        let usual = self.limits(Operation::Diagnostics);
+        assert_eq!(context.limits().time < usual.time, slow);
+        context.check()?;
+        let check = |asked: &TextToCheck| {
+            let text = match &asked.text {
+                Some(text) => SourceText::new(text.clone()),
+                None => SourceText::new(context.read(&asked.path)?.as_str()),
+            };
+            if text.as_str().starts_with("# excluded") {
+                return Ok(Checked::Excluded);
+            }
+            let found = text.as_str().lines().zip(1..).filter_map(|(line, number)| {
+                let severity = match line {
+                    line if line.contains("wrong") => Severity::Error,
+                    line if line.contains("careful") => Severity::Warning,
+                    _ => return None,
+                };
+                let at = Position::new(number, 1)?;
+                Some(Diagnostic {
+                    path: asked.path.clone(),
+                    span: oma_code_core::Span { from: at, to: at },
+                    severity,
+                    code: None,
+                    message: "bad".to_owned(),
+                })
+            });
+            Ok(Checked::Analysed(found.collect()))
+        };
+        let checked = texts.iter().map(check).collect::<Result<_, Refusal>>()?;
+        Ok(Found::new(checked, vec![]))
+    }
+}
+
+const ORDER: &str = "def Order\ndef Order/total\ndef Refund/total\ndef pay\n";
+const REPORT: &str = "var order\norder total\npay order\nlib_name\nunknown_name\npay lib_name\n";
+
+fn shop() -> Project {
+    Project::new(&[
+        ("shop/order.py", ORDER),
+        ("shop/report.py", REPORT),
+        ("notes.md", "total"),
+    ])
+}
+
+fn ask(project: &Project, question: Value) -> Value {
+    ask_in_time(project, question, None)
+}
+
+fn ask_in_time(project: &Project, question: Value, time: Option<Duration>) -> Value {
+    let question = serde_json::from_value(question).unwrap();
+    serde_json::to_value(answer(&question, project.context(), &Toy, time)).unwrap()
+}
+
+/// Every place in a list as text, for a complete answer.
+fn places(reply: &Value) -> Vec<String> {
+    let place = |item: &Value| {
+        let path = item["path"].as_str().unwrap();
+        format!("{path}:{}:{}", item["line"], item["column"])
+    };
+    assert_eq!(reply["status"], "complete", "{reply}");
+    reply["result"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(place)
+        .collect()
+}
+
+fn refused(reply: &Value) -> (&str, &str) {
+    assert_eq!(reply["status"], "refused", "{reply}");
+    (
+        reply["reason"].as_str().unwrap(),
+        reply["message"].as_str().unwrap(),
+    )
+}
+
+fn references(project: &Project, mut question: Value) -> Value {
+    question["operation"] = "references".into();
+    ask(project, question)
+}
+
+#[test]
+fn uses_of_a_symbol_by_its_name() {
+    let shop = shop();
+    let reply = references(
+        &shop,
+        json!({"path": "shop/order.py", "name": "Order/total"}),
+    );
+    assert_eq!(places(&reply), ["shop/report.py:2:7"]);
+    assert_eq!(reply["result"][0]["text"], "order total");
+
+    let both = references(&shop, json!({"path": "shop/order.py", "name": "total"}));
+    let message = "shop/order.py declares several `total`: Order/total, Refund/total";
+    assert_eq!(refused(&both), ("ambiguousSymbol", message));
+    assert_eq!(
+        both["places"][1],
+        json!({"path": "shop/order.py", "line": 3, "column": 12})
+    );
+    // The line of the declaration decides, also the one of its decorator.
+    for line in [1, 3] {
+        let one = references(
+            &shop,
+            json!({"path": "shop/order.py", "name": "total", "line": line}),
+        );
+        assert_eq!(places(&one).len(), 1, "{line}");
+    }
+
+    let none = references(&shop, json!({"path": "shop/order.py", "name": "tot"}));
+    assert_eq!(
+        refused(&none),
+        ("noSymbol", "shop/order.py does not declare `tot`")
+    );
+}
+
+#[test]
+fn uses_of_a_symbol_by_a_place() {
+    let shop = shop();
+    let at = |line, column| {
+        references(
+            &shop,
+            json!({"path": "shop/report.py", "line": line, "column": column}),
+        )
+    };
+    // Anywhere in the name.
+    assert_eq!(
+        places(&at(3, 2)),
+        ["shop/report.py:3:1", "shop/report.py:6:1"]
+    );
+    // A name inside of a function is in no outline.
+    assert_eq!(
+        places(&at(2, 1)),
+        ["shop/report.py:2:1", "shop/report.py:3:5"]
+    );
+    // The line alone does when the name stands in it.
+    let by_line = references(
+        &shop,
+        json!({"path": "shop/report.py", "line": 2, "name": "order"}),
+    );
+    assert_eq!(by_line, at(2, 1));
+
+    let own = references(
+        &shop,
+        json!({"path": "shop/order.py", "line": 2, "column": 11}),
+    );
+    assert_eq!(places(&own), ["shop/report.py:2:7"]);
+
+    let both = at(2, 7);
+    assert_eq!(refused(&both).0, "ambiguousSymbol");
+    assert_eq!(both["places"].as_array().unwrap().len(), 2);
+    assert_eq!(refused(&at(4, 1)).0, "unsupported");
+    let untyped = "nobody can tell which `unknown_name` this is: the type of `x` is not known";
+    assert_eq!(refused(&at(5, 1)), ("noSymbol", untyped));
+    let nothing = "no name stands at shop/report.py:3:4. That line is: pay order";
+    assert_eq!(refused(&at(3, 4)), ("noSymbol", nothing));
+    let behind = "no name stands at shop/report.py:9:1: shop/report.py has 7 lines";
+    assert_eq!(refused(&at(9, 1)), ("noSymbol", behind));
+}
+
+#[test]
+fn where_a_name_is_declared() {
+    let shop = shop();
+    let define = |mut question: Value| {
+        question["operation"] = "definition".into();
+        ask(&shop, question)
+    };
+    let by_name = define(json!({"path": "shop/report.py", "line": 2, "name": "total"}));
+    assert_eq!(
+        places(&by_name),
+        ["shop/order.py:2:11", "shop/order.py:3:12"]
+    );
+    assert_eq!(by_name["result"][0]["text"], "def Order/total");
+    let by_place = define(json!({"path": "shop/report.py", "line": 6, "column": 5}));
+    assert_eq!(places(&by_place), ["/opt/lib/a.pyi:1:1"]);
+    // Nobody can read that file here.
+    assert_eq!(by_place["result"][0].get("text"), None);
+
+    let unknown = define(json!({"path": "shop/report.py", "line": 5, "column": 1}));
+    assert_eq!(
+        (&unknown["status"], &unknown["partial"]),
+        (&json!("incomplete"), &json!([]))
+    );
+    let missing = define(json!({"path": "shop/report.py", "line": 3, "name": "total"}));
+    let message = "line 3 of shop/report.py has no `total`. That line is: pay order";
+    assert_eq!(refused(&missing), ("noSymbol", message));
+    let notes = define(json!({"path": "notes.md", "line": 1, "column": 1}));
+    assert!(refused(&notes).1.contains("`search`"));
+    let folder = define(json!({"path": "shop", "line": 1, "column": 1}));
+    assert_eq!(refused(&folder).0, "invalidQuestion");
+}
+
+#[test]
+fn several_places_keep_their_order() {
+    let shop = shop();
+    shop.write("web/a.ts", "def show\nshow");
+    let place = |path: &str, line, column| json!({"path": path, "line": line, "column": column});
+    let places = [
+        place("shop/report.py", 3, 5),
+        place("web/a.ts", 2, 1),
+        place("shop/report.py", 3, 4),
+        place("shop/report.py", 5, 1),
+        place("gone.py", 1, 1),
+        place("notes.md", 1, 1),
+        place("shop/order.py", 1, 5),
+    ];
+    let reply = ask(&shop, json!({"operation": "definitions", "places": places}));
+    let lists = reply["partial"].as_array().unwrap();
+    let list = |list: &Value| {
+        let list = list.as_array().unwrap().iter();
+        let texts: Vec<_> = list.map(|found| found["text"].as_str().unwrap()).collect();
+        texts.join("|")
+    };
+    let texts: Vec<_> = lists.iter().map(list).collect();
+    assert_eq!(
+        texts,
+        ["var order", "def show", "", "", "", "", "def Order"]
+    );
+    let mut open: Vec<_> = reply["open"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|open| {
+            format!(
+                "{}:{} {}",
+                open["path"].as_str().unwrap(),
+                open["line"],
+                open["why"].as_str().unwrap()
+            )
+        })
+        .collect();
+    open.sort();
+    let expected = [
+        "gone.py:1 unread",
+        "notes.md:1 undecided",
+        "shop/report.py:3 noName",
+        "shop/report.py:5 untyped",
+    ];
+    assert_eq!(open, expected);
+
+    let outside = ask(
+        &shop,
+        json!({"operation": "definitions", "places": [place("../a.py", 1, 1)]}),
+    );
+    assert_eq!(refused(&outside).0, "noSuchFile");
+}
+
+#[test]
+fn symbols_and_bodies() {
+    let shop = shop();
+    let names = |question: Value| {
+        let reply = ask(&shop, question);
+        assert_eq!(reply["status"], "complete");
+        let names = reply["result"].as_array().unwrap().iter();
+        names
+            .map(|symbol| symbol["name"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    let all = names(json!({"operation": "symbols", "path": "shop/order.py"}));
+    assert_eq!(all, ["Order", "Order/total", "Refund/total", "pay"]);
+    let named = names(json!({"operation": "symbols", "name": "total"}));
+    assert_eq!(named, ["Order/total", "Refund/total"]);
+    let body = ask(
+        &shop,
+        json!({"operation": "body", "path": "shop/order.py", "name": "pay"}),
+    );
+    assert_eq!(body["result"][0]["text"], "def pay");
+    for wrong in [
+        json!({"operation": "symbols"}),
+        json!({"operation": "symbols", "name": ""}),
+    ] {
+        assert_eq!(refused(&ask(&shop, wrong)).0, "invalidQuestion");
+    }
+    let none = ask(
+        &shop,
+        json!({"operation": "body", "path": "shop/order.py", "name": "Pay"}),
+    );
+    assert_eq!(refused(&none).0, "noSymbol");
+}
+
+/// What a file declares may stand in the part that nobody could read.
+#[test]
+fn a_broken_file_leaves_the_answer_open() {
+    let project = Project::new(&[("a.py", "def pay\n???\npay")]);
+    let known = references(&project, json!({"path": "a.py", "name": "pay"}));
+    assert_eq!(known["status"], "incomplete");
+    assert_eq!(known["partial"].as_array().unwrap().len(), 1);
+    let body = |name| {
+        ask(
+            &project,
+            json!({"operation": "body", "path": "a.py", "name": name}),
+        )
+    };
+    assert_eq!(body("other")["status"], "incomplete");
+    assert_eq!(body("other")["open"][0]["text"], "???");
+}
+
+#[test]
+fn what_a_compiler_finds() {
+    let project = Project::new(&[
+        ("a.py", "fine\nwrong\ncareful"),
+        ("b/c.dart", "# excluded\nwrong"),
+        ("b/d.ts", "wrong"),
+        ("b/pubspec.yaml", "wrong"),
+        ("b/other.yaml", "wrong"),
+        ("docs/e.md", "wrong"),
+    ]);
+    let check = |mut question: Value| {
+        question["operation"] = "diagnostics".into();
+        ask(&project, question)
+    };
+    assert_eq!(places(&check(json!({"paths": ["a.py"]}))), ["a.py:2:1"]);
+    let warnings = check(json!({"paths": ["a.py"], "severity": "warning"}));
+    assert_eq!(places(&warnings), ["a.py:2:1", "a.py:3:1"]);
+    let folder = check(json!({"paths": ["b", "a.py"]}));
+    assert_eq!(
+        places(&folder),
+        ["a.py:2:1", "b/d.ts:1:1", "b/pubspec.yaml:1:1"]
+    );
+    assert_eq!(folder["excluded"], json!(["b/c.dart"]));
+    let one = check(json!({"paths": ["."], "limit": 1}));
+    assert_eq!(
+        (&one["status"], &one["omitted"]),
+        (&json!("incomplete"), &json!(2))
+    );
+
+    for (paths, reason) in [
+        (json!([]), "invalidQuestion"),
+        (json!(["docs/e.md"]), "unsupported"),
+        (json!(["b/other.yaml"]), "unsupported"),
+        (json!(["docs"]), "unsupported"),
+        (json!(["none"]), "noSuchFile"),
+    ] {
+        assert_eq!(
+            refused(&check(json!({"paths": paths}))).0,
+            reason,
+            "{paths}"
+        );
+    }
+    let baseline = json!([{"path": "b/d.ts", "text": ""}]);
+    let elsewhere = check(json!({"paths": ["a.py"], "baseline": baseline}));
+    assert_eq!(refused(&elsewhere).0, "invalidQuestion");
+}
+
+#[test]
+fn a_limit_from_outside_counts() {
+    let project = Project::new(&[("slow.dart", "wrong"), ("a.dart", "wrong")]);
+    let check = |path: &str, time| {
+        let question = json!({"operation": "diagnostics", "paths": [path]});
+        ask_in_time(&project, question, time)
+    };
+    assert_eq!(places(&check("a.dart", None)), ["a.dart:1:1"]);
+    let over = check("slow.dart", Some(Duration::ZERO));
+    assert_eq!(refused(&over).0, "timeLimit");
+}
+
+#[test]
+fn only_what_is_new() {
+    let project = Project::new(&[("a.py", "new\nwrong 1\nwrong 3\nwrong 2\nwrong 1")]);
+    let new = |old: &str| {
+        let baseline = json!([{"path": "a.py", "text": old}]);
+        places(&ask(
+            &project,
+            json!({"operation": "diagnostics", "paths": ["a.py"], "baseline": baseline}),
+        ))
+    };
+    // The lines have moved, one is new, and one stands there twice now.
+    assert_eq!(new("wrong 1\nwrong 2"), ["a.py:3:1", "a.py:5:1"]);
+    // A line that was changed still has the message that it had.
+    assert_eq!(new("wrong 1\nwrong 2\nwrong 4\nwrong 1"), [] as [&str; 0]);
+    assert_eq!(new("wrong 1\nwrong 2\nwrong 5"), ["a.py:5:1"]);
+    assert_eq!(new("").len(), 4);
+    // Each file counts for itself: one without an earlier text has everything.
+    project.write("b.py", "wrong 1");
+    let baseline = json!([{"path": "a.py", "text": "wrong 1\nwrong 1\nwrong 2\nwrong 3"}]);
+    let both = json!({"operation": "diagnostics", "paths": ["a.py", "b.py"], "baseline": baseline});
+    assert_eq!(places(&ask(&project, both)), ["b.py:1:1"]);
+    assert_eq!(new("# excluded").len(), 4);
+}
+
+#[test]
+fn a_mistake_in_here_is_a_reply() {
+    let project = Project::new(&[("a.py", "panic")]);
+    let reply = references(&project, json!({"path": "a.py", "line": 1, "column": 1}));
+    let (reason, message) = refused(&reply);
+    assert_eq!(reason, "internal");
+    assert!(message.contains("somebody asked for it"), "{message}");
+}
+
+#[test]
+fn what_there_is() {
+    let project = Project::new(&[]);
+    let reply = ask(&project, json!({"operation": "status"}));
+    assert_eq!(reply["result"]["engines"][2]["language"], "dart");
+    assert_eq!(
+        reply["result"]["project"],
+        json!(project.root().path().to_str().unwrap().replace('\\', "/"))
+    );
+}

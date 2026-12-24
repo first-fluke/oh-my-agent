@@ -92,6 +92,15 @@ impl<T> Found<T> {
 }
 
 impl<T> Found<Vec<T>> {
+    /// Both lists in one. What is open in either is open in it.
+    pub fn join(self, other: Self) -> Self {
+        let (mut items, mut open, omitted) = self.into_parts();
+        let (more, others, further) = other.into_parts();
+        items.extend(more);
+        open.extend(others);
+        Self::of(items, open, omitted + further)
+    }
+
     /// At most `limit` items. An answer that is cut is not complete, and says how many are missing.
     pub fn cut(self, limit: usize) -> Self {
         let (mut items, open, omitted) = self.into_parts();
@@ -151,6 +160,8 @@ pub struct Open {
 pub enum Why {
     /// The engine could not decide it, a better one could.
     Undecided,
+    /// One of the places in the question has no name.
+    NoName,
     /// The name stands on a value whose type the program does not say, like `any`, `dynamic` or a
     /// parameter without annotation. No engine can know.
     Untyped,
@@ -162,6 +173,8 @@ pub enum Why {
     Syntax,
     /// The file could not be read, or not as text.
     Unread,
+    /// The file was written while the question was on its way. Asked again, it has an answer.
+    Changed,
 }
 
 impl Open {
@@ -205,7 +218,8 @@ pub enum Reason {
     NoSuchFile,
     /// The file exists and cannot be read.
     Unreadable,
-    /// There is no name at this place, or the file does not declare this one.
+    /// There is no name at this place, or the file does not declare this one, or nobody can tell what the
+    /// name at this place means.
     NoSymbol,
     /// Several declarations fit; `places` names them.
     AmbiguousSymbol,
@@ -292,6 +306,9 @@ mod tests {
         let all = Found::new(1, vec![]).with_open([open(3)]);
         assert_eq!(missing(&all), Some((1, 0)));
         assert_eq!(missing(&Found::new(1, vec![]).with_open([])), None);
+        let both = Found::new(vec![1], vec![]).join(Found::new(vec![2], vec![open(4)]));
+        assert_eq!(missing(&both), Some((1, 0)));
+        assert_eq!(both.map(|items| items.len()), Found::new(2, vec![open(4)]));
     }
 
     #[test]

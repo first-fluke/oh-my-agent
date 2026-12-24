@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use crate::files::{self, Listed};
 use crate::{
@@ -104,6 +104,8 @@ pub struct Context {
     tools: Tools,
     limits: Limits,
     begin: Instant,
+    /// The same moment, as the disk writes it down.
+    began: SystemTime,
     cancel: Cancel,
     listed: OnceLock<Result<Listed, Refusal>>,
     texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
@@ -159,6 +161,7 @@ impl Context {
             tools,
             limits,
             begin: Instant::now(),
+            began: SystemTime::now(),
             cancel,
             listed: OnceLock::new(),
             texts: Store::new(),
@@ -172,6 +175,11 @@ impl Context {
 
     pub fn limits(&self) -> Limits {
         self.limits
+    }
+
+    /// Other limits, for what comes from here on. The time still counts from the question.
+    pub fn set_limits(&mut self, limits: Limits) {
+        self.limits = limits;
     }
 
     /// Where a program lies that OMA brings along.
@@ -237,6 +245,27 @@ impl Context {
             let bytes = from_disk(path, &path.to_string_lossy())?;
             Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
+    }
+
+    /// Which of these files were written or removed since the question began. This is for programs that read
+    /// the disk themselves: what they say can mix two states of a project, so these files are open.
+    pub fn changed(&self, files: &[ProjectPath]) -> Vec<Open> {
+        let now = SystemTime::now();
+        let since = |path: &ProjectPath| {
+            let file = self.root.absolute(path).metadata();
+            match file.and_then(|file| file.modified()) {
+                // Some files say that they come from the future. That is no change.
+                Ok(written) => self.began <= written && written <= now,
+                Err(_) => true,
+            }
+        };
+        let changed = parallel(files, |_, path| since(path));
+        let changed = files.iter().zip(changed).filter(|(_, changed)| *changed);
+        let open = changed.map(|(path, _)| {
+            let message = format!("{path} changed while the question was answered");
+            Open::file(path.clone(), Why::Changed, message)
+        });
+        open.collect()
     }
 
     /// All files of the project in the order of their paths, not only those with code: what Git tracks, also
@@ -395,6 +424,27 @@ mod tests {
         let line = next.line(&path("a.ts"), Position::START);
         assert_eq!(line.as_deref(), Some("two"));
         assert_eq!(next.read(&path("b.ts")).unwrap().as_str(), "new");
+    }
+
+    #[test]
+    fn a_file_that_changes_during_the_question() {
+        let project = Project::new(&[("a.ts", ""), ("b.ts", ""), ("c.ts", ""), ("d.ts", "")]);
+        let stamp = |name: &str, time: SystemTime| {
+            let file = project.root().path().join(name);
+            let file = std::fs::File::options().write(true).open(file).unwrap();
+            file.set_modified(time).unwrap();
+        };
+        let hour = Duration::from_secs(3600);
+        stamp("a.ts", SystemTime::now() - hour);
+        stamp("d.ts", SystemTime::now() + hour);
+        let context = project.context();
+        stamp("b.ts", context.began);
+        std::fs::remove_file(project.root().path().join("c.ts")).unwrap();
+        let files = ["a.ts", "b.ts", "c.ts", "d.ts"].map(path);
+        let changed = context.changed(&files);
+        let names: Vec<_> = changed.iter().map(|open| open.path.as_str()).collect();
+        assert_eq!(names, ["b.ts", "c.ts"]);
+        assert_eq!(changed[0].why, Why::Changed);
     }
 
     #[test]

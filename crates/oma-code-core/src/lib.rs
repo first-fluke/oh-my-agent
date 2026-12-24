@@ -37,4 +37,4 @@ pub use reply::Reply;
 pub use root::Root;
 pub use text::SourceText;
 pub use threads::parallel;
-pub use word::Word;
+pub use word::{Word, name_at};

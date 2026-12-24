@@ -102,6 +102,8 @@ dependencies = [
  "oma-code-python",
  "oma-code-syntax",
  "oma-code-typescript",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
