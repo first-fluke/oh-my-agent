@@ -1,5 +1,12 @@
 # Changelog
 
+## [19.0.5](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.4...web-v19.0.5) (2026-12-24)
+
+
+### Bug Fixes
+
+* **agents:** follow the session's model in Claude Code ([#1428](https://github.com/first-fluke/oh-my-agent/issues/1428)) ([68c3781](https://github.com/first-fluke/oh-my-agent/commit/68c37815a5659b36a06d0a16f8a953cc7753922f))
+
 ## [19.0.4](https://github.com/first-fluke/oh-my-agent/compare/web-v19.0.3...web-v19.0.4) (2026-12-23)
 
 
