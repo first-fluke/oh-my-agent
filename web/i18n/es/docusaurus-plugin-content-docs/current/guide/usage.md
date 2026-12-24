@@ -200,40 +200,38 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Qué ocurre (5 fases, 17 pasos y 12 pasos de revisión aislados):**
+**Qué ocurre (5 fases, 15 pasos y 10 pasos de revisión aislados):**
 
-**Fase 1, PLAN (pasos 1-4, agente PM inline):**
+**Fase 1, PLAN (paso 1 en esta sesión, pasos 2-3 a cargo de nuevos revisores QA):**
 - Paso 1: Crear el plan con desglose de tareas, contratos de API y dependencias.
 - Paso 2: Revisión del plan (comprobación de integridad; ¿están asignados todos los requisitos?).
-- Paso 3: Meta-revisión (verificar que la revisión fue suficiente).
-- Paso 4: Revisión de sobreingeniería (enfoque MVP, sin complejidad innecesaria).
+- Paso 3: Revisión de sobreingeniería (enfoque MVP, sin complejidad innecesaria).
 - PLAN_GATE: plan documentado, suposiciones enumeradas y alcance autorizado.
 
-**Fase 2, IMPL (paso 5, agentes de desarrollo generados):**
+**Fase 2, IMPL (paso 4, agentes de desarrollo generados):**
 - El agente backend implementa la integración con Stripe (webhooks, idempotencia y manejo de errores).
 - El agente frontend crea el flujo de checkout y la UI de estado del pago.
-- Paso 5.2: Registrar una línea base solo cuando se necesita una comparación de medición definida.
+- Registrar una línea base solo cuando se necesita una comparación de medición definida.
 - IMPL_GATE: pasan las comprobaciones y pruebas aplicables que no emiten archivos, solo se modifican los archivos planificados; las comprobaciones de build solo se ejecutan cuando se solicitan explícitamente.
 
-**Fase 3, VERIFY (pasos 6-8, agente QA generado):**
-- Paso 6: Revisión de alineación (¿la implementación coincide con el plan?).
-- Paso 7: Revisión de seguridad/bugs (OWASP, npm audit y buenas prácticas de seguridad de Stripe).
-- Paso 8: Revisión de mejora/regresión (sin regresiones nuevas).
+**Fase 3, VERIFY (pasos 5-7, un nuevo revisor QA para cada uno):**
+- Paso 5: Revisión de alineación (¿la implementación coincide con el plan?).
+- Paso 6: Revisión de seguridad/bugs (OWASP, npm audit y buenas prácticas de seguridad de Stripe).
+- Paso 7: Revisión de mejora/regresión (sin regresiones nuevas).
 - VERIFY_GATE: cero CRITICAL, cero HIGH, se cumplen los objetivos de medición aplicables del proyecto.
 
-**Fase 4, REFINE (pasos 9-13, agente de refactorización generado):**
-- Paso 9: Dividir archivos (> 500 líneas) y funciones (> 50 líneas) grandes.
-- Paso 10: Revisión de integración/reutilización (eliminar lógica duplicada).
-- Paso 11: Revisión de efectos secundarios (seguir el impacto en cascada con `s.lsp.find_referencing_symbols`).
-- Paso 12: Revisión completa del cambio (consistencia de nombres y alineación de estilo).
-- Paso 13: Limpiar código muerto.
+**Fase 4, REFINE (pasos 8-12, revisores QA para los pasos 9 y 11 y después el agente de refactorización):**
+- Paso 8: Dividir archivos (> 500 líneas) y funciones (> 50 líneas) grandes.
+- Paso 9: Revisión de integración/reutilización (eliminar lógica duplicada).
+- Paso 10: Revisión de efectos secundarios (seguir el impacto en cascada con `s.lsp.find_referencing_symbols`).
+- Paso 11: Revisión completa del cambio (consistencia de nombres y alineación de estilo).
+- Paso 12: Limpiar código muerto.
 - REFINE_GATE: ninguna regresión medida sin resolver y código limpio.
 
-**Fase 5, SHIP (pasos 14-17, agente QA generado):**
-- Paso 14: Revisión de calidad de código (lint, tipos y cobertura).
-- Paso 15: Verificación del flujo UX (recorrido de pago de extremo a extremo).
-- Paso 16: Revisión de problemas relacionados (comprobación final del impacto en cascada).
-- Paso 17: Preparación para el despliegue (gestión de secretos, scripts de migración y plan de rollback).
+**Fase 5, SHIP (pasos 13-15, un nuevo revisor QA para cada uno):**
+- Paso 13: Revisión de calidad de código (lint, tipos y cobertura).
+- Paso 14: Verificación del flujo UX (recorrido de pago de extremo a extremo).
+- Paso 15: Preparación para el despliegue (comprobación final del impacto en cascada, gestión de secretos, scripts de migración y plan de rollback).
 - SHIP_GATE: todas las comprobaciones pasan; reutiliza la autorización existente. Publicar o desplegar requiere autorización para esa acción.
 
 ---
@@ -244,7 +242,7 @@ Las tareas entre proveedores y `model_preset: free` usan `oma agent spawn`. El d
 |---------|------|----------|---------------|
 | `/oma-mode` | Persistente | Recibe un objetivo, selecciona la ruta, la ejecuta y continúa hasta que se cumple la condición de finalización o se alcanza un límite | Cuando quieres entregar un objetivo en lugar de elegir un flujo |
 | `/work` | Persistente | Flujo de equipo multiagente canónico: carga un `plan-*.json` existente o crea uno mediante el PM, despacha especialistas en paralelo, verifica las tareas y ejecuta la revisión de QA | Funcionalidades que cruzan dominios o ejecutar un plan de `/plan` |
-| `/ultrawork` | Persistente | Flujo de calidad en 5 fases y 17 pasos con 12 checkpoints de revisión aislados | Entregas de máxima calidad y código crítico para producción |
+| `/ultrawork` | Persistente | Flujo de calidad en 5 fases y 15 pasos con 10 checkpoints de revisión aislados | Entregas de máxima calidad y código crítico para producción |
 | `/plan` | No persistente | Desglose dirigido por PM, contratos de API y artefactos de plan rastreados en `docs/plans/work/` (secuenciales `NNN-name.md`, campo Status para el ciclo de vida) | Antes de trabajo multiagente complejo; funcionalidades complejas con progreso y decisiones registradas |
 | `/brainstorm` | No persistente | Exploración de enfoques con 2-3 propuestas y un borrador en `docs/decisions/` | Antes de comprometerse con un enfoque de implementación |
 | `/deepinit` | No persistente | Escribe en AGENTS.md lo que el código no dice; otros documentos a pedido | Configurar oh-my-agent en un código existente |
@@ -391,7 +389,7 @@ El flag `-w` de `agent spawn` aísla un agente en un directorio concreto. Esto e
 
 9. **Configura `model_preset`.** Empieza con `auto`, elige un preset fijo como `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` o `mixed`, o usa `free` con su gateway local. Añade sobrescrituras `agents:` para un control fino. Consulta [Modelos por agente](./per-agent-models.md).
 
-10. **Usa `/ultrawork` cuando quieras explícitamente su proceso completo de revisión.** El flujo de 5 fases ejecuta 12 pasos de revisión aislados; cargar habilidades por sí solo no ejecuta esas comprobaciones.
+10. **Usa `/ultrawork` cuando quieras explícitamente su proceso completo de revisión.** El flujo de 5 fases ejecuta 10 pasos de revisión aislados; cargar habilidades por sí solo no ejecuta esas comprobaciones.
 
 ---
 

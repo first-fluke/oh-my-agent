@@ -59,7 +59,7 @@ Loaded without that file:
 
 1. Divide the request into tasks, each with an agent, its scope, its dependencies and acceptance criteria that a command can check.
 2. Start every task whose dependencies are done, and wait for the messages. `../_shared/core/dispatch.md` says how.
-3. Check each result: its receipt, then `oma verify agent <role> --workspace <workspace> --session-id <session-id>`.
+3. Check each result: its receipt, then `oma verify agent <role> --workspace <workspace> --session-id <session-id> --task-id <task-id>`.
 4. Merge, have the merged result reviewed once by a new `qa-reviewer`, and repair what it finds within the limits.
 5. Report what is done, what is not, and what you saw.
 

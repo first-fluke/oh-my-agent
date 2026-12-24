@@ -184,7 +184,7 @@ API-contracten zijn het synchronisatiemechanisme tussen agenten. De contract-fir
 
 4. **Contractschendingen worden vóór het samenvoegen gevonden.** Stap 4 van `/work` gebruikt de geconfigureerde code-intelligenceprovider om te controleren of API-implementaties overeenkomen tussen agenten.
 
-5. **QA controleert naleving van contracten.** De Alignment Review van de QA-agent (stap 6 in ultrawork) vergelijkt de implementatie systematisch met het plan, inclusief API-contracten.
+5. **QA controleert naleving van contracten.** De Alignment Review van de QA-agent (stap 5 in ultrawork) vergelijkt de implementatie systematisch met het plan, inclusief API-contracten.
 
 Zonder contracten kan een backendagent `{ "user_id": 1 }` retourneren terwijl de frontend `{ "userId": 1 }` verwacht. De contract-first-regel voorkomt zulke integratiefouten.
 
@@ -275,7 +275,7 @@ Nadat alle agenten hun individuele taken hebben afgerond, moet de cross-domeinin
 
 5. **Afstemming met databaseschema:** Als de databaseagent migraties maakt, moeten de backend-ORM-modellen exact overeenkomen met het schema.
 
-De Alignment Review van de QA-agent (stap 6 in ultrawork en stap 6 in work) voert deze cross-domeinvalidatie systematisch uit.
+De Alignment Review van de QA-agent (stap 5 in ultrawork en stap 6 in work) voert deze cross-domeinvalidatie systematisch uit.
 
 ---
 
@@ -289,7 +289,6 @@ Een multi-agentproject is klaar wanneer:
 - De afstemming van cross-domein-API-contracten is bevestigd.
 - De build slaagt en alle tests slagen.
 - Het eindrapport in memory is geschreven en aan de gebruiker is gepresenteerd.
-- De gebruiker finale goedkeuring geeft (in `/work` en de SHIP_GATE van ultrawork).
 
 ---
 

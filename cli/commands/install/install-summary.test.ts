@@ -74,8 +74,8 @@ describe("install manifest summary", () => {
       summary.workflows.find((item) => item.name === "docs")?.missingSkills,
     ).toContain("oma-docs");
     expect(
-      summary.workflows.find((item) => item.name === "ultrawork")
-        ?.missingSkills,
+      summary.workflows.find((item) => item.name === "ultrawork")?.availability
+        .missingConditional,
     ).toContain("oma-refactor");
     const lines = renderInstallManifestSummary(summary);
     expect(lines).toContain(

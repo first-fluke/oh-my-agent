@@ -179,7 +179,7 @@ oma install --preset frontend --yes
 
 | 你的专家 | 携带的技能 | 调用方式 | 留下的产出 |
 |---|---|---|---|
-| **重构者**（`refactor-engineer`） | oma-refactor | `/ultrawork` 的 REFINE 阶段 | 保持行为不变的小步改动，以及一份 `result-refactor-<session>.md` 报告 |
+| **重构者**（`refactor-engineer`） | oma-refactor | `/ultrawork` 的 REFINE 阶段 | 保持行为不变的小步改动，以及每个任务一份 `result-<agent>` 文件 |
 | **文档管理员**（`docs-curator`） | oma-docs | `/docs`，或“verify docs” | `docs/generated/doc-refs.json`，以及你批准的文档补丁 |
 | **研究员**（`research-explorer`） | oma-search, oma-market, oma-scholar | 一个研究请求 | 注明出处的引用来源；`.agents/results/market/` 中的市场简报 |
 
@@ -208,7 +208,7 @@ oma install --preset frontend --yes
 | 说出目标，交给 oma 推进 | `/oma-mode` | 选定路由，不问该用哪个就直接运行，并持续到拥有全新上下文的 judge 通过每条完成标准；当标准受阻或满 5 轮后停止，并给出部分完成报告 |
 | 只要一份计划 | `/plan` | 跨领域工作得到一份计划文件，小型工作得到一条直接建议 |
 | 跨多个领域的功能，或执行已有的 `/plan` 文件 | `/work` | 加载已有的 `plan-*.json` 或由 PM 创建，按层级并行启动工程师，验证每项任务的检查（最多 3 次尝试），并运行 QA 审查与修复循环（CRITICAL 和 HIGH 发现，最多 2 轮审查） |
-| 同样的构建，但每个阶段都有审查 | `/ultrawork` | 五个带门禁的阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），共 12 次审查；每次审查都在全新的审查者会话中进行 |
+| 同样的构建，但每个阶段都有审查 | `/ultrawork` | 五个带门禁的阶段（PLAN、IMPL、VERIFY、REFINE、SHIP），15 个步骤中共 10 次审查；每次审查都在全新的审查者会话中进行 |
 | 定时运行的团队 | `oma schedule create qa-reviewer "review open PRs" --every 2h` | 每次运行在 `~/.oma/schedule/runs/<id>/` 中留下一份 Markdown 日志 |
 
 斜杠命令会启动工作流。普通请求不会，但在支持 prompt hook 的运行时上，它仍会得到一条技能提示：多语言关键词库会匹配 prompt，并为你的 agent 指出匹配的技能（“run a security audit”会带入 `oma-qa`）。这条提示只是建议，代码块中的关键词会被忽略。

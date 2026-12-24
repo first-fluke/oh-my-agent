@@ -202,7 +202,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 
 **What happens (5 phases, 15 steps, 10 isolated review steps):**
 
-**Phase 1, PLAN (Steps 1-3, PM Agent inline):**
+**Phase 1, PLAN (Step 1 in this session, Steps 2-3 by new QA reviewers):**
 - Step 1: Create plan with task breakdown, API contracts, dependencies
 - Step 2: Plan Review (completeness check; are all requirements mapped?)
 - Step 3: Over-Engineering Review (MVP focus, no unnecessary complexity)
@@ -211,16 +211,16 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 **Phase 2, IMPL (Step 4, Dev Agents spawned):**
 - Backend agent implements Stripe integration (webhooks, idempotency, error handling)
 - Frontend agent builds checkout flow and payment status UI
-- Step 4.2: Record a baseline only when a defined measurement comparison is needed
+- Record a baseline only when a defined measurement comparison is needed
 - IMPL_GATE: Applicable non-emitting checks and tests pass, only planned files modified; build checks run only when explicitly requested
 
-**Phase 3, VERIFY (Steps 5-7, QA Agent spawned):**
+**Phase 3, VERIFY (Steps 5-7, a new QA reviewer for each):**
 - Step 5: Alignment Review (does implementation match the plan?)
 - Step 6: Security/Bug Review (OWASP, npm audit, Stripe security best practices)
 - Step 7: Improvement/Regression Review (no regressions introduced)
 - VERIFY_GATE: Zero CRITICAL, zero HIGH, applicable project measurement targets met
 
-**Phase 4, REFINE (Steps 8-12, Refactor Agent spawned):**
+**Phase 4, REFINE (Steps 8-12, QA reviewers for Steps 9 and 11, then the Refactor Agent):**
 - Step 8: Split large files (> 500 lines) and functions (> 50 lines)
 - Step 9: Integration/Reuse Review (eliminate duplicate logic)
 - Step 10: Side Effect Review (trace cascade impact with `s.lsp.find_referencing_symbols`)
@@ -228,7 +228,7 @@ Cross-vendor tasks and `model_preset: free` use `oma agent spawn`. Native dispat
 - Step 12: Clean up dead code
 - REFINE_GATE: no unresolved measured regression, code clean
 
-**Phase 5, SHIP (Steps 13-15, QA Agent spawned):**
+**Phase 5, SHIP (Steps 13-15, a new QA reviewer for each):**
 - Step 13: Code Quality Review (lint, types, coverage)
 - Step 14: UX Flow Verification (end-to-end payment user journey)
 - Step 15: Deployment Readiness (final cascade impact check, secrets management, migration scripts, rollback plan)
@@ -390,7 +390,7 @@ The `-w` flag on `agent spawn` isolates an agent to a specific directory. This i
 
 9. **Configure `model_preset`.** Start with `auto`, choose a fixed preset such as `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro`, or `mixed`, or use `free` with its local gateway. Add `agents:` overrides for fine-grained control. See [Per-Agent Models](./per-agent-models.md).
 
-10. **Use `/ultrawork` when you explicitly want its full review process.** The 5-phase workflow runs 12 isolated review steps; skill loading alone does not run those checks.
+10. **Use `/ultrawork` when you explicitly want its full review process.** The 5-phase workflow runs 10 isolated review steps; skill loading alone does not run those checks.
 
 ---
 

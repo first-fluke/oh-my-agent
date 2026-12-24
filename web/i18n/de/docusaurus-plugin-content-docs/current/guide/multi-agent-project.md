@@ -184,7 +184,7 @@ API-Verträge sind der Synchronisierungsmechanismus zwischen Agenten. Die Contra
 
 4. **Vertragsverletzungen werden vor dem Zusammenführen erkannt.** Schritt 4 von `/work` verwendet den konfigurierten Code-Intelligence-Anbieter, um die API-Vertrags-Übereinstimmung zwischen Agenten zu verifizieren.
 
-5. **QA-Review prüft die Vertragseinhaltung.** Das Alignment-Review des QA-Agenten (Schritt 6 in ultrawork) vergleicht explizit die Implementierung mit dem Plan, einschließlich der API-Verträge.
+5. **QA-Review prüft die Vertragseinhaltung.** Das Alignment-Review des QA-Agenten (Schritt 5 in ultrawork) vergleicht explizit die Implementierung mit dem Plan, einschließlich der API-Verträge.
 
 Ohne Verträge könnte ein Backend-Agent `{ "user_id": 1 }` zurückgeben, während der Frontend-Agent `{ "userId": 1 }` erwartet. Die Contract-First-Regel verhindert diese Art von Integrationsfehlern.
 
@@ -275,7 +275,7 @@ Nachdem alle Agenten ihre individuellen Aufgaben abgeschlossen haben, muss die d
 
 5. **Datenbank-Schema-Übereinstimmung** — Erstellt der Datenbank-Agent Migrationen, müssen die Backend-ORM-Modelle exakt zum Schema passen.
 
-Das Alignment-Review des QA-Agenten (Schritt 6 in ultrawork, Schritt 6 in work) führt diese domänenübergreifende Validierung systematisch durch.
+Das Alignment-Review des QA-Agenten (Schritt 5 in ultrawork, Schritt 6 in work) führt diese domänenübergreifende Validierung systematisch durch.
 
 ---
 
@@ -289,7 +289,6 @@ Ein Multi-Agenten-Projekt ist abgeschlossen, wenn:
 - Domänenübergreifende API-Vertrags-Übereinstimmung bestätigt ist.
 - Build erfolgreich ist und alle Tests bestehen.
 - Der Abschlussbericht im Memory geschrieben und dem Benutzer präsentiert wurde.
-- Der Benutzer die abschließende Genehmigung erteilt hat (in `/work` und im SHIP_GATE von ultrawork).
 
 ---
 

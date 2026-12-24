@@ -27,7 +27,7 @@ When one agent can finish the change and the user did not ask for a team, use th
 
 ## 1. Plan
 
-1. **Session**: keep the `{sessionId}` of a workflow that called you, such as `/oma-mode`. Otherwise make one in the form `YYYYMMDD-HHmmss`. Write the id, the start time and the request into `session-work-{sessionId}.md`.
+1. **Session**: keep the `{sessionId}` of a workflow that called you, such as `/oma-mode`. Otherwise make one in the form `YYYYMMDD-HHmmss`. Write the id, the start time, the commit (`git rev-parse HEAD`) and the request into `session-work-{sessionId}.md`. When the user names a time limit, also run `oma goal set --budget-minutes {n}`: the Stop hook then lets the session end at that time.
 2. **Plan**: take `.agents/results/plan-{sessionId}.json`. Without it, read the `description` of the plans in `.agents/results/`. Take one only when the user named it or its goal is the goal of this request, and say in one line which plan you load. Its `session_id` is then the `{sessionId}` of this run, unless a caller gave you one. Otherwise follow `.agents/workflows/plan.md` with this `{sessionId}`.
 3. A plan is **usable** when every task has an agent, a priority tier, its dependencies and acceptance criteria, when the dependencies have no cycle, and when no task plans or reviews the plan itself. The review of step 6 is a task of the plan as well, for `qa`; add it when it is missing. Start nobody without a usable plan.
 4. Show the tasks, their agents and the order, then go on. Ask only for a decision that is missing or for rights that the request does not give. Stop when the user does not want a plan or the request is too vague to divide.
@@ -51,7 +51,7 @@ When an agent seems to stand still, look at its notes and at what is missing, no
 For each finished task:
 
 1. `oma agent status {sessionId} {role}` says `completed`. What proves a task (tests, type check, lint) stands in its `required_checks` since the plan was made. The agent runs them with `oma agent verify {runId} --required`, and no other checks.
-2. `oma verify agent {role} --workspace {workspace} --session-id {sessionId}` looks at the scope, at secrets and at what is special for the role. A file in the scope of another task does not count against the agent, a new file that no task owns does. A `qa` task needs a report that names its verdict.
+2. `oma verify agent {role} --workspace {workspace} --session-id {sessionId} --task-id {task.id}` looks at the scope, at secrets and at what is special for the role. A file in the scope of another task does not count against the agent, a new file that no task owns does. A `qa` task needs a report that names its verdict.
 3. What two agents share matches their API contract.
 
 A failure goes to step 7. When the checks pass and only the claim or a file named in it is wrong, repair the claim once under the same task, and repeat neither the work nor the plan. The agent that made a change does not judge its quality; that is step 6.
@@ -62,7 +62,7 @@ When a tier worked in worktrees, merge it as `dispatch.md` says. Then start the 
 
 ## 6. Review
 
-When no task is left, have the merged result reviewed once: one `qa-reviewer`, with the diff, the acceptance criteria and the results of step 4. It looks at security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA) and code quality.
+When no task is left, have the merged result reviewed once: one `qa-reviewer`, with the diff since the commit of step 1, the acceptance criteria and the results of step 4. It looks at security (OWASP Top 10), performance, accessibility (WCAG 2.2 AA) and code quality.
 <!-- oma-docs:ignore-start -->
 When the project has a `docs/CODE-REVIEW.md`, that is its checklist.
 <!-- oma-docs:ignore-end -->
@@ -97,4 +97,5 @@ At a limit, keep the results, the failed checks and the open findings, and repor
 
 1. **Tracker**: when `docs/plans/work/{NNN}-{name}.md` belongs to this plan, set each task to `DONE` or `BLOCKED` from its result, add one dated line to **Progress Notes** (what was done, what is open), and set **Status** to `Completed` when every "Done When" criterion is met. Shortcuts that the work took go into `docs/plans/work/tech-debt-tracker.md` (form: `plan.md`).
 2. **Docs**, only with `docs.auto_verify: true` in `.agents/oma-config.yaml`: run `oma docs verify --json` at the root of the repository. Report the broken documents in one to three lines with the hint `/oma-docs verify`, or `docs verified clean (N docs)`. This never blocks; without the command skip it.
-3. Tell the user what is done and which checks prove it, what is not done and why, the MEDIUM findings, and the next step: a fix by hand, a new run of one task, or `/review`. Write the same into `session-work-{sessionId}.md`. A cause that is worth knowing next time goes into `lessons-{sessionId}.md`, never into an installed skill.
+3. **Stop gate**, unless `/oma-mode` called you: when `package.json` has a script `typecheck`, or else `lint`, and it passes now, run `oma goal set --gate typecheck` (or `lint`). The session then ends only while that script passes. Set the gate here and not earlier, because a gate that passes ends the workflow wherever it stands. Never take `test`.
+4. Tell the user what is done and which checks prove it, what is not done and why, the MEDIUM findings, and the next step: a fix by hand, a new run of one task, or `/review`. Write the same into `session-work-{sessionId}.md`. A cause that is worth knowing next time goes into `lessons-{sessionId}.md`, never into an installed skill.

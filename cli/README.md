@@ -186,7 +186,7 @@ Your own agent leads the team. In `/work` and `/ultrawork` it hands each job to 
 
 | Your specialist | Carries | Call them with | Leaves behind |
 |---|---|---|---|
-| **Refactorer** (`refactor-engineer`) | oma-refactor | `/ultrawork`'s REFINE phase | Behavior-preserving changes in small steps and a `result-refactor-<session>.md` report |
+| **Refactorer** (`refactor-engineer`) | oma-refactor | `/ultrawork`'s REFINE phase | Behavior-preserving changes in small steps and a `result-<agent>` file per task |
 | **Docs curator** (`docs-curator`) | oma-docs | `/docs`, or "verify docs" | `docs/generated/doc-refs.json` and the doc patches you approve |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | a research request | Cited sources with their provenance; market briefs in `.agents/results/market/` |
 

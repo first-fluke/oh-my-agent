@@ -15,7 +15,7 @@ Sommige workflows zijn [persistent](../getting-started/glossary.md#persistent-wo
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Autonome modus: geef een doel op en de modus kiest de route, voert die uit en gaat door tot het doel is gehaald | Ja |
 | [`/work`](#work) | Een build over meerdere domeinen in één run: laadt een plan of laat de PM er een schrijven, parallelle implementatie met controles per taak, QA-review, fixlus | Ja |
-| [`/ultrawork`](#ultrawork) | De kwaliteitsworkflow met 5 fasen en 12 geïsoleerde reviewstappen | Ja |
+| [`/ultrawork`](#ultrawork) | De kwaliteitsworkflow met 5 fasen en 10 geïsoleerde reviewstappen | Ja |
 | [`/plan`](#plan) | PM-taakopdeling met afhankelijkheden en API-contracten | Nee |
 | [`/brainstorm`](#brainstorm) | Design-first ideevorming vóór de planning | Nee |
 | [`/architecture`](#architecture) | Architectuurbeslissingen, reviews en ADR's | Nee |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Beschrijving:** De kwaliteitsgerichte workflow. Hij heeft 5 fasen, in totaal 17 stappen en 12 geïsoleerde reviewstappen. Elke fase heeft een gate die moet slagen vóór de volgende begint.
+**Beschrijving:** De kwaliteitsgerichte workflow: `/work` plus tien geïsoleerde reviews. Hij heeft 5 fasen met 15 stappen. Elke fase heeft een gate die moet slagen vóór de volgende begint.
 
 **Persistent:** Ja. Statusbestand: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -150,13 +150,13 @@ flowchart TD
 
 | Fase | Stappen | Agent | Reviewperspectief |
 |-------|-------|-------|-------------------|
-| **PLAN** | 1-4 | PM-agent (auteur, stap 1) + CCR-reviewers (stappen 2-4) | Volledigheid, metareview, over-engineering/eenvoud |
-| **IMPL** | 5 | Dev-agents (gespawnd) | Implementatie |
-| **VERIFY** | 6-8 | CCR-reviewers | Afstemming, veiligheid (OWASP), regressiepreventie |
-| **REFINE** | 9-13 | Refactor-agent (stappen 9, 11, 13) + CCR-reviewers (stappen 10, 12) | Bestanden splitsen, hergebruik, cascade-impact, consistentie, dode code |
-| **SHIP** | 14-17 | CCR-reviewers | Codekwaliteit (lint/coverage), UX-flow, gerelateerde issues, deploymentgereedheid |
+| **PLAN** | 1-3 | PM-agent (auteur, stap 1) + CCR-reviewers (stappen 2-3) | Volledigheid, over-engineering/eenvoud |
+| **IMPL** | 4 | Dev-agents (gespawnd) | Implementatie |
+| **VERIFY** | 5-7 | CCR-reviewers | Afstemming, veiligheid (OWASP), regressiepreventie |
+| **REFINE** | 8-12 | Refactor-agent (stappen 8, 10, 12) + CCR-reviewers (stappen 9, 11) | Bestanden splitsen, hergebruik, cascade-impact, consistentie, dode code |
+| **SHIP** | 13-15 | CCR-reviewers | Codekwaliteit (lint/coverage), UX-flow, deploymentgereedheid |
 
-Elke reviewstap draait als een eigen reviewer-subagent met verse context ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). De PM-agent reviewt zijn eigen plan niet inline.
+Elke reviewstap draait als een eigen reviewer-subagent met verse context ([Cross-Context Review](../getting-started/glossary.md#cross-context-review-ccr)). De PM-agent reviewt zijn eigen plan niet inline. De reviewers voeren zelf geen checks uit. Vóór elke fase draait de sessie één keer wat ze nodig hebben (tests en audit, later lint, typecheck en coverage) en geeft ze hun de output.
 
 **Gatedefinities:**
 - **PLAN_GATE:** Plan gedocumenteerd, aannames opgesomd, alternatieven bekeken, over-engineering gereviewd en scope geautoriseerd.
@@ -166,32 +166,28 @@ Elke reviewstap draait als een eigen reviewer-subagent met verse context ([Cross
 - **SHIP_GATE:** Kwaliteitschecks slagen, UX geverifieerd, gerelateerde issues opgelost, deploymentchecklist voltooid, toepasselijke meetdoelen van het project gehaald met actuele evidence. Hergebruik bestaande autorisatie; publiceren of deployen vereist autorisatie voor die actie.
 
 **Gedrag bij falende gate:**
-- Eerste keer: ga terug naar de relevante stap, herstel en probeer opnieuw.
-- Tweede keer op hetzelfde probleem: heroverweeg de oorzaak; als alternatieven het testen waard zijn binnen het resterende budget, vergelijk dan geïsoleerde experimenten met het vereiste gedrag en gedefinieerde metrics.
-- Limieten: een PLAN-fout gaat alleen terug naar stap 1 vóór de eerste taakdispatch (daarna is het plan onveranderlijk). Retries in VERIFY en REFINE stoppen wanneer het aantal gatefouten het geconfigureerde maximum bereikt (standaard 5 VERIFY- + REFINE-cycli) of wanneer het kostenplafond van de sessie wordt overschreden.
+- Ga terug naar de relevante stap en herstel de oorzaak: één nieuwe poging met de bevindingen als de oorzaak bekend is, anders twee verschillende hypothesen naast elkaar.
+- Limieten: een PLAN-fout gaat alleen terug naar stap 1 vóór de eerste taakdispatch (daarna is het plan onveranderlijk). In elke fase krijgt een taak in totaal 3 pogingen (of `max_attempts`) en een wijziging 2 reviewrondes. `session.quota_cap` telt alleen runs van `oma agent spawn`. Bij een limiet stopt de workflow, bewaart hij de resultaten en meldt hij `partial` met de checks die nog falen.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **Conditionele uitbreidingen:** Vergelijkingen op gedefinieerde metrics, experimentbeslissingen en evidence, hypothese-exploratie binnen een budget en lessons die door herbruikbare oorzaken worden onderbouwd.
@@ -546,7 +542,7 @@ Hij blokkeert en telt niet zolang de sessie wacht: haar subagenten of achtergron
 
 `oma goal set` koppelt een mechanisch voltooiingscontract aan een actieve persistente workflow:
 
-- `--gate typecheck|test|lint`: de Stop-hook laat de sessie **alleen eindigen wanneer dat `package.json`-script slaagt** (als argv-array uitgevoerd, zonder shell; vrije commando's worden bewust geweigerd). Bij falen blokkeert de hook met de staart van de output; fouten en time-outs tellen mee voor de reinforcementlimiet zodat een rode gate niet eeuwig blokkeert.
+- `--gate typecheck|test|lint`: de Stop-hook laat de sessie **alleen eindigen wanneer dat `package.json`-script slaagt** (als argv-array uitgevoerd, zonder shell; vrije commando's worden bewust geweigerd). Bij falen blokkeert de hook met de staart van de output; fouten en time-outs tellen mee voor de reinforcementlimiet zodat een rode gate niet eeuwig blokkeert. Een gate die slaagt beëindigt de workflow, waar die ook staat; stel hem dus pas tegen het einde in. `/work` en `/ultrawork` doen dat in hun laatste stap, met `typecheck` of `lint`, als het project zo'n script heeft en het slaagt.
 - `--budget-minutes <n>`: wall-clockbudget vanaf activatie. Bij overschrijding wordt de workflow gedeactiveerd en kan een eerlijke gedeeltelijke stop worden gemaakt, vastgelegd in het eventlog van de sessie.
 
 Zonder contract werkt de persistente modus zoals hierboven beschreven — het contract is opt-in. Zie `goal set` in de [CLI-commandoreferentie](../cli-interfaces/commands.md#goal-set).
@@ -570,7 +566,7 @@ De workflow kan ook natuurlijk eindigen wanneer alle stappen klaar zijn en de la
 | Een doel dat je van begin tot eind overdraagt | `/oma-mode` → route kiezen → doorgaan tot aan de eindvoorwaarde is voldaan → rapport |
 | Complex multi-domeinproject | `/work` → PM plant → review binnen geautoriseerde scope → agenten spawnen → QA reviewt → issues herstellen → rapport |
 | Een vaststaand plan uitvoeren | `/plan` → taakopdeling → `/work` → afhankelijkheden oplossen → onafhankelijke taken spawnen → elke taak verifiëren → rapport |
-| Oplevering met maximale kwaliteit | `/ultrawork` → PLAN (plan + 3 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactoracties) → SHIP (4 reviews) |
+| Oplevering met maximale kwaliteit | `/ultrawork` → PLAN (plan + 2 reviews) → IMPL → VERIFY (3 reviews) → REFINE (2 reviews + 3 refactoracties) → SHIP (3 reviews) |
 | Bugonderzoek | `/debug` → reproduceren → grondoorzaak → minimale fix → regressietest → scan op vergelijkbare patronen |
 | Van design naar implementatie | `/brainstorm` → ontwerpdocument → `/plan` → taakopdeling → `/work` → parallelle implementatie → `/review` → `/scm` |
 | Nieuwe codebase instellen | `/deepinit` → AGENTS.md |

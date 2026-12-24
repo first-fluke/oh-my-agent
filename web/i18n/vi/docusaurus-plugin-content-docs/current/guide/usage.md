@@ -200,40 +200,38 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 /ultrawork Build a payment processing module with Stripe integration
 ```
 
-**Điều xảy ra (5 giai đoạn, 17 bước, 12 bước review cô lập):**
+**Điều xảy ra (5 giai đoạn, 15 bước, 10 bước review cô lập):**
 
-**Giai đoạn 1, PLAN (Bước 1-4, Agent PM inline):**
+**Giai đoạn 1, PLAN (Bước 1 trong session này, Bước 2-3 do reviewer QA mới):**
 - Bước 1: Tạo kế hoạch với phân rã task, API contract, phụ thuộc
 - Bước 2: Review kế hoạch (kiểm tra đầy đủ; mọi yêu cầu đã được ánh xạ chưa?)
-- Bước 3: Meta review (tự xác minh review có đủ không)
-- Bước 4: Review over-engineering (tập trung MVP, không phức tạp không cần thiết)
+- Bước 3: Review over-engineering (tập trung MVP, không phức tạp không cần thiết)
 - PLAN_GATE: Kế hoạch được ghi lại, giả định liệt kê, phạm vi được cho phép
 
-**Giai đoạn 2, IMPL (Bước 5, Dev Agent được spawn):**
+**Giai đoạn 2, IMPL (Bước 4, Dev Agent được spawn):**
 - Agent backend triển khai tích hợp Stripe (webhook, idempotency, xử lý lỗi)
 - Agent frontend xây checkout flow và UI trạng thái thanh toán
-- Bước 5.2: Chỉ ghi baseline khi cần một phép so sánh đo lường đã được xác định
+- Chỉ ghi baseline khi cần một phép so sánh đo lường đã được xác định
 - IMPL_GATE: Kiểm tra không sinh file đầu ra và test áp dụng đều pass, chỉ sửa file trong kế hoạch; chỉ chạy kiểm tra build khi được yêu cầu rõ
 
-**Giai đoạn 3, VERIFY (Bước 6-8, Agent QA được spawn):**
-- Bước 6: Review đồng bộ (triển khai có khớp kế hoạch không?)
-- Bước 7: Review bảo mật/lỗi (OWASP, npm audit, best practice bảo mật Stripe)
-- Bước 8: Review cải thiện/hồi quy (không đưa regression vào)
+**Giai đoạn 3, VERIFY (Bước 5-7, mỗi bước một reviewer QA mới):**
+- Bước 5: Review đồng bộ (triển khai có khớp kế hoạch không?)
+- Bước 6: Review bảo mật/lỗi (OWASP, npm audit, best practice bảo mật Stripe)
+- Bước 7: Review cải thiện/hồi quy (không đưa regression vào)
 - VERIFY_GATE: Không CRITICAL, không HIGH, đạt các mục tiêu đo lường áp dụng của project
 
-**Giai đoạn 4, REFINE (Bước 9-13, Agent Refactor được spawn):**
-- Bước 9: Tách file (> 500 dòng) và function (> 50 dòng)
-- Bước 10: Review tích hợp/tái sử dụng (loại logic trùng)
-- Bước 11: Review side effect (truy vết cascade impact bằng `s.lsp.find_referencing_symbols`)
-- Bước 12: Review toàn bộ thay đổi (nhất quán tên, đồng bộ style)
-- Bước 13: Dọn dead code
+**Giai đoạn 4, REFINE (Bước 8-12, reviewer QA cho Bước 9 và 11, sau đó là Agent Refactor):**
+- Bước 8: Tách file (> 500 dòng) và function (> 50 dòng)
+- Bước 9: Review tích hợp/tái sử dụng (loại logic trùng)
+- Bước 10: Review side effect (truy vết cascade impact bằng `s.lsp.find_referencing_symbols`)
+- Bước 11: Review toàn bộ thay đổi (nhất quán tên, đồng bộ style)
+- Bước 12: Dọn dead code
 - REFINE_GATE: Không còn hồi quy đo được chưa giải quyết, code sạch
 
-**Giai đoạn 5, SHIP (Bước 14-17, Agent QA được spawn):**
-- Bước 14: Review chất lượng mã (lint, type, coverage)
-- Bước 15: Xác minh UX Flow (hành trình thanh toán end-to-end)
-- Bước 16: Review vấn đề liên quan (kiểm tra cascade impact cuối)
-- Bước 17: Sẵn sàng triển khai (quản lý secret, script migration, kế hoạch rollback)
+**Giai đoạn 5, SHIP (Bước 13-15, mỗi bước một reviewer QA mới):**
+- Bước 13: Review chất lượng mã (lint, type, coverage)
+- Bước 14: Xác minh UX Flow (hành trình thanh toán end-to-end)
+- Bước 15: Sẵn sàng triển khai (kiểm tra cascade impact cuối, quản lý secret, script migration, kế hoạch rollback)
 - SHIP_GATE: Tất cả kiểm tra pass; kế thừa quyền hiện có. Xuất bản hoặc triển khai cần quyền cho hành động đó.
 
 ---
@@ -244,7 +242,7 @@ Task khác vendor và `model_preset: free` dùng `oma agent spawn`. Native dispa
 |---------|------|-------------|-------------|
 | `/oma-mode` | Liên tục | Nhận một mục tiêu, chọn route, chạy nó và tiếp tục đến khi điều kiện hoàn thành được thỏa hoặc chạm một giới hạn | Khi bạn muốn giao một mục tiêu thay vì tự chọn workflow |
 | `/work` | Liên tục | Workflow nhóm đa agent chuẩn: tải `plan-*.json` có sẵn hoặc tạo plan qua PM, dispatch các chuyên gia song song, xác minh task và chạy QA review | Tính năng trải trên nhiều lĩnh vực hoặc chạy một plan từ `/plan` |
-| `/ultrawork` | Liên tục | Workflow chất lượng 5 giai đoạn, 17 bước, 12 checkpoint review cô lập | Giao hàng chất lượng tối đa, mã production-critical |
+| `/ultrawork` | Liên tục | Workflow chất lượng 5 giai đoạn, 15 bước, 10 checkpoint review cô lập | Giao hàng chất lượng tối đa, mã production-critical |
 | `/plan` | Không liên tục | Phân tách task do PM dẫn dắt, API contract và artifact plan trong `docs/plans/work/` (`NNN-name.md` tuần tự, trường Status theo lifecycle) | Trước công việc đa agent phức tạp; tính năng phức tạp cần theo dõi và log quyết định |
 | `/brainstorm` | Không liên tục | Khám phá hướng tiếp cận với 2-3 đề xuất và một bản nháp trong `docs/decisions/` | Trước khi cam kết hướng triển khai |
 | `/deepinit` | Không liên tục | Ghi vào AGENTS.md những gì code không nói; tài liệu khác khi được yêu cầu | Thiết lập oh-my-agent trong codebase hiện có |
@@ -391,7 +389,7 @@ Flag `-w` của `agent spawn` cô lập agent trong thư mục cụ thể. Đi�
 
 9. **Cấu hình `model_preset`.** Bắt đầu với `auto`, chọn preset cố định như `claude`, `antigravity`, `codex`, `qwen`, `cursor`, `kiro` hoặc `mixed`, hay dùng `free` với gateway local. Thêm override `agents:` để điều chỉnh chi tiết. Xem [Cấu hình model theo từng agent](./per-agent-models.md).
 
-10. **Dùng `/ultrawork` khi bạn muốn toàn bộ quy trình review của nó.** Workflow 5 giai đoạn chạy 12 bước review cô lập; chỉ tải skill không chạy các kiểm tra đó.
+10. **Dùng `/ultrawork` khi bạn muốn toàn bộ quy trình review của nó.** Workflow 5 giai đoạn chạy 10 bước review cô lập; chỉ tải skill không chạy các kiểm tra đó.
 
 ---
 

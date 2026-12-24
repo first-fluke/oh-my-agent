@@ -15,7 +15,7 @@ description: oh-my-agent のワークフローを網羅するリファレンス�
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | 自律モード：目標を伝えるとルートを選んで実行し、目標を達成するまで続ける | はい |
 | [`/work`](#work) | 複数ドメインにまたがる構築を 1 回の実行で行う: プランを読み込むか PM に書かせ、タスクごとのチェック付きで並列実装し、QA レビューと修正ループを回す | はい |
-| [`/ultrawork`](#ultrawork) | 12 個の分離レビューステップを持つ 5 フェーズの品質ワークフロー | はい |
+| [`/ultrawork`](#ultrawork) | 10 個の分離レビューステップを持つ 5 フェーズの品質ワークフロー | はい |
 | [`/plan`](#plan) | 依存関係と API コントラクトを含む PM のタスク分解 | いいえ |
 | [`/brainstorm`](#brainstorm) | 計画前のデザインファーストのアイデア出し | いいえ |
 | [`/architecture`](#architecture) | アーキテクチャの意思決定、レビュー、ADR | いいえ |
@@ -141,7 +141,7 @@ flowchart TD
 
 ### /ultrawork
 
-**説明：** 品質に焦点を当てたワークフローです。5 フェーズ、全 17 ステップ、12 個の分離レビューを持ちます。各フェーズには、次に進む前に通過しなければならないゲートがあります。
+**説明：** 品質に焦点を当てたワークフローです。`/work` に 10 個の分離レビューを加えたもので、5 フェーズ、15 ステップからなります。各フェーズには、次に進む前に通過しなければならないゲートがあります。
 
 **永続：** はい。状態ファイルは `.agents/state/ultrawork-state-{sessionId}.json` です。
 
@@ -155,13 +155,13 @@ flowchart TD
 
 | フェーズ | ステップ | エージェント | レビュー観点 |
 |-------|-------|-------|-------------------|
-| **PLAN** | 1-4 | PM Agent（作成者、Step 1）+ CCR レビュアー（Steps 2-4） | 完全性、メタレビュー、過剰エンジニアリング/シンプルさ |
-| **IMPL** | 5 | Dev Agents（スポーン） | 実装 |
-| **VERIFY** | 6-8 | CCR レビュアー | 整合性、安全性（OWASP）、回帰防止 |
-| **REFINE** | 9-13 | Refactor Agent（Steps 9、11、13）+ CCR レビュアー（Steps 10、12） | ファイル分割、再利用性、カスケード影響、一貫性、デッドコード |
-| **SHIP** | 14-17 | CCR レビュアー | コード品質（lint / coverage）、UX フロー、関連課題、デプロイ準備 |
+| **PLAN** | 1-3 | PM Agent（作成者、Step 1）+ CCR レビュアー（Steps 2-3） | 完全性、過剰エンジニアリング/シンプルさ |
+| **IMPL** | 4 | Dev Agents（スポーン） | 実装 |
+| **VERIFY** | 5-7 | CCR レビュアー | 整合性、安全性（OWASP）、回帰防止 |
+| **REFINE** | 8-12 | Refactor Agent（Steps 8、10、12）+ CCR レビュアー（Steps 9、11） | ファイル分割、再利用性、カスケード影響、一貫性、デッドコード |
+| **SHIP** | 13-15 | CCR レビュアー | コード品質（lint / coverage）、UX フロー、デプロイ準備 |
 
-各レビューステップは、それぞれ新しいコンテキストを持つ専用のレビュアーサブエージェントとして実行されます（[クロスコンテキストレビュー](../getting-started/glossary.md#cross-context-review-ccr)）。PM Agent が自分のプランをインラインでレビューすることはありません。
+各レビューステップは、それぞれ新しいコンテキストを持つ専用のレビュアーサブエージェントとして実行されます（[クロスコンテキストレビュー](../getting-started/glossary.md#cross-context-review-ccr)）。PM Agent が自分のプランをインラインでレビューすることはありません。レビュアー自身はチェックを実行しません。各フェーズの前に、レビュアーに必要なもの（テストと監査、のちに lint、型チェック、カバレッジ）をセッションが一度だけ実行し、その出力を渡します。
 
 **ゲートの定義：**
 
@@ -172,32 +172,28 @@ flowchart TD
 - **SHIP_GATE：** 品質チェック、UX 検証、関連課題、デプロイ準備チェックリストが完了し、適用対象のプロジェクト計測目標を最新の証拠で満たしています。既存の承認を引き継ぎますが、公開またはデプロイにはその操作の承認が必要です。
 
 **ゲートに失敗した場合：**
-- 1 回目の失敗：該当ステップへ戻って修正し、再試行します。
-- 同じ問題で 2 回目の失敗：原因を再評価します。残りの予算内で試す価値のある代替案があれば、分離した実験を、必要な動作と定義済みの指標に照らして比較します。
-- 上限：PLAN の失敗で Step 1 に戻れるのは、最初のタスクをディスパッチする前だけです（以降、プランは変更できません）。VERIFY と REFINE の再試行は、ゲート失敗回数が設定済みの上限（デフォルトは VERIFY + REFINE で 5 サイクル）に達するか、セッションのコスト上限を超えると停止します。
+- 該当ステップへ戻って原因を修正します。原因がわかっていれば指摘を添えて一度やり直し、わからなければ異なる仮説を二つ並行して試します。
+- 上限：PLAN の失敗で Step 1 に戻れるのは、最初のタスクをディスパッチする前だけです（以降、プランは変更できません）。どのフェーズでも、試行はタスクごとに合計 3 回（または `max_attempts`）、レビューは変更ごとに 2 ラウンドです。`session.quota_cap` が数えるのは `oma agent spawn` の実行だけです。上限に達するとワークフローは停止し、結果を残して、まだ失敗しているチェックとともに `partial` と報告します。
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **条件付きの拡張：** 定義済みの指標による比較、実験の判断と証拠、予算内での仮説探索、再利用できる原因に裏づけられた教訓。
@@ -554,7 +550,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 
 `oma goal set` は、アクティブな永続ワークフローに機械的な完了契約を追加します。
 
-- `--gate typecheck|test|lint`：Stop フックは、その `package.json` スクリプトが成功した場合だけセッションの終了を許可します（シェルを使わず argv 配列として実行し、自由形式コマンドは意図的に拒否します）。失敗時は末尾の出力でブロックし、失敗とタイムアウトは再強化制限に数えるため、赤いゲートが永遠に停止を妨げることはありません。
+- `--gate typecheck|test|lint`：Stop フックは、その `package.json` スクリプトが成功した場合だけセッションの終了を許可します（シェルを使わず argv 配列として実行し、自由形式コマンドは意図的に拒否します）。失敗時は末尾の出力でブロックし、失敗とタイムアウトは再強化制限に数えるため、赤いゲートが永遠に停止を妨げることはありません。ゲートが通ると、ワークフローはどの段階にあっても終了するため、終わり近くで設定してください。`/work` と `/ultrawork` は、プロジェクトに `typecheck` または `lint` のスクリプトがあって成功する場合に、最後のステップでこれを設定します。
 - `--budget-minutes <n>`：アクティベーションからの実時間予算です。超過するとワークフローを無効化し、正直な部分停止を許可します。セッションイベント履歴に記録します。
 
 契約がない場合、永続モードは上記のとおりに動作し、契約はオプトインです。詳細は [CLI コマンドリファレンス](../cli-interfaces/commands.md#goal-set)の `goal set` を参照してください。
@@ -579,7 +575,7 @@ oh-my-agent は各ユーザーメッセージの処理前に `UserPromptSubmit` 
 | 最初から最後まで任せる目標 | `/oma-mode` → ルートを選択 → 完了条件が満たされるまで続行 → レポート |
 | 複雑なマルチドメインプロジェクト | `/work` → PM が計画 → 承認済みの範囲でレビュー → エージェントをスポーン → QA レビュー → 問題を修正 → レポート |
 | 固まったプランの実行 | `/plan` → タスク分解 → `/work` → 依存関係を解決 → 独立したタスクをスポーン → タスクごとに検証 → レポート |
-| 最高品質のデリバリー | `/ultrawork` → PLAN（プラン + 3 レビュー） → IMPL → VERIFY（3 レビュー） → REFINE（2 レビュー + 3 リファクタリング） → SHIP（4 レビュー） |
+| 最高品質のデリバリー | `/ultrawork` → PLAN（プラン + 2 レビュー） → IMPL → VERIFY（3 レビュー） → REFINE（2 レビュー + 3 リファクタリング） → SHIP（3 レビュー） |
 | バグ調査 | `/debug` → 再現 → 根本原因 → 最小限の修正 → 回帰テスト → 類似パターンの調査 |
 | デザインから実装へ | `/brainstorm` → 設計ドキュメント → `/plan` → タスク分解 → `/work` → 並列実装 → `/review` → `/scm` |
 | 新しいコードベースのセットアップ | `/deepinit` → AGENTS.md |

@@ -1,103 +1,62 @@
-# Multi-Review Protocol
+# Review Guides
 
-## Core Principle
-**Every task is reviewed multiple times from different perspectives.**
+For the ten reviews of `/ultrawork`. A reviewer reads "Every review" and its own section, nothing else here.
 
----
+## Every review
 
-## Cross-Context Review (CCR) Mandate
+### Isolation contract
 
-**Every review below runs in a fresh, context-isolated reviewer subagent — never inline in the main session, and never batched with implementation work or another review.**
+A review runs in a new agent: never in the session that did or coordinated the work, and never together with the work or with another review. Its prompt holds only
 
-### Scope of this review contract
-Ultrawork is an explicitly selected review workflow. Fresh reviewer contexts separate evaluation from the implementer's reasoning. The ten review steps remain its current execution contract; ordinary tasks do not activate them automatically.
+1. what is reviewed, by path, so that the reviewer reads it fresh: the plan, the diff, the changed files, the output of the checks, and the request word for word
+2. the section of this file that says what to look for.
 
-Do not infer that this review count is optimal for every model or task. Before changing the default contract, compare additional verified findings, completion, latency, and cost across the supported models and task risks using the evaluation guidance in `../../../skills/oma-skill-creation/resources/prompt-evaluation.md`. Keep current evidence and isolation requirements until a revised contract is validated.
+It never holds the history of a session, the reasons of those who did the work, or the verdict of another review.
 
-### Isolation contract (per review)
-Each reviewer subagent's prompt MUST contain ONLY:
-1. The **durable artifacts** under review, referenced by path so the reviewer reads them fresh: git diff, changed files, `.agents/results/plan-{sessionId}.json`, prior `result-*.md`, and test/lint output.
-2. **That single review's guide section** from below.
+### Report
 
-Each reviewer subagent's prompt MUST NOT contain:
-- the main session's conversation history,
-- the implementation agent's reasoning or self-justification, or
-- any prior review's verdict.
+Do only the review that your prompt names; the other subjects of `oma-qa` belong to other reviewers. Verdict and form are those of `.agents/agents/qa-reviewer.md`. Add the name of the review and the files that you have read. In a review of the plan, a finding names the task or the requirement in place of `file:line`.
 
-### Verdict output
-The reviewer writes a structured verdict to memory per `.agents/skills/_shared/runtime/memory-protocol.md`:
+## 1. Completeness (step 2)
 
-```
-review: <name> (Step N)
-verdict: PASS | FAIL
-findings: [ { severity: CRITICAL|HIGH|MEDIUM|LOW, file:line, description, fix } ]
-evidence: <artifact paths the reviewer actually read>
-```
+Is anything missing? Compare every requirement of the request with the tasks of the plan. It passes when each one has a task that covers it.
 
-The phase coordinator collects these verdicts and folds them into the phase's `result-*.md` (`result-qa-verify-{sessionId}.md` for VERIFY, `result-qa-ship-{sessionId}.md` for SHIP) and `session-ultrawork-{sessionId}.md` records. Dispatch mechanics (native subagent vs `oma agent spawn`) are defined once in the **Cross-Context Review (CCR) Dispatch** section of `ultrawork.md`.
+## 2. Simplicity (step 3)
 
----
+Is this more than the request needs? Ask of every component why it has to exist. "Might need it later" and speculative features go.
 
-## Review Types Guide
+## 3. Alignment (step 5)
 
-### 1. Completeness Review (Step 2)
-- **Question**: "Is anything missing?"
-- **Check**: Map requirements to plan items
-- **Pass Condition**: All requirements reflected in plan
+Was built what was asked for? Compare the plan with the code, point by point and in both directions: nothing is missing, nothing is extra.
 
-### 2. Simplicity Review (Step 3)
-- **Question**: "Is this over-engineered?"
-- **Check**: Question necessity of each component
-- **Remove**: "Might need later", speculative features
+## 4. Safety (step 6)
 
-### 3. Alignment Review (Step 5)
-- **Question**: "Did we build what was requested?"
-- **Check**: Compare plan vs implementation
-- **Pass Condition**: 1:1 mapping confirmed
+Is anything dangerous? Go through the OWASP Top 10, look for bugs, and read the output of the dependency audit.
 
-### 4. Safety Review (Step 6)
-- **Question**: "Is there anything dangerous?"
-- **Check**: OWASP Top 10, potential bugs
-- **Tools**: npm audit, bandit, lighthouse
-- **Pass Condition**: Zero CRITICAL/HIGH issues
+## 5. Regression (step 7)
 
-### 5. Regression Review (Step 7)
-- **Question**: "Did improvements break anything?"
-- **Check**: Existing tests pass, existing features work
-- **Pass Condition**: No regressions
+Did the change break anything? The existing tests pass, and the features that use the changed code still work.
 
-### 6. Reusability Review (Step 9)
-- **Question**: "Can we leverage existing code?"
-- **Check**: Similar functions/components exist
-- **Action**: Integrate if reusable
+## 6. Reuse (step 9)
 
-### 7. Consistency Review (Step 11)
-- **Question**: "Is everything harmonious?"
-- **Check**: Naming, style, architecture consistency
-- **Pass Condition**: Aligns with existing codebase
+Does the project already have it? Look for similar functions and components, and name what the new code should use in place of its own.
 
-### 8. Quality Review (Step 13)
-- **Question**: "Does it meet quality standards?"
-- **Check**: lint, types, coverage, complexity
-- **Pass Condition**: All quality metrics pass
+## 7. Consistency (step 11)
 
-### 9. UX Flow Review (Step 14)
-- **Question**: "Do the user-facing flows still work end to end?"
-- **Check**: Walk the primary user journeys affected by the diff — routes, navigation, forms, error/empty/loading states
-- **Pass Condition**: No broken or degraded user journey
+Does it fit in? Compare names, style and architecture with the code around it.
 
-### 10. Deployment Readiness Review (Step 15)
-- **Question**: "Is this ready to deploy without unhandled side effects?"
-- **Check**: Final cascade impact (References of every changed symbol), hardcoded secrets, migration safety, and complete SHIP_GATE checklist verification
-- **Pass Condition**: Readiness criteria in `phase-gates.md` → SHIP_GATE are met; authorization follows the shared execution policy
+## 8. Quality (step 13)
 
----
+Does it meet the standards of the project? Lint, types, coverage, complexity.
 
-## Failure Recovery
+## 9. User flow (step 14)
 
-| Review | Return Point on Failure |
-|--------|------------------------|
-| Step 2-3 | Step 1 (Revise plan) |
-| Step 5-7 | Step 4 (Fix implementation) |
-| Step 9-12 | Step 8 (Restart refinement) |
-| Step 13-15 | Appropriate phase based on failure |
+Do the flows of the users still work from end to end? Walk the main ones that the diff touches: routes, navigation, forms, and the states for error, empty and loading.
+
+## 10. Release (step 15)
+
+Can this go out without a surprise? Look at every use of each changed symbol, at secrets in the code and at the migrations, and go through SHIP_GATE in `phase-gates.md`.
+
+## The number of reviews
+
+Ten reviews are what `/ultrawork` promises to those who choose it; other work does not start them. Whether another number is better is a question for an evaluation (`../../../skills/oma-skill-creation/resources/prompt-evaluation.md`), which compares verified findings, completion, time and cost across models and risks. Until then keep all ten, each in a context of its own.

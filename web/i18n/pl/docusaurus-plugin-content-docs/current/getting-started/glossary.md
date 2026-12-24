@@ -74,7 +74,7 @@ Dziennik zdarzeń to zapis sesji OMA, do którego można tylko dopisywać, przec
 
 ### Przegląd międzykontekstowy (CCR) {#cross-context-review-ccr}
 
-Przegląd międzykontekstowy (Cross-Context Review) to reguła, zgodnie z którą każdy etap przeglądu w `/ultrawork` działa w świeżym, odizolowanym kontekstowo subagencie recenzującym. Recenzent otrzymuje wyłącznie przeglądane artefakty, wskazane ścieżkami (diff, zmienione pliki, plan, wcześniejsze wyniki, wyjście testów), oraz przewodnik dla tego jednego przeglądu; nigdy nie widzi historii głównej sesji ani rozumowania implementującego. Każdy recenzent zapisuje ustrukturyzowany werdykt, który zbiera koordynator fazy. Zobacz [/ultrawork](../core-concepts/workflows.md#ultrawork).
+Przegląd międzykontekstowy (Cross-Context Review) to reguła, zgodnie z którą każdy etap przeglądu w `/ultrawork` działa w świeżym, odizolowanym kontekstowo subagencie recenzującym. Recenzent otrzymuje wyłącznie przeglądane artefakty, wskazane ścieżkami (diff, zmienione pliki, plan, wyjście testów), oraz przewodnik dla tego jednego przeglądu; nigdy nie widzi historii głównej sesji ani rozumowania implementującego. Każdy recenzent zapisuje ustrukturyzowany werdykt, który zbiera koordynator fazy. Zobacz [/ultrawork](../core-concepts/workflows.md#ultrawork).
 
 ### Charter {#charter}
 

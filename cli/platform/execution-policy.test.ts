@@ -95,6 +95,12 @@ describe("shared execution policy", () => {
       planReviews.every((line) => line.includes(" {sessionId}-planreview")),
     ).toBe(true);
     expect(work).toContain("report `partial` or `failed`, never `completed`");
+    // A gate that passes ends the workflow wherever it stands, so only the last
+    // step may set one.
+    expect(work.indexOf("`oma goal set --gate typecheck`")).toBeGreaterThan(
+      work.indexOf("## 8. Report"),
+    );
+    expect(ultrawork).not.toContain("oma goal set");
     expect(dispatch).toMatch(
       /the first, retries and exploration together \| 3, or `max_attempts`/,
     );
@@ -175,6 +181,7 @@ describe("shared execution policy", () => {
   it("keeps the numbers for repeated work in dispatch.md", () => {
     for (const file of [
       "workflows/work.md",
+      "workflows/ultrawork.md",
       "workflows/review.md",
       "skills/oma-orchestration/SKILL.md",
     ]) {
@@ -184,5 +191,23 @@ describe("shared execution policy", () => {
         /\b\d+ (?:\w+ )?(?:times|cycles|rounds|attempts)\b|\| *\d+ *\|/i,
       );
     }
+  });
+  // The prompt of a reviewer names one section, so a step without a guide sends
+  // it nowhere.
+  it("has a guide for each review step of /ultrawork", () => {
+    const read = (file: string) =>
+      readFileSync(join(root, ".agents/workflows", file), "utf8");
+    const steps = [
+      ...read("ultrawork.md").matchAll(/^\| [A-Z]* ?\| ([^|]+) \|[^|]*\|$/gm),
+    ].flatMap(([, column = ""]) => column.match(/\d+ [a-z][a-z ]+/g) ?? []);
+    const guides = [
+      ...read("ultrawork/resources/multi-review-protocol.md").matchAll(
+        /^## \d+\. (.+) \(step (\d+)\)$/gm,
+      ),
+    ].map(([, name = "", step]) => `${step} ${name.toLowerCase()}`);
+    const work = ["1 plan", "4 the work", "12 cleanup"];
+    expect(steps).toEqual(expect.arrayContaining(work));
+    expect(guides).toHaveLength(10);
+    expect(steps.filter((step) => !work.includes(step))).toEqual(guides);
   });
 });

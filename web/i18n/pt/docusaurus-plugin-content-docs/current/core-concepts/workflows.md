@@ -15,7 +15,7 @@ Alguns workflows são [persistentes](../getting-started/glossary.md#persistent-w
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | Modo autônomo: informe um objetivo e ele escolhe a rota, executa-a e continua até o objetivo ser atingido | Sim |
 | [`/work`](#work) | Uma construção multidomínio em uma única execução: carrega um plano ou faz o PM escrever um, implementação paralela com verificações por tarefa, revisão de QA, ciclo de correção | Sim |
-| [`/ultrawork`](#ultrawork) | O workflow de qualidade de 5 fases com 12 etapas de revisão isoladas | Sim |
+| [`/ultrawork`](#ultrawork) | O workflow de qualidade de 5 fases com 10 etapas de revisão isoladas | Sim |
 | [`/plan`](#plan) | Breakdown de tarefas pelo PM com dependências e contratos de API | Não |
 | [`/brainstorm`](#brainstorm) | Ideação orientada por design antes do planejamento | Não |
 | [`/architecture`](#architecture) | Decisões de arquitetura, revisões e ADRs | Não |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**Descrição:** O workflow focado em qualidade. Tem 5 fases, 17 etapas no total e 12 etapas de revisão isoladas. Cada fase tem um portão que deve passar antes de prosseguir.
+**Descrição:** O workflow focado em qualidade: `/work` mais dez revisões isoladas. Tem 5 fases com 15 etapas. Cada fase tem um portão que deve passar antes de prosseguir.
 
 **Persistente:** Sim. Arquivo de estado: `.agents/state/ultrawork-state-{sessionId}.json`.
 
@@ -150,13 +150,13 @@ flowchart TD
 
 | Fase | Etapas | Agente | Perspectiva de Revisão |
 |------|--------|--------|----------------------|
-| **PLAN** | 1-4 | Agente PM (autor, Step 1) + revisores CCR (Steps 2-4) | Completude, Meta-revisão, Over-engineering/Simplicidade |
-| **IMPL** | 5 | Agentes Dev (spawned) | Implementação |
-| **VERIFY** | 6-8 | Revisores CCR | Alinhamento, Segurança (OWASP), Prevenção de Regressão |
-| **REFINE** | 9-13 | Agente Refactor (Steps 9, 11, 13) + revisores CCR (Steps 10, 12) | Divisão de arquivos, Reusabilidade, Impacto em Cascata, Consistência, Código Morto |
-| **SHIP** | 14-17 | Revisores CCR | Qualidade de Código (lint/coverage), Fluxo UX, Problemas Relacionados, Prontidão para Deploy |
+| **PLAN** | 1-3 | Agente PM (autor, Step 1) + revisores CCR (Steps 2-3) | Completude, Over-engineering/Simplicidade |
+| **IMPL** | 4 | Agentes Dev (spawned) | Implementação |
+| **VERIFY** | 5-7 | Revisores CCR | Alinhamento, Segurança (OWASP), Prevenção de Regressão |
+| **REFINE** | 8-12 | Agente Refactor (Steps 8, 10, 12) + revisores CCR (Steps 9, 11) | Divisão de arquivos, Reusabilidade, Impacto em Cascata, Consistência, Código Morto |
+| **SHIP** | 13-15 | Revisores CCR | Qualidade de Código (lint/coverage), Fluxo UX, Prontidão para Deploy |
 
-Cada etapa de revisão é executada por seu próprio subagente revisor com contexto novo ([Revisão entre contextos (CCR)](../getting-started/glossary.md#cross-context-review-ccr)). O Agente PM não revisa o próprio plano inline.
+Cada etapa de revisão é executada por seu próprio subagente revisor com contexto novo ([Revisão entre contextos (CCR)](../getting-started/glossary.md#cross-context-review-ccr)). O Agente PM não revisa o próprio plano inline. Os revisores não executam verificações. Antes de cada fase, a sessão executa uma vez o que eles precisam (testes e auditoria; depois lint, tipos e cobertura) e entrega a saída a eles.
 
 **Definições de portão:**
 - **PLAN_GATE:** Plano documentado, suposições listadas, alternativas consideradas, revisão de over-engineering feita, escopo autorizado.
@@ -166,32 +166,28 @@ Cada etapa de revisão é executada por seu próprio subagente revisor com conte
 - **SHIP_GATE:** Verificações de qualidade passam, UX verificado, problemas relacionados resolvidos, checklist de deploy completo, metas de medição aplicáveis do projeto atingidas com evidência atual. Reutilizar a autorização existente; publicar ou fazer deploy exige autorização para essa ação.
 
 **Comportamento em falha de portão:**
-- Primeira falha: retornar à etapa relevante, corrigir e tentar novamente.
-- Segunda falha no mesmo problema: reavaliar a causa; se houver alternativas que mereçam ser testadas dentro do orçamento restante, comparar experimentos isolados com o comportamento exigido e as métricas definidas.
-- Limites: uma falha em PLAN volta ao Step 1 somente antes do primeiro dispatch de tarefa (depois disso, o plano é imutável). Os retries de VERIFY e REFINE param quando a contagem de falhas de portão atinge o máximo configurado (padrão de 5 ciclos VERIFY + REFINE) ou quando o teto de custo da sessão é excedido.
+- Voltar à etapa relevante e corrigir a causa: uma nova tentativa com os achados quando a causa é conhecida, ou duas hipóteses diferentes em paralelo quando não é.
+- Limites: uma falha em PLAN volta ao Step 1 somente antes do primeiro dispatch de tarefa (depois disso, o plano é imutável). Em cada fase, uma tarefa tem 3 tentativas no total (ou `max_attempts`) e uma mudança, 2 rodadas de revisão. `session.quota_cap` conta apenas execuções de `oma agent spawn`. Ao atingir um limite, o workflow para, mantém os resultados e relata `partial` com as verificações que ainda falham.
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **Aprimoramentos condicionais:** Comparações de métricas definidas, decisões e evidências de experimentos, exploração de hipóteses com orçamento e lições apoiadas em causas reutilizáveis.
@@ -548,7 +544,7 @@ Ele não bloqueia nem conta enquanto a sessão espera: seus subagentes ou comand
 
 `oma goal set` anexa um contrato mecânico de conclusão a um workflow persistente ativo:
 
-- `--gate typecheck|test|lint`: o hook Stop permite que a sessão termine **somente quando o script correspondente de package.json passar** (executado como um array de argv, sem shell; comandos livres são rejeitados por design). Em caso de falha, bloqueia com o final da saída; falhas e timeouts contam para o limite de reforço, para que um portão vermelho não bloqueie indefinidamente.
+- `--gate typecheck|test|lint`: o hook Stop permite que a sessão termine **somente quando o script correspondente de package.json passar** (executado como um array de argv, sem shell; comandos livres são rejeitados por design). Em caso de falha, bloqueia com o final da saída; falhas e timeouts contam para o limite de reforço, para que um portão vermelho não bloqueie indefinidamente. Um portão que passa encerra o workflow onde quer que ele esteja, então defina-o perto do fim. `/work` e `/ultrawork` fazem isso na última etapa, com `typecheck` ou `lint`, quando o projeto tem esse script e ele passa.
 - `--budget-minutes <n>`: orçamento de tempo de parede contado a partir da ativação. Ao excedê-lo, o workflow é desativado e permite uma parada parcial honesta, registrada na trilha de eventos da sessão.
 
 Sem um contrato, o modo persistente se comporta como descrito acima; o contrato é opcional. Consulte `goal set` na [referência de comandos da CLI](../cli-interfaces/commands.md#goal-set).
@@ -572,7 +568,7 @@ O workflow também pode terminar naturalmente quando todas as etapas são conclu
 | Um objetivo delegado de ponta a ponta | `/oma-mode` → selecionar a rota → continuar até que a condição de término seja satisfeita → relatório |
 | Projeto multi-domínio complexo | `/work` → PM planeja → revisão dentro do escopo autorizado → agentes são iniciados → QA revisa → corrigir problemas → relatório |
 | Executar um plano definido | `/plan` → breakdown de tarefas → `/work` → resolver dependências → iniciar tarefas independentes → verificar cada tarefa → relatório |
-| Entrega de qualidade máxima | `/ultrawork` → PLAN (plano + 3 revisões) → IMPL → VERIFY (3 revisões) → REFINE (2 revisões + 3 ações de refatoração) → SHIP (4 revisões) |
+| Entrega de qualidade máxima | `/ultrawork` → PLAN (plano + 2 revisões) → IMPL → VERIFY (3 revisões) → REFINE (2 revisões + 3 ações de refatoração) → SHIP (3 revisões) |
 | Investigação de bug | `/debug` → reproduzir → causa raiz → correção mínima → teste de regressão → varredura de padrões similares |
 | Pipeline design-para-implementação | `/brainstorm` → documento de design → `/plan` → breakdown de tarefas → `/work` → implementação paralela → `/review` → `/scm` |
 | Setup de novo codebase | `/deepinit` → AGENTS.md |

@@ -184,7 +184,7 @@ Los contratos API son el mecanismo de sincronización entre agentes. La regla de
 
 4. **Las violaciones de contrato se detectan antes de la fusión.** El Paso 4 de `/work` usa el proveedor configurado de inteligencia de código para verificar la alineación del contrato API entre agentes.
 
-5. **La revisión QA comprueba el cumplimiento del contrato.** La revisión de alineación del agente QA (Paso 6 de ultrawork) compara explícitamente la implementación con el plan, incluidos los contratos API.
+5. **La revisión QA comprueba el cumplimiento del contrato.** La revisión de alineación del agente QA (Paso 5 de ultrawork) compara explícitamente la implementación con el plan, incluidos los contratos API.
 
 Sin contratos, un agente de backend podría devolver `{ "user_id": 1 }` mientras el agente de frontend consume `{ "userId": 1 }`. La regla de contratos primero evita este tipo de bug de integración.
 
@@ -275,7 +275,7 @@ Después de que todos los agentes completen sus tareas individuales, hay que val
 
 5. **Alineación del esquema de base de datos**: si el agente de base de datos crea migraciones, los modelos ORM de backend deben coincidir exactamente con el esquema.
 
-La revisión de alineación del agente QA (Paso 6 de ultrawork y Paso 6 de work) realiza esta validación entre dominios de forma sistemática.
+La revisión de alineación del agente QA (Paso 5 de ultrawork y Paso 6 de work) realiza esta validación entre dominios de forma sistemática.
 
 ---
 
@@ -289,7 +289,6 @@ Un proyecto multiagente está completo cuando:
 - Se confirmó la alineación de los contratos API entre dominios.
 - El build termina correctamente y todas las pruebas pasan.
 - El informe final se escribió en memoria y se presentó al usuario.
-- El usuario dio la aprobación final (en `/work` y en SHIP_GATE de ultrawork).
 
 ---
 

@@ -184,7 +184,7 @@ API contracts are the synchronization mechanism between agents. The contract-fir
 
 4. **Contract violations are caught before the merge.** Step 4 of `/work` uses the configured code-intelligence provider to verify API contract alignment between agents.
 
-5. **QA review checks contract adherence.** The QA agent's Alignment Review (Step 6 in ultrawork) explicitly compares implementation against the plan, including API contracts.
+5. **QA review checks contract adherence.** The QA agent's Alignment Review (Step 5 in ultrawork) explicitly compares implementation against the plan, including API contracts.
 
 Without contracts, a backend agent might return `{ "user_id": 1 }` while the frontend agent consumes `{ "userId": 1 }`. The contract-first rule prevents this kind of integration bug.
 
@@ -275,7 +275,7 @@ After all agents complete their individual tasks, cross-domain integration must 
 
 5. **Database schema alignment**: If the database agent creates migrations, the backend ORM models must match the schema exactly.
 
-The QA agent's Alignment Review (Step 6 in ultrawork, Step 6 in work) performs this cross-domain validation systematically.
+The QA agent's Alignment Review (Step 5 in ultrawork, Step 6 in work) performs this cross-domain validation systematically.
 
 ---
 
@@ -289,7 +289,6 @@ A multi-agent project is complete when:
 - Cross-domain API contract alignment is confirmed.
 - Build succeeds and all tests pass.
 - The final report is written to memory and presented to the user.
-- User gives final approval (in `/work` and ultrawork's SHIP_GATE).
 
 ---
 

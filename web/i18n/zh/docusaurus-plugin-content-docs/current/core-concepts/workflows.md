@@ -15,7 +15,7 @@ description: OMA 工作流的完整参考，涵盖斜杠命令、持久化与非
 |---|---|---|
 | [`/oma-mode`](#oma-mode) | 自主模式：说出目标，它会选定路由、运行，并持续到目标达成 | 是 |
 | [`/work`](#work) | 一次运行完成跨多个领域的构建：加载计划或由 PM 编写计划，并行实现并逐任务检查，QA 审查，修复循环 | 是 |
-| [`/ultrawork`](#ultrawork) | 包含 12 个隔离审查步骤的 5 阶段质量工作流 | 是 |
+| [`/ultrawork`](#ultrawork) | 包含 10 个隔离审查步骤的 5 阶段质量工作流 | 是 |
 | [`/plan`](#plan) | PM 任务分解，包含依赖关系和 API 契约 | 否 |
 | [`/brainstorm`](#brainstorm) | 规划前以设计为先的创意探索 | 否 |
 | [`/architecture`](#architecture) | 架构决策、评审和 ADR | 否 |
@@ -137,7 +137,7 @@ flowchart TD
 
 ### /ultrawork
 
-**说明**：以质量为核心的工作流。包含 5 个阶段、17 个总步骤和 12 个隔离审查步骤。每个阶段都有必须通过才能继续的关卡。
+**说明**：以质量为核心的工作流：在 `/work` 的基础上增加十次隔离审查。包含 5 个阶段、15 个步骤。每个阶段都有必须通过才能继续的关卡。
 
 **持久化：** 是。状态文件：`.agents/state/ultrawork-state-{sessionId}.json`。
 
@@ -150,13 +150,13 @@ flowchart TD
 
 | 阶段 | 步骤 | 智能体 | 审查视角 |
 |------|------|-------|---------|
-| **PLAN** | 1-4 | PM 智能体（编写者，步骤 1）+ CCR 审查者（步骤 2-4） | 完整性、元审查、过度工程/简洁性 |
-| **IMPL** | 5 | 开发智能体（启动） | 实现 |
-| **VERIFY** | 6-8 | CCR 审查者 | 对齐性、安全性（OWASP）、回归预防 |
-| **REFINE** | 9-13 | 重构智能体（步骤 9、11、13）+ CCR 审查者（步骤 10、12） | 文件拆分、复用性、级联影响、一致性、死代码 |
-| **SHIP** | 14-17 | CCR 审查者 | 代码质量（lint/覆盖率）、UX 流程、相关问题、部署就绪 |
+| **PLAN** | 1-3 | PM 智能体（编写者，步骤 1）+ CCR 审查者（步骤 2-3） | 完整性、过度工程/简洁性 |
+| **IMPL** | 4 | 开发智能体（启动） | 实现 |
+| **VERIFY** | 5-7 | CCR 审查者 | 对齐性、安全性（OWASP）、回归预防 |
+| **REFINE** | 8-12 | 重构智能体（步骤 8、10、12）+ CCR 审查者（步骤 9、11） | 文件拆分、复用性、级联影响、一致性、死代码 |
+| **SHIP** | 13-15 | CCR 审查者 | 代码质量（lint/覆盖率）、UX 流程、部署就绪 |
 
-每个审查步骤都由各自的全新上下文审查子智能体执行（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。PM 智能体不会在流程内审查自己的计划。
+每个审查步骤都由各自的全新上下文审查子智能体执行（[跨上下文审查](../getting-started/glossary.md#cross-context-review-ccr)）。PM 智能体不会在流程内审查自己的计划。审查者自己不运行检查。每个阶段开始前，会话会把审查者需要的内容运行一次（先是测试和审计，之后是 lint、类型检查和覆盖率），并把输出交给他们。
 
 **关卡定义：**
 - **PLAN_GATE：** 计划已文档化、假设已列出、替代方案已考虑、过度工程审查已完成、工作范围已获授权。
@@ -166,32 +166,28 @@ flowchart TD
 - **SHIP_GATE：** 质量检查通过、UX 已验证、相关问题已解决、部署清单完成、适用的项目测量目标已达成并有最新证据支撑。沿用已有授权；发布或部署需获得针对该操作的授权。
 
 **关卡失败行为：**
-- 第一次失败：返回相关步骤，修复，重试。
-- 同一问题第二次失败：重新评估原因；如果剩余预算内值得测试其他方案，则对照所需行为和已定义的指标，比较相互隔离的实验。
-- 限制：PLAN 失败只有在首次分派任务之前才会返回步骤 1（此后计划不可更改）。当关卡失败次数达到配置的上限（默认 5 轮 VERIFY + REFINE）或超出会话成本上限时，VERIFY 和 REFINE 停止重试。
+- 返回相关步骤并修复根因：已知原因时，带着发现重试一次；原因不明时，并行尝试两个不同的假设。
+- 限制：PLAN 失败只有在首次分派任务之前才会返回步骤 1（此后计划不可更改）。在每个阶段，每个任务总共有 3 次尝试（或 `max_attempts`），每项变更有 2 轮审查。`session.quota_cap` 只统计 `oma agent spawn` 的运行。达到上限时，工作流停止、保留结果，并以 `partial` 报告仍未通过的检查。
 
 ```mermaid
 flowchart TD
-  S1["Step 1: PM Agent writes the plan JSON"] --> PR["Steps 2-4: 3 CCR reviewers, completeness, meta-review, simplicity"]
+  S1["Step 1: write the plan JSON, reviews and cleanup included"] --> PR["Steps 2-3: 2 CCR reviewers, completeness, simplicity"]
   PR --> PG{"PLAN_GATE"}
   PG -->|"fail, before first dispatch"| S1
-  PG -->|pass| S5["Step 5: implementation agents in parallel"]
-  S5 --> IG{"IMPL_GATE"}
-  IG -->|"fail: re-spawn failed agents"| S5
-  IG -->|pass| VR["Steps 6-8: 3 CCR reviewers, alignment, safety, regression"]
+  PG -->|pass| S4["Step 4: implementation agents in parallel"]
+  S4 --> IG{"IMPL_GATE"}
+  IG -->|"fail: only the failed tasks"| S4
+  IG -->|pass| VR["Steps 5-7: 3 CCR reviewers, alignment, safety, regression"]
   VR --> VG{"VERIFY_GATE"}
-  VG -->|fail| VL{"cycle limit or cost cap reached?"}
-  VL -->|"no: root-cause fix"| S5
-  VG -->|pass| RF["Steps 9-13: 2 CCR reviews, then refactor actions"]
+  VG -->|"fail: root-cause fix"| S4
+  VG -->|pass| RF["Steps 9, 11: 2 CCR reviewers, then the Refactor Agent for Steps 8, 10, 12"]
   RF --> RG{"REFINE_GATE"}
-  RG -->|fail| RL{"cycle limit or cost cap reached?"}
-  RL -->|"no: re-spawn Refactor Agent"| RF
-  RG -->|"pass, or recorded skip"| SR["Steps 14-17: 4 CCR reviewers, quality, UX, related issues, deployment"]
+  RG -->|"fail: re-spawn Refactor Agent"| RF
+  RG -->|"pass, or recorded skip"| SR["Steps 13-15: 3 CCR reviewers, quality, user flow, deployment"]
   SR --> SG{"SHIP_GATE"}
-  SG -->|"fail: re-run affected steps"| SR
+  SG -->|"fail: back to the phase of the fault"| S4
   SG -->|pass| DONE(["Final results; optional oma docs verify"])
-  VL -->|yes| STOP(["Stop: save step results, report unresolved items"])
-  RL -->|yes| STOP
+  PG & IG & VG & RG & SG -->|"attempts or review rounds used up"| STOP(["Stop: keep the results, report partial"])
 ```
 
 **条件增强：** 已定义指标的对比、实验决策与证据、有预算限制的假设探索，以及有可复用原因支撑的经验教训。
@@ -547,7 +543,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 
 `oma goal set` 会为活跃的持久化工作流附加机械完成契约：
 
-- `--gate typecheck|test|lint`：Stop 钩子只有在对应 `package.json` 脚本通过后才允许会话结束（以 argv 数组运行，不使用 shell；设计上拒绝自由格式命令）。失败时会用输出末尾阻塞；失败和超时会计入强化限制，因此失败的关卡不会永久阻塞会话。
+- `--gate typecheck|test|lint`：Stop 钩子只有在对应 `package.json` 脚本通过后才允许会话结束（以 argv 数组运行，不使用 shell；设计上拒绝自由格式命令）。失败时会用输出末尾阻塞；失败和超时会计入强化限制，因此失败的关卡不会永久阻塞会话。关卡一旦通过，无论工作流进行到哪一步都会结束，因此请在接近尾声时再设置。`/work` 和 `/ultrawork` 会在最后一步用 `typecheck` 或 `lint` 设置关卡，前提是项目有该脚本且脚本能通过。
 - `--budget-minutes <n>`：从激活时起计算墙钟预算。超时会停用工作流，允许诚实地部分停止，并记录在会话事件轨迹中。
 
 没有契约时，持久化模式仍按上文运行，契约是可选项。参见 [CLI 命令参考](../cli-interfaces/commands.md#goal-set) 中的 `goal set`。
@@ -572,7 +568,7 @@ oh-my-agent 使用 `UserPromptSubmit` 钩子，在处理每条用户消息前运
 | 把目标从头到尾交出去 | `/oma-mode` → 选择路由 → 持续到完成条件成立 → 报告 |
 | 复杂多领域项目 | `/work` → PM 规划 → 在授权范围内审查 → 启动智能体 → QA 审查 → 修复问题 → 报告 |
 | 执行已确定的计划 | `/plan` → 任务分解 → `/work` → 解析依赖关系 → 启动独立任务 → 逐任务验证 → 报告 |
-| 最高质量交付 | `/ultrawork` → PLAN（计划 + 3 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（2 次审查 + 3 个重构操作）→ SHIP（4 次审查） |
+| 最高质量交付 | `/ultrawork` → PLAN（计划 + 2 次审查）→ IMPL → VERIFY（3 次审查）→ REFINE（2 次审查 + 3 个重构操作）→ SHIP（3 次审查） |
 | Bug 调查 | `/debug` → 复现 → 根本原因 → 最小修复 → 回归测试 → 类似模式扫描 |
 | 设计到实现的流水线 | `/brainstorm` → 设计文档 → `/plan` → 任务分解 → `/work` → 并行实现 → `/review` → `/scm` |
 | 新代码库设置 | `/deepinit` → AGENTS.md |
