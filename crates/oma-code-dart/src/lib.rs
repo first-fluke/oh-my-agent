@@ -9,6 +9,10 @@ use oma_code_core::{
     TextToCheck, Use,
 };
 
+/// How much stack a question may use. Texts can nest deeply, and the main thread of Windows has 1 MB.
+#[cfg_attr(not(test), expect(dead_code, reason = "the questions come next"))]
+const STACK: usize = 256 * 1024 * 1024;
+
 /// The engine for Dart.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Dart;

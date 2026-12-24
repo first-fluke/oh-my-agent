@@ -2,6 +2,7 @@
 
 pub mod arena;
 pub mod ast;
-pub mod lexer;
-pub mod skip;
+mod lexer;
+pub mod parser;
+mod skip;
 pub mod token;
