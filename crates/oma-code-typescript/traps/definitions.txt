@@ -598,3 +598,294 @@ export {};
 declare global { interface Array<T> { ^total: T } }
 === a.ts
 const { ~total } = [1];
+##### a name that a mapped type makes
+=== events.ts
+export type EventType = ^"click" | "wheel";
+export type FireObject = { [K in EventType]: (element: object) => boolean };
+export declare const fire: FireObject;
+=== a.ts
+import { fire } from "./events";
+fire.~click({});
+##### the same with a type of the library
+=== events.ts
+type EventType = ^"click" | "wheel";
+export declare const fire: Record<EventType, () => void>;
+=== a.ts
+import { fire } from "./events";
+fire.~click();
+##### the same beside something else
+=== events.ts
+type Pointer = ^"click" | "down";
+type EventType = Pointer | "wheel";
+type Fire = { [K in EventType]: () => void };
+export declare const fire: ((kind: string) => void) & Fire;
+=== a.ts
+import { fire } from "./events";
+fire.~click();
+##### the same where the names are the keys of another type
+=== events.ts
+interface Events { ^click: 1; wheel: 2 }
+export declare const fire: { [K in keyof Events]: () => void };
+export declare const record: Record<keyof Events, () => void>;
+=== a.ts
+import { record } from "./events";
+record.~click();
+##### the same where the names stand in a list
+=== events.ts
+const EVENTS = [^"click", "wheel"] as const;
+export declare const fire: Record<(typeof EVENTS)[number], () => void>;
+=== a.ts
+import { fire } from "./events";
+fire.~click();
+##### a name that a mapped type puts together
+=== events.ts
+type EventType = "click" | "wheel";
+export declare const fire: { [^K in EventType as `on${K}`]: () => void };
+=== a.ts
+import { fire } from "./events";
+fire.~onclick();
+##### the same where the names are written beside the value
+=== a.ts
+declare const fire: Record<^"click" | "wheel", () => void>;
+fire.~click();
+##### the same where the names are the values of an enum
+=== a.ts
+enum Kind { Full = ^"full", Empty = "empty" }
+declare const carts: Record<Kind, number>;
+carts.~full;
+##### the same where every name is allowed
+=== a.ts
+declare const carts: Record<^string, number>;
+carts.~total;
+##### the same where nobody wrote the type beside the value
+=== a.ts
+function load() { return JSON.parse("1") as Record<^string, number>; }
+const carts = load();
+carts.~total;
+##### the same for one of several values
+=== a.ts
+declare const lists: Record<^"click" | "wheel", () => void>[];
+const [first] = lists;
+lists[0].~click();
+##### a name that is taken out of such a type
+=== a.ts
+type EventType = ^"click" | "wheel";
+declare const fire: Record<EventType, () => void>;
+const { ~click } = fire;
+##### a key that such a type expects
+=== a.ts
+type EventType = ^"click" | "wheel";
+const fire: Record<EventType, () => void> = { ~click() {}, wheel() {} };
+##### such a type with a name of its own
+=== a.ts
+interface Cart { ^total: number }
+type Table<T> = Record<keyof T, string>;
+declare const table: Table<Cart>;
+table.~total;
+##### the same without one of the names
+=== a.ts
+type EventType = ^"click" | "wheel";
+declare const fire: Record<Exclude<EventType, "wheel">, () => void>;
+fire.~click();
+##### the same where the names are what a property can be
+=== a.ts
+interface Cart { kind: ^"full" | "empty" }
+declare const labels: { [K in Cart["kind"]]: K };
+labels.~full;
+##### the same inside of another mapped type
+=== a.ts
+type EventType = ^"click" | "wheel";
+declare const fire: Partial<Record<EventType, () => void>>;
+fire.~click?.();
+##### the same with a filter
+=== a.ts
+type EventType = ^"click" | "wheel";
+declare const fire: { [K in EventType as K extends "wheel" ? never : K]: () => void };
+fire.~click();
+##### the same with other names
+=== a.ts
+type EventType = "click" | "wheel";
+declare const fire: { [^K in EventType as K extends "wheel" ? "turn" : K]: () => void };
+fire.~turn();
+##### the same in a package
+loads the library
+=== node_modules/@own/fire/index.d.ts
+export type EventType =
+  | ^'click'
+  | 'wheel';
+export type FireObject = {
+  [K in EventType]: (element: object) => boolean;
+};
+export type FireFunction = (element: object, event: string) => boolean;
+export declare const fire: FireFunction & FireObject;
+=== a.ts
+import { fire } from "@own/fire";
+fire.~click({});
+##### the same where the other type takes every name
+=== a.ts
+interface Open { ^[name: string]: number }
+declare const texts: Record<keyof Open, string>;
+texts.~total;
+##### the same where the names are what a type parameter is without an argument
+=== a.ts
+interface Cart { ^total: number }
+type Table<T, K extends keyof T = keyof T> = { [P in K]: string };
+declare const table: Table<Cart>;
+table.~total;
+##### the same where the names stand in a list that nobody can change
+=== a.ts
+declare const KINDS: readonly [^"full", "empty"];
+declare const carts: Record<(typeof KINDS)[number], number>;
+carts.~full;
+##### the same where the names are what a property of a type parameter can be
+=== a.ts
+interface Cart { kind: ^"full" | "empty" }
+type Labels<T extends { kind: string }> = { [K in T["kind"]]: K };
+declare const labels: Labels<Cart>;
+labels.~full;
+##### the same behind a promise
+=== a.ts
+declare function load(): Promise<Record<^"full" | "empty", number>>;
+async function run() { const carts = await load(); return carts.~full; }
+##### the same where the names are made by another mapped type
+=== a.ts
+type Kind = ^"full" | "empty";
+type Same = { [K in Kind]: K }[Kind];
+declare const carts: Record<Same, number>;
+carts.~full;
+##### the same where the names are the keys of an object
+=== a.ts
+const LABELS = { ^full: "Full", empty: "Empty" };
+declare const carts: Record<keyof typeof LABELS, number>;
+carts.~full;
+##### the same where the names are those of an enum
+=== a.ts
+enum Kind { ^Full = "full", Empty = "empty" }
+declare const carts: Record<keyof typeof Kind, number>;
+carts.~Full;
+##### the same for two types of which one has the value
+=== a.ts
+declare const carts: Record<^"full" | "empty", number> | Record<^"full" | "half", string>;
+carts.~full;
+##### the same in brackets
+=== a.ts
+type Kind = ^"full" | "empty";
+declare const carts: Record<Kind, number>;
+carts["~full"];
+##### the same when there can be nothing
+=== a.ts
+declare const carts: Record<^string, number> | undefined;
+carts?.~total;
+##### the same for a parameter with a type of its own
+=== a.ts
+function sum<T extends Record<^"full" | "empty", number>>(carts: T) { return carts.~full; }
+##### the same in an interface that has all of it
+=== a.ts
+type Kind = ^"full" | "empty";
+interface Carts extends Record<Kind, number> { total: number }
+declare const carts: Carts;
+carts.~full;
+##### the same in a class
+=== a.ts
+class Shop {
+  carts: Record<^string, number> = {};
+  sum() { return this.carts.~total; }
+}
+##### the same for a parameter that is taken apart
+=== a.ts
+interface Shop { carts: Record<^string, number> }
+const sum = ({ carts }: Shop) => carts.~total;
+##### the same where a file of JavaScript says it
+=== a.js
+/** @type {Record<^"full" | "empty", number>} */
+const carts = JSON.parse("1");
+carts.~full;
+##### the same behind a test
+=== a.ts
+declare function isTable(value: unknown): value is Record<^string, number>;
+export const sum = (value: unknown) => isTable(value) ? value.~total : 0;
+##### the same in a function that somebody else calls
+=== a.ts
+declare function on(name: string, run: (event: Record<^string, number>) => void): void;
+on("sum", (event) => event.~total);
+##### the same where one of two ways gives it
+=== a.ts
+declare const given: unknown;
+const carts = given ? (given as Record<^string, number>) : undefined;
+carts?.~total;
+##### the same for each value of a list
+=== a.ts
+declare const lists: Record<^string, number>[];
+for (const carts of lists) carts.~total;
+lists.map((carts) => carts.total);
+##### the same where only a test gives it
+leads to lib.es5.d.ts
+loads the library
+=== a.ts
+declare const value: object;
+if ("total" in value) value.~total;
+##### a key where the names are written beside the value
+=== a.ts
+const fire: Record<^"click" | "wheel", () => void> = { ~click() {}, wheel() {} };
+##### the same in a call
+=== a.ts
+declare function on(fire: Partial<Record<^"click" | "wheel", () => void>>): void;
+on({ ~click() {} });
+##### a key that such a type has from another type
+=== a.ts
+interface Cart { ^total: number }
+declare function same(one: Partial<Record<keyof Cart, unknown>>): void;
+same({ ~total: "1" });
+##### the same where only the key itself says which one it is
+searches all files
+loads the library
+=== a.ts
+interface Cart { total: number }
+declare function same<K extends keyof Cart>(one: Partial<Record<K, unknown>>): void;
+same({ ^~total: "1" });
+##### one of two mapped types with other names
+=== a.ts
+type Both<T> = { [K in keyof T as `on${string & K}`]: 1 } & { [^L in keyof T as `off${string & L}`]: 2 };
+interface Cart { full: 1 }
+declare const both: Both<Cart>;
+both.~offfull;
+##### a name in many others
+=== a.ts
+type Kind = "k0" | "k1" | "k2" | "k3" | "k4" | "k5" | "k6" | "k7" | "k8" | "k9" | "k10" | "k11" | "k12" | "k13" | "k14" | "k15" | "k16" | "k17" | "k18" | "k19" | "k20" | "k21" | "k22" | "k23" | "k24" | "k25" | "k26" | "k27" | "k28" | "k29" | "k30" | "k31" | "k32" | "k33" | "k34" | "k35" | "k36" | "k37" | "k38" | "k39" | ^"full";
+declare const carts: Record<Kind, number>;
+carts.~full;
+##### the same where a list has another type than its values
+=== a.ts
+type Kind = ^"full" | "empty";
+const KINDS = ["full"] as Kind[];
+declare const carts: Record<(typeof KINDS)[number], number>;
+carts.~full;
+##### the same where the list is only compared with a type
+=== a.ts
+type Kind = "full" | "empty";
+const KINDS = [^"full"] as const satisfies Kind[];
+declare const carts: Record<(typeof KINDS)[number], number>;
+carts.~full;
+##### the same where nobody can say which text it is
+leads to lib.es5.d.ts
+loads the library
+=== a.ts
+type Kind = "full" | "empty";
+declare const carts: Partial<Record<`is-${Kind}` | `is${Capitalize<Kind>}`, number>>;
+carts.~isFull;
+##### an attribute that such a type expects
+=== a.tsx
+type Kind = ^"full" | "empty";
+declare function Cart(props: Record<Kind, number>): null;
+<Cart ~full={1} empty={2} />;
+##### a name in a type
+=== a.ts
+type Kind = ^"full" | "empty";
+type Carts = { [K in Kind]: { total: K } };
+type Full = Carts["~full"];
+##### the same where a comment in JavaScript gives the type a name
+=== a.js
+/** @typedef {Record<^"full" | "empty", number>} Carts */
+/** @type {Carts} */
+const carts = JSON.parse("1");
+carts.~full;

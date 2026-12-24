@@ -133,3 +133,8 @@ export const eleventh = { total: 1 } satisfies Open; // use:Cart/total
 export const twelfth = eleventh.total; // more:Cart/total
 export const thirteenth = () => { const { total } = eleventh; return total; }; // more:Cart/total
 export const last: Record<string, With<Cart>> = { total: { total: 1 } }; // use:Cart/total
+// The compiler knows these names only as names, and a search for uses does not find them.
+type Texts = Partial<Record<keyof Cart, string>>;
+export const texts: Texts = { total: "a" };
+export const text = (one: Texts) => one.total;
+export const taken = ({ total }: Texts) => total;

@@ -62,6 +62,20 @@ struct Wrong {
     message: String,
 }
 
+#[derive(Deserialize)]
+struct Offers {
+    items: Vec<Offer>,
+}
+
+#[derive(Deserialize)]
+struct Offer {
+    label: String,
+    kind: Option<u32>,
+}
+
+/// The kind of a property in the protocol.
+const FIELD: u32 = 5;
+
 impl<'c> Editor<'c> {
     pub fn start(context: &'c Context) -> Self {
         let mut command = Command::new(context.tool(Tool::Tsc).unwrap());
@@ -141,17 +155,31 @@ impl<'c> Editor<'c> {
         found.collect()
     }
 
+    fn at(&self, Place { path, at }: &Place) -> Value {
+        let text = self.context.read(path).unwrap();
+        let (line, character) = text.to_lsp(text.offset(*at).unwrap());
+        json!({
+            "textDocument": { "uri": self.uri(path) },
+            "position": { "line": line, "character": character },
+        })
+    }
+
+    /// Has the type that is expected or used at this place such a name? The file has to be open.
+    pub fn offers(&mut self, place: &Place, name: &str) -> bool {
+        let asked = self
+            .server
+            .ask("textDocument/completion", self.at(place))
+            .unwrap();
+        let found: Option<Offers> = self.server.answer(asked).unwrap().unwrap();
+        let mut items = found.map_or(Vec::new(), |found| found.items).into_iter();
+        items.any(|one| one.kind == Some(FIELD) && one.label.trim_end_matches('?') == name)
+    }
+
     /// Where each of these names is declared. The files have to be open.
     pub fn definition(&mut self, places: &[Place]) -> Vec<BTreeSet<Declaration>> {
         let mut asked = Vec::new();
-        for Place { path, at } in places {
-            let text = self.context.read(path).unwrap();
-            let (line, character) = text.to_lsp(text.offset(*at).unwrap());
-            let question = json!({
-                "textDocument": { "uri": self.uri(path) },
-                "position": { "line": line, "character": character },
-            });
-            let question = self.server.ask("textDocument/definition", question);
+        for place in places {
+            let question = self.server.ask("textDocument/definition", self.at(place));
             asked.push(question.unwrap());
         }
         let answers = asked.into_iter().map(|asked| {

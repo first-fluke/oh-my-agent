@@ -36,7 +36,7 @@ mod compare;
 pub mod guards;
 mod look;
 
-pub use look::WITHOUT_DECLARATION;
+pub use look::{WITHOUT_DECLARATION, is_const};
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -412,6 +412,32 @@ impl<'q> Walk<'q> {
         ways.flat_map(|way| way.files.clone()).collect()
     }
 
+    /// All steps behind this one, and those that are near to it come first.
+    fn steps<'w>(&'w self, start: &'w Step) -> Vec<&'w Step> {
+        let mut steps = vec![start];
+        let mut found = HashSet::from([start]);
+        let mut done = 0;
+        while let Some(step) = steps.get(done) {
+            let next = self.seen.get(*step).into_iter();
+            let next = next.flat_map(|seen| &seen.next);
+            steps.extend(next.filter(|step| found.insert(step)));
+            done += 1;
+        }
+        steps
+    }
+
+    /// The names through which the walk went from this place, and those that are near to it come first.
+    pub fn names(&self, place: &Handle) -> Vec<&Handle> {
+        let Some((start, _)) = self.seen.get_key_value(&Step::Place(place.clone())) else {
+            return Vec::new();
+        };
+        let names = self.steps(start).into_iter().filter_map(|step| match step {
+            Step::Name(name) => Some(name),
+            _ => None,
+        });
+        names.collect()
+    }
+
     /// What stands behind a place from which the walk went.
     pub fn behind(&self, place: &Handle) -> Behind {
         let mut out = Behind::default();
@@ -422,9 +448,7 @@ impl<'q> Walk<'q> {
         out.is_free = around.any(|step| {
             matches!(step, Step::Around(_)) && self.seen.get(step).is_some_and(|seen| seen.is_free)
         });
-        let mut found = HashSet::from([&start]);
-        let mut queue = vec![&start];
-        while let Some(step) = queue.pop() {
+        for step in self.steps(&start) {
             out.files.insert(step.at().file().to_owned());
             let Some(seen) = self.seen.get(step) else {
                 // The walk stopped before it.
@@ -438,7 +462,6 @@ impl<'q> Walk<'q> {
             out.can_grow |= seen.can_grow;
             out.is_chosen |= seen.choice == Choice::Here && self.unsure.contains(step);
             chooses_anywhere |= seen.choice == Choice::Anywhere;
-            queue.extend(seen.next.iter().filter(|step| found.insert(step)));
         }
         out.is_chosen |= chooses_anywhere && out.lacks.iter().any(Lack::is_gap);
         out.is_conditional = chooses_anywhere;

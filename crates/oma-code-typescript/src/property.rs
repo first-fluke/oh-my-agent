@@ -39,6 +39,24 @@ impl Checker<'_> {
         Ok(found)
     }
 
+    /// Has a type this name, although nobody declares it? A mapped type makes some, like `Record<Kind, Cart>`.
+    pub fn makes(&self, of: &Type, name: &str) -> Reply<bool> {
+        let parts = self.each(of, |part| {
+            let without = [types::UNION, types::UNDEFINED, types::NULL];
+            if without.iter().any(|flag| part.flags.has(*flag)) {
+                return Ok(None);
+            }
+            // Both are asked at once.
+            let (property, indexes) = (self.property(part, name), self.indexes(part));
+            let is_made = property?.map(|property| property.declarations.is_empty());
+            let mut indexes = indexes?.into_iter();
+            let is_allowed =
+                || indexes.any(|index| index.declaration.is_none() && index.fits(name));
+            Ok(Some(is_made.unwrap_or_else(is_allowed)))
+        })?;
+        Ok(!parts.is_empty() && !parts.contains(&false))
+    }
+
     /// `register({ total: 1 })` with `register<T extends Cart>(cart: T)`: the compiler makes `T` from the object,
     /// so what a key means stands in the constraint of `T`.
     pub fn bound(&self, file: &File, object: Node) -> Reply<Bound> {

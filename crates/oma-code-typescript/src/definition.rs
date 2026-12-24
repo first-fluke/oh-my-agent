@@ -10,8 +10,12 @@
 //! other files can add to a type, with `declare module "./cart"` for example. They are looked for when that can
 //! change the answer: a key stands only for itself, or an index signature allows the name, see
 //! [`Search::is_added`]. When the place has a declaration without them, more of the same name are not looked for.
+//!
+//! Nothing declares a name that only a mapped type makes. The answer is the text or the key that it comes from, see
+//! `made.rs`.
 
 mod leads;
+mod made;
 mod place;
 
 use std::cell::{OnceCell, RefCell};
@@ -281,6 +285,7 @@ impl<'q> Search<'q> {
             checker,
             file: &file,
             name,
+            walk: &one.walk,
         };
         let found = checker.find(|| self.say(lead, &behind, false))?;
         if let Ok(Some(said)) = found {
@@ -490,9 +495,9 @@ impl<'q> Search<'q> {
         }
         // `[name: string]: number` is only for names that nobody declares.
         let mut declared = meaning.declared.iter();
-        let is_allowed = declared.any(|one| one.kind() == Kind::INDEX_SIGNATURE);
+        let is_any = meaning.is_any || declared.any(|one| one.kind() == Kind::INDEX_SIGNATURE);
         let is_number = lead.name.kind() == Kind::NUMERIC_LITERAL;
-        if !is_allowed || is_number {
+        if !is_any || is_number {
             return Ok(true);
         }
         Ok(behind.is_undeclared() && !(lead.can_grow(behind)? && self.is_added(lead)))
@@ -628,6 +633,7 @@ impl<'q> Search<'q> {
             checker,
             file: &file,
             name,
+            walk: &one.walk,
         };
         if !is_last {
             // The packages that speak for everyone can only add to what is found already.
