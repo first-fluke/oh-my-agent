@@ -61,9 +61,9 @@ When you encounter a failure during planning, follow these recovery steps.
 
 ---
 
-## Workflow State / Quota Issues
+## Rate Limit, Workflow State, Repeated Failures
 
-Same as the `oma-backend` playbook: see the "Rate Limit / Quota Error (LLM runtime)" and "Workflow State Unavailable" sections in `../../oma-backend/resources/error-playbook.md`.
+Follow `../../_shared/core/runtime-errors.md`.
 
 ---
 

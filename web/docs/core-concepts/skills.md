@@ -171,6 +171,7 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | **`vendor-detection.md`** | Resolves each agent's target vendor from configuration and chooses native dispatch or `oma agent spawn`. | When dispatch details are unresolved |
 | **`session-metrics.md`** | Optional session evidence without conversational or evaluator penalty scores. | Requested retrospective or material correction |
 | **`common-checklist.md`** | Applicable cross-domain checks; no global line-count limits or blanket catch requirement. | Cross-domain review when relevant |
+| **`runtime-errors.md`** | What to do at a provider quota limit, when workflow files cannot be read or written, and after repeated failures. | After one of these errors |
 | **`lessons-learned.md`** | Capture and apply evidence-backed lessons with version/trigger conditions; no automatic RCA threshold. | Referenced after errors and at session end |
 | **`anti-ai-prose.md`** | Shared prose diagnostics. | Academic prose audits and translation style reviews |
 | **`git-signals.md`** | Commands that read churn, ownership, bug files, trend and reverts from Git history. | Choosing refactoring targets, assessing an unfamiliar repository |

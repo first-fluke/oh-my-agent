@@ -171,6 +171,7 @@ Mọi agent dùng chung nền tảng từ `.agents/skills/_shared/`. Các tài n
 | **`vendor-detection.md`** | Phân giải vendor đích của mỗi agent từ cấu hình và chọn điều phối native hoặc `oma agent spawn`. | Khi chi tiết điều phối chưa được giải quyết |
 | **`session-metrics.md`** | Bằng chứng session tùy chọn, không có điểm phạt về hội thoại hay evaluator. | Retrospective được yêu cầu hoặc có sửa hướng đáng kể |
 | **`common-checklist.md`** | Các kiểm tra liên lĩnh vực áp dụng được; không có giới hạn số dòng toàn cục hay yêu cầu catch áp dụng cho mọi trường hợp. | Review liên lĩnh vực khi liên quan |
+| **`runtime-errors.md`** | Cách xử lý khi hết hạn mức của provider, khi không đọc hoặc ghi được tệp workflow, và sau nhiều lần thất bại. | Sau một trong các lỗi này |
 | **`lessons-learned.md`** | Ghi nhận và áp dụng các bài học có bằng chứng kèm điều kiện phiên bản/trigger; không có ngưỡng RCA tự động. | Tham chiếu sau lỗi và khi kết thúc session |
 | **`anti-ai-prose.md`** | Chẩn đoán văn phong dùng chung. | Audit văn phong học thuật và review văn phong bản dịch |
 | **`git-signals.md`** | Các lệnh đọc từ lịch sử Git những file thay đổi nhiều, tác giả, file hay có lỗi, xu hướng và các lần revert. | Khi chọn mục tiêu tái cấu trúc hoặc đánh giá một repository lạ |

@@ -171,6 +171,7 @@ Todos los agentes comparten fundamentos comunes de `.agents/skills/_shared/`. Se
 | **`vendor-detection.md`** | Resuelve el proveedor objetivo de cada agente a partir de la configuración y elige entre el despacho nativo y `oma agent spawn`. | Cuando los detalles del despacho no están resueltos |
 | **`session-metrics.md`** | Evidencia de sesión opcional, sin puntuaciones de penalización conversacional ni del evaluador. | Retrospectiva solicitada o corrección relevante |
 | **`common-checklist.md`** | Comprobaciones aplicables entre dominios; sin límites globales de líneas ni requisito generalizado de captura de errores. | Revisión entre dominios cuando es relevante |
+| **`runtime-errors.md`** | Qué hacer al agotar la cuota del proveedor, cuando no se pueden leer o escribir los archivos del flujo y tras fallos repetidos. | Después de uno de estos errores |
 | **`lessons-learned.md`** | Captura y aplica lecciones respaldadas por evidencia, con condiciones de versión y de activación; sin umbral automático de RCA. | Se consulta después de errores y al terminar la sesión |
 | **`anti-ai-prose.md`** | Diagnósticos de prosa compartidos. | Auditorías de prosa académica y revisiones de estilo de traducciones |
 | **`git-signals.md`** | Comandos que leen del historial de Git los archivos que más cambian, la autoría, los archivos con errores, la tendencia y los reverts. | Al elegir qué refactorizar o evaluar un repositorio desconocido |
