@@ -59,6 +59,16 @@ describe("legacy session migration", () => {
     return dir;
   }
 
+  /** Another migration finishes between the look at `folder` and its reading. */
+  function removeBeforeReading(folder: string) {
+    const read = fs.readdirSync;
+    vi.spyOn(fs, "readdirSync").mockImplementation((path, options) => {
+      if (String(path) === folder && fs.existsSync(folder))
+        fs.rmdirSync(folder);
+      return read(path, options);
+    });
+  }
+
   it("previews source and destination without filesystem writes", () => {
     const source = legacy();
     // Event writes need a lock, but the migration preview must add nothing.
@@ -410,6 +420,42 @@ describe("legacy session migration", () => {
     expect(result.failed[0]?.reason).toContain("disk sync failed");
     expect(fs.existsSync(source)).toBe(true);
     expect(readEvents(project, "oma-old")).toHaveLength(1);
+  });
+
+  it.each([
+    "sessions",
+    "archive",
+    "archive/2026-01",
+    ".session-migration-cleanup/sessions",
+    ".session-migration-cleanup/archive",
+  ])(
+    "finds nothing left when another migration has just removed %s",
+    (name) => {
+      const folder = join(project, ".agents/state", name);
+      fs.mkdirSync(folder, { recursive: true });
+      removeBeforeReading(folder);
+      expect(migrateLegacySessions({ projectDir: project })).toMatchObject({
+        migrated: [],
+        failed: [],
+      });
+      expect(fs.existsSync(folder)).toBe(false);
+    },
+  );
+
+  it("lists sessions while a migration removes the old folder", () => {
+    const folder = legacySessionsDir(project);
+    fs.mkdirSync(folder, { recursive: true });
+    removeBeforeReading(folder);
+    expect(collectState(project).sessions).toEqual([]);
+    expect(fs.existsSync(folder)).toBe(false);
+  });
+
+  it("refuses a file in the place of an old folder", () => {
+    fs.mkdirSync(join(project, ".agents/state"), { recursive: true });
+    fs.writeFileSync(join(project, ".agents/state/archive"), "");
+    expect(() => migrateLegacySessions({ projectDir: project })).toThrow(
+      "Invalid legacy session directory",
+    );
   });
 
   it("serializes simultaneous migrations without duplicate copies", async () => {

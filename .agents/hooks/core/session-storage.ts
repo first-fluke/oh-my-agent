@@ -207,27 +207,37 @@ export function ensureSessionStorage(projectDir: string, sid: string): void {
   }
 }
 
+/**
+ * The session folders in `dir`. A missing `dir` has none: another `oma` command
+ * may have moved the last session out and removed it a moment ago.
+ */
+export function sessionFolders(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && isValidSid(entry.name))
+      .map((entry) => entry.name);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw error;
+  }
+}
+
 export function listSessionIds(projectDir: string): string[] {
   const ids = new Set<string>();
   const current = sessionsDir();
   const identity = projectIdentity(projectDir);
-  if (existsSync(current)) {
-    for (const entry of readdirSync(current, { withFileTypes: true })) {
-      if (!entry.isDirectory() || !isValidSid(entry.name)) continue;
-      const context = readContext(join(current, entry.name));
-      if (
-        context?.projectId === identity.projectId &&
-        context.profile === identity.profile
-      ) {
-        ids.add(entry.name);
-      }
+  for (const sid of sessionFolders(current)) {
+    const context = readContext(join(current, sid));
+    if (
+      context?.projectId === identity.projectId &&
+      context.profile === identity.profile
+    ) {
+      ids.add(sid);
     }
   }
-  const legacy = legacySessionsDir(projectDir);
-  if (profileSlot() === "0" && existsSync(legacy)) {
-    for (const entry of readdirSync(legacy, { withFileTypes: true })) {
-      if (entry.isDirectory() && isValidSid(entry.name)) ids.add(entry.name);
-    }
+  if (profileSlot() === "0") {
+    for (const sid of sessionFolders(legacySessionsDir(projectDir)))
+      ids.add(sid);
   }
   return [...ids];
 }
