@@ -29,6 +29,7 @@ The provider wants freedom to change; consumers want stability. Every pattern be
 ## Decision guidance
 - Internal service-to-service default: **Two in Production + Semantic Versioning + Version Identifier**. It bounds support cost while never forcing a consumer to migrate under fire.
 - Deprecation is a protocol, not an event: announce with sunset date -> run old+new concurrently (the expand phase) -> drive migration with telemetry on old-version traffic -> contract only when traffic is zero or the sunset date passes, whichever the guarantee dictates.
+  - An HTTP API announces both dates in every response of the old version (RFC 9745, RFC 8594), for example `Deprecation: @1798761600` (Unix time) and `Sunset: Thu, 01 Jul 2027 00:00:00 GMT`.
 - The guarantee is set at **publication time**: retrofitting a shorter lifetime onto an already-published version is itself a breaking change to the meta-contract.
 - Telemetry precondition: if you cannot measure per-version consumer traffic, you cannot safely run anything more aggressive than Eternal Lifetime - instrument first.
 - The wider MAP catalog (foundation, responsibility, structure, and quality patterns: Pagination, Wish List, Rate Limit, API Key, ...) covers API *design*; this file deliberately scopes to *evolution*, which is where refactoring and architecture meet.
