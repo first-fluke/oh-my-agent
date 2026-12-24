@@ -64,7 +64,7 @@ describe("collectHarnessSignals", () => {
       count: 2,
       workflows: ["ultrawork"],
     });
-    expect(signals[0]?.suggestedTarget).toContain("lessons-learned.md");
+    expect(signals[0]?.suggestedTarget).toContain("experiments.md");
   });
 
   it("maps spawn.incomplete-result blockers to a dispatch-config proposal", () => {

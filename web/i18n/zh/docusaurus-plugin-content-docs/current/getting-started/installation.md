@@ -159,7 +159,7 @@ claude plugin install oma-frontend@oh-my-agent
 │   ├── _shared/             # Shared resources (always installed)
 │   │   ├── core/            # skill-routing, context-loading, etc.
 │   │   ├── runtime/         # memory-protocol, execution-protocols/
-│   │   └── conditional/     # quality-score, experiment-ledger, etc.
+│   │   └── conditional/     # experiments, diagram-engine, etc.
 │   ├── oma-frontend/        # Per preset
 │   │   ├── SKILL.md
 │   │   └── resources/

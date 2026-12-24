@@ -17,7 +17,7 @@ Read only when it happens:
 | There is no plan for this request | `.agents/workflows/plan.md` |
 | You write notes or reports of the run | `.agents/skills/_shared/runtime/memory-protocol.md` |
 | A task failed, or its evidence is refused | `.agents/skills/_shared/runtime/result-contract.md`, "Plan lineage and evidence failures" |
-| The request asks for a measured comparison | `.agents/skills/_shared/conditional/quality-score.md` |
+| The request asks for a measured comparison | `.agents/skills/_shared/conditional/experiments.md` |
 | A decision needs more than the commands below | `.agents/skills/_shared/runtime/event-spec.md` |
 | Missing rights, a deadline, a cancellation | `.agents/skills/_shared/core/execution-policy.md` |
 

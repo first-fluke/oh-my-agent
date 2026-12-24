@@ -368,7 +368,7 @@ De installer downloadt de nieuwste releasetarball uit de GitHub-releases van oh-
 
 - `core/`: skillrouting, context loading, promptstructuur, kwaliteitsprincipes, vendordetectie en API-contracten.
 - `runtime/`: memoryprotocol en uitvoeringsprotocollen per vendor.
-- `conditional/`: resources die alleen onder bepaalde voorwaarden worden geladen (quality score, exploration loop).
+- `conditional/`: resources die alleen onder bepaalde voorwaarden worden geladen (experimenten en lessen, diagram-engine).
 
 ### 5. Workflows installeren
 

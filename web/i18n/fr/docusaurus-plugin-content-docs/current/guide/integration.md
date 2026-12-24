@@ -369,7 +369,7 @@ L'installateur télécharge la dernière archive de publication depuis les relea
 
 - `core/` : routage des compétences, chargement du contexte, structure des prompts, principes de qualité, détection des fournisseurs et contrats d'API.
 - `runtime/` : protocole mémoire et protocoles d'exécution propres à chaque fournisseur.
-- `conditional/` : ressources chargées uniquement lorsque certaines conditions sont réunies (score de qualité, boucle d'exploration).
+- `conditional/` : ressources chargées uniquement lorsque certaines conditions sont réunies (expériences et leçons apprises, moteur de diagrammes).
 
 ### 5. Installation des workflows
 

@@ -169,10 +169,8 @@ Todos los agentes comparten fundamentos comunes de `.agents/skills/_shared/`. Se
 | **`difficulty-guide.md`** | Elige la profundidad de planificación y los entregables según las dependencias y las necesidades de verificación. | Cuando la descomposición necesita una estimación de dificultad |
 | **`quality-principles.md`** | Orientación sobre alcance, mantenibilidad, evidencia y verificación proporcional. | Al comenzar flujos centrados en calidad (ultrawork) |
 | **`dispatch.md`** | Cómo se inician los agentes, qué reciben, cuántas veces se repite el trabajo y cómo se fusiona. | Antes de que arranque el primer agente |
-| **`session-metrics.md`** | Evidencia de sesión opcional, sin puntuaciones de penalización conversacional ni del evaluador. | Retrospectiva solicitada o corrección relevante |
 | **`common-checklist.md`** | Comprobaciones aplicables entre dominios; sin límites globales de líneas ni requisito generalizado de captura de errores. | Revisión entre dominios cuando es relevante |
 | **`runtime-errors.md`** | Qué hacer al agotar la cuota del proveedor, cuando no se pueden leer o escribir los archivos del flujo y tras fallos repetidos. | Después de uno de estos errores |
-| **`lessons-learned.md`** | Captura y aplica lecciones respaldadas por evidencia, con condiciones de versión y de activación; sin umbral automático de RCA. | Se consulta después de errores y al terminar la sesión |
 | **`anti-ai-prose.md`** | Diagnósticos de prosa compartidos. | Auditorías de prosa académica y revisiones de estilo de traducciones |
 | **`git-signals.md`** | Comandos que leen del historial de Git los archivos que más cambian, la autoría, los archivos con errores, la tendencia y los reverts. | Al elegir qué refactorizar o evaluar un repositorio desconocido |
 | **`stack-verify.schema.json`** | Definiciones `verify:` compartidas que reutilizan los esquemas de stack de backend y mobile. | Validación del esquema de stack |
@@ -204,9 +202,7 @@ Solo se cargan cuando se cumplen condiciones específicas durante la ejecución:
 
 | Recurso | Condición de activación | Quién lo carga |
 |---------|-------------------------|----------------|
-| **`quality-score.md`** | Se necesita una línea base definida o una comparación de experimentos | Orquestador (lo pasa al prompt del agente QA) |
-| **`experiment-ledger.md`** | Se compara una hipótesis real con una línea base o con otro enfoque | Coordinador (mantiene el registro compartido; los agentes en paralelo escriben resultados con ámbito de tarea o de ejecución para que él los combine) |
-| **`exploration-loop.md`** | La recuperación falla repetidamente y las alternativas merecen probarse dentro del presupuesto | Orquestador (inline, antes de generar agentes de hipótesis) |
+| **`experiments.md`** | Se compara otro enfoque con una línea base, un fallo se repite, se guarda o consulta una lección, o se pide una retrospectiva | El agente que lo necesita; el coordinador lleva el registro |
 | **`diagram-engine.md`** | Un flujo está a punto de emitir un diagrama estructural (arquitectura, secuencia, flujo de datos, ciclo de vida) | El flujo que emite el diagrama |
 
 Estos recursos quedan diferidos hasta que se aplica el disparador de cada uno. La dificultad por sí sola no los inyecta.
@@ -340,7 +336,7 @@ La referencia de stack es complementaria: los manifiestos del proyecto y el cód
 | Revisión de rendimiento | checklist.md (sección Performance) |
 | Revisión de accesibilidad | checklist.md (sección Accessibility) |
 | Auditoría completa | checklist.md (todas las secciones), más iso-quality.md cuando se solicita una revisión basada en estándares |
-| Comparación de una métrica definida | quality-score.md (condicional) |
+| Comparación de una métrica definida | experiments.md (condicional) |
 
 ---
 

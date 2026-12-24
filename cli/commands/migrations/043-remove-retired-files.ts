@@ -92,6 +92,40 @@ const RETIRED_FILES: readonly RetiredFile[] = [
     note: "retired guide; SKILL.md names the guide for each question",
   },
   {
+    path: ".agents/skills/_shared/conditional/experiment-ledger.md",
+    shipped: /^# Experiment Ledger\s*$/m,
+    note: "retired document; use _shared/conditional/experiments.md",
+  },
+  {
+    path: ".agents/skills/_shared/conditional/quality-score.md",
+    shipped: /^# Quality (?:Measurements|Score Continuum)\s*$/m,
+    note: "retired document; use _shared/conditional/experiments.md",
+  },
+  {
+    path: ".agents/skills/_shared/conditional/exploration-loop.md",
+    shipped:
+      /^# (?:Hypothesis Exploration|Exploration Loop \(Hypothesis-Driven\))\s*$/m,
+    note: "retired document; use _shared/conditional/experiments.md",
+  },
+  {
+    path: ".agents/skills/_shared/core/session-metrics.md",
+    shipped:
+      /^# (?:Session Evidence|Session Metrics & Clarification Debt Tracking)\s*$/m,
+    note: "retired document; use _shared/conditional/experiments.md",
+  },
+  {
+    // Earlier releases told agents to add lessons to this file, so only an
+    // unchanged release goes.
+    path: ".agents/skills/_shared/core/lessons-learned.md",
+    shipped: new Set([
+      "01ca59e48386a5293ca86538d4d1f96b9fe911e060d0570d01d5970f6d407e43",
+      "087856e7cc09b92e676a1b3ce1cd409a71e86e2ae797b70ea2faa523fb1f3c62",
+      "9c0422f8bfd93f4f3047b04a0f0cd8b48a4ed6b5d04be8c5e79dc6cc4675ba4b",
+      "b8a856ddebf1c04ed5b6b036691fff9dd9e33a1b0d524bfbf51ae984230dd418",
+    ]),
+    note: "retired document; use _shared/conditional/experiments.md",
+  },
+  {
     path: ".agents/skills/_shared/core/vendor-detection.md",
     shipped: /^# Vendor Detection Protocol\s*$/m,
     note: "retired document; use _shared/core/dispatch.md",

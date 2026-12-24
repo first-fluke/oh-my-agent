@@ -169,10 +169,8 @@ Wszyscy agenci współdzielą podstawy z `.agents/skills/_shared/`. Są one upor
 | **`difficulty-guide.md`** | Dobiera głębokość planowania i rezultaty na podstawie zależności i potrzeb weryfikacji. | Gdy dekompozycja wymaga oszacowania trudności |
 | **`quality-principles.md`** | Wskazówki dotyczące zakresu, łatwości utrzymania, dowodów i proporcjonalnej weryfikacji. | Na początku workflowów skupionych na jakości (ultrawork) |
 | **`dispatch.md`** | Jak uruchamia się agentów, co dostają, ile razy powtarza się pracę i jak się ją scala. | Zanim wystartuje pierwszy agent |
-| **`session-metrics.md`** | Opcjonalne dowody sesji, bez punktacji karnej rozmowy ani ewaluatora. | Zlecona retrospektywa lub istotna korekta |
 | **`common-checklist.md`** | Stosowne kontrole międzydomenowe; bez globalnych limitów liczby wierszy ani ogólnego wymogu catch. | Przegląd międzydomenowy, gdy jest to istotne |
 | **`runtime-errors.md`** | Co zrobić po wyczerpaniu limitu dostawcy, gdy plików workflow nie da się odczytać lub zapisać, oraz po powtarzających się niepowodzeniach. | Po jednym z tych błędów |
-| **`lessons-learned.md`** | Utrwalaj i stosuj wnioski poparte dowodami, z warunkami wersji/wyzwalacza; bez automatycznego progu RCA. | Referencja po błędach i na końcu sesji |
 | **`anti-ai-prose.md`** | Współdzielona diagnostyka prozy. | Audyty prozy akademickiej i przeglądy stylu tłumaczeń |
 | **`git-signals.md`** | Polecenia odczytujące z historii Git najczęściej zmieniane pliki, autorów, pliki z błędami, trend i reverty. | Wybór celów refaktoryzacji, ocena nieznanego repozytorium |
 | **`stack-verify.schema.json`** | Współdzielone definicje `verify:`, z których korzystają schematy stosu backendu i mobile. | Walidacja schematu stosu |
@@ -204,9 +202,7 @@ Są one ładowane tylko wtedy, gdy w trakcie wykonywania spełnione są określo
 
 | Zasób | Warunek wyzwalający | Ładowany przez |
 |----------|-------------------|-----------|
-| **`quality-score.md`** | Potrzebny jest zdefiniowany baseline lub porównanie eksperymentów | Orchestrator (przekazuje promptowi agenta QA) |
-| **`experiment-ledger.md`** | Rzeczywista hipoteza jest porównywana z baseline'em lub innym podejściem | Koordynator (prowadzi współdzielony rejestr; agenci działający równolegle zapisują wyniki przypisane do zadania/uruchomienia, które on scala) |
-| **`exploration-loop.md`** | Odzyskiwanie wielokrotnie zawodzi, a alternatywy warto przetestować w ramach budżetu | Orchestrator (inline, przed uruchomieniem agentów hipotez) |
+| **`experiments.md`** | Porównanie innego podejścia z punktem odniesienia, powracający błąd, zapisanie lub wyszukanie wniosku albo zamówiona retrospektywa | Agent, który tego potrzebuje; rejestr prowadzi koordynator |
 | **`diagram-engine.md`** | Workflow ma wygenerować diagram strukturalny (architektura, sekwencja, przepływ danych, cykl życia) | Workflow generujący diagram |
 
 Zasoby te są odroczone do czasu spełnienia ich indywidualnych warunków wyzwalających. Sam poziom trudności ich nie wstrzykuje.
@@ -340,7 +336,7 @@ Referencja stosu ma charakter uzupełniający: pierwszeństwo mają manifesty pr
 | Przegląd wydajności | checklist.md (sekcja Performance) |
 | Przegląd dostępności | checklist.md (sekcja Accessibility) |
 | Pełny audyt | checklist.md (wszystkie sekcje), a także iso-quality.md, gdy zlecono przegląd oparty na standardach |
-| Porównanie zdefiniowanych metryk | quality-score.md (warunkowe) |
+| Porównanie zdefiniowanych metryk | experiments.md (warunkowe) |
 
 ---
 

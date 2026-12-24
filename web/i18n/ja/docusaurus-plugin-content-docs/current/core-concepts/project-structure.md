@@ -31,10 +31,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -53,9 +51,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -269,9 +265,9 @@ your-project/
 スキルディレクトリと `_shared` リソースがあります。`all` プリセットはこのライブツリーから生成されます。
 
 **`_shared/`** は全エージェントが使うリソースです。
-- `core/`: 実行ポリシー、コードインテリジェンスのルール、ルーティング、コンテキスト読み込み、プロンプト構造、明確化プロトコル、コンテキスト予算、難易度評価、品質原則、テストのアプローチ、ベンダー検出、セッション指標、共通チェックリスト、学び、API コントラクトテンプレート
+- `core/`: 実行ポリシー、コードインテリジェンスのルール、ルーティング、コンテキスト読み込み、プロンプト構造、明確化プロトコル、コンテキスト予算、難易度評価、品質原則、テストのアプローチ、ベンダー検出、共通チェックリスト、API コントラクトテンプレート
 - `runtime/`: メモリプロトコル、イベント仕様、結果コントラクト、ベンダー固有の実行プロトコル
-- `conditional/`: Quality Score の測定、Experiment Ledger による追跡、Exploration Loop プロトコル、ダイアグラムエンジン。トリガーされたときだけ読み込みます。
+- `conditional/`: 実験と教訓、ダイアグラムエンジン。トリガーされたときだけ読み込みます。
 
 **`oma-{skill}/`** はスキルごとのディレクトリです。それぞれに次があります。
 - `SKILL.md`: スキルがルーティングされたときに読み込む Layer 1。役割、ルーティング、コアルールを定義します。

@@ -27,7 +27,7 @@ const firstText = (event: OmaEvent, keys: string[]) =>
 
 function suggestFor(kind: string, key: string, workflow = "workflow") {
   const file = `.agents/workflows/${workflow}.md`;
-  const lessons = ".agents/skills/_shared/core/lessons-learned.md";
+  const lessons = ".agents/skills/_shared/conditional/experiments.md";
   if (kind === "decision.missing")
     return [
       file,
@@ -46,7 +46,7 @@ function suggestFor(kind: string, key: string, workflow = "workflow") {
   if (key === "budget")
     return [
       file,
-      "wall-clock budget exhausted — split the scope into smaller runs or raise --budget-minutes; if recurring, record a session-scoped lesson using the lessons-learned.md guide",
+      "wall-clock budget exhausted — split the scope into smaller runs or raise --budget-minutes; if recurring, record a session-scoped lesson using the experiments.md guide",
     ];
   if (["typecheck", "test", "lint"].includes(key))
     return [

@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ Esta lista cobre as chaves mais comuns. Consulte a [referência de configuraçã
 É onde fica a expertise das skills. Contém os diretórios de skills mais os recursos `_shared`; o preset `all` é derivado dessa árvore ativa.
 
 **`_shared/`**: recursos usados por todos os agentes:
-- `core/`: política de execução, regras de inteligência de código, roteamento, carregamento de contexto, estrutura de prompt, protocolo de clarificação, orçamento de contexto, avaliação de dificuldade, princípios de qualidade, abordagem de testes, detecção de vendor, métricas de sessão, checklist comum, lições aprendidas e templates de contratos de API
+- `core/`: política de execução, regras de inteligência de código, roteamento, carregamento de contexto, estrutura de prompt, protocolo de clarificação, orçamento de contexto, avaliação de dificuldade, princípios de qualidade, abordagem de testes, detecção de vendor, checklist comum e templates de contratos de API
 - `runtime/`: protocolo de memória, especificação de eventos, contrato de resultados e protocolos de execução específicos de vendor
-- `conditional/`: medição de pontuação de qualidade, acompanhamento de experimentos, protocolo de loop de exploração e mecanismo de diagramas (carregados somente quando acionados)
+- `conditional/`: experimentos e lições aprendidas e mecanismo de diagramas (carregados somente quando acionados)
 
 **`oma-{skill}/`**: diretórios por skill. Cada um contém:
 - `SKILL.md`: camada 1, carregada quando a skill é roteada; identidade, roteamento e regras principais.

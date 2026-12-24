@@ -151,5 +151,5 @@ Reads and writes Terraform modules, variables, outputs, CI config, and infrastru
 - Context loading: `references/_shared/core/context-loading.md`
 - Clarification: `references/_shared/core/clarification-protocol.md`
 - Task decomposition: `references/_shared/core/difficulty-guide.md` (unresolved scope or dependencies)
-- Lessons learned: `references/_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
+- Lessons learned: `references/_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — Collector topology, transport tuning, release metadata

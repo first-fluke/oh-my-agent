@@ -113,13 +113,13 @@ describe("graph", () => {
         "skills",
         "_shared",
         "conditional",
-        "quality-score.md",
+        "experiments.md",
       ),
-      "# Quality Score\n",
+      "# Experiments and Lessons\n",
     );
     writeFileSync(
       join(root, ".agents", "workflows", "orchestrate.md"),
-      "Load `.agents/skills/_shared/conditional/quality-score.md` when needed.",
+      "Load `.agents/skills/_shared/conditional/experiments.md` when needed.",
     );
 
     const graph = buildGraph(root);
@@ -132,14 +132,14 @@ describe("graph", () => {
     expect(nodeIds).toContain("shared:core/context-loading");
     expect(nodeIds).toContain("shared:core/api-contracts");
     expect(nodeIds).toContain("shared:core/api-contracts/template");
-    expect(nodeIds).toContain("shared:conditional/quality-score");
+    expect(nodeIds).toContain("shared:conditional/experiments");
 
     expect(edgeIds).toContain("skill:oma-backend->shared:core/context-loading");
     expect(edgeIds).toContain(
       "skill:oma-backend->shared:core/api-contracts/template",
     );
     expect(edgeIds).toContain(
-      "workflow:orchestrate->shared:conditional/quality-score",
+      "workflow:orchestrate->shared:conditional/experiments",
     );
   });
 });

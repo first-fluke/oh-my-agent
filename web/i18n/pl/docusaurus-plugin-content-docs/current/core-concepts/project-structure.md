@@ -30,10 +30,8 @@ your-project/
 │   │   │   │   ├── difficulty-guide.md
 │   │   │   │   ├── quality-principles.md
 │   │   │   │   ├── dispatch.md
-│   │   │   │   ├── session-metrics.md
 │   │   │   │   ├── common-checklist.md
 │   │   │   │   ├── runtime-errors.md
-│   │   │   │   ├── lessons-learned.md
 │   │   │   │   ├── test-approach.md
 │   │   │   │   ├── anti-ai-prose.md
 │   │   │   │   ├── git-signals.md
@@ -52,9 +50,7 @@ your-project/
 │   │   │   │       ├── opencode.md / pi.md
 │   │   │   │       └── qwen.md
 │   │   │   └── conditional/
-│   │   │       ├── quality-score.md
-│   │   │       ├── experiment-ledger.md
-│   │   │       ├── exploration-loop.md
+│   │   │       ├── experiments.md
 │   │   │       └── diagram-engine.md
 │   │   │
 │   │   ├── oma-frontend/
@@ -268,9 +264,9 @@ Ta lista obejmuje najczęściej używane klucze. Obsługiwane klucze, ich typy i
 Tu znajdują się specjalistyczne umiejętności. Zawiera katalogi umiejętności oraz zasoby `_shared`; preset `all` buduje się na podstawie tego aktywnego drzewa.
 
 **`_shared/`**: zasoby używane przez wszystkich agentów:
-- `core/`: polityka wykonywania, reguły inteligencji kodu, routing, ładowanie kontekstu, struktura promptów, protokół doprecyzowania, budżet kontekstu, ocena trudności, zasady jakości, podejście do testów, wykrywanie dostawcy, metryki sesji, wspólna checklista, wnioski i szablony kontraktów API
+- `core/`: polityka wykonywania, reguły inteligencji kodu, routing, ładowanie kontekstu, struktura promptów, protokół doprecyzowania, budżet kontekstu, ocena trudności, zasady jakości, podejście do testów, wykrywanie dostawcy, wspólna checklista i szablony kontraktów API
 - `runtime/`: protokół pamięci, specyfikacja zdarzeń, kontrakt wyniku i protokoły wykonywania dla dostawców
-- `conditional/`: pomiar wyniku jakości, śledzenie dziennika eksperymentów i protokół pętli eksploracji oraz silnik diagramów (ładowane tylko po wyzwoleniu)
+- `conditional/`: eksperymenty i wnioski oraz silnik diagramów (ładowane tylko po wyzwoleniu)
 
 **`oma-{skill}/`**: katalogi poszczególnych umiejętności. Każdy zawiera:
 - `SKILL.md`: warstwa 1 ładowana po routingu umiejętności. Tożsamość, routing i główne reguły.

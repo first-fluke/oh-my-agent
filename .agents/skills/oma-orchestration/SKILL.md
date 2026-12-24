@@ -103,4 +103,4 @@ Starts agent processes, which change the code in their scope and use the user's 
 - Task board, progress, reports: `../_shared/runtime/memory-protocol.md`
 - Which skill owns what: `../_shared/core/skill-routing.md`
 - How `oma agent spawn` calls each CLI: `config/cli-config.yaml` (it does not choose the vendor)
-- A retrospective that the user asked for: `../_shared/core/session-metrics.md`
+- A retrospective that the user asked for: `../_shared/conditional/experiments.md`

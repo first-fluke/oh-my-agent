@@ -87,5 +87,5 @@ Reads logs, the failing source, tests, and related patterns; edits source and te
 - Error recovery: `resources/error-playbook.md`
 - Bug report template: `resources/bug-report-template.md`
 - Context loading: `../_shared/core/context-loading.md`
-- Lessons learned: `../_shared/core/lessons-learned.md` (matching prior failure or requested retrospective)
+- Lessons learned: `../_shared/conditional/experiments.md` (matching prior failure or requested retrospective)
 - Observability handoff: `../oma-observability/SKILL.md` §Integrations — traces/logs by `trace_id`, 6-dim forensics

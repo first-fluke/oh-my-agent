@@ -134,8 +134,8 @@ Return to appropriate phase based on failure type
 
 ## Quality Measurement Integration
 
-Read `../../../skills/_shared/conditional/quality-score.md` only when a defined metric comparison is needed. Reuse current evidence where valid. Project measurements supplement the criteria above; there are no default composite weights or letter-grade gates. Missing measurements are reported explicitly and never waive required checks.
+Read `../../../skills/_shared/conditional/experiments.md` only when a defined metric comparison is needed. Reuse current evidence where valid. Project measurements supplement the criteria above; there are no default composite weights or letter-grade gates. Missing measurements are reported explicitly and never waive required checks.
 
 ### Repeated Gate Failure Rule
 
-If the same gate fails twice on the same issue, reassess the cause before another attempt. When distinct alternatives merit testing and the existing aggregate recovery budget covers a comparison round, follow `../../../skills/_shared/conditional/exploration-loop.md`. Record actual evidence, select a candidate that meets required behavior, and refresh verification after integration. Otherwise preserve the unresolved result under the workflow's recovery policy.
+If the same gate fails twice on the same issue, reassess the cause before another attempt. When distinct alternatives merit testing and the existing aggregate recovery budget covers a comparison round, follow `../../../skills/_shared/conditional/experiments.md`. Record actual evidence, select a candidate that meets required behavior, and refresh verification after integration. Otherwise preserve the unresolved result under the workflow's recovery policy.

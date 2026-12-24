@@ -169,10 +169,8 @@ All agents share common foundations from `.agents/skills/_shared/`. These are or
 | **`difficulty-guide.md`** | Chooses planning depth and deliverables from dependencies and verification needs. | When decomposition needs a difficulty estimate |
 | **`quality-principles.md`** | Scope, maintainability, evidence, and proportionate verification guidance. | At workflow start for quality-focused workflows (ultrawork) |
 | **`dispatch.md`** | How agents are started, what they are given, how often work is repeated, and how it is merged. | Before the first agent starts |
-| **`session-metrics.md`** | Optional session evidence without conversational or evaluator penalty scores. | Requested retrospective or material correction |
 | **`common-checklist.md`** | Applicable cross-domain checks; no global line-count limits or blanket catch requirement. | Cross-domain review when relevant |
 | **`runtime-errors.md`** | What to do at a provider quota limit, when workflow files cannot be read or written, and after repeated failures. | After one of these errors |
-| **`lessons-learned.md`** | Capture and apply evidence-backed lessons with version/trigger conditions; no automatic RCA threshold. | Referenced after errors and at session end |
 | **`anti-ai-prose.md`** | Shared prose diagnostics. | Academic prose audits and translation style reviews |
 | **`git-signals.md`** | Commands that read churn, ownership, bug files, trend and reverts from Git history. | Choosing refactoring targets, assessing an unfamiliar repository |
 | **`stack-verify.schema.json`** | Shared `verify:` definitions reused by the backend and mobile stack schemas. | Stack schema validation |
@@ -204,9 +202,7 @@ These are loaded only when specific conditions are met during execution:
 
 | Resource | Trigger Condition | Loaded By |
 |----------|-------------------|-----------|
-| **`quality-score.md`** | A defined baseline or experiment comparison is needed | Orchestrator (passes to QA agent prompt) |
-| **`experiment-ledger.md`** | An actual hypothesis is compared with a baseline or another approach | Coordinator (maintains the shared ledger; parallel agents write task/run-scoped results for it to merge) |
-| **`exploration-loop.md`** | Repeated recovery fails and alternatives merit testing within budget | Orchestrator (inline, before spawning hypothesis agents) |
+| **`experiments.md`** | Another approach is compared with a baseline, a failure keeps coming back, a lesson is kept or looked up, or a retrospective is requested | The agent that needs it; the coordinator keeps the ledger |
 | **`diagram-engine.md`** | A workflow is about to emit a structural diagram (architecture, sequence, data-flow, lifecycle) | The workflow emitting the diagram |
 
 These resources are deferred until their individual triggers apply. Difficulty alone does not inject them.
@@ -340,7 +336,7 @@ The stack reference is supplementary: project manifests and existing code come f
 | Performance review | checklist.md (Performance section) |
 | Accessibility review | checklist.md (Accessibility section) |
 | Full audit | checklist.md (all sections), plus iso-quality.md when a standards-based review is requested |
-| Defined metric comparison | quality-score.md (conditional) |
+| Defined metric comparison | experiments.md (conditional) |
 
 ---
 

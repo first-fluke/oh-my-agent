@@ -369,7 +369,7 @@ Installer tải release tarball mới nhất từ GitHub release của oh-my-age
 
 - `core/`: skill routing, context loading, prompt structure, nguyên tắc chất lượng, phát hiện vendor, API contract.
 - `runtime/`: memory protocol và execution protocol theo vendor.
-- `conditional/`: resource chỉ load khi điều kiện cụ thể đúng, như quality score hoặc exploration loop.
+- `conditional/`: resource chỉ load khi điều kiện cụ thể đúng, như thử nghiệm và bài học hoặc diagram engine.
 
 ### 5. Cài workflow
 
