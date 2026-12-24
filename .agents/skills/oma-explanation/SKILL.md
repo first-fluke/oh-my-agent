@@ -115,7 +115,7 @@ outputs:
 - `../_shared/runtime/route-selection.md` — record route choices with subject `explain.route-selection`
 - `git`; optional `gh` CLI for PR refs
 - `_shared/conditional/diagram-engine.md` for the opt-in `archify` sidecar (pure upstream skill routing via catalog or `bunx skills use tt-a1i/archify@archify`)
-- Configured `code_intelligence` capability for surrounding-code exploration; native search is only for paths outside this project or ignored paths when it is unavailable or times out.
+- Configured `code_intelligence` capability for surrounding-code exploration, and native search while it does not answer
 - `oma explain render | lint | components | patch | validate`
 
 ## Structural Flow
@@ -178,11 +178,11 @@ Driven end-to-end by `.agents/workflows/explain.md` (slash-only; `disable-model-
    and `resources/html-contract.md` (validation, secret gates). Read `resources/html-by-hand.md`
    only when the hand-written HTML fallback is taken.
 3. Gather the diff or topic sources and explore relevant code through the configured
-   `code_intelligence` capability. If it is unavailable or times out, use native search only
-   for paths outside this project or ignored paths and record that limit. A change-mode diff
-   must be explainable: at least one non-binary, non-generated change. Lockfiles,
-   `generated/**`, and version-bump-only diffs do not count; config or data changes that alter
-   runtime behavior (e.g. trigger keywords) do. Otherwise stop per Failure and recovery.
+   `code_intelligence` capability, or with native search while it does not answer, and record
+   that limit. A change-mode diff must be explainable: at least one non-binary, non-generated
+   change. Lockfiles, `generated/**`, and version-bump-only diffs do not count; config or data
+   changes that alter runtime behavior (e.g. trigger keywords) do. Otherwise stop per Failure
+   and recovery.
 4. Run the pre-generation secret scan on the collected material. On hit: stop, report masked
    locations only, and await explicit user confirmation for redacted continuation.
 5. Write the draft per `draft-format.md` and run `oma explain render`.

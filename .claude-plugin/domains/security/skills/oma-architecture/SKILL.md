@@ -101,7 +101,7 @@ outputs:
 ### Canonical workflow path
 1. Identify the architecture problem, decision, or pain signal, and clarify scope, quality attributes, constraints, stakeholder context, and the target artifact.
 2. Read prior decisions in `docs/decisions/`; read `.agents/results/architecture/`, `docs/design-docs/`, and `docs/plans/designs/` as legacy fallback until migration.
-3. Use the configured code-intelligence provider for structure, symbols, references, and integration points: discover its file, symbol, reference, and pattern tools, then inspect architecture-relevant modules, ownership, and integration points within the selected scope. If unavailable, use native search only for paths outside this project or ignored paths.
+3. Use the configured code-intelligence provider for structure, symbols, references, and integration points: discover its file, symbol, reference, and pattern tools, then inspect architecture-relevant modules, ownership, and integration points within the selected scope. If it is unavailable, use the fallback in `../_shared/core/code-intelligence.md`.
 4. Choose Diagnostic, Recommendation, Design-Twice, ATAM-style, CBAM-style, or ADR mode with `resources/methodology-selection.md` before writing the artifact. Record the mode with subject `architecture.route-selection` per `../_shared/runtime/route-selection.md` (the lightest sufficient method and why heavier ones were not needed).
 5. Diagnose, compare options, and analyze tradeoffs and risks in the selected mode, following `resources/execution-protocol.md`.
 6. Check assumptions, validation steps, and fit against constraints with `resources/checklist.md`.

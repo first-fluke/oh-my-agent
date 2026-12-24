@@ -135,7 +135,7 @@ flowchart TD
 | **Uitleg** | oma-explanation | Offline HTML-uitleg van een codewijziging (diff, PR, branch, commitreeks) of van een onderwerp, systeem of vraag |
 | **Academisch schrijven** | oma-academic-writing, oma-scholar | Publicatieklare academische tekst opstellen/controleren en Knows-sidecars voor onderzoek, zoeken en peerreview |
 | **Beveiliging** | oma-security | Applicatiebroncode, agentskillpakketten en MCP-componenten scannen (codereview door te lezen, Cisco-scanners; Deepsec of Cloudflare `security-audit` op verzoek), met onafhankelijke validatie van bevindingen en CI-gates; penetratietests van een afgebakende webtestdeployment alleen op een door de gebruiker aangeleverd en beoordeeld ARTEX-platform |
-| **Refactoring** | oma-refactor | Gedragsbehoudende, stapsgewijze herstructurering met hotspotselectie, karakteriseringstests als vangnet en refactor-only commits |
+| **Refactoring** | oma-refactor | Gedragsbehoudende, stapsgewijze herstructurering met hotspotselectie, karakteriseringstests als vangnet en kleine refactor-only stappen |
 | **Marktonderzoek** | oma-market | Communitysignalen onderzoeken naar pijnpunten, trends, concurrenten en discovery met intentafhankelijke SWOT/Porter's 5F/PESTEL-frameworks |
 | **Skill-auteurschap** | oma-skill-creation | OMA-skills maken en valideren in SSL-lite-formaat |
 | **Mediageneratie** | oma-image, oma-slide, oma-video, oma-voice | AI-afbeeldingen, HTML- en bewerkbare PPTX-presentatiedecks, korte/uitleg/demo-video's en lokale TTS/STT |

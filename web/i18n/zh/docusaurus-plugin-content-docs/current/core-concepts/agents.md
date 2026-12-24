@@ -135,7 +135,7 @@ flowchart TD
 | **讲解** | oma-explanation | 为代码变更（diff、PR、分支、提交范围）或主题、系统、问题生成离线 HTML 讲解 |
 | **学术写作** | oma-academic-writing、oma-scholar | 面向发表的学术写作起草与审查，以及 Knows sidecar 学术研究、搜索和同行评审 |
 | **安全** | oma-security | 扫描应用源码、智能体技能包和 MCP 组件（阅读代码审查、Cisco 扫描器；按要求使用 Deepsec 或 Cloudflare `security-audit`），并进行独立的发现验证和 CI 关卡；对限定范围的 Web 测试部署的渗透测试，只在用户提供并已审查的 ARTEX 平台上运行 |
-| **重构** | oma-refactor | 以保持行为为目标的渐进式重组，定位热点并使用特征测试安全网，提交仅含重构 |
+| **重构** | oma-refactor | 以保持行为为目标的渐进式重组，定位热点并使用特征测试安全网，每个小步只做重构 |
 | **市场研究** | oma-market | 基于社区信号的痛点、趋势、竞品和发现研究，并使用意图自动选择的 SWOT、Porter 五力和 PESTEL 框架 |
 | **技能编写** | oma-skill-creation | 以 SSL-lite 格式创建并验证 OMA 技能 |
 | **媒体生成** | oma-image、oma-slide、oma-video、oma-voice | AI 图像生成、HTML 与可编辑 PPTX 演示文稿、短视频/讲解视频/演示视频，以及本地 TTS/STT |
