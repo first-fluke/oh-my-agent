@@ -63,6 +63,8 @@ Note on stability: OTel defines no `waf.*` semconv group; confirm in the semconv
 
 WAF runs at the edge or in-mesh and adds latency to every request. Without per-rule timing, a slow rule (regex backtracking, GeoIP lookup, IP reputation API) is invisible until it shows as a service-wide p99 spike.
 
+The `waf_*` metrics in this guide are this skill's own names: build them from the log of your WAF. AWS WAF itself sends counters to CloudWatch (`BlockedRequests`, `AllowedRequests`, `CountedRequests`), but no latency.
+
 | Metric | Type | Purpose |
 |--------|------|---------|
 | `waf_request_duration_seconds` | Histogram | Total WAF processing time per request (label by `waf.rule.set.version`) |
@@ -71,7 +73,7 @@ WAF runs at the edge or in-mesh and adds latency to every request. Without per-r
 | `waf_origin_call_total` | Counter | Reputation/threat-intel API calls; rate-limit-prone dependency |
 | `waf_origin_call_failure_total` | Counter | When reputation API fails, fail-open vs fail-closed policy must be explicit |
 
-**Anti-pattern:** treating WAF as a transparent zero-cost layer. ModSecurity with CRS paranoia level 4 routinely adds 5–15 ms p50; at the 99th percentile a single bad regex can add hundreds of ms. Always carry `waf.processing.duration_ms` as a span attribute on the ingress span.
+**Anti-pattern:** treating WAF as a transparent zero-cost layer; a single bad regex can dominate p99. Always carry `waf.processing.duration_ms` as a span attribute on the ingress span.
 
 ---
 
@@ -83,8 +85,8 @@ When a WAF rule update over-blocks legitimate traffic, every affected request re
 
 ```
 1. waf_action_total{action="block"} step-changes upward at T0.
-2. http_requests_total{status="403"} at edge spikes; service-level error rate does NOT spike.
-3. service_requests_total at backend drops 5–30%.
+2. The 403 rate at the edge spikes; service-level error rate does NOT spike.
+3. The request rate at the backend (http.server.request.duration count) drops.
 4. waf.rule.set.version recorded a change at T0 (release marker).
 ```
 

@@ -1,6 +1,6 @@
 # Observability Vendor Categories
 
-> Example vendor rows are snapshots, not a registry. Verify project and vendor status at <https://landscape.cncf.io> before a selection depends on it.
+> Example vendor rows are snapshots, not a registry. Verify project and vendor status at <https://landscape.cncf.io> before a selection depends on it. The metric and profile columns of (a) to (c) were last checked in December 2026.
 
 This file is a **category taxonomy with example vendors**. Categories ("OSS full-stack", "SIEM", "profiling specialist") stay coherent for years; the vendors filling them change through acquisitions, archivals, and CNCF status moves. Use the category to frame the decision and the delegation target to get current setup detail; do not copy vendor documentation into this skill.
 
@@ -17,9 +17,9 @@ This file is a **category taxonomy with example vendors**. Categories ("OSS full
 | Vendor | Metrics | Logs | Traces | Profiles | UI | Notes |
 |--------|---------|------|--------|----------|----|-------|
 | Grafana Labs LGTM+ | Mimir | Loki | Tempo | Pyroscope | Grafana | Alloy collector, Beyla eBPF auto-instr, Faro RUM, k6 load |
-| Elastic Stack (ELK) | Yes | Elasticsearch | APM | No | Kibana | Mature; storage costs at scale |
+| Elastic Stack (ELK) | Yes | Elasticsearch | APM | Yes (CPU) | Kibana | Mature; storage costs at scale |
 | SigNoz | Yes | Yes | Yes | No | Yes | OTel-native from day 1; ClickHouse backend |
-| OpenObserve | Yes | Yes | Yes | No | Yes | Rust-based; lower storage footprint claim |
+| OpenObserve | Yes | Yes | Yes | Yes (OTel profiles) | Yes | Rust-based; lower storage footprint claim |
 
 **How to choose:**
 - Already using Grafana dashboards → Grafana LGTM+
@@ -42,7 +42,7 @@ This file is a **category taxonomy with example vendors**. Categories ("OSS full
 | Datadog | Yes | Yes | Yes | Yes | Yes | Broadest feature surface; highest cost at scale |
 | New Relic | Yes | Yes | Yes | Yes | Yes | Usage-based pricing; OTel-native ingest |
 | Dynatrace | Yes | Yes | Yes | Yes | Yes | AI-driven auto-discovery; OneAgent proprietary |
-| Sentry | Partial | Yes | Yes | No | Yes | Error-first; strong release tracking |
+| Sentry | Partial | Yes | Yes | Yes | Yes | Error-first; strong release tracking |
 | Grafana Cloud | Yes | Yes | Yes | Yes | Faro | Managed LGTM+; per-signal pricing |
 
 **How to choose:**
@@ -64,12 +64,12 @@ This file is a **category taxonomy with example vendors**. Categories ("OSS full
 
 | Vendor | Approach | Key features | Notes |
 |--------|----------|-------------|-------|
-| Honeycomb | Event-first, columnar | BubbleUp root-cause, dynamic sampling, Query Builder | OTel-native; no metrics tier (use separate tool) |
+| Honeycomb | Event-first, columnar | BubbleUp root-cause, dynamic sampling, Query Builder, metrics | OTel-native |
 
 **How to choose:**
 - Cardinality explosion on Prometheus/Datadog metrics → Honeycomb for traces/events
 - Need to slice by any arbitrary field post-hoc → Honeycomb
-- Metrics + high-cardinality in one product → pair Honeycomb with a TSDB (category i)
+- Metrics + high-cardinality in one product → Honeycomb; pair it with a TSDB (category i) when Prometheus stays
 
 **Delegation target:** the Honeycomb skills from `honeycombio/agent-skill` when installed; otherwise `/oma-search --docs "Honeycomb OTel setup"`.
 
