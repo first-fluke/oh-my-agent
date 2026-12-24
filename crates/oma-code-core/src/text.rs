@@ -1,5 +1,6 @@
 //! A file as text, and the ways in which programs count places in it.
 
+use std::ops::Range;
 use std::sync::OnceLock;
 
 use crate::{Position, Span};
@@ -163,13 +164,19 @@ impl SourceText {
 
     /// A line without its end; `line` counts from 1.
     pub fn line(&self, line: u32) -> Option<&str> {
+        self.line_range(line).map(|range| &self.text[range])
+    }
+
+    /// Where a line stands, as offsets, without its end.
+    pub fn line_range(&self, line: u32) -> Option<Range<usize>> {
         let starts = self.starts();
         let index = line.checked_sub(1)? as usize;
         let from = *starts.get(index)? as usize;
         let to = starts
             .get(index + 1)
             .map_or(self.text.len(), |next| *next as usize);
-        Some(self.text[from..to].trim_end_matches(['\n', '\r']))
+        let line = self.text[from..to].trim_end_matches(['\n', '\r']);
+        Some(from..from + line.len())
     }
 
     /// The place of an offset.

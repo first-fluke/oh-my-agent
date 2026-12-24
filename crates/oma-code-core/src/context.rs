@@ -209,12 +209,18 @@ impl Context {
     /// The file does not exist or cannot be read. This, too, stays as it was found first.
     pub fn read(&self, path: &ProjectPath) -> Result<Arc<SourceText>, Unread> {
         self.texts.get(path, || {
-            let text = from_disk(&self.root.absolute(path), path.as_str());
-            text.map_err(|refusal| Unread {
-                path: path.clone(),
-                reason: refusal.reason,
-                message: refusal.message,
-            })
+            let bytes = self.bytes(path)?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
+        })
+    }
+
+    /// Reads a file and does not keep it.
+    pub(crate) fn bytes(&self, path: &ProjectPath) -> Result<Vec<u8>, Unread> {
+        let bytes = from_disk(&self.root.absolute(path), path.as_str());
+        bytes.map_err(|refusal| Unread {
+            path: path.clone(),
+            reason: refusal.reason,
+            message: refusal.message,
         })
     }
 
@@ -228,7 +234,8 @@ impl Context {
             return self.read(&inside).map_err(Refusal::from);
         }
         self.outside.get(&path.to_path_buf(), || {
-            from_disk(path, &path.to_string_lossy())
+            let bytes = from_disk(path, &path.to_string_lossy())?;
+            Ok(Arc::new(SourceText::from_bytes(bytes)))
         })
     }
 
@@ -254,7 +261,7 @@ impl Context {
             .is_ok_and(|listed| listed.ignored.binary_search(path).is_ok())
     }
 
-    fn listed(&self) -> Result<&Listed, Refusal> {
+    pub(crate) fn listed(&self) -> Result<&Listed, Refusal> {
         let listed = self.listed.get_or_init(|| files::list(self, &[], false));
         listed.as_ref().map_err(Clone::clone)
     }
@@ -345,7 +352,7 @@ impl Context {
     }
 }
 
-fn from_disk(file: &Path, name: &str) -> Result<Arc<SourceText>, Refusal> {
+fn from_disk(file: &Path, name: &str) -> Result<Vec<u8>, Refusal> {
     let failed = |error: std::io::Error| match error.kind() {
         ErrorKind::NotFound | ErrorKind::NotADirectory => {
             Refusal::new(Reason::NoSuchFile, format!("there is no {name}"))
@@ -358,8 +365,7 @@ fn from_disk(file: &Path, name: &str) -> Result<Arc<SourceText>, Refusal> {
         let message = format!("{name} has {megabytes} MB and is not read");
         return Err(Refusal::new(Reason::Unreadable, message));
     }
-    let bytes = std::fs::read(file).map_err(failed)?;
-    Ok(Arc::new(SourceText::from_bytes(bytes)))
+    std::fs::read(file).map_err(failed)
 }
 
 #[cfg(test)]

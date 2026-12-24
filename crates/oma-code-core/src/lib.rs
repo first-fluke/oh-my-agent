@@ -16,6 +16,7 @@ mod process;
 pub mod question;
 mod reply;
 mod root;
+pub mod search;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 mod text;

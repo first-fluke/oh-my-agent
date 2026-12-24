@@ -45,7 +45,8 @@ impl<T> Found<T> {
         Self::of(items, open, 0)
     }
 
-    fn of(items: T, open: Vec<Open>, omitted: usize) -> Self {
+    /// The same, when `omitted` items were found and are not in `items`.
+    pub(crate) fn of(items: T, open: Vec<Open>, omitted: usize) -> Self {
         if open.is_empty() && omitted == 0 {
             Self::Complete(Complete { items })
         } else {

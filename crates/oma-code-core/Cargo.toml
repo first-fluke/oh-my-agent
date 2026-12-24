@@ -15,6 +15,7 @@ testing = []
 [dependencies]
 ignore.workspace = true
 memchr.workspace = true
+regex.workspace = true
 serde.workspace = true
 
 [dev-dependencies]
