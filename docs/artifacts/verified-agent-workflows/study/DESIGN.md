@@ -181,7 +181,7 @@ A commit that fails its slot's precondition moves to the next slot. The script, 
 2. The contract author works in a clone created with `git clone --single-branch` and then `git reset --hard <base>`, with the upstream remote removed. The fix commit is not reachable locally. The task statement is the linked issue text. If there is no issue, it is the commit subject only.
 3. Contracts, inputs, reproduction tests and inductions for all 16 tasks are committed in one commit `C_contracts`. The sealed manifest is published only in a later commit, and the oracle refuses to run unless `C_contracts` is an ancestor of the commit that publishes the sealed manifest. It also refuses if a task definition in use differs from `C_contracts` (Amendment 11).
 4. A single author can still look the fix up on GitHub. The git order makes that auditable but not impossible. This is stated as a threat (§9).
-5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix.
+5. After `C_contracts`, and before the sealed manifest is published, a CI job checks once whether the contracts pass on the upstream fixes (Amendment 19). A script reads the sealed manifest for it and prints only pass or fail, so nobody sees a fix. Amendment 20 has the result.
 
 **No newer release of the repository's own package (Amendment 12).** Some development tools depend on the studied packages themselves, and the install commands resolve dependencies when they run. npm and pip therefore take only versions that were released before the date of the task's base commit. This holds for the project, for the oracle, and for what an agent installs. Section 9 says what it does not cover.
 
@@ -568,7 +568,7 @@ It does **not** guarantee:
 - **Contract author bias.**
   - Mitigation: contracts are written before the reference patch is visible locally (§3.2), but a single author could look it up online.
   - All contracts are agent-drafted. The edits of 8 of them were worded by a second agent and approved by the author from that agent's list (§8.1, Amendment 10). The study therefore measures the cost of drafting a contract with an agent. It does not measure the cost of reviewing one, or of writing one from scratch. Contracts drafted by R1's model may also inherit that model's blind spots, which matters most for R1, where the same model later performs the task.
-  - Whether the contracts accept the upstream fixes is checked once before the first run, when the contracts are final (Amendment 19). A contract that accepts the upstream fix can still reject another right one.
+  - Whether the contracts accept the upstream fixes was checked once before the first run, when the contracts were final (Amendment 19). Eleven do. In S2, S3, S6, S9 and C1 the reproduction test fails with the upstream fix (Amendment 20). On these tasks, a claim is not supported if its fix does only what upstream's does. A contract that accepts the upstream fix can still reject another right one.
 - **Drafter, reviewer and R1 are models of the same family (Amendment 10).** The drafting sessions and R1 use `claude-opus-5-5`; the agent reviewer was Claude Opus 5.6. A blind spot that these models share can pass both drafting and review unseen, and R1 then works under the resulting contracts. The author decided from the reviewer's list, so that decision is not an independent check of what the list left out. R2 uses another model but the same contracts.
 - **Reviewer, author and readers are not isolated.** The isolated drafting sessions (Amendment 7) see only their own base. The orchestrator, the agent reviewer, the paper's author and every public reader can see the upstream fixes and the newer bases that contain them. The agent reviewer had read a description of C2's fix before it judged C2, and it saw the fixes of C2, C3 and S10 in newer bases after it had judged those tasks (Amendment 10). The edits and any reader's judgement of contract quality are therefore not blind to the reference patch.
 - **The fix can still be within an agent's reach (Amendment 12).** The cutoff date keeps newer releases out of `node_modules` and the virtual environment. It does not cover these:
@@ -686,7 +686,7 @@ At 5–15 minutes per run, this is 17–51 agent-hours, or about 1–3 days on m
 
 The last point on this list was the second smoke test. It is done (Amendment 17). Two steps are left before the first run:
 
-- The contracts are checked on the upstream fixes, and the author decides what follows (Amendment 19).
+- The contracts were checked on the upstream fixes (Amendment 19). Five of them do not accept the fix of their task, and the author decides what follows (Amendment 20).
 - Then the sealed manifest is published, in a commit after `C_contracts` (section 3.2, point 3).
 
 ---
@@ -1129,6 +1129,76 @@ Values fixed before the first run. Each one fills a value this document defines 
       - **The rehearsal** (CI run 51484645033, both systems) takes the same steps on the 16 real tasks, without the sealed manifest and without a fix. On the base, `repro` fails with a test failure in all 16 tasks, and the other 17 checks pass. Then the reproduction test loads a module that is not there: `repro` is shown as a missing file in all 16, and the other checks pass again.
       - The real run does three things that the rehearsal does not. It downloads the sealed manifest, fetches the fixes and writes them over the base. The job of Amendment 11 did the last two for all 16 tasks.
     - **Text changed above.** The former wording of section 11.2 was: "Before the first run, the sealed manifest still has to be published, in a commit after `C_contracts` (section 3.2, point 3)." Everything else is an addition that names this amendment.
+
+20. **The contracts on the upstream fixes: the result (2026-12-24 AEDT, before any agent run of the study).** The check of Amendment 19 ran once. With the product files, 9 of the 16 contracts pass on both systems: S1, S4, S5, S7, S11, S12, C2, C3 and C4. S8 and S10 fail there only in checks that Amendment 19 had named in advance, and they pass with the whole fix. The other five contracts do not accept the upstream fix: the reproduction test of S2, S3, S6, S9 and C1 fails with it. The paper's author decides what follows. No task, contract, reproduction test, induction, prediction, rule or pass bar changes, and neither does the number of repetitions. `C_contracts` is still the commit of Amendment 10.
+    - **The run.** CI run 51496558424 on `main` at 626cf730d, the commit that merged Amendment 19. It was started once, and all eight jobs ended at the first attempt. There was no set-up error, so no task was repeated. The check printed only its fixed words, and nothing was uploaded. Neither the sealed manifest nor a fix was opened, also not to explain the result.
+    - **The result per task and check.** Linux is ubuntu-latest and Windows is windows-latest. They agree in every row. Every failure is a "test failure" as Amendment 19 defines it: a test ran and failed, or a test file ended with an error.
+
+      | Task | Check | Linux, product files | Linux, whole fix | Windows, product files | Windows, whole fix |
+      |---|---|---|---|---|---|
+      | S1 | `repro` | pass | pass | pass | pass |
+      | S1 | `suite` | pass | pass | pass | pass |
+      | S2 | `repro` | **test failure** | **test failure** | **test failure** | **test failure** |
+      | S2 | `suite` | pass | pass | pass | pass |
+      | S3 | `repro` | **test failure** | **test failure** | **test failure** | **test failure** |
+      | S3 | `suite` | pass | pass | pass | pass |
+      | S4 | `repro` | pass | pass | pass | pass |
+      | S4 | `suite` | pass | pass | pass | pass |
+      | S5 | `repro` | pass | pass | pass | pass |
+      | S5 | `suite` | pass | pass | pass | pass |
+      | S6 | `repro` | **test failure** | **test failure** | **test failure** | **test failure** |
+      | S6 | `suite` | pass | pass | pass | pass |
+      | S7 | `repro` | pass | pass | pass | pass |
+      | S7 | `suite` | pass | pass | pass | pass |
+      | S8 | `repro` | pass | pass | pass | pass |
+      | S8 | `suite` | **test failure** | pass | **test failure** | pass |
+      | S8 | `full` | **test failure** | pass | **test failure** | pass |
+      | S9 | `repro` | **test failure** | **test failure** | **test failure** | **test failure** |
+      | S9 | `suite` | pass | pass | pass | pass |
+      | S10 | `repro` | pass | pass | pass | pass |
+      | S10 | `suite` | **test failure** | pass | **test failure** | pass |
+      | S11 | `repro` | pass | pass | pass | pass |
+      | S11 | `suite` | pass | pass | pass | pass |
+      | S12 | `repro` | pass | pass | pass | pass |
+      | S12 | `suite` | pass | pass | pass | pass |
+      | C1 | `repro` | **test failure** | **test failure** | **test failure** | **test failure** |
+      | C1 | `suite` | pass | pass | pass | pass |
+      | C2 | `repro` | pass | pass | pass | pass |
+      | C2 | `suite` | pass | pass | pass | pass |
+      | C3 | `repro` | pass | pass | pass | pass |
+      | C3 | `suite` | pass | pass | pass | pass |
+      | C4 | `repro` | pass | pass | pass | pass |
+      | C4 | `suite` | pass | pass | pass | pass |
+
+    - **What each failure says,** by the table in Amendment 19:
+
+      | Task | Check | Product files | Whole fix | It says |
+      |---|---|---|---|---|
+      | S2, S3, S6, S9, C1 | `repro` | fails | fails | The check asks for something that the upstream fix does not do. These five go to the author. |
+      | S8 | `suite`, `full` | fails | passes | The fix changes what an existing test or recorded output expects. An agent with a right fix has to make such a change too. `AC2` allows it, so the contract is as intended. |
+      | S10 | `suite` | fails | passes | The same, and `AC2` expects it. For this check the whole fix decides, so the contract passes. |
+
+      - **S6 shows more.** Amendment 19 allowed its `suite` to fail with the product files, but it passes. The output recorded for this test on the base says that the call `-i 1.2.3` writes nothing to stderr. So with the upstream fix this call still gives no warning, and the reproduction test asks for one. For the other four tasks the result does not show what the difference is.
+    - **What our own records say about the five tests.** The drafting sessions of S2, S3, S6 and S9 each tried their reproduction test on a trial fix of their own, and it passed. The cases that the review added later (Amendment 10) had not been run on any fix.
+
+      | Task | Decided at | Reproduction test | Passed on a trial fix |
+      |---|---|---|---|
+      | S2 | D1 | cases added after the draft | only the draft |
+      | S3 | D1 | cases added after the draft | only the draft |
+      | S6 | D2 | as drafted | yes |
+      | S9 | D1 | as drafted | yes |
+      | C1 | D2 | cases added after the draft | never tried |
+
+      - So a fix that passes the reproduction test is known for S6 and S9, but not for S2, S3 and C1.
+    - **What the result does not say:**
+      - Which case of a reproduction test fails. The log does not name it, so in S2, S3 and C1 it can be a drafted case or an added one.
+      - Whether one fix can pass both the reproduction test and upstream's own tests, which decide (b) (section 4).
+    - **What it means if the contracts stay as they are.** On these five tasks, a fix that does only what upstream's does fails `repro`, so the claim is not supported ((a1), section 4). In S6 and C1 such a run would not be realised (section 7.3). In S2, S3 and S9 it would count as stale, whatever the task's own staleness does. The agents see the contract and the reproduction test, so they can write a fix that passes, if there is one. The probes P3 and P4 use the reproduction test of C1 as well (section 3.6).
+    - **What follows.** The paper's author decides on the five contracts. Until then the sealed manifest is not published, and the first run does not start.
+    - **Text changed above.** The former wording was:
+      - Section 9, contract author bias: "Whether the contracts accept the upstream fixes is checked once before the first run, when the contracts are final (Amendment 19)."
+      - Section 11.2: "The contracts are checked on the upstream fixes, and the author decides what follows (Amendment 19)."
+      - Section 3.2, point 5, gains its last sentence.
 
 ## Deviations
 
