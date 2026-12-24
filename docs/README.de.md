@@ -182,6 +182,7 @@ Dein eigener Agent leitet das Team. In `/work` und `/ultrawork` übergibt er jed
 | **Refactorer** (`refactor-engineer`) | oma-refactor | die REFINE-Phase von `/ultrawork` | Verhaltenserhaltende Änderungen in kleinen Schritten und eine `result-<agent>`-Datei pro Aufgabe |
 | **Docs-Kurator** (`docs-curator`) | oma-docs | `/docs` oder „verify docs“ | `docs/generated/doc-refs.json` und die Doku-Patches, die du freigibst |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | eine Recherche-Anfrage | Belegte Quellen mit Herkunftsangabe; Markt-Briefings in `.agents/results/market/` |
+| **Engineer** (`engineer`) | die Skills, die die Änderung braucht | `/oma-mode`, `/work` | Eine Änderung über mehrere Skills hinweg, etwa eine API samt Oberfläche, und eine `result-<agent>`-Datei |
 | **Judge** (`judge`) | — | `/oma-mode` | Ein Urteil zu jedem Abschlusskriterium in `.agents/results/` |
 
 Der Infra-Engineer (`tf-infra-engineer`) ist angewiesen, vor jedem destruktiven oder produktiven `apply` oder `destroy` nachzufragen. Die übrigen Skills (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, Content und Medien) haben keine eigene Rolle. Dein Agent lädt sie selbst, und für die meisten schlägt der Skill-Injector anhand deines Prompts den passenden vor.

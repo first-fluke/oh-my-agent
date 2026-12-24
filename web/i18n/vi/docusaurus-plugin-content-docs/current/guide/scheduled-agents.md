@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argument | Bắt buộc | Mô tả |
 |---|---|---|
-| `agent-id` | Có | Agent truyền cho `oma agent spawn`: một canonical ID (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) hoặc tên definition như `qa-reviewer` hay `backend-engineer`. Giá trị này không được xác thực lúc đăng ký, nên hãy chạy `oma schedule run <id>` một lần sau khi tạo job. |
+| `agent-id` | Có | Agent truyền cho `oma agent spawn`: một canonical ID (`architecture`, `design`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) hoặc tên definition như `qa-reviewer` hay `backend-engineer`. Giá trị này không được xác thực lúc đăng ký, nên hãy chạy `oma schedule run <id>` một lần sau khi tạo job. |
 | `prompt` | Có | Mô tả task truyền cho agent lúc chạy |
 
 **Options:**

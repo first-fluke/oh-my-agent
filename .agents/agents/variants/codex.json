@@ -6,6 +6,7 @@
   "effortDefault": "high",
   "toolsDefault": [],
   "agents": {
+    "engineer": {},
     "backend-engineer": {},
     "frontend-engineer": {},
     "db-engineer": {},

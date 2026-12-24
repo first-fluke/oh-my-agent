@@ -548,7 +548,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 是 | 智能体类型，取值为以下之一：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 是 | 任务说明。可以是内联文本，也可以是文件路径。 |
 | `session-id` | 是 | 会话标识符（格式：`YYYYMMDD-HHmmss`） |
 
@@ -1055,7 +1055,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 参数 | 必填 | 说明 |
 |:---------|:---------|:-----------|
-| `agent-type` | 是 | 角色：`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`） |
+| `agent-type` | 是 | 角色：`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`） |
 
 **选项**：
 

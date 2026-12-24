@@ -27,6 +27,7 @@ const EXPECTED_AGENT_IDS = [
   "qa",
   "judge",
   "pm",
+  "engineer",
   "backend",
   "frontend",
   "mobile",

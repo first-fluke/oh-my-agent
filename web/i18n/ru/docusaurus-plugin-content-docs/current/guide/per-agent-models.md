@@ -202,7 +202,7 @@ agents:
 | `thinking` | boolean | Нет | Включить расширенное мышление (зависит от модели) |
 | `memory` | `user` \| `project` \| `local` | Нет | Область памяти агента |
 
-Допустимые идентификаторы агентов: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` и `eval`. Встроенные пресеты не определяют `eval`, поэтому он следует за runtime, если вы его не переопределите.
+Допустимые идентификаторы агентов: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` и `eval`. Встроенные пресеты не определяют `eval`, поэтому он следует за runtime, если вы его не переопределите.
 
 Слияние поверхностное: каждое поле переопределения заменяет значение пресета для этого поля. Пропущенные поля сохраняют значение пресета.
 

@@ -65,6 +65,7 @@ OMA 将[技能](../getting-started/glossary.md#skill)、调度角色和[智能�
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | 无：`/oma-mode` 把 `judge-protocol.md` 交给它 |
+| `engineer` | `engineer.md` | | 无：由任务说明指定 |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

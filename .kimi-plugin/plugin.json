@@ -30,6 +30,7 @@
     "./.agents/agents/debug-investigator.md",
     "./.agents/agents/design-reviewer.md",
     "./.agents/agents/docs-curator.md",
+    "./.agents/agents/engineer.md",
     "./.agents/agents/frontend-engineer.md",
     "./.agents/agents/judge.md",
     "./.agents/agents/mobile-engineer.md",

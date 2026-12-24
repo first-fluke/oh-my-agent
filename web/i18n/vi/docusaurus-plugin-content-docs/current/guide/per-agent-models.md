@@ -200,7 +200,7 @@ Mỗi entry là object `AgentSpec`:
 | `thinking` | boolean | Không | Bật extended thinking theo model |
 | `memory` | `user` \| `project` \| `local` | Không | Phạm vi memory của agent |
 
-Agent ID hợp lệ: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` và `eval`. Built-in preset không định nghĩa `eval`, nên nó theo runtime trừ khi bạn override.
+Agent ID hợp lệ: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` và `eval`. Built-in preset không định nghĩa `eval`, nên nó theo runtime trừ khi bạn override.
 
 Merge là shallow: mỗi field trong override thay field tương ứng của preset. Field không khai báo giữ giá trị preset.
 

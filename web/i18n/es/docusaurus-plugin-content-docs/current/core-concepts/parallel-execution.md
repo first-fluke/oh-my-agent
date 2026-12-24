@@ -21,7 +21,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 
 | Parámetro | Obligatorio | Descripción |
 |-----------|-------------|-------------|
-| `agent-id` | Sí | Rol de despacho canónico: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` o `explore` |
+| `agent-id` | Sí | Rol de despacho canónico: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` o `explore` |
 | `prompt` | Sí | Descripción de la tarea (cadena entre comillas o ruta a un archivo de prompt) |
 | `session-id` | Sí | Agrupa los agentes que trabajan en la misma funcionalidad. Formato: `YYYYMMDD-HHmmss` o cualquier cadena única. |
 | `options` | No | Consulta la tabla de opciones siguiente |

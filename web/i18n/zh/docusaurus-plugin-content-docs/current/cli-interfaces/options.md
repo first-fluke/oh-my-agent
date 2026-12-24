@@ -293,7 +293,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | 无 | 将启动的智能体限制为只能使用非破坏性工具，并且不附加自动批准标志。 | `false` |
 
 **验证：**
-- `agent-id` 和 `session-id` 不得包含 `..`、`?`、`#`、`%` 或控制字符。`agent spawn` 没有固定的智能体 ID 列表；模型和供应商路由识别 `architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 和 `explore`，以及 `backend-engineer`、`qa-reviewer`、`research-explorer` 等别名。
+- `agent-id` 和 `session-id` 不得包含 `..`、`?`、`#`、`%` 或控制字符。`agent spawn` 没有固定的智能体 ID 列表；模型和供应商路由识别 `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra` 和 `explore`，以及 `backend-engineer`、`qa-reviewer`、`research-explorer` 等别名。
 - `--vendor` 必须是 oma 供应商 ID：`antigravity`、`claude`、`codex`、`commandcode`、`copilot`、`cursor`、`grok`、`hermes`、`kimi`、`kiro`、`opencode`、`pi`、`qwen` 或 `zcode`。下表涵盖 `--help` 中列出的八个供应商。
 
 **供应商特定行为：**
@@ -460,7 +460,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | 选择单个任务的范围和报告。需要 `--session-id` 或 `--run-id`。 | |
 | `--run-id <id>` | | 选择确切的运行报告。会从本地回执推断会话/任务；没有回执时，请显式提供这两个 ID。 | |
 
-**智能体类型：** `architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`）。
+**智能体类型：** `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`，或智能体全名（`db-engineer`）。
 
 `verify judge` 检查 `--session-id` 对应的 `/oma-mode` judge 报告是否绑定到独立的 `judge`（或 `qa-reviewer`）运行回执，或绑定到已记录的内联回退。超过第五轮的迭代会失败。`--iteration <n>` 选择指定的 judge 迭代而不是最新一次，`--no-emit` 在失败时不写入 `gate.failed` 事件。
 
@@ -734,7 +734,7 @@ oma describe "agent spawn" | jq '.command.options[] | {flags, description}'
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

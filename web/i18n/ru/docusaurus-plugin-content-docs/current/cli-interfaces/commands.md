@@ -570,7 +570,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Да | Тип агента. Одно из значений: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Да | Описание задачи. Может быть текстом или путём к файлу. |
 | `session-id` | Да | Идентификатор сессии (формат: `YYYYMMDD-HHmmss`) |
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Аргумент | Обязателен | Описание |
 |:---------|:---------|:-----------|
-| `agent-type` | Да | Роль: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` или полное имя агента (`db-engineer`) |
+| `agent-type` | Да | Роль: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` или полное имя агента (`db-engineer`) |
 
 **Параметры:**
 

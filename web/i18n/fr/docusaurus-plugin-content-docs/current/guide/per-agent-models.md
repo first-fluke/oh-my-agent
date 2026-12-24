@@ -200,7 +200,7 @@ Chaque entrée est un objet `AgentSpec` :
 | `thinking` | boolean | Non | Activer la réflexion étendue (selon le modèle) |
 | `memory` | `user` \| `project` \| `local` | Non | Portée mémoire de l'agent |
 
-Les identifiants d'agents valides sont : `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` et `eval`. Les presets intégrés ne définissent pas `eval` : il suit donc le runtime, sauf si vous le surchargez.
+Les identifiants d'agents valides sont : `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` et `eval`. Les presets intégrés ne définissent pas `eval` : il suit donc le runtime, sauf si vous le surchargez.
 
 La fusion est superficielle : chaque champ de votre surcharge remplace le champ correspondant du preset. Les champs omis conservent la valeur du preset.
 

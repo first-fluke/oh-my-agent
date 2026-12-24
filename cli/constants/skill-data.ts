@@ -284,6 +284,7 @@ export const SHIPPED_DEFINITIONS: Record<string, readonly string[]> = {
     "debug-investigator.md",
     "design-reviewer.md",
     "docs-curator.md",
+    "engineer.md",
     "frontend-engineer.md",
     "judge.md",
     "mobile-engineer.md",

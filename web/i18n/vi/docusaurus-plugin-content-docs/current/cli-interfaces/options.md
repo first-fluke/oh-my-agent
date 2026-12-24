@@ -292,7 +292,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [options]
 | `--read-only` | — | Giới hạn agent được spawn ở các tool không phá hủy và tắt các flag tự động duyệt. | `false` |
 
 **Kiểm tra hợp lệ:**
-- `agent-id` và `session-id` không được chứa `..`, `?`, `#`, `%` hoặc ký tự điều khiển. `agent spawn` không có danh sách agent ID cố định; việc định tuyến model và vendor nhận diện `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` và `explore`, cùng các bí danh như `backend-engineer`, `qa-reviewer` và `research-explorer`.
+- `agent-id` và `session-id` không được chứa `..`, `?`, `#`, `%` hoặc ký tự điều khiển. `agent spawn` không có danh sách agent ID cố định; việc định tuyến model và vendor nhận diện `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra` và `explore`, cùng các bí danh như `backend-engineer`, `qa-reviewer` và `research-explorer`.
 - `--vendor` phải là một vendor ID của oma: `antigravity`, `claude`, `codex`, `commandcode`, `copilot`, `cursor`, `grok`, `hermes`, `kimi`, `kiro`, `opencode`, `pi`, `qwen` hoặc `zcode`. Bảng bên dưới bao quát tám vendor mà `--help` nêu tên.
 
 **Hành vi riêng theo vendor:**
@@ -459,7 +459,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 | `--task-id <id>` | | Chọn phạm vi và báo cáo của một task. Cần `--session-id` hoặc `--run-id`. | |
 | `--run-id <id>` | | Chọn chính xác báo cáo của một run. Suy ra session/task từ receipt local; nếu không có receipt, hãy truyền rõ cả hai ID. | |
 
-**Loại agent:** `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`).
+**Loại agent:** `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore`, hoặc tên đầy đủ của agent (`db-engineer`).
 
 `verify judge` kiểm tra rằng báo cáo judge của `/oma-mode` cho `--session-id` được gắn với một biên nhận run `judge` (hoặc `qa-reviewer`) độc lập hoặc với một inline fallback đã được ghi lại. Vòng sau vòng thứ năm sẽ thất bại. `--iteration <n>` chọn một vòng judge thay vì vòng mới nhất, và `--no-emit` bỏ qua sự kiện `gate.failed` khi thất bại.
 
@@ -733,7 +733,7 @@ Bảng này được tạo từ `oma describe`. Đừng sửa bằng tay: chạy
 | `vault get` | `<name>` | — | Print stored value to stdout (for: export KEY=$(oma vault get &lt;name&gt;)) |
 | `vault list` | — | `--json` | List stored secret names (values never displayed) |
 | `vault store` | `<name>` | `--value <value>` | Store a secret under &lt;name&gt; (interactive password prompt) |
-| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
+| `verify agent` | `<agent-type>` | `-w, --workspace <path>` (default: current directory), `--session-id <id>`, `--task-id <id>`, `--run-id <id>`, `--json`, `--output <format>` | Run the check battery on one agent's output. Roles: architecture, design, qa, judge, pm, engineer, backend, frontend, mobile, db, debug, refactor, docs, tf-infra, explore (or the full agent name, such as db-engineer) |
 | `verify judge` | — | `--session-id <id>`, `--iteration <n>`, `--no-emit`, `--json`, `--output <format>` | Check that the /oma-mode judge report is bound to an independent judge run |
 | `version` | — | — | Show version number |
 | `video compose` | `<runDir>` | `--output <format>` (default: `text`), `--refresh`, `--offline` | Scaffold the run's Hyperframes project on the latest toolchain + heygen-com/hyperframes; prints the authoring contract |

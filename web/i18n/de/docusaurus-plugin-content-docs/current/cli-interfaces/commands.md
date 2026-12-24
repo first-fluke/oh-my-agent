@@ -570,7 +570,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | Argument | Erforderlich | Beschreibung |
 |:---------|:---------|:-----------|
-| `agent-id` | Ja | Agententyp. Einer von: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
+| `agent-id` | Ja | Agententyp. Einer von: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` |
 | `prompt` | Ja | Aufgabenbeschreibung. Kann Inline-Text oder ein Dateipfad sein. |
 | `session-id` | Ja | Sitzungskennung (Format: `YYYYMMDD-HHmmss`) |
 
@@ -1098,7 +1098,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | Argument | Erforderlich | Beschreibung |
 |:---------|:---------|:-----------|
-| `agent-type` | Ja | Eine Rolle: `architecture`, `design`, `qa`, `judge`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` oder der vollständige Agentenname (`db-engineer`) |
+| `agent-type` | Ja | Eine Rolle: `architecture`, `design`, `qa`, `judge`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `docs`, `tf-infra`, `explore` oder der vollständige Agentenname (`db-engineer`) |
 
 **Optionen:**
 

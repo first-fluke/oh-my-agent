@@ -184,6 +184,7 @@ Chính agent của bạn dẫn dắt đội ngũ. Trong `/work` và `/ultrawork`
 | **Refactorer** (`refactor-engineer`) | oma-refactor | phase REFINE của `/ultrawork` | Các thay đổi theo từng bước nhỏ, giữ nguyên hành vi, và một file `result-<agent>` cho mỗi task |
 | **Docs curator** (`docs-curator`) | oma-docs | `/docs`, hoặc "verify docs" | `docs/generated/doc-refs.json` và các bản vá tài liệu bạn duyệt |
 | **Researcher** (`research-explorer`) | oma-search, oma-market, oma-scholar | một yêu cầu nghiên cứu | Nguồn có trích dẫn kèm xuất xứ của chúng; báo cáo thị trường trong `.agents/results/market/` |
+| **Kỹ sư** (`engineer`) | các skill mà thay đổi cần | `/oma-mode`, `/work` | Một thay đổi trải trên nhiều skill, như API cùng màn hình của nó, và tệp `result-<agent>` |
 | **Trọng tài** (`judge`) | — | `/oma-mode` | Phán quyết cho từng tiêu chí hoàn thành, trong `.agents/results/` |
 
 Kỹ sư infra (`tf-infra-engineer`) được dặn phải hỏi trước khi chạy bất kỳ `apply` hoặc `destroy` nào mang tính phá hủy hoặc trên production. Các skill còn lại (brainstorm, security, scm, dev-workflow, observability, explanation, recap, translation, orchestration, skill-creation, nội dung và media) không có vai trò riêng. Agent của bạn tự tải chúng, và với hầu hết trong số đó, skill injector sẽ gợi ý đúng skill dựa trên prompt của bạn.

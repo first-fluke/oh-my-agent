@@ -65,6 +65,7 @@ El runtime despacha por rol canónico. Cada rol tiene una definición registrada
 | `architecture` | `architecture-reviewer.md` | `architecture-reviewer` | oma-architecture |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | ninguna: `/oma-mode` le entrega `judge-protocol.md` |
+| `engineer` | `engineer.md` | | ninguna: el encargo las nombra |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

@@ -5,6 +5,7 @@
   "modelDefault": "inherit",
   "toolsDefault": [],
   "agents": {
+    "engineer": {},
     "backend-engineer": {},
     "frontend-engineer": {},
     "db-engineer": {},

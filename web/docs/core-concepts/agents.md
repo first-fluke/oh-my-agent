@@ -66,6 +66,7 @@ The runtime dispatches by canonical role. Each role has one checked-in definitio
 | `design` | `design-reviewer.md` | `design-reviewer` | oma-design |
 | `qa` | `qa-reviewer.md` | `qa-reviewer` | oma-qa |
 | `judge` | `judge.md` | | none: `/oma-mode` hands it `judge-protocol.md` |
+| `engineer` | `engineer.md` | | none: the brief names them |
 | `backend` | `backend-engineer.md` | `backend-engineer` | oma-backend |
 | `frontend` | `frontend-engineer.md` | `frontend-engineer` | oma-frontend, oma-design |
 | `mobile` | `mobile-engineer.md` | `mobile-engineer` | oma-mobile |

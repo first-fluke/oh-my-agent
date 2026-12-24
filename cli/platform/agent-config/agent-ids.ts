@@ -5,6 +5,7 @@ export const AGENT_ROLES = [
   "qa",
   "judge",
   "pm",
+  "engineer",
   "backend",
   "frontend",
   "mobile",

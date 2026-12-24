@@ -107,7 +107,7 @@ oma schedule create <agent-id> <prompt> --cron "<5-field>" | --every "<phrase>" 
 
 | Argumento | Obrigatório | Descrição |
 |---|---|---|
-| `agent-id` | Sim | Agente passado a `oma agent spawn`: um ID canônico (`architecture`, `design`, `pm`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) ou um nome de definição como `qa-reviewer` ou `backend-engineer`. Ele não é validado no registro, então execute `oma schedule run <id>` uma vez depois de criar o job. |
+| `agent-id` | Sim | Agente passado a `oma agent spawn`: um ID canônico (`architecture`, `design`, `pm`, `engineer`, `backend`, `frontend`, `mobile`, `db`, `debug`, `refactor`, `qa`, `judge`, `docs`, `tf-infra`, `explore`) ou um nome de definição como `qa-reviewer` ou `backend-engineer`. Ele não é validado no registro, então execute `oma schedule run <id>` uma vez depois de criar o job. |
 | `prompt` | Sim | Descrição da tarefa passada ao agente no momento da execução |
 
 **Opções:**

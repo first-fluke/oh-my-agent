@@ -565,7 +565,7 @@ oma agent spawn <agent-id> <prompt> <session-id> [--vendor <vendor>] [-w <worksp
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
+| `agent-id` | 必須 | エージェント種別: `architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore` |
 | `prompt` | 必須 | タスク説明。インラインテキストまたはファイルパスです。 |
 | `session-id` | 必須 | セッション識別子（形式: `YYYYMMDD-HHmmss`） |
 
@@ -1090,7 +1090,7 @@ oma verify judge --session-id <id> [--iteration <n>] [--no-emit] [--json] [--out
 
 | 引数 | 必須 | 説明 |
 |:-----|:-----|:-----------|
-| `agent-type` | 必須 | ロール（`architecture`、`design`、`qa`、`judge`、`pm`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`）、またはエージェントの正式名（`db-engineer`） |
+| `agent-type` | 必須 | ロール（`architecture`、`design`、`qa`、`judge`、`pm`、`engineer`、`backend`、`frontend`、`mobile`、`db`、`debug`、`refactor`、`docs`、`tf-infra`、`explore`）、またはエージェントの正式名（`db-engineer`） |
 
 **オプション:**
 
