@@ -343,7 +343,7 @@
 **Severity**: HIGH
 **Why it fails**: A success-rate gate does not fail while pods are OOM-killed and restarted between requests. The canary keeps progressing and automated rollback never triggers.
 **Remediation**: Add a memory saturation metric (`container_memory_working_set_bytes` against the limit, or restart count) as a custom Flagger or Argo Rollouts analysis gate next to success rate and latency.
-**See also**: `incident-forensics.md §5` (Scenario C), `boundaries/release.md §9 Canary Analysis Metric Suite`
+**See also**: `incident-forensics.md` (Step 5), `boundaries/release.md §9 Canary Analysis Metric Suite`
 
 ---
 

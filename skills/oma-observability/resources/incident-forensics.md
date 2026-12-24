@@ -29,10 +29,10 @@ These attributes identify the workload that emitted the signal. They must be set
 | `service.namespace` | `service.*` | Stable | `checkout` |
 | `service.version` | `service.*` | Stable | `v2.4.1` |
 | `deployment.environment.name` | `deployment.*` | Stable | `prod` |
-| `cloud.provider` | `cloud.*` | Stable | `aws` |
-| `cloud.region` | `cloud.*` | Stable | `ap-northeast-2` |
-| `cloud.availability_zone` | `cloud.*` | Stable | `ap-northeast-2a` |
-| `host.id` | `host.*` | Stable | `i-0a1b2c3d4e5f` |
+| `cloud.provider` | `cloud.*` | Development | `aws` |
+| `cloud.region` | `cloud.*` | Development | `ap-northeast-2` |
+| `cloud.availability_zone` | `cloud.*` | Development | `ap-northeast-2a` |
+| `host.id` | `host.*` | Development | `i-0a1b2c3d4e5f` |
 | `k8s.pod.name` | `k8s.*` | Stable | `payment-7d9f4b-xk2rp` |
 | `k8s.node.name` | `k8s.*` | Stable | `ip-10-0-1-45.ec2.internal` |
 | `k8s.cluster.name` | `k8s.*` | Stable | `prod-ap2-cluster` |
@@ -74,7 +74,7 @@ Every structured log record MUST carry these correlation keys. Without `trace_id
 
 ### 2.4 Propagation requirement
 
-W3C `traceparent` MUST propagate through every outbound HTTP and gRPC call. Stripping it silently is catalogued in `resources/anti-patterns.md` §F. Verify propagation at every service boundary by checking that `trace_id` is consistent across services in a single request's log stream.
+W3C `traceparent` MUST propagate through every HTTP and gRPC call between your own services; an external vendor gets it only when it is on the allowlist (`resources/boundaries/cross-application.md` §9). Stripping it silently is catalogued in `resources/anti-patterns.md` §F. Verify propagation at every service boundary by checking that `trace_id` is consistent across services in a single request's log stream.
 
 ---
 
@@ -92,15 +92,15 @@ Collect the following before touching any query tool:
 - **Initial clue**: which of these does the reporter provide?
   - `trace_id`: fastest path; jump directly to Step 3.
   - `request_id`: search logs: `request_id = <value>` → extract `trace_id`.
-  - User/tenant identifier: search logs: `tenant.id = <value>` in the time window.
+  - User/tenant identifier: search logs: `tenant.id = <value>` in the time window (`boundaries/multi-tenant.md`).
   - Alert only: proceed to Step 2 via metrics.
-- **Symptom class**: error rate spike, latency spike, OOM/crash, or silent data corruption?
+- **Symptom class**: error rate spike, latency spike, OOM/crash (mobile or native: `layers/L7-application/crash-analytics.md`), or silent data corruption?
 
 ### Step 2: Acquire trace_id
 
 If no `trace_id` was provided in Step 1, acquire one from metrics via exemplar:
 
-1. Open the alerting metric (e.g., `http_server_request_duration_seconds` p99 or `http_requests_total` error rate) for the incident time window.
+1. Open the alerting metric (e.g., p99 or error rate of `http_server_request_duration_seconds`) for the incident time window.
 2. Locate a data point near the spike peak. Most modern metric backends (Grafana Mimir, Prometheus with exemplars, Datadog APM metrics) attach a trace exemplar to high-value data points.
 3. Click the exemplar → copy the `trace_id`.
 4. If the backend does not expose exemplars, filter error logs by `deployment.environment.name = prod` and the time window, then extract `trace_id` from the first matching log record.
@@ -140,7 +140,7 @@ Classify the failing span's network layer using `span.kind` and span name patter
 |---|---|---|
 | `SERVER` or `CLIENT` with HTTP attributes | L7 application | code.function.name |
 | `CLIENT` with `db.*` attributes | L7 DB call | traces.md DB patterns |
-| `INTERNAL` with `messaging.*` | L7 messaging | check DLQ |
+| `PRODUCER`, `CONSUMER`, or `CLIENT` with `messaging.*` | L7 messaging | check DLQ |
 | eBPF-sourced span (OBI/Beyla, Pixie) | L4 transport | TCP retransmit metrics |
 | Envoy/Istio proxy span | mesh | layers/mesh.md |
 
@@ -181,12 +181,14 @@ Compare the incident start time to recent deployments of the suspected `service.
 
 Release markers must be present as structured log events or metric annotations carrying `service.version`, `deployment.environment.name`, and the deployment SHA (propagated via `oma-scm`). Without release markers, this step is blind (`resources/anti-patterns.md` §E).
 
+A pod that is killed for memory leaves no useful trace: do this step first, then compare heap profiles of the two versions (`signals/profiles.md`). Such a pod may never fail a request, so a success-rate gate passes the bad version: add a memory check to the canary (`boundaries/release.md`).
+
 ### Step 6: Recover or rollback
 
 Based on Steps 1-5:
 
 - **Root cause identified, fix available**: deploy hotfix → verify metric recovery in the same time window.
-- **Root cause identified, fix not immediate**: rollback to previous `service.version` → verify metric recovery.
+- **Root cause identified, fix not immediate**: rollback to previous `service.version` through the controller that owns the Deployment (GitOps, Helm, Flagger; `kubectl argo rollouts undo` works only for Argo Rollouts) → verify metric recovery.
 - **Root cause identified in downstream service**: escalate to owning team with the `trace_id`, the failing span attributes, and the cross-signal evidence bundle.
 - **Root cause unresolved after 15 minutes**: escalate with the narrowed blast radius (region/host/service confirmed) and all evidence collected so far. Do not continue solo investigation beyond this threshold without escalation.
 
@@ -226,66 +228,3 @@ histogram_quantile(0.99,
 # In a metric graph, click a spike → "View related traces" opens APM with
 # automatic time filter and service filter applied
 ```
-
----
-
-## 5. Walkthrough Scenarios
-
-### Scenario A: ap-northeast-2 payment service 5xx spike
-
-Alert fires: `http_requests_total{status=~"5..", service_name="payment-service", cloud_region="ap-northeast-2"}` error rate crosses 5% burn-rate threshold.
-
-1. **Symptom capture**: time window 14:22-14:35 UTC. Alert only; no trace_id provided. Symptom class: error rate spike.
-2. **Acquire trace_id**: open the alerting metric in Grafana Mimir. Click a spike data point at 14:24. Exemplar attached: `trace_id = 9a3f1c8e2b7d4e50a1c3f9d2b8e7a4c0`.
-3. **Region pivot**: filter spans by `cloud.region = ap-northeast-2`. Spans from `ap-southeast-1` are healthy. Blast radius: single region.
-4. **Server pivot**: error spans distributed across 3 of 6 pods, all on `k8s.node.name = ip-10-0-2-11.ec2.internal`. Potential node-level issue; note but continue to service pivot first.
-5. **Service pivot**: earliest ERROR span is `service.name = payment-service`, `service.version = v2.4.1`. Downstream span to `redis-cache` shows CLIENT timeout with no response.
-6. **Layer pivot**: `span.kind = CLIENT`, `db.system.name = redis`. Layer: L7 DB call. No L3/L4 trace artifacts; this is an application-layer Redis client timeout.
-7. **Code pivot**: `exception.type = TimeoutException`, `exception.message = "Redis pool exhausted after 5000ms"`, `code.function.name = processPayment`, `code.file.path = src/payments/processor.ts`, `code.line.number = 287`.
-8. **Cross-signal validation**:
-   - metrics: Redis connection pool saturation metric (`redis_pool_active_connections / redis_pool_max_connections`) at 100% from 14:21 UTC.
-   - logs: filter `trace_id = 9a3f1c8e2b7d4e50a1c3f9d2b8e7a4c0`. Log at 14:22: `WARN: connection pool at capacity (256/256)` from `payment-service`.
-   - traces: 8 concurrent `processPayment` spans all blocking on Redis CLIENT span; pool exhaustion pattern.
-   - profiles: not available for this service (profiling not yet instrumented).
-9. **Release correlation**: `service.version = v2.4.1` deployed at 13:57 UTC; 25 minutes before incident. Release marker log entry found. Changelog shows connection pool size reduced from 512 to 256 in this version.
-10. **Action**: rollback to `v2.4.0`. Error rate drops to baseline within 3 minutes. Hotfix: restore pool size to 512, add `redis_pool_wait_duration_seconds` histogram alert.
-
-### Scenario B: single tenant p99 latency spike
-
-Alert fires: p99 latency SLO burn-rate for `api-gateway` crosses 2x threshold. Reported by tenant support: `tenant.id = tnt_A9cBx3` experiencing slow responses. All other tenants are healthy.
-
-1. **Symptom capture**: time window 09:15-09:45 UTC. Tenant identifier provided: `tnt_A9cBx3`. Symptom class: latency spike, single tenant.
-2. **Acquire trace_id**: search logs for `tenant.id = tnt_A9cBx3` in the window. First matching record: `trace_id = c7b2a1f4e8d3c9b0a2e4f1d7c3b8a5e2`.
-3. **Region pivot**: `cloud.region = us-east-1` (this tenant's home region). Spans from other regions not affected. Blast radius: single region, single tenant.
-4. **Server pivot**: error spans distributed evenly across all pods. Not a node-level issue.
-5. **Service pivot**: latency spike originates in `service.name = tenant-config-service`, `service.version = v1.8.0` (unchanged for 2 weeks; not a release issue).
-6. **Layer pivot**: `span.kind = CLIENT` with `db.system.name = postgresql`. Layer: L7 DB call.
-7. **Code pivot**: no ERROR status; latency only. `span.duration = 812ms`. Span name: `SELECT tenant_config`. No exception attributes because the query succeeds, just slowly.
-8. **Cross-signal validation**:
-   - metrics: `db_client_operation_duration_seconds` p99 for `tenant-config-service` at 800ms. Other services normal.
-   - traces: 47 sequential DB CLIENT spans within a single parent SERVER span. Each takes ~17ms. Total: 812ms. Classic N+1 query pattern.
-   - logs: `trace_id` filter shows no errors. Log at request start: `tenant.id = tnt_A9cBx3, config_keys_requested = 47`.
-   - profiles: Parca flame graph for `tenant-config-service` in the window. `tenantConfigLookup` accounts for 810ms of wall time. Call graph shows a loop issuing individual `findByKey` calls instead of a batch `findByKeys`.
-9. **Release correlation**: no recent deployment. Root cause: N+1 query in `tenantConfigLookup` triggered by `tnt_A9cBx3` having 47 config keys (others have 5-12). The code path was never slow enough to surface with smaller tenants.
-10. **Action**: fix `tenantConfigLookup` to use batch `SELECT ... WHERE key = ANY($1)`. Add a `db_query_count_per_request` histogram alert with threshold > 10 per span. Deploy and verify p99 for `tnt_A9cBx3` drops to < 50ms.
-
-Reference: `boundaries/multi-tenant.md` for per-tenant pivot strategy; `signals/profiles.md` for Parca/Pyroscope flamegraph correlation.
-
-### Scenario C: OOM crash after deployment
-
-Alert fires: pod restart storm on `rendering-service` pods. `k8s.pod.name` shows 3 of 12 pods (25%) restarting with OOMKilled reason. The 3 affected pods are canary instances (Flagger progressive delivery).
-
-1. **Symptom capture**: time window 16:40-17:00 UTC. Alert only. Symptom class: OOM/crash on canary pods.
-2. **Acquire trace_id**: OOMKilled pods produce no useful traces after crash. Pivot to release event first.
-3. **Release correlation** (Step 5 first, by exception): release marker log entry at 16:35 UTC: `service.name = rendering-service`, `service.version = v3.1.0`, `deployment.strategy = canary`. 5 minutes before OOM storm; high confidence correlation.
-4. **Region/Server pivot**: `cloud.region = eu-west-1`, `k8s.node.name` spread across 3 different nodes; not a node issue. All 3 OOM pods are on `service.version = v3.1.0`. Stable pods on `v3.0.9` are healthy.
-5. **Layer pivot**: OOM is a host/runtime event, not an application span. No span to inspect. Pivot directly to profiles.
-6. **Cross-signal validation**:
-   - metrics: `container_memory_working_set_bytes` for `v3.1.0` pods ramps from 200MB to 1.5GB (container limit) over 18 minutes. `v3.0.9` pods stable at 200MB.
-   - traces: no useful traces from crashed pods. Pre-crash traces show `renderTemplate` CLIENT spans with duration increasing over time.
-   - logs: pre-crash logs from `v3.1.0` pods: `WARN: template cache size = 412MB at 16:52`. Not present in `v3.0.9` pods.
-   - profiles: Pyroscope heap diff between `v3.1.0` (pod alive, approaching limit) and `v3.0.9`. New allocation in `renderTemplate` retaining 400MB; a template object cache introduced in `v3.1.0` is not evicting entries.
-7. **Flagger auto-rollback check**: Flagger's canary analysis `successRate` threshold is 99%. OOMKilled pods were restarting before requests failed; success rate stayed above threshold. Flagger did NOT auto-rollback.
-8. **Action**: restore the known-good `v3.0.9` image through the GitOps/Helm controller that owns the Flagger target, using the approved controller-specific recovery procedure. `kubectl argo rollouts undo` operates on Argo Rollout resources and does not roll back a Flagger-managed Deployment. Verify Flagger status, actual pod image versions, and OOM/restart metrics after reconciliation. Hotfix: add LRU eviction to the template cache with a justified size limit, then add memory saturation as a custom Flagger analysis gate.
-
-Reference: `boundaries/release.md` for Flagger/Argo canary analysis configuration; `signals/profiles.md` for Pyroscope heap diff workflow; `layers/L7-application/crash-analytics.md` for mobile/native crash-specific forensics.

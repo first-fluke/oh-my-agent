@@ -40,7 +40,7 @@ Envoy exposes golden signals per **listener** (inbound) and **cluster** (outboun
 | Error rate | `istio_requests_total{response_code=~"5.."}` | Subset of throughput labels |
 | Latency p50/p95/p99 | `istio_request_duration_milliseconds` | Histogram; disable per-endpoint if >1000 pods |
 | Saturation (pending) | `envoy_cluster_upstream_rq_pending_total` | Per cluster |
-| mTLS handshake errors | `istio_tcp_connections_closed_total` | Proxy-level |
+| mTLS handshake errors | `envoy_listener_ssl_connection_error`, `envoy_listener_ssl_fail_verify_*` | Per listener; Istio sends them only when `proxyStatsMatcher` includes them |
 
 `istio_requests_total` multiplies source × destination × method × response code, and adding per-path or per-endpoint tags exceeds a Prometheus series budget quickly. Remove high-cardinality tags with Telemetry API metric overrides (`tagOverrides` with `operation: REMOVE`) or aggregate in a Collector `transform` processor, and confirm the cardinality budget in `resources/meta-observability.md` before adding tags.
 
@@ -68,7 +68,7 @@ Structured access log format (JSON) is required for trace correlation:
   "upstream_cluster": "%UPSTREAM_CLUSTER%",
   "response_code": "%RESPONSE_CODE%",
   "duration": "%DURATION%",
-  "source_principal": "%DOWNSTREAM_PEER_SUBJECT%"
+  "source_principal": "%DOWNSTREAM_PEER_URI_SAN%"
 }
 ```
 
@@ -145,14 +145,16 @@ Add the W3C Trace Context propagator to the application SDK. The SDK reads `trac
 
 ```python
 # Python example (opentelemetry-sdk)
+from opentelemetry.baggage.propagation import W3CBaggagePropagator
 from opentelemetry.propagate import set_global_textmap
 from opentelemetry.propagators.composite import CompositePropagator
-from opentelemetry.propagators.b3 import B3MultiFormat
-from opentelemetry import propagate
+from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
 
+# One format inside; B3 is read at the ingress gateway. Add B3MultiFormat() only
+# while a service inside understands nothing else.
 set_global_textmap(CompositePropagator([
-    propagate.get_global_textmap(),  # W3C TraceContext + Baggage
-    B3MultiFormat(),                  # B3 for Zipkin-legacy services
+    TraceContextTextMapPropagator(),
+    W3CBaggagePropagator(),
 ]))
 ```
 
@@ -176,20 +178,17 @@ spec:
   propagators:
     - tracecontext   # W3C traceparent / tracestate
     - baggage        # W3C baggage
-    - b3             # B3 single-header (Zipkin legacy compatibility)
   sampler:
     type: parentbased_traceidratio
     argument: "0.1"
-  java:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:latest
   nodejs:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-nodejs:latest
-  python:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-python:latest
-  dotnet:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-dotnet:latest
-  go:
-    image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-go:latest
+    env:             # Node.js sends gRPC by default, the others HTTP
+      - name: OTEL_EXPORTER_OTLP_ENDPOINT
+        value: http://otel-collector.observability.svc.cluster.local:4317
+  # No `image` lines: the operator uses the versions it was released with.
+  # Pin one only when you need another version:
+  # java:
+  #   image: ghcr.io/open-telemetry/opentelemetry-operator/autoinstrumentation-java:<version>
 ```
 
 **Step 2; Activate per Pod via annotation:**
@@ -262,7 +261,7 @@ When Istio PeerAuthentication is set to `STRICT` mode, all pod-to-pod traffic is
 - **TLS version**: `tls.protocol.version` (Development tier; see the stability tiers in `resources/standards.md`)
 - **Cipher suite**: `tls.cipher` (Development tier)
 - **Certificate expiry**: alertable via PrometheusRule on `citadel_server_root_cert_expiry_timestamp`
-- **SPIFFE peer identity**: available in Envoy access log via `%DOWNSTREAM_PEER_SUBJECT%`; identifies source workload for zero-trust audit
+- **SPIFFE peer identity**: available in Envoy access log via `%DOWNSTREAM_PEER_URI_SAN%`; identifies source workload for zero-trust audit
 
 ```yaml
 # PrometheusRule: alert when any Istio cert expires within 7 days
