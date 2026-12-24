@@ -212,8 +212,8 @@ W3C Trace Context reference: `../../standards.md §W3C Trace Context`.
 | Metric | Definition | Target |
 |--------|-----------|--------|
 | Cold start time | Process launch to first interactive frame | < 2 s (iOS Instruments: `os_signpost`; Android: `reportFullyDrawn`) |
-| Warm start time | App resumed from background to interactive | < 1 s |
-| Hot start time | Activity recreated (Android) | < 500 ms |
+| Warm start time | Activity recreated, the process often still there (Android) | < 1 s |
+| Hot start time | App brought back to the foreground | < 500 ms |
 | Frame rendering | Frame drop rate (jank) | iOS ≥ 60 fps (`CADisplayLink`); Android `FrameMetricsAggregator` Jank < 0.1% |
 | User-perceived ANR rate | Daily active users with a user-perceived ANR / daily active users | Android Play overall threshold: 0.47%; custom session stall rates have a different denominator |
 | iOS Hang rate | Non-responsive main thread > 250 ms | < 0.1% (MetricKit `MXHangDiagnostic`) |

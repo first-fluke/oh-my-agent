@@ -36,7 +36,7 @@ Targets by application category:
 
 | Category | Minimum Session CFR | Notes |
 |----------|--------------------|----|
-| Consumer mobile | 99.5% | Google Play bad-behavior threshold: < 99.0% triggers review |
+| Consumer mobile | 99.5% | Google Play counts daily users, not sessions: 1.09% with a user-perceived crash (8% on one phone model) lowers visibility |
 | Enterprise / B2B mobile | 99.7% | Internal SLA baseline |
 | Regulated (fintech, health) | 99.9%+ | Near-zero tolerance; compliance-linked |
 | Web SPA | 99.8%+ | JS errors below `Error Boundary` counted as crashes |
