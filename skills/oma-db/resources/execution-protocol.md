@@ -93,6 +93,7 @@ Use the task's scope, existing project conventions, and acceptance criteria. Fol
 
 ## Step 4: Verify
 - Check the sections of `resources/checklist.md` relevant to the task
+- Write the way back together with each new migration, before you apply it: Alembic `downgrade()`, Prisma Migrate `down.sql` beside `migration.sql` (Prisma writes none itself), SQLx `.down.sql` beside `.up.sql`, sea-orm-migration `down()`. If the change cannot be undone or the project is forward-only, add a comment line `irreversible: <reason>` to the migration instead; `oma verify agent db` fails a new migration that has neither
 - For a schema-design task, confirm affected existing artifacts were updated;
   for scoped tuning, record SQL/plan evidence instead of creating this full set:
   - glossary
