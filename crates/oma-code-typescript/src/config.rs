@@ -5,7 +5,7 @@
 //! here, by the rules of the compiler (`tsconfigparsing.go`, `vfsmatch.go`); a test compares both.
 
 use std::cell::{Cell, RefCell};
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::str::Chars;
 
@@ -170,6 +170,23 @@ impl<'d> Configs<'d> {
             .iter()
             .map(|path| self.disk.full(path))
             .chain(above)
+    }
+
+    /// The configs of all projects that an editor opens: the one in a folder, and those that it refers to.
+    /// Others, like `tsconfig.eslint.json`, are for single programs.
+    pub fn projects(&self) -> BTreeSet<String> {
+        let is_opened = |path: &String| {
+            let opened = folder(path).and_then(|folder| self.config_in(folder));
+            opened.as_ref() == Some(path)
+        };
+        let mut queue: Vec<_> = self.all().filter(is_opened).collect();
+        let mut projects = BTreeSet::new();
+        while let Some(path) = queue.pop() {
+            if self.disk.is_file(&path) && projects.insert(path.clone()) {
+                queue.extend(self.read(&path).references.iter().cloned());
+            }
+        }
+        projects
     }
 
     fn config_in(&self, folder: &str) -> Option<String> {

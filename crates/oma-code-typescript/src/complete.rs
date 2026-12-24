@@ -67,6 +67,28 @@ impl<'q> Complete<'q> {
         self.inside.iter().any(|files| files.contains(file))
     }
 
+    /// Does the compiler find all modules from which this file imports names? The engine can know more: it has
+    /// the source of a package that is not built.
+    pub fn sees_all(&self, file: &ProjectPath) -> bool {
+        let projects = self.compiler.programs().iter().zip(&self.inside);
+        let mut projects = projects.filter(|(_, files)| files.contains(file));
+        projects.any(|(program, _)| {
+            let checker = Checker::new(&self.compiler, program);
+            let found = self.compiler.decide(&[file], |file| {
+                let file = checker.file(file)?;
+                for statement in file.tree.root().children() {
+                    let path = statement.child(Part::ModuleSpecifier);
+                    let has_names = !path.is_missing() && statement.children().next() != Some(path);
+                    if has_names && checker.symbol_at(&file, path.end() - 1)?.is_none() {
+                        return Ok(false);
+                    }
+                }
+                Ok(true)
+            });
+            found.unwrap() == [Ok(true)]
+        })
+    }
+
     /// Searches from each of these declarations in every project that has it.
     pub fn uses(&self, wanted: &[&Place]) -> Vec<Uses> {
         let mut all = vec![Uses::default(); wanted.len()];
@@ -125,24 +147,40 @@ impl<'q> Complete<'q> {
     fn search(&self, checker: Checker, path: &ProjectPath, begin: u32) -> Reply<Uses> {
         let file = checker.file(path)?;
         let name = file.tree.around(begin);
-        let own = declarations(checker.symbol_at(&file, begin)?);
+        let own = checker.symbol_at(&file, begin)?;
+        // From `const { read } = require("fs")` it goes on to everything that uses the package.
+        let is_import = own
+            .as_ref()
+            .is_some_and(|own| own.flags.has(symbols::ALIAS));
+        let own = declarations(own);
         let mut found = Uses::default();
         for node in checker.references(&file, name, begin)? {
             let Some((place, file, node)) = self.place(checker, &node)? else {
                 continue;
             };
             let node = file.tree.node(node);
+            let symbol = checker.symbol_at(&file, node.end() - 1)?;
+            // In `export default memo(Board, same)` it takes `same` for the name of what is exported.
+            if let Some(symbol) = symbol.as_ref()
+                && symbol.flags.has(symbols::ALIAS)
+            {
+                let target = declarations(checker.aliased(symbol)?);
+                let is_nameless = |one: &Handle| one.kind() == Kind::EXPORT_ASSIGNMENT;
+                if target.iter().any(is_nameless) && !target.iter().any(|one| own.contains(one)) {
+                    continue;
+                }
+            }
             let is_related = match name.kind() {
                 Kind::CONSTRUCTOR => node.is_word() && !is_made(node),
                 _ => {
-                    let there = declarations(checker.symbol_at(&file, node.end() - 1)?);
+                    let there = declarations(symbol);
                     let there = expected(checker, &file, node)?.unwrap_or(there);
                     is_related(checker, &own, &there)?
                 }
             };
             if is_related {
                 found.related.insert(place);
-            } else {
+            } else if !is_import || place.path == *path {
                 found.uses.insert(place);
             }
         }

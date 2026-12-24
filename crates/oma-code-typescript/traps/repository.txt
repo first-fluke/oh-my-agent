@@ -208,3 +208,66 @@ export const note: Note = { owner: new Person(), secret: "" }; // use:Note/owner
 export const postIt = { owner: new Worker() } as PostIt; // use:PostIt/owner other:Note/owner other:Sticky/owner
 export const wanted: { [K in keyof PostIt]?: true } | string[] = { owner: true }; // use:PostIt/owner other:Note/owner other:Sticky/owner
 export const secrets = [note.secret, new Sticky("").secret]; // use:Note/secret use:Sticky/secret
+=== node_modules/@more/markup/package.json
+{ "name": "@more/markup", "types": "./index.d.ts" }
+=== node_modules/@more/markup/index.d.ts
+export interface Style { colour?: string; }
+export interface Tags { div: { style?: Style; id?: string; }; }
+export type Owned<T> = T & { owner: string; };
+export declare function model<T>(): new () => T;
+declare global { namespace JSX { interface Element {} interface IntrinsicElements extends Tags {} } }
+=== apps/shop/src/door-shape.ts
+export interface Door { width?: number; } // is:Door/width
+=== apps/shop/src/markup.d.ts
+import "@more/markup";
+import type { Door } from "./door-shape";
+declare module "@more/markup" { interface Style { "--gap"?: number; } interface Tags { "shop-door": Door; } } // is:Style/--gap
+=== apps/shop/src/markup-user.tsx
+export const box = <div style={{ "--gap": 1 }} id="a" />; // use:Style/--gap
+export const door = <shop-door width={1} />; // use:Door/width
+=== apps/shop/src/owned.ts
+import { model, type Owned } from "@more/markup";
+export interface Key { teeth: number; } // is:Key/teeth
+export interface OwnedKey extends Owned<Key> { ring: string; }
+export class SpareKey extends model<Key>() { ring = ""; }
+export const teeth = (key: OwnedKey) => key.teeth; // use:Key/teeth
+export const spare = (key: SpareKey) => key.teeth; // use:Key/teeth
+export const cut = (): OwnedKey => ({ ring: "", owner: "", teeth: 3 }); // use:Key/teeth
+export const count = ({ teeth }: OwnedKey) => teeth; // use:Key/teeth
+export interface Board extends Owned<{ first: Key; }> { at: string; }
+export const board = (): Board => ({ at: "", owner: "", first: { teeth: 1 } }); // use:Key/teeth
+=== apps/shop/src/routed.ts
+import { model, type Owned } from "@more/absent";
+export interface Sign { letters: string; } // is:Sign/letters
+export interface OwnedSign extends Owned<Sign> { at: string; }
+export class SpareSign extends model<Sign>() { at = ""; }
+export const letters = (sign: OwnedSign) => sign.letters; // open:Sign/letters
+export const spare = (sign: SpareSign) => sign.letters; // open:Sign/letters
+export const paint = (): OwnedSign => ({ at: "", letters: "" }); // open:Sign/letters
+export const read = ({ letters }: OwnedSign) => letters; // open:Sign/letters
+export const either = (sign: OwnedSign | { letters: 1 }) => sign.letters; // open:Sign/letters
+export const perhaps = (sign?: { letters: 1 }) => sign?.letters; // other:Sign/letters
+export interface OwnedWall extends Owned<{ first: Sign; }> { at: string; }
+export const wall = (): OwnedWall => ({ at: "", first: { letters: "" } }); // open:Sign/letters
+export interface Empty extends Owned<Sign> {}
+export const empty: Empty = { letters: "" }; // open:Sign/letters
+export const names = Object.keys({ letters: "" }); // other:Sign/letters
+=== apps/wide/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["left", "right"] }
+=== apps/wide/left/tsconfig.json
+{ "extends": "../../../tsconfig.base.json", "include": ["."] }
+=== apps/wide/left/globals.d.ts
+interface Crank { turns: number; } // is:Crank is:Crank/turns
+=== apps/wide/right/tsconfig.json
+{ "extends": "../../../tsconfig.base.json", "include": ["."] }
+=== apps/wide/right/globals.d.ts
+interface Crank { turns: number; } // use:Crank use:Crank/turns
+=== apps/wide/right/uses.ts
+export const turns = (crank: Crank) => crank.turns; // use:Crank use:Crank/turns
+=== apps/shop/src/memo.ts
+const memo = <T>(value: T, same: () => boolean) => value;
+const same = () => true; // is:same
+export default memo({ width: 1 }, same); // use:same
+=== apps/shop/src/memo-user.ts
+import board from "./memo";
+export const width = board.width;

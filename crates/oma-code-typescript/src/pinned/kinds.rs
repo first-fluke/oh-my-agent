@@ -69,6 +69,7 @@ impl Kind {
     pub const VARIABLE_DECLARATION: Kind = Kind(261);
     pub const FUNCTION_DECLARATION: Kind = Kind(263);
     pub const CLASS_DECLARATION: Kind = Kind(264);
+    pub const INTERFACE_DECLARATION: Kind = Kind(265);
     pub const MODULE_DECLARATION: Kind = Kind(268);
     pub const MODULE_BLOCK: Kind = Kind(269);
     pub const IMPORT_EQUALS_DECLARATION: Kind = Kind(272);
@@ -98,6 +99,8 @@ pub mod types {
 
     pub const ANY: Flags = Flags(1 << 0);
     pub const UNKNOWN: Flags = Flags(1 << 1);
+    pub const UNDEFINED: Flags = Flags(1 << 2);
+    pub const NULL: Flags = Flags(1 << 3);
     pub const TYPE_PARAMETER: Flags = Flags(1 << 19);
     pub const UNION: Flags = Flags(1 << 27);
 }
