@@ -1,0 +1,208 @@
+=== .gitignore
+node_modules
+dist
+=== package.json
+{ "name": "more", "private": true, "workspaces": ["packages/*", "apps/*"] }
+=== tsconfig.base.json
+{
+  "compilerOptions": {
+    "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022",
+    "lib": ["es2022", "dom"], "types": [], "allowJs": true, "jsx": "preserve"
+  }
+}
+=== apps/shop/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["src", "../../packages/globals/*.ts"] }
+=== packages/built/package.json
+{ "name": "@more/built", "main": "./dist/index.js", "types": "./dist/index.d.ts" }
+=== packages/built/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+=== packages/built/src/index.ts
+export function assemble(): Part { return { bolt: 1 }; } // is:assemble use:Part/bolt
+export interface Part { bolt: number; } // is:Part/bolt
+=== node_modules/@more/built -> ../../packages/built
+=== apps/shop/src/built.ts
+import { assemble } from "@more/built"; // more:assemble
+export const bolt = assemble().bolt; // more:assemble more:Part/bolt
+=== packages/bundled/package.json
+{ "name": "@more/bundled", "types": "./dist/all.d.ts" }
+=== packages/bundled/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+=== packages/bundled/src/parts.ts
+export function weld(): Seam { return { width: 1 }; } // is:weld use:Seam/width
+export interface Seam { width: number; } // is:Seam/width
+=== packages/bundled/dist/all.d.ts
+export declare function weld(): Seam;
+export interface Seam { width: number; }
+=== node_modules/@more/bundled -> ../../packages/bundled
+=== apps/shop/src/bundled.ts
+import { weld } from "@more/bundled"; // open:weld
+export const width = weld().width; // open:weld open:Seam/width
+=== apps/old/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "module": "commonjs" }, "include": ["src"] }
+=== apps/old/src/door.js
+function close() {} // is:old/close
+function slam() {} // is:old/slam
+module.exports = { shut: close, slam }; // use:old/close use:old/slam
+=== apps/old/src/house.js
+const { shut } = require("./door"); // more:old/close
+shut(); // more:old/close
+const door = require("./door");
+door.shut(); // more:old/close
+door.slam(); // more:old/slam
+=== apps/old/src/lock.js
+function turn() {} // is:old/turn
+exports.twist = turn; // use:old/turn more:old/turn
+=== apps/old/src/key.js
+const { twist } = require("./lock"); // more:old/turn
+twist(); // more:old/turn
+=== apps/old/src/basket.js
+/** @typedef {{ sum: number }} Basket */ // is:Basket is:Basket/sum
+export const empty = /** @type {Basket} */ ({ sum: 0 }); // use:Basket use:Basket/sum
+=== apps/old/src/basket-user.js
+/** @param {import("./basket").Basket} basket */ // use:Basket
+export function sum(basket) { return basket.sum; } // use:Basket/sum
+=== apps/old/src/thing.ts
+class Thing { run() {} } // is:Thing is:Thing/run
+export = Thing; // use:Thing
+=== apps/old/src/thing-user.ts
+import Any = require("./thing"); // use:Thing
+new Any().run(); // use:Thing use:Thing/run
+=== apps/shop/src/passed/a.ts
+export const cog = 1; // is:cog
+export const gear = 2; // is:gear
+=== apps/shop/src/passed/b.ts
+import * as all from "./a";
+export { all };
+export default { gear: all.gear, cog: 1 }; // use:gear other:cog
+=== apps/shop/src/passed/c.ts
+import parts, { all } from "./b";
+all.cog; // use:cog
+parts.cog; // other:cog
+export const { gear } = all; // use:gear
+=== apps/shop/src/Cart.vue
+<script setup lang="ts">
+import { cog } from "./passed/a"; // open:cog
+</script>
+<template>{{ cog }} <!-- open:cog --></template>
+=== packages/globals/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["*.ts"] }
+=== packages/globals/shared.ts
+var sharedCount = 1; // is:sharedCount
+interface SharedThing { size: number; } // is:SharedThing/size
+=== apps/shop/src/globals.ts
+export const count = sharedCount; // use:sharedCount
+export const size = ({} as SharedThing).size; // use:SharedThing/size
+=== apps/alone/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "include": ["src"] }
+=== apps/alone/src/globals.ts
+export const count = sharedCount; // other:sharedCount
+export const size = ({} as SharedThing).size; // other:SharedThing/size
+=== apps/shop/src/engine.ts
+export class Engine { constructor(readonly power: number) {} } // is:Engine/constructor is:Engine/power
+export class Service { private token = ""; show() { return this.token; } } // is:Service/token use:Service/token
+=== apps/shop/src/heirs.ts
+import { Engine } from "./engine";
+export class Diesel extends Engine {}
+export class Small extends Engine { constructor() { super(1); } } // use:Engine/constructor
+new Engine(2).power; // use:Engine/constructor use:Engine/power
+=== apps/shop/src/makes.ts
+import { Service } from "./engine";
+import { Diesel, Small } from "./heirs";
+new Diesel(3).power; // use:Engine/constructor use:Engine/power
+new Small(); // other:Engine/constructor
+new Service()["token"]; // more:Service/token
+=== apps/shop/src/quoted.ts
+const nut = 1; // is:nut
+export { nut as "the nut" }; // use:nut
+=== apps/shop/src/quoted-user.ts
+import { "the nut" as screw } from "./quoted"; // use:nut
+screw; // use:nut
+=== apps/shop/src/lever.ts
+export const lever = 1; // is:lever
+=== apps/shop/src/lever-user.ts
+export async function pull() { const { lever } = await import("./lever"); return lever; } // use:lever
+declare const some: Set<Promise<typeof import("./lever")>>;
+export async function first() { return (await Promise.all(some))[0].lever; } // use:lever
+export async function second() { const [{ lever }] = await Promise.all(some); return lever; } // use:lever
+=== apps/shop/src/spring.ts
+export const spring = 1; // is:spring
+=== apps/shop/src/spring-user.ts
+import { spring } from "./generated/spring"; // open:spring
+spring; // open:spring
+=== apps/shop/src/spaces.ts
+export namespace Shop { export const till = 1; export namespace Inner { export type Slot = number; } } // is:till is:Slot
+export import money = Shop.till; // use:till
+export enum Level { Low, High } // is:High
+export const table = { [Level.High]: 1 }; // use:High
+=== apps/shop/src/spaces-user.ts
+import { Level, Shop, money } from "./spaces";
+import Cash = Shop.till; // use:till
+export const sum = Shop.till + Cash + money; // use:till
+export let slot: Shop.Inner.Slot; // use:Slot
+export let only: Level.High; // use:High
+export const same = Level["High"]; // use:High
+=== apps/shop/src/umd.d.ts
+export as namespace Umd;
+export const bell: number; // is:bell
+=== apps/shop/src/umd-user.ts
+Umd.bell; // use:bell
+=== apps/dirs/tsconfig.json
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "rootDirs": ["src", "made"] }, "include": ["src", "made"] }
+=== apps/dirs/made/parts.ts
+export const rivet = 1; // is:rivet
+=== apps/dirs/src/uses.ts
+import { rivet } from "./parts"; // use:rivet
+rivet; // use:rivet
+=== packages/config/package.json
+{ "name": "@more/config" }
+=== packages/config/base.json
+{ "extends": "../../tsconfig.base.json", "compilerOptions": { "paths": { "~based/*": ["../../apps/based/src/*"] } } }
+=== apps/based/tsconfig.json
+{ "extends": "@more/config/base.json", "include": ["src"] }
+=== apps/based/src/a.ts
+export const washer = 1; // is:washer
+=== apps/based/src/b.ts
+import { washer } from "~based/a"; // more:washer
+washer; // more:washer
+=== apps/lost/tsconfig.json
+{ "extends": "@somebody/strictest", "include": ["src"] } // open:flange
+=== apps/lost/src/a.ts
+export const flange = 1; // is:flange
+=== apps/lost/src/b.ts
+import { flange } from "~lost/a"; // open:flange
+flange; // open:flange
+=== node_modules/@more/kit/package.json
+{ "name": "@more/kit", "types": "./index.d.ts" }
+=== node_modules/@more/kit/index.d.ts
+export interface Registry { size: number; }
+export declare const registry: Registry;
+=== apps/shop/package.json
+{ "name": "shop", "private": true, "dependencies": { "@more/kit": "1", "@more/router": "1" } }
+=== apps/shop/src/more.d.ts
+import "@more/kit";
+import "@more/router";
+declare module "@more/kit" { interface Registry { label: string; } export interface Extra { depth: number; } } // is:Registry/label is:Extra is:Extra/depth
+declare module "@more/router" { interface RouteMeta { title: string; } } // is:RouteMeta is:RouteMeta/title
+=== apps/shop/src/more-user.ts
+import { registry, type Extra } from "@more/kit"; // use:Extra
+export const label = registry.label; // use:Registry/label
+export const depth = (extra: Extra) => extra.depth; // use:Extra use:Extra/depth
+=== apps/shop/src/routes.ts
+import type { RouteMeta } from "@more/router"; // open:RouteMeta
+export const meta: RouteMeta = { title: "Shop" }; // open:RouteMeta open:RouteMeta/title
+export const title = (meta: RouteMeta) => meta.title; // open:RouteMeta open:RouteMeta/title
+=== apps/shop/src/notes.ts
+export class Person { age = 1; }
+export class Worker extends Person { desk = 1; }
+export class Note { owner = new Person(); secret = ""; } // is:Note/owner is:Note/secret
+export class PostIt extends Note { owner = new Worker(); } // is:PostIt/owner other:Note/owner other:Sticky/owner
+export class Sticky extends Note {
+  owner = new Person(); // is:Sticky/owner other:Note/owner other:PostIt/owner
+  constructor(public secret: string) { super(); } // is:Sticky/secret other:Note/secret
+}
+=== apps/shop/src/notes-user.ts
+import { Note, Person, PostIt, Sticky, Worker } from "./notes";
+export const note: Note = { owner: new Person(), secret: "" }; // use:Note/owner use:Note/secret other:Sticky/owner
+export const postIt = { owner: new Worker() } as PostIt; // use:PostIt/owner other:Note/owner other:Sticky/owner
+export const wanted: { [K in keyof PostIt]?: true } = { owner: true }; // use:PostIt/owner other:Note/owner other:Sticky/owner
+export const secrets = [note.secret, new Sticky("").secret]; // use:Note/secret use:Sticky/secret

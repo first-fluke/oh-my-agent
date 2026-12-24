@@ -1,0 +1,113 @@
+=== tsconfig.json
+{ "compilerOptions": { "strict": true, "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "jsx": "preserve", "allowJs": true, "experimentalDecorators": true, "lib": ["es2022", "dom"], "types": [] }, "include": ["src"] }
+=== package.json
+{ "name": "kinds", "private": true }
+=== src/kinds.ts
+export class Machine {
+  static made = 0;
+  static #secret = 1;
+  #power = 1;
+  accessor speed = 2;
+  readonly "serial-number": string = "x";
+  7 = "seven";
+  $price = 1;
+  größe = 1;
+  delete = false;
+  declare ghost: number;
+  constructor(public owner: string, protected readonly place: string, private hidden = 1) { this.#power += Machine.#secret; }
+  get level(): number { return this.#power + this.hidden; }
+  set level(value: number) { this.#power = value; }
+  *parts(): Generator<string> { yield this.place; }
+  async start(): Promise<this> { Machine.made++; return this; }
+  over(value: string): string;
+  over(value: number): number;
+  over(value: any): any { return value; }
+  toString() { return this.owner; }
+  #inner() { return this.#power; }
+  outer = () => this.#inner();
+}
+export abstract class Base { abstract shape(): number; protected static count = 0; bump() { Base.count++; return this.shape(); } }
+export enum Level { Low, High = 5, "very-high" = 9 }
+export const enum Fixed { One = 1, Two }
+export namespace Tools { export const hammer = 1; export namespace Deep { export function drill() { return hammer; } } export interface Kit { size: number } }
+export type Alias = { left: number; right?: Alias };
+export interface Table { [key: string]: unknown; rows: number; "column-count": number; 3: string; (cell: number): string; new (cell: string): Table; render?(): void; }
+export const config = { port: 1, db: { host: "h", "user-name": "u" }, list: [{ item: 1 }], run() { return this.port; }, get now() { return 1; } } as const;
+export const { port: listening, db: { host } } = config;
+export let counter = 0, other = 1;
+export function build(level: Level = Level.Low): Machine { counter += other; return new Machine("a", "b", level); }
+export function assertMachine(x: unknown): asserts x is Machine {}
+export default class { nameless = 1; }
+const local = 1, renamed = local;
+export { local as shared, renamed as "string name" };
+export const Named = class Inner { own = Inner.name; };
+export const key = "dynamic", mark = Symbol("m");
+export const byKey = { [key]: 1, [mark]: 2 };
+export type Keys = keyof typeof config;
+export declare function overloaded(a: string): void;
+export declare function overloaded(a: number): void;
+=== src/old.ts
+class Legacy { value = 1; }
+namespace Legacy { export interface Options { deep: boolean } export const version = 1; }
+export = Legacy;
+=== src/script.ts
+var globalCounter = 1;
+interface GlobalThing { inner: number }
+function globalRun() { return globalCounter; }
+=== src/virtual.d.ts
+declare module 'virtual:thing' { export const token: string; export interface Shape { edge: number } }
+declare module '*.svg' { const url: string; export default url; }
+=== src/declared.d.ts
+declare module 'virtual:lost' { export const lost: string }
+declare global { interface Window { app: import('./kinds').Machine } }
+export {};
+=== src/parts.tsx
+import type { Machine } from "./kinds";
+declare global { namespace JSX { interface Element {} interface IntrinsicElements { "my-tag": { "data-kind"?: string; on?: () => void } } } }
+export interface PanelProps { machine: Machine; "aria-label"?: string; children?: unknown; render?(m: Machine): unknown }
+export function Panel(props: PanelProps) { return <my-tag data-kind={props["aria-label"]} on={() => props.machine.start()} />; }
+export const Menu = { Item: Panel };
+=== src/uses.tsx
+import Unnamed, { assertMachine, Base, build, byKey, config, counter, Fixed, host, key, Level, listening, Machine, mark, Named, overloaded, shared, Tools, type Alias, type Keys, type Table } from "./kinds";
+import { "string name" as text } from "./kinds";
+import * as all from "./kinds";
+import Legacy = require("./old");
+import { token, type Shape } from "virtual:thing"; // more:virtual:thing
+import icon from "./icon.svg";
+import { lost } from "virtual:lost"; // open:virtual:lost/lost
+import { Menu, Panel } from "./parts";
+import Deep = Tools.Deep; // more:Tools/Deep
+const machine = build(Level.High);
+machine.speed++; machine["serial-number"]; machine[7]; machine.$price; machine.größe; machine.delete; machine.ghost;
+machine.owner; machine.level = 3; machine.level; [...machine.parts()]; machine.start().then((m) => m.owner); machine.over(1); machine.over("a"); machine.toString(); machine.outer();
+Machine.made; all.Machine.made; (all as typeof import("./kinds")).build();
+class Real extends Base { shape() { return Base.count; } }
+new Real().shape(); new Real().bump();
+Level["very-high"]; Level.Low; Level[Level.High]; all.Level.High; Fixed.One + Fixed.Two;
+Tools.hammer; Tools.Deep.drill(); Deep.drill(); let kit: Tools.Kit = { size: 1 }; kit.size; // more:Tools/Deep
+const alias: Alias = { left: 1, right: { left: 2 } }; alias.right?.left;
+declare const table: Table; table.rows; table["column-count"]; table[3]; table(1); new table("a").render?.(); table.anything;
+config.port; config.db.host; config.db["user-name"]; config.list[0].item; config.run(); config.now; listening; host;
+const { db: { "user-name": user }, list: [{ item }] } = config; user; item;
+counter; shared; text; new Named().own; new Unnamed().nameless; byKey[key]; byKey[mark]; byKey.dynamic;
+const some: Keys = "port"; overloaded(1);
+const thing: unknown = machine; assertMachine(thing); thing.speed;
+new Legacy().value; const options: Legacy.Options = { deep: true }; options.deep; Legacy.version;
+globalCounter; globalRun(); const g: GlobalThing = { inner: 1 }; g.inner;
+lost; // open:virtual:lost/lost
+token; const shape: Shape = { edge: 1 }; shape.edge; icon; window.app.speed;
+export const view = <Panel machine={machine} aria-label="x" render={(m) => m.speed}>{1}</Panel>;
+export const menu = <Menu.Item machine={machine} />;
+=== src/again.ts
+export { Machine as Engine, Level as Grade } from './kinds';
+export * as everything from './kinds';
+export type { Table as Grid } from './kinds';
+export { default as Anonymous } from './kinds';
+=== src/third.ts
+import { Anonymous, Engine, everything, Grade, type Grid } from './again';
+new Engine('a', 'b').owner; Engine.made; Grade.High; everything.config.port; everything.Tools.hammer; new Anonymous().nameless;
+export function rows(grid: Grid) { return grid.rows; }
+=== src/plain.js
+import { config, Machine } from './kinds';
+config.port; new Machine('a', 'b').owner;
+exports.thing = 1;

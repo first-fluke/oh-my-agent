@@ -66,7 +66,9 @@ pub struct Config {
     options: Map<String, Value>,
     paths: Paths,
     meaning: String,
+    /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
     open: Vec<Open>,
+    blind: Option<String>,
     is_vague: bool,
     is_pieced: bool,
 }
@@ -82,11 +84,6 @@ impl Config {
         &self.meaning
     }
 
-    /// An option of the compiler, with an absolute path where it has one.
-    pub fn option(&self, name: &str) -> Option<&Value> {
-        self.options.get(name)
-    }
-
     /// All options, with the paths absolute.
     pub fn options(&self) -> &Map<String, Value> {
         &self.options
@@ -98,9 +95,11 @@ impl Config {
         self.is_pieced
     }
 
-    /// Why nobody knows everything that it says: it cannot be read, or one that it extends.
-    pub fn open(&self) -> &[Open] {
-        &self.open
+    /// The folder in which imports can lead somewhere without anybody knowing it, because of what is open.
+    /// Whoever writes a config for a package knows nothing of what lies around a project that extends it, so
+    /// one that is missing concerns only the project itself. All others can say anything.
+    pub fn blind(&self) -> Option<&str> {
+        self.blind.as_deref()
     }
 
     /// Does nobody know which files belong to it?
@@ -192,19 +191,20 @@ impl<'d> Configs<'d> {
     /// Why nobody knows for sure what an import in this file means: a config that decides about it, or about
     /// the project of the file, could not be read. Empty for nearly every file.
     pub fn open(&self, file: &ProjectPath) -> Vec<Open> {
-        // This reads all configs that have to do with the file.
-        self.of(file);
-        let mut asked = Vec::new();
-        if self.has_gaps() {
-            self.look(file, &mut asked);
-        }
-        let configs = asked.iter().map(|config| self.read(config));
+        let configs = self.with_gaps(file).into_iter();
         configs.flat_map(|config| config.open.clone()).collect()
     }
 
-    /// Is there anything in the configs read so far that nobody understands?
-    pub fn has_gaps(&self) -> bool {
-        self.has_gaps.get()
+    /// The configs with a say in what this file imports that nobody could read completely.
+    pub fn with_gaps(&self, file: &ProjectPath) -> Vec<Rc<Config>> {
+        // This reads all configs that have to do with the file.
+        self.of(file);
+        let mut asked = Vec::new();
+        if self.has_gaps.get() {
+            self.look(file, &mut asked);
+        }
+        let configs = asked.iter().map(|config| self.read(config));
+        configs.filter(|config| !config.open.is_empty()).collect()
     }
 
     /// Finds the config of a file. `asked` gets every config that had a say in it.
@@ -290,6 +290,10 @@ impl<'d> Configs<'d> {
                 .collect()
         };
         let files = written.files.unwrap_or_default();
+        let blind = match written.is_vague {
+            true => self.disk.root().to_owned(),
+            false => folder_of("baseUrl").unwrap_or(home.to_owned()),
+        };
         Config {
             files: files
                 .iter()
@@ -304,6 +308,7 @@ impl<'d> Configs<'d> {
             meaning: meaning(&options),
             paths: paths(&options),
             options,
+            blind: (!written.open.is_empty()).then_some(blind),
             open: written.open,
             is_vague: written.is_vague,
             is_pieced: written.is_pieced,
@@ -974,7 +979,7 @@ mod tests {
         assert_eq!(a.meaning(), b.meaning());
         assert_ne!(a.meaning(), c.meaning());
         assert_ne!(a.meaning(), d.meaning());
-        assert_eq!(d.option("strict"), Some(&true.into()));
+        assert_eq!(d.options["strict"], true);
     }
 
     #[test]
@@ -1045,6 +1050,13 @@ mod tests {
             "lib/app/tsconfig.json",
         ];
         assert_eq!(vague.map(is_vague), [false, true, true]);
+        let blind = |file| {
+            let config = configs.read(&join(disk.root(), file));
+            config.blind().and_then(|folder| disk.inside(folder))
+        };
+        let blind = ["web/tsconfig.json", "lib/tsconfig.json", "ok/tsconfig.json"].map(blind);
+        let folder = |path| Some(ProjectPath::new(path).unwrap());
+        assert_eq!(blind, [folder("web"), folder(""), None]);
     }
 
     /// In a new worktree nothing in `node_modules` leads to the packages of the repository.
@@ -1077,9 +1089,9 @@ mod tests {
             let config = configs.read(&join(disk.root(), path));
             let types = config.options()["typeRoots"][0].as_str().unwrap();
             assert_eq!(disk.inside(types).unwrap().as_str(), "config/shared/types");
-            assert!(config.is_pieced() && config.open().is_empty(), "{path}");
+            assert!(config.is_pieced && config.open.is_empty(), "{path}");
         }
         let config = configs.read(&join(disk.root(), "node/tsconfig.json"));
-        assert!(!config.is_pieced() && config.open().is_empty());
+        assert!(!config.is_pieced && config.open.is_empty());
     }
 }

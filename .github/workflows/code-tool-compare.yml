@@ -1,0 +1,90 @@
+name: Code tool, random declarations
+
+# Asks the engine for TypeScript who uses random declarations of a real
+# repository, and compares each answer with the complete compiler, which loads
+# all projects at once for it. Start it by hand after a change to the engine,
+# with a new seed each time. It fails when there is a difference, and a person
+# has to look at each.
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: How many declarations of each repository
+        default: "200"
+      seed:
+        description: Every number stands for other declarations
+        default: "1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  compare:
+    name: ${{ matrix.repo }}
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: [base, typeorm, excalidraw]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TREES: ${{ github.workspace }}/.known/trees
+      OMA_CODE_TOOLS: ${{ github.workspace }}/.known/tools
+      # Part of what the cache of code-tool-known.yml has.
+      PUB_CACHE: ${{ github.workspace }}/.known/pub
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Install the pinned toolchain
+        working-directory: crates
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          save-if: false
+
+      # The repository with its packages, as code-tool-known.yml has saved it.
+      - id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            .known/trees/${{ matrix.repo }}
+            .known/pub
+          key: known-1-${{ runner.os }}-${{ runner.arch }}-${{ matrix.repo }}-${{ hashFiles('crates/check/repositories.json', 'crates/check/patches/**') }}
+
+      - if: steps.cache.outputs.cache-hit != 'true' && matrix.repo == 'base'
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.3
+
+      - if: steps.cache.outputs.cache-hit != 'true'
+        name: Install bun and uv
+        run: |
+          npm install --global bun@1.5.0
+          python -m pip install --disable-pip-version-check uv==0.14.0
+
+      - name: Prepare the repository
+        run: |
+          python crates/check/check.py prepare "${{ matrix.repo }}" --trees "$TREES"
+          python crates/check/check.py tools "$OMA_CODE_TOOLS"
+
+      - name: Compare
+        working-directory: crates
+        env:
+          OMA_COMPARE: ${{ github.workspace }}/.known/trees/${{ matrix.repo }}
+          OMA_COMPARE_COUNT: ${{ inputs.count }}
+          OMA_COMPARE_SEED: ${{ inputs.seed }}
+        run: cargo test --locked --package oma-code-typescript references_to_random -- --ignored --nocapture

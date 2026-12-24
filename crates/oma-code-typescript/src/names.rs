@@ -82,6 +82,19 @@ pub struct Names {
 }
 
 impl Names {
+    /// For a declaration that only its own file knows.
+    pub fn alone(file: &ProjectPath, name: &str) -> Self {
+        Self {
+            public: BTreeSet::from([name.to_owned()]),
+            local: HashMap::new(),
+            through: Modules::default(),
+            files: BTreeSet::from([file.clone()]),
+            as_property: false,
+            for_everyone: false,
+            open: Vec::new(),
+        }
+    }
+
     /// Everything that this file or the module says it is called.
     pub fn of(&self, file: &ProjectPath) -> BTreeSet<&str> {
         let local = self.local.get(file).into_iter().flatten();
@@ -110,15 +123,8 @@ impl Finder<'_> {
     /// # Errors
     /// The question is over.
     pub fn follow(&self, file: &ProjectPath, name: &str, who: Reach) -> Result<Names, Refusal> {
-        let mut names = Names {
-            public: BTreeSet::from([name.to_owned()]),
-            local: HashMap::new(),
-            through: Modules::default(),
-            files: BTreeSet::from([file.clone()]),
-            as_property: matches!(who, Reach::Holders | Reach::Private),
-            for_everyone: false,
-            open: Vec::new(),
-        };
+        let mut names = Names::alone(file, name);
+        names.as_property = matches!(who, Reach::Holders | Reach::Private);
         self.graph.add(file, &mut names.through);
         match who {
             Reach::File => {}
@@ -172,6 +178,12 @@ impl Finder<'_> {
     fn pass_on(&self, names: &mut Names) -> Result<(), Refusal> {
         // Modules that have it as their default export: who imports that calls it as they like.
         let mut defaults = Modules::default();
+        if names.public.contains(DEFAULT) {
+            for file in names.through.files() {
+                self.graph.add(file, &mut defaults);
+            }
+        }
+        let home = names.through.files().clone();
         let (mut importers, mut everyone) = (BTreeSet::new(), BTreeSet::new());
         let (mut asked, mut speaking) = (BTreeSet::new(), BTreeSet::new());
         let mut size = 0;
@@ -186,6 +198,7 @@ impl Finder<'_> {
                 }
             }
             everyone = Sight::new(self, speaking.clone())?.with_name(names)?;
+            importers.extend(speaking.iter().flat_map(|file| self.graph.users(file)));
             let mut files: BTreeSet<_> = importers.union(&everyone).cloned().collect();
             files.extend(names.through.files().iter().cloned());
             for file in &files {
@@ -194,6 +207,21 @@ impl Finder<'_> {
             }
         }
 
+        if !speaking.is_empty() {
+            // `declare module "./cart"` adds to a module, but only in projects that have the file with it.
+            let by_import = self.graph.reach(home)?;
+            let mut sight = Sight::new(self, speaking.clone())?;
+            let mut knowing = BTreeSet::new();
+            for file in importers {
+                if by_import.contains(&file) || sight.has_in_view(&file)? {
+                    knowing.insert(file);
+                }
+            }
+            names
+                .local
+                .retain(|file, _| knowing.contains(file) || everyone.contains(file));
+            importers = knowing;
+        }
         let objects = self.objects(names, &importers);
         let holds = !objects.is_empty();
         let mut sight = Sight::new(self, objects)?;
@@ -276,8 +304,10 @@ impl Finder<'_> {
 
     /// The files that have one of the public names.
     fn with_name(&self, names: &Names) -> Vec<ProjectPath> {
-        if names.public.len() == 1 {
-            return self.graph.named().iter().cloned().collect();
+        if let (1, Some(name)) = (names.public.len(), names.public.first())
+            && let Some(files) = self.graph.named(name)
+        {
+            return files.iter().cloned().collect();
         }
         let words = names.public.iter();
         let words = words.map(|name| Word::new(name, Language::TypeScript));
@@ -329,12 +359,16 @@ impl<'f> Sight<'f> {
         let mut out = BTreeSet::new();
         if !self.reach.is_empty() {
             for file in self.finder.with_name(names) {
-                if self.reach.contains(&file) || self.is_told(&file)? {
+                if self.has_in_view(&file)? {
                     out.insert(file);
                 }
             }
         }
         Ok(out)
+    }
+
+    fn has_in_view(&mut self, file: &ProjectPath) -> Result<bool, Refusal> {
+        Ok(self.reach.contains(file) || self.is_told(file)?)
     }
 
     /// Is this file in a project that has one of those which speak for everyone? It is there as one of the
@@ -499,7 +533,7 @@ mod tests {
     fn a_config_that_nobody_can_read() {
         let mut files = [
             ("a.ts", "export default function open() {}"),
-            ("web/tsconfig.json", r#"{"extends": "strictest"}"#),
+            ("web/tsconfig.json", r#"{"extends": "../base.json"}"#),
             ("web/b.ts", "import any from '~door'; any()"),
             ("web/c.ts", "import fs from 'node:fs'; fs.open()"),
             ("web/e.ts", "import open from 'opener'; open()"),
@@ -510,6 +544,13 @@ mod tests {
         assert_eq!(found, ["a.ts: open", "web/b.ts: any open"]);
         let open = names.open.iter().map(|open| open.path.as_str());
         assert_eq!(open.collect::<Vec<_>>(), ["web/tsconfig.json"]);
+        // A package that is missing knows only the project itself.
+        files[1].1 = r#"{"extends": "strictest"}"#;
+        let (found, names) = follow(&files, "open", Reach::Importers);
+        assert_eq!((found, names.open), (vec!["a.ts: open".to_owned()], vec![]));
+        let inside = [&[("web/a.ts", files[0].1)], &files[1..]].concat();
+        let (found, _) = follow(&inside, "open", Reach::Importers);
+        assert_eq!(found, ["web/a.ts: open", "web/b.ts: any open"]);
         // It does not matter for a name that nobody writes there.
         files[0].1 = "export interface Cart { total: 1 }";
         let (found, names) = follow(&files, "total", Reach::Holders);

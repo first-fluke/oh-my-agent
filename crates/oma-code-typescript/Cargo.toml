@@ -15,6 +15,7 @@ serde_json.workspace = true
 
 [dev-dependencies]
 oma-code-core = { workspace = true, features = ["testing"] }
+oma-code-syntax.workspace = true
 
 [lints]
 workspace = true
