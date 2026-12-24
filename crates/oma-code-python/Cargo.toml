@@ -1,0 +1,18 @@
+[package]
+name = "oma-code-python"
+description = "Python for oma-code: references, definitions and diagnostics with ty"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+oma-code-core.workspace = true
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

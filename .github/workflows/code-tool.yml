@@ -1,0 +1,83 @@
+name: Code tool
+
+# The Rust workspace in crates/. Changes without Rust do not start this, and
+# the other workflows know nothing about it.
+on:
+  push:
+    branches: [main]
+    paths:
+      - crates/**
+      - .github/workflows/code-tool.yml
+  pull_request:
+    paths:
+      - crates/**
+      - .github/workflows/code-tool.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-tool-${{ github.ref }}
+  # A newer commit of a pull request makes the older run useless. On main every
+  # commit is checked.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+    working-directory: crates
+
+jobs:
+  check:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    env:
+      CARGO_TERM_COLOR: always
+      # Nothing here is compiled twice in one run.
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@v7
+
+      # Version and components are in crates/rust-toolchain.toml.
+      - name: Install the pinned toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates
+          # Other branches read the cache of main and do not fill the space that
+          # all workflows share.
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format
+        if: matrix.os == 'ubuntu-latest'
+        run: cargo fmt --all --check
+
+      - name: Lint
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build
+        run: cargo build --release --locked --package oma-code
+
+      - name: Show the program
+        run: |
+          ls -l target/release/oma-code*
+          target/release/oma-code
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: oma-code-${{ matrix.os }}
+          path: |
+            crates/target/release/oma-code
+            crates/target/release/oma-code.exe
+          if-no-files-found: error
+          retention-days: 7

@@ -1,0 +1,19 @@
+[package]
+name = "oma-code"
+description = "Answers one question about code and leaves nothing running"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+oma-code-core.workspace = true
+oma-code-dart.workspace = true
+oma-code-python.workspace = true
+oma-code-syntax.workspace = true
+oma-code-typescript.workspace = true
+
+[lints]
+workspace = true

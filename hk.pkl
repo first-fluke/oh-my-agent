@@ -16,6 +16,23 @@ steps {
     check = "node node_modules/@biomejs/biome/bin/biome check --no-errors-on-unmatched {{files}}"
     fix = "node node_modules/@biomejs/biome/bin/biome check --write --no-errors-on-unmatched {{files}}"
   }
+
+  // Both look only at changed files of `crates/`, and are left out where cargo
+  // is not installed: CI checks the same. They run in that folder because its
+  // rust-toolchain.toml names the toolchain.
+  ["rustfmt"] {
+    dir = "crates"
+    glob = "**/*.rs"
+    condition = "exec_ok('cargo --version 2>&1')"
+    check = "rustfmt --check --edition 2024 {{files}}"
+    fix = "rustfmt --edition 2024 {{files}}"
+  }
+  ["clippy"] {
+    dir = "crates"
+    glob = List("**/*.rs", "**/Cargo.toml", "Cargo.lock")
+    condition = "exec_ok('cargo --version 2>&1')"
+    check = "cargo clippy --workspace --all-targets --quiet -- -D warnings"
+  }
 }
 
 hooks {

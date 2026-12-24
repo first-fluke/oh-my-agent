@@ -1,0 +1,18 @@
+[package]
+name = "oma-code-syntax"
+description = "Outline, find and body of declarations, from a parser"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+oma-code-core.workspace = true
+
+[dev-dependencies]
+oma-code-core = { workspace = true, features = ["testing"] }
+
+[lints]
+workspace = true

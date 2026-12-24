@@ -1,0 +1,24 @@
+{
+  "question": {
+    "operation": "references",
+    "path": "shop/order.py",
+    "name": "total"
+  },
+  "reply": {
+    "status": "refused",
+    "reason": "ambiguousSymbol",
+    "message": "shop/order.py declares `total` 2 times: Order/total, Refund/total",
+    "places": [
+      {
+        "path": "shop/order.py",
+        "line": 2,
+        "column": 9
+      },
+      {
+        "path": "shop/order.py",
+        "line": 7,
+        "column": 9
+      }
+    ]
+  }
+}
