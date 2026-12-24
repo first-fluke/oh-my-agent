@@ -1,10 +1,11 @@
 //! Looks after this process itself.
 
+use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::limits::Bounds;
-use crate::process::LOOK;
+use crate::process::{LOOK, Programs};
 use crate::system::{nobody_reads, own_memory};
 use crate::{Reason, Refusal};
 
@@ -33,13 +34,44 @@ pub(crate) fn guard(bounds: Bounds, stop: impl FnOnce(Refusal) + Send + 'static)
     });
 }
 
+/// See [`Context::answer_within`](crate::Context::answer_within).
+pub(crate) fn answer_within(
+    patience: Duration,
+    bounds: Bounds,
+    programs: Arc<Programs>,
+    say: impl FnOnce(Refusal) + Send + 'static,
+) {
+    thread::spawn(move || {
+        thread::sleep(patience.saturating_sub(bounds.elapsed()));
+        if bounds.is_answered() {
+            return;
+        }
+        let seconds = patience.as_secs();
+        let late = |message| Refusal::new(Reason::TimeLimit, message);
+        let Some(what) = bounds.lasting() else {
+            return bounds.end(late(format!("it takes longer than {seconds} s")));
+        };
+        let what = format!("{what}, and that takes longer than {seconds} s");
+        if programs.may_stay() {
+            bounds.set_answered();
+            let message = format!("{what}. It goes on with that, so ask again in a minute");
+            say(late(message));
+        } else {
+            let message = format!("{what}. Another question is at it, so ask again in a minute");
+            bounds.end(late(message));
+        }
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::{BufRead, BufReader, Write};
     use std::process::Stdio;
+    use std::sync::mpsc;
 
     use super::*;
-    use crate::testing::{helper, wait_until, work};
+    use crate::memory::Budget;
+    use crate::testing::{Project, helper, wait_until, work};
     use crate::{Context, Limits, Root, Tools, spawn};
 
     /// Work that never asks whether it may go on.
@@ -100,5 +132,41 @@ mod tests {
             let said = String::from_utf8(output.stdout).unwrap();
             assert!(said.contains(why), "{said}");
         }
+    }
+
+    #[test]
+    fn a_caller_who_cannot_wait_any_longer() {
+        let project = Project::new(&[]);
+        let programs = || {
+            let budget = Budget::new(project.root().path().to_path_buf(), 100);
+            Arc::new(Programs::of(budget))
+        };
+        // What the caller hears, and why the question is over.
+        let ask = |bounds: Bounds, programs: &Arc<Programs>| {
+            let (tell, told) = mpsc::channel();
+            let say = move |refusal| tell.send(refusal).unwrap();
+            answer_within(Duration::ZERO, bounds.clone(), programs.clone(), say);
+            let message = |refusal: Refusal| refusal.message;
+            (told.recv().ok().map(message), bounds.over().map(message))
+        };
+        let lasting = || {
+            let bounds = Bounds::new(Limits::default());
+            bounds.set_lasting("it learns");
+            bounds
+        };
+        let (one, other) = (programs(), programs());
+        let text = |text: &str| Some(text.to_owned());
+
+        let over = ask(Bounds::new(Limits::default()), &one);
+        assert_eq!(over, (None, text("it takes longer than 0 s")));
+        let goes_on = "it learns, and that takes longer than 0 s. It goes on with that, so ask again in a minute";
+        let bounds = lasting();
+        assert_eq!(ask(bounds.clone(), &one), (text(goes_on), None));
+        assert!(bounds.is_answered());
+        // Only one process goes on at a time.
+        let also = "it learns, and that takes longer than 0 s. Another question is at it, so ask again in a minute";
+        assert_eq!(ask(lasting(), &other), (None, text(also)));
+        // This one has its answer and tidies up.
+        assert_eq!(ask(bounds, &one), (None, None));
     }
 }

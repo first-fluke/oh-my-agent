@@ -3,7 +3,8 @@
 One small program that answers questions about code: where a symbol is used, where it is declared, what
 the compiler says about a file, which lines contain a text. It answers for TypeScript, JavaScript, Python
 and Dart, and searches text in every file. A question starts what it needs and ends it again: there is no
-daemon, no index, no cache on disk and no file watcher.
+daemon, no index, no cache on disk and no file watcher. Only the analysis server of a Dart SDK keeps a cache of
+its own in `~/.dartServer`, as it does for every editor.
 
 It is being built and nothing in OMA uses it yet.
 
@@ -48,6 +49,7 @@ A language fills the trait `Engine` with `references`, `definition` and `diagnos
 | `changed(files)` | Files written since the question began, for programs that read the disk themselves |
 | `check()` | May the question go on? For long work of its own |
 | `afterwards(work)` | Something that can wait until the answer is out |
+| `set_lasting(what)` | A program keeps what is worked out from here on, so the work goes on when the caller can wait no longer |
 
 It returns an `Answer`:
 
@@ -90,6 +92,9 @@ All questions of a user share a sixteenth of the computer's memory, and `usual_m
 normally needs of it. When too little is left, `start` waits. There is no process that manages this: each
 program has a locked file in the temporary folder, and the system opens the lock when `oma-code` ends.
 
+When the answer is out, its programs give their share back, because others wait for an answer. Only one process
+at a time goes on after that, for work that lasts or that was left for `afterwards`.
+
 ## Ask it
 
 ```sh
@@ -126,6 +131,11 @@ The server only hands questions on. Each gets a process of its own, as many at a
 processors and at most 8. The others wait, and that is part of their time. A process ends when the host
 cancels its question, when the host closes the input of the server, and when the server is killed. When an
 update has taken the program away or put another version in its place, the reply says to restart the session.
+
+Many hosts give a tool 60 seconds, so there is a reply after 55: the answer, or a refusal with the reason. The
+first answer about errors in Dart can take longer on a slow computer, because the analyzer reads the SDK and
+the packages once. It goes on with that after the refusal, and the next question finds what it has learned.
+With `--timeout` the host has another limit.
 
 A reply is text. Its first line says whether it is complete, and what could not be decided comes before the
 rest:

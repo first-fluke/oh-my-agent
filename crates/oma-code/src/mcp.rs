@@ -34,6 +34,10 @@ const EARLIER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-0
 /// The tools change only with the program. In milliseconds.
 const FRESH: u32 = 3_600_000;
 
+/// Many hosts give a tool 60 seconds. Whoever says something later is not heard, and the model only learns
+/// that it failed.
+pub const PATIENCE: Duration = Duration::from_secs(55);
+
 /// What the process of a question writes: one line with this.
 #[derive(Debug, Serialize, Deserialize)]
 struct Said {
@@ -86,7 +90,12 @@ pub fn call(server: &str, options: &Options, experts: &dyn Experts) -> Result<u8
         Ok(question) => {
             let known = question.clone();
             let form = move |reply: &_| (Said::new(Some(&known), reply).line(), 0);
-            return respond(&question, options, experts, form);
+            let options = Options {
+                // Whoever says how much time a question has knows the host.
+                patience: options.time.is_none().then_some(PATIENCE),
+                ..options.clone()
+            };
+            return respond(&question, &options, experts, form);
         }
     };
     print(&Said::refusal(Reason::Internal, why).line()).map(|()| 0)
@@ -144,14 +153,30 @@ struct Server<S> {
     changed: Condvar,
 }
 
+impl<S> Server<S> {
+    fn table(&self) -> MutexGuard<'_, Table> {
+        self.table.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
 #[derive(Default)]
 struct Table {
     /// The questions that have no answer yet, in the order in which they came.
     open: BTreeMap<u64, Open>,
     /// So many questions have come.
     count: u64,
-    /// So many processes run. Some of them have answered and still tidy up.
+    /// So many processes work on an answer. Those that have given it and still tidy up do not count.
     running: usize,
+}
+
+/// A place among the processes that work on an answer. When it is dropped the next question gets it.
+struct Room<'s, S>(&'s Server<S>);
+
+impl<S> Drop for Room<'_, S> {
+    fn drop(&mut self) {
+        self.0.table().running -= 1;
+        self.0.changed.notify_all();
+    }
 }
 
 struct Open {
@@ -296,9 +321,8 @@ impl<S: Fn(Duration) -> Command + Send + Sync + 'static> Server<S> {
 
     fn answer(&self, number: u64, request: &Request, question: &Question) {
         let begin = Instant::now();
-        if self.wait(number, begin) {
-            self.run(number, begin.elapsed(), request, question);
-            self.table().running -= 1;
+        if let Some(room) = self.wait(number, begin) {
+            self.run(number, begin.elapsed(), request, question, room);
         } else if self.table().open.remove(&number).is_some() {
             let message = format!(
                 "it has waited for {} s, because {} other questions are being answered",
@@ -306,13 +330,13 @@ impl<S: Fn(Duration) -> Command + Send + Sync + 'static> Server<S> {
                 self.processes.most
             );
             self.say(request, &Said::refusal(Reason::Busy, message));
+            self.changed.notify_all();
         }
-        self.changed.notify_all();
     }
 
-    /// Waits for its turn and takes a place among the processes. `false`: there is none in time, or nobody
-    /// wants the answer any more.
-    fn wait(&self, number: u64, begin: Instant) -> bool {
+    /// Waits for its turn and takes a place among the processes. None: there is none in time, or nobody wants
+    /// the answer any more.
+    fn wait(&self, number: u64, begin: Instant) -> Option<Room<'_, S>> {
         let mut table = self.table();
         loop {
             let next = table.open.iter().find(|(_, open)| open.waits);
@@ -324,18 +348,25 @@ impl<S: Fn(Duration) -> Command + Send + Sync + 'static> Server<S> {
                 }
                 // There can be room for the next one as well.
                 self.changed.notify_all();
-                return true;
+                return Some(Room(self));
             }
             let left = self.processes.patience.saturating_sub(begin.elapsed());
             if left.is_zero() || !table.open.contains_key(&number) {
-                return false;
+                return None;
             }
             let woken = self.changed.wait_timeout(table, left);
             (table, _) = woken.unwrap_or_else(PoisonError::into_inner);
         }
     }
 
-    fn run(&self, number: u64, waited: Duration, request: &Request, question: &Question) {
+    fn run(
+        &self,
+        number: u64,
+        waited: Duration,
+        request: &Request,
+        question: &Question,
+        room: Room<'_, S>,
+    ) {
         let mut command = (self.processes.start)(waited);
         command.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut process = match spawn(&mut command) {
@@ -368,16 +399,13 @@ impl<S: Fn(Duration) -> Command + Send + Sync + 'static> Server<S> {
         if let (Some(_), Some(said)) = (&open, &said) {
             self.say(request, said);
         }
+        drop(room);
         let ended = process.wait();
         if let (Some(_), None) = (&open, &said) {
             let how = ended.map_or_else(|error| error.to_string(), |status| status.to_string());
             let why = format!("the process of this question ended without an answer, {how}");
             self.say(request, &Said::refusal(Reason::Internal, why));
         }
-    }
-
-    fn table(&self) -> MutexGuard<'_, Table> {
-        self.table.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     fn say(&self, request: &Request, said: &Said) {

@@ -213,3 +213,15 @@ fn a_second_program_does_not_wait() {
     drop((first, second));
     context.finish();
 }
+
+#[test]
+fn a_program_goes_on_after_the_answer() {
+    let project = Project::new(&[]);
+    let programs = Programs::of(Budget::new(project.root().path().to_path_buf(), 100));
+    let bounds = Bounds::new(Limits::default());
+    let started = programs.start(helper("copy"), 60, &bounds).unwrap();
+    assert_eq!(programs.memory().used_mb, 60);
+    bounds.set_answered();
+    wait_until("others get its memory", || programs.memory().used_mb == 0);
+    assert!(started.process.end.get().is_none());
+}

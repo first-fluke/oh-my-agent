@@ -19,6 +19,7 @@ use crate::world::{F, World, found};
 type Setup<'a> = [Option<&'a str>; 2];
 
 pub fn diagnostics(context: &Context, texts: &[TextToCheck]) -> Answer<Vec<Checked>> {
+    context.set_lasting("the analyzer still reads the SDK and the packages of this project");
     let sdk = Sdk::of(context)?;
     let arena = Arena::default();
     let mut check = Check {

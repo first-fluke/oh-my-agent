@@ -77,7 +77,7 @@ pub struct Context {
     bounds: Bounds,
     /// When the question began, as the disk writes it down.
     began: SystemTime,
-    programs: Programs,
+    programs: Arc<Programs>,
     later: Later,
     listed: OnceLock<Result<Listed, Refusal>>,
     texts: Store<ProjectPath, Result<Arc<SourceText>, Unread>>,
@@ -140,7 +140,7 @@ impl Context {
             tools,
             bounds: Bounds::new(limits),
             began: SystemTime::now(),
-            programs: Programs::default(),
+            programs: Arc::default(),
             later: Later::default(),
             listed: OnceLock::new(),
             texts: Store::new(),
@@ -180,6 +180,20 @@ impl Context {
     /// reads, and what is left to do afterwards goes on.
     pub fn set_answered(&self) {
         self.bounds.set_answered();
+    }
+
+    /// The caller waits only so long for a reply, counted from the question on. When there is no answer by
+    /// then, the question is over. If its work is [lasting](Self::set_lasting) it goes on all the same, and
+    /// `say` gets the refusal for the caller.
+    pub fn answer_within(&self, patience: Duration, say: impl FnOnce(Refusal) + Send + 'static) {
+        let (bounds, programs) = (self.bounds.clone(), self.programs.clone());
+        guard::answer_within(patience, bounds, programs, say);
+    }
+
+    /// What is worked out from here on lasts, because a program keeps it for the next question. `what` says
+    /// what that is, for a caller who cannot wait for it.
+    pub fn set_lasting(&self, what: &'static str) {
+        self.bounds.set_lasting(what);
     }
 
     /// Where a program lies that OMA brings along.
@@ -403,7 +417,8 @@ impl Context {
 
     /// Something that nobody has to wait for: it is done after the answer is out, in
     /// [`finish`](Self::finish). A program that it needs has to be moved into it. The limits of the question
-    /// hold here as well.
+    /// hold here as well, but its programs take nothing any more from the memory that all questions share. So
+    /// only one process at a time does something afterwards, and the others leave it.
     pub fn afterwards(&self, work: impl FnOnce(&Self) + Send + 'static) {
         self.later.lock().push(Box::new(work));
     }
@@ -412,7 +427,9 @@ impl Context {
     pub fn finish(self) {
         let work = std::mem::take(&mut *self.later.lock());
         for work in work {
-            work(&self);
+            if self.programs.may_stay() {
+                work(&self);
+            }
         }
         self.programs.wait();
     }

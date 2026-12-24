@@ -121,6 +121,10 @@ impl Host {
         let project = Project::new(&[]);
         let folder = project.root().path().display();
         let mut server = helper(HELPER, &format!("server {most} {patience} {folder}"));
+        for name in ["TMPDIR", "TMP", "TEMP"] {
+            // What its questions share they do not share with others on this computer.
+            server.env(name, project.root().path());
+        }
         server.stdin(Stdio::piped()).stdout(Stdio::piped());
         let mut server = spawn(&mut server).unwrap();
         let output = BufReader::new(server.stdout.take().unwrap()).lines();
@@ -197,11 +201,14 @@ const FOUND_NOTHING: &str = "Complete: no declarations.";
 
 #[test]
 fn an_answer_does_not_wait_for_its_process() {
-    let mut host = Host::new(2, 60_000);
+    let mut host = Host::new(1, 60_000);
     host.ask(1, "tidy a");
     let (question, text, refused) = host.answer();
     assert_eq!((question, refused), (1, false));
     assert!(text.starts_with(FOUND_NOTHING), "{text}");
+    // There is room for the next one, too.
+    host.ask(2, "find b");
+    assert_eq!(host.answer().0, 2);
     assert!(host.runs("a.question"));
     // It cannot be cancelled any more, so it can finish what it is doing.
     host.cancel(1);
