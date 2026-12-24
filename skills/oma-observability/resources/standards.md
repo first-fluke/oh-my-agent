@@ -44,7 +44,7 @@ Key constraints:
 
 W3C Trace Context defines the `traceparent` and `tracestate` HTTP headers that establish a distributed trace across service boundaries. Level 1 is the production-stable baseline. Check the Level 2 document's current maturity before depending on its additions.
 
-Mandatory propagation rule: every outbound HTTP/gRPC call MUST forward `traceparent`. Stripping it silently is an anti-pattern.
+Mandatory propagation rule: every HTTP/gRPC call between your own services MUST forward `traceparent`; an external vendor gets it only when it is on the allowlist (`boundaries/cross-application.md` §9). Stripping it silently is an anti-pattern.
 
 Vendor header compatibility reference (informative; the full matrix is in `boundaries/cross-application.md`):
 - AWS X-Ray: `X-Amzn-Trace-Id`; bridge via the OTel X-Ray propagator
@@ -74,9 +74,9 @@ Source: <https://opentelemetry.io/docs/specs/semconv/general/attribute-requireme
 
 | Tier | Groups | Production use |
 |------|--------|----------------|
-| Stable | `service.*`, `host.*`, `cloud.*`, `k8s.*` (core), `http.*`, `db.*` (core), `rpc.*` (core spans and metrics), `network.*` (core), `error.*`, `deployment.environment.name` | Yes, without caveat |
+| Stable | `service.*`, `k8s.*` (core), `http.*`, `db.*` (core), `rpc.*` (core spans and metrics), `network.*` (core), `error.*`, `deployment.environment.name` | Yes, without caveat |
 | Release Candidate (RC) | `feature_flag.*` (evaluation event) | Yes, expect minor changes |
-| Development | `messaging.*`, `db.client.connection.*` metrics, `tls.*`, `network.connection.type` / `.subtype`, profiles (OTEP 0239) | Test environments; production use requires change-tolerance; not for production SLOs |
+| Development | `host.*`, `cloud.*`, `messaging.*`, `db.client.connection.*` metrics, `tls.*`, `network.connection.type` / `.subtype`, profiles (OTEP 0239) | Names may change: production use requires change-tolerance; not for production SLOs |
 
 Notes:
 - `network.*` core attributes (e.g., `network.protocol.name`, `network.transport`) are Stable. `network.connection.type` and `network.connection.subtype` are Development.

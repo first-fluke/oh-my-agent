@@ -302,7 +302,7 @@ gotk_resource_info{ready="False"} == 1
 
 - Pipeline this event to Grafana → vertical annotation line on all timeseries dashboards.
 - **Correlation rule:** incidents within ≤30 minutes of a deployment event are flagged as
-  release suspects. Cross-ref `../incident-forensics.md §Scenario C` for the triage playbook.
+  release suspects. Cross-ref `../incident-forensics.md` (Step 5) for the triage playbook.
 
 ---
 

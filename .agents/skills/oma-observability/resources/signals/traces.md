@@ -14,7 +14,7 @@ Owned elsewhere:
 - Trace backend selection: `../vendor-categories.md`
 - PII in span attributes and baggage: `privacy.md`
 
-Propagation rule that every pattern below depends on: **inject** `traceparent` on every outbound HTTP/gRPC call and message; **extract** at every inbound call before creating the server or consumer span. A sync call produces a `CLIENT` + `SERVER` span pair in one trace; an async message produces a `PRODUCER` + `CONSUMER` pair connected by a span link (Section 3).
+Propagation rule that every pattern below depends on: **inject** `traceparent` into every message and every HTTP/gRPC call between your own services; **extract** at every inbound call before creating the server or consumer span. A sync call produces a `CLIENT` + `SERVER` span pair in one trace; an async message produces a `PRODUCER` + `CONSUMER` pair connected by a span link (Section 3).
 
 ---
 
@@ -105,7 +105,7 @@ The messaging conventions are Development tier; confirm names in the semconv reg
 
 | Attribute | Example | Notes |
 |-----------|---------|-------|
-| `messaging.system` | `kafka`, `rabbitmq`, `nats` | Required |
+| `messaging.system.name` | `kafka`, `rabbitmq`, `nats` | Required; older libraries send `messaging.system` |
 | `messaging.destination.name` | `orders-topic` | Topic or queue name |
 | `messaging.operation.type` | `create`, `send`, `receive`, `process`, `settle` | `settle` covers ack/nack; `ack`, `publish`, and `deliver` are NOT valid values |
 | `messaging.message.id` | `msg-uuid-1234` | Message identifier for dedup |
@@ -114,14 +114,16 @@ The messaging conventions are Development tier; confirm names in the semconv reg
 
 ### SpanKind assignment
 
-- `PRODUCER`: set when calling `producer.send()` or equivalent.
-- `CONSUMER`: set when calling `consumer.poll()` or the message handler.
-- Connect the two with a **span link** (not parent-child): async messaging breaks the synchronous call chain; span links preserve trace continuity across the queue boundary. Without the link, the producer and consumer spans land in disconnected traces and a message cannot be followed end to end.
+- `PRODUCER`: `create`, and `send` when there is no separate `create` span.
+- `CLIENT`: `receive` (`consumer.poll()`), `settle` (ack, commit), and `send` after a `create` span.
+- `CONSUMER`: `process`, the message handler.
+- Connect `PRODUCER` and `CONSUMER` with a **span link** (not parent-child): async messaging breaks the synchronous call chain; span links preserve trace continuity across the queue boundary. Without the link, the producer and consumer spans land in disconnected traces and a message cannot be followed end to end.
 
 ```
-[PRODUCER] send orders-topic         ..  3ms    TraceId: aaa
-  Link → [CONSUMER] receive orders-topic  ...  220ms  TraceId: aaa
-    [CLIENT] INSERT INTO payments    ..  18ms
+[PRODUCER] send orders-topic      ..     3ms  TraceId: aaa
+
+[CONSUMER] process orders-topic   ...  220ms  TraceId: bbb  Link: aaa
+  [CLIENT] INSERT INTO payments   ..    18ms  TraceId: bbb
 ```
 
 ### 3.1 Kafka-Specific Patterns
@@ -137,7 +139,7 @@ Kafka consumer lag is a metric, not a trace attribute, and its name depends on t
 
 ### 3.2 Flink and Spark Streaming
 
-Create one span per pipeline stage; the trace covers end-to-end job from source read to sink write. Check the current state of OTel instrumentation for the Flink version in use before relying on it; use `messaging.system = kafka` for source/sink spans and `INTERNAL` for operator chains. Spark: instrument at the `foreachBatch` boundary; each micro-batch is one `INTERNAL` span. Checkpoint duration and backlog are metrics from the engine's own metric reporter, not trace attributes.
+Create one span per pipeline stage; the trace covers end-to-end job from source read to sink write. Check the current state of OTel instrumentation for the Flink version in use before relying on it; use `messaging.system.name = kafka` for source/sink spans and `INTERNAL` for operator chains. Spark: instrument at the `foreachBatch` boundary; each micro-batch is one `INTERNAL` span. Checkpoint duration and backlog are metrics from the engine's own metric reporter, not trace attributes.
 
 ### 3.3 Dead Letter Queue (DLQ) Observability
 
@@ -145,7 +147,7 @@ A DLQ receives messages that failed all retries. Losing trace context at DLQ ing
 
 1. **Trace propagation**: copy the original `traceparent` from the failed message headers into the DLQ message headers; do not generate a new trace ID.
 2. **DLQ depth alert**: alert on `kafka_consumer_group_lag{topic="orders-dlq"}` > 0 for critical queues.
-3. **DLQ arrival span**: create a `CONSUMER` span at DLQ arrival with `messaging.destination.name = orders-dlq` and the original `trace_id`.
+3. **DLQ arrival span**: create a `CONSUMER` span at DLQ arrival with `messaging.destination.name = orders-dlq` and a link to the original trace.
 4. **Replay tooling**: re-inject the original trace context into replayed messages. A new `trace_id` at replay orphans the original failure span.
 
 ---

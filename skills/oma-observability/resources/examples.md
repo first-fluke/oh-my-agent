@@ -1,7 +1,7 @@
 # oma-observability Examples
 
 > Two walkthroughs that show the output shape for a setup and a migration request.
-> Incident walkthroughs live in `incident-forensics.md §5`; SLO and burn-rate examples live in `boundaries/slo.md`.
+> Incidents follow the steps in `incident-forensics.md §3`; SLO and burn-rate examples live in `boundaries/slo.md`.
 > Snippets are illustrative excerpts. Use the referenced resources for full configuration.
 
 ---
