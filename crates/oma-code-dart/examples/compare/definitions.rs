@@ -25,7 +25,7 @@ pub fn compare(context: &Context, files: &[File]) -> Vec<String> {
             .or_insert_with(|| declared_in(&one_sdk(&path.to_string_lossy()), text.as_str()));
         let at = text.offset(declaration.at).expect("a place") as u32;
         let declared = declared.get(&at).into_iter().flatten();
-        declared.cloned().collect()
+        declared.map(|(id, _)| id.clone()).collect()
     };
     let mut tally: BTreeMap<&str, usize> = BTreeMap::new();
     let mut reasons: BTreeMap<String, (usize, String)> = BTreeMap::new();

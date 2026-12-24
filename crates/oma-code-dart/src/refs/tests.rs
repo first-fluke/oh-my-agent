@@ -1,6 +1,12 @@
+use std::collections::BTreeMap;
+use std::fmt::Write;
+
 use oma_code_core::{Reason, Refusal, UseKind, Why};
 
-use crate::testing::Sources;
+use super::declared_by;
+use crate::syntax::arena::Arena;
+use crate::syntax::parser::{self, Need};
+use crate::testing::{Sources, parts};
 
 fn check(files: &[(&str, &str)]) {
     Sources::new(files).check_references();
@@ -156,6 +162,69 @@ fn places_that_nobody_can_decide() {
 }
 
 #[test]
+fn a_package_of_others_that_is_not_there() {
+    // Others can need a package that is published. Then they may pass on what it declares, or stand below it. Those that
+    // it needs itself do not.
+    check(&[
+        (
+            "pubspec.yaml",
+            "name: a\ndependencies:\n  needed: any\n  b:\ndev_dependencies:\n  gone: any",
+        ),
+        ("b/pubspec.yaml", "name: b\ndependencies:\n  far: any"),
+        (
+            "lib/needed.dart",
+            "import 'package:needed/needed.dart';\nimport 'package:far/far.dart';\nA? a;\nclass N extends Needed { void /*?b*/run() {} }",
+        ),
+        (
+            "lib/a.dart",
+            "class /*A*/A { static int /*s*/s = 1; void /*run*//*?b*/run() {} }\nint /*x*/x = 1;",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'package:gone/gone.dart';
+/*?A*/A? a;
+final b = /*?A*/A./*?s*/s;
+class B extends Gone { void /*b*//*?run*/run() {} }
+",
+        ),
+        (
+            "lib/c.dart",
+            "export 'package:gone/gone.dart';\nfinal c = 1;",
+        ),
+        ("lib/d.dart", "import 'c.dart';\n/*?A*/A? a;"),
+        // Somebody else declares the name, or the import does not let it through.
+        (
+            "lib/e.dart",
+            "import 'package:gone/gone.dart';\nclass A { static int s = 1; }\nfinal e = A.s, x = 1, y = x;",
+        ),
+        (
+            "lib/f.dart",
+            "import 'package:gone/gone.dart' show B;\nA? a;\nfinal f = A.s;",
+        ),
+        ("lib/g.dart", "import 'dart:gone';\nA? a;"),
+        // Nobody outside sees a test.
+        ("test/h.dart", "int /*t*/t = 1;"),
+        (
+            "test/i.dart",
+            "import 'package:gone/gone.dart';\nfinal i = t;",
+        ),
+    ]);
+}
+
+#[test]
+fn a_package_that_nobody_outside_can_need() {
+    check(&[
+        ("pubspec.yaml", "name: a\npublish_to: none"),
+        ("lib/a.dart", "class /*A*/A { void /*run*/run() {} }"),
+        (
+            "lib/b.dart",
+            "import 'package:gone/gone.dart';\nA? a;\nclass B extends Gone { void run() {} }",
+        ),
+    ]);
+}
+
+#[test]
 fn reasons_of_open_places() {
     let text = "import 'gone.dart';\nA? a;\nfinal = A();";
     let sources = [("lib/a.dart", "class A {}"), ("lib/b.dart", text)];
@@ -198,6 +267,513 @@ fn an_example_with_another_copy_of_the_package() {
     assert_eq!(open[0].why, Why::Undecided);
 }
 
+// ---- members
+
+fn check_file(text: &str) {
+    check(&[("lib/a.dart", text)]);
+}
+
+#[test]
+fn members_that_override_each_other() {
+    // Up and down, but two that only override the same third one have nothing to do with each other.
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+abstract class Base {
+  int get /*base*//*=one,two,far*/size;
+  void f() { /*=base,one,two,far*/size; }
+}
+class One extends Base {
+  int get /*one*//*=base,far*/size => 1;
+  int g() => super./*=base*/size + this./*=base,one,far*/size;
+}
+class Far extends One {
+  final int /*far*//*=base,one*/size = 2;
+  int h() => super./*=base,one*/size;
+}
+class Two implements Base {
+  int /*two*//*=base*/size = 3;
+  void f() {}
+}
+class Other { int /*other*/size = 4; }
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+void f(Base base, One one, Far far, Two two, Other other) {
+  base./*=base,one,two,far*/size;
+  one./*=base,one,far*/size;
+  far./*=base,one,far*/size;
+  two./*=base,two*/size = 1;
+  other./*=other*/size;
+  if (base case Base(/*=base,one,two,far*/size: 1)) {}
+  if (base case Two(:final /*=base,two*/size)) { size; }
+  final size = 1;
+  size;
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn halves_of_a_property() {
+    check_file(
+        r"
+class A {
+  int get /*x*//*=b*/x => 1;
+  set /*x*//*=b*/x(int value) {}
+  int y = 1;
+}
+class B extends A {
+  set /*b*//*=x*/x(int value) { /*=x,b*/x = value; /*=x,b*/x; }
+  int get y => /*=x,b*/x;
+}
+void f(A a, B b) { a./*=x,b*/x += 1; b./*=x,b*/x = 1; b./*=x,b*/x; b.y; }
+",
+    );
+}
+
+#[test]
+fn members_of_mixins() {
+    // `super` in a mixin is what the class with the mixin has above it.
+    check_file(
+        r"
+class Base { void /*base*//*=loud,sub*/run() {} }
+mixin Loud on Base {
+  void /*loud*//*=base*/run() { super./*=base,loud,sub*/run(); }
+}
+class Sub extends Base { void /*sub*//*=base*/run() { super./*=base*/run(); } }
+class Both extends Sub with Loud { void f() { /*=base,loud*/run(); super./*=base,loud*/run(); } }
+void f(Both both, Sub sub) { both./*=base,loud*/run(); sub./*=base,sub*/run(); }
+",
+    );
+}
+
+#[test]
+fn members_that_nothing_overrides() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class A {
+  static int /*stat*/stat = 1;
+  static void /*make*/make() { /*=stat*/stat; /*=make*/make(); }
+  int /*hid*/_x = 1;
+  int f() => /*=hid*/_x;
+}
+class B extends A {
+  static int /*other*/stat = 2;
+  int g() => /*=other*/stat + A./*=stat*/stat + /*=hid*/_x;
+}
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart' as a;
+import 'a.dart';
+class C extends B { int /*own*/_x = 1; int h() => /*=own*/_x + a.A./*=stat*/stat; }
+typedef Short = A;
+void f(a.A one) { Short./*=stat*/stat; Short./*=make*/make; one.stat; one./*?own*/_x; A.gone; }
+",
+        ),
+    ]);
+}
+
+#[test]
+fn constructors_with_a_name() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class A {
+  A();
+  A./*of*/of(int a);
+  A.two() : this./*=of*/of(1);
+  factory A./*make*/make() = B./*=b*/of;
+}
+class B extends A { B./*b*/of() : super./*=of*/of(1); }
+class C { C.of(); }
+extension type Id(int value) { Id./*id*/of() : this(1); }
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart' as a;
+import 'a.dart' show A, B, C, Id;
+void f() {
+  A./*=of*/of(1);
+  new a.A./*=of*/of(1);
+  const tear = A./*=of*/of;
+  A./*=make*/make();
+  B./*=b*/of();
+  C.of();
+  Id./*=id*/of();
+  A one = ./*=of*/of(1);
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn constants_of_an_enum() {
+    check_file(
+        r"
+enum Side {
+  /*left*/left(1), /*right*/right(2);
+  const Side(this./*=weight*/weight);
+  final int /*weight*/weight;
+  Side get /*other*/other => this == /*=left*/left ? /*=right*/right : Side./*=left*/left;
+}
+enum Hand { left, right }
+int f(Side side) => switch (side) {
+  Side./*=left*/left => side./*=weight*/weight,
+  ./*=right*/right => side./*=other*/other./*=weight*/weight,
+};
+Hand hand = .left;
+",
+    );
+}
+
+#[test]
+fn fields_that_a_constructor_sets() {
+    // `this.x` is the field, `super.x` the parameter above, and a label is what stands behind it.
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class A {
+  A(this./*=x*/x, {this./*=y*/y, required this./*=z*/_z, int? /*w*/w}) : v = /*=w*/w;
+  A.of(int x) : this(x, /*=y*/y: 1, /*=z*/z: 2, /*=w*/w: 3);
+  final int /*x*/x;
+  final int? /*y*/y;
+  final int /*z*/_z;
+  final int? v;
+}
+class B extends A {
+  B(super./*=x*/x, {super./*=y*/y, required super./*=z*/z, super./*own*//*=w*/w}) : assert(/*=w,own*/w == 1);
+}
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+void f(A a, B b) {
+  A(1, /*=y*/y: 2, /*=z*/z: 3, /*=w*/w: 4);
+  B(1, /*=y*/y: 2, /*=z*/z: 3, /*=w,own*/w: 4);
+  b./*=x*/x + a./*=y*/y!;
+  a.w;
+}
+",
+        ),
+        // Only the label of `_z` stands here.
+        (
+            "lib/c.dart",
+            "import 'a.dart';\nfinal c = B(1, /*=z*/z: 3);",
+        ),
+        ("lib/d.dart", "void g({int? z}) => g(z: 1);"),
+    ]);
+}
+
+#[test]
+fn a_constructor_knows_its_class() {
+    // Whoever sets a field above says which one it is. Whoever reads it can get the one that overrides it.
+    check_file(
+        r"
+class Widget {
+  Widget({this./*=key*/key});
+  Widget.none() : /*=key*/key = null;
+  final int? /*key*//*=own*/key;
+}
+class Box extends Widget { Box({super./*=key*/key}); }
+class Own extends Widget {
+  Own({super./*=key*/key});
+  int? get /*own*//*=key*/key => super./*=key*/key;
+}
+class Camera({var int? /*world*//*=three*/world});
+class Three({super./*=world*/world}) extends Camera { int? get /*three*//*=world*/world => 1; }
+void f(Widget widget, Own own, Camera camera) {
+  Box(/*=key*/key: 1);
+  Own(/*=key*/key: 1);
+  widget./*=key,own*/key;
+  own./*=key,own*/key;
+  Camera(/*=world*/world: 1)./*=world,three*/world;
+  if (camera case Camera(/*=world,three*/world: 1)) {}
+}
+",
+    );
+}
+
+#[test]
+fn primary_constructors() {
+    check_file(
+        r"
+class A(final int /*x*/x, {var int /*y*/y = 1, int /*z*/z = 2}) {
+  int get sum => /*=x*/x + /*=y*/y;
+  this : assert(/*=z*/z > 0);
+}
+class B(super./*=x*/x) extends A;
+void f(A a, B b) {
+  A(1, /*=y*/y: 2, /*=z*/z: 3);
+  a./*=x*/x + b./*=x*/x + b./*=y*/y;
+}
+",
+    );
+}
+
+#[test]
+fn parameters_with_a_label() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class Up { void m({int? /*up*//*=down*/a}) { /*=up,down*/a; } }
+class Down extends Up {
+  void m({/*down*//*=up*/a, int? /*more*/b}) { /*=up,down*/a; super.m(/*=up*/a: /*=up,down*/a); }
+}
+void g(int /*first*/first, {int? /*g*/a}) { /*=first*/first; /*=g*/a; g(1, /*=g*/a: 1); }
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+class Caller { void call({int? /*call*/a}) {} }
+void f(Up up, Down down, Caller caller, void Function({int? a}) any) {
+  up.m(/*=up,down*/a: 1);
+  down.m(/*=up,down*/a: 1, /*=more*/b: 2);
+  g(1, /*=g*/a: 2);
+  caller(/*=call*/a: 1);
+  any(a: 1);
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn members_of_extensions() {
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class A { int own = 1; }
+class B extends A {}
+extension OnA on A { int get /*onA*/twice => 2; int get /*never*/own => 1; static int /*stat*/stat = 1; }
+extension OnB on B { int get /*onB*/twice => OnA./*=stat*/stat; }
+extension type Id(int /*value*/value) { int get /*next*/next => /*=value*/value + 1; }
+",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'a.dart';
+void f(A a, B b, Id id, dynamic any) {
+  a./*=onA*/twice;
+  b./*=onB*/twice;
+  OnA(b)./*=onA*/twice;
+  a.own;
+  OnA(a)./*=never*/own;
+  OnA./*=stat*/stat;
+  id./*=next*/next + id./*=value*/value;
+  // An extension is found by the type, so nothing is meant here.
+  any.twice;
+}
+",
+        ),
+        // Nobody has it, so something is wrong here.
+        (
+            "lib/c.dart",
+            "import 'a.dart' hide OnA;\nfinal c = A()./*?onA,onB*/twice;",
+        ),
+    ]);
+}
+
+#[test]
+fn members_with_the_name_of_something_else() {
+    // A name without anything in front of it is looked for around it first, then above the class.
+    check(&[
+        (
+            "lib/a.dart",
+            r"
+class A { int /*x*/x = 1; int /*y*/y = 1; int /*z*/z = 1; }
+class B extends A {
+  void f(int x) { x; this./*=x*/x; { int y = 1; y; } /*=y*/y; /*=z*/z; }
+  void g() { final (:x, y: b) = (x: 1, y: 2); x; ({int? x}) => x; }
+}
+int x = 1;
+void h(({int x, int y}) pair, Map<String, int> map) { x; pair.x; map['x']; #x; 'x'; }
+",
+        ),
+        (
+            "lib/b.dart",
+            "import 'a.dart';\nint y = 1;\nclass C extends A { f() => y + x + /*=z*/z; }",
+        ),
+        (
+            "lib/c.dart",
+            "class D { int x = 1, y = 2, z = 3; f(D d) => d.x + x + d.y; }",
+        ),
+    ]);
+}
+
+// ---- members that nobody can decide
+
+#[test]
+fn members_of_values_without_a_type() {
+    check(&[
+        (
+            "lib/a.dart",
+            "class A { int /*x*/x = 1; static int /*s*/s = 1; A./*n*/n(); }",
+        ),
+        (
+            "lib/b.dart",
+            r"
+import 'gone.dart';
+import 'a.dart';
+void f(dynamic any, untyped, Gone gone, A a) {
+  any./*?x*/x;
+  untyped./*?x*/x;
+  gone./*?x*/x;
+  a./*=x*/x./*?x*/x;
+  // A value has neither static members nor constructors.
+  any.s;
+  any.n();
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn members_below_a_class_that_is_missing() {
+    // What is not there can lie between any two classes of ours. What a package has cannot.
+    check(&[
+        ("lib/a.dart", "class A { void /*run*//*?b*/run() {} }"),
+        (
+            "lib/b.dart",
+            r"
+import 'gone.dart';
+import 'a.dart';
+class B extends Gone { void /*b*//*?run,c*/run() {} }
+void f(B b) => b./*?run,c*//*=b*/run();
+",
+        ),
+        (
+            "lib/c.dart",
+            r"
+import 'package:gone/gone.dart';
+class C extends Gone { void /*c*//*?b*/run() {} }
+void f(C c) => c./*=c*//*?b*/run();
+",
+        ),
+    ]);
+}
+
+#[test]
+fn members_of_a_package() {
+    // What a package calls on a value of its own class can end in ours, and only places in the project are listed.
+    let config = r#"{"packages": [{"name": "far", "rootUri": "../../far"}]}"#;
+    check(&[
+        (".dart_tool/package_config.json", config),
+        (
+            "../far/lib/far.dart",
+            "class Far { void run() {} }\nclass Near extends Far {}",
+        ),
+        (
+            "lib/a.dart",
+            r"
+import 'package:far/far.dart';
+class A extends Near { void /*a*/run() { super.run(); } }
+class B extends Far { void /*b*/run() {} }
+void f(A a, B b, Far far, Near near) {
+  a./*=a*/run();
+  b./*=b*/run();
+  far./*=a,b*/run();
+  near./*=a,b*/run();
+}
+",
+        ),
+    ]);
+}
+
+#[test]
+fn an_example_with_another_copy_of_a_class() {
+    let published = r#"{"packages": [{"name": "shape", "rootUri": "../../../shape-1.0"}]}"#;
+    let here = r#"{"packages": [{"name": "shape", "rootUri": "../"}]}"#;
+    let shape = "class A { int /*x*//*=b*//*?far*/x = 1; void /*m*/m({int? /*a*/a}) {} String /*text*/toString() => ''; }";
+    // There is only one SDK. What it declares belongs to members in both projects, and does not relate these.
+    let used = "import 'package:shape/shape.dart';
+class B extends A { int /*b*//*=x*/x = 2; }
+class C { String /*c*/toString() => ''; }
+void f(A a, B b, C c, Object any) {
+  a./*=x,b*//*?far*/x + b./*=x,b*/x;
+  a./*=m*/m(/*=a*/a: 1);
+  c./*=c*/toString(); any./*=text,c,other*/toString();
+}";
+    let far = "import 'package:shape/shape.dart';
+class B extends A { int /*far*//*?x*/x = 2; }
+class C { String /*other*/toString() => ''; }
+void f(A a, B b, C c, Object any) {
+  a./*?x,b*//*=far*/x + b./*?x*//*=far*/x;
+  a./*?m*/m(/*?a*/a: 1);
+  c./*=other*/toString(); any./*=text,c,other*/toString();
+}";
+    check(&[
+        ("shape/.dart_tool/package_config.json", here),
+        ("shape/lib/shape.dart", shape),
+        ("shape/test/a.dart", used),
+        ("example/.dart_tool/package_config.json", published),
+        ("example/lib/main.dart", far),
+        (
+            "../shape-1.0/lib/shape.dart",
+            "class A { int x = 1; void m({int? a}) {} String toString() => ''; }",
+        ),
+    ]);
+}
+
+#[test]
+fn the_second_sdk_of_flutter() {
+    // `sky_engine` is a package with a copy of the SDK. What both declare is the same.
+    let flutter = r#"{"packages": [{"name": "sky_engine", "rootUri": "../../../sky_engine"}]}"#;
+    let list = r#"embedded_libs:
+  "dart:core": "core/core.dart"
+  "dart:async": "async/async.dart"
+"#;
+    let core = include_str!("../testing/sdk/core.dart");
+    let later = include_str!("../testing/sdk/async.dart");
+    check(&[
+        (
+            "app/.dart_tool/package_config.json",
+            r#"{"packages": [{"name": "app", "rootUri": "../"}]}"#,
+        ),
+        (
+            "app/test/a.dart",
+            r"
+abstract class Mock implements Stream<int> {
+  Future<int> get /*first*/first;
+  String /*text*/toString() => '';
+}
+void f(Stream<int> stream, Object any) { stream./*=first*/first; any./*=text*/toString(); }
+",
+        ),
+        ("view/.dart_tool/package_config.json", flutter),
+        (
+            "view/lib/b.dart",
+            "void f(Stream<int> stream, Object any) { stream./*=first*/first; any./*=text*/toString(); }",
+        ),
+        ("../sky_engine/lib/_embedder.yaml", list),
+        ("../sky_engine/lib/core/core.dart", core),
+        ("../sky_engine/lib/async/async.dart", later),
+    ]);
+}
+
 #[test]
 fn a_file_that_git_ignores() {
     // Whoever asks about it knows it. Nobody else has to see its uses.
@@ -226,7 +802,7 @@ fn an_import_that_names_it() {
 
 #[test]
 fn questions_without_an_answer() {
-    let text = "class A { operator +(A a) => a; }\nextension on A {}\n// A";
+    let text = "class A { operator +(A a) => a; }\nextension on A {}\n// A\nclass B { B(); }";
     let files = [("lib/a.dart", text)];
     let sources = Sources::new(&files);
     let reason = |at: usize, name: &str| {
@@ -236,4 +812,169 @@ fn questions_without_an_answer() {
     assert_eq!(reason(19, "operator +"), Reason::Unsupported);
     assert_eq!(reason(34, "extension on A"), Reason::Unsupported);
     assert_eq!(reason(55, "A"), Reason::NoSymbol);
+    assert_eq!(reason(67, "B"), Reason::Unsupported);
+}
+
+// ---- what the prototype had to learn
+
+#[test]
+fn mistakes_that_the_prototype_made() {
+    check(&[
+        (
+            "lib/a_setter_below_a_getter.dart",
+            r"
+class Request { String get /*get*//*=set*/method => ''; }
+class Mutable extends Request {
+  set /*set*//*=get*/method(String v) {}
+  void f() { print(/*=get,set*/method); }
+}
+void f(Mutable m) { m./*=get,set*/method = 'x'; print(m./*=get,set*/method); }
+",
+        ),
+        (
+            "lib/the_last_mixin_answers_for_super.dart",
+            r"
+class Component { void /*component*//*=retainer*/mount() {} }
+mixin Paint on Component {}
+mixin Retainer on Component { void /*retainer*//*=component*/mount() {} }
+class Sprite extends Component with Retainer, Paint {
+  void f() { super./*=component,retainer*/mount(); }
+}
+",
+        ),
+        (
+            "lib/a_type_without_arguments_takes_the_bound.dart",
+            r"
+class World { void /*world*/add() {} }
+class Other { void /*other*/add() {} }
+class Game<W extends World> { late W world; }
+void f(Game g) { g.world./*=world*/add(); Game().world./*=world*/add(); }
+",
+        ),
+        (
+            "lib/the_extension_of_the_narrower_type.dart",
+            r"
+extension Nums on Iterable<num> { num get /*nums*/sum => 0; }
+extension Ints on Iterable<int> { int get /*ints*/sum => 0; }
+extension Doubles on Iterable<double> { double get /*doubles*/sum => 0; }
+void f(List<int> a, List<double> b, List<num> c) {
+  a./*=ints*/sum + b./*=doubles*/sum + c./*=nums*/sum + a.map((x) => x + 1)./*=ints*/sum;
+}
+",
+        ),
+        (
+            "lib/an_extension_behind_an_annotation.dart",
+            r"
+class Meta { const Meta(); }
+const /*meta*/meta = Meta();
+
+@/*=meta*/meta
+extension $Tools$ on int { int /*run*/run$1() => 1; }
+void f(int x) { x./*=run*/run$1(); }
+",
+        ),
+        (
+            "lib/primary_constructors.dart",
+            r"
+class Effect(final double /*effect*/duration) {
+  this : assert(/*=effect*/duration > 0);
+  void f() => print(/*=effect*/duration);
+}
+class Curved(super./*=effect*/duration) extends Effect;
+class Plain({double? /*plain*/duration}) { this { print(/*=plain*/duration); } }
+",
+        ),
+        (
+            "lib/what_a_cast_and_an_end_say.dart",
+            r"
+class Shape {}
+class Polygon extends Shape { int get /*polygon*/sides => 3; }
+class Star extends Shape { int get /*star*/sides => 5; }
+Never fail() => throw 'x';
+void f(Shape a, Shape b, Shape c) {
+  print((a as Polygon).hashCode);
+  print(a./*=polygon*/sides);
+  if (b is! Polygon) { fail(); }
+  print(b./*=polygon*/sides);
+  if (c is Star) print(c./*=star*/sides);
+}
+",
+        ),
+        (
+            "lib/private_fields_with_a_label.dart",
+            r"
+class Box {
+  final int /*box*/_size;
+  Box({required this./*=box*/_size});
+  int get area => /*=box*/_size * /*=box*/_size;
+}
+class Crate { final int /*crate*/_size = 1; int get area => /*=crate*/_size; }
+Box one = Box(/*=box*/size: 1);
+",
+        ),
+    ]);
+}
+
+// ---- every form of a name
+
+/// `uses.txt` has a line for each declaration of these files. `code-tool-dart.yml` compares the same answers with those of
+/// the analyzer, so a new line is right when that finds no difference.
+#[test]
+fn every_form_of_a_name() {
+    let files = [
+        (
+            "pubspec.yaml",
+            include_str!("../../compare/traps/pubspec.yaml"),
+        ),
+        (
+            "lib/app.dart",
+            include_str!("../../compare/traps/lib/app.dart"),
+        ),
+        (
+            "lib/traps.dart",
+            include_str!("../../compare/traps/lib/traps.dart"),
+        ),
+        (
+            "lib/src/shapes.dart",
+            include_str!("../../compare/traps/lib/src/shapes.dart"),
+        ),
+        (
+            "lib/src/shapes_part.dart",
+            include_str!("../../compare/traps/lib/src/shapes_part.dart"),
+        ),
+        (
+            "lib/src/tools.dart",
+            include_str!("../../compare/traps/lib/src/tools.dart"),
+        ),
+    ];
+    let sources = Sources::new(&files);
+    let mut found = String::new();
+    for (path, text) in &files[1..] {
+        let arena = Arena::default();
+        let tree = parser::file(&arena, 0, text, Need::All);
+        for name in tree.hits.iter().filter(|name| declared_by(name).is_some()) {
+            let answer = sources.ask(path, name.start as usize, name.word());
+            if matches!(&answer, Err(refusal) if refusal.reason == Reason::Unsupported) {
+                continue;
+            }
+            let (uses, open) = parts(answer);
+            let at = sources.place(path, name.start as usize);
+            write!(found, "{at} {}:", name.word()).expect("a text");
+            let mut places: BTreeMap<String, Vec<String>> = BTreeMap::new();
+            for one in uses {
+                let places = places.entry(one.place.path.to_string()).or_default();
+                places.push(one.place.at.to_string());
+            }
+            for (path, places) in places {
+                write!(found, " {path} {}", places.join(" ")).expect("a text");
+            }
+            for one in open {
+                let at = one.at.expect("a place");
+                write!(found, " open {} {at}", one.path).expect("a text");
+            }
+            found.push('\n');
+        }
+    }
+    let expected = include_str!("../../compare/traps/uses.txt");
+    assert!(found.lines().eq(expected.lines()), "found:\n{found}");
 }

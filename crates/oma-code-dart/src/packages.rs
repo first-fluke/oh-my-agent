@@ -242,14 +242,24 @@ impl<'a> Packages<'a> {
     }
 }
 
-/// The names below `dependencies` and its like in a pubspec.yaml, and some words more.
+/// The names below `dependencies` in a pubspec.yaml.
 fn needs_in(pubspec: &str) -> Vec<String> {
-    let entry = |line: &str| {
-        let (name, _) = line.strip_prefix("  ")?.split_once(':')?;
+    let lines = pubspec.lines();
+    let behind = lines
+        .skip_while(|line| !line.starts_with("dependencies:"))
+        .skip(1);
+    let below = behind.take_while(|line| !line.starts_with(|c: char| c.is_ascii_lowercase()));
+    let keys = below.filter_map(|line| {
+        let (key, _) = line.split_once(':')?;
+        let name = key.trim_start();
         let is_name = name.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_');
-        is_name.then(|| name.to_owned())
-    };
-    pubspec.lines().filter_map(entry).collect()
+        is_name.then_some((key.len() - name.len(), name))
+    });
+    let keys: Vec<(usize, &str)> = keys.collect();
+    // What stands deeper says where a package comes from.
+    let depth = keys.first().map_or(0, |(depth, _)| *depth);
+    let names = keys.iter().filter(|(at, _)| *at == depth);
+    names.map(|&(_, name)| name.to_owned()).collect()
 }
 
 /// The path of `dart:name` in `_embedder.yaml`, where a line is like `"dart:async": "async/async.dart"`.
@@ -290,16 +300,67 @@ pub fn own<'a>(world: &World<'a>) -> FxHashMap<&'a str, &'a str> {
     let mut packages = FxHashMap::default();
     for path in files.iter().filter(|path| path.name() == "pubspec.yaml") {
         let file = world.own_file(path);
-        let line = world.text(file).lines();
-        let name = line.filter_map(|line| line.strip_prefix("name:")).next();
-        if let Some(name) = name {
-            let name = name.split('#').next().unwrap_or_default();
-            let name = name.trim().trim_matches(['"', '\'']);
+        if let Some(name) = value(world.text(file), "name") {
             let lib = world.file(&paths::join(paths::folder(file.path), "lib"));
             packages.entry(name).or_insert(lib.path);
         }
     }
     packages
+}
+
+/// Which packages outside of the project can need the one that is asked about, and pass on what it declares. Only one that
+/// is not there makes this a question.
+#[derive(Default)]
+pub struct Outside {
+    is_published: bool,
+    /// What the package needs itself, also through others of the project. None of them needs it in turn.
+    needed: FxHashSet<String>,
+}
+
+impl Outside {
+    /// For the package that a file lies in. Others see its `lib` folder, and nothing when it says `publish_to: none`.
+    pub fn of(world: &World, file: F) -> Self {
+        let folders = std::iter::successors(Some(paths::folder(file.path)), |folder| {
+            Some(paths::folder(folder)).filter(|folder| !folder.is_empty())
+        });
+        let mut pubspecs =
+            folders.map(|folder| (folder, world.file(&format!("{folder}/pubspec.yaml"))));
+        let Some((folder, pubspec)) = pubspecs.find(|(_, file)| world.source(file).is_some())
+        else {
+            return Self::default();
+        };
+        let text = world.text(pubspec);
+        let is_published = file.path[folder.len()..].starts_with("/lib/")
+            && value(text, "publish_to") != Some("none");
+        let mut needed = FxHashSet::default();
+        let mut waiting = needs_in(text);
+        while let Some(name) = waiting.pop() {
+            if let Some(lib) = world.own_packages().get(name.as_str())
+                && !needed.contains(&name)
+            {
+                let pubspec = world.file(&paths::join(lib, "../pubspec.yaml"));
+                waiting.extend(needs_in(world.text(pubspec)));
+            }
+            needed.insert(name);
+        }
+        Outside {
+            is_published,
+            needed,
+        }
+    }
+
+    /// Can a package with this name need the asked one?
+    pub fn can_need_it(&self, name: &str) -> bool {
+        self.is_published && !self.needed.contains(name)
+    }
+}
+
+/// What stands behind a key at the left of a pubspec.yaml.
+fn value<'t>(pubspec: &'t str, key: &str) -> Option<&'t str> {
+    let mut lines = pubspec.lines();
+    let value = lines.find_map(|line| line.strip_prefix(key)?.strip_prefix(':'))?;
+    let value = value.split('#').next().unwrap_or_default();
+    Some(value.trim().trim_matches(['"', '\'']))
 }
 
 /// Which packages count for which file.
@@ -376,8 +437,14 @@ mod tests {
 
     #[test]
     fn dependencies_in_a_pubspec() {
-        let text =
-            "name: a\ndependencies:\n  bloc: ^8.0.0\n  flutter:\n    sdk: flutter\n  # x: y\n";
+        let text = "name: a\ndependencies:\n  bloc: ^8.0.0\n# x: y\n\n  flutter:\n    sdk: flutter\n  # x: y\ndev_dependencies:\n  test: any\n";
         assert_eq!(needs_in(text), ["bloc", "flutter"]);
+        assert_eq!(needs_in("dependencies:\r\n    bloc:\r\n"), ["bloc"]);
+        assert!(needs_in("dev_dependencies:\n  bloc:\n").is_empty());
+        assert_eq!(value(text, "name"), Some("a"));
+        assert_eq!(value(text, "publish_to"), None);
+        let text = "names: a\npublish_to: 'none' # ours\n";
+        assert_eq!(value(text, "publish_to"), Some("none"));
+        assert_eq!(value(text, "name"), None);
     }
 }

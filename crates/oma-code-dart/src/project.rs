@@ -5,7 +5,7 @@ use oma_code_core::{Language, Why};
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use crate::doubt::Doubt;
-use crate::packages::Packages;
+use crate::packages::{Outside, Packages};
 use crate::paths;
 use crate::syntax::arena::Arena;
 use crate::syntax::ast::{DirectiveKind, Kind, N, Ns};
@@ -21,7 +21,7 @@ const PART_OF: &[DirectiveKind] = &[DirectiveKind::PartOf];
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Whose {
     /// Those of the project. No package is read for them, because a package cannot export what is ours; only one that
-    /// needs a package of the project can.
+    /// needs a package of the project can. Of one that is not there [`Outside`] says it.
     Ours,
     Anybody,
 }
@@ -46,6 +46,8 @@ struct Reach<'a> {
 pub struct Project<'w, 'a> {
     pub world: &'w World<'a>,
     pub packages: Packages<'a>,
+    /// For the package that is asked about.
+    pub outside: Outside,
     /// Where directives lead, by their number.
     targets: FxHashMap<u32, Option<F<'a>>>,
     /// The files that list a part, for parts that know only the name of their library.
@@ -60,6 +62,7 @@ impl<'w, 'a> Project<'w, 'a> {
         Project {
             world,
             packages,
+            outside: Outside::default(),
             targets: FxHashMap::default(),
             wholes: None,
             reaches: FxHashMap::default(),
@@ -366,15 +369,19 @@ impl<'w, 'a> Project<'w, 'a> {
     }
 
     /// Why nobody knows what stands behind an import or an export that leads nowhere. Without the packages of others the
-    /// answer about our own names is still certain, because those do not know them.
+    /// answer about our own names is still certain, unless those can know them.
     fn dead_end(&self, node: N<'a>, whose: Whose) -> Option<Doubt<'a>> {
         let uri = directive(node)?.uri;
         let package = uri
             .strip_prefix("package:")
             .and_then(|path| path.split('/').next());
-        let is_ours = |name| self.world.own_packages().contains_key(name);
-        let by_others = uri.starts_with("dart:") || package.is_some_and(|name| !is_ours(name));
-        let matters = (whose == Whose::Anybody || !by_others) && self.is_missed(node);
+        let can_know_ours = match package {
+            Some(name) => {
+                self.outside.can_need_it(name) || self.world.own_packages().contains_key(name)
+            }
+            None => !uri.starts_with("dart:"),
+        };
+        let matters = (whose == Whose::Anybody || can_know_ours) && self.is_missed(node);
         matters.then(|| leads_nowhere(node))
     }
 

@@ -20,7 +20,7 @@ use std::cell::Cell;
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-pub use classes::Look;
+pub use classes::{Family, Look};
 
 use crate::doubt::Doubt;
 use crate::project::Project;

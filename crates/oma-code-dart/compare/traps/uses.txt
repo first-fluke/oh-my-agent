@@ -1,0 +1,136 @@
+lib/app.dart:4:43 shapes: lib/app.dart 53:5 54:5 54:23 56:5 57:13 58:12 59:12
+lib/app.dart:5:28 tools: lib/app.dart 35:5 43:17 43:44 49:5 50:5 51:16 52:37
+lib/app.dart:6:37 later: lib/app.dart 17:11 18:5
+lib/app.dart:9:7 App: lib/app.dart 10:3
+lib/app.dart:10:22 shape: lib/app.dart 10:22 25:13
+lib/app.dart:10:34 count: lib/app.dart 10:52
+lib/app.dart:11:15 shape: lib/app.dart 10:22 25:13
+lib/app.dart:12:7 count: lib/app.dart 10:44 19:12
+lib/app.dart:13:21 circle: lib/app.dart 23:57 43:27 49:23 56:20 62:19 65:27 67:17 67:43
+lib/app.dart:16:15 load: lib/src/tools.dart 33:15
+lib/app.dart:16:27 key:
+lib/app.dart:22:8 run: lib/app.dart 64:14
+lib/app.dart:23:11 make: lib/app.dart 25:35
+lib/app.dart:23:30 unit: lib/app.dart 25:53
+lib/app.dart:23:50 fold: lib/app.dart 25:68
+lib/app.dart:24:17 round: lib/app.dart 25:21 26:9 26:28 26:52 27:9
+lib/app.dart:27:32 radius: lib/app.dart 27:62
+lib/app.dart:27:49 t: lib/app.dart 27:70
+lib/app.dart:28:18 square: lib/app.dart 32:5 33:6 33:15 37:30 49:31
+lib/app.dart:34:13 x: lib/app.dart 35:29
+lib/app.dart:34:19 other: lib/app.dart 35:35
+lib/app.dart:35:17 point: lib/app.dart 36:11 36:21
+lib/app.dart:37:11 list: lib/app.dart 38:5 39:33 40:19
+lib/app.dart:37:45 a: lib/app.dart 37:54
+lib/app.dart:37:48 b: lib/app.dart 37:66
+lib/app.dart:38:15 s: lib/app.dart 38:21
+lib/app.dart:38:34 d: lib/app.dart 38:40
+lib/app.dart:39:24 side: lib/app.dart 39:45
+lib/app.dart:40:14 s: lib/app.dart 41:7
+lib/app.dart:43:11 box: lib/app.dart 44:5 45:5 46:5 48:5
+lib/app.dart:43:36 empty: lib/app.dart 47:5
+lib/app.dart:48:14 c: lib/app.dart 48:20
+lib/app.dart:51:11 id: lib/app.dart 52:10 52:23
+lib/app.dart:62:13 any: lib/app.dart 63:5
+lib/app.dart:71:7 Dot: lib/app.dart 72:9 75:21 75:36
+lib/app.dart:72:20 tag: lib/app.dart 75:25 75:40
+lib/app.dart:75:7 dots:
+lib/app.dart:77:7 Wide: lib/app.dart 78:3
+lib/app.dart:78:14 side:
+lib/app.dart:78:35 extra: lib/app.dart 78:35 81:35
+lib/app.dart:79:13 extra: lib/app.dart 78:35 81:35
+lib/app.dart:81:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
+lib/app.dart:83:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 lib/src/shapes.dart 29:14 30:7 35:45 35:58 39:23 54:14 55:21
+lib/app.dart:83:19 value: lib/app.dart 83:42
+lib/src/shapes.dart:1:24 tools: lib/src/shapes.dart 54:31
+lib/src/shapes.dart:6:14 Shape: lib/app.dart 11:9 24:11 24:25 49:16 lib/src/shapes.dart 7:9 8:9 9:11 16:22 24:22 43:17 51:13 lib/src/shapes_part.dart 9:35 lib/traps.dart 1:31
+lib/src/shapes.dart:7:20 name: lib/app.dart 25:27 lib/src/shapes.dart 7:20 13:32
+lib/src/shapes.dart:7:32 tag: lib/app.dart 13:40 27:40 72:20 75:25 75:40 lib/src/shapes.dart 7:32 13:71 17:36 21:70 21:75
+lib/src/shapes.dart:8:15 plain:
+lib/src/shapes.dart:9:17 round: lib/app.dart 24:31
+lib/src/shapes.dart:9:30 radius:
+lib/src/shapes.dart:10:16 name: lib/app.dart 25:27 lib/src/shapes.dart 7:20 13:32
+lib/src/shapes.dart:11:17 tag: lib/app.dart 13:40 27:40 72:20 75:25 75:40 lib/src/shapes.dart 7:32 13:71 17:36 21:70 21:75
+lib/src/shapes.dart:12:14 size: lib/src/shapes.dart 13:39 20:14 32:14 34:34 34:55
+lib/src/shapes.dart:13:10 describe: lib/app.dart 49:39
+lib/src/shapes.dart:16:7 Circle: lib/app.dart 13:14 13:30 23:18 26:18 27:20 43:54 71:19 lib/src/shapes.dart 9:40 17:9 21:3 21:40 52:7 53:7 lib/traps.dart 1:38
+lib/src/shapes.dart:17:21 radius: lib/app.dart 25:43 25:84 26:34 26:58 27:32 46:18 47:20 48:22 67:50 lib/src/shapes.dart 17:21 20:22 20:31 21:62 52:14 53:21 open lib/app.dart 63:9
+lib/src/shapes.dart:17:36 tag: lib/app.dart 13:40 72:20 75:25 75:40 lib/src/shapes.dart 21:70
+lib/src/shapes.dart:18:16 radius: lib/app.dart 25:43 25:84 26:34 26:58 27:32 46:18 47:20 48:22 67:50 lib/src/shapes.dart 17:21 20:22 20:31 21:62 52:14 53:21 open lib/app.dart 63:9
+lib/src/shapes.dart:20:14 size: lib/src/shapes.dart 12:14 13:39
+lib/src/shapes.dart:21:10 copyWith: lib/app.dart 23:64
+lib/src/shapes.dart:21:28 radius: lib/app.dart 25:73 lib/src/shapes.dart 21:47
+lib/src/shapes.dart:24:7 Square: lib/app.dart 23:37 28:11 28:27 37:19 39:16 61:5 77:20 lib/src/shapes.dart 24:62 25:3 34:17 35:3 35:21 35:38 37:10 39:12 54:7 55:7 lib/traps.dart 1:46
+lib/src/shapes.dart:25:17 side: lib/app.dart 78:14 lib/src/shapes.dart 26:17
+lib/src/shapes.dart:28:10 _side: lib/src/shapes.dart 26:9 29:22 30:29 32:22 32:30
+lib/src/shapes.dart:29:14 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
+lib/src/shapes.dart:30:7 side: lib/app.dart 25:60 29:9 30:9 32:12 33:23 38:23 39:24 81:14 81:28 83:7 83:35 lib/src/shapes.dart 35:45 35:58 39:23 54:14 55:21
+lib/src/shapes.dart:30:19 value: lib/src/shapes.dart 30:37
+lib/src/shapes.dart:32:14 size: lib/src/shapes.dart 12:14 13:39 34:34 34:55
+lib/src/shapes.dart:34:7 compareTo: lib/app.dart 37:56
+lib/src/shapes.dart:34:24 other: lib/src/shapes.dart 34:49
+lib/src/shapes.dart:35:28 other: lib/src/shapes.dart 35:52
+lib/src/shapes.dart:36:14 made: lib/app.dart 61:12 lib/src/shapes.dart 38:5
+lib/src/shapes.dart:37:17 unit: lib/app.dart 23:44
+lib/src/shapes.dart:43:7 Marked: lib/src/shapes.dart 24:33
+lib/src/shapes.dart:44:7 marks: lib/app.dart 41:9 lib/src/shapes.dart 46:5 47:10
+lib/src/shapes.dart:45:8 mark: lib/app.dart 31:9 lib/src/shapes.dart 39:33
+lib/src/shapes.dart:51:8 area: lib/app.dart 65:20 67:12 lib/src/shapes_part.dart 10:25 lib/traps.dart 1:54
+lib/src/shapes.dart:51:19 shape: lib/src/shapes.dart 51:37
+lib/src/shapes.dart:52:28 r: lib/src/shapes.dart 52:36 52:45
+lib/src/shapes.dart:53:21 radius: lib/src/shapes.dart 53:32
+lib/src/shapes.dart:55:14 s: lib/src/shapes.dart 55:19
+lib/src/shapes.dart:56:7 _:
+lib/src/shapes.dart:59:7 corner: lib/app.dart 54:12 54:30
+lib/src/shapes_part.dart:3:7 Corner: lib/app.dart 4:55 55:11 lib/src/shapes.dart 59:16 lib/src/shapes_part.dart 4:9 lib/traps.dart 1:60
+lib/src/shapes_part.dart:4:21 x: lib/app.dart 54:19 lib/src/shapes_part.dart 4:21
+lib/src/shapes_part.dart:4:39 y: lib/app.dart 54:37 55:21 55:27 lib/src/shapes.dart 59:26 lib/src/shapes_part.dart 4:39
+lib/src/shapes_part.dart:5:13 x: lib/app.dart 54:19 lib/src/shapes_part.dart 4:21
+lib/src/shapes_part.dart:6:13 y: lib/app.dart 54:37 55:21 55:27 lib/src/shapes.dart 59:26 lib/src/shapes_part.dart 4:39
+lib/src/shapes_part.dart:9:9 Measure: lib/src/shapes_part.dart 10:7
+lib/src/shapes_part.dart:9:41 shape:
+lib/src/shapes_part.dart:10:15 measure: lib/app.dart 56:12
+lib/src/shapes_part.dart:11:6 Side: lib/app.dart 53:12 57:20 58:19 59:19 lib/src/shapes_part.dart 15:9 17:3 17:36 17:49 18:10
+lib/src/shapes_part.dart:12:3 left: lib/app.dart 57:25 58:24 lib/src/shapes_part.dart 17:29 17:54
+lib/src/shapes_part.dart:13:3 right: lib/app.dart 59:24 lib/src/shapes_part.dart 17:41
+lib/src/shapes_part.dart:15:19 weight: lib/app.dart 53:37 lib/src/shapes_part.dart 15:19
+lib/src/shapes_part.dart:16:13 weight: lib/app.dart 53:37 lib/src/shapes_part.dart 15:19
+lib/src/shapes_part.dart:17:12 other: lib/app.dart 53:31
+lib/src/shapes_part.dart:18:15 parse: lib/app.dart 53:17
+lib/src/shapes_part.dart:18:28 text: lib/src/shapes_part.dart 18:51
+lib/src/tools.dart:3:5 hidden: lib/app.dart 5:61 50:11 lib/traps.dart 2:30
+lib/src/tools.dart:4:8 twice: lib/app.dart 18:11 lib/src/shapes.dart 54:37 lib/src/tools.dart 8:25 9:27
+lib/src/tools.dart:4:18 value: lib/src/tools.dart 4:45
+lib/src/tools.dart:4:30 times: lib/app.dart 18:20 lib/src/tools.dart 4:53 9:39
+lib/src/tools.dart:5:3 pick: lib/app.dart 5:48 49:11
+lib/src/tools.dart:5:8 T: lib/src/tools.dart 5:1 5:26 5:32
+lib/src/tools.dart:5:28 a: lib/src/tools.dart 5:47
+lib/src/tools.dart:5:35 b: lib/src/tools.dart 5:42
+lib/src/tools.dart:7:11 Doubled: lib/app.dart 6:48
+lib/src/tools.dart:8:14 doubled: lib/app.dart 38:42
+lib/src/tools.dart:9:10 by: lib/app.dart 38:50
+lib/src/tools.dart:9:17 times: lib/src/tools.dart 9:46
+lib/src/tools.dart:12:16 Id: lib/app.dart 5:44 6:57 51:22 52:43 lib/src/tools.dart 13:3 14:3 14:16
+lib/src/tools.dart:12:23 value: lib/app.dart 52:26 lib/src/tools.dart 13:15 14:19 15:22
+lib/src/tools.dart:13:6 zero: lib/app.dart 52:46
+lib/src/tools.dart:14:6 next: lib/app.dart 51:28
+lib/src/tools.dart:15:12 isZero: lib/app.dart 52:13
+lib/src/tools.dart:18:7 Box: lib/app.dart 5:39 43:23 43:50 lib/src/tools.dart 19:3 20:3 22:3 22:48
+lib/src/tools.dart:18:11 T: lib/src/tools.dart 21:3 22:28 22:70
+lib/src/tools.dart:19:12 content: lib/app.dart 46:9 47:11 48:30 lib/src/tools.dart 19:12 20:17 22:59
+lib/src/tools.dart:20:7 empty: lib/app.dart 43:62
+lib/src/tools.dart:21:6 content: lib/app.dart 46:9 47:11 48:30 lib/src/tools.dart 19:12 20:17 22:59
+lib/src/tools.dart:22:10 map: lib/app.dart 48:9
+lib/src/tools.dart:22:14 R: lib/src/tools.dart 22:7 22:17
+lib/src/tools.dart:22:30 value:
+lib/src/tools.dart:22:37 change: lib/src/tools.dart 22:52
+lib/src/tools.dart:23:8 call: lib/app.dart 45:9
+lib/src/tools.dart:26:7 Label: lib/app.dart 8:2 lib/src/tools.dart 27:9
+lib/src/tools.dart:27:20 text: lib/src/tools.dart 27:20
+lib/src/tools.dart:27:32 size: lib/app.dart 8:15 lib/src/tools.dart 27:32
+lib/src/tools.dart:28:16 text: lib/src/tools.dart 27:20
+lib/src/tools.dart:29:13 size: lib/app.dart 8:15 lib/src/tools.dart 27:32
+lib/src/tools.dart:32:26 Store: lib/app.dart 9:22
+lib/src/tools.dart:33:15 load: lib/app.dart 16:15
+lib/src/tools.dart:33:27 key:
+lib/src/tools.dart:36:9 Point: lib/app.dart 5:54 35:11
